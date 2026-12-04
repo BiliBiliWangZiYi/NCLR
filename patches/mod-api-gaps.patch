@@ -1,0 +1,64 @@
+diff --git a/crates/horizon-client/src/game/items/item_use.rs b/crates/horizon-client/src/game/items/item_use.rs
+index 91914c6..e91b39b 100644
+--- a/crates/horizon-client/src/game/items/item_use.rs
++++ b/crates/horizon-client/src/game/items/item_use.rs
+@@ -517,7 +517,7 @@ impl Game<'_> {
+                 .as_ref()
+                 .is_some_and(|p| p.health.food.food < 20);
+         let mut answer = None;
+-        self.native_can_eat(stack, vanilla, &mut answer);
++        self.native_can_eat(stack, vanilla, can_always_eat, &mut answer);
+         answer.unwrap_or(vanilla)
+     }
+ }
+diff --git a/crates/horizon-client/src/game/native_hooks/base.rs b/crates/horizon-client/src/game/native_hooks/base.rs
+index c4a0a56..f4a0cba 100644
+--- a/crates/horizon-client/src/game/native_hooks/base.rs
++++ b/crates/horizon-client/src/game/native_hooks/base.rs
+@@ -3319,9 +3319,10 @@ impl Game<'_> {
+         &self,
+         stack: Option<&ItemStack>,
+         vanilla_can_eat: bool,
++        can_always_eat: bool,
+         can_eat: &mut Option<bool>,
+     ) {
+-        self.fire_can_eat(stack, vanilla_can_eat, can_eat);
++        self.fire_can_eat(stack, vanilla_can_eat, can_always_eat, can_eat);
+     }
+     /// NeoForge's `LivingEntityUseItemEvent.Start`: `entity` starts using
+     /// `stack` in `hand` (`LivingEntity.startUsingItem`), for `duration`
+@@ -4858,6 +4859,14 @@ impl Game<'_> {
+         }
+         self.known_displays()
+     }
++    /// Enabled mod recipe kinds for the `minecraft:crafting` type.
++    pub(in crate::game) fn crafting_recipe_kinds(&self) -> Vec<String> {
++        mod_api::__private::parts_installation::crafting_recipe_kinds()
++    }
++    /// Enabled serializers as (serializer id, produced recipe type).
++    pub(in crate::game) fn recipe_serializers(&self) -> Vec<(String, String)> {
++        mod_api::__private::parts_installation::recipe_serializers()
++    }
+     /// Places a recipe in the open screen's grid as a click in the recipe
+     /// book does (`ServerboundPlaceRecipePacket`): the inventory's grid or a
+     /// crafting table's. `all` places as many as the items allow, as with
+diff --git a/crates/horizon-mod-vocab/src/host/recipes.rs b/crates/horizon-mod-vocab/src/host/recipes.rs
+index 8c93a62..48c8169 100644
+--- a/crates/horizon-mod-vocab/src/host/recipes.rs
++++ b/crates/horizon-mod-vocab/src/host/recipes.rs
+@@ -60,6 +60,15 @@ pub trait RecipesHost {
+     /// Rebuilt when the recipe table changes. Does not unlock any recipes.
+     #[access(PublishedResources)]
+     fn recipe_book_category(&mut self, kind: &str) -> Option<RecipeBookCategory>;
++    /// Side: both.
++    /// Enabled mod recipe kinds registered for the `minecraft:crafting` type,
++    /// sorted; includes kinds whose last recipe disappeared on reload.
++    #[access(Metadata)]
++    fn crafting_recipe_kinds(&self) -> Vec<String>;
++    /// Side: both.
++    /// Every enabled recipe serializer as (serializer id, produced recipe type).
++    #[access(Metadata)]
++    fn recipe_serializers(&self) -> Vec<(String, String)>;
+ }
+ /// The client host's methods of the `recipes` area, implemented by the game and reached through [`crate::ClientHost`].
+ #[horizon_mod_api_macros::host_area]

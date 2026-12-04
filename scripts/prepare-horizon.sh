@@ -84,7 +84,7 @@ fi
 # The mod API's touch hook, which the TouchController .hmod builds against: a
 # hook declaration, its entry point and the call in the touch path. Applied on
 # top of the iOS patch, so it has to come second.
-for patch in mod-api-touch-input nclrf-api tf-worldgen; do
+for patch in mod-api-touch-input nclrf-api tf-worldgen mod-api-gaps; do
     if (cd "$HORIZON_DIR" && git apply --check "$ROOT/patches/$patch.patch"); then
         (cd "$HORIZON_DIR" && git apply "$ROOT/patches/$patch.patch")
     elif (cd "$HORIZON_DIR" && git apply --reverse --check "$ROOT/patches/$patch.patch"); then
