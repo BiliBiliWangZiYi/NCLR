@@ -12,6 +12,8 @@ Build the standard library resources in the existing OpenJDK source checkout bef
 make CONF=ios15-aarch64-zero-release java.base-copy java.base-gendata
 ```
 
+For launcher builds, apply `scripts/java-runtime/openjdk-ios-utf8.patch` from the NCLR checkout to the pinned OpenJDK source, then rebuild `java.base-libs`. This makes iOS native file paths use UTF-8, matching macOS. The JVM overwrites `sun.jnu.encoding` from native platform properties during initialization. The launcher's `NCLRBridge.bootstrap` checks a Chinese and emoji file name with a temporary file write/read before starting Fabric.
+
 Build the probe from the NCLR repository, using an existing Zero static build, its matching libffi, a host JDK 26 and a provisioning profile matching the requested bundle ID.
 
 ```sh

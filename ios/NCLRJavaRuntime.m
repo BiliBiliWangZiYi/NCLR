@@ -3,7 +3,6 @@
 #if NCLR_JAVA_RUNTIME_ENABLED
 #include <jni.h>
 #include <dlfcn.h>
-#include <stdlib.h>
 static NSString *NCLRJavaRuntimeError;
 static BOOL NCLRJavaRuntimeStarted;
 
@@ -90,11 +89,6 @@ static NSString *NCLRJavaCreateRuntime(NSString *bundlePath, NSString *gameDirec
     };
     JavaVM *vm = NULL;
     JNIEnv *env = NULL;
-    // SystemProps derives sun.jnu.encoding from the native locale and overwrites
-    // command-line properties. UIKit launches without a UTF-8 shell locale.
-    // Set the app process locale environment before the JVM initializes it.
-    if (setenv("LC_ALL", "en_US.UTF-8", 1) != 0)
-        return @"Java 无法设置 UTF-8 路径编码。";
     jint result = JNI_CreateJavaVM(&vm, (void **)&env, &arguments);
     if (result != JNI_OK || !vm || !env)
         return [NSString stringWithFormat:@"OpenJDK Zero 初始化失败（JNI 状态 %d）。", result];
