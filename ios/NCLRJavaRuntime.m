@@ -74,6 +74,9 @@ static NSString *NCLRJavaCreateRuntime(NSString *bundlePath, NSString *gameDirec
     __attribute__((objc_precise_lifetime)) NSArray<NSString *> *values = @[
         @"-Xint", @"-Xrs", @"-Xms16m", @"-Xmx512m", @"-Xss2m", @"-XX:+UseSerialGC", @"-Xshare:off",
         @"-Djava.awt.headless=true", @"-Dhorizon.bridge=1",
+        // World folders are UTF-8 on Apple's file systems: the JVM's native path
+        // encoding must be UTF-8 too, or Path.of fails on a name with CJK text.
+        @"-Dfile.encoding=UTF-8", @"-Dsun.jnu.encoding=UTF-8",
         [@"-Djava.class.path=" stringByAppendingString:[classPath componentsJoinedByString:@":"]],
         [@"-Djava.home=" stringByAppendingString:javaHome],
         [@"-Duser.dir=" stringByAppendingString:gameDirectory],
