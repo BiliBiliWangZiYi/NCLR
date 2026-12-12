@@ -119,3 +119,9 @@ apply(root / "patches/0036-hpe-touch-controls.patch")
 
 # Horizon PE's world touch: the look stick, the tap/hold ray and the hotbar.
 apply(root / "patches/0037-hpe-world-touch.patch")
+
+# Horizon PE has no menu scene: a screen owns its own touches, with PE's drawn
+# pointer over it, so the launcher's per-scene controls stop taking the finger
+# first. PE's controls also follow PE's own keyboard/mouse mode, not the
+# launcher's touchpad profile.
+apply(root / "patches/0038-hpe-menu-touch-route.patch")
