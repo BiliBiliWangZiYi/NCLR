@@ -1,0 +1,1245 @@
+diff --git a/crates/horizon-client/src/hpe_pointer.rs b/crates/horizon-client/src/hpe_pointer.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/horizon-client/src/hpe_pointer.rs
+@@ -0,0 +1,536 @@
++//! The menu's virtual pointer, ported from Horizon PE.
++//!
++//! Source: `crates/horizon-client/src/android_control_ui.rs` of Horizon PE
++//! (`918e42fe`), the same project and licence. The pointer's relative touch, its
++//! two-finger scroll, the LMB/RMB pair and the grip that moves it are HPE's own
++//! code; only the module paths and the public names are this port's. The HPE
++//! panel around it (hub, settings pages, theme) is not part of this module: the
++//! game has no such panel.
++//!
++//! What it does, in HPE's own terms:
++//! - a finger on the screen moves a cursor by its own delta times a sensitivity
++//!   clamped to `0.1 ..= 4.0`, and never teleports it on touch down;
++//! - releasing without moving more than 3 px is a click: left, or right after
++//!   500 ms;
++//! - a second finger scrolls by its own vertical delta while the cursor stays;
++//! - the LMB/RMB pair is drawn 64 x 30 with a 4 px gap, RMB under LMB, at the
++//!   right edge from the screen's middle down unless the player moved it;
++//! - a finger resting 400 ms on the grip over the pair drags the pair, and where
++//!   it lets go is where the pair is kept.
++
++use std::time::{Duration, Instant};
++
++/// A finger on the grip over LMB and RMB (HPE: `MouseGrip`).
++#[derive(Clone, Copy, Debug)]
++pub struct MouseGrip {
++    id: u64,
++    /// Where the finger came down.
++    start: [f32; 2],
++    since: Instant,
++    /// Held long enough: where on the pair the finger holds it. The pair follows.
++    held: Option<[f32; 2]>,
++    /// It moved before it had rested: it will move nothing.
++    swept: bool,
++}
++
++/// How long a finger rests on the grip before the pair follows it.
++const MOUSE_GRIP_HOLD: Duration = Duration::from_millis(400);
++/// How far a resting finger may wander meanwhile.
++const MOUSE_GRIP_SLOP: f32 = 6.0;
++
++impl MouseGrip {
++    /// The finger has rested on the grip: the pair is the finger's to move.
++    fn ready(&self) -> bool {
++        self.held.is_some() || (!self.swept && self.since.elapsed() >= MOUSE_GRIP_HOLD)
++    }
++}
++
++/// HPE's relative touch: the finger that drives the cursor.
++#[derive(Clone, Copy, Debug)]
++struct RelativeTouch {
++    id: u64,
++    origin: [f32; 2],
++    last: [f32; 2],
++    cursor: [f32; 2],
++    since: Instant,
++    dragged: bool,
++    right_sent: bool,
++}
++
++/// The virtual mouse's LMB and RMB: each button's size, the gap between the two,
++/// the height of the grip over them, and how far past what is drawn a finger
++/// still presses (HPE's `mouse_buttons_origin` and friends).
++pub const MOUSE_BUTTON: [f32; 2] = [64.0, 30.0];
++pub const MOUSE_BUTTON_GAP: f32 = 4.0;
++pub const MOUSE_GRIP: f32 = 12.0;
++pub const MOUSE_BUTTON_PAST: f32 = 5.0;
++
++/// The top left corner of the LMB and RMB pair on a `w` x `h` screen: where the
++/// player put it (`pos`, fractions of the screen), else at the right edge from
++/// the screen's middle down, under a resting thumb and clear of the bottom edge.
++/// Always whole on the screen, its grip too.
++pub fn mouse_buttons_origin(w: f32, h: f32, pos: Option<[f32; 2]>) -> [f32; 2] {
++    let [bw, bh] = MOUSE_BUTTON;
++    let tall = bh * 2.0 + MOUSE_BUTTON_GAP;
++    let [x, y] = match pos {
++        Some([x, y]) => [x * w, y * h],
++        None => [w - bw - 12.0, h * 0.5],
++    };
++    [
++        x.clamp(2.0, (w - bw - 2.0).max(2.0)),
++        y.clamp(MOUSE_GRIP + 2.0, (h - tall - 2.0).max(MOUSE_GRIP + 2.0)),
++    ]
++}
++
++/// LMB and RMB as they are drawn, and whether each is the right button.
++pub fn mouse_button_rects(w: f32, h: f32, pos: Option<[f32; 2]>) -> [([f32; 4], bool); 2] {
++    let [x, y] = mouse_buttons_origin(w, h, pos);
++    let [bw, bh] = MOUSE_BUTTON;
++    [
++        ([x, y, bw, bh], false),
++        ([x, y + bh + MOUSE_BUTTON_GAP, bw, bh], true),
++    ]
++}
++
++/// Where a finger presses each of `mouse_button_rects`: a little past what is
++/// drawn at the sides and under RMB; the gap between the two is halved between
++/// them, and over LMB is the grip's.
++pub fn mouse_button_touch_rects(w: f32, h: f32, pos: Option<[f32; 2]>) -> [([f32; 4], bool); 2] {
++    let [(lmb, _), (rmb, _)] = mouse_button_rects(w, h, pos);
++    let middle = (lmb[1] + lmb[3] + rmb[1]) / 2.0;
++    let (left, wide) = (lmb[0] - MOUSE_BUTTON_PAST, lmb[2] + 2.0 * MOUSE_BUTTON_PAST);
++    let bottom = rmb[1] + rmb[3] + MOUSE_BUTTON_PAST;
++    [
++        ([left, lmb[1], wide, middle - lmb[1]], false),
++        ([left, middle, wide, bottom - middle], true),
++    ]
++}
++
++/// The grip over LMB as it is drawn: a short bar, dragged to move the pair.
++pub fn mouse_grip_rect(w: f32, h: f32, pos: Option<[f32; 2]>) -> [f32; 4] {
++    let [x, y] = mouse_buttons_origin(w, h, pos);
++    [x + MOUSE_BUTTON[0] / 2.0 - 16.0, y - 8.0, 32.0, 4.0]
++}
++
++/// Where a finger takes hold of the grip: the strip over LMB, as wide as the
++/// buttons' own touch.
++pub fn mouse_grip_touch_rect(w: f32, h: f32, pos: Option<[f32; 2]>) -> [f32; 4] {
++    let [x, y] = mouse_buttons_origin(w, h, pos);
++    [
++        x - MOUSE_BUTTON_PAST,
++        y - MOUSE_GRIP - MOUSE_BUTTON_PAST,
++        MOUSE_BUTTON[0] + 2.0 * MOUSE_BUTTON_PAST,
++        MOUSE_GRIP + MOUSE_BUTTON_PAST,
++    ]
++}
++
++/// What a contact did to the pointer.
++#[derive(Clone, Copy, Debug, PartialEq)]
++pub enum PointerAction {
++    /// The cursor's new place in physical pixels.
++    Cursor([f32; 2]),
++    /// A press on LMB (`right` false) or RMB (`right` true).
++    Button { right: bool, pressed: bool },
++    /// A two-finger scroll's vertical delta, in points.
++    Wheel(f32),
++    /// The pair's new place, as fractions of the screen.
++    Place([f32; 2]),
++}
++
++/// HPE's pointer state, on its own: the game only hands it contacts and draws
++/// what it says.
++#[derive(Default)]
++pub struct HpePointer {
++    relative: Option<RelativeTouch>,
++    relative_second: Option<(u64, f32)>,
++    relative_click: Option<bool>,
++    grip: Option<MouseGrip>,
++    pos: Option<[f32; 2]>,
++}
++
++impl HpePointer {
++    /// A pointer whose pair sits where the player left it (`HPE`'s
++    /// `mouse_buttons_pos`), in fractions of the screen.
++    pub fn with_place(pos: Option<[f32; 2]>) -> Self {
++        Self {
++            pos: pos.filter(|[x, y]| x.is_finite() && y.is_finite()),
++            ..Self::default()
++        }
++    }
++
++    pub fn place(&self) -> Option<[f32; 2]> {
++        self.pos
++    }
++
++    /// The drawn pair and its grip, for a `w` x `h` screen.
++    pub fn geometry(&self, [w, h]: [f32; 2]) -> ([([f32; 4], bool); 2], [f32; 4]) {
++        (
++            mouse_button_rects(w, h, self.pos),
++            mouse_grip_rect(w, h, self.pos),
++        )
++    }
++
++    /// HPE's `cancel_relative`: every relative contact lets go.
++    pub fn cancel_relative(&mut self) {
++        self.relative = None;
++        self.relative_click = None;
++        self.relative_second = None;
++    }
++
++    /// HPE's `relative_scroll`: `id` is the second finger beside the pointer's
++    /// own; how far it moved down the screen since its last event, when it is
++    /// that second finger.
++    pub fn relative_scroll(&mut self, id: u64, point: [f32; 2], phase: Phase) -> Option<f32> {
++        let owner = self.relative.as_ref()?.id;
++        if id == owner {
++            return None;
++        }
++        match phase {
++            Phase::Start => {
++                self.relative_second = Some((id, point[1]));
++                Some(0.0)
++            }
++            Phase::Move => {
++                let (second, last) = self.relative_second.as_mut()?;
++                if *second != id {
++                    return Some(0.0);
++                }
++                let moved = point[1] - *last;
++                *last = point[1];
++                Some(moved)
++            }
++            Phase::End | Phase::Cancel => {
++                if self.relative_second.is_some_and(|(second, _)| second == id) {
++                    self.relative_second = None;
++                }
++                Some(0.0)
++            }
++        }
++    }
++
++    pub fn owns_relative(&self, id: u64) -> bool {
++        self.relative.as_ref().is_some_and(|touch| touch.id == id)
++    }
++
++    /// Whether `id` is the finger on the grip.
++    pub fn owns_grip(&self, id: u64) -> bool {
++        self.grip.is_some_and(|grip| grip.id == id)
++    }
++
++    /// HPE's `relative_touch`: touching down does not teleport the cursor, and
++    /// movement uses linear 1:1 sensitivity scaling without non-linear
++    /// acceleration drift.
++    pub fn relative_touch(
++        &mut self,
++        id: u64,
++        point: [f32; 2],
++        phase: Phase,
++        cursor: [f32; 2],
++        [w, h]: [f32; 2],
++        sensitivity: f32,
++        clicks: bool,
++    ) -> Vec<PointerAction> {
++        if phase == Phase::Cancel {
++            self.cancel_relative();
++            return Vec::new();
++        }
++        let sens = if sensitivity.is_finite() {
++            sensitivity.clamp(0.1, 4.0)
++        } else {
++            1.0
++        };
++        if phase == Phase::Start && self.relative.is_none() {
++            self.relative_second = None;
++            self.relative = Some(RelativeTouch {
++                id,
++                origin: point,
++                last: point,
++                cursor,
++                since: Instant::now(),
++                dragged: !clicks,
++                right_sent: false,
++            });
++        }
++        let scrolling = self.relative_second.is_some();
++        let Some(touch) = self.relative.as_mut().filter(|touch| touch.id == id) else {
++            return Vec::new();
++        };
++        // While a second finger scrolls the pointer stays, and this touch is no
++        // click any more.
++        if scrolling {
++            touch.dragged = true;
++            touch.last = point;
++            touch.cursor = cursor;
++            if phase == Phase::End {
++                self.relative = None;
++                self.relative_second = None;
++            }
++            return Vec::new();
++        }
++        if (touch.cursor[0] - cursor[0]).abs() > 1.0 || (touch.cursor[1] - cursor[1]).abs() > 1.0 {
++            touch.cursor = cursor;
++        }
++        touch.dragged |= (point[0] - touch.origin[0]).hypot(point[1] - touch.origin[1]) > 3.0;
++        let position = [0, 1].map(|i| {
++            let max_bound = (if i == 0 { w } else { h } - 1.0).max(0.0);
++            (touch.cursor[i] + (point[i] - touch.last[i]) * sens).clamp(0.0, max_bound)
++        });
++        touch.cursor = position;
++        touch.last = point;
++        if phase == Phase::End {
++            if clicks && !touch.dragged && !touch.right_sent {
++                self.relative_click = Some(touch.since.elapsed() >= Duration::from_millis(500));
++            }
++            self.relative = None;
++        }
++        vec![PointerAction::Cursor(position)]
++    }
++
++    /// HPE's `mouse_grip_start`.
++    pub fn grip_start(&mut self, id: u64, point: [f32; 2]) {
++        self.grip = Some(MouseGrip {
++            id,
++            start: point,
++            since: Instant::now(),
++            held: None,
++            swept: false,
++        });
++    }
++
++    /// HPE's `mouse_grip_move`: the pair's new place once the finger has rested
++    /// on the grip, kept whole on the screen; a tap or a sweep moves nothing.
++    pub fn grip_move(&mut self, id: u64, point: [f32; 2], [w, h]: [f32; 2], ended: bool) -> Option<[f32; 2]> {
++        let grip = self.grip.as_mut().filter(|grip| grip.id == id)?;
++        if grip.held.is_none() && !grip.swept {
++            if grip.ready() {
++                let [x, y] = mouse_buttons_origin(w, h, self.pos);
++                grip.held = Some([point[0] - x, point[1] - y]);
++            } else if (point[0] - grip.start[0]).hypot(point[1] - grip.start[1]) > MOUSE_GRIP_SLOP {
++                grip.swept = true;
++            }
++        }
++        let held = grip.held;
++        if ended {
++            self.grip = None;
++        }
++        if let Some(offset) = held {
++            let wanted = [(point[0] - offset[0]) / w.max(1.0), (point[1] - offset[1]) / h.max(1.0)];
++            let [x, y] = mouse_buttons_origin(w, h, Some(wanted));
++            self.pos = Some([x / w.max(1.0), y / h.max(1.0)]);
++        }
++        self.pos
++    }
++
++    /// One contact, as HPE's `TouchUi` reads it: the grip first, then the two
++    /// buttons, then the relative cursor.
++    pub fn event(
++        &mut self,
++        id: u64,
++        point: [f32; 2],
++        phase: Phase,
++        cursor: [f32; 2],
++        size: [f32; 2],
++        sensitivity: f32,
++    ) -> Vec<PointerAction> {
++        let [w, h] = size;
++        let mut output = Vec::new();
++        if self.grip.is_some_and(|grip| grip.id == id) {
++            if let Some(place) = self.grip_move(id, point, size, phase != Phase::Move) {
++                output.push(PointerAction::Place(place));
++            }
++            return output;
++        }
++        if phase == Phase::Start {
++            let grip = mouse_grip_touch_rect(w, h, self.pos);
++            if contains(grip, point) {
++                self.grip_start(id, point);
++                return output;
++            }
++            for (rect, right) in mouse_button_touch_rects(w, h, self.pos) {
++                if contains(rect, point) {
++                    output.push(PointerAction::Button { right, pressed: true });
++                    return output;
++                }
++            }
++        } else if let Some(scroll) = self.relative_scroll(id, point, phase) {
++            if scroll != 0.0 {
++                output.push(PointerAction::Wheel(scroll));
++            }
++            return output;
++        }
++        output.extend(self.relative_touch(id, point, phase, cursor, size, sensitivity, true));
++        if let Some(right) = self.relative_click.take() {
++            output.push(PointerAction::Button { right, pressed: true });
++            output.push(PointerAction::Button { right, pressed: false });
++        }
++        output
++    }
++}
++
++/// A contact's phase, named as this port names it.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum Phase {
++    Start,
++    Move,
++    End,
++    Cancel,
++}
++
++fn contains(rect: [f32; 4], point: [f32; 2]) -> bool {
++    point[0] >= rect[0]
++        && point[0] <= rect[0] + rect[2]
++        && point[1] >= rect[1]
++        && point[1] <= rect[1] + rect[3]
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    const SIZE: [f32; 2] = [1000.0, 600.0];
++
++    fn cursor_of(actions: &[PointerAction]) -> Option<[f32; 2]> {
++        actions.iter().find_map(|action| match action {
++            PointerAction::Cursor(at) => Some(*at),
++            _ => None,
++        })
++    }
++
++    #[test]
++    fn the_pair_starts_at_the_right_edge_from_the_middle_down() {
++        let [(lmb, left), (rmb, right)] = mouse_button_rects(SIZE[0], SIZE[1], None);
++        assert!(!left && right, "LMB is the left button of the pair");
++        assert_eq!(lmb[2], MOUSE_BUTTON[0]);
++        assert_eq!(rmb[1], lmb[1] + MOUSE_BUTTON[1] + MOUSE_BUTTON_GAP);
++        assert!(lmb[0] > SIZE[0] * 0.8, "at the right edge");
++        assert!((lmb[1] - SIZE[1] * 0.5).abs() < 1.0, "from the middle down");
++    }
++
++    #[test]
++    fn touching_down_does_not_move_the_cursor() {
++        let mut pointer = HpePointer::default();
++        let actions = pointer.event(1, [500.0, 300.0], Phase::Start, [100.0, 100.0], SIZE, 1.0);
++        assert_eq!(cursor_of(&actions), Some([100.0, 100.0]));
++    }
++
++    #[test]
++    fn a_drag_moves_by_the_delta_times_the_sensitivity() {
++        let mut pointer = HpePointer::default();
++        pointer.event(1, [500.0, 300.0], Phase::Start, [100.0, 100.0], SIZE, 2.0);
++        let actions = pointer.event(1, [510.0, 290.0], Phase::Move, [100.0, 100.0], SIZE, 2.0);
++        assert_eq!(cursor_of(&actions), Some([120.0, 80.0]));
++    }
++
++    #[test]
++    fn the_sensitivity_is_clamped_to_hpes_range() {
++        let mut slow = HpePointer::default();
++        slow.event(1, [500.0, 300.0], Phase::Start, [100.0, 100.0], SIZE, 0.01);
++        let actions = slow.event(1, [510.0, 300.0], Phase::Move, [100.0, 100.0], SIZE, 0.01);
++        assert_eq!(cursor_of(&actions), Some([101.0, 100.0]), "0.1 at the floor");
++        let mut fast = HpePointer::default();
++        fast.event(1, [500.0, 300.0], Phase::Start, [100.0, 100.0], SIZE, 99.0);
++        let actions = fast.event(1, [510.0, 300.0], Phase::Move, [100.0, 100.0], SIZE, 99.0);
++        assert_eq!(cursor_of(&actions), Some([140.0, 100.0]), "4.0 at the ceiling");
++    }
++
++    #[test]
++    fn a_tap_clicks_left_and_a_held_tap_clicks_right() {
++        let mut pointer = HpePointer::default();
++        pointer.event(1, [500.0, 300.0], Phase::Start, [100.0, 100.0], SIZE, 1.0);
++        let actions = pointer.event(1, [500.0, 300.0], Phase::End, [100.0, 100.0], SIZE, 1.0);
++        assert!(actions.contains(&PointerAction::Button { right: false, pressed: true }));
++        assert!(actions.contains(&PointerAction::Button { right: false, pressed: false }));
++    }
++
++    #[test]
++    fn a_held_tap_clicks_right() {
++        let mut pointer = HpePointer::default();
++        pointer.event(1, [500.0, 300.0], Phase::Start, [100.0, 100.0], SIZE, 1.0);
++        std::thread::sleep(Duration::from_millis(520));
++        let actions = pointer.event(1, [500.0, 300.0], Phase::End, [100.0, 100.0], SIZE, 1.0);
++        assert!(actions.contains(&PointerAction::Button { right: true, pressed: true }));
++        assert!(actions.contains(&PointerAction::Button { right: true, pressed: false }));
++    }
++    #[test]
++    fn a_drag_does_not_click() {
++        let mut pointer = HpePointer::default();
++        pointer.event(1, [500.0, 300.0], Phase::Start, [100.0, 100.0], SIZE, 1.0);
++        pointer.event(1, [520.0, 300.0], Phase::Move, [100.0, 100.0], SIZE, 1.0);
++        let actions = pointer.event(1, [520.0, 300.0], Phase::End, [100.0, 100.0], SIZE, 1.0);
++        assert!(!actions.iter().any(|a| matches!(a, PointerAction::Button { .. })));
++    }
++
++    #[test]
++    fn a_second_finger_scrolls_while_the_cursor_stays() {
++        let mut pointer = HpePointer::default();
++        let cursor = [300.0, 200.0];
++        pointer.event(1, [500.0, 300.0], Phase::Start, cursor, SIZE, 1.0);
++        assert_eq!(pointer.relative_scroll(2, [600.0, 400.0], Phase::Start), Some(0.0));
++        assert_eq!(pointer.relative_scroll(2, [600.0, 430.0], Phase::Move), Some(30.0));
++        let actions = pointer.event(1, [520.0, 320.0], Phase::Move, cursor, SIZE, 1.0);
++        assert!(cursor_of(&actions).is_none(), "the pointer stays while scrolling");
++        let actions = pointer.event(1, [520.0, 320.0], Phase::End, cursor, SIZE, 1.0);
++        assert!(!actions.iter().any(|a| matches!(a, PointerAction::Button { .. })));
++    }
++
++    #[test]
++    fn the_buttons_press_where_they_are_drawn() {
++        let mut pointer = HpePointer::default();
++        let [(lmb, _), (rmb, _)] = mouse_button_rects(SIZE[0], SIZE[1], None);
++        let center = |r: [f32; 4]| [r[0] + r[2] / 2.0, r[1] + r[3] / 2.0];
++        let actions = pointer.event(2, center(lmb), Phase::Start, [0.0, 0.0], SIZE, 1.0);
++        assert_eq!(actions, vec![PointerAction::Button { right: false, pressed: true }]);
++        let actions = pointer.event(3, center(rmb), Phase::Start, [0.0, 0.0], SIZE, 1.0);
++        assert_eq!(actions, vec![PointerAction::Button { right: true, pressed: true }]);
++    }
++
++    #[test]
++    fn tapping_the_grip_moves_nothing_and_resting_on_it_moves_the_pair() {
++        let mut pointer = HpePointer::default();
++        let grip = mouse_grip_touch_rect(SIZE[0], SIZE[1], None);
++        let at = [grip[0] + grip[2] / 2.0, grip[1] + grip[3] / 2.0];
++        pointer.event(4, at, Phase::Start, [0.0, 0.0], SIZE, 1.0);
++        let tap = pointer.event(4, at, Phase::End, [0.0, 0.0], SIZE, 1.0);
++        assert!(tap.iter().all(|a| !matches!(a, PointerAction::Place(_))));
++        assert_eq!(pointer.place(), None);
++
++        pointer.event(5, at, Phase::Start, [0.0, 0.0], SIZE, 1.0);
++        std::thread::sleep(MOUSE_GRIP_HOLD + Duration::from_millis(20));
++        // HPE takes hold where the finger is when it has rested, so this first move only rests.
++        pointer.event(5, at, Phase::Move, [0.0, 0.0], SIZE, 1.0);
++        let moved = [at[0] - 120.0, at[1] + 40.0];
++        let actions = pointer.event(5, moved, Phase::Move, [0.0, 0.0], SIZE, 1.0);
++        let place = actions.iter().find_map(|a| match a {
++            PointerAction::Place(place) => Some(*place),
++            _ => None,
++        });
++        assert!(place.is_some(), "a rested grip drags the pair");
++        let saved = pointer.place().expect("the pair keeps where it was left");
++        let [(lmb, _), _] = mouse_button_rects(SIZE[0], SIZE[1], Some(saved));
++        assert!(lmb[0] < SIZE[0] * 0.9, "the pair moved left");
++    }
++
++    #[test]
++    fn a_grip_that_was_swept_before_resting_moves_nothing() {
++        let mut pointer = HpePointer::default();
++        let grip = mouse_grip_touch_rect(SIZE[0], SIZE[1], None);
++        let at = [grip[0] + grip[2] / 2.0, grip[1] + grip[3] / 2.0];
++        pointer.event(6, at, Phase::Start, [0.0, 0.0], SIZE, 1.0);
++        pointer.event(6, [at[0] - 40.0, at[1]], Phase::Move, [0.0, 0.0], SIZE, 1.0);
++        std::thread::sleep(MOUSE_GRIP_HOLD + Duration::from_millis(20));
++        let actions = pointer.event(6, [at[0] - 80.0, at[1]], Phase::Move, [0.0, 0.0], SIZE, 1.0);
++        assert!(!actions.iter().any(|a| matches!(a, PointerAction::Place(_))));
++        assert_eq!(pointer.place(), None);
++    }
++
++    #[test]
++    fn a_saved_place_keeps_the_pair_on_screen() {
++        let pointer = HpePointer::with_place(Some([9.0, -9.0]));
++        let (pair, grip) = pointer.geometry(SIZE);
++        let [lmb, rmb] = [pair[0].0, pair[1].0];
++        assert!(lmb[0] >= 0.0 && lmb[1] >= 0.0);
++        assert!(rmb[0] + rmb[2] <= SIZE[0]);
++        assert!(lmb[1] + lmb[3] <= SIZE[1]);
++        assert!(grip[1] >= 0.0);
++    }
++}
+diff --git a/crates/horizon-client/src/ios_menu_pointer.rs b/crates/horizon-client/src/ios_menu_pointer.rs
+--- a/crates/horizon-client/src/ios_menu_pointer.rs
++++ b/crates/horizon-client/src/ios_menu_pointer.rs
+@@ -1,243 +1,112 @@
+-//! Raw menu contacts share one owner and one cursor, independent of UIKit gestures.
++//! The menu's virtual pointer: Horizon PE's own.
+ //!
+-//! The L/R pair is the menu's pointer buttons, and it can be moved where a thumb rests:
+-//! a finger held on the grip above the pair for [`GRIP_HOLD`] drags the pair, and the
+-//! place it was left is saved (Horizon PE's mouse grip). The module owns the pair's
+-//! geometry so drawing and hit-testing cannot disagree.
+-use std::collections::HashMap;
+-use std::time::{Duration, Instant};
++//! This module is the adapter the game calls; the pointer's state machine,
++//! its grip, its two-finger scroll and the LMB/RMB pair's geometry are
++//! [`crate::hpe_pointer`], ported from Horizon PE's
++//! `crates/horizon-client/src/android_control_ui.rs` (the same project and
++//! licence). The file's place, its saved place (`HORIZON_HOME/ios-menu-pointer.json`
++//! through `ios_menu_pointer_store`) and the actions the game already reads
++//! (`Cursor`, `Button`, `Wheel`, `Save`) stay as they were, so nothing else in
++//! the game has to change.
++//!
++//! Where this differs from what the game used before, it is HPE that decides:
++//! a held touch clicks right when it lifts (500 ms or more), a drag never
++//! clicks, a second finger scrolls while the cursor stays, and the pair sits
++//! down the right edge from the middle unless the player moved it.
+ 
+-#[derive(Clone, Copy)]
+-pub enum Phase {
+-    Start,
+-    Move,
+-    End,
+-    Cancel,
+-}
+-#[derive(Debug, PartialEq)]
++use std::time::Instant;
++
++use crate::hpe_pointer::{HpePointer, PointerAction};
++
++pub use crate::hpe_pointer::Phase;
++
++/// What the pointer did, as the game reads it.
++#[derive(Clone, Copy, Debug, PartialEq)]
+ pub enum Action {
+     Cursor([f32; 2]),
++    /// The button (0 left, 1 right) and whether it went down.
+     Button(u8, bool),
++    /// Lines of wheel, the game's unit.
+     Wheel(f32),
+-    /// The grip left the pair somewhere new: the fraction of the screen it starts at.
++    /// The pair's place to keep, as fractions of the screen.
+     Save([f32; 2]),
+ }
+-struct Contact {
+-    point: [f32; 2],
+-    origin: [f32; 2],
+-    since: Instant,
+-    dragged: bool,
+-    button: Option<u8>,
+-    right_sent: bool,
+-}
+-/// A finger resting on the grip above the pair: it moves the pair only after resting for
+-/// [`GRIP_HOLD`]; a tap, or a finger sweeping across it, moves nothing.
+-struct Grip {
+-    id: u64,
+-    start: [f32; 2],
+-    since: Instant,
+-    /// The pair's top left corner when the finger took hold: the pair follows the finger.
+-    origin: Option<[f32; 2]>,
+-    /// Where the pair was left before this grip took it: a cancelled grip puts it back.
+-    origin_offset: Option<[f32; 2]>,
+-    /// It moved before it had rested: it will move nothing.
+-    swept: bool,
+-    moved: bool,
+-}
+-/// The pair as it is drawn, and the strip above it that takes the grip.
++
++/// The pair as it is drawn: LMB, RMB and the grip over them.
+ pub struct Geometry {
+     pub lmb: [f32; 4],
+     pub rmb: [f32; 4],
+     pub grip: [f32; 4],
+ }
+-/// The pointer buttons' side, their gap, and the grip above them.
+-const SIDE_MAX: f32 = 24.0;
+-const SIDE_MIN: f32 = 16.0;
+-const BUTTON_GAP: f32 = 8.0;
+-const GRIP_HEIGHT: f32 = 12.0;
+-const GRIP_ABOVE: f32 = 16.0;
+-/// How long a finger rests on the grip before the pair follows it.
+-const GRIP_HOLD: Duration = Duration::from_millis(400);
+-/// How far a resting finger may wander meanwhile.
+-const GRIP_SLOP: f32 = 6.0;
++
++/// One line per 9 points of a two-finger scroll, as the game's wheel reads it.
++const POINTS_PER_LINE: f32 = 9.0;
++
+ #[derive(Default)]
+ pub struct Pointer {
+-    contacts: HashMap<u64, Contact>,
+-    owner: Option<u64>,
+-    secondary: Option<u64>,
+-    scrolling: bool,
+-    /// At most one finger grips the pair: another finger on the grip is swallowed.
+-    grip: Option<Grip>,
+-    /// Where the player left the pair: fractions of the screen, `None` for the default place.
+-    offset: Option<[f32; 2]>,
++    hpe: HpePointer,
++    /// The buttons the game was told are down, so `reset` can let go of them.
++    pressed: [bool; 2],
++    /// A finger is on the pointer or its grip.
++    active: bool,
+ }
+-fn side(size: [f32; 2]) -> f32 {
+-    SIDE_MAX.min(size[1] / 4.0).max(SIDE_MIN)
+-}
+-fn pair_width(size: [f32; 2]) -> f32 {
+-    side(size) * 2.0 + BUTTON_GAP
+-}
+-fn default_origin(size: [f32; 2]) -> [f32; 2] {
+-    [size[0] - pair_width(size) - 8.0, size[1] * 0.42]
+-}
+-/// The pair's top left corner, moved whole onto the screen with its grip.
+-fn clamp_origin(origin: [f32; 2], size: [f32; 2]) -> [f32; 2] {
+-    let wide = pair_width(size);
+-    let tall = side(size);
+-    let left = 2.0;
+-    let right = (size[0] - wide - 2.0).max(left);
+-    let top = GRIP_ABOVE + 2.0;
+-    let bottom = (size[1] - tall - 2.0).max(top);
+-    [
+-        if origin[0].is_finite() {
+-            origin[0].clamp(left, right)
+-        } else {
+-            left
+-        },
+-        if origin[1].is_finite() {
+-            origin[1].clamp(top, bottom)
+-        } else {
+-            top
+-        },
+-    ]
+-}
++
+ impl Pointer {
+-    /// A pointer at the place the player left the pair, loaded by the caller.
++    /// A pointer whose pair sits where the player left it.
+     pub fn with_offset(offset: Option<[f32; 2]>) -> Self {
+-        let mut pointer = Self::default();
+-        pointer.set_offset(offset);
+-        pointer
+-    }
+-    pub fn set_offset(&mut self, offset: Option<[f32; 2]>) {
+-        self.offset = offset.filter(|[x, y]| x.is_finite() && y.is_finite());
+-    }
+-    pub fn offset(&self) -> Option<[f32; 2]> {
+-        self.offset
+-    }
+-    /// The pair's drawn rectangles and the grip's: drawing and hit-testing both use this.
+-    pub fn geometry(&self, size: [f32; 2]) -> Geometry {
+-        let edge = side(size);
+-        let origin = clamp_origin(
+-            self.offset
+-                .map_or_else(|| default_origin(size), |[x, y]| [x * size[0], y * size[1]]),
+-            size,
+-        );
+-        let [x, y] = origin;
+-        Geometry {
+-            lmb: [x, y, edge, edge],
+-            rmb: [x + edge + BUTTON_GAP, y, edge, edge],
+-            grip: [x, y - GRIP_ABOVE, pair_width(size), GRIP_HEIGHT],
++        Self {
++            hpe: HpePointer::with_place(offset),
++            ..Self::default()
+         }
+     }
+-    /// The LMB and RMB as they are drawn, left to right.
+-    pub fn buttons(size: [f32; 2]) -> [[f32; 4]; 2] {
+-        let geometry = Pointer::default().geometry(size);
+-        [geometry.lmb, geometry.rmb]
++
++    pub fn set_offset(&mut self, offset: Option<[f32; 2]>) {
++        self.hpe = HpePointer::with_place(offset);
+     }
+-    pub fn reset(&mut self) -> Vec<Action> {
+-        let releases = self
+-            .contacts
+-            .values()
+-            .filter_map(|c| c.button)
+-            .map(|b| Action::Button(b, false))
+-            .collect();
+-        // A screen change drops the contact state, never the place the player put the pair.
+-        let offset = self.offset;
+-        *self = Self::default();
+-        self.offset = offset;
+-        releases
++
++    pub fn offset(&self) -> Option<[f32; 2]> {
++        self.hpe.place()
+     }
+-    pub fn active(&self) -> bool {
+-        !self.contacts.is_empty() || self.grip.is_some()
+-    }
+-    pub fn owns(&self, id: u64) -> bool {
+-        self.contacts.contains_key(&id) || self.grip.as_ref().is_some_and(|grip| grip.id == id)
+-    }
+-    fn contains(rect: [f32; 4], point: [f32; 2]) -> bool {
+-        point[0] >= rect[0]
+-            && point[0] < rect[0] + rect[2]
+-            && point[1] >= rect[1]
+-            && point[1] < rect[1] + rect[3]
+-    }
+-    /// A contact that owns its finger and says nothing: a second finger on the grip, or a
+-    /// second finger on a button another finger holds.
+-    fn swallow(&mut self, id: u64, point: [f32; 2], now: Instant) {
+-        self.contacts.insert(
+-            id,
+-            Contact {
+-                point,
+-                origin: point,
+-                since: now,
+-                dragged: true,
+-                button: None,
+-                right_sent: true,
+-            },
+-        );
+-    }
+-    /// The pair follows the finger from where it was when the finger took hold.
+-    fn drag_grip(&mut self, grip: &mut Grip, point: [f32; 2], size: [f32; 2]) -> bool {
+-        let Some(origin) = grip.origin.or_else(|| {
+-            let geometry = self.geometry(size);
+-            Some([geometry.lmb[0], geometry.lmb[1]])
+-        }) else {
+-            return false;
+-        };
+-        let moved = [
+-            origin[0] + point[0] - grip.start[0],
+-            origin[1] + point[1] - grip.start[1],
+-        ];
+-        let origin = clamp_origin(moved, size);
+-        self.offset = Some([
+-            origin[0] / size[0].max(1.0),
+-            origin[1] / size[1].max(1.0),
+-        ]);
+-        true
+-    }
+-    /// Takes the grip contact through one event; returns what to emit and whether it ends here.
+-    fn grip_event(
+-        &mut self,
+-        grip: &mut Grip,
+-        phase: Phase,
+-        point: [f32; 2],
+-        size: [f32; 2],
+-        now: Instant,
+-    ) -> (Vec<Action>, bool) {
+-        let mut output = Vec::new();
+-        match phase {
+-            Phase::Move => {
+-                // A finger that rested is the pair's to move, however far this first
+-                // event travelled; one that wandered before resting moves nothing.
+-                if grip.origin.is_none() && !grip.swept {
+-                    if now.duration_since(grip.since) >= GRIP_HOLD {
+-                        let geometry = self.geometry(size);
+-                        grip.origin = Some([geometry.lmb[0], geometry.lmb[1]]);
+-                        grip.origin_offset = self.offset;
+-                    } else if (point[0] - grip.start[0]).hypot(point[1] - grip.start[1]) > GRIP_SLOP
+-                    {
+-                        grip.swept = true;
+-                    }
+-                }
+-                if grip.origin.is_some() {
+-                    grip.moved |= self.drag_grip(grip, point, size);
+-                }
+-                (output, false)
+-            }
+-            Phase::End => {
+-                if grip.moved {
+-                    if let Some(offset) = self.offset {
+-                        output.push(Action::Save(offset));
+-                    }
+-                }
+-                (output, true)
+-            }
+-            Phase::Cancel => {
+-                // A cancelled grip was never placed: the pair goes back where it was.
+-                self.offset = grip.origin_offset;
+-                (output, true)
+-            }
+-            Phase::Start => (output, false),
++
++    pub fn geometry(&self, size: [f32; 2]) -> Geometry {
++        let ([lmb, rmb], grip) = self.hpe.geometry(size);
++        Geometry {
++            lmb: lmb.0,
++            rmb: rmb.0,
++            grip,
+         }
+     }
++
++    pub fn active(&self) -> bool {
++        self.active
++    }
++
++    /// Whether `id` belongs to the pointer: its cursor finger or its grip.
++    pub fn owns(&self, id: u64) -> bool {
++        self.hpe.owns_relative(id) || self.hpe.owns_grip(id)
++    }
++
++    /// Every contact lets go, and a button the game holds is released.
++    pub fn reset(&mut self) -> Vec<Action> {
++        self.hpe.cancel_relative();
++        let mut actions = Vec::new();
++        for (index, down) in self.pressed.iter_mut().enumerate() {
++            if *down {
++                *down = false;
++                actions.push(Action::Button(index as u8, false));
++            }
++        }
++        self.active = false;
++        actions
++    }
++
++    /// HPE decides a click when the finger lifts, so nothing is due between
++    /// contacts.
++    pub fn tick(&mut self, _now: Instant) -> Vec<Action> {
++        Vec::new()
++    }
++
++    #[allow(clippy::too_many_arguments)]
+     pub fn event(
+         &mut self,
+         id: u64,
+@@ -245,347 +114,23 @@
+         point: [f32; 2],
+         cursor: [f32; 2],
+         size: [f32; 2],
+-        speed: f32,
+-        now: Instant,
++        sensitivity: f32,
++        _now: Instant,
+     ) -> Vec<Action> {
+-        let mut output = Vec::new();
+-        if self.grip.as_ref().is_some_and(|grip| grip.id == id) {
+-            let mut grip = self.grip.take().expect("the grip was just found");
+-            let (actions, done) = self.grip_event(&mut grip, phase, point, size, now);
+-            output.extend(actions);
+-            if !done {
+-                self.grip = Some(grip);
++        self.active = phase != Phase::End && phase != Phase::Cancel;
++        let mut actions = Vec::new();
++        for action in self.hpe.event(id, point, phase, cursor, size, sensitivity) {
++            match action {
++                PointerAction::Cursor(at) => actions.push(Action::Cursor(at)),
++                PointerAction::Button { right, pressed } => {
++                    let index = usize::from(right);
++                    self.pressed[index] = pressed;
++                    actions.push(Action::Button(index as u8, pressed));
++                }
++                PointerAction::Wheel(dy) => actions.push(Action::Wheel(-dy / POINTS_PER_LINE)),
++                PointerAction::Place(place) => actions.push(Action::Save(place)),
+             }
+-            return output;
+         }
+-        if matches!(phase, Phase::Start) {
+-            if self.owns(id) {
+-                return output;
+-            }
+-            let geometry = self.geometry(size);
+-            if Self::contains(geometry.grip, point) {
+-                if self.grip.is_some() {
+-                    // One grip at a time: the second finger holds nothing and says nothing.
+-                    self.swallow(id, point, now);
+-                } else {
+-                    self.grip = Some(Grip {
+-                        id,
+-                        start: point,
+-                        since: now,
+-                        origin: None,
+-                        origin_offset: self.offset,
+-                        swept: false,
+-                        moved: false,
+-                    });
+-                }
+-                return output;
+-            }
+-            let button = [geometry.lmb, geometry.rmb]
+-                .iter()
+-                .position(|rect| Self::contains(*rect, point))
+-                .map(|b| b as u8);
+-            if let Some(button) = button {
+-                if self
+-                    .contacts
+-                    .values()
+-                    .any(|contact| contact.button == Some(button))
+-                {
+-                    self.swallow(id, point, now);
+-                    return output;
+-                }
+-                output.push(Action::Button(button, true));
+-            } else if self.owner.is_none() && !self.scrolling {
+-                self.owner = Some(id);
+-            } else if self.secondary.is_none() {
+-                self.secondary = Some(id);
+-                self.scrolling = true;
+-                if let Some(owner) = self.owner.and_then(|key| self.contacts.get_mut(&key)) {
+-                    owner.dragged = true;
+-                }
+-            }
+-            self.contacts.insert(
+-                id,
+-                Contact {
+-                    point,
+-                    origin: point,
+-                    since: now,
+-                    dragged: false,
+-                    button,
+-                    right_sent: false,
+-                },
+-            );
+-            return output;
+-        }
+-        let Some(contact) = self.contacts.get_mut(&id) else {
+-            return output;
+-        };
+-        if matches!(phase, Phase::Move) {
+-            let delta = [point[0] - contact.point[0], point[1] - contact.point[1]];
+-            contact.point = point;
+-            if contact.button.is_some() {
+-                return output;
+-            }
+-            if self.secondary == Some(id) {
+-                output.push(Action::Wheel(-delta[1] / 9.0));
+-            } else if self.owner == Some(id) && !self.scrolling {
+-                contact.dragged |=
+-                    (point[0] - contact.origin[0]).hypot(point[1] - contact.origin[1]) > 3.0;
+-                let speed = if speed.is_finite() {
+-                    speed.clamp(0.5, 10.0)
+-                } else {
+-                    1.0
+-                };
+-                output.push(Action::Cursor([
+-                    (cursor[0] + delta[0] * speed).clamp(0.0, (size[0] - 1.0).max(0.0)),
+-                    (cursor[1] + delta[1] * speed).clamp(0.0, (size[1] - 1.0).max(0.0)),
+-                ]));
+-            }
+-            return output;
+-        }
+-        if let Some(button) = contact.button {
+-            output.push(Action::Button(button, false));
+-        } else if matches!(phase, Phase::End)
+-            && self.owner == Some(id)
+-            && !self.scrolling
+-            && !contact.dragged
+-            && !contact.right_sent
+-        {
+-            let button = u8::from(now.duration_since(contact.since) >= Duration::from_millis(500));
+-            output.extend([Action::Button(button, true), Action::Button(button, false)]);
+-        }
+-        self.contacts.remove(&id);
+-        if self.owner == Some(id) {
+-            self.owner = None;
+-        }
+-        if self.secondary == Some(id) {
+-            self.secondary = None;
+-        }
+-        if self.contacts.is_empty() && self.grip.is_none() {
+-            let offset = self.offset;
+-            *self = Self::default();
+-            self.offset = offset;
+-        }
+-        output
+-    }
+-    pub fn tick(&mut self, now: Instant) -> Vec<Action> {
+-        if self.scrolling || self.grip.is_some() {
+-            return Vec::new();
+-        }
+-        let Some(contact) = self.owner.and_then(|key| self.contacts.get_mut(&key)) else {
+-            return Vec::new();
+-        };
+-        if contact.button.is_none()
+-            && !contact.dragged
+-            && !contact.right_sent
+-            && now.duration_since(contact.since) >= Duration::from_millis(500)
+-        {
+-            contact.right_sent = true;
+-            return vec![Action::Button(1, true), Action::Button(1, false)];
+-        }
+-        Vec::new()
++        actions
+     }
+ }
+-
+-#[cfg(test)]
+-mod tests {
+-    use super::*;
+-    fn event(p: &mut Pointer, id: u64, phase: Phase, at: [f32; 2], now: Instant) -> Vec<Action> {
+-        p.event(id, phase, at, [50.0, 50.0], [300.0, 200.0], 2.0, now)
+-    }
+-    fn lmb_point(p: &Pointer) -> [f32; 2] {
+-        let [x, y, w, h] = p.geometry([300.0, 200.0]).lmb;
+-        [x + w / 2.0, y + h / 2.0]
+-    }
+-    fn grip_point(p: &Pointer) -> [f32; 2] {
+-        let [x, y, w, h] = p.geometry([300.0, 200.0]).grip;
+-        [x + w / 2.0, y + h / 2.0]
+-    }
+-    #[test]
+-    fn relative_drag_and_tap() {
+-        let n = Instant::now();
+-        let mut p = Pointer::default();
+-        event(&mut p, 0, Phase::Start, [10.0, 10.0], n);
+-        assert_eq!(
+-            event(&mut p, 0, Phase::Move, [20.0, 15.0], n),
+-            vec![Action::Cursor([70.0, 60.0])]
+-        );
+-        assert!(event(&mut p, 0, Phase::End, [20.0, 15.0], n).is_empty());
+-        event(&mut p, 0, Phase::Start, [10.0, 10.0], n);
+-        assert_eq!(
+-            event(&mut p, 0, Phase::End, [10.0, 10.0], n),
+-            vec![Action::Button(0, true), Action::Button(0, false)]
+-        );
+-    }
+-    #[test]
+-    fn hold_once_and_cancel() {
+-        let n = Instant::now();
+-        let mut p = Pointer::default();
+-        event(&mut p, 1, Phase::Start, [10.0, 10.0], n);
+-        assert_eq!(
+-            p.tick(n + Duration::from_millis(501)),
+-            vec![Action::Button(1, true), Action::Button(1, false)]
+-        );
+-        assert!(
+-            event(
+-                &mut p,
+-                1,
+-                Phase::End,
+-                [10.0, 10.0],
+-                n + Duration::from_secs(1)
+-            )
+-            .is_empty()
+-        );
+-        event(&mut p, 1, Phase::Start, [10.0, 10.0], n);
+-        assert!(event(&mut p, 1, Phase::Cancel, [10.0, 10.0], n).is_empty());
+-    }
+-    #[test]
+-    fn two_fingers_scroll_without_clicking() {
+-        let n = Instant::now();
+-        let mut p = Pointer::default();
+-        event(&mut p, 1, Phase::Start, [10.0, 10.0], n);
+-        event(&mut p, 2, Phase::Start, [20.0, 20.0], n);
+-        assert_eq!(
+-            event(&mut p, 2, Phase::Move, [20.0, 38.0], n),
+-            vec![Action::Wheel(-2.0)]
+-        );
+-        assert!(event(&mut p, 2, Phase::End, [20.0, 38.0], n).is_empty());
+-        assert!(event(&mut p, 1, Phase::End, [10.0, 10.0], n).is_empty());
+-    }
+-    #[test]
+-    fn duplicate_button_contact_is_owned_without_early_release() {
+-        let now = Instant::now();
+-        let mut pointer = Pointer::default();
+-        let at = lmb_point(&pointer);
+-        event(&mut pointer, 1, Phase::Start, at, now);
+-        assert!(event(&mut pointer, 2, Phase::Start, at, now).is_empty());
+-        assert!(pointer.owns(2));
+-        assert!(event(&mut pointer, 2, Phase::End, at, now).is_empty());
+-        assert_eq!(
+-            event(&mut pointer, 1, Phase::End, at, now),
+-            vec![Action::Button(0, false)]
+-        );
+-    }
+-    #[test]
+-    fn explicit_button_releases_on_reset() {
+-        let n = Instant::now();
+-        let mut p = Pointer::default();
+-        let at = lmb_point(&p);
+-        assert_eq!(
+-            event(&mut p, 3, Phase::Start, at, n),
+-            vec![Action::Button(0, true)]
+-        );
+-        assert_eq!(p.reset(), vec![Action::Button(0, false)]);
+-        assert!(!p.active());
+-    }
+-    #[test]
+-    fn resting_on_the_grip_moves_the_pair_and_saves_where_it_was_left() {
+-        let n = Instant::now();
+-        let mut p = Pointer::default();
+-        let grip = grip_point(&p);
+-        let before = p.geometry([300.0, 200.0]).lmb;
+-        assert!(event(&mut p, 4, Phase::Start, grip, n).is_empty());
+-        let later = n + Duration::from_millis(450);
+-        let moved = [grip[0] - 40.0, grip[1] + 60.0];
+-        assert!(event(&mut p, 4, Phase::Move, moved, later).is_empty());
+-        let after = p.geometry([300.0, 200.0]).lmb;
+-        assert!(after[0] < before[0], "the pair followed the finger left");
+-        assert!(after[1] > before[1], "the pair followed the finger down");
+-        let saved = event(&mut p, 4, Phase::End, moved, later);
+-        assert_eq!(saved.len(), 1);
+-        match saved[0] {
+-            Action::Save([x, y]) => {
+-                assert!((x * 300.0 - after[0]).abs() < 0.5);
+-                assert!((y * 200.0 - after[1]).abs() < 0.5);
+-            }
+-            _ => panic!("the grip saves its place on release: {saved:?}"),
+-        }
+-        assert_eq!(p.offset(), Some([after[0] / 300.0, after[1] / 200.0]));
+-        assert!(!p.active());
+-    }
+-    #[test]
+-    fn tapping_or_sweeping_the_grip_moves_nothing() {
+-        let n = Instant::now();
+-        let mut p = Pointer::default();
+-        let grip = grip_point(&p);
+-        assert!(event(&mut p, 5, Phase::Start, grip, n).is_empty());
+-        assert!(event(&mut p, 5, Phase::End, grip, n).is_empty());
+-        assert_eq!(p.offset(), None);
+-        assert!(event(&mut p, 6, Phase::Start, grip, n).is_empty());
+-        let swept = [grip[0] - 20.0, grip[1]];
+-        assert!(event(&mut p, 6, Phase::Move, swept, n).is_empty());
+-        assert!(
+-            event(
+-                &mut p,
+-                6,
+-                Phase::Move,
+-                swept,
+-                n + Duration::from_millis(600)
+-            )
+-            .is_empty()
+-        );
+-        assert!(event(&mut p, 6, Phase::End, swept, n + Duration::from_secs(1)).is_empty());
+-        assert_eq!(p.offset(), None);
+-    }
+-    #[test]
+-    fn a_second_finger_on_the_grip_cannot_steal_it() {
+-        let n = Instant::now();
+-        let mut p = Pointer::default();
+-        let grip = grip_point(&p);
+-        assert!(event(&mut p, 1, Phase::Start, grip, n).is_empty());
+-        // Before the first finger rested, a second finger lands on the same strip.
+-        assert!(event(&mut p, 2, Phase::Start, grip, n).is_empty());
+-        assert!(p.owns(2));
+-        let later = n + Duration::from_millis(450);
+-        let first = [grip[0] - 30.0, grip[1] + 20.0];
+-        assert!(event(&mut p, 1, Phase::Move, first, later).is_empty());
+-        let placed = p.geometry([300.0, 200.0]).lmb;
+-        // The second finger moves and breaks away: it moves nothing and saves nothing.
+-        let elsewhere = [grip[0] + 80.0, grip[1] + 90.0];
+-        assert!(event(&mut p, 2, Phase::Move, elsewhere, later).is_empty());
+-        assert_eq!(p.geometry([300.0, 200.0]).lmb, placed);
+-        assert!(event(&mut p, 2, Phase::End, elsewhere, later).is_empty());
+-        assert_eq!(p.geometry([300.0, 200.0]).lmb, placed);
+-        // The gripping finger still owns the pair and saves its place.
+-        let saved = event(&mut p, 1, Phase::End, first, later);
+-        assert!(matches!(saved.as_slice(), [Action::Save(_)]));
+-        assert!(!p.active());
+-    }
+-    #[test]
+-    fn cancelling_the_grip_puts_the_pair_back() {
+-        let n = Instant::now();
+-        let mut p = Pointer::default();
+-        p.set_offset(Some([0.5, 0.6]));
+-        let placed = p.geometry([300.0, 200.0]).lmb;
+-        let grip = grip_point(&p);
+-        assert!(event(&mut p, 8, Phase::Start, grip, n).is_empty());
+-        let later = n + Duration::from_millis(450);
+-        let dragged = [grip[0] - 60.0, grip[1] + 40.0];
+-        assert!(event(&mut p, 8, Phase::Move, dragged, later).is_empty());
+-        assert_ne!(p.geometry([300.0, 200.0]).lmb, placed);
+-        assert!(event(&mut p, 8, Phase::Cancel, dragged, later).is_empty());
+-        assert_eq!(p.geometry([300.0, 200.0]).lmb, placed);
+-        assert_eq!(p.offset(), Some([0.5, 0.6]));
+-        assert!(!p.active());
+-    }
+-    #[test]
+-    fn a_screen_change_keeps_the_place_the_pair_was_left() {
+-        let n = Instant::now();
+-        let mut p = Pointer::default();
+-        p.set_offset(Some([0.25, 0.5]));
+-        let at = lmb_point(&p);
+-        event(&mut p, 7, Phase::Start, at, n);
+-        assert_eq!(p.reset(), vec![Action::Button(0, false)]);
+-        assert_eq!(p.offset(), Some([0.25, 0.5]));
+-        assert!(!p.active());
+-    }
+-    #[test]
+-    fn a_saved_place_keeps_the_pair_on_screen() {
+-        let mut p = Pointer::default();
+-        p.set_offset(Some([9.0, -9.0]));
+-        let geometry = p.geometry([300.0, 200.0]);
+-        assert!(geometry.lmb[0] >= 0.0 && geometry.lmb[1] >= 0.0);
+-        assert!(geometry.rmb[0] + geometry.rmb[2] <= 300.0);
+-        assert!(geometry.lmb[1] + geometry.lmb[3] <= 200.0);
+-        assert!(geometry.grip[1] >= 0.0);
+-    }
+-}
+diff --git a/crates/horizon-client/src/lib.rs b/crates/horizon-client/src/lib.rs
+--- a/crates/horizon-client/src/lib.rs
++++ b/crates/horizon-client/src/lib.rs
+@@ -16,4 +16,5 @@
+ #[global_allocator]
+ static ALLOCATOR: horizon_threads::GameAllocator = horizon_threads::GAME_ALLOCATOR;
+ pub mod game;
++pub mod hpe_pointer;
+ pub mod orb_limits;

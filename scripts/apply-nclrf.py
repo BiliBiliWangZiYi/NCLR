@@ -104,3 +104,18 @@ apply(root / "patches/0031-ios-cross-target-stubs.patch")
 
 # Tick the phone's haptics under the touch controls, as Horizon PE does.
 apply(root / "patches/0032-ios-touch-haptics.patch")
+
+# Take Horizon PE's own input stack: the shell stops owning keyboard, mouse and
+# touch, the system's `UIKey`/`GCMouse` handlers in the patched winit deliver
+# them, and the home bar stays visible with both system edges deferred so a
+# thumb at the bottom reaches the game instead of leaving it.
+apply(root / "patches/0033-hpe-system-input.patch")
+
+# Horizon PE's mouse grip: a relative-drag L/R pair with its own pointer model.
+apply(root / "patches/0034-hpe-pointer.patch")
+
+# Horizon PE's touch controls: the layout, the controls and the layout editor.
+apply(root / "patches/0036-hpe-touch-controls.patch")
+
+# Horizon PE's world touch: the look stick, the tap/hold ray and the hotbar.
+apply(root / "patches/0037-hpe-world-touch.patch")

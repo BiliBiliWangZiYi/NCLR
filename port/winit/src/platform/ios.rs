@@ -259,55 +259,30 @@ impl WindowExtIOS for Window {
     }
 }
 
-/// Sends a hardware keyboard event from the GameController framework into the
-/// running event loop. `usage` is a USB HID keyboard usage code.
-pub fn send_hardware_key(usage: u16, pressed: bool, repeat: bool, modifiers: u8) {
-    crate::platform_impl::hardware_input::send_key(usage, pressed, repeat, modifiers);
-}
-
-/// Sends relative mouse motion in points and the matching pointer position in
-/// physical pixels from the GameController framework into the running event loop.
-pub fn send_hardware_mouse_motion(dx: f64, dy: f64, x: f64, y: f64) {
-    crate::platform_impl::hardware_input::send_mouse_motion(dx, dy, x, y);
-}
-
-/// Sends relative gameplay motion without moving the menu cursor.
-pub fn send_hardware_mouse_delta(dx: f64, dy: f64) {
-    crate::platform_impl::hardware_input::send_mouse_delta(dx, dy);
-}
-
-/// Sends a menu cursor position in physical pixels without turning the camera.
-pub fn send_hardware_mouse_position(x: f64, y: f64) {
-    crate::platform_impl::hardware_input::send_mouse_position(x, y);
-}
-
 /// Sends a touch the shell's window-level forwarder took over: id, phase
 /// (0 started, 1 moved, 2 ended, 3 cancelled) and physical pixels.
 pub fn send_touch(id: u64, phase: u8, x: f64, y: f64) {
     crate::platform_impl::hardware_input::send_touch(id, phase, x, y);
 }
 
-/// Sends an external mouse button (0 left, 1 right, 2 middle).
-pub fn send_hardware_mouse_button(button: u8, pressed: bool) {
-    crate::platform_impl::hardware_input::send_mouse_button(button, pressed);
-}
-
-/// Sends a line-based mouse wheel step.
-pub fn send_hardware_mouse_scroll(dx: f64, dy: f64) {
-    crate::platform_impl::hardware_input::send_mouse_scroll(dx, dy);
-}
-
-/// Whether UIKit's indirect pointer (AssistiveTouch, an iPad trackpad) should
-/// act as the game's mouse. The shell turns this on while it reports no
-/// GCMouse, so the pointer's taps and moves are not lost, and off with a real
-/// mouse attached, whose events GameController delivers already.
-pub fn set_indirect_pointer_as_mouse(enabled: bool) {
-    crate::platform_impl::hardware_input::set_indirect_pointer_as_mouse(enabled);
+/// Whether the app draws the mouse pointer itself: a mouse is attached to a
+/// device that shows no system cursor (an iPhone) and the view is not captured.
+/// Horizon PE draws its own pointer there; a captured or absent mouse answers no.
+pub fn drawn_pointer() -> bool {
+    crate::platform_impl::drawn_pointer()
 }
 
 /// Committed text from the shell's IME view (Chinese composition included).
 pub fn send_ime_commit(text: &str) {
     crate::platform_impl::hardware_input::send_ime_commit(text);
+}
+
+/// Enter and Backspace from the shell's IME view: the game's screens answer
+/// those two by key code, not by text, so they arrive as key events. `usage` is
+/// a USB HID keyboard usage code; any other usage is ignored (its text goes
+/// through [`send_ime_commit`]).
+pub fn send_ime_key(usage: u16, pressed: bool) {
+    crate::platform_impl::hardware_input::send_ime_key(usage, pressed);
 }
 
 /// Hands the text-input view to the UIKit shell: `begin` shows it and makes it

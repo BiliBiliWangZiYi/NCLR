@@ -1,7 +1,7 @@
 use std::cell::Cell;
 
 use objc2::rc::Retained;
-use objc2::{declare_class, msg_send_id, mutability, ClassType, DeclaredClass};
+use objc2::{declare_class, msg_send, msg_send_id, mutability, ClassType, DeclaredClass};
 use objc2_foundation::{MainThreadMarker, NSObject};
 use objc2_ui_kit::{
     UIDevice, UIInterfaceOrientationMask, UIRectEdge, UIResponder, UIStatusBarStyle,
@@ -36,6 +36,16 @@ declare_class!(
     }
 
     unsafe impl WinitViewController {
+        #[method(viewDidAppear:)]
+        fn view_did_appear(&self, animated: bool) {
+            let _: () = unsafe { msg_send![super(self), viewDidAppear: animated] };
+            // The launcher is a full-screen controller that takes first responder;
+            // the game view takes it back so a hardware keyboard keeps typing.
+            if let Some(view) = self.view() {
+                unsafe { view.becomeFirstResponder() };
+            }
+        }
+
         #[method(shouldAutorotate)]
         fn should_autorotate(&self) -> bool {
             true
@@ -61,12 +71,6 @@ declare_class!(
             self.ivars().prefers_pointer_locked.get()
         }
 
-        // The launcher sets both game controllers before asking UIKit to re-query them.
-        #[method(nclrSetPointerLockWanted:)]
-        fn set_pointer_lock_wanted(&self, wanted: bool) {
-            self.ivars().prefers_pointer_locked.set(wanted);
-        }
-
         #[method(supportedInterfaceOrientations)]
         fn supported_orientations(&self) -> UIInterfaceOrientationMask {
             self.ivars().supported_orientations.get()
@@ -83,6 +87,16 @@ declare_class!(
 );
 
 impl WinitViewController {
+    /// Asks UIKit for the pointer lock the game wants (`set_cursor_grab`). The
+    /// launcher's own `nclrSetPointerLockWanted:` sets the same flag without a
+    /// re-query, because it also swaps the view controllers in between.
+    pub(crate) fn set_pointer_locked(&self, locked: bool) {
+        if self.ivars().prefers_pointer_locked.replace(locked) != locked {
+            // Public UIKit API, available since iPadOS 14 (Horizon requires 16).
+            let _: () = unsafe { msg_send![self, setNeedsUpdateOfPrefersPointerLocked] };
+        }
+    }
+
     pub(crate) fn set_prefers_status_bar_hidden(&self, val: bool) {
         self.ivars().prefers_status_bar_hidden.set(val);
         self.setNeedsStatusBarAppearanceUpdate();

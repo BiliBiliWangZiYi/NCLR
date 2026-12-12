@@ -1,22 +1,26 @@
 #![allow(clippy::unnecessary_cast)]
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 
 use objc2::rc::Retained;
 use objc2::runtime::{NSObjectProtocol, ProtocolObject};
 use objc2::{declare_class, msg_send, msg_send_id, mutability, sel, ClassType, DeclaredClass};
 use objc2_foundation::{CGFloat, CGPoint, CGRect, MainThreadMarker, NSObject, NSSet, NSString};
 use objc2_ui_kit::{
-    UICoordinateSpace, UIEvent, UIForceTouchCapability, UIGestureRecognizer,
-    UIGestureRecognizerDelegate, UIGestureRecognizerState, UIKeyInput, UIPanGestureRecognizer,
-    UIPinchGestureRecognizer, UIResponder, UIRotationGestureRecognizer, UITapGestureRecognizer,
-    UITextInputTraits, UITouch, UITouchPhase, UITouchType, UITraitEnvironment, UIView,
+    UICoordinateSpace, UIDevice, UIEvent, UIForceTouchCapability, UIGestureRecognizer,
+    UIGestureRecognizerDelegate, UIGestureRecognizerState, UIHoverGestureRecognizer, UIKeyInput,
+    UIPanGestureRecognizer, UIPinchGestureRecognizer, UIPress, UIPressesEvent, UIResponder,
+    UIRotationGestureRecognizer, UITapGestureRecognizer, UITextInputTraits, UITouch, UITouchPhase,
+    UITouchType, UITraitEnvironment, UIUserInterfaceIdiom, UIView,
 };
 
 use super::app_state::{self, EventWrapper};
 use super::window::WinitUIWindow;
 use crate::dpi::PhysicalPosition;
 use crate::event::{ElementState, Event, Force, Ime, KeyEvent, Touch, TouchPhase, WindowEvent};
-use crate::keyboard::{Key, KeyCode, KeyLocation, NamedKey, NativeKeyCode, PhysicalKey};
+use crate::keyboard::{
+    Key, KeyCode, KeyLocation, ModifiersState, NamedKey, NativeKeyCode, PhysicalKey,
+};
 use crate::platform_impl::platform::DEVICE_ID;
 use crate::platform_impl::KeyEventExtra;
 use crate::window::{WindowAttributes, WindowId as RootWindowId};
@@ -31,6 +35,12 @@ pub struct WinitViewState {
     rotation_last_delta: Cell<CGFloat>,
     pinch_last_delta: Cell<CGFloat>,
     pan_last_delta: Cell<CGPoint>,
+    ime_allowed: Cell<bool>,
+    hidden_input: Retained<UIView>,
+    /// The hardware keys currently held, so a resign can release them and a
+    /// second `pressesBegan` for the same usage is the system's auto-repeat.
+    held_keys: RefCell<HashMap<usize, KeyEvent>>,
+    mouse: super::hardware_mouse::Mouse,
 }
 
 declare_class!(
@@ -317,6 +327,57 @@ declare_class!(
             app_state::handle_nonuser_event(mtm, gesture_event);
         }
 
+        // Remain a responder during gameplay while an empty input view hides the software keyboard.
+        #[method(inputView)]
+        fn input_view(&self) -> Option<&UIView> {
+            if self.ivars().ime_allowed.get() { None } else { Some(&*self.ivars().hidden_input) }
+        }
+
+        #[method(didMoveToWindow)]
+        fn did_move_to_window(&self) {
+            let _: () = unsafe { msg_send![super(self), didMoveToWindow] };
+            if self.window().is_some() { unsafe { self.becomeFirstResponder(); } }
+        }
+
+        #[method(resignFirstResponder)]
+        fn resign_first_responder(&self) -> bool {
+            self.release_hardware_keys();
+            self.set_mouse_captured(false);
+            unsafe { msg_send![super(self), resignFirstResponder] }
+        }
+
+        #[method(pressesBegan:withEvent:)]
+        fn presses_began(&self, presses: &NSSet<UIPress>, event: Option<&UIPressesEvent>) {
+            if !self.handle_presses(presses, ElementState::Pressed) {
+                let _: () = unsafe { msg_send![super(self), pressesBegan: presses withEvent: event] };
+            }
+        }
+
+        #[method(pressesEnded:withEvent:)]
+        fn presses_ended(&self, presses: &NSSet<UIPress>, event: Option<&UIPressesEvent>) {
+            if !self.handle_presses(presses, ElementState::Released) {
+                let _: () = unsafe { msg_send![super(self), pressesEnded: presses withEvent: event] };
+            }
+        }
+
+        #[method(pressesCancelled:withEvent:)]
+        fn presses_cancelled(&self, presses: &NSSet<UIPress>, event: Option<&UIPressesEvent>) {
+            if !self.handle_presses(presses, ElementState::Released) {
+                let _: () = unsafe { msg_send![super(self), pressesCancelled: presses withEvent: event] };
+            }
+        }
+
+        #[method(hardwareHover:)]
+        fn hardware_hover(&self, recognizer: &UIHoverGestureRecognizer) {
+            if self.ivars().mouse.captured() { return; }
+            let Some(window) = self.window() else { return };
+            let at = unsafe { recognizer.locationInView(Some(self)) };
+            app_state::handle_nonuser_event(MainThreadMarker::from(self),
+                EventWrapper::StaticEvent(Event::WindowEvent { window_id: RootWindowId(window.id()),
+                    event: WindowEvent::CursorMoved { device_id: DEVICE_ID,
+                        position: PhysicalPosition::new(at.x * self.contentScaleFactor(), at.y * self.contentScaleFactor()) } }));
+        }
+
         #[method(canBecomeFirstResponder)]
         fn can_become_first_responder(&self) -> bool {
             true
@@ -368,10 +429,24 @@ impl WinitView {
             rotation_last_delta: Cell::new(0.0),
             pinch_last_delta: Cell::new(0.0),
             pan_last_delta: Cell::new(CGPoint { x: 0.0, y: 0.0 }),
+            ime_allowed: Cell::new(false),
+            hidden_input: unsafe { UIView::new(mtm) },
+            held_keys: RefCell::new(HashMap::new()),
+            mouse: super::hardware_mouse::Mouse::default(),
         });
         let this: Retained<Self> = unsafe { msg_send_id![super(this), initWithFrame: frame] };
 
         this.setMultipleTouchEnabled(true);
+        // A hovering pointer (a trackpad, a mouse over an iPad) reports the cursor
+        // where gameplay menus draw it; the view keeps no pointer of its own.
+        let hover = unsafe {
+            UIHoverGestureRecognizer::initWithTarget_action(
+                mtm.alloc(),
+                Some(&*this),
+                Some(sel!(hardwareHover:)),
+            )
+        };
+        this.addGestureRecognizer(&hover);
 
         if let Some(scale_factor) = window_attributes.platform_specific.scale_factor {
             this.setContentScaleFactor(scale_factor as _);
@@ -480,35 +555,11 @@ impl WinitView {
         let os_supports_force = app_state::os_capabilities().force_touch;
         for touch in touches {
             let touch_type = touch.r#type();
-            // An indirect pointer (AssistiveTouch, an iPad trackpad) is the
-            // player's mouse when the shell reports no GCMouse: its position
-            // moves the menu cursor and its press clicks, as Horizon PE does.
-            // With a real mouse attached GameController sends the same pointer
-            // itself, so translating here would double every click.
-            if touch_type == UITouchType::IndirectPointer {
-                if super::hardware_input::indirect_pointer_as_mouse() {
-                    let location = touch.locationInView(Some(self));
-                    let scale_factor = self.contentScaleFactor();
-                    let point = PhysicalPosition::<f64>::from_logical::<(f64, f64), f64>(
-                        (location.x as _, location.y as _),
-                        scale_factor as f64,
-                    );
-                    super::hardware_input::send_mouse_position(point.x, point.y);
-                    match touch.phase() {
-                        UITouchPhase::Began => {
-                            super::hardware_input::send_mouse_button(0, true);
-                        }
-                        UITouchPhase::Ended | UITouchPhase::Cancelled => {
-                            super::hardware_input::send_mouse_button(0, false);
-                        }
-                        _ => {}
-                    }
-                }
-                continue;
-            }
-            // GameController delivers the external pointer separately. A
-            // UIKit pointer contact cannot switch the game to touch controls.
-            if !matches!(touch_type, UITouchType::Direct | UITouchType::Pencil) {
+            // A UIKit indirect pointer is the player's pointer on a device that has no
+            // system cursor of its own (an iPhone with AssistiveTouch) and is not captured:
+            // its position is the menu cursor and its press is the left button. A captured
+            // pointer is the game's, and GCMouse reports it through hardware_mouse.
+            if touch_type == UITouchType::IndirectPointer && self.ivars().mouse.captured() {
                 continue;
             }
             let logical_location = touch.locationInView(Some(self));
@@ -556,6 +607,33 @@ impl WinitView {
                     scale_factor as f64,
                 )
             };
+            if touch_type == UITouchType::IndirectPointer {
+                touch_events.push(EventWrapper::StaticEvent(Event::WindowEvent {
+                    window_id: RootWindowId(window.id()),
+                    event: WindowEvent::CursorMoved {
+                        device_id: DEVICE_ID,
+                        position: physical_location,
+                    },
+                }));
+                if matches!(
+                    phase,
+                    TouchPhase::Started | TouchPhase::Ended | TouchPhase::Cancelled
+                ) {
+                    touch_events.push(EventWrapper::StaticEvent(Event::WindowEvent {
+                        window_id: RootWindowId(window.id()),
+                        event: WindowEvent::MouseInput {
+                            device_id: DEVICE_ID,
+                            button: crate::event::MouseButton::Left,
+                            state: if phase == TouchPhase::Started {
+                                ElementState::Pressed
+                            } else {
+                                ElementState::Released
+                            },
+                        },
+                    }));
+                }
+                continue;
+            }
             touch_events.push(EventWrapper::StaticEvent(Event::WindowEvent {
                 window_id: RootWindowId(window.id()),
                 event: WindowEvent::Touch(Touch {
@@ -650,5 +728,126 @@ impl WinitView {
                 })
             }),
         );
+    }
+
+    pub(crate) fn set_mouse_captured(&self, captured: bool) {
+        self.ivars().mouse.capture(captured);
+        self.update_mice();
+    }
+
+    pub(crate) fn update_mice(&self) {
+        if let Some(window) = self.window() {
+            // A phone has no pointer and no pointer lock; the mouse keeps its own
+            // pointer there (hardware_mouse.rs).
+            let phone = UIDevice::currentDevice(MainThreadMarker::from(self)).userInterfaceIdiom()
+                == UIUserInterfaceIdiom::Phone;
+            let bounds = self.bounds();
+            let scale = self.contentScaleFactor() as f64;
+            self.ivars().mouse.update(
+                RootWindowId(window.id()),
+                phone,
+                (
+                    bounds.size.width as f64 * scale,
+                    bounds.size.height as f64 * scale,
+                ),
+                scale,
+            );
+        }
+    }
+
+    pub(crate) fn set_ime_allowed(&self, allowed: bool) {
+        self.ivars().ime_allowed.set(allowed);
+        unsafe {
+            self.reloadInputViews();
+            self.becomeFirstResponder();
+        }
+    }
+
+    fn emit_hardware_key(&self, event: KeyEvent) {
+        let Some(window) = self.window() else { return };
+        app_state::handle_nonuser_event(
+            MainThreadMarker::from(self),
+            EventWrapper::StaticEvent(Event::WindowEvent {
+                window_id: RootWindowId(window.id()),
+                event: WindowEvent::KeyboardInput {
+                    device_id: DEVICE_ID,
+                    event,
+                    is_synthetic: false,
+                },
+            }),
+        );
+    }
+
+    fn release_hardware_keys(&self) {
+        let held = std::mem::take(&mut *self.ivars().held_keys.borrow_mut());
+        for (_, mut event) in held {
+            event.state = ElementState::Released;
+            event.text = None;
+            event.repeat = false;
+            self.emit_hardware_key(event);
+        }
+        if let Some(window) = self.window() {
+            app_state::handle_nonuser_event(
+                MainThreadMarker::from(self),
+                EventWrapper::StaticEvent(Event::WindowEvent {
+                    window_id: RootWindowId(window.id()),
+                    event: WindowEvent::ModifiersChanged(ModifiersState::empty().into()),
+                }),
+            );
+        }
+    }
+
+    /// A hardware key from UIKit, with the layout's own characters: a German
+    /// keyboard types German, where a HID usage table could only guess.
+    fn handle_presses(&self, presses: &NSSet<UIPress>, state: ElementState) -> bool {
+        let mut handled = false;
+        for press in presses {
+            // UIKey is present only for keyboard presses (iOS 13.4+, app minimum is 16).
+            let Some(key) = (unsafe { press.key(MainThreadMarker::from(self)) }) else {
+                continue;
+            };
+            handled = true;
+            let usage = unsafe { key.keyCode() }.0 as usize;
+            let physical_key = super::hardware_keyboard::physical_key(usage);
+            let flags = unsafe { key.modifierFlags() }.0;
+            let mut modifiers = ModifiersState::empty();
+            modifiers.set(ModifiersState::SHIFT, flags & (1 << 17) != 0);
+            modifiers.set(ModifiersState::CONTROL, flags & (1 << 18) != 0);
+            modifiers.set(ModifiersState::ALT, flags & (1 << 19) != 0);
+            modifiers.set(ModifiersState::SUPER, flags & (1 << 20) != 0);
+            if let Some(window) = self.window() {
+                app_state::handle_nonuser_event(
+                    MainThreadMarker::from(self),
+                    EventWrapper::StaticEvent(Event::WindowEvent {
+                        window_id: RootWindowId(window.id()),
+                        event: WindowEvent::ModifiersChanged(modifiers.into()),
+                    }),
+                );
+            }
+            let text = unsafe { key.characters() }.to_string();
+            let logical_key = super::hardware_keyboard::logical_key(physical_key, &text);
+            let event_text = if state == ElementState::Pressed {
+                super::hardware_keyboard::key_text(&logical_key, &text)
+            } else {
+                None
+            };
+            let event = KeyEvent {
+                physical_key,
+                logical_key,
+                text: event_text,
+                location: super::hardware_keyboard::location(physical_key),
+                state,
+                repeat: state == ElementState::Pressed
+                    && self.ivars().held_keys.borrow().contains_key(&usage),
+                platform_specific: KeyEventExtra {},
+            };
+            if state == ElementState::Pressed {
+                self.ivars().held_keys.borrow_mut().insert(usage, event.clone());
+            } else {
+                self.ivars().held_keys.borrow_mut().remove(&usage);
+            }
+            self.emit_hardware_key(event);
+        }
+        handled
     }
 }

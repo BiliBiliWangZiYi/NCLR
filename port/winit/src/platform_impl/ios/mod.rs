@@ -2,6 +2,10 @@
 
 mod app_state;
 mod event_loop;
+pub(crate) mod hardware_keyboard;
+pub(crate) mod hardware_mouse;
+/// The shell's own injections (touch bridge, IME commits); the keyboard and
+/// mouse no longer come through it.
 pub(crate) mod hardware_input;
 mod monitor;
 mod notification_center;
@@ -17,6 +21,7 @@ pub(crate) use self::event_loop::{
     ActiveEventLoop, EventLoop, EventLoopProxy, OwnedDisplayHandle,
     PlatformSpecificEventLoopAttributes,
 };
+pub(crate) use self::hardware_mouse::drawn_pointer;
 pub(crate) use self::monitor::{MonitorHandle, VideoModeHandle};
 pub(crate) use self::window::{PlatformSpecificWindowAttributes, Window, WindowId};
 pub(crate) use crate::cursor::{
