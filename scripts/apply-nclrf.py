@@ -135,3 +135,8 @@ apply(root / "patches/0039-hpe-touch-haptics.patch")
 # installed on iOS, so the input decisions that cannot be seen on a phone (which
 # window policy, which mode, which device came or went) go there instead.
 apply(root / "patches/0040-ios-input-diagnostics.patch")
+
+# The launcher's own touch editor keeps arranging the controls: its world scene
+# is imported into PE's layout when its file is the one edited last, and PE's
+# in-game editor takes over from there.
+apply(root / "patches/0041-launcher-touch-layout.patch")
