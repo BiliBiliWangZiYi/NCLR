@@ -130,3 +130,8 @@ apply(root / "patches/0038-hpe-menu-touch-route.patch")
 # are the ones the shell actually plays: `0` is "nothing", so a press had to ask
 # for a light tick or the phone stayed still (it did, at 0032).
 apply(root / "patches/0039-hpe-touch-haptics.patch")
+
+# The shell keeps engine stdout/stderr in Documents/engine.log and no logger is
+# installed on iOS, so the input decisions that cannot be seen on a phone (which
+# window policy, which mode, which device came or went) go there instead.
+apply(root / "patches/0040-ios-input-diagnostics.patch")
