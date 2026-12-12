@@ -115,3 +115,7 @@ apply(root / "patches/0033-hpe-system-input.patch")
 # The menu pointer's pair keeps no grip strip: it cannot be dragged, and the
 # white bar above L and R is gone (the pair stays where the layout put it).
 apply(root / "patches/0034-nclr-menu-pointer-no-grip.patch")
+
+# A trade whose payment is in place must show its result: the menu's own
+# updateSellItem had stopped storing it, so the output slot stayed empty.
+apply(root / "patches/0035-nclr-merchant-result-slot.patch")
