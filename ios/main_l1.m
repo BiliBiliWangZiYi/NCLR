@@ -8592,10 +8592,18 @@ static UIWindow *NCLRIMEKeyWindow(void) {
 }
 
 - (void)end {
+    // The game's view takes the keyboard back: resigning the text view leaves the
+    // window without a first responder, and then a hardware key, which arrives as
+    // a UIKit press to the responder chain, goes nowhere until the next tap.
+    UIWindow *window = self.textView.window ?: NCLRIMEKeyWindow();
+    UIView *gameView = window.rootViewController.view;
     [self.textView resignFirstResponder];
     [self.textView removeFromSuperview];
     self.textView.text = @"";
     self.lastText = @"";
+    if (gameView != nil && gameView != self.textView && !gameView.isFirstResponder) {
+        [gameView becomeFirstResponder];
+    }
 }
 
 - (void)textViewDidChange:(UITextView *)textView {

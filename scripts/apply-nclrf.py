@@ -125,3 +125,8 @@ apply(root / "patches/0037-hpe-world-touch.patch")
 # first. PE's controls also follow PE's own keyboard/mouse mode, not the
 # launcher's touchpad profile.
 apply(root / "patches/0038-hpe-menu-touch-route.patch")
+
+# PE's controls tick the phone under the finger that presses one, and the styles
+# are the ones the shell actually plays: `0` is "nothing", so a press had to ask
+# for a light tick or the phone stayed still (it did, at 0032).
+apply(root / "patches/0039-hpe-touch-haptics.patch")

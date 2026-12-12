@@ -47,7 +47,8 @@ pub(crate) fn send_touch(id: u64, phase: u8, x: f64, y: f64) {
 
 /// Committed text from the shell's IME view: the same `WindowEvent::Ime` a
 /// desktop input method sends, so the game routes it through `ime_commit`.
-pub(crate) fn send_ime_commit(text: &str) {    let Some(mtm) = MainThreadMarker::new() else {
+pub(crate) fn send_ime_commit(text: &str) {
+    let Some(mtm) = MainThreadMarker::new() else {
         return;
     };
     let Some(window_id) = app_state::key_window_id() else {
