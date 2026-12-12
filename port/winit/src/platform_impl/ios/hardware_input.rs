@@ -9,7 +9,10 @@ use objc2_foundation::MainThreadMarker;
 use super::app_state::{self, EventWrapper};
 use super::DEVICE_ID;
 use crate::dpi::PhysicalPosition;
-use crate::event::{ElementState, Event, Ime, KeyEvent, Touch, TouchPhase, WindowEvent};
+use crate::event::{
+    DeviceEvent, ElementState, Event, Ime, KeyEvent, MouseButton, MouseScrollDelta, Touch,
+    TouchPhase, WindowEvent,
+};
 use crate::platform_impl::KeyEventExtra;
 
 /// A touch the shell's window-level forwarder took over: id, phase (0 started,
@@ -103,6 +106,114 @@ pub(crate) fn send_ime_key(usage: u16, pressed: bool) {
                     platform_specific: KeyEventExtra {},
                 },
                 is_synthetic: false,
+            },
+        }),
+    );
+}
+
+/// The shell's virtual mouse: motion in points, its position in physical pixels,
+/// and its buttons and wheel. The shell owns the pointer there (a touch drag on
+/// an iPhone), so these are the events it would have sent itself; GameController
+/// mice reach the game through `hardware_mouse.rs` instead.
+pub(crate) fn send_mouse_motion(dx: f64, dy: f64, x: f64, y: f64) {
+    let Some(mtm) = MainThreadMarker::new() else {
+        return;
+    };
+    let Some(window_id) = app_state::key_window_id() else {
+        return;
+    };
+    app_state::handle_nonuser_events(
+        mtm,
+        [
+            EventWrapper::StaticEvent(Event::DeviceEvent {
+                device_id: DEVICE_ID,
+                event: DeviceEvent::MouseMotion { delta: (dx, dy) },
+            }),
+            EventWrapper::StaticEvent(Event::WindowEvent {
+                window_id,
+                event: WindowEvent::CursorMoved {
+                    device_id: DEVICE_ID,
+                    position: PhysicalPosition::new(x, y),
+                },
+            }),
+        ],
+    );
+}
+
+pub(crate) fn send_mouse_delta(dx: f64, dy: f64) {
+    let Some(mtm) = MainThreadMarker::new() else {
+        return;
+    };
+    app_state::handle_nonuser_event(
+        mtm,
+        EventWrapper::StaticEvent(Event::DeviceEvent {
+            device_id: DEVICE_ID,
+            event: DeviceEvent::MouseMotion { delta: (dx, dy) },
+        }),
+    );
+}
+
+pub(crate) fn send_mouse_position(x: f64, y: f64) {
+    let (Some(mtm), Some(window_id)) = (MainThreadMarker::new(), app_state::key_window_id()) else {
+        return;
+    };
+    app_state::handle_nonuser_event(
+        mtm,
+        EventWrapper::StaticEvent(Event::WindowEvent {
+            window_id,
+            event: WindowEvent::CursorMoved {
+                device_id: DEVICE_ID,
+                position: PhysicalPosition::new(x, y),
+            },
+        }),
+    );
+}
+
+pub(crate) fn send_mouse_button(button: u8, pressed: bool) {
+    let Some(mtm) = MainThreadMarker::new() else {
+        return;
+    };
+    let Some(window_id) = app_state::key_window_id() else {
+        return;
+    };
+    let button = match button {
+        0 => MouseButton::Left,
+        1 => MouseButton::Right,
+        2 => MouseButton::Middle,
+        _ => return,
+    };
+    app_state::handle_nonuser_event(
+        mtm,
+        EventWrapper::StaticEvent(Event::WindowEvent {
+            window_id,
+            event: WindowEvent::MouseInput {
+                device_id: DEVICE_ID,
+                state: if pressed {
+                    ElementState::Pressed
+                } else {
+                    ElementState::Released
+                },
+                button,
+            },
+        }),
+    );
+}
+
+pub(crate) fn send_mouse_scroll(dx: f64, dy: f64) {
+    let Some(mtm) = MainThreadMarker::new() else {
+        return;
+    };
+    let Some(window_id) = app_state::key_window_id() else {
+        return;
+    };
+    app_state::handle_nonuser_event(
+        mtm,
+        EventWrapper::StaticEvent(Event::WindowEvent {
+            window_id,
+            event: WindowEvent::MouseWheel {
+                device_id: DEVICE_ID,
+                delta: MouseScrollDelta::LineDelta(dx as f32, dy as f32),
+                phase: TouchPhase::Moved,
             },
         }),
     );

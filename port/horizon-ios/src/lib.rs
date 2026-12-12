@@ -83,26 +83,41 @@ pub extern "C" fn horizon_ios_hardware_key(usage: u16, pressed: i32, repeat: i32
 /// linkable no-ops for the code the shell still carries.
 #[unsafe(no_mangle)]
 pub extern "C" fn horizon_ios_hardware_mouse_motion(dx: f64, dy: f64, x: f64, y: f64) {
+    #[cfg(target_os = "ios")]
+    winit::platform::ios::send_mouse_motion(dx, dy, x, y);
+    #[cfg(not(target_os = "ios"))]
     let _ = (dx, dy, x, y);
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn horizon_ios_hardware_mouse_delta(dx: f64, dy: f64) {
+    #[cfg(target_os = "ios")]
+    winit::platform::ios::send_mouse_delta(dx, dy);
+    #[cfg(not(target_os = "ios"))]
     let _ = (dx, dy);
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn horizon_ios_hardware_mouse_position(x: f64, y: f64) {
+    #[cfg(target_os = "ios")]
+    winit::platform::ios::send_mouse_position(x, y);
+    #[cfg(not(target_os = "ios"))]
     let _ = (x, y);
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn horizon_ios_hardware_mouse_button(button: i32, pressed: i32) {
+    #[cfg(target_os = "ios")]
+    winit::platform::ios::send_mouse_button(button.clamp(0, 255) as u8, pressed != 0);
+    #[cfg(not(target_os = "ios"))]
     let _ = (button, pressed);
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn horizon_ios_hardware_mouse_scroll(dx: f64, dy: f64) {
+    #[cfg(target_os = "ios")]
+    winit::platform::ios::send_mouse_scroll(dx, dy);
+    #[cfg(not(target_os = "ios"))]
     let _ = (dx, dy);
 }
 

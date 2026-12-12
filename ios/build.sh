@@ -166,7 +166,7 @@ if grep -Fq 'horizon_ios_gamepad_state' "$MAIN_SOURCE"; then
     cp -R "$ROOT/assets/controlify" "$APP/controlify"
 fi
 if grep -q 'NCLRMenuCursor' "$MAIN_SOURCE"; then
-    cp -X "$ROOT/assets/cursor/dot.png" "$APP/NCLRMenuCursor.png"
+    cp -X "$ROOT/assets/cursor/arrow.png" "$APP/NCLRMenuCursor.png"
 fi
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" "$APP/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $BUNDLE_ID" "$APP/Info.plist"

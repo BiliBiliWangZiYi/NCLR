@@ -359,6 +359,11 @@ private struct LauncherPage: View {
                 }
                 text("快速拖动时增强视角转速，可调 0～2；0 为关闭加速。", 11, .regular, "subdued")
             }
+            VStack(alignment: .leading, spacing: 4) {
+                text("虚拟鼠标", 14, .semibold, "ink").accessibilityHidden(true)
+                control("virtualMouse", height: 44)
+                text("打开：由触屏拖动驱动屏幕上的指针；关闭：直接触屏转动视角。", 11, .regular, "subdued")
+            }
         }
     }
 

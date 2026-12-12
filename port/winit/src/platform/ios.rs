@@ -265,6 +265,30 @@ pub fn send_touch(id: u64, phase: u8, x: f64, y: f64) {
     crate::platform_impl::hardware_input::send_touch(id, phase, x, y);
 }
 
+/// The UIKit shell's virtual mouse: a touch drag moves the pointer, so the shell
+/// sends the pointer's motion, position, buttons and wheel here. GameController
+/// mice come through `hardware_mouse.rs` instead; the two never run at once
+/// (the shell only drives its virtual mouse when no `GCMouse` is attached).
+pub fn send_mouse_motion(dx: f64, dy: f64, x: f64, y: f64) {
+    crate::platform_impl::hardware_input::send_mouse_motion(dx, dy, x, y);
+}
+
+pub fn send_mouse_delta(dx: f64, dy: f64) {
+    crate::platform_impl::hardware_input::send_mouse_delta(dx, dy);
+}
+
+pub fn send_mouse_position(x: f64, y: f64) {
+    crate::platform_impl::hardware_input::send_mouse_position(x, y);
+}
+
+pub fn send_mouse_button(button: u8, pressed: bool) {
+    crate::platform_impl::hardware_input::send_mouse_button(button, pressed);
+}
+
+pub fn send_mouse_scroll(dx: f64, dy: f64) {
+    crate::platform_impl::hardware_input::send_mouse_scroll(dx, dy);
+}
+
 /// Whether the app draws the mouse pointer itself: a mouse is attached to a
 /// device that shows no system cursor (an iPhone) and the view is not captured.
 /// Horizon PE draws its own pointer there; a captured or absent mouse answers no.
