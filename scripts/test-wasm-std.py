@@ -171,6 +171,7 @@ def check_preparation():
             'crates/horizon-client/src/game/network/remote/mod.rs',
             'crates/horizon-client/src/game/world/integrated.rs',
             'crates/horizon-client/src/game/network/friends.rs',
+            'crates/horizon-client/src/game/network/lan_trading.rs',
             'crates/horizon-client/src/multiplayer.rs',
             'crates/horizon-client/src/net.rs',
             'crates/horizon-client/tests/lan_bot.rs',
@@ -184,7 +185,7 @@ def check_preparation():
         assert before == {path: path.read_bytes() for path in paths}
         shutil.rmtree(horizon / 'crates/horizon-client-render/src/controlify_assets')
         env['GIT_CEILING_DIRECTORIES'] = str(horizon.parent)
-        for patch in ('direct-multiplayer', 'ios-workbench-right-click', 'ios-gamemode-touchpad', 'ios-controller-hint-layout', 'ios-controller-settings-language', 'ios-controlify-ui', 'ios-controller-experience', 'ios-mod-version-compatibility',
+        for patch in ('merchant-offer-refresh', 'direct-multiplayer', 'ios-workbench-right-click', 'ios-gamemode-touchpad', 'ios-controller-hint-layout', 'ios-controller-settings-language', 'ios-controlify-ui', 'ios-controller-experience', 'ios-mod-version-compatibility',
                       'ios-compact-recipe-book', 'ios-gameplay-controls-and-recipes', 'touchpad-button-modes',
                       'ios-mouse-cursor-size', 'ios-mouse-cursor-style', 'ios-locked-mouse-cursor', 'ios-yggdrasil', 'ios-gamepad-touch-visibility', 'ios-controller', 'ios-input-audit',
                       'ios-title-touch', 'ios-frame-generation', 'wasm-reservation', 'wasm-memory',
