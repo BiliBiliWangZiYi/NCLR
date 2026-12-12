@@ -1,4 +1,4 @@
-﻿#import <UIKit/UIKit.h>
+#import <UIKit/UIKit.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <ImageIO/ImageIO.h>
 #import "NCLRSidebar.h"
@@ -2169,7 +2169,10 @@ static void NCLRObserveGamepadCurrent(id target) {
     if (active && gameCursor && !mouseLook) {
         [self publishMenuCursorInView:gameWindow.rootViewController.view];
     }
-    horizon_ios_set_locked_mouse_cursor(gameCursor ? 1 : 0);
+    // The title screen owns the window like a menu does: with a shell pointer
+    // image the game draws it there too (it hides itself once the world holds
+    // the pointer).
+    horizon_ios_set_locked_mouse_cursor((gameCursor || NCLRHardwareGameActive) ? 1 : 0);
     if (requestChanged) [self requestPointerLock];
     NCLRLog(@"pointer: capture=%d request=%d locked=%d look=%d gameCursor=%d available=%d padEscape=%d virtual=%d",
             self.phoneMouseCaptured, desired, held, mouseLook, gameCursor,
@@ -2988,7 +2991,10 @@ static void NCLRObserveGamepadCurrent(id target) {
     if (held && !mouseLook) {
         [self publishMenuCursorInView:gameWindow.rootViewController.view];
     }
-    horizon_ios_set_locked_mouse_cursor(gameCursor ? 1 : 0);
+    // The title screen owns the window like a menu does: with a shell pointer
+    // image the game draws it there too (it hides itself once the world holds
+    // the pointer).
+    horizon_ios_set_locked_mouse_cursor((gameCursor || NCLRHardwareGameActive) ? 1 : 0);
     if (requestChanged) [self requestPointerLock];
     NCLRLog(@"pointer: request=%d locked=%d look=%d", desired, held, mouseLook);
 }
@@ -3572,6 +3578,44 @@ static NSString *NCLRActiveTouchController(void) {
     }
     [defaults setObject:selected forKey:NCLRTouchControllerPreference];
     return selected;
+}
+
+/// The default menu pointer: Windows' arrow, drawn once into Documents so the
+/// engine can load it like any other cursor image. White with a black edge, the
+/// way the Windows pointer is, and small: the engine draws it at 18 points.
+static NSURL *NCLRArrowCursorURL(void) {
+    static NSURL *url;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSString *path = [NCLRDocuments() stringByAppendingPathComponent:@"menu-cursor-arrow.png"];
+        if (![NSFileManager.defaultManager fileExistsAtPath:path]) {
+            UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat defaultFormat];
+            format.scale = 1.0;
+            format.opaque = NO;
+            UIGraphicsImageRenderer *renderer =
+                [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(64.0, 64.0) format:format];
+            NSData *png = [renderer PNGDataWithActions:^(UIGraphicsImageRendererContext *context) {
+                CGContextRef c = context.CGContext;
+                CGContextSetLineJoin(c, kCGLineJoinRound);
+                CGContextSetLineWidth(c, 3.0);
+                CGContextBeginPath(c);
+                CGContextMoveToPoint(c, 5.0, 3.0);
+                CGContextAddLineToPoint(c, 5.0, 48.0);
+                CGContextAddLineToPoint(c, 16.0, 37.0);
+                CGContextAddLineToPoint(c, 23.0, 56.0);
+                CGContextAddLineToPoint(c, 32.0, 52.5);
+                CGContextAddLineToPoint(c, 25.0, 33.5);
+                CGContextAddLineToPoint(c, 39.0, 33.5);
+                CGContextClosePath(c);
+                CGContextSetFillColorWithColor(c, UIColor.whiteColor.CGColor);
+                CGContextSetStrokeColorWithColor(c, UIColor.blackColor.CGColor);
+                CGContextDrawPath(c, kCGPathFillStroke);
+            }];
+            [png writeToFile:path atomically:YES];
+        }
+        url = [NSURL fileURLWithPath:path];
+    });
+    return url;
 }
 
 static NSURL *NCLRCustomMouseCursorURL(void) {
@@ -5774,13 +5818,14 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
     unsetenv("NCLR_MENU_CURSOR_SIZE_POINTS");
     if (input.mouseCursorStyle != NCLRMouseCursorSystem) {
         NSURL *custom = NCLRCustomMouseCursorURL();
-        NSURL *cursor = input.mouseCursorStyle == NCLRMouseCursorCustom && NCLRReadMouseCursorPNG(custom)
-            ? custom : [NSBundle.mainBundle URLForResource:@"NCLRMenuCursor" withExtension:@"png"];
+        BOOL ownImage = input.mouseCursorStyle == NCLRMouseCursorCustom && NCLRReadMouseCursorPNG(custom);
+        NSURL *cursor = ownImage ? custom : NCLRArrowCursorURL();
         if (cursor) {
             setenv("NCLR_MENU_CURSOR_PNG", cursor.fileSystemRepresentation, 1);
-            if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone &&
-                [cursor.lastPathComponent isEqualToString:@"NCLRMenuCursor.png"]) {
-                setenv("NCLR_MENU_CURSOR_SIZE_POINTS", "10.8", 1);
+            if (!ownImage) {
+                // The white dot was 10.8 points; an arrow needs a little more to
+                // read as a pointer, and the shell still keeps it small.
+                setenv("NCLR_MENU_CURSOR_SIZE_POINTS", "18", 1);
             }
         }
     }
@@ -7329,6 +7374,7 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
 @property (nonatomic, strong) UILabel *deadzoneValue;
 @property (nonatomic, strong) UISwitch *sprintButtonSwitch;
 @property (nonatomic, strong) UISwitch *iconLabelsSwitch;
+@property (nonatomic, strong) UISwitch *virtualMouseSwitch;
 @property (nonatomic, strong) NSMutableDictionary<NSString *, UISwitch *> *visibilitySwitches;
 @property (nonatomic, strong) NSMutableArray<UIButton *> *keyButtons;
 @property (nonatomic, strong) UIView *preview;
@@ -7889,6 +7935,18 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
         @[iconLabelsLabel, iconLabelsSpacer, self.iconLabelsSwitch]];
     iconLabelsRow.axis = UILayoutConstraintAxisHorizontal;
     iconLabelsRow.alignment = UIStackViewAlignmentCenter;
+
+    UILabel *virtualMouseLabel = [self label:@"虚拟鼠标" size:12.0 weight:UIFontWeightSemibold
+                                       color:NCLRColor(0.94, 0.94, 0.94, 1.0)];
+    self.virtualMouseSwitch = [[UISwitch alloc] init];
+    self.virtualMouseSwitch.on = NCLRInputPreferences.shared.virtualMouse;
+    [self.virtualMouseSwitch addTarget:self action:@selector(virtualMouseChanged:)
+                      forControlEvents:UIControlEventValueChanged];
+    UIView *virtualMouseSpacer = [[UIView alloc] init];
+    UIStackView *virtualMouseRow = [[UIStackView alloc] initWithArrangedSubviews:
+        @[virtualMouseLabel, virtualMouseSpacer, self.virtualMouseSwitch]];
+    virtualMouseRow.axis = UILayoutConstraintAxisHorizontal;
+    virtualMouseRow.alignment = UIStackViewAlignmentCenter;
     self.presetControl = [[UISegmentedControl alloc] initWithItems:@[@"FCL", @"经典", @"极简"]];
     self.presetControl.selectedSegmentIndex = 0;
     [self.presetControl addTarget:self action:@selector(presetChanged:)
@@ -7899,7 +7957,7 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
                 forControlEvents:UIControlEventValueChanged];
     UIStackView *settings = [[UIStackView alloc] initWithArrangedSubviews:
         @[self.styleControl, self.sizeRow, opacityRow,
-          self.modeControl, dynamicRow, leftRow, sprintRow, sensitivityRow, deadzoneRow, sprintButtonRow, iconLabelsRow]];
+          self.modeControl, dynamicRow, leftRow, sprintRow, virtualMouseRow, sensitivityRow, deadzoneRow, sprintButtonRow, iconLabelsRow]];
     settings.axis = UILayoutConstraintAxisVertical;
     settings.spacing = 8.0;
     settings.hidden = YES;
@@ -8710,6 +8768,14 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
 - (void)sensitivityChanged:(UISlider *)slider {
     NCLRKeymap.shared.sensitivity = slider.value;
     self.sensitivityValue.text = [NSString stringWithFormat:@"%.1fx", slider.value];
+}
+
+/// The launcher's switch for the virtual mouse: the game reads it through
+/// `horizon_ios_set_virtual_mouse_mode`, and the engine applies it at once.
+- (void)virtualMouseChanged:(UISwitch *)sender {
+    NCLRInputPreferences.shared.virtualMouse = sender.isOn;
+    [NCLRInputPreferences.shared save];
+    NCLRApplyVirtualMouseMode();
 }
 
 - (void)iconLabelsChanged:(UISwitch *)sender {

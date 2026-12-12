@@ -1,0 +1,33 @@
+diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
+index 85ff93a..20ed6aa 100644
+--- a/crates/horizon-client/src/game.rs
++++ b/crates/horizon-client/src/game.rs
+@@ -4895,14 +4895,6 @@ impl Game<'_> {
+         let geometry = self
+             .ios_menu_pointer
+             .geometry([batch.width, batch.height]);
+-        batch.fill(
+-            &self.gui.atlas,
+-            geometry.grip[0],
+-            geometry.grip[1],
+-            geometry.grip[2],
+-            geometry.grip[3],
+-            0xFFB0B0B0,
+-        );
+         for (index, [x, y, w, h]) in [geometry.lmb, geometry.rmb].into_iter().enumerate() {
+             horizon_client_render::ui::button(
+                 &mut batch,
+diff --git a/crates/horizon-client/src/ios_menu_pointer.rs b/crates/horizon-client/src/ios_menu_pointer.rs
+index 89a2512..3ca1b1c 100644
+--- a/crates/horizon-client/src/ios_menu_pointer.rs
++++ b/crates/horizon-client/src/ios_menu_pointer.rs
+@@ -126,7 +126,8 @@ impl Pointer {
+         Geometry {
+             lmb: [x, y, edge, edge],
+             rmb: [x + edge + BUTTON_GAP, y, edge, edge],
+-            grip: [x, y - GRIP_ABOVE, pair_width(size), GRIP_HEIGHT],
++            // No grip strip: the pair stays where it is (empty rect, never hit).
++            grip: [0.0; 4],
+         }
+     }
+     /// The LMB and RMB as they are drawn, left to right.
