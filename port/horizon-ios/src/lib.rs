@@ -64,6 +64,55 @@ pub extern "C" fn horizon_ios_set_hardware_input(attached: i32, mouse: i32) {
     let _ = (attached, mouse);
 }
 
+/// The old shell bridge's key entry point: the text view's Enter and Backspace
+/// still travel through it. UIKit `UIKey` presses are the keyboard (winit's
+/// view), so the only thing left here is the IME's own two keys.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_hardware_key(usage: u16, pressed: i32, repeat: i32, modifiers: u8) {
+    #[cfg(target_os = "ios")]
+    {
+        let _ = (repeat, modifiers);
+        winit::platform::ios::send_ime_key(usage, pressed != 0);
+    }
+    #[cfg(not(target_os = "ios"))]
+    let _ = (usage, pressed, repeat, modifiers);
+}
+
+/// The shell's GameController mouse handlers are gone (winit's own `GCMouse`
+/// handlers in `hardware_mouse.rs` deliver the pointer), so these stay as
+/// linkable no-ops for the code the shell still carries.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_hardware_mouse_motion(dx: f64, dy: f64, x: f64, y: f64) {
+    let _ = (dx, dy, x, y);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_hardware_mouse_delta(dx: f64, dy: f64) {
+    let _ = (dx, dy);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_hardware_mouse_position(x: f64, y: f64) {
+    let _ = (x, y);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_hardware_mouse_button(button: i32, pressed: i32) {
+    let _ = (button, pressed);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_hardware_mouse_scroll(dx: f64, dy: f64) {
+    let _ = (dx, dy);
+}
+
+/// An AssistiveTouch or trackpad contact used to be turned into the mouse by the
+/// shell; the mouse now comes from winit, so the flag only has to link.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_set_indirect_pointer_as_mouse(enabled: i32) {
+    let _ = enabled;
+}
+
 /// Keyboard presence only. Key events are supplied by UIKit UIKey in winit.
 #[unsafe(no_mangle)]
 pub extern "C" fn horizon_ios_set_keyboard_connected(connected: i32) {

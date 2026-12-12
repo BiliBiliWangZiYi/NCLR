@@ -105,38 +105,9 @@ apply(root / "patches/0031-ios-cross-target-stubs.patch")
 # Tick the phone's haptics under the touch controls, as Horizon PE does.
 apply(root / "patches/0032-ios-touch-haptics.patch")
 
-# Take Horizon PE's own input stack: the shell stops owning keyboard, mouse and
-# touch, the system's `UIKey`/`GCMouse` handlers in the patched winit deliver
-# them, and the home bar stays visible with both system edges deferred so a
-# thumb at the bottom reaches the game instead of leaving it.
+# Horizon PE's keyboard and mouse channel only: UIKit's UIKey presses and
+# GCMouse handlers in the patched winit deliver them, the shell keeps no second
+# owner of either, and the window keeps the home bar visible with both system
+# edges deferred, so a thumb at the bottom reaches the game instead of leaving
+# it. The touchpad, the keypad and the menus stay NCLR's own.
 apply(root / "patches/0033-hpe-system-input.patch")
-
-# Horizon PE's mouse grip: a relative-drag L/R pair with its own pointer model.
-apply(root / "patches/0034-hpe-pointer.patch")
-
-# Horizon PE's touch controls: the layout, the controls and the layout editor.
-apply(root / "patches/0036-hpe-touch-controls.patch")
-
-# Horizon PE's world touch: the look stick, the tap/hold ray and the hotbar.
-apply(root / "patches/0037-hpe-world-touch.patch")
-
-# Horizon PE has no menu scene: a screen owns its own touches, with PE's drawn
-# pointer over it, so the launcher's per-scene controls stop taking the finger
-# first. PE's controls also follow PE's own keyboard/mouse mode, not the
-# launcher's touchpad profile.
-apply(root / "patches/0038-hpe-menu-touch-route.patch")
-
-# PE's controls tick the phone under the finger that presses one, and the styles
-# are the ones the shell actually plays: `0` is "nothing", so a press had to ask
-# for a light tick or the phone stayed still (it did, at 0032).
-apply(root / "patches/0039-hpe-touch-haptics.patch")
-
-# The shell keeps engine stdout/stderr in Documents/engine.log and no logger is
-# installed on iOS, so the input decisions that cannot be seen on a phone (which
-# window policy, which mode, which device came or went) go there instead.
-apply(root / "patches/0040-ios-input-diagnostics.patch")
-
-# The launcher's own touch editor keeps arranging the controls: its world scene
-# is imported into PE's layout when its file is the one edited last, and PE's
-# in-game editor takes over from there.
-apply(root / "patches/0041-launcher-touch-layout.patch")
