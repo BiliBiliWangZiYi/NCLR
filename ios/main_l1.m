@@ -33,6 +33,36 @@
 #include <execinfo.h>
 #include <signal.h>
 
+// Older cached engines can still launch without the Direct Multiplayer UI.
+extern void nclr_direct_install(void (*callback)(uint32_t, bool)) __attribute__((weak_import));
+extern void nclr_direct_background(void) __attribute__((weak_import));
+
+static void NCLRInviteAction(uint32_t number, bool share) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        NSString *code = [NSString stringWithFormat:@"%06u", (unsigned)number];
+        if (!share) {
+            UIPasteboard.generalPasteboard.string = code;
+            return;
+        }
+        for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+            if (![scene isKindOfClass:UIWindowScene.class] ||
+                scene.activationState != UISceneActivationStateForegroundActive) continue;
+            for (UIWindow *window in ((UIWindowScene *)scene).windows) {
+                if (!window.isKeyWindow || !window.rootViewController) continue;
+                UIViewController *vc = window.rootViewController;
+                while (vc.presentedViewController) vc = vc.presentedViewController;
+                UIActivityViewController *sheet = [[UIActivityViewController alloc]
+                    initWithActivityItems:@[code] applicationActivities:nil];
+                sheet.popoverPresentationController.sourceView = vc.view;
+                sheet.popoverPresentationController.sourceRect = CGRectMake(
+                    CGRectGetMidX(vc.view.bounds), CGRectGetMidY(vc.view.bounds), 1, 1);
+                [vc presentViewController:sheet animated:YES completion:nil];
+                return;
+            }
+        }
+    });
+}
+
 extern int horizon_ios_run(const char *resources, const char *game_dir);
 extern void horizon_ios_add_motion(double dx, double dy);
 extern void horizon_ios_set_hardware_input(int attached, int mouse);
@@ -5480,7 +5510,14 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
     if (NCLRLegacyTouchDispatch()) {
         NCLRLog(@"touch diag: engine entry dispatchDepth=%lu", (unsigned long)NCLRLegacyUIKitDispatchDepth);
     }
+    if (nclr_direct_install) nclr_direct_install(NCLRInviteAction);
+    id background = [NSNotificationCenter.defaultCenter
+        addObserverForName:UIApplicationDidEnterBackgroundNotification
+        object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
+            if (nclr_direct_background) nclr_direct_background();
+        }];
     int result = horizon_ios_run(resources.UTF8String, game.UTF8String);
+    [NSNotificationCenter.defaultCenter removeObserver:background];
     unsetenv("NCLR_MENU_CURSOR_PNG");
     unsetenv("NCLR_MENU_CURSOR_SIZE_POINTS");
     unsetenv("HORIZON_IOS_TOUCH_CONTROLLER");

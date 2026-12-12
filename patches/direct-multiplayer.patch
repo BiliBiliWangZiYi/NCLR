@@ -1,0 +1,1203 @@
+diff --git a/crates/horizon-client-lib/Cargo.toml b/crates/horizon-client-lib/Cargo.toml
+index 3136fdb..a788a09 100644
+--- a/crates/horizon-client-lib/Cargo.toml
++++ b/crates/horizon-client-lib/Cargo.toml
+@@ -16,6 +16,7 @@ horizon-game-discovery = { path = "../horizon-game-discovery" }
+ path = "../horizon-client/src/client_lib.rs"
+ 
+ [dependencies]
++hzr-p2p = { path = "../hzr-p2p" }
+ horizon-guest-stack = { path = "../horizon-guest-stack" }
+ horizon-mod-api-macros = { path = "../horizon-mod-api-macros" }
+ horizon-engine-slots = { path = "../horizon-engine-slots" }
+diff --git a/crates/horizon-client/Cargo.toml b/crates/horizon-client/Cargo.toml
+index 8b097d7..efa5488 100644
+--- a/crates/horizon-client/Cargo.toml
++++ b/crates/horizon-client/Cargo.toml
+@@ -53,7 +53,7 @@ horizon-shaders = { path = "../horizon-shaders" }
+ # Horizon's own shader packs: the format, the stages and the check (docs/shaders.md).
+ horizon-shader-api = { path = "../horizon-shader-api" }
+ # Play with Friends: invite codes and their tunnel; the `friends` feature.
+-horizon-friends = { path = "../horizon-friends", optional = true }
++hzr-p2p = { path = "../hzr-p2p", optional = true }
+ # The narrator (GameNarrator): text-to-speech of chat, system messages and screens.
+ horizon-narrator = { path = "../horizon-narrator" }
+ # Horizon mods: sandboxed WebAssembly components, off unless installed and turned on (docs/modding/src/how-to/content-mods.md).
+@@ -150,7 +150,7 @@ controllers = ["horizon-client-lib/controllers", "dep:gilrs", "dep:horizon-duals
+ horizon-extras = ["friends"]
+ # Play with Friends: sharing a world behind an invite code (game/friends.rs). Joining one is
+ # horizon-friends' `game` side, which horizon-official registers (`horizon_hooks::tunnel`).
+-friends = ["dep:horizon-friends"]
++friends = ["dep:hzr-p2p"]
+ # Records the call sites of mob random draws (`mob_ai_probe` traces).
+ rng-trace = ["horizon-core/rng-trace", "horizon-client-lib/rng-trace"]
+ # Rust's allocations go to the system heap instead of mimalloc, where heap profilers that replace
+diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
+index daa632f..976159c 100644
+--- a/crates/horizon-client/src/game.rs
++++ b/crates/horizon-client/src/game.rs
+@@ -1800,6 +1800,10 @@ struct Game<'a> {
+     /// The open world is shared behind an invite code (game/network/friends.rs).
+     #[cfg(feature = "friends")]
+     friends: Option<friends::Sharing>,
++    #[cfg(feature = "friends")]
++    direct_focus: Option<usize>,
++    #[cfg(feature = "friends")]
++    direct_notice: String,
+     /// The Social Interactions screen and the players whose chat is hidden (game/network/social.rs).
+     social: social::Social,
+     world_options: Option<lan_screen::WorldOptions>,
+@@ -11230,6 +11234,10 @@ impl<'a> Game<'a> {
+             game_tests: game_tests::GameTests::default(),
+             #[cfg(feature = "friends")]
+             friends: None,
++            #[cfg(feature = "friends")]
++            direct_focus: None,
++            #[cfg(feature = "friends")]
++            direct_notice: String::new(),
+             social: Default::default(),
+             debug_keys: Default::default(),
+             debug_charts: Default::default(),
+diff --git a/crates/horizon-client/src/game/interface/play_keys.rs b/crates/horizon-client/src/game/interface/play_keys.rs
+index d0faf4d..c9ba913 100644
+--- a/crates/horizon-client/src/game/interface/play_keys.rs
++++ b/crates/horizon-client/src/game/interface/play_keys.rs
+@@ -10,6 +10,10 @@ impl Game<'_> {
+     /// the container's hotbar keys are now (`checkHotbarKeyPressed`).
+     pub(super) fn key_pressed(&mut self, key: KeyCode, raw: KeyCode) -> Result<()> {
+         self.direct_craft_stop();
++        #[cfg(feature = "friends")]
++        if self.screen == Screen::Friends && self.direct_key(key) {
++            return Ok(());
++        }
+         if self.screen == Screen::Playing && self.replay.playing() {
+             self.studio_key(key);
+             return Ok(());
+diff --git a/crates/horizon-client/src/game/interface/screens.rs b/crates/horizon-client/src/game/interface/screens.rs
+index 1d400d8..9b3356d 100644
+--- a/crates/horizon-client/src/game/interface/screens.rs
++++ b/crates/horizon-client/src/game/interface/screens.rs
+@@ -419,6 +419,7 @@ impl Game<'_> {
+             let is_focused = self.pause_focus == Some(id);
+             let hover = active && (ui::hovered(self.cursor, x, y, bw, 20.0) || is_focused);
+             let label = match (id, &additions) {
++                (10, _) => Text::literal(super::friends::title()),
+                 (14, Some((label, _))) => label.clone(),
+                 _ if self.options.split_guest && key == "menu.disconnect" => {
+                     Text::translate("horizon.split.leave", &[])
+@@ -560,6 +561,7 @@ impl Game<'_> {
+         split
+             .then_some((SPLIT_SETTINGS, 30))
+             .into_iter()
++            .chain(self.friends_shown().then_some((super::friends::TITLE, 10)))
+             .chain(added)
+     }
+     pub(super) fn pause_click(&mut self) -> Result<()> {
+@@ -639,7 +641,7 @@ impl Game<'_> {
+             .map(|b| b.4)
+             .collect();
+         let friends = self.friends_shown();
+-        active_ids.extend(pause_icon_focus_ids(friends));
++        active_ids.extend(pause_icon_focus_ids(friends).into_iter().filter(|&id| id != 10));
+         if active_ids.is_empty() {
+             return Ok(());
+         }
+diff --git a/crates/horizon-client/src/game/network/friends.rs b/crates/horizon-client/src/game/network/friends.rs
+index b2898e5..aaaa417 100644
+--- a/crates/horizon-client/src/game/network/friends.rs
++++ b/crates/horizon-client/src/game/network/friends.rs
+@@ -1,348 +1,326 @@
+ // game-module-cfg: feature = "friends"
+-//! Play with friends, host side: "Start Sharing" on the Play with Friends
+-//! screen (`screen`, the pause menu's Friends button) opens the world to LAN if
+-//! it isn't (with Open to LAN's defaults) and shares that port behind an
+-//! invite code (horizon-friends). The code holds this computer's addresses
+-//! and the key, so friends join with no server of ours; a relay the player
+-//! configured adds a short code and a fallback. The integrated server is the
+-//! LAN one, unchanged: tunnelled guests are LAN guests that connect from the
+-//! loopback address. The joining side is horizon-friends' (`game`), registered by
+-//! horizon-official.
+-use super::{Game, lan::LanSettings};
+-use horizon_client::{Result, hud::HudBatch, lang, text::Text};
+-use horizon_friends::{Host, HostConfig, HostEvent, PathMode, host::DEFAULT_PORT, reach, stun};
+-use horizon_protocol::{GAME_VERSION, PROTOCOL_VERSION};
++//! The menu owns the sharing lifetime. Only the integrated server chooses a port.
++use super::{Game, Screen, lan::LanSettings};
++use horizon_client::{Result, hud::HudBatch, text::Text, ui, widgets};
++use hzr_p2p::{Room, Status};
+ use std::time::{Duration, Instant};
++use winit::keyboard::KeyCode;
+ 
+-#[path = "friends/screen.rs"]
+-mod screen;
+-
+-use screen::{self as friends_screen, Action, FriendsView};
+-pub use screen::{TITLE, title};
+-
++pub const TITLE: &str = "邀请好友联机";
++pub const HELP: &[&str] = &[];
++pub fn title() -> String {
++    TITLE.into()
++}
+ pub(super) struct Sharing {
+-    host: Host,
+-    /// Sharing opened the world to LAN, so stopping closes it again.
+-    opened_lan: bool,
+-    code: Option<String>,
+-    /// Wrong codes tried so far.
+-    wrong: u32,
+-    notice: Option<String>,
++    room: Room,
++    port: u16,
++    opened: bool,
+     copied: Option<Instant>,
+-    /// Sessions carried directly and through the relay so far.
+-    paths: (u32, u32),
++    page: usize,
++    announced: Vec<u64>,
+ }
+-
+-pub const HELP: &[&str] = &[
+-    "friends host                   share the open world behind an invite code",
+-    "friends stop                   stop sharing",
+-    "friends status                 the code, how friends reach this host, the guests",
+-];
+-
+-/// `HORIZON_STUN_SERVERS`, else `friendsStun` in horizon.txt, else the defaults.
+-fn stun_servers() -> Vec<String> {
+-    if std::env::var_os("HORIZON_STUN_SERVERS").is_some() {
+-        return stun::servers_from_env();
+-    }
+-    let dir = std::env::current_dir().unwrap_or_default();
+-    match horizon_client::ui_theme::preference(&dir, "friendsStun") {
+-        Some(list) => stun::parse_servers(&list),
+-        None => stun::servers_from_env(),
+-    }
++#[derive(Clone, Copy)]
++enum Action {
++    Start,
++    Copy,
++    Share,
++    Close,
++    Accept(u64),
++    Remove(u64),
++    Next,
++    Done,
+ }
+-
+-fn env_flag(name: &str, default: bool) -> bool {
+-    std::env::var(name).map_or(default, |v| v != "0")
++struct Button {
++    rect: [f32; 4],
++    text: &'static str,
++    action: Action,
++}
++struct Layout {
++    buttons: Vec<Button>,
++    lines: Vec<(f32, String)>,
+ }
+ 
+ impl Game<'_> {
+-    /// Start sharing the open world.
+-    pub(super) fn friends_start(&mut self) -> Result<()> {
+-        if self.friends.is_some() {
++    pub(super) fn friends_shown(&self) -> bool {
++        self.title.is_none() && self.integrated.is_some() && !self.options.developer_single_player
++    }
++    fn direct_start(&mut self) -> Result<()> {
++        if self.friends.is_some() || !self.friends_shown() {
+             return Ok(());
+         }
+-        // Single player on its server thread shares that server, as Open to
+-        // LAN publishes it; another server can't be shared.
+-        if self.title.is_some() || (self.remote.is_some() && self.integrated.is_none()) {
+-            return Err("open a singleplayer world first".into());
+-        }
+-        let opened_lan = self.lan_port().is_none();
+-        if opened_lan {
+-            // ShareToLanScreen's defaults, as the world options screen offers them.
+-            self.lan_open(LanSettings {
+-                port: horizon_client::lan::available_port(),
++        let opened = self.lan_port().is_none();
++        let port = if let Some(port) = self.lan_port() {
++            port
++        } else {
++            let settings = LanSettings {
++                port: 0,
+                 guest_commands: false,
+                 force_game_mode: true,
+-            })?;
+-        }
+-        let port = self.lan_port().ok_or("the world isn't open to LAN")?;
+-        let host = match Host::start(HostConfig {
+-            lan: std::net::SocketAddr::from(([127, 0, 0, 1], port)),
+-            protocol: PROTOCOL_VERSION,
+-            game: GAME_VERSION.to_owned(),
+-            relay: horizon_client::net::friends_relay_setting(),
+-            path: PathMode::from_env(),
+-            port: std::env::var("HORIZON_FRIENDS_PORT")
+-                .ok()
+-                .and_then(|p| p.parse().ok())
+-                .unwrap_or(DEFAULT_PORT),
+-            reach: reach::Options {
+-                // HORIZON_FRIENDS_UPNP=0 leaves the router alone.
+-                map_port: env_flag("HORIZON_FRIENDS_UPNP", true),
+-                stun: stun_servers(),
+-                // Both ends on one machine (tests).
+-                loopback: env_flag("HORIZON_FRIENDS_LOOPBACK", false),
+-            },
+-        }) {
+-            Ok(h) => h,
+-            Err(e) => {
+-                if opened_lan {
+-                    self.lan_close(true);
+-                }
+-                return Err(e.into());
+-            }
++            };
++            self.integrated
++                .as_ref()
++                .ok_or("请先打开单人世界")?
++                .call(move |g| g.publish_bound(settings, true))
++                .ok_or(super::integrated::NO_ANSWER)??
+         };
+         self.friends = Some(Sharing {
+-            host,
+-            opened_lan,
+-            code: None,
+-            wrong: 0,
+-            notice: None,
++            room: Room::create(port, horizon_client::net::direct_version()),
++            port,
++            opened,
+             copied: None,
+-            paths: (0, 0),
++            page: 0,
++            announced: Vec::new(),
+         });
+         Ok(())
+     }
+-
+-    /// Stop sharing: the code ends (direct port closed, router mapping
+-    /// deleted); the world closes to LAN again if sharing opened it.
+-    pub(super) fn friends_stop(&mut self) {
+-        let Some(mut sharing) = self.friends.take() else {
+-            return;
+-        };
+-        sharing.host.stop();
+-        if sharing.opened_lan {
+-            self.lan_close(true);
+-        } else {
+-            self.system_message(Text::literal(lang::get_or(
+-                "horizon.friends.stopped",
+-                "Stopped sharing the invite code.",
+-            )));
+-        }
+-    }
+-
+-    /// The LAN server is closing: the code goes with it.
+     pub(super) fn friends_lan_closed(&mut self) {
+-        if let Some(mut sharing) = self.friends.take() {
+-            sharing.host.stop();
++        self.friends = None;
++    }
++    fn direct_stop(&mut self) {
++        if let Some(s) = self.friends.take() {
++            let close = s.opened && self.lan_port() == Some(s.port);
++            drop(s);
++            if close {
++                self.lan_close(false)
++            }
+         }
+     }
+-
+-    /// New codes and sessions, once a tick and while the pause menu is drawn.
+     pub(super) fn tick_friends(&mut self) {
+-        let Some(sharing) = self.friends.as_mut() else {
++        let Some(s) = self.friends.as_ref() else {
+             return;
+         };
+-        let mut announce = false;
+-        let mut stopped = None;
+-        for event in sharing.host.poll() {
+-            match event {
+-                HostEvent::Code(code) => {
+-                    if sharing.code.is_some() && sharing.wrong >= horizon_friends::host::MAX_WRONG {
+-                        sharing.notice = Some(lang::get_or(
+-                            "horizon.friends.short_code_changed",
+-                            "Someone kept trying a wrong short code, so it changed.",
+-                        ));
+-                        sharing.wrong = 0;
+-                    }
+-                    announce = sharing.code.is_none();
+-                    sharing.code = Some(code);
+-                }
+-                HostEvent::WrongCode { count } => {
+-                    sharing.wrong = count;
+-                    sharing.notice = Some(lang::get_or(
+-                        "horizon.friends.wrong_code",
+-                        "Someone tried a wrong code.",
+-                    ));
+-                }
+-                HostEvent::Connected { direct: true, .. } => sharing.paths.0 += 1,
+-                HostEvent::Connected { direct: false, .. } => sharing.paths.1 += 1,
+-                HostEvent::Disconnected { .. } => {}
+-                HostEvent::RelayStopped => {
+-                    let text = lang::get_or(
+-                        "horizon.friends.relay_stopped",
+-                        "Too many wrong short codes, so the relay is off until you share again. Friends can still join with the full code.",
+-                    );
+-                    sharing.notice = Some(text.clone());
+-                    stopped = Some(text);
+-                }
+-            }
++        if self.lan_port() != Some(s.port) || !self.friends_shown() {
++            self.friends_lan_closed();
++            return;
+         }
+-        if let Some(text) = stopped {
+-            self.system_message(Text::literal(text));
++        let state = s.room.status();
++        if state.closed {
++            self.direct_stop();
++            self.direct_notice = state.notice.to_owned();
++            self.system_message(Text::literal(state.notice));
++            return;
+         }
+-        if announce {
+-            self.system_message(Text::literal(lang::get_or(
+-                "horizon.friends.code_ready",
+-                "Your invite code is ready: Game Menu, Play with Friends. Copy it and send it to your friends.",
+-            )));
++        if let Some(s) = self.friends.as_mut() {
++            s.announced.retain(|id| state.members.contains_key(id));
++            let mut requests = Vec::new();
++            for (&id, player) in &state.members {
++                if !s.announced.contains(&id) {
++                    s.announced.push(id);
++                    requests.push(format!("{} 申请加入，请在暂停菜单中确认", player.name));
++                }
++            }
++            for message in requests {
++                self.system_message(Text::literal(message));
++            }
+         }
+     }
+-
+-    pub(super) fn friends_copy(&mut self) {
+-        let Some(code) = self.friends.as_ref().and_then(|s| s.code.clone()) else {
+-            return;
++    fn direct_layout(&self, (w, h): (f32, f32)) -> Layout {
++        let width = (w - 16.).min(304.);
++        let x = ((w - width) / 2.).floor();
++        let mut lines = vec![
++            (
++                9.,
++                format!(
++                    "{} · {}",
++                    TITLE,
++                    self.level.name.chars().take(18).collect::<String>()
++                ),
++            ),
++            (25., "仅限 P2P 直连，获准加入的玩家可见你的网络地址".into()),
++        ];
++        let mut buttons = Vec::new();
++        let mut row = |y: f32, items: &[(&'static str, Action)]| {
++            let n = items.len() as f32;
++            let size = ((width + 4.) / n).floor() - 4.;
++            for (i, &(text, action)) in items.iter().enumerate() {
++                buttons.push(Button {
++                    rect: [x + i as f32 * (size + 4.), y, size, 20.],
++                    text,
++                    action,
++                })
++            }
+         };
+-        use horizon_client::clipboard::Clipboard;
+-        self.clipboard.set(&code);
+-        if let Some(s) = self.friends.as_mut() {
+-            s.copied = Some(Instant::now());
++        if let Some(s) = &self.friends {
++            let Status {
++                members,
++                code,
++                notice,
++                ..
++            } = s.room.status();
++            let count = 1 + members.values().filter(|p| p.connected).count();
++            lines.push((
++                42.,
++                format!(
++                    "邀请码  {}    ·    直连人数 {count}",
++                    code.as_deref().unwrap_or("------")
++                ),
++            ));
++            let copied = s
++                .copied
++                .is_some_and(|t| t.elapsed() < Duration::from_secs(2));
++            if code.is_some() {
++                row(
++                    57.,
++                    &[
++                        (
++                            if copied {
++                                "已复制"
++                            } else {
++                                "复制邀请码"
++                            },
++                            Action::Copy,
++                        ),
++                        ("分享", Action::Share),
++                        ("关闭房间", Action::Close),
++                    ],
++                )
++            } else {
++                row(57., &[("关闭房间", Action::Close)])
++            }
++            if !members.is_empty() {
++                let page = s.page % members.len();
++                let (&id, p) = members.iter().nth(page).unwrap();
++                lines.push((
++                    86.,
++                    format!("{}/{}   {} · {}", page + 1, members.len(), p.name, p.state),
++                ));
++                let mut actions = vec![];
++                if p.state == "申请加入" {
++                    actions.push(("同意", Action::Accept(id)));
++                    actions.push(("拒绝", Action::Remove(id)))
++                } else {
++                    actions.push((
++                        if p.connected {
++                            "踢出"
++                        } else {
++                            "取消连接"
++                        },
++                        Action::Remove(id),
++                    ))
++                }
++                if members.len() > 1 {
++                    actions.push(("下一位", Action::Next))
++                }
++                row(102., &actions);
++            } else {
++                lines.push((88., "暂无加入申请".into()))
++            }
++            if !notice.is_empty() {
++                lines.push((130., notice.into()))
++            }
++        } else {
++            lines.push((49., "仅同意你认识的玩家。申请昵称由对方填写。".into()));
++            if self.lan_port().is_some() {
++                lines.push((62., "当前已开放局域网，关闭房间后仍保持开放".into()))
++            }
++            row(81., &[("创建房间", Action::Start)]);
++            lines.push((111., self.direct_notice.clone()));
+         }
++        row(h - 26., &[("返回", Action::Done)]);
++        Layout { buttons, lines }
+     }
+-
+-    /// Play with Friends. The world is paused under it in singleplayer, so
+-    /// new codes and sessions are read while it is drawn.
+     pub(super) fn draw_friends_screen(&mut self, batch: &mut HudBatch) {
+         self.tick_friends();
+-        let view = self.friends_view();
+-        horizon_client::widgets::begin_screen(|| {
+-            horizon_client::widgets::ScreenInfo::new("friends", friends_screen::TITLE)
+-        });
+-        friends_screen::draw(
+-            batch,
+-            &self.gui.atlas,
+-            self.cursor,
+-            &view,
+-            true,
+-            &mut |phase, batch| self.draw_screen_phase(batch, phase),
+-        );
++        let (w, h) = (batch.width, batch.height);
++        let layout = self.direct_layout((w, h));
++        widgets::begin_screen(|| widgets::ScreenInfo::new("friends", TITLE));
++        ui::menu_background(batch, &self.gui.atlas, 0., 0., w, h, true);
++        self.draw_screen_phase(batch, horizon_client::screen_draw::RenderPhase::Background);
++        let atlas = &self.gui.atlas;
++        for (y, mut line) in layout.lines {
++            while HudBatch::text_width(atlas, &line) > w - 8. && !line.is_empty() {
++                line.pop();
++            }
++            let x = ((w - HudBatch::text_width(atlas, &line)) / 2.).floor();
++            batch.text(atlas, &line, x, y, u32::MAX, true);
++        }
++        for (i, b) in layout.buttons.iter().enumerate() {
++            let [x, y, bw, bh] = b.rect;
++            let hover = ui::hovered(self.cursor, x, y, bw, bh) || self.direct_focus == Some(i);
++            ui::button(
++                batch,
++                atlas,
++                x,
++                y,
++                bw,
++                bh,
++                &Text::literal(b.text),
++                true,
++                hover,
++            );
++        }
++        self.draw_screen_phase(batch, horizon_client::screen_draw::RenderPhase::Foreground);
+     }
+     pub(super) fn friends_screen_click(&mut self) {
+-        let view = self.friends_view();
+-        let Some(action) =
+-            friends_screen::click(&self.gui.atlas, self.gui_size(), self.cursor, &view)
+-        else {
+-            return;
+-        };
+-        self.audio.play_button_click();
+-        match action {
+-            Action::Share => {
+-                if let Err(e) = self.friends_start() {
+-                    self.system_message(Text::literal(
+-                        lang::get_or(
+-                            "horizon.friends.share_failed",
+-                            "Couldn't share the world: %s",
+-                        )
+-                        .replacen("%s", &e.to_string(), 1),
+-                    ));
+-                }
++        let layout = self.direct_layout(self.gui_size());
++        for b in layout.buttons {
++            let [x, y, w, h] = b.rect;
++            if ui::hovered(self.cursor, x, y, w, h) {
++                self.direct_action(b.action);
++                break;
+             }
+-            Action::Copy => self.friends_copy(),
+-            Action::Stop => self.friends_stop(),
+-            // The system browser, as the folder buttons open their folders.
+-            Action::Help => {
+-                if let Some(url) = &view.help {
+-                    super::packs::open_uri(url);
++        }
++    }
++    pub(super) fn direct_key(&mut self, key: KeyCode) -> bool {
++        let buttons = self.direct_layout(self.gui_size()).buttons;
++        let n = buttons.len();
++        match key {
++            KeyCode::ArrowUp | KeyCode::ArrowLeft => {
++                self.direct_focus = Some((self.direct_focus.unwrap_or(0) + n - 1) % n)
++            }
++            KeyCode::Tab | KeyCode::ArrowDown | KeyCode::ArrowRight => {
++                self.direct_focus = Some(self.direct_focus.map_or(0, |i| (i + 1) % n))
++            }
++            KeyCode::Enter | KeyCode::Space | KeyCode::NumpadEnter => {
++                if let Some(b) = self.direct_focus.and_then(|i| buttons.get(i)) {
++                    self.direct_action(b.action)
+                 }
+             }
+-            Action::Done => self.set_screen(super::Screen::Paused),
++            _ => return false,
+         }
++        true
+     }
+-
+-    /// Whether the pause menu offers Play with Friends (a singleplayer world).
+-    pub(super) fn friends_shown(&self) -> bool {
+-        self.friends_view().shown
+-    }
+-
+-    /// What Play with Friends shows.
+-    pub(super) fn friends_view(&self) -> FriendsView {
+-        let guests = match &self.lan {
+-            Some(h) => h.hub.guests.iter().map(|g| g.name.clone()).collect(),
+-            // On the server thread: the other players the server lists.
+-            None if self.integrated.is_some() => {
+-                let me = self.options.player_name();
+-                let mut names = self.remote_online_names().unwrap_or_default();
+-                names.retain(|n| *n != me);
+-                names
++    fn direct_action(&mut self, action: Action) {
++        self.audio.play_button_click();
++        self.direct_focus = None;
++        match action {
++            Action::Start => {
++                self.direct_notice.clear();
++                if let Err(e) = self.direct_start() {
++                    self.direct_notice = e.to_string()
++                }
++            }
++            Action::Close => self.direct_stop(),
++            Action::Done => self.set_screen(Screen::Paused),
++            _ => {
++                if let Some(s) = &mut self.friends {
++                    match action {
++                        Action::Copy | Action::Share => {
++                            if let Some(code) = s.room.status().code {
++                                let share = matches!(action, Action::Share);
++                                hzr_p2p::invite_action(&code, share);
++                                if !share {
++                                    s.copied = Some(Instant::now())
++                                }
++                            }
++                        }
++                        Action::Next => s.page = s.page.wrapping_add(1),
++                        Action::Accept(id) => {
++                            s.room.approve(id);
++                        }
++                        Action::Remove(id) => {
++                            s.room.remove(id);
++                        }
++                        _ => (),
++                    }
++                }
+             }
+-            None => Vec::new(),
+-        };
+-        let Some(s) = &self.friends else {
+-            return FriendsView {
+-                shown: self.remote.is_none() || self.integrated.is_some(),
+-                ..FriendsView::default()
+-            };
+-        };
+-        let state = s.host.state();
+-        let mut status = if s.code.is_none() {
+-            lang::get_or(
+-                "horizon.friends.finding_route",
+-                "Finding how friends can reach you…",
+-            )
+-        } else {
+-            state.summary.clone()
+-        };
+-        if let Some(short) = &state.short {
+-            status.push_str(&format!(" Short code for the relay: {short}."));
+-        }
+-        if let Some(problem) = &state.relay_problem {
+-            status.push(' ');
+-            status.push_str(problem);
+-        }
+-        let reachable = matches!(
+-            state.verdict,
+-            Some(reach::Verdict::Mapped(_) | reach::Verdict::Public)
+-        ) || state.short.is_some();
+-        FriendsView {
+-            shown: true,
+-            sharing: true,
+-            code: s.code.clone(),
+-            status,
+-            reachable,
+-            help: (!reachable && s.code.is_some()).then(|| reach::HELP_URL.to_owned()),
+-            guests,
+-            notice: s.notice.clone(),
+-            copied: s
+-                .copied
+-                .is_some_and(|t| t.elapsed() < Duration::from_secs(2)),
+         }
+     }
+-
+-    /// `horizon-ctl friends ...`.
+     pub(super) fn friends_control(&mut self, words: &[&str]) -> Result<Option<serde_json::Value>> {
+-        use serde_json::json;
+-        if words[0] != "friends" {
++        if words.first() != Some(&"friends") {
+             return Ok(None);
+         }
+-        match words.get(1).copied() {
+-            Some("host") => {
+-                self.friends_start()?;
+-                Ok(Some(json!({ "ok": true, "lan_port": self.lan_port() })))
+-            }
+-            Some("stop") => {
+-                self.friends_stop();
+-                Ok(Some(json!({ "ok": true })))
+-            }
+-            Some("status") => {
+-                self.tick_friends();
+-                let view = self.friends_view();
+-                let state = self.friends.as_ref().map(|s| s.host.state());
+-                Ok(Some(json!({
+-                    "sharing": view.sharing,
+-                    "code": view.code,
+-                    "short": state.as_ref().and_then(|s| s.short.as_ref().map(ToString::to_string)),
+-                    "summary": view.status,
+-                    "reachable": view.reachable,
+-                    "verdict": state.as_ref().and_then(|s| s.verdict.as_ref().map(|v| format!("{v:?}"))),
+-                    "direct_port": state.as_ref().map(|s| s.port),
+-                    "sessions": self.friends.as_ref().map_or(0, |s| s.host.sessions()),
+-                    "direct": self.friends.as_ref().map_or(0, |s| s.paths.0),
+-                    "relayed": self.friends.as_ref().map_or(0, |s| s.paths.1),
+-                    "guests": view.guests,
+-                    "lan_port": self.lan_port(),
+-                })))
+-            }
+-            _ => Err("friends host|stop|status".into()),
+-        }
++        Ok(Some(serde_json::json!({"sharing":self.friends.is_some()})))
+     }
+ }
+diff --git a/crates/horizon-client/src/game/world/integrated.rs b/crates/horizon-client/src/game/world/integrated.rs
+index 408b66a..0aee761 100644
+--- a/crates/horizon-client/src/game/world/integrated.rs
++++ b/crates/horizon-client/src/game/world/integrated.rs
+@@ -1214,6 +1214,9 @@ impl Game<'_> {
+     /// one) and announce the world. The socket is bound at once so a busy
+     /// port fails here; the hub starts listening once it is at hand.
+     pub(super) fn publish(&mut self, settings: LanSettings) -> std::result::Result<u16, String> {
++        self.publish_bound(settings, false)
++    }
++    pub(super) fn publish_bound(&mut self, settings: LanSettings, private: bool) -> std::result::Result<u16, String> {
+         if self.options.developer_single_player {
+             return Err(horizon_client::lang::get(
+                 "horizon.developer_offline.single_player",
+@@ -1225,7 +1228,7 @@ impl Game<'_> {
+         if s.flags.published.load(Ordering::Relaxed) != 0 {
+             return Err("already published".into());
+         }
+-        let listener = Lan::bind(None, settings.port).map_err(|e| e.to_string())?;
++        let listener = Lan::bind(private.then(|| std::net::Ipv4Addr::LOCALHOST.into()), settings.port).map_err(|e| e.to_string())?;
+         let port = listener.local_addr().map_err(|e| e.to_string())?.port();
+         log::info!("Published LAN server on port {port}");
+         s.flags.published.store(port, Ordering::Relaxed);
+@@ -1288,7 +1291,8 @@ impl Game<'_> {
+         };
+         match pending {
+             Publish::Open(listener, settings) => {
+-                if let Err(e) = host.hub.lan.listen_on(listener, true) {
++                let announce = listener.local_addr().is_ok_and(|a| !a.ip().is_loopback());
++                if let Err(e) = host.hub.lan.listen_on(listener, announce) {
+                     log::error!("Horizon: Open to LAN: {e}");
+                 }
+                 host.settings = settings;
+diff --git a/crates/horizon-client/src/multiplayer.rs b/crates/horizon-client/src/multiplayer.rs
+index 6ee9236..b1f3d76 100644
+--- a/crates/horizon-client/src/multiplayer.rs
++++ b/crates/horizon-client/src/multiplayer.rs
+@@ -19,7 +19,6 @@ const SERVER_NAME: crate::clipboard::FieldId = ("server.name", 0);
+ const SERVER_ADDRESS: crate::clipboard::FieldId = ("server.address", 0);
+ const SERVER_DIRECT: crate::clipboard::FieldId = ("server.direct", 0);
+ const FRIEND_CODE: crate::clipboard::FieldId = ("friend.code", 0);
+-const FRIEND_RELAY: crate::clipboard::FieldId = ("friend.relay", 0);
+ 
+ /// The result of pinging one address.
+ #[derive(Clone, Debug)]
+@@ -135,8 +134,6 @@ pub enum Screen {
+         /// The title and server list both open this page; cancellation returns to its parent.
+         from_title: bool,
+         code: String,
+-        /// The relay for short codes (optional; saved on Join).
+-        relay: String,
+         focus: u8,
+     },
+     /// A page a crate registered at the title screen's Friends icon, as a form.
+@@ -423,7 +420,7 @@ fn pack_setting_label(packs: Option<bool>) -> String {
+ 
+ /// JoinMultiplayerScreen's `HeaderAndFooterLayout(33, 60)`.
+ const HEADER: f32 = 33.0;
+-const FOOTER: f32 = 60.0;
++const FOOTER: f32 = 84.0;
+ /// ServerSelectionList: rows 305 wide and 36 high.
+ const ROW_WIDTH: f32 = 305.0;
+ const ROW_HEIGHT: f32 = 36.0;
+@@ -654,6 +651,7 @@ impl Screen {
+                 let saved = selected.is_some_and(|i| i < servers.len());
+                 let label = |key: &str, fallback: &str| crate::lang::get_or(key, fallback);
+                 vec![
++                    b(x, h - 76.0, 308.0, "通过邀请码加入", true, 47),
+                     b(
+                         x,
+                         h - 52.0,
+@@ -1365,11 +1363,11 @@ impl Screen {
+             }
+             Self::Page(form) => form.draw(atlas, batch, caret, focused_at),
+             Self::Friend {
+-                code, relay, focus, ..
++                code, focus, ..
+             } => {
+                 centered(
+                     batch,
+-                    &crate::lang::get_or("horizon.multiplayer.join_friend", "Join a Friend"),
++                    &crate::lang::get_or("nclr.direct.join", "通过邀请码加入"),
+                     20.0,
+                     u32::MAX,
+                 );
+@@ -1378,25 +1376,15 @@ impl Screen {
+                     batch,
+                     caret,
+                     focused_at,
+-                    &crate::lang::get_or("horizon.multiplayer.invite_code", "Invite Code"),
++                    &crate::lang::get_or("nclr.direct.code", "六位邀请码"),
+                     code,
+                     FRIEND_CODE,
+                     max,
+                     (53.0, 64.0),
+                     *focus == 0,
+                 );
+-                Self::field(
+-                    atlas,
+-                    batch,
+-                    caret,
+-                    focused_at,
+-                    &crate::lang::get_or("horizon.multiplayer.relay", "Relay (optional)"),
+-                    relay,
+-                    FRIEND_RELAY,
+-                    max,
+-                    (94.0, 105.0),
+-                    *focus == 1,
+-                );
++                centered(batch, "仅限 P2P 直连，房主可见你的网络地址", 94.0, u32::MAX);
++                centered(batch, "无法直连时请切换网络或尝试更换房主", 108.0, u32::MAX);
+             }
+             Self::Disconnected {
+                 reason,
+@@ -1432,6 +1420,9 @@ impl Screen {
+     pub fn confirm(&self) -> Outcome {
+         match self {
+             Self::Page(form) => form.confirm(),
++            Self::Friend { code, .. } if crate::net::is_invite(code, false) => Outcome::Connect {
++                address: format!("{}{code}", crate::net::FRIEND), lan: false,
++            },
+             Self::Direct { address } if servers::is_valid_address(address) => Outcome::Connect {
+                 address: direct_address(address),
+                 lan: false,
+@@ -1707,9 +1698,8 @@ impl Screen {
+                     lan: false,
+                 };
+             }
+-            (Self::Friend { code, relay, .. }, Some(56)) => {
++            (Self::Friend { code, .. }, Some(56)) => {
+                 if crate::net::is_invite(code, false) {
+-                    crate::net::save_friends_relay(relay.trim());
+                     let code: String = code.chars().filter(|c| !c.is_whitespace()).collect();
+                     return Outcome::Connect {
+                         address: format!("{}{code}", crate::net::FRIEND),
+@@ -1721,7 +1711,7 @@ impl Screen {
+                 let boxes = if matches!(self, Self::Edit { .. }) {
+                     [66.0, 106.0]
+                 } else {
+-                    [64.0, 105.0]
++                    [64.0, f32::INFINITY]
+                 };
+                 let (Self::Edit { focus, .. } | Self::Friend { focus, .. }) = self else {
+                     unreachable!()
+@@ -1863,7 +1853,6 @@ impl Screen {
+             Self::Edit { .. } => return None,
+             Self::Direct { .. } => 116.0,
+             Self::Friend { focus: 0, .. } => 64.0,
+-            Self::Friend { focus: 1, .. } => 105.0,
+             Self::Friend { .. } => return None,
+             Self::Page(form) => return form.focused_box(),
+             _ => return None,
+@@ -1885,10 +1874,9 @@ impl Screen {
+             },
+             Self::Direct { address } => Some(address),
+             Self::Friend {
+-                code, relay, focus, ..
++                code, focus, ..
+             } => match *focus {
+                 0 => Some(code),
+-                1 => Some(relay),
+                 _ => None,
+             },
+             _ => None,
+@@ -1901,12 +1889,11 @@ impl Screen {
+             Self::Edit { .. } | Self::Friend { .. } | Self::Page(_)
+         )
+     }
+-    /// Join a friend, with the relay the player set before.
++    /// Join a direct room.
+     pub fn friend(from_title: bool) -> Self {
+         Self::Friend {
+             from_title,
+             code: String::new(),
+-            relay: crate::net::friends_relay_setting().unwrap_or_default(),
+             focus: 0,
+         }
+     }
+@@ -1968,16 +1955,15 @@ impl Screen {
+             Self::Edit { .. } => SERVER_ADDRESS,
+             Self::Direct { .. } => SERVER_DIRECT,
+             Self::Friend { focus: 0, .. } => FRIEND_CODE,
+-            Self::Friend { .. } => FRIEND_RELAY,
+             _ => return None,
+         };
+         let max = self.max_length();
+         self.focused_field().map(|f| (id, f, max))
+     }
+-    /// Invite codes with IPv6 and a relay run past a server address's 128.
++    /// Direct rooms use six ASCII digits.
+     fn max_length(&self) -> usize {
+         if matches!(self, Self::Friend { .. }) {
+-            256
++            6
+         } else {
+             128
+         }
+@@ -1990,13 +1976,14 @@ impl Screen {
+         if let Self::Page(form) = self {
+             return form.tab_dir(reverse, buttons, button);
+         }
++        let fields = if matches!(self, Self::Friend { .. }) { 1 } else { 2 };
+         let (Self::Edit { focus, .. } | Self::Friend { focus, .. }) = self else {
+             return;
+         };
+-        let stops = 2 + buttons.len();
++        let stops = fields + buttons.len();
+         let at = match *button {
+-            Some(id) => buttons.iter().position(|&b| b == id).map(|i| 2 + i),
+-            None => Some(usize::from(*focus).min(1)),
++            Some(id) => buttons.iter().position(|&b| b == id).map(|i| fields + i),
++            None => Some(usize::from(*focus).min(fields - 1)),
+         }
+         .unwrap_or(0);
+         let next = if reverse {
+@@ -2004,12 +1991,12 @@ impl Screen {
+         } else {
+             (at + 1) % stops
+         };
+-        if next < 2 {
++        if next < fields {
+             *focus = next as u8;
+             *button = None;
+         } else {
+             *focus = 2;
+-            *button = Some(buttons[next - 2]);
++            *button = Some(buttons[next - fields]);
+         }
+     }
+     /// Escape: out of the list (`Back`), or back to it (`Open`).
+@@ -2387,7 +2374,6 @@ mod tests {
+         let friend = Screen::Friend {
+             from_title: false,
+             code: String::new(),
+-            relay: String::new(),
+             focus: 0,
+         };
+         assert_eq!(at(&friend, 427.0, 253.0), [(113.0, 177.0), (113.0, 201.0)]);
+diff --git a/crates/horizon-client/src/net.rs b/crates/horizon-client/src/net.rs
+index cb18c93..160529e 100644
+--- a/crates/horizon-client/src/net.rs
++++ b/crates/horizon-client/src/net.rs
+@@ -708,7 +708,7 @@ pub const FRIEND: &str = tunnel::PREFIX;
+ /// Whether `code` is an invite code; with `full`, only a full one (a short
+ /// relay code could also be a host name). Without a resolver nothing is one.
+ pub fn is_invite(code: &str, full: bool) -> bool {
+-    horizon_hooks::engine::tunnel().is_some_and(|r| r.is_code(code, full))
++    !full && hzr_p2p::is_code(code)
+ }
+ 
+ /// Whether an invite code can be joined: a resolver is registered (horizon-official registers
+@@ -719,7 +719,7 @@ pub fn joins_friends() -> bool {
+     if JOINS_FRIENDS_IN_TEST.get() {
+         return true;
+     }
+-    horizon_hooks::engine::tunnel().is_some()
++    true
+ }
+ #[cfg(test)]
+ thread_local! {
+@@ -739,51 +739,29 @@ pub fn shown_address(address: &str) -> String {
+     }
+ }
+ 
+-/// The relay the player set (`friendsRelay` in horizon.txt, beside
+-/// options.txt), else the resolver's (`HORIZON_RELAY_URL`). None by default.
+-pub fn friends_relay_setting() -> Option<String> {
+-    let dir = std::env::current_dir().ok()?;
+-    crate::ui_theme::preference(&dir, "friendsRelay")
+-        .filter(|r| !r.is_empty())
+-        .or_else(|| horizon_hooks::engine::tunnel().and_then(|r| r.relay_from_env()))
+-}
+-/// Remember the relay typed on Join a friend (empty forgets it).
+-pub fn save_friends_relay(relay: &str) {
+-    if let Ok(dir) = std::env::current_dir() {
+-        crate::ui_theme::set_preference(&dir, "friendsRelay", (!relay.is_empty()).then_some(relay));
+-    }
++/// Only both-side requirements belong here. The full handshake remains authoritative.
++pub fn direct_version() -> hzr_p2p::Version {
++    let required = horizon_protocol::mod_list::local().into_iter()
++        .filter(|m| m.side == horizon_protocol::mod_list::Side::Both)
++        .map(|m| format!("{}:{}", m.id, m.version))
++        .filter(|s| s.len() <= 96 && s.bytes().all(|c| c.is_ascii_alphanumeric() || b"_.-+:".contains(&c)))
++        .take(32).collect();
++    hzr_p2p::Version { wire: 1, protocol: PROTOCOL_VERSION,
++        game: horizon_protocol::GAME_VERSION.to_owned(), required }
+ }
+ 
+-/// Reach the friend's world from the code (directly, or through a relay)
+-/// and open the tunnel: the loopback address to connect to, and the token to send on it first.
+-/// Without a resolver (a build without Play with Friends) the address is refused, never retried.
+-fn join_friend(
+-    code: &str,
+-    lang: &Language,
+-    send: &ingress::Producer<Event>,
+-) -> Result<(String, u16, Vec<u8>), Reason> {
+-    let Some(resolver) = horizon_hooks::engine::tunnel() else {
+-        return Err(Reason::keyed_arg(
+-            "horizon.multiplayer.invalid_address",
+-            lang,
+-            &shown_address(&format!("{FRIEND}{code}")),
+-        ));
+-    };
+-    let mut progress = |p: tunnel::Progress| {
+-        let key = match p {
+-            tunnel::Progress::Finding => "horizon.multiplayer.finding_friend",
+-            tunnel::Progress::Connected { direct: true } => {
+-                "horizon.multiplayer.connected_friend_direct"
+-            }
+-            tunnel::Progress::Connected { direct: false } => {
+-                "horizon.multiplayer.connected_friend_relay"
+-            }
+-        };
+-        status(send, &tr(lang, key));
+-    };
+-    let opened = resolver
+-        .open(code, friends_relay_setting(), &mut progress)
+-        .map_err(Reason::plain)?;
++/// Called on horizon-net. A dropped ingress consumer cancels an outstanding approval.
++fn join_friend(code: &str, name: &str, send: &ingress::Producer<Event>)
++    -> Result<(String, u16, Vec<u8>), Reason> {
++    let mut last = String::new();
++    let opened = hzr_p2p::join(code, name, direct_version(), |text| {
++        if last == text {
++            return send.prepare(Event::Status(String::new())).is_ok();
++        }
++        last = text.to_owned();
++        send.send(Event::Status(last.clone())).is_ok()
++    }).map_err(|e| Reason::plain(e.to_owned()))?;
++    status(send, "正在加入世界");
+     Ok(("127.0.0.1".to_owned(), opened.port, opened.token))
+ }
+ 
+@@ -967,7 +945,7 @@ fn run(
+         (address.to_owned(), 0, Connection::local(pipe))
+     } else {
+         let (host, port, token) = match address.strip_prefix(FRIEND) {
+-            Some(code) => join_friend(code, lang, send)?,
++            Some(code) => join_friend(code, name, send)?,
+             None => {
+                 let Some(target) = parse_address(address) else {
+                     // A refusal: never retried (`horizon.multiplayer
+diff --git a/crates/horizon-client/tests/lan_bot.rs b/crates/horizon-client/tests/lan_bot.rs
+index 732b89d..272d992 100644
+--- a/crates/horizon-client/tests/lan_bot.rs
++++ b/crates/horizon-client/tests/lan_bot.rs
+@@ -85,8 +85,15 @@ impl Bot {
+ }
+ 
+ fn connect(port: u16, name: &str, known_pack: bool) -> Result<Bot, String> {
++    connect_authenticated(port, name, known_pack, &[])
++}
++
++fn connect_authenticated(port: u16, name: &str, known_pack: bool, token: &[u8]) -> Result<Bot, String> {
+     let e = |e: horizon_protocol::Error| e.to_string();
+     let mut c = Connection::connect("127.0.0.1", port, Duration::from_secs(5)).map_err(e)?;
++    if !token.is_empty() {
++        c.writer.write_raw(token).map_err(e)?;
++    }
+     c.reader
+         .set_read_timeout(Some(Duration::from_secs(20)))
+         .map_err(e)?;
+@@ -173,6 +180,8 @@ struct Server {
+     placed: Vec<(u32, [i32; 3], u32, i32)>,
+     /// Every packet the hub handed to the game, in order.
+     packets: Vec<S>,
++    chats: Vec<String>,
++    moved: bool,
+ }
+ impl Server {
+     fn tick(&mut self, entities: &[EntityState]) {
+@@ -194,8 +203,12 @@ impl Server {
+             streaming: None,
+         };
+         let events = self.hub.tick(&mut ctx);
++        self.moved |= self.hub.guests.iter().any(|g| {
++            g.name == "Steve" && g.position[0] == 9.5 && g.position[2] == 9.5
++        });
+         for event in events {
+             match event {
++                HostEvent::PlayerChat { text, .. } => self.chats.push(text),
+                 HostEvent::Joined(conn) => self.hub.place_new_player(conn, &mut ctx),
+                 HostEvent::Packet(conn, packet) => {
+                     self.packets.push((*packet).clone());
+@@ -282,6 +295,8 @@ fn server_sync(sync: Arc<SyncData>, net: NetConfig) -> Server {
+         next_entity: 100,
+         placed: Vec::new(),
+         packets: Vec::new(),
++        chats: Vec::new(),
++        moved: false,
+     }
+ }
+ 
+@@ -913,6 +928,17 @@ fn a_move_behind_an_attack_and_its_swing_waits_for_the_next_tick() {
+ 
+ #[test]
+ fn status_and_join() {
++    check_join(false)
++}
++
++#[test]
++#[ignore = "real NCLR signaling, STUN and prepared game resources"]
++fn direct_status_and_join() {
++    assert!(resources().is_some(), "missing 26.3 resources");
++    check_join(true)
++}
++
++fn check_join(direct: bool) {
+     let Some(resources) = resources() else {
+         return;
+     };
+@@ -975,7 +1001,33 @@ fn status_and_join() {
+ 
+     // Join, receive the world, place a block, see another player arrive.
+     let report = run(&mut s, move || {
+-        let mut bot = connect(port, "Steve", true)?;
++        let _room;
++        let mut bot = if direct {
++            use horizon_client::net::direct_version;
++            let room = hzr_p2p::Room::create(port, direct_version());
++            let start = Instant::now();
++            let code = loop {
++                let status = room.status();
++                if let Some(code) = status.code { break code; }
++                assert!(!status.closed && start.elapsed().as_secs() < 15, "{}", status.notice);
++                thread::sleep(Duration::from_millis(10));
++            };
++            let peer = thread::spawn(move || hzr_p2p::join(&code, "Steve", direct_version(), |_| true));
++            loop {
++                let status = room.status();
++                if let Some((&id, _)) = status.members.iter().next() {
++                    assert!(room.approve(id));
++                    break;
++                }
++                assert!(!peer.is_finished() && start.elapsed().as_secs() < 25);
++                thread::sleep(Duration::from_millis(10));
++            }
++            let tunnel = peer.join().unwrap()?;
++            _room = room;
++            connect_authenticated(tunnel.port, "Steve", true, &tunnel.token)?
++        } else {
++            connect(port, "Steve", true)?
++        };
+         let mut chunks = 0;
+         let (mut login_seen, mut teleported, mut time, mut info) = (false, false, false, false);
+         let mut commands = false;
+@@ -1034,6 +1086,12 @@ fn status_and_join() {
+                             pitch: 10.0,
+                             flags: 1,
+                         }));
++                        if direct {
++                            bot.send(S::Chat(play::Chat {
++                                message: "NCLR".into(), timestamp: 0, salt: 0, signature: None,
++                                last_seen: play::LastSeenUpdate {offset: 0, acknowledged: [0;3], checksum: 0},
++                            }));
++                        }
+                         bot.send(S::UseItemOn(play::UseItemOn {
+                             hand: 0,
+                             pos: [9, MIN_Y + 4, 9],
+@@ -1064,6 +1122,10 @@ fn status_and_join() {
+         );
+         Ok(bot.name)
+     });
++    if direct {
++        assert!(s.chats.iter().any(|text| text == "NCLR"));
++        assert!(s.moved);
++    }
+     assert_eq!(report, "Steve");
+     assert_eq!(s.placed.len(), 1);
+ }

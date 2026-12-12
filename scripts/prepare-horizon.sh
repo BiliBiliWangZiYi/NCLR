@@ -30,7 +30,7 @@ apply_horizon_patch() {
 rm -rf "$HORIZON_DIR/crates/horizon-ios"
 cp -R "$ROOT/port/horizon-ios" "$HORIZON_DIR/crates/horizon-ios"
 
-for crate in hzr-pack hzr-fetch hzr-device hzr-download hzr-community hzr-bytecode hzr-export \
+for crate in hzr-p2p hzr-pack hzr-fetch hzr-device hzr-download hzr-community hzr-bytecode hzr-export \
     hzr-export-behaviour hzr-export-blocks hzr-export-commands hzr-export-creative \
     hzr-export-entity hzr-export-gameplay hzr-export-items hzr-export-mob \
     hzr-export-models hzr-export-registries hzr-export-render hzr-export-shapes \
@@ -49,7 +49,7 @@ import sys
 from pathlib import Path
 
 root = Path(sys.argv[1])
-members = ["horizon-ios", "hzr-pack", "hzr-fetch", "hzr-device", "hzr-download",
+members = ["horizon-ios", "hzr-p2p", "hzr-pack", "hzr-fetch", "hzr-device", "hzr-download",
            "hzr-community", "hzr-bytecode", "hzr-export", "hzr-export-behaviour", "hzr-export-blocks",
            "hzr-export-commands", "hzr-export-creative", "hzr-export-entity",
            "hzr-export-gameplay", "hzr-export-items", "hzr-export-mob",
@@ -120,6 +120,7 @@ touch_patches=(
     ios-controller-hint-layout
     ios-gamemode-touchpad
     ios-workbench-right-click
+    direct-multiplayer
 )
 removed_touch_patches=()
 restore_touch_overlay() {

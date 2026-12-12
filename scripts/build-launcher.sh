@@ -94,6 +94,8 @@ sources = [
     root / "ios/NCLRResourceDownloader.m", root / "ios/NCLRResourceDownloader.h",
     root / "ios/Info-launcher.plist", root / "ios/NCLRG.icon/icon.json",
     root / "port/horizon-ios/Cargo.toml", root / "port/horizon-ios/src/lib.rs",
+    root / "patches/direct-multiplayer.patch", root / "port/hzr-p2p/Cargo.toml",
+    *sorted((root / "port/hzr-p2p/src").glob("*.rs")),
     root / "port/hzr-community/Cargo.toml", root / "port/hzr-community/src/lib.rs",
     root / "port/hzr-community/src/registry.rs", root / "port/hzr-community/src/package.rs",
     root / "ios/NCLRAccountSheets.swift", root / "ios/NCLRAccountSheets.h",

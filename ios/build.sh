@@ -168,6 +168,11 @@ if nclr_uses_swift_sidebar "$MAIN_SOURCE"; then
         cp "$ROOT/ios/icons/NCLRDefaultSteve.png" "$APP/NCLRDefaultSteve.png"
         grep -Fq -- '-[NCLRAccountController authenticateCommunity:' "$OUT/launcher-symbols.txt"
         LC_ALL=C strings -a "$APP/$APP_NAME" > "$OUT/launcher-strings.txt"
+        if grep -Fq 'nclr_direct_install' "$MAIN_SOURCE"; then
+            grep -Fq '_nclr_direct_install' "$OUT/launcher-symbols.txt"
+            grep -Fq '_nclr_direct_background' "$OUT/launcher-symbols.txt"
+            grep -Fq 'wss://nclauncher.top/direct/v1' "$OUT/launcher-strings.txt"
+        fi
         grep -Fq 'NCLRAuthSessionChanged' "$OUT/launcher-strings.txt"
         grep -Fq 'account-settings.json' "$OUT/launcher-strings.txt"
         grep -Fq '/sessionserver/session/minecraft/join' "$OUT/launcher-strings.txt"

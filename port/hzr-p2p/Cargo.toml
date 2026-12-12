@@ -1,0 +1,21 @@
+[package]
+name = "hzr-p2p"
+version = "0.1.0"
+edition = "2024"
+license = "LGPL-3.0-or-later"
+publish = false
+
+[workspace]
+[dependencies]
+webrtc = "=0.17.3"
+tokio = { version = "1", features = ["net", "time", "sync", "macros", "io-util", "rt-multi-thread"] }
+tokio-tungstenite = { version = "0.28", features = ["rustls-tls-webpki-roots"] }
+futures-util = { version = "0.3", features = ["sink"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+getrandom = "0.3"
+bytes = "1"
+
+# nix 0.26 (webrtc-util) still references sockaddr_ctl on iOS.
+[target.'cfg(target_os = "ios")'.dependencies]
+libc = "=0.2.189"

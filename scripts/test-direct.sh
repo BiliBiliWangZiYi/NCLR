@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+SERVER="${NCLR_MULTIPLAYER:-$ROOT/../NCLR-Multiplayer}"
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$ROOT/target/direct}"
+cmp "$SERVER/src/wire.rs" "$ROOT/port/hzr-p2p/src/wire.rs"
+cargo test --locked --manifest-path "$SERVER/Cargo.toml"
+cargo test --locked --manifest-path "$ROOT/port/hzr-p2p/Cargo.toml"
+cargo build --locked --manifest-path "$SERVER/Cargo.toml"
+STUN_BIND=127.0.0.1:3478 "$CARGO_TARGET_DIR/debug/nclr-multiplayer" &
+pid=$!
+trap 'kill "$pid" 2>/dev/null || true; wait "$pid" || true' EXIT
+curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:18674/direct/healthz
+kill -0 "$pid"
+cargo test --locked --manifest-path "$ROOT/port/hzr-p2p/Cargo.toml" tests::tunnel -- --ignored --nocapture

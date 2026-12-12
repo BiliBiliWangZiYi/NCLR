@@ -12,7 +12,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE_CRATE_OVERLAYS = (
-    "hzr-pack", "hzr-fetch", "hzr-device", "hzr-download", "hzr-community", "hzr-bytecode",
+    "hzr-p2p", "hzr-pack", "hzr-fetch", "hzr-device", "hzr-download", "hzr-community", "hzr-bytecode",
     "hzr-export", "hzr-export-behaviour", "hzr-export-blocks", "hzr-export-commands",
     "hzr-export-creative", "hzr-export-entity", "hzr-export-gameplay", "hzr-export-items",
     "hzr-export-mob", "hzr-export-models", "hzr-export-registries", "hzr-export-render",
@@ -170,6 +170,11 @@ def check_preparation():
             'crates/horizon-client/src/game/interface/inventory_slots.rs',
             'crates/horizon-client/src/game/network/remote/mod.rs',
             'crates/horizon-client/src/game/world/integrated.rs',
+            'crates/horizon-client/src/game/network/friends.rs',
+            'crates/horizon-client/src/multiplayer.rs',
+            'crates/horizon-client/src/net.rs',
+            'crates/horizon-client/tests/lan_bot.rs',
+            'crates/hzr-p2p/src/lib.rs',
             'crates/horizon-mod-package/src/manifest.rs',
             'crates/horizon-client/src/mod_registry.rs',
             'crates/horizon-client/src/game/modding/mods/mod.rs',
@@ -179,7 +184,7 @@ def check_preparation():
         assert before == {path: path.read_bytes() for path in paths}
         shutil.rmtree(horizon / 'crates/horizon-client-render/src/controlify_assets')
         env['GIT_CEILING_DIRECTORIES'] = str(horizon.parent)
-        for patch in ('ios-workbench-right-click', 'ios-gamemode-touchpad', 'ios-controller-hint-layout', 'ios-controller-settings-language', 'ios-controlify-ui', 'ios-controller-experience', 'ios-mod-version-compatibility',
+        for patch in ('direct-multiplayer', 'ios-workbench-right-click', 'ios-gamemode-touchpad', 'ios-controller-hint-layout', 'ios-controller-settings-language', 'ios-controlify-ui', 'ios-controller-experience', 'ios-mod-version-compatibility',
                       'ios-compact-recipe-book', 'ios-gameplay-controls-and-recipes', 'touchpad-button-modes',
                       'ios-mouse-cursor-size', 'ios-mouse-cursor-style', 'ios-locked-mouse-cursor', 'ios-yggdrasil', 'ios-gamepad-touch-visibility', 'ios-controller', 'ios-input-audit',
                       'ios-title-touch', 'ios-frame-generation', 'wasm-reservation', 'wasm-memory',
