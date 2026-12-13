@@ -154,6 +154,8 @@ touch_patches=(
     mod-api-http
     # Data-driven first-person part animations (issue #38).
     mod-api-first-person-animation
+    # Chest and shulker-box lid openness for mod drawing (issue #38).
+    mod-api-block-entity-openness
 )
 removed_touch_patches=()
 restore_touch_overlay() {

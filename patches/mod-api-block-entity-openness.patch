@@ -1,0 +1,102 @@
+diff --git a/crates/horizon-client/src/game/modding/native_block_entity_openness.rs b/crates/horizon-client/src/game/modding/native_block_entity_openness.rs
+new file mode 100644
+index 0000000..90b5c14
+--- /dev/null
++++ b/crates/horizon-client/src/game/modding/native_block_entity_openness.rs
+@@ -0,0 +1,58 @@
++//! Chest and shulker-box lid openness for a mod drawing those block entities (issue #38).
++
++use super::Game;
++
++impl Game<'_> {
++    /// For a client mod: how far the chest or shulker box at `pos` is open this frame,
++    /// interpolated to `partial`, or none for any other block.
++    pub(super) fn block_entity_openness(&self, pos: [i32; 3], partial: f32) -> Option<f32> {
++        let name = &self.res.facts().get(self.world.block(pos[0], pos[1], pos[2])).name;
++        match openness_kind(name)? {
++            Openness::Chest => Some(self.chest_lid(pos, partial)),
++            Openness::Shulker => {
++                let (progress, old) = self.block_anim(pos, partial).shulker;
++                Some(old + partial * (progress - old))
++            }
++        }
++    }
++}
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++enum Openness {
++    Chest,
++    Shulker,
++}
++
++/// The lid a block's name animates, if any: chests (trapped, ender and copper too)
++/// share the chest controller, and every shulker box has its own progress.
++fn openness_kind(name: &str) -> Option<Openness> {
++    let path = name.split_once(':').map_or(name, |(_, path)| path);
++    if path == "chest" || path.ends_with("_chest") {
++        Some(Openness::Chest)
++    } else if path == "shulker_box" || path.ends_with("_shulker_box") {
++        Some(Openness::Shulker)
++    } else {
++        None
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn chests_and_shulker_boxes_are_told_apart() {
++        assert_eq!(openness_kind("minecraft:chest"), Some(Openness::Chest));
++        assert_eq!(openness_kind("minecraft:trapped_chest"), Some(Openness::Chest));
++        assert_eq!(openness_kind("minecraft:ender_chest"), Some(Openness::Chest));
++        assert_eq!(openness_kind("minecraft:copper_chest"), Some(Openness::Chest));
++        assert_eq!(openness_kind("minecraft:shulker_box"), Some(Openness::Shulker));
++        assert_eq!(
++            openness_kind("minecraft:red_shulker_box"),
++            Some(Openness::Shulker)
++        );
++        assert_eq!(openness_kind("minecraft:stone"), None);
++        assert_eq!(openness_kind("mymod:chest"), Some(Openness::Chest));
++        assert_eq!(openness_kind("mymod:shulker_box"), Some(Openness::Shulker));
++    }
++}
+diff --git a/crates/horizon-mod-vocab/src/host/client_view.rs b/crates/horizon-mod-vocab/src/host/client_view.rs
+index efb4d13..939d4db 100644
+--- a/crates/horizon-mod-vocab/src/host/client_view.rs
++++ b/crates/horizon-mod-vocab/src/host/client_view.rs
+@@ -176,6 +176,15 @@ pub trait ClientViewClientHost {
+     #[access(WorldOnly)]
+     fn client_clear_player_cape(&mut self, uuid: u128) -> bool;
+     /// Side: client.
++    /// How far the chest or shulker box at `pos` is open this frame, 0 (closed) to 1
++    /// (open), interpolated to `partial`: a chest's lid from its client ticker, a shulker
++    /// box from its progress. `None` for any other block, or a position whose block entity
++    /// this client does not hold. A double chest reports each half's own lid. Use it while
++    /// drawing that block entity (`block_entity_submit`) to animate a model's lid the way
++    /// vanilla's does.
++    #[access(WorldOnly)]
++    fn block_entity_openness(&self, pos: [i32; 3], partial: f32) -> Option<f32>;
++    /// Side: client.
+     /// Points the view at `entity` (`Minecraft.setCameraEntity`), as a server's camera packet
+     /// does; the local player's own ref puts it back. True when the view now follows it; false,
+     /// with nothing changed, for a stale ref, an entity this window is not shown, or one the
+diff --git a/docs/modding/src/how-to/client/model-drawing.md b/docs/modding/src/how-to/client/model-drawing.md
+index cfabcb6..49135e3 100644
+--- a/docs/modding/src/how-to/client/model-drawing.md
++++ b/docs/modding/src/how-to/client/model-drawing.md
+@@ -255,4 +255,13 @@ A projection or hologram draws vanilla blocks without remeshing a chunk section:
+ position `[0, 0, 0]`; a mod that needs the exact per-position variety reads
+ `block_sprites` instead.
+ 
++## Chest and shulker-box lids
++
++A mod drawing a chest or shulker box itself can animate its lid the way vanilla does:
++`ClientHost::block_entity_openness(pos, partial)` answers how far the block entity at
++`pos` is open this frame, 0 (closed) to 1 (open), interpolated to `partial`. A chest's
++lid comes from its client ticker (a double chest reports each half's own lid); a shulker
++box's from its open progress. Any other block, or a position this client holds no block
++entity for, answers `None`.
++
+ {{#include ../../../examples/src/block_projection.rs:projection}}
