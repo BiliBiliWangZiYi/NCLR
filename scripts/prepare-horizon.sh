@@ -128,6 +128,8 @@ touch_patches=(
     stack-count-ceiling
     # A mod hides armour, held items, cape, ears, elytra, head item or parrot (PR #19).
     mod-api-hidden-layers
+    # A mod turns and scales a living entity's whole model for a frame (issue #42).
+    mod-api-living-model-transform
 )
 removed_touch_patches=()
 restore_touch_overlay() {

@@ -1,0 +1,429 @@
+diff --git a/crates/horizon-client/src/game/modding/native_mob_draw.rs b/crates/horizon-client/src/game/modding/native_mob_draw.rs
+index 602d81e..3c89440 100644
+--- a/crates/horizon-client/src/game/modding/native_mob_draw.rs
++++ b/crates/horizon-client/src/game/modding/native_mob_draw.rs
+@@ -37,6 +37,7 @@ thread_local! {
+ /// Starts a frame's entity pass: asks once whether any mod listens to the render hook pair, and
+ /// forgets the last frame's canceled entities.
+ pub(in crate::game) fn begin_entity_frame() {
++    horizon_client::mobs::render::clear_model_transforms();
+     let hooks = [
+         HookId::RenderLivingPre,
+         HookId::RenderLivingPost,
+@@ -179,6 +180,7 @@ impl Game<'_> {
+         }
+         let local = who.as_ref().is_some_and(|who| who.local);
+         let mut canceled = false;
++        let mut transform = mod_api::LivingModelTransform::identity();
+         if let Some(who) = &who {
+             self.mod_entity_draw(mob, local, partial, camera, light, out, |render, draw| {
+                 self.native_render_player_pre(render, who, draw, &mut hidden, &mut canceled);
+@@ -186,8 +188,17 @@ impl Game<'_> {
+         }
+         if !canceled {
+             self.mod_entity_draw(mob, local, partial, camera, light, out, |render, draw| {
+-                self.native_render_living_pre(render, draw, &mut hidden, &mut canceled);
++                self.native_render_living_pre(
++                    render,
++                    draw,
++                    &mut hidden,
++                    &mut transform,
++                    &mut canceled,
++                );
+             });
++            if !canceled && !transform.is_identity() {
++                horizon_client::mobs::render::set_model_transform(mob.id, transform);
++            }
+             if canceled && let Some(who) = &who {
+                 self.mod_entity_draw(mob, local, partial, camera, light, out, |render, draw| {
+                     self.native_render_player_post(render, who, None, draw);
+diff --git a/crates/horizon-client/src/game/native_hooks/mod.rs b/crates/horizon-client/src/game/native_hooks/mod.rs
+index 4926ea1..408a18b 100644
+--- a/crates/horizon-client/src/game/native_hooks/mod.rs
++++ b/crates/horizon-client/src/game/native_hooks/mod.rs
+@@ -89,8 +89,9 @@ use mod_api::{
+     TriState, UsePhase,
+ };
+ use mod_api::{
+-    BlockKey, DebugEntry, DebugRenderer, EffectKey, GuiLayer, HiddenParts, MapDecorationType,
+-    ParticleGroup, PosedParts, RuntimeSprite, SkullModel, TaskId, TextureAtlasRegistration,
++    BlockKey, DebugEntry, DebugRenderer, EffectKey, GuiLayer, HiddenParts, LivingModelTransform,
++    MapDecorationType, ParticleGroup, PosedParts, RuntimeSprite, SkullModel, TaskId,
++    TextureAtlasRegistration,
+ };
+ pub(crate) use mod_api::{
+     BlockRim, ClientPacket, ClientPayload, ColoredLight, ContainerLootFilled, ExplosionStart,
+diff --git a/crates/horizon-client/src/game/native_hooks/render_living_pre.rs b/crates/horizon-client/src/game/native_hooks/render_living_pre.rs
+index 055c389..0915470 100644
+--- a/crates/horizon-client/src/game/native_hooks/render_living_pre.rs
++++ b/crates/horizon-client/src/game/native_hooks/render_living_pre.rs
+@@ -11,8 +11,9 @@ impl Game<'_> {
+         entity: &MobRender<'_>,
+         draw: &mut BlockEntityDraw,
+         hidden: &mut HiddenParts,
++        transform: &mut LivingModelTransform,
+         canceled: &mut bool,
+     ) {
+-        self.fire_render_living_pre(entity, draw, hidden, canceled);
++        self.fire_render_living_pre(entity, draw, hidden, transform, canceled);
+     }
+ }
+diff --git a/crates/horizon-client/src/mobs/render.rs b/crates/horizon-client/src/mobs/render.rs
+index 232ebc1..b32159e 100644
+--- a/crates/horizon-client/src/mobs/render.rs
++++ b/crates/horizon-client/src/mobs/render.rs
+@@ -1033,6 +1033,47 @@ impl super::MobType {
+         super::species::def(self.species).model
+     }
+ }
++/// The whole-model transforms mods submitted this frame, by entity id.
++thread_local! {
++    static MODEL_TRANSFORMS: std::cell::RefCell<Vec<(u32, glam::Mat4)>> =
++        const { std::cell::RefCell::new(Vec::new()) };
++}
++
++/// Starts a frame's entity pass: forgets the model transforms the last frame submitted.
++pub fn clear_model_transforms() {
++    MODEL_TRANSFORMS.with_borrow_mut(Vec::clear);
++}
++
++/// Submits `transform` for the entity with `id` this frame: [`base_transform_at`]
++/// applies it to the whole model, its layers and the items it holds, around the
++/// entity's feet. Only the picture changes; the entity itself is not moved.
++pub fn set_model_transform(id: u32, transform: mod_api::LivingModelTransform) {
++    if transform.is_identity() {
++        return;
++    }
++    let matrix = glam::Mat4::from_rotation_y((-transform.yaw).to_radians())
++        * glam::Mat4::from_scale(glam::Vec3::new(
++            transform.scale_x,
++            transform.scale_y,
++            transform.scale_z,
++        ));
++    MODEL_TRANSFORMS.with_borrow_mut(|transforms| {
++        transforms.retain(|(known, _)| *known != id);
++        transforms.push((id, matrix));
++    });
++}
++
++/// The transform submitted for `id` this frame, if any.
++fn model_transform(id: u32) -> Option<glam::Mat4> {
++    MODEL_TRANSFORMS.with_borrow(|transforms| {
++        transforms
++            .iter()
++            .rev()
++            .find(|(known, _)| *known == id)
++            .map(|(_, matrix)| *matrix)
++    })
++}
++
+ /// The mob's root transform (LivingEntityRenderer.submit + setupRotations).
+ pub fn base_transform(m: &Mob, alpha: f32, camera: glam::DVec3) -> glam::Mat4 {
+     let a = f64::from(alpha);
+@@ -1194,7 +1235,13 @@ pub fn base_transform_at(m: &Mob, alpha: f32, origin: glam::Mat4) -> glam::Mat4
+     base *= species_rotations(m, alpha);
+     base *= glam::Mat4::from_scale(glam::Vec3::new(-1.0, -1.0, 1.0));
+     base *= species_scale(m, alpha);
+-    base * glam::Mat4::from_translation(glam::Vec3::new(0.0, -1.501, 0.0))
++    let base = base * glam::Mat4::from_translation(glam::Vec3::new(0.0, -1.501, 0.0));
++    // A mod's whole-model transform turns and scales the model about its feet,
++    // with the layers and held items that draw from this transform.
++    match model_transform(m.id) {
++        Some(transform) => base * transform,
++        None => base,
++    }
+ }
+ /// `PufferfishRenderer.setupRotations`: `translate(0, cos(ageInTicks * 0.05) * 0.08, 0)`
+ /// before the usual rotations, so a pufferfish bobs up and down.
+@@ -4481,4 +4528,48 @@ mod random_texture_tests {
+             );
+         }
+     }
++
++    /// A mod's `render_living_pre` transform turns and scales the whole model about
++    /// the model's origin at its feet, so the body, layers and held items follow.
++    #[test]
++    fn a_mod_model_transform_turns_and_scales_around_the_feet() {
++        use mod_api::LivingModelTransform;
++        let m = Mob::new(
++            77,
++            crate::mobs::sensor_scan_tests::kind(),
++            horizon_core::geometry::Vec3::ZERO,
++            0.0,
++        );
++        clear_model_transforms();
++        let at = |m: &Mob| base_transform_at(m, 0.5, glam::Mat4::IDENTITY);
++        let point = glam::Vec3::new(1.0, 2.0, 3.0);
++        let origin = at(&m).transform_point3(glam::Vec3::ZERO);
++        let plain = at(&m).transform_point3(point) - origin;
++
++        let mut transform = LivingModelTransform::identity();
++        transform.set_scale(2.0);
++        set_model_transform(m.id, transform);
++        let scaled_origin = at(&m).transform_point3(glam::Vec3::ZERO);
++        let scaled = at(&m).transform_point3(point) - scaled_origin;
++        assert!(
++            (scaled - plain * 2.0).length() < 1.0e-5,
++            "scale 2 doubles the offset from the feet: {scaled:?} against {plain:?}"
++        );
++        assert!((scaled_origin - origin).length() < 1.0e-5);
++
++        clear_model_transforms();
++        let unturned = at(&m);
++        let mut transform = LivingModelTransform::identity();
++        transform.set_yaw(90.0);
++        set_model_transform(m.id, transform);
++        let turned = at(&m).transform_vector3(glam::Vec3::X);
++        clear_model_transforms();
++        let expected = unturned.transform_vector3(
++            glam::Mat4::from_rotation_y((-90.0_f32).to_radians()).transform_vector3(glam::Vec3::X),
++        );
++        assert!(
++            (turned - expected).length() < 1.0e-5,
++            "yaw 90 turns every axis a quarter turn: {turned:?} against {expected:?}"
++        );
++    }
+ }
+diff --git a/crates/horizon-mod-vocab/changes/living-model-transform.toml b/crates/horizon-mod-vocab/changes/living-model-transform.toml
+new file mode 100644
+index 0000000..978ec9d
+--- /dev/null
++++ b/crates/horizon-mod-vocab/changes/living-model-transform.toml
+@@ -0,0 +1,3 @@
++ids = ["hook:render_living_pre", "type:LivingModelTransform"]
++why = "render_living_pre gains a per-frame whole-model transform: the event's `transform` turns the entity's model about its feet, in degrees, and scales it per axis, with the vanilla model, its animation, armour, held items and mod layers all taking it. Only the picture changes: position, hitbox, facing and server state do not."
++migrate = "Rebuild listeners against hook version 3. A listener that leaves `transform` at its default (LivingModelTransform::IDENTITY) draws the entity exactly as before."
+diff --git a/crates/horizon-mod-vocab/src/client/living_model_transform.rs b/crates/horizon-mod-vocab/src/client/living_model_transform.rs
+new file mode 100644
+index 0000000..fed51cb
+--- /dev/null
++++ b/crates/horizon-mod-vocab/src/client/living_model_transform.rs
+@@ -0,0 +1,135 @@
++//! A whole-model transform a client mod submits for the entity in `render_living_pre`.
++
++/// A visual transform of a living entity's whole model for one frame: a turn about
++/// its vertical axis and a scale of its own per axis, both around its feet.
++///
++/// Submit it in `render_living_pre` through the event's `transform`: the vanilla
++/// model, its animation, armour, held items and the layers a mod added all take the
++/// same transform. Only the picture changes: the entity's position, hitbox, facing
++/// and server state are unaffected. A frame that submits nothing (the identity)
++/// draws the entity as before.
++#[non_exhaustive]
++#[derive(Clone, Copy, Debug, PartialEq, horizon_mod_api_macros::Wire)]
++pub struct LivingModelTransform {
++    /// Degrees clockwise about the vertical axis as seen from above, the same
++    /// convention as an entity's yaw: 0 draws the model as it is, 90 turns it a
++    /// quarter turn to the player's left.
++    pub yaw: f32,
++    /// Scale along the model's left-right axis (+x is its left).
++    pub scale_x: f32,
++    /// Scale along its vertical axis.
++    pub scale_y: f32,
++    /// Scale along the way it faces (+z is its front).
++    pub scale_z: f32,
++}
++
++/// The smallest scale [`LivingModelTransform`] accepts, so a model never collapses
++/// or turns inside out.
++pub const MIN_LIVING_MODEL_SCALE: f32 = 0.01;
++/// The largest scale [`LivingModelTransform`] accepts: a quarter of a 64-block
++/// entity, far past any vanilla model.
++pub const MAX_LIVING_MODEL_SCALE: f32 = 16.0;
++
++impl LivingModelTransform {
++    /// The transform that draws the entity as vanilla does.
++    pub const IDENTITY: Self = Self {
++        yaw: 0.0,
++        scale_x: 1.0,
++        scale_y: 1.0,
++        scale_z: 1.0,
++    };
++
++    /// [`LivingModelTransform::IDENTITY`] as a value.
++    pub fn identity() -> Self {
++        Self::IDENTITY
++    }
++
++    /// Whether this transform draws the entity as vanilla does.
++    pub fn is_identity(&self) -> bool {
++        self.yaw == 0.0 && self.scale_x == 1.0 && self.scale_y == 1.0 && self.scale_z == 1.0
++    }
++
++    /// Turns the model `degrees` clockwise about its feet. Wraps to 0..360 and
++    /// ignores a value that is not finite.
++    pub fn set_yaw(&mut self, degrees: f32) {
++        if degrees.is_finite() {
++            self.yaw = degrees.rem_euclid(360.0);
++        }
++    }
++
++    /// Scales the model equally on every axis, clamped to
++    /// [`MIN_LIVING_MODEL_SCALE`]..=[`MAX_LIVING_MODEL_SCALE`]; a value that is not
++    /// finite draws it at 1.
++    pub fn set_scale(&mut self, scale: f32) {
++        self.set_scale_xyz(scale, scale, scale);
++    }
++
++    /// Scales each axis on its own, clamped to
++    /// [`MIN_LIVING_MODEL_SCALE`]..=[`MAX_LIVING_MODEL_SCALE`]; a value that is not
++    /// finite draws that axis at 1.
++    pub fn set_scale_xyz(&mut self, x: f32, y: f32, z: f32) {
++        self.scale_x = clamped_scale(x);
++        self.scale_y = clamped_scale(y);
++        self.scale_z = clamped_scale(z);
++    }
++}
++
++fn clamped_scale(scale: f32) -> f32 {
++    if scale.is_finite() {
++        scale.clamp(MIN_LIVING_MODEL_SCALE, MAX_LIVING_MODEL_SCALE)
++    } else {
++        1.0
++    }
++}
++
++impl Default for LivingModelTransform {
++    fn default() -> Self {
++        Self::IDENTITY
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn scale_is_clamped_and_non_finite_is_ignored() {
++        let mut transform = LivingModelTransform::default();
++        assert!(transform.is_identity());
++        transform.set_scale(0.0);
++        assert_eq!(transform.scale_x, MIN_LIVING_MODEL_SCALE);
++        transform.set_scale_xyz(f32::NAN, 1e9, -3.0);
++        assert_eq!(
++            (transform.scale_x, transform.scale_y, transform.scale_z),
++            (1.0, MAX_LIVING_MODEL_SCALE, MIN_LIVING_MODEL_SCALE)
++        );
++        assert!(!transform.is_identity());
++    }
++
++    #[test]
++    fn yaw_wraps_and_ignores_non_finite() {
++        let mut transform = LivingModelTransform::default();
++        transform.set_yaw(-90.0);
++        assert_eq!(transform.yaw, 270.0);
++        transform.set_yaw(f32::INFINITY);
++        assert_eq!(transform.yaw, 270.0);
++    }
++
++    #[test]
++    fn the_transform_crosses_the_wire_unchanged() {
++        use crate::wire::{Reader, Writer};
++        let transform = LivingModelTransform {
++            yaw: 45.0,
++            scale_x: 1.0,
++            scale_y: 2.0,
++            scale_z: 0.5,
++        };
++        let mut out = Writer::new();
++        out.put(&transform);
++        assert_eq!(out.error(), None);
++        assert_eq!(
++            Reader::new(out.bytes()).take::<LivingModelTransform>(),
++            Ok(transform)
++        );
++    }
++}
+diff --git a/crates/horizon-mod-vocab/src/client/mod.rs b/crates/horizon-mod-vocab/src/client/mod.rs
+index 341b487..d98ffd9 100644
+--- a/crates/horizon-mod-vocab/src/client/mod.rs
++++ b/crates/horizon-mod-vocab/src/client/mod.rs
+@@ -36,6 +36,7 @@ pub(crate) mod keyframe_animation;
+ // hidden: a module of game-side types; mods use their re-exports
+ #[doc(hidden)]
+ pub mod mesher;
++pub(crate) mod living_model_transform;
+ pub(crate) mod model_instance;
+ pub(crate) mod model_layers;
+ pub(crate) mod model_loader;
+diff --git a/crates/horizon-mod-vocab/src/exports/living_model_transform.rs b/crates/horizon-mod-vocab/src/exports/living_model_transform.rs
+new file mode 100644
+index 0000000..cb074fd
+--- /dev/null
++++ b/crates/horizon-mod-vocab/src/exports/living_model_transform.rs
+@@ -0,0 +1,3 @@
++pub use client::living_model_transform::{
++    LivingModelTransform, MAX_LIVING_MODEL_SCALE, MIN_LIVING_MODEL_SCALE,
++};
+diff --git a/crates/horizon-mod-vocab/src/hooks/render_living_pre.rs b/crates/horizon-mod-vocab/src/hooks/render_living_pre.rs
+index 00eb9e7..a801308 100644
+--- a/crates/horizon-mod-vocab/src/hooks/render_living_pre.rs
++++ b/crates/horizon-mod-vocab/src/hooks/render_living_pre.rs
+@@ -7,7 +7,12 @@ pub trait Hooks {
+     /// its body and head turns and walk cycle, `LivingEntityRenderState`). `draw` is posed at its
+     /// feet, turned with its body: +z the way it faces, +x its left, +y up, in blocks, with the
+     /// helpers block entities draw with (`cube`, `quad`, `block`, `item`, `model_part`); what it
+-    /// draws is kept. Set `canceled` to skip all of the entity's drawing this frame: its model,
++    /// draws is kept. `transform` is the whole model's transform for this frame, the identity by
++    /// default: set its `yaw` in degrees or scale it per axis (`LivingModelTransform`) and the
++    /// vanilla model, its animation, armour, held items and every layer take it, turning and
++    /// scaling about the entity's feet. Only the picture changes: position, hitbox, facing and
++    /// the server keep their behaviour, and a frame that submits nothing draws it normally. Set
++    /// `canceled` to skip all of the entity's drawing this frame: its model,
+     /// armour, held items and layers, the mods' layers, its name tag, shadow, flames, leash and
+     /// glowing outline, and `render_living_post`, and the renderer a mod registered for its type
+     /// (`register_entity_renderers`), which draws in the model's place; a mod drawing a model of
+@@ -20,7 +25,7 @@ pub trait Hooks {
+     /// `draw.keep()` does nothing here.
+     #[hook(
+         side = "client",
+-        version = 2,
++        version = 3,
+         contract = "cancel",
+         out = "canceled",
+         neoforge = "RenderLivingEvent.Pre",
+diff --git a/crates/horizon-mod-wasm/wire-loopback/tests/wire_loopback.rs b/crates/horizon-mod-wasm/wire-loopback/tests/wire_loopback.rs
+index f7e017c..0cfad4c 100644
+--- a/crates/horizon-mod-wasm/wire-loopback/tests/wire_loopback.rs
++++ b/crates/horizon-mod-wasm/wire-loopback/tests/wire_loopback.rs
+@@ -2071,11 +2071,13 @@ fn wire_loopback_render_living_pre_hidden_parts_write_back() {
+     };
+     let mut hidden = mod_api::HiddenParts::default();
+     hidden.hide_named("nose").unwrap();
++    let mut transform = mod_api::LivingModelTransform::default();
+     let mut draw = Draw(0);
+     let mut event = mod_api::RenderLivingPreEvent {
+         entity: &mob,
+         draw: &mut draw,
+         hidden: &mut hidden,
++        transform: &mut transform,
+         cancelled: false,
+     };
+     module.render_living_pre(&Client, &mut event);
+diff --git a/docs/modding/src/how-to/client/model-drawing.md b/docs/modding/src/how-to/client/model-drawing.md
+index 9dd4c33..3696d58 100644
+--- a/docs/modding/src/how-to/client/model-drawing.md
++++ b/docs/modding/src/how-to/client/model-drawing.md
+@@ -153,7 +153,7 @@ Each mob and player in view gets the render hook pair once a frame, NeoForge's
+ 
+ 1. `render_player_pre(player, who, draw, hidden, canceled)`, for a player only (`who` is its
+    profile name and whether it is this window's own);
+-2. `render_living_pre(entity, draw, hidden, canceled)`, before the entity's model;
++2. `render_living_pre(entity, draw, hidden, transform, canceled)`, before the entity's model;
+ 3. the model and its vanilla layers, or in their place the renderer a mod registered for its type
+    ([entity renderers](entity-renderers.md)), then the layers mods added to its type
+    ([entity layers](entity-layers.md));
+@@ -175,6 +175,13 @@ Canceling only `render_living_pre` of a player still asks its `render_player_pos
+ frame culls gets neither hook. The game asks once a frame whether any mod listens to the four, and
+ with none builds nothing for them.
+ 
++`render_living_pre` also gets the whole model's transform for the frame (`transform`, the identity by
++default): set `transform.yaw` in degrees, and `transform.set_scale(2.0)` or `set_scale_xyz(x, y, z)`
++for a scale of its own per axis. The vanilla model, its animation, armour, held items and the layers
++all take it, turning and scaling about the entity's feet. Only the picture changes: the entity's
++position, hitbox, facing and server state keep their behaviour, and a frame that submits no transform
++draws it as vanilla does.
++
+ ## A player's or humanoid's parts
+ 
+ `render_living_post` and `render_player_post` get a humanoid's parts as vanilla posed them this frame (`parts`,
