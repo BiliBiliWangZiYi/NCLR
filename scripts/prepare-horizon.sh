@@ -124,6 +124,8 @@ touch_patches=(
     # An open trade menu follows the server's offers (a used-up trade shows at
     # once, instead of taking the payment and producing no result).
     merchant-offer-refresh
+    # A stack mod may raise an item's ceiling above vanilla's 99 (PR #37, #36).
+    stack-count-ceiling
 )
 removed_touch_patches=()
 restore_touch_overlay() {
