@@ -7432,8 +7432,10 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
 
 - (UIView *)square:(NSString *)title {
     UIView *square = [[UIView alloc] initWithFrame:CGRectMake(0.0, 0.0, 44.0, 44.0)];
-    square.backgroundColor = NCLRColor(0.55, 0.55, 0.55, 1.0);
+    square.backgroundColor = NCLRColor(0.72, 0.72, 0.72, 1.0);
     square.layer.cornerRadius = 6.0;
+    square.layer.borderWidth = 1.0;
+    square.layer.borderColor = UIColor.whiteColor.CGColor;
     square.userInteractionEnabled = YES;
     square.isAccessibilityElement = YES;
     square.accessibilityLabel = title;
@@ -8086,14 +8088,18 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
     __weak typeof(self) weakPair = self;
     self.menuPairEditor.onChange = ^{ [weakPair storeMenuPair]; };
     [self loadMenuPair];
+    UILabel *menuPairHint = [self label:@"拖动下面两个方块，调整菜单里 L/R 两个键的位置"
+                                   size:11.0 weight:UIFontWeightRegular
+                                  color:NCLRColor(0.75, 0.75, 0.75, 1.0)];
+    menuPairHint.numberOfLines = 0;
     UIStackView *menuPairSection = [[UIStackView alloc] initWithArrangedSubviews:
-        @[menuPairLabel, self.menuPairEditor]];
+        @[menuPairLabel, menuPairHint, self.menuPairEditor]];
     menuPairSection.axis = UILayoutConstraintAxisVertical;
     menuPairSection.spacing = 6.0;
     [self.menuPairEditor.heightAnchor constraintEqualToConstant:150.0].active = YES;
     UIStackView *settings = [[UIStackView alloc] initWithArrangedSubviews:
-        @[self.styleControl, self.sizeRow, opacityRow,
-          self.modeControl, dynamicRow, leftRow, sprintRow, menuPairSection, sensitivityRow,
+        @[self.styleControl, menuPairSection, self.sizeRow, opacityRow,
+          self.modeControl, dynamicRow, leftRow, sprintRow, sensitivityRow,
           deadzoneRow, sprintButtonRow, iconLabelsRow]];
     settings.axis = UILayoutConstraintAxisVertical;
     settings.spacing = 8.0;
@@ -8988,8 +8994,10 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
 - (void)loadMenuPair {
     NSString *controller = NCLRActiveTouchController();
     NCLRKeymap *keys = NCLRKeymap.shared;
-    [self.menuPairEditor setLeft:[keys menuButtonCentre:0 controller:controller]
-                           right:[keys menuButtonCentre:1 controller:controller]];
+    CGPoint left = [keys menuButtonCentre:0 controller:controller];
+    CGPoint right = [keys menuButtonCentre:1 controller:controller];
+    [self.menuPairEditor setLeft:left right:right];
+    NCLRLog(@"menu pair %@: L %.2f,%.2f R %.2f,%.2f", controller, left.x, left.y, right.x, right.y);
 }
 
 - (void)storeMenuPair {
