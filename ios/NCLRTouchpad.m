@@ -1394,6 +1394,7 @@ static NSString *NCLRTouchpadKeysTitle(NSArray<NSString *> *keys) {
 @property(nonatomic, strong) UILabel *repeatRateLabel;
 @property (nonatomic, strong) UIView *menuLCanvasView;
 @property (nonatomic, strong) UIView *menuRCanvasView;
+@property (nonatomic, assign) NSInteger draggingMenuPair;
 @end
 
 @implementation NCLRTouchpadEditorController
@@ -1713,11 +1714,21 @@ static NSString *NCLRTouchpadKeysTitle(NSArray<NSString *> *keys) {
     return YES;
 }
 
+- (NSInteger)menuPairIndexAtPoint:(CGPoint)point {
+    if (self.menuLCanvasView.hidden) return -1;
+    if (CGRectContainsPoint(self.menuLCanvasView.frame, point)) return 0;
+    if (CGRectContainsPoint(self.menuRCanvasView.frame, point)) return 1;
+    return -1;
+}
+
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)recognizer {
     UIPanGestureRecognizer *pan = (UIPanGestureRecognizer *)recognizer;
     CGPoint point = [pan locationInView:self.canvas];
     CGPoint delta = [pan translationInView:self.canvas];
-    return [self.canvas recordAtPoint:CGPointMake(point.x - delta.x, point.y - delta.y)] != nil;
+    CGPoint start = CGPointMake(point.x - delta.x, point.y - delta.y);
+    // A finger on one of the menu pair's squares moves that square.
+    if ([self menuPairIndexAtPoint:start] >= 0) return YES;
+    return [self.canvas recordAtPoint:start] != nil;
 }
 
 - (void)drag:(UIPanGestureRecognizer *)recognizer {
@@ -1726,7 +1737,14 @@ static NSString *NCLRTouchpadKeysTitle(NSArray<NSString *> *keys) {
     if (recognizer.state == UIGestureRecognizerStateBegan) {
         CGPoint point = [recognizer locationInView:self.canvas];
         CGPoint delta = [recognizer translationInView:self.canvas];
-        NCLRTouchpadRecord *record = [self.canvas recordAtPoint:CGPointMake(point.x - delta.x, point.y - delta.y)];
+        CGPoint start = CGPointMake(point.x - delta.x, point.y - delta.y);
+        NSInteger pair = [self menuPairIndexAtPoint:start];
+        if (pair >= 0) {
+            self.draggingMenuPair = pair;
+            return;
+        }
+        self.draggingMenuPair = -1;
+        NCLRTouchpadRecord *record = [self.canvas recordAtPoint:start];
         if (!record) record = [self.canvas recordAtPoint:point];
         if (!record) return;
         if ([record[@"id"] isEqualToString:@"sneak"] && ![self.profile.movement isEqualToString:@"joystick"]) {
@@ -1736,6 +1754,32 @@ static NSString *NCLRTouchpadKeysTitle(NSArray<NSString *> *keys) {
         self.recordsBeforeDrag = self.layouts[self.scene];
         CGRect rect = NCLRTouchpadRect(record, viewport);
         self.dragOrigin = CGPointMake(CGRectGetMidX(rect), CGRectGetMidY(rect));
+    }
+    if (self.draggingMenuPair >= 0) {
+        UIView *square = self.draggingMenuPair == 0 ? self.menuLCanvasView : self.menuRCanvasView;
+        CGPoint point = [recognizer locationInView:self.canvas];
+        CGPoint start = CGPointMake(point.x - [recognizer translationInView:self.canvas].x,
+                                    point.y - [recognizer translationInView:self.canvas].y);
+        BOOL ended = recognizer.state == UIGestureRecognizerStateEnded ||
+            recognizer.state == UIGestureRecognizerStateCancelled ||
+            recognizer.state == UIGestureRecognizerStateFailed;
+        // Follow the finger, then store the place it landed (the pair is global,
+        // not per scene).
+        CGPoint centre = [recognizer translationInView:self.canvas].x == 0.0 &&
+            [recognizer translationInView:self.canvas].y == 0.0 ? start : point;
+        CGFloat x = MAX(0.05, MIN(0.95, (centre.x - viewport.width * 0.0) / viewport.width));
+        CGFloat y = MAX(0.05, MIN(0.95, centre.y / viewport.height));
+        if (!ended) {
+            square.center = CGPointMake(x * viewport.width, y * viewport.height);
+        } else {
+            [NCLRKeymap.shared setMenuButtonCentre:CGPointMake(x, y)
+                                             index:self.draggingMenuPair
+                                        controller:@"touchpad"];
+            self.draggingMenuPair = -1;
+            [self layoutMenuPairViews];
+            [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight] impactOccurred];
+        }
+        return;
     }
     if (!self.recordsBeforeDrag) return;
     if (recognizer.state == UIGestureRecognizerStateCancelled || recognizer.state == UIGestureRecognizerStateFailed) {
