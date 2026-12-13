@@ -1,0 +1,45 @@
+diff --git a/crates/horizon-client-render/src/hud.rs b/crates/horizon-client-render/src/hud.rs
+index 7eefcb2..d685e67 100644
+--- a/crates/horizon-client-render/src/hud.rs
++++ b/crates/horizon-client-render/src/hud.rs
+@@ -1408,11 +1408,17 @@ impl HudAtlas {
+         }
+         images.extend(crate::touch::touchpad::atlas_images());
+         #[cfg(target_os = "ios")]
+-        if let Some(path) = std::env::var_os("NCLR_MENU_CURSOR_PNG")
+-            && let Some((w, h, rgba)) =
+-                crate::touch::touchpad::uploaded_png(std::path::Path::new(&path), 256 * 256)
+-        {
+-            images.push(("nclr/menu_cursor".to_owned(), w, h, rgba));
++        if let Some(path) = std::env::var_os("NCLR_MENU_CURSOR_PNG") {
++            match crate::touch::touchpad::uploaded_png(std::path::Path::new(&path), 256 * 256) {
++                Some((w, h, rgba)) => {
++                    eprintln!("Horizon: menu cursor png {w}x{h} from {}", path.to_string_lossy());
++                    images.push(("nclr/menu_cursor".to_owned(), w, h, rgba));
++                }
++                None => eprintln!(
++                    "Horizon: menu cursor png not uploaded: {}",
++                    path.to_string_lossy()
++                ),
++            }
+         }
+         images.sort_by(|a, b| b.2.cmp(&a.2).then(b.1.cmp(&a.1)));
+         let (width, placements, glyph_region) =
+@@ -1938,6 +1944,17 @@ impl HudBatch {
+     }
+     #[cfg(target_os = "ios")]
+     pub fn draw_menu_cursor(&mut self, atlas: &HudAtlas, center: (f32, f32), pixels_per_point: f32) {
++        // One line the shell keeps in engine.log: whether the pointer got a
++        // sprite at all, and at what size it is drawn.
++        static LOGGED: std::sync::Once = std::sync::Once::new();
++        LOGGED.call_once(|| {
++            let sprite = atlas.sprites.get("nclr/menu_cursor").map(|r| (r.w, r.h));
++            eprintln!(
++                "Horizon: menu cursor sprite={:?} points={:?} ppp={pixels_per_point}",
++                sprite,
++                std::env::var("NCLR_MENU_CURSOR_SIZE_POINTS").ok(),
++            );
++        });
+         if let Some(r) = atlas.sprites.get("nclr/menu_cursor").copied() {
+             let cursor_points = std::env::var("NCLR_MENU_CURSOR_SIZE_POINTS")
+                 .ok()

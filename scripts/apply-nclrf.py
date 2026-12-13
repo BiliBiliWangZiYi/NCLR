@@ -119,3 +119,8 @@ apply(root / "patches/0034-nclr-menu-pointer-no-grip.patch")
 # A trade whose payment is in place must show its result: the menu's own
 # updateSellItem had stopped storing it, so the output slot stayed empty.
 apply(root / "patches/0035-nclr-merchant-result-slot.patch")
+
+# The shell keeps engine stdout/stderr in Documents/engine.log: say whether the
+# menu pointer got a sprite and at what size, the two things a "still a dot"
+# report needs.
+apply(root / "patches/0036-nclr-cursor-diagnostics.patch")
