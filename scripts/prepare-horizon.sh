@@ -126,6 +126,8 @@ touch_patches=(
     merchant-offer-refresh
     # A stack mod may raise an item's ceiling above vanilla's 99 (PR #37, #36).
     stack-count-ceiling
+    # A mod hides armour, held items, cape, ears, elytra, head item or parrot (PR #19).
+    mod-api-hidden-layers
 )
 removed_touch_patches=()
 restore_touch_overlay() {
