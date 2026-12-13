@@ -148,6 +148,8 @@ touch_patches=(
     mod-api-client-skins
     # Mod-uploaded per-profile player skins (issue #27).
     mod-api-mod-player-skins
+    # Mod-uploaded per-profile player capes (issue #27).
+    mod-api-player-capes
 )
 removed_touch_patches=()
 restore_touch_overlay() {

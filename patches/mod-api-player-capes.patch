@@ -1,0 +1,227 @@
+diff --git a/crates/horizon-client/src/game/modding/native_client_skins.rs b/crates/horizon-client/src/game/modding/native_client_skins.rs
+index a486697..1edc7d2 100644
+--- a/crates/horizon-client/src/game/modding/native_client_skins.rs
++++ b/crates/horizon-client/src/game/modding/native_client_skins.rs
+@@ -9,6 +9,8 @@ use mod_api::{PlayerTexture, PlayerTextures, SkinModel};
+ pub(super) const MAX_MOD_PLAYER_SKINS: usize = 64;
+ /// A player skin image: `textures.minecraft.net`'s 64x64 RGBA.
+ pub(super) const PLAYER_SKIN_BYTES: usize = 64 * 64 * 4;
++/// A player cape image: 64x32 RGBA, stored in the top half of a 64x64 skin slot.
++pub(super) const PLAYER_CAPE_BYTES: usize = 64 * 32 * 4;
+ 
+ impl Game<'_> {
+     /// For a client mod: the skin, cape and elytra the player list carries for `uuid`,
+@@ -39,7 +41,7 @@ impl Game<'_> {
+         let location = mod_skin_location(uuid);
+         self.store_skin(location.clone(), rgba.to_vec());
+         if let Some(remote) = self.remote.as_mut() {
+-            remote.mod_skins.insert(uuid, (location, slim));
++            remote.mod_skins.entry(uuid).or_default().skin = Some((location, slim));
+         }
+         self.update_remote_skins();
+         true
+@@ -47,10 +49,53 @@ impl Game<'_> {
+ 
+     /// For a client mod: drop the skin set for `uuid`, so the listed skin returns.
+     pub(super) fn client_clear_player_skin(&mut self, uuid: u128) -> bool {
+-        let removed = self
+-            .remote
+-            .as_mut()
+-            .is_some_and(|remote| remote.mod_skins.remove(&uuid).is_some());
++        let removed = self.remote.as_mut().is_some_and(|remote| {
++            remote
++                .mod_skins
++                .get_mut(&uuid)
++                .and_then(|mod_skin| mod_skin.skin.take())
++                .is_some()
++        });
++        if removed {
++            self.update_remote_skins();
++        }
++        removed
++    }
++
++    /// For a client mod: replace `uuid`'s drawn cape with a 64x32 RGBA image, or refuse a
++    /// wrong size or a full budget.
++    pub(super) fn client_set_player_cape(&mut self, uuid: u128, rgba: &[u8]) -> bool {
++        if rgba.len() != PLAYER_CAPE_BYTES {
++            return false;
++        }
++        let Some(remote) = self.remote.as_ref() else {
++            return false;
++        };
++        if remote.mod_skins.len() >= MAX_MOD_PLAYER_SKINS && !remote.mod_skins.contains_key(&uuid)
++        {
++            return false;
++        }
++        // A cape is a 64x32 texture in the top half of the 64x64 slot.
++        let mut image = vec![0u8; PLAYER_SKIN_BYTES];
++        image[..PLAYER_CAPE_BYTES].copy_from_slice(rgba);
++        let location = mod_cape_location(uuid);
++        self.store_skin(location.clone(), image);
++        if let Some(remote) = self.remote.as_mut() {
++            remote.mod_skins.entry(uuid).or_default().cape = Some(location);
++        }
++        self.update_remote_skins();
++        true
++    }
++
++    /// For a client mod: drop the cape set for `uuid`, so the listed cape returns.
++    pub(super) fn client_clear_player_cape(&mut self, uuid: u128) -> bool {
++        let removed = self.remote.as_mut().is_some_and(|remote| {
++            remote
++                .mod_skins
++                .get_mut(&uuid)
++                .and_then(|mod_skin| mod_skin.cape.take())
++                .is_some()
++        });
+         if removed {
+             self.update_remote_skins();
+         }
+@@ -64,6 +109,12 @@ fn mod_skin_location(uuid: u128) -> String {
+     format!("skins/mod/{uuid:032x}")
+ }
+ 
++/// Where a mod-uploaded player cape lives in the atlas: the `capes/` prefix keeps the
++/// game's rebuild fallback and treats the slot as a 64x32 cape in its top half.
++fn mod_cape_location(uuid: u128) -> String {
++    format!("capes/mod/{uuid:032x}")
++}
++
+ /// The game's unpacked textures as the API's, with each URL's hash.
+ fn api_textures(textures: &skins::Textures) -> PlayerTextures {
+     let texture = |url: &Option<String>| {
+@@ -127,6 +178,9 @@ mod tests {
+         );
+         assert_ne!(super::mod_skin_location(1), super::mod_skin_location(2));
+         assert_eq!(super::PLAYER_SKIN_BYTES, 64 * 64 * 4);
++        assert_ne!(super::mod_cape_location(1), super::mod_cape_location(2));
++        assert!(super::mod_cape_location(1).starts_with("capes/"));
++        assert_eq!(super::PLAYER_CAPE_BYTES, 64 * 32 * 4);
+         assert!(super::MAX_MOD_PLAYER_SKINS >= 1);
+     }
+ }
+diff --git a/crates/horizon-client/src/game/network/remote/mod.rs b/crates/horizon-client/src/game/network/remote/mod.rs
+index f28a282..b886e35 100644
+--- a/crates/horizon-client/src/game/network/remote/mod.rs
++++ b/crates/horizon-client/src/game/network/remote/mod.rs
+@@ -474,6 +474,16 @@ enum OwnProfile {
+     Done(Option<horizon_client::skins::Textures>),
+ }
+ 
++/// Mod-uploaded textures for one profile: its skin (atlas location and whether the mod
++/// asked for the slim model) and its cape location, either unset when not uploaded.
++#[derive(Clone, Default)]
++pub(in crate::game) struct ModSkin {
++    /// The skin's atlas location and its slim choice.
++    pub skin: Option<(String, bool)>,
++    /// The cape's atlas location.
++    pub cape: Option<String>,
++}
++
+ pub(super) struct Remote {
+     pub(super) professions: Arc<horizon_client::mobs::villager::ResolvedProfessions>,
+     pub session: Session,
+@@ -680,9 +690,9 @@ pub(super) struct Remote {
+     tab_players: HashMap<u128, horizon_client::tab_list::TabPlayer>,
+     /// Each listed profile's unpacked `textures` property.
+     skin_textures: HashMap<u128, horizon_client::skins::Textures>,
+-    /// Mod-uploaded skins for a profile: its atlas location and whether the mod asks
+-    /// for the slim model. They replace the listed skin while set.
+-    pub(in crate::game) mod_skins: HashMap<u128, (String, bool)>,
++    /// Mod-uploaded textures for a profile: its skin and cape replace the listed ones
++    /// while set. They die with the connection.
++    pub(in crate::game) mod_skins: HashMap<u128, ModSkin>,
+     /// Active skin and cape from the services profile when the server sent none.
+     own_profile: OwnProfile,
+     /// The skin texture each profile's players show, once its download is ready.
+@@ -5524,10 +5534,10 @@ impl Game<'_> {
+         };
+         let local = local.unwrap_or(r.profile);
+         // A mod's own skin replaces the listed one while it is set.
+-        let mod_skins: Vec<(u128, String, bool)> = r
++        let mod_skins: Vec<(u128, ModSkin)> = r
+             .mod_skins
+             .iter()
+-            .map(|(&uuid, (location, slim))| (uuid, location.clone(), *slim))
++            .map(|(&uuid, mod_skin)| (uuid, mod_skin.clone()))
+             .collect();
+         let mut entries = skin_entries(
+             &r.level_players,
+@@ -5581,6 +5591,12 @@ impl Game<'_> {
+                 resolved.push((uuid, skin));
+             }
+         }
++        // A mod's own cape replaces the listed one while it is set.
++        for (uuid, mod_skin) in &mod_skins {
++            if let Some(cape) = &mod_skin.cape {
++                capes.insert(*uuid, cape.clone());
++            }
++        }
+         // An offline name's skin from the launcher, where neither the server
+         // nor an account gives the local player one.
+         if !resolved.iter().any(|(u, _)| *u == local)
+@@ -5605,14 +5621,17 @@ impl Game<'_> {
+             }
+             capes.insert(local, OFFLINE.into());
+         }
+-        for (uuid, location, is_slim) in mod_skins {
+-            if is_slim {
+-                slim.insert(uuid);
++        for (uuid, mod_skin) in &mod_skins {
++            let Some((location, is_slim)) = &mod_skin.skin else {
++                continue;
++            };
++            if *is_slim {
++                slim.insert(*uuid);
+             } else {
+-                slim.remove(&uuid);
++                slim.remove(uuid);
+             }
+-            resolved.retain(|(known, _)| *known != uuid);
+-            resolved.push((uuid, location));
++            resolved.retain(|(known, _)| known != uuid);
++            resolved.push((*uuid, location.clone()));
+         }
+         // PlayerInfo.getSkin: the downloaded skin and its model, else the
+         // profile's default skin (DefaultPlayerSkin.get), slim or wide.
+diff --git a/crates/horizon-mod-vocab/src/host/client_view.rs b/crates/horizon-mod-vocab/src/host/client_view.rs
+index 7196f15..efb4d13 100644
+--- a/crates/horizon-mod-vocab/src/host/client_view.rs
++++ b/crates/horizon-mod-vocab/src/host/client_view.rs
+@@ -163,6 +163,19 @@ pub trait ClientViewClientHost {
+     #[access(WorldOnly)]
+     fn client_clear_player_skin(&mut self, uuid: u128) -> bool;
+     /// Side: client.
++    /// Replaces the cape the player with `uuid` is drawn with: a 64x32 RGBA image,
++    /// `64 * 32 * 4` bytes, stored in the top half of a skin slot. It stays until it is
++    /// cleared, the player list goes, or the world closes, and shares the 64-profile budget
++    /// with [`client_set_player_skin`](Self::client_set_player_skin). False for a wrong
++    /// byte count, a full budget, or no client world. Only the cape on screen changes.
++    #[access(WorldOnly)]
++    fn client_set_player_cape(&mut self, uuid: u128, rgba: &[u8]) -> bool;
++    /// Side: client.
++    /// Drops the cape [`client_set_player_cape`](Self::client_set_player_cape) set for
++    /// `uuid`, so the listed cape returns. True when one was set.
++    #[access(WorldOnly)]
++    fn client_clear_player_cape(&mut self, uuid: u128) -> bool;
++    /// Side: client.
+     /// Points the view at `entity` (`Minecraft.setCameraEntity`), as a server's camera packet
+     /// does; the local player's own ref puts it back. True when the view now follows it; false,
+     /// with nothing changed, for a stale ref, an entity this window is not shown, or one the
+diff --git a/docs/modding/src/how-to/client/player-skins.md b/docs/modding/src/how-to/client/player-skins.md
+index c9a24db..e543a50 100644
+--- a/docs/modding/src/how-to/client/player-skins.md
++++ b/docs/modding/src/how-to/client/player-skins.md
+@@ -37,4 +37,10 @@ and `slim` picks the narrow-armed model. The image goes into the client's skin a
+ stays until `client_clear_player_skin(uuid)`, the player leaves the list, or the world
+ closes; at most 64 profiles hold a mod skin at once, and a wrong byte count or a full
+ budget answers `false`. Only the picture changes: the player list, entities and the
+-server keep their own skin. Cape and elytra overrides are not exposed yet.
++server keep their own skin.
++
++`ClientHost::client_set_player_cape(uuid, rgba)` does the same for the cape with a 64x32
++RGBA image (`64 * 32 * 4` bytes), stored in the top half of a slot; the 64-profile budget
++is shared with skins, and `client_clear_player_cape(uuid)` drops it again. Elytra
++textures are not exposed yet: the renderer has no elytra texture override, so an elytra
++wing keeps the listed texture.
