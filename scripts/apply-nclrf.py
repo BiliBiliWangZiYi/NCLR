@@ -124,3 +124,7 @@ apply(root / "patches/0035-nclr-merchant-result-slot.patch")
 # menu pointer got a sprite and at what size, the two things a "still a dot"
 # report needs.
 apply(root / "patches/0036-nclr-cursor-diagnostics.patch")
+
+# A package with no pointer image, or one that fails to load, still gets a
+# pointer: the arrow is drawn from primitives then.
+apply(root / "patches/0037-nclr-cursor-arrow-fallback.patch")

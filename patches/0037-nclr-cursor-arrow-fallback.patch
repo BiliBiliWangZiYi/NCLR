@@ -1,0 +1,45 @@
+diff --git a/crates/horizon-client-render/src/hud.rs b/crates/horizon-client-render/src/hud.rs
+index d685e67..569ac03 100644
+--- a/crates/horizon-client-render/src/hud.rs
++++ b/crates/horizon-client-render/src/hud.rs
+@@ -1964,7 +1964,40 @@ impl HudBatch {
+             let scale = cursor_points * pixels_per_point / (self.scale * r.w.max(r.h) as f32);
+             let (w, h) = (r.w as f32 * scale, r.h as f32 * scale);
+             self.rect_uv(center.0 - w / 2.0, center.1 - h / 2.0, w, h, r, u32::MAX);
++            return;
+         }
++        // No pointer image in the atlas (a package without one, or a failed
++        // load): draw the pointer itself, so the player still gets a pointer.
++        // Windows' outline, one unit tall, black edge behind a white fill.
++        let side = (cursor_points * pixels_per_point / self.scale.max(0.5)).max(8.0);
++        let outline = [
++            (0.10f32, 0.04f32),
++            (0.10, 0.78),
++            (0.30, 0.60),
++            (0.42, 0.94),
++            (0.56, 0.88),
++            (0.45, 0.55),
++            (0.70, 0.55),
++        ];
++        let fan = |scale: f32, offset: [f32; 2], batch: &mut Self, color: u32| {
++            let mid = [0.36f32, 0.52];
++            let at = |i: usize| {
++                let (x, y) = outline[i];
++                [
++                    center.0 + (mid[0] + (x - mid[0]) * scale - 0.10) * side + offset[0],
++                    center.1 + (mid[1] + (y - mid[1]) * scale - 0.04) * side + offset[1],
++                ]
++            };
++            let mut i = 1;
++            while i + 1 < outline.len() {
++                let corners = [at(0), at(i), at(i + 1), at(i + 1)];
++                batch.fill_quad(atlas, corners, color);
++                i += 1;
++            }
++        };
++        let edge = (side * 0.06).max(1.0);
++        fan(1.0, [edge, edge], self, 0xFF000000);
++        fan(0.94, [0.0, 0.0], self, 0xFFFFFFFF);
+     }
+ 
+     pub fn sprite(&mut self, atlas: &HudAtlas, name: &str, x: f32, y: f32) {
