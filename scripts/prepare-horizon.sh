@@ -136,6 +136,8 @@ touch_patches=(
     wasm-budget-recovery
     # Client block reads and block-model ids for projection mods (issue #41).
     mod-api-block-projection
+    # A wasm hook can read how much of its budget is left (issue #40).
+    mod-api-hook-budget
 )
 removed_touch_patches=()
 restore_touch_overlay() {
