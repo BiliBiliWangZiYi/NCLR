@@ -146,6 +146,8 @@ touch_patches=(
     mod-api-profile-textures
     # Client player-list skins for a profile UUID (issue #27).
     mod-api-client-skins
+    # Mod-uploaded per-profile player skins (issue #27).
+    mod-api-mod-player-skins
 )
 removed_touch_patches=()
 restore_touch_overlay() {

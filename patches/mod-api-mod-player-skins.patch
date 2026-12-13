@@ -1,0 +1,186 @@
+diff --git a/crates/horizon-client/src/game/modding/native_client_skins.rs b/crates/horizon-client/src/game/modding/native_client_skins.rs
+index e6fbaeb..a486697 100644
+--- a/crates/horizon-client/src/game/modding/native_client_skins.rs
++++ b/crates/horizon-client/src/game/modding/native_client_skins.rs
+@@ -5,6 +5,11 @@ use super::Game;
+ use horizon_client::skins;
+ use mod_api::{PlayerTexture, PlayerTextures, SkinModel};
+ 
++/// The most profiles one client holds a mod-uploaded skin for at once.
++pub(super) const MAX_MOD_PLAYER_SKINS: usize = 64;
++/// A player skin image: `textures.minecraft.net`'s 64x64 RGBA.
++pub(super) const PLAYER_SKIN_BYTES: usize = 64 * 64 * 4;
++
+ impl Game<'_> {
+     /// For a client mod: the skin, cape and elytra the player list carries for `uuid`,
+     /// or none before the profile is listed or when its textures were invalid.
+@@ -12,6 +17,51 @@ impl Game<'_> {
+         let textures = self.remote.as_ref()?.skin_textures_of(uuid)?;
+         Some(api_textures(textures))
+     }
++
++    /// For a client mod: replace `uuid`'s drawn skin with a 64x64 RGBA image (and the
++    /// model `slim` asks for), or refuse a wrong size or a full budget.
++    pub(super) fn client_set_player_skin(
++        &mut self,
++        uuid: u128,
++        slim: bool,
++        rgba: &[u8],
++    ) -> bool {
++        if rgba.len() != PLAYER_SKIN_BYTES {
++            return false;
++        }
++        let Some(remote) = self.remote.as_ref() else {
++            return false;
++        };
++        if remote.mod_skins.len() >= MAX_MOD_PLAYER_SKINS && !remote.mod_skins.contains_key(&uuid)
++        {
++            return false;
++        }
++        let location = mod_skin_location(uuid);
++        self.store_skin(location.clone(), rgba.to_vec());
++        if let Some(remote) = self.remote.as_mut() {
++            remote.mod_skins.insert(uuid, (location, slim));
++        }
++        self.update_remote_skins();
++        true
++    }
++
++    /// For a client mod: drop the skin set for `uuid`, so the listed skin returns.
++    pub(super) fn client_clear_player_skin(&mut self, uuid: u128) -> bool {
++        let removed = self
++            .remote
++            .as_mut()
++            .is_some_and(|remote| remote.mod_skins.remove(&uuid).is_some());
++        if removed {
++            self.update_remote_skins();
++        }
++        removed
++    }
++}
++
++/// Where a mod-uploaded player skin lives in the atlas. The `skins/` prefix lets the
++/// game's own fallback re-upload it when a rebuild drops its slot.
++fn mod_skin_location(uuid: u128) -> String {
++    format!("skins/mod/{uuid:032x}")
+ }
+ 
+ /// The game's unpacked textures as the API's, with each URL's hash.
+@@ -68,4 +118,15 @@ mod tests {
+         assert_eq!(api.model, SkinModel::Classic);
+         assert!(!api.signed);
+     }
++
++    #[test]
++    fn a_mod_skin_has_its_own_atlas_location_per_profile() {
++        assert_eq!(
++            super::mod_skin_location(0x12),
++            "skins/mod/00000000000000000000000000000012"
++        );
++        assert_ne!(super::mod_skin_location(1), super::mod_skin_location(2));
++        assert_eq!(super::PLAYER_SKIN_BYTES, 64 * 64 * 4);
++        assert!(super::MAX_MOD_PLAYER_SKINS >= 1);
++    }
+ }
+diff --git a/crates/horizon-client/src/game/network/remote/mod.rs b/crates/horizon-client/src/game/network/remote/mod.rs
+index cb481e7..f28a282 100644
+--- a/crates/horizon-client/src/game/network/remote/mod.rs
++++ b/crates/horizon-client/src/game/network/remote/mod.rs
+@@ -680,6 +680,9 @@ pub(super) struct Remote {
+     tab_players: HashMap<u128, horizon_client::tab_list::TabPlayer>,
+     /// Each listed profile's unpacked `textures` property.
+     skin_textures: HashMap<u128, horizon_client::skins::Textures>,
++    /// Mod-uploaded skins for a profile: its atlas location and whether the mod asks
++    /// for the slim model. They replace the listed skin while set.
++    pub(in crate::game) mod_skins: HashMap<u128, (String, bool)>,
+     /// Active skin and cape from the services profile when the server sent none.
+     own_profile: OwnProfile,
+     /// The skin texture each profile's players show, once its download is ready.
+@@ -1218,6 +1221,7 @@ impl Game<'_> {
+             players: HashMap::new(),
+             tab_players: HashMap::new(),
+             skin_textures: HashMap::new(),
++            mod_skins: HashMap::new(),
+             own_profile: OwnProfile::Idle,
+             skins: HashMap::new(),
+             skins_revision: 0,
+@@ -1459,6 +1463,7 @@ impl Game<'_> {
+             players: HashMap::new(),
+             tab_players: HashMap::new(),
+             skin_textures: HashMap::new(),
++            mod_skins: HashMap::new(),
+             own_profile: OwnProfile::Idle,
+             skins: HashMap::new(),
+             skins_revision: 0,
+@@ -5518,6 +5523,12 @@ impl Game<'_> {
+             return;
+         };
+         let local = local.unwrap_or(r.profile);
++        // A mod's own skin replaces the listed one while it is set.
++        let mod_skins: Vec<(u128, String, bool)> = r
++            .mod_skins
++            .iter()
++            .map(|(&uuid, (location, slim))| (uuid, location.clone(), *slim))
++            .collect();
+         let mut entries = skin_entries(
+             &r.level_players,
+             &r.skin_textures,
+@@ -5594,6 +5605,15 @@ impl Game<'_> {
+             }
+             capes.insert(local, OFFLINE.into());
+         }
++        for (uuid, location, is_slim) in mod_skins {
++            if is_slim {
++                slim.insert(uuid);
++            } else {
++                slim.remove(&uuid);
++            }
++            resolved.retain(|(known, _)| *known != uuid);
++            resolved.push((uuid, location));
++        }
+         // PlayerInfo.getSkin: the downloaded skin and its model, else the
+         // profile's default skin (DefaultPlayerSkin.get), slim or wide.
+         let skin_of = |skins: &HashMap<u128, String>, uuid: u128| match skins.get(&uuid) {
+diff --git a/crates/horizon-mod-vocab/src/host/client_view.rs b/crates/horizon-mod-vocab/src/host/client_view.rs
+index 1f8646b..7196f15 100644
+--- a/crates/horizon-mod-vocab/src/host/client_view.rs
++++ b/crates/horizon-mod-vocab/src/host/client_view.rs
+@@ -149,6 +149,20 @@ pub trait ClientViewClientHost {
+     #[access(ClientSetup)]
+     fn client_player_skin(&self, uuid: u128) -> Option<PlayerTextures>;
+     /// Side: client.
++    /// Replaces the skin the player with `uuid` is drawn with: a 64x64 RGBA image,
++    /// `64 * 64 * 4` bytes, `slim` choosing the narrow-armed model. The image goes into
++    /// the client's skin atlas and stays until it is cleared, the player list goes, or
++    /// the world closes; at most 64 profiles hold a mod skin at once. False for a wrong
++    /// byte count, a full budget, or no client world. Only the picture changes: the
++    /// player list, entities and the server keep their own skin.
++    #[access(WorldOnly)]
++    fn client_set_player_skin(&mut self, uuid: u128, slim: bool, rgba: &[u8]) -> bool;
++    /// Side: client.
++    /// Drops the skin [`client_set_player_skin`](Self::client_set_player_skin) set for
++    /// `uuid`, so the listed skin returns. True when one was set.
++    #[access(WorldOnly)]
++    fn client_clear_player_skin(&mut self, uuid: u128) -> bool;
++    /// Side: client.
+     /// Points the view at `entity` (`Minecraft.setCameraEntity`), as a server's camera packet
+     /// does; the local player's own ref puts it back. True when the view now follows it; false,
+     /// with nothing changed, for a stale ref, an entity this window is not shown, or one the
+diff --git a/docs/modding/src/how-to/client/player-skins.md b/docs/modding/src/how-to/client/player-skins.md
+index 0a34a4f..c9a24db 100644
+--- a/docs/modding/src/how-to/client/player-skins.md
++++ b/docs/modding/src/how-to/client/player-skins.md
+@@ -28,3 +28,13 @@ answers that unpacked result as `PlayerTextures`; `signed` is the signature stat
+ client judged, and the raw signature is not kept client-side. Get a player entity's UUID
+ with `Host::entity_uuid`. A profile the client has not seen, or one whose textures were
+ invalid, answers `None`.
++
++## Mod-supplied skins
++
++`ClientHost::client_set_player_skin(uuid, slim, rgba)` replaces the skin a profile is
++drawn with: a 64x64 RGBA image, `64 * 64 * 4` bytes (the same layout as a vanilla skin),
++and `slim` picks the narrow-armed model. The image goes into the client's skin atlas and
++stays until `client_clear_player_skin(uuid)`, the player leaves the list, or the world
++closes; at most 64 profiles hold a mod skin at once, and a wrong byte count or a full
++budget answers `false`. Only the picture changes: the player list, entities and the
++server keep their own skin. Cape and elytra overrides are not exposed yet.
