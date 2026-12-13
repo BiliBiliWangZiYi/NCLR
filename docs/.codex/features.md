@@ -1,6 +1,6 @@
 # 用户界面功能
 
-Last reviewed 2026-12-10
+Last reviewed 2026-12-08
 
 ## SwiftUI 侧边栏
 
@@ -96,21 +96,3 @@ Last reviewed 2026-12-10
 - Microsoft 登录同时保存 Minecraft 访问令牌、Microsoft 续期令牌和短期 Microsoft 访问令牌。启动、切换账号、应用皮肤及回到启动器前台时自动续期，续期凭据轮换先写入 Keychain；同一账号的并发续期合并。授权被拒绝时提示重新登录，断网、5xx 和异常响应保留凭据供下次重试。旧版本已过期且没有续期凭据的账号仍需重新登录。
 - 续期覆盖启动器侧会话。引擎在 `NCLRGameLaunchCoordinator` 启动时读取一次性 session 文件，运行期间没有会话替换接口；游戏内联机令牌失效仍需退出后重新启动。
 - 创建离线账号时可导入 64×64 或 64×32 PNG。登录表单和设置浮窗的内容使用 SwiftUI。创建时可以选择手臂模型和设置披风。未选择皮肤时自动显示史蒂夫，头像与角色使用像素采样。账号详情可换皮肤、调整手臂模型、设置披风和恢复默认。游戏大厅预览与引擎启动使用同一皮肤。默认皮肤为用户提供的原始 PNG，打包时保留原始字节。
-
-## Fabric JAR 导入管理
-
-- 原有模组页接受 HMOD 与 Fabric JAR，JAR 保存在 Documents/mods-java。NCLRJavaMods.m 校验 ZIP 目录、本地条目、CRC、路径、符号链接和原生动态库，并读取 fabric.mod.json 及声明的嵌套 JAR。
-- JAR 上限 256 MB，所有层合计最多 50000 条目、1 GiB 展开内容，元数据上限 1 MiB，嵌套最多四层、单个嵌套 JAR 上限 64 MiB。分卷和 ZIP64 会显示明确错误。
-- 导入使用同目录 staging 和原子移动，保留原始文件字节。重复顶层模组 ID、同名目标和损坏输入会返回错误，现有文件保留。
-- 同一列表展示名称、类型、版本、ID 和实际识别状态。系统菜单提供详情及删除，删除前提示存档影响。详情展示作者、描述、依赖和直接嵌套模组。
-- 新导入 JAR 默认关闭。选择状态保存于 NCLRJavaModsEnabled。导入时提示 Java 模组可在 NCLR 进程内执行代码；启用后由 Fabric 验证实际依赖和版本。
-- scripts/test-java-import.py 用生产 Objective-C 实现执行 38 项宿主机检查，启用 AddressSanitizer 和 UndefinedBehaviorSanitizer。官方 Fabric API 0.165.0+26.3 的原始 JAR 及其 44 个内嵌 JAR 另经宿主机导入验证。游戏加载、Mixin、Java 游戏事件和存档互通仍待实现与验证。
-- scripts/ios-swift-support.sh 编译导入模块并链接系统 zlib，scripts/verify-launcher-ipa.sh 验证最终二进制中的导入函数和元数据字符串。此阶段复用现有引擎静态库。真机和模拟器交互验证尚未执行。
-- 带 Zero 的构建在已有原版资源时也会补齐 Fabric 依赖。它通过内置清单校验缓存的 26.3 客户端和 54 个 Java 库，然后启动 JVM 和 Fabric。只将本次启用的 JAR 交给 Fabric。同一进程可以复用已初始化的模组组合，更换组合需重新打开 NCLR。
-- Java 游戏回调读取 Rust 世界已加载区块的方块、光照和状态 ID；模组请求的方块修改、掉落物、手持槽位、饱食度、玩家能力、游戏规则、世界出生点、等级事件及破坏前后回调在 Java 返回后交给引擎处理。未启用 Java 模组时这些通路关闭。
-- Java HUD 帧会携带模组纹理中被使用的裁剪区域。Rust 按需接收 RGBA、缓存图片并叠加到现有 wgpu HUD；AppleSkin 的 9×9 食物图标已在宿主机生成可绘制帧。帧里的 `fill`、`gradient`、`sprite`、`scissor`/`unscissor`、`tooltip` 和物品数量装饰也会执行：未带 `image` 的 `blit` 按纹理路径从 GUI 图集取 sprite 并按 UV 子区域绘制，裁剪交给 `HudBatch::clip_since`，位姿的平移和缩放应用到矩形与文字，旋转的图片和文字跳过、旋转的填充用四角填充。
-- Java 模组自己打开的界面（`Natives.clientScreen`）现在会进入 Rust 端：打开时把当前 GUI 尺寸、缩放和像素尺寸送给 Java，窗口尺寸变化时重发；之后的指针移动、按下/松开、拖动、滚轮、编辑与方向键和输入法文本都交给该界面，触摸不再驱动世界或触摸控制，关闭后恢复游戏输入。
-- 模组热键也会在游戏进行中转发：引擎读取 Java 侧 `boundKeys()` 的 scancode 集合，按键命中时以 `bind` 输入送到 `HorizonClient.mainPlayer()` 返回的玩家，模组的 KeyMapping 与按键处理器据此触发功能或打开界面；字母、数字、F1–F12、常用标点和编辑/方向键都有 SDL scancode 与 keycode 映射。
-- 真实 Timber 1.0.19 原始 JAR 已在 Mac 宿主机接上 Minecraft 26.3、Fabric API 和 Rust 读写世界：破坏一根原木后读取了测试树，并请求移除上方 4 根原木且生成对应原木掉落。该结果证明第三方模组能修改引擎世界；iPhone/iPad 上的效果仍待验收。
-- Fabric 启动失败时，玩家可取消或仅启动原版引擎及原有 HMOD。设备上的 Fabric、第三方模组游戏功能和存档验收待完成。
-- `vendor/horizon-java-bridge/` 固定 Horizon Java Bridge `99e8ba8049`（上游 `horizon-jvm` crate 与 iOS overlay 补丁）。`scripts/prepare-java-bridge.py` 把该 crate、`ios.patch`、许可证和 `NCLRPlatformCompiler.java` 装进已准备的 Horizon 树，重复执行结果相同。`horizon-prepare/src/java.rs` 的 `real_path`/`without_verbatim` 需公开给 `horizon-jvm` 使用。

@@ -9,9 +9,6 @@
 #import "NCLRResourceDownloader.h"
 #import "NCLRDownloadCenter.h"
 #import "NCLRModCommunity.h"
-#import "NCLRJavaDependencies.h"
-#import "NCLRJavaMods.h"
-#import "NCLRJavaRuntime.h"
 #import <AVFoundation/AVFoundation.h>
 #import <CoreMotion/CoreMotion.h>
 #import <CoreImage/CoreImage.h>
@@ -126,7 +123,6 @@ static UIVisualEffectView *NCLRAddBlur(UIView *view, BOOL dark) {
 + (instancetype)shared;
 - (void)prepareWithProgress:(void (^)(NSString *line))progress
                  completion:(void (^)(NSString *error))completion;
-- (void)prepareJavaWithCompletion:(void (^)(NSString *error))completion;
 @property (nonatomic, copy) NSString *lastLine;
 @property (nonatomic, assign) float progressValue;
 @property (nonatomic, assign) BOOL preparing;
@@ -150,9 +146,6 @@ void NCLRAssemblyProgress(int done, int total) {
                                                           userInfo:@{@"line": line}];
     });
 }
-extern const char *horizon_ios_java_start(const char *bundle, const char *game_dir, const char *mod_paths_json);
-extern void horizon_ios_java_free_error(const char *error);
-extern void horizon_ios_java_set_active(bool active);
 extern const char *horizon_ios_assemble_from_jar(const char *client_jar, const char *index,
                                                  const char *store, const char *out);
 
@@ -3160,8 +3153,6 @@ static void NCLRWriteModSwitch(NSString *identifier, BOOL enabled, BOOL remove) 
 @property (nonatomic, assign) BOOL enabled;
 @property (nonatomic, assign) BOOL versionMismatch;
 @property (nonatomic, copy) NSString *identifier;
-@property (nonatomic, copy) NSDictionary *javaMetadata;
-@property (nonatomic, copy) NSString *loadError;
 @end
 
 @implementation NCLRMod
@@ -3843,7 +3834,6 @@ static BOOL NCLRTouchPointOnControl(CGPoint point, CGSize size) {
 - (void)setMod:(NCLRMod *)mod enabled:(BOOL)enabled;
 - (NSString *)versionsDirectory;
 - (NSString *)modsDirectory;
-- (NSString *)javaModsDirectory;
 - (NSString *)configPath;
 @end
 
@@ -3875,12 +3865,6 @@ static BOOL NCLRTouchPointOnControl(CGPoint point, CGSize size) {
     // Horizon reads content mods from `horizon-mods`, not the old `mods`
     // folder. Keep the launcher's import destination in sync with the engine.
     NSString *path = [NCLRDocuments() stringByAppendingPathComponent:@"horizon-mods"];
-    NCLRCreateDirectory(path);
-    return path;
-}
-
-- (NSString *)javaModsDirectory {
-    NSString *path = [NCLRDocuments() stringByAppendingPathComponent:@"mods-java"];
     NCLRCreateDirectory(path);
     return path;
 }
@@ -4020,41 +4004,15 @@ static BOOL NCLRTouchPointOnControl(CGPoint point, CGSize size) {
         mod.enabled = gameSwitch != nil ? gameSwitch.boolValue : [enabled[file] boolValue];
         [self.mods addObject:mod];
     }
-    NSDictionary *javaEnabled = [NSUserDefaults.standardUserDefaults dictionaryForKey:@"NCLRJavaModsEnabled"] ?: @{};
-    for (NSString *file in [NSFileManager.defaultManager contentsOfDirectoryAtPath:self.javaModsDirectory error:nil]) {
-        if (![file.pathExtension.lowercaseString isEqual:@"jar"]) continue;
-        NCLRMod *mod = [NCLRMod new];
-        mod.name = file;
-        mod.path = [self.javaModsDirectory stringByAppendingPathComponent:file];
-        NSError *problem = nil;
-        mod.javaMetadata = NCLRJavaModInspect(mod.path, &problem);
-        mod.loadError = problem.localizedDescription;
-        mod.identifier = mod.javaMetadata[@"id"] ?: file;
-        mod.size = [[NSFileManager.defaultManager attributesOfItemAtPath:mod.path error:nil][NSFileSize] unsignedLongLongValue];
-        mod.enabled = [javaEnabled[mod.identifier] boolValue];
-        [self.mods addObject:mod];
-    }
     [self.mods sortUsingComparator:^NSComparisonResult(NCLRMod *a, NCLRMod *b) {
         return [a.name localizedCaseInsensitiveCompare:b.name];
     }];
 }
 
 - (BOOL)importModAtURL:(NSURL *)url error:(NSString **)error {
-    if ([url.pathExtension.lowercaseString isEqualToString:@"jar"]) {
-        NSError *problem = nil;
-        NSDictionary *info = NCLRJavaModImport(url, self.javaModsDirectory, &problem);
-        if (!info && error) *error = problem.localizedDescription ?: @"无法导入 JAR。";
-        if (info) {
-            NSMutableDictionary *states = [[NSUserDefaults.standardUserDefaults dictionaryForKey:@"NCLRJavaModsEnabled"] mutableCopy]
-                ?: [NSMutableDictionary dictionary];
-            states[info[@"id"]] = @NO;
-            [NSUserDefaults.standardUserDefaults setObject:states forKey:@"NCLRJavaModsEnabled"];
-        }
-        return info != nil;
-    }
     if (![url.pathExtension.lowercaseString isEqualToString:@"hmod"]) {
         if (error) {
-            *error = @"请选择 .hmod 或 Fabric .jar 模组。";
+            *error = @"Horizon 只加载 .hmod 模组；Java .jar 需要先用 horizon-port-pack 移植。";
         }
         return NO;
     }
@@ -4083,20 +4041,12 @@ static BOOL NCLRTouchPointOnControl(CGPoint point, CGSize size) {
 }
 
 - (void)deleteMod:(NCLRMod *)mod {
-    if (![mod.path.pathExtension.lowercaseString isEqual:@"jar"]) NCLRWriteModSwitch(mod.identifier, NO, YES);
+    NCLRWriteModSwitch(mod.identifier, NO, YES);
     [[NSFileManager defaultManager] removeItemAtPath:mod.path error:nil];
     [self reloadMods];
 }
 
 - (void)setMod:(NCLRMod *)mod enabled:(BOOL)enabled {
-    if ([mod.path.pathExtension.lowercaseString isEqual:@"jar"]) {
-        NSMutableDictionary *states = [[NSUserDefaults.standardUserDefaults dictionaryForKey:@"NCLRJavaModsEnabled"] mutableCopy]
-            ?: [NSMutableDictionary dictionary];
-        states[mod.identifier] = @(enabled);
-        [NSUserDefaults.standardUserDefaults setObject:states forKey:@"NCLRJavaModsEnabled"];
-        mod.enabled = enabled;
-        return;
-    }
     NSMutableDictionary *values = [[[NSUserDefaults standardUserDefaults]
         dictionaryForKey:@"NCLRModsEnabled"] mutableCopy] ?: [NSMutableDictionary dictionary];
     values[mod.name] = @(enabled);
@@ -5541,25 +5491,15 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
 }
 @end
 
-typedef NS_ENUM(NSUInteger, NCLRJavaLaunchMode) {
-    NCLRJavaLaunchSelected,
-    NCLRJavaLaunchSkip,
-    NCLRJavaLaunchReady,
-};
-
 @interface NCLRHomeController : NCLRPageController
 @property (nonatomic, copy) NSString *prepareStatus;
 @property (nonatomic) BOOL checkingAccount;
-@property (nonatomic) BOOL startingJava;
 @property (nonatomic) BOOL launchScheduled;
 @property (nonatomic, copy) NSString *validatedCommunityToken;
 @property (nonatomic, strong) NSDate *communityValidationTime;
 @end
 
 @implementation NCLRHomeController
-
-// Fabric fixes the mod set for the life of the interpreter, even if the home page is recreated.
-static NSDictionary<NSString *, NSString *> *NCLRLoadedJavaMods;
 - (void)loadStage:(NCLRPlayerStage *)stage appearance:(NSDictionary *)profile {
     NSDictionary *skin = NCLRActiveTexture(profile, @"skins");
     NSDictionary *cape = NCLRActiveTexture(profile, @"capes");
@@ -5635,26 +5575,19 @@ static NSDictionary<NSString *, NSString *> *NCLRLoadedJavaMods;
             [weakSelf launchTapped];
         });
     }
-    if ([NSProcessInfo.processInfo.arguments containsObject:@"--nclr-java-selftest"]) {
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            [weakSelf runJavaSelfTest];
-        });
-    }
 }
 
 - (void)updateLaunchControlsAnimated:(BOOL)animated {
     NCLRResourcePreparer *preparer = NCLRResourcePreparer.shared;
     BOOL preparing = preparer.preparing;
-    NSString *title = self.startingJava ? @"正在初始化 Java…" :
-        self.checkingAccount ? @"正在验证账号…" : @"启动游戏";
+    NSString *title = self.checkingAccount ? @"正在验证账号…" : @"启动游戏";
     if (preparing) {
         title = preparer.cancelRequested ? @"正在取消…"
-            : self.startingJava ? @"正在准备 Java 依赖…"
             : preparer.cancellable ? @"正在下载游戏资源…" : @"正在组装游戏资源…";
     }
     BOOL showProgress = preparing && !preparer.cancelRequested;
     [self.pageContent updateValues:@{
-        @"launchTitle": title, @"launchDisabled": @(preparing || self.checkingAccount || self.launchScheduled || self.startingJava),
+        @"launchTitle": title, @"launchDisabled": @(preparing || self.checkingAccount || self.launchScheduled),
         @"progressVisible": @(showProgress), @"cancelVisible": @(showProgress && preparer.cancellable),
         @"progress": @(preparer.progressValue), @"status": self.prepareStatus ?: @"", @"animate": @(animated),
     }];
@@ -5681,29 +5614,6 @@ static NSDictionary<NSString *, NSString *> *NCLRLoadedJavaMods;
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"无法启动游戏" message:message
                                                            preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
-    [self presentViewController:alert animated:YES completion:nil];
-}
-
-- (void)showJavaModsUnavailable:(NSString *)message skip:(void (^)(void))skip {
-    self.prepareStatus = message;
-    [self updateLaunchControlsAnimated:YES];
-    NSString *build = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleVersion"] ?: @"?";
-    NSString *shown = [NSString stringWithFormat:@"%@\n\n构建 %@", message, build];
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Java 模组未加载"
-                                                                   message:shown
-                                                            preferredStyle:UIAlertControllerStyleAlert];
-    if (skip) {
-        [alert addAction:[UIAlertAction actionWithTitle:@"仅启动游戏" style:UIAlertActionStyleDefault
-                                                handler:^(UIAlertAction *action) { skip(); }]];
-    }
-    [alert addAction:[UIAlertAction actionWithTitle:@"复制错误" style:UIAlertActionStyleDefault
-                                            handler:^(UIAlertAction *action) {
-        NSString *path = [NCLRDocuments() stringByAppendingPathComponent:@"logs/nclr-java.log"];
-        NSString *log = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil];
-        UIPasteboard.generalPasteboard.string = log.length ? log : message;
-    }]];
-    [alert addAction:[UIAlertAction actionWithTitle:skip ? @"取消" : @"好"
-                                              style:UIAlertActionStyleCancel handler:nil]];
     [self presentViewController:alert animated:YES completion:nil];
 }
 
@@ -5739,32 +5649,10 @@ static NSDictionary<NSString *, NSString *> *NCLRLoadedJavaMods;
 }
 
 - (void)launchTapped {
-    NCLRLog(@"launch tapped");
-    [self launchTappedWithJavaMode:NCLRJavaLaunchSelected];
-}
-
-- (void)runJavaSelfTest {
-    [NCLRStore.shared reloadMods];
-    NSMutableArray<NCLRMod *> *enabled = [NSMutableArray array];
-    for (NCLRMod *mod in NCLRStore.shared.mods) {
-        if (mod.enabled && [mod.path.pathExtension.lowercaseString isEqual:@"jar"]) [enabled addObject:mod];
-    }
-    NCLRLog(@"java selftest: %lu enabled jar(s)", (unsigned long)enabled.count);
-    [self startJavaForMods:enabled accountKey:@"selftest"];
-}
-
-- (void)launchTappedWithJavaMode:(NCLRJavaLaunchMode)mode {
-    NCLRLog(@"launch mode=%ld scheduled=%d hardware=%d preparing=%d checking=%d starting=%d legacy=%d",
-            (long)mode, self.launchScheduled, NCLRHardwareGameActive,
-            NCLRResourcePreparer.shared.preparing, self.checkingAccount, self.startingJava,
-            NCLRLegacyTouchDispatch());
     if (self.launchScheduled || NCLRHardwareGameActive ||
-        NCLRResourcePreparer.shared.preparing || self.checkingAccount || self.startingJava) {
-        NCLRLog(@"launch blocked by busy flags");
-        return;
-    }
+        NCLRResourcePreparer.shared.preparing || self.checkingAccount) return;
     if (!NCLRLegacyTouchDispatch()) {
-        [self launchGameIfReadyWithJavaMode:mode];
+        [self launchGameIfReady];
         return;
     }
 
@@ -5778,98 +5666,15 @@ static NSDictionary<NSString *, NSString *> *NCLRLoadedJavaMods;
         self.launchScheduled = NO;
         [self updateLaunchControlsAnimated:NO];
         if (!self.viewIfLoaded.window || UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
-        [self launchGameIfReadyWithJavaMode:mode];
+        [self launchGameIfReady];
     });
     CFRunLoopWakeUp(runLoop);
 }
 
-- (void)startJavaForMods:(NSArray<NCLRMod *> *)mods accountKey:(NSString *)accountKey {
-    void (^skip)(void) = ^{ [self launchTappedWithJavaMode:NCLRJavaLaunchSkip]; };
-    NSString *bundlePath = NSBundle.mainBundle.bundlePath;
-    if (![NSFileManager.defaultManager fileExistsAtPath:[bundlePath stringByAppendingPathComponent:@"java-runtime/runtime-manifest.json"]]) {
-        [self showJavaModsUnavailable:@"此版本未包含 Java 运行时。" skip:skip];
-        return;
-    }
-
-    NSMutableDictionary<NSString *, NSString *> *files = [NSMutableDictionary dictionary];
-    NSMutableDictionary<NSString *, NSString *> *fingerprints = [NSMutableDictionary dictionary];
-    for (NCLRMod *mod in mods) {
-        NSData *data = mod.javaMetadata ? [NSData dataWithContentsOfFile:mod.path
-            options:NSDataReadingMappedIfSafe error:nil] : nil;
-        if (!data || files[mod.identifier]) {
-            [self showJavaModsUnavailable:[NSString stringWithFormat:@"无法读取启用的模组 %@：%@",
-                mod.name, mod.loadError ?: @"文件无法读取或模组 ID 重复。"] skip:skip];
-            return;
-        }
-        files[mod.identifier] = mod.path.lastPathComponent;
-        fingerprints[mod.identifier] = NCLRResourceSHA1(data);
-    }
-    if (NCLRLoadedJavaMods) {
-        if ([NCLRLoadedJavaMods isEqualToDictionary:fingerprints]) {
-            [self launchTappedWithJavaMode:NCLRJavaLaunchReady];
-        } else {
-            [self showJavaModsUnavailable:@"Java 模组选择已更改。请退出并重新打开 NCLR 以应用新选择。" skip:skip];
-        }
-        return;
-    }
-
-    NSData *json = [NSJSONSerialization dataWithJSONObject:files options:0 error:nil];
-    NSString *selection = [[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding];
-    if (!selection.length) {
-        [self showJavaModsUnavailable:@"无法读取本次启用的 Java 模组列表。" skip:skip];
-        return;
-    }
-    self.startingJava = YES;
-    self.prepareStatus = @"正在检查 Java 游戏依赖…";
-    [NCLRResourcePreparer.shared prepareJavaWithCompletion:^(NSString *error) {
-        if (error || !self.viewIfLoaded.window || ![NCLRAuth.shared.selectedAccount[@"key"] isEqual:accountKey]) {
-            self.startingJava = NO;
-            [self updateLaunchControlsAnimated:YES];
-            if (error && ![error isEqualToString:@"下载已取消"] && self.viewIfLoaded.window) {
-                [self showJavaModsUnavailable:error skip:skip];
-            }
-            return;
-        }
-        self.prepareStatus = @"正在初始化 Java 和 Fabric…";
-        [self updateLaunchControlsAnimated:YES];
-        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-            NSString *gameDirectory = NCLRDocuments();
-            NSString *runtimeError = nil;
-            BOOL started = NCLRJavaRuntimeStart(bundlePath, gameDirectory, &runtimeError);
-            NSString *fabricError = nil;
-            if (started) {
-                const char *failure = horizon_ios_java_start(bundlePath.UTF8String,
-                    gameDirectory.UTF8String, selection.UTF8String);
-                if (failure) {
-                    fabricError = [NSString stringWithUTF8String:failure] ?: @"Fabric 初始化失败。";
-                    horizon_ios_java_free_error(failure);
-                }
-            }
-            NCLRLog(@"java start: runtime=%d fabric=%@", started, fabricError ?: @"ok");
-            dispatch_async(dispatch_get_main_queue(), ^{
-                self.startingJava = NO;
-                if (started && !fabricError) NCLRLoadedJavaMods = [fingerprints copy];
-                [self updateLaunchControlsAnimated:YES];
-                if (!self.viewIfLoaded.window || ![NCLRAuth.shared.selectedAccount[@"key"] isEqual:accountKey]) return;
-                if (started && !fabricError) {
-                    self.prepareStatus = @"Fabric 已加载 Java 模组";
-                    [self launchTappedWithJavaMode:NCLRJavaLaunchReady];
-                } else {
-                    NSString *reason = started ? [NSString stringWithFormat:@"Fabric 初始化失败：%@", fabricError]
-                        : runtimeError ?: @"OpenJDK Zero 初始化失败。";
-                    [self showJavaModsUnavailable:reason skip:skip];
-                }
-            });
-        });
-    }];
-    [self updateLaunchControlsAnimated:YES];
-}
-
-- (void)launchGameIfReadyWithJavaMode:(NCLRJavaLaunchMode)mode {
-    if (NCLRHardwareGameActive || NCLRResourcePreparer.shared.preparing || self.checkingAccount || self.startingJava) return;
+- (void)launchGameIfReady {
+    if (NCLRHardwareGameActive || NCLRResourcePreparer.shared.preparing || self.checkingAccount) return;
     NCLRAuth *auth = NCLRAuth.shared;
     __block NSDictionary *account = auth.selectedAccount;
-    NCLRLog(@"launch ready check: account=%@ type=%@", account[@"name"] ?: @"none", account[@"type"] ?: @"none");
     NSString *type = account[@"type"];
     BOOL microsoft = [type isEqual:@"msa"];
     if (!account) {
@@ -5897,7 +5702,7 @@ static NSDictionary<NSString *, NSString *> *NCLRLoadedJavaMods;
             if (![auth.selectedAccount[@"key"] isEqual:account[@"key"]]) return;
             account = renewed;
             if ([auth.uuid isEqual:account[@"uuid"]]) [auth loadMicrosoftAccount:account];
-            [self launchTappedWithJavaMode:mode];
+            [self launchGameIfReady];
         }];
         return;
     }
@@ -5907,7 +5712,7 @@ static NSDictionary<NSString *, NSString *> *NCLRLoadedJavaMods;
     NSArray<NSString *> *required = @[@"horizon-resources.json", @"assets/minecraft/sounds.json", @"assets/minecraft/sounds"];
     for (NSString *relative in required) {
         if (![files fileExistsAtPath:[resources stringByAppendingPathComponent:relative]]) {
-            [self prepareResourcesWithJavaMode:mode];
+            [self prepareResources];
             return;
         }
     }
@@ -5930,22 +5735,10 @@ static NSDictionary<NSString *, NSString *> *NCLRLoadedJavaMods;
             } else {
                 self.validatedCommunityToken = token;
                 self.communityValidationTime = NSDate.date;
-                [self launchTappedWithJavaMode:mode];
+                [self launchTapped];
             }
         });
         return;
-    }
-
-    if (mode == NCLRJavaLaunchSelected) {
-        [NCLRStore.shared reloadMods];
-        NSMutableArray<NCLRMod *> *enabled = [NSMutableArray array];
-        for (NCLRMod *mod in NCLRStore.shared.mods) {
-            if (mod.enabled && [mod.path.pathExtension.lowercaseString isEqual:@"jar"]) [enabled addObject:mod];
-        }
-        if (enabled.count) {
-            [self startJavaForMods:enabled accountKey:account[@"key"]];
-            return;
-        }
     }
 
     NSString *touchController = NCLRActiveTouchController();
@@ -6014,10 +5807,8 @@ static NSDictionary<NSString *, NSString *> *NCLRLoadedJavaMods;
             setenv("HORIZON_OFFLINE_CAPE", capePath.UTF8String, 1);
         }
     }
-    horizon_ios_java_set_active(mode == NCLRJavaLaunchReady);
     int result = [NCLRGameLaunchCoordinator runFromWindow:self.view.window resources:resources
                                                  gameHome:game sessionPath:sessionPath];
-    horizon_ios_java_set_active(false);
     if (result != 0) [self showLaunchError:@"引擎未接受启动请求，请重新登录或重新启动应用。"];
 }
 
@@ -6035,7 +5826,7 @@ static NSDictionary<NSString *, NSString *> *NCLRLoadedJavaMods;
     [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
-- (void)prepareResourcesWithJavaMode:(NCLRJavaLaunchMode)mode {
+- (void)prepareResources {
     if (NCLRResourcePreparer.shared.preparing) return;
     self.prepareStatus = @"正在检查游戏资源…";
     [[NCLRResourcePreparer shared] prepareWithProgress:nil completion:^(NSString *error) {
@@ -6047,7 +5838,7 @@ static NSDictionary<NSString *, NSString *> *NCLRLoadedJavaMods;
             [fail addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
             [self presentViewController:fail animated:YES completion:nil];
         } else {
-            [self launchTappedWithJavaMode:mode];
+            [self launchTapped];
         }
     }];
     [self updateLaunchControlsAnimated:YES];
@@ -6135,7 +5926,6 @@ static NSDictionary<NSString *, NSString *> *NCLRLoadedJavaMods;
 
 @interface NCLRModsController : NCLRPageController <UIDocumentPickerDelegate>
 @property (nonatomic, copy) NSSet<NSString *> *versionWarnings;
-@property (nonatomic) BOOL importing;
 @end
 
 @implementation NCLRModsController
@@ -6145,7 +5935,7 @@ static NSDictionary<NSString *, NSString *> *NCLRLoadedJavaMods;
     __weak typeof(self) weakSelf = self;
     [self hostPage:@"mods" values:@{
         @"title": @"模组",
-        @"empty": @"还没有模组。点击右上角导入 .hmod 或 Fabric .jar 文件。",
+        @"empty": @"还没有模组。点击右上角导入 .hmod 文件；Java .jar 不会被 Horizon 加载。",
         @"refusals": NCLRWasmRefusalText() ?: @"",
         @"rows": [self modRows],
     } action:^(NSString *action, NSDictionary *values) {
@@ -6172,19 +5962,14 @@ static NSDictionary<NSString *, NSString *> *NCLRLoadedJavaMods;
     NSMutableArray *rows = [NSMutableArray array];
     [NCLRStore.shared.mods enumerateObjectsUsingBlock:^(NCLRMod *mod, NSUInteger index, BOOL *stop) {
         NSString *detail = [NSString stringWithFormat:@"horizon-mods/%@ · %llu KB", mod.name, mod.size / 1024];
-        BOOL java = [mod.path.pathExtension.lowercaseString isEqual:@"jar"];
-        if (java) detail = [NSString stringWithFormat:@"Fabric · %@ · %@ · %llu KB\n%@",
-            mod.javaMetadata[@"version"] ?: @"未知版本", mod.identifier, mod.size / 1024,
-            mod.loadError ?: (mod.enabled ? @"已启用 · 启动时由 Fabric 检查" : @"已识别")];
         BOOL warning = mod.versionMismatch || [self.versionWarnings containsObject:mod.name];
-        [rows addObject:@{@"id": mod.path, @"title": mod.javaMetadata[@"name"] ?: mod.name, @"detail": detail,
+        [rows addObject:@{@"id": mod.path, @"title": mod.name, @"detail": detail,
                           @"warning": @(warning), @"index": @(index), @"enabled": @(mod.enabled)}];
     }];
     return rows;
 }
 
 - (void)importTapped {
-    if (self.importing) return;
     UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
         initWithDocumentTypes:@[@"public.data"] inMode:UIDocumentPickerModeImport];
     picker.delegate = self;
@@ -6198,52 +5983,28 @@ static NSDictionary<NSString *, NSString *> *NCLRLoadedJavaMods;
 
 - (void)documentPicker:(UIDocumentPickerViewController *)controller
     didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
-    if (self.importing || !urls.count) return;
-    self.importing = YES;
-    [self.pageContent updateValues:@{@"importing": @YES}];
-    NSURL *url = urls.firstObject;
-    // ZIP validation can read many entries. Keep the file picker and launcher responsive.
-    void (^importFile)(void) = ^{
-        NSString *problem = nil;
-        BOOL imported = [NCLRStore.shared importModAtURL:url error:&problem];
-        dispatch_async(dispatch_get_main_queue(), ^{
-            self.importing = NO;
-            [NCLRStore.shared reloadMods];
-            [self.pageContent updateValues:@{@"importing": @NO, @"rows": [self modRows]}];
-            if (!imported) {
-                UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"导入失败"
-                    message:problem ?: @"无法导入" preferredStyle:UIAlertControllerStyleAlert];
-                [alert addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
-                [self presentViewController:alert animated:YES completion:nil];
-                return;
-            }
-            if (self.onDataChanged) self.onDataChanged();
-        });
-    };
-    if ([url.pathExtension.lowercaseString isEqual:@"jar"]) {
-        UIAlertController *warning = [UIAlertController alertControllerWithTitle:@"导入 Fabric 模组"
-            message:@"Fabric 模组启用后可在 NCLR 的进程内执行代码并访问应用文件。请只导入你信任的 JAR。"
-            preferredStyle:UIAlertControllerStyleAlert];
-        [warning addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:^(UIAlertAction *action) {
-            self.importing = NO;
-            [self.pageContent updateValues:@{@"importing": @NO}];
-        }]];
-        [warning addAction:[UIAlertAction actionWithTitle:@"导入" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-            dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), importFile);
-        }]];
-        [controller dismissViewControllerAnimated:YES completion:^{
-            [self presentViewController:warning animated:YES completion:nil];
-        }];
-    } else {
-        importFile();
+    NSString *error = nil;
+    if (![NCLRStore.shared importModAtURL:urls.firstObject error:&error]) {
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"导入失败"
+                                                                       message:error ?: @"无法导入"
+                                                                preferredStyle:UIAlertControllerStyleAlert];
+        [alert addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
+        [self presentViewController:alert animated:YES completion:nil];
+        return;
     }
+    if (self.onDataChanged) self.onDataChanged();
 }
 
 - (void)showModAtIndex:(NSInteger)index {
     if (index < 0 || index >= (NSInteger)NCLRStore.shared.mods.count) return;
     NCLRMod *mod = NCLRStore.shared.mods[index];
-    NSString *details = mod.javaMetadata ? NCLRJavaModDetails(mod.javaMetadata) : mod.loadError ?: mod.name;
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:mod.javaMetadata[@"name"] ?: mod.name
+    NSMutableString *details = [NSMutableString stringWithFormat:@"%@\n%llu KB",
+        mod.path, mod.size / 1024];
+    if (mod.identifier.length) [details appendFormat:@"\nID：%@", mod.identifier];
+    if (mod.versionMismatch) {
+        [details appendString:@"\n\n这个模组按另一个客户端版本构建，加载时可能被拒绝。"];
+    }
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:mod.name
         message:details preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
     [self presentViewController:alert animated:YES completion:nil];
@@ -9393,8 +9154,8 @@ static NSString *NCLRResourceObjectPath(NSString *objects, NSString *hash) {
     NSString *hash = metadata[@"sha1"];
     NSNumber *size = metadata[@"size"];
     report([NSString stringWithFormat:@"校验本地 %@…", name], startValue);
-    NSData *cached = NCLRResourceReadVerified(path, hash, size);
-    if (cached) return cached;
+    NSData *cached = [NSData dataWithContentsOfFile:path options:NSDataReadingMappedIfSafe error:nil];
+    if (NCLRResourceDataMatches(cached, hash, size)) return cached;
 
     __block NSTimeInterval lastReport = 0;
     __block NSTimeInterval lastChange = NSProcessInfo.processInfo.systemUptime;
@@ -9432,15 +9193,6 @@ static NSString *NCLRResourceObjectPath(NSString *objects, NSString *hash) {
 
 - (void)prepareWithProgress:(void (^)(NSString *))progress
                  completion:(void (^)(NSString *))completion {
-    [self prepareJavaOnly:NO progress:progress completion:completion];
-}
-
-- (void)prepareJavaWithCompletion:(void (^)(NSString *))completion {
-    [self prepareJavaOnly:YES progress:nil completion:completion];
-}
-
-- (void)prepareJavaOnly:(BOOL)javaOnly progress:(void (^)(NSString *))progress
-             completion:(void (^)(NSString *))completion {
     if (self.preparing) return;
     self.preparing = YES;
     // Generating the tables from the jar takes minutes on a phone; a locked
@@ -9451,7 +9203,7 @@ static NSString *NCLRResourceObjectPath(NSString *objects, NSString *hash) {
     BOOL preferMirror = [NSUserDefaults.standardUserDefaults boolForKey:kNCLRResourceMirrorKey];
     NSInteger concurrency = NCLRResourceDownloadConcurrency();
     self.progressValue = 0;
-    self.lastLine = javaOnly ? @"准备 Java 依赖" : @"准备游戏资源";
+    self.lastLine = @"准备游戏资源";
     self.downloader = [[NCLRResourceDownloader alloc] initWithConcurrency:concurrency];
 
     dispatch_async(_queue, ^{
@@ -9464,7 +9216,7 @@ static NSString *NCLRResourceObjectPath(NSString *objects, NSString *hash) {
                 UIApplication.sharedApplication.idleTimerDisabled = NO;
                 self.cancellable = NO;
                 self.preparing = NO;
-                self.lastLine = result ?: (javaOnly ? @"Java 依赖准备完成" : @"资源准备完成");
+                self.lastLine = result ?: @"资源准备完成";
                 if (!result) self.progressValue = 1.0;
                 [[NSNotificationCenter defaultCenter] postNotificationName:NCLRPrepareFinishedNotification
                                                                     object:self userInfo:@{@"status": self.lastLine}];
@@ -9482,18 +9234,6 @@ static NSString *NCLRResourceObjectPath(NSString *objects, NSString *hash) {
             });
         };
         NSString *cache = [NCLRDocuments() stringByAppendingPathComponent:@".nclr-cache"];
-        if (javaOnly) {
-            NSString *manifestPath = [NSBundle.mainBundle.bundlePath
-                stringByAppendingPathComponent:@"java-runtime/game-libraries.json"];
-            NSString *error = NCLRPrepareJavaDependencies([NSData dataWithContentsOfFile:manifestPath], cache,
-                ^BOOL(NSString *target, NSDictionary *entry, float start, float end, NSString **reason) {
-                    if (self.cancelRequested) return NO;
-                    return [self prepareFile:target metadata:entry preferMirror:preferMirror
-                                  startValue:start endValue:end report:report error:reason] != nil;
-                });
-            finish(error);
-            return;
-        }
         NSString *jarPath = [cache stringByAppendingPathComponent:@"client.jar"];
         NSString *indexPath = [cache stringByAppendingPathComponent:@"index.json"];
         NSString *objects = [cache stringByAppendingPathComponent:@"objects"];

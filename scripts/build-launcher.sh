@@ -27,25 +27,6 @@ if [ ! -f "$TARGET_DIR/$RUST_TARGET/$PROFILE/libhorizon_ios.a" ]; then
     exit 1
 fi
 
-# The bridge JAR must match the static library, including in a reused Cargo cache.
-if [ -n "${NCLR_JAVA_RUNTIME_BUILD:-}" ] && [ -z "${NCLR_JAVA_BRIDGE_JAR:-}" ]; then
-    NCLR_JAVA_BRIDGE_JAR="$(python3 - "$TARGET_DIR/$RUST_TARGET/$PROFILE/libhorizon_ios.d" <<'PY_JAR'
-import re
-import sys
-from pathlib import Path
-
-depfile = Path(sys.argv[1]).read_text()
-matches = {match.replace(r"\ ", " ") for match in re.findall(r"(?:\\ |[^\s])+?/horizon-bridge\.jar", depfile)}
-if len(matches) != 1:
-    raise SystemExit("Cannot identify the Java bridge JAR used by libhorizon_ios.a")
-jar = Path(matches.pop())
-if not jar.is_file() or not jar.stat().st_size:
-    raise SystemExit(f"Missing or empty Java bridge JAR: {jar}")
-print(jar)
-PY_JAR
-)"
-fi
-
 HORIZON_DIR="$HORIZON_DIR" \
 CARGO_TARGET_DIR="$TARGET_DIR" \
 PROFILE="$PROFILE" \
@@ -58,7 +39,6 @@ IPA_NAME="$IPA_NAME" \
 BUILD_NUMBER="$BUILD_NUMBER" \
 BUILD_DIR="$BUILD_DIR" \
 DIST_DIR="$DIST_DIR" \
-NCLR_JAVA_BRIDGE_JAR="${NCLR_JAVA_BRIDGE_JAR:-}" \
 bash ios/build.sh
 
 IPA="$DIST_DIR/$IPA_NAME"
@@ -100,16 +80,6 @@ sources = [
     root / "port/hzr-community/src/registry.rs", root / "port/hzr-community/src/package.rs",
     root / "ios/NCLRAccountSheets.swift", root / "ios/NCLRAccountSheets.h",
     root / "ios/NCLRAuthSession.m", root / "ios/NCLRAuthSession.h",
-    root / "ios/NCLRJavaMods.m", root / "ios/NCLRJavaMods.h",
-    root / "ios/NCLRJavaDependencies.m", root / "ios/NCLRJavaDependencies.h",
-    root / "ios/NCLRJavaRuntime.m", root / "ios/NCLRJavaRuntime.h",
-    root / "scripts/java-mod-libraries.json", root / "scripts/java-mod-libraries.py",
-    root / "scripts/prepare-java-bridge.py", root / "vendor/horizon-java-bridge/ios.patch",
-    root / "vendor/horizon-java-bridge/server_protocol.rs",
-    root / "vendor/horizon-java-bridge/engine/java_server_tick.rs",
-    root / "vendor/horizon-java-bridge/engine/hook_java_server_tick.rs",
-    root / "scripts/java-runtime/NCLRBridge.java", root / "scripts/stage-java-runtime.py",
-    root / "scripts/java-runtime/NCLRPlatformCompiler.java",
     root / "scripts/ios-swift-support.sh", root / "ios/build.sh",
     root / "ios/NCLRTouchpad.m", root / "ios/NCLRTouchpad.h",
     root / "patches/ios-gamemode-touchpad.patch",
@@ -126,12 +96,9 @@ with zipfile.ZipFile(ipa) as archive:
     if len(names) != 1:
         raise SystemExit("expected one engine build identity in IPA")
     engine_build = json.loads(archive.read(names[0]))
-    java_record = names[0].removesuffix("nclr-build.json") + "java-runtime/runtime-manifest.json"
-    java_runtime = json.loads(archive.read(java_record)) if java_record in archive.namelist() else None
 manifest = {
     "wasm_runtime_check": json.loads(output.read_text())["wasm_runtime_check"],
     "engine": engine_build,
-    "java_runtime": java_runtime,
     "ipa": ipa.name,
     "sha256": digest,
     "source": str(source.relative_to(root)),

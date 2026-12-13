@@ -68,7 +68,6 @@ rm -rf "$OUT" "$DIST"
 mkdir -p "$APP" "$DIST"
 
 nclr_compile_ios_sources "$MAIN_SOURCE" "$OUT/Objects"
-nclr_stage_java_runtime "$MAIN_SOURCE" "$APP"
 
 "${IOS_LINKER[@]}" \
     -Xlinker -stack_size -Xlinker 0xA000000 \
@@ -96,13 +95,6 @@ nclr_stage_java_runtime "$MAIN_SOURCE" "$APP"
     "$STATIC_LIB" \
     -o "$APP/$APP_NAME"
 
-if [ -n "${NCLR_JAVA_RUNTIME_BUILD:-}" ]; then
-    xcrun nm -gU "$APP/$APP_NAME" > "$OUT/java-runtime-symbols.txt"
-    for symbol in NCLRJavaRuntimeStart JNI_CreateJavaVM JDK_Canonicalize JIMAGE_Open ZIP_Open JNI_OnLoad_java JNI_OnLoad_net JNI_OnLoad_nio JNI_OnLoad_zip; do
-        grep -Eq "[[:space:]]_$symbol$" "$OUT/java-runtime-symbols.txt"
-    done
-fi
-
 if nclr_uses_swift_sidebar "$MAIN_SOURCE"; then
     xcrun nm -m -U "$APP/$APP_NAME" > "$OUT/launcher-symbols.txt"
     if nclr_uses_swift_page_content "$MAIN_SOURCE"; then
@@ -121,11 +113,6 @@ if nclr_uses_swift_sidebar "$MAIN_SOURCE"; then
         done
     fi
     grep -Fq -- '-[NCLRResourceDownloader fetchResource:' "$OUT/launcher-symbols.txt"
-    if grep -Fq '#import "NCLRJavaDependencies.h"' "$MAIN_SOURCE"; then
-        for symbol in NCLRPrepareJavaDependencies horizon_ios_java_start horizon_ios_java_free_error horizon_ios_java_set_active; do
-            grep -Eq "[[:space:]]_$symbol$" "$OUT/launcher-symbols.txt"
-        done
-    fi
     if grep -Fq 'consumePhoneMouseTouchEvent:' "$MAIN_SOURCE"; then
         grep -Fq -- '-[NCLRHardwareInput consumePhoneMouseTouchEvent:]' "$OUT/launcher-symbols.txt"
         grep -Fq -- '-[NCLRHardwareInput beginPhoneMouseCapture]' "$OUT/launcher-symbols.txt"
@@ -221,6 +208,8 @@ fi
 python3 "$ROOT/scripts/wasm-std.py" "$WASM_STD_DIR" ${STD_ARGS[@]+"${STD_ARGS[@]}"} \
     --stage "$APP" --engine "$STATIC_LIB" --root "$ROOT"
 
+# Sign with the player's provisioning profile when one is supplied; otherwise
+# ad-hoc, so the IPA stays re-signable by Sideloadly/AltStore.
 if nclr_uses_swift_sidebar "$MAIN_SOURCE"; then
     nclr_embed_swift_runtime "$APP" "$APP_NAME"
 fi

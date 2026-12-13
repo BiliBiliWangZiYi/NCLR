@@ -1,10 +1,6 @@
 # 实现记忆
 
-Last reviewed 2026-12-09
-
-- 独立 Java 运行时验证入口是 `tests/java-runtime/main.m`，构建入口是 `tests/java-runtime/build.py`，使用现有 Zero 静态库。`ProbeSceneDelegate` 与场景清单共同负责窗口启动，App delegate 持有验证控制器以复用进程内 JVM。
-- Zero iOS 验证包必须保留并导出 java、zip、net、nio、jimage 静态库入口，HotSpot 使用 `dlsym` 查找它们。当前上游从可执行文件所在目录加 `lib` 推导 Java home，解包类库与配置分别位于该目录的 `modules/java.base`、`conf` 和 `lib`。标准类库资源通过 OpenJDK 的 `java.base-copy java.base-gendata` 生成。
-- 2026-12-09 的独立验证包在 iPadOS 27.2.1 真机上脱离调试器通过 11 项检查，涵盖 Java 26 类文件、反射、Lambda、MethodHandle、线程、JNI、动态 JAR、ZIP、文件及异常。VM 自报 28-internal。构建细节见 `tests/java-runtime/README.md`，最低 iOS 15 真机与 Fabric 集成验收待完成。
+Last reviewed 2026-12-08
 
 - `scripts/apply-nclrf.py` 在 vendor 准备树内调用 Git 时设置 `GIT_CEILING_DIRECTORIES` 为其父目录，避免发现外层 NCLR 仓库后静默跳过补丁。全新准备后运行该入口应用 NclRf 系列及冻结 ABI1 桥接。
 
@@ -90,39 +86,3 @@ Last reviewed 2026-12-09
 - 2026-12-07 手柄图标尺寸修复 IPA 为 `dist/controller-hint-20261207/NCLR-Controller-Hint-20261207-unsigned.ipa`，SHA-256 为 `5f6741e4c905fab4534e221043ccfe49d7f0accdf53ca0ffa64963faab508e86`。干净基线的正序、重复 prepare 和逆序移除通过。宿主机 hint 7、pad 33、HUD kit 47（含 hint，1 项原有忽略）、触控 102 项通过，arm64 iOS 编译、正式 IPA 验证和签名严格校验通过。最终 Mach-O 反汇编核对图标高度 10、坐标偏移 -1 和标记外伸 2.5；包内全部 236 个资源及编译嵌入的 144 张 PNG 与原始文件一致。按用户要求跳过模拟器，真机视觉验收待用户确认。
 
 - Issue #31（2026-12-08）确认 Microsoft OAuth 虽申请 `offline_access`，旧实现却丢弃 `refresh_token`，只保存短期 Minecraft token。`ios/NCLRAuthSession` 统一交互登录和续期的 OAuth/Xbox/XSTS/Minecraft 交换；`NCLRAuth` 按账号在 Keychain 保存 `:microsoft-refresh` 和 `:microsoft-access`，先保存轮换结果再交换，使用账号 generation 阻止在途续期恢复已删除账号。续期入口为 `refreshAccount:completion:`；启动、账号切换、皮肤设置、首页和前台通知调用它。授权终态错误才清理续期凭据，其他失败保留。`scripts/test-auth-refresh.sh` 用 macOS NSURLProtocol 覆盖 JWT 边界、表单、轮换、完整交换和失败分类；UI 对象编译不编译引擎。游戏内会话仍为启动时固定，运行中替换 token 需要后续引擎侧工作。
-
-## Java 模组导入边界（2026-12-10）
-
-- Java 运行时接入：`scripts/ios-swift-support.sh` 在入口导入 `NCLRJavaRuntime.h` 且设置了 `NCLR_JAVA_RUNTIME_BUILD` 时编译 `ios/NCLRJavaRuntime.m`，并以 `-force_load` 链接 `images/static-libs/lib/{zero/libjvm,libjava,libzip,libnet,libnio,libjimage}.a` 与 libffi，加 `-export_dynamic`。`symbol_keeper.o` 只在一次性副本里用 `xcrun ar -d` 移除，原 Zero 构建目录不动。
-- `scripts/stage-java-runtime.py` 把 Zero 的 `modules/{java.base,java.compiler,jdk.compiler,jdk.internal.opt,jdk.unsupported,jdk.zipfs}`、`conf`、`lib` 复制到 app 内 `lib/`，用宿主 JDK 26 编译 `NCLRBridge.jar`（含 `NCLRPlatformCompiler`），校验类库清单哈希与 classfile 版本 26。
-- `NCLRJavaRuntimeStart` 先 `dlsym` 检查 JIMAGE/ZIP/JNI 库入口再创建 JVM，参数含 `-Xint -Xrs -Xshare:off`；创建线程随后 detach。iOS 只允许一次 JVM 创建，桥接侧用 `AtomicBool` 拒绝二次启动。
-
-- JAR 导入使用 ios/NCLRJavaMods.m，UIKit 导入回调在后台执行 ZIP 校验，再回主线程刷新列表。HMOD 导入继续在主线程更新 Store。
-- HMOD 使用 horizon-mods.txt 的开关，Java 模组使用独立的 NCLRJavaModsEnabled，避免相同 ID 混写。JAR 导入成功重置该 ID 为关闭状态。
-- 导入阶段未修改 Rust 引擎和 Horizon overlay。正式 Fabric Loader、JVM 生命周期和 Rust 游戏事件桥接仍待实现，JAR 识别成功不可记录为游戏兼容成功。
-- 导入回归执行 python3 scripts/test-java-import.py，IPA 验证还需 scripts/verify-launcher-ipa.sh。用户要求继续暂停真机测试。
-
-
-## Java 模组桥接（2026-12-10，续）
-
-- 复现链固定为三步：`scripts/prepare-horizon.sh` → `HORIZON_DIR=... python3 scripts/apply-nclrf.py` → `python3 scripts/prepare-java-bridge.py <tree>`。第三条接入固定版本的上游 crate（99e8ba8049）、iOS 补丁和引擎事件 hook，支持在同一准备树重复执行。
-- iOS 仅由启动器创建 Zero；桥接在启动 Fabric 时查找进程导出的 `JNI_GetCreatedJavaVMs` 并附着。平台模组编译失败时，启动器给出 Fabric 失败原因。
-- Fabric Loader 0.20.1、Mixin、ASM 打包在 `java-runtime/lib`，默认 Fabric API 在 `java-runtime/fabric-api`。Fabric 的目录发现指向空目录，带入本次启用的 JAR。启用单独导入的 Fabric API 时使用该版本。
-- `scripts/java-mod-libraries.py` 从官方 26.3 元数据固定客户端与 54 个 Java 库。已有原版资源可独立补齐 Java 依赖。完整缓存经 SHA-1 和大小校验后支持离线加载。设备下载的客户端 JAR 不随 IPA 分发。运行 `bash scripts/test-resource-downloads.sh` 验证升级缓存、离线重用与损坏修复。
-- 服务器 tick 协议通过 `horizon-client::java_server_tick` 传入在线玩家、加入离开和已发送聊天。广播、个人消息与动作栏文本在桥接锁外投递。仅 Java 启动模式启用事件通路；启动阶段写入 `Documents/logs/nclr-java.log`。
-- 世界协议还传入玩家的 41 槽背包快照、破坏事件，并提供只读方块/光照/区块修订/区段状态。Java 返回的方块、掉落物、库存、饱食度、能力、规则、出生点和等级事件在桥接锁外交给现有引擎路径。破坏前回调会立刻应用模组动作，只有回调仍允许时引擎才继续破坏。
-- HUD 的 blit 首次引用模组资源时，HorizonImageOps 从模组类路径读取纹理、裁出本次 UV 区域并发一次 base64 RGBA image 操作；后续帧复用稳定图像键。Rust 解析操作，保存图像并用 HudBatch::picture_rgba 叠加。AppleSkin 帧在宿主机生成 9×9 图标和两张 blit，设备显示仍待验收。
-- 2026-12-10 HUD 帧不再只画文字与模组图片：fill/gradient/sprite/scissor/tooltip 和物品数量装饰都接上 HudBatch，未带 image 的 blit 用 GUI 图集的 sprite 按纹理路径和 UV 子区域绘制，位姿平移缩放作用于矩形与文字。因此模组界面和容器界面的背景、按钮、物品图标不再整批丢弃。准备树的 horizon-client 单元测试 `java_hud_ops_tests` 通过 3 项（路径映射、位姿、tooltip 文本）；上游固定版本的 lib test 目标另有三个与本次无关的编译错误，只在准备树临时修正，未进入产物。设备上的界面显示仍待验收，旋转的图片和文字尚未绘制。
-- 2026-12-10 模组界面输入接通：`events::Action::ClientScreen` 经 `server_protocol` 变成 `JavaAction::ClientScreen`，引擎记录打开的界面并在打开/窗口变化时发送 `size`；`handle_window_event_inner` 在界面打开时先经 `java_screen_event` 把 move/press/release/drag/scroll/key/char 交给 `horizon_jvm::events::screen_input`，`gui_takes_touch` 同时把触摸当 GUI 点击。键盘只映射 Escape/Enter/Backspace/Tab/Space/Delete/Home/End/PageUp/PageDown/四个方向键的 SDL scancode 与 keycode，字母数字靠 `char` 事件输入。`java_screen_tests` 通过 2 项（尺寸 JSON、SDL 键码）。准备树必须从干净基线重建，因为 `horizon-jvm` 的 `server_protocol.rs` 变了。设备上点击、拖动和打字仍待验收，手柄与软键盘弹出尚未接。
-- 2026-12-10 模组热键接通：`server_protocol` 安装 `set_key_bindings`，分别转发 `events::bound_keys()`（Java `boundKeys()`）和通过 JNI 调用的 `HorizonClient.mainPlayer()`；引擎在游戏进行中把命中绑定集合的按键以 `bind` JSON 送到该玩家，`sdl_key` 扩展到字母、数字、F1–F12、常用标点与编辑/方向键。键在引擎里不被吞掉，和 vanilla 的窗口一样同时交给游戏。准备树的 Java 编辑给 HorizonClient 加了 `mainPlayer()`，用 `serverPlayer(minecraft.player)`，单玩家时回退到唯一的镜像玩家。设备上热键触发仍待验收；手柄按键与鼠标按钮绑定尚未接。
-- 2026-12-10 设备首次启动暴露两个静态运行时缺口：App 没有链接 `libverify.a`，HotSpot 通过进程查找的 `VerifyClassForMajorVersion` 为空，Mixin 校验抛 `VerifyError: Could not link verifier`；`ios-swift-support.sh` 现已 force_load 该库并靠 `-export_dynamic` 导出符号。移动版 Zero 镜像缺 `java.sql`，Gson 解析 Fabric API mixin 时链接 `java.sql.Time` 抛 `NoClassDefFoundError`；`stage-java-runtime.py` 从同版本宿主 JDK 的 jmods 提取 `java.sql` 与 `java.transaction.xa` 放入 `lib/modules`，运行时校验通过。设备上 Fabric 是否能越过 advancement mixin 仍待用户实测。
-- 2026-12-10 缺类链已定位到 Mixin 自带的遮蔽 Gson：`sponge-mixin` 里的 `org/spongepowered/include/com/google/gson/internal/bind/TimeTypeAdapter` 直接引用 `java.sql.Time`。宿主机用 `java --limit-modules` 复现：不加载 `java.sql` 时该类抛 `NoClassDefFoundError: java/sql/Time`，加入后正常。运行时模块因此再补 `java.net.http`、`jdk.charsets`、`jdk.crypto.ec`、`java.xml.crypto`、`jdk.naming.dns`、`java.sql.rowset`；Java 失败弹窗新增「复制错误」，复制 `logs/nclr-java.log` 供粘贴完整原因链。
-- 2026-12-10 宿主机近似设备验证：用桥接 JNI dylib 的 PinnedBoot、真实 client.jar、Fabric API、AppleSkin 与烟测模组，加 `--limit-modules` 限定为 App 的 23 个模块，Fabric Loader 加载 52 个模组、MixinExtras 初始化、Horizon 无头客户端启动并输出 `PINNED_FABRIC_CLIENT_BOOT_PASS 52`；不限制模块的对照组结果相同。注意 `pinned-args` 里的 asm/loader/mixin 不能再重复作为游戏库传入，否则会出现 Knot/App 双份类与 `loader constraint violation`，这是测试台问题，不是设备问题。设备上的真实启动仍待实测。
-- 2026-12-10 同一条模块限制下又验证了设备独有的运行时编译路径：用 `NCLRPlatformCompiler` 编译准备树里的 `java/platform` 源码，类路径为真实 client.jar、54 个库、Fabric API、ASM/Mixin/Loader 与 horizon-bridge.jar，输出 `PLATFORM_COMPILE_OK`。这一步在宿主机上只验证类与模块齐备，Zero 解释器下的耗时仍未测。
-- 2026-12-10 用 `devicectl` 只读查看已配对设备：iPhone 与 iPad 上安装的 NCLR 构建号都是 `202612081243`（12 月 8 日），早于全部 Java 运行时修复；当天构建为 `202612101216`。因此 Java 失败弹窗现在附带 `CFBundleVersion`，截图即可判断装的是不是新包。宿主机测试台跑出的 `logs/` 曾留在仓库根目录，使构建被标记 dirty；该目录已移到 `.local`。
-- 2026-12-10 设备真机堆栈终于拿到：第一次 `Unsupported class file major version 72`，因为移动版 Zero 运行时其实是 JDK 28（`java.base` 是 major 72），而 App 内平台编译默认目标跟着运行时走；`NCLRPlatformCompiler` 已加 `--release 21`。第二次 `UnsatisfiedLinkError: no awt`，因为平台源码用 `ImageIO` 读 `ascii.png` 与模组纹理，iOS 运行时没有 AWT 原生库；新增纯 Java 的 `PngImage`（1/2/4/8-bit 灰度或调色板、8-bit RGB/GA/RGBA）替换了 HorizonClient、HorizonTextures、HorizonSprites、HorizonEntityRender 与 HorizonImageOps 的 ImageIO 读取。平台源码变化也顺带换掉 `.nclr-java/platform` 的缓存键，避免继续复用旧的 major-72 jar。
-- 2026-12-10 真机成功：移动版 JDK 无 `lib/ct.sym`，`--release 21` 在设备上报 “release version 21 not supported”，改为 `-source 21 -target 21`（产出 major 65）。随后 iPad 构建 `202612101330` 上 `nclr-java.log` 出现 `fabric started: 51 mods`，启动日志 `java start: runtime=1 fabric=ok` 后紧接 `engine start: resources=26.3 display_hdr=1 refresh=120`，证明 Zero、Fabric、导入 JAR 与 Rust 引擎在同进程跑通。世界内烟测聊天行（SERVER_STARTED）仍需开一个世界验证。
-- 2026-12-10 宿主机把 `java.desktop` 从 `--limit-modules` 中完全移除后，用新平台源码（PngImage、无 ImageIO）仍输出 `PINNED_FABRIC_CLIENT_BOOT_PASS 52` 且无 `javax/imageio` 缺类，证明 AWT 路径已被完全替换。
-- 2026-12-10 的宿主机回归使用 Timber 1.0.19 原始 JAR。破坏一根原木后，模组读到测试树，请求移除上方 4 根原木并生成 4 个原木掉落；共 36 个动作。该证据来自 Mac 宿主机的真实 26.3 客户端和 Fabric，不构成设备或完整游戏验收。
-- 尚缺：设备上 Fabric 在 Zero 解释执行下的实际启动结果；模组方块/物品/传送/菜单/GUI 尚未接回引擎；平台模组中依赖 LWJGL 的路径未在 iOS 验证。
-- `tests/java/nclr-smoke` 与 `tests/java/build-smoke.py` 生成一个冒烟模组，世界打开时在聊天输出一行，用来在设备上一眼判断桥接是否打通。

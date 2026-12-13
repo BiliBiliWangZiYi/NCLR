@@ -261,10 +261,6 @@ private struct LauncherPage: View {
 
     private var resources: some View {
         Group {
-            if model.flag("importing") {
-                ProgressView("正在校验并导入模组…")
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
             if !model.text("refusals").isEmpty {
                 card {
                     VStack(alignment: .leading, spacing: 5) {
@@ -300,7 +296,6 @@ private struct LauncherPage: View {
                                 model.action("toggle", ["index": row.index, "enabled": enabled])
                             }))
                             .labelsHidden()
-                            .disabled(model.flag("importing"))
                             .fixedSize()
                             Menu {
                                 Button {
@@ -318,7 +313,6 @@ private struct LauncherPage: View {
                                     .frame(width: 44, height: 44)
                             }
                             .accessibilityLabel("管理 " + row.title)
-                            .disabled(model.flag("importing"))
                         }
                     }
                     .padding(.horizontal, 16)
