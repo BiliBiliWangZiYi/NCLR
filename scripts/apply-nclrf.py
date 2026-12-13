@@ -125,6 +125,10 @@ apply(root / "patches/0035-nclr-merchant-result-slot.patch")
 # report needs.
 apply(root / "patches/0036-nclr-cursor-diagnostics.patch")
 
+# The pointer is the drawn arrow alone: the old 4x4 white dot beside it is gone,
+# and it is drawn for menus and the title only, never over the world.
+apply(root / "patches/0037-nclr-pointer-cleanup.patch")
+
 # A package with no pointer image, or one that fails to load, still gets a
 # pointer: the arrow is drawn from primitives then.
 apply(root / "patches/0037-nclr-cursor-arrow-fallback.patch")

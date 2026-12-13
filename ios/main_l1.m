@@ -2169,10 +2169,7 @@ static void NCLRObserveGamepadCurrent(id target) {
     if (active && gameCursor && !mouseLook) {
         [self publishMenuCursorInView:gameWindow.rootViewController.view];
     }
-    // The title screen owns the window like a menu does: with a shell pointer
-    // image the game draws it there too (it hides itself once the world holds
-    // the pointer).
-    horizon_ios_set_locked_mouse_cursor((gameCursor || NCLRHardwareGameActive) ? 1 : 0);
+    horizon_ios_set_locked_mouse_cursor(gameCursor ? 1 : 0);
     if (requestChanged) [self requestPointerLock];
     NCLRLog(@"pointer: capture=%d request=%d locked=%d look=%d gameCursor=%d available=%d padEscape=%d virtual=%d",
             self.phoneMouseCaptured, desired, held, mouseLook, gameCursor,
@@ -2991,10 +2988,7 @@ static void NCLRObserveGamepadCurrent(id target) {
     if (held && !mouseLook) {
         [self publishMenuCursorInView:gameWindow.rootViewController.view];
     }
-    // The title screen owns the window like a menu does: with a shell pointer
-    // image the game draws it there too (it hides itself once the world holds
-    // the pointer).
-    horizon_ios_set_locked_mouse_cursor((gameCursor || NCLRHardwareGameActive) ? 1 : 0);
+    horizon_ios_set_locked_mouse_cursor(gameCursor ? 1 : 0);
     if (requestChanged) [self requestPointerLock];
     NCLRLog(@"pointer: request=%d locked=%d look=%d", desired, held, mouseLook);
 }
@@ -5842,14 +5836,12 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
         if (cursor) {
             setenv("NCLR_MENU_CURSOR_PNG", cursor.fileSystemRepresentation, 1);
             if (!ownImage && UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone) {
-                // 18 points reads as a pointer; the dot it replaced was 10.8.
-                setenv("NCLR_MENU_CURSOR_SIZE_POINTS", "18", 1);
+                // 14 points reads as a pointer and stays out of the way.
+                setenv("NCLR_MENU_CURSOR_SIZE_POINTS", "14", 1);
             }
         }
     }
     NCLRHardwareGameActive = YES;
-    // From here the game may draw its pointer: the title is a menu too.
-    horizon_ios_set_locked_mouse_cursor(1);
     [[NCLRHardwareInput shared] start];
     // The engine picks HDR10 whenever the surface's colorspaces list it, and an
     // SDR panel can still list it; on those screens the HDR10 frame presented
