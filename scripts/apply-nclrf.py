@@ -142,6 +142,11 @@ apply(root / "patches/0039-nclr-keypad-keys-labels.patch")
 # and up in reverse (touch.rs), and the launcher stores them beside the binding.
 apply(root / "patches/0040-nclr-keypad-multi-key.patch")
 
+# A keypad button can wear the player's own image: the launcher stores the file
+# in touchpad-backgrounds/, the engine uploads it and draws it instead of the
+# plain key.
+apply(root / "patches/0041-nclr-keypad-button-art.patch")
+
 # A package with no pointer image, or one that fails to load, still gets a
 # pointer: the arrow is drawn from primitives then.
 apply(root / "patches/0037-nclr-cursor-arrow-fallback.patch")

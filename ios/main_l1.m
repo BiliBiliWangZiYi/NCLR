@@ -3764,6 +3764,9 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
 @property (nonatomic, assign) BOOL sprintButton;
 @property (nonatomic, assign) NSInteger buttonStyle;
 @property (nonatomic, assign) BOOL iconLabels;
+/// Images the player gave keypad buttons (`art` in keymap.json): key id ->
+/// a file name in `Documents/touchpad-backgrounds/`.
+@property (nonatomic, strong) NSMutableDictionary<NSString *, NSString *> *art;
 /// Keypad buttons that press a combination (`combinations` in keymap.json):
 /// key id -> the key names, in the order they go down.
 @property (nonatomic, strong) NSMutableDictionary<NSString *, NSArray<NSString *> *> *combinations;
@@ -3792,6 +3795,8 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
 - (BOOL)touchesControlAtPoint:(CGPoint)point inSize:(CGSize)size;
 - (BOOL)isMenuCanvasKey:(NSString *)key;
 - (void)setCombination:(nullable NSArray<NSString *> *)keys forKey:(NSString *)key;
+- (nullable NSString *)artForKey:(NSString *)key;
+- (void)setArt:(nullable NSString *)file forKey:(NSString *)key;
 - (nullable NSString *)canvasLabelForKey:(NSString *)key;
 - (void)setCanvasLabel:(NSString *)label forKey:(NSString *)key;
 - (CGPoint)menuButtonCentre:(NSInteger)index controller:(NSString *)controller;
@@ -3927,6 +3932,13 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
     NSNumber *sprintButton = json[@"sprintButton"];
     if ([sprintButton isKindOfClass:[NSNumber class]]) {
         self.sprintButton = sprintButton.boolValue;
+    }
+    self.art = [NSMutableDictionary dictionary];
+    if ([json[@"art"] isKindOfClass:NSDictionary.class]) {
+        for (NSString *key in json[@"art"]) {
+            NSString *file = json[@"art"][key];
+            if ([file isKindOfClass:NSString.class] && file.length > 0) self.art[key] = file;
+        }
     }
     self.combinations = [NSMutableDictionary dictionary];
     if ([json[@"combinations"] isKindOfClass:NSDictionary.class]) {
@@ -4232,6 +4244,7 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
     json[@"menuButtons"] = self.menuButtons ?: @{};
     json[@"labels"] = self.labels ?: @{};
     json[@"combinations"] = self.combinations ?: @{};
+    json[@"art"] = self.art ?: @{};
     json[@"iconLabels"] = @(self.iconLabels);
     json[@"hidden"] = self.hiddenKeys.allObjects ?: @[];
     json[@"deletedKeys"] = self.deletedKeys.allObjects ?: @[];
@@ -4244,6 +4257,17 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
                                                    options:NSJSONWritingPrettyPrinted
                                                      error:error];
     return data && [data writeToFile:self.path options:NSDataWritingAtomic error:error];
+}
+
+- (nullable NSString *)artForKey:(NSString *)key {
+    return key.length ? self.art[key] : nil;
+}
+
+- (void)setArt:(nullable NSString *)file forKey:(NSString *)key {
+    if (key.length == 0) return;
+    if (file.length == 0) [self.art removeObjectForKey:key];
+    else self.art[key] = file;
+    [self save];
 }
 
 - (void)setCombination:(nullable NSArray<NSString *> *)keys forKey:(NSString *)key {
@@ -7537,6 +7561,9 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
 @property (nonatomic, strong) UIButton *menuLeftCanvasButton;
 @property (nonatomic, strong) UIButton *menuRightCanvasButton;
 @property (nonatomic, strong) UITextField *keyLabelField;
+@property (nonatomic, strong) UIButton *keyArtButton;
+/// The key the image picker is choosing for (nil when the picker is not for art).
+@property (nonatomic, copy) NSString *pickingArtForKey;
 @property (nonatomic, strong) UISegmentedControl *styleControl;
 @property (nonatomic, strong) UISwitch *leftHandedSwitch;
 @property (nonatomic, strong) UISwitch *joystickSprintSwitch;
@@ -8371,13 +8398,16 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
     self.keyLabelField.accessibilityLabel = @"按键标签";
     [self.keyLabelField addTarget:self action:@selector(keyLabelChanged:)
                  forControlEvents:UIControlEventEditingChanged];
+    self.keyArtButton = [self button:@"选择图片" action:@selector(pickKeyArt) primary:NO];
+    self.keyArtButton.titleLabel.font = [UIFont systemFontOfSize:13.0 weight:UIFontWeightSemibold];
+    self.keyArtButton.enabled = NO;
     UIStackView *keyLabelRow = [[UIStackView alloc] initWithArrangedSubviews:
         @[keyLabelTitle, self.keyLabelField]];
     keyLabelRow.axis = UILayoutConstraintAxisHorizontal;
     keyLabelRow.spacing = 10.0;
     keyLabelRow.alignment = UIStackViewAlignmentCenter;
     [keyLabelRow.heightAnchor constraintGreaterThanOrEqualToConstant:36.0].active = YES;
-    [inspector addObjectsFromArray:@[keyWidthRow, keySizeRow, keyLabelRow, keyVisibleRow,
+    [inspector addObjectsFromArray:@[keyWidthRow, keySizeRow, keyLabelRow, self.keyArtButton, keyVisibleRow,
                                       self.triggerControl, swipeThroughRow, self.deleteKeyButton]];
     UIStackView *keyStack = [[UIStackView alloc] initWithArrangedSubviews:inspector];
     keyStack.axis = UILayoutConstraintAxisVertical;
@@ -8637,6 +8667,36 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
     [self updateSelection];
 }
 
+- (void)pickKeyArt {
+    if (self.selectedKey.length == 0) return;
+    NSString *existing = [NCLRKeymap.shared artForKey:self.selectedKey];
+    if (existing.length > 0) {
+        UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"按钮图片"
+            message:nil preferredStyle:UIAlertControllerStyleActionSheet];
+        [sheet addAction:[UIAlertAction actionWithTitle:@"更换图片" style:UIAlertActionStyleDefault
+            handler:^(UIAlertAction *action) { [self chooseKeyArtImage]; }]];
+        [sheet addAction:[UIAlertAction actionWithTitle:@"清除图片" style:UIAlertActionStyleDestructive
+            handler:^(UIAlertAction *action) {
+                [NCLRKeymap.shared setArt:nil forKey:self.selectedKey];
+                [self refreshPreviewButtons];
+                [self selectKey:self.selectedKey];
+            }]];
+        [sheet addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
+        sheet.popoverPresentationController.sourceView = self.keyArtButton;
+        [self presentViewController:sheet animated:YES completion:nil];
+        return;
+    }
+    [self chooseKeyArtImage];
+}
+
+- (void)chooseKeyArtImage {
+    self.pickingArtForKey = self.selectedKey;
+    UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
+        initForOpeningContentTypes:@[UTTypePNG] asCopy:YES];
+    picker.delegate = self;
+    [self presentViewController:picker animated:YES completion:nil];
+}
+
 - (void)keyLabelChanged:(UITextField *)sender {
     NSString *key = self.selectedKey;
     if (key.length == 0) return;
@@ -8672,6 +8732,11 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
     self.keyWidthValue.text = [NSString stringWithFormat:@"%.2f", width];
     self.keyWidthSlider.enabled = key.length > 0;
     self.keyVisibleSwitch.on = key.length > 0 && ![NCLRKeymap.shared isHidden:key];
+    NSString *art = key.length ? [NCLRKeymap.shared artForKey:key] : nil;
+    [self.keyArtButton setTitle:(art.length > 0 ? @"更换图片 / 清除" : @"选择图片")
+                       forState:UIControlStateNormal];
+    self.keyArtButton.enabled = key.length > 0 && !NCLRIsMenuKey(key) && !menuCanvasKey &&
+        ![key isEqualToString:@"move"];
     self.keyLabelField.text = key.length ? (NCLRKeymap.shared.labels[key] ?: @"") : @"";
     self.keyLabelField.enabled = key.length > 0 && !NCLRIsMenuKey(key) && !menuCanvasKey &&
         ![key isEqualToString:@"move"];
@@ -9102,6 +9167,38 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
     didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     NSURL *url = urls.firstObject;
     if (url == nil) return;
+    NSString *artKey = self.pickingArtForKey;
+    self.pickingArtForKey = nil;
+    if (artKey.length > 0) {
+        BOOL scoped = [url startAccessingSecurityScopedResource];
+        NSData *png = NCLRReadMouseCursorPNG(url);
+        if (scoped) [url stopAccessingSecurityScopedResource];
+        if (png == nil) {
+            UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"无法导入图片"
+                message:@"请选择宽高各不超过 256 像素、文件不超过 2 MB 的 PNG。"
+                preferredStyle:UIAlertControllerStyleAlert];
+            [alert addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
+            [self presentViewController:alert animated:YES completion:nil];
+            return;
+        }
+        NSString *folder = [NCLRDocuments() stringByAppendingPathComponent:@"touchpad-backgrounds"];
+        [NSFileManager.defaultManager createDirectoryAtPath:folder withIntermediateDirectories:YES
+                                                 attributes:nil error:nil];
+        NSString *name = [NSString stringWithFormat:@"keypad-%@.png", NSUUID.UUID.UUIDString.lowercaseString];
+        NSURL *destination = [NSURL fileURLWithPath:[folder stringByAppendingPathComponent:name]];
+        NSError *error = nil;
+        if ([png writeToURL:destination options:NSDataWritingAtomic error:&error]) {
+            [NCLRKeymap.shared setArt:name forKey:artKey];
+            [self refreshPreviewButtons];
+            [self selectKey:artKey];
+            return;
+        }
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"无法保存图片"
+            message:error.localizedDescription preferredStyle:UIAlertControllerStyleAlert];
+        [alert addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
+        [self presentViewController:alert animated:YES completion:nil];
+        return;
+    }
     BOOL scoped = [url startAccessingSecurityScopedResource];
     NSError *error = nil;
     NSData *data = [NSData dataWithContentsOfURL:url options:0 error:&error];
