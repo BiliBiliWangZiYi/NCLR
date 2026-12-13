@@ -140,6 +140,8 @@ touch_patches=(
     mod-api-hook-budget
     # The projection example in the modding book (issue #41).
     mod-api-block-projection-example
+    # First-person parts and the local player's frame (issue #38).
+    mod-api-first-person-parts
 )
 removed_touch_patches=()
 restore_touch_overlay() {

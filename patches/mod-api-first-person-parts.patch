@@ -1,0 +1,260 @@
+diff --git a/crates/horizon-client/src/game/interface/frame_geometry.rs b/crates/horizon-client/src/game/interface/frame_geometry.rs
+index bcb5237..9a0bea5 100644
+--- a/crates/horizon-client/src/game/interface/frame_geometry.rs
++++ b/crates/horizon-client/src/game/interface/frame_geometry.rs
+@@ -263,6 +263,7 @@ impl Game<'_> {
+             if !shown[i] {
+                 continue;
+             }
++            let motion = self.player.as_ref();
+             let scale = item.as_ref().map_or(1.0, |stack| {
+                 self.pack
+                     .item_renderer
+@@ -295,6 +296,19 @@ impl Game<'_> {
+                 translation: [0.0; 3],
+                 rotation: [0.0; 3],
+                 scale: 1.0,
++                arm: mod_api::PartTransform::default(),
++                item: mod_api::PartTransform::default(),
++                camera_yaw: self.yaw,
++                move_input: motion.map_or([0.0; 2], |motion| motion.applied_input),
++                velocity: motion.map_or([0.0; 3], |motion| {
++                    [motion.velocity.x, motion.velocity.y, motion.velocity.z]
++                }),
++                on_ground: motion.is_some_and(|motion| motion.ground.on_ground),
++                sprinting: motion.is_some_and(|motion| motion.sprinting),
++                sneaking: motion.is_some_and(|motion| {
++                    motion.pose == horizon_client::pose::Pose::Crouching
++                }),
++                using_item: self.used_hand() == Some(hand) && item.is_some(),
+             };
+             // RenderHandEvent: the mods pose the hand, draw in it or leave vanilla's out.
+             if snapshot.is_some()
+@@ -326,6 +340,7 @@ impl Game<'_> {
+                 }
+                 // renderPlayerArm
+                 let m = to_world
++                    * native_hooks::part_pose_matrix(render.arm)
+                     * horizon_client::first_person::player_arm_pose(left, inverse_height, attack);
+                 runs.push((out.len() as u32, 0));
+                 self.first_person_arm(left, m, packed, a, &mut out);
+@@ -341,7 +356,13 @@ impl Game<'_> {
+                     runs.push((out.len() as u32, 0));
+                     for (arm, pose) in map_arm_poses(hold, left, self.pitch, inverse_height, attack)
+                     {
+-                        self.first_person_arm(arm, to_world * pose, packed, a, &mut out);
++                        self.first_person_arm(
++                            arm,
++                            to_world * native_hooks::part_pose_matrix(render.arm) * pose,
++                            packed,
++                            a,
++                            &mut out,
++                        );
+                     }
+                 }
+                 runs.push((out.len() as u32, item_id));
+@@ -426,6 +447,7 @@ impl Game<'_> {
+                 _ => ItemPose::Swing,
+             };
+             let mut m = to_world
++                * native_hooks::part_pose_matrix(render.item)
+                 * horizon_client::first_person::item_pose(left, inverse_height, attack, pose);
+             // PvP & HUD's shield size (100% is vanilla's), toward the hand holding it.
+             let shield_size = self.pvp_shield_size();
+diff --git a/crates/horizon-client/src/game/native_hooks/camera_pose.rs b/crates/horizon-client/src/game/native_hooks/camera_pose.rs
+index 8943b74..a9893e7 100644
+--- a/crates/horizon-client/src/game/native_hooks/camera_pose.rs
++++ b/crates/horizon-client/src/game/native_hooks/camera_pose.rs
+@@ -40,6 +40,28 @@ pub(in crate::game) fn hand_pose_matrix(values: [f32; 7]) -> glam::Mat4 {
+         * glam::Mat4::from_scale(glam::Vec3::splat(valid(scale, 0.01, 100.0, 1.0)))
+ }
+ 
++/// The pose a mod asks for one first-person part (the empty hand's arm, the held
++/// item), each out-of-range or non-finite component replaced by its identity.
++pub(in crate::game) fn part_pose_matrix(part: mod_api::PartTransform) -> glam::Mat4 {
++    let valid = |value: f32, min: f32, max: f32, default: f32| {
++        if value.is_finite() && (min..=max).contains(&value) {
++            value
++        } else {
++            default
++        }
++    };
++    let [x, y, z] = part.translation;
++    let [pitch, yaw, roll] = part.rotation;
++    glam::Mat4::from_translation(glam::Vec3::new(
++        valid(x, -16.0, 16.0, 0.0),
++        valid(y, -16.0, 16.0, 0.0),
++        valid(z, -16.0, 16.0, 0.0),
++    )) * glam::Mat4::from_rotation_x(valid(pitch, -3600.0, 3600.0, 0.0).to_radians())
++        * glam::Mat4::from_rotation_y(valid(yaw, -3600.0, 3600.0, 0.0).to_radians())
++        * glam::Mat4::from_rotation_z(valid(roll, -3600.0, 3600.0, 0.0).to_radians())
++        * glam::Mat4::from_scale(glam::Vec3::splat(valid(part.scale, 0.01, 100.0, 1.0)))
++}
++
+ /// `shake` scaled by `scale` (Distortion Effects) and bounded on each axis;
+ /// a value that isn't finite counts as none.
+ pub(super) fn bounded_shake(shake: Shake, scale: f32) -> Shake {
+diff --git a/crates/horizon-client/src/game/native_hooks/shared.rs b/crates/horizon-client/src/game/native_hooks/shared.rs
+index a37ba23..7db37bc 100644
+--- a/crates/horizon-client/src/game/native_hooks/shared.rs
++++ b/crates/horizon-client/src/game/native_hooks/shared.rs
+@@ -482,7 +482,7 @@ const SHAKE_MAX_DEGREES: f32 = 10.0;
+ const SHAKE_MAX_OFFSET: f32 = 0.5;
+ 
+ use camera_pose::bounded_shake;
+-pub(super) use camera_pose::hand_pose_matrix;
++pub(super) use camera_pose::{hand_pose_matrix, part_pose_matrix};
+ 
+ /// The pose a bounded shake multiplies into the projection, after the view
+ /// bobbing: the offset, then roll, pitch and yaw.
+@@ -4122,6 +4122,21 @@ mod tests {
+         assert_eq!(point, glam::Vec3::new(3.0, 2.0, 3.0));
+     }
+     #[test]
++    fn part_pose_scales_about_the_part_and_rejects_invalid_components() {
++        let identity = super::part_pose_matrix(mod_api::PartTransform::IDENTITY);
++        assert_eq!(identity, glam::Mat4::IDENTITY);
++        let mut part = mod_api::PartTransform::IDENTITY;
++        part.translation = [1.0, 2.0, 3.0];
++        part.scale = 2.0;
++        let point = super::part_pose_matrix(part).transform_point3(glam::Vec3::X);
++        assert_eq!(point, glam::Vec3::new(3.0, 2.0, 3.0));
++        let mut invalid = mod_api::PartTransform::IDENTITY;
++        invalid.translation = [f32::NAN, 17.0, f32::INFINITY];
++        invalid.rotation = [3601.0, -3601.0, f32::NAN];
++        invalid.scale = 0.0;
++        assert_eq!(super::part_pose_matrix(invalid), glam::Mat4::IDENTITY);
++    }
++    #[test]
+     fn observed_overlay_prefers_first_open_screen() {
+         assert_eq!(
+             super::observed_overlay_id(&[(false, "sign"), (false, "book")]),
+diff --git a/crates/horizon-mod-vocab/changes/first-person-part-transforms.toml b/crates/horizon-mod-vocab/changes/first-person-part-transforms.toml
+new file mode 100644
+index 0000000..3589010
+--- /dev/null
++++ b/crates/horizon-mod-vocab/changes/first-person-part-transforms.toml
+@@ -0,0 +1,3 @@
++ids = ["hook:render_hand", "type:HandRender.arm", "type:HandRender.item", "type:PartTransform", "type:HandRender.camera_yaw", "type:HandRender.move_input", "type:HandRender.velocity", "type:HandRender.on_ground", "type:HandRender.sprinting", "type:HandRender.sneaking", "type:HandRender.using_item"]
++why = "render_hand now exposes the local player's frame (camera yaw, movement input, velocity, on ground, sprinting, sneaking, whether the hand's stack is in use) and adds per-part transforms: render.arm moves the empty hand's arm, render.item the held item or map, each after the whole-hand pose and around its own vanilla pose."
++migrate = "Rebuild listeners against hook version 2. The existing whole-hand translation, rotation and scale keep their meaning; a listener that does not set arm or item draws both parts as vanilla does."
+diff --git a/crates/horizon-mod-vocab/src/client/first_person.rs b/crates/horizon-mod-vocab/src/client/first_person.rs
+index 870e205..2c24c47 100644
+--- a/crates/horizon-mod-vocab/src/client/first_person.rs
++++ b/crates/horizon-mod-vocab/src/client/first_person.rs
+@@ -12,3 +12,55 @@ pub enum Hand {
+ impl Hand {
+     pub const BOTH: [Hand; 2] = [Hand::Main, Hand::Off];
+ }
++
++/// A transform of one part of the first-person rig, applied around that part's own
++/// vanilla pose: the empty hand's arm or the held item (a stack, or a map's arms and
++/// map). Translation is in blocks in the hand's view space (+x right, +y up, -z into
++/// the screen), rotation is pitch, yaw and roll in degrees, and `scale` is uniform.
++/// The identity (the default) draws the part where vanilla does.
++#[derive(Clone, Copy, Debug, PartialEq, horizon_mod_api_macros::Wire)]
++#[non_exhaustive]
++pub struct PartTransform {
++    /// Translation in blocks in the hand's view space.
++    pub translation: [f32; 3],
++    /// Rotation in degrees: pitch, yaw, roll, in that order.
++    pub rotation: [f32; 3],
++    /// Uniform scale; 1 leaves the size alone.
++    pub scale: f32,
++}
++
++impl PartTransform {
++    /// The transform that leaves the part where vanilla drew it.
++    pub const IDENTITY: Self = Self {
++        translation: [0.0; 3],
++        rotation: [0.0; 3],
++        scale: 1.0,
++    };
++
++    /// Whether this transform leaves the part alone.
++    pub fn is_identity(&self) -> bool {
++        self.translation == [0.0; 3] && self.rotation == [0.0; 3] && self.scale == 1.0
++    }
++}
++
++impl Default for PartTransform {
++    fn default() -> Self {
++        Self::IDENTITY
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn the_identity_part_transform_leaves_the_part_alone() {
++        assert!(PartTransform::default().is_identity());
++        let mut part = PartTransform::IDENTITY;
++        part.rotation = [0.0, 90.0, 0.0];
++        assert!(!part.is_identity());
++        let mut part = PartTransform::IDENTITY;
++        part.scale = 0.5;
++        assert!(!part.is_identity());
++    }
++}
+diff --git a/crates/horizon-mod-vocab/src/client/types.rs b/crates/horizon-mod-vocab/src/client/types.rs
+index 80cf3cb..92e55d4 100644
+--- a/crates/horizon-mod-vocab/src/client/types.rs
++++ b/crates/horizon-mod-vocab/src/client/types.rs
+@@ -339,6 +339,24 @@ pub struct HandRender<'a> {
+     pub rotation: [f32; 3],
+     /// A mod-set uniform scale; 1 leaves the size alone.
+     pub scale: f32,
++    /// The empty hand's arm's own transform this frame, around the arm's vanilla pose.
++    pub arm: PartTransform,
++    /// The held item's (or map's) own transform this frame, around its vanilla pose.
++    pub item: PartTransform,
++    /// The camera yaw in degrees (`Entity.getYRot`).
++    pub camera_yaw: f32,
++    /// This tick's movement input: forward and left, each -1 to 1.
++    pub move_input: [f32; 2],
++    /// The player's velocity in blocks per tick.
++    pub velocity: [f64; 3],
++    /// Whether the player stands on the ground.
++    pub on_ground: bool,
++    /// Whether the player is sprinting.
++    pub sprinting: bool,
++    /// Whether the player is sneaking.
++    pub sneaking: bool,
++    /// Whether the stack this hand shows is the one in use.
++    pub using_item: bool,
+ }
+ 
+ /// Context for a player tuning a note block.
+diff --git a/crates/horizon-mod-vocab/src/exports/first_person.rs b/crates/horizon-mod-vocab/src/exports/first_person.rs
+index ad699ae..134d800 100644
+--- a/crates/horizon-mod-vocab/src/exports/first_person.rs
++++ b/crates/horizon-mod-vocab/src/exports/first_person.rs
+@@ -1 +1 @@
+-pub use crate::client::first_person::Hand;
++pub use crate::client::first_person::{Hand, PartTransform};
+diff --git a/crates/horizon-mod-vocab/src/hooks/render_hand.rs b/crates/horizon-mod-vocab/src/hooks/render_hand.rs
+index ac25759..46d9d71 100644
+--- a/crates/horizon-mod-vocab/src/hooks/render_hand.rs
++++ b/crates/horizon-mod-vocab/src/hooks/render_hand.rs
+@@ -17,9 +17,18 @@ pub trait Hooks {
+     /// view, the view bob, a shader pack's hand pass and `hand_drawn`
+     /// see it as they see vanilla's hand. Unlike NeoForge, the pose stack is
+     /// `draw`'s own: turning it moves what you draw, `render`'s pose moves
+-    /// the default geometry, and player render state is not exposed.
++    /// the default geometry.
++    ///
++    /// Version 2 adds the parts and the player's frame: `render.arm` moves the
++    /// empty hand's arm and `render.item` the held item (or a map's arms and
++    /// map) after the whole-hand pose, each around its own vanilla pose. Read
++    /// the frame from `render`: `camera_yaw`, `move_input` (forward and left,
++    /// -1..1), `velocity` in blocks per tick, `on_ground`, `sprinting`,
++    /// `sneaking` and whether this hand's stack is `using_item`. Setting none
++    /// of them draws the hand as vanilla does.
+     #[hook(
+         side = "client",
++        version = 2,
+         contract = "cancel",
+         out = "canceled",
+         neoforge = "RenderHandEvent",
