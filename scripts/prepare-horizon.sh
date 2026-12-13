@@ -138,6 +138,8 @@ touch_patches=(
     mod-api-block-projection
     # A wasm hook can read how much of its budget is left (issue #40).
     mod-api-hook-budget
+    # The projection example in the modding book (issue #41).
+    mod-api-block-projection-example
 )
 removed_touch_patches=()
 restore_touch_overlay() {

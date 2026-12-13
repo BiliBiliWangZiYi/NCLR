@@ -1,0 +1,257 @@
+diff --git a/budget-remaining.patch b/budget-remaining.patch
+new file mode 100644
+index 0000000..8837ba1
+--- /dev/null
++++ b/budget-remaining.patch
+@@ -0,0 +1,146 @@
++diff --git a/crates/horizon-client/src/game/native_hooks/base.rs b/crates/horizon-client/src/game/native_hooks/base.rs
++index 78ce0aa..e30bc2f 100644
++--- a/crates/horizon-client/src/game/native_hooks/base.rs
+++++ b/crates/horizon-client/src/game/native_hooks/base.rs
++@@ -4478,6 +4478,12 @@ impl Game<'_> {
++     pub(in crate::game) fn native_size(&self, draw: &HudBatch) -> [f32; 2] {
++         [draw.width, draw.height]
++     }
+++    /// Milliseconds left in this hook's guest-call budget, or none for a native mod or
+++    /// an engine callback that is not a wasm hook.
+++    pub(in crate::game) fn hook_budget_remaining(&self) -> Option<u32> {
+++        mod_api::hook_budget::hook_budget_remaining()
+++            .map(|left| u32::try_from(left.as_millis()).unwrap_or(u32::MAX))
+++    }
++     /// A rectangle in GUI pixels, `argb` (0x78000000 is the extras' box).
++     pub(in crate::game) fn native_fill(&self, batch: &mut HudBatch, rect: [f32; 4], argb: u32) {
++         let [x, y, w, h] = rect;
++diff --git a/crates/horizon-mod-vocab/src/hook_budget.rs b/crates/horizon-mod-vocab/src/hook_budget.rs
++new file mode 100644
++index 0000000..879bc6d
++--- /dev/null
+++++ b/crates/horizon-mod-vocab/src/hook_budget.rs
++@@ -0,0 +1,61 @@
+++//! The budget clock behind `hook_budget_remaining`: a thread-local deadline the
+++//! wasm runtime sets around a guest call.
+++//!
+++//! Native mods have no epoch budget, so they see `None`. The client host method
+++//! `hook_budget_remaining` reads this clock and answers milliseconds left.
+++
+++use std::cell::Cell;
+++use std::time::{Duration, Instant};
+++
+++thread_local! {
+++    static DEADLINE: Cell<Option<Instant>> = const { Cell::new(None) };
+++}
+++
+++/// Starts this thread's budgeted call: `remaining` until the deadline. Called by the
+++/// wasm runtime at the outermost guest call, before it runs any hook.
+++#[doc(hidden)]
+++pub fn set_hook_budget(remaining: Duration) {
+++    DEADLINE.with(|deadline| deadline.set(Some(Instant::now() + remaining)));
+++}
+++
+++/// Ends this thread's budgeted call. Called by the wasm runtime when the outermost
+++/// guest call returns, however it returns.
+++#[doc(hidden)]
+++pub fn clear_hook_budget() {
+++    DEADLINE.with(|deadline| deadline.set(None));
+++}
+++
+++/// What is left of this thread's guest-call budget, or `None` outside a budgeted
+++/// wasm call (a native mod, or an engine callback that is not a guest's hook).
+++pub fn hook_budget_remaining() -> Option<Duration> {
+++    DEADLINE.with(|deadline| {
+++        deadline
+++            .get()
+++            .map(|deadline| deadline.saturating_duration_since(Instant::now()))
+++    })
+++}
+++
+++#[cfg(test)]
+++mod tests {
+++    use super::*;
+++
+++    #[test]
+++    fn the_clock_counts_down_and_clears() {
+++        assert_eq!(hook_budget_remaining(), None, "nothing set yet");
+++        set_hook_budget(Duration::from_millis(500));
+++        let left = hook_budget_remaining().expect("a budgeted call");
+++        assert!(
+++            left <= Duration::from_millis(500) && left > Duration::from_millis(400),
+++            "500 ms budget reports {left:?}"
+++        );
+++        clear_hook_budget();
+++        assert_eq!(hook_budget_remaining(), None, "cleared");
+++        set_hook_budget(Duration::ZERO);
+++        assert_eq!(
+++            hook_budget_remaining(),
+++            Some(Duration::ZERO),
+++            "an exhausted budget is zero, not None"
+++        );
+++        clear_hook_budget();
+++    }
+++}
++diff --git a/crates/horizon-mod-vocab/src/host/client_view.rs b/crates/horizon-mod-vocab/src/host/client_view.rs
++index a40dfa5..b3cc30e 100644
++--- a/crates/horizon-mod-vocab/src/host/client_view.rs
+++++ b/crates/horizon-mod-vocab/src/host/client_view.rs
++@@ -132,6 +132,14 @@ pub trait ClientViewClientHost {
++     #[access(WorldOnly)]
++     fn client_block_states(&self, positions: &[[i32; 3]]) -> Option<Vec<Option<u32>>>;
++     /// Side: client.
+++    /// Milliseconds left in this hook's guest-call budget: stop work and return the frame
+++    /// before the epoch deadline cuts the call short. `None` when the caller has no budget
+++    /// (a native mod, or an engine callback that is not a wasm hook); zero means the
+++    /// budget is spent. The clock starts when the wasm runtime enters the outermost call,
+++    /// so a listener that reads it at the top of its hook knows what it can spend.
+++    #[access(Metadata)]
+++    fn hook_budget_remaining(&self) -> Option<u32>;
+++    /// Side: client.
++     /// Points the view at `entity` (`Minecraft.setCameraEntity`), as a server's camera packet
++     /// does; the local player's own ref puts it back. True when the view now follows it; false,
++     /// with nothing changed, for a stale ref, an entity this window is not shown, or one the
++diff --git a/crates/horizon-mod-vocab/src/lib.rs b/crates/horizon-mod-vocab/src/lib.rs
++index b0ca54d..531d105 100644
++--- a/crates/horizon-mod-vocab/src/lib.rs
+++++ b/crates/horizon-mod-vocab/src/lib.rs
++@@ -23,3 +23,5 @@ mod generated {
++ 
++ include!(concat!(env!("OUT_DIR"), "/mod_api_exports_root.rs"));
++ include!(concat!(env!("OUT_DIR"), "/wire_generated.rs"));
+++
+++pub mod hook_budget;
++diff --git a/crates/horizon-mod-wasm/src/runtime.rs b/crates/horizon-mod-wasm/src/runtime.rs
++index 89cb767..2a88b80 100644
++--- a/crates/horizon-mod-wasm/src/runtime.rs
+++++ b/crates/horizon-mod-wasm/src/runtime.rs
++@@ -401,6 +401,15 @@ impl From<WireError> for CallError {
++         Self::Refused(error.into())
++     }
++ }
+++/// Clears the thread's hook-budget clock when the outermost guest call ends,
+++/// however it ends (a return, a refusal or an epoch deadline).
+++struct BudgetClock;
+++impl Drop for BudgetClock {
+++    fn drop(&mut self) {
+++        mod_api::hook_budget::clear_hook_budget();
+++    }
+++}
+++
++ struct PoisonOnPanic<'a>(&'a AtomicBool);
++ impl Drop for PoisonOnPanic<'_> {
++     fn drop(&mut self) {
++@@ -1197,6 +1206,12 @@ impl WasmMod {
++             return Ok(None);
++         }
++         let budget = store.data().epoch_budget;
+++        // The hook's own budget clock, read by `ClientHost::hook_budget_remaining`.
+++        // Only the outermost call sets it; nested calls run inside the same budget.
+++        let _budget_clock = top.then(|| {
+++            mod_api::hook_budget::set_hook_budget(Duration::from_millis(budget));
+++            BudgetClock
+++        });
++         let depth = store.data().depth + 1;
++         if depth > 64 {
++             let path = format!("{:?} -> ({}, {id}), limit 64", store.data().path, self.id);
+diff --git a/docs/modding/examples/src/block_projection.rs b/docs/modding/examples/src/block_projection.rs
+new file mode 100644
+index 0000000..e80c9d8
+--- /dev/null
++++ b/docs/modding/examples/src/block_projection.rs
+@@ -0,0 +1,89 @@
++//! A ghost projection of vanilla blocks in the world (issue #41): read the loaded
++//! blocks around the camera and draw a stone shell as world model instances.
++//!
++//! The mod's `Hooks` impl passes its hooks here:
++//!
++//! ```rust,ignore
++//! fn model_baking_completed(&self, host: &mut dyn ClientHost, event: &mut ModelBakingCompletedEvent) {
++//!     self.projection.model_baking_completed(host, event);
++//! }
++//!
++//! fn submit_custom_geometry(&self, host: &dyn ClientHost, event: &mut SubmitCustomGeometryEvent<'_>) {
++//!     self.projection.submit_custom_geometry(host, event);
++//! }
++//! ```
++// ANCHOR: projection
++use mod_api::{
++    BlockState, ClientHost, Identifier, ModelBakingCompletedEvent, ModelInstance, ModelRef,
++    SubmitCustomGeometryEvent,
++};
++use std::cell::{Cell, RefCell};
++
++const STONE_MODEL: &str = "minecraft:block/stone";
++
++/// What to draw where a nearby block is air: `minecraft:block/stone`.
++#[derive(Default)]
++pub struct Projection {
++    model: RefCell<Option<ModelRef>>,
++    air: Cell<Option<BlockState>>,
++}
++
++impl Projection {
++    /// Models are rebaked on every resource reload: resolve the stone model again
++    /// (or through `block_models(stone)` when the state is not known by name).
++    pub fn model_baking_completed(
++        &self,
++        host: &mut dyn ClientHost,
++        _event: &mut ModelBakingCompletedEvent,
++    ) {
++        let id = Identifier::parse(STONE_MODEL).expect("minecraft:block/stone is an identifier");
++        *self.model.borrow_mut() = host.render_assets().model(&id).ok();
++        self.air.set(host.block_state_id("minecraft:air"));
++    }
++
++    /// A 3x3x3 ghost shell centred on the camera's block: draw stone wherever the
++    /// client's own chunk says the block is air.
++    pub fn submit_custom_geometry(
++        &self,
++        host: &dyn ClientHost,
++        event: &mut SubmitCustomGeometryEvent<'_>,
++    ) {
++        // A spent budget only loses this frame; leave the rest of the work to the
++        // next one instead of running into the epoch deadline.
++        if host.hook_budget_remaining().is_some_and(|left| left < 5) {
++            return;
++        }
++        let Some(model) = *self.model.borrow() else {
++            return;
++        };
++        let [x, y, z] = event.view.camera;
++        let (cx, cy, cz) = (x.floor() as i32, y.floor() as i32, z.floor() as i32);
++        let mut positions = Vec::with_capacity(27);
++        for dx in -1..=1 {
++            for dy in -1..=1 {
++                for dz in -1..=1 {
++                    positions.push([cx + dx, cy + dy, cz + dz]);
++                }
++            }
++        }
++        // One read for the whole shell; `None` there means this client does not
++        // hold the chunk, and those positions stay undrawn.
++        let Some(states) = host.client_block_states(&positions) else {
++            return;
++        };
++        let air = self.air.get();
++        let instances: Vec<_> = positions
++            .iter()
++            .zip(states)
++            .filter(|(_, id)| id.and_then(|id| host.block_state_from_id(id)) == air)
++            .map(|(position, _)| {
++                let [x, y, z] = *position;
++                ModelInstance::at([f64::from(x), f64::from(y), f64::from(z)], 0xFFFF_FFFF)
++            })
++            .collect();
++        if !instances.is_empty() {
++            let _ = event.draw.draw_model_instances(model, &instances);
++        }
++    }
++}
++// ANCHOR_END: projection
+diff --git a/docs/modding/src/how-to/client/model-drawing.md b/docs/modding/src/how-to/client/model-drawing.md
+index f06f608..cfabcb6 100644
+--- a/docs/modding/src/how-to/client/model-drawing.md
++++ b/docs/modding/src/how-to/client/model-drawing.md
+@@ -254,3 +254,5 @@ A projection or hologram draws vanilla blocks without remeshing a chunk section:
+ `block_models` answers the first pick of a weighted variant and seeds random variants with
+ position `[0, 0, 0]`; a mod that needs the exact per-position variety reads
+ `block_sprites` instead.
++
++{{#include ../../../examples/src/block_projection.rs:projection}}
