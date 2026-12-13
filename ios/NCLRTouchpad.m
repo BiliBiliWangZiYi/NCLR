@@ -12,6 +12,16 @@ typedef NSDictionary<NSString *, id> NCLRTouchpadRecord;
 typedef NSDictionary<NSString *, NSArray<NCLRTouchpadRecord *> *> NCLRTouchpadLayouts;
 
 static NSString *const NCLRTouchpadChanged = @"NCLRTouchpadChanged";
+/// The launcher's keymap, declared here for the one thing this editor shares
+/// with the keypad editor: where the menu pointer's L and R sit
+/// (`menuButtons.touchpad` in keymap.json). The implementation lives in
+/// main_l1.m; both are linked into the same app.
+@interface NCLRKeymap : NSObject
++ (instancetype)shared;
+- (CGPoint)menuButtonCentre:(NSInteger)index controller:(NSString *)controller;
+- (void)setMenuButtonCentre:(CGPoint)centre index:(NSInteger)index controller:(NSString *)controller;
+@end
+
 static NSString *const NCLRTouchpadWorld = @"world";
 static NSString *const NCLRTouchpadChat = @"chat";
 static NSString *const NCLRShowInKeyboardMouseMode = @"showInKeyboardMouseMode";
@@ -1382,6 +1392,8 @@ static NSString *NCLRTouchpadKeysTitle(NSArray<NSString *> *keys) {
 @property (nonatomic, strong) UISlider *opacitySlider;
 @property (nonatomic, strong) UILabel *opacityValue;
 @property(nonatomic, strong) UILabel *repeatRateLabel;
+@property (nonatomic, strong) UIView *menuLCanvasView;
+@property (nonatomic, strong) UIView *menuRCanvasView;
 @end
 
 @implementation NCLRTouchpadEditorController
@@ -1466,6 +1478,14 @@ static NSString *NCLRTouchpadKeysTitle(NSArray<NSString *> *keys) {
     [tap requireGestureRecognizerToFail:press];
     [self.canvas addGestureRecognizer:press];
 
+    // The menu pointer's L and R, on the same canvas: the inventory, pause and
+    // chat scenes are where the game draws them. They live in keymap.json, beside
+    // the keypad's own pair, so each controller keeps its places.
+    self.menuLCanvasView = [self menuPairView:@"L"];
+    self.menuRCanvasView = [self menuPairView:@"R"];
+    [self.canvas addSubview:self.menuLCanvasView];
+    [self.canvas addSubview:self.menuRCanvasView];
+
     UIButton *add = [self button:@"添加按键" action:@selector(addButton) primary:NO];
     UIButton *reset = [self button:@"恢复默认" action:@selector(confirmReset) primary:NO];
     UIStackView *actions = [[UIStackView alloc] initWithArrangedSubviews:@[add, reset]];
@@ -1514,6 +1534,7 @@ static NSString *NCLRTouchpadKeysTitle(NSArray<NSString *> *keys) {
         self.inspectorWidth.active = wide;
     }
     self.canvasHeightLimit.constant = MAX(150, MIN(520, CGRectGetHeight(safe) - 184));
+    [self layoutMenuPairViews];
 }
 
 - (NSArray<NCLRTouchpadRecord *> *)editableRecords {
@@ -1576,6 +1597,67 @@ static NSString *NCLRTouchpadKeysTitle(NSArray<NSString *> *keys) {
     self.selectedIdentifier = [self setupIdentifier];
     [self refreshCanvas];
     [self rebuildInspector];
+    [self layoutMenuPairViews];
+}
+
+/// One of the menu pointer's two buttons on the canvas.
+- (UIView *)menuPairView:(NSString *)title {
+    UIView *view = [[UIView alloc] initWithFrame:CGRectMake(0.0, 0.0, 44.0, 44.0)];
+    view.backgroundColor = [UIColor colorWithWhite:0.55 alpha:1.0];
+    view.layer.cornerRadius = 6.0;
+    view.layer.borderWidth = 1.0;
+    view.layer.borderColor = UIColor.whiteColor.CGColor;
+    view.userInteractionEnabled = YES;
+    view.isAccessibilityElement = YES;
+    view.accessibilityLabel = [@"菜单" stringByAppendingString:title];
+    UILabel *label = [[UILabel alloc] initWithFrame:view.bounds];
+    label.text = title;
+    label.textAlignment = NSTextAlignmentCenter;
+    label.textColor = UIColor.whiteColor;
+    label.font = [UIFont monospacedSystemFontOfSize:14.0 weight:UIFontWeightBold];
+    label.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    [view addSubview:label];
+    [view addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self
+                                                                       action:@selector(dragMenuPair:)]];
+    return view;
+}
+
+- (void)layoutMenuPairViews {
+    if (self.menuLCanvasView == nil) return;
+    BOOL menuScene = ![self.scene isEqualToString:NCLRTouchpadWorld];
+    self.menuLCanvasView.hidden = !menuScene;
+    self.menuRCanvasView.hidden = !menuScene;
+    if (!menuScene) return;
+    CGRect area = self.canvas.bounds;
+    if (CGRectIsEmpty(area)) return;
+    CGFloat side = MAX(30.0, MIN(46.0, CGRectGetHeight(area) * 0.13));
+    NSArray<UIView *> *views = @[self.menuLCanvasView, self.menuRCanvasView];
+    for (NSInteger index = 0; index < 2; index++) {
+        CGPoint centre = [NCLRKeymap.shared menuButtonCentre:index controller:@"touchpad"];
+        CGFloat cx = area.origin.x + centre.x * area.size.width;
+        CGFloat cy = area.origin.y + centre.y * area.size.height;
+        cx = MAX(CGRectGetMinX(area) + side / 2.0, MIN(CGRectGetMaxX(area) - side / 2.0, cx));
+        cy = MAX(CGRectGetMinY(area) + side / 2.0, MIN(CGRectGetMaxY(area) - side / 2.0, cy));
+        views[index].bounds = CGRectMake(0.0, 0.0, side, side);
+        views[index].center = CGPointMake(cx, cy);
+    }
+}
+
+- (void)dragMenuPair:(UIPanGestureRecognizer *)sender {
+    UIView *view = sender.view;
+    CGRect area = self.canvas.bounds;
+    if (view == nil || CGRectIsEmpty(area)) return;
+    CGPoint point = [sender locationInView:self.canvas];
+    CGFloat x = MAX(0.05, MIN(0.95, (point.x - area.origin.x) / area.size.width));
+    CGFloat y = MAX(0.05, MIN(0.95, (point.y - area.origin.y) / area.size.height));
+    view.center = point;
+    if (sender.state == UIGestureRecognizerStateEnded ||
+        sender.state == UIGestureRecognizerStateCancelled) {
+        NSInteger index = view == self.menuLCanvasView ? 0 : 1;
+        [NCLRKeymap.shared setMenuButtonCentre:CGPointMake(x, y) index:index controller:@"touchpad"];
+        [self layoutMenuPairViews];
+        [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight] impactOccurred];
+    }
 }
 
 - (void)updateRecord:(NCLRTouchpadRecord *)record {
@@ -1616,6 +1698,19 @@ static NSString *NCLRTouchpadKeysTitle(NSArray<NSString *> *keys) {
                recognizer.state == UIGestureRecognizerStateFailed) {
         self.canvas.pressedIdentifier = nil;
     }
+}
+
+/// A touch that starts on one of the menu pair's two squares belongs to that
+/// square, not to the record drag under it.
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)recognizer
+    shouldReceiveTouch:(UITouch *)touch {
+    UIView *view = touch.view;
+    while (view != nil) {
+        if (view == self.menuLCanvasView || view == self.menuRCanvasView) return NO;
+        if (view == self.canvas) break;
+        view = view.superview;
+    }
+    return YES;
 }
 
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)recognizer {
