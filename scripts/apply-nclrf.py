@@ -133,6 +133,11 @@ apply(root / "patches/0037-nclr-pointer-cleanup.patch")
 # is the controller, and shows only on the screens a menu is worked on.
 apply(root / "patches/0038-nclr-pair-skin.patch")
 
+# The launcher keypad may add any key the picker shows (the engine resolves it
+# through the same key-name table), and a button can carry the player's own
+# caption instead of the key's name.
+apply(root / "patches/0039-nclr-keypad-keys-labels.patch")
+
 # A package with no pointer image, or one that fails to load, still gets a
 # pointer: the arrow is drawn from primitives then.
 apply(root / "patches/0037-nclr-cursor-arrow-fallback.patch")

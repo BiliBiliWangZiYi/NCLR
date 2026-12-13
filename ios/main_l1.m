@@ -3764,6 +3764,9 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
 @property (nonatomic, assign) BOOL sprintButton;
 @property (nonatomic, assign) NSInteger buttonStyle;
 @property (nonatomic, assign) BOOL iconLabels;
+/// The player's own captions for keypad buttons, by key id (`labels` in
+/// keymap.json): a button reads what they typed instead of the key name.
+@property (nonatomic, strong) NSMutableDictionary<NSString *, NSString *> *labels;
 /// The menu pointer's L and R per controller ("touchpad"/"keypad"), as
 /// `{"touchpad": {"l": [x, y], "r": [x, y]}, ...}` of screen fractions.
 @property (nonatomic, strong) NSMutableDictionary<NSString *, NSMutableDictionary *> *menuButtons;
@@ -3785,6 +3788,8 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
 /// view when the finger starts on the joystick or a button.
 - (BOOL)touchesControlAtPoint:(CGPoint)point inSize:(CGSize)size;
 - (BOOL)isMenuCanvasKey:(NSString *)key;
+- (nullable NSString *)canvasLabelForKey:(NSString *)key;
+- (void)setCanvasLabel:(NSString *)label forKey:(NSString *)key;
 - (CGPoint)menuButtonCentre:(NSInteger)index controller:(NSString *)controller;
 - (void)setMenuButtonCentre:(CGPoint)centre index:(NSInteger)index controller:(NSString *)controller;
 - (void)resetLayout;
@@ -3918,6 +3923,13 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
     NSNumber *sprintButton = json[@"sprintButton"];
     if ([sprintButton isKindOfClass:[NSNumber class]]) {
         self.sprintButton = sprintButton.boolValue;
+    }
+    self.labels = [NSMutableDictionary dictionary];
+    if ([json[@"labels"] isKindOfClass:NSDictionary.class]) {
+        for (NSString *key in json[@"labels"]) {
+            NSString *text = json[@"labels"][key];
+            if ([text isKindOfClass:NSString.class] && text.length > 0) self.labels[key] = text;
+        }
     }
     NSMutableDictionary *pairs = [json[@"menuButtons"] isKindOfClass:NSDictionary.class]
         ? [json[@"menuButtons"] mutableCopy] : [NSMutableDictionary dictionary];
@@ -4202,6 +4214,7 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
     json[@"sprintButton"] = @(self.sprintButton);
     json[@"buttonStyle"] = @(self.buttonStyle);
     json[@"menuButtons"] = self.menuButtons ?: @{};
+    json[@"labels"] = self.labels ?: @{};
     json[@"iconLabels"] = @(self.iconLabels);
     json[@"hidden"] = self.hiddenKeys.allObjects ?: @[];
     json[@"deletedKeys"] = self.deletedKeys.allObjects ?: @[];
@@ -4214,6 +4227,18 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
                                                    options:NSJSONWritingPrettyPrinted
                                                      error:error];
     return data && [data writeToFile:self.path options:NSDataWritingAtomic error:error];
+}
+
+- (nullable NSString *)canvasLabelForKey:(NSString *)key {
+    return key.length ? self.labels[key] : nil;
+}
+
+- (void)setCanvasLabel:(NSString *)label forKey:(NSString *)key {
+    if (key.length == 0) return;
+    NSString *text = [label stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    if (text.length == 0) [self.labels removeObjectForKey:key];
+    else self.labels[key] = [text substringToIndex:MIN(text.length, (NSUInteger)12)];
+    [self save];
 }
 
 /// Where the menu pointer's button (0 L, 1 R) sits for one controller; the
@@ -7373,25 +7398,6 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
 }
 @end
 
-/// Keypad bindings name one key, and the engine's keypad path only acts on
-/// these values (see `launcher_key` in the touch layout): a single ASCII
-/// letter or digit, the named keys below, and the three mouse buttons.
-static NSSet<NSString *> *NCLRKeypadBindingKeys(void) {
-    NSMutableSet<NSString *> *keys = [NSMutableSet setWithArray:
-        @[@"Esc", @"Tab", @"Shift", @"Ctrl", @"Space", @"F1", @"F3", @"F5",
-          @"MouseLeft", @"MouseRight", @"MouseMiddle",
-          // The system-keyboard control is the built-in `keyboard` overlay,
-          // so it needs no entry in the engine's extra-key list.
-          @"Keyboard"]];
-    for (unichar letter = 'A'; letter <= 'Z'; letter++) {
-        [keys addObject:[NSString stringWithCharacters:&letter length:1]];
-    }
-    for (unichar digit = '0'; digit <= '9'; digit++) {
-        [keys addObject:[NSString stringWithCharacters:&digit length:1]];
-    }
-    return keys;
-}
-
 /// Whether a picked key names the system-keyboard control, in any of the
 /// spellings the pickers and saved layouts use for it.
 static BOOL NCLRIsKeyboardKey(NSString *picked) {
@@ -7506,6 +7512,7 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
 @property (nonatomic, strong) NCLRMenuPairEditor *menuPairEditor;
 @property (nonatomic, strong) UIButton *menuLeftCanvasButton;
 @property (nonatomic, strong) UIButton *menuRightCanvasButton;
+@property (nonatomic, strong) UITextField *keyLabelField;
 @property (nonatomic, strong) UISegmentedControl *styleControl;
 @property (nonatomic, strong) UISwitch *leftHandedSwitch;
 @property (nonatomic, strong) UISwitch *joystickSprintSwitch;
@@ -8328,7 +8335,25 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
         row.spacing = 10;
         [inspector addObject:row];
     }
-    [inspector addObjectsFromArray:@[keyWidthRow, keySizeRow, keyVisibleRow,
+    UILabel *keyLabelTitle = [self label:@"标签" size:12.0 weight:UIFontWeightSemibold
+                                   color:NCLRColor(0.94, 0.94, 0.94, 1.0)];
+    self.keyLabelField = [[UITextField alloc] init];
+    self.keyLabelField.placeholder = @"按键上的文字（留空用键名）";
+    self.keyLabelField.textColor = UIColor.whiteColor;
+    self.keyLabelField.tintColor = NCLRAccent();
+    self.keyLabelField.font = [UIFont systemFontOfSize:13.0 weight:UIFontWeightMedium];
+    self.keyLabelField.borderStyle = UITextBorderStyleRoundedRect;
+    self.keyLabelField.enabled = NO;
+    self.keyLabelField.accessibilityLabel = @"按键标签";
+    [self.keyLabelField addTarget:self action:@selector(keyLabelChanged:)
+                 forControlEvents:UIControlEventEditingChanged];
+    UIStackView *keyLabelRow = [[UIStackView alloc] initWithArrangedSubviews:
+        @[keyLabelTitle, self.keyLabelField]];
+    keyLabelRow.axis = UILayoutConstraintAxisHorizontal;
+    keyLabelRow.spacing = 10.0;
+    keyLabelRow.alignment = UIStackViewAlignmentCenter;
+    [keyLabelRow.heightAnchor constraintGreaterThanOrEqualToConstant:36.0].active = YES;
+    [inspector addObjectsFromArray:@[keyWidthRow, keySizeRow, keyLabelRow, keyVisibleRow,
                                       self.triggerControl, swipeThroughRow, self.deleteKeyButton]];
     UIStackView *keyStack = [[UIStackView alloc] initWithArrangedSubviews:inspector];
     keyStack.axis = UILayoutConstraintAxisVertical;
@@ -8535,6 +8560,8 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
         // pause/inventory screen.
         BOOL exists = NCLRKeymap.shared.bindings[key] != nil ||
             [NCLRKeymap.shared isMenuCanvasKey:key];
+        NSString *caption = NCLRKeymap.shared.labels[key];
+        if (caption.length > 0) [button setTitle:caption forState:UIControlStateNormal];
         button.hidden = ![self showsKeyOnCanvas:key] ||
             [NCLRKeymap.shared.deletedKeys containsObject:key] || !exists;
         if (button.hidden) continue;
@@ -8582,6 +8609,15 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
     [self updateSelection];
 }
 
+- (void)keyLabelChanged:(UITextField *)sender {
+    NSString *key = self.selectedKey;
+    if (key.length == 0) return;
+    [NCLRKeymap.shared setCanvasLabel:sender.text forKey:key];
+    [self refreshPreviewButtons];
+    self.keyEditTitle.text = sender.text.length > 0 ? sender.text
+        : ([self.previewButtons[key] titleForState:UIControlStateNormal] ?: key);
+}
+
 - (void)selectKey:(NSString *)key {
     BOOL menuCanvasKey = [NCLRKeymap.shared isMenuCanvasKey:key];
     if (key && ([NCLRKeymap.shared.deletedKeys containsObject:key] ||
@@ -8608,6 +8644,9 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
     self.keyWidthValue.text = [NSString stringWithFormat:@"%.2f", width];
     self.keyWidthSlider.enabled = key.length > 0;
     self.keyVisibleSwitch.on = key.length > 0 && ![NCLRKeymap.shared isHidden:key];
+    self.keyLabelField.text = key.length ? (NCLRKeymap.shared.labels[key] ?: @"") : @"";
+    self.keyLabelField.enabled = key.length > 0 && !NCLRIsMenuKey(key) && !menuCanvasKey &&
+        ![key isEqualToString:@"move"];
     NSString *caption = key.length ? [self.previewButtons[key] titleForState:UIControlStateNormal] : nil;
     self.keyEditTitle.text = key.length > 0 ? (caption ?: @"移动摇杆") : @"选择画布上的按键";
     self.canvasStatus.text = caption ?: @"触控布局";
@@ -9126,12 +9165,12 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
     [self presentViewController:picker animated:!UIAccessibilityIsReduceMotionEnabled() completion:nil];
 }
 
-/// The shared keyboard picker, restricted to the keys the keypad's engine
-/// path acts on. Keypad bindings hold a single key, so no combination mode.
+/// The shared keyboard picker. Every key it shows is one the engine resolves
+/// (`launcher_input`), so nothing is hidden and nothing can be added that the
+/// game would ignore. Keypad bindings still hold a single key.
 - (NCLRTouchpadKeyPickerController *)keypadKeyPickerWithTitle:(NSString *)title {
     NCLRTouchpadKeyPickerController *picker = [[NCLRTouchpadKeyPickerController alloc] init];
     picker.pickerTitle = title;
-    picker.allowedKeys = NCLRKeypadBindingKeys();
     picker.allowsCombination = NO;
     picker.accentColor = NCLRAccent();
     picker.palette = NCLRLauncherPalette();
