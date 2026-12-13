@@ -152,6 +152,8 @@ touch_patches=(
     mod-api-player-capes
     # Controlled async HTTP/HTTPS requests for mods (issue #27).
     mod-api-http
+    # Data-driven first-person part animations (issue #38).
+    mod-api-first-person-animation
 )
 removed_touch_patches=()
 restore_touch_overlay() {
