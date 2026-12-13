@@ -3580,6 +3580,57 @@ static NSString *NCLRActiveTouchController(void) {
     return selected;
 }
 
+/// The Windows arrow, drawn once into Documents: the fallback for a package
+/// that still ships the 5x5 dot as NCLRMenuCursor.png.
+static NSURL *NCLRArrowCursorURL(void) {
+    static NSURL *url;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSString *path = [NCLRDocuments() stringByAppendingPathComponent:@"menu-cursor-arrow.png"];
+        if (![NSFileManager.defaultManager fileExistsAtPath:path]) {
+            UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat defaultFormat];
+            format.scale = 1.0;
+            format.opaque = NO;
+            UIGraphicsImageRenderer *renderer =
+                [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(64.0, 64.0) format:format];
+            NSData *png = [renderer PNGDataWithActions:^(UIGraphicsImageRendererContext *context) {
+                CGContextRef c = context.CGContext;
+                CGContextSetLineJoin(c, kCGLineJoinRound);
+                CGContextSetLineWidth(c, 3.0);
+                CGContextBeginPath(c);
+                CGContextMoveToPoint(c, 5.0, 3.0);
+                CGContextAddLineToPoint(c, 5.0, 48.0);
+                CGContextAddLineToPoint(c, 16.0, 37.0);
+                CGContextAddLineToPoint(c, 23.0, 56.0);
+                CGContextAddLineToPoint(c, 32.0, 52.5);
+                CGContextAddLineToPoint(c, 25.0, 33.5);
+                CGContextAddLineToPoint(c, 39.0, 33.5);
+                CGContextClosePath(c);
+                CGContextSetFillColorWithColor(c, UIColor.whiteColor.CGColor);
+                CGContextSetStrokeColorWithColor(c, UIColor.blackColor.CGColor);
+                CGContextDrawPath(c, kCGPathFillStroke);
+            }];
+            [png writeToFile:path atomically:YES];
+        }
+        url = [NSURL fileURLWithPath:path];
+    });
+    return url;
+}
+
+/// Whether a packaged cursor image is the small dot the old build shipped (5x5),
+/// rather than a real pointer: anything this small cannot be an arrow.
+static BOOL NCLRCursorImageIsDot(NSURL *url) {
+    if (!url) return YES;
+    CGImageSourceRef source = CGImageSourceCreateWithURL((__bridge CFURLRef)url, NULL);
+    if (!source) return YES;
+    NSDictionary *properties =
+        CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(source, 0, NULL));
+    CFRelease(source);
+    NSUInteger width = [properties[(__bridge NSString *)kCGImagePropertyPixelWidth] unsignedIntegerValue];
+    NSUInteger height = [properties[(__bridge NSString *)kCGImagePropertyPixelHeight] unsignedIntegerValue];
+    return width == 0 || height == 0 || (width <= 8 && height <= 8);
+}
+
 static NSURL *NCLRCustomMouseCursorURL(void) {
     return [NSURL fileURLWithPath:[NCLRDocuments() stringByAppendingPathComponent:@"mouse-cursor.png"]];
 }
@@ -5781,18 +5832,24 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
     if (input.mouseCursorStyle != NCLRMouseCursorSystem) {
         NSURL *custom = NCLRCustomMouseCursorURL();
         BOOL ownImage = input.mouseCursorStyle == NCLRMouseCursorCustom && NCLRReadMouseCursorPNG(custom);
-        NSURL *cursor = ownImage ? custom
-                                 : [NSBundle.mainBundle URLForResource:@"NCLRMenuCursor" withExtension:@"png"];
+        NSURL *bundled = [NSBundle.mainBundle URLForResource:@"NCLRMenuCursor" withExtension:@"png"];
+        if (!ownImage && NCLRCursorImageIsDot(bundled)) {
+            // The package still carries the old dot (or no cursor at all): draw
+            // the Windows arrow instead, so the pointer is a pointer.
+            bundled = NCLRArrowCursorURL();
+        }
+        NSURL *cursor = ownImage ? custom : bundled;
         if (cursor) {
             setenv("NCLR_MENU_CURSOR_PNG", cursor.fileSystemRepresentation, 1);
             if (!ownImage && UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone) {
-                // NCLRMenuCursor.png is the Windows arrow: 18 points reads as a
-                // pointer where the dot it replaced was drawn at 10.8.
+                // 18 points reads as a pointer; the dot it replaced was 10.8.
                 setenv("NCLR_MENU_CURSOR_SIZE_POINTS", "18", 1);
             }
         }
     }
     NCLRHardwareGameActive = YES;
+    // From here the game may draw its pointer: the title is a menu too.
+    horizon_ios_set_locked_mouse_cursor(1);
     [[NCLRHardwareInput shared] start];
     // The engine picks HDR10 whenever the surface's colorspaces list it, and an
     // SDR panel can still list it; on those screens the HDR10 frame presented
