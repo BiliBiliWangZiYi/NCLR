@@ -130,6 +130,8 @@ touch_patches=(
     mod-api-hidden-layers
     # A mod turns and scales a living entity's whole model for a frame (issue #42).
     mod-api-living-model-transform
+    # A map mod's batch column colours and sub-rectangle image updates (issue #40).
+    mod-api-map-support
 )
 removed_touch_patches=()
 restore_touch_overlay() {

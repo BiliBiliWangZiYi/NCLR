@@ -1,0 +1,299 @@
+diff --git a/crates/horizon-client/src/game/modding/native_world_columns.rs b/crates/horizon-client/src/game/modding/native_world_columns.rs
+index a644f08..1964e3c 100644
+--- a/crates/horizon-client/src/game/modding/native_world_columns.rs
++++ b/crates/horizon-client/src/game/modding/native_world_columns.rs
+@@ -8,6 +8,28 @@ use mod_api::TerrainColumn;
+ /// The most columns one `terrain_surface` call asks about: each is a noise sample on the server tick.
+ pub(super) const MAX_TERRAIN_COLUMNS: usize = 4096;
+ 
++/// The most blocks one `client_column_map_colors` call probes down a column.
++pub(super) const MAX_COLOR_PROBE: u8 = 64;
++
++/// The first of `probe` blocks from `start` down whose map colour id is not 0, as
++/// `(y, 0xRRGGBB)`: `color_at` is the block's `MapColor.id` at a y.
++fn column_map_color(start: i32, probe: u8, mut color_at: impl FnMut(i32) -> u8) -> Option<(i32, u32)> {
++    for offset in 0..probe {
++        let y = start - i32::from(offset);
++        let id = color_at(y);
++        if id != 0 {
++            return Some((
++                y,
++                horizon_client::blocks::MAP_COLORS
++                    .get(usize::from(id))
++                    .copied()
++                    .unwrap_or(0),
++            ));
++        }
++    }
++    None
++}
++
+ impl Game<'_> {
+     /// For a server mod: what the generator makes at each of `columns` of the level `dimension` (the one being
+     /// ticked) before its features are placed, whether or not the chunk is loaded: it reads the generator and
+@@ -72,6 +94,48 @@ impl Game<'_> {
+         }
+         Ok(self.loaded_column_heights(columns, heightmap))
+     }
++    /// For a client mod: each column's first block with a vanilla map colour, from the
++    /// blocks this client holds, and `(y, 0xRRGGBB)` for it: the top block of
++    /// `heightmap` then `probe` blocks down, or from `band` down when it is given.
++    /// `Err` says why nothing was read: no client world, more than 65,536 columns
++    /// (`MAX_COLUMNS`), or a `probe` of 0.
++    pub(super) fn client_column_map_colors(
++        &self,
++        columns: &[(i32, i32)],
++        heightmap: mod_api::Heightmap,
++        probe: u8,
++        band: Option<i32>,
++    ) -> Result<Vec<Option<(i32, u32)>>, String> {
++        if !self.remote.as_ref().is_some_and(|r| r.logged_in) {
++            return Err("no client world is open".to_string());
++        }
++        if columns.len() > MAX_COLUMNS {
++            return Err(format!(
++                "{} columns, more than {MAX_COLUMNS} a call",
++                columns.len()
++            ));
++        }
++        if probe == 0 {
++            return Err("probe must be at least one block".to_string());
++        }
++        let probe = probe.min(MAX_COLOR_PROBE);
++        let facts = self.res.facts();
++        let heights = self.loaded_column_heights(columns, heightmap);
++        let started = std::time::Instant::now();
++        let out = columns
++            .iter()
++            .zip(heights)
++            .map(|(&(x, z), height)| {
++                let height = height?;
++                let start = band.unwrap_or(height - 1);
++                column_map_color(start, probe, |y| {
++                    facts.get(self.world.block(x, y, z)).map_color
++                })
++            })
++            .collect();
++        self.native_read_logged(started, "column map colour", columns.len());
++        Ok(out)
++    }
+     /// For a server mod: each column's height by `heightmap` in the authoritative level `dimension` (the one being
+     /// ticked), none for a column not loaded. `Err` says why nothing was read: another dimension or a client of a
+     /// server, or more than 65,536 columns (`MAX_COLUMNS`).
+diff --git a/crates/horizon-client/src/game/modding/native_world_columns/tests.rs b/crates/horizon-client/src/game/modding/native_world_columns/tests.rs
+index 2e1c8cc..3c834fc 100644
+--- a/crates/horizon-client/src/game/modding/native_world_columns/tests.rs
++++ b/crates/horizon-client/src/game/modding/native_world_columns/tests.rs
+@@ -1,10 +1,31 @@
+ use super::MAX_TERRAIN_COLUMNS;
++use super::{column_map_color, MAX_COLOR_PROBE};
+ use crate::game::native_entity_refs::tests::with_game;
+ use horizon_client::streaming::ChunkGenerator;
+ use horizon_client::vanillagen::{TerrainResources, VanillaTerrain};
+ 
+ const OVERWORLD: &str = "minecraft:overworld";
+ 
++/// A column's map colour is the first coloured block from the top (or the band)
++/// down, within the probe budget.
++#[test]
++fn a_column_map_color_probes_down_to_the_first_coloured_block() {
++    let colors = [0u8, 0, 3, 0, 9];
++    let at = |y: i32| colors[usize::try_from(63 - y).unwrap()];
++    assert_eq!(
++        column_map_color(63, 5, at),
++        Some((61, horizon_client::blocks::MAP_COLORS[3]))
++    );
++    assert_eq!(column_map_color(63, 2, at), None, "the first two are air");
++    assert_eq!(column_map_color(63, 0, at), None, "no budget");
++    assert_eq!(
++        column_map_color(62, 3, at),
++        Some((61, horizon_client::blocks::MAP_COLORS[3])),
++        "the band starts lower and still probes down"
++    );
++    assert_eq!(MAX_COLOR_PROBE, 64);
++}
++
+ #[test]
+ #[ignore = "daily"]
+ fn terrain_columns_are_the_generators_own_surface_and_load_no_chunk() {
+diff --git a/crates/horizon-client/src/game/native_hooks/base.rs b/crates/horizon-client/src/game/native_hooks/base.rs
+index c4a0a56..78ce0aa 100644
+--- a/crates/horizon-client/src/game/native_hooks/base.rs
++++ b/crates/horizon-client/src/game/native_hooks/base.rs
+@@ -4514,6 +4514,55 @@ impl Game<'_> {
+         });
+         true
+     }
++    /// A sub-rectangle of the image [`Game::mod_image`] uploaded: `image_width` x
++    /// `image_height` is that image, `x, y, width, height` the rectangle in its own
++    /// pixels and `rgba` exactly its `width * height` pixels. The rest of the image
++    /// keeps what it had, so a mod scrolls or repaints part of a map-sized image
++    /// without uploading the whole texture every frame. False when the image, the
++    /// rectangle or the byte count does not fit the slot.
++    #[allow(clippy::too_many_arguments)]
++    pub(in crate::game) fn mod_image_patch(
++        &mut self,
++        image_width: u32,
++        image_height: u32,
++        x: u32,
++        y: u32,
++        width: u32,
++        height: u32,
++        rgba: &[u8],
++    ) -> bool {
++        let Some(rect) = self
++            .gui
++            .atlas
++            .sprites
++            .get(crate::hud::MOD_IMAGE_SPRITE)
++            .copied()
++        else {
++            return false;
++        };
++        if !mod_image_patch_fits(
++            image_width,
++            image_height,
++            x,
++            y,
++            width,
++            height,
++            rgba.len(),
++            rect.w,
++            rect.h,
++        ) {
++            return false;
++        }
++        let (w, h) = (self.gui.atlas.width as f32, self.gui.atlas.height as f32);
++        self.map_patches.push(horizon_client::font::Patch {
++            x: (rect.u0 * w).round() as u32 + x,
++            y: (rect.v0 * h).round() as u32 + y,
++            width,
++            height,
++            rgba: rgba.to_vec(),
++        });
++        true
++    }
+     /// Part `src` (`[x, y, w, h]` in the sprite's own pixels) of sprite
+     /// `name` (vanilla's `gui/...`, or a content mod's GUI texture
+     /// `mymod:gui/...`), drawn stretched into `dst` (`[x, y, w, h]` in GUI
+diff --git a/crates/horizon-client/src/game/native_hooks/shared.rs b/crates/horizon-client/src/game/native_hooks/shared.rs
+index 80c680c..a37ba23 100644
+--- a/crates/horizon-client/src/game/native_hooks/shared.rs
++++ b/crates/horizon-client/src/game/native_hooks/shared.rs
+@@ -3417,6 +3417,34 @@ fn mod_image_fits(width: u32, height: u32, rgba: usize, slot_width: u32, slot_he
+         && rgba == width as usize * height as usize * 4
+ }
+ 
++/// Whether a `mod_image_patch` call updates a rectangle that lies inside the
++/// `image_width` x `image_height` image a mod uploaded, with exactly its bytes.
++fn mod_image_patch_fits(
++    image_width: u32,
++    image_height: u32,
++    x: u32,
++    y: u32,
++    width: u32,
++    height: u32,
++    rgba: usize,
++    slot_width: u32,
++    slot_height: u32,
++) -> bool {
++    mod_image_fits(
++        image_width,
++        image_height,
++        (image_width as usize).saturating_mul(image_height as usize) * 4,
++        slot_width,
++        slot_height,
++    ) && width > 0
++        && height > 0
++        && x.checked_add(width)
++            .is_some_and(|right| right <= image_width)
++        && y.checked_add(height)
++            .is_some_and(|bottom| bottom <= image_height)
++        && rgba == width as usize * height as usize * 4
++}
++
+ /// Whether F3's debug screen, open when `debug`, covers `corner`
+ /// (`DebugScreenOverlay.extractRenderState`): its left and right columns
+ /// the top corners, and its charts the bottom corners `charts` (bottom left,
+@@ -4917,6 +4945,20 @@ mod tests {
+         assert!(!mod_image_fits(4, 2, 33, 1024, 1024));
+         assert!(!mod_image_fits(2048, 1, 2048 * 4, 1024, 1024));
+     }
++
++    /// A patch lies inside the image it updates and carries exactly its bytes.
++    #[test]
++    fn a_mod_image_patch_stays_inside_the_image() {
++        use super::mod_image_patch_fits;
++        assert!(mod_image_patch_fits(64, 64, 0, 0, 64, 64, 64 * 64 * 4, 1024, 1024));
++        assert!(mod_image_patch_fits(64, 64, 60, 60, 4, 4, 4 * 4 * 4, 1024, 1024));
++        assert!(!mod_image_patch_fits(64, 64, 61, 0, 4, 4, 4 * 4 * 4, 1024, 1024));
++        assert!(!mod_image_patch_fits(64, 64, 0, 61, 4, 4, 4 * 4 * 4, 1024, 1024));
++        assert!(!mod_image_patch_fits(64, 64, 0, 0, 0, 4, 0, 1024, 1024));
++        assert!(!mod_image_patch_fits(64, 64, 0, 0, 4, 4, 63, 1024, 1024));
++        assert!(!mod_image_patch_fits(2048, 64, 0, 0, 4, 4, 64, 1024, 1024));
++        assert!(!mod_image_patch_fits(u32::MAX, 2, u32::MAX - 1, 0, 4, 1, 16, 1024, 1024));
++    }
+ }
+ 
+ #[cfg(test)]
+diff --git a/crates/horizon-mod-vocab/src/host/client_render.rs b/crates/horizon-mod-vocab/src/host/client_render.rs
+index b938ce8..11bb7c3 100644
+--- a/crates/horizon-mod-vocab/src/host/client_render.rs
++++ b/crates/horizon-mod-vocab/src/host/client_render.rs
+@@ -56,6 +56,25 @@ pub trait ClientRenderClientHost {
+     #[access(WorldOnly)]
+     fn mod_image(&mut self, width: u32, height: u32, rgba: &[u8]) -> bool;
+     /// Side: client.
++    /// Updates a rectangle of the image [`mod_image`](Self::mod_image) uploaded instead of
++    /// replacing it whole: `image_width` x `image_height` is that image, `x`, `y`, `width`
++    /// and `height` the rectangle in its own pixels and `rgba` exactly its
++    /// `width * height` pixels. The rest of the image keeps what it had, so a map can
++    /// scroll or repaint only the rows that entered the view: one texture patch of the
++    /// rectangle, not a whole 4 MiB upload. False when the image, the rectangle or the
++    /// byte count does not fit the slot (`MOD_IMAGE_SIZE` per side).
++    #[access(WorldOnly)]
++    fn mod_image_patch(
++        &mut self,
++        image_width: u32,
++        image_height: u32,
++        x: u32,
++        y: u32,
++        width: u32,
++        height: u32,
++        rgba: &[u8],
++    ) -> bool;
++    /// Side: client.
+     /// For a client mod drawing a block's faces itself (a copycat drawing its material's, from
+     /// `block_sprites`): the 0xRRGGBB colour a face of `state` with tint index `tint_index`
+     /// (`FaceSprite::tint_index`) is multiplied by at `pos`, as the chunk mesher tints it there
+diff --git a/crates/horizon-mod-vocab/src/host/client_view.rs b/crates/horizon-mod-vocab/src/host/client_view.rs
+index f8497d0..4d0c27f 100644
+--- a/crates/horizon-mod-vocab/src/host/client_view.rs
++++ b/crates/horizon-mod-vocab/src/host/client_view.rs
+@@ -101,6 +101,26 @@ pub trait ClientViewClientHost {
+         heightmap: Heightmap,
+     ) -> Result<Vec<Option<i32>>, String>;
+     /// Side: client.
++    /// Each column's first block with a vanilla map colour, read from the blocks this
++    /// client holds: from the top block of `heightmap` (one below the height
++    /// [`client_surface_heights`](Self::client_surface_heights) answers), then up to
++    /// `probe` blocks down; with `band`, from that y down instead (the nether's cave
++    /// band, whose roof is bedrock). Answers `(y, 0xRRGGBB)` per column, the colour of
++    /// `MapColor.col` for the block found, and `None` for a column whose chunk this
++    /// client does not hold or whose probed blocks are all uncoloured. One call for
++    /// many columns saves the per-block boundary crossing a map mod would otherwise
++    /// pay. `Err`, reading nothing, for no client world (the title screen), more than
++    /// 65,536 columns (`MAX_COLUMNS`), or a `probe` of 0; at most 64 blocks are probed
++    /// per column.
++    #[access(WorldOnly)]
++    fn client_column_map_colors(
++        &self,
++        columns: &[(i32, i32)],
++        heightmap: Heightmap,
++        probe: u8,
++        band: Option<i32>,
++    ) -> Result<Vec<Option<(i32, u32)>>, String>;
++    /// Side: client.
+     /// Points the view at `entity` (`Minecraft.setCameraEntity`), as a server's camera packet
+     /// does; the local player's own ref puts it back. True when the view now follows it; false,
+     /// with nothing changed, for a stale ref, an entity this window is not shown, or one the
