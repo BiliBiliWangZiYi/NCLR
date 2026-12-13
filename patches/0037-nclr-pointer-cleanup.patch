@@ -1,36 +1,33 @@
 diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
-index b2f239c..23de544 100644
+index 20ed6aa..05470f3 100644
 --- a/crates/horizon-client/src/game.rs
 +++ b/crates/horizon-client/src/game.rs
-@@ -4914,11 +4914,7 @@ impl Game<'_> {
+@@ -4914,9 +4914,7 @@ impl Game<'_> {
              self.touch.draw_keyboard_overlay(&mut batch, &self.gui.atlas, bounds);
          }
          #[cfg(target_os = "ios")]
--        if (crate::entry::ios_locked_mouse_cursor()
--            || self.ios_menu_pointer_enabled()
--            || crate::entry::ios_virtual_mouse_mode())
+-        if (crate::entry::ios_locked_mouse_cursor() || self.ios_menu_pointer_enabled())
 -            && (!self.captured || self.gui_takes_touch() || self.server_packs.prompt.is_some())
 -        {
 +        if self.ios_menu_pointer_enabled() {
              let pixels_per_point = self.window.as_ref().map_or(1.0, |w| w.scale_factor()) as f32;
              batch.draw_menu_cursor(
                  &self.gui.atlas,
-@@ -4930,9 +4926,13 @@ impl Game<'_> {
+@@ -4928,9 +4926,12 @@ impl Game<'_> {
      }
      #[cfg(target_os = "ios")]
      fn ios_menu_pointer_enabled(&self) -> bool {
 +        // The title screen owns the window like a menu does; a world the player
-+        // is looking at does not (a finger there turns the view instead).
++        // is looking at does not. A real mouse draws the system pointer itself.
          crate::entry::ios_virtual_mouse_mode()
 -            && self.gui_takes_touch()
 +            && (self.gui_takes_touch() || self.title.is_some())
              && !crate::entry::ios_touch_hub_open()
-+            // A real mouse draws the system pointer itself.
 +            && !crate::entry::ios_hardware_mouse()
              && self.focused
      }
  
-@@ -5647,13 +5647,6 @@ impl Game<'_> {
+@@ -5645,13 +5646,6 @@ impl Game<'_> {
                      self.touch.draw_menu(&mut batch, &self.gui.atlas, menu_screen);
                  }
              }
