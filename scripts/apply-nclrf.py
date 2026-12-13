@@ -138,6 +138,10 @@ apply(root / "patches/0038-nclr-pair-skin.patch")
 # caption instead of the key's name.
 apply(root / "patches/0039-nclr-keypad-keys-labels.patch")
 
+# A launcher keypad button may press a combination: the keys go down in order
+# and up in reverse (touch.rs), and the launcher stores them beside the binding.
+apply(root / "patches/0040-nclr-keypad-multi-key.patch")
+
 # A package with no pointer image, or one that fails to load, still gets a
 # pointer: the arrow is drawn from primitives then.
 apply(root / "patches/0037-nclr-cursor-arrow-fallback.patch")

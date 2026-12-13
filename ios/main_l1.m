@@ -3764,6 +3764,9 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
 @property (nonatomic, assign) BOOL sprintButton;
 @property (nonatomic, assign) NSInteger buttonStyle;
 @property (nonatomic, assign) BOOL iconLabels;
+/// Keypad buttons that press a combination (`combinations` in keymap.json):
+/// key id -> the key names, in the order they go down.
+@property (nonatomic, strong) NSMutableDictionary<NSString *, NSArray<NSString *> *> *combinations;
 /// The player's own captions for keypad buttons, by key id (`labels` in
 /// keymap.json): a button reads what they typed instead of the key name.
 @property (nonatomic, strong) NSMutableDictionary<NSString *, NSString *> *labels;
@@ -3788,6 +3791,7 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
 /// view when the finger starts on the joystick or a button.
 - (BOOL)touchesControlAtPoint:(CGPoint)point inSize:(CGSize)size;
 - (BOOL)isMenuCanvasKey:(NSString *)key;
+- (void)setCombination:(nullable NSArray<NSString *> *)keys forKey:(NSString *)key;
 - (nullable NSString *)canvasLabelForKey:(NSString *)key;
 - (void)setCanvasLabel:(NSString *)label forKey:(NSString *)key;
 - (CGPoint)menuButtonCentre:(NSInteger)index controller:(NSString *)controller;
@@ -3923,6 +3927,18 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
     NSNumber *sprintButton = json[@"sprintButton"];
     if ([sprintButton isKindOfClass:[NSNumber class]]) {
         self.sprintButton = sprintButton.boolValue;
+    }
+    self.combinations = [NSMutableDictionary dictionary];
+    if ([json[@"combinations"] isKindOfClass:NSDictionary.class]) {
+        for (NSString *key in json[@"combinations"]) {
+            NSArray *names = json[@"combinations"][key];
+            if (![names isKindOfClass:NSArray.class] || names.count == 0) continue;
+            NSMutableArray *clean = [NSMutableArray array];
+            for (id name in names) {
+                if ([name isKindOfClass:NSString.class] && [name length] > 0) [clean addObject:name];
+            }
+            if (clean.count) self.combinations[key] = clean;
+        }
     }
     self.labels = [NSMutableDictionary dictionary];
     if ([json[@"labels"] isKindOfClass:NSDictionary.class]) {
@@ -4215,6 +4231,7 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
     json[@"buttonStyle"] = @(self.buttonStyle);
     json[@"menuButtons"] = self.menuButtons ?: @{};
     json[@"labels"] = self.labels ?: @{};
+    json[@"combinations"] = self.combinations ?: @{};
     json[@"iconLabels"] = @(self.iconLabels);
     json[@"hidden"] = self.hiddenKeys.allObjects ?: @[];
     json[@"deletedKeys"] = self.deletedKeys.allObjects ?: @[];
@@ -4227,6 +4244,13 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
                                                    options:NSJSONWritingPrettyPrinted
                                                      error:error];
     return data && [data writeToFile:self.path options:NSDataWritingAtomic error:error];
+}
+
+- (void)setCombination:(nullable NSArray<NSString *> *)keys forKey:(NSString *)key {
+    if (key.length == 0) return;
+    if (keys.count == 0) [self.combinations removeObjectForKey:key];
+    else self.combinations[key] = [keys subarrayWithRange:NSMakeRange(0, MIN(keys.count, (NSUInteger)4))];
+    [self save];
 }
 
 - (nullable NSString *)canvasLabelForKey:(NSString *)key {
@@ -8540,6 +8564,10 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
     position[sender == self.keyXSlider ? @"x" : @"y"] = @(sender.value);
     NCLRKeymap.shared.positions[self.selectedKey] = position;
     if (before) {
+        if (combination && keys.count > 1 && !keyboard) {
+            [NCLRKeymap.shared setCombination:keys forKey:selected];
+            [NCLRKeymap.shared setCanvasLabel:label forKey:selected];
+        }
         [self pushUndo:before];
         [NCLRKeymap.shared save];
     }
@@ -9149,6 +9177,11 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
         BOOL keyboard = NCLRIsKeyboardKey(picked);
         NSString *keyId = keyboard ? @"keyboard" : picked;
         NSString *label = keyboard ? @"系统键盘" : picked;
+        if (combination && keys.count > 1 && !keyboard) {
+            // A combination keeps its first key as the binding (that is what the
+            // engine's key table is asked about) and stores the rest beside it.
+            label = [keys componentsJoinedByString:@"+"];
+        }
         NSDictionary *before = [self keyLayoutSnapshot];
         NSInteger screen = self.layoutScreenControl.selectedSegmentIndex;
         NSString *selected = keyId;
@@ -9171,7 +9204,7 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
 - (NCLRTouchpadKeyPickerController *)keypadKeyPickerWithTitle:(NSString *)title {
     NCLRTouchpadKeyPickerController *picker = [[NCLRTouchpadKeyPickerController alloc] init];
     picker.pickerTitle = title;
-    picker.allowsCombination = NO;
+    picker.allowsCombination = YES;
     picker.accentColor = NCLRAccent();
     picker.palette = NCLRLauncherPalette();
     picker.modalPresentationStyle = UIModalPresentationFullScreen;
