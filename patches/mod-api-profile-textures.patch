@@ -1,0 +1,224 @@
+diff --git a/crates/horizon-mod-vocab/src/entity/types.rs b/crates/horizon-mod-vocab/src/entity/types.rs
+index d9fe11d..7d103b1 100644
+--- a/crates/horizon-mod-vocab/src/entity/types.rs
++++ b/crates/horizon-mod-vocab/src/entity/types.rs
+@@ -1189,6 +1189,175 @@ impl ProfileProperty {
+     }
+ }
+ 
++/// A player's skin, cape and elytra, as the signed `textures` profile property names
++/// them. [`GameProfile::textures`] builds it; the raw property, signature included,
++/// stays on the profile.
++#[derive(Clone, Debug, PartialEq, Eq)]
++#[non_exhaustive]
++#[derive(horizon_mod_api_macros::Wire)]
++pub struct PlayerTextures {
++    /// The skin, when the profile has one.
++    pub skin: Option<PlayerTexture>,
++    /// The cape, when the profile has one.
++    pub cape: Option<PlayerTexture>,
++    /// The elytra texture, when the profile has one.
++    pub elytra: Option<PlayerTexture>,
++    /// The skin model the profile asked for.
++    pub model: SkinModel,
++    /// Whether the session server signed the `textures` property.
++    pub signed: bool,
++}
++
++/// One texture of [`PlayerTextures`]: its download URL and the hash at the end of
++/// that URL (what the texture CDN stores it under).
++#[derive(Clone, Debug, PartialEq, Eq)]
++#[non_exhaustive]
++#[derive(horizon_mod_api_macros::Wire)]
++pub struct PlayerTexture {
++    /// The texture's download URL, as the `textures` property names it.
++    pub url: String,
++    /// The texture hash: the last path segment of `url`.
++    pub hash: String,
++}
++
++/// A player's skin model (`textures.SKIN.metadata.model`).
++#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
++#[non_exhaustive]
++#[derive(horizon_mod_api_macros::Wire)]
++pub enum SkinModel {
++    /// The wide-armed model.
++    #[default]
++    Classic,
++    /// The narrow-armed ("Alex") model.
++    Slim,
++}
++
++impl GameProfile {
++    /// The skin, cape and elytra its `textures` property names, and whether the session
++    /// server signed that property. None for an offline profile (no properties), a
++    /// property that is not base64 JSON, or one with no `textures` object.
++    pub fn textures(&self) -> Option<PlayerTextures> {
++        let property = self
++            .properties
++            .iter()
++            .find(|property| property.name == "textures")?;
++        let json = decode_base64(&property.value)?;
++        let value: serde_json::Value = serde_json::from_slice(&json).ok()?;
++        let textures = value.get("textures")?.as_object()?;
++        let texture = |key: &str| -> Option<PlayerTexture> {
++            let url = textures.get(key)?.get("url")?.as_str()?;
++            let hash = url.rsplit('/').next().filter(|hash| !hash.is_empty())?;
++            Some(PlayerTexture {
++                url: url.to_owned(),
++                hash: hash.to_owned(),
++            })
++        };
++        let model = match textures
++            .get("SKIN")
++            .and_then(|skin| skin.get("metadata"))
++            .and_then(|metadata| metadata.get("model"))
++            .and_then(|model| model.as_str())
++        {
++            Some("slim") => SkinModel::Slim,
++            _ => SkinModel::Classic,
++        };
++        Some(PlayerTextures {
++            skin: texture("SKIN"),
++            cape: texture("CAPE"),
++            elytra: texture("ELYTRA"),
++            model,
++            signed: property
++                .signature
++                .as_deref()
++                .is_some_and(|signature| !signature.is_empty()),
++        })
++    }
++}
++
++/// Standard base64 (with `=` padding), whitespace ignored; None for any other byte.
++fn decode_base64(text: &str) -> Option<Vec<u8>> {
++    let mut out = Vec::with_capacity(text.len() / 4 * 3);
++    let mut buffer = 0u32;
++    let mut bits = 0u32;
++    for byte in text.bytes() {
++        let value = match byte {
++            b'A'..=b'Z' => byte - b'A',
++            b'a'..=b'z' => byte - b'a' + 26,
++            b'0'..=b'9' => byte - b'0' + 52,
++            b'+' => 62,
++            b'/' => 63,
++            b'=' => break,
++            b' ' | b'\n' | b'\r' | b'\t' => continue,
++            _ => return None,
++        };
++        buffer = (buffer << 6) | u32::from(value);
++        bits += 6;
++        if bits >= 8 {
++            bits -= 8;
++            out.push((buffer >> bits) as u8);
++            buffer &= (1 << bits) - 1;
++        }
++    }
++    Some(out)
++}
++
++#[cfg(test)]
++mod player_texture_tests {
++    use super::*;
++
++    const TEXTURES: &str = "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYWJjIiwibWV0YWRhdGEiOnsibW9kZWwiOiJzbGltIn19LCJDQVBFIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvZGVmIn19fQ==";
++
++    fn profile(value: &str, signature: Option<&str>) -> GameProfile {
++        GameProfile::new(
++            1,
++            "Alex".into(),
++            vec![ProfileProperty::new(
++                "textures".into(),
++                value.into(),
++                signature.map(str::to_owned),
++            )],
++        )
++    }
++
++    #[test]
++    fn a_signed_textures_property_yields_skin_cape_and_model() {
++        let textures = profile(TEXTURES, Some("signature"))
++            .textures()
++            .expect("a textures property");
++        assert_eq!(
++            textures.skin.as_ref().map(|skin| skin.hash.as_str()),
++            Some("abc")
++        );
++        assert_eq!(
++            textures.cape.as_ref().map(|cape| cape.hash.as_str()),
++            Some("def")
++        );
++        assert!(textures.elytra.is_none());
++        assert_eq!(textures.model, SkinModel::Slim);
++        assert!(textures.signed);
++    }
++
++    #[test]
++    fn offline_or_malformed_profiles_have_no_textures() {
++        assert!(
++            GameProfile::new(1, "Steve".into(), Vec::new())
++                .textures()
++                .is_none()
++        );
++        assert!(profile("not base64!", None).textures().is_none());
++        assert!(profile("dGV4dHVyZXM=", None).textures().is_none());
++        let unsigned = profile(TEXTURES, None).textures().expect("textures");
++        assert!(!unsigned.signed);
++    }
++
++    #[test]
++    fn the_decoder_takes_padding_and_whitespace() {
++        assert_eq!(decode_base64("aGk=").as_deref(), Some(&b"hi"[..]));
++        assert_eq!(decode_base64("aG k=").as_deref(), Some(&b"hi"[..]));
++        assert_eq!(decode_base64("aGk*"), None);
++    }
++}
++
+ /// Why [`PlayerRef::open_mod_menu`] opened nothing.
+ #[derive(Clone, Debug, PartialEq, Eq)]
+ #[non_exhaustive]
+diff --git a/docs/modding/examples/src/player_textures.rs b/docs/modding/examples/src/player_textures.rs
+new file mode 100644
+index 0000000..0717a84
+--- /dev/null
++++ b/docs/modding/examples/src/player_textures.rs
+@@ -0,0 +1,11 @@
++//! Reading a player's skin, cape and elytra from their game profile (issue #27).
++// ANCHOR: textures
++use mod_api::{GameProfile, PlayerTextures};
++
++/// The skin, cape and elytra URLs a profile's signed `textures` property names,
++/// its skin model, and whether the session server signed the property. None for
++/// an offline profile or a malformed property.
++pub fn textures(profile: &GameProfile) -> Option<PlayerTextures> {
++    profile.textures()
++}
++// ANCHOR_END
+diff --git a/docs/modding/src/how-to/client/player-skins.md b/docs/modding/src/how-to/client/player-skins.md
+new file mode 100644
+index 0000000..7bb363c
+--- /dev/null
++++ b/docs/modding/src/how-to/client/player-skins.md
+@@ -0,0 +1,21 @@
++# Player skins and capes
++
++A player's skin, cape and elytra are named by the signed `textures` property of their
++game profile (authlib's `GameProfile`). A profile has its UUID, name and the properties
++the session server sent at login; `GameProfile::textures()` decodes the `textures`
++property once and answers the parts:
++
++- `skin`, `cape` and `elytra`: `PlayerTexture { url, hash }` each, `None` when the
++  profile has none. `hash` is the last path segment of the texture URL, which is what
++  the texture CDN keys it by.
++- `model`: `SkinModel::Classic` or `SkinModel::Slim`, from `textures.SKIN.metadata.model`.
++- `signed`: whether the `textures` property carried a session-server signature. The
++  raw property (value and signature) stays on `GameProfile.properties` for a mod that
++  verifies it itself.
++
++{{#include ../../../examples/src/player_textures.rs:textures}}
++
++`GameProfile::textures()` answers `None` for an offline-mode profile (no properties), a
++property that is not base64 JSON, and one with no `textures` object. It reads no files
++and makes no network request: a mod that fetches the URL itself keeps the signature for
++its own verification.
