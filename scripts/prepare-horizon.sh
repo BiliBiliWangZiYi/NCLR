@@ -134,6 +134,8 @@ touch_patches=(
     mod-api-map-support
     # A wasm hook over its epoch budget loses the call, not the group (issue #40).
     wasm-budget-recovery
+    # Client block reads and block-model ids for projection mods (issue #41).
+    mod-api-block-projection
 )
 removed_touch_patches=()
 restore_touch_overlay() {

@@ -1,0 +1,168 @@
+diff --git a/crates/horizon-client/src/game/modding/native_block_sprites.rs b/crates/horizon-client/src/game/modding/native_block_sprites.rs
+index 3dce777..fa7fac2 100644
+--- a/crates/horizon-client/src/game/modding/native_block_sprites.rs
++++ b/crates/horizon-client/src/game/modding/native_block_sprites.rs
+@@ -26,6 +26,24 @@ impl Game<'_> {
+             })
+             .collect()
+     }
++    /// For a client mod drawing vanilla block models in its own world pass: the model ids the
++    /// state's blockstate selects, in resource order, resolved through
++    /// `render_assets().model(&id)` and drawn with `WorldDrawContext::draw_model_instances`.
++    /// Empty for a block the game does not know or a model that was not baked.
++    pub(super) fn block_models(
++        &self,
++        state: horizon_world::registry::BlockStateId,
++    ) -> Vec<Identifier> {
++        self.pack
++            .context
++            .render
++            .model_catalog
++            .collect(state, horizon_core::position::BlockPos::new(0, 0, 0))
++            .unwrap_or_default()
++            .into_iter()
++            .filter_map(|(variant, _)| Identifier::parse(&variant.model).ok())
++            .collect()
++    }
+     /// For a client mod: each texture's sprite by name (`minecraft:block/stone`, `block/stone`), none for one no
+     /// model uses. API 380.
+     pub(super) fn texture_sprites(&self, textures: &[&str]) -> Vec<Option<SpriteRef>> {
+diff --git a/crates/horizon-client/src/game/modding/native_block_states.rs b/crates/horizon-client/src/game/modding/native_block_states.rs
+index e90a8cd..3fc4176 100644
+--- a/crates/horizon-client/src/game/modding/native_block_states.rs
++++ b/crates/horizon-client/src/game/modding/native_block_states.rs
+@@ -218,6 +218,13 @@ impl Game<'_> {
+     pub(super) fn block_state_default(&self, block: BlockKey) -> Option<BlockStateId> {
+         super::api_values::default_state(block)
+     }
++    /// The state with numeric id `id`; none for an id the registry does not hold. The
++    /// host forwarder turns it into a mod's `BlockState`.
++    pub(super) fn block_state_from_id(&self, id: u32) -> Option<BlockStateId> {
++        let state = BlockStateId(id);
++        self.pack.assets.registry.state(state)?;
++        Some(state)
++    }
+     /// `BlockState.canBeReplaced()`: whether placing a block where this state stands
+     /// replaces it (air, grass, water, snow layers). None for an unknown state.
+     pub(super) fn block_state_replaceable(&self, state: BlockStateId) -> Option<bool> {
+diff --git a/crates/horizon-client/src/game/modding/native_world_columns.rs b/crates/horizon-client/src/game/modding/native_world_columns.rs
+index 1964e3c..3b60c0d 100644
+--- a/crates/horizon-client/src/game/modding/native_world_columns.rs
++++ b/crates/horizon-client/src/game/modding/native_world_columns.rs
+@@ -136,6 +136,25 @@ impl Game<'_> {
+         self.native_read_logged(started, "column map colour", columns.len());
+         Ok(out)
+     }
++    /// For a client mod: the block state id at each of `positions` this window's chunks
++    /// hold, `None` where the chunk is not loaded. `None` for all of them, reading nothing,
++    /// with no client world or more than 65,536 positions (`MAX_COLUMNS`).
++    pub(super) fn client_block_states(&self, positions: &[[i32; 3]]) -> Option<Vec<Option<u32>>> {
++        if !self.remote.as_ref().is_some_and(|r| r.logged_in) || positions.len() > MAX_COLUMNS {
++            return None;
++        }
++        let started = std::time::Instant::now();
++        let mut out = Vec::with_capacity(positions.len());
++        for &[x, y, z] in positions {
++            if !self.world.chunks.contains_key(&(x >> 4, z >> 4)) {
++                out.push(None);
++                continue;
++            }
++            out.push(Some(self.world.block(x, y, z).0));
++        }
++        self.native_read_logged(started, "block state read", positions.len());
++        Some(out)
++    }
+     /// For a server mod: each column's height by `heightmap` in the authoritative level `dimension` (the one being
+     /// ticked), none for a column not loaded. `Err` says why nothing was read: another dimension or a client of a
+     /// server, or more than 65,536 columns (`MAX_COLUMNS`).
+diff --git a/crates/horizon-mod-vocab/src/host/block_states.rs b/crates/horizon-mod-vocab/src/host/block_states.rs
+index 94dee57..ee1753a 100644
+--- a/crates/horizon-mod-vocab/src/host/block_states.rs
++++ b/crates/horizon-mod-vocab/src/host/block_states.rs
+@@ -38,6 +38,13 @@ pub trait BlockStatesHost {
+     #[access(Metadata)]
+     fn block_state_default(&self, block: BlockKey) -> Option<BlockState>;
+     /// Side: both.
++    /// The state with numeric id `id`, as a `BlockState`; none for an id the
++    /// registry does not hold. Turn the ids a batch read answers
++    /// ([`client_block_states`](crate::ClientHost::client_block_states)) into states
++    /// with this, once per id, rather than per block.
++    #[access(Metadata)]
++    fn block_state_from_id(&self, id: u32) -> Option<BlockState>;
++    /// Side: both.
+     /// `Item.getCraftingRemainder`: Horizon currently stores the remainder's
+     /// item id, so the result is a single plain stack.
+     #[access(Metadata)]
+diff --git a/crates/horizon-mod-vocab/src/host/client_render.rs b/crates/horizon-mod-vocab/src/host/client_render.rs
+index 11bb7c3..37e762b 100644
+--- a/crates/horizon-mod-vocab/src/host/client_render.rs
++++ b/crates/horizon-mod-vocab/src/host/client_render.rs
+@@ -103,6 +103,17 @@ pub trait ClientRenderClientHost {
+     fn texture_sprites(&self, textures: &[&str]) -> Vec<Option<SpriteRef>>;
+     /// Side: client.
+     /// Published asset/data read: available in Setup, Reloading and World.
++    /// For a client mod drawing vanilla block models in its own world pass: the model ids
++    /// the state's blockstate selects, in resource order (a multipart block has one per
++    /// matching part, a weighted variant its first pick; the position's random variant is
++    /// [0, 0, 0]'s). Resolve each through `render_assets().model(&id)` when the models are
++    /// baked and draw it with `WorldDrawContext::draw_model_instances`, one instance per
++    /// block position. Empty for a block the game does not know or a state whose model was
++    /// not baked. API 380.
++    #[access(PublishedResources)]
++    fn block_models(&self, state: BlockState) -> Vec<Identifier>;
++    /// Side: client.
++    /// Published asset/data read: available in Setup, Reloading and World.
+     /// For a client mod: where GUI sprite `sprite` lies in the GUI atlas and its size, none for one the atlas lacks
+     /// (a server's metrics-only atlas lacks them all). The atlas names vanilla's sprites by path alone
+     /// (`gui/sprites/container/slot`) and a mod's with its namespace (`mymod:gui/panel`).
+diff --git a/crates/horizon-mod-vocab/src/host/client_view.rs b/crates/horizon-mod-vocab/src/host/client_view.rs
+index 4d0c27f..a40dfa5 100644
+--- a/crates/horizon-mod-vocab/src/host/client_view.rs
++++ b/crates/horizon-mod-vocab/src/host/client_view.rs
+@@ -121,6 +121,17 @@ pub trait ClientViewClientHost {
+         band: Option<i32>,
+     ) -> Result<Vec<Option<(i32, u32)>>, String>;
+     /// Side: client.
++    /// The block state id at each of `positions` in the world this window shows, from the
++    /// chunks the server has sent: one id each, `None` for a position whose chunk this
++    /// client does not hold. Turn ids into a `BlockState` with
++    /// [`block_state_from_id`](crate::ClientHost::block_state_from_id) (ids repeat across a
++    /// projection, so convert each once). A batch read for projection and map mods, one
++    /// boundary crossing instead of one per position. `None` for all of them, reading
++    /// nothing, for no client world (the title screen) or more than 65,536 positions
++    /// (`MAX_COLUMNS`).
++    #[access(WorldOnly)]
++    fn client_block_states(&self, positions: &[[i32; 3]]) -> Option<Vec<Option<u32>>>;
++    /// Side: client.
+     /// Points the view at `entity` (`Minecraft.setCameraEntity`), as a server's camera packet
+     /// does; the local player's own ref puts it back. True when the view now follows it; false,
+     /// with nothing changed, for a stale ref, an entity this window is not shown, or one the
+diff --git a/docs/modding/src/how-to/client/model-drawing.md b/docs/modding/src/how-to/client/model-drawing.md
+index 3696d58..f06f608 100644
+--- a/docs/modding/src/how-to/client/model-drawing.md
++++ b/docs/modding/src/how-to/client/model-drawing.md
+@@ -233,3 +233,24 @@ Multiply tinted faces by `block_tint_color(state, face.tint_index, pos)` at thei
+ position. Untinted faces return `None`. Water faces use tint index 0 and the world's
+ water colour, including resource-pack water colormaps; other water indices return
+ `None`. This differs from `fluid_box`, whose colour comes from its fluid stack.
++
++## Vanilla block models in a world pass
++
++A projection or hologram draws vanilla blocks without remeshing a chunk section:
++
++1. `ClientHost::client_block_states(&positions)` answers one state id per position from the
++   chunks the client holds, `None` for a position whose chunk is not loaded.
++2. `ClientHost::block_state_from_id(id)` turns each distinct id into a `BlockState` once.
++3. `ClientHost::block_models(state)` answers the model ids the state's blockstate selects
++   (a multipart block: one per part). Resolve each with `RenderAssets::model(&id)` when the
++   models are baked, and resolve them again in `model_baking_completed`, when a resource
++   reload invalidates the old refs.
++4. In `submit_custom_geometry` (or a `RenderLevelStage` hook), submit one `ModelInstance`
++   per block with `draw_model_instances`: the world `origin`, `IDENTITY_TRANSFORM`, a tint
++   and `LightCoords`. The batch shares the view's instance budget (`usage()`), tests depth
++   like the terrain, and draws nothing into the world: no block is placed and no packet is
++   sent.
++
++`block_models` answers the first pick of a weighted variant and seeds random variants with
++position `[0, 0, 0]`; a mod that needs the exact per-position variety reads
++`block_sprites` instead.
