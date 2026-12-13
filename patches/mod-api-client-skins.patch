@@ -1,0 +1,162 @@
+diff --git a/crates/horizon-client/src/game/modding/native_client_skins.rs b/crates/horizon-client/src/game/modding/native_client_skins.rs
+new file mode 100644
+index 0000000..e6fbaeb
+--- /dev/null
++++ b/crates/horizon-client/src/game/modding/native_client_skins.rs
+@@ -0,0 +1,71 @@
++//! Client-side player skins: the textures the player list unpacked for a profile, as
++//! the mod API names them (issue #27).
++
++use super::Game;
++use horizon_client::skins;
++use mod_api::{PlayerTexture, PlayerTextures, SkinModel};
++
++impl Game<'_> {
++    /// For a client mod: the skin, cape and elytra the player list carries for `uuid`,
++    /// or none before the profile is listed or when its textures were invalid.
++    pub(super) fn client_player_skin(&self, uuid: u128) -> Option<PlayerTextures> {
++        let textures = self.remote.as_ref()?.skin_textures_of(uuid)?;
++        Some(api_textures(textures))
++    }
++}
++
++/// The game's unpacked textures as the API's, with each URL's hash.
++fn api_textures(textures: &skins::Textures) -> PlayerTextures {
++    let texture = |url: &Option<String>| {
++        let url = url.as_ref()?;
++        let hash = url.rsplit('/').next().filter(|hash| !hash.is_empty())?;
++        Some(PlayerTexture::new(url.clone(), hash.to_owned()))
++    };
++    let mut out = PlayerTextures::default();
++    out.skin = texture(&textures.skin);
++    out.cape = texture(&textures.cape);
++    out.elytra = texture(&textures.elytra);
++    out.model = if textures.slim {
++        SkinModel::Slim
++    } else {
++        SkinModel::Classic
++    };
++    out.signed = textures.signed;
++    out
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn a_listed_profile_yields_skin_cape_and_hashes() {
++        let textures = skins::Textures {
++            skin: Some("http://textures.minecraft.net/texture/abc".into()),
++            slim: true,
++            cape: Some("http://textures.minecraft.net/texture/def".into()),
++            elytra: None,
++            signed: true,
++        };
++        let api = api_textures(&textures);
++        assert_eq!(
++            api.skin.as_ref().map(|skin| skin.hash.as_str()),
++            Some("abc")
++        );
++        assert_eq!(
++            api.cape.as_ref().map(|cape| cape.hash.as_str()),
++            Some("def")
++        );
++        assert!(api.elytra.is_none());
++        assert_eq!(api.model, SkinModel::Slim);
++        assert!(api.signed);
++    }
++
++    #[test]
++    fn empty_or_default_textures_stay_none() {
++        let api = api_textures(&skins::Textures::default());
++        assert!(api.skin.is_none() && api.cape.is_none() && api.elytra.is_none());
++        assert_eq!(api.model, SkinModel::Classic);
++        assert!(!api.signed);
++    }
++}
+diff --git a/crates/horizon-client/src/game/network/remote/mod.rs b/crates/horizon-client/src/game/network/remote/mod.rs
+index c03eba9..cb481e7 100644
+--- a/crates/horizon-client/src/game/network/remote/mod.rs
++++ b/crates/horizon-client/src/game/network/remote/mod.rs
+@@ -10491,6 +10491,16 @@ impl ClientMenu {
+ }
+ 
+ impl Remote {
++    /// The unpacked `textures` property the player list holds for `uuid`, once its
++    /// entry arrived. None for a profile the client has not seen, or whose textures
++    /// were invalid.
++    pub(in crate::game) fn skin_textures_of(
++        &self,
++        uuid: u128,
++    ) -> Option<&horizon_client::skins::Textures> {
++        self.skin_textures.get(&uuid)
++    }
++
+     pub(super) fn set_menu_title(&mut self, title: Option<horizon_client::text::Text>) {
+         self.menu_title_snapshot = title.try_into_api().ok().flatten().map(Arc::new);
+         self.menu_title = title;
+diff --git a/crates/horizon-mod-vocab/src/entity/types.rs b/crates/horizon-mod-vocab/src/entity/types.rs
+index 7d103b1..521916b 100644
+--- a/crates/horizon-mod-vocab/src/entity/types.rs
++++ b/crates/horizon-mod-vocab/src/entity/types.rs
+@@ -1192,7 +1192,7 @@ impl ProfileProperty {
+ /// A player's skin, cape and elytra, as the signed `textures` profile property names
+ /// them. [`GameProfile::textures`] builds it; the raw property, signature included,
+ /// stays on the profile.
+-#[derive(Clone, Debug, PartialEq, Eq)]
++#[derive(Clone, Debug, Default, PartialEq, Eq)]
+ #[non_exhaustive]
+ #[derive(horizon_mod_api_macros::Wire)]
+ pub struct PlayerTextures {
+@@ -1220,6 +1220,13 @@ pub struct PlayerTexture {
+     pub hash: String,
+ }
+ 
++impl PlayerTexture {
++    /// A texture from its URL and hash.
++    pub fn new(url: String, hash: String) -> Self {
++        Self { url, hash }
++    }
++}
++
+ /// A player's skin model (`textures.SKIN.metadata.model`).
+ #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+ #[non_exhaustive]
+diff --git a/crates/horizon-mod-vocab/src/host/client_view.rs b/crates/horizon-mod-vocab/src/host/client_view.rs
+index b3cc30e..1f8646b 100644
+--- a/crates/horizon-mod-vocab/src/host/client_view.rs
++++ b/crates/horizon-mod-vocab/src/host/client_view.rs
+@@ -140,6 +140,15 @@ pub trait ClientViewClientHost {
+     #[access(Metadata)]
+     fn hook_budget_remaining(&self) -> Option<u32>;
+     /// Side: client.
++    /// The skin, cape and elytra the player list carries for the profile with `uuid` (what
++    /// the server sent in its player-info update), decoded with the same rules as the
++    /// game's own skin lookup, or `None` when this client has not seen that profile or its
++    /// `textures` property was invalid. `signed` is the signature state the client judged;
++    /// the raw signature is not kept client-side. A player entity's UUID comes from
++    /// [`entity_uuid`](crate::Host::entity_uuid).
++    #[access(ClientSetup)]
++    fn client_player_skin(&self, uuid: u128) -> Option<PlayerTextures>;
++    /// Side: client.
+     /// Points the view at `entity` (`Minecraft.setCameraEntity`), as a server's camera packet
+     /// does; the local player's own ref puts it back. True when the view now follows it; false,
+     /// with nothing changed, for a stale ref, an entity this window is not shown, or one the
+diff --git a/docs/modding/src/how-to/client/player-skins.md b/docs/modding/src/how-to/client/player-skins.md
+index 7bb363c..0a34a4f 100644
+--- a/docs/modding/src/how-to/client/player-skins.md
++++ b/docs/modding/src/how-to/client/player-skins.md
+@@ -19,3 +19,12 @@ property once and answers the parts:
+ property that is not base64 JSON, and one with no `textures` object. It reads no files
+ and makes no network request: a mod that fetches the URL itself keeps the signature for
+ its own verification.
++
++## On a client
++
++The player list carries each listed profile's `textures` property, and the game unpacks
++it with the same rules as its own skin lookup. `ClientHost::client_player_skin(uuid)`
++answers that unpacked result as `PlayerTextures`; `signed` is the signature state the
++client judged, and the raw signature is not kept client-side. Get a player entity's UUID
++with `Host::entity_uuid`. A profile the client has not seen, or one whose textures were
++invalid, answers `None`.
