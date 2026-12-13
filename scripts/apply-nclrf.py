@@ -129,6 +129,10 @@ apply(root / "patches/0036-nclr-cursor-diagnostics.patch")
 # and it is drawn for menus and the title only, never over the world.
 apply(root / "patches/0037-nclr-pointer-cleanup.patch")
 
+# The menu pointer's L/R pair wears the keypad's skin when the launcher keypad
+# is the controller, and shows only on the screens a menu is worked on.
+apply(root / "patches/0038-nclr-pair-skin.patch")
+
 # A package with no pointer image, or one that fails to load, still gets a
 # pointer: the arrow is drawn from primitives then.
 apply(root / "patches/0037-nclr-cursor-arrow-fallback.patch")

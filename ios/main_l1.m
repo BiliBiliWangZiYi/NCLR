@@ -3764,6 +3764,9 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
 @property (nonatomic, assign) BOOL sprintButton;
 @property (nonatomic, assign) NSInteger buttonStyle;
 @property (nonatomic, assign) BOOL iconLabels;
+/// The menu pointer's L and R per controller ("touchpad"/"keypad"), as
+/// `{"touchpad": {"l": [x, y], "r": [x, y]}, ...}` of screen fractions.
+@property (nonatomic, strong) NSMutableDictionary<NSString *, NSMutableDictionary *> *menuButtons;
 @property (nonatomic, strong) NSMutableSet<NSString *> *hiddenKeys;
 @property (nonatomic, strong) NSMutableArray<NSMutableDictionary *> *menuKeys;
 + (instancetype)shared;
@@ -3782,6 +3785,8 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
 /// view when the finger starts on the joystick or a button.
 - (BOOL)touchesControlAtPoint:(CGPoint)point inSize:(CGSize)size;
 - (BOOL)isMenuCanvasKey:(NSString *)key;
+- (CGPoint)menuButtonCentre:(NSInteger)index controller:(NSString *)controller;
+- (void)setMenuButtonCentre:(CGPoint)centre index:(NSInteger)index controller:(NSString *)controller;
 - (void)resetLayout;
 @end
 
@@ -3914,6 +3919,12 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
     if ([sprintButton isKindOfClass:[NSNumber class]]) {
         self.sprintButton = sprintButton.boolValue;
     }
+    NSMutableDictionary *pairs = [json[@"menuButtons"] isKindOfClass:NSDictionary.class]
+        ? [json[@"menuButtons"] mutableCopy] : [NSMutableDictionary dictionary];
+    for (NSString *name in pairs.allKeys) {
+        if ([pairs[name] isKindOfClass:NSDictionary.class]) pairs[name] = [pairs[name] mutableCopy];
+    }
+    self.menuButtons = pairs;
     NSNumber *buttonStyle = json[@"buttonStyle"];
     if ([buttonStyle isKindOfClass:[NSNumber class]]) {
         self.buttonStyle = MAX(0, MIN(2, buttonStyle.integerValue));
@@ -4190,6 +4201,7 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
     json[@"joystickDeadzone"] = @(self.joystickDeadzone);
     json[@"sprintButton"] = @(self.sprintButton);
     json[@"buttonStyle"] = @(self.buttonStyle);
+    json[@"menuButtons"] = self.menuButtons ?: @{};
     json[@"iconLabels"] = @(self.iconLabels);
     json[@"hidden"] = self.hiddenKeys.allObjects ?: @[];
     json[@"deletedKeys"] = self.deletedKeys.allObjects ?: @[];
@@ -4202,6 +4214,27 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
                                                    options:NSJSONWritingPrettyPrinted
                                                      error:error];
     return data && [data writeToFile:self.path options:NSDataWritingAtomic error:error];
+}
+
+/// Where the menu pointer's button (0 L, 1 R) sits for one controller; the
+/// engine's own default when the player has not arranged it.
+- (CGPoint)menuButtonCentre:(NSInteger)index controller:(NSString *)controller {
+    NSDictionary *pair = self.menuButtons[controller ?: @"touchpad"];
+    NSArray *point = [pair[index == 0 ? @"l" : @"r"] isKindOfClass:NSArray.class]
+        ? pair[index == 0 ? @"l" : @"r"] : nil;
+    if (point.count == 2) {
+        return CGPointMake([point[0] doubleValue], [point[1] doubleValue]);
+    }
+    return index == 0 ? CGPointMake(0.88, 0.42) : CGPointMake(0.95, 0.42);
+}
+
+- (void)setMenuButtonCentre:(CGPoint)centre index:(NSInteger)index controller:(NSString *)controller {
+    NSString *name = controller ?: @"touchpad";
+    NSMutableDictionary *pair = [self.menuButtons[name] isKindOfClass:NSMutableDictionary.class]
+        ? self.menuButtons[name] : [NSMutableDictionary dictionary];
+    pair[index == 0 ? @"l" : @"r"] = @[@(centre.x), @(centre.y)];
+    self.menuButtons[name] = pair;
+    [self save];
 }
 @end
 
@@ -5836,8 +5869,8 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
         if (cursor) {
             setenv("NCLR_MENU_CURSOR_PNG", cursor.fileSystemRepresentation, 1);
             if (!ownImage && UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone) {
-                // 14 points reads as a pointer and stays out of the way.
-                setenv("NCLR_MENU_CURSOR_SIZE_POINTS", "14", 1);
+                // 9 points reads as a pointer and stays out of the way.
+                setenv("NCLR_MENU_CURSOR_SIZE_POINTS", "9", 1);
             }
         }
     }
@@ -7366,6 +7399,97 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
         [picked isEqualToString:@"键盘"] || [picked isEqualToString:@"系统键盘"];
 }
 
+/// The menu pointer's L and R, dragged into place on a small preview: the pair
+/// the game draws over an inventory, the pause menu and chat.
+@interface NCLRMenuPairEditor : UIView
+@property (nonatomic, assign) CGPoint left;
+@property (nonatomic, assign) CGPoint right;
+/// Called after a drag, so the page can store the two places.
+@property (nonatomic, copy) void (^onChange)(void);
+- (void)setLeft:(CGPoint)left right:(CGPoint)right;
+@end
+
+@implementation NCLRMenuPairEditor {
+    UIView *_leftButton;
+    UIView *_rightButton;
+}
+
+- (instancetype)initWithFrame:(CGRect)frame {
+    self = [super initWithFrame:frame];
+    if (self) {
+        self.backgroundColor = NCLRColor(0.12, 0.12, 0.12, 1.0);
+        self.layer.cornerRadius = 10.0;
+        self.clipsToBounds = YES;
+        _leftButton = [self square:@"L"];
+        _rightButton = [self square:@"R"];
+        [self addSubview:_leftButton];
+        [self addSubview:_rightButton];
+        _left = CGPointMake(0.88, 0.42);
+        _right = CGPointMake(0.95, 0.42);
+    }
+    return self;
+}
+
+- (UIView *)square:(NSString *)title {
+    UIView *square = [[UIView alloc] initWithFrame:CGRectMake(0.0, 0.0, 44.0, 44.0)];
+    square.backgroundColor = NCLRColor(0.55, 0.55, 0.55, 1.0);
+    square.layer.cornerRadius = 6.0;
+    square.userInteractionEnabled = YES;
+    square.isAccessibilityElement = YES;
+    square.accessibilityLabel = title;
+    UILabel *label = [[UILabel alloc] initWithFrame:square.bounds];
+    label.text = title;
+    label.textAlignment = NSTextAlignmentCenter;
+    label.textColor = UIColor.whiteColor;
+    label.font = [UIFont systemFontOfSize:16.0 weight:UIFontWeightSemibold];
+    label.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    [square addSubview:label];
+    [square addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self
+                                                                        action:@selector(dragged:)]];
+    return square;
+}
+
+- (void)setLeft:(CGPoint)left right:(CGPoint)right {
+    _left = CGPointMake(MIN(MAX(left.x, 0.05), 0.95), MIN(MAX(left.y, 0.05), 0.95));
+    _right = CGPointMake(MIN(MAX(right.x, 0.05), 0.95), MIN(MAX(right.y, 0.05), 0.95));
+    [self setNeedsLayout];
+}
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    [self place:_leftButton at:self.left];
+    [self place:_rightButton at:self.right];
+}
+
+- (void)place:(UIView *)view at:(CGPoint)centre {
+    CGFloat width = self.bounds.size.width;
+    CGFloat height = self.bounds.size.height;
+    if (width <= 0.0 || height <= 0.0) return;
+    CGFloat half_w = MIN(22.0, width / 2.0);
+    CGFloat half_h = MIN(22.0, height / 2.0);
+    view.bounds = CGRectMake(0.0, 0.0, half_w * 2.0, half_h * 2.0);
+    view.center = CGPointMake(MIN(MAX(centre.x * width, half_w), width - half_w),
+                              MIN(MAX(centre.y * height, half_h), height - half_h));
+}
+
+- (void)dragged:(UIPanGestureRecognizer *)pan {
+    UIView *view = pan.view;
+    if (view == nil) return;
+    CGPoint point = [pan locationInView:self];
+    CGFloat width = MAX(self.bounds.size.width, 1.0);
+    CGFloat height = MAX(self.bounds.size.height, 1.0);
+    CGPoint centre = CGPointMake(MIN(MAX(point.x / width, 0.05), 0.95),
+                                 MIN(MAX(point.y / height, 0.05), 0.95));
+    if (view == _leftButton) {
+        self.left = centre;
+    } else {
+        self.right = centre;
+    }
+    [self setNeedsLayout];
+    if (pan.state == UIGestureRecognizerStateEnded && self.onChange) self.onChange();
+}
+@end
+
 @interface NCLRKeymapController : NCLRPageController <UIDocumentPickerDelegate>
 @property (nonatomic, strong) UISlider *sizeSlider;
 @property (nonatomic, strong) UILabel *sizeValue;
@@ -7377,6 +7501,7 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
 @property (nonatomic, strong) UISegmentedControl *modeControl;
 @property (nonatomic, strong) UISwitch *dynamicSwitch;
 @property (nonatomic, strong) UISegmentedControl *presetControl;
+@property (nonatomic, strong) NCLRMenuPairEditor *menuPairEditor;
 @property (nonatomic, strong) UISegmentedControl *styleControl;
 @property (nonatomic, strong) UISwitch *leftHandedSwitch;
 @property (nonatomic, strong) UISwitch *joystickSprintSwitch;
@@ -7954,9 +8079,22 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
     self.styleControl.selectedSegmentIndex = NCLRKeymap.shared.buttonStyle;
     [self.styleControl addTarget:self action:@selector(styleChanged:)
                 forControlEvents:UIControlEventValueChanged];
+    UILabel *menuPairLabel = [self label:@"菜单 L/R 位置" size:12.0 weight:UIFontWeightSemibold
+                                   color:NCLRColor(0.94, 0.94, 0.94, 1.0)];
+    self.menuPairEditor = [[NCLRMenuPairEditor alloc] initWithFrame:CGRectMake(0.0, 0.0, 0.0, 150.0)];
+    self.menuPairEditor.accessibilityLabel = @"菜单左右键位置";
+    __weak typeof(self) weakPair = self;
+    self.menuPairEditor.onChange = ^{ [weakPair storeMenuPair]; };
+    [self loadMenuPair];
+    UIStackView *menuPairSection = [[UIStackView alloc] initWithArrangedSubviews:
+        @[menuPairLabel, self.menuPairEditor]];
+    menuPairSection.axis = UILayoutConstraintAxisVertical;
+    menuPairSection.spacing = 6.0;
+    [self.menuPairEditor.heightAnchor constraintEqualToConstant:150.0].active = YES;
     UIStackView *settings = [[UIStackView alloc] initWithArrangedSubviews:
         @[self.styleControl, self.sizeRow, opacityRow,
-          self.modeControl, dynamicRow, leftRow, sprintRow, sensitivityRow, deadzoneRow, sprintButtonRow, iconLabelsRow]];
+          self.modeControl, dynamicRow, leftRow, sprintRow, menuPairSection, sensitivityRow,
+          deadzoneRow, sprintButtonRow, iconLabelsRow]];
     settings.axis = UILayoutConstraintAxisVertical;
     settings.spacing = 8.0;
     settings.hidden = YES;
@@ -8845,6 +8983,22 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
 - (void)modeChanged:(UISegmentedControl *)control {
 }
 
+/// The pair editor shows the places the current controller keeps, and stores
+/// back into that controller's own entry, so touchpad and keypad never share.
+- (void)loadMenuPair {
+    NSString *controller = NCLRActiveTouchController();
+    NCLRKeymap *keys = NCLRKeymap.shared;
+    [self.menuPairEditor setLeft:[keys menuButtonCentre:0 controller:controller]
+                           right:[keys menuButtonCentre:1 controller:controller]];
+}
+
+- (void)storeMenuPair {
+    NSString *controller = NCLRActiveTouchController();
+    NCLRKeymap *keys = NCLRKeymap.shared;
+    [keys setMenuButtonCentre:self.menuPairEditor.left index:0 controller:controller];
+    [keys setMenuButtonCentre:self.menuPairEditor.right index:1 controller:controller];
+}
+
 - (void)dynamicChanged:(UISwitch *)sender {
 }
 
@@ -8929,6 +9083,7 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
 }
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
+    [self loadMenuPair];
     [UIView performWithoutAnimation:^{
         CGFloat height = self.view.bounds.size.height;
         self.previewHeight.constant = self.canvasFullscreen ? MAX(150.0, self.scroll.bounds.size.height - 110.0)
