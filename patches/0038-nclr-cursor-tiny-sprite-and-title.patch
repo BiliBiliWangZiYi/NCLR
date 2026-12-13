@@ -1,0 +1,35 @@
+diff --git a/crates/horizon-client-render/src/hud.rs b/crates/horizon-client-render/src/hud.rs
+index 569ac03..b1965a1 100644
+--- a/crates/horizon-client-render/src/hud.rs
++++ b/crates/horizon-client-render/src/hud.rs
+@@ -1955,7 +1955,14 @@ impl HudBatch {
+                 std::env::var("NCLR_MENU_CURSOR_SIZE_POINTS").ok(),
+             );
+         });
+-        if let Some(r) = atlas.sprites.get("nclr/menu_cursor").copied() {
++        // A sprite this small is the old 5x5 dot, not a pointer: treat it as
++        // missing so the drawn arrow below is used instead.
++        let sprite = atlas
++            .sprites
++            .get("nclr/menu_cursor")
++            .copied()
++            .filter(|r| r.w > 8 || r.h > 8);
++        if let Some(r) = sprite {
+             let cursor_points = std::env::var("NCLR_MENU_CURSOR_SIZE_POINTS")
+                 .ok()
+                 .and_then(|value| value.parse::<f32>().ok())
+diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
+index 20ed6aa..b2f239c 100644
+--- a/crates/horizon-client/src/game.rs
++++ b/crates/horizon-client/src/game.rs
+@@ -4914,7 +4914,9 @@ impl Game<'_> {
+             self.touch.draw_keyboard_overlay(&mut batch, &self.gui.atlas, bounds);
+         }
+         #[cfg(target_os = "ios")]
+-        if (crate::entry::ios_locked_mouse_cursor() || self.ios_menu_pointer_enabled())
++        if (crate::entry::ios_locked_mouse_cursor()
++            || self.ios_menu_pointer_enabled()
++            || crate::entry::ios_virtual_mouse_mode())
+             && (!self.captured || self.gui_takes_touch() || self.server_packs.prompt.is_some())
+         {
+             let pixels_per_point = self.window.as_ref().map_or(1.0, |w| w.scale_factor()) as f32;

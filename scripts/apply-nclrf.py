@@ -128,3 +128,7 @@ apply(root / "patches/0036-nclr-cursor-diagnostics.patch")
 # A package with no pointer image, or one that fails to load, still gets a
 # pointer: the arrow is drawn from primitives then.
 apply(root / "patches/0037-nclr-cursor-arrow-fallback.patch")
+
+# The old 5x5 dot is not a pointer (ignored even when the atlas has it), and the
+# title screen shows the pointer too while the virtual mouse is on.
+apply(root / "patches/0038-nclr-cursor-tiny-sprite-and-title.patch")
