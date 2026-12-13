@@ -132,6 +132,8 @@ touch_patches=(
     mod-api-living-model-transform
     # A map mod's batch column colours and sub-rectangle image updates (issue #40).
     mod-api-map-support
+    # A wasm hook over its epoch budget loses the call, not the group (issue #40).
+    wasm-budget-recovery
 )
 removed_touch_patches=()
 restore_touch_overlay() {

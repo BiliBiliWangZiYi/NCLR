@@ -1,0 +1,89 @@
+diff --git a/crates/horizon-mod-wasm/src/runtime.rs b/crates/horizon-mod-wasm/src/runtime.rs
+index 7a381c5..89cb767 100644
+--- a/crates/horizon-mod-wasm/src/runtime.rs
++++ b/crates/horizon-mod-wasm/src/runtime.rs
+@@ -1288,6 +1288,11 @@ impl WasmMod {
+         } else {
+             result
+         };
++        let budget_trap = matches!(
++            &result,
++            Err(CallError::Fault(error))
++                if matches!(error.downcast_ref::<wasmtime::Trap>(), Some(wasmtime::Trap::Interrupt))
++        );
+         let fault = match &result {
+             Err(CallError::Fault(e)) => Some(fault_reason(e, budget, &mut store.data_mut().limits)),
+             // A top-level call that ended without a fault handled any refused growth itself: a
+@@ -1298,10 +1303,11 @@ impl WasmMod {
+             }
+             _ => None,
+         };
+-        if result.is_err() {
++        if result.is_err() && !budget_trap {
+             horizon_mod_runtime::dispatch_failures::record_dispatch_failure();
+         }
+-        let first_failure = matches!(result, Err(CallError::Fault(_)))
++        let first_failure = !budget_trap
++            && matches!(result, Err(CallError::Fault(_)))
+             && !self.running.poisoned.swap(true, Ordering::Relaxed);
+         if let Err(CallError::Refused(error)) = &result {
+             let reason = format!("{} hook {id}: {error:#}", self.id);
+@@ -1324,7 +1330,12 @@ impl WasmMod {
+             }
+             Err(CallError::Fault(e)) => {
+                 let reason = fault.unwrap_or_default();
+-                if first_failure {
++                if budget_trap {
++                    log::warn!(
++                        "wasm mod {} ran past its {budget}-tick budget in {class:?} hook {id}: {reason}; the group stays loaded",
++                        self.id
++                    );
++                } else if first_failure {
+                     log::error!(
+                         "wasm mod {} stopped its group: {class:?}, depth {depth}, active epoch budget {budget}: {reason}: {e:#}",
+                         self.id
+diff --git a/crates/horizon-mod-wasm/src/runtime_tests.rs b/crates/horizon-mod-wasm/src/runtime_tests.rs
+index 3679f1a..1557438 100644
+--- a/crates/horizon-mod-wasm/src/runtime_tests.rs
++++ b/crates/horizon-mod-wasm/src/runtime_tests.rs
+@@ -340,7 +340,12 @@ fn trap_and_deadline_stop_the_group() {
+         let started = Instant::now();
+         assert_eq!(call(&module), None);
+         assert!(started.elapsed() < Duration::from_secs(5));
+-        assert!(module.running.poisoned.load(Ordering::Relaxed));
++        assert!(
++            !module.running.poisoned.load(Ordering::Relaxed),
++            "a deadline cuts the call short but keeps the group"
++        );
++        assert_eq!(call(&module), None, "and the next hook is asked again");
++        assert!(!module.running.poisoned.load(Ordering::Relaxed));
+     })
+ }
+ #[test]
+@@ -1035,7 +1040,25 @@ fn nested_load_calls_do_not_extend_the_outer_deadline() {
+         frame.set_structure_random_mut(&mut random);
+         let _ = module.call(CallClass::Hook, frame, 0, None, |_| {}, |r| r.take::<i64>());
+         assert!(entered.get());
+-        assert!(module.is_stopped());
++        assert!(
++            !module.is_stopped(),
++            "a budget overrun stops only the call that ran over"
++        );
++    })
++}
++
++/// A hook that burns its whole epoch budget is cut short, but its group stays
++/// loaded: the next hook reaches the guest again (issue #40).
++#[test]
++fn a_hook_that_runs_past_its_budget_keeps_its_group() {
++    crate::test_stack::on_guest_stack(|| {
++        crate::runtime::CALL_BUDGET.store(1, Ordering::Relaxed);
++        let module = module("loop br 0 end unreachable");
++        assert_eq!(call(&module), None);
++        assert!(!module.is_stopped(), "the group stays loaded");
++        assert_eq!(call(&module), None, "the next call still reaches the guest");
++        assert!(!module.is_stopped());
++        crate::runtime::CALL_BUDGET.store(0, Ordering::Relaxed);
+     })
+ }
+ 
