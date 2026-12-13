@@ -7504,6 +7504,8 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
 @property (nonatomic, strong) UISwitch *dynamicSwitch;
 @property (nonatomic, strong) UISegmentedControl *presetControl;
 @property (nonatomic, strong) NCLRMenuPairEditor *menuPairEditor;
+@property (nonatomic, strong) UIButton *menuLeftCanvasButton;
+@property (nonatomic, strong) UIButton *menuRightCanvasButton;
 @property (nonatomic, strong) UISegmentedControl *styleControl;
 @property (nonatomic, strong) UISwitch *leftHandedSwitch;
 @property (nonatomic, strong) UISwitch *joystickSprintSwitch;
@@ -8207,6 +8209,13 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
                                                                                    action:@selector(resizeKey:)]];
     [self.preview addSubview:self.resizeHandle];
 
+    // The menu pointer's pair, on the same canvas as the controls: the same
+    // drag places it, and each controller keeps its own two places.
+    self.menuLeftCanvasButton = [self menuPairCanvasButton:@"L"];
+    self.menuRightCanvasButton = [self menuPairCanvasButton:@"R"];
+    [self.preview addSubview:self.menuLeftCanvasButton];
+    [self.preview addSubview:self.menuRightCanvasButton];
+
     [self refreshPreviewButtons];
     UIView *keyCard = [self card];
     self.keyEditTitle = [self label:@"选择画布上的按键"
@@ -8517,6 +8526,7 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
     if (self.preview.bounds.size.width <= 0.0 || self.preview.bounds.size.height <= 0.0) {
         return;
     }
+    [self layoutMenuPairButtons];
     self.grid.frame = self.preview.bounds;
     for (NSString *key in self.previewButtons) {
         UIButton *button = self.previewButtons[key];
@@ -8739,6 +8749,67 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
 - (void)tapKey:(UITapGestureRecognizer *)sender {
     UIButton *button = (UIButton *)sender.view;
     [self selectKey:button.accessibilityIdentifier];
+}
+
+/// One of the menu pointer's two buttons on the canvas: grey, outlined, and
+/// dragged like any other key.
+- (UIButton *)menuPairCanvasButton:(NSString *)title {
+    UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+    [button setTitle:title forState:UIControlStateNormal];
+    [button setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+    button.titleLabel.font = [UIFont monospacedSystemFontOfSize:13.0 weight:UIFontWeightBold];
+    button.backgroundColor = NCLRColor(0.55, 0.55, 0.55, 1.0);
+    button.layer.cornerRadius = 6.0;
+    button.layer.borderWidth = 1.0;
+    button.layer.borderColor = UIColor.whiteColor.CGColor;
+    button.accessibilityLabel = [@"菜单" stringByAppendingString:title];
+    [button addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self
+                                                                         action:@selector(dragMenuPair:)]];
+    return button;
+}
+
+- (void)layoutMenuPairButtons {
+    CGRect area = [self previewContentRect];
+    if (CGRectIsEmpty(area) || self.menuLeftCanvasButton == nil) return;
+    NSString *controller = NCLRActiveTouchController();
+    CGPoint centres[2] = {
+        [NCLRKeymap.shared menuButtonCentre:0 controller:controller],
+        [NCLRKeymap.shared menuButtonCentre:1 controller:controller],
+    };
+    NSArray<UIButton *> *buttons = @[self.menuLeftCanvasButton, self.menuRightCanvasButton];
+    CGFloat side = MAX(30.0, MIN(46.0, CGRectGetHeight(area) * 0.13));
+    for (NSInteger index = 0; index < 2; index++) {
+        UIButton *button = buttons[index];
+        CGFloat cx = area.origin.x + centres[index].x * area.size.width;
+        CGFloat cy = area.origin.y + centres[index].y * area.size.height;
+        cx = MAX(CGRectGetMinX(area) + side / 2.0, MIN(CGRectGetMaxX(area) - side / 2.0, cx));
+        cy = MAX(CGRectGetMinY(area) + side / 2.0, MIN(CGRectGetMaxY(area) - side / 2.0, cy));
+        button.frame = CGRectMake(cx - side / 2.0, cy - side / 2.0, side, side);
+    }
+}
+
+- (void)dragMenuPair:(UIPanGestureRecognizer *)sender {
+    UIButton *button = (UIButton *)sender.view;
+    if (button == nil) return;
+    CGRect area = [self previewContentRect];
+    if (CGRectIsEmpty(area)) return;
+    CGPoint point = [sender locationInView:self.preview];
+    CGFloat x = MAX(0.05, MIN(0.95, (point.x - area.origin.x) / area.size.width));
+    CGFloat y = MAX(0.05, MIN(0.95, (point.y - area.origin.y) / area.size.height));
+    NSInteger index = button == self.menuLeftCanvasButton ? 0 : 1;
+    // The button follows the finger at once; the file is written when it lands.
+    CGFloat side = button.bounds.size.width;
+    button.center = CGPointMake(point.x, point.y);
+    if (sender.state == UIGestureRecognizerStateEnded ||
+        sender.state == UIGestureRecognizerStateCancelled) {
+        [NCLRKeymap.shared setMenuButtonCentre:CGPointMake(x, y)
+                                          index:index
+                                     controller:NCLRActiveTouchController()];
+        [self loadMenuPair];
+        [self layoutMenuPairButtons];
+        [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight] impactOccurred];
+    }
+    (void)side;
 }
 
 - (void)dragKey:(UIPanGestureRecognizer *)sender {
