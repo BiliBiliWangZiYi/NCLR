@@ -2267,7 +2267,7 @@ static void NCLRObserveGamepadCurrent(id target) {
     }
     if (*slot == down) return;
     *slot = down;
-    if (NCLRHardwareGameActive) {
+    if (NCLRHardwareGameActive && GCMouse.mice.count == 0) {
         if (self.phoneMouseCaptured && !self.mouseLook) {
             [self publishMenuCursorInView:self.gamePointerWindow.rootViewController.view];
             if (down && !self.loggedPhoneGameClick) {
@@ -2524,6 +2524,7 @@ static void NCLRObserveGamepadCurrent(id target) {
     self.cursor = CGPointMake(
         MAX(CGRectGetMinX(bounds), MIN(CGRectGetMaxX(bounds) - 1.0 / scale, self.cursor.x)),
         MAX(CGRectGetMinY(bounds), MIN(CGRectGetMaxY(bounds) - 1.0 / scale, self.cursor.y)));
+    if (GCMouse.mice.count > 0) return;
     horizon_ios_hardware_mouse_position((self.cursor.x - CGRectGetMinX(bounds)) * scale,
                                         (self.cursor.y - CGRectGetMinY(bounds)) * scale);
 }
@@ -3047,7 +3048,11 @@ static void NCLRObserveGamepadCurrent(id target) {
     }
     if (*slot == down) return;
     *slot = down;
-    if (NCLRHardwareGameActive) horizon_ios_hardware_mouse_button(button, down ? 1 : 0);
+    // Horizon PE: a real mouse is the pointer, so the touch-driven one never
+    // sends a second click beside it.
+    if (NCLRHardwareGameActive && GCMouse.mice.count == 0) {
+        horizon_ios_hardware_mouse_button(button, down ? 1 : 0);
+    }
     if (!down && self.lockDesired && !self.lockHeld) {
         // A click is the user gesture iPadOS wants before it grants back a lock
         // it dropped, and the field rule is to ask on the release: asking on

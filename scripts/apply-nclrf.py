@@ -147,6 +147,10 @@ apply(root / "patches/0040-nclr-keypad-multi-key.patch")
 # plain key.
 apply(root / "patches/0041-nclr-keypad-button-art.patch")
 
+# Horizon PE lets a click act at once: the pointer is taken on the mouse's first
+# motion, not by eating the first click (which left right-click unable to place).
+apply(root / "patches/0042-nclr-hpe-mouse-click.patch")
+
 # A package with no pointer image, or one that fails to load, still gets a
 # pointer: the arrow is drawn from primitives then.
 apply(root / "patches/0037-nclr-cursor-arrow-fallback.patch")
