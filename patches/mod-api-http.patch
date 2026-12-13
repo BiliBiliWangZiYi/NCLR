@@ -1,0 +1,567 @@
+diff --git a/crates/horizon-client/src/game/modding/native_http.rs b/crates/horizon-client/src/game/modding/native_http.rs
+new file mode 100644
+index 0000000..e96d1e4
+--- /dev/null
++++ b/crates/horizon-client/src/game/modding/native_http.rs
+@@ -0,0 +1,327 @@
++//! Mod HTTP requests: started on worker threads, polled by the game on later ticks.
++//!
++//! A request is validated before a thread starts, runs through `ureq` with its timeout
++//! and redirect limit, and its answer waits in a channel until the mod polls it. The pool
++//! is process-wide: the game's world can close while a request still runs, and its answer
++//! then waits for a handle nobody polls, bounded by `MAX_PENDING`.
++
++use super::Game;
++use mod_api::{
++    HttpError, HttpMethod, HttpRequest, HttpRequestId, HttpResponse, HttpState,
++    MAX_HTTP_BODY_BYTES, MAX_HTTP_HEADERS,
++};
++use std::collections::HashMap;
++use std::io::Read;
++use std::sync::mpsc::{self, Receiver, TryRecvError};
++use std::sync::{Mutex, MutexGuard, OnceLock};
++use std::time::Duration;
++
++/// Requests running at once.
++const MAX_CONCURRENT: usize = 8;
++/// Handles kept until polled (or evicted) before new starts are refused.
++const MAX_PENDING: usize = 512;
++/// Response headers kept.
++const MAX_RESPONSE_HEADERS: usize = 64;
++/// The longest timeout a mod may ask for, in milliseconds.
++const MAX_TIMEOUT_MS: u32 = 60_000;
++
++/// One started request waiting for its answer.
++enum Slot {
++    Running(Receiver<Result<HttpResponse, HttpError>>),
++}
++
++struct Pool {
++    next: u32,
++    running: usize,
++    entries: HashMap<u32, Slot>,
++}
++
++static POOL: OnceLock<Mutex<Pool>> = OnceLock::new();
++
++fn pool() -> MutexGuard<'static, Pool> {
++    POOL.get_or_init(|| {
++        Mutex::new(Pool {
++            next: 0,
++            running: 0,
++            entries: HashMap::new(),
++        })
++    })
++    .lock()
++    .unwrap_or_else(|poison| poison.into_inner())
++}
++
++impl Game<'_> {
++    /// Starts a mod request; the game's network thread answers it later.
++    pub(in crate::game) fn http_start(
++        &mut self,
++        request: &HttpRequest,
++    ) -> Result<HttpRequestId, HttpError> {
++        start(request.clone())
++    }
++
++    /// Polls a started request once.
++    pub(in crate::game) fn http_poll(&mut self, id: HttpRequestId) -> HttpState {
++        poll(id)
++    }
++
++    /// Withdraws a started request.
++    pub(in crate::game) fn http_cancel(&mut self, id: HttpRequestId) -> bool {
++        pool().entries.remove(&id.id).is_some()
++    }
++}
++
++fn validate(request: &HttpRequest) -> Result<(), HttpError> {
++    if request.body.len() > MAX_HTTP_BODY_BYTES
++        || request.headers.len() > MAX_HTTP_HEADERS
++        || !(100..=MAX_TIMEOUT_MS).contains(&request.timeout_ms)
++        || request.max_bytes == 0
++        || request.max_bytes as usize > MAX_HTTP_BODY_BYTES
++    {
++        return Err(HttpError::InvalidRequest);
++    }
++    if request.headers.iter().any(|(name, value)| {
++        name.is_empty() || name.contains('\r') || name.contains('\n') || value.contains('\r') || value.contains('\n')
++    }) {
++        return Err(HttpError::InvalidRequest);
++    }
++    let Some((scheme, rest)) = request.url.split_once("://") else {
++        return Err(HttpError::InvalidUrl);
++    };
++    if scheme != "http" && scheme != "https" {
++        return Err(HttpError::UnsupportedScheme);
++    }
++    let authority = rest
++        .split(['/', '?', '#'])
++        .next()
++        .unwrap_or_default();
++    if authority.is_empty() || authority.contains('@') {
++        return Err(HttpError::InvalidUrl);
++    }
++    Ok(())
++}
++
++fn start(request: HttpRequest) -> Result<HttpRequestId, HttpError> {
++    validate(&request)?;
++    let (sender, receiver) = mpsc::channel();
++    let id = {
++        let mut pool = pool();
++        if pool.running >= MAX_CONCURRENT {
++            return Err(HttpError::TooManyRequests);
++        }
++        pool.prune_ready();
++        if pool.entries.len() >= MAX_PENDING {
++            return Err(HttpError::TooManyRequests);
++        }
++        pool.next = pool.next.wrapping_add(1).max(1);
++        let id = pool.next;
++        pool.entries.insert(id, Slot::Running(receiver));
++        pool.running += 1;
++        id
++    };
++    let spawned = std::thread::Builder::new()
++        .name("mod http".into())
++        .spawn(move || {
++            let result = fetch(&request);
++            let _ = sender.send(result);
++            let mut pool = pool();
++            pool.running = pool.running.saturating_sub(1);
++        })
++        .is_ok();
++    if !spawned {
++        let mut pool = pool();
++        pool.entries.remove(&id);
++        pool.running = pool.running.saturating_sub(1);
++        return Err(HttpError::Network("could not start a request thread".into()));
++    }
++    Ok(HttpRequestId { id })
++}
++
++fn poll(id: HttpRequestId) -> HttpState {
++    let mut pool = pool();
++    let Some(entry) = pool.entries.remove(&id.id) else {
++        return HttpState::Unknown;
++    };
++    let Slot::Running(receiver) = entry;
++    match receiver.try_recv() {
++        Ok(Ok(response)) => HttpState::Ready(response),
++        Ok(Err(error)) => HttpState::Failed(error),
++        Err(TryRecvError::Empty) => {
++            pool.entries.insert(id.id, Slot::Running(receiver));
++            HttpState::Pending
++        }
++        Err(TryRecvError::Disconnected) => {
++            HttpState::Failed(HttpError::Network("the request thread stopped".into()))
++        }
++    }
++}
++
++impl Pool {
++    /// Drops finished requests nobody polled, so pending handles stay bounded.
++    fn prune_ready(&mut self) {
++        self.entries.retain(|_, Slot::Running(receiver)| {
++            matches!(receiver.try_recv(), Err(TryRecvError::Empty))
++        });
++    }
++}
++
++fn fetch(request: &HttpRequest) -> Result<HttpResponse, HttpError> {
++    let agent = ureq::AgentBuilder::new()
++        .timeout(Duration::from_millis(u64::from(request.timeout_ms)))
++        .redirects(5)
++        .build();
++    let mut call = match request.method {
++        HttpMethod::Get => agent.get(&request.url),
++        HttpMethod::Post => agent.post(&request.url),
++        _ => return Err(HttpError::InvalidRequest),
++    };
++    for (name, value) in &request.headers {
++        call = call.set(name, value);
++    }
++    let outcome = match request.method {
++        HttpMethod::Get => call.call(),
++        HttpMethod::Post => call.send_bytes(&request.body),
++        _ => return Err(HttpError::InvalidRequest),
++    };
++    match outcome {
++        Ok(response) => read(response, request.max_bytes),
++        Err(ureq::Error::Status(_, response)) => read(response, request.max_bytes),
++        Err(ureq::Error::Transport(transport)) => Err(transport_error(&transport)),
++        _ => Err(HttpError::Network("the request failed".into())),
++    }
++}
++
++fn transport_error(transport: &ureq::Transport) -> HttpError {
++    let text = transport.to_string();
++    let lower = text.to_ascii_lowercase();
++    if lower.contains("timed out") || lower.contains("timeout") {
++        HttpError::Timeout
++    } else {
++        HttpError::Network(text)
++    }
++}
++
++fn read(response: ureq::Response, max_bytes: u32) -> Result<HttpResponse, HttpError> {
++    let status = response.status();
++    let mut headers = Vec::new();
++    for name in response.headers_names() {
++        if headers.len() >= MAX_RESPONSE_HEADERS {
++            break;
++        }
++        if let Some(value) = response.header(&name) {
++            headers.push((name.to_ascii_lowercase(), value.to_owned()));
++        }
++    }
++    let mut body = Vec::new();
++    response
++        .into_reader()
++        .take(u64::from(max_bytes) + 1)
++        .read_to_end(&mut body)
++        .map_err(|error| HttpError::Network(error.to_string()))?;
++    if body.len() > max_bytes as usize {
++        return Err(HttpError::TooLarge);
++    }
++    Ok(HttpResponse {
++        status,
++        headers,
++        body,
++    })
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use std::io::{BufRead, BufReader, Write};
++    use std::net::TcpListener;
++
++    fn get(url: &str, max_bytes: u32) -> HttpRequest {
++        let mut request = HttpRequest::get(url);
++        request.max_bytes = max_bytes;
++        request
++    }
++
++    fn wait(id: HttpRequestId) -> HttpState {
++        for _ in 0..500 {
++            match poll(id) {
++                HttpState::Pending => std::thread::sleep(Duration::from_millis(10)),
++                state => return state,
++            }
++        }
++        HttpState::Pending
++    }
++
++    fn serve_once(response: &'static [u8]) -> String {
++        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
++        let address = listener.local_addr().unwrap();
++        std::thread::spawn(move || {
++            let (mut stream, _) = listener.accept().unwrap();
++            let mut reader = BufReader::new(stream.try_clone().unwrap());
++            let mut line = String::new();
++            loop {
++                line.clear();
++                if reader.read_line(&mut line).unwrap() == 0 || line == "\r\n" {
++                    break;
++                }
++            }
++            stream.write_all(response).unwrap();
++        });
++        format!("http://{address}/")
++    }
++
++    const OK: &[u8] = b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nX-Test: yes\r\n\r\nhi";
++
++    #[test]
++    fn a_local_get_is_polled_until_ready() {
++        let url = serve_once(OK);
++        let id = start(get(&url, 1024)).expect("started");
++        match wait(id) {
++            HttpState::Ready(response) => {
++                assert_eq!(response.status, 200);
++                assert_eq!(response.body, b"hi");
++                assert!(
++                    response
++                        .headers
++                        .iter()
++                        .any(|(name, value)| name == "x-test" && value == "yes")
++                );
++            }
++            other => panic!("expected a response, got {other:?}"),
++        }
++        assert_eq!(poll(id), HttpState::Unknown, "a handle is spent once polled");
++    }
++
++    #[test]
++    fn a_response_over_the_cap_fails_too_large() {
++        let url = serve_once(b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello");
++        let id = start(get(&url, 2)).expect("started");
++        assert_eq!(wait(id), HttpState::Failed(HttpError::TooLarge));
++    }
++
++    #[test]
++    fn a_4xx_status_is_a_response_not_an_error() {
++        let url = serve_once(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n");
++        let id = start(get(&url, 16)).expect("started");
++        match wait(id) {
++            HttpState::Ready(response) => assert_eq!(response.status, 404),
++            other => panic!("expected a response, got {other:?}"),
++        }
++    }
++
++    #[test]
++    fn validation_refuses_bad_urls_headers_and_sizes() {
++        assert_eq!(validate(&get("ftp://example.com/", 16)), Err(HttpError::UnsupportedScheme));
++        assert_eq!(validate(&get("/relative", 16)), Err(HttpError::InvalidUrl));
++        assert_eq!(validate(&get("http://user@example.com/", 16)), Err(HttpError::InvalidUrl));
++        let mut request = get("https://example.com/", 16);
++        request.headers.push(("X-A: b\r\nInjected: yes".into(), "v".into()));
++        assert_eq!(validate(&request), Err(HttpError::InvalidRequest));
++        let mut request = get("https://example.com/", 16);
++        request.timeout_ms = 10;
++        assert_eq!(validate(&request), Err(HttpError::InvalidRequest));
++        let mut request = get("https://example.com/", 16);
++        request.max_bytes = 0;
++        assert_eq!(validate(&request), Err(HttpError::InvalidRequest));
++        let mut request = get("https://example.com/", 16);
++        request.max_bytes = (MAX_HTTP_BODY_BYTES + 1) as u32;
++        assert_eq!(validate(&request), Err(HttpError::InvalidRequest));
++    }
++}
+diff --git a/crates/horizon-mod-vocab/src/exports/http.rs b/crates/horizon-mod-vocab/src/exports/http.rs
+new file mode 100644
+index 0000000..300eaee
+--- /dev/null
++++ b/crates/horizon-mod-vocab/src/exports/http.rs
+@@ -0,0 +1,4 @@
++pub use crate::http::{
++    HttpError, HttpMethod, HttpRequest, HttpRequestId, HttpResponse, HttpState,
++    MAX_HTTP_BODY_BYTES, MAX_HTTP_HEADERS,
++};
+diff --git a/crates/horizon-mod-vocab/src/host/http.rs b/crates/horizon-mod-vocab/src/host/http.rs
+new file mode 100644
+index 0000000..6059cdd
+--- /dev/null
++++ b/crates/horizon-mod-vocab/src/host/http.rs
+@@ -0,0 +1,27 @@
++//! Host method declarations; access defaults and game forwarders are generated.
++#![allow(unused_variables)]
++use crate::*;
++/// The host's HTTP methods, implemented by the game and reached through [`crate::Host`].
++#[horizon_mod_api_macros::host_area]
++pub trait HttpHost {
++    /// Side: both.
++    /// Starts a request on the game's network threads and answers its handle at once:
++    /// nothing blocks the calling hook. Poll [`http_poll`](Self::http_poll) on a later tick
++    /// until it answers `Ready` or `Failed`, then the handle is spent. At most 8 requests
++    /// run at once (`TooManyRequests`); an http(s) scheme, at most `MAX_HTTP_HEADERS`
++    /// headers, a body of at most `MAX_HTTP_BODY_BYTES`, a timeout of 100..=60000 ms and a
++    /// response cap of 1..=`MAX_HTTP_BODY_BYTES` are enforced. Redirects are followed up
++    /// to five. The response's status is reported as it came (a 4xx is not an error).
++    #[access(WorldOnly)]
++    fn http_start(&mut self, request: &HttpRequest) -> Result<HttpRequestId, HttpError>;
++    /// Side: both.
++    /// Polls a request: `Pending` while it runs, then `Ready` or `Failed` once and
++    /// `Unknown` after that. A handle from an earlier connection is `Unknown` too.
++    #[access(WorldOnly)]
++    fn http_poll(&mut self, id: HttpRequestId) -> HttpState;
++    /// Side: both.
++    /// Withdraws a request: true when it was still running or waiting to be polled. Its
++    /// answer, if one arrives, is dropped.
++    #[access(WorldOnly)]
++    fn http_cancel(&mut self, id: HttpRequestId) -> bool;
++}
+diff --git a/crates/horizon-mod-vocab/src/http.rs b/crates/horizon-mod-vocab/src/http.rs
+new file mode 100644
+index 0000000..6916a6a
+--- /dev/null
++++ b/crates/horizon-mod-vocab/src/http.rs
+@@ -0,0 +1,122 @@
++//! Controlled HTTP(S) requests for mods: a request is handed to the game, runs off the
++//! game's thread, and the mod polls for its answer.
++
++/// The largest body a mod may send or receive, in bytes (4 MiB).
++pub const MAX_HTTP_BODY_BYTES: usize = 4 * 1024 * 1024;
++/// The largest number of request headers a mod may set.
++pub const MAX_HTTP_HEADERS: usize = 32;
++
++/// The HTTP methods a mod may use.
++#[derive(Clone, Copy, Debug, PartialEq, Eq, horizon_mod_api_macros::Wire)]
++#[non_exhaustive]
++pub enum HttpMethod {
++    /// `GET`, no request body.
++    Get,
++    /// `POST` with the request's body.
++    Post,
++}
++
++/// One request, checked when it starts: `timeout_ms` 100..=60000 and `max_bytes`
++/// 1..=`MAX_HTTP_BODY_BYTES`.
++#[derive(Clone, Debug, PartialEq, Eq, horizon_mod_api_macros::Wire)]
++#[non_exhaustive]
++pub struct HttpRequest {
++    /// The absolute `http://` or `https://` URL.
++    pub url: String,
++    /// The method.
++    pub method: HttpMethod,
++    /// Request headers, at most `MAX_HTTP_HEADERS`; a name or value with a line
++    /// break is refused.
++    pub headers: Vec<(String, String)>,
++    /// The `POST` body, at most `MAX_HTTP_BODY_BYTES`; ignored for `GET`.
++    pub body: Vec<u8>,
++    /// How long the whole request may take, in milliseconds.
++    pub timeout_ms: u32,
++    /// The most response bytes to keep, up to `MAX_HTTP_BODY_BYTES`.
++    pub max_bytes: u32,
++}
++
++impl HttpRequest {
++    /// A `GET` of `url`, 10 second timeout and 1 MiB response cap.
++    pub fn get(url: impl Into<String>) -> Self {
++        Self {
++            url: url.into(),
++            method: HttpMethod::Get,
++            headers: Vec::new(),
++            body: Vec::new(),
++            timeout_ms: 10_000,
++            max_bytes: 1024 * 1024,
++        }
++    }
++
++    /// A `POST` of `url` with `body`, 10 second timeout and 1 MiB response cap.
++    pub fn post(url: impl Into<String>, body: Vec<u8>) -> Self {
++        Self {
++            url: url.into(),
++            method: HttpMethod::Post,
++            headers: Vec::new(),
++            body,
++            timeout_ms: 10_000,
++            max_bytes: 1024 * 1024,
++        }
++    }
++}
++
++/// A finished response: the status (3xx redirects are followed before it is
++/// reported), the response headers and at most the request's `max_bytes` of body.
++#[derive(Clone, Debug, PartialEq, Eq, horizon_mod_api_macros::Wire)]
++pub struct HttpResponse {
++    /// The status code.
++    pub status: u16,
++    /// Response headers, at most 64, names lowercased.
++    pub headers: Vec<(String, String)>,
++    /// The body, capped by the request's `max_bytes`.
++    pub body: Vec<u8>,
++}
++
++/// Why a request failed before it produced a response.
++#[derive(Clone, Debug, PartialEq, Eq, horizon_mod_api_macros::Wire)]
++#[non_exhaustive]
++pub enum HttpError {
++    /// The URL is not absolute, or has no host.
++    InvalidUrl,
++    /// A scheme other than `http` or `https`.
++    UnsupportedScheme,
++    /// More than `MAX_HTTP_HEADERS`, a header with a line break, or `timeout_ms` or
++    /// `max_bytes` out of range.
++    InvalidRequest,
++    /// More than five redirects.
++    TooManyRedirects,
++    /// The response was larger than the request's `max_bytes`.
++    TooLarge,
++    /// The request ran past its timeout.
++    Timeout,
++    /// The request could not be made (DNS, connect, TLS, connection reset).
++    Network(String),
++    /// Too many requests are running; retry when one finishes.
++    TooManyRequests,
++    /// The request was cancelled before it answered.
++    Cancelled,
++}
++
++/// A started request's handle; it stays valid until it is polled to `Ready`/`Failed`
++/// or cancelled.
++#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, horizon_mod_api_macros::Wire)]
++pub struct HttpRequestId {
++    /// The request's number, unique for the game's lifetime.
++    pub id: u32,
++}
++
++/// What polling a request answers.
++#[derive(Clone, Debug, PartialEq, Eq, horizon_mod_api_macros::Wire)]
++#[non_exhaustive]
++pub enum HttpState {
++    /// Still running; ask again on a later tick.
++    Pending,
++    /// Finished with a response.
++    Ready(HttpResponse),
++    /// Finished without a response.
++    Failed(HttpError),
++    /// No such request: never started, already polled, or cancelled.
++    Unknown,
++}
+diff --git a/crates/horizon-mod-vocab/src/lib.rs b/crates/horizon-mod-vocab/src/lib.rs
+index 531d105..243721b 100644
+--- a/crates/horizon-mod-vocab/src/lib.rs
++++ b/crates/horizon-mod-vocab/src/lib.rs
+@@ -25,3 +25,4 @@ include!(concat!(env!("OUT_DIR"), "/mod_api_exports_root.rs"));
+ include!(concat!(env!("OUT_DIR"), "/wire_generated.rs"));
+ 
+ pub mod hook_budget;
++pub mod http;
+diff --git a/docs/modding/examples/src/http_request.rs b/docs/modding/examples/src/http_request.rs
+new file mode 100644
+index 0000000..f399e70
+--- /dev/null
++++ b/docs/modding/examples/src/http_request.rs
+@@ -0,0 +1,17 @@
++//! A controlled HTTP request: start it, poll it on later ticks (issue #27).
++// ANCHOR: http
++use mod_api::{ClientHost, HttpRequest, HttpRequestId, HttpState};
++
++/// Starts a GET of `url` with a five second timeout; the game answers it on a later
++/// tick, so the calling hook does not block.
++pub fn start(host: &mut dyn ClientHost, url: &str) -> Option<HttpRequestId> {
++    let mut request = HttpRequest::get(url);
++    request.timeout_ms = 5_000;
++    host.http_start(&request).ok()
++}
++
++/// Polls a request once: `Pending` until it finishes, then `Ready` or `Failed`.
++pub fn poll(host: &mut dyn ClientHost, id: HttpRequestId) -> HttpState {
++    host.http_poll(id)
++}
++// ANCHOR_END
+diff --git a/docs/modding/src/how-to/http-requests.md b/docs/modding/src/how-to/http-requests.md
+new file mode 100644
+index 0000000..0a80806
+--- /dev/null
++++ b/docs/modding/src/how-to/http-requests.md
+@@ -0,0 +1,25 @@
++# HTTP requests
++
++A mod can make an HTTP or HTTPS request without blocking the game: `http_start` hands it
++to the game's network threads and answers a handle at once, and the mod polls the handle
++on later ticks until it is ready.
++
++{{#include ../../../examples/src/http_request.rs:http}}
++
++## What is checked
++
++- The URL must be absolute with an `http` or `https` scheme and a host; other schemes,
++  user-info (`user@host`) and relative URLs are refused.
++- At most `MAX_HTTP_HEADERS` (32) headers, none with a line break.
++- A `POST` body of at most `MAX_HTTP_BODY_BYTES` (4 MiB).
++- `timeout_ms` 100 to 60000, and `max_bytes` 1 to `MAX_HTTP_BODY_BYTES`.
++- At most 8 requests run at once; past that `http_start` answers `TooManyRequests` and
++  the mod retries when one finishes.
++- Redirects are followed up to five; a response larger than `max_bytes` fails with
++  `TooLarge`, and a timeout with `Timeout`.
++
++A finished request reports its status as the server sent it: a `404` is a `Ready`
++response, not an error. `http_poll` answers `Ready` or `Failed` exactly once, then
++`Unknown`; `http_cancel` withdraws a request whose answer nobody needs. The pool is
++process-wide: a request started in one world keeps running if that world closes, and its
++unpolled answer is dropped when the pending handles fill.
