@@ -36,7 +36,7 @@ index fe29bd4..64f1f74 100644
 +/// `minecraft:max_stack_size` above 99 needs one number to change: with the
 +/// vanilla range a stored stack is rejected, or falls back to the field's
 +/// default of one, the next time the world loads.
-+pub const MAX_STACK_COUNT: i32 = 9_999;
++pub const MAX_STACK_COUNT: i32 = 10_000_000;
 diff --git a/crates/horizon-client/src/game/blocks/machines/mod.rs b/crates/horizon-client/src/game/blocks/machines/mod.rs
 index 6e376ca..c987e12 100644
 --- a/crates/horizon-client/src/game/blocks/machines/mod.rs
