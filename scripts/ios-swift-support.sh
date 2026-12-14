@@ -58,7 +58,7 @@ nclr_compile_ios_sources() {
         # Library compilation supplies @objc symbols alongside Objective-C main.
         local swift_sources=("$ROOT/ios/NCLRSidebar.swift")
         if nclr_uses_swift_page_content "$source"; then
-            swift_sources+=("$ROOT/ios/NCLRLauncherPageContent.swift")
+            swift_sources+=("$ROOT/ios/NCLRLauncherPageContent.swift" "$ROOT/ios/NCLRHomeAppearance.swift")
         fi
         if grep -Fq '#import "NCLRAccountSheets.h"' "$source"; then
             swift_sources+=("$ROOT/ios/NCLRAccountSheets.swift")

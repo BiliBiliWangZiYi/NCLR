@@ -1,5 +1,7 @@
 import SwiftUI
 import UIKit
+import PhotosUI
+import UniformTypeIdentifiers
 
 @MainActor
 @objc(NCLRLauncherPageContent)
@@ -12,10 +14,25 @@ final class NCLRLauncherPageContent: NSObject {
          action: @escaping (String, [String: Any]) -> Void) {
         let model = LauncherPageModel(values: values, colors: colors, action: action)
         self.model = model
+        if page == "home" {
+            model.placement = HomePlacement.load()
+            model.background = HomeBackground.load()
+        }
         let host = UIHostingController(rootView: LauncherPage(page: page, model: model))
         host.view.backgroundColor = page == "home" ? .clear : colors["canvas"]
         controller = host
         super.init()
+    }
+
+    @objc func makeHomeEditor() -> UIViewController {
+        let host = UIHostingController(rootView: HomeEditor(model: model))
+        host.view.backgroundColor = .clear
+        return host
+    }
+
+    @objc static func resetHomeAppearance() {
+        UserDefaults.standard.removeObject(forKey: HomePlacement.key)
+        try? HomeBackground.write(nil)
     }
 
     @objc func updateValues(_ values: [String: Any]) {
@@ -25,6 +42,15 @@ final class NCLRLauncherPageContent: NSObject {
 
 @MainActor
 private final class LauncherPageModel: ObservableObject {
+    @Published var previewSize: CGSize = .zero
+    @Published var placement = HomePlacement() {
+        didSet {
+            if placement.yaw != oldValue.yaw { action("yaw", ["degrees": placement.yaw]) }
+        }
+    }
+    @Published var background: CGImage? {
+        didSet { action("background", background.map { ["image": UIImage(cgImage: $0)] } ?? [:]) }
+    }
     @Published var values: [String: Any]
     let colors: [String: UIColor]
     let action: (String, [String: Any]) -> Void
@@ -41,6 +67,195 @@ private final class LauncherPageModel: ObservableObject {
 
     var rows: [LauncherRow] {
         (values["rows"] as? [[String: Any]] ?? []).compactMap(LauncherRow.init)
+    }
+}
+
+private struct HomePlayer: View {
+    @ObservedObject var model: LauncherPageModel
+    let player: UIView
+    let size: CGSize
+    @State private var dragStart: CGRect?
+
+    var body: some View {
+        let rect = model.placement.layout(in: size).frame
+        let editing = model.flag("appearancePreview")
+        ExistingPageView(view: player)
+            .frame(width: rect.width, height: rect.height)
+            .allowsHitTesting(!editing)
+            .accessibilityHidden(editing)
+            .overlay {
+                if editing {
+                    Color.clear.contentShape(Rectangle())
+                        .onAppear { model.previewSize = size }
+                        .onChange(of: size) { model.previewSize = $0 }
+                        .gesture(DragGesture(coordinateSpace: .global)
+                            .onChanged { gesture in
+                                guard size.width > 0, size.height > 0 else { return }
+                                let start = dragStart ?? rect
+                                dragStart = start
+                                var draft = model.placement
+                                draft.x = min(1, max(0, (start.midX + gesture.translation.width) / size.width))
+                                let feet = start.midY + start.height * HomePlacement.footOffset + gesture.translation.height
+                                draft.feet = min(1, max(0, feet / size.height))
+                                model.placement = draft
+                            }
+                            .onEnded { _ in dragStart = nil })
+                }
+            }
+            .position(x: rect.midX, y: rect.midY)
+    }
+}
+
+private struct HomePhotoPicker: UIViewControllerRepresentable {
+    let selected: (NSItemProvider?) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(selected) }
+    func makeUIViewController(context: Context) -> PHPickerViewController {
+        var config = PHPickerConfiguration()
+        config.filter = .images
+        let picker = PHPickerViewController(configuration: config)
+        picker.delegate = context.coordinator
+        return picker
+    }
+    func updateUIViewController(_ controller: PHPickerViewController, context: Context) {}
+
+    final class Coordinator: NSObject, PHPickerViewControllerDelegate {
+        let selected: (NSItemProvider?) -> Void
+        init(_ selected: @escaping (NSItemProvider?) -> Void) { self.selected = selected }
+        func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+            selected(results.first?.itemProvider)
+        }
+    }
+}
+
+private struct HomeEditor: View {
+    @ObservedObject var model: LauncherPageModel
+    @State private var photos = false
+    @State private var files = false
+    @State private var changedImage = false
+    @State private var busy = false
+    @State private var error: String?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Button("取消") { model.action("closeEditor", [:]) }
+                Spacer()
+                if busy { ProgressView() }
+                Spacer()
+                Button("保存", action: save).font(.headline)
+                    .accessibilityIdentifier("nclr.background.save")
+            }
+            .frame(minHeight: 44)
+            Divider()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("启动器背景").font(.headline)
+                    Menu {
+                        Button { photos = true } label: { Label("从相册选择", systemImage: "photo") }
+                        Button { files = true } label: { Label("从文件导入", systemImage: "folder") }
+                    } label: {
+                        Label(model.background == nil ? "导入图片" : "更换图片", systemImage: "photo.badge.plus")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    if model.background != nil {
+                        Button("恢复空岛背景") {
+                            model.background = nil
+                            changedImage = true
+                        }
+                    }
+                    Divider()
+                    Text("3D 人物").font(.headline)
+                    Text("拖动右侧人物调整位置").font(.caption).foregroundStyle(.secondary)
+                    slider("大小", $model.placement.scale, 0.5...2, 100, "%")
+                    slider("默认朝向", $model.placement.yaw, -180...180, 1, "°")
+                    let layout = model.placement.layout(in: model.previewSize)
+                    positionSlider("水平位置", $model.placement.x, layout.horizontal)
+                    positionSlider("垂直位置", $model.placement.feet, layout.vertical)
+                    Button("重置人物") { model.placement = HomePlacement() }
+                        .frame(minHeight: 44)
+                }
+                .padding(.vertical, 14)
+            }
+        }
+        .font(.subheadline)
+        .padding(.horizontal, 14)
+        .background(.regularMaterial, ignoresSafeAreaEdges: .all)
+        .disabled(busy)
+        .sheet(isPresented: $photos) {
+            HomePhotoPicker { provider in
+                photos = false
+                guard let provider else { return }
+                busy = true
+                provider.loadFileRepresentation(forTypeIdentifier: UTType.image.identifier) { url, _ in
+                    let image = url.flatMap(HomeBackground.read)
+                    DispatchQueue.main.async { finishImport(image) }
+                }
+            }
+        }
+        .fileImporter(isPresented: $files, allowedContentTypes: [.image]) { result in
+            guard case .success(let url) = result else { error = "无法打开图片文件"; return }
+            busy = true
+            Task {
+                let image = await Task.detached(priority: .userInitiated) {
+                    let access = url.startAccessingSecurityScopedResource()
+                    defer { if access { url.stopAccessingSecurityScopedResource() } }
+                    return HomeBackground.read(url)
+                }.value
+                finishImport(image)
+            }
+        }
+        .alert("启动器背景", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+            Button("好") { error = nil }
+        } message: { Text(error ?? "") }
+    }
+
+    private func positionSlider(_ title: String, _ value: Binding<CGFloat>, _ range: ClosedRange<CGFloat>) -> some View {
+        // The full track spans only reachable positions, including at maximum zoom.
+        let span = range.upperBound - range.lowerBound
+        let fraction = Binding<CGFloat>(
+            get: { min(1, max(0, (value.wrappedValue - range.lowerBound) / span)) },
+            set: { value.wrappedValue = range.lowerBound + $0 * span }
+        )
+        return slider(title, fraction, 0...1, 100, "%")
+    }
+
+    private func slider(_ title: String, _ value: Binding<CGFloat>, _ range: ClosedRange<CGFloat>,
+                        _ factor: CGFloat, _ suffix: String) -> some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text(title)
+                Spacer()
+                Text("\(Int((value.wrappedValue * factor).rounded()))\(suffix)").monospacedDigit()
+            }.font(.caption)
+            Slider(value: value, in: range, step: 1 / factor).accessibilityLabel(title)
+        }
+    }
+
+    private func finishImport(_ image: CGImage?) {
+        busy = false
+        guard let image else { error = "无法读取图片，请选择其他图片。"; return }
+        model.background = image
+        changedImage = true
+    }
+
+    private func save() {
+        busy = true
+        Task {
+            do {
+                let data = try JSONEncoder().encode(model.placement)
+                if changedImage {
+                    let image = model.background
+                    try await Task.detached(priority: .userInitiated) { try HomeBackground.write(image) }.value
+                }
+                UserDefaults.standard.set(data, forKey: HomePlacement.key)
+                model.action("closeEditor", [:])
+            } catch {
+                busy = false
+                self.error = "保存失败，请检查可用空间后重试。"
+            }
+        }
     }
 }
 
@@ -155,12 +370,7 @@ private struct LauncherPage: View {
             let compactStats = compact || cardWidth < 123
             ZStack {
                 if let player = model.values["playerView"] as? UIView {
-                    // orthographicScale = 21, feet at 16/42 below centre.
-                    let stageHeight = min(size.height * 0.48, size.width * 0.49)
-                    ExistingPageView(view: player)
-                        .frame(width: stageHeight * 0.62, height: stageHeight)
-                        .position(x: size.width * 0.20,
-                                  y: size.height * 0.688 - stageHeight * 0.386)
+                    HomePlayer(model: model, player: player, size: size)
                 }
                 VStack(alignment: .trailing, spacing: 8) {
                     VStack(spacing: 8) {
@@ -193,6 +403,8 @@ private struct LauncherPage: View {
                 .foregroundStyle(.white)
                 .environment(\.colorScheme, .dark)
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .allowsHitTesting(!model.flag("appearancePreview"))
+                .accessibilityHidden(model.flag("appearancePreview"))
             }
             .frame(width: size.width, height: size.height)
             .clipped()
@@ -493,6 +705,17 @@ private struct LauncherPage: View {
             settingsCard(spacing: 8) {
                 eyebrow("外观")
                 control("theme")
+                Divider()
+                Button { model.action("editBackground", [:]) } label: {
+                    inputHeader("启动器背景", icon: "photo.on.rectangle.angled") {
+                        Text("编辑背景与人物").font(.subheadline)
+                        Image(systemName: "chevron.right").font(.caption.bold())
+                    }
+                    .frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundColor(model.color("accent"))
+                .accessibilityIdentifier("nclr.settings.background")
             }
             settingsCard(spacing: 7) {
                 eyebrow("资源下载")

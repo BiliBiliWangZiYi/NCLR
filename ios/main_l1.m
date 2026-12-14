@@ -5303,6 +5303,7 @@ static NSArray<NSDictionary *> *NCLRLauncherVersionRows(BOOL home) {
 // The wardrobe uses neutral lighting. Home uses a warm key and cooler sky fill.
 @interface NCLRPlayerStage : SCNView
 @property (nonatomic, readonly) BOOL skyIsland;
+- (void)setPlayerYaw:(CGFloat)radians;
 - (instancetype)initWithFrame:(CGRect)frame skyIsland:(BOOL)skyIsland;
 - (void)showSkin:(UIImage *)skin cape:(UIImage *)cape slim:(BOOL)slim;
 @end
@@ -5395,10 +5396,14 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
 }
 
 - (void)rotatePlayer:(UIPanGestureRecognizer *)gesture {
-    _yaw += [gesture translationInView:self].x * 0.018;
+    [self setPlayerYaw:_yaw + [gesture translationInView:self].x * 0.018];
+    [gesture setTranslation:CGPointZero inView:self];
+}
+
+- (void)setPlayerYaw:(CGFloat)radians {
+    _yaw = radians;
     _model.eulerAngles = SCNVector3Make(0, _yaw, 0);
     [self updateSunlight];
-    [gesture setTranslation:CGPointZero inView:self];
 }
 
 - (SCNNode *)boxWithAtlas:(UIImage *)atlas uv:(CGPoint)uv size:(SCNVector3)size
@@ -5589,6 +5594,9 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
 
 @interface NCLRHomeController : NCLRPageController
 @property (nonatomic, copy) void (^onOpenPage)(NSInteger page);
+@property (nonatomic) BOOL appearancePreview;
+@property (nonatomic, strong) UIImage *customBackground;
+@property (nonatomic, strong) UIImage *islandBackground;
 @property (nonatomic, copy) NSString *sceneKey;
 @property (nonatomic, strong) UIImageView *sceneView;
 @property (nonatomic) CGRect sceneViewport;
@@ -5649,7 +5657,8 @@ static NSDictionary<NSString *, NSString *> *NCLRLoadedJavaMods;
 }
 
 - (void)showLandscape:(NSDictionary *)images {
-    self.sceneView.image = images[@"landscape"];
+    self.islandBackground = images[@"landscape"];
+    if (!self.customBackground) self.sceneView.image = self.islandBackground;
     [self.pageContent updateValues:@{@"block": images[@"block"]}];
 }
 
@@ -5728,11 +5737,21 @@ static NSDictionary<NSString *, NSString *> *NCLRLoadedJavaMods;
         @"title": selected.name ?: @"Minecraft 26.3",
         @"subtitle": [NSString stringWithFormat:@"%@ · %@ · %@", game, loader, state],
         @"playerView": stage,
+        @"appearancePreview": @(self.appearancePreview),
         @"versionCount": [NSString stringWithFormat:@"%lu", (unsigned long)store.versions.count],
         @"rows": NCLRLauncherVersionRows(YES),
     } action:^(NSString *action, NSDictionary *values) {
         NCLRHomeController *home = weakSelf;
-        if ([action isEqual:@"launch"]) [home launchTapped];
+        if ([action isEqual:@"background"]) {
+            home.customBackground = values[@"image"];
+            home.sceneView.contentMode = home.customBackground ? UIViewContentModeScaleAspectFill : UIViewContentModeScaleToFill;
+            home.sceneView.clipsToBounds = YES;
+            home.sceneView.image = home.customBackground ?: home.islandBackground;
+        } else if ([action isEqual:@"yaw"]) {
+            [stage setPlayerYaw:[values[@"degrees"] doubleValue] * M_PI / 180.0];
+        } else if (home.appearancePreview) {
+            if ([action isEqual:@"closeEditor"]) [home.parentViewController dismissViewControllerAnimated:YES completion:nil];
+        } else if ([action isEqual:@"launch"]) [home launchTapped];
         else if ([action isEqual:@"cancel"]) [home cancelLaunchPreparation];
         else if ([action isEqual:@"open"]) {
             NSInteger page = [values[@"page"] integerValue];
@@ -5764,6 +5783,10 @@ static NSDictionary<NSString *, NSString *> *NCLRLoadedJavaMods;
         UIImage *cape = capePath.length ? [UIImage imageWithContentsOfFile:capePath] : nil;
         BOOL slim = [NCLRString(account[@"skin"]) length] && [account[@"slim"] boolValue];
         [stage showSkin:skin cape:cape slim:slim];
+    }
+    if (self.appearancePreview) {
+        [self.pageContent updateValues:@{@"launchTitle": @"启动游戏"}];
+        return;
     }
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
     [center addObserver:self selector:@selector(prepareProgress:) name:NCLRPrepareProgressNotification object:nil];
@@ -7457,6 +7480,8 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
 @property (nonatomic, strong) UISwitch *keyVisibleSwitch;
 @end
 
+static const CGFloat NCLRLauncherSidebarWidth = 228.0;
+
 // The launcher and the game read the same controller profile from Documents.
 @interface NCLRSettingsController : NCLRPageController <UIDocumentPickerDelegate>
 @property (nonatomic, strong) UISlider *gyroSlider;
@@ -7590,10 +7615,42 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
         @"diagnostics": self.lastMouseDiagnostics ?: @"",
         @"about": [NSString stringWithFormat:@"NCLR Launcher · %@\n作者 ZRXMAXLNX、可心\nMinecraft 是 Mojang / Microsoft 的产品；本项目不是官方产品。", bundleVersion],
     } action:^(NSString *action, NSDictionary *unused) {
-        if ([action isEqual:@"cursor"]) [weakSelf pickMouseCursorPNG];
+        if ([action isEqual:@"editBackground"]) [weakSelf editLauncherBackground];
+        else if ([action isEqual:@"cursor"]) [weakSelf pickMouseCursorPNG];
         else if ([action isEqual:@"clear"]) [weakSelf clearData];
     }];
 }
+
+- (void)editLauncherBackground {
+    // Match the root controller's content column so placement and cropping are 1:1.
+    UIViewController *editor = [UIViewController new];
+    editor.modalPresentationStyle = UIModalPresentationFullScreen;
+    NCLRHomeController *preview = [NCLRHomeController new];
+    preview.appearancePreview = YES;
+    [editor addChildViewController:preview];
+    UIView *canvas = preview.view;
+    canvas.translatesAutoresizingMaskIntoConstraints = NO;
+    [editor.view addSubview:canvas];
+    UIViewController *panel = [preview.pageContent makeHomeEditor];
+    [editor addChildViewController:panel];
+    UIView *controls = panel.view;
+    controls.translatesAutoresizingMaskIntoConstraints = NO;
+    [editor.view addSubview:controls];
+    [NSLayoutConstraint activateConstraints:@[
+        [controls.leadingAnchor constraintEqualToAnchor:editor.view.leadingAnchor],
+        [controls.widthAnchor constraintEqualToConstant:NCLRLauncherSidebarWidth],
+        [controls.topAnchor constraintEqualToAnchor:editor.view.topAnchor],
+        [controls.bottomAnchor constraintEqualToAnchor:editor.view.bottomAnchor],
+        [canvas.leadingAnchor constraintEqualToAnchor:controls.trailingAnchor],
+        [canvas.trailingAnchor constraintEqualToAnchor:editor.view.trailingAnchor],
+        [canvas.topAnchor constraintEqualToAnchor:editor.view.safeAreaLayoutGuide.topAnchor],
+        [canvas.bottomAnchor constraintEqualToAnchor:editor.view.bottomAnchor],
+    ]];
+    [preview didMoveToParentViewController:editor];
+    [panel didMoveToParentViewController:editor];
+    [self presentViewController:editor animated:YES completion:nil];
+}
+
 - (UISwitch *)gyroAxisSwitch:(BOOL)on label:(NSString *)label enabled:(BOOL)enabled {
     UISwitch *toggle = [[UISwitch alloc] init];
     toggle.on = on;
@@ -7750,6 +7807,7 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
     [alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
     [alert addAction:[UIAlertAction actionWithTitle:@"清除" style:UIAlertActionStyleDestructive
         handler:^(UIAlertAction *action) {
+            [NCLRLauncherPageContent resetHomeAppearance];
             [[NSFileManager defaultManager] removeItemAtPath:NCLRStore.shared.configPath error:nil];
             [[NSFileManager defaultManager] removeItemAtPath:NCLRStore.shared.modsDirectory error:nil];
             [[NSFileManager defaultManager] removeItemAtPath:NCLRStore.shared.versionsDirectory error:nil];
@@ -10118,7 +10176,7 @@ static CIContext *NCLRTransitionCIContext(void) {
     self.content.translatesAutoresizingMaskIntoConstraints = NO;
     self.content.clipsToBounds = NO;
     [self.view insertSubview:self.content belowSubview:self.sidebar];
-    self.sidebarWidth = [self.sidebar.widthAnchor constraintEqualToConstant:228.0];
+    self.sidebarWidth = [self.sidebar.widthAnchor constraintEqualToConstant:NCLRLauncherSidebarWidth];
     [NSLayoutConstraint activateConstraints:@[
         [self.sidebar.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
         [self.sidebar.topAnchor constraintEqualToAnchor:self.view.topAnchor],
@@ -10237,7 +10295,7 @@ static CIContext *NCLRTransitionCIContext(void) {
 - (void)updateAccountSidebar {
     BOOL compactAccount = self.page == NCLRAccountPage && CGRectGetWidth(self.view.bounds) < 480;
     self.sidebar.hidden = compactAccount;
-    CGFloat width = compactAccount ? 0.0 : 228.0;
+    CGFloat width = compactAccount ? 0.0 : NCLRLauncherSidebarWidth;
     if (self.sidebarWidth.constant != width) self.sidebarWidth.constant = width;
     if ([self.currentPageController isKindOfClass:NCLRAccountController.class]) {
         NCLRAccountController *account = (NCLRAccountController *)self.currentPageController;
@@ -10320,6 +10378,8 @@ static CIContext *NCLRTransitionCIContext(void) {
         NCLRHomeController *outgoing = (NCLRHomeController *)self.currentPageController;
         UIImageView *scene = [[UIImageView alloc] initWithImage:outgoing.sceneView.image];
         scene.backgroundColor = outgoing.sceneView.backgroundColor;
+        scene.contentMode = outgoing.sceneView.contentMode;
+        scene.clipsToBounds = YES;
         scene.frame = self.view.bounds;
         scene.userInteractionEnabled = NO;
         [self.sidebar insertSubview:scene atIndex:0];
