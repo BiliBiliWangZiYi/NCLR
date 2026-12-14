@@ -1,0 +1,20 @@
+--- a/abi/nclr-wire-contract.json
++++ b/abi/nclr-wire-contract.json
+@@ -145,7 +145,7 @@
+     "crates/horizon-mod-vocab/src/client/particle_stacks.rs": "48e4ae22daa76f54cc297cf25c69e94a0a5934e75c2fd32e6ba39b3d89d5299b",
+     "crates/horizon-mod-vocab/src/client/particles.rs": "b088daf05042750b0fee2b075a235077162da862b582bc0f01f921efb3feeabc",
+     "crates/horizon-mod-vocab/src/client/player_chat.rs": "0ef18f21f0268d0ff88b53aa160aa1da9670003cad2856044e4c17dc7516d60d",
+-    "crates/horizon-mod-vocab/src/client/posed_parts.rs": "03612420de7182fe3039b6ae0b3e99b318e9e746f7b706440f0259021061baf7",
++    "crates/horizon-mod-vocab/src/client/posed_parts.rs": "eb0f1a7b39f4eaf1a02d9d122c8675f5073a367eedc17dbfd2a42f85b4d1b557",
+     "crates/horizon-mod-vocab/src/client/render_pipeline.rs": "1cb42fb87a4d3c90661cfcd396173494ed33ae2ec0de8b2b9c1484f85f495c8d",
+     "crates/horizon-mod-vocab/src/client/scene.rs": "25279766a5acfa7f9575948e32c3c480bd548ae13d65a557d207abdc851a817f",
+     "crates/horizon-mod-vocab/src/client/screenshot.rs": "3d2418a3791bb876d279e9b6c54144210d5f8851d17ac51a5597857dcc0fdafb",
+@@ -385,7 +385,7 @@
+     "crates/horizon-mod-vocab/src/exports/player_data.rs": "434f86aeebf5d2a60e9b634d3cf7fafe2c6db5f923610ce739bc52912211c552",
+     "crates/horizon-mod-vocab/src/exports/player_world.rs": "c6359766f52fd69307be6c740ab7b783ae5416f5ed04c5005d964a3e2bfc8acb",
+     "crates/horizon-mod-vocab/src/exports/poi_types.rs": "ea76f9e54d2dfd2b8b36c15858360032bf4174f2eb1c1b94fa97bc1ab1f896bf",
+-    "crates/horizon-mod-vocab/src/exports/posed_parts.rs": "b969490474ca4d6febea2b3db256ca9da1e45a41eb58a4bfc8d013c558852d5b",
++    "crates/horizon-mod-vocab/src/exports/posed_parts.rs": "952ebe775474986426a8f51e411edded0d90071cb35d18deeb0093fd6ad5cfb9",
+     "crates/horizon-mod-vocab/src/exports/preset_editor.rs": "2dad734f59552964c44574162535582ec586f4de5bc3552b47bc17a9062e3738",
+     "crates/horizon-mod-vocab/src/exports/professions.rs": "dbe9972c74119e8a3515324d8cab22d271c22511fc303e0c8bb17bc5f2c8da02",
+     "crates/horizon-mod-vocab/src/exports/rail_shape.rs": "f9ed16e93b8db8fb1da81dbb632455313b3464e7bb8b06a6ab52c4885009e9e9",
