@@ -1,0 +1,62 @@
+diff --git a/crates/horizon-mod-vocab/src/host/advancements.rs b/crates/horizon-mod-vocab/src/host/advancements.rs
+--- a/crates/horizon-mod-vocab/src/host/advancements.rs
++++ b/crates/horizon-mod-vocab/src/host/advancements.rs
+@@ -10,4 +10,16 @@
+     /// None when no advancement has that id.
+     #[access(WorldOnly)]
+     fn advancement(&mut self, id: &Identifier) -> Option<AdvancementInfo>;
++
++    /// Award one named criterion of a loaded advancement to an online player.
++    /// Returns whether progress changed. Unknown advancements, criteria, stale
++    /// players, and criteria already obtained return false. Completion rewards
++    /// and progress hooks run through the same path as a normal criterion grant.
++    #[access(WorldOnly)]
++    fn grant_advancement_criterion(
++        &mut self,
++        player: PlayerRef,
++        id: &Identifier,
++        criterion: &str,
++    ) -> bool;
+ }
+diff --git a/crates/horizon-client/src/game/modding/native_command_reads.rs b/crates/horizon-client/src/game/modding/native_command_reads.rs
+--- a/crates/horizon-client/src/game/modding/native_command_reads.rs
++++ b/crates/horizon-client/src/game/modding/native_command_reads.rs
+@@ -10,6 +10,38 @@
+ };
+ 
+ impl Game<'_> {
++    /// Award one criterion through the normal advancement progress path for
++    /// the selected player's turn (including guest state swaps and rewards).
++    pub(super) fn grant_advancement_criterion(
++        &mut self,
++        player: PlayerRef,
++        id: &Identifier,
++        criterion: &str,
++    ) -> bool {
++        if self.remote.is_some() || self.player(player.uuid()) != Some(player) {
++            return false;
++        }
++        let tree = self.advancement_tree();
++        let Some(index) = tree.find_id(&id.to_string()) else {
++            return false;
++        };
++        if !tree.list[index]
++            .criteria
++            .iter()
++            .any(|candidate| candidate.name == criterion)
++        {
++            return false;
++        }
++        let Some(target) = self.target_by_uuid(player.uuid()) else {
++            return false;
++        };
++        self.for_player(target, |game| {
++            game.load_advancements();
++            game.grant_advancement(index, Some(criterion))
++        })
++        .unwrap_or(false)
++    }
++
+     /// A parsed native command with the level and position it executes at: after `execute
+     /// in/at/positioned`, or the console's overworld spawn corner.
+     pub(super) fn native_invocation(
