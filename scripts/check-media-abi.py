@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""Check the ABI-1 append-only extension independently of MOD_ABI."""
+import hashlib
+import json
+from pathlib import Path
+import sys
+
+
+def digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def check(engine):
+    contract = json.loads((engine / "abi/nclr-wire-contract.json").read_bytes())
+    legacy = json.loads((engine / "crates/horizon-mod-wasm/src/legacy_abi1.json").read_bytes())
+    # e854aca's generated dispatch (including held calls), not its stale imports array.
+    checks = [
+        ("ABI", contract["mod_abi"], 1),
+        ("legacy layout", str(legacy["layout"]), "7170628247135325645"),
+        ("legacy profile", digest(legacy), "98dc1d0f6bfb37174d0acf88e994c3a4da3c5d095a1a0ada460e68df1627726f"),
+        ("old imports", digest(contract["imports"][:1459]), "7378631af6e92951bce92222e2c55ff7e974609eccc9084d06f72ffc011b3ddb"),
+        ("old callbacks", digest(contract["exports"][:846]), "1a4ee94df8c51e7f60e45406e6059fb1ff7c0978dc7c555e68ff88a10d51ea61"),
+    ]
+    methods = ("open", "poll", "seek", "analyze", "pause", "volume", "stop")
+    for i, suffix in enumerate(methods, 1459):
+        checks.append((suffix, contract["imports"][i], dict(id=i, owner="ClientHost", method="audio_" + suffix)))
+    for i, name in enumerate(("media_nonce", "media_local_minutes"), 1466):
+        checks.append((name, contract["imports"][i], dict(id=i, owner="ClientHost", method=name)))
+    # Both members are shipped in the legacy SDK. Do not rebuild them from the host.
+    std = Path(__file__).resolve().parents[1] / "ios/wasm-std"
+    for name, expected in (
+        ("horizon-wasm-std-1.99.1.wasm", "3e961c6b0eaac00c85b7c8d203b41165b6f6337cbf6592bbd5e0410d875ee1c1"),
+        ("horizon-wasm-std.wasm", "123d39c44516ea2fed47f9a8099b5a96e35a675cf802a7e9aa4d149cb781296b"),
+    ):
+        checks.append((name, hashlib.sha256((std / name).read_bytes()).hexdigest(), expected))
+    for label, actual, expected in checks:
+        if actual != expected:
+            raise SystemExit(f"NCLR media compatibility mismatch in {label}")
+    print("ABI 1: legacy profile, 1459 existing calls, 846 callbacks and 9 media calls verified")
+
+
+if __name__ == "__main__":
+    check(Path(sys.argv[1]))

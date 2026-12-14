@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import os, subprocess
+import os, subprocess, sys
 from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 h = Path(os.environ['HORIZON_DIR'])
@@ -161,3 +161,7 @@ apply(root / "patches/0043-nclr-cursor-arrow-fallback.patch")
 # The old 5x5 dot is not a pointer (ignored even when the atlas has it), and the
 # title screen shows the pointer too while the virtual mouse is on.
 apply(root / "patches/0044-nclr-cursor-tiny-sprite-and-title.patch")
+
+# Append media only after the previous wire contract and all existing overlays.
+apply(root / "patches/0045-nclr-media-abi1.patch", "--ignore-space-change")
+subprocess.run([sys.executable, str(root / "scripts/check-media-abi.py"), str(h)], check=True)
