@@ -19,6 +19,8 @@ test -d "$ICON_SOURCE/Assets"
 # PNGs over the new renditions. The legacy source assets remain in git.
 if [ -f "$ICON_DIR/BrandIcon.png" ]; then
     cp "$ICON_DIR/BrandIcon.png" "$APP/"
+else
+    cp "$ROOT/ios/icons/BrandIcon.png" "$APP/"
 fi
 
 xcrun --sdk "$SDK_NAME" actool "$ICON_SOURCE" \

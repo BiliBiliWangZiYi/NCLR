@@ -1,5 +1,7 @@
 import SwiftUI
 import UIKit
+import PhotosUI
+import UniformTypeIdentifiers
 
 @MainActor
 @objc(NCLRLauncherPageContent)
@@ -12,10 +14,25 @@ final class NCLRLauncherPageContent: NSObject {
          action: @escaping (String, [String: Any]) -> Void) {
         let model = LauncherPageModel(values: values, colors: colors, action: action)
         self.model = model
+        if page == "home" {
+            model.placement = HomePlacement.load()
+            model.background = HomeBackground.load()
+        }
         let host = UIHostingController(rootView: LauncherPage(page: page, model: model))
-        host.view.backgroundColor = colors["canvas"]
+        host.view.backgroundColor = page == "home" ? .clear : colors["canvas"]
         controller = host
         super.init()
+    }
+
+    @objc func makeHomeEditor() -> UIViewController {
+        let host = UIHostingController(rootView: HomeEditor(model: model))
+        host.view.backgroundColor = .clear
+        return host
+    }
+
+    @objc static func resetHomeAppearance() {
+        UserDefaults.standard.removeObject(forKey: HomePlacement.key)
+        try? HomeBackground.write(nil)
     }
 
     @objc func updateValues(_ values: [String: Any]) {
@@ -25,6 +42,15 @@ final class NCLRLauncherPageContent: NSObject {
 
 @MainActor
 private final class LauncherPageModel: ObservableObject {
+    @Published var previewSize: CGSize = .zero
+    @Published var placement = HomePlacement() {
+        didSet {
+            if placement.yaw != oldValue.yaw { action("yaw", ["degrees": placement.yaw]) }
+        }
+    }
+    @Published var background: CGImage? {
+        didSet { action("background", background.map { ["image": UIImage(cgImage: $0)] } ?? [:]) }
+    }
     @Published var values: [String: Any]
     let colors: [String: UIColor]
     let action: (String, [String: Any]) -> Void
@@ -41,6 +67,195 @@ private final class LauncherPageModel: ObservableObject {
 
     var rows: [LauncherRow] {
         (values["rows"] as? [[String: Any]] ?? []).compactMap(LauncherRow.init)
+    }
+}
+
+private struct HomePlayer: View {
+    @ObservedObject var model: LauncherPageModel
+    let player: UIView
+    let size: CGSize
+    @State private var dragStart: CGRect?
+
+    var body: some View {
+        let rect = model.placement.layout(in: size).frame
+        let editing = model.flag("appearancePreview")
+        ExistingPageView(view: player)
+            .frame(width: rect.width, height: rect.height)
+            .allowsHitTesting(!editing)
+            .accessibilityHidden(editing)
+            .overlay {
+                if editing {
+                    Color.clear.contentShape(Rectangle())
+                        .onAppear { model.previewSize = size }
+                        .onChange(of: size) { model.previewSize = $0 }
+                        .gesture(DragGesture(coordinateSpace: .global)
+                            .onChanged { gesture in
+                                guard size.width > 0, size.height > 0 else { return }
+                                let start = dragStart ?? rect
+                                dragStart = start
+                                var draft = model.placement
+                                draft.x = min(1, max(0, (start.midX + gesture.translation.width) / size.width))
+                                let feet = start.midY + start.height * HomePlacement.footOffset + gesture.translation.height
+                                draft.feet = min(1, max(0, feet / size.height))
+                                model.placement = draft
+                            }
+                            .onEnded { _ in dragStart = nil })
+                }
+            }
+            .position(x: rect.midX, y: rect.midY)
+    }
+}
+
+private struct HomePhotoPicker: UIViewControllerRepresentable {
+    let selected: (NSItemProvider?) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(selected) }
+    func makeUIViewController(context: Context) -> PHPickerViewController {
+        var config = PHPickerConfiguration()
+        config.filter = .images
+        let picker = PHPickerViewController(configuration: config)
+        picker.delegate = context.coordinator
+        return picker
+    }
+    func updateUIViewController(_ controller: PHPickerViewController, context: Context) {}
+
+    final class Coordinator: NSObject, PHPickerViewControllerDelegate {
+        let selected: (NSItemProvider?) -> Void
+        init(_ selected: @escaping (NSItemProvider?) -> Void) { self.selected = selected }
+        func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+            selected(results.first?.itemProvider)
+        }
+    }
+}
+
+private struct HomeEditor: View {
+    @ObservedObject var model: LauncherPageModel
+    @State private var photos = false
+    @State private var files = false
+    @State private var changedImage = false
+    @State private var busy = false
+    @State private var error: String?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Button("取消") { model.action("closeEditor", [:]) }
+                Spacer()
+                if busy { ProgressView() }
+                Spacer()
+                Button("保存", action: save).font(.headline)
+                    .accessibilityIdentifier("nclr.background.save")
+            }
+            .frame(minHeight: 44)
+            Divider()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("启动器背景").font(.headline)
+                    Menu {
+                        Button { photos = true } label: { Label("从相册选择", systemImage: "photo") }
+                        Button { files = true } label: { Label("从文件导入", systemImage: "folder") }
+                    } label: {
+                        Label(model.background == nil ? "导入图片" : "更换图片", systemImage: "photo.badge.plus")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    if model.background != nil {
+                        Button("恢复空岛背景") {
+                            model.background = nil
+                            changedImage = true
+                        }
+                    }
+                    Divider()
+                    Text("3D 人物").font(.headline)
+                    Text("拖动右侧人物调整位置").font(.caption).foregroundStyle(.secondary)
+                    slider("大小", $model.placement.scale, 0.5...2, 100, "%")
+                    slider("默认朝向", $model.placement.yaw, -180...180, 1, "°")
+                    let layout = model.placement.layout(in: model.previewSize)
+                    positionSlider("水平位置", $model.placement.x, layout.horizontal)
+                    positionSlider("垂直位置", $model.placement.feet, layout.vertical)
+                    Button("重置人物") { model.placement = HomePlacement() }
+                        .frame(minHeight: 44)
+                }
+                .padding(.vertical, 14)
+            }
+        }
+        .font(.subheadline)
+        .padding(.horizontal, 14)
+        .background(.regularMaterial, ignoresSafeAreaEdges: .all)
+        .disabled(busy)
+        .sheet(isPresented: $photos) {
+            HomePhotoPicker { provider in
+                photos = false
+                guard let provider else { return }
+                busy = true
+                provider.loadFileRepresentation(forTypeIdentifier: UTType.image.identifier) { url, _ in
+                    let image = url.flatMap(HomeBackground.read)
+                    DispatchQueue.main.async { finishImport(image) }
+                }
+            }
+        }
+        .fileImporter(isPresented: $files, allowedContentTypes: [.image]) { result in
+            guard case .success(let url) = result else { error = "无法打开图片文件"; return }
+            busy = true
+            Task {
+                let image = await Task.detached(priority: .userInitiated) {
+                    let access = url.startAccessingSecurityScopedResource()
+                    defer { if access { url.stopAccessingSecurityScopedResource() } }
+                    return HomeBackground.read(url)
+                }.value
+                finishImport(image)
+            }
+        }
+        .alert("启动器背景", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+            Button("好") { error = nil }
+        } message: { Text(error ?? "") }
+    }
+
+    private func positionSlider(_ title: String, _ value: Binding<CGFloat>, _ range: ClosedRange<CGFloat>) -> some View {
+        // The full track spans only reachable positions, including at maximum zoom.
+        let span = range.upperBound - range.lowerBound
+        let fraction = Binding<CGFloat>(
+            get: { min(1, max(0, (value.wrappedValue - range.lowerBound) / span)) },
+            set: { value.wrappedValue = range.lowerBound + $0 * span }
+        )
+        return slider(title, fraction, 0...1, 100, "%")
+    }
+
+    private func slider(_ title: String, _ value: Binding<CGFloat>, _ range: ClosedRange<CGFloat>,
+                        _ factor: CGFloat, _ suffix: String) -> some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text(title)
+                Spacer()
+                Text("\(Int((value.wrappedValue * factor).rounded()))\(suffix)").monospacedDigit()
+            }.font(.caption)
+            Slider(value: value, in: range, step: 1 / factor).accessibilityLabel(title)
+        }
+    }
+
+    private func finishImport(_ image: CGImage?) {
+        busy = false
+        guard let image else { error = "无法读取图片，请选择其他图片。"; return }
+        model.background = image
+        changedImage = true
+    }
+
+    private func save() {
+        busy = true
+        Task {
+            do {
+                let data = try JSONEncoder().encode(model.placement)
+                if changedImage {
+                    let image = model.background
+                    try await Task.detached(priority: .userInitiated) { try HomeBackground.write(image) }.value
+                }
+                UserDefaults.standard.set(data, forKey: HomePlacement.key)
+                model.action("closeEditor", [:])
+            } catch {
+                busy = false
+                self.error = "保存失败，请检查可用空间后重试。"
+            }
+        }
     }
 }
 
@@ -74,7 +289,9 @@ private struct LauncherPage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        if let title = toolbarTitle {
+        if page == "home" {
+            home
+        } else if let title = toolbarTitle {
             LauncherNavigation { toolbarPage(title: title) }
         } else {
             content
@@ -124,7 +341,6 @@ private struct LauncherPage: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 14) {
                     switch page {
-                    case "home": home(width: max(1, width - margin * 2))
                     case "versions": versions
                     case "mods", "pack": resources
                     case "settings": settings
@@ -141,89 +357,156 @@ private struct LauncherPage: View {
         .background { model.color("canvas").ignoresSafeArea() }
     }
 
-    private func home(width: CGFloat) -> some View {
-        Group {
-            HStack(spacing: 14) {
-                VStack(alignment: .leading, spacing: 8) {
-                    eyebrow("NCLR · 游戏大厅", color: "accent")
-                    text(model.text("title"), 28, .bold, "title")
-                    text(model.text("subtitle"), 11, .regular, "heroDetail")
-                    button(model.text("launchTitle"), primary: true, font: 17, height: 50,
-                           weight: .bold, fullWidth: true) { model.action("launch", [:]) }
-                        .disabled(model.flag("launchDisabled"))
-                    if model.flag("progressVisible") {
-                        progress(track: "raised", tint: "accent")
-                    }
-                    if !model.text("status").isEmpty {
-                        text(model.text("status"), 12, .medium, "status")
-                    }
-                    if model.flag("cancelVisible") {
-                        button("取消下载", fullWidth: true) { model.action("cancel", [:]) }
-                    }
-                }
-                .animation(model.flag("animate") && !reduceMotion ? .easeInOut(duration: 0.20) : nil,
-                           value: model.flag("progressVisible"))
-                .animation(model.flag("animate") && !reduceMotion ? .easeInOut(duration: 0.20) : nil,
-                           value: model.flag("cancelVisible"))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                playerStage.frame(width: width * 0.41)
-            }
-            .padding(.leading, 20)
-            .padding(EdgeInsets(top: 12, leading: 0, bottom: 12, trailing: 12))
-            .background(model.color("sunken"), in: RoundedRectangle(cornerRadius: 18))
-
-            HStack(spacing: 10) {
-                stat("版本", model.text("versionCount"))
-                stat("模组", model.text("modCount"))
-                stat("账号", model.text("accountStatus"))
-            }
-            eyebrow("版本库")
-            ForEach(model.rows) { row in
-                card {
-                    HStack(spacing: 12) {
-                        rowTitle(row)
-                        text(row.badge, 10, .semibold, row.current ? "current" : "subdued")
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
-                }
-            }
-        }
-    }
-
-    private var playerStage: some View {
-        ZStack {
-            Image(systemName: "circle.dotted")
-                .font(.system(size: 108, weight: .ultraLight))
-                .foregroundColor(model.color("accent").opacity(0.26))
-                .offset(y: -6)
-                .accessibilityHidden(true)
-            VStack(spacing: 0) {
+    private var home: some View {
+        GeometryReader { geometry in
+            let size = CGSize(width: geometry.size.width + geometry.safeAreaInsets.trailing,
+                              height: geometry.size.height + geometry.safeAreaInsets.bottom)
+            let compact = size.width < 580 || size.height < 380
+            let edge: CGFloat = compact ? 12 : size.height > 580 ? 28 : 18
+            let barHeight: CGFloat = compact ? 48 : size.height > 580 ? 68 : 56
+            let trailing = max(edge, geometry.safeAreaInsets.trailing + 6)
+            let cardWidth = min(size.width * 0.218, size.height > 580 ? 172 : 142,
+                                max(76, (size.width * 0.515 - trailing - 8) / 2))
+            let compactStats = compact || cardWidth < 123
+            ZStack {
                 if let player = model.values["playerView"] as? UIView {
-                    ExistingPageView(view: player)
-                        .frame(minHeight: 170, maxHeight: .infinity)
+                    HomePlayer(model: model, player: player, size: size)
                 }
-                text(model.text("player"), 13, .semibold, "ink")
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 8)
-                    .padding(.bottom, 10)
+                VStack(alignment: .trailing, spacing: 8) {
+                    VStack(spacing: 8) {
+                        HStack(spacing: 8) {
+                            stat("已启用模组", "puzzlepiece.fill", "modCount", 2, compactStats)
+                            stat("游戏实例", "square.stack.3d.up.fill", "versionCount", 1, compactStats)
+                        }
+                        HStack(spacing: 8) {
+                            stat("光影包", "sun.max.fill", "shaderCount", 3, compactStats)
+                            stat("资源包", "shippingbox.fill", "packCount", 4, compactStats)
+                        }
+                    }
+                    .frame(width: cardWidth * 2 + 8)
+                    Spacer(minLength: 0)
+                    if model.flag("progressVisible") || !model.text("status").isEmpty {
+                        statusBar
+                    }
+                    HStack(spacing: 10) {
+                        versionPicker(height: barHeight)
+                            .frame(width: min(size.width * 0.40, 290))
+                        Spacer(minLength: 0)
+                        launchButton(height: barHeight)
+                            .frame(width: min(size.width * 0.32, 244))
+                    }
+                }
+                .padding(.leading, edge)
+                .padding(.trailing, trailing)
+                .padding(.top, edge)
+                .padding(.bottom, max(edge, geometry.safeAreaInsets.bottom + 4))
+                .foregroundStyle(.white)
+                .environment(\.colorScheme, .dark)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .allowsHitTesting(!model.flag("appearancePreview"))
+                .accessibilityHidden(model.flag("appearancePreview"))
             }
+            .frame(width: size.width, height: size.height)
+            .clipped()
         }
-        .frame(minHeight: 204)
-        .background(model.color("canvas"), in: RoundedRectangle(cornerRadius: 16))
-        .clipShape(RoundedRectangle(cornerRadius: 16))
     }
 
-    private func stat(_ name: String, _ value: String) -> some View {
-        card {
-            VStack(alignment: .leading, spacing: 5) {
-                eyebrow(name)
-                text(value, 20, .bold, "title")
+    private func stat(_ title: String, _ symbol: String, _ key: String, _ page: Int, _ compact: Bool) -> some View {
+        Button { model.action("open", ["page": page]) } label: {
+            HStack(spacing: compact ? 5 : 9) {
+                if !compact {
+                    Image(systemName: symbol).font(.system(size: 19, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.85)).frame(width: 23)
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).font(.caption.weight(.semibold))
+                    Text(model.text(key)).font(.system(.title3, design: .rounded).bold()).monospacedDigit()
+                }
+                .lineLimit(1).minimumScaleFactor(0.65)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold))
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .padding(.horizontal, compact ? 9 : 12)
+            .frame(maxWidth: .infinity, minHeight: compact ? 46 : 56)
+            .homeGlass(radius: 18)
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title + "，" + model.text(key))
+        .accessibilityIdentifier("nclr.home." + key)
+    }
+
+    private func versionPicker(height: CGFloat) -> some View {
+        Menu {
+            ForEach(model.rows) { row in
+                Button { model.action("select", ["index": row.index]) } label: {
+                    Label(row.title + " · " + row.detail, systemImage: row.current ? "checkmark" : "cube")
+                }
+            }
+            Divider()
+            Button { model.action("open", ["page": 1]) } label: {
+                Label("管理版本", systemImage: "square.stack.3d.up")
+            }
+        } label: {
+            HStack(spacing: 9) {
+                if let icon = model.values["block"] as? UIImage {
+                    Image(uiImage: icon).resizable().interpolation(.none)
+                        .frame(width: height * 0.65, height: height * 0.65)
+                } else {
+                    Image(systemName: "cube.fill")
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(model.text("title")).font(.headline)
+                    Text(model.text("subtitle")).font(.caption).foregroundStyle(.white.opacity(0.9))
+                }
+                .lineLimit(1).minimumScaleFactor(0.7)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.down").font(.caption.bold())
+            }
+            .padding(.leading, 12).padding(.trailing, 17)
+            .frame(maxWidth: .infinity).frame(height: height)
+            .homeGlass(radius: height / 2)
+        }
+        .buttonStyle(.plain)
+        .disabled(model.flag("launchDisabled"))
+        .accessibilityIdentifier("nclr.home.version")
+    }
+
+    private func launchButton(height: CGFloat) -> some View {
+        let disabled = model.flag("launchDisabled")
+        return Button { model.action("launch", [:]) } label: {
+            HStack(spacing: 9) {
+                if disabled { ProgressView().tint(.white) }
+                else { Image(systemName: "play.fill") }
+                Text(model.text("launchTitle")).lineLimit(1).minimumScaleFactor(0.63)
+            }
+            .font(.system(size: height * 0.33, weight: .bold))
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity).frame(height: height)
+            .homeGlass(radius: height / 2, primary: true)
+            .shadow(color: .black.opacity(0.2), radius: 6, y: 3)
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+        .accessibilityIdentifier("nclr.home.launch")
+    }
+
+    private var statusBar: some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(model.text("status")).font(.caption.weight(.medium)).lineLimit(2)
+                if model.flag("progressVisible") {
+                    ProgressView(value: min(1, max(0, model.values["progress"] as? Float ?? 0)))
+                        .tint(.mint)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if model.flag("cancelVisible") {
+                Button("取消下载") { model.action("cancel", [:]) }
+                    .font(.subheadline.bold()).buttonStyle(.plain).frame(minHeight: 44)
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, model.flag("cancelVisible") ? 2 : 10)
+        .homeGlass(radius: 16, interactive: false)
     }
 
     private var versions: some View {
@@ -432,6 +715,17 @@ private struct LauncherPage: View {
             settingsCard(spacing: 8) {
                 eyebrow("外观")
                 control("theme")
+                Divider()
+                Button { model.action("editBackground", [:]) } label: {
+                    inputHeader("启动器背景", icon: "photo.on.rectangle.angled") {
+                        Text("编辑背景与人物").font(.subheadline)
+                        Image(systemName: "chevron.right").font(.caption.bold())
+                    }
+                    .frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundColor(model.color("accent"))
+                .accessibilityIdentifier("nclr.settings.background")
             }
             settingsCard(spacing: 7) {
                 eyebrow("资源下载")
@@ -618,6 +912,38 @@ private struct SceneOpacityControl: Identifiable {
         self.id = id
         self.title = title
         self.slider = slider
+    }
+}
+
+private struct HomeGlass: ViewModifier {
+    let radius: CGFloat
+    let primary: Bool
+    let interactive: Bool
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        let green = Color(red: 0.0, green: 0.47, blue: 0.29)
+        let ink = Color(red: 0.07, green: 0.11, blue: 0.19)
+        Group {
+            if opaque {
+                content.background(primary ? green : ink, in: shape)
+            } else if #available(iOS 26.0, *) {
+                content.glassEffect(.regular.tint(primary ? green.opacity(0.92) : ink.opacity(0.36))
+                    .interactive(interactive), in: shape)
+            } else {
+                content.background(primary ? green.opacity(0.9) : ink.opacity(0.36), in: shape)
+                    .background(.ultraThinMaterial, in: shape)
+                    .overlay(shape.strokeBorder(.white.opacity(0.28), lineWidth: 0.8))
+            }
+        }
+        .contentShape(shape)
+    }
+}
+
+private extension View {
+    func homeGlass(radius: CGFloat, primary: Bool = false, interactive: Bool = true) -> some View {
+        modifier(HomeGlass(radius: radius, primary: primary, interactive: interactive))
     }
 }
 

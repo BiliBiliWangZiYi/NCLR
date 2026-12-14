@@ -10,6 +10,8 @@ NS_ASSUME_NONNULL_BEGIN
                      values:(NSDictionary<NSString *, id> *)values
                      colors:(NSDictionary<NSString *, UIColor *> *)colors
                      action:(void (^)(NSString *name, NSDictionary<NSString *, id> *values))action;
+- (UIViewController *)makeHomeEditor;
++ (void)resetHomeAppearance;
 - (void)updateValues:(NSDictionary<NSString *, id> *)values;
 @end
 

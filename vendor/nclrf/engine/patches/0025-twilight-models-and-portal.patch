@@ -1,0 +1,118 @@
+diff --git a/crates/horizon-client/src/mobs.rs b/crates/horizon-client/src/mobs.rs
+--- a/crates/horizon-client/src/mobs.rs
++++ b/crates/horizon-client/src/mobs.rs
+@@ -263,6 +263,11 @@ static CONTENT_ANIMATIONS: std::sync::OnceLock<
+ static CONTENT_MODEL_IDS: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<String>>> =
+     std::sync::OnceLock::new();
+ 
++/// Content entity types whose row sets an explicit texture override.
++static CONTENT_TEXTURE_IDS: std::sync::OnceLock<
++    std::sync::Mutex<std::collections::HashSet<String>>,
++> = std::sync::OnceLock::new();
++
+ /// Whether entity type `id` names its own baked body model.
+ pub fn is_content_model(id: &str) -> bool {
+     CONTENT_MODEL_IDS
+@@ -271,6 +276,14 @@ pub fn is_content_model(id: &str) -> bool {
+         .is_some()
+ }
+ 
++/// Whether entity type `id` sets its own fixed texture.
++pub fn has_content_texture(id: &str) -> bool {
++    CONTENT_TEXTURE_IDS
++        .get()
++        .and_then(|ids| ids.lock().ok()?.contains(id).then_some(()))
++        .is_some()
++}
++
+ /// The content animation of entity type `id`, when it has one.
+ pub fn content_animation(id: &str) -> Option<Arc<ContentAnimation>> {
+     CONTENT_ANIMATIONS
+@@ -573,6 +586,13 @@ impl MobTypes {
+                     .unwrap_or_else(|e| e.into_inner())
+                     .insert(id.clone());
+             }
++            if t["texture"].is_string() {
++                CONTENT_TEXTURE_IDS
++                    .get_or_init(|| std::sync::Mutex::new(std::collections::HashSet::new()))
++                    .lock()
++                    .unwrap_or_else(|e| e.into_inner())
++                    .insert(id.clone());
++            }
+             if let Some(value) = t.get("animation")
+                 && let Ok(anim) = serde_json::from_value::<ContentAnimation>(value.clone())
+             {
+diff --git a/crates/horizon-client/src/mobs/render.rs b/crates/horizon-client/src/mobs/render.rs
+--- a/crates/horizon-client/src/mobs/render.rs
++++ b/crates/horizon-client/src/mobs/render.rs
+@@ -230,6 +230,9 @@ pub fn body(m: &Mob) -> (Cow<'static, str>, Cow<'_, str>) {
+             m.skin.as_deref().unwrap_or(&m.kind.texture).into(),
+         );
+     }
++    if super::has_content_texture(&m.kind.id) {
++        return (m.kind.model_name().into(), m.kind.texture.as_str().into());
++    }
+     match m.species() {
+         S::Llama | S::TraderLlama => {
+             let name = if m.species() == S::Llama {
+@@ -570,6 +573,9 @@ pub fn layers(m: &Mob, age: f32) -> Vec<Layer> {
+     if avatar(m) {
+         return v;
+     }
++    if crate::mobs::is_content_model(&m.kind.id) {
++        return v;
++    }
+     let white = 0xFFFF_FFFF;
+     fn push(
+         v: &mut Vec<Layer>,
+@@ -783,7 +789,7 @@ pub fn layers(m: &Mob, age: f32) -> Vec<Layer> {
+             }
+         }
+         // SlimeOuterLayer: the translucent outer cube.
+-        S::Slime => push(&mut v, "slime#outer", "entity/slime/slime", white, false),
++        S::Slime => push(&mut v, "slime#outer", m.kind.texture.clone(), white, false),
+         // SheepWoolUndercoatLayer has no isSheared guard: a sheared dyed sheep
+         // keeps it, while only SheepWoolLayer stops.
+         S::Sheep => {
+diff --git a/crates/horizon-client/src/game/world/tf_portal.rs b/crates/horizon-client/src/game/world/tf_portal.rs
+--- a/crates/horizon-client/src/game/world/tf_portal.rs
++++ b/crates/horizon-client/src/game/world/tf_portal.rs
+@@ -13,8 +13,19 @@ impl Game<'_> {
+         let Some(host) = self.lan.as_ref() else {
+             return;
+         };
++        // Only the Twilight Forest's own portals send a player back; an
++        // Overworld portal belongs to the content mod's entry path.
++        if self.dim.id() != "twilightforest:twilight_forest" {
++            return;
++        }
+         let players: Vec<(u32, [f64; 3])> =
+             host.hub.guests.iter().map(|g| (g.conn, g.position)).collect();
++        // Give a player who just arrived through a portal a moment to step off
++        // it: the arrival pool is placed under their feet, and returning in the
++        // same breath would bounce every trip straight home.
++        static ARRIVED: OnceLock<Mutex<HashMap<u32, u64>>> = OnceLock::new();
++        let arrived = ARRIVED.get_or_init(Default::default);
++        const ARRIVAL_GRACE: u64 = 100;
+         for (conn, p) in players {
+             let (x, y, z) = (p[0].floor() as i32, p[1].floor() as i32, p[2].floor() as i32);
+             let mut inside = false;
+@@ -26,8 +37,18 @@ impl Game<'_> {
+                 }
+             }
+             if !inside {
++                if let Ok(mut map) = arrived.lock() {
++                    map.remove(&conn);
++                }
+                 continue;
+             }
++            {
++                let mut map = arrived.lock().unwrap_or_else(|e| e.into_inner());
++                let seen = *map.entry(conn).or_insert(now);
++                if now < seen.saturating_add(ARRIVAL_GRACE) {
++                    continue;
++                }
++            }
+             if let Ok(mut map) = ready.lock() {
+                 if map.get(&conn).is_some_and(|&t| t + 40 > now) {
+                     continue;
