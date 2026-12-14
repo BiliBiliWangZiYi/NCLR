@@ -1,0 +1,49 @@
+diff --git a/crates/horizon-client/src/game/interface/frame_geometry.rs b/crates/horizon-client/src/game/interface/frame_geometry.rs
+index 9a0bea5..cf418b2 100644
+--- a/crates/horizon-client/src/game/interface/frame_geometry.rs
++++ b/crates/horizon-client/src/game/interface/frame_geometry.rs
+@@ -309,6 +309,11 @@ impl Game<'_> {
+                     motion.pose == horizon_client::pose::Pose::Crouching
+                 }),
+                 using_item: self.used_hand() == Some(hand) && item.is_some(),
++                ticks_using_item: self
++                    .using
++                    .filter(|_| self.used_hand() == Some(hand))
++                    .map_or(0, |(_, ticks)| ticks as i32),
++                mining_progress: self.mining.as_ref().map_or(0.0, |mining| mining.progress),
+             };
+             // RenderHandEvent: the mods pose the hand, draw in it or leave vanilla's out.
+             if snapshot.is_some()
+diff --git a/crates/horizon-mod-vocab/src/client/types.rs b/crates/horizon-mod-vocab/src/client/types.rs
+index 92e55d4..05f056a 100644
+--- a/crates/horizon-mod-vocab/src/client/types.rs
++++ b/crates/horizon-mod-vocab/src/client/types.rs
+@@ -357,6 +357,11 @@ pub struct HandRender<'a> {
+     pub sneaking: bool,
+     /// Whether the stack this hand shows is the one in use.
+     pub using_item: bool,
++    /// Ticks the hand's stack has been in use, 0 when it is not (`getTicksUsingItem`).
++    pub ticks_using_item: i32,
++    /// How far the local player has mined the block being broken, 0 (nothing) to 1
++    /// (about to break); 0 while not mining.
++    pub mining_progress: f32,
+ }
+ 
+ /// Context for a player tuning a note block.
+diff --git a/crates/horizon-mod-vocab/src/hooks/render_hand.rs b/crates/horizon-mod-vocab/src/hooks/render_hand.rs
+index 46d9d71..699f465 100644
+--- a/crates/horizon-mod-vocab/src/hooks/render_hand.rs
++++ b/crates/horizon-mod-vocab/src/hooks/render_hand.rs
+@@ -24,8 +24,10 @@ pub trait Hooks {
+     /// map) after the whole-hand pose, each around its own vanilla pose. Read
+     /// the frame from `render`: `camera_yaw`, `move_input` (forward and left,
+     /// -1..1), `velocity` in blocks per tick, `on_ground`, `sprinting`,
+-    /// `sneaking` and whether this hand's stack is `using_item`. Setting none
+-    /// of them draws the hand as vanilla does.
++    /// `sneaking`, whether this hand's stack is `using_item`, how many
++    /// `ticks_using_item` it has been in use, and how far the local player has
++    /// mined (`mining_progress`, 0 to 1). Setting none of them draws the hand as
++    /// vanilla does.
+     #[hook(
+         side = "client",
+         version = 2,
