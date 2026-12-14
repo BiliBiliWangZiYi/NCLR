@@ -2228,7 +2228,7 @@ static void NCLRObserveGamepadCurrent(id target) {
     }
     if (*slot == down) return;
     *slot = down;
-    if (NCLRHardwareGameActive && GCMouse.mice.count == 0) {
+    if (NCLRHardwareGameActive && GCMouse.mice.count == 0 && !NCLRVirtualMouseMode) {
         if (self.phoneMouseCaptured && !self.mouseLook) {
             [self publishMenuCursorInView:self.gamePointerWindow.rootViewController.view];
             if (down && !self.loggedPhoneGameClick) {
@@ -2478,7 +2478,7 @@ static void NCLRObserveGamepadCurrent(id target) {
     self.cursor = CGPointMake(
         MAX(CGRectGetMinX(bounds), MIN(CGRectGetMaxX(bounds) - 1.0 / scale, self.cursor.x)),
         MAX(CGRectGetMinY(bounds), MIN(CGRectGetMaxY(bounds) - 1.0 / scale, self.cursor.y)));
-    if (GCMouse.mice.count > 0) return;
+    if (GCMouse.mice.count > 0 || NCLRVirtualMouseMode) return;
     horizon_ios_hardware_mouse_position((self.cursor.x - CGRectGetMinX(bounds)) * scale,
                                         (self.cursor.y - CGRectGetMinY(bounds)) * scale);
 }
@@ -2605,6 +2605,7 @@ static void NCLRObserveGamepadCurrent(id target) {
 
 - (void)handlePointerEvent:(UIEvent *)event {
     if (!self.mouse || (event.type != UIEventTypeHover && event.type != UIEventTypeTouches)) return;
+    if (NCLRVirtualMouseMode && GCMouse.mice.count == 0) return;
     if (NCLRUsesPhoneMouseCapture()) {
         // Some iPhone pointing devices expose button edges on a hover event.
         // Use the mask only; its absolute coordinates belong to UIKit.
@@ -3007,7 +3008,7 @@ static void NCLRObserveGamepadCurrent(id target) {
     *slot = down;
     // Horizon PE: a real mouse is the pointer, so the touch-driven one never
     // sends a second click beside it.
-    if (NCLRHardwareGameActive && GCMouse.mice.count == 0) {
+    if (NCLRHardwareGameActive && GCMouse.mice.count == 0 && !NCLRVirtualMouseMode) {
         horizon_ios_hardware_mouse_button(button, down ? 1 : 0);
     }
     if (!down && self.lockDesired && !self.lockHeld) {
@@ -3064,6 +3065,7 @@ static void NCLRObserveGamepadCurrent(id target) {
 
 - (void)handlePointerEvent:(UIEvent *)event {
     if (!self.mouse || (event.type != UIEventTypeHover && event.type != UIEventTypeTouches)) return;
+    if (NCLRVirtualMouseMode && GCMouse.mice.count == 0) return;
     [self refreshPointerLock];
     UIWindow *window = self.gamePointerWindow;
     if (!self.mouseInputActive || self.lockHeld || self.mouseLook || !window) return;

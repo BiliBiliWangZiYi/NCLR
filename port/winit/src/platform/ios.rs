@@ -296,6 +296,14 @@ pub fn drawn_pointer() -> bool {
     crate::platform_impl::drawn_pointer()
 }
 
+/// Whether the game owns the pointer and UIKit's indirect pointer (the system
+/// pointer or an iPad trackpad) must not also become game mouse input. The
+/// NCLR shell/engine sets this while a phone draws its own GameController
+/// pointer or uses the touch virtual mouse.
+pub fn set_indirect_pointer_ignored(ignored: bool) {
+    crate::platform_impl::set_indirect_pointer_ignored(ignored);
+}
+
 /// Committed text from the shell's IME view (Chinese composition included).
 pub fn send_ime_commit(text: &str) {
     crate::platform_impl::hardware_input::send_ime_commit(text);

@@ -1,0 +1,92 @@
+﻿diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
+index fbeddeb..21fbacb 100644
+--- a/crates/horizon-client/src/game.rs
++++ b/crates/horizon-client/src/game.rs
+@@ -4937,11 +4937,11 @@ impl Game<'_> {
+         batch
+     }
+     #[cfg(target_os = "ios")]
+-    /// The L/R pair belongs to the screens a trade or a menu is worked on: the
+-    /// pair stays off the title screen and off the world.
++    /// The L/R pair belongs to the touch virtual mouse: the screens a trade or a
++    /// menu is worked on. A real mouse alone does not show the pair.
+     #[cfg(target_os = "ios")]
+     fn ios_menu_pointer_buttons_shown(&self) -> bool {
+-        self.ios_menu_pointer_enabled()
++        self.ios_virtual_mouse_menu_active()
+             && matches!(
+                 self.screen,
+                 Screen::Inventory | Screen::Creative | Screen::Paused | Screen::Chat
+@@ -4959,21 +4959,35 @@ impl Game<'_> {
+         self.ios_menu_pointer.set_centres(pair);
+     }
+ 
++    /// The touch virtual mouse follows its switch, whatever mouse is attached:
++    /// a real mouse adds its own pointer on a phone (and the system's on a pad),
++    /// it does not turn the virtual mouse off.
++    #[cfg(target_os = "ios")]
++    fn ios_virtual_mouse_active(&self) -> bool {
++        crate::entry::ios_virtual_mouse_mode()
++    }
++
+     #[cfg(target_os = "ios")]
+     fn ios_menu_pointer_enabled(&self) -> bool {
+         // The title screen owns the window like a menu does; a world the player
+         // is looking at does not. On a phone there is no pointer of the system's
+-        // own, so a real mouse's pointer is the one the game draws -- the virtual
+-        // mouse switch does not hide it. A pad has the system pointer already.
++        // own, so a real mouse's pointer is the one the game draws. A pad has
++        // the system pointer already.
+         let own_pointer =
+             crate::entry::ios_hardware_pointer_own() && crate::entry::ios_hardware_mouse();
+-        (crate::entry::ios_virtual_mouse_mode() || own_pointer)
++        (self.ios_virtual_mouse_active() || own_pointer)
+             && (self.gui_takes_touch() || self.title.is_some())
+             && !crate::entry::ios_touch_hub_open()
+-            && (own_pointer || !crate::entry::ios_hardware_mouse())
+             && self.focused
+     }
+ 
++    /// The L/R pair and the touch routing belong to the virtual mouse switch;
++    /// a real mouse draws its pointer whatever that switch says.
++    #[cfg(target_os = "ios")]
++    fn ios_virtual_mouse_menu_active(&self) -> bool {
++        self.ios_virtual_mouse_active() && self.ios_menu_pointer_enabled()
++    }
++
+     #[cfg(target_os = "ios")]
+     fn apply_ios_menu_pointer(
+         &mut self,
+@@ -5041,7 +5055,7 @@ impl Game<'_> {
+     #[cfg(target_os = "ios")]
+     pub(super) fn tick_ios_menu_pointer(&mut self, event_loop: &dyn EventLoopCtl) {
+         let context = self
+-            .ios_menu_pointer_enabled()
++            .ios_virtual_mouse_menu_active()
+             .then_some((self.screen, self.title.is_some()));
+         if self.ios_menu_pointer_context != context {
+             self.reset_ios_menu_pointer(event_loop);
+@@ -5066,7 +5080,7 @@ impl Game<'_> {
+         offset: (f64, f64),
+     ) -> bool {
+         self.tick_ios_menu_pointer(event_loop);
+-        if !self.ios_menu_pointer_enabled() {
++        if !self.ios_virtual_mouse_menu_active() {
+             return false;
+         }
+         let size = self
+@@ -10711,6 +10725,14 @@ impl Game<'_> {
+                             && !self.gui_takes_touch()
+                             && self.server_packs.prompt.is_none();
+                         self.ios_hardware_mouse = mouse;
++                        // The game draws a phone's pointer itself: the real
++                        // GameController mouse's or the touch virtual mouse's.
++                        // UIKit's indirect pointer is the system's and must not
++                        // become a second source of mouse input.
++                        winit::platform::ios::set_indirect_pointer_ignored(
++                            crate::entry::ios_hardware_pointer_own()
++                                && (mouse || crate::entry::ios_virtual_mouse_mode()),
++                        );
+                         crate::entry::set_ios_pointer_hidden(mouse_look);
+                         // A screen that owns the fingers is also what tells the
+                         // shell its virtual mouse may right click.

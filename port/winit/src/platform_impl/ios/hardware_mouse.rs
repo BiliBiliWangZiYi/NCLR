@@ -1,4 +1,4 @@
-﻿//! Relative mouse input from Apple's public GameController API (iPadOS 14+).
+//! Relative mouse input from Apple's public GameController API (iPadOS 14+).
 //! Handlers run on GCDevice's default main queue, the same thread as UIKit/winit.
 use super::{
     app_state::{self, EventWrapper},
@@ -28,6 +28,20 @@ static DRAWN_POINTER: AtomicBool = AtomicBool::new(false);
 
 pub(crate) fn drawn_pointer() -> bool {
     DRAWN_POINTER.load(Ordering::Relaxed)
+}
+
+/// The game owns the pointer itself: a phone's GameController mouse whose
+/// pointer the game draws, or the touch virtual mouse. UIKit's indirect
+/// pointer is then the system's pointer or a trackpad, not our mouse, and its
+/// touches must not become a second set of mouse events.
+static INDIRECT_POINTER_IGNORED: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn set_indirect_pointer_ignored(ignored: bool) {
+    INDIRECT_POINTER_IGNORED.store(ignored, Ordering::Relaxed);
+}
+
+pub(crate) fn indirect_pointer_ignored() -> bool {
+    INDIRECT_POINTER_IGNORED.load(Ordering::Relaxed)
 }
 
 /// Horizon PE: whether a GameController mouse is attached.

@@ -558,8 +558,14 @@ impl WinitView {
             // A UIKit indirect pointer is the player's pointer on a device that has no
             // system cursor of its own (an iPhone with AssistiveTouch) and is not captured:
             // its position is the menu cursor and its press is the left button. A captured
-            // pointer is the game's, and GCMouse reports it through hardware_mouse.
-            if touch_type == UITouchType::IndirectPointer && self.ivars().mouse.captured() {
+            // pointer is the game's, and GCMouse reports it through hardware_mouse. The
+            // game also draws a phone's real-mouse pointer itself and the touch virtual
+            // mouse: then this indirect pointer is the system's and must not become a
+            // second mouse.
+            if touch_type == UITouchType::IndirectPointer
+                && (self.ivars().mouse.captured()
+                    || super::hardware_mouse::indirect_pointer_ignored())
+            {
                 continue;
             }
             let logical_location = touch.locationInView(Some(self));

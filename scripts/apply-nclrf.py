@@ -178,3 +178,10 @@ apply(root / "patches/0046-nclr-hpe-own-pointer.patch")
 # flags every frame, so winit kept its own capture off (and its `CursorMoved`
 # and drawn pointer on) beside the engine's look.
 apply(root / "patches/0047-ios-hpe-pointer-capture.patch")
+
+# The touch virtual mouse follows its switch whether or not a mouse is
+# attached; a real mouse always shows its own pointer. The L/R pair and touch
+# routing belong to the switch (a real mouse alone does not enable them), and a
+# phone whose game draws its pointer ignores the system's UIKit indirect
+# pointer instead of accepting a second mouse.
+apply(root / "patches/0048-ios-pointer-ownership.patch")
