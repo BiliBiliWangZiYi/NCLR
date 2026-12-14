@@ -52,6 +52,7 @@ fi
 if nclr_uses_swift_page_content "$MAIN_SOURCE"; then
     test -s "$ROOT/ios/NCLRLauncherPageContent.h"
     test -s "$ROOT/ios/NCLRLauncherPageContent.swift"
+    test -s "$ROOT/ios/NCLRHomeAppearance.swift"
 fi
 
 if nclr_uses_touchpad_layout "$MAIN_SOURCE"; then

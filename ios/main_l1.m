@@ -2,6 +2,7 @@
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <ImageIO/ImageIO.h>
 #import "NCLRSidebar.h"
+#import "NCLRSkyIsland.h"
 #import "NCLRLauncherPageContent.h"
 #import "NCLRAccountSheets.h"
 #import "NCLRAuthSession.h"
@@ -5769,8 +5770,11 @@ static NSArray<NSDictionary *> *NCLRLauncherVersionRows(BOOL home) {
 
 #pragma mark - Pages
 
-// A small, unlit voxel scene. Each face samples the account's original texture.
+// The wardrobe uses neutral lighting. Home uses a warm key and cooler sky fill.
 @interface NCLRPlayerStage : SCNView
+@property (nonatomic, readonly) BOOL skyIsland;
+- (void)setPlayerYaw:(CGFloat)radians;
+- (instancetype)initWithFrame:(CGRect)frame skyIsland:(BOOL)skyIsland;
 - (void)showSkin:(UIImage *)skin cape:(UIImage *)cape slim:(BOOL)slim;
 @end
 
@@ -5812,8 +5816,13 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
     CGFloat _yaw;
 }
 - (instancetype)initWithFrame:(CGRect)frame {
+    return [self initWithFrame:frame skyIsland:NO];
+}
+
+- (instancetype)initWithFrame:(CGRect)frame skyIsland:(BOOL)skyIsland {
     self = [super initWithFrame:frame options:nil];
     if (!self) return nil;
+    _skyIsland = skyIsland;
     self.scene = [SCNScene scene];
     self.backgroundColor = UIColor.clearColor;
     self.opaque = NO;
@@ -5829,7 +5838,7 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
     camera.eulerAngles = SCNVector3Make(-0.12, 0, 0);
     [self.scene.rootNode addChildNode:camera];
     self.pointOfView = camera;
-    _yaw = -0.55;
+    _yaw = skyIsland ? M_PI_4 : -0.55;
     [self addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(rotatePlayer:)]];
     [self showSkin:nil cape:nil slim:NO];
     return self;
@@ -5837,13 +5846,34 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
 
 - (void)didMoveToWindow {
     [super didMoveToWindow];
-    self.playing = self.window != nil && !UIAccessibilityIsReduceMotionEnabled();
+    self.playing = !self.skyIsland && self.window != nil && !UIAccessibilityIsReduceMotionEnabled();
+}
+
+- (void)updateSunlight {
+    if (!self.skyIsland) return;
+    // Project the sun to the right onto the skin as the player turns.
+    CGFloat front = sin(_yaw) * 0.94 - cos(_yaw) * 0.34;
+    CGFloat right = cos(_yaw) * 0.94 + sin(_yaw) * 0.34;
+    CGFloat irradiance[] = {front, right, -front, -right, 0.72, 0};
+    for (NSUInteger face = 0; face < 6; face++) {
+        CGFloat key = MAX(0, irradiance[face]);
+        UIColor *tint = [UIColor colorWithRed:0.82 + 0.18 * key green:0.86 + 0.07 * key
+                                         blue:0.99 - 0.21 * key alpha:1];
+        for (SCNNode *part in _model.childNodes) {
+            part.geometry.materials[face].multiply.contents = tint;
+        }
+    }
 }
 
 - (void)rotatePlayer:(UIPanGestureRecognizer *)gesture {
-    _yaw += [gesture translationInView:self].x * 0.018;
-    _model.eulerAngles = SCNVector3Make(0, _yaw, 0);
+    [self setPlayerYaw:_yaw + [gesture translationInView:self].x * 0.018];
     [gesture setTranslation:CGPointZero inView:self];
+}
+
+- (void)setPlayerYaw:(CGFloat)radians {
+    _yaw = radians;
+    _model.eulerAngles = SCNVector3Make(0, _yaw, 0);
+    [self updateSunlight];
 }
 
 - (SCNNode *)boxWithAtlas:(UIImage *)atlas uv:(CGPoint)uv size:(SCNVector3)size
@@ -5857,6 +5887,7 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
 }
 
 - (void)showSkin:(UIImage *)skin cape:(UIImage *)cape slim:(BOOL)slim {
+    if (self.skyIsland && !skin) skin = [UIImage imageNamed:@"NCLRDefaultSteve"];
     [_model removeFromParentNode];
     _model = [SCNNode node];
     [self.scene.rootNode addChildNode:_model];
@@ -5889,7 +5920,8 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
               position:SCNVector3Make(0,-0.4,-3.0) atlasHeight:32 color:NCLRAccent()];
         cloth.eulerAngles = SCNVector3Make(0.14,0,0);
     }
-    if (!UIAccessibilityIsReduceMotionEnabled()) {
+    [self updateSunlight];
+    if (!self.skyIsland && !UIAccessibilityIsReduceMotionEnabled()) {
         SCNAction *up = [SCNAction moveByX:0 y:0.45 z:0 duration:1.6];
         up.timingMode = SCNActionTimingModeEaseInEaseOut;
         [_model runAction:[SCNAction repeatActionForever:[SCNAction sequence:@[up, up.reversedAction]]]];
@@ -6017,7 +6049,28 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
 }
 @end
 
+static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *extensions) {
+    NSString *directory = [NCLRDocuments() stringByAppendingPathComponent:name];
+    NSFileManager *files = NSFileManager.defaultManager;
+    NSMutableArray *matches = [NSMutableArray array];
+    for (NSString *file in [files contentsOfDirectoryAtPath:directory error:nil]) {
+        if ([file hasPrefix:@"."]) continue;
+        BOOL folder = NO;
+        if ([files fileExistsAtPath:[directory stringByAppendingPathComponent:file] isDirectory:&folder] &&
+            (folder || [extensions containsObject:file.pathExtension.lowercaseString])) [matches addObject:file];
+    }
+    return matches;
+}
+
 @interface NCLRHomeController : NCLRPageController
+@property (nonatomic, copy) void (^onOpenPage)(NSInteger page);
+@property (nonatomic) BOOL appearancePreview;
+@property (nonatomic, strong) UIImage *customBackground;
+@property (nonatomic, strong) UIImage *islandBackground;
+@property (nonatomic, copy) NSString *sceneKey;
+@property (nonatomic, strong) UIImageView *sceneView;
+@property (nonatomic) CGRect sceneViewport;
+- (void)refreshCounts;
 @property (nonatomic, copy) NSString *prepareStatus;
 @property (nonatomic) BOOL checkingAccount;
 @property (nonatomic) BOOL launchScheduled;
@@ -6049,30 +6102,135 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
     });
 }
 
+- (void)didMoveToParentViewController:(UIViewController *)parent {
+    [super didMoveToParentViewController:parent];
+    if (!parent) return;
+    // Only the backdrop spans the window. Controls and transitions keep their content bounds.
+    [NSLayoutConstraint activateConstraints:@[
+        [self.sceneView.leadingAnchor constraintEqualToAnchor:parent.view.leadingAnchor],
+        [self.sceneView.trailingAnchor constraintEqualToAnchor:parent.view.trailingAnchor],
+        [self.sceneView.topAnchor constraintEqualToAnchor:parent.view.topAnchor],
+        [self.sceneView.bottomAnchor constraintEqualToAnchor:parent.view.bottomAnchor],
+    ]];
+}
+
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    CGRect frame = self.sceneView.frame;
+    if (CGRectIsEmpty(frame) || CGRectEqualToRect(frame, self.sceneViewport)) return;
+    self.sceneViewport = frame;
+    [self renderLandscape:frame];
+}
+
+- (void)showLandscape:(NSDictionary *)images {
+    self.islandBackground = images[@"landscape"];
+    if (!self.customBackground) self.sceneView.image = self.islandBackground;
+    [self.pageContent updateValues:@{@"block": images[@"block"]}];
+}
+
+- (void)renderLandscape:(CGRect)frame {
+    if (CGRectIsEmpty(frame)) return;
+    CGFloat scale = MIN(960.0 / frame.size.height, 2400.0 / frame.size.width);
+    int width = (int)round(frame.size.width * scale);
+    int height = (int)round(frame.size.height * scale);
+    int left = MAX(0, (int)round(-frame.origin.x * scale));
+    int top = MAX(0, (int)round(-frame.origin.y * scale));
+    NSString *jar = [NCLRDocuments() stringByAppendingPathComponent:@".nclr-cache/client.jar"];
+    NSDictionary *attrs = [NSFileManager.defaultManager attributesOfItemAtPath:jar error:nil];
+    NSString *key = [NSString stringWithFormat:@"%dx%d+%d+%d:%@:%@", width, height, left, top,
+                     attrs[NSFileSize], attrs[NSFileModificationDate]];
+    if ([self.sceneKey isEqual:key]) return;
+    self.sceneKey = key;
+    static NSCache *cache;
+    static dispatch_queue_t queue;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        cache = [NSCache new];
+        cache.countLimit = 1;
+        queue = dispatch_queue_create("dev.nclr.sky-island", DISPATCH_QUEUE_SERIAL);
+    });
+    NSDictionary *hit = [cache objectForKey:key];
+    if (hit) { [self showLandscape:hit]; return; }
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(queue, ^{
+        @autoreleasepool {
+            if (!weakSelf) return;
+            CGImageRef scene = NCLRCreateSkyIsland(jar, width, height, left, top, NO);
+            CGImageRef icon = NCLRCreateSkyIsland(jar, 128, 128, 0, 0, YES);
+            if (scene && icon) {
+                NSDictionary *images = @{@"landscape": [UIImage imageWithCGImage:scene],
+                                         @"block": [UIImage imageWithCGImage:icon]};
+                [cache setObject:images forKey:key];
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    if ([weakSelf.sceneKey isEqual:key]) [weakSelf showLandscape:images];
+                });
+            }
+            if (scene) CGImageRelease(scene);
+            if (icon) CGImageRelease(icon);
+        }
+    });
+}
+
+- (void)refreshCounts {
+    NSUInteger enabled = 0;
+    for (NCLRMod *mod in NCLRStore.shared.mods) if (mod.enabled) enabled++;
+    [self.pageContent updateValues:@{
+        @"modCount": @(enabled).stringValue,
+        @"shaderCount": @(NCLRPackFiles(@"shaderpacks", @[@"zip", @"hshader"]).count).stringValue,
+        @"packCount": @(NCLRPackFiles(@"resourcepacks", @[@"zip"]).count).stringValue,
+    }];
+}
+
 - (void)viewDidLoad {
     [super viewDidLoad];
     NCLRStore *store = NCLRStore.shared;
     NCLRVersion *selected = store.selected;
     NCLRAuth *auth = NCLRAuth.shared;
     NSDictionary *account = auth.selectedAccount;
-    NCLRPlayerStage *stage = [[NCLRPlayerStage alloc] initWithFrame:CGRectZero];
+    NCLRPlayerStage *stage = [[NCLRPlayerStage alloc] initWithFrame:CGRectZero skyIsland:YES];
     NSString *game = selected.gameVersion ?: @"26.3";
     NSString *loader = selected.loader ?: @"Vanilla";
     NSString *state = selected.installed ? @"已安装" : @"配置文件";
-    self.prepareStatus = NCLRResourcePreparer.shared.lastLine;
+    self.prepareStatus = NCLRResourcePreparer.shared.preparing ? NCLRResourcePreparer.shared.lastLine : nil;
     __weak typeof(self) weakSelf = self;
+    self.view.clipsToBounds = NO;
+    self.sceneView = [[UIImageView alloc] init];
+    self.sceneView.translatesAutoresizingMaskIntoConstraints = NO;
+    self.sceneView.backgroundColor = [UIColor colorWithRed:0.55 green:0.79 blue:0.98 alpha:1];
+    self.sceneView.isAccessibilityElement = NO;
+    [self.view addSubview:self.sceneView];
     [self hostPage:@"home" values:@{
         @"title": selected.name ?: @"Minecraft 26.3",
         @"subtitle": [NSString stringWithFormat:@"%@ · %@ · %@", game, loader, state],
-        @"playerView": stage, @"player": account[@"name"] ?: @"访客",
-        @"accountStatus": account[@"name"] ?: @"未登录",
+        @"playerView": stage,
+        @"appearancePreview": @(self.appearancePreview),
         @"versionCount": [NSString stringWithFormat:@"%lu", (unsigned long)store.versions.count],
-        @"modCount": [NSString stringWithFormat:@"%lu", (unsigned long)store.mods.count],
         @"rows": NCLRLauncherVersionRows(YES),
-    } action:^(NSString *action, NSDictionary *unused) {
-        if ([action isEqual:@"launch"]) [weakSelf launchTapped];
-        else if ([action isEqual:@"cancel"]) [weakSelf cancelLaunchPreparation];
+    } action:^(NSString *action, NSDictionary *values) {
+        NCLRHomeController *home = weakSelf;
+        if ([action isEqual:@"background"]) {
+            home.customBackground = values[@"image"];
+            home.sceneView.contentMode = home.customBackground ? UIViewContentModeScaleAspectFill : UIViewContentModeScaleToFill;
+            home.sceneView.clipsToBounds = YES;
+            home.sceneView.image = home.customBackground ?: home.islandBackground;
+        } else if ([action isEqual:@"yaw"]) {
+            [stage setPlayerYaw:[values[@"degrees"] doubleValue] * M_PI / 180.0];
+        } else if (home.appearancePreview) {
+            if ([action isEqual:@"closeEditor"]) [home.parentViewController dismissViewControllerAnimated:YES completion:nil];
+        } else if ([action isEqual:@"launch"]) [home launchTapped];
+        else if ([action isEqual:@"cancel"]) [home cancelLaunchPreparation];
+        else if ([action isEqual:@"open"]) {
+            NSInteger page = [values[@"page"] integerValue];
+            if (page >= 1 && page <= 4 && home.onOpenPage) home.onOpenPage(page);
+        } else if ([action isEqual:@"select"] && !NCLRResourcePreparer.shared.preparing) {
+            NSUInteger index = [values[@"index"] unsignedIntegerValue];
+            NCLRStore *library = NCLRStore.shared;
+            if (index >= library.versions.count || library.selected == library.versions[index]) return;
+            [library selectVersion:library.versions[index]];
+            if (home.onDataChanged) home.onDataChanged();
+        }
     }];
+    [self refreshCounts];
 
     if ([account[@"type"] isEqual:@"msa"]) {
         NSDictionary *cached = NCLRReadAppearance(account[@"uuid"]);
@@ -6091,6 +6249,10 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
         UIImage *cape = capePath.length ? [UIImage imageWithContentsOfFile:capePath] : nil;
         BOOL slim = [NCLRString(account[@"skin"]) length] && [account[@"slim"] boolValue];
         [stage showSkin:skin cape:cape slim:slim];
+    }
+    if (self.appearancePreview) {
+        [self.pageContent updateValues:@{@"launchTitle": @"启动游戏"}];
+        return;
     }
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
     [center addObserver:self selector:@selector(prepareProgress:) name:NCLRPrepareProgressNotification object:nil];
@@ -6344,7 +6506,8 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
 }
 
 - (void)prepareFinished:(NSNotification *)note {
-    self.prepareStatus = note.userInfo[@"status"];
+    [self renderLandscape:self.sceneViewport];
+    self.prepareStatus = [note.userInfo[@"status"] isEqual:@"资源准备完成"] ? nil : note.userInfo[@"status"];
     [self updateLaunchControlsAnimated:YES];
 }
 
@@ -6594,15 +6757,13 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
 - (void)viewDidLoad {
     [super viewDidLoad];
     NSString *directory = self.directoryPath;
-    NSArray<NSString *> *files = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:directory error:nil];
+    NSArray<NSString *> *files = NCLRPackFiles(self.directoryName, self.extensions);
     files = [files sortedArrayUsingSelector:@selector(localizedCaseInsensitiveCompare:)];
     NSMutableArray *rows = [NSMutableArray arrayWithCapacity:files.count];
     for (NSString *file in files) {
-        if ([file hasPrefix:@"."]) continue;
         NSString *path = [directory stringByAppendingPathComponent:file];
         BOOL isDirectory = NO;
         [[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&isDirectory];
-        if (!isDirectory && ![self.extensions containsObject:file.pathExtension.lowercaseString]) continue;
         NSDictionary *attributes = [[NSFileManager defaultManager] attributesOfItemAtPath:path error:nil];
         NSString *detail = isDirectory
             ? [NSString stringWithFormat:@"%@/%@ · 文件夹", self.directoryName, file]
@@ -7687,6 +7848,8 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
 @property (nonatomic, strong) UISwitch *keyVisibleSwitch;
 @end
 
+static const CGFloat NCLRLauncherSidebarWidth = 228.0;
+
 // The launcher and the game read the same controller profile from Documents.
 @interface NCLRSettingsController : NCLRPageController <UIDocumentPickerDelegate>
 @property (nonatomic, strong) UISlider *gyroSlider;
@@ -7820,10 +7983,42 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
         @"diagnostics": self.lastMouseDiagnostics ?: @"",
         @"about": [NSString stringWithFormat:@"NCLR Launcher · %@\n作者 ZRXMAXLNX、可心\nMinecraft 是 Mojang / Microsoft 的产品；本项目不是官方产品。", bundleVersion],
     } action:^(NSString *action, NSDictionary *unused) {
-        if ([action isEqual:@"cursor"]) [weakSelf pickMouseCursorPNG];
+        if ([action isEqual:@"editBackground"]) [weakSelf editLauncherBackground];
+        else if ([action isEqual:@"cursor"]) [weakSelf pickMouseCursorPNG];
         else if ([action isEqual:@"clear"]) [weakSelf clearData];
     }];
 }
+
+- (void)editLauncherBackground {
+    // Match the root controller's content column so placement and cropping are 1:1.
+    UIViewController *editor = [UIViewController new];
+    editor.modalPresentationStyle = UIModalPresentationFullScreen;
+    NCLRHomeController *preview = [NCLRHomeController new];
+    preview.appearancePreview = YES;
+    [editor addChildViewController:preview];
+    UIView *canvas = preview.view;
+    canvas.translatesAutoresizingMaskIntoConstraints = NO;
+    [editor.view addSubview:canvas];
+    UIViewController *panel = [preview.pageContent makeHomeEditor];
+    [editor addChildViewController:panel];
+    UIView *controls = panel.view;
+    controls.translatesAutoresizingMaskIntoConstraints = NO;
+    [editor.view addSubview:controls];
+    [NSLayoutConstraint activateConstraints:@[
+        [controls.leadingAnchor constraintEqualToAnchor:editor.view.leadingAnchor],
+        [controls.widthAnchor constraintEqualToConstant:NCLRLauncherSidebarWidth],
+        [controls.topAnchor constraintEqualToAnchor:editor.view.topAnchor],
+        [controls.bottomAnchor constraintEqualToAnchor:editor.view.bottomAnchor],
+        [canvas.leadingAnchor constraintEqualToAnchor:controls.trailingAnchor],
+        [canvas.trailingAnchor constraintEqualToAnchor:editor.view.trailingAnchor],
+        [canvas.topAnchor constraintEqualToAnchor:editor.view.safeAreaLayoutGuide.topAnchor],
+        [canvas.bottomAnchor constraintEqualToAnchor:editor.view.bottomAnchor],
+    ]];
+    [preview didMoveToParentViewController:editor];
+    [panel didMoveToParentViewController:editor];
+    [self presentViewController:editor animated:YES completion:nil];
+}
+
 - (UISwitch *)gyroAxisSwitch:(BOOL)on label:(NSString *)label enabled:(BOOL)enabled {
     UISwitch *toggle = [[UISwitch alloc] init];
     toggle.on = on;
@@ -7980,6 +8175,7 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
     [alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
     [alert addAction:[UIAlertAction actionWithTitle:@"清除" style:UIAlertActionStyleDestructive
         handler:^(UIAlertAction *action) {
+            [NCLRLauncherPageContent resetHomeAppearance];
             [[NSFileManager defaultManager] removeItemAtPath:NCLRStore.shared.configPath error:nil];
             [[NSFileManager defaultManager] removeItemAtPath:NCLRStore.shared.modsDirectory error:nil];
             [[NSFileManager defaultManager] removeItemAtPath:NCLRStore.shared.versionsDirectory error:nil];
@@ -10551,6 +10747,7 @@ static CIContext *NCLRTransitionCIContext(void) {
 @interface NCLRRootController : UIViewController
 @property (nonatomic, strong) UIView *sidebar;
 @property (nonatomic, strong) NSLayoutConstraint *sidebarWidth;
+@property (nonatomic, weak) UIImageView *departingSidebarScene;
 @property (nonatomic, strong) NCLRSidebarController *sidebarController;
 @property (nonatomic) NSUInteger accountAvatarRevision;
 @property (nonatomic, strong) UIView *content;
@@ -10584,8 +10781,9 @@ static CIContext *NCLRTransitionCIContext(void) {
 
     self.content = [[UIView alloc] init];
     self.content.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.view addSubview:self.content];
-    self.sidebarWidth = [self.sidebar.widthAnchor constraintEqualToConstant:228.0];
+    self.content.clipsToBounds = NO;
+    [self.view insertSubview:self.content belowSubview:self.sidebar];
+    self.sidebarWidth = [self.sidebar.widthAnchor constraintEqualToConstant:NCLRLauncherSidebarWidth];
     [NSLayoutConstraint activateConstraints:@[
         [self.sidebar.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
         [self.sidebar.topAnchor constraintEqualToAnchor:self.view.topAnchor],
@@ -10651,6 +10849,8 @@ static CIContext *NCLRTransitionCIContext(void) {
 - (void)resourcesDidChange:(NSNotification *)notification {
     (void)notification;
     [NCLRStore.shared reloadMods];
+    if ([self.currentPageController isKindOfClass:NCLRHomeController.class])
+        [(NCLRHomeController *)self.currentPageController refreshCounts];
     if (self.page >= 2 && self.page <= 4) [self reloadCurrentPage];
 }
 
@@ -10702,7 +10902,7 @@ static CIContext *NCLRTransitionCIContext(void) {
 - (void)updateAccountSidebar {
     BOOL compactAccount = self.page == NCLRAccountPage && CGRectGetWidth(self.view.bounds) < 480;
     self.sidebar.hidden = compactAccount;
-    CGFloat width = compactAccount ? 0.0 : 228.0;
+    CGFloat width = compactAccount ? 0.0 : NCLRLauncherSidebarWidth;
     if (self.sidebarWidth.constant != width) self.sidebarWidth.constant = width;
     if ([self.currentPageController isKindOfClass:NCLRAccountController.class]) {
         NCLRAccountController *account = (NCLRAccountController *)self.currentPageController;
@@ -10771,6 +10971,31 @@ static CIContext *NCLRTransitionCIContext(void) {
 }
 
 - (void)updateNavigationSelectionForPage:(NSInteger)page animated:(BOOL)animated {
+    BOOL home = page == 0;
+    BOOL changesStyle = home != [self.currentPageController isKindOfClass:NCLRHomeController.class];
+    BOOL animateStyle = changesStyle && animated && !UIAccessibilityIsReduceMotionEnabled();
+    // On a rapid return, let the last fade finish over the incoming scene.
+    if (!animated || (changesStyle && !home) || UIAccessibilityIsReduceMotionEnabled()) {
+        [self.departingSidebarScene removeFromSuperview];
+    }
+    self.sidebar.backgroundColor = home ? UIColor.clearColor : NCLRCanvas();
+    if (animateStyle && !home) {
+        // Page snapshots cover only the content column. Keep the actual scene behind
+        // the glass until it flattens, even if the home controller is detached now.
+        NCLRHomeController *outgoing = (NCLRHomeController *)self.currentPageController;
+        UIImageView *scene = [[UIImageView alloc] initWithImage:outgoing.sceneView.image];
+        scene.backgroundColor = outgoing.sceneView.backgroundColor;
+        scene.contentMode = outgoing.sceneView.contentMode;
+        scene.clipsToBounds = YES;
+        scene.frame = self.view.bounds;
+        scene.userInteractionEnabled = NO;
+        [self.sidebar insertSubview:scene atIndex:0];
+        self.departingSidebarScene = scene;
+        [UIView animateWithDuration:0.336 delay:0
+                            options:UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionCurveEaseInOut
+                         animations:^{ scene.alpha = 0; }
+                         completion:^(BOOL finished) { [scene removeFromSuperview]; }];
+    }
     [self.sidebarController setSelectedPage:page animated:animated];
 }
 
@@ -10876,6 +11101,10 @@ static CIContext *NCLRTransitionCIContext(void) {
     }
 
     UIViewController *controller = [self controllerForPage:page];
+    if ([controller isKindOfClass:NCLRHomeController.class]) {
+        __weak typeof(self) weakSelf = self;
+        ((NCLRHomeController *)controller).onOpenPage = ^(NSInteger target) { [weakSelf showPage:target]; };
+    }
     if ([controller isKindOfClass:[NCLRPageController class]]) {
         __weak typeof(self) weakSelf = self;
         ((NCLRPageController *)controller).onDataChanged = ^{

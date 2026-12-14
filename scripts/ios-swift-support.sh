@@ -58,7 +58,7 @@ nclr_compile_ios_sources() {
         # Library compilation supplies @objc symbols alongside Objective-C main.
         local swift_sources=("$ROOT/ios/NCLRSidebar.swift")
         if nclr_uses_swift_page_content "$source"; then
-            swift_sources+=("$ROOT/ios/NCLRLauncherPageContent.swift")
+            swift_sources+=("$ROOT/ios/NCLRLauncherPageContent.swift" "$ROOT/ios/NCLRHomeAppearance.swift")
         fi
         if grep -Fq '#import "NCLRAccountSheets.h"' "$source"; then
             swift_sources+=("$ROOT/ios/NCLRAccountSheets.swift")
@@ -75,6 +75,13 @@ nclr_compile_ios_sources() {
         IOS_OBJECTS+=("$objects/NCLRSidebar.o")
         # The Swift driver supplies SDK overlays and runtime compatibility libs.
         IOS_LINKER=(xcrun --sdk "$SDK_NAME" swiftc -sdk "$SDK" -target "$IOS_TARGET")
+    fi
+
+    if grep -Fq '#import "NCLRSkyIsland.h"' "$source"; then
+        xcrun --sdk "$SDK_NAME" clang++ -target "$IOS_TARGET" -isysroot "$SDK" \
+            -fobjc-arc -std=c++17 -O3 -c "$ROOT/ios/NCLRSkyIsland.mm" -o "$objects/NCLRSkyIsland.o"
+        IOS_OBJECTS+=("$objects/NCLRSkyIsland.o")
+        IOS_LINKER+=(-lc++ -lz)
     fi
 
     if grep -Eq '^[[:space:]]*#[[:space:]]*import[[:space:]]+"NCLRResourceDownloader[.]h"' "$source"; then

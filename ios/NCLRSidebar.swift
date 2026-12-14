@@ -112,15 +112,27 @@ private struct NCLRSidebarView: View {
         (title: "设置", symbol: "gearshape.fill")
     ]
     private var accountPage: Int { items.count }
+    private var floating: Bool { state.selectedPage == 0 }
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    private var compactHome: Bool { floating && verticalSizeClass == .compact }
+    private var inset: CGFloat { floating ? (compactHome ? 9 : 14) : 0 }
+    private var surfaceAnimation: Animation? {
+        guard state.animateSelection, !reduceMotion else { return nil }
+        return .easeInOut(duration: 0.336)
+    }
+    private var secondaryInk: Color {
+        floating ? palette.selectedForeground.opacity(0.84) : palette.foreground
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             brand
-                .padding(.horizontal, 18)
-                .padding(.top, 14)
+                .padding(.horizontal, compactHome ? 12 : 18)
+                .padding(.top, compactHome ? 9 : 14)
                 .padding(.bottom, 8)
                 .background {
                     NCLRSidebarEdgeBackground(canvas: palette.canvas, top: true)
+                        .opacity(floating ? 0 : 1)
                 }
                 .zIndex(1)
 
@@ -129,8 +141,8 @@ private struct NCLRSidebarView: View {
                     VStack(spacing: 2) {
                         ForEach(items.indices, id: \.self) { page in
                             navigationButton(for: page)
-                                .padding(.top, page == 0 ? 32 : 0)
-                                .padding(.bottom, page == items.count - 1 ? 32 : 0)
+                                .padding(.top, page == 0 ? (floating ? 10 : 32) : 0)
+                                .padding(.bottom, page == items.count - 1 ? (floating ? 10 : 32) : 0)
                                 .id(page)
                         }
                     }
@@ -149,6 +161,14 @@ private struct NCLRSidebarView: View {
                         .accessibilityHidden(true)
                     }
                     .padding(.horizontal, 10)
+                }
+                .mask {
+                    LinearGradient(stops: [
+                        .init(color: .black.opacity(floating ? 0 : 1), location: 0),
+                        .init(color: .black, location: 0.025),
+                        .init(color: .black, location: 0.975),
+                        .init(color: .black.opacity(floating ? 0 : 1), location: 1)
+                    ], startPoint: .top, endPoint: .bottom)
                 }
                 .onAppear {
                     scroll.scrollTo(state.selectedPage)
@@ -171,9 +191,18 @@ private struct NCLRSidebarView: View {
                 .padding(.bottom, 8)
                 .background {
                     NCLRSidebarEdgeBackground(canvas: palette.canvas, top: false)
+                        .opacity(floating ? 0 : 1)
                 }
                 .zIndex(1)
         }
+        .background {
+            // Keep the same surface and row identities when reversing mid-transition.
+            NCLRHomeSidebarSurface(canvas: palette.canvas, floating: floating)
+                .accessibilityHidden(true)
+                .allowsHitTesting(false)
+        }
+        .padding(inset)
+        .animation(surfaceAnimation, value: floating)
         .ignoresSafeArea(.container, edges: .bottom)
         .buttonStyle(NCLRSidebarButtonStyle())
     }
@@ -201,7 +230,7 @@ private struct NCLRSidebarView: View {
                 Text("LAUNCHER")
                     .font(.system(size: 8, weight: .bold))
                     .tracking(2)
-                    .foregroundStyle(palette.foreground)
+                    .foregroundStyle(secondaryInk)
             }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -225,10 +254,10 @@ private struct NCLRSidebarView: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
-            .foregroundStyle(selected ? palette.selectedForeground : palette.foreground)
+            .foregroundStyle(selected ? palette.selectedForeground : secondaryInk)
             .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+            .padding(.vertical, compactHome ? 8 : 12)
+            .frame(maxWidth: .infinity, minHeight: compactHome ? 44 : 52, alignment: .leading)
             .contentShape(Rectangle())
         }
         .anchorPreference(key: NCLRSidebarRowBounds.self, value: .bounds) { [page: $0] }
@@ -263,7 +292,7 @@ private struct NCLRSidebarView: View {
                         .foregroundStyle(palette.selectedForeground)
                     Text(state.account.detail)
                         .font(.caption2)
-                        .foregroundStyle(palette.foreground)
+                        .foregroundStyle(secondaryInk)
                 }
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -335,21 +364,24 @@ private final class NCLRSidebarSelectionView: UIView {
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        if targetChanged || !animated {
-            highlight.removeAllAnimations()
-            highlight.frame = frame
-        }
+        if shouldAnimate || !animated { highlight.removeAllAnimations() }
+        if targetChanged || !animated { highlight.frame = frame }
         highlight.backgroundColor = color.resolvedColor(with: traitCollection).cgColor
         CATransaction.commit()
 
         guard targetChanged && shouldAnimate else { return }
-        // Explicit layer animations keep moving while the destination page builds.
+        // Spring relative to the live anchor. Inset changes can move or resize the
+        // target on every frame and must not cancel or restart the selection spring.
+        let offset = CGPoint(x: position.x - highlight.position.x, y: position.y - highlight.position.y)
+        let delta = CGSize(width: bounds.width - highlight.bounds.width,
+                           height: bounds.height - highlight.bounds.height)
         let changes: [(String, NSValue, NSValue)] = [
-            ("position", NSValue(cgPoint: position), NSValue(cgPoint: highlight.position)),
-            ("bounds", NSValue(cgRect: bounds), NSValue(cgRect: highlight.bounds))
+            ("position", NSValue(cgPoint: offset), NSValue(cgPoint: .zero)),
+            ("bounds.size", NSValue(cgSize: delta), NSValue(cgSize: .zero))
         ]
         for (key, start, end) in changes {
             let animation = CASpringAnimation(keyPath: key)
+            animation.isAdditive = true
             animation.fromValue = start
             animation.toValue = end
             animation.stiffness = 280
@@ -361,6 +393,31 @@ private final class NCLRSidebarSelectionView: UIView {
             )
             highlight.add(animation, forKey: key)
         }
+    }
+}
+
+// A single material behind the logo, navigation, selection and account.
+private struct NCLRHomeSidebarSurface: View {
+    let canvas: Color
+    let floating: Bool
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: floating ? 28 : 0, style: .continuous)
+        Group {
+            if reduceTransparency {
+                shape.fill(canvas)
+            } else if #available(iOS 26.0, *) {
+                Color.clear.glassEffect(.regular.tint(canvas.opacity(0.44)), in: shape)
+            } else {
+                shape.fill(.regularMaterial)
+                    .overlay(shape.fill(canvas.opacity(0.42)))
+                    .overlay(shape.strokeBorder(.white.opacity(0.38), lineWidth: 0.75))
+            }
+        }
+        .overlay(shape.fill(canvas).opacity(floating ? 0 : 1))
+        .shadow(color: .black.opacity(floating ? 0.13 : 0),
+                radius: floating ? 8 : 0, y: floating ? 3 : 0)
     }
 }
 
