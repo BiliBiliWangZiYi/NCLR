@@ -23,7 +23,7 @@ text=compat.read_text()
 parts=text.split('diff --git ')
 runtime=next(p for p in parts if p.startswith('a/crates/horizon-mod-wasm/src/runtime.rs '))
 other=''.join('diff --git '+p for p in parts[1:] if p is not runtime)
-temp=h/'nclr-main-integration.patch';temp.write_text(other)
+temp=h/'nclr-main-integration.patch';temp.write_bytes(other.encode())
 apply(temp);temp.unlink()
 import re
 chunks=re.split(r'(?m)(?=^@@ )',runtime)
@@ -32,7 +32,7 @@ for chunk in chunks[1:]:
     if chunk.startswith('@@ -955,') or chunk.startswith('@@ -973,'):
         continue
     kept+=chunk
-temp.write_text('diff --git '+kept)
+temp.write_bytes(('diff --git '+kept).encode())
 apply(temp);temp.unlink()
 p=h/'crates/horizon-mod-wasm/src/runtime.rs'
 t=p.read_text()

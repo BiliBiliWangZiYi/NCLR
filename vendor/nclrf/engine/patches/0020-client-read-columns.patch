@@ -1,11 +1,12 @@
 diff --git a/crates/horizon-client/src/game/modding/native_world_columns.rs b/crates/horizon-client/src/game/modding/native_world_columns.rs
-index a644f08..afc4f9f 100644
+index 3b60c0d..859b802 100644
 --- a/crates/horizon-client/src/game/modding/native_world_columns.rs
 +++ b/crates/horizon-client/src/game/modding/native_world_columns.rs
-@@ -72,6 +72,26 @@ impl Game<'_> {
-         }
-         Ok(self.loaded_column_heights(columns, heightmap))
+@@ -155,6 +155,27 @@ impl Game<'_> {
+         self.native_read_logged(started, "block state read", positions.len());
+         Some(out)
      }
++
 +    /// For a client mod that draws a map: `below` blocks under and `above` blocks from each column's height by
 +    /// `heightmap` in the world this window shows, as the states seen, with the biome's grass, foliage and water
 +    /// tints at the column's top. Reads this client's own copies of the chunks, so a column it does not hold reads
@@ -47,12 +48,12 @@ index 6a7c038..2a92dd4 100644
  /// its hooks get.
  #[allow(dead_code)]
 diff --git a/crates/horizon-mod-vocab/src/host/client_view.rs b/crates/horizon-mod-vocab/src/host/client_view.rs
-index f8497d0..af3f31f 100644
+index 939d4db..097f976 100644
 --- a/crates/horizon-mod-vocab/src/host/client_view.rs
 +++ b/crates/horizon-mod-vocab/src/host/client_view.rs
-@@ -101,6 +101,27 @@ pub trait ClientViewClientHost {
-         heightmap: Heightmap,
-     ) -> Result<Vec<Option<i32>>, String>;
+@@ -132,6 +132,27 @@ pub trait ClientViewClientHost {
+     #[access(WorldOnly)]
+     fn client_block_states(&self, positions: &[[i32; 3]]) -> Option<Vec<Option<u32>>>;
      /// Side: client.
 +    /// For a client mod that draws a map: each column's height by `heightmap` in the world this
 +    /// window shows (none where its chunk is not loaded) and its blocks from `below` under that
@@ -75,6 +76,6 @@ index f8497d0..af3f31f 100644
 +        range: (u32, u32),
 +    ) -> Result<ColumnBlocks, String>;
 +    /// Side: client.
-     /// Points the view at `entity` (`Minecraft.setCameraEntity`), as a server's camera packet
-     /// does; the local player's own ref puts it back. True when the view now follows it; false,
-     /// with nothing changed, for a stale ref, an entity this window is not shown, or one the
+     /// Milliseconds left in this hook's guest-call budget: stop work and return the frame
+     /// before the epoch deadline cuts the call short. `None` when the caller has no budget
+     /// (a native mod, or an engine callback that is not a wasm hook); zero means the
