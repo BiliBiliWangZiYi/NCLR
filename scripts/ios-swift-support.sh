@@ -77,6 +77,13 @@ nclr_compile_ios_sources() {
         IOS_LINKER=(xcrun --sdk "$SDK_NAME" swiftc -sdk "$SDK" -target "$IOS_TARGET")
     fi
 
+    if grep -Fq '#import "NCLRSkyIsland.h"' "$source"; then
+        xcrun --sdk "$SDK_NAME" clang++ -target "$IOS_TARGET" -isysroot "$SDK" \
+            -fobjc-arc -std=c++17 -O3 -c "$ROOT/ios/NCLRSkyIsland.mm" -o "$objects/NCLRSkyIsland.o"
+        IOS_OBJECTS+=("$objects/NCLRSkyIsland.o")
+        IOS_LINKER+=(-lc++ -lz)
+    fi
+
     if grep -Eq '^[[:space:]]*#[[:space:]]*import[[:space:]]+"NCLRResourceDownloader[.]h"' "$source"; then
         xcrun --sdk "$SDK_NAME" clang \
             -target "$IOS_TARGET" -isysroot "$SDK" \

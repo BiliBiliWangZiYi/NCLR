@@ -55,6 +55,13 @@ xcrun lipo -verify_arch "$ARCH" "$EXECUTABLE"
 xcrun otool -l "$EXECUTABLE" > "$UPLOAD/load-commands.txt"
 xcrun otool -L "$EXECUTABLE" > "$UPLOAD/libraries.txt"
 xcrun nm -m -U "$EXECUTABLE" > "$UPLOAD/symbols.txt"
+if grep -Fq '#import "NCLRSkyIsland.h"' "$SOURCE"; then
+    grep -Fq '_NCLRCreateSkyIsland' "$UPLOAD/symbols.txt"
+    grep -Fq -- '-[NCLRHomeController renderLandscape:]' "$UPLOAD/symbols.txt"
+    grep -Fq -- '-[NCLRPlayerStage updateSunlight]' "$UPLOAD/symbols.txt"
+    test -s "$APP/BrandIcon.png"
+    test -s "$APP/NCLRDefaultSteve.png"
+fi
 
 python3 - "$APP/Info.plist" "$UPLOAD/load-commands.txt" "$SDK_NAME" <<'PY'
 import plistlib

@@ -106,6 +106,8 @@ fi
 if nclr_uses_swift_sidebar "$MAIN_SOURCE"; then
     xcrun nm -m -U "$APP/$APP_NAME" > "$OUT/launcher-symbols.txt"
     if nclr_uses_swift_page_content "$MAIN_SOURCE"; then
+        grep -Fq '_NCLRCreateSkyIsland' "$OUT/launcher-symbols.txt"
+        grep -Fq -- '-[NCLRHomeController renderLandscape:]' "$OUT/launcher-symbols.txt"
         grep -Fq '_OBJC_CLASS_$_NCLRLauncherPageContent' "$OUT/launcher-symbols.txt"
         grep -Fq '_OBJC_CLASS_$_NCLRLauncherModalToolbar' "$OUT/launcher-symbols.txt"
         grep -Fq '+[NCLRGameLaunchCoordinator runFromWindow:resources:gameHome:sessionPath:]' "$OUT/launcher-symbols.txt"

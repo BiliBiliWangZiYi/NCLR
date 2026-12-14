@@ -13,7 +13,7 @@ final class NCLRLauncherPageContent: NSObject {
         let model = LauncherPageModel(values: values, colors: colors, action: action)
         self.model = model
         let host = UIHostingController(rootView: LauncherPage(page: page, model: model))
-        host.view.backgroundColor = colors["canvas"]
+        host.view.backgroundColor = page == "home" ? .clear : colors["canvas"]
         controller = host
         super.init()
     }
@@ -74,7 +74,9 @@ private struct LauncherPage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        if let title = toolbarTitle {
+        if page == "home" {
+            home
+        } else if let title = toolbarTitle {
             LauncherNavigation { toolbarPage(title: title) }
         } else {
             content
@@ -124,7 +126,6 @@ private struct LauncherPage: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 14) {
                     switch page {
-                    case "home": home(width: max(1, width - margin * 2))
                     case "versions": versions
                     case "mods", "pack": resources
                     case "settings": settings
@@ -141,89 +142,159 @@ private struct LauncherPage: View {
         .background { model.color("canvas").ignoresSafeArea() }
     }
 
-    private func home(width: CGFloat) -> some View {
-        Group {
-            HStack(spacing: 14) {
-                VStack(alignment: .leading, spacing: 8) {
-                    eyebrow("NCLR · 游戏大厅", color: "accent")
-                    text(model.text("title"), 28, .bold, "title")
-                    text(model.text("subtitle"), 11, .regular, "heroDetail")
-                    button(model.text("launchTitle"), primary: true, font: 17, height: 50,
-                           weight: .bold, fullWidth: true) { model.action("launch", [:]) }
-                        .disabled(model.flag("launchDisabled"))
-                    if model.flag("progressVisible") {
-                        progress(track: "raised", tint: "accent")
-                    }
-                    if !model.text("status").isEmpty {
-                        text(model.text("status"), 12, .medium, "status")
-                    }
-                    if model.flag("cancelVisible") {
-                        button("取消下载", fullWidth: true) { model.action("cancel", [:]) }
-                    }
-                }
-                .animation(model.flag("animate") && !reduceMotion ? .easeInOut(duration: 0.20) : nil,
-                           value: model.flag("progressVisible"))
-                .animation(model.flag("animate") && !reduceMotion ? .easeInOut(duration: 0.20) : nil,
-                           value: model.flag("cancelVisible"))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                playerStage.frame(width: width * 0.41)
-            }
-            .padding(.leading, 20)
-            .padding(EdgeInsets(top: 12, leading: 0, bottom: 12, trailing: 12))
-            .background(model.color("sunken"), in: RoundedRectangle(cornerRadius: 18))
-
-            HStack(spacing: 10) {
-                stat("版本", model.text("versionCount"))
-                stat("模组", model.text("modCount"))
-                stat("账号", model.text("accountStatus"))
-            }
-            eyebrow("版本库")
-            ForEach(model.rows) { row in
-                card {
-                    HStack(spacing: 12) {
-                        rowTitle(row)
-                        text(row.badge, 10, .semibold, row.current ? "current" : "subdued")
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
-                }
-            }
-        }
-    }
-
-    private var playerStage: some View {
-        ZStack {
-            Image(systemName: "circle.dotted")
-                .font(.system(size: 108, weight: .ultraLight))
-                .foregroundColor(model.color("accent").opacity(0.26))
-                .offset(y: -6)
-                .accessibilityHidden(true)
-            VStack(spacing: 0) {
+    private var home: some View {
+        GeometryReader { geometry in
+            let size = CGSize(width: geometry.size.width + geometry.safeAreaInsets.trailing,
+                              height: geometry.size.height + geometry.safeAreaInsets.bottom)
+            let compact = size.width < 580 || size.height < 380
+            let edge: CGFloat = compact ? 12 : size.height > 580 ? 28 : 18
+            let barHeight: CGFloat = compact ? 48 : size.height > 580 ? 68 : 56
+            let trailing = max(edge, geometry.safeAreaInsets.trailing + 6)
+            let cardWidth = min(size.width * 0.218, size.height > 580 ? 172 : 142,
+                                max(76, (size.width * 0.515 - trailing - 8) / 2))
+            let compactStats = compact || cardWidth < 123
+            ZStack {
                 if let player = model.values["playerView"] as? UIView {
+                    // orthographicScale = 21, feet at 16/42 below centre.
+                    let stageHeight = min(size.height * 0.48, size.width * 0.49)
                     ExistingPageView(view: player)
-                        .frame(minHeight: 170, maxHeight: .infinity)
+                        .frame(width: stageHeight * 0.62, height: stageHeight)
+                        .position(x: size.width * 0.20,
+                                  y: size.height * 0.688 - stageHeight * 0.386)
                 }
-                text(model.text("player"), 13, .semibold, "ink")
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 8)
-                    .padding(.bottom, 10)
+                VStack(alignment: .trailing, spacing: 8) {
+                    VStack(spacing: 8) {
+                        HStack(spacing: 8) {
+                            stat("已启用模组", "puzzlepiece.fill", "modCount", 2, compactStats)
+                            stat("游戏实例", "square.stack.3d.up.fill", "versionCount", 1, compactStats)
+                        }
+                        HStack(spacing: 8) {
+                            stat("光影包", "sun.max.fill", "shaderCount", 3, compactStats)
+                            stat("资源包", "shippingbox.fill", "packCount", 4, compactStats)
+                        }
+                    }
+                    .frame(width: cardWidth * 2 + 8)
+                    Spacer(minLength: 0)
+                    if model.flag("progressVisible") || !model.text("status").isEmpty {
+                        statusBar
+                    }
+                    HStack(spacing: 10) {
+                        versionPicker(height: barHeight)
+                            .frame(width: min(size.width * 0.40, 290))
+                        Spacer(minLength: 0)
+                        launchButton(height: barHeight)
+                            .frame(width: min(size.width * 0.32, 244))
+                    }
+                }
+                .padding(.leading, edge)
+                .padding(.trailing, trailing)
+                .padding(.top, edge)
+                .padding(.bottom, max(edge, geometry.safeAreaInsets.bottom + 4))
+                .foregroundStyle(.white)
+                .environment(\.colorScheme, .dark)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
+            .frame(width: size.width, height: size.height)
+            .clipped()
         }
-        .frame(minHeight: 204)
-        .background(model.color("canvas"), in: RoundedRectangle(cornerRadius: 16))
-        .clipShape(RoundedRectangle(cornerRadius: 16))
     }
 
-    private func stat(_ name: String, _ value: String) -> some View {
-        card {
-            VStack(alignment: .leading, spacing: 5) {
-                eyebrow(name)
-                text(value, 20, .bold, "title")
+    private func stat(_ title: String, _ symbol: String, _ key: String, _ page: Int, _ compact: Bool) -> some View {
+        Button { model.action("open", ["page": page]) } label: {
+            HStack(spacing: compact ? 5 : 9) {
+                if !compact {
+                    Image(systemName: symbol).font(.system(size: 19, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.85)).frame(width: 23)
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).font(.caption.weight(.semibold))
+                    Text(model.text(key)).font(.system(.title3, design: .rounded).bold()).monospacedDigit()
+                }
+                .lineLimit(1).minimumScaleFactor(0.65)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold))
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .padding(.horizontal, compact ? 9 : 12)
+            .frame(maxWidth: .infinity, minHeight: compact ? 46 : 56)
+            .homeGlass(radius: 18)
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title + "，" + model.text(key))
+        .accessibilityIdentifier("nclr.home." + key)
+    }
+
+    private func versionPicker(height: CGFloat) -> some View {
+        Menu {
+            ForEach(model.rows) { row in
+                Button { model.action("select", ["index": row.index]) } label: {
+                    Label(row.title + " · " + row.detail, systemImage: row.current ? "checkmark" : "cube")
+                }
+            }
+            Divider()
+            Button { model.action("open", ["page": 1]) } label: {
+                Label("管理版本", systemImage: "square.stack.3d.up")
+            }
+        } label: {
+            HStack(spacing: 9) {
+                if let icon = model.values["block"] as? UIImage {
+                    Image(uiImage: icon).resizable().interpolation(.none)
+                        .frame(width: height * 0.65, height: height * 0.65)
+                } else {
+                    Image(systemName: "cube.fill")
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(model.text("title")).font(.headline)
+                    Text(model.text("subtitle")).font(.caption).foregroundStyle(.white.opacity(0.9))
+                }
+                .lineLimit(1).minimumScaleFactor(0.7)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.down").font(.caption.bold())
+            }
+            .padding(.leading, 12).padding(.trailing, 17)
+            .frame(maxWidth: .infinity).frame(height: height)
+            .homeGlass(radius: height / 2)
+        }
+        .buttonStyle(.plain)
+        .disabled(model.flag("launchDisabled"))
+        .accessibilityIdentifier("nclr.home.version")
+    }
+
+    private func launchButton(height: CGFloat) -> some View {
+        let disabled = model.flag("launchDisabled")
+        return Button { model.action("launch", [:]) } label: {
+            HStack(spacing: 9) {
+                if disabled { ProgressView().tint(.white) }
+                else { Image(systemName: "play.fill") }
+                Text(model.text("launchTitle")).lineLimit(1).minimumScaleFactor(0.63)
+            }
+            .font(.system(size: height * 0.33, weight: .bold))
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity).frame(height: height)
+            .homeGlass(radius: height / 2, primary: true)
+            .shadow(color: .black.opacity(0.2), radius: 6, y: 3)
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+        .accessibilityIdentifier("nclr.home.launch")
+    }
+
+    private var statusBar: some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(model.text("status")).font(.caption.weight(.medium)).lineLimit(2)
+                if model.flag("progressVisible") {
+                    ProgressView(value: min(1, max(0, model.values["progress"] as? Float ?? 0)))
+                        .tint(.mint)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if model.flag("cancelVisible") {
+                Button("取消下载") { model.action("cancel", [:]) }
+                    .font(.subheadline.bold()).buttonStyle(.plain).frame(minHeight: 44)
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, model.flag("cancelVisible") ? 2 : 10)
+        .homeGlass(radius: 16, interactive: false)
     }
 
     private var versions: some View {
@@ -608,6 +679,38 @@ private struct SceneOpacityControl: Identifiable {
         self.id = id
         self.title = title
         self.slider = slider
+    }
+}
+
+private struct HomeGlass: ViewModifier {
+    let radius: CGFloat
+    let primary: Bool
+    let interactive: Bool
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        let green = Color(red: 0.0, green: 0.47, blue: 0.29)
+        let ink = Color(red: 0.07, green: 0.11, blue: 0.19)
+        Group {
+            if opaque {
+                content.background(primary ? green : ink, in: shape)
+            } else if #available(iOS 26.0, *) {
+                content.glassEffect(.regular.tint(primary ? green.opacity(0.92) : ink.opacity(0.36))
+                    .interactive(interactive), in: shape)
+            } else {
+                content.background(primary ? green.opacity(0.9) : ink.opacity(0.36), in: shape)
+                    .background(.ultraThinMaterial, in: shape)
+                    .overlay(shape.strokeBorder(.white.opacity(0.28), lineWidth: 0.8))
+            }
+        }
+        .contentShape(shape)
+    }
+}
+
+private extension View {
+    func homeGlass(radius: CGFloat, primary: Bool = false, interactive: Bool = true) -> some View {
+        modifier(HomeGlass(radius: radius, primary: primary, interactive: interactive))
     }
 }
 
