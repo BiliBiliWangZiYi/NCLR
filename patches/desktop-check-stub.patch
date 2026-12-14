@@ -2,17 +2,14 @@ diff --git a/crates/horizon-client/src/entry.rs b/crates/horizon-client/src/entr
 index 38f917a..0d78c42 100644
 --- a/crates/horizon-client/src/entry.rs
 +++ b/crates/horizon-client/src/entry.rs
-@@ -150,6 +150,13 @@ pub(crate) fn ios_hardware_mouse() -> bool {
-     IOS_HARDWARE_MOUSE.load(Ordering::SeqCst)
+@@ -141,5 +141,10 @@
  }
  
-+// Local host-check stub: NCLR only builds for iOS, but cargo check on a desktop
-+// host compiles this module too and game.rs calls the getter.
 +#[cfg(not(target_os = "ios"))]
 +pub(crate) fn ios_hardware_mouse() -> bool {
 +    false
 +}
 +
  #[cfg(target_os = "ios")]
- static IOS_POINTER_HIDDEN: AtomicBool = AtomicBool::new(false);
- 
+ pub(crate) fn ios_hardware_mouse() -> bool {
+     IOS_HARDWARE_MOUSE.load(Ordering::SeqCst)

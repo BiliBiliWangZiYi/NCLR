@@ -1,0 +1,105 @@
+diff --git a/crates/horizon-client-render/src/touch.rs b/crates/horizon-client-render/src/touch.rs
+index 9e51a08..80cd6e9 100644
+--- a/crates/horizon-client-render/src/touch.rs
++++ b/crates/horizon-client-render/src/touch.rs
+@@ -584,11 +584,25 @@ impl TouchControls {
+         }
+     }
+ 
++    /// The keys a button presses: its combination when it has one, its label
++    /// otherwise.
++    fn extra_keys(&self, index: usize) -> Vec<String> {
++        let Some(button) = self.settings.extra_buttons.get(index) else {
++            return Vec::new();
++        };
++        if button.keys.is_empty() {
++            vec![button.label.clone()]
++        } else {
++            button.keys.clone()
++        }
++    }
++
+     fn extra_release(&mut self, index: usize) {
+-        if let Some(button) = self.settings.extra_buttons.get(index)
+-            && button.label != "Shift"
+-        {
+-            self.key_events.push((button.label.clone(), false));
++        if self.settings.extra_buttons.get(index).is_some_and(|b| b.label == "Shift") {
++            return;
++        }
++        for key in self.extra_keys(index).into_iter().rev() {
++            self.key_events.push((key, false));
+         }
+     }
+ 
+@@ -623,7 +637,10 @@ impl TouchControls {
+                     true
+                 };
+                 if button.label != "Shift" {
+-                    self.key_events.push((button.label.clone(), down));
++                    let keys = self.extra_keys(index);
++                    for key in keys {
++                        self.key_events.push((key, down));
++                    }
+                 }
+                 self.fingers.insert(id, (Role::Ignore, point));
+                 if swipe_through {
+@@ -633,7 +650,10 @@ impl TouchControls {
+                 if button.label == "Shift" {
+                     self.pending.set(Button::RightStick, true);
+                 } else {
+-                    self.key_events.push((button.label.clone(), true));
++                    let keys = self.extra_keys(index);
++                    for key in keys {
++                        self.key_events.push((key, true));
++                    }
+                 }
+                 self.fingers.insert(id, (Role::Extra(index), point));
+                 if swipe_through {
+diff --git a/crates/horizon-client-render/src/touch/layout.rs b/crates/horizon-client-render/src/touch/layout.rs
+index 6f40c70..ce91bb7 100644
+--- a/crates/horizon-client-render/src/touch/layout.rs
++++ b/crates/horizon-client-render/src/touch/layout.rs
+@@ -196,8 +196,12 @@ pub const HIDDEN: u8 = 2;
+ 
+ #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+ pub struct ExtraButton {
+-    /// The key the button presses.
++    /// The key the button presses (the first of `keys` when it is a combination).
+     pub label: String,
++    /// A combination (`combinations` in keymap.json), pressed in order and
++    /// released in reverse; empty for a single key.
++    #[serde(default)]
++    pub keys: Vec<String>,
+     /// The caption the player gave it in the launcher (`labels` in keymap.json).
+     #[serde(default)]
+     pub label_text: Option<String>,
+@@ -700,6 +704,20 @@ impl Settings {
+                     placement.sanitize();
+                     let toggle = json.get("triggerModes").and_then(|v| v.get(id)).and_then(|v| v.as_str())
+                         == Some("toggle");
++                    let keys: Vec<String> = json
++                        .get("combinations")
++                        .and_then(|v| v.get(id))
++                        .and_then(|v| v.as_array())
++                        .map(|names| {
++                            names
++                                .iter()
++                                .filter_map(|name| name.as_str())
++                                .filter(|name| crate::touch::touchpad::launcher_input(name).is_some())
++                                .take(4)
++                                .map(str::to_owned)
++                                .collect()
++                        })
++                        .unwrap_or_default();
+                     let caption = json
+                         .get("labels")
+                         .and_then(|v| v.get(id))
+@@ -708,6 +726,7 @@ impl Settings {
+                         .filter(|text| !text.trim().is_empty());
+                     self.extra_buttons.push(ExtraButton {
+                         label: label.to_owned(),
++                        keys,
+                         label_text: caption,
+                         placement,
+                         toggle,

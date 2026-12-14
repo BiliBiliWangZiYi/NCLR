@@ -326,9 +326,11 @@ private struct LauncherPage: View {
         Group {
             // The navigation bar can change the scroll viewport height during interaction.
             if width >= 510 {
-                HStack(alignment: .top, spacing: 12) {
-                    touchOptions(stacked: true).frame(width: 228)
-                    touchPreview
+                VStack(spacing: 12) {
+                    HStack(alignment: .top, spacing: 12) {
+                        touchOptions(stacked: true).frame(width: 228)
+                        touchPreview
+                    }
                 }
             } else {
                 VStack(spacing: 12) {
@@ -363,6 +365,20 @@ private struct LauncherPage: View {
                         .frame(width: 56, alignment: .trailing)
                 }
                 text("拖动场景时的视角转速，可调 50%～1000%；100% 为默认，调低更便于精细瞄准。", 11, .regular, "subdued")
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                text("加速度灵敏度", 14, .semibold, "ink").accessibilityHidden(true)
+                HStack(spacing: 10) {
+                    control("accelerationSensitivity", height: 44)
+                    text(model.text("accelerationSensitivityValue"), 11, .semibold, "current")
+                        .frame(width: 56, alignment: .trailing)
+                }
+                text("快速拖动时增强视角转速，可调 0～2；0 为关闭加速。", 11, .regular, "subdued")
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                text("虚拟鼠标", 14, .semibold, "ink").accessibilityHidden(true)
+                control("virtualMouse", height: 44)
+                text("打开：由触屏拖动驱动屏幕上的指针；关闭：直接触屏转动视角。", 11, .regular, "subdued")
             }
         }
     }
@@ -627,10 +643,14 @@ private struct ExistingPageView: UIViewRepresentable {
     func updateUIView(_ holder: UIView, context: Context) {
         guard view.superview !== holder else { return }
         holder.subviews.forEach { $0.removeFromSuperview() }
-        view.frame = holder.bounds
-        view.translatesAutoresizingMaskIntoConstraints = true
-        view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.translatesAutoresizingMaskIntoConstraints = false
         holder.addSubview(view)
+        NSLayoutConstraint.activate([
+            view.leadingAnchor.constraint(equalTo: holder.leadingAnchor),
+            view.trailingAnchor.constraint(equalTo: holder.trailingAnchor),
+            view.topAnchor.constraint(equalTo: holder.topAnchor),
+            view.bottomAnchor.constraint(equalTo: holder.bottomAnchor),
+        ])
     }
 }
 

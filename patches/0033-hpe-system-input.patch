@@ -1,0 +1,242 @@
+diff --git a/crates/horizon-client/src/entry.rs b/crates/horizon-client/src/entry.rs
+--- a/crates/horizon-client/src/entry.rs
++++ b/crates/horizon-client/src/entry.rs
+@@ -65,6 +65,8 @@
+ 
+ #[cfg(target_os = "ios")]
+ static IOS_HARDWARE_MOUSE: AtomicBool = AtomicBool::new(false);
++#[cfg(target_os = "ios")]
++static IOS_HARDWARE_KEYBOARD: AtomicBool = AtomicBool::new(false);
+ 
+ #[cfg(target_os = "ios")]
+ static IOS_GAMEPAD: std::sync::LazyLock<std::sync::Mutex<crate::gamepad::ios::Input>> =
+@@ -148,6 +150,34 @@
+ #[cfg(target_os = "ios")]
+ pub(crate) fn ios_hardware_mouse() -> bool {
+     IOS_HARDWARE_MOUSE.load(Ordering::SeqCst)
++}
++
++/// Whether a hardware keyboard is attached. The shell reports it separately
++/// from `attached` (which also covers a mouse alone): a key from GameController
++/// only means the player is on the keyboard when one is really there, and a
++/// mouse alone must not turn synthetic IME keys into the keyboard/mouse mode.
++#[cfg(target_os = "ios")]
++pub fn set_ios_keyboard_connected(attached: bool) {
++    IOS_HARDWARE_KEYBOARD.store(attached, Ordering::SeqCst);
++}
++
++/// The same fact under the name the first shell bridge used; both are kept so
++/// either FFI spelling reaches the flag.
++#[cfg(target_os = "ios")]
++pub fn set_ios_hardware_keyboard(attached: bool) {
++    set_ios_keyboard_connected(attached);
++}
++
++#[cfg(target_os = "ios")]
++pub(crate) fn ios_hardware_keyboard() -> bool {
++    IOS_HARDWARE_KEYBOARD.load(Ordering::SeqCst)
++}
++
++/// Other targets have no shell to report a keyboard: a real key event is the
++/// keyboard (Horizon PE classifies them the same way).
++#[cfg(not(target_os = "ios"))]
++pub(crate) fn ios_hardware_keyboard() -> bool {
++    true
+ }
+ 
+ /// Other targets have no shell telling them a hardware mouse is attached, and
+diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
+--- a/crates/horizon-client/src/game.rs
++++ b/crates/horizon-client/src/game.rs
+@@ -9381,6 +9381,12 @@
+     /// it a handler both can call and a `gamepad::Route` (screenshot and fullscreen do this). A
+     /// screen's own raw keys, text and mods' key hooks stay raw on purpose.
+     fn handle_window_event_inner(&mut self, event_loop: &dyn EventLoopCtl, mut event: WindowEvent) {
++        // Horizon PE classifies the input by the event that made it, before
++        // anything consumes it: a real key or pointer event is the player on
++        // that device, and switches the controls at once instead of at the next
++        // frame's guess.
++        #[cfg(target_os = "ios")]
++        self.ios_input(event_loop, &event);
+         let pressed = match &event {
+             WindowEvent::KeyboardInput { event, .. } => {
+                 event.state == ElementState::Pressed && !event.repeat
+@@ -10664,17 +10670,19 @@
+                     self.sync_ime();
+                     #[cfg(target_os = "ios")]
+                     {
+-                        let keyboard_mouse = self.focused
+-                            && self.ios_direct_touches.is_empty()
+-                            && crate::entry::ios_keyboard_mouse_active();
+-                        self.set_ios_keyboard_mouse_mode(event_loop, keyboard_mouse);
++                        // The device is the input now (ios_input), not a guess made
++                        // once a frame. What is still read here is only the pointer
++                        // the window holds, and only while a mouse is attached: a
++                        // screen that closes without asking for the pointer back
++                        // would otherwise leave the mouse turning nothing. A finger
++                        // has no pointer to hold, so its state is left alone.
+                         let mouse = crate::entry::ios_hardware_mouse();
+                         let mouse_look = mouse
+                             && self.keyboard_mouse
+                             && self.pending_save.is_none()
+                             && !self.gui_takes_touch()
+                             && self.server_packs.prompt.is_none();
+-                        if mouse || self.ios_hardware_mouse {
++                        if mouse {
+                             self.captured = mouse_look;
+                         }
+                         self.ios_hardware_mouse = mouse;
+diff --git a/crates/horizon-client/src/game/interface/pointer_capture.rs b/crates/horizon-client/src/game/interface/pointer_capture.rs
+--- a/crates/horizon-client/src/game/interface/pointer_capture.rs
++++ b/crates/horizon-client/src/game/interface/pointer_capture.rs
+@@ -47,6 +47,59 @@
+             self.reset_touchpad_context(event_loop, None);
+         }
+         log::info!("Horizon: iOS touch keyboard/mouse mode active={active}");
++    }
++
++    /// Horizon PE, iOS: a window event that only a real device makes says the
++    /// player is on the keyboard or mouse. A keyboard's key does, unless the
++    /// system keyboard is up (that key is the IME's, not the player's); a
++    /// pointer move, button or wheel does, when a mouse is attached. Nothing
++    /// else does: a phone's synthesized events cannot switch the mode.
++    #[cfg(target_os = "ios")]
++    pub(super) fn ios_input(&mut self, event_loop: &dyn EventLoopCtl, event: &WindowEvent) {
++        use winit::event::WindowEvent;
++        let keyboard_mouse = match event {
++            WindowEvent::KeyboardInput {
++                is_synthetic: false, ..
++            } => !self.ime_allowed && crate::entry::ios_hardware_keyboard(),
++            // Only a pointer that is there: nothing else makes these on a phone.
++            WindowEvent::CursorMoved { .. }
++            | WindowEvent::MouseInput { .. }
++            | WindowEvent::MouseWheel { .. } => crate::entry::ios_hardware_mouse(),
++            _ => false,
++        };
++        if keyboard_mouse {
++            self.set_ios_keyboard_mouse_mode(event_loop, true);
++        }
++    }
++
++    /// Horizon PE, iOS: a mouse moved or clicked. On an iPhone that is all a
++    /// mouse says until the window holds it (there is no pointer to move over
++    /// the window), and the player using it makes it the input; while playing,
++    /// the window takes it as it would have when the world opened.
++    #[cfg(target_os = "ios")]
++    pub(super) fn ios_mouse_used(
++        &mut self,
++        event_loop: &dyn EventLoopCtl,
++        event: &winit::event::DeviceEvent,
++    ) {
++        use winit::event::DeviceEvent;
++        let used = match event {
++            DeviceEvent::MouseMotion { delta: (x, y) } => *x != 0.0 || *y != 0.0,
++            DeviceEvent::Button { .. } => true,
++            _ => false,
++        };
++        if !used || !crate::entry::ios_hardware_mouse() {
++            return;
++        }
++        self.set_ios_keyboard_mouse_mode(event_loop, true);
++        if !self.captured
++            && self.title.is_none()
++            && self.screen == Screen::Playing
++            && !self.screen_over_playing()
++            && self.player.is_some()
++        {
++            self.capture(true);
++        }
+     }
+ 
+     #[cfg(target_os = "ios")]
+@@ -831,6 +884,12 @@
+     }
+     /// LevelLoadingScreen.onClose -> Gui.setScreen(null) -> grabMouse.
+     pub(super) fn capture_loaded_world(&mut self) {
++        // On iOS only a mouse holds the pointer: a finger has none to hold, and
++        // Horizon PE takes it on the mouse's first motion instead (ios_mouse_used).
++        #[cfg(target_os = "ios")]
++        if !crate::entry::ios_hardware_mouse() {
++            return;
++        }
+         // Loading may finish after focus was lost or another screen opened.
+         if self.title.is_none() && self.screen == Screen::Playing {
+             self.capture(true);
+diff --git a/crates/horizon-client/src/game/runtime/window_handler.rs b/crates/horizon-client/src/game/runtime/window_handler.rs
+--- a/crates/horizon-client/src/game/runtime/window_handler.rs
++++ b/crates/horizon-client/src/game/runtime/window_handler.rs
+@@ -444,6 +444,18 @@
+         self.fullscreen = horizon_client::window::FullscreenState::new(fullscreen);
+         let attributes =
+             horizon_client::window::with_icon(Window::default_attributes().with_title("Horizon"));
++        // Horizon PE: the home bar stays visible and both system edges are
++        // deferred, so a thumb at the bottom (or the top) reaches the game
++        // before the system's own swipe leaves it.
++        #[cfg(target_os = "ios")]
++        let attributes = {
++            use winit::platform::ios::{ScreenEdge, WindowAttributesExtIOS};
++            attributes
++                .with_prefers_home_indicator_hidden(false)
++                .with_preferred_screen_edges_deferring_system_gestures(
++                    ScreenEdge::BOTTOM | ScreenEdge::TOP,
++                )
++        };
+         // Wayland names the window by its app id, which the horizon.desktop entry matches.
+         #[cfg(target_os = "linux")]
+         let attributes = winit::platform::wayland::WindowAttributesExtWayland::with_name(
+@@ -545,6 +557,11 @@
+             self.clear_native_touch_panel_input(event_loop);
+             return;
+         }
++        // Horizon PE: the mouse's raw motion and buttons come whether the window
++        // holds it or not, so this is where a mouse makes itself the input and,
++        // in the world, where the window takes the pointer.
++        #[cfg(target_os = "ios")]
++        self.ios_mouse_used(event_loop, &event);
+         // A composited view renders offscreen but its keyboard/mouse owner still
+         // controls a visible native window. A headless offscreen run never does.
+         // iOS delivers mouse motion to the one game window even before UIKit
+diff --git a/crates/horizon-client/src/game/runtime/loading_screen.rs b/crates/horizon-client/src/game/runtime/loading_screen.rs
+--- a/crates/horizon-client/src/game/runtime/loading_screen.rs
++++ b/crates/horizon-client/src/game/runtime/loading_screen.rs
+@@ -123,6 +123,18 @@
+         self.fullscreen = horizon_client::window::FullscreenState::new(fullscreen);
+         let attributes =
+             horizon_client::window::with_icon(Window::default_attributes().with_title("Horizon"));
++        // Horizon PE: the home bar stays visible and both system edges are
++        // deferred, so a thumb at the bottom (or the top) reaches the game
++        // before the system's own swipe leaves it.
++        #[cfg(target_os = "ios")]
++        let attributes = {
++            use winit::platform::ios::{ScreenEdge, WindowAttributesExtIOS};
++            attributes
++                .with_prefers_home_indicator_hidden(false)
++                .with_preferred_screen_edges_deferring_system_gestures(
++                    ScreenEdge::BOTTOM | ScreenEdge::TOP,
++                )
++        };
+         // Wayland names the window by its app id, which the horizon.desktop entry matches.
+         #[cfg(target_os = "linux")]
+         let attributes = winit::platform::wayland::WindowAttributesExtWayland::with_name(
+diff --git a/crates/horizon-client/src/game/runtime/no_resources.rs b/crates/horizon-client/src/game/runtime/no_resources.rs
+--- a/crates/horizon-client/src/game/runtime/no_resources.rs
++++ b/crates/horizon-client/src/game/runtime/no_resources.rs
+@@ -106,6 +106,18 @@
+         let attributes =
+             horizon_client::window::with_icon(Window::default_attributes().with_title("Horizon"))
+                 .with_inner_size(winit::dpi::LogicalSize::new(1040.0, 700.0));
++        // Horizon PE: the home bar stays visible and both system edges are
++        // deferred, so a thumb at the bottom (or the top) reaches the game
++        // before the system's own swipe leaves it.
++        #[cfg(target_os = "ios")]
++        let attributes = {
++            use winit::platform::ios::{ScreenEdge, WindowAttributesExtIOS};
++            attributes
++                .with_prefers_home_indicator_hidden(false)
++                .with_preferred_screen_edges_deferring_system_gestures(
++                    ScreenEdge::BOTTOM | ScreenEdge::TOP,
++                )
++        };
+         let made = event_loop
+             .create_window(attributes)
+             .map_err(Into::into)

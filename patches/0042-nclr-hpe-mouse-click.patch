@@ -1,0 +1,16 @@
+diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
+index d3589c1..0021a3b 100644
+--- a/crates/horizon-client/src/game.rs
++++ b/crates/horizon-client/src/game.rs
+@@ -10228,7 +10228,10 @@ impl Game<'_> {
+                     }
+                     match self.screen {
+                         Screen::Playing => {
+-                            if pressed && !self.captured {
++                            // Horizon PE takes the pointer on the mouse's first motion
++                            // (ios_mouse_used) and lets the click act at once; only
++                            // the desktop keeps the "first click grabs" rule.
++                            if pressed && !self.captured && !cfg!(target_os = "ios") {
+                                 self.capture(true);
+                                 return Ok(());
+                             }

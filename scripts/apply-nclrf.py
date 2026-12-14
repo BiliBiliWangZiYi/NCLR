@@ -47,10 +47,117 @@ t=t.replace('                    if abi_compatible {','                    if ab
 p.write_text(t)
 
 # Keep UI/profile and renderer sensitivity ranges aligned after all vendor patches.
-apply(root / "patches/ios-touch-sensitivity-range.patch")
+sensitivity_patch = root / "patches/ios-touch-sensitivity-range.patch"
+# Earlier touch overlays may already contain individual range changes. Apply
+# only the remaining replacements while retaining the published patch verbatim.
+for section in re.split(r'(?m)(?=^--- a/)', sensitivity_patch.read_text()):
+    if not section.strip():
+        continue
+    relative = re.search(r'^--- a/(.+)$', section, re.MULTILINE).group(1)
+    destination = h / relative
+    source = destination.read_text()
+    for hunk in re.split(r'(?m)(?=^@@ )', section)[1:]:
+        before = [line[1:] for line in hunk.splitlines() if line.startswith('-')]
+        after = [line[1:] for line in hunk.splitlines() if line.startswith('+')]
+        if len(before) != len(after):
+            raise RuntimeError(f"unexpected sensitivity patch shape: {relative}")
+        for old, new in zip(before, after):
+            if old in source:
+                if source.count(old) != 1:
+                    raise RuntimeError(f"ambiguous sensitivity replacement: {relative}")
+                source = source.replace(old, new, 1)
+            elif new not in source:
+                raise RuntimeError(f"missing sensitivity replacement: {relative}")
+    destination.write_text(source)
 
 # Preserve the frozen ABI1 numeric protocol through an explicit per-layout bridge.
 apply(root / "patches/0022-legacy-wire-abi1.patch")
 
 # Refreeze the wire contract for this main's SDK surface (after 0022 writes it).
 apply(root / "vendor/nclrf/engine/patches/0023-refreeze-wire-contract.patch")
+
+# Keep runtime hardening after the frozen ABI1 bridge without changing its protocol.
+apply(root / "patches/0023-wasm-runtime-stability.patch")
+
+# Preserve touchpad controls while the shell owns virtual-mouse look.
+apply(root / "patches/0024-ios-virtual-mouse-input.patch")
+
+# Route the virtual menu pointer through the engine's raw touch ownership.
+apply(root / "patches/0025-ios-unified-touch-input.patch")
+
+# Keep the hotbar at the standard size for current and previously saved profiles.
+apply(root / "patches/0026-ios-fixed-hotbar-scale.patch")
+
+# Reopen the audio output after an iOS session interruption or media-services reset.
+apply(root / "patches/0027-ios-audio-recovery.patch")
+
+# Hand the game over only once the title's world tables are loaded, so the title
+# cannot wait on them (and freeze input and music) after it is drawn.
+apply(root / "patches/0028-ios-title-ready-handoff.patch")
+
+# Keep the touchpad runtime compiling after the layout-editor overlays.
+apply(root / "patches/0029-ios-touchpad-compile-fix.patch")
+
+# Keep the menu pointer's drawn buttons and movable grip on the same geometry.
+apply(root / "patches/0030-ios-menu-pointer-improvements.patch")
+
+# Keep the shared look and touch paths compiling off iOS: those three answers
+# are the shell's, so other targets answer the neutral value.
+apply(root / "patches/0031-ios-cross-target-stubs.patch")
+
+# Tick the phone's haptics under the touch controls, as Horizon PE does.
+apply(root / "patches/0032-ios-touch-haptics.patch")
+
+# Horizon PE's keyboard and mouse channel only: UIKit's UIKey presses and
+# GCMouse handlers in the patched winit deliver them, the shell keeps no second
+# owner of either, and the window keeps the home bar visible with both system
+# edges deferred, so a thumb at the bottom reaches the game instead of leaving
+# it. The touchpad, the keypad and the menus stay NCLR's own.
+apply(root / "patches/0033-hpe-system-input.patch")
+
+# The menu pointer's pair keeps no grip strip: it cannot be dragged, and the
+# white bar above L and R is gone (the pair stays where the layout put it).
+apply(root / "patches/0034-nclr-menu-pointer-no-grip.patch")
+
+# A trade whose payment is in place must show its result: the menu's own
+# updateSellItem had stopped storing it, so the output slot stayed empty.
+apply(root / "patches/0035-nclr-merchant-result-slot.patch")
+
+# The shell keeps engine stdout/stderr in Documents/engine.log: say whether the
+# menu pointer got a sprite and at what size, the two things a "still a dot"
+# report needs.
+apply(root / "patches/0036-nclr-cursor-diagnostics.patch")
+
+# The pointer is the drawn arrow alone: the old 4x4 white dot beside it is gone,
+# and it is drawn for menus and the title only, never over the world.
+apply(root / "patches/0037-nclr-pointer-cleanup.patch")
+
+# The menu pointer's L/R pair wears the keypad's skin when the launcher keypad
+# is the controller, and shows only on the screens a menu is worked on.
+apply(root / "patches/0038-nclr-pair-skin.patch")
+
+# The launcher keypad may add any key the picker shows (the engine resolves it
+# through the same key-name table), and a button can carry the player's own
+# caption instead of the key's name.
+apply(root / "patches/0039-nclr-keypad-keys-labels.patch")
+
+# A launcher keypad button may press a combination: the keys go down in order
+# and up in reverse (touch.rs), and the launcher stores them beside the binding.
+apply(root / "patches/0040-nclr-keypad-multi-key.patch")
+
+# A keypad button can wear the player's own image: the launcher stores the file
+# in touchpad-backgrounds/, the engine uploads it and draws it instead of the
+# plain key.
+apply(root / "patches/0041-nclr-keypad-button-art.patch")
+
+# Horizon PE lets a click act at once: the pointer is taken on the mouse's first
+# motion, not by eating the first click (which left right-click unable to place).
+apply(root / "patches/0042-nclr-hpe-mouse-click.patch")
+
+# A package with no pointer image, or one that fails to load, still gets a
+# pointer: the arrow is drawn from primitives then.
+apply(root / "patches/0043-nclr-cursor-arrow-fallback.patch")
+
+# The old 5x5 dot is not a pointer (ignored even when the atlas has it), and the
+# title screen shows the pointer too while the virtual mouse is on.
+apply(root / "patches/0044-nclr-cursor-tiny-sprite-and-title.patch")

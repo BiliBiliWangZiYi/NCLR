@@ -1,0 +1,4 @@
+patches/*.patch -text
+scripts/*.sh -text
+ios/*.sh -text
+vendor/nclrf/engine/patches/*.patch -text

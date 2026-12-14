@@ -1,0 +1,24 @@
+# NOTE (merge with main): this patch's second half widened the cursor draw gate
+# to the virtual-mouse flag. The pointer work in 0037-0043 replaced that gate
+# with `ios_menu_pointer_enabled()`, which already covers the case, so only the
+# tiny-sprite hunk remains.
+diff --git a/crates/horizon-client-render/src/hud.rs b/crates/horizon-client-render/src/hud.rs
+index 569ac03..b1965a1 100644
+--- a/crates/horizon-client-render/src/hud.rs
++++ b/crates/horizon-client-render/src/hud.rs
+@@ -1955,7 +1955,14 @@ impl HudBatch {
+                 std::env::var("NCLR_MENU_CURSOR_SIZE_POINTS").ok(),
+             );
+         });
+-        if let Some(r) = atlas.sprites.get("nclr/menu_cursor").copied() {
++        // A sprite this small is the old 5x5 dot, not a pointer: treat it as
++        // missing so the drawn arrow below is used instead.
++        let sprite = atlas
++            .sprites
++            .get("nclr/menu_cursor")
++            .copied()
++            .filter(|r| r.w > 8 || r.h > 8);
++        if let Some(r) = sprite {
+             let cursor_points = std::env::var("NCLR_MENU_CURSOR_SIZE_POINTS")
+                 .ok()
+                 .and_then(|value| value.parse::<f32>().ok())

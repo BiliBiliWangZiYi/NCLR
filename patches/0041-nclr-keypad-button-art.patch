@@ -1,0 +1,114 @@
+diff --git a/crates/horizon-client-render/src/touch/draw.rs b/crates/horizon-client-render/src/touch/draw.rs
+index db0c397..0837178 100644
+--- a/crates/horizon-client-render/src/touch/draw.rs
++++ b/crates/horizon-client-render/src/touch/draw.rs
+@@ -90,8 +90,16 @@ impl TouchControls {
+                     || self.fingers.values().any(|(role, _)| matches!(role, super::Role::Extra(i) if *i == index));
+                 let bounds = control_bounds(b, p.center, p.effective_width(), p.size);
+                 let caption = extra.label_text.as_deref().unwrap_or(extra.label.as_str());
+-                button(b, a, bounds, caption, pressed,
+-                       rgba(255, 255, 255, alpha(p.opacity)), self.settings.button_style);
++                let colour = rgba(255, 255, 255, alpha(p.opacity));
++                let art = extra
++                    .art
++                    .as_deref()
++                    .filter(|name| a.sprites.contains_key(*name));
++                if let Some(name) = art {
++                    b.sprite_scaled(a, name, bounds[0], bounds[1], bounds[2], bounds[3], colour);
++                } else {
++                    button(b, a, bounds, caption, pressed, colour, self.settings.button_style);
++                }
+             }
+         }
+         if let Some(point) = self.pointer() {
+diff --git a/crates/horizon-client-render/src/touch/layout.rs b/crates/horizon-client-render/src/touch/layout.rs
+index ce91bb7..c83b2d2 100644
+--- a/crates/horizon-client-render/src/touch/layout.rs
++++ b/crates/horizon-client-render/src/touch/layout.rs
+@@ -205,6 +205,9 @@ pub struct ExtraButton {
+     /// The caption the player gave it in the launcher (`labels` in keymap.json).
+     #[serde(default)]
+     pub label_text: Option<String>,
++    /// The image the player gave it (`art` in keymap.json), as an atlas name.
++    #[serde(default)]
++    pub art: Option<String>,
+     pub placement: Placement,
+     pub toggle: bool,
+     #[serde(default)]
+@@ -718,6 +721,11 @@ impl Settings {
+                                 .collect()
+                         })
+                         .unwrap_or_default();
++                    let art = json
++                        .get("art")
++                        .and_then(|v| v.get(id))
++                        .and_then(|v| v.as_str())
++                        .map(crate::touch::touchpad::uploaded_art_name);
+                     let caption = json
+                         .get("labels")
+                         .and_then(|v| v.get(id))
+@@ -728,6 +736,7 @@ impl Settings {
+                         label: label.to_owned(),
+                         keys,
+                         label_text: caption,
++                        art,
+                         placement,
+                         toggle,
+                         swipe_through: swipe_ids.contains(id.as_str()),
+diff --git a/crates/horizon-client-render/src/touch/touchpad.rs b/crates/horizon-client-render/src/touch/touchpad.rs
+index b5c8a18..610de91 100644
+--- a/crates/horizon-client-render/src/touch/touchpad.rs
++++ b/crates/horizon-client-render/src/touch/touchpad.rs
+@@ -1832,9 +1832,7 @@ fn nine_slice(batch: &mut HudBatch, sprite: Rect, [x, y, w, h]: [f32; 4], color:
+ }
+ 
+ pub(crate) fn atlas_images() -> Vec<(String, u32, u32, Vec<u8>)> {
+-    if std::env::var(CONTROLLER_ENV).as_deref() != Ok("touchpad") {
+-        return Vec::new();
+-    }
++    let touchpad = std::env::var(CONTROLLER_ENV).as_deref() == Ok("touchpad");
+     let mut images = Vec::new();
+     match crate::hud::decode_bytes(include_bytes!("assets/custom_button.png")) {
+         Ok((18, 18, bytes)) => images.push((DEFAULT_ART.to_owned(), 18, 18, bytes)),
+@@ -1849,10 +1847,27 @@ pub(crate) fn atlas_images() -> Vec<(String, u32, u32, Vec<u8>)> {
+     let Some(home) = std::env::var_os("HORIZON_HOME").map(std::path::PathBuf::from) else {
+         return images;
+     };
+-    let profile = Profile::load(&home);
+     let dir = home.join("touchpad-backgrounds");
+     let mut seen = HashSet::new();
+     let mut budget = PNG_TEXEL_BUDGET;
++    let profile = Profile::load(&home);
++    // The keypad's own buttons keep their images beside the touchpad's, and are
++    // named by `art` in keymap.json.
++    if !touchpad
++        && let Ok(bytes) = std::fs::read(home.join("keymap.json"))
++        && let Ok(json) = serde_json::from_slice::<serde_json::Value>(&bytes)
++        && let Some(art) = json.get("art").and_then(|v| v.as_object())
++    {
++        for file in art.values().filter_map(|v| v.as_str()) {
++            if !seen.insert(file.to_owned()) {
++                continue;
++            }
++            if let Some((w, h, rgba)) = uploaded_png(&dir.join(file), budget) {
++                budget -= w * h;
++                images.push((uploaded_art_name(file), w, h, rgba));
++            }
++        }
++    }
+     for button in profile.layouts.iter().flat_map(|layout| &layout.custom) {
+         if let Some(file) = button.background.as_ref().filter(|file| seen.insert(*file))
+             && let Some((w, h, rgba)) = uploaded_png(&dir.join(file), budget)
+@@ -1864,6 +1879,12 @@ pub(crate) fn atlas_images() -> Vec<(String, u32, u32, Vec<u8>)> {
+     images
+ }
+ 
++/// The atlas name for one of the launcher's uploaded button images (the same
++/// folder the touchpad's art uses: `touchpad-backgrounds/`).
++pub(crate) fn uploaded_art_name(file: &str) -> String {
++    format!("{UPLOAD_PREFIX}{file}")
++}
++
+ pub(crate) fn uploaded_sprite(name: &str) -> bool {
+     name.starts_with(UPLOAD_PREFIX)
+ }

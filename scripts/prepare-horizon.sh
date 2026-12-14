@@ -124,6 +124,88 @@ touch_patches=(
     # An open trade menu follows the server's offers (a used-up trade shows at
     # once, instead of taking the payment and producing no result).
     merchant-offer-refresh
+    # A menu-mouse owner whose finger never reported its release stops eating
+    # every later menu touch (the title included).
+    ios-stale-menu-mouse
+    # The shell's virtual mouse asks whether a screen owns the fingers before
+    # it sends a right click (a hold in the world is the dig).
+    ios-menu-open
+    # A virtual mouse has no capture to turn the game's drawn cursor on, so the
+    # cursor follows the shell's report instead of the capture alone.
+    ios-virtual-mouse-pointer
+    # A keyboard or mouse is the player's input: the on-screen keypad goes too.
+    ios-hide-keypad-in-keyboard-mouse-mode
+    # A server's merchant slots recompute the client menu, or a used-up trade
+    # stays drawn and paying it gives nothing.
+    remote-merchant-slot-sync
+    # The select-trade auto-fill uses the quoted price (demand, reputation).
+    merchant-autofill-quoted-price
+    # The open trade screen commits its offers to the villager after every
+    # click, so a save or a crash keeps the trades that were made.
+    merchant-session-commit
+    # A guest's trade screen follows the villager every tick, as a vanilla
+    # menu shares one `MerchantOffers`.
+    lan-merchant-offers-each-tick
+    # An overdue packet backlog still gets a per-frame budget on a phone.
+    remote-overdue-chunk-budget
+    # A pad pulse the shell plays through the controller's Core Haptics engine.
+    ios-gamepad-rumble
+    # An emptied arena page is kept for the next page of the same size, so a
+    # teleport or a dimension change does not free and recreate it.
+    arena-spare-page
+    # A finger has no crosshair: after the exact pick misses, the entity box
+    # grows (`hitbox` in keymap.json, 1.0 off .. 2.25) with the reach unchanged.
+    touch-hitbox
+    # A held touch attack repeats at `attackSpeed` a second (0 off, 5..12).
+    touch-attack-speed
+    # A first install on a phone starts at settings the device can hold.
+    ios-mobile-first-run-defaults
+    # In-game layout editing (`layoutEditor` in keymap.json): a finger moves a
+    # built-in control, and `touch-overrides.json` keeps it.
+    touch-layout-editor
+    # The floating panel's changes reach the running game, not only the next
+    # start.
+    ios-live-touch-options
+    # The bubble's panel is drawn by the game: touch settings in the game's
+    # own UI, with the bubble only opening and closing it.
+    ios-touch-hub-panel
+    # A change made in that panel goes back to keymap.json, not only this run.
+    ios-touch-hub-persist
+    # A reversed vertical look (`invertY`), a row in that panel.
+    ios-touch-invert-y
+    # The menu cursor's size (`cursorScale`), another row.
+    ios-touch-cursor-size
+    # The virtual mouse's speed: the panel asks, the shell owns the setting.
+    ios-touch-vm-speed
+    # The hotbar's size (`hotbarScale`): the bar and its items scale together.
+    ios-touch-hotbar-size
+    # Look drags turn less while the use button is held (`lookDamping`); the
+    # panel goes to ten compact rows so it still fits a phone's screen.
+    ios-touch-look-damping
+    # One placement per press (`useOnce`), a row in the panel.
+    ios-touch-use-once
+    # The layout editor grows a pinch to resize, a tap to fade a control, and
+    # the panel's undo row.
+    ios-touch-layout-gestures
+    # The panel squeezes its rows when the GUI is short instead of running off
+    # the screen.
+    ios-touch-hub-fit
+    # The panel's "恢复默认" row drops touch-overrides.json and reloads the
+    # launcher's layout.
+    ios-touch-layout-reset
+    # The editor's scene row: the world, the inventory, the pause screen or
+    # chat, each kept in touch-overrides.json.
+    ios-touch-edit-scenes
+    # Presets and sharing: touch-preset.json, touch-layout-export.json.
+    ios-touch-layout-presets
+    # While the panel is open a finger clicks it like a menu, or no row answers.
+    ios-touch-hub-input
+    # The panel's title, group separators and width: the game's own UI style.
+    ios-touch-hub-style
+    # Shared touch sensitivity, acceleration, and modal hub input/drawing.
+    ios-touch-panel-redesign
+    # Native SwiftUI modal input, queued options and profile reload.
+    ios-native-touch-panel
     # A stack mod may raise an item's ceiling above vanilla's 99 (PR #37, #36).
     stack-count-ceiling
     # A mod hides armour, held items, cape, ears, elytra, head item or parrot (PR #19).
@@ -159,9 +241,9 @@ touch_patches=(
     # First-person use and mining tick state (issue #38).
     mod-api-first-person-use-state
     # Desktop cargo-check stub for the iOS-only hardware getter.
-    desktop-check-stub
     # Review follow-ups: change note ids, texture hash, base64 strictness, partial clamp.
     api-hardening
+    desktop-check-stub
 )
 removed_touch_patches=()
 restore_touch_overlay() {

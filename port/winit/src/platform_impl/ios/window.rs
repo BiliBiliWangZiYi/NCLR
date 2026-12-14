@@ -199,6 +199,9 @@ impl Inner {
     }
 
     pub fn request_redraw(&self) {
+        // The mouse's own pointer follows the view's size, and a rotation or a
+        // resolution change lands here first.
+        self.view.update_mice();
         // `gl_or_metal_backed` is sampled when the window is created, before
         // wgpu installs its CAMetalLayer as the view's layer. It is therefore
         // false even though redraws must go through the Metal queue; calling
@@ -318,8 +321,32 @@ impl Inner {
         Err(ExternalError::NotSupported(NotSupportedError::new()))
     }
 
-    pub fn set_cursor_grab(&self, _: CursorGrabMode) -> Result<(), ExternalError> {
-        Err(ExternalError::NotSupported(NotSupportedError::new()))
+    pub fn set_cursor_grab(&self, mode: CursorGrabMode) -> Result<(), ExternalError> {
+        if mode == CursorGrabMode::Confined {
+            return Err(ExternalError::NotSupported(NotSupportedError::new()));
+        }
+        let locked = mode == CursorGrabMode::Locked;
+        if locked {
+            // A nil scene lock state means this device does not support pointer locking.
+            let scene: Option<Retained<objc2::runtime::AnyObject>> =
+                unsafe { msg_send_id![&*self.window, windowScene] };
+            let state: Option<Retained<objc2::runtime::AnyObject>> = scene.and_then(|scene| unsafe {
+                msg_send_id![&*scene, pointerLockState]
+            });
+            if state.is_none() {
+                // An iPhone locks no pointer, having none, but a mouse attached to it still
+                // tells its motion and buttons (GameController). That is the capture there:
+                // the motion turns the view and the buttons are the window's.
+                if super::hardware_mouse::attached() {
+                    self.view.set_mouse_captured(true);
+                    return Ok(());
+                }
+                return Err(ExternalError::NotSupported(NotSupportedError::new()));
+            }
+        }
+        self.view_controller.set_pointer_locked(locked);
+        self.view.set_mouse_captured(locked);
+        Ok(())
     }
 
     pub fn set_cursor_visible(&self, _visible: bool) {
@@ -440,15 +467,9 @@ impl Inner {
         if super::run_ime_hook(allowed) {
             return;
         }
-        if allowed {
-            unsafe {
-                self.view.becomeFirstResponder();
-            }
-        } else {
-            unsafe {
-                self.view.resignFirstResponder();
-            }
-        }
+        // The view keeps a responder while gameplay runs: an empty input view
+        // hides the software keyboard without dropping hardware key presses.
+        self.view.set_ime_allowed(allowed);
     }
 
     pub fn set_ime_purpose(&self, _purpose: ImePurpose) {
@@ -597,6 +618,9 @@ impl Window {
         let window = WinitUIWindow::new(mtm, &window_attributes, frame, &view_controller);
 
         app_state::set_key_window(mtm, &window);
+        // The view owns the mouse pointer's place, so it needs the view's size
+        // before the first motion arrives.
+        view.update_mice();
 
         // Like the Windows and macOS backends, we send a `ScaleFactorChanged` and `Resized`
         // event on window creation if the DPI factor != 1.0
@@ -807,7 +831,7 @@ impl From<&AnyObject> for WindowId {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct PlatformSpecificWindowAttributes {
     pub scale_factor: Option<f64>,
     pub valid_orientations: ValidOrientations,
@@ -815,4 +839,19 @@ pub struct PlatformSpecificWindowAttributes {
     pub prefers_status_bar_hidden: bool,
     pub preferred_status_bar_style: StatusBarStyle,
     pub preferred_screen_edges_deferring_system_gestures: ScreenEdge,
+}
+
+impl Default for PlatformSpecificWindowAttributes {
+    fn default() -> Self {
+        Self {
+            scale_factor: None,
+            valid_orientations: ValidOrientations::default(),
+            // Horizon PE keeps the indicator visible and defers both edges.
+            // Hiding the indicator takes priority over edge deferral on iOS.
+            prefers_home_indicator_hidden: false,
+            prefers_status_bar_hidden: false,
+            preferred_status_bar_style: StatusBarStyle::default(),
+            preferred_screen_edges_deferring_system_gestures: ScreenEdge::TOP | ScreenEdge::BOTTOM,
+        }
+    }
 }

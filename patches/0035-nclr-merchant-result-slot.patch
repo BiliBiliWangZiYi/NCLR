@@ -1,0 +1,15 @@
+diff --git a/crates/horizon-client/src/menu.rs b/crates/horizon-client/src/menu.rs
+index 51a3187..718f52e 100644
+--- a/crates/horizon-client/src/menu.rs
++++ b/crates/horizon-client/src/menu.rs
+@@ -2929,6 +2929,10 @@ impl Menu {
+             } else {
+                 0
+             };
++            // MerchantContainer.updateSellItem stores the offer's result in the
++            // result slot; without this the payment went in and the output stayed
++            // empty, so an open trade could not be taken.
++            self.state.containers[RESULT][0] = result;
+         }
+         let has = self.state.containers[RESULT][0].is_some();
+         m.notify_trade_updated(has);

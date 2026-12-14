@@ -1,0 +1,287 @@
+diff --git a/crates/horizon-client-render/src/hud.rs b/crates/horizon-client-render/src/hud.rs
+index b1965a1..a6c8e37 100644
+--- a/crates/horizon-client-render/src/hud.rs
++++ b/crates/horizon-client-render/src/hud.rs
+@@ -1967,7 +1967,7 @@ impl HudBatch {
+                 .ok()
+                 .and_then(|value| value.parse::<f32>().ok())
+                 .filter(|value| value.is_finite() && *value > 0.0 && *value <= 256.0)
+-                .unwrap_or(18.0);
++                .unwrap_or(9.0);
+             let scale = cursor_points * pixels_per_point / (self.scale * r.w.max(r.h) as f32);
+             let (w, h) = (r.w as f32 * scale, r.h as f32 * scale);
+             self.rect_uv(center.0 - w / 2.0, center.1 - h / 2.0, w, h, r, u32::MAX);
+diff --git a/crates/horizon-client-render/src/touch/draw.rs b/crates/horizon-client-render/src/touch/draw.rs
+index 9152f1f..4cdbe6f 100644
+--- a/crates/horizon-client-render/src/touch/draw.rs
++++ b/crates/horizon-client-render/src/touch/draw.rs
+@@ -292,7 +292,7 @@ fn alpha(opacity: f32) -> u8 {
+ 
+ /// A labelled button: the pack's button sprite, or a plain frame when the
+ /// pack has none. A held button darkens and its label drops a pixel.
+-fn button(
++pub(super) fn button(
+     b: &mut HudBatch,
+     a: &HudAtlas,
+     bounds: [f32; 4],
+diff --git a/crates/horizon-client-render/src/touch/layout.rs b/crates/horizon-client-render/src/touch/layout.rs
+index 69a267a..4752d23 100644
+--- a/crates/horizon-client-render/src/touch/layout.rs
++++ b/crates/horizon-client-render/src/touch/layout.rs
+@@ -260,6 +260,10 @@ pub struct Settings {
+     pub joystick_deadzone: f32,
+     /// Button look: 0 disc, 1 square outline, 2 minimal filled disc.
+     pub button_style: u8,
++    /// The menu pointer's L and R centres (fractions of the screen), per
++    /// controller: the touchpad's editor and the keypad's own keep their own,
++    /// and the game reads the one that belongs to the controller in use.
++    pub menu_pair: [[Option<[f32; 2]>; 2]; 2],
+     /// The in-game layout editor (`layoutEditor` in keymap.json): a finger on
+     /// a built-in control moves it, and `touch-overrides.json` keeps it.
+     pub layout_editor: bool,
+@@ -363,6 +367,7 @@ impl Default for Settings {
+             attack_speed: 0,
+             joystick_deadzone: 0.16,
+             button_style: 0,
++            menu_pair: [[None; 2]; 2],
+             layout_editor: false,
+             edit_scene: 0,
+             use_once: false,
+@@ -508,6 +513,12 @@ impl Settings {
+         if let Some(style) = json.get("buttonStyle").and_then(|v| v.as_u64()) {
+             self.button_style = (style as u8).min(2);
+         }
++        // The menu pointer's pair, arranged in each controller's own editor.
++        if let Some(pairs) = json.get("menuButtons") {
++            for (index, key) in ["touchpad", "keypad"].into_iter().enumerate() {
++                self.menu_pair[index] = menu_pair_from_json(&pairs[key]);
++            }
++        }
+         self.layout_editor = false;
+         if let Some(scene) = json.get("editScene").and_then(|v| v.as_u64()) {
+             self.edit_scene = (scene as u8).min(3);
+@@ -710,6 +721,12 @@ impl Settings {
+         self.sanitize();
+     }
+ 
++    /// The pair's own place for the controller in use: the keypad's when the
++    /// launcher keypad is the controller, the touchpad's otherwise.
++    pub fn menu_pair_for(&self, keypad: bool) -> [Option<[f32; 2]>; 2] {
++        self.menu_pair[usize::from(keypad)]
++    }
++
+     pub fn sanitize(&mut self) {
+         self.hotbar_scale = 1.0;
+         // Only the D-pad has a split variant (see `Mode::SCHEMES`).
+@@ -822,6 +839,17 @@ pub fn contains([x, y, w, h]: [f32; 4], p: [f32; 2]) -> bool {
+     (x..=x + w).contains(&p[0]) && (y..=y + h).contains(&p[1])
+ }
+ 
++/// `menuButtons` from `keymap.json`: `{"l": [x, y], "r": [x, y]}` as centres.
++fn menu_pair_from_json(value: &serde_json::Value) -> [Option<[f32; 2]>; 2] {
++    let read = |key: &str| {
++        let point = value.get(key)?;
++        let x = point.get(0)?.as_f64()? as f32;
++        let y = point.get(1)?.as_f64()? as f32;
++        (x.is_finite() && y.is_finite()).then(|| [x.clamp(0.0, 1.0), y.clamp(0.0, 1.0)])
++    };
++    [read("l"), read("r")]
++}
++
+ fn finite_or(value: f32, fallback: f32) -> f32 {
+     if value.is_finite() { value } else { fallback }
+ }
+diff --git a/crates/horizon-client-render/src/touch/touchpad.rs b/crates/horizon-client-render/src/touch/touchpad.rs
+index cb7ea5f..1341ff5 100644
+--- a/crates/horizon-client-render/src/touch/touchpad.rs
++++ b/crates/horizon-client-render/src/touch/touchpad.rs
+@@ -1691,6 +1691,28 @@ impl TouchControls {
+         })
+     }
+ 
++    /// One of the launcher keypad's own buttons, in its theme (the three
++    /// `buttonStyle` skins). The menu pointer's L/R pair uses this so a keypad
++    /// player sees the pair in the skin they picked.
++    pub fn draw_keypad_button(
++        &self,
++        batch: &mut HudBatch,
++        atlas: &HudAtlas,
++        bounds: [f32; 4],
++        label: &str,
++        pressed: bool,
++    ) {
++        super::draw::button(
++            batch,
++            atlas,
++            bounds,
++            label,
++            pressed,
++            rgba(255, 255, 255, 255),
++            self.settings.button_style,
++        );
++    }
++
+     pub fn draw_touchpad(
+         &self,
+         batch: &mut HudBatch,
+diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
+index 23de544..806f7da 100644
+--- a/crates/horizon-client/src/game.rs
++++ b/crates/horizon-client/src/game.rs
+@@ -4890,23 +4890,31 @@ impl Game<'_> {
+             .draw(self.settings.horizon.overlay, &mut batch, &self.gui.atlas);
+         self.draw_pad_over_hud(&mut batch);
+     #[cfg(target_os = "ios")]
+-    if self.ios_menu_pointer_enabled() {
++    if self.ios_menu_pointer_buttons_shown() {
++        self.sync_ios_menu_pointer_pair();
+         // The module owns the pair's geometry: what is drawn here is what it hit-tests.
+         let geometry = self
+             .ios_menu_pointer
+             .geometry([batch.width, batch.height]);
+         for (index, [x, y, w, h]) in [geometry.lmb, geometry.rmb].into_iter().enumerate() {
+-            horizon_client_render::ui::button(
+-                &mut batch,
+-                &self.gui.atlas,
+-                x,
+-                y,
+-                w,
+-                h,
+-                &horizon_client::text::Text::literal(if index == 0 { "L" } else { "R" }),
+-                true,
+-                false,
+-            );
++            let label = if index == 0 { "L" } else { "R" };
++            if self.touch.uses_launcher_keypad() {
++                // A keypad player sees the pair in the keypad's own skin.
++                self.touch
++                    .draw_keypad_button(&mut batch, &self.gui.atlas, [x, y, w, h], label, true);
++            } else {
++                horizon_client_render::ui::button(
++                    &mut batch,
++                    &self.gui.atlas,
++                    x,
++                    y,
++                    w,
++                    h,
++                    &horizon_client::text::Text::literal(label),
++                    true,
++                    false,
++                );
++            }
+         }
+     }
+         self.touch.viewport(size[0], size[1]);
+@@ -4924,6 +4932,29 @@ impl Game<'_> {
+         }
+         batch
+     }
++    #[cfg(target_os = "ios")]
++    /// The L/R pair belongs to the screens a trade or a menu is worked on: the
++    /// pair stays off the title screen and off the world.
++    #[cfg(target_os = "ios")]
++    fn ios_menu_pointer_buttons_shown(&self) -> bool {
++        self.ios_menu_pointer_enabled()
++            && matches!(
++                self.screen,
++                Screen::Inventory | Screen::Creative | Screen::Paused | Screen::Chat
++            )
++    }
++
++    /// Hands the pointer the pair the launcher's editor for the controller in
++    /// use arranged: L and R keep separate places.
++    #[cfg(target_os = "ios")]
++    fn sync_ios_menu_pointer_pair(&mut self) {
++        let pair = self
++            .touch
++            .settings
++            .menu_pair_for(self.touch.uses_launcher_keypad());
++        self.ios_menu_pointer.set_centres(pair);
++    }
++
+     #[cfg(target_os = "ios")]
+     fn ios_menu_pointer_enabled(&self) -> bool {
+         // The title screen owns the window like a menu does; a world the player
+@@ -5049,6 +5080,7 @@ impl Game<'_> {
+             winit::event::TouchPhase::Ended => ios_menu_pointer::Phase::End,
+             winit::event::TouchPhase::Cancelled => ios_menu_pointer::Phase::Cancel,
+         };
++        self.sync_ios_menu_pointer_pair();
+         let actions = self.ios_menu_pointer.event(
+             touch.id as u64,
+             phase,
+diff --git a/crates/horizon-client/src/ios_menu_pointer.rs b/crates/horizon-client/src/ios_menu_pointer.rs
+index 3ca1b1c..5324dc4 100644
+--- a/crates/horizon-client/src/ios_menu_pointer.rs
++++ b/crates/horizon-client/src/ios_menu_pointer.rs
+@@ -70,10 +70,20 @@ pub struct Pointer {
+     grip: Option<Grip>,
+     /// Where the player left the pair: fractions of the screen, `None` for the default place.
+     offset: Option<[f32; 2]>,
++    /// The place the launcher's own editor gave each button (fractions of the
++    /// screen): L and R separately, when the player arranged them there.
++    l_centre: Option<[f32; 2]>,
++    r_centre: Option<[f32; 2]>,
+ }
+ fn side(size: [f32; 2]) -> f32 {
+     SIDE_MAX.min(size[1] / 4.0).max(SIDE_MIN)
+ }
++/// A button centred on `centre` (fractions of the screen), kept fully on screen.
++fn centred([_, _, w, h]: [f32; 4], centre: [f32; 2], size: [f32; 2]) -> [f32; 4] {
++    let x = (centre[0] * size[0] - w / 2.0).clamp(0.0, (size[0] - w).max(0.0));
++    let y = (centre[1] * size[1] - h / 2.0).clamp(0.0, (size[1] - h).max(0.0));
++    [x, y, w, h]
++}
+ fn pair_width(size: [f32; 2]) -> f32 {
+     side(size) * 2.0 + BUTTON_GAP
+ }
+@@ -111,6 +121,16 @@ impl Pointer {
+     pub fn set_offset(&mut self, offset: Option<[f32; 2]>) {
+         self.offset = offset.filter(|[x, y]| x.is_finite() && y.is_finite());
+     }
++    /// The launcher's own places for L and R, or `None` to keep the pair where
++    /// its default/dragged place puts it.
++    pub fn set_centres(&mut self, centres: [Option<[f32; 2]>; 2]) {
++        let clean = |value: Option<[f32; 2]>| {
++            value.filter(|[x, y]| x.is_finite() && y.is_finite())
++                .map(|[x, y]| [x.clamp(0.0, 1.0), y.clamp(0.0, 1.0)])
++        };
++        self.l_centre = clean(centres[0]);
++        self.r_centre = clean(centres[1]);
++    }
+     pub fn offset(&self) -> Option<[f32; 2]> {
+         self.offset
+     }
+@@ -123,9 +143,19 @@ impl Pointer {
+             size,
+         );
+         let [x, y] = origin;
++        let mut lmb = [x, y, edge, edge];
++        let mut rmb = [x + edge + BUTTON_GAP, y, edge, edge];
++        // A pair the player arranged in the launcher keeps each button where it
++        // was put, instead of the default pair's place.
++        if let Some(centre) = self.l_centre {
++            lmb = centred(lmb, centre, size);
++        }
++        if let Some(centre) = self.r_centre {
++            rmb = centred(rmb, centre, size);
++        }
+         Geometry {
+-            lmb: [x, y, edge, edge],
+-            rmb: [x + edge + BUTTON_GAP, y, edge, edge],
++            lmb,
++            rmb,
+             // No grip strip: the pair stays where it is (empty rect, never hit).
+             grip: [0.0; 4],
+         }
+@@ -144,8 +174,10 @@ impl Pointer {
+             .collect();
+         // A screen change drops the contact state, never the place the player put the pair.
+         let offset = self.offset;
++        let centres = [self.l_centre, self.r_centre];
+         *self = Self::default();
+         self.offset = offset;
++        self.set_centres(centres);
+         releases
+     }
+     pub fn active(&self) -> bool {

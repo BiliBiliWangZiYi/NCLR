@@ -64,6 +64,79 @@ pub extern "C" fn horizon_ios_set_hardware_input(attached: i32, mouse: i32) {
     let _ = (attached, mouse);
 }
 
+/// The old shell bridge's key entry point: the text view's Enter and Backspace
+/// still travel through it. UIKit `UIKey` presses are the keyboard (winit's
+/// view), so the only thing left here is the IME's own two keys.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_hardware_key(usage: u16, pressed: i32, repeat: i32, modifiers: u8) {
+    #[cfg(target_os = "ios")]
+    {
+        let _ = (repeat, modifiers);
+        winit::platform::ios::send_ime_key(usage, pressed != 0);
+    }
+    #[cfg(not(target_os = "ios"))]
+    let _ = (usage, pressed, repeat, modifiers);
+}
+
+/// The shell's GameController mouse handlers are gone (winit's own `GCMouse`
+/// handlers in `hardware_mouse.rs` deliver the pointer), so these stay as
+/// linkable no-ops for the code the shell still carries.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_hardware_mouse_motion(dx: f64, dy: f64, x: f64, y: f64) {
+    #[cfg(target_os = "ios")]
+    winit::platform::ios::send_mouse_motion(dx, dy, x, y);
+    #[cfg(not(target_os = "ios"))]
+    let _ = (dx, dy, x, y);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_hardware_mouse_delta(dx: f64, dy: f64) {
+    #[cfg(target_os = "ios")]
+    winit::platform::ios::send_mouse_delta(dx, dy);
+    #[cfg(not(target_os = "ios"))]
+    let _ = (dx, dy);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_hardware_mouse_position(x: f64, y: f64) {
+    #[cfg(target_os = "ios")]
+    winit::platform::ios::send_mouse_position(x, y);
+    #[cfg(not(target_os = "ios"))]
+    let _ = (x, y);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_hardware_mouse_button(button: i32, pressed: i32) {
+    #[cfg(target_os = "ios")]
+    winit::platform::ios::send_mouse_button(button.clamp(0, 255) as u8, pressed != 0);
+    #[cfg(not(target_os = "ios"))]
+    let _ = (button, pressed);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_hardware_mouse_scroll(dx: f64, dy: f64) {
+    #[cfg(target_os = "ios")]
+    winit::platform::ios::send_mouse_scroll(dx, dy);
+    #[cfg(not(target_os = "ios"))]
+    let _ = (dx, dy);
+}
+
+/// An AssistiveTouch or trackpad contact used to be turned into the mouse by the
+/// shell; the mouse now comes from winit, so the flag only has to link.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_set_indirect_pointer_as_mouse(enabled: i32) {
+    let _ = enabled;
+}
+
+/// Keyboard presence only. Key events are supplied by UIKit UIKey in winit.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_set_keyboard_connected(connected: i32) {
+    #[cfg(target_os = "ios")]
+    horizon_client::entry::set_ios_hardware_keyboard(connected != 0);
+    #[cfg(not(target_os = "ios"))]
+    let _ = connected;
+}
+
 /// Whether the game currently holds the pointer, so the shell can hide its
 /// system cursor while playing and restore it for menus.
 #[unsafe(no_mangle)]
@@ -78,58 +151,109 @@ pub extern "C" fn horizon_ios_pointer_hidden() -> i32 {
     }
 }
 
-/// A hardware key from GCKeyboard. `usage` is a USB HID keyboard usage code.
+/// Whether a screen owns the fingers (the title, a menu, a dialog): the only
+/// state in which the shell's virtual mouse sends a right click.
 #[unsafe(no_mangle)]
-pub extern "C" fn horizon_ios_hardware_key(
-    usage: u16,
-    pressed: i32,
-    repeat: i32,
-    modifiers: u8,
-) {
+pub extern "C" fn horizon_ios_menu_open() -> i32 {
     #[cfg(target_os = "ios")]
     {
-        if pressed != 0 && repeat == 0 {
-            horizon_client::entry::note_ios_keyboard_mouse_input();
-        }
-        winit::platform::ios::send_hardware_key(usage, pressed != 0, repeat != 0, modifiers);
+        i32::from(horizon_client::entry::ios_menu_open())
     }
     #[cfg(not(target_os = "ios"))]
-    let _ = (usage, pressed, repeat, modifiers);
+    {
+        0
+    }
 }
 
-/// Relative mouse motion in points plus the pointer position in physical pixels.
+/// What the panel asked the shell to change: a kind in the low 16 bits, the
+/// value's bits above (1 = the virtual mouse's speed).
 #[unsafe(no_mangle)]
-pub extern "C" fn horizon_ios_hardware_mouse_motion(dx: f64, dy: f64, x: f64, y: f64) {
+pub extern "C" fn horizon_ios_take_hub_value() -> u64 {
     #[cfg(target_os = "ios")]
     {
-        if dx.is_finite() && dy.is_finite() && (dx != 0.0 || dy != 0.0) {
-            horizon_client::entry::note_ios_keyboard_mouse_input();
+        horizon_client::entry::take_ios_hub_value()
+    }
+    #[cfg(not(target_os = "ios"))]
+    {
+        0
+    }
+}
+
+/// The shell's virtual mouse speed, so the panel can show the real value.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_set_virtual_mouse_speed(speed: f64) {
+    #[cfg(target_os = "ios")]
+    horizon_client::entry::set_ios_virtual_mouse_speed(speed as f32);
+    #[cfg(not(target_os = "ios"))]
+    let _ = speed;
+}
+
+/// The shell reactivated the audio session after a call, keyboard dictation or a
+/// route change: open the output again, since the Core Audio unit may have stopped
+/// without an error cpal can see.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_audio_output_changed() {
+    #[cfg(target_os = "ios")]
+    horizon_client::audio::request_output_reopen();
+}
+
+/// The shell's bubble opened or closed the in-game touch settings panel.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_set_touch_hub(open: i32) {
+    #[cfg(target_os = "ios")]
+    horizon_client::entry::set_ios_touch_hub(open != 0);
+    #[cfg(not(target_os = "ios"))]
+    let _ = open;
+}
+
+/// What the panel asked the shell to do: 1 toggle the virtual mouse, 2 close.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_take_touch_hub_action() -> u32 {
+    #[cfg(target_os = "ios")]
+    {
+        horizon_client::entry::take_ios_hub_action()
+    }
+    #[cfg(not(target_os = "ios"))]
+    {
+        0
+    }
+}
+
+/// A touch setting changed in the shell's floating panel: 1 hitbox, 2 attack
+/// speed, 3 layout editor, 4 look sensitivity. The game applies it next frame.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_set_touch_option(option: i32, value: f64) {
+    #[cfg(target_os = "ios")]
+    {
+        if (1..=12).contains(&option) && value.is_finite() {
+            horizon_client::entry::push_ios_touch_option(option as u16, value as f32);
         }
-        winit::platform::ios::send_hardware_mouse_motion(dx, dy, x, y);
     }
     #[cfg(not(target_os = "ios"))]
-    let _ = (dx, dy, x, y);
+    let _ = (option, value);
 }
 
+/// A pad pulse waiting for the shell: intensity in the low 16 bits, the
+/// milliseconds in the next 16, zero when there is none. iOS has no motor call
+/// on `GCController`, so the shell plays it through Core Haptics.
 #[unsafe(no_mangle)]
-pub extern "C" fn horizon_ios_hardware_mouse_delta(dx: f64, dy: f64) {
+pub extern "C" fn horizon_ios_take_rumble() -> u64 {
     #[cfg(target_os = "ios")]
-    if dx.is_finite() && dy.is_finite() && (dx != 0.0 || dy != 0.0) {
-        horizon_client::entry::note_ios_keyboard_mouse_input();
-        winit::platform::ios::send_hardware_mouse_delta(dx, dy);
+    {
+        horizon_client::entry::take_ios_rumble()
     }
     #[cfg(not(target_os = "ios"))]
-    let _ = (dx, dy);
+    {
+        0
+    }
 }
 
+/// A touch control's haptic tick waiting for the shell: 0 none, 1 light,
+/// 2 selection, 3 rigid, cleared once taken. The shell reads it every frame
+/// and plays it on the phone's own haptics, as Horizon PE does.
 #[unsafe(no_mangle)]
-pub extern "C" fn horizon_ios_hardware_mouse_position(x: f64, y: f64) {
-    #[cfg(target_os = "ios")]
-    if x.is_finite() && y.is_finite() {
-        winit::platform::ios::send_hardware_mouse_position(x, y);
-    }
-    #[cfg(not(target_os = "ios"))]
-    let _ = (x, y);
+pub extern "C" fn horizon_ios_take_touch_haptic() -> u32 {
+    u32::from(horizon_client::entry::take_ios_touch_haptic())
 }
 
 #[unsafe(no_mangle)]
@@ -140,31 +264,23 @@ pub extern "C" fn horizon_ios_set_locked_mouse_cursor(locked: i32) {
     let _ = locked;
 }
 
-/// External mouse buttons: 0 left, 1 right, 2 middle.
+/// Selects the engine-owned relative menu pointer. Gameplay retains native touch.
 #[unsafe(no_mangle)]
-pub extern "C" fn horizon_ios_hardware_mouse_button(button: i32, pressed: i32) {
+pub extern "C" fn horizon_ios_set_virtual_mouse_mode(enabled: i32) {
     #[cfg(target_os = "ios")]
-    {
-        if pressed != 0 {
-            horizon_client::entry::note_ios_keyboard_mouse_input();
-        }
-        winit::platform::ios::send_hardware_mouse_button(button as u8, pressed != 0);
-    }
+    horizon_client::entry::set_ios_virtual_mouse_mode(enabled != 0);
     #[cfg(not(target_os = "ios"))]
-    let _ = (button, pressed);
+    let _ = enabled;
 }
 
+/// Enter and Backspace from the native composition view. Hardware keyboards
+/// are handled exclusively by Horizon PE's UIKit press route in winit.
 #[unsafe(no_mangle)]
-pub extern "C" fn horizon_ios_hardware_mouse_scroll(dx: f64, dy: f64) {
+pub extern "C" fn horizon_ios_text_key(usage: u16, pressed: i32) {
     #[cfg(target_os = "ios")]
-    {
-        if dx.is_finite() && dy.is_finite() && (dx != 0.0 || dy != 0.0) {
-            horizon_client::entry::note_ios_keyboard_mouse_input();
-        }
-        winit::platform::ios::send_hardware_mouse_scroll(dx, dy);
-    }
+    winit::platform::ios::send_ime_key(usage, pressed != 0);
     #[cfg(not(target_os = "ios"))]
-    let _ = (dx, dy);
+    let _ = (usage, pressed);
 }
 
 /// Reset the iOS gamepad input when the native profile changes or stops.

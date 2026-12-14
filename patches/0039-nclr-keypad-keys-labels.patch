@@ -1,0 +1,76 @@
+diff --git a/crates/horizon-client-render/src/touch/draw.rs b/crates/horizon-client-render/src/touch/draw.rs
+index 4cdbe6f..db0c397 100644
+--- a/crates/horizon-client-render/src/touch/draw.rs
++++ b/crates/horizon-client-render/src/touch/draw.rs
+@@ -89,7 +89,8 @@ impl TouchControls {
+                 let pressed = self.extra_latched.contains(&index)
+                     || self.fingers.values().any(|(role, _)| matches!(role, super::Role::Extra(i) if *i == index));
+                 let bounds = control_bounds(b, p.center, p.effective_width(), p.size);
+-                button(b, a, bounds, &extra.label, pressed,
++                let caption = extra.label_text.as_deref().unwrap_or(extra.label.as_str());
++                button(b, a, bounds, caption, pressed,
+                        rgba(255, 255, 255, alpha(p.opacity)), self.settings.button_style);
+             }
+         }
+diff --git a/crates/horizon-client-render/src/touch/layout.rs b/crates/horizon-client-render/src/touch/layout.rs
+index 4752d23..6f40c70 100644
+--- a/crates/horizon-client-render/src/touch/layout.rs
++++ b/crates/horizon-client-render/src/touch/layout.rs
+@@ -196,7 +196,11 @@ pub const HIDDEN: u8 = 2;
+ 
+ #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+ pub struct ExtraButton {
++    /// The key the button presses.
+     pub label: String,
++    /// The caption the player gave it in the launcher (`labels` in keymap.json).
++    #[serde(default)]
++    pub label_text: Option<String>,
+     pub placement: Placement,
+     pub toggle: bool,
+     #[serde(default)]
+@@ -213,11 +217,12 @@ pub struct MenuButton {
+     pub placement: Placement,
+ }
+ 
++/// Whether the game can act on this key name. The launcher keypad may add any
++/// key the picker offers, so this follows the same resolver the button press
++/// uses instead of a short whitelist (which silently dropped F2, F4, arrows
++/// and the rest).
+ fn launcher_key(label: &str) -> bool {
+-    let bytes = label.as_bytes();
+-    (bytes.len() == 1 && bytes[0].is_ascii_alphanumeric())
+-        || matches!(label, "Esc" | "Tab" | "Shift" | "Ctrl" | "Space" | "F1" | "F3" | "F5"
+-            | "MouseLeft" | "MouseRight" | "MouseMiddle")
++    crate::touch::touchpad::launcher_input(label).is_some()
+ }
+ 
+ /// The player's touch layout, saved as JSON. Missing fields take their
+@@ -695,8 +700,15 @@ impl Settings {
+                     placement.sanitize();
+                     let toggle = json.get("triggerModes").and_then(|v| v.get(id)).and_then(|v| v.as_str())
+                         == Some("toggle");
++                    let caption = json
++                        .get("labels")
++                        .and_then(|v| v.get(id))
++                        .and_then(|v| v.as_str())
++                        .map(|text| text.chars().take(12).collect::<String>())
++                        .filter(|text| !text.trim().is_empty());
+                     self.extra_buttons.push(ExtraButton {
+                         label: label.to_owned(),
++                        label_text: caption,
+                         placement,
+                         toggle,
+                         swipe_through: swipe_ids.contains(id.as_str()),
+diff --git a/crates/horizon-client-render/src/touch/touchpad.rs b/crates/horizon-client-render/src/touch/touchpad.rs
+index 1341ff5..b5c8a18 100644
+--- a/crates/horizon-client-render/src/touch/touchpad.rs
++++ b/crates/horizon-client-render/src/touch/touchpad.rs
+@@ -347,7 +347,7 @@ fn menu_escape(context: Context, id: &str) -> bool {
+     matches!(context, Context::Inventory | Context::Pause) && id == "escape"
+ }
+ 
+-fn launcher_input(label: &str) -> Option<Input> {
++pub(crate) fn launcher_input(label: &str) -> Option<Input> {
+     let label = label.trim().to_ascii_lowercase();
+     let key = match label.as_str() {
+         "mouseleft" => return Some(Input::Mouse(MouseButton::Left)),
