@@ -158,6 +158,8 @@ touch_patches=(
     mod-api-block-entity-openness
     # First-person use and mining tick state (issue #38).
     mod-api-first-person-use-state
+    # Desktop cargo-check stub for the iOS-only hardware getter.
+    desktop-check-stub
 )
 removed_touch_patches=()
 restore_touch_overlay() {
