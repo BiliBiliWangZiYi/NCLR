@@ -83,21 +83,17 @@ declare_class!(
                 .get()
         }
 
+        /// The shell's own pointer-lock protocol (`NCLRGamePointerLock`): it
+        /// sets the same flag without a re-query, because it also swaps the view
+        /// controllers in between.
+        #[method(nclrSetPointerLockWanted:)]
+        fn nclr_set_pointer_lock_wanted(&self, wanted: bool) {
+            self.set_pointer_locked(wanted);
+        }
     }
 );
 
 impl WinitViewController {
-    /// Asks UIKit for the pointer lock the game wants (`set_cursor_grab`). The
-    /// launcher's own `nclrSetPointerLockWanted:` sets the same flag without a
-    /// re-query, because it also swaps the view controllers in between.
-    /// The shell's own pointer-lock protocol (`NCLRGamePointerLock`): it asks the
-    /// game's view controller whether the system pointer stays locked, so the
-    /// launcher's virtual mouse and the game's capture agree.
-    #[method(nclrSetPointerLockWanted:)]
-    fn nclr_set_pointer_lock_wanted(&self, wanted: bool) {
-        self.set_pointer_locked(wanted);
-    }
-
     pub(crate) fn set_pointer_locked(&self, locked: bool) {
         if self.ivars().prefers_pointer_locked.replace(locked) != locked {
             // Public UIKit API, available since iPadOS 14 (Horizon requires 16).
