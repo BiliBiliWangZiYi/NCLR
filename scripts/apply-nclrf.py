@@ -51,3 +51,6 @@ apply(root / "patches/ios-touch-sensitivity-range.patch")
 
 # Preserve the frozen ABI1 numeric protocol through an explicit per-layout bridge.
 apply(root / "patches/0022-legacy-wire-abi1.patch")
+
+# Refreeze the wire contract for this main's SDK surface (after 0022 writes it).
+apply(root / "vendor/nclrf/engine/patches/0023-refreeze-wire-contract.patch")
