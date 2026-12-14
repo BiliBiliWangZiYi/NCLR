@@ -78,9 +78,12 @@ diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
      "crates/horizon-mod-vocab/src/hooks/render_name_tag.rs": "174038e723b0a01ee44e37f112e3a4a3891759f756184444858bf848a7375249",
      "crates/horizon-mod-vocab/src/hooks/render_needs.rs": "ff3d6287f5e703a127383ef8880befc8df76ea080de23e25fe462fc741e38aea",
      "crates/horizon-mod-vocab/src/hooks/render_player_post.rs": "f5b0741dd69832c16924217e8d77b58545c6238f02e33b20ad40aadf8acc3982",
-@@ -1170,14 +1170,14 @@
+@@ -1168,16 +1168,16 @@
+     "crates/horizon-mod-vocab/src/hooks/zoom.rs": "43aeec7eec79c66d4c248dfc5ab9207275f8c34f143780ef88e038266a51169e",
+     "crates/horizon-mod-vocab/src/hooks_tests.rs": "d63122aa3e0fd1642115164dd6ae5da8d2da18c833816e690d4c743cbdab4909",
      "crates/horizon-mod-vocab/src/host.rs": "e53a0fdfcbff71ae2ff47f34fa3c8e235ac82c26c828c5a140f9f9939b041ba5",
-     "crates/horizon-mod-vocab/src/host/advancements.rs": "03e8770bfcfbd7f79665ded5fdd355eca502a9595fd95003dd711e8de7d9d69b",
+-    "crates/horizon-mod-vocab/src/host/advancements.rs": "03e8770bfcfbd7f79665ded5fdd355eca502a9595fd95003dd711e8de7d9d69b",
++    "crates/horizon-mod-vocab/src/host/advancements.rs": "ebaf1dc0413628b13e4c526b56ead25d2c251c19e924de1752548b76cc4f26e9",
      "crates/horizon-mod-vocab/src/host/block_entities.rs": "65a3e420b5d17d99e728474a016fa766d23b1a6e72b4af7b2be8267f091e1132",
 -    "crates/horizon-mod-vocab/src/host/block_states.rs": "d5520787bdfb839a7df2b1d842c20ce32ce134ccbc44d08747101bd0bf0b4a6c",
 +    "crates/horizon-mod-vocab/src/host/block_states.rs": "512d8b217f821dfc75219b6226113fbf6edbff471132dc0d8c4ba015ed2467e5",
@@ -110,7 +113,7 @@ diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
      "crates/horizon-mod-vocab/src/world/world_fluid.rs": "45982d5584d0a35a5fe82b1be9efd3e41a107acd40a743d46f7a21e16c506e78"
    },
 -  "generated_host_sha256": "38d337feda7216bc8c9fdf5579695609aeb75c4efad22cbbacd732798be70268",
-+  "generated_host_sha256": "82c3a3407630c62a28f3d2c10d6f736003bf842211b4a35ea51126b76e848a93",
++  "generated_host_sha256": "8f6d5304e6d6309101420ab5155c72c8563133a9e19921c6b4160062613ed4c4",
    "imports": [
      {
        "id": 0,
