@@ -185,3 +185,8 @@ apply(root / "patches/0047-ios-hpe-pointer-capture.patch")
 # phone whose game draws its pointer ignores the system's UIKit indirect
 # pointer instead of accepting a second mouse.
 apply(root / "patches/0048-ios-pointer-ownership.patch")
+
+# A touch keypad button is a key: every keyboard key and mouse button the
+# keypad adds must reach the mods' key mappings, key hooks and mouse button
+# hooks as a window key or mouse button does, not only the vanilla key path.
+apply(root / "patches/0049-nclr-touch-key-mods.patch")
