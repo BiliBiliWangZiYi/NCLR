@@ -55,13 +55,17 @@ pub extern "C" fn horizon_ios_add_motion(x: f64, y: f64) {
 }
 
 /// Hardware keyboard/mouse presence, pushed by the UIKit shell's
-/// GameController observers.
+/// GameController observers. `own_pointer` says the device has no pointer of
+/// its own (a phone): a mouse's motion is then the drawn pointer.
 #[unsafe(no_mangle)]
-pub extern "C" fn horizon_ios_set_hardware_input(attached: i32, mouse: i32) {
+pub extern "C" fn horizon_ios_set_hardware_input(attached: i32, mouse: i32, own_pointer: i32) {
     #[cfg(target_os = "ios")]
-    horizon_client::entry::set_ios_hardware_input(attached != 0, mouse != 0);
+    {
+        horizon_client::entry::set_ios_hardware_input(attached != 0, mouse != 0);
+        horizon_client::entry::set_ios_hardware_pointer_own(own_pointer != 0);
+    }
     #[cfg(not(target_os = "ios"))]
-    let _ = (attached, mouse);
+    let _ = (attached, mouse, own_pointer);
 }
 
 /// The old shell bridge's key entry point: the text view's Enter and Backspace

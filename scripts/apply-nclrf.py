@@ -165,3 +165,8 @@ apply(root / "patches/0044-nclr-cursor-tiny-sprite-and-title.patch")
 # Append media only after the previous wire contract and all existing overlays.
 apply(root / "patches/0045-nclr-media-abi1.patch", "--ignore-space-change")
 subprocess.run([sys.executable, str(root / "scripts/check-media-abi.py"), str(h)], check=True)
+
+# Horizon PE on a phone: the device has no pointer of its own, so a real mouse's
+# pointer is drawn by the game in the screens that take one, whatever the
+# virtual-mouse switch says.
+apply(root / "patches/0046-nclr-hpe-own-pointer.patch")

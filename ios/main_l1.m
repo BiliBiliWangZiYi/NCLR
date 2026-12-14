@@ -63,7 +63,7 @@ static void NCLRInviteAction(uint32_t number, bool share) {
 
 extern int horizon_ios_run(const char *resources, const char *game_dir);
 extern void horizon_ios_add_motion(double dx, double dy);
-extern void horizon_ios_set_hardware_input(int attached, int mouse);
+extern void horizon_ios_set_hardware_input(int attached, int mouse, int ownPointer);
 extern void horizon_ios_set_keyboard_connected(int connected);
 extern void horizon_ios_set_indirect_pointer_as_mouse(int enabled);
 extern int horizon_ios_pointer_hidden(void);
@@ -1789,7 +1789,7 @@ static void NCLRObserveGamepadCurrent(id target) {
     }
     self.mouseMissTicks = mouse ? 0 : self.mouseMissTicks + 1;
     GCMouse *wanted = mouse ?: (self.mouseMissTicks >= 3 ? nil : self.mouse);
-    if (wanted == self.mouse && (!wanted.mouseInput || wanted.mouseInput.mouseMovedHandler)) return;
+    if (wanted == self.mouse) return;
     [self detachMouse];
     self.mouse = wanted;
     [self attachMouse:wanted];
@@ -1939,8 +1939,7 @@ static void NCLRObserveGamepadCurrent(id target) {
     // Keep the last device and its handlers for a few watchdog ticks so a
     // transient miss does not flap the touch controls or the mouse capture.
     GCKeyboard *wantedKeyboard = keyboard ?: (self.keyboardMissTicks >= 3 ? nil : self.keyboard);
-    if (wantedKeyboard != self.keyboard ||
-        (wantedKeyboard && wantedKeyboard.keyboardInput.keyChangedHandler == nil)) {
+    if (wantedKeyboard != self.keyboard) {
         [self detachKeyboard:YES];
         self.keyboard = wantedKeyboard;
         [self attachKeyboard:wantedKeyboard];
@@ -1949,7 +1948,9 @@ static void NCLRObserveGamepadCurrent(id target) {
     NCLRRefreshGamepad();
     BOOL hasKeyboard = self.keyboard != nil;
     BOOL hasMouse = self.mouse != nil;
-    horizon_ios_set_hardware_input((hasKeyboard || hasMouse) ? 1 : 0, hasMouse ? 1 : 0);
+    BOOL ownPointer = UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone;
+    horizon_ios_set_hardware_input((hasKeyboard || hasMouse) ? 1 : 0, hasMouse ? 1 : 0,
+                                   ownPointer ? 1 : 0);
     horizon_ios_set_keyboard_connected(hasKeyboard ? 1 : 0);
     // With no GCMouse, AssistiveTouch or an iPad trackpad is the pointer: its
     // UIKit contacts become the mouse. With one attached, GameController sends it.
@@ -2418,10 +2419,9 @@ static void NCLRObserveGamepadCurrent(id target) {
 
 - (void)detachKeyboard:(BOOL)releaseKeys {
     [self stopKeyRepeat];
-    GCKeyboard *keyboard = self.keyboard;
-    if (keyboard) {
-        keyboard.keyboardInput.keyChangedHandler = nil;
-    }
+    // winit's own GCKeyboard handler (port/winit) owns the key blocks now; clearing
+    // them here would leave the next key press unread, because winit only installs
+    // them for a device it has not seen before.
     self.keyboard = nil;
     if (releaseKeys) {
         for (NSNumber *code in self.keysDown) {
@@ -2519,14 +2519,8 @@ static void NCLRObserveGamepadCurrent(id target) {
 }
 
 - (void)detachMouse {
-    GCMouse *mouse = self.mouse;
-    if (mouse) {
-        mouse.mouseInput.mouseMovedHandler = nil;
-        mouse.mouseInput.leftButton.pressedChangedHandler = nil;
-        mouse.mouseInput.rightButton.pressedChangedHandler = nil;
-        mouse.mouseInput.middleButton.pressedChangedHandler = nil;
-        mouse.mouseInput.scroll.valueChangedHandler = nil;
-    }
+    // The mouse's blocks belong to winit's GameController handler now; see
+    // detachKeyboard.
     self.mouse = nil;
     for (int button = 0; button < 3; button++) {
         [self setButton:button down:NO];
@@ -2892,14 +2886,12 @@ static void NCLRObserveGamepadCurrent(id target) {
     // transient miss does not flap the touch controls or the mouse capture.
     GCKeyboard *wantedKeyboard = keyboard ?: (self.keyboardMissTicks >= 3 ? nil : self.keyboard);
     GCMouse *wantedMouse = mouse ?: (self.mouseMissTicks >= 3 ? nil : self.mouse);
-    if (wantedKeyboard != self.keyboard ||
-        (wantedKeyboard && wantedKeyboard.keyboardInput.keyChangedHandler == nil)) {
+    if (wantedKeyboard != self.keyboard) {
         [self detachKeyboard:YES];
         self.keyboard = wantedKeyboard;
         [self attachKeyboard:wantedKeyboard];
     }
-    if (wantedMouse != self.mouse ||
-        (wantedMouse && wantedMouse.mouseInput.mouseMovedHandler == nil)) {
+    if (wantedMouse != self.mouse) {
         [self detachMouse];
         self.mouse = wantedMouse;
         [self attachMouse:wantedMouse];
@@ -2907,7 +2899,9 @@ static void NCLRObserveGamepadCurrent(id target) {
     NCLRRefreshGamepad();
     BOOL hasKeyboard = self.keyboard != nil;
     BOOL hasMouse = self.mouse != nil;
-    horizon_ios_set_hardware_input((hasKeyboard || hasMouse) ? 1 : 0, hasMouse ? 1 : 0);
+    BOOL ownPointer = UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone;
+    horizon_ios_set_hardware_input((hasKeyboard || hasMouse) ? 1 : 0, hasMouse ? 1 : 0,
+                                   ownPointer ? 1 : 0);
     // With no GCMouse, AssistiveTouch or an iPad trackpad is the pointer: its
     // UIKit contacts become the mouse. With one attached, GameController sends it.
     horizon_ios_set_indirect_pointer_as_mouse(hasMouse ? 0 : 1);
@@ -3171,14 +3165,8 @@ static void NCLRObserveGamepadCurrent(id target) {
 }
 
 - (void)detachMouse {
-    GCMouse *mouse = self.mouse;
-    if (mouse) {
-        mouse.mouseInput.mouseMovedHandler = nil;
-        mouse.mouseInput.leftButton.pressedChangedHandler = nil;
-        mouse.mouseInput.rightButton.pressedChangedHandler = nil;
-        mouse.mouseInput.middleButton.pressedChangedHandler = nil;
-        mouse.mouseInput.scroll.valueChangedHandler = nil;
-    }
+    // The mouse's blocks belong to winit's GameController handler now; see
+    // detachKeyboard.
     self.mouse = nil;
     for (int button = 0; button < 3; button++) {
         [self setButton:button down:NO];

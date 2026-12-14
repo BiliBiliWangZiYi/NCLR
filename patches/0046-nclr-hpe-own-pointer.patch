@@ -1,0 +1,50 @@
+diff --git a/crates/horizon-client/src/entry.rs b/crates/horizon-client/src/entry.rs
+index 687f0dd..950c37b 100644
+--- a/crates/horizon-client/src/entry.rs
++++ b/crates/horizon-client/src/entry.rs
+@@ -127,6 +127,22 @@ pub fn set_ios_hardware_input(attached: bool, mouse: bool) {
+     }
+ }
+ 
++/// Horizon PE: the device shows no pointer of its own (a phone), so a
++/// GameController mouse's motion is the pointer the game has to draw in the
++/// screens that take one. A pad's system pointer is already there.
++#[cfg(target_os = "ios")]
++static IOS_HARDWARE_POINTER_OWN: AtomicBool = AtomicBool::new(false);
++
++#[cfg(target_os = "ios")]
++pub fn set_ios_hardware_pointer_own(own: bool) {
++    IOS_HARDWARE_POINTER_OWN.store(own, Ordering::SeqCst);
++}
++
++#[cfg(target_os = "ios")]
++pub fn ios_hardware_pointer_own() -> bool {
++    IOS_HARDWARE_POINTER_OWN.load(Ordering::SeqCst)
++}
++
+ /// Called by the shell for real GameController events. Connection and
+ /// cursor initialization are handled separately from gameplay input.
+ #[cfg(target_os = "ios")]
+diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
+index b74a3f2..7d30270 100644
+--- a/crates/horizon-client/src/game.rs
++++ b/crates/horizon-client/src/game.rs
+@@ -4962,11 +4962,15 @@ impl Game<'_> {
+     #[cfg(target_os = "ios")]
+     fn ios_menu_pointer_enabled(&self) -> bool {
+         // The title screen owns the window like a menu does; a world the player
+-        // is looking at does not. A real mouse draws the system pointer itself.
+-        crate::entry::ios_virtual_mouse_mode()
++        // is looking at does not. On a phone there is no pointer of the system's
++        // own, so a real mouse's pointer is the one the game draws -- the virtual
++        // mouse switch does not hide it. A pad has the system pointer already.
++        let own_pointer =
++            crate::entry::ios_hardware_pointer_own() && crate::entry::ios_hardware_mouse();
++        (crate::entry::ios_virtual_mouse_mode() || own_pointer)
+             && (self.gui_takes_touch() || self.title.is_some())
+             && !crate::entry::ios_touch_hub_open()
+-            && !crate::entry::ios_hardware_mouse()
++            && (own_pointer || !crate::entry::ios_hardware_mouse())
+             && self.focused
+     }
+ 
