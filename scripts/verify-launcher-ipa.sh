@@ -47,7 +47,7 @@ if signed != expected:
 PY_SIGN
 fi
 if grep -q 'NCLRMenuCursor' "$SOURCE"; then
-    cmp "$ROOT/assets/cursor/dot.png" "$APP/NCLRMenuCursor.png"
+    cmp "$ROOT/assets/cursor/arrow.png" "$APP/NCLRMenuCursor.png"
 fi
 EXECUTABLE="$APP/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")"
 test -f "$EXECUTABLE"
