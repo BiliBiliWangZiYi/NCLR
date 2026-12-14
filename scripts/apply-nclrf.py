@@ -170,3 +170,11 @@ subprocess.run([sys.executable, str(root / "scripts/check-media-abi.py"), str(h)
 # pointer is drawn by the game in the screens that take one, whatever the
 # virtual-mouse switch says.
 apply(root / "patches/0046-nclr-hpe-own-pointer.patch")
+
+# Horizon PE's actual pointer grab: the engine asks winit for the cursor, and
+# winit's iOS window takes a GCMouse as the capture when the device has no
+# pointer lock (an iPhone). The old iOS branch set only the game's `captured`
+# flag and returned, and the redraw loop wrote `self.captured` from the shell's
+# flags every frame, so winit kept its own capture off (and its `CursorMoved`
+# and drawn pointer on) beside the engine's look.
+apply(root / "patches/0047-ios-hpe-pointer-capture.patch")

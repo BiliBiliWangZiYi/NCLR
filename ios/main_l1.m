@@ -971,65 +971,6 @@ static BOOL NCLRLegacyTouchDispatch(void) {
     return NSProcessInfo.processInfo.operatingSystemVersion.majorVersion <= 18;
 }
 
-// Modern iPhone input shares the UIKit/GCMouse transport with iPad, while
-// pointer visibility and lock policy are owned by this iPhone-only adapter.
-@interface NCLRModernPhoneInputPolicy : NSObject <UIPointerInteractionDelegate>
-@property (nonatomic, strong) UIPointerInteraction *gamePointer;
-@property (nonatomic, strong) UIPointerInteraction *overlayPointer;
-@property (nonatomic) BOOL pointerHidden;
-- (BOOL)wantsPointerLockForMouseLook:(BOOL)mouseLook;
-- (void)updateGameView:(UIView *)gameView overlayView:(UIView *)overlayView hidden:(BOOL)hidden;
-@end
-
-@implementation NCLRModernPhoneInputPolicy
-- (BOOL)wantsPointerLockForMouseLook:(BOOL)mouseLook {
-    return mouseLook || NCLRMouseCursorStyleValue != NCLRMouseCursorSystem;
-}
-
-- (void)updateGameView:(UIView *)gameView overlayView:(UIView *)overlayView hidden:(BOOL)hidden {
-    BOOL changed = self.pointerHidden != hidden;
-    self.pointerHidden = hidden;
-    if (self.gamePointer.view != gameView) {
-        [self.gamePointer.view removeInteraction:self.gamePointer];
-        self.gamePointer = nil;
-        if (gameView) {
-            self.gamePointer = [[UIPointerInteraction alloc] initWithDelegate:self];
-            [gameView addInteraction:self.gamePointer];
-        }
-        changed = YES;
-    }
-    if (self.overlayPointer.view != overlayView) {
-        [self.overlayPointer.view removeInteraction:self.overlayPointer];
-        self.overlayPointer = nil;
-        if (overlayView) {
-            self.overlayPointer = [[UIPointerInteraction alloc] initWithDelegate:self];
-            [overlayView addInteraction:self.overlayPointer];
-        }
-        changed = YES;
-    }
-    if (changed) {
-        [self.gamePointer invalidate];
-        [self.overlayPointer invalidate];
-        NCLRLog(@"input: modern iPhone system pointer hidden=%d", hidden);
-    }
-}
-
-- (UIPointerRegion *)pointerInteraction:(UIPointerInteraction *)interaction
-                      regionForRequest:(UIPointerRegionRequest *)request
-                         defaultRegion:(UIPointerRegion *)defaultRegion {
-    (void)request;
-    (void)defaultRegion;
-    if (!self.pointerHidden || !interaction.view) return nil;
-    return [UIPointerRegion regionWithRect:interaction.view.bounds identifier:nil];
-}
-
-- (UIPointerStyle *)pointerInteraction:(UIPointerInteraction *)interaction styleForRegion:(UIPointerRegion *)region {
-    (void)interaction;
-    (void)region;
-    return self.pointerHidden ? [UIPointerStyle hiddenPointerStyle] : nil;
-}
-@end
-
 /// Horizon PE's model first: winit's own view receives the fingers, as it does
 /// on every other platform. The transparent overlay is the fallback for a
 /// device whose game view truly gets none, and only `force-touch-bridge.txt`
@@ -1616,7 +1557,6 @@ static void NCLRObserveGamepadCurrent(id target) {
     BOOL _rightLockout;
     BOOL _middleLockout;
 }
-@property (nonatomic, strong) NCLRModernPhoneInputPolicy *modernPhoneInput;
 @property (nonatomic, strong) GCKeyboard *keyboard;
 @property (nonatomic, strong) GCMouse *mouse;
 @property (nonatomic, strong) GCMouse *notifiedMouse;
@@ -1741,9 +1681,6 @@ static void NCLRObserveGamepadCurrent(id target) {
         _keysDown = [NSMutableSet set];
         _phoneMouseContacts = [NSHashTable weakObjectsHashTable];
         _phoneFingerContacts = [NSHashTable weakObjectsHashTable];
-        if (NCLRCurrentInputRoute() == NCLRInputRouteModernPhone) {
-            _modernPhoneInput = [NCLRModernPhoneInputPolicy new];
-        }
     }
     return self;
 }
@@ -1898,7 +1835,6 @@ static void NCLRObserveGamepadCurrent(id target) {
 - (void)devicesChanged:(NSNotification *)note {
     if ([note.name isEqualToString:UIApplicationWillResignActiveNotification] ||
         [note.name isEqualToString:UIApplicationDidEnterBackgroundNotification]) {
-        [self.modernPhoneInput updateGameView:nil overlayView:nil hidden:NO];
         // Leaving the app is another place a release never arrives; the game
         // must not keep mining behind the launcher.
         [self.touchForwarder cancelActiveTouches];
@@ -2164,17 +2100,14 @@ static void NCLRObserveGamepadCurrent(id target) {
     BOOL windowChanged = gameWindow != self.gamePointerWindow;
     if (!active || windowChanged) [self endPhoneMouseCapture];
     BOOL phone = NCLRUsesPhoneMouseCapture();
-    // Legacy iPhone uses a software cursor. Modern iPhone has its own policy
-    // on the same UIKit transport used by iPad.
-    BOOL desired = !phone && active && (NCLRMouseCursorStyleValue != NCLRMouseCursorSystem || mouseLook);
-    if (self.modernPhoneInput) {
-        desired = active && [self.modernPhoneInput wantsPointerLockForMouseLook:mouseLook];
-    }
+    // Horizon PE: on a phone the pointer is the window's own GCMouse capture
+    // (winit's `set_cursor_grab` fallback), not a UIKit pointer lock. Asking
+    // the system for a lock here fights that path, so only iPad keeps the
+    // shell's pointer-lock protocol.
+    BOOL isPhone = UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone;
+    BOOL desired = !isPhone && active && (NCLRMouseCursorStyleValue != NCLRMouseCursorSystem || mouseLook);
     UIPointerLockState *systemLock = active ? scene.pointerLockState : nil;
     BOOL held = !phone && systemLock.isLocked;
-    // The transparent touch window can own the visible pointer even while
-    // the game requests a lock. Hide it on both hit-test surfaces in look mode.
-    BOOL hideModernPointer = active && (mouseLook || (held && NCLRMouseCursorStyleValue != NCLRMouseCursorSystem));
     BOOL requestChanged = windowChanged || desired != self.lockDesired;
     BOOL inputChanged = windowChanged || mouseLook != self.mouseLook || active != self.mouseInputActive;
     BOOL heldChanged = held != self.lockHeld;
@@ -2188,9 +2121,6 @@ static void NCLRObserveGamepadCurrent(id target) {
         self.cursorWindow = gameWindow;
         self.cursorReady = NO;
     }
-    UIView *overlayView = active && !self.touchOverlayWindow.hidden ? self.touchForwarder : nil;
-    [self.modernPhoneInput updateGameView:active ? gameWindow.rootViewController.view : nil
-                            overlayView:overlayView hidden:hideModernPointer];
     BOOL gameCursor = focused && !self.imeActive &&
         (NCLRVirtualMouseMode || (phone ? self.phoneMouseCaptured : held));
     BOOL cursorChanged = gameCursor != self.virtualCursorVisible;
@@ -2201,7 +2131,7 @@ static void NCLRObserveGamepadCurrent(id target) {
         [self publishMenuCursorInView:gameWindow.rootViewController.view];
     }
     horizon_ios_set_locked_mouse_cursor(gameCursor ? 1 : 0);
-    if (requestChanged) [self requestPointerLock];
+    if (requestChanged && !isPhone) [self requestPointerLock];
     NCLRLog(@"pointer: capture=%d request=%d locked=%d look=%d gameCursor=%d available=%d padEscape=%d virtual=%d",
             self.phoneMouseCaptured, desired, held, mouseLook, gameCursor,
             systemLock != nil, self.padEscapeResponder.isFirstResponder, NCLRVirtualMouseMode);
@@ -2988,7 +2918,10 @@ static void NCLRObserveGamepadCurrent(id target) {
     UIWindow *gameWindow = focused ? window : nil;
     BOOL active = focused && self.mouse != nil && !self.imeActive;
     BOOL mouseLook = active && horizon_ios_pointer_hidden() != 0;
-    BOOL desired = active && (NCLRMouseCursorStyleValue != NCLRMouseCursorSystem || mouseLook);
+    // Horizon PE: the phone's pointer is winit's GCMouse capture, not a UIKit
+    // pointer lock; the shell only keeps the lock protocol for iPad.
+    BOOL isPhone = UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone;
+    BOOL desired = !isPhone && active && (NCLRMouseCursorStyleValue != NCLRMouseCursorSystem || mouseLook);
     BOOL held = active && scene.pointerLockState.isLocked;
     BOOL windowChanged = gameWindow != self.gamePointerWindow;
     BOOL requestChanged = windowChanged || desired != self.lockDesired;
@@ -3014,7 +2947,7 @@ static void NCLRObserveGamepadCurrent(id target) {
         [self publishMenuCursorInView:gameWindow.rootViewController.view];
     }
     horizon_ios_set_locked_mouse_cursor(gameCursor ? 1 : 0);
-    if (requestChanged) [self requestPointerLock];
+    if (requestChanged && !isPhone) [self requestPointerLock];
     NCLRLog(@"pointer: request=%d locked=%d look=%d", desired, held, mouseLook);
 }
 
@@ -3084,84 +3017,6 @@ static void NCLRObserveGamepadCurrent(id target) {
         // strands its release on the other one.
         [self requestPointerLock];
     }
-}
-
-- (void)attachMouse:(GCMouse *)mouse {
-    if (!mouse) return;
-    mouse.handlerQueue = dispatch_get_main_queue();
-    mouse.mouseInput.mouseMovedHandler = ^(GCMouseInput *input, float deltaX, float deltaY) {
-        (void)input;
-        // GameController calls this on the main queue at the mouse's report
-        // rate. Passing each report straight on lets the game's own accumulator
-        // feed one turn per frame; batching here added a queue hop and made the
-        // view move in steps.
-        NCLRHardwareInput.shared.rawMouseMoves++;
-        [NCLRHardwareInput.shared applyMotionDX:deltaX dy:deltaY];
-    };
-    mouse.mouseInput.leftButton.pressedChangedHandler =
-        ^(GCControllerButtonInput *button, float value, BOOL pressed) {
-        (void)button; (void)value;
-        NCLRRunOnMain(^{
-            NCLRLegacyPhoneInput *input = (NCLRLegacyPhoneInput *)NCLRHardwareInput.shared;
-            input.rawMouseButtons++;
-            [input refreshPointerLock];
-            if ([input usesHardwareButtons]) {
-                [input reconcileButton:0 pressed:pressed || (input.directMouseButtons & UIEventButtonMaskPrimary)
-                                 lockout:&input->_leftLockout];
-            } else if (!pressed) {
-                input.leftLockout = NO;
-            }
-        });
-    };
-    mouse.mouseInput.rightButton.pressedChangedHandler =
-        ^(GCControllerButtonInput *button, float value, BOOL pressed) {
-        (void)button; (void)value;
-        NCLRRunOnMain(^{
-            NCLRLegacyPhoneInput *input = (NCLRLegacyPhoneInput *)NCLRHardwareInput.shared;
-            input.rawMouseButtons++;
-            [input refreshPointerLock];
-            if ([input usesHardwareButtons]) {
-                [input reconcileButton:1 pressed:pressed || (input.directMouseButtons & UIEventButtonMaskSecondary)
-                                 lockout:&input->_rightLockout];
-            } else if (!pressed) {
-                input.rightLockout = NO;
-            }
-        });
-    };
-    mouse.mouseInput.middleButton.pressedChangedHandler =
-        ^(GCControllerButtonInput *button, float value, BOOL pressed) {
-        (void)button; (void)value;
-        NCLRRunOnMain(^{
-            NCLRLegacyPhoneInput *input = (NCLRLegacyPhoneInput *)NCLRHardwareInput.shared;
-            input.rawMouseButtons++;
-            [input refreshPointerLock];
-            if ([input usesHardwareButtons]) {
-                [input reconcileButton:2 pressed:pressed || (input.directMouseButtons & UIEventButtonMaskForButtonNumber(3))
-                                 lockout:&input->_middleLockout];
-            } else if (!pressed) {
-                input.middleLockout = NO;
-            }
-        });
-    };
-    // The scroll wheel arrives as raw axes: vertical motion rides the first
-    // axis with the sign flipped, horizontal motion the second. The game reads
-    // a positive delta as a scroll up, so negate the vertical axis here.
-    mouse.mouseInput.scroll.valueChangedHandler =
-        ^(GCControllerDirectionPad *pad, float xValue, float yValue) {
-        (void)pad;
-        float horizontal = yValue;
-        float vertical = -xValue;
-        if (horizontal == 0.0f && vertical == 0.0f) return;
-        NCLRRunOnMain(^{
-            NCLRLegacyPhoneInput *input = (NCLRLegacyPhoneInput *)NCLRHardwareInput.shared;
-            input.rawMouseScrolls++;
-            if (input.mouseInputActive && input.gamePointerWindow.isKeyWindow) {
-                horizon_ios_hardware_mouse_scroll(horizontal, vertical);
-            }
-        });
-    };
-    self.cursorReady = NO;
-    [self reconcileButtons];
 }
 
 - (void)detachMouse {
