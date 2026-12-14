@@ -160,6 +160,8 @@ touch_patches=(
     mod-api-first-person-use-state
     # Desktop cargo-check stub for the iOS-only hardware getter.
     desktop-check-stub
+    # Review follow-ups: change note ids, texture hash, base64 strictness, partial clamp.
+    api-hardening
 )
 removed_touch_patches=()
 restore_touch_overlay() {
