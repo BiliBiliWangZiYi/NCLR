@@ -8915,6 +8915,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     NCLRKeymap *keymap = NCLRKeymap.shared;
     return @{@"positions": [keymap.positions copy], @"hidden": [keymap.hiddenKeys copy],
              @"bindings": [keymap.bindings copy], @"deletedKeys": [keymap.deletedKeys copy],
+             @"combinations": [keymap.combinations copy] ?: @{}, @"labels": [keymap.labels copy] ?: @{},
              @"menuKeys": [keymap.menuKeys mutableCopy],
              @"triggerModes": [keymap.triggerModes copy] ?: @{},
              @"swipeThrough": [keymap.swipeThroughKeys copy] ?: [NSSet set]};
@@ -8945,6 +8946,8 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     keys.positions = [snapshot[@"positions"] mutableCopy];
     keys.hiddenKeys = [snapshot[@"hidden"] mutableCopy];
     keys.bindings = [snapshot[@"bindings"] mutableCopy];
+    keys.combinations = [snapshot[@"combinations"] mutableCopy] ?: [NSMutableDictionary dictionary];
+    keys.labels = [snapshot[@"labels"] mutableCopy] ?: [NSMutableDictionary dictionary];
     keys.deletedKeys = [snapshot[@"deletedKeys"] mutableCopy];
     keys.menuKeys = [snapshot[@"menuKeys"] mutableCopy] ?: [NSMutableArray array];
     keys.triggerModes = [snapshot[@"triggerModes"] mutableCopy];
@@ -9448,7 +9451,12 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
         if (screen == 1 || screen == 2) {
             selected = [NCLRKeymap.shared addMenuKey:keyId label:label screen:screen];
         } else {
-            [NCLRKeymap.shared addKey:keyId label:label];
+            // The layout id, first binding and display caption are independent.
+            // Older files may already use the first key as a chord's id.
+            if (!keyboard && ((combination && keys.count > 1) || NCLRKeymap.shared.combinations[keyId].count)) {
+                selected = [@"custom." stringByAppendingString:NSUUID.UUID.UUIDString.lowercaseString];
+            }
+            [NCLRKeymap.shared addKey:selected label:keyboard ? label : picked];
         }
         if (combination && keys.count > 1 && !keyboard) {
             [NCLRKeymap.shared setCombination:keys forKey:selected];
@@ -9464,7 +9472,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 
 /// The shared keyboard picker. Every key it shows is one the engine resolves
 /// (`launcher_input`), so nothing is hidden and nothing can be added that the
-/// game would ignore. Keypad bindings still hold a single key.
+/// game would ignore. Custom buttons can also store a chord.
 - (NCLRTouchpadKeyPickerController *)keypadKeyPickerWithTitle:(NSString *)title {
     NCLRTouchpadKeyPickerController *picker = [[NCLRTouchpadKeyPickerController alloc] init];
     picker.pickerTitle = title;

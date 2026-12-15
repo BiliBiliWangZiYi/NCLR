@@ -1,0 +1,384 @@
+diff --git a/crates/horizon-client-render/src/touch/layout.rs b/crates/horizon-client-render/src/touch/layout.rs
+--- a/crates/horizon-client-render/src/touch/layout.rs
++++ b/crates/horizon-client-render/src/touch/layout.rs
+@@ -702,25 +702,25 @@
+                     .is_some_and(|ids| ids.iter().any(|v| v.as_str() == Some(id.as_str())));
+                 let label = json.get("bindings").and_then(|v| v.get(id)).and_then(|v| v.as_str())
+                     .unwrap_or(id.as_str());
+-                if !hidden && launcher_key(label) && !self.extra_buttons.iter().any(|p| p.label == label) {
++                // Old launchers saved "Ctrl+C" in bindings, newer ones save
++                // "Ctrl". The structured chord is authoritative in both cases.
++                let mut keys = Vec::new();
++                if let Some(names) = json.get("combinations").and_then(|v| v.get(id)).and_then(|v| v.as_array()) {
++                    for name in names.iter().filter_map(|name| name.as_str()).take(4) {
++                        if launcher_key(name) && !keys.iter().any(|key: &String| key.eq_ignore_ascii_case(name)) {
++                            keys.push(name.to_owned());
++                        }
++                    }
++                }
++                let chord = keys.join("+");
++                let label = if keys.is_empty() { label } else { chord.as_str() };
++                if !hidden && (!keys.is_empty() || launcher_key(label))
++                    && !self.extra_buttons.iter().any(|p| p.label == label && p.keys == keys)
++                {
+                     let mut placement = placement;
+                     placement.sanitize();
+                     let toggle = json.get("triggerModes").and_then(|v| v.get(id)).and_then(|v| v.as_str())
+                         == Some("toggle");
+-                    let keys: Vec<String> = json
+-                        .get("combinations")
+-                        .and_then(|v| v.get(id))
+-                        .and_then(|v| v.as_array())
+-                        .map(|names| {
+-                            names
+-                                .iter()
+-                                .filter_map(|name| name.as_str())
+-                                .filter(|name| crate::touch::touchpad::launcher_input(name).is_some())
+-                                .take(4)
+-                                .map(str::to_owned)
+-                                .collect()
+-                        })
+-                        .unwrap_or_default();
+                     let art = json
+                         .get("art")
+                         .and_then(|v| v.get(id))
+diff --git a/crates/horizon-client-render/src/touch.rs b/crates/horizon-client-render/src/touch.rs
+--- a/crates/horizon-client-render/src/touch.rs
++++ b/crates/horizon-client-render/src/touch.rs
+@@ -638,8 +638,10 @@
+                 };
+                 if button.label != "Shift" {
+                     let keys = self.extra_keys(index);
+-                    for key in keys {
+-                        self.key_events.push((key, down));
++                    if down {
++                        self.key_events.extend(keys.into_iter().map(|key| (key, true)));
++                    } else {
++                        self.extra_release(index);
+                     }
+                 }
+                 self.fingers.insert(id, (Role::Ignore, point));
+@@ -789,6 +791,19 @@
+         }
+     }
+
++    /// The switcher overlays the world. Keep the keypad fingers that opened
++    /// it, but drop movement, mining and pending world taps as for a menu.
++    pub fn clear_for_switcher(&mut self) {
++        let mut held = std::mem::take(&mut self.fingers);
++        held.retain(|_, (role, _)| matches!(role, Role::Debug | Role::Extra(_)));
++        let latched = std::mem::take(&mut self.extra_latched);
++        let events = std::mem::take(&mut self.key_events);
++        self.clear();
++        self.fingers = held;
++        self.extra_latched = latched;
++        self.key_events = events;
++    }
++
+     /// Lets go of everything: fingers, latched presses, requests.
+     pub fn clear(&mut self) {
+         self.key_events.retain(|(_, down)| !*down);
+@@ -848,7 +863,7 @@
+
+     fn extra_held(&self, label: &str) -> bool {
+         self.settings.extra_buttons.iter().enumerate().any(|(index, button)| {
+-            button.label == label &&
++            (button.label == label || button.keys.iter().any(|key| key == label && label != "Shift")) &&
+                 (self.extra_latched.contains(&index) || self.fingers.values().any(|(role, _)| {
+                     matches!(role, Role::Extra(active) if *active == index)
+                 }))
+@@ -1149,6 +1164,51 @@
+     fn complete_tap(controls: &mut TouchControls, id: u64, point: [f32; 2]) {
+         controls.update(id, point, true, false);
+         controls.update(id, point, false, true);
++    }
++
++    #[test]
++    fn keypad_loads_legacy_and_separate_chords_with_the_same_first_key() {
++        let dir = tempfile::tempdir().unwrap();
++        std::fs::write(dir.path().join("keymap.json"), br#"{
++            "layout":{"Ctrl":{"x":0.2,"y":0.5},"custom.a":{"x":0.5,"y":0.5},"custom.b":{"x":0.8,"y":0.5}},
++            "bindings":{"Ctrl":"Ctrl+C","custom.a":"Ctrl","custom.b":"Ctrl"},
++            "combinations":{"Ctrl":["Ctrl","C"],"custom.a":["Ctrl","V"]},
++            "labels":{"custom.a":"Paste"}
++        }"#).unwrap();
++        let mut c = TouchControls::load_ios_controller(Some(dir.path()), Some("keypad"));
++        c.viewport(844, 390);
++        assert_eq!(c.settings.extra_buttons.len(), 3);
++        assert!(c.settings.extra_buttons.iter().any(|b| b.label_text.as_deref() == Some("Paste")));
++        for (x, letter) in [(0.2, "C"), (0.5, "V")] {
++            complete_tap(&mut c, 1, [x, 0.5]);
++            assert_eq!(c.key_events(), vec![
++                ("Ctrl".into(), true), (letter.into(), true),
++                (letter.into(), false), ("Ctrl".into(), false),
++            ]);
++        }
++    }
++
++    #[test]
++    fn keypad_keeps_f3_across_switcher_frames_and_f4_taps() {
++        let dir = tempfile::tempdir().unwrap();
++        std::fs::write(dir.path().join("keymap.json"), br#"{
++            "layout":{"F3":{"x":0.3,"y":0.5},"F4":{"x":0.7,"y":0.5}}
++        }"#).unwrap();
++        let mut c = TouchControls::load_ios_controller(Some(dir.path()), Some("keypad"));
++        c.viewport(844, 390);
++        c.update(1, [0.3, 0.5], true, false);
++        assert_eq!(c.key_events(), [("F3".into(), true)]);
++        for _ in 0..5 {
++            c.update(2, [0.7, 0.5], true, false);
++            c.clear_for_switcher();
++            assert_eq!(c.key_events(), [("F4".into(), true)]);
++            c.clear_for_switcher();
++            c.update(2, [0.7, 0.5], false, true);
++            assert_eq!(c.key_events(), [("F4".into(), false)]);
++            assert!(c.owns_pointer(1));
++        }
++        c.update(1, [0.3, 0.5], false, true);
++        assert_eq!(c.key_events(), [("F3".into(), false)]);
+     }
+
+     #[test]
+diff --git a/crates/horizon-client-render/src/touch/touchpad.rs b/crates/horizon-client-render/src/touch/touchpad.rs
+--- a/crates/horizon-client-render/src/touch/touchpad.rs
++++ b/crates/horizon-client-render/src/touch/touchpad.rs
+@@ -1666,9 +1666,17 @@
+             };
+             Some((button, Binding::Single(input), self.touchpad_builtin_options(control)))
+         };
+-        let Some((button, binding, options)) = custom.or_else(builtin) else {
++        let Some((button, binding, mut options)) = custom.or_else(builtin) else {
+             return Delivery::default();
+         };
++        // Repeating F3 would immediately release the modifier. While it is
++        // held, every separate F4 contact is exactly one press and release.
++        if (binding == Binding::Single(Input::Key(KeyCode::F3)) && options.trigger == Trigger::Repeat)
++            || (binding == Binding::Single(Input::Key(KeyCode::F4))
++                && self.touchpad_contacts.held(Input::Key(KeyCode::F3)))
++        {
++            options.trigger = Trigger::Tap;
++        }
+         // Keep one steering finger for the movement group. A latched direction
+         // can be released with the next press anywhere on the group.
+         if matches!(button, ButtonId::Builtin(Control::Move) | ButtonId::Paddle(_))
+@@ -1689,6 +1697,50 @@
+             button, binding, options, previous: point, next_repeat: now + REPEAT_DELAY,
+             polled: false, latched_here: false, sneak_tap,
+         })
++    }
++
++    /// The switcher keeps only its two independent world keys visible.
++    /// Hit testing and drawing use the same saved rectangles.
++    fn switcher_buttons(&self, keys: [KeyCode; 2]) -> Vec<([f32; 4], &str, bool)> {
++        let aspect = self.aspect();
++        let mut buttons = Vec::new();
++        if keys.contains(&KeyCode::F3) && self.visible(Control::Debug) {
++            let held = self.touchpad_builtin_pressed(Control::Debug)
++                || self.fingers.values().any(|(role, _)| matches!(role, super::Role::Debug));
++            buttons.push((self.placement(Control::Debug).rect(aspect), "F3", held));
++        }
++        if let Some(profile) = &self.touchpad {
++            for (index, button) in profile.layout(Context::World).custom.iter().enumerate() {
++                if let Binding::Single(Input::Key(key)) = &button.binding
++                    && keys.contains(key)
++                    && (!self.touchpad_hardware_mode || button.show_in_keyboard_mouse_mode)
++                {
++                    let rect = button.geometry.placement(aspect, false).rect(aspect);
++                    buttons.push((rect, button.label.as_str(), self.touchpad_contacts.pressed(ButtonId::Custom(index))));
++                }
++            }
++        } else {
++            for (index, button) in self.settings.extra_buttons.iter().enumerate() {
++                if button.keys.is_empty() && let Some(Input::Key(key)) = launcher_input(&button.label)
++                    && keys.contains(&key)
++                {
++                    let label = button.label_text.as_deref().unwrap_or(&button.label);
++                    buttons.push((self.extra_placement(index).rect(aspect), label, self.extra_held(&button.label)));
++                }
++            }
++        }
++        buttons
++    }
++
++    pub fn switcher_key_at(&self, keys: [KeyCode; 2], point: [f32; 2]) -> bool {
++        self.switcher_buttons(keys).iter().any(|(rect, _, _)| layout::contains(*rect, point))
++    }
++
++    pub fn draw_switcher_keys(&self, batch: &mut HudBatch, atlas: &HudAtlas, keys: [KeyCode; 2]) {
++        for ([x, y, w, h], label, pressed) in self.switcher_buttons(keys) {
++            let bounds = [x * batch.width, y * batch.height, w * batch.width, h * batch.height];
++            self.draw_keypad_button(batch, atlas, bounds, label, pressed);
++        }
+     }
+
+     /// One of the launcher keypad's own buttons, in its theme (the three
+@@ -2101,6 +2153,35 @@
+         );
+     }
+
++    #[test]
++    fn separate_switcher_keys_stay_down_until_their_own_finger_lifts() {
++        let mut c = TouchControls {
++            touchpad: Profile::parse(br#"{
++                "version":1,"buttonModesVersion":1,"layouts":{"world":[
++                    {"id":"custom-98c5dd43-cbd0-46c8-b927-d963b8b7eb13","key":"F3","trigger":"repeat","x":0.3,"y":0.5,"width":0.1,"height":0.1},
++                    {"id":"custom-98c5dd43-cbd0-46c8-b927-d963b8b7eb14","key":"F4","trigger":"repeat","x":0.7,"y":0.5,"width":0.1,"height":0.1}
++                ]}
++            }"#),
++            ..TouchControls::default()
++        };
++        c.viewport(844, 390);
++        c.reset_touchpad(Some(Context::World));
++        let now = Instant::now();
++        let modifier = Input::Key(KeyCode::F3);
++        let cycle = Input::Key(KeyCode::F4);
++        let keys = [KeyCode::F3, KeyCode::F4];
++        assert!(c.switcher_key_at(keys, [0.7, 0.5]));
++        assert!(!c.switcher_key_at(keys, [0.5, 0.5]));
++        assert_eq!(c.touchpad_contact(1, TouchPhase::Started, [0.3, 0.5], now).edges, [Edge::Press(modifier)]);
++        for _ in 0..5 {
++            assert_eq!(c.touchpad_contact(2, TouchPhase::Started, [0.7, 0.5], now).edges, [Edge::Press(cycle)]);
++            assert!(c.touchpad_repeats(now + Duration::from_secs(1)).is_empty());
++            assert_eq!(c.touchpad_contact(2, TouchPhase::Ended, [0.7, 0.5], now).edges, [Edge::Release(cycle)]);
++            assert!(c.touchpad_input_held(modifier));
++        }
++        assert_eq!(c.touchpad_contact(1, TouchPhase::Ended, [0.3, 0.5], now).edges, [Edge::Release(modifier)]);
++    }
++
+     fn with_buttons(trigger: &str, swipe: bool, scene: &str) -> TouchControls {
+         let file = format!(
+             r#"{{
+diff --git a/crates/horizon-client/src/game/interface/pointer_capture.rs b/crates/horizon-client/src/game/interface/pointer_capture.rs
+--- a/crates/horizon-client/src/game/interface/pointer_capture.rs
++++ b/crates/horizon-client/src/game/interface/pointer_capture.rs
+@@ -424,7 +424,12 @@
+                     });
+                 }
+                 Some(TouchpadInput::Key(key)) => {
+-                    if down && !self.gui_takes_touch() && self.touchpad_debug_key(key) {
++                    horizon_client_input::modifiers::set_key(
++                        &mut self.touchpad_modifiers, &mut self.touchpad_modifier_keys, key, down,
++                    );
++                    if down && (!self.gui_takes_touch() || self.touch_switcher_keys().is_some())
++                        && self.touchpad_debug_key(key)
++                    {
+                         self.with_user_input(true, |game| game.touch_key_input(key, down));
+                         continue;
+                     }
+@@ -996,14 +1001,56 @@
+         }
+     }
+
++    pub(super) fn touch_switcher_keys(&self) -> Option<[KeyCode; 2]> {
++        if self.screen != Screen::GameModeSwitcher || !self.focused {
++            return None;
++        }
++        Some([
++            self.touchpad_debug_modifier?,
++            horizon_client::keybinds::key_code(self.settings.keys.get("key.debug.switchGameMode"))?,
++        ])
++    }
++
++    /// The switcher is a held keyboard chord. Do not translate these fingers
++    /// into menu clicks or let an unrelated finger start a world action.
++    #[cfg(target_os = "ios")]
++    pub(super) fn switcher_touch(
++        &mut self,
++        event_loop: &dyn EventLoopCtl,
++        touch: &winit::event::Touch,
++        keys: [KeyCode; 2],
++    ) {
++        use winit::event::TouchPhase;
++        let Some(renderer) = &self.renderer else { return };
++        let (w, h) = (renderer.config.width.max(1), renderer.config.height.max(1));
++        self.touch.viewport(w, h);
++        let point = [touch.location.x as f32 / w as f32, touch.location.y as f32 / h as f32];
++        let id = touch.id as u64;
++        let start = touch.phase == TouchPhase::Started;
++        if start && !self.touch.switcher_key_at(keys, point) {
++            return;
++        }
++        if self.touch.has_touchpad() {
++            self.route_touchpad_event(event_loop, touch);
++        } else if start || self.touch.owns_pointer(id) {
++            match touch.phase {
++                TouchPhase::Started => { self.touch.update(id, point, true, false); }
++                TouchPhase::Ended | TouchPhase::Cancelled => self.touch.cancel(id),
++                TouchPhase::Moved => {}
++            }
++            self.apply_touch_key_events();
++        }
++    }
++
+     fn active_touchpad_context(&self) -> Option<TouchpadContext> {
+         #[cfg(target_os = "ios")]
+         if crate::entry::ios_touch_hub_open() { return None; }
+         if self.gamepad_hides_touch() || !self.touch.has_touchpad() || !self.focused {
+             return None;
+         }
+-        if self.screen == Screen::GameModeSwitcher && self.touchpad_debug_modifier.is_some() {
+-            return Some(TouchpadContext::World);
++        if self.touch_switcher_keys().is_some() {
++            return self.touch.touchpad_context().filter(|context| context.is_world())
++                .or(Some(TouchpadContext::World));
+         }
+         if self.gui_takes_touch() {
+             self.touchpad_menu_context()
+@@ -1041,10 +1088,8 @@
+             return None;
+         }
+         let next = self.active_touchpad_context();
+-        let continuing_debug_chord = self.screen == Screen::GameModeSwitcher
+-            && self.touchpad_debug_modifier.is_some()
+-            && self.touch.touchpad_context() == Some(TouchpadContext::World)
+-            && next == Some(TouchpadContext::World);
++        let continuing_debug_chord = self.touch_switcher_keys().is_some()
++            && next.is_some_and(TouchpadContext::is_world);
+         if self.touch.touchpad_context() != next
+             || (self.touchpad_screen != next.map(|_| self.screen) && !continuing_debug_chord)
+         {
+diff --git a/crates/horizon-client/src/game/runtime/loading_screen.rs b/crates/horizon-client/src/game/runtime/loading_screen.rs
+--- a/crates/horizon-client/src/game/runtime/loading_screen.rs
++++ b/crates/horizon-client/src/game/runtime/loading_screen.rs
+@@ -608,6 +608,11 @@
+                 #[cfg(target_os = "ios")]
+                 game.host.track_ios_touch(event_loop, touch);
+                 #[cfg(target_os = "ios")]
++                if let Some(keys) = game.host.touch_switcher_keys() {
++                    game.host.switcher_touch(event_loop, touch, keys);
++                    return;
++                }
++                #[cfg(target_os = "ios")]
+                 if game.host.ios_menu_pointer_owns(touch.id as u64) {
+                     let size = game
+                         .host
+diff --git a/crates/horizon-client/src/game/runtime/window_handler.rs b/crates/horizon-client/src/game/runtime/window_handler.rs
+--- a/crates/horizon-client/src/game/runtime/window_handler.rs
++++ b/crates/horizon-client/src/game/runtime/window_handler.rs
+@@ -358,7 +358,11 @@
+             // goes to the overlay as a click instead of lifting the touch
+             // control, so clear the pad here or the last button stays held and
+             // keeps mining.
+-            self.touch.clear();
++            if self.touch_switcher_keys().is_some() {
++                self.touch.clear_for_switcher();
++            } else {
++                self.touch.clear();
++            }
+             self.clear_pixel_touch();
+             self.pad.inject_state(Default::default());
+         }
+diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
+--- a/crates/horizon-client/src/game.rs
++++ b/crates/horizon-client/src/game.rs
+@@ -5685,7 +5685,9 @@
+         // A visible pointer and back button for touch menus: the finger drags
+         // the cursor, a lift clicks where it sits, and the top-left ESC box
+         // leaves an inventory or pause screen.
+-        if self.screen != Screen::Playing && !self.gamepad_hides_touch() {
++        if let Some(keys) = self.touch_switcher_keys() {
++            self.touch.draw_switcher_keys(&mut batch, &self.gui.atlas, keys);
++        } else if self.screen != Screen::Playing && !self.gamepad_hides_touch() {
+             let menu_inventory = matches!(self.screen, Screen::Inventory | Screen::Creative);
+             if let Some(context) = self.touchpad_menu_context() {
+                 self.touch.draw_touchpad(

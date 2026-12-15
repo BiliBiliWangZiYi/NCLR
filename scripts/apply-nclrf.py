@@ -233,3 +233,6 @@ apply(root / "patches/0062-nclr-fake-player-wire.patch")
 
 # A held control or missed UIKit touch end must not disable the whole controller.
 apply(root / "patches/0063-ios-controller-handoff.patch")
+
+# Keep saved keypad chords visible and the debug modifier held across F4 taps.
+apply(root / "patches/0064-ios-keypad-switcher.patch")
