@@ -369,7 +369,14 @@ declare_class!(
 
         #[method(hardwareHover:)]
         fn hardware_hover(&self, recognizer: &UIHoverGestureRecognizer) {
-            if self.ivars().mouse.captured() { return; }
+            if !self.ivars().mouse.accepts_uikit_pointer()
+                || !matches!(
+                    recognizer.state(),
+                    UIGestureRecognizerState::Began | UIGestureRecognizerState::Changed
+                )
+            {
+                return;
+            }
             let Some(window) = self.window() else { return };
             let at = unsafe { recognizer.locationInView(Some(self)) };
             app_state::handle_nonuser_event(MainThreadMarker::from(self),
@@ -563,8 +570,7 @@ impl WinitView {
             // mouse: then this indirect pointer is the system's and must not become a
             // second mouse.
             if touch_type == UITouchType::IndirectPointer
-                && (self.ivars().mouse.captured()
-                    || super::hardware_mouse::indirect_pointer_ignored())
+                && !self.ivars().mouse.accepts_uikit_pointer()
             {
                 continue;
             }

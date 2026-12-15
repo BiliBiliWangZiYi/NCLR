@@ -40,10 +40,6 @@ pub(crate) fn set_indirect_pointer_ignored(ignored: bool) {
     INDIRECT_POINTER_IGNORED.store(ignored, Ordering::Relaxed);
 }
 
-pub(crate) fn indirect_pointer_ignored() -> bool {
-    INDIRECT_POINTER_IGNORED.load(Ordering::Relaxed)
-}
-
 /// Horizon PE: whether a GameController mouse is attached.
 pub(super) fn attached() -> bool {
     // SAFETY: a read-only GCMouse class property, on the main thread.
@@ -82,7 +78,14 @@ fn send(window_id: WindowId, event: WindowEvent) {
 }
 
 impl Mouse {
-    pub(super) fn captured(&self) -> bool { self.captured.get() }
+    /// Hover and indirect touches both publish absolute UIKit coordinates.
+    /// A phone mouse can start drawing before the client updates its flag.
+    pub(super) fn accepts_uikit_pointer(&self) -> bool {
+        !self.captured.get()
+            && !drawn_pointer()
+            && !INDIRECT_POINTER_IGNORED.load(Ordering::Relaxed)
+    }
+
     pub(super) fn capture(&self, captured: bool) {
         // Horizon PE: the app takes its pointer to be in the middle whenever the grab changes.
         if self.captured.replace(captured) != captured {
