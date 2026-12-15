@@ -203,9 +203,13 @@ impl Mouse {
                 }
                 let scroll: Retained<AnyObject> = objc2::msg_send_id![&*input, scroll];
                 let scrolled = RcBlock::new(move |_: &AnyObject, x: f32, y: f32| {
-                    device(DeviceEvent::MouseWheel { delta: MouseScrollDelta::LineDelta(x, y) });
+                    // GameController puts the vertical wheel on the first axis
+                    // (up is negative) and the horizontal wheel on the second;
+                    // winit's line delta is (horizontal, vertical up).
+                    let (dx, dy) = (y, -x);
+                    device(DeviceEvent::MouseWheel { delta: MouseScrollDelta::LineDelta(dx, dy) });
                     send(window, WindowEvent::MouseWheel { device_id: DEVICE_ID,
-                        delta: MouseScrollDelta::LineDelta(x, y), phase: TouchPhase::Moved });
+                        delta: MouseScrollDelta::LineDelta(dx, dy), phase: TouchPhase::Moved });
                 });
                 let _: () = msg_send![&*scroll, setValueChangedHandler: &*scrolled];
             }
