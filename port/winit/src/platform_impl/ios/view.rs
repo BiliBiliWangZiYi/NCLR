@@ -1,6 +1,7 @@
 #![allow(clippy::unnecessary_cast)]
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
+use std::rc::{Rc, Weak};
 
 use objc2::rc::Retained;
 use objc2::runtime::{NSObjectProtocol, ProtocolObject};
@@ -25,6 +26,13 @@ use crate::platform_impl::platform::DEVICE_ID;
 use crate::platform_impl::KeyEventExtra;
 use crate::window::{WindowAttributes, WindowId as RootWindowId};
 
+thread_local! {
+    /// The live view's held-key table. The shell calls the release hook when
+    /// GameController reports a disconnect and UIKit may not send key-ups.
+    static ACTIVE_HELD_KEYS: RefCell<Option<Weak<RefCell<HashMap<usize, KeyEvent>>>>> =
+        RefCell::new(None);
+}
+
 pub struct WinitViewState {
     pinch_gesture_recognizer: RefCell<Option<Retained<UIPinchGestureRecognizer>>>,
     doubletap_gesture_recognizer: RefCell<Option<Retained<UITapGestureRecognizer>>>,
@@ -39,7 +47,7 @@ pub struct WinitViewState {
     hidden_input: Retained<UIView>,
     /// The hardware keys currently held, so a resign can release them and a
     /// second `pressesBegan` for the same usage is the system's auto-repeat.
-    held_keys: RefCell<HashMap<usize, KeyEvent>>,
+    held_keys: Rc<RefCell<HashMap<usize, KeyEvent>>>,
     mouse: super::hardware_mouse::Mouse,
 }
 
@@ -427,6 +435,10 @@ impl WinitView {
         window_attributes: &WindowAttributes,
         frame: CGRect,
     ) -> Retained<Self> {
+        let held_keys = Rc::new(RefCell::new(HashMap::new()));
+        ACTIVE_HELD_KEYS.with(|active| {
+            *active.borrow_mut() = Some(Rc::downgrade(&held_keys));
+        });
         let this = mtm.alloc().set_ivars(WinitViewState {
             pinch_gesture_recognizer: RefCell::new(None),
             doubletap_gesture_recognizer: RefCell::new(None),
@@ -438,7 +450,7 @@ impl WinitView {
             pan_last_delta: Cell::new(CGPoint { x: 0.0, y: 0.0 }),
             ime_allowed: Cell::new(false),
             hidden_input: unsafe { UIView::new(mtm) },
-            held_keys: RefCell::new(HashMap::new()),
+            held_keys,
             mouse: super::hardware_mouse::Mouse::default(),
         });
         let this: Retained<Self> = unsafe { msg_send_id![super(this), initWithFrame: frame] };
@@ -795,22 +807,8 @@ impl WinitView {
     }
 
     fn release_hardware_keys(&self) {
-        let held = std::mem::take(&mut *self.ivars().held_keys.borrow_mut());
-        for (_, mut event) in held {
-            event.state = ElementState::Released;
-            event.text = None;
-            event.repeat = false;
-            self.emit_hardware_key(event);
-        }
-        if let Some(window) = self.window() {
-            app_state::handle_nonuser_event(
-                MainThreadMarker::from(self),
-                EventWrapper::StaticEvent(Event::WindowEvent {
-                    window_id: RootWindowId(window.id()),
-                    event: WindowEvent::ModifiersChanged(ModifiersState::empty().into()),
-                }),
-            );
-        }
+        let window_id = self.window().map(|window| RootWindowId(window.id()));
+        release_held_keys(&self.ivars().held_keys, window_id);
     }
 
     /// A hardware key from UIKit, with the layout's own characters: a German
@@ -873,4 +871,47 @@ impl WinitView {
         }
         handled
     }
+}
+
+fn release_held_keys(
+    held_keys: &RefCell<HashMap<usize, KeyEvent>>,
+    window_id: Option<RootWindowId>,
+) {
+    let held = std::mem::take(&mut *held_keys.borrow_mut());
+    if held.is_empty() {
+        return;
+    }
+    let Some(window_id) = window_id else { return };
+    let mtm = MainThreadMarker::new().unwrap();
+    for (_, mut event) in held {
+        event.state = ElementState::Released;
+        event.text = None;
+        event.repeat = false;
+        app_state::handle_nonuser_event(
+            mtm,
+            EventWrapper::StaticEvent(Event::WindowEvent {
+                window_id,
+                event: WindowEvent::KeyboardInput {
+                    device_id: DEVICE_ID,
+                    event,
+                    is_synthetic: false,
+                },
+            }),
+        );
+    }
+    app_state::handle_nonuser_event(
+        mtm,
+        EventWrapper::StaticEvent(Event::WindowEvent {
+            window_id,
+            event: WindowEvent::ModifiersChanged(ModifiersState::empty().into()),
+        }),
+    );
+}
+
+/// Release keys held by UIKit when the shell observes a disconnect or a
+/// lifecycle transition that prevents the matching key-up from arriving.
+pub(crate) fn release_active_hardware_keys() {
+    let active = ACTIVE_HELD_KEYS.with(|slot| slot.borrow().clone());
+    let Some(held_keys) = active.and_then(|weak| weak.upgrade()) else { return };
+    release_held_keys(&held_keys, app_state::key_window_id());
 }

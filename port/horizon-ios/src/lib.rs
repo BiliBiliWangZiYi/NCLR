@@ -125,6 +125,22 @@ pub extern "C" fn horizon_ios_hardware_mouse_scroll(dx: f64, dy: f64) {
     let _ = (dx, dy);
 }
 
+/// High-frequency main-thread heartbeat from the iOS shell: sample GCMouse
+/// buttons and reinstall motion, wheel and button handlers that stopped firing.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_poll_hardware_mouse() {
+    #[cfg(target_os = "ios")]
+    winit::platform::ios::poll_hardware_mouse();
+}
+
+/// A missing keyboard or a background transition can suppress UIKit's key-up.
+/// Release every held hardware key in the view that actually owns keyboard input.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_release_hardware_keys() {
+    #[cfg(target_os = "ios")]
+    winit::platform::ios::release_hardware_keys();
+}
+
 /// An AssistiveTouch or trackpad contact used to be turned into the mouse by the
 /// shell; the mouse now comes from winit, so the flag only has to link.
 #[unsafe(no_mangle)]

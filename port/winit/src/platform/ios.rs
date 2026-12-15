@@ -289,6 +289,19 @@ pub fn send_mouse_scroll(dx: f64, dy: f64) {
     crate::platform_impl::hardware_input::send_mouse_scroll(dx, dy);
 }
 
+/// Sample the GameController mouse and repair handlers that GameController
+/// stopped calling. The iOS shell invokes this from its main-run-loop timer.
+pub fn poll_hardware_mouse() {
+    crate::platform_impl::poll_active();
+}
+
+/// Release every hardware key still held by UIKit. The shell calls this when
+/// the keyboard disconnects or the app leaves the foreground, because a
+/// missing UIKit key-up would otherwise leave the game with a latched key.
+pub fn release_hardware_keys() {
+    crate::platform_impl::release_active_hardware_keys();
+}
+
 /// Whether the app draws the mouse pointer itself: a mouse is attached to a
 /// device that shows no system cursor (an iPhone) and the view is not captured.
 /// Horizon PE draws its own pointer there; a captured or absent mouse answers no.
