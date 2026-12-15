@@ -1,0 +1,39 @@
+diff --git a/crates/horizon-client/src/game/administration/functions/registry_graph/fields.rs b/crates/horizon-client/src/game/administration/functions/registry_graph/fields.rs
+index 340c7e3..385fe83 100644
+--- a/crates/horizon-client/src/game/administration/functions/registry_graph/fields.rs
++++ b/crates/horizon-client/src/game/administration/functions/registry_graph/fields.rs
+@@ -97,13 +97,29 @@ impl Fields {
+             registry,
+             Registry::Predicate | Registry::Modifier | Registry::Slots
+         ) {
+-            if value.get("type").and_then(Value::as_str).is_none() {
+-                self.errors.push(format!(
+-                    "{path}: No key type in {} {value}",
+-                    registry.directory()
+-                ));
++            // A set of predicates (`all_of`'s terms, a 1.21 `conditions` field): each
++            // element is a predicate of its own, so validate them one by one.
++            if let Some(items) = value.as_array() {
++                for (index, item) in items.iter().enumerate() {
++                    self.holder(item, registry, &format!("{path}[{index}]"));
++                }
+                 return;
+             }
++            if value.get("type").and_then(Value::as_str).is_none() {
++                // A nested 1.21-style payload (an `entity_properties` predicate such as
++                // `{"minecraft:location": {..}}`): the evaluator reads its namespaced
++                // keys directly, so it is data, not another predicate holder.
++                let legacy_payload = value
++                    .as_object()
++                    .is_some_and(|o| o.keys().any(|k| k.contains(':')));
++                if !legacy_payload {
++                    self.errors.push(format!(
++                        "{path}: No key type in {} {value}",
++                        registry.directory()
++                    ));
++                    return;
++                }
++            }
+             if registry == Registry::Predicate && value_kind(value) == "reference" {
+                 self.errors.push(format!(
+                     "{path}: Unknown predicate type minecraft:reference"

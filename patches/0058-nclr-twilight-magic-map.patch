@@ -1,0 +1,504 @@
+--- a/crates/horizon-client/src/game/interface/map_screen.rs
++++ b/crates/horizon-client/src/game/interface/map_screen.rs
+@@ -1,14 +1,6 @@
+-﻿//! Maps held up in front of the camera (NclRf private train; the engine had
+-//! no `MapScreen`). A filled map carries a `minecraft:map_id`; the server sends
+-//! its 128x128 picture through `PlayerRef::send_map`. Using such an item makes
+-//! this screen's drawing appear as a parchment-framed map over the HUD while
+-//! the player keeps playing, the way the original Twilight Forest magic map is
+-//! held in hand: the item's own name below it and the player's arrow at the
+-//! centre (the picture is centred on the player when it is sent). The boss
+-//! markers are baked into the picture by the content mod.
++//! Full-screen map viewer and optional overlay for non-magic maps.
+ use super::Game;
+ use horizon_client::hud::{HudBatch, rgba};
+-use horizon_client::items::ItemStack;
+ 
+ /// How many ticks a held map stays up after use (10 seconds).
+ const HELD_MAP_TICKS: u32 = 200;
+@@ -166,6 +158,10 @@
+         let Some((id, item)) = self.hand_map() else {
+             return;
+         };
++        // The hand mesh already draws the magic map. Never draw a second panel.
++        if matches!(item.as_str(), "twilightforest:magic_map" | "twilightforest:filled_magic_map") {
++            return;
++        }
+         self.tick_held_map_texture(id);
+         self.draw_map_picture_at(batch, id, &item, 0.52, 0.72, false);
+     }
+--- a/crates/horizon-client/src/game/items/item_actions.rs
++++ b/crates/horizon-client/src/game/items/item_actions.rs
+@@ -48,10 +48,9 @@
+         // NclRf private train: the magic map held in hand shows the map.
+         if let Some(stack) = self.held().cloned()
+             && matches!(&*stack.item, "twilightforest:magic_map" | "twilightforest:filled_magic_map")
+-            && let Some(id) = super::maps::map_id(&stack)
++            && self.map_id_of(&stack) == Some(9101)
+         {
+             self.ensure_content_maps();
+-            self.show_held_map(id, stack.item.to_string());
+             return Ok(Some(Hand::Main));
+         }
+         // A carrot or warped fungus on a stick boosts the ridden pig or strider.
+--- a/crates/horizon-client/src/game/blocks/maps/mod.rs
++++ b/crates/horizon-client/src/game/blocks/maps/mod.rs
+@@ -218,6 +218,14 @@
+             dirty: true,
+             texture_dirty: true,
+         }
++    }
++    /// Magical-map data uses the original mod's 2048-block grid: its centre is
++    /// 1024 + k*2048, rather than the vanilla cell centre 960 + k*2048.
++    pub(super) fn fresh_twilight_magic(x: f64, z: f64, dimension: &str) -> Self {
++        let mut map = Self::fresh(x, z, 4, dimension);
++        let [cx, cz] = tf_magic_map_center(x.floor() as i32, z.floor() as i32);
++        map.center = [cx, cz];
++        map
+     }
+     /// `MapItemSavedData.setColor` for every pixel of `colors` (128 by 128, row by row): each
+     /// changed one marks the map to save, redraw and send. Whether one changed; None for
+@@ -529,12 +537,15 @@
+                 self.decorations
+                     .iter()
+                     .filter_map(|d| {
++                        // Registry ids for mod sprites are not shared by the vanilla protocol.
++                        let tf = id == 9101 && tf_icon_type(d.sprite).is_some();
+                         Some(MapDecoration {
+-                            kind: kind(decoration_type(d.sprite)?)?,
++                            kind: kind(if tf { "target_point" } else { decoration_type(d.sprite)? })?,
+                             x: d.x,
+                             y: d.y,
+                             rot: d.rot as i8,
+-                            name: d.name.as_ref().map(|n| Tag::String(n.as_str().into())),
++                            name: if tf { Some(Tag::String(d.sprite.into())) }
++                                else { d.name.as_ref().map(|n| Tag::String(n.as_str().into())) },
+                         })
+                     })
+                     .collect(),
+@@ -652,7 +663,10 @@
+         None => saved().map(|map| read(&map)),
+     }
+ }
++type TfMarkers = Vec<(&'static str, f64, f64)>;
++type TfSearch = std::sync::Arc<std::sync::Mutex<([i32; 2], TfMarkers)>>;
+ pub(super) struct Maps {
++    tf_search: std::sync::OnceLock<TfSearch>,
+     pub data: HashMap<i32, MapData>,
+     /// The highest map id handed out (`maps/last_id.dat`), loaded on first use.
+     last_id: Option<i32>,
+@@ -664,6 +678,7 @@
+     fn default() -> Self {
+         Self {
+             data: HashMap::new(),
++            tf_search: Default::default(),
+             last_id: None,
+             slots: super::atlas_slots::AtlasSlots::new(MAP_SLOTS),
+             missing: Default::default(),
+@@ -689,7 +704,12 @@
+ /// The Twilight Forest landmarks a magic map marks, with the trophy item
+ /// drawn for each (the original mod's map icons are the bosses' heads; the
+ /// trophy item's icon is that head on its pedestal).
+-const TF_MAP_ICONS: [(&str, &str); 10] = [
++const TF_MAP_ICONS: [(&str, &str); 14] = [
++    ("twilightforest:hedge_maze", "twilightforest:map/decorations/hedge_maze"),
++    ("twilightforest:small_hollow_hill", "twilightforest:map/decorations/small_hollow_hill"),
++    ("twilightforest:medium_hollow_hill", "twilightforest:map/decorations/medium_hollow_hill"),
++    ("twilightforest:large_hollow_hill", "twilightforest:map/decorations/large_hollow_hill"),
++
+     ("twilightforest:lich_tower", "twilightforest:map/decorations/lich_tower"),
+     ("twilightforest:hydra_lair", "twilightforest:map/decorations/hydra_lair"),
+     ("twilightforest:naga_courtyard", "twilightforest:map/decorations/naga_courtyard"),
+@@ -860,7 +880,8 @@
+         let Some(sprite) = tf_icon_sprite(structure) else {
+             continue;
+         };
+-        log::warn!("Horizon: tf map icon {} -> {} at {},{}", structure, sprite, x, z);
++        if m.decorations.iter().any(|d| d.sprite == sprite) { continue; }
++        m.texture_dirty = true;
+         m.add_decoration(
+             sprite,
+             Some(game_time),
+@@ -953,7 +974,7 @@
+ impl Game<'_> {
+     /// `map_id`, falling back to the item definition's `minecraft:map_id`
+     /// component: a content item's components do not materialize on the stack.
+-    fn map_id_of(&self, stack: &ItemStack) -> Option<i32> {
++    pub(super) fn map_id_of(&self, stack: &ItemStack) -> Option<i32> {
+         map_id(stack).or_else(|| self.items().get(&stack.item).and_then(|info| info.map_id))
+     }
+     /// Queues map `id`'s pixels for the GUI atlas at `rect`, through the
+@@ -963,7 +984,16 @@
+         let Some(m) = self.maps.data.get(&id) else {
+             return;
+         };
+-        let rgba: Vec<u8> = m.colors.iter().flat_map(|&c| packed_rgba(c)).collect();
++        let mut rgba: Vec<u8> = m.colors.iter().flat_map(|&c| packed_rgba(c)).collect();
++            if id == 9101 && m.dimension == "twilightforest:twilight_forest" {
++                for d in &m.decorations {
++                    let x = i32::from(d.x)/2 + 64;
++                    let y = i32::from(d.y)/2 + 64;
++                    if tf_revealed(&m.colors[..], x, y) {
++                        tf_stamp(&mut rgba, d.sprite, x, y);
++                    }
++                }
++            }
+         let (w, h) = (self.gui.atlas.width as f32, self.gui.atlas.height as f32);
+         self.text_patches
+             .get_mut()
+@@ -986,7 +1016,11 @@
+         let missing = !self.maps.data.contains_key(&id);
+         if missing {
+             self.maps.missing.remove(&id);
+-            let mut m = MapData::fresh(p.x, p.z, 4, &dim);
++            let mut m = if id == 9101 && dim == "twilightforest:twilight_forest" {
++                MapData::fresh_twilight_magic(p.x, p.z, &dim)
++            } else {
++                MapData::fresh(p.x, p.z, 4, &dim)
++            };
+             if dim == "twilightforest:twilight_forest" {
+                 let icons = self.tf_map_icon_positions(&m.center);
+                 add_tf_icons(&mut m, &icons, self.world.game_time);
+@@ -1092,6 +1126,13 @@
+         &mut self,
+         p: &horizon_protocol::packets::play::MapItemData,
+     ) {
++        if p.map_id == 9101 && p.locked && p.scale == 0
++            && self.dimension_id() == "twilightforest:twilight_forest"
++            && self.end.locator().is_some()
++            && self.maps.data.get(&9101).is_some_and(|m| m.scale == 4 && !m.locked)
++        {
++            return;
++        }
+         let decorations = p.decorations.as_ref().map(|list| {
+             let types = self
+                 .remote
+@@ -1099,15 +1140,20 @@
+                 .and_then(|r| r.builtin.get("minecraft:map_decoration_type"));
+             list.iter()
+                 .filter_map(|d| {
++                    let icon = if p.map_id == 9101 {
++                        d.name.as_ref().and_then(|tag| if let Tag::String(n) = tag {
++                            TF_MAP_ICONS.iter().find(|(_,s)| *s == (&*n.to_string_lossy())).map(|(_,s)| *s)
++                        } else { None })
++                    } else { None };
+                     Some(Decoration {
+-                        sprite: decoration_sprite(types?.name(d.kind)?)?,
++                        sprite: icon.or_else(|| decoration_sprite(types?.name(d.kind)?))?,
+                         x: d.x,
+                         y: d.y,
+                         rot: (d.rot & 15) as u8,
+-                        name: d
++                        name: if icon.is_some() { None } else { d
+                             .name
+                             .as_ref()
+-                            .map(|t| horizon_client::entity_nbt::name_text(t).plain()),
++                            .map(|t| horizon_client::entity_nbt::name_text(t).plain()) },
+                         key: Key::Remote,
+                     })
+                 })
+@@ -1121,6 +1167,10 @@
+             .or_insert_with(|| MapData::fresh(0.0, 0.0, p.scale.max(0) as u8, dimension));
+         map.locked = p.locked;
+         if let Some(decorations) = decorations {
++            if p.map_id == 9101 {
++                map.texture_dirty = true;
++                map.dimension = dimension.to_owned();
++            }
+             map.decorations = decorations;
+         }
+         let Some(patch) = &p.patch else {
+@@ -1583,6 +1633,9 @@
+             if !stack.item.starts_with("twilightforest:") {
+                 continue;
+             }
++            if id == 9101 && dim != "twilightforest:twilight_forest" {
++                continue;
++            }
+             let scale = 4; // the largest vanilla scale: the whole landmark search area fits
+             carried.push((id, scale));
+         }
+@@ -1594,6 +1647,14 @@
+                 // `MapItem.getSavedData`: whatever a save holds loads first.
+                 let _ = self.map(*id);
+             }
++        }
++        // A legacy magic map opened in another dimension can be permanently
++        // locked by the old 1:1 image packet. Reinitialize only that reserved map.
++        if dim == "twilightforest:twilight_forest"
++            && carried.iter().any(|(id,_)| *id == 9101)
++            && self.maps.data.get(&9101).is_some_and(|m| m.dimension != dim || m.scale != 4 || m.locked)
++        {
++            self.maps.data.insert(9101, MapData::fresh_twilight_magic(p.x, p.z, dim));
+         }
+         // Which carried maps still need the landmark icons, and their centres.
+         let mut need: Vec<(i32, [i32; 2])> = Vec::new();
+@@ -1602,7 +1663,7 @@
+                 let has_icons = m.decorations.iter().any(|d| {
+                     matches!(&d.key, Key::Item(k) if k.to_string_lossy().starts_with("tf:"))
+                 });
+-                if !has_icons && m.dimension == dim {
++                if (!has_icons || (*id == 9101 && self.world.game_time % 20 == 0)) && m.dimension == dim {
+                     need.push((*id, m.center));
+                 }
+             }
+@@ -1621,12 +1682,15 @@
+         }
+         // Maps with no saved data at all become fresh, centred on the player.
+         for (id, scale) in carried {
+-            log::warn!("ensure map id={id} scale={scale} has={}", self.maps.data.contains_key(&id));
+             if self.maps.data.contains_key(&id) {
+                 continue;
+             }
+             self.maps.missing.remove(&id);
+-            let mut m = MapData::fresh(p.x, p.z, scale, dim);
++            let mut m = if id == 9101 && tf_dim {
++                MapData::fresh_twilight_magic(p.x, p.z, dim)
++            } else {
++                MapData::fresh(p.x, p.z, scale, dim)
++            };
+             if tf_dim {
+                 let icons = self.tf_map_icon_positions(&m.center);
+                 add_tf_icons(&mut m, &icons, self.world.game_time);
+@@ -1637,26 +1701,27 @@
+     /// Where the nearest Twilight Forest landmarks are around `center` (world
+     /// coordinates), found through the worldgen locator.
+     fn tf_map_icon_positions(&self, center: &[i32; 2]) -> Vec<(&'static str, f64, f64)> {
+-        // The client creates its own held-map data and has no structure locator;
+-        // the integrated server computes the landmarks once and caches them here.
+-        static CACHE: std::sync::Mutex<Vec<(&'static str, f64, f64)>> =
+-            std::sync::Mutex::new(Vec::new());
+-        let Some(locator) = self.end.locator() else {
+-            return CACHE.lock().map(|c| c.clone()).unwrap_or_default();
+-        };
+-        let mut out = Vec::new();
+-        for (structure, _) in TF_MAP_ICONS {
+-            let names = [structure.to_string()];
+-            if let Some((_, at)) = locator.locate(&names, [center[0], 64, center[1]], 64) {
+-                out.push((structure, f64::from(at[0]), f64::from(at[2])));
+-            }
+-        }
+-        if !out.is_empty()
+-            && let Ok(mut cache) = CACHE.lock()
+-        {
+-            *cache = out.clone();
+-        }
+-        out
++        let Some(locator) = self.end.locator() else { return Vec::new() };
++        let cache = self.maps.tf_search.get_or_init(|| {
++            let start = *center;
++            let cache = std::sync::Arc::new(std::sync::Mutex::new((start, Vec::new())));
++            let sink = std::sync::Arc::downgrade(&cache);
++            // Locate on a separate generator worker, never the server tick thread.
++            let _ = std::thread::Builder::new().name("map-landmarks".into())
++                .stack_size(8*1024*1024).spawn(move || {
++                    for (structure, _) in TF_MAP_ICONS {
++                        if sink.strong_count() == 0 { break; }
++                        if let Some((_,at)) = locator.locate(&[structure.to_owned()], [start[0],64,start[1]], 3)
++                            && let Some(cache) = sink.upgrade()
++                            && let Ok(mut list) = cache.lock()
++                        {
++                            list.1.push((structure, f64::from(at[0]), f64::from(at[2])));
++                        }
++                    }
++                });
++            cache
++        });
++        cache.lock().ok().filter(|v| v.0 == *center).map(|v| v.1.clone()).unwrap_or_default()
+     }
+     /// The maps the player carries, for `status`
+     /// are drawn, and their decorations.
+@@ -1665,7 +1730,7 @@
+             .iter()
+             .chain(std::iter::once(&self.offhand))
+             .flatten()
+-            .filter_map(map_id)
++            .filter_map(|stack| self.map_id_of(stack))
+             .filter_map(|id| {
+                 let m = self.maps.data.get(&id)?;
+                 Some(serde_json::json!({
+@@ -1692,7 +1757,7 @@
+             .iter()
+             .chain(std::iter::once(&g.offhand))
+             .flatten()
+-            .filter_map(map_id)
++            .filter_map(|stack| self.map_id_of(stack))
+             .collect();
+         let now = self.world.game_time;
+         if now % 10 == 0 && host.hub.here(g) {
+@@ -1792,6 +1857,56 @@
+         let [cx, cz] = m.center;
+         let px = (p.x - f64::from(cx)).floor() as i32 / scale + 64;
+         let pz = (p.z - f64::from(cz)).floor() as i32 / scale + 64;
++        // Magic maps chart the biome field (Twilight Forest MagicMapItem.update):
++        // 16 blocks per pixel, 512 blocks around the viewer, with a dithered rim.
++        // Every visible pixel is refreshed, so existing maps also adopt the
++        // original mod's colours. Only one in eight pixel columns runs per tick.
++        if id == 9101 && dim == "twilightforest:twilight_forest"
++            && let Some(terrain) = self.end.locator()
++        {
++            let h = m.holder(self.lan_acting.unwrap_or(HOST));
++            h.step = h.step.wrapping_add(1);
++            let step = h.step;
++            let zoom = self.streaming.biome_zoom;
++            let mut pixels: Vec<(i32, i32)> = Vec::new();
++            let mut quarts: Vec<[i32; 3]> = Vec::new();
++            for x in (px - 31).max(0)..=(px + 31).min(127) {
++                if (x & 7) != (step & 7) { continue; }
++                for z in (pz - 31).max(0)..=(pz + 31).min(127) {
++                    let (dx, dz) = (x - px, z - pz);
++                    let d2 = dx * dx + dz * dz;
++                    if d2 >= 32 * 32 || (d2 > 30 * 30 && ((x + z) & 1) == 0) { continue; }
++                    // The top-left quart of the 16x16 cell, plus the next quart
++                    // right and down: a narrow stream crossing either neighbour
++                    // takes the whole pixel, as in the Java map.
++                    let wx = (cx / 16 + x - 64) * 16;
++                    let wz = (cz / 16 + z - 64) * 16;
++                    pixels.push((x, z));
++                    quarts.push(zoom.quart_at_block(horizon_core::position::BlockPos::new(wx, 0, wz)));
++                    quarts.push(zoom.quart_at_block(horizon_core::position::BlockPos::new(wx + 4, 0, wz)));
++                    quarts.push(zoom.quart_at_block(horizon_core::position::BlockPos::new(wx, 0, wz + 4)));
++                }
++            }
++            if pixels.is_empty() { return; }
++            let biomes = terrain.noise_biomes(&quarts);
++            let is_stream = |b: &Option<String>| {
++                b.as_deref().and_then(|n| n.rsplit(':').next()) == Some("stream")
++            };
++            for ((x, z), sample) in pixels.into_iter().zip(biomes.chunks_exact(3)) {
++                let name = if is_stream(&sample[1]) || is_stream(&sample[2]) {
++                    "stream"
++                } else if let Some(name) = sample[0].as_deref() {
++                    name.rsplit(':').next().unwrap_or(name)
++                } else {
++                    continue;
++                };
++                let color = tf_biome_color(name);
++                if m.colors[(z * 128 + x) as usize] != color && m.update_color(x, z, color) {
++                    m.dirty = true;
++                }
++            }
++            return;
++        }
+         let mut radius = 128 / scale;
+         if has_ceiling {
+             radius /= 2;
+@@ -1951,7 +2066,7 @@
+     }
+     /// The atlas slot showing map `id`, its texture uploaded when it changed.
+     pub(super) fn map_texture(&mut self, id: i32) -> Option<Rect> {
+-        log::warn!("map_texture id={id} had={}", self.maps.data.contains_key(&id));
++
+         self.map(id)?;
+         let slot = match self.maps.slots.show(&id) {
+             Some(slot) => slot,
+@@ -1972,7 +2087,16 @@
+         let m = self.maps.data.get_mut(&id)?;
+         if m.texture_dirty {
+             m.texture_dirty = false;
+-            let rgba: Vec<u8> = m.colors.iter().flat_map(|&c| packed_rgba(c)).collect();
++            let mut rgba: Vec<u8> = m.colors.iter().flat_map(|&c| packed_rgba(c)).collect();
++            if id == 9101 && m.dimension == "twilightforest:twilight_forest" {
++                for d in &m.decorations {
++                    let x = i32::from(d.x)/2 + 64;
++                    let y = i32::from(d.y)/2 + 64;
++                    if tf_revealed(&m.colors[..], x, y) {
++                        tf_stamp(&mut rgba, d.sprite, x, y);
++                    }
++                }
++            }
+             let (w, h) = (self.gui.atlas.width as f32, self.gui.atlas.height as f32);
+             self.map_patches.push(horizon_client::font::Patch {
+                 x: (rect.u0 * w).round() as u32,
+@@ -2032,6 +2156,8 @@
+         let decorations = self.maps.data.get(&id).map_or(&[][..], |m| &m.decorations);
+         let mut count = 0;
+         for d in decorations {
++            if id == 9101 && d.sprite.starts_with("twilightforest:map/decorations/")
++                && self.maps.data.get(&id).is_some_and(|map| map.dimension == "twilightforest:twilight_forest") { continue; }
+             if show_only_frame && !shown_on_frame(d.sprite) {
+                 continue;
+             }
+@@ -2453,3 +2579,71 @@
+ 
+ #[cfg(test)]
+ mod command_exploration_map_test_file;
++
++fn tf_biome_color(name: &str) -> u8 {
++    // Values from Twilight Forest's magic_map_color biome data map (4.10.3972),
++    // encoded exactly as MapColor.id * 4 + brightness. Unknown biomes keep the
++    // original fallback: MapColor.COLOR_MAGENTA at brightness 1.
++    match name.rsplit(':').next().unwrap_or(name) {
++        "clearing" => 6,
++        "dark_forest" => 111,
++        "dark_forest_center" => 63,
++        "dense_forest" => 28,
++        "dense_mushroom_forest" => 80,
++        "enchanted_forest" => 94,
++        "final_plateau" => 90,
++        "fire_swamp" => 141,
++        "firefly_forest" => 133,
++        "forest" => 29,
++        "glacier" => 21,
++        "highlands" => 40,
++        "lake" => 51,
++        "mushroom_forest" => 60,
++        "oak_savannah" => 4,
++        "snowy_forest" => 33,
++        "spooky_forest" => 96,
++        "stream" => 49,
++        "swamp" => 127,
++        "thornlands" => 55,
++        _ => 65,
++    }
++}
++
++/// The Java mod rounds world coordinates to a 2048-block grid centred on
++/// (1024 + k*2048). For integers, round((x - 1024) / 2048) is floor(x / 2048).
++fn tf_magic_map_center(x: i32, z: i32) -> [i32; 2] {
++    let snap = |v: i32| v.div_euclid(2048) * 2048 + 1024;
++    [snap(x), snap(z)]
++}
++
++fn tf_revealed(colors: &[u8], x:i32, y:i32) -> bool {
++    (0..128).contains(&x) && (0..128).contains(&y) && colors[(128*y+x) as usize] >= 4
++}
++
++fn tf_stamp(dst: &mut [u8], sprite:&str, x:i32, y:i32) {
++    let icon: &[u32;64] = match sprite {
++        "twilightforest:map/decorations/aurora_palace" => &[0,0,0,0,0,0,0,0,0,2998055679,791776255,2998055679,2998055679,791776255,2998055679,0,0,2998055679,2998055679,2998055679,2998055679,2998055679,2998055679,0,0,255,791776255,791776255,3707239423,791776255,255,0,0,255,2499837183,3371233535,3371233535,2264952575,255,0,0,255,3707239423,1537839103,1537839103,3707239423,255,0,0,0,255,255,255,255,0,0,0,0,0,0,0,0,0,0],
++        "twilightforest:map/decorations/dark_tower" => &[0,0,0,0,0,0,0,0,0,0,255,255,255,255,0,0,0,255,3922052607,4042322175,4042322175,3922052607,255,0,0,255,1448498943,4042322175,4042322175,1448498943,255,0,255,255,3922052607,1448498943,1448498943,3922052607,255,255,3922052607,255,3922052607,4042322175,4042322175,3922052607,255,3922052607,255,255,3166485759,255,255,3166485759,255,255,0,255,3922052607,255,255,3922052607,255,0],
++        "twilightforest:map/decorations/final_castle" => &[421075455,255,255,421075455,255,421075455,255,421075455,255,4294967295,4294967295,255,4294967295,255,4294967295,255,255,4294967295,4294967295,255,4294967295,255,4294967295,255,255,3772834047,4294967295,3772834047,4294967295,255,3772834047,255,255,3166485759,3772834047,3166485759,3772834047,3772834047,3166485759,255,255,3166485759,3166485759,3166485759,3772834047,421075455,3166485759,255,255,3166485759,3166485759,3166485759,3166485759,255,3166485759,255,421075455,255,255,421075455,255,421075455,255,421075455],
++        "twilightforest:map/decorations/hedge_maze" => &[4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,2884095,1031608575,2097407,1031608575,4294967040,4294967040,4294967040,4294967040,1031608575,1470310655,828642303,2687487,4294967040,4294967040,4294967040,4294967040,35914239,1504323583,1504519679,1031608575,4294967040,4294967040,4294967040,4294967040,19595519,1031608575,1835519,1704191,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040],
++        "twilightforest:map/decorations/hydra_lair" => &[0,696282111,746614527,998864895,577592319,696282111,696282111,0,0,696282111,255,67372287,255,255,696282111,0,0,255,489768959,371933951,489768959,338247935,255,0,0,255,4044002047,641355775,523454975,4044002047,255,0,0,255,489768959,186198015,186198015,338247935,255,0,0,255,881095679,796880127,797143039,662267647,255,0,0,0,255,255,33686271,255,0,0,0,0,0,0,0,0,0,0],
++        "twilightforest:map/decorations/knight_stronghold" => &[0,0,0,0,0,0,0,0,255,255,255,255,255,255,255,255,3302403839,3166485759,3302403839,3302403839,3555179775,3555179775,3166485759,3555179775,255,255,3302403839,3302403839,3555179775,3555179775,255,255,0,255,255,255,255,255,255,0,0,255,3302403839,255,255,3555179775,255,0,0,0,255,255,255,255,0,0,0,0,0,0,0,0,0,0],
++        "twilightforest:map/decorations/labyrinth" => &[0,2374864383,0,0,0,0,2374864383,0,0,1920103167,255,255,255,255,1920103167,0,0,2374864383,1920103167,2483949567,2483949567,1920103167,2374864383,0,0,255,858993663,2685341951,2685341951,858993663,255,0,0,255,2483949567,3705462015,3705462015,2483949567,255,0,0,255,3301229823,1229539839,1229539839,3301229823,255,0,0,0,255,255,255,255,0,0,0,0,0,0,0,0,0,0],
++        "twilightforest:map/decorations/large_hollow_hill" => &[4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,255,255,4294967040,4294967040,4294967040,4294967040,255,255,4294967295,4294967295,255,255,4294967040,4294967040,255,3772834047,4294967295,4294967295,3772834047,255,4294967040,255,3166485759,3772834047,3772834047,3772834047,3772834047,3166485759,255,255,255,255,255,255,255,255,255,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040],
++        "twilightforest:map/decorations/lich_tower" => &[4294967040,3315007743,4294967040,3315859711,3416524799,4294967040,3298231807,4294967040,4294967040,3332113151,3416654079,3331851007,3230926335,3298231295,3281584383,4294967040,4294967040,3198025983,3215952895,3298624255,3399352575,2929489919,3247965439,4294967040,4294967040,255,3240173055,3165689343,3469062655,2149523455,255,4294967040,4294967040,255,3570252799,2626380799,2474860031,3654468351,255,4294967040,4294967040,255,1481521151,2053917951,1481521151,2053917951,255,4294967040,4294967040,4294967040,255,255,255,255,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040],
++        "twilightforest:map/decorations/medium_hollow_hill" => &[4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,255,255,4294967040,4294967040,4294967040,4294967040,4294967040,255,4294967295,4294967295,255,4294967040,4294967040,4294967040,255,3166485759,3772834047,3772834047,3166485759,255,4294967040,4294967040,255,255,255,255,255,255,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040],
++        "twilightforest:map/decorations/naga_courtyard" => &[4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,255,255,255,255,4294967040,4294967040,4294967040,255,523897855,574623743,659427071,574753535,255,4294967040,4294967040,255,2735219455,963779583,896276223,2919966463,255,4294967040,4294967040,255,608374527,3438720767,3388453631,558239231,255,4294967040,4294967040,255,3321474559,592318463,541134847,3573465087,255,4294967040,4294967040,4294967040,255,255,255,255,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040],
++        "twilightforest:map/decorations/quest_grove" => &[4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,421075455,255,3166485759,3166485759,255,421075455,4294967040,4294967040,255,4294967295,3772834047,3772834047,4294967295,255,4294967040,4294967040,255,4294967295,4294967040,4294967040,4294967295,255,4294967040,4294967040,255,3166485759,4294967040,4294967040,3166485759,255,4294967040,4294967040,421075455,255,4294967040,4294967040,255,421075455,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040],
++        "twilightforest:map/decorations/small_hollow_hill" => &[4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,255,255,4294967040,4294967040,4294967040,4294967040,4294967040,255,3772834047,3772834047,255,4294967040,4294967040,4294967040,4294967040,255,255,255,255,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040,4294967040],
++        "twilightforest:map/decorations/yeti_lair" => &[0,827688703,0,0,0,0,827688703,0,827688703,675573503,255,255,255,255,675573503,827688703,675573503,255,3537031935,3806520063,3806520063,3537031935,255,675573503,827688703,255,4228783103,3806520063,3806520063,4228783103,255,827688703,0,255,3537031935,1165409279,1165409279,3537031935,255,0,0,255,3537031935,709390847,709390847,3537031935,255,0,0,0,255,255,255,255,0,0,0,0,0,0,0,0,0,0],
++        _ => return,
++    };
++    for (i, pixel) in icon.iter().enumerate() {
++        let u = x + (i%8) as i32 - 4;
++        let v = y + (i/8) as i32 - 4;
++        if (0..128).contains(&u) && (0..128).contains(&v) && pixel & 255 >= 128 {
++            let at = ((v*128+u)*4) as usize;
++            dst[at..at+4].copy_from_slice(&pixel.to_be_bytes());
++        }
++    }
++}
+--- a/crates/horizon-client/src/game/runtime/resource_load.rs
++++ b/crates/horizon-client/src/game/runtime/resource_load.rs
+@@ -705,7 +705,7 @@
+             "Horizon: content worldgen packs: settings={} biomes={} features={}",
+             content.list_kinds(&["worldgen/noise_settings"]).len(),
+             content.list_kinds(&["worldgen/biome"]).len(),
+-            content.list_kinds(&["worldgen/feature", "worldgen/configured_feature"]).len(),
++            content.list_kinds(&["worldgen/configured_feature", "worldgen/feature"]).len(),
+         );
+         let content = Arc::new(content);
+         crate::game::world_loading::set_content_pack(content.clone());

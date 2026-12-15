@@ -1,0 +1,13 @@
+diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
+index 9c457df..5dfc74c 100644
+--- a/crates/horizon-client/src/game.rs
++++ b/crates/horizon-client/src/game.rs
+@@ -5529,6 +5529,8 @@ impl Game<'_> {
+         self.campfire_geometry(camera, &mut out);
+         self.brushable_geometry(camera, &mut out);
+         self.shelf_geometry(camera, &mut out);
++        // Twilight Forest trophies: the boss head each placed trophy block shows.
++        self.tf_trophy_geometry(camera, &mut out);
+         self.mark_entity(out.len(), "minecraft:ominous_item_spawner");
+         self.ominous_item_spawner_geometry(camera, alpha, &mut out);
+         laps.lap("eg_items_misc");

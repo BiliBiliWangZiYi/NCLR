@@ -1,0 +1,37 @@
+diff --git a/crates/horizon-world/src/worldgen/density.rs b/crates/horizon-world/src/worldgen/density.rs
+index 6cd2c7d..dbb8464 100644
+--- a/crates/horizon-world/src/worldgen/density.rs
++++ b/crates/horizon-world/src/worldgen/density.rs
+@@ -191,6 +191,21 @@ impl Loader {
+             None => Ok(self.graph.insert(GraphNode::Constant(fallback))?),
+         }
+     }
++    /// `input` under `name`, or under the 1.21 `alias` when the file predates the
++    /// 26.3 rename (`argument1`/`argument2` became `left`/`right`): a mod's
++    /// worldgen written for 1.21 keeps decoding.
++    fn input_alias(
++        &mut self,
++        object: &Object,
++        name: &'static str,
++        alias: &'static str,
++        depth: usize,
++    ) -> Result<FunctionId, DecodeError> {
++        let raw = optional(object, name)
++            .or_else(|| optional(object, alias))
++            .ok_or(DecodeError::Field(name))?;
++        self.decode(raw, depth + 1)
++    }
+     fn noise(&self, object: &Object) -> Result<NoiseId, DecodeError> {
+         let raw = required(object, "noise")?;
+         if !raw.get().starts_with('"') {
+@@ -245,8 +260,8 @@ impl Loader {
+         } else if let Some(kind) = binary {
+             GraphNode::Binary {
+                 kind,
+-                left: self.input(&object, "left", depth)?,
+-                right: self.input(&object, "right", depth)?,
++                left: self.input_alias(&object, "left", "argument1", depth)?,
++                right: self.input_alias(&object, "right", "argument2", depth)?,
+             }
+         } else {
+             match kind.as_str() {

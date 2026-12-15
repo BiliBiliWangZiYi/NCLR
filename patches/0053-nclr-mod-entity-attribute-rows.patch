@@ -1,0 +1,81 @@
+diff --git a/crates/horizon-world/src/attributes/entity.rs b/crates/horizon-world/src/attributes/entity.rs
+index c4d0d13..5bc0cc3 100644
+--- a/crates/horizon-world/src/attributes/entity.rs
++++ b/crates/horizon-world/src/attributes/entity.rs
+@@ -341,6 +341,28 @@ impl Catalog {
+     }
+     /// A copy of the catalog whose `entity` row is `start` with `overrides`
+     /// on top; an override without a base takes the attribute's default.
++    /// A copy of the catalog with a default row for `entity` built from `values`, that
++    /// type's own default attribute values: a name `values` carries takes its base, and
++    /// every other attribute takes the attribute's own default. A mod's entity type has
++    /// no row in the vanilla export (`attributes.json`), so its types are registered
++    /// here, from the same `entity-types.json` values the mob itself plays with.
++    pub fn with_entity_defaults(
++        &self,
++        entity: &str,
++        values: &[(String, f64)],
++    ) -> Result<Catalog, EntityRowError> {
++        let start: Vec<Option<f64>> = self
++            .attributes
++            .iter()
++            .map(|attribute| Some(attribute.definition.default_value()))
++            .collect();
++        self.with_bases(
++            entity,
++            &start,
++            values.iter().map(|(name, base)| (name, Some(*base))),
++        )
++    }
++
+     fn with_bases<'a>(
+         &self,
+         entity: &str,
+diff --git a/crates/horizon-client/src/game/mobs/living_attributes.rs b/crates/horizon-client/src/game/mobs/living_attributes.rs
+index cc27c69..354b89b 100644
+--- a/crates/horizon-client/src/game/mobs/living_attributes.rs
++++ b/crates/horizon-client/src/game/mobs/living_attributes.rs
+@@ -15,11 +15,43 @@ use horizon_world::attributes::{
+ use std::convert::Infallible;
+ use std::sync::Arc;
+ 
++/// The catalog a mob's attribute map is built over: the game's own, with a row added
++/// from the mob type's own default values when the game's catalog has none. A mod's
++/// entity type is absent from the vanilla `attributes.json` export, and without its row
++/// every equipment attribute modifier of that type's mobs failed as `UnknownEntity`.
++/// One catalog per type is kept, since the row never changes while the game runs.
++fn catalog_for(catalog: &Arc<Catalog>, kind: &horizon_client::mobs::MobType) -> Arc<Catalog> {
++    use std::collections::HashMap;
++    use std::sync::{Mutex, OnceLock};
++    static EXTRA: OnceLock<Mutex<HashMap<String, Arc<Catalog>>>> = OnceLock::new();
++    if catalog.entities().any(|entity| entity == kind.id) {
++        return catalog.clone();
++    }
++    let extra = EXTRA.get_or_init(Default::default);
++    let mut extra = extra.lock().unwrap_or_else(|e| e.into_inner());
++    if let Some(known) = extra.get(&kind.id) {
++        return known.clone();
++    }
++    let values: Vec<(String, f64)> = kind
++        .attributes
++        .iter()
++        .map(|(name, value)| (name.clone(), *value))
++        .collect();
++    let built = match catalog.with_entity_defaults(&kind.id, &values) {
++        Ok(built) => Arc::new(built),
++        // A value the catalog has no attribute for leaves the type as it was.
++        Err(_) => catalog.clone(),
++    };
++    extra.insert(kind.id.clone(), built.clone());
++    built
++}
++
+ /// One mob's `collectEquipmentChanges`: each slot whose stack is not the one
+ /// the map holds swaps the old stack's attribute modifiers for the new one's,
+ /// full stacks with their components compared, as the tick's pass and a write
+ /// both run it. The map is taken out so the seed can read the mob.
+ pub(in crate::game) fn collect_equipment(catalog: &Arc<Catalog>, items: &Items, m: &mut Mob) {
++    let catalog = &catalog_for(catalog, &m.kind);
+     horizon_client::mobs::armor::prepare(m, catalog);
+     let mut live = std::mem::take(&mut m.extra.live);
+     let seed = || {

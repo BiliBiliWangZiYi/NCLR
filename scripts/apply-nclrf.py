@@ -197,3 +197,21 @@ apply(root / "patches/0050-nclr-mod-screen-keyboard.patch")
 # The home indicator is a system control that cannot be removed; ask it to
 # auto-hide in the game, while keeping the game's edge swipes deferred.
 apply(root / "patches/0051-nclr-home-indicator-auto-hide.patch")
+
+# Twilight Forest engine support from NclRf main (0029-0035 there), applied
+# after the NCLR touch/input stack so the handheld magic map, custom entity
+# attributes/equipment/hitboxes, advancement predicates and worldgen aliases
+# stay available to content mods on iOS.
+apply(root / "patches/0052-nclr-twilight-trophy-render.patch")
+apply(root / "patches/0053-nclr-mod-entity-attribute-rows.patch")
+apply(root / "patches/0054-nclr-mod-entity-equipment.patch")
+apply(root / "patches/0055-nclr-mod-entity-hitbox.patch")
+apply(root / "patches/0056-nclr-advancement-predicate-sets.patch")
+apply(root / "patches/0057-nclr-density-argument-aliases.patch")
+apply(root / "patches/0058-nclr-twilight-magic-map.patch")
+
+# The Twilight Forest mod source is distributed separately from the launcher
+# checkout. When it is present beside the prepared engine, include the portal
+# linking and biome climate fixes; vanilla/launcher-only trees skip this patch.
+if (h / "mods/twilightforest/src/lib.rs").is_file():
+    apply(root / "patches/0059-nclr-twilight-mod-fixes.patch")

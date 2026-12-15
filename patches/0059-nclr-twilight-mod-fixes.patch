@@ -1,0 +1,345 @@
+diff --git a/mods/twilightforest/src/lib.rs b/mods/twilightforest/src/lib.rs
+--- a/mods/twilightforest/src/lib.rs
++++ b/mods/twilightforest/src/lib.rs
+@@ -84,6 +84,10 @@
+ const OPEN_DELAY: u32 = 10;
+ /// player UUID -> the game time until which portals ignore them.
+ static PORTAL_COOLDOWN_UNTIL: OnceLock<Mutex<HashMap<u128, i64>>> = OnceLock::new();
++/// player UUID -> (source dimension, source 2x2 corner, optional linked target corner).
++static PORTAL_TRIPS: OnceLock<Mutex<HashMap<u128, (String, [i32; 3], Option<[i32; 3]>)>>> = OnceLock::new();
++/// (player UUID, dimension, 2x2 corner) -> matching portal corner in the other dimension.
++static PORTAL_LINKS: OnceLock<Mutex<HashMap<(u128, String, [i32; 3]), [i32; 3]>>> = OnceLock::new();
+ 
+ fn item_tasks() -> &'static Mutex<HashMap<u64, (EntityRef, u32)>> {
+     ITEM_TASKS.get_or_init(|| Mutex::new(HashMap::new()))
+@@ -96,6 +100,12 @@
+ }
+ fn cooldowns() -> &'static Mutex<HashMap<u128, i64>> {
+     PORTAL_COOLDOWN_UNTIL.get_or_init(|| Mutex::new(HashMap::new()))
++}
++fn portal_trips() -> &'static Mutex<HashMap<u128, (String, [i32; 3], Option<[i32; 3]>)>> {
++    PORTAL_TRIPS.get_or_init(|| Mutex::new(HashMap::new()))
++}
++fn portal_links() -> &'static Mutex<HashMap<(u128, String, [i32; 3]), [i32; 3]>> {
++    PORTAL_LINKS.get_or_init(|| Mutex::new(HashMap::new()))
+ }
+ 
+ /// Arrows fired from the Ice Bow and the Ender Bow, by entity id, until their
+@@ -1610,17 +1620,27 @@
+ ];
+ 
+ fn biome_points() -> Vec<BiomePoint> {
++    // The engine's Points source resolves each position to the nearest climate
++    // point. Using the wide [min, max] boxes directly made many entries tie at
++    // distance zero and collapse generation to a few forest biomes. Each biome
++    // is therefore represented by the centre of its original climate box, which
++    // gives every biome a distinct region while preserving their relative heat,
++    // humidity, continentality, erosion, depth and weirdness positions.
++    let mid = |(lo, hi): (f32, f32)| {
++        let value = (lo + hi) * 0.5;
++        (value, value)
++    };
+     BIOME_POINTS
+         .iter()
+         .map(
+             |(biome, temperature, humidity, continentalness, erosion, depth, weirdness, offset)| BiomePoint {
+                 biome: format!("twilightforest:{biome}"),
+-                temperature: *temperature,
+-                humidity: *humidity,
+-                continentalness: *continentalness,
+-                erosion: *erosion,
+-                depth: *depth,
+-                weirdness: *weirdness,
++                temperature: mid(*temperature),
++                humidity: mid(*humidity),
++                continentalness: mid(*continentalness),
++                erosion: mid(*erosion),
++                depth: mid(*depth),
++                weirdness: mid(*weirdness),
+                 offset: *offset,
+             },
+         )
+@@ -1986,27 +2006,27 @@
+ /// Build the 2x2 landing pool and a small nature platform around `x`/`z` in the
+ /// level in place, then put the entity on it. The portal is flush with the
+ /// ground like the original's, not a vertical wall.
+-fn build_arrival(host: &mut dyn ServerHost, entity: EntityRef, x: i32, z: i32) {
++fn build_arrival(host: &mut dyn ServerHost, entity: EntityRef, x: i32, z: i32) -> Option<[i32; 3]> {
+     let Some(level) = entity.level(host) else {
+-        return;
++        return None;
+     };
+     let Some(portal) = portal_block_state(host) else {
+-        return;
++        return None;
+     };
+     let Some(air) = host.block_state_id(AIR) else {
+-        return;
++        return None;
+     };
+     let Some(dirt) = host.block_state_id("minecraft:dirt") else {
+-        return;
++        return None;
+     };
+     let Some(grass) = host.block_state_id("minecraft:grass_block[snowy=false]") else {
+-        return;
++        return None;
+     };
+     let Some(stone) = host.block_state_id("minecraft:stone") else {
+-        return;
++        return None;
+     };
+     let Some(level_height) = level.height(host).map(|(min, height)| (min, height)) else {
+-        return;
++        return None;
+     };
+     let (min_y, height) = level_height;
+     let mut ground = 100;
+@@ -2146,6 +2166,8 @@
+         [f64::from(x) + 0.5, f64::from(ground), f64::from(z) + 0.5],
+         None,
+     );
++    // portal_block_state() is placed at ground - 1; (x, z) is the square's min corner.
++    Some([x, ground - 1, z])
+ }
+ 
+ /// Where a portal in `from` sends the player: the Twilight Forest or the
+@@ -2197,6 +2219,28 @@
+         }
+     }
+     None
++}
++
++
++/// The minimum (x,y,z) corner of a flat 2x2 portal square containing `at`.
++/// The corner is stable regardless of which of the four blocks the player stands on.
++fn portal_anchor(level: LevelRef, host: &mut dyn ServerHost, at: [i32; 3]) -> [i32; 3] {
++    let mut min = at;
++    for dx in -1..=1 {
++        for dy in -1..=1 {
++            for dz in -1..=1 {
++                let pos = [at[0] + dx, at[1] + dy, at[2] + dz];
++                let is_portal = level
++                    .block_state(host, pos)
++                    .and_then(|state| host.block_state_string(state))
++                    .is_some_and(|name| is_portal_id(id_part(&name)));
++                if is_portal {
++                    min = [min[0].min(pos[0]), min[1].min(pos[1]), min[2].min(pos[2])];
++                }
++            }
++        }
++    }
++    min
+ }
+ 
+ /// The portal-looking block at a player's feet, as the block position.
+@@ -4594,24 +4638,45 @@
+             return;
+         }
+         // Still standing in a portal at the end of the delay?
+-        if portal_below(level, host, pos).is_none() {
++        let Some(portal_pos) = portal_below(level, host, pos) else {
+             return;
+-        }
++        };
++        let source_anchor = portal_anchor(level, host, portal_pos);
+         let Some(dim) = level.dimension().id(host) else {
+             return;
+         };
+         let from = dim.as_str();
+         let to = destination(from);
+-        let (x, z) = (pos[0].floor() as i32, pos[2].floor() as i32);
+-        let at = [f64::from(x) + 0.5, pos[1], f64::from(z) + 0.5];
++        // An established pair sends the player straight to the original gate's
++        // corner. First-time trips use the source corner in the destination.
++        let linked = portal_links()
++            .lock()
++            .unwrap_or_else(|e| e.into_inner())
++            .get(&(uuid, from.to_owned(), source_anchor))
++            .copied();
++        let target = linked.unwrap_or(source_anchor);
++        let at = [
++            f64::from(target[0]) + 0.5,
++            pos[1],
++            f64::from(target[2]) + 0.5,
++        ];
+         cooldowns()
+             .lock()
+             .unwrap_or_else(|e| e.into_inner())
+             .insert(uuid, now + PORTAL_COOLDOWN);
++        portal_trips()
++            .lock()
++            .unwrap_or_else(|e| e.into_inner())
++            .insert(uuid, (from.to_owned(), source_anchor, linked));
+         let _ = level.play_sound(host, TRAVEL, pos, SoundSource::Blocks, 1.0, 1.0);
+         let _ = level.play_sound(host, AMBIENT, pos, SoundSource::Blocks, 0.6, 1.0);
+         if entity.teleport_to_level(host, to, at, None) {
+             spawn_portal_particles(level, host, pos, 64);
++        } else {
++            portal_trips()
++                .lock()
++                .unwrap_or_else(|e| e.into_inner())
++                .remove(&uuid);
+         }
+     }
+ 
+@@ -4639,56 +4704,54 @@
+         {
+             let _ = host.grant_advancement_criterion(player, &root, "in_tf");
+         }
+-        // Only a trip our own portal started gets a landing pool: a command's
+-        // teleport must not leave a portal behind (and must not bounce the
+-        // player back through one). The trip's cooldown entry is the marker.
+-        if !cooldowns()
++        // Only a trip our own portal started gets a landing portal. The pending
++        // trip records the exact source corner and, on a return, the linked
++        // Overworld corner, so neither player drift nor nearby portals can move it.
++        let pending = portal_trips()
+             .lock()
+             .unwrap_or_else(|e| e.into_inner())
+-            .contains_key(&event.player)
+-        {
++            .remove(&event.player);
++        let Some((_, source_anchor, preferred)) = pending else {
+             return;
+-        }
++        };
++        let want = preferred.unwrap_or(source_anchor);
+         let Some(player) = host.player(event.player) else {
+             return;
+         };
+         let entity = player.entity();
+-        let Some(pos) = entity.position(host) else {
++        // Prefer the exact linked gate. If it no longer exists, rebuild it at its
++        // own corner so a round trip still ends at the same place.
++        let mut portal = entity.level(host).and_then(|level| {
++            find_portal(level, host, want[0], want[2], want[1], 48)
++                .map(|found| portal_anchor(level, host, found))
++        });
++        if portal.is_none() {
++            portal = build_arrival(host, entity, want[0], want[2]);
++        }
++        let Some(dest_anchor) = portal else {
+             return;
+         };
+-        let (x, z) = (pos[0].floor() as i32, pos[2].floor() as i32);
+-        let py = pos[1].floor() as i32;
+-        if let Some(level) = entity.level(host)
+-            && let Some(found) = find_portal(level, host, x, z, py, 48)
+-        {
+-            let _ = entity.teleport_to(
+-                host,
+-                [
+-                    f64::from(found[0]) + 2.5,
+-                    f64::from(found[1] + 1),
+-                    f64::from(found[2]) + 0.5,
+-                ],
+-                None,
++        if let Ok(mut links) = portal_links().lock() {
++            links.insert(
++                (event.player, event.from.to_owned(), source_anchor),
++                dest_anchor,
+             );
+-            return;
+-        }
+-        build_arrival(host, entity, x, z);
+-        // Land beside the arrival portal, not on it: the engine sends anyone
+-        // standing in a Twilight Forest portal back to the Overworld, so an
+-        // arrival on the block itself would bounce straight home.
+-        if let Some(level) = entity.level(host)
+-            && let Some(found) = find_portal(level, host, x, z, py, 8)
+-        {
+-            let _ = entity.teleport_to(
+-                host,
+-                [
+-                    f64::from(found[0]) + 2.5,
+-                    f64::from(found[1] + 1),
+-                    f64::from(found[2]) + 0.5,
+-                ],
+-                None,
++            links.insert(
++                (event.player, event.to.to_owned(), dest_anchor),
++                source_anchor,
+             );
+         }
++        // Stand on the rim just east of the 2x2 gate, clear of the portal
++        // trigger, instead of on the portal itself.
++        let _ = entity.teleport_to(
++            host,
++            [
++                f64::from(dest_anchor[0]) + 2.5,
++                f64::from(dest_anchor[1] + 1),
++                f64::from(dest_anchor[2]) + 0.5,
++            ],
++            None,
++        );
+     }
+ }
+ 
+diff --git a/mods/twilightforest/data/twilightforest/worldgen/noise_settings/twilight_noise_gen.json b/mods/twilightforest/data/twilightforest/worldgen/noise_settings/twilight_noise_gen.json
+--- a/mods/twilightforest/data/twilightforest/worldgen/noise_settings/twilight_noise_gen.json
++++ b/mods/twilightforest/data/twilightforest/worldgen/noise_settings/twilight_noise_gen.json
+@@ -17,12 +17,57 @@
+   "size_vertical": 2
+  },
+  "noise_router": {
+-  "temperature": 0.0,
+-  "vegetation": 0.0,
+-  "continents": 0.0,
+-  "erosion": 0.0,
+-  "depth": 0.0,
+-  "ridges": 0.0,
++  "temperature": {
++   "type": "minecraft:mul",
++   "left": {
++    "type": "minecraft:noise",
++    "noise": "minecraft:temperature",
++    "xz_scale": 1.0,
++    "y_scale": 0.0
++   },
++   "right": 1.6
++  },
++  "vegetation": {
++   "type": "minecraft:mul",
++   "left": {
++    "type": "minecraft:noise",
++    "noise": "minecraft:vegetation",
++    "xz_scale": 1.0,
++    "y_scale": 0.0
++   },
++   "right": 1.3
++  },
++  "continents": {
++   "type": "minecraft:mul",
++   "left": {
++    "type": "minecraft:noise",
++    "noise": "minecraft:continentalness",
++    "xz_scale": 1.0,
++    "y_scale": 0.0
++   },
++   "right": 1.5
++  },
++  "erosion": {
++   "type": "minecraft:mul",
++   "left": {
++    "type": "minecraft:noise",
++    "noise": "minecraft:erosion",
++    "xz_scale": 1.0,
++    "y_scale": 0.0
++   },
++   "right": 1.35
++  },
++  "depth": -0.4,
++  "ridges": {
++   "type": "minecraft:mul",
++   "left": {
++    "type": "minecraft:noise",
++    "noise": "minecraft:ridge",
++    "xz_scale": 1.0,
++    "y_scale": 0.0
++   },
++   "right": 1.35
++  },
+   "chunk_surface_level": "twilightforest:forested_terrain",
+   "final_density": "twilightforest:forested_terrain"
+  },
