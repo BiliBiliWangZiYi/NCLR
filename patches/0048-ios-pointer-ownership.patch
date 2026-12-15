@@ -1,5 +1,5 @@
-﻿diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
-index fbeddeb..21fbacb 100644
+diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
+index fbeddeb..b13e561 100644
 --- a/crates/horizon-client/src/game.rs
 +++ b/crates/horizon-client/src/game.rs
 @@ -4937,11 +4937,11 @@ impl Game<'_> {
@@ -17,16 +17,14 @@ index fbeddeb..21fbacb 100644
              && matches!(
                  self.screen,
                  Screen::Inventory | Screen::Creative | Screen::Paused | Screen::Chat
-@@ -4959,21 +4959,35 @@ impl Game<'_> {
+@@ -4959,21 +4959,32 @@ impl Game<'_> {
          self.ios_menu_pointer.set_centres(pair);
      }
  
-+    /// The touch virtual mouse follows its switch, whatever mouse is attached:
-+    /// a real mouse adds its own pointer on a phone (and the system's on a pad),
-+    /// it does not turn the virtual mouse off.
++    /// Only a mouse suspends the touch pointer. A keyboard alone leaves it usable.
 +    #[cfg(target_os = "ios")]
 +    fn ios_virtual_mouse_active(&self) -> bool {
-+        crate::entry::ios_virtual_mouse_mode()
++        crate::entry::ios_virtual_mouse_mode() && !crate::entry::ios_hardware_mouse()
 +    }
 +
      #[cfg(target_os = "ios")]
@@ -47,8 +45,7 @@ index fbeddeb..21fbacb 100644
              && self.focused
      }
  
-+    /// The L/R pair and the touch routing belong to the virtual mouse switch;
-+    /// a real mouse draws its pointer whatever that switch says.
++    /// The touch buttons and gestures always share the same owner.
 +    #[cfg(target_os = "ios")]
 +    fn ios_virtual_mouse_menu_active(&self) -> bool {
 +        self.ios_virtual_mouse_active() && self.ios_menu_pointer_enabled()
@@ -57,7 +54,7 @@ index fbeddeb..21fbacb 100644
      #[cfg(target_os = "ios")]
      fn apply_ios_menu_pointer(
          &mut self,
-@@ -5041,7 +5055,7 @@ impl Game<'_> {
+@@ -5041,7 +5052,7 @@ impl Game<'_> {
      #[cfg(target_os = "ios")]
      pub(super) fn tick_ios_menu_pointer(&mut self, event_loop: &dyn EventLoopCtl) {
          let context = self
@@ -66,7 +63,7 @@ index fbeddeb..21fbacb 100644
              .then_some((self.screen, self.title.is_some()));
          if self.ios_menu_pointer_context != context {
              self.reset_ios_menu_pointer(event_loop);
-@@ -5066,7 +5080,7 @@ impl Game<'_> {
+@@ -5066,7 +5077,7 @@ impl Game<'_> {
          offset: (f64, f64),
      ) -> bool {
          self.tick_ios_menu_pointer(event_loop);
@@ -75,17 +72,34 @@ index fbeddeb..21fbacb 100644
              return false;
          }
          let size = self
-@@ -10711,6 +10725,14 @@ impl Game<'_> {
+@@ -9412,7 +9423,14 @@ impl Game<'_> {
+         // that device, and switches the controls at once instead of at the next
+         // frame's guess.
+         #[cfg(target_os = "ios")]
+-        self.ios_input(event_loop, &event);
++        {
++            // A press can arrive before about_to_wait. Release virtual buttons
++            // first so their delayed release cannot cancel a physical drag.
++            if self.ios_menu_pointer_context.is_some() && crate::entry::ios_hardware_mouse() {
++                self.reset_ios_menu_pointer(event_loop);
++            }
++            self.ios_input(event_loop, &event);
++        }
+         let pressed = match &event {
+             WindowEvent::KeyboardInput { event, .. } => {
+                 event.state == ElementState::Pressed && !event.repeat
+@@ -10710,7 +10728,15 @@ impl Game<'_> {
+                             && self.pending_save.is_none()
                              && !self.gui_takes_touch()
                              && self.server_packs.prompt.is_none();
++                        if self.ios_hardware_mouse && !mouse && self.captured {
++                            self.capture(false);
++                        }
                          self.ios_hardware_mouse = mouse;
-+                        // The game draws a phone's pointer itself: the real
-+                        // GameController mouse's or the touch virtual mouse's.
-+                        // UIKit's indirect pointer is the system's and must not
-+                        // become a second source of mouse input.
++                        // Only iPad hardware uses UIKit for menu coordinates.
 +                        winit::platform::ios::set_indirect_pointer_ignored(
-+                            crate::entry::ios_hardware_pointer_own()
-+                                && (mouse || crate::entry::ios_virtual_mouse_mode()),
++                            (mouse && crate::entry::ios_hardware_pointer_own())
++                                || self.ios_virtual_mouse_active(),
 +                        );
                          crate::entry::set_ios_pointer_hidden(mouse_look);
                          // A screen that owns the fingers is also what tells the

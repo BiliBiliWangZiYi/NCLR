@@ -886,7 +886,6 @@ typedef NS_ENUM(NSInteger, NCLRMouseCursorStyle) {
     NCLRMouseCursorSystem,
     NCLRMouseCursorCustom,
 };
-static NCLRMouseCursorStyle NCLRMouseCursorStyleValue = NCLRMouseCursorDot;
 
 static NSArray<NSNumber *> *NCLRMouseCursorStyleOrder(void) {
     return @[@(NCLRMouseCursorSystem), @(NCLRMouseCursorDot), @(NCLRMouseCursorCustom)];
@@ -1664,6 +1663,12 @@ static void NCLRObserveGamepadCurrent(id target) {
 @property (nonatomic) UIEventButtonMask directMouseButtons;
 @end
 
+// Keep the preference intact across hot-plug. Use the same debounced device
+// as the engine, including during a brief Bluetooth rekey.
+static BOOL NCLRVirtualMouseActive(void) {
+    return NCLRVirtualMouseMode && NCLRHardwareInput.shared.mouse == nil;
+}
+
 @implementation NCLRHardwareInput
 + (instancetype)shared {
     static NCLRHardwareInput *input;
@@ -1866,10 +1871,6 @@ static void NCLRObserveGamepadCurrent(id target) {
     if (!self.running) return;
     NCLRRestoreVisibleKeyWindow();
     [self ensureTouchBridge];
-    // Another path to the pad: the device watchdog runs even when the pad's
-    // own timer is delayed by a long frame or a screen transition.
-    [NCLRVirtualMouse.shared attach];
-    [NCLRMenuWheel.shared refresh];
     GCKeyboard *keyboard = GCKeyboard.coalescedKeyboard;
     self.keyboardMissTicks = keyboard ? 0 : self.keyboardMissTicks + 1;
     // A Bluetooth device can briefly drop off GameController while it rekeys.
@@ -1888,6 +1889,8 @@ static void NCLRObserveGamepadCurrent(id target) {
     BOOL ownPointer = UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone;
     horizon_ios_set_hardware_input((hasKeyboard || hasMouse) ? 1 : 0, hasMouse ? 1 : 0,
                                    ownPointer ? 1 : 0);
+    [NCLRVirtualMouse.shared attach];
+    [NCLRMenuWheel.shared refresh];
     horizon_ios_set_keyboard_connected(hasKeyboard ? 1 : 0);
     // With no GCMouse, AssistiveTouch or an iPad trackpad is the pointer: its
     // UIKit contacts become the mouse. With one attached, GameController sends it.
@@ -2106,7 +2109,8 @@ static void NCLRObserveGamepadCurrent(id target) {
     // the system for a lock here fights that path, so only iPad keeps the
     // shell's pointer-lock protocol.
     BOOL isPhone = UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone;
-    BOOL desired = !isPhone && active && (NCLRMouseCursorStyleValue != NCLRMouseCursorSystem || mouseLook);
+    // iPad menus need absolute UIKit coordinates even with a custom cursor skin.
+    BOOL desired = !isPhone && mouseLook;
     UIPointerLockState *systemLock = active ? scene.pointerLockState : nil;
     BOOL held = !phone && systemLock.isLocked;
     BOOL requestChanged = windowChanged || desired != self.lockDesired;
@@ -2123,7 +2127,7 @@ static void NCLRObserveGamepadCurrent(id target) {
         self.cursorReady = NO;
     }
     BOOL gameCursor = focused && !self.imeActive &&
-        (NCLRVirtualMouseMode || (phone ? self.phoneMouseCaptured : held));
+        (NCLRVirtualMouseActive() || (phone ? self.phoneMouseCaptured : held));
     BOOL cursorChanged = gameCursor != self.virtualCursorVisible;
     self.virtualCursorVisible = gameCursor;
     if (!requestChanged && !heldChanged && !inputChanged && !cursorChanged) return;
@@ -2135,7 +2139,7 @@ static void NCLRObserveGamepadCurrent(id target) {
     if (requestChanged && !isPhone) [self requestPointerLock];
     NCLRLog(@"pointer: capture=%d request=%d locked=%d look=%d gameCursor=%d available=%d padEscape=%d virtual=%d",
             self.phoneMouseCaptured, desired, held, mouseLook, gameCursor,
-            systemLock != nil, self.padEscapeResponder.isFirstResponder, NCLRVirtualMouseMode);
+            systemLock != nil, self.padEscapeResponder.isFirstResponder, NCLRVirtualMouseActive());
 }
 
 - (void)requestPointerLock {
@@ -2802,10 +2806,6 @@ static void NCLRObserveGamepadCurrent(id target) {
     if (!self.running) return;
     NCLRRestoreVisibleKeyWindow();
     [self ensureTouchBridge];
-    // Another path to the pad: the device watchdog runs even when the pad's
-    // own timer is delayed by a long frame or a screen transition.
-    [NCLRVirtualMouse.shared attach];
-    [NCLRMenuWheel.shared refresh];
     GCKeyboard *keyboard = GCKeyboard.coalescedKeyboard;
     GCMouse *mouse = GCMouse.current;
     if (!mouse) {
@@ -2834,6 +2834,8 @@ static void NCLRObserveGamepadCurrent(id target) {
     BOOL ownPointer = UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone;
     horizon_ios_set_hardware_input((hasKeyboard || hasMouse) ? 1 : 0, hasMouse ? 1 : 0,
                                    ownPointer ? 1 : 0);
+    [NCLRVirtualMouse.shared attach];
+    [NCLRMenuWheel.shared refresh];
     // With no GCMouse, AssistiveTouch or an iPad trackpad is the pointer: its
     // UIKit contacts become the mouse. With one attached, GameController sends it.
     horizon_ios_set_indirect_pointer_as_mouse(hasMouse ? 0 : 1);
@@ -2923,12 +2925,13 @@ static void NCLRObserveGamepadCurrent(id target) {
     // Horizon PE: the phone's pointer is winit's GCMouse capture, not a UIKit
     // pointer lock; the shell only keeps the lock protocol for iPad.
     BOOL isPhone = UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone;
-    BOOL desired = !isPhone && active && (NCLRMouseCursorStyleValue != NCLRMouseCursorSystem || mouseLook);
+    // iPad menus need absolute UIKit coordinates even with a custom cursor skin.
+    BOOL desired = !isPhone && mouseLook;
     BOOL held = active && scene.pointerLockState.isLocked;
     BOOL windowChanged = gameWindow != self.gamePointerWindow;
     BOOL requestChanged = windowChanged || desired != self.lockDesired;
     BOOL gameCursor = focused && !self.imeActive &&
-        (NCLRVirtualMouseMode || held || (active && self.legacyMenuUsesRelativeMotion));
+        (NCLRVirtualMouseActive() || held || (active && self.legacyMenuUsesRelativeMotion));
     BOOL cursorChanged = gameCursor != self.virtualCursorVisible;
     self.virtualCursorVisible = gameCursor;
     if (!requestChanged && held == self.lockHeld && mouseLook == self.mouseLook
@@ -3225,7 +3228,7 @@ static void NCLRWriteModSwitch(NSString *identifier, BOOL enabled, BOOL remove) 
 }
 
 - (void)attach {
-    BOOL enabled = NCLRVirtualMouseMode && NCLRHardwareGameActive &&
+    BOOL enabled = NCLRVirtualMouseActive() && NCLRHardwareGameActive &&
         NCLRHardwareInput.shared.running &&
         UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
     horizon_ios_set_virtual_mouse_mode(enabled ? 1 : 0);
@@ -3264,7 +3267,7 @@ static void NCLRWriteModSwitch(NSString *identifier, BOOL enabled, BOOL remove) 
 }
 
 - (void)refresh {
-    if (NCLRVirtualMouseMode ||
+    if (NCLRVirtualMouseActive() ||
         UIApplication.sharedApplication.applicationState != UIApplicationStateActive) {
         // The engine virtual pointer owns these contacts.
         [self detach];
@@ -3302,7 +3305,7 @@ static void NCLRWriteModSwitch(NSString *identifier, BOOL enabled, BOOL remove) 
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer
        shouldReceiveTouch:(UITouch *)touch {
     (void)gestureRecognizer;
-    if (NCLRVirtualMouseMode) return NO;
+    if (NCLRVirtualMouseActive()) return NO;
     for (UIView *view = touch.view; view; view = view.superview) {
         if ([view isKindOfClass:UIControl.class] || [view isKindOfClass:UITextView.class]) return NO;
     }
@@ -3319,7 +3322,7 @@ static void NCLRWriteModSwitch(NSString *identifier, BOOL enabled, BOOL remove) 
 - (void)panned:(UIPanGestureRecognizer *)pan {
     // Only a screen that owns the fingers scrolls: in the world two fingers
     // are the game's own touch controls.
-    if (NCLRVirtualMouseMode || !horizon_ios_menu_open()) return;
+    if (NCLRVirtualMouseActive() || !horizon_ios_menu_open()) return;
     UIView *view = pan.view;
     if (!view) return;
     CGPoint translation = [pan translationInView:view];
@@ -3586,7 +3589,6 @@ static NSData *NCLRReadMouseCursorPNG(NSURL *url) {
     NCLRMouseInvertY = self.mouseInvertY;
     NCLRMouseSwapAxes = self.mouseSwapAxes;
     NCLRMouseSensitivity = self.mouseSensitivity;
-    NCLRMouseCursorStyleValue = self.mouseCursorStyle;
     NCLRVirtualMouseMode = self.virtualMouse;
 }
 
