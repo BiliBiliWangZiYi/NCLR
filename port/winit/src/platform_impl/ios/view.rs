@@ -747,17 +747,21 @@ impl WinitView {
         self.update_mice();
     }
 
+    pub(crate) fn device_idiom(&self) -> UIUserInterfaceIdiom {
+        UIDevice::currentDevice(MainThreadMarker::from(self)).userInterfaceIdiom()
+    }
+
     pub(crate) fn update_mice(&self) {
         if let Some(window) = self.window() {
-            // A phone has no pointer and no pointer lock; the mouse keeps its own
-            // pointer there (hardware_mouse.rs).
-            let phone = UIDevice::currentDevice(MainThreadMarker::from(self)).userInterfaceIdiom()
-                == UIUserInterfaceIdiom::Phone;
+            let own_pointer = matches!(
+                self.device_idiom(),
+                UIUserInterfaceIdiom::Phone | UIUserInterfaceIdiom::Pad
+            );
             let bounds = self.bounds();
             let scale = self.contentScaleFactor() as f64;
             self.ivars().mouse.update(
                 RootWindowId(window.id()),
-                phone,
+                own_pointer,
                 (
                     bounds.size.width as f64 * scale,
                     bounds.size.height as f64 * scale,

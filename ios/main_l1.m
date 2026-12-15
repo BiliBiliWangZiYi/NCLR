@@ -1886,7 +1886,8 @@ static BOOL NCLRVirtualMouseActive(void) {
     NCLRRefreshGamepad();
     BOOL hasKeyboard = self.keyboard != nil;
     BOOL hasMouse = self.mouse != nil;
-    BOOL ownPointer = UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone;
+    BOOL ownPointer = UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone ||
+        NCLRCurrentInputRoute() == NCLRInputRoutePad;
     horizon_ios_set_hardware_input((hasKeyboard || hasMouse) ? 1 : 0, hasMouse ? 1 : 0,
                                    ownPointer ? 1 : 0);
     [NCLRVirtualMouse.shared attach];
@@ -2109,8 +2110,10 @@ static BOOL NCLRVirtualMouseActive(void) {
     // the system for a lock here fights that path, so only iPad keeps the
     // shell's pointer-lock protocol.
     BOOL isPhone = UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone;
-    // iPad menus need absolute UIKit coordinates even with a custom cursor skin.
-    BOOL desired = !isPhone && mouseLook;
+    // Keep the system cursor hidden across game menus. Only winit's capture
+    // flag switches GCMouse between camera motion and the drawn menu cursor.
+    BOOL pad = NCLRCurrentInputRoute() == NCLRInputRoutePad;
+    BOOL desired = pad ? active : (!isPhone && mouseLook);
     UIPointerLockState *systemLock = active ? scene.pointerLockState : nil;
     BOOL held = !phone && systemLock.isLocked;
     BOOL requestChanged = windowChanged || desired != self.lockDesired;
@@ -2132,7 +2135,7 @@ static BOOL NCLRVirtualMouseActive(void) {
     self.virtualCursorVisible = gameCursor;
     if (!requestChanged && !heldChanged && !inputChanged && !cursorChanged) return;
     if (inputChanged || !phone) [self releaseAllButtons];
-    if (active && gameCursor && !mouseLook) {
+    if (!pad && active && gameCursor && !mouseLook) {
         [self publishMenuCursorInView:gameWindow.rootViewController.view];
     }
     horizon_ios_set_locked_mouse_cursor(gameCursor ? 1 : 0);
@@ -2159,6 +2162,8 @@ static BOOL NCLRVirtualMouseActive(void) {
 
 - (BOOL)usesHardwareButtons {
     if (!self.mouseInputActive) return NO;
+    // Poll for a release to retry a dropped system lock even in menus.
+    if (NCLRCurrentInputRoute() == NCLRInputRoutePad) return YES;
     return NCLRUsesPhoneMouseCapture() ? self.phoneMouseCaptured : (self.lockHeld || self.mouseLook);
 }
 
@@ -2625,6 +2630,8 @@ static BOOL NCLRVirtualMouseActive(void) {
     }
     [self refreshPointerLock];
     UIWindow *window = self.gamePointerWindow;
+    // Ignore UIKit coordinates even while a requested iPad lock is pending.
+    if (NCLRCurrentInputRoute() == NCLRInputRoutePad) return;
     if (!self.mouseInputActive || self.lockHeld || self.mouseLook || !window) return;
     UIView *view = window.rootViewController.view;
     if (!view) return;

@@ -22,7 +22,7 @@ use std::{
     sync::atomic::{AtomicBool, Ordering},
 };
 
-/// Horizon PE: a mouse is attached to a device that shows no pointer of its own (an iPhone), and
+/// Horizon PE: a mouse is attached to a phone or iPad, and
 /// is not captured: the app draws the pointer where `CursorMoved` says.
 static DRAWN_POINTER: AtomicBool = AtomicBool::new(false);
 
@@ -30,7 +30,7 @@ pub(crate) fn drawn_pointer() -> bool {
     DRAWN_POINTER.load(Ordering::Relaxed)
 }
 
-/// The game owns the pointer itself: a phone's GameController mouse whose
+/// The game owns the pointer itself: a GameController mouse whose
 /// pointer the game draws, or the touch virtual mouse. UIKit's indirect
 /// pointer is then the system's pointer or a trackpad, not our mouse, and its
 /// touches must not become a second set of mouse events.
@@ -54,7 +54,7 @@ extern "C" {}
 pub(super) struct Mouse {
     captured: Rc<Cell<bool>>,
     mice: RefCell<Vec<Retained<AnyObject>>>,
-    /// Horizon PE: the device has no pointer of its own and no pointer lock (an iPhone). The
+    /// Horizon PE: the game draws the pointer on iPhone and iPad. The
     /// mouse's motion then moves a pointer kept here, `at` in the view's pixels, and its buttons
     /// are window events whether captured or not.
     own_pointer: Rc<Cell<bool>>,
@@ -79,7 +79,7 @@ fn send(window_id: WindowId, event: WindowEvent) {
 
 impl Mouse {
     /// Hover and indirect touches both publish absolute UIKit coordinates.
-    /// A phone mouse can start drawing before the client updates its flag.
+    /// A hardware mouse can start drawing before the client updates its flag.
     pub(super) fn accepts_uikit_pointer(&self) -> bool {
         !self.captured.get()
             && !drawn_pointer()
@@ -94,7 +94,7 @@ impl Mouse {
         }
     }
 
-    /// `own_pointer`: the device shows no pointer (a phone). `bounds`: the view's size in pixels.
+    /// `own_pointer`: use GCMouse for menu coordinates. `bounds`: the view's size in pixels.
     pub(super) fn update(
         &self,
         window: WindowId,
@@ -148,7 +148,7 @@ impl Mouse {
                 );
                 let moved = RcBlock::new(move |_: &AnyObject, dx: f32, dy: f32| {
                     device(DeviceEvent::MouseMotion { delta: (dx as f64, -dy as f64) });
-                    // Horizon PE: no pointer of the system to hover with, so this is the pointer.
+                    // Menu coordinates are independent of the UIKit pointer lock.
                     if own.get() && !captured.get() {
                         let (w, h) = bounds.get();
                         let s = scale.get().max(1.0);

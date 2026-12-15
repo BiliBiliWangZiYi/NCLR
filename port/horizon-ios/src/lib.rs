@@ -55,8 +55,8 @@ pub extern "C" fn horizon_ios_add_motion(x: f64, y: f64) {
 }
 
 /// Hardware keyboard/mouse presence, pushed by the UIKit shell's
-/// GameController observers. `own_pointer` says the device has no pointer of
-/// its own (a phone): a mouse's motion is then the drawn pointer.
+/// GameController observers. `own_pointer` selects the game's drawn
+/// menu cursor driven by GCMouse on iPhone and iPad.
 #[unsafe(no_mangle)]
 pub extern "C" fn horizon_ios_set_hardware_input(attached: i32, mouse: i32, own_pointer: i32) {
     #[cfg(target_os = "ios")]

@@ -344,7 +344,11 @@ impl Inner {
                 return Err(ExternalError::NotSupported(NotSupportedError::new()));
             }
         }
-        self.view_controller.set_pointer_locked(locked);
+        // On iPad the shell owns UIKit lock through menus, focus and IME
+        // changes. Releasing camera capture must not release that lock.
+        if self.view.device_idiom() != objc2_ui_kit::UIUserInterfaceIdiom::Pad {
+            self.view_controller.set_pointer_locked(locked);
+        }
         self.view.set_mouse_captured(locked);
         Ok(())
     }
