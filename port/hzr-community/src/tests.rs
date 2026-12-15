@@ -176,6 +176,28 @@ fn signature_and_artifact_mismatch_leave_the_previous_snapshot() {
 }
 
 #[test]
+fn registry_file_names_accept_unicode_but_not_paths() {
+    let bytes = package::test_archive(CONTENT);
+
+    let temp = tempfile::tempdir().unwrap();
+    let mut client = Client::open(settings(&temp)).unwrap();
+    let mut entry = project(CONTENT, &bytes);
+    entry["versions"][0]["file"]["name"] = json!("最终之剑_NCLR_MC26.3_v1.1.2.hmod");
+    client.accept(snapshot(1, vec![entry], vec![])).unwrap();
+
+    let temp = tempfile::tempdir().unwrap();
+    let mut client = Client::open(settings(&temp)).unwrap();
+    let mut entry = project(CONTENT, &bytes);
+    entry["versions"][0]["file"]["name"] = json!("../最终之剑.hmod");
+    assert!(
+        client
+            .accept(snapshot(1, vec![entry], vec![]))
+            .unwrap_err()
+            .contains("invalid metadata")
+    );
+}
+
+#[test]
 fn refresh_reuses_a_verified_snapshot_only_for_the_same_signed_root() {
     let temp = tempfile::tempdir().unwrap();
     let bytes = package::test_archive(CONTENT);

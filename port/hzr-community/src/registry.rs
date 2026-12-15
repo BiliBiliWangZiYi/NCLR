@@ -598,10 +598,10 @@ pub fn internal_id(value: &str) -> bool {
 fn safe_file_name(value: &str) -> bool {
     value.strip_suffix(".hmod").is_some_and(|stem| {
         (1..=240).contains(&stem.len())
-            && stem.as_bytes()[0].is_ascii_alphanumeric()
+            && stem.chars().next().is_some_and(|c| c.is_alphanumeric())
             && stem
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.' | b'+'))
+                .chars()
+                .all(|c| c.is_alphanumeric() || matches!(c, '_' | '-' | '.' | '+'))
     })
 }
 
