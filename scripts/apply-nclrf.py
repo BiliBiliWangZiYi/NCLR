@@ -44,7 +44,7 @@ a='                if built != mod_points::POINT_LAYOUT {'
 assert a in t
 t=t.replace(a,'                let points_mismatch = built != mod_points::POINT_LAYOUT;\n                layout_mismatch |= points_mismatch;\n                if points_mismatch {',1)
 t=t.replace('                    if abi_compatible {','                    if abi_compatible || allow_mismatch {',1)
-p.write_text(t)
+p.write_bytes(t.encode())
 
 # Keep UI/profile and renderer sensitivity ranges aligned after all vendor patches.
 sensitivity_patch = root / "patches/ios-touch-sensitivity-range.patch"
@@ -68,7 +68,7 @@ for section in re.split(r'(?m)(?=^--- a/)', sensitivity_patch.read_text()):
                 source = source.replace(old, new, 1)
             elif new not in source:
                 raise RuntimeError(f"missing sensitivity replacement: {relative}")
-    destination.write_text(source)
+    destination.write_bytes(source.encode())
 
 # Preserve the frozen ABI1 numeric protocol through an explicit per-layout bridge.
 apply(root / "patches/0022-legacy-wire-abi1.patch")
