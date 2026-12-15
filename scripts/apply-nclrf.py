@@ -187,3 +187,9 @@ apply(root / "patches/0048-ios-pointer-ownership.patch")
 # keypad adds must reach the mods' key mappings, key hooks and mouse button
 # hooks as a window key or mouse button does, not only the vanilla key path.
 apply(root / "patches/0049-nclr-touch-key-mods.patch")
+
+# A screen can keep its text fields itself, so the engine cannot see their
+# focus. The keyboard button now toggles the system keyboard for an open
+# screen instead of falling back to chat and replacing the screen; only the
+# bare world opens chat.
+apply(root / "patches/0050-nclr-mod-screen-keyboard.patch")

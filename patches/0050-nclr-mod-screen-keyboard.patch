@@ -1,0 +1,146 @@
+diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
+index b13e561..619296a 100644
+--- a/crates/horizon-client/src/game.rs
++++ b/crates/horizon-client/src/game.rs
+@@ -1128,6 +1128,10 @@ struct Game<'a> {
+     ime_allowed: bool,
+     /// The keyboard button hid the keyboard without leaving the text field.
+     ime_hidden: bool,
++    /// The keyboard button opened the keyboard for an open GUI whose text
++    /// fields the engine cannot see; focusing a field or leaving every GUI
++    /// ends the request.
++    ime_manual: bool,
+     /// A text field was focused at the previous IME check.
+     ime_focus_was_active: bool,
+     /// The candidate window's area last given to the window, in pixels.
+@@ -11203,6 +11207,7 @@ impl<'a> Game<'a> {
+             focus_after_run: None,
+             ime_allowed: false,
+             ime_hidden: false,
++            ime_manual: false,
+             ime_focus_was_active: false,
+             ime_area: None,
+             focus_lost: None,
+diff --git a/crates/horizon-client/src/game/interface/focused_text_field.rs b/crates/horizon-client/src/game/interface/focused_text_field.rs
+index 4ba3fa3..1db5c31 100644
+--- a/crates/horizon-client/src/game/interface/focused_text_field.rs
++++ b/crates/horizon-client/src/game/interface/focused_text_field.rs
+@@ -142,6 +142,39 @@ mod tests {
+     use std::sync::{Arc, Mutex};
+     use winit::keyboard::KeyCode;
+ 
++    /// The keyboard button never replaces a mod's own screen with chat: it
++    /// opens the keyboard for the screen until it is closed.
++    #[test]
++    #[ignore = "daily"]
++    fn the_keyboard_button_keeps_a_mod_screen_open() {
++        with_client_game(|game| {
++            game.title = None;
++            game.screen = Screen::Mod;
++            game.ime_allowed = false;
++            game.ime_hidden = false;
++            game.ime_manual = false;
++
++            game.toggle_keyboard_input();
++            assert_eq!(game.screen, Screen::Mod);
++            assert!(game.ime_allowed);
++            assert!(game.ime_manual);
++            // The per-frame check keeps the request while the mod screen is
++            // open, and drops it when the bare world replaces it.
++            game.sync_ime();
++            assert!(game.ime_manual);
++
++            game.toggle_keyboard_input();
++            assert_eq!(game.screen, Screen::Mod);
++            assert!(!game.ime_allowed);
++            assert!(!game.ime_manual);
++
++            game.toggle_keyboard_input();
++            game.screen = Screen::Playing;
++            game.sync_ime();
++            assert!(!game.ime_manual);
++        });
++    }
++
+     /// Writes down each character and the box it saw, and edits the box on a few of them.
+     struct Editor(Arc<Mutex<Vec<String>>>);
+     #[mod_api::__subscriptions]
+diff --git a/crates/horizon-client/src/game/interface/ime.rs b/crates/horizon-client/src/game/interface/ime.rs
+index 677fc74..27f1bd6 100644
+--- a/crates/horizon-client/src/game/interface/ime.rs
++++ b/crates/horizon-client/src/game/interface/ime.rs
+@@ -44,7 +44,8 @@ impl Game<'_> {
+         }
+     }
+ 
+-    /// Allow the input method only while a text box has focus.
++    /// Allow the input method while a text box has focus, or while the
++    /// keyboard button asked for it on an open screen without one.
+     pub(super) fn sync_ime(&mut self) {
+         let focused = self.text_field_focused();
+         if focused && !self.ime_focus_was_active {
+@@ -56,7 +57,10 @@ impl Game<'_> {
+         if !focused {
+             self.ime_hidden = false;
+         }
+-        let want = focused && !self.ime_hidden;
++        if focused || !self.gui_takes_touch() {
++            self.ime_manual = false;
++        }
++        let want = (focused && !self.ime_hidden) || self.ime_manual;
+         if want != self.ime_allowed
+             && let Some(window) = &self.window
+         {
+diff --git a/crates/horizon-client/src/game/interface/pointer_capture.rs b/crates/horizon-client/src/game/interface/pointer_capture.rs
+index be96c35..1da3d43 100644
+--- a/crates/horizon-client/src/game/interface/pointer_capture.rs
++++ b/crates/horizon-client/src/game/interface/pointer_capture.rs
+@@ -515,8 +515,10 @@ impl Game<'_> {
+         }
+     }
+ 
+-    /// The dedicated keyboard control: with a focused text field it toggles
+-    /// the system keyboard; with none it opens chat and asks for the keyboard.
++    /// The dedicated keyboard control: with a focused text field it toggles the
++    /// system keyboard; with a screen open it toggles the keyboard for that
++    /// screen without trying to replace it; in the bare world it opens chat and
++    /// asks for the keyboard.
+     pub(crate) fn toggle_keyboard_input(&mut self) {
+         if self.text_field_focused() {
+             let show = !self.ime_allowed;
+@@ -531,6 +533,23 @@ impl Game<'_> {
+             }
+             return;
+         }
++        if self.gui_takes_touch() {
++            // A screen or overlay can keep its text fields itself (a mod's own
++            // screen does), so the engine may not see their focus. The keyboard
++            // button opens the keyboard for it instead of replacing it with chat.
++            let show = !self.ime_allowed;
++            self.ime_hidden = false;
++            self.ime_manual = show;
++            if let Some(window) = &self.window {
++                window.set_ime_allowed(show);
++            }
++            self.ime_allowed = show;
++            self.ime_area = None;
++            if !show {
++                horizon_client::preedit::reset();
++            }
++            return;
++        }
+         self.open_chat_method("");
+         self.ime_focus_was_active = true;
+         self.ime_hidden = false;
+diff --git a/crates/horizon-client/src/game/runtime/window_handler.rs b/crates/horizon-client/src/game/runtime/window_handler.rs
+index 1ac24d6..2e9dc1b 100644
+--- a/crates/horizon-client/src/game/runtime/window_handler.rs
++++ b/crates/horizon-client/src/game/runtime/window_handler.rs
+@@ -503,6 +503,7 @@ impl ApplicationHandler for Game<'_> {
+         self.window = Some(window);
+         self.ime_allowed = false;
+         self.ime_hidden = false;
++        self.ime_manual = false;
+         self.ime_focus_was_active = false;
+         self.ime_area = None;
+         self.apply_settings();
