@@ -1,0 +1,88 @@
+diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
+index 2694d81..4b6eea9 100644
+--- a/abi/nclr-wire-contract.json
++++ b/abi/nclr-wire-contract.json
+@@ -57,7 +57,7 @@
+     "crates/horizon-mod-api-gen/src/surface/wire_forms.rs": "c657e56ec23889c4d1ecdcfd4aa2dbcf7a3319d140cca2b4482787056c062ae6",
+     "crates/horizon-mod-api-gen/src/wire/append.rs": "699b60fbf2231b7a182f0ee27b6a17ac7a1854d07403e321ef5aad1c0423d2d0",
+     "crates/horizon-mod-api-gen/src/wire/borrowed.rs": "886d570ad909aad2e890d4d52c82147e63919aeda2a0e142ac7b29bc0578fcca",
+-    "crates/horizon-mod-api-gen/src/wire/calls.rs": "48cd6f2e58aa8df85616015c81422047dacf61407fd33250ff79675ea798a194",
++    "crates/horizon-mod-api-gen/src/wire/calls.rs": "86dcaf7d02ef7e5e287f79a656ed3a3e0643526e09db24f03e677a74df0fdbbe",
+     "crates/horizon-mod-api-gen/src/wire/host.rs": "6cd32ac10dcf5158efc9eec3fde3ffb71f20513b9dde9215f2f54964ccfcc341",
+     "crates/horizon-mod-api-gen/src/wire/mod.rs": "48f2700146ab0aca506744e37562a4193d0c6a6c68a50ad8e19d109106d3ebac",
+     "crates/horizon-mod-api-gen/src/wire/owner_thread.rs": "40e464978d7e73ba353aa7c5ac83b2ddc1e94fe3ace743c9e376efaaf29a0bb2",
+@@ -1201,7 +1201,7 @@
+     "crates/horizon-mod-vocab/src/host/network.rs": "9b9b2060be7b8c501fd8297fbd703fe4e573a82836f8a78d9332d2d19a75b46c",
+     "crates/horizon-mod-vocab/src/host/payload_tokens.rs": "f946ba346c929584768b207b181860168b425ab13e0ec19928f3e77832340d5e",
+     "crates/horizon-mod-vocab/src/host/payloads.rs": "4b3179c806d91fb7f5026c55b9113dcb091b85ceb2af0c54299b6697f04d2305",
+-    "crates/horizon-mod-vocab/src/host/players.rs": "d8a01ee086e92281b207e77f5dde6ebd36f0f5c56036346dafc3354add2111ff",
++    "crates/horizon-mod-vocab/src/host/players.rs": "a187b1fd97f7d60cce759fb7945c13475d58c7ef9bd4368ebc1024c189a6779d",
+     "crates/horizon-mod-vocab/src/host/projectiles.rs": "b41cbee14df9e24e5f04ecd4cee65e30ea6457078f2493d4200b5357b414d8a7",
+     "crates/horizon-mod-vocab/src/host/raids.rs": "90740fb77da2601b13bd0ad1d6ced2e0e06fa95333b69340a00b07c323a4ecf2",
+     "crates/horizon-mod-vocab/src/host/recipe_properties.rs": "e4489fa0c9176767ef2ee2be97831f3a06d80e9e0b5e1056be2cb3faf7802f3f",
+@@ -1424,7 +1424,7 @@
+     "crates/horizon-mod-vocab/src/host/media.rs": "64d7c6a0b07f0d6f85d3c0a353926d9d884ce18773815a034f84e10096292c64",
+     "crates/horizon-mod-vocab/src/exports/media.rs": "2c923bc8a415359672e548a12d600ca797d0b3c2214e8a52a549c9b2a63a70ec"
+   },
+-  "generated_host_sha256": "efae50715e87b71e3d22da0b52b075c05ac333107630a4226cf05c54c51739c0",
++  "generated_host_sha256": "5cbfcf4ed3521bd49e3e3e6c7ffe3ea03fe3500faf55e879cc0906e292cfd53a",
+   "imports": [
+     {
+       "id": 0,
+@@ -8765,6 +8765,11 @@
+       "id": 1467,
+       "owner": "ClientHost",
+       "method": "media_local_minutes"
++    },
++    {
++      "id": 1468,
++      "owner": "ServerHost",
++      "method": "fake_player_shown"
+     }
+   ],
+   "exports": [
+diff --git a/crates/horizon-mod-api-gen/src/wire/calls.rs b/crates/horizon-mod-api-gen/src/wire/calls.rs
+index 3973855..3c76fdf 100644
+--- a/crates/horizon-mod-api-gen/src/wire/calls.rs
++++ b/crates/horizon-mod-api-gen/src/wire/calls.rs
+@@ -134,14 +134,35 @@ pub(super) fn held_methods(methods: &[Method]) -> Vec<&Method> {
+     methods.iter().filter(|m| super::held(m.owner)).collect()
+ }
+ 
+-// Append media after BOTH original host calls and held-object calls.
+-// The guest proxies and host dispatch must enumerate this exact same list.
++// Append media after BOTH original host calls and held-object calls. New host
++// calls outside that set are appended after media so their ids do not move any
++// existing entry. The guest proxies and host dispatch must enumerate this exact
++// same list.
+ pub(super) fn numbered_imports(methods: &[Method]) -> Vec<(&Method, bool)> {
+     let mut calls: Vec<_> = imports(methods).into_iter().map(|m| (m, false))
+         .chain(held_methods(methods).into_iter().map(|m| (m, true))).collect();
+-    calls.sort_by_key(|(m, _)| m.owner == "ClientHost" && matches!(m.name.as_str(),
+-        "audio_open" | "audio_poll" | "audio_seek" | "audio_analyze" |
+-        "audio_pause" | "audio_volume" | "audio_stop" | "media_nonce" | "media_local_minutes"));
++    calls.sort_by_key(|(m, _)| {
++        if m.owner == "ClientHost"
++            && matches!(
++                m.name.as_str(),
++                "audio_open"
++                    | "audio_poll"
++                    | "audio_seek"
++                    | "audio_analyze"
++                    | "audio_pause"
++                    | "audio_volume"
++                    | "audio_stop"
++                    | "media_nonce"
++                    | "media_local_minutes"
++            )
++        {
++            1
++        } else if m.owner == "ServerHost" && m.name == "fake_player_shown" {
++            2
++        } else {
++            0
++        }
++    });
+     calls
+ }
+ 

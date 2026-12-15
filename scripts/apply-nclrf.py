@@ -226,3 +226,7 @@ apply(root / "patches/0060-nclr-touchpad-mods.patch")
 # modifier words (and the Shift transitions) so a stuck modifier is traceable,
 # and clear the touchpad's own modifier word when input is torn down.
 apply(root / "patches/0061-nclr-ios-modifier-release.patch")
+
+# The fake-player body host call is appended after the existing imports and
+# its wire contract hashes are refrozen, so the new id cannot move an old call.
+apply(root / "patches/0062-nclr-fake-player-wire.patch")
