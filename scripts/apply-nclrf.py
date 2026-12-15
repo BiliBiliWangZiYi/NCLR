@@ -220,3 +220,9 @@ if (h / "mods/twilightforest/src/lib.rs").is_file():
 # and mouse buttons must reach the mods' key mappings and input hooks as a
 # window key or mouse button does, not only the vanilla input path.
 apply(root / "patches/0060-nclr-touchpad-mods.patch")
+
+# UIKit's key-up event still names the modifier key it released; the iOS winit
+# port now publishes the modifiers of the keys actually down. Log every click's
+# modifier words (and the Shift transitions) so a stuck modifier is traceable,
+# and clear the touchpad's own modifier word when input is torn down.
+apply(root / "patches/0061-nclr-ios-modifier-release.patch")

@@ -1,5 +1,35 @@
-﻿//! UIKit UIKeyboardHIDUsage values are USB HID keyboard usages, independent of keyboard layout.
-use crate::keyboard::{Key, KeyCode, KeyLocation, NamedKey, NativeKey, NativeKeyCode, PhysicalKey};
+//! UIKit UIKeyboardHIDUsage values are USB HID keyboard usages, independent of keyboard layout.
+use crate::keyboard::{
+    Key, KeyCode, KeyLocation, ModifiersState, NamedKey, NativeKey, NativeKeyCode, PhysicalKey,
+};
+
+/// The modifiers a set of currently held keys represents. UIKit's per-key
+/// `modifierFlags` still name a modifier on the key-up that releases it (and
+/// can name Shift for auto-capitalization without a Shift press), so the live
+/// word comes from the keys that are actually down.
+pub(super) fn held_modifiers(keys: impl IntoIterator<Item = PhysicalKey>) -> ModifiersState {
+    let mut modifiers = ModifiersState::empty();
+    for key in keys {
+        if let PhysicalKey::Code(code) = key {
+            match code {
+                KeyCode::ShiftLeft | KeyCode::ShiftRight => {
+                    modifiers.set(ModifiersState::SHIFT, true);
+                }
+                KeyCode::ControlLeft | KeyCode::ControlRight => {
+                    modifiers.set(ModifiersState::CONTROL, true);
+                }
+                KeyCode::AltLeft | KeyCode::AltRight => {
+                    modifiers.set(ModifiersState::ALT, true);
+                }
+                KeyCode::SuperLeft | KeyCode::SuperRight => {
+                    modifiers.set(ModifiersState::SUPER, true);
+                }
+                _ => {}
+            }
+        }
+    }
+    modifiers
+}
 
 /// UIKit may spell navigation keys as `UIKeyInputUpArrow` instead of a
 /// control character. Named keys carry actions, never character input.
@@ -359,5 +389,25 @@ mod tests {
         assert_eq!(location(physical_key(229)), KeyLocation::Right);
         assert_eq!(location(physical_key(88)), KeyLocation::Numpad);
         assert!(matches!(physical_key(999), PhysicalKey::Unidentified(_)));
+    }
+
+    #[test]
+    fn held_modifiers_drop_a_released_modifier() {
+        let shift = PhysicalKey::Code(KeyCode::ShiftLeft);
+        let letter = PhysicalKey::Code(KeyCode::KeyA);
+        let mut held = vec![shift, letter];
+        assert_eq!(held_modifiers(held.iter().copied()), ModifiersState::SHIFT);
+
+        // iOS leaves Shift in the key-up event's modifierFlags. Once the key is
+        // no longer down, the published word must no longer contain Shift.
+        held.retain(|key| *key != shift);
+        assert_eq!(held_modifiers(held.iter().copied()), ModifiersState::empty());
+
+        held.push(PhysicalKey::Code(KeyCode::ShiftRight));
+        held.push(PhysicalKey::Code(KeyCode::ControlLeft));
+        assert_eq!(
+            held_modifiers(held.into_iter()),
+            ModifiersState::SHIFT | ModifiersState::CONTROL
+        );
     }
 }

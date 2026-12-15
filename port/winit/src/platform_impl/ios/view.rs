@@ -821,12 +821,41 @@ impl WinitView {
             handled = true;
             let usage = unsafe { key.keyCode() }.0 as usize;
             let physical_key = super::hardware_keyboard::physical_key(usage);
-            let flags = unsafe { key.modifierFlags() }.0;
-            let mut modifiers = ModifiersState::empty();
-            modifiers.set(ModifiersState::SHIFT, flags & (1 << 17) != 0);
-            modifiers.set(ModifiersState::CONTROL, flags & (1 << 18) != 0);
-            modifiers.set(ModifiersState::ALT, flags & (1 << 19) != 0);
-            modifiers.set(ModifiersState::SUPER, flags & (1 << 20) != 0);
+            let text = unsafe { key.characters() }.to_string();
+            let logical_key = super::hardware_keyboard::logical_key(physical_key, &text);
+            let event_text = if state == ElementState::Pressed {
+                super::hardware_keyboard::key_text(&logical_key, &text)
+            } else {
+                None
+            };
+            let repeat = state == ElementState::Pressed
+                && self.ivars().held_keys.borrow().contains_key(&usage);
+            let event = KeyEvent {
+                physical_key,
+                logical_key,
+                text: event_text,
+                location: super::hardware_keyboard::location(physical_key),
+                state,
+                repeat,
+                platform_specific: KeyEventExtra {},
+            };
+            // UIKit's key-up event still carries the released modifier in
+            // `modifierFlags`; auto-capitalization can also report Shift
+            // without a Shift press. Apply the key to the held set first and
+            // publish only the modifiers of the keys that remain down, so a
+            // Shift release (or a batch of simultaneous releases) cannot leave
+            // Shift latched in every screen that reads the modifier word.
+            let modifiers = {
+                let mut held = self.ivars().held_keys.borrow_mut();
+                if state == ElementState::Pressed {
+                    held.insert(usage, event.clone());
+                } else {
+                    held.remove(&usage);
+                }
+                super::hardware_keyboard::held_modifiers(
+                    held.values().map(|event| event.physical_key),
+                )
+            };
             if let Some(window) = self.window() {
                 app_state::handle_nonuser_event(
                     MainThreadMarker::from(self),
@@ -835,28 +864,6 @@ impl WinitView {
                         event: WindowEvent::ModifiersChanged(modifiers.into()),
                     }),
                 );
-            }
-            let text = unsafe { key.characters() }.to_string();
-            let logical_key = super::hardware_keyboard::logical_key(physical_key, &text);
-            let event_text = if state == ElementState::Pressed {
-                super::hardware_keyboard::key_text(&logical_key, &text)
-            } else {
-                None
-            };
-            let event = KeyEvent {
-                physical_key,
-                logical_key,
-                text: event_text,
-                location: super::hardware_keyboard::location(physical_key),
-                state,
-                repeat: state == ElementState::Pressed
-                    && self.ivars().held_keys.borrow().contains_key(&usage),
-                platform_specific: KeyEventExtra {},
-            };
-            if state == ElementState::Pressed {
-                self.ivars().held_keys.borrow_mut().insert(usage, event.clone());
-            } else {
-                self.ivars().held_keys.borrow_mut().remove(&usage);
             }
             self.emit_hardware_key(event);
         }

@@ -1,0 +1,119 @@
+﻿diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
+index 2531128..484ec0b 100644
+--- a/crates/horizon-client/src/game.rs
++++ b/crates/horizon-client/src/game.rs
+@@ -5130,6 +5130,8 @@ impl Game<'_> {
+         self.physical_keys.clear();
+         self.physical_buttons.clear();
+         self.modifiers = winit::keyboard::ModifiersState::empty();
++        self.touchpad_modifiers = winit::keyboard::ModifiersState::empty();
++        self.touchpad_modifier_keys.clear();
+         self.drag_button = None;
+         self.menu_mouse_touch = None;
+         self.menu_escape_touch = None;
+@@ -9458,6 +9460,8 @@ impl Game<'_> {
+             self.touchpad_debug_modifier = None;
+             self.touch.clear();
+             self.modifiers = winit::keyboard::ModifiersState::empty();
++            self.touchpad_modifiers = winit::keyboard::ModifiersState::empty();
++            self.touchpad_modifier_keys.clear();
+             self.physical_keys.clear();
+             self.physical_buttons.clear();
+             self.drag_button = None;
+diff --git a/crates/horizon-client/src/game/interface/inventory_input.rs b/crates/horizon-client/src/game/interface/inventory_input.rs
+index cbaaf5c..b878ffa 100644
+--- a/crates/horizon-client/src/game/interface/inventory_input.rs
++++ b/crates/horizon-client/src/game/interface/inventory_input.rs
+@@ -8,6 +8,17 @@ pub(super) fn drop_whole_stack(modifiers: winit::keyboard::ModifiersState) -> bo
+     modifiers.control_key()
+ }
+ 
++/// A Shift word only shifts a click while a Shift key is physically down too.
++/// UIKit reports the released key's flag on its key-up event, so the word can
++/// outlive the key; surviving that would turn plain clicks into QUICK_MOVE.
++fn hardware_shift_down(
++    modifiers: winit::keyboard::ModifiersState,
++    left: bool,
++    right: bool,
++) -> bool {
++    modifiers.shift_key() && (left || right)
++}
++
+ impl Game<'_> {
+     /// `CreativeModeInventoryScreen.keyPressed` on the search tab: a hotbar
+     /// key over a slot swaps before the search box sees it.
+@@ -149,6 +160,20 @@ impl Game<'_> {
+             shift,
+             false,
+         );
++        // A plain left click must be PICKUP. Record both modifier words and the
++        // keys backing them so a stuck Shift can be traced to its source.
++        log::info!(
++            "Horizon: inventory press right={right} slot={slot:?} outside={outside} \
++             shift={shift} input={input:?} modifiers={:?} touchpad_modifiers={:?} \
++             physical_shift={} touchpad_shift={} carried={}",
++            self.modifiers,
++            self.touchpad_modifiers,
++            self.physical_keys.contains(&KeyCode::ShiftLeft)
++                || self.physical_keys.contains(&KeyCode::ShiftRight),
++            self.touchpad_modifier_keys.contains(&KeyCode::ShiftLeft)
++                || self.touchpad_modifier_keys.contains(&KeyCode::ShiftRight),
++            self.carried.is_some(),
++        );
+         if outside {
+             // slotId -999: an empty hand throws nothing; a carried stack
+             // starts a drag whose release drops it.
+@@ -325,7 +350,11 @@ impl Game<'_> {
+     /// and a sneak the key no longer held: #4166's in-game report), so a
+     /// cached key set is not vanilla's answer.
+     pub(super) fn has_shift_down(&self) -> bool {
+-        self.input_modifiers().shift_key()
++        hardware_shift_down(
++            self.modifiers,
++            self.physical_keys.contains(&KeyCode::ShiftLeft),
++            self.physical_keys.contains(&KeyCode::ShiftRight),
++        ) || self.touchpad_modifiers.shift_key()
+     }
+     /// The same live word for Control (`InputWithModifiers.hasControlDown`).
+     pub(super) fn has_control_down(&self) -> bool {
+@@ -557,3 +586,19 @@ impl Game<'_> {
+         }
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::hardware_shift_down;
++    use winit::keyboard::ModifiersState;
++
++    #[test]
++    fn a_shift_word_without_a_held_key_does_not_shift_a_click() {
++        let mut word = ModifiersState::empty();
++        word.set(ModifiersState::SHIFT, true);
++        assert!(!hardware_shift_down(word, false, false));
++        assert!(hardware_shift_down(word, true, false));
++        assert!(hardware_shift_down(word, false, true));
++        assert!(!hardware_shift_down(ModifiersState::empty(), true, false));
++    }
++}
+diff --git a/crates/horizon-client/src/game/interface/play_input.rs b/crates/horizon-client/src/game/interface/play_input.rs
+index 799d59b..e0838aa 100644
+--- a/crates/horizon-client/src/game/interface/play_input.rs
++++ b/crates/horizon-client/src/game/interface/play_input.rs
+@@ -74,6 +74,16 @@ impl Game<'_> {
+     }
+ 
+     pub(super) fn update_modifiers(&mut self, state: winit::keyboard::ModifiersState) {
++        // A missing key-up used to leave Shift in the live word and turn every
++        // screen click into a Shift-click. Keep the transition visible in the
++        // engine log; the inventory press logs the words each click reads.
++        if self.modifiers.shift_key() || state.shift_key() {
++            log::info!(
++                "Horizon: Shift modifier {} -> {} (modifiers={state:?})",
++                self.modifiers.shift_key(),
++                state.shift_key(),
++            );
++        }
+         self.modifiers = state;
+         if let Some(title) = &mut self.title {
+             title.set_alt_down(state.alt_key());
