@@ -11261,6 +11261,28 @@ static UIWindow *NCLRIMEKeyWindow(void) {
 // The shell owns the text-input responder while the game wants the keyboard.
 // Winit's view only implements UIKeyInput, which cannot compose Chinese; a real
 // UITextView can, and its committed text goes to the game as WindowEvent::Ime.
+// Its shadow text only holds what was typed since this keyboard opened, while
+// the game field can hold older text; a Backspace must reach the game even
+// when the view itself has nothing left to delete.
+static void NCLRTextInputBackspace(void) {
+    horizon_ios_hardware_key(0x2A, 1, 0, 0);
+    horizon_ios_hardware_key(0x2A, 0, 0, 0);
+}
+
+@interface NCLRTextInputView : UITextView
+@end
+
+@implementation NCLRTextInputView
+- (void)deleteBackward {
+    BOOL composing = self.markedTextRange != nil;
+    NSUInteger before = self.text.length;
+    [super deleteBackward];
+    if (before == 0 && !composing && self.text.length == 0) {
+        NCLRTextInputBackspace();
+    }
+}
+@end
+
 @interface NCLRTextInput : NSObject <UITextViewDelegate>
 @property (nonatomic, strong) UITextView *textView;
 @property (nonatomic, copy) NSString *lastText;
@@ -11281,7 +11303,7 @@ static UIWindow *NCLRIMEKeyWindow(void) {
     UIWindow *window = NCLRIMEKeyWindow();
     if (!window) return;
     if (!self.textView) {
-        UITextView *view = [[UITextView alloc] initWithFrame:
+        UITextView *view = [[NCLRTextInputView alloc] initWithFrame:
             CGRectMake(0.0, window.bounds.size.height - 1.0, 1.0, 1.0)];
         view.backgroundColor = UIColor.clearColor;
         view.tintColor = UIColor.clearColor;
@@ -11357,8 +11379,7 @@ static UIWindow *NCLRIMEKeyWindow(void) {
 }
 
 - (void)backspace {
-    horizon_ios_hardware_key(0x2A, 1, 0, 0);
-    horizon_ios_hardware_key(0x2A, 0, 0, 0);
+    NCLRTextInputBackspace();
 }
 @end
 
