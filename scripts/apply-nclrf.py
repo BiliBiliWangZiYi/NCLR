@@ -193,3 +193,7 @@ apply(root / "patches/0049-nclr-touch-key-mods.patch")
 # screen instead of falling back to chat and replacing the screen; only the
 # bare world opens chat.
 apply(root / "patches/0050-nclr-mod-screen-keyboard.patch")
+
+# The home indicator is a system control that cannot be removed; ask it to
+# auto-hide in the game, while keeping the game's edge swipes deferred.
+apply(root / "patches/0051-nclr-home-indicator-auto-hide.patch")

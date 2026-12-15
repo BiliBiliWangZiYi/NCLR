@@ -5501,6 +5501,10 @@ static NSArray<NSDictionary *> *NCLRLauncherVersionRows(BOOL home) {
 @end
 
 @implementation NCLRPageController
+- (BOOL)prefersHomeIndicatorAutoHidden {
+    return YES;
+}
+
 - (void)hostPage:(NSString *)page values:(NSDictionary *)values
           action:(void (^)(NSString *, NSDictionary *))action {
     self.pageContent = [[NCLRLauncherPageContent alloc] initWithPage:page values:values
@@ -10771,6 +10775,10 @@ static CIContext *NCLRTransitionCIContext(void) {
 
 - (UIInterfaceOrientationMask)supportedInterfaceOrientations {
     return self.page == NCLRAccountPage ? UIInterfaceOrientationMaskAllButUpsideDown : UIInterfaceOrientationMaskLandscape;
+}
+
+- (BOOL)prefersHomeIndicatorAutoHidden {
+    return YES;
 }
 
 - (void)updateOrientationsAfterLeavingAccount:(BOOL)leaving {

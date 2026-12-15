@@ -1962,6 +1962,8 @@ final class NCLRDownloadCenterController: UIViewController {
         hosting.didMove(toParent: self)
     }
 
+    override var prefersHomeIndicatorAutoHidden: Bool { true }
+
     @objc(handleBackgroundSessionEvents:completionHandler:)
     class func handleBackgroundSessionEvents(_ identifier: String,
                                              completionHandler: @escaping () -> Void) {
