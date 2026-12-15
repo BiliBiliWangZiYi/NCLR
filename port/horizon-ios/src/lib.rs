@@ -287,6 +287,15 @@ pub extern "C" fn horizon_ios_text_key(usage: u16, pressed: i32) {
     let _ = (usage, pressed);
 }
 
+/// UIKit knows when the last finger or pencil has left the display.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_set_touches_idle(idle: i32) {
+    #[cfg(target_os = "ios")]
+    horizon_client::entry::set_ios_touches_idle(idle != 0);
+    #[cfg(not(target_os = "ios"))]
+    let _ = idle;
+}
+
 /// Reset the iOS gamepad input when the native profile changes or stops.
 #[unsafe(no_mangle)]
 pub extern "C" fn horizon_ios_gamepad_device(family: i32) {

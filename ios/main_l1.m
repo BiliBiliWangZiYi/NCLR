@@ -79,6 +79,7 @@ extern void horizon_ios_hardware_mouse_scroll(double dx, double dy);
 extern void horizon_ios_gamepad_state(uint32_t buttons, float left_x, float left_y,
                                       float right_x, float right_y, float left_trigger,
                                       float right_trigger);
+extern void horizon_ios_set_touches_idle(int idle);
 extern void horizon_ios_gamepad_device(int family);
 extern unsigned long long horizon_ios_take_rumble(void);
 extern void horizon_ios_set_touch_option(int option, double value);
@@ -1210,6 +1211,24 @@ typedef NS_ENUM(int, NCLRGamepadFamily) {
 
 static GCExtendedGamepad *NCLRGamepadProfile;
 static BOOL NCLRGamepadSuspended;
+// Track UIKit contacts independently of the game view. A window transition
+// can swallow touchesEnded, and a weak entry disappears if UIKit discards it.
+static NSHashTable<UITouch *> *NCLRGameContacts;
+
+static void NCLRObserveGameTouches(UIEvent *event) {
+    if (!NCLRHardwareGameActive || event.type != UIEventTypeTouches) return;
+    if (!NCLRGameContacts) NCLRGameContacts = [NSHashTable weakObjectsHashTable];
+    for (UITouch *touch in event.allTouches) {
+        if (touch.type != UITouchTypeDirect && touch.type != UITouchTypePencil) continue;
+        if (touch.phase == UITouchPhaseEnded || touch.phase == UITouchPhaseCancelled) {
+            [NCLRGameContacts removeObject:touch];
+        } else {
+            [NCLRGameContacts addObject:touch];
+        }
+    }
+    horizon_ios_set_touches_idle(NCLRGameContacts.anyObject == nil);
+}
+
 /// Bumped whenever the pad the game reads changes, or the pad goes away. A
 /// Core Haptics engine belongs to one controller, so an engine from an older
 /// generation is thrown away rather than played on a pad nobody holds.
@@ -1410,6 +1429,8 @@ static void NCLRDetachGamepad(void) {
 
 static void NCLRStopGamepad(void) {
     NCLRGamepadSuspended = YES;
+    [NCLRGameContacts removeAllObjects];
+    horizon_ios_set_touches_idle(0);
     NCLRDetachGamepad();
 }
 
@@ -1462,7 +1483,8 @@ static void NCLRRefreshGamepad(void) {
         return;
     }
     NCLRGamepadMissTicks = 0;
-    if (NCLRGamepadProfile != profile) {
+    BOOL changed = NCLRGamepadProfile != profile;
+    if (changed) {
         // A new pad, or the same one chosen again after a detach: its haptic
         // engine belongs to the old selection and cannot be reused.
         NCLRGamepadGeneration += 1;
@@ -1473,7 +1495,7 @@ static void NCLRRefreshGamepad(void) {
         NCLRLog(@"gamepad: %@ (%@), iOS remapping %@", controller.vendorName ?: @"Controller",
                 controller.productCategory, profile.hasRemappedElements ? @"on" : @"off");
     }
-    if (!profile.valueChangedHandler) {
+    if (changed || !profile.valueChangedHandler) {
         controller.handlerQueue = dispatch_get_main_queue();
         profile.valueChangedHandler = ^(GCExtendedGamepad *pad, GCControllerElement *element) {
             (void)element;
@@ -2011,6 +2033,10 @@ static BOOL NCLRVirtualMouseActive(void) {
     [self refreshPointerLock];
     [self reconcileButtons];
     if (NCLRGamepadProfile && NCLRHardwareGameActive) {
+        // Callbacks capture quick taps. Sample held controls as well in
+        // case the system dropped a callback while changing input devices.
+        horizon_ios_set_touches_idle(NCLRGameContacts.anyObject == nil);
+        NCLRSampleGamepad(NCLRGamepadProfile);
         [NCLRPadHaptics playPendingPulseForPad:NCLRGamepadProfile
                                     generation:NCLRGamepadGeneration];
     } else {
@@ -11213,6 +11239,7 @@ static void NCLRWarmUpNetwork(void) {
 
 @implementation NCLRApplication
 - (void)sendEvent:(UIEvent *)event {
+    NCLRObserveGameTouches(event);
     NCLRHardwareInput *input = NCLRHardwareInput.shared;
     BOOL legacyTouch = NCLRLegacyTouchDispatch();
     if (legacyTouch) {

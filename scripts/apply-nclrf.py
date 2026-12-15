@@ -230,3 +230,6 @@ apply(root / "patches/0061-nclr-ios-modifier-release.patch")
 # The fake-player body host call is appended after the existing imports and
 # its wire contract hashes are refrozen, so the new id cannot move an old call.
 apply(root / "patches/0062-nclr-fake-player-wire.patch")
+
+# A held control or missed UIKit touch end must not disable the whole controller.
+apply(root / "patches/0063-ios-controller-handoff.patch")

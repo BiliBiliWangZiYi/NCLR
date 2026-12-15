@@ -1,0 +1,172 @@
+diff --git a/crates/horizon-client-input/src/gamepad/ios.rs b/crates/horizon-client-input/src/gamepad/ios.rs
+--- a/crates/horizon-client-input/src/gamepad/ios.rs
++++ b/crates/horizon-client-input/src/gamepad/ios.rs
+@@ -83,29 +83,63 @@
+     }
+ }
+
+-/// A stick or button held across a handoff must return to rest before it can
+-/// start a new action. A finger always has priority while it is on the screen.
++/// Only the control held during a handoff needs to return to neutral.
++/// PadState uses bits 0..15 for digital buttons. Reserve four more here
++/// for the two stick pairs and the two independent analog triggers.
++const LEFT: u32 = 1 << 16;
++const RIGHT: u32 = 1 << 17;
++const LT: u32 = 1 << 18;
++const RT: u32 = 1 << 19;
++
+ #[derive(Default)]
+ pub struct Handoff {
+     pub generation: u64,
+-    held: bool,
+-    wait_for_neutral: bool,
++    held: u32,
++    blocked: u32,
+ }
+
+ impl Handoff {
+     pub fn yield_input(&mut self) {
+-        self.wait_for_neutral |= self.held;
++        self.blocked |= self.held;
+     }
+
+     pub fn filter(&mut self, sample: Sample, available: bool, settings: &PadSettings) -> PadState {
+-        let active = sample.state.active(settings);
+-        if self.generation != sample.generation {
++        let mut state = sample.state;
++        let mut held = state.buttons;
++        if super::length(state.left) > settings.move_deadzone {
++            held |= LEFT;
++        }
++        if super::length(state.right) > settings.look_deadzone {
++            held |= RIGHT;
++        }
++        if state.triggers[0] >= settings.trigger_threshold {
++            held |= LT;
++        }
++        if state.triggers[1] >= settings.trigger_threshold {
++            held |= RT;
++        }
++        self.held = held;
++        if self.generation != sample.generation || !available {
+             self.generation = sample.generation;
+-            self.wait_for_neutral = active;
+-        }
+-        self.held = active;
+-        self.wait_for_neutral = active && (self.wait_for_neutral || !available);
+-        if available && !self.wait_for_neutral { sample.state } else { PadState::default() }
++            self.blocked = held;
++        }
++        if !available {
++            return PadState::default();
++        }
++        self.blocked &= held;
++        state.buttons &= !self.blocked;
++        if self.blocked & LEFT != 0 {
++            state.left = [0.0; 2];
++        }
++        if self.blocked & RIGHT != 0 {
++            state.right = [0.0; 2];
++        }
++        for (i, bit) in [LT, RT].into_iter().enumerate() {
++            if self.blocked & bit != 0 {
++                state.triggers[i] = 0.0;
++            }
++        }
++        state
+     }
+ }
+
+@@ -198,4 +232,35 @@
+         input.update(hold);
+         assert_eq!(handoff.filter(input.take(), true, &settings), PadState::default());
+     }
+-}
++
++    #[test]
++    fn drift_does_not_swallow_other_controls() {
++        let settings = PadSettings::default();
++        let mut handoff = Handoff::default();
++        let mut input = Input::default();
++        input.set_device(Some(GlyphStyle::Xbox));
++        input.update(decode(0, [0.2, 0.0], [0.0; 2], [0.0; 2]));
++        assert_eq!(handoff.filter(input.take(), true, &settings), PadState::default());
++        input.update(decode(1, [0.2, 0.0], [0.6, 0.0], [0.0, 0.9]));
++        let expected = decode(1, [0.0; 2], [0.6, 0.0], [0.0, 0.9]);
++        assert_eq!(handoff.filter(input.take(), true, &settings), expected);
++    }
++
++    #[test]
++    fn held_button_and_trigger_rearm_independently() {
++        let settings = PadSettings::default();
++        let mut handoff = Handoff::default();
++        let mut input = Input::default();
++        input.set_device(Some(GlyphStyle::Xbox));
++        let held = decode(1, [0.0; 2], [0.0; 2], [0.8, 0.0]);
++        input.update(held);
++        assert_eq!(handoff.filter(input.take(), false, &settings), PadState::default());
++        input.update(decode(3, [0.0; 2], [0.0; 2], [0.8, 0.9]));
++        let expected = decode(2, [0.0; 2], [0.0; 2], [0.0, 0.9]);
++        assert_eq!(handoff.filter(input.take(), true, &settings), expected);
++        input.update(PadState::default());
++        handoff.filter(input.take(), true, &settings);
++        input.update(held);
++        assert_eq!(handoff.filter(input.take(), true, &settings), held);
++    }
++}
+diff --git a/crates/horizon-client/src/entry.rs b/crates/horizon-client/src/entry.rs
+--- a/crates/horizon-client/src/entry.rs
++++ b/crates/horizon-client/src/entry.rs
+@@ -67,6 +67,19 @@
+ static IOS_HARDWARE_MOUSE: AtomicBool = AtomicBool::new(false);
+ #[cfg(target_os = "ios")]
+ static IOS_HARDWARE_KEYBOARD: AtomicBool = AtomicBool::new(false);
++
++#[cfg(target_os = "ios")]
++static IOS_TOUCHES_IDLE: AtomicBool = AtomicBool::new(false);
++
++#[cfg(target_os = "ios")]
++pub fn set_ios_touches_idle(idle: bool) {
++    IOS_TOUCHES_IDLE.store(idle, Ordering::Relaxed);
++}
++
++#[cfg(target_os = "ios")]
++pub(crate) fn ios_touches_idle() -> bool {
++    IOS_TOUCHES_IDLE.load(Ordering::Relaxed)
++}
+
+ #[cfg(target_os = "ios")]
+ static IOS_GAMEPAD: std::sync::LazyLock<std::sync::Mutex<crate::gamepad::ios::Input>> =
+diff --git a/crates/horizon-client/src/game/interface/pad/mod.rs b/crates/horizon-client/src/game/interface/pad/mod.rs
+--- a/crates/horizon-client/src/game/interface/pad/mod.rs
++++ b/crates/horizon-client/src/game/interface/pad/mod.rs
+@@ -422,6 +422,14 @@
+             self.yield_ios_gamepad(event_loop);
+             self.pad.style = sample.family.unwrap_or(GlyphStyle::Auto);
+         }
++        // A cancelled UIKit contact may never reach the game after a
++        // window change. Never time out a real stationary finger.
++        if sample.family.is_some() && !self.ios_direct_touches.is_empty()
++            && crate::entry::ios_touches_idle()
++        {
++            self.ios_direct_touches.clear();
++            log::info!("Horizon: cleared stale iOS touch ownership for controller");
++        }
+         let available = self.focused
+             && self.ios_direct_touches.is_empty()
+             && self.settings.controller.enabled
+diff --git a/crates/horizon-client/src/game/interface/pointer_capture.rs b/crates/horizon-client/src/game/interface/pointer_capture.rs
+--- a/crates/horizon-client/src/game/interface/pointer_capture.rs
++++ b/crates/horizon-client/src/game/interface/pointer_capture.rs
+@@ -57,6 +57,11 @@
+     #[cfg(target_os = "ios")]
+     pub(super) fn ios_input(&mut self, event_loop: &dyn EventLoopCtl, event: &WindowEvent) {
+         use winit::event::WindowEvent;
++        // Menu navigation synthesizes mouse events. They cannot take
++        // the controller back from the player who just generated them.
++        if self.pad_synthetic_input() {
++            return;
++        }
+         let keyboard_mouse = match event {
+             WindowEvent::KeyboardInput {
+                 is_synthetic: false, ..
