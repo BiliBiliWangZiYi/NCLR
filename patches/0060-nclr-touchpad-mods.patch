@@ -1,0 +1,80 @@
+diff --git a/crates/horizon-client/src/game/interface/pointer_capture.rs b/crates/horizon-client/src/game/interface/pointer_capture.rs
+index 1da3d43..46f3c02 100644
+--- a/crates/horizon-client/src/game/interface/pointer_capture.rs
++++ b/crates/horizon-client/src/game/interface/pointer_capture.rs
+@@ -1242,6 +1242,7 @@ impl Game<'_> {
+             }
+             TouchpadInput::Key(key) => {
+                 if pressed && context.is_world() && self.touchpad_debug_key(key) {
++                    self.with_user_input(true, |game| game.touch_key_input(key, pressed));
+                     return;
+                 }
+                 if !pressed && self.touchpad_debug_modifier == Some(key) {
+@@ -1251,12 +1252,18 @@ impl Game<'_> {
+                     }
+                 }
+                 let _ = self.mapped_key_from_source(key, pressed, false, Source::Touchpad);
+-            }
+-            TouchpadInput::Mouse(button) if context.is_world() => {
+-                let _ = self.mouse_mapping(button, pressed, Source::Touchpad);
++                self.with_user_input(true, |game| game.touch_key_input(key, pressed));
+             }
+             TouchpadInput::Mouse(button) => {
+-                if self.touchpad_menu_context() == Some(context)
++                let accepted = self.with_user_input(true, |game| {
++                    game.touch_mouse_button_input(button, pressed)
++                });
++                if !accepted {
++                    return;
++                }
++                if context.is_world() {
++                    let _ = self.mouse_mapping(button, pressed, Source::Touchpad);
++                } else if self.touchpad_menu_context() == Some(context)
+                     && self.touchpad_screen == Some(self.screen)
+                 {
+                     self.handle_window_event_inner(
+@@ -1274,6 +1281,7 @@ impl Game<'_> {
+                 } else if !pressed && self.drag_button == Some(button) {
+                     self.track_drag_button(button, false);
+                 }
++                self.with_user_input(true, |game| game.touch_mouse_button_post(button, pressed));
+             }
+         }
+     }
+diff --git a/crates/horizon-client/src/game/modding/native_key_mappings.rs b/crates/horizon-client/src/game/modding/native_key_mappings.rs
+index 9d8caf1..8d9ca11 100644
+--- a/crates/horizon-client/src/game/modding/native_key_mappings.rs
++++ b/crates/horizon-client/src/game/modding/native_key_mappings.rs
+@@ -1,7 +1,8 @@
+ //! The keys mods register (`Registrar::register_key_mapping`) as plain `KeyMapping`s: held while
+ //! their binding is down and counting its presses for `consume_click`. Keys reach them on one
+-//! route with `input_key`, from the window, the touch keypad and the control socket alike; mouse
+-//! buttons from the window, the touch keypad and the control socket's `mouse`.
++//! route with `input_key`, from the window, the touch controls (keypad and touchpad) and the
++//! control socket alike; mouse buttons from the window, the touch controls and the control
++//! socket's `mouse`.
+ use super::Game;
+ use super::key_codes::{gameplay_has_keyboard, glfw_button, glfw_modifiers};
+ use horizon_client::keymapping::{KeyAction, MappingContext, ModBinding};
+@@ -38,7 +39,7 @@ impl Game<'_> {
+                 }
+             }));
+     }
+-    /// One key event, the window's after it handled it, the touch keypad's or the control
++    /// One key event, the window's after it handled it, a touch control's or the control
+     /// socket's: the mods' mappings bound to it hear it (`KeyMapping.set`, `KeyMapping.click`),
+     /// then `input_key` fires. `key` is vanilla's name for it; the rest is what `native_input_key`
+     /// takes.
+@@ -61,9 +62,9 @@ impl Game<'_> {
+         let key = key.unwrap_or("key.keyboard.unknown");
+         self.native_input_key(key, layout_key, raw_code, action, modifiers);
+     }
+-    /// A key from a touch button (the launcher's keypad): the mods' mappings and
+-    /// key hooks hear it as a window key. The keypad has no keyboard layout
+-    /// behind its label, so the key names itself as its layout key.
++    /// A key from a touch button (the launcher's keypad or a touchpad button): the
++    /// mods' mappings and key hooks hear it as a window key. A touch button has
++    /// no keyboard layout behind it, so the key names itself as its layout key.
+     pub(in crate::game) fn touch_key_input(&mut self, key: KeyCode, pressed: bool) {
+         let Some(name) = horizon_client::keybinds::key_name(key) else {
+             return;

@@ -215,3 +215,8 @@ apply(root / "patches/0058-nclr-twilight-magic-map.patch")
 # linking and biome climate fixes; vanilla/launcher-only trees skip this patch.
 if (h / "mods/twilightforest/src/lib.rs").is_file():
     apply(root / "patches/0059-nclr-twilight-mod-fixes.patch")
+
+# The touchpad's custom buttons are the counterpart of the keypad's: their keys
+# and mouse buttons must reach the mods' key mappings and input hooks as a
+# window key or mouse button does, not only the vanilla input path.
+apply(root / "patches/0060-nclr-touchpad-mods.patch")
