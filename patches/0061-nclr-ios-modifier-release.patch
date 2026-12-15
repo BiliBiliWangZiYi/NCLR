@@ -1,4 +1,4 @@
-﻿diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
+diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
 index 2531128..484ec0b 100644
 --- a/crates/horizon-client/src/game.rs
 +++ b/crates/horizon-client/src/game.rs
