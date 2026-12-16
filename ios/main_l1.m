@@ -5974,7 +5974,12 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
     }
     unsetenv("NCLR_MENU_CURSOR_PNG");
     unsetenv("NCLR_MENU_CURSOR_SIZE_POINTS");
-    if (input.mouseCursorStyle != NCLRMouseCursorSystem) {
+    BOOL padCursor = NCLRCurrentInputRoute() == NCLRInputRoutePad;
+    if (padCursor) {
+        // iPad draws the packaged menu pointer image at 22 points.
+        setenv("NCLR_MENU_CURSOR_SIZE_POINTS", "22", 1);
+    }
+    if (input.mouseCursorStyle != NCLRMouseCursorSystem || padCursor) {
         NSURL *custom = NCLRCustomMouseCursorURL();
         BOOL ownImage = input.mouseCursorStyle == NCLRMouseCursorCustom && NCLRReadMouseCursorPNG(custom);
         NSURL *bundled = [NSBundle.mainBundle URLForResource:@"NCLRMenuCursor" withExtension:@"png"];
