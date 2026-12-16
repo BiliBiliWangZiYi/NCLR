@@ -269,3 +269,10 @@ apply(root / "patches/0071-nclr-keypad-key-opacity.patch")
 # The two host calls append after the frozen imports and the contract is refrozen.
 apply(root / "patches/0072-nclr-food-rules.patch")
 subprocess.run([sys.executable, str(root / "scripts/check-media-abi.py"), str(h)], check=True)
+
+# Nearby entity reads for client map mods: NclRf's 0024-nearby-entities feature,
+# rebased onto NCLR. This is the substance PR #50 tried to carry with the vendor
+# 0025 wire-contract refreeze, which cannot apply here because NCLR's wire
+# contract is created and frozen later in this script.
+apply(root / "patches/0073-nclr-nearby-entities.patch")
+subprocess.run([sys.executable, str(root / "scripts/check-media-abi.py"), str(h)], check=True)

@@ -1,0 +1,208 @@
+diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
+index 7d5be25..1512f4f 100644
+--- a/abi/nclr-wire-contract.json
++++ b/abi/nclr-wire-contract.json
+@@ -57,7 +57,7 @@
+     "crates/horizon-mod-api-gen/src/surface/wire_forms.rs": "c657e56ec23889c4d1ecdcfd4aa2dbcf7a3319d140cca2b4482787056c062ae6",
+     "crates/horizon-mod-api-gen/src/wire/append.rs": "699b60fbf2231b7a182f0ee27b6a17ac7a1854d07403e321ef5aad1c0423d2d0",
+     "crates/horizon-mod-api-gen/src/wire/borrowed.rs": "886d570ad909aad2e890d4d52c82147e63919aeda2a0e142ac7b29bc0578fcca",
+-    "crates/horizon-mod-api-gen/src/wire/calls.rs": "6905ab71c13f9cc8e9d1b2a6dfeb27dc8487bce15e95bee6c0c5129452fc07e9",
++    "crates/horizon-mod-api-gen/src/wire/calls.rs": "da6244e70b914dc0561ad417aed7d58dae8d25a84217129180f64aeaedd7e44a",
+     "crates/horizon-mod-api-gen/src/wire/host.rs": "6cd32ac10dcf5158efc9eec3fde3ffb71f20513b9dde9215f2f54964ccfcc341",
+     "crates/horizon-mod-api-gen/src/wire/mod.rs": "48f2700146ab0aca506744e37562a4193d0c6a6c68a50ad8e19d109106d3ebac",
+     "crates/horizon-mod-api-gen/src/wire/owner_thread.rs": "40e464978d7e73ba353aa7c5ac83b2ddc1e94fe3ace743c9e376efaaf29a0bb2",
+@@ -207,7 +207,7 @@
+     "crates/horizon-mod-vocab/src/entity/player_bots.rs": "2ed455ececec8c01837ca3cc5113ffae4736d452238394cd14a3f8972b60181e",
+     "crates/horizon-mod-vocab/src/entity/player_data.rs": "8cec1ad725041edea2eb8ba1955c0f62f9f005068fe1d47e54adb5ef868c2a00",
+     "crates/horizon-mod-vocab/src/entity/player_world.rs": "05e0f52f36f8a3519d656e3b09bfb9d56a49757afd5b35999cbbe75451c0fe46",
+-    "crates/horizon-mod-vocab/src/entity/types.rs": "b898f9f8bc59afcb7a72e7ffc6b818cd7a61e373b086669ecfd92b38ca4288ab",
++    "crates/horizon-mod-vocab/src/entity/types.rs": "1922400cd25e54666a9f2f0abcc29cccc23e28b72c15ad90ae5d5e971f0a6503",
+     "crates/horizon-mod-vocab/src/entity/unspawned_mob.rs": "58e12a094e0241bd77f74db2f4ca5df17132c7403971a9258cd5723ccc47ef69",
+     "crates/horizon-mod-vocab/src/equipment_caller.rs": "db77a011f38866c51db78446a2cb85d6bf1ccef1f7068c85d02f2c155b6d4497",
+     "crates/horizon-mod-vocab/src/exports/__private.rs": "811e2d985b04d24f76ef7957b57680f53c1278eedc1f13810211eba5aa5885cb",
+@@ -1177,7 +1177,7 @@
+     "crates/horizon-mod-vocab/src/host/client_options.rs": "711f1930ff2b8ef9759aff4b1117bdea8d50510b7beaf461fd74686c1acf1d16",
+     "crates/horizon-mod-vocab/src/host/client_render.rs": "4cb3a6510b1813448de55c423a47286e61e3d55f402a612a12b8530d78e9b900",
+     "crates/horizon-mod-vocab/src/host/client_text.rs": "05a7b2579a13d3cd6b4d9ade67b1ac7aa0580f4068d366bf5c443693d6139c17",
+-    "crates/horizon-mod-vocab/src/host/client_view.rs": "22bd43224d627c2e88ac78dd5c58a497950b885dee8bf666e4b1f5c4df8effc1",
++    "crates/horizon-mod-vocab/src/host/client_view.rs": "2079c5d5ca4bd114062390d330ffed3de3d6d0f9d70a8bb36cac9ae71deead46",
+     "crates/horizon-mod-vocab/src/host/config.rs": "5caea4df36c539c9674f3c4092ccc6a4e243009f588a10d93f45a8e5b49458a3",
+     "crates/horizon-mod-vocab/src/host/data_maps.rs": "c90a671f5a2fb01350b01cc4560e92259b47284420f3e6eab7ee5aa60454bc16",
+     "crates/horizon-mod-vocab/src/host/displays.rs": "bee84c3189a807ee5a630517d6a5254cd5d1b2a373640ad1a92bfd360c1f12c7",
+@@ -1424,7 +1424,7 @@
+     "crates/horizon-mod-vocab/src/host/media.rs": "64d7c6a0b07f0d6f85d3c0a353926d9d884ce18773815a034f84e10096292c64",
+     "crates/horizon-mod-vocab/src/exports/media.rs": "2c923bc8a415359672e548a12d600ca797d0b3c2214e8a52a549c9b2a63a70ec"
+   },
+-  "generated_host_sha256": "dd96ea2a54f7270bf5fadd12bfeb4925c96e65902dfa3272343a55db3b81122b",
++  "generated_host_sha256": "07444ae973fc61335febd8d82b9f255c29e480e276d2f12e52dc4b4e897262c7",
+   "imports": [
+     {
+       "id": 0,
+@@ -8780,6 +8780,11 @@
+       "id": 1470,
+       "owner": "BackendMut",
+       "method": "player_set_food_rules"
++    },
++    {
++      "id": 1471,
++      "owner": "ClientHost",
++      "method": "client_entities_in_range"
+     }
+   ],
+   "exports": [
+diff --git a/crates/horizon-client/src/game/modding/native_entity_refs.rs b/crates/horizon-client/src/game/modding/native_entity_refs.rs
+index 1feda40..c1cae85 100644
+--- a/crates/horizon-client/src/game/modding/native_entity_refs.rs
++++ b/crates/horizon-client/src/game/modding/native_entity_refs.rs
+@@ -83,7 +83,7 @@ fn entity_ray_hits(
+ 
+ impl Game<'_> {
+     /// An entity tracked by the remote client but absent from local entity lists.
+-    fn native_client_tracked(&self, entity: EntityRef) -> Option<(&str, [f64; 3])> {
++    pub(super) fn native_client_tracked(&self, entity: EntityRef) -> Option<(&str, [f64; 3])> {
+         let remote = self.remote.as_ref()?;
+         if !remote.logged_in || self.native_lifecycle.epoch() != Some(entity.epoch()) {
+             return None;
+@@ -323,7 +323,7 @@ impl Game<'_> {
+     /// tracked player has a client copy, so its handle resolves), the dragon and
+     /// then the window's own player unless it spectates, then the dragon's parts.
+     /// None before login or for a level the client does not show.
+-    fn client_entities_in(&self, level: LevelRef, bounds: Aabb) -> Option<Vec<EntityRef>> {
++    pub(super) fn client_entities_in(&self, level: LevelRef, bounds: Aabb) -> Option<Vec<EntityRef>> {
+         let remote = self.remote.as_ref().filter(|r| r.logged_in)?;
+         if level.dimension() != self.native_level_key() {
+             return None;
+diff --git a/crates/horizon-client/src/game/modding/native_world_columns.rs b/crates/horizon-client/src/game/modding/native_world_columns.rs
+index a03c79c..69241eb 100644
+--- a/crates/horizon-client/src/game/modding/native_world_columns.rs
++++ b/crates/horizon-client/src/game/modding/native_world_columns.rs
+@@ -8,6 +8,10 @@ use mod_api::TerrainColumn;
+ /// The most columns one `terrain_surface` call asks about: each is a noise sample on the server tick.
+ pub(super) const MAX_TERRAIN_COLUMNS: usize = 4096;
+ 
++/// The most entities one `client_entities_in_range` call returns: a bound on the wire, so a busy
++/// world cannot make one call cost megabytes.
++pub(super) const MAX_NEARBY: u32 = 256;
++
+ /// The most blocks one `client_column_map_colors` call probes down a column.
+ pub(super) const MAX_COLOR_PROBE: u8 = 64;
+ 
+@@ -75,6 +79,53 @@ impl Game<'_> {
+         self.native_read_logged(started, "terrain query", columns.len());
+         Ok(out)
+     }
++    /// For a client mod that draws a minimap: the entities `level` holds within `radius` blocks of
++    /// `origin`, nearest first, at most `limit` (capped at [`MAX_NEARBY`]): id, type, position and
++    /// distance. Only what the server tracks to this client, and the window's own player is not
++    /// tracked to itself, so it is not in the list. Read-only: no NBT, no inventory, no health.
++    pub(super) fn client_entities_in_range(
++        &self,
++        level: mod_api::LevelRef,
++        origin: [f64; 3],
++        radius: f64,
++        limit: u32,
++    ) -> Vec<mod_api::NearbyEntity> {
++        if !radius.is_finite() || radius <= 0.0 {
++            return Vec::new();
++        }
++        if !self.remote.as_ref().is_some_and(|r| r.logged_in) {
++            return Vec::new();
++        }
++        let radius = radius.min(512.0);
++        let corner = horizon_core::geometry::Vec3::new(origin[0], origin[1], origin[2]);
++        let reach = horizon_core::geometry::Vec3::new(radius, radius, radius);
++        let bounds = horizon_core::geometry::Aabb::new(
++            horizon_core::geometry::Vec3::new(corner.x - reach.x, corner.y - reach.y, corner.z - reach.z),
++            horizon_core::geometry::Vec3::new(corner.x + reach.x, corner.y + reach.y, corner.z + reach.z),
++        );
++        let Some(entities) = self.client_entities_in(level, bounds) else {
++            return Vec::new();
++        };
++        let mut out: Vec<mod_api::NearbyEntity> = entities
++            .into_iter()
++            .filter_map(|entity| {
++                let (kind, position) = self.native_client_tracked(entity)?;
++                let dx = position[0] - origin[0];
++                let dy = position[1] - origin[1];
++                let dz = position[2] - origin[2];
++                let distance = (dx * dx + dy * dy + dz * dz).sqrt();
++                (distance <= radius as f64).then(|| mod_api::NearbyEntity {
++                    id: entity.id(),
++                    kind: kind.to_owned(),
++                    position,
++                    distance: distance as f32,
++                })
++            })
++            .collect();
++        out.sort_by(|a, b| a.distance.total_cmp(&b.distance));
++        out.truncate(usize::try_from(limit.min(MAX_NEARBY)).unwrap_or(0));
++        out
++    }
+     /// For a client mod: each column's height by `heightmap` in the world this window shows,
+     /// none for a column whose chunk this client does not hold. `Err` says why nothing was read:
+     /// no client world, or more than 65,536 columns (`MAX_COLUMNS`).
+diff --git a/crates/horizon-mod-api-gen/src/wire/calls.rs b/crates/horizon-mod-api-gen/src/wire/calls.rs
+index 61ee2aa..8b12123 100644
+--- a/crates/horizon-mod-api-gen/src/wire/calls.rs
++++ b/crates/horizon-mod-api-gen/src/wire/calls.rs
+@@ -163,6 +163,8 @@ pub(super) fn numbered_imports(methods: &[Method]) -> Vec<(&Method, bool)> {
+             3
+         } else if m.owner == "BackendMut" && m.name == "player_set_food_rules" {
+             4
++        } else if m.owner == "ClientHost" && m.name == "client_entities_in_range" {
++            5
+         } else {
+             0
+         }
+diff --git a/crates/horizon-mod-vocab/src/entity/types.rs b/crates/horizon-mod-vocab/src/entity/types.rs
+index 836f77d..b52026a 100644
+--- a/crates/horizon-mod-vocab/src/entity/types.rs
++++ b/crates/horizon-mod-vocab/src/entity/types.rs
+@@ -126,6 +126,21 @@ pub struct ServerPlayer {
+ // exhaustive: a UUID is exactly one public 128-bit value
+ pub struct EntityUuid(pub u128);
+ 
++/// One entity a client mod can see through `client_entities_in_range`: what a minimap needs to
++/// place a dot, and nothing more (no NBT, no inventory, no health).
++#[derive(Clone, Debug, PartialEq)]
++#[derive(horizon_mod_api_macros::Wire)]
++pub struct NearbyEntity {
++    /// The entity's id in the level the client shows (the same id `entity` takes).
++    pub id: u32,
++    /// Its type, such as `minecraft:zombie`.
++    pub kind: String,
++    /// Its position in blocks.
++    pub position: [f64; 3],
++    /// Its distance from the query's origin, for sorting and for hiding far dots.
++    pub distance: f32,
++}
++
+ /// An entity of the open world, for the `Host` methods that read or change one
+ /// (`entity.position(host)`). It holds the world's epoch and the entity's id: ids
+ /// are shared by every server level and never reused while the server world is
+diff --git a/crates/horizon-mod-vocab/src/host/client_view.rs b/crates/horizon-mod-vocab/src/host/client_view.rs
+index 1ba18ae..579abf3 100644
+--- a/crates/horizon-mod-vocab/src/host/client_view.rs
++++ b/crates/horizon-mod-vocab/src/host/client_view.rs
+@@ -153,6 +153,21 @@ pub trait ClientViewClientHost {
+         range: (u32, u32),
+     ) -> Result<ColumnBlocks, String>;
+     /// Side: client.
++    /// The entities of `level` the server tracks to this client within `radius` blocks of
++    /// `origin`, nearest first, at most `limit` of them (capped at 256): each one's id, type id,
++    /// position and distance. What a minimap or a radar draws, and nothing a client could not see:
++    /// only entities the server sent this window, in the level it shows. The window's own player is
++    /// not among them (it is not tracked to itself; read `local_player` for it). An empty list
++    /// before login, for another level, or when `radius` is not finite and positive.
++    #[access(WorldOnly)]
++    fn client_entities_in_range(
++        &self,
++        level: LevelRef,
++        origin: [f64; 3],
++        radius: f64,
++        limit: u32,
++    ) -> Vec<NearbyEntity>;
++    /// Side: client.
+     /// Milliseconds left in this hook's guest-call budget: stop work and return the frame
+     /// before the epoch deadline cuts the call short. `None` when the caller has no budget
+     /// (a native mod, or an engine callback that is not a wasm hook); zero means the

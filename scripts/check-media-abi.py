@@ -32,6 +32,7 @@ def check(engine):
         (1468, "ServerHost", "fake_player_shown"),
         (1469, "Backend", "player_food_rules"),
         (1470, "BackendMut", "player_set_food_rules"),
+        (1471, "ClientHost", "client_entities_in_range"),
     ):
         if len(contract["imports"]) > i:
             checks.append((f"appended call {i}", contract["imports"][i], dict(id=i, owner=owner, method=method)))
