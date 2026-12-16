@@ -356,7 +356,7 @@ diff --git a/crates/horizon-client-render/src/settings.rs b/crates/horizon-clien
 index 550d63c..7c07782 100644
 --- a/crates/horizon-client-render/src/settings.rs
 +++ b/crates/horizon-client-render/src/settings.rs
-@@ -409,6 +409,16 @@ impl Settings {
+@@ -409,6 +409,17 @@ impl Settings {
                  ..Self::default()
              },
          };
@@ -369,6 +369,7 @@ index 550d63c..7c07782 100644
 +            };
 +            settings.vsync = true;
 +            settings.horizon.battery = false;
++            settings.horizon.target_fps = settings.max_fps;
 +        }
          // Horizon's own key bindings live in horizon-extras.txt, not in options.txt.
          let emote = settings.extras.emote_key.clone();
@@ -2776,7 +2777,7 @@ diff --git a/crates/horizon-client/src/game/runtime/loading_window.rs b/crates/h
 index 041b72b..782a513 100644
 --- a/crates/horizon-client/src/game/runtime/loading_window.rs
 +++ b/crates/horizon-client/src/game/runtime/loading_window.rs
-@@ -297,6 +297,39 @@ pub(super) fn start_game<'a>(
+@@ -297,6 +297,40 @@ pub(super) fn start_game<'a>(
          Some(settings) => settings,
          None => Settings::load(&Game::options_path()),
      };
@@ -2789,6 +2790,7 @@ index 041b72b..782a513 100644
 +            };
 +        settings.vsync = true;
 +        settings.horizon.battery = false;
++        settings.horizon.target_fps = settings.max_fps;
 +        // Vanilla's AFK limit drops to 30 FPS after a minute without an input
 +        // event, and a touch player moving the joystick generates none: the
 +        // game looked like it "slid down to 30 FPS" until opening a screen

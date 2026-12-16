@@ -1060,8 +1060,11 @@ static void NCLRLogLegacyTouchEvent(UIEvent *event, UIWindow *overlay, UIWindow 
         for (UITouch *touch in touches) [self logLegacyTouchResult:@"no game view" touch:touch phase:phase];
         return;
     }
-    UIScreen *screen = view.window.screen ?: UIScreen.mainScreen;
-    CGFloat scale = screen.scale > 0.0 ? screen.scale : 1.0;
+    // The game view may draw at a lower factor than the panel (the 2x cap
+    // in winit); touches must arrive in the framebuffer pixels the engine
+    // keeps, not in panel pixels.
+    CGFloat scale = view.contentScaleFactor;
+    if (scale <= 0.0) scale = 1.0;
     for (UITouch *touch in touches) {
         // Indirect pointer clicks are handled by the hardware mouse path. iPadOS
         // 18 and older on the Pad route share this dispatch without the legacy
@@ -1907,7 +1910,6 @@ static BOOL NCLRVirtualMouseActive(void) {
                                              userInfo:nil
                                               repeats:YES];
     [NSRunLoop.mainRunLoop addTimer:self.buttonWatch forMode:NSRunLoopCommonModes];
-    [self startTouchHaptics];
     [self startMouseWatch];
     [self refreshDevices];
     [NCLRVirtualMouse.shared start];
@@ -6065,6 +6067,10 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
     horizon_ios_set_mouse_look_sensitivity(input.mouseLookSensitivity);
     NCLRHardwareGameActive = YES;
     [[NCLRHardwareInput shared] start];
+    // The haptic tick only has an engine to read while a game runs, so the
+    // launcher's own input watches do not need to wake the main thread 60
+    // times a second.
+    [[NCLRHardwareInput shared] startTouchHaptics];
     // The engine picks HDR10 whenever the surface's colorspaces list it, and an
     // SDR panel can still list it; on those screens the HDR10 frame presented
     // black. "off" matches no HDR output name, so the renderer stays SDR.
@@ -6366,37 +6372,6 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     [self presentViewController:alert animated:YES completion:nil];
 }
 
-- (void)writePerformanceOptions {
-    NSString *path = [NCLRDocuments() stringByAppendingPathComponent:@"options.txt"];
-    NSMutableArray<NSString *> *lines = [[[NSString stringWithContentsOfFile:path
-                                                                  encoding:NSUTF8StringEncoding
-                                                                     error:nil]
-        componentsSeparatedByString:@"\n"] mutableCopy] ?: [NSMutableArray array];
-    NSDictionary<NSString *, NSString *> *wanted = @{
-        @"maxFps" : @"120",
-        @"batteryMode" : @"false",
-        @"enableVsync" : @"true",
-    };
-    for (NSString *key in wanted) {
-        NSString *prefix = [key stringByAppendingString:@":"];
-        NSInteger found = -1;
-        for (NSInteger i = 0; i < (NSInteger)lines.count; i++) {
-            if ([lines[i] hasPrefix:prefix]) {
-                found = i;
-                break;
-            }
-        }
-        NSString *line = [prefix stringByAppendingString:wanted[key]];
-        if (found >= 0) {
-            lines[found] = line;
-        } else {
-            [lines addObject:line];
-        }
-    }
-    [[lines componentsJoinedByString:@"\n"] writeToFile:path atomically:YES
-                                                encoding:NSUTF8StringEncoding error:nil];
-}
-
 - (void)launchTapped {
     if (self.launchScheduled || NCLRHardwareGameActive ||
         NCLRResourcePreparer.shared.preparing || self.checkingAccount) return;
@@ -6502,7 +6477,11 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
         [self showLaunchError:touchError.localizedDescription ?: @"无法保存触控布局。"];
         return;
     }
-    [self writePerformanceOptions];
+    // Do not create options.txt here. The engine tells a first launch from a
+    // missing options.txt and gives it the phone-safe render defaults; writing
+    // the file first made every install look like an upgrade. The iOS engine
+    // already forces the display frame cap, VSync and battery mode while it
+    // loads the settings.
     NSString *game = NCLRDocuments();
     NCLRCreateDirectory(game);
     // The engine reads the wasm memory limit from horizon-mods.txt when it loads mods.

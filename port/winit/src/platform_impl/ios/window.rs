@@ -615,6 +615,21 @@ impl Window {
 
         let view = WinitView::new(mtm, &window_attributes, frame);
 
+        // A 3x phone panel is not the cheapest place to draw the game at:
+        // render at 2x and let Core Animation make up the difference. The
+        // engine, its HUD and its touch/pointer coordinates all read the
+        // view's scale factor, so they follow this cap together. `NCLR_IOS_RENDER_SCALE`
+        // is for a test build that wants the full panel back.
+        let panel_scale = screen.scale();
+        let render_scale = std::env::var("NCLR_IOS_RENDER_SCALE")
+            .ok()
+            .and_then(|value| value.parse::<f64>().ok())
+            .filter(|value| value.is_finite() && *value >= 1.0)
+            .unwrap_or(2.0);
+        if panel_scale > render_scale {
+            view.setContentScaleFactor(render_scale as CGFloat);
+        }
+
         let gl_or_metal_backed =
             view.isKindOfClass(class!(CAMetalLayer)) || view.isKindOfClass(class!(CAEAGLLayer));
 

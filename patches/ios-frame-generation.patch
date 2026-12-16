@@ -75,3 +75,44 @@ diff --git a/third_party/wgpu-hal/src/metal/surface.rs b/third_party/wgpu-hal/sr
          let _ = timeout;
  
          #[cfg(target_os = "macos")]
+diff --git a/crates/horizon-client/src/game/runtime/frame_autotune.rs b/crates/horizon-client/src/game/runtime/frame_autotune.rs
+index 4f33a46..3f2c576 100644
+--- a/crates/horizon-client/src/game/runtime/frame_autotune.rs
++++ b/crates/horizon-client/src/game/runtime/frame_autotune.rs
+@@ -7,6 +7,15 @@ use horizon_client::gfx::Renderer;
+ use horizon_client::graphics::{GpuCullingMode, Graphics};
+ use horizon_client::perf_overlay::FrameGraph;
+ 
++#[cfg(target_os = "ios")]
++fn display_fps() -> u32 {
++    static FPS: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
++    *FPS.get_or_init(|| match std::env::var("HORIZON_IOS_FPS").as_deref() {
++        Ok("60") => 60,
++        _ => 120,
++    })
++}
++
+ /// One rendered frame of `r`, its CPU and whole time in milliseconds. `settled`: the player is
+ /// in a world that has loaded, the only frames either mode counts (a chunk load's slow frames
+ /// would read as a slow scene).
+@@ -78,8 +87,19 @@ pub(super) fn observe(
+         } else {
+             Pace::Quick
+         };
++        #[cfg(target_os = "ios")]
++        let target_fps = if g.frame_generation
++            != horizon_client::graphics::FrameGeneration::Off
++            && r.frame_generation_share().is_some_and(|share| share > 0.0)
++        {
++            g.target_fps.min(display_fps() / 2)
++        } else {
++            g.target_fps
++        };
++        #[cfg(not(target_os = "ios"))]
++        let target_fps = g.target_fps;
+         if let Some(scale) =
+-            dynamic.observe(gpu_ms, frame_ms, g.resolution_scale, g.target_fps, pace)
++            dynamic.observe(gpu_ms, frame_ms, g.resolution_scale, target_fps, pace)
+         {
+             // Debug only: it changes as often as the scene does, which would flood the log.
+             log::debug!("Horizon: Dynamic Resolution sets the world to {scale}%");
