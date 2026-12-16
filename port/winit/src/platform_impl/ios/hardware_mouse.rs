@@ -171,8 +171,14 @@ unsafe fn install_motion_handler(
             return;
         }
         device(DeviceEvent::MouseMotion { delta: (dx as f64, -dy as f64) });
-        // Menu coordinates are independent of the UIKit pointer lock.
-        if core.own_pointer.get() && !core.captured.get() {
+        // Menu coordinates belong to the game only while the engine actually
+        // owns the pointer. On iPad the shell falls back to UIKit's pointer
+        // when the system pointer lock is not held; do not synthesize a second
+        // cursor for the same mouse then.
+        if core.own_pointer.get()
+            && !core.captured.get()
+            && INDIRECT_POINTER_IGNORED.load(Ordering::Relaxed)
+        {
             let (w, h) = core.bounds.get();
             let s = core.scale.get().max(1.0);
             let (x, y) = core.at.get();

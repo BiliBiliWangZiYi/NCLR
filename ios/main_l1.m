@@ -1741,6 +1741,7 @@ static void NCLRObserveGamepadCurrent(id target) {
 - (void)reconcileButton:(int)button pressed:(BOOL)pressed lockout:(BOOL *)lockout;
 - (void)releaseAllButtons;
 - (void)refreshPointerLock;
+- (void)publishHardwareInput;
 - (void)requestPointerLock;
 - (void)ensureTouchBridge;
 - (void)ensureTouchBridgeOnWindow:(UIWindow *)window;
@@ -1760,6 +1761,7 @@ static void NCLRObserveGamepadCurrent(id target) {
 - (void)startMouseWatch;
 - (void)stopMouseWatch;
 - (void)mouseWatchTick:(NSTimer *)timer;
+- (void)releaseHardwareKeysAfterKeyboardDisconnect;
 @end
 
 // iPhone <=18 uses the input behavior shipped in build 202612060447.
@@ -1961,9 +1963,10 @@ static BOOL NCLRVirtualMouseActive(void) {
         [self.keysDown removeAllObjects];
         NCLRStopGamepad();
     } else if ([note.name isEqualToString:GCKeyboardDidDisconnectNotification]) {
-        // UIKit owns key events now. Release the keys held in winit's view
-        // immediately, before its debounce can outlive the disconnect.
-        horizon_ios_release_hardware_keys();
+        // UIKit owns key events now. A Bluetooth keyboard can drop briefly
+        // while it rekeys; delay the release so a held key is not lost on a
+        // transient reconnect.
+        [self releaseHardwareKeysAfterKeyboardDisconnect];
     } else if ([note.name isEqualToString:UIApplicationDidBecomeActiveNotification]) {
         NCLRGamepadSuspended = NO;
     }
@@ -1974,6 +1977,19 @@ static BOOL NCLRVirtualMouseActive(void) {
 - (void)watchdogTick:(NSTimer *)timer {
     (void)timer;
     [self refreshDevices];
+}
+
+- (void)publishHardwareInput {
+    BOOL hasKeyboard = self.keyboard != nil;
+    BOOL hasMouse = self.mouse != nil;
+    BOOL phone = UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone;
+    BOOL pad = NCLRCurrentInputRoute() == NCLRInputRoutePad;
+    // On iPad the game draws the pointer only while its UIKit pointer lock is
+    // actually held. If the lock is pending or lost, keep UIKit's pointer as
+    // the fallback so a second, game-owned cursor cannot appear.
+    BOOL ownPointer = phone || (pad && self.lockHeld);
+    horizon_ios_set_hardware_input((hasKeyboard || hasMouse) ? 1 : 0, hasMouse ? 1 : 0,
+                                   ownPointer ? 1 : 0);
 }
 
 - (void)refreshDevices {
@@ -1992,13 +2008,12 @@ static BOOL NCLRVirtualMouseActive(void) {
         [self attachKeyboard:wantedKeyboard];
     }
     [self refreshMouseDevice];
+    if (self.mouse) [self startMouseWatch];
+    else [self stopMouseWatch];
     NCLRRefreshGamepad();
     BOOL hasKeyboard = self.keyboard != nil;
     BOOL hasMouse = self.mouse != nil;
-    BOOL ownPointer = UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone ||
-        NCLRCurrentInputRoute() == NCLRInputRoutePad;
-    horizon_ios_set_hardware_input((hasKeyboard || hasMouse) ? 1 : 0, hasMouse ? 1 : 0,
-                                   ownPointer ? 1 : 0);
+    [self publishHardwareInput];
     [NCLRVirtualMouse.shared attach];
     [NCLRMenuWheel.shared refresh];
     horizon_ios_set_keyboard_connected(hasKeyboard ? 1 : 0);
@@ -2116,7 +2131,8 @@ static BOOL NCLRVirtualMouseActive(void) {
 }
 
 - (void)startMouseWatch {
-    if (self.mouseWatch) return;
+    // Only a bound GCMouse needs the recovery heartbeat.
+    if (self.mouseWatch || !self.mouse) return;
     // GameController callbacks are the primary path. This heartbeat samples
     // buttons independently of rendering and refreshes handlers that quietly
     // stopped firing, so a dropped callback cannot strand a click or movement.
@@ -2136,6 +2152,20 @@ static BOOL NCLRVirtualMouseActive(void) {
 - (void)mouseWatchTick:(NSTimer *)timer {
     (void)timer;
     horizon_ios_poll_hardware_mouse();
+}
+
+- (void)releaseHardwareKeysAfterKeyboardDisconnect {
+    // A real disconnect still releases promptly, but a short grace avoids
+    // dropping a held movement key while a Bluetooth keyboard rekeys and
+    // reconnects.
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        NCLRHardwareInput *strongSelf = weakSelf;
+        if (!strongSelf || !strongSelf.running) return;
+        if (GCKeyboard.coalescedKeyboard != nil) return;
+        horizon_ios_release_hardware_keys();
+    });
 }
 
 - (void)buttonWatchTick:(NSTimer *)timer {
@@ -2242,6 +2272,7 @@ static BOOL NCLRVirtualMouseActive(void) {
     self.lockHeld = held;
     self.mouseLook = mouseLook;
     self.mouseInputActive = active;
+    if (heldChanged) [self publishHardwareInput];
     if (gameWindow && gameWindow != self.cursorWindow) {
         self.cursorWindow = gameWindow;
         self.cursorReady = NO;
@@ -2606,7 +2637,12 @@ static BOOL NCLRVirtualMouseActive(void) {
     self.cursor = CGPointMake(
         MAX(CGRectGetMinX(bounds), MIN(CGRectGetMaxX(bounds) - 1.0 / scale, self.cursor.x)),
         MAX(CGRectGetMinY(bounds), MIN(CGRectGetMaxY(bounds) - 1.0 / scale, self.cursor.y)));
-    if (GCMouse.mice.count > 0 || NCLRVirtualMouseMode) return;
+    // While iPad's pointer lock is held the game owns the menu pointer. If
+    // the lock is lost, publish UIKit's pointer position instead so clicks
+    // still match the system cursor.
+    BOOL padFallback = NCLRCurrentInputRoute() == NCLRInputRoutePad &&
+        self.mouse != nil && !self.lockHeld;
+    if ((GCMouse.mice.count > 0 && !padFallback) || (NCLRVirtualMouseMode && !padFallback)) return;
     horizon_ios_hardware_mouse_position((self.cursor.x - CGRectGetMinX(bounds)) * scale,
                                         (self.cursor.y - CGRectGetMinY(bounds)) * scale);
 }
@@ -2748,8 +2784,8 @@ static BOOL NCLRVirtualMouseActive(void) {
     }
     [self refreshPointerLock];
     UIWindow *window = self.gamePointerWindow;
-    // Ignore UIKit coordinates even while a requested iPad lock is pending.
-    if (NCLRCurrentInputRoute() == NCLRInputRoutePad) return;
+    // If a requested iPad lock is still pending or has been lost, UIKit's
+    // pointer remains the fallback and its coordinates must keep working.
     if (!self.mouseInputActive || self.lockHeld || self.mouseLook || !window) return;
     UIView *view = window.rootViewController.view;
     if (!view) return;
@@ -2919,9 +2955,10 @@ static BOOL NCLRVirtualMouseActive(void) {
         [self.keysDown removeAllObjects];
         NCLRStopGamepad();
     } else if ([note.name isEqualToString:GCKeyboardDidDisconnectNotification]) {
-        // UIKit owns key events now. Release the keys held in winit's view
-        // immediately, before its debounce can outlive the disconnect.
-        horizon_ios_release_hardware_keys();
+        // UIKit owns key events now. A Bluetooth keyboard can drop briefly
+        // while it rekeys; delay the release so a held key is not lost on a
+        // transient reconnect.
+        [self releaseHardwareKeysAfterKeyboardDisconnect];
     } else if ([note.name isEqualToString:UIApplicationDidBecomeActiveNotification]) {
         NCLRGamepadSuspended = NO;
     }
@@ -2955,6 +2992,8 @@ static BOOL NCLRVirtualMouseActive(void) {
         self.mouse = wantedMouse;
         [self attachMouse:wantedMouse];
     }
+    if (self.mouse) [self startMouseWatch];
+    else [self stopMouseWatch];
     NCLRRefreshGamepad();
     BOOL hasKeyboard = self.keyboard != nil;
     BOOL hasMouse = self.mouse != nil;
