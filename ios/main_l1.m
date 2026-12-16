@@ -8,6 +8,7 @@
 #import "NCLRAccountSheets.h"
 #import "NCLRAuthSession.h"
 #import "NCLRTouchpad.h"
+#import "NCLRKeyMouseSynthHost.h"
 #import "NCLRResourceDownloader.h"
 #import "NCLRDownloadCenter.h"
 #import "NCLRModCommunity.h"
@@ -1794,6 +1795,8 @@ static BOOL NCLRLegacyTouchDispatch(void) {
     return NSProcessInfo.processInfo.operatingSystemVersion.majorVersion <= 18;
 }
 
+static NSString *NCLRActiveTouchController(void);
+
 /// Horizon PE's model first: winit's own view receives the fingers, as it does
 /// on every other platform. The transparent overlay is the fallback for a
 /// device whose game view truly gets none, and only `force-touch-bridge.txt`
@@ -1807,6 +1810,11 @@ static BOOL NCLRNeedsTouchBridge(void) {
             enabled = YES;
         }
         if (NCLRFlagFile(@"disable-touch-bridge.txt")) {
+            enabled = NO;
+        }
+        // The native synthesizer owns world touches itself. Keep the legacy
+        // forwarding window out of its way; menus still use winit directly.
+        if (NCLRKeyMouseSynthEnabled() && [NCLRActiveTouchController() isEqualToString:@"touchpad"]) {
             enabled = NO;
         }
         NCLRLog(@"touch bridge: %s (iOS %ld legacy=%d)", enabled ? "overlay" : "winit view",
@@ -7991,6 +7999,7 @@ static void NCLRPauseGameServices(void) {
     atomic_store(&NCLRGameRunning, false);
     NCLRFinishGameBackground(NO);
     NCLRHardwareGameActive = NO;
+    [[NCLRKeyMouseSynthHost shared] stop];
     [NCLRLauncherPageContent setHomeRefreshPaused:NO];
     [NCLRHardwareInput.shared refreshPointerLock];
     [NCLRHardwareInput.shared stop];
@@ -8062,6 +8071,9 @@ static BOOL NCLRResumeTitle(UIWindow *launcher, NCLRGameLoading *loading) {
     launcher.hidden = YES;
     horizon_ios_set_mouse_look_sensitivity(NCLRInputPreferences.shared.mouseLookSensitivity);
     [NCLRHardwareInput.shared start];
+    if (NCLRKeyMouseSynthEnabled() && [NCLRActiveTouchController() isEqualToString:@"touchpad"]) {
+        [[NCLRKeyMouseSynthHost shared] start];
+    }
     [NCLRHardwareInput.shared startTouchHaptics];
     NCLRStartGameGyro(game.windowScene);
     NCLRLaunchProbeStart();
@@ -8247,6 +8259,9 @@ static void NCLRPrepareShaderCaches(void) {
     horizon_ios_set_mouse_look_sensitivity(input.mouseLookSensitivity);
     NCLRHardwareGameActive = YES;
     [[NCLRHardwareInput shared] start];
+    if (NCLRKeyMouseSynthEnabled() && [NCLRActiveTouchController() isEqualToString:@"touchpad"]) {
+        [[NCLRKeyMouseSynthHost shared] start];
+    }
     // The haptic tick only has an engine to read while a game runs, so the
     // launcher's own input watches do not need to wake the main thread 60
     // times a second.
@@ -8302,6 +8317,11 @@ static void NCLRPrepareShaderCaches(void) {
     unsetenv("NCLR_MENU_CURSOR_SIZE_POINTS");
     unsetenv("HORIZON_IOS_TOUCH_CONTROLLER");
     NCLRLog(@"engine returned %d", result);
+    NCLRHardwareGameActive = NO;
+    [[NCLRKeyMouseSynthHost shared] stop];
+    [NCLRHardwareInput.shared refreshPointerLock];
+    [NCLRHardwareInput.shared stop];
+    [NCLRGyro.shared stop];
     [NSNotificationCenter.defaultCenter removeObserver:cadence];
     cadence.display = nil;
     [display invalidate];
