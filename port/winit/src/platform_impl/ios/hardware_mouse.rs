@@ -19,7 +19,7 @@ use objc2_foundation::{MainThreadMarker, NSArray};
 use std::{
     cell::{Cell, RefCell},
     rc::{Rc, Weak},
-    sync::atomic::{AtomicBool, Ordering},
+    sync::atomic::{AtomicBool, AtomicU64, Ordering},
 };
 
 #[path = "mouse_button_state.rs"]
@@ -42,6 +42,25 @@ static INDIRECT_POINTER_IGNORED: AtomicBool = AtomicBool::new(false);
 
 pub(crate) fn set_indirect_pointer_ignored(ignored: bool) {
     INDIRECT_POINTER_IGNORED.store(ignored, Ordering::Relaxed);
+}
+
+/// Horizon PE: the launcher's external-mouse sensitivity multiplier. It is
+/// applied only to the GameController motion used for camera look, not to the
+/// menu pointer coordinates below.
+static MOUSE_LOOK_SENSITIVITY_BITS: AtomicU64 = AtomicU64::new(0);
+
+pub(crate) fn set_mouse_look_sensitivity(sensitivity: f64) {
+    if sensitivity.is_finite() {
+        MOUSE_LOOK_SENSITIVITY_BITS.store(
+            sensitivity.clamp(0.5, 10.0).to_bits(),
+            Ordering::Relaxed,
+        );
+    }
+}
+
+fn mouse_look_sensitivity() -> f64 {
+    let bits = MOUSE_LOOK_SENSITIVITY_BITS.load(Ordering::Relaxed);
+    if bits == 0 { 1.0 } else { f64::from_bits(bits) }
 }
 
 /// Horizon PE: whether a GameController mouse is attached.
@@ -170,7 +189,12 @@ unsafe fn install_motion_handler(
         if bound.upgrade().is_none() {
             return;
         }
-        device(DeviceEvent::MouseMotion { delta: (dx as f64, -dy as f64) });
+        // The launcher's sensitivity multiplies camera look only; the menu
+        // pointer below keeps the mouse's physical 1:1 movement.
+        let sensitivity = mouse_look_sensitivity();
+        device(DeviceEvent::MouseMotion {
+            delta: (dx as f64 * sensitivity, -dy as f64 * sensitivity),
+        });
         // Menu coordinates belong to the game only while the engine actually
         // owns the pointer. On iPad the shell falls back to UIKit's pointer
         // when the system pointer lock is not held; do not synthesize a second

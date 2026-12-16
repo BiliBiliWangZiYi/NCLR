@@ -247,3 +247,11 @@ if (h / "mods/twilightforest/src/lib.rs").is_file():
     apply(root / "patches/0065-nclr-twilight-portal-refinement.patch", "--include=mods/twilightforest/src/lib.rs")
     apply(root / "patches/0066-nclr-twilight-mod-icon.patch")
     apply(root / "patches/0067-nclr-twilight-item-fixes.patch")
+
+# The launcher can size each controller's menu L/R pair; the multiplier rides
+# the same keymap.json menuButtons entry as the pair's centres.
+apply(root / "patches/0068-nclr-menu-pair-size.patch")
+
+# Native launcher touchpad keeps its ordinary movement control in a boat, so
+# up/down drive forward/back. Stock Bedrock controls keep their two paddles.
+apply(root / "patches/0069-nclr-touchpad-boat-move.patch")

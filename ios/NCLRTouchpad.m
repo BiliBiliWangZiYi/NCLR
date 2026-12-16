@@ -13,13 +13,15 @@ typedef NSDictionary<NSString *, NSArray<NCLRTouchpadRecord *> *> NCLRTouchpadLa
 
 static NSString *const NCLRTouchpadChanged = @"NCLRTouchpadChanged";
 /// The launcher's keymap, declared here for the one thing this editor shares
-/// with the keypad editor: where the menu pointer's L and R sit
-/// (`menuButtons.touchpad` in keymap.json). The implementation lives in
-/// main_l1.m; both are linked into the same app.
+/// with the keypad editor: where the menu pointer's L and R sit and how large
+/// they are (`menuButtons.touchpad` in keymap.json). The implementation lives
+/// in main_l1.m; both are linked into the same app.
 @interface NCLRKeymap : NSObject
 + (instancetype)shared;
 - (CGPoint)menuButtonCentre:(NSInteger)index controller:(NSString *)controller;
 - (void)setMenuButtonCentre:(CGPoint)centre index:(NSInteger)index controller:(NSString *)controller;
+- (CGFloat)menuButtonScaleForController:(NSString *)controller;
+- (void)setMenuButtonScale:(CGFloat)scale controller:(NSString *)controller;
 @end
 
 static NSString *const NCLRTouchpadWorld = @"world";
@@ -1391,6 +1393,8 @@ static NSString *NCLRTouchpadKeysTitle(NSArray<NSString *> *keys) {
 @property (nonatomic, strong) UISlider *widthSlider;
 @property (nonatomic, strong) UISlider *opacitySlider;
 @property (nonatomic, strong) UILabel *opacityValue;
+@property (nonatomic, strong) UISlider *menuPairSizeSlider;
+@property (nonatomic, strong) UILabel *menuPairSizeValue;
 @property(nonatomic, strong) UILabel *repeatRateLabel;
 @property (nonatomic, strong) UIView *menuLCanvasView;
 @property (nonatomic, strong) UIView *menuRCanvasView;
@@ -1479,9 +1483,8 @@ static NSString *NCLRTouchpadKeysTitle(NSArray<NSString *> *keys) {
     [tap requireGestureRecognizerToFail:press];
     [self.canvas addGestureRecognizer:press];
 
-    // The menu pointer's L and R, on the same canvas: the inventory, pause and
-    // chat scenes are where the game draws them. They live in keymap.json, beside
-    // the keypad's own pair, so each controller keeps its places.
+    // The menu pointer's L and R, on the same canvas. They live in keymap.json
+    // beside the keypad's own pair, so each controller keeps its places.
     self.menuLCanvasView = [self menuPairView:@"L"];
     self.menuRCanvasView = [self menuPairView:@"R"];
     [self.canvas addSubview:self.menuLCanvasView];
@@ -1499,7 +1502,7 @@ static NSString *NCLRTouchpadKeysTitle(NSArray<NSString *> *keys) {
     self.inspector.backgroundColor = self.palette.surfaceColor;
     self.inspector.layer.cornerRadius = 12;
     self.inspectorWidth = [self.inspector.widthAnchor constraintEqualToConstant:290];
-    self.workspace = [self column:@[[self column:@[scenes, self.canvas, actions] spacing:10], self.inspector]
+    self.workspace = [self column:@[[self column:@[scenes, [self menuPairSizeRow], self.canvas, actions] spacing:10], self.inspector]
                             spacing:14];
     self.workspace.translatesAutoresizingMaskIntoConstraints = NO;
 
@@ -1623,15 +1626,44 @@ static NSString *NCLRTouchpadKeysTitle(NSArray<NSString *> *keys) {
     return view;
 }
 
+- (UIStackView *)menuPairSizeRow {
+    UILabel *title = [self label:@"菜单 L/R 大小" style:UIFontTextStyleFootnote];
+    title.isAccessibilityElement = NO;
+    [title setContentCompressionResistancePriority:UILayoutPriorityRequired
+                                           forAxis:UILayoutConstraintAxisHorizontal];
+    UISlider *slider = [[UISlider alloc] init];
+    slider.minimumValue = 0.5;
+    slider.maximumValue = 2.0;
+    slider.value = [NCLRKeymap.shared menuButtonScaleForController:@"touchpad"];
+    slider.accessibilityLabel = @"菜单 L/R 大小";
+    slider.accessibilityValue = [NSString stringWithFormat:@"%.2fx", slider.value];
+    [slider.heightAnchor constraintGreaterThanOrEqualToConstant:44].active = YES;
+    [slider addTarget:self action:@selector(menuPairSizeChanged:) forControlEvents:UIControlEventValueChanged];
+    self.menuPairSizeSlider = slider;
+    UILabel *value = [self label:[NSString stringWithFormat:@"%.2fx", slider.value]
+                            style:UIFontTextStyleFootnote];
+    value.textAlignment = NSTextAlignmentRight;
+    [value.widthAnchor constraintGreaterThanOrEqualToConstant:42].active = YES;
+    self.menuPairSizeValue = value;
+    UIStackView *row = [[UIStackView alloc] initWithArrangedSubviews:@[title, slider, value]];
+    row.alignment = UIStackViewAlignmentCenter;
+    row.spacing = 8;
+    return row;
+}
+
+- (void)menuPairSizeChanged:(UISlider *)sender {
+    [NCLRKeymap.shared setMenuButtonScale:sender.value controller:@"touchpad"];
+    self.menuPairSizeValue.text = [NSString stringWithFormat:@"%.2fx", sender.value];
+    sender.accessibilityValue = self.menuPairSizeValue.text;
+    [self layoutMenuPairViews];
+}
+
 - (void)layoutMenuPairViews {
     if (self.menuLCanvasView == nil) return;
-    BOOL menuScene = ![self.scene isEqualToString:NCLRTouchpadWorld];
-    self.menuLCanvasView.hidden = !menuScene;
-    self.menuRCanvasView.hidden = !menuScene;
-    if (!menuScene) return;
     CGRect area = self.canvas.bounds;
     if (CGRectIsEmpty(area)) return;
-    CGFloat side = MAX(30.0, MIN(46.0, CGRectGetHeight(area) * 0.13));
+    CGFloat scale = [NCLRKeymap.shared menuButtonScaleForController:@"touchpad"];
+    CGFloat side = MAX(30.0, MIN(46.0, CGRectGetHeight(area) * 0.13)) * scale;
     NSArray<UIView *> *views = @[self.menuLCanvasView, self.menuRCanvasView];
     for (NSInteger index = 0; index < 2; index++) {
         CGPoint centre = [NCLRKeymap.shared menuButtonCentre:index controller:@"touchpad"];
@@ -1715,7 +1747,6 @@ static NSString *NCLRTouchpadKeysTitle(NSArray<NSString *> *keys) {
 }
 
 - (NSInteger)menuPairIndexAtPoint:(CGPoint)point {
-    if (self.menuLCanvasView.hidden) return -1;
     if (CGRectContainsPoint(self.menuLCanvasView.frame, point)) return 0;
     if (CGRectContainsPoint(self.menuRCanvasView.frame, point)) return 1;
     return -1;

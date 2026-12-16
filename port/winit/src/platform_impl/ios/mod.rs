@@ -21,7 +21,9 @@ pub(crate) use self::event_loop::{
     ActiveEventLoop, EventLoop, EventLoopProxy, OwnedDisplayHandle,
     PlatformSpecificEventLoopAttributes,
 };
-pub(crate) use self::hardware_mouse::{drawn_pointer, poll_active, set_indirect_pointer_ignored};
+pub(crate) use self::hardware_mouse::{
+    drawn_pointer, poll_active, set_indirect_pointer_ignored, set_mouse_look_sensitivity,
+};
 pub(crate) use self::view::release_active_hardware_keys;
 pub(crate) use self::monitor::{MonitorHandle, VideoModeHandle};
 pub(crate) use self::window::{PlatformSpecificWindowAttributes, Window, WindowId};

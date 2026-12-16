@@ -1,0 +1,159 @@
+diff --git a/crates/horizon-client-render/src/touch.rs b/crates/horizon-client-render/src/touch.rs
+index 1c57001..b5debda 100644
+--- a/crates/horizon-client-render/src/touch.rs
++++ b/crates/horizon-client-render/src/touch.rs
+@@ -217,8 +217,15 @@ impl TouchControls {
+         [x, y, width, height]
+     }
+ 
++    /// Bedrock's stock controls replace the movement control with two paddles
++    /// in a boat. The launcher's own touchpad keeps its ordinary movement
++    /// control there, so its vertical axis still reaches forward and backward.
++    fn uses_boat_paddles(&self) -> bool {
++        self.boat && self.settings.experimental_pixel_touch && !self.has_touchpad()
++    }
++
+     fn dynamic_joystick(&self) -> bool {
+-        self.settings.dynamic_joystick && !self.settings.dpad() && !self.boat
++        self.settings.dynamic_joystick && !self.settings.dpad() && !self.uses_boat_paddles()
+     }
+ 
+     /// The shortcuts that stay with [`Self::auxiliary_only`].
+@@ -703,7 +710,7 @@ impl TouchControls {
+             toggle = true;
+         }
+         let role = match control {
+-            Some(Control::Move) if self.settings.experimental_pixel_touch && self.boat => {
++            Some(Control::Move) if self.uses_boat_paddles() => {
+                 Role::Paddle(point[0] < self.placement(Control::Move).center[0])
+             }
+             Some(Control::Move) if !self.moving() => Role::Move(if self.dynamic_joystick() {
+@@ -1129,7 +1136,7 @@ impl TouchControls {
+                 Self::set_touchpad_pad_button(&mut state, control);
+             }
+         }
+-        if self.boat && self.settings.experimental_pixel_touch {
++        if self.uses_boat_paddles() {
+             let paddle = |left| {
+                 self.touchpad_paddles_pulse[usize::from(left)]
+                     || self.touchpad_input_held(touchpad::Input::Paddle(left))
+diff --git a/crates/horizon-client-render/src/touch/pixel_controls.rs b/crates/horizon-client-render/src/touch/pixel_controls.rs
+index 1bd7afb..7bab3e9 100644
+--- a/crates/horizon-client-render/src/touch/pixel_controls.rs
++++ b/crates/horizon-client-render/src/touch/pixel_controls.rs
+@@ -227,7 +227,7 @@ impl TouchControls {
+                 return false;
+             }
+             if control == Control::Move {
+-                if self.boat {
++                if self.uses_boat_paddles() {
+                     return self
+                         .boat_paddles()
+                         .iter()
+@@ -265,7 +265,7 @@ impl TouchControls {
+ 
+     pub(super) fn draw_pixel_move(&self, batch: &mut HudBatch, atlas: &HudAtlas, state: &PadState) {
+         let opacity = self.pixel_placement(Control::Move).opacity;
+-        if self.boat {
++        if self.uses_boat_paddles() {
+             for (index, rect) in self.boat_paddles().into_iter().enumerate() {
+                 let bounds = [
+                     rect[0] * batch.width,
+diff --git a/crates/horizon-client-render/src/touch/touchpad.rs b/crates/horizon-client-render/src/touch/touchpad.rs
+index 267d063..1f45e89 100644
+--- a/crates/horizon-client-render/src/touch/touchpad.rs
++++ b/crates/horizon-client-render/src/touch/touchpad.rs
+@@ -690,7 +690,6 @@ const REPEAT_DELAY: Duration = Duration::from_millis(350);
+ enum ButtonId {
+     Custom(usize),
+     Builtin(Control),
+-    Paddle(bool),
+ }
+ 
+ struct SneakTap {
+@@ -1653,17 +1652,12 @@ impl TouchControls {
+             if context == Context::WorldShortcuts && !Self::auxiliary_control(control) {
+                 return None;
+             }
+-            let (button, input) = if control == Control::Move && self.boat {
+-                let left = point[0] < self.placement(Control::Move).center[0];
+-                (ButtonId::Paddle(left), Input::Paddle(left))
+-            } else {
+-                let input = match control {
+-                    Control::Keyboard => Input::Keyboard,
+-                    Control::Debug => Input::Key(KeyCode::F3),
+-                    _ => Input::Builtin(control),
+-                };
+-                (ButtonId::Builtin(control), input)
++            let input = match control {
++                Control::Keyboard => Input::Keyboard,
++                Control::Debug => Input::Key(KeyCode::F3),
++                _ => Input::Builtin(control),
+             };
++            let (button, input) = (ButtonId::Builtin(control), input);
+             Some((button, Binding::Single(input), self.touchpad_builtin_options(control)))
+         };
+         let Some((button, binding, mut options)) = custom.or_else(builtin) else {
+@@ -1679,7 +1673,7 @@ impl TouchControls {
+         }
+         // Keep one steering finger for the movement group. A latched direction
+         // can be released with the next press anywhere on the group.
+-        if matches!(button, ButtonId::Builtin(Control::Move) | ButtonId::Paddle(_))
++        if button == ButtonId::Builtin(Control::Move)
+             && self.touchpad_contacts.touching(button)
+         {
+             self.touchpad_contacts.fingers.insert(id, None);
+@@ -2494,4 +2488,53 @@ mod tests {
+         }));
+         assert_eq!(uvs_normal > 0, true);
+     }
++
++    #[test]
++    fn native_touchpad_boat_dpad_moves_forward_and_back() {
++        let mut touch = TouchControls::load_ios_controller(None, Some("touchpad"));
++        touch.viewport(844, 390);
++        touch.boat = true;
++        touch.reset_touchpad(Some(Context::World));
++        let [x, y, w, h] = touch.placement(Control::Move).rect(844.0 / 390.0);
++        let forward = [x + w / 2.0, y + h / 6.0];
++        let backward = [x + w / 2.0, y + h * 5.0 / 6.0];
++        let now = Instant::now();
++        assert!(touch.touchpad_contact(1, TouchPhase::Started, forward, now).consumed);
++        let vector = touch.poll_state().left;
++        assert!(vector[1] > 0.5, "native dpad boat forward: {vector:?}");
++        touch.touchpad_contact(1, TouchPhase::Ended, forward, now);
++        assert!(touch.touchpad_contact(2, TouchPhase::Started, backward, now).consumed);
++        let vector = touch.poll_state().left;
++        assert!(vector[1] < -0.5, "native dpad boat backward: {vector:?}");
++        touch.touchpad_contact(2, TouchPhase::Ended, backward, now);
++    }
++
++    #[test]
++    fn native_touchpad_boat_joystick_moves_forward_and_back() {
++        let mut touch = TouchControls {
++            touchpad: Profile::parse(br#"{
++            "version": 1, "movement": "joystick", "layouts": {}
++        }"#),
++            ..TouchControls::default()
++        };
++        touch.viewport(844, 390);
++        touch.settings.experimental_pixel_touch = true;
++        touch.settings.bedrock_joystick = true;
++        touch.settings.launcher_trigger_modes = true;
++        touch.boat = true;
++        touch.reset_touchpad(Some(Context::World));
++        let movement = touch.placement(Control::Move);
++        let [x, y] = movement.center;
++        let now = Instant::now();
++        assert!(touch.touchpad_contact(1, TouchPhase::Started, movement.center, now).consumed);
++        touch.touchpad_contact(1, TouchPhase::Moved, [x, y - movement.size * 0.45], now);
++        let vector = touch.poll_state().left;
++        assert!(vector[1] > 0.5, "native joystick boat forward: {vector:?}");
++        touch.touchpad_contact(1, TouchPhase::Ended, [x, y - movement.size * 0.45], now);
++        assert!(touch.touchpad_contact(2, TouchPhase::Started, movement.center, now).consumed);
++        touch.touchpad_contact(2, TouchPhase::Moved, [x, y + movement.size * 0.45], now);
++        let vector = touch.poll_state().left;
++        assert!(vector[1] < -0.5, "native joystick boat backward: {vector:?}");
++        touch.touchpad_contact(2, TouchPhase::Ended, [x, y + movement.size * 0.45], now);
++    }
+ }

@@ -663,6 +663,15 @@ private struct LauncherPage: View {
                 control("virtualMouse", height: 44)
                 text("打开：由触屏拖动驱动屏幕上的指针；关闭：直接触屏转动视角。", 11, .regular, "subdued")
             }
+            VStack(alignment: .leading, spacing: 4) {
+                text("虚拟鼠标速度", 14, .semibold, "ink").accessibilityHidden(true)
+                HStack(spacing: 10) {
+                    control("virtualMouseSpeed", height: 44)
+                    text(model.text("virtualMouseSpeedValue"), 11, .semibold, "current")
+                        .frame(width: 56, alignment: .trailing)
+                }
+                text("触屏虚拟鼠标模式下的指针移动速度，可调 0.5×～10×。", 11, .regular, "subdued")
+            }
         }
     }
 
@@ -761,22 +770,13 @@ private struct LauncherPage: View {
             }
             settingsCard(spacing: 5, horizontal: 14, vertical: 10) {
                 inputHeader("外接鼠标", icon: "computermouse") { EmptyView() }
-                text("键鼠接入时触控键自动隐藏。视角方向不合适时在这里校正，设置会保存。", 11, .regular, "mouseHint")
+                text("键鼠接入时触控键自动隐藏。灵敏度倍率会乘到游戏内灵敏度上；反转轴可在游戏内选项中调整。", 11, .regular, "mouseHint")
                 if !model.text("diagnostics").isEmpty {
                     text(model.text("diagnostics"), 12, .medium, "diagnostics")
                         .accessibilityIdentifier("nclr.settings.rawMouseDiagnostics")
                 }
-                VStack(alignment: .leading, spacing: 5) {
-                    text("光标样式", 12, .medium, "caption").accessibilityHidden(true)
-                    control("mouseCursor", height: 44)
-                    if model.flag("customCursor") {
-                        Button("选择光标 PNG") { model.action("cursor", [:]) }
-                            .tint(model.color("accent"))
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                    }
-                }
-                inputSlider("mouse", value: "mouseValue", valueWidth: 46)
-                axisRows("mouseAxes")
+                inputSlider("mouseLookSensitivity", value: "mouseLookSensitivityValue", valueWidth: 56,
+                            label: "灵敏度倍率")
             }
             settingsCard(spacing: 6) {
                 eyebrow("关于")
@@ -821,9 +821,10 @@ private struct LauncherPage: View {
         }
     }
 
-    private func inputSlider(_ key: String, value: String, valueWidth: CGFloat) -> some View {
+    private func inputSlider(_ key: String, value: String, valueWidth: CGFloat,
+                             label: String = "灵敏度") -> some View {
         HStack(spacing: 10) {
-            text("灵敏度", 12, .medium, "caption")
+            text(label, 12, .medium, "caption")
             control(key)
             text(model.text(value), 12, .semibold, "accent")
                 .monospacedDigit().frame(width: valueWidth, alignment: .trailing)

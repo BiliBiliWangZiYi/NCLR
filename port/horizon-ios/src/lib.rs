@@ -133,6 +133,16 @@ pub extern "C" fn horizon_ios_poll_hardware_mouse() {
     winit::platform::ios::poll_hardware_mouse();
 }
 
+/// External-mouse look multiplier from the launcher. It changes only the
+/// GameController motion sent to the game, not the menu pointer.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_set_mouse_look_sensitivity(sensitivity: f64) {
+    #[cfg(target_os = "ios")]
+    winit::platform::ios::set_mouse_look_sensitivity(sensitivity);
+    #[cfg(not(target_os = "ios"))]
+    let _ = sensitivity;
+}
+
 /// A missing keyboard or a background transition can suppress UIKit's key-up.
 /// Release every held hardware key in the view that actually owns keyboard input.
 #[unsafe(no_mangle)]

@@ -1,6 +1,6 @@
 # 实现记忆
 
-Last reviewed 2026-12-08
+Last reviewed 2026-12-16
 
 - `scripts/apply-nclrf.py` 在 vendor 准备树内调用 Git 时设置 `GIT_CEILING_DIRECTORIES` 为其父目录，避免发现外层 NCLR 仓库后静默跳过补丁。全新准备后运行该入口应用 NclRf 系列及冻结 ABI1 桥接。
 
@@ -53,8 +53,15 @@ Last reviewed 2026-12-08
 - `ios/main_l1.m` 的触控桥由透明窗口的根视图直接接收手指和 Pencil 的多点触控。游戏窗口保留键盘焦点。触点按 ID 转发，抬起时移除。应用失去活跃状态、隐藏触控层或退出游戏时，取消仍按住的触点。虚拟鼠标手势同时接收拖动，视图及时收到按下和抬起事件。
 - `NCLRCurrentInputRoute` 按设备与系统版本选择旧版 iPhone、iOS 26 及以上的 iPhone、iPadOS 及其他设备的默认路径。现代 iPhone 的 `NCLRModernPhoneInputPolicy` 独立管理指针锁策略与显示，复用既有 UIKit／GCMouse 传输。用户已验证 iOS 27.2 走 UIKit 路径并关闭「执行触控手势」后可操作游戏，游戏内系统指针仍可见。现代 iPhone 适配器在游戏视图和触控覆盖层安装 `UIPointerInteraction`，视角模式返回 `hiddenPointerStyle`，状态切换时 invalidate，失焦、系统键盘或退出游戏时移除交互并恢复指针。用户真机反馈该方案仍无法隐藏系统光标，隐藏问题继续待修复。
 - 用户要求构建模拟器版本后，使用 Rust 1.100.0 的 `aarch64-apple-ios-sim` 重新编译引擎，并经 `scripts/build-launcher.sh` 导出 arm64 模拟器构建 `202612061542`。`ios/compile-app-icon.sh` 读取现有 `SDK_NAME` 和部署目标参数，模拟器与真机图标编译均通过。产物位于主仓库 `dist/ios186-uikit-simulator-20261206/`，包含 `NCLR.app` 和 `NCLR-iOS186-UIKit-Simulator-20261206.app.zip`。官方源码／WASM／IPA 检查、源文件哈希、Mach-O 模拟器平台 7、签名、输入策略符号、原始 PNG 及 ZIP 内全部 89 个文件字节核对通过。隔离的 iOS 18.6 iPhone 16 Pro 模拟器安装启动后显示首页并持续运行，游戏内鼠标行为待验证。
-- 光标样式的保存值为圆点 0、系统 1、自定义 2。界面通过 `NCLRMouseCursorStyleOrder` 按系统、圆点、自定义映射，读取及点击均转换显示索引。支持系统指针的路径在缺少有效保存值时默认系统，旧版 iPhone 默认圆点。已有有效选择优先读取，避免调整显示顺序后改变保存值含义。
-- iOS 26 及以上的 iPhone 与 iPad 在应用启动时绑定 `GCMouse`，连接及成为当前设备的通知对象可在设备列表为空时作为发现来源。原始回调在游戏焦点判断前计数，「外接鼠标」页独立显示原始计数和最近一次游戏移动转发计数。断开设备立即移除其回调并释放接管。
+- 光标样式的保存值为圆点 0、系统 1、自定义 2。设置页不再提供样式切换或 PNG 导入，读取仍兼容已有保存值；支持系统指针的路径在缺少有效保存值时默认系统，旧版 iPhone 默认圆点。旧的显示顺序映射已移除。
+- iOS 26 及以上的 iPhone 与 iPad 在应用启动时发现 `GCMouse`，连接及成为当前设备的通知对象可在设备列表为空时作为发现来源。实际 GCMouse 输入由 winit 接管，壳层不安装鼠标回调；「外接鼠标」页只显示输入路径、设备发现／绑定状态和辅助触控开关，不再统计原始回调或送入游戏次数。
+- 外接鼠标视角灵敏度倍率保存在 `NCLRInputPreferences.mouseLookSensitivity`（0.5–10，默认 1.0）；设置滑块和 `NCLRGameLaunchCoordinator` 启动前都会调用 `horizon_ios_set_mouse_look_sensitivity`，经 horizon-ios 传到 winit 的 `hardware_mouse`，只乘到 GCMouse 的 `DeviceEvent::MouseMotion`，菜单 `CursorMoved` 仍按原始位移；游戏内 `mouseSensitivity` 叠加生效。
+- 触控页「虚拟鼠标速度」滑块写入 `NCLRInputPreferences.mouseSensitivity`（0.5–10，默认 1.5），通过 `NCLRVirtualMouse` 应用到触屏虚拟指针；它不控制外接鼠标的视角倍率（`mouseLookSensitivity`）。
+- keypad 的专用「菜单 L/R 位置」设置块、`NCLRMenuPairEditor` 及其读写入口已移除；keypad 与 touchpad 的 L/R 位置继续在布局编辑器画布上拖动，保存到 `keymap.json` 的 `menuButtons.<controller>.l/r`。touchpad 编辑器的 L/R 拖动块现在不按场景隐藏，所有场景都显示。
+- 菜单指针 L/R 的大小倍率保存在同一控制器的 `menuButtons.<controller>.scale`（0.5–2.0，默认 1.0）；`NCLRKeymap` 的 `menuButtonScaleForController:` / `setMenuButtonScale:controller:` 负责读取、限制和写入。keypad 的「菜单 L/R 大小」滑块位于「触控设置」，touchpad 编辑器在场景选择器下方提供该滑块；两者都只调整当前控制器，L 与 R 共用倍率。
+- `patches/0068-nclr-menu-pair-size.patch` 给引擎 `touch::layout::Settings` 增加 `menu_pair_scale`，`apply_launcher_keymap` 读取 `menuButtons.<controller>.scale`，`sync_ios_menu_pointer_pair` 把它传给 `ios_menu_pointer::Pointer`；绘制、命中、默认位置和边界都使用缩放后的尺寸，`reset` 保留倍率。`scripts/apply-nclrf.py` 在 0067 之后应用它；引擎 `save_touch_option` 会保留 `menuButtons` 中的其他键。
+- `patches/0069-nclr-touchpad-boat-move.patch` 用 `TouchControls::uses_boat_paddles()` 统一判断是否启用标准 Bedrock 船桨：仅当 `boat`、实验触控开启且没有原生 touchpad profile 时，`pixel_controls` 的命中／绘制和 `touch.rs` 的船桨状态才会接管；原生 touchpad 的 Move 命中与状态继续使用普通移动控件。`touchpad_contact_with_keyboard` 不再把船模式的 `Control::Move` 映射成 `Input::Paddle`。回归测试覆盖原生 touchpad 十字键和摇杆的前进／后退，原有 Bedrock 双桨测试保留；`scripts/apply-nclrf.py` 在 0068 之后应用它。
+- 2026-12-16 在临时引擎副本上定向运行 `cargo test -p horizon-client-render --lib --profile fast native_touchpad_boat --offline`（2 项通过）和 `bedrock_boat_paddles_combine_and_release_independently`（1 项通过）；完整 IPA 仍由 macOS 构建。
 - 菜单触摸转换为鼠标左键后，跨界面释放仍需走鼠标路径。否则 `physical_buttons` 残留左键，`apply_touch_attack` 的多设备保护会保留攻击状态。`menu_mouse_touch` 按手指记录该输入，`route_menu_mouse_touch` 覆盖进入世界后的释放、取消与其他手指隔离。
 - 像素动作键在地面也为下降格预留空间，并避让下方背包、副手和盾牌。飞行与浅水的上升键复用跳跃锚点。斜方向按纵向移动状态分别显示前方或后方两个角。
 - touchpad 从 `touchpad.json` 读取移动和交互选项。keypad 的 `mode` 与 `split_controls` 沿用原格式。

@@ -317,6 +317,12 @@ pub fn set_indirect_pointer_ignored(ignored: bool) {
     crate::platform_impl::set_indirect_pointer_ignored(ignored);
 }
 
+/// Multiplier for the look delta of a GameController mouse. The NCLR shell
+/// sets this from the launcher; menu pointer coordinates are not scaled.
+pub fn set_mouse_look_sensitivity(sensitivity: f64) {
+    crate::platform_impl::set_mouse_look_sensitivity(sensitivity);
+}
+
 /// Committed text from the shell's IME view (Chinese composition included).
 pub fn send_ime_commit(text: &str) {
     crate::platform_impl::hardware_input::send_ime_commit(text);

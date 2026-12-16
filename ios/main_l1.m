@@ -77,6 +77,7 @@ extern void horizon_ios_set_locked_mouse_cursor(int locked);
 extern void horizon_ios_hardware_mouse_button(int button, int pressed);
 extern void horizon_ios_hardware_mouse_scroll(double dx, double dy);
 extern void horizon_ios_poll_hardware_mouse(void);
+extern void horizon_ios_set_mouse_look_sensitivity(double sensitivity);
 extern void horizon_ios_release_hardware_keys(void);
 extern void horizon_ios_gamepad_state(uint32_t buttons, float left_x, float left_y,
                                       float right_x, float right_y, float left_trigger,
@@ -890,9 +891,6 @@ typedef NS_ENUM(NSInteger, NCLRMouseCursorStyle) {
     NCLRMouseCursorCustom,
 };
 
-static NSArray<NSNumber *> *NCLRMouseCursorStyleOrder(void) {
-    return @[@(NCLRMouseCursorSystem), @(NCLRMouseCursorDot), @(NCLRMouseCursorCustom)];
-}
 /// L54's virtual-mouse drag mode: a one-finger drag outside the touch
 /// controls turns the view through the mouse path while the on-screen
 /// controls stay alive. Enabled from the saved preference or the
@@ -1666,10 +1664,6 @@ static void NCLRObserveGamepadCurrent(id target) {
 @property (nonatomic, strong) GCMouse *notifiedMouse;
 @property (nonatomic, weak) GCMouse *disconnectedMouse;
 @property (nonatomic, copy) NSArray *mouseObservers;
-@property (nonatomic) NSUInteger rawMouseMoves;
-@property (nonatomic) NSUInteger rawMouseButtons;
-@property (nonatomic) NSUInteger rawMouseScrolls;
-@property (nonatomic) NSUInteger gameMouseMoves;
 @property (nonatomic, strong) NSMutableSet<NSNumber *> *keysDown;
 @property (nonatomic, strong) NSNumber *repeatKey;
 @property (nonatomic, strong) NSTimer *keyRepeatTimer;
@@ -1853,10 +1847,8 @@ static BOOL NCLRVirtualMouseActive(void) {
     NSString *status = self.mouse.mouseInput.mouseMovedHandler ? @"已绑定" :
         (self.mouse ? @"已发现，等待输入接口" : @"未发现设备");
     NSString *routes[] = {@"iPhone 旧版", @"iPhone UIKit", @"iPadOS", @"默认"};
-    return [NSString stringWithFormat:@"输入路径 %@\nGameController %@ · 辅助触控 %@\n原始回调 · 移动 %lu · 按键 %lu · 滚轮 %lu\n送入游戏 · 移动 %lu",
-            routes[NCLRCurrentInputRoute()], status, UIAccessibilityIsAssistiveTouchRunning() ? @"开" : @"关",
-            (unsigned long)self.rawMouseMoves, (unsigned long)self.rawMouseButtons,
-            (unsigned long)self.rawMouseScrolls, (unsigned long)self.gameMouseMoves];
+    return [NSString stringWithFormat:@"输入路径 %@\nGameController %@ · 辅助触控 %@",
+            routes[NCLRCurrentInputRoute()], status, UIAccessibilityIsAssistiveTouchRunning() ? @"开" : @"关"];
 }
 
 - (void)start {
@@ -1864,7 +1856,6 @@ static BOOL NCLRVirtualMouseActive(void) {
     [self startMouseObservation];
     self.running = YES;
     NCLRGamepadSuspended = NO;
-    self.gameMouseMoves = 0;
     self.loggedPhoneGameClick = NO;
     self.lastPhoneMouseButton = 0;
     self.phoneMouseResumeAt = 0;
@@ -2523,7 +2514,6 @@ static BOOL NCLRVirtualMouseActive(void) {
 
 - (void)handleHardwareMouseButton:(int)button pressed:(BOOL)pressed {
     NCLRRunOnMain(^{
-        self.rawMouseButtons++;
         if (!self.running) return;
         [self refreshPointerLock];
         if (NCLRUsesPhoneMouseCapture()) {
@@ -2560,9 +2550,6 @@ static BOOL NCLRVirtualMouseActive(void) {
         // view move in steps.
         NCLRHardwareInput *bridge = NCLRHardwareInput.shared;
         if (!boundMouse || bridge.mouse != boundMouse) return;
-        if (bridge.rawMouseMoves++ == 0) {
-            NCLRLog(@"input: first raw GCMouse motion dx=%.2f dy=%.2f", deltaX, deltaY);
-        }
         if (bridge.running) [bridge applyMotionDX:deltaX dy:deltaY];
     };
     mouse.mouseInput.leftButton.pressedChangedHandler =
@@ -2595,7 +2582,6 @@ static BOOL NCLRVirtualMouseActive(void) {
         NCLRRunOnMain(^{
             NCLRHardwareInput *input = NCLRHardwareInput.shared;
             if (!boundMouse || input.mouse != boundMouse) return;
-            input.rawMouseScrolls++;
             if (input.mouseInputActive && input.gamePointerWindow.isKeyWindow) {
                 [input beginPhoneMouseCapture];
                 if (NCLRUsesPhoneMouseCapture() && !input.phoneMouseCaptured) return;
@@ -2658,9 +2644,6 @@ static BOOL NCLRVirtualMouseActive(void) {
     [self beginPhoneMouseCapture];
     if (NCLRUsesPhoneMouseCapture() && !self.phoneMouseCaptured) return;
     if (!self.mouseLook && !self.phoneMouseCaptured && !self.lockHeld) return;
-    if (self.gameMouseMoves++ == 0) {
-        NCLRLog(@"input: first GCMouse motion sent to game (look=%d locked=%d)", self.mouseLook, self.lockHeld);
-    }
     if (self.mouseLook) {
         double dx = NCLRMouseSwapAxes ? deltaY : deltaX;
         double dy = -(NCLRMouseSwapAxes ? deltaX : deltaY);
@@ -2858,17 +2841,14 @@ static BOOL NCLRVirtualMouseActive(void) {
     GCMouse *mouse = self.mouse ?: GCMouse.current ?: GCMouse.mice.firstObject;
     NSString *status = self.mouse.mouseInput.mouseMovedHandler ? @"已绑定" :
         (mouse ? @"已发现，进入游戏后绑定" : @"未发现设备");
-    return [NSString stringWithFormat:@"输入路径 iPhone 旧版\nGameController %@ · 辅助触控 %@\n原始回调 · 移动 %lu · 按键 %lu · 滚轮 %lu\n送入游戏 · 移动 %lu",
-            status, UIAccessibilityIsAssistiveTouchRunning() ? @"开" : @"关",
-            (unsigned long)self.rawMouseMoves, (unsigned long)self.rawMouseButtons,
-            (unsigned long)self.rawMouseScrolls, (unsigned long)self.gameMouseMoves];
+    return [NSString stringWithFormat:@"输入路径 iPhone 旧版\nGameController %@ · 辅助触控 %@",
+            status, UIAccessibilityIsAssistiveTouchRunning() ? @"开" : @"关"];
 }
 
 - (void)start {
     if (self.running) return;
     self.running = YES;
     NCLRGamepadSuspended = NO;
-    self.gameMouseMoves = 0;
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
     [center addObserver:self selector:@selector(devicesChanged:)
                    name:GCKeyboardDidConnectNotification object:nil];
@@ -3213,7 +3193,6 @@ static BOOL NCLRVirtualMouseActive(void) {
     }
     if (!self.mouseInputActive || !self.gamePointerWindow.isKeyWindow) return;
     if (self.mouseLook) {
-        self.gameMouseMoves++;
         double dx = NCLRMouseSwapAxes ? deltaY : deltaX;
         double dy = -(NCLRMouseSwapAxes ? deltaX : deltaY);
         if (NCLRMouseInvertX) dx = -dx;
@@ -3225,7 +3204,6 @@ static BOOL NCLRVirtualMouseActive(void) {
             horizon_ios_set_locked_mouse_cursor(1);
             NCLRLog(@"input: using iPhone relative menu cursor until UIKit hover arrives");
         }
-        self.gameMouseMoves++;
         UIView *view = self.gamePointerWindow.rootViewController.view;
         if (!self.cursorReady) [self publishMenuCursorInView:view];
         self.cursor = CGPointMake(self.cursor.x + deltaX, self.cursor.y - deltaY);
@@ -3713,6 +3691,7 @@ static NSData *NCLRReadMouseCursorPNG(NSURL *url) {
 @property (nonatomic, assign) BOOL mouseInvertY;
 @property (nonatomic, assign) BOOL mouseSwapAxes;
 @property (nonatomic, assign) CGFloat mouseSensitivity;
+@property (nonatomic, assign) CGFloat mouseLookSensitivity;
 @property (nonatomic, assign) NCLRMouseCursorStyle mouseCursorStyle;
 @property (nonatomic, assign) BOOL virtualMouse;
 + (instancetype)shared;
@@ -3735,6 +3714,7 @@ static NSData *NCLRReadMouseCursorPNG(NSURL *url) {
         preferences.mouseInvertY = NCLRInputFlag(json, @"mouseInvertY");
         preferences.mouseSwapAxes = NCLRInputFlag(json, @"mouseSwapAxes");
         preferences.mouseSensitivity = NCLRInputSensitivity(json, @"mouseSensitivity", 1.5, 0.5, 10.0);
+        preferences.mouseLookSensitivity = NCLRInputSensitivity(json, @"mouseLookSensitivity", 1.0, 0.5, 10.0);
         preferences.mouseCursorStyle = NCLRUsesPhoneMouseCapture() ? NCLRMouseCursorDot : NCLRMouseCursorSystem;
         NSNumber *cursorStyle = stored[@"mouseCursorStyle"];
         if ([cursorStyle isKindOfClass:NSNumber.class]
@@ -3769,6 +3749,7 @@ static NSData *NCLRReadMouseCursorPNG(NSURL *url) {
         @"mouseInvertY": @(self.mouseInvertY),
         @"mouseSwapAxes": @(self.mouseSwapAxes),
         @"mouseSensitivity": @(self.mouseSensitivity),
+        @"mouseLookSensitivity": @(self.mouseLookSensitivity),
         @"mouseCursorStyle": @(self.mouseCursorStyle),
         @"virtualMouse": @(self.virtualMouse),
     } forKey:NCLRHardwareInputPreference];
@@ -3823,7 +3804,8 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
 /// keymap.json): a button reads what they typed instead of the key name.
 @property (nonatomic, strong) NSMutableDictionary<NSString *, NSString *> *labels;
 /// The menu pointer's L and R per controller ("touchpad"/"keypad"), as
-/// `{"touchpad": {"l": [x, y], "r": [x, y]}, ...}` of screen fractions.
+/// `{"touchpad": {"l": [x, y], "r": [x, y], "scale": 1.0}, ...}` of screen
+/// fractions.
 @property (nonatomic, strong) NSMutableDictionary<NSString *, NSMutableDictionary *> *menuButtons;
 @property (nonatomic, strong) NSMutableSet<NSString *> *hiddenKeys;
 @property (nonatomic, strong) NSMutableArray<NSMutableDictionary *> *menuKeys;
@@ -3850,6 +3832,8 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
 - (void)setCanvasLabel:(NSString *)label forKey:(NSString *)key;
 - (CGPoint)menuButtonCentre:(NSInteger)index controller:(NSString *)controller;
 - (void)setMenuButtonCentre:(CGPoint)centre index:(NSInteger)index controller:(NSString *)controller;
+- (CGFloat)menuButtonScaleForController:(NSString *)controller;
+- (void)setMenuButtonScale:(CGFloat)scale controller:(NSString *)controller;
 - (void)resetLayout;
 @end
 
@@ -4355,6 +4339,25 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
     NSMutableDictionary *pair = [self.menuButtons[name] isKindOfClass:NSMutableDictionary.class]
         ? self.menuButtons[name] : [NSMutableDictionary dictionary];
     pair[index == 0 ? @"l" : @"r"] = @[@(centre.x), @(centre.y)];
+    self.menuButtons[name] = pair;
+    [self save];
+}
+
+/// The size multiplier for the menu pointer's pair, 1.0 when not set.
+- (CGFloat)menuButtonScaleForController:(NSString *)controller {
+    NSDictionary *pair = self.menuButtons[controller ?: @"touchpad"];
+    NSNumber *value = [pair[@"scale"] isKindOfClass:NSNumber.class] ? pair[@"scale"] : nil;
+    if (value == nil || !isfinite(value.doubleValue)) return 1.0;
+    return MAX(0.5, MIN(2.0, value.doubleValue));
+}
+
+- (void)setMenuButtonScale:(CGFloat)scale controller:(NSString *)controller {
+    if (!isfinite(scale)) return;
+    scale = MAX(0.5, MIN(2.0, scale));
+    NSString *name = controller ?: @"touchpad";
+    NSMutableDictionary *pair = [self.menuButtons[name] isKindOfClass:NSMutableDictionary.class]
+        ? self.menuButtons[name] : [NSMutableDictionary dictionary];
+    pair[@"scale"] = @(scale);
     self.menuButtons[name] = pair;
     [self save];
 }
@@ -6036,6 +6039,9 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
             }
         }
     }
+    // The engine's own mouseSensitivity still applies; this is the launcher's
+    // extra multiplier for hardware-mouse look deltas.
+    horizon_ios_set_mouse_look_sensitivity(input.mouseLookSensitivity);
     NCLRHardwareGameActive = YES;
     [[NCLRHardwareInput shared] start];
     // The engine picks HDR10 whenever the surface's colorspaces list it, and an
@@ -7723,99 +7729,6 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
         [picked isEqualToString:@"键盘"] || [picked isEqualToString:@"系统键盘"];
 }
 
-/// The menu pointer's L and R, dragged into place on a small preview: the pair
-/// the game draws over an inventory, the pause menu and chat.
-@interface NCLRMenuPairEditor : UIView
-@property (nonatomic, assign) CGPoint left;
-@property (nonatomic, assign) CGPoint right;
-/// Called after a drag, so the page can store the two places.
-@property (nonatomic, copy) void (^onChange)(void);
-- (void)setLeft:(CGPoint)left right:(CGPoint)right;
-@end
-
-@implementation NCLRMenuPairEditor {
-    UIView *_leftButton;
-    UIView *_rightButton;
-}
-
-- (instancetype)initWithFrame:(CGRect)frame {
-    self = [super initWithFrame:frame];
-    if (self) {
-        self.backgroundColor = NCLRColor(0.12, 0.12, 0.12, 1.0);
-        self.layer.cornerRadius = 10.0;
-        self.clipsToBounds = YES;
-        _leftButton = [self square:@"L"];
-        _rightButton = [self square:@"R"];
-        [self addSubview:_leftButton];
-        [self addSubview:_rightButton];
-        _left = CGPointMake(0.88, 0.42);
-        _right = CGPointMake(0.95, 0.42);
-    }
-    return self;
-}
-
-- (UIView *)square:(NSString *)title {
-    UIView *square = [[UIView alloc] initWithFrame:CGRectMake(0.0, 0.0, 44.0, 44.0)];
-    square.backgroundColor = NCLRColor(0.72, 0.72, 0.72, 1.0);
-    square.layer.cornerRadius = 6.0;
-    square.layer.borderWidth = 1.0;
-    square.layer.borderColor = UIColor.whiteColor.CGColor;
-    square.userInteractionEnabled = YES;
-    square.isAccessibilityElement = YES;
-    square.accessibilityLabel = title;
-    UILabel *label = [[UILabel alloc] initWithFrame:square.bounds];
-    label.text = title;
-    label.textAlignment = NSTextAlignmentCenter;
-    label.textColor = UIColor.whiteColor;
-    label.font = [UIFont systemFontOfSize:16.0 weight:UIFontWeightSemibold];
-    label.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    [square addSubview:label];
-    [square addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self
-                                                                        action:@selector(dragged:)]];
-    return square;
-}
-
-- (void)setLeft:(CGPoint)left right:(CGPoint)right {
-    _left = CGPointMake(MIN(MAX(left.x, 0.05), 0.95), MIN(MAX(left.y, 0.05), 0.95));
-    _right = CGPointMake(MIN(MAX(right.x, 0.05), 0.95), MIN(MAX(right.y, 0.05), 0.95));
-    [self setNeedsLayout];
-}
-
-- (void)layoutSubviews {
-    [super layoutSubviews];
-    [self place:_leftButton at:self.left];
-    [self place:_rightButton at:self.right];
-}
-
-- (void)place:(UIView *)view at:(CGPoint)centre {
-    CGFloat width = self.bounds.size.width;
-    CGFloat height = self.bounds.size.height;
-    if (width <= 0.0 || height <= 0.0) return;
-    CGFloat half_w = MIN(22.0, width / 2.0);
-    CGFloat half_h = MIN(22.0, height / 2.0);
-    view.bounds = CGRectMake(0.0, 0.0, half_w * 2.0, half_h * 2.0);
-    view.center = CGPointMake(MIN(MAX(centre.x * width, half_w), width - half_w),
-                              MIN(MAX(centre.y * height, half_h), height - half_h));
-}
-
-- (void)dragged:(UIPanGestureRecognizer *)pan {
-    UIView *view = pan.view;
-    if (view == nil) return;
-    CGPoint point = [pan locationInView:self];
-    CGFloat width = MAX(self.bounds.size.width, 1.0);
-    CGFloat height = MAX(self.bounds.size.height, 1.0);
-    CGPoint centre = CGPointMake(MIN(MAX(point.x / width, 0.05), 0.95),
-                                 MIN(MAX(point.y / height, 0.05), 0.95));
-    if (view == _leftButton) {
-        self.left = centre;
-    } else {
-        self.right = centre;
-    }
-    [self setNeedsLayout];
-    if (pan.state == UIGestureRecognizerStateEnded && self.onChange) self.onChange();
-}
-@end
-
 @interface NCLRKeymapController : NCLRPageController <UIDocumentPickerDelegate>
 @property (nonatomic, strong) UISlider *sizeSlider;
 @property (nonatomic, strong) UILabel *sizeValue;
@@ -7827,9 +7740,10 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
 @property (nonatomic, strong) UISegmentedControl *modeControl;
 @property (nonatomic, strong) UISwitch *dynamicSwitch;
 @property (nonatomic, strong) UISegmentedControl *presetControl;
-@property (nonatomic, strong) NCLRMenuPairEditor *menuPairEditor;
 @property (nonatomic, strong) UIButton *menuLeftCanvasButton;
 @property (nonatomic, strong) UIButton *menuRightCanvasButton;
+@property (nonatomic, strong) UISlider *menuPairSizeSlider;
+@property (nonatomic, strong) UILabel *menuPairSizeValue;
 @property (nonatomic, strong) UITextField *keyLabelField;
 @property (nonatomic, strong) UIButton *keyArtButton;
 /// The key the image picker is choosing for (nil when the picker is not for art).
@@ -7885,15 +7799,11 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
 static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 
 // The launcher and the game read the same controller profile from Documents.
-@interface NCLRSettingsController : NCLRPageController <UIDocumentPickerDelegate>
+@interface NCLRSettingsController : NCLRPageController
 @property (nonatomic, strong) UISlider *gyroSlider;
 @property (nonatomic, strong) UISwitch *gyroInvertXSwitch;
 @property (nonatomic, strong) UISwitch *gyroInvertYSwitch;
-@property (nonatomic, strong) UISwitch *mouseInvertXSwitch;
-@property (nonatomic, strong) UISwitch *mouseInvertYSwitch;
-@property (nonatomic, strong) UISwitch *mouseSwapAxesSwitch;
-@property (nonatomic, strong) UISlider *mouseSensitivitySlider;
-@property (nonatomic, strong) UISegmentedControl *mouseCursorStyleControl;
+@property (nonatomic, strong) UISlider *mouseLookSensitivitySlider;
 @property (nonatomic, copy) NSString *lastMouseDiagnostics;
 @property (nonatomic, strong) NSTimer *mouseDiagnosticTimer;
 @end
@@ -7991,15 +7901,8 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     self.gyroInvertXSwitch = [self gyroAxisSwitch:preferences.gyroInvertX label:@"反转 X 轴（左右）" enabled:gyroControlsEnabled];
     self.gyroInvertYSwitch = [self gyroAxisSwitch:preferences.gyroInvertY label:@"反转 Y 轴（上下）" enabled:gyroControlsEnabled];
 
-    self.mouseCursorStyleControl = [self segments:@[@"系统", @"圆点", @"自定义"]
-        index:[NCLRMouseCursorStyleOrder() indexOfObject:@(preferences.mouseCursorStyle)]
-        action:@selector(mouseCursorStyleChanged:)];
-    self.mouseCursorStyleControl.accessibilityLabel = @"光标样式";
-    self.mouseSensitivitySlider = [self sliderWithMinimum:.5 maximum:10 value:preferences.mouseSensitivity
-        label:@"鼠标灵敏度" action:@selector(mouseSensitivityChanged:)];
-    self.mouseInvertXSwitch = [self mouseAxisSwitch:preferences.mouseInvertX label:@"反转 X 轴（左右）"];
-    self.mouseInvertYSwitch = [self mouseAxisSwitch:preferences.mouseInvertY label:@"反转 Y 轴（上下）"];
-    self.mouseSwapAxesSwitch = [self mouseAxisSwitch:preferences.mouseSwapAxes label:@"交换 X / Y 轴"];
+    self.mouseLookSensitivitySlider = [self sliderWithMinimum:0.5 maximum:10 value:preferences.mouseLookSensitivity
+        label:@"外接鼠标视角灵敏度倍率" action:@selector(mouseLookSensitivityChanged:)];
 
     NSString *bundleVersion = [NSBundle mainBundle].infoDictionary[@"NCLRVersionName"] ?: @"V2.0.1";
     __weak typeof(self) weakSelf = self;
@@ -8007,18 +7910,15 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
         @"theme": theme, @"source": source, @"downloadConcurrency": downloadConcurrency, @"wasm": wasm, @"motion": motion,
         @"gyroEnabled": gyroEnabled, @"gyro": self.gyroSlider,
         @"gyroAxes": @[self.gyroInvertXSwitch, self.gyroInvertYSwitch], @"gyroAvailable": @(gyroAvailable),
-        @"mouseCursor": self.mouseCursorStyleControl, @"mouse": self.mouseSensitivitySlider,
-        @"mouseAxes": @[self.mouseInvertXSwitch, self.mouseInvertYSwitch, self.mouseSwapAxesSwitch],
+        @"mouseLookSensitivity": self.mouseLookSensitivitySlider,
+        @"mouseLookSensitivityValue": [NSString stringWithFormat:@"%.2f×", self.mouseLookSensitivitySlider.value],
         @"concurrencyValue": [NSString stringWithFormat:@"%ld 路", (long)concurrency],
         @"wasmValue": wasm.accessibilityValue,
         @"gyroValue": [NSString stringWithFormat:@"%.2f×", self.gyroSlider.value],
-        @"mouseValue": [NSString stringWithFormat:@"%.2f×", self.mouseSensitivitySlider.value],
-        @"customCursor": @(preferences.mouseCursorStyle == NCLRMouseCursorCustom),
         @"diagnostics": self.lastMouseDiagnostics ?: @"",
         @"about": [NSString stringWithFormat:@"NCLR Launcher · %@\n作者 ZRXMAXLNX、可心\nMinecraft 是 Mojang / Microsoft 的产品；本项目不是官方产品。", bundleVersion],
     } action:^(NSString *action, NSDictionary *unused) {
         if ([action isEqual:@"editBackground"]) [weakSelf editLauncherBackground];
-        else if ([action isEqual:@"cursor"]) [weakSelf pickMouseCursorPNG];
         else if ([action isEqual:@"clear"]) [weakSelf clearData];
     }];
 }
@@ -8070,79 +7970,6 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     [input save];
 }
 
-- (UISwitch *)mouseAxisSwitch:(BOOL)on label:(NSString *)label {
-    UISwitch *toggle = [[UISwitch alloc] init];
-    toggle.on = on;
-    toggle.onTintColor = NCLRAccent();
-    toggle.accessibilityLabel = label;
-    [toggle addTarget:self action:@selector(mouseAxesChanged) forControlEvents:UIControlEventValueChanged];
-    return toggle;
-}
-
-- (void)refreshMouseCursorStyleControl {
-    NSArray<NSNumber *> *styles = NCLRMouseCursorStyleOrder();
-    NCLRMouseCursorStyle style = NCLRInputPreferences.shared.mouseCursorStyle;
-    self.mouseCursorStyleControl.selectedSegmentIndex = [styles indexOfObject:@(style)];
-    [self.pageContent updateValues:@{@"customCursor": @(style == NCLRMouseCursorCustom)}];
-}
-
-- (void)mouseCursorStyleChanged:(UISegmentedControl *)sender {
-    NSArray<NSNumber *> *styles = NCLRMouseCursorStyleOrder();
-    NSInteger index = sender.selectedSegmentIndex;
-    if (index < 0 || index >= (NSInteger)styles.count) return;
-    NCLRMouseCursorStyle style = styles[index].integerValue;
-    if (style == NCLRMouseCursorCustom && !NCLRReadMouseCursorPNG(NCLRCustomMouseCursorURL())) {
-        [self refreshMouseCursorStyleControl];
-        [self pickMouseCursorPNG];
-        return;
-    }
-    NCLRInputPreferences.shared.mouseCursorStyle = style;
-    [NCLRInputPreferences.shared save];
-    [self refreshMouseCursorStyleControl];
-}
-
-- (void)pickMouseCursorPNG {
-    UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
-        initForOpeningContentTypes:@[UTTypePNG] asCopy:YES];
-    picker.delegate = self;
-    [self presentViewController:picker animated:YES completion:nil];
-}
-
-- (void)documentPicker:(UIDocumentPickerViewController *)controller
-    didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
-    NSURL *url = urls.firstObject;
-    if (!url) return;
-    BOOL scoped = [url startAccessingSecurityScopedResource];
-    NSData *data = NCLRReadMouseCursorPNG(url);
-    if (scoped) [url stopAccessingSecurityScopedResource];
-    NSError *error = nil;
-    if (data && [data writeToURL:NCLRCustomMouseCursorURL() options:NSDataWritingAtomic error:&error]) {
-        NCLRInputPreferences.shared.mouseCursorStyle = NCLRMouseCursorCustom;
-        [NCLRInputPreferences.shared save];
-        [self refreshMouseCursorStyleControl];
-        return;
-    }
-    NSString *message = error.localizedDescription ?: @"请选择可读取的 PNG，宽高各不超过 256 像素，文件不超过 2 MB。";
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"无法导入光标"
-        message:message preferredStyle:UIAlertControllerStyleAlert];
-    [alert addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
-    [self presentViewController:alert animated:YES completion:nil];
-}
-
-- (void)mouseAxesChanged {
-    NCLRInputPreferences *input = NCLRInputPreferences.shared;
-    input.mouseInvertX = self.mouseInvertXSwitch.on;
-    input.mouseInvertY = self.mouseInvertYSwitch.on;
-    input.mouseSwapAxes = self.mouseSwapAxesSwitch.on;
-    [input save];
-}
-
-- (void)mouseSensitivityChanged:(UISlider *)sender {
-    [self.pageContent updateValues:@{@"mouseValue": [NSString stringWithFormat:@"%.2f×", sender.value]}];
-    NCLRInputPreferences.shared.mouseSensitivity = sender.value;
-    [NCLRInputPreferences.shared save];
-}
-
 - (void)gyroToggled:(UISwitch *)sender {
     NCLRInputPreferences.shared.gyroEnabled = sender.on;
     self.gyroSlider.enabled = sender.on;
@@ -8155,6 +7982,13 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     [self.pageContent updateValues:@{@"gyroValue": [NSString stringWithFormat:@"%.2f×", sender.value]}];
     NCLRInputPreferences.shared.gyroSensitivity = sender.value;
     [NCLRInputPreferences.shared save];
+}
+
+- (void)mouseLookSensitivityChanged:(UISlider *)sender {
+    NCLRInputPreferences.shared.mouseLookSensitivity = sender.value;
+    [NCLRInputPreferences.shared save];
+    [self.pageContent updateValues:@{@"mouseLookSensitivityValue": [NSString stringWithFormat:@"%.2f×", sender.value]}];
+    horizon_ios_set_mouse_look_sensitivity(sender.value);
 }
 
 - (void)pageBlurChanged:(UISwitch *)sender {
@@ -8446,24 +8280,31 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     self.styleControl.selectedSegmentIndex = NCLRKeymap.shared.buttonStyle;
     [self.styleControl addTarget:self action:@selector(styleChanged:)
                 forControlEvents:UIControlEventValueChanged];
-    UILabel *menuPairLabel = [self label:@"菜单 L/R 位置" size:12.0 weight:UIFontWeightSemibold
-                                   color:NCLRColor(0.94, 0.94, 0.94, 1.0)];
-    self.menuPairEditor = [[NCLRMenuPairEditor alloc] initWithFrame:CGRectMake(0.0, 0.0, 0.0, 150.0)];
-    self.menuPairEditor.accessibilityLabel = @"菜单左右键位置";
-    __weak typeof(self) weakPair = self;
-    self.menuPairEditor.onChange = ^{ [weakPair storeMenuPair]; };
-    [self loadMenuPair];
-    UILabel *menuPairHint = [self label:@"拖动下面两个方块，调整菜单里 L/R 两个键的位置"
-                                   size:11.0 weight:UIFontWeightRegular
-                                  color:NCLRColor(0.75, 0.75, 0.75, 1.0)];
-    menuPairHint.numberOfLines = 0;
-    UIStackView *menuPairSection = [[UIStackView alloc] initWithArrangedSubviews:
-        @[menuPairLabel, menuPairHint, self.menuPairEditor]];
-    menuPairSection.axis = UILayoutConstraintAxisVertical;
-    menuPairSection.spacing = 6.0;
-    [self.menuPairEditor.heightAnchor constraintEqualToConstant:150.0].active = YES;
+    UILabel *menuPairSizeLabel = [self label:@"菜单 L/R 大小" size:12.0 weight:UIFontWeightSemibold
+                                      color:NCLRColor(0.94, 0.94, 0.94, 1.0)];
+    self.menuPairSizeSlider = [[UISlider alloc] init];
+    self.menuPairSizeSlider.translatesAutoresizingMaskIntoConstraints = NO;
+    self.menuPairSizeSlider.minimumValue = 0.5f;
+    self.menuPairSizeSlider.maximumValue = 2.0f;
+    self.menuPairSizeSlider.value = [NCLRKeymap.shared menuButtonScaleForController:NCLRActiveTouchController()];
+    self.menuPairSizeSlider.minimumTrackTintColor = NCLRColor(0.95, 0.95, 0.95, 1.0);
+    self.menuPairSizeSlider.accessibilityLabel = @"菜单 L/R 大小";
+    self.menuPairSizeSlider.accessibilityValue = [NSString stringWithFormat:@"%.2fx", self.menuPairSizeSlider.value];
+    [self.menuPairSizeSlider addTarget:self action:@selector(menuPairSizeChanged:)
+                      forControlEvents:UIControlEventValueChanged];
+    self.menuPairSizeValue = [self label:[NSString stringWithFormat:@"%.2fx", self.menuPairSizeSlider.value]
+                                    size:11.0 weight:UIFontWeightSemibold
+                                   color:NCLRColor(0.95, 0.95, 0.95, 1.0)];
+    self.menuPairSizeValue.textAlignment = NSTextAlignmentRight;
+    UIStackView *menuPairSizeRow = [[UIStackView alloc] initWithArrangedSubviews:
+        @[menuPairSizeLabel, self.menuPairSizeSlider, self.menuPairSizeValue]];
+    menuPairSizeRow.axis = UILayoutConstraintAxisHorizontal;
+    menuPairSizeRow.spacing = 10.0;
+    menuPairSizeRow.alignment = UIStackViewAlignmentCenter;
+    menuPairSizeRow.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.menuPairSizeValue.widthAnchor constraintEqualToConstant:48.0].active = YES;
     UIStackView *settings = [[UIStackView alloc] initWithArrangedSubviews:
-        @[self.styleControl, menuPairSection, self.sizeRow, opacityRow,
+        @[self.styleControl, menuPairSizeRow, self.sizeRow, opacityRow,
           self.modeControl, dynamicRow, leftRow, sprintRow, sensitivityRow,
           deadzoneRow, sprintButtonRow, iconLabelsRow]];
     settings.axis = UILayoutConstraintAxisVertical;
@@ -9213,7 +9054,8 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
         [NCLRKeymap.shared menuButtonCentre:1 controller:controller],
     };
     NSArray<UIButton *> *buttons = @[self.menuLeftCanvasButton, self.menuRightCanvasButton];
-    CGFloat side = MAX(30.0, MIN(46.0, CGRectGetHeight(area) * 0.13));
+    CGFloat scale = [NCLRKeymap.shared menuButtonScaleForController:controller];
+    CGFloat side = MAX(30.0, MIN(46.0, CGRectGetHeight(area) * 0.13)) * scale;
     for (NSInteger index = 0; index < 2; index++) {
         UIButton *button = buttons[index];
         CGFloat cx = area.origin.x + centres[index].x * area.size.width;
@@ -9241,7 +9083,6 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
         [NCLRKeymap.shared setMenuButtonCentre:CGPointMake(x, y)
                                           index:index
                                      controller:NCLRActiveTouchController()];
-        [self loadMenuPair];
         [self layoutMenuPairButtons];
         [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight] impactOccurred];
     }
@@ -9428,6 +9269,13 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     NCLRKeymap.shared.buttonStyle = control.selectedSegmentIndex;
 }
 
+- (void)menuPairSizeChanged:(UISlider *)sender {
+    [NCLRKeymap.shared setMenuButtonScale:sender.value controller:NCLRActiveTouchController()];
+    self.menuPairSizeValue.text = [NSString stringWithFormat:@"%.2fx", sender.value];
+    sender.accessibilityValue = self.menuPairSizeValue.text;
+    [self layoutMenuPairButtons];
+}
+
 - (void)presetChanged:(UISegmentedControl *)control {
     NSArray<NSString *> *presets = @[@"fcl", @"classic", @"minimal"];
     NSInteger index = MAX(0, MIN((NSInteger)presets.count - 1, control.selectedSegmentIndex));
@@ -9528,24 +9376,6 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 - (void)modeChanged:(UISegmentedControl *)control {
 }
 
-/// The pair editor shows the places the current controller keeps, and stores
-/// back into that controller's own entry, so touchpad and keypad never share.
-- (void)loadMenuPair {
-    NSString *controller = NCLRActiveTouchController();
-    NCLRKeymap *keys = NCLRKeymap.shared;
-    CGPoint left = [keys menuButtonCentre:0 controller:controller];
-    CGPoint right = [keys menuButtonCentre:1 controller:controller];
-    [self.menuPairEditor setLeft:left right:right];
-    NCLRLog(@"menu pair %@: L %.2f,%.2f R %.2f,%.2f", controller, left.x, left.y, right.x, right.y);
-}
-
-- (void)storeMenuPair {
-    NSString *controller = NCLRActiveTouchController();
-    NCLRKeymap *keys = NCLRKeymap.shared;
-    [keys setMenuButtonCentre:self.menuPairEditor.left index:0 controller:controller];
-    [keys setMenuButtonCentre:self.menuPairEditor.right index:1 controller:controller];
-}
-
 - (void)dynamicChanged:(UISwitch *)sender {
 }
 
@@ -9644,7 +9474,6 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 }
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
-    [self loadMenuPair];
     [UIView performWithoutAnimation:^{
         CGFloat height = self.view.bounds.size.height;
         self.previewHeight.constant = self.canvasFullscreen ? MAX(150.0, self.scroll.bounds.size.height - 110.0)
@@ -9810,6 +9639,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 @property (nonatomic, strong) UISegmentedControl *previewSceneControl;
 @property (nonatomic, strong) UIView *layoutPreview;
 @property (nonatomic, strong) UISlider *accelerationSensitivitySlider;
+@property (nonatomic, strong) UISlider *virtualMouseSpeedSlider;
 @end
 
 @implementation NCLRTouchPageController
@@ -9869,6 +9699,16 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     [self.accelerationSensitivitySlider addTarget:self action:@selector(accelerationSensitivityChanged:)
                                   forControlEvents:UIControlEventValueChanged];
 
+    self.virtualMouseSpeedSlider = [[UISlider alloc] init];
+    self.virtualMouseSpeedSlider.minimumValue = 0.5f;
+    self.virtualMouseSpeedSlider.maximumValue = 10.0f;
+    self.virtualMouseSpeedSlider.value = NCLRInputPreferences.shared.mouseSensitivity;
+    self.virtualMouseSpeedSlider.accessibilityLabel = @"虚拟鼠标速度";
+    self.virtualMouseSpeedSlider.accessibilityIdentifier = @"nclr.touch.virtualMouseSpeed";
+    self.virtualMouseSpeedSlider.minimumTrackTintColor = NCLRColor(.95, .95, .95, 1);
+    [self.virtualMouseSpeedSlider addTarget:self action:@selector(virtualMouseSpeedChanged:)
+                           forControlEvents:UIControlEventValueChanged];
+
     // The card's last row: the player can switch the virtual mouse off and use
     // the screen directly, without leaving the launcher.
     UISwitch *virtualMouseSwitch = [[UISwitch alloc] init];
@@ -9884,6 +9724,8 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
         @"sensitivity": self.touchSensitivitySlider, @"opacityControls": controls,
         @"accelerationSensitivity": self.accelerationSensitivitySlider,
         @"virtualMouse": virtualMouseSwitch,
+        @"virtualMouseSpeed": self.virtualMouseSpeedSlider,
+        @"virtualMouseSpeedValue": [NSString stringWithFormat:@"%.2f×", self.virtualMouseSpeedSlider.value],
         @"accelerationSensitivityValue": [NSString stringWithFormat:@"%.2f", self.accelerationSensitivitySlider.value],
     } action:^(NSString *action, NSDictionary *unused) {
         if ([action isEqual:@"edit"]) [weakSelf openLayoutEditor];
@@ -9894,6 +9736,14 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 - (void)virtualMouseChanged:(UISwitch *)sender {
     NCLRInputPreferences.shared.virtualMouse = sender.isOn;
     [NCLRInputPreferences.shared save];
+    [NCLRVirtualMouse.shared refresh];
+}
+
+- (void)virtualMouseSpeedChanged:(UISlider *)sender {
+    NCLRInputPreferences.shared.mouseSensitivity = sender.value;
+    [NCLRInputPreferences.shared save];
+    sender.accessibilityValue = [NSString stringWithFormat:@"%.2f×", sender.value];
+    [self.pageContent updateValues:@{@"virtualMouseSpeedValue": sender.accessibilityValue}];
     [NCLRVirtualMouse.shared refresh];
 }
 

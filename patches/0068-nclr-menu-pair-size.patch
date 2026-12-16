@@ -1,0 +1,176 @@
+diff --git a/crates/horizon-client-render/src/touch/layout.rs b/crates/horizon-client-render/src/touch/layout.rs
+index d22a4ab..bd1eda3 100644
+--- a/crates/horizon-client-render/src/touch/layout.rs
++++ b/crates/horizon-client-render/src/touch/layout.rs
+@@ -276,6 +276,8 @@ pub struct Settings {
+     /// controller: the touchpad's editor and the keypad's own keep their own,
+     /// and the game reads the one that belongs to the controller in use.
+     pub menu_pair: [[Option<[f32; 2]>; 2]; 2],
++    /// The menu pointer pair's size multiplier per controller (0.5..2.0).
++    pub menu_pair_scale: [f32; 2],
+     /// The in-game layout editor (`layoutEditor` in keymap.json): a finger on
+     /// a built-in control moves it, and `touch-overrides.json` keeps it.
+     pub layout_editor: bool,
+@@ -380,6 +382,7 @@ impl Default for Settings {
+             joystick_deadzone: 0.16,
+             button_style: 0,
+             menu_pair: [[None; 2]; 2],
++            menu_pair_scale: [1.0; 2],
+             layout_editor: false,
+             edit_scene: 0,
+             use_once: false,
+@@ -529,6 +532,7 @@ impl Settings {
+         if let Some(pairs) = json.get("menuButtons") {
+             for (index, key) in ["touchpad", "keypad"].into_iter().enumerate() {
+                 self.menu_pair[index] = menu_pair_from_json(&pairs[key]);
++                self.menu_pair_scale[index] = menu_pair_scale_from_json(&pairs[key]);
+             }
+         }
+         self.layout_editor = false;
+@@ -766,6 +770,10 @@ impl Settings {
+     pub fn menu_pair_for(&self, keypad: bool) -> [Option<[f32; 2]>; 2] {
+         self.menu_pair[usize::from(keypad)]
+     }
++    /// The launcher's size multiplier for the menu pointer's pair.
++    pub fn menu_pair_scale_for(&self, keypad: bool) -> f32 {
++        self.menu_pair_scale[usize::from(keypad)]
++    }
+ 
+     pub fn sanitize(&mut self) {
+         self.hotbar_scale = 1.0;
+@@ -879,7 +887,7 @@ pub fn contains([x, y, w, h]: [f32; 4], p: [f32; 2]) -> bool {
+     (x..=x + w).contains(&p[0]) && (y..=y + h).contains(&p[1])
+ }
+ 
+-/// `menuButtons` from `keymap.json`: `{"l": [x, y], "r": [x, y]}` as centres.
++/// `menuButtons` from `keymap.json`: `{"l": [x, y], "r": [x, y], "scale": 1.0}`.
+ fn menu_pair_from_json(value: &serde_json::Value) -> [Option<[f32; 2]>; 2] {
+     let read = |key: &str| {
+         let point = value.get(key)?;
+@@ -890,6 +898,15 @@ fn menu_pair_from_json(value: &serde_json::Value) -> [Option<[f32; 2]>; 2] {
+     [read("l"), read("r")]
+ }
+ 
++fn menu_pair_scale_from_json(value: &serde_json::Value) -> f32 {
++    value
++        .get("scale")
++        .and_then(|v| v.as_f64())
++        .filter(|v| v.is_finite())
++        .map(|v| (v as f32).clamp(0.5, 2.0))
++        .unwrap_or(1.0)
++}
++
+ fn finite_or(value: f32, fallback: f32) -> f32 {
+     if value.is_finite() { value } else { fallback }
+ }
+diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
+index 8ae066c..a6b2967 100644
+--- a/crates/horizon-client/src/game.rs
++++ b/crates/horizon-client/src/game.rs
+@@ -4956,11 +4956,11 @@ impl Game<'_> {
+     /// use arranged: L and R keep separate places.
+     #[cfg(target_os = "ios")]
+     fn sync_ios_menu_pointer_pair(&mut self) {
+-        let pair = self
+-            .touch
+-            .settings
+-            .menu_pair_for(self.touch.uses_launcher_keypad());
++        let keypad = self.touch.uses_launcher_keypad();
++        let pair = self.touch.settings.menu_pair_for(keypad);
++        let scale = self.touch.settings.menu_pair_scale_for(keypad);
+         self.ios_menu_pointer.set_centres(pair);
++        self.ios_menu_pointer.set_scale(scale);
+     }
+ 
+     /// Only a mouse suspends the touch pointer. A keyboard alone leaves it usable.
+diff --git a/crates/horizon-client/src/ios_menu_pointer.rs b/crates/horizon-client/src/ios_menu_pointer.rs
+index 5324dc4..c5d6449 100644
+--- a/crates/horizon-client/src/ios_menu_pointer.rs
++++ b/crates/horizon-client/src/ios_menu_pointer.rs
+@@ -74,9 +74,11 @@ pub struct Pointer {
+     /// screen): L and R separately, when the player arranged them there.
+     l_centre: Option<[f32; 2]>,
+     r_centre: Option<[f32; 2]>,
++    /// The launcher's size multiplier for the pair, `None` for the default.
++    scale: Option<f32>,
+ }
+-fn side(size: [f32; 2]) -> f32 {
+-    SIDE_MAX.min(size[1] / 4.0).max(SIDE_MIN)
++fn side(size: [f32; 2], scale: f32) -> f32 {
++    SIDE_MAX.min(size[1] / 4.0).max(SIDE_MIN) * scale
+ }
+ /// A button centred on `centre` (fractions of the screen), kept fully on screen.
+ fn centred([_, _, w, h]: [f32; 4], centre: [f32; 2], size: [f32; 2]) -> [f32; 4] {
+@@ -84,16 +86,16 @@ fn centred([_, _, w, h]: [f32; 4], centre: [f32; 2], size: [f32; 2]) -> [f32; 4]
+     let y = (centre[1] * size[1] - h / 2.0).clamp(0.0, (size[1] - h).max(0.0));
+     [x, y, w, h]
+ }
+-fn pair_width(size: [f32; 2]) -> f32 {
+-    side(size) * 2.0 + BUTTON_GAP
++fn pair_width(size: [f32; 2], scale: f32) -> f32 {
++    side(size, scale) * 2.0 + BUTTON_GAP
+ }
+-fn default_origin(size: [f32; 2]) -> [f32; 2] {
+-    [size[0] - pair_width(size) - 8.0, size[1] * 0.42]
++fn default_origin(size: [f32; 2], scale: f32) -> [f32; 2] {
++    [size[0] - pair_width(size, scale) - 8.0, size[1] * 0.42]
+ }
+ /// The pair's top left corner, moved whole onto the screen with its grip.
+-fn clamp_origin(origin: [f32; 2], size: [f32; 2]) -> [f32; 2] {
+-    let wide = pair_width(size);
+-    let tall = side(size);
++fn clamp_origin(origin: [f32; 2], size: [f32; 2], scale: f32) -> [f32; 2] {
++    let wide = pair_width(size, scale);
++    let tall = side(size, scale);
+     let left = 2.0;
+     let right = (size[0] - wide - 2.0).max(left);
+     let top = GRIP_ABOVE + 2.0;
+@@ -131,16 +133,25 @@ impl Pointer {
+         self.l_centre = clean(centres[0]);
+         self.r_centre = clean(centres[1]);
+     }
++    /// The launcher's size multiplier for the pair, or `None` for the default.
++    pub fn set_scale(&mut self, scale: f32) {
++        self.scale = scale.is_finite().then(|| scale.clamp(0.5, 2.0));
++    }
+     pub fn offset(&self) -> Option<[f32; 2]> {
+         self.offset
+     }
+     /// The pair's drawn rectangles and the grip's: drawing and hit-testing both use this.
+     pub fn geometry(&self, size: [f32; 2]) -> Geometry {
+-        let edge = side(size);
++        let scale = self.scale.unwrap_or(1.0);
++        let edge = side(size, scale);
+         let origin = clamp_origin(
+             self.offset
+-                .map_or_else(|| default_origin(size), |[x, y]| [x * size[0], y * size[1]]),
++                .map_or_else(
++                    || default_origin(size, scale),
++                    |[x, y]| [x * size[0], y * size[1]],
++                ),
+             size,
++            scale,
+         );
+         let [x, y] = origin;
+         let mut lmb = [x, y, edge, edge];
+@@ -175,9 +186,11 @@ impl Pointer {
+         // A screen change drops the contact state, never the place the player put the pair.
+         let offset = self.offset;
+         let centres = [self.l_centre, self.r_centre];
++        let scale = self.scale;
+         *self = Self::default();
+         self.offset = offset;
+         self.set_centres(centres);
++        self.scale = scale;
+         releases
+     }
+     pub fn active(&self) -> bool {
+@@ -219,7 +232,7 @@ impl Pointer {
+             origin[0] + point[0] - grip.start[0],
+             origin[1] + point[1] - grip.start[1],
+         ];
+-        let origin = clamp_origin(moved, size);
++        let origin = clamp_origin(moved, size, self.scale.unwrap_or(1.0));
+         self.offset = Some([
+             origin[0] / size[0].max(1.0),
+             origin[1] / size[1].max(1.0),
