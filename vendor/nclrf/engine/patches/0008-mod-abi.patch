@@ -53,10 +53,10 @@ index bc979ef..f24d9f3 100644
      pub extern "C" fn horizon_in(len: u32) -> *mut u8 {
          input(len as usize)
 diff --git a/crates/horizon-mod-wasm/src/runtime.rs b/crates/horizon-mod-wasm/src/runtime.rs
-index 8842141..bd65f90 100644
+index 2a88b80..1648f82 100644
 --- a/crates/horizon-mod-wasm/src/runtime.rs
 +++ b/crates/horizon-mod-wasm/src/runtime.rs
-@@ -937,19 +937,35 @@ impl WasmMod {
+@@ -979,6 +979,15 @@ impl WasmMod {
                  continue;
              }
              let load = |e: wasmtime::Error| Refusal::Runtime(format!("{e:#}"));
@@ -72,9 +72,10 @@ index 8842141..bd65f90 100644
              let layout = instance
                  .get_typed_func::<(), u64>(&mut group.store, "horizon_layout")
                  .map_err(load)?
-                 .call(&mut group.store, ())
+@@ -986,13 +995,20 @@ impl WasmMod {
                  .map_err(load)?;
-             if layout != *mod_api::wire::LAYOUT {
+             let mut layout_mismatch = layout != *mod_api::wire::LAYOUT;
+             if layout_mismatch && !allow_mismatch {
 -                if layout == mod_api::wire_core_layout() {
 -                    return Err(Refusal::Runtime("prepared can_equip ABI layout mismatch: guest carries the old unprepared layout; rebuild the wasm mod".into()));
 +                if abi_compatible {
@@ -98,10 +99,10 @@ index 8842141..bd65f90 100644
              }
              if instance
                  .get_func(&mut group.store, "horizon_layout_ext")
-@@ -961,10 +977,17 @@ impl WasmMod {
-                     .call(&mut group.store, ())
-                     .map_err(load)?;
-                 if built != mod_points::POINT_LAYOUT {
+@@ -1006,10 +1022,17 @@ impl WasmMod {
+                 let points_mismatch = built != mod_points::POINT_LAYOUT;
+                 layout_mismatch |= points_mismatch;
+                 if points_mismatch && !allow_mismatch {
 -                    return Err(Refusal::PointLayout {
 -                        built,
 -                        game: mod_points::POINT_LAYOUT,
