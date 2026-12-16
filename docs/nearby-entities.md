@@ -4,12 +4,12 @@
 
 ## 为什么不是直接合入 PR #50
 
-PR #50 只尝试把 vendor 的 `0025-nearby-wire-contract.patch` 加进 NCLR 的 vendor series。该补丁有两个前提在 NCLR 不成立：
+PR #50 只尝试把 vendor 的 `0025-nearby-wire-contract.patch` 加进 NCLR 的 vendor series；该文件后已随 PR #51 删除。该补丁有两个前提在 NCLR 不成立：
 
 - NCLR 的 `abi/nclr-wire-contract.json` 由后面的 top-level `0022-legacy-wire-abi1.patch` 才创建，而 vendor series 在此之前应用，因此 0025 会以 `abi/nclr-wire-contract.json: No such file or directory` 失败。
 - 0025 是 NclRf `0024-nearby-entities`（以及 NclRf `0023-player-food-sync` 的 notes 改动）之后按 NclRf 源码状态计算的契约重冻结；NCLR 不含 `NearbyEntity`/`client_entities_in_range` 源码，且 NCLR 的 wire contract 在 0022/0023/0045/0062 之后已经形成自己的哈希与 import 布局。即使改变应用顺序，它的预计算哈希也无法通过 NCLR 的 `wire_guard`。
 
-正确做法是把**功能本身**移植到 NCLR，并按 NCLR 当前源码重新冻结契约：这就是 `0073-nclr-nearby-entities.patch` 所做的工作。它应用在 0072 之后；PR #50 可以视为被本补丁取代后关闭。若仍希望保留 PR #50 的一行 series 修改，则需要把 NclRf 源码、notes 改动、NCLR 自有 ABI 重冻结全部纳入，并接受它不再是原来的一行补丁。
+正确做法是把**功能本身**移植到 NCLR，并按 NCLR 当前源码重新冻结契约：这就是 `0073-nclr-nearby-entities.patch` 所做的工作。它应用在 0072 之后；PR #50 已关闭并由本补丁取代。若仍希望保留 PR #50 的一行 series 修改，则需要把 NclRf 源码、notes 改动、NCLR 自有 ABI 重冻结全部纳入，并接受它不再是原来的一行补丁。
 
 ## API
 
