@@ -5,8 +5,8 @@ diff --git a/crates/horizon-client/src/entry.rs b/crates/horizon-client/src/entr
  use horizon_mod_package::selection::{Argument, LaunchArguments};
  use std::path::PathBuf;
  #[cfg(target_os = "ios")]
--use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
+-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
++use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicU8, Ordering};
  pub(crate) mod dedicated_arguments;
  pub(crate) mod runtime_environment;
  

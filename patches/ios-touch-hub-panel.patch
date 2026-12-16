@@ -2,17 +2,7 @@ diff --git a/crates/horizon-client/src/entry.rs b/crates/horizon-client/src/entr
 index de5cf45..4ffac9e 100644
 --- a/crates/horizon-client/src/entry.rs
 +++ b/crates/horizon-client/src/entry.rs
-@@ -5,6 +5,8 @@
- use horizon_mod_package::selection::{Argument, LaunchArguments};
- use std::path::PathBuf;
- #[cfg(target_os = "ios")]
- use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-+#[cfg(target_os = "ios")]
-+use std::sync::atomic::AtomicU32;
- pub(crate) mod dedicated_arguments;
- pub(crate) mod runtime_environment;
- 
-@@ -657,6 +659,34 @@ fn raise_open_file_limit() {
+@@ -657,6 +657,34 @@ fn raise_open_file_limit() {
      }
  }
  

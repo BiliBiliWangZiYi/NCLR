@@ -7,7 +7,7 @@ index 429e0d3..de5cf45 100644
  use std::path::PathBuf;
  #[cfg(target_os = "ios")]
 -use std::sync::atomic::{AtomicBool, Ordering};
-+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
++use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
  pub(crate) mod dedicated_arguments;
  pub(crate) mod runtime_environment;
  
