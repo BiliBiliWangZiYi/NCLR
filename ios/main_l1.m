@@ -7957,7 +7957,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     self.mouseInvertYSwitch = [self mouseAxisSwitch:preferences.mouseInvertY label:@"反转 Y 轴（上下）"];
     self.mouseSwapAxesSwitch = [self mouseAxisSwitch:preferences.mouseSwapAxes label:@"交换 X / Y 轴"];
 
-    NSString *bundleVersion = [NSBundle mainBundle].infoDictionary[@"NCLRVersionName"] ?: @"V2.0.0";
+    NSString *bundleVersion = [NSBundle mainBundle].infoDictionary[@"NCLRVersionName"] ?: @"V2.0.1";
     __weak typeof(self) weakSelf = self;
     [self hostPage:@"settings" values:@{
         @"theme": theme, @"source": source, @"downloadConcurrency": downloadConcurrency, @"wasm": wasm, @"motion": motion,
