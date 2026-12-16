@@ -236,3 +236,14 @@ apply(root / "patches/0063-ios-controller-handoff.patch")
 
 # Keep saved keypad chords visible and the debug modifier held across F4 taps.
 apply(root / "patches/0064-ios-keypad-switcher.patch")
+
+# The latest Twilight Forest portal refinement is one patch with two halves.
+# The client guard suppresses the engine's built-in ritual when the content
+# mod's safe portal is installed, so it applies to every tree. The mod-source
+# half, the same mod's icon, and its item/recipe/giant fixes only apply when
+# the separately distributed Twilight Forest source is present.
+apply(root / "patches/0065-nclr-twilight-portal-refinement.patch", "--include=crates/horizon-client/src/game/world/tf_portal.rs")
+if (h / "mods/twilightforest/src/lib.rs").is_file():
+    apply(root / "patches/0065-nclr-twilight-portal-refinement.patch", "--include=mods/twilightforest/src/lib.rs")
+    apply(root / "patches/0066-nclr-twilight-mod-icon.patch")
+    apply(root / "patches/0067-nclr-twilight-item-fixes.patch")

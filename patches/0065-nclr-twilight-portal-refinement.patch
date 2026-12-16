@@ -1,0 +1,1008 @@
+diff --git a/mods/twilightforest/src/lib.rs b/mods/twilightforest/src/lib.rs
+--- a/mods/twilightforest/src/lib.rs
++++ b/mods/twilightforest/src/lib.rs
+@@ -17,9 +17,8 @@
+ //! the portal delay, landing the player on an existing portal or on a freshly
+ //! built 2x2 pool.
+ use mod_api::{self, *};
+-use horizon_core::nbt::JavaString;
+ use std::collections::HashMap;
+-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
++use std::sync::atomic::{AtomicU64, Ordering};
+ use std::sync::{Mutex, OnceLock};
+ 
+ const DIM: &str = "twilightforest:twilight_forest";
+@@ -63,7 +62,7 @@
+ const PORTAL_DELAY: u32 = 60;
+ /// Ticks after a trip during which portals ignore the player, so the landing
+ /// portal does not throw them straight back.
+-const PORTAL_COOLDOWN: i64 = 200;
++const PORTAL_COOLDOWN: i64 = 40;
+ /// Ticks between a thrown diamond's position checks while it flies or floats
+ /// toward the pool. Short enough to beat the ten-tick pickup delay when the
+ /// diamond is dropped from inside the pool, repeated until it lands, despawns
+@@ -75,37 +74,62 @@
+ static NEXT_TOKEN: AtomicU64 = AtomicU64::new(1);
+ /// token -> the thrown item entity and how many checks it has had.
+ static ITEM_TASKS: OnceLock<Mutex<HashMap<u64, (EntityRef, u32)>>> = OnceLock::new();
+-/// token -> the player UUID waiting for the portal delay.
+-static PLAYER_TASKS: OnceLock<Mutex<HashMap<u64, u128>>> = OnceLock::new();
+-/// token -> the pool the lightning has just struck; the portal itself forms
+-/// a few ticks later, as the original's lightning-to-portal beat.
+-static OPEN_TASKS: OnceLock<Mutex<HashMap<u64, (String, [i32; 3], [i32; 3])>>> = OnceLock::new();
+-/// Ticks between the lightning strike and the portal blocks appearing.
++type Corner = [i32; 3];
++type Pair = [Corner; 2]; // Overworld first, Twilight Forest second.
++type Contact = (u128, String, Corner);
++type Trip = (String, Corner, Option<Corner>, [f64; 3]);
++static PLAYER_TASKS: OnceLock<Mutex<HashMap<u64, Contact>>> = OnceLock::new();
++static PORTAL_TRIPS: OnceLock<Mutex<HashMap<u128, Trip>>> = OnceLock::new();
++static OPEN_TASKS: OnceLock<Mutex<HashMap<u64, (String, Corner, ItemStack)>>> = OnceLock::new();
+ const OPEN_DELAY: u32 = 10;
+-/// player UUID -> the game time until which portals ignore them.
+ static PORTAL_COOLDOWN_UNTIL: OnceLock<Mutex<HashMap<u128, i64>>> = OnceLock::new();
+-/// player UUID -> (source dimension, source 2x2 corner, optional linked target corner).
+-static PORTAL_TRIPS: OnceLock<Mutex<HashMap<u128, (String, [i32; 3], Option<[i32; 3]>)>>> = OnceLock::new();
+-/// (player UUID, dimension, 2x2 corner) -> matching portal corner in the other dimension.
+-static PORTAL_LINKS: OnceLock<Mutex<HashMap<(u128, String, [i32; 3]), [i32; 3]>>> = OnceLock::new();
+ 
+ fn item_tasks() -> &'static Mutex<HashMap<u64, (EntityRef, u32)>> {
+-    ITEM_TASKS.get_or_init(|| Mutex::new(HashMap::new()))
+-}
+-fn player_tasks() -> &'static Mutex<HashMap<u64, u128>> {
+-    PLAYER_TASKS.get_or_init(|| Mutex::new(HashMap::new()))
+-}
+-fn open_tasks() -> &'static Mutex<HashMap<u64, (String, [i32; 3], [i32; 3])>> {
+-    OPEN_TASKS.get_or_init(|| Mutex::new(HashMap::new()))
++    ITEM_TASKS.get_or_init(Default::default)
++}
++fn player_tasks() -> &'static Mutex<HashMap<u64, Contact>> {
++    PLAYER_TASKS.get_or_init(Default::default)
++}
++fn open_tasks() -> &'static Mutex<HashMap<u64, (String, Corner, ItemStack)>> {
++    OPEN_TASKS.get_or_init(Default::default)
+ }
+ fn cooldowns() -> &'static Mutex<HashMap<u128, i64>> {
+-    PORTAL_COOLDOWN_UNTIL.get_or_init(|| Mutex::new(HashMap::new()))
+-}
+-fn portal_trips() -> &'static Mutex<HashMap<u128, (String, [i32; 3], Option<[i32; 3]>)>> {
+-    PORTAL_TRIPS.get_or_init(|| Mutex::new(HashMap::new()))
+-}
+-fn portal_links() -> &'static Mutex<HashMap<(u128, String, [i32; 3]), [i32; 3]>> {
+-    PORTAL_LINKS.get_or_init(|| Mutex::new(HashMap::new()))
++    PORTAL_COOLDOWN_UNTIL.get_or_init(Default::default)
++}
++fn portal_trips() -> &'static Mutex<HashMap<u128, Trip>> {
++    PORTAL_TRIPS.get_or_init(Default::default)
++}
++
++// Read on travel only. The save owns the pairs, so all players use the same
++// reverse mapping, even across relogs and integrated server world switches.
++fn read_pairs(host: &dyn ServerHost) -> Option<Vec<Pair>> {
++    let path = ConfigPath::new("portal_pairs_v1.txt").ok()?;
++    let bytes = match host.world_data_files().read(&path) {
++        Ok(b) => b,
++        Err(ConfigFileError::NotFound) => return Some(Vec::new()),
++        Err(_) => return None,
++    };
++    std::str::from_utf8(&bytes).ok()?.lines().map(|line| {
++        let mut parts = line.split_whitespace();
++        let mut pair = [[0i32; 3]; 2];
++        for v in pair.iter_mut().flatten() {
++            *v = parts.next()?.parse().ok()?;
++            if v.unsigned_abs() > 30_000_000 { return None; }
++        }
++        parts.next().is_none().then_some(pair)
++    }).collect()
++}
++
++fn save_pair(host: &dyn ServerHost, mut pairs: Vec<Pair>, pair: Pair) -> bool {
++    if pairs.contains(&pair) { return true; }
++    if pairs.iter().any(|p| p[0] == pair[0] || p[1] == pair[1]) { return false; }
++    pairs.push(pair);
++    let mut data = String::new();
++    for [[x, y, z], [a, b, c]] in pairs {
++        data.push_str(&format!("{x} {y} {z} {a} {b} {c}\n"));
++    }
++    ConfigPath::new("portal_pairs_v1.txt").is_ok_and(|path|
++        host.world_data_files().write(&path, data.as_bytes()).is_ok())
+ }
+ 
+ /// Arrows fired from the Ice Bow and the Ender Bow, by entity id, until their
+@@ -1896,26 +1920,6 @@
+     None
+ }
+ 
+-/// The nearest valid pool within three blocks of `at` (a thrown diamond's
+-/// landing place, or the player who threw it).
+-fn pool_near(
+-    level: LevelRef,
+-    host: &mut dyn ServerHost,
+-    at: [i32; 3],
+-) -> Option<([i32; 3], [i32; 3])> {
+-    for dy in -3..=2 {
+-        for dx in -4..=4 {
+-            for dz in -4..=4 {
+-                let pos = [at[0] + dx, at[1] + dy, at[2] + dz];
+-                if let Some(pool) = portal_pool_at(level, host, pos) {
+-                    return Some(pool);
+-                }
+-            }
+-        }
+-    }
+-    None
+-}
+-
+ fn spawn_portal_particles(level: LevelRef, host: &mut dyn ServerHost, centre: [f64; 3], count: i32) {
+     if let Some(particle) = PORTAL_PARTICLE.get().copied() {
+         let options = ParticleOptions::simple(particle);
+@@ -1931,243 +1935,169 @@
+     }
+ }
+ 
+-/// Turn the pool into the flat purple portal: the four source blocks become
+-/// portal blocks, the original lightning and whoosh follow, and the diamond
+-/// entity is consumed.
+-fn open_portal(
+-    host: &mut dyn ServerHost,
+-    level: LevelRef,
+-    min: [i32; 3],
+-    max: [i32; 3],
+-    item: Option<EntityRef>,
+-) -> bool {
+-    let Some(portal) = portal_block_state(host) else {
+-        return false;
+-    };
+-    // The portal lies flat on the ground, never floating over a pool: find the
+-    // first solid block under each column and put the portal on its top.
+-    let solid_under = |host: &mut dyn ServerHost, level: LevelRef, x: i32, z: i32| -> i32 {
+-        let (min_y, height) = level.height(host).map(|(min, h)| (min, h)).unwrap_or((-64, 384));
+-        let mut surface = min[1];
+-        for y in (min_y..min[1] + 4).rev() {
+-            let Some(state) = level.block_state(host, [x, y, z]) else {
+-                break;
+-            };
+-            let Some(name) = host.block_state_string(state) else {
+-                break;
+-            };
+-            let id = id_part(&name);
+-            let open = id == AIR
+-                || id == "minecraft:cave_air"
+-                || id == "minecraft:water"
+-                || id == "minecraft:lava"
+-                || is_portal_id(id)
+-                || id.ends_with("_grass")
+-                || id.ends_with("_fern")
+-                || host.block_states().replaceable(state).unwrap_or(false);
+-            if open {
+-                continue;
+-            }
+-            surface = y + 1;
+-            break;
+-        }
+-        surface
+-    };
+-    let mut changed = false;
+-    for x in min[0]..=max[0] {
+-        for z in min[2]..=max[2] {
+-            let y = solid_under(host, level, x, z);
+-            if level.set_block(
+-                host,
+-                [x, y, z],
+-                portal,
+-                BlockUpdateFlags::CLIENTS | BlockUpdateFlags::NEIGHBORS,
+-            )
+-            .is_ok()
+-            {
+-                changed = true;
+-            }
+-        }
+-    }
+-    if let Some(item) = item {
+-        let _ = item.remove(host, RemovalReason::Discarded);
+-    }
+-    changed
++const SQUARE: [(i32, i32); 4] = [(0,0),(1,0),(0,1),(1,1)];
++
++fn write_gate(level: LevelRef, host: &mut dyn ServerHost, [x,y,z]: Corner) -> bool {
++    let Some(portal) = portal_block_state(host) else { return false; };
++    let flags = BlockUpdateFlags::CLIENTS | BlockUpdateFlags::NEIGHBORS;
++    let mut original = Vec::new();
++    for (dx,dz) in SQUARE {
++        let at = [x+dx, y, z+dz];
++        let Some(state) = level.block_state(host, at) else { return false; };
++        original.push((at, state));
++    }
++    for &(at, _) in &original {
++        if level.set_block(host, at, portal, flags).is_err()
++            || level.block_state(host, at) != Some(portal)
++        {
++            for &(pos, state) in &original {
++                let _ = level.set_block(host, pos, state, flags);
++            }
++            return false;
++        }
++    }
++    true
+ }
+ 
+ /// The original's lightning beat: the whoosh, a lightning bolt and the portal
+ /// particles over the pool, before the portal blocks themselves appear.
+ fn strike_portal(host: &mut dyn ServerHost, level: LevelRef, centre: [f64; 3]) {
+     let _ = level.play_sound(host, WHOOSH, centre, SoundSource::Blocks, 1.0, 1.0);
+-    let _ = level.strike_lightning(host, centre, false);
++    let _ = level.strike_lightning(host, centre, true);
+     spawn_portal_particles(level, host, centre, 128);
+ }
+ 
+-/// Build the 2x2 landing pool and a small nature platform around `x`/`z` in the
+-/// level in place, then put the entity on it. The portal is flush with the
+-/// ground like the original's, not a vertical wall.
+-fn build_arrival(host: &mut dyn ServerHost, entity: EntityRef, x: i32, z: i32) -> Option<[i32; 3]> {
+-    let Some(level) = entity.level(host) else {
+-        return None;
+-    };
+-    let Some(portal) = portal_block_state(host) else {
+-        return None;
+-    };
+-    let Some(air) = host.block_state_id(AIR) else {
+-        return None;
+-    };
+-    let Some(dirt) = host.block_state_id("minecraft:dirt") else {
+-        return None;
+-    };
+-    let Some(grass) = host.block_state_id("minecraft:grass_block[snowy=false]") else {
+-        return None;
+-    };
+-    let Some(stone) = host.block_state_id("minecraft:stone") else {
+-        return None;
+-    };
+-    let Some(level_height) = level.height(host).map(|(min, height)| (min, height)) else {
+-        return None;
+-    };
+-    let (min_y, height) = level_height;
+-    let mut ground = 100;
+-    for y in (min_y..min_y + height).rev() {
+-        if let Some(state) = level.block_state(host, [x, y, z])
+-            && let Some(name) = host.block_state_string(state)
+-        {
+-            let name = id_part(&name).to_owned();
+-            if name != AIR
+-                && name != "minecraft:cave_air"
+-                && name != "minecraft:void_air"
+-                && name != "minecraft:water"
+-                && name != "minecraft:lava"
+-                && !is_portal_id(&name)
+-            {
+-                ground = y + 1;
+-                break;
+-            }
+-        }
+-    }
+-    for dx in -2..=2 {
+-        for dz in -2..=2 {
+-            for dy in 0..=4 {
+-                let _ = level.set_block(
+-                    host,
+-                    [x + dx, ground + dy, z + dz],
+-                    air,
+-                    BlockUpdateFlags::CLIENTS | BlockUpdateFlags::NEIGHBORS,
+-                );
+-            }
+-        }
+-    }
+-    // The pool rim and the 2x2 portal flush with the ground.
+-    for dx in -2..=2 {
+-        for dz in -2..=2 {
+-            let block = if (0..2).contains(&dx) && (0..2).contains(&dz) {
+-                portal
+-            } else {
+-                dirt
+-            };
+-            let _ = level.set_block(
+-                host,
+-                [x + dx, ground - 1, z + dz],
+-                block,
+-                BlockUpdateFlags::CLIENTS | BlockUpdateFlags::NEIGHBORS,
+-            );
+-        }
+-    }
+-    // A grass border further out and a stone plinth below the whole pool.
+-    for dx in -3..=3 {
+-        for dz in -3..=3 {
+-            let _ = level.set_block(
+-                host,
+-                [x + dx, ground - 2, z + dz],
+-                stone,
+-                BlockUpdateFlags::CLIENTS | BlockUpdateFlags::NEIGHBORS,
+-            );
+-            if dx.abs() == 3 || dz.abs() == 3 {
+-                let _ = level.set_block(
+-                    host,
+-                    [x + dx, ground - 1, z + dz],
+-                    grass,
+-                    BlockUpdateFlags::CLIENTS | BlockUpdateFlags::NEIGHBORS,
+-                );
+-            }
+-        }
+-    }
+-    // The original turns a destination pool's rim into nature: grass, ferns,
+-    // mushrooms and flowers (`#twilightforest:portal/generated_decoration`),
+-    // with Twilight Forest plants mixed in. Decorate the rim deterministically
+-    // from the position (portal creation is not a parity RNG draw).
+-    const DECORATIONS: &[&str] = &[
+-        "minecraft:short_grass",
+-        "minecraft:fern",
+-        "minecraft:red_mushroom",
+-        "minecraft:brown_mushroom",
+-        "minecraft:blue_orchid",
+-        "minecraft:azure_bluet",
+-        "minecraft:lily_of_the_valley",
+-        "minecraft:oxeye_daisy",
+-        "minecraft:allium",
+-        "minecraft:cornflower",
+-        "minecraft:white_tulip",
+-        "minecraft:pink_tulip",
+-        "minecraft:orange_tulip",
+-        "minecraft:red_tulip",
+-        "twilightforest:mushgloom",
+-        "twilightforest:mayapple",
+-        "twilightforest:fiddlehead",
+-    ];
+-    let mut seed = (x as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
+-        ^ (z as u64).wrapping_mul(0xC2B2_AE3D_27D4_EB4F)
+-        ^ (ground as i64 as u64);
+-    for dx in -3..=3 {
+-        for dz in -3..=3 {
+-            // Leave the 2x2 portal itself clear; decorate the rim around it.
+-            if (0..2).contains(&dx) && (0..2).contains(&dz) {
+-                continue;
+-            }
+-            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+-            let roll = (seed >> 33) % 100;
+-            if roll >= 65 {
+-                continue;
+-            }
+-            let id = DECORATIONS[(roll as usize * DECORATIONS.len()) / 65];
+-            let Some(state) = host.block_state_id(id) else {
+-                continue;
+-            };
+-            // Only plant where there is floor under and air above.
+-            let Some(above) = level.block_state(host, [x + dx, ground, z + dz]) else {
+-                continue;
+-            };
+-            let Some(above_name) = host.block_state_string(above) else {
+-                continue;
+-            };
+-            let Some(below) = level.block_state(host, [x + dx, ground - 1, z + dz]) else {
+-                continue;
+-            };
+-            let Some(below_name) = host.block_state_string(below) else {
+-                continue;
+-            };
+-            if id_part(&above_name) == AIR
+-                && (id_part(&below_name) == "minecraft:dirt"
+-                    || id_part(&below_name) == "minecraft:grass_block")
+-            {
+-                let _ = level.set_block(
+-                    host,
+-                    [x + dx, ground, z + dz],
+-                    state,
+-                    BlockUpdateFlags::CLIENTS | BlockUpdateFlags::NEIGHBORS,
+-                );
+-            }
+-        }
+-    }
+-    let _ = entity.teleport_to(
+-        host,
+-        [f64::from(x) + 0.5, f64::from(ground), f64::from(z) + 0.5],
+-        None,
+-    );
+-    // portal_block_state() is placed at ground - 1; (x, z) is the square's min corner.
+-    Some([x, ground - 1, z])
++fn name_at(level: LevelRef, host: &dyn ServerHost, at: Corner) -> Option<String> {
++    let state = level.block_state(host, at)?;
++    let name = host.block_state_string(state)?;
++    Some(id_part(&name).to_owned())
++}
++
++fn clear_cell(id: &str) -> bool {
++    matches!(id, AIR | "minecraft:cave_air" | "minecraft:void_air" | "minecraft:snow")
++        || (is_portal_decoration_id(id) && !id.contains("berry_bush"))
++}
++
++fn safe_exit(level: LevelRef, host: &mut dyn ServerHost, [x,y,z]: Corner) -> Option<[f64; 3]> {
++    for (dx,dz) in [(2,0),(2,1),(-1,0),(-1,1),(0,2),(1,2),(0,-1),(1,-1),
++                    (-1,-1),(-1,2),(2,-1),(2,2)] {
++        let (a,b) = (x+dx,z+dz);
++        let Some(base) = name_at(level, host, [a,y,b]) else { continue; };
++        if is_portal_id(&base) || matches!(base.as_str(), "minecraft:magma_block"
++            | "minecraft:cactus" | "minecraft:campfire" | "minecraft:soul_campfire"
++            | "minecraft:powder_snow" | "minecraft:wither_rose")
++            || level.block_face_sturdy(host,[a,y,b],BlockFace::Up,SupportType::Full) != Some(true)
++            || !(1..=2).all(|dy| name_at(level,host,[a,y+dy,b]).is_some_and(|id| clear_cell(&id)))
++        { continue; }
++        let (cx,cy,cz) = (a as f64+0.5, y as f64+1.0, b as f64+0.5);
++        if level.has_collisions(host,[cx-0.31,cy,cz-0.31,cx+0.31,cy+1.85,cz+0.31]) == Some(false) {
++            return Some([cx,cy,cz]);
++        }
++    }
++    None
++}
++
++fn full_gate(level: LevelRef, host: &dyn ServerHost, [x,y,z]: Corner) -> bool {
++    SQUARE.iter().all(|&(dx,dz)| name_at(level,host,[x+dx,y,z+dz])
++        .is_some_and(|name| is_portal_id(&name)))
++}
++
++// Never merge a diagonal neighbour, an incomplete pool or a different floor.
++fn portal_anchor(level: LevelRef, host: &dyn ServerHost, [x,y,z]: Corner) -> Option<Corner> {
++    SQUARE.iter().map(|&(dx,dz)| [x-dx,y,z-dz]).find(|&pos| full_gate(level,host,pos))
++}
++
++fn natural_floor(id: &str) -> bool {
++    is_portal_edge(id) || matches!(id, "minecraft:stone" | "minecraft:gravel"
++        | "minecraft:sand" | "minecraft:snow_block" | "minecraft:deepslate"
++        | "minecraft:clay" | "minecraft:ice" | "minecraft:packed_ice")
++}
++
++// Repair only the original four cells. Never dig into a player's building.
++fn repair_gate(level: LevelRef, host: &mut dyn ServerHost, pos: Corner) -> bool {
++    let [x,y,z] = pos;
++    if full_gate(level,host,pos) { return true; }
++    for (dx,dz) in SQUARE {
++        let at = [x+dx,y,z+dz];
++        if !name_at(level,host,at).is_some_and(|id|
++            is_portal_id(&id) || clear_cell(&id) || id == "minecraft:water" || is_portal_edge(&id))
++            || level.block_face_sturdy(host,[at[0],y-1,at[2]],BlockFace::Up,SupportType::Full) != Some(true)
++        { return false; }
++    }
++    write_gate(level,host,pos)
++}
++
++// The inner square and its twelve rim cells are the entire footprint.
++// Check the site before editing. Do not erase buildings or land in a canopy.
++fn build_arrival(level: LevelRef, host: &mut dyn ServerHost, x: i32, z: i32) -> Option<Corner> {
++    let (bottom,height) = level.height(host)?;
++    let top = bottom + height - 1;
++    let mut y = None;
++    for h in (bottom+1..=top-2).rev() {
++        let id = name_at(level,host,[x,h,z])?;
++        if natural_floor(&id) || id == "minecraft:water" { y = Some(h); break; }
++        if !clear_cell(&id) && !id.ends_with("_leaves") && !id.ends_with("_log")
++            && !id.ends_with("_wood") { return None; }
++    }
++    let mut y = y?;
++    for _ in 0..3 {
++        let mut raise = false;
++        for dx in -1..=2 {
++            for dz in -1..=2 {
++                for dy in 1..=2 {
++                    let id = name_at(level,host,[x+dx,y+dy,z+dz])?;
++                    if natural_floor(&id) || id == "minecraft:water" {
++                        raise = true;
++                    } else if !clear_cell(&id) { return None; }
++                }
++            }
++        }
++        if !raise { break; }
++        y += 1;
++    }
++    let air = host.block_state_id(AIR)?;
++    let dirt = host.block_state_id("minecraft:dirt")?;
++    let grass = host.block_state_id("minecraft:grass_block[snowy=false]")?;
++    let mut writes = Vec::new();
++    let plants = ["minecraft:poppy","minecraft:fern","minecraft:dandelion","minecraft:short_grass",
++                  "minecraft:azure_bluet","minecraft:oxeye_daisy","minecraft:cornflower"];
++    for dx in -1..=2 {
++        for dz in -1..=2 {
++            let (a,b) = (x+dx,z+dz);
++            let inside = (0..2).contains(&dx) && (0..2).contains(&dz);
++            for dy in -1..=2 {
++                let at = [a,y+dy,b];
++                let id = name_at(level,host,at)?;
++                if !clear_cell(&id) && (dy > 0 || !(natural_floor(&id) || id == "minecraft:water")) {
++                    return None;
++                }
++                let state = match dy {
++                    -1 if natural_floor(&id) => continue,
++                    -1 => dirt,
++                    0 if inside => continue,
++                    0 => grass,
++                    1 if !inside => host.block_state_id(plants[(a*13+b*17).rem_euclid(plants.len() as i32) as usize]).unwrap_or(air),
++                    _ => air,
++                };
++                let old = level.block_state(host,at)?;
++                if old != state { writes.push((at,old,state)); }
++            }
++        }
++    }
++    let flags = BlockUpdateFlags::CLIENTS | BlockUpdateFlags::NEIGHBORS;
++    let mut done = 0;
++    for &(at,_,new) in &writes {
++        if level.set_block(host,at,new,flags).is_err() { break; }
++        done += 1;
++    }
++    let pos = [x,y,z];
++    if done == writes.len() && safe_exit(level,host,pos).is_some() && write_gate(level,host,pos) {
++        return Some(pos);
++    }
++    for &(at,old,_) in writes[..done].iter().rev() {
++        let _ = level.set_block(host,at,old,flags);
++    }
++    None
+ }
+ 
+ /// Where a portal in `from` sends the player: the Twilight Forest or the
+@@ -2180,112 +2110,43 @@
+     }
+ }
+ 
+-/// An existing portal near `(x, z)` in the level in place: its centre and the
+-/// y a player stands at. The original reuses an existing portal instead of
+-/// making a second one.
+-fn find_portal(
+-    level: LevelRef,
+-    host: &mut dyn ServerHost,
+-    x: i32,
+-    z: i32,
+-    y: i32,
+-    band: i32,
+-) -> Option<[i32; 3]> {
+-    let (min_y, height) = level.height(host)?;
+-    // A hook call must stay well inside the wasm epoch budget (about 100 ms):
+-    // only a small radius and a bounded height band are scanned. The original
+-    // keeps a portal cache; this is the same "near existing portal" answer
+-    // within the landing distance.
+-    let lo = (y - band).max(min_y);
+-    let hi = (y + band).min(min_y + height - 1);
+-    for radius in 0i32..=6 {
+-        for dx in -radius..=radius {
+-            for dz in -radius..=radius {
+-                if dx.abs() != radius && dz.abs() != radius {
+-                    continue;
+-                }
+-                for check_y in lo..=hi {
+-                    let Some(state) = level.block_state(host, [x + dx, check_y, z + dz]) else {
+-                        continue;
+-                    };
+-                    let Some(name) = host.block_state_string(state) else {
+-                        continue;
+-                    };
+-                    if is_portal_id(id_part(&name)) {
+-                        return Some([x + dx, check_y, z + dz]);
+-                    }
+-                }
+-            }
+-        }
++fn resolve_gate(level: LevelRef, host: &mut dyn ServerHost, source: Corner, linked: Option<Corner>,
++                pairs: &[Pair], side: usize) -> Option<Corner> {
++    if let Some(pos) = linked {
++        return repair_gate(level,host,pos).then_some(pos);
++    }
++    // Upgrade pre-pairing worlds by looking down the exact column across
++    // the whole level. Never borrow a neighbouring or already claimed gate.
++    let [x,y,z] = source;
++    let (bottom,height) = level.height(host)?;
++    let mut existing = None;
++    for h in bottom..bottom+height {
++        let at = [x,h,z];
++        if full_gate(level,host,at) && !pairs.iter().any(|p| p[side]==at)
++            && existing.is_none_or(|old: Corner| (old[1]-y).abs() > (h-y).abs()) {
++            existing = Some(at);
++        }
++    }
++    if existing.is_some() { return existing; }
++    for (dx,dz) in [(0,0),(5,0),(-5,0),(0,5),(0,-5),(5,5),(5,-5),(-5,5),(-5,-5)] {
++        let (a,b)=(x+dx,z+dz);
++        if pairs.iter().any(|p| (p[side][0]-a).abs()<4 && (p[side][2]-b).abs()<4) {
++            continue;
++        }
++        if let Some(pos) = build_arrival(level,host,a,b) { return Some(pos); }
+     }
+     None
+ }
+ 
+-
+-/// The minimum (x,y,z) corner of a flat 2x2 portal square containing `at`.
+-/// The corner is stable regardless of which of the four blocks the player stands on.
+-fn portal_anchor(level: LevelRef, host: &mut dyn ServerHost, at: [i32; 3]) -> [i32; 3] {
+-    let mut min = at;
+-    for dx in -1..=1 {
+-        for dy in -1..=1 {
+-            for dz in -1..=1 {
+-                let pos = [at[0] + dx, at[1] + dy, at[2] + dz];
+-                let is_portal = level
+-                    .block_state(host, pos)
+-                    .and_then(|state| host.block_state_string(state))
+-                    .is_some_and(|name| is_portal_id(id_part(&name)));
+-                if is_portal {
+-                    min = [min[0].min(pos[0]), min[1].min(pos[1]), min[2].min(pos[2])];
+-                }
+-            }
+-        }
+-    }
+-    min
+-}
+-
+-/// The portal-looking block at a player's feet, as the block position.
+-fn portal_below(level: LevelRef, host: &mut dyn ServerHost, feet: [f64; 3]) -> Option<[i32; 3]> {
+-    let x = feet[0].floor() as i32;
+-    let y = feet[1].floor() as i32;
+-    let z = feet[2].floor() as i32;
+-    let legacy_here = [[x, y, z], [x, y - 1, z]].into_iter().any(|at| {
+-        level
+-            .block_state(host, at)
+-            .and_then(|state| host.block_state_string(state))
+-            .is_some_and(|name| id_part(&name) == PORTAL)
+-    });
+-    if legacy_here
+-        && let Some(safe) = host.block_state_id(PORTAL_SAFE_STATE)
+-    {
+-        // The old engine checks for the original portal block id before our
+-        // timed task fires. Replace the touched 2x2 pool with the safe id in
+-        // this tick so the old hard-coded bounce has nothing to find.
+-        for dx in -2..=2 {
+-            for dy in -2..=2 {
+-                for dz in -2..=2 {
+-                    let at = [x + dx, y + dy, z + dz];
+-                    let legacy = level
+-                        .block_state(host, at)
+-                        .and_then(|state| host.block_state_string(state))
+-                        .is_some_and(|name| id_part(&name) == PORTAL);
+-                    if legacy {
+-                        let _ = level.set_block(
+-                            host,
+-                            at,
+-                            safe,
+-                            BlockUpdateFlags::CLIENTS | BlockUpdateFlags::NEIGHBORS,
+-                        );
+-                    }
+-                }
+-            }
+-        }
+-    }
+-    for at in [[x, y, z], [x, y - 1, z]] {
+-        if let Some(state) = level.block_state(host, at)
+-            && let Some(name) = host.block_state_string(state)
+-            && is_portal_id(id_part(&name))
+-        {
+-            return Some(at);
++fn portal_below(level: LevelRef, host: &mut dyn ServerHost, feet: [f64; 3]) -> Option<Corner> {
++    let [x,y,z] = feet.map(|v| v.floor() as i32);
++    for at in [[x,y,z],[x,y-1,z]] {
++        if feet[1] > at[1] as f64 + 1.05 { continue; }
++        if let Some(id) = name_at(level,host,at)
++            && is_portal_id(&id)
++            && let Some(corner) = portal_anchor(level,host,at) {
++            if id == PORTAL { write_gate(level,host,corner); }
++            return Some(corner);
+         }
+     }
+     None
+@@ -2306,14 +2167,19 @@
+     let Some(pos) = entity.position(host) else {
+         return;
+     };
+-    if portal_below(level, host, pos).is_none() {
+-        return;
+-    }
+-    schedule_portal(host, uuid, level);
+-}
+-
+-/// Start the portal timer once per player, respecting the return cooldown.
+-fn schedule_portal(host: &mut dyn ServerHost, uuid: u128, level: LevelRef) {
++    schedule_portal(host, uuid, level, pos);
++}
++
++fn schedule_portal(host: &mut dyn ServerHost, uuid: u128, level: LevelRef, pos: [f64;3]) {
++    let anchor = portal_below(level,host,pos);
++    let dim = anchor.and_then(|_| level.dimension().id(host));
++    let mut tasks = player_tasks().lock().unwrap_or_else(|e| e.into_inner());
++    tasks.retain(|_,(player,world,at)| *player != uuid ||
++        (Some(*at)==anchor && Some(world.as_str())==dim.as_deref()));
++    if tasks.values().any(|t| t.0 == uuid) { return; }
++    drop(tasks);
++    let (Some(at),Some(world)) = (anchor,dim) else { return; };
++    if world != OVERWORLD && world != DIM { return; }
+     let Some(now) = level.game_time(host) else {
+         return;
+     };
+@@ -2325,19 +2191,11 @@
+     {
+         return;
+     }
+-    if player_tasks()
+-        .lock()
+-        .unwrap_or_else(|e| e.into_inner())
+-        .values()
+-        .any(|task| *task == uuid)
+-    {
+-        return;
+-    }
+     let token = next_token();
+     player_tasks()
+         .lock()
+         .unwrap_or_else(|e| e.into_inner())
+-        .insert(token, uuid);
++        .insert(token, (uuid,world,at));
+     if host.schedule_task(PORTAL_DELAY, token).is_err() {
+         player_tasks()
+             .lock()
+@@ -4495,19 +4353,6 @@
+         if stack.item().id(host) != DIAMOND {
+             return Flow::Continue;
+         }
+-        let Some(player) = host.player(event.player) else {
+-            return Flow::Continue;
+-        };
+-        let entity = player.entity();
+-        let Some(level) = entity.level(host) else {
+-            return Flow::Continue;
+-        };
+-        let Some(pos) = entity.position(host) else {
+-            return Flow::Continue;
+-        };
+-        let at = [pos[0].floor() as i32, pos[1].floor() as i32, pos[2].floor() as i32];
+-        // Only bother when a pool is within reach of the thrower; the landing
+-        // check below re-validates the item's own place.
+         let token = next_token();
+         item_tasks()
+             .lock()
+@@ -4532,10 +4377,7 @@
+         let Some(level) = entity.level(host) else {
+             return Flow::Continue;
+         };
+-        if portal_below(level, host, event.to).is_none() {
+-            return Flow::Continue;
+-        }
+-        schedule_portal(host, event.player, level);
++        schedule_portal(host, event.player, level, event.to);
+         Flow::Continue
+     }
+ 
+@@ -4567,24 +4409,30 @@
+             let Some(dim) = level.dimension().id(host) else {
+                 return;
+             };
+-            if dim == DIM {
+-                return;
+-            }
+-            let at = [pos[0].floor() as i32, pos[1].floor() as i32, pos[2].floor() as i32];
+-            if let Some((min, max)) = pool_near(level, host, at) {
+-                let centre = [
+-                    f64::from(min[0]) + 1.0,
+-                    f64::from(min[1]) + 1.0,
+-                    f64::from(min[2]) + 1.0,
+-                ];
+-                strike_portal(host, level, centre);
+-                let _ = entity.remove(host, RemovalReason::Discarded);
++            if dim != OVERWORLD { return; }
++            let [x,y,z] = pos.map(|v| v.floor() as i32);
++            let pool = [y,y-1].into_iter().find_map(|h| {
++                if pos[1] > h as f64 + 1.15 { return None; }
++                let state = level.block_state(host,[x,h,z])?;
++                if !is_water_source(&host.block_state_string(state)?) { return None; }
++                portal_pool_at(level,host,[x,h,z])
++            });
++            if let Some((min,_)) = pool {
++                if open_tasks().lock().unwrap_or_else(|e| e.into_inner()).values()
++                    .any(|(d,at,_)| *d==dim && *at==min) { return; }
+                 let open_token = next_token();
+-                open_tasks()
+-                    .lock()
+-                    .unwrap_or_else(|e| e.into_inner())
+-                    .insert(open_token, (dim.to_owned(), min, max));
+-                let _ = host.schedule_task(OPEN_DELAY, open_token);
++                if host.schedule_task(OPEN_DELAY, open_token).is_err() { return; }
++                let mut one = stack.clone();
++                if one.set_count(1).is_err() { return; }
++                let paid = if let Some(rest) = stack.shrink(1) {
++                    item.set_stack(host,rest).unwrap_or(false)
++                } else {
++                    entity.remove(host,RemovalReason::Discarded)
++                };
++                if !paid { return; }
++                open_tasks().lock().unwrap_or_else(|e| e.into_inner())
++                    .insert(open_token,(dim,min,one));
++                strike_portal(host,level,[min[0] as f64+1.0,min[1] as f64+1.0,min[2] as f64+1.0]);
+                 return;
+             }
+             // Still in flight (or floating in the pool): check again shortly,
+@@ -4594,7 +4442,9 @@
+                     .lock()
+                     .unwrap_or_else(|e| e.into_inner())
+                     .insert(token, (entity, checks + 1));
+-                let _ = host.schedule_task(CATALYST_CHECK_DELAY, token);
++                if host.schedule_task(CATALYST_CHECK_DELAY, token).is_err() {
++                    item_tasks().lock().unwrap_or_else(|e| e.into_inner()).remove(&token);
++                }
+             }
+             return;
+         }
+@@ -4603,13 +4453,17 @@
+             .lock()
+             .unwrap_or_else(|e| e.into_inner())
+             .remove(&token);
+-        if let Some((dim, min, max)) = open_task {
++        if let Some((dim, min, one)) = open_task {
+             if let Some(level) = host.level(&dim) {
+-                open_portal(host, level, min, max, None);
++                let valid = portal_pool_at(level,host,min).is_some_and(|(at,_)| at==min);
++                if !valid || !write_gate(level,host,min) {
++                    let _ = level.spawn_item(host,min[0] as f64+1.0,min[1] as f64+1.0,
++                        min[2] as f64+1.0,one,10);
++                }
+             }
+             return;
+         }
+-        let Some(uuid) = player_tasks()
++        let Some((uuid,start_dim,start_anchor)) = player_tasks()
+             .lock()
+             .unwrap_or_else(|e| e.into_inner())
+             .remove(&token)
+@@ -4641,25 +4495,17 @@
+         let Some(portal_pos) = portal_below(level, host, pos) else {
+             return;
+         };
+-        let source_anchor = portal_anchor(level, host, portal_pos);
+-        let Some(dim) = level.dimension().id(host) else {
+-            return;
+-        };
++        let source_anchor = portal_pos;
++        let Some(dim) = level.dimension().id(host) else { return; };
++        if dim != start_dim || source_anchor != start_anchor { return; }
+         let from = dim.as_str();
+         let to = destination(from);
+-        // An established pair sends the player straight to the original gate's
+-        // corner. First-time trips use the source corner in the destination.
+-        let linked = portal_links()
+-            .lock()
+-            .unwrap_or_else(|e| e.into_inner())
+-            .get(&(uuid, from.to_owned(), source_anchor))
+-            .copied();
++        let side = usize::from(from == DIM);
++        let Some(pairs) = read_pairs(host) else { return; };
++        let linked = pairs.iter().find(|p| p[side]==source_anchor).map(|p| p[1-side]);
+         let target = linked.unwrap_or(source_anchor);
+-        let at = [
+-            f64::from(target[0]) + 0.5,
+-            pos[1],
+-            f64::from(target[2]) + 0.5,
+-        ];
++        let at = [target[0] as f64+0.5,target[1] as f64+1.0,target[2] as f64+0.5];
++        let back = safe_exit(level,host,source_anchor).unwrap_or(pos);
+         cooldowns()
+             .lock()
+             .unwrap_or_else(|e| e.into_inner())
+@@ -4667,12 +4513,13 @@
+         portal_trips()
+             .lock()
+             .unwrap_or_else(|e| e.into_inner())
+-            .insert(uuid, (from.to_owned(), source_anchor, linked));
++            .insert(uuid, (from.to_owned(), source_anchor, linked, back));
+         let _ = level.play_sound(host, TRAVEL, pos, SoundSource::Blocks, 1.0, 1.0);
+         let _ = level.play_sound(host, AMBIENT, pos, SoundSource::Blocks, 0.6, 1.0);
+         if entity.teleport_to_level(host, to, at, None) {
+             spawn_portal_particles(level, host, pos, 64);
+         } else {
++            cooldowns().lock().unwrap_or_else(|e| e.into_inner()).remove(&uuid);
+             portal_trips()
+                 .lock()
+                 .unwrap_or_else(|e| e.into_inner())
+@@ -4711,47 +4558,36 @@
+             .lock()
+             .unwrap_or_else(|e| e.into_inner())
+             .remove(&event.player);
+-        let Some((_, source_anchor, preferred)) = pending else {
+-            return;
+-        };
+-        let want = preferred.unwrap_or(source_anchor);
+-        let Some(player) = host.player(event.player) else {
+-            return;
+-        };
++        let Some((from, source, linked, back)) = pending else { return; };
++        if from != event.from { return; }
++        let Some(player) = host.player(event.player) else { return; };
+         let entity = player.entity();
+-        // Prefer the exact linked gate. If it no longer exists, rebuild it at its
+-        // own corner so a round trip still ends at the same place.
+-        let mut portal = entity.level(host).and_then(|level| {
+-            find_portal(level, host, want[0], want[2], want[1], 48)
+-                .map(|found| portal_anchor(level, host, found))
+-        });
+-        if portal.is_none() {
+-            portal = build_arrival(host, entity, want[0], want[2]);
+-        }
+-        let Some(dest_anchor) = portal else {
+-            return;
+-        };
+-        if let Ok(mut links) = portal_links().lock() {
+-            links.insert(
+-                (event.player, event.from.to_owned(), source_anchor),
+-                dest_anchor,
+-            );
+-            links.insert(
+-                (event.player, event.to.to_owned(), dest_anchor),
+-                source_anchor,
+-            );
+-        }
+-        // Stand on the rim just east of the 2x2 gate, clear of the portal
+-        // trigger, instead of on the portal itself.
+-        let _ = entity.teleport_to(
+-            host,
+-            [
+-                f64::from(dest_anchor[0]) + 2.5,
+-                f64::from(dest_anchor[1] + 1),
+-                f64::from(dest_anchor[2]) + 0.5,
+-            ],
+-            None,
+-        );
++        let side = usize::from(event.to == DIM);
++        let arrived = (|| {
++            let level = entity.level(host)?;
++            let pairs = read_pairs(host)?;
++            let dest = resolve_gate(level,host,source,linked,&pairs,side)?;
++            let exit = safe_exit(level,host,dest)?;
++            let pair = if side==1 { [source,dest] } else { [dest,source] };
++            if !save_pair(host,pairs,pair) { return None; }
++            if !entity.teleport_to(host,exit,None) { return None; }
++            if let Some(t) = level.game_time(host) {
++                cooldowns().lock().unwrap_or_else(|e| e.into_inner()).insert(event.player,t+PORTAL_COOLDOWN);
++            }
++            spawn_portal_particles(level,host,[dest[0] as f64+1.0,dest[1] as f64+1.0,dest[2] as f64+1.0],32);
++            Some(())
++        })();
++        if arrived.is_none() {
++            let _ = entity.teleport_to_level(host,&from,back,None);
++        }
++    }
++
++    fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
++        for clear in [|| item_tasks().lock().unwrap_or_else(|e| e.into_inner()).clear(),
++                      || player_tasks().lock().unwrap_or_else(|e| e.into_inner()).clear(),
++                      || open_tasks().lock().unwrap_or_else(|e| e.into_inner()).clear(),
++                      || portal_trips().lock().unwrap_or_else(|e| e.into_inner()).clear(),
++                      || cooldowns().lock().unwrap_or_else(|e| e.into_inner()).clear()] { clear(); }
+     }
+ }
+ 
+diff --git a/crates/horizon-client/src/game/world/tf_portal.rs b/crates/horizon-client/src/game/world/tf_portal.rs
+--- a/crates/horizon-client/src/game/world/tf_portal.rs
++++ b/crates/horizon-client/src/game/world/tf_portal.rs
+@@ -4,7 +4,17 @@
+ use super::Game;
+ 
+ impl Game<'_> {
++    // A behaviour pack with the safe portal owns the entire ritual, timer
++    // and return journey. Running both implementations can consume a dropped
++    // stack twice, accept invalid pools or return a guest to world spawn.
++    fn tf_owns_portals(&self) -> bool {
++        self.pack.assets.registry.default_state("twilightforest:twilight_portal_safe").is_some()
++    }
++
+     pub(crate) fn tick_tf_portal(&mut self) {
++        if self.tf_owns_portals() {
++            return;
++        }
+         use std::collections::HashMap;
+         use std::sync::{Mutex, OnceLock};
+         static READY: OnceLock<Mutex<HashMap<u32, u64>>> = OnceLock::new();
+@@ -66,7 +76,7 @@
+     /// The jar's ritual: a diamond used on a 2x2 source pool with flowers and
+     /// grass around it turns the water into Twilight Forest portal blocks.
+     pub(crate) fn tf_portal_try_create(&mut self, pos: [i32; 3], stack: &ItemStack) -> bool {
+-        if &*stack.item != "minecraft:diamond" {
++        if &*stack.item != "minecraft:diamond" || self.tf_owns_portals() {
+             return false;
+         }
+         let is_water = |name: &str| name == "minecraft:water";
+@@ -144,7 +154,7 @@
+     /// 2x2 water pool with flowers turns the pool into portal blocks.
+     pub(crate) fn tick_tf_portal_ritual(&mut self) {
+         let now = self.world.game_time;
+-        if now % 5 != 0 {
++        if now % 5 != 0 || self.tf_owns_portals() {
+             return;
+         }
+         let mut hits: Vec<[i32; 3]> = Vec::new();
