@@ -26,6 +26,15 @@ def check(engine):
         checks.append((suffix, contract["imports"][i], dict(id=i, owner="ClientHost", method="audio_" + suffix)))
     for i, name in enumerate(("media_nonce", "media_local_minutes"), 1466):
         checks.append((name, contract["imports"][i], dict(id=i, owner="ClientHost", method=name)))
+    # Later NCLR patches append host calls after the frozen media block. The check runs
+    # before those patches too, so verify each appended entry when it is present.
+    for i, owner, method in (
+        (1468, "ServerHost", "fake_player_shown"),
+        (1469, "Backend", "player_food_rules"),
+        (1470, "BackendMut", "player_set_food_rules"),
+    ):
+        if len(contract["imports"]) > i:
+            checks.append((f"appended call {i}", contract["imports"][i], dict(id=i, owner=owner, method=method)))
     # Both members are shipped in the legacy SDK. Do not rebuild them from the host.
     std = Path(__file__).resolve().parents[1] / "ios/wasm-std"
     for name, expected in (

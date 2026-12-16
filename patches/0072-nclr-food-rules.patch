@@ -1,0 +1,4336 @@
+diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
+index 8f98829..7d5be25 100644
+--- a/abi/nclr-wire-contract.json
++++ b/abi/nclr-wire-contract.json
+@@ -57,7 +57,7 @@
+     "crates/horizon-mod-api-gen/src/surface/wire_forms.rs": "c657e56ec23889c4d1ecdcfd4aa2dbcf7a3319d140cca2b4482787056c062ae6",
+     "crates/horizon-mod-api-gen/src/wire/append.rs": "699b60fbf2231b7a182f0ee27b6a17ac7a1854d07403e321ef5aad1c0423d2d0",
+     "crates/horizon-mod-api-gen/src/wire/borrowed.rs": "886d570ad909aad2e890d4d52c82147e63919aeda2a0e142ac7b29bc0578fcca",
+-    "crates/horizon-mod-api-gen/src/wire/calls.rs": "86dcaf7d02ef7e5e287f79a656ed3a3e0643526e09db24f03e677a74df0fdbbe",
++    "crates/horizon-mod-api-gen/src/wire/calls.rs": "6905ab71c13f9cc8e9d1b2a6dfeb27dc8487bce15e95bee6c0c5129452fc07e9",
+     "crates/horizon-mod-api-gen/src/wire/host.rs": "6cd32ac10dcf5158efc9eec3fde3ffb71f20513b9dde9215f2f54964ccfcc341",
+     "crates/horizon-mod-api-gen/src/wire/mod.rs": "48f2700146ab0aca506744e37562a4193d0c6a6c68a50ad8e19d109106d3ebac",
+     "crates/horizon-mod-api-gen/src/wire/owner_thread.rs": "40e464978d7e73ba353aa7c5ac83b2ddc1e94fe3ace743c9e376efaaf29a0bb2",
+@@ -207,7 +207,7 @@
+     "crates/horizon-mod-vocab/src/entity/player_bots.rs": "2ed455ececec8c01837ca3cc5113ffae4736d452238394cd14a3f8972b60181e",
+     "crates/horizon-mod-vocab/src/entity/player_data.rs": "8cec1ad725041edea2eb8ba1955c0f62f9f005068fe1d47e54adb5ef868c2a00",
+     "crates/horizon-mod-vocab/src/entity/player_world.rs": "05e0f52f36f8a3519d656e3b09bfb9d56a49757afd5b35999cbbe75451c0fe46",
+-    "crates/horizon-mod-vocab/src/entity/types.rs": "de3ab1dfcd999dfe29872cfdd568f4a45b60d11ed0052fc332b2a2305bd5cb5d",
++    "crates/horizon-mod-vocab/src/entity/types.rs": "b898f9f8bc59afcb7a72e7ffc6b818cd7a61e373b086669ecfd92b38ca4288ab",
+     "crates/horizon-mod-vocab/src/entity/unspawned_mob.rs": "58e12a094e0241bd77f74db2f4ca5df17132c7403971a9258cd5723ccc47ef69",
+     "crates/horizon-mod-vocab/src/equipment_caller.rs": "db77a011f38866c51db78446a2cb85d6bf1ccef1f7068c85d02f2c155b6d4497",
+     "crates/horizon-mod-vocab/src/exports/__private.rs": "811e2d985b04d24f76ef7957b57680f53c1278eedc1f13810211eba5aa5885cb",
+@@ -1201,7 +1201,7 @@
+     "crates/horizon-mod-vocab/src/host/network.rs": "9b9b2060be7b8c501fd8297fbd703fe4e573a82836f8a78d9332d2d19a75b46c",
+     "crates/horizon-mod-vocab/src/host/payload_tokens.rs": "f946ba346c929584768b207b181860168b425ab13e0ec19928f3e77832340d5e",
+     "crates/horizon-mod-vocab/src/host/payloads.rs": "4b3179c806d91fb7f5026c55b9113dcb091b85ceb2af0c54299b6697f04d2305",
+-    "crates/horizon-mod-vocab/src/host/players.rs": "a187b1fd97f7d60cce759fb7945c13475d58c7ef9bd4368ebc1024c189a6779d",
++    "crates/horizon-mod-vocab/src/host/players.rs": "9b3f489abefdfdca8aa636689a88e05d2881a967955de7972f7be15f988a6ce3",
+     "crates/horizon-mod-vocab/src/host/projectiles.rs": "b41cbee14df9e24e5f04ecd4cee65e30ea6457078f2493d4200b5357b414d8a7",
+     "crates/horizon-mod-vocab/src/host/raids.rs": "90740fb77da2601b13bd0ad1d6ced2e0e06fa95333b69340a00b07c323a4ecf2",
+     "crates/horizon-mod-vocab/src/host/recipe_properties.rs": "e4489fa0c9176767ef2ee2be97831f3a06d80e9e0b5e1056be2cb3faf7802f3f",
+@@ -1424,7 +1424,7 @@
+     "crates/horizon-mod-vocab/src/host/media.rs": "64d7c6a0b07f0d6f85d3c0a353926d9d884ce18773815a034f84e10096292c64",
+     "crates/horizon-mod-vocab/src/exports/media.rs": "2c923bc8a415359672e548a12d600ca797d0b3c2214e8a52a549c9b2a63a70ec"
+   },
+-  "generated_host_sha256": "5cbfcf4ed3521bd49e3e3e6c7ffe3ea03fe3500faf55e879cc0906e292cfd53a",
++  "generated_host_sha256": "dd96ea2a54f7270bf5fadd12bfeb4925c96e65902dfa3272343a55db3b81122b",
+   "imports": [
+     {
+       "id": 0,
+@@ -8770,6 +8770,16 @@
+       "id": 1468,
+       "owner": "ServerHost",
+       "method": "fake_player_shown"
++    },
++    {
++      "id": 1469,
++      "owner": "Backend",
++      "method": "player_food_rules"
++    },
++    {
++      "id": 1470,
++      "owner": "BackendMut",
++      "method": "player_set_food_rules"
+     }
+   ],
+   "exports": [
+diff --git a/crates/horizon-client-render/src/gfx/pack_uniforms.rs b/crates/horizon-client-render/src/gfx/pack_uniforms.rs
+index 1ad9e09..ff41664 100644
+--- a/crates/horizon-client-render/src/gfx/pack_uniforms.rs
++++ b/crates/horizon-client-render/src/gfx/pack_uniforms.rs
+@@ -131,13 +131,16 @@ pub fn cloud_height(sky: &crate::environment::Sky) -> f32 {
+ 
+ /// The local player's state behind Iris's status uniforms (`currentPlayerHealth`,
+ /// `isSpectator`, `is_burning`...).
+-#[derive(Clone, Copy, Debug, Default)]
++#[derive(Clone, Copy, Debug)]
+ pub struct PlayerStatus {
+     /// Survival or adventure: the vitals are -1 in creative and spectator.
+     pub survival: bool,
+     pub health: f32,
+     pub max_health: f32,
+     pub food: f32,
++    /// The local player's food maximum (`FoodRules.max_level`): `currentPlayerHunger` is
++    /// `food / max_food` and `maxPlayerHunger` reports it. Defaults to vanilla's 20.
++    pub max_food: f32,
+     /// Air supply ticks, of 300.
+     pub air: f32,
+     /// Armor points (the `armor` attribute).
+@@ -155,7 +158,34 @@ pub struct PlayerStatus {
+     pub alive: bool,
+ }
+ 
+-/// `maxPlayerHunger`, `maxPlayerAir` and `maxPlayerArmor`: Minecraft's own maximums.
++impl Default for PlayerStatus {
++    fn default() -> Self {
++        Self {
++            survival: false,
++            health: 0.0,
++            max_health: 0.0,
++            food: 0.0,
++            // Without a player the hunger still reports vanilla's maximum, as it did
++            // before food rules made the maximum variable.
++            max_food: MAX_HUNGER,
++            air: 0.0,
++            armor: 0.0,
++            spectator: false,
++            riding: false,
++            feet_in_water: false,
++            swimming: false,
++            burning: false,
++            hurt: false,
++            invisible: false,
++            sneaking: false,
++            sprinting: false,
++            alive: false,
++        }
++    }
++}
++
++/// `maxPlayerHunger`'s vanilla default and Minecraft's own `maxPlayerAir` and
++/// `maxPlayerArmor` maximums.
+ const MAX_HUNGER: f32 = 20.0;
+ const MAX_AIR: f32 = 300.0;
+ const MAX_ARMOR: f32 = 50.0;
+@@ -1102,8 +1132,10 @@ fn status_value(name: &str, inputs: &PackInputs) -> Option<Value> {
+         } else {
+             -1.0
+         }]),
+-        "currentPlayerHunger" => vital(status.food / MAX_HUNGER),
+-        "maxPlayerHunger" => Value::f(&[MAX_HUNGER]),
++        // The denominator is at least 1 so a malformed maximum cannot divide by zero;
++        // `maxPlayerHunger` reports the maximum as given (vanilla's 20 by default).
++        "currentPlayerHunger" => vital(status.food / status.max_food.max(1.0)),
++        "maxPlayerHunger" => Value::f(&[status.max_food]),
+         "currentPlayerAir" => vital(status.air / MAX_AIR),
+         "maxPlayerAir" => Value::f(&[if status.survival { MAX_AIR } else { -1.0 }]),
+         "currentPlayerArmor" => vital(status.armor / MAX_ARMOR),
+@@ -1299,6 +1331,19 @@ mod tests {
+         assert_eq!(float("maxPlayerArmor", &inputs), 50.0);
+         assert_eq!(int("is_sneaking", &inputs), 1);
+         assert_eq!(int("is_invisible", &inputs), 0);
++        // A custom food maximum: hunger is a fraction of it and `maxPlayerHunger`
++        // reports it. A malformed maximum still divides by at least 1 and is reported
++        // as given.
++        inputs.status.max_food = 8.0;
++        inputs.status.food = 6.0;
++        assert_eq!(float("currentPlayerHunger", &inputs), 0.75);
++        assert_eq!(float("maxPlayerHunger", &inputs), 8.0);
++        inputs.status.max_food = 0.0;
++        inputs.status.food = 0.25;
++        assert_eq!(float("currentPlayerHunger", &inputs), 0.25);
++        assert_eq!(float("maxPlayerHunger", &inputs), 0.0);
++        inputs.status.max_food = 20.0;
++        inputs.status.food = 10.0;
+         // Creative and spectator: -1 for the vitals and the maximums of health and air;
+         // spectators are invisible.
+         inputs.status.survival = false;
+@@ -1326,12 +1371,15 @@ mod tests {
+         ] {
+             assert!(index(name).is_some(), "{name} is not provided");
+         }
++        // Every status uniform in NAMES is provided: Iris's 18, plus the engine's
++        // `is_alive` (NCLR's iOS patch added it to NAMES and `status_value`, and
++        // this count was not updated with it).
+         assert!(
+             NAMES
+                 .iter()
+                 .filter(|n| status_value(n, &inputs).is_some())
+                 .count()
+-                == 18
++                == 19
+         );
+     }
+ 
+diff --git a/crates/horizon-client-render/src/hud_layout.rs b/crates/horizon-client-render/src/hud_layout.rs
+index 924fb6f..8b043dc 100644
+--- a/crates/horizon-client-render/src/hud_layout.rs
++++ b/crates/horizon-client-render/src/hud_layout.rs
+@@ -522,8 +522,12 @@ pub fn experience_colored(
+     out
+ }
+ 
++/// The food maximum the HUD draws when the caller sets none: vanilla's
++/// `FoodRules::default().max_level`.
++pub const DEFAULT_MAX_FOOD: i32 = 20;
++
+ /// State kept between frames (`Hud.lastHealth`, `displayHealth`, ...).
+-#[derive(Clone, Debug, Default)]
++#[derive(Clone, Debug)]
+ pub struct HealthHud {
+     pub last_health: i32,
+     pub display_health: i32,
+@@ -535,6 +539,26 @@ pub struct HealthHud {
+     /// The `ui.hud.bubble_pop` volume and pitch `playAirBubblePoppedSound`
+     /// asked for this frame; the caller plays it and clears it.
+     pub bubble_pop_sound: Option<(f32, f32)>,
++    /// The local player's food maximum (`FoodRules.max_level`), in half icons: the
++    /// food bar draws `(max_food + 1) / 2` icons. Set each frame from the player's
++    /// rules; [`DEFAULT_MAX_FOOD`] (vanilla's 20) otherwise. Values outside
++    /// `1..=20` are clamped by [`HealthHud::layout`], so malformed state can never
++    /// allocate an unbounded row.
++    pub max_food: i32,
++}
++
++impl Default for HealthHud {
++    fn default() -> Self {
++        Self {
++            last_health: 0,
++            display_health: 0,
++            last_health_time: 0,
++            health_blink_time: 0,
++            last_bubble_pop_sound: 0,
++            bubble_pop_sound: None,
++            max_food: DEFAULT_MAX_FOOD,
++        }
++    }
+ }
+ 
+ /// `Hud.getVehicleMaxHearts` for a vehicle that shows its health.
+@@ -740,6 +764,14 @@ impl HealthHud {
+             }
+         }
+         if i.vehicle_hearts == 0 {
++            // A variable food maximum: `FoodRules.max_level` is valid in 1..=20, so clamp
++            // it before deriving the icon count — `(max + 1) / 2` icons cover the bar
++            // (vanilla 20 -> 10, 6 -> 3, odd 7 -> 4 with a half icon at food 7). Displayed
++            // food is clamped to the same maximum, so over-max food cannot spill into
++            // icons that are not drawn and a smaller maximum leaves none behind.
++            let max_food = self.max_food.clamp(1, DEFAULT_MAX_FOOD);
++            let food = i.food.clamp(0, max_food);
++            let icons = (max_food + 1) / 2;
+             let (empty, half, full) = if i.hunger {
+                 (
+                     "hud/food_empty_hunger",
+@@ -749,17 +781,20 @@ impl HealthHud {
+             } else {
+                 ("hud/food_empty", "hud/food_half", "hud/food_full")
+             };
+-            for n in 0..10 {
++            for n in 0..icons {
+                 let mut y = y_base;
+-                if i.saturation <= 0.0 && i.tick % (i.food * 3 + 1) == 0 {
++                // Hud.extractPlayerHealth's shake uses the displayed food (`food`), so a
++                // malformed value above the maximum cannot change the cadence; for
++                // vanilla's 0..=20 food this is the same modulus.
++                if i.saturation <= 0.0 && i.tick % (food * 3 + 1) == 0 {
+                     y += next(3) - 1;
+                 }
+                 let x = x_right - n * 8 - 9;
+                 out.push(sprite(empty, x, y, 9, 9));
+-                if n * 2 + 1 < i.food {
++                if n * 2 + 1 < food {
+                     out.push(sprite(full, x, y, 9, 9));
+                 }
+-                if n * 2 + 1 == i.food {
++                if n * 2 + 1 == food {
+                     out.push(sprite(half, x, y, 9, 9));
+                 }
+             }
+@@ -1003,3 +1038,7 @@ mod gradient_tests;
+ #[cfg(test)]
+ #[path = "hud_layout_crosshair_attack_tests.rs"]
+ mod crosshair_attack_tests;
++
++#[cfg(test)]
++#[path = "hud_layout_food_tests.rs"]
++mod food_tests;
+diff --git a/crates/horizon-client-render/src/hud_layout_food_tests.rs b/crates/horizon-client-render/src/hud_layout_food_tests.rs
+new file mode 100644
+index 0000000..4c7b6de
+--- /dev/null
++++ b/crates/horizon-client-render/src/hud_layout_food_tests.rs
+@@ -0,0 +1,229 @@
++//! The food bar follows the local player's food rules (`FoodRules.max_level`): the icon
++//! count comes from `HealthHud::max_food`, displayed food is clamped to it, and custom
++//! maximums keep vanilla's full/half/shake semantics. The default (20) stays vanilla's
++//! ten-icon row.
++use super::{GuiDraw, HealthHud, HealthInputs, HeartKind};
++
++const W: i32 = 854;
++const H: i32 = 480;
++const Y_BASE: i32 = H - 39;
++const X_RIGHT: i32 = W / 2 + 91;
++
++/// The right-to-left x of the food icon at column `n`.
++fn x_of(n: i32) -> i32 {
++    X_RIGHT - n * 8 - 9
++}
++
++fn inputs(food: i32, tick: i32, saturation: f32) -> HealthInputs {
++    HealthInputs {
++        tick,
++        millis: 1_000_000,
++        health: 20.0,
++        max_health: 20.0,
++        absorption: 0.0,
++        armor: 0,
++        food,
++        saturation,
++        kind: HeartKind::Normal,
++        regeneration: false,
++        hunger: false,
++        hardcore: false,
++        damage_cooldown: false,
++        air: 300,
++        max_air: 300,
++        under_water: false,
++        vehicle_hearts: 0,
++    }
++}
++
++/// The food sprites the HUD lays out: `(sprite, x, y)` in draw order.
++fn food_draws(
++    hud: &mut HealthHud,
++    food: i32,
++    tick: i32,
++    saturation: f32,
++) -> Vec<(String, i32, i32)> {
++    hud.layout(&inputs(food, tick, saturation), W, H)
++        .into_iter()
++        .filter_map(|draw| match draw {
++            GuiDraw::Sprite { sprite, x, y, .. } if sprite.starts_with("hud/food_") => {
++                Some((sprite.into_owned(), x, y))
++            }
++            _ => None,
++        })
++        .collect()
++}
++
++/// The `x` of each drawn icon, right to left (every icon draws its empty container first).
++fn icon_xs(draws: &[(String, i32, i32)]) -> Vec<i32> {
++    draws
++        .iter()
++        .filter(|(sprite, _, _)| sprite == "hud/food_empty")
++        .map(|(_, x, _)| *x)
++        .collect()
++}
++
++/// `(icons, full, half)` draws.
++fn counts(draws: &[(String, i32, i32)]) -> (usize, usize, usize) {
++    let count = |name: &str| {
++        draws
++            .iter()
++            .filter(|(sprite, _, _)| sprite.as_str() == name)
++            .count()
++    };
++    (
++        count("hud/food_empty"),
++        count("hud/food_full"),
++        count("hud/food_half"),
++    )
++}
++
++fn ys(draws: &[(String, i32, i32)]) -> Vec<i32> {
++    draws.iter().map(|(_, _, y)| *y).collect()
++}
++
++#[test]
++fn default_max_draws_vanillas_ten_icons() {
++    let mut hud = HealthHud::default();
++    assert_eq!(hud.max_food, 20);
++    let xs: Vec<i32> = (0..10).map(x_of).collect();
++    // Food 20: ten empty containers with a full icon on each, right to left.
++    let draws = food_draws(&mut hud, 20, 1, 5.0);
++    assert_eq!(draws.len(), 20);
++    assert_eq!(icon_xs(&draws), xs);
++    assert_eq!(counts(&draws), (10, 10, 0));
++    assert_eq!(ys(&draws), vec![Y_BASE; 20]);
++    // Food 7: three full icons, the fourth half, the rest empty.
++    let draws = food_draws(&mut hud, 7, 1, 5.0);
++    assert_eq!(icon_xs(&draws), xs);
++    assert_eq!(counts(&draws), (10, 3, 1));
++    // Food 1: half of the first icon.
++    let draws = food_draws(&mut hud, 1, 1, 5.0);
++    assert_eq!(icon_xs(&draws), xs);
++    assert_eq!(counts(&draws), (10, 0, 1));
++    // No food: ten empty icons.
++    let draws = food_draws(&mut hud, 0, 1, 5.0);
++    assert_eq!(icon_xs(&draws), xs);
++    assert_eq!(counts(&draws), (10, 0, 0));
++}
++
++#[test]
++fn icon_count_and_half_icons_follow_an_even_or_odd_max() {
++    let mut hud = HealthHud::default();
++    // (max, food, icons, full, half)
++    for (max, food, icons, full, half) in [
++        (20, 20, 10, 10, 0),
++        (6, 6, 3, 3, 0),
++        (7, 7, 4, 3, 1),
++        (1, 1, 1, 0, 1),
++    ] {
++        hud.max_food = max;
++        let draws = food_draws(&mut hud, food, 1, 5.0);
++        assert_eq!(
++            icon_xs(&draws),
++            (0..icons).map(x_of).collect::<Vec<_>>(),
++            "max {max}"
++        );
++        assert_eq!(counts(&draws), (icons as usize, full, half), "max {max}");
++    }
++    // Below the maximum the same half-icon rule holds: odd food fills its icon halfway.
++    for (max, food, icons, full, half) in [
++        (7, 5, 4, 2, 1),
++        (7, 4, 4, 2, 0),
++        (7, 3, 4, 1, 1),
++        (6, 5, 3, 2, 1),
++        (6, 1, 3, 0, 1),
++        (1, 0, 1, 0, 0),
++    ] {
++        hud.max_food = max;
++        let draws = food_draws(&mut hud, food, 1, 5.0);
++        assert_eq!(
++            icon_xs(&draws),
++            (0..icons).map(x_of).collect::<Vec<_>>(),
++            "max {max}, food {food}"
++        );
++        assert_eq!(
++            counts(&draws),
++            (icons as usize, full, half),
++            "max {max}, food {food}"
++        );
++    }
++}
++
++#[test]
++fn food_is_clamped_to_the_maximum_and_shrinking_leaves_no_stale_icons() {
++    let mut hud = HealthHud::default();
++    // A full vanilla bar: ten icons.
++    let full_bar = food_draws(&mut hud, 20, 1, 5.0);
++    assert_eq!(counts(&full_bar), (10, 10, 0));
++    // The same HUD state at a smaller maximum with over-max food redraws only the three
++    // icons of a max-6 bar, all full: nothing lingers from the ten-icon frame.
++    hud.max_food = 6;
++    let six = food_draws(&mut hud, 20, 1, 5.0);
++    assert_eq!(icon_xs(&six), vec![x_of(0), x_of(1), x_of(2)]);
++    assert_eq!(counts(&six), (3, 3, 0));
++    assert!(six.iter().all(|(_, x, _)| *x >= x_of(2)));
++    // Far-over-max and negative food clamp to the same 0..=6 range.
++    assert_eq!(food_draws(&mut hud, 1000, 1, 5.0), six);
++    let empty = food_draws(&mut hud, -5, 1, 5.0);
++    assert_eq!(icon_xs(&empty), vec![x_of(0), x_of(1), x_of(2)]);
++    assert_eq!(counts(&empty), (3, 0, 0));
++    // A max-7 bar draws four icons, the leftmost at x_of(3), and no further left.
++    hud.max_food = 7;
++    let seven = food_draws(&mut hud, 20, 1, 5.0);
++    assert_eq!(icon_xs(&seven), vec![x_of(0), x_of(1), x_of(2), x_of(3)]);
++    assert_eq!(counts(&seven), (4, 3, 1));
++    // Growing back to the vanilla maximum restores the ten-icon row.
++    hud.max_food = 20;
++    assert_eq!(food_draws(&mut hud, 20, 1, 5.0), full_bar);
++}
++
++#[test]
++fn malformed_max_food_is_clamped_to_one_through_twenty() {
++    let mut hud = HealthHud::default();
++    // (max_food, icons, full, half) with food 20: values above 20 clamp to the vanilla
++    // maximum; zero and negatives clamp to the one-icon minimum.
++    for (max, icons, full, half) in [
++        (i32::MAX, 10, 10, 0),
++        (21, 10, 10, 0),
++        (1000, 10, 10, 0),
++        (0, 1, 0, 1),
++        (-5, 1, 0, 1),
++    ] {
++        hud.max_food = max;
++        let draws = food_draws(&mut hud, 20, 1, 5.0);
++        assert_eq!(
++            icon_xs(&draws),
++            (0..icons).map(x_of).collect::<Vec<_>>(),
++            "max {max}"
++        );
++        assert_eq!(counts(&draws), (icons as usize, full, half), "max {max}");
++    }
++}
++
++#[test]
++fn shake_cadence_uses_the_clamped_displayed_food() {
++    let mut hud = HealthHud::default();
++    hud.max_food = 6;
++    // Food 20 clamps to 6, so the shake modulus is 6 * 3 + 1 = 19: tick 18 is calm.
++    let calm = food_draws(&mut hud, 20, 18, 0.0);
++    assert_eq!(ys(&calm), vec![Y_BASE; 6]);
++    // Tick 19 shakes the three icons. The HUD's tick-seeded random draws 2, 0, 1 for
++    // them, so the offsets are +1, -1, 0. Using raw food 20 (modulus 61) would not
++    // shake at tick 19 and would leave every icon at Y_BASE.
++    let shaking = food_draws(&mut hud, 20, 19, 0.0);
++    assert_eq!(
++        ys(&shaking),
++        vec![
++            Y_BASE + 1,
++            Y_BASE + 1,
++            Y_BASE - 1,
++            Y_BASE - 1,
++            Y_BASE,
++            Y_BASE
++        ]
++    );
++    // With saturation the bar does not shake at all.
++    let saturated = food_draws(&mut hud, 20, 19, 1.0);
++    assert_eq!(ys(&saturated), vec![Y_BASE; 6]);
++}
+diff --git a/crates/horizon-client/examples/probe/hud_fixture.rs b/crates/horizon-client/examples/probe/hud_fixture.rs
+index bcf7a99..eff06b0 100644
+--- a/crates/horizon-client/examples/probe/hud_fixture.rs
++++ b/crates/horizon-client/examples/probe/hud_fixture.rs
+@@ -235,6 +235,9 @@ fn decorations(c: &Value, atlas: &HudAtlas) -> Vec<GuiDraw> {
+             display_health: int("displayHealth", 0),
+             last_health_time: millis - i64::from(int("lastHealthAgo", 0)),
+             health_blink_time: i64::from(int("healthBlinkTime", 0)),
++            // Vanilla parity cases leave `maxFood` out (default 20); cases that set it
++            // exercise a variable food maximum.
++            max_food: int("maxFood", 20),
+             ..HealthHud::default()
+         };
+         let kind = if has("minecraft:poison") {
+diff --git a/crates/horizon-client/examples/probe/scene_motion_probe.rs b/crates/horizon-client/examples/probe/scene_motion_probe.rs
+index 330cfbd..c48512f 100644
+--- a/crates/horizon-client/examples/probe/scene_motion_probe.rs
++++ b/crates/horizon-client/examples/probe/scene_motion_probe.rs
+@@ -387,6 +387,7 @@ pub fn main() -> Result<()> {
+                         saturation: single(&op["saturation"]),
+                         exhaustion: single(&op["exhaustion"]),
+                         timer: op["timer"].as_i64().unwrap() as i32,
++                        ..horizon_world::food::FoodData::default()
+                     };
+                 }
+                 "exhaust" => world
+diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
+index c0ad8f5..a19ab9c 100644
+--- a/crates/horizon-client/src/game.rs
++++ b/crates/horizon-client/src/game.rs
+@@ -3730,9 +3730,10 @@ impl Game<'_> {
+                         // CakeBlock.eat
+                         self.award_custom_stat("eat_cake_slice", 1);
+                         if let Some(p) = self.player.as_mut() {
+-                            let food = &mut p.health.food;
+-                            food.food = (food.food + 2).min(20);
+-                            food.saturation = (food.saturation + 0.4).min(food.food as f32);
++                            // `player.getFoodData().eat(2, 0.1F)`: nutrition 2 and
++                            // saturation 2 * 0.1 * 2.0 = 0.4, clamped by the player's
++                            // food rules (vanilla's max 20 gives the old 20/0.4 cap).
++                            p.health.food.eat_properties(2, 0.4);
+                         }
+                     }
+                     PlayerEffect::RespawnAnchor => {
+@@ -5440,6 +5441,8 @@ impl Game<'_> {
+                     under_water,
+                     vehicle_hearts,
+                 };
++                // The food bar draws `(max + 1) / 2` icons for the player's rules max.
++                self.health_hud.max_food = p.health.food.rules.max_level;
+                 let at = [p.position.x, p.position.y, p.position.z];
+                 // The native mods' health HUD (`native_health_hud`): a mod
+                 // that answers draws every row instead.
+@@ -8319,6 +8322,7 @@ impl Game<'_> {
+             level.fall_distance = p.fall_distance;
+             level.food = p.health.food.food;
+             level.saturation = p.health.food.saturation;
++            level.food_rules = p.health.food.rules;
+             level.flying = p.flying;
+         }
+         level.inventory = self
+diff --git a/crates/horizon-client/src/game/interface/shader_packs.rs b/crates/horizon-client/src/game/interface/shader_packs.rs
+index 1f3a374..13ded1a 100644
+--- a/crates/horizon-client/src/game/interface/shader_packs.rs
++++ b/crates/horizon-client/src/game/interface/shader_packs.rs
+@@ -617,6 +617,7 @@ impl Game<'_> {
+             health: p.health.health(),
+             max_health: p.attribute("minecraft:max_health").unwrap_or(20.0) as f32,
+             food: p.health.food.food as f32,
++            max_food: p.health.food.rules.max_level as f32,
+             air: p.air as f32,
+             armor: p
+                 .attribute("minecraft:armor")
+diff --git a/crates/horizon-client/src/game/items/consume.rs b/crates/horizon-client/src/game/items/consume.rs
+index cbc9442..99ffcc6 100644
+--- a/crates/horizon-client/src/game/items/consume.rs
++++ b/crates/horizon-client/src/game/items/consume.rs
+@@ -76,10 +76,11 @@ impl Game<'_> {
+             let pitch = self.world.random.triangle_float(1.0, 0.4);
+             self.audio.play(&consumable.sound, at, 1.0, pitch);
+             if let Some(p) = self.player.as_mut() {
+-                // FoodData.eat(nutrition, saturation)
+-                let food = &mut p.health.food;
+-                food.food = (food.food + nutrition as i32).clamp(0, 20);
+-                food.saturation = (food.saturation + saturation).clamp(0.0, food.food as f32);
++                // FoodProperties.onConsume: FoodData.eat(nutrition, saturation),
++                // the component's saturation already the absolute amount added.
++                // FoodData applies the player's FoodRules (max level and the
++                // saturation clamp that follows it).
++                p.health.food.eat_properties(nutrition as i32, saturation);
+             }
+             // Mth.randomBetween(random, 0.9, 1.0)
+             let pitch = self.world.random.next_float() * (1.0f32 - 0.9f32) + 0.9;
+@@ -1248,3 +1249,43 @@ mod fox_consumption_hook_tests {
+         });
+     }
+ }
++
++#[cfg(test)]
++mod food_rules_tests {
++    use super::*;
++    use crate::game::Screen;
++    use crate::game::item_use::interact_vibration_tests::with_game;
++    use horizon_world::food::FoodRules;
++
++    /// `FoodProperties.onConsume` feeds the player through their rules-aware
++    /// `FoodData` with the component's absolute saturation: eating stops at a
++    /// lowered `max_level`, not at vanilla's 20.
++    #[test]
++    #[ignore = "daily"]
++    fn eating_stops_at_the_players_max_level() {
++        let Some(_) = with_game("minecraft:bread", |game| {
++            game.creative = false;
++            game.build_registries();
++            game.screen = Screen::Playing;
++            game.right = true;
++            let p = game.player.as_mut().unwrap();
++            p.health.food.rules = FoodRules {
++                max_level: 12,
++                ..FoodRules::default()
++            };
++            p.health.food.food = 10;
++            p.health.food.saturation = 0.0;
++            assert!(game.start_using_item(), "the bread's use starts");
++            for _ in 0..32 {
++                game.tick_using();
++            }
++            assert!(game.using.is_none(), "32 ticks finish the bread");
++            let p = game.player.as_ref().unwrap();
++            // Bread is nutrition 5 with 6.0 saturation: 10 + 5 would reach 15,
++            // so only the rules can hold both the bar and its saturation at 12.
++            assert_eq!((p.health.food.food, p.health.food.saturation), (12, 6.0));
++        }) else {
++            return;
++        };
++    }
++}
+diff --git a/crates/horizon-client/src/game/items/enchant_effects.rs b/crates/horizon-client/src/game/items/enchant_effects.rs
+index d28f5f7..a873a84 100644
+--- a/crates/horizon-client/src/game/items/enchant_effects.rs
++++ b/crates/horizon-client/src/game/items/enchant_effects.rs
+@@ -507,7 +507,11 @@ impl Game<'_> {
+             }
+         }
+         // Lunge's requirements: not riding, gliding or in water, and a
+-        // player outside creative with at least 7 food.
++        // player outside creative with enough food to sprint. Vanilla's
++        // food predicate asks for a level of at least 7, which is what the
++        // default `sprint_threshold` of 6.0 gives (`6.0 < food`); asking
++        // `has_enough_food` lets custom rules move that cutoff with the
++        // sprint requirement instead of pinning it to 7.
+         let Some(p) = self.player.as_ref() else {
+             return;
+         };
+@@ -515,7 +519,7 @@ impl Game<'_> {
+             || self.riding.is_some()
+             || p.fall_flying
+             || p.fluids.was_touching_water
+-            || !(self.creative || p.health.food.food >= 7)
++            || !(self.creative || p.health.food.has_enough_food())
+         {
+             return;
+         }
+@@ -2105,6 +2109,69 @@ mod tests {
+         // `minecraft:multiply` draws nothing: the level RNG is untouched.
+         assert_eq!(random.next_long(), LegacyRandom::new(7).next_long());
+     }
++
++    /// Lunge's `post_piercing_attack` requirements ask for enough food to
++    /// sprint: `FoodData::has_enough_food` compares against the rules'
++    /// `sprint_threshold`, so vanilla's 6.0 needs food level 7 and a custom
++    /// threshold moves the cutoff. Creative keeps the dash at any food level.
++    #[test]
++    #[ignore = "daily"]
++    fn lunge_requires_enough_food_to_sprint() {
++        use crate::game::item_use::interact_vibration_tests::with_game;
++        use horizon_world::food::FoodRules;
++        let Some(_) = with_game("minecraft:iron_spear", |game| {
++            game.creative = false;
++            let mut spear = ItemStack::new("minecraft:iron_spear", 1);
++            spear.enchant("minecraft:lunge", 1);
++            *game.held_mut() = Some(spear);
++
++            // Vanilla's sprint threshold is 6.0: level 6 fails, level 7 passes.
++            game.player.as_mut().unwrap().health.food.food = 6;
++            game.post_piercing_attack();
++            assert_eq!(game.held().unwrap().damage, 0, "food 6 is not above 6.0");
++            assert_eq!(game.player.as_ref().unwrap().health.food.exhaustion, 0.0);
++            let p = game.player.as_mut().unwrap();
++            p.health.food.food = 7;
++            p.health.food.exhaustion = 0.0;
++            game.post_piercing_attack();
++            assert_eq!(game.held().unwrap().damage, 1, "food 7 is above 6.0");
++            assert_eq!(
++                game.player.as_ref().unwrap().health.food.exhaustion,
++                4.0,
++                "Lunge I applies 4.0 exhaustion"
++            );
++
++            // A custom sprint threshold moves the cutoff with the rules.
++            let p = game.player.as_mut().unwrap();
++            p.health.food.rules = FoodRules {
++                sprint_threshold: 10.0,
++                ..FoodRules::default()
++            };
++            p.health.food.food = 10;
++            p.health.food.exhaustion = 0.0;
++            game.post_piercing_attack();
++            assert_eq!(game.held().unwrap().damage, 1, "food 10 is not above 10.0");
++            assert_eq!(game.player.as_ref().unwrap().health.food.exhaustion, 0.0);
++            let p = game.player.as_mut().unwrap();
++            p.health.food.food = 11;
++            p.health.food.exhaustion = 0.0;
++            game.post_piercing_attack();
++            assert_eq!(game.held().unwrap().damage, 2, "food 11 is above 10.0");
++            assert_eq!(game.player.as_ref().unwrap().health.food.exhaustion, 4.0);
++
++            // Creative skips the food requirement.
++            game.creative = true;
++            let p = game.player.as_mut().unwrap();
++            p.health.food.rules = FoodRules::default();
++            p.health.food.food = 0;
++            p.health.food.exhaustion = 0.0;
++            game.post_piercing_attack();
++            assert_eq!(game.held().unwrap().damage, 3, "creative still lunges");
++            assert_eq!(game.player.as_ref().unwrap().health.food.exhaustion, 4.0);
++        }) else {
++            return;
++        };
++    }
+ }
+ 
+ #[cfg(test)]
+diff --git a/crates/horizon-client/src/game/items/item_actions.rs b/crates/horizon-client/src/game/items/item_actions.rs
+index c45bba6..ab5fae1 100644
+--- a/crates/horizon-client/src/game/items/item_actions.rs
++++ b/crates/horizon-client/src/game/items/item_actions.rs
+@@ -214,7 +214,7 @@ impl Game<'_> {
+                 || self
+                     .player
+                     .as_ref()
+-                    .is_some_and(|p| p.health.food.food < 20),
++                    .is_some_and(|p| p.health.food.needs_food()),
+             game_master: self.can_use_game_master_blocks(),
+             // RespawnConfig.isSamePosition compares the dimension and the block;
+             // where an anchor cannot set spawn (`canSetSpawn`), a click on it
+diff --git a/crates/horizon-client/src/game/items/item_use.rs b/crates/horizon-client/src/game/items/item_use.rs
+index ecde3b8..9e194c7 100644
+--- a/crates/horizon-client/src/game/items/item_use.rs
++++ b/crates/horizon-client/src/game/items/item_use.rs
+@@ -515,7 +515,7 @@ impl Game<'_> {
+             || self
+                 .player
+                 .as_ref()
+-                .is_some_and(|p| p.health.food.food < 20);
++                .is_some_and(|p| p.health.food.needs_food());
+         let mut answer = None;
+         self.native_can_eat(stack, vanilla, can_always_eat, &mut answer);
+         answer.unwrap_or(vanilla)
+@@ -1612,4 +1612,32 @@ pub(super) mod interact_vibration_tests {
+             panic!("prepared resources failed to load")
+         };
+     }
++
++    /// `Player.canEat` and the block-use `PlayerContext.can_eat` both ask the
++    /// player's rules-aware `FoodData::needs_food`, so a lowered `max_level`
++    /// ends eating for the bar and for cake and candle-cake interaction.
++    /// Creative and `canAlwaysEat` still bypass hunger.
++    #[test]
++    #[ignore = "daily"]
++    fn food_decisions_follow_the_players_max_level() {
++        use horizon_world::food::FoodRules;
++        let Some(_) = with_game("minecraft:stick", |game| {
++            game.creative = false;
++            game.player.as_mut().unwrap().health.food.food = 6;
++            assert!(game.can_eat(None, false), "6 is below vanilla's 20");
++            assert!(game.use_context().can_eat, "6 is below vanilla's 20");
++            game.player.as_mut().unwrap().health.food.rules = FoodRules {
++                max_level: 6,
++                ..FoodRules::default()
++            };
++            assert!(!game.can_eat(None, false), "6 already meets max_level 6");
++            assert!(!game.use_context().can_eat, "6 already meets max_level 6");
++            assert!(game.can_eat(None, true), "canAlwaysEat still eats");
++            game.creative = true;
++            assert!(game.can_eat(None, false), "creative still eats");
++            assert!(game.use_context().can_eat, "creative still eats");
++        }) else {
++            return;
++        };
++    }
+ }
+diff --git a/crates/horizon-client/src/game/items/potions.rs b/crates/horizon-client/src/game/items/potions.rs
+index c0028e6..3901be0 100644
+--- a/crates/horizon-client/src/game/items/potions.rs
++++ b/crates/horizon-client/src/game/items/potions.rs
+@@ -1195,10 +1195,9 @@ impl Game<'_> {
+                 p.cause_food_exhaustion(amount);
+             }
+             EffectAction::Eat(nutrition, saturation) => {
+-                let food = &mut p.health.food;
+-                food.food = (food.food + nutrition).clamp(0, 20);
+-                food.saturation = (food.saturation + nutrition as f32 * saturation * 2.0)
+-                    .clamp(0.0, food.food as f32);
++                // FoodData.eat(nutrition, saturation modifier): the effect's
++                // modifier scales the saturation the rules-aware method adds.
++                p.health.food.eat(nutrition, saturation);
+             }
+         }
+     }
+@@ -3711,6 +3710,36 @@ mod tests {
+             }
+         });
+     }
++
++    /// `SaturationMobEffect.applyEffectTick` is `FoodData.eat(amp + 1, 1.0)`:
++    /// through the player's rules it adds two saturation per level and clamps
++    /// the bar at a lowered `max_level` instead of vanilla's 20.
++    #[test]
++    #[ignore = "daily"]
++    fn saturation_effect_eats_up_to_the_players_max_level() {
++        use crate::game::item_use::interact_vibration_tests::with_game;
++        use horizon_world::food::FoodRules;
++        let Some(_) = with_game("minecraft:bread", |game| {
++            game.creative = false;
++            let p = game.player.as_mut().unwrap();
++            p.health.food.rules = FoodRules {
++                max_level: 12,
++                ..FoodRules::default()
++            };
++            p.health.food.food = 12;
++            p.health.food.saturation = 0.0;
++            game.potions
++                .effects
++                .add(EffectInstance::new("saturation", 10, 0));
++            game.tick_mob_effects();
++            let p = game.player.as_ref().unwrap();
++            // Saturation I maps to eat(1, 1.0): 1 * 1.0 * 2.0 = 2.0 saturation,
++            // and food 12 + 1 stops at the custom maximum 12.
++            assert_eq!((p.health.food.food, p.health.food.saturation), (12, 2.0));
++        }) else {
++            return;
++        };
++    }
+ }
+ 
+ /// `MobEffect.withSoundOnAdded`: the sound `onEffectAdded` plays when the
+diff --git a/crates/horizon-client/src/game/modding/native_guest_turn_tests.rs b/crates/horizon-client/src/game/modding/native_guest_turn_tests.rs
+index fe9bf6d..9e6434f 100644
+--- a/crates/horizon-client/src/game/modding/native_guest_turn_tests.rs
++++ b/crates/horizon-client/src/game/modding/native_guest_turn_tests.rs
+@@ -1667,3 +1667,159 @@ fn run_command_runs_from_the_players_own_place_inside_an_outer_command() {
+         }
+     });
+ }
++
++/// A `food_level_changed` listener that raises the new level past any player's maximum.
++struct RaiseFood(Arc<AtomicUsize>);
++
++#[mod_api::__subscriptions]
++impl mod_api::Hooks for RaiseFood {
++    fn food_level_changed(
++        &self,
++        _: &mut dyn mod_api::ServerHost,
++        event: &mut mod_api::FoodLevelChangedEvent<'_>,
++    ) -> mod_api::Flow {
++        self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
++        event.to = event.from + 10;
++        mod_api::Flow::Continue
++    }
++}
++
++/// A guest's food rules drive its body for the turn and come back from it: the
++/// body copies `Guest.food_rules` in, writes the live rules out, and the
++/// `food_level_changed` writeback keeps a mod's new level within the player's
++/// own `max_level` (saturation never above food). A turn that changes only the
++/// rules does not fire the hook.
++#[test]
++#[ignore = "daily"]
++fn a_guest_turn_uses_and_writes_back_its_food_rules_and_the_hook_clamps_to_them() {
++    use horizon_world::food::FoodRules;
++    let calls = Arc::new(AtomicUsize::new(0));
++    let mods: mod_api::Mods = vec![mod_api::ModEntry::new(
++        "raise_food",
++        Box::new(RaiseFood(calls.clone())),
++    )]
++    .into();
++    mod_platform::testing::with_mods(mods, || {
++        with_guests(|game| {
++            let rules = FoodRules {
++                max_level: 6,
++                sprint_threshold: 4.0,
++                saturated_regen_min_food: 5,
++                natural_regen_min_food: 4,
++                peaceful_saturation_cap: 6.0,
++            };
++            game.lan
++                .as_mut()
++                .unwrap()
++                .hub
++                .update_guest(13, |guest| {
++                    guest.loaded = true;
++                    guest.load_timeout = 0;
++                    guest.food = 4;
++                    guest.saturation = 2.0;
++                    guest.food_rules = rules;
++                })
++                .unwrap();
++            let guest = |game: &super::Game<'_>| {
++                let g = game.lan.as_ref().unwrap().hub.guest(13).unwrap();
++                (g.food, g.saturation, g.food_rules)
++            };
++
++            // Entering the turn puts the guest's rules on the acting body; a
++            // rules-only change is written back without firing the food hook.
++            let raised = FoodRules {
++                max_level: 8,
++                ..rules
++            };
++            game.as_guest(13, |game| {
++                let food = &game.player.as_ref().unwrap().health.food;
++                assert_eq!((food.food, food.rules), (4, rules), "rules enter the turn");
++                game.player.as_mut().unwrap().health.food.rules = raised;
++            })
++            .unwrap();
++            assert_eq!(
++                calls.load(std::sync::atomic::Ordering::SeqCst),
++                0,
++                "a rules-only change is not a food-level change"
++            );
++            assert_eq!(guest(game), (4, 2.0, raised));
++
++            // A food change this turn fires the hook once. The listener raises
++            // the new level to 14; the writeback keeps it within the body's
++            // 0..=6 and leaves saturation no higher than the food level.
++            let six = FoodRules {
++                max_level: 6,
++                ..rules
++            };
++            game.as_guest(13, |game| {
++                let food = &mut game.player.as_mut().unwrap().health.food;
++                food.rules = six;
++                food.food = 5;
++                food.saturation = 5.5;
++            })
++            .unwrap();
++            assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 1);
++            assert_eq!(guest(game), (6, 5.5, six));
++
++            // The rules the body ended with are the guest's from now on.
++            game.as_guest(13, |game| {
++                assert_eq!(game.player.as_ref().unwrap().health.food.rules, six);
++            })
++            .unwrap();
++        });
++    });
++}
++
++/// A respawn fills the food bar for the guest's own rules, not vanilla's 20:
++/// food comes back at `max_level`, saturation at `min(5, food)`, the rules are
++/// kept, and the rules are sent to the client again (`sent_food_rules` reset).
++#[test]
++#[ignore = "daily"]
++fn a_respawn_fills_food_for_the_guests_rules_and_resends_them() {
++    use horizon_world::food::FoodRules;
++    with_guests(|game| {
++        let rules = |max_level| FoodRules {
++            max_level,
++            sprint_threshold: 4.0,
++            saturated_regen_min_food: 5,
++            natural_regen_min_food: 4,
++            peaceful_saturation_cap: 6.0,
++        };
++        // Guest 12: max 3, below vanilla's saturation start; guest 13: max 6.
++        for (conn, max_level) in [(12, 3), (13, 6)] {
++            let rules = rules(max_level);
++            game.lan
++                .as_mut()
++                .unwrap()
++                .hub
++                .update_guest(conn, |g| {
++                    g.loaded = true;
++                    g.load_timeout = 0;
++                    g.food = 1;
++                    g.saturation = 0.0;
++                    g.food_rules = rules;
++                    g.sent_food_rules = Some(rules);
++                    g.dead = true;
++                    g.health = 0.0;
++                })
++                .unwrap();
++        }
++        game.guest_respawn(12);
++        game.guest_respawn(13);
++        for (conn, max_level) in [(12, 3), (13, 6)] {
++            let rules = rules(max_level);
++            let g = game.lan.as_ref().unwrap().hub.guest(conn).unwrap();
++            assert!(!g.dead, "guest {conn} respawned");
++            assert_eq!(
++                (g.food, g.saturation),
++                (max_level, 5.0f32.min(max_level as f32)),
++                "guest {conn} food for max {max_level}"
++            );
++            assert_eq!(g.food_rules, rules, "guest {conn} keeps its rules");
++            assert_eq!(
++                g.sent_food_rules, None,
++                "guest {conn}'s client gets its rules again"
++            );
++        }
++    });
++}
+diff --git a/crates/horizon-client/src/game/modding/native_player_food.rs b/crates/horizon-client/src/game/modding/native_player_food.rs
+index 311bf0d..d0e4693 100644
+--- a/crates/horizon-client/src/game/modding/native_player_food.rs
++++ b/crates/horizon-client/src/game/modding/native_player_food.rs
+@@ -1,7 +1,7 @@
+ //! A player's food and experience for native server mods, through a
+-//! `PlayerRef` (docs/modding/src/how-to/native-mods.md): the `FoodData` and `Player` reads the
+-//! handle's `food()` doesn't give, the writes, and the experience give an
+-//! orb hands over (Mending first). Reads return None for a
++//! `PlayerRef` (docs/modding/src/how-to/native-mods.md): the `FoodData` reads and writes the
++//! handle's `food()` doesn't give (its rules among them), and the experience
++//! give an orb hands over (Mending first). Reads return None for a
+ //! stale handle or a player who isn't online here, as `food()` does. Writes
+ //! return false for those, for a dead player, and, inside another player's
+ //! turn, for anyone but that player. What changes reaches the player's client as any
+@@ -10,6 +10,29 @@ use super::Game;
+ use horizon_client::entities::Experience;
+ use mod_api::{PlayerExperience, PlayerRef};
+ 
++/// The world's copy of the mod API's `rules`, field by field. Both types carry the same five
++/// fields; whether the values are in range is [`horizon_world::food::FoodRules::is_valid`]'s.
++fn world_food_rules(rules: mod_api::FoodRules) -> horizon_world::food::FoodRules {
++    horizon_world::food::FoodRules {
++        max_level: rules.max_level,
++        sprint_threshold: rules.sprint_threshold,
++        saturated_regen_min_food: rules.saturated_regen_min_food,
++        natural_regen_min_food: rules.natural_regen_min_food,
++        peaceful_saturation_cap: rules.peaceful_saturation_cap,
++    }
++}
++
++/// The mod API's copy of the world's `rules`, field by field.
++fn api_food_rules(rules: horizon_world::food::FoodRules) -> mod_api::FoodRules {
++    mod_api::FoodRules {
++        max_level: rules.max_level,
++        sprint_threshold: rules.sprint_threshold,
++        saturated_regen_min_food: rules.saturated_regen_min_food,
++        natural_regen_min_food: rules.natural_regen_min_food,
++        peaceful_saturation_cap: rules.peaceful_saturation_cap,
++    }
++}
++
+ impl Game<'_> {
+     /// Whether `player` still names the same player on this server.
+     fn native_player_valid(&self, player: PlayerRef) -> bool {
+@@ -25,24 +48,65 @@ impl Game<'_> {
+         self.player.as_mut().map(|p| &mut p.health.food)
+     }
+ 
+-    /// `FoodData.needsFood`: the food level is below 20.
++    /// The player's food rules (`PlayerRef::food_rules`), for both sides: the acting body's
++    /// `FoodData.rules` (on a client, the local player's synced copy) or the guest's record.
++    /// A player never given rules answers the vanilla defaults (20, 6.0, 20, 18, 20.0). None
++    /// for a stale or unavailable player, and until a guest's body exists, as `player_food`.
++    pub(super) fn player_food_rules(&self, player: PlayerRef) -> Option<mod_api::FoodRules> {
++        let read = self.player_read_both(player)?;
++        Some(api_food_rules(read.food_rules()?))
++    }
++    /// Sets the player's food rules (`PlayerRef::set_food_rules`): eating clamps the food level
++    /// to `max_level`, `needs_food`, `has_enough_food` and the regeneration thresholds follow
++    /// the rules, and the rules persist with the player. The current food level and saturation
++    /// are left as they are (never clamped to new rules), and a rules-only change fires no
++    /// `food_level_changed` hook. Server only: a guest's rules reach their client through the
++    /// engine's `horizon:food_rules` sync, not this call. False, changing nothing, for a stale
++    /// or unavailable player, a dead player, and invalid rules (`FoodRules::is_valid`:
++    /// `max_level` 1..=20, `sprint_threshold` and `peaceful_saturation_cap` finite and 0..=20,
++    /// the regeneration minimums 0..=20; a threshold above `max_level` is valid and simply
++    /// disables that path).
++    pub(super) fn player_set_food_rules(
++        &mut self,
++        player: PlayerRef,
++        rules: mod_api::FoodRules,
++    ) -> bool {
++        let rules = world_food_rules(rules);
++        if !rules.is_valid() {
++            return false;
++        }
++        // The native write path: the acting body, or the guest's turn, whose body carries
++        // `Guest.food_rules` in and copies the rules written here back to the record on leave.
++        self.native_player_write(player, |game| {
++            if let Some(food) = game.native_food_mut() {
++                food.rules = rules;
++            }
++        })
++    }
++    /// `FoodData.needsFood` under the player's rules: the food level is below `max_level`
++    /// (vanilla 20). A parked guest's food level and rules live on its record, not its body,
++    /// so both are read through the handle rather than `FoodData::needs_food`.
+     pub(super) fn player_needs_food(&self, player: PlayerRef) -> Option<bool> {
+-        Some(self.player_food(player)?.level < 20)
++        let read = self.player_read_both(player)?;
++        Some(read.food()?.level < read.food_rules()?.max_level)
+     }
+-    /// `FoodData.hasEnoughFood`: the food level is above 6, enough to
+-    /// sprint.
++    /// `FoodData.hasEnoughFood` under the player's rules: the food level is above
++    /// `sprint_threshold` (vanilla 6.0), enough to sprint. Read as `player_needs_food` does.
+     pub(super) fn player_has_enough_food(&self, player: PlayerRef) -> Option<bool> {
+-        Some(self.player_food(player)?.level as f32 > 6.0)
++        let read = self.player_read_both(player)?;
++        Some(read.food()?.level as f32 > read.food_rules()?.sprint_threshold)
+     }
+     /// `Player.canEat(always)`: an invulnerable player (creative), `always`
+-    /// (food that can always be eaten) or a food level below 20.
++    /// (food that can always be eaten) or a food level below the player's `max_level`
++    /// (`player_needs_food`, vanilla 20).
+     pub(super) fn player_can_eat(&self, player: PlayerRef, always: bool) -> Option<bool> {
+         let invulnerable = self.player_abilities(player)?.invulnerable;
+         Some(invulnerable || always || self.player_needs_food(player)?)
+     }
+-    /// `FoodData.eat(nutrition, saturationModifier)`: adds `nutrition` to
+-    /// the food level (0 to 20) and `nutrition * modifier * 2` to the
+-    /// saturation, which stays at most the food level.
++    /// `FoodData.eat(nutrition, saturationModifier)` under the player's rules: adds
++    /// `nutrition` to the food level (clamped to 0 to `max_level`, vanilla 20) and
++    /// `nutrition * modifier * 2` to the saturation, which stays at most the food level.
++    /// A guest's body carries their `Guest.food_rules` for the turn (`turns::enter_guest_at`).
+     pub(super) fn player_feed(
+         &mut self,
+         player: PlayerRef,
+@@ -170,11 +234,17 @@ impl Game<'_> {
+ 
+ #[cfg(test)]
+ mod tests {
+-    use super::super::native_entity_refs::tests::with_game;
++    use super::super::native_client_session::tests::logged_client;
++    use super::super::native_entity_refs::tests::{with_client_game, with_game};
++    use super::super::native_guest_turn_tests::with_guests;
+     use super::*;
+     use horizon_client::{items::ItemStack, motion::PlayerMotion};
+     use horizon_core::geometry::Vec3;
+     use mod_api::{EntityRef, WorldEpoch};
++    use std::sync::{
++        Arc,
++        atomic::{AtomicUsize, Ordering},
++    };
+ 
+     /// The acting player with a body, as a hook's turn finds them.
+     fn acting_player(game: &mut super::Game<'_>) -> PlayerRef {
+@@ -270,4 +340,438 @@ mod tests {
+             assert_eq!(game.experience.level, 0);
+         });
+     }
++
++    /// A player's rules read as the vanilla defaults until set, and setting them writes the
++    /// body's `FoodData.rules` without clamping the current food or saturation. Stale and
++    /// unknown handles read None and are refused, changing nothing.
++    #[test]
++    #[ignore = "daily"]
++    fn food_rules_default_to_vanilla_and_set_unclamped() {
++        with_game(|game| {
++            let player = acting_player(game);
++            assert_eq!(
++                game.player_food_rules(player),
++                Some(mod_api::FoodRules::default())
++            );
++            // Food and saturation above a new maximum stay as they were.
++            assert!(game.player_set_food_level(player, 14));
++            assert!(game.player_set_saturation(player, 9.0));
++            let rules = mod_api::FoodRules {
++                max_level: 6,
++                sprint_threshold: 2.0,
++                saturated_regen_min_food: 6,
++                natural_regen_min_food: 4,
++                peaceful_saturation_cap: 8.0,
++            };
++            assert!(game.player_set_food_rules(player, rules));
++            assert_eq!(game.player_food_rules(player), Some(rules));
++            assert_eq!(
++                game.player.as_ref().unwrap().health.food.rules,
++                world_food_rules(rules),
++                "the body's FoodData carries the rules"
++            );
++            let food = game.player_food(player).unwrap();
++            assert_eq!(
++                food.level, 14,
++                "a rules-only change does not clamp the food level"
++            );
++            assert_eq!(food.saturation, 9.0, "nor the saturation");
++
++            let entity = player.entity();
++            let stale = mod_api::__private::game::player_ref(
++                EntityRef::new(WorldEpoch::new(entity.epoch().get() + 1), entity.id()),
++                player.uuid(),
++            );
++            let unknown = mod_api::__private::game::player_ref(entity, 999);
++            for gone in [stale, unknown] {
++                assert_eq!(game.player_food_rules(gone), None);
++                assert!(!game.player_set_food_rules(gone, mod_api::FoodRules::default()));
++            }
++            assert_eq!(
++                game.player_food_rules(player),
++                Some(rules),
++                "refused writes changed nothing"
++            );
++        });
++    }
++
++    /// Every field outside its valid range is refused untouched; the ranges are independent, so
++    /// a threshold above `max_level` is valid, and a dead player is read but not written.
++    #[test]
++    #[ignore = "daily"]
++    fn invalid_food_rules_are_refused_without_change() {
++        with_game(|game| {
++            let player = acting_player(game);
++            let vanilla = mod_api::FoodRules::default();
++            let invalid = [
++                mod_api::FoodRules {
++                    max_level: 0,
++                    ..vanilla
++                },
++                mod_api::FoodRules {
++                    max_level: 21,
++                    ..vanilla
++                },
++                mod_api::FoodRules {
++                    max_level: -3,
++                    ..vanilla
++                },
++                mod_api::FoodRules {
++                    sprint_threshold: f32::NAN,
++                    ..vanilla
++                },
++                mod_api::FoodRules {
++                    sprint_threshold: -0.5,
++                    ..vanilla
++                },
++                mod_api::FoodRules {
++                    sprint_threshold: 20.5,
++                    ..vanilla
++                },
++                mod_api::FoodRules {
++                    sprint_threshold: f32::INFINITY,
++                    ..vanilla
++                },
++                mod_api::FoodRules {
++                    saturated_regen_min_food: -1,
++                    ..vanilla
++                },
++                mod_api::FoodRules {
++                    saturated_regen_min_food: 21,
++                    ..vanilla
++                },
++                mod_api::FoodRules {
++                    natural_regen_min_food: -1,
++                    ..vanilla
++                },
++                mod_api::FoodRules {
++                    natural_regen_min_food: 21,
++                    ..vanilla
++                },
++                mod_api::FoodRules {
++                    peaceful_saturation_cap: f32::NAN,
++                    ..vanilla
++                },
++                mod_api::FoodRules {
++                    peaceful_saturation_cap: -1.0,
++                    ..vanilla
++                },
++                mod_api::FoodRules {
++                    peaceful_saturation_cap: 20.5,
++                    ..vanilla
++                },
++            ];
++            for rules in invalid {
++                assert!(!game.player_set_food_rules(player, rules), "{rules:?}");
++                assert_eq!(game.player_food_rules(player), Some(vanilla), "{rules:?}");
++            }
++            // Max 6 keeps the vanilla regeneration minimums 20 and 18: they are in range on
++            // their own and simply never trigger above the food bar. Max 1 and max 20 are valid.
++            for rules in [
++                mod_api::FoodRules {
++                    max_level: 6,
++                    ..vanilla
++                },
++                mod_api::FoodRules {
++                    max_level: 1,
++                    ..vanilla
++                },
++                mod_api::FoodRules {
++                    max_level: 20,
++                    sprint_threshold: 20.0,
++                    saturated_regen_min_food: 20,
++                    natural_regen_min_food: 20,
++                    peaceful_saturation_cap: 0.0,
++                },
++            ] {
++                assert!(game.player_set_food_rules(player, rules), "{rules:?}");
++                assert_eq!(game.player_food_rules(player), Some(rules));
++            }
++            let kept = game.player_food_rules(player).unwrap();
++            game.player
++                .as_mut()
++                .unwrap()
++                .set_health(0.0, false)
++                .unwrap();
++            assert!(!game.player_set_food_rules(
++                player,
++                mod_api::FoodRules {
++                    max_level: 5,
++                    ..vanilla
++                }
++            ));
++            assert_eq!(
++                game.player_food_rules(player),
++                Some(kept),
++                "a dead player's rules are read, not written"
++            );
++        });
++    }
++
++    /// `needs_food`, `has_enough_food` and `can_eat` use the player's `max_level` and
++    /// `sprint_threshold`: vanilla first, then max 6 and a sprint threshold of 2, with the
++    /// always-edible and invulnerable (creative) cases still short-circuiting.
++    #[test]
++    #[ignore = "daily"]
++    fn food_predicates_follow_the_players_rules() {
++        with_game(|game| {
++            let player = acting_player(game);
++            let food = |game: &mut super::Game<'_>, level: i32| {
++                assert!(game.player_set_food_level(player, level));
++            };
++            // Vanilla: full at 20, sprinting above 6.0.
++            food(game, 20);
++            assert_eq!(game.player_needs_food(player), Some(false));
++            assert_eq!(game.player_has_enough_food(player), Some(true));
++            assert_eq!(game.player_can_eat(player, false), Some(false));
++            food(game, 6);
++            assert_eq!(game.player_needs_food(player), Some(true));
++            assert_eq!(
++                game.player_has_enough_food(player),
++                Some(false),
++                "6.0 is not above 6.0"
++            );
++            assert_eq!(game.player_can_eat(player, false), Some(true));
++
++            // Max 6, sprint above 2: the old full bar at 20 is above the new maximum, and a
++            // food level of 6 is full.
++            assert!(game.player_set_food_rules(
++                player,
++                mod_api::FoodRules {
++                    max_level: 6,
++                    sprint_threshold: 2.0,
++                    ..mod_api::FoodRules::default()
++                }
++            ));
++            food(game, 6);
++            assert_eq!(game.player_needs_food(player), Some(false));
++            assert_eq!(game.player_has_enough_food(player), Some(true));
++            assert_eq!(game.player_can_eat(player, false), Some(false));
++            assert_eq!(
++                game.player_can_eat(player, true),
++                Some(true),
++                "food that can always be eaten is eaten at full"
++            );
++            food(game, 5);
++            assert_eq!(game.player_needs_food(player), Some(true));
++            assert_eq!(game.player_has_enough_food(player), Some(true));
++            assert_eq!(game.player_can_eat(player, false), Some(true));
++            food(game, 2);
++            assert_eq!(
++                game.player_has_enough_food(player),
++                Some(false),
++                "2.0 is not above 2.0"
++            );
++            assert_eq!(game.player_needs_food(player), Some(true));
++
++            // A creative (invulnerable) player can eat at full, as vanilla.
++            food(game, 6);
++            assert!(game.player_set_game_mode(player, mod_api::GameMode::Creative));
++            assert_eq!(game.player_can_eat(player, false), Some(true));
++            assert_eq!(game.player_needs_food(player), Some(false));
++        });
++    }
++
++    /// `player_feed` clamps the food level to the player's `max_level` and the saturation to
++    /// the food level: max 6 takes 5 + 3 to 6, not 8, with saturation at most 6.
++    #[test]
++    #[ignore = "daily"]
++    fn feeding_stops_at_the_players_max_level() {
++        with_game(|game| {
++            let player = acting_player(game);
++            assert!(game.player_set_food_rules(
++                player,
++                mod_api::FoodRules {
++                    max_level: 6,
++                    ..mod_api::FoodRules::default()
++                }
++            ));
++            assert!(game.player_set_food_level(player, 5));
++            assert!(game.player_set_saturation(player, 0.0));
++            assert!(game.player_feed(player, 3, 1.0));
++            let food = game.player_food(player).unwrap();
++            assert_eq!(food.level, 6, "eating clamps to the player's max level");
++            assert_eq!(
++                food.saturation, 6.0,
++                "saturation is capped by the food level, not vanilla's 20"
++            );
++        });
++    }
++
++    /// A guest's rules set through the host API are written back to `Guest.food_rules` by its
++    /// turn, read by the getter, and drive its predicates and eating. A dead guest is read but
++    /// refused, and stale or unavailable handles read None.
++    #[test]
++    #[ignore = "daily"]
++    fn guest_food_rules_drive_their_turn_feed_and_predicates() {
++        with_guests(|game| {
++            let guest = game.player(13).unwrap();
++            assert_eq!(
++                game.player_food_rules(guest),
++                None,
++                "no guest body yet, as player_food"
++            );
++            let rules = mod_api::FoodRules {
++                max_level: 6,
++                sprint_threshold: 2.0,
++                saturated_regen_min_food: 6,
++                natural_regen_min_food: 4,
++                peaceful_saturation_cap: 8.0,
++            };
++            assert!(game.player_set_food_rules(guest, rules));
++            assert_eq!(game.player_food_rules(guest), Some(rules));
++            assert_eq!(
++                game.lan.as_ref().unwrap().hub.guest(13).unwrap().food_rules,
++                world_food_rules(rules),
++                "the guest's record holds the rules the turn wrote back"
++            );
++
++            assert!(game.player_set_food_level(guest, 5));
++            assert_eq!(game.player_needs_food(guest), Some(true));
++            assert_eq!(game.player_has_enough_food(guest), Some(true));
++            assert_eq!(game.player_can_eat(guest, false), Some(true));
++            assert!(game.player_feed(guest, 3, 1.0));
++            let food = game.player_food(guest).unwrap();
++            assert_eq!(food.level, 6, "the guest's max level caps eating");
++            assert_eq!(food.saturation, 6.0);
++            assert_eq!(game.player_needs_food(guest), Some(false));
++            assert_eq!(game.player_has_enough_food(guest), Some(true));
++            assert_eq!(game.player_can_eat(guest, false), Some(false));
++
++            // A dead guest is read, not written.
++            game.lan
++                .as_mut()
++                .unwrap()
++                .hub
++                .update_guest(13, |g| g.dead = true)
++                .unwrap();
++            assert!(!game.player_set_food_rules(
++                guest,
++                mod_api::FoodRules {
++                    max_level: 3,
++                    ..rules
++                }
++            ));
++            assert_eq!(game.player_food_rules(guest), Some(rules));
++            game.lan
++                .as_mut()
++                .unwrap()
++                .hub
++                .update_guest(13, |g| g.dead = false)
++                .unwrap();
++
++            let entity = guest.entity();
++            let stale = mod_api::__private::game::player_ref(
++                EntityRef::new(WorldEpoch::new(entity.epoch().get() + 1), entity.id()),
++                guest.uuid(),
++            );
++            let unknown = mod_api::__private::game::player_ref(entity, 999);
++            for gone in [stale, unknown] {
++                assert_eq!(game.player_food_rules(gone), None);
++                assert_eq!(game.player_needs_food(gone), None);
++                assert_eq!(game.player_has_enough_food(gone), None);
++                assert_eq!(game.player_can_eat(gone, false), None);
++                assert!(!game.player_set_food_rules(gone, rules));
++            }
++        });
++    }
++
++    /// Setting rules on a guest is not a food-level change: it fires no `food_level_changed`
++    /// hook, while a turn that does change the level fires it once and keeps the rules.
++    #[test]
++    #[ignore = "daily"]
++    fn setting_rules_fires_no_food_hook() {
++        let calls = Arc::new(AtomicUsize::new(0));
++        let mods: mod_api::Mods = vec![mod_api::ModEntry::new(
++            "count_food",
++            Box::new(CountFood(calls.clone())),
++        )]
++        .into();
++        mod_platform::testing::with_mods(mods, || {
++            with_guests(|game| {
++                let guest = game.player(13).unwrap();
++                let rules = mod_api::FoodRules {
++                    max_level: 6,
++                    ..mod_api::FoodRules::default()
++                };
++                assert!(game.player_set_food_rules(guest, rules));
++                assert_eq!(
++                    calls.load(Ordering::SeqCst),
++                    0,
++                    "setting rules alone fires no food_level_changed"
++                );
++                // The listener works: a turn that lowers the level fires it once.
++                game.as_guest(13, |game| {
++                    game.player.as_mut().unwrap().health.food.food -= 1;
++                })
++                .unwrap();
++                assert_eq!(calls.load(Ordering::SeqCst), 1);
++                assert_eq!(game.player_food(guest).unwrap().level, 19);
++                assert_eq!(
++                    game.player_food_rules(guest),
++                    Some(rules),
++                    "a food change keeps the guest's rules"
++                );
++            });
++        });
++    }
++
++    /// A `food_level_changed` listener that counts how often it is heard.
++    struct CountFood(Arc<AtomicUsize>);
++
++    #[mod_api::__subscriptions]
++    impl mod_api::Hooks for CountFood {
++        fn food_level_changed(
++            &self,
++            _: &mut dyn mod_api::ServerHost,
++            _: &mut mod_api::FoodLevelChangedEvent<'_>,
++        ) -> mod_api::Flow {
++            self.0.fetch_add(1, Ordering::SeqCst);
++            mod_api::Flow::Continue
++        }
++    }
++
++    /// On a client only the local player's synced copy is readable: another player's handle
++    /// reads None, the setter is refused (server only) and leaves the rules as they were, and
++    /// the predicates use the synced rules.
++    #[test]
++    #[ignore = "daily"]
++    fn a_client_reads_only_the_local_players_synced_rules() {
++        with_client_game(|game| {
++            let _server = logged_client(game);
++            let local = game.local_player().unwrap();
++            game.player = Some(PlayerMotion::new(game.motion, Vec3::ZERO).unwrap());
++            let synced = mod_api::FoodRules {
++                max_level: 8,
++                sprint_threshold: 2.0,
++                saturated_regen_min_food: 8,
++                natural_regen_min_food: 4,
++                peaceful_saturation_cap: 8.0,
++            };
++            // What `Remote`'s `horizon:food_rules` handler leaves on the local body.
++            game.player.as_mut().unwrap().health.food.rules = world_food_rules(synced);
++            assert_eq!(game.player_food_rules(local), Some(synced));
++            let other = mod_api::__private::game::player_ref(local.entity(), local.uuid() ^ 1);
++            assert_eq!(game.player_food_rules(other), None);
++            assert!(!game.player_set_food_rules(
++                local,
++                mod_api::FoodRules {
++                    max_level: 3,
++                    ..synced
++                }
++            ));
++            assert_eq!(
++                game.player_food_rules(local),
++                Some(synced),
++                "a client cannot set rules"
++            );
++            game.player.as_mut().unwrap().health.food.food = 5;
++            assert_eq!(game.player_needs_food(local), Some(true));
++            assert_eq!(game.player_has_enough_food(local), Some(true));
++            assert_eq!(game.player_can_eat(local, false), Some(true));
++            game.player.as_mut().unwrap().health.food.food = 8;
++            assert_eq!(game.player_needs_food(local), Some(false));
++            assert_eq!(game.player_can_eat(local, false), Some(false));
++        });
++    }
+ }
+diff --git a/crates/horizon-client/src/game/modding/native_server.rs b/crates/horizon-client/src/game/modding/native_server.rs
+index 85616ef..e372c21 100644
+--- a/crates/horizon-client/src/game/modding/native_server.rs
++++ b/crates/horizon-client/src/game/modding/native_server.rs
+@@ -370,7 +370,7 @@ impl PlayerRead<'_> {
+         }
+     }
+ 
+-    fn food(&self) -> Option<PlayerFood> {
++    pub(super) fn food(&self) -> Option<PlayerFood> {
+         let food = &self.body()?.health.food;
+         let (level, saturation) = match self {
+             Self::Acting { .. } => (food.food, food.saturation),
+@@ -383,6 +383,18 @@ impl PlayerRead<'_> {
+         }))
+     }
+ 
++    /// The player's `FoodData.rules`: the acting body's, or the guest's record.
++    /// None where [`Self::food`] is None: a guest's body not yet made, or no body.
++    pub(super) fn food_rules(&self) -> Option<horizon_world::food::FoodRules> {
++        match self {
++            Self::Acting { .. } => Some(self.body()?.health.food.rules),
++            Self::Guest(guest) => {
++                self.body()?;
++                Some(guest.food_rules)
++            }
++        }
++    }
++
+     fn abilities(&self) -> Option<mod_api::PlayerAbilities> {
+         let a = match self {
+             Self::Acting {
+@@ -922,9 +934,9 @@ impl Game<'_> {
+ 
+     /// `player_handle_read` for the reads that work on both sides. On a
+     /// client the local player (`Minecraft.player`) reads its own copy of
+-    /// what the server sent (`LocalPlayer`): the game mode, food, abilities,
+-    /// hotbar slot and experience. Any other player reads None there: the
+-    /// client is not sent their state.
++    /// what the server sent (`LocalPlayer`): the game mode, food and food
++    /// rules, abilities, hotbar slot and experience. Any other player reads
++    /// None there: the client is not sent their state.
+     pub(super) fn player_read_both(&self, player: PlayerRef) -> Option<PlayerRead<'_>> {
+         if self.is_logical_server() {
+             return self.player_handle_read(player);
+@@ -2635,6 +2647,11 @@ mod tests {
+             None,
+             "food is unavailable before body creation"
+         );
++        assert_eq!(
++            read.food_rules(),
++            None,
++            "food rules are unavailable before body creation, as food"
++        );
+         assert_eq!(
+             read.abilities(),
+             Some(mod_api::PlayerAbilities::from(
+diff --git a/crates/horizon-client/src/game/network/lan/mod.rs b/crates/horizon-client/src/game/network/lan/mod.rs
+index ed0fcae..53a7af2 100644
+--- a/crates/horizon-client/src/game/network/lan/mod.rs
++++ b/crates/horizon-client/src/game/network/lan/mod.rs
+@@ -3020,7 +3020,10 @@ impl Game<'_> {
+                     [g.yaw, g.pitch] = self.level.world_spawn_angle;
+                     g.head_yaw = g.yaw;
+                     g.health = 20.0;
+-                    g.food = 20;
++                    // A new player starts full for its own rules (vanilla's
++                    // 20/5 unless something set the guest's rules already).
++                    g.food = g.food_rules.max_level;
++                    g.saturation = 5.0f32.min(g.food as f32);
+                     g.dimension = super::Dim::Overworld.id().to_owned();
+                 })
+                 .is_none()
+diff --git a/crates/horizon-client/src/game/network/lan_actions/respawn.rs b/crates/horizon-client/src/game/network/lan_actions/respawn.rs
+index cae8c14..70e4b2b 100644
+--- a/crates/horizon-client/src/game/network/lan_actions/respawn.rs
++++ b/crates/horizon-client/src/game/network/lan_actions/respawn.rs
+@@ -121,9 +121,13 @@ impl Game<'_> {
+             g.load_timeout = horizon_client::lan::guest::CLIENT_LOADED_TIMEOUT;
+             g.loading = true;
+             g.death_time = 0;
+-            g.food = 20;
+-            g.saturation = 5.0;
++            // Health and food start full for the player's own rules; the rules
++            // themselves are kept (`restoreFrom` keeps FoodData's rules).
++            g.food = g.food_rules.max_level;
++            g.saturation = 5.0f32.min(g.food as f32);
+             g.sent_health = None;
++            // The respawn's state is re-sent: the client hears its rules again.
++            g.sent_food_rules = None;
+             // ServerPlayer.restoreFrom(old, false): the base values come back,
+             // and the new player has the max health they give.
+             if let Some(m) = g.new_body(false) {
+diff --git a/crates/horizon-client/src/game/network/lan_actions/turns.rs b/crates/horizon-client/src/game/network/lan_actions/turns.rs
+index 5412d41..0d5685f 100644
+--- a/crates/horizon-client/src/game/network/lan_actions/turns.rs
++++ b/crates/horizon-client/src/game/network/lan_actions/turns.rs
+@@ -208,6 +208,11 @@ impl Game<'_> {
+         let _ = motion.set_health(g.health, false);
+         motion.health.food.food = g.food;
+         motion.health.food.saturation = g.saturation;
++        // The guest's own rules drive its body for the turn (FoodData), even
++        // when the body was kept from an earlier turn: `Guest.food_rules` is
++        // authoritative between turns (a respawn preserves it, a host mod's
++        // set writes it).
++        motion.health.food.rules = g.food_rules;
+         let mut player = Some(*motion);
+         match self.lan_acting {
+             Some(outer) => {
+@@ -539,7 +544,10 @@ impl Game<'_> {
+                         p.health.food.food = from;
+                         p.health.food.saturation = saturation;
+                     } else if to != now {
+-                        p.health.food.food = to.clamp(0, 20);
++                        // The mod's new level is kept within the player's own
++                        // 0..=max_level (vanilla's 0..=20 for default rules).
++                        let max = p.health.food.rules.max_level.clamp(1, 20);
++                        p.health.food.food = to.clamp(0, max);
+                         p.health.food.saturation =
+                             p.health.food.saturation.min(p.health.food.food as f32);
+                     }
+@@ -896,6 +904,9 @@ impl Game<'_> {
+                 g.health = m.health.health();
+                 g.food = m.health.food.food;
+                 g.saturation = m.health.food.saturation;
++                // Rules the turn's body ended with (a host mod's set) go back to
++                // the guest, with food and saturation.
++                g.food_rules = m.health.food.rules;
+                 // A teleport (commands, a pearl) moves the guest; a pearl's is
+                 // sent even to where they stand (ServerPlayer.teleport).
+                 let at = [m.position.x, m.position.y, m.position.z];
+diff --git a/crates/horizon-client/src/game/network/remote/mod.rs b/crates/horizon-client/src/game/network/remote/mod.rs
+index e310a2c..3a06e66 100644
+--- a/crates/horizon-client/src/game/network/remote/mod.rs
++++ b/crates/horizon-client/src/game/network/remote/mod.rs
+@@ -54,6 +54,7 @@ use horizon_client::{
+ use horizon_core::{geometry::Vec3, random::RandomSource};
+ use horizon_protocol::{
+     entity_data::{ITEM_ENTITY_ITEM, Value},
++    food_rules_sync,
+     item::{Hashed, Stack},
+     packets::{
+         Empty,
+@@ -75,6 +76,7 @@ use {
+     horizon_core::nbt::Tag,
+     horizon_mod_runtime::attachments::{Holder, ResidentAttachments},
+     horizon_world::{
++        food::{FoodData, FoodRules},
+         level::InteractionResult,
+         registry::BlockStateId,
+         stepped_interpolation::{Path, PosRot, Start, SteppedInterpolation},
+@@ -643,6 +645,10 @@ pub(super) struct Remote {
+     /// Item entities waiting for their item data: where they are and their motion.
+     pub(super) pending_items: HashMap<i32, ([f64; 3], Vec3)>,
+     health: (f32, i32, f32),
++    /// The food rules the server sent for this player (`horizon:food_rules`); vanilla
++    /// rules until it sends them, so a vanilla server keeps the default food bar and
++    /// eating prediction.
++    food_rules: FoodRules,
+     /// `LocalPlayer.flashOnSetHealth`: set by the first health the server
+     /// sends; from then on a drop starts the hurt animation.
+     flash_on_set_health: bool,
+@@ -1216,6 +1222,7 @@ impl Game<'_> {
+             passenger_index: 0,
+             pending_items: HashMap::new(),
+             health: (20.0, 20, 5.0),
++            food_rules: FoodRules::default(),
+             flash_on_set_health: false,
+             game_mode: 0,
+             chat: Vec::new(),
+@@ -1458,6 +1465,7 @@ impl Game<'_> {
+             passenger_index: 0,
+             pending_items: HashMap::new(),
+             health: (20.0, 20, 5.0),
++            food_rules: FoodRules::default(),
+             flash_on_set_health: false,
+             game_mode: 0,
+             chat: Vec::new(),
+@@ -3280,6 +3288,11 @@ impl Game<'_> {
+             C::CustomPayload(p) if p.channel == horizon_protocol::attachment_sync::CHANNEL => {
+                 self.remote_attachment_sync(&p.data);
+             }
++            // The food rules the server applies to this player (`horizon:food_rules`):
++            // the food bar, eating prediction and food queries use its maximum and thresholds.
++            C::CustomPayload(p) if p.channel == food_rules_sync::CHANNEL => {
++                self.remote_food_rules(&p.data);
++            }
+             // A mod menu type's block and its mod's bytes, just before the
+             // menu's `OpenScreen`.
+             C::CustomPayload(p) if p.channel == horizon_protocol::menu_extra::CHANNEL => {
+@@ -5946,8 +5959,28 @@ impl Game<'_> {
+             self.end.remote_eye_motion(id as u32, velocity);
+         }
+     }
++    /// A `horizon:food_rules` payload the server sent the window: the rules it applies to
++    /// this player. They go on `Remote` and the local player's `FoodData`; the food level
++    /// and saturation are left as they are, for the server's `SetHealth` to set. A payload
++    /// outside the wire contract is dropped, and the last rules stay.
++    fn remote_food_rules(&mut self, data: &[u8]) {
++        let rules = match food_rules_sync::decode(data) {
++            Ok(rules) => rules,
++            Err(e) => return log::debug!("Horizon: a bad food rules sync: {e}"),
++        };
++        if let Some(r) = self.remote.as_mut() {
++            r.food_rules = rules;
++        }
++        if let Some(p) = self.player.as_mut() {
++            p.health.food.rules = rules;
++        }
++    }
+     fn apply_remote_health(&mut self) {
+-        let Some((health, food, saturation)) = self.remote.as_ref().map(|r| r.health) else {
++        let Some((health, food, saturation, rules)) = self
++            .remote
++            .as_ref()
++            .map(|r| (r.health.0, r.health.1, r.health.2, r.food_rules))
++        else {
+             return;
+         };
+         if let Some(p) = self.player.as_mut() {
+@@ -5956,6 +5989,9 @@ impl Game<'_> {
+             }
+             p.health.food.food = food;
+             p.health.food.saturation = saturation;
++            // `SetHealth` carries health, food and saturation only: the rules come from
++            // `horizon:food_rules` and are never reset by a health update.
++            p.health.food.rules = rules;
+         }
+     }
+     /// `ServerPlayer.dismountTo` lands a rider at the ghast's own (x, maxY, z)
+@@ -8735,11 +8771,17 @@ impl Game<'_> {
+         if let Some((nutrition, saturation)) = info.food
+             && let Some(r) = self.remote.as_mut()
+         {
+-            // FoodData.eat(nutrition, saturation), as finish_consuming does;
+-            // the next ClientboundSetHealth replaces it.
+-            let (_, food, sat) = &mut r.health;
+-            *food = (*food + nutrition as i32).clamp(0, 20);
+-            *sat = (*sat + saturation).clamp(0.0, *food as f32);
++            // FoodData.eat(nutrition, saturation), as finish_consuming does, under the
++            // player's rules; the next ClientboundSetHealth replaces it.
++            let (food, sat) = predict_eaten(
++                r.health.1,
++                r.health.2,
++                r.food_rules,
++                nutrition as i32,
++                saturation,
++            );
++            r.health.1 = food;
++            r.health.2 = sat;
+             self.apply_remote_health();
+         }
+         // applyAfterUseComponentSideEffects, then LivingEntityUseItemEvent.Finish.
+@@ -10831,6 +10873,27 @@ fn client_has_level(logged_in: bool, reconfiguring: Option<u64>) -> bool {
+     logged_in && reconfiguring.is_none()
+ }
+ 
++/// The client's prediction of one completed bite (`FoodData.eat_properties` under the
++/// player's rules), before the server's `ClientboundSetHealth` replaces it: the food level
++/// and saturation it leaves. A custom `max_level` caps the bite where the server's would,
++/// and saturation never exceeds the food level.
++fn predict_eaten(
++    food: i32,
++    saturation: f32,
++    rules: FoodRules,
++    nutrition: i32,
++    saturation_added: f32,
++) -> (i32, f32) {
++    let mut eaten = FoodData {
++        food,
++        saturation,
++        ..FoodData::default()
++    };
++    eaten.rules = rules;
++    eaten.eat_properties(nutrition, saturation_added);
++    (eaten.food, eaten.saturation)
++}
++
+ /// `ClientChunkCache.Storage.inRange`: whether column `x`, `z` is within `calculateStorageRange`
+ /// (the server's radius, at least two, plus three) of the view centre. The radius and the centre
+ /// are the server's to send, any `i32`: the distances are taken without overflow, which panicked
+@@ -15510,6 +15573,95 @@ pub(crate) mod tests {
+         let done = game.remote_use_block(Hand::Main);
+         assert!(done, "flint and steel useOn must end the click");
+     }
++
++    /// A completed bite's prediction follows the player's rules: a custom maximum caps the
++    /// food level and its saturation, as the server's `FoodData.eat` would.
++    #[test]
++    fn eating_prediction_uses_the_players_food_rules() {
++        use horizon_world::food::FoodRules;
++        let rules = |max_level| FoodRules {
++            max_level,
++            ..FoodRules::default()
++        };
++        // Vanilla's cap: 17 + 4 clamps to 20, and the saturation added stays within the food.
++        assert_eq!(
++            super::predict_eaten(17, 19.0, FoodRules::default(), 4, 2.4),
++            (20, 20.0)
++        );
++        // A maximum of 6 stops the bite and its saturation at 6.
++        assert_eq!(super::predict_eaten(5, 4.0, rules(6), 4, 2.4), (6, 6.0));
++        // Saturation added alone stays within the food level.
++        assert_eq!(super::predict_eaten(3, 0.5, rules(6), 2, 5.0), (5, 5.0));
++        // Below the maximum, a bite adds as vanilla does.
++        assert_eq!(super::predict_eaten(2, 0.0, rules(6), 2, 2.4), (4, 2.4));
++    }
++
++    /// `horizon:food_rules` sets the local player's rules without touching the food level
++    /// or saturation, and a later `SetHealth` keeps those rules instead of resetting them.
++    #[test]
++    #[ignore = "daily"]
++    fn food_rules_follow_the_channel_and_survive_set_health() {
++        use horizon_core::geometry::Vec3;
++        use horizon_protocol::packets::play::{self, Clientbound as C};
++        use horizon_protocol::{food_rules_sync, packets::configuration::CustomPayload};
++        use horizon_world::food::FoodRules;
++
++        let rules = FoodRules {
++            max_level: 6,
++            sprint_threshold: 4.0,
++            saturated_regen_min_food: 5,
++            natural_regen_min_food: 4,
++            peaceful_saturation_cap: 3.0,
++        };
++        super::super::native_entity_refs::tests::with_client_game(|game| {
++            let (client, _server) = horizon_protocol::connection::Pipe::pair();
++            game.connect_local(client, "FoodRulesTest").unwrap();
++            let remote = game.remote.as_mut().unwrap();
++            remote.logged_in = true;
++            remote.entity_id = 7;
++            game.player = Some(
++                horizon_client::motion::PlayerMotion::new(game.motion, Vec3::new(0.5, 64.0, 0.5))
++                    .unwrap(),
++            );
++            game.handle_packet(C::SetHealth(play::SetHealth {
++                health: 20.0,
++                food: 4,
++                saturation: 2.0,
++            }))
++            .unwrap();
++            game.handle_packet(C::CustomPayload(CustomPayload {
++                channel: food_rules_sync::CHANNEL.into(),
++                data: food_rules_sync::encode(&rules).unwrap(),
++            }))
++            .unwrap();
++            let food = &game.player.as_ref().unwrap().health.food;
++            assert_eq!(food.rules, rules);
++            assert_eq!(
++                (food.food, food.saturation),
++                (4, 2.0),
++                "the rules leave food and saturation alone"
++            );
++            assert_eq!(game.remote.as_ref().unwrap().food_rules, rules);
++            // A later health update carries no rules: the channel's stay.
++            game.handle_packet(C::SetHealth(play::SetHealth {
++                health: 16.0,
++                food: 6,
++                saturation: 3.0,
++            }))
++            .unwrap();
++            let food = &game.player.as_ref().unwrap().health.food;
++            assert_eq!(food.rules, rules);
++            assert_eq!((food.food, food.saturation), (6, 3.0));
++            // A payload outside the wire contract is dropped, and the last rules stay.
++            game.handle_packet(C::CustomPayload(CustomPayload {
++                channel: food_rules_sync::CHANNEL.into(),
++                data: vec![0, 0],
++            }))
++            .unwrap();
++            assert_eq!(game.remote.as_ref().unwrap().food_rules, rules);
++            assert_eq!(game.player.as_ref().unwrap().health.food.rules, rules);
++        });
++    }
+ }
+ 
+ #[cfg(test)]
+diff --git a/crates/horizon-client/src/hunger.rs b/crates/horizon-client/src/hunger.rs
+index 5c80976..8ba511c 100644
+--- a/crates/horizon-client/src/hunger.rs
++++ b/crates/horizon-client/src/hunger.rs
+@@ -64,8 +64,12 @@ impl PlayerMotion {
+                     .heal(amount)?;
+                 }
+             }
++            // ServerPlayer.tickRegeneration: in peaceful the bar refills one
++            // saturation point at a time up to `peaceful_saturation_cap`
++            // (vanilla 20.0), then one food point up to `max_level` when hungry.
++            let cap = self.health.food.rules.peaceful_saturation_cap;
+             let saturation = self.health.food.saturation;
+-            if saturation < 20.0 {
++            if saturation < cap {
+                 self.health.food.saturation = saturation + 1.0;
+             }
+         }
+@@ -237,3 +241,72 @@ impl FoodWorld for TickWorld<'_> {
+         Ok(())
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use horizon_core::geometry::Vec3;
++    use horizon_world::food::FoodRules;
++
++    fn peaceful() -> HealthRules {
++        HealthRules {
++            difficulty: Difficulty::Peaceful,
++            natural_regeneration: true,
++            ..HealthRules::default()
++        }
++    }
++
++    /// ServerPlayer.tickRegeneration's peaceful refill: saturation climbs one
++    /// point at a time while below `FoodRules.peaceful_saturation_cap`, and
++    /// food climbs one point at a time while `FoodRules::needs_food` holds, so
++    /// a player whose rules lower `max_level` stops there. The default rules
++    /// keep vanilla's `< cap` then `+ 1`, which can overshoot a fractional cap.
++    #[test]
++    #[ignore = "daily"]
++    fn peaceful_regeneration_follows_the_rules_cap_and_max_level() {
++        let Some(v) = crate::test_fixtures::vanilla() else {
++            eprintln!("skipped peaceful regeneration: prepared resources unavailable");
++            return;
++        };
++        let context = crate::test_resources::server_loop_context();
++        let mut p = PlayerMotion::new(&v.motion, Vec3::ZERO).unwrap();
++        let rules = peaceful();
++
++        // Vanilla defaults: 19.5 saturation is below 20.0, so the + 1 takes it
++        // to 20.5, and 19 food becomes 20.
++        p.health.food.food = 19;
++        p.health.food.saturation = 19.5;
++        p.health.tick_count = 20;
++        p.peaceful_regeneration(context, rules).unwrap();
++        assert_eq!((p.health.food.food, p.health.food.saturation), (20, 20.5));
++
++        // Lowered rules: saturation stops at its cap once it reaches it, and
++        // food stops at max_level even though the bar still has room in vanilla.
++        p.health.food.rules = FoodRules {
++            max_level: 12,
++            peaceful_saturation_cap: 7.5,
++            ..FoodRules::default()
++        };
++        p.health.food.food = 12;
++        p.health.food.saturation = 7.0;
++        p.health.tick_count = 20;
++        p.peaceful_regeneration(context, rules).unwrap();
++        assert_eq!(
++            (p.health.food.food, p.health.food.saturation),
++            (12, 8.0),
++            "7.0 < 7.5 takes one point; food 12 already meets max_level 12"
++        );
++        // Another twenty-tick boundary: 8.0 is not below the 7.5 cap, so the
++        // overshoot stays put, and 12 is not below max_level.
++        p.health.tick_count = 40;
++        p.peaceful_regeneration(context, rules).unwrap();
++        assert_eq!((p.health.food.food, p.health.food.saturation), (12, 8.0));
++
++        // Below max_level, food still rises (and only as far as its own cap).
++        p.health.food.food = 5;
++        p.health.food.saturation = 7.0;
++        p.health.tick_count = 60;
++        p.peaceful_regeneration(context, rules).unwrap();
++        assert_eq!((p.health.food.food, p.health.food.saturation), (6, 8.0));
++    }
++}
+diff --git a/crates/horizon-client/src/lan/arrivals.rs b/crates/horizon-client/src/lan/arrivals.rs
+index fcf5faf..8450bda 100644
+--- a/crates/horizon-client/src/lan/arrivals.rs
++++ b/crates/horizon-client/src/lan/arrivals.rs
+@@ -1702,6 +1702,24 @@ mod hub_tests {
+         read_named(&bytes, Limits::saved()).unwrap().0.tag
+     }
+ 
++    /// The record with its player compound replaced by `tag`.
++    fn record_with_player(
++        mut record: serde_json::Value,
++        tag: horizon_core::nbt::Tag,
++    ) -> serde_json::Value {
++        use horizon_core::nbt::{Limits, NamedTag, write_named};
++        let bytes = write_named(
++            &NamedTag {
++                name: "".into(),
++                tag,
++            },
++            Limits::saved(),
++        )
++        .unwrap();
++        record["player"] = serde_json::json!(crate::lan::base64(&bytes));
++        record
++    }
++
+     #[test]
+     fn a_player_who_cannot_be_exported_is_refused_with_the_reason() {
+         let mut hub = hub();
+@@ -1789,6 +1807,8 @@ mod hub_tests {
+         for key in VANILLA_PLAYER_KEYS {
+             assert!(tag.get(key).is_some(), "the compound has no {key}");
+         }
++        // Vanilla rules add no key: the default record keeps vanilla's layout.
++        assert!(tag.get("horizon:food_rules").is_none());
+         assert_eq!(number(tag.get("XpLevel")), Some(7));
+         assert_eq!(number(tag.get("foodLevel")), Some(12));
+         assert_eq!(number(tag.get("SelectedItemSlot")), Some(3));
+@@ -2448,6 +2468,97 @@ mod hub_tests {
+         );
+     }
+ 
++    /// Food rules ride the hand-over's player compound: a custom set comes over
++    /// with the whole record, a partial import without `health` keeps the held
++    /// player's, and rules from another machine are sanitized, not trusted.
++    #[test]
++    fn food_rules_travel_in_a_record_and_are_sanitized_on_import() {
++        use horizon_core::nbt::Tag;
++        use horizon_world::food::FoodRules;
++        let key = FoodRules::NBT_KEY;
++        let rules = FoodRules {
++            max_level: 6,
++            sprint_threshold: 3.5,
++            saturated_regen_min_food: 5,
++            natural_regen_min_food: 4,
++            peaceful_saturation_cap: 6.0,
++        };
++        // A whole record carries custom rules into the importing server.
++        let (mut source, i) = exported_guest();
++        source.guests.update(i, |g| {
++            g.food = 6;
++            g.saturation = 4.0;
++            g.food_rules = rules;
++        });
++        let record = super::export_record(&mut source, i, true, Default::default()).unwrap();
++        assert!(matches!(
++            compound_of(&record).get(key),
++            Some(Tag::Compound(_))
++        ));
++        let (_, mut hub, _seen, _mine) = held_in_a_second_hub();
++        import_player(&mut hub, UUID_N, &serde_json::json!({ "record": record })).unwrap();
++        let g = &hub.guests[1];
++        assert_eq!(g.food_rules, rules);
++        assert_eq!((g.food, g.saturation), (6, 4.0));
++
++        // Default rules write no key: a vanilla record stays vanilla.
++        let (mut source, i) = exported_guest();
++        let record = super::export_record(&mut source, i, true, Default::default()).unwrap();
++        assert!(compound_of(&record).get(key).is_none());
++
++        // A partial import that leaves `health` out keeps the held player's rules.
++        let (mut source, i) = exported_guest();
++        source.guests.update(i, |g| g.food_rules = rules);
++        let record = super::export_record(&mut source, i, true, Default::default()).unwrap();
++        let (_, mut hub, _seen, _mine) = held_in_a_second_hub();
++        let held = FoodRules {
++            max_level: 8,
++            sprint_threshold: 5.0,
++            saturated_regen_min_food: 7,
++            natural_regen_min_food: 6,
++            peaceful_saturation_cap: 8.0,
++        };
++        hub.guests.update(1, |g| g.food_rules = held);
++        import_player(
++            &mut hub,
++            UUID_N,
++            &serde_json::json!({ "record": record.clone(), "parts": ["inventory"] }),
++        )
++        .unwrap();
++        assert_eq!(hub.guests[1].food_rules, held);
++
++        // Rules written by another machine are clamped and defaulted into range.
++        let mut tag = compound_of(&record);
++        if let Tag::Compound(map) = &mut tag {
++            map.insert(
++                key.into(),
++                Tag::compound([
++                    ("version", Tag::Int(1)),
++                    ("max_level", Tag::Int(99)),
++                    ("sprint_threshold", Tag::Float((-3.0f32).to_bits())),
++                    ("saturated_regen_min_food", Tag::Int(-1)),
++                    ("natural_regen_min_food", Tag::Int(40)),
++                    ("peaceful_saturation_cap", Tag::Float(30.0f32.to_bits())),
++                ]),
++            );
++        }
++        let record = record_with_player(record, tag);
++        let (_, mut hub, _seen, _mine) = held_in_a_second_hub();
++        import_player(&mut hub, UUID_N, &serde_json::json!({ "record": record })).unwrap();
++        let imported = hub.guests[1].food_rules;
++        assert_eq!(
++            imported,
++            FoodRules {
++                max_level: 20,
++                sprint_threshold: 0.0,
++                saturated_regen_min_food: 0,
++                natural_regen_min_food: 20,
++                peaceful_saturation_cap: 20.0,
++            }
++        );
++        assert!(imported.is_valid());
++    }
++
+     #[test]
+     fn the_parts_come_in_a_fixed_order_whatever_order_they_were_asked_in() {
+         let (record, mut hub, _seen, _mine) = held_in_a_second_hub();
+diff --git a/crates/horizon-client/src/lan/guest.rs b/crates/horizon-client/src/lan/guest.rs
+index 715a1aa..5728a27 100644
+--- a/crates/horizon-client/src/lan/guest.rs
++++ b/crates/horizon-client/src/lan/guest.rs
+@@ -10,7 +10,7 @@ use crate::{
+ };
+ use horizon_core::geometry::{Aabb, Vec3};
+ use horizon_protocol::{
+-    attachment_sync,
++    attachment_sync, food_rules_sync,
+     item::Stack,
+     packets::{
+         configuration::{ClientInformation, CustomPayload},
+@@ -18,6 +18,7 @@ use horizon_protocol::{
+     },
+     passage_sync,
+ };
++use horizon_world::food::FoodRules;
+ use std::{
+     collections::VecDeque,
+     sync::{
+@@ -413,6 +414,9 @@ pub struct Guest {
+     pub saved_absorption: Option<f32>,
+     pub food: i32,
+     pub saturation: f32,
++    /// The food rules the server applies to this player (`horizon:food_rules`): the
++    /// authoritative copy of the body's `FoodData.rules`, defaulting to vanilla rules.
++    pub food_rules: FoodRules,
+     pub xp_level: i32,
+     pub xp_progress: f32,
+     pub xp_total: i32,
+@@ -433,6 +437,9 @@ pub struct Guest {
+     pub menu_state: i32,
+     /// `lastSentHealth`, `lastSentFood` and `lastFoodSaturationZero`.
+     pub sent_health: Option<(f32, i32, bool)>,
++    /// The food rules the player's client was last sent (`horizon:food_rules`); `None`
++    /// until one is sent, so the first sync sends even default rules.
++    pub sent_food_rules: Option<FoodRules>,
+     pub sent_xp: Option<(f32, i32, i32)>,
+     /// The score (`Player.DATA_SCORE_ID`) the player's client was last sent.
+     pub sent_score: i32,
+@@ -827,6 +834,7 @@ impl Guest {
+             saved_absorption: None,
+             food: 20,
+             saturation: 5.0,
++            food_rules: FoodRules::default(),
+             xp_level: 0,
+             xp_progress: 0.0,
+             xp_total: 0,
+@@ -838,6 +846,7 @@ impl Guest {
+             menu_sent: vec![None; 46],
+             menu_state: 0,
+             sent_health: None,
++            sent_food_rules: None,
+             sent_xp: None,
+             sent_score: 0,
+             sent_air: (300, 0.0),
+@@ -914,6 +923,34 @@ impl Guest {
+     pub fn negotiated_attachment_sync(&self) -> bool {
+         crate::raw_payloads::negotiated(self.sender.payload_transport(), attachment_sync::CHANNEL)
+     }
++    /// Whether the guest's play epoch has the food rules channel negotiated (a vanilla client
++    /// never offers it).
++    pub fn negotiated_food_rules(&self) -> bool {
++        crate::raw_payloads::negotiated(self.sender.payload_transport(), food_rules_sync::CHANNEL)
++    }
++    /// Sends the guest's [`Self::food_rules`] when its client reads the channel and it is not
++    /// what that client was last sent: `sent_food_rules` caches what went out, and its first
++    /// send carries even default rules, so a client resets rules left from an earlier player.
++    /// A guest that did not negotiate the channel (a vanilla client) is sent nothing and
++    /// keeps the default rules. Returns whether a packet went out.
++    pub fn send_food_rules(&mut self) -> bool {
++        if self.sent_food_rules == Some(self.food_rules) || !self.negotiated_food_rules() {
++            return false;
++        }
++        let data = match food_rules_sync::encode(&self.food_rules) {
++            Ok(data) => data,
++            Err(e) => {
++                log::debug!("Horizon: food rules not sent: {e}");
++                return false;
++            }
++        };
++        self.send(&play::Clientbound::CustomPayload(CustomPayload {
++            channel: food_rules_sync::CHANNEL.into(),
++            data,
++        }));
++        self.sent_food_rules = Some(self.food_rules);
++        true
++    }
+     /// Passages to hold or forget (arismoko/horizon#3775), if the guest is on a Horizon client, the only
+     /// one that reads them, and placed or held (a hand-over's arrival is sent its chunks,
+     /// so their passages too); a message that cannot be written is not sent.
+diff --git a/crates/horizon-client/src/lan/hub.rs b/crates/horizon-client/src/lan/hub.rs
+index 6366e1e..3553f43 100644
+--- a/crates/horizon-client/src/lan/hub.rs
++++ b/crates/horizon-client/src/lan/hub.rs
+@@ -3703,6 +3703,11 @@ impl Hub {
+                     values,
+                 }));
+             }
++            // The food rules go before the health they govern, so the client's food
++            // bar and eating prediction use the server's rules from the frame they
++            // arrive; the first sync sends even default rules (the channel's cache,
++            // `send_food_rules`), so a client resets rules left from an earlier player.
++            g.send_food_rules();
+             // Sent when the health or the food level changes, or the saturation
+             // reaches or leaves zero; a dead player's health of 0 too.
+             let health = (g.health, g.food, g.saturation == 0.0);
+@@ -5883,6 +5888,91 @@ mod tests {
+         (hub, rx)
+     }
+ 
++    /// A food-related frame a guest was sent: its food rules payload or its `SetHealth`.
++    #[derive(Debug, PartialEq)]
++    enum FoodFrame {
++        Rules(horizon_world::food::FoodRules),
++        Health(i32, f32),
++    }
++
++    /// The food frames a guest was sent, in packet order.
++    fn food_sync(rx: &std::sync::mpsc::Receiver<crate::lan::Out>) -> Vec<FoodFrame> {
++        let mut frames = Vec::new();
++        while let Ok(out) = rx.try_recv() {
++            let crate::lan::Out::Packet(body) = out else {
++                continue;
++            };
++            let mut r = horizon_protocol::buf::Reader::new(&body);
++            let id = r.varint().unwrap();
++            match C::decode(id, r.rest()).unwrap() {
++                C::CustomPayload(p) if p.channel == horizon_protocol::food_rules_sync::CHANNEL => {
++                    frames.push(FoodFrame::Rules(
++                        horizon_protocol::food_rules_sync::decode(&p.data).unwrap(),
++                    ));
++                }
++                C::SetHealth(p) => frames.push(FoodFrame::Health(p.food, p.saturation)),
++                _ => {}
++            }
++        }
++        frames
++    }
++
++    /// The player's food rules reach a client that negotiated `horizon:food_rules` before
++    /// the first `SetHealth`; they are sent again only when they change (the first sync
++    /// sends even default rules, so a client resets an earlier player's), and a client
++    /// that did not negotiate the channel gets no such payload.
++    #[test]
++    fn food_rules_reach_a_negotiated_guest_before_its_health_and_only_on_change() {
++        use horizon_world::food::FoodRules;
++        crate::raw_payloads::test_support::with_peer(|transport| {
++            let (mut hub, _old) = hub_with_a_guest();
++            let (tx, rx) = std::sync::mpsc::channel();
++            let sender = crate::lan::PlayerSender::new_with_payload_transport(
++                tx,
++                std::sync::Arc::default(),
++                transport,
++            );
++            hub.guests.update(0, |g| {
++                g.brand = "horizon".into();
++                g.sender = sender;
++                g.food = 17;
++            });
++            hub.sync_player_state(0);
++            assert_eq!(
++                food_sync(&rx),
++                [
++                    FoodFrame::Rules(FoodRules::default()),
++                    FoodFrame::Health(17, 5.0)
++                ],
++                "the rules precede the first health they govern"
++            );
++            // Unchanged rules are not sent again, even when the health moves.
++            hub.guests.update(0, |g| g.health = 12.0);
++            hub.sync_player_state(0);
++            assert_eq!(food_sync(&rx), [FoodFrame::Health(17, 5.0)]);
++            // A change is sent; so is a reset to default rules.
++            let custom = FoodRules {
++                max_level: 6,
++                sprint_threshold: 5.0,
++                saturated_regen_min_food: 6,
++                natural_regen_min_food: 5,
++                peaceful_saturation_cap: 10.0,
++            };
++            hub.guests.update(0, |g| g.food_rules = custom);
++            hub.sync_player_state(0);
++            assert_eq!(food_sync(&rx), [FoodFrame::Rules(custom)]);
++            hub.guests
++                .update(0, |g| g.food_rules = FoodRules::default());
++            hub.sync_player_state(0);
++            assert_eq!(food_sync(&rx), [FoodFrame::Rules(FoodRules::default())]);
++        });
++        // A guest that did not negotiate the channel (a vanilla client) gets no payload.
++        let (mut hub, rx) = hub_with_a_guest();
++        hub.guests.update(0, |g| g.food = 17);
++        hub.sync_player_state(0);
++        assert_eq!(food_sync(&rx), [FoodFrame::Health(17, 5.0)]);
++    }
++
+     #[test]
+     fn an_empty_advancement_tree_still_sends_a_first_reset_after_staging() {
+         let (mut hub, rx) = hub_with_a_guest();
+diff --git a/crates/horizon-client/src/lan/import.rs b/crates/horizon-client/src/lan/import.rs
+index f5755b3..8d3cf6f 100644
+--- a/crates/horizon-client/src/lan/import.rs
++++ b/crates/horizon-client/src/lan/import.rs
+@@ -11,7 +11,7 @@
+ //! | `inventory` | the inventory, armour, off hand and the selected slot |
+ //! | `ender_chest` | the ender chest |
+ //! | `experience` | the level, the progress, the total and the seed |
+-//! | `health` | health and absorption, food, saturation, exhaustion and its timer, and the body's air, fire and freezing |
++//! | `health` | health and absorption, food, saturation and food rules, exhaustion and its timer, and the body's air, fire and freezing |
+ //! | `effects` | the active effects |
+ //! | `game_mode` | the game mode, the flight and its speed |
+ //! | `position` | where it stands, how it looks, whether it is on the ground, its fall and motion, the vehicle it rode |
+@@ -29,6 +29,7 @@ use super::{
+ use crate::save::Level;
+ use horizon_core::nbt::{Limits, Tag, read_named};
+ use horizon_world::attributes::{Definition, entity::Catalog};
++use horizon_world::food::FoodRules;
+ use serde_json::Value;
+ 
+ /// The parts of a record, in the order the replies list them.
+@@ -325,6 +326,13 @@ fn check_values(level: &Level, attributes: &Catalog) -> Result<(), String> {
+     if !(0.0..=40.0).contains(&level.food_exhaustion) {
+         return Err("the record's food exhaustion is past what a player can have".into());
+     }
++    // A record's food rules are untrusted input: `read_player` already ran
++    // `FoodRules::read_nbt`, which sanitizes the values into range (unlike a
++    // position, an out-of-range rule has a safe reading). This only guards the
++    // invariant that what reaches the guest is valid.
++    if !level.food_rules.is_valid() {
++        return Err("the record's food rules are out of range".into());
++    }
+     if level.active_effects.iter().any(|e| {
+         std::iter::successors(Some(e), |e| e.hidden.as_deref())
+             .any(|e| !(0..=255).contains(&e.amplifier))
+@@ -352,6 +360,7 @@ struct Kept {
+     ender: Option<Vec<Option<crate::items::ItemStack>>>,
+     experience: Option<(i32, f32, i32, i32, i32)>,
+     health: Option<(f32, Option<f32>, i32, f32)>,
++    food_rules: Option<FoodRules>,
+     effects: Option<crate::effects::PlayerEffects>,
+     game_mode: Option<GameMode>,
+     position: Option<([f64; 3], [f64; 3], f32, f32, f32, bool, Option<[i32; 4]>)>,
+@@ -398,6 +407,7 @@ impl Kept {
+                 g.food,
+                 g.saturation,
+             )),
++            food_rules: (!has("health")).then_some(g.food_rules),
+             effects: (!has("effects")).then(|| g.effects.clone()),
+             game_mode: (!has("game_mode")).then_some(GameMode {
+                 mode: g.game_mode,
+@@ -449,6 +459,9 @@ impl Kept {
+             (g.health, g.saved_absorption, g.food, g.saturation) =
+                 (health, absorption, food, saturation);
+         }
++        if let Some(rules) = self.food_rules {
++            g.food_rules = rules;
++        }
+         if let Some(effects) = self.effects {
+             g.effects = effects;
+         }
+diff --git a/crates/horizon-client/src/lan/payload_bounds_tests.rs b/crates/horizon-client/src/lan/payload_bounds_tests.rs
+index f5d3116..6cb3dd8 100644
+--- a/crates/horizon-client/src/lan/payload_bounds_tests.rs
++++ b/crates/horizon-client/src/lan/payload_bounds_tests.rs
+@@ -7,7 +7,7 @@ use horizon_protocol::{
+ #[test]
+ fn every_registered_engine_codec_refuses_a_hostile_oversized_body() {
+     type Rejects = fn(&[u8]) -> bool;
+-    let cases: [(&str, Rejects); 13] = [
++    let cases: [(&str, Rejects); 14] = [
+         ("minecraft:brand", |body| {
+             let mut packet = Writer::new();
+             packet.string("minecraft:brand");
+@@ -26,6 +26,9 @@ fn every_registered_engine_codec_refuses_a_hostile_oversized_body() {
+         ("horizon:attachment_sync", |body| {
+             protocol::attachment_sync::decode(body).is_err()
+         }),
++        ("horizon:food_rules", |body| {
++            protocol::food_rules_sync::decode(body).is_err()
++        }),
+         ("horizon:menu_extra", |body| {
+             protocol::menu_extra::decode(body).is_err()
+         }),
+diff --git a/crates/horizon-client/src/lan/playerdata.rs b/crates/horizon-client/src/lan/playerdata.rs
+index 3fcfe89..486a588 100644
+--- a/crates/horizon-client/src/lan/playerdata.rs
++++ b/crates/horizon-client/src/lan/playerdata.rs
+@@ -244,6 +244,9 @@ pub fn apply(guest: &mut Guest, level: &Level) {
+     guest.saved_absorption = Some(level.absorption);
+     guest.food = level.food;
+     guest.saturation = level.saturation;
++    // FoodData.readAdditionalSaveData: the player's own rules come back with
++    // food and saturation; a file without them (or with bad ones) is vanilla's.
++    guest.food_rules = level.food_rules.sanitized();
+     guest.xp_level = level.xp_level;
+     guest.xp_progress = level.xp_progress;
+     guest.xp_total = level.xp_total;
+@@ -541,6 +544,7 @@ pub fn store(guest: &Guest, level: &mut Level, vehicle: Option<Tag>) {
+         });
+     level.food = guest.food;
+     level.saturation = guest.saturation;
++    level.food_rules = guest.food_rules;
+     level.xp_level = guest.xp_level;
+     level.xp_progress = guest.xp_progress;
+     level.xp_total = guest.xp_total;
+@@ -1369,6 +1373,35 @@ mod tests {
+         }
+     }
+ 
++    /// A guest's food rules ride its player file: a custom set comes back on
++    /// the next join, vanilla's write no key, and a stale key from the loaded
++    /// compound goes when the rules are vanilla again.
++    #[test]
++    fn saved_food_rules_survive_a_rejoin_and_defaults_leave_no_key() {
++        let key = horizon_world::food::FoodRules::NBT_KEY;
++        let rules = horizon_world::food::FoodRules {
++            max_level: 6,
++            sprint_threshold: 3.5,
++            saturated_regen_min_food: 5,
++            natural_regen_min_food: 4,
++            peaceful_saturation_cap: 6.0,
++        };
++        let mut g = guest();
++        g.food = 6;
++        g.saturation = 3.0;
++        g.food_rules = rules;
++        let (tag, back) = round_trip(&g);
++        assert!(matches!(tag.get(key), Some(Tag::Compound(_))));
++        assert_eq!(back.food_rules, rules);
++        assert_eq!((back.food, back.saturation), (6, 3.0));
++        // Vanilla rules write no key, and a loaded file's stale key is removed.
++        let mut vanilla = guest();
++        vanilla.saved = Some(tag);
++        let (tag, back) = round_trip(&vanilla);
++        assert!(tag.get(key).is_none(), "a stale rules key is removed");
++        assert_eq!(back.food_rules, horizon_world::food::FoodRules::default());
++    }
++
+     #[test]
+     fn a_saved_exhaustion_and_food_timer_come_back() {
+         // FoodData.addAdditionalSaveData writes foodExhaustionLevel (a float)
+diff --git a/crates/horizon-client/src/motion.rs b/crates/horizon-client/src/motion.rs
+index 9cf8a87..d3eb7ed 100644
+--- a/crates/horizon-client/src/motion.rs
++++ b/crates/horizon-client/src/motion.rs
+@@ -613,6 +613,9 @@ impl PlayerMotion {
+             self.internal_set_absorption(level.absorption)?;
+             self.health.food.food = level.food;
+             self.health.food.saturation = level.saturation;
++            // FoodData.readAdditionalSaveData: the player's own rules come back
++            // with food and saturation (vanilla's when the file has none).
++            self.health.food.rules = level.food_rules;
+             self.flying = level.flying;
+         }
+         Ok(())
+@@ -5480,10 +5483,18 @@ mod tests {
+             ("Fire", horizon_core::nbt::Tag::Short(160)),
+             ("Air", horizon_core::nbt::Tag::Short(8)),
+         ]);
++        let rules = horizon_world::food::FoodRules {
++            max_level: 8,
++            sprint_threshold: 4.0,
++            saturated_regen_min_food: 7,
++            natural_regen_min_food: 6,
++            peaceful_saturation_cap: 8.0,
++        };
+         let mut level = crate::save::Level {
+             health: 13.0,
+             food: 11,
+             saturation: 2.25,
++            food_rules: rules,
+             player_extra: Some(extra),
+             flying: true,
+             ..Default::default()
+@@ -5502,6 +5513,7 @@ mod tests {
+             ),
+             (13.0, 11, 2.25)
+         );
++        assert_eq!(w.player.health.food.rules, rules, "saved rules restored");
+         let mut respawn = PlayerMotion::new(resources, Vec3::new(20.5, 4.0, 20.5)).unwrap();
+         respawn.load_saved_state_once(&mut pending, &level).unwrap();
+         assert_eq!((respawn.fire_ticks, respawn.air), (-20, 300));
+@@ -5510,6 +5522,12 @@ mod tests {
+             (respawn.health.health(), respawn.health.food.food),
+             (20.0, 20)
+         );
++        // A new body starts from vanilla's rules: rules are per player, and
++        // `load_saved_state_once` only ever restores the login state.
++        assert_eq!(
++            respawn.health.food.rules,
++            horizon_world::food::FoodRules::default()
++        );
+         // Reopening another world restores its state, including a saved death.
+         pending = true;
+         level.health = 0.0;
+diff --git a/crates/horizon-client/src/raw_payloads/engine.rs b/crates/horizon-client/src/raw_payloads/engine.rs
+index f487344..ede9e63 100644
+--- a/crates/horizon-client/src/raw_payloads/engine.rs
++++ b/crates/horizon-client/src/raw_payloads/engine.rs
+@@ -11,7 +11,7 @@
+ //! stays reserved, so no mod may declare it (`Local::capture`), and the generic packet API
+ //! still refuses it.
+ use horizon_protocol::{
+-    attachment_sync,
++    attachment_sync, food_rules_sync,
+     payload_negotiation::{Error, Flow, ManifestBuilder, Phase, RegistrationPhase},
+ };
+ 
+@@ -23,13 +23,21 @@ pub(super) struct Declaration {
+     pub version: &'static str,
+ }
+ 
+-/// Every engine declaration. Attachment sync: play, clientbound only.
+-pub(super) const DECLARATIONS: &[Declaration] = &[Declaration {
+-    phase: Phase::Play,
+-    id: attachment_sync::CHANNEL,
+-    flow: Flow::ToClient,
+-    version: attachment_sync::VERSION,
+-}];
++/// Every engine declaration. Attachment sync and food rules: play, clientbound only.
++pub(super) const DECLARATIONS: &[Declaration] = &[
++    Declaration {
++        phase: Phase::Play,
++        id: attachment_sync::CHANNEL,
++        flow: Flow::ToClient,
++        version: attachment_sync::VERSION,
++    },
++    Declaration {
++        phase: Phase::Play,
++        id: food_rules_sync::CHANNEL,
++        flow: Flow::ToClient,
++        version: food_rules_sync::VERSION,
++    },
++];
+ 
+ /// Add the engine declarations to an installation's manifest, as optional entries.
+ pub(super) fn register(manifest: &mut ManifestBuilder) -> Result<(), Error> {
+diff --git a/crates/horizon-client/src/raw_payloads/engine_tests.rs b/crates/horizon-client/src/raw_payloads/engine_tests.rs
+index 1e1ca21..46368d3 100644
+--- a/crates/horizon-client/src/raw_payloads/engine_tests.rs
++++ b/crates/horizon-client/src/raw_payloads/engine_tests.rs
+@@ -1,10 +1,11 @@
+ //! Engine declarations in the negotiated table: admitted like a mod's, received by the engine.
+ use super::*;
+ use horizon_protocol::{
+-    attachment_sync,
++    attachment_sync, food_rules_sync,
+     packets::custom_payload::CustomPayload,
+-    payload_negotiation::{Control, Negotiation},
++    payload_negotiation::{Control, Error, Mismatch, Negotiation, RegistrationPhase},
+ };
++use horizon_world::food::FoodRules;
+ 
+ /// An installation with no mods: only the engine's declarations.
+ fn engine_only() -> Arc<Local> {
+@@ -40,45 +41,57 @@ fn sync_packet() -> CustomPayload {
+     }
+ }
+ 
++fn food_rules_packet() -> CustomPayload {
++    CustomPayload {
++        channel: food_rules_sync::CHANNEL.into(),
++        data: food_rules_sync::encode(&FoodRules::default()).unwrap(),
++    }
++}
++
+ #[test]
+ fn engine_only_installation_has_no_mod_declarations_and_needs_no_mod_handler() {
+     let local = engine_only();
+     assert!(!local.has_mod_declarations());
+     // A client receives the engine channel with no mod callback for it.
+     let entries = accepted(&local, Some(&local.manifest));
+-    assert_eq!(entries.len(), 1);
++    assert_eq!(entries.len(), 2, "attachment sync and food rules");
+     assert!(local.freeze(&entries, Side::Client).is_ok());
+ }
+ 
+ #[test]
+ fn a_horizon_peer_gets_the_channel_and_a_vanilla_peer_gets_unsupported_peer() {
+     let local = engine_only();
+-    let id = PayloadId(attachment_sync::CHANNEL.into());
+-    let horizon = playing(
+-        &local,
+-        Side::Server,
+-        &accepted(&local, Some(&local.manifest)),
+-    );
+-    assert_eq!(
+-        horizon.epoch().unwrap().peer.can_send(Phase::Play, &id),
+-        Ok(())
+-    );
+-    // A vanilla client sends no Offer: the optional declaration is absent, not refused.
+-    let vanilla = playing(&local, Side::Server, &accepted(&local, None));
+-    assert_eq!(
+-        vanilla.epoch().unwrap().peer.can_send(Phase::Play, &id),
+-        Err(PayloadSendError::UnsupportedPeer(id.clone()))
+-    );
+-    // So does a Horizon build without the service: its Offer lacks the declaration.
+-    let older = playing(
+-        &local,
+-        Side::Server,
+-        &accepted(&local, Some(&Manifest::default())),
+-    );
+-    assert_eq!(
+-        older.epoch().unwrap().peer.can_send(Phase::Play, &id),
+-        Err(PayloadSendError::UnsupportedPeer(id))
+-    );
++    for channel in [attachment_sync::CHANNEL, food_rules_sync::CHANNEL] {
++        let id = PayloadId(channel.into());
++        let horizon = playing(
++            &local,
++            Side::Server,
++            &accepted(&local, Some(&local.manifest)),
++        );
++        assert_eq!(
++            horizon.epoch().unwrap().peer.can_send(Phase::Play, &id),
++            Ok(()),
++            "{channel}"
++        );
++        // A vanilla client sends no Offer: the optional declaration is absent, not refused.
++        let vanilla = playing(&local, Side::Server, &accepted(&local, None));
++        assert_eq!(
++            vanilla.epoch().unwrap().peer.can_send(Phase::Play, &id),
++            Err(PayloadSendError::UnsupportedPeer(id.clone())),
++            "{channel}"
++        );
++        // So does a Horizon build without the service: its Offer lacks the declaration.
++        let older = playing(
++            &local,
++            Side::Server,
++            &accepted(&local, Some(&Manifest::default())),
++        );
++        assert_eq!(
++            older.epoch().unwrap().peer.can_send(Phase::Play, &id),
++            Err(PayloadSendError::UnsupportedPeer(id)),
++            "{channel}"
++        );
++    }
+ }
+ 
+ #[test]
+@@ -86,10 +99,16 @@ fn a_negotiated_engine_message_reaches_the_engine_decoder_and_nothing_else_does(
+     let local = engine_only();
+     let both = accepted(&local, Some(&local.manifest));
+     let client = playing(&local, Side::Client, &both);
+-    assert!(matches!(
+-        Incoming::classify(&client, Phase::Play, sync_packet()),
+-        Ok(Classified::Other(packet)) if packet.channel == attachment_sync::CHANNEL
+-    ));
++    for packet in [sync_packet(), food_rules_packet()] {
++        let channel = packet.channel.clone();
++        assert!(
++            matches!(
++                Incoming::classify(&client, Phase::Play, packet),
++                Ok(Classified::Other(packet)) if packet.channel == channel
++            ),
++            "{channel}"
++        );
++    }
+     // Not negotiated with this server: a protocol refusal, never applied.
+     let absent = playing(&local, Side::Client, &accepted(&local, None));
+     assert!(matches!(
+@@ -101,13 +120,19 @@ fn a_negotiated_engine_message_reaches_the_engine_decoder_and_nothing_else_does(
+     ));
+     // A client sending the clientbound channel to a server is the wrong direction.
+     let server = playing(&local, Side::Server, &both);
+-    assert!(matches!(
+-        Incoming::classify(&server, Phase::Play, sync_packet()),
+-        Err(Failure {
+-            error: PayloadSendError::WrongDirection(_),
+-            ..
+-        })
+-    ));
++    for packet in [sync_packet(), food_rules_packet()] {
++        let channel = packet.channel.clone();
++        assert!(
++            matches!(
++                Incoming::classify(&server, Phase::Play, packet),
++                Err(Failure {
++                    error: PayloadSendError::WrongDirection(_),
++                    ..
++                })
++            ),
++            "{channel}"
++        );
++    }
+     // Play only: during configuration the channel is not the engine's.
+     let configuring = Transport::new(local.clone(), Side::Client);
+     configuring.accept(&both).unwrap();
+@@ -123,23 +148,59 @@ fn a_negotiated_engine_message_reaches_the_engine_decoder_and_nothing_else_does(
+ #[test]
+ fn a_send_is_bound_to_the_epoch_it_was_prepared_in() {
+     let local = engine_only();
+-    let id = PayloadId(attachment_sync::CHANNEL.into());
+-    let transport = playing(
+-        &local,
+-        Side::Server,
+-        &accepted(&local, Some(&local.manifest)),
+-    );
+-    let old = transport.epoch().unwrap();
+-    // Reconfiguration: the old play epoch ends, the new one is configuration.
+-    transport.begin_configuration();
+-    transport
+-        .accept(&accepted(&local, Some(&local.manifest)))
++    for channel in [attachment_sync::CHANNEL, food_rules_sync::CHANNEL] {
++        let id = PayloadId(channel.into());
++        let transport = playing(
++            &local,
++            Side::Server,
++            &accepted(&local, Some(&local.manifest)),
++        );
++        let old = transport.epoch().unwrap();
++        // Reconfiguration: the old play epoch ends, the new one is configuration.
++        transport.begin_configuration();
++        transport
++            .accept(&accepted(&local, Some(&local.manifest)))
++            .unwrap();
++        assert!(!old.active(), "{channel}");
++        let new = transport.epoch().unwrap();
++        assert_eq!(new.phase, Phase::Configuration);
++        assert_eq!(
++            new.peer.can_send(new.phase, &id),
++            Err(PayloadSendError::WrongProtocol(id)),
++            "{channel}"
++        );
++    }
++}
++
++/// Food rules are negotiated at exactly version 1: a peer claiming another version cannot
++/// be sent a payload it would decode differently (the optional declaration does not hide a
++/// contradictory one).
++#[test]
++fn food_rules_is_declared_at_version_one() {
++    let local = engine_only();
++    let mut manifest = Manifest::builder();
++    manifest
++        .register(
++            RegistrationPhase::Play,
++            food_rules_sync::CHANNEL,
++            Flow::ToClient,
++            "2",
++            true,
++        )
+         .unwrap();
+-    assert!(!old.active());
+-    let new = transport.epoch().unwrap();
+-    assert_eq!(new.phase, Phase::Configuration);
+-    assert_eq!(
+-        new.peer.can_send(new.phase, &id),
+-        Err(PayloadSendError::WrongProtocol(id))
++    let mut negotiation = Negotiation::new(local.manifest.clone());
++    let error = negotiation
++        .receive(Control::Offer(manifest.finish().unwrap()))
++        .unwrap_err();
++    assert!(
++        matches!(
++            error,
++            Error::Incompatible {
++                phase: Phase::Play,
++                reason: Mismatch::Version,
++                ..
++            }
++        ),
++        "{error:?}"
+     );
+ }
+diff --git a/crates/horizon-client/src/save.rs b/crates/horizon-client/src/save.rs
+index f0a8c3e..75e3d0f 100644
+--- a/crates/horizon-client/src/save.rs
++++ b/crates/horizon-client/src/save.rs
+@@ -60,6 +60,7 @@ use {
+         chunk::{BlockState, block_entity_pos},
+         chunk_status::ChunkStatus,
+         compression::Compression,
++        food::FoodRules,
+         heightmap::{Heightmap, HeightmapChunk, HeightmapState, HeightmapType},
+         region::{ChunkRecord, RegionFile},
+         registry::{BlockRegistry, BlockStateId},
+@@ -3450,6 +3451,10 @@ pub struct Level {
+     pub absorption: f32,
+     pub food: i32,
+     pub saturation: f32,
++    /// Per-player food rules (`horizon:food_rules` in the player compound),
++    /// vanilla's when default. Limits the food level, the sprint threshold and
++    /// the regeneration thresholds the food code uses.
++    pub food_rules: FoodRules,
+     /// (slot, item, count, damage): 0..36 inventory, 100..103 armor (feet..head), 150 offhand,
+     /// 151 body and 152 saddle (`BODY_SLOT`).
+     pub inventory: Vec<(u8, String, u32, u32)>,
+@@ -3774,6 +3779,12 @@ impl Level {
+         self.saturation = f("foodSaturationLevel").map_or(5.0, |v| v as f32);
+         self.food_exhaustion = f("foodExhaustionLevel").unwrap_or(0.0) as f32;
+         self.food_tick_timer = n("foodTickTimer").unwrap_or(0) as i32;
++        // `horizon:food_rules`: absent or malformed in an old/vanilla save is
++        // vanilla's rules; an untrusted compound is sanitized by `read_nbt`.
++        self.food_rules = match p {
++            Tag::Compound(map) => FoodRules::read_nbt(map),
++            _ => FoodRules::default(),
++        };
+         self.xp_level = n("XpLevel").unwrap_or(0) as i32;
+         self.xp_progress = f("XpP").unwrap_or(0.0) as f32;
+         self.xp_total = n("XpTotal").unwrap_or(0) as i32;
+@@ -4136,6 +4147,10 @@ impl Level {
+             ] {
+                 map.entry(key.into()).or_insert(value);
+             }
++            // Only non-default rules are stored; default (vanilla) rules remove
++            // any stale key the loaded compound carried, so a default save is a
++            // vanilla one.
++            self.food_rules.write_nbt(map);
+         }
+         // ServerPlayer.saveParentVehicle: the savers put the whole
+         // RootVehicle in the compound; a mount known by UUID alone (older
+@@ -8133,6 +8148,102 @@ mod tests {
+         let _ = fs::remove_dir_all(&dir);
+     }
+ 
++    /// A player's food rules live in the player compound under
++    /// `horizon:food_rules`. Default (vanilla) rules write no key and remove a
++    /// stale one, so a vanilla save stays vanilla; custom rules round-trip.
++    #[test]
++    fn food_rules_are_saved_only_when_they_differ_from_vanillas() {
++        let dir = std::env::temp_dir().join(format!("horizon-food-rules-{}", std::process::id()));
++        let _ = fs::remove_dir_all(&dir);
++        let key = "horizon:food_rules";
++        // Vanilla rules: no key in the player compound.
++        let mut vanilla = Level {
++            name: "Test".into(),
++            position: Some([1.0, 70.0, 2.0]),
++            ..Level::default()
++        };
++        vanilla.write(&dir).unwrap();
++        let uuid = vanilla.player_uuid.unwrap();
++        let file = dir
++            .join("players")
++            .join("data")
++            .join(format!("{}.dat", uuid_text(uuid)));
++        let saved = read_dat(&file).unwrap();
++        assert!(saved.get(key).is_none(), "default rules write no key");
++        assert!(Level::read(&dir).unwrap().food_rules == FoodRules::default());
++
++        // Custom rules round-trip through the file.
++        let custom = FoodRules {
++            max_level: 6,
++            sprint_threshold: 3.5,
++            saturated_regen_min_food: 5,
++            natural_regen_min_food: 4,
++            peaceful_saturation_cap: 7.0,
++        };
++        let mut level = Level {
++            name: "Test".into(),
++            position: Some([1.0, 70.0, 2.0]),
++            food_rules: custom,
++            ..Level::default()
++        };
++        level.write(&dir).unwrap();
++        let tag = read_dat(&file).unwrap();
++        assert!(matches!(tag.get(key), Some(Tag::Compound(_))));
++        let back = Level::read(&dir).unwrap();
++        assert_eq!(back.food_rules, custom);
++        assert_eq!(back.player_tag().get(key), tag.get(key));
++
++        // Changing back to vanilla removes the key the loaded compound still has.
++        let mut cleared = back;
++        cleared.food_rules = FoodRules::default();
++        assert!(cleared.player_tag().get(key).is_none(), "stale key removed");
++        let _ = fs::remove_dir_all(&dir);
++    }
++
++    /// Old saves carry no `horizon:food_rules`, and an untrusted compound is
++    /// sanitized into range instead of being trusted as written.
++    #[test]
++    fn old_and_malformed_food_rules_read_as_vanilla_or_sanitized() {
++        let key = "horizon:food_rules";
++        let mut level = Level::default();
++        level.read_player(&Tag::compound([
++            ("foodLevel", Tag::Int(12)),
++            ("foodSaturationLevel", Tag::Float(3.0f32.to_bits())),
++        ]));
++        assert_eq!(level.food_rules, FoodRules::default());
++
++        // A key that is not a compound is ignored.
++        level.read_player(&Tag::compound([(key, Tag::Int(5))]));
++        assert_eq!(level.food_rules, FoodRules::default());
++
++        // Values outside the valid ranges are clamped; non-finite floats fall
++        // back to vanilla's.
++        level.read_player(&Tag::compound([(
++            key,
++            Tag::compound([
++                ("version", Tag::Int(1)),
++                ("max_level", Tag::Int(-7)),
++                ("sprint_threshold", Tag::Float(42.0f32.to_bits())),
++                ("saturated_regen_min_food", Tag::Int(-5)),
++                ("natural_regen_min_food", Tag::Int(30)),
++                ("peaceful_saturation_cap", Tag::Float(f32::NAN.to_bits())),
++            ]),
++        )]));
++        assert_eq!(
++            level.food_rules,
++            FoodRules {
++                max_level: 1,
++                sprint_threshold: 20.0,
++                saturated_regen_min_food: 0,
++                natural_regen_min_food: 20,
++                peaceful_saturation_cap: 20.0,
++            }
++        );
++        assert!(level.food_rules.is_valid());
++        // Writing it back keeps the sanitized values, never the raw ones.
++        assert!(level.player_tag().get(key).is_some());
++    }
++
+     fn eff(
+         id: &str,
+         duration: i32,
+diff --git a/crates/horizon-mod-api-gen/src/wire/calls.rs b/crates/horizon-mod-api-gen/src/wire/calls.rs
+index e800037..61ee2aa 100644
+--- a/crates/horizon-mod-api-gen/src/wire/calls.rs
++++ b/crates/horizon-mod-api-gen/src/wire/calls.rs
+@@ -135,9 +135,9 @@ pub(super) fn held_methods(methods: &[Method]) -> Vec<&Method> {
+ }
+ 
+ // Append media after BOTH original host calls and held-object calls. New host
+-// calls outside that set are appended after media so their ids do not move any
+-// existing entry. The guest proxies and host dispatch must enumerate this exact
+-// same list.
++// calls outside that set are appended after media, and later additions after
++// those, so their ids do not move any existing entry. The guest proxies and
++// host dispatch must enumerate this exact same list.
+ pub(super) fn numbered_imports(methods: &[Method]) -> Vec<(&Method, bool)> {
+     let mut calls: Vec<_> = imports(methods).into_iter().map(|m| (m, false))
+         .chain(held_methods(methods).into_iter().map(|m| (m, true))).collect();
+@@ -159,6 +159,10 @@ pub(super) fn numbered_imports(methods: &[Method]) -> Vec<(&Method, bool)> {
+             1
+         } else if m.owner == "ServerHost" && m.name == "fake_player_shown" {
+             2
++        } else if m.owner == "Backend" && m.name == "player_food_rules" {
++            3
++        } else if m.owner == "BackendMut" && m.name == "player_set_food_rules" {
++            4
+         } else {
+             0
+         }
+diff --git a/crates/horizon-mod-vocab/src/entity/types.rs b/crates/horizon-mod-vocab/src/entity/types.rs
+index 382bac2..836f77d 100644
+--- a/crates/horizon-mod-vocab/src/entity/types.rs
++++ b/crates/horizon-mod-vocab/src/entity/types.rs
+@@ -1140,6 +1140,62 @@ pub struct PlayerFood {
+     pub exhaustion: f32,
+ }
+ 
++/// A player's food rules: the food level a full bar means and the thresholds the player's food
++/// level obeys. A player never given rules keeps the vanilla defaults: `max_level` 20,
++/// `sprint_threshold` 6.0, `saturated_regen_min_food` 20, `natural_regen_min_food` 18 and
++/// `peaceful_saturation_cap` 20.0. Each value has its own range (see [`Self::is_valid`]); the
++/// thresholds and cap may exceed `max_level`, which leaves that rule path unreachable.
++#[derive(Clone, Copy, Debug, PartialEq)]
++#[derive(horizon_mod_api_macros::Wire)]
++pub struct FoodRules {
++    /// The food level a full bar means and the most eating raises the player to, 1 to 20.
++    /// Vanilla: 20.
++    pub max_level: i32,
++    /// The player may sprint only while the food level is above this threshold
++    /// (`FoodData.hasEnoughFood`: `food > sprint_threshold`), 0.0 to 20.0. Vanilla: 6.0. May exceed
++    /// `max_level`, which leaves sprinting unavailable.
++    pub sprint_threshold: f32,
++    /// The least food level a hurt player needs for fast regeneration while saturation is above
++    /// zero, 0 to 20. Vanilla: 20 (normally the same as `max_level`). May exceed `max_level`,
++    /// which asks for more food than the bar can hold.
++    pub saturated_regen_min_food: i32,
++    /// The least food level a hurt player needs for slow natural regeneration, 0 to 20. Vanilla:
++    /// 18. May exceed `max_level`, which asks for more food than the bar can hold.
++    pub natural_regen_min_food: i32,
++    /// The saturation ceiling Peaceful difficulty restores up to, 0.0 to 20.0. Vanilla: 20.0.
++    /// May exceed `max_level`.
++    pub peaceful_saturation_cap: f32,
++}
++
++impl FoodRules {
++    /// Whether every field is in its allowed range: `max_level` 1 to 20; `sprint_threshold`,
++    /// `saturated_regen_min_food`, `natural_regen_min_food` and `peaceful_saturation_cap` 0 to 20,
++    /// with the two float fields finite. The ranges are independent: a threshold or cap may exceed
++    /// `max_level`, which leaves that rule path unreachable (for example `max_level` 6 with the
++    /// default `saturated_regen_min_food` 20 and `natural_regen_min_food` 18 is valid).
++    pub fn is_valid(&self) -> bool {
++        (1..=20).contains(&self.max_level)
++            && self.sprint_threshold.is_finite()
++            && (0.0..=20.0).contains(&self.sprint_threshold)
++            && (0..=20).contains(&self.saturated_regen_min_food)
++            && (0..=20).contains(&self.natural_regen_min_food)
++            && self.peaceful_saturation_cap.is_finite()
++            && (0.0..=20.0).contains(&self.peaceful_saturation_cap)
++    }
++}
++
++impl Default for FoodRules {
++    fn default() -> Self {
++        Self {
++            max_level: 20,
++            sprint_threshold: 6.0,
++            saturated_regen_min_food: 20,
++            natural_regen_min_food: 18,
++            peaceful_saturation_cap: 20.0,
++        }
++    }
++}
++
+ /// A player's game profile (authlib's `GameProfile`): the UUID, the name and the signed
+ /// properties the server received at login, such as `textures` (the skin).
+ #[derive(Clone, Debug, PartialEq, Eq)]
+diff --git a/crates/horizon-mod-vocab/src/host/players.rs b/crates/horizon-mod-vocab/src/host/players.rs
+index fd805df..e13565a 100644
+--- a/crates/horizon-mod-vocab/src/host/players.rs
++++ b/crates/horizon-mod-vocab/src/host/players.rs
+@@ -471,6 +471,22 @@ pub trait PlayersBackend {
+     #[access(WorldOnly)]
+     fn player_food(&self, player: PlayerRef) -> Option<PlayerFood>;
+     /// Side: both.
++    /// The player's food rules ([`FoodRules`]): the food level a full bar means, the sprint and
++    /// regeneration thresholds and the Peaceful saturation ceiling. The vanilla defaults are
++    /// `max_level` 20, `sprint_threshold` 6.0, `saturated_regen_min_food` 20,
++    /// `natural_regen_min_food` 18 and `peaceful_saturation_cap` 20.0; a player never given rules
++    /// keeps them. None for stale or unavailable players, and on a server until the guest's body
++    /// exists (as [`Self::player_food`]); on a server these are the guest's rules. The thresholds
++    /// and cap are independent of `max_level` and may exceed it; see [`FoodRules::is_valid`].
++    ///
++    /// On a client only the local player's copy is available: it is the client's copy of the rules,
++    /// the default 20/6/20/18/20 when none was received, not a live read of the server's state. A
++    /// server call to `player_set_food_rules` reaches this copy only when the client negotiated the
++    /// optional `horizon:food_rules` v1 engine channel; a vanilla or older client that did not
++    /// negotiate it keeps its previous or default rules.
++    #[access(WorldOnly)]
++    fn player_food_rules(&self, player: PlayerRef) -> Option<FoodRules>;
++    /// Side: both.
+     /// `Player.getAbilities`; Paper `Player#getAllowFlight/isFlying/getFlySpeed/getWalkSpeed`.
+     #[access(WorldOnly)]
+     fn player_abilities(&self, player: PlayerRef) -> Option<PlayerAbilities>;
+@@ -913,6 +929,26 @@ pub trait PlayersBackendMut {
+     #[access(WorldOnly)]
+     fn player_set_exhaustion(&mut self, player: PlayerRef, exhaustion: f32) -> bool;
+     /// Side: server.
++    /// Sets the player's food rules ([`FoodRules`]): the food level a full bar means, the sprint
++    /// and regeneration thresholds and the Peaceful saturation ceiling. A player never given rules
++    /// keeps the vanilla defaults (`max_level` 20, `sprint_threshold` 6.0,
++    /// `saturated_regen_min_food` 20, `natural_regen_min_food` 18, `peaceful_saturation_cap`
++    /// 20.0). The rules apply to the player's food changes and reads from then on.
++    ///
++    /// Returns false, changing nothing, for a stale or unavailable player, a dead player, and
++    /// rules that are not valid ([`FoodRules::is_valid`]): `max_level` outside 1..=20, or any of
++    /// `sprint_threshold`, `saturated_regen_min_food`, `natural_regen_min_food` and
++    /// `peaceful_saturation_cap` outside 0..=20 (the float fields also finite). The ranges are
++    /// independent: a threshold or cap may exceed `max_level`, which leaves that rule path
++    /// unreachable; for example `max_level` 6 with the default `saturated_regen_min_food` 20 and
++    /// `natural_regen_min_food` 18 is valid.
++    ///
++    /// A player whose client negotiated the optional `horizon:food_rules` v1 engine channel is sent
++    /// the new rules; a vanilla or older client that did not negotiate it is sent nothing and keeps
++    /// its previous or default rules. The server's state changes either way.
++    #[access(WorldOnly)]
++    fn player_set_food_rules(&mut self, player: PlayerRef, rules: FoodRules) -> bool;
++    /// Side: server.
+     /// `ServerPlayer.setExperiencePoints`: sets the progress toward the next
+     /// level to `points` of the points it needs, kept below a full bar. The
+     /// level and the total are kept.
+diff --git a/crates/horizon-protocol/src/food_rules_sync.rs b/crates/horizon-protocol/src/food_rules_sync.rs
+new file mode 100644
+index 0000000..8de6eae
+--- /dev/null
++++ b/crates/horizon-protocol/src/food_rules_sync.rs
+@@ -0,0 +1,168 @@
++//! Food rules sync (NCLR #49): a player's [`FoodRules`], sent by a Horizon server to the
++//! Horizon clients whose player they govern, so the food bar, the client's eating
++//! prediction and its food queries use the server's maximum, thresholds and peaceful cap.
++//!
++//! A payload is the five rules in field order: the maximum food level and the saturated
++//! regeneration minimum as VarInts, the sprint threshold and the peaceful saturation cap as
++//! floats, and the natural regeneration minimum as a VarInt. The channel is an optional
++//! engine declaration in the negotiated payload table (docs/design/mod-api/typed-payloads.md):
++//! only a peer that offers it at [`VERSION`] is sent anything, and a peer that does not (a
++//! vanilla client, or an older Horizon build) keeps the default vanilla rules.
++use {
++    crate::{
++        Error, Result,
++        buf::{Reader, Writer},
++    },
++    horizon_world::food::FoodRules,
++};
++
++/// The custom payload channel, clientbound only: a client sends nothing back.
++pub const CHANNEL: &str = "horizon:food_rules";
++/// The channel's exact declaration version in the negotiated table.
++pub const VERSION: &str = "1";
++
++/// One player's food rules as they travel: the message is the five rules themselves.
++pub type Message = FoodRules;
++
++/// The wire contract both ends enforce: a maximum in `1..=20`, finite thresholds and
++/// peaceful cap, and thresholds and cap in `0..=20`. The server never sends rules the
++/// client would discard, and the client never keeps rules the server could not have sent.
++fn checked(rules: &Message) -> Result<()> {
++    if rules.is_valid() {
++        Ok(())
++    } else {
++        Err(Error::new(format!(
++            "food rules sync: rules outside the wire contract: {rules:?}"
++        )))
++    }
++}
++
++/// A message's payload; an error for rules outside the wire contract.
++pub fn encode(message: &Message) -> Result<Vec<u8>> {
++    checked(message)?;
++    let mut w = Writer::new();
++    w.varint(message.max_level);
++    w.f32(message.sprint_threshold);
++    w.varint(message.saturated_regen_min_food);
++    w.varint(message.natural_regen_min_food);
++    w.f32(message.peaceful_saturation_cap);
++    Ok(w.data)
++}
++
++/// A payload's message; an error for a cut payload, rules outside the wire contract or
++/// trailing bytes.
++pub fn decode(data: &[u8]) -> Result<Message> {
++    let mut r = Reader::new(data);
++    let message = Message {
++        max_level: r.varint()?,
++        sprint_threshold: r.f32()?,
++        saturated_regen_min_food: r.varint()?,
++        natural_regen_min_food: r.varint()?,
++        peaceful_saturation_cap: r.f32()?,
++    };
++    checked(&message)?;
++    if r.remaining() > 0 {
++        return Err(Error::new("food rules sync: trailing bytes"));
++    }
++    Ok(message)
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn rules(max_level: i32, sprint_threshold: f32, sat: i32, natural: i32, cap: f32) -> Message {
++        Message {
++            max_level,
++            sprint_threshold,
++            saturated_regen_min_food: sat,
++            natural_regen_min_food: natural,
++            peaceful_saturation_cap: cap,
++        }
++    }
++
++    /// The five fields without `encode`'s checks, so the reader is tested against bytes a
++    /// peer could forge rather than only against what this writer accepts.
++    fn raw(max_level: i32, sprint_threshold: f32, sat: i32, natural: i32, cap: f32) -> Vec<u8> {
++        let mut w = Writer::new();
++        w.varint(max_level);
++        w.f32(sprint_threshold);
++        w.varint(sat);
++        w.varint(natural);
++        w.f32(cap);
++        w.data
++    }
++
++    /// A rule set's fields keep their wire order, and every valid value reads back as sent.
++    #[test]
++    fn the_five_fields_are_in_order_and_round_trip() {
++        let custom = rules(6, 4.5, 6, 5, 3.5);
++        let bytes = encode(&custom).unwrap();
++        assert_eq!(
++            bytes,
++            [
++                6, // max_level
++                0x40, 0x90, 0x00, 0x00, // 4.5f32
++                6,    // saturated_regen_min_food
++                5,    // natural_regen_min_food
++                0x40, 0x60, 0x00, 0x00, // 3.5f32
++            ]
++        );
++        assert_eq!(decode(&bytes).unwrap(), custom);
++        let vanilla = Message::default();
++        assert_eq!(decode(&encode(&vanilla).unwrap()).unwrap(), vanilla);
++        // The ends of the contract: the smallest maximum, and every upper bound at 20.
++        for edge in [rules(1, 0.0, 0, 0, 0.0), rules(20, 20.0, 20, 20, 20.0)] {
++            assert_eq!(decode(&encode(&edge).unwrap()).unwrap(), edge);
++        }
++    }
++
++    /// Rules outside the wire contract are refused when written and when read, so no
++    /// out-of-range value reaches either side's `FoodData`.
++    #[test]
++    fn rules_outside_the_wire_contract_are_refused_by_both_ends() {
++        let invalid = [
++            rules(0, 6.0, 20, 18, 20.0),
++            rules(21, 6.0, 20, 18, 20.0),
++            rules(-1, 6.0, 20, 18, 20.0),
++            rules(20, -0.5, 20, 18, 20.0),
++            rules(20, 20.5, 20, 18, 20.0),
++            rules(20, f32::NAN, 20, 18, 20.0),
++            rules(20, f32::INFINITY, 20, 18, 20.0),
++            rules(20, 6.0, -1, 18, 20.0),
++            rules(20, 6.0, 21, 18, 20.0),
++            rules(20, 6.0, 20, -1, 20.0),
++            rules(20, 6.0, 20, 21, 20.0),
++            rules(20, 6.0, 20, 18, -0.25),
++            rules(20, 6.0, 20, 18, 20.25),
++            rules(20, 6.0, 20, 18, f32::NAN),
++            rules(20, 6.0, 20, 18, f32::NEG_INFINITY),
++        ];
++        for invalid in invalid {
++            assert!(encode(&invalid).is_err(), "encode {invalid:?}");
++            let forged = raw(
++                invalid.max_level,
++                invalid.sprint_threshold,
++                invalid.saturated_regen_min_food,
++                invalid.natural_regen_min_food,
++                invalid.peaceful_saturation_cap,
++            );
++            assert!(decode(&forged).is_err(), "decode {invalid:?}");
++        }
++    }
++
++    /// A cut payload and trailing bytes are refused, not read as zeroes.
++    #[test]
++    fn a_cut_payload_and_trailing_bytes_are_refused() {
++        let bytes = encode(&rules(6, 4.5, 6, 5, 3.5)).unwrap();
++        for cut in 0..bytes.len() {
++            assert!(decode(&bytes[..cut]).is_err(), "cut at {cut}");
++        }
++        let mut trailing = bytes;
++        trailing.push(0);
++        assert!(decode(&trailing).is_err(), "trailing byte");
++        // A valid prefix followed by a whole other message's bytes is still trailing data.
++        trailing.extend([0u8; 16]);
++        assert!(decode(&trailing).is_err(), "trailing bytes");
++    }
++}
+diff --git a/crates/horizon-protocol/src/lib.rs b/crates/horizon-protocol/src/lib.rs
+index 9eadd43..077cf88 100644
+--- a/crates/horizon-protocol/src/lib.rs
++++ b/crates/horizon-protocol/src/lib.rs
+@@ -12,6 +12,7 @@ pub mod connection;
+ pub mod crypto;
+ pub mod custom_book;
+ pub mod entity_data;
++pub mod food_rules_sync;
+ pub mod frame;
+ pub mod hash_ops;
+ pub mod ids;
+diff --git a/crates/horizon-protocol/src/packets/custom_payload.rs b/crates/horizon-protocol/src/packets/custom_payload.rs
+index 0fd359b..92e5802 100644
+--- a/crates/horizon-protocol/src/packets/custom_payload.rs
++++ b/crates/horizon-protocol/src/packets/custom_payload.rs
+@@ -78,6 +78,7 @@ fn uses_registered_payload_codec(channel: &str, play: bool, clientbound: bool) -
+         "horizon:lod" => play || clientbound,
+         crate::attachment_sync::CHANNEL
+         | crate::anvil_cost::CHANNEL
++        | crate::food_rules_sync::CHANNEL
+         | crate::passage_sync::CHANNEL
+         | "horizon:recipe_content"
+         | "horizon:selector_tokens" => play && clientbound,
+@@ -230,6 +231,7 @@ mod tests {
+             ("horizon:quiet_commands", [false, true, true, false]),
+             ("horizon:mod_list", [true, false, false, false]),
+             ("horizon:attachment_sync", [false, false, false, true]),
++            ("horizon:food_rules", [false, false, false, true]),
+             ("horizon:menu_extra", [true, true, false, true]),
+             ("horizon:anvil_cost", [false, false, false, true]),
+             ("horizon:passage_sync", [false, false, false, true]),
+diff --git a/crates/horizon-world/examples/probe/attribute_health_fixture.rs b/crates/horizon-world/examples/probe/attribute_health_fixture.rs
+index 05e779a..970d3d8 100644
+--- a/crates/horizon-world/examples/probe/attribute_health_fixture.rs
++++ b/crates/horizon-world/examples/probe/attribute_health_fixture.rs
+@@ -205,6 +205,7 @@ fn run<A: TestAttributes>(dir: &Path, output: &str) -> Result<(), Box<dyn std::e
+             saturation: single(&t["saturation"]),
+             exhaustion: single(&t["exhaustion"]),
+             timer: t["timer"].as_i64().unwrap() as i32,
++            ..FoodData::default()
+         };
+         for op in f["ops"].as_array().unwrap() {
+             let v = single(&op["value"]);
+diff --git a/crates/horizon-world/examples/probe/consumable_fixture.rs b/crates/horizon-world/examples/probe/consumable_fixture.rs
+index dbda6b6..952e928 100644
+--- a/crates/horizon-world/examples/probe/consumable_fixture.rs
++++ b/crates/horizon-world/examples/probe/consumable_fixture.rs
+@@ -93,6 +93,7 @@ impl<R: RandomSource> World<'_, R> {
+             saturation: fl(&c, "saturation"),
+             exhaustion: 0.0,
+             timer: 0,
++            ..FoodData::default()
+         };
+         if c["reseed"].as_bool().unwrap() {
+             for i in 0..2 {
+diff --git a/crates/horizon-world/examples/probe/food_fixture.rs b/crates/horizon-world/examples/probe/food_fixture.rs
+index c12106d..e811cf9 100644
+--- a/crates/horizon-world/examples/probe/food_fixture.rs
++++ b/crates/horizon-world/examples/probe/food_fixture.rs
+@@ -15,6 +15,7 @@ fn state(v: &Value) -> FoodData {
+         saturation: single(&v["saturation"]),
+         exhaustion: single(&v["exhaustion"]),
+         timer: v["timer"].as_i64().unwrap() as i32,
++        ..FoodData::default()
+     }
+ }
+ struct World<'a> {
+diff --git a/crates/horizon-world/examples/probe/food_properties_fixture.rs b/crates/horizon-world/examples/probe/food_properties_fixture.rs
+index 50b88bc..cbf486d 100644
+--- a/crates/horizon-world/examples/probe/food_properties_fixture.rs
++++ b/crates/horizon-world/examples/probe/food_properties_fixture.rs
+@@ -49,6 +49,7 @@ impl<R: RandomSource> World<'_, R> {
+                 saturation: fl(f, "saturation"),
+                 exhaustion: fl(f, "exhaustion"),
+                 timer: n(f, "timer"),
++                ..FoodData::default()
+             };
+         }
+         if c["reseed"].as_bool().unwrap() {
+diff --git a/crates/horizon-world/examples/probe/food_storage_fixture.rs b/crates/horizon-world/examples/probe/food_storage_fixture.rs
+index 3036cc9..632a0c2 100644
+--- a/crates/horizon-world/examples/probe/food_storage_fixture.rs
++++ b/crates/horizon-world/examples/probe/food_storage_fixture.rs
+@@ -54,6 +54,7 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
+             saturation: -7.,
+             timer: 83,
+             exhaustion: 99.,
++            ..FoodData::default()
+         };
+         if f["mode"] == "read" {
+             let mut t = Compound::new();
+@@ -69,6 +70,7 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
+                 timer: f["timer"].as_i64().unwrap() as i32,
+                 saturation: single(&f["saturation"]),
+                 exhaustion: single(&f["exhaustion"]),
++                ..FoodData::default()
+             };
+         }
+         writeln!(
+diff --git a/crates/horizon-world/src/food.rs b/crates/horizon-world/src/food.rs
+index 77c931d..5691669 100644
+--- a/crates/horizon-world/src/food.rs
++++ b/crates/horizon-world/src/food.rs
+@@ -1,4 +1,8 @@
+ //! Hunger, saturation, exhaustion and server-side natural regeneration.
++//!
++//! [`FoodData`] keeps vanilla's four persisted fields and a [`FoodRules`]
++//! value: the tunable limits used for that player. [`FoodRules::default`] is
++//! vanilla, so a default `FoodData` eats and ticks exactly as vanilla does.
+ #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+ pub enum Difficulty {
+     Peaceful,
+@@ -6,20 +10,102 @@ pub enum Difficulty {
+     Normal,
+     Hard,
+ }
++/// Highest food level accepted, and the ceiling of every threshold and cap.
++const MAX_FOOD: i32 = 20;
++/// Highest value accepted for a floating-point threshold or cap.
++const MAX_RATIO: f32 = 20.0;
++/// Whether a floating-point threshold or cap is finite and within `0..=20`.
++fn valid_ratio(value: f32) -> bool {
++    value.is_finite() && (0.0..=MAX_RATIO).contains(&value)
++}
++/// Tunable limits for a player's [`FoodData`].
++///
++/// The fields are independent: changing [`max_level`](Self::max_level) does not
++/// rescale the thresholds, and replacing [`FoodData::rules`] never clamps the
++/// current food or saturation. Rules from untrusted input (NBT, imports,
++/// commands) should be checked with [`FoodRules::is_valid`] or passed through
++/// [`FoodRules::sanitized`] before use.
++///
++/// Valid ranges: `max_level` is `1..=20`; `sprint_threshold` and
++/// `peaceful_saturation_cap` are finite and `0.0..=20.0`;
++/// `saturated_regen_min_food` and `natural_regen_min_food` are `0..=20`.
++#[derive(Clone, Copy, Debug, PartialEq)]
++pub struct FoodRules {
++    /// Highest food level; eating clamps food to `0..=max_level`.
++    pub max_level: i32,
++    /// [`FoodData::has_enough_food`] is `food as f32 > sprint_threshold`.
++    pub sprint_threshold: f32,
++    /// Food level from which natural regeneration with saturation may heal.
++    pub saturated_regen_min_food: i32,
++    /// Food level from which natural regeneration without saturation may heal.
++    pub natural_regen_min_food: i32,
++    /// Saturation ceiling for peaceful-difficulty regeneration. The gameplay
++    /// layer applies it; it lives here so a player's rules travel together.
++    pub peaceful_saturation_cap: f32,
++}
++impl Default for FoodRules {
++    fn default() -> Self {
++        Self {
++            max_level: MAX_FOOD,
++            sprint_threshold: 6.0,
++            saturated_regen_min_food: 20,
++            natural_regen_min_food: 18,
++            peaceful_saturation_cap: 20.0,
++        }
++    }
++}
++impl FoodRules {
++    /// Whether every field is in the valid range documented on [`FoodRules`].
++    pub fn is_valid(&self) -> bool {
++        (1..=MAX_FOOD).contains(&self.max_level)
++            && valid_ratio(self.sprint_threshold)
++            && (0..=MAX_FOOD).contains(&self.saturated_regen_min_food)
++            && (0..=MAX_FOOD).contains(&self.natural_regen_min_food)
++            && valid_ratio(self.peaceful_saturation_cap)
++    }
++    /// Clamps finite values into their valid range and replaces non-finite
++    /// floats with their defaults. The result always satisfies
++    /// [`is_valid`](Self::is_valid); thresholds are never rescaled to fit a
++    /// changed `max_level`.
++    pub fn sanitized(self) -> Self {
++        let defaults = Self::default();
++        let ratio = |value: f32, default: f32| {
++            if value.is_finite() {
++                value.clamp(0.0, MAX_RATIO)
++            } else {
++                default
++            }
++        };
++        Self {
++            max_level: self.max_level.clamp(1, MAX_FOOD),
++            sprint_threshold: ratio(self.sprint_threshold, defaults.sprint_threshold),
++            saturated_regen_min_food: self.saturated_regen_min_food.clamp(0, MAX_FOOD),
++            natural_regen_min_food: self.natural_regen_min_food.clamp(0, MAX_FOOD),
++            peaceful_saturation_cap: ratio(
++                self.peaceful_saturation_cap,
++                defaults.peaceful_saturation_cap,
++            ),
++        }
++    }
++}
+ #[derive(Clone, Copy, Debug)]
+ pub struct FoodData {
+     pub food: i32,
+     pub saturation: f32,
+     pub exhaustion: f32,
+     pub timer: i32,
++    /// Limits used by this player's eating and natural regeneration. Changing
++    /// them does not clamp the current food or saturation.
++    pub rules: FoodRules,
+ }
+ impl Default for FoodData {
+     fn default() -> Self {
+         Self {
+-            food: 20,
++            food: MAX_FOOD,
+             saturation: 5.0,
+             exhaustion: 0.0,
+             timer: 0,
++            rules: FoodRules::default(),
+         }
+     }
+ }
+@@ -49,17 +135,21 @@ impl FoodData {
+         self.eat_properties(nutrition, nutrition as f32 * saturation_modifier * 2.0);
+     }
+     pub fn eat_properties(&mut self, nutrition: i32, saturation: f32) {
+-        self.food = nutrition.wrapping_add(self.food).clamp(0, 20);
++        // `i32::clamp` panics when its bounds are inverted, so fold malformed
++        // rules into `0..=20` first: a negative maximum cannot panic and a
++        // maximum above 20 cannot push food past vanilla's cap.
++        let ceiling = self.rules.max_level.clamp(0, MAX_FOOD);
++        self.food = nutrition.wrapping_add(self.food).clamp(0, ceiling);
+         self.saturation = clamp(saturation + self.saturation, 0.0, self.food as f32);
+     }
+     pub fn add_exhaustion(&mut self, value: f32) {
+         self.exhaustion = min(self.exhaustion + value, 40.0);
+     }
+     pub fn has_enough_food(&self) -> bool {
+-        self.food as f32 > 6.0
++        self.food as f32 > self.rules.sprint_threshold
+     }
+     pub fn needs_food(&self) -> bool {
+-        self.food < 20
++        self.food < self.rules.max_level
+     }
+     pub fn tick<W: FoodWorld>(&mut self, world: &mut W) -> Result<(), W::Error> {
+         let level = world.level(self)?;
+@@ -73,7 +163,11 @@ impl FoodData {
+             }
+         }
+         let regenerate = world.natural_regeneration(level, self)?;
+-        if regenerate && self.saturation > 0.0 && world.is_hurt(self)? && self.food >= 20 {
++        if regenerate
++            && self.saturation > 0.0
++            && world.is_hurt(self)?
++            && self.food >= self.rules.saturated_regen_min_food
++        {
+             self.timer = self.timer.wrapping_add(1);
+             if self.timer >= 10 {
+                 let amount = min(self.saturation, 6.0);
+@@ -81,7 +175,10 @@ impl FoodData {
+                 self.add_exhaustion(amount);
+                 self.timer = 0;
+             }
+-        } else if regenerate && self.food >= 18 && world.is_hurt(self)? {
++        } else if regenerate
++            && self.food >= self.rules.natural_regen_min_food
++            && world.is_hurt(self)?
++        {
+             self.timer = self.timer.wrapping_add(1);
+             if self.timer >= 80 {
+                 world.heal(self, 1.0)?;
+@@ -133,3 +230,424 @@ pub trait FoodWorld {
+         amount: f32,
+     ) -> Result<(), Self::Error>;
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use std::convert::Infallible;
++
++    fn food(food: i32, saturation: f32, rules: FoodRules) -> FoodData {
++        FoodData {
++            food,
++            saturation,
++            rules,
++            ..FoodData::default()
++        }
++    }
++
++    fn max_level(max_level: i32) -> FoodRules {
++        FoodRules {
++            max_level,
++            ..FoodRules::default()
++        }
++    }
++
++    /// Records the callbacks `tick` makes, in order, and the heal/starvation amounts.
++    struct World {
++        difficulty: Difficulty,
++        natural_regeneration: bool,
++        hurt: bool,
++        health: f32,
++        calls: Vec<&'static str>,
++        healed: Vec<f32>,
++        starved: Vec<f32>,
++    }
++    impl World {
++        fn new() -> Self {
++            Self {
++                difficulty: Difficulty::Normal,
++                natural_regeneration: false,
++                hurt: false,
++                health: 20.0,
++                calls: Vec::new(),
++                healed: Vec::new(),
++                starved: Vec::new(),
++            }
++        }
++    }
++    impl FoodWorld for World {
++        type Error = Infallible;
++        type Level = ();
++        fn level(&mut self, _: &mut FoodData) -> Result<(), Infallible> {
++            self.calls.push("level");
++            Ok(())
++        }
++        fn difficulty(&mut self, _: (), _: &mut FoodData) -> Result<Difficulty, Infallible> {
++            self.calls.push("difficulty");
++            Ok(self.difficulty)
++        }
++        fn natural_regeneration(&mut self, _: (), _: &mut FoodData) -> Result<bool, Infallible> {
++            self.calls.push("natural_regeneration");
++            Ok(self.natural_regeneration)
++        }
++        fn is_hurt(&mut self, _: &mut FoodData) -> Result<bool, Infallible> {
++            self.calls.push("is_hurt");
++            Ok(self.hurt)
++        }
++        fn heal(&mut self, _: &mut FoodData, amount: f32) -> Result<(), Infallible> {
++            self.calls.push("heal");
++            self.healed.push(amount);
++            Ok(())
++        }
++        fn health(&mut self, _: &mut FoodData) -> Result<f32, Infallible> {
++            self.calls.push("health");
++            Ok(self.health)
++        }
++        fn hurt_starvation(
++            &mut self,
++            _: (),
++            _: &mut FoodData,
++            amount: f32,
++        ) -> Result<(), Infallible> {
++            self.calls.push("hurt_starvation");
++            self.starved.push(amount);
++            Ok(())
++        }
++    }
++
++    #[test]
++    fn vanilla_defaults_keep_eating_and_sprint_boundaries() {
++        // Sprinting needs more than 6 food; eating is offered below 20.
++        assert!(!food(6, 0.0, FoodRules::default()).has_enough_food());
++        assert!(food(7, 0.0, FoodRules::default()).has_enough_food());
++        assert!(food(19, 0.0, FoodRules::default()).needs_food());
++        assert!(!food(20, 0.0, FoodRules::default()).needs_food());
++
++        // Vanilla eating: food caps at 20, saturation gains by 2x the modifier
++        // times nutrition and caps at the food level.
++        let mut f = food(16, 0.0, FoodRules::default());
++        f.eat(4, 1.0);
++        assert_eq!((f.food, f.saturation), (20, 8.0));
++        f.eat(4, 10.0);
++        assert_eq!((f.food, f.saturation), (20, 20.0));
++    }
++
++    #[test]
++    fn vanilla_defaults_keep_regeneration_thresholds() {
++        // With saturation, healing starts at food 20 (timer 10 heals min(sat, 6) / 6).
++        let mut f = food(20, 3.0, FoodRules::default());
++        f.timer = 9;
++        let mut world = World::new();
++        world.natural_regeneration = true;
++        world.hurt = true;
++        f.tick(&mut world).unwrap();
++        assert_eq!(world.healed, [0.5]);
++        assert_eq!(f.timer, 0);
++        assert_eq!(f.exhaustion, 3.0);
++        assert_eq!(f.food, 20);
++
++        // At 19 the saturated branch does not fire; the slow branch only counts.
++        let mut f = food(19, 3.0, FoodRules::default());
++        f.timer = 9;
++        let mut world = World::new();
++        world.natural_regeneration = true;
++        world.hurt = true;
++        f.tick(&mut world).unwrap();
++        assert!(world.healed.is_empty());
++        assert_eq!(f.timer, 10);
++
++        // Without saturation, slow healing starts at food 18 (timer 80 heals 1).
++        let mut f = food(18, 0.0, FoodRules::default());
++        f.timer = 79;
++        let mut world = World::new();
++        world.natural_regeneration = true;
++        world.hurt = true;
++        f.tick(&mut world).unwrap();
++        assert_eq!(world.healed, [1.0]);
++        assert_eq!(f.timer, 0);
++        assert_eq!(f.exhaustion, 6.0);
++
++        // At 17 neither regeneration branch applies.
++        let mut f = food(17, 0.0, FoodRules::default());
++        f.timer = 79;
++        let mut world = World::new();
++        world.natural_regeneration = true;
++        world.hurt = true;
++        f.tick(&mut world).unwrap();
++        assert!(world.healed.is_empty());
++        assert_eq!(f.timer, 0);
++    }
++
++    #[test]
++    fn custom_max_level_clamps_eating_and_queries() {
++        let rules = max_level(6);
++
++        // Eating stops at 6 and saturation stays at or below the food level.
++        let mut f = food(3, 1.5, rules);
++        f.eat(5, 0.2);
++        assert_eq!((f.food, f.saturation), (6, 3.5));
++        let mut f = food(3, 1.5, rules);
++        f.eat_properties(5, 10.0);
++        assert_eq!((f.food, f.saturation), (6, 6.0));
++        assert!(!f.needs_food());
++        assert!(!f.has_enough_food());
++        assert!(food(5, 0.0, rules).needs_food());
++
++        // Eating again at the ceiling keeps both values capped.
++        f.eat_properties(2, 3.0);
++        assert_eq!((f.food, f.saturation), (6, 6.0));
++
++        // A food level above a newly lowered ceiling is pulled down by the next meal.
++        let mut f = food(14, 12.0, rules);
++        f.eat_properties(1, 0.0);
++        assert_eq!((f.food, f.saturation), (6, 6.0));
++
++        // Wrapping addition and negative nutrition stay inside 0..=6.
++        let mut f = food(5, 0.0, rules);
++        f.eat_properties(i32::MAX, 0.0);
++        assert_eq!(f.food, 0);
++        let mut f = food(6, 0.0, rules);
++        f.eat_properties(i32::MIN, 0.0);
++        assert_eq!(f.food, 0);
++        let mut f = food(5, 4.0, rules);
++        f.eat_properties(-2, 0.0);
++        assert_eq!((f.food, f.saturation), (3, 3.0));
++    }
++
++    #[test]
++    fn odd_and_malformed_max_levels_stay_safe() {
++        // max_level = 1: one point of food and at most one of saturation.
++        let one = max_level(1);
++        let mut f = food(0, 0.0, one);
++        f.eat_properties(4, 100.0);
++        assert_eq!((f.food, f.saturation), (1, 1.0));
++        assert!(!f.needs_food());
++        assert!(!f.has_enough_food());
++        assert!(food(0, 0.0, one).needs_food());
++
++        // Non-positive maxima cannot panic in `clamp` and keep food at zero.
++        for bad in [0, -1, i32::MIN] {
++            let mut f = food(10, 5.0, max_level(bad));
++            f.eat_properties(1, 1.0);
++            assert_eq!((f.food, f.saturation), (0, 0.0), "max_level {bad}");
++            assert!(!max_level(bad).is_valid());
++        }
++
++        // A maximum above 20 is invalid and cannot lift food past vanilla's 20.
++        let high = max_level(21);
++        assert!(!high.is_valid());
++        let mut f = food(19, 0.0, high);
++        f.eat_properties(5, 0.0);
++        assert_eq!(f.food, 20);
++    }
++
++    #[test]
++    fn sprint_threshold_controls_has_enough_food() {
++        let rules = FoodRules {
++            sprint_threshold: 3.0,
++            ..FoodRules::default()
++        };
++        assert!(!food(3, 0.0, rules).has_enough_food());
++        assert!(food(4, 0.0, rules).has_enough_food());
++
++        // A malformed NaN threshold never reports enough food (sanitize repairs it).
++        let nan = FoodRules {
++            sprint_threshold: f32::NAN,
++            ..FoodRules::default()
++        };
++        assert!(!food(20, 0.0, nan).has_enough_food());
++    }
++
++    #[test]
++    fn saturated_regeneration_uses_rule_threshold() {
++        let rules = FoodRules {
++            saturated_regen_min_food: 15,
++            natural_regen_min_food: 10,
++            ..FoodRules::default()
++        };
++        let mut f = food(15, 2.0, rules);
++        f.timer = 9;
++        let mut world = World::new();
++        world.natural_regeneration = true;
++        world.hurt = true;
++        f.tick(&mut world).unwrap();
++        assert_eq!(world.healed, [2.0 / 6.0]);
++        assert_eq!(f.timer, 0);
++        assert_eq!(f.exhaustion, 2.0);
++        assert_eq!(f.food, 15);
++        assert_eq!(
++            world.calls,
++            vec![
++                "level",
++                "difficulty",
++                "natural_regeneration",
++                "is_hurt",
++                "heal"
++            ]
++        );
++
++        // The same state does nothing under vanilla thresholds.
++        let mut vanilla = food(15, 2.0, FoodRules::default());
++        vanilla.timer = 9;
++        let mut world = World::new();
++        world.natural_regeneration = true;
++        world.hurt = true;
++        vanilla.tick(&mut world).unwrap();
++        assert!(world.healed.is_empty());
++        assert_eq!(vanilla.timer, 0);
++    }
++
++    #[test]
++    fn natural_regeneration_uses_rule_threshold() {
++        let rules = FoodRules {
++            natural_regen_min_food: 10,
++            ..FoodRules::default()
++        };
++        let mut f = food(12, 0.0, rules);
++        f.timer = 79;
++        let mut world = World::new();
++        world.natural_regeneration = true;
++        world.hurt = true;
++        f.tick(&mut world).unwrap();
++        assert_eq!(world.healed, [1.0]);
++        assert_eq!(f.timer, 0);
++        assert_eq!(f.exhaustion, 6.0);
++        assert_eq!(f.food, 12);
++
++        // Vanilla's 18 threshold does not regenerate at 12.
++        let mut vanilla = food(12, 0.0, FoodRules::default());
++        vanilla.timer = 79;
++        let mut world = World::new();
++        world.natural_regeneration = true;
++        world.hurt = true;
++        vanilla.tick(&mut world).unwrap();
++        assert!(world.healed.is_empty());
++        assert_eq!(vanilla.timer, 0);
++    }
++
++    #[test]
++    fn validation_accepts_boundaries_and_rejects_out_of_range() {
++        assert!(FoodRules::default().is_valid());
++        assert!(
++            FoodRules {
++                max_level: 1,
++                sprint_threshold: 0.0,
++                saturated_regen_min_food: 0,
++                natural_regen_min_food: 20,
++                peaceful_saturation_cap: 20.0,
++            }
++            .is_valid()
++        );
++        for bad in [0, 21, -5] {
++            assert!(!max_level(bad).is_valid(), "max_level {bad}");
++        }
++        for bad in [-0.1, 20.1, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
++            assert!(
++                !FoodRules {
++                    sprint_threshold: bad,
++                    ..FoodRules::default()
++                }
++                .is_valid()
++            );
++            assert!(
++                !FoodRules {
++                    peaceful_saturation_cap: bad,
++                    ..FoodRules::default()
++                }
++                .is_valid()
++            );
++        }
++        for bad in [-1, 21] {
++            assert!(
++                !FoodRules {
++                    saturated_regen_min_food: bad,
++                    ..FoodRules::default()
++                }
++                .is_valid()
++            );
++            assert!(
++                !FoodRules {
++                    natural_regen_min_food: bad,
++                    ..FoodRules::default()
++                }
++                .is_valid()
++            );
++        }
++
++        // A lower max_level keeps the default thresholds valid: nothing is rescaled.
++        let small = max_level(6);
++        assert!(small.is_valid());
++        assert_eq!(small.sanitized(), small);
++        assert_eq!(
++            (
++                small.sprint_threshold,
++                small.saturated_regen_min_food,
++                small.natural_regen_min_food,
++            ),
++            (6.0, 20, 18)
++        );
++    }
++
++    #[test]
++    fn sanitize_clamps_finite_values_and_replaces_non_finite() {
++        let clamped = FoodRules {
++            max_level: 0,
++            sprint_threshold: 25.0,
++            saturated_regen_min_food: -2,
++            natural_regen_min_food: 30,
++            peaceful_saturation_cap: -1.0,
++        };
++        assert_eq!(
++            clamped.sanitized(),
++            FoodRules {
++                max_level: 1,
++                sprint_threshold: 20.0,
++                saturated_regen_min_food: 0,
++                natural_regen_min_food: 20,
++                peaceful_saturation_cap: 0.0,
++            }
++        );
++        let non_finite = FoodRules {
++            max_level: 99,
++            sprint_threshold: f32::INFINITY,
++            saturated_regen_min_food: 21,
++            natural_regen_min_food: -1,
++            peaceful_saturation_cap: f32::NAN,
++        };
++        let sanitized = non_finite.sanitized();
++        assert_eq!(
++            sanitized,
++            FoodRules {
++                max_level: 20,
++                sprint_threshold: 6.0,
++                saturated_regen_min_food: 20,
++                natural_regen_min_food: 0,
++                peaceful_saturation_cap: 20.0,
++            }
++        );
++        assert!(sanitized.is_valid());
++        assert_eq!(sanitized.sanitized(), sanitized);
++    }
++
++    #[test]
++    fn changing_rules_leaves_current_food_and_saturation_alone() {
++        let mut f = food(20, 18.0, FoodRules::default());
++        f.rules = max_level(6);
++        assert_eq!((f.food, f.saturation), (20, 18.0));
++        // Only the next meal applies the new ceiling.
++        f.eat_properties(0, 0.0);
++        assert_eq!((f.food, f.saturation), (6, 6.0));
++    }
++
++    #[test]
++    fn food_data_and_rules_are_copy() {
++        fn assert_copy<T: Copy>() {}
++        assert_copy::<FoodData>();
++        assert_copy::<FoodRules>();
++        let mut original = FoodData::default();
++        let snapshot = original;
++        original.eat(4, 1.0);
++        assert_eq!(snapshot.food, 20);
++        assert_eq!(snapshot.rules, FoodRules::default());
++    }
++}
+diff --git a/crates/horizon-world/src/food_storage.rs b/crates/horizon-world/src/food_storage.rs
+index 4301e65..9bf7326 100644
+--- a/crates/horizon-world/src/food_storage.rs
++++ b/crates/horizon-world/src/food_storage.rs
+@@ -1,6 +1,6 @@
+-//! FoodData fields in a vanilla player NBT compound.
++//! FoodData fields and FoodRules in a vanilla player NBT compound.
+ use {
+-    crate::food::FoodData,
++    crate::food::{FoodData, FoodRules},
+     horizon_core::nbt::{Compound, JavaString, Tag},
+ };
+ fn int(tag: Option<&Tag>, default: i32) -> i32 {
+@@ -25,23 +25,279 @@ fn float(tag: Option<&Tag>, default: f32) -> f32 {
+         _ => default,
+     }
+ }
++/// Java float tag factories normalize both signed zeros to the shared positive zero.
++fn float_tag(v: f32) -> Tag {
++    Tag::Float(if v == 0.0 { 0 } else { v.to_bits() })
++}
++impl FoodRules {
++    /// Top-level player compound key holding the rules as a compound.
++    pub const NBT_KEY: &str = "horizon:food_rules";
++    /// Schema version written into the rules compound.
++    pub const NBT_VERSION: i32 = 1;
++    /// Reads rules from a player compound.
++    ///
++    /// A missing or non-compound `horizon:food_rules` value, and each missing
++    /// or non-numeric field, falls back to its default; the result is then
++    /// passed through [`FoodRules::sanitized`], so out-of-range and non-finite
++    /// saved values never reach gameplay. `version` and unknown fields are
++    /// ignored on read, so older and newer saves both load.
++    pub fn read_nbt(tag: &Compound) -> FoodRules {
++        let mut rules = FoodRules::default();
++        let Some(Tag::Compound(data)) = tag.get(&JavaString::from(Self::NBT_KEY)) else {
++            return rules;
++        };
++        let get = |name: &str| data.get(&JavaString::from(name));
++        rules.max_level = int(get("max_level"), rules.max_level);
++        rules.sprint_threshold = float(get("sprint_threshold"), rules.sprint_threshold);
++        rules.saturated_regen_min_food = int(
++            get("saturated_regen_min_food"),
++            rules.saturated_regen_min_food,
++        );
++        rules.natural_regen_min_food =
++            int(get("natural_regen_min_food"), rules.natural_regen_min_food);
++        rules.peaceful_saturation_cap = float(
++            get("peaceful_saturation_cap"),
++            rules.peaceful_saturation_cap,
++        );
++        rules.sanitized()
++    }
++    /// Writes the rules as a compound under `horizon:food_rules`, or removes a
++    /// stale key when these are the default rules so vanilla saves stay
++    /// unchanged. The rules are written as given: sanitize or validate rules
++    /// from untrusted input before storing them.
++    pub fn write_nbt(&self, tag: &mut Compound) {
++        if *self == FoodRules::default() {
++            tag.remove(&JavaString::from(Self::NBT_KEY));
++            return;
++        }
++        let mut data = Compound::new();
++        data.insert("version".into(), Tag::Int(Self::NBT_VERSION));
++        data.insert("max_level".into(), Tag::Int(self.max_level));
++        data.insert("sprint_threshold".into(), float_tag(self.sprint_threshold));
++        data.insert(
++            "saturated_regen_min_food".into(),
++            Tag::Int(self.saturated_regen_min_food),
++        );
++        data.insert(
++            "natural_regen_min_food".into(),
++            Tag::Int(self.natural_regen_min_food),
++        );
++        data.insert(
++            "peaceful_saturation_cap".into(),
++            float_tag(self.peaceful_saturation_cap),
++        );
++        tag.insert(Self::NBT_KEY.into(), Tag::Compound(data));
++    }
++}
+ impl FoodData {
+     /// Missing or nonnumeric values reset each field to its native default.
+     /// Numeric values are converted without clamping the resulting food state.
++    /// Rules come from the top-level `horizon:food_rules` compound and are
++    /// sanitized; a missing or malformed value resets them to vanilla defaults,
++    /// so old saves load with vanilla rules.
+     pub fn read_nbt(&mut self, tag: &Compound) {
+         let get = |s: &str| tag.get(&JavaString::from(s));
+         self.food = int(get("foodLevel"), 20);
+         self.timer = int(get("foodTickTimer"), 0);
+         self.saturation = float(get("foodSaturationLevel"), 5.0);
+         self.exhaustion = float(get("foodExhaustionLevel"), 0.0);
++        self.rules = FoodRules::read_nbt(tag);
+     }
+-    /// Writes these four fields while preserving other player data. Java float
+-    /// tag factories normalize both signed zeros to the shared positive zero.
++    /// Writes these four fields and the rules while preserving other player
++    /// data. Java float tag factories normalize both signed zeros to the shared
++    /// positive zero. Default rules write no rules key and remove a stale one.
+     pub fn write_nbt(&self, tag: &mut Compound) {
+-        let float = |v: f32| Tag::Float(if v == 0.0 { 0 } else { v.to_bits() });
+         tag.insert("foodLevel".into(), Tag::Int(self.food));
+         tag.insert("foodTickTimer".into(), Tag::Int(self.timer));
+-        tag.insert("foodSaturationLevel".into(), float(self.saturation));
+-        tag.insert("foodExhaustionLevel".into(), float(self.exhaustion));
++        tag.insert("foodSaturationLevel".into(), float_tag(self.saturation));
++        tag.insert("foodExhaustionLevel".into(), float_tag(self.exhaustion));
++        self.rules.write_nbt(tag);
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn key(name: &str) -> JavaString {
++        JavaString::from(name)
++    }
++    fn non_default_rules() -> FoodRules {
++        FoodRules {
++            max_level: 6,
++            sprint_threshold: 5.0,
++            saturated_regen_min_food: 6,
++            natural_regen_min_food: 5,
++            peaceful_saturation_cap: 7.5,
++        }
++    }
++
++    #[test]
++    fn non_default_rules_round_trip_through_the_player_compound() {
++        let rules = non_default_rules();
++        let food = FoodData {
++            food: 7,
++            saturation: 3.5,
++            exhaustion: 1.25,
++            timer: 4,
++            rules,
++        };
++        let mut tag = Compound::new();
++        tag.insert("unrelated".into(), Tag::String("keep".into()));
++        food.write_nbt(&mut tag);
++
++        let Tag::Compound(saved) = tag.get(&key(FoodRules::NBT_KEY)).unwrap() else {
++            panic!("rules are saved as a compound");
++        };
++        assert_eq!(saved.get(&key("version")), Some(&Tag::Int(1)));
++        assert_eq!(saved.get(&key("max_level")), Some(&Tag::Int(6)));
++        assert_eq!(
++            saved.get(&key("sprint_threshold")),
++            Some(&Tag::Float(5.0f32.to_bits()))
++        );
++        assert_eq!(
++            saved.get(&key("saturated_regen_min_food")),
++            Some(&Tag::Int(6))
++        );
++        assert_eq!(
++            saved.get(&key("natural_regen_min_food")),
++            Some(&Tag::Int(5))
++        );
++        assert_eq!(
++            saved.get(&key("peaceful_saturation_cap")),
++            Some(&Tag::Float(7.5f32.to_bits()))
++        );
++
++        // Unknown fields inside the rules compound and at the top level are ignored.
++        if let Some(Tag::Compound(saved)) = tag.get_mut(&key(FoodRules::NBT_KEY)) {
++            saved.insert("future_field".into(), Tag::String("ignored".into()));
++        }
++        tag.insert("another:mod".into(), Tag::Int(9));
++
++        let mut loaded = FoodData::default();
++        loaded.read_nbt(&tag);
++        assert_eq!(
++            (
++                loaded.food,
++                loaded.saturation,
++                loaded.exhaustion,
++                loaded.timer
++            ),
++            (7, 3.5, 1.25, 4)
++        );
++        assert_eq!(loaded.rules, rules);
++        assert_eq!(
++            tag.get(&key("unrelated")),
++            Some(&Tag::String("keep".into()))
++        );
++    }
++
++    #[test]
++    fn absent_or_malformed_rules_fall_back_to_vanilla_defaults() {
++        // Default rules write no key; old saves have none either.
++        let mut tag = Compound::new();
++        FoodData::default().write_nbt(&mut tag);
++        assert_eq!(tag.len(), 4);
++        assert!(tag.get(&key(FoodRules::NBT_KEY)).is_none());
++        let mut loaded = FoodData {
++            rules: non_default_rules(),
++            ..FoodData::default()
++        };
++        loaded.read_nbt(&tag);
++        assert_eq!(loaded.rules, FoodRules::default());
++        assert_eq!(FoodRules::read_nbt(&Compound::new()), FoodRules::default());
++
++        // A non-compound value is ignored as a whole.
++        for bad in [
++            Tag::Int(5),
++            Tag::String("rules".into()),
++            Tag::List(vec![Tag::Int(1)]),
++        ] {
++            let mut tag = Compound::new();
++            tag.insert(FoodRules::NBT_KEY.into(), bad);
++            assert_eq!(FoodRules::read_nbt(&tag), FoodRules::default());
++        }
++
++        // Wrong types fall back per field; numeric tags convert like the vanilla fields.
++        let mut data = Compound::new();
++        data.insert("max_level".into(), Tag::String("six".into()));
++        data.insert("sprint_threshold".into(), Tag::Int(5));
++        data.insert("saturated_regen_min_food".into(), Tag::Byte(6));
++        data.insert("natural_regen_min_food".into(), Tag::Short(5));
++        data.insert(
++            "peaceful_saturation_cap".into(),
++            Tag::Double(7.5f64.to_bits()),
++        );
++        let mut tag = Compound::new();
++        tag.insert(FoodRules::NBT_KEY.into(), Tag::Compound(data));
++        assert_eq!(
++            FoodRules::read_nbt(&tag),
++            FoodRules {
++                max_level: 20,
++                sprint_threshold: 5.0,
++                saturated_regen_min_food: 6,
++                natural_regen_min_food: 5,
++                peaceful_saturation_cap: 7.5,
++            }
++        );
++    }
++
++    #[test]
++    fn invalid_saved_rules_are_sanitized_when_read() {
++        let mut data = Compound::new();
++        data.insert("version".into(), Tag::Int(1));
++        data.insert("max_level".into(), Tag::Int(-3));
++        data.insert(
++            "sprint_threshold".into(),
++            Tag::Float(f32::INFINITY.to_bits()),
++        );
++        data.insert("saturated_regen_min_food".into(), Tag::Int(99));
++        data.insert("natural_regen_min_food".into(), Tag::Int(-4));
++        data.insert(
++            "peaceful_saturation_cap".into(),
++            Tag::Float(f32::NAN.to_bits()),
++        );
++        let mut tag = Compound::new();
++        tag.insert(FoodRules::NBT_KEY.into(), Tag::Compound(data));
++        let rules = FoodRules::read_nbt(&tag);
++        assert_eq!(
++            rules,
++            FoodRules {
++                max_level: 1,
++                sprint_threshold: 6.0,
++                saturated_regen_min_food: 20,
++                natural_regen_min_food: 0,
++                peaceful_saturation_cap: 20.0,
++            }
++        );
++        assert!(rules.is_valid());
++    }
++
++    #[test]
++    fn default_rules_remove_a_stale_key_and_leave_the_vanilla_fields() {
++        // A compound written with custom rules, then rewritten with defaults.
++        let mut tag = Compound::new();
++        tag.insert("unrelated".into(), Tag::Int(42));
++        non_default_rules().write_nbt(&mut tag);
++        assert!(tag.get(&key(FoodRules::NBT_KEY)).is_some());
++        FoodRules::default().write_nbt(&mut tag);
++        assert!(tag.get(&key(FoodRules::NBT_KEY)).is_none());
++        assert_eq!(tag.get(&key("unrelated")), Some(&Tag::Int(42)));
++
++        // FoodData::write_nbt keeps other player data and writes no rules key for defaults.
++        let mut saved = Compound::new();
++        saved.insert("unrelated".into(), Tag::Int(42));
++        saved.insert(FoodRules::NBT_KEY.into(), Tag::String("stale".into()));
++        FoodData::default().write_nbt(&mut saved);
++        assert_eq!(saved.len(), 5);
++        assert!(saved.get(&key(FoodRules::NBT_KEY)).is_none());
++        assert_eq!(saved.get(&key("unrelated")), Some(&Tag::Int(42)));
++        assert_eq!(saved.get(&key("foodLevel")), Some(&Tag::Int(20)));
++        assert_eq!(
++            saved.get(&key("foodSaturationLevel")),
++            Some(&Tag::Float(5.0f32.to_bits()))
++        );
++        assert_eq!(saved.get(&key("foodExhaustionLevel")), Some(&Tag::Float(0)));
++        assert_eq!(saved.get(&key("foodTickTimer")), Some(&Tag::Int(0)));
+     }
+ }
+diff --git a/tools/ci/ignored-tests/daily-horizon-client-food-rules.txt b/tools/ci/ignored-tests/daily-horizon-client-food-rules.txt
+new file mode 100644
+index 0000000..e5e61a7
+--- /dev/null
++++ b/tools/ci/ignored-tests/daily-horizon-client-food-rules.txt
+@@ -0,0 +1,15 @@
++horizon-client game::consume::food_rules_tests::eating_stops_at_the_players_max_level lib daily resources
++horizon-client game::enchant_effects::tests::lunge_requires_enough_food_to_sprint lib daily resources
++horizon-client game::item_use::interact_vibration_tests::food_decisions_follow_the_players_max_level lib daily resources
++horizon-client game::native_guest_turn_tests::a_guest_turn_uses_and_writes_back_its_food_rules_and_the_hook_clamps_to_them lib daily resources
++horizon-client game::native_guest_turn_tests::a_respawn_fills_food_for_the_guests_rules_and_resends_them lib daily resources
++horizon-client game::native_player_food::tests::a_client_reads_only_the_local_players_synced_rules lib daily resources
++horizon-client game::native_player_food::tests::feeding_stops_at_the_players_max_level lib daily resources
++horizon-client game::native_player_food::tests::food_predicates_follow_the_players_rules lib daily resources
++horizon-client game::native_player_food::tests::food_rules_default_to_vanilla_and_set_unclamped lib daily resources
++horizon-client game::native_player_food::tests::guest_food_rules_drive_their_turn_feed_and_predicates lib daily resources
++horizon-client game::native_player_food::tests::invalid_food_rules_are_refused_without_change lib daily resources
++horizon-client game::native_player_food::tests::setting_rules_fires_no_food_hook lib daily resources
++horizon-client game::potions::tests::saturation_effect_eats_up_to_the_players_max_level lib daily resources
++horizon-client game::remote::tests::food_rules_follow_the_channel_and_survive_set_health lib daily resources
++horizon-client-lib hunger::tests::peaceful_regeneration_follows_the_rules_cap_and_max_level lib daily resources

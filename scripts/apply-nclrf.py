@@ -263,3 +263,9 @@ apply(root / "patches/0070-nclr-silence-extra-buttons.patch")
 # Keypad opacity is per key; the old global keymap opacity is gone. The
 # launcher stores each button's value in keyOpacities.
 apply(root / "patches/0071-nclr-keypad-key-opacity.patch")
+
+# Per-player food rules (issue #49): FoodData follows each player's rules, the
+# host API exposes them, and an optional engine channel carries them to clients.
+# The two host calls append after the frozen imports and the contract is refrozen.
+apply(root / "patches/0072-nclr-food-rules.patch")
+subprocess.run([sys.executable, str(root / "scripts/check-media-abi.py"), str(h)], check=True)
