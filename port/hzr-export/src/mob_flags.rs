@@ -55,8 +55,7 @@ use std::path::Path;
 use crate::classfile;
 use classfile::{ClassFile, Constant};
 
-#[path = "shape_final.rs"]
-mod shape_final;
+use hzr_export_shapes::shape_final;
 
 use shape_final::block as blockmod;
 use shape_final::geometry;
@@ -94,7 +93,7 @@ pub fn flags(jar_path: &Path) -> Result<(Vec<i32>, Coverage), String> {
     if registry.len() != table.blocks.len() {
         return Err("block registry and state table disagree".to_string());
     }
-    let evaluated = shape_final::evaluate(jar_path)?;
+    let evaluated = shape_final::shared_evaluation(jar_path)?;
     if evaluated.collision.len() != table.state_count() {
         return Err("evaluated collision shapes and states disagree".to_string());
     }

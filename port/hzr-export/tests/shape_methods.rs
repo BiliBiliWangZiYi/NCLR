@@ -25,8 +25,7 @@
 //! a block instance's `type` (`SkullBlock`) are reported as gaps, never as
 //! shapes: the query returns `None` plus the warning that caused it.
 
-#[path = "../src/block.rs"]
-mod block;
+use hzr_export_shapes::block;
 
 #[path = "../src/geometry.rs"]
 mod geometry;
@@ -34,8 +33,7 @@ mod geometry;
 #[path = "../src/shape_methods.rs"]
 mod shape_methods;
 
-#[path = "../src/states.rs"]
-mod states;
+use hzr_export_shapes::states;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;

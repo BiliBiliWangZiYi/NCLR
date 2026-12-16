@@ -19,3 +19,13 @@ pub fn run(args: &[String]) -> Result<(), String> {
         }
     }
 }
+
+pub fn write_pair(
+    jar: &std::path::Path,
+    types: &std::path::Path,
+    attributes: &std::path::Path,
+) -> Result<(), String> {
+    let (entities, attrs) = entity::generate(jar)?;
+    entity::write_pretty(&entities, types)?;
+    entity::write_pretty(&attrs, attributes)
+}

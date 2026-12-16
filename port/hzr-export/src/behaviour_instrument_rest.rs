@@ -23,8 +23,6 @@
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
-use std::fs;
-use std::io::Read;
 use std::path::Path;
 use std::rc::Rc;
 
@@ -32,9 +30,7 @@ use std::rc::Rc;
 #[allow(unused)]
 mod behaviour_instrument_zip;
 
-#[path = "block.rs"]
-#[allow(unused)]
-mod block;
+use hzr_export_shapes::block;
 
 #[path = "../../hzr-bytecode/src/classfile.rs"]
 mod classfile;
@@ -450,30 +446,13 @@ fn span_calls_fresh_properties_helper(
 }
 
 struct Jar {
-    classes: BTreeMap<String, Vec<u8>>,
+    classes: hzr_export_shapes::ClassFiles,
     parsed: RefCell<BTreeMap<String, Option<Rc<ClassFile>>>>,
 }
 
 impl Jar {
     fn open(path: &Path) -> Result<Jar, String> {
-        let file = fs::File::open(path).map_err(|error| format!("{}: {error}", path.display()))?;
-        let mut archive =
-            zip::ZipArchive::new(file).map_err(|error| format!("{}: {error}", path.display()))?;
-        let mut classes = BTreeMap::new();
-        for index in 0..archive.len() {
-            let mut entry = archive.by_index(index).map_err(|error| error.to_string())?;
-            if entry.is_dir() {
-                continue;
-            }
-            let name = entry.name().map_err(|error| error.to_string())?.to_string();
-            if let Some(stem) = name.strip_suffix(".class") {
-                let mut data = Vec::new();
-                entry
-                    .read_to_end(&mut data)
-                    .map_err(|error| format!("{name}: {error}"))?;
-                classes.insert(stem.to_string(), data);
-            }
-        }
+        let classes = hzr_export_shapes::ClassFiles::open(path)?;
         Ok(Jar {
             classes,
             parsed: RefCell::new(BTreeMap::new()),

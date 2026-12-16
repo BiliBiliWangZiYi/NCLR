@@ -10,14 +10,12 @@
 //! bounds and the `canonical`/`cube`/`cube_axes` class flags. The support table
 //! is checked the same way when the prepared copy is present.
 
-#[path = "../src/block.rs"]
-mod block;
+use hzr_export_shapes::block;
 #[path = "../src/geometry.rs"]
 mod geometry;
 #[path = "../src/shape_gate.rs"]
 mod shape_gate;
-#[path = "../src/states.rs"]
-mod states;
+use hzr_export_shapes::states;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;

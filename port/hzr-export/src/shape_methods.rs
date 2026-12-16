@@ -109,8 +109,6 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Debug;
-use std::fs;
-use std::io::Read;
 use std::path::Path;
 use std::rc::Rc;
 
@@ -326,30 +324,12 @@ pub trait ClassSource {
 
 /// All class files of a jar, read once (`client.jar` is the player's own file).
 pub struct JarSource {
-    files: BTreeMap<String, Vec<u8>>,
+    files: hzr_export_shapes::ClassFiles,
 }
 
 impl JarSource {
     pub fn open(path: &Path) -> Result<JarSource, String> {
-        let file = fs::File::open(path).map_err(|error| format!("{}: {error}", path.display()))?;
-        let mut archive =
-            zip::ZipArchive::new(file).map_err(|error| format!("{}: {error}", path.display()))?;
-        let mut files = BTreeMap::new();
-        for index in 0..archive.len() {
-            let mut entry = archive.by_index(index).map_err(|error| error.to_string())?;
-            if entry.is_dir() {
-                continue;
-            }
-            let name = entry.name().map_err(|error| error.to_string())?.to_string();
-            let Some(internal) = name.strip_suffix(".class") else {
-                continue;
-            };
-            let mut data = Vec::new();
-            entry
-                .read_to_end(&mut data)
-                .map_err(|error| format!("{name}: {error}"))?;
-            files.insert(internal.to_string(), data);
-        }
+        let files = hzr_export_shapes::ClassFiles::open(path)?;
         Ok(JarSource { files })
     }
 

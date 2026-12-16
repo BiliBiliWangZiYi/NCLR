@@ -42,8 +42,7 @@ use std::path::Path;
 #[path = "structure.rs"]
 mod structure;
 
-#[path = "shape_final.rs"]
-mod shape_final;
+use hzr_export_shapes::shape_final;
 
 /// The file `ship.hzr3` carries, below the bundle root.
 pub const TABLE: &str = "worldgen/blocks/structure-blocks.json";
@@ -76,7 +75,7 @@ pub const OMITTED_BLOCK_ENTITIES: [&str; 1] = ["minecraft:vault"];
 /// Builds the whole table from the player's jar.
 pub fn table(jar_path: &Path) -> Result<Merged, String> {
     let mut table = structure::table(jar_path)?;
-    let evaluated = shape_final::evaluate(jar_path)?;
+    let evaluated = shape_final::shared_evaluation(jar_path)?;
     if evaluated.full_block.len() != table.states {
         return Err(format!(
             "shape_final has {} full_block entries, the state table {}",

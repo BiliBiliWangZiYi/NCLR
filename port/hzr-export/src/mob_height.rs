@@ -57,8 +57,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-#[path = "shape_final.rs"]
-mod shape_final;
+use hzr_export_shapes::shape_final;
 
 pub use shape_final::geometry::Shape;
 use shape_final::block as blockmod;
@@ -431,7 +430,7 @@ fn state_values(block: &statemod::BlockStates, offset: usize) -> BTreeMap<String
 /// The `mob-data.json#states` height column, plus the blocks that could not be
 /// answered (`collision` missing and not a known dynamic class).
 pub fn heights(jar_path: &Path) -> Result<(Vec<f64>, Vec<String>), String> {
-    let evaluated = shape_final::evaluate(jar_path)?;
+    let evaluated = shape_final::shared_evaluation(jar_path)?;
     let registry = blockmod::registry(jar_path)?;
     let table = statemod::state_table(jar_path)?;
     let mut heights = Vec::with_capacity(table.state_count());

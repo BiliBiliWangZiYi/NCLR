@@ -9,6 +9,7 @@ description = "Device-side Rust export of Horizon's derived tables"
 default-run = "hzr-export"
 
 [dependencies]
+hzr-export-shapes = { path = "../hzr-export-shapes" }
 serde_json = "1"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 

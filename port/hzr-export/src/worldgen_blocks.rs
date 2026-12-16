@@ -32,16 +32,13 @@
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::Read;
 use std::path::Path;
 
 #[path = "../../hzr-bytecode/src/classfile.rs"]
 #[allow(dead_code)]
 mod classfile;
 
-#[path = "block.rs"]
-#[allow(dead_code)]
-mod block;
+use hzr_export_shapes::block;
 
 use classfile::ClassFile;
 
@@ -188,37 +185,20 @@ const MAY_PLACE_ON: &str = "(Lnet/minecraft/world/level/block/state/BlockState;L
 
 /// The jar's class files, parsed on demand.
 struct Classes {
-    files: BTreeMap<String, Vec<u8>>,
+    files: hzr_export_shapes::ClassFiles,
     by_short: BTreeMap<String, String>,
 }
 
 impl Classes {
     fn open(path: &Path) -> Result<Classes, String> {
-        let file = fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let mut archive =
-            zip::ZipArchive::new(file).map_err(|e| format!("{}: {e}", path.display()))?;
-        let mut files = BTreeMap::new();
-        let mut by_short = BTreeMap::new();
-        for index in 0..archive.len() {
-            let mut entry = archive.by_index(index).map_err(|e| e.to_string())?;
-            if entry.is_dir() {
-                continue;
-            }
-            let name = entry.name().map_err(|e| e.to_string())?.to_string();
-            let Some(internal) = name.strip_suffix(".class") else {
-                continue;
-            };
-            let mut data = Vec::new();
-            entry.read_to_end(&mut data).map_err(|e| e.to_string())?;
-            by_short.insert(short(internal).to_string(), internal.to_string());
-            files.insert(internal.to_string(), data);
-        }
+        let files = hzr_export_shapes::ClassFiles::open(path)?;
+        let by_short = files.by_short(short);
         Ok(Classes { files, by_short })
     }
 
     fn class(&self, name: &str) -> Option<ClassFile> {
         let internal = if name.contains('/') {
-            self.files.get_key_value(name)?.0.clone()
+            self.files.contains_key(name).then(|| name.to_owned())?
         } else {
             self.by_short.get(name)?.clone()
         };
@@ -452,7 +432,7 @@ pub fn tables(jar_path: &Path) -> Result<Tables, String> {
     let odds = ignition_odds(&classes, &registry)?;
     let mut out = Tables::default();
     let mut classified = Vec::with_capacity(registry.len());
-    for row in &registry {
+    for row in registry.iter() {
         let chain = classes.chain(row);
         let is = |class: &str| chain.iter().any(|candidate| candidate == class);
         if is("DoublePlantBlock") {

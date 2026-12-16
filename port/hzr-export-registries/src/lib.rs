@@ -12,7 +12,7 @@ mod registries;
 pub fn run(args: &[String]) -> Result<(), String> {
     match args {
         [cmd, jar, out] if cmd == "registries" => {
-            items_full::write(Path::new(jar), Path::new(out)).map(|_| ())
+            items_full::write_shared(Path::new(jar), Path::new(out))
         }
         [cmd, jar, out] if cmd == "command-registries" => {
             registries::write(Path::new(jar), Path::new(out)).map(|_| ())

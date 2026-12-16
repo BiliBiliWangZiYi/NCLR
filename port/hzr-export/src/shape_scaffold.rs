@@ -49,8 +49,7 @@
 
 use std::path::Path;
 
-#[path = "shape_final.rs"]
-pub mod final_shapes;
+pub use hzr_export_shapes::shape_final as final_shapes;
 
 #[path = "voxelshape.rs"]
 mod voxelshape;
@@ -365,8 +364,7 @@ fn to_geometry(shape: &EncodedShape) -> final_shapes::geometry::Shape {
     }
 }
 
-/// Evaluate, refine and write the final shape bundle using this module's own
-/// `final_shapes` copy, so callers do not need to bridge the two module types.
+/// Evaluate, refine and write a standalone shape bundle.
 pub fn write(jar_path: &Path, out: &Path) -> Result<(), String> {
     let mut evaluated = final_shapes::evaluate(jar_path)?;
     refine(jar_path, &mut evaluated)?;

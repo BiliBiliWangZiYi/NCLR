@@ -48,22 +48,18 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashSet};
 use std::fs;
-use std::io::Read;
 use std::path::Path;
 use std::rc::Rc;
 
 use serde_json::{Map, Number, Value};
 
-#[path = "block.rs"]
-mod block;
+use hzr_export_shapes::block;
 
 #[path = "behaviour_header.rs"]
 #[allow(unused)]
 mod header;
 
-#[path = "states.rs"]
-#[allow(unused)]
-mod states;
+use hzr_export_shapes::states;
 
 #[path = "../../hzr-bytecode/src/classfile.rs"]
 mod classfile;
@@ -107,28 +103,13 @@ fn note_gap(gaps: &mut BTreeMap<String, usize>, key: String) {
 // ---------------------------------------------------------------------------
 
 pub struct Jar {
-    files: BTreeMap<String, Vec<u8>>,
+    files: std::sync::Arc<hzr_export_shapes::JarFiles>,
     classes: RefCell<BTreeMap<String, Option<Rc<ClassFile>>>>,
 }
 
 impl Jar {
     pub fn open(path: &Path) -> Result<Jar, String> {
-        let file = fs::File::open(path).map_err(|error| format!("{}: {error}", path.display()))?;
-        let mut archive =
-            zip::ZipArchive::new(file).map_err(|error| format!("{}: {error}", path.display()))?;
-        let mut files = BTreeMap::new();
-        for index in 0..archive.len() {
-            let mut entry = archive.by_index(index).map_err(|error| error.to_string())?;
-            if entry.is_dir() {
-                continue;
-            }
-            let name = entry.name().map_err(|error| error.to_string())?.to_string();
-            let mut data = Vec::new();
-            entry
-                .read_to_end(&mut data)
-                .map_err(|error| format!("{name}: {error}"))?;
-            files.insert(name, data);
-        }
+        let files = hzr_export_shapes::JarFiles::open(path)?;
         Ok(Jar {
             files,
             classes: RefCell::new(BTreeMap::new()),
@@ -747,7 +728,7 @@ const MAX_STEPS: u64 = 400_000_000;
 
 struct Vm {
     jar: Jar,
-    registry: Vec<block::Block>,
+    registry: std::sync::Arc<Vec<block::Block>>,
     internal_classes: Vec<Option<String>>,
     next_block: usize,
     pending_block: Option<usize>,
@@ -765,7 +746,7 @@ struct Vm {
 }
 
 impl Vm {
-    fn new(jar: Jar, registry: Vec<block::Block>, state_ids: StateIds) -> Vm {
+    fn new(jar: Jar, registry: std::sync::Arc<Vec<block::Block>>, state_ids: StateIds) -> Vm {
         let internal_classes = registry
             .iter()
             .map(|row| jar.resolve_block(&row.class))

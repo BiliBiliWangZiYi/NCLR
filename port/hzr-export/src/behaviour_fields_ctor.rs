@@ -26,8 +26,6 @@
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
-use std::fs;
-use std::io::Read;
 use std::path::Path;
 use std::rc::Rc;
 
@@ -37,13 +35,8 @@ use serde_json::Value;
 #[allow(unused, clippy::all)]
 pub mod behaviour_fields_identity;
 
-#[path = "behaviour_fields_full.rs"]
-#[allow(unused, clippy::all)]
-mod behaviour_fields_full;
 
-#[path = "block.rs"]
-#[allow(unused)]
-mod block;
+use hzr_export_shapes::block;
 
 #[path = "../../hzr-bytecode/src/classfile.rs"]
 mod classfile;
@@ -64,8 +57,13 @@ pub struct Coverage {
 
 /// All block `fields` maps, normalized/derived where possible.
 pub fn normalized_fields(jar_path: &Path) -> Result<(BTreeMap<String, Value>, Coverage), String> {
-    let (mut out, identity_coverage) = behaviour_fields_identity::normalized_fields(jar_path)?;
-    let (_, all, _) = behaviour_fields_full::block_fields_report(jar_path)?;
+    normalized_with_report(jar_path).map(|(out, coverage, _)| (out, coverage))
+}
+
+pub(super) fn normalized_with_report(
+    jar_path: &Path,
+) -> Result<(BTreeMap<String, Value>, Coverage, BTreeMap<String, Value>), String> {
+    let (mut out, identity_coverage, all) = behaviour_fields_identity::normalized_with_report(jar_path)?;
     let registry = block::registry(jar_path)?;
     let jar = Jar::open(jar_path)?;
     let parsed = jar
@@ -84,7 +82,7 @@ pub fn normalized_fields(jar_path: &Path) -> Result<(BTreeMap<String, Value>, Co
     };
     // For every registry block still missing (identity-resolved blocks are
     // already in `out`), compute the declared-minus-rendered field set locally.
-    for row in &registry {
+    for row in registry.iter() {
         if out.contains_key(&row.id) {
             continue;
         }
@@ -133,7 +131,7 @@ pub fn normalized_fields(jar_path: &Path) -> Result<(BTreeMap<String, Value>, Co
                 .insert(row.id.clone(), unresolved);
         }
     }
-    Ok((out, coverage))
+    Ok((out, coverage, all))
 }
 
 /// Declared non-static fields of the block class chain, subclass first.
@@ -575,30 +573,13 @@ fn indy_target(class: &ClassFile, index: usize) -> Option<(String, String, Strin
 }
 
 struct Jar {
-    files: BTreeMap<String, Vec<u8>>,
+    files: hzr_export_shapes::ClassFiles,
     parsed: RefCell<BTreeMap<String, Option<Rc<ClassFile>>>>,
 }
 
 impl Jar {
     fn open(path: &Path) -> Result<Jar, String> {
-        let file = fs::File::open(path).map_err(|error| format!("{}: {error}", path.display()))?;
-        let mut archive =
-            zip::ZipArchive::new(file).map_err(|error| format!("{}: {error}", path.display()))?;
-        let mut files = BTreeMap::new();
-        for index in 0..archive.len() {
-            let mut entry = archive.by_index(index).map_err(|error| error.to_string())?;
-            if entry.is_dir() {
-                continue;
-            }
-            let name = entry.name().map_err(|error| error.to_string())?.to_string();
-            if let Some(stem) = name.strip_suffix(".class") {
-                let mut data = Vec::new();
-                entry
-                    .read_to_end(&mut data)
-                    .map_err(|error| format!("{name}: {error}"))?;
-                files.insert(stem.to_string(), data);
-            }
-        }
+        let files = hzr_export_shapes::ClassFiles::open(path)?;
         Ok(Jar {
             files,
             parsed: RefCell::new(BTreeMap::new()),

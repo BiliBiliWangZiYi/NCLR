@@ -79,11 +79,9 @@ mod shape_families;
 #[path = "geometry.rs"]
 pub mod geometry;
 
-#[path = "states.rs"]
-pub mod states;
+pub use hzr_export_shapes::states;
 
-#[path = "block.rs"]
-pub mod block;
+pub use hzr_export_shapes::block;
 
 use shape_families::VoxelShape;
 

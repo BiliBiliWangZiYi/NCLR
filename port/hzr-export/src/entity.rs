@@ -1710,7 +1710,7 @@ pub fn write_attributes(jar_path: impl AsRef<Path>, out: impl AsRef<Path>) -> Re
     write_pretty(&value, out)
 }
 
-fn write_pretty(value: &Value, out: impl AsRef<Path>) -> Result<(), String> {
+pub(crate) fn write_pretty(value: &Value, out: impl AsRef<Path>) -> Result<(), String> {
     let out = out.as_ref();
     let text = serde_json::to_string_pretty(value).map_err(|e| e.to_string())?;
     if let Some(parent) = out.parent() {

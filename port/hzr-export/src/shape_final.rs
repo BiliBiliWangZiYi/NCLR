@@ -114,11 +114,9 @@ use serde_json::{Map, Value};
 #[path = "../../hzr-bytecode/src/classfile.rs"]
 mod classfile;
 
-#[path = "block.rs"]
-pub mod block;
+pub use hzr_export_shapes::block;
 
-#[path = "states.rs"]
-pub mod states;
+pub use hzr_export_shapes::states;
 
 #[path = "geometry.rs"]
 pub mod geometry;
@@ -1232,6 +1230,10 @@ pub struct Evaluated {
 }
 
 /// Evaluate the three tables and `full_block` from the jar.
+pub fn shared_evaluation(jar_path: &Path) -> Result<std::sync::Arc<Evaluated>, String> {
+    hzr_export_shapes::session::cached(jar_path, |s| &s.evaluate, || evaluate(jar_path))
+}
+
 pub fn evaluate(jar_path: &Path) -> Result<Evaluated, String> {
     let registry = block::registry(jar_path)?;
     let state_table = states::state_table(jar_path)?;

@@ -25,7 +25,6 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
-use std::io::Read;
 use std::path::Path;
 use std::rc::Rc;
 
@@ -37,21 +36,15 @@ use crate::classfile;
 #[allow(dead_code)]
 mod exact;
 
-#[path = "block.rs"]
-#[allow(dead_code)]
-mod block;
+use hzr_export_shapes::block;
 
-#[path = "states.rs"]
-#[allow(dead_code)]
-mod states;
+use hzr_export_shapes::states;
 
 #[path = "geometry.rs"]
 #[allow(dead_code)]
 mod geometry;
 
-#[path = "shape_final.rs"]
-#[allow(dead_code)]
-mod shape_final;
+use hzr_export_shapes::shape_final;
 
 #[path = "shape_offset.rs"]
 #[allow(dead_code)]
@@ -125,31 +118,14 @@ mod gameplay_facts;
 // ---------------------------------------------------------------------------
 
 struct Jar {
-    files: BTreeMap<String, Vec<u8>>,
+    files: hzr_export_shapes::ClassFiles,
     by_short: BTreeMap<String, String>,
 }
 
 impl Jar {
     fn open(path: &Path) -> Result<Jar, String> {
-        let file = fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let mut archive =
-            zip::ZipArchive::new(file).map_err(|e| format!("{}: {e}", path.display()))?;
-        let mut files = BTreeMap::new();
-        let mut by_short = BTreeMap::new();
-        for index in 0..archive.len() {
-            let mut entry = archive.by_index(index).map_err(|e| e.to_string())?;
-            if entry.is_dir() {
-                continue;
-            }
-            let name = entry.name().map_err(|e| e.to_string())?.to_string();
-            let Some(internal) = name.strip_suffix(".class") else {
-                continue;
-            };
-            let mut data = Vec::new();
-            entry.read_to_end(&mut data).map_err(|e| format!("{name}: {e}"))?;
-            by_short.insert(short(internal).to_string(), internal.to_string());
-            files.insert(internal.to_string(), data);
-        }
+        let files = hzr_export_shapes::ClassFiles::open(path)?;
+        let by_short = files.by_short(short);
         Ok(Jar { files, by_short })
     }
 
@@ -1524,7 +1500,7 @@ pub fn document(jar_path: &Path) -> Result<Value, String> {
     let registry = block::registry(jar_path)?;
     let state_table = states::state_table(jar_path)?;
     let exact = exact::rows(jar_path)?;
-    let shapes = shape_final::evaluate(jar_path)?;
+    let shapes = shape_final::shared_evaluation(jar_path)?;
     let offset_vm = shape_offset::OffsetVm::new(jar_path, Dummy).ok();
     if registry.len() != state_table.blocks.len() || exact.blocks.len() != registry.len() {
         return Err("the block registry and the state table disagree".to_string());

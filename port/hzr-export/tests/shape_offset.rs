@@ -27,8 +27,7 @@
 //! support 35,200/35,524 (25,576 exact). `ScaffoldingBlock` is still a gap, but
 //! its cause is `CollisionContext.isAbove`/state logic, not `offsetType`, so it
 //! is deliberately not in the offset target list.
-#[path = "../src/block.rs"]
-mod block;
+use hzr_export_shapes::block;
 
 #[path = "../src/geometry.rs"]
 mod geometry;
@@ -36,8 +35,7 @@ mod geometry;
 #[path = "../src/shape_offset.rs"]
 mod shape_offset;
 
-#[path = "../src/states.rs"]
-mod states;
+use hzr_export_shapes::states;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;

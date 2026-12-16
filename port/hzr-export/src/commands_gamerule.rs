@@ -26,9 +26,7 @@
 //! `brigadier:integer` carries `min`/`max` (omitted when the argument type's
 //! defaults are used).
 
-use std::collections::BTreeMap;
 use std::fs;
-use std::io::Read;
 use std::path::Path;
 
 use serde_json::{Map as JsonMap, Value as Json};
@@ -80,30 +78,12 @@ impl Rule {
 
 /// The player's `client.jar`, just enough of it to read `GameRules.class`.
 struct Jar {
-    classes: BTreeMap<String, Vec<u8>>,
+    classes: std::sync::Arc<hzr_export_shapes::JarFiles>,
 }
 
 impl Jar {
     fn open(path: &Path) -> Result<Self, String> {
-        let file = fs::File::open(path).map_err(|error| format!("{}: {error}", path.display()))?;
-        let mut zip = zip::ZipArchive::new(file)
-            .map_err(|error| format!("{}: {error}", path.display()))?;
-        let mut classes = BTreeMap::new();
-        for index in 0..zip.len() {
-            let mut entry = zip.by_index(index).map_err(|error| error.to_string())?;
-            if entry.is_dir() {
-                continue;
-            }
-            let name = entry.name().map_err(|error| error.to_string())?.to_string();
-            if !name.ends_with(".class") {
-                continue;
-            }
-            let mut data = Vec::new();
-            entry
-                .read_to_end(&mut data)
-                .map_err(|error| format!("{name}: {error}"))?;
-            classes.insert(name, data);
-        }
+        let classes = hzr_export_shapes::JarFiles::open(path)?;
         Ok(Jar { classes })
     }
 

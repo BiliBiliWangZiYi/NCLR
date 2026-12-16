@@ -41,14 +41,12 @@ mod classfile;
 
 use classfile::ClassFile;
 
-#[path = "shape_final.rs"]
-mod shape_final;
+use hzr_export_shapes::shape_final;
 
 #[path = "voxelshape.rs"]
 mod voxelshape;
 
-#[path = "shape.rs"]
-mod shape_props;
+use hzr_export_shapes::shape as shape_props;
 
 #[path = "shape_flags.rs"]
 mod shape_flags;
@@ -1379,7 +1377,7 @@ pub fn debug_overrides(jar_path: &Path, id: &str) -> Result<String, String> {
 }
 /// Debug helper: the support shape's coordinates/occupancy for one block.
 pub fn debug_shape(jar_path: &Path, block_id: &str) -> Result<String, String> {
-    let evaluated = shape_final::evaluate(jar_path)?;
+    let evaluated = shape_final::shared_evaluation(jar_path)?;
     let table = statemod::state_table(jar_path)?;
     let registry = blockmod::registry(jar_path)?;
     let mut index = None;
@@ -1421,7 +1419,7 @@ pub fn debug_shape(jar_path: &Path, block_id: &str) -> Result<String, String> {
     ))
 }
 pub fn mob_states(jar_path: &Path) -> Result<MobStates, String> {
-    let evaluated = shape_final::evaluate(jar_path)?;
+    let evaluated = shape_final::shared_evaluation(jar_path)?;
     let registry = blockmod::registry(jar_path)?;
     let table = statemod::state_table(jar_path)?;
     let properties = shape_props::tables(jar_path)?;
@@ -1884,7 +1882,7 @@ pub fn behaviour_states(jar_path: &Path) -> Result<BehaviourStates, String> {
         };
     }
     step!("evaluate");
-    let evaluated = shape_final::evaluate(jar_path)?;
+    let evaluated = shape_final::shared_evaluation(jar_path)?;
     step!("registry");
     let registry = blockmod::registry(jar_path)?;
     let table = statemod::state_table(jar_path)?;

@@ -11,8 +11,7 @@
 #[path = "../src/structure_final.rs"]
 mod structure_final;
 
-#[path = "../src/states.rs"]
-mod states;
+use hzr_export_shapes::states;
 
 use std::path::{Path, PathBuf};
 

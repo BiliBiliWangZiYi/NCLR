@@ -33,8 +33,6 @@
 #![allow(dead_code, unused_variables, clippy::collapsible_if)]
 
 use std::collections::BTreeMap;
-use std::fs;
-use std::io::Read;
 use std::path::Path;
 
 #[path = "../../hzr-bytecode/src/classfile.rs"]
@@ -44,6 +42,10 @@ use classfile::{ClassFile, Constant};
 
 /// The block registry's `hasCollision` flags, in registration order.
 pub fn has_collision(jar_path: &Path) -> Result<Vec<bool>, String> {
+    hzr_export_shapes::Session::flags(jar_path, || build_has_collision(jar_path)).map(|data| (*data).clone())
+}
+
+fn build_has_collision(jar_path: &Path) -> Result<Vec<bool>, String> {
     let jar = Jar::open(jar_path)?;
     let bytes = jar
         .classes
@@ -362,30 +364,13 @@ fn class_name(constants: &[Constant], index: usize) -> Option<String> {
 }
 
 struct Jar {
-    classes: BTreeMap<String, Vec<u8>>,
+    classes: hzr_export_shapes::ClassFiles,
     parsed: std::cell::RefCell<BTreeMap<String, Option<std::rc::Rc<ClassFile>>>>,
 }
 
 impl Jar {
     fn open(path: &Path) -> Result<Jar, String> {
-        let file = fs::File::open(path).map_err(|error| format!("{}: {error}", path.display()))?;
-        let mut archive =
-            zip::ZipArchive::new(file).map_err(|error| format!("{}: {error}", path.display()))?;
-        let mut classes = BTreeMap::new();
-        for index in 0..archive.len() {
-            let mut entry = archive.by_index(index).map_err(|error| error.to_string())?;
-            if entry.is_dir() {
-                continue;
-            }
-            let name = entry.name().map_err(|error| error.to_string())?.to_string();
-            if let Some(stem) = name.strip_suffix(".class") {
-                let mut data = Vec::new();
-                entry
-                    .read_to_end(&mut data)
-                    .map_err(|error| format!("{name}: {error}"))?;
-                classes.insert(stem.to_string(), data);
-            }
-        }
+        let classes = hzr_export_shapes::ClassFiles::open(path)?;
         Ok(Jar {
             classes,
             parsed: std::cell::RefCell::new(BTreeMap::new()),

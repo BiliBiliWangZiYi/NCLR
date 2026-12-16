@@ -85,7 +85,6 @@
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::Read;
 use std::path::Path;
 use std::rc::Rc;
 
@@ -330,28 +329,13 @@ fn indy_target(class: &ClassFile, index: usize) -> Option<(String, String)> {
 
 /// The player's `client.jar`, held in memory with a parsed-class cache.
 pub struct Jar {
-    files: BTreeMap<String, Vec<u8>>,
+    files: std::sync::Arc<hzr_export_shapes::JarFiles>,
     classes: RefCell<BTreeMap<String, Option<Rc<ClassFile>>>>,
 }
 
 impl Jar {
     pub fn open(path: &Path) -> Result<Self, String> {
-        let file = fs::File::open(path).map_err(|error| format!("{}: {error}", path.display()))?;
-        let mut archive =
-            zip::ZipArchive::new(file).map_err(|error| format!("{}: {error}", path.display()))?;
-        let mut files = BTreeMap::new();
-        for index in 0..archive.len() {
-            let mut entry = archive.by_index(index).map_err(|error| error.to_string())?;
-            if entry.is_dir() {
-                continue;
-            }
-            let name = entry.name().map_err(|error| error.to_string())?.to_string();
-            let mut data = Vec::new();
-            entry
-                .read_to_end(&mut data)
-                .map_err(|error| format!("{name}: {error}"))?;
-            files.insert(name, data);
-        }
+        let files = hzr_export_shapes::JarFiles::open(path)?;
         Ok(Jar {
             files,
             classes: RefCell::new(BTreeMap::new()),
@@ -1095,7 +1079,11 @@ fn declaring_class(jar: &Jar, internal: &str, method: &str) -> Option<String> {
 }
 
 /// The block registry: every id `BuiltInRegistries.BLOCK` holds, with its class.
-pub fn registry(jar_path: &Path) -> Result<Vec<Block>, String> {
+pub fn registry(jar_path: &Path) -> Result<std::sync::Arc<Vec<Block>>, String> {
+    hzr_export_shapes::session::cached(jar_path, |s| &s.registry, || build_registry(jar_path))
+}
+
+fn build_registry(jar_path: &Path) -> Result<Vec<Block>, String> {
     let jar = Jar::open(jar_path)?;
     let registry = Registry::load(&jar)?;
     Ok(registry.blocks(&jar))

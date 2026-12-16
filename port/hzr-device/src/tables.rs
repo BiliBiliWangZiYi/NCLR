@@ -7,7 +7,7 @@
 
 use std::path::{Path, PathBuf};
 
-/// Commands that produce one of the 38 tables, in the order they run.
+/// Commands that produce one of the 38 tables, in logical progress order.
 pub const COMMANDS: [&str; 28] = [
     "block-tags",
     "damage-tags",
@@ -44,22 +44,123 @@ pub fn generate(client_jar: &Path, out: &Path) -> Result<(), String> {
     generate_with_progress(client_jar, out, &|_, _| {})
 }
 
-/// Same, reporting `(done, total)` before each command runs.
+/// Report completed logical tables on the caller, even for concurrent jobs.
 pub fn generate_with_progress(
     client_jar: &Path,
     out: &Path,
     progress: &dyn Fn(usize, usize),
 ) -> Result<(), String> {
     std::fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
-    for (index, command) in COMMANDS.iter().enumerate() {
-        progress(index, COMMANDS.len());
-        let target = target(command, out);
-        if let Some(parent) = target.parent() {
+    let session = hzr_export_shapes::Session::new(client_jar);
+    let total = COMMANDS.len();
+    progress(0, total);
+    let start = std::time::Instant::now();
+    let mut done = 0;
+    let report = |done: &mut usize, count: usize| {
+        for _ in 0..count {
+            *done += 1;
+            progress(*done, total);
+        }
+    };
+    let paths = [
+        "block-tags",
+        "damage-tags",
+        "damage-types",
+        "damage-catalog",
+    ]
+    .map(|name| target(name, out).to_string_lossy().into_owned());
+    hzr_export::export_metadata(
+        &client_jar.to_string_lossy(),
+        paths.each_ref().map(String::as_str),
+    )?;
+    eprintln!("hzr-export metadata {:?}", start.elapsed());
+    report(&mut done, 4);
+    let pair = std::time::Instant::now();
+    hzr_export_entity::write_pair(
+        client_jar,
+        &target("entity-types", out),
+        &target("attributes", out),
+    )?;
+    eprintln!("hzr-export entities {:?}", pair.elapsed());
+    report(&mut done, 2);
+
+    // Immutable inputs are shared between at most two jobs at a time.
+    // Defer shape corrections until all consumers have released the original.
+    let jobs: Vec<_> = COMMANDS[4..]
+        .iter()
+        .copied()
+        .filter(|name| {
+            !matches!(
+                *name,
+                "entity-types" | "attributes" | "shapes" | "prepare-stamp"
+            )
+        })
+        .collect();
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let execute = |name: &str| -> Result<(), String> {
+        let now = std::time::Instant::now();
+        let file = target(name, out);
+        if let Some(parent) = file.parent() {
             std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
         }
-        run(command, client_jar, &target)?;
-    }
-    progress(COMMANDS.len(), COMMANDS.len());
+        session
+            .enter(|| run(name, client_jar, &file))
+            .map_err(|e| format!("{name}: {e}"))?;
+        eprintln!("hzr-export {name} {:?}", now.elapsed());
+        Ok(())
+    };
+    let work = || -> Result<bool, String> {
+        use std::sync::atomic::Ordering::Relaxed;
+        let Some(name) = jobs.get(next.fetch_add(1, Relaxed)) else {
+            return Ok(false);
+        };
+        if let Err(err) = execute(name) {
+            next.store(jobs.len(), Relaxed);
+            return Err(err);
+        }
+        Ok(true)
+    };
+    std::thread::scope(|scope| -> Result<(), String> {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let mut workers = Vec::new();
+        for id in 0..2 {
+            let tx = tx.clone();
+            let worker = std::thread::Builder::new()
+                .name(format!("hzr-tables-{id}"))
+                .stack_size(8 * 1024 * 1024)
+                .spawn_scoped(scope, move || -> Result<(), String> {
+                    while work()? {
+                        if tx.send(()).is_err() {
+                            break;
+                        }
+                    }
+                    Ok(())
+                });
+            if let Ok(handle) = worker {
+                workers.push(handle);
+            }
+        }
+        drop(tx);
+        if workers.is_empty() {
+            while work()? {
+                report(&mut done, 1);
+            }
+        }
+        for () in rx {
+            report(&mut done, 1);
+        }
+        for worker in workers {
+            worker.join().map_err(|_| "table worker panicked")??;
+        }
+        Ok(())
+    })?;
+    let finish = std::time::Instant::now();
+    session.finish(out)?;
+    eprintln!("hzr-export refine and write shapes {:?}", finish.elapsed());
+    report(&mut done, 1);
+    run("prepare-stamp", client_jar, &target("prepare-stamp", out))?;
+    report(&mut done, 1);
+    eprintln!("hzr-export all {:?}", start.elapsed());
     Ok(())
 }
 
@@ -99,9 +200,7 @@ fn run(command: &str, client_jar: &Path, out: &Path) -> Result<(), String> {
     ];
     match command {
         "block-behaviours" => hzr_export_behaviour::run(&args),
-        "landing-definitions" | "block-states" | "shape-tables" => {
-            hzr_export_blocks::run(&args)
-        }
+        "landing-definitions" | "block-states" | "shape-tables" => hzr_export_blocks::run(&args),
         "shapes" => hzr_export_shapes::run(&args),
         "structure-blocks" => hzr_export_structure::run(&args),
         "registries" | "command-registries" | "command-registries-full" => {
@@ -115,9 +214,7 @@ fn run(command: &str, client_jar: &Path, out: &Path) -> Result<(), String> {
         "mob-data" => hzr_export_mob::run(&args),
         "entity-types" | "attributes" => hzr_export_entity::run(&args),
         "model-states" | "entity-models" => hzr_export_models::run(&args),
-        "biome-parameters" | "worldgen-blocks" | "datafix-tables" => {
-            hzr_export_world::run(&args)
-        }
+        "biome-parameters" | "worldgen-blocks" | "datafix-tables" => hzr_export_world::run(&args),
         _ => match hzr_export::run_light(&args) {
             Some(result) => result,
             None => Err(format!("unknown exporter command {command}")),

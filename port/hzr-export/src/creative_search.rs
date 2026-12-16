@@ -2756,7 +2756,7 @@ struct LineData {
     effect_modifiers: HashMap<String, Vec<AttrModifier>>,
     paintings: HashMap<String, PaintingLine>,
     enchant_max: HashMap<String, i64>,
-    components: BTreeMap<String, Value>,
+    components: std::sync::Arc<BTreeMap<String, Value>>,
     tags: HashMap<String, Vec<String>>,
     block_items: HashSet<String>,
 }
@@ -3043,7 +3043,9 @@ impl LineData {
                 },
             );
         }
-        let (components, _coverage) = items_codec::items_components(jar_path)?;
+        let components = hzr_export_shapes::Session::components(jar_path, || {
+            items_codec::items_components(jar_path).map(|(items, _)| items)
+        })?;
         let block_items = {
             let table = reference_table(
                 ctx,

@@ -25,7 +25,6 @@
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
 use std::path::Path;
 use std::rc::Rc;
 
@@ -45,29 +44,13 @@ fn blocked_tables() -> &'static [(&'static str, &'static str)] {
 // ---------------------------------------------------------------------------
 
 struct JarFiles {
-    files: BTreeMap<String, Vec<u8>>,
+    files: std::sync::Arc<hzr_export_shapes::JarFiles>,
     classes: RefCell<BTreeMap<String, Option<Rc<ClassFile>>>>,
 }
 
 impl JarFiles {
     fn open(path: &Path) -> Result<Self, String> {
-        let file = fs::File::open(path).map_err(|error| format!("{}: {error}", path.display()))?;
-        let mut archive =
-            zip::ZipArchive::new(file).map_err(|error| format!("{}: {error}", path.display()))?;
-        let mut files = BTreeMap::new();
-        for index in 0..archive.len() {
-            let mut entry = archive.by_index(index).map_err(|error| error.to_string())?;
-            if entry.is_dir() {
-                continue;
-            }
-            let name = entry.name().map_err(|error| error.to_string())?.to_string();
-            let mut data = Vec::new();
-            use std::io::Read;
-            entry
-                .read_to_end(&mut data)
-                .map_err(|error| format!("{name}: {error}"))?;
-            files.insert(name, data);
-        }
+        let files = hzr_export_shapes::JarFiles::open(path)?;
         Ok(Self {
             files,
             classes: RefCell::new(BTreeMap::new()),

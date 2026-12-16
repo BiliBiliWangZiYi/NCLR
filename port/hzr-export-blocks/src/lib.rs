@@ -7,14 +7,11 @@ use std::path::Path;
 #[allow(dead_code)]
 mod classfile;
 
-#[path = "../../hzr-export/src/block.rs"]
-mod block;
+use hzr_export_shapes::block;
 
-#[path = "../../hzr-export/src/states.rs"]
-mod states;
+use hzr_export_shapes::states;
 
-#[path = "../../hzr-export/src/shape.rs"]
-mod shape;
+use hzr_export_shapes::shape;
 
 /// Run one of this group's commands; `args` are the CLI arguments.
 pub fn run(args: &[String]) -> Result<(), String> {

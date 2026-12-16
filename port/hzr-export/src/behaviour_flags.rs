@@ -50,17 +50,13 @@ use std::path::Path;
 #[path = "../../hzr-bytecode/src/classfile.rs"]
 mod classfile;
 
-#[path = "block.rs"]
-mod block;
+use hzr_export_shapes::block;
 
-#[path = "states.rs"]
-mod states;
+use hzr_export_shapes::states;
 
-#[path = "shape_final.rs"]
-mod shape_final;
+use hzr_export_shapes::shape_final;
 
-#[path = "shape.rs"]
-mod shape_props;
+use hzr_export_shapes::shape as shape_props;
 
 #[path = "shape_flags.rs"]
 mod shape_flags;
@@ -90,7 +86,7 @@ pub fn flags(jar_path: &Path) -> Result<(Vec<i32>, Coverage), String> {
             table.blocks.len()
         ));
     }
-    let evaluated = shape_final::evaluate(jar_path)?;
+    let evaluated = shape_final::shared_evaluation(jar_path)?;
     if evaluated.collision.len() != table.state_count() {
         return Err(format!(
             "evaluated collision {} != states {}",

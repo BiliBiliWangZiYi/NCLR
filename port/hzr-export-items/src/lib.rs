@@ -9,10 +9,12 @@ mod items_codec;
 pub fn run(args: &[String]) -> Result<(), String> {
     match args {
         [cmd, jar, out] if cmd == "items" => (|| -> Result<(), String> {
-            let (map, _coverage) = items_codec::items_components(Path::new(jar))?;
+            let map = hzr_export_shapes::Session::components(Path::new(jar), || {
+                items_codec::items_components(Path::new(jar)).map(|(items, _)| items)
+            })?;
             let mut object = serde_json::Map::new();
-            for (key, value) in map {
-                object.insert(key, value);
+            for (key, value) in map.iter() {
+                object.insert(key.clone(), value.clone());
             }
             let text = serde_json::to_string_pretty(&serde_json::Value::Object(object))
                 .map_err(|error| error.to_string())?;

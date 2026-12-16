@@ -25,7 +25,6 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
-use std::io::Read;
 use std::path::Path;
 use std::rc::Rc;
 
@@ -41,17 +40,11 @@ mod base;
 #[allow(dead_code)]
 mod gameplay;
 
-#[path = "block.rs"]
-#[allow(dead_code)]
-mod block;
+use hzr_export_shapes::block;
 
-#[path = "shape_final.rs"]
-#[allow(dead_code)]
-mod shape_final;
+use hzr_export_shapes::shape_final;
 
-#[path = "states.rs"]
-#[allow(dead_code)]
-mod states;
+use hzr_export_shapes::states;
 
 /// The file `ship.hzr3` carries, below the bundle root.
 pub const TABLE: &str = gameplay::TABLE;
@@ -126,31 +119,14 @@ const DYE_COLOURS: [&str; 16] = [
 // ---------------------------------------------------------------------------
 
 struct Jar {
-    files: BTreeMap<String, Vec<u8>>,
+    files: hzr_export_shapes::ClassFiles,
     by_short: BTreeMap<String, String>,
 }
 
 impl Jar {
     fn open(path: &Path) -> Result<Jar, String> {
-        let file = fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let mut archive =
-            zip::ZipArchive::new(file).map_err(|e| format!("{}: {e}", path.display()))?;
-        let mut files = BTreeMap::new();
-        let mut by_short = BTreeMap::new();
-        for index in 0..archive.len() {
-            let mut entry = archive.by_index(index).map_err(|e| e.to_string())?;
-            if entry.is_dir() {
-                continue;
-            }
-            let name = entry.name().map_err(|e| e.to_string())?.to_string();
-            let Some(internal) = name.strip_suffix(".class") else {
-                continue;
-            };
-            let mut data = Vec::new();
-            entry.read_to_end(&mut data).map_err(|e| format!("{name}: {e}"))?;
-            by_short.insert(short(internal).to_string(), internal.to_string());
-            files.insert(internal.to_string(), data);
-        }
+        let files = hzr_export_shapes::ClassFiles::open(path)?;
+        let by_short = files.by_short(short);
         Ok(Jar { files, by_short })
     }
 
@@ -2426,7 +2402,7 @@ pub fn rows(jar_path: &Path) -> Result<Rows, String> {
         .map(|(index, block)| (block.id.as_str(), index))
         .collect();
     let mut class_by_id: BTreeMap<&str, &str> = BTreeMap::new();
-    for block in &registry {
+    for block in registry.iter() {
         class_by_id.insert(block.id.as_str(), block.class.as_str());
     }
     let mut unresolved = Vec::new();

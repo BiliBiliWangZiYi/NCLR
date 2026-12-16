@@ -51,7 +51,6 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
-use std::io::Read;
 use std::path::Path;
 
 use serde_json::{Map, Value};
@@ -65,13 +64,9 @@ use crate::classfile;
 #[allow(dead_code)]
 mod interp;
 
-#[path = "states.rs"]
-#[allow(dead_code)]
-mod states;
+use hzr_export_shapes::states;
 
-#[path = "shape_final.rs"]
-#[allow(dead_code)]
-mod shape_final;
+use hzr_export_shapes::shape_final;
 
 /// The file `ship.hzr3` carries, below the bundle root.
 pub const TABLE: &str = "_shared/gameplay.compact.json";
@@ -106,31 +101,14 @@ pub struct Facts {
 
 /// The jar's class files, read once.
 struct Jar {
-    files: BTreeMap<String, Vec<u8>>,
+    files: hzr_export_shapes::ClassFiles,
     by_short: BTreeMap<String, String>,
 }
 
 impl Jar {
     fn open(path: &Path) -> Result<Jar, String> {
-        let file = fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let mut archive =
-            zip::ZipArchive::new(file).map_err(|e| format!("{}: {e}", path.display()))?;
-        let mut files = BTreeMap::new();
-        let mut by_short = BTreeMap::new();
-        for index in 0..archive.len() {
-            let mut entry = archive.by_index(index).map_err(|e| e.to_string())?;
-            if entry.is_dir() {
-                continue;
-            }
-            let name = entry.name().map_err(|e| e.to_string())?.to_string();
-            let Some(internal) = name.strip_suffix(".class") else {
-                continue;
-            };
-            let mut data = Vec::new();
-            entry.read_to_end(&mut data).map_err(|e| e.to_string())?;
-            by_short.insert(short(internal).to_string(), internal.to_string());
-            files.insert(internal.to_string(), data);
-        }
+        let files = hzr_export_shapes::ClassFiles::open(path)?;
+        let by_short = files.by_short(short);
         Ok(Jar { files, by_short })
     }
 
@@ -843,147 +821,11 @@ pub fn facts(jar_path: &Path) -> Result<Facts, String> {
 // The compact encoding (the shape `hzr-fetch`'s `gameplay.rs` writes)
 // ---------------------------------------------------------------------------
 
-fn key(value: &Value) -> String {
-    serde_json::to_string(value).unwrap_or_default()
-}
+#[path = "gameplay_compact.rs"]
+mod gameplay_compact;
 
-/// Compresses [`Facts`] into the bundle's compact document.
 pub fn compact(facts: &Facts) -> Value {
-    let fields = facts.fields.len();
-    // Which fields never vary inside a block.
-    let mut constant = vec![true; fields];
-    let mut first_seen: BTreeMap<&str, Vec<&Value>> = BTreeMap::new();
-    for (state, block) in facts.blocks_per_state.iter().enumerate() {
-        let block = facts.blocks[*block].as_str();
-        let row = first_seen.entry(block).or_default();
-        if row.is_empty() {
-            row.extend(facts.values[state].iter());
-        } else {
-            for (field, value) in row.iter().enumerate() {
-                if key(value) != key(&facts.values[state][field]) {
-                    constant[field] = false;
-                }
-            }
-        }
-    }
-    // Blocks by first appearance, and each block's first state.
-    let mut blocks: Vec<String> = Vec::new();
-    let mut position: BTreeMap<String, usize> = BTreeMap::new();
-    let mut first_state: BTreeMap<String, usize> = BTreeMap::new();
-    for (state, block) in facts.blocks_per_state.iter().enumerate() {
-        let name = &facts.blocks[*block];
-        first_state.entry(name.clone()).or_insert(state);
-        if !position.contains_key(name) {
-            position.insert(name.clone(), blocks.len());
-            blocks.push(name.clone());
-        }
-    }
-    // One dictionary per field, in first-appearance order.
-    let mut dictionaries = Map::new();
-    let mut index_of: Vec<BTreeMap<String, usize>> = Vec::with_capacity(fields);
-    for field in 0..fields {
-        let mut order: Vec<String> = Vec::new();
-        let mut map: BTreeMap<String, usize> = BTreeMap::new();
-        let mut walk = |value: &Value| {
-            let text = key(value);
-            if !map.contains_key(&text) {
-                map.insert(text.clone(), order.len());
-                order.push(text);
-            }
-        };
-        if constant[field] {
-            for block in &blocks {
-                walk(&facts.values[first_state[block]][field]);
-            }
-        } else {
-            for row in &facts.values {
-                walk(&row[field]);
-            }
-        }
-        let mut list = Vec::with_capacity(order.len());
-        for text in &order {
-            list.push(serde_json::from_str::<Value>(text).unwrap_or(Value::Null));
-        }
-        dictionaries.insert(facts.fields[field].clone(), Value::Array(list));
-        index_of.push(map);
-    }
-    // Per-block indices for the constant fields.
-    let constant_fields: Vec<usize> = (0..fields).filter(|field| constant[*field]).collect();
-    let mut per_block = Map::new();
-    for block in &blocks {
-        let state = first_state[block];
-        let mut row = Vec::with_capacity(constant_fields.len());
-        for field in &constant_fields {
-            row.push(Value::from(
-                index_of[*field][&key(&facts.values[state][*field])] as u64,
-            ));
-        }
-        per_block.insert(block.clone(), Value::Array(row));
-    }
-    // Per-state indices for the fields that vary.
-    let varying_fields: Vec<usize> = (0..fields).filter(|field| !constant[*field]).collect();
-    let mut per_state = Vec::with_capacity(facts.values.len());
-    for state in 0..facts.values.len() {
-        let mut row = Vec::with_capacity(varying_fields.len());
-        for field in &varying_fields {
-            row.push(Value::from(
-                index_of[*field][&key(&facts.values[state][*field])] as u64,
-            ));
-        }
-        per_state.push(Value::Array(row));
-    }
-    let mut root = Map::new();
-    root.insert(
-        "fields".to_string(),
-        Value::Array(
-            facts
-                .fields
-                .iter()
-                .map(|field| Value::String(field.clone()))
-                .collect(),
-        ),
-    );
-    root.insert(
-        "constant_fields".to_string(),
-        Value::Array(
-            constant_fields
-                .iter()
-                .map(|field| Value::String(facts.fields[*field].clone()))
-                .collect(),
-        ),
-    );
-    root.insert(
-        "varying_fields".to_string(),
-        Value::Array(
-            varying_fields
-                .iter()
-                .map(|field| Value::String(facts.fields[*field].clone()))
-                .collect(),
-        ),
-    );
-    root.insert("dictionaries".to_string(), Value::Object(dictionaries));
-    root.insert(
-        "blocks".to_string(),
-        Value::Array(
-            blocks
-                .iter()
-                .map(|block| Value::String(block.clone()))
-                .collect(),
-        ),
-    );
-    root.insert("per_block".to_string(), Value::Object(per_block));
-    root.insert(
-        "blocks_per_state".to_string(),
-        Value::Array(
-            facts
-                .blocks_per_state
-                .iter()
-                .map(|block| Value::from(*block as u64))
-                .collect(),
-        ),
-    );
-    root.insert("per_state".to_string(), Value::Array(per_state));
-    Value::Object(root)
+    gameplay_compact::encode(&facts.fields, &facts.blocks, &facts.values, &facts.blocks_per_state)
 }
 
 /// Renders the compact document the way the bundle stores it (compact JSON, no trailing

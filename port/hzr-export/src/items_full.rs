@@ -51,7 +51,6 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::io::Read;
 use std::path::Path;
 use std::rc::Rc;
 
@@ -63,8 +62,7 @@ mod base;
 #[path = "registries.rs"]
 mod registries_base;
 
-#[path = "states.rs"]
-mod states;
+use hzr_export_shapes::states;
 
 #[path = "../../hzr-bytecode/src/classfile.rs"]
 mod classfile;
@@ -108,29 +106,16 @@ pub const STILL_BLOCKED: [(&str, &str); 0] = [];
 
 /// The player's `client.jar`, held in memory (independent of `items.rs`'s copy).
 pub struct Jar {
-    files: BTreeMap<String, Vec<u8>>,
+    strings: RefCell<BTreeMap<String, Rc<BTreeMap<String, String>>>>,
+    files: std::sync::Arc<hzr_export_shapes::JarFiles>,
     classes: RefCell<BTreeMap<String, Rc<ClassFile>>>,
 }
 
 impl Jar {
     pub fn open(path: &Path) -> Result<Jar, String> {
-        let file = fs::File::open(path).map_err(|error| format!("{}: {error}", path.display()))?;
-        let mut zip =
-            zip::ZipArchive::new(file).map_err(|error| format!("{}: {error}", path.display()))?;
-        let mut files = BTreeMap::new();
-        for index in 0..zip.len() {
-            let mut entry = zip.by_index(index).map_err(|error| error.to_string())?;
-            if entry.is_dir() {
-                continue;
-            }
-            let name = entry.name().map_err(|error| error.to_string())?.to_string();
-            let mut data = Vec::new();
-            entry
-                .read_to_end(&mut data)
-                .map_err(|error| format!("{name}: {error}"))?;
-            files.insert(name, data);
-        }
+        let files = hzr_export_shapes::JarFiles::open(path)?;
         Ok(Jar {
+            strings: RefCell::default(),
             files,
             classes: RefCell::new(BTreeMap::new()),
         })
@@ -304,7 +289,16 @@ fn code_of<'a>(class: &'a ClassFile, name: &str) -> Option<&'a [u8]> {
 
 /// `field -> first string of its `putstatic` segment` in a class initializer: the shape
 /// the `*Ids` and `ResourceKey` holder classes use.
-fn string_fields(jar: &Jar, internal: &str) -> BTreeMap<String, String> {
+fn string_fields(jar: &Jar, internal: &str) -> Rc<BTreeMap<String, String>> {
+    if let Some(fields) = jar.strings.borrow().get(internal) {
+        return Rc::clone(fields);
+    }
+    let fields = Rc::new(decode_string_fields(jar, internal));
+    jar.strings.borrow_mut().insert(internal.to_owned(), Rc::clone(&fields));
+    fields
+}
+
+fn decode_string_fields(jar: &Jar, internal: &str) -> BTreeMap<String, String> {
     let Ok(class) = jar.class(internal) else {
         return BTreeMap::new();
     };
@@ -1511,7 +1505,9 @@ pub const BLOCKS_READY: bool = true;
 /// the jar's `data/minecraft/**` names, plus the three empty ones the data pack lacks.
 pub fn by_registry(jar_path: &Path) -> Result<Value, String> {
     let jar = Jar::open(jar_path)?;
-    let (document, _) = registries(jar_path)?;
+    let document = hzr_export_shapes::Session::registries(jar_path, || {
+        registries(jar_path).map(|(document, _)| document)
+    })?;
     let mut entries: BTreeMap<String, (BTreeSet<String>, Vec<String>)> = BTreeMap::new();
 
     if let Some(object) = document.as_object() {
@@ -1641,12 +1637,24 @@ pub fn command_registries(jar_path: &Path) -> Result<(Value, registries_base::Co
 /// Write the completed `registries.json` into `out_dir`.
 pub fn write(jar_path: &Path, out_dir: &Path) -> Result<base::Coverage, String> {
     let (document, coverage) = registries(jar_path)?;
+    write_registry_document(&document, out_dir)?;
+    Ok(coverage)
+}
+
+pub fn write_shared(jar_path: &Path, out_dir: &Path) -> Result<(), String> {
+    let document = hzr_export_shapes::Session::registries(jar_path, || {
+        registries(jar_path).map(|(document, _)| document)
+    })?;
+    write_registry_document(&document, out_dir)
+}
+
+fn write_registry_document(document: &Value, out_dir: &Path) -> Result<(), String> {
     fs::create_dir_all(out_dir).map_err(|error| format!("{}: {error}", out_dir.display()))?;
     let path = out_dir.join(TABLE);
     let text = serde_json::to_string_pretty(&document)
         .map_err(|error| format!("{}: {error}", path.display()))?;
     fs::write(&path, text + "\n").map_err(|error| format!("{}: {error}", path.display()))?;
-    Ok(coverage)
+    Ok(())
 }
 
 /// The name of the table [`write`] produces.

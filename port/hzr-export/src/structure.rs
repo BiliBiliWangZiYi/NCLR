@@ -54,7 +54,6 @@
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::Read;
 use std::path::Path;
 use std::rc::Rc;
 
@@ -62,13 +61,9 @@ use std::rc::Rc;
 #[allow(dead_code)]
 mod classfile;
 
-#[path = "block.rs"]
-#[allow(dead_code)]
-mod block;
+use hzr_export_shapes::block;
 
-#[path = "states.rs"]
-#[allow(dead_code)]
-mod states;
+use hzr_export_shapes::states;
 
 use classfile::ClassFile;
 
@@ -1149,32 +1144,15 @@ fn declaring_class(classes: &Classes, row: &block::Block, method: &str) -> Strin
 
 /// The jar's classes, parsed on demand.
 struct Classes {
-    files: BTreeMap<String, Vec<u8>>,
+    files: hzr_export_shapes::ClassFiles,
     by_short: BTreeMap<String, String>,
     parsed: RefCell<BTreeMap<String, Option<Rc<ClassFile>>>>,
 }
 
 impl Classes {
     fn open(path: &Path) -> Result<Classes, String> {
-        let file = fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let mut archive =
-            zip::ZipArchive::new(file).map_err(|e| format!("{}: {e}", path.display()))?;
-        let mut files = BTreeMap::new();
-        let mut by_short = BTreeMap::new();
-        for index in 0..archive.len() {
-            let mut entry = archive.by_index(index).map_err(|e| e.to_string())?;
-            if entry.is_dir() {
-                continue;
-            }
-            let name = entry.name().map_err(|e| e.to_string())?.to_string();
-            let Some(internal) = name.strip_suffix(".class") else {
-                continue;
-            };
-            let mut data = Vec::new();
-            entry.read_to_end(&mut data).map_err(|e| e.to_string())?;
-            by_short.insert(short(internal).to_string(), internal.to_string());
-            files.insert(internal.to_string(), data);
-        }
+        let files = hzr_export_shapes::ClassFiles::open(path)?;
+        let by_short = files.by_short(short);
         Ok(Classes {
             files,
             by_short,
@@ -1184,7 +1162,7 @@ impl Classes {
 
     fn class(&self, name: &str) -> Option<Rc<ClassFile>> {
         let internal = if name.contains('/') {
-            self.files.get_key_value(name)?.0.clone()
+            self.files.contains_key(name).then(|| name.to_owned())?
         } else {
             self.by_short.get(name)?.clone()
         };

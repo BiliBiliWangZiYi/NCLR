@@ -7,14 +7,11 @@ use std::path::Path;
 #[allow(dead_code)]
 mod classfile;
 
-#[path = "../block.rs"]
-mod block;
+use hzr_export_shapes::block;
 
-#[path = "../states.rs"]
-mod states;
+use hzr_export_shapes::states;
 
-#[path = "../shape.rs"]
-mod shape;
+use hzr_export_shapes::shape;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();

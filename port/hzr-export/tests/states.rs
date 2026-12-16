@@ -5,8 +5,7 @@
 //! jars: `states.bin` (the `states` NBT trailer, one compound per state in id
 //! order) and `block-order.json` (the block order and default state ids).
 
-#[path = "../src/states.rs"]
-mod states;
+use hzr_export_shapes::states;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

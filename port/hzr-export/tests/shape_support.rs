@@ -12,14 +12,12 @@
 //!    and report how much of the prepared support table that reaches and whether
 //!    any support mismatch is *not* inherited from a collision mismatch.
 
-#[path = "../src/block.rs"]
-mod block;
+use hzr_export_shapes::block;
 #[path = "../src/shape_combine.rs"]
 mod shape_combine;
 #[path = "../src/shape_support.rs"]
 mod shape_support;
-#[path = "../src/states.rs"]
-mod states;
+use hzr_export_shapes::states;
 
 use std::path::PathBuf;
 
@@ -297,7 +295,7 @@ fn every_jar_class_with_the_override_is_modelled() {
     ];
     let mut seen: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
     let mut unmodelled = Vec::new();
-    for row in &registry {
+    for row in registry.iter() {
         let overrides = row
             .chain
             .iter()

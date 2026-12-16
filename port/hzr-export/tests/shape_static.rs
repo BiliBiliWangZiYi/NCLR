@@ -28,8 +28,7 @@
 //! class-initialiser builders (`ComposterBlock`, `DecoratedPotBlock`,
 //! `CeilingHangingSignBlock`, `FenceGateBlock`, `HopperBlock`, ...); the module
 //! docs of `shape_static.rs` list them by name.
-#[path = "../src/block.rs"]
-mod block;
+use hzr_export_shapes::block;
 
 #[path = "../src/geometry.rs"]
 mod geometry;
@@ -37,8 +36,7 @@ mod geometry;
 #[path = "../src/shape_static.rs"]
 mod shape_static;
 
-#[path = "../src/states.rs"]
-mod states;
+use hzr_export_shapes::states;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;

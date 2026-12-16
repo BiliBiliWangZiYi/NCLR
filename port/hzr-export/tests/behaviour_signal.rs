@@ -15,10 +15,8 @@
 
 #[path = "../src/behaviour_signal.rs"]
 mod behaviour_signal;
-#[path = "../src/block.rs"]
-mod block;
-#[path = "../src/states.rs"]
-mod states;
+use hzr_export_shapes::block;
+use hzr_export_shapes::states;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;

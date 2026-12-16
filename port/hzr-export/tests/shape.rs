@@ -5,8 +5,7 @@
 //! `worldgen/blocks/block-properties.nbt`, the stripped copies `ship.hzr3`
 //! carries (their `states`/`occlusion` keys live in `_shared/`).
 
-#[path = "../src/shape.rs"]
-mod shape;
+use hzr_export_shapes::shape;
 
 use std::path::PathBuf;
 

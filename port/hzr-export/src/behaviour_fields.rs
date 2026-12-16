@@ -38,9 +38,7 @@ use std::rc::Rc;
 
 use serde_json::{Map, Value};
 
-#[path = "block.rs"]
-#[allow(unused)]
-mod block;
+use hzr_export_shapes::block;
 
 #[path = "../../hzr-bytecode/src/classfile.rs"]
 mod classfile;
@@ -78,7 +76,7 @@ pub fn block_fields(jar_path: &Path) -> Result<(Map<String, Value>, Coverage), S
         blocks: registry.len(),
         ..Default::default()
     };
-    for row in &registry {
+    for row in registry.iter() {
         let internal = jar.resolve(&row.class);
         let fields = match internal {
             Some(internal) => declared_fields(&jar, &internal)?,

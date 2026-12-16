@@ -19,11 +19,9 @@ use std::path::Path;
 #[path = "behaviour_flags.rs"]
 mod base;
 
-#[path = "block.rs"]
-mod block;
+use hzr_export_shapes::block;
 
-#[path = "states.rs"]
-mod states;
+use hzr_export_shapes::states;
 
 pub use base::Coverage;
 

@@ -49,7 +49,6 @@
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::Read;
 use std::path::Path;
 
 use serde_json::{Map as JsonMap, Value as Json};
@@ -93,28 +92,13 @@ impl Coverage {
 
 /// The player's `client.jar`, held in memory.
 pub struct Jar {
-    files: BTreeMap<String, Vec<u8>>,
+    files: std::sync::Arc<hzr_export_shapes::JarFiles>,
     classes: std::cell::RefCell<BTreeMap<String, std::rc::Rc<ClassFile>>>,
 }
 
 impl Jar {
     pub fn open(path: &Path) -> Result<Self, String> {
-        let file = fs::File::open(path).map_err(|error| format!("{}: {error}", path.display()))?;
-        let mut zip = zip::ZipArchive::new(file)
-            .map_err(|error| format!("{}: {error}", path.display()))?;
-        let mut files = BTreeMap::new();
-        for index in 0..zip.len() {
-            let mut entry = zip.by_index(index).map_err(|error| error.to_string())?;
-            if entry.is_dir() {
-                continue;
-            }
-            let name = entry.name().map_err(|error| error.to_string())?.to_string();
-            let mut data = Vec::new();
-            entry
-                .read_to_end(&mut data)
-                .map_err(|error| format!("{name}: {error}"))?;
-            files.insert(name, data);
-        }
+        let files = hzr_export_shapes::JarFiles::open(path)?;
         Ok(Jar {
             files,
             classes: std::cell::RefCell::new(BTreeMap::new()),

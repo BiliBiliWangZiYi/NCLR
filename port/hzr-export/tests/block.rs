@@ -10,8 +10,7 @@
 //! exporter's contract is "given this jar, this report" and there is nothing to
 //! compare without a jar.
 
-#[path = "../src/block.rs"]
-mod block;
+use hzr_export_shapes::block;
 
 use std::path::PathBuf;
 

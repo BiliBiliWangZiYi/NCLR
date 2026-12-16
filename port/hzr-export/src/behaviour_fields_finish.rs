@@ -32,8 +32,6 @@
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
-use std::io::Read;
 use std::path::Path;
 use std::rc::Rc;
 
@@ -43,21 +41,14 @@ use serde_json::{Map, Number, Value};
 #[allow(unused, clippy::all)]
 pub mod behaviour_fields_ctor;
 
-#[path = "behaviour_fields_full.rs"]
-#[allow(unused, clippy::all)]
-mod behaviour_fields_full;
 
 #[path = "behaviour_header.rs"]
 #[allow(unused, clippy::all)]
 mod behaviour_header;
 
-#[path = "states.rs"]
-#[allow(unused, clippy::all)]
-mod states;
+use hzr_export_shapes::states;
 
-#[path = "block.rs"]
-#[allow(unused, clippy::all)]
-mod block;
+use hzr_export_shapes::block;
 
 #[path = "../../hzr-bytecode/src/classfile.rs"]
 mod classfile;
@@ -99,8 +90,7 @@ pub struct Coverage {
 
 /// All block `fields` maps, exact for the whole registry after normalization.
 pub fn normalized_fields(jar_path: &Path) -> Result<(BTreeMap<String, Value>, Coverage), String> {
-    let (mut out, ctor_coverage) = behaviour_fields_ctor::normalized_fields(jar_path)?;
-    let (_, all, _) = behaviour_fields_full::block_fields_report(jar_path)?;
+    let (mut out, ctor_coverage, all) = behaviour_fields_ctor::normalized_with_report(jar_path)?;
     let registry = block::registry(jar_path)?;
     let jar = Jar::open(jar_path)?;
     let registrations = registration_args(&jar, &registry)?;
@@ -108,7 +98,7 @@ pub fn normalized_fields(jar_path: &Path) -> Result<(BTreeMap<String, Value>, Co
     let sound_types = sound_type_records(&jar)?;
     let sound_ids = sound_event_ids(&jar);
     let fire = behaviour_header::fire(jar_path)?;
-    let mut state_table: Option<states::StateTable> = None;
+    let mut state_table: Option<std::sync::Arc<states::StateTable>> = None;
 
     let mut coverage = Coverage {
         blocks: registry.len(),
@@ -184,7 +174,7 @@ fn field_value(
     sound_types: &BTreeMap<String, SoundTypeRecord>,
     sound_ids: &BTreeMap<String, String>,
     fire: &Value,
-    state_table: &mut Option<states::StateTable>,
+    state_table: &mut Option<std::sync::Arc<states::StateTable>>,
     jar_path: &Path,
 ) -> Option<Value> {
     let chain = class_chain(jar, internal);
@@ -1313,30 +1303,13 @@ fn indy_target(class: &ClassFile, index: usize) -> Option<(String, String, Strin
 }
 
 struct Jar {
-    files: BTreeMap<String, Vec<u8>>,
+    files: hzr_export_shapes::ClassFiles,
     parsed: RefCell<BTreeMap<String, Option<Rc<ClassFile>>>>,
 }
 
 impl Jar {
     fn open(path: &Path) -> Result<Jar, String> {
-        let file = fs::File::open(path).map_err(|error| format!("{}: {error}", path.display()))?;
-        let mut archive =
-            zip::ZipArchive::new(file).map_err(|error| format!("{}: {error}", path.display()))?;
-        let mut files = BTreeMap::new();
-        for index in 0..archive.len() {
-            let mut entry = archive.by_index(index).map_err(|error| error.to_string())?;
-            if entry.is_dir() {
-                continue;
-            }
-            let name = entry.name().map_err(|error| error.to_string())?.to_string();
-            if let Some(stem) = name.strip_suffix(".class") {
-                let mut data = Vec::new();
-                entry
-                    .read_to_end(&mut data)
-                    .map_err(|error| format!("{name}: {error}"))?;
-                files.insert(stem.to_string(), data);
-            }
-        }
+        let files = hzr_export_shapes::ClassFiles::open(path)?;
         Ok(Jar {
             files,
             parsed: RefCell::new(BTreeMap::new()),

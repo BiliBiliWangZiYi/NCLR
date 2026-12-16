@@ -85,8 +85,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-#[path = "shape_final.rs"]
-mod shape_final;
+use hzr_export_shapes::shape_final;
 
 use shape_final::block;
 use shape_final::geometry;
@@ -720,7 +719,7 @@ fn property_values(block: &states::BlockStates, index: usize) -> Vec<(String, St
 
 /// The sturdy mask of every registry state.
 pub fn sturdy_masks(jar_path: &Path) -> Result<(Vec<Option<i64>>, Coverage), String> {
-    let evaluated = shape_final::evaluate(jar_path)?;
+    let evaluated = shape_final::shared_evaluation(jar_path)?;
     let registry = block::registry(jar_path)?;
     let state_table = states::state_table(jar_path)?;
     if registry.len() != state_table.blocks.len() {

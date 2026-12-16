@@ -49,7 +49,6 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::io::Read;
 use std::path::Path;
 use std::rc::Rc;
 
@@ -60,9 +59,7 @@ use serde_json::{Map, Value};
 mod classfile;
 use classfile::{ClassFile, Constant};
 
-#[path = "block.rs"]
-#[allow(dead_code)]
-mod block;
+use hzr_export_shapes::block;
 
 /// What `ship.hzr3` calls the files this module writes.
 pub const TABLE: &str = "_shared/block-order.json";
@@ -182,28 +179,13 @@ const BLOCK_STATE_PROPERTIES: &str =
 const PROPERTY_PACKAGE: &str = "net/minecraft/world/level/block/state/properties/";
 
 struct Jar {
-    files: BTreeMap<String, Vec<u8>>,
+    files: std::sync::Arc<hzr_export_shapes::JarFiles>,
     classes: RefCell<BTreeMap<String, Option<Rc<ClassFile>>>>,
 }
 
 impl Jar {
     fn open(path: &Path) -> Result<Jar, String> {
-        let file = fs::File::open(path).map_err(|error| format!("{}: {error}", path.display()))?;
-        let mut archive =
-            zip::ZipArchive::new(file).map_err(|error| format!("{}: {error}", path.display()))?;
-        let mut files = BTreeMap::new();
-        for index in 0..archive.len() {
-            let mut entry = archive.by_index(index).map_err(|error| error.to_string())?;
-            if entry.is_dir() {
-                continue;
-            }
-            let name = entry.name().map_err(|error| error.to_string())?.to_string();
-            let mut data = Vec::new();
-            entry
-                .read_to_end(&mut data)
-                .map_err(|error| format!("{name}: {error}"))?;
-            files.insert(name, data);
-        }
+        let files = hzr_export_shapes::JarFiles::open(path)?;
         Ok(Jar {
             files,
             classes: RefCell::new(BTreeMap::new()),
@@ -1997,13 +1979,17 @@ fn internal_class_for(jar: &Jar, simple_name: &str) -> Result<String, String> {
 }
 
 /// The state registry, derived from the jar.
-pub fn state_table(jar_path: &Path) -> Result<StateTable, String> {
+pub fn state_table(jar_path: &Path) -> Result<std::sync::Arc<StateTable>, String> {
+    hzr_export_shapes::session::cached(jar_path, |s| &s.state_table, || build_state_table(jar_path))
+}
+
+fn build_state_table(jar_path: &Path) -> Result<StateTable, String> {
     let jar = Jar::open(jar_path)?;
     let catalogue = catalogue(&jar)?;
     let constructors = constructor_descriptors(&jar);
     let registry = block::registry(jar_path)?;
     let mut blocks = Vec::with_capacity(registry.len());
-    for row in &registry {
+    for row in registry.iter() {
         let internal = internal_class_for(&jar, &row.class)?;
         let ids = block_property_ids(&jar, &internal, &catalogue)?;
         let mut properties = Vec::with_capacity(ids.len());
@@ -2072,7 +2058,7 @@ pub type BlockPropertyTable = BTreeMap<String, Vec<(String, Vec<String>)>>;
 pub fn block_properties(jar_path: &Path) -> Result<BlockPropertyTable, String> {
     let table = state_table(jar_path)?;
     let mut out = BTreeMap::new();
-    for block in table.blocks {
+    for block in table.blocks.iter().cloned() {
         out.insert(
             block.id,
             block

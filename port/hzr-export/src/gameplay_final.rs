@@ -31,7 +31,6 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
-use std::io::Read;
 use std::path::Path;
 
 use serde_json::{Map, Value};
@@ -42,21 +41,15 @@ use crate::classfile;
 #[allow(dead_code)]
 mod interp;
 
-#[path = "block.rs"]
-#[allow(dead_code)]
-mod block;
+use hzr_export_shapes::block;
 
 #[path = "gameplay.rs"]
 #[allow(dead_code)]
 mod gameplay;
 
-#[path = "states.rs"]
-#[allow(dead_code)]
-mod states;
+use hzr_export_shapes::states;
 
-#[path = "shape_final.rs"]
-#[allow(dead_code)]
-mod shape_final;
+use hzr_export_shapes::shape_final;
 
 /// The file `ship.hzr3` carries, below the bundle root.
 pub const TABLE: &str = gameplay::TABLE;
@@ -77,31 +70,14 @@ pub struct Coverage {
 
 /// The jar's class files, read once.
 struct Jar {
-    files: BTreeMap<String, Vec<u8>>,
+    files: hzr_export_shapes::ClassFiles,
     by_short: BTreeMap<String, String>,
 }
 
 impl Jar {
     fn open(path: &Path) -> Result<Jar, String> {
-        let file = fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let mut archive =
-            zip::ZipArchive::new(file).map_err(|e| format!("{}: {e}", path.display()))?;
-        let mut files = BTreeMap::new();
-        let mut by_short = BTreeMap::new();
-        for index in 0..archive.len() {
-            let mut entry = archive.by_index(index).map_err(|e| e.to_string())?;
-            if entry.is_dir() {
-                continue;
-            }
-            let name = entry.name().map_err(|e| e.to_string())?.to_string();
-            let Some(internal) = name.strip_suffix(".class") else {
-                continue;
-            };
-            let mut data = Vec::new();
-            entry.read_to_end(&mut data).map_err(|e| format!("{name}: {e}"))?;
-            by_short.insert(short(internal).to_string(), internal.to_string());
-            files.insert(internal.to_string(), data);
-        }
+        let files = hzr_export_shapes::ClassFiles::open(path)?;
+        let by_short = files.by_short(short);
         Ok(Jar { files, by_short })
     }
 
@@ -1299,7 +1275,7 @@ fn derive(jar_path: &Path, shapes: Option<&shape_final::Evaluated>) -> Result<Ro
     // The final properties: `interp`'s answer for the blocks it reaches (it is exact for the
     // plain fields), overlaid with the calls only the VM sees.
     let mut props_by_id: BTreeMap<String, Props> = BTreeMap::new();
-    for block in &registry {
+    for block in registry.iter() {
         let base = interp_blocks.get(&block.id).map(props_from_interp);
         let extra = window_props.get(&block.id).cloned();
         let props = match (base, extra) {

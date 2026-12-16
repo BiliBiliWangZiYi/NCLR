@@ -29,6 +29,13 @@ pub fn pretty(value: &Value) -> String {
 
 /// Read every non-directory entry of a jar (zip) into memory.
 pub fn read_zip(path: &str) -> Result<BTreeMap<String, Vec<u8>>, String> {
+    read_selected(path, |_| true)
+}
+
+fn read_selected(
+    path: &str,
+    accept: impl Fn(&str) -> bool,
+) -> Result<BTreeMap<String, Vec<u8>>, String> {
     let file = fs::File::open(path).map_err(|e| format!("{path}: {e}"))?;
     let mut zip = zip::ZipArchive::new(file).map_err(|e| format!("{path}: {e}"))?;
     let mut files = BTreeMap::new();
@@ -38,6 +45,9 @@ pub fn read_zip(path: &str) -> Result<BTreeMap<String, Vec<u8>>, String> {
             continue;
         }
         let name = entry.name().map_err(|e| e.to_string())?.to_string();
+        if !accept(&name) {
+            continue;
+        }
         let mut data = Vec::new();
         entry.read_to_end(&mut data).map_err(|e| e.to_string())?;
         files.insert(name, data);
@@ -60,58 +70,72 @@ pub fn write_string_map(out: &str, map: BTreeMap<String, String>) -> Result<(), 
     fs::write(path, text + "\n").map_err(|e| format!("{out}: {e}"))
 }
 
-/// `data/minecraft/tags/<kind>/*.json` -> one pretty-printed string per tag.
+type Documents = BTreeMap<String, Value>;
+
+fn documents(jar: &str, prefixes: &[&str]) -> Result<Documents, String> {
+    let files = read_selected(jar, |name| {
+        name.ends_with(".json") && prefixes.iter().any(|prefix| name.starts_with(prefix))
+    })?;
+    files
+        .into_iter()
+        .map(|(name, data)| {
+            let value = serde_json::from_slice(&data).map_err(|e| format!("{name}: {e}"))?;
+            Ok((name, value))
+        })
+        .collect()
+}
+
+fn entries<'a>(
+    docs: &'a Documents,
+    prefix: &'a str,
+) -> impl Iterator<Item = (&'a str, &'a str, &'a Value)> {
+    docs.iter().filter_map(move |(name, value)| {
+        let id = name.strip_prefix(prefix)?.strip_suffix(".json")?;
+        Some((name.as_str(), id, value))
+    })
+}
+
+fn write_documents(docs: &Documents, prefix: &str, out: &str) -> Result<(), String> {
+    write_string_map(
+        out,
+        entries(docs, prefix)
+            .map(|(_, id, value)| (format!("minecraft:{id}"), pretty(value)))
+            .collect(),
+    )
+}
+
+const DAMAGE: &str = "data/minecraft/damage_type/";
+
+/// One ZIP scan for the four device tables. Keep the sorted order and last duplicate.
+pub fn export_metadata(jar: &str, out: [&str; 4]) -> Result<(), String> {
+    let prefixes = [
+        "data/minecraft/tags/block/",
+        "data/minecraft/tags/damage_type/",
+        DAMAGE,
+    ];
+    let docs = documents(jar, &prefixes)?;
+    for (prefix, path) in prefixes.into_iter().zip(out) {
+        write_documents(&docs, prefix, path)?;
+    }
+    write_catalog(&docs, out[3])
+}
+
 pub fn export_tags(jar: &str, out: &str, kind: &str) -> Result<(), String> {
-    let files = read_zip(jar)?;
     let prefix = format!("data/minecraft/tags/{kind}/");
-    let mut tags = BTreeMap::new();
-    for (name, data) in &files {
-        let Some(rest) = name.strip_prefix(&prefix) else {
-            continue;
-        };
-        let Some(id) = rest.strip_suffix(".json") else {
-            continue;
-        };
-        let id = format!("minecraft:{id}");
-        let value: Value = serde_json::from_slice(data).map_err(|e| format!("{name}: {e}"))?;
-        // The exporter stores each tag's own JSON as a string, pretty-printed.
-        tags.insert(id, pretty(&value));
-    }
-    write_string_map(out, tags)
+    write_documents(&documents(jar, &[&prefix])?, &prefix, out)
 }
 
-/// `damage-types.json`: each damage type's JSON as a pretty-printed string.
 pub fn export_damage_types(jar: &str, out: &str) -> Result<(), String> {
-    let files = read_zip(jar)?;
-    let prefix = "data/minecraft/damage_type/";
-    let mut types = BTreeMap::new();
-    for (name, data) in &files {
-        let Some(rest) = name.strip_prefix(prefix) else {
-            continue;
-        };
-        let Some(id) = rest.strip_suffix(".json") else {
-            continue;
-        };
-        let id = format!("minecraft:{id}");
-        let value: Value = serde_json::from_slice(data).map_err(|e| format!("{name}: {e}"))?;
-        types.insert(id, pretty(&value));
-    }
-    write_string_map(out, types)
+    write_documents(&documents(jar, &[DAMAGE])?, DAMAGE, out)
 }
 
-/// `damage-catalog.json`: id/message/scaling/exhaustion/effects/death columns.
 pub fn export_damage_catalog(jar: &str, out: &str) -> Result<(), String> {
-    let files = read_zip(jar)?;
-    let prefix = "data/minecraft/damage_type/";
+    write_catalog(&documents(jar, &[DAMAGE])?, out)
+}
+
+fn write_catalog(docs: &Documents, out: &str) -> Result<(), String> {
     let mut types = Vec::new();
-    for (name, data) in &files {
-        let Some(rest) = name.strip_prefix(prefix) else {
-            continue;
-        };
-        let Some(id) = rest.strip_suffix(".json") else {
-            continue;
-        };
-        let value: Value = serde_json::from_slice(data).map_err(|e| format!("{name}: {e}"))?;
+    for (name, id, value) in entries(docs, DAMAGE) {
         let object = value
             .as_object()
             .ok_or_else(|| format!("{name}: not an object"))?;
@@ -210,4 +234,41 @@ pub fn run_light(args: &[String]) -> Option<Result<(), String>> {
         _ => return None,
     };
     Some(result)
+}
+
+#[cfg(test)]
+mod metadata_tests {
+    use super::*;
+    use std::io::Write;
+
+    #[test]
+    fn metadata_ignores_unrelated_json_and_keeps_nested_ids() {
+        let root = std::env::temp_dir().join(format!("hzr-meta-{}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        let jar = root.join("client.jar");
+        let mut zip = zip::ZipWriter::new(fs::File::create(&jar).unwrap());
+        for (path, data) in [
+            ("data/minecraft/tags/block/a/b.json", r#"{"values":[]}"#),
+            ("data/minecraft/tags/damage_type/c.json", r#"{"values":[]}"#),
+            (
+                "data/minecraft/damage_type/d.json",
+                r#"{"message_id":"burn"}"#,
+            ),
+            ("assets/unused.json", "invalid"),
+        ] {
+            zip.start_file(path, zip::write::SimpleFileOptions::default())
+                .unwrap();
+            zip.write_all(data.as_bytes()).unwrap();
+        }
+        drop(zip.finish().unwrap());
+        let paths = ["a", "b", "c", "d"].map(|name| root.join(name).to_string_lossy().into_owned());
+        export_metadata(jar.to_str().unwrap(), paths.each_ref().map(String::as_str)).unwrap();
+        let docs =
+            paths.map(|path| serde_json::from_slice::<Value>(&fs::read(path).unwrap()).unwrap());
+        assert!(docs[0]["minecraft:a/b"].is_string());
+        assert!(docs[1]["minecraft:c"].is_string());
+        assert!(docs[2]["minecraft:d"].is_string());
+        assert_eq!(docs[3]["types"][0]["message_id"], "burn");
+        fs::remove_dir_all(root).unwrap();
+    }
 }

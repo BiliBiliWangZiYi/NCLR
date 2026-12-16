@@ -48,13 +48,9 @@ mod behaviour_signal;
 #[path = "../../hzr-bytecode/src/classfile.rs"]
 mod classfile;
 
-#[path = "block.rs"]
-#[allow(unused, clippy::all)]
-mod block;
+use hzr_export_shapes::block;
 
-#[path = "states.rs"]
-#[allow(unused, clippy::all)]
-mod states;
+use hzr_export_shapes::states;
 
 /// Exporter columns (fixed order).
 pub const COLUMN_STURDY: usize = 0;

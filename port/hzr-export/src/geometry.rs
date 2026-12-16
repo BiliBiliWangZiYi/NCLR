@@ -45,17 +45,12 @@
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::Read;
 use std::path::Path;
 use std::rc::Rc;
 
-#[path = "block.rs"]
-#[allow(unused)]
-mod block;
+use hzr_export_shapes::block;
 
-#[path = "states.rs"]
-#[allow(unused)]
-mod states;
+use hzr_export_shapes::states;
 
 use classfile::ClassFile;
 
@@ -463,33 +458,15 @@ pub struct Coverage {
 }
 
 struct Jar {
-    files: BTreeMap<String, Vec<u8>>,
+    files: std::sync::Arc<hzr_export_shapes::JarFiles>,
     classes: RefCell<BTreeMap<String, Option<Rc<ClassFile>>>>,
     names: Vec<String>,
 }
 
 impl Jar {
     fn open(path: &Path) -> Result<Jar, String> {
-        let file = fs::File::open(path).map_err(|error| format!("{}: {error}", path.display()))?;
-        let mut archive =
-            zip::ZipArchive::new(file).map_err(|error| format!("{}: {error}", path.display()))?;
-        let mut files = BTreeMap::new();
-        let mut names = Vec::new();
-        for index in 0..archive.len() {
-            let mut entry = archive.by_index(index).map_err(|error| error.to_string())?;
-            if entry.is_dir() {
-                continue;
-            }
-            let name = entry.name().map_err(|error| error.to_string())?.to_string();
-            if let Some(stripped) = name.strip_suffix(".class") {
-                names.push(stripped.to_string());
-            }
-            let mut data = Vec::new();
-            entry
-                .read_to_end(&mut data)
-                .map_err(|error| format!("{name}: {error}"))?;
-            files.insert(name, data);
-        }
+        let files = hzr_export_shapes::JarFiles::open(path)?;
+        let names = files.class_names.clone();
         Ok(Jar {
             files,
             classes: RefCell::new(BTreeMap::new()),

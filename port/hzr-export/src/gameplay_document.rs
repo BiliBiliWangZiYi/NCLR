@@ -12,7 +12,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 #[path = "gameplay_final_fields.rs"]
 #[allow(dead_code)]
@@ -56,10 +56,10 @@ pub fn write(jar_path: &Path, root: &Path) -> Result<Coverage, String> {
 // ---------------------------------------------------------------------------
 
 /// The `Facts` shape `gameplay::compact` compresses.
-struct Facts {
+struct Facts<'a> {
     fields: Vec<String>,
     blocks: Vec<String>,
-    values: Vec<Vec<Value>>,
+    values: Vec<Vec<&'a Value>>,
     blocks_per_state: Vec<usize>,
 }
 
@@ -77,7 +77,7 @@ fn strings(value: &Value, what: &str) -> Result<Vec<String>, String> {
 }
 
 /// Turns the compact table back into the semantic `[state][field]` matrix.
-fn decode(document: &Value) -> Result<Facts, String> {
+fn decode(document: &Value) -> Result<Facts<'_>, String> {
     let fields = strings(&document["fields"], "fields")?;
     let blocks = strings(&document["blocks"], "blocks")?;
     let constant_fields = strings(&document["constant_fields"], "constant_fields")?;
@@ -100,11 +100,6 @@ fn decode(document: &Value) -> Result<Facts, String> {
     let mut varying_slots: BTreeMap<&str, usize> = BTreeMap::new();
     for (slot, field) in varying_fields.iter().enumerate() {
         varying_slots.insert(field.as_str(), slot);
-    }
-    // The state a block starts at (its first state), so constant rows can be found per block.
-    let mut first_state: BTreeMap<usize, usize> = BTreeMap::new();
-    for (state, block) in blocks_per_state.iter().enumerate() {
-        first_state.entry(*block).or_insert(state);
     }
     let per_state = document["per_state"]
         .as_array()
@@ -133,7 +128,6 @@ fn decode(document: &Value) -> Result<Facts, String> {
                     .get(field)
                     .and_then(Value::as_array)
                     .and_then(|dictionary| dictionary.get(index))
-                    .cloned()
                     .ok_or_else(|| format!("{field} has no entry {index}"))?
             } else if let Some(slot) = varying_slots.get(field.as_str()) {
                 let index = per_state
@@ -147,7 +141,6 @@ fn decode(document: &Value) -> Result<Facts, String> {
                     .get(field)
                     .and_then(Value::as_array)
                     .and_then(|dictionary| dictionary.get(index))
-                    .cloned()
                     .ok_or_else(|| format!("{field} has no entry {index}"))?
             } else {
                 return Err(format!("{field} is neither constant nor varying"));
@@ -156,7 +149,6 @@ fn decode(document: &Value) -> Result<Facts, String> {
         }
         values.push(row);
     }
-    let _ = first_state;
     Ok(Facts {
         fields,
         blocks,
@@ -165,140 +157,9 @@ fn decode(document: &Value) -> Result<Facts, String> {
     })
 }
 
-fn key(value: &Value) -> String {
-    serde_json::to_string(value).unwrap_or_default()
-}
+#[path = "gameplay_compact.rs"]
+mod gameplay_compact;
 
-/// `gameplay::compact`, verbatim in behaviour: dictionaries are in first-appearance order.
 fn compact(facts: &Facts) -> Value {
-    let fields = facts.fields.len();
-    let mut constant = vec![true; fields];
-    let mut first_seen: BTreeMap<&str, Vec<&Value>> = BTreeMap::new();
-    for (state, block) in facts.blocks_per_state.iter().enumerate() {
-        let block = facts.blocks[*block].as_str();
-        let row = first_seen.entry(block).or_default();
-        if row.is_empty() {
-            row.extend(facts.values[state].iter());
-        } else {
-            for (field, value) in row.iter().enumerate() {
-                if key(value) != key(&facts.values[state][field]) {
-                    constant[field] = false;
-                }
-            }
-        }
-    }
-    let mut blocks: Vec<String> = Vec::new();
-    let mut position: BTreeMap<String, usize> = BTreeMap::new();
-    let mut first_state: BTreeMap<String, usize> = BTreeMap::new();
-    for (state, block) in facts.blocks_per_state.iter().enumerate() {
-        let name = &facts.blocks[*block];
-        first_state.entry(name.clone()).or_insert(state);
-        if !position.contains_key(name) {
-            position.insert(name.clone(), blocks.len());
-            blocks.push(name.clone());
-        }
-    }
-    let mut dictionaries = Map::new();
-    let mut index_of: Vec<BTreeMap<String, usize>> = Vec::with_capacity(fields);
-    for field in 0..fields {
-        let mut order: Vec<String> = Vec::new();
-        let mut map: BTreeMap<String, usize> = BTreeMap::new();
-        let mut walk = |value: &Value| {
-            let text = key(value);
-            if !map.contains_key(&text) {
-                map.insert(text.clone(), order.len());
-                order.push(text);
-            }
-        };
-        if constant[field] {
-            for block in &blocks {
-                walk(&facts.values[first_state[block]][field]);
-            }
-        } else {
-            for row in &facts.values {
-                walk(&row[field]);
-            }
-        }
-        let mut list = Vec::with_capacity(order.len());
-        for text in &order {
-            list.push(serde_json::from_str::<Value>(text).unwrap_or(Value::Null));
-        }
-        dictionaries.insert(facts.fields[field].clone(), Value::Array(list));
-        index_of.push(map);
-    }
-    let constant_fields: Vec<usize> = (0..fields).filter(|field| constant[*field]).collect();
-    let mut per_block = Map::new();
-    for block in &blocks {
-        let state = first_state[block];
-        let mut row = Vec::with_capacity(constant_fields.len());
-        for field in &constant_fields {
-            row.push(Value::from(
-                index_of[*field][&key(&facts.values[state][*field])] as u64,
-            ));
-        }
-        per_block.insert(block.clone(), Value::Array(row));
-    }
-    let varying_fields: Vec<usize> = (0..fields).filter(|field| !constant[*field]).collect();
-    let mut per_state = Vec::with_capacity(facts.values.len());
-    for state in 0..facts.values.len() {
-        let mut row = Vec::with_capacity(varying_fields.len());
-        for field in &varying_fields {
-            row.push(Value::from(
-                index_of[*field][&key(&facts.values[state][*field])] as u64,
-            ));
-        }
-        per_state.push(Value::Array(row));
-    }
-    let mut root = Map::new();
-    root.insert(
-        "fields".to_string(),
-        Value::Array(
-            facts
-                .fields
-                .iter()
-                .map(|field| Value::String(field.clone()))
-                .collect(),
-        ),
-    );
-    root.insert(
-        "constant_fields".to_string(),
-        Value::Array(
-            constant_fields
-                .iter()
-                .map(|field| Value::String(facts.fields[*field].clone()))
-                .collect(),
-        ),
-    );
-    root.insert(
-        "varying_fields".to_string(),
-        Value::Array(
-            varying_fields
-                .iter()
-                .map(|field| Value::String(facts.fields[*field].clone()))
-                .collect(),
-        ),
-    );
-    root.insert("dictionaries".to_string(), Value::Object(dictionaries));
-    root.insert(
-        "blocks".to_string(),
-        Value::Array(
-            blocks
-                .iter()
-                .map(|block| Value::String(block.clone()))
-                .collect(),
-        ),
-    );
-    root.insert("per_block".to_string(), Value::Object(per_block));
-    root.insert(
-        "blocks_per_state".to_string(),
-        Value::Array(
-            facts
-                .blocks_per_state
-                .iter()
-                .map(|block| Value::from(*block as u64))
-                .collect(),
-        ),
-    );
-    root.insert("per_state".to_string(), Value::Array(per_state));
-    Value::Object(root)
+    gameplay_compact::encode(&facts.fields, &facts.blocks, &facts.values, &facts.blocks_per_state)
 }

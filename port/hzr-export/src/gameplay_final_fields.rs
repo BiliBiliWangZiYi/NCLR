@@ -21,13 +21,9 @@ use crate::classfile;
 #[allow(dead_code)]
 mod missing;
 
-#[path = "block.rs"]
-#[allow(dead_code)]
-mod block;
+use hzr_export_shapes::block;
 
-#[path = "states.rs"]
-#[allow(dead_code)]
-mod states;
+use hzr_export_shapes::states;
 
 #[path = "voxelshape.rs"]
 #[allow(dead_code)]
@@ -241,29 +237,12 @@ pub fn write(jar_path: &Path, root: &Path) -> Result<Coverage, String> {
 // ---------------------------------------------------------------------------
 
 struct Jar {
-    files: BTreeMap<String, Vec<u8>>,
+    files: hzr_export_shapes::ClassFiles,
 }
 
 impl Jar {
     fn open(path: &Path) -> Result<Jar, String> {
-        let file = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let mut archive =
-            zip::ZipArchive::new(file).map_err(|e| format!("{}: {e}", path.display()))?;
-        let mut files = BTreeMap::new();
-        for index in 0..archive.len() {
-            let mut entry = archive.by_index(index).map_err(|e| e.to_string())?;
-            if entry.is_dir() {
-                continue;
-            }
-            let name = entry.name().map_err(|e| e.to_string())?.to_string();
-            if !name.ends_with(".class") {
-                continue;
-            }
-            let mut data = Vec::new();
-            std::io::Read::read_to_end(&mut entry, &mut data)
-                .map_err(|e| format!("{name}: {e}"))?;
-            files.insert(name.trim_end_matches(".class").to_string(), data);
-        }
+        let files = hzr_export_shapes::ClassFiles::open(path)?;
         Ok(Jar { files })
     }
 

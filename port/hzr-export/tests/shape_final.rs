@@ -23,8 +23,7 @@
 //! The test also writes the bundle to a temporary directory and re-reads it with
 //! `geometry::read_table`, so the encoder path is covered as well.
 
-#[path = "../src/shape_final.rs"]
-mod shape_final;
+use hzr_export_shapes::shape_final;
 
 // The evaluator's own copies of the state/registry/table modules: the table
 // types must be the same instances the evaluator produces.

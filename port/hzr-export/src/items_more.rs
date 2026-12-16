@@ -26,8 +26,7 @@ use serde_json::{Map, Value};
 #[path = "items_data.rs"]
 mod base;
 
-#[path = "block.rs"]
-mod block;
+use hzr_export_shapes::block;
 
 #[path = "items.rs"]
 mod items;
@@ -40,7 +39,7 @@ pub fn items_components(jar_path: &Path) -> Result<(BTreeMap<String, Value>, Cov
     let ids = items::item_ids(jar_path)?;
     let registry = block::registry(jar_path)?;
     let mut by_id: BTreeMap<&str, &block::Block> = BTreeMap::new();
-    for entry in &registry {
+    for entry in registry.iter() {
         by_id.insert(entry.id.as_str(), entry);
     }
     for id in &ids {
