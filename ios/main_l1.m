@@ -3782,7 +3782,8 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
 @property (nonatomic, strong) NSMutableDictionary<NSString *, NSString *> *triggerModes;
 @property (nonatomic, strong) NSMutableSet<NSString *> *swipeThroughKeys;
 @property (nonatomic, assign) CGFloat buttonSize;
-@property (nonatomic, assign) CGFloat opacity;
+/// Per-key opacity (`keyOpacities` in keymap.json), 0.15-1.0; missing is 100%.
+@property (nonatomic, strong) NSMutableDictionary<NSString *, NSNumber *> *keyOpacities;
 @property (nonatomic, copy) NSString *touchMode;
 @property (nonatomic, assign) BOOL splitControls;
 @property (nonatomic, assign) BOOL dynamicJoystick;
@@ -3818,6 +3819,8 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
 - (BOOL)saveWithError:(NSError **)error;
 - (NSString *)path;
 - (void)addKey:(NSString *)key label:(NSString *)label;
+- (CGFloat)opacityForKey:(NSString *)key;
+- (void)setOpacity:(CGFloat)opacity forKey:(NSString *)key;
 - (NSString *)addMenuKey:(NSString *)key label:(NSString *)label screen:(NSInteger)screen;
 - (NSString *)labelForCanvasKey:(NSString *)key;
 /// Whether a touch at `point` (points) lands on a control the game draws for
@@ -3879,7 +3882,6 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
         NCLRInventoryKeyboard : @"键盘",
         NCLRPauseKeyboard : @"键盘",
     } mutableCopy];
-    self.opacity = 0.55;
     self.layoutVersion = 2;
     self.deletedKeys = [NSMutableSet set];
     self.triggerModes = [NSMutableDictionary dictionary];
@@ -3925,10 +3927,6 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
     NSNumber *size = json[@"buttonSize"];
     if ([size isKindOfClass:[NSNumber class]]) {
         self.buttonSize = MAX(0.5, MIN(2.0, size.doubleValue));
-    }
-    NSNumber *opacity = json[@"opacity"];
-    if ([opacity isKindOfClass:[NSNumber class]]) {
-        self.opacity = MAX(0.15, MIN(1.0, opacity.doubleValue));
     }
     NSString *mode = NCLRString(json[@"touchMode"]);
     if (mode.length > 0) {
@@ -3990,6 +3988,15 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
         for (NSString *key in json[@"labels"]) {
             NSString *text = json[@"labels"][key];
             if ([text isKindOfClass:NSString.class] && text.length > 0) self.labels[key] = text;
+        }
+    }
+    self.keyOpacities = [NSMutableDictionary dictionary];
+    if ([json[@"keyOpacities"] isKindOfClass:NSDictionary.class]) {
+        for (NSString *key in json[@"keyOpacities"]) {
+            NSNumber *value = json[@"keyOpacities"][key];
+            if (key.length == 0 || ![value isKindOfClass:NSNumber.class] ||
+                !isfinite(value.doubleValue)) continue;
+            self.keyOpacities[key] = @(MAX(0.15, MIN(1.0, value.doubleValue)));
         }
     }
     NSMutableDictionary *pairs = [json[@"menuButtons"] isKindOfClass:NSDictionary.class]
@@ -4262,9 +4269,9 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
     NSMutableDictionary *json = NCLRReadRawKeymap();
     [json removeObjectForKey:@"invertY"];
     [json removeObjectForKey:@"useOnce"];
+    [json removeObjectForKey:@"opacity"];
     json[@"layoutVersion"] = @(self.layoutVersion);
     json[@"buttonSize"] = @(self.buttonSize);
-    json[@"opacity"] = @(self.opacity);
     json[@"touchMode"] = self.touchMode ?: @"crosshair";
     json[@"splitControls"] = @(self.splitControls);
     json[@"dynamicJoystick"] = @(self.dynamicJoystick);
@@ -4284,6 +4291,7 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
     json[@"menuKeys"] = self.menuKeys ?: @[];
     json[@"bindings"] = self.bindings ?: @{};
     json[@"layout"] = self.positions ?: @{};
+    json[@"keyOpacities"] = self.keyOpacities ?: @{};
     json[@"triggerModes"] = self.triggerModes ?: @{};
     json[@"swipeThrough"] = self.swipeThroughKeys.allObjects ?: @[];
     NSData *data = [NSJSONSerialization dataWithJSONObject:json
@@ -4301,6 +4309,19 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
     if (file.length == 0) [self.art removeObjectForKey:key];
     else self.art[key] = file;
     [self save];
+}
+
+- (CGFloat)opacityForKey:(NSString *)key {
+    NSNumber *value = key.length ? self.keyOpacities[key] : nil;
+    if (![value isKindOfClass:NSNumber.class] || !isfinite(value.doubleValue)) return 1.0;
+    return MAX(0.15, MIN(1.0, value.doubleValue));
+}
+
+- (void)setOpacity:(CGFloat)opacity forKey:(NSString *)key {
+    if (key.length == 0) return;
+    CGFloat value = MAX(0.15, MIN(1.0, opacity));
+    if (value >= 0.9995) [self.keyOpacities removeObjectForKey:key];
+    else self.keyOpacities[key] = @(value);
 }
 
 - (void)setCombination:(nullable NSArray<NSString *> *)keys forKey:(NSString *)key {
@@ -7735,8 +7756,8 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
 @property (nonatomic, strong) UIButton *menuToggle;
 @property (nonatomic, strong) UIStackView *sizeRow;
 @property (nonatomic, strong) UISegmentedControl *sizePresetControl;
-@property (nonatomic, strong) UISlider *opacitySlider;
-@property (nonatomic, strong) UILabel *opacityValue;
+@property (nonatomic, strong) UISlider *keyOpacitySlider;
+@property (nonatomic, strong) UILabel *keyOpacityValue;
 @property (nonatomic, strong) UISegmentedControl *modeControl;
 @property (nonatomic, strong) UISwitch *dynamicSwitch;
 @property (nonatomic, strong) UISegmentedControl *presetControl;
@@ -8144,28 +8165,6 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     self.sizeRow.translatesAutoresizingMaskIntoConstraints = NO;
     [self.sizeValue.widthAnchor constraintEqualToConstant:48.0].active = YES;
 
-    UILabel *opacityLabel = [self label:@"按钮透明度" size:12.0 weight:UIFontWeightSemibold
-                                  color:NCLRColor(0.94, 0.94, 0.94, 1.0)];
-    self.opacitySlider = [[UISlider alloc] init];
-    self.opacitySlider.translatesAutoresizingMaskIntoConstraints = NO;
-    self.opacitySlider.minimumValue = 0.15f;
-    self.opacitySlider.maximumValue = 1.0f;
-    self.opacitySlider.value = NCLRKeymap.shared.opacity;
-    self.opacitySlider.minimumTrackTintColor = NCLRColor(0.95, 0.95, 0.95, 1.0);
-    [self.opacitySlider addTarget:self action:@selector(opacityChanged:)
-                 forControlEvents:UIControlEventValueChanged];
-    self.opacityValue = [self label:[NSString stringWithFormat:@"%.0f%%", NCLRKeymap.shared.opacity * 100.0]
-                                size:11.0 weight:UIFontWeightSemibold
-                               color:NCLRColor(0.95, 0.95, 0.95, 1.0)];
-    self.opacityValue.textAlignment = NSTextAlignmentRight;
-    UIStackView *opacityRow = [[UIStackView alloc] initWithArrangedSubviews:
-        @[opacityLabel, self.opacitySlider, self.opacityValue]];
-    opacityRow.axis = UILayoutConstraintAxisHorizontal;
-    opacityRow.spacing = 10.0;
-    opacityRow.alignment = UIStackViewAlignmentCenter;
-    opacityRow.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.opacityValue.widthAnchor constraintEqualToConstant:48.0].active = YES;
-
     self.modeControl = [[UISegmentedControl alloc] initWithItems:
         @[@"摇杆·准心", @"摇杆·触控", @"十字键·触控", @"十字键·准心"]];
     NSInteger modeIndex = [@[@"crosshair", @"tap", @"dpad"] indexOfObject:NCLRKeymap.shared.touchMode];
@@ -8304,7 +8303,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     menuPairSizeRow.translatesAutoresizingMaskIntoConstraints = NO;
     [self.menuPairSizeValue.widthAnchor constraintEqualToConstant:48.0].active = YES;
     UIStackView *settings = [[UIStackView alloc] initWithArrangedSubviews:
-        @[self.styleControl, menuPairSizeRow, self.sizeRow, opacityRow,
+        @[self.styleControl, menuPairSizeRow, self.sizeRow,
           self.modeControl, dynamicRow, leftRow, sprintRow, sensitivityRow,
           deadzoneRow, sprintButtonRow, iconLabelsRow]];
     settings.axis = UILayoutConstraintAxisVertical;
@@ -8471,6 +8470,31 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     keySizeRow.axis = UILayoutConstraintAxisHorizontal;
     keySizeRow.spacing = 10.0;
     keySizeRow.alignment = UIStackViewAlignmentCenter;
+    UILabel *keyOpacityLabel = [self label:@"按键不透明度" size:12.0 weight:UIFontWeightSemibold
+                                       color:NCLRColor(0.94, 0.94, 0.94, 1.0)];
+    self.keyOpacitySlider = [[UISlider alloc] init];
+    self.keyOpacitySlider.minimumValue = 0.15f;
+    self.keyOpacitySlider.maximumValue = 1.0f;
+    self.keyOpacitySlider.value = 1.0f;
+    self.keyOpacitySlider.enabled = NO;
+    self.keyOpacitySlider.accessibilityLabel = @"按键不透明度";
+    self.keyOpacitySlider.minimumTrackTintColor = NCLRColor(0.95, 0.95, 0.95, 1.0);
+    [self.keyOpacitySlider addTarget:self action:@selector(keySizeEditingStarted)
+                    forControlEvents:UIControlEventTouchDown];
+    [self.keyOpacitySlider addTarget:self action:@selector(keySizeEditingFinished)
+                    forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside |
+                                     UIControlEventTouchCancel];
+    [self.keyOpacitySlider addTarget:self action:@selector(keyOpacityChanged:)
+                    forControlEvents:UIControlEventValueChanged];
+    self.keyOpacityValue = [self label:@"100%" size:11.0 weight:UIFontWeightSemibold
+                                  color:NCLRColor(0.95, 0.95, 0.95, 1.0)];
+    self.keyOpacityValue.textAlignment = NSTextAlignmentRight;
+    [self.keyOpacityValue.widthAnchor constraintEqualToConstant:48.0].active = YES;
+    UIStackView *keyOpacityRow = [[UIStackView alloc] initWithArrangedSubviews:
+        @[keyOpacityLabel, self.keyOpacitySlider, self.keyOpacityValue]];
+    keyOpacityRow.axis = UILayoutConstraintAxisHorizontal;
+    keyOpacityRow.spacing = 10.0;
+    keyOpacityRow.alignment = UIStackViewAlignmentCenter;
     UILabel *keyVisibleLabel = [self label:@"显示" size:12.0 weight:UIFontWeightSemibold
                                     color:NCLRColor(0.94, 0.94, 0.94, 1.0)];
     self.keyVisibleSwitch = [[UISwitch alloc] init];
@@ -8553,8 +8577,9 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     keyLabelRow.spacing = 10.0;
     keyLabelRow.alignment = UIStackViewAlignmentCenter;
     [keyLabelRow.heightAnchor constraintGreaterThanOrEqualToConstant:36.0].active = YES;
-    [inspector addObjectsFromArray:@[keyWidthRow, keySizeRow, keyLabelRow, self.keyArtButton, keyVisibleRow,
-                                      self.triggerControl, swipeThroughRow, self.deleteKeyButton]];
+    [inspector addObjectsFromArray:@[keyWidthRow, keySizeRow, keyOpacityRow, keyLabelRow,
+                                      self.keyArtButton, keyVisibleRow, self.triggerControl,
+                                      swipeThroughRow, self.deleteKeyButton]];
     UIStackView *keyStack = [[UIStackView alloc] initWithArrangedSubviews:inspector];
     keyStack.axis = UILayoutConstraintAxisVertical;
     keyStack.spacing = 9.0;
@@ -8635,6 +8660,10 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
                                                                               action:@selector(tapKey:)]];
         [self.preview addSubview:button];
         self.previewButtons[key] = button;
+    }
+    for (NSString *key in self.previewButtons) {
+        UIButton *button = self.previewButtons[key];
+        button.alpha = [NCLRKeymap.shared opacityForKey:key];
     }
     [self.preview bringSubviewToFront:self.selection];
     [self.preview bringSubviewToFront:self.resizeHandle];
@@ -8874,6 +8903,11 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     self.keyWidthValue.text = [NSString stringWithFormat:@"%.2f", width];
     self.keyWidthSlider.enabled = key.length > 0;
     self.keyVisibleSwitch.on = key.length > 0 && ![NCLRKeymap.shared isHidden:key];
+    CGFloat keyOpacity = key.length > 0 ? [NCLRKeymap.shared opacityForKey:key] : 1.0;
+    self.keyOpacitySlider.enabled = key.length > 0;
+    self.keyOpacitySlider.value = keyOpacity;
+    self.keyOpacityValue.text = [NSString stringWithFormat:@"%.0f%%", keyOpacity * 100.0];
+    self.keyOpacitySlider.accessibilityValue = self.keyOpacityValue.text;
     NSString *art = key.length ? [NCLRKeymap.shared artForKey:key] : nil;
     [self.keyArtButton setTitle:(art.length > 0 ? @"更换图片 / 清除" : @"选择图片")
                        forState:UIControlStateNormal];
@@ -8895,6 +8929,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     return @{@"positions": [keymap.positions copy], @"hidden": [keymap.hiddenKeys copy],
              @"bindings": [keymap.bindings copy], @"deletedKeys": [keymap.deletedKeys copy],
              @"combinations": [keymap.combinations copy] ?: @{}, @"labels": [keymap.labels copy] ?: @{},
+             @"keyOpacities": [keymap.keyOpacities copy] ?: @{},
              @"menuKeys": [keymap.menuKeys mutableCopy],
              @"triggerModes": [keymap.triggerModes copy] ?: @{},
              @"swipeThrough": [keymap.swipeThroughKeys copy] ?: [NSSet set]};
@@ -8927,6 +8962,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     keys.bindings = [snapshot[@"bindings"] mutableCopy];
     keys.combinations = [snapshot[@"combinations"] mutableCopy] ?: [NSMutableDictionary dictionary];
     keys.labels = [snapshot[@"labels"] mutableCopy] ?: [NSMutableDictionary dictionary];
+    keys.keyOpacities = [snapshot[@"keyOpacities"] mutableCopy] ?: [NSMutableDictionary dictionary];
     keys.deletedKeys = [snapshot[@"deletedKeys"] mutableCopy];
     keys.menuKeys = [snapshot[@"menuKeys"] mutableCopy] ?: [NSMutableArray array];
     keys.triggerModes = [snapshot[@"triggerModes"] mutableCopy];
@@ -8993,6 +9029,20 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     self.keyWidthValue.text = [NSString stringWithFormat:@"%.2f", sender.value];
     if (!sender.isTracking) [NCLRKeymap.shared save];
     [self.preview setNeedsLayout];
+}
+
+- (void)keyOpacityChanged:(UISlider *)sender {
+    if (self.selectedKey.length == 0) return;
+    NSDictionary *before = sender.isTracking ? nil : [self keyLayoutSnapshot];
+    [NCLRKeymap.shared setOpacity:sender.value forKey:self.selectedKey];
+    self.keyOpacityValue.text = [NSString stringWithFormat:@"%.0f%%", sender.value * 100.0];
+    sender.accessibilityValue = self.keyOpacityValue.text;
+    UIButton *button = self.previewButtons[self.selectedKey];
+    button.alpha = sender.value;
+    if (before) {
+        [self pushUndo:before];
+        [NCLRKeymap.shared save];
+    }
 }
 
 - (void)keyVisibleChanged:(UISwitch *)sender {
@@ -9369,10 +9419,6 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     [self presentViewController:alert animated:YES completion:nil];
 }
 
-- (void)opacityChanged:(UISlider *)slider {
-    self.opacityValue.text = [NSString stringWithFormat:@"%.0f%%", slider.value * 100.0];
-}
-
 - (void)modeChanged:(UISegmentedControl *)control {
 }
 
@@ -9539,7 +9585,6 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 }
 - (void)saveKeymap {
     NCLRKeymap.shared.buttonSize = self.sizeSlider.value;
-    NCLRKeymap.shared.opacity = self.opacitySlider.value;
     NSInteger mode = MAX(0, MIN(3, self.modeControl.selectedSegmentIndex));
     NCLRKeymap.shared.touchMode = @[@"crosshair", @"tap", @"dpad", @"dpad"][mode];
     NCLRKeymap.shared.splitControls = mode == 3;
@@ -9597,11 +9642,13 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
         CGRect button = CGRectMake(left, top, width, height);
         BOOL move = [key isEqualToString:@"move"];
         CGFloat radius = move && !dpad ? MIN(width, height) / 2 : MIN(6.0, height / 4);
-        [[NCLRAccent() colorWithAlphaComponent:layout.opacity] setFill];
+        CGFloat opacity = [layout opacityForKey:key];
+        [[NCLRAccent() colorWithAlphaComponent:opacity] setFill];
         [[UIBezierPath bezierPathWithRoundedRect:button cornerRadius:radius] fill];
         if (move) {
             UIImage *icon = [UIImage systemImageNamed:dpad ? @"dpad" : @"circle.circle"];
-            UIImage *symbol = [icon imageWithTintColor:UIColor.whiteColor
+            UIColor *symbolColor = [UIColor.whiteColor colorWithAlphaComponent:opacity];
+            UIImage *symbol = [icon imageWithTintColor:symbolColor
                                         renderingMode:UIImageRenderingModeAlwaysOriginal];
             CGFloat size = MIN(width, height) * 0.55;
             [symbol drawInRect:CGRectMake(CGRectGetMidX(button) - size / 2,
@@ -9616,7 +9663,8 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
             UIFont *font = [UIFont systemFontOfSize:MIN(12.0, height * 0.62) weight:UIFontWeightSemibold];
             [title drawInRect:CGRectMake(left + 1, CGRectGetMidY(button) - font.lineHeight / 2,
                 width - 2, font.lineHeight) withAttributes:@{
-                    NSFontAttributeName: font, NSForegroundColorAttributeName: UIColor.whiteColor,
+                    NSFontAttributeName: font,
+                    NSForegroundColorAttributeName: [UIColor.whiteColor colorWithAlphaComponent:opacity],
                     NSParagraphStyleAttributeName: paragraph
                 }];
         }

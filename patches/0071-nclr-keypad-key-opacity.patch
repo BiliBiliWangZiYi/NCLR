@@ -1,0 +1,113 @@
+diff --git a/crates/horizon-client-render/src/touch/layout.rs b/crates/horizon-client-render/src/touch/layout.rs
+index bd1eda3..ef6e0da 100644
+--- a/crates/horizon-client-render/src/touch/layout.rs
++++ b/crates/horizon-client-render/src/touch/layout.rs
+@@ -470,11 +470,16 @@ impl Settings {
+         if let Some(scale) = json.get("buttonSize").and_then(|v| v.as_f64()) {
+             self.button_scale = (scale as f32).clamp(0.5, 2.5);
+         }
+-        let opacity = json
+-            .get("opacity")
+-            .and_then(|v| v.as_f64())
+-            .map(|v| (v as f32).clamp(0.0, 1.0))
+-            .unwrap_or(0.65);
++        // Button opacity is per key now. Older files had one global `opacity`
++        // field; it is deliberately ignored so individual buttons carry their
++        // own value (100% when unset).
++        let key_opacity = |id: &str| -> f32 {
++            json.get("keyOpacities")
++                .and_then(|v| v.get(id))
++                .and_then(|v| v.as_f64())
++                .map(|v| (v as f32).clamp(0.0, 1.0))
++                .unwrap_or(1.0)
++        };
+         if let Some(mode) = json.get("touchMode").and_then(|v| v.as_str()) {
+             self.mode = match mode {
+                 "tap" => Mode::Tap,
+@@ -605,7 +610,12 @@ impl Settings {
+                 let y = position.get("y").and_then(|v| v.as_f64()).unwrap_or(0.3) as f32;
+                 let size = position.get("size").and_then(|v| v.as_f64()).unwrap_or(0.12) as f32;
+                 let width = position.get("width").and_then(|v| v.as_f64()).unwrap_or(size as f64) as f32;
+-                let mut placement = Placement { center: [x, y], size, width, opacity };
++                let mut placement = Placement {
++                    center: [x, y],
++                    size,
++                    width,
++                    opacity: key_opacity(id),
++                };
+                 placement.sanitize();
+                 self.menu_buttons.push(MenuButton {
+                     screen,
+@@ -646,6 +656,7 @@ impl Settings {
+                         // Old menu layouts were wide by 2.2; preserve that shape.
+                         placement.width = (v as f32) * 2.2;
+                     }
++                    placement.opacity = key_opacity(id);
+                     placement.sanitize();
+                     self.menu_escape[index] = placement;
+                 }
+@@ -671,6 +682,7 @@ impl Settings {
+                     } else if let Some(v) = value.get("size").and_then(|v| v.as_f64()) {
+                         placement.width = (v as f32) * 2.2;
+                     }
++                    placement.opacity = key_opacity(id);
+                     placement.sanitize();
+                     self.menu_keyboard[index] = placement;
+                 }
+@@ -694,7 +706,7 @@ impl Settings {
+                 center: [x, y],
+                 size,
+                 width,
+-                opacity,
++                opacity: key_opacity(id),
+             };
+             if let Some(control) = control {
+                 for row in &mut self.layouts {
+@@ -989,6 +1001,47 @@ mod tests {
+         assert!((y + h / 2.0 - 90.0).abs() < 0.1);
+     }
+ 
++    #[test]
++    fn per_key_opacity_replaces_the_old_global_value() {
++        let file = temp_file("key-opacities");
++        std::fs::write(
++            &file,
++            br#"{
++                "opacity": 0.25,
++                "keyOpacities": {
++                    "jump": 0.4,
++                    "custom.foo": 0.6,
++                    "menu.foo": 0.3,
++                    "inventoryEscape": 0.7
++                },
++                "bindings": {
++                    "jump": "Space",
++                    "custom.foo": "F3",
++                    "menu.foo": "E"
++                },
++                "layout": {
++                    "jump": {"x":0.8,"y":0.8,"size":0.1,"width":0.1},
++                    "attack": {"x":0.9,"y":0.6,"size":0.1,"width":0.1},
++                    "custom.foo": {"x":0.3,"y":0.3,"size":0.1,"width":0.1},
++                    "menu.foo": {"x":0.4,"y":0.4,"size":0.1,"width":0.1},
++                    "inventoryEscape": {"x":0.1,"y":0.1,"size":0.1,"width":0.2}
++                },
++                "menuKeys": [{"id":"menu.foo","screen":"inventory","label":"E"}]
++            }"#,
++        )
++        .unwrap();
++        let mut s = Settings::default();
++        s.apply_launcher_keymap(&file);
++        std::fs::remove_file(&file).unwrap();
++        assert!((s.layouts[0][Control::Jump as usize].opacity - 0.4).abs() < 0.0001);
++        assert!((s.layouts[0][Control::Attack as usize].opacity - 1.0).abs() < 0.0001);
++        let custom = s.extra_buttons.iter().find(|b| b.label == "F3").unwrap();
++        assert!((custom.placement.opacity - 0.6).abs() < 0.0001);
++        let menu = s.menu_buttons.iter().find(|b| b.label == "E").unwrap();
++        assert!((menu.placement.opacity - 0.3).abs() < 0.0001);
++        assert!((s.menu_escape[0].opacity - 0.7).abs() < 0.0001);
++    }
++
+     #[test]
+     fn missing_bad_or_partial_files_fall_back_to_defaults() {
+         assert_eq!(Settings::load(&temp_file("absent")), Settings::default());

@@ -259,3 +259,7 @@ apply(root / "patches/0069-nclr-touchpad-boat-move.patch")
 # Custom touch shortcuts are game actions, not menu buttons; don't play the
 # vanilla UI click when one is pressed. Built-in offhand/shield feedback stays.
 apply(root / "patches/0070-nclr-silence-extra-buttons.patch")
+
+# Keypad opacity is per key; the old global keymap opacity is gone. The
+# launcher stores each button's value in keyOpacities.
+apply(root / "patches/0071-nclr-keypad-key-opacity.patch")
