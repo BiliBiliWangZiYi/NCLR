@@ -21,11 +21,11 @@ workflows:
         script: |
           source "$HOME/.cargo/env"
           cd "$HORIZON_DIR"
-          IPHONEOS_DEPLOYMENT_TARGET=15.0 cargo build -p horizon-ios --target aarch64-apple-ios --profile fast
+          IPHONEOS_DEPLOYMENT_TARGET=15.0 cargo build -p horizon-ios --target aarch64-apple-ios --profile release
       - name: Package NCLR
         script: |
           cd "$CM_BUILD_DIR"
-          HORIZON_DIR="$HORIZON_DIR" PROFILE=fast \
+          HORIZON_DIR="$HORIZON_DIR" PROFILE=release \
             APP_NAME=NCLR \
             MAIN_SOURCE="$PWD/ios/main_l1.m" \
             INFO_PLIST="$PWD/ios/Info-launcher.plist" \

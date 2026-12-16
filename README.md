@@ -64,7 +64,7 @@ NCLR 包含作者移植并整合的 Rust 资源导出与设备端组装链路。
 ```bash
 rustup target add aarch64-apple-ios wasm32-unknown-unknown
 HORIZON_DIR="$PWD/.local/horizon" bash scripts/prepare-horizon.sh
-HORIZON_DIR="$PWD/.local/horizon" PROFILE=fast bash scripts/build-launcher.sh
+HORIZON_DIR="$PWD/.local/horizon" PROFILE=release bash scripts/build-launcher.sh
 ```
 
 产物位于 `dist/`，构建脚本会同时写出带提交号和工作区状态的 manifest。

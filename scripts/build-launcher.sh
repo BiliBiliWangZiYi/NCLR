@@ -6,7 +6,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 HORIZON_DIR="${HORIZON_DIR:-$ROOT/.local/horizon}"
 TARGET_DIR="${CARGO_TARGET_DIR:-$HORIZON_DIR/target}"
-PROFILE="${PROFILE:-fast}"
+# Ship the engine with thin LTO and one codegen unit; `fast` is for iteration.
+PROFILE="${PROFILE:-release}"
 MAIN_SOURCE="$ROOT/ios/main_l1.m"
 BUILD_NUMBER="${BUILD_NUMBER:-$(date -u +%Y%m%d%H%M)}"
 IPA_NAME="${IPA_NAME:-NCLR-unsigned.ipa}"

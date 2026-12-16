@@ -22,12 +22,12 @@ jobs:
           name: Build engine
           command: |
             cd "$HOME/horizon"
-            IPHONEOS_DEPLOYMENT_TARGET=15.0 cargo build -p horizon-ios --target aarch64-apple-ios --profile fast
+            IPHONEOS_DEPLOYMENT_TARGET=15.0 cargo build -p horizon-ios --target aarch64-apple-ios --profile release
       - run:
           name: Package NCLR
           command: |
             export HORIZON_DIR="$HOME/horizon"
-            HORIZON_DIR="$HORIZON_DIR" PROFILE=fast \
+            HORIZON_DIR="$HORIZON_DIR" PROFILE=release \
               APP_NAME=NCLR \
               MAIN_SOURCE="$PWD/ios/main_l1.m" \
               INFO_PLIST="$PWD/ios/Info-launcher.plist" \

@@ -55,7 +55,7 @@ jobs:
           set -euxo pipefail
           cd "$HORIZON_DIR"
           IPHONEOS_DEPLOYMENT_TARGET=15.0 \
-            cargo build -p horizon-ios --target aarch64-apple-ios --profile fast
+            cargo build -p horizon-ios --target aarch64-apple-ios --profile release
       - name: Build WASM smoke package
         env:
           HORIZON_DIR: ${{ runner.temp }}/horizon
@@ -97,7 +97,7 @@ jobs:
         run: |
           set -euxo pipefail
           BUILD_NUMBER="$(TZ=Asia/Shanghai date +%Y%m%d%H%M)" \
-          HORIZON_DIR="$HORIZON_DIR" PROFILE=fast \
+          HORIZON_DIR="$HORIZON_DIR" PROFILE=release \
             APP_NAME=NCLR \
             MAIN_SOURCE="$PWD/ios/main_l1.m" \
             INFO_PLIST="$PWD/ios/Info-launcher.plist" \
