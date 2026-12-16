@@ -255,3 +255,7 @@ apply(root / "patches/0068-nclr-menu-pair-size.patch")
 # Native launcher touchpad keeps its ordinary movement control in a boat, so
 # up/down drive forward/back. Stock Bedrock controls keep their two paddles.
 apply(root / "patches/0069-nclr-touchpad-boat-move.patch")
+
+# Custom touch shortcuts are game actions, not menu buttons; don't play the
+# vanilla UI click when one is pressed. Built-in offhand/shield feedback stays.
+apply(root / "patches/0070-nclr-silence-extra-buttons.patch")

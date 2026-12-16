@@ -1,0 +1,47 @@
+diff --git a/crates/horizon-client-render/src/touch.rs b/crates/horizon-client-render/src/touch.rs
+index b5debda..78e4d76 100644
+--- a/crates/horizon-client-render/src/touch.rs
++++ b/crates/horizon-client-render/src/touch.rs
+@@ -635,7 +635,6 @@ impl TouchControls {
+             }
+             let button = &self.settings.extra_buttons[index];
+             let swipe_through = button.swipe_through;
+-            self.clicked = true;
+             if button.toggle {
+                 let down = if self.extra_latched.remove(&index) {
+                     false
+diff --git a/crates/horizon-client-render/src/touch/tests/mod.rs b/crates/horizon-client-render/src/touch/tests/mod.rs
+index e025861..885e0c5 100644
+--- a/crates/horizon-client-render/src/touch/tests/mod.rs
++++ b/crates/horizon-client-render/src/touch/tests/mod.rs
+@@ -64,6 +64,30 @@ fn swap_hands_sends_one_press_and_shield_holds_until_release() {
+     assert_eq!(t.poll_state().triggers[0], 0.0);
+ }
+ 
++#[test]
++fn extra_button_presses_do_not_play_a_ui_click() {
++    let center = [0.5, 0.5];
++    let mut t = TouchControls::default();
++    t.viewport(844, 390);
++    t.settings.extra_buttons.push(crate::touch::layout::ExtraButton {
++        label: "F3".into(),
++        keys: Vec::new(),
++        label_text: None,
++        art: None,
++        placement: Placement {
++            center,
++            size: 0.12,
++            width: 0.12,
++            opacity: 1.0,
++        },
++        toggle: false,
++        swipe_through: false,
++    });
++    t.update(1, center, true, false);
++    assert!(!t.clicked);
++    assert_eq!(t.key_events(), [("F3".into(), true)]);
++}
++
+ #[test]
+ fn shield_uses_the_use_button_in_crosshair_layouts() {
+     let mut t = TouchControls {
