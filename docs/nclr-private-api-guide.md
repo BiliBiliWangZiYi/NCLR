@@ -233,9 +233,11 @@ cargo horizon-mod build --wasm
   ```bash
   nclr-wasm-verify "$NCLR/ios/wasm-std" path/to/my_private_mod.hmod
   ```
-- 注意 shipped `ios/wasm-std` 必须是与当前引擎对应的版本（2da1c007 目前还没
-  重建；旧的 std 会被 `Backend::level_block_shape changed` 拒绝）。重建 std 后
-  再跑。
+- 2da1c007 的 std 已用新引擎重新生成且与旧版字节一致（sha256 `c1d04e08…`）；
+  smoke 包也已重建并通过验证。若旧模组的调用表里包含上游改过签名的 host call
+  （例如 `Backend::level_block_shape`），它会被 `Call{changed}` 拒绝——这是旧
+  `.hmod` 自身的问题，不是 std 文件的问题；需要用新 SDK 重建它，或为旧调用加
+  changed-call adapter。
 - 真机/游戏内验证：加载模组、触发你新增的 hook/host，检查日志与行为。
 
 ## 7. 私有 API 的 ABI 规则（必须遵守）
@@ -276,7 +278,7 @@ cargo horizon-mod build --wasm
 | 报 `Layout { built, game }` 或 `built for another version...` | 旧 guest 的 layout 指纹不被接受（或 layout 改变但 ABI 不匹配） | 保持 `MOD_ABI = 1` 的兼容路径；确认旧 layout 放行逻辑；不要把 ABI 乱改 |
 | `legacy ABI1 codec changed (...)` | 新上游改了 payload 写入点，投影计数/结构没同步 | 更新 payload 投影表并复核旧 guest 字段顺序 |
 | hook 没触发/编译找不到 `fire_nclr_*` 或 host 方法 | 文件不在生成器识别的目录、方法名/签名不匹配 | 照同目录现有文件结构声明；重新 `cargo check` 触发生成 |
-| 旧 `.hmod` 在新引擎加载被拒绝，报 `Backend::level_block_shape changed` | 随包 wasm std 还是旧引擎构建的 | 用新引擎重建 `ios/wasm-std` 与 smoke，更新 manifest 与 `check-media-abi.py` 哈希 |
+| 旧 `.hmod` 在新引擎加载被拒绝，报 `Backend::level_block_shape changed` | 旧 `.hmod` 的调用表用了旧签名的 host call（旧 std 本身重新生成后与新版字节一致，不是 std 文件的问题） | 用新 SDK/引擎重建该模组；要兼容它就为旧签名加 changed-call adapter |
 | `cargo horizon-mod` 找不到自定义 API | 用了上游 SDK/旧 `.horizon/sdk` | 改用当前 NCLR 引擎的 `crates/horizon-mod-api` 路径或本地 SDK |
 
 ## 10. 最小示例流程（汇总）

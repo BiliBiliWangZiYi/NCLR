@@ -26,7 +26,7 @@
 
 ## 1. 现状基线（2026-12-17）
 
-- 当前正式分支：`upstream/horizon-2da1c007`，远端 `ff19fd5`；底座上游
+- 当前正式分支：`upstream/horizon-2da1c007`，远端见 git log；底座上游
   `2da1c007d805b4090fc10812762944a3d1a59667`（比 `87f37a793e` 多 144 个提交）。
 - 迁移分支：`9ff3d72 feat(engine): port NCLR from Horizon 87f37a to upstream 2da1c007`
   + `ff19fd5 docs`；`upstream/horizon-87f37a` 仍为 `a51bf3c`。
@@ -41,10 +41,16 @@
   通过；`cargo check` 通过 `horizon-mod-api-gen` / `horizon-mod-api` /
   `horizon-client --lib` / `horizon-client --tests`；`cargo test -p horizon-mod-wasm
   --lib` 128 passed / 0 failed / 7 ignored；`nclrf-engine-api` 17 项通过。
-- **当前最大缺口**：`ios/wasm-std` 与 smoke 仍是 87f37a 构建的产物；新引擎的
-  `nclr-wasm-verify` 拒绝它们：`Backend::level_block_shape changed`，旧 std 与
-  旧 smoke 包都需要为 2da1c007 重建。iOS/Xcode 构建与真机验证也还没做。
-  在这些完成前，旧模组还不能算通过回归。
+- 已用 Rust 1.99.1 + `wasm32-unknown-unknown` rust-std/rust-src 重新生成 std：
+  结果与现有 `ios/wasm-std/horizon-wasm-std-1.99.1.wasm` **字节一致**
+  （sha256 `c1d04e08…`），std 与 `check-media-abi.py` 的 std 哈希无需改动。
+  用 2da1c007 引擎构建的 `cargo-horizon-mod` 重新生成
+  `fixtures/wasm-smoke/wasm_smoke.hmod`（`horizon-mod.toml` 的 sha512 更新为
+  `cc60cecd…`），`nclr-wasm-verify ios/wasm-std <新 smoke>` 通过。
+- **当前最大缺口**：旧的 87f37a smoke/模组自身调用表包含已改签名的 host call
+  （如 `Backend::level_block_shape`），在新引擎被 `Call{changed}` 拒绝；还没有
+  changed-call adapter，也没有真实旧模组回归集/自动差异门禁。iOS/Xcode 构建与
+  真机验证也还没做。在这些完成前，旧模组还不能算通过回归。
 
 ## 2. 总体架构：冻接口 + 适配层 + 自动化
 
@@ -91,10 +97,10 @@ NCLR 公共模组 / NCLR 私有模组
 
 ### P0：让 2da1c007 真正可交付（当前）
 
-1. 在有 wasm32 工具链的环境（macOS 或安装同版本 `wasm32-unknown-unknown`）用
-   2da1c007 引擎重建 `horizon-wasm-std-1.99.1.wasm` 与 smoke `wasm_smoke.hmod`；
-   同步 `ios/wasm-std/manifest.json`、`fixtures/wasm-smoke/horizon-mod.toml`、
-   `scripts/check-media-abi.py` 里的 std 哈希和 fixture 的 sha512。
+1. **（已完成 2026-12-17）** 用 Rust 1.99.1 + wasm32 rust-std/rust-src 重跑
+   `cargo-horizon-mod wasm-std`（生成 std 与旧 std 字节一致，无需改 std 哈希），
+   并用新引擎重建 `fixtures/wasm-smoke/wasm_smoke.hmod` 与
+   `fixtures/wasm-smoke/horizon-mod.toml`；新 verifier 对新 smoke 验证通过。
 2. 用新 `nclr-wasm-verify` 跑旧的 87f37a smoke/模组，记录被拒绝的调用。第一个
    是 `Backend::level_block_shape`：为它加第一个旧→新签名适配器，重新验证到
    旧样本通过；按同样方法处理之后的 changed call。

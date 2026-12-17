@@ -54,15 +54,26 @@ target/CARGO_HOME 使用纯 ASCII 路径。
 - `cargo test -p nclrf-engine-api` 通过（17 tests）。
 - `scripts/check-launcher-source.sh`、`bash -n scripts/prepare-horizon.sh`、
   `bash -n scripts/build-launcher.sh` 通过。
+- 用 Rust 1.99.1（host）+ `wasm32-unknown-unknown` rust-std/rust-src 运行
+  `cargo-horizon-mod wasm-std`：重新生成的 std 与现有
+  `ios/wasm-std/horizon-wasm-std-1.99.1.wasm` **字节一致**
+  （sha256 `c1d04e08…`），所以 std 与 `check-media-abi.py` 的 std 哈希无需改动。
+- 从 2da1c007 引擎构建 `cargo-horizon-mod` 并重建
+  `fixtures/wasm-smoke/wasm_smoke.hmod`（sha512 见
+  `fixtures/wasm-smoke/horizon-mod.toml`，`cc60cecd…`）；
+  `nclr-wasm-verify ios/wasm-std fixtures/wasm-smoke/wasm_smoke.hmod` 通过
+  （shared-library link、package linking、API and initialization passed for 1
+  packages）。
+- 旧 87f37a smoke 在新 verifier 上被拒绝：`Backend::level_block_shape changed`
+  ——旧构建自身的调用表用了已改签名的 host call；它留作旧模组回归夹具，等待
+  changed-call adapter 或重建流程。
 
 ## 未完成 / 仍依赖其它环境
 
-- **wasm 标准库与 smoke 包仍是 87f37a 时代产物，尚未为 2da1c007 重建**：新引擎
-  的 `nclr-wasm-verify` 拒绝旧的 `ios/wasm-std/horizon-wasm-std-1.99.1.wasm`
-  （`Backend::level_block_shape` changed）。需要能编译 wasm32 的环境重新生成
-  std、重建 smoke 包，并同步 `ios/wasm-std/manifest.json`、
-  `fixtures/wasm-smoke/horizon-mod.toml` 与 `scripts/check-media-abi.py` 中的
-  标准库哈希。本机 bundled Rust 只有 host rustlib，未做这一步。
+- **旧 ABI1 模组兼容适配器尚未实现**：依赖已变更 host call（如
+  `Backend::level_block_shape`）的旧模组会被 `Call{changed}` 拒绝；尚无
+  old-layout→new-signature 适配器与真实旧模组回归集。ABI 差异门禁、payload
+  投影 schema 化也还没有落地（见 `docs/nclr-horizon-update-plan.md` P0/P1）。
 - **iOS/Xcode 构建未验证**：没有 xcrun/iPhoneOS SDK；`horizon-ios` 静态库、
   `ios/build.sh`、`build-launcher.sh`、IPA 与真机启动/触控/Mod 加载/音频回归
   仍需 macOS + Xcode 27。iOS-only 代码（`#[cfg(target_os = "ios")]`）的
