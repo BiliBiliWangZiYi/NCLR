@@ -31194,7 +31194,7 @@ index 9cec15967602c716321aa65f922bfb4eebf7ac3c..8501236c64554296bf5d548f052cda4c
      m.head_pitch = pitch;
      // LivingEntity.readAdditionalSaveData: `setSharedFlag(7, getBooleanOr(FallFlying, false))`.
 diff --git a/crates/horizon-client/src/entry.rs b/crates/horizon-client/src/entry.rs
-index 14979fcc4bd5036de458fbf85b90035136dd4f97..9f0353bcabd30e13e9938a71f5c36601cc27176b 100644
+index 14979fcc4bd5036de458fbf85b90035136dd4f97..6199d4f9e0f123712083f47f9fbf1bedc35a5228 100644
 --- a/crates/horizon-client/src/entry.rs
 +++ b/crates/horizon-client/src/entry.rs
 @@ -1,6 +1,9 @@
@@ -31617,21 +31617,6 @@ index 14979fcc4bd5036de458fbf85b90035136dd4f97..9f0353bcabd30e13e9938a71f5c36601
  #[cfg(test)]
  mod installation_tests {
      #[test]
-@@ -579,3 +978,14 @@ mod installation_tests {
-         assert!(super::installation_refusals(&[]).is_empty());
-     }
- }
-+
-+#[cfg(target_os = "ios")]
-+static IOS_VIRTUAL_MOUSE_MODE: AtomicBool = AtomicBool::new(false);
-+#[cfg(target_os = "ios")]
-+pub fn set_ios_virtual_mouse_mode(enabled: bool) {
-+    IOS_VIRTUAL_MOUSE_MODE.store(enabled, Ordering::SeqCst);
-+}
-+#[cfg(target_os = "ios")]
-+pub fn ios_virtual_mouse_mode() -> bool {
-+    IOS_VIRTUAL_MOUSE_MODE.load(Ordering::SeqCst)
-+}
 diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
 index ba7237786e28253bbd4a85e08ddc5ffce5cb47ac..a78b111c1c1134b5a8f939a3ceaa95ec6ccdfead 100644
 --- a/crates/horizon-client/src/game.rs
@@ -34259,7 +34244,7 @@ index 5a1daae395b06932c07cc40b00571daad8a4b3b1..fa67faed2d988298255a159c823bbefe
              // PvP & HUD's shield size (100% is vanilla's), toward the hand holding it.
              let shield_size = self.pvp_shield_size();
 diff --git a/crates/horizon-client/src/game/interface/hud.rs b/crates/horizon-client/src/game/interface/hud.rs
-index ea9e876393f4442a823944840df1f5b0183f38c7..4bd77ba4e809bc4f10731b1ffd22c9d921cd5613 100644
+index ea9e876393f4442a823944840df1f5b0183f38c7..edee5c1e69906c8a8687f57bd7cb40a424f9f137 100644
 --- a/crates/horizon-client/src/game/interface/hud.rs
 +++ b/crates/horizon-client/src/game/interface/hud.rs
 @@ -83,6 +83,49 @@ impl Game<'_> {
@@ -34305,7 +34290,7 @@ index ea9e876393f4442a823944840df1f5b0183f38c7..4bd77ba4e809bc4f10731b1ffd22c9d9
 +            let pixels_per_point = self.window.as_ref().map_or(1.0, |w| w.scale_factor()) as f32;
 +            batch.draw_menu_cursor(
 +                &self.gui.atlas,
-+                self.cursor,
++                self.cursor.pixel(),
 +                pixels_per_point * self.touch.settings.cursor_scale,
 +            );
 +        }
