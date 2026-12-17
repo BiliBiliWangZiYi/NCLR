@@ -58886,7 +58886,7 @@ index 0000000000000000000000000000000000000000..acb231a6c0f5d0c35b00fd789ed6c606
 +    }
 +}
 diff --git a/crates/horizon-mod-wasm/src/lib.rs b/crates/horizon-mod-wasm/src/lib.rs
-index c5c294f6cb54859392f81be03b134683e71daa52..e87adeab5da6f0f57b2d8b0109a251d7e89a9e40 100644
+index c5c294f6cb54859392f81be03b134683e71daa52..00cfe0739c9c1c7f5536491615f76db6c4ba4d33 100644
 --- a/crates/horizon-mod-wasm/src/lib.rs
 +++ b/crates/horizon-mod-wasm/src/lib.rs
 @@ -4,6 +4,7 @@
@@ -59311,7 +59311,38 @@ index c5c294f6cb54859392f81be03b134683e71daa52..e87adeab5da6f0f57b2d8b0109a251d7
  #[cfg(test)]
  mod tests {
      use super::*;
-@@ -1163,42 +1249,21 @@ mod tests {
+@@ -1062,10 +1148,21 @@ mod tests {
+     /// A guest answering `CALLS` as a current mod and running `body` for every other
+     /// hook, with the given `horizon_layout`.
+     fn subscription_guest(layout: u64, body: &str) -> Vec<u8> {
++        subscription_guest_abi(layout, body, None)
++    }
++
++    /// The same guest with an explicit `horizon_mod_abi` export. An incompatible
++    /// ABI is needed to exercise the strict layout refusal under NclRf, because a
++    /// missing export means legacy ABI 1 and is accepted across layout changes.
++    fn subscription_guest_abi(layout: u64, body: &str, mod_abi: Option<u32>) -> Vec<u8> {
++        let mod_abi = mod_abi
++            .map(|abi| format!(r#"(func (export "horizon_mod_abi") (result i32) i32.const {abi})"#))
++            .unwrap_or_default();
+         wat::parse_str(format!(
+             r#"(module
+                 (@custom "dylink.0" "\01\04\00\00\00\00")
+                 (import "env" "memory" (memory 1))
++                {mod_abi}
+                 (func (export "horizon_layout") (result i64) i64.const {layout})
+                 (func (export "horizon_in") (param i32) (result i32) i32.const 512)
+                 (func (export "horizon_hook") (param i32) (result i64) {})
+@@ -1124,7 +1221,7 @@ mod tests {
+     fn a_layout_mismatch_still_advises_rebuilding() {
+         crate::test_stack::on_guest_stack(|| {
+             let mut package = package("outdated_layout", "1.0.0", "", 'd', "t", "");
+-            package.module = subscription_guest(*mod_api::wire::LAYOUT ^ 1, "i64.const 0");
++            package.module = subscription_guest_abi(*mod_api::wire::LAYOUT ^ 1, "i64.const 0", Some(0));
+             let loaded = load(&subscription_std(), vec![package]);
+             assert!(loaded.mods.is_empty());
+             assert_eq!(loaded.refused.len(), 1);
+@@ -1163,42 +1260,21 @@ mod tests {
          let library = declaring("big_lib", 'a', Some(2048));
          let addon = declaring("addon", 'b', Some(1536));
          let plain = declaring("plain", 'c', None);
@@ -59965,7 +59996,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..fd9c6b8ae4b1474c1303e63dea4e8ba7
          let ptr = (result >> 32) as usize;
          let len = result as u32;
 diff --git a/crates/horizon-mod-wasm/src/runtime_tests.rs b/crates/horizon-mod-wasm/src/runtime_tests.rs
-index f9b493c63a3947a0bcc026d8840dac9b77324530..4380fdc65d1ffee1241384783f115a64e603c202 100644
+index f9b493c63a3947a0bcc026d8840dac9b77324530..b299d001d4d9b955c8f0b710f8c8e0e7b5847517 100644
 --- a/crates/horizon-mod-wasm/src/runtime_tests.rs
 +++ b/crates/horizon-mod-wasm/src/runtime_tests.rs
 @@ -412,7 +412,12 @@ fn trap_and_deadline_stop_the_group() {
@@ -59982,11 +60013,21 @@ index f9b493c63a3947a0bcc026d8840dac9b77324530..4380fdc65d1ffee1241384783f115a64
      })
  }
  #[test]
-@@ -832,21 +837,35 @@ fn layout_mismatch_is_a_mods_page_refusal() {
+@@ -831,22 +836,44 @@ fn invalid_import_input_is_a_trap_not_a_host_panic() {
+ fn layout_mismatch_is_a_mods_page_refusal() {
      crate::test_stack::on_guest_stack(|| {
          let engine = engine().unwrap();
-         let bytes = guest(*mod_api::wire::LAYOUT ^ 1, "i64.const 0");
+-        let bytes = guest(*mod_api::wire::LAYOUT ^ 1, "i64.const 0");
 -        let refusal = WasmMod::instantiate(
++        // NclRf lets ABI-compatible mods (including legacy guests without
++        // `horizon_mod_abi`, which default to ABI 1) carry an older layout.
++        // Declare an incompatible mod ABI here so this still exercises the
++        // strict Layout refusal.
++        let bytes = guest_with_exports(
++            *mod_api::wire::LAYOUT ^ 1,
++            "i64.const 0",
++            r#"(func (export "horizon_mod_abi") (result i32) i32.const 0)"#,
++        );
 +        let members = [Member {
 +            name: "test",
 +            module: &bytes,
@@ -60023,7 +60064,7 @@ index f9b493c63a3947a0bcc026d8840dac9b77324530..4380fdc65d1ffee1241384783f115a64
  #[test]
  fn callback_borrows_only_the_lent_context_and_restores_depth() {
      crate::test_stack::on_guest_stack(|| {
-@@ -1075,7 +1094,25 @@ fn nested_load_calls_do_not_extend_the_outer_deadline() {
+@@ -1075,7 +1102,25 @@ fn nested_load_calls_do_not_extend_the_outer_deadline() {
          frame.set_structure_random_mut(&mut random);
          let _ = module.call(CallClass::Hook, frame, 0, None, |_| {}, |r| r.take::<i64>());
          assert!(entered.get());
@@ -60050,7 +60091,7 @@ index f9b493c63a3947a0bcc026d8840dac9b77324530..4380fdc65d1ffee1241384783f115a64
      })
  }
  
-@@ -1236,8 +1273,10 @@ fn calling_module_borrow_is_cleared_after_success_and_trap() {
+@@ -1236,8 +1281,10 @@ fn calling_module_borrow_is_cleared_after_success_and_trap() {
  }
  
  #[test]
@@ -60062,7 +60103,7 @@ index f9b493c63a3947a0bcc026d8840dac9b77324530..4380fdc65d1ffee1241384783f115a64
          let id = crate::boundary::import_id("StructureRandom", "next_long").unwrap();
          let module = module(&format!(
              "i32.const {id} i32.const 0 i32.const 0 i32.const 2048 i32.const 8 call $host drop i64.const 8796093022216"
-@@ -1249,9 +1288,16 @@ fn native_panic_stops_group_before_held_resources_drop() {
+@@ -1249,9 +1296,16 @@ fn native_panic_stops_group_before_held_resources_drop() {
          let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
              module.call(CallClass::Hook, frame, 0, None, |_| {}, |r| r.take::<i64>())
          }));
@@ -60080,7 +60121,7 @@ index f9b493c63a3947a0bcc026d8840dac9b77324530..4380fdc65d1ffee1241384783f115a64
          let group = module
              .running
              .group
-@@ -1392,7 +1438,7 @@ fn released_dispatch_receiver_cannot_reenter_guest_while_unwinding() {
+@@ -1392,7 +1446,7 @@ fn released_dispatch_receiver_cannot_reenter_guest_while_unwinding() {
                  |r| r.take::<()>(),
              )
          }));
@@ -63980,3 +64021,23 @@ index 0000000000000000000000000000000000000000..e5e61a7e2ff60987e59827e39cf3e1dd
 +horizon-client game::potions::tests::saturation_effect_eats_up_to_the_players_max_level lib daily resources
 +horizon-client game::remote::tests::food_rules_follow_the_channel_and_survive_set_health lib daily resources
 +horizon-client-lib hunger::tests::peaceful_regeneration_follows_the_rules_cap_and_max_level lib daily resources
+diff --git a/crates/horizon-mod-wasm/src/runtime_tests/calls.rs b/crates/horizon-mod-wasm/src/runtime_tests/calls.rs
+index f79528ae516c11cd16ea56769ef6167977872ee6..a5b8e71e8cb72de4b3d4e5ce428bec274e75124b 100644
+--- a/crates/horizon-mod-wasm/src/runtime_tests/calls.rs
++++ b/crates/horizon-mod-wasm/src/runtime_tests/calls.rs
+@@ -282,7 +282,14 @@ fn a_changed_transport_value_refuses_the_mod() {
+         for &(name, _) in mod_api::wire::PROTOCOL {
+             assert_ne!(changed(name), *mod_api::wire::LAYOUT, "{name}");
+         }
+-        let older = guest_with_exports(changed("HOST_RELEASE"), "i64.const 0", "");
++        // A guest without `horizon_mod_abi` is a legacy ABI 1 mod, which NclRf
++        // accepts across layout changes. Mark this one as an incompatible ABI
++        // so the strict layout refusal is still the behaviour under test.
++        let older = guest_with_exports(
++            changed("HOST_RELEASE"),
++            "i64.const 0",
++            r#"(func (export "horizon_mod_abi") (result i32) i32.const 0)"#,
++        );
+         assert!(matches!(
+             load(&[("test", &older)]).err().unwrap(),
+             Refusal::Layout { .. }

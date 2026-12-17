@@ -46,16 +46,25 @@ def section(kind, payload):
 
 
 def layout_fixture(path):
-    # A valid shared member whose API fingerprint deliberately differs.
+    # A valid shared member whose API fingerprint deliberately differs. NclRf
+    # accepts an older layout for ABI-1 guests (a missing horizon_mod_abi also
+    # means legacy ABI 1), so this guest declares an incompatible mod ABI and
+    # exports the current transport signatures; the strict Layout refusal is
+    # what remains under test.
     module = b'\0asm\x01\0\0\0'
     module += section(0, name('dylink.0') + b'\x01\x04\0\0\0\0')
-    module += section(1, b'\x02\x60\0\x01\x7e\x60\0\0')
-    module += section(3, b'\x03\0\x01\x01')
+    types = (b'\x04'
+             + b'\x60\x00\x01\x7e'    # () -> i64: horizon_layout
+             + b'\x60\x01\x7f\x01\x7f'  # (i32) -> i32: horizon_in
+             + b'\x60\x01\x7f\x01\x7e'  # (i32) -> i64: horizon_hook
+             + b'\x60\x00\x01\x7f')   # () -> i32: horizon_mod_abi
+    module += section(1, types)
+    module += section(3, b'\x04\x00\x01\x02\x03')
     exports = [name(value) + b'\0' + bytes([index]) for index, value in
-               enumerate(('horizon_layout', 'horizon_in', 'horizon_hook'))]
-    module += section(7, b'\x03' + b''.join(exports))
-    bodies = (b'\0\x42\0\x0b', b'\0\x0b', b'\0\x0b')
-    module += section(10, b'\x03' + b''.join(uleb(len(body)) + body for body in bodies))
+               enumerate(('horizon_layout', 'horizon_in', 'horizon_hook', 'horizon_mod_abi'))]
+    module += section(7, b'\x04' + b''.join(exports))
+    bodies = (b'\0\x42\0\x0b', b'\0\x41\0\x0b', b'\0\x42\0\x0b', b'\0\x41\0\x0b')
+    module += section(10, b'\x04' + b''.join(uleb(len(body)) + body for body in bodies))
     path.mkdir()
     (path / 'mod.wasm').write_bytes(module)
     (path / 'horizon-mod.toml').write_text(
