@@ -21,8 +21,9 @@
   `nclrf/engine-api` 由补丁创建、由脚本加入 workspace。
 - 该补丁是在探针 Horizon worktree（`nclr-nclrf-probe`，不在本仓库）里由提交
   `14ce02f140` → `4ddf655463` → `7aaac753cf` 整合后导出的；本分支把结果落盘为
-  `f336479`。用归档和 prepare 重放后，除根 `Cargo.toml` 的 workspace 成员和
-  归档自带的 `CLAUDE.md` 外，与 `7aaac753cf` 的树逐文件一致。
+  `f336479`，再由 `9e3bdba` 修正三处按旧语义断言的 layout 拒绝测试夹具。用归档
+  和 prepare 重放后，除根 `Cargo.toml` 的 workspace 成员、归档自带的
+  `CLAUDE.md` 以及这三处测试例外，与 `7aaac753cf` 的树逐文件一致。
 - `scripts/apply-nclrf.py` 仅保留作 69ab572 时代的历史记录；在本分支运行会以
   非零退出码直接拒绝（旧补丁序列不能叠加到已含 NclRf 的新基底上）。
 - 旧的逐项补丁（`ios-all.patch`、`ios-frame-generation.patch` 等）保留在
@@ -63,6 +64,13 @@ x86_64-pc-windows-gnu 与自带 gcc，target 目录放在纯 ASCII 路径）：
 - `cargo check -p horizon-world --lib`：通过。
 - `cargo check -p horizon-client --lib`：通过（12 warnings）。
 - `cargo check -p horizon-client --tests`：通过（12 warnings）。
+- `cargo test -p horizon-mod-wasm --lib`：128 passed，0 failed，7 ignored。首跑为
+  125 passed / 3 failed：三个手写 guest 假设“layout 不一致必然拒绝”，但 NclRf
+  对缺失 `horizon_mod_abi` 的 legacy guest 按 ABI 1 放行 layout 差异；给这三个
+  夹具显式导出 `horizon_mod_abi=0` 后通过（`9e3bdba`）。
+- `scripts/test-wasm-std.py` 的 `check_loader` 9 项回归用上面的验证器全部通过：
+  `layout_fixture` 已按 NclRf 语义改为不兼容 mod ABI + 当前 transport 签名
+  （`9e3bdba`）。
 - `cargo build --profile fast -p horizon-mod-wasm --features release-verifier
   --bin nclr-wasm-verify`：通过；用它验证 `ios/wasm-std` 与新重建的
   `fixtures/wasm-smoke/wasm_smoke.hmod`：共享库链接、API 与初始化均通过
@@ -86,12 +94,10 @@ x86_64-pc-windows-gnu 与自带 gcc，target 目录放在纯 ASCII 路径）：
   并做真机验证（启动、触控/手把、Mod 加载、音频、legacy wire 回归）。
 - 该 workflow 只有 `push: main` 和 `workflow_dispatch`，本分支没有已记录的
   Actions run；需要在 GitHub 手动 dispatch `nclr-build`。
-- 测试脚本债务：`scripts/test-wasm-std.py` 的 `layout_fixture` 仍按旧
-  `horizon_in`/`horizon_hook` 签名手写 wasm；在 NclRf ABI 1 下这类模块会走
-  ABI 兼容路径并因签名不符得到 Runtime 拒绝，而不是脚本断言的 Layout 拒绝。
-  `check_preparation` 仍反向撤销旧的逐项补丁序列，未适配单补丁接入；
-  `check_preflight` 需要 macOS 打包工具链。生产验证器（上面的直接调用）已通过，
-  但这两个旧脚本断言尚未更新。
+- 测试脚本债务：`scripts/test-wasm-std.py` 的 `check_preparation` 仍反向撤销旧的
+  逐项补丁序列，未适配单补丁接入；`check_preflight` 需要 macOS 打包工具链。
+  `check_loader` 与生产验证器的直接调用已通过，但整个脚本还不能在 Windows 上
+  跑完。
 
 ## 排查提示
 
