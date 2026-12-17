@@ -91,10 +91,11 @@ target/CARGO_HOME 使用纯 ASCII 路径。
   `register_ticket_controller` 等追加型/返回变化已放行（旧 guest 的
   `register_ticket_controller` 返回旧 u32 slot）。诊断开关
   `NCLR_DEBUG_CALL_MISMATCHES=1` 现在同时收集 import 与 export mismatch。
-  import 侧只剩 `held-EntityRenderLayer::submit`、`held-EntityRenderer::submit`
-  （`EntityRenderState` 新增 `item: Option<ItemRenderState>`；目前仅把 import 侧
-  加白名单以允许加载，旧模组真正运行自定义渲染回调仍需旧 render-state payload 适配，
-  尚未验证）。export 侧 16 个 changed hook（`BlockEntityPart::{can_place_item,screen}`、
+  import 侧的 `held-EntityRenderLayer::submit`、`held-EntityRenderer::submit`
+  （`EntityRenderState` 新增 `item: Option<ItemRenderState>`）也有旧 `EntityRenderStateV1`
+  入参解码（`layout_mismatch` 时），并有 2 个运行时测试：旧调用者传给 held handler 的
+  state 为 `item: None` 且旧七字段逐项不变，当前 layout 调用者保留 `item: Some`。
+  export 侧 16 个 changed hook（`BlockEntityPart::{can_place_item,screen}`、
   `CommandArgumentType::kind`、`EntityRenderLayer::submit`、`EntityRenderer::submit`、
   `Hooks::{item_attribute_modifier,living_model_posed,play_sound,play_sound_source,
   play_streaming_source,register_render_pipelines,render_first_person_body,
@@ -106,43 +107,64 @@ target/CARGO_HOME 使用纯 ASCII 路径。
   事件/回复）；`CommandArgumentType::kind` 只是追加了枚举变体，allowlist 足够。
   `crates/horizon-mod-wasm/src/runtime_tests/legacy_exports.rs` 先用合成旧 layout
   的 WAT guest（真实 87f37a export hash）对 16 个 hook 各做一个运行时测试：校验 host
-  写出的请求字节等于旧 wire 形状，并校验旧形状回复被解码、lift 并写回。另加 3 个
+  写出的请求字节等于旧 wire 形状，并校验旧形状回复被解码、lift 并写回。另有 6 个
   **真实 87f37a SDK 编译的 listener**测试，夹具是
   `fixtures/compat/nclr_legacy_listener-0.1.0-87f37a.hmod`（3,539,967 bytes，
-  sha256 `925115dc…d419f`，只导出 `toast_add` 与 `play_sound`）。测试走生产加载
+  sha256 `925115dc…d419f`，`toast_add`、`play_sound`）和
+  `fixtures/compat/nclr_legacy_listener-0.2.0-87f37a.hmod`（3,550,954 bytes，
+  sha256 `f66dcfba…3d59b`，实现/订阅全部 16 个 changed export）。测试走生产加载
   路径（`Package::read` + `horizon_mod_wasm::load` + `loaded.initialize`，配
-  `ios/wasm-std`）实例化它，再实际触发两个 listener：`toast_add` 的旧 guest 看到
-  `Other`、回写 `NCLR87-TOAST[...]` 标记 title 与 `NCLR87-TOAST-ACK` description、
-  返回 `Flow::Cancel`（`dispatch_toast_add` 使 `cancel == true`）；`play_sound`
-  的旧 9 字段 echo 回复 lift 后 `effects == SoundEffects::NONE`、`instance/starting`
-  不变，`nclr87:probe/cancel` 分支 lift 为 `None`。详见
-  `docs/nclr-runtime-regression-plan.md`。经此，旧 87f37a smoke 与真实 listener
-  夹具都通过 `nclr-wasm-verify ios/wasm-std <fixture>`（package linking、API and
-  initialization passed for 1 package），`scripts/check-mod-compat.py` 2/2 pass；
+  `ios/wasm-std`）实例化它们：
+  - v0.1.0：`toast_add` 的旧 guest 看到 `Other`、回写 `NCLR87-TOAST[...]` 标记 title
+    与 `NCLR87-TOAST-ACK` description、返回 `Flow::Cancel`（`dispatch_toast_add` 使
+    `cancel == true`）；`play_sound` 的旧 9 字段 echo 回复 lift 后
+    `effects == SoundEffects::NONE`、`instance/starting` 不变，
+    `nclr87:probe/cancel` 分支 lift 为 `None`。
+  - v0.2.0：8 个原先未覆盖的 Hooks（`play_sound_source`、`play_streaming_source`、
+    `item_attribute_modifier`、`run_mod_command`、`validate_tickets`、
+    `living_model_posed`、`render_first_person_body`、`register_render_pipelines`）；
+    用捕获式测试 Registrar 从真实 `Hooks::register` 拿到的
+    `BlockEntityPart::{can_place_item,screen}`、`MenuPart::menu_screen`、
+    `CommandArgumentType::kind`；以及从注册事件捕获的 `EntityRenderLayer::submit` /
+    `EntityRenderer::submit`。
+  因此 16/16 changed export 都有真实旧 SDK listener 的运行时证据。另有两个 69ab572
+  legacy profile 测试：旧数值 export id 68（`Hooks::can_eat`）和 numeric import id 51
+  （`Host::is_loaded`）经 `legacy_abi1` 名字映射成功；非 legacy layout 仍禁止 numeric
+  `horizon.host`。修了 `runtime.rs::control`：原来它拒绝所有非保留 id，使
+  `legacy_abi1::import` 永远不可达；现在只对精确旧 layout 放行。**真实 69ab
+  Keystrokes 3.0.1 仍加载不了**：旧 std 没有 `horizon_group_words`（上游 loader 拒绝），
+  临时绕过后旧 `horizon_hook` 又不认当前 CALLS 查询 id；本轮未改这些旧协议门禁。
+  详见 `docs/nclr-runtime-regression-plan.md`。旧 87f37a smoke 与两个真实 listener
+  都通过 `nclr-wasm-verify ios/wasm-std <fixture>`（package linking、API and
+  initialization passed for 1 package），`scripts/check-mod-compat.py` 3/3 pass；
   verifier 本身仍只覆盖加载/初始化。`cargo test -p horizon-mod-wasm --lib`：
-  147 passed、0 failed、7 ignored（16 个合成 WAT + 3 个真实旧 `.hmod`；
-  `runtime_tests::legacy_exports` 过滤 19 passed）。
+  **154 passed、0 failed、7 ignored**（`runtime_tests::legacy_exports` 过滤 26 passed）。
+- **iOS-only 编译修复**：macOS Xcode 27 / CI #528 暴露的 `horizon-client` iOS-only 错误
+  已修（commit `9cfcb46`）：删掉 `entry.rs` 末尾重复的 `IOS_VIRTUAL_MOUSE_MODE` /
+  `set_ios_virtual_mouse_mode` / `ios_virtual_mouse_mode` 第二份定义（保留前面带注释的
+  第一份），并把 `hud.rs` iOS-only `draw_menu_cursor` 调用的 `self.cursor` 改成
+  `self.cursor.pixel()`。Windows `cargo check -p horizon-client --lib` 通过；macOS
+  结果待 CI 重跑。
 
 ## 未完成 / 仍依赖其它环境
 
 - **旧 ABI1 模组兼容仍不完整**：旧 87f37a smoke 已能通过加载/初始化验证；export
-  侧 16 个 changed hook 已有旧 payload 投影，并由合成旧 layout WAT guest 做了运行时
-  回归（`runtime_tests::legacy_exports`，19 项通过，其中 3 项用真实 87f37a SDK
-  编译的 listener `.hmod` 实际触发 `toast_add` 与 `play_sound`）。但真实旧 listener
-  只覆盖 2/16 个 changed export，其余 14 个仍只有合成 WAT guest 的字节级断言；
-  `held-EntityRenderLayer::submit` / `held-EntityRenderer::submit`
-  （`EntityRenderState` 的 `item`）import 侧仍只是白名单放行，旧 render-state
-  payload 适配尚未实现/验证；69ab572 legacy profile 的旧数值 id 映射路径也未覆盖。
+  侧 16 个 changed hook 已有旧 payload 投影，并由合成旧 layout WAT guest（16 个）和
+  真实 87f37a SDK listener（v0.1.0 的 toast_add/play_sound + v0.2.0 的其余 14 个）
+  做了运行时回归（`runtime_tests::legacy_exports` 26 项通过）。import 侧 held 渲染回调
+  的旧 `EntityRenderStateV1` 入参也已适配并测试。仍未覆盖：真实 69ab572 端到端
+  （Keystrokes 3.0.1 受旧 std 无 `horizon_group_words` 与旧 CALLS 协议阻塞，仅有合成
+  legacy-profile 映射测试）；其它 import 侧 `*V1` 适配不在本轮 harness 中。
   payload 投影仍是生成器里的文本级代码，未 schema 化；旧夹具现在有
-  `fixtures/compat/87f37a-wasm-smoke.hmod` 与
-  `fixtures/compat/nclr_legacy_listener-0.1.0-87f37a.hmod` 两个（都只做 load/init，
-  后者的两个 hook 由 lib tests 实际触发）。ABI 差异门禁已实现
-  （`scripts/check-abi-diff.py`）；详见
+  `fixtures/compat/87f37a-wasm-smoke.hmod`、`nclr_legacy_listener-0.1.0-87f37a.hmod`
+  与 `nclr_legacy_listener-0.2.0-87f37a.hmod`（都只做 load/init，后两者的 hook 由
+  lib tests 实际触发）。ABI 差异门禁已实现（`scripts/check-abi-diff.py`）；详见
   `docs/nclr-horizon-update-plan.md`、`docs/nclr-runtime-regression-plan.md`。
-- **iOS/Xcode 构建未验证**：没有 xcrun/iPhoneOS SDK；`horizon-ios` 静态库、
+- **iOS/Xcode 真机验证未做**：没有 xcrun/iPhoneOS SDK；`horizon-ios` 静态库、
   `ios/build.sh`、`build-launcher.sh`、IPA 与真机启动/触控/Mod 加载/音频回归
   仍需 macOS + Xcode 27。iOS-only 代码（`#[cfg(target_os = "ios")]`）的
-  `GuiPointer`/`DisplayKey` 适配只做了静态检查和 grep 修正，未在 host 编译中覆盖。
+  `GuiPointer`/`DisplayKey` 适配的 iOS-only 编译错误已按 CI #528 修复（`9cfcb46`），
+  需用 macOS CI 复验；游戏内行为/真机仍没有跑。
 - `scripts/test-wasm-std.py` 的 `check_preparation` 仍是旧的逐项补丁反向流程，
   `check_preflight` 依赖 macOS 打包工具链，整脚本仍未适配本接入方式。
 - 上游 `main` 可能继续前进；本分支只到 `2da1c007`。

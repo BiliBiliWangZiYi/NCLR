@@ -10,8 +10,9 @@ nclr-wasm-verify ios/wasm-std fixtures/compat/<name>.hmod
 
 | Fixture | Built by | sha256 | Expected on 2da1c007 |
 | --- | --- | --- | --- |
-| `87f37a-wasm-smoke.hmod` | 87f37a port (`wasm_smoke`, 3,513,702 bytes) | `28db4d135b44c83a547bde32e30850ffc5cbf14daed44bc0ef52e1f6b73a6bbc` | **Passes `nclr-wasm-verify`** (linking, API and initialization passed for 1 package) on the 2da1c007 engine as an old-layout guest. This proves load/initialization compatibility only; the smoke's listener hooks are not fired here. The 16 changed export hooks have separate runtime tests (see below). |
-| `nclr_legacy_listener-0.1.0-87f37a.hmod` | Real 87f37a SDK (`horizon-mod-api` from the 87f37a tree), `cargo-horizon-mod` from the same old tree; source `engine87/local-mods/legacy-listener` (`nclr_legacy_listener` 0.1.0, 3,539,967 bytes) | `925115dc828939d771270764639f9f5f99f54db39e772e8c30a9a649d84d419f` | **Passes `nclr-wasm-verify`** on the 2da1c007 engine (linking, API and initialization passed for 1 package). This verifier run is load-only; the package's two changed-export listeners (`toast_add`, `play_sound`) are actually fired by `horizon-mod-wasm` lib tests `runtime_tests::legacy_exports::real_87f37a_listener_*`. |
+| `87f37a-wasm-smoke.hmod` | 87f37a port (`wasm_smoke`, 3,513,702 bytes) | `28db4d135b44c83a547bde32e30850ffc5cbf14daed44bc0ef52e1f6b73a6bbc` | **Passes `nclr-wasm-verify`** (linking, API and initialization passed for 1 package) on the 2da1c007 engine as an old-layout guest. This proves load/initialization compatibility only; the smoke's listener hooks are not fired here. The changed export hooks have separate runtime tests (see below). |
+| `nclr_legacy_listener-0.1.0-87f37a.hmod` | Real 87f37a SDK (`horizon-mod-api` from the 87f37a tree), `cargo-horizon-mod` from the same old tree; source `engine87/local-mods/legacy-listener` (`nclr_legacy_listener` 0.1.0, 3,539,967 bytes) | `925115dc828939d771270764639f9f5f99f54db39e772e8c30a9a649d84d419f` | **Passes `nclr-wasm-verify`** (load/init only). First real listener: implements `toast_add` and `play_sound`; kept as the old-version fixture. Fired by `runtime_tests::legacy_exports::real_87f37a_listener_*` (3 tests). |
+| `nclr_legacy_listener-0.2.0-87f37a.hmod` | Same real 87f37a SDK build tree; `nclr_legacy_listener` 0.2.0, 3,550,954 bytes | `f66dcfba7193bda35799af9e5720b52d3569b63f4317cd6a6b15cc2b7de3d59b` | **Passes `nclr-wasm-verify`** (load/init only). Implements/subscribes to **all 16 changed exports** (same `toast_add`/`play_sound` behavior plus 14 new probe handlers). Fired by `runtime_tests::legacy_exports::real_87f37a_listener_v020_*` (3 tests). |
 
 The current 2da1c007-built smoke is `fixtures/wasm-smoke/wasm_smoke.hmod` and passes.
 
@@ -26,9 +27,10 @@ python3 scripts/check-mod-compat.py \
 ```
 
 `nclr-wasm-verify` returns success when a fixture passes linking, API and
-initialization; that is a load test only.
+initialization; that is a load test only. The three fixtures above are expected to
+pass this load check.
 
-## Legacy hook payload projections (runtime-tested: synthetic guests + real old SDK listener)
+## Legacy hook payload projections (runtime-tested: synthetic guests + real old SDK listeners)
 
 Coverage is 16/16 changed export hooks: 15 explicit old-payload projections plus
 the allowlist-safe `CommandArgumentType::kind` enum append. The three sound hooks
@@ -45,6 +47,11 @@ uses `CommandInvocationV1`; `Hooks::validate_tickets` uses the old u32 slot for
 stack, no state) and lifts the old `[i32; 3]` pos + slot reply into `BlockPos`
 while keeping the current state.
 
+The same `EntityRenderStateV1` decoder is also used on the **import** side for
+`held-EntityRenderLayer::submit` / `held-EntityRenderer::submit`: old guests send
+the seven-field state, the host passes `item: None` to the held handler, and
+current-layout callers keep `item`.
+
 The runtime regression lives in the engine crate, not in this `.hmod` runner:
 `crates/horizon-mod-wasm/src/runtime_tests/legacy_exports.rs` (in
 `patches/nclr-engine-2da1c007.patch`). It is part of the normal lib tests:
@@ -53,39 +60,52 @@ The runtime regression lives in the engine crate, not in this `.hmod` runner:
 cargo test -p horizon-mod-wasm --lib runtime_tests::legacy_exports
 ```
 
-16 of the 19 tests instantiate a hand-written WAT guest through the production
-`WasmMod` runtime with a layout fingerprint different from the current
-`LAYOUT` (so the generated wrapper takes its `layout_mismatch` branch) and with
-the real 87f37a export signature hash in its CALLS table (so the load-time
-`COMPATIBLE_CHANGED_EXPORTS` path is used). The guest records the bytes the host
-writes, the test compares them with the old `*V1` wire encoding, and then checks
-that the old-shaped reply is decoded, lifted and written back into the event.
+That filter runs 26 tests today:
 
-The other three tests load the **real 87f37a-built** `nclr_legacy_listener`
-package above through the production package loader with `ios/wasm-std`
-(`Package::read` -> `horizon_mod_wasm::load` -> `loaded.initialize`), check its old
-subscriptions and then actually fire its two changed-export listeners (direct
-`WasmMod` wrappers and `mod_api::dispatch_toast_add` / `dispatch_play_sound` over
-`loaded.mods`):
+- 16 hand-written old-layout WAT guests (one per changed export): a layout
+  fingerprint different from the current `LAYOUT` so the wrapper takes its
+  `layout_mismatch` branch, and the real 87f37a export signature hash in CALLS so
+  the load-time `COMPATIBLE_CHANGED_EXPORTS` path is used. The guest records the
+  bytes the host writes; the test compares them with the old `*V1` wire encoding
+  and checks the old-shaped reply is decoded, lifted and written back.
+- 3 tests against the v0.1.0 **real 87f37a-built** listener (toast_add direct +
+  dispatch, play_sound echo, `nclr87:probe/cancel` → None).
+- 3 tests against the v0.2.0 real listener: the 8 Hooks not covered before
+  (`play_sound_source`, `play_streaming_source`, `item_attribute_modifier`,
+  `run_mod_command`, `validate_tickets`, `living_model_posed`,
+  `render_first_person_body`, `register_render_pipelines`); the registered
+  `BlockEntityPart` (`can_place_item`, `screen`), `MenuPart::menu_screen` and
+  `CommandArgumentType::kind` handlers captured from the real `Hooks::register`
+  call with a test Registrar; and the `EntityRenderLayer::submit` /
+  `EntityRenderer::submit` handlers captured from the registration events.
+- 2 tests for the import-side held render callbacks (old state → `item: None`, plus
+  a current-layout control that keeps `item: Some`).
+- 2 tests for the frozen 69ab572 legacy profile: a strict WAT guest on layout
+  `7170628247135325645` proves old numeric export id 68 (`Hooks::can_eat`) and old
+  numeric import id 51 (`Host::is_loaded`) are mapped by name; a non-legacy
+  layout is still refused the numeric `horizon.host` transport.
 
-- `toast_add`: `ToastKind::Mod` reaches the old guest as `Other`; the old reply
-  writes back `title = "NCLR87-TOAST[kind=Other;title=<plain>;description=<plain>]"`
-  and `description = Some("NCLR87-TOAST-ACK")` and returns `Flow::Cancel` (direct
-  call keeps `cancelled == false`; `dispatch_toast_add` sets `cancel == true`).
-- `play_sound`: the old guest decodes the 9-field `SoundPlay` and echoes the
-  deterministic changes (identifier `nclr87:echo/...`, volume/pitch swapped,
-  position `+[1,2,3]`, looping/relative flipped, delay `+11`); the lifted reply has
-  `effects == SoundEffects::NONE` (default) and unchanged `instance`/`starting`.
-  `nclr87:probe/cancel` lifts to `sound == None`.
+All three tests that load a real `.hmod` go through the production loader with
+`ios/wasm-std` (`Package::read` → `horizon_mod_wasm::load` → `loaded.initialize`).
+The v0.2.0 package's `toast_add`/`play_sound` behavior is the same as v0.1.0's
+(covered by the v0.1.0 tests), and its other 14 changed-export handlers are all
+fired by the new tests, so all 16 changed exports have real old-SDK listener
+runtime evidence. Registration captures use `install_parts_fixture` (to resolve
+the declared block entity type key) and a test Registrar that records the attached
+`Arc<dyn BlockEntityPart/MenuPart/CommandArgumentType>` objects; the old guest's
+markers/Reply shapes are asserted in `docs/nclr-runtime-regression-plan.md`.
 
-**What this does not prove:** only `toast_add` and `play_sound` are exercised with a
-real old-SDK listener; the other 14 changed exports have synthetic-WAT-guest
-assertions only. The 69ab572 legacy numeric-id profile path is not covered, and the
-import-side `held-EntityRenderLayer::submit` / `held-EntityRenderer::submit`
-callbacks still only have an allowlist entry (no old render-state payload adapter
-for `EntityRenderState::item`). The `.hmod` runner above remains load/initialization
-only. Details and the per-hook table are in `docs/nclr-runtime-regression-plan.md`
-at the repository root.
+**What this does not prove:** the real listener is a deterministic probe fixture,
+not a realistic mod. Real 69ab572-end-to-end mods are still not loadable: the
+repo's real Keystrokes 3.0.1 package needs the older std
+(`fixtures/wasm-std-legacy.wasm`) which has no `horizon_group_words` answer (upstream
+refuses it), and its old `horizon_hook` does not answer the current CALLS query id.
+Only the synthetic 69ab-profile mapping test above covers that path. Other
+import-side `*V1` adapters and iOS/device behavior are not in this harness. The
+`nclr-wasm-verify` runner above remains load/initialization only. Details and the
+per-hook table are in `docs/nclr-runtime-regression-plan.md` at the repository
+root; run lib tests from a checkout that can see NCLR-work's `fixtures/compat` and
+`ios/wasm-std` (or set `NCLR_WORK_ROOT`).
 
 ## The 16 changed export hooks
 

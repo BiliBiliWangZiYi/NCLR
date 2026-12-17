@@ -55743,10 +55743,10 @@ index 0000000000000000000000000000000000000000..d847627a553414d9e2f9d91530173a23
 +    }
 +}
 diff --git a/crates/horizon-mod-wasm/src/calls.rs b/crates/horizon-mod-wasm/src/calls.rs
-index 3c2a6c3b25af1a797b03dddd6e7a7b58bbf810aa..68de0200185af6e827c95b273a378c42521b9018 100644
+index 3c2a6c3b25af1a797b03dddd6e7a7b58bbf810aa..a4f61eb853bd7fae609535d1cb8c40f41f1af4c5 100644
 --- a/crates/horizon-mod-wasm/src/calls.rs
 +++ b/crates/horizon-mod-wasm/src/calls.rs
-@@ -114,6 +114,79 @@ fn shim_name(owner: &str, method: &str) -> &'static str {
+@@ -114,6 +114,81 @@ fn shim_name(owner: &str, method: &str) -> &'static str {
          .unwrap_or_else(|| panic!("{owner}::{method} is no import"))
  }
  
@@ -55793,17 +55793,19 @@ index 3c2a6c3b25af1a797b03dddd6e7a7b58bbf810aa..68de0200185af6e827c95b273a378c42
 +    "Registrar::menu_recipe_book",
 +    "ClientSession::client_command_invocation",
 +    // EntityRenderState gained `item: Option<ItemRenderState>` in 2da1c007. These two
-+    // handler dispatches are allowed so old mods load; an old mod actually invoking a
-+    // custom entity layer/renderer callback still needs a render-state payload adapter
-+    // (see compat README) — the old smoke does not use those callbacks.
++    // handler dispatches are allowed for older ABI 1 guests; their generated serve arms
++    // decode the old seven-field EntityRenderStateV1 for a layout-mismatch caller (the
++    // added `item` takes its default None) and keep the full state for current guests.
++    // See runtime_tests::legacy_exports::held_entity_render_*.
 +    "held-EntityRenderLayer::submit",
 +    "held-EntityRenderer::submit",
 +];
 +
 +/// Exported hook callbacks whose payload layout changed in 2da1c007. An old guest that
-+/// exports one of these is still allowed to load so unrelated hooks keep working; a hook
-+/// whose arguments actually reach the old guest still needs a legacy payload projection
-+/// (this list only unblocks load/registration, it does not make that callback correct).
++/// exports one of these is still allowed to load so unrelated hooks keep working; the
++/// generated host projects their payloads (see `legacy_abi1_payloads` and the
++/// `runtime_tests::legacy_exports` runtime tests). `CommandArgumentType::kind` is
++/// allowlist-safe: only trailing enum variants were appended.
 +const COMPATIBLE_CHANGED_EXPORTS: &[&str] = &[
 +    "BlockEntityPart::can_place_item",
 +    "BlockEntityPart::screen",
@@ -55826,7 +55828,7 @@ index 3c2a6c3b25af1a797b03dddd6e7a7b58bbf810aa..68de0200185af6e827c95b273a378c42
  /// Checks a mod's table against the game's: each call in `imported` (by key, `Owner::method`)
  /// must match, and each export the mod has must still be the game's, unchanged. Answers the ids
  /// of the game's exports the mod doesn't have, sorted.
-@@ -129,10 +202,24 @@ pub(crate) fn check(
+@@ -129,10 +204,24 @@ pub(crate) fn check(
          call: call.to_owned(),
          changed,
      };
@@ -55852,7 +55854,7 @@ index 3c2a6c3b25af1a797b03dddd6e7a7b58bbf810aa..68de0200185af6e827c95b273a378c42
          }
      }
      // By the mod's own word for what it exports: one the game dropped, its trait's last
-@@ -140,10 +227,23 @@ pub(crate) fn check(
+@@ -140,10 +229,23 @@ pub(crate) fn check(
      for (key, hash, _) in table.iter().filter(|(.., export)| *export) {
          match GAME.get(key.as_str()) {
              Some(&(game, true)) if game == *hash => {}
@@ -66576,7 +66578,7 @@ index 1a7207b93f52efec1a86550b50bd07301b29217e..d44e8d92ec7f425082f11f0b5bb429be
                  |_, _, _| None,
              )
 diff --git a/crates/horizon-mod-wasm/src/runtime.rs b/crates/horizon-mod-wasm/src/runtime.rs
-index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..87e6fe49252e4a36e58d7d1131cdf8f9e913917a 100644
+index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..682a3649e562ad15c3eb16bcfe89c4c8a6454878 100644
 --- a/crates/horizon-mod-wasm/src/runtime.rs
 +++ b/crates/horizon-mod-wasm/src/runtime.rs
 @@ -179,6 +179,27 @@ pub(crate) fn test_engine() -> Engine {
@@ -66665,7 +66667,29 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..87e6fe49252e4a36e58d7d1131cdf8f9
              running,
              input: self.input.clone(),
              hook: self.hook.clone(),
-@@ -880,7 +927,10 @@ fn host(
+@@ -767,7 +814,20 @@ fn control(
+     out: u32,
+     cap: u32,
+ ) -> wasmtime::Result<u32> {
+-    if id != mod_api::wire::HOST_RELEASE && id != mod_api::wire::HOST_LOG {
++    // The frozen 69ab572 profile's SDK routed every host call through this generic transport,
++    // with the old numeric ids from `legacy_abi1.json`. Let that exact layout use them; `host`
++    // maps each old id to the current call by name before serving. Every other guest keeps the
++    // reserved-ids-only rule.
++    let legacy_profile = {
++        // SAFETY: during a guest call `module` borrows the live WasmMod, as in the generated
++        // boundary; between calls it is null.
++        unsafe { caller.data().cx.module.as_ref() }
++            .is_some_and(|module| crate::legacy_abi1::legacy(module.wire_layout))
++    };
++    if id != mod_api::wire::HOST_RELEASE
++        && id != mod_api::wire::HOST_LOG
++        && !legacy_profile
++    {
+         return Err(wasmtime::Error::msg(format!(
+             "horizon.host carries the reserved ids only, not {id}"
+         )));
+@@ -880,7 +940,10 @@ fn host(
      } else {
          // SAFETY: Cx is boxed and stable; serve must release its frame borrows before
          // invoking native code that can synchronously reenter the guest.
@@ -66677,7 +66701,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..87e6fe49252e4a36e58d7d1131cdf8f9
              .map_err(|e| wasmtime::Error::msg(format!("{e:?}")))
      };
      drop(loan);
-@@ -938,6 +988,8 @@ impl WasmMod {
+@@ -938,6 +1001,8 @@ impl WasmMod {
      pub(crate) fn downgrade(&self) -> WeakWasmMod {
          WeakWasmMod {
              id: self.id.clone(),
@@ -66686,7 +66710,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..87e6fe49252e4a36e58d7d1131cdf8f9
              running: Arc::downgrade(&self.running),
              input: self.input.clone(),
              hook: self.hook.clone(),
-@@ -975,6 +1027,22 @@ impl WasmMod {
+@@ -975,6 +1040,22 @@ impl WasmMod {
          memory_mib: u32,
          members: &[Member<'_>],
          cache: Option<&crate::module_cache::ModuleCache>,
@@ -66709,7 +66733,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..87e6fe49252e4a36e58d7d1131cdf8f9
      ) -> Result<Vec<Self>, Refusal> {
          horizon_guest_stack::check_current().map_err(|error| Refusal::Runtime(error.into()))?;
          std::sync::LazyLock::force(&EXPORT_NAMES);
-@@ -996,54 +1064,55 @@ impl WasmMod {
+@@ -996,54 +1077,55 @@ impl WasmMod {
          // first import this game changed or doesn't have.
          let mut imported = std::collections::BTreeSet::new();
          let mut unlinked = None;
@@ -66808,7 +66832,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..87e6fe49252e4a36e58d7d1131cdf8f9
          group.store.data_mut().memory = Some(group.memory);
          let mut exports = Vec::new();
          // Every mod of a group shares its memory and std: they must agree exactly.
-@@ -1057,17 +1126,40 @@ impl WasmMod {
+@@ -1057,17 +1139,40 @@ impl WasmMod {
                  continue;
              }
              let load = |e: wasmtime::Error| Refusal::Runtime(format!("{e:#}"));
@@ -66854,7 +66878,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..87e6fe49252e4a36e58d7d1131cdf8f9
              let input = instance
                  .get_typed_func(&mut group.store, "horizon_in")
                  .map_err(load)?;
-@@ -1096,7 +1188,15 @@ impl WasmMod {
+@@ -1096,7 +1201,15 @@ impl WasmMod {
                      }
                  }
              }
@@ -66871,7 +66895,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..87e6fe49252e4a36e58d7d1131cdf8f9
          }
          let lending = group.store.data().lending.clone();
          let running = Arc::new(Running {
-@@ -1114,20 +1214,26 @@ impl WasmMod {
+@@ -1114,20 +1227,26 @@ impl WasmMod {
              .group = Arc::as_ptr(&running) as usize;
          Ok(exports
              .into_iter()
@@ -66912,7 +66936,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..87e6fe49252e4a36e58d7d1131cdf8f9
              .collect())
      }
      /// Refusals answer unavailable without stopping the group; faults stop all members.
-@@ -1302,6 +1408,12 @@ impl WasmMod {
+@@ -1302,6 +1421,12 @@ impl WasmMod {
              return Ok(CallOutcome::Failed(why));
          }
          let budget = store.data().epoch_budget;
@@ -66925,7 +66949,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..87e6fe49252e4a36e58d7d1131cdf8f9
          let depth = store.data().depth + 1;
          if depth > 64 {
              let path = format!("{:?} -> ({}, {id}), limit 64", store.data().path, self.id);
-@@ -1341,7 +1453,10 @@ impl WasmMod {
+@@ -1341,7 +1466,10 @@ impl WasmMod {
          // This guard unwinds before the resource scope, whose native destructors
          // must already see the group stopped.
          let panic_stop = PoisonOnPanic(&self.running.poisoned);
@@ -66937,7 +66961,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..87e6fe49252e4a36e58d7d1131cdf8f9
              if top {
                  for (slot, generation) in self.prepared_releases.take() {
                      w.clear();
-@@ -1385,7 +1500,17 @@ impl WasmMod {
+@@ -1385,7 +1513,17 @@ impl WasmMod {
                  return Err(CallError::Undecodable(WireError::Trailing));
              }
              Ok(value)
@@ -66956,7 +66980,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..87e6fe49252e4a36e58d7d1131cdf8f9
          store.data_mut().inputs[depth] = w;
          store.data_mut().outputs[depth] = output;
          // A failed guest release may leave retained state in the slot.
-@@ -1394,6 +1519,11 @@ impl WasmMod {
+@@ -1394,6 +1532,11 @@ impl WasmMod {
          } else {
              result
          };
@@ -66968,7 +66992,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..87e6fe49252e4a36e58d7d1131cdf8f9
          let fault = match &result {
              Err(CallError::Fault(e)) => Some(fault_reason(e, budget, &mut store.data_mut().limits)),
              // A top-level call that ended without a fault handled any refused growth itself: a
-@@ -1415,10 +1545,11 @@ impl WasmMod {
+@@ -1415,10 +1558,11 @@ impl WasmMod {
              note(why.clone());
              return Ok(CallOutcome::Failed(why));
          }
@@ -66982,7 +67006,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..87e6fe49252e4a36e58d7d1131cdf8f9
              && !self.running.poisoned.swap(true, Ordering::Relaxed);
          let refused = match &result {
              Err(CallError::Refused(error)) => Some(format!("{error:#}")),
-@@ -1451,7 +1582,12 @@ impl WasmMod {
+@@ -1451,7 +1595,12 @@ impl WasmMod {
              }
              Err(CallError::Fault(e)) => {
                  let reason = fault.unwrap_or_default();
@@ -66996,7 +67020,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..87e6fe49252e4a36e58d7d1131cdf8f9
                      log::error!(
                          "wasm mod {} stopped its group: {class:?}, depth {depth}, active epoch budget {budget}: {reason}: {e:#}",
                          self.id
-@@ -1496,7 +1632,9 @@ impl WasmMod {
+@@ -1496,7 +1645,9 @@ impl WasmMod {
          let result = if let Some(entry) = self.prepared_entries.get(&id) {
              entry.call(&mut *store, ()).map_err(CallError::Fault)?
          } else {
@@ -67174,10 +67198,10 @@ index f79528ae516c11cd16ea56769ef6167977872ee6..a5b8e71e8cb72de4b3d4e5ce428bec27
              Refusal::Layout { .. }
 diff --git a/crates/horizon-mod-wasm/src/runtime_tests/legacy_exports.rs b/crates/horizon-mod-wasm/src/runtime_tests/legacy_exports.rs
 new file mode 100644
-index 0000000000000000000000000000000000000000..120963ca66b7235618e2c05f05599939e5898b16
+index 0000000000000000000000000000000000000000..a1c9fb2ef60be30ea4e6d093fbb8eda5d3df6efc
 --- /dev/null
 +++ b/crates/horizon-mod-wasm/src/runtime_tests/legacy_exports.rs
-@@ -0,0 +1,1196 @@
+@@ -0,0 +1,2508 @@
 +//! Runtime regression tests for the legacy ABI 1 payload projections on the changed exports.
 +//!
 +//! Each test drives the production generated wrapper with a hand-written old-layout guest. The
@@ -68071,16 +68095,15 @@ index 0000000000000000000000000000000000000000..120963ca66b7235618e2c05f05599939
 +}
 +
 +/// The sixteenth changed export: `CommandArgumentType::kind` was allowlist-safe because
-+/// 2da1c007 only appended `CommandArgumentKind::Long`. An old guest's reply with an old
-+/// variant (here `Integer` with bounds) still decodes unchanged, and it only receives the
-+/// handler id.
++/// 2da1c007 only appended `CommandArgumentKind` variants (87f37a's enum has
++/// Word/Greedy/Quotable/Id; Integer/Long came with the newer API). Here a synthetic old guest
++/// replies with `Word`, an actual 87f37a variant, which still decodes unchanged; the handler
++/// only receives the handler id. The real v0.2.0 listener's Word reply is covered by
++/// `real_87f37a_listener_v020_registered_parts_and_argument_kind_roundtrip`.
 +#[test]
 +fn legacy_command_argument_kind_reply_decodes_an_old_variant() {
 +    crate::test_stack::on_guest_stack(|| {
-+        let old = mod_api::CommandArgumentKind::Integer {
-+            min: Some(-5),
-+            max: Some(9),
-+        };
++        let old = mod_api::CommandArgumentKind::Word;
 +        let mut reply = Writer::new();
 +        reply.put(&old);
 +        let module = legacy_guest_module(
@@ -68142,8 +68165,8 @@ index 0000000000000000000000000000000000000000..120963ca66b7235618e2c05f05599939
 +
 +/// Load the 87f37a-built listener through the production package loader with the repository's
 +/// wasm std, check its subscriptions, and run its initialization as the game does.
-+fn real_87f37a_listener() -> crate::Loaded {
-+    let hmod = nclr_repo_file("fixtures/compat/nclr_legacy_listener-0.1.0-87f37a.hmod");
++fn real_87f37a_listener_fixture(filename: &str) -> crate::Loaded {
++    let hmod = nclr_repo_file(&format!("fixtures/compat/{filename}"));
 +    let std_path = nclr_repo_file("ios/wasm-std/horizon-wasm-std-1.99.1.wasm");
 +    let std = std::fs::read(&std_path).expect("read the repository wasm std");
 +    let package = horizon_mod_package::manifest::Package::read(&hmod)
@@ -68177,6 +68200,16 @@ index 0000000000000000000000000000000000000000..120963ca66b7235618e2c05f05599939
 +        "initialization stopped the listener"
 +    );
 +    loaded
++}
++
++/// The v0.1.0 fixture covers toast_add and play_sound only.
++fn real_87f37a_listener() -> crate::Loaded {
++    real_87f37a_listener_fixture("nclr_legacy_listener-0.1.0-87f37a.hmod")
++}
++
++/// The v0.2.0 fixture implements all 16 changed exports (and registration of its parts).
++fn real_87f37a_listener_v020() -> crate::Loaded {
++    real_87f37a_listener_fixture("nclr_legacy_listener-0.2.0-87f37a.hmod")
 +}
 +
 +/// The real 87f37a `toast_add` listener: the current `ToastKind::Mod` reaches the old guest as
@@ -68371,6 +68404,1309 @@ index 0000000000000000000000000000000000000000..120963ca66b7235618e2c05f05599939
 +        );
 +        assert_eq!(event.instance, 17);
 +        assert!(!event.starting);
++        assert_not_refused();
++    });
++}
++
++// ---------------------------------------------------------------------------------------------
++// Import-side held render hooks. An old guest calling `held-EntityRenderLayer::submit` or
++// `held-EntityRenderer::submit` sends the pre-2da1c007 seven-field EntityRenderState. The
++// generated `serve` arm must decode EntityRenderStateV1 for a layout-mismatch caller and hand the
++// native handler the current EntityRenderState with `item: None`; a current-layout caller keeps
++// the full state (`item: Some` survives).
++// ---------------------------------------------------------------------------------------------
++
++/// A tiny current-layout guest: it only needs to answer CALLS so that WasmMod::instantiate
++/// yields a module with `layout_mismatch == false` to point the import-serving Cx at.
++fn current_layout_guest() -> Vec<u8> {
++    let mut table = Writer::new();
++    table.put(&Vec::<(String, u64, bool)>::new());
++    let table_stores: String = table
++        .bytes()
++        .iter()
++        .enumerate()
++        .map(|(i, byte)| format!("i32.const {} i32.const {byte} i32.store8 ", TABLE_AT + i as u32))
++        .collect();
++    let table_answer = (u64::from(TABLE_AT) << 32) | table.bytes().len() as u64;
++    wat::parse_str(format!(
++        r#"(module
++          (@custom "dylink.0" "\01\04\00\00\00\00")
++          (import "env" "memory" (memory 1))
++          (func (export "horizon_layout") (result i64) i64.const {layout})
++          (func (export "horizon_in") (param i32) (result i32) i32.const {INPUT_AT})
++          (func (export "horizon_hook") (param i32) (result i64)
++            local.get 0
++            i32.const {calls}
++            i32.eq
++            if (result i64)
++              {table_stores}
++              i64.const {table_answer}
++            else
++              i64.const 0
++            end))"#,
++        layout = *mod_api::wire::LAYOUT,
++        calls = mod_api::wire::CALLS as i32,
++    ))
++    .expect("current-layout test guest is valid wasm text")
++}
++
++fn current_layout_module() -> WasmMod {
++    let bytes = current_layout_guest();
++    let module = WasmMod::instantiate(
++        &engine().unwrap(),
++        DEFAULT_GROUP_MEMORY_MIB,
++        &[Member {
++            name: "current",
++            module: &bytes,
++        }],
++        None,
++    )
++    .expect("current-layout control guest must load")
++    .remove(0);
++    assert!(!module.layout_mismatch);
++    module
++}
++
++type CapturedLayer = Option<(mod_api::EntityRenderState, Option<mod_api::PosedParts>)>;
++
++struct CapturingLayer(std::sync::Mutex<CapturedLayer>);
++impl mod_api::EntityRenderLayer for CapturingLayer {
++    fn submit(
++        &self,
++        entity: &mod_api::EntityRenderState,
++        parts: Option<&mod_api::PosedParts>,
++        _draw: &mut dyn mod_api::BlockEntityDrawContext,
++    ) -> Result<(), String> {
++        *self.0.lock().unwrap() = Some((entity.clone(), parts.copied()));
++        Ok(())
++    }
++}
++
++struct CapturingRenderer(std::sync::Mutex<Option<mod_api::EntityRenderState>>);
++impl mod_api::EntityRenderer for CapturingRenderer {
++    fn submit(
++        &self,
++        entity: &mod_api::EntityRenderState,
++        _draw: &mut dyn mod_api::BlockEntityDrawContext,
++    ) -> Result<(), String> {
++        *self.0.lock().unwrap() = Some(entity.clone());
++        Ok(())
++    }
++}
++
++fn held_import_id(owner: &str, method: &str) -> u32 {
++    let name = crate::boundary::import_name(owner, method).unwrap_or_else(|| panic!("{owner}::{method} is not an import"));
++    crate::boundary::import_by_name(name)
++        .unwrap_or_else(|_| panic!("{owner}::{method} has no import id"))
++}
++
++#[test]
++fn held_entity_render_layer_submit_decodes_the_old_render_state_for_layout_mismatch() {
++    crate::test_stack::on_guest_stack(|| {
++        use std::sync::{Arc, Mutex};
++        let state = render_state_with_item();
++        assert!(state.item.is_some(), "the current state carries the added item field");
++        let old = mod_api::EntityRenderStateV1::from(&state);
++        let expected: mod_api::EntityRenderState = old.clone().into();
++        assert!(expected.item.is_none(), "the lifted old state has no item");
++        assert_eq!(
++            mod_api::EntityRenderStateV1::from(&expected),
++            old,
++            "every old EntityRenderState field must survive the old-shape decode unchanged"
++        );
++
++        let still = [0.0f32, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0];
++        let parts = mod_api::PosedParts::new(|_| Some((still, true))).unwrap();
++        let module = legacy_guest_module("Hooks::toast_add", OLD87_TOAST_ADD, b"");
++        assert!(module.layout_mismatch);
++        let serve = held_import_id("held-EntityRenderLayer", "submit");
++
++        // An old guest's call: handler id, old seven-field state, Option<PosedParts>.
++        let layer = Arc::new(CapturingLayer(Mutex::new(None)));
++        let mut cx = crate::boundary::Cx::default();
++        let held: Arc<dyn mod_api::EntityRenderLayer> = layer.clone();
++        let held_id: Id = cx
++            .held
++            .insert_long(Box::new(crate::boundary::OwnerThread::new(held)));
++        let mut draw = LegacyDraw;
++        let mut frame = crate::boundary::Frame::default();
++        frame.set_block_entity_draw_context_mut(&mut draw);
++        cx.frames.push(frame);
++        cx.module = &module;
++        let mut input = Writer::new();
++        input.put(&held_id);
++        input.put(&old);
++        input.put(&Some(parts));
++        let mut reply = Writer::new();
++        unsafe { crate::boundary::serve(serve, &mut cx, input.bytes(), &mut reply) }
++            .expect("the old held layer submit import is served");
++        let answer: Result<(), String> =
++            mod_api::wire::Reader::decode(reply.bytes()).expect("the handler's Result reply decodes");
++        assert_eq!(answer, Ok(()));
++        let (seen, seen_parts) = layer.0.lock().unwrap().clone().expect("the held layer ran");
++        assert_eq!(seen, expected);
++        assert!(seen.item.is_none());
++        assert_eq!(seen_parts, Some(parts));
++
++        // The same import from a current-layout guest keeps the full state including `item`.
++        let current = current_layout_module();
++        let layer2 = Arc::new(CapturingLayer(Mutex::new(None)));
++        let mut cx = crate::boundary::Cx::default();
++        let held: Arc<dyn mod_api::EntityRenderLayer> = layer2.clone();
++        let held_id: Id = cx
++            .held
++            .insert_long(Box::new(crate::boundary::OwnerThread::new(held)));
++        let mut draw = LegacyDraw;
++        let mut frame = crate::boundary::Frame::default();
++        frame.set_block_entity_draw_context_mut(&mut draw);
++        cx.frames.push(frame);
++        cx.module = &current;
++        let mut input = Writer::new();
++        input.put(&held_id);
++        input.put(&state);
++        input.put(&Some(parts));
++        let mut reply = Writer::new();
++        unsafe { crate::boundary::serve(serve, &mut cx, input.bytes(), &mut reply) }.unwrap();
++        let answer: Result<(), String> = mod_api::wire::Reader::decode(reply.bytes()).unwrap();
++        assert_eq!(answer, Ok(()));
++        let (seen, seen_parts) = layer2.0.lock().unwrap().clone().expect("the held layer ran");
++        assert_eq!(seen, state, "current-layout callers keep item: Some");
++        assert!(seen.item.is_some());
++        assert_eq!(seen_parts, Some(parts));
++        assert_not_refused();
++    });
++}
++
++#[test]
++fn held_entity_renderer_submit_decodes_the_old_render_state_for_layout_mismatch() {
++    crate::test_stack::on_guest_stack(|| {
++        use std::sync::{Arc, Mutex};
++        let state = render_state_with_item();
++        assert!(state.item.is_some());
++        let old = mod_api::EntityRenderStateV1::from(&state);
++        let expected: mod_api::EntityRenderState = old.clone().into();
++        assert!(expected.item.is_none());
++        assert_eq!(mod_api::EntityRenderStateV1::from(&expected), old);
++
++        let module = legacy_guest_module("Hooks::toast_add", OLD87_TOAST_ADD, b"");
++        assert!(module.layout_mismatch);
++        let serve = held_import_id("held-EntityRenderer", "submit");
++
++        let renderer = Arc::new(CapturingRenderer(Mutex::new(None)));
++        let mut cx = crate::boundary::Cx::default();
++        let held: Arc<dyn mod_api::EntityRenderer> = renderer.clone();
++        let held_id: Id = cx
++            .held
++            .insert_long(Box::new(crate::boundary::OwnerThread::new(held)));
++        let mut draw = LegacyDraw;
++        let mut frame = crate::boundary::Frame::default();
++        frame.set_block_entity_draw_context_mut(&mut draw);
++        cx.frames.push(frame);
++        cx.module = &module;
++        let mut input = Writer::new();
++        input.put(&held_id);
++        input.put(&old);
++        let mut reply = Writer::new();
++        unsafe { crate::boundary::serve(serve, &mut cx, input.bytes(), &mut reply) }
++            .expect("the old held renderer submit import is served");
++        let answer: Result<(), String> =
++            mod_api::wire::Reader::decode(reply.bytes()).expect("the handler's Result reply decodes");
++        assert_eq!(answer, Ok(()));
++        let seen = renderer.0.lock().unwrap().clone().expect("the held renderer ran");
++        assert_eq!(seen, expected);
++        assert!(seen.item.is_none());
++
++        let current = current_layout_module();
++        let renderer2 = Arc::new(CapturingRenderer(Mutex::new(None)));
++        let mut cx = crate::boundary::Cx::default();
++        let held: Arc<dyn mod_api::EntityRenderer> = renderer2.clone();
++        let held_id: Id = cx
++            .held
++            .insert_long(Box::new(crate::boundary::OwnerThread::new(held)));
++        let mut draw = LegacyDraw;
++        let mut frame = crate::boundary::Frame::default();
++        frame.set_block_entity_draw_context_mut(&mut draw);
++        cx.frames.push(frame);
++        cx.module = &current;
++        let mut input = Writer::new();
++        input.put(&held_id);
++        input.put(&state);
++        let mut reply = Writer::new();
++        unsafe { crate::boundary::serve(serve, &mut cx, input.bytes(), &mut reply) }.unwrap();
++        let answer: Result<(), String> = mod_api::wire::Reader::decode(reply.bytes()).unwrap();
++        assert_eq!(answer, Ok(()));
++        let seen = renderer2.0.lock().unwrap().clone().expect("the held renderer ran");
++        assert_eq!(seen, state, "current-layout callers keep item: Some");
++        assert!(seen.item.is_some());
++        assert_not_refused();
++    });
++}
++
++// ---------------------------------------------------------------------------------------------
++// The frozen 69ab572 legacy profile (layout 7170628247135325645). A guest with that exact
++// fingerprint speaks the old numeric transport: imports through `horizon.host(id, ...)` with
++// 69ab profile indices, and hooks by the profile's old numeric export ids. `legacy_abi1`
++// translates both directions by name.
++// ---------------------------------------------------------------------------------------------
++
++fn legacy_profile_guest(
++    layout: u64,
++    export_old_id: i32,
++    export_key: &str,
++    reply: &[u8],
++) -> Vec<u8> {
++    let (_, hash, export) = mod_api::call_layouts()
++        .into_iter()
++        .find(|(key, ..)| *key == export_key)
++        .unwrap_or_else(|| panic!("{export_key} is not a game call"));
++    assert!(export, "{export_key} must be an export");
++    let mut table = Writer::new();
++    table.put(&vec![(export_key.to_owned(), hash, true)]);
++    let stores = |at: u32, bytes: &[u8]| -> String {
++        bytes
++            .iter()
++            .enumerate()
++            .map(|(i, byte)| format!("i32.const {} i32.const {byte} i32.store8 ", at + i as u32))
++            .collect()
++    };
++    let table_stores = stores(TABLE_AT, table.bytes());
++    let reply_stores = stores(REPLY_AT, reply);
++    // Arguments for the old numeric host call: 69ab `Host::is_loaded` (id 51) takes one String.
++    let mut host_args = Writer::new();
++    host_args.put(&"minecraft:overworld".to_owned());
++    let host_arg_stores = stores(8192, host_args.bytes());
++    let table_answer = (u64::from(TABLE_AT) << 32) | table.bytes().len() as u64;
++    let reply_answer = (u64::from(REPLY_AT) << 32) | reply.len() as u64;
++    wat::parse_str(format!(
++        r#"(module
++          (@custom "dylink.0" "\01\04\00\00\00\00")
++          (import "env" "memory" (memory 1))
++          (import "horizon" "host" (func $host (param i32 i32 i32 i32 i32) (result i32)))
++          (func (export "horizon_layout") (result i64) i64.const {layout})
++          (func (export "horizon_in") (param i32) (result i32)
++            i32.const {RECORD_AT} local.get 0 i32.store
++            i32.const {INPUT_AT})
++          (func (export "horizon_hook") (param i32) (result i64)
++            local.get 0
++            i32.const {calls}
++            i32.eq
++            if (result i64)
++              {table_stores}
++              i64.const {table_answer}
++            else
++              local.get 0
++              i32.const {export_old_id}
++              i32.eq
++              if (result i64)
++                ;; Old numeric transport: id 51 in the 69ab profile is Host::is_loaded.
++                {host_arg_stores}
++                i32.const 51
++                i32.const 8192
++                i32.const {host_arg_len}
++                i32.const 8704
++                i32.const 256
++                call $host
++                i32.eqz
++                if
++                  unreachable
++                end
++                {reply_stores}
++                i64.const {reply_answer}
++              else
++                unreachable
++              end
++            end))"#,
++        calls = mod_api::wire::CALLS as i32,
++        layout = layout as i64,
++        host_arg_len = host_args.bytes().len(),
++    ))
++    .expect("legacy-profile test guest is valid wasm text")
++}
++
++/// The 69ab572 profile must translate the old numeric export id (`Hooks::can_eat` is 68) in
++/// the host->guest direction and the old numeric import id (`Host::is_loaded` is 51) in the
++/// guest->host direction. This guest is a WAT guest speaking the old generic `horizon.host`
++/// transport; it only answers `horizon_hook(68)`, and inside that answers only if its numeric
++/// host call succeeded. `can_eat` also exercises the profile-only `legacy_wire()` field
++/// projection (no can_always_eat on the wire).
++#[test]
++fn legacy_69ab_profile_guest_uses_old_numeric_export_and_import_ids() {
++    crate::test_stack::on_guest_stack(|| {
++        use mod_api::Hooks as _;
++        let host = mod_api::testing::FakeHost::new();
++        let mut event = mod_api::CanEatEvent {
++            stack: None,
++            vanilla_can_eat: true,
++            can_always_eat: true,
++        };
++        let mut reply = Writer::new();
++        reply.put(&Some(true));
++        reply.put(&false);
++        let guest = legacy_profile_guest(7170628247135325645, 68, "Hooks::can_eat", reply.bytes());
++        let modules = WasmMod::instantiate(
++            &engine().unwrap(),
++            DEFAULT_GROUP_MEMORY_MIB,
++            &[Member {
++                name: "legacy69ab",
++                module: &guest,
++            }],
++            None,
++        )
++        .expect("the 69ab-profile guest must load");
++        let module = modules.into_iter().next().unwrap();
++        assert!(module.layout_mismatch);
++        assert!(module.legacy_wire(), "the 69ab layout must select the legacy profile path");
++        assert_eq!(module.wire_layout, 7170628247135325645);
++        // `Host::is_loaded` is a game-phase host read; with no dispatcher backend the vocabulary
++        // reports the Packages phase. Install an empty mod list only to get that thread-local
++        // backend, then scope the phase as the engine's resident world thread would.
++        let answer = mod_api::testing::with_mods(
++            Vec::<mod_api::ModEntry>::new().into(),
++            || {
++                mod_api::__private::mark_game_thread();
++                let _phase = mod_api::__private::PhaseOwner::scope(mod_api::__private::ModPhase::World);
++                module.can_eat(&host, &mut event)
++            },
++        );
++        let refusal = take_refusal();
++        assert_eq!(
++            answer,
++            Some(true),
++            "the old numeric export id 68 must reach can_eat (refusal: {refusal})"
++        );
++        assert!(!event.vanilla_can_eat);
++        assert!(
++            event.can_always_eat,
++            "the profile's legacy_wire reply has no can_always_eat; it stays unchanged"
++        );
++    });
++}
++
++/// The numeric `horizon.host` transport stays reserved-only for every guest that is not on the
++/// frozen 69ab572 profile. The same numeric call fails loudly instead of reaching a host call.
++#[test]
++fn non_legacy_layout_cannot_use_numeric_host_ids() {
++    crate::test_stack::on_guest_stack(|| {
++        use mod_api::Hooks as _;
++        let host = mod_api::testing::FakeHost::new();
++        let mut event = mod_api::CanEatEvent {
++            stack: None,
++            vanilla_can_eat: true,
++            can_always_eat: true,
++        };
++        let mut reply = Writer::new();
++        reply.put(&Some(true));
++        reply.put(&false);
++        let export = crate::boundary::export_id("Hooks", "can_eat")
++            .expect("Hooks::can_eat is an export") as i32;
++        let guest = legacy_profile_guest(
++            SYNTHETIC_OLD_LAYOUT,
++            export,
++            "Hooks::can_eat",
++            reply.bytes(),
++        );
++        let modules = WasmMod::instantiate(
++            &engine().unwrap(),
++            DEFAULT_GROUP_MEMORY_MIB,
++            &[Member {
++                name: "notlegacy",
++                module: &guest,
++            }],
++            None,
++        )
++        .expect("layout-mismatch guest still loads");
++        let module = modules.into_iter().next().unwrap();
++        assert!(module.layout_mismatch);
++        assert!(!module.legacy_wire());
++        assert_eq!(module.can_eat(&host, &mut event), None);
++        let refusal = take_refusal();
++        assert!(
++            refusal.contains("reserved ids only"),
++            "the numeric transport must stay reserved-only off the 69ab profile: {refusal}"
++        );
++    });
++}
++
++
++/// A Registrar that records the handler objects a mod attaches from `Hooks::register`.
++/// Only the block-entity part, menu part and command-argument type the legacy listener
++/// registers are expected; every other Registrar operation is deliberately unimplemented.
++#[allow(unused_variables, dead_code)]
++mod capture_registrar {
++    use std::sync::Arc;
++    use mod_api::*;
++    use mod_api::prelude::*;
++
++    pub(super) struct CapturedRegistrations {
++        pub(super) block_entity_parts: Vec<Arc<dyn mod_api::BlockEntityPart>>,
++        pub(super) menu_parts: Vec<Arc<dyn mod_api::MenuPart>>,
++        pub(super) command_arguments: Vec<(String, Arc<dyn mod_api::CommandArgumentType>)>,
++    }
++
++    pub(super) struct CaptureRegistrar {
++        pub(super) captured: Arc<std::sync::Mutex<CapturedRegistrations>>,
++    }
++
++    impl CaptureRegistrar {
++        pub(super) fn new() -> Self {
++            Self {
++                captured: Arc::new(std::sync::Mutex::new(CapturedRegistrations {
++                    block_entity_parts: Vec::new(),
++                    menu_parts: Vec::new(),
++                    command_arguments: Vec::new(),
++                })),
++            }
++        }
++    }
++
++    impl mod_api::BlockEntitiesRegistrar for CaptureRegistrar {
++        fn set_block_entity_transform(
++            &mut self,
++            _key: mod_api::BlockEntityTypeKey,
++            _step: Arc<dyn mod_api::BlockEntityTransform>,
++        ) {
++            unimplemented!()
++        }
++        fn block_entity_type_key(&mut self, _id: &str) -> mod_api::BlockEntityTypeKey {
++            unimplemented!()
++        }
++        fn declare_block_entity_type(
++            &mut self,
++            _path: &str,
++            _blocks: Vec<String>,
++        ) -> mod_api::BlockEntityTypeKey {
++            mod_api::__private::parts_installation::block_entity_type_key(0)
++        }
++        fn attach_block_entity_part(
++            &mut self,
++            _key: &mod_api::BlockEntityTypeKey,
++            _kind: &'static str,
++            part: Arc<dyn mod_api::BlockEntityPart>,
++        ) -> Result<(), mod_api::BlockEntityPartError> {
++            self.captured.lock().unwrap().block_entity_parts.push(part);
++            Ok(())
++        }
++        fn attach_block_entity_part_on_block(
++            &mut self,
++            _block: mod_api::BlockKey,
++            _kind: &'static str,
++            _part: Arc<dyn mod_api::BlockEntityPart>,
++        ) {
++            unimplemented!()
++        }
++        fn declare_block_entity_part_state(
++            &mut self,
++            _part: &'static str,
++            _declaration: mod_api::PartStateDeclaration,
++        ) -> Result<(), mod_api::BlockEntityStateError> {
++            unimplemented!()
++        }
++        fn provide_block_entity_capability(
++            &mut self,
++            _name: &'static str,
++            _kind: &mod_api::BlockEntityTypeKey,
++            _before_game: bool,
++            _provider: mod_api::BlockProviderOf,
++        ) {
++            unimplemented!()
++        }
++    }
++
++    impl mod_api::MenusRegistrar for CaptureRegistrar {
++        fn menu_recipe_book(
++            &mut self,
++            _menu: &str,
++            _book: &mod_api::RecipeBookTypeKey,
++            _recipe_type: &str,
++            _layout: mod_api::RecipeBookLayout,
++            _screen: mod_api::Screen,
++        ) -> Result<(), String> {
++            unimplemented!()
++        }
++        fn attach_menu_part(
++            &mut self,
++            _menu: &str,
++            _kind: &'static str,
++            part: Arc<dyn mod_api::MenuPart>,
++        ) {
++            self.captured.lock().unwrap().menu_parts.push(part);
++        }
++    }
++
++    impl mod_api::CommandArgumentsRegistrar for CaptureRegistrar {
++        fn add_command_argument(
++            &mut self,
++            name: &str,
++            argument: Arc<dyn mod_api::CommandArgumentType>,
++        ) {
++            self.captured
++                .lock()
++                .unwrap()
++                .command_arguments
++                .push((name.to_owned(), argument));
++        }
++    }
++
++impl mod_api::ArmPosesRegistrar for CaptureRegistrar {
++    fn register_arm_pose(
++        &mut self,
++        name: &str,
++        uses_both_arms: bool,
++        affects_offhand: bool,
++    ) -> mod_api::CustomArmPose { unimplemented!() }
++}
++impl mod_api::AttributesRegistrar for CaptureRegistrar {
++    fn declare_attribute(
++        &mut self,
++        path: &str,
++        default: f64,
++        min: f64,
++        max: f64,
++        syncable: bool,
++        sentiment: Sentiment,
++        tooltip: AttributeTooltip,
++    ) -> Result<(), mod_api::AttributeRegistrationError> { unimplemented!() }
++    fn widen_attribute_bounds(
++        &mut self,
++        id: &str,
++        min: f64,
++        max: f64,
++    ) -> Result<(), mod_api::AttributeRegistrationError> { unimplemented!() }
++}
++impl mod_api::BiomeModifiersRegistrar for CaptureRegistrar {
++    fn declare_biome_modifier(
++        &mut self,
++        path: &str,
++        modifier: mod_api::BiomeModifier,
++    ) -> Result<(), mod_api::BiomeModifierError> { unimplemented!() }
++}
++impl mod_api::BiomeRegionsRegistrar for CaptureRegistrar {
++    fn declare_biome_region(
++        &mut self,
++        path: &str,
++        region: mod_api::BiomeRegion,
++    ) -> Result<(), mod_api::BiomeRegionError> { unimplemented!() }
++}
++impl mod_api::BlocksRegistrar for CaptureRegistrar {
++    fn block_key(&mut self, id: &str) -> mod_api::BlockKey { unimplemented!() }
++    fn attach_block_part(
++        &mut self,
++        block: mod_api::BlockKey,
++        kind: &'static str,
++        part: Arc<dyn BlockPart>,
++    ) { unimplemented!() }
++    fn attach_block_part_tag(&mut self, tag: &str, kind: &'static str, part: Arc<dyn BlockPart>) { unimplemented!() }
++    fn provide_block_capability(
++        &mut self,
++        name: &'static str,
++        block: &mod_api::BlockKey,
++        before_game: bool,
++        provider: BlockProviderOf,
++    ) { unimplemented!() }
++}
++impl mod_api::CapabilityRegistrationRegistrar for CaptureRegistrar {
++    fn entity_type_key(&mut self, id: &str) -> mod_api::EntityTypeKey { unimplemented!() }
++    fn block_capability_registered(
++        &mut self,
++        name: &'static str,
++        handler: &'static str,
++        block: &mod_api::BlockKey,
++    ) -> bool { unimplemented!() }
++    fn entity_capability_registered(&self, name: &str, kind: &mod_api::EntityTypeKey) -> bool { unimplemented!() }
++    fn item_capability_registered(&self, name: &str, item: &mod_api::ItemKey) -> bool { unimplemented!() }
++    fn set_block_capability_proxyable(
++        &mut self,
++        name: &'static str,
++        handler: &'static str,
++        proxyable: bool,
++    ) { unimplemented!() }
++    fn block_capability_names(&self) -> Vec<String> { unimplemented!() }
++    fn block_capability_proxyable(&self, name: &str) -> bool { unimplemented!() }
++}
++impl mod_api::RecipeSerializersRegistrar for CaptureRegistrar {
++    fn add_recipe_serializer(
++        &mut self,
++        name: &str,
++        recipe_type: &str,
++        handler: Option<Arc<dyn CraftingRecipeHandler>>,
++    ) { unimplemented!() }
++    fn add_recipe_serializer_v2(
++        &mut self,
++        name: &str,
++        handler: Option<Arc<dyn CraftingRecipeHandlerV2>>,
++    ) { unimplemented!() }
++    fn register_recipe_type(&mut self, name: &str) { unimplemented!() }
++}
++impl mod_api::CrashSectionsRegistrar for CaptureRegistrar {
++    fn crash_section(&mut self, label: &str, section: Arc<dyn CrashSection>) { unimplemented!() }
++    fn crash_header(&mut self, header: Arc<dyn CrashSection>) { unimplemented!() }
++}
++impl mod_api::CustomStatsRegistrar for CaptureRegistrar {
++    fn register_custom_stat(&mut self, id: &str) -> Result<(), String> { unimplemented!() }
++}
++impl mod_api::DatapackRegistriesRegistrar for CaptureRegistrar {
++    fn declare_datapack_registry(
++        &mut self,
++        path: &str,
++        sync: DatapackRegistrySync,
++        fields: Vec<DatapackField>,
++    ) -> Result<(), DatapackRegistrationError> { unimplemented!() }
++}
++impl mod_api::DefaultCapabilitiesRegistrar for CaptureRegistrar {
++    fn block_container(&mut self, block: &mod_api::BlockKey, container: mod_api::ModContainer) { unimplemented!() }
++    fn block_fluids(&mut self, block: &mod_api::BlockKey, fluids: mod_api::ModFluidTanks) { unimplemented!() }
++    fn block_energy(&mut self, block: &mod_api::BlockKey, energy: mod_api::ModEnergyBuffer) { unimplemented!() }
++    fn block_container_keeps_contents(&mut self, block: &mod_api::BlockKey) { unimplemented!() }
++    fn register_item_container(
++        &mut self,
++        item: &mod_api::ItemKey,
++        provider: Arc<dyn ItemContainerProvider>,
++    ) { unimplemented!() }
++}
++impl mod_api::DimensionsRegistrar for CaptureRegistrar {
++    fn add_dimension(&mut self, name: &str, settings: mod_api::DimensionSettings) { unimplemented!() }
++}
++impl mod_api::EffectsRegistrar for CaptureRegistrar {
++    fn effect_key(&mut self, id: &str) -> mod_api::EffectKey { unimplemented!() }
++}
++impl mod_api::EntitiesRegistrar for CaptureRegistrar {
++    fn attach_entity_part(&mut self, entity: &str, kind: &'static str, part: Arc<dyn EntityPart>) { unimplemented!() }
++    fn declare_entity_part_state(
++        &mut self,
++        entity: &str,
++        part: &'static str,
++        declaration: mod_api::PartStateDeclaration,
++    ) -> Result<(), mod_api::EntityPartStateError> { unimplemented!() }
++    fn provide_entity_capability(
++        &mut self,
++        name: &'static str,
++        kind: &str,
++        before_game: bool,
++        provider: EntityProviderOf,
++    ) { unimplemented!() }
++}
++impl mod_api::EntityAttributesRegistrar for CaptureRegistrar {
++    fn declare_entity_attributes(
++        &mut self,
++        path: &str,
++        template: &str,
++        attributes: Vec<(String, f64)>,
++    ) -> Result<(), mod_api::EntityAttributeError> { unimplemented!() }
++    fn modify_entity_attributes(
++        &mut self,
++        entity: &str,
++        attributes: Vec<(String, Option<f64>)>,
++    ) -> Result<(), mod_api::EntityAttributeError> { unimplemented!() }
++}
++impl mod_api::EntitySelectorsRegistrar for CaptureRegistrar {
++    fn add_entity_selector(&mut self, name: &str, selector: Arc<dyn mod_api::EntitySelectorType>) { unimplemented!() }
++}
++impl mod_api::GeneralTypesRegistrar for CaptureRegistrar {
++    fn declare_general_entity(
++        &mut self,
++        path: &str,
++        category: GeneralEntityCategory,
++        width: f64,
++        height: f64,
++        save_policy: GeneralSavePolicy,
++        summonable: bool,
++        tracking_chunks: i32,
++        update_interval: i32,
++        payload_version: u16,
++        required_features: &[&str],
++    ) -> Result<(), GeneralEntityRegistrationError> { unimplemented!() }
++}
++impl mod_api::EquipmentSlotsRegistrar for CaptureRegistrar {
++    fn declare_equipment_slots(
++        &mut self,
++        id: &str,
++        spec: EquipmentSlotSpec,
++    ) -> Result<(), EquipmentSlotRegistrationError> { unimplemented!() }
++}
++impl mod_api::FeaturesRegistrar for CaptureRegistrar {}
++impl mod_api::FluidsRegistrar for CaptureRegistrar {
++    fn fluid_key(&mut self, id: &str) -> mod_api::FluidKey { unimplemented!() }
++    fn declare_fluid(&mut self, path: &str) -> mod_api::FluidKey { unimplemented!() }
++    fn declare_world_fluid(&mut self, path: &str, fluid: mod_api::WorldFluid) -> mod_api::FluidKey { unimplemented!() }
++    fn attach_fluid_part(&mut self, fluid: &str, kind: &'static str, part: Arc<dyn FluidPart>) { unimplemented!() }
++}
++impl mod_api::GameRulesRegistrar for CaptureRegistrar {
++    fn game_rule_category(&mut self, id: &str) -> Result<(), mod_api::GameRuleError> { unimplemented!() }
++    fn game_rule_bool(
++        &mut self,
++        id: &str,
++        category: &str,
++        default: bool,
++    ) -> Result<mod_api::BoolGameRuleKey, mod_api::GameRuleError> { unimplemented!() }
++    fn game_rule_int(
++        &mut self,
++        id: &str,
++        category: &str,
++        default: i32,
++        min: i32,
++        max: i32,
++    ) -> Result<mod_api::IntGameRuleKey, mod_api::GameRuleError> { unimplemented!() }
++}
++impl mod_api::HolderSetTypesRegistrar for CaptureRegistrar {
++    fn add_holder_set_type(
++        &mut self,
++        name: &str,
++        kind: Arc<dyn mod_api::__private::ErasedHolderSetKind>,
++    ) { unimplemented!() }
++}
++impl mod_api::ItemsRegistrar for CaptureRegistrar {
++    fn item_key(&mut self, id: &str) -> mod_api::ItemKey { unimplemented!() }
++    fn attach_item_part(
++        &mut self,
++        item: mod_api::ItemKey,
++        kind: &'static str,
++        part: Arc<dyn ItemPart>,
++    ) { unimplemented!() }
++    fn attach_item_part_tag(&mut self, tag: &str, kind: &'static str, part: Arc<dyn ItemPart>) { unimplemented!() }
++    fn provide_item_capability(
++        &mut self,
++        name: &'static str,
++        item: &str,
++        before_game: bool,
++        provider: ItemProviderOf,
++    ) { unimplemented!() }
++    fn place_provider(&mut self, name: &'static str, provider: Arc<dyn PlaceProvider>) { unimplemented!() }
++    fn register_tooltip_appender(
++        &mut self,
++        component: &str,
++        placement: mod_api::TooltipPlacement,
++        appender: Arc<dyn mod_api::TooltipAppender>,
++    ) { unimplemented!() }
++}
++impl mod_api::KeyMappingsRegistrar for CaptureRegistrar {
++    fn register_key_mapping(&mut self, mapping: mod_api::KeyRegistration) { unimplemented!() }
++}
++impl mod_api::ParticlesRegistrar for CaptureRegistrar {
++    fn particle_key(&mut self, id: &str) -> mod_api::ParticleKey { unimplemented!() }
++}
++impl mod_api::PayloadsRegistrar for CaptureRegistrar {
++    fn add_payload(
++        &mut self,
++        declaration: PayloadDeclaration,
++        server: Option<Arc<dyn IPayloadHandler>>,
++        client: Option<Arc<dyn IPayloadHandler>>,
++    ) { unimplemented!() }
++    fn add_client_payload_handler(
++        &mut self,
++        id: &PayloadId,
++        thread: HandlerThread,
++        handler: Arc<dyn IPayloadHandler>,
++    ) { unimplemented!() }
++    fn add_typed_payload(
++        &mut self,
++        declaration: PayloadDeclaration,
++        schema: u64,
++        server: Option<Arc<dyn IPayloadHandler>>,
++        client: Option<Arc<dyn IPayloadHandler>>,
++    ) -> PayloadToken { unimplemented!() }
++    fn add_raw_payload(&mut self, id: PayloadId, server: Option<Arc<dyn IPayloadHandler>>) { unimplemented!() }
++}
++impl mod_api::RecipeBooksRegistrar for CaptureRegistrar {
++    fn recipe_book_type(&mut self, id: &str) -> Result<RecipeBookTypeKey, String> { unimplemented!() }
++}
++impl mod_api::RegistrationRefusalRegistrar for CaptureRegistrar {
++    fn registration_refusal(&mut self, reason: String) { unimplemented!() }
++    fn registration_warning(&mut self, warning: LoadingMessage) { unimplemented!() }
++}
++impl mod_api::SettingsRegistrar for CaptureRegistrar {
++    fn register_setting(&mut self, setting: mod_api::SettingSpec) -> Result<(), mod_api::SettingError> { unimplemented!() }
++    fn categorize_setting(
++        &mut self,
++        key: &str,
++        category: &str,
++    ) -> Result<(), mod_api::CategorizeSettingError> { unimplemented!() }
++    fn show_setting_when_choice(
++        &mut self,
++        key: &str,
++        when_key: &str,
++        when_value: mod_api::SettingValue,
++    ) -> Result<(), mod_api::ShowSettingError> { unimplemented!() }
++}
++impl mod_api::SpawnPlacementsRegistrar for CaptureRegistrar {
++    fn declare_spawn_placement(
++        &mut self,
++        path: &str,
++        rule: mod_api::SpawnPlacementRule,
++    ) -> Result<(), mod_api::SpawnPlacementError> { unimplemented!() }
++}
++impl mod_api::StructuresRegistrar for CaptureRegistrar {
++    fn add_structure_type(&mut self, name: &str, ty: Arc<dyn mod_api::StructureType>) { unimplemented!() }
++}
++impl mod_api::TicketsRegistrar for CaptureRegistrar {
++    fn register_ticket_controller(&mut self, name: &str, validates: bool) -> TicketController { unimplemented!() }
++}
++impl mod_api::TouchButtonsRegistrar for CaptureRegistrar {
++    fn register_touch_button(
++        &mut self,
++        button: mod_api::TouchButtonSpec,
++    ) -> Result<(), mod_api::TouchButtonError> { unimplemented!() }
++}
++
++    impl mod_api::Registrar for CaptureRegistrar {}
++}
++
++// ---------------------------------------------------------------------------------------------
++// The v0.2.0 real 87f37a listener implements/subscribes to all 16 changed exports. These tests
++// load that package through the production path and fire the remaining Hooks directly.
++// ---------------------------------------------------------------------------------------------
++
++#[test]
++fn real_87f37a_listener_v020_direct_hooks_roundtrip() {
++    crate::test_stack::on_guest_stack(|| {
++        use mod_api::Hooks as _;
++        use mod_api::__private::game::RegistrationContextNew as _;
++        let loaded = real_87f37a_listener_v020();
++        let module = &loaded.modules[0];
++        assert!(module
++            .subscribed
++            .iter()
++            .flatten()
++            .any(|h| matches!(h, mod_api::HookId::PlaySoundSource)));
++        assert!(module
++            .subscribed
++            .iter()
++            .flatten()
++            .any(|h| matches!(h, mod_api::HookId::PlayStreamingSource)));
++
++        let loop_ctx = LegacyLoop;
++        let effects = mod_api::SoundEffects {
++            gain: 0.5,
++            ..mod_api::SoundEffects::NONE
++        };
++
++        // Challenge probe: play_sound_source. Only the exact old-shaped request passes; the
++        // guest panics (trapping the call) on any mismatch. Non-default effects must be dropped
++        // by SoundPlayV1.
++        let sound = mod_api::SoundPlay::at(
++            "nclr87:probe/source",
++            mod_api::SoundSource::Players,
++            [12.0, 34.0, 56.0],
++        )
++        .with_volume(0.25)
++        .with_pitch(1.75)
++        .looping(20)
++        .with_effects(effects);
++        let channel: mod_api::ChannelRef =
++            mod_api::__private::built::ChannelRef { id: 0x87_0000_0001 }.into();
++        let mut event = mod_api::PlaySoundSourceEvent {
++            sound: &sound,
++            channel: &channel,
++        };
++        module.play_sound_source(&loop_ctx, &mut event);
++        assert_not_refused();
++
++        // Challenge probe: play_streaming_source.
++        let sound = mod_api::SoundPlay::at(
++            "nclr87:probe/stream",
++            mod_api::SoundSource::Records,
++            [7.0, 8.0, 9.0],
++        )
++        .with_volume(0.5)
++        .with_pitch(0.75)
++        .looping(11)
++        .with_effects(effects);
++        let channel: mod_api::ChannelRef =
++            mod_api::__private::built::ChannelRef { id: 0x87_0000_0002 }.into();
++        let mut event = mod_api::PlayStreamingSourceEvent {
++            sound: &sound,
++            channel: &channel,
++        };
++        module.play_streaming_source(&loop_ctx, &mut event);
++        assert_not_refused();
++
++        // item_attribute_modifier: the old guest reads stack count 3 and two modifiers, then
++        // clears and writes one named modifier whose amount is 3 * 10 + 2 = 32 and whose
++        // old String-wire group lifts with slots: None.
++        let item = mod_api::__private::parts_installation::item_key(0);
++        let stack = mod_api::ItemStack::new(item, 3).unwrap();
++        let attribute = mod_api::Identifier::parse("minecraft:luck").unwrap();
++        let mut modifiers = mod_api::ItemAttributeModifiers::default();
++        assert!(modifiers.add_named(
++            attribute.clone(),
++            mod_api::AttributeModifier::new(
++                mod_api::Identifier::parse("example:charm").unwrap(),
++                1.5,
++                mod_api::AttributeOperation::AddValue,
++            ),
++            mod_api::NamedSlotGroup::new(
++                "curios:ring",
++                Some([mod_api::EquipmentSlot::MainHand].into_iter().collect()),
++            )
++            .unwrap(),
++        ));
++        assert!(modifiers.add(
++            attribute.clone(),
++            mod_api::AttributeModifier::new(
++                mod_api::Identifier::parse("example:plain").unwrap(),
++                2.0,
++                mod_api::AttributeOperation::AddMultipliedBase,
++            ),
++            mod_api::EquipmentSlotGroup::Hand,
++        ));
++        let mut event = mod_api::ItemAttributeModifierEvent {
++            stack: &stack,
++            modifiers: &mut modifiers,
++        };
++        module.item_attribute_modifier(&mut event);
++        let mut expected = mod_api::ItemAttributeModifiers::default();
++        assert!(expected.add_named(
++            attribute.clone(),
++            mod_api::AttributeModifier::new(
++                mod_api::Identifier::parse("nclr87:echo").unwrap(),
++                32.0,
++                mod_api::AttributeOperation::AddValue,
++            ),
++            mod_api::NamedSlotGroup::new("curios:ring", None).unwrap(),
++        ));
++        assert_eq!(modifiers, expected);
++        assert_eq!(modifiers.len(), 1);
++        assert_not_refused();
++
++        // run_mod_command: only the old Integer-projected Number(41.0) plus every other field
++        // matching makes the guest cancel.
++        let source = mod_api::CommandSource::Console {
++            permission: mod_api::PermissionLevel::All,
++        };
++        let command = mod_api::CommandInvocation::new(
++            vec!["example".to_owned(), "legacy".to_owned()],
++            vec![mod_api::CommandArgument::new(
++                "level".to_owned(),
++                mod_api::CommandArgumentValue::Long(41),
++            )],
++            mod_api::DimensionKey::OVERWORLD,
++            [1.0, 2.0, 3.0],
++        )
++        .with_rotation([15.0, 30.0]);
++        let mut event = mod_api::RunModCommandEvent {
++            source: &source,
++            command: &command,
++            cancelled: false,
++        };
++        let mut server = mod_api::testing::FakeHost::new();
++        assert_eq!(
++            module.run_mod_command(&mut server, &mut event),
++            mod_api::Flow::Cancel
++        );
++        assert!(event.cancelled);
++        assert_not_refused();
++
++        // validate_tickets: the old guest sees the u32 slot 0 and its old u32 reply lifts
++        // through the controller table to slot 1.
++        let controllers = vec![
++            mod_api::__private::parts_installation::ControllerInfoInput {
++                id: "example:first".into(),
++                mod_id: "legacy",
++                validates: true,
++            },
++            mod_api::__private::parts_installation::ControllerInfoInput {
++                id: "example:second".into(),
++                mod_id: "legacy",
++                validates: false,
++            },
++        ];
++        mod_api::testing::with_controller_tables(controllers, Vec::new(), || {
++            let first = mod_api::TicketController::from_slot(0).unwrap();
++            let second = mod_api::TicketController::from_slot(1).unwrap();
++            let mut validation = LegacyValidation;
++            let mut event = mod_api::ValidateTicketsEvent {
++                dimension: "example:quarry",
++                controller: first,
++                validation: &mut validation,
++            };
++            let mut server = mod_api::testing::FakeHost::new();
++            module.validate_tickets(&mut server, &mut event);
++            let refusal = take_refusal();
++            assert_eq!(
++                event.controller, second,
++                "the old guest's slot-1 reply must lift (refusal: {refusal})"
++            );
++            assert_eq!(event.controller.slot(), 1);
++            assert_eq!(event.controller.id(), "example:second");
++            assert_eq!(refusal, "refused", "unexpected refusal: {refusal}");
++        });
++
++        // living_model_posed: the old guest sees EntityRenderStateV1 (no item) and writes the
++        // head pose derived from the fields it decoded.
++        let state = render_state_with_item();
++        let initial = mod_api::PartPose::offset(4.0, 5.0, 6.0);
++        let current = mod_api::PartPose::offset(1.0, 2.0, 3.0);
++        let mut model =
++            mod_api::FrameModelPoseEdit::new(vec![("head".to_owned(), current, initial)]);
++        let mut event = mod_api::LivingModelPosedEvent {
++            entity: &state,
++            layer: "minecraft:head",
++            model: &mut model,
++        };
++        module.living_model_posed(&loop_ctx, &mut event);
++        assert_eq!(
++            model.pose_by_name("head"),
++            Some(mod_api::PartPose::offset_and_rotation(
++                41.0, 0.25, 12.5, 30.0, -10.0, 14.0
++            ))
++        );
++        assert_not_refused();
++
++        // render_first_person_body: the old guest flips riding/show, copies offsets from the
++        // decoded state's partial/age/yaw/pitch, and hides a named part from id+age.
++        let host = mod_api::testing::FakeHost::new();
++        let mut body = mod_api::FirstPersonBody::default();
++        body.show = true;
++        body.offset = [0.5, 0.25, -0.5];
++        let mut event = mod_api::RenderFirstPersonBodyEvent {
++            player: &state,
++            riding: false,
++            body: &mut body,
++        };
++        module.render_first_person_body(&host, &mut event);
++        assert!(event.riding);
++        assert!(!body.show);
++        assert_eq!(body.offset, [0.25, 30.0, -10.0]);
++        assert!(body.hidden.contains_named("nclr87:41:12.5"));
++        assert_not_refused();
++
++        // register_render_pipelines: old RenderPipelineV1 has no vertex/defines; the guest
++        // replies with one pipeline named nclr87:reply1 whose fragment is the first input's id.
++        let context = mod_api::RegistrationContext::new();
++        let id = mod_api::Identifier::parse("example:legacy_glow").unwrap();
++        let fragment = mod_api::Identifier::parse("example:legacy_fragment").unwrap();
++        let vertex = mod_api::Identifier::parse("example:legacy_vertex").unwrap();
++        let pipeline = mod_api::RenderPipeline::new(
++            id,
++            fragment,
++            mod_api::PipelineBlend::Additive,
++            mod_api::WorldDepth::ThroughWalls,
++        )
++        .vertex_shader(vertex)
++        .define("LEGACY_DEFINE");
++        let mut pipelines = vec![pipeline];
++        let mut event = mod_api::RegisterRenderPipelinesEvent {
++            pipelines: &mut pipelines,
++        };
++        module.register_render_pipelines(&context, &mut event);
++        let expected = vec![mod_api::RenderPipeline::new(
++            mod_api::Identifier::parse("nclr87:reply1").unwrap(),
++            mod_api::Identifier::parse("example:legacy_glow").unwrap(),
++            mod_api::PipelineBlend::Additive,
++            mod_api::WorldDepth::ThroughWalls,
++        )];
++        assert_eq!(pipelines, expected);
++        assert!(pipelines[0].vertex.is_none());
++        assert!(pipelines[0].defines.is_empty());
++        assert_not_refused();
++    });
++}
++
++fn real_v020_probe_screen(width: f32) -> mod_api::Screen {
++    mod_api::Screen::from(mod_api::ScreenV1 {
++        width,
++        height: 190.0,
++        slots: vec![
++            Some(mod_api::ScreenSlot {
++                position: [8.0, 9.0],
++                no_item_icon: Some("nclr87:icon".to_owned()),
++            }),
++            None,
++        ],
++        inventory_y: 84.0,
++        inventory_x: 8.0,
++        own_labels: true,
++        own_background: false,
++        recipe_book: None,
++        recipe_book_toggle: Some([4.0, 5.0]),
++    })
++}
++
++/// The v0.2.0 real listener registers a BlockEntityPart (can_place_item + screen), a MenuPart
++/// and a CommandArgumentType from its old `Hooks::register` export. Call that export with a
++/// capturing Registrar, then invoke the handlers the guest attached. This also runs the
++/// guest's registration over the wire, including its old numeric host-call transport.
++#[test]
++fn real_87f37a_listener_v020_registered_parts_and_argument_kind_roundtrip() {
++    crate::test_stack::on_guest_stack(|| {
++        use mod_api::Hooks as _;
++        use mod_api::__private::game::RegistrationContextNew as _;
++        use mod_api::BlockEntityPart as _;
++        use mod_api::MenuPart as _;
++        use mod_api::CommandArgumentType as _;
++        let loaded = real_87f37a_listener_v020();
++        let module = &loaded.modules[0];
++        // Resolve this mod's declared block entity type in the host's key table: the generated
++        // boundary validates a BlockEntityTypeKey slot when the guest sends it back.
++        let installed = mod_api::__private::part_tests::install_parts_fixture(&loaded.mods);
++        assert!(installed.is_ok(), "real listener registration refused: {installed:?}");
++        let context = mod_api::RegistrationContext::new();
++        let mut registrar = capture_registrar::CaptureRegistrar::new();
++        let captured = registrar.captured.clone();
++        module.register(&mut registrar, &context);
++        assert_not_refused();
++        let (block_entity_part, menu_part, argument) = {
++            let captured = captured.lock().unwrap();
++            assert_eq!(captured.block_entity_parts.len(), 1);
++            assert_eq!(captured.menu_parts.len(), 1);
++            assert_eq!(captured.command_arguments.len(), 1);
++            // The fake registrar records the name as the guest passed it; the real registrar
++            // would namespace it to nclr_legacy_listener:probe.
++            assert_eq!(
++                captured.command_arguments[0].0,
++                "probe"
++            );
++            (
++                captured.block_entity_parts[0].clone(),
++                captured.menu_parts[0].clone(),
++                captured.command_arguments[0].1.clone(),
++            )
++        };
++
++        // BlockEntityPart::can_place_item: old four-field event; challenge Some(true) +
++        // old [i32;3] pos + u32 slot reply, lifted to BlockPos/slot with state kept.
++        let state = test_block_state();
++        let entity =
++            mod_api::ModBlockEntity::new("example:machine".to_owned(), Default::default());
++        let item = mod_api::__private::parts_installation::item_key(0);
++        let stack = mod_api::ItemStack::new(item, 5).unwrap();
++        let mut event = mod_api::CanPlaceItemEvent {
++            pos: mod_api::BlockPos::new(3, 4, 5),
++            state,
++            entity: &entity,
++            slot: 2,
++            stack: &stack,
++        };
++        let answer = block_entity_part.can_place_item(&mut event);
++        assert_eq!(answer, Some(true));
++        assert_eq!(event.pos, mod_api::BlockPos::new(11, -22, 33));
++        assert_eq!(event.slot, 7);
++        assert_eq!(event.state, state);
++        assert_eq!(event.stack, &stack);
++        assert_not_refused();
++
++        // BlockEntityPart::screen: old ScreenV1 reply lifts to the current Screen.
++        let host = mod_api::testing::FakeHost::new();
++        let mut screen_event = mod_api::ScreenEvent {
++            block: "example:machine",
++        };
++        let screen = block_entity_part.screen(&host, &mut screen_event);
++        assert_eq!(screen, Some(real_v020_probe_screen(210.0)));
++        assert_eq!(screen.as_ref().unwrap().width, 210.0);
++        assert_not_refused();
++
++        // MenuPart::menu_screen: width 230 variant.
++        let mut menu_event = mod_api::MenuScreenEvent {
++            menu: "example:menu",
++        };
++        let screen = menu_part.menu_screen(&host, &mut menu_event);
++        assert_eq!(screen, Some(real_v020_probe_screen(230.0)));
++        assert_eq!(screen.as_ref().unwrap().width, 230.0);
++        assert_not_refused();
++
++        // CommandArgumentType::kind: the old 87f37a SDK's Word variant still decodes unchanged.
++        assert_eq!(argument.kind(), mod_api::CommandArgumentKind::Word);
++        assert_eq!(argument.parse("x"), Ok("x".to_owned()));
++        assert!(argument.suggest(None, "x").is_empty());
++        assert_not_refused();
++    });
++}
++
++struct RecordingLayers {
++    layers: Vec<(mod_api::LayerTarget, std::sync::Arc<dyn mod_api::EntityRenderLayer>)>,
++}
++
++impl mod_api::EntityLayers for RecordingLayers {
++    fn entity_types(&self) -> Vec<String> {
++        Vec::new()
++    }
++    fn is_living(&self, _: &str) -> bool {
++        true
++    }
++    fn player_models(&self) -> Vec<mod_api::PlayerModel> {
++        Vec::new()
++    }
++    fn has_mod_renderer(&self, _: &str) -> bool {
++        false
++    }
++    fn add(
++        &mut self,
++        target: mod_api::LayerTarget,
++        layer: std::sync::Arc<dyn mod_api::EntityRenderLayer>,
++    ) -> Result<(), String> {
++        self.layers.push((target, layer));
++        Ok(())
++    }
++}
++
++struct RecordingRenderers {
++    renderers: Vec<(String, std::sync::Arc<dyn mod_api::EntityRenderer>)>,
++}
++
++impl mod_api::EntityRenderers for RecordingRenderers {
++    fn register(
++        &mut self,
++        entity_type: String,
++        renderer: std::sync::Arc<dyn mod_api::EntityRenderer>,
++    ) {
++        self.renderers.push((entity_type, renderer));
++    }
++}
++
++/// The v0.2.0 real listener returns its EntityRenderLayer/EntityRenderer handlers through the
++/// registration events. Receiving the old seven-field EntityRenderStateV1 is observable in the
++/// marker strings the old guest builds from every field it decoded.
++#[test]
++fn real_87f37a_listener_v020_entity_layer_and_renderer_handlers_roundtrip() {
++    crate::test_stack::on_guest_stack(|| {
++        use mod_api::Hooks as _;
++        use mod_api::__private::game::RegistrationContextNew as _;
++        let loaded = real_87f37a_listener_v020();
++        let module = &loaded.modules[0];
++        let context = mod_api::RegistrationContext::new();
++        let state = render_state_with_item();
++        assert!(state.item.is_some());
++        let still = [0.0f32, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0];
++        let parts = mod_api::PosedParts::new(|_| Some((still, true))).unwrap();
++        let mut draw = LegacyDraw;
++
++        let mut layers = RecordingLayers { layers: Vec::new() };
++        let mut event = mod_api::RegisterEntityLayersEvent {
++            layers: &mut layers,
++        };
++        module.register_entity_layers(&context, &mut event);
++        assert_eq!(layers.layers.len(), 1);
++        assert_eq!(
++            layers.layers[0].0,
++            mod_api::LayerTarget::Entity("minecraft:zombie".to_owned())
++        );
++        let layer = layers.layers[0].1.clone();
++        assert_eq!(
++            layer.submit(&state, Some(&parts), &mut draw),
++            Err("NCLR87-LAYER|id=41|partial=0.25|age=12.5|yaw=30.0|pitch=-10.0|living=false|parts=Some"
++                .to_owned())
++        );
++        assert_eq!(
++            layer.submit(&state, None, &mut draw),
++            Err("NCLR87-LAYER|id=41|partial=0.25|age=12.5|yaw=30.0|pitch=-10.0|living=false|parts=None"
++                .to_owned())
++        );
++        assert_not_refused();
++
++        let mut renderers = RecordingRenderers {
++            renderers: Vec::new(),
++        };
++        let mut event = mod_api::RegisterEntityRenderersEvent {
++            renderers: &mut renderers,
++        };
++        module.register_entity_renderers(&context, &mut event);
++        assert_eq!(renderers.renderers.len(), 1);
++        assert_eq!(renderers.renderers[0].0, "minecraft:zombie");
++        let renderer = renderers.renderers[0].1.clone();
++        assert_eq!(
++            renderer.submit(&state, &mut draw),
++            Err("NCLR87-RENDERER|id=41|partial=0.25|age=12.5|yaw=30.0|pitch=-10.0|living=false"
++                .to_owned())
++        );
 +        assert_not_refused();
 +    });
 +}

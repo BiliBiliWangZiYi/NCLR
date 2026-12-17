@@ -40,8 +40,11 @@
 - 已验证：2da1c007 归档 + `prepare-horizon.sh` 重放成功；`check-media-abi.py`
   通过；`cargo check` 通过 `horizon-mod-api-gen` / `horizon-mod-api` /
   `horizon-client --lib` / `horizon-client --tests`；`cargo test -p horizon-mod-wasm
-  --lib` 147 passed / 0 failed / 7 ignored（其中 16 个合成 WAT + 3 个真实旧
-  `.hmod` 的旧 hook 运行时测试）；`nclrf-engine-api` 17 项通过。
+  --lib` **154 passed / 0 failed / 7 ignored**（其中 `runtime_tests::legacy_exports`
+  26 个：16 个合成 WAT + 3 个真实 v0.1.0 listener + 3 个真实 v0.2.0 listener +
+  2 个 import 侧 held 渲染回调 + 2 个 69ab legacy profile 测试）；
+  `nclrf-engine-api` 17 项通过。iOS-only 编译修复也已提交（见
+  `docs/upstream-horizon-2da1c007.md`）。
 - 已用 Rust 1.99.1 + `wasm32-unknown-unknown` rust-std/rust-src 重新生成 std：
   结果与现有 `ios/wasm-std/horizon-wasm-std-1.99.1.wasm` **字节一致**
   （sha256 `c1d04e08…`），std 与 `check-media-abi.py` 的 std 哈希无需改动。
@@ -66,29 +69,45 @@
   - 这些路径现在有**合成旧 layout WAT guest 的运行时回归**：每个 changed export
     一个测试，guest 用真实 87f37a export hash、旧布局指纹，host 写出的字节与 `*V1`
     旧 wire 形状逐字节比对，旧形状回复再验证 lift/写回。
-  - **真实 87f37a SDK 编译的旧 listener `.hmod`** 也已加入
+  - **真实 87f37a SDK 编译的旧 listener `.hmod`** 有两个版本：
     `fixtures/compat/nclr_legacy_listener-0.1.0-87f37a.hmod`（3,539,967 bytes，
-    sha256 `925115dc…d419f`）。lib tests 走生产加载路径（`Package::read` +
-    `horizon_mod_wasm::load` + `loaded.initialize`，用 `ios/wasm-std`）实例化它，
-    并真的调用/分发它的两个 changed export：`toast_add`（旧 guest 看到 `Other`，
-    返回 `Flow::Cancel`，标记 title/description 回写；`dispatch_toast_add` 使
-    `cancel == true`）与 `play_sound`（旧 9 字段 echo 回复 lift 后 `effects` 为
-    `SoundEffects::NONE`、`instance/starting` 不变；`nclr87:probe/cancel` → `None`）。
-    因此现在共有 19 个 `runtime_tests::legacy_exports` 测试；见
+    sha256 `925115dc…d419f`；`toast_add`、`play_sound`）与
+    `fixtures/compat/nclr_legacy_listener-0.2.0-87f37a.hmod`（3,550,954 bytes，
+    sha256 `f66dcfba…3d59b`；实现/订阅全部 16 个 changed export）。lib tests 走生产
+    加载路径（`Package::read` + `horizon_mod_wasm::load` + `loaded.initialize`，用
+    `ios/wasm-std`）实例化它们并实际调用：
+    - v0.1.0 的 `toast_add`（直接 + `dispatch_toast_add`）与 `play_sound` echo /
+      `nclr87:probe/cancel` → `None`；
+    - v0.2.0 的 8 个原先未覆盖 Hooks（`play_sound_source`、
+      `play_streaming_source`、`item_attribute_modifier`、`run_mod_command`、
+      `validate_tickets`、`living_model_posed`、`render_first_person_body`、
+      `register_render_pipelines`）、经测试 Registrar 捕获的真实
+      `BlockEntityPart::{can_place_item,screen}`、`MenuPart::menu_screen`、
+      `CommandArgumentType::kind`，以及注册事件里捕获的 `EntityRenderLayer::submit` /
+      `EntityRenderer::submit` handler。
+    因此 16/16 changed export 都有真实旧 SDK listener 的运行时证据。共 26 个
+    `runtime_tests::legacy_exports` 测试；见
     [nclr-runtime-regression-plan.md](nclr-runtime-regression-plan.md)。命令为
     `cargo test -p horizon-mod-wasm --lib runtime_tests::legacy_exports`。
-  - 旧 87f37a smoke 与新的真实 listener 都通过
-    `nclr-wasm-verify ios/wasm-std fixtures/compat/87f37a-wasm-smoke.hmod`
-    / `fixtures/compat/nclr_legacy_listener-0.1.0-87f37a.hmod`
-    （linking、API、initialization；`check-mod-compat.py` 2/2 pass），但 verifier
-    本身仍只做 load/init，不触发 hook。
-  - 仍未被真实旧 SDK listener 覆盖：真实 `.hmod` 只实现 `toast_add` 与 `play_sound`，
-    其余 14 个 changed export 仍只有合成 WAT guest 的运行时断言。import 侧的
-    `held-EntityRenderLayer::submit` / `held-EntityRenderer::submit`
-    （`EntityRenderState` 新增 `item`）仍只是白名单放行，没有旧渲染载荷适配/验证；
-    69ab572 legacy profile（`legacy_abi1::legacy(layout)` 的旧数值 id 映射）路径未覆盖；
-    其它 import 侧 `*V1` 适配没有纳入这次 harness。旧模组还不能算通过完整回归。
-  - 旧 smoke 与新 listener 夹具都在 `fixtures/compat/`；iOS/Xcode 构建与真机验证仍没做。
+  - import 侧 `held-EntityRenderLayer::submit` / `held-EntityRenderer::submit` 现在
+    也有运行时测试：生成器已有的 `EntityRenderStateV1` 入参适配（`layout_mismatch`）
+    让旧 guest 的七字段 state 到达 held handler 时 `item: None` 且旧字段逐项不变；
+    当前 layout 调用者保留 `item: Some`。
+  - 69ab572 legacy profile 有严格 WAT 测试：layout `7170628247135325645` 的 guest
+    用旧数值 export id 68（`Hooks::can_eat`）和旧通用 transport 的数值 import id 51
+    （`Host::is_loaded`）成功走名字映射。为此修了 `runtime.rs::control`：它原来拒绝
+    所有非保留 id，使 `legacy_abi1::import` 永远不可达；现在只有该精确旧 layout 的
+    guest 能用 numeric `horizon.host`，非 legacy guest 仍被拒（反向测试）。
+    **真实 69ab 包（Keystrokes 3.0.1）仍不能 load**：它的旧 std 没有
+    `horizon_group_words`（被上游 87f37a loader 拒绝；本轮未放宽），临时绕过后又因旧
+    `horizon_hook` 不认当前 CALLS 查询 id 失败；文档已如实记录。
+  - 旧 87f37a smoke 与两个真实 listener 都通过 `nclr-wasm-verify ... <fixture>`
+    （linking、API、initialization），`scripts/check-mod-compat.py` **3/3 pass**，但
+    verifier 本身仍只做 load/init，不触发 hook。
+  - 仍未被真实旧 SDK listener 覆盖的只有"现实旧模组"与真实 69ab 端到端；其它 import
+    侧 `*V1` 适配（非 changed export / held 渲染）没有纳入本轮 harness。iOS/Xcode 与
+    真机验证仍未做（CI 的 iOS-only 编译阻塞已修，见 upstream 文档）。
+  - 夹具都在 `fixtures/compat/`。
 
 ## 2. 总体架构：冻接口 + 适配层 + 自动化
 
