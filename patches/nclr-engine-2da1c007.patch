@@ -2270,7 +2270,7 @@ index 0000000000000000000000000000000000000000..bb6df51788cef884f72c1c4fac83134e
 +}
 diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
 new file mode 100644
-index 0000000000000000000000000000000000000000..087dbc47811183f71a835d3507b7acd2c0e97622
+index 0000000000000000000000000000000000000000..e6a0c42e04f48e767ee89a0929528fd6eff62192
 --- /dev/null
 +++ b/abi/nclr-wire-contract.json
 @@ -0,0 +1,17248 @@
@@ -2335,7 +2335,7 @@ index 0000000000000000000000000000000000000000..087dbc47811183f71a835d3507b7acd2
 +    "crates/horizon-mod-api-gen/src/wire/append.rs": "699b60fbf2231b7a182f0ee27b6a17ac7a1854d07403e321ef5aad1c0423d2d0",
 +    "crates/horizon-mod-api-gen/src/wire/borrowed.rs": "886d570ad909aad2e890d4d52c82147e63919aeda2a0e142ac7b29bc0578fcca",
 +    "crates/horizon-mod-api-gen/src/wire/calls.rs": "054944b5dc5ca22df47a142c699e526d02da0342cf1e9f495bc3d64b01528320",
-+    "crates/horizon-mod-api-gen/src/wire/host.rs": "8a686fd8e314c22378f0b6b91375dae7289ec2e729bf0a3fb6c35f852401b458",
++    "crates/horizon-mod-api-gen/src/wire/host.rs": "fb6aade7057942c923bb7fac17aaf0f18d1a24a2126a9b408c2826a4812bd32f",
 +    "crates/horizon-mod-api-gen/src/wire/mod.rs": "228760e6865ab86f8046d76227bec5bbfa32fe1fce5cf413589d290c8689cc0f",
 +    "crates/horizon-mod-api-gen/src/wire/names.rs": "b6e7dfdbe9de272d1403f606c2543e2fe766ffdef34dd6390803f8f9328b5bdd",
 +    "crates/horizon-mod-api-gen/src/wire/owner_thread.rs": "40e464978d7e73ba353aa7c5ac83b2ddc1e94fe3ace743c9e376efaaf29a0bb2",
@@ -2442,7 +2442,7 @@ index 0000000000000000000000000000000000000000..087dbc47811183f71a835d3507b7acd2
 +    "crates/horizon-mod-vocab/src/client/recipe_view.rs": "2bba29c0daf431654bea09bc43bf0858a114bcbce188fa9dc456e7249582565a",
 +    "crates/horizon-mod-vocab/src/client/recording.rs": "f723dbb8b5c59c950989e2b2aec2103e1abb8a25e67564a69b685c15d6565be1",
 +    "crates/horizon-mod-vocab/src/client/recordings.rs": "e04091c1ce9a4c81be2202d4737e1882bc45c9d3bef6121da1d595fa466155a7",
-+    "crates/horizon-mod-vocab/src/client/render_pipeline.rs": "02fa03af064c539834a1999b22788400161b3e0c849f2717e1eec8c13aa689cd",
++    "crates/horizon-mod-vocab/src/client/render_pipeline.rs": "022d36d5013510302f7ae674665a5b1c723282f486d63ed017737994286048c8",
 +    "crates/horizon-mod-vocab/src/client/replay.rs": "89b480d28852c2fe0b7d03dbb85e41dc9045fea3e7c0adb08f2f48c509da2e39",
 +    "crates/horizon-mod-vocab/src/client/scene.rs": "6990c0241a8f1245d0827424e3b4b2fb1deb9334160ec874790aa45d04d3c87f",
 +    "crates/horizon-mod-vocab/src/client/screen.rs": "4548052d29f891971450432181a8f0a86eeb3ca5da272506f30a1a932edef0e1",
@@ -2764,7 +2764,7 @@ index 0000000000000000000000000000000000000000..087dbc47811183f71a835d3507b7acd2
 +    "crates/horizon-mod-vocab/src/exports/registry_keys.rs": "fcd6a1727817210048759c300131823beef396757a2da4b28aca258873dc95a8",
 +    "crates/horizon-mod-vocab/src/exports/reload.rs": "d2b6b0f4c8bbecbcf2ffe8e5976dbb5a7dc5f80cae1e1bc21d78949f58439d3c",
 +    "crates/horizon-mod-vocab/src/exports/reload_order.rs": "6b800d7cb9b7daceff26c6f5fc4f18ec91cbe395c459e6701a55a825d12c93a2",
-+    "crates/horizon-mod-vocab/src/exports/render_pipeline.rs": "447a05a159bbcdc56261da193f283016d85b18a51257bff1f354a046b2e221b4",
++    "crates/horizon-mod-vocab/src/exports/render_pipeline.rs": "60c5b8f98f6260ce1f9e94a56408729dd0ad62da036e2cfad85a7276285d0286",
 +    "crates/horizon-mod-vocab/src/exports/replay.rs": "d9052c907a1df43071247d461d828e6a409072733ab0604be491e3f1802dde99",
 +    "crates/horizon-mod-vocab/src/exports/resource.rs": "13a02a75dedbe603bcbac1b853efec480b981f4bfb61167c4939dd64740d735d",
 +    "crates/horizon-mod-vocab/src/exports/runtime_environment.rs": "3a6ce59b67525a44f1b3f6bfe4895e54faf58608eda4312587b86153030f0e1d",
@@ -4018,7 +4018,7 @@ index 0000000000000000000000000000000000000000..087dbc47811183f71a835d3507b7acd2
 +    "crates/horizon-mod-vocab/src/world/types.rs": "62e19ddda223c35629f897babb3a5ae2d64e3b4c91e30a125bcf8a7891496538",
 +    "crates/horizon-mod-vocab/src/world/world_fluid.rs": "45982d5584d0a35a5fe82b1be9efd3e41a107acd40a743d46f7a21e16c506e78"
 +  },
-+  "generated_host_sha256": "007a1cb842bdf509d44d81e89f252afa31ac2652441f4ac85254c4d2af34e7d7",
++  "generated_host_sha256": "fac33771374e2946ec4679f2c37c2def64506c288f6e183c6f7cd038c83b8f42",
 +  "imports": [
 +    {
 +      "id": 0,
@@ -50942,7 +50942,7 @@ index d2f0ba5ec84a3e3f25a07259eb24ac17ca0ed3f1..27940a98eec93d149d39c194e49cb798
                  "w.put(&self.0);",
              ));
 diff --git a/crates/horizon-mod-api-gen/src/wire/host.rs b/crates/horizon-mod-api-gen/src/wire/host.rs
-index 57bed00c39f830637779502ca722f6e60e33ffa5..9df86a07e8d5d7c39209c19bae11b27de5fb0159 100644
+index 57bed00c39f830637779502ca722f6e60e33ffa5..776eb6ee73eef884c34d641461b6ae4bde1ad903 100644
 --- a/crates/horizon-mod-api-gen/src/wire/host.rs
 +++ b/crates/horizon-mod-api-gen/src/wire/host.rs
 @@ -470,12 +470,7 @@ pub(super) fn generate(
@@ -51103,7 +51103,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..9df86a07e8d5d7c39209c19bae11b27d
          writeln!(code, "{id} => {{ #[inline(never)] unsafe fn invoke(cx: *mut Cx, input: &mut Reader<'_>, out: &mut Writer) -> Result<(), ServeError> {{ {body} if !input.rest().is_empty() {{ return Err(ServeError::Decode(WireError::Tag(u32::MAX))); }} {access} {prepared_check} let receiver = {receiver}; let answer = {call}; {answer} Ok(()) }} unsafe {{ invoke(cx, &mut input, out)?; }} }},",).unwrap();
      }
      code.push_str("_ => return Err(ServeError::Unsupported(id)) } Ok(()) }\n");
-@@ -1035,13 +1071,213 @@ impl Cx {
+@@ -1035,13 +1071,243 @@ impl Cx {
          ))
  }
  
@@ -51288,13 +51288,43 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..9df86a07e8d5d7c39209c19bae11b27d
 +            }
 +            projected += 1;
 +            out_lines.push(line.replace(old_write, new_write));
++        } else if line.starts_with("fn register_render_pipelines(&self") {
++            let mut new = line.replacen(
++                ") { let mut frame",
++                ") { let legacy_layout = self.layout_mismatch; let mut frame",
++                1,
++            );
++            let old_write = "w.put(&*p0);w.put(&*p1.pipelines);";
++            let new_write = "w.put(&*p0); if legacy_layout { let old_pipelines: Vec<mod_api::RenderPipelineV1> = p1.pipelines.iter().map(mod_api::RenderPipelineV1::from).collect(); w.put(&old_pipelines); } else { w.put(&*p1.pipelines); }";
++            let old_take = "let b_p1_0: Vec<mod_api::RenderPipeline> = r.take()?;";
++            let new_take = "let b_p1_0: Vec<mod_api::RenderPipeline> = if legacy_layout { r.take::<Vec<mod_api::RenderPipelineV1>>()?.into_iter().map(mod_api::RenderPipeline::from).collect() } else { r.take()? };";
++            if new == line || !new.contains(old_write) || !new.contains(old_take) {
++                return Err("legacy ABI1 register_render_pipelines hook codec changed; review frozen hook projection".into());
++            }
++            new = new.replace(old_write, new_write).replace(old_take, new_take);
++            projected += 1;
++            out_lines.push(new);
++        } else if line.starts_with("fn toast_add(&self") {
++            let mut new = line.replacen(
++                " { let mut frame",
++                " { let legacy_layout = self.layout_mismatch; let mut frame",
++                1,
++            );
++            let old_write = "w.put(&p1.kind);w.put(&*p1.title);w.put(&*p1.description);w.put(&p1.cancelled);";
++            let new_write = "w.put(&if legacy_layout && p1.kind == mod_api::ToastKind::Mod { mod_api::ToastKind::Other } else { p1.kind });w.put(&*p1.title);w.put(&*p1.description);w.put(&p1.cancelled);";
++            if new == line || !new.contains(old_write) {
++                return Err("legacy ABI1 toast_add hook codec changed; review frozen hook projection".into());
++            }
++            new = new.replace(old_write, new_write);
++            projected += 1;
++            out_lines.push(new);
 +        } else {
 +            out_lines.push(line.to_owned());
 +        }
 +    }
-+    if projected != 11 {
++    if projected != 13 {
 +        return Err(format!(
-+            "legacy ABI1 hook projections: expected 11 wrappers, found {projected}"
++            "legacy ABI1 hook projections: expected 13 wrappers, found {projected}"
 +        ));
 +    }
 +    let mut rebuilt = out_lines.join("\n");
@@ -52814,6 +52844,89 @@ index 646ebe48206e1b9755059b4c8aa755b86fb7fbd3..8d7b15c72a4749c016b476cc3c0c8496
 +        assert!(Reader::new(w.bytes()).take::<HiddenParts>().is_err());
 +    }
  }
+diff --git a/crates/horizon-mod-vocab/src/client/render_pipeline.rs b/crates/horizon-mod-vocab/src/client/render_pipeline.rs
+index ca52ecfa02ae7d3dc2ca4150f6a12c307d8f0bd1..3a810c2d6b39512a1b2069a658f713d73ddcf962 100644
+--- a/crates/horizon-mod-vocab/src/client/render_pipeline.rs
++++ b/crates/horizon-mod-vocab/src/client/render_pipeline.rs
+@@ -598,3 +598,78 @@ mod tests {
+         assert_eq!(ids(&pipelines), ["mine:good"]);
+     }
+ }
++
++
++/// Legacy 87f37a wire shape for older ABI 1 guests (2da1c007 added vertex/defines).
++#[doc(hidden)]
++#[derive(Clone, Debug, PartialEq, horizon_mod_api_macros::Wire)]
++#[allow(missing_docs)]
++pub struct RenderPipelineV1 {
++    owner: String,
++    /// The pipeline's own name (`mymod:glow`), in a namespace the mod owns.
++    pub id: Identifier,
++    /// The fragment shader (`mymod:glow` is `assets/mymod/shaders/pipeline/glow.wgsl`), as the
++    /// mod's assets or a resource pack supply it.
++    pub fragment: Identifier,
++    /// What the pipeline's draws are made of.
++    pub vertex_format: PipelineVertexFormat,
++    /// How the shader's result joins the frame.
++    pub blend: PipelineBlend,
++    /// Whether nearer world surfaces hide the draw.
++    pub depth: WorldDepth,
++    /// Whether a resource load may go on without this pipeline (NeoForge's
++    /// `registerOptionalPipeline`). A required pipeline (NeoForge's `registerPipeline`, the
++    /// default) that a load cannot build fails the load: the game does not start, and a reload
++    /// fails and keeps the previous resources. An optional one is logged once by id and resolves
++    /// to [`RenderPipelineError::Invalid`] while the other pipelines draw.
++    pub optional: bool,
++    /// What the shader samples with `pipeline_texture(uv)`, if anything ([`Self::textured`]).
++    /// `None`, the default, binds no texture: the shader reads only its input and `frame`.
++    pub texture: Option<PipelineTexture>,
++    /// Whether the shader reads the opaque scene's depth ([`Self::reads_scene_depth`]).
++    pub scene_depth: bool,
++    /// The buffers of the mod's own data the shader reads, in the order registered
++    /// ([`Self::reads_buffer`]).
++    pub buffers: Vec<PipelineBuffer>,
++    /// Whether the draw writes the depth of the surface its shader returns
++    /// ([`Self::writes_depth`]).
++    pub depth_write: bool,
++}
++
++impl From<&RenderPipeline> for RenderPipelineV1 {
++    fn from(value: &RenderPipeline) -> Self {
++        Self {
++            owner: value.owner.clone(),
++            id: value.id.clone(),
++            fragment: value.fragment.clone(),
++            vertex_format: value.vertex_format.clone(),
++            blend: value.blend.clone(),
++            depth: value.depth.clone(),
++            optional: value.optional.clone(),
++            texture: value.texture.clone(),
++            scene_depth: value.scene_depth.clone(),
++            buffers: value.buffers.clone(),
++            depth_write: value.depth_write.clone(),
++        }
++    }
++}
++
++impl From<RenderPipelineV1> for RenderPipeline {
++    fn from(value: RenderPipelineV1) -> Self {
++        Self {
++            owner: value.owner,
++            id: value.id,
++            fragment: value.fragment,
++            vertex_format: value.vertex_format,
++            blend: value.blend,
++            depth: value.depth,
++            optional: value.optional,
++            texture: value.texture,
++            scene_depth: value.scene_depth,
++            buffers: value.buffers,
++            depth_write: value.depth_write,
++            vertex: Default::default(),
++            defines: Default::default(),
++        }
++    }
++}
 diff --git a/crates/horizon-mod-vocab/src/client/screen.rs b/crates/horizon-mod-vocab/src/client/screen.rs
 index 642afddc03bbfb8272eff86d2cbf405f6216d716..7f5616648d42c701d33d0315976bd867cc9fd5da 100644
 --- a/crates/horizon-mod-vocab/src/client/screen.rs
@@ -53707,6 +53820,16 @@ index 2d4c63ad23c373c28a7b5694bf9683d549540ce5..1de3fdb4c6ab89d34cecb97c0d59d75a
 -    FirstPersonBody, FirstPersonBodyLayer, FrameModelPoseEdit, HiddenParts, HideError,
 +    FirstPersonBody, FirstPersonBodyLayer, FrameModelPoseEdit, HiddenLayer, HiddenParts, HideError,
      HumanoidPart, MAX_HIDDEN_PARTS, MAX_PART_NAME, PosedPart, PosedParts,
+ };
+diff --git a/crates/horizon-mod-vocab/src/exports/render_pipeline.rs b/crates/horizon-mod-vocab/src/exports/render_pipeline.rs
+index 72f5aaf010480a0462e0dc78e47c1cf7a1187a0f..6d585e1ca564bd941a7724be401e5c783f1e4b4f 100644
+--- a/crates/horizon-mod-vocab/src/exports/render_pipeline.rs
++++ b/crates/horizon-mod-vocab/src/exports/render_pipeline.rs
+@@ -1,4 +1,4 @@
+ pub use client::render_pipeline::{
+     PipelineBlend, PipelineBuffer, PipelineDrawError, PipelineQuad, PipelineTexture, PipelineTextureError,
+-    PipelineVertexFormat, RenderPipeline, RenderPipelineError, RenderPipelineRef,
++    PipelineVertexFormat, RenderPipeline, RenderPipelineV1, RenderPipelineError, RenderPipelineRef,
  };
 diff --git a/crates/horizon-mod-vocab/src/exports/screen.rs b/crates/horizon-mod-vocab/src/exports/screen.rs
 index db2a6116ccaddb6f505f5e8b853347eff5ce0c52..b36347d22d8a6cc2a9ff02b54d45b9e155fbcfc9 100644

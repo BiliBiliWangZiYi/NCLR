@@ -30,15 +30,18 @@ separate runtime harness.
 
 ## Legacy hook payload projections
 
-Partial progress (11/16): the three sound hooks use `SoundPlayV1` (play_sound also lifts
-the old `Option<SoundPlay>` reply); `MenuPart::menu_screen` and `BlockEntityPart::screen`
-lift old `Option<ScreenV1>` replies to `Screen`; `Hooks::run_mod_command` encodes its
-argument as `CommandInvocationV1`; `Hooks::validate_tickets` uses the old u32 slot for
-`TicketController`; `EntityRenderStateV1` now backs `EntityRenderLayer::submit`,
-`EntityRenderer::submit`, `Hooks::living_model_posed` and
-`Hooks::render_first_person_body` (old EntityRenderState without `item`). The remaining
-5 changed export hooks below are still allowlisted only and need analysis/projections;
-real runtime regression for old listeners has not been built yet.
+Partial progress (13/16 projected, 1 analyzed allowlist-safe): the three sound hooks
+use `SoundPlayV1` (play_sound also lifts the old `Option<SoundPlay>` reply); the two
+screen hooks lift old `Option<ScreenV1>` replies; `Hooks::run_mod_command` uses
+`CommandInvocationV1`; `Hooks::validate_tickets` uses the old u32 slot for
+`TicketController`; `EntityRenderStateV1` backs the four render-state hooks;
+`Hooks::register_render_pipelines` projects request and reply through
+`RenderPipelineV1`; `Hooks::toast_add` maps new `ToastKind::Mod` to old `Other` for
+old guests. `CommandArgumentType::kind` only has appended `CommandArgumentKind`
+variants (old discriminants unchanged), so allowlist is sufficient.
+Still to do: `Hooks::item_attribute_modifier` (ItemAttributeModifiers nested layout)
+and `BlockEntityPart::can_place_item` (signature gained BlockPos/BlockState).
+Real runtime regression for old listeners has not been built yet.
 
 ## Changed export hooks (allowlisted, not payload-adapted)
 
