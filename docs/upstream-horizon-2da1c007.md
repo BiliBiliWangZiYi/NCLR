@@ -69,11 +69,16 @@ target/CARGO_HOME 使用纯 ASCII 路径。
   `BlockShapeKind` / `ClipBlock` / `ClipFluid` 追加了枚举变体，旧值的判别码不变。
   `horizon-mod-wasm/src/calls.rs` 的 `COMPATIBLE_CHANGED_CALLS` 白名单已放行
   `Backend::level_block_shape`、`Backend::level_clip`、`Backend::level_clip_typed`
-  的旧 layout（`cargo test -p horizon-mod-wasm --lib` 仍 128 passed）。旧 smoke
-  现在通过这三项，但在下一个调用被拒：
-  `Backend::level_dimension_type changed`——2da1c007 在 `LevelDimensionType`
-  中间插入了 `hide_sun`、`hide_moon`、`hide_sunrise` 三个 bool 字段，不是
-  append-only 的判别码变化，需要真正的旧→新返回结构编码适配。
+  的旧 layout（`cargo test -p horizon-mod-wasm --lib` 仍 128 passed）。
+  随后 `Backend::level_dimension_type` 因 `LevelDimensionType` 中间新增
+  `hide_sun`、`hide_moon`、`hide_sunrise` 三个 bool 被拒：已新增旧 34 字段的
+  `LevelDimensionTypeV1`，生成的 host 在调用方 `layout_mismatch`（旧 ABI 1 layout）
+  时把该调用返回编码为 V1，否则保持新类型；contract 已重新冻结。
+  旧 smoke 现在通过这一项，但在下一个调用被拒：
+  `Backend::level_mod_forced_chunks changed`——2da1c007 给 `TicketController`
+  增加了私有字段 `registered_id: &'static str`，改变其 wire 布局；这需要旧
+  `TicketController`（仅 slot u32）的入参解码适配，尚未实现。注意
+  `LevelDimensionTypeV1` 只被加载检查覆盖，返回编码路径还需要真实的运行时回归。
 
 ## 未完成 / 仍依赖其它环境
 

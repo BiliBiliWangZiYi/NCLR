@@ -49,12 +49,13 @@
   `cc60cecd…`），`nclr-wasm-verify ios/wasm-std <新 smoke>` 通过。
 - **当前最大缺口**：旧 87f37a smoke/模组自身调用表包含已改签名的 host call。
   已为“枚举追加变体”型的三项调用加 `COMPATIBLE_CHANGED_CALLS` 白名单
-  （`Backend::level_block_shape`、`level_clip`、`level_clip_typed`），旧 smoke
-  通过这三项后卡在 `Backend::level_dimension_type changed`——`LevelDimensionType`
-  中间新增了 3 个 bool 字段，需要结构级 payload 适配器。旧夹具已加入
-  `fixtures/compat/87f37a-wasm-smoke.hmod`；还没有 ABI 差异门禁和完整旧模组
-  回归集。iOS/Xcode 构建与真机验证也还没做。在这些完成前，旧模组还不能算通过
-  回归。
+  （`Backend::level_block_shape`、`level_clip`、`level_clip_typed`），并为
+  `LevelDimensionType` 新增旧 34 字段返回编码 `LevelDimensionTypeV1`（旧 layout
+  的 guest 自动使用）。旧 smoke 现在停在 `Backend::level_mod_forced_chunks
+  changed`——`TicketController` 新增私有字段 `registered_id`，需要旧入参布局的
+  解码适配。旧夹具已加入 `fixtures/compat/87f37a-wasm-smoke.hmod`；还没有 ABI
+  差异门禁和完整旧模组回归集。iOS/Xcode 构建与真机验证也还没做。在这些完成前，
+  旧模组还不能算通过回归。
 
 ## 2. 总体架构：冻接口 + 适配层 + 自动化
 
