@@ -2231,15 +2231,42 @@ index 2c3c35f316da0bcb0865fd37945bd6326d5f3e8d..236d9002f5da176f4a47d12f0403f6ce
   "indexmap",
   "libc",
   "memchr",
-diff --git a/abi/nclr-legacy-hook-adapters.json b/abi/nclr-legacy-hook-adapters.json
+diff --git a/abi/nclr-legacy-codecs.json b/abi/nclr-legacy-codecs.json
 new file mode 100644
-index 0000000000000000000000000000000000000000..7f2f9bbd8d2e42ccedd141e4fd0cde6e46ecee78
+index 0000000000000000000000000000000000000000..7cba26dd54db8b7946f6e3b86b19fc560065fcdc
 --- /dev/null
-+++ b/abi/nclr-legacy-hook-adapters.json
-@@ -0,0 +1,220 @@
++++ b/abi/nclr-legacy-codecs.json
+@@ -0,0 +1,21 @@
 +{
 +  "schema": 1,
-+  "comment": "P2 legacy ABI1 hook-adapter registry. Each entry names the generated WasmMod/WasmHandler hook wrapper it rewrites and an ordered list of single-occurrence edits on the generated method. The generator applies an entry only while generating that owner::name wrapper, requires every edit to occur exactly once, and requires every entry to be applied once. older guests (layout_mismatch / legacy_wire) get the old payload shape; current guests keep the new shape. The old/new shapes themselves are the *V1 Wire codec types. These entries are a transition registry being replaced by typed per-argument adapters.",
++  "comment": "P2.2 typed per-argument LegacyCodec<T> slice. `types` name the current payload types whose old ABI1 shape is implemented by mod_api::wire::LegacyCodec<T> (Option<T> is covered by the blanket impl). `hooks` lists the generated wrappers whose request and reply leaves of those types are encoded/decoded through that trait instead of legacy text ops. The remaining legacy hook adapters stay in nclr-legacy-hook-adapters.json until their types are migrated the same way.",
++  "types": [
++    "SoundPlay"
++  ],
++  "hooks": [
++    {
++      "owner": "Hooks",
++      "name": "play_sound"
++    },
++    {
++      "owner": "Hooks",
++      "name": "play_sound_source"
++    },
++    {
++      "owner": "Hooks",
++      "name": "play_streaming_source"
++    }
++  ]
++}
+diff --git a/abi/nclr-legacy-hook-adapters.json b/abi/nclr-legacy-hook-adapters.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..214a6e996c387d34383691766b3e848f1fbb43d6
+--- /dev/null
++++ b/abi/nclr-legacy-hook-adapters.json
+@@ -0,0 +1,174 @@
++{
++  "schema": 1,
++  "comment": "P2 legacy ABI1 hook-adapter registry. Each entry names the generated WasmMod/WasmHandler hook wrapper it rewrites and an ordered list of single-occurrence edits on the generated method. The generator applies an entry only while generating that owner::name wrapper, requires every edit to occur exactly once, and requires every entry to be applied once. older guests (layout_mismatch / legacy_wire) get the old payload shape; current guests keep the new shape. The old/new shapes themselves are the *V1 Wire codec types. These entries are a transition registry being replaced by typed per-argument adapters. SoundPlay-family hooks moved to nclr-legacy-codecs.json typed LegacyCodec<T> slice.",
 +  "adapters": [
 +    {
 +      "owner": "BlockEntityPart",
@@ -2318,52 +2345,6 @@ index 0000000000000000000000000000000000000000..7f2f9bbd8d2e42ccedd141e4fd0cde6e
 +        {
 +          "old": "w.put(&*p1.entity);w.put(p1.layer);w.put(&*p1.model);",
 +          "new": "if legacy_layout { w.put(&mod_api::EntityRenderStateV1::from(p1.entity)); } else { w.put(&*p1.entity); } w.put(p1.layer);w.put(&*p1.model);"
-+        }
-+      ]
-+    },
-+    {
-+      "owner": "Hooks",
-+      "name": "play_sound",
-+      "ops": [
-+        {
-+          "old": ") { let mut frame",
-+          "new": ") { let legacy_layout = self.layout_mismatch; let mut frame"
-+        },
-+        {
-+          "old": "w.put(&p1.instance);w.put(&p1.starting);w.put(&*p1.original);w.put(&*p1.sound);",
-+          "new": "w.put(&p1.instance);w.put(&p1.starting); if legacy_layout { w.put(&mod_api::SoundPlayV1::from((*p1.original).clone())); w.put(&p1.sound.as_ref().map(|s| mod_api::SoundPlayV1::from(s.clone()))); } else { w.put(&*p1.original);w.put(&*p1.sound); }"
-+        },
-+        {
-+          "old": "let b_p1_3: Option<mod_api::SoundPlay> = r.take()?;",
-+          "new": "let b_p1_3: Option<mod_api::SoundPlay> = if legacy_layout { r.take::<Option<mod_api::SoundPlayV1>>()?.map(mod_api::SoundPlay::from) } else { r.take()? };"
-+        }
-+      ]
-+    },
-+    {
-+      "owner": "Hooks",
-+      "name": "play_sound_source",
-+      "ops": [
-+        {
-+          "old": ") { let mut frame",
-+          "new": ") { let legacy_layout = self.layout_mismatch; let mut frame"
-+        },
-+        {
-+          "old": "w.put(&*p1.sound);w.put(&*p1.channel);",
-+          "new": "if legacy_layout { w.put(&mod_api::SoundPlayV1::from((*p1.sound).clone())); w.put(&*p1.channel); } else { w.put(&*p1.sound);w.put(&*p1.channel); }"
-+        }
-+      ]
-+    },
-+    {
-+      "owner": "Hooks",
-+      "name": "play_streaming_source",
-+      "ops": [
-+        {
-+          "old": ") { let mut frame",
-+          "new": ") { let legacy_layout = self.layout_mismatch; let mut frame"
-+        },
-+        {
-+          "old": "w.put(&*p1.sound);w.put(&*p1.channel);",
-+          "new": "if legacy_layout { w.put(&mod_api::SoundPlayV1::from((*p1.sound).clone())); w.put(&*p1.channel); } else { w.put(&*p1.sound);w.put(&*p1.channel); }"
 +        }
 +      ]
 +    },
@@ -2496,10 +2477,10 @@ index 0000000000000000000000000000000000000000..bb6df51788cef884f72c1c4fac83134e
 +}
 diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
 new file mode 100644
-index 0000000000000000000000000000000000000000..3fee45fb031028480393a72de203b8b63b448080
+index 0000000000000000000000000000000000000000..dd777bb977ceca043e86810b186bd61fe5ad6762
 --- /dev/null
 +++ b/abi/nclr-wire-contract.json
-@@ -0,0 +1,17249 @@
+@@ -0,0 +1,17250 @@
 +{
 +  "schema": 1,
 +  "mod_abi": 1,
@@ -2561,8 +2542,9 @@ index 0000000000000000000000000000000000000000..3fee45fb031028480393a72de203b8b6
 +    "crates/horizon-mod-api-gen/src/wire/append.rs": "699b60fbf2231b7a182f0ee27b6a17ac7a1854d07403e321ef5aad1c0423d2d0",
 +    "crates/horizon-mod-api-gen/src/wire/borrowed.rs": "886d570ad909aad2e890d4d52c82147e63919aeda2a0e142ac7b29bc0578fcca",
 +    "crates/horizon-mod-api-gen/src/wire/calls.rs": "054944b5dc5ca22df47a142c699e526d02da0342cf1e9f495bc3d64b01528320",
-+    "crates/horizon-mod-api-gen/src/wire/host.rs": "aca4c42aaa292d40e9c1fb3053e85941e2b3b8c80f53b6aa8774cc5c95e5a349",
-+    "abi/nclr-legacy-hook-adapters.json": "372fba6ab4c9cf5c5466b2d46e08b06bbe25ec6d8f841b539493d00d8e0a5d1f",
++    "crates/horizon-mod-api-gen/src/wire/host.rs": "37e0ee7e5483be728f492a1d8fa1474489134db9cd256c06407e496beb1a38fd",
++    "abi/nclr-legacy-codecs.json": "8d935eac6e480ec4193ac091c4c68c1702c45cdecf52cd6935ea1b9677a9b00a",
++    "abi/nclr-legacy-hook-adapters.json": "6315c870cfdca1913693d47e22fdc5fd9d767fb2ec0629710b5f8fcdc9775a0b",
 +    "crates/horizon-mod-api-gen/src/wire/mod.rs": "228760e6865ab86f8046d76227bec5bbfa32fe1fce5cf413589d290c8689cc0f",
 +    "crates/horizon-mod-api-gen/src/wire/names.rs": "b6e7dfdbe9de272d1403f606c2543e2fe766ffdef34dd6390803f8f9328b5bdd",
 +    "crates/horizon-mod-api-gen/src/wire/owner_thread.rs": "40e464978d7e73ba353aa7c5ac83b2ddc1e94fe3ace743c9e376efaaf29a0bb2",
@@ -2676,7 +2658,7 @@ index 0000000000000000000000000000000000000000..3fee45fb031028480393a72de203b8b6
 +    "crates/horizon-mod-vocab/src/client/screen_slot_refusal.rs": "f2a58bd67f3826572e398e2c5511671711cfab331c3e66b96cdd3a0822de51af",
 +    "crates/horizon-mod-vocab/src/client/screenshot.rs": "0ad7731951e2a380a1d5c535f0c3e6200332cc74a40fd495cced0680f7494ed0",
 +    "crates/horizon-mod-vocab/src/client/skull_models.rs": "9c34731361bf3691d0c79bd95e945844ab15628f952fa26cfb29d3f201e9402b",
-+    "crates/horizon-mod-vocab/src/client/sound_effects.rs": "1e37be4820e9feb1e919ab9c01ba3e4904179fa58d870dd233f669acc2b9174b",
++    "crates/horizon-mod-vocab/src/client/sound_effects.rs": "25848bf20eaf02414579c4aca8b27260ffb502d2782113af0f5c91aa05af5644",
 +    "crates/horizon-mod-vocab/src/client/special_model_renderers.rs": "0446e0933f3012c467a3b2a315c916b9026e73df08ff4a04d188f0389de41cbc",
 +    "crates/horizon-mod-vocab/src/client/spectator_shader.rs": "4f9f7148d7744fcb48f6306ea425fe830f6d1f1999253721b12dbc6cbd3eb579",
 +    "crates/horizon-mod-vocab/src/client/star_mesh.rs": "067a351f54011558cad6fd1102b92564472ecc21504ac249e6f858598051807a",
@@ -4166,7 +4148,7 @@ index 0000000000000000000000000000000000000000..3fee45fb031028480393a72de203b8b6
 +    "crates/horizon-mod-vocab/src/wire/depth_tests.rs": "4fa67f3ce246c294c097a714ea6973f771e935ff9055027f0fcb02ab3c283130",
 +    "crates/horizon-mod-vocab/src/wire/fieldless_enum_goldens.rs": "a1aedbf5a375db34380313dbaf99c912dc975e4f31298a0b1e251488ddeffbab",
 +    "crates/horizon-mod-vocab/src/wire/json_tree.rs": "73fd6fc79c59cafc7044e90d53f241e5acc825a3737ea36d18d03a15e31f2f78",
-+    "crates/horizon-mod-vocab/src/wire/mod.rs": "c2bb3dac723fa88748edb7b822ad8fad8caf5345c36801fb79de397cc6d64f57",
++    "crates/horizon-mod-vocab/src/wire/mod.rs": "2cdf8fed91950330c0bb4e1dd6b87cc4c82c8f22a4c4a7276d162bfa565cdb1b",
 +    "crates/horizon-mod-vocab/src/wire/tag_tree.rs": "035dd71526cb2f5319fcc7bfc01ec8b528d0a8711a0fddf2c46228e9c5a79793",
 +    "crates/horizon-mod-vocab/src/wire/text_tree.rs": "b8d97d8faa196e9c99273db4e32c20bdd6073e5d85a812a74a38238bb01be556",
 +    "crates/horizon-mod-vocab/src/wire/wire_handlers.rs": "2b9afd36f0a032e31550e0600d830f9f8b169b09828fe1354bfe7105fc380fc5",
@@ -4245,7 +4227,7 @@ index 0000000000000000000000000000000000000000..3fee45fb031028480393a72de203b8b6
 +    "crates/horizon-mod-vocab/src/world/types.rs": "62e19ddda223c35629f897babb3a5ae2d64e3b4c91e30a125bcf8a7891496538",
 +    "crates/horizon-mod-vocab/src/world/world_fluid.rs": "45982d5584d0a35a5fe82b1be9efd3e41a107acd40a743d46f7a21e16c506e78"
 +  },
-+  "generated_host_sha256": "3c1d03839c6a84c11c60fd774c10756cf58b6e335721c873fe3b2d9ef27863ee",
++  "generated_host_sha256": "31671570c53281357164ceec7e293c2fdb5c1bdc41bb36e1f0906f4cf87eb71f",
 +  "imports": [
 +    {
 +      "id": 0,
@@ -51154,10 +51136,42 @@ index d2f0ba5ec84a3e3f25a07259eb24ac17ca0ed3f1..27940a98eec93d149d39c194e49cb798
                  "w.put(&self.0);",
              ));
 diff --git a/crates/horizon-mod-api-gen/src/wire/host.rs b/crates/horizon-mod-api-gen/src/wire/host.rs
-index 57bed00c39f830637779502ca722f6e60e33ffa5..6668dbaa954f897d1c984442b94d267a11e9f06e 100644
+index 57bed00c39f830637779502ca722f6e60e33ffa5..5184e0723324b4bc214a0d4f7218b188ae48f5e1 100644
 --- a/crates/horizon-mod-api-gen/src/wire/host.rs
 +++ b/crates/horizon-mod-api-gen/src/wire/host.rs
-@@ -470,12 +470,7 @@ pub(super) fn generate(
+@@ -207,6 +207,7 @@ fn event_input(
+     setup: &mut String,
+     put: &mut String,
+     prepared: Option<&str>,
++    legacy_codecs: Option<&LegacyCodecSchema>,
+ ) {
+     if types.defs[def].append.is_some() || types.defs[def].projection.is_some() {
+         write!(
+@@ -276,13 +277,21 @@ fn event_input(
+                     && types.defs[*d].lifetimes != 0
+                     && types.defs[*d].view.is_none()
+                 {
+-                    event_input(types, *d, &path, setup, put, None);
++                    event_input(types, *d, &path, setup, put, None, legacy_codecs);
+                 } else if lifetime_def(types, ty)
+                     && !matches!(inner, Ty::Named(d) if types.defs[*d].view.is_some())
+                 {
+                     put.push_str(&super::calls::snapshot(types, ty, &path).unwrap());
+                 } else {
+-                    put.push_str(&self::put(ty, &path));
++                    let normal = self::put(ty, &path);
++                    if legacy_codecs.is_some_and(|schema| legacy_codec_named(schema, types, ty).is_some()) {
++                        put.push_str(&format!(
++                            "if legacy_layout {{ {} }} else {{ {normal} }}",
++                            legacy_codec_put(ty, &path)
++                        ));
++                    } else {
++                        put.push_str(&normal);
++                    }
+                 }
+             }
+         }
+@@ -470,12 +479,7 @@ pub(super) fn generate(
      code.push_str(
          "pub fn import_id(owner: &str, name: &str) -> Option<u32> { match (owner,name) {\n",
      );
@@ -51171,7 +51185,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..6668dbaa954f897d1c984442b94d267a
          writeln!(code, "({:?},{:?}) => Some({id}),", m.owner, m.name).unwrap();
      }
      code.push_str("_ => None } }\n");
-@@ -485,16 +480,7 @@ pub(super) fn generate(
+@@ -485,16 +489,7 @@ pub(super) fn generate(
      let mut exact = String::new();
      let mut known = String::new();
      let mut names = String::new();
@@ -51189,7 +51203,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..6668dbaa954f897d1c984442b94d267a
          writeln!(
              exact,
              "{:?} => Ok({id}),",
-@@ -579,13 +565,7 @@ impl Cx {
+@@ -579,13 +574,7 @@ impl Cx {
          .map(|(name, _)| *name)
          .collect();
      let mut import_gaps = Vec::new();
@@ -51204,7 +51218,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..6668dbaa954f897d1c984442b94d267a
          // Keep the named imports and their typed replies for existing guests, but never
          // resolve a native host for these calls. Input dispatch is not clipboard permission.
          if let Some((.., denied)) = super::WASM_DENIED
-@@ -653,17 +633,48 @@ impl Cx {
+@@ -653,17 +642,48 @@ impl Cx {
                  );
                  continue;
              }
@@ -51264,7 +51278,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..6668dbaa954f897d1c984442b94d267a
              let arg = match ty {
                  Ty::List(inner, super::ty::List::Slice)
                      if matches!(**inner, Ty::Str(super::ty::Str::Borrowed)) =>
-@@ -686,6 +697,23 @@ impl Cx {
+@@ -686,6 +706,23 @@ impl Cx {
          } else if matches!(&m.ret,Ty::Option(t) if matches!(**t,Ty::Str(super::ty::Str::Borrowed | super::ty::Str::Static) | Ty::Ref(..) | Ty::List(_,super::ty::List::Slice)))
          {
              "out.put_opt(answer);".into()
@@ -51288,7 +51302,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..6668dbaa954f897d1c984442b94d267a
          } else {
              "out.put_owned(answer);".into()
          };
-@@ -730,11 +758,14 @@ impl Cx {
+@@ -730,11 +767,14 @@ impl Cx {
          }
          // Keep decoded values on the selected method's stack, not in the dispatcher's
          // shared frame: a native import may synchronously re-enter wasm.
@@ -51303,7 +51317,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..6668dbaa954f897d1c984442b94d267a
          } else {
              ""
          };
-@@ -746,6 +777,11 @@ impl Cx {
+@@ -746,6 +786,11 @@ impl Cx {
              }
              _ => format!("receiver.{}({})", m.name, args.join(", ")),
          };
@@ -51315,22 +51329,81 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..6668dbaa954f897d1c984442b94d267a
          writeln!(code, "{id} => {{ #[inline(never)] unsafe fn invoke(cx: *mut Cx, input: &mut Reader<'_>, out: &mut Writer) -> Result<(), ServeError> {{ {body} if !input.rest().is_empty() {{ return Err(ServeError::Decode(WireError::Tag(u32::MAX))); }} {access} {prepared_check} let receiver = {receiver}; let answer = {call}; {answer} Ok(()) }} unsafe {{ invoke(cx, &mut input, out)?; }} }},",).unwrap();
      }
      code.push_str("_ => return Err(ServeError::Unsupported(id)) } Ok(()) }\n");
-@@ -759,6 +795,8 @@ impl Cx {
+@@ -759,6 +804,10 @@ impl Cx {
          code.push_str("pub struct Prepared<'a> { slot:u32, generation:u32, kinds:Vec<String>, release:Option<Box<dyn FnOnce()+'a>> } impl Drop for Prepared<'_> { fn drop(&mut self) { if let Some(release)=self.release.take() { release(); } } }\n");
      }
      let mut gaps = Vec::new();
 +    let hook_adapters = legacy_hook_adapters()?;
 +    let mut adapted_hooks = 0usize;
++    let legacy_codec_schema = legacy_codec_schema()?;
++    let mut typed_codec_hooks = 0usize;
      for owner in super::exports() {
          let receiver = if super::mod_receiver(owner).is_some() {
              "WasmMod"
-@@ -1011,12 +1049,21 @@ impl Cx {
+@@ -860,6 +909,11 @@ impl Cx {
+                 } else {
+                     None
+                 };
++                let typed_codecs = legacy_codec_schema
++                    .hooks
++                    .iter()
++                    .any(|(owner, name)| owner == &m.owner && name == &m.name)
++                    .then_some(&legacy_codec_schema);
+                 let (mut setup, mut put, mut take, mut apply) =
+                     (String::new(), String::new(), String::new(), String::new());
+                 let mut backs = vec!["answer".to_string()];
+@@ -883,6 +937,7 @@ impl Cx {
+                                 &mut setup,
+                                 &mut put,
+                                 prepared_field,
++                                typed_codecs,
+                             );
+                         }
+                         Ty::Ref(inner, mutable) if matches!(&**inner, Ty::Named(d) if types.defs[*d].lifetimes != 0) =>
+@@ -897,6 +952,7 @@ impl Cx {
+                                 &mut setup,
+                                 &mut put,
+                                 prepared_field,
++                                typed_codecs,
+                             );
+                             let leaves =
+                                 writeback_fields(types, *d, &format!("p{i}"), *mutable).unwrap();
+@@ -918,6 +974,10 @@ impl Cx {
+                                     && let Some(reply) = &tick_reply
+                                 {
+                                     write!(take, "let {local}: Option<{}> = if b_{reply} == mod_api::BlockEntityTickReply::Changed {{ Some(r.take()?) }} else {{ None }};", leaf.owned).unwrap();
++                                } else if typed_codecs
++                                    .is_some_and(|schema| legacy_codec_owned(schema, &leaf.owned))
++                                {
++                                    write!(take, "let {local}: {} = if legacy_layout {{ mod_api::wire::LegacyCodec::decode_legacy(r.take()?)? }} else {{ r.take()? }};", leaf.owned).unwrap();
+                                 } else {
+                                     write!(take, "let {local}: {} = r.take()?;", leaf.owned)
+                                         .unwrap();
+@@ -976,6 +1036,14 @@ impl Cx {
+                         }
+                     }
+                 }
++                if typed_codecs.is_some() {
++                    let layout = if receiver == "WasmMod" {
++                        "self.layout_mismatch"
++                    } else {
++                        "self.module.layout_mismatch"
++                    };
++                    setup = format!("let legacy_layout = {layout};{setup}");
++                }
+                 let class =
+                     super::call_class(types, m).replace("super::Call::", "crate::CallClass::");
+                 let tuple = format!("({},)", backs.join(","));
+@@ -1011,12 +1079,30 @@ impl Cx {
                      let ask = method.replacen(&sig, &ask_sig, 1).replacen("let mut frame = Frame::default();", &format!("let Some(slot_id)={slots:?}.iter().position(|slot| *slot==p{event}.slot).map(|i|i as u32) else {{ p{event}.can_equip=false;return; }}; let Some(kind_id)=prepared.kinds.iter().position(|kind| kind==p{event}.kind).map(|i|i as u32) else {{ p{event}.can_equip=false;return; }}; if !self.module.check(prepared.slot,prepared.generation) {{ p{event}.can_equip=false; return; }} let mut frame = Frame::default();"), 1);
                      writeln!(prepared_impls, "impl crate::WasmHandler {{ pub fn prepare_{name}(&self,stack:&mod_api::ItemStack,kinds:&[&str])->Option<Prepared<'static>> {{ self.prepare_{name}_with_reads(stack,kinds,&[]) }} pub fn prepare_{name}_with_reads(&self,stack:&mod_api::ItemStack,kinds:&[&str],reads:&[mod_api::EquipReadRow])->Option<Prepared<'static>> {{ let mut bytes=Writer::new(); bytes.put(stack); let kinds:Vec<String>=kinds.iter().map(|s|s.to_string()).collect(); bytes.put(&kinds); bytes.put(reads); if bytes.error().is_some() {{ return None; }} let (slot,generation)=self.module.prepare(bytes.bytes())?; let module=self.module.clone(); Some(Prepared {{ slot,generation,kinds,release:Some(Box::new(move || module.release(slot,generation))) }}) }} {ask} }}").unwrap();
                  } else {
 +                    let (method, applied) =
 +                        apply_legacy_hook_adapter(&hook_adapters, &m.owner, &m.name, &method)?;
 +                    adapted_hooks += applied;
++                    if typed_codecs.is_some() {
++                        typed_codec_hooks += 1;
++                    }
                      code.push_str(&method);
                  }
              }
@@ -51343,10 +51416,16 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..6668dbaa954f897d1c984442b94d267a
 +            hook_adapters.len()
 +        ));
 +    }
++    if typed_codec_hooks != legacy_codec_schema.hooks.len() {
++        return Err(format!(
++            "legacy ABI1 typed codec hooks: expected {} wrappers, found {typed_codec_hooks}",
++            legacy_codec_schema.hooks.len()
++        ));
++    }
      code.push_str(&prepared_impls);
      writeln!(code, "pub const UNSUPPORTED_EXPORTS: &[&str] = &{gaps:?};").unwrap();
      // The API is qualified as crate in the shared signature writer, but lives in mod_api here.
-@@ -1035,13 +1082,185 @@ impl Cx {
+@@ -1035,13 +1121,273 @@ impl Cx {
          ))
  }
  
@@ -51446,6 +51525,94 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..6668dbaa954f897d1c984442b94d267a
 +        applied += 1;
 +    }
 +    Ok((out, applied))
++}
++
++/// P2.2 typed legacy codec slice read from `abi/nclr-legacy-codecs.json`.
++pub(super) struct LegacyCodecSchema {
++    pub(super) types: Vec<String>,
++    pub(super) hooks: Vec<(String, String)>,
++}
++
++pub(super) fn legacy_codec_schema() -> Result<LegacyCodecSchema, String> {
++    const SCHEMA: &str = include_str!("../../../../abi/nclr-legacy-codecs.json");
++    let root: serde_json::Value = serde_json::from_str(SCHEMA)
++        .map_err(|error| format!("abi/nclr-legacy-codecs.json: {error}"))?;
++    if root.get("schema").and_then(serde_json::Value::as_u64) != Some(1) {
++        return Err("abi/nclr-legacy-codecs.json: expected schema 1".to_owned());
++    }
++    let mut types = Vec::new();
++    for ty in root
++        .get("types")
++        .and_then(serde_json::Value::as_array)
++        .ok_or_else(|| "abi/nclr-legacy-codecs.json: missing types".to_owned())?
++    {
++        types.push(
++            ty.as_str()
++                .ok_or_else(|| "abi/nclr-legacy-codecs.json: type name is not a string".to_owned())?
++                .to_owned(),
++        );
++    }
++    let mut hooks = Vec::new();
++    for hook in root
++        .get("hooks")
++        .and_then(serde_json::Value::as_array)
++        .ok_or_else(|| "abi/nclr-legacy-codecs.json: missing hooks".to_owned())?
++    {
++        let owner = hook
++            .get("owner")
++            .and_then(serde_json::Value::as_str)
++            .ok_or_else(|| "abi/nclr-legacy-codecs.json: hook missing owner".to_owned())?;
++        let name = hook
++            .get("name")
++            .and_then(serde_json::Value::as_str)
++            .ok_or_else(|| "abi/nclr-legacy-codecs.json: hook missing name".to_owned())?;
++        hooks.push((owner.to_owned(), name.to_owned()));
++    }
++    Ok(LegacyCodecSchema { types, hooks })
++}
++
++fn legacy_codec_named<'a>(
++    schema: &'a LegacyCodecSchema,
++    types: &super::ty::Types<'_>,
++    ty: &Ty,
++) -> Option<&'a str> {
++    match ty {
++        Ty::Ref(inner, _) | Ty::Option(inner) => legacy_codec_named(schema, types, inner),
++        Ty::Named(def) => {
++            let rust = types.defs[*def].rust.as_str();
++            let last = rust.rsplit("::").next().unwrap_or(rust);
++            schema
++                .types
++                .iter()
++                .find(|name| name.as_str() == last)
++                .map(String::as_str)
++        }
++        _ => None,
++    }
++}
++
++/// One request leaf encoded through the current type's `LegacyCodec` impl. The caller already
++/// checked `legacy_codec_named`; the `if legacy_layout` is emitted per leaf so the normal
++/// generated expression stays untouched for current guests.
++fn legacy_codec_put(ty: &Ty, path: &str) -> String {
++    match ty {
++        Ty::Ref(..) => format!(
++            "w.put(&mod_api::wire::LegacyCodec::encode_legacy(&*{path}));"
++        ),
++        _ => format!("w.put(&mod_api::wire::LegacyCodec::encode_legacy(&{path}));"),
++    }
++}
++
++fn legacy_codec_owned(schema: &LegacyCodecSchema, owned: &str) -> bool {
++    let inner = owned
++        .strip_prefix("Option<")
++        .and_then(|rest| rest.strip_suffix('>'))
++        .unwrap_or(owned)
++        .trim();
++    schema
++        .types
++        .iter()
++        .any(|name| inner == format!("mod_api::{name}") || inner == name)
 +}
 +
 +/// NclRf extended a few event payloads without changing MOD_ABI. Old guests still
@@ -53190,10 +53357,10 @@ index 642afddc03bbfb8272eff86d2cbf405f6216d716..7f5616648d42c701d33d0315976bd867
 +    }
 +}
 diff --git a/crates/horizon-mod-vocab/src/client/sound_effects.rs b/crates/horizon-mod-vocab/src/client/sound_effects.rs
-index be95ce4389101d3b3479108030210b0d8a1c06e0..b8f3088c41d6094da8123f859b42c7e903c5e673 100644
+index be95ce4389101d3b3479108030210b0d8a1c06e0..d21cee1b1e44c45f03bf9e9472d569c8c743ff7a 100644
 --- a/crates/horizon-mod-vocab/src/client/sound_effects.rs
 +++ b/crates/horizon-mod-vocab/src/client/sound_effects.rs
-@@ -319,3 +319,63 @@ mod tests {
+@@ -319,3 +319,73 @@ mod tests {
          assert!(!decoded.valid());
      }
  }
@@ -53255,6 +53422,16 @@ index be95ce4389101d3b3479108030210b0d8a1c06e0..b8f3088c41d6094da8123f859b42c7e9
 +            relative: value.relative,
 +            effects: Default::default(),
 +        }
++    }
++}
++
++impl crate::wire::LegacyCodec for SoundPlay {
++    type Legacy = SoundPlayV1;
++    fn encode_legacy(&self) -> SoundPlayV1 {
++        self.clone().into()
++    }
++    fn decode_legacy(legacy: SoundPlayV1) -> Result<Self, crate::wire::WireError> {
++        Ok(legacy.into())
 +    }
 +}
 diff --git a/crates/horizon-mod-vocab/src/client/types.rs b/crates/horizon-mod-vocab/src/client/types.rs
@@ -55405,6 +55582,43 @@ index 7859076a9e8e0780798bf62ed0edd412b34c17f3..f4d09f25f7cdc46b7e343e2650635e5e
      pub(crate) spawn_placements: Vec<SpawnPlacementDeclaration>,
      pub(crate) entity_part_states: Vec<crate::entity::part_state::EntityPartStateDeclaration>,
      /// Entity types requesting per-entity `entity_tick_pre`/`entity_tick_post` delivery
+diff --git a/crates/horizon-mod-vocab/src/wire/mod.rs b/crates/horizon-mod-vocab/src/wire/mod.rs
+index 63196e5f883f47bf04489ce41568a7eedda27e78..9b2a9452852fd93e09870f50f95a149bde7b6e9b 100644
+--- a/crates/horizon-mod-vocab/src/wire/mod.rs
++++ b/crates/horizon-mod-vocab/src/wire/mod.rs
+@@ -702,6 +702,32 @@ pub fn resource_layout<T: Wire>() -> (u64, bool) {
+     (layout, RESOURCE_REACHED.replace(outer))
+ }
+ 
++/// A payload type whose older ABI 1 wire form is a distinct type (the `*V1` codecs used by
++/// legacy ABI1 adapters). The host wrapper encodes/decodes through this trait rather than
++/// hand-written text edits. `Option<T>` is provided: an absent legacy value stays absent.
++pub trait LegacyCodec: Sized {
++    /// The old ABI1 wire shape of this type.
++    type Legacy: Wire;
++    /// Encode `self` in the old shape.
++    fn encode_legacy(&self) -> Self::Legacy;
++    /// Decode an old-shape value into the current type.
++    fn decode_legacy(legacy: Self::Legacy) -> Result<Self, WireError>;
++}
++
++impl<T: LegacyCodec> LegacyCodec for Option<T> {
++    type Legacy = Option<T::Legacy>;
++    fn encode_legacy(&self) -> Self::Legacy {
++        self.as_ref().map(T::encode_legacy)
++    }
++    fn decode_legacy(legacy: Self::Legacy) -> Result<Self, WireError> {
++        let mut out = None;
++        for value in legacy {
++            out = Some(T::decode_legacy(value)?);
++        }
++        Ok(out)
++    }
++}
++
+ /// A type with a wire form.
+ #[diagnostic::on_unimplemented(
+     message = "`{Self}` has no Wire form",
 diff --git a/crates/horizon-mod-vocab/src/world/dimension.rs b/crates/horizon-mod-vocab/src/world/dimension.rs
 index bb6c95f3c492e18b49b1c9234828ea73649c0306..ffa1ec6e4978825fe7b3ed21b36f4bddb1af31ef 100644
 --- a/crates/horizon-mod-vocab/src/world/dimension.rs

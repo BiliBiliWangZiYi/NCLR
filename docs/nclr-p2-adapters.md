@@ -78,3 +78,67 @@
    `horizon-stage` 的 surface 输出支持私有 API 条目。
 4. **数据升级**：把 `nclr-payload-projections.json` 的 fields/callbacks 也并入同一
    `owner::name` / type-keyed schema，最终一处 `source_sha256` 只锁 adapter JSON。
+
+## P2.2 第一切片（已完成）：SoundPlay family 的 typed `LegacyCodec<T>`
+
+本轮把 3 个声音 hook 先升级成类型化 codec，其余 12 个 adapter 暂时留在 P2.1 的
+ops 表中：
+
+- 新 trait `horizon-mod-vocab/src/wire/mod.rs::LegacyCodec`：
+
+  ```rust
+  pub trait LegacyCodec: Sized {
+      type Legacy: Wire;
+      fn encode_legacy(&self) -> Self::Legacy;
+      fn decode_legacy(legacy: Self::Legacy) -> Result<Self, WireError>;
+  }
+  ```
+
+  提供 `impl<T: LegacyCodec> LegacyCodec for Option<T>`（`None` 保持 `None`）。
+  `SoundPlay` 实现 `LegacyCodec<Legacy = SoundPlayV1>`（`encode_legacy = self.clone().into()`，
+  `decode_legacy = Ok(legacy.into())`），复用已有的 `From<SoundPlay>/<SoundPlayV1>`。
+  `mod_api::wire::*` 已重新导出，host/generated 代码通过
+  `mod_api::wire::LegacyCodec::encode_legacy(...)` / `decode_legacy(...)` 调用。
+- 新 schema `abi/nclr-legacy-codecs.json`（schema 1）：
+  `types: ["SoundPlay"]`、`hooks: [Hooks::play_sound, Hooks::play_sound_source,
+  Hooks::play_streaming_source]`。`nclr-legacy-hook-adapters.json` 中这 3 条的 ops
+  已移除（12 adapters 剩余；生成器仍校验 adapter 全部应用）。
+- 生成器 `host.rs` 读取 codec schema：
+  - 对在 `hooks` 列表中的 wrapper，先在 `setup` 顶部生成
+    `let legacy_layout = self.layout_mismatch;`（handler receiver 用
+    `self.module.layout_mismatch`）；
+  - 请求 leaf 的 **类型** 经 `legacy_codec_named`（剥 `Ref`/`Option`，比对
+    `types.defs[*d].rust` 最后一段）匹配后，生成
+    `if legacy_layout { w.put(&mod_api::wire::LegacyCodec::encode_legacy(&*p1.sound)); }
+    else { w.put(&*p1.sound); }`；不再对完整 method 文本做手写字面替换；
+  - 回复 `writeback_fields` 的 leaf 若 `owned` 类型是 codec 类型（含 `Option<...>`），
+    生成 `let b_p1_3: Option<SoundPlay> = if legacy_layout {
+    LegacyCodec::decode_legacy(r.take()?)? } else { r.take()? };`；
+  - 生成完对 typed hooks 计数校验（schema 的 3 条必须全应用到），与 P2.1 的
+    adapter 覆盖计数并列。
+- 第一批生成的 3 个 wrapper 代码与 P2.1 的文本输出不同（例如先创建 `frame` 再声明
+  `legacy_layout`，并用 trait 调用），但语义相同：生成
+  `wire_host_generated.rs` 新 sha256 = `31671570c53281357164ceec7e293c2fdb5c1bdc41bb36e1f0906f4cf87eb71f`
+  （旧 `3c1d0383…`）。`abi/nclr-wire-contract.json` 更新 `generated_host_sha256`
+  以及 `source_sha256` 的 `host.rs`、`host` 的 `wire/mod.rs`、`sound_effects.rs`、
+  `nclr-legacy-hook-adapters.json`，并新增 `abi/nclr-legacy-codecs.json` 的源哈希；
+  import/export 列表、`legacy_payload_projection` 均未变。
+- 验证：`cargo test -p horizon-mod-wasm --lib` **155 passed, 0 failed, 7 ignored**；
+  `legacy_exports` 27 passed（含 3 个声音 hook 的旧 WAT/真实 listener 断言与真实
+  69ab Keystrokes 回归）。`check-media-abi.py` 通过。
+- 仍需迁移（在 `nclr-legacy-hook-adapters.json` 的 12 个 ops adapter，按建议顺序）：
+  1. `Hooks::{register_render_pipelines,item_attribute_modifier}` 的
+     `RenderPipeline`/`ItemAttributeModifiers`（需要新增 `LegacyCodec` impl 与
+     `Vec<T>` blanket，目前只做了 `Option<T>`）；
+  2. 渲染 state 类：`Hooks::{living_model_posed,render_first_person_body}` 及
+     `EntityRenderLayer::submit` / `EntityRenderer::submit` 的 `EntityRenderState`；
+  3. `Hooks::run_mod_command` 的 `CommandInvocation`、`Hooks::toast_add` 的
+     `ToastKind` 值映射（不是整类型 codec）、`Hooks::validate_tickets` 的
+     `TicketController` u32 slot（wire 值映射）；
+  4. `BlockEntityPart::can_place_item` 的旧四字段请求/旧 `[i32;3]`+u32 回复
+     （字段删减/重排，需要字段级 typed adapter，不能只靠单类型 codec）；
+  5. `BlockEntityPart::screen` / `MenuPart::menu_screen` 的 `Option<Screen>`。
+
+这些迁移完后可删除 `nclr-legacy-hook-adapters.json` 的全部 ops，并把
+`nclr-legacy-codecs.json` 升级为带 `direction`/`field` 的 typed per-argument schema；
+本轮没有改 changed-call adapter registry（仍是 P2.3 建议）。

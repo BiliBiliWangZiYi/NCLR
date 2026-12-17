@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "comment": "P2.2 typed per-argument LegacyCodec<T> slice. `types` name the current payload types whose old ABI1 shape is implemented by mod_api::wire::LegacyCodec<T> (Option<T> is covered by the blanket impl). `hooks` lists the generated wrappers whose request and reply leaves of those types are encoded/decoded through that trait instead of legacy text ops. The remaining legacy hook adapters stay in nclr-legacy-hook-adapters.json until their types are migrated the same way.",
+  "types": [
+    "SoundPlay"
+  ],
+  "hooks": [
+    {
+      "owner": "Hooks",
+      "name": "play_sound"
+    },
+    {
+      "owner": "Hooks",
+      "name": "play_sound_source"
+    },
+    {
+      "owner": "Hooks",
+      "name": "play_streaming_source"
+    }
+  ]
+}

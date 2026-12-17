@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "comment": "P2 legacy ABI1 hook-adapter registry. Each entry names the generated WasmMod/WasmHandler hook wrapper it rewrites and an ordered list of single-occurrence edits on the generated method. The generator applies an entry only while generating that owner::name wrapper, requires every edit to occur exactly once, and requires every entry to be applied once. older guests (layout_mismatch / legacy_wire) get the old payload shape; current guests keep the new shape. The old/new shapes themselves are the *V1 Wire codec types. These entries are a transition registry being replaced by typed per-argument adapters.",
+  "comment": "P2 legacy ABI1 hook-adapter registry. Each entry names the generated WasmMod/WasmHandler hook wrapper it rewrites and an ordered list of single-occurrence edits on the generated method. The generator applies an entry only while generating that owner::name wrapper, requires every edit to occur exactly once, and requires every entry to be applied once. older guests (layout_mismatch / legacy_wire) get the old payload shape; current guests keep the new shape. The old/new shapes themselves are the *V1 Wire codec types. These entries are a transition registry being replaced by typed per-argument adapters. SoundPlay-family hooks moved to nclr-legacy-codecs.json typed LegacyCodec<T> slice.",
   "adapters": [
     {
       "owner": "BlockEntityPart",
@@ -79,52 +79,6 @@
         {
           "old": "w.put(&*p1.entity);w.put(p1.layer);w.put(&*p1.model);",
           "new": "if legacy_layout { w.put(&mod_api::EntityRenderStateV1::from(p1.entity)); } else { w.put(&*p1.entity); } w.put(p1.layer);w.put(&*p1.model);"
-        }
-      ]
-    },
-    {
-      "owner": "Hooks",
-      "name": "play_sound",
-      "ops": [
-        {
-          "old": ") { let mut frame",
-          "new": ") { let legacy_layout = self.layout_mismatch; let mut frame"
-        },
-        {
-          "old": "w.put(&p1.instance);w.put(&p1.starting);w.put(&*p1.original);w.put(&*p1.sound);",
-          "new": "w.put(&p1.instance);w.put(&p1.starting); if legacy_layout { w.put(&mod_api::SoundPlayV1::from((*p1.original).clone())); w.put(&p1.sound.as_ref().map(|s| mod_api::SoundPlayV1::from(s.clone()))); } else { w.put(&*p1.original);w.put(&*p1.sound); }"
-        },
-        {
-          "old": "let b_p1_3: Option<mod_api::SoundPlay> = r.take()?;",
-          "new": "let b_p1_3: Option<mod_api::SoundPlay> = if legacy_layout { r.take::<Option<mod_api::SoundPlayV1>>()?.map(mod_api::SoundPlay::from) } else { r.take()? };"
-        }
-      ]
-    },
-    {
-      "owner": "Hooks",
-      "name": "play_sound_source",
-      "ops": [
-        {
-          "old": ") { let mut frame",
-          "new": ") { let legacy_layout = self.layout_mismatch; let mut frame"
-        },
-        {
-          "old": "w.put(&*p1.sound);w.put(&*p1.channel);",
-          "new": "if legacy_layout { w.put(&mod_api::SoundPlayV1::from((*p1.sound).clone())); w.put(&*p1.channel); } else { w.put(&*p1.sound);w.put(&*p1.channel); }"
-        }
-      ]
-    },
-    {
-      "owner": "Hooks",
-      "name": "play_streaming_source",
-      "ops": [
-        {
-          "old": ") { let mut frame",
-          "new": ") { let legacy_layout = self.layout_mismatch; let mut frame"
-        },
-        {
-          "old": "w.put(&*p1.sound);w.put(&*p1.channel);",
-          "new": "if legacy_layout { w.put(&mod_api::SoundPlayV1::from((*p1.sound).clone())); w.put(&*p1.channel); } else { w.put(&*p1.sound);w.put(&*p1.channel); }"
         }
       ]
     },
