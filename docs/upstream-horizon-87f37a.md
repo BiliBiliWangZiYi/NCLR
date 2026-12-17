@@ -58,7 +58,8 @@ x86_64-pc-windows-gnu 与自带 gcc，target 目录放在纯 ASCII 路径）：
   `scripts/check-media-abi.py` 通过（旧 1459 imports、846 callbacks、9 media
   calls、legacy profile，以及追加的 fake_player_shown / player_food_rules /
   player_set_food_rules / client_entities_in_range）。重放树与探针提交
-  `7aaac753cf` 比对为 0 差异（除上面说明的 `Cargo.toml`、`CLAUDE.md`）。
+  `7aaac753cf` 逐文件一致（除上面说明的 `Cargo.toml`、`CLAUDE.md` 与三处已
+  修正的 layout 测试夹具）。
 - `cargo metadata --no-deps`：106 个包，含 `nclrf-engine-api`、`horizon-ios`。
 - `cargo test -p nclrf-engine-api`：17 passed，0 failed。
 - `cargo check -p horizon-world --lib`：通过。
