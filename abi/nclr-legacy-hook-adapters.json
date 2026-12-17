@@ -1,24 +1,12 @@
 {
   "schema": 1,
-  "comment": "P2.1/P2.2 legacy ABI1 hook-adapter registry. Only the field-level can_place_item adapter remains here: its request drops the state field and its reply uses the old [i32;3] position + u32 slot shape. All type-shaped payloads are declared in abi/nclr-legacy-codecs.json and encoded/decoded by mod_api::wire::LegacyCodec<T>.",
-  "adapters": [
+  "comment": "P2.1/P2.2 legacy ABI1 hook-adapter registry. Text ops are empty: all type-shaped payloads are declared in abi/nclr-legacy-codecs.json (LegacyCodec<T>), and the remaining field-level BlockEntityPart::can_place_item adapter is declared here only by its owner/name/kind (can_place_item_v1): its frozen request drops the state field and its reply uses the old [i32;3] position + u32 slot shape.",
+  "adapters": [],
+  "field_adapters": [
     {
       "owner": "BlockEntityPart",
       "name": "can_place_item",
-      "ops": [
-        {
-          "old": " { let mut frame",
-          "new": " { let legacy_layout = self.module.layout_mismatch; let mut frame"
-        },
-        {
-          "old": "w.put(&p0.pos);w.put(&p0.state);w.put(&*p0.entity);w.put(&p0.slot);w.put(&*p0.stack);",
-          "new": "if legacy_layout { w.put(&p0.pos);w.put(&*p0.entity);w.put(&p0.slot);w.put(&*p0.stack); } else { w.put(&p0.pos);w.put(&p0.state);w.put(&*p0.entity);w.put(&p0.slot);w.put(&*p0.stack); }"
-        },
-        {
-          "old": "let answer: Option<bool> = r.take()?; let b_p0_0: mod_api::BlockPos = r.take()?;let b_p0_1: mod_api::BlockState = r.take()?;let b_p0_3: u32 = r.take()?; if !r.rest().is_empty() { return Err(WireError::Tag(u32::MAX)); } Ok((answer,b_p0_0,b_p0_1,b_p0_3,))",
-          "new": "let answer: Option<bool> = r.take()?; if legacy_layout { let old_pos: [i32; 3] = r.take()?; let old_slot: u32 = r.take()?; if !r.rest().is_empty() { return Err(WireError::Tag(u32::MAX)); } Ok((answer, mod_api::BlockPos::new(old_pos[0], old_pos[1], old_pos[2]), p0.state, old_slot,)) } else { let b_p0_0: mod_api::BlockPos = r.take()?;let b_p0_1: mod_api::BlockState = r.take()?;let b_p0_3: u32 = r.take()?; if !r.rest().is_empty() { return Err(WireError::Tag(u32::MAX)); } Ok((answer,b_p0_0,b_p0_1,b_p0_3,)) }"
-        }
-      ]
+      "kind": "can_place_item_v1"
     }
   ]
 }

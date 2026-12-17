@@ -2311,31 +2311,19 @@ index 0000000000000000000000000000000000000000..37c6f89589592ae89c52c1ed36bb0147
 +}
 diff --git a/abi/nclr-legacy-hook-adapters.json b/abi/nclr-legacy-hook-adapters.json
 new file mode 100644
-index 0000000000000000000000000000000000000000..70ceee0094c9cedee8148d63a9626cc9a424bc89
+index 0000000000000000000000000000000000000000..161e2911a3364b576ac93ab139866b38a1675dab
 --- /dev/null
 +++ b/abi/nclr-legacy-hook-adapters.json
-@@ -0,0 +1,24 @@
+@@ -0,0 +1,12 @@
 +{
 +  "schema": 1,
-+  "comment": "P2.1/P2.2 legacy ABI1 hook-adapter registry. Only the field-level can_place_item adapter remains here: its request drops the state field and its reply uses the old [i32;3] position + u32 slot shape. All type-shaped payloads are declared in abi/nclr-legacy-codecs.json and encoded/decoded by mod_api::wire::LegacyCodec<T>.",
-+  "adapters": [
++  "comment": "P2.1/P2.2 legacy ABI1 hook-adapter registry. Text ops are empty: all type-shaped payloads are declared in abi/nclr-legacy-codecs.json (LegacyCodec<T>), and the remaining field-level BlockEntityPart::can_place_item adapter is declared here only by its owner/name/kind (can_place_item_v1): its frozen request drops the state field and its reply uses the old [i32;3] position + u32 slot shape.",
++  "adapters": [],
++  "field_adapters": [
 +    {
 +      "owner": "BlockEntityPart",
 +      "name": "can_place_item",
-+      "ops": [
-+        {
-+          "old": " { let mut frame",
-+          "new": " { let legacy_layout = self.module.layout_mismatch; let mut frame"
-+        },
-+        {
-+          "old": "w.put(&p0.pos);w.put(&p0.state);w.put(&*p0.entity);w.put(&p0.slot);w.put(&*p0.stack);",
-+          "new": "if legacy_layout { w.put(&p0.pos);w.put(&*p0.entity);w.put(&p0.slot);w.put(&*p0.stack); } else { w.put(&p0.pos);w.put(&p0.state);w.put(&*p0.entity);w.put(&p0.slot);w.put(&*p0.stack); }"
-+        },
-+        {
-+          "old": "let answer: Option<bool> = r.take()?; let b_p0_0: mod_api::BlockPos = r.take()?;let b_p0_1: mod_api::BlockState = r.take()?;let b_p0_3: u32 = r.take()?; if !r.rest().is_empty() { return Err(WireError::Tag(u32::MAX)); } Ok((answer,b_p0_0,b_p0_1,b_p0_3,))",
-+          "new": "let answer: Option<bool> = r.take()?; if legacy_layout { let old_pos: [i32; 3] = r.take()?; let old_slot: u32 = r.take()?; if !r.rest().is_empty() { return Err(WireError::Tag(u32::MAX)); } Ok((answer, mod_api::BlockPos::new(old_pos[0], old_pos[1], old_pos[2]), p0.state, old_slot,)) } else { let b_p0_0: mod_api::BlockPos = r.take()?;let b_p0_1: mod_api::BlockState = r.take()?;let b_p0_3: u32 = r.take()?; if !r.rest().is_empty() { return Err(WireError::Tag(u32::MAX)); } Ok((answer,b_p0_0,b_p0_1,b_p0_3,)) }"
-+        }
-+      ]
++      "kind": "can_place_item_v1"
 +    }
 +  ]
 +}
@@ -2378,7 +2366,7 @@ index 0000000000000000000000000000000000000000..bb6df51788cef884f72c1c4fac83134e
 +}
 diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
 new file mode 100644
-index 0000000000000000000000000000000000000000..48e3053b48cf2d8f424d35c8c4cd3826481396b1
+index 0000000000000000000000000000000000000000..3a86c68d203dfb09aba50fa24be571389c820d5a
 --- /dev/null
 +++ b/abi/nclr-wire-contract.json
 @@ -0,0 +1,17251 @@
@@ -2443,10 +2431,10 @@ index 0000000000000000000000000000000000000000..48e3053b48cf2d8f424d35c8c4cd3826
 +    "crates/horizon-mod-api-gen/src/wire/append.rs": "699b60fbf2231b7a182f0ee27b6a17ac7a1854d07403e321ef5aad1c0423d2d0",
 +    "crates/horizon-mod-api-gen/src/wire/borrowed.rs": "886d570ad909aad2e890d4d52c82147e63919aeda2a0e142ac7b29bc0578fcca",
 +    "crates/horizon-mod-api-gen/src/wire/calls.rs": "054944b5dc5ca22df47a142c699e526d02da0342cf1e9f495bc3d64b01528320",
-+    "crates/horizon-mod-api-gen/src/wire/host.rs": "73f2b31cb0325cccc890c629fe1e1926a86532e18a91e980d9bb7f6821c57bf7",
++    "crates/horizon-mod-api-gen/src/wire/host.rs": "86d5af208f80efcbceb91bd18fbf9ad4090848d46587a1cf8a0a5b3da4f83fc9",
 +    "crates/horizon-mod-vocab/src/legacy_codec.rs": "d328fcc84821bd9648f61f4e31fc9cd7774438e5529fa7e2a2242fa62c248381",
 +    "abi/nclr-legacy-codecs.json": "a2d4cfa9b67d636012099e2ae41c60ee92fe228995d83d7ae523087c43d84b04",
-+    "abi/nclr-legacy-hook-adapters.json": "c5f551f92de3a288d2bb44ccc59dd64586f31c6a5ad86421e0bc5ced86ecdcf1",
++    "abi/nclr-legacy-hook-adapters.json": "778abdede817215694bbaacdcf2d65bbdc824ad6f2f7f8d079da0cbe1daeb1bd",
 +    "crates/horizon-mod-api-gen/src/wire/mod.rs": "228760e6865ab86f8046d76227bec5bbfa32fe1fce5cf413589d290c8689cc0f",
 +    "crates/horizon-mod-api-gen/src/wire/names.rs": "b6e7dfdbe9de272d1403f606c2543e2fe766ffdef34dd6390803f8f9328b5bdd",
 +    "crates/horizon-mod-api-gen/src/wire/owner_thread.rs": "40e464978d7e73ba353aa7c5ac83b2ddc1e94fe3ace743c9e376efaaf29a0bb2",
@@ -51038,7 +51026,7 @@ index d2f0ba5ec84a3e3f25a07259eb24ac17ca0ed3f1..27940a98eec93d149d39c194e49cb798
                  "w.put(&self.0);",
              ));
 diff --git a/crates/horizon-mod-api-gen/src/wire/host.rs b/crates/horizon-mod-api-gen/src/wire/host.rs
-index 57bed00c39f830637779502ca722f6e60e33ffa5..5431100f75a6ad4a9e38f8b45e7ad0c8b055c642 100644
+index 57bed00c39f830637779502ca722f6e60e33ffa5..e35434e3de263a21b1d9511140bc73ea0ed8dcd8 100644
 --- a/crates/horizon-mod-api-gen/src/wire/host.rs
 +++ b/crates/horizon-mod-api-gen/src/wire/host.rs
 @@ -207,6 +207,7 @@ fn event_input(
@@ -51231,18 +51219,20 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..5431100f75a6ad4a9e38f8b45e7ad0c8
          writeln!(code, "{id} => {{ #[inline(never)] unsafe fn invoke(cx: *mut Cx, input: &mut Reader<'_>, out: &mut Writer) -> Result<(), ServeError> {{ {body} if !input.rest().is_empty() {{ return Err(ServeError::Decode(WireError::Tag(u32::MAX))); }} {access} {prepared_check} let receiver = {receiver}; let answer = {call}; {answer} Ok(()) }} unsafe {{ invoke(cx, &mut input, out)?; }} }},",).unwrap();
      }
      code.push_str("_ => return Err(ServeError::Unsupported(id)) } Ok(()) }\n");
-@@ -759,6 +804,10 @@ impl Cx {
+@@ -759,6 +804,12 @@ impl Cx {
          code.push_str("pub struct Prepared<'a> { slot:u32, generation:u32, kinds:Vec<String>, release:Option<Box<dyn FnOnce()+'a>> } impl Drop for Prepared<'_> { fn drop(&mut self) { if let Some(release)=self.release.take() { release(); } } }\n");
      }
      let mut gaps = Vec::new();
 +    let hook_adapters = legacy_hook_adapters()?;
 +    let mut adapted_hooks = 0usize;
++    let field_adapters = legacy_field_adapters()?;
++    let mut field_adapter_hooks = 0usize;
 +    let legacy_codec_schema = legacy_codec_schema()?;
 +    let mut typed_codec_hooks = 0usize;
      for owner in super::exports() {
          let receiver = if super::mod_receiver(owner).is_some() {
              "WasmMod"
-@@ -860,6 +909,11 @@ impl Cx {
+@@ -860,6 +911,11 @@ impl Cx {
                  } else {
                      None
                  };
@@ -51254,7 +51244,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..5431100f75a6ad4a9e38f8b45e7ad0c8
                  let (mut setup, mut put, mut take, mut apply) =
                      (String::new(), String::new(), String::new(), String::new());
                  let mut backs = vec!["answer".to_string()];
-@@ -883,6 +937,7 @@ impl Cx {
+@@ -883,6 +939,7 @@ impl Cx {
                                  &mut setup,
                                  &mut put,
                                  prepared_field,
@@ -51262,7 +51252,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..5431100f75a6ad4a9e38f8b45e7ad0c8
                              );
                          }
                          Ty::Ref(inner, mutable) if matches!(&**inner, Ty::Named(d) if types.defs[*d].lifetimes != 0) =>
-@@ -897,6 +952,7 @@ impl Cx {
+@@ -897,6 +954,7 @@ impl Cx {
                                  &mut setup,
                                  &mut put,
                                  prepared_field,
@@ -51270,7 +51260,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..5431100f75a6ad4a9e38f8b45e7ad0c8
                              );
                              let leaves =
                                  writeback_fields(types, *d, &format!("p{i}"), *mutable).unwrap();
-@@ -918,6 +974,10 @@ impl Cx {
+@@ -918,6 +976,10 @@ impl Cx {
                                      && let Some(reply) = &tick_reply
                                  {
                                      write!(take, "let {local}: Option<{}> = if b_{reply} == mod_api::BlockEntityTickReply::Changed {{ Some(r.take()?) }} else {{ None }};", leaf.owned).unwrap();
@@ -51281,7 +51271,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..5431100f75a6ad4a9e38f8b45e7ad0c8
                                  } else {
                                      write!(take, "let {local}: {} = r.take()?;", leaf.owned)
                                          .unwrap();
-@@ -948,7 +1008,7 @@ impl Cx {
+@@ -948,7 +1010,7 @@ impl Cx {
                              }
                          }
                          _ => {
@@ -51290,7 +51280,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..5431100f75a6ad4a9e38f8b45e7ad0c8
                                  // The runtime checks contention before encoding. Keep the original
                                  // allocation alive so Busy can return ownership without copying.
                                  format!("w.put(&p{i});")
-@@ -966,7 +1026,17 @@ impl Cx {
+@@ -966,7 +1028,17 @@ impl Cx {
                                  self::put(ty, &format!("p{i}"))
                              } else {
                                  format!("w.put_owned(p{i});")
@@ -51309,7 +51299,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..5431100f75a6ad4a9e38f8b45e7ad0c8
                              if matches!(ty, Ty::Ref(_, true)) {
                                  backs.push(format!("b{i}"));
                                  write!(take, "let b{i}: {} = r.take()?;", held(types, ty).unwrap())
-@@ -976,6 +1046,14 @@ impl Cx {
+@@ -976,6 +1048,14 @@ impl Cx {
                          }
                      }
                  }
@@ -51324,7 +51314,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..5431100f75a6ad4a9e38f8b45e7ad0c8
                  let class =
                      super::call_class(types, m).replace("super::Call::", "crate::CallClass::");
                  let tuple = format!("({},)", backs.join(","));
-@@ -990,10 +1068,20 @@ impl Cx {
+@@ -990,10 +1070,20 @@ impl Cx {
                      fallback(types, m, Some("crate::wasm_call_refusal()"), isolate)
                  };
                  let mut method = String::new();
@@ -51347,13 +51337,16 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..5431100f75a6ad4a9e38f8b45e7ad0c8
                  }
                  if let Some(event) = prepared_event {
                      let name = &m.name;
-@@ -1011,12 +1099,30 @@ impl Cx {
+@@ -1011,12 +1101,39 @@ impl Cx {
                      let ask = method.replacen(&sig, &ask_sig, 1).replacen("let mut frame = Frame::default();", &format!("let Some(slot_id)={slots:?}.iter().position(|slot| *slot==p{event}.slot).map(|i|i as u32) else {{ p{event}.can_equip=false;return; }}; let Some(kind_id)=prepared.kinds.iter().position(|kind| kind==p{event}.kind).map(|i|i as u32) else {{ p{event}.can_equip=false;return; }}; if !self.module.check(prepared.slot,prepared.generation) {{ p{event}.can_equip=false; return; }} let mut frame = Frame::default();"), 1);
                      writeln!(prepared_impls, "impl crate::WasmHandler {{ pub fn prepare_{name}(&self,stack:&mod_api::ItemStack,kinds:&[&str])->Option<Prepared<'static>> {{ self.prepare_{name}_with_reads(stack,kinds,&[]) }} pub fn prepare_{name}_with_reads(&self,stack:&mod_api::ItemStack,kinds:&[&str],reads:&[mod_api::EquipReadRow])->Option<Prepared<'static>> {{ let mut bytes=Writer::new(); bytes.put(stack); let kinds:Vec<String>=kinds.iter().map(|s|s.to_string()).collect(); bytes.put(&kinds); bytes.put(reads); if bytes.error().is_some() {{ return None; }} let (slot,generation)=self.module.prepare(bytes.bytes())?; let module=self.module.clone(); Some(Prepared {{ slot,generation,kinds,release:Some(Box::new(move || module.release(slot,generation))) }}) }} {ask} }}").unwrap();
                  } else {
 +                    let (method, applied) =
 +                        apply_legacy_hook_adapter(&hook_adapters, &m.owner, &m.name, &method)?;
 +                    adapted_hooks += applied;
++                    let (method, field_applied) =
++                        apply_legacy_field_adapter(&field_adapters, &m.owner, &m.name, &method)?;
++                    field_adapter_hooks += field_applied;
 +                    if typed_codecs.is_some() {
 +                        typed_codec_hooks += 1;
 +                    }
@@ -51375,10 +51368,16 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..5431100f75a6ad4a9e38f8b45e7ad0c8
 +            legacy_codec_schema.hooks.len()
 +        ));
 +    }
++    if field_adapter_hooks != field_adapters.len() {
++        return Err(format!(
++            "legacy ABI1 field adapters: expected {} wrappers, found {field_adapter_hooks}",
++            field_adapters.len()
++        ));
++    }
      code.push_str(&prepared_impls);
      writeln!(code, "pub const UNSUPPORTED_EXPORTS: &[&str] = &{gaps:?};").unwrap();
      // The API is qualified as crate in the shared signature writer, but lives in mod_api here.
-@@ -1035,13 +1141,284 @@ impl Cx {
+@@ -1035,13 +1152,382 @@ impl Cx {
          ))
  }
  
@@ -51522,6 +51521,104 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..5431100f75a6ad4a9e38f8b45e7ad0c8
 +        hooks.push((owner.to_owned(), name.to_owned()));
 +    }
 +    Ok(LegacyCodecSchema { types, hooks })
++}
++
++#[derive(Clone)]
++pub(super) struct LegacyFieldAdapter {
++    pub(super) owner: String,
++    pub(super) name: String,
++    pub(super) kind: String,
++}
++
++/// The field-level legacy adapters declared in `abi/nclr-legacy-hook-adapters.json`.
++/// These are only data declarations (owner/name/kind); the typed field-level template lives in
++/// `apply_legacy_field_adapter`, outside the JSON text-ops table.
++pub(super) fn legacy_field_adapters() -> Result<Vec<LegacyFieldAdapter>, String> {
++    const ADAPTERS: &str = include_str!("../../../../abi/nclr-legacy-hook-adapters.json");
++    let root: serde_json::Value = serde_json::from_str(ADAPTERS)
++        .map_err(|error| format!("abi/nclr-legacy-hook-adapters.json: {error}"))?;
++    let Some(entries) = root.get("field_adapters") else {
++        return Ok(Vec::new());
++    };
++    let entries = entries
++        .as_array()
++        .ok_or_else(|| "abi/nclr-legacy-hook-adapters.json: field_adapters is not an array".to_owned())?;
++    let mut adapters = Vec::with_capacity(entries.len());
++    for entry in entries {
++        let owner = entry
++            .get("owner")
++            .and_then(serde_json::Value::as_str)
++            .ok_or_else(|| "legacy field adapter missing owner".to_owned())?;
++        let name = entry
++            .get("name")
++            .and_then(serde_json::Value::as_str)
++            .ok_or_else(|| format!("legacy field adapter {owner}: missing name"))?;
++        let kind = entry
++            .get("kind")
++            .and_then(serde_json::Value::as_str)
++            .ok_or_else(|| format!("legacy field adapter {owner}::{name}: missing kind"))?;
++        adapters.push(LegacyFieldAdapter {
++            owner: owner.to_owned(),
++            name: name.to_owned(),
++            kind: kind.to_owned(),
++        });
++    }
++    Ok(adapters)
++}
++
++/// Field-level typed adapters that cannot be a single type's `LegacyCodec`: the shape drops or
++/// reorders fields. `can_place_item_v1` is the frozen BlockEntityPart::can_place_item shape: the
++/// old request is the same event without `state`; the old reply is answer + `[i32; 3]` + u32.
++/// The template is generated here from this typed declaration instead of JSON old/new ops.
++fn apply_legacy_field_adapter(
++    adapters: &[LegacyFieldAdapter],
++    owner: &str,
++    name: &str,
++    method: &str,
++) -> Result<(String, usize), String> {
++    let mut out = method.to_owned();
++    let mut applied = 0usize;
++    for adapter in adapters
++        .iter()
++        .filter(|adapter| adapter.owner == owner && adapter.name == name)
++    {
++        match adapter.kind.as_str() {
++            "can_place_item_v1" => {
++                let edits = [
++                    (
++                        r#" { let mut frame"#,
++                        r#" { let legacy_layout = self.module.layout_mismatch; let mut frame"#,
++                    ),
++                    (
++                        r#"w.put(&p0.pos);w.put(&p0.state);w.put(&*p0.entity);w.put(&p0.slot);w.put(&*p0.stack);"#,
++                        r#"if legacy_layout { w.put(&p0.pos);w.put(&*p0.entity);w.put(&p0.slot);w.put(&*p0.stack); } else { w.put(&p0.pos);w.put(&p0.state);w.put(&*p0.entity);w.put(&p0.slot);w.put(&*p0.stack); }"#,
++                    ),
++                    (
++                        r#"let answer: Option<bool> = r.take()?; let b_p0_0: mod_api::BlockPos = r.take()?;let b_p0_1: mod_api::BlockState = r.take()?;let b_p0_3: u32 = r.take()?; if !r.rest().is_empty() { return Err(WireError::Tag(u32::MAX)); } Ok((answer,b_p0_0,b_p0_1,b_p0_3,))"#,
++                        r#"let answer: Option<bool> = r.take()?; if legacy_layout { let old_pos: [i32; 3] = r.take()?; let old_slot: u32 = r.take()?; if !r.rest().is_empty() { return Err(WireError::Tag(u32::MAX)); } Ok((answer, mod_api::BlockPos::new(old_pos[0], old_pos[1], old_pos[2]), p0.state, old_slot,)) } else { let b_p0_0: mod_api::BlockPos = r.take()?;let b_p0_1: mod_api::BlockState = r.take()?;let b_p0_3: u32 = r.take()?; if !r.rest().is_empty() { return Err(WireError::Tag(u32::MAX)); } Ok((answer,b_p0_0,b_p0_1,b_p0_3,)) }"#,
++                    ),
++                ];
++                for (index, (old, new)) in edits.iter().enumerate() {
++                    let found = out.matches(*old).count();
++                    if found != 1 {
++                        return Err(format!(
++                            "legacy field adapter {owner}::{name} ({}) edit {} expected once, found {found}; review the frozen hook projection",
++                            adapter.kind,
++                            index + 1
++                        ));
++                    }
++                    out = out.replacen(old, new, 1);
++                }
++                applied += 1;
++            }
++            other => {
++                return Err(format!(
++                    "legacy field adapter {owner}::{name}: unknown kind {other}"
++                ))
++            }
++        }
++    }
++    Ok((out, applied))
 +}
 +
 +fn legacy_codec_named<'a>(

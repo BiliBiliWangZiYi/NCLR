@@ -189,3 +189,26 @@ ops 表中：
 2. P2.3：把 `abi/nclr-call-adapters.json` 从 gate 声明升级成被生成器读取的
    changed-call adapter registry（`COMPATIBLE_CHANGED_CALLS` 的真实投影目前仍在
    calls.rs/生成器手写）。本轮未开始。
+
+## P2.2 收尾：can_place_item 字段级 typed adapter（已完成）
+
+- `abi/nclr-legacy-hook-adapters.json` 的 `adapters`（old/new 文本 ops）现在是
+  **空数组**；只保留数据声明：
+  `field_adapters: [{owner:"BlockEntityPart", name:"can_place_item",
+  kind:"can_place_item_v1"}]`。
+- `host.rs` 增加 `legacy_field_adapters()` 解析该数据声明与
+  `apply_legacy_field_adapter(...)`：按 kind 生成字段级 legacy 模板（请求省略
+  `state` 的 4 字段；回复 `Option<bool>` + `[i32;3]` + u32，lift 为
+  `BlockPos`/保留 `p0.state`/slot；当前 guest 走原模板），并新增
+  `field_adapter_hooks == field_adapters.len()` 覆盖校验。它仍是字符串级模板
+  （旧请求/旧回复必需），但模板参数/字段规则在 Rust 实现，JSON 不再是 old/new 文本表。
+- 生成 host 输出与 P2.2 第二切片完全相同（sha256
+  `c22e3f3cc465c9ed09b6639f890801e0be61d19f0452b94a5d63474f36917966`）；
+  contract `source_sha256` 更新 host.rs / adapters JSON 的哈希，
+  `generated_host_sha256` 不变。`runtime_tests::legacy_exports` **27 passed**。
+
+至此 P2.2 的 typed LegacyCodec 框架与全部原 15 个 hook adapter 迁移收尾：
+旧 `adapters` 文本 ops 表为空（`nclr-legacy-codecs.json` 14 typed hooks/8 types；
+`field_adapters` 只有 can_place_item 声明）。**P2.3 changed-call adapter registry
+仍待做**（`nclr-call-adapters.json` 目前仍只是 gate 声明，实际 import/call 适配还在
+生成器/calls.rs 手写）。
