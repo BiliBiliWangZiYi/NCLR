@@ -2233,7 +2233,7 @@ index 2c3c35f316da0bcb0865fd37945bd6326d5f3e8d..236d9002f5da176f4a47d12f0403f6ce
   "memchr",
 diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
 new file mode 100644
-index 0000000000000000000000000000000000000000..3c80418b895dadb8e26f35bfa0d10134daf83d64
+index 0000000000000000000000000000000000000000..6154a80d1bc43a91e5680446e33f33bf90ea333d
 --- /dev/null
 +++ b/abi/nclr-wire-contract.json
 @@ -0,0 +1,17248 @@
@@ -2298,7 +2298,7 @@ index 0000000000000000000000000000000000000000..3c80418b895dadb8e26f35bfa0d10134
 +    "crates/horizon-mod-api-gen/src/wire/append.rs": "699b60fbf2231b7a182f0ee27b6a17ac7a1854d07403e321ef5aad1c0423d2d0",
 +    "crates/horizon-mod-api-gen/src/wire/borrowed.rs": "886d570ad909aad2e890d4d52c82147e63919aeda2a0e142ac7b29bc0578fcca",
 +    "crates/horizon-mod-api-gen/src/wire/calls.rs": "054944b5dc5ca22df47a142c699e526d02da0342cf1e9f495bc3d64b01528320",
-+    "crates/horizon-mod-api-gen/src/wire/host.rs": "5dabc651259cddaf09f7a72881703150b612b332f1151ab3631c1f99d3f07a28",
++    "crates/horizon-mod-api-gen/src/wire/host.rs": "1363549d2f370420bbbaa2cabf1d931ff9290d52515a99babf11f4c282a697ce",
 +    "crates/horizon-mod-api-gen/src/wire/mod.rs": "228760e6865ab86f8046d76227bec5bbfa32fe1fce5cf413589d290c8689cc0f",
 +    "crates/horizon-mod-api-gen/src/wire/names.rs": "b6e7dfdbe9de272d1403f606c2543e2fe766ffdef34dd6390803f8f9328b5bdd",
 +    "crates/horizon-mod-api-gen/src/wire/owner_thread.rs": "40e464978d7e73ba353aa7c5ac83b2ddc1e94fe3ace743c9e376efaaf29a0bb2",
@@ -3981,7 +3981,7 @@ index 0000000000000000000000000000000000000000..3c80418b895dadb8e26f35bfa0d10134
 +    "crates/horizon-mod-vocab/src/world/types.rs": "62e19ddda223c35629f897babb3a5ae2d64e3b4c91e30a125bcf8a7891496538",
 +    "crates/horizon-mod-vocab/src/world/world_fluid.rs": "45982d5584d0a35a5fe82b1be9efd3e41a107acd40a743d46f7a21e16c506e78"
 +  },
-+  "generated_host_sha256": "a1a75d2d220b8d944c27d577b8457ea74773ac142525f2702ecbf5e1942900cc",
++  "generated_host_sha256": "b68b4e54c9bef03e72aca7e08418d7d6390cc974b7d656ca02d726bcc6575854",
 +  "imports": [
 +    {
 +      "id": 0,
@@ -50905,7 +50905,7 @@ index d2f0ba5ec84a3e3f25a07259eb24ac17ca0ed3f1..27940a98eec93d149d39c194e49cb798
                  "w.put(&self.0);",
              ));
 diff --git a/crates/horizon-mod-api-gen/src/wire/host.rs b/crates/horizon-mod-api-gen/src/wire/host.rs
-index 57bed00c39f830637779502ca722f6e60e33ffa5..ad769becd838a26d36eec8d734aca2dbdc7b3acf 100644
+index 57bed00c39f830637779502ca722f6e60e33ffa5..6ff646736972eb03f11ff6f85821cb61562610ab 100644
 --- a/crates/horizon-mod-api-gen/src/wire/host.rs
 +++ b/crates/horizon-mod-api-gen/src/wire/host.rs
 @@ -470,12 +470,7 @@ pub(super) fn generate(
@@ -50955,7 +50955,47 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..ad769becd838a26d36eec8d734aca2db
          // Keep the named imports and their typed replies for existing guests, but never
          // resolve a native host for these calls. Input dispatch is not clipboard permission.
          if let Some((.., denied)) = super::WASM_DENIED
-@@ -686,6 +666,10 @@ impl Cx {
+@@ -653,17 +633,28 @@ impl Cx {
+                 );
+                 continue;
+             }
+-            writeln!(
+-                body,
+-                "let {mutable}p{i}: {} = input.take()?;",
+-                if resource(ty) {
+-                    rust_ty(types, ty, false)
+-                } else {
+-                    held(types, ty).unwrap()
+-                },
+-                mutable = if mutable_scalar(ty) { "mut " } else { "" }
+-            )
+-            .unwrap();
++            let param_ty = if resource(ty) {
++                rust_ty(types, ty, false)
++            } else {
++                held(types, ty).unwrap()
++            };
++            if param_ty.trim() == "mod_api::TicketController" {
++                // 2da1c007 added a registered-id string to TicketController's wire shape. Older
++                // ABI 1 guests still send only the opaque u32 slot; decode that shape for them.
++                writeln!(
++                    body,
++                    "let {mutable}p{i}: {param_ty} = if unsafe {{ (&*cx).module.as_ref() }}.is_some_and(|module| module.layout_mismatch) {{ mod_api::TicketController::from_slot(input.take::<u32>()?).ok_or(ServeError::Decode(WireError::Invalid(\"unknown ticket controller\")))? }} else {{ input.take()? }};",
++                    mutable = if mutable_scalar(ty) { "mut " } else { "" }
++                )
++                .unwrap();
++            } else {
++                writeln!(
++                    body,
++                    "let {mutable}p{i}: {param_ty} = input.take()?;",
++                    mutable = if mutable_scalar(ty) { "mut " } else { "" }
++                )
++                .unwrap();
++            }
+             let arg = match ty {
+                 Ty::List(inner, super::ty::List::Slice)
+                     if matches!(**inner, Ty::Str(super::ty::Str::Borrowed)) =>
+@@ -686,6 +677,10 @@ impl Cx {
          } else if matches!(&m.ret,Ty::Option(t) if matches!(**t,Ty::Str(super::ty::Str::Borrowed | super::ty::Str::Static) | Ty::Ref(..) | Ty::List(_,super::ty::List::Slice)))
          {
              "out.put_opt(answer);".into()
@@ -50966,7 +51006,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..ad769becd838a26d36eec8d734aca2db
          } else {
              "out.put_owned(answer);".into()
          };
-@@ -730,11 +714,14 @@ impl Cx {
+@@ -730,11 +725,14 @@ impl Cx {
          }
          // Keep decoded values on the selected method's stack, not in the dispatcher's
          // shared frame: a native import may synchronously re-enter wasm.
@@ -50981,7 +51021,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..ad769becd838a26d36eec8d734aca2db
          } else {
              ""
          };
-@@ -746,6 +733,11 @@ impl Cx {
+@@ -746,6 +744,11 @@ impl Cx {
              }
              _ => format!("receiver.{}({})", m.name, args.join(", ")),
          };
@@ -50993,7 +51033,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..ad769becd838a26d36eec8d734aca2db
          writeln!(code, "{id} => {{ #[inline(never)] unsafe fn invoke(cx: *mut Cx, input: &mut Reader<'_>, out: &mut Writer) -> Result<(), ServeError> {{ {body} if !input.rest().is_empty() {{ return Err(ServeError::Decode(WireError::Tag(u32::MAX))); }} {access} {prepared_check} let receiver = {receiver}; let answer = {call}; {answer} Ok(()) }} unsafe {{ invoke(cx, &mut input, out)?; }} }},",).unwrap();
      }
      code.push_str("_ => return Err(ServeError::Unsupported(id)) } Ok(()) }\n");
-@@ -1035,13 +1027,55 @@ impl Cx {
+@@ -1035,13 +1038,55 @@ impl Cx {
          ))
  }
  
@@ -54398,10 +54438,10 @@ index 0000000000000000000000000000000000000000..d847627a553414d9e2f9d91530173a23
 +    }
 +}
 diff --git a/crates/horizon-mod-wasm/src/calls.rs b/crates/horizon-mod-wasm/src/calls.rs
-index 3c2a6c3b25af1a797b03dddd6e7a7b58bbf810aa..dba0417f165c83b113d200081434003e8d485f17 100644
+index 3c2a6c3b25af1a797b03dddd6e7a7b58bbf810aa..488fd51728949cc4253898cdc117e8be990fce1a 100644
 --- a/crates/horizon-mod-wasm/src/calls.rs
 +++ b/crates/horizon-mod-wasm/src/calls.rs
-@@ -114,6 +114,23 @@ fn shim_name(owner: &str, method: &str) -> &'static str {
+@@ -114,6 +114,32 @@ fn shim_name(owner: &str, method: &str) -> &'static str {
          .unwrap_or_else(|| panic!("{owner}::{method} is no import"))
  }
  
@@ -54420,12 +54460,26 @@ index 3c2a6c3b25af1a797b03dddd6e7a7b58bbf810aa..dba0417f165c83b113d200081434003e
 +    // 2da1c007 inserted three fields into LevelDimensionType; its old reply shape is
 +    // encoded by a dedicated compatibility type in the generated host.
 +    "Backend::level_dimension_type",
++    // 2da1c007 gave TicketController a registered-id string; the host decodes the old
++    // u32-only argument layout for older ABI 1 guests (see the generated host).
++    "Backend::level_mod_forced_chunks",
++    "BackendMut::chunk_set_mod_forced",
++    "BackendMut::chunk_set_transient_forced",
++    "BackendMut::level_request_chunk",
++    // 2da1c007 appended OpenMenuError::PlayerEquipmentWithoutBlock; all earlier error
++    // discriminants are unchanged, so older guests can still decode replies.
++    "BackendMut::player_open_mod_menu",
 +];
 +
  /// Checks a mod's table against the game's: each call in `imported` (by key, `Owner::method`)
  /// must match, and each export the mod has must still be the game's, unchanged. Answers the ids
  /// of the game's exports the mod doesn't have, sorted.
-@@ -132,7 +149,15 @@ pub(crate) fn check(
+@@ -129,12 +155,30 @@ pub(crate) fn check(
+         call: call.to_owned(),
+         changed,
+     };
++    let debug_all = std::env::var_os("NCLR_DEBUG_CALL_MISMATCHES").is_some();
++    let mut mismatches: Vec<String> = Vec::new();
      for call in imported {
          // Linking found the import under this name, so the game has it.
          if mine.get(call.as_str()) != GAME.get(call.as_str()) {
@@ -54437,11 +54491,21 @@ index 3c2a6c3b25af1a797b03dddd6e7a7b58bbf810aa..dba0417f165c83b113d200081434003e
 +                    !*mine_export && !*game_export
 +                });
 +            if !(both_imports && COMPATIBLE_CHANGED_CALLS.contains(&call.as_str())) {
++                if debug_all {
++                    mismatches.push(call.clone());
++                    continue;
++                }
 +                return Err(refusal(call, true));
 +            }
          }
      }
++    if !mismatches.is_empty() {
++        mismatches.sort();
++        return Err(refusal(&mismatches.join(","), true));
++    }
      // By the mod's own word for what it exports: one the game dropped, its trait's last
+     // included, would never run.
+     for (key, hash, _) in table.iter().filter(|(.., export)| *export) {
 diff --git a/crates/horizon-mod-wasm/src/legacy_abi1.json b/crates/horizon-mod-wasm/src/legacy_abi1.json
 new file mode 100644
 index 0000000000000000000000000000000000000000..89d6cd8e1860475979687134e77df5bc689033e3

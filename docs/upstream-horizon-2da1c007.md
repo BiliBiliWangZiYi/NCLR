@@ -74,11 +74,22 @@ target/CARGO_HOME 使用纯 ASCII 路径。
   `hide_sun`、`hide_moon`、`hide_sunrise` 三个 bool 被拒：已新增旧 34 字段的
   `LevelDimensionTypeV1`，生成的 host 在调用方 `layout_mismatch`（旧 ABI 1 layout）
   时把该调用返回编码为 V1，否则保持新类型；contract 已重新冻结。
-  旧 smoke 现在通过这一项，但在下一个调用被拒：
-  `Backend::level_mod_forced_chunks changed`——2da1c007 给 `TicketController`
-  增加了私有字段 `registered_id: &'static str`，改变其 wire 布局；这需要旧
-  `TicketController`（仅 slot u32）的入参解码适配，尚未实现。注意
-  `LevelDimensionTypeV1` 只被加载检查覆盖，返回编码路径还需要真实的运行时回归。
+  2da1c007 还给 `TicketController` 增加了私有字段 `registered_id: &'static str`。
+  旧 smoke 的四个相关调用曾被拒；已在 host 生成器中对 `module.layout_mismatch`
+  的旧 guest 按旧 `u32(slot)` 形状解码 `TicketController`（新 guest 保持完整
+  形状），并放行 `Backend::level_mod_forced_chunks`、`chunk_set_mod_forced`、
+  `chunk_set_transient_forced`、`level_request_chunk`；`player_open_mod_menu`
+  （仅追加 `OpenMenuError` 变体）也加入白名单。
+  旧 smoke 现已通过上述检查；`NCLR_DEBUG_CALL_MISMATCHES=1`（诊断开关）一次
+  列出仍不匹配的 **17 个调用**：`CapabilityProviders::block_container/energy/
+  fluids`、`ClientHost::play_local_pcm/play_local_sound`、`ClientSession::
+  client_command_invocation/client_fishing_hook`、`Registrar::add_dimension/
+  block_container/block_energy/block_fluids/menu_recipe_book/
+  register_ticket_controller`、`ServerHost::data_fix/open_menu_type`、
+  `held-EntityRenderLayer::submit`、`held-EntityRenderer::submit`。
+  这些大多是 2da1c007 给相关结构体/枚举追加字段/变体造成的下一次需要适配的
+  目标；注意 `LevelDimensionTypeV1` 与 `TicketController` 旧入参路径目前只由
+  加载检查与编译覆盖，尚未被真实运行时调用回归。
 
 ## 未完成 / 仍依赖其它环境
 

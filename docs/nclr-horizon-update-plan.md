@@ -51,11 +51,16 @@
   已为“枚举追加变体”型的三项调用加 `COMPATIBLE_CHANGED_CALLS` 白名单
   （`Backend::level_block_shape`、`level_clip`、`level_clip_typed`），并为
   `LevelDimensionType` 新增旧 34 字段返回编码 `LevelDimensionTypeV1`（旧 layout
-  的 guest 自动使用）。旧 smoke 现在停在 `Backend::level_mod_forced_chunks
-  changed`——`TicketController` 新增私有字段 `registered_id`，需要旧入参布局的
-  解码适配。旧夹具已加入 `fixtures/compat/87f37a-wasm-smoke.hmod`；还没有 ABI
-  差异门禁和完整旧模组回归集。iOS/Xcode 构建与真机验证也还没做。在这些完成前，
-  旧模组还不能算通过回归。
+  的 guest 自动使用；`TicketController` 的旧 `u32(slot)` 入参布局也已由生成的 host
+  按旧 layout 解码，新 guest 保持完整形状）。旧 smoke 通过上述检查后，
+  `NCLR_DEBUG_CALL_MISMATCHES=1` 一次列出仍不匹配的 17 个调用（capability/registrar
+  的 block 能力、play_local_pcm/sound、client_command_invocation/fishing_hook、
+  Registrar::add_dimension/menu_recipe_book/register_ticket_controller、
+  ServerHost::data_fix/open_menu_type、held-EntityRenderLayer/EntityRenderer::submit）。
+  这些是下一批需要逐个判断是枚举追加（白名单）还是结构字段变化（适配）的目标。
+  旧夹具已在 `fixtures/compat/87f37a-wasm-smoke.hmod`；还没有 ABI 差异门禁和
+  完整旧模组回归集。iOS/Xcode 构建与真机验证也还没做。在这些完成前，旧模组还
+  不能算通过回归。
 
 ## 2. 总体架构：冻接口 + 适配层 + 自动化
 
