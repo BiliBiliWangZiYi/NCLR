@@ -12,12 +12,15 @@ API subscriptions during loading.
 | File | Bytes | Provenance and compatibility |
 |---|---:|---|
 | `horizon-wasm-std-1.99.1.wasm` | 652,958 | Rebuilt for Horizon `87f37a793e5d08fbce702adf80f12c1f943157de` with Rust 1.99.1 (`58cf8f9c35b355199727627d07ae34a4e2846d67`) and the NCLR iOS layer. Passes linking in `nclr-wasm-verify`. |
+| `horizon-wasm-std-69ab572-legacy.wasm` | 652,933 | Historical pre-87f37a std (core hash `Cs1SJTbsAhpUU`), byte-identical to `fixtures/wasm-std-legacy.wasm`, sha256 `123d39c44516ea2fed47f9a8099b5a96e35a675cf802a7e9aa4d149cb781296b`. Exact compiler/SDK provenance was not recorded (`null` in the manifest). It predates `horizon_group_words`; the loader accepts it only for the frozen 69ab572 legacy layout and it is only reached after the 1.99.1 candidate fails. It lets real 69ab572 mods (Keystrokes 3.0.1) link with their own std instead of being refused as an unusable std. |
 
-The former `horizon-wasm-std.wasm` member (core hash `Cs1SJTbsAhpUU`) is not
-shipped by the 87f37a build: the new loader rejects it for not declaring how
-much group state it holds, and the build verifier refuses a package that
-carries an invalid member. Its bytes are kept at
-`fixtures/wasm-std-legacy.wasm` for the fallback regression tests in
+The former single-file `horizon-wasm-std.wasm` is still not shipped under that
+name. Its bytes are now shipped as the second, named directory member above so
+the production candidate loop can reach the frozen 69ab572 legacy std. The
+current loader refuses an unversioned std (no `horizon_group_words`) for any
+current-layout mod; only the exact sha256 of this historical member is accepted,
+and only when the mod layout is the frozen 69ab572 legacy profile. The same bytes
+remain at `fixtures/wasm-std-legacy.wasm` for the fallback regression tests in
 `scripts/test-wasm-std.py`.
 
 ## Adding a member

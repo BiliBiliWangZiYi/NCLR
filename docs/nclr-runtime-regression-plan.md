@@ -2,7 +2,7 @@
 
 ## 状态
 
-`crates/horizon-mod-wasm/src/runtime_tests/legacy_exports.rs` 现有 **26 个运行时测试**，随
+`crates/horizon-mod-wasm/src/runtime_tests/legacy_exports.rs` 现有 **27 个运行时测试**，随
 `cargo test -p horizon-mod-wasm --lib` 一起运行：
 
 - **16 个合成旧 layout WAT guest 测试**：16 个 changed export 各一个，逐字节校验 host
@@ -16,19 +16,22 @@
 - **2 个 import 侧 held 渲染回调测试**：`held-EntityRenderLayer::submit` /
   `held-EntityRenderer::submit` 的旧 `EntityRenderStateV1` 入参解码，以及当前 layout
   调用者保留 `item` 的对照。
-- **2 个 69ab572 legacy profile 测试**：旧数值 export/import id 映射的正向测试，以及
-  非 legacy layout 仍禁止 numeric `horizon.host` 的反向测试。
+- **3 个 69ab572 legacy profile 测试**：旧数值 export/import id 映射的正向测试、
+  非 legacy layout 仍禁止 numeric `horizon.host` 的反向测试，以及**真实 Keystrokes 3.0.1
+  经旧 std candidate 加载/初始化/注册的回归**（见 D）。
 
 本机结果（Windows host，Rust 1.99.1 gnu）：
 
-- `cargo test -p horizon-mod-wasm --lib runtime_tests::legacy_exports` → **26 passed，
-  0 failed**（约 40 s）。
-- `cargo test -p horizon-mod-wasm --lib` → **154 passed，0 failed，7 ignored**（约 38 s；
+- `cargo test -p horizon-mod-wasm --lib runtime_tests::legacy_exports` → **27 passed，
+  0 failed**（约 44 s）。
+- `cargo test -p horizon-mod-wasm --lib` → **155 passed，0 failed，7 ignored**（约 50 s；
   之前 128 passed / 7 ignored）。
 - `scripts/check-mod-compat.py --verifier ... --std ios/wasm-std --verbose` →
   `87f37a-wasm-smoke`、`nclr_legacy_listener-0.1.0-87f37a`、
   `nclr_legacy_listener-0.2.0-87f37a` **3/3 met expectations**（这个 runner 仍只证明
-  load/init；运行时断言由上面的 lib tests 做）。
+  load/init；运行时断言由上面的 lib tests 做）。`nclr-wasm-verify ios/wasm-std
+  fixtures/legacy-wire/keystrokes-3.0.1.hmod` 也通过（package linking、API and
+  initialization passed for 1 package）。
 
 ## A. 合成旧 layout WAT guest（16 个 changed export）
 
@@ -190,24 +193,52 @@ listener 的运行时证据**（toast_add/play_sound 在 v0.1.0；其余在 v0.2
 `non_legacy_layout_cannot_use_numeric_host_ids` 用非-legacy 的 layout 调同一数值请求，
 断言失败原因仍包含 `reserved ids only`。
 
-**仍未完成：真实 69ab 包**。仓库里有真实旧 Keystrokes 3.0.1 夹具
-（`fixtures/legacy-wire/keystrokes-3.0.1.hmod`）和旧 probe，但它当前无法用
-`fixtures/wasm-std-legacy.wasm` 走生产 loader 加载：
+### D.1 真实 Keystrokes 3.0.1：旧 std + 旧 CALLS 协议的向后兼容
 
-1. 该旧 std（core `Cs1SJTbs…`）的 `horizon_group_state` 没有
-   `horizon_group_words` 导出，上游 87f37a 的 `Group` 要求 words 并拒绝
-   `words: None`（“this shared std is older than the game…”）；这是上游早已存在的门禁，
-   本轮没有放宽。
-2. 临时绕过该门禁实验后，Keystrokes 的 `horizon_hook` 又不认识新协议对 CALLS 的查询
-   `0xFFFFFF04`，load 退出于 `its calls: case 4294967044 does not exist`（旧 69ab
-   SDK 的 CALLS 查询协议与现在不同）。
+上面两点曾经使真实 69ab 包无法加载；本轮已实现兼容并加了真实回归
+`real_69ab_keystrokes_3_0_1_loads_initializes_and_registers_with_the_legacy_std`：
 
-因此 69ab 的真实端到端回归仍被这两项旧协议差异阻塞；上面的 WAT 严格测试只证明
-legacy numeric id 映射算法/接线在 2da1c007 下可用，不代表真实 69ab 模组已兼容。
+1. **旧 std 仍随候选发货，但只供 frozen legacy layout**。把历史 std
+   （652,933 bytes，sha256
+   `123d39c44516ea2fed47f9a8099b5a96e35a675cf802a7e9aa4d149cb781296b`，core
+   `Cs1SJTbsAhpUU`；与 `fixtures/wasm-std-legacy.wasm` 字节相同）作为
+   `ios/wasm-std/horizon-wasm-std-69ab572-legacy.wasm` 加入 `manifest.json`
+   （历史编译器/SDK/provenance 如实为 `null`）。新 std 仍排序在它前面，所以正常新模组
+   行为不变：候选循环先试 `horizon-wasm-std-1.99.1.wasm`，只有链接/订阅失败才落到旧
+   std。`link.rs` 的 words 门禁只对这个精确 sha256 放行 `horizon_group_words` 缺失；
+   另一个 std 缺 words 仍按原错误拒绝。`runtime.rs` 在读出 mod layout 后再确认：
+   使用这个旧 std 的 mod 必须正好是 `legacy_abi1::legacy(layout)`（69ab572
+   `7170628247135325645`），否则拒绝。密码学 sha256 门禁保证不是任意旧/恶意 std。
+2. **legacy profile 不再问 CALLS 表**。`horizon_hook` 的保留 CALLS 查询
+   `0xFFFFFF04` 是 69ab 之后才有的；对 legacy profile guest，`runtime.rs` 跳过
+   `calls_of` / `calls::check`（旧 SDK 是 numeric id，没有 per-name call table 可对）。
+   其它 guest 仍然完整验证 CALLS 表。`check_subscriptions` 不用跳过：旧数值 export 0
+   (`Hooks::subscribed`) 经 `legacy_abi1::export` 映射后正常应答旧 4 项订阅
+   （`MouseButtonPre`、`ClientResourcesReloaded`、`RenderFramePre`、`RenderGuiPost`，
+   priority 0、`receive_cancelled=false`）。
+
+真实回归测试走生产 `standard_library::Inventory::read(ios/wasm-std, …)` +
+`inventory.load_packages(...)`：第一个 candidate（1.99.1）因缺旧 core 符号失败，第二个
+（69ab572 legacy）加载成功；断言 `refused` 空、`wire_layout == 7170628247135325645`、
+`legacy_wire()`、4 个订阅 hook、`initialize` 成功、`install_parts_fixture(&loaded.mods)`
+（real Registrar、World phase）成功且 `stopped_modules()` 空。另实际调用了订阅的
+`client_resources_reloaded`（FakeHost、World phase）无 refusal；`render_frame_pre`
+会走到 `Host::on`，而测试 `FakeHost` 对此 unimplemented（harness 缺口，不是 loader
+缺口），所以没有把它作为断言。CI 的 `nclr-legacy-wire-probe` 契约就是
+load/initialize/register，`nclr-wasm-verify ios/wasm-std
+fixtures/legacy-wire/keystrokes-3.0.1.hmod` 通过。
+
+仍然不是现实模组的完整游戏内运行：真实 Keystrokes 的 4 个订阅 hook 中只有
+`client_resources_reloaded` 在本 harness 实际调用成功，其余需要 `Host::on` 等 host
+能力（由真实游戏提供）；真机/游戏内键盘覆盖不是本回归。`verify-wasm-std.sh` 的
+`--check-launcher` 仍要在 macOS 上跑；本机重建 verifier 后已验证两个 candidate 的
+standalone shared-library link 与 Keystrokes package。
 
 ## 仍未覆盖 / 不能据此宣称
 
-- 真实 69ab Keystrokes 端到端（见上）；没有实际旧 69ab 模组可跑。
+- 真实 69ab Keystrokes：生产加载/初始化/注册 + 一个订阅 hook 已在 lib test 验证；完整
+  4 个渲染/GUI 订阅 hook 需要真实 host 回调（`Host::on` 等 FakeHost 未实现），没有在
+  本 harness 触发。
 - 真实 listener 是探针夹具（固定挑战/marker），不是现实模组；`CommandArgumentType`
   里 87f37a 的 `parse/suggest` 行为只在 v0.2.0 里做了最小 `Ok(input)`/空建议。
 - 其它 import 侧 `*V1` 解码/返回（`ModContainer`、`ModEnergyBuffer`、`ModFluidTanks`、
@@ -218,5 +249,19 @@ legacy numeric id 映射算法/接线在 2da1c007 下可用，不代表真实 69
 - 没有把 lib tests 接入 GitHub Actions 的独立步骤；CI 的 `check-mod-compat.py` 已自动
   包含新的 v0.2.0 夹具（3/3 load pass）。运行 lib tests 需要 NCLR-work 中相应夹具和
   `ios/wasm-std`，或设 `NCLR_WORK_ROOT`。
-- lib tests 因真实包加载从 ~1 s 增加到约 38 s；v0.2.0 测试各自加载一次包，没有共享实例
-  优化。
+- lib tests 因真实包加载从 ~1 s 增加到约 50 s；v0.2.0 测试各自加载一次包，没有共享实例
+  优化。新增的旧 std 候选使 `check-mod-compat.py` 先对两个 std 各做一次共享库 link
+  （都 pass）。
+
+### 测试稳定性：`an_oversized_guest_log_line_is_cut_before_it_is_copied` 偶发失败
+
+原因已查明并修复：`runtime_tests::a_hook_that_runs_past_its_budget_keeps_its_group`
+曾把**进程级** `runtime::CALL_BUDGET` 设为 1（约 1 ms epoch tick），跑完才恢复 0。
+lib tests 默认并行，同一进程中的
+`an_oversized_guest_log_line_is_cut_before_it_is_copied` 若恰好在此期间做 50 KB log
+调用，非-load call 的预算就被压到 1 ms；debug build 下一次调用偶尔超过 1 ms → 返回
+`None`（断言 `Some(())` 失败）。这是时间窗竞态，所以只在全量并行时偶发。
+修复：`State` 增加 per-module 的 `call_budget_override: Option<u64>`，`try_call` 先看它、
+再看进程级 `CALL_BUDGET`（`copy_probe::with_load_budget` 的进程级 30 s 行为不变）；该
+预算测试只把自己的 module store 的 override 设为 `Some(1)`，不再写全局。修改后连续两次
+全量 `cargo test -p horizon-mod-wasm --lib` 都是 155 passed / 0 failed / 7 ignored。

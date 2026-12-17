@@ -23,6 +23,15 @@
         "shared_artifacts": "horizon_shared_artifacts_v2"
       },
       "provenance": "rebuilt for upstream 87f37a with the NCLR iOS layer; linked by nclr-wasm-verify on 2026-12-17"
+    },
+    {
+      "file": "horizon-wasm-std-69ab572-legacy.wasm",
+      "sha256": "123d39c44516ea2fed47f9a8099b5a96e35a675cf802a7e9aa4d149cb781296b",
+      "bytes": 652933,
+      "rustc": null,
+      "sdk": null,
+      "build_policy": null,
+      "provenance": "Historical pre-87f37a shared std (core hash Cs1SJTbsAhpUU), kept as a compatibility candidate only for frozen 69ab572 legacy-profile guests. Its exact compiler/SDK/build-policy provenance was not recorded (null); bytes are identical to fixtures/wasm-std-legacy.wasm. It predates horizon_group_words; the loader accepts it only for the exact frozen legacy layout."
     }
   ]
 }

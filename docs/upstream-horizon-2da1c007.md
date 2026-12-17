@@ -127,18 +127,42 @@ target/CARGO_HOME 使用纯 ASCII 路径。
     `BlockEntityPart::{can_place_item,screen}`、`MenuPart::menu_screen`、
     `CommandArgumentType::kind`；以及从注册事件捕获的 `EntityRenderLayer::submit` /
     `EntityRenderer::submit`。
-  因此 16/16 changed export 都有真实旧 SDK listener 的运行时证据。另有两个 69ab572
+  因此 16/16 changed export 都有真实旧 SDK listener 的运行时证据。另有三个 69ab572
   legacy profile 测试：旧数值 export id 68（`Hooks::can_eat`）和 numeric import id 51
   （`Host::is_loaded`）经 `legacy_abi1` 名字映射成功；非 legacy layout 仍禁止 numeric
   `horizon.host`。修了 `runtime.rs::control`：原来它拒绝所有非保留 id，使
-  `legacy_abi1::import` 永远不可达；现在只对精确旧 layout 放行。**真实 69ab
-  Keystrokes 3.0.1 仍加载不了**：旧 std 没有 `horizon_group_words`（上游 loader 拒绝），
-  临时绕过后旧 `horizon_hook` 又不认当前 CALLS 查询 id；本轮未改这些旧协议门禁。
+  `legacy_abi1::import` 永远不可达；现在只对精确旧 layout 放行。**真实 Keystrokes
+  3.0.1 现已有兼容并通过加载/初始化/注册回归**：
+  - `ios/wasm-std` 增加了历史成员 `horizon-wasm-std-69ab572-legacy.wasm`
+    （652,933 bytes，sha256 `123d39c4…296b`；与 `fixtures/wasm-std-legacy.wasm`
+    同字节；`manifest.json` 中它的 rustc/sdk/build_policy provenance 如实为 `null`）。
+    新 std 排序在前，正常模组行为不变；只有候选循环落到这个精确 sha256 的旧 std 时，
+    `link.rs` 才对缺失的 `horizon_group_words` 放行，且 `runtime.rs` 要求每个 mod 的
+    layout 正好是 legacy profile `7170628247135325645`，否则拒绝。
+  - legacy profile guest 的 `horizon_hook` 早于 CALLS 查询协议（`0xFFFFFF04`），
+    因此 `runtime.rs` 对 legacy profile 跳过 `calls_of`/`calls::check`（它没有 per-name
+    call table）；其它 guest 照常验证。旧 `Hooks::subscribed`（旧数值 export 0）经
+    `legacy_abi1::export` 映射后正常应答 4 个订阅：`MouseButtonPre`、
+    `ClientResourcesReloaded`、`RenderFramePre`、`RenderGuiPost`。
+  - 新回归测试 `real_69ab_keystrokes_3_0_1_loads_initializes_and_registers_with_the_legacy_std`
+    走生产 `Inventory::read(ios/wasm-std, …)` + `load_packages`：第一个 std candidate
+    （1.99.1）对真实 Keystrokes 失败，第二个旧 std candidate 加载成功；断言
+    `refused` 空、layout/legacy、4 订阅、`initialize`、`install_parts_fixture` 注册成功
+    且未停止，并实际调用订阅的 `client_resources_reloaded` 无 refusal。
+    `nclr-wasm-verify ios/wasm-std fixtures/legacy-wire/keystrokes-3.0.1.hmod` 也通过。
   详见 `docs/nclr-runtime-regression-plan.md`。旧 87f37a smoke 与两个真实 listener
   都通过 `nclr-wasm-verify ios/wasm-std <fixture>`（package linking、API and
   initialization passed for 1 package），`scripts/check-mod-compat.py` 3/3 pass；
   verifier 本身仍只覆盖加载/初始化。`cargo test -p horizon-mod-wasm --lib`：
-  **154 passed、0 failed、7 ignored**（`runtime_tests::legacy_exports` 过滤 26 passed）。
+  **155 passed、0 failed、7 ignored**（`runtime_tests::legacy_exports` 过滤 27 passed）。
+- **修复全量测试偶发 flake**：`an_oversized_guest_log_line_is_cut_before_it_is_copied`
+  曾偶发在 `assert_eq!(answer, Some(()))` 得到 `None`。根因是
+  `a_hook_that_runs_past_its_budget_keeps_its_group` 曾把进程级
+  `runtime::CALL_BUDGET` 设为 1 ms，并行时其它测试的非-load call 撞上 1 ms 截止
+  （50 KB log 的 debug 调用偶尔超时）。现在 `State` 有 per-module
+  `call_budget_override: Option<u64>`，`try_call` 先看它再看进程级 `CALL_BUDGET`；
+  该预算测试只设置自己 module store 的 override，`copy_probe::with_load_budget`
+  的进程级 30 s 行为不变。修复后连续两次全量 lib 测试 155 passed / 0 failed / 7 ignored。
 - **iOS-only 编译修复**：macOS Xcode 27 / CI #528 暴露的 `horizon-client` iOS-only 错误
   已修（commit `9cfcb46`）：删掉 `entry.rs` 末尾重复的 `IOS_VIRTUAL_MOUSE_MODE` /
   `set_ios_virtual_mouse_mode` / `ios_virtual_mouse_mode` 第二份定义（保留前面带注释的
@@ -151,10 +175,11 @@ target/CARGO_HOME 使用纯 ASCII 路径。
 - **旧 ABI1 模组兼容仍不完整**：旧 87f37a smoke 已能通过加载/初始化验证；export
   侧 16 个 changed hook 已有旧 payload 投影，并由合成旧 layout WAT guest（16 个）和
   真实 87f37a SDK listener（v0.1.0 的 toast_add/play_sound + v0.2.0 的其余 14 个）
-  做了运行时回归（`runtime_tests::legacy_exports` 26 项通过）。import 侧 held 渲染回调
-  的旧 `EntityRenderStateV1` 入参也已适配并测试。仍未覆盖：真实 69ab572 端到端
-  （Keystrokes 3.0.1 受旧 std 无 `horizon_group_words` 与旧 CALLS 协议阻塞，仅有合成
-  legacy-profile 映射测试）；其它 import 侧 `*V1` 适配不在本轮 harness 中。
+  做了运行时回归（`runtime_tests::legacy_exports` 27 项通过）。import 侧 held 渲染回调
+  的旧 `EntityRenderStateV1` 入参也已适配并测试。真实 69ab572 Keystrokes 3.0.1 现在能
+  经旧 std candidate 加载/初始化/注册并由回归测试覆盖，一个订阅 hook 实际调用成功；
+  仍未覆盖它的其余 3 个渲染/GUI 订阅 hook（需要 `Host::on` 等真实 host 能力，测试
+  FakeHost 未实现）。其它 import 侧 `*V1` 适配不在本轮 harness 中。
   payload 投影仍是生成器里的文本级代码，未 schema 化；旧夹具现在有
   `fixtures/compat/87f37a-wasm-smoke.hmod`、`nclr_legacy_listener-0.1.0-87f37a.hmod`
   与 `nclr_legacy_listener-0.2.0-87f37a.hmod`（都只做 load/init，后两者的 hook 由

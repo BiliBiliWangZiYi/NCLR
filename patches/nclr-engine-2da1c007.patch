@@ -66409,10 +66409,37 @@ index c5c294f6cb54859392f81be03b134683e71daa52..00cfe0739c9c1c7f5536491615f76db6
  
      fn ids(packages: &[WasmPackage], groups: &[Vec<usize>]) -> Vec<Vec<String>> {
 diff --git a/crates/horizon-mod-wasm/src/link.rs b/crates/horizon-mod-wasm/src/link.rs
-index 2163bb98d7041ea0b6eaf1d271c1f6b750bf43ec..9151b09e332d6c5f7f6521c3d7105dce7fd44cef 100644
+index 2163bb98d7041ea0b6eaf1d271c1f6b750bf43ec..221f0084b11712eb1c3bc780471707ef24dadf81 100644
 --- a/crates/horizon-mod-wasm/src/link.rs
 +++ b/crates/horizon-mod-wasm/src/link.rs
-@@ -41,6 +41,8 @@ pub enum LinkError {
+@@ -13,6 +13,7 @@
+ //! Every module here comes from a mod: no input panics, and every refusal names the member.
+ use std::collections::BTreeMap;
+ use std::fmt;
++use sha2::{Digest, Sha256};
+ use wasmparser::{KnownCustom, Parser, Payload};
+ use wasmtime::{
+     Engine, Extern, ExternType, Global, GlobalType, Instance, Memory, MemoryType, Module,
+@@ -26,6 +27,18 @@ const STACK: u64 = 256 * 1024;
+ const MAX_STATIC: u64 = 1 << 30;
+ const MAX_TABLE: u64 = 1 << 20;
+ 
++/// The one historical shared std built for the frozen 69ab572 ABI-1 profile (core hash
++/// `Cs1SJTbsAhpUU`). It predates `horizon_group_words`. Only this exact file is accepted
++/// without that declaration, and only for a legacy-profile group (see `runtime.rs`);
++/// any other std that cannot say how much group state it holds is still refused before
++/// its relocations or constructors run.
++pub(crate) const LEGACY_STD_SHA256: &str =
++    "123d39c44516ea2fed47f9a8099b5a96e35a675cf802a7e9aa4d149cb781296b";
++
++pub(crate) fn is_legacy_std(module: &[u8]) -> bool {
++    format!("{:x}", Sha256::digest(module)) == LEGACY_STD_SHA256
++}
++
+ /// One member of a group, in dependency order: what it depends on comes first.
+ pub struct Member<'a> {
+     pub name: &'a str,
+@@ -41,6 +54,8 @@ pub enum LinkError {
      Malformed { member: String, why: String },
      /// The member asks for more memory or table than a group may have.
      TooLarge { member: String },
@@ -66421,7 +66448,7 @@ index 2163bb98d7041ea0b6eaf1d271c1f6b750bf43ec..9151b09e332d6c5f7f6521c3d7105dce
      /// The member imports a function or address no member before it provides.
      Unresolved { member: String, symbol: String },
      /// Two members export one name.
-@@ -79,6 +81,13 @@ impl fmt::Display for LinkError {
+@@ -79,6 +94,13 @@ impl fmt::Display for LinkError {
              Self::NoDylink { member } => write!(f, "{member}: not a shared module (no dylink.0)"),
              Self::Malformed { member, why } => write!(f, "{member}: {why}"),
              Self::TooLarge { member } => write!(f, "{member}: needs more memory than a group has"),
@@ -66435,7 +66462,7 @@ index 2163bb98d7041ea0b6eaf1d271c1f6b750bf43ec..9151b09e332d6c5f7f6521c3d7105dce
              Self::Unresolved { member, symbol } => {
                  write!(f, "{member}: imports {symbol}, which no earlier member has")
              }
-@@ -159,23 +168,34 @@ pub struct Group<T: 'static = ()> {
+@@ -159,23 +181,34 @@ pub struct Group<T: 'static = ()> {
  impl Group<()> {
      /// Links a group without host imports (useful for plain shared libraries).
      pub fn link(engine: &Engine, members: &[Member<'_>]) -> Result<Self, LinkError> {
@@ -66473,7 +66500,7 @@ index 2163bb98d7041ea0b6eaf1d271c1f6b750bf43ec..9151b09e332d6c5f7f6521c3d7105dce
          cache: Option<&crate::module_cache::ModuleCache>,
          mut host: impl FnMut(&mut Store<T>, &str, &str) -> Option<Extern>,
      ) -> Result<Self, LinkError> {
-@@ -223,9 +243,21 @@ impl<T: 'static> Group<T> {
+@@ -223,9 +256,21 @@ impl<T: 'static> Group<T> {
              member: member.to_owned(),
              why: format!("{why:#}"),
          };
@@ -66496,7 +66523,22 @@ index 2163bb98d7041ea0b6eaf1d271c1f6b750bf43ec..9151b09e332d6c5f7f6521c3d7105dce
          )
          .map_err(|e| load(e, "group"))?;
          let table_len = table_next + got_funcs;
-@@ -626,7 +658,7 @@ impl Layout {
+@@ -491,7 +536,13 @@ impl<T: 'static> Group<T> {
+                         )
+                     }
+                 };
+-            if words.is_none_or(|words| words as usize != mod_api::wire::GROUP_WORDS) {
++            let legacy_std = words.is_none()
++                && members
++                    .iter()
++                    .any(|member| member.name == name.as_str() && is_legacy_std(member.module));
++            if words.is_some_and(|words| words as usize != mod_api::wire::GROUP_WORDS)
++                || (words.is_none() && !legacy_std)
++            {
+                 return Err(LinkError::Std {
+                     member: name.clone(),
+                     words,
+@@ -626,7 +677,7 @@ impl Layout {
              Some(cache) => cache
                  .load_or_compile(engine, member.module)
                  .map(|(module, _)| module),
@@ -66578,10 +66620,29 @@ index 1a7207b93f52efec1a86550b50bd07301b29217e..d44e8d92ec7f425082f11f0b5bb429be
                  |_, _, _| None,
              )
 diff --git a/crates/horizon-mod-wasm/src/runtime.rs b/crates/horizon-mod-wasm/src/runtime.rs
-index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..682a3649e562ad15c3eb16bcfe89c4c8a6454878 100644
+index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..4502095ffdac2860118cd5195753dbacf0fbadaa 100644
 --- a/crates/horizon-mod-wasm/src/runtime.rs
 +++ b/crates/horizon-mod-wasm/src/runtime.rs
-@@ -179,6 +179,27 @@ pub(crate) fn test_engine() -> Engine {
+@@ -127,6 +127,10 @@ pub(crate) struct State {
+     path: Vec<(Arc<str>, u32)>,
+     refusals: std::collections::HashSet<String>,
+     epoch_budget: u64,
++    /// Per-module test override for non-load calls. Unit tests that need a tiny budget set this
++    /// on their own module rather than the process-wide `CALL_BUDGET`, where `with_load_budget`
++    /// and a concurrent test could see each other's setting.
++    call_budget_override: Option<u64>,
+     group: usize,
+     lending: Arc<AtomicUsize>,
+ }
+@@ -149,6 +153,7 @@ impl State {
+             path: Vec::with_capacity(64),
+             refusals: Default::default(),
+             epoch_budget: 0,
++            call_budget_override: None,
+             group: 0,
+             lending: Arc::default(),
+         }
+@@ -179,6 +184,27 @@ pub(crate) fn test_engine() -> Engine {
  /// The settings of the engine mods run on, without its epoch ticker.
  pub(crate) fn engine_config() -> wasmtime::Config {
      let mut config = wasmtime::Config::new();
@@ -66609,7 +66670,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..682a3649e562ad15c3eb16bcfe89c4c8
      without_threads(&mut config);
      config.epoch_interruption(ENGINE_CONFIG.1);
      config.max_wasm_stack(horizon_guest_stack::GUEST_STACK_BYTES);
-@@ -417,6 +438,15 @@ impl From<WireError> for CallError {
+@@ -417,6 +443,15 @@ impl From<WireError> for CallError {
          Self::Refused(error.into())
      }
  }
@@ -66625,7 +66686,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..682a3649e562ad15c3eb16bcfe89c4c8
  struct PoisonOnPanic<'a>(&'a AtomicBool);
  impl Drop for PoisonOnPanic<'_> {
      fn drop(&mut self) {
-@@ -451,6 +481,8 @@ impl Drop for FrameScope {
+@@ -451,6 +486,8 @@ impl Drop for FrameScope {
  #[derive(Clone)]
  pub struct WasmMod {
      id: Arc<str>,
@@ -66634,7 +66695,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..682a3649e562ad15c3eb16bcfe89c4c8
      running: Arc<Running>,
      input: TypedFunc<u32, u32>,
      hook: TypedFunc<u32, u64>,
-@@ -465,10 +497,23 @@ pub struct WasmMod {
+@@ -465,10 +502,23 @@ pub struct WasmMod {
      /// as the mod not having it. Read only once the mod refused a call.
      missing: Arc<[u32]>,
  }
@@ -66658,7 +66719,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..682a3649e562ad15c3eb16bcfe89c4c8
      running: Weak<Running>,
      input: TypedFunc<u32, u32>,
      hook: TypedFunc<u32, u64>,
-@@ -637,6 +682,8 @@ impl WeakWasmMod {
+@@ -637,6 +687,8 @@ impl WeakWasmMod {
          };
          Some(WasmMod {
              id: self.id.clone(),
@@ -66667,7 +66728,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..682a3649e562ad15c3eb16bcfe89c4c8
              running,
              input: self.input.clone(),
              hook: self.hook.clone(),
-@@ -767,7 +814,20 @@ fn control(
+@@ -767,7 +819,20 @@ fn control(
      out: u32,
      cap: u32,
  ) -> wasmtime::Result<u32> {
@@ -66689,7 +66750,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..682a3649e562ad15c3eb16bcfe89c4c8
          return Err(wasmtime::Error::msg(format!(
              "horizon.host carries the reserved ids only, not {id}"
          )));
-@@ -880,7 +940,10 @@ fn host(
+@@ -880,7 +945,10 @@ fn host(
      } else {
          // SAFETY: Cx is boxed and stable; serve must release its frame borrows before
          // invoking native code that can synchronously reenter the guest.
@@ -66701,7 +66762,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..682a3649e562ad15c3eb16bcfe89c4c8
              .map_err(|e| wasmtime::Error::msg(format!("{e:?}")))
      };
      drop(loan);
-@@ -938,6 +1001,8 @@ impl WasmMod {
+@@ -938,6 +1006,8 @@ impl WasmMod {
      pub(crate) fn downgrade(&self) -> WeakWasmMod {
          WeakWasmMod {
              id: self.id.clone(),
@@ -66710,7 +66771,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..682a3649e562ad15c3eb16bcfe89c4c8
              running: Arc::downgrade(&self.running),
              input: self.input.clone(),
              hook: self.hook.clone(),
-@@ -975,6 +1040,22 @@ impl WasmMod {
+@@ -975,6 +1045,22 @@ impl WasmMod {
          memory_mib: u32,
          members: &[Member<'_>],
          cache: Option<&crate::module_cache::ModuleCache>,
@@ -66733,7 +66794,16 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..682a3649e562ad15c3eb16bcfe89c4c8
      ) -> Result<Vec<Self>, Refusal> {
          horizon_guest_stack::check_current().map_err(|error| Refusal::Runtime(error.into()))?;
          std::sync::LazyLock::force(&EXPORT_NAMES);
-@@ -996,54 +1077,55 @@ impl WasmMod {
+@@ -992,58 +1078,64 @@ impl WasmMod {
+         store.limiter(|state| &mut state.limits);
+         store.set_epoch_deadline(horizon_mod_runtime::MAX_GUEST_CALL_BUDGET_MILLIS);
+         let mut armed = false;
++        // A frozen 69ab572 legacy std lacks horizon_group_words; link.rs accepts exactly
++        // that file, and only a legacy-profile guest may use it (checked per mod below).
++        let legacy_std = members
++            .iter()
++            .any(|member| crate::link::is_legacy_std(member.module));
+         // Each API call is its own import, linked by name: what the group imports, and the
          // first import this game changed or doesn't have.
          let mut imported = std::collections::BTreeSet::new();
          let mut unlinked = None;
@@ -66832,7 +66902,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..682a3649e562ad15c3eb16bcfe89c4c8
          group.store.data_mut().memory = Some(group.memory);
          let mut exports = Vec::new();
          // Every mod of a group shares its memory and std: they must agree exactly.
-@@ -1057,17 +1139,40 @@ impl WasmMod {
+@@ -1057,27 +1149,69 @@ impl WasmMod {
                  continue;
              }
              let load = |e: wasmtime::Error| Refusal::Runtime(format!("{e:#}"));
@@ -66855,6 +66925,13 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..682a3649e562ad15c3eb16bcfe89c4c8
 -                    built: layout,
 -                    game: *mod_api::wire::LAYOUT,
 -                });
++            let legacy_profile = crate::legacy_abi1::legacy(layout);
++            if legacy_std && !legacy_profile {
++                return Err(Refusal::Runtime(format!(
++                    "{name}: the pre-87f37a std only serves the frozen 69ab572 legacy profile; \
++                     this mod has layout {layout} and needs the current std"
++                )));
+             }
 +            let mut layout_mismatch = layout != *mod_api::wire::LAYOUT;
 +            if layout_mismatch {
 +                if abi_compatible || allow_mismatch {
@@ -66871,14 +66948,39 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..682a3649e562ad15c3eb16bcfe89c4c8
 +                        game: *mod_api::wire::LAYOUT,
 +                    });
 +                }
-             }
++            }
 +            // Injection points and their `horizon_layout_ext` fingerprint were removed
 +            // upstream (#19576). A legacy NclRf guest may still export it; `link.rs`
 +            // tolerates that export, and there is no point layout left to compare it with.
              let input = instance
                  .get_typed_func(&mut group.store, "horizon_in")
                  .map_err(load)?;
-@@ -1096,7 +1201,15 @@ impl WasmMod {
+             let hook = instance
+                 .get_typed_func(&mut group.store, "horizon_hook")
+                 .map_err(load)?;
+-            let mut table = calls_of(&mut group.store, group.memory, &input, &hook)
+-                .map_err(|e| Refusal::Runtime(format!("{name}: its calls: {e:#}")))?;
++            // The frozen 69ab572 profile predates the CALLS query: its horizon_hook has no
++            // case for that reserved id. Its export ids are numeric and name-mapped by
++            // legacy_abi1, so there is no per-name call table to compare anyway; do not
++            // ask, and let each generated wrapper call its mapped legacy export.
++            let mut table = if legacy_profile {
++                Vec::new()
++            } else {
++                calls_of(&mut group.store, group.memory, &input, &hook)
++                    .map_err(|e| Refusal::Runtime(format!("{name}: its calls: {e:#}")))?
++            };
+             table.sort();
+-            let missing = crate::calls::check(&table, &imported)?;
++            let missing = if legacy_profile {
++                Vec::new()
++            } else {
++                crate::calls::check(&table, &imported)?
++            };
+             match &first {
+                 Some((other, calls)) if *calls != table => {
+                     return Err(Refusal::MixedGroup {
+@@ -1096,7 +1230,15 @@ impl WasmMod {
                      }
                  }
              }
@@ -66895,7 +66997,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..682a3649e562ad15c3eb16bcfe89c4c8
          }
          let lending = group.store.data().lending.clone();
          let running = Arc::new(Running {
-@@ -1114,20 +1227,26 @@ impl WasmMod {
+@@ -1114,20 +1256,26 @@ impl WasmMod {
              .group = Arc::as_ptr(&running) as usize;
          Ok(exports
              .into_iter()
@@ -66936,7 +67038,18 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..682a3649e562ad15c3eb16bcfe89c4c8
              .collect())
      }
      /// Refusals answer unavailable without stopping the group; faults stop all members.
-@@ -1302,6 +1421,12 @@ impl WasmMod {
+@@ -1283,7 +1431,9 @@ impl WasmMod {
+                 let budget = if class == CallClass::Load {
+                     horizon_mod_runtime::MAX_GUEST_CALL_BUDGET_MILLIS
+                 } else {
+-                    match CALL_BUDGET.load(Ordering::Relaxed) {
++                    match store.data().call_budget_override.unwrap_or_else(|| {
++                        CALL_BUDGET.load(Ordering::Relaxed)
++                    }) {
+                         0 => 100,
+                         budget => budget,
+                     }
+@@ -1302,6 +1452,12 @@ impl WasmMod {
              return Ok(CallOutcome::Failed(why));
          }
          let budget = store.data().epoch_budget;
@@ -66949,7 +67062,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..682a3649e562ad15c3eb16bcfe89c4c8
          let depth = store.data().depth + 1;
          if depth > 64 {
              let path = format!("{:?} -> ({}, {id}), limit 64", store.data().path, self.id);
-@@ -1341,7 +1466,10 @@ impl WasmMod {
+@@ -1341,7 +1497,10 @@ impl WasmMod {
          // This guard unwinds before the resource scope, whose native destructors
          // must already see the group stopped.
          let panic_stop = PoisonOnPanic(&self.running.poisoned);
@@ -66961,7 +67074,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..682a3649e562ad15c3eb16bcfe89c4c8
              if top {
                  for (slot, generation) in self.prepared_releases.take() {
                      w.clear();
-@@ -1385,7 +1513,17 @@ impl WasmMod {
+@@ -1385,7 +1544,17 @@ impl WasmMod {
                  return Err(CallError::Undecodable(WireError::Trailing));
              }
              Ok(value)
@@ -66980,7 +67093,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..682a3649e562ad15c3eb16bcfe89c4c8
          store.data_mut().inputs[depth] = w;
          store.data_mut().outputs[depth] = output;
          // A failed guest release may leave retained state in the slot.
-@@ -1394,6 +1532,11 @@ impl WasmMod {
+@@ -1394,6 +1563,11 @@ impl WasmMod {
          } else {
              result
          };
@@ -66992,7 +67105,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..682a3649e562ad15c3eb16bcfe89c4c8
          let fault = match &result {
              Err(CallError::Fault(e)) => Some(fault_reason(e, budget, &mut store.data_mut().limits)),
              // A top-level call that ended without a fault handled any refused growth itself: a
-@@ -1415,10 +1558,11 @@ impl WasmMod {
+@@ -1415,10 +1589,11 @@ impl WasmMod {
              note(why.clone());
              return Ok(CallOutcome::Failed(why));
          }
@@ -67006,7 +67119,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..682a3649e562ad15c3eb16bcfe89c4c8
              && !self.running.poisoned.swap(true, Ordering::Relaxed);
          let refused = match &result {
              Err(CallError::Refused(error)) => Some(format!("{error:#}")),
-@@ -1451,7 +1595,12 @@ impl WasmMod {
+@@ -1451,7 +1626,12 @@ impl WasmMod {
              }
              Err(CallError::Fault(e)) => {
                  let reason = fault.unwrap_or_default();
@@ -67020,7 +67133,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..682a3649e562ad15c3eb16bcfe89c4c8
                      log::error!(
                          "wasm mod {} stopped its group: {class:?}, depth {depth}, active epoch budget {budget}: {reason}: {e:#}",
                          self.id
-@@ -1496,7 +1645,9 @@ impl WasmMod {
+@@ -1496,7 +1676,9 @@ impl WasmMod {
          let result = if let Some(entry) = self.prepared_entries.get(&id) {
              entry.call(&mut *store, ()).map_err(CallError::Fault)?
          } else {
@@ -67032,7 +67145,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..682a3649e562ad15c3eb16bcfe89c4c8
          let ptr = (result >> 32) as usize;
          let len = result as u32;
 diff --git a/crates/horizon-mod-wasm/src/runtime_tests.rs b/crates/horizon-mod-wasm/src/runtime_tests.rs
-index f9b493c63a3947a0bcc026d8840dac9b77324530..4ddec98a9d85505a1cab0b004b560ba18f7cff9e 100644
+index f9b493c63a3947a0bcc026d8840dac9b77324530..9f03aa31ad8603cc0da452b2f74af0a1e4b834f0 100644
 --- a/crates/horizon-mod-wasm/src/runtime_tests.rs
 +++ b/crates/horizon-mod-wasm/src/runtime_tests.rs
 @@ -11,6 +11,9 @@ mod nested_worker;
@@ -67110,7 +67223,7 @@ index f9b493c63a3947a0bcc026d8840dac9b77324530..4ddec98a9d85505a1cab0b004b560ba1
  #[test]
  fn callback_borrows_only_the_lent_context_and_restores_depth() {
      crate::test_stack::on_guest_stack(|| {
-@@ -1075,7 +1105,25 @@ fn nested_load_calls_do_not_extend_the_outer_deadline() {
+@@ -1075,7 +1105,34 @@ fn nested_load_calls_do_not_extend_the_outer_deadline() {
          frame.set_structure_random_mut(&mut random);
          let _ = module.call(CallClass::Hook, frame, 0, None, |_| {}, |r| r.take::<i64>());
          assert!(entered.get());
@@ -67127,17 +67240,26 @@ index f9b493c63a3947a0bcc026d8840dac9b77324530..4ddec98a9d85505a1cab0b004b560ba1
 +#[test]
 +fn a_hook_that_runs_past_its_budget_keeps_its_group() {
 +    crate::test_stack::on_guest_stack(|| {
-+        crate::runtime::CALL_BUDGET.store(1, Ordering::Relaxed);
 +        let module = module("loop br 0 end unreachable");
++        // A module-local budget: the process-wide CALL_BUDGET is shared by every parallel test
++        // (and by copy_probe::with_load_budget), so setting it to 1 ms here would cut short
++        // unrelated calls in other tests that happen to run at the same time.
++        module
++            .running
++            .group
++            .lock()
++            .unwrap()
++            .store
++            .data_mut()
++            .call_budget_override = Some(1);
 +        assert_eq!(call(&module), None);
 +        assert!(!module.is_stopped(), "the group stays loaded");
 +        assert_eq!(call(&module), None, "the next call still reaches the guest");
 +        assert!(!module.is_stopped());
-+        crate::runtime::CALL_BUDGET.store(0, Ordering::Relaxed);
      })
  }
  
-@@ -1236,8 +1284,10 @@ fn calling_module_borrow_is_cleared_after_success_and_trap() {
+@@ -1236,8 +1293,10 @@ fn calling_module_borrow_is_cleared_after_success_and_trap() {
  }
  
  #[test]
@@ -67149,7 +67271,7 @@ index f9b493c63a3947a0bcc026d8840dac9b77324530..4ddec98a9d85505a1cab0b004b560ba1
          let id = crate::boundary::import_id("StructureRandom", "next_long").unwrap();
          let module = module(&format!(
              "i32.const {id} i32.const 0 i32.const 0 i32.const 2048 i32.const 8 call $host drop i64.const 8796093022216"
-@@ -1249,9 +1299,16 @@ fn native_panic_stops_group_before_held_resources_drop() {
+@@ -1249,9 +1308,16 @@ fn native_panic_stops_group_before_held_resources_drop() {
          let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
              module.call(CallClass::Hook, frame, 0, None, |_| {}, |r| r.take::<i64>())
          }));
@@ -67167,7 +67289,7 @@ index f9b493c63a3947a0bcc026d8840dac9b77324530..4ddec98a9d85505a1cab0b004b560ba1
          let group = module
              .running
              .group
-@@ -1392,7 +1449,7 @@ fn released_dispatch_receiver_cannot_reenter_guest_while_unwinding() {
+@@ -1392,7 +1458,7 @@ fn released_dispatch_receiver_cannot_reenter_guest_while_unwinding() {
                  |r| r.take::<()>(),
              )
          }));
@@ -67198,10 +67320,10 @@ index f79528ae516c11cd16ea56769ef6167977872ee6..a5b8e71e8cb72de4b3d4e5ce428bec27
              Refusal::Layout { .. }
 diff --git a/crates/horizon-mod-wasm/src/runtime_tests/legacy_exports.rs b/crates/horizon-mod-wasm/src/runtime_tests/legacy_exports.rs
 new file mode 100644
-index 0000000000000000000000000000000000000000..a1c9fb2ef60be30ea4e6d093fbb8eda5d3df6efc
+index 0000000000000000000000000000000000000000..773eced44ced50c49efeea80a3fc80cf9737de8c
 --- /dev/null
 +++ b/crates/horizon-mod-wasm/src/runtime_tests/legacy_exports.rs
-@@ -0,0 +1,2508 @@
+@@ -0,0 +1,2598 @@
 +//! Runtime regression tests for the legacy ABI 1 payload projections on the changed exports.
 +//!
 +//! Each test drives the production generated wrapper with a hand-written old-layout guest. The
@@ -69708,6 +69830,96 @@ index 0000000000000000000000000000000000000000..a1c9fb2ef60be30ea4e6d093fbb8eda5
 +                .to_owned())
 +        );
 +        assert_not_refused();
++    });
++}
++
++#[test]
++fn real_69ab_keystrokes_3_0_1_loads_initializes_and_registers_with_the_legacy_std() {
++    crate::test_stack::on_guest_stack(|| {
++        use mod_api::Hooks as _;
++        let hmod = nclr_repo_file("fixtures/legacy-wire/keystrokes-3.0.1.hmod");
++        let directory = nclr_repo_file("ios/wasm-std/manifest.json")
++            .parent()
++            .unwrap()
++            .to_path_buf();
++        let absent_legacy = directory.parent().unwrap().join("horizon-wasm-std.wasm");
++        let package = horizon_mod_package::manifest::Package::read(&hmod).unwrap();
++        let module = package.wasm(&hmod).unwrap();
++        let manifest = package.manifest;
++        let info = mod_api::PackageInfo::new(
++            manifest.id.clone(),
++            manifest.version.clone(),
++            mod_api::PackageKind::Code,
++            mod_api::Side::Both,
++            vec![manifest.id.clone()],
++            Vec::new(),
++        );
++        // The production loader tries every shipped std candidate. The 1.99.1 member cannot
++        // satisfy this frozen guest's old core symbols; the second member is the historical
++        // 69ab572 std (no horizon_group_words), accepted only for that frozen legacy layout.
++        let mut inventory =
++            crate::standard_library::Inventory::read(&directory, &absent_legacy);
++        let loaded = inventory.load_packages(vec![crate::WasmPackage { manifest, module }]);
++        assert!(
++            loaded.refused.is_empty(),
++            "{:?}\n{}",
++            loaded.refused,
++            inventory.diagnostics.join("\n")
++        );
++        assert_eq!(loaded.mods.len(), 1);
++        let module = &loaded.modules[0];
++        assert_eq!(module.wire_layout, 7170628247135325645);
++        assert!(module.legacy_wire());
++        // The four hooks the real 69ab572 Keystrokes subscribes to.
++        assert!(module
++            .subscribed
++            .iter()
++            .flatten()
++            .any(|h| matches!(h, mod_api::HookId::MouseButtonPre)));
++        assert!(module
++            .subscribed
++            .iter()
++            .flatten()
++            .any(|h| matches!(h, mod_api::HookId::ClientResourcesReloaded)));
++        assert!(module
++            .subscribed
++            .iter()
++            .flatten()
++            .any(|h| matches!(h, mod_api::HookId::RenderFramePre)));
++        assert!(module
++            .subscribed
++            .iter()
++            .flatten()
++            .any(|h| matches!(h, mod_api::HookId::RenderGuiPost)));
++        assert_eq!(module.subscribed.iter().flatten().count(), 4);
++        assert!(loaded.stopped_modules().is_empty());
++        loaded
++            .initialize(std::slice::from_ref(&info))
++            .unwrap_or_else(|errors| panic!("initializing real Keystrokes: {errors:?}"));
++        assert!(loaded.stopped_modules().is_empty());
++        let registered = mod_api::__private::part_tests::install_parts_fixture(&loaded.mods);
++        assert!(
++            registered.is_ok(),
++            "real Keystrokes registration refused: {registered:?}"
++        );
++        assert!(
++            loaded.stopped_modules().is_empty(),
++            "registration stopped Keystrokes: {:?}",
++            loaded.stopped_modules()
++        );
++        // A subscribed hook that needs no host callback the test FakeHost lacks: the old guest
++        // answers without a refusal. (render_frame_pre reaches Host::on, which FakeHost leaves
++        // unimplemented; load/initialize/register is the frozen legacy-wire-probe contract.)
++        mod_api::testing::with_mods(Vec::<mod_api::ModEntry>::new().into(), || {
++            mod_api::__private::mark_game_thread();
++            let _phase =
++                mod_api::__private::PhaseOwner::scope(mod_api::__private::ModPhase::World);
++            let mut host = mod_api::testing::FakeHost::new();
++            let mut event = mod_api::ClientResourcesReloadedEvent {};
++            module.client_resources_reloaded(&mut host, &mut event);
++            assert_not_refused();
++        });
++        assert!(loaded.stopped_modules().is_empty());
 +    });
 +}
 diff --git a/crates/horizon-mod-wasm/src/standard_library.rs b/crates/horizon-mod-wasm/src/standard_library.rs

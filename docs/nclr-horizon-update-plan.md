@@ -40,9 +40,11 @@
 - 已验证：2da1c007 归档 + `prepare-horizon.sh` 重放成功；`check-media-abi.py`
   通过；`cargo check` 通过 `horizon-mod-api-gen` / `horizon-mod-api` /
   `horizon-client --lib` / `horizon-client --tests`；`cargo test -p horizon-mod-wasm
-  --lib` **154 passed / 0 failed / 7 ignored**（其中 `runtime_tests::legacy_exports`
-  26 个：16 个合成 WAT + 3 个真实 v0.1.0 listener + 3 个真实 v0.2.0 listener +
-  2 个 import 侧 held 渲染回调 + 2 个 69ab legacy profile 测试）；
+  --lib` **155 passed / 0 failed / 7 ignored**（其中 `runtime_tests::legacy_exports`
+  27 个：16 个合成 WAT + 3 个真实 v0.1.0 listener + 3 个真实 v0.2.0 listener +
+  2 个 import 侧 held 渲染回调 + 2 个 69ab legacy profile 测试 + 1 个真实 69ab
+  Keystrokes 加载/初始化/注册回归）；`copy_probe::with_load_budget` 的进程级预算之外，
+  单测的 1 ms 预算已改为 per-module，修掉全量并行时偶发失败（见 runtime 文档）；
   `nclrf-engine-api` 17 项通过。iOS-only 编译修复也已提交（见
   `docs/upstream-horizon-2da1c007.md`）。
 - 已用 Rust 1.99.1 + `wasm32-unknown-unknown` rust-std/rust-src 重新生成 std：
@@ -85,7 +87,7 @@
       `BlockEntityPart::{can_place_item,screen}`、`MenuPart::menu_screen`、
       `CommandArgumentType::kind`，以及注册事件里捕获的 `EntityRenderLayer::submit` /
       `EntityRenderer::submit` handler。
-    因此 16/16 changed export 都有真实旧 SDK listener 的运行时证据。共 26 个
+    因此 16/16 changed export 都有真实旧 SDK listener 的运行时证据。共 27 个
     `runtime_tests::legacy_exports` 测试；见
     [nclr-runtime-regression-plan.md](nclr-runtime-regression-plan.md)。命令为
     `cargo test -p horizon-mod-wasm --lib runtime_tests::legacy_exports`。
@@ -98,15 +100,26 @@
     （`Host::is_loaded`）成功走名字映射。为此修了 `runtime.rs::control`：它原来拒绝
     所有非保留 id，使 `legacy_abi1::import` 永远不可达；现在只有该精确旧 layout 的
     guest 能用 numeric `horizon.host`，非 legacy guest 仍被拒（反向测试）。
-    **真实 69ab 包（Keystrokes 3.0.1）仍不能 load**：它的旧 std 没有
-    `horizon_group_words`（被上游 87f37a loader 拒绝；本轮未放宽），临时绕过后又因旧
-    `horizon_hook` 不认当前 CALLS 查询 id 失败；文档已如实记录。
+    **真实 69ab 包（Keystrokes 3.0.1）现已可加载**：历史 std
+    `ios/wasm-std/horizon-wasm-std-69ab572-legacy.wasm`（sha256 `123d39c4…296b`，与
+    `fixtures/wasm-std-legacy.wasm` 同字节，manifest 记录 provenance 为 null）作为第二个
+    std candidate 发货；`link.rs` 只对这个精确 hash 放行缺失 `horizon_group_words`，
+    `runtime.rs` 只在 mod layout 正好是 legacy profile `7170628247135325645` 时才接受它，
+    并对 legacy profile 跳过 69ab 时代尚不存在的 CALLS 查询与 per-name 表比较。
+    真实回归测试走生产 `Inventory::read(ios/wasm-std, …)` + `load_packages`，断言
+    `refused` 空、`wire_layout==7170628247135325645`、`legacy_wire()`、4 个订阅
+    (`MouseButtonPre`/`ClientResourcesReloaded`/`RenderFramePre`/`RenderGuiPost`)、
+    `initialize` 与 `install_parts_fixture` 注册成功且未停止，并实际调用
+    `client_resources_reloaded` 无 refusal。
+    `nclr-wasm-verify ios/wasm-std fixtures/legacy-wire/keystrokes-3.0.1.hmod` 现在通过
+    （两个 std candidate 的 shared-library link 都通过）。
   - 旧 87f37a smoke 与两个真实 listener 都通过 `nclr-wasm-verify ... <fixture>`
     （linking、API、initialization），`scripts/check-mod-compat.py` **3/3 pass**，但
     verifier 本身仍只做 load/init，不触发 hook。
-  - 仍未被真实旧 SDK listener 覆盖的只有"现实旧模组"与真实 69ab 端到端；其它 import
-    侧 `*V1` 适配（非 changed export / held 渲染）没有纳入本轮 harness。iOS/Xcode 与
-    真机验证仍未做（CI 的 iOS-only 编译阻塞已修，见 upstream 文档）。
+  - 仍未覆盖：真实 Keystrokes 的其余 3 个渲染/GUI 订阅 hook（需要 `Host::on` 等真实
+    host 能力，测试 FakeHost 未实现）；其它 import 侧 `*V1` 适配（非 changed export /
+    held 渲染）没有纳入本轮 harness。iOS/Xcode 与真机验证仍未做（CI 的 iOS-only 编译
+    阻塞已修，见 upstream 文档）。
   - 夹具都在 `fixtures/compat/`。
 
 ## 2. 总体架构：冻接口 + 适配层 + 自动化

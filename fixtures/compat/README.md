@@ -60,7 +60,7 @@ The runtime regression lives in the engine crate, not in this `.hmod` runner:
 cargo test -p horizon-mod-wasm --lib runtime_tests::legacy_exports
 ```
 
-That filter runs 26 tests today:
+That filter runs 27 tests today:
 
 - 16 hand-written old-layout WAT guests (one per changed export): a layout
   fingerprint different from the current `LAYOUT` so the wrapper takes its
@@ -83,9 +83,12 @@ That filter runs 26 tests today:
 - 2 tests for the frozen 69ab572 legacy profile: a strict WAT guest on layout
   `7170628247135325645` proves old numeric export id 68 (`Hooks::can_eat`) and old
   numeric import id 51 (`Host::is_loaded`) are mapped by name; a non-legacy
-  layout is still refused the numeric `horizon.host` transport.
+  layout is still refused the numeric `horizon.host` transport; and the real
+  Keystrokes 3.0.1 (in `fixtures/legacy-wire/`, not in this folder) loads through
+  the shipped `ios/wasm-std` candidates with the historical std member, initializes,
+  registers and runs one subscribed hook.
 
-All three tests that load a real `.hmod` go through the production loader with
+All tests that load a real `.hmod` go through the production loader with
 `ios/wasm-std` (`Package::read` → `horizon_mod_wasm::load` → `loaded.initialize`).
 The v0.2.0 package's `toast_add`/`play_sound` behavior is the same as v0.1.0's
 (covered by the v0.1.0 tests), and its other 14 changed-export handlers are all
@@ -95,14 +98,25 @@ the declared block entity type key) and a test Registrar that records the attach
 `Arc<dyn BlockEntityPart/MenuPart/CommandArgumentType>` objects; the old guest's
 markers/Reply shapes are asserted in `docs/nclr-runtime-regression-plan.md`.
 
+The frozen 69ab572 legacy path now has its own backward compatibility: `ios/wasm-std`
+ships `horizon-wasm-std-69ab572-legacy.wasm` (the historical std, sha256
+`123d39c4…296b`, same bytes as `fixtures/wasm-std-legacy.wasm`) as a second
+candidate. `link.rs` accepts its missing `horizon_group_words` only for that exact
+sha256, and `runtime.rs` requires the group to be on layout `7170628247135325645`
+before accepting the legacy std; for that legacy profile it also skips the CALLS
+query (the 69ab-era `horizon_hook` predates it) and the per-name call-table check.
+The real Keystrokes 3.0.1 regression test uses the production `Inventory` /
+`load_packages` path with both candidates; `nclr-wasm-verify ios/wasm-std
+fixtures/legacy-wire/keystrokes-3.0.1.hmod` passes as well. Normal new mods still
+link with the 1.99.1 member first.
+
 **What this does not prove:** the real listener is a deterministic probe fixture,
-not a realistic mod. Real 69ab572-end-to-end mods are still not loadable: the
-repo's real Keystrokes 3.0.1 package needs the older std
-(`fixtures/wasm-std-legacy.wasm`) which has no `horizon_group_words` answer (upstream
-refuses it), and its old `horizon_hook` does not answer the current CALLS query id.
-Only the synthetic 69ab-profile mapping test above covers that path. Other
-import-side `*V1` adapters and iOS/device behavior are not in this harness. The
-`nclr-wasm-verify` runner above remains load/initialization only. Details and the
+not a realistic mod. Keystrokes's load/initialize/register is covered and one
+subscribed hook (`client_resources_reloaded`) runs, but its three rendering/GUI
+subscriptions need real host callbacks (`Host::on` etc.) which the test `FakeHost`
+does not implement. Other import-side `*V1` adapters and iOS/device behavior are
+not in this harness. The `nclr-wasm-verify` runner above remains
+load/initialization only. Details and the
 per-hook table are in `docs/nclr-runtime-regression-plan.md` at the repository
 root; run lib tests from a checkout that can see NCLR-work's `fixtures/compat` and
 `ios/wasm-std` (or set `NCLR_WORK_ROOT`).
