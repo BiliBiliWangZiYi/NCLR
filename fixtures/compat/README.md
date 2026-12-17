@@ -30,7 +30,7 @@ separate runtime harness.
 
 ## Legacy hook payload projections
 
-Partial progress (14/16 projected, 1 analyzed allowlist-safe): the three sound hooks
+Coverage (15/16 projected, 1 analyzed allowlist-safe): the three sound hooks
 use `SoundPlayV1` (play_sound also lifts the old `Option<SoundPlay>` reply); the two
 screen hooks lift old `Option<ScreenV1>` replies; `Hooks::run_mod_command` uses
 `CommandInvocationV1`; `Hooks::validate_tickets` uses the old u32 slot for
@@ -42,10 +42,12 @@ old guests; `Hooks::item_attribute_modifier` uses the
 String named-group wire shape and slots: None). `CommandArgumentType::kind` only has
 appended `CommandArgumentKind` variants (old discriminants unchanged), so allowlist
 is sufficient.
-Still to do: `BlockEntityPart::can_place_item` (signature gained BlockPos/BlockState;
-an old event has pos as [i32;3] and no state) — needs a custom legacy event shim or
-must be declared breaking. Real runtime regression for old listeners has not been
-built yet.
+`BlockEntityPart::can_place_item` now has a legacy event shim: for old guests it
+encodes the old fields (pos three i32s, entity, slot, stack, no state) and lifts the
+old [i32;3] pos + slot reply into BlockPos and keeps the current state. All 16
+changed export hooks therefore have a projection or (CommandArgumentType::kind) an
+allowlist-safe appended enum. Real runtime regression for old listeners has still not
+been built; pass here remains load/initialization only.
 
 ## Changed export hooks (allowlisted, not payload-adapted)
 
