@@ -1,0 +1,11 @@
+{
+  "comment": "Expected load/initialization result of each compatibility fixture against the current engine's nclr-wasm-verify and ios/wasm-std. A pass here means the verifier's package linking, API and initialization checks passed; it does not exercise changed hook payloads at runtime.",
+  "fixtures": [
+    {
+      "name": "87f37a-wasm-smoke",
+      "path": "fixtures/compat/87f37a-wasm-smoke.hmod",
+      "expect": "pass",
+      "note": "Old 87f37a smoke loaded by the 2da1c007 engine. Changed exports are allowlisted (COMPATIBLE_CHANGED_EXPORTS); hook runtime payloads are not adapted yet."
+    }
+  ]
+}

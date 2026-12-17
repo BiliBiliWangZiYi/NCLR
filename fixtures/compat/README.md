@@ -14,6 +14,20 @@ nclr-wasm-verify ios/wasm-std fixtures/compat/<name>.hmod
 
 The current 2da1c007-built smoke is `fixtures/wasm-smoke/wasm_smoke.hmod` and passes.
 
+## Running the fixtures
+
+The regression runner reads `expectations.json` and invokes the current engine's
+`nclr-wasm-verify` (built with `--features release-verifier`):
+
+```bash
+python3 scripts/check-mod-compat.py \
+  --verifier /path/to/nclr-wasm-verify --std ios/wasm-std --verbose
+```
+
+`nclr-wasm-verify` returns success when a fixture passes linking, API and
+initialization; that is a load test only. Hook payload compatibility needs a
+separate runtime harness.
+
 ## Changed export hooks (allowlisted, not payload-adapted)
 
 These 16 exported callbacks have old hashes and are accepted via

@@ -139,9 +139,7 @@ changed call 被拒；iOS 宿主与模拟器/真机启动通过。
    声明适配，或 payload 变化没有投影声明，就失败并列出清单。
 3. **把冻结列表与投影表数据化**：`FROZEN_IMPORTS` 由契约生成；
    `legacy_abi1_payloads` 的按次数文本替换改成按 hook 名/字段的投影表生成。
-4. **旧模组夹具运行器**：`scripts/check-mod-compat.py` 对 `fixtures/compat/*.hmod`
-   逐个用引擎验证器加载，打印每项失败的改名调用或字段；作为每次上游更新的
-   必跑项（可在 macOS CI runner 或宿主上运行）。
+4. **旧模组夹具运行器（已实现）**：`scripts/check-mod-compat.py` + `fixtures/compat/expectations.json` 对夹具逐个用引擎验证器加载并比对预期；当前旧 87f37a smoke 预期为 pass（仅加载/初始化，hook 运行时未覆盖）。作为每次上游更新的必跑项（可在 macOS CI runner 或宿主上运行）。运行方式见 fixtures/compat/README.md。
 
 验收：对一个假想上游改动（改一个 call 签名/删一个字段），门禁能自动失败并给出
 具体名字；加适配器后能重新变绿。
