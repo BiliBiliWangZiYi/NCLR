@@ -1,6 +1,18 @@
 #!/usr/bin/env python3
+"""Historical 69ab572 integration step.
+
+OBSOLETE on upstream/horizon-87f37a: the complete NclRf ABI 1 layer is part of
+patches/nclr-engine-87f37a.patch, applied by prepare-horizon.sh. CI and local
+builds on this branch must not run this script.
+"""
 import os, subprocess, sys
 from pathlib import Path
+sys.exit(
+    "apply-nclrf.py is obsolete on upstream/horizon-87f37a: the complete NclRf "
+    "ABI 1 layer (and the legacy-wire bridge it used to add) is carried by "
+    "patches/nclr-engine-87f37a.patch and applied by scripts/prepare-horizon.sh. "
+    "Do not run the 69ab572 patch series on this branch."
+)
 root = Path(__file__).resolve().parents[1]
 h = Path(os.environ['HORIZON_DIR'])
 compat = root / 'patches/ios-mod-version-compatibility.patch'

@@ -42,12 +42,6 @@ jobs:
         env:
           HORIZON_DIR: ${{ runner.temp }}/horizon
         run: bash scripts/prepare-horizon.sh
-      - name: Apply complete NclRf ABI 1 series
-        env:
-          HORIZON_DIR: ${{ runner.temp }}/horizon
-        run: |
-          set -euo pipefail
-          python3 scripts/apply-nclrf.py
       - name: Build iOS static library
         env:
           HORIZON_DIR: ${{ runner.temp }}/horizon

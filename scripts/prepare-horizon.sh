@@ -1,6 +1,8 @@
 #!/bin/bash
 # Extract the pinned upstream Horizon, overlay NCLR's iOS port crates and
-# winit fork, then apply the NCLR engine delta for that base.
+# winit fork, then apply the NCLR engine delta for that base. The single
+# engine patch also carries the complete NclRf ABI 1 layer, so
+# `scripts/apply-nclrf.py` is no longer run on this branch.
 #
 # Inputs:
 #   HORIZON_DIR  upstream checkout (default: sibling ../horizon)
@@ -70,6 +72,11 @@ for crate in members:
     marker = f'"crates/{crate}"'
     if marker not in text:
         text = text.replace("members = [", "members = [\n    " + marker + ",", 1)
+# NclRf's engine API crate sits at the repository root, not under `crates/`.
+for relative in ("nclrf/engine-api",):
+    marker = f'"{relative}"'
+    if marker not in text:
+        text = text.replace("members = [", "members = [\n    " + marker + ",", 1)
 if "[patch.crates-io]" not in text:
     text = text.rstrip() + '\n\n[patch.crates-io]\nwinit = { path = "third_party/winit" }\n'
 elif 'winit = { path = "third_party/winit" }' not in text:
@@ -93,6 +100,11 @@ else
     echo "NCLR engine patch does not apply to $PIN" >&2
     exit 1
 fi
+
+# The engine patch carries the frozen NclRf ABI 1 contract and the media/food/
+# nearby host calls appended after it. Reject a stale or mismatched contract
+# before cargo gets a chance to build it.
+( cd "$HORIZON_DIR" && python3 "$ROOT/scripts/check-media-abi.py" . )
 
 # The experimental touch sprites are embedded by the renderer at build time.
 mkdir -p "$HORIZON_DIR/crates/horizon-client-render/src/touch/assets"
