@@ -67023,10 +67023,20 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..87e6fe49252e4a36e58d7d1131cdf8f9
          let ptr = (result >> 32) as usize;
          let len = result as u32;
 diff --git a/crates/horizon-mod-wasm/src/runtime_tests.rs b/crates/horizon-mod-wasm/src/runtime_tests.rs
-index f9b493c63a3947a0bcc026d8840dac9b77324530..b299d001d4d9b955c8f0b710f8c8e0e7b5847517 100644
+index f9b493c63a3947a0bcc026d8840dac9b77324530..4ddec98a9d85505a1cab0b004b560ba18f7cff9e 100644
 --- a/crates/horizon-mod-wasm/src/runtime_tests.rs
 +++ b/crates/horizon-mod-wasm/src/runtime_tests.rs
-@@ -412,7 +412,12 @@ fn trap_and_deadline_stop_the_group() {
+@@ -11,6 +11,9 @@ mod nested_worker;
+ #[path = "runtime_tests/calls.rs"]
+ mod calls;
+ 
++#[path = "runtime_tests/legacy_exports.rs"]
++mod legacy_exports;
++
+ #[test]
+ fn wasm_clipboard_imports_are_denied_without_a_host() {
+     use crate::boundary::{import_by_name, import_name};
+@@ -412,7 +415,12 @@ fn trap_and_deadline_stop_the_group() {
          let started = Instant::now();
          assert_eq!(call(&module), None);
          assert!(started.elapsed() < Duration::from_secs(5));
@@ -67040,7 +67050,7 @@ index f9b493c63a3947a0bcc026d8840dac9b77324530..b299d001d4d9b955c8f0b710f8c8e0e7
      })
  }
  #[test]
-@@ -831,22 +836,44 @@ fn invalid_import_input_is_a_trap_not_a_host_panic() {
+@@ -831,22 +839,44 @@ fn invalid_import_input_is_a_trap_not_a_host_panic() {
  fn layout_mismatch_is_a_mods_page_refusal() {
      crate::test_stack::on_guest_stack(|| {
          let engine = engine().unwrap();
@@ -67091,7 +67101,7 @@ index f9b493c63a3947a0bcc026d8840dac9b77324530..b299d001d4d9b955c8f0b710f8c8e0e7
  #[test]
  fn callback_borrows_only_the_lent_context_and_restores_depth() {
      crate::test_stack::on_guest_stack(|| {
-@@ -1075,7 +1102,25 @@ fn nested_load_calls_do_not_extend_the_outer_deadline() {
+@@ -1075,7 +1105,25 @@ fn nested_load_calls_do_not_extend_the_outer_deadline() {
          frame.set_structure_random_mut(&mut random);
          let _ = module.call(CallClass::Hook, frame, 0, None, |_| {}, |r| r.take::<i64>());
          assert!(entered.get());
@@ -67118,7 +67128,7 @@ index f9b493c63a3947a0bcc026d8840dac9b77324530..b299d001d4d9b955c8f0b710f8c8e0e7
      })
  }
  
-@@ -1236,8 +1281,10 @@ fn calling_module_borrow_is_cleared_after_success_and_trap() {
+@@ -1236,8 +1284,10 @@ fn calling_module_borrow_is_cleared_after_success_and_trap() {
  }
  
  #[test]
@@ -67130,7 +67140,7 @@ index f9b493c63a3947a0bcc026d8840dac9b77324530..b299d001d4d9b955c8f0b710f8c8e0e7
          let id = crate::boundary::import_id("StructureRandom", "next_long").unwrap();
          let module = module(&format!(
              "i32.const {id} i32.const 0 i32.const 0 i32.const 2048 i32.const 8 call $host drop i64.const 8796093022216"
-@@ -1249,9 +1296,16 @@ fn native_panic_stops_group_before_held_resources_drop() {
+@@ -1249,9 +1299,16 @@ fn native_panic_stops_group_before_held_resources_drop() {
          let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
              module.call(CallClass::Hook, frame, 0, None, |_| {}, |r| r.take::<i64>())
          }));
@@ -67148,7 +67158,7 @@ index f9b493c63a3947a0bcc026d8840dac9b77324530..b299d001d4d9b955c8f0b710f8c8e0e7
          let group = module
              .running
              .group
-@@ -1392,7 +1446,7 @@ fn released_dispatch_receiver_cannot_reenter_guest_while_unwinding() {
+@@ -1392,7 +1449,7 @@ fn released_dispatch_receiver_cannot_reenter_guest_while_unwinding() {
                  |r| r.take::<()>(),
              )
          }));
@@ -67177,6 +67187,931 @@ index f79528ae516c11cd16ea56769ef6167977872ee6..a5b8e71e8cb72de4b3d4e5ce428bec27
          assert!(matches!(
              load(&[("test", &older)]).err().unwrap(),
              Refusal::Layout { .. }
+diff --git a/crates/horizon-mod-wasm/src/runtime_tests/legacy_exports.rs b/crates/horizon-mod-wasm/src/runtime_tests/legacy_exports.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..ed0916cab8b25b1df94b0ae6045e8074620263db
+--- /dev/null
++++ b/crates/horizon-mod-wasm/src/runtime_tests/legacy_exports.rs
+@@ -0,0 +1,919 @@
++//! Runtime regression tests for the legacy ABI 1 payload projections on the changed exports.
++//!
++//! Each test drives the production generated wrapper with a hand-written old-layout guest. The
++//! guest's `horizon_layout` is a value other than the current `mod_api::wire::LAYOUT`, so the
++//! wrapper takes its `layout_mismatch` (legacy) branch, and its CALLS table advertises the real
++//! 87f37a signature hash for the hook, so the load-time compatibility allowlist is really used
++//! (`legacy_guest_module` asserts that hash differs from the current one).
++//!
++//! The guest records the exact bytes the host wrote before answering in the old wire shape:
++//! the assertions compare those bytes with the old-format value (`*V1`) the 87f37a SDK's codecs
++//! would read, and then check that the host lifted the old-shaped reply back correctly.
++//!
++//! The 87f37a wire layout fingerprint itself is not recoverable from the frozen surface hash
++//! artifacts; the host only compares it for inequality here, so any other value is equivalent
++//! for these projections. The hashes below come from the 87f37a `calls` surface
++//! (`abi-old87-calls.json` from the local ABI diff artifact).
++
++use super::*;
++
++/// A layout fingerprint deliberately unlike the current `mod_api::wire::LAYOUT` and unlike the
++/// ancient 69ab572 profile (whose numeric export ids follow a different mapping).
++const SYNTHETIC_OLD_LAYOUT: u64 = 0x07f3_7a00_0000_0001;
++
++// 87f37a signature hashes of the changed exports (abi-old87-calls.json, `signature` fields).
++const OLD87_RUN_MOD_COMMAND: u64 = 0x7e99_724f_7299_a609;
++const OLD87_ITEM_ATTRIBUTE_MODIFIER: u64 = 0x4f6f_7729_7d65_0c06;
++const OLD87_REGISTER_RENDER_PIPELINES: u64 = 0xd3db_28ce_27fc_cf84;
++const OLD87_RENDER_FIRST_PERSON_BODY: u64 = 0x6bdd_b9cd_3ff7_20f1;
++const OLD87_LIVING_MODEL_POSED: u64 = 0x955a_24ca_9547_8ea8;
++const OLD87_PLAY_SOUND: u64 = 0xc9ed_89eb_df98_f435;
++const OLD87_PLAY_SOUND_SOURCE: u64 = 0x460c_5336_2db5_b839;
++const OLD87_PLAY_STREAMING_SOURCE: u64 = 0x9b3c_baee_591f_9df0;
++const OLD87_TOAST_ADD: u64 = 0x6b09_de5d_3fd7_818b;
++const OLD87_VALIDATE_TICKETS: u64 = 0xfd3d_ea9a_62d1_ecd5;
++const OLD87_BLOCK_ENTITY_SCREEN: u64 = 0xaaed_d8b8_6753_863c;
++const OLD87_BLOCK_ENTITY_CAN_PLACE_ITEM: u64 = 0x7f25_3512_c947_4e10;
++const OLD87_MENU_SCREEN: u64 = 0x8d13_c5ee_517d_4cd2;
++const OLD87_ENTITY_RENDER_LAYER_SUBMIT: u64 = 0x66fe_22d9_c56a_dd71;
++const OLD87_ENTITY_RENDERER_SUBMIT: u64 = 0x1eb0_81a3_0afb_0dbe;
++const OLD87_COMMAND_ARGUMENT_KIND: u64 = 0x94f5_b308_4c57_307d;
++
++// Guest memory layout for the synthetic guest: the host writes the request to `INPUT_AT`;
++// `horizon_in` records its length at `RECORD_AT`; the guest writes its reply at `REPLY_AT`;
++// the CALLS table lives at `TABLE_AT` (well above both buffers).
++const RECORD_AT: u32 = 512;
++const INPUT_AT: u32 = 1024;
++const REPLY_AT: u32 = 32768;
++const TABLE_AT: u32 = 49152;
++
++/// Hand-written old-layout guest exporting only `key`: it returns `reply` for every hook call
++/// other than the CALLS query, whose answer advertises the old signature hash.
++fn legacy_guest(key: &str, old_hash: u64, reply: &[u8]) -> Vec<u8> {
++    let mut table = Writer::new();
++    table.put(&vec![(key.to_owned(), old_hash, true)]);
++    let stores = |at: u32, bytes: &[u8]| -> String {
++        bytes
++            .iter()
++            .enumerate()
++            .map(|(i, byte)| format!("i32.const {} i32.const {byte} i32.store8 ", at + i as u32))
++            .collect()
++    };
++    let table_stores = stores(TABLE_AT, table.bytes());
++    let reply_stores = stores(REPLY_AT, reply);
++    let table_answer = (u64::from(TABLE_AT) << 32) | table.bytes().len() as u64;
++    let reply_answer = (u64::from(REPLY_AT) << 32) | reply.len() as u64;
++    wat::parse_str(format!(
++        r#"(module
++          (@custom "dylink.0" "\01\04\00\00\00\00")
++          (import "env" "memory" (memory 1))
++          (func (export "horizon_layout") (result i64) i64.const {layout})
++          (func (export "horizon_in") (param i32) (result i32)
++            i32.const {RECORD_AT} local.get 0 i32.store
++            i32.const {INPUT_AT})
++          (func (export "horizon_hook") (param i32) (result i64)
++            local.get 0
++            i32.const {calls}
++            i32.eq
++            if (result i64)
++              {table_stores}
++              i64.const {table_answer}
++            else
++              {reply_stores}
++              i64.const {reply_answer}
++            end))"#,
++        layout = SYNTHETIC_OLD_LAYOUT as i64,
++        calls = mod_api::wire::CALLS as i32,
++    ))
++    .expect("old-layout test guest is valid wasm text")
++}
++
++/// Load `guest` through the production runtime. A guest without `horizon_mod_abi` is ABI 1,
++/// which the current game still accepts with a mismatched layout fingerprint.
++fn load_legacy_guest(guest: &[u8]) -> WasmMod {
++    assert_ne!(SYNTHETIC_OLD_LAYOUT, *mod_api::wire::LAYOUT);
++    let modules = WasmMod::instantiate(
++        &engine().unwrap(),
++        DEFAULT_GROUP_MEMORY_MIB,
++        &[Member {
++            name: "legacy87",
++            module: guest,
++        }],
++        None,
++    )
++    .expect("an old-layout guest with an old 87f37a export hash must load");
++    assert_eq!(modules.len(), 1);
++    let module = modules.into_iter().next().unwrap();
++    assert!(
++        module.layout_mismatch,
++        "the synthetic guest must take the legacy projection branch"
++    );
++    module
++}
++
++fn legacy_guest_module(key: &str, old_hash: u64, reply: &[u8]) -> WasmMod {
++    let (_, now, export) = mod_api::call_layouts()
++        .into_iter()
++        .find(|(other, ..)| *other == key)
++        .unwrap_or_else(|| panic!("{key} is not a game call"));
++    assert!(export, "{key} must be an export");
++    assert_ne!(
++        now, old_hash,
++        "{key}: the 87f37a hash should differ from the current signature hash"
++    );
++    load_legacy_guest(&legacy_guest(key, old_hash, reply))
++}
++
++/// What the host wrote into the guest's input buffer for the last hook call.
++fn recorded_input(module: &WasmMod) -> Vec<u8> {
++    let group = module.running.group.lock().unwrap();
++    let memory = group.memory.data(&group.store);
++    let len = u32::from_le_bytes(
++        memory[RECORD_AT as usize..RECORD_AT as usize + 4]
++            .try_into()
++            .unwrap(),
++    ) as usize;
++    memory[INPUT_AT as usize..INPUT_AT as usize + len].to_vec()
++}
++
++fn assert_legacy_input(module: &WasmMod, expected: &[u8]) {
++    let seen = recorded_input(module);
++    if seen != expected {
++        let at = seen
++            .iter()
++            .zip(expected.iter())
++            .position(|(a, b)| a != b)
++            .unwrap_or_else(|| seen.len().min(expected.len()));
++        panic!(
++            "the old guest was sent {} bytes, expected {}; first difference at {at}:\n  seen:     {seen:?}\n  expected: {expected:?}",
++            seen.len(),
++            expected.len()
++        );
++    }
++}
++
++/// A successful call leaves no refusal note. `take_refusal` answers the literal "refused" when
++/// the thread never recorded one.
++fn assert_not_refused() {
++    let refusal = take_refusal();
++    assert_eq!(refusal, "refused", "the host refused the legacy call: {refusal}");
++}
++
++struct LegacyLoop;
++impl mod_api::LoopContext for LegacyLoop {
++    fn mod_recipe_property_contains(&self, _: &str, _: mod_api::ItemKey) -> bool {
++        false
++    }
++    fn side(&self) -> mod_api::LoopSide {
++        mod_api::LoopSide::Client
++    }
++    fn registry(&self, _: &str) -> Option<std::sync::Arc<[String]>> {
++        None
++    }
++    fn setting(&self, _: &str, _: &str) -> Option<String> {
++        None
++    }
++    fn mods(&self) -> mod_api::LoadedMods {
++        unreachable!("the legacy listener tests do not read the loaded-mod list")
++    }
++}
++
++/// A current render state that carries the field 2da1c007 added (`item`): the old wire shape
++/// must drop it.
++fn render_state_with_item() -> mod_api::EntityRenderState {
++    mod_api::__private::built::EntityRenderState {
++        id: 41,
++        partial: 0.25,
++        age: 12.5,
++        yaw: 30.0,
++        pitch: -10.0,
++        living: None,
++        item: Some(
++            mod_api::__private::built::ItemRenderState {
++                stack: None,
++                bob_offset: 0.5,
++                despawn_in: Some(12.0),
++            }
++            .into(),
++        ),
++        values: Default::default(),
++    }
++    .into()
++}
++
++// ---------------------------------------------------------------------------------------------
++// Hooks implemented by WasmMod itself.
++// ---------------------------------------------------------------------------------------------
++
++/// 2da1c007 added `ToastKind::Mod`; old guests know only `Other`. The old guest must see
++/// `Other` in the request, and its old-shaped reply must be decoded and applied.
++#[test]
++fn legacy_toast_add_maps_mod_kind_to_other_and_applies_the_old_reply() {
++    crate::test_stack::on_guest_stack(|| {
++        use mod_api::Hooks as _;
++        let host = mod_api::testing::FakeHost::new();
++        let title = mod_api::Text::literal("title");
++        let description = Some(mod_api::Text::literal("description"));
++        let mut event_title = title.clone();
++        let mut event_description = description.clone();
++        let mut event = mod_api::ToastAddEvent {
++            kind: mod_api::ToastKind::Mod,
++            title: &mut event_title,
++            description: &mut event_description,
++            cancelled: false,
++        };
++        let mut expected = Writer::new();
++        expected.put(&mod_api::ToastKind::Other);
++        expected.put(&title);
++        expected.put(&description);
++        expected.put(&false);
++
++        let reply_title = mod_api::Text::literal("changed title");
++        let mut reply = Writer::new();
++        reply.put(&mod_api::Flow::Continue);
++        reply.put(&mod_api::ToastKind::Other);
++        reply.put(&true);
++        reply.put(&reply_title);
++        reply.put(&None::<mod_api::Text>);
++
++        let module = legacy_guest_module("Hooks::toast_add", OLD87_TOAST_ADD, reply.bytes());
++        let flow = module.toast_add(&host, &mut event);
++        assert_eq!(flow, mod_api::Flow::Continue);
++        assert_eq!(event.kind, mod_api::ToastKind::Other);
++        assert!(event.cancelled);
++        assert_eq!(*event.title, reply_title);
++        assert_eq!(*event.description, None);
++        assert_legacy_input(&module, expected.bytes());
++        assert_not_refused();
++    });
++}
++
++/// 2da1c007 added `SoundPlay::effects`; the old request is the 9-field `SoundPlayV1` and the
++/// reply's `Option<SoundPlayV1>` must lift back into `Option<SoundPlay>`.
++#[test]
++fn legacy_play_sound_uses_v1_request_and_lifts_the_v1_reply() {
++    crate::test_stack::on_guest_stack(|| {
++        use mod_api::Hooks as _;
++        let loop_context = LegacyLoop;
++        let effects = mod_api::SoundEffects {
++            gain: 0.5,
++            ..mod_api::SoundEffects::NONE
++        };
++        let original = mod_api::SoundPlay::ui("example:original")
++            .with_volume(0.75)
++            .with_effects(effects);
++        let mut sound = Some(mod_api::SoundPlay::ui("example:edited").with_pitch(1.25));
++        let mut expected = Writer::new();
++        expected.put(&41u64);
++        expected.put(&true);
++        expected.put(&mod_api::SoundPlayV1::from(original.clone()));
++        expected.put(
++            &sound
++                .as_ref()
++                .map(|edited| mod_api::SoundPlayV1::from(edited.clone())),
++        );
++        let mut event = mod_api::PlaySoundEvent {
++            instance: 41,
++            starting: true,
++            original: &original,
++            sound: &mut sound,
++        };
++
++        let reply_sound = mod_api::SoundPlay::ui("example:reply").with_volume(0.3);
++        let mut reply = Writer::new();
++        reply.put(&());
++        reply.put(&777u64);
++        reply.put(&false);
++        reply.put(&Some(mod_api::SoundPlayV1::from(reply_sound.clone())));
++
++        let module = legacy_guest_module("Hooks::play_sound", OLD87_PLAY_SOUND, reply.bytes());
++        module.play_sound(&loop_context, &mut event);
++        assert_eq!(event.instance, 777);
++        assert!(!event.starting);
++        let expected_sound: mod_api::SoundPlay =
++            mod_api::SoundPlayV1::from(reply_sound).into();
++        assert_eq!(sound, Some(expected_sound));
++        assert_legacy_input(&module, expected.bytes());
++        assert_not_refused();
++    });
++}
++
++#[test]
++fn legacy_play_sound_source_sends_the_v1_sound_shape() {
++    crate::test_stack::on_guest_stack(|| {
++        use mod_api::Hooks as _;
++        let loop_context = LegacyLoop;
++        let sound = mod_api::SoundPlay::ui("example:source").with_volume(0.5);
++        let channel: mod_api::ChannelRef = mod_api::__private::built::ChannelRef { id: 99 }.into();
++        let mut event = mod_api::PlaySoundSourceEvent {
++            sound: &sound,
++            channel: &channel,
++        };
++        let mut expected = Writer::new();
++        expected.put(&mod_api::SoundPlayV1::from(sound.clone()));
++        expected.put(&channel);
++        let mut reply = Writer::new();
++        reply.put(&());
++
++        let module = legacy_guest_module(
++            "Hooks::play_sound_source",
++            OLD87_PLAY_SOUND_SOURCE,
++            reply.bytes(),
++        );
++        module.play_sound_source(&loop_context, &mut event);
++        assert_legacy_input(&module, expected.bytes());
++        assert_not_refused();
++    });
++}
++
++#[test]
++fn legacy_play_streaming_source_sends_the_v1_sound_shape() {
++    crate::test_stack::on_guest_stack(|| {
++        use mod_api::Hooks as _;
++        let loop_context = LegacyLoop;
++        let sound = mod_api::SoundPlay::ui("example:stream").looping(20);
++        let channel: mod_api::ChannelRef = mod_api::__private::built::ChannelRef { id: 101 }.into();
++        let mut event = mod_api::PlayStreamingSourceEvent {
++            sound: &sound,
++            channel: &channel,
++        };
++        let mut expected = Writer::new();
++        expected.put(&mod_api::SoundPlayV1::from(sound.clone()));
++        expected.put(&channel);
++        let mut reply = Writer::new();
++        reply.put(&());
++
++        let module = legacy_guest_module(
++            "Hooks::play_streaming_source",
++            OLD87_PLAY_STREAMING_SOURCE,
++            reply.bytes(),
++        );
++        module.play_streaming_source(&loop_context, &mut event);
++        assert_legacy_input(&module, expected.bytes());
++        assert_not_refused();
++    });
++}
++
++/// 2da1c007 gave `NamedSlotGroup` a wire shape carrying optional `slots`. The old guest gets
++/// the plain name string, and the old reply lifts back (named groups arrive with `slots: None`).
++#[test]
++fn legacy_item_attribute_modifier_uses_the_v1_modifier_chain() {
++    crate::test_stack::on_guest_stack(|| {
++        use mod_api::Hooks as _;
++        let attribute = mod_api::Identifier::parse("minecraft:luck").unwrap();
++        let group = mod_api::NamedSlotGroup::new(
++            "curios:ring",
++            Some([mod_api::EquipmentSlot::MainHand].into_iter().collect()),
++        )
++        .unwrap();
++        let modifier = mod_api::AttributeModifier::new(
++            mod_api::Identifier::parse("example:charm").unwrap(),
++            1.5,
++            mod_api::AttributeOperation::AddValue,
++        );
++        let item = mod_api::__private::parts_installation::item_key(0);
++        let stack = mod_api::ItemStack::new(item, 3).unwrap();
++        let mut modifiers = mod_api::ItemAttributeModifiers::default();
++        assert!(modifiers.add_named(attribute.clone(), modifier.clone(), group));
++        assert!(modifiers.add(
++            attribute.clone(),
++            mod_api::AttributeModifier::new(
++                mod_api::Identifier::parse("example:plain").unwrap(),
++                2.0,
++                mod_api::AttributeOperation::AddMultipliedBase,
++            ),
++            mod_api::EquipmentSlotGroup::Hand,
++        ));
++        let before = modifiers.clone();
++
++        // The old NamedSlotGroup wire shape carries only the name: a slotted group cannot cross
++        // it, so the old reply names a group with no slot coverage.
++        let reply_group = mod_api::NamedSlotGroup::new("curios:reply", None).unwrap();
++        let reply_modifier = mod_api::AttributeModifier::new(
++            mod_api::Identifier::parse("example:reply").unwrap(),
++            0.5,
++            mod_api::AttributeOperation::AddValue,
++        );
++        let mut reply_modifiers = mod_api::ItemAttributeModifiers::default();
++        assert!(reply_modifiers.add_named(attribute, reply_modifier, reply_group));
++
++        let mut expected = Writer::new();
++        expected.put(&stack);
++        expected.put(&mod_api::ItemAttributeModifiersV1::from(&before));
++        let mut reply = Writer::new();
++        reply.put(&());
++        reply.put(&mod_api::ItemAttributeModifiersV1::from(&reply_modifiers));
++
++        let module = legacy_guest_module(
++            "Hooks::item_attribute_modifier",
++            OLD87_ITEM_ATTRIBUTE_MODIFIER,
++            reply.bytes(),
++        );
++        let mut event = mod_api::ItemAttributeModifierEvent {
++            stack: &stack,
++            modifiers: &mut modifiers,
++        };
++        module.item_attribute_modifier(&mut event);
++        assert_eq!(modifiers, reply_modifiers);
++        // The old reply's named group has no slots; it lifts to the all-slots default.
++        assert!(modifiers
++            .iter()
++            .any(|entry| entry.named_slot.as_ref().is_some_and(|slot| slot.name == "curios:reply" && slot.slots.is_none())));
++        assert_legacy_input(&module, expected.bytes());
++        assert_not_refused();
++    });
++}
++
++struct LegacyValidation;
++impl mod_api::TicketValidation for LegacyValidation {
++    fn block_tickets(&self) -> Vec<([i32; 3], mod_api::TicketSet)> {
++        Vec::new()
++    }
++    fn entity_tickets(&self) -> Vec<(u128, mod_api::TicketSet)> {
++        Vec::new()
++    }
++    fn remove_block_tickets(&mut self, _: [i32; 3]) -> usize {
++        0
++    }
++    fn remove_entity_tickets(&mut self, _: u128) -> usize {
++        0
++    }
++    fn remove_block_ticket(&mut self, _: [i32; 3], _: [i32; 2], _: bool) -> bool {
++        false
++    }
++    fn remove_entity_ticket(&mut self, _: u128, _: [i32; 2], _: bool) -> bool {
++        false
++    }
++}
++
++/// 2da1c007 gave `TicketController` a registered-id string. The old guest sends and receives
++/// only the u32 slot; the host resolves the returned slot back through the controller table.
++#[test]
++fn legacy_validate_tickets_uses_the_u32_slot_for_request_and_reply() {
++    crate::test_stack::on_guest_stack(|| {
++        use mod_api::Hooks as _;
++        let controllers = vec![
++            mod_api::__private::parts_installation::ControllerInfoInput {
++                id: "example:first".into(),
++                mod_id: "legacy",
++                validates: true,
++            },
++            mod_api::__private::parts_installation::ControllerInfoInput {
++                id: "example:second".into(),
++                mod_id: "legacy",
++                validates: false,
++            },
++        ];
++        mod_api::testing::with_controller_tables(controllers, Vec::new(), || {
++            let first = mod_api::TicketController::from_slot(0).unwrap();
++            let second = mod_api::TicketController::from_slot(1).unwrap();
++            let mut server = mod_api::testing::FakeHost::new();
++            let mut validation = LegacyValidation;
++            let mut event = mod_api::ValidateTicketsEvent {
++                dimension: "example:quarry",
++                controller: first,
++                validation: &mut validation,
++            };
++            let mut expected = Writer::new();
++            expected.put("example:quarry");
++            expected.put(&0u32);
++            let mut reply = Writer::new();
++            reply.put(&());
++            reply.put(&1u32);
++
++            let module = legacy_guest_module(
++                "Hooks::validate_tickets",
++                OLD87_VALIDATE_TICKETS,
++                reply.bytes(),
++            );
++            module.validate_tickets(&mut server, &mut event);
++            assert_eq!(event.controller, second);
++            assert_eq!(event.controller.slot(), 1);
++            assert_eq!(event.controller.id(), "example:second");
++            assert_legacy_input(&module, expected.bytes());
++            assert_not_refused();
++        });
++    });
++}
++
++/// `CommandArgumentValue::Long` was inserted in the middle of the enum, so old guests must get
++/// the old value encoding (`CommandInvocationV1`) while the reply (`Flow` + cancelled) is the
++/// same shape as today.
++#[test]
++fn legacy_run_mod_command_uses_the_v1_invocation_and_applies_the_reply() {
++    crate::test_stack::on_guest_stack(|| {
++        use mod_api::Hooks as _;
++        let source = mod_api::CommandSource::Console {
++            permission: mod_api::PermissionLevel::All,
++        };
++        let command = mod_api::CommandInvocation::new(
++            vec!["example".to_owned(), "legacy".to_owned()],
++            vec![mod_api::CommandArgument::new(
++                "level".to_owned(),
++                mod_api::CommandArgumentValue::Long(41),
++            )],
++            mod_api::DimensionKey::OVERWORLD,
++            [1.0, 2.0, 3.0],
++        )
++        .with_rotation([15.0, 30.0]);
++        let mut event = mod_api::RunModCommandEvent {
++            source: &source,
++            command: &command,
++            cancelled: false,
++        };
++        let mut expected = Writer::new();
++        expected.put(&source);
++        expected.put(&mod_api::CommandInvocationV1::from(command.clone()));
++        expected.put(&false);
++        let mut reply = Writer::new();
++        reply.put(&mod_api::Flow::Cancel);
++        reply.put(&true);
++
++        let module =
++            legacy_guest_module("Hooks::run_mod_command", OLD87_RUN_MOD_COMMAND, reply.bytes());
++        let mut server = mod_api::testing::FakeHost::new();
++        let flow = module.run_mod_command(&mut server, &mut event);
++        assert_eq!(flow, mod_api::Flow::Cancel);
++        assert!(event.cancelled);
++        assert_legacy_input(&module, expected.bytes());
++        assert_not_refused();
++    });
++}
++
++/// 2da1c007 added `RenderPipeline::{vertex, defines}`. The old guest gets `RenderPipelineV1`
++/// entries and its old-shaped reply must lift back with those new fields empty.
++#[test]
++fn legacy_register_render_pipelines_uses_v1_entries_for_request_and_reply() {
++    crate::test_stack::on_guest_stack(|| {
++        use mod_api::Hooks as _;
++        use mod_api::__private::game::RegistrationContextNew as _;
++        let context = mod_api::RegistrationContext::new();
++        let id = mod_api::Identifier::parse("example:legacy_glow").unwrap();
++        let fragment = mod_api::Identifier::parse("example:legacy_fragment").unwrap();
++        let vertex = mod_api::Identifier::parse("example:legacy_vertex").unwrap();
++        let pipeline = mod_api::RenderPipeline::new(
++            id,
++            fragment,
++            mod_api::PipelineBlend::Additive,
++            mod_api::WorldDepth::ThroughWalls,
++        )
++        .vertex_shader(vertex)
++        .define("LEGACY_DEFINE");
++        assert!(pipeline.vertex.is_some() && !pipeline.defines.is_empty());
++
++        let reply_id = mod_api::Identifier::parse("example:reply_pipeline").unwrap();
++        let reply_fragment = mod_api::Identifier::parse("example:reply_fragment").unwrap();
++        let reply_pipeline = mod_api::RenderPipeline::new(
++            reply_id,
++            reply_fragment,
++            mod_api::PipelineBlend::Translucent,
++            mod_api::WorldDepth::Tested,
++        );
++        let old_reply = vec![mod_api::RenderPipelineV1::from(&reply_pipeline)];
++
++        let mut pipelines = vec![pipeline.clone()];
++        let mut expected = Writer::new();
++        expected.put(&context);
++        expected.put(&vec![mod_api::RenderPipelineV1::from(&pipeline)]);
++        let mut reply = Writer::new();
++        reply.put(&());
++        reply.put(&old_reply);
++
++        let module = legacy_guest_module(
++            "Hooks::register_render_pipelines",
++            OLD87_REGISTER_RENDER_PIPELINES,
++            reply.bytes(),
++        );
++        let mut event = mod_api::RegisterRenderPipelinesEvent {
++            pipelines: &mut pipelines,
++        };
++        module.register_render_pipelines(&context, &mut event);
++        assert_eq!(
++            pipelines,
++            vec![mod_api::RenderPipeline::from(
++                mod_api::RenderPipelineV1::from(&reply_pipeline)
++            )]
++        );
++        assert!(pipelines[0].vertex.is_none() && pipelines[0].defines.is_empty());
++        assert_legacy_input(&module, expected.bytes());
++        assert_not_refused();
++    });
++}
++
++/// 2da1c007 added `EntityRenderState::item`; old guests get `EntityRenderStateV1` here while
++/// the `FrameModelPoseEdit` reply keeps its current shape and is applied to the event.
++#[test]
++fn legacy_living_model_posed_sends_v1_state_and_applies_the_pose_edit() {
++    crate::test_stack::on_guest_stack(|| {
++        use mod_api::Hooks as _;
++        let loop_context = LegacyLoop;
++        let state = render_state_with_item();
++        let initial = mod_api::PartPose::offset(1.0, 2.0, 3.0);
++        let current = mod_api::PartPose::offset(4.0, 5.0, 6.0);
++        let mut model =
++            mod_api::FrameModelPoseEdit::new(vec![("head".to_owned(), current, initial)]);
++        let model_before = model.clone();
++
++        let mut expected = Writer::new();
++        expected.put(&mod_api::EntityRenderStateV1::from(&state));
++        expected.put("minecraft:head");
++        expected.put(&model_before);
++
++        let reply_pose = mod_api::PartPose::offset(9.0, 8.0, 7.0);
++        let reply_model =
++            mod_api::FrameModelPoseEdit::new(vec![("head".to_owned(), reply_pose, initial)]);
++        let mut reply = Writer::new();
++        reply.put(&());
++        reply.put(&reply_model);
++
++        let module = legacy_guest_module(
++            "Hooks::living_model_posed",
++            OLD87_LIVING_MODEL_POSED,
++            reply.bytes(),
++        );
++        let mut event = mod_api::LivingModelPosedEvent {
++            entity: &state,
++            layer: "minecraft:head",
++            model: &mut model,
++        };
++        module.living_model_posed(&loop_context, &mut event);
++        assert_eq!(model, reply_model);
++        assert_eq!(model.pose_by_name("head"), Some(reply_pose));
++        assert_legacy_input(&module, expected.bytes());
++        assert_not_refused();
++    });
++}
++
++/// 2da1c007 added `EntityRenderState::item`; old guests get `EntityRenderStateV1` and the
++/// reply's `FirstPersonBody` + `riding` must be applied.
++#[test]
++fn legacy_render_first_person_body_sends_v1_state_and_applies_the_body() {
++    crate::test_stack::on_guest_stack(|| {
++        use mod_api::Hooks as _;
++        let host = mod_api::testing::FakeHost::new();
++        let state = render_state_with_item();
++        let mut body = mod_api::FirstPersonBody::default();
++        body.show = true;
++        body.offset = [0.5, 0.25, -0.5];
++        let body_before = body.clone();
++        let mut expected = Writer::new();
++        expected.put(&mod_api::EntityRenderStateV1::from(&state));
++        expected.put(&false);
++        expected.put(&body_before);
++
++        let mut reply_body = mod_api::FirstPersonBody::default();
++        reply_body.show = true;
++        reply_body.offset = [1.0, 2.0, 3.0];
++        let mut reply = Writer::new();
++        reply.put(&());
++        reply.put(&true);
++        reply.put(&reply_body);
++
++        let module = legacy_guest_module(
++            "Hooks::render_first_person_body",
++            OLD87_RENDER_FIRST_PERSON_BODY,
++            reply.bytes(),
++        );
++        let mut event = mod_api::RenderFirstPersonBodyEvent {
++            player: &state,
++            riding: false,
++            body: &mut body,
++        };
++        module.render_first_person_body(&host, &mut event);
++        assert!(event.riding);
++        assert_eq!(body, reply_body);
++        assert!(body.show);
++        assert_legacy_input(&module, expected.bytes());
++        assert_not_refused();
++    });
++}
++
++// ---------------------------------------------------------------------------------------------
++// Hooks implemented by WasmHandler (a part instance created by the guest).
++// ---------------------------------------------------------------------------------------------
++
++/// One registered block with a default state, so that a real `BlockState` value can cross the
++/// boundary (its transport validates the block-key slot).
++fn test_block_state() -> mod_api::BlockState {
++    let _ = mod_api::__private::resolve_block_keys(["minecraft:stone"], |_| {
++        Ok(horizon_mod_runtime::block_definitions::BlockDefinition::new(
++            &[&std::collections::BTreeMap::new()],
++            0,
++        )
++        .unwrap())
++    });
++    let block = mod_api::__private::block_key("minecraft:stone").unwrap();
++    mod_api::BlockStateRecord::new(block, 0).into()
++}
++
++struct LegacyDraw;
++impl mod_api::BlockEntityDrawContext for LegacyDraw {}
++
++/// 2da1c007 added `CanPlaceItemEvent::state` and changed the reply's position from `[i32; 3]`
++/// to `BlockPos` (same three numbers). The old guest must see the four old fields and its old
++/// reply must lift to BlockPos while keeping the current state.
++#[test]
++fn legacy_can_place_item_sends_the_old_event_and_lifts_the_old_reply() {
++    crate::test_stack::on_guest_stack(|| {
++        use mod_api::BlockEntityPart as _;
++        let state = test_block_state();
++        let entity =
++            mod_api::ModBlockEntity::new("example:machine".to_owned(), Default::default());
++        let item = mod_api::__private::parts_installation::item_key(0);
++        let stack = mod_api::ItemStack::new(item, 5).unwrap();
++        let pos = mod_api::BlockPos::new(3, 4, 5);
++        let mut event = mod_api::CanPlaceItemEvent {
++            pos,
++            state,
++            entity: &entity,
++            slot: 2,
++            stack: &stack,
++        };
++        // No `state` field between the position and the entity, unlike the current event.
++        let mut expected = Writer::new();
++        expected.put(&Id(1));
++        expected.put(&pos);
++        expected.put(&entity);
++        expected.put(&2u32);
++        expected.put(&stack);
++
++        let mut reply = Writer::new();
++        reply.put(&Some(true));
++        reply.put(&[11i32, -22, 33]);
++        reply.put(&7u32);
++        let module = legacy_guest_module(
++            "BlockEntityPart::can_place_item",
++            OLD87_BLOCK_ENTITY_CAN_PLACE_ITEM,
++            reply.bytes(),
++        );
++        let handler = WasmHandler::new(&module, Id(1));
++        let answer = handler.can_place_item(&mut event);
++        assert_eq!(answer, Some(true));
++        assert_eq!(event.pos, mod_api::BlockPos::new(11, -22, 33));
++        assert_eq!(event.slot, 7);
++        assert_eq!(event.state, state);
++        assert_eq!(event.stack, &stack);
++        assert_legacy_input(&module, expected.bytes());
++        assert_not_refused();
++    });
++}
++
++fn test_screen_reply(width: f32) -> mod_api::ScreenV1 {
++    mod_api::ScreenV1 {
++        width,
++        height: 190.0,
++        slots: vec![
++            Some(mod_api::ScreenSlot {
++                position: [8.0, 9.0],
++                no_item_icon: Some("example:icon".to_owned()),
++            }),
++            None,
++        ],
++        inventory_y: 84.0,
++        inventory_x: 8.0,
++        own_labels: true,
++        own_background: false,
++        recipe_book: None,
++        recipe_book_toggle: Some([4.0, 5.0]),
++    }
++}
++
++/// 2da1c007 added the armor/off-hand geometry to `Screen`. The old `Option<ScreenV1>` reply
++/// must decode through the layout-mismatch branch (the new fields take their defaults).
++#[test]
++fn legacy_block_entity_screen_lifts_the_old_screen_reply() {
++    crate::test_stack::on_guest_stack(|| {
++        use mod_api::BlockEntityPart as _;
++        let host = mod_api::testing::FakeHost::new();
++        let mut event = mod_api::ScreenEvent {
++            block: "example:machine",
++        };
++        let reply_screen = test_screen_reply(210.0);
++        let mut reply = Writer::new();
++        reply.put(&Some(reply_screen.clone()));
++
++        let module = legacy_guest_module(
++            "BlockEntityPart::screen",
++            OLD87_BLOCK_ENTITY_SCREEN,
++            reply.bytes(),
++        );
++        let handler = WasmHandler::new(&module, Id(1));
++        let mut expected = Writer::new();
++        expected.put(&Id(1));
++        expected.put("example:machine");
++        let answer = handler.screen(&host, &mut event);
++        assert_eq!(answer, Some(mod_api::Screen::from(reply_screen)));
++        assert_legacy_input(&module, expected.bytes());
++        assert_not_refused();
++    });
++}
++
++/// `MenuPart::menu_screen` also returns `Option<Screen>`; old guests return `Option<ScreenV1>`.
++#[test]
++fn legacy_menu_screen_lifts_the_old_screen_reply() {
++    crate::test_stack::on_guest_stack(|| {
++        use mod_api::MenuPart as _;
++        let host = mod_api::testing::FakeHost::new();
++        let mut event = mod_api::MenuScreenEvent {
++            menu: "example:menu",
++        };
++        let reply_screen = test_screen_reply(230.0);
++        let mut reply = Writer::new();
++        reply.put(&Some(reply_screen.clone()));
++
++        let module = legacy_guest_module(
++            "MenuPart::menu_screen",
++            OLD87_MENU_SCREEN,
++            reply.bytes(),
++        );
++        let handler = WasmHandler::new(&module, Id(1));
++        let mut expected = Writer::new();
++        expected.put(&Id(1));
++        expected.put("example:menu");
++        let answer = handler.menu_screen(&host, &mut event);
++        assert_eq!(answer, Some(mod_api::Screen::from(reply_screen)));
++        assert_legacy_input(&module, expected.bytes());
++        assert_not_refused();
++    });
++}
++
++/// 2da1c007 added `EntityRenderState::item`. The old guest gets `EntityRenderStateV1` plus the
++/// optional posed parts in `EntityRenderLayer::submit`, and its `Result` reply is returned.
++#[test]
++fn legacy_entity_render_layer_submit_sends_the_v1_state() {
++    crate::test_stack::on_guest_stack(|| {
++        let state = render_state_with_item();
++        let still = [0.0f32, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0];
++        let parts = mod_api::PosedParts::new(|_| Some((still, true))).unwrap();
++        let mut draw = LegacyDraw;
++        let mut reply = Writer::new();
++        reply.put(&Ok::<(), String>(()));
++        let module = legacy_guest_module(
++            "EntityRenderLayer::submit",
++            OLD87_ENTITY_RENDER_LAYER_SUBMIT,
++            reply.bytes(),
++        );
++        let handler = WasmHandler::new(&module, Id(1));
++        let mut expected = Writer::new();
++        expected.put(&Id(1));
++        expected.put(&mod_api::EntityRenderStateV1::from(&state));
++        expected.put_opt(Some(&parts));
++        let answer =
++            mod_api::EntityRenderLayer::submit(&handler, &state, Some(&parts), &mut draw);
++        assert_eq!(answer, Ok(()));
++        assert_legacy_input(&module, expected.bytes());
++        assert_not_refused();
++    });
++}
++
++/// The same `EntityRenderStateV1` request shape for the plain entity renderer callback.
++#[test]
++fn legacy_entity_renderer_submit_sends_the_v1_state() {
++    crate::test_stack::on_guest_stack(|| {
++        let state = render_state_with_item();
++        let mut draw = LegacyDraw;
++        let mut reply = Writer::new();
++        reply.put(&Ok::<(), String>(()));
++        let module = legacy_guest_module(
++            "EntityRenderer::submit",
++            OLD87_ENTITY_RENDERER_SUBMIT,
++            reply.bytes(),
++        );
++        let handler = WasmHandler::new(&module, Id(1));
++        let mut expected = Writer::new();
++        expected.put(&Id(1));
++        expected.put(&mod_api::EntityRenderStateV1::from(&state));
++        let answer = mod_api::EntityRenderer::submit(&handler, &state, &mut draw);
++        assert_eq!(answer, Ok(()));
++        assert_legacy_input(&module, expected.bytes());
++        assert_not_refused();
++    });
++}
++
++/// The sixteenth changed export: `CommandArgumentType::kind` was allowlist-safe because
++/// 2da1c007 only appended `CommandArgumentKind::Long`. An old guest's reply with an old
++/// variant (here `Integer` with bounds) still decodes unchanged, and it only receives the
++/// handler id.
++#[test]
++fn legacy_command_argument_kind_reply_decodes_an_old_variant() {
++    crate::test_stack::on_guest_stack(|| {
++        let old = mod_api::CommandArgumentKind::Integer {
++            min: Some(-5),
++            max: Some(9),
++        };
++        let mut reply = Writer::new();
++        reply.put(&old);
++        let module = legacy_guest_module(
++            "CommandArgumentType::kind",
++            OLD87_COMMAND_ARGUMENT_KIND,
++            reply.bytes(),
++        );
++        let handler = WasmHandler::new(&module, Id(1));
++        let mut expected = Writer::new();
++        expected.put(&Id(1));
++        let answer = mod_api::CommandArgumentType::kind(&handler);
++        assert_eq!(answer, old);
++        assert_legacy_input(&module, expected.bytes());
++        assert_not_refused();
++    });
++}
 diff --git a/crates/horizon-mod-wasm/src/standard_library.rs b/crates/horizon-mod-wasm/src/standard_library.rs
 new file mode 100644
 index 0000000000000000000000000000000000000000..9b517a9dbed7d57322ee27052487f8db9b97ee75

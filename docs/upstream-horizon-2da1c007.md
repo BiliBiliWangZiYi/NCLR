@@ -99,22 +99,33 @@ target/CARGO_HOME 使用纯 ASCII 路径。
   `Hooks::{item_attribute_modifier,living_model_posed,play_sound,play_sound_source,
   play_streaming_source,register_render_pipelines,render_first_person_body,
   run_mod_command,toast_add,validate_tickets}`、`MenuPart::menu_screen`）已加入
-  `COMPATIBLE_CHANGED_EXPORTS` 白名单，只是让旧 guest 能加载/注册；它们不是 payload
-  适配，旧模组若真正改变/触发这些 hook，参数/返回仍是新布局，可能解码失败或语义错位。
-  经此，旧 87f37a smoke 现已通过
+  `COMPATIBLE_CHANGED_EXPORTS` 白名单，并为其中 15 个生成旧 payload 投影（新 `*V1`
+  wire 类型：`SoundPlayV1`、`ScreenV1`、`CommandInvocationV1`、
+  `ItemAttributeModifiersV1` 链、`EntityRenderStateV1`、`RenderPipelineV1`、
+  `TicketController` 旧 u32 slot、`toast_add` 的 `Mod`→`Other`、`can_place_item` 旧
+  事件/回复）；`CommandArgumentType::kind` 只是追加了枚举变体，allowlist 足够。
+  `crates/horizon-mod-wasm/src/runtime_tests/legacy_exports.rs` 用合成旧 layout
+  的 WAT guest（真实 87f37a export hash）对 16 个 hook 各做一个运行时测试：校验 host
+  写出的请求字节等于旧 wire 形状，并校验旧形状回复被解码、lift 并写回。详见
+  `docs/nclr-runtime-regression-plan.md`。经此，旧 87f37a smoke 现已通过
   `nclr-wasm-verify ios/wasm-std fixtures/compat/87f37a-wasm-smoke.hmod`
   （package linking、API and initialization passed for 1 package），与新建的
-  2da1c007 smoke 同时通过。这个结果只覆盖加载/初始化，不代表 16 个 hook 的运行时
-  调用已兼容。
+  2da1c007 smoke 同时通过；这个 smoke 本身仍只覆盖加载/初始化，hook 的运行时证据
+  来自上面的合成 guest tests。`cargo test -p horizon-mod-wasm --lib`：144 passed、
+  0 failed、7 ignored（其中新增 16 个旧 hook 运行时测试）。
 
 ## 未完成 / 仍依赖其它环境
 
-- **旧 ABI1 模组兼容仍不完整**：旧 87f37a smoke 已能通过加载/初始化验证，但
-  export 侧 16 个 changed hook 只是白名单放行，尚未做旧 payload 编码；旧模组真正
-  实现/触发这些 hook 仍可能不兼容。`EntityRenderState` 的 `item` 字段也还缺运行时
-  渲染 payload 适配。尚无 ABI 差异门禁、payload 投影 schema 化与完整旧模组回归集
-  （目前只有 `fixtures/compat/87f37a-wasm-smoke.hmod` 一个夹具；见
-  `docs/nclr-horizon-update-plan.md` P0/P1）。
+- **旧 ABI1 模组兼容仍不完整**：旧 87f37a smoke 已能通过加载/初始化验证；export
+  侧 16 个 changed hook 已有旧 payload 投影并由合成旧 layout WAT guest 做了运行时
+  回归（`runtime_tests::legacy_exports`，16 项通过）。但仍**没有**用 87f37a SDK 编译
+  并实际触发 listener 的真实旧 `.hmod` 回归；`held-EntityRenderLayer::submit` /
+  `held-EntityRenderer::submit`（`EntityRenderState` 的 `item`）import 侧仍只是
+  白名单放行，旧 render-state payload 适配尚未实现/验证；69ab572 legacy profile 的
+  旧数值 id 映射路径也未覆盖。payload 投影仍是生成器里的文本级代码，未 schema 化；
+  旧夹具仍只有 `fixtures/compat/87f37a-wasm-smoke.hmod` 一个（load/init）。ABI 差异
+  门禁已实现（`scripts/check-abi-diff.py`）；详见
+  `docs/nclr-horizon-update-plan.md`、`docs/nclr-runtime-regression-plan.md`。
 - **iOS/Xcode 构建未验证**：没有 xcrun/iPhoneOS SDK；`horizon-ios` 静态库、
   `ios/build.sh`、`build-launcher.sh`、IPA 与真机启动/触控/Mod 加载/音频回归
   仍需 macOS + Xcode 27。iOS-only 代码（`#[cfg(target_os = "ios")]`）的

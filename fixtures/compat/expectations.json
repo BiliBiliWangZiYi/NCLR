@@ -5,7 +5,7 @@
       "name": "87f37a-wasm-smoke",
       "path": "fixtures/compat/87f37a-wasm-smoke.hmod",
       "expect": "pass",
-      "note": "Old 87f37a smoke loaded by the 2da1c007 engine. Changed exports are allowlisted (COMPATIBLE_CHANGED_EXPORTS); hook runtime payloads are not adapted yet."
+      "note": "Old 87f37a smoke loaded by the 2da1c007 engine. Changed exports are allowlisted (COMPATIBLE_CHANGED_EXPORTS) and have synthetic old-guest runtime tests in horizon-mod-wasm's runtime_tests::legacy_exports; this verifier run itself is load/initialization only."
     }
   ]
 }

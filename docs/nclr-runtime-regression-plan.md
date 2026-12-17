@@ -1,61 +1,89 @@
-# 旧模组运行时回归：下一步设计
+# 旧模组运行时回归：已落地的 harness 与仍未覆盖的部分
 
-16 个 changed export hook 现在都有旧 payload 处理（15 个显式投影 +
-`CommandArgumentType::kind` allowlist-safe）。但 `nclr-wasm-verify` 只做
-linking / API / initialization，不触发 listener；所以目前的证据仍只是**生成检查、
-编译和加载**，还没有旧 guest 实际解码旧 payload 的运行时回归。
+## 状态（2026-12-17）
 
-## 目标
+16 个 2da1c007 changed export hook 的旧 payload 投影现在有**运行时**回归，不再只停留在
+生成检查 / 编译 / 加载：
 
-在 2da1c007 引擎里调用旧 87f37a 构建的 guest listener，验证旧 guest 能正确解码
-投影后的请求 payload，并且 host 能解码旧 guest 的回复（写回字段、`Flow`、`Option<Screen>`、
-`Option<bool>` 等）。
+- 引擎补丁新增 `crates/horizon-mod-wasm/src/runtime_tests/legacy_exports.rs`，挂到
+  `runtime_tests` 下，随 `cargo test -p horizon-mod-wasm --lib` 一起运行。
+- 16 个 changed export 每个一个 `#[test]`：15 个显式旧 payload 投影 +
+  `CommandArgumentType::kind`（旧枚举变体仍可解码的 allowlist-safe 路径）。
+- 本机结果：`cargo test -p horizon-mod-wasm --lib` → **144 passed, 0 failed, 7 ignored**
+  （新增 16 个测试；之前是 128 passed / 7 ignored）。
+  只跑新 harness：`cargo test -p horizon-mod-wasm --lib runtime_tests::legacy_exports`。
 
-## 可复用的现有设施
+这里的“运行时”指生产 `WasmMod` / `WasmHandler` 通过生成 wrapper 真的调用了旧 layout
+guest 的 `horizon_hook`，检查 host 写进 guest memory 的字节是旧 wire 形状、并能解码/应用
+guest 用旧形状写回的回复。**它仍然是合成的 WAT guest，不是旧 SDK 编译的真实 listener
+模组**；旧 87f37a `.hmod` 依旧只跑加载/初始化。
 
-- `crates/horizon-mod-wasm/src/fixture.rs::module(bytes)`：用生产 runtime
-  instantiate 一个合成 shared-memory guest（`runtime-fixture` feature）。
-- `crates/horizon-mod-wasm/src/runtime_tests/calls.rs::member(imports, table, body)`：
-  手写 WAT guest 的样板；`horizon_in`、`horizon_hook`、`CALLS` 表、`horizon_layout`
-  都已有现成写法。
-- `WasmMod::instantiate(..., allow_mismatch)`：传入 `Some(true)` 可以让 layout
-  不等于当前 `mod_api::wire::LAYOUT` 的 guest 通过加载，并令
-  `module.layout_mismatch == true`（即生成 wrapper 走 legacy 投影分支）。
-- 生成的 hook wrapper 用 `self.module.layout_mismatch` / `self.layout_mismatch`
-  决定是否走 V1 编码/解码；`WeakWasmMod.layout_mismatch` 已为 `pub(crate)`。
-- 旧 87f37a 的 `CallClass::Hook` 导出哈希可以从旧
-  `abi-old87-calls.json`（本地临时产物）读取；重构时应对同一个 key 用旧 hash
-  并设置 `export: true`，让 `COMPATIBLE_CHANGED_EXPORTS` 路径被实际触发。
+## Harness 怎么工作
 
-## 建议实现顺序
+- `legacy_guest(key, old_hash, reply)` 手写一个只有 `horizon_layout` / `horizon_in` /
+  `horizon_hook` 导出的小 WAT：
+  - `horizon_layout` 返回 `SYNTHETIC_OLD_LAYOUT = 0x07f37a0000000001`（特意不等于当前
+    `mod_api::wire::LAYOUT`，也不等于 69ab572 legacy profile 的 `7170628247135325645`）。
+    加载走 `WasmMod::instantiate`；guest 没导出 `horizon_mod_abi`，按 ABI 1 处理，layout
+    不匹配但 MOD_ABI 相同所以被接受，`layout_mismatch == true`。
+  - `CALLS` 表里写的是 **87f37a 的真实 export signature hash**（来自本地 ABI diff 产物
+    `abi-old87-calls.json`，已作为常量固化在测试里），并置 `export: true`。
+    `legacy_guest_module` 先断言该 hash 与当前 `call_layouts()` 中同名 hash 不同，因此
+    加载成功确实走了 `COMPATIBLE_CHANGED_EXPORTS` 放行（改为按名字查表，不再只是加载
+    白名单意义上的空泛通过）。
+  - `horizon_in(len)` 把 len 记录到 guest memory 的 `RECORD_AT` 并返回 `INPUT_AT`；
+    host 随后才把请求字节写进 `INPUT_AT`。`horizon_hook` 对非 `CALLS` 的 export id
+    在 `REPLY_AT` 写出旧形状回复并返回 `(ptr << 32) | len`。
+- 测试在调用后用生产 runtime 的 group store 读回 guest memory 里 `INPUT_AT..+len`，
+  与用 `*V1` 类型（即旧 SDK 会读写的形状）编码出的 expected 字节**逐字节比较**；再断言
+  host 把旧形状回复 lift 回了当前类型（`Option<SoundPlay>`、`Option<Screen>`、
+  `ItemAttributeModifiers`、`BlockPos`/slot、`TicketController`、pose edit、
+  `FirstPersonBody`、`Flow`、`Result` 等）并写回 event。
+- 需要注意的坑：`horizon_in` 只是分配缓冲区的请求，**在它被调用时 host 还没写入请求
+  字节**。最初的 toast_add 草稿在 `horizon_in` 里断言长度/首字节，永远 trap
+  （`unreachable`），表现成“回复没有应用”。请求字节只能在 `horizon_in` 返回后、在
+  `horizon_hook` 里或调用结束后检查。
 
-1. **先做最小可跑 harness**：一个 `#[test]`（cfg `runtime-fixture`）用 WAT
-   guest 模拟旧 layout：
-   - 自定义 `horizon_layout` 为与当前 `LAYOUT` 不同的值；
-   - `CALLS` 表中 `Hooks::play_sound` 用旧 hash（`export: true`）；
-   - 实现一个最小 hook 响应：读取 `horizon_in` 给到的 payload，检查旧
-     `SoundPlay` 形状（9 字段，无 `effects`）的字节长度/前几个字段，返回旧
-     `Option<SoundPlay>` 形状的回复。
-   - 用 `module.layout_mismatch == true` 断言走了投影分支；再克隆一个当前 layout
-     版本断言新路径不受影响。
-2. 同一个 harness 扩展 data-driven 用例：
-   - `Hooks::item_attribute_modifier`（旧 NamedSlotGroup 是 String wire）；
-   - `BlockEntityPart::can_place_item`（旧事件 4 字段无 state；回复旧
-     `answer + [i32;3] pos + slot`），这是最需要用运行时确认的推理布局；
-   - `EntityRenderLayer::submit`（旧 `EntityRenderState` 7 字段）；
-   - `Hooks::validate_tickets`（旧 u32 slot）。
-3. 更真实的回归（推荐最终保留）：用旧 87f37a 的 `horizon-mod-api` 编译一个
-   tiny listener mod（订阅 `play_sound` / `item_attribute_modifier` /
-   `can_place_item`），保存为 `fixtures/compat/*.hmod`，在
-   `scripts/check-mod-compat.py` 的 expectations 增加一个 `runtime` 类别，
-   由新的测试 binary 加载并真正 fire 这些 hook。
+## 16 个 changed export 的运行时覆盖
 
-## 注意
+| export | 旧请求 / 旧回复验证点 |
+| --- | --- |
+| `Hooks::toast_add` | 新 `ToastKind::Mod` → 旧 `Other`；旧顺序 `Flow, ToastKind, bool, Text, Option<Text>` 的回复写回 kind/cancelled/title/description |
+| `Hooks::play_sound` | 请求为 `SoundPlayV1` 的 `original` 与 `Option<SoundPlayV1>` 的 `sound`（`effects` 不下发）；回复 `Option<SoundPlayV1>` lift 回 `Option<SoundPlay>`，同时写回 instance/starting |
+| `Hooks::play_sound_source` | `SoundPlayV1` + `ChannelRef` 请求；`()` 回复 |
+| `Hooks::play_streaming_source` | 同上 |
+| `Hooks::item_attribute_modifier` | 请求 `ItemStack` + `ItemAttributeModifiersV1`（旧 `NamedSlotGroup` 是 String，带 slots 的 group 被丢成仅名字）；回复 `ItemAttributeModifiersV1` lift 回当前类型，named group 变 `slots: None` |
+| `Hooks::validate_tickets` | 请求的 controller 只发 u32 slot；旧回复的 u32 slot 经 controller 表解析回新 `TicketController` |
+| `Hooks::run_mod_command` | 请求 `CommandSource` + `CommandInvocationV1`（`Long` → `Number` 的旧值形状）+ cancelled；回复 `Flow` + cancelled 写回 |
+| `Hooks::register_render_pipelines` | 请求 `Vec<RenderPipelineV1>`（`vertex`/`defines` 不下发）；旧回复 lift 回当前 `RenderPipeline`（新字段空） |
+| `Hooks::living_model_posed` | 请求 `EntityRenderStateV1`（丢 `item`）+ layer + `FrameModelPoseEdit`；回复的 pose edit 写回 |
+| `Hooks::render_first_person_body` | 请求 `EntityRenderStateV1` + riding + `FirstPersonBody`；回复的 riding/body 写回 |
+| `BlockEntityPart::screen` | 请求只有 `block`；回复 `Option<ScreenV1>` lift 回 `Option<Screen>` |
+| `MenuPart::menu_screen` | 请求只有 `menu`；回复 `Option<ScreenV1>` lift 回 `Option<Screen>` |
+| `BlockEntityPart::can_place_item` | 旧请求四字段（pos, entity, slot, stack，无 state）；旧回复 `Option<bool>` + `[i32;3]` pos + u32 slot lift 回 `BlockPos`/slot 并保留当前 state |
+| `EntityRenderLayer::submit` | 请求 `EntityRenderStateV1` + `Option<PosedParts>`；`Result` 回复返回 `Ok(())`；handler id 前缀按当前 wire |
+| `EntityRenderer::submit` | 请求 `EntityRenderStateV1`；`Result` 回复返回 `Ok(())` |
+| `CommandArgumentType::kind` | allowlist-safe 路径：旧 guest 只收 handler id，用旧变体（带 bounds 的 `Integer`）回复仍能解码 |
 
-- 旧 87f37a 的 `mod_api::wire::LAYOUT` 值不能从 surface/calls 的 128-bit hash
-  直接得到；WAT harness 可以直接选一个与当前不同的 u64，只要
-  `allow_mismatch = Some(true)` 且 `layout_mismatch` 为 true。
-- 这些测试需要在 `horizon-mod-wasm` 的 test/dev profile 下编译；生产构建不应
-  包含 runtime-fixture 测试代码。
-- `can_place_item` 的旧回复布局目前依据旧 `CanPlaceItemEvent` 字段顺序（pos,
-  entity, slot, stack）推理；运行时测试通过之前，不应把它标为已通过回归。
+## 仍未覆盖 / 不能据此宣称
+
+- **真实旧 SDK listener 模组**：没有用 87f37a（或更旧）`horizon-mod-api` 编译并触发 listener
+  的 `.hmod`；`fixtures/compat/87f37a-wasm-smoke.hmod` 仍只是 load/init 夹具。
+- **import 侧 held 回调**：`held-EntityRenderLayer::submit` / `held-EntityRenderer::submit`
+  在 2da1c007 的 `EntityRenderState::item` 变化下仍只是白名单放行，没有旧 render-state
+  入参适配，也没有运行时验证（旧模组实际调用自定义 renderer/layer 回调仍不兼容）。
+- **69ab572 legacy profile 路径**：`legacy_abi1::legacy(layout)`（layout
+  `7170628247135325645`，旧数值 import/export id 映射）没有覆盖；合成 guest 用的是
+  不匹配 layout 的 `layout_mismatch` 分支。87f37a 的真实 layout 指纹也没有从旧产物里
+  恢复，合成值只满足“不等于当前值”。
+- **其它 2da1c007 的 import 侧 V1 适配**没有纳入这次 harness（只覆盖 changed export）。
+- **iOS / 真机**没有跑；本次只在 Windows 宿主 Rust 1.99.1 gnu 工具链上验证。
+- 没有把新测试接入 GitHub Actions 的独立步骤；现有 CI 的 `horizon-mod-wasm` 构建与旧
+  夹具 load runner 不变，lib tests 仍是本地/常规验证命令。
+
+## 原始设计（保留作背景）
+
+设计目标是在 2da1c007 引擎里调用旧 87f37a 构建的 guest listener，验证旧 guest 能正确
+解码投影后的请求 payload，并且 host 能解码旧 guest 的回复（写回字段、`Flow`、
+`Option<Screen>`、`Option<bool>` 等）。当时建议先做合成 WAT guest，再升级到真实旧 SDK
+模组；现在第一步（WAT guest）已完成并接入 lib tests，第二步仍待做。

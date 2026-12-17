@@ -40,35 +40,44 @@
 - 已验证：2da1c007 归档 + `prepare-horizon.sh` 重放成功；`check-media-abi.py`
   通过；`cargo check` 通过 `horizon-mod-api-gen` / `horizon-mod-api` /
   `horizon-client --lib` / `horizon-client --tests`；`cargo test -p horizon-mod-wasm
-  --lib` 128 passed / 0 failed / 7 ignored；`nclrf-engine-api` 17 项通过。
+  --lib` 144 passed / 0 failed / 7 ignored（其中 16 个是新增的旧 hook 运行时测试）；
+  `nclrf-engine-api` 17 项通过。
 - 已用 Rust 1.99.1 + `wasm32-unknown-unknown` rust-std/rust-src 重新生成 std：
   结果与现有 `ios/wasm-std/horizon-wasm-std-1.99.1.wasm` **字节一致**
   （sha256 `c1d04e08…`），std 与 `check-media-abi.py` 的 std 哈希无需改动。
   用 2da1c007 引擎构建的 `cargo-horizon-mod` 重新生成
   `fixtures/wasm-smoke/wasm_smoke.hmod`（`horizon-mod.toml` 的 sha512 更新为
   `cc60cecd…`），`nclr-wasm-verify ios/wasm-std <新 smoke>` 通过。
-- **当前最大缺口**：旧 ABI1 模组的兼容适配。
+- **旧 ABI1 模组兼容的现状**：
   - import 侧已覆盖：枚举追加（shape/clip、OpenMenuError、DataKind 等白名单）、
     `LevelDimensionTypeV1`、`TicketController` 旧 u32 入参/返回、以及 7 个追加字段结构
     （`ModContainer`/`ModEnergyBuffer`/`ModFluidTanks`/`SoundPlay`/
     `ClientFishingHook`/`DimensionSettings`/`Screen`）的 `*V1` 解码/返回适配；
     `CommandArgumentValue` 插入 `Long` 的 `CommandInvocationV1` 也已加入。
     `NCLR_DEBUG_CALL_MISMATCHES=1` 现在同时列出 import/export mismatch。
-  - export 侧 16 个旧 hook 回调 mismatch（`BlockEntityPart::{can_place_item,screen}`、
-    `CommandArgumentType::kind`、`EntityRenderLayer::submit`、`EntityRenderer::submit`、
-    `Hooks::{item_attribute_modifier,living_model_posed,play_sound,play_sound_source,
-    play_streaming_source,register_render_pipelines,render_first_person_body,
-    run_mod_command,toast_add,validate_tickets}`、`MenuPart::menu_screen`）已加入
-    `COMPATIBLE_CHANGED_EXPORTS` 白名单。旧 87f37a smoke 于是通过
+  - export 侧 16 个 changed hook 已全部有兼容处理：15 个显式旧 payload 投影
+    （sound×3 用 `SoundPlayV1`；screen×2 回复用 `ScreenV1`；`run_mod_command` 用
+    `CommandInvocationV1`；`validate_tickets` controller 用旧 u32 slot；
+    `EntityRenderStateV1` 供 4 个渲染 hook；`register_render_pipelines` 用
+    `RenderPipelineV1`；`toast_add` 把 `ToastKind::Mod` 降为 `Other`；
+    `item_attribute_modifier` 用 `ItemAttributeModifiersV1`/
+    `ItemAttributeModifierV1`/`NamedSlotGroupV1` 链；`can_place_item` 用旧事件和旧
+    回复）以及 `CommandArgumentType::kind`（只追加了 `CommandArgumentKind` 变体）。
+  - 这些路径现在有**合成旧 layout WAT guest 的运行时回归**：每个 changed export
+    一个测试，guest 用真实 87f37a export hash、旧布局指纹，host 写出的字节与 `*V1`
+    旧 wire 形状逐字节比对，旧形状回复再验证 lift/写回。见
+    [nclr-runtime-regression-plan.md](nclr-runtime-regression-plan.md)；命令为
+    `cargo test -p horizon-mod-wasm --lib runtime_tests::legacy_exports`。
+  - 旧 87f37a smoke 仍通过
     `nclr-wasm-verify ios/wasm-std fixtures/compat/87f37a-wasm-smoke.hmod`
-    （linking、API、initialization）——这覆盖的是 load/注册，不是 hook 运行时 payload。
-  - 仍未完成：上述 16 个 changed hook 中余下 13 个的旧 payload 编码（16 个 changed export hook 现已全部有处理（15 个投影 + `CommandArgumentType::kind` 的 allowlist-safe；含 `Hooks::item_attribute_modifier` 的 `ItemAttributeModifiersV1`/`ItemAttributeModifierV1`/`NamedSlotGroupV1` 链、`BlockEntityPart::can_place_item` 的旧事件 shim）：sound×3（`SoundPlayV1`）、screen×2（`ScreenV1` 返回）、`run_mod_command`（`CommandInvocationV1`）、`validate_tickets`（TicketController 旧 u32 slot）、`EntityRenderStateV1`×4 个渲染 hook、`register_render_pipelines`（`RenderPipelineV1`）、`toast_add`（`ToastKind::Mod`→`Other`）；`CommandArgumentType::kind` 仅追加 `CommandArgumentKind` 变体，allowlist 足够。但真实运行时回归仍未做（目前只验证加载/初始化与编译）。均尚无真实运行时回归）；`held-EntityRenderLayer/
-    Renderer::submit` 的 import 侧只是白名单，`EntityRenderState` 新增 `item` 的运行时
-    渲染载荷适配尚未实现/验证。若干 `*V1` 路径目前只验证了加载与编译，尚无真实运行时
-    调用回归。
-  - 旧夹具在 `fixtures/compat/87f37a-wasm-smoke.hmod`；还没有 ABI 差异门禁和完整
-    旧模组回归集。iOS/Xcode 构建与真机验证也还没做。在这些完成前，旧模组还不能算
-    通过完整回归。
+    （linking、API、initialization），但它本身仍是 load/注册夹具，没有触发 hook。
+  - 仍未被运行时验证：用旧 87f37a SDK 编译并实际触发 listener 的真实 `.hmod`；
+    import 侧的 `held-EntityRenderLayer::submit` / `held-EntityRenderer::submit`
+    （`EntityRenderState` 新增 `item`）仍只是白名单放行，没有旧渲染载荷适配/验证；
+    69ab572 legacy profile（`legacy_abi1::legacy(layout)` 的旧数值 id 映射）路径未覆盖；
+    其它 import 侧 `*V1` 适配没有纳入这次 harness。没有真实旧模组回归集前，旧模组
+    还不能算通过完整回归。
+  - 旧夹具在 `fixtures/compat/87f37a-wasm-smoke.hmod`；iOS/Xcode 构建与真机验证仍没做。
 
 ## 2. 总体架构：冻接口 + 适配层 + 自动化
 
@@ -153,7 +162,8 @@ changed call 被拒；iOS 宿主与模拟器/真机启动通过。
    同一 JSON 的 `projected_ids` 仍是下一批上游变化使用的门禁声明（当前空）。
 4. **旧模组夹具运行器（已实现）**：`scripts/check-mod-compat.py` +
    `fixtures/compat/expectations.json` 对夹具逐个用引擎验证器加载并比对预期；
-   当前旧 87f37a smoke 预期为 pass（仅加载/初始化，hook 运行时未覆盖）。运行方式
+   当前旧 87f37a smoke 预期为 pass（该 runner 仍只做加载/初始化；hook 的旧 payload
+   运行时回归由 `runtime_tests::legacy_exports` 的 lib tests 覆盖）。运行方式
    见 `fixtures/compat/README.md`。
 
 验收：对一个假想上游改动（改一个 call 签名/删一个字段），门禁能自动失败并给出
