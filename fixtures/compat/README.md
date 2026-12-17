@@ -28,6 +28,14 @@ python3 scripts/check-mod-compat.py \
 initialization; that is a load test only. Hook payload compatibility needs a
 separate runtime harness.
 
+## Legacy hook payload projections
+
+Partial progress: `Hooks::play_sound`, `play_sound_source` and `play_streaming_source`
+now use a `SoundPlayV1` payload projection for older-layout guests (play_sound also
+lifts the old `Option<SoundPlay>` reply). The remaining 13 changed export hooks
+below are still allowlisted only and need legacy payload projections; real runtime
+regression for old listeners has not been built yet.
+
 ## Changed export hooks (allowlisted, not payload-adapted)
 
 These 16 exported callbacks have old hashes and are accepted via

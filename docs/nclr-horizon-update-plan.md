@@ -62,7 +62,7 @@
     `COMPATIBLE_CHANGED_EXPORTS` 白名单。旧 87f37a smoke 于是通过
     `nclr-wasm-verify ios/wasm-std fixtures/compat/87f37a-wasm-smoke.hmod`
     （linking、API、initialization）——这覆盖的是 load/注册，不是 hook 运行时 payload。
-  - 仍未完成：上述 16 个 changed hook 的旧 payload 编码；`held-EntityRenderLayer/
+  - 仍未完成：上述 16 个 changed hook 中余下 13 个的旧 payload 编码（`Hooks::play_sound`、`play_sound_source`、`play_streaming_source` 已按 `SoundPlayV1` 做参数/返回投影，但尚无真实运行时回归）；`held-EntityRenderLayer/
     Renderer::submit` 的 import 侧只是白名单，`EntityRenderState` 新增 `item` 的运行时
     渲染载荷适配尚未实现/验证。若干 `*V1` 路径目前只验证了加载与编译，尚无真实运行时
     调用回归。
