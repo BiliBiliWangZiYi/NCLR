@@ -143,11 +143,14 @@ changed call 被拒；iOS 宿主与模拟器/真机启动通过。
    的 `projected_ids`。additive 自动允许；未声明时退出 1 并列名。
    （声明文件当前均为空列表，因为基线=当前引擎；已用假改 call signature 验证
    失败→声明→通过。详见 `docs/nclr-p1-tooling.md`。）
-3. **冻结列表/投影数据化（部分实现）**：`FROZEN_IMPORTS` 已由
+3. **冻结列表/投影数据化（已实现）**：`FROZEN_IMPORTS` 由
    `scripts/gen-frozen-imports.py` 从引擎 `abi/nclr-wire-contract.json` 校验/
    重写（当前 1472 条等于 contract 2071 条的前缀，`--write` 保留冻结数量）。
-   `legacy_abi1_payloads` 的按次数文本替换改成 schema 投影表**尚未完成**；
-   `nclr-payload-projections.json` 只先定义了门禁声明格式（空列表）。
+   `legacy_abi1_payloads` 也改为从引擎 `abi/nclr-payload-projections.json` 的
+   `legacy_abi1_fields`（字段+出现次数）与 `legacy_abi1_callbacks`（函数/旧文本/新文本）
+   表编译期读取生成（仍是文本级投影，但数据已集中声明、计数不符会 fail）；生成
+   host 文本与改前逐字节一致（sha256 `f009a66b…`），新旧 smoke 均通过。
+   同一 JSON 的 `projected_ids` 仍是下一批上游变化使用的门禁声明（当前空）。
 4. **旧模组夹具运行器（已实现）**：`scripts/check-mod-compat.py` +
    `fixtures/compat/expectations.json` 对夹具逐个用引擎验证器加载并比对预期；
    当前旧 87f37a smoke 预期为 pass（仅加载/初始化，hook 运行时未覆盖）。运行方式

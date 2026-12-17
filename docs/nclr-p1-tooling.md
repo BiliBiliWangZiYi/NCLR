@@ -66,7 +66,22 @@ python3 scripts/gen-frozen-imports.py --engine-root /path/to/prepared-engine --w
 
 当前输出：`FROZEN_IMPORTS OK: 1472 frozen imports match contract prefix (of 2071 total imports)`。
 `--write` 会保留现有 N（不改变冻结数量），只按 contract 重写条目，防止手工漂移。
-`legacy_abi1_payloads` 的按次数文本替换尚未改成 payload schema 投影表（见第 4 节）。
+`legacy_abi1_payloads` 的字段/回调投影已从同一份 `abi/nclr-payload-projections.json` 的 `legacy_abi1_fields` / `legacy_abi1_callbacks` 编译期读取（见第 3.1 节）。
+
+## 3.1 legacy ABI1 payload 投影表
+
+引擎 `abi/nclr-payload-projections.json`（与 NCLR-work 的 `abi/nclr-payload-projections.json`
+同一份数据、由 patch 带入 prepared engine）现在同时是：
+
+- 门禁声明：`projected_ids`（被 `check-abi-diff.py` 读取）；
+- `legacy_abi1_payloads` 的数据源：`legacy_abi1_fields`（field 文本与预期出现次数）
+  和 `legacy_abi1_callbacks`（函数名、旧 r.take 文本、新文本）。
+
+生成器 `crates/horizon-mod-api-gen/src/wire/host.rs` 用 `include_str!` 在编译期嵌入它；
+字段出现次数不符或回调匹配数不是 1 会返回错误，不再靠手改 Rust 字符串。当前字段：
+`p1.screen.menu_window` 29、`p1.current.menu_window` 1、`p1.new.menu_window` 1、
+`p1.can_always_eat` 1；回调 `can_eat`。改完数据后需重跑生成/契约哈希（contract 的
+generated host sha256 应仍为 `f009a66b…`，已实测）。
 
 ## 3. 旧模组夹具运行器：`scripts/check-mod-compat.py`
 
@@ -93,9 +108,9 @@ python3 scripts/check-mod-compat.py \
 
 ## 5. 仍未完成的 P1 部分
 
-- `legacy_abi1_payloads` 的文本替换表还没有改成按 hook/字段的投影表；
-  `nclr-payload-projections.json` 已经定义门禁声明格式并空列表就位，但实际
-  payload 适配代码仍需要逐个 hook 完成。
+- `legacy_abi1_payloads` 的投影已是数据驱动的文本替换表，但仍不是 `Wire` schema
+  级 codec；旧模组 16 个 changed export hook 的真实运行时 payload 投影还未实现
+  （当前只放行加载）。
 - 这些脚本尚未接进 GitHub Actions workflow；目前是本地/更新 SOP 的必跑脚本。
 - `horizon-stage surface-diff` 的判断是上游的 API 兼容规则；NCLR 自己的旧 guest
   layout 适配器（`COMPATIBLE_CHANGED_CALLS` 等）不在 diff 工具的语义里，需与

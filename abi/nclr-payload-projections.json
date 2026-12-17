@@ -1,5 +1,31 @@
 {
   "schema": 1,
-  "comment": "Declarations read by scripts/check-abi-diff.py. A future upstream diff that changes or removes a non-call surface item (hook event payload fields, types, members) requires listing its surface id here together with the legacy payload projection that preserves the old layout. Empty now because the baseline equals the current engine surface. The 16 old exported hooks allowlisted in COMPATIBLE_CHANGED_EXPORTS for 87f37a loading are NOT payload projections and are intentionally not listed here.",
-  "projected_ids": []
+  "comment": "P1 declarations + legacy ABI1 payload projection table. projected_ids is read by scripts/check-abi-diff.py (future upstream changes requiring a legacy payload projection); legacy_abi1_fields and legacy_abi1_callbacks are the single source of truth read at compile time by horizon-mod-api-gen's legacy_abi1_payloads (previous hardcoded text replacements).",
+  "projected_ids": [],
+  "legacy_abi1_fields": [
+    {
+      "field": "p1.screen.menu_window",
+      "count": 29,
+      "note": "ScreenView; upstream 2da1c007 adds two payload writes (27 -> 29); old guests must not receive menu_window"
+    },
+    {
+      "field": "p1.current.menu_window",
+      "count": 1
+    },
+    {
+      "field": "p1.new.menu_window",
+      "count": 1
+    },
+    {
+      "field": "p1.can_always_eat",
+      "count": 1
+    }
+  ],
+  "legacy_abi1_callbacks": [
+    {
+      "function": "can_eat",
+      "old": "let b_p1_2: bool = r.take()?;",
+      "new": "let b_p1_2: bool = if self.legacy_wire() { p1.can_always_eat } else { r.take()? };"
+    }
+  ]
 }
