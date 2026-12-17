@@ -212,3 +212,48 @@ ops 表中：
 `field_adapters` 只有 can_place_item 声明）。**P2.3 changed-call adapter registry
 仍待做**（`nclr-call-adapters.json` 目前仍只是 gate 声明，实际 import/call 适配还在
 生成器/calls.rs 手写）。
+
+## P2.3 第一切片（已提交）：changed-call adapter registry 数据化
+
+`abi/nclr-call-adapters.json` 现在不再只是 gate 声明：它同时是生成器/`calls.rs`
+读取的真实 legacy ABI1 changed-call 注册表（scratch 的 `abi/` 也保留同一份并由
+`wire_contract.source_sha256` 锁定）。
+
+新增 `legacy_abi1_call_adapters`：
+
+- `compatible_changed_imports`（26 条）：旧 `COMPATIBLE_CHANGED_CALLS` 的实际内容；
+  被 `horizon-mod-wasm/src/calls.rs:check()` 用来允许旧 changed import 过 `CALLS`
+  校验；已删除 Rust 里的硬编码数组。
+- `compatible_changed_exports`（16 条）：旧 `COMPATIBLE_CHANGED_EXPORTS`；被同一
+  `check()` 用来允许旧 changed export；同样由 LazyLock 从 JSON 读取。
+- `legacy_abi1_param_codecs`（7 条：`ModContainer`/`ModEnergyBuffer`/`ModFluidTanks`/
+  `SoundPlay`/`DimensionSettings`/`Screen`/`EntityRenderState` → 对应 `*V1`）：
+  生成器 `host.rs` 的 import serve 参数投影改用 `call_adapters.param_codec(...)`，
+  不再有手写 match 表。
+- `legacy_abi1_reply_codecs`（7 条）：`option_map`（level_dimension_type、
+  CapabilityProviders block_container/energy/fluids、client_fishing_hook、
+  client_command_invocation）与 `ticket_slot`（register_ticket_controller）；生成器
+  reply 输出按 `call_adapters.reply(owner,name).kind` 生成相同代码，删除了 7 个手写
+  `else if m.owner == …` 分支。
+
+不变性/验证：
+
+- 生成 host 输出与 P2.2 收尾**字节完全相同** sha256
+  `c22e3f3cc465c9ed09b6639f890801e0be61d19f0452b94a5d63474f36917966`；
+  `generated_host_sha256` 不变。`wire_contract.source_sha256` 新增
+  `crates/horizon-mod-wasm/src/calls.rs` 与 `abi/nclr-call-adapters.json` 的哈希
+  （并更新 host.rs 哈希）。
+- 旧 changed import/export 的 allowlist 内容与旧 Rust 常量逐项相同（已断言，只发现
+  reference 列表里有一个过时的 `BackendMut::open_menu_type`，实际未使用；现在由实际
+  注册表为准）。
+- `cargo test -p horizon-mod-wasm --lib`：**155 passed, 0 failed, 7 ignored**；
+  `legacy_exports` 27 passed（真实 87f37a listener、69ab Keystrokes、held 均保留）。
+- 本机 `check-abi-diff.py --stage fast/horizon-stage --engine-root .local/merge-2da`
+  → `ABI changes: 16 total, 16 additive; undeclared breaking: 0; ABI gate OK`。
+- `check-media-abi.py` / 新重建 verifier 的 check-mod-compat + Keystrokes verifier
+  在 P2.2 收尾已通过；本切片不改生成 host，verifier 行为不变。
+
+剩余（P2.3 下一步）：`adapted_calls` 仍是为未来上游 changed call 准备的 gate 声明；
+真正新的 changed call 仍需往本 registry 添加一条 `param_codec`/`reply_codec`（及若
+需要的 `LegacyCodec`/字段级 kind），目前是数据 + 手写 codec 模板，不是完全自动生成
+typed adapter。可以把参数字段自动 schema 化作为后续增强。

@@ -29,5 +29,127 @@
     "Registrar::menu_recipe_book",
     "held-EntityRenderLayer::submit",
     "held-EntityRenderer::submit"
-  ]
+  ],
+  "legacy_abi1_call_adapters": {
+    "comment": "Actual data-driven legacy ABI1 (87f37a->2da1c007) call adapter registry. compatible_changed_imports are the old imported call keys whose arguments/replies are adapted by the generated host (param codecs and reply codecs below are the projection rules); compatible_changed_exports are the old exported hook keys whose payloads are projected by the legacy hook adapter registries. These lists used to be hardcoded COMPATIBLE_CHANGED_CALLS / COMPATIBLE_CHANGED_EXPORTS in horizon-mod-wasm/src/calls.rs; the generator and calls.rs now read this file.",
+    "compatible_changed_imports": [
+      "Backend::level_block_shape",
+      "Backend::level_clip",
+      "Backend::level_clip_typed",
+      "Backend::level_dimension_type",
+      "Backend::level_mod_forced_chunks",
+      "BackendMut::chunk_set_mod_forced",
+      "BackendMut::chunk_set_transient_forced",
+      "BackendMut::level_request_chunk",
+      "BackendMut::player_open_mod_menu",
+      "ServerHost::open_menu_type",
+      "ServerHost::data_fix",
+      "Registrar::register_ticket_controller",
+      "CapabilityProviders::block_container",
+      "CapabilityProviders::block_energy",
+      "CapabilityProviders::block_fluids",
+      "ClientHost::play_local_pcm",
+      "ClientHost::play_local_sound",
+      "ClientSession::client_fishing_hook",
+      "Registrar::add_dimension",
+      "Registrar::block_container",
+      "Registrar::block_energy",
+      "Registrar::block_fluids",
+      "Registrar::menu_recipe_book",
+      "ClientSession::client_command_invocation",
+      "held-EntityRenderLayer::submit",
+      "held-EntityRenderer::submit"
+    ],
+    "compatible_changed_exports": [
+      "BlockEntityPart::can_place_item",
+      "BlockEntityPart::screen",
+      "CommandArgumentType::kind",
+      "EntityRenderLayer::submit",
+      "EntityRenderer::submit",
+      "Hooks::item_attribute_modifier",
+      "Hooks::living_model_posed",
+      "Hooks::play_sound",
+      "Hooks::play_sound_source",
+      "Hooks::play_streaming_source",
+      "Hooks::register_render_pipelines",
+      "Hooks::render_first_person_body",
+      "Hooks::run_mod_command",
+      "Hooks::toast_add",
+      "Hooks::validate_tickets",
+      "MenuPart::menu_screen"
+    ],
+    "legacy_abi1_param_codecs": [
+      {
+        "param_type": "mod_api::ModContainer",
+        "legacy": "ModContainerV1"
+      },
+      {
+        "param_type": "mod_api::ModEnergyBuffer",
+        "legacy": "ModEnergyBufferV1"
+      },
+      {
+        "param_type": "mod_api::ModFluidTanks",
+        "legacy": "ModFluidTanksV1"
+      },
+      {
+        "param_type": "mod_api::SoundPlay",
+        "legacy": "SoundPlayV1"
+      },
+      {
+        "param_type": "mod_api::DimensionSettings",
+        "legacy": "DimensionSettingsV1"
+      },
+      {
+        "param_type": "mod_api::Screen",
+        "legacy": "ScreenV1"
+      },
+      {
+        "param_type": "mod_api::EntityRenderState",
+        "legacy": "EntityRenderStateV1"
+      }
+    ],
+    "legacy_abi1_reply_codecs": [
+      {
+        "owner": "Backend",
+        "name": "level_dimension_type",
+        "kind": "option_map",
+        "legacy": "LevelDimensionTypeV1"
+      },
+      {
+        "owner": "Registrar",
+        "name": "register_ticket_controller",
+        "kind": "ticket_slot"
+      },
+      {
+        "owner": "CapabilityProviders",
+        "name": "block_container",
+        "kind": "option_map",
+        "legacy": "ModContainerV1"
+      },
+      {
+        "owner": "CapabilityProviders",
+        "name": "block_energy",
+        "kind": "option_map",
+        "legacy": "ModEnergyBufferV1"
+      },
+      {
+        "owner": "CapabilityProviders",
+        "name": "block_fluids",
+        "kind": "option_map",
+        "legacy": "ModFluidTanksV1"
+      },
+      {
+        "owner": "ClientSession",
+        "name": "client_fishing_hook",
+        "kind": "option_map",
+        "legacy": "ClientFishingHookV1"
+      },
+      {
+        "owner": "ClientSession",
+        "name": "client_command_invocation",
+        "kind": "option_map",
+        "legacy": "CommandInvocationV1"
+      }
+    ]
+  }
 }

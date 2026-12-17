@@ -2231,6 +2231,167 @@ index 2c3c35f316da0bcb0865fd37945bd6326d5f3e8d..236d9002f5da176f4a47d12f0403f6ce
   "indexmap",
   "libc",
   "memchr",
+diff --git a/abi/nclr-call-adapters.json b/abi/nclr-call-adapters.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..79fcbf733a0c3cd75f7363095e1fa8073ff9098d
+--- /dev/null
++++ b/abi/nclr-call-adapters.json
+@@ -0,0 +1,155 @@
++{
++  "schema": 1,
++  "comment": "Declarations read by scripts/check-abi-diff.py. Baseline is the committed current 2da1c007 surface/calls baseline. A future upstream diff that changes or removes a call:Owner::method requires adding that key here together with the adapter that makes the old (baseline) call layout still work. Empty now because the baseline equals the current engine surface; existing 87f37a->2da1c007 adapters are listed separately below for reference only and are NOT read by the gate.",
++  "adapted_calls": [],
++  "existing_legacy_adapters_vs_87f37a_for_reference": [
++    "Backend::level_block_shape",
++    "Backend::level_clip",
++    "Backend::level_clip_typed",
++    "Backend::level_dimension_type",
++    "Backend::level_mod_forced_chunks",
++    "BackendMut::chunk_set_mod_forced",
++    "BackendMut::chunk_set_transient_forced",
++    "BackendMut::level_request_chunk",
++    "BackendMut::player_open_mod_menu",
++    "BackendMut::open_menu_type",
++    "ServerHost::data_fix",
++    "Registrar::register_ticket_controller",
++    "CapabilityProviders::block_container",
++    "CapabilityProviders::block_energy",
++    "CapabilityProviders::block_fluids",
++    "ClientHost::play_local_pcm",
++    "ClientHost::play_local_sound",
++    "ClientSession::client_fishing_hook",
++    "ClientSession::client_command_invocation",
++    "Registrar::add_dimension",
++    "Registrar::block_container",
++    "Registrar::block_energy",
++    "Registrar::block_fluids",
++    "Registrar::menu_recipe_book",
++    "held-EntityRenderLayer::submit",
++    "held-EntityRenderer::submit"
++  ],
++  "legacy_abi1_call_adapters": {
++    "comment": "Actual data-driven legacy ABI1 (87f37a->2da1c007) call adapter registry. compatible_changed_imports are the old imported call keys whose arguments/replies are adapted by the generated host (param codecs and reply codecs below are the projection rules); compatible_changed_exports are the old exported hook keys whose payloads are projected by the legacy hook adapter registries. These lists used to be hardcoded COMPATIBLE_CHANGED_CALLS / COMPATIBLE_CHANGED_EXPORTS in horizon-mod-wasm/src/calls.rs; the generator and calls.rs now read this file.",
++    "compatible_changed_imports": [
++      "Backend::level_block_shape",
++      "Backend::level_clip",
++      "Backend::level_clip_typed",
++      "Backend::level_dimension_type",
++      "Backend::level_mod_forced_chunks",
++      "BackendMut::chunk_set_mod_forced",
++      "BackendMut::chunk_set_transient_forced",
++      "BackendMut::level_request_chunk",
++      "BackendMut::player_open_mod_menu",
++      "ServerHost::open_menu_type",
++      "ServerHost::data_fix",
++      "Registrar::register_ticket_controller",
++      "CapabilityProviders::block_container",
++      "CapabilityProviders::block_energy",
++      "CapabilityProviders::block_fluids",
++      "ClientHost::play_local_pcm",
++      "ClientHost::play_local_sound",
++      "ClientSession::client_fishing_hook",
++      "Registrar::add_dimension",
++      "Registrar::block_container",
++      "Registrar::block_energy",
++      "Registrar::block_fluids",
++      "Registrar::menu_recipe_book",
++      "ClientSession::client_command_invocation",
++      "held-EntityRenderLayer::submit",
++      "held-EntityRenderer::submit"
++    ],
++    "compatible_changed_exports": [
++      "BlockEntityPart::can_place_item",
++      "BlockEntityPart::screen",
++      "CommandArgumentType::kind",
++      "EntityRenderLayer::submit",
++      "EntityRenderer::submit",
++      "Hooks::item_attribute_modifier",
++      "Hooks::living_model_posed",
++      "Hooks::play_sound",
++      "Hooks::play_sound_source",
++      "Hooks::play_streaming_source",
++      "Hooks::register_render_pipelines",
++      "Hooks::render_first_person_body",
++      "Hooks::run_mod_command",
++      "Hooks::toast_add",
++      "Hooks::validate_tickets",
++      "MenuPart::menu_screen"
++    ],
++    "legacy_abi1_param_codecs": [
++      {
++        "param_type": "mod_api::ModContainer",
++        "legacy": "ModContainerV1"
++      },
++      {
++        "param_type": "mod_api::ModEnergyBuffer",
++        "legacy": "ModEnergyBufferV1"
++      },
++      {
++        "param_type": "mod_api::ModFluidTanks",
++        "legacy": "ModFluidTanksV1"
++      },
++      {
++        "param_type": "mod_api::SoundPlay",
++        "legacy": "SoundPlayV1"
++      },
++      {
++        "param_type": "mod_api::DimensionSettings",
++        "legacy": "DimensionSettingsV1"
++      },
++      {
++        "param_type": "mod_api::Screen",
++        "legacy": "ScreenV1"
++      },
++      {
++        "param_type": "mod_api::EntityRenderState",
++        "legacy": "EntityRenderStateV1"
++      }
++    ],
++    "legacy_abi1_reply_codecs": [
++      {
++        "owner": "Backend",
++        "name": "level_dimension_type",
++        "kind": "option_map",
++        "legacy": "LevelDimensionTypeV1"
++      },
++      {
++        "owner": "Registrar",
++        "name": "register_ticket_controller",
++        "kind": "ticket_slot"
++      },
++      {
++        "owner": "CapabilityProviders",
++        "name": "block_container",
++        "kind": "option_map",
++        "legacy": "ModContainerV1"
++      },
++      {
++        "owner": "CapabilityProviders",
++        "name": "block_energy",
++        "kind": "option_map",
++        "legacy": "ModEnergyBufferV1"
++      },
++      {
++        "owner": "CapabilityProviders",
++        "name": "block_fluids",
++        "kind": "option_map",
++        "legacy": "ModFluidTanksV1"
++      },
++      {
++        "owner": "ClientSession",
++        "name": "client_fishing_hook",
++        "kind": "option_map",
++        "legacy": "ClientFishingHookV1"
++      },
++      {
++        "owner": "ClientSession",
++        "name": "client_command_invocation",
++        "kind": "option_map",
++        "legacy": "CommandInvocationV1"
++      }
++    ]
++  }
++}
 diff --git a/abi/nclr-legacy-codecs.json b/abi/nclr-legacy-codecs.json
 new file mode 100644
 index 0000000000000000000000000000000000000000..37c6f89589592ae89c52c1ed36bb0147e0bc9da7
@@ -2366,10 +2527,10 @@ index 0000000000000000000000000000000000000000..bb6df51788cef884f72c1c4fac83134e
 +}
 diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
 new file mode 100644
-index 0000000000000000000000000000000000000000..3a86c68d203dfb09aba50fa24be571389c820d5a
+index 0000000000000000000000000000000000000000..f8d1f00098cfb6035ae5123291bfc0800097fbc5
 --- /dev/null
 +++ b/abi/nclr-wire-contract.json
-@@ -0,0 +1,17251 @@
+@@ -0,0 +1,17253 @@
 +{
 +  "schema": 1,
 +  "mod_abi": 1,
@@ -2431,7 +2592,9 @@ index 0000000000000000000000000000000000000000..3a86c68d203dfb09aba50fa24be57138
 +    "crates/horizon-mod-api-gen/src/wire/append.rs": "699b60fbf2231b7a182f0ee27b6a17ac7a1854d07403e321ef5aad1c0423d2d0",
 +    "crates/horizon-mod-api-gen/src/wire/borrowed.rs": "886d570ad909aad2e890d4d52c82147e63919aeda2a0e142ac7b29bc0578fcca",
 +    "crates/horizon-mod-api-gen/src/wire/calls.rs": "054944b5dc5ca22df47a142c699e526d02da0342cf1e9f495bc3d64b01528320",
-+    "crates/horizon-mod-api-gen/src/wire/host.rs": "86d5af208f80efcbceb91bd18fbf9ad4090848d46587a1cf8a0a5b3da4f83fc9",
++    "crates/horizon-mod-api-gen/src/wire/host.rs": "3e4777093219133acd6a09fc5bcc53e305d0f0e242849ae862296b1b8bdb1d08",
++    "abi/nclr-call-adapters.json": "30c293fb450132417cd35946ce98937b3b9ee9a18603da3611458741df71096e",
++    "crates/horizon-mod-wasm/src/calls.rs": "9cd315c892569e0cd09680169c0b218a558dd53ea77a7fa0795e4b3f641d090a",
 +    "crates/horizon-mod-vocab/src/legacy_codec.rs": "d328fcc84821bd9648f61f4e31fc9cd7774438e5529fa7e2a2242fa62c248381",
 +    "abi/nclr-legacy-codecs.json": "a2d4cfa9b67d636012099e2ae41c60ee92fe228995d83d7ae523087c43d84b04",
 +    "abi/nclr-legacy-hook-adapters.json": "778abdede817215694bbaacdcf2d65bbdc824ad6f2f7f8d079da0cbe1daeb1bd",
@@ -51026,7 +51189,7 @@ index d2f0ba5ec84a3e3f25a07259eb24ac17ca0ed3f1..27940a98eec93d149d39c194e49cb798
                  "w.put(&self.0);",
              ));
 diff --git a/crates/horizon-mod-api-gen/src/wire/host.rs b/crates/horizon-mod-api-gen/src/wire/host.rs
-index 57bed00c39f830637779502ca722f6e60e33ffa5..e35434e3de263a21b1d9511140bc73ea0ed8dcd8 100644
+index 57bed00c39f830637779502ca722f6e60e33ffa5..09b4145fe4cbe1825682c03f2e7ed37e1b457e6f 100644
 --- a/crates/horizon-mod-api-gen/src/wire/host.rs
 +++ b/crates/horizon-mod-api-gen/src/wire/host.rs
 @@ -207,6 +207,7 @@ fn event_input(
@@ -51061,7 +51224,15 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..e35434e3de263a21b1d9511140bc73ea
                  }
              }
          }
-@@ -470,12 +479,7 @@ pub(super) fn generate(
+@@ -424,6 +433,7 @@ pub(super) fn generate(
+     code.push_str(include_str!("owner_thread.rs"));
+     code.push_str(&resources());
+     let types = &surface.types;
++    let call_adapters = legacy_call_adapters()?;
+     code.push_str(
+         "pub fn export_id(owner: &str, name: &str) -> Option<u32> { match (owner,name) {\n",
+     );
+@@ -470,12 +480,7 @@ pub(super) fn generate(
      code.push_str(
          "pub fn import_id(owner: &str, name: &str) -> Option<u32> { match (owner,name) {\n",
      );
@@ -51075,7 +51246,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..e35434e3de263a21b1d9511140bc73ea
          writeln!(code, "({:?},{:?}) => Some({id}),", m.owner, m.name).unwrap();
      }
      code.push_str("_ => None } }\n");
-@@ -485,16 +489,7 @@ pub(super) fn generate(
+@@ -485,16 +490,7 @@ pub(super) fn generate(
      let mut exact = String::new();
      let mut known = String::new();
      let mut names = String::new();
@@ -51093,7 +51264,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..e35434e3de263a21b1d9511140bc73ea
          writeln!(
              exact,
              "{:?} => Ok({id}),",
-@@ -579,13 +574,7 @@ impl Cx {
+@@ -579,13 +575,7 @@ impl Cx {
          .map(|(name, _)| *name)
          .collect();
      let mut import_gaps = Vec::new();
@@ -51108,7 +51279,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..e35434e3de263a21b1d9511140bc73ea
          // Keep the named imports and their typed replies for existing guests, but never
          // resolve a native host for these calls. Input dispatch is not clipboard permission.
          if let Some((.., denied)) = super::WASM_DENIED
-@@ -653,17 +642,48 @@ impl Cx {
+@@ -653,17 +643,39 @@ impl Cx {
                  );
                  continue;
              }
@@ -51128,16 +51299,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..e35434e3de263a21b1d9511140bc73ea
 +            } else {
 +                held(types, ty).unwrap()
 +            };
-+            let legacy_v1 = match param_ty.trim() {
-+                "mod_api::ModContainer" => Some("ModContainerV1"),
-+                "mod_api::ModEnergyBuffer" => Some("ModEnergyBufferV1"),
-+                "mod_api::ModFluidTanks" => Some("ModFluidTanksV1"),
-+                "mod_api::SoundPlay" => Some("SoundPlayV1"),
-+                "mod_api::DimensionSettings" => Some("DimensionSettingsV1"),
-+                "mod_api::Screen" => Some("ScreenV1"),
-+                "mod_api::EntityRenderState" => Some("EntityRenderStateV1"),
-+                _ => None,
-+            };
++            let legacy_v1 = call_adapters.param_codec(param_ty.trim());
 +            if let Some(v1) = legacy_v1 {
 +                // 2da1c007 added fields to these argument structs. Older ABI 1 guests still
 +                // send their pre-2da1c007 shape; decode that shape and lift it to the new type.
@@ -51168,31 +51330,26 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..e35434e3de263a21b1d9511140bc73ea
              let arg = match ty {
                  Ty::List(inner, super::ty::List::Slice)
                      if matches!(**inner, Ty::Str(super::ty::Str::Borrowed)) =>
-@@ -686,6 +706,23 @@ impl Cx {
+@@ -686,6 +698,18 @@ impl Cx {
          } else if matches!(&m.ret,Ty::Option(t) if matches!(**t,Ty::Str(super::ty::Str::Borrowed | super::ty::Str::Static) | Ty::Ref(..) | Ty::List(_,super::ty::List::Slice)))
          {
              "out.put_opt(answer);".into()
-+        } else if m.owner == "Backend" && m.name == "level_dimension_type" {
-+            // 2da1c007 inserted three fields into LevelDimensionType. Older ABI 1 guests
-+            // still decode the pre-2da1c007 shape; current-layout guests keep the full type.
-+            "if unsafe { (&*cx).module.as_ref() }.is_some_and(|module| module.layout_mismatch) { out.put_owned(answer.map(mod_api::LevelDimensionTypeV1::from)); } else { out.put_owned(answer); }".into()
-+        } else if m.owner == "Registrar" && m.name == "register_ticket_controller" {
-+            // Older ABI 1 guests expect the old u32-slot TicketController wire shape.
-+            "if unsafe { (&*cx).module.as_ref() }.is_some_and(|module| module.layout_mismatch) { out.put(&answer.slot()); } else { out.put_owned(answer); }".into()
-+        } else if m.owner == "CapabilityProviders" && m.name == "block_container" {
-+            "if unsafe { (&*cx).module.as_ref() }.is_some_and(|module| module.layout_mismatch) { out.put_owned(answer.map(mod_api::ModContainerV1::from)); } else { out.put_owned(answer); }".into()
-+        } else if m.owner == "CapabilityProviders" && m.name == "block_energy" {
-+            "if unsafe { (&*cx).module.as_ref() }.is_some_and(|module| module.layout_mismatch) { out.put_owned(answer.map(mod_api::ModEnergyBufferV1::from)); } else { out.put_owned(answer); }".into()
-+        } else if m.owner == "CapabilityProviders" && m.name == "block_fluids" {
-+            "if unsafe { (&*cx).module.as_ref() }.is_some_and(|module| module.layout_mismatch) { out.put_owned(answer.map(mod_api::ModFluidTanksV1::from)); } else { out.put_owned(answer); }".into()
-+        } else if m.owner == "ClientSession" && m.name == "client_fishing_hook" {
-+            "if unsafe { (&*cx).module.as_ref() }.is_some_and(|module| module.layout_mismatch) { out.put_owned(answer.map(mod_api::ClientFishingHookV1::from)); } else { out.put_owned(answer); }".into()
-+        } else if m.owner == "ClientSession" && m.name == "client_command_invocation" {
-+            "if unsafe { (&*cx).module.as_ref() }.is_some_and(|module| module.layout_mismatch) { out.put_owned(answer.map(mod_api::CommandInvocationV1::from)); } else { out.put_owned(answer); }".into()
++        } else if let Some(adapter) = call_adapters.reply(&m.owner, &m.name) {
++            match adapter.kind.as_str() {
++                "ticket_slot" => "if unsafe { (&*cx).module.as_ref() }.is_some_and(|module| module.layout_mismatch) { out.put(&answer.slot()); } else { out.put_owned(answer); }".into(),
++                "option_map" => format!(
++                    "if unsafe {{ (&*cx).module.as_ref() }}.is_some_and(|module| module.layout_mismatch) {{ out.put_owned(answer.map(mod_api::{}::from)); }} else {{ out.put_owned(answer); }}",
++                    adapter.legacy
++                ),
++                other => return Err(format!(
++                    "abi/nclr-call-adapters.json: {}::{} unknown reply adapter kind {other}",
++                    m.owner, m.name
++                )),
++            }
          } else {
              "out.put_owned(answer);".into()
          };
-@@ -730,11 +767,14 @@ impl Cx {
+@@ -730,11 +754,14 @@ impl Cx {
          }
          // Keep decoded values on the selected method's stack, not in the dispatcher's
          // shared frame: a native import may synchronously re-enter wasm.
@@ -51207,7 +51364,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..e35434e3de263a21b1d9511140bc73ea
          } else {
              ""
          };
-@@ -746,6 +786,11 @@ impl Cx {
+@@ -746,6 +773,11 @@ impl Cx {
              }
              _ => format!("receiver.{}({})", m.name, args.join(", ")),
          };
@@ -51219,7 +51376,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..e35434e3de263a21b1d9511140bc73ea
          writeln!(code, "{id} => {{ #[inline(never)] unsafe fn invoke(cx: *mut Cx, input: &mut Reader<'_>, out: &mut Writer) -> Result<(), ServeError> {{ {body} if !input.rest().is_empty() {{ return Err(ServeError::Decode(WireError::Tag(u32::MAX))); }} {access} {prepared_check} let receiver = {receiver}; let answer = {call}; {answer} Ok(()) }} unsafe {{ invoke(cx, &mut input, out)?; }} }},",).unwrap();
      }
      code.push_str("_ => return Err(ServeError::Unsupported(id)) } Ok(()) }\n");
-@@ -759,6 +804,12 @@ impl Cx {
+@@ -759,6 +791,12 @@ impl Cx {
          code.push_str("pub struct Prepared<'a> { slot:u32, generation:u32, kinds:Vec<String>, release:Option<Box<dyn FnOnce()+'a>> } impl Drop for Prepared<'_> { fn drop(&mut self) { if let Some(release)=self.release.take() { release(); } } }\n");
      }
      let mut gaps = Vec::new();
@@ -51232,7 +51389,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..e35434e3de263a21b1d9511140bc73ea
      for owner in super::exports() {
          let receiver = if super::mod_receiver(owner).is_some() {
              "WasmMod"
-@@ -860,6 +911,11 @@ impl Cx {
+@@ -860,6 +898,11 @@ impl Cx {
                  } else {
                      None
                  };
@@ -51244,7 +51401,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..e35434e3de263a21b1d9511140bc73ea
                  let (mut setup, mut put, mut take, mut apply) =
                      (String::new(), String::new(), String::new(), String::new());
                  let mut backs = vec!["answer".to_string()];
-@@ -883,6 +939,7 @@ impl Cx {
+@@ -883,6 +926,7 @@ impl Cx {
                                  &mut setup,
                                  &mut put,
                                  prepared_field,
@@ -51252,7 +51409,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..e35434e3de263a21b1d9511140bc73ea
                              );
                          }
                          Ty::Ref(inner, mutable) if matches!(&**inner, Ty::Named(d) if types.defs[*d].lifetimes != 0) =>
-@@ -897,6 +954,7 @@ impl Cx {
+@@ -897,6 +941,7 @@ impl Cx {
                                  &mut setup,
                                  &mut put,
                                  prepared_field,
@@ -51260,7 +51417,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..e35434e3de263a21b1d9511140bc73ea
                              );
                              let leaves =
                                  writeback_fields(types, *d, &format!("p{i}"), *mutable).unwrap();
-@@ -918,6 +976,10 @@ impl Cx {
+@@ -918,6 +963,10 @@ impl Cx {
                                      && let Some(reply) = &tick_reply
                                  {
                                      write!(take, "let {local}: Option<{}> = if b_{reply} == mod_api::BlockEntityTickReply::Changed {{ Some(r.take()?) }} else {{ None }};", leaf.owned).unwrap();
@@ -51271,7 +51428,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..e35434e3de263a21b1d9511140bc73ea
                                  } else {
                                      write!(take, "let {local}: {} = r.take()?;", leaf.owned)
                                          .unwrap();
-@@ -948,7 +1010,7 @@ impl Cx {
+@@ -948,7 +997,7 @@ impl Cx {
                              }
                          }
                          _ => {
@@ -51280,7 +51437,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..e35434e3de263a21b1d9511140bc73ea
                                  // The runtime checks contention before encoding. Keep the original
                                  // allocation alive so Busy can return ownership without copying.
                                  format!("w.put(&p{i});")
-@@ -966,7 +1028,17 @@ impl Cx {
+@@ -966,7 +1015,17 @@ impl Cx {
                                  self::put(ty, &format!("p{i}"))
                              } else {
                                  format!("w.put_owned(p{i});")
@@ -51299,7 +51456,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..e35434e3de263a21b1d9511140bc73ea
                              if matches!(ty, Ty::Ref(_, true)) {
                                  backs.push(format!("b{i}"));
                                  write!(take, "let b{i}: {} = r.take()?;", held(types, ty).unwrap())
-@@ -976,6 +1048,14 @@ impl Cx {
+@@ -976,6 +1035,14 @@ impl Cx {
                          }
                      }
                  }
@@ -51314,7 +51471,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..e35434e3de263a21b1d9511140bc73ea
                  let class =
                      super::call_class(types, m).replace("super::Call::", "crate::CallClass::");
                  let tuple = format!("({},)", backs.join(","));
-@@ -990,10 +1070,20 @@ impl Cx {
+@@ -990,10 +1057,20 @@ impl Cx {
                      fallback(types, m, Some("crate::wasm_call_refusal()"), isolate)
                  };
                  let mut method = String::new();
@@ -51337,7 +51494,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..e35434e3de263a21b1d9511140bc73ea
                  }
                  if let Some(event) = prepared_event {
                      let name = &m.name;
-@@ -1011,12 +1101,39 @@ impl Cx {
+@@ -1011,12 +1088,39 @@ impl Cx {
                      let ask = method.replacen(&sig, &ask_sig, 1).replacen("let mut frame = Frame::default();", &format!("let Some(slot_id)={slots:?}.iter().position(|slot| *slot==p{event}.slot).map(|i|i as u32) else {{ p{event}.can_equip=false;return; }}; let Some(kind_id)=prepared.kinds.iter().position(|kind| kind==p{event}.kind).map(|i|i as u32) else {{ p{event}.can_equip=false;return; }}; if !self.module.check(prepared.slot,prepared.generation) {{ p{event}.can_equip=false; return; }} let mut frame = Frame::default();"), 1);
                      writeln!(prepared_impls, "impl crate::WasmHandler {{ pub fn prepare_{name}(&self,stack:&mod_api::ItemStack,kinds:&[&str])->Option<Prepared<'static>> {{ self.prepare_{name}_with_reads(stack,kinds,&[]) }} pub fn prepare_{name}_with_reads(&self,stack:&mod_api::ItemStack,kinds:&[&str],reads:&[mod_api::EquipReadRow])->Option<Prepared<'static>> {{ let mut bytes=Writer::new(); bytes.put(stack); let kinds:Vec<String>=kinds.iter().map(|s|s.to_string()).collect(); bytes.put(&kinds); bytes.put(reads); if bytes.error().is_some() {{ return None; }} let (slot,generation)=self.module.prepare(bytes.bytes())?; let module=self.module.clone(); Some(Prepared {{ slot,generation,kinds,release:Some(Box::new(move || module.release(slot,generation))) }}) }} {ask} }}").unwrap();
                  } else {
@@ -51377,7 +51534,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..e35434e3de263a21b1d9511140bc73ea
      code.push_str(&prepared_impls);
      writeln!(code, "pub const UNSUPPORTED_EXPORTS: &[&str] = &{gaps:?};").unwrap();
      // The API is qualified as crate in the shared signature writer, but lives in mod_api here.
-@@ -1035,13 +1152,382 @@ impl Cx {
+@@ -1035,13 +1139,457 @@ impl Cx {
          ))
  }
  
@@ -51619,6 +51776,81 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..e35434e3de263a21b1d9511140bc73ea
 +        }
 +    }
 +    Ok((out, applied))
++}
++
++pub(super) struct LegacyReplyAdapter {
++    pub(super) owner: String,
++    pub(super) name: String,
++    pub(super) kind: String,
++    pub(super) legacy: String,
++}
++
++/// `abi/nclr-call-adapters.json` `legacy_abi1_call_adapters`: the real legacy ABI1 changed-call
++/// registry read by the generator (param codecs and reply codecs). The same file is read by
++/// `horizon-mod-wasm/src/calls.rs` for the accepted changed import/export keys.
++pub(super) struct LegacyCallAdapters {
++    pub(super) params: Vec<(String, String)>,
++    pub(super) replies: Vec<LegacyReplyAdapter>,
++}
++
++impl LegacyCallAdapters {
++    fn param_codec(&self, ty: &str) -> Option<&str> {
++        self.params
++            .iter()
++            .find(|(name, _)| name == ty)
++            .map(|(_, legacy)| legacy.as_str())
++    }
++    fn reply(&self, owner: &str, name: &str) -> Option<&LegacyReplyAdapter> {
++        self.replies
++            .iter()
++            .find(|adapter| adapter.owner == owner && adapter.name == name)
++    }
++}
++
++pub(super) fn legacy_call_adapters() -> Result<LegacyCallAdapters, String> {
++    const ADAPTERS: &str = include_str!("../../../../abi/nclr-call-adapters.json");
++    let root: serde_json::Value = serde_json::from_str(ADAPTERS)
++        .map_err(|error| format!("abi/nclr-call-adapters.json: {error}"))?;
++    let legacy = &root["legacy_abi1_call_adapters"];
++    if legacy.is_null() {
++        return Err("abi/nclr-call-adapters.json: missing legacy_abi1_call_adapters".to_owned());
++    }
++    let mut params = Vec::new();
++    for entry in legacy["legacy_abi1_param_codecs"]
++        .as_array()
++        .ok_or_else(|| "abi/nclr-call-adapters.json: missing legacy_abi1_param_codecs".to_owned())?
++    {
++        let param = entry["param_type"]
++            .as_str()
++            .ok_or_else(|| "legacy_abi1_param_codecs: missing param_type".to_owned())?;
++        let codec = entry["legacy"]
++            .as_str()
++            .ok_or_else(|| format!("legacy_abi1_param_codecs {param}: missing legacy"))?;
++        params.push((param.to_owned(), codec.to_owned()));
++    }
++    let mut replies = Vec::new();
++    for entry in legacy["legacy_abi1_reply_codecs"]
++        .as_array()
++        .ok_or_else(|| "abi/nclr-call-adapters.json: missing legacy_abi1_reply_codecs".to_owned())?
++    {
++        let owner = entry["owner"]
++            .as_str()
++            .ok_or_else(|| "legacy_abi1_reply_codecs: missing owner".to_owned())?;
++        let name = entry["name"]
++            .as_str()
++            .ok_or_else(|| format!("legacy_abi1_reply_codecs {owner}: missing name"))?;
++        let kind = entry["kind"]
++            .as_str()
++            .ok_or_else(|| format!("legacy_abi1_reply_codecs {owner}::{name}: missing kind"))?;
++        let codec = entry["legacy"].as_str().unwrap_or("").to_owned();
++        replies.push(LegacyReplyAdapter {
++            owner: owner.to_owned(),
++            name: name.to_owned(),
++            kind: kind.to_owned(),
++            legacy: codec,
++        });
++    }
++    Ok(LegacyCallAdapters { params, replies })
 +}
 +
 +fn legacy_codec_named<'a>(
@@ -56273,92 +56505,52 @@ index 0000000000000000000000000000000000000000..d847627a553414d9e2f9d91530173a23
 +    }
 +}
 diff --git a/crates/horizon-mod-wasm/src/calls.rs b/crates/horizon-mod-wasm/src/calls.rs
-index 3c2a6c3b25af1a797b03dddd6e7a7b58bbf810aa..a4f61eb853bd7fae609535d1cb8c40f41f1af4c5 100644
+index 3c2a6c3b25af1a797b03dddd6e7a7b58bbf810aa..e45c27daf5f4178253846f7febd8bd45df8db1d5 100644
 --- a/crates/horizon-mod-wasm/src/calls.rs
 +++ b/crates/horizon-mod-wasm/src/calls.rs
-@@ -114,6 +114,81 @@ fn shim_name(owner: &str, method: &str) -> &'static str {
+@@ -114,6 +114,41 @@ fn shim_name(owner: &str, method: &str) -> &'static str {
          .unwrap_or_else(|| panic!("{owner}::{method} is no import"))
  }
  
-+/// Imported calls whose upstream wire layout changed only by appending values that older
-+/// ABI 1 guests can never encode (for example a new trailing enum variant), so every old
-+/// argument encoding still decodes to the same semantics. A guest whose table carries an
-+/// older hash for one of these names stays loadable; any real signature change must not be
-+/// listed here.
-+const COMPATIBLE_CHANGED_CALLS: &[&str] = &[
-+    // Upstream 2da1c007 appended `BlockShapeKind::Visual`, `ClipBlock::Visual` and new
-+    // trailing `ClipFluid` variants; all older discriminants are unchanged, so older
-+    // guests' arguments decode as before.
-+    "Backend::level_block_shape",
-+    "Backend::level_clip",
-+    "Backend::level_clip_typed",
-+    // 2da1c007 inserted three fields into LevelDimensionType; its old reply shape is
-+    // encoded by a dedicated compatibility type in the generated host.
-+    "Backend::level_dimension_type",
-+    // 2da1c007 gave TicketController a registered-id string; the host decodes the old
-+    // u32-only argument layout for older ABI 1 guests (see the generated host).
-+    "Backend::level_mod_forced_chunks",
-+    "BackendMut::chunk_set_mod_forced",
-+    "BackendMut::chunk_set_transient_forced",
-+    "BackendMut::level_request_chunk",
-+    // 2da1c007 appended OpenMenuError::PlayerEquipmentWithoutBlock; all earlier error
-+    // discriminants are unchanged, so older guests can still decode replies.
-+    "BackendMut::player_open_mod_menu",
-+    "ServerHost::open_menu_type",
-+    // DataKind::ItemStack was appended after the three old variants.
-+    "ServerHost::data_fix",
-+    // The generated host encodes the old u32-slot TicketController reply for these guests.
-+    "Registrar::register_ticket_controller",
-+    // The generated host handles the old trailing-field shapes for these guests.
-+    "CapabilityProviders::block_container",
-+    "CapabilityProviders::block_energy",
-+    "CapabilityProviders::block_fluids",
-+    "ClientHost::play_local_pcm",
-+    "ClientHost::play_local_sound",
-+    "ClientSession::client_fishing_hook",
-+    "Registrar::add_dimension",
-+    "Registrar::block_container",
-+    "Registrar::block_energy",
-+    "Registrar::block_fluids",
-+    "Registrar::menu_recipe_book",
-+    "ClientSession::client_command_invocation",
-+    // EntityRenderState gained `item: Option<ItemRenderState>` in 2da1c007. These two
-+    // handler dispatches are allowed for older ABI 1 guests; their generated serve arms
-+    // decode the old seven-field EntityRenderStateV1 for a layout-mismatch caller (the
-+    // added `item` takes its default None) and keep the full state for current guests.
-+    // See runtime_tests::legacy_exports::held_entity_render_*.
-+    "held-EntityRenderLayer::submit",
-+    "held-EntityRenderer::submit",
-+];
++struct CallAdapters {
++    imports: Vec<String>,
++    exports: Vec<String>,
++}
 +
-+/// Exported hook callbacks whose payload layout changed in 2da1c007. An old guest that
-+/// exports one of these is still allowed to load so unrelated hooks keep working; the
-+/// generated host projects their payloads (see `legacy_abi1_payloads` and the
-+/// `runtime_tests::legacy_exports` runtime tests). `CommandArgumentType::kind` is
-+/// allowlist-safe: only trailing enum variants were appended.
-+const COMPATIBLE_CHANGED_EXPORTS: &[&str] = &[
-+    "BlockEntityPart::can_place_item",
-+    "BlockEntityPart::screen",
-+    "CommandArgumentType::kind",
-+    "EntityRenderLayer::submit",
-+    "EntityRenderer::submit",
-+    "Hooks::item_attribute_modifier",
-+    "Hooks::living_model_posed",
-+    "Hooks::play_sound",
-+    "Hooks::play_sound_source",
-+    "Hooks::play_streaming_source",
-+    "Hooks::register_render_pipelines",
-+    "Hooks::render_first_person_body",
-+    "Hooks::run_mod_command",
-+    "Hooks::toast_add",
-+    "Hooks::validate_tickets",
-+    "MenuPart::menu_screen",
-+];
++/// The legacy ABI1 changed-call registry comes from `abi/nclr-call-adapters.json`, the
++/// same data the generator reads for its import payload projections. No `COMPATIBLE_
++/// CHANGED_*` call lists live in Rust code any more.
++fn call_adapters() -> &'static CallAdapters {
++    static ADAPTERS: std::sync::LazyLock<CallAdapters> = std::sync::LazyLock::new(|| {
++        const JSON: &str = include_str!("../../../abi/nclr-call-adapters.json");
++        let root: serde_json::Value =
++            serde_json::from_str(JSON).expect("abi/nclr-call-adapters.json is valid JSON");
++        let legacy = &root["legacy_abi1_call_adapters"];
++        let list = |key: &str| -> Vec<String> {
++            legacy[key]
++                .as_array()
++                .unwrap_or_else(|| panic!("abi/nclr-call-adapters.json: missing {key}"))
++                .iter()
++                .map(|value| {
++                    value
++                        .as_str()
++                        .unwrap_or_else(|| panic!("abi/nclr-call-adapters.json: {key} is not strings"))
++                        .to_owned()
++                })
++                .collect()
++        };
++        CallAdapters {
++            imports: list("compatible_changed_imports"),
++            exports: list("compatible_changed_exports"),
++        }
++    });
++    &ADAPTERS
++}
 +
  /// Checks a mod's table against the game's: each call in `imported` (by key, `Owner::method`)
  /// must match, and each export the mod has must still be the game's, unchanged. Answers the ids
  /// of the game's exports the mod doesn't have, sorted.
-@@ -129,10 +204,24 @@ pub(crate) fn check(
+@@ -129,10 +164,24 @@ pub(crate) fn check(
          call: call.to_owned(),
          changed,
      };
@@ -56374,7 +56566,7 @@ index 3c2a6c3b25af1a797b03dddd6e7a7b58bbf810aa..a4f61eb853bd7fae609535d1cb8c40f4
 +                .is_some_and(|((_, mine_export), (_, game_export))| {
 +                    !*mine_export && !*game_export
 +                });
-+            if !(both_imports && COMPATIBLE_CHANGED_CALLS.contains(&call.as_str())) {
++            if !(both_imports && call_adapters().imports.iter().any(|key| key == call)) {
 +                if debug_all {
 +                    mismatches.push(call.clone());
 +                    continue;
@@ -56384,13 +56576,13 @@ index 3c2a6c3b25af1a797b03dddd6e7a7b58bbf810aa..a4f61eb853bd7fae609535d1cb8c40f4
          }
      }
      // By the mod's own word for what it exports: one the game dropped, its trait's last
-@@ -140,10 +229,23 @@ pub(crate) fn check(
+@@ -140,10 +189,23 @@ pub(crate) fn check(
      for (key, hash, _) in table.iter().filter(|(.., export)| *export) {
          match GAME.get(key.as_str()) {
              Some(&(game, true)) if game == *hash => {}
 -            Some(&(_, true)) => return Err(refusal(key, true)),
 +            Some(&(_, true)) => {
-+                if COMPATIBLE_CHANGED_EXPORTS.contains(&key.as_str()) {
++                if call_adapters().exports.iter().any(|name| name == key) {
 +                    continue;
 +                }
 +                if debug_all {
