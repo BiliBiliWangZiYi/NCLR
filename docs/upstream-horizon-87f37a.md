@@ -32,8 +32,10 @@ HORIZON_DIR="$PWD/.local/horizon" PROFILE=release bash scripts/build-launcher.sh
 ```
 
 `ios/build.sh` 会调用 `scripts/verify-wasm-std.sh`，用新引擎的宿主验证器检查
-`ios/wasm-std`。该目录当前的两个成员是用 `69ab572` 的 SDK 生成的；如果校验器
-因 Mod API 布局变化拒绝它们，需要按 `ios/wasm-std/README.md` 重新生成成员。
+`ios/wasm-std`。本分支已用新引擎的 `cargo horizon-mod wasm-std` 重新生成
+`horizon-wasm-std-1.99.1.wasm`（见 `ios/wasm-std/manifest.json` 的 provenance）；
+旧的 `horizon-wasm-std.wasm` 会被 87f37a 加载器拒绝，已移出随包目录，仅保留为
+`fixtures/wasm-std-legacy.wasm` 回退回归夹具。
 
 ## 已验证与未完成
 
@@ -45,6 +47,8 @@ HORIZON_DIR="$PWD/.local/horizon" PROFILE=release bash scripts/build-launcher.sh
   `cargo check --target aarch64-apple-ios` 通过。
 - 用归档、覆盖层和单一补丁重新执行 prepare 后，源码树与合并树逐文件一致
   （仅根 `Cargo.toml` 的成员顺序不同）。
+- 新的 wasm std 成员通过 `nclr-wasm-verify` 的共享库链接检查；`horizon-client`
+  的宿主 `cargo check --tests` 通过。
 
 未完成/需 macOS 确认：
 
@@ -62,4 +66,5 @@ HORIZON_DIR="$PWD/.local/horizon" PROFILE=release bash scripts/build-launcher.sh
 - `cargo check --target aarch64-apple-ios` 中 `horizon-client-render` 会拉入
   `ring`，需要 Xcode 的命令行工具；只有 `horizon-hdr`、`horizon-client-core`
   和 `horizon-threads` 能在无 Xcode 的机器上检查。
-- 本分支的宿主测试、iOS 构建和 `verify-wasm-std` 结果都应在合并前重新验证。
+- 本分支的 iOS 构建和完整 `verify-wasm-std`（如 `--check-launcher` 冒烟包）
+  仍应在 macOS 上重新验证。

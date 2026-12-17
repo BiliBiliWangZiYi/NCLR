@@ -68,7 +68,7 @@ def check_loader(verifier, temporary):
     directory = temporary / 'members'
     directory.mkdir()
     good = (ROOT / 'ios/wasm-std/horizon-wasm-std-1.99.1.wasm').read_bytes()
-    old = (ROOT / 'ios/wasm-std/horizon-wasm-std.wasm').read_bytes()
+    old = (ROOT / 'fixtures/wasm-std-legacy.wasm').read_bytes()
     package = ROOT / 'fixtures/wasm-smoke/wasm_smoke.hmod'
     legacy = temporary / 'legacy.wasm'
     base = [verifier, directory, '--load-only', '--legacy', legacy]

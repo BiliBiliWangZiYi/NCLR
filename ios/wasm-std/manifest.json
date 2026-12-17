@@ -3,16 +3,16 @@
   "members": [
     {
       "file": "horizon-wasm-std-1.99.1.wasm",
-      "sha256": "3e961c6b0eaac00c85b7c8d203b41165b6f6337cbf6592bbd5e0410d875ee1c1",
-      "bytes": 652157,
+      "sha256": "c1d04e08fb402134fb849ae6cb5d5af518c1e5612d715a75b3757c2a5bd3ec5f",
+      "bytes": 652958,
       "rustc": {
-        "verbose": "rustc 1.99.1 (58cf8f9c3 2026-10-13)\nbinary: rustc\ncommit-hash: 58cf8f9c35b355199727627d07ae34a4e2846d67\ncommit-date: 2026-10-13\nhost: aarch64-apple-darwin\nrelease: 1.99.1\nLLVM version: 23.1.1",
+        "verbose": "rustc 1.99.1 (58cf8f9c3 2026-10-13)\nbinary: rustc\ncommit-hash: 58cf8f9c35b355199727627d07ae34a4e2846d67\ncommit-date: 2026-10-13\nhost: x86_64-pc-windows-msvc\nrelease: 1.99.1\nLLVM version: 23.1.1",
         "release": "1.99.1",
         "commit": "58cf8f9c35b355199727627d07ae34a4e2846d67"
       },
       "sdk": {
-        "upstream_commit": "69ab572dbd1bf2f2924a424f791014e09d9d0b50",
-        "generator_sha256": "d374c9f0dbdc03bb13edd7b5b6fe7824cc3bb2741c3eb2fffaf201dfd101cc88"
+        "upstream_commit": "87f37a793e5d08fbce702adf80f12c1f943157de",
+        "generator_sha256": "d832f91c58e46971071a7d9bbbeafce6f58985c5cb2681b868aa2b7b0256025c"
       },
       "build_policy": {
         "command": "cargo horizon-mod wasm-std <out.wasm>",
@@ -22,16 +22,7 @@
         "share_generics": false,
         "shared_artifacts": "horizon_shared_artifacts_v2"
       },
-      "provenance": "byte-identical rebuild verified 2026-11-28"
-    },
-    {
-      "file": "horizon-wasm-std.wasm",
-      "sha256": "123d39c44516ea2fed47f9a8099b5a96e35a675cf802a7e9aa4d149cb781296b",
-      "bytes": 652933,
-      "rustc": null,
-      "sdk": null,
-      "build_policy": null,
-      "provenance": "historical member retained for Cs1SJTbsAhpUU; exact compiler and SDK were not recorded"
+      "provenance": "rebuilt for upstream 87f37a with the NCLR iOS layer; linked by nclr-wasm-verify on 2026-12-17"
     }
   ]
 }

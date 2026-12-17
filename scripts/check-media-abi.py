@@ -36,11 +36,11 @@ def check(engine):
     ):
         if len(contract["imports"]) > i:
             checks.append((f"appended call {i}", contract["imports"][i], dict(id=i, owner=owner, method=method)))
-    # Both members are shipped in the legacy SDK. Do not rebuild them from the host.
+    # The 87f37a build ships the rebuilt member; the old legacy member is kept
+    # only as a fallback regression fixture and is not part of the app bundle.
     std = Path(__file__).resolve().parents[1] / "ios/wasm-std"
     for name, expected in (
-        ("horizon-wasm-std-1.99.1.wasm", "3e961c6b0eaac00c85b7c8d203b41165b6f6337cbf6592bbd5e0410d875ee1c1"),
-        ("horizon-wasm-std.wasm", "123d39c44516ea2fed47f9a8099b5a96e35a675cf802a7e9aa4d149cb781296b"),
+        ("horizon-wasm-std-1.99.1.wasm", "c1d04e08fb402134fb849ae6cb5d5af518c1e5612d715a75b3757c2a5bd3ec5f"),
     ):
         checks.append((name, hashlib.sha256((std / name).read_bytes()).hexdigest(), expected))
     for label, actual, expected in checks:

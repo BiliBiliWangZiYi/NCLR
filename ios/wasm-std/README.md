@@ -11,8 +11,14 @@ API subscriptions during loading.
 
 | File | Bytes | Provenance and compatibility |
 |---|---:|---|
-| `horizon-wasm-std-1.99.1.wasm` | 652,157 | Rebuilt byte for byte with Rust 1.99.1 (`58cf8f9c35b355199727627d07ae34a4e2846d67`) and the pinned Horizon SDK. The release smoke package passes linking, API and initialization checks. |
-| `horizon-wasm-std.wasm` | 652,933 | Historical compatibility member for core hash `Cs1SJTbsAhpUU`. Exact compiler and SDK provenance remain unverified and are recorded as null in the manifest. |
+| `horizon-wasm-std-1.99.1.wasm` | 652,958 | Rebuilt for Horizon `87f37a793e5d08fbce702adf80f12c1f943157de` with Rust 1.99.1 (`58cf8f9c35b355199727627d07ae34a4e2846d67`) and the NCLR iOS layer. Passes linking in `nclr-wasm-verify`. |
+
+The former `horizon-wasm-std.wasm` member (core hash `Cs1SJTbsAhpUU`) is not
+shipped by the 87f37a build: the new loader rejects it for not declaring how
+much group state it holds, and the build verifier refuses a package that
+carries an invalid member. Its bytes are kept at
+`fixtures/wasm-std-legacy.wasm` for the fallback regression tests in
+`scripts/test-wasm-std.py`.
 
 ## Adding a member
 
