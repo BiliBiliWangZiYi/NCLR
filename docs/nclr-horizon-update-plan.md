@@ -47,20 +47,21 @@
   用 2da1c007 引擎构建的 `cargo-horizon-mod` 重新生成
   `fixtures/wasm-smoke/wasm_smoke.hmod`（`horizon-mod.toml` 的 sha512 更新为
   `cc60cecd…`），`nclr-wasm-verify ios/wasm-std <新 smoke>` 通过。
-- **当前最大缺口**：旧 87f37a smoke/模组自身调用表包含已改签名的 host call。
-  已为“枚举追加变体”型的三项调用加 `COMPATIBLE_CHANGED_CALLS` 白名单
-  （`Backend::level_block_shape`、`level_clip`、`level_clip_typed`），并为
-  `LevelDimensionType` 新增旧 34 字段返回编码 `LevelDimensionTypeV1`（旧 layout
-  的 guest 自动使用；`TicketController` 的旧 `u32(slot)` 入参布局也已由生成的 host
-  按旧 layout 解码，新 guest 保持完整形状）。旧 smoke 通过上述检查后，
-  `NCLR_DEBUG_CALL_MISMATCHES=1` 一次列出仍不匹配的 17 个调用（capability/registrar
-  的 block 能力、play_local_pcm/sound、client_command_invocation/fishing_hook、
-  Registrar::add_dimension/menu_recipe_book/register_ticket_controller、
-  ServerHost::data_fix/open_menu_type、held-EntityRenderLayer/EntityRenderer::submit）。
-  这些是下一批需要逐个判断是枚举追加（白名单）还是结构字段变化（适配）的目标。
-  旧夹具已在 `fixtures/compat/87f37a-wasm-smoke.hmod`；还没有 ABI 差异门禁和
-  完整旧模组回归集。iOS/Xcode 构建与真机验证也还没做。在这些完成前，旧模组还
-  不能算通过回归。
+- **当前最大缺口**：旧 ABI1 模组的兼容适配。
+  - import 侧已覆盖：枚举追加（shape/clip、OpenMenuError、DataKind 等白名单）、
+    `LevelDimensionTypeV1`、`TicketController` 旧 u32 入参/返回、以及 7 个追加字段结构
+    （`ModContainer`/`ModEnergyBuffer`/`ModFluidTanks`/`SoundPlay`/
+    `ClientFishingHook`/`DimensionSettings`/`Screen`）的 `*V1` 解码/返回适配；
+    `CommandArgumentValue` 插入 `Long` 的 `CommandInvocationV1` 也已加入。
+    `NCLR_DEBUG_CALL_MISMATCHES=1` 现在同时列出 import/export mismatch。
+  - 仍未完成：export 侧 16 个旧 hook 回调 mismatch（首个
+    `BlockEntityPart::can_place_item changed`），需要按旧 guest 的 hook 参数/返回做
+    旧 payload 编码；`held-EntityRenderLayer/Renderer::submit` 的 import 侧只是白名单，
+    `EntityRenderState` 新增 `item` 的运行时渲染载荷适配尚未实现/验证。若干 `*V1`
+    路径目前只验证了加载与编译，尚无真实运行时调用回归。
+  - 旧夹具在 `fixtures/compat/87f37a-wasm-smoke.hmod`；还没有 ABI 差异门禁和完整
+    旧模组回归集。iOS/Xcode 构建与真机验证也还没做。在这些完成前，旧模组还不能算
+    通过回归。
 
 ## 2. 总体架构：冻接口 + 适配层 + 自动化
 

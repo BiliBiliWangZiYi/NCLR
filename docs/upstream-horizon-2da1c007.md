@@ -80,24 +80,34 @@ target/CARGO_HOME 使用纯 ASCII 路径。
   形状），并放行 `Backend::level_mod_forced_chunks`、`chunk_set_mod_forced`、
   `chunk_set_transient_forced`、`level_request_chunk`；`player_open_mod_menu`
   （仅追加 `OpenMenuError` 变体）也加入白名单。
-  旧 smoke 现已通过上述检查；`NCLR_DEBUG_CALL_MISMATCHES=1`（诊断开关）一次
-  列出仍不匹配的 **17 个调用**：`CapabilityProviders::block_container/energy/
-  fluids`、`ClientHost::play_local_pcm/play_local_sound`、`ClientSession::
-  client_command_invocation/client_fishing_hook`、`Registrar::add_dimension/
-  block_container/block_energy/block_fluids/menu_recipe_book/
-  register_ticket_controller`、`ServerHost::data_fix/open_menu_type`、
-  `held-EntityRenderLayer::submit`、`held-EntityRenderer::submit`。
-  这些大多是 2da1c007 给相关结构体/枚举追加字段/变体造成的下一次需要适配的
-  目标；注意 `LevelDimensionTypeV1` 与 `TicketController` 旧入参路径目前只由
-  加载检查与编译覆盖，尚未被真实运行时调用回归。
+  2da1c007 还给多个 wire 结构体追加字段/变体。已为 `ModContainer`、`ModEnergyBuffer`、
+  `ModFluidTanks`、`SoundPlay`、`ClientFishingHook`、`DimensionSettings`、`Screen`
+  生成旧 `*V1` wire 形状与转换，生成 host 对旧 layout guest 解码旧参数（Returns 分别
+  为 `CapabilityProviders::{block_container,block_energy,block_fluids}` 与
+  `ClientSession::client_fishing_hook` 编码旧 `*V1` 返回）。`CommandArgumentValue`
+  在中间插入 `Long` 变体导致 `CommandInvocation` 变化，也加了
+  `CommandArgumentValueV1`/`CommandArgumentV1`/`CommandInvocationV1` 返回适配
+  （旧 guest 的 `Long` 值映射为 `Number(v as f64)`）；`open_menu_type`、`data_fix`、
+  `register_ticket_controller` 等追加型/返回变化已放行（旧 guest 的
+  `register_ticket_controller` 返回旧 u32 slot）。诊断开关
+  `NCLR_DEBUG_CALL_MISMATCHES=1` 现在同时收集 import 与 export mismatch。
+  import 侧只剩 `held-EntityRenderLayer::submit`、`held-EntityRenderer::submit`
+  （`EntityRenderState` 新增 `item: Option<ItemRenderState>`；目前仅把 import 侧
+  加白名单以允许加载，旧模组真正运行自定义渲染回调仍需旧 render-state payload 适配，
+  尚未验证）。旧 smoke 现在首个拒绝在 **export 侧**：
+  `BlockEntityPart::can_place_item changed`；export 侧共 16 个 mismatch（列表见
+  `fixtures/compat/README.md`），它们是旧 hook 回调，参数/返回 payload 变化需要
+  对旧 guest 做旧 payload 编码——这是下一阶段工作。
 
 ## 未完成 / 仍依赖其它环境
 
-- **旧 ABI1 模组兼容适配器仍不完整**：枚举追加型变化已能白名单兼容；但
-  `Backend::level_dimension_type` 这类结构字段变化仍需专门的 payload 适配器，
-  旧的 87f37a smoke 目前就卡在这一项。尚无 ABI 差异门禁、payload 投影 schema 化
-  与完整旧模组回归集（目前只有 `fixtures/compat/87f37a-wasm-smoke.hmod` 一个夹具；
-  见 `docs/nclr-horizon-update-plan.md` P0/P1）。
+- **旧 ABI1 模组兼容适配器仍不完整**：import 侧的枚举追加与结构 V1 适配已覆盖
+  旧 smoke 所需（见上），但 export 侧仍有 16 个 hook 回调 mismatch（首个是
+  `BlockEntityPart::can_place_item`），需要给旧 guest 的 hook 参数/返回做旧 payload
+  编码；`EntityRenderState` 的 `item` 字段还缺运行时渲染适配。尚无 ABI 差异门禁、
+  payload 投影 schema 化与完整旧模组回归集（目前只有
+  `fixtures/compat/87f37a-wasm-smoke.hmod` 一个夹具；见
+  `docs/nclr-horizon-update-plan.md` P0/P1）。
 - **iOS/Xcode 构建未验证**：没有 xcrun/iPhoneOS SDK；`horizon-ios` 静态库、
   `ios/build.sh`、`build-launcher.sh`、IPA 与真机启动/触控/Mod 加载/音频回归
   仍需 macOS + Xcode 27。iOS-only 代码（`#[cfg(target_os = "ios")]`）的

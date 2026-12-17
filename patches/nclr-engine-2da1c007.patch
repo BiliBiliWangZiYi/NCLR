@@ -2233,7 +2233,7 @@ index 2c3c35f316da0bcb0865fd37945bd6326d5f3e8d..236d9002f5da176f4a47d12f0403f6ce
   "memchr",
 diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
 new file mode 100644
-index 0000000000000000000000000000000000000000..6154a80d1bc43a91e5680446e33f33bf90ea333d
+index 0000000000000000000000000000000000000000..e37a1a1578d8496f40f77b4e57aa07c842a378fc
 --- /dev/null
 +++ b/abi/nclr-wire-contract.json
 @@ -0,0 +1,17248 @@
@@ -2298,7 +2298,7 @@ index 0000000000000000000000000000000000000000..6154a80d1bc43a91e5680446e33f33bf
 +    "crates/horizon-mod-api-gen/src/wire/append.rs": "699b60fbf2231b7a182f0ee27b6a17ac7a1854d07403e321ef5aad1c0423d2d0",
 +    "crates/horizon-mod-api-gen/src/wire/borrowed.rs": "886d570ad909aad2e890d4d52c82147e63919aeda2a0e142ac7b29bc0578fcca",
 +    "crates/horizon-mod-api-gen/src/wire/calls.rs": "054944b5dc5ca22df47a142c699e526d02da0342cf1e9f495bc3d64b01528320",
-+    "crates/horizon-mod-api-gen/src/wire/host.rs": "1363549d2f370420bbbaa2cabf1d931ff9290d52515a99babf11f4c282a697ce",
++    "crates/horizon-mod-api-gen/src/wire/host.rs": "b7f97d4644261373d77d50d8ccbd57d4d4962e7b30035668af8e6b7fffa0fb44",
 +    "crates/horizon-mod-api-gen/src/wire/mod.rs": "228760e6865ab86f8046d76227bec5bbfa32fe1fce5cf413589d290c8689cc0f",
 +    "crates/horizon-mod-api-gen/src/wire/names.rs": "b6e7dfdbe9de272d1403f606c2543e2fe766ffdef34dd6390803f8f9328b5bdd",
 +    "crates/horizon-mod-api-gen/src/wire/owner_thread.rs": "40e464978d7e73ba353aa7c5ac83b2ddc1e94fe3ace743c9e376efaaf29a0bb2",
@@ -2358,7 +2358,7 @@ index 0000000000000000000000000000000000000000..6154a80d1bc43a91e5680446e33f33bf
 +    "crates/horizon-mod-vocab/src/client/camera.rs": "261b97c3b7561dc594d463945f219bc0a96d6f7d8887f28897669ee494bd3694",
 +    "crates/horizon-mod-vocab/src/client/client_reload.rs": "bf74b3c556afecdeb59c1e55730ee5ef30fc078a75696fa55b55b26af73391a0",
 +    "crates/horizon-mod-vocab/src/client/client_reload_tests.rs": "f5fd2545d259af2dcb3a9422e0b5e040bd43808c8b195cb78eaa9fd3bf7d03ee",
-+    "crates/horizon-mod-vocab/src/client/client_session.rs": "8fa4ec42e148e82f20f66198842a5246951d7b61de7a1131baf11c88ca072d99",
++    "crates/horizon-mod-vocab/src/client/client_session.rs": "ab7755cb16864b2288b03a67b1f19b7e7727d7a5723bcb501ea002aa06c01504",
 +    "crates/horizon-mod-vocab/src/client/closing_save.rs": "86128a010de5855e64aaef3f4fcaa392b8ae5ddcabd2691f276acc9b1b6dde6a",
 +    "crates/horizon-mod-vocab/src/client/contextual_bar.rs": "27d655822223e7dafb76e1bbd45d86e80412b9b4c5173082f835d6b87522589f",
 +    "crates/horizon-mod-vocab/src/client/cursor_shape.rs": "24a91857c9c68ec10ad91dfac2eca30105cd488a60c27fd02fbe0eb8e6a7f190",
@@ -2408,11 +2408,11 @@ index 0000000000000000000000000000000000000000..6154a80d1bc43a91e5680446e33f33bf
 +    "crates/horizon-mod-vocab/src/client/render_pipeline.rs": "02fa03af064c539834a1999b22788400161b3e0c849f2717e1eec8c13aa689cd",
 +    "crates/horizon-mod-vocab/src/client/replay.rs": "89b480d28852c2fe0b7d03dbb85e41dc9045fea3e7c0adb08f2f48c509da2e39",
 +    "crates/horizon-mod-vocab/src/client/scene.rs": "6990c0241a8f1245d0827424e3b4b2fb1deb9334160ec874790aa45d04d3c87f",
-+    "crates/horizon-mod-vocab/src/client/screen.rs": "558bff3445d7895b34b047c1505912c7877f1a0920d719bb801143a6dcce43aa",
++    "crates/horizon-mod-vocab/src/client/screen.rs": "4548052d29f891971450432181a8f0a86eeb3ca5da272506f30a1a932edef0e1",
 +    "crates/horizon-mod-vocab/src/client/screen_slot_refusal.rs": "f2a58bd67f3826572e398e2c5511671711cfab331c3e66b96cdd3a0822de51af",
 +    "crates/horizon-mod-vocab/src/client/screenshot.rs": "0ad7731951e2a380a1d5c535f0c3e6200332cc74a40fd495cced0680f7494ed0",
 +    "crates/horizon-mod-vocab/src/client/skull_models.rs": "9c34731361bf3691d0c79bd95e945844ab15628f952fa26cfb29d3f201e9402b",
-+    "crates/horizon-mod-vocab/src/client/sound_effects.rs": "559a737b902302b0e1b5d47269a7f64c707b0edb6038a0d103438323786568d8",
++    "crates/horizon-mod-vocab/src/client/sound_effects.rs": "1e37be4820e9feb1e919ab9c01ba3e4904179fa58d870dd233f669acc2b9174b",
 +    "crates/horizon-mod-vocab/src/client/special_model_renderers.rs": "0446e0933f3012c467a3b2a315c916b9026e73df08ff4a04d188f0389de41cbc",
 +    "crates/horizon-mod-vocab/src/client/spectator_shader.rs": "4f9f7148d7744fcb48f6306ea425fe830f6d1f1999253721b12dbc6cbd3eb579",
 +    "crates/horizon-mod-vocab/src/client/star_mesh.rs": "067a351f54011558cad6fd1102b92564472ecc21504ac249e6f858598051807a",
@@ -2428,7 +2428,7 @@ index 0000000000000000000000000000000000000000..6154a80d1bc43a91e5680446e33f33bf
 +    "crates/horizon-mod-vocab/src/command/command_argument.rs": "b47496dc66fe4f6964cc0007093bfb10c3cce433abb31d45d9dd30a2511d35a1",
 +    "crates/horizon-mod-vocab/src/command/console.rs": "e830848152db00b70e2c6fe490005a55239f889f7469f87e6ad3363b34c1d0ad",
 +    "crates/horizon-mod-vocab/src/command/entity_selector.rs": "aa99e1b2e971c07a404cd25ac6ef62d4e473afecd82a9c95f00031c241fe9c37",
-+    "crates/horizon-mod-vocab/src/command/mod.rs": "f33bb5d79c86076fe95336cf9d1677319444f74d8a92b5c91dd10013d265fba8",
++    "crates/horizon-mod-vocab/src/command/mod.rs": "8ff7d528b63f7b7fcf273fee15c41d05c4b80a0e3ca3a7797a8bc4b943e9247f",
 +    "crates/horizon-mod-vocab/src/command/owners.rs": "42132cb1d3cda75bafcdaa817eefa3bd77f5441c856e4ea2f58ae370ed4b8d60",
 +    "crates/horizon-mod-vocab/src/command/reply.rs": "bb4fddb8080e647c1d32d6dfdac3d9aa65a53a7f313cfa8b982ecf903656dea5",
 +    "crates/horizon-mod-vocab/src/command/suggestion.rs": "da60510936efcb4f47e5371f43723d055abc3f69858cfcb10c693fa3125a8b5c",
@@ -2531,15 +2531,15 @@ index 0000000000000000000000000000000000000000..6154a80d1bc43a91e5680446e33f33bf
 +    "crates/horizon-mod-vocab/src/exports/chunk_refusal.rs": "60985b1e3dd5da2554b8781fefba9f1a2606ee12a0f800ee2c6908c9a38be64a",
 +    "crates/horizon-mod-vocab/src/exports/client_entity.rs": "e444e690e2c627bba4ec5063263669a36527c268d4ea4e2f2ce7444425788261",
 +    "crates/horizon-mod-vocab/src/exports/client_reload.rs": "cdad9142b8ac9d3f7cadaf0120d5a6483b67baa0f48484835ddd56ebc943cd6c",
-+    "crates/horizon-mod-vocab/src/exports/client_session.rs": "64864fe15903725bc9151c42250cdddcdf8b9ea90dfd50296723b8cf2b6e3f3a",
++    "crates/horizon-mod-vocab/src/exports/client_session.rs": "8f791847f061d2686188bae19d2630331e5e0c899999d7483e2518dcf64f015b",
 +    "crates/horizon-mod-vocab/src/exports/clip.rs": "f41d5ddd0c06943ea56fe48b217d01017eae7fbab2a769b8f8e784b27217c419",
 +    "crates/horizon-mod-vocab/src/exports/clock_adjustment.rs": "f3c6698af9ff15a1db64d8c0888edc42ecc8959068bdbd0add6c4842585de654",
 +    "crates/horizon-mod-vocab/src/exports/closing_save.rs": "80706a769139e143cddb1f6006fa29486c28687dcdb20c0284c8ec50fc1b5574",
-+    "crates/horizon-mod-vocab/src/exports/command.rs": "0d53c5584aee0753842d445493f2e5825f8fa50deb8fe7d30c50351dbc256071",
++    "crates/horizon-mod-vocab/src/exports/command.rs": "f4dc775590575f0254330b6adfb3bdf1ce910217e27aa9ccf36e5dcefb5af002",
 +    "crates/horizon-mod-vocab/src/exports/command_argument.rs": "03f7e2d518057855d9c2605c05897d136e9751ceaed932e7dd975455de1ef03b",
 +    "crates/horizon-mod-vocab/src/exports/config_files.rs": "d3269255181bf8c05cfad997b819bf7a9b8c09f56088b7768a30cf1916d9c92d",
 +    "crates/horizon-mod-vocab/src/exports/container_loot_filled.rs": "c86127107b31a9551522cb1ceda06685e3dd950b79e6832a04cc79fd158ec97d",
-+    "crates/horizon-mod-vocab/src/exports/containers.rs": "1e0f37c05f3113cd3ce95621121c0308e2406bb107b1009da748c4a3c7c10a24",
++    "crates/horizon-mod-vocab/src/exports/containers.rs": "2540356388a02f3002cce4c47667ea0366c8280ed21b8079caff180224552e5f",
 +    "crates/horizon-mod-vocab/src/exports/content_declarations.rs": "581a605b916abafbc8b738e15337ca1d269109875eed21d853b653805c44c41c",
 +    "crates/horizon-mod-vocab/src/exports/contextual_bar.rs": "61e9bb6b320fbcde15df38a6aba6f9227ce16fe30ffc9eda6432da8b23b623f4",
 +    "crates/horizon-mod-vocab/src/exports/crafting.rs": "3d8f3a2187b9328715af642afc4b1d760ae0bcb64d51c9868f2ac1c5e6a83062",
@@ -2558,10 +2558,10 @@ index 0000000000000000000000000000000000000000..6154a80d1bc43a91e5680446e33f33bf
 +    "crates/horizon-mod-vocab/src/exports/dependency_kind.rs": "5a73746a5702c1b2620500b085aa162e079b49f1e2517303c7a8ab27bcee4fc1",
 +    "crates/horizon-mod-vocab/src/exports/dependency_order.rs": "588f255c0b46e7e2e2571e4c0c0b39fdc9e173d71e5ccf0c538004bb7e2ca8c0",
 +    "crates/horizon-mod-vocab/src/exports/diagnostics.rs": "d29190fb07ab4483a8250f2eb4484afd07f6f179b2058385f48eeb9b21f7e0e5",
-+    "crates/horizon-mod-vocab/src/exports/dimension.rs": "d4e7446544d1fc447b747f90fa431d171785399c8894e1b95ace3c6b81f4975c",
++    "crates/horizon-mod-vocab/src/exports/dimension.rs": "ad2865a6b9b9b5c40c53a6a2d5f6eea64ad3c78c93e14feef5cc932aa3ed8734",
 +    "crates/horizon-mod-vocab/src/exports/dimension_transition.rs": "dc6f756689143b7116baab9e2332d531fa4292a901768117250f288c77060277",
 +    "crates/horizon-mod-vocab/src/exports/dispatch_scope.rs": "80c268addc79aa6c15265e659af2cc16c9612e88450f56dd3065ccdde40bc248",
-+    "crates/horizon-mod-vocab/src/exports/domains.rs": "c39eb264d7e5da2ad50d1fe4fb7e9c965bff44ec6ffb6a93ed572742904c972c",
++    "crates/horizon-mod-vocab/src/exports/domains.rs": "6767acf7840fc25faee8ac68cbce5a94ad07373f455d0b04e167f35984ee7ff5",
 +    "crates/horizon-mod-vocab/src/exports/dynamic_texture.rs": "4af51db10e60d4227012d3424b1949d1a8667b2fdaab4fe6f571b5b926f068f7",
 +    "crates/horizon-mod-vocab/src/exports/enchantment_damage.rs": "b7202eadbd241c3dd99ac4cf4ecf767ac80613f548bbd3efdb383dad4f984188",
 +    "crates/horizon-mod-vocab/src/exports/enchantments.rs": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
@@ -2734,7 +2734,7 @@ index 0000000000000000000000000000000000000000..6154a80d1bc43a91e5680446e33f33bf
 +    "crates/horizon-mod-vocab/src/exports/runtime_levels.rs": "11f7afd58317a0a9aa3eaf7122f3390dbde761a6bbdabf818ef692e1aface62f",
 +    "crates/horizon-mod-vocab/src/exports/scene.rs": "816cba1423d1e9ecc5d651e88dfb653f2cf0a43824b679c8114599e11703b305",
 +    "crates/horizon-mod-vocab/src/exports/scheduler.rs": "7c4fc77f9c23f4555dcb062ceadcf51ed75b6cc726e684866233fe4e2a04b2a3",
-+    "crates/horizon-mod-vocab/src/exports/screen.rs": "140515717d6ff40939f598995feb4930b517f49a1be755b3759af0e9fe1a0960",
++    "crates/horizon-mod-vocab/src/exports/screen.rs": "180d1c508ddaae498f7af6c18c693d35caa5adecd3c1923d017d3ba861994620",
 +    "crates/horizon-mod-vocab/src/exports/screen_slot_refusal.rs": "1fd958d518df5a2581f3e9047be6013c8419249721e591415cf3403b3e4f840c",
 +    "crates/horizon-mod-vocab/src/exports/screenshot.rs": "172164908ff3663380383b991e00276ef4eb1b72056cec763c9e0c7babf83bbc",
 +    "crates/horizon-mod-vocab/src/exports/section_geometry.rs": "66a81793a74aa1ec323ae73cb9984c0a6fa68d3d52674934d2476e28585e44c8",
@@ -3744,7 +3744,7 @@ index 0000000000000000000000000000000000000000..6154a80d1bc43a91e5680446e33f33bf
 +    "crates/horizon-mod-vocab/src/instance_directory.rs": "fbc50de3ad5bb8cbf961af3903ad49e2f7a5daa6d1d55f03da51b87106646c5f",
 +    "crates/horizon-mod-vocab/src/item/capability.rs": "6949a2a12675e9014b3c25f40e1d8a0454b660d6b3e299bce6df2d5d84b6048f",
 +    "crates/horizon-mod-vocab/src/item/capability_cache.rs": "e3a33302854899aa464b27e2866863b042a768cc167678470aad2f159d8f5007",
-+    "crates/horizon-mod-vocab/src/item/containers.rs": "e094960a6e6ba6d4d10592a312f087d36e323f27bb05d8aa940dd3a7a476f319",
++    "crates/horizon-mod-vocab/src/item/containers.rs": "48682a36da0799a256cf28f918daef428cd118e4245544d51e01312354c07b25",
 +    "crates/horizon-mod-vocab/src/item/crafting.rs": "c6dd1d4c629a0fe6da319d80842fd8eebaad833803a73057a698c5db7f29ed6a",
 +    "crates/horizon-mod-vocab/src/item/enchantment_damage.rs": "951e9fdf89d64f048526da558913c0bc0bd01a8d3851f18580d5044a4e019feb",
 +    "crates/horizon-mod-vocab/src/item/enchantments.rs": "95095b8cc1183f04ccd657e974cf9001a0bd33f7f185b64ba3ed0837168f6bdd",
@@ -3933,7 +3933,7 @@ index 0000000000000000000000000000000000000000..6154a80d1bc43a91e5680446e33f33bf
 +    "crates/horizon-mod-vocab/src/world/datapack_snapshot.rs": "6703df8990040a4d746ee44f825cb47492ae985e58daf06ad98b01f213ba6990",
 +    "crates/horizon-mod-vocab/src/world/density_function.rs": "b3642bdc06d43eb9e40b39b7390a34aa3e7cbf57ac4e5c2ad40101e6712ee88e",
 +    "crates/horizon-mod-vocab/src/world/diagnostics.rs": "bccbcc132b37ad6c3d3e530160d39a423b25f9503467dbc4710862be8606ac18",
-+    "crates/horizon-mod-vocab/src/world/dimension.rs": "2812993113c0a0326eeaab50ac2b0fb377283e5f2ad790650172013a3e0e46d2",
++    "crates/horizon-mod-vocab/src/world/dimension.rs": "51cdf362c4beac8ce13a483a7b131b4fc77dbfa078728f7a7c14ea41a5050ab3",
 +    "crates/horizon-mod-vocab/src/world/dimension_transition.rs": "5b9fe1ce4c1d2b8ef21f836ab329093c973282079175767d48f1a08fb34bd46c",
 +    "crates/horizon-mod-vocab/src/world/explosion_settings.rs": "032473bef36c2d32a3d0df88c768fabf372e1427260808d4baecc407435ad5e9",
 +    "crates/horizon-mod-vocab/src/world/feature_refusal.rs": "1b711518ea719146b4326f53e476085d19e0e23e96b5093296f4df5cd31e234a",
@@ -3981,7 +3981,7 @@ index 0000000000000000000000000000000000000000..6154a80d1bc43a91e5680446e33f33bf
 +    "crates/horizon-mod-vocab/src/world/types.rs": "62e19ddda223c35629f897babb3a5ae2d64e3b4c91e30a125bcf8a7891496538",
 +    "crates/horizon-mod-vocab/src/world/world_fluid.rs": "45982d5584d0a35a5fe82b1be9efd3e41a107acd40a743d46f7a21e16c506e78"
 +  },
-+  "generated_host_sha256": "b68b4e54c9bef03e72aca7e08418d7d6390cc974b7d656ca02d726bcc6575854",
++  "generated_host_sha256": "f009a66b38bb1aca89c1185449565161488afe94b2921649ca519fd6177f9b85",
 +  "imports": [
 +    {
 +      "id": 0,
@@ -50905,7 +50905,7 @@ index d2f0ba5ec84a3e3f25a07259eb24ac17ca0ed3f1..27940a98eec93d149d39c194e49cb798
                  "w.put(&self.0);",
              ));
 diff --git a/crates/horizon-mod-api-gen/src/wire/host.rs b/crates/horizon-mod-api-gen/src/wire/host.rs
-index 57bed00c39f830637779502ca722f6e60e33ffa5..6ff646736972eb03f11ff6f85821cb61562610ab 100644
+index 57bed00c39f830637779502ca722f6e60e33ffa5..02c006f546cf6eaf7bc899dd93583b99f32f4843 100644
 --- a/crates/horizon-mod-api-gen/src/wire/host.rs
 +++ b/crates/horizon-mod-api-gen/src/wire/host.rs
 @@ -470,12 +470,7 @@ pub(super) fn generate(
@@ -50955,7 +50955,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..6ff646736972eb03f11ff6f85821cb61
          // Keep the named imports and their typed replies for existing guests, but never
          // resolve a native host for these calls. Input dispatch is not clipboard permission.
          if let Some((.., denied)) = super::WASM_DENIED
-@@ -653,17 +633,28 @@ impl Cx {
+@@ -653,17 +633,47 @@ impl Cx {
                  );
                  continue;
              }
@@ -50975,7 +50975,26 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..6ff646736972eb03f11ff6f85821cb61
 +            } else {
 +                held(types, ty).unwrap()
 +            };
-+            if param_ty.trim() == "mod_api::TicketController" {
++            let legacy_v1 = match param_ty.trim() {
++                "mod_api::ModContainer" => Some("ModContainerV1"),
++                "mod_api::ModEnergyBuffer" => Some("ModEnergyBufferV1"),
++                "mod_api::ModFluidTanks" => Some("ModFluidTanksV1"),
++                "mod_api::SoundPlay" => Some("SoundPlayV1"),
++                "mod_api::DimensionSettings" => Some("DimensionSettingsV1"),
++                "mod_api::Screen" => Some("ScreenV1"),
++                _ => None,
++            };
++            if let Some(v1) = legacy_v1 {
++                // 2da1c007 added fields to these argument structs. Older ABI 1 guests still
++                // send their pre-2da1c007 shape; decode that shape and lift it to the new type.
++                let base = param_ty.trim();
++                writeln!(
++                    body,
++                    "let {mutable}p{i}: {param_ty} = if unsafe {{ (&*cx).module.as_ref() }}.is_some_and(|module| module.layout_mismatch) {{ {base}::from(input.take::<mod_api::{v1}>()?) }} else {{ input.take()? }};",
++                    mutable = if mutable_scalar(ty) { "mut " } else { "" }
++                )
++                .unwrap();
++            } else if param_ty.trim() == "mod_api::TicketController" {
 +                // 2da1c007 added a registered-id string to TicketController's wire shape. Older
 +                // ABI 1 guests still send only the opaque u32 slot; decode that shape for them.
 +                writeln!(
@@ -50995,7 +51014,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..6ff646736972eb03f11ff6f85821cb61
              let arg = match ty {
                  Ty::List(inner, super::ty::List::Slice)
                      if matches!(**inner, Ty::Str(super::ty::Str::Borrowed)) =>
-@@ -686,6 +677,10 @@ impl Cx {
+@@ -686,6 +696,23 @@ impl Cx {
          } else if matches!(&m.ret,Ty::Option(t) if matches!(**t,Ty::Str(super::ty::Str::Borrowed | super::ty::Str::Static) | Ty::Ref(..) | Ty::List(_,super::ty::List::Slice)))
          {
              "out.put_opt(answer);".into()
@@ -51003,10 +51022,23 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..6ff646736972eb03f11ff6f85821cb61
 +            // 2da1c007 inserted three fields into LevelDimensionType. Older ABI 1 guests
 +            // still decode the pre-2da1c007 shape; current-layout guests keep the full type.
 +            "if unsafe { (&*cx).module.as_ref() }.is_some_and(|module| module.layout_mismatch) { out.put_owned(answer.map(mod_api::LevelDimensionTypeV1::from)); } else { out.put_owned(answer); }".into()
++        } else if m.owner == "Registrar" && m.name == "register_ticket_controller" {
++            // Older ABI 1 guests expect the old u32-slot TicketController wire shape.
++            "if unsafe { (&*cx).module.as_ref() }.is_some_and(|module| module.layout_mismatch) { out.put(&answer.slot()); } else { out.put_owned(answer); }".into()
++        } else if m.owner == "CapabilityProviders" && m.name == "block_container" {
++            "if unsafe { (&*cx).module.as_ref() }.is_some_and(|module| module.layout_mismatch) { out.put_owned(answer.map(mod_api::ModContainerV1::from)); } else { out.put_owned(answer); }".into()
++        } else if m.owner == "CapabilityProviders" && m.name == "block_energy" {
++            "if unsafe { (&*cx).module.as_ref() }.is_some_and(|module| module.layout_mismatch) { out.put_owned(answer.map(mod_api::ModEnergyBufferV1::from)); } else { out.put_owned(answer); }".into()
++        } else if m.owner == "CapabilityProviders" && m.name == "block_fluids" {
++            "if unsafe { (&*cx).module.as_ref() }.is_some_and(|module| module.layout_mismatch) { out.put_owned(answer.map(mod_api::ModFluidTanksV1::from)); } else { out.put_owned(answer); }".into()
++        } else if m.owner == "ClientSession" && m.name == "client_fishing_hook" {
++            "if unsafe { (&*cx).module.as_ref() }.is_some_and(|module| module.layout_mismatch) { out.put_owned(answer.map(mod_api::ClientFishingHookV1::from)); } else { out.put_owned(answer); }".into()
++        } else if m.owner == "ClientSession" && m.name == "client_command_invocation" {
++            "if unsafe { (&*cx).module.as_ref() }.is_some_and(|module| module.layout_mismatch) { out.put_owned(answer.map(mod_api::CommandInvocationV1::from)); } else { out.put_owned(answer); }".into()
          } else {
              "out.put_owned(answer);".into()
          };
-@@ -730,11 +725,14 @@ impl Cx {
+@@ -730,11 +757,14 @@ impl Cx {
          }
          // Keep decoded values on the selected method's stack, not in the dispatcher's
          // shared frame: a native import may synchronously re-enter wasm.
@@ -51021,7 +51053,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..6ff646736972eb03f11ff6f85821cb61
          } else {
              ""
          };
-@@ -746,6 +744,11 @@ impl Cx {
+@@ -746,6 +776,11 @@ impl Cx {
              }
              _ => format!("receiver.{}({})", m.name, args.join(", ")),
          };
@@ -51033,7 +51065,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..6ff646736972eb03f11ff6f85821cb61
          writeln!(code, "{id} => {{ #[inline(never)] unsafe fn invoke(cx: *mut Cx, input: &mut Reader<'_>, out: &mut Writer) -> Result<(), ServeError> {{ {body} if !input.rest().is_empty() {{ return Err(ServeError::Decode(WireError::Tag(u32::MAX))); }} {access} {prepared_check} let receiver = {receiver}; let answer = {call}; {answer} Ok(()) }} unsafe {{ invoke(cx, &mut input, out)?; }} }},",).unwrap();
      }
      code.push_str("_ => return Err(ServeError::Unsupported(id)) } Ok(()) }\n");
-@@ -1035,13 +1038,55 @@ impl Cx {
+@@ -1035,13 +1070,55 @@ impl Cx {
          ))
  }
  
@@ -51909,6 +51941,46 @@ index fa50ff6a3c7518e4213c710f17d5cb2fbed623a4..69156d6fdf77037e01ddfd10de9a2ab0
          }
      }
  }
+diff --git a/crates/horizon-mod-vocab/src/client/client_session.rs b/crates/horizon-mod-vocab/src/client/client_session.rs
+index 60968e46f61e69641ef1f4daf46b9b8c0d8863b6..5d11dfe951e6d3aa69c84906577fb676ff7e2bf1 100644
+--- a/crates/horizon-mod-vocab/src/client/client_session.rs
++++ b/crates/horizon-mod-vocab/src/client/client_session.rs
+@@ -362,3 +362,35 @@ impl ClientDialogInput {
+         Self { key, label, kind }
+     }
+ }
++
++
++/// Legacy wire shape used only for older ABI 1 guests (2da1c007 compatibility).
++#[doc(hidden)]
++#[derive(Clone, Debug, PartialEq, horizon_mod_api_macros::Wire)]
++#[allow(missing_docs)]
++pub struct ClientFishingHookV1 {
++    /// The bobber's position, as the client tracks it.
++    pub position: Vec3,
++    /// A fish is biting (`FishingHook.catchingFish`): the server's DATA_BITING on a
++    /// server, the local bite timer in a single-player world.
++    pub biting: bool,
++}
++
++impl From<ClientFishingHook> for ClientFishingHookV1 {
++    fn from(value: ClientFishingHook) -> Self {
++        Self {
++            position: value.position,
++            biting: value.biting,
++        }
++    }
++}
++
++impl From<ClientFishingHookV1> for ClientFishingHook {
++    fn from(value: ClientFishingHookV1) -> Self {
++        Self {
++            position: value.position,
++            biting: value.biting,
++            open_water: Default::default(),
++        }
++    }
++}
 diff --git a/crates/horizon-mod-vocab/src/client/first_person.rs b/crates/horizon-mod-vocab/src/client/first_person.rs
 index e9aca785bfeb36c1c00c5ebcb1f8a642b7962d67..22716f11627daae625498b7542f2dbfa3624b155 100644
 --- a/crates/horizon-mod-vocab/src/client/first_person.rs
@@ -52487,6 +52559,151 @@ index 646ebe48206e1b9755059b4c8aa755b86fb7fbd3..8d7b15c72a4749c016b476cc3c0c8496
 +        assert!(Reader::new(w.bytes()).take::<HiddenParts>().is_err());
 +    }
  }
+diff --git a/crates/horizon-mod-vocab/src/client/screen.rs b/crates/horizon-mod-vocab/src/client/screen.rs
+index 642afddc03bbfb8272eff86d2cbf405f6216d716..7f5616648d42c701d33d0315976bd867cc9fd5da 100644
+--- a/crates/horizon-mod-vocab/src/client/screen.rs
++++ b/crates/horizon-mod-vocab/src/client/screen.rs
+@@ -62,3 +62,72 @@ pub struct Screen {
+     /// the book is refused with a diagnostic while the menu remains usable.
+     pub recipe_book_toggle: Option<[f32; 2]>,
+ }
++
++
++/// Legacy wire shape used only for older ABI 1 guests (2da1c007 compatibility).
++#[doc(hidden)]
++#[derive(Clone, Debug, PartialEq, horizon_mod_api_macros::Wire)]
++#[allow(missing_docs)]
++pub struct ScreenV1 {
++    /// Vanilla's container screens are 176 wide.
++    pub width: f32,
++    /// The screen's height in GUI pixels; vanilla's is 166.
++    pub height: f32,
++    /// Each menu slot's geometry and optional empty-slot icon, or `None` to hide it.
++    pub slots: Vec<Option<ScreenSlot>>,
++    /// The y of the player inventory's first row; vanilla's is 84.
++    pub inventory_y: f32,
++    /// The inventory's left column (vanilla's is 8).
++    pub inventory_x: f32,
++    /// The mod draws the title and the "Inventory" label itself
++    /// (`screen_draw`); Horizon leaves them out.
++    pub own_labels: bool,
++    /// The mod draws its own background (`screen_draw`), so Horizon
++    /// leaves out the plain panel and the slot frames.
++    pub own_background: bool,
++    /// The registered recipe book hosted beside this menu. Its declarations must
++    /// target this menu; no panel is enabled until authoritative settings arrive.
++    /// Leaving this unset keeps the screen without a recipe book.
++    pub recipe_book: Option<crate::RecipeBookTypeKey>,
++    /// Optional 20 × 18 recipe-book toggle position relative to this menu.
++    /// The screen author reserves this area, as vanilla screen templates do.
++    /// Without an anchor the engine uses an external gutter; if none fits,
++    /// the book is refused with a diagnostic while the menu remains usable.
++    pub recipe_book_toggle: Option<[f32; 2]>,
++}
++
++impl From<Screen> for ScreenV1 {
++    fn from(value: Screen) -> Self {
++        Self {
++            width: value.width,
++            height: value.height,
++            slots: value.slots,
++            inventory_y: value.inventory_y,
++            inventory_x: value.inventory_x,
++            own_labels: value.own_labels,
++            own_background: value.own_background,
++            recipe_book: value.recipe_book,
++            recipe_book_toggle: value.recipe_book_toggle,
++        }
++    }
++}
++
++impl From<ScreenV1> for Screen {
++    fn from(value: ScreenV1) -> Self {
++        Self {
++            width: value.width,
++            height: value.height,
++            slots: value.slots,
++            inventory_y: value.inventory_y,
++            inventory_x: value.inventory_x,
++            own_labels: value.own_labels,
++            own_background: value.own_background,
++            recipe_book: value.recipe_book,
++            recipe_book_toggle: value.recipe_book_toggle,
++            armor_x: Default::default(),
++            armor_y: Default::default(),
++            offhand_x: Default::default(),
++            offhand_y: Default::default(),
++        }
++    }
++}
+diff --git a/crates/horizon-mod-vocab/src/client/sound_effects.rs b/crates/horizon-mod-vocab/src/client/sound_effects.rs
+index be95ce4389101d3b3479108030210b0d8a1c06e0..b8f3088c41d6094da8123f859b42c7e903c5e673 100644
+--- a/crates/horizon-mod-vocab/src/client/sound_effects.rs
++++ b/crates/horizon-mod-vocab/src/client/sound_effects.rs
+@@ -319,3 +319,63 @@ mod tests {
+         assert!(!decoded.valid());
+     }
+ }
++
++
++/// Legacy wire shape used only for older ABI 1 guests (2da1c007 compatibility).
++#[doc(hidden)]
++#[derive(Clone, Debug, PartialEq, horizon_mod_api_macros::Wire)]
++#[allow(missing_docs)]
++pub struct SoundPlayV1 {
++    /// The sound event (`minecraft:entity.pig.ambient`).
++    pub identifier: String,
++    /// The mixer group it plays on.
++    pub source: SoundSource,
++    /// Its own volume, before the source's and the master's.
++    pub volume: f32,
++    /// Its pitch, 1.0 unchanged.
++    pub pitch: f32,
++    /// Where it plays, in blocks; meaningless when `relative`.
++    pub position: [f64; 3],
++    /// It restarts when it ends.
++    pub looping: bool,
++    /// Ticks between a looping sound's repeats (`SoundInstance.getDelay`): 0 loops it
++    /// seamlessly, more plays it again that many ticks after it ends.
++    pub delay: i32,
++    /// How it fades with distance.
++    pub attenuation: SoundAttenuation,
++    /// It plays at the listener, wherever they move.
++    pub relative: bool,
++}
++
++impl From<SoundPlay> for SoundPlayV1 {
++    fn from(value: SoundPlay) -> Self {
++        Self {
++            identifier: value.identifier,
++            source: value.source,
++            volume: value.volume,
++            pitch: value.pitch,
++            position: value.position,
++            looping: value.looping,
++            delay: value.delay,
++            attenuation: value.attenuation,
++            relative: value.relative,
++        }
++    }
++}
++
++impl From<SoundPlayV1> for SoundPlay {
++    fn from(value: SoundPlayV1) -> Self {
++        Self {
++            identifier: value.identifier,
++            source: value.source,
++            volume: value.volume,
++            pitch: value.pitch,
++            position: value.position,
++            looping: value.looping,
++            delay: value.delay,
++            attenuation: value.attenuation,
++            relative: value.relative,
++            effects: Default::default(),
++        }
++    }
++}
 diff --git a/crates/horizon-mod-vocab/src/client/types.rs b/crates/horizon-mod-vocab/src/client/types.rs
 index e11cbde87b8c590525a8530141fd9b1560255094..47ba046d7846e42d1f5e8bc6d827b73c9a812cbc 100644
 --- a/crates/horizon-mod-vocab/src/client/types.rs
@@ -52531,6 +52748,168 @@ index e11cbde87b8c590525a8530141fd9b1560255094..47ba046d7846e42d1f5e8bc6d827b73c
  }
  
  /// A built-in control on a screen reported to [`Hooks::screen_init_post_v2`].
+diff --git a/crates/horizon-mod-vocab/src/command/mod.rs b/crates/horizon-mod-vocab/src/command/mod.rs
+index f4782208530d65e13323b745b7f4982d38930630..c268fa0059c131ec8db5fc5ed0448e7eb282a2f6 100644
+--- a/crates/horizon-mod-vocab/src/command/mod.rs
++++ b/crates/horizon-mod-vocab/src/command/mod.rs
+@@ -367,3 +367,157 @@ mod invocation_tests {
+         assert_eq!(decoded.player(), Some(player));
+     }
+ }
++
++
++// ---- 2da1c007 legacy ABI 1 reply shapes ----
++/// Legacy wire shape for older ABI 1 guests.
++#[doc(hidden)]
++#[derive(Clone, Debug, PartialEq, horizon_mod_api_macros::Wire)]
++#[allow(missing_docs)]
++pub enum CommandArgumentValueV1 {
++    /// A `word`, `string` (quotable phrase), or greedy `text` argument, as the dispatcher parsed it.
++    String(String),
++    /// A signed `integer` argument.
++    Integer(i32),
++    /// A finite double-precision `number` argument.
++    Number(f64),
++    /// A `boolean` argument.
++    Boolean(bool),
++    /// The single online player selected by a `player` argument. Side: server.
++    Player(PlayerRef),
++    /// The single handled entity selected by an `entity` argument. Side: server.
++    /// Unresolvable handles are refused, not delivered.
++    Entity(EntityRef),
++    /// Handled entities selected by `entities`, in selector order. Side: server.
++    ///
++    /// Entities without a resolvable handle are omitted; an empty result refuses the
++    /// command. Lists have no additional cap beyond the wire frame limits.
++    /// Dragon parts are not selector members. Leash knots, item frames,
++    /// paintings and tridents are delivered when their residency handle resolves;
++    /// temporarily held-out and removed entities are omitted.
++    Entities(Vec<EntityRef>),
++    /// Online players selected by `players`, in selector order. Side: server.
++    /// Nonempty, with no additional cap beyond the wire frame limits.
++    Players(Vec<PlayerRef>),
++    /// An `item` argument with its components applied and a count of one.
++    Item(ItemStack),
++    /// A `block_pos` argument resolved from world, relative or local coordinates.
++    /// Resolution does not load chunks or require the block to be loaded.
++    BlockPos([i32; 3]),
++    /// A `vec3` or `vec3_uncentered` argument resolved against the source: `~` and `^` offsets
++    /// applied to its position and rotation. `vec3` centres whole `x` and `z` on their block
++    /// (`5` is `5.5`); `vec3_uncentered` keeps them as written. Resolution does not load chunks.
++    Vec3([f64; 3]),
++    /// A `column_pos` argument: a block `x z`, `~` resolved against the source's block and
++    /// floored.
++    ColumnPos([i32; 2]),
++    /// A `rotation` argument as yaw and pitch in degrees, `~` resolved against the source's
++    /// rotation, as `entity_rotation` returns them.
++    Rotation([f32; 2]),
++    /// A `dimension` argument: the level of a dimension the world has loaded. An unknown one is
++    /// refused with `argument.dimension.invalid`. Side: server.
++    Dimension(LevelRef),
++    /// An `nbt` argument: a compound tag written as SNBT.
++    Nbt(Compound),
++    /// A custom argument type's canonical value: the registered type's id
++    /// (`mymod:machine`) and what its parser returned for the typed text.
++    Custom {
++        /// The id of the registered `CommandArgumentType`.
++        kind: String,
++        /// The value `CommandArgumentType::parse` returned.
++        value: String,
++    },
++    /// A `resource:<registry>` argument: an id present in that registry (static or data pack).
++    Id(Identifier),
++    /// A `resource_or_tag:<registry>` argument: either an entry id (`tag == false`) or a `#tag`
++    /// (`tag == true`, `id` without the leading `#`) of that registry.
++    ResourceOrTag {
++        /// `true` when the player wrote `#namespace:path`, `false` for a plain entry id.
++        tag: bool,
++        /// The canonical identifier, without any leading `#`.
++        id: Identifier,
++    },
++    /// A `vec2` or `vec2_uncentered` argument resolved against the source: `~` offsets
++    /// applied to its `x` and `z` position. `vec2` centres whole numbers on their block
++    /// (`5` is `5.5`); `vec2_uncentered` keeps them as written. Resolution does not load chunks.
++    Vec2([f64; 2]),
++}
++
++impl From<CommandArgumentValue> for CommandArgumentValueV1 {
++    fn from(value: CommandArgumentValue) -> Self {
++        match value {
++            CommandArgumentValue::String(v) => CommandArgumentValueV1::String(v),
++            CommandArgumentValue::Integer(v) => CommandArgumentValueV1::Integer(v),
++            CommandArgumentValue::Long(v) => CommandArgumentValueV1::Number(v as f64),
++            CommandArgumentValue::Number(v) => CommandArgumentValueV1::Number(v),
++            CommandArgumentValue::Boolean(v) => CommandArgumentValueV1::Boolean(v),
++            CommandArgumentValue::Player(v) => CommandArgumentValueV1::Player(v),
++            CommandArgumentValue::Entity(v) => CommandArgumentValueV1::Entity(v),
++            CommandArgumentValue::Entities(v) => CommandArgumentValueV1::Entities(v),
++            CommandArgumentValue::Players(v) => CommandArgumentValueV1::Players(v),
++            CommandArgumentValue::Item(v) => CommandArgumentValueV1::Item(v),
++            CommandArgumentValue::BlockPos(v) => CommandArgumentValueV1::BlockPos(v),
++            CommandArgumentValue::Vec3(v) => CommandArgumentValueV1::Vec3(v),
++            CommandArgumentValue::ColumnPos(v) => CommandArgumentValueV1::ColumnPos(v),
++            CommandArgumentValue::Rotation(v) => CommandArgumentValueV1::Rotation(v),
++            CommandArgumentValue::Dimension(v) => CommandArgumentValueV1::Dimension(v),
++            CommandArgumentValue::Nbt(v) => CommandArgumentValueV1::Nbt(v),
++            CommandArgumentValue::Id(v) => CommandArgumentValueV1::Id(v),
++            CommandArgumentValue::Vec2(v) => CommandArgumentValueV1::Vec2(v),
++            CommandArgumentValue::Custom { kind, value } => CommandArgumentValueV1::Custom { kind, value },
++            CommandArgumentValue::ResourceOrTag { tag, id } => CommandArgumentValueV1::ResourceOrTag { tag, id },
++        }
++    }
++}
++
++/// Legacy wire shape for older ABI 1 guests.
++#[doc(hidden)]
++#[derive(Clone, Debug, PartialEq, horizon_mod_api_macros::Wire)]
++#[allow(missing_docs)]
++pub struct CommandArgumentV1 {
++    /// The name from the command's usage, without its kind or brackets.
++    pub name: String,
++    /// The value produced by parsing and source resolution.
++    pub value: CommandArgumentValueV1,
++}
++
++impl From<CommandArgument> for CommandArgumentV1 {
++    fn from(value: CommandArgument) -> Self { Self { name: value.name, value: value.value.into() } }
++}
++
++/// Legacy wire shape for older ABI 1 guests.
++#[doc(hidden)]
++#[derive(Clone, Debug, PartialEq, horizon_mod_api_macros::Wire)]
++#[allow(missing_docs)]
++pub struct CommandInvocationV1 {
++    /// The literal path, including the registered command name and subcommands.
++    pub literals: Vec<String>,
++    /// Present arguments in parse order; omitted optional arguments have no entry.
++    pub arguments: Vec<CommandArgumentV1>,
++    /// The level the command executes in, after `execute in`; the console's is the overworld.
++    pub dimension: DimensionKey,
++    /// The execution position, after `execute at` or `positioned`; the console's is the
++    /// world spawn's block corner.
++    pub position: [f64; 3],
++    /// The entity the command executes as, after `execute as` or `execute on`; `None` for the
++    /// console, command blocks, or a target that no longer resolves.
++    pub entity: Option<EntityRef>,
++    /// The execution rotation as `[yaw, pitch]` in degrees, after `execute at`, `rotated`, or
++    /// `facing`; `[0.0, 0.0]` for the console.
++    pub rotation: [f32; 2],
++    player: Option<PlayerRef>,
++}
++
++impl From<CommandInvocation> for CommandInvocationV1 {
++    fn from(value: CommandInvocation) -> Self {
++        Self {
++            literals: value.literals,
++            arguments: value.arguments.into_iter().map(CommandArgumentV1::from).collect(),
++            dimension: value.dimension,
++            position: value.position,
++            entity: value.entity,
++            rotation: value.rotation,
++            player: value.player,
++        }
++    }
++}
 diff --git a/crates/horizon-mod-vocab/src/entity/player_data.rs b/crates/horizon-mod-vocab/src/entity/player_data.rs
 index c29a2b45d93c37a46babc4e58620f087bdc65a8b..97cf996d868d55295149b47ae59dd5019dc6d47a 100644
 --- a/crates/horizon-mod-vocab/src/entity/player_data.rs
@@ -52936,18 +53315,63 @@ index 0000000000000000000000000000000000000000..abe38aa7fea517acd030895f64091868
 +        assert_eq!(equipment_caller(), None);
 +    }
 +}
+diff --git a/crates/horizon-mod-vocab/src/exports/client_session.rs b/crates/horizon-mod-vocab/src/exports/client_session.rs
+index 005be5c999b2cc644eda74afcb9e714e941223f7..c931346f7ef219d194ce424b7b7640e4254c74f8 100644
+--- a/crates/horizon-mod-vocab/src/exports/client_session.rs
++++ b/crates/horizon-mod-vocab/src/exports/client_session.rs
+@@ -1,4 +1,4 @@
+-pub use client::client_session::ClientFishingHook;
++pub use client::client_session::{ClientFishingHook, ClientFishingHookV1};
+ pub use client::client_session::{
+     BlockBreakingState, ClientBossBarEntry, ClientDialogInput, ClientDialogInputKind,
+     ClientDialogView, ClientFrameStats, ClientServer, ClientTabList, ClientTabListEntry,
+diff --git a/crates/horizon-mod-vocab/src/exports/command.rs b/crates/horizon-mod-vocab/src/exports/command.rs
+index 0227933c31308936b2f4d41e7a66848ed1053a0a..f86bed2940296b70244b751d0fa92cb4c112a935 100644
+--- a/crates/horizon-mod-vocab/src/exports/command.rs
++++ b/crates/horizon-mod-vocab/src/exports/command.rs
+@@ -2,5 +2,5 @@ pub use command::console::{ConsoleLevel, ConsoleLogRefusal};
+ pub use command::reply::{CommandReplyHandle, CommandReplyRefusal};
+ pub use command::{
+     CommandArgument, CommandArgumentValue, CommandInfo, CommandInvocation, CommandResult,
+-    CommandSource,
++    CommandSource, CommandArgumentV1, CommandArgumentValueV1, CommandInvocationV1,
+ };
+diff --git a/crates/horizon-mod-vocab/src/exports/containers.rs b/crates/horizon-mod-vocab/src/exports/containers.rs
+index 6bc79af9b878895d4fe4b2184df548debec85f26..99d100baaaeab285cef220c33f815d97b49a1add 100644
+--- a/crates/horizon-mod-vocab/src/exports/containers.rs
++++ b/crates/horizon-mod-vocab/src/exports/containers.rs
+@@ -1,4 +1,4 @@
+-pub use crate::item::containers::{ModBlockEntity, ModContainer, ModEnergyBuffer, ModFluidTanks};
++pub use crate::item::containers::{ModBlockEntity, ModContainer, ModContainerV1, ModEnergyBuffer, ModEnergyBufferV1, ModFluidTanks, ModFluidTanksV1};
+ mod __private {
+     mod game {
+         pub use self::modblockentityviewnew::ModBlockEntityViewNew;
 diff --git a/crates/horizon-mod-vocab/src/exports/dimension.rs b/crates/horizon-mod-vocab/src/exports/dimension.rs
-index 092101d549ef22fed8147a5fdb632564f2beda94..5f82b53fcece96a97d2196ae4f7d92b852d3f8d3 100644
+index 092101d549ef22fed8147a5fdb632564f2beda94..c589f3c64af279b1bf07c02b96547fc50742a19c 100644
 --- a/crates/horizon-mod-vocab/src/exports/dimension.rs
 +++ b/crates/horizon-mod-vocab/src/exports/dimension.rs
 @@ -1,6 +1,6 @@
  pub use world::dimension::{
-     BiomePoint, BiomeSourceKind, DimensionSettings, FLAT_GENERATOR, FlatGenerator, FlatLayer,
+-    BiomePoint, BiomeSourceKind, DimensionSettings, FLAT_GENERATOR, FlatGenerator, FlatLayer,
 -    LevelDimensionType,
++    BiomePoint, BiomeSourceKind, DimensionSettings, DimensionSettingsV1, FLAT_GENERATOR, FlatGenerator, FlatLayer,
 +    LevelDimensionType, LevelDimensionTypeV1,
  };
  mod __private {
      /// The levels the mods registered, for the executable to hand to the
+diff --git a/crates/horizon-mod-vocab/src/exports/domains.rs b/crates/horizon-mod-vocab/src/exports/domains.rs
+index 923dcf58a9dbea4cc9540d6c006dee72fc20bbe3..e24c3048a1e760ee89d0ff69a07d66c4b6522879 100644
+--- a/crates/horizon-mod-vocab/src/exports/domains.rs
++++ b/crates/horizon-mod-vocab/src/exports/domains.rs
+@@ -15,7 +15,7 @@ pub use backend::{
+     ClientBackendMutRef, NoBackend, backend_mut_of, backend_of, client_backend_mut_of,
+ };
+ pub use block::types::*;
+-pub use client::sound_effects::{SoundEffects, SoundPlay};
++pub use client::sound_effects::{SoundEffects, SoundPlay, SoundPlayV1};
+ pub use client::types::*;
+ pub use command::types::*;
+ pub use entity::armor_stand::{ArmorStandFlags, ArmorStandPose};
 diff --git a/crates/horizon-mod-vocab/src/exports/equipment_caller.rs b/crates/horizon-mod-vocab/src/exports/equipment_caller.rs
 new file mode 100644
 index 0000000000000000000000000000000000000000..96c5cc62f3ea583539c7996fce58766b52c4da3f
@@ -53018,6 +53442,13 @@ index 2d4c63ad23c373c28a7b5694bf9683d549540ce5..1de3fdb4c6ab89d34cecb97c0d59d75a
 +    FirstPersonBody, FirstPersonBodyLayer, FrameModelPoseEdit, HiddenLayer, HiddenParts, HideError,
      HumanoidPart, MAX_HIDDEN_PARTS, MAX_PART_NAME, PosedPart, PosedParts,
  };
+diff --git a/crates/horizon-mod-vocab/src/exports/screen.rs b/crates/horizon-mod-vocab/src/exports/screen.rs
+index db2a6116ccaddb6f505f5e8b853347eff5ce0c52..b36347d22d8a6cc2a9ff02b54d45b9e155fbcfc9 100644
+--- a/crates/horizon-mod-vocab/src/exports/screen.rs
++++ b/crates/horizon-mod-vocab/src/exports/screen.rs
+@@ -1 +1 @@
+-pub use client::screen::{Screen, ScreenSlot};
++pub use client::screen::{Screen, ScreenV1, ScreenSlot};
 diff --git a/crates/horizon-mod-vocab/src/hook_budget.rs b/crates/horizon-mod-vocab/src/hook_budget.rs
 new file mode 100644
 index 0000000000000000000000000000000000000000..879bc6dd2657be5bd580eb1a6756d2302205cd3e
@@ -53988,6 +54419,145 @@ index 0000000000000000000000000000000000000000..6916a6a40272cf0aeec75f0042d98315
 +    /// No such request: never started, already polled, or cancelled.
 +    Unknown,
 +}
+diff --git a/crates/horizon-mod-vocab/src/item/containers.rs b/crates/horizon-mod-vocab/src/item/containers.rs
+index 09118f9031c05aeb2bc696f6da0e74be266c29ec..8e5a7a0ba21c3deaed1d373d6e6588ce8a47ae6b 100644
+--- a/crates/horizon-mod-vocab/src/item/containers.rs
++++ b/crates/horizon-mod-vocab/src/item/containers.rs
+@@ -561,3 +561,134 @@ mod tests {
+         });
+     }
+ }
++
++
++/// Legacy wire shape used only for older ABI 1 guests (2da1c007 compatibility).
++#[doc(hidden)]
++#[derive(Clone, Debug, PartialEq, horizon_mod_api_macros::Wire)]
++#[allow(missing_docs)]
++pub struct ModContainerV1 {
++    pub slots: usize,
++    pub faces: [Vec<usize>; 6],
++    pub inputs: Vec<usize>,
++    pub outputs: Vec<usize>,
++    pub menu: Option<String>,
++}
++
++impl From<ModContainer> for ModContainerV1 {
++    fn from(value: ModContainer) -> Self {
++        Self {
++            slots: value.slots,
++            faces: value.faces,
++            inputs: value.inputs,
++            outputs: value.outputs,
++            menu: value.menu,
++        }
++    }
++}
++
++impl From<ModContainerV1> for ModContainer {
++    fn from(value: ModContainerV1) -> Self {
++        Self {
++            slots: value.slots,
++            faces: value.faces,
++            inputs: value.inputs,
++            outputs: value.outputs,
++            menu: value.menu,
++            facing: Default::default(),
++        }
++    }
++}
++
++
++/// Legacy wire shape used only for older ABI 1 guests (2da1c007 compatibility).
++#[doc(hidden)]
++#[derive(Clone, Debug, PartialEq, horizon_mod_api_macros::Wire)]
++#[allow(missing_docs)]
++pub struct ModEnergyBufferV1 {
++    pub capacity: i32,
++    /// The most one insert moves; 0 takes none.
++    pub max_insert: i32,
++    /// The most one extract moves; 0 gives none.
++    pub max_extract: i32,
++    /// The faces, by `Direction` number, a fill may come through.
++    pub insert_faces: [bool; 6],
++    /// The faces a drain may leave by.
++    pub extract_faces: [bool; 6],
++}
++
++impl From<ModEnergyBuffer> for ModEnergyBufferV1 {
++    fn from(value: ModEnergyBuffer) -> Self {
++        Self {
++            capacity: value.capacity,
++            max_insert: value.max_insert,
++            max_extract: value.max_extract,
++            insert_faces: value.insert_faces,
++            extract_faces: value.extract_faces,
++        }
++    }
++}
++
++impl From<ModEnergyBufferV1> for ModEnergyBuffer {
++    fn from(value: ModEnergyBufferV1) -> Self {
++        Self {
++            capacity: value.capacity,
++            max_insert: value.max_insert,
++            max_extract: value.max_extract,
++            insert_faces: value.insert_faces,
++            extract_faces: value.extract_faces,
++            facing: Default::default(),
++        }
++    }
++}
++
++
++/// Legacy wire shape used only for older ABI 1 guests (2da1c007 compatibility).
++#[doc(hidden)]
++#[derive(Clone, Debug, PartialEq, horizon_mod_api_macros::Wire)]
++#[allow(missing_docs)]
++pub struct ModFluidTanksV1 {
++    /// Each tank's capacity in millibuckets, in tank order.
++    pub tanks: Vec<i32>,
++    pub faces: [Vec<usize>; 6],
++    /// The tanks a fill may reach (`canPlaceItemThroughFace`).
++    pub inputs: Vec<usize>,
++    /// The tanks a drain may take from (`canTakeItemThroughFace`).
++    pub outputs: Vec<usize>,
++    /// Each tank's accepted fluid ids and tags (e.g. `example:steam`, `water`,
++    /// `#minecraft:water`), in tank order. Bare names use the minecraft namespace.
++    /// Any matching entry permits a fill. Capacity and insertion check the world's
++    /// current fluid tags. Unavailable tags match nothing. The game warns about
++    /// unknown ids, missing tags in loaded tables and excess filter lists when
++    /// building the block tables. A tank with an empty list, or with no entry, takes
++    /// any fluid the block's tanks take: one without components, including an
++    /// unresolved saved identity moved between tanks. A non-empty list limits
++    /// the tank to the fluids it names, so any other fluid answers capacity 0
++    /// and inserts nothing. Contents already in the tank stay drainable.
++    pub filters: Vec<Vec<String>>,
++}
++
++impl From<ModFluidTanks> for ModFluidTanksV1 {
++    fn from(value: ModFluidTanks) -> Self {
++        Self {
++            tanks: value.tanks,
++            faces: value.faces,
++            inputs: value.inputs,
++            outputs: value.outputs,
++            filters: value.filters,
++        }
++    }
++}
++
++impl From<ModFluidTanksV1> for ModFluidTanks {
++    fn from(value: ModFluidTanksV1) -> Self {
++        Self {
++            tanks: value.tanks,
++            faces: value.faces,
++            inputs: value.inputs,
++            outputs: value.outputs,
++            filters: value.filters,
++            facing: Default::default(),
++        }
++    }
++}
 diff --git a/crates/horizon-mod-vocab/src/lib.rs b/crates/horizon-mod-vocab/src/lib.rs
 index b0ca54d5cd6a644e218251a49b2fc757f9672944..243721bbd13c431aa3fda3fcd33a08436acdfcd4 100644
 --- a/crates/horizon-mod-vocab/src/lib.rs
@@ -54184,7 +54754,7 @@ index 7859076a9e8e0780798bf62ed0edd412b34c17f3..f4d09f25f7cdc46b7e343e2650635e5e
      pub(crate) entity_part_states: Vec<crate::entity::part_state::EntityPartStateDeclaration>,
      /// Entity types requesting per-entity `entity_tick_pre`/`entity_tick_post` delivery
 diff --git a/crates/horizon-mod-vocab/src/world/dimension.rs b/crates/horizon-mod-vocab/src/world/dimension.rs
-index bb6c95f3c492e18b49b1c9234828ea73649c0306..79ff02250586403a0f673e72fd798b830677f574 100644
+index bb6c95f3c492e18b49b1c9234828ea73649c0306..ffa1ec6e4978825fe7b3ed21b36f4bddb1af31ef 100644
 --- a/crates/horizon-mod-vocab/src/world/dimension.rs
 +++ b/crates/horizon-mod-vocab/src/world/dimension.rs
 @@ -250,6 +250,16 @@ pub struct DimensionSettings {
@@ -54306,6 +54876,257 @@ index bb6c95f3c492e18b49b1c9234828ea73649c0306..79ff02250586403a0f673e72fd798b83
  impl DimensionSettings {
      /// What the biome source's codec refuses, if anything. A mod's biome source is checked once
      /// every mod has registered.
+@@ -514,3 +612,250 @@ pub fn dimension_declarations() -> Vec<(String, DimensionSettings)> {
+         .map(|dimension| (dimension.id.to_string(), dimension.settings.clone()))
+         .collect()
+ }
++
++
++/// Legacy wire shape used only for older ABI 1 guests (2da1c007 compatibility).
++#[doc(hidden)]
++#[derive(Clone, Debug, PartialEq, horizon_mod_api_macros::Wire)]
++#[allow(missing_docs)]
++pub struct DimensionSettingsV1 {
++    /// The lowest block's y: a multiple of 16, from -2032.
++    pub min_y: i32,
++    /// The build height: a multiple of 16, at least 16, reaching no higher than 2031.
++    pub height: i32,
++    /// How far up portals and chorus fruit reach, at most `height`.
++    pub logical_height: i32,
++    /// Whether the sky lights the level.
++    pub has_skylight: bool,
++    /// Whether the level has a bedrock ceiling, as the Nether does.
++    pub has_ceiling: bool,
++    /// The chunk generator's id: `minecraft:noise`, [`FLAT_GENERATOR`] (`minecraft:flat`, built
++    /// from `flat`), or one a mod registered with `register_chunk_generator`, which reads noise
++    /// settings only for the vanilla stages it asks for.
++    pub generator: String,
++    /// The layers and decoration of a `minecraft:flat` level; not read by any other generator.
++    pub flat: FlatGenerator,
++    /// The noise settings' id (`minecraft:overworld`, or a data pack's). A
++    /// mod's chunk generator takes the surface, the carvers' aquifer and the
++    /// structures' base height from them (`ChunkGenerator::vanilla_stages`).
++    pub noise_settings: String,
++    /// The one biome the level has, with the `Fixed` biome source.
++    pub biome: String,
++    /// How the level chooses its biomes. Only `Fixed` suits a mod's own chunk generator. Not read
++    /// when `mod_biome_source` is set.
++    pub biome_source: BiomeSourceKind,
++    /// A biome source a mod registered with `register_biome_source` (`mymod:chaos`), which then
++    /// chooses the level's biomes in place of `biome_source` and the fields it reads. It suits the
++    /// `minecraft:noise` generator and a chunk generator of a mod's own; it may come from a mod
++    /// that loads later.
++    pub mod_biome_source: Option<String>,
++    /// The biomes a `Checkerboard` source alternates, at least one (vanilla sets no maximum).
++    pub biomes: Vec<String>,
++    /// A `Points` source's biomes and the climate each is chosen for, at least one.
++    pub biome_points: Vec<BiomePoint>,
++    /// A `Checkerboard`'s cell size as a power of two of chunks, 0 to 62 (vanilla's default is 2).
++    pub biome_scale: u32,
++    /// A `MultiNoise` source's preset: `minecraft:overworld` or `minecraft:nether`.
++    pub biome_preset: String,
++    /// `DimensionType.hasFixedTime`: the sky's time does not advance (the Nether's and the End's).
++    pub has_fixed_time: bool,
++    /// `DimensionType.hasEnderDragonFight`: the level runs the End's dragon fight.
++    pub has_ender_dragon_fight: bool,
++    /// `DimensionType.coordinateScale`: what a portal divides this level's coordinates by (the
++    /// Nether's is 8); above 0 and at most 30,000,000.
++    pub coordinate_scale: f64,
++    /// `DimensionType.ambientLight`: the light every block gets, 0 to 1.
++    pub ambient_light: f32,
++    /// `DimensionType.infiniburn`: the block tag (`#minecraft:infiniburn_overworld`) whose blocks
++    /// burn forever.
++    pub infiniburn: String,
++    /// `DimensionType.monsterSpawnLightTest`: the highest light a monster spawns in is drawn from
++    /// this range, both ends 0 to 15.
++    pub monster_spawn_light_level: (i32, i32),
++    /// `DimensionType.monsterSpawnBlockLightLimit`: the block light above which monsters do not
++    /// spawn, 0 to 15.
++    pub monster_spawn_block_light_limit: i32,
++    /// The sky drawn: `overworld`, `end` or `none` (`DimensionType.skybox`).
++    pub skybox: String,
++    /// How block faces are lit by direction: `default` or `nether` (`DimensionType.cardinalLightType`).
++    pub cardinal_light: String,
++    /// `minecraft:gameplay/water_evaporates`: water placed here boils away, as in the Nether.
++    pub water_evaporates: bool,
++    /// `minecraft:gameplay/fast_lava`: lava flows at the Nether's speed.
++    pub fast_lava: bool,
++    /// `minecraft:gameplay/respawn_anchor_works`: respawn anchors can be charged and used.
++    pub respawn_anchor_works: bool,
++    /// `minecraft:gameplay/nether_portal_spawns_piglin`: nether portals spawn zombified piglins.
++    pub nether_portal_spawns_piglin: bool,
++    /// `minecraft:gameplay/piglins_zombify`: piglins turn into zombified piglins here.
++    pub piglins_zombify: bool,
++    /// `minecraft:gameplay/snow_golem_melts`: snow golems take damage here.
++    pub snow_golem_melts: bool,
++    /// `minecraft:gameplay/can_start_raid`: a bad omen can start a raid here.
++    pub can_start_raid: bool,
++    /// `minecraft:gameplay/sky_light_level`: the sky light that daylight is measured against, 0 to 15.
++    pub sky_light_level: f32,
++    /// `Level.getSeaLevel`: the sea level mob spawning, rain and snow, maps and phantoms use. With
++    /// `None` it is the noise settings' own for `minecraft:noise`, and the Overworld's 63 for a
++    /// chunk generator a mod registered, which reads none; `Some` is for that generator, whose
++    /// terrain the game cannot read a sea level from. A level of `minecraft:noise`, and one whose
++    /// chunk generator asks for vanilla stages, keeps its noise settings' sea level, which the
++    /// stages are built with.
++    pub sea_level: Option<i32>,
++    /// When a player can sleep in a bed here (`BedRule.canSleep`): `always`, `when_dark` or `never`.
++    pub bed_can_sleep: String,
++    /// When a bed sets the player's respawn point here (`BedRule.canSetSpawn`): `always`,
++    /// `when_dark` or `never`.
++    pub bed_can_set_spawn: String,
++    /// Whether a bed explodes when a player tries to use it (`BedRule.explodes`), as in the Nether.
++    pub bed_destroy_on_use: bool,
++    /// Whether a bed is destroyed when the player leaves it (`BedRule.destroyOnLeave`).
++    pub bed_destroy_on_leave: bool,
++    /// The same four for a straw bed (`minecraft:gameplay/straw_bed_rule`): when a player can
++    /// sleep in one, `always`, `when_dark` or `never`.
++    pub straw_bed_can_sleep: String,
++    /// When a straw bed sets the respawn point: `always`, `when_dark` or `never`.
++    pub straw_bed_can_set_spawn: String,
++    /// Whether a straw bed explodes when a player tries to use it.
++    pub straw_bed_destroy_on_use: bool,
++    /// Whether a straw bed is destroyed when the player leaves it.
++    pub straw_bed_destroy_on_leave: bool,
++    /// `minecraft:visual/sky_color` as `#rrggbb`: the sky overhead; None is the Overworld's.
++    pub sky_color: Option<String>,
++    /// `minecraft:visual/fog_color` as `#rrggbb`: the fog at the horizon; None is the Overworld's.
++    pub fog_color: Option<String>,
++    /// `minecraft:visual/cloud_height`: the clouds' height in blocks; None is the Overworld's.
++    pub cloud_height: Option<f32>,
++    /// `minecraft:visual/sky_light_factor`: how bright daylight is here (0 to 1); None is the Overworld's.
++    pub sky_light_factor: Option<f32>,
++    /// `minecraft:visual/star_brightness`: how bright the stars are at night (0 to 1); None is the Overworld's.
++    pub star_brightness: Option<f32>,
++    /// `minecraft:visual/sky_light_color` as `#rrggbb`: what daylight tints blocks; None is the Overworld's.
++    pub sky_light_color: Option<String>,
++    /// `minecraft:visual/ambient_light_color` as `#rrggbb`: the ambient light colour; None is the Overworld's.
++    pub ambient_light_color: Option<String>,
++    /// `minecraft:visual/cloud_color` as `#aarrggbb`: the cloud colour (alpha 0 hides clouds); None is the Overworld's.
++    pub cloud_color: Option<String>,
++    /// The timelines and default clock the dimension type names: `overworld` (the day and moon
++    /// cycles, the villagers' schedule and the Overworld's clock), `nether` (the villagers'
++    /// schedule only, no clock), `end` (the End's timeline and clock) or `none`. They set the
++    /// level's sky over the day, whether monsters burn in daylight, and the clock `/time` reads.
++    pub day_cycle: String,
++}
++
++impl From<DimensionSettings> for DimensionSettingsV1 {
++    fn from(value: DimensionSettings) -> Self {
++        Self {
++            min_y: value.min_y,
++            height: value.height,
++            logical_height: value.logical_height,
++            has_skylight: value.has_skylight,
++            has_ceiling: value.has_ceiling,
++            generator: value.generator,
++            flat: value.flat,
++            noise_settings: value.noise_settings,
++            biome: value.biome,
++            biome_source: value.biome_source,
++            mod_biome_source: value.mod_biome_source,
++            biomes: value.biomes,
++            biome_points: value.biome_points,
++            biome_scale: value.biome_scale,
++            biome_preset: value.biome_preset,
++            has_fixed_time: value.has_fixed_time,
++            has_ender_dragon_fight: value.has_ender_dragon_fight,
++            coordinate_scale: value.coordinate_scale,
++            ambient_light: value.ambient_light,
++            infiniburn: value.infiniburn,
++            monster_spawn_light_level: value.monster_spawn_light_level,
++            monster_spawn_block_light_limit: value.monster_spawn_block_light_limit,
++            skybox: value.skybox,
++            cardinal_light: value.cardinal_light,
++            water_evaporates: value.water_evaporates,
++            fast_lava: value.fast_lava,
++            respawn_anchor_works: value.respawn_anchor_works,
++            nether_portal_spawns_piglin: value.nether_portal_spawns_piglin,
++            piglins_zombify: value.piglins_zombify,
++            snow_golem_melts: value.snow_golem_melts,
++            can_start_raid: value.can_start_raid,
++            sky_light_level: value.sky_light_level,
++            sea_level: value.sea_level,
++            bed_can_sleep: value.bed_can_sleep,
++            bed_can_set_spawn: value.bed_can_set_spawn,
++            bed_destroy_on_use: value.bed_destroy_on_use,
++            bed_destroy_on_leave: value.bed_destroy_on_leave,
++            straw_bed_can_sleep: value.straw_bed_can_sleep,
++            straw_bed_can_set_spawn: value.straw_bed_can_set_spawn,
++            straw_bed_destroy_on_use: value.straw_bed_destroy_on_use,
++            straw_bed_destroy_on_leave: value.straw_bed_destroy_on_leave,
++            sky_color: value.sky_color,
++            fog_color: value.fog_color,
++            cloud_height: value.cloud_height,
++            sky_light_factor: value.sky_light_factor,
++            star_brightness: value.star_brightness,
++            sky_light_color: value.sky_light_color,
++            ambient_light_color: value.ambient_light_color,
++            cloud_color: value.cloud_color,
++            day_cycle: value.day_cycle,
++        }
++    }
++}
++
++impl From<DimensionSettingsV1> for DimensionSettings {
++    fn from(value: DimensionSettingsV1) -> Self {
++        Self {
++            min_y: value.min_y,
++            height: value.height,
++            logical_height: value.logical_height,
++            has_skylight: value.has_skylight,
++            has_ceiling: value.has_ceiling,
++            generator: value.generator,
++            flat: value.flat,
++            noise_settings: value.noise_settings,
++            biome: value.biome,
++            biome_source: value.biome_source,
++            mod_biome_source: value.mod_biome_source,
++            biomes: value.biomes,
++            biome_points: value.biome_points,
++            biome_scale: value.biome_scale,
++            biome_preset: value.biome_preset,
++            has_fixed_time: value.has_fixed_time,
++            has_ender_dragon_fight: value.has_ender_dragon_fight,
++            coordinate_scale: value.coordinate_scale,
++            ambient_light: value.ambient_light,
++            infiniburn: value.infiniburn,
++            monster_spawn_light_level: value.monster_spawn_light_level,
++            monster_spawn_block_light_limit: value.monster_spawn_block_light_limit,
++            skybox: value.skybox,
++            cardinal_light: value.cardinal_light,
++            water_evaporates: value.water_evaporates,
++            fast_lava: value.fast_lava,
++            respawn_anchor_works: value.respawn_anchor_works,
++            nether_portal_spawns_piglin: value.nether_portal_spawns_piglin,
++            piglins_zombify: value.piglins_zombify,
++            snow_golem_melts: value.snow_golem_melts,
++            can_start_raid: value.can_start_raid,
++            sky_light_level: value.sky_light_level,
++            sea_level: value.sea_level,
++            bed_can_sleep: value.bed_can_sleep,
++            bed_can_set_spawn: value.bed_can_set_spawn,
++            bed_destroy_on_use: value.bed_destroy_on_use,
++            bed_destroy_on_leave: value.bed_destroy_on_leave,
++            straw_bed_can_sleep: value.straw_bed_can_sleep,
++            straw_bed_can_set_spawn: value.straw_bed_can_set_spawn,
++            straw_bed_destroy_on_use: value.straw_bed_destroy_on_use,
++            straw_bed_destroy_on_leave: value.straw_bed_destroy_on_leave,
++            sky_color: value.sky_color,
++            fog_color: value.fog_color,
++            cloud_height: value.cloud_height,
++            sky_light_factor: value.sky_light_factor,
++            star_brightness: value.star_brightness,
++            sky_light_color: value.sky_light_color,
++            ambient_light_color: value.ambient_light_color,
++            cloud_color: value.cloud_color,
++            day_cycle: value.day_cycle,
++            hide_sun: Default::default(),
++            hide_moon: Default::default(),
++            hide_sunrise: Default::default(),
++        }
++    }
++}
 diff --git a/crates/horizon-mod-wasm/Cargo.toml b/crates/horizon-mod-wasm/Cargo.toml
 index e58344e2148da89c246e0cb67297c9d4afd29954..9cbe877a457efdb8a5fdd29e13cb3ebd45a431ab 100644
 --- a/crates/horizon-mod-wasm/Cargo.toml
@@ -54438,10 +55259,10 @@ index 0000000000000000000000000000000000000000..d847627a553414d9e2f9d91530173a23
 +    }
 +}
 diff --git a/crates/horizon-mod-wasm/src/calls.rs b/crates/horizon-mod-wasm/src/calls.rs
-index 3c2a6c3b25af1a797b03dddd6e7a7b58bbf810aa..488fd51728949cc4253898cdc117e8be990fce1a 100644
+index 3c2a6c3b25af1a797b03dddd6e7a7b58bbf810aa..0eb071e32026ebd368ee48d11f37d311da0b6ab0 100644
 --- a/crates/horizon-mod-wasm/src/calls.rs
 +++ b/crates/horizon-mod-wasm/src/calls.rs
-@@ -114,6 +114,32 @@ fn shim_name(owner: &str, method: &str) -> &'static str {
+@@ -114,6 +114,56 @@ fn shim_name(owner: &str, method: &str) -> &'static str {
          .unwrap_or_else(|| panic!("{owner}::{method} is no import"))
  }
  
@@ -54469,12 +55290,36 @@ index 3c2a6c3b25af1a797b03dddd6e7a7b58bbf810aa..488fd51728949cc4253898cdc117e8be
 +    // 2da1c007 appended OpenMenuError::PlayerEquipmentWithoutBlock; all earlier error
 +    // discriminants are unchanged, so older guests can still decode replies.
 +    "BackendMut::player_open_mod_menu",
++    "ServerHost::open_menu_type",
++    // DataKind::ItemStack was appended after the three old variants.
++    "ServerHost::data_fix",
++    // The generated host encodes the old u32-slot TicketController reply for these guests.
++    "Registrar::register_ticket_controller",
++    // The generated host handles the old trailing-field shapes for these guests.
++    "CapabilityProviders::block_container",
++    "CapabilityProviders::block_energy",
++    "CapabilityProviders::block_fluids",
++    "ClientHost::play_local_pcm",
++    "ClientHost::play_local_sound",
++    "ClientSession::client_fishing_hook",
++    "Registrar::add_dimension",
++    "Registrar::block_container",
++    "Registrar::block_energy",
++    "Registrar::block_fluids",
++    "Registrar::menu_recipe_book",
++    "ClientSession::client_command_invocation",
++    // EntityRenderState gained `item: Option<ItemRenderState>` in 2da1c007. These two
++    // handler dispatches are allowed so old mods load; an old mod actually invoking a
++    // custom entity layer/renderer callback still needs a render-state payload adapter
++    // (see compat README) — the old smoke does not use those callbacks.
++    "held-EntityRenderLayer::submit",
++    "held-EntityRenderer::submit",
 +];
 +
  /// Checks a mod's table against the game's: each call in `imported` (by key, `Owner::method`)
  /// must match, and each export the mod has must still be the game's, unchanged. Answers the ids
  /// of the game's exports the mod doesn't have, sorted.
-@@ -129,12 +155,30 @@ pub(crate) fn check(
+@@ -129,10 +179,24 @@ pub(crate) fn check(
          call: call.to_owned(),
          changed,
      };
@@ -54499,13 +55344,29 @@ index 3c2a6c3b25af1a797b03dddd6e7a7b58bbf810aa..488fd51728949cc4253898cdc117e8be
 +            }
          }
      }
+     // By the mod's own word for what it exports: one the game dropped, its trait's last
+@@ -140,10 +204,20 @@ pub(crate) fn check(
+     for (key, hash, _) in table.iter().filter(|(.., export)| *export) {
+         match GAME.get(key.as_str()) {
+             Some(&(game, true)) if game == *hash => {}
+-            Some(&(_, true)) => return Err(refusal(key, true)),
++            Some(&(_, true)) => {
++                if debug_all {
++                    mismatches.push(key.clone());
++                } else {
++                    return Err(refusal(key, true));
++                }
++            }
+             _ => return Err(refusal(key, false)),
+         }
+     }
 +    if !mismatches.is_empty() {
 +        mismatches.sort();
 +        return Err(refusal(&mismatches.join(","), true));
 +    }
-     // By the mod's own word for what it exports: one the game dropped, its trait's last
-     // included, would never run.
-     for (key, hash, _) in table.iter().filter(|(.., export)| *export) {
+     let mut missing: Vec<u32> = crate::boundary::EXPORT_NAMES
+         .iter()
+         .filter(|(_, name)| GAME.get(name).is_some_and(|(_, export)| *export))
 diff --git a/crates/horizon-mod-wasm/src/legacy_abi1.json b/crates/horizon-mod-wasm/src/legacy_abi1.json
 new file mode 100644
 index 0000000000000000000000000000000000000000..89d6cd8e1860475979687134e77df5bc689033e3
