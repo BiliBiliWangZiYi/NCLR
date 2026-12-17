@@ -180,7 +180,10 @@ target/CARGO_HOME 使用纯 ASCII 路径。
   经旧 std candidate 加载/初始化/注册并由回归测试覆盖，一个订阅 hook 实际调用成功；
   仍未覆盖它的其余 3 个渲染/GUI 订阅 hook（需要 `Host::on` 等真实 host 能力，测试
   FakeHost 未实现）。其它 import 侧 `*V1` 适配不在本轮 harness 中。
-  payload 投影仍是生成器里的文本级代码，未 schema 化；旧夹具现在有
+  payload 投影的 15 个 hook adapter 已迁到 schema 化的
+  `abi/nclr-legacy-hook-adapters.json`（owner::name + ops，exactly-once；生成输出
+  字节不变），但模板本身仍是文本编辑，完整 typed Wire codec 留待 P2.2（见
+  `docs/nclr-p2-adapters.md`）；旧夹具现在有
   `fixtures/compat/87f37a-wasm-smoke.hmod`、`nclr_legacy_listener-0.1.0-87f37a.hmod`
   与 `nclr_legacy_listener-0.2.0-87f37a.hmod`（都只做 load/init，后两者的 hook 由
   lib tests 实际触发）。ABI 差异门禁已实现（`scripts/check-abi-diff.py`）；详见

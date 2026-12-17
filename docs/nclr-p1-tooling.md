@@ -106,11 +106,16 @@ python3 scripts/check-mod-compat.py \
    必须全部符合预期；
 5. 审阅后再用 `--update-baseline` 把基线更新为新引擎并提交（旧分支仍不覆盖）。
 
-## 5. 仍未完成的 P1 部分
+## 5. 仍未完成的部分（P1/P2 现状）
 
-- `legacy_abi1_payloads` 的投影已是数据驱动的文本替换表，但仍不是 `Wire` schema
-  级 codec；旧模组 16 个 changed export hook 的真实运行时 payload 投影还未实现
-  （当前只放行加载）。
+- P1 的旧 16 个 changed export hook 运行时投影已全部实现，并有 27 项
+  `runtime_tests::legacy_exports` 测试（含真实 v0.1.0/v0.2.0 listener 与真实
+  69ab Keystrokes）；见 `docs/nclr-runtime-regression-plan.md`。
+- **P2.1 已完成**：15 个 legacy hook adapter 从 `host.rs` 的手写 if-chain/文本字面
+  迁到 schema 化的 `abi/nclr-legacy-hook-adapters.json`（owner::name + ops，
+  exactly-once 校验，生成输出字节不变）。细节与后续 typed codec 计划见
+  `docs/nclr-p2-adapters.md`。`legacy_abi1_fields`/`legacy_abi1_callbacks` 仍是
+  `nclr-payload-projections.json` 里的声明；整体仍未是完全的类型化 Wire codec。
 - 已接入 `.github/workflows/ios-build.yml`：Prepare Horizon 后运行 `gen-frozen-imports.py`、构建 `horizon-stage` 并跑 `check-abi-diff.py`；Build WASM smoke 后构建 `nclr-wasm-verify` 并跑 `check-mod-compat.py`。新增步骤尚未在 GitHub Actions 实际触发验证（本地等价命令已通过）。
 - `horizon-stage surface-diff` 的判断是上游的 API 兼容规则；NCLR 自己的旧 guest
   layout 适配器（`COMPATIBLE_CHANGED_CALLS` 等）不在 diff 工具的语义里，需与

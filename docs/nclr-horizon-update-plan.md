@@ -200,7 +200,8 @@ changed call 被拒；iOS 宿主与模拟器/真机启动通过。
    重写（当前 1472 条等于 contract 2071 条的前缀，`--write` 保留冻结数量）。
    `legacy_abi1_payloads` 也改为从引擎 `abi/nclr-payload-projections.json` 的
    `legacy_abi1_fields`（字段+出现次数）与 `legacy_abi1_callbacks`（函数/旧文本/新文本）
-   表编译期读取生成（仍是文本级投影，但数据已集中声明、计数不符会 fail）；生成
+   表编译期读取生成（仍是文本级投影，但数据已集中声明、计数不符会 fail；
+   P2.1 的 hook adapter 另见 `abi/nclr-legacy-hook-adapters.json`）；生成
    host 文本与改前逐字节一致（sha256 `f009a66b…`），新旧 smoke 均通过。
    同一 JSON 的 `projected_ids` 仍是下一批上游变化使用的门禁声明（当前空）。
 4. **旧模组夹具运行器（已实现）**：`scripts/check-mod-compat.py` +
@@ -219,8 +220,14 @@ ABI gate，Build WASM smoke 后跑旧模组夹具 runner）；新增 CI 步骤�
 
 ### P2：长期稳定（按需）
 
-1. 完整的 old-layout→new-signature 适配注册表与代码生成（针对 changed call）。
-2. hook payload 的版本化 schema codec（替代文本替换）。
+1. old-layout→new-signature 适配注册表与代码生成（针对 changed call）——
+   **P2.1 已完成 hook 侧最小步**：15 个 legacy hook payload adapter 现在由
+   `abi/nclr-legacy-hook-adapters.json`（schema 1；owner::name + ops，生成器按
+   `m.owner/m.name` 在 wrapper 内应用，每条 old 必须恰好一次，且 registry 必须
+   全部被应用）驱动，生成输出字节不变；见 `docs/nclr-p2-adapters.md`。完整 typed
+   per-argument codec 与 changed-call 自动注册表仍是下一步。
+2. hook payload 的版本化 schema codec（替代文本替换）——P2.1 已把 15 路手写文本
+   替换集中为 schema 注册表，但模板仍是文本编辑；类型化 `LegacyCodec<T>` 未做。
 3. NCLR 私有 API 与公共 API 统一纳入冻结契约（见私有 API 指南）。
 4. 更新节奏：不以每次 `main` 提交为单位追新，建议按周/月或按上游 release
    批量更新；把纯修复/性能/Mod API 变化分开评估，Mod API 变化攒一批再统一
