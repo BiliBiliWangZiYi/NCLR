@@ -4,7 +4,7 @@
 
 ## 接入和协议
 
-基线为 Horizon 69ab572dbd1bf2f2924a424f791014e09d9d0b50，游戏 26.3，协议 777。补丁在 patches/direct-multiplayer.patch。游戏端持有 Room 和状态快照，传输实现在 port/hzr-p2p。独立服务 [NCLR-Multiplayer](https://github.com/NativeCraftLauncherRust/NCLR-Multiplayer/tree/codex/direct-multiplayer) 的 README 包含部署、更新和回滚。两仓共享格式以 src/wire.rs 为准。
+基线为 Horizon 87f37a793e5d08fbce702adf80f12c1f943157de，游戏 26.3，协议 777。补丁已并入 patches/nclr-engine-87f37a.patch。游戏端持有 Room 和状态快照，传输实现在 port/hzr-p2p。独立服务 [NCLR-Multiplayer](https://github.com/NativeCraftLauncherRust/NCLR-Multiplayer/tree/codex/direct-multiplayer) 的 README 包含部署、更新和回滚。两仓共享格式以 src/wire.rs 为准。
 
 1. 集成服务端通过 publish_bound 调用 Lan::bind，取得真实端口并交给 listen_on。新开端口只监听 IPv4 回环，不做 LAN 广播。若用户已开放局域网，复用该端口，结束邀请时保留其原有 LAN 可见性。P2P 入站只连房主本机该端口，信令没有目标端口参数。
 2. 所有控制消息为 WSS 到 nclauncher.top/direct/v1 的 JSON 文本，t 为类型标记。Host 返回 Created。Join 同时查房并申请，客户端提交游戏版本、协议号、wire=1、昵称和最多 32 条格式受支持的 Both 模组 id:version。只比较房主声明的必要项。元数据可能不完整，保留原游戏检查，不自动同步模组。服务端不提供房间列表。

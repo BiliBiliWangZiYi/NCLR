@@ -8,7 +8,6 @@ pub use hzr_community::{
     nclr_community_link, nclr_community_open, nclr_community_validate_archive,
 };
 
-use mod_api::__private::game::Fields;
 use std::ffi::{CStr, CString, c_char};
 use std::path::PathBuf;
 use std::sync::OnceLock;
@@ -481,10 +480,6 @@ pub extern "C" fn horizon_ios_run(resources: *const c_char, game_dir: *const c_c
             return 2;
         }
     };
-    if let Err(error) = horizon_engine_slots::install_seal(mod_points::__private::seal) {
-        eprintln!("Horizon: engine seal unavailable: {error}");
-        return 3;
-    }
     if let Err(error) = mod_api::__private::initialize() {
         eprintln!("Horizon: mod instrumentation unavailable: {error}");
         return 3;
@@ -498,6 +493,10 @@ pub extern "C" fn horizon_ios_run(resources: *const c_char, game_dir: *const c_c
         profiler_stop: mod_api::__private::profiler::stop,
         profiler_summary: mod_api::__private::profiler::summary,
         profiler_firefox_profile: mod_api::__private::profiler::firefox_profile,
+        profiler_rotate: mod_api::__private::profiler::rotate,
+        profiler_trace_set: mod_api::__private::profiler::trace_set,
+        profiler_trace_take: mod_api::__private::profiler::trace_take,
+        profiler_set_turn: mod_api::__private::profiler::set_turn,
     }) {
         eprintln!("Horizon: engine platform unavailable: {error}");
         return 3;
@@ -509,7 +508,7 @@ pub extern "C" fn horizon_ios_run(resources: *const c_char, game_dir: *const c_c
             // Content and behaviour are one mod: load the wasm group before the
             // game selects content, so a refused behaviour also hides its
             // models and items (`code_startup_refused`).
-            let mut wasm = horizon_mod_wasm::load_installed(
+            let (mut wasm, packages) = horizon_mod_wasm::load_installed(
                 launch,
                 &horizon_client::logging::player_dir(),
             );
@@ -526,9 +525,8 @@ pub extern "C" fn horizon_ios_run(resources: *const c_char, game_dir: *const c_c
                 report,
             );
             let mods = std::mem::take(&mut wasm.mods);
-            let ids: Vec<_> = mods.iter().map(|entry| entry.fields().id).collect();
             mod_api::__private::install(mods.into());
-            (ids, wasm)
+            (packages, wasm)
         },
         horizon_client::entry::CodeRuntime {
             initialize: |inventory| {
