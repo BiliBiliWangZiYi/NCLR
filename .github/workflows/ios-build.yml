@@ -11,7 +11,10 @@ permissions:
 jobs:
   build:
     runs-on: xcode-27
-    timeout-minutes: 120
+    # The clean Xcode 27 release build of horizon-ios exceeded the old
+    # 120-minute job budget after ~116 minutes of compilation in run #529.
+    # Keep headroom for the static library plus the P1 gates and packaging.
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
       - name: Verify Xcode 27
