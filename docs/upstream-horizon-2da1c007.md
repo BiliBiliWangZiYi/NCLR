@@ -45,7 +45,8 @@ target/CARGO_HOME 使用纯 ASCII 路径。
   `Cargo.toml` 的成员顺序与 `third_party/winit/target` 构建产物）。
 - `cargo metadata --no-deps` 通过。
 - `cargo check -p horizon-mod-api-gen --lib`、`cargo check -p horizon-mod-api`、
-  `cargo check -p horizon-client --lib` 通过（client 14 warnings）。
+  `cargo check -p horizon-client --lib`、`cargo check -p horizon-client --tests`
+  通过（client 14 warnings）。
 - `cargo test -p horizon-mod-wasm --lib`：128 passed，0 failed，7 ignored。
 - `cargo test -p nclrf-engine-api` 通过（17 tests）。
 - `scripts/check-launcher-source.sh`、`bash -n scripts/prepare-horizon.sh`、
