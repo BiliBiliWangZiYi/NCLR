@@ -6,6 +6,12 @@
       "path": "fixtures/compat/87f37a-wasm-smoke.hmod",
       "expect": "pass",
       "note": "Old 87f37a smoke loaded by the 2da1c007 engine. Changed exports are allowlisted (COMPATIBLE_CHANGED_EXPORTS) and have synthetic old-guest runtime tests in horizon-mod-wasm's runtime_tests::legacy_exports; this verifier run itself is load/initialization only."
+    },
+    {
+      "name": "nclr_legacy_listener-0.1.0-87f37a",
+      "path": "fixtures/compat/nclr_legacy_listener-0.1.0-87f37a.hmod",
+      "expect": "pass",
+      "note": "Real 87f37a-SDK-built listener implementing toast_add and play_sound (sha256 925115dc828939d771270764639f9f5f99f54db39e772e8c30a9a649d84d419f). This verifier run is load/initialization only; horizon-mod-wasm lib tests runtime_tests::legacy_exports::real_87f37a_listener_* instantiate it, fire both listeners and assert the old-shape payload decode/reply lift."
     }
   ]
 }

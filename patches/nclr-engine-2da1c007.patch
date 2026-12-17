@@ -67189,10 +67189,10 @@ index f79528ae516c11cd16ea56769ef6167977872ee6..a5b8e71e8cb72de4b3d4e5ce428bec27
              Refusal::Layout { .. }
 diff --git a/crates/horizon-mod-wasm/src/runtime_tests/legacy_exports.rs b/crates/horizon-mod-wasm/src/runtime_tests/legacy_exports.rs
 new file mode 100644
-index 0000000000000000000000000000000000000000..ed0916cab8b25b1df94b0ae6045e8074620263db
+index 0000000000000000000000000000000000000000..120963ca66b7235618e2c05f05599939e5898b16
 --- /dev/null
 +++ b/crates/horizon-mod-wasm/src/runtime_tests/legacy_exports.rs
-@@ -0,0 +1,919 @@
+@@ -0,0 +1,1196 @@
 +//! Runtime regression tests for the legacy ABI 1 payload projections on the changed exports.
 +//!
 +//! Each test drives the production generated wrapper with a hand-written old-layout guest. The
@@ -68109,6 +68109,283 @@ index 0000000000000000000000000000000000000000..ed0916cab8b25b1df94b0ae6045e8074
 +        let answer = mod_api::CommandArgumentType::kind(&handler);
 +        assert_eq!(answer, old);
 +        assert_legacy_input(&module, expected.bytes());
++        assert_not_refused();
++    });
++}
++
++// ---------------------------------------------------------------------------------------------
++// The real 87f37a-built listener package (`fixtures/compat/nclr_legacy_listener-*.hmod` in
++// NCLR-work). It was compiled against the 87f37a `horizon-mod-api`; its toast_add and play_sound
++// handlers decode the old payload shapes and write marker strings derived from what they read.
++// ---------------------------------------------------------------------------------------------
++
++/// Find a file in the NCLR repository that owns this checkout. `CARGO_MANIFEST_DIR` is
++/// `<repo>/.local/merge-2da/crates/horizon-mod-wasm` in the engine scratch tree and
++/// `<repo>/horizon/crates/horizon-mod-wasm` in a prepared tree, so walk up for the repository
++/// fixtures. `prepare-horizon.sh`'s default puts the engine in `<repo>/../horizon`; the sibling
++/// lookup covers that layout. `NCLR_WORK_ROOT` can name the NCLR-work checkout explicitly.
++fn nclr_repo_file(relative: &str) -> std::path::PathBuf {
++    if let Some(root) = std::env::var_os("NCLR_WORK_ROOT") {
++        let candidate = std::path::PathBuf::from(root).join(relative);
++        if candidate.is_file() {
++            return candidate;
++        }
++    }
++    let start = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
++    for ancestor in start.ancestors() {
++        let candidate = ancestor.join(relative);
++        if candidate.is_file() {
++            return candidate;
++        }
++    }
++    for ancestor in start.ancestors() {
++        let Ok(entries) = std::fs::read_dir(ancestor) else {
++            continue;
++        };
++        for entry in entries.flatten() {
++            let candidate = entry.path().join(relative);
++            if candidate.is_file() {
++                return candidate;
++            }
++        }
++    }
++    panic!(
++        "cannot find the NCLR repository file {relative}; set NCLR_WORK_ROOT to the \
++         NCLR-work checkout (the real 87f37a listener fixture lives there)"
++    );
++}
++
++/// Load the 87f37a-built listener through the production package loader with the repository's
++/// wasm std, check its subscriptions, and run its initialization as the game does.
++fn real_87f37a_listener() -> crate::Loaded {
++    let hmod = nclr_repo_file("fixtures/compat/nclr_legacy_listener-0.1.0-87f37a.hmod");
++    let std_path = nclr_repo_file("ios/wasm-std/horizon-wasm-std-1.99.1.wasm");
++    let std = std::fs::read(&std_path).expect("read the repository wasm std");
++    let package = horizon_mod_package::manifest::Package::read(&hmod)
++        .unwrap_or_else(|error| panic!("{}: {error}", hmod.display()));
++    let module = package
++        .wasm(&hmod)
++        .unwrap_or_else(|error| panic!("{}: {error}", hmod.display()));
++    let manifest = package.manifest;
++    let info = mod_api::PackageInfo::new(
++        manifest.id.clone(),
++        manifest.version.clone(),
++        mod_api::PackageKind::Code,
++        mod_api::Side::Both,
++        vec![manifest.id.clone()],
++        Vec::new(),
++    );
++    let loaded = crate::load(&std, vec![crate::WasmPackage { manifest, module }]);
++    assert!(
++        loaded.refused.is_empty(),
++        "the real 87f37a listener must load: {:?}",
++        loaded.refused
++    );
++    assert_eq!(loaded.mods.len(), 1);
++    assert_eq!(loaded.manifests[0].id, "nclr_legacy_listener");
++    assert!(loaded.stopped_modules().is_empty());
++    loaded
++        .initialize(std::slice::from_ref(&info))
++        .unwrap_or_else(|errors| panic!("initializing the real 87f37a listener: {errors:?}"));
++    assert!(
++        loaded.stopped_modules().is_empty(),
++        "initialization stopped the listener"
++    );
++    loaded
++}
++
++/// The real 87f37a `toast_add` listener: the current `ToastKind::Mod` reaches the old guest as
++/// `Other`, and its old-shape reply (Flow::Cancel, rewritten title/description) is decoded and
++/// written back by the generated host wrapper.
++#[test]
++fn real_87f37a_listener_toast_add_decodes_old_payload_and_applies_reply() {
++    crate::test_stack::on_guest_stack(|| {
++        use mod_api::Hooks as _;
++        let loaded = real_87f37a_listener();
++        let host = mod_api::testing::FakeHost::new();
++        let mut title = mod_api::Text::literal("NCLR87 input title");
++        let mut description = Some(mod_api::Text::literal("NCLR87 input description"));
++        let mut event = mod_api::ToastAddEvent {
++            kind: mod_api::ToastKind::Mod,
++            title: &mut title,
++            description: &mut description,
++            cancelled: false,
++        };
++        let flow = loaded.modules[0].toast_add(&host, &mut event);
++        assert_eq!(flow, mod_api::Flow::Cancel, "the old listener returned Flow::Cancel");
++        assert_eq!(
++            event.kind,
++            mod_api::ToastKind::Other,
++            "the old listener saw the projected old ToastKind (its marker says kind=Other)\n\
++             title after reply: {:?}",
++            event.title.plain()
++        );
++        assert!(
++            !event.cancelled,
++            "the old listener returns Flow::Cancel without setting the cancelled field"
++        );
++        assert_eq!(
++            *event.title,
++            mod_api::Text::literal(
++                "NCLR87-TOAST[kind=Other;title=NCLR87 input title;description=NCLR87 input description]"
++            ),
++            "the old guest's reply title must carry the fields it decoded from the old request"
++        );
++        assert_eq!(
++            *event.description,
++            Some(mod_api::Text::literal("NCLR87-TOAST-ACK"))
++        );
++        assert_not_refused();
++
++        // The old guest was loaded through the production subscription path; the engine-level
++        // dispatch over `loaded.mods` must therefore reach it too, and Flow::Cancel must cancel.
++        assert!(loaded.modules[0]
++            .subscribed
++            .iter()
++            .flatten()
++            .any(|hook| matches!(hook, mod_api::HookId::ToastAdd)));
++        let mods: mod_api::Mods = loaded.mods.into();
++        let mut dispatch_title = mod_api::Text::literal("NCLR87 dispatch title");
++        let mut dispatch_description = Some(mod_api::Text::literal("NCLR87 dispatch description"));
++        let mut cancel = false;
++        mod_api::testing::with_mods(mods, || {
++            let host = mod_api::testing::FakeHost::new();
++            mod_api::dispatch_toast_add(
++                &host,
++                mod_api::ToastKind::Mod,
++                &mut dispatch_title,
++                &mut dispatch_description,
++                &mut cancel,
++            );
++        });
++        assert!(cancel, "the old listener's Flow::Cancel must cancel the toast");
++        assert_eq!(
++            dispatch_title,
++            mod_api::Text::literal(
++                "NCLR87-TOAST[kind=Other;title=NCLR87 dispatch title;description=NCLR87 dispatch description]"
++            )
++        );
++        assert_eq!(
++            dispatch_description,
++            Some(mod_api::Text::literal("NCLR87-TOAST-ACK"))
++        );
++    });
++}
++
++/// The real 87f37a `play_sound` listener decodes the nine-field request and echoes distinctive
++/// transformations of it back in the old `SoundPlayV1` reply. The host lifts the reply into the
++/// current `SoundPlay`, whose new `effects` field is the default `SoundEffects::NONE` (the old
++/// guest never saw the non-default effects of the request).
++#[test]
++fn real_87f37a_listener_play_sound_echoes_old_fields_and_lifts_default_effects() {
++    crate::test_stack::on_guest_stack(|| {
++        use mod_api::Hooks as _;
++        let loaded = real_87f37a_listener();
++        let loop_context = LegacyLoop;
++        let effects = mod_api::SoundEffects {
++            gain: 0.5,
++            lowpass: 4_000.0,
++            ..mod_api::SoundEffects::NONE
++        };
++        let original = mod_api::SoundPlay::at(
++            "nclr87:probe/echo",
++            mod_api::SoundSource::Blocks,
++            [10.0, 20.0, 30.0],
++        )
++        .with_volume(0.75)
++        .with_pitch(1.25)
++        .looping(7)
++        .with_effects(effects);
++        assert_ne!(effects, mod_api::SoundEffects::NONE);
++        let mut sound = Some(original.clone());
++        let mut event = mod_api::PlaySoundEvent {
++            instance: 4242,
++            starting: true,
++            original: &original,
++            sound: &mut sound,
++        };
++        loaded.modules[0].play_sound(&loop_context, &mut event);
++
++        let mut expected = original.clone();
++        expected.identifier = format!("nclr87:echo/{}", original.identifier);
++        // The listener swaps volume and pitch, shifts the position, flips looping and relative
++        // and delays the loop by 11 ticks: each reply field is derived from old request fields.
++        expected.volume = original.pitch;
++        expected.pitch = original.volume;
++        expected.position = [
++            original.position[0] + 1.0,
++            original.position[1] + 2.0,
++            original.position[2] + 3.0,
++        ];
++        expected.looping = !original.looping;
++        expected.delay = original.delay + 11;
++        expected.relative = !original.relative;
++        expected.effects = mod_api::SoundEffects::NONE;
++
++        assert_eq!(event.instance, 4242);
++        assert!(event.starting);
++        assert_eq!(
++            event.sound.as_ref(),
++            Some(&expected),
++            "the old listener's echoed SoundPlayV1 reply must lift into SoundPlay"
++        );
++        assert_eq!(
++            event.sound.as_ref().unwrap().effects,
++            mod_api::SoundEffects::NONE,
++            "the added effects field takes its default after the old reply is lifted"
++        );
++        assert_not_refused();
++
++        // The loaded mod subscribed to PlaySound through its old SDK answer; the engine-level
++        // dispatch over `loaded.mods` must reach the same listener and lift its reply again.
++        assert!(loaded.modules[0]
++            .subscribed
++            .iter()
++            .flatten()
++            .any(|hook| matches!(hook, mod_api::HookId::PlaySound)));
++        let mods: mod_api::Mods = loaded.mods.into();
++        let mut dispatch_sound = Some(original.clone());
++        mod_api::testing::with_mods(mods, || {
++            mod_api::dispatch_play_sound(
++                &loop_context,
++                7777,
++                false,
++                &original,
++                &mut dispatch_sound,
++            );
++        });
++        assert_eq!(
++            dispatch_sound,
++            Some(expected),
++            "dispatch_play_sound must deliver the old reply through the same projection"
++        );
++    });
++}
++
++/// The real 87f37a `play_sound` listener answers `sound = None` for `nclr87:probe/cancel`;
++/// the host must report that as `None` (and not as a refused call).
++#[test]
++fn real_87f37a_listener_play_sound_cancel_reply_lifts_to_none() {
++    crate::test_stack::on_guest_stack(|| {
++        use mod_api::Hooks as _;
++        let loaded = real_87f37a_listener();
++        let loop_context = LegacyLoop;
++        let original = mod_api::SoundPlay::ui("nclr87:probe/cancel");
++        let mut sound = Some(original.clone());
++        let mut event = mod_api::PlaySoundEvent {
++            instance: 17,
++            starting: false,
++            original: &original,
++            sound: &mut sound,
++        };
++        loaded.modules[0].play_sound(&loop_context, &mut event);
++        assert_eq!(
++            *event.sound,
++            None,
++            "the old listener's None reply must be applied"
++        );
++        assert_eq!(event.instance, 17);
++        assert!(!event.starting);
 +        assert_not_refused();
 +    });
 +}
