@@ -9,7 +9,7 @@
 | 模组 API 钩子 `touch_input` | `crates/horizon-mod-vocab/src/hooks/touch_input.rs`、`native_hooks/touch_input.rs`、`game/interface/pointer_capture.rs` | 把每根手指的 id、阶段、归一化坐标交给模组，模组可 `canceled` 认领 |
 | 模组包 | `mods/touch-controller/` | `touch_controller.hmod`（wasm 代码模组） |
 
-引擎侧改动以 `patches/mod-api-touch-input.patch` 维护，由 `scripts/prepare-horizon.sh` 在 `ios-all.patch` 之后应用。
+引擎侧改动包含在 `scripts/prepare-horizon.sh` 为 87f37a 分支应用的单一补丁 `patches/nclr-engine-87f37a.patch` 中；旧的 `patches/mod-api-touch-input.patch` 仅作历史参考，本分支不再逐个应用。
 
 ## 已实现
 
