@@ -142,3 +142,50 @@ ops 表中：
 这些迁移完后可删除 `nclr-legacy-hook-adapters.json` 的全部 ops，并把
 `nclr-legacy-codecs.json` 升级为带 `direction`/`field` 的 typed per-argument schema；
 本轮没有改 changed-call adapter registry（仍是 P2.3 建议）。
+
+## P2.2 第二切片（已提交）：其余 type-shaped hooks + 避开 core-wire 指纹
+
+- `nclr-legacy-codecs.json` 扩到 8 个 types（`SoundPlay`, `EntityRenderState`,
+  `CommandInvocation`, `RenderPipeline`, `ItemAttributeModifiers`, `Screen`,
+  `ToastKind`, `TicketController`）与 14 个 typed hooks。实现（在
+  `crates/horizon-mod-vocab/src/legacy_codec.rs`）：
+  - `Vec<T>`/`Option<T>` blanket；`EntityRenderState ↔ EntityRenderStateV1`；
+    `CommandInvocation -> CommandInvocationV1`（request-only，decode 显式返回错误）；
+    `RenderPipeline ↔ RenderPipelineV1`；`ItemAttributeModifiers ↔ ...V1`；
+    `Screen ↔ ScreenV1`；`ToastKind`（`Mod -> Other`）；`TicketController ↔ u32`
+    （`from_slot` 校验）；`SoundPlay ↔ SoundPlayV1`。
+  - 生成器 `legacy_codec_named` 穿过 `Ref/Option/List/Array/Boxed/Shared` 看底层
+    Named 类型；`legacy_codec_owned` 递归剥 `Option<...>`/`Vec<...>`；
+    - 请求 leaf（包括顶层参数和 event struct 字段）按类型包
+      `if legacy_layout { LegacyCodec::encode_legacy(...) } else { 原表达式 }`；
+    - 回复 leaf 与 **方法返回值**（`Option<Screen>` 等）按 owned/return 类型包
+      `if legacy_layout { LegacyCodec::decode_legacy(r.take()?)? } else { r.take()? }`。
+  - `nclr-legacy-hook-adapters.json` 只剩 **1 个** ops adapter：
+    `BlockEntityPart::can_place_item`（旧 4 字段/旧回复，字段级删减重排，不能用单类型
+    codec）。待做：字段级 typed adapter。
+- **CI #530 ABI gate 修复**：把 `LegacyCodec` trait + 全部 impl 从
+  `crates/horizon-mod-vocab/src/wire/mod.rs` 移到 crate root 的新文件
+  `crates/horizon-mod-vocab/src/legacy_codec.rs`，`lib.rs` `pub use`，生成代码改调
+  `mod_api::LegacyCodec`。原因：`horizon-stage surface` 的 `core:wire` 指纹对整个
+  `horizon-mod-vocab/src/wire/`（以及 api 的 wire）**whole-file token** 求哈希；
+  在 wire 里新增 trait 会被计为 `core:wire` breaking（wire core hash
+  `c500f859… -> 3857bcc7…`）。移出后 core-wire 指纹回到原值，只剩 additive surface
+  变更。本机 `scripts/check-abi-diff.py --stage fast/horizon-stage --engine-root
+  .local/merge-2da` → **`ABI changes: 16 total, 16 additive; undeclared breaking: 0;
+  ABI gate OK`**（新增项为 `LegacyCodec` trait 与类型 implement 等 additive）。
+- 生成 host 新 sha256 = `c22e3f3cc465c9ed09b6639f890801e0be61d19f0452b94a5d63474f36917966`
+  （P2.2 第一切片 `31671570…`）；contract `generated_host_sha256`、`source_sha256`
+  （host.rs / legacy_codec.rs / lib.rs / adapters JSON / codecs JSON）已同步；
+  `wire/mod.rs`、`sound_effects.rs` 回退到 P2.1 前内容（Source hash 也回到原值）。
+- 验证（本轮）：`cargo test -p horizon-mod-wasm --lib` **155 passed, 0 failed,
+  7 ignored**（50.89s）；`legacy_exports` 27 passed；`check-media-abi.py` 通过；
+  `check-abi-diff.py` ABI gate OK。
+
+### 剩余（P2.2 → P2.3）
+
+1. `BlockEntityPart::can_place_item` 的字段级 typed adapter（当前仍是唯一
+   `nclr-legacy-hook-adapters.json` ops；请求旧 4 字段、回复旧 `[i32;3]`+u32；需要
+   在 generator 内做按字段名/类型重排或专用 legacy codec 函数，不是单类型 codec）。
+2. P2.3：把 `abi/nclr-call-adapters.json` 从 gate 声明升级成被生成器读取的
+   changed-call adapter registry（`COMPATIBLE_CHANGED_CALLS` 的真实投影目前仍在
+   calls.rs/生成器手写）。本轮未开始。

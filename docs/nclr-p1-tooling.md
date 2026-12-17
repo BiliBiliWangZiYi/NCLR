@@ -115,8 +115,9 @@ python3 scripts/check-mod-compat.py \
   迁到 schema 化的 `abi/nclr-legacy-hook-adapters.json`（owner::name + ops，
   exactly-once 校验，生成输出字节不变）。细节与后续 typed codec 计划见
   `docs/nclr-p2-adapters.md`。**P2.2 第一切片**已把 SoundPlay family 三个 hook 的
-  请求/回复改为 `mod_api::wire::LegacyCodec<T>`（`abi/nclr-legacy-codecs.json`），
-  其余 12 个 ops adapter 待迁移。`legacy_abi1_fields`/`legacy_abi1_callbacks` 仍是
+  请求/回复改为 `mod_api::LegacyCodec<T>`（`abi/nclr-legacy-codecs.json`），当前仅剩
+  `BlockEntityPart::can_place_item` 字段级 ops adapter；P2.2 第二切片迁完其余
+  type-shaped hooks。`legacy_abi1_fields`/`legacy_abi1_callbacks` 仍是
   `nclr-payload-projections.json` 里的声明；整体仍未是完全的类型化 Wire codec。
 - 已接入 `.github/workflows/ios-build.yml`：Prepare Horizon 后运行 `gen-frozen-imports.py`、构建 `horizon-stage` 并跑 `check-abi-diff.py`；Build WASM smoke 后构建 `nclr-wasm-verify` 并跑 `check-mod-compat.py`。新增步骤尚未在 GitHub Actions 实际触发验证（本地等价命令已通过）。
 - `horizon-stage surface-diff` 的判断是上游的 API 兼容规则；NCLR 自己的旧 guest

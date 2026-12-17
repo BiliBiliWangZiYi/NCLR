@@ -227,7 +227,8 @@ ABI gate，Build WASM smoke 后跑旧模组夹具 runner）；新增 CI 步骤�
    全部被应用）驱动，P2.1 生成输出字节不变；**P2.2 第一切片**已把 SoundPlay family
    三个 hook 的请求/回复改走 `mod_api::wire::LegacyCodec<T>`（新
    `abi/nclr-legacy-codecs.json` schema；生成 host 哈希与 contract 已同步更新），
-   其余 12 个 ops adapter 仍待迁移；见 `docs/nclr-p2-adapters.md`。完整 typed
+   P2.2 第二切片又把 11 个 type-shaped adapter 迁到 `LegacyCodec`（当前仅剩
+   `BlockEntityPart::can_place_item` 的字段级 ops）；见 `docs/nclr-p2-adapters.md`。完整 typed
    per-argument codec 与 changed-call 自动注册表仍是下一步。
 2. hook payload 的版本化 schema codec（替代文本替换）——P2.1 已把 15 路手写文本
    替换集中为 schema 注册表，但模板仍是文本编辑；类型化 `LegacyCodec<T>` 未做。

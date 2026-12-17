@@ -1,8 +1,15 @@
 {
   "schema": 1,
-  "comment": "P2.2 typed per-argument LegacyCodec<T> slice. `types` name the current payload types whose old ABI1 shape is implemented by mod_api::wire::LegacyCodec<T> (Option<T> is covered by the blanket impl). `hooks` lists the generated wrappers whose request and reply leaves of those types are encoded/decoded through that trait instead of legacy text ops. The remaining legacy hook adapters stay in nclr-legacy-hook-adapters.json until their types are migrated the same way.",
+  "comment": "P2.2 typed per-argument LegacyCodec<T> registry. `types` name current payload types whose old ABI1 shape is implemented by mod_api::wire::LegacyCodec<T> (Option<T> and Vec<T> are covered by blanket impls). `hooks` lists the generated wrappers whose request/reply leaves of those types are encoded/decoded through that trait instead of legacy text ops. can_place_item still uses the field-level ops adapter (old four-field event and old reply shape).",
   "types": [
-    "SoundPlay"
+    "SoundPlay",
+    "EntityRenderState",
+    "CommandInvocation",
+    "RenderPipeline",
+    "ItemAttributeModifiers",
+    "Screen",
+    "ToastKind",
+    "TicketController"
   ],
   "hooks": [
     {
@@ -16,6 +23,50 @@
     {
       "owner": "Hooks",
       "name": "play_streaming_source"
+    },
+    {
+      "owner": "Hooks",
+      "name": "living_model_posed"
+    },
+    {
+      "owner": "Hooks",
+      "name": "render_first_person_body"
+    },
+    {
+      "owner": "EntityRenderLayer",
+      "name": "submit"
+    },
+    {
+      "owner": "EntityRenderer",
+      "name": "submit"
+    },
+    {
+      "owner": "Hooks",
+      "name": "run_mod_command"
+    },
+    {
+      "owner": "Hooks",
+      "name": "register_render_pipelines"
+    },
+    {
+      "owner": "Hooks",
+      "name": "item_attribute_modifier"
+    },
+    {
+      "owner": "Hooks",
+      "name": "toast_add"
+    },
+    {
+      "owner": "Hooks",
+      "name": "validate_tickets"
+    },
+    {
+      "owner": "BlockEntityPart",
+      "name": "screen"
+    },
+    {
+      "owner": "MenuPart",
+      "name": "menu_screen"
     }
   ]
 }

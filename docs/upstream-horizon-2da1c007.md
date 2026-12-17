@@ -183,8 +183,9 @@ target/CARGO_HOME 使用纯 ASCII 路径。
   payload 投影的 15 个 hook adapter 已迁到 schema 化的
   `abi/nclr-legacy-hook-adapters.json`（owner::name + ops，exactly-once；生成输出
   字节不变）；P2.2 第一切片已把 SoundPlay family 三个 hook 改为
-  `mod_api::wire::LegacyCodec<T>`（`abi/nclr-legacy-codecs.json`，生成 host 哈希
-  与 contract 已更新），其余 12 个 ops adapter 仍待迁移（见
+  `mod_api::LegacyCodec<T>`（`abi/nclr-legacy-codecs.json`，生成 host 哈希
+  与 contract 已更新），P2.2 第二切片迁完其余 type-shaped hooks，现仅剩
+  `BlockEntityPart::can_place_item` 字段级 ops adapter（见
   `docs/nclr-p2-adapters.md`）；旧夹具现在有
   `fixtures/compat/87f37a-wasm-smoke.hmod`、`nclr_legacy_listener-0.1.0-87f37a.hmod`
   与 `nclr_legacy_listener-0.2.0-87f37a.hmod`（都只做 load/init，后两者的 hook 由
