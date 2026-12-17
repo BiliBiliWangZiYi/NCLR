@@ -10,9 +10,9 @@ set -euxo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 HORIZON_DIR="${HORIZON_DIR:-$ROOT/../horizon}"
-PIN="87f37a793e5d08fbce702adf80f12c1f943157de"
+PIN="2da1c007d805b4090fc10812762944a3d1a59667"
 
-ARCHIVE_PARTS="$ROOT/vendor/horizon-87f37a.tar.gz"
+ARCHIVE_PARTS="$ROOT/vendor/horizon-2da1c007.tar.gz"
 fresh=false
 if [ ! -d "$HORIZON_DIR/crates/horizon-core" ]; then
     fresh=true
@@ -91,7 +91,7 @@ PY
 # Apply the NCLR engine delta for this pinned upstream. The port crates,
 # winit and their assets were overlaid above; the delta excludes those
 # paths and the generated workspace manifest.
-ENGINE_PATCH="$ROOT/patches/nclr-engine-87f37a.patch"
+ENGINE_PATCH="$ROOT/patches/nclr-engine-2da1c007.patch"
 if apply_horizon_patch --check "$ENGINE_PATCH"; then
     apply_horizon_patch "$ENGINE_PATCH"
 elif apply_horizon_patch --reverse --check "$ENGINE_PATCH"; then

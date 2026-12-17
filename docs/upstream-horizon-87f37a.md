@@ -1,5 +1,9 @@
 # Horizon 87f37a 上游移植分支
 
+> 历史文档：本文记录以 `87f37a793e` 为底的移植。当前分支 `upstream/horizon-2da1c007`
+> 已更新到 `2da1c007d805b4090fc10812762944a3d1a59667`，接入方式和验证记录见
+> [upstream-horizon-2da1c007.md](upstream-horizon-2da1c007.md)。
+
 本分支（`upstream/horizon-87f37a`）把 NCLR 固定的 Horizon 引擎从
 `69ab572dbd1bf2f2924a424f791014e09d9d0b50` 移植到
 `87f37a793e5d08fbce702adf80f12c1f943157de`（2026-12 上游主线）。

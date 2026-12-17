@@ -26,4 +26,4 @@
 
 原 e854acab 的 JSON 导入表和实际生成代码存在差异。补丁按变更前通过生成器校验的实际分派表核对前 1459 项，包含持有对象的方法。回调 846 项顺序不变。宿主和客体共用编号生成逻辑。旧布局 7170628247135325645 继续使用原有映射和载荷转换，两份标准库保持原样。
 
-运行 scripts/prepare-horizon.sh 后会自动执行 scripts/check-media-abi.py。上游 87f37a 分支的 NclRf ABI 1 层已包含在单一引擎补丁里，不再运行 69ab572 时期的 scripts/apply-nclrf.py。Rust 构建仍校验源码和生成宿主代码的 SHA-256。发布工作流中的 wasm-smoke 编译检查新接口，legacy-wire-probe 使用原始 Keystrokes 3.0.1 包验证适配器关闭时失败、开启时可注册。发行前还应在目标设备验证音频输出、扫码、切歌及与语音模组同时运行。
+运行 scripts/prepare-horizon.sh 后会自动执行 scripts/check-media-abi.py。本分支的 NclRf ABI 1 层已包含在单一引擎补丁里，不再运行 69ab572 时期的 scripts/apply-nclrf.py。Rust 构建仍校验源码和生成宿主代码的 SHA-256。发布工作流中的 wasm-smoke 编译检查新接口，legacy-wire-probe 使用原始 Keystrokes 3.0.1 包验证适配器关闭时失败、开启时可注册。发行前还应在目标设备验证音频输出、扫码、切歌及与语音模组同时运行。

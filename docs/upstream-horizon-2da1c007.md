@@ -1,0 +1,68 @@
+# Horizon 2da1c007 上游移植分支
+
+本分支（`upstream/horizon-2da1c007`）把 NCLR 的 Horizon 引擎从
+`87f37a793e5d08fbce702adf80f12c1f943157de` 更新到
+`2da1c007d805b4090fc10812762944a3d1a59667`（上游 2026-12-17 的 `main`，
+比 87f37a 多 144 个提交）。它不合并 `main`，原来的
+`upstream/horizon-87f37a` 分支保留不动。
+
+## 接入方式
+
+- `vendor/horizon-2da1c007.tar.gz.??` 是 2da1c007 的上游源码归档。
+- `scripts/prepare-horizon.sh` 解压归档、覆盖 `port/horizon-ios`、`port/hzr-*`
+  和 `port/winit`、把 `port/horizon-ios` 等加入工作区，然后应用
+  `patches/nclr-engine-2da1c007.patch`，最后运行 `scripts/check-media-abi.py`。
+- `patches/nclr-engine-2da1c007.patch` 是在 87f37a 的完整 NCLR 层与上游
+  2da1c007 之间做三方合并后导出的单一引擎补丁。除大量自动合并外，真实文本冲突
+  为 15 个文件、19 处（`game.rs` 的 iOS 指针/模块、`dialogs.rs`、`friends.rs`、
+  `inventory_slots.rs`、`audio.rs`、`hud_layout.rs`、`item_use.rs`、
+  `native_give_stack.rs`、`resource_load.rs`、`wire/host.rs` 等），以及上游新
+  `GuiPointer`/`DisplayKey`/`ModifierRow.coverage` 等类型的编译适配。
+- NCLR wire 兼容层按 append-only 处理：
+  - `crates/horizon-mod-api-gen/src/wire/calls.rs` 的 `numbered_imports` 把冻结的
+    1472 个 import 固定在前面（包含 media 1459..1467 与 NCLR 追加的
+    1468..1471），上游新增的 599 个 host call 追加在后，总数 2071；老的数值 ID
+    不变，legacy ABI1 仍按名字映射。
+  - `legacy_abi1_payloads` 的 `p1.screen.menu_window` 投影从 27 更新到 29：
+    2da1c007 在 87f37a 之上又新增了两处 ScreenView payload 写入；legacy guest
+    仍不接收 `menu_window`，Cake 的 `can_always_eat` 返回值投影不变。
+  - `abi/nclr-wire-contract.json` 重新冻结：1738 个 `source_sha256`、新的
+    `generated_host_sha256`、imports 2071 条（旧 1472 前缀原样）、exports 1027 条
+    （旧 846 前缀原样 + 上游新增的 181 个回调），并更新
+    `legacy_payload_projection` 说明。
+  - `crates/horizon-mod-wasm/src/legacy_abi1.json`（69ab572 旧线上客 profile）不变；
+    `scripts/check-media-abi.py` 的断言不变并通过。
+- 旧的 `patches/nclr-engine-87f37a.patch`、`vendor/horizon-87f37a.tar.gz.??` 和
+  `docs/upstream-horizon-87f37a.md` 保留作上一底座的记录。
+
+## 已验证（Windows 宿主）
+
+环境：Horizon Launcher 自带 Rust 1.99.1 x86_64-pc-windows-gnu 与自带 gcc；
+target/CARGO_HOME 使用纯 ASCII 路径。
+
+- 从 2da1c007 归档分片 + `scripts/prepare-horizon.sh` 重新 prepare 成功，
+  `check-media-abi.py` 通过；重放树与三方合并结果逐文件一致（忽略根
+  `Cargo.toml` 的成员顺序与 `third_party/winit/target` 构建产物）。
+- `cargo metadata --no-deps` 通过。
+- `cargo check -p horizon-mod-api-gen --lib`、`cargo check -p horizon-mod-api`、
+  `cargo check -p horizon-client --lib` 通过（client 14 warnings）。
+- `cargo test -p horizon-mod-wasm --lib`：128 passed，0 failed，7 ignored。
+- `cargo test -p nclrf-engine-api` 通过（17 tests）。
+- `scripts/check-launcher-source.sh`、`bash -n scripts/prepare-horizon.sh`、
+  `bash -n scripts/build-launcher.sh` 通过。
+
+## 未完成 / 仍依赖其它环境
+
+- **wasm 标准库与 smoke 包仍是 87f37a 时代产物，尚未为 2da1c007 重建**：新引擎
+  的 `nclr-wasm-verify` 拒绝旧的 `ios/wasm-std/horizon-wasm-std-1.99.1.wasm`
+  （`Backend::level_block_shape` changed）。需要能编译 wasm32 的环境重新生成
+  std、重建 smoke 包，并同步 `ios/wasm-std/manifest.json`、
+  `fixtures/wasm-smoke/horizon-mod.toml` 与 `scripts/check-media-abi.py` 中的
+  标准库哈希。本机 bundled Rust 只有 host rustlib，未做这一步。
+- **iOS/Xcode 构建未验证**：没有 xcrun/iPhoneOS SDK；`horizon-ios` 静态库、
+  `ios/build.sh`、`build-launcher.sh`、IPA 与真机启动/触控/Mod 加载/音频回归
+  仍需 macOS + Xcode 27。iOS-only 代码（`#[cfg(target_os = "ios")]`）的
+  `GuiPointer`/`DisplayKey` 适配只做了静态检查和 grep 修正，未在 host 编译中覆盖。
+- `scripts/test-wasm-std.py` 的 `check_preparation` 仍是旧的逐项补丁反向流程，
+  `check_preflight` 依赖 macOS 打包工具链，整脚本仍未适配本接入方式。
+- 上游 `main` 可能继续前进；本分支只到 `2da1c007`。

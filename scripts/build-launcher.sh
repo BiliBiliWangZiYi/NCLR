@@ -85,7 +85,7 @@ sources = [
     root / "ios/NCLRAuthSession.m", root / "ios/NCLRAuthSession.h",
     root / "scripts/ios-swift-support.sh", root / "ios/build.sh",
     root / "ios/NCLRTouchpad.m", root / "ios/NCLRTouchpad.h",
-    root / "scripts/prepare-horizon.sh", root / "patches/nclr-engine-87f37a.patch",
+    root / "scripts/prepare-horizon.sh", root / "patches/nclr-engine-2da1c007.patch",
     root / "ios/NCLRResourceDownloader.m", root / "ios/NCLRResourceDownloader.h",
     root / "assets/bedrock-touch/custom_button.png",
     root / "assets/cursor/dot.png",
