@@ -1,0 +1,180 @@
+# NCLR × Horizon 上游更新兼容方案（定制）
+
+本方案面向 NCLR 的长期维护：在持续吸收 Horizon 上游更新的同时，让旧的 ABI 1
+模组（尤其是固定 `MOD_ABI = 1` 的模组）尽量不改代码就能继续加载；并让 NCLR
+自己的私有模组 API 也能在同一套规则下长期稳定。相关操作手册见
+[nclr-private-api-guide.md](nclr-private-api-guide.md)。
+
+## 0. 目标与边界
+
+目标（按优先级）：
+
+1. **旧模组尽量不坏**：老引擎能运行的模组，上游更新后大部分仍能在 NCLR 上加载。
+2. **NCLR 特性不丢**：iOS 触控/输入/手把、NclRf ABI 1 层、资源链、性能改动随
+   上游更新继续保留。
+3. **私有模组可持续**：NCLR 新增的私有 API 不被上游更新冲掉，旧私有模组也不
+   用反复重编。
+4. **过程可验证**：Windows 上做完宿主能做的检查；iOS/Xcode 构建与真机验证
+   明确标记为最后一步，不伪造。
+
+约束：只在 NCLR 仓库的独立上游分支工作（如 `upstream/horizon-2da1c007`），
+不合并 `main`，不 force-push，旧分支保留可回退；不触碰其它线程的 worktree。
+
+边界：不可能保证“任意 API 语义变化都不影响旧模组”；本方案要让绝大多数
+**可适配的变化**自动/半自动吸收，并把不可适配的 breaking 明确列出来，而不是
+靠 `MOD_ABI = 1` 一个数字兜底。
+
+## 1. 现状基线（2026-12-17）
+
+- 当前正式分支：`upstream/horizon-2da1c007`，远端 `ff19fd5`；底座上游
+  `2da1c007d805b4090fc10812762944a3d1a59667`（比 `87f37a793e` 多 144 个提交）。
+- 迁移分支：`9ff3d72 feat(engine): port NCLR from Horizon 87f37a to upstream 2da1c007`
+  + `ff19fd5 docs`；`upstream/horizon-87f37a` 仍为 `a51bf3c`。
+- 这次已经做的兼容工作：
+  - 冻结的 1472 个 host import 固定在前面，上游新增的 599 个调用追加在后
+    （共 2071），media 1459..1467 与 NCLR 追加的 1468..1471 编号不变；
+  - `legacy_abi1_payloads` 的 `ScreenView.menu_window` 投影 27→29；
+  - `abi/nclr-wire-contract.json` 重新冻结：1738 个 source hash、2071 imports、
+    1027 exports（旧 846 前缀 + 181 新回调）、新的 generated-host 哈希；
+  - `crates/horizon-mod-wasm/src/legacy_abi1.json`（69ab572 legacy profile）不变。
+- 已验证：2da1c007 归档 + `prepare-horizon.sh` 重放成功；`check-media-abi.py`
+  通过；`cargo check` 通过 `horizon-mod-api-gen` / `horizon-mod-api` /
+  `horizon-client --lib` / `horizon-client --tests`；`cargo test -p horizon-mod-wasm
+  --lib` 128 passed / 0 failed / 7 ignored；`nclrf-engine-api` 17 项通过。
+- **当前最大缺口**：`ios/wasm-std` 与 smoke 仍是 87f37a 构建的产物；新引擎的
+  `nclr-wasm-verify` 拒绝它们：`Backend::level_block_shape changed`，旧 std 与
+  旧 smoke 包都需要为 2da1c007 重建。iOS/Xcode 构建与真机验证也还没做。
+  在这些完成前，旧模组还不能算通过回归。
+
+## 2. 总体架构：冻接口 + 适配层 + 自动化
+
+```
+NCLR 公共模组 / NCLR 私有模组
+              │
+  NCLR Mod ABI 1（冻结：编号、签名布局、payload 字段、旧 legacy profile）
+              │
+  NCLR 兼容适配层（每次上游更新时，主要改这里）
+              │
+  Horizon 上游（内部代码、实现、性能可随更新变化）
+```
+
+一句话规则：**上游更新只允许改变适配层和追加新接口；已经冻结的接口不能让路。**
+
+## 3. 需要维护的冻结物
+
+| 冻结物 | 位置 | 作用 | 维护规则 |
+| --- | --- | --- | --- |
+| NCLR wire 契约 | `abi/nclr-wire-contract.json` | imports/exports 列表、源文件与生成宿主的哈希、投影说明 | 每次上游更新或加 API 后重新冻结；旧的 import/export 前缀与编号不得移动 |
+| 69ab legacy profile | `crates/horizon-mod-wasm/src/legacy_abi1.json` | 旧 69ab572 模组的数值 ID→名称映射（1432 imports / 845 exports，layout `7170628247135325645`） | 永远不改；只能读它做映射 |
+| 冻结 import 顺序 | `crates/horizon-mod-api-gen/src/wire/calls.rs` 的 `FROZEN_IMPORTS`（最终应由契约生成） | 为 `numbered_imports` 固定旧编号顺序，新调用排在其后 | 由 `abi/nclr-wire-contract.json` 生成，不再手改；冻结的调用只增不重排 |
+| 旧 guest payload 投影 | `wire/host.rs` 的 `legacy_abi1_payloads`（最终改为 `abi/nclr-payload-projections.json` + codegen） | 旧 guest 收不到上游新增字段，返回码兼容 | 按 hook 名声明旧字段列表；不能靠字符串出现次数手写 |
+
+其中旧 846 个 exports 的顺序也保持冻结（契约里保留 846 前缀，新上游回调追加），
+防止后续脚本或 legacy 映射依赖顺序时被上游的新 hook 打乱。
+
+## 4. 上游变化分类与处理方式
+
+| 变化类型 | 例子 | 对旧模组的影响 | 处理 |
+| --- | --- | --- | --- |
+| 新增 host call | 2da1c007 新增 599 个 import | 无 | 编号自动追加在后面；更新契约 |
+| 新增 hook / 新类型 | 新增 `can_eat_v2` | 无（旧模组不导出新 hook） | 直接合并；更新契约 |
+| host call layout/签名变化 | `Backend::level_block_shape` changed | 使用该调用的旧模组被拒绝 `Call{changed}` | 加旧→新适配器；覆盖不了的列入 breaking |
+| hook payload 只增字段 | `ScreenView.menu_window` 27→29 | 旧 guest 解码可能错位 | payload 投影：旧 guest 按冻结字段表编码，新字段不发给旧 guest |
+| 删除/重命名 host call 或 hook | — | 使用它的旧模组坏了 | 旧名别名/空实现适配；否则明确 breaking 并通知 |
+| 语义/行为改变（签名不变） | 某 API 结果含义改变 | 可能悄悄出错 | 真实旧模组回归测试；记 breaking/变更说明 |
+| 纯内部重构、性能、UI | 大多数提交 | 无 ABI 影响 | 正常合并、编译、测试 |
+
+结论：**上游大量更新是前两类（可自动追加）和最后一类（无 ABI 影响）；真正需要
+人工适配的是后四类，且应被差异报告自动找出来。**
+
+## 5. 分阶段实施
+
+### P0：让 2da1c007 真正可交付（当前）
+
+1. 在有 wasm32 工具链的环境（macOS 或安装同版本 `wasm32-unknown-unknown`）用
+   2da1c007 引擎重建 `horizon-wasm-std-1.99.1.wasm` 与 smoke `wasm_smoke.hmod`；
+   同步 `ios/wasm-std/manifest.json`、`fixtures/wasm-smoke/horizon-mod.toml`、
+   `scripts/check-media-abi.py` 里的 std 哈希和 fixture 的 sha512。
+2. 用新 `nclr-wasm-verify` 跑旧的 87f37a smoke/模组，记录被拒绝的调用。第一个
+   是 `Backend::level_block_shape`：为它加第一个旧→新签名适配器，重新验证到
+   旧样本通过；按同样方法处理之后的 changed call。
+3. 建立最小旧模组回归集（至少 87f37a smoke 以及一个 69ab/legacy layout 样本，
+   可在 `fixtures/compat/` 保存 `.hmod` 或生成脚本）；每次更新用
+   `nclr-wasm-verify ios/wasm-std <fixture>` 跑一遍并在文档记录 pass/fail 原因。
+
+验收：2da1c007 的新 std + smoke 通过；旧 87f37a smoke 至少不再因为未适配的
+changed call 被拒；iOS 宿主与模拟器/真机启动通过。
+
+### P1：把兼容机制工程化（下一次上游更新前）
+
+1. **自动 ABI 差异报告**：在 `horizon-mod-api-gen` 提供一个 CLI/函数，对比
+   `abi/nclr-wire-contract.json` 与当前生成的 host/guest surface，输出
+   added/changed/removed imports、exports、hook payload 字段、layout hash 变化；
+   在 CI/更新脚本里先跑它。
+2. **门禁**：只要出现 changed/removed call 且没有在 `abi/nclr-call-adapters.json`
+   声明适配，或 payload 变化没有投影声明，就失败并列出清单。
+3. **把冻结列表与投影表数据化**：`FROZEN_IMPORTS` 由契约生成；
+   `legacy_abi1_payloads` 的按次数文本替换改成按 hook 名/字段的投影表生成。
+4. **旧模组夹具运行器**：`scripts/check-mod-compat.py` 对 `fixtures/compat/*.hmod`
+   逐个用引擎验证器加载，打印每项失败的改名调用或字段；作为每次上游更新的
+   必跑项（可在 macOS CI runner 或宿主上运行）。
+
+验收：对一个假想上游改动（改一个 call 签名/删一个字段），门禁能自动失败并给出
+具体名字；加适配器后能重新变绿。
+
+### P2：长期稳定（按需）
+
+1. 完整的 old-layout→new-signature 适配注册表与代码生成（针对 changed call）。
+2. hook payload 的版本化 schema codec（替代文本替换）。
+3. NCLR 私有 API 与公共 API 统一纳入冻结契约（见私有 API 指南）。
+4. 更新节奏：不以每次 `main` 提交为单位追新，建议按周/月或按上游 release
+   批量更新；把纯修复/性能/Mod API 变化分开评估，Mod API 变化攒一批再统一
+   适配与回归。
+
+## 6. 每次上游更新的标准流程（SOP）
+
+1. **拿上游快照**：确定目标 SHA（tarball/commit），从当前 `upstream/horizon-<旧>`
+   新建 `upstream/horizon-<新短 SHA>`；旧分支原样保留，不合并 `main`、不 force。
+2. **三方合并**：以旧上游为 base、当前 NCLR 引擎树为 ours、新上游为 theirs 做
+   merge；统一 LF，解决冲突与编译适配；保留 NCLR 覆盖层（`port/`、winit、
+   素材、根 `Cargo.toml` 成员）。
+3. **ABI 预检**：先跑差异报告（P1），确认哪些 import 改了 layout、哪些 hook
+   payload 增删字段、哪些接口被删；决定是适配还是明确 breaking。
+4. **兼容适配**：加旧→新 call adapter / payload 投影 / 别名；冻结契约只追加，
+   重新冻结 `abi/nclr-wire-contract.json` 与（如需）投影表。
+5. **重建与验证**：用新引擎重建 wasm std、smoke，更新哈希；跑
+   `check-media-abi.py`、Windows 宿主 `cargo check` / 单测、旧模组夹具回归、
+   新引擎 verifier。最后在 macOS + Xcode 27 做 `horizon-ios`、`ios/build.sh`、
+   `build-launcher.sh`、IPA 与真机触控/Mod/音频回归。
+6. **落盘与发布**：生成新的 `vendor/horizon-<sha>.tar.gz.??`、
+   `patches/nclr-engine-<sha>.patch`、更新 `prepare-horizon.sh`/
+   `build-launcher.sh`、新增 `docs/upstream-horizon-<sha>.md`；提交并推送新
+   分支（旧分支保持不动）。
+7. **变更说明**：在文档列出本次新增的 call/hook、被适配的 changed call、
+   无法适配而需要重编的模组清单。
+
+## 7. 验收标准（每次更新）
+
+- 冻结 import/export 前缀与编号逐一比对不变；新增项全部追加（由门禁检查）。
+- `check-media-abi.py`、`wire_guard`、`cargo check`、`horizon-mod-wasm` 单测通过。
+- 新 wasm std/smoke 重建并通过 `nclr-wasm-verify`；旧模组夹具回归结果记录在案
+  （除明确 breaking 名单外必须通过）。
+- iOS 构建（macOS/Xcode）与真机 smoke 通过；未通过项在文档中如实列明。
+- 文档、补丁、归档、脚本版本一致，远端同名独立分支已推送。
+
+## 8. 现实预期与风险
+
+- 上游的**新增调用/新增 hook/内部重构**占大多数，这部分在固定编号与追加规则下
+  旧模组不受影响。
+- 上游的**签名变化/字段变化**需要一个个写适配；适配器成本取决于被改接口和旧
+  模组的实际使用情况。语义改变无法自动兼容，只能回归测试后明确 breaking。
+- 每次上游更新还要重建 wasm std/smoke 与（至少阶段性）做 iOS 真机验证；这是
+  固定成本。若长期不更新 iOS，则宿主通过不代表手机上可运行。
+- 不承诺“零重编”：个别必须重建的模组会被列在 breaking 清单；方案目标是让
+  **大多数**旧模组无感、其余有清晰迁移路径。
+
+## 9. 与私有 API 的关系
+
+私有 API 也遵守同一套规则：用 `nclr_` 前缀独立文件声明；只追加不改旧签名；
+新 API 冻结在契约里（排在公共冻结列表之后）；payload 变化同样要投影。具体
+手把手的添加方法见 [nclr-private-api-guide.md](nclr-private-api-guide.md)。

@@ -6,6 +6,9 @@
 比 87f37a 多 144 个提交）。它不合并 `main`，原来的
 `upstream/horizon-87f37a` 分支保留不动。
 
+后续上游更新的兼容方案见 [nclr-horizon-update-plan.md](nclr-horizon-update-plan.md)；
+给 NCLR 添加私有 Mod API 的步骤见 [nclr-private-api-guide.md](nclr-private-api-guide.md)。
+
 ## 接入方式
 
 - `vendor/horizon-2da1c007.tar.gz.??` 是 2da1c007 的上游源码归档。
