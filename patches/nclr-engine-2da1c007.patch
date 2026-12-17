@@ -2270,7 +2270,7 @@ index 0000000000000000000000000000000000000000..bb6df51788cef884f72c1c4fac83134e
 +}
 diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
 new file mode 100644
-index 0000000000000000000000000000000000000000..fb85aa19f40f25d611c3c1bd9b7e8c86ede595a0
+index 0000000000000000000000000000000000000000..087dbc47811183f71a835d3507b7acd2c0e97622
 --- /dev/null
 +++ b/abi/nclr-wire-contract.json
 @@ -0,0 +1,17248 @@
@@ -2335,7 +2335,7 @@ index 0000000000000000000000000000000000000000..fb85aa19f40f25d611c3c1bd9b7e8c86
 +    "crates/horizon-mod-api-gen/src/wire/append.rs": "699b60fbf2231b7a182f0ee27b6a17ac7a1854d07403e321ef5aad1c0423d2d0",
 +    "crates/horizon-mod-api-gen/src/wire/borrowed.rs": "886d570ad909aad2e890d4d52c82147e63919aeda2a0e142ac7b29bc0578fcca",
 +    "crates/horizon-mod-api-gen/src/wire/calls.rs": "054944b5dc5ca22df47a142c699e526d02da0342cf1e9f495bc3d64b01528320",
-+    "crates/horizon-mod-api-gen/src/wire/host.rs": "45bdcdc9d6c39eca661114d3b3dc2701815c51b213bff7d96c77e2045e792382",
++    "crates/horizon-mod-api-gen/src/wire/host.rs": "8a686fd8e314c22378f0b6b91375dae7289ec2e729bf0a3fb6c35f852401b458",
 +    "crates/horizon-mod-api-gen/src/wire/mod.rs": "228760e6865ab86f8046d76227bec5bbfa32fe1fce5cf413589d290c8689cc0f",
 +    "crates/horizon-mod-api-gen/src/wire/names.rs": "b6e7dfdbe9de272d1403f606c2543e2fe766ffdef34dd6390803f8f9328b5bdd",
 +    "crates/horizon-mod-api-gen/src/wire/owner_thread.rs": "40e464978d7e73ba353aa7c5ac83b2ddc1e94fe3ace743c9e376efaaf29a0bb2",
@@ -2402,7 +2402,7 @@ index 0000000000000000000000000000000000000000..fb85aa19f40f25d611c3c1bd9b7e8c86
 +    "crates/horizon-mod-vocab/src/client/debug_entries.rs": "9449b66dfe8005f98378e433751b9500a9beef8f43af6694027b4f657612e25f",
 +    "crates/horizon-mod-vocab/src/client/dynamic_texture.rs": "46aae16c8dfd1d95860e9cefbcf0f94fcb180bd7ddfd30d95d593defa6f53f08",
 +    "crates/horizon-mod-vocab/src/client/entity_layers.rs": "467d631a85272381c458751c797913c081fdcbed1986d72fdc8f0c142608f10b",
-+    "crates/horizon-mod-vocab/src/client/entity_renderers.rs": "50583f5b86bb6519896316ae3462cbac10ff22cec0bed9452be4db94917e9e49",
++    "crates/horizon-mod-vocab/src/client/entity_renderers.rs": "ac8343ec9091748832e60c5de027dccc899698db358d72d790c7e653d78c604a",
 +    "crates/horizon-mod-vocab/src/client/equipment_render.rs": "34304eff649df557b488e2168c337b6890bc4133c7859e01dbadd9e4008d3d0f",
 +    "crates/horizon-mod-vocab/src/client/export.rs": "d9226f32de04c55a182bdae3ae87903643eb04f5f63d15fcbed7c8bf02895066",
 +    "crates/horizon-mod-vocab/src/client/extras.rs": "374d153b08bd8acd154bdeb472577d1394106659e9f65ebb7a290a71c421a589",
@@ -2607,7 +2607,7 @@ index 0000000000000000000000000000000000000000..fb85aa19f40f25d611c3c1bd9b7e8c86
 +    "crates/horizon-mod-vocab/src/exports/entity_disguise.rs": "78d2384fea32b54999186b83a361dc9cdab28971029c9b78aa33cc77ceaf6338",
 +    "crates/horizon-mod-vocab/src/exports/entity_layers.rs": "6e530ca5a626c0c5b23c761d1011cdfa3b1896c2bba9e23615f81e7b5adc5fe0",
 +    "crates/horizon-mod-vocab/src/exports/entity_reach.rs": "a423cbb371569418d4af43f288147ee51d6b33c3a54d955099d0c8221669ae62",
-+    "crates/horizon-mod-vocab/src/exports/entity_renderers.rs": "a9e088a5f898e19138c7f5e1fbfae5933e46595443b81b8a6b29d38bf9e09b7c",
++    "crates/horizon-mod-vocab/src/exports/entity_renderers.rs": "e63caf33f193de809b6bb89dbf1f960cdc3f4c07c23d14acff2f23c0f4ec0371",
 +    "crates/horizon-mod-vocab/src/exports/entity_selector.rs": "55c7cbf8a38aef8afd4397095bbde3985d5d3c65dbf94f39dc9c0110fdfff2be",
 +    "crates/horizon-mod-vocab/src/exports/entity_tick_each.rs": "9856ee39a14911a03ba293706458d9b8ab3951ee4c70bc5bd211f66c0fa404b4",
 +    "crates/horizon-mod-vocab/src/exports/entity_type_dimensions.rs": "3acb52d599644a0d89770dfbc5155d05045d6f0d7ff07de3571c8860edd90dfa",
@@ -4018,7 +4018,7 @@ index 0000000000000000000000000000000000000000..fb85aa19f40f25d611c3c1bd9b7e8c86
 +    "crates/horizon-mod-vocab/src/world/types.rs": "62e19ddda223c35629f897babb3a5ae2d64e3b4c91e30a125bcf8a7891496538",
 +    "crates/horizon-mod-vocab/src/world/world_fluid.rs": "45982d5584d0a35a5fe82b1be9efd3e41a107acd40a743d46f7a21e16c506e78"
 +  },
-+  "generated_host_sha256": "100256d275e20bf67e9adb656253035142549d4de345c2a2885c47ac9f9de06f",
++  "generated_host_sha256": "007a1cb842bdf509d44d81e89f252afa31ac2652441f4ac85254c4d2af34e7d7",
 +  "imports": [
 +    {
 +      "id": 0,
@@ -50942,7 +50942,7 @@ index d2f0ba5ec84a3e3f25a07259eb24ac17ca0ed3f1..27940a98eec93d149d39c194e49cb798
                  "w.put(&self.0);",
              ));
 diff --git a/crates/horizon-mod-api-gen/src/wire/host.rs b/crates/horizon-mod-api-gen/src/wire/host.rs
-index 57bed00c39f830637779502ca722f6e60e33ffa5..145fbdbba9b87533f80c3a0a92479e4ace923219 100644
+index 57bed00c39f830637779502ca722f6e60e33ffa5..9df86a07e8d5d7c39209c19bae11b27de5fb0159 100644
 --- a/crates/horizon-mod-api-gen/src/wire/host.rs
 +++ b/crates/horizon-mod-api-gen/src/wire/host.rs
 @@ -470,12 +470,7 @@ pub(super) fn generate(
@@ -50992,7 +50992,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..145fbdbba9b87533f80c3a0a92479e4a
          // Keep the named imports and their typed replies for existing guests, but never
          // resolve a native host for these calls. Input dispatch is not clipboard permission.
          if let Some((.., denied)) = super::WASM_DENIED
-@@ -653,17 +633,47 @@ impl Cx {
+@@ -653,17 +633,48 @@ impl Cx {
                  );
                  continue;
              }
@@ -51019,6 +51019,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..145fbdbba9b87533f80c3a0a92479e4a
 +                "mod_api::SoundPlay" => Some("SoundPlayV1"),
 +                "mod_api::DimensionSettings" => Some("DimensionSettingsV1"),
 +                "mod_api::Screen" => Some("ScreenV1"),
++                "mod_api::EntityRenderState" => Some("EntityRenderStateV1"),
 +                _ => None,
 +            };
 +            if let Some(v1) = legacy_v1 {
@@ -51051,7 +51052,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..145fbdbba9b87533f80c3a0a92479e4a
              let arg = match ty {
                  Ty::List(inner, super::ty::List::Slice)
                      if matches!(**inner, Ty::Str(super::ty::Str::Borrowed)) =>
-@@ -686,6 +696,23 @@ impl Cx {
+@@ -686,6 +697,23 @@ impl Cx {
          } else if matches!(&m.ret,Ty::Option(t) if matches!(**t,Ty::Str(super::ty::Str::Borrowed | super::ty::Str::Static) | Ty::Ref(..) | Ty::List(_,super::ty::List::Slice)))
          {
              "out.put_opt(answer);".into()
@@ -51075,7 +51076,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..145fbdbba9b87533f80c3a0a92479e4a
          } else {
              "out.put_owned(answer);".into()
          };
-@@ -730,11 +757,14 @@ impl Cx {
+@@ -730,11 +758,14 @@ impl Cx {
          }
          // Keep decoded values on the selected method's stack, not in the dispatcher's
          // shared frame: a native import may synchronously re-enter wasm.
@@ -51090,7 +51091,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..145fbdbba9b87533f80c3a0a92479e4a
          } else {
              ""
          };
-@@ -746,6 +776,11 @@ impl Cx {
+@@ -746,6 +777,11 @@ impl Cx {
              }
              _ => format!("receiver.{}({})", m.name, args.join(", ")),
          };
@@ -51102,7 +51103,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..145fbdbba9b87533f80c3a0a92479e4a
          writeln!(code, "{id} => {{ #[inline(never)] unsafe fn invoke(cx: *mut Cx, input: &mut Reader<'_>, out: &mut Writer) -> Result<(), ServeError> {{ {body} if !input.rest().is_empty() {{ return Err(ServeError::Decode(WireError::Tag(u32::MAX))); }} {access} {prepared_check} let receiver = {receiver}; let answer = {call}; {answer} Ok(()) }} unsafe {{ invoke(cx, &mut input, out)?; }} }},",).unwrap();
      }
      code.push_str("_ => return Err(ServeError::Unsupported(id)) } Ok(()) }\n");
-@@ -1035,13 +1070,177 @@ impl Cx {
+@@ -1035,13 +1071,213 @@ impl Cx {
          ))
  }
  
@@ -51251,13 +51252,49 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..145fbdbba9b87533f80c3a0a92479e4a
 +            new = new.replace(old_write, new_write).replace(old_take, new_take);
 +            projected += 1;
 +            out_lines.push(new);
++        } else if line.starts_with("fn living_model_posed(&self") {
++            let mut new = line.replacen(
++                ") { let mut frame",
++                ") { let legacy_layout = self.layout_mismatch; let mut frame",
++                1,
++            );
++            let old_write = "w.put(&*p1.entity);w.put(p1.layer);w.put(&*p1.model);";
++            let new_write = "if legacy_layout { w.put(&mod_api::EntityRenderStateV1::from(p1.entity)); } else { w.put(&*p1.entity); } w.put(p1.layer);w.put(&*p1.model);";
++            if new == line || !new.contains(old_write) {
++                return Err("legacy ABI1 living_model_posed hook codec changed; review frozen hook projection".into());
++            }
++            new = new.replace(old_write, new_write);
++            projected += 1;
++            out_lines.push(new);
++        } else if line.starts_with("fn render_first_person_body(&self") {
++            let mut new = line.replacen(
++                ") { let mut frame",
++                ") { let legacy_layout = self.layout_mismatch; let mut frame",
++                1,
++            );
++            let old_write = "w.put(&*p1.player);w.put(&p1.riding);w.put(&*p1.body);";
++            let new_write = "if legacy_layout { w.put(&mod_api::EntityRenderStateV1::from(p1.player)); } else { w.put(&*p1.player); } w.put(&p1.riding);w.put(&*p1.body);";
++            if new == line || !new.contains(old_write) {
++                return Err("legacy ABI1 render_first_person_body hook codec changed; review frozen hook projection".into());
++            }
++            new = new.replace(old_write, new_write);
++            projected += 1;
++            out_lines.push(new);
++        } else if line.starts_with("fn submit(&self, p0: &mod_api::EntityRenderState") {
++            let old_write = "w.put(&*p0);";
++            let new_write = "if self.module.layout_mismatch { w.put(&mod_api::EntityRenderStateV1::from(p0)); } else { w.put(&*p0); }";
++            if !line.contains(old_write) {
++                return Err("legacy ABI1 submit hook codec changed; review frozen hook projection".into());
++            }
++            projected += 1;
++            out_lines.push(line.replace(old_write, new_write));
 +        } else {
 +            out_lines.push(line.to_owned());
 +        }
 +    }
-+    if projected != 7 {
++    if projected != 11 {
 +        return Err(format!(
-+            "legacy ABI1 hook projections: expected 7 wrappers, found {projected}"
++            "legacy ABI1 hook projections: expected 11 wrappers, found {projected}"
 +        ));
 +    }
 +    let mut rebuilt = out_lines.join("\n");
@@ -52137,6 +52174,65 @@ index 60968e46f61e69641ef1f4daf46b9b8c0d8863b6..5d11dfe951e6d3aa69c84906577fb676
 +            position: value.position,
 +            biting: value.biting,
 +            open_water: Default::default(),
++        }
++    }
++}
+diff --git a/crates/horizon-mod-vocab/src/client/entity_renderers.rs b/crates/horizon-mod-vocab/src/client/entity_renderers.rs
+index 445428a7d12c5f120bde46c454983c8026073402..1276349e1776710226b864393e5cb5e93ec1f69c 100644
+--- a/crates/horizon-mod-vocab/src/client/entity_renderers.rs
++++ b/crates/horizon-mod-vocab/src/client/entity_renderers.rs
+@@ -312,3 +312,54 @@ mod tests {
+         assert_eq!((bolt.0, dart.0), (3, 2));
+     }
+ }
++
++
++/// Legacy 87f37a wire shape for older ABI 1 guests (2da1c007 added `item`).
++#[doc(hidden)]
++#[derive(Clone, Debug, PartialEq, horizon_mod_api_macros::Wire)]
++#[allow(missing_docs)]
++pub struct EntityRenderStateV1 {
++    /// The entity's network id, as mod messages name it.
++    pub id: u32,
++    /// The frame's partial tick, 0 to 1.
++    pub partial: f32,
++    /// `ageInTicks`: ticks lived plus the partial tick, for motion of its own.
++    pub age: f32,
++    /// `Entity.getYRot` at the frame: the way it faces (0 is south, 90 west).
++    pub yaw: f32,
++    /// `Entity.getXRot` at the frame: its pitch, positive looking down.
++    pub pitch: f32,
++    /// A living entity's own frame (`LivingEntityRenderState`); none for any other entity.
++    pub living: Option<LivingRenderState>,
++    /// Values supplied by render-state modifiers for this entity and view.
++    pub values: EntityRenderStateValues,
++}
++
++impl From<&EntityRenderState> for EntityRenderStateV1 {
++    fn from(value: &EntityRenderState) -> Self {
++        Self {
++            id: value.id,
++            partial: value.partial,
++            age: value.age,
++            yaw: value.yaw,
++            pitch: value.pitch,
++            living: value.living.clone(),
++            values: value.values.clone(),
++        }
++    }
++}
++
++impl From<EntityRenderStateV1> for EntityRenderState {
++    fn from(value: EntityRenderStateV1) -> Self {
++        Self {
++            id: value.id,
++            partial: value.partial,
++            age: value.age,
++            yaw: value.yaw,
++            pitch: value.pitch,
++            living: value.living,
++            values: value.values,
++            item: Default::default(),
 +        }
 +    }
 +}
@@ -53531,6 +53627,17 @@ index 923dcf58a9dbea4cc9540d6c006dee72fc20bbe3..e24c3048a1e760ee89d0ff69a07d66c4
  pub use client::types::*;
  pub use command::types::*;
  pub use entity::armor_stand::{ArmorStandFlags, ArmorStandPose};
+diff --git a/crates/horizon-mod-vocab/src/exports/entity_renderers.rs b/crates/horizon-mod-vocab/src/exports/entity_renderers.rs
+index cfa662d25bdc44b1f4e81116362b9ce38af5fa18..7e39f17a21ddcceaf5dcd405b1cae207e2f54a7e 100644
+--- a/crates/horizon-mod-vocab/src/exports/entity_renderers.rs
++++ b/crates/horizon-mod-vocab/src/exports/entity_renderers.rs
+@@ -1,5 +1,5 @@
+ pub use client::entity_renderers::{
+-    EntityRenderState, EntityRenderStateModifier, EntityRenderStateModifierRegistry,
++    EntityRenderState, EntityRenderStateV1, EntityRenderStateModifier, EntityRenderStateModifierRegistry,
+     EntityRenderStateModifiers, EntityRenderStateValues, EntityRenderer, EntityRendererRegistry,
+     EntityRenderers, ItemRenderState, LivingRenderState,
+ };
 diff --git a/crates/horizon-mod-vocab/src/exports/equipment_caller.rs b/crates/horizon-mod-vocab/src/exports/equipment_caller.rs
 new file mode 100644
 index 0000000000000000000000000000000000000000..96c5cc62f3ea583539c7996fce58766b52c4da3f

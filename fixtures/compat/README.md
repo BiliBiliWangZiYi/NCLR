@@ -30,14 +30,15 @@ separate runtime harness.
 
 ## Legacy hook payload projections
 
-Partial progress (7/16): `Hooks::play_sound`, `play_sound_source` and
-`play_streaming_source` use a `SoundPlayV1` projection (play_sound also lifts the old
-`Option<SoundPlay>` reply); `MenuPart::menu_screen` and `BlockEntityPart::screen`
+Partial progress (11/16): the three sound hooks use `SoundPlayV1` (play_sound also lifts
+the old `Option<SoundPlay>` reply); `MenuPart::menu_screen` and `BlockEntityPart::screen`
 lift old `Option<ScreenV1>` replies to `Screen`; `Hooks::run_mod_command` encodes its
-argument as `CommandInvocationV1`; `Hooks::validate_tickets` encodes the old u32 slot
-for `TicketController` and lifts the old slot reply. The remaining 9 changed export
-hooks below are still allowlisted only and need legacy payload projections; real
-runtime regression for old listeners has not been built yet.
+argument as `CommandInvocationV1`; `Hooks::validate_tickets` uses the old u32 slot for
+`TicketController`; `EntityRenderStateV1` now backs `EntityRenderLayer::submit`,
+`EntityRenderer::submit`, `Hooks::living_model_posed` and
+`Hooks::render_first_person_body` (old EntityRenderState without `item`). The remaining
+5 changed export hooks below are still allowlisted only and need analysis/projections;
+real runtime regression for old listeners has not been built yet.
 
 ## Changed export hooks (allowlisted, not payload-adapted)
 
