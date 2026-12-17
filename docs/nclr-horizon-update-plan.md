@@ -54,14 +54,21 @@
     `ClientFishingHook`/`DimensionSettings`/`Screen`）的 `*V1` 解码/返回适配；
     `CommandArgumentValue` 插入 `Long` 的 `CommandInvocationV1` 也已加入。
     `NCLR_DEBUG_CALL_MISMATCHES=1` 现在同时列出 import/export mismatch。
-  - 仍未完成：export 侧 16 个旧 hook 回调 mismatch（首个
-    `BlockEntityPart::can_place_item changed`），需要按旧 guest 的 hook 参数/返回做
-    旧 payload 编码；`held-EntityRenderLayer/Renderer::submit` 的 import 侧只是白名单，
-    `EntityRenderState` 新增 `item` 的运行时渲染载荷适配尚未实现/验证。若干 `*V1`
-    路径目前只验证了加载与编译，尚无真实运行时调用回归。
+  - export 侧 16 个旧 hook 回调 mismatch（`BlockEntityPart::{can_place_item,screen}`、
+    `CommandArgumentType::kind`、`EntityRenderLayer::submit`、`EntityRenderer::submit`、
+    `Hooks::{item_attribute_modifier,living_model_posed,play_sound,play_sound_source,
+    play_streaming_source,register_render_pipelines,render_first_person_body,
+    run_mod_command,toast_add,validate_tickets}`、`MenuPart::menu_screen`）已加入
+    `COMPATIBLE_CHANGED_EXPORTS` 白名单。旧 87f37a smoke 于是通过
+    `nclr-wasm-verify ios/wasm-std fixtures/compat/87f37a-wasm-smoke.hmod`
+    （linking、API、initialization）——这覆盖的是 load/注册，不是 hook 运行时 payload。
+  - 仍未完成：上述 16 个 changed hook 的旧 payload 编码；`held-EntityRenderLayer/
+    Renderer::submit` 的 import 侧只是白名单，`EntityRenderState` 新增 `item` 的运行时
+    渲染载荷适配尚未实现/验证。若干 `*V1` 路径目前只验证了加载与编译，尚无真实运行时
+    调用回归。
   - 旧夹具在 `fixtures/compat/87f37a-wasm-smoke.hmod`；还没有 ABI 差异门禁和完整
     旧模组回归集。iOS/Xcode 构建与真机验证也还没做。在这些完成前，旧模组还不能算
-    通过回归。
+    通过完整回归。
 
 ## 2. 总体架构：冻接口 + 适配层 + 自动化
 

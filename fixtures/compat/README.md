@@ -10,6 +10,19 @@ nclr-wasm-verify ios/wasm-std fixtures/compat/<name>.hmod
 
 | Fixture | Built by | sha256 | Expected on 2da1c007 |
 | --- | --- | --- | --- |
-| `87f37a-wasm-smoke.hmod` | 87f37a port (`wasm_smoke`, 3,513,702 bytes) | `28db4d135b44c83a547bde32e30850ffc5cbf14daed44bc0ef52e1f6b73a6bbc` | **Currently refused (export side)**: all former import mismatches are now handled or allowlisted, so the first refusal is `BlockEntityPart::can_place_item changed`. `NCLR_DEBUG_CALL_MISMATCHES=1` lists 16 remaining **export** mismatches: `BlockEntityPart::{can_place_item,screen}`, `CommandArgumentType::kind`, `EntityRenderLayer::submit`, `EntityRenderer::submit`, `Hooks::{item_attribute_modifier,living_model_posed,play_sound,play_sound_source,play_streaming_source,register_render_pipelines,render_first_person_body,run_mod_command,toast_add,validate_tickets}`, `MenuPart::menu_screen`. These are old hook callbacks whose payload types changed; they still need old hook payload adapters. |
+| `87f37a-wasm-smoke.hmod` | 87f37a port (`wasm_smoke`, 3,513,702 bytes) | `28db4d135b44c83a547bde32e30850ffc5cbf14daed44bc0ef52e1f6b73a6bbc` | **Passes `nclr-wasm-verify`** (linking, API and initialization passed for 1 package) on the 2da1c007 engine as an old-layout guest. This proves load/initialization compatibility only: the 16 changed export hook layouts listed below are allowlisted, not payload-adapted. An old mod that actually triggers/changes those hook callbacks still needs old payload projections. |
 
 The current 2da1c007-built smoke is `fixtures/wasm-smoke/wasm_smoke.hmod` and passes.
+
+## Changed export hooks (allowlisted, not payload-adapted)
+
+These 16 exported callbacks have old hashes and are accepted via
+`COMPATIBLE_CHANGED_EXPORTS` so an old guest can load and keep using unrelated
+unchanged hooks. Invoking/changing one of these callbacks with an old payload
+still needs a legacy payload projection; the smoke-fixture load test does not
+exercise them at runtime.
+
+`BlockEntityPart::{can_place_item,screen}`, `CommandArgumentType::kind`,
+`EntityRenderLayer::submit`, `EntityRenderer::submit`,
+`Hooks::{item_attribute_modifier,living_model_posed,play_sound,play_sound_source,play_streaming_source,register_render_pipelines,render_first_person_body,run_mod_command,toast_add,validate_tickets}`,
+`MenuPart::menu_screen`.

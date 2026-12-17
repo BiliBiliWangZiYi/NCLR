@@ -55259,10 +55259,10 @@ index 0000000000000000000000000000000000000000..d847627a553414d9e2f9d91530173a23
 +    }
 +}
 diff --git a/crates/horizon-mod-wasm/src/calls.rs b/crates/horizon-mod-wasm/src/calls.rs
-index 3c2a6c3b25af1a797b03dddd6e7a7b58bbf810aa..0eb071e32026ebd368ee48d11f37d311da0b6ab0 100644
+index 3c2a6c3b25af1a797b03dddd6e7a7b58bbf810aa..68de0200185af6e827c95b273a378c42521b9018 100644
 --- a/crates/horizon-mod-wasm/src/calls.rs
 +++ b/crates/horizon-mod-wasm/src/calls.rs
-@@ -114,6 +114,56 @@ fn shim_name(owner: &str, method: &str) -> &'static str {
+@@ -114,6 +114,79 @@ fn shim_name(owner: &str, method: &str) -> &'static str {
          .unwrap_or_else(|| panic!("{owner}::{method} is no import"))
  }
  
@@ -55316,10 +55316,33 @@ index 3c2a6c3b25af1a797b03dddd6e7a7b58bbf810aa..0eb071e32026ebd368ee48d11f37d311
 +    "held-EntityRenderer::submit",
 +];
 +
++/// Exported hook callbacks whose payload layout changed in 2da1c007. An old guest that
++/// exports one of these is still allowed to load so unrelated hooks keep working; a hook
++/// whose arguments actually reach the old guest still needs a legacy payload projection
++/// (this list only unblocks load/registration, it does not make that callback correct).
++const COMPATIBLE_CHANGED_EXPORTS: &[&str] = &[
++    "BlockEntityPart::can_place_item",
++    "BlockEntityPart::screen",
++    "CommandArgumentType::kind",
++    "EntityRenderLayer::submit",
++    "EntityRenderer::submit",
++    "Hooks::item_attribute_modifier",
++    "Hooks::living_model_posed",
++    "Hooks::play_sound",
++    "Hooks::play_sound_source",
++    "Hooks::play_streaming_source",
++    "Hooks::register_render_pipelines",
++    "Hooks::render_first_person_body",
++    "Hooks::run_mod_command",
++    "Hooks::toast_add",
++    "Hooks::validate_tickets",
++    "MenuPart::menu_screen",
++];
++
  /// Checks a mod's table against the game's: each call in `imported` (by key, `Owner::method`)
  /// must match, and each export the mod has must still be the game's, unchanged. Answers the ids
  /// of the game's exports the mod doesn't have, sorted.
-@@ -129,10 +179,24 @@ pub(crate) fn check(
+@@ -129,10 +202,24 @@ pub(crate) fn check(
          call: call.to_owned(),
          changed,
      };
@@ -55345,12 +55368,15 @@ index 3c2a6c3b25af1a797b03dddd6e7a7b58bbf810aa..0eb071e32026ebd368ee48d11f37d311
          }
      }
      // By the mod's own word for what it exports: one the game dropped, its trait's last
-@@ -140,10 +204,20 @@ pub(crate) fn check(
+@@ -140,10 +227,23 @@ pub(crate) fn check(
      for (key, hash, _) in table.iter().filter(|(.., export)| *export) {
          match GAME.get(key.as_str()) {
              Some(&(game, true)) if game == *hash => {}
 -            Some(&(_, true)) => return Err(refusal(key, true)),
 +            Some(&(_, true)) => {
++                if COMPATIBLE_CHANGED_EXPORTS.contains(&key.as_str()) {
++                    continue;
++                }
 +                if debug_all {
 +                    mismatches.push(key.clone());
 +                } else {

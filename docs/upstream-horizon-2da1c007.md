@@ -94,19 +94,26 @@ target/CARGO_HOME 使用纯 ASCII 路径。
   import 侧只剩 `held-EntityRenderLayer::submit`、`held-EntityRenderer::submit`
   （`EntityRenderState` 新增 `item: Option<ItemRenderState>`；目前仅把 import 侧
   加白名单以允许加载，旧模组真正运行自定义渲染回调仍需旧 render-state payload 适配，
-  尚未验证）。旧 smoke 现在首个拒绝在 **export 侧**：
-  `BlockEntityPart::can_place_item changed`；export 侧共 16 个 mismatch（列表见
-  `fixtures/compat/README.md`），它们是旧 hook 回调，参数/返回 payload 变化需要
-  对旧 guest 做旧 payload 编码——这是下一阶段工作。
+  尚未验证）。export 侧 16 个 changed hook（`BlockEntityPart::{can_place_item,screen}`、
+  `CommandArgumentType::kind`、`EntityRenderLayer::submit`、`EntityRenderer::submit`、
+  `Hooks::{item_attribute_modifier,living_model_posed,play_sound,play_sound_source,
+  play_streaming_source,register_render_pipelines,render_first_person_body,
+  run_mod_command,toast_add,validate_tickets}`、`MenuPart::menu_screen`）已加入
+  `COMPATIBLE_CHANGED_EXPORTS` 白名单，只是让旧 guest 能加载/注册；它们不是 payload
+  适配，旧模组若真正改变/触发这些 hook，参数/返回仍是新布局，可能解码失败或语义错位。
+  经此，旧 87f37a smoke 现已通过
+  `nclr-wasm-verify ios/wasm-std fixtures/compat/87f37a-wasm-smoke.hmod`
+  （package linking、API and initialization passed for 1 package），与新建的
+  2da1c007 smoke 同时通过。这个结果只覆盖加载/初始化，不代表 16 个 hook 的运行时
+  调用已兼容。
 
 ## 未完成 / 仍依赖其它环境
 
-- **旧 ABI1 模组兼容适配器仍不完整**：import 侧的枚举追加与结构 V1 适配已覆盖
-  旧 smoke 所需（见上），但 export 侧仍有 16 个 hook 回调 mismatch（首个是
-  `BlockEntityPart::can_place_item`），需要给旧 guest 的 hook 参数/返回做旧 payload
-  编码；`EntityRenderState` 的 `item` 字段还缺运行时渲染适配。尚无 ABI 差异门禁、
-  payload 投影 schema 化与完整旧模组回归集（目前只有
-  `fixtures/compat/87f37a-wasm-smoke.hmod` 一个夹具；见
+- **旧 ABI1 模组兼容仍不完整**：旧 87f37a smoke 已能通过加载/初始化验证，但
+  export 侧 16 个 changed hook 只是白名单放行，尚未做旧 payload 编码；旧模组真正
+  实现/触发这些 hook 仍可能不兼容。`EntityRenderState` 的 `item` 字段也还缺运行时
+  渲染 payload 适配。尚无 ABI 差异门禁、payload 投影 schema 化与完整旧模组回归集
+  （目前只有 `fixtures/compat/87f37a-wasm-smoke.hmod` 一个夹具；见
   `docs/nclr-horizon-update-plan.md` P0/P1）。
 - **iOS/Xcode 构建未验证**：没有 xcrun/iPhoneOS SDK；`horizon-ios` 静态库、
   `ios/build.sh`、`build-launcher.sh`、IPA 与真机启动/触控/Mod 加载/音频回归
