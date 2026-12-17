@@ -62,7 +62,7 @@
     `COMPATIBLE_CHANGED_EXPORTS` 白名单。旧 87f37a smoke 于是通过
     `nclr-wasm-verify ios/wasm-std fixtures/compat/87f37a-wasm-smoke.hmod`
     （linking、API、initialization）——这覆盖的是 load/注册，不是 hook 运行时 payload。
-  - 仍未完成：上述 16 个 changed hook 中余下 13 个的旧 payload 编码（已有 13/16 做了旧 payload 投影：sound×3（`SoundPlayV1`）、screen×2（`ScreenV1` 返回）、`run_mod_command`（`CommandInvocationV1`）、`validate_tickets`（TicketController 旧 u32 slot）、`EntityRenderStateV1`×4 个渲染 hook、`register_render_pipelines`（`RenderPipelineV1`）、`toast_add`（`ToastKind::Mod`→`Other`）；`CommandArgumentType::kind` 仅追加 `CommandArgumentKind` 变体，allowlist 足够。余 2 个 `item_attribute_modifier`/`BlockEntityPart::can_place_item` 待做；均尚无真实运行时回归）；`held-EntityRenderLayer/
+  - 仍未完成：上述 16 个 changed hook 中余下 13 个的旧 payload 编码（已有 14/16 做了旧 payload 投影（另加 `Hooks::item_attribute_modifier` 的 `ItemAttributeModifiersV1`/`ItemAttributeModifierV1`/`NamedSlotGroupV1` 链）：sound×3（`SoundPlayV1`）、screen×2（`ScreenV1` 返回）、`run_mod_command`（`CommandInvocationV1`）、`validate_tickets`（TicketController 旧 u32 slot）、`EntityRenderStateV1`×4 个渲染 hook、`register_render_pipelines`（`RenderPipelineV1`）、`toast_add`（`ToastKind::Mod`→`Other`）；`CommandArgumentType::kind` 仅追加 `CommandArgumentKind` 变体，allowlist 足够。余 1 个 `BlockEntityPart::can_place_item`（签名新增 BlockPos/BlockState 参数）待做；均尚无真实运行时回归）；`held-EntityRenderLayer/
     Renderer::submit` 的 import 侧只是白名单，`EntityRenderState` 新增 `item` 的运行时
     渲染载荷适配尚未实现/验证。若干 `*V1` 路径目前只验证了加载与编译，尚无真实运行时
     调用回归。

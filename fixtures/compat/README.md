@@ -30,18 +30,22 @@ separate runtime harness.
 
 ## Legacy hook payload projections
 
-Partial progress (13/16 projected, 1 analyzed allowlist-safe): the three sound hooks
+Partial progress (14/16 projected, 1 analyzed allowlist-safe): the three sound hooks
 use `SoundPlayV1` (play_sound also lifts the old `Option<SoundPlay>` reply); the two
 screen hooks lift old `Option<ScreenV1>` replies; `Hooks::run_mod_command` uses
 `CommandInvocationV1`; `Hooks::validate_tickets` uses the old u32 slot for
 `TicketController`; `EntityRenderStateV1` backs the four render-state hooks;
 `Hooks::register_render_pipelines` projects request and reply through
 `RenderPipelineV1`; `Hooks::toast_add` maps new `ToastKind::Mod` to old `Other` for
-old guests. `CommandArgumentType::kind` only has appended `CommandArgumentKind`
-variants (old discriminants unchanged), so allowlist is sufficient.
-Still to do: `Hooks::item_attribute_modifier` (ItemAttributeModifiers nested layout)
-and `BlockEntityPart::can_place_item` (signature gained BlockPos/BlockState).
-Real runtime regression for old listeners has not been built yet.
+old guests; `Hooks::item_attribute_modifier` uses the
+`ItemAttributeModifiersV1`/`ItemAttributeModifierV1`/`NamedSlotGroupV1` chain (old
+String named-group wire shape and slots: None). `CommandArgumentType::kind` only has
+appended `CommandArgumentKind` variants (old discriminants unchanged), so allowlist
+is sufficient.
+Still to do: `BlockEntityPart::can_place_item` (signature gained BlockPos/BlockState;
+an old event has pos as [i32;3] and no state) — needs a custom legacy event shim or
+must be declared breaking. Real runtime regression for old listeners has not been
+built yet.
 
 ## Changed export hooks (allowlisted, not payload-adapted)
 

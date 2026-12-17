@@ -2270,7 +2270,7 @@ index 0000000000000000000000000000000000000000..bb6df51788cef884f72c1c4fac83134e
 +}
 diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
 new file mode 100644
-index 0000000000000000000000000000000000000000..e6a0c42e04f48e767ee89a0929528fd6eff62192
+index 0000000000000000000000000000000000000000..844b55d7d8f1ed41571dac9938ee4ff27bff7fb6
 --- /dev/null
 +++ b/abi/nclr-wire-contract.json
 @@ -0,0 +1,17248 @@
@@ -2335,7 +2335,7 @@ index 0000000000000000000000000000000000000000..e6a0c42e04f48e767ee89a0929528fd6
 +    "crates/horizon-mod-api-gen/src/wire/append.rs": "699b60fbf2231b7a182f0ee27b6a17ac7a1854d07403e321ef5aad1c0423d2d0",
 +    "crates/horizon-mod-api-gen/src/wire/borrowed.rs": "886d570ad909aad2e890d4d52c82147e63919aeda2a0e142ac7b29bc0578fcca",
 +    "crates/horizon-mod-api-gen/src/wire/calls.rs": "054944b5dc5ca22df47a142c699e526d02da0342cf1e9f495bc3d64b01528320",
-+    "crates/horizon-mod-api-gen/src/wire/host.rs": "fb6aade7057942c923bb7fac17aaf0f18d1a24a2126a9b408c2826a4812bd32f",
++    "crates/horizon-mod-api-gen/src/wire/host.rs": "c21388421d0de6e44fdbd2cc5cf947d235d0be5cacd4e5df45ae69bb7ee11bc1",
 +    "crates/horizon-mod-api-gen/src/wire/mod.rs": "228760e6865ab86f8046d76227bec5bbfa32fe1fce5cf413589d290c8689cc0f",
 +    "crates/horizon-mod-api-gen/src/wire/names.rs": "b6e7dfdbe9de272d1403f606c2543e2fe766ffdef34dd6390803f8f9328b5bdd",
 +    "crates/horizon-mod-api-gen/src/wire/owner_thread.rs": "40e464978d7e73ba353aa7c5ac83b2ddc1e94fe3ace743c9e376efaaf29a0bb2",
@@ -3813,7 +3813,7 @@ index 0000000000000000000000000000000000000000..e6a0c42e04f48e767ee89a0929528fd6
 +    "crates/horizon-mod-vocab/src/item/tooltip_appender.rs": "f2d47971d47b59514902e0ba6bc8e7594a76c88ad2793cec9bc125751faa917d",
 +    "crates/horizon-mod-vocab/src/item/tooltip_element.rs": "730468429f407d47ba212d02375aa5a69d149934e195e54351198d619167658b",
 +    "crates/horizon-mod-vocab/src/item/transaction.rs": "7a6449e12322c224a580e31f4391a8be46e29dadf84e6275a5d4525a9c7c6b5f",
-+    "crates/horizon-mod-vocab/src/item/types.rs": "13a92d1186a6b9720eb9ad14272021b5187f741d487807c7ca7ef2ec69afeafb",
++    "crates/horizon-mod-vocab/src/item/types.rs": "d535882edca91bc36d7f9c856611181109b8d64c6e152a7acceb2ca7a5d7185f",
 +    "crates/horizon-mod-vocab/src/java_math.rs": "36f141e3748f37cfcfa30126699d4478ee6e17bd1bb7c3172038b50f8bd98f54",
 +    "crates/horizon-mod-vocab/src/lib.rs": "a5747bdc540dd3bd92c2cdf3705f740163047149f7eeb772d807a46372233beb",
 +    "crates/horizon-mod-vocab/src/loot_callbacks.rs": "89b946b0842f26000d0f180c48a9a1c5187f6e25c4a89d7a5c488aab997e87eb",
@@ -4018,7 +4018,7 @@ index 0000000000000000000000000000000000000000..e6a0c42e04f48e767ee89a0929528fd6
 +    "crates/horizon-mod-vocab/src/world/types.rs": "62e19ddda223c35629f897babb3a5ae2d64e3b4c91e30a125bcf8a7891496538",
 +    "crates/horizon-mod-vocab/src/world/world_fluid.rs": "45982d5584d0a35a5fe82b1be9efd3e41a107acd40a743d46f7a21e16c506e78"
 +  },
-+  "generated_host_sha256": "fac33771374e2946ec4679f2c37c2def64506c288f6e183c6f7cd038c83b8f42",
++  "generated_host_sha256": "875f0f8c5340d5164f08cc397f5bb16ce05d2e533bd3c9103b76d20db3fb0ed7",
 +  "imports": [
 +    {
 +      "id": 0,
@@ -50942,7 +50942,7 @@ index d2f0ba5ec84a3e3f25a07259eb24ac17ca0ed3f1..27940a98eec93d149d39c194e49cb798
                  "w.put(&self.0);",
              ));
 diff --git a/crates/horizon-mod-api-gen/src/wire/host.rs b/crates/horizon-mod-api-gen/src/wire/host.rs
-index 57bed00c39f830637779502ca722f6e60e33ffa5..776eb6ee73eef884c34d641461b6ae4bde1ad903 100644
+index 57bed00c39f830637779502ca722f6e60e33ffa5..831da51f5c155a6c16dad87902b68216fae538d2 100644
 --- a/crates/horizon-mod-api-gen/src/wire/host.rs
 +++ b/crates/horizon-mod-api-gen/src/wire/host.rs
 @@ -470,12 +470,7 @@ pub(super) fn generate(
@@ -51103,7 +51103,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..776eb6ee73eef884c34d641461b6ae4b
          writeln!(code, "{id} => {{ #[inline(never)] unsafe fn invoke(cx: *mut Cx, input: &mut Reader<'_>, out: &mut Writer) -> Result<(), ServeError> {{ {body} if !input.rest().is_empty() {{ return Err(ServeError::Decode(WireError::Tag(u32::MAX))); }} {access} {prepared_check} let receiver = {receiver}; let answer = {call}; {answer} Ok(()) }} unsafe {{ invoke(cx, &mut input, out)?; }} }},",).unwrap();
      }
      code.push_str("_ => return Err(ServeError::Unsupported(id)) } Ok(()) }\n");
-@@ -1035,13 +1071,243 @@ impl Cx {
+@@ -1035,13 +1071,259 @@ impl Cx {
          ))
  }
  
@@ -51318,13 +51318,29 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..776eb6ee73eef884c34d641461b6ae4b
 +            new = new.replace(old_write, new_write);
 +            projected += 1;
 +            out_lines.push(new);
++        } else if line.starts_with("fn item_attribute_modifier(&self") {
++            let mut new = line.replacen(
++                ") { let mut frame",
++                ") { let legacy_layout = self.layout_mismatch; let mut frame",
++                1,
++            );
++            let old_write = "w.put(&*p0.stack);w.put(&*p0.modifiers);";
++            let new_write = "w.put(&*p0.stack); if legacy_layout { w.put(&mod_api::ItemAttributeModifiersV1::from(&*p0.modifiers)); } else { w.put(&*p0.modifiers); }";
++            let old_take = "let b_p0_1: mod_api::ItemAttributeModifiers = r.take()?;";
++            let new_take = "let b_p0_1: mod_api::ItemAttributeModifiers = if legacy_layout { r.take::<mod_api::ItemAttributeModifiersV1>()?.into() } else { r.take()? };";
++            if new == line || !new.contains(old_write) || !new.contains(old_take) {
++                return Err("legacy ABI1 item_attribute_modifier hook codec changed; review frozen hook projection".into());
++            }
++            new = new.replace(old_write, new_write).replace(old_take, new_take);
++            projected += 1;
++            out_lines.push(new);
 +        } else {
 +            out_lines.push(line.to_owned());
 +        }
 +    }
-+    if projected != 13 {
++    if projected != 14 {
 +        return Err(format!(
-+            "legacy ABI1 hook projections: expected 13 wrappers, found {projected}"
++            "legacy ABI1 hook projections: expected 14 wrappers, found {projected}"
 +        ));
 +    }
 +    let mut rebuilt = out_lines.join("\n");
@@ -54945,6 +54961,84 @@ index 09118f9031c05aeb2bc696f6da0e74be266c29ec..8e5a7a0ba21c3deaed1d373d6e6588ce
 +            filters: value.filters,
 +            facing: Default::default(),
 +        }
++    }
++}
+diff --git a/crates/horizon-mod-vocab/src/item/types.rs b/crates/horizon-mod-vocab/src/item/types.rs
+index b09934f82e02d2109ab4b7534efb7a079175a411..35b3f9e236ba6c7c944a55ccb0a3d38ce5ae17e7 100644
+--- a/crates/horizon-mod-vocab/src/item/types.rs
++++ b/crates/horizon-mod-vocab/src/item/types.rs
+@@ -1087,3 +1087,73 @@ mod tests {
+         assert!(list.iter().any(|e| e.named_slot.is_some()));
+     }
+ }
++
++
++// ---- 2da1c007 legacy ABI 1 shapes for item attribute modifiers ----
++/// Legacy 87f37a NamedSlotGroup wire shape: just its name string.
++#[doc(hidden)]
++#[derive(Clone, Debug, PartialEq, Eq, Hash, horizon_mod_api_macros::Wire)]
++#[wire(via = String)]
++pub struct NamedSlotGroupV1(pub(crate) String);
++
++impl From<&NamedSlotGroupV1> for String {
++    fn from(value: &NamedSlotGroupV1) -> Self { value.0.clone() }
++}
++impl TryFrom<String> for NamedSlotGroupV1 {
++    type Error = &'static str;
++    fn try_from(value: String) -> Result<Self, Self::Error> { Ok(Self(value)) }
++}
++impl From<&NamedSlotGroup> for NamedSlotGroupV1 {
++    fn from(value: &NamedSlotGroup) -> Self { Self(value.name.clone()) }
++}
++impl From<NamedSlotGroupV1> for NamedSlotGroup {
++    fn from(value: NamedSlotGroupV1) -> Self { Self { name: value.0, slots: None } }
++}
++
++/// Legacy 87f37a wire shape for older ABI 1 guests.
++#[doc(hidden)]
++#[derive(Clone, Debug, PartialEq, horizon_mod_api_macros::Wire)]
++pub struct ItemAttributeModifierV1 {
++    pub attribute: Identifier,
++    pub modifier: AttributeModifier,
++    pub slot: EquipmentSlotGroup,
++    pub named_slot: Option<NamedSlotGroupV1>,
++}
++impl From<&ItemAttributeModifier> for ItemAttributeModifierV1 {
++    fn from(value: &ItemAttributeModifier) -> Self {
++        Self {
++            attribute: value.attribute.clone(),
++            modifier: value.modifier.clone(),
++            slot: value.slot,
++            named_slot: value.named_slot.as_ref().map(NamedSlotGroupV1::from),
++        }
++    }
++}
++impl From<ItemAttributeModifierV1> for ItemAttributeModifier {
++    fn from(value: ItemAttributeModifierV1) -> Self {
++        Self {
++            attribute: value.attribute,
++            modifier: value.modifier,
++            slot: value.slot,
++            named_slot: value.named_slot.map(NamedSlotGroup::from),
++        }
++    }
++}
++
++/// Legacy 87f37a wire shape for older ABI 1 guests.
++#[doc(hidden)]
++#[derive(Clone, Debug, PartialEq, horizon_mod_api_macros::Wire)]
++pub struct ItemAttributeModifiersV1 {
++    pub(crate) entries: Vec<ItemAttributeModifierV1>,
++    pub(crate) changed: bool,
++}
++impl From<&ItemAttributeModifiers> for ItemAttributeModifiersV1 {
++    fn from(value: &ItemAttributeModifiers) -> Self {
++        Self { entries: value.entries.iter().map(ItemAttributeModifierV1::from).collect(), changed: value.changed }
++    }
++}
++impl From<ItemAttributeModifiersV1> for ItemAttributeModifiers {
++    fn from(value: ItemAttributeModifiersV1) -> Self {
++        Self { entries: value.entries.into_iter().map(ItemAttributeModifier::from).collect(), changed: value.changed }
 +    }
 +}
 diff --git a/crates/horizon-mod-vocab/src/lib.rs b/crates/horizon-mod-vocab/src/lib.rs
