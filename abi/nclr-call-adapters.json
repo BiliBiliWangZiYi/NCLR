@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "comment": "Declarations read by scripts/check-abi-diff.py. Baseline is the committed current 2da1c007 surface/calls baseline. A future upstream diff that changes or removes a call:Owner::method requires adding that key here together with the adapter that makes the old (baseline) call layout still work. Empty now because the baseline equals the current engine surface; existing 87f37a->2da1c007 adapters are listed separately below for reference only and are NOT read by the gate.",
+  "adapted_calls": [],
+  "existing_legacy_adapters_vs_87f37a_for_reference": [
+    "Backend::level_block_shape",
+    "Backend::level_clip",
+    "Backend::level_clip_typed",
+    "Backend::level_dimension_type",
+    "Backend::level_mod_forced_chunks",
+    "BackendMut::chunk_set_mod_forced",
+    "BackendMut::chunk_set_transient_forced",
+    "BackendMut::level_request_chunk",
+    "BackendMut::player_open_mod_menu",
+    "BackendMut::open_menu_type",
+    "ServerHost::data_fix",
+    "Registrar::register_ticket_controller",
+    "CapabilityProviders::block_container",
+    "CapabilityProviders::block_energy",
+    "CapabilityProviders::block_fluids",
+    "ClientHost::play_local_pcm",
+    "ClientHost::play_local_sound",
+    "ClientSession::client_fishing_hook",
+    "ClientSession::client_command_invocation",
+    "Registrar::add_dimension",
+    "Registrar::block_container",
+    "Registrar::block_energy",
+    "Registrar::block_fluids",
+    "Registrar::menu_recipe_book",
+    "held-EntityRenderLayer::submit",
+    "held-EntityRenderer::submit"
+  ]
+}

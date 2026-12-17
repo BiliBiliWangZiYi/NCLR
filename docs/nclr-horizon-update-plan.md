@@ -131,15 +131,27 @@ changed call 被拒；iOS 宿主与模拟器/真机启动通过。
 
 ### P1：把兼容机制工程化（下一次上游更新前）
 
-1. **自动 ABI 差异报告**：在 `horizon-mod-api-gen` 提供一个 CLI/函数，对比
-   `abi/nclr-wire-contract.json` 与当前生成的 host/guest surface，输出
-   added/changed/removed imports、exports、hook payload 字段、layout hash 变化；
-   在 CI/更新脚本里先跑它。
-2. **门禁**：只要出现 changed/removed call 且没有在 `abi/nclr-call-adapters.json`
-   声明适配，或 payload 变化没有投影声明，就失败并列出清单。
-3. **把冻结列表与投影表数据化**：`FROZEN_IMPORTS` 由契约生成；
-   `legacy_abi1_payloads` 的按次数文本替换改成按 hook 名/字段的投影表生成。
-4. **旧模组夹具运行器（已实现）**：`scripts/check-mod-compat.py` + `fixtures/compat/expectations.json` 对夹具逐个用引擎验证器加载并比对预期；当前旧 87f37a smoke 预期为 pass（仅加载/初始化，hook 运行时未覆盖）。作为每次上游更新的必跑项（可在 macOS CI runner 或宿主上运行）。运行方式见 fixtures/compat/README.md。
+1. **自动 ABI 差异报告（已实现）**：`scripts/check-abi-diff.py` 用上游
+   `horizon-stage surface` 生成当前 `surface.json`/`calls.json`，与提交的
+   `abi/nclr-surface-baseline.json.gz` / `abi/nclr-calls-baseline.json.gz` 比较
+   （经 `horizon-stage surface-diff`），输出 added/changed/removed 调用与
+   surface（hook/type/member，含 payload 字段和 hash 变化），写 `abi-diff.json`
+   与 `abi-gate.json`。
+2. **门禁（已实现）**：`scripts/check-abi-diff.py` 默认拦未声明的 breaking
+   change：changed/removed call 须在 `abi/nclr-call-adapters.json` 的
+   `adapted_calls`；其它 surface 条目须在 `abi/nclr-payload-projections.json`
+   的 `projected_ids`。additive 自动允许；未声明时退出 1 并列名。
+   （声明文件当前均为空列表，因为基线=当前引擎；已用假改 call signature 验证
+   失败→声明→通过。详见 `docs/nclr-p1-tooling.md`。）
+3. **冻结列表/投影数据化（部分实现）**：`FROZEN_IMPORTS` 已由
+   `scripts/gen-frozen-imports.py` 从引擎 `abi/nclr-wire-contract.json` 校验/
+   重写（当前 1472 条等于 contract 2071 条的前缀，`--write` 保留冻结数量）。
+   `legacy_abi1_payloads` 的按次数文本替换改成 schema 投影表**尚未完成**；
+   `nclr-payload-projections.json` 只先定义了门禁声明格式（空列表）。
+4. **旧模组夹具运行器（已实现）**：`scripts/check-mod-compat.py` +
+   `fixtures/compat/expectations.json` 对夹具逐个用引擎验证器加载并比对预期；
+   当前旧 87f37a smoke 预期为 pass（仅加载/初始化，hook 运行时未覆盖）。运行方式
+   见 `fixtures/compat/README.md`。
 
 验收：对一个假想上游改动（改一个 call 签名/删一个字段），门禁能自动失败并给出
 具体名字；加适配器后能重新变绿。

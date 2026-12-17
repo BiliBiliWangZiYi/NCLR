@@ -1,0 +1,102 @@
+# NCLR P1 自动化工具
+
+P1 的目标是把每次上游更新的 ABI 兼容检查变成可重复、可失败的自动流程。
+本页记录已经落地的脚本、数据文件与剩余边界。
+
+## 1. ABI 差异报告与门禁：`scripts/check-abi-diff.py`
+
+它把**当前引擎**的 `horizon-stage surface` 输出与提交在仓库里的基线比较：
+
+- `abi/nclr-surface-baseline.json.gz`（当前 2da1c007 引擎的 surface，hash
+  `41e4565dfff6c4c5b74357009414510c`）
+- `abi/nclr-calls-baseline.json.gz`（同一引擎的 calls/core；每个调用有 signature
+  与 owned shapes）
+
+用法（需要先用当前引擎构建 `horizon-stage`）：
+
+```bash
+# in the prepared engine tree
+cargo build --profile fast -p horizon-mod-api-gen --bin horizon-stage
+
+# in NCLR-work
+python3 scripts/check-abi-diff.py \
+  --stage /path/to/horizon-stage --engine-root /path/to/prepared-engine \
+  --out target/nclr-abi
+```
+
+脚本执行：
+
+1. `horizon-stage surface ENGINE_ROOT OUT/surface.json --calls OUT/calls.json`；
+2. 解压基线，运行上游的 `horizon-stage surface-diff ... --json OUT/abi-diff.json`；
+3. 打印上游报告并写 `OUT/abi-gate.json`；
+4. 门禁规则：
+   - `added`（additive）自动允许；
+   - `call:<Owner::method>` 的 `changed`/`removed` 必须出现在
+     `abi/nclr-call-adapters.json` 的 `adapted_calls[].key`；
+   - 其它 surface 条目（hook/type/member；例如 payload 字段变化）的
+     `changed`/`removed` 必须出现在 `abi/nclr-payload-projections.json` 的
+     `projected_ids`；
+   - 有未声明 breaking change 时退出码 1 并逐条列出。
+
+`--report-only` 只生成报告不拦；`--update-baseline` 是审阅并接受改动后的显式
+重基线步骤（覆盖 `abi/nclr-*--baseline.json.gz`）。两个声明文件当前都为空，
+因为基线等于当前引擎；`nclr-call-adapters.json` 里另有
+`existing_legacy_adapters_vs_87f37a_for_reference` 仅作历史参考，门禁不读取它。
+
+已验证：
+
+- 当前引擎对基线：`Surface: identical`，`ABI gate: no changes`，退出 0；
+- 把基线 calls 中 `Backend::level_block_shape` 的 signature 改成假值：退出 1，
+  报 `UNDECLARED [breaking/changed] call:Backend::level_block_shape`；
+- 在临时副本的 `adapted_calls` 声明该 key 后重跑：`undeclared breaking: 0`，
+  `ABI gate OK`，退出 0。
+
+## 2. FROZEN_IMPORTS 数据化校验：`scripts/gen-frozen-imports.py`
+
+单一事实来源是 prepared engine 里的 `abi/nclr-wire-contract.json`。脚本读取
+contract 的 2071 条 imports，和
+`crates/horizon-mod-api-gen/src/wire/calls.rs` 的 `FROZEN_IMPORTS` 比较：后者
+必须等于 contract imports 的前 N 条（当前 N=1472，即 87f37a 冻结前缀）。
+
+```bash
+python3 scripts/gen-frozen-imports.py --engine-root /path/to/prepared-engine
+# reviewed rewrite from contract:
+python3 scripts/gen-frozen-imports.py --engine-root /path/to/prepared-engine --write
+```
+
+当前输出：`FROZEN_IMPORTS OK: 1472 frozen imports match contract prefix (of 2071 total imports)`。
+`--write` 会保留现有 N（不改变冻结数量），只按 contract 重写条目，防止手工漂移。
+`legacy_abi1_payloads` 的按次数文本替换尚未改成 payload schema 投影表（见第 4 节）。
+
+## 3. 旧模组夹具运行器：`scripts/check-mod-compat.py`
+
+`fixtures/compat/expectations.json` 记录每个旧 `.hmod` 的预期加载结果，脚本调用当前
+引擎的 `nclr-wasm-verify` 并比对。当前 `87f37a-wasm-smoke` 预期 `pass`（仅
+linking/API/initialization，不代表 changed hook 的运行时 payload）。
+
+```bash
+python3 scripts/check-mod-compat.py \
+  --verifier /path/to/nclr-wasm-verify --std ios/wasm-std --verbose
+```
+
+## 4. 建议的每次上游更新检查顺序
+
+1. 重放/合并引擎后，在 prepared engine 构建 `horizon-stage`；
+2. `python3 scripts/check-abi-diff.py ...`：读 `abi-diff.json`/`abi-gate.json`，
+   给 changed/removed call 实现适配并在 `nclr-call-adapters.json` 声明，给 payload
+   变化实现投影并在 `nclr-payload-projections.json` 声明，重跑至 `ABI gate OK`；
+3. `python3 scripts/gen-frozen-imports.py --engine-root ENGINE` 必须通过（必要时
+   `--write` 后重新生成并提交契约/patch）；
+4. 重建 wasm std/smoke 并跑 `nclr-wasm-verify`；`python3 scripts/check-mod-compat.py`
+   必须全部符合预期；
+5. 审阅后再用 `--update-baseline` 把基线更新为新引擎并提交（旧分支仍不覆盖）。
+
+## 5. 仍未完成的 P1 部分
+
+- `legacy_abi1_payloads` 的文本替换表还没有改成按 hook/字段的投影表；
+  `nclr-payload-projections.json` 已经定义门禁声明格式并空列表就位，但实际
+  payload 适配代码仍需要逐个 hook 完成。
+- 这些脚本尚未接进 GitHub Actions workflow；目前是本地/更新 SOP 的必跑脚本。
+- `horizon-stage surface-diff` 的判断是上游的 API 兼容规则；NCLR 自己的旧 guest
+  layout 适配器（`COMPATIBLE_CHANGED_CALLS` 等）不在 diff 工具的语义里，需与
+  声明文件和 `check-mod-compat.py` 一起使用。
