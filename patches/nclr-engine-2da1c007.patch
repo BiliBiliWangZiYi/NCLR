@@ -54284,6 +54284,48 @@ index 0000000000000000000000000000000000000000..d847627a553414d9e2f9d91530173a23
 +        std::process::exit(1);
 +    }
 +}
+diff --git a/crates/horizon-mod-wasm/src/calls.rs b/crates/horizon-mod-wasm/src/calls.rs
+index 3c2a6c3b25af1a797b03dddd6e7a7b58bbf810aa..f5828ece51381fe923fbedec605855d4e2126546 100644
+--- a/crates/horizon-mod-wasm/src/calls.rs
++++ b/crates/horizon-mod-wasm/src/calls.rs
+@@ -114,6 +114,20 @@ fn shim_name(owner: &str, method: &str) -> &'static str {
+         .unwrap_or_else(|| panic!("{owner}::{method} is no import"))
+ }
+ 
++/// Imported calls whose upstream wire layout changed only by appending values that older
++/// ABI 1 guests can never encode (for example a new trailing enum variant), so every old
++/// argument encoding still decodes to the same semantics. A guest whose table carries an
++/// older hash for one of these names stays loadable; any real signature change must not be
++/// listed here.
++const COMPATIBLE_CHANGED_CALLS: &[&str] = &[
++    // Upstream 2da1c007 appended `BlockShapeKind::Visual`, `ClipBlock::Visual` and new
++    // trailing `ClipFluid` variants; all older discriminants are unchanged, so older
++    // guests' arguments decode as before.
++    "Backend::level_block_shape",
++    "Backend::level_clip",
++    "Backend::level_clip_typed",
++];
++
+ /// Checks a mod's table against the game's: each call in `imported` (by key, `Owner::method`)
+ /// must match, and each export the mod has must still be the game's, unchanged. Answers the ids
+ /// of the game's exports the mod doesn't have, sorted.
+@@ -132,7 +146,15 @@ pub(crate) fn check(
+     for call in imported {
+         // Linking found the import under this name, so the game has it.
+         if mine.get(call.as_str()) != GAME.get(call.as_str()) {
+-            return Err(refusal(call, true));
++            let both_imports = mine
++                .get(call.as_str())
++                .zip(GAME.get(call.as_str()))
++                .is_some_and(|((_, mine_export), (_, game_export))| {
++                    !*mine_export && !*game_export
++                });
++            if !(both_imports && COMPATIBLE_CHANGED_CALLS.contains(&call.as_str())) {
++                return Err(refusal(call, true));
++            }
+         }
+     }
+     // By the mod's own word for what it exports: one the game dropped, its trait's last
 diff --git a/crates/horizon-mod-wasm/src/legacy_abi1.json b/crates/horizon-mod-wasm/src/legacy_abi1.json
 new file mode 100644
 index 0000000000000000000000000000000000000000..89d6cd8e1860475979687134e77df5bc689033e3

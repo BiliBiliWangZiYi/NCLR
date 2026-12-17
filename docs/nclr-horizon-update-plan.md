@@ -47,10 +47,14 @@
   用 2da1c007 引擎构建的 `cargo-horizon-mod` 重新生成
   `fixtures/wasm-smoke/wasm_smoke.hmod`（`horizon-mod.toml` 的 sha512 更新为
   `cc60cecd…`），`nclr-wasm-verify ios/wasm-std <新 smoke>` 通过。
-- **当前最大缺口**：旧的 87f37a smoke/模组自身调用表包含已改签名的 host call
-  （如 `Backend::level_block_shape`），在新引擎被 `Call{changed}` 拒绝；还没有
-  changed-call adapter，也没有真实旧模组回归集/自动差异门禁。iOS/Xcode 构建与
-  真机验证也还没做。在这些完成前，旧模组还不能算通过回归。
+- **当前最大缺口**：旧 87f37a smoke/模组自身调用表包含已改签名的 host call。
+  已为“枚举追加变体”型的三项调用加 `COMPATIBLE_CHANGED_CALLS` 白名单
+  （`Backend::level_block_shape`、`level_clip`、`level_clip_typed`），旧 smoke
+  通过这三项后卡在 `Backend::level_dimension_type changed`——`LevelDimensionType`
+  中间新增了 3 个 bool 字段，需要结构级 payload 适配器。旧夹具已加入
+  `fixtures/compat/87f37a-wasm-smoke.hmod`；还没有 ABI 差异门禁和完整旧模组
+  回归集。iOS/Xcode 构建与真机验证也还没做。在这些完成前，旧模组还不能算通过
+  回归。
 
 ## 2. 总体架构：冻接口 + 适配层 + 自动化
 

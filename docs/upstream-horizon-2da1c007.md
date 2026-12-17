@@ -64,16 +64,24 @@ target/CARGO_HOME 使用纯 ASCII 路径。
   `nclr-wasm-verify ios/wasm-std fixtures/wasm-smoke/wasm_smoke.hmod` 通过
   （shared-library link、package linking、API and initialization passed for 1
   packages）。
-- 旧 87f37a smoke 在新 verifier 上被拒绝：`Backend::level_block_shape changed`
-  ——旧构建自身的调用表用了已改签名的 host call；它留作旧模组回归夹具，等待
-  changed-call adapter 或重建流程。
+- 旧 87f37a smoke 已作为 `fixtures/compat/87f37a-wasm-smoke.hmod` 加入回归夹具。
+  其最初被拒于 `Backend::level_block_shape changed`；上游在 2da1c007 只是给
+  `BlockShapeKind` / `ClipBlock` / `ClipFluid` 追加了枚举变体，旧值的判别码不变。
+  `horizon-mod-wasm/src/calls.rs` 的 `COMPATIBLE_CHANGED_CALLS` 白名单已放行
+  `Backend::level_block_shape`、`Backend::level_clip`、`Backend::level_clip_typed`
+  的旧 layout（`cargo test -p horizon-mod-wasm --lib` 仍 128 passed）。旧 smoke
+  现在通过这三项，但在下一个调用被拒：
+  `Backend::level_dimension_type changed`——2da1c007 在 `LevelDimensionType`
+  中间插入了 `hide_sun`、`hide_moon`、`hide_sunrise` 三个 bool 字段，不是
+  append-only 的判别码变化，需要真正的旧→新返回结构编码适配。
 
 ## 未完成 / 仍依赖其它环境
 
-- **旧 ABI1 模组兼容适配器尚未实现**：依赖已变更 host call（如
-  `Backend::level_block_shape`）的旧模组会被 `Call{changed}` 拒绝；尚无
-  old-layout→new-signature 适配器与真实旧模组回归集。ABI 差异门禁、payload
-  投影 schema 化也还没有落地（见 `docs/nclr-horizon-update-plan.md` P0/P1）。
+- **旧 ABI1 模组兼容适配器仍不完整**：枚举追加型变化已能白名单兼容；但
+  `Backend::level_dimension_type` 这类结构字段变化仍需专门的 payload 适配器，
+  旧的 87f37a smoke 目前就卡在这一项。尚无 ABI 差异门禁、payload 投影 schema 化
+  与完整旧模组回归集（目前只有 `fixtures/compat/87f37a-wasm-smoke.hmod` 一个夹具；
+  见 `docs/nclr-horizon-update-plan.md` P0/P1）。
 - **iOS/Xcode 构建未验证**：没有 xcrun/iPhoneOS SDK；`horizon-ios` 静态库、
   `ios/build.sh`、`build-launcher.sh`、IPA 与真机启动/触控/Mod 加载/音频回归
   仍需 macOS + Xcode 27。iOS-only 代码（`#[cfg(target_os = "ios")]`）的
