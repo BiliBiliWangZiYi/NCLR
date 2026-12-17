@@ -2270,7 +2270,7 @@ index 0000000000000000000000000000000000000000..bb6df51788cef884f72c1c4fac83134e
 +}
 diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
 new file mode 100644
-index 0000000000000000000000000000000000000000..4bfc52533a63fc2c2e7667412a605f1b48512461
+index 0000000000000000000000000000000000000000..fb85aa19f40f25d611c3c1bd9b7e8c86ede595a0
 --- /dev/null
 +++ b/abi/nclr-wire-contract.json
 @@ -0,0 +1,17248 @@
@@ -2335,7 +2335,7 @@ index 0000000000000000000000000000000000000000..4bfc52533a63fc2c2e7667412a605f1b
 +    "crates/horizon-mod-api-gen/src/wire/append.rs": "699b60fbf2231b7a182f0ee27b6a17ac7a1854d07403e321ef5aad1c0423d2d0",
 +    "crates/horizon-mod-api-gen/src/wire/borrowed.rs": "886d570ad909aad2e890d4d52c82147e63919aeda2a0e142ac7b29bc0578fcca",
 +    "crates/horizon-mod-api-gen/src/wire/calls.rs": "054944b5dc5ca22df47a142c699e526d02da0342cf1e9f495bc3d64b01528320",
-+    "crates/horizon-mod-api-gen/src/wire/host.rs": "c14fd6ef0e3b978839a51f806ca0b528c1d1c53681f8581a2c4a03eadbfa19cc",
++    "crates/horizon-mod-api-gen/src/wire/host.rs": "45bdcdc9d6c39eca661114d3b3dc2701815c51b213bff7d96c77e2045e792382",
 +    "crates/horizon-mod-api-gen/src/wire/mod.rs": "228760e6865ab86f8046d76227bec5bbfa32fe1fce5cf413589d290c8689cc0f",
 +    "crates/horizon-mod-api-gen/src/wire/names.rs": "b6e7dfdbe9de272d1403f606c2543e2fe766ffdef34dd6390803f8f9328b5bdd",
 +    "crates/horizon-mod-api-gen/src/wire/owner_thread.rs": "40e464978d7e73ba353aa7c5ac83b2ddc1e94fe3ace743c9e376efaaf29a0bb2",
@@ -4018,7 +4018,7 @@ index 0000000000000000000000000000000000000000..4bfc52533a63fc2c2e7667412a605f1b
 +    "crates/horizon-mod-vocab/src/world/types.rs": "62e19ddda223c35629f897babb3a5ae2d64e3b4c91e30a125bcf8a7891496538",
 +    "crates/horizon-mod-vocab/src/world/world_fluid.rs": "45982d5584d0a35a5fe82b1be9efd3e41a107acd40a743d46f7a21e16c506e78"
 +  },
-+  "generated_host_sha256": "12fd228b54a04533930304643ca7d0cdf7051e56ea2c22d827440591e827357a",
++  "generated_host_sha256": "100256d275e20bf67e9adb656253035142549d4de345c2a2885c47ac9f9de06f",
 +  "imports": [
 +    {
 +      "id": 0,
@@ -50942,7 +50942,7 @@ index d2f0ba5ec84a3e3f25a07259eb24ac17ca0ed3f1..27940a98eec93d149d39c194e49cb798
                  "w.put(&self.0);",
              ));
 diff --git a/crates/horizon-mod-api-gen/src/wire/host.rs b/crates/horizon-mod-api-gen/src/wire/host.rs
-index 57bed00c39f830637779502ca722f6e60e33ffa5..83995fdab9033e0f2469f17e0e3eb0ca67973709 100644
+index 57bed00c39f830637779502ca722f6e60e33ffa5..145fbdbba9b87533f80c3a0a92479e4ace923219 100644
 --- a/crates/horizon-mod-api-gen/src/wire/host.rs
 +++ b/crates/horizon-mod-api-gen/src/wire/host.rs
 @@ -470,12 +470,7 @@ pub(super) fn generate(
@@ -51102,7 +51102,7 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..83995fdab9033e0f2469f17e0e3eb0ca
          writeln!(code, "{id} => {{ #[inline(never)] unsafe fn invoke(cx: *mut Cx, input: &mut Reader<'_>, out: &mut Writer) -> Result<(), ServeError> {{ {body} if !input.rest().is_empty() {{ return Err(ServeError::Decode(WireError::Tag(u32::MAX))); }} {access} {prepared_check} let receiver = {receiver}; let answer = {call}; {answer} Ok(()) }} unsafe {{ invoke(cx, &mut input, out)?; }} }},",).unwrap();
      }
      code.push_str("_ => return Err(ServeError::Unsupported(id)) } Ok(()) }\n");
-@@ -1035,13 +1070,139 @@ impl Cx {
+@@ -1035,13 +1070,177 @@ impl Cx {
          ))
  }
  
@@ -51213,13 +51213,51 @@ index 57bed00c39f830637779502ca722f6e60e33ffa5..83995fdab9033e0f2469f17e0e3eb0ca
 +            new = new.replace(old_write, new_write);
 +            projected += 1;
 +            out_lines.push(new);
++        } else if line.starts_with("fn menu_screen(&self") || line.starts_with("fn screen(&self") {
++            let old_take = "let answer: Option<mod_api::Screen> = r.take()?;";
++            let new_take = "let answer: Option<mod_api::Screen> = if self.module.layout_mismatch { r.take::<Option<mod_api::ScreenV1>>()?.map(mod_api::Screen::from) } else { r.take()? };";
++            if !line.contains(old_take) {
++                return Err("legacy ABI1 screen hook reply codec changed; review frozen hook projection".into());
++            }
++            projected += 1;
++            out_lines.push(line.replace(old_take, new_take));
++        } else if line.starts_with("fn run_mod_command(&self") {
++            let mut new = line.replacen(
++                " { let mut frame",
++                " { let legacy_layout = self.layout_mismatch; let mut frame",
++                1,
++            );
++            let old_write = "w.put(&*p1.source);w.put(&*p1.command);w.put(&p1.cancelled);";
++            let new_write = "w.put(&*p1.source); if legacy_layout { w.put(&mod_api::CommandInvocationV1::from((*p1.command).clone())); } else { w.put(&*p1.command); } w.put(&p1.cancelled);";
++            if new == line || !new.contains(old_write) {
++                return Err("legacy ABI1 run_mod_command hook codec changed; review frozen hook projection".into());
++            }
++            new = new.replace(old_write, new_write);
++            projected += 1;
++            out_lines.push(new);
++        } else if line.starts_with("fn validate_tickets(&self") {
++            let mut new = line.replacen(
++                ") { let mut frame",
++                ") { let legacy_layout = self.layout_mismatch; let mut frame",
++                1,
++            );
++            let old_write = "w.put(p1.dimension);w.put(&p1.controller);";
++            let new_write = "w.put(p1.dimension); if legacy_layout { w.put(&p1.controller.slot()); } else { w.put(&p1.controller); }";
++            let old_take = "let b_p1_1: mod_api::TicketController = r.take()?;";
++            let new_take = "let b_p1_1: mod_api::TicketController = if legacy_layout { let slot = r.take::<u32>()?; mod_api::TicketController::from_slot(slot).ok_or(WireError::Invalid(\"unknown ticket controller\"))? } else { r.take()? };";
++            if new == line || !new.contains(old_write) || !new.contains(old_take) {
++                return Err("legacy ABI1 validate_tickets hook codec changed; review frozen hook projection".into());
++            }
++            new = new.replace(old_write, new_write).replace(old_take, new_take);
++            projected += 1;
++            out_lines.push(new);
 +        } else {
 +            out_lines.push(line.to_owned());
 +        }
 +    }
-+    if projected != 3 {
++    if projected != 7 {
 +        return Err(format!(
-+            "legacy ABI1 sound hook projections: expected 3 wrappers, found {projected}"
++            "legacy ABI1 hook projections: expected 7 wrappers, found {projected}"
 +        ));
 +    }
 +    let mut rebuilt = out_lines.join("\n");
@@ -66213,7 +66251,7 @@ index 1a7207b93f52efec1a86550b50bd07301b29217e..d44e8d92ec7f425082f11f0b5bb429be
                  |_, _, _| None,
              )
 diff --git a/crates/horizon-mod-wasm/src/runtime.rs b/crates/horizon-mod-wasm/src/runtime.rs
-index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..fd9c6b8ae4b1474c1303e63dea4e8ba75017c3dc 100644
+index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..87e6fe49252e4a36e58d7d1131cdf8f9e913917a 100644
 --- a/crates/horizon-mod-wasm/src/runtime.rs
 +++ b/crates/horizon-mod-wasm/src/runtime.rs
 @@ -179,6 +179,27 @@ pub(crate) fn test_engine() -> Engine {
@@ -66288,7 +66326,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..fd9c6b8ae4b1474c1303e63dea4e8ba7
  #[derive(Clone)]
  pub(crate) struct WeakWasmMod {
      id: Arc<str>,
-+    layout_mismatch: bool,
++    pub(crate) layout_mismatch: bool,
 +    wire_layout: u64,
      running: Weak<Running>,
      input: TypedFunc<u32, u32>,
