@@ -159,6 +159,10 @@ changed call 被拒；iOS 宿主与模拟器/真机启动通过。
 验收：对一个假想上游改动（改一个 call 签名/删一个字段），门禁能自动失败并给出
 具体名字；加适配器后能重新变绿。
 
+这些 P1 检查已接入 `.github/workflows/ios-build.yml`（Prepare Horizon 后跑 frozen-imports +
+ABI gate，Build WASM smoke 后跑旧模组夹具 runner）；新增 CI 步骤尚未在 GitHub Actions
+实际触发验证，本地等价命令已通过。
+
 ### P2：长期稳定（按需）
 
 1. 完整的 old-layout→new-signature 适配注册表与代码生成（针对 changed call）。

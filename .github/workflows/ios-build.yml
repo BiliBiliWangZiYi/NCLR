@@ -42,6 +42,14 @@ jobs:
         env:
           HORIZON_DIR: ${{ runner.temp }}/horizon
         run: bash scripts/prepare-horizon.sh
+      - name: P1 - frozen imports and ABI surface gate
+        env:
+          HORIZON_DIR: ${{ runner.temp }}/horizon
+        run: |
+          set -euxo pipefail
+          python3 scripts/gen-frozen-imports.py --engine-root "$HORIZON_DIR"
+          cargo +1.100.0 build --manifest-path "$HORIZON_DIR/Cargo.toml"             --target-dir "$HORIZON_DIR/target" --profile fast -p horizon-mod-api-gen --bin horizon-stage
+          python3 scripts/check-abi-diff.py             --stage "$HORIZON_DIR/target/fast/horizon-stage"             --engine-root "$HORIZON_DIR"             --out "$HORIZON_DIR/target/nclr-abi"
       - name: Build iOS static library
         env:
           HORIZON_DIR: ${{ runner.temp }}/horizon
@@ -57,6 +65,13 @@ jobs:
           set -euxo pipefail
           cargo +1.100.0 build --manifest-path "$HORIZON_DIR/Cargo.toml"             --target-dir "$HORIZON_DIR/target" --profile fast -p cargo-horizon-mod
           HORIZON_DIR="$HORIZON_DIR" TOOL="$HORIZON_DIR/target/fast/cargo-horizon-mod"             bash scripts/build-wasm-smoke.sh
+      - name: P1 - old-mod load regression fixtures
+        env:
+          HORIZON_DIR: ${{ runner.temp }}/horizon
+        run: |
+          set -euxo pipefail
+          cargo +1.100.0 build --manifest-path "$HORIZON_DIR/Cargo.toml"             --target-dir "$HORIZON_DIR/target" --profile fast             -p horizon-mod-wasm --features release-verifier --bin nclr-wasm-verify
+          python3 scripts/check-mod-compat.py             --verifier "$HORIZON_DIR/target/fast/nclr-wasm-verify"             --std ios/wasm-std --verbose
       # Package the manifested compatibility set and verify the final archive
       # with the production Pulley linker, API checks and a smoke package.
       - name: Regression - Microsoft account renewal

@@ -111,7 +111,7 @@ python3 scripts/check-mod-compat.py \
 - `legacy_abi1_payloads` 的投影已是数据驱动的文本替换表，但仍不是 `Wire` schema
   级 codec；旧模组 16 个 changed export hook 的真实运行时 payload 投影还未实现
   （当前只放行加载）。
-- 这些脚本尚未接进 GitHub Actions workflow；目前是本地/更新 SOP 的必跑脚本。
+- 已接入 `.github/workflows/ios-build.yml`：Prepare Horizon 后运行 `gen-frozen-imports.py`、构建 `horizon-stage` 并跑 `check-abi-diff.py`；Build WASM smoke 后构建 `nclr-wasm-verify` 并跑 `check-mod-compat.py`。新增步骤尚未在 GitHub Actions 实际触发验证（本地等价命令已通过）。
 - `horizon-stage surface-diff` 的判断是上游的 API 兼容规则；NCLR 自己的旧 guest
   layout 适配器（`COMPATIBLE_CHANGED_CALLS` 等）不在 diff 工具的语义里，需与
   声明文件和 `check-mod-compat.py` 一起使用。
