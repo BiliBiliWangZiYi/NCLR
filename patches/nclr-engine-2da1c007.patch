@@ -2527,10 +2527,10 @@ index 0000000000000000000000000000000000000000..bb6df51788cef884f72c1c4fac83134e
 +}
 diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
 new file mode 100644
-index 0000000000000000000000000000000000000000..cb605aff93f7371472209524a6a64b9bd03d85a0
+index 0000000000000000000000000000000000000000..dccfe83971c6c6be5a73814ab25b7c2dc849add1
 --- /dev/null
 +++ b/abi/nclr-wire-contract.json
-@@ -0,0 +1,17265 @@
+@@ -0,0 +1,17270 @@
 +{
 +  "schema": 1,
 +  "mod_abi": 1,
@@ -2591,7 +2591,7 @@ index 0000000000000000000000000000000000000000..cb605aff93f7371472209524a6a64b9b
 +    "crates/horizon-mod-api-gen/src/surface/wire_forms.rs": "c657e56ec23889c4d1ecdcfd4aa2dbcf7a3319d140cca2b4482787056c062ae6",
 +    "crates/horizon-mod-api-gen/src/wire/append.rs": "699b60fbf2231b7a182f0ee27b6a17ac7a1854d07403e321ef5aad1c0423d2d0",
 +    "crates/horizon-mod-api-gen/src/wire/borrowed.rs": "886d570ad909aad2e890d4d52c82147e63919aeda2a0e142ac7b29bc0578fcca",
-+    "crates/horizon-mod-api-gen/src/wire/calls.rs": "922feb40431e9f23406f31a4b5bc537928fa138a0f41590ba68efc939caf714d",
++    "crates/horizon-mod-api-gen/src/wire/calls.rs": "b28ba14bcab56b22d84afb77c10b31c9240903af155c786cfb58384d6001132c",
 +    "crates/horizon-mod-api-gen/src/wire/host.rs": "3e4777093219133acd6a09fc5bcc53e305d0f0e242849ae862296b1b8bdb1d08",
 +    "abi/nclr-call-adapters.json": "30c293fb450132417cd35946ce98937b3b9ee9a18603da3611458741df71096e",
 +    "crates/horizon-mod-wasm/src/calls.rs": "9cd315c892569e0cd09680169c0b218a558dd53ea77a7fa0795e4b3f641d090a",
@@ -2669,7 +2669,7 @@ index 0000000000000000000000000000000000000000..cb605aff93f7371472209524a6a64b9b
 +    "crates/horizon-mod-vocab/src/client/export.rs": "d9226f32de04c55a182bdae3ae87903643eb04f5f63d15fcbed7c8bf02895066",
 +    "crates/horizon-mod-vocab/src/client/extras.rs": "374d153b08bd8acd154bdeb472577d1394106659e9f65ebb7a290a71c421a589",
 +    "crates/horizon-mod-vocab/src/client/extras_hud.rs": "28bf9c18dd9a060bf57a0168e694628b2181cdfaa52044c98c08884a5165e207",
-+    "crates/horizon-mod-vocab/src/client/first_person.rs": "74759bce5dece2f4aac7e3c82e3e0e04f29c2e95d21353844e6ccc621b7d4420",
++    "crates/horizon-mod-vocab/src/client/first_person.rs": "f1a1a261adc9ec80735c8cc017b031ce901280096adf7f19cd10288bf4bcf240",
 +    "crates/horizon-mod-vocab/src/client/fluid_draw.rs": "4557b88bc491096926377eec7746520b4883c566a573f17669f7e11f7809bea5",
 +    "crates/horizon-mod-vocab/src/client/fog.rs": "8a56653a00df5e730cf5217992576c586adf13c872f5c46044824f1901b42767",
 +    "crates/horizon-mod-vocab/src/client/gui_clip.rs": "13416e7e3f3d7dfaae366a6cfa7f4e57e853c943c155bc401f7d31fea29ce941",
@@ -2884,7 +2884,7 @@ index 0000000000000000000000000000000000000000..cb605aff93f7371472209524a6a64b9b
 +    "crates/horizon-mod-vocab/src/exports/feature_refusal.rs": "3911d26ebf039a9f5a36ea9a4c624b3d498e274629b413d89ee47ba6835053fd",
 +    "crates/horizon-mod-vocab/src/exports/feature_type.rs": "c223a17974cf18192f02e158ba2fdfa27bb189d51c3e80d7d3d87b7308a17311",
 +    "crates/horizon-mod-vocab/src/exports/file_to_id_converter.rs": "043abf3abb2b98d06f64cab8a1896398462b8dc82c5be1e3cd2d09a735af5c8e",
-+    "crates/horizon-mod-vocab/src/exports/first_person.rs": "bfc748736a097862321f46f0a7d70b17ec640146209635a9cd1648412bb42001",
++    "crates/horizon-mod-vocab/src/exports/first_person.rs": "e73ce0abdeb22b4dd9b13a1fbcbc84eee637b6c44be03846277b8669932f676a",
 +    "crates/horizon-mod-vocab/src/exports/fluid_capability.rs": "b8213834f309553abacc8987413ada504fc816f02696d60928c4db269f627963",
 +    "crates/horizon-mod-vocab/src/exports/fluid_draw.rs": "7b8790411af586151eda7f20596a2442c4afccf6ac04000aaf67f91e68152b4a",
 +    "crates/horizon-mod-vocab/src/exports/fluid_model.rs": "e1d3b9b06e46a5caa3782d7dc31f342786c60700bdd7a73682a924434bb9b167",
@@ -3810,7 +3810,7 @@ index 0000000000000000000000000000000000000000..cb605aff93f7371472209524a6a64b9b
 +    "crates/horizon-mod-vocab/src/hooks/render_frame_pre.rs": "300e81b2c434767cebfcc69b39a791b2f9dd99021897f74750b14f4baed6762e",
 +    "crates/horizon-mod-vocab/src/hooks/render_gui_post.rs": "539287a229aaf847d9ec9c214fb052d1c1a18528d83a547ec5195cebafb352b2",
 +    "crates/horizon-mod-vocab/src/hooks/render_gui_pre.rs": "1140cfd70520de96106c1d0f0961f53b871760d91c53193826be96e2afd4686e",
-+    "crates/horizon-mod-vocab/src/hooks/render_hand.rs": "46c7d0fe863f79daf425537b8c19637bb868b528539f4c139b78d5fc2a444fbc",
++    "crates/horizon-mod-vocab/src/hooks/render_hand.rs": "357e5f7f18989bc7ad7d7d4d84878ca7b4358fbc763438924a66c4db4c581c84",
 +    "crates/horizon-mod-vocab/src/hooks/render_item_in_frame.rs": "dc0757cab1bb7f2daac6d2b1ec623b915e3445ea36a22294644d4e7b42c4ba2a",
 +    "crates/horizon-mod-vocab/src/hooks/render_level_stage.rs": "1aba79a688a38fc961028342b8d391bf5e72abfb229801505d5c1a9ff2479f41",
 +    "crates/horizon-mod-vocab/src/hooks/render_living_model_posed.rs": "ed281a77c4e5e1002af7f0e11a7a2c1271047ba02b0b87b62849693a346df4d1",
@@ -3993,7 +3993,7 @@ index 0000000000000000000000000000000000000000..cb605aff93f7371472209524a6a64b9b
 +    "crates/horizon-mod-vocab/src/host/data_maps.rs": "c201c051b1e7fac305248a461b6600b0d061e24d9714fdf40aa7e9450e502afa",
 +    "crates/horizon-mod-vocab/src/host/diagnostics.rs": "87ffa5d9bc175e62bb9f7852c046f13e07342a62613ea8a8a5b228c15a28987f",
 +    "crates/horizon-mod-vocab/src/host/displays.rs": "bee84c3189a807ee5a630517d6a5254cd5d1b2a373640ad1a92bfd360c1f12c7",
-+    "crates/horizon-mod-vocab/src/host/draw.rs": "025198dba217b3d3dcc9f16fb0f581b95bd5f0714d8a6489a686fadc3e1698cf",
++    "crates/horizon-mod-vocab/src/host/draw.rs": "e21b128854f266dd9c7ef611f8538aa86a02852c356f8e9a6baa2437a681319e",
 +    "crates/horizon-mod-vocab/src/host/effects.rs": "64cac756e98523744a943ee5e6230b3cd971aedc5fa2ff419533b5224412baf0",
 +    "crates/horizon-mod-vocab/src/host/entities.rs": "7c46ede4c7299f2490b0a5112b01f9e6f1124e99c681df052a08d7e814892fb5",
 +    "crates/horizon-mod-vocab/src/host/export.rs": "df03283f7507bdbf609f0d5e3f6cfa5c2e68e837a092761bdc9b8ffea68b355b",
@@ -4282,7 +4282,7 @@ index 0000000000000000000000000000000000000000..cb605aff93f7371472209524a6a64b9b
 +    "crates/horizon-mod-vocab/src/exports/trade_cycling.rs": "3eeead9a20c7753529c2e5d0b6d300537976ac912c9573568c6a951e780eb8f7",
 +    "crates/horizon-mod-vocab/src/trade_cycling.rs": "3a4ebabbe2b5abd79d2f920d86356f79cdafac5f11065a6bdbe289d842693657"
 +  },
-+  "generated_host_sha256": "488b58977173b072d7e31cd5c5eff159ea9db373c689e70161cf5ba7fe63cc7d",
++  "generated_host_sha256": "5f3e5ee8bb2337f41c35ace8f8e3ca66452681a9693d3735ff3757982b6c7cfb",
 +  "imports": [
 +    {
 +      "id": 0,
@@ -14648,6 +14648,11 @@ index 0000000000000000000000000000000000000000..cb605aff93f7371472209524a6a64b9b
 +      "id": 2072,
 +      "owner": "TradeCycling",
 +      "method": "cycle_trades"
++    },
++    {
++      "id": 2073,
++      "owner": "BlockEntityDrawContext",
++      "method": "draw_local_player_arm"
 +    }
 +  ],
 +  "exports": [
@@ -33640,7 +33645,7 @@ index 7c94a566acb8d97133721601c23cb2d901e66cc0..d93733e2331998fdcce72bbe70a27685
          self.apply_enchantment_attributes();
      }
 diff --git a/crates/horizon-client/src/game/host/draw.rs b/crates/horizon-client/src/game/host/draw.rs
-index 7b7b09f7961d96e514d5617c970c11e137a9b330..89eb02dfa542600bd00d12ef1b68844978605c9c 100644
+index 7b7b09f7961d96e514d5617c970c11e137a9b330..b62bc44fc53972dcf3d8bc6f36f5ce34dfd6b50a 100644
 --- a/crates/horizon-client/src/game/host/draw.rs
 +++ b/crates/horizon-client/src/game/host/draw.rs
 @@ -492,6 +492,22 @@ impl BlockEntityDrawContext for GameBlockEntityDrawContext<'_, '_> {
@@ -33675,6 +33680,17 @@ index 7b7b09f7961d96e514d5617c970c11e137a9b330..89eb02dfa542600bd00d12ef1b688449
              owner_yaw,
              seed,
              argb,
+@@ -576,6 +592,10 @@ impl BlockEntityDrawContext for GameBlockEntityDrawContext<'_, '_> {
+         self.game
+             .native_draw_fluid_box(&mut *self.surface, stack, bounds, options)
+     }
++    fn draw_local_player_arm(&mut self, side: ArmSide, transform: PartTransform) -> bool {
++        self.game
++            .native_draw_local_player_arm(&mut *self.surface, side, transform)
++    }
+ }
+ /// [`CameraDrawContext`] on the game's `crate::screen_effects::CameraQuads`.
+ pub(crate) struct GameCameraDrawContext<'a, 'g> {
 diff --git a/crates/horizon-client/src/game/host/media.rs b/crates/horizon-client/src/game/host/media.rs
 new file mode 100644
 index 0000000000000000000000000000000000000000..9817686159c4272c3f4ba89fe42de96983a9c757
@@ -34437,18 +34453,69 @@ index 4ba3fa306af9af5e66aea30384b34558d4725fbe..1db5c31ab93548abe7fe5503661ca92d
      struct Editor(Arc<Mutex<Vec<String>>>);
      #[mod_api::__subscriptions]
 diff --git a/crates/horizon-client/src/game/interface/frame_geometry.rs b/crates/horizon-client/src/game/interface/frame_geometry.rs
-index 5a1daae395b06932c07cc40b00571daad8a4b3b1..fa67faed2d988298255a159c823bbefe5d8de1aa 100644
+index 5a1daae395b06932c07cc40b00571daad8a4b3b1..fb5a67b0bf746fbf55944b315341b35e89bf5838 100644
 --- a/crates/horizon-client/src/game/interface/frame_geometry.rs
 +++ b/crates/horizon-client/src/game/interface/frame_geometry.rs
-@@ -292,6 +292,7 @@ impl Game<'_> {
+@@ -273,6 +273,43 @@ impl Game<'_> {
+             .is_some_and(|p| p.auto_spin_attack_ticks > 0);
+         let items = self.visible_hand_items();
+         let off_hand_empty = items[1].is_none();
++        let main_hand_left = self.settings.main_hand_left;
++        // Physical side `Left` is 0 and `Right` is 1; the inventory hand that
++        // occupies it is Main (0) or Off (1), according to the main-hand setting.
++        let side_hand = |left: bool| if left == main_hand_left { 0 } else { 1 };
++        // A held map draws its own arms: keep that path untouched and refuse any
++        // explicit arm request for the frame (even from the other hand).
++        let map_in_frame = items.iter().flatten().any(|stack| {
++            maps::map_id(stack)
++                .or_else(|| self.items().get(&stack.item).and_then(|info| info.map_id))
++                .is_some()
++        });
++        let own_invisible = self.own_invisible();
++        // A request needs the window's local player, its arm skin and the wide/slim
++        // arm model for that physical side. None of these is cached across frames.
++        let arm_ready = self.local_player_arm_skin().map_or([false; 2], |(_, slim)| {
++            [
++                self.res.player_arm(slim, true).is_some(),
++                self.res.player_arm(slim, false).is_some(),
++            ]
++        });
++        let scales: [f32; 2] = std::array::from_fn(|i| {
++            items[i].as_ref().map_or(1.0, |stack| {
++                self.pack
++                    .item_renderer
++                    .models
++                    .swap_animation_scale(&horizon_client::item_render::stack_view_shared(stack))
++            })
++        });
++        // The empty main hand's default arm is part of the vanilla path. An
++        // explicit request for that physical side must not draw a second arm.
++        let natural_main_side = (items[0].is_none() && shown[0] && !own_invisible)
++            .then(|| usize::from(!main_hand_left));
++        let mut requested_arms: [Option<mod_api::PartTransform>; 2] = [None; 2];
++        let mut naturally_drawn = [false; 2];
++        if let Some(side) = natural_main_side {
++            naturally_drawn[side] = true;
++        }
+         // Combat feel Legacy: a sword is held up while use is held, as 1.8.9's block looked.
+         // Only the picture changes: the clicks and what they send stay 26.3's.
+         let legacy_block = self.pvp_legacy_look()
+@@ -292,12 +329,8 @@ impl Game<'_> {
              if !shown[i] {
                  continue;
              }
+-            let scale = item.as_ref().map_or(1.0, |stack| {
+-                self.pack
+-                    .item_renderer
+-                    .models
+-                    .swap_animation_scale(&horizon_client::item_render::stack_view_shared(stack))
+-            });
 +            let motion = self.player.as_ref();
-             let scale = item.as_ref().map_or(1.0, |stack| {
-                 self.pack
-                     .item_renderer
-@@ -324,6 +325,24 @@ impl Game<'_> {
++            let scale = scales[i];
+             let attack = attacks[i];
+             let inverse_height =
+                 horizon_client::first_person::equip_displacement(heights[i], scale);
+@@ -324,12 +357,55 @@ impl Game<'_> {
                  translation: [0.0; 3],
                  rotation: [0.0; 3],
                  scale: 1.0,
@@ -34472,8 +34539,43 @@ index 5a1daae395b06932c07cc40b00571daad8a4b3b1..fa67faed2d988298255a159c823bbefe
 +                mining_progress: self.mining.as_ref().map_or(0.0, |mining| mining.progress),
              };
              // RenderHandEvent: the mods pose the hand, draw in it or leave vanilla's out.
-             if snapshot.is_some()
-@@ -355,6 +374,7 @@ impl Game<'_> {
+-            if snapshot.is_some()
+-                && self.render_hand_cancelled(&mut render, to_world, packed, &mut out, &mut runs)
+-            {
+-                continue;
++            if snapshot.is_some() {
++                let mut blocked_arms = [false; 2];
++                for (side, blocked) in blocked_arms.iter_mut().enumerate() {
++                    let left = side == 0;
++                    let arm_hand = side_hand(left);
++                    *blocked = requested_arms[side].is_some()
++                        || naturally_drawn[side]
++                        || !arm_ready[side]
++                        || own_invisible
++                        || map_in_frame
++                        || !shown[arm_hand]
++                        || (legacy_block && arm_hand == 1);
++                }
++                let (cancelled, accepted) = self.render_hand_cancelled(
++                    &mut render,
++                    to_world,
++                    packed,
++                    blocked_arms,
++                    &mut out,
++                    &mut runs,
++                );
++                for (slot, arm) in requested_arms.iter_mut().zip(accepted) {
++                    if arm.is_some() {
++                        *slot = arm;
++                    }
++                }
++                if cancelled {
++                    continue;
++                }
+             }
+             // No mod moved the hand (always so without one): no matrices to build.
+             let [x, y, z] = render.translation;
+@@ -355,6 +431,7 @@ impl Game<'_> {
                  }
                  // renderPlayerArm
                  let m = to_world
@@ -34481,7 +34583,7 @@ index 5a1daae395b06932c07cc40b00571daad8a4b3b1..fa67faed2d988298255a159c823bbefe
                      * horizon_client::first_person::player_arm_pose(left, inverse_height, attack);
                  runs.push((out.len() as u32, 0));
                  self.mark_hand_material(out.len(), None);
-@@ -362,7 +382,11 @@ impl Game<'_> {
+@@ -362,7 +439,11 @@ impl Game<'_> {
                  continue;
              };
              let item_id = self.rendered_item_id(&stack.item);
@@ -34494,7 +34596,7 @@ index 5a1daae395b06932c07cc40b00571daad8a4b3b1..fa67faed2d988298255a159c823bbefe
                  use horizon_client::first_person::{MapHold, map_arm_poses, one_handed_map_pose};
                  let hold = MapHold::of(hand, off_hand_empty);
                  // renderOneHandedMap and renderTwoHandedMap: the arms under
-@@ -372,7 +396,13 @@ impl Game<'_> {
+@@ -372,7 +453,13 @@ impl Game<'_> {
                      self.mark_hand_material(out.len(), None);
                      for (arm, pose) in map_arm_poses(hold, left, self.pitch, inverse_height, attack)
                      {
@@ -34509,7 +34611,7 @@ index 5a1daae395b06932c07cc40b00571daad8a4b3b1..fa67faed2d988298255a159c823bbefe
                      }
                  }
                  runs.push((out.len() as u32, item_id));
-@@ -459,6 +489,7 @@ impl Game<'_> {
+@@ -459,6 +546,7 @@ impl Game<'_> {
                  _ => ItemPose::Swing,
              };
              let mut m = to_world
@@ -34517,6 +34619,47 @@ index 5a1daae395b06932c07cc40b00571daad8a4b3b1..fa67faed2d988298255a159c823bbefe
                  * horizon_client::first_person::item_pose(left, inverse_height, attack, pose);
              // PvP & HUD's shield size (100% is vanilla's), toward the hand holding it.
              let shield_size = self.pvp_shield_size();
+@@ -514,6 +602,40 @@ impl Game<'_> {
+                 &mut out,
+             );
+         }
++        // Requests accepted during this frame's RenderHandEvents: the native arm of
++        // the physical side, in that side's hand's own swing/equip pose. They use
++        // the sway-space `to_world` (the same origin as the event's draw pose),
++        // each request's transform, and are appended after the vanilla draw.
++        for side in 0..2 {
++            let Some(transform) = requested_arms[side] else {
++                continue;
++            };
++            let left = side == 0;
++            let arm_hand = side_hand(left);
++            if own_invisible
++                || map_in_frame
++                || !shown[arm_hand]
++                || !arm_ready[side]
++                || naturally_drawn[side]
++                || (legacy_block && arm_hand == 1)
++            {
++                continue;
++            }
++            let inverse_height = horizon_client::first_person::equip_displacement(
++                heights[arm_hand],
++                scales[arm_hand],
++            );
++            let m = to_world
++                * native_hooks::part_pose_matrix(transform)
++                * horizon_client::first_person::player_arm_pose(
++                    left,
++                    inverse_height,
++                    attacks[arm_hand],
++                );
++            runs.push((out.len() as u32, 0));
++            self.mark_hand_material(out.len(), None);
++            self.first_person_arm(left, m, packed, a, &mut out);
++        }
+         // The hand has its own submit storage, which never uses improved
+         // transparency (`LevelRenderer` alone calls `setUseImprovedTransparency`):
+         // a held player head stays classic.
 diff --git a/crates/horizon-client/src/game/interface/hud.rs b/crates/horizon-client/src/game/interface/hud.rs
 index ea9e876393f4442a823944840df1f5b0183f38c7..edee5c1e69906c8a8687f57bd7cb40a424f9f137 100644
 --- a/crates/horizon-client/src/game/interface/hud.rs
@@ -38529,7 +38672,7 @@ index 3b37a358646b26f34d3cfef3d34e237fa3d54b27..22b4a350dcc4c2e13e9d0b9c8f58a5f3
                      dev: self.mods.dev.contains(path),
                      native: None,
 diff --git a/crates/horizon-client/src/game/modding/native_block_entity_draw.rs b/crates/horizon-client/src/game/modding/native_block_entity_draw.rs
-index c2652f75fd0fb680926ab618156a68f802f18484..99b6ca50265cebb6ada740cf906cfae65f2f03ab 100644
+index c2652f75fd0fb680926ab618156a68f802f18484..09ae193e1dc7153f594e1aad1b6aa18b2fbaf600 100644
 --- a/crates/horizon-client/src/game/modding/native_block_entity_draw.rs
 +++ b/crates/horizon-client/src/game/modding/native_block_entity_draw.rs
 @@ -9,7 +9,7 @@ use super::{Dim, Game};
@@ -38541,7 +38684,119 @@ index c2652f75fd0fb680926ab618156a68f802f18484..99b6ca50265cebb6ada740cf906cfae6
      model::{Direction, Material},
  };
  use horizon_client::{
-@@ -1674,7 +1674,7 @@ impl Game<'_> {
+@@ -26,7 +26,7 @@ use horizon_client::{
+ use horizon_world::registry::BlockStateId;
+ #[cfg(test)]
+ use mod_api::prelude::*;
+-use mod_api::{Identifier, ModelError, ModelPart, ModelRef};
++use mod_api::{ArmSide, Identifier, ModelError, ModelPart, ModelRef, PartTransform};
+ 
+ /// Atlas-resolved standalone geometry, indexed by model slot and resource generation.
+ pub(super) struct StandaloneGeometry {
+@@ -304,6 +304,17 @@ pub struct BlockEntityDraw {
+     /// In an entity layer's draw: the step from its first pose to vanilla's model frame of the
+     /// entity (`native_draw_model_frame`). None in every other draw.
+     model_frame: Option<Mat4>,
++    /// `RenderHandEvent`'s accepted local-player arm requests, indexed `[Left, Right]`:
++    /// present only for that hook's draw. `blocked` sides cannot be accepted in this hand
++    /// (already requested, naturally drawn, map, invisible, hidden, or no local arm).
++    hand_arm_requests: Option<HandArmRequestState>,
++}
++
++/// The local-player arm request slots of one `RenderHandEvent` draw.
++#[derive(Clone, Copy)]
++struct HandArmRequestState {
++    blocked: [bool; 2],
++    requests: [Option<PartTransform>; 2],
+ }
+ 
+ struct PreparedRecord {
+@@ -492,6 +503,7 @@ impl BlockEntityDraw {
+             shader_lit: false,
+             unlit: false,
+             model_frame: None,
++            hand_arm_requests: None,
+         }
+     }
+ 
+@@ -501,6 +513,47 @@ impl BlockEntityDraw {
+         self.animation = time;
+         self
+     }
++    /// This frame is a `RenderHandEvent` draw: accept the local-player arm requests
++    /// (physical `[Left, Right]`) whose side is not `blocked` in this hand's path.
++    pub(super) fn with_hand_arm_requests(mut self, blocked: [bool; 2]) -> Self {
++        self.hand_arm_requests = Some(HandArmRequestState {
++            blocked,
++            requests: [None; 2],
++        });
++        self
++    }
++    /// Record a `RenderHandEvent` arm request for physical `side`. False outside that
++    /// draw, for an invalid transform, a blocked side, or a side already recorded on
++    /// this draw (first wins, so a repeat cannot draw the arm twice).
++    pub(super) fn request_local_player_arm(
++        &mut self,
++        side: ArmSide,
++        transform: PartTransform,
++    ) -> bool {
++        if transform.translation.iter().any(|v| !v.is_finite())
++            || transform.rotation.iter().any(|v| !v.is_finite())
++            || !transform.scale.is_finite()
++            || transform.scale <= 0.0
++        {
++            return false;
++        }
++        let index = usize::from(side == ArmSide::Right);
++        let Some(state) = self.hand_arm_requests.as_mut() else {
++            return false;
++        };
++        if state.blocked[index] || state.requests[index].is_some() {
++            return false;
++        }
++        state.requests[index] = Some(transform);
++        true
++    }
++    /// The `RenderHandEvent` arm requests accepted on this draw, indexed `[Left, Right]`,
++    /// and end its hand mode. Empty for every other draw and after a first take.
++    pub(super) fn take_local_player_arm_requests(&mut self) -> [Option<PartTransform>; 2] {
++        self.hand_arm_requests
++            .take()
++            .map_or([None; 2], |state| state.requests)
++    }
+     /// An entity layer's frame: `step` takes its first pose to vanilla's model frame of the
+     /// entity, for `native_draw_model_frame`.
+     pub(super) fn with_model_frame(mut self, step: Option<Mat4>) -> Self {
+@@ -1062,6 +1115,7 @@ impl Game<'_> {
+             shader_lit: false,
+             unlit: false,
+             model_frame: None,
++            hand_arm_requests: None,
+         };
+         let now = self.world.game_time;
+         let mut kept = self.kept_block_entities.borrow_mut();
+@@ -1634,6 +1688,20 @@ impl Game<'_> {
+         true
+     }
+ 
++    /// Record a `RenderHandEvent` request to draw the local player's physical arm
++    /// (`BlockEntityDrawContext::draw_local_player_arm`). The surface only accepts it
++    /// in a hand draw, for a finite positive transform and an unblocked side; the
++    /// hand renderer validates the player, arm model, map/visibility/hand-path rules
++    /// before this call.
++    pub(super) fn native_draw_local_player_arm(
++        &self,
++        draw: &mut BlockEntityDraw,
++        side: ArmSide,
++        transform: PartTransform,
++    ) -> bool {
++        draw.request_local_player_arm(side, transform)
++    }
++
+     /// Entity model layer `layer` baked into its `ModelPart` tree, each part
+     /// at its pose, as `EntityModelSet.bakeLayer` bakes it: one a native mod
+     /// registered (`native_register_layer_definitions`), or vanilla's, by the name
+@@ -1674,7 +1742,7 @@ impl Game<'_> {
          &self,
          draw: &mut BlockEntityDraw,
          stack: &ItemStack,
@@ -38550,7 +38805,7 @@ index c2652f75fd0fb680926ab618156a68f802f18484..99b6ca50265cebb6ada740cf906cfae6
          owner_yaw: Option<f32>,
          seed: i32,
      ) -> bool {
-@@ -1702,7 +1702,7 @@ impl Game<'_> {
+@@ -1702,7 +1770,7 @@ impl Game<'_> {
          &self,
          draw: &mut BlockEntityDraw,
          stack: &ItemStack,
@@ -38559,7 +38814,83 @@ index c2652f75fd0fb680926ab618156a68f802f18484..99b6ca50265cebb6ada740cf906cfae6
          owner_yaw: Option<f32>,
          seed: i32,
          argb: u32,
-@@ -3856,7 +3856,7 @@ mod tests {
+@@ -1833,6 +1901,7 @@ mod tests {
+             shader_lit: false,
+             unlit: false,
+             model_frame: None,
++            hand_arm_requests: None,
+         }
+     }
+ 
+@@ -1847,6 +1916,67 @@ mod tests {
+         }
+     }
+ 
++    /// `BlockEntityDrawContext::draw_local_player_arm` is only a request slot in a
++    /// `RenderHandEvent` draw: invalid transforms and blocked/duplicate sides are
++    /// refused, the first accepted request per physical side wins, and taking the
++    /// requests ends the hand mode.
++    #[test]
++    fn a_render_hand_draw_accepts_one_valid_arm_request_per_physical_side() {
++        let mut plain = draw();
++        assert!(
++            !plain.request_local_player_arm(ArmSide::Left, PartTransform::IDENTITY),
++            "an ordinary block-entity draw has no hand arm slots"
++        );
++        assert_eq!(plain.take_local_player_arm_requests(), [None, None]);
++
++        let mut hand = draw().with_hand_arm_requests([true, false]);
++        assert!(!hand.request_local_player_arm(ArmSide::Left, PartTransform::IDENTITY));
++        for bad in [
++            {
++                let mut t = PartTransform::IDENTITY;
++                t.translation[1] = f32::NAN;
++                t
++            },
++            {
++                let mut t = PartTransform::IDENTITY;
++                t.rotation[2] = f32::INFINITY;
++                t
++            },
++            {
++                let mut t = PartTransform::IDENTITY;
++                t.scale = 0.0;
++                t
++            },
++            {
++                let mut t = PartTransform::IDENTITY;
++                t.scale = -1.0;
++                t
++            },
++        ] {
++            assert!(!hand.request_local_player_arm(ArmSide::Right, bad));
++        }
++        assert!(
++            hand.request_local_player_arm(ArmSide::Right, PartTransform::IDENTITY),
++            "an invalid request does not consume the slot"
++        );
++        let mut moved = PartTransform::IDENTITY;
++        moved.translation = [0.5, 0.0, 0.0];
++        assert!(
++            !hand.request_local_player_arm(ArmSide::Right, moved),
++            "the same side twice in one draw is refused (first wins)"
++        );
++        assert_eq!(
++            hand.take_local_player_arm_requests(),
++            [None, Some(PartTransform::IDENTITY)]
++        );
++        assert_eq!(
++            hand.take_local_player_arm_requests(),
++            [None, None],
++            "taking ends the RenderHand draw mode"
++        );
++        assert!(!hand.request_local_player_arm(ArmSide::Left, PartTransform::IDENTITY));
++    }
++
+     /// A quad standing still has its light baked into its colour, as before; one drawn under
+     /// `spin` keeps its plain tint and its outward normal (`w = 127`, the shader lights it), and
+     /// once turned its normal points where the face does: up turned a quarter about +x faces +z.
+@@ -3856,7 +3986,7 @@ mod tests {
                  assert!(game.native_draw_item(
                      &mut surface,
                      &stack,
@@ -39991,6 +40322,530 @@ index dfda5686243a68d448c874ee7685359b1e0c6ed6..f5fe03fe31c294e9163ae1a1e23d7413
      fn native_living_attribute_entity(&self, living: LivingRef) -> Option<&str> {
          match self.native_living_read_target(living)? {
              Target::Player | Target::Guest(_) => Some("minecraft:player"),
+diff --git a/crates/horizon-client/src/game/modding/native_local_player_arm_tests.rs b/crates/horizon-client/src/game/modding/native_local_player_arm_tests.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..dbd28f63fe021e787b887f5f9059c59d79a4e22f
+--- /dev/null
++++ b/crates/horizon-client/src/game/modding/native_local_player_arm_tests.rs
+@@ -0,0 +1,518 @@
++//! Issue #60: a `RenderHandEvent` listener can request the local player's
++//! physical left or right first-person arm while the hand holds an item.
++//! These run through the real `Game::hand_geometry`, the native hand hook and
++//! the generated `BlockEntityDrawContext::draw_local_player_arm` host call.
++use super::Game;
++use horizon_client::items::ItemStack;
++use mod_api::{
++    ArmSide, ClientHost, Flow, Hand, Hooks, ModEntry, Mods, PartTransform, RenderArmEvent,
++    RenderHandEvent,
++};
++use std::sync::{
++    Arc, Mutex,
++    atomic::{AtomicBool, Ordering},
++};
++
++/// What the probe asks each hand event `(side, transform)`, and what the host
++/// answered and which arms `RenderArmEvent` was asked to draw.
++struct Probe {
++    plan: Arc<Mutex<Vec<(ArmSide, PartTransform)>>>,
++    answers: Arc<Mutex<Vec<(Hand, Vec<(ArmSide, bool)>)>>>,
++    arm_calls: Arc<Mutex<Vec<bool>>>,
++    shift_render: Arc<AtomicBool>,
++    cancel_arm: Arc<AtomicBool>,
++}
++
++struct ArmMod {
++    plan: Arc<Mutex<Vec<(ArmSide, PartTransform)>>>,
++    answers: Arc<Mutex<Vec<(Hand, Vec<(ArmSide, bool)>)>>>,
++    arm_calls: Arc<Mutex<Vec<bool>>>,
++    shift_render: Arc<AtomicBool>,
++    cancel_arm: Arc<AtomicBool>,
++}
++
++#[mod_api::__subscriptions]
++impl Hooks for ArmMod {
++    fn render_hand(
++        &self,
++        _: &dyn ClientHost,
++        event: &mut RenderHandEvent<'_, '_>,
++    ) -> Flow {
++        let plan = self.plan.lock().unwrap().clone();
++        let mut answers = Vec::with_capacity(plan.len());
++        for (side, transform) in plan {
++            answers.push((
++                side,
++                event.draw.draw_local_player_arm(side, transform),
++            ));
++        }
++        self.answers
++            .lock()
++            .unwrap()
++            .push((event.render.hand, answers));
++        if self.shift_render.load(Ordering::Relaxed) {
++            // A whole-hand pose and an item pose: the requested native arm
++            // must stay in the event's starting (sway) hand view space.
++            event.render.translation[0] += 1.0;
++            event.render.item.translation[0] += 0.25;
++        }
++        Flow::Continue
++    }
++
++    fn render_arm(&self, _: &dyn ClientHost, event: &mut RenderArmEvent<'_>) -> Flow {
++        self.arm_calls.lock().unwrap().push(event.left);
++        if self.cancel_arm.load(Ordering::Relaxed) {
++            Flow::Cancel
++        } else {
++            Flow::Continue
++        }
++    }
++}
++
++fn with_arm_mod(
++    initial: Vec<(ArmSide, PartTransform)>,
++    body: impl FnOnce(&mut Game<'_>, &Probe),
++) {
++    let probe = Probe {
++        plan: Arc::new(Mutex::new(initial)),
++        answers: Arc::default(),
++        arm_calls: Arc::default(),
++        shift_render: Arc::new(AtomicBool::new(false)),
++        cancel_arm: Arc::new(AtomicBool::new(false)),
++    };
++    let hook = ArmMod {
++        plan: probe.plan.clone(),
++        answers: probe.answers.clone(),
++        arm_calls: probe.arm_calls.clone(),
++        shift_render: probe.shift_render.clone(),
++        cancel_arm: probe.cancel_arm.clone(),
++    };
++    let mods: Mods = vec![ModEntry::new("arm_probe", Box::new(hook))].into();
++    crate::game::api_values::install_parts(&mods).unwrap();
++    mod_platform::testing::with_mods(mods, || {
++        super::native_entity_refs::tests::with_client_game(|game| body(game, &probe));
++    });
++}
++
++fn plan(probe: &Probe, calls: Vec<(ArmSide, PartTransform)>) {
++    *probe.plan.lock().unwrap() = calls;
++    probe.answers.lock().unwrap().clear();
++}
++
++fn answers(probe: &Probe) -> Vec<(Hand, Vec<(ArmSide, bool)>)> {
++    probe.answers.lock().unwrap().clone()
++}
++
++fn hold_sword(game: &mut Game<'_>) {
++    game.player = Some(
++        horizon_client::motion::PlayerMotion::new(
++            game.motion,
++            horizon_core::geometry::Vec3::ZERO,
++        )
++        .unwrap(),
++    );
++    game.inventory[game.selected] =
++        Some(ItemStack::new("minecraft:iron_sword", 1));
++    game.tick_player_model();
++    game.visible_hands[0].1 = game.inventory[game.selected].clone();
++}
++
++fn hold_two_swords(game: &mut Game<'_>) {
++    hold_sword(game);
++    let off = Some(ItemStack::new("minecraft:iron_sword", 1));
++    game.offhand = off.clone();
++    game.visible_hands[1].1 = off;
++}
++
++fn asked(probe: &Probe, hand: Hand) -> Vec<(ArmSide, bool)> {
++    answers(probe)
++        .into_iter()
++        .find(|(h, _)| *h == hand)
++        .map(|(_, a)| a)
++        .unwrap_or_default()
++}
++
++fn positions(vertices: &[horizon_client::mesher::Vertex]) -> Vec<[f32; 3]> {
++    vertices.iter().map(|v| v.pos).collect()
++}
++
++#[test]
++#[ignore = "daily"]
++fn a_requested_arm_uses_the_local_skin_and_adds_a_new_hand_run() {
++    with_arm_mod(Vec::new(), |game, probe| {
++        hold_sword(game);
++        let (base, base_runs) = game.hand_geometry(0.0);
++        assert!(!base.is_empty());
++        let (sprite, slim) = game.local_player_arm_skin().unwrap();
++        assert!(!slim);
++        let rect = game.gui.atlas.sprites[sprite];
++
++        plan(
++            probe,
++            vec![(ArmSide::Right, PartTransform::IDENTITY)],
++        );
++        let (drawn, runs) = game.hand_geometry(0.0);
++        assert_eq!(
++            answers(probe),
++            [
++                (Hand::Main, vec![(ArmSide::Right, true)]),
++                (Hand::Off, vec![(ArmSide::Right, false)]),
++            ]
++        );
++        assert!(drawn.len() > base.len(), "the requested arm adds vertices");
++        assert_eq!(
++            positions(&drawn[..base.len()]),
++            positions(&base[..]),
++            "the held item is unchanged"
++        );
++        assert!(drawn[base.len()..].iter().all(|v| {
++            (rect.u0..=rect.u1).contains(&v.uv[0]) && (rect.v0..=rect.v1).contains(&v.uv[1])
++        }));
++        let mut expected_runs = base_runs.clone();
++        expected_runs.push((base.len() as u32, 0));
++        assert_eq!(runs, expected_runs, "the arm is a hand run with no item id");
++        assert!(
++            probe.arm_calls.lock().unwrap().contains(&false),
++            "the requested right arm fires RenderArmEvent on the right side"
++        );
++
++        // Wide and slim use the same native first-person arm mesh as the
++        // empty-hand path, with the current skin rect and no cached sprite.
++        game.player_model.as_mut().unwrap().slim = true;
++        assert!(game.local_player_arm_skin().unwrap().1);
++        plan(
++            probe,
++            vec![(ArmSide::Right, PartTransform::IDENTITY)],
++        );
++        let (slim_drawn, _) = game.hand_geometry(0.0);
++        assert!(slim_drawn.len() > base.len());
++        assert!(asked(probe, Hand::Main)[0].1);
++    });
++}
++
++#[test]
++#[ignore = "daily"]
++fn left_and_right_arms_are_independent_and_both_can_be_requested() {
++    with_arm_mod(Vec::new(), |game, probe| {
++        hold_two_swords(game);
++        let (base, base_runs) = game.hand_geometry(0.0);
++        assert!(!base.is_empty());
++
++        plan(probe, vec![(ArmSide::Left, PartTransform::IDENTITY)]);
++        let (left, _) = game.hand_geometry(0.0);
++        plan(probe, vec![(ArmSide::Right, PartTransform::IDENTITY)]);
++        let (right, _) = game.hand_geometry(0.0);
++        plan(
++            probe,
++            vec![
++                (ArmSide::Left, PartTransform::IDENTITY),
++                (ArmSide::Right, PartTransform::IDENTITY),
++            ],
++        );
++        let (both, both_runs) = game.hand_geometry(0.0);
++
++        assert_eq!(
++            answers(probe),
++            [
++                (
++                    Hand::Main,
++                    vec![(ArmSide::Left, true), (ArmSide::Right, true)]
++                ),
++                (
++                    Hand::Off,
++                    vec![(ArmSide::Left, false), (ArmSide::Right, false)]
++                ),
++            ]
++        );
++        assert!(left.len() > base.len() && right.len() > base.len());
++        assert_ne!(
++            positions(&left[base.len()..]),
++            positions(&right[base.len()..]),
++            "left and right are mirrored/physical arms"
++        );
++        assert_eq!(
++            both.len() - base.len(),
++            (left.len() - base.len()) + (right.len() - base.len()),
++            "both arms are appended, not duplicated"
++        );
++        assert_eq!(both_runs.len(), base_runs.len() + 2);
++        assert!(both_runs[base_runs.len()..].iter().all(|&(_, id)| id == 0));
++        assert_eq!(positions(&both[..base.len()]), positions(&base[..]));
++
++        // The physical side is independent of which inventory hand occupies it.
++        game.settings.main_hand_left = true;
++        plan(
++            probe,
++            vec![
++                (ArmSide::Left, PartTransform::IDENTITY),
++                (ArmSide::Right, PartTransform::IDENTITY),
++            ],
++        );
++        let _ = game.hand_geometry(0.0);
++        assert_eq!(
++            asked(probe, Hand::Main),
++            vec![(ArmSide::Left, true), (ArmSide::Right, true)]
++        );
++    });
++}
++
++#[test]
++#[ignore = "daily"]
++fn arm_transform_is_validated_around_the_arm_pose_and_not_the_hand_pose() {
++    with_arm_mod(Vec::new(), |game, probe| {
++        hold_sword(game);
++        let (base, _) = game.hand_geometry(0.0);
++
++        let mut nan = PartTransform::IDENTITY;
++        nan.translation[0] = f32::NAN;
++        let mut inf = PartTransform::IDENTITY;
++        inf.rotation[1] = f32::INFINITY;
++        let mut zero = PartTransform::IDENTITY;
++        zero.scale = 0.0;
++        let mut negative = PartTransform::IDENTITY;
++        negative.scale = -1.0;
++        plan(
++            probe,
++            vec![
++                (ArmSide::Left, nan),
++                (ArmSide::Left, inf),
++                (ArmSide::Left, zero),
++                (ArmSide::Left, negative),
++                (ArmSide::Left, PartTransform::IDENTITY),
++            ],
++        );
++        let (drawn, _) = game.hand_geometry(0.0);
++        assert_eq!(
++            asked(probe, Hand::Main),
++            vec![
++                (ArmSide::Left, false),
++                (ArmSide::Left, false),
++                (ArmSide::Left, false),
++                (ArmSide::Left, false),
++                (ArmSide::Left, true),
++            ],
++            "invalid transforms are refused and do not consume the side"
++        );
++        assert!(drawn.len() > base.len());
++        assert!(
++            asked(probe, Hand::Off)
++                .iter()
++                .all(|(_, accepted)| !accepted),
++            "the later hand cannot accept the duplicate physical side"
++        );
++
++        // Same draw, same side: first wins.
++        let mut moved = PartTransform::IDENTITY;
++        moved.translation = [0.25, 0.125, 0.0];
++        moved.rotation = [0.0, 0.0, 15.0];
++        moved.scale = 1.2;
++        plan(
++            probe,
++            vec![
++                (ArmSide::Left, PartTransform::IDENTITY),
++                (ArmSide::Left, moved),
++            ],
++        );
++        let (first_wins, _) = game.hand_geometry(0.0);
++        assert_eq!(
++            asked(probe, Hand::Main),
++            vec![(ArmSide::Left, true), (ArmSide::Left, false)]
++        );
++        plan(probe, vec![(ArmSide::Left, moved)]);
++        let (moved_arm, _) = game.hand_geometry(0.0);
++        assert_eq!(moved_arm.len(), first_wins.len());
++        assert_eq!(positions(&first_wins[..base.len()]), positions(&base[..]));
++        assert_eq!(
++            positions(&moved_arm[..base.len()]),
++            positions(&first_wins[..base.len()])
++        );
++        assert_ne!(
++            positions(&moved_arm[base.len()..]),
++            positions(&first_wins[base.len()..]),
++            "translation/rotation/scale move only the requested arm"
++        );
++
++        // Moving the whole hand and item (`render.translation`/`render.item`)
++        // does not move the requested arm: its base is the draw's sway space.
++        probe.shift_render.store(true, Ordering::Relaxed);
++        plan(probe, Vec::new());
++        let (shifted_base, _) = game.hand_geometry(0.0);
++        plan(probe, vec![(ArmSide::Left, PartTransform::IDENTITY)]);
++        let (shifted, _) = game.hand_geometry(0.0);
++        assert_eq!(shifted.len(), drawn.len());
++        assert_ne!(
++            positions(&shifted[..base.len()]),
++            positions(&base[..]),
++            "the item followed the hand pose"
++        );
++        assert_eq!(
++            positions(&shifted[..base.len()]),
++            positions(&shifted_base[..])
++        );
++        assert_eq!(
++            positions(&shifted[base.len()..]),
++            positions(&drawn[base.len()..]),
++            "the requested arm ignores render.translation and render.item"
++        );
++        probe.shift_render.store(false, Ordering::Relaxed);
++
++        // A requested arm runs RenderArmEvent; a cancel leaves out its mesh.
++        probe.arm_calls.lock().unwrap().clear();
++        plan(probe, vec![(ArmSide::Right, PartTransform::IDENTITY)]);
++        let (uncancelled, _) = game.hand_geometry(0.0);
++        assert!(uncancelled.len() > base.len());
++        assert!(
++            probe.arm_calls.lock().unwrap().contains(&false),
++            "the requested right arm is offered to RenderArmEvent"
++        );
++        probe.cancel_arm.store(true, Ordering::Relaxed);
++        probe.arm_calls.lock().unwrap().clear();
++        let (cancelled, _) = game.hand_geometry(0.0);
++        assert_eq!(cancelled.len(), base.len(), "cancelled default arm draws nothing");
++        assert!(
++            probe.arm_calls.lock().unwrap().contains(&false),
++            "RenderArmEvent still sees the requested arm"
++        );
++    });
++}
++
++#[test]
++#[ignore = "daily"]
++fn arm_requests_are_refused_for_a_map_invisible_player_and_hidden_hand() {
++    with_arm_mod(Vec::new(), |game, probe| {
++        hold_sword(game);
++        let (base, _) = game.hand_geometry(0.0);
++
++        // A held map draws its own arms: no explicit arm is accepted and the
++        // original map geometry is unchanged.
++        let mut map = ItemStack::new("minecraft:filled_map", 1);
++        map.data_mut().map_id = Some(3);
++        game.inventory[game.selected] = Some(map.clone());
++        game.visible_hands[0].1 = Some(map);
++        plan(probe, Vec::new());
++        let (map_base, _) = game.hand_geometry(0.0);
++        plan(probe, vec![(ArmSide::Right, PartTransform::IDENTITY)]);
++        let (map_drawn, _) = game.hand_geometry(0.0);
++        assert_eq!(
++            asked(probe, Hand::Main),
++            vec![(ArmSide::Right, false)],
++            "a held map refuses the native arm request"
++        );
++        assert_eq!(map_drawn.len(), map_base.len());
++        assert_eq!(positions(&map_drawn), positions(&map_base));
++
++        // Invisible: the requested arm is refused and no geometry is added.
++        hold_sword(game);
++        let id = horizon_client::brewing::effect("minecraft:invisibility")
++            .unwrap()
++            .id;
++        game.potions
++            .effects
++            .add(horizon_client::effects::EffectInstance::new(id, 3600, 0));
++        assert!(game.own_invisible());
++        plan(probe, Vec::new());
++        let (invisible_base, _) = game.hand_geometry(0.0);
++        plan(probe, vec![(ArmSide::Right, PartTransform::IDENTITY)]);
++        let (invisible_drawn, _) = game.hand_geometry(0.0);
++        assert_eq!(
++            asked(probe, Hand::Main),
++            vec![(ArmSide::Right, false)],
++            "an invisible player refuses the requested arm"
++        );
++        assert_eq!(invisible_drawn.len(), invisible_base.len());
++
++        // A bow being drawn hides the off hand. With the default main-hand
++        // layout the off-hand physical side is Left: the main event can still
++        // request Right, but Left is refused because that hand is hidden.
++        game.potions.effects = Default::default();
++        assert!(!game.own_invisible());
++        game.inventory[game.selected] = Some(ItemStack::new("minecraft:bow", 1));
++        game.visible_hands[0].1 = Some(ItemStack::new("minecraft:bow", 1));
++        game.using = Some((game.selected, 0));
++        assert_eq!(game.hands_shown(), [true, false]);
++        plan(
++            probe,
++            vec![
++                (ArmSide::Left, PartTransform::IDENTITY),
++                (ArmSide::Right, PartTransform::IDENTITY),
++            ],
++        );
++        let (bow, _) = game.hand_geometry(0.0);
++        assert_eq!(
++            answers(probe),
++            [(
++                Hand::Main,
++                vec![(ArmSide::Left, false), (ArmSide::Right, true)]
++            )],
++            "the hidden off-hand arm is refused while the shown main arm is accepted"
++        );
++        assert!(bow.len() > base.len());
++
++        // F1/hidden hands skip the whole first-person path: no event, no request.
++        game.using = None;
++        game.ui.hide_gui = true;
++        game.ui.show_hand_when_hidden = false;
++        probe.answers.lock().unwrap().clear();
++        let (hidden, _) = game.hand_geometry(0.0);
++        assert!(hidden.is_empty());
++        assert!(answers(probe).is_empty());
++
++        // Empty main hand: its natural default arm is already drawn on the
++        // physical main side. Requesting that side is refused and draws no
++        // duplicate; the other physical side can still be requested.
++        game.ui.set_hud_mode(mod_api::HudMode::AllVisible);
++        game.visible_hands[0].1 = None;
++        game.visible_hands[1].1 = None;
++        game.inventory[game.selected] = None;
++        game.offhand = None;
++        game.using = None;
++        plan(probe, Vec::new());
++        let (natural_base, _) = game.hand_geometry(0.0);
++        assert!(!natural_base.is_empty(), "the empty main hand's arm draws");
++        plan(probe, vec![(ArmSide::Right, PartTransform::IDENTITY)]);
++        let (natural_dup, _) = game.hand_geometry(0.0);
++        assert_eq!(
++            asked(probe, Hand::Main),
++            vec![(ArmSide::Right, false)],
++            "the naturally drawn main arm refuses a duplicate request"
++        );
++        assert_eq!(positions(&natural_dup), positions(&natural_base));
++        plan(probe, vec![(ArmSide::Left, PartTransform::IDENTITY)]);
++        let (natural_both, _) = game.hand_geometry(0.0);
++        assert_eq!(asked(probe, Hand::Main), vec![(ArmSide::Left, true)]);
++        assert!(
++            natural_both.len() > natural_base.len(),
++            "the other physical arm can be added beside the natural main arm"
++        );
++
++        // Combat feel Legacy hides the shield's off hand while the sword is
++        // held up. Its physical arm request is refused; the shown main arm is
++        // still accepted.
++        horizon_hooks::engine::set_seat(17);
++        horizon_hooks::look::update(|look| look.legacy_pose = true);
++        game.screen = super::Screen::Playing;
++        game.right = true;
++        hold_sword(game);
++        game.offhand = Some(ItemStack::new("minecraft:shield", 1));
++        game.visible_hands[1].1 = game.offhand.clone();
++        assert!(game.pvp_legacy_look());
++        plan(probe, Vec::new());
++        let (legacy_base, _) = game.hand_geometry(0.0);
++        plan(
++            probe,
++            vec![
++                (ArmSide::Left, PartTransform::IDENTITY),
++                (ArmSide::Right, PartTransform::IDENTITY),
++            ],
++        );
++        let (legacy_drawn, _) = game.hand_geometry(0.0);
++        horizon_hooks::look::engine::reset(17);
++        horizon_hooks::engine::set_seat(0);
++        assert_eq!(
++            asked(probe, Hand::Main),
++            vec![(ArmSide::Left, false), (ArmSide::Right, true)],
++            "legacy block hides the off-hand physical arm only"
++        );
++        assert!(legacy_drawn.len() > legacy_base.len());
++    });
++}
 diff --git a/crates/horizon-client/src/game/modding/native_mapping_presses.rs b/crates/horizon-client/src/game/modding/native_mapping_presses.rs
 index 461b63b9364aab4228ede740a192ac3641c370c2..89661837d7ff266dd9f00beb65a398bf28152568 100644
 --- a/crates/horizon-client/src/game/modding/native_mapping_presses.rs
@@ -42218,6 +43073,51 @@ index 46ade26100ed466488e819259e08be865f08f2bd..0a0801fe12633f7981e98e4b97fb15d6
  };
  pub(crate) use mod_api::{
      BlockRim, ClientPacket, ClientPayload, ColoredLight, ContainerLootFilled, ExplosionStart,
+diff --git a/crates/horizon-client/src/game/native_hooks/render_hand.rs b/crates/horizon-client/src/game/native_hooks/render_hand.rs
+index cd3268d9dfc7058a9c28b519a62c20e3134ec95e..eac58e4f62bd160646ba8298827071303249fc40 100644
+--- a/crates/horizon-client/src/game/native_hooks/render_hand.rs
++++ b/crates/horizon-client/src/game/native_hooks/render_hand.rs
+@@ -35,15 +35,19 @@ impl Game<'_> {
+     /// says whether they left its default geometry out. They draw in the
+     /// hands' view space `to_world`; what they drew is appended to the hand's
+     /// vertices `out`, cancelled or not, in a run of its own with no rendered
+-    /// item id, as the arm's.
++    /// item id, as the arm's. Also returns the accepted local-player arm
++    /// requests indexed `[Left, Right]`; `blocked_arms` are the sides this
++    /// hand's path cannot accept (already requested, naturally drawn, map,
++    /// invisible, hidden, legacy or no local arm).
+     pub(in crate::game) fn render_hand_cancelled(
+         &self,
+         render: &mut HandRender<'_>,
+         to_world: glam::Mat4,
+         light: u32,
++        blocked_arms: [bool; 2],
+         out: &mut Vec<Vertex>,
+         runs: &mut Vec<(u32, i32)>,
+-    ) -> bool {
++    ) -> (bool, [Option<mod_api::PartTransform>; 2]) {
+         let start = out.len();
+         let eye = self.eye_position().unwrap_or_default();
+         let mut draw = BlockEntityDraw::posed(
+@@ -55,14 +59,16 @@ impl Game<'_> {
+             horizon_client::block_entity_render::diffuse_lights(self.dim == Dim::Nether),
+             std::mem::take(out),
+         )
+-        .animated(self.animation_time());
++        .animated(self.animation_time())
++        .with_hand_arm_requests(blocked_arms);
+         let mut canceled = false;
+         self.native_render_hand(render, &mut draw, &mut canceled);
++        let arm_requests = draw.take_local_player_arm_requests();
+         *out = draw.into_vertices();
+         if out.len() > start {
+             runs.push((start as u32, 0));
+             self.mark_hand_material(start, None);
+         }
+-        canceled
++        (canceled, arm_requests)
+     }
+ }
 diff --git a/crates/horizon-client/src/game/native_hooks/render_living_pre.rs b/crates/horizon-client/src/game/native_hooks/render_living_pre.rs
 index 055c3898cf0f24c0525b40a7c17bed4b2f3887df..091547066ec754b81a77714513c23cd36a221658 100644
 --- a/crates/horizon-client/src/game/native_hooks/render_living_pre.rs
@@ -50533,10 +51433,10 @@ index 9e346b5b19d9152b0a09ad566d993f4a12cf7d20..8ff501a55538dfa5049764a364ff3211
  pub use wire::generate_coverage as generate_wire_coverage;
  
 diff --git a/crates/horizon-mod-api-gen/src/wire/calls.rs b/crates/horizon-mod-api-gen/src/wire/calls.rs
-index d2f0ba5ec84a3e3f25a07259eb24ac17ca0ed3f1..b1bb8a2546bd91496edf1bf51b4f05ceff155958 100644
+index d2f0ba5ec84a3e3f25a07259eb24ac17ca0ed3f1..ec5fb5bad1a1936822c58d631b3d209090bd61ee 100644
 --- a/crates/horizon-mod-api-gen/src/wire/calls.rs
 +++ b/crates/horizon-mod-api-gen/src/wire/calls.rs
-@@ -135,6 +135,1509 @@ pub(super) fn held_methods(methods: &[Method]) -> Vec<&Method> {
+@@ -135,6 +135,1524 @@ pub(super) fn held_methods(methods: &[Method]) -> Vec<&Method> {
      methods.iter().filter(|m| super::held(m.owner)).collect()
  }
  
@@ -52023,20 +52923,35 @@ index d2f0ba5ec84a3e3f25a07259eb24ac17ca0ed3f1..b1bb8a2546bd91496edf1bf51b4f05ce
 +    ("ClientHost", "client_entities_in_range"),
 +];
 +
++/// Host calls added after upstream 2da1c007's import table was frozen, in the
++/// order their IDs were published. Keep this list append-only: a new NCLR
++/// host call goes at the end, after all calls already in the contract.
++pub(super) const APPENDED_IMPORTS: &[(&str, &str)] = &[
++    ("TradeCycling", "can_cycle_trades"),
++    ("TradeCycling", "cycle_trades"),
++    ("BlockEntityDrawContext", "draw_local_player_arm"),
++];
++
 +// Upstream appends new host calls into the method list; NCLR's numeric wire contract
 +// is append-only: the calls frozen in `abi/nclr-wire-contract.json` keep their IDs and
-+// every import added by the newer upstream follows them (stable order).
++// every import added by the newer upstream follows them (stable order). Calls in
++// APPENDED_IMPORTS come after all of those, in their published order.
 +pub(super) fn numbered_imports(methods: &[Method]) -> Vec<(&Method, bool)> {
 +    let mut calls: Vec<_> = imports(methods).into_iter().map(|m| (m, false))
 +        .chain(held_methods(methods).into_iter().map(|m| (m, true))).collect();
 +    calls.sort_by_key(|(m, _)| {
-+        if m.owner == "TradeCycling" {
-+            usize::MAX
++        if let Some(i) = APPENDED_IMPORTS
++            .iter()
++            .position(|&(owner, name)| owner == m.owner && name == m.name)
++        {
++            (2, i)
++        } else if let Some(i) = FROZEN_IMPORTS
++            .iter()
++            .position(|&(owner, name)| owner == m.owner && name == m.name)
++        {
++            (0, i)
 +        } else {
-+            FROZEN_IMPORTS
-+                .iter()
-+                .position(|&(owner, name)| owner == m.owner && name == m.name)
-+                .unwrap_or(FROZEN_IMPORTS.len())
++            (1, 0)
 +        }
 +    });
 +    calls
@@ -52046,7 +52961,7 @@ index d2f0ba5ec84a3e3f25a07259eb24ac17ca0ed3f1..b1bb8a2546bd91496edf1bf51b4f05ce
  pub(super) fn has_frame(ty: &Ty) -> bool {
      match ty {
          Ty::Dyn(..) => true,
-@@ -221,7 +1724,7 @@ pub(super) fn guest(
+@@ -221,7 +1739,7 @@ pub(super) fn guest(
      let mut out = String::from(
          "// @generated by horizon-mod-api-gen; do not edit.\n// no wire: guest transport service, not a boundary value.\npub struct Guest;\n// no wire: bounded selector for a borrowed file capability.\nstruct FileGuest(u8);\n",
      );
@@ -52055,7 +52970,7 @@ index d2f0ba5ec84a3e3f25a07259eb24ac17ca0ed3f1..b1bb8a2546bd91496edf1bf51b4f05ce
      // Every imported trait, a method or not (one with none still holds up its subtraits), and
      // each area trait that is a part of one.
      let mut owners: Vec<&str> = super::imports().to_vec();
-@@ -239,10 +1742,11 @@ pub(super) fn guest(
+@@ -239,10 +1757,11 @@ pub(super) fn guest(
              "ClientHost" => "fn client_backend_mut(&mut self) -> Option<crate::ClientBackendMutRef<'_>> { Some(crate::ClientBackendMutRef::of(self)) }\n",
              _ => "",
          });
@@ -52070,7 +52985,7 @@ index d2f0ba5ec84a3e3f25a07259eb24ac17ca0ed3f1..b1bb8a2546bd91496edf1bf51b4f05ce
          {
              let prefix = if owner == "ConfigFiles" {
                  "w.put(&self.0);"
-@@ -290,16 +1794,14 @@ pub(super) fn guest(
+@@ -290,16 +1809,14 @@ pub(super) fn guest(
              trait_path(owner)
          )
          .unwrap();
@@ -53814,10 +54729,27 @@ index 445428a7d12c5f120bde46c454983c8026073402..1276349e1776710226b864393e5cb5e9
 +    }
 +}
 diff --git a/crates/horizon-mod-vocab/src/client/first_person.rs b/crates/horizon-mod-vocab/src/client/first_person.rs
-index e9aca785bfeb36c1c00c5ebcb1f8a642b7962d67..22716f11627daae625498b7542f2dbfa3624b155 100644
+index e9aca785bfeb36c1c00c5ebcb1f8a642b7962d67..fd4c7d002ee405622bf68007655b0ddcb590ca62 100644
 --- a/crates/horizon-mod-vocab/src/client/first_person.rs
 +++ b/crates/horizon-mod-vocab/src/client/first_person.rs
-@@ -38,3 +38,216 @@ pub struct ClickInput {
+@@ -13,6 +13,16 @@ impl Hand {
+     pub const BOTH: [Hand; 2] = [Hand::Main, Hand::Off];
+ }
+ 
++/// A physical first-person arm side of the local player.
++#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, horizon_mod_api_macros::Wire)]
++#[non_exhaustive]
++pub enum ArmSide {
++    /// The arm on the left of the screen.
++    Left,
++    /// The arm on the right of the screen.
++    Right,
++}
++
+ /// The local player's attack/use input for one client tick
+ /// (`client_click_input`): what the engine is about to consume, replaceable
+ /// by a native mod.
+@@ -38,3 +48,216 @@ pub struct ClickInput {
      /// The use button is held (`keyUse.isDown()`).
      pub use_down: bool,
  }
@@ -55308,13 +56240,13 @@ index 0000000000000000000000000000000000000000..96c5cc62f3ea583539c7996fce58766b
 +#[doc(hidden)]
 +pub use equipment_caller::{enter_equipment_caller, equipment_caller, EquipmentCallerGuard};
 diff --git a/crates/horizon-mod-vocab/src/exports/first_person.rs b/crates/horizon-mod-vocab/src/exports/first_person.rs
-index 0033f97557bb85b5935a6de86c72bbf2540aaaf8..bea89abf37761813f99b82be220d6384d0687423 100644
+index 0033f97557bb85b5935a6de86c72bbf2540aaaf8..3fc9c2c6b215e8b0b253e91f3feef6f1027e8efe 100644
 --- a/crates/horizon-mod-vocab/src/exports/first_person.rs
 +++ b/crates/horizon-mod-vocab/src/exports/first_person.rs
 @@ -1 +1,3 @@
 -pub use crate::client::first_person::{ClickInput, Hand};
 +pub use crate::client::first_person::{
-+    AnimationPose, ClickInput, FirstPersonAnimation, Hand, PartTransform,
++    AnimationPose, ArmSide, ClickInput, FirstPersonAnimation, Hand, PartTransform,
 +};
 diff --git a/crates/horizon-mod-vocab/src/exports/http.rs b/crates/horizon-mod-vocab/src/exports/http.rs
 index df783b88ab0cd0e02e7f2a321af57dee981a804d..230938164dc5007e7a954beb596258801c483767 100644
@@ -55532,10 +56464,10 @@ index d89bf10d9e29b79e12be0c80eec23e6882378500..188ec26d17dbd7a75d23d7b1fbdeda42
 +    );
  }
 diff --git a/crates/horizon-mod-vocab/src/hooks/render_hand.rs b/crates/horizon-mod-vocab/src/hooks/render_hand.rs
-index ac25759454a8a589230590e512f336946fdb428a..699f465d845c342f02cd1903225812c7f41dd47f 100644
+index ac25759454a8a589230590e512f336946fdb428a..78842f74f0951f633d9fdbd67f1b2bc622cc6027 100644
 --- a/crates/horizon-mod-vocab/src/hooks/render_hand.rs
 +++ b/crates/horizon-mod-vocab/src/hooks/render_hand.rs
-@@ -17,9 +17,20 @@ pub trait Hooks {
+@@ -17,9 +17,30 @@ pub trait Hooks {
      /// view, the view bob, a shader pack's hand pass and `hand_drawn`
      /// see it as they see vanilla's hand. Unlike NeoForge, the pose stack is
      /// `draw`'s own: turning it moves what you draw, `render`'s pose moves
@@ -55551,6 +56483,16 @@ index ac25759454a8a589230590e512f336946fdb428a..699f465d845c342f02cd1903225812c7
 +    /// `ticks_using_item` it has been in use, and how far the local player has
 +    /// mined (`mining_progress`, 0 to 1). Setting none of them draws the hand as
 +    /// vanilla does.
++    ///
++    /// A hand that holds an item draws only the item by default. Inside this
++    /// callback call `event.draw.draw_local_player_arm(side, transform)` to
++    /// also ask for the local player's physical left or right arm, with the
++    /// current skin, arm width, cuff, swing/equip pose and light. `transform`
++    /// is around the arm's vanilla pose in `draw`'s hand view space (after
++    /// sway, before this event's whole-hand pose and `render.arm`/`render.item`).
++    /// It returns whether the request was accepted; a non-finite transform,
++    /// `scale <= 0`, a duplicate side, a map, invisibility or hidden hands are
++    /// refused. A requested arm also fires `render_arm`.
      #[hook(
          side = "client",
 +        version = 2,
@@ -55853,7 +56795,7 @@ index ddd17e8dd1fe14185a7e344bf77bb220979395b6..4cf066979918ef1082c137ef00d00461
      /// does; the local player's own ref puts it back. True when the view now follows it; false,
      /// with nothing changed, for a stale ref, an entity this window is not shown, or one the
 diff --git a/crates/horizon-mod-vocab/src/host/draw.rs b/crates/horizon-mod-vocab/src/host/draw.rs
-index 4f821afdd056a3f3633293c869e765709666ebea..f193bd7d6c01497ff239226d12c7b660a7a09e75 100644
+index 4f821afdd056a3f3633293c869e765709666ebea..3bbd45dc5c545aa0582bfba03a8a2a68fd0b9096 100644
 --- a/crates/horizon-mod-vocab/src/host/draw.rs
 +++ b/crates/horizon-mod-vocab/src/host/draw.rs
 @@ -617,6 +617,23 @@ pub trait BlockEntityDrawContext {
@@ -55880,6 +56822,35 @@ index 4f821afdd056a3f3633293c869e765709666ebea..f193bd7d6c01497ff239226d12c7b660
      /// Draws `stack` as [`item`](Self::item) does, multiplying every vertex colour by
      /// straight-alpha `argb` (`0xAARRGGBB`), tinted layers included.
      ///
+@@ -764,6 +781,28 @@ pub trait BlockEntityDrawContext {
+     ) -> Result<(), FluidBoxError> {
+         unimplemented!("BlockEntityDrawContext::draw_fluid_box")
+     }
++    /// Ask the engine to draw the local player's physical `side` first-person
++    /// arm in addition to the held item, during this `render_hand` call. The
++    /// arm uses the current player's skin, wide or slim model, sleeve and light
++    /// at the eyes, and follows the swing and equip animation of the hand that
++    /// holds that physical side. `transform` is applied around the arm's own
++    /// vanilla pose in the hand view space (after sway, before this event's
++    /// whole-hand `HandRender::translation/rotation/scale`). It does not
++    /// include `render.arm`, `render.item` or the whole-hand pose; these move
++    /// only the vanilla default geometry. The request also fires
++    /// `render_arm`, which may draw in its place or cancel the default arm.
++    ///
++    /// Returns true only if the request is accepted for this frame. False in
++    /// every other draw context (not a `RenderHandEvent`'s `draw`), for a
++    /// non-finite transform or `scale <= 0`, when this physical side was
++    /// already requested, or where vanilla would already draw that arm or does
++    /// not draw it (empty main hand, a held map, invisible player, hidden hand,
++    /// legacy block off hand, no local player or arm model). An accepted arm
++    /// can still be cancelled by `RenderArmEvent`; callers should fall back to
++    /// drawing only the item when this returns false. API @API:first_person_arm@.
++    fn draw_local_player_arm(&mut self, side: ArmSide, transform: PartTransform) -> bool {
++        false
++    }
+ }
+ /// What `block_screen_effect_draw` draws with, one per hook call: quads in camera space, in
+ /// blocks, with `+x` right, `+y` up and the camera at the origin looking down `-z`. It is the
 diff --git a/crates/horizon-mod-vocab/src/host/entities.rs b/crates/horizon-mod-vocab/src/host/entities.rs
 index e2239c98183d6bc798daecf02212717bd228cac3..4898bd2336e6de3fe93bddde90425510079b6d0b 100644
 --- a/crates/horizon-mod-vocab/src/host/entities.rs

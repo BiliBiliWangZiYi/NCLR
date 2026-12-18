@@ -241,3 +241,24 @@ husk、trim、spawned gear；本轮又新增 `crates/horizon-client/src/game/mod
 中的 `a_non_player_humanoid_draws_each_worn_armor_piece`：通过真实 `Game::mob_geometry`
 给 zombie 逐件穿四件钻石盔甲并检查顶点数增加、脱掉后回到裸体。该测试 Windows 本地
 在 `HORIZON_TEST_RESOURCES` 下运行通过（79.38 s）。**无行为代码改动、无 ABI/contract 变化**。
+
+## Issue #60：RenderHand 请求原生本地玩家手臂
+
+新导出 `ArmSide{Left,Right}`（物理左右，`client/first_person.rs`）及
+`BlockEntityDrawContext::draw_local_player_arm(side, transform) -> bool`（host/draw.rs
+末尾，非 hand draw 默认 false）。host call **追加为 import id 2073**（contract
+2074 imports；0..2072 包括 frozen 0..1471、TradeCycling 2071/2072 不变）；
+`APPENDED_IMPORTS` 固定其发布顺序。`RenderHandEvent` v2 的 payload/字段不改。
+
+实现：`BlockEntityDraw` 只在 `render_hand_cancelled` 建的 hand draw 上开启
+`[Left,Right]` 请求槽；请求经有限性/scale>0/blocked 检查、每次 draw 同侧 first-wins；
+`hand_geometry` 按 `side_hand`（主手设置）映射到主/副手，合并跨事件请求（先到先得），
+在 OIT 清理前（整手事件循环之后）以 `to_world(sway) * part_pose_matrix(transform) *
+player_arm_pose(left, equip_displacement(heights[idx], scales[idx]), attacks[idx])`
+调用现有 `first_person_arm`，按手部 run 标记并照常触发 `RenderArmEvent`。拒绝/跳过空
+主手自然臂、任何地图帧、own invisible、shown=false 的手位、legacy_block 副手、
+无本地玩家/皮肤/宽窄臂模型；无效变换不占槽。复用现有皮肤/slim/袖口/光照/姿态。
+
+验证：4 个 Windows Game-level runtime 测试 + 1 个请求槽单测（见
+`docs/local-player-arm.md`）。无 ABI 破坏；iOS/WASM 实机与旧引擎对新 import 的
+链接拒绝行为不在本机验证范围（文档已说明需要 legacy build）。

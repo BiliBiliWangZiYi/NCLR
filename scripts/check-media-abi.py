@@ -37,6 +37,8 @@ def check(engine):
         # imports; trade cycling appends after those, not at main's old 1472/1473.
         (2071, "TradeCycling", "can_cycle_trades"),
         (2072, "TradeCycling", "cycle_trades"),
+        # issue #60: the first-person arm host call appended after trade cycling.
+        (2073, "BlockEntityDrawContext", "draw_local_player_arm"),
     ):
         if len(contract["imports"]) > i:
             checks.append((f"appended call {i}", contract["imports"][i], dict(id=i, owner=owner, method=method)))
