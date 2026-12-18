@@ -277,28 +277,11 @@ mod 自己用附件 + 自绘 GUI 兜着：每个 mod 重写一遍过滤与持久
 验证：pin + 0001–0016 + 0019 + 本补丁，`cargo check -p horizon-mod-vocab -p horizon-client
 --profile fast` 0 error；干净 69ab572 树上 `git apply --check` 通过。
 
-## 0021 — mod 图像的部分上传
+## 0021 — 已移除（由 `patches/mod-api-map-support.patch` 取代）
 
-`mod_image` 只能整张换：1024×1024 的地图每次滚动或缩放都要重传 4 MiB，走路时按帧率传会顶满
-带宽；同一张图里放多张瓦片（16 张 256×256）也没有办法只更新其中一张。地图 mod 真正的瓶颈在这里，
-不在图大小。
-
-0021 加一个矩形上传：
-
-- 新方法 `ClientRenderClientHost::mod_image_patch(rect, rgba)`：`rect` 是
-  `[x, y, width, height]`（像素），只替换 mod 图里这一块，其余保持不变；
-- 校验与 `mod_image` 同一套：矩形必须整块落在槽内、宽高非零、`rgba` 恰好是 `width * height * 4`，
-  否则返回 `false` 且不改变任何像素；
-- 底层复用已有的 `map_patches`（`horizon_client::font::Patch` 本来就带 x/y/宽/高），
-  所以是一次普通的 texture patch，不新增纹理、不新增图集槽。
-
-效果：瓦片图集方案成立——地图把 16 张 256×256 瓦片拼在 1024×1024 里，只补变化的瓦片（256 KiB，
-而不是 4 MiB），1024 格视距在 1 px/格下变成 4096 格且拖动不卡。
-
-验证：pin + 0001–0016 + 0019 + 0020 + 本补丁，`cargo check -p horizon-mod-vocab
--p horizon-client --profile fast` 0 error；新增一条 `#[ignore = "daily"]` 的像素级用例
-（先整张上传、再补中间矩形、经 `native_sprite` 走真实 HUD 管线，断言补丁内变黑、补丁外仍是绿，
-越界与尺寸不符都被拒）。
+旧的独立 `0021-mod-image-patch.patch` 已删除：它的 `mod_image_patch` 功能与集成测试早已并入
+`patches/mod-api-map-support.patch`，且旧的 5 参数签名与当前引擎的 7 参数
+`mod_image_patch(width, height, x, y, w, h, rgba)` 不一致，不应再加入 `series`。
 
 ## 新增 patch 的规则
 
