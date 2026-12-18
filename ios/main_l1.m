@@ -297,6 +297,12 @@ static NSInteger NCLRResourceDownloadConcurrency(void) {
     return (value >= 1 && value <= 64) ? value : 64;
 }
 
+static BOOL NCLRResourceMirrorEnabled(void) {
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    NSNumber *saved = [defaults objectForKey:kNCLRResourceMirrorKey];
+    return saved == nil ? YES : saved.boolValue;
+}
+
 static void NCLRThemeResolveFromTraitCollection(UITraitCollection *traitCollection) {
     if (NCLRThemeModeValue == NCLRThemeModeDark) {
         NCLRDarkMode = YES;
@@ -7914,7 +7920,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     NCLRInputPreferences *preferences = NCLRInputPreferences.shared;
     UISegmentedControl *theme = [self segments:@[@"跟随系统", @"深色", @"浅色"] index:NCLRThemeModeValue
                                          action:@selector(themeChanged:)];
-    BOOL mirror = [NSUserDefaults.standardUserDefaults boolForKey:kNCLRResourceMirrorKey];
+    BOOL mirror = NCLRResourceMirrorEnabled();
     UISegmentedControl *source = [self segments:@[@"官方源", @"国内源"] index:mirror ? 1 : 0
                                           action:@selector(downloadSourceChanged:)];
     source.accessibilityLabel = @"资源下载源";
@@ -10229,7 +10235,7 @@ static NSString *NCLRResourceObjectPath(NSString *objects, NSString *hash) {
     UIApplication.sharedApplication.idleTimerDisabled = YES;
     self.cancellable = YES;
     self.cancelRequested = NO;
-    BOOL preferMirror = [NSUserDefaults.standardUserDefaults boolForKey:kNCLRResourceMirrorKey];
+    BOOL preferMirror = NCLRResourceMirrorEnabled();
     NSInteger concurrency = NCLRResourceDownloadConcurrency();
     self.progressValue = 0;
     self.lastLine = @"准备游戏资源";

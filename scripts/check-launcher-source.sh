@@ -25,6 +25,10 @@ fi
 grep -q 'initWithConcurrency:concurrency' "$MAIN_SOURCE"
 grep -q 'downloadConcurrencyChanged:' "$MAIN_SOURCE"
 grep -q 'downloadSourceChanged:' "$MAIN_SOURCE"
+grep -Fq 'static BOOL NCLRResourceMirrorEnabled(void)' "$MAIN_SOURCE"
+grep -Fq 'return saved == nil ? YES : saved.boolValue;' "$MAIN_SOURCE"
+grep -Fq 'BOOL mirror = NCLRResourceMirrorEnabled();' "$MAIN_SOURCE"
+grep -Fq 'BOOL preferMirror = NCLRResourceMirrorEnabled();' "$MAIN_SOURCE"
 
 if nclr_uses_swift_sidebar "$MAIN_SOURCE"; then
     test -s "$ROOT/ios/NCLRSidebar.swift"
