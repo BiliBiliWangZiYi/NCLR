@@ -2527,10 +2527,10 @@ index 0000000000000000000000000000000000000000..bb6df51788cef884f72c1c4fac83134e
 +}
 diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
 new file mode 100644
-index 0000000000000000000000000000000000000000..dccfe83971c6c6be5a73814ab25b7c2dc849add1
+index 0000000000000000000000000000000000000000..0f25a9fbe1ac70316b0ee8533e9bfc283b25edb5
 --- /dev/null
 +++ b/abi/nclr-wire-contract.json
-@@ -0,0 +1,17270 @@
+@@ -0,0 +1,17285 @@
 +{
 +  "schema": 1,
 +  "mod_abi": 1,
@@ -2591,7 +2591,7 @@ index 0000000000000000000000000000000000000000..dccfe83971c6c6be5a73814ab25b7c2d
 +    "crates/horizon-mod-api-gen/src/surface/wire_forms.rs": "c657e56ec23889c4d1ecdcfd4aa2dbcf7a3319d140cca2b4482787056c062ae6",
 +    "crates/horizon-mod-api-gen/src/wire/append.rs": "699b60fbf2231b7a182f0ee27b6a17ac7a1854d07403e321ef5aad1c0423d2d0",
 +    "crates/horizon-mod-api-gen/src/wire/borrowed.rs": "886d570ad909aad2e890d4d52c82147e63919aeda2a0e142ac7b29bc0578fcca",
-+    "crates/horizon-mod-api-gen/src/wire/calls.rs": "b28ba14bcab56b22d84afb77c10b31c9240903af155c786cfb58384d6001132c",
++    "crates/horizon-mod-api-gen/src/wire/calls.rs": "cf87c4c27782d47a9f88013b6cc4d7e4dc58a7bba1bdfc0c12f35ab26352039f",
 +    "crates/horizon-mod-api-gen/src/wire/host.rs": "3e4777093219133acd6a09fc5bcc53e305d0f0e242849ae862296b1b8bdb1d08",
 +    "abi/nclr-call-adapters.json": "30c293fb450132417cd35946ce98937b3b9ee9a18603da3611458741df71096e",
 +    "crates/horizon-mod-wasm/src/calls.rs": "9cd315c892569e0cd09680169c0b218a558dd53ea77a7fa0795e4b3f641d090a",
@@ -4006,14 +4006,14 @@ index 0000000000000000000000000000000000000000..dccfe83971c6c6be5a73814ab25b7c2d
 +    "crates/horizon-mod-vocab/src/host/items.rs": "6ca994b498357fb5463b5777d4d854a7a3bcac29292818b64080c93f032fc626",
 +    "crates/horizon-mod-vocab/src/host/keys.rs": "e64e6d07b21c88a76fce9c634a630f959a9d24e29b2bde19952eac95d2b95b51",
 +    "crates/horizon-mod-vocab/src/host/level_features.rs": "6030913bb1998725c84213778a5ae06b870e6b7cc51217c7966a77de07393ca4",
-+    "crates/horizon-mod-vocab/src/host/levels.rs": "265b66792adb86b7c2ed5dabe21619b8129e1799ebd690941079860007b41b59",
++    "crates/horizon-mod-vocab/src/host/levels.rs": "77348a8ac7a0c0f120fa6b95703c7f357a77b886bc7c23207d981181c7a0e766",
 +    "crates/horizon-mod-vocab/src/host/living.rs": "1176153dba4f9bea7923a470ede65979669f0e5c4d3d7d7806efd4786d88c1db",
 +    "crates/horizon-mod-vocab/src/host/math.rs": "08234b4cd61d1c418454d91c530d1f5e0acda00e750f6edc806048d8df2e3a5d",
 +    "crates/horizon-mod-vocab/src/host/media.rs": "64d7c6a0b07f0d6f85d3c0a353926d9d884ce18773815a034f84e10096292c64",
 +    "crates/horizon-mod-vocab/src/host/menus.rs": "9d1c59c90cd9d3bb42e633d77367b6419c7408fcc207392d78169df5cdba0fa0",
 +    "crates/horizon-mod-vocab/src/host/merchants.rs": "d63769bf0ba36f8e3f8b575b4bc99d219f019eaacb4f6fd88cd9f7116315aa82",
 +    "crates/horizon-mod-vocab/src/host/minecarts.rs": "aa83e8c727d3dfb96120ea5919f334f2a64c4327dbb883e4246d31ca8728e24b",
-+    "crates/horizon-mod-vocab/src/host/mobs.rs": "0b7b22e1a32ac7d1423aa0ea5bfbadbfa37449156659001121ebadaddb3109a4",
++    "crates/horizon-mod-vocab/src/host/mobs.rs": "ad784231885783527f9a463a3ecedc2057047a0d970121fa5a41cd906ba690b8",
 +    "crates/horizon-mod-vocab/src/host/mod_enchantments.rs": "dd243a8226bd082acf645b27923040c3ae90925c2f84829214c1bcbff07b9215",
 +    "crates/horizon-mod-vocab/src/host/mod_slots.rs": "5238726913c4c42ba934c3f9145e258e435c21a3deed5d20837d533be884b34d",
 +    "crates/horizon-mod-vocab/src/host/mod_state.rs": "ca127c02aaef103b07ce242971a92cb9d7472b5d86c5582e06fd5d311982d8eb",
@@ -4282,7 +4282,7 @@ index 0000000000000000000000000000000000000000..dccfe83971c6c6be5a73814ab25b7c2d
 +    "crates/horizon-mod-vocab/src/exports/trade_cycling.rs": "3eeead9a20c7753529c2e5d0b6d300537976ac912c9573568c6a951e780eb8f7",
 +    "crates/horizon-mod-vocab/src/trade_cycling.rs": "3a4ebabbe2b5abd79d2f920d86356f79cdafac5f11065a6bdbe289d842693657"
 +  },
-+  "generated_host_sha256": "5f3e5ee8bb2337f41c35ace8f8e3ca66452681a9693d3735ff3757982b6c7cfb",
++  "generated_host_sha256": "71475dbe097b067dbcc3605d4b0e3b127e136a83b646c855b870e78868336d9f",
 +  "imports": [
 +    {
 +      "id": 0,
@@ -14653,6 +14653,21 @@ index 0000000000000000000000000000000000000000..dccfe83971c6c6be5a73814ab25b7c2d
 +      "id": 2073,
 +      "owner": "BlockEntityDrawContext",
 +      "method": "draw_local_player_arm"
++    },
++    {
++      "id": 2074,
++      "owner": "BackendMut",
++      "method": "level_set_infested"
++    },
++    {
++      "id": 2075,
++      "owner": "Backend",
++      "method": "mob_bat_target"
++    },
++    {
++      "id": 2076,
++      "owner": "BackendMut",
++      "method": "mob_set_bat_target"
 +    }
 +  ],
 +  "exports": [
@@ -39329,7 +39344,7 @@ index cbe2e1d396a042f40f69ece50725ae8d937c6232..c9fb1636bb1fefe87e328531c4d278c2
          .collect()
  }
 diff --git a/crates/horizon-client/src/game/modding/native_entity_refs.rs b/crates/horizon-client/src/game/modding/native_entity_refs.rs
-index ba9170a9eac762606420da0c07ada19b8a356b32..52b3919906563d6a8caa6024db8bf0188e2a5025 100644
+index ba9170a9eac762606420da0c07ada19b8a356b32..ac1fcef665e19f921cb1da4cddb15e28bf231933 100644
 --- a/crates/horizon-client/src/game/modding/native_entity_refs.rs
 +++ b/crates/horizon-client/src/game/modding/native_entity_refs.rs
 @@ -452,7 +452,7 @@ impl Game<'_> {
@@ -39341,7 +39356,55 @@ index ba9170a9eac762606420da0c07ada19b8a356b32..52b3919906563d6a8caa6024db8bf018
          let remote = self.remote.as_ref().filter(|r| r.logged_in)?;
          if level.dimension() != self.native_level_key() {
              return None;
-@@ -1281,6 +1281,20 @@ impl Game<'_> {
+@@ -611,6 +611,47 @@ impl Game<'_> {
+         }
+         Ok(self.native_set_block(level.dimension_id(), pos, state, flags.bits()))
+     }
++    /// Convert a vanilla host block to its infested counterpart (or back), preserving its
++    /// properties, using the same name mapping as the vanilla `MobEvent::Infest` handler.
++    /// Only vanilla's host whitelist is accepted; everything else is an unchanged Ok(false).
++    pub(super) fn level_set_infested(
++        &mut self,
++        level: LevelRef,
++        pos: [i32; 3],
++        infested: bool,
++    ) -> Result<bool, mod_api::LevelWriteError> {
++        if !self.native_level_write_position(level, pos)? {
++            return Ok(false);
++        }
++        let old = self.native_level_world_result(level)?.block(pos[0], pos[1], pos[2]);
++        let Some(mut state) = self.pack.assets.registry.state(old).cloned() else {
++            return Ok(false);
++        };
++        if infested {
++            if !crate::mobs::hostile::is_infested_host(&state.name) {
++                return Ok(false);
++            }
++            state.name = state.name.replacen("minecraft:", "minecraft:infested_", 1);
++        } else {
++            let Some(host) = state.name.strip_prefix("minecraft:infested_") else {
++                return Ok(false);
++            };
++            let host_name = format!("minecraft:{host}");
++            if !crate::mobs::hostile::is_infested_host(&host_name) {
++                return Ok(false);
++            }
++            state.name = host_name;
++        }
++        let Ok(id) = self.pack.assets.registry.resolve(&state) else {
++            return Ok(false);
++        };
++        self.level_set_block(
++            level,
++            pos,
++            id,
++            mod_api::BlockUpdateFlags::NEIGHBORS | mod_api::BlockUpdateFlags::CLIENTS,
++        )
++    }
+     /// Run `Block.setPlacedBy` for the block already standing at `pos`, with no placer and an
+     /// optional read-only `stack`: vanilla's `setPlacedBy` work, then `BlockPart::set_placed_by`.
+     /// Does not notify `ItemPart::on_block_placed_by`.
+@@ -1281,6 +1322,20 @@ impl Game<'_> {
          self.entity_position(entity)
              .map(|p| p.map(|v| v.floor() as i32))
      }
@@ -39362,6 +39425,111 @@ index ba9170a9eac762606420da0c07ada19b8a356b32..52b3919906563d6a8caa6024db8bf018
      /// The entity's yaw and pitch in degrees (`Entity.getYRot`, `getXRot`); 0
      /// for the kinds that don't turn. API 373.
      pub(super) fn entity_rotation(&self, entity: EntityRef) -> Option<[f32; 2]> {
+@@ -6406,6 +6461,99 @@ pub(super) mod tests {
+             assert_eq!(overworld.entity_by_uuid(game, uuid), None);
+         });
+     }
++    #[test]
++    #[ignore = "daily"]
++    fn bat_target_reads_writes_and_refuses_other_species() {
++        with_game(|game| {
++            let bat_kind = game.res.mob_types().get("minecraft:bat").unwrap().clone();
++            let zombie_kind = game.res.mob_types().get("minecraft:zombie").unwrap().clone();
++            game.mobs.push(horizon_client::mobs::Mob::new(12, bat_kind, horizon_core::geometry::Vec3::new(0.5, 64.0, 0.5), 0.0));
++            game.mobs.push(horizon_client::mobs::Mob::new(13, zombie_kind, horizon_core::geometry::Vec3::new(2.5, 64.0, 0.5), 0.0));
++            let bat = game.mob(game.entity(12).unwrap()).unwrap();
++            let zombie = game.mob(game.entity(13).unwrap()).unwrap();
++            assert_eq!(bat.bat_target(game), None);
++            assert!(bat.set_bat_target(game, Some([3, 70, -4])));
++            assert_eq!(bat.bat_target(game), Some([3, 70, -4]));
++            assert!(!bat.set_bat_target(game, Some([2_000_000_001, 0, 0])));
++            assert!(!bat.set_bat_target(game, Some([0, -2_000_000_001, 0])));
++            assert_eq!(bat.bat_target(game), Some([3, 70, -4]));
++            assert!(bat.set_bat_target(game, None));
++            assert_eq!(bat.bat_target(game), None);
++            assert!(!zombie.set_bat_target(game, Some([1, 2, 3])));
++            assert_eq!(zombie.bat_target(game), None);
++            let stale = mod_api::MobRef::new(mod_api::EntityRef::new(
++                mod_api::WorldEpoch::new(bat.entity().epoch().get() + 1),
++                12,
++            ));
++            assert_eq!(stale.bat_target(game), None);
++            assert!(!stale.set_bat_target(game, Some([1, 2, 3])));
++        });
++    }
++
++    #[test]
++    #[ignore = "daily"]
++    fn level_set_infested_converts_whitelisted_hosts_and_rejects_others() {
++        use super::super::{Audio, Game, Options, Progress, Settings, load_resources};
++        use horizon_client::chunk::Chunk;
++        use mod_api::{Authority, BlockUpdateFlags};
++        use std::sync::Arc;
++        let root = std::path::PathBuf::from(std::env::var_os("HORIZON_TEST_RESOURCES").unwrap());
++        let settings = Settings::default();
++        let loaded = load_resources(
++            horizon_assets::resource_source::ResourceRoot::directory(root.clone()),
++            Vec::new(),
++            None,
++            &root,
++            &settings,
++            std::time::Instant::now(),
++            false,
++            super::super::execution_role::ExecutionRole::IntegratedServer,
++            &Progress::new(),
++            &mut |_, _| unreachable!(),
++        ).unwrap();
++        let mut options = Options::parse(std::iter::empty()).unwrap().unwrap();
++        options.resources = root.clone();
++        options.execution_role = super::super::execution_role::ExecutionRole::IntegratedServer;
++        options.dedicated = Some(Vec::new());
++        let mut game = Game::new(
++            &loaded.resources,
++            loaded.pack,
++            loaded.gui.unwrap(),
++            options,
++            settings,
++            Audio::silent(&horizon_assets::resource_source::ResourceSource::directory(root.to_path_buf())),
++            None,
++        ).unwrap();
++        game.world.chunks.insert((0, 0), Arc::new(Chunk::empty(0, 0)));
++        game.native_lifecycle.begin_open(Authority::IntegratedServer);
++        let level = game.level("minecraft:overworld").unwrap();
++        let stone = game.pack.assets.registry.default_state("minecraft:stone").unwrap();
++        let dirt = game.pack.assets.registry.default_state("minecraft:dirt").unwrap();
++        let air = game.pack.assets.registry.default_state("minecraft:air").unwrap();
++        let infested_stone = game.pack.assets.registry.default_state("minecraft:infested_stone").unwrap();
++        let name = |game: &Game<'_>, pos: [i32; 3]| {
++            let id = game.world.block(pos[0], pos[1], pos[2]);
++            game.pack.assets.registry.state(id).unwrap().name.clone()
++        };
++        assert_eq!(game.level_set_block(level, [3, 64, 1], stone, BlockUpdateFlags::NONE), Ok(true));
++        assert_eq!(name(&game, [3, 64, 1]), "minecraft:stone");
++        assert_eq!(game.level_set_infested(level, [3, 64, 1], true), Ok(true));
++        assert_eq!(name(&game, [3, 64, 1]), "minecraft:infested_stone");
++        assert_eq!(game.level_set_infested(level, [3, 64, 1], true), Ok(false));
++        assert_eq!(game.level_set_infested(level, [3, 64, 1], false), Ok(true));
++        assert_eq!(name(&game, [3, 64, 1]), "minecraft:stone");
++        assert_eq!(game.level_set_infested(level, [3, 64, 1], false), Ok(false));
++        assert_eq!(game.level_set_block(level, [4, 64, 1], dirt, BlockUpdateFlags::NONE), Ok(true));
++        assert_eq!(game.level_set_infested(level, [4, 64, 1], true), Ok(false));
++        assert_eq!(name(&game, [4, 64, 1]), "minecraft:dirt");
++        assert_eq!(game.level_set_block(level, [5, 64, 1], air, BlockUpdateFlags::NONE), Ok(false));
++        assert_eq!(game.level_set_infested(level, [5, 64, 1], true), Ok(false));
++        assert_eq!(name(&game, [5, 64, 1]), "minecraft:air");
++        assert_eq!(game.level_set_infested(level, [3, 10000, 1], true), Ok(false));
++        assert_eq!(game.level_set_block(level, [6, 64, 1], infested_stone, BlockUpdateFlags::NONE), Ok(true));
++        assert_eq!(game.level_set_infested(level, [6, 64, 1], false), Ok(true));
++        assert_eq!(name(&game, [6, 64, 1]), "minecraft:stone");
++    }
+ }
+ 
+ #[cfg(test)]
+@@ -6457,3 +6605,4 @@ pub(in crate::game) fn face_sturdy_in(
+         _ => unreachable!("mod_api::SupportType: unhandled variant"),
+     })
+ }
++
 diff --git a/crates/horizon-client/src/game/modding/native_equipment_render_tests.rs b/crates/horizon-client/src/game/modding/native_equipment_render_tests.rs
 index 0e8e5f59b2af9090a4a30edcd88617461f4121c0..4bbbf696c763bb609c174332d69d32726c1a7aaf 100644
 --- a/crates/horizon-client/src/game/modding/native_equipment_render_tests.rs
@@ -41047,6 +41215,50 @@ index 03aaf2c190d4d86fe78bd7a88f3b0b0db59a0646..d052f49d059fbc08d9d9bd31a5cc7a81
              if canceled
                  && hooks.player_post
                  && let Some(who) = &who
+diff --git a/crates/horizon-client/src/game/modding/native_mob_wanted_position.rs b/crates/horizon-client/src/game/modding/native_mob_wanted_position.rs
+index 8058563a48ad07a957061f1b272e99f5635dcbda..2727ab71f00f879bbd4962f945f453d487c42606 100644
+--- a/crates/horizon-client/src/game/modding/native_mob_wanted_position.rs
++++ b/crates/horizon-client/src/game/modding/native_mob_wanted_position.rs
+@@ -52,4 +52,39 @@ impl Game<'_> {
+                 .speed_modifier,
+         )
+     }
++
++    /// A Bat's vanilla `targetPosition` (`extra.positions[0]`), read directly from the
++    /// field `Bat.customServerAiStep` uses. None for every other species.
++    pub(super) fn mob_bat_target(&self, mob: MobRef) -> Option<[i32; 3]> {
++        let Target::Mob(id) = self.native_entity_target(mob.entity())? else {
++            return None;
++        };
++        let m = self.mobs.iter().find(|m| m.id == id && !m.removed)?;
++        if m.species() != horizon_client::mobs::Species::Bat {
++            return None;
++        }
++        m.extra.positions.first().copied()
++    }
++
++    /// Write a Bat's vanilla `targetPosition` field (Some) or clear it (None). Only the Bat
++    /// species is accepted; out-of-range block coordinates are refused before borrowing.
++    pub(super) fn mob_set_bat_target(&mut self, mob: MobRef, at: Option<[i32; 3]>) -> bool {
++        if at.is_some_and(|at| at.iter().any(|&v| v < -2_000_000_000 || v > 2_000_000_000)) {
++            return false;
++        }
++        let Some(Target::Mob(id)) = self.native_entity_target(mob.entity()) else {
++            return false;
++        };
++        let Some(m) = self.mobs.iter_mut().find(|m| m.id == id && !m.removed) else {
++            return false;
++        };
++        if m.species() != horizon_client::mobs::Species::Bat {
++            return false;
++        }
++        m.extra.positions.clear();
++        if let Some(at) = at {
++            m.extra.positions.push(at);
++        }
++        true
++    }
+ }
 diff --git a/crates/horizon-client/src/game/modding/native_panel.rs b/crates/horizon-client/src/game/modding/native_panel.rs
 index f4f3cba5f65c4d4e28daec1833e2f5c940d280ae..0169d08bfd957af04a464031740de06c3faaebd4 100644
 --- a/crates/horizon-client/src/game/modding/native_panel.rs
@@ -51433,10 +51645,10 @@ index 9e346b5b19d9152b0a09ad566d993f4a12cf7d20..8ff501a55538dfa5049764a364ff3211
  pub use wire::generate_coverage as generate_wire_coverage;
  
 diff --git a/crates/horizon-mod-api-gen/src/wire/calls.rs b/crates/horizon-mod-api-gen/src/wire/calls.rs
-index d2f0ba5ec84a3e3f25a07259eb24ac17ca0ed3f1..ec5fb5bad1a1936822c58d631b3d209090bd61ee 100644
+index d2f0ba5ec84a3e3f25a07259eb24ac17ca0ed3f1..7b045d8dfcca6469faff1a368b53b63644098d98 100644
 --- a/crates/horizon-mod-api-gen/src/wire/calls.rs
 +++ b/crates/horizon-mod-api-gen/src/wire/calls.rs
-@@ -135,6 +135,1524 @@ pub(super) fn held_methods(methods: &[Method]) -> Vec<&Method> {
+@@ -135,6 +135,1527 @@ pub(super) fn held_methods(methods: &[Method]) -> Vec<&Method> {
      methods.iter().filter(|m| super::held(m.owner)).collect()
  }
  
@@ -52930,6 +53142,9 @@ index d2f0ba5ec84a3e3f25a07259eb24ac17ca0ed3f1..ec5fb5bad1a1936822c58d631b3d2090
 +    ("TradeCycling", "can_cycle_trades"),
 +    ("TradeCycling", "cycle_trades"),
 +    ("BlockEntityDrawContext", "draw_local_player_arm"),
++    ("BackendMut", "level_set_infested"),
++    ("Backend", "mob_bat_target"),
++    ("BackendMut", "mob_set_bat_target"),
 +];
 +
 +// Upstream appends new host calls into the method list; NCLR's numeric wire contract
@@ -52961,7 +53176,7 @@ index d2f0ba5ec84a3e3f25a07259eb24ac17ca0ed3f1..ec5fb5bad1a1936822c58d631b3d2090
  pub(super) fn has_frame(ty: &Ty) -> bool {
      match ty {
          Ty::Dyn(..) => true,
-@@ -221,7 +1739,7 @@ pub(super) fn guest(
+@@ -221,7 +1742,7 @@ pub(super) fn guest(
      let mut out = String::from(
          "// @generated by horizon-mod-api-gen; do not edit.\n// no wire: guest transport service, not a boundary value.\npub struct Guest;\n// no wire: bounded selector for a borrowed file capability.\nstruct FileGuest(u8);\n",
      );
@@ -52970,7 +53185,7 @@ index d2f0ba5ec84a3e3f25a07259eb24ac17ca0ed3f1..ec5fb5bad1a1936822c58d631b3d2090
      // Every imported trait, a method or not (one with none still holds up its subtraits), and
      // each area trait that is a part of one.
      let mut owners: Vec<&str> = super::imports().to_vec();
-@@ -239,10 +1757,11 @@ pub(super) fn guest(
+@@ -239,10 +1760,11 @@ pub(super) fn guest(
              "ClientHost" => "fn client_backend_mut(&mut self) -> Option<crate::ClientBackendMutRef<'_>> { Some(crate::ClientBackendMutRef::of(self)) }\n",
              _ => "",
          });
@@ -52985,7 +53200,7 @@ index d2f0ba5ec84a3e3f25a07259eb24ac17ca0ed3f1..ec5fb5bad1a1936822c58d631b3d2090
          {
              let prefix = if owner == "ConfigFiles" {
                  "w.put(&self.0);"
-@@ -290,16 +1809,14 @@ pub(super) fn guest(
+@@ -290,16 +1812,14 @@ pub(super) fn guest(
              trait_path(owner)
          )
          .unwrap();
@@ -56902,7 +57117,7 @@ index 5d20b13602dcb98925c1b99656b154bf6f093154..fa52a01654a28a3f73b7b05d202e83f4
 +    fn http_cancel(&mut self, id: HttpRequestId) -> bool;
 +}
 diff --git a/crates/horizon-mod-vocab/src/host/levels.rs b/crates/horizon-mod-vocab/src/host/levels.rs
-index 08dd0eaf486aac30aee57af7f106197d34a483dc..634ffe8c61191f9c79d1f0d7d794007491d6531e 100644
+index 08dd0eaf486aac30aee57af7f106197d34a483dc..5d1e0bc67f11c17eebcdc855533ebf41474a1161 100644
 --- a/crates/horizon-mod-vocab/src/host/levels.rs
 +++ b/crates/horizon-mod-vocab/src/host/levels.rs
 @@ -112,6 +112,17 @@ pub trait LevelsBackend {
@@ -56923,6 +57138,31 @@ index 08dd0eaf486aac30aee57af7f106197d34a483dc..634ffe8c61191f9c79d1f0d7d7940074
      /// Side: both.
      /// `Level.getSkyDarken`: the sky-light reduction from dimension, time and weather.
      /// Reads any loaded server level, including parked levels, or the current client level.
+@@ -1296,6 +1307,24 @@ pub trait LevelsBackendMut {
+         flags: BlockUpdateFlags,
+     ) -> Result<bool, LevelWriteError>;
+     /// Side: server.
++    /// Convert a vanilla silverfish host block at `pos` to its `minecraft:infested_*`
++    /// counterpart when `infested` is true, or restore an infested block to its host when
++    /// false, preserving the block state's properties (for example deepslate's `axis`).
++    /// Vanilla's host table is the whitelist: stone, cobblestone, the stone-brick family
++    /// (including mossy, cracked and chiseled) and deepslate; a block outside it (dirt,
++    /// air, already-infested when true, ...) returns `Ok(false)` and is not changed. Uses
++    /// the same block-name mapping and UPDATE_ALL-style neighbour/client notifications as
++    /// the silverfish AI's Infest event. `Err(Stale)`/`Err(Unavailable)` for a stale level
++    /// handle or a client; `Ok(false)` for an unloaded/out-of-height/locked position or a
++    /// refused state resolution. `Ok(true)` means the block was written.
++    #[access(WorldOnly)]
++    fn level_set_infested(
++        &mut self,
++        level: LevelRef,
++        pos: [i32; 3],
++        infested: bool,
++    ) -> Result<bool, LevelWriteError>;
++    /// Side: server.
+     /// Run `Block.setPlacedBy` for the block standing at `pos`, with no placer and an optional
+     /// read-only `stack`: runs vanilla's `setPlacedBy` work (such as companion blocks, scheduled
+     /// ticks, command-block defaults, the dried ghast place sound, or jukebox record state) and
 diff --git a/crates/horizon-mod-vocab/src/host/media.rs b/crates/horizon-mod-vocab/src/host/media.rs
 new file mode 100644
 index 0000000000000000000000000000000000000000..2ba84ea2f9758c2e8090f93ccb89d029e49a4b21
@@ -57030,6 +57270,42 @@ index 1def82ef80763cd1a1595557e5f314bb445fb44c..082da850923ca5717d2c81411b18f44f
 +    /// experience, so the client has none to read.
      #[access(WorldOnly)]
      fn merchant_xp(&self, merchant: MerchantRef) -> Option<i32>;
+ }
+diff --git a/crates/horizon-mod-vocab/src/host/mobs.rs b/crates/horizon-mod-vocab/src/host/mobs.rs
+index b93029053c7b03de8b2e2472969546c048bda5a9..93144dc1663db54d3617575775e3ad52d281b769 100644
+--- a/crates/horizon-mod-vocab/src/host/mobs.rs
++++ b/crates/horizon-mod-vocab/src/host/mobs.rs
+@@ -256,6 +256,15 @@ pub trait MobsBackend {
+         &self,
+         mob: UnspawnedMobRef,
+     ) -> Result<Option<Text>, UnspawnedMobError>;
++    /// Side: server.
++    /// The `targetPosition` of a Bat's `customServerAiStep` (`Bat` only; `extra.positions[0]`),
++    /// in block coordinates, or None when it has no target, for another species, a stale or
++    /// unavailable mob, or a client. Setting it with `mob_set_bat_target` makes the bat's
++    /// own vanilla AI steer toward it until it reaches it, the block is no longer air, or a
++    /// random retarget replaces it. This reads the field vanilla's bat AI uses; it does not
++    /// enable navigation or add goals.
++    #[access(WorldOnly)]
++    fn mob_bat_target(&self, mob: MobRef) -> Option<[i32; 3]>;
+ }
+ /// The handles' writes of the `mobs` area, implemented by the game and reached through [`BackendMut`].
+ // hidden: a handle's backend, reached through `Backend`; mods call the handle, never this trait
+@@ -594,4 +603,15 @@ pub trait MobsBackendMut {
+     /// unavailable mob, the dragon, or on a client.
+     #[access(WorldOnly)]
+     fn mob_set_brain_target(&mut self, mob: MobRef, target: Option<LivingRef>) -> bool;
++    /// Side: server.
++    /// Set a Bat's `targetPosition` (`extra.positions[0]`, the field vanilla's
++    /// `Bat.customServerAiStep` steers toward): `Some` replaces the target with `at` (block
++    /// coordinates), `None` clears it. The species must be `minecraft:bat`; false for a
++    /// non-bat, stale/unavailable mob, the dragon or a client. Coordinates whose absolute
++    /// value exceeds 2,000,000,000 are refused without changing the target. Resting bats
++    /// keep the field but ignore it until they wake; this only writes the vanilla target
++    /// and does not enable PathNavigation or goals. True when the field was written/cleared
++    /// (including clearing an already empty target).
++    #[access(WorldOnly)]
++    fn mob_set_bat_target(&mut self, mob: MobRef, at: Option<[i32; 3]>) -> bool;
  }
 diff --git a/crates/horizon-mod-vocab/src/host/players.rs b/crates/horizon-mod-vocab/src/host/players.rs
 index 886512e13f809be807ec56bf6fb91d7add5461b7..b52a5bc033b9e82633125168f7c263f98230ca50 100644

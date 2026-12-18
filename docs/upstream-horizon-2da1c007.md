@@ -262,3 +262,26 @@ player_arm_pose(left, equip_displacement(heights[idx], scales[idx]), attacks[idx
 验证：4 个 Windows Game-level runtime 测试 + 1 个请求槽单测（见
 `docs/local-player-arm.md`）。无 ABI 破坏；iOS/WASM 实机与旧引擎对新 import 的
 链接拒绝行为不在本机验证范围（文档已说明需要 legacy build）。
+
+## Issue #56 首批：寄生方块写入与 Bat 目标 API
+
+为 MITE 风格生物机制追加的两个 host API 已进入本分支（详见
+`docs/mod-api-infest-and-bat-target.md`）：
+
+- `BackendMut::level_set_infested(level, pos, infested) -> Result<bool, LevelWriteError>`：
+  按原版 infest 白名单与 `minecraft:` ↔ `minecraft:infested_` 映射写入/还原本方块的
+  可寄生形态，保留 properties 并走 `NEIGHBORS | CLIENTS` 标准写入；非白名单/越界/重复/
+  锁定返回 `Ok(false)`，句柄过期或 level 不可用返回 typed Err。
+- `Backend::mob_bat_target(mob) -> Option<[i32;3]>` 与
+  `BackendMut::mob_set_bat_target(mob, Option<[i32;3]>) -> bool`：仅 `Species::Bat`，
+  读写 `extra.positions[0]`，越界（绝对值 > 2,000,000,000）拒绝；不修改导航/Goal。
+- imports 按顺序追加为 **2074 `level_set_infested`、2075 `mob_bat_target`、
+  2076 `mob_set_bat_target`**；连同 issue #60 的 2073，当前 contract 为 **2077 imports**。
+  既有 0..2072（含冻结 0..1471、TradeCycling 2071/2072）不变，`legacy_abi1.json` 未改。
+- 验证：`cargo check -p horizon-mod-api`、`cargo check -p horizon-client --lib`、
+  `cargo check -p horizon-client --tests` 通过；新增的 infested 与 Bat 定向测试各
+  1 passed；合并 #60 后 `horizon-mod-wasm --lib` 155 passed / 0 failed / 7 ignored；
+  ABI gate 23 additive / 0 undeclared breaking / OK；FROZEN_IMPORTS、media ABI、
+  patch reverse-check 通过。
+- 未在本切片：完整 wasm 自定义 Goal 协议、mob 发射前 hook、原版女巫选药替换等大项；
+  现有可用通用组合与仍缺项见 issue #56 回复草稿/维护者说明。

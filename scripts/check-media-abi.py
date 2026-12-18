@@ -39,6 +39,10 @@ def check(engine):
         (2072, "TradeCycling", "cycle_trades"),
         # issue #60: the first-person arm host call appended after trade cycling.
         (2073, "BlockEntityDrawContext", "draw_local_player_arm"),
+        # issue #56: infest conversion and Bat target accessors, appended after #60.
+        (2074, "BackendMut", "level_set_infested"),
+        (2075, "Backend", "mob_bat_target"),
+        (2076, "BackendMut", "mob_set_bat_target"),
     ):
         if len(contract["imports"]) > i:
             checks.append((f"appended call {i}", contract["imports"][i], dict(id=i, owner=owner, method=method)))
