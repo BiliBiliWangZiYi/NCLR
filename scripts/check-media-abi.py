@@ -48,10 +48,9 @@ def check(engine):
     ):
         if len(contract["imports"]) > i:
             checks.append((f"appended call {i}", contract["imports"][i], dict(id=i, owner=owner, method=method)))
-    # The 87f37a build ships the rebuilt member. The frozen 69ab572 legacy std is
-    # also a named app-bundle member now (ios/wasm-std), but only the current
-    # member's hash is pinned here; the legacy candidate is accepted by the loader
-    # only for the exact frozen sha256 and only for the legacy layout.
+    # The 87f37a build ships the rebuilt member. Historical std members in
+    # ios/wasm-std are pinned by scripts/check-ios-features.py; the loader accepts
+    # each only by its exact sha256 and only for the old numeric layouts.
     std = Path(__file__).resolve().parents[1] / "ios/wasm-std"
     for name, expected in (
         ("horizon-wasm-std-1.99.1.wasm", "c1d04e08fb402134fb849ae6cb5d5af518c1e5612d715a75b3757c2a5bd3ec5f"),

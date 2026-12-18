@@ -17,6 +17,8 @@ jobs:
     timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
+      - name: Validate iOS engine features and historical std inventory
+        run: python3 scripts/check-ios-features.py
       - name: Verify Xcode 27
         run: |
           set -euxo pipefail
@@ -102,10 +104,10 @@ jobs:
             cat "$RUNNER_TEMP/nclr-compat-before.log"
             exit 1
           fi
-          # With legacy ids disabled, the legacy std candidate is now refused by the
-          # frozen-legacy-profile check (the old Decode(Tag(...)) wire decode is
+          # With legacy ids disabled, the historical std candidate is now refused by
+          # the old-numeric-profile check (the old Decode(Tag(...)) wire decode is
           # intentionally no longer reached). Print the full log if the reason differs.
-          if ! grep -F 'the pre-87f37a std only serves the frozen 69ab572 legacy profile' "$RUNNER_TEMP/nclr-compat-before.log"; then
+          if ! grep -F 'this historical pre-87f37a std only serves the old numeric-ID profiles' "$RUNNER_TEMP/nclr-compat-before.log"; then
             echo 'The negative probe did not fail with the expected legacy-profile refusal:'
             cat "$RUNNER_TEMP/nclr-compat-before.log"
             exit 1

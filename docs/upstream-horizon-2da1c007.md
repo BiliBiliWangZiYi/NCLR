@@ -358,3 +358,19 @@ host-boundary 生成器的过度替换（`WasmMobGoalEvent`/`WasmGoalAnswer` 不
 已知限制（第一版）：仅服务端；无 wasm EntityPart/BehaviorRegistrar；每实例状态不持久化、
 无显式 Drop；`delta_movement()` 只反映当前回调此前排队的 set/add；random stream 与
 target goal 完整语义未实现；真实 client Game-level mob AI 行为测试仍待资源环境验证。
+
+## 旧 NCLR 69ab572 numeric-ID 模组兼容（2026-12-18）
+
+87f37a 的按名调用与 CALLS 协议、以及重建后的新 core hash std，使旧 NCLR 69ab572 SDK
+编译的社区模组几乎全部被拒（Twilight Forest、AppleSkin、JEI、Chain 等）。现已新增
+`legacy_nclr.json`（layout `1390890841654478048`，从旧 NCLR 生成代码导出的 numeric
+import/export 映射）与历史 macOS std `3e961c6b…`，并允许两份精确历史 std
+（`123d39c4…`、`3e961c6b…`）服务旧 numeric layout；当前 layout 与新 std 的严格检查
+不变。四个真实 registry 包均通过链接/API/初始化；本机
+`horizon-mod-wasm --lib` 156 passed / 0 failed / 7 ignored，`check-mod-compat.py`
+3/3。详见 `docs/nclr-runtime-regression-plan.md` 的 E 节。
+
+与此同时，iOS 构建在 `port/horizon-ios/Cargo.toml` 恢复启用 `horizon-extras`，
+恢复标题页 `RUST EDITION` 与 Horizon Settings/Mods 页入口。新增
+`scripts/check-ios-features.py` 和 CI 前置步骤，防止以后构建再次漏掉该 feature 或
+历史 std 候选；CI 负向 probe 的期望文案也已随错误信息更新。
