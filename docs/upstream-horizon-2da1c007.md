@@ -219,3 +219,25 @@ NCLR-work `main` 的独有提交 `4c8c223` 已 merge 进本分支（保留 main 
 - `scripts/check-media-abi.py` 的 trade cycling 检查改为 2071/2072；
   `scripts/apply-nclrf.py` 已在本分支废弃（early exit），不在其中恢复旧 0074 应用。
   `docs/trade-cycling.md` 的 ABI 段落与补丁路径已同步到本树。
+
+## Issue #57 核验：非玩家 mob 的 worn armor 已渲染
+
+GitHub issue #57（“Non-player mobs do not render worn armor layers”）的代码指针是
+`creatures/mod.rs` 中 `let armor = if is_player { self.worn_armor_layers(mob) } else { Vec::new() };`。
+在 2da1c007 分支（含 0204d28）上，该 `armor` 只是 **玩家 avatar 的 `extra` 列表**
+（`render_with_hidden` 的参数）；同一渲染块已经计算 `let worn = self.mob_armor_layers(mob);`
+并把 `worn` 传给 `render_skinned_with_packs`、`render_seen_invisible`、
+`render_layers_with_hidden`、`render_with_hidden`。非玩家经以下通用路径绘制：
+
+- `Game::mob_armor_layers -> worn_equipment_layers` 按 `extra.equipment`/gear、物品的
+  `equippable` 资源和 `humanoid`/`humanoid_leggings`/`humanoid_baby` 层类型解析盔甲层；
+- `mobs::render::layers_into -> humanoid_armor` 把 `worn` 的层加入所有非 avatar、非
+  equine 的类人 mob 的模型层（baby、trim、染色、`render_worn_equipment` 的
+  hide/tint/glint 均沿用既有路径）；CPU 与 GPU/skinned 路径都经 `layers_into`。
+
+因此本分支不再复现该 issue；旧 `armor` 的空 Vec 非 bug（代码处已加注释）。
+既有回归测试 `game::armor_stands::worn_equipment_tests`（5 个）已覆盖 adult/baby
+husk、trim、spawned gear；本轮又新增 `crates/horizon-client/src/game/modding/native_equipment_render_tests.rs`
+中的 `a_non_player_humanoid_draws_each_worn_armor_piece`：通过真实 `Game::mob_geometry`
+给 zombie 逐件穿四件钻石盔甲并检查顶点数增加、脱掉后回到裸体。该测试 Windows 本地
+在 `HORIZON_TEST_RESOURCES` 下运行通过（79.38 s）。**无行为代码改动、无 ABI/contract 变化**。

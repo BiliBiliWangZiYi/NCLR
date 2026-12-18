@@ -38129,7 +38129,7 @@ index 91008f2a8092c3dfd8563f1bdf78cf6a8f8c0630..da1e7b1abfbf93cdc5968f3a24fa2885
              "minecraft:spyglass" if spyglass => self.stop_spyglass(),
              id if release
 diff --git a/crates/horizon-client/src/game/mobs/creatures/mod.rs b/crates/horizon-client/src/game/mobs/creatures/mod.rs
-index 89b738f99c0587ff3495dabafaa6dd4390f4f494..cc1623088444511c598f9cc2e033f90879ffbdb1 100644
+index 89b738f99c0587ff3495dabafaa6dd4390f4f494..e0bc964760e14f2ba0461b51f86a6d961299c079 100644
 --- a/crates/horizon-client/src/game/mobs/creatures/mod.rs
 +++ b/crates/horizon-client/src/game/mobs/creatures/mod.rs
 @@ -741,6 +741,8 @@ impl Game<'_> {
@@ -38193,7 +38193,18 @@ index 89b738f99c0587ff3495dabafaa6dd4390f4f494..cc1623088444511c598f9cc2e033f908
      }
  
      fn mob_geometry_inner<const PRECHECK: bool>(
-@@ -11554,6 +11581,8 @@ mod damage_type_tests {
+@@ -9508,7 +9535,9 @@ impl Game<'_> {
+             if worn_first {
+                 self.mob_block_geometry(mob, camera, alpha, packed, None, out);
+             }
+-            // Other players on a server: PlayerRenderer's HumanoidArmorLayer.
++            // Other players on a server: PlayerRenderer's HumanoidArmorLayer from
++            // the avatar `extra` list. Non-player humanoids use `worn` below:
++            // `humanoid_armor` adds it to their model layers (issue #57).
+             let armor = if is_player {
+                 self.worn_armor_layers(mob)
+             } else {
+@@ -11554,6 +11583,8 @@ mod damage_type_tests {
              food: Default::default(),
              tempt: Default::default(),
              passenger_attachments: Vec::new(),
@@ -38202,7 +38213,7 @@ index 89b738f99c0587ff3495dabafaa6dd4390f4f494..cc1623088444511c598f9cc2e033f908
          })
      }
  
-@@ -12967,3 +12996,75 @@ pub(in crate::game) mod prep;
+@@ -12967,3 +12998,75 @@ pub(in crate::game) mod prep;
  #[cfg(test)]
  #[path = "frame_projectile_tests.rs"]
  mod frame_projectile_tests;
@@ -39020,6 +39031,57 @@ index ba9170a9eac762606420da0c07ada19b8a356b32..52b3919906563d6a8caa6024db8bf018
      /// The entity's yaw and pitch in degrees (`Entity.getYRot`, `getXRot`); 0
      /// for the kinds that don't turn. API 373.
      pub(super) fn entity_rotation(&self, entity: EntityRef) -> Option<[f32; 2]> {
+diff --git a/crates/horizon-client/src/game/modding/native_equipment_render_tests.rs b/crates/horizon-client/src/game/modding/native_equipment_render_tests.rs
+index 0e8e5f59b2af9090a4a30edcd88617461f4121c0..4bbbf696c763bb609c174332d69d32726c1a7aaf 100644
+--- a/crates/horizon-client/src/game/modding/native_equipment_render_tests.rs
++++ b/crates/horizon-client/src/game/modding/native_equipment_render_tests.rs
+@@ -167,3 +167,46 @@ fn a_mod_hides_this_windows_players_held_item() {
+         assert_eq!(held(game, true).len(), without.len());
+     });
+ }
++
++/// Issue #57: non-player humanoids must draw their worn armour through the
++/// generic `worn` equipment list (`Game::mob_armor_layers`), even though the
++/// `armor` `extra` list is only populated for other players. This runs the
++/// real `mob_geometry` renderer with zombie equipment stored like a `/summon`
++/// command or a server's equipment sync leaves it.
++#[test]
++#[ignore = "daily"]
++fn a_non_player_humanoid_draws_each_worn_armor_piece() {
++    use horizon_items::equipment::{CHEST, FEET, HEAD, LEGS};
++    let wish: Arc<Mutex<Wish>> = Arc::default();
++    with_equip(&wish, |game| {
++        let kind = game.res.mob_types().get("minecraft:zombie").unwrap().clone();
++        let at = horizon_core::geometry::Vec3::new(0.5, 64.0, 0.5);
++        game.mobs.push(Mob::new(900, kind, at, 0.0));
++        let bare = mob_frame(game);
++        assert!(!bare.is_empty(), "the zombie's body draws");
++        let mut prev = bare.len();
++        for (slot, item) in [
++            (HEAD, "minecraft:diamond_helmet"),
++            (CHEST, "minecraft:diamond_chestplate"),
++            (LEGS, "minecraft:diamond_leggings"),
++            (FEET, "minecraft:diamond_boots"),
++        ] {
++            game.mobs[0]
++                .extra
++                .equipment
++                .set(slot, Some(ItemStack::new(item, 1)));
++            let drawn = mob_frame(game);
++            assert!(
++                drawn.len() > prev,
++                "{item} adds its worn armor layer to the zombie"
++            );
++            prev = drawn.len();
++        }
++        // Removing the pieces returns to the bare-body draw: what was added is
++        // the worn armour layers, not a changed body pose.
++        for slot in [HEAD, CHEST, LEGS, FEET] {
++            game.mobs[0].extra.equipment.set(slot, None);
++        }
++        assert_eq!(mob_frame(game).len(), bare.len());
++    });
++}
 diff --git a/crates/horizon-client/src/game/modding/native_give_stack.rs b/crates/horizon-client/src/game/modding/native_give_stack.rs
 index d704ed1e56a113f7d6d57fc2d1612d3d5613a8ff..fe6ca2b610c38036ca6a5e860a2811189bc2746e 100644
 --- a/crates/horizon-client/src/game/modding/native_give_stack.rs
