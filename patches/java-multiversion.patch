@@ -1,0 +1,3153 @@
+diff --git a/crates/horizon-client/assets/horizon/lang/en_us.json b/crates/horizon-client/assets/horizon/lang/en_us.json
+index 01fafcd..b91fbe2 100644
+--- a/crates/horizon-client/assets/horizon/lang/en_us.json
++++ b/crates/horizon-client/assets/horizon/lang/en_us.json
+@@ -498,6 +498,14 @@
+   "horizon.multiplayer.incoming_too_large": "The server sent more at once than the game can hold (%s bytes)",
+   "horizon.multiplayer.peer_state_too_large": "The server sent more state than the game can hold (%s)",
+   "horizon.multiplayer.session_rate_limited": "The authentication servers are busy. Retrying in %s s...",
++  "nclr.protocol.auto": "Auto",
++  "nclr.protocol.native": "Native 26.3",
++  "nclr.protocol.off": "More versions off · 26.3",
++  "nclr.protocol.title": "Server version",
++  "nclr.protocol.reported": "Reported",
++  "nclr.protocol.join": "Join",
++  "nclr.protocol.experimental": "Cross-version play is experimental",
++  "nclr.protocol.incompatible": "Can't use this server protocol (%s). Check the server version.",
+   "horizon.multiplayer.invalid_address": "Invalid server address: %s",
+   "horizon.multiplayer.build_mismatch": "This server runs %s; your game is %s.",
+   "horizon.multiplayer.build_mismatch.build": "Horizon %s",
+diff --git a/crates/horizon-client/assets/horizon/lang/zh_cn.json b/crates/horizon-client/assets/horizon/lang/zh_cn.json
+index 879ac3e..531ffd0 100644
+--- a/crates/horizon-client/assets/horizon/lang/zh_cn.json
++++ b/crates/horizon-client/assets/horizon/lang/zh_cn.json
+@@ -489,6 +489,14 @@
+   "horizon.multiplayer.connected_friend_direct": "已直连好友的世界…",
+   "horizon.multiplayer.connected_friend_relay": "已通过中继连接好友的世界…",
+   "horizon.multiplayer.finding_friend": "正在查找好友的世界…",
++  "nclr.protocol.auto": "自动",
++  "nclr.protocol.native": "原生 26.3",
++  "nclr.protocol.off": "更多版本联机已关闭 · 26.3",
++  "nclr.protocol.title": "服务器版本",
++  "nclr.protocol.reported": "报告协议",
++  "nclr.protocol.join": "连接版本",
++  "nclr.protocol.experimental": "跨版本联机为实验性功能",
++  "nclr.protocol.incompatible": "无法使用此服务器协议（%s），请检查所选版本。",
+   "horizon.multiplayer.invalid_address": "无效的服务器地址：%s",
+   "horizon.multiplayer.invite_code": "邀请码",
+   "horizon.multiplayer.join": "加入",
+diff --git a/crates/horizon-client/src/client_lib.rs b/crates/horizon-client/src/client_lib.rs
+index d8d08ce..82c892f 100644
+--- a/crates/horizon-client/src/client_lib.rs
++++ b/crates/horizon-client/src/client_lib.rs
+@@ -143,6 +143,7 @@ pub mod mod_registry;
+ pub mod modgen;
+ pub mod motion;
+ pub mod multiplayer;
++pub mod multiversion;
+ pub mod music;
+ pub mod native_client_hooks;
+ pub mod native_stack_hooks;
+diff --git a/crates/horizon-client/src/crafting/custom_data_tests.rs b/crates/horizon-client/src/crafting/custom_data_tests.rs
+index f1bc509..6a9b3db 100644
+--- a/crates/horizon-client/src/crafting/custom_data_tests.rs
++++ b/crates/horizon-client/src/crafting/custom_data_tests.rs
+@@ -185,7 +185,12 @@ fn vanilla_recipe_corpus_preserves_ingredient_membership_and_order() {
+             }
+             let parsed = super::Ingredient::parse(source, &items).unwrap();
+             assert_eq!(parsed.order, expected, "{}", entry.path().display());
+-            assert_eq!(parsed.items, expected.into_iter().collect());
++            assert_eq!(
++                parsed.items,
++                expected
++                    .into_iter()
++                    .collect::<std::collections::HashSet<_>>()
++            );
+             assert!(parsed.children.is_none());
+             assert!(parsed.custom.is_none());
+             checked += 1;
+diff --git a/crates/horizon-client/src/game/entities/melee.rs b/crates/horizon-client/src/game/entities/melee.rs
+index 7685bb1..7d91587 100644
+--- a/crates/horizon-client/src/game/entities/melee.rs
++++ b/crates/horizon-client/src/game/entities/melee.rs
+@@ -24,7 +24,7 @@ impl Game<'_> {
+             return None;
+         }
+         // 1.8.9 had no attack cooldown.
+-        if self.legacy_rules() {
++        if self.legacy_rules() || self.remote_single_hand() {
+             return Some(1.0);
+         }
+         let delay = horizon_client::attack_strength::delay(self.main_hand_attack_speed());
+diff --git a/crates/horizon-client/src/game/entities/pvp.rs b/crates/horizon-client/src/game/entities/pvp.rs
+index 38bf5e9..1734b77 100644
+--- a/crates/horizon-client/src/game/entities/pvp.rs
++++ b/crates/horizon-client/src/game/entities/pvp.rs
+@@ -233,11 +233,11 @@ impl Game<'_> {
+
+     /// Combat feel Legacy's pictures: 1.8.9's sword block, flat item pose and hand swing.
+     pub(in crate::game) fn pvp_legacy_look(&self) -> bool {
+-        self.legacy_pose()
++        self.remote_single_hand() || self.legacy_pose()
+     }
+     /// Combat feel Legacy hides the attack indicator unless the player keeps it.
+     pub(in crate::game) fn pvp_hides_attack_indicator(&self) -> bool {
+-        self.attack_indicator_hidden()
++        self.remote_single_hand() || self.attack_indicator_hidden()
+     }
+     /// Legacy rules: the hits a server resolves follow 1.8.9 (`legacy_rules.rs`).
+     pub(in crate::game) fn pvp_legacy_rules(&self) -> bool {
+diff --git a/crates/horizon-client/src/game/interface/focused_text_field.rs b/crates/horizon-client/src/game/interface/focused_text_field.rs
+index 1db5c31..e540743 100644
+--- a/crates/horizon-client/src/game/interface/focused_text_field.rs
++++ b/crates/horizon-client/src/game/interface/focused_text_field.rs
+@@ -316,6 +316,7 @@ mod tests {
+                     "",
+                 );
+                 menu.mode = title::Mode::Multiplayer(multiplayer::Screen::Direct {
++                    protocols: Default::default(),
+                     address: "\u{1f600}".into(),
+                 });
+                 game.title = Some(menu);
+diff --git a/crates/horizon-client/src/game/interface/frame_geometry.rs b/crates/horizon-client/src/game/interface/frame_geometry.rs
+index fa67fae..821545f 100644
+--- a/crates/horizon-client/src/game/interface/frame_geometry.rs
++++ b/crates/horizon-client/src/game/interface/frame_geometry.rs
+@@ -274,9 +274,15 @@ impl Game<'_> {
+         let items = self.visible_hand_items();
+         let off_hand_empty = items[1].is_none();
+         // Combat feel Legacy: a sword is held up while use is held, as 1.8.9's block looked.
+-        // Only the picture changes: the clicks and what they send stay 26.3's.
++        // On 1.7/1.8 a real held use drives the pose. The cosmetic
++        // preference on newer protocols still follows the use button.
++        let classic = self.remote_single_hand();
+         let legacy_block = self.pvp_legacy_look()
+-            && self.right
++            && if classic {
++                used_hand == Some(Hand::Main)
++            } else {
++                self.right
++            }
+             && self.screen == Screen::Playing
+             && items[0]
+                 .as_ref()
+@@ -286,7 +292,7 @@ impl Game<'_> {
+                 Some(Hand::Off) => items[1]
+                     .as_ref()
+                     .is_some_and(|s| &*s.item == "minecraft:shield"),
+-                Some(Hand::Main) => false,
++                Some(Hand::Main) => classic,
+             };
+         for (i, (hand, item)) in Hand::BOTH.into_iter().zip(items).enumerate() {
+             if !shown[i] {
+diff --git a/crates/horizon-client/src/game/interface/hud.rs b/crates/horizon-client/src/game/interface/hud.rs
+index edee5c1..a4ea518 100644
+--- a/crates/horizon-client/src/game/interface/hud.rs
++++ b/crates/horizon-client/src/game/interface/hud.rs
+@@ -350,7 +350,11 @@ impl Game<'_> {
+             // Combat feel Legacy hides the attack indicator unless the player keeps it.
+             let indicator = self.attack_indicator_setting();
+             let delay = horizon_client::attack_strength::delay(self.main_hand_attack_speed());
+-            let strength = self.hand_strength.scale(0.0, self.main_hand_attack_speed());
++            let strength = if self.remote_single_hand() {
++                1.0
++            } else {
++                self.hand_strength.scale(0.0, self.main_hand_attack_speed())
++            };
+             // The 3D crosshair (F3) takes the 2D one's place.
+             // Hud.extractCrosshair: a spectator only sees it over something to open.
+             // A touch crosshair the scheme hides still leaves the player's
+diff --git a/crates/horizon-client/src/game/interface/startup_menu.rs b/crates/horizon-client/src/game/interface/startup_menu.rs
+index 792982e..de5645c 100644
+--- a/crates/horizon-client/src/game/interface/startup_menu.rs
++++ b/crates/horizon-client/src/game/interface/startup_menu.rs
+@@ -63,9 +63,10 @@ pub(super) struct StartupMenu {
+ /// `QuickPlay.joinMultiplayerWorld`: an address the server list lacks is saved
+ /// first, as a hidden entry, so the server's resource pack answer is kept.
+ fn quick_play_server(saves: &std::path::Path, address: &str, name: String) -> PendingWorldEntry {
+-    horizon_client::multiplayer::remember_direct_join(saves, address);
++    let protocol = horizon_client::multiplayer::remember_direct_join(saves, address);
+     PendingWorldEntry::Server {
+         address: address.to_owned(),
++        protocol,
+         server_name: None,
+         name,
+         cookies: None,
+@@ -297,11 +298,13 @@ impl StartupMenu {
+                 existing_only: false,
+             },
+             Action::Connect {
++                protocol,
+                 address,
+                 lan,
+                 realm,
+                 server_name,
+             } => PendingWorldEntry::Server {
++                protocol,
+                 address,
+                 server_name,
+                 name: player_name,
+@@ -1787,13 +1790,24 @@ mod tests {
+         );
+         quick_play_server(&saves, "play.example.org:25570", "Player".into());
+         let file = horizon_client::multiplayer::servers_file(&saves);
+-        let (shown, hidden) = horizon_protocol::servers::load_all(&file);
+-        let _ = std::fs::remove_dir_all(&root);
++        let (shown, mut hidden) = horizon_protocol::servers::load_all(&file);
+         // One hidden entry, which the pack prompt's answer is saved to.
+         assert!(shown.is_empty());
+         assert_eq!(hidden.len(), 1);
+         assert_eq!(hidden[0].ip, "play.example.org:25570");
+         assert_eq!(hidden[0].accept_textures, None);
++        hidden[0].protocol = Some(47);
++        horizon_protocol::servers::save_all(&file, &shown, &hidden).unwrap();
++        let entry = quick_play_server(&saves, "play.example.org:25570", "Player".into());
++        assert!(matches!(
++            entry,
++            PendingWorldEntry::Server {
++                protocol: Some(47),
++                quick_play: true,
++                ..
++            }
++        ));
++        let _ = std::fs::remove_dir_all(&root);
+     }
+
+     fn gui(root: &std::path::Path) -> UiResources {
+@@ -2209,6 +2223,7 @@ mod tests {
+                 lan: true,
+                 realm: false,
+                 server_name: Some("Hub".into()),
++                protocol: None,
+             },
+             "Guest".into(),
+         );
+diff --git a/crates/horizon-client/src/game/items/hand.rs b/crates/horizon-client/src/game/items/hand.rs
+index 755c905..5d28209 100644
+--- a/crates/horizon-client/src/game/items/hand.rs
++++ b/crates/horizon-client/src/game/items/hand.rs
+@@ -328,6 +328,9 @@ impl Game<'_> {
+     }
+     /// `Player.resetAttackStrengthTicker`.
+     pub(super) fn reset_attack_strength(&mut self) {
++        if self.remote_single_hand() {
++            return;
++        }
+         self.attack_ticks = 0;
+         self.hand_strength.reset();
+     }
+diff --git a/crates/horizon-client/src/game/items/item_use.rs b/crates/horizon-client/src/game/items/item_use.rs
+index db0297f..5548080 100644
+--- a/crates/horizon-client/src/game/items/item_use.rs
++++ b/crates/horizon-client/src/game/items/item_use.rs
+@@ -73,7 +73,9 @@ impl Game<'_> {
+         let info = self.items().get(&stack.item);
+         let kinetic =
+             horizon_client::spear::UseTiming::of_stack(stack, info.and_then(|i| i.kinetic_timing));
+-        let fixed = if self.is_bow_item(stack) {
++        let fixed = if self.remote_sword_block(&stack.item) {
++            Some(UseAnimation::Block)
++        } else if self.is_bow_item(stack) {
+             Some(UseAnimation::Bow)
+         } else {
+             match &*stack.item {
+@@ -151,7 +153,7 @@ impl Game<'_> {
+     pub(super) fn use_duration(&self, stack: &ItemStack) -> i32 {
+         let info = self.items().get(&stack.item);
+         let (patched_ticks, patched_blocks) = horizon_client::item_sync::patched_use(stack);
+-        let mut duration = if self.is_bow_item(stack) {
++        let mut duration = if self.is_bow_item(stack) || self.remote_sword_block(&stack.item) {
+             72_000
+         } else {
+             match &*stack.item {
+diff --git a/crates/horizon-client/src/game/network/remote/connection.rs b/crates/horizon-client/src/game/network/remote/connection.rs
+index 7d07b8c..4316dcd 100644
+--- a/crates/horizon-client/src/game/network/remote/connection.rs
++++ b/crates/horizon-client/src/game/network/remote/connection.rs
+@@ -80,10 +80,16 @@ impl Game<'_> {
+     }
+     /// `QuickPlay.joinMultiplayerWorld`: `connect_server`, the connection marked as quick play's
+     /// for its disconnect screen's title (`ConnectScreen.startConnecting`'s `isQuickPlay`).
+-    pub(super) fn connect_quick_play_body(&mut self, address: &str, name: &str) -> Result<()> {
++    pub(super) fn connect_quick_play_body(
++        &mut self,
++        address: &str,
++        name: &str,
++        protocol: Option<i32>,
++    ) -> Result<()> {
+         if self.defer_world_entry(super::super::PendingWorldEntry::Server {
+             address: address.to_owned(),
+             server_name: None,
++            protocol,
+             name: name.to_owned(),
+             cookies: None,
+             lan: false,
+@@ -92,7 +98,7 @@ impl Game<'_> {
+         })? {
+             return Ok(());
+         }
+-        self.connect_server(address, name)?;
++        self.connect_server_with_options(address, name, None, false, false, None, protocol)?;
+         if let Some(remote) = self.remote.as_mut() {
+             remote.quick_play = true;
+         }
+@@ -106,7 +112,7 @@ impl Game<'_> {
+         name: &str,
+         cookies: Option<horizon_client::net::Cookies>,
+     ) -> Result<()> {
+-        self.connect_server_with_options(address, name, cookies, false, false, None)
++        self.connect_server_with_options(address, name, cookies, false, false, None, None)
+     }
+     /// `ConnectScreen.startConnecting`: keep LAN discovery's server kind through loading.
+     pub(super) fn connect_server_with_options_body(
+@@ -117,6 +123,7 @@ impl Game<'_> {
+         lan: bool,
+         realm: bool,
+         server_name: Option<&str>,
++        protocol: Option<i32>,
+     ) -> Result<()> {
+         super::super::world_loading::preload_server_loot(
+             &self.options.resources,
+@@ -125,6 +132,7 @@ impl Game<'_> {
+         if self.defer_world_entry(super::super::PendingWorldEntry::Server {
+             address: address.to_owned(),
+             server_name: server_name.map(str::to_owned),
++            protocol,
+             name: name.to_owned(),
+             cookies: cookies.clone(),
+             lan,
+@@ -135,6 +143,15 @@ impl Game<'_> {
+         }
+         self.join_world_rest()?;
+         self.client_logging_out();
++        self.last_server.protocol = if lan
++            || realm
++            || cookies.is_some()
++            || address.starts_with(horizon_client::net::FRIEND)
++        {
++            None
++        } else {
++            protocol
++        };
+         if let Err(error) = self.join_server(address, name, None, cookies, lan, realm, server_name)
+         {
+             log::warn!("Horizon: could not join server: {error}");
+@@ -240,21 +257,27 @@ impl Game<'_> {
+                         cookies,
+                         item_data.clone(),
+                     ),
+-                    None => {
+-                        let connect = if lan {
+-                            Session::connect_lan
++                    None if lan => Session::connect_lan(
++                        address,
++                        name,
++                        auth.clone(),
++                        info.clone(),
++                        lang.clone(),
++                        item_data.clone(),
++                    ),
++                    None => Session::connect_protocol(
++                        address,
++                        name,
++                        auth.clone(),
++                        info.clone(),
++                        lang.clone(),
++                        item_data.clone(),
++                        if realm {
++                            None
+                         } else {
+-                            Session::connect
+-                        };
+-                        connect(
+-                            address,
+-                            name,
+-                            auth.clone(),
+-                            info.clone(),
+-                            lang.clone(),
+-                            item_data.clone(),
+-                        )
+-                    }
++                            self.last_server.protocol
++                        },
++                    ),
+                 }
+             }
+         };
+diff --git a/crates/horizon-client/src/game/network/remote/input.rs b/crates/horizon-client/src/game/network/remote/input.rs
+index 6afb4fa..b1fdc3c 100644
+--- a/crates/horizon-client/src/game/network/remote/input.rs
++++ b/crates/horizon-client/src/game/network/remote/input.rs
+@@ -176,6 +176,9 @@ impl Game<'_> {
+     /// `LivingEntity`, which may be hit critically), heard by native mods on
+     /// both sides. Only the server sweeps.
+     pub(super) fn remote_sweep_event_body(&mut self, target: &str, living: bool) {
++        if self.remote_single_hand() {
++            return;
++        }
+         if mod_api::__private::mods().is_empty() {
+             return;
+         }
+@@ -260,7 +263,11 @@ impl Game<'_> {
+         let speed = self
+             .own_attribute("minecraft:attack_speed")
+             .unwrap_or_else(|| self.main_hand_attack_speed());
+-        let strength = self.hand_strength.scale(0.5, speed);
++        let strength = if self.remote_single_hand() {
++            1.0
++        } else {
++            self.hand_strength.scale(0.5, speed)
++        };
+         // Player.attack's damage: a riptide spin's, or this client's own
+         // ATTACK_DAMAGE, which the held item and effects don't change here.
+         let spin = self.player.as_ref().map_or(0.0, |p| p.auto_spin_attack_dmg);
+@@ -507,6 +514,9 @@ impl Game<'_> {
+     /// (ServerboundPlayerActionPacket SWAP_ITEM_WITH_OFFHAND at BlockPos.ZERO, facing down) and
+     /// sends both slots back; nothing is predicted.
+     pub(super) fn remote_swap_hands_body(&mut self) {
++        if self.remote_single_hand() {
++            return;
++        }
+         self.send_action(7);
+         // Equal stacks swap with no slot update to wait for.
+         let (main, off) = (self.stack_in(self.selected), self.offhand.as_ref());
+diff --git a/crates/horizon-client/src/game/network/remote/interaction_actions.rs b/crates/horizon-client/src/game/network/remote/interaction_actions.rs
+index 0769c6b..5f2915c 100644
+--- a/crates/horizon-client/src/game/network/remote/interaction_actions.rs
++++ b/crates/horizon-client/src/game/network/remote/interaction_actions.rs
+@@ -107,8 +107,18 @@ impl Game<'_> {
+             self.play_at_feet(kinetic.attack_sound);
+             return true;
+         }
+-        if self.mod_attack_targets() {
++        // 1.7/1.8 clickMouse swings before the target action, including a
++        // miss. Since 1.9 the attack goes first. One swing per input, even
++        // when a mod resolves more than one target.
++        let swing_first = self.remote_single_hand();
++        if swing_first {
++            self.remote_send_carried();
+             self.remote_swing_packet();
++        }
++        if self.mod_attack_targets() {
++            if !swing_first {
++                self.remote_swing_packet();
++            }
+             return false;
+         }
+         let mut instant = false;
+@@ -150,7 +160,9 @@ impl Game<'_> {
+             }
+             self.reset_attack_strength();
+         }
+-        self.remote_swing_packet();
++        if !swing_first {
++            self.remote_swing_packet();
++        }
+         instant
+     }
+     pub(in crate::game) fn remote_start_attack(&mut self) -> bool {
+diff --git a/crates/horizon-client/src/game/network/remote/mapping_press_tests.rs b/crates/horizon-client/src/game/network/remote/mapping_press_tests.rs
+index 1830e7a..f6a5d69 100644
+--- a/crates/horizon-client/src/game/network/remote/mapping_press_tests.rs
++++ b/crates/horizon-client/src/game/network/remote/mapping_press_tests.rs
+@@ -8,6 +8,8 @@ use mod_api::{ClientHost, InteractionKeyMappingTriggeredEvent, MappingError};
+
+ #[path = "input_burst_tests.rs"]
+ mod input_burst_tests;
++#[path = "nclr_live_tests.rs"]
++mod nclr_live_tests;
+ #[path = "pixel_touch_tests.rs"]
+ mod pixel_touch_tests;
+
+diff --git a/crates/horizon-client/src/game/network/remote/mod.rs b/crates/horizon-client/src/game/network/remote/mod.rs
+index df8b97b..c0158e9 100644
+--- a/crates/horizon-client/src/game/network/remote/mod.rs
++++ b/crates/horizon-client/src/game/network/remote/mod.rs
+@@ -1016,6 +1016,20 @@ mod wire;
+ // The `Game` methods moved into the files above stay here as the mod points they were, by name, module path and
+ // signature; each forwards to its body in its file.
+ impl Game<'_> {
++    /// External 1.7/1.8 servers decide damage themselves. Only the client's
++    /// prediction and hand input use this flag, never integrated combat rules.
++    pub(in crate::game) fn remote_single_hand(&self) -> bool {
++        self.remote
++            .as_ref()
++            .is_some_and(|r| r.session.capabilities().combat.swing_first())
++    }
++
++    pub(in crate::game) fn remote_sword_block(&self, item: &str) -> bool {
++        self.remote
++            .as_ref()
++            .is_some_and(|r| r.session.capabilities().combat.sword_blocks(item))
++    }
++
+     // connection.rs
+     pub(super) fn remote_sound_name(
+         &self,
+@@ -1035,8 +1049,13 @@ impl Game<'_> {
+     pub(super) fn connect_server(&mut self, address: &str, name: &str) -> Result<()> {
+         self.connect_server_body(address, name)
+     }
+-    pub(super) fn connect_quick_play(&mut self, address: &str, name: &str) -> Result<()> {
+-        self.connect_quick_play_body(address, name)
++    pub(super) fn connect_quick_play(
++        &mut self,
++        address: &str,
++        name: &str,
++        protocol: Option<i32>,
++    ) -> Result<()> {
++        self.connect_quick_play_body(address, name, protocol)
+     }
+     pub(super) fn connect_server_with_cookies(
+         &mut self,
+@@ -1054,8 +1073,17 @@ impl Game<'_> {
+         lan: bool,
+         realm: bool,
+         server_name: Option<&str>,
++        protocol: Option<i32>,
+     ) -> Result<()> {
+-        self.connect_server_with_options_body(address, name, cookies, lan, realm, server_name)
++        self.connect_server_with_options_body(
++            address,
++            name,
++            cookies,
++            lan,
++            realm,
++            server_name,
++            protocol,
++        )
+     }
+     pub(super) fn connect_remote_session(
+         &mut self,
+diff --git a/crates/horizon-client/src/game/network/remote/pixel_touch_tests.rs b/crates/horizon-client/src/game/network/remote/pixel_touch_tests.rs
+index 1a8c0ac..ea7acdd 100644
+--- a/crates/horizon-client/src/game/network/remote/pixel_touch_tests.rs
++++ b/crates/horizon-client/src/game/network/remote/pixel_touch_tests.rs
+@@ -22,6 +22,10 @@ fn pixel_game(game: &mut Game<'_>) {
+     game.pitch = 0.0;
+     game.locator_camera = None;
+     game.settings.fov = 70.0;
++    // This fixture has not advanced Camera.tick. Its zero default modifier
++    // would collapse every off-centre ray onto the crosshair.
++    game.view.fov_modifier = 1.0;
++    game.view.old_fov_modifier = 1.0;
+     game.forced_hit = None;
+ }
+
+@@ -64,7 +68,7 @@ fn touchpad_sprint_switches_while_joystick_keeps_moving() {
+             let home = tempfile::tempdir().unwrap();
+             std::fs::write(
+                 home.path().join("touchpad.json"),
+-                format!(r#"{{"version":1,"movement":"joystick","layouts":{{"world":[
++                format!(r#"{{"version":1,"buttonModesVersion":1,"movement":"joystick","layouts":{{"world":[
+                     {{"id":"sprint","x":0.30,"y":0.90,"width":0.16,"height":0.16,"trigger":"{trigger}"}}
+                 ]}}}}"#),
+             )
+@@ -74,13 +78,36 @@ fn touchpad_sprint_switches_while_joystick_keeps_moving() {
+             game.focused = true;
+             game.remote.as_mut().unwrap().level_load.finish();
+
++            // Editable controls use the touchpad edge dispatcher, not the
++            // built-in Bedrock layout's TouchControls::update path.
++            use horizon_client_render::touch::touchpad::{Context, Edge, Input};
++            use winit::event::TouchPhase::{Ended, Moved, Started};
++            game.touch.reset_touchpad(Some(Context::World));
+             let movement = [0.14, 0.74];
+             let forward = [0.14, 0.52];
+             let sprint = [0.30, 0.90];
++            game.touch.settings.sprint_with_joystick = false;
+             assert_eq!(game.touch.control_at(movement), Some(Control::Move));
+             assert_eq!(game.touch.control_at(sprint), Some(Control::Sprint));
+-            game.touch.update(1, movement, true, false);
+-            game.touch.update(1, forward, false, false);
++            let contact = |game: &mut Game<'_>, id, phase, point| {
++                let delivery =
++                    game.touch
++                        .touchpad_contact(id, phase, point, std::time::Instant::now());
++                assert!(delivery.consumed);
++                for edge in delivery.edges {
++                    match edge {
++                        Edge::Press(Input::Builtin(control)) => {
++                            game.touch.activate_touchpad_control(control, true)
++                        }
++                        Edge::Release(Input::Builtin(control)) => {
++                            game.touch.activate_touchpad_control(control, false)
++                        }
++                        _ => {}
++                    }
++                }
++            };
++            contact(game, 1, Started, movement);
++            contact(game, 1, Moved, forward);
+             frame(game);
+             let stick = game.pad_move().unwrap();
+             assert!(stick[1] > 0.5);
+@@ -94,15 +121,13 @@ fn touchpad_sprint_switches_while_joystick_keeps_moving() {
+                 assert_eq!(player.has_sprint_modifier(), expected);
+                 assert_ne!(game.remote.as_ref().unwrap().last_input & 1, 0);
+             };
+-            let hold = trigger == "hold";
+-            let mut previous = false;
++            // In buttonModesVersion 1 Tap is momentary and Hold latches.
+             for (finger, active) in (2..6).zip([true, false, true, false]) {
+-                game.touch.update(finger, sprint, true, false);
+-                assert_tick(game, hold || previous);
+-                game.touch.update(finger, sprint, false, true);
+-                previous = !hold && active;
+-                assert_tick(game, previous);
+-                assert_tick(game, previous);
++                contact(game, finger, Started, sprint);
++                assert_tick(game, trigger == "tap" || active);
++                contact(game, finger, Ended, sprint);
++                assert_tick(game, trigger == "hold" && active);
++                assert_tick(game, trigger == "hold" && active);
+             }
+         });
+     }
+@@ -291,22 +316,36 @@ fn hidden_touch_crosshair_keeps_the_attack_indicator_setting() {
+         }
+
+         let attack = Some(0.5);
+-        assert!(hud_layout::crosshair_attack(854, 480, attack, false)
+-            .iter()
+-            .any(|draw| matches!(draw, hud_layout::GuiDraw::Sprite { sprite, .. }
+-                if sprite.ends_with("crosshair_attack_indicator_background"))));
+-        assert!(hud_layout::crosshair_attack(854, 480, None, false).is_empty(),
+-            "no indicator sprites when the setting is off");
+-        assert!(!hud_layout::crosshair_attack(854, 480, attack, false)
+-            .iter()
+-            .any(|draw| matches!(draw, hud_layout::GuiDraw::Sprite { sprite, .. }
+-                if sprite == "hud/crosshair")));
++        assert!(
++            hud_layout::crosshair_attack(854, 480, attack, false)
++                .iter()
++                .any(
++                    |draw| matches!(draw, hud_layout::GuiDraw::Sprite { sprite, .. }
++                if sprite.ends_with("crosshair_attack_indicator_background"))
++                )
++        );
++        assert!(
++            hud_layout::crosshair_attack(854, 480, None, false).is_empty(),
++            "no indicator sprites when the setting is off"
++        );
++        assert!(
++            !hud_layout::crosshair_attack(854, 480, attack, false)
++                .iter()
++                .any(
++                    |draw| matches!(draw, hud_layout::GuiDraw::Sprite { sprite, .. }
++                if sprite == "hud/crosshair")
++                )
++        );
+
+         // Switching to keyboard and mouse restores vanilla's crosshair unchanged.
+-        game.touch.settings.experimental_pixel_touch = false;
+-        assert!(game.pixel_touch_crosshair());
+-        assert_eq!(game.attack_indicator_setting(), 1);
+-        assert_eq!(game.settings.attack_indicator, 1);
++        for setting in [0, 1, 2] {
++            game.touch.settings.experimental_pixel_touch = true;
++            game.settings.attack_indicator = setting;
++            game.touch.settings.experimental_pixel_touch = false;
++            assert!(game.pixel_touch_crosshair());
++            assert_eq!(game.attack_indicator_setting(), setting);
++            assert_eq!(game.settings.attack_indicator, setting);
++        }
+     });
+ }
+
+diff --git a/crates/horizon-client/src/game/network/remote/tick.rs b/crates/horizon-client/src/game/network/remote/tick.rs
+index 4222a55..1dbb711 100644
+--- a/crates/horizon-client/src/game/network/remote/tick.rs
++++ b/crates/horizon-client/src/game/network/remote/tick.rs
+@@ -92,6 +92,20 @@ impl Game<'_> {
+     }
+
+     pub(super) fn tick_remote_player_body(&mut self, running: bool, hold: bool) -> Result<()> {
++        // Releases before 1.14 send no view-centre updates when walking.
++        if let (Some(r), Some(player)) = (self.remote.as_mut(), self.player.as_ref())
++            && r.session.capabilities().local_chunk_center
++        {
++            let centre = (
++                (player.position.x.floor() as i32) >> 4,
++                (player.position.z.floor() as i32) >> 4,
++            );
++            if centre != r.chunk_center {
++                r.chunk_center = centre;
++                let distance = r.view_distance;
++                self.drop_remote_chunks_out_of_range(centre, distance);
++            }
++        }
+         // Inventory.tick's ItemStack.inventoryTick: the pop time runs down.
+         if !hold {
+             for pop in &mut self.hotbar_pop {
+@@ -617,6 +631,7 @@ mod tests {
+                     key: vec![1, 2, 3, 4],
+                     signature: vec![5, 6, 7, 8],
+                 },
++                signature_v1: None,
+                 refreshed_after: now + 1_800_000,
+             })),
+         );
+diff --git a/crates/horizon-client/src/game/network/remote/use_item.rs b/crates/horizon-client/src/game/network/remote/use_item.rs
+index d415a85..0e14e07 100644
+--- a/crates/horizon-client/src/game/network/remote/use_item.rs
++++ b/crates/horizon-client/src/game/network/remote/use_item.rs
+@@ -28,7 +28,8 @@ impl Game<'_> {
+         // Item.use of an item with none (a fire charge in the air) passes on this client,
+         // so a stack the server then sends replaces the held one.
+         let gliding = self.player.as_ref().is_some_and(|p| p.fall_flying);
+-        let unpredicted = !use_ends_click(&info, gliding);
++        let sword_block = hand == Hand::Main && self.remote_sword_block(&held.item);
++        let unpredicted = !sword_block && !use_ends_click(&info, gliding);
+         if let Some(r) = self.remote.as_mut() {
+             r.unpredicted_use[hand_id(hand) as usize] = unpredicted;
+         }
+@@ -45,6 +46,11 @@ impl Game<'_> {
+         if self.with_hand(hand, |g| g.start_mod_use(&held)) {
+             return true;
+         }
++        // Release follows the same lifecycle as a bow. A normal use sent
++        // above starts blocking on the old server, never on a shield-era one.
++        if sword_block {
++            return self.start_using_item();
++        }
+         // Item.use: Equippable.swapWithEquipmentSlot runs on this client too, so
+         // the armor slot and the hand change at once (the server confirms).
+         if crate::game::armor_stands::hand_equip_slot(
+diff --git a/crates/horizon-client/src/game/network/remote/use_prediction.rs b/crates/horizon-client/src/game/network/remote/use_prediction.rs
+index d6f6103..7227000 100644
+--- a/crates/horizon-client/src/game/network/remote/use_prediction.rs
++++ b/crates/horizon-client/src/game/network/remote/use_prediction.rs
+@@ -566,7 +566,7 @@ impl Game<'_> {
+     /// `getUseDuration` 0 never counts down to the end) or the server ends
+     /// it (a mod's item): its use only counts ticks here.
+     pub(super) fn held_until_released_body(&self, stack: &ItemStack) -> bool {
+-        if self.mod_use(stack) {
++        if self.remote_sword_block(&stack.item) || self.mod_use(stack) {
+             return true;
+         }
+         self.items()
+@@ -613,6 +613,9 @@ impl Game<'_> {
+             self.heights.item_used(Hand::Main);
+             return;
+         }
++        if self.remote_single_hand() {
++            return;
++        }
+         // The off hand's turn: the event again, then the entity or the block.
+         if let Some(swing) = self
+             .native_interaction(InteractionKey::Use, Hand::Off, attempt)
+diff --git a/crates/horizon-client/src/game/network/remote_chat.rs b/crates/horizon-client/src/game/network/remote_chat.rs
+index e73c1b1..039cb86 100644
+--- a/crates/horizon-client/src/game/network/remote_chat.rs
++++ b/crates/horizon-client/src/game/network/remote_chat.rs
+@@ -127,12 +127,17 @@ pub(super) fn truncate_utf16(content: &str, max_units: usize) -> String {
+ pub(super) struct SecureChat {
+     /// LocalChatSession: the key pair it signs with, and its chain.
+     session: Option<(Arc<ChatKeyPair>, Encoder)>,
++    legacy: Option<(
++        u128,
++        Arc<ChatKeyPair>,
++        Arc<horizon_protocol::adapter::pre_config::chat::Context>,
++    )>,
+     tracker: LastSeenTracker,
+ }
+
+ impl SecureChat {
+     pub(super) fn signed(&self) -> bool {
+-        self.session.is_some()
++        self.session.is_some() || self.legacy.is_some()
+     }
+     /// handleDeleteChat: a deleted message that is still pending is not
+     /// acknowledged.
+@@ -179,8 +184,23 @@ impl Game<'_> {
+             r.secure_chat = SecureChat::default();
+             r.signatures = Default::default();
+         }
++        // A profile advertised during Login Start cannot be rotated in play.
++        if let Some(r) = self.remote.as_ref().filter(|r| r.online_mode)
++            && let Some(chain) = r.session.legacy_chat()
++            && let Some(account) = self.auth().filter(|a| a.uuid == r.profile())
++            && let Some(keys) = auth::chat_keys_for(account.uuid)
++            && chain.matches(account.uuid, &keys.public)
++            && let Some(r) = self.remote.as_mut()
++        {
++            r.secure_chat.legacy = Some((account.uuid, keys, chain));
++            return;
++        }
+         // Only when the server says it is in online mode (handleLogin).
+-        if self.remote.as_ref().is_some_and(|r| r.online_mode) {
++        if self
++            .remote
++            .as_ref()
++            .is_some_and(|r| r.online_mode && r.session.capabilities().chat_sessions)
++        {
+             if let Some(account) = self.auth() {
+                 auth::prepare_chat_keys_for(account, true);
+             }
+@@ -196,7 +216,7 @@ impl Game<'_> {
+         if self
+             .remote
+             .as_ref()
+-            .is_some_and(|r| r.logged_in && r.online_mode)
++            .is_some_and(|r| r.logged_in && r.online_mode && r.session.capabilities().chat_sessions)
+         {
+             if self.remote.as_ref().is_some_and(|r| r.secure_chat.signed())
+                 && let Some(account) = self.auth()
+@@ -244,25 +264,34 @@ impl Game<'_> {
+     /// ClientPacketListener.sendChat: the last-seen update goes with every
+     /// message; the signature only with a chat session.
+     pub(super) fn send_signed_chat(&mut self, content: &str) {
+-        let content = truncate_utf16(content, 256);
+-        let (timestamp, salt) = (auth::now_millis(), salt());
+         let Some(r) = self.remote.as_mut() else {
+             return;
+         };
++        let content = truncate_utf16(content, r.session.capabilities().chat_limit);
++        let (timestamp, salt) = (auth::now_millis(), salt());
+         let chat = &mut r.secure_chat;
+         let seen = chat.tracker.update();
+-        let signature = chat.session.as_mut().and_then(|(keys, encoder)| {
+-            sign(
+-                keys,
+-                encoder,
+-                &Body {
+-                    content: &content,
+-                    timestamp,
+-                    salt,
+-                    last_seen: &seen.last_seen,
+-                },
+-            )
+-        });
++        let signature = chat
++            .session
++            .as_mut()
++            .and_then(|(keys, encoder)| {
++                sign(
++                    keys,
++                    encoder,
++                    &Body {
++                        content: &content,
++                        timestamp,
++                        salt,
++                        last_seen: &seen.last_seen,
++                    },
++                )
++            })
++            .or_else(|| {
++                let (id, keys, chain) = chat.legacy.as_ref()?;
++                chain
++                    .sign(*id, &keys.private, &[&content], timestamp, salt)?
++                    .pop()
++            });
+         self.send(S::Chat(play::Chat {
+             message: content,
+             timestamp,
+@@ -282,7 +311,10 @@ impl Game<'_> {
+         let Some(r) = self.remote.as_mut() else {
+             return;
+         };
+-        let arguments: Vec<(String, String)> = if r.chat_tree_received {
++        let arguments: Vec<(String, String)> = if (r.session.capabilities().chat_sessions
++            || r.secure_chat.legacy.is_some())
++            && r.chat_tree_received
++        {
+             r.chat_tree
+                 .parse(command, &self.ui.registries)
+                 .signable_arguments(&r.chat_tree)
+@@ -316,6 +348,16 @@ impl Game<'_> {
+                     signatures.push((name, signature.to_vec()));
+                 }
+             }
++        } else if let Some((id, keys, chain)) = chat.legacy.as_ref() {
++            let values: Vec<_> = arguments.iter().map(|(_, value)| value.as_str()).collect();
++            if let Some(proofs) = chain.sign(*id, &keys.private, &values, timestamp, salt) {
++                signatures.extend(
++                    arguments
++                        .into_iter()
++                        .zip(proofs)
++                        .map(|((name, _), proof)| (name, proof.to_vec())),
++                );
++            }
+         }
+         self.send(S::ChatCommandSigned(play::ChatCommandSigned {
+             command: command.to_owned(),
+diff --git a/crates/horizon-client/src/game/network/remote_chunks.rs b/crates/horizon-client/src/game/network/remote_chunks.rs
+index 9c65723..66eb68b 100644
+--- a/crates/horizon-client/src/game/network/remote_chunks.rs
++++ b/crates/horizon-client/src/game/network/remote_chunks.rs
+@@ -1130,6 +1130,13 @@ impl Game<'_> {
+                 return;
+             }
+         };
++        // A dimension change on an old server need not resend its global
++        // spawn position. Count actual terrain, after successful decoding.
++        if let Some(r) = self.remote.as_mut()
++            && !r.session.capabilities().configuration
++        {
++            r.level_load.loading_packets_received();
++        }
+         let (x, z) = (p.x, p.z);
+         // A column sent again while it is resident (a bulk edit): only what changed is lit and meshed again.
+         let resident = self.world.chunks.contains_key(&(x, z));
+diff --git a/crates/horizon-client/src/game/runtime/loading_window.rs b/crates/horizon-client/src/game/runtime/loading_window.rs
+index 75fe7da..bcda3d8 100644
+--- a/crates/horizon-client/src/game/runtime/loading_window.rs
++++ b/crates/horizon-client/src/game/runtime/loading_window.rs
+@@ -484,7 +484,11 @@ pub(super) fn start_game<'a>(
+                 game.options.server.clone().unwrap_or_default(),
+                 game.options.player_name(),
+             );
+-            game.connect_quick_play(&address, &name)?;
++            let protocol = horizon_client::multiplayer::remember_direct_join(
++                &super::server_packs::saves(),
++                &address,
++            );
++            game.connect_quick_play(&address, &name, protocol)?;
+             if let Some(report) = std::env::var_os("HORIZON_NET_REPORT") {
+                 game.run_net_harness(report.as_ref())?;
+                 return Ok(None);
+diff --git a/crates/horizon-client/src/game/runtime/pixel_touch.rs b/crates/horizon-client/src/game/runtime/pixel_touch.rs
+index 4f524a4..f873c56 100644
+--- a/crates/horizon-client/src/game/runtime/pixel_touch.rs
++++ b/crates/horizon-client/src/game/runtime/pixel_touch.rs
+@@ -61,7 +61,9 @@ impl Game<'_> {
+                 touch::item_uses_on_tap(id)
+                     || touch::projectile_crosshair(id)
+                     || self.consumable(stack).is_some()
+-                    || self.held_until_released(stack)
++                    // On a single-hand server sword blocking is the use
++                    // button. A tap or held attack must still hit an entity.
++                    || (!self.remote_sword_block(id) && self.held_until_released(stack))
+                     || self.items().get(id).is_some_and(|info| info.bundle)
+                     || matches!(id, "minecraft:brush" | "minecraft:goat_horn"),
+                 touch::projectile_crosshair(id),
+@@ -149,6 +151,8 @@ impl Game<'_> {
+             self.touch_attack_down = true;
+         } else {
+             self.pixel_touch.attack_started = false;
++            // A release and the next press may be polled between ticks.
++            self.pixel_touch.attack_next = None;
+         }
+     }
+
+@@ -184,16 +188,13 @@ impl Game<'_> {
+         }
+         let interval = std::time::Duration::from_secs_f32(1.0 / f32::from(rate));
+         let now = std::time::Instant::now();
+-        if self
+-            .pixel_touch
+-            .attack_next
+-            .is_none_or(|next| now >= next)
+-        {
++        if self.pixel_touch.attack_next.is_none_or(|next| now >= next) {
++            // queue_pixel_touch_hold already issued the initial press. A
++            // repeat is ordinary input. Only the game action that actually
++            // executes can reset a charged weapon, just like a mouse click.
++            let repeat = self.pixel_touch.attack_next.is_some();
+             self.pixel_touch.attack_next = Some(now + interval);
+-            if self.pixel_touch.attack_started {
+-                // The weapon's charge would swallow the click; the rate wins.
+-                self.attack_ticks = 0;
+-                self.hand_strength.reset();
++            if repeat && self.pixel_touch.attack_started {
+                 self.mouse_mapping_click(winit::event::MouseButton::Left);
+             }
+         }
+diff --git a/crates/horizon-client/src/game/runtime/resource_loader.rs b/crates/horizon-client/src/game/runtime/resource_loader.rs
+index 1d994db..6c15775 100644
+--- a/crates/horizon-client/src/game/runtime/resource_loader.rs
++++ b/crates/horizon-client/src/game/runtime/resource_loader.rs
+@@ -208,6 +208,7 @@ pub(super) enum PendingWorldEntry {
+     },
+     Server {
+         address: String,
++        protocol: Option<i32>,
+         /// The joined saved row's name, for the resource-pack answer's entry.
+         server_name: Option<String>,
+         name: String,
+diff --git a/crates/horizon-client/src/game/world/world_entry.rs b/crates/horizon-client/src/game/world/world_entry.rs
+index e9e1e7b..34b634e 100644
+--- a/crates/horizon-client/src/game/world/world_entry.rs
++++ b/crates/horizon-client/src/game/world/world_entry.rs
+@@ -169,6 +169,7 @@ impl Game<'_> {
+                 )?;
+             }
+             Some(PendingWorldEntry::Server {
++                protocol,
+                 address,
+                 server_name,
+                 name,
+@@ -178,7 +179,7 @@ impl Game<'_> {
+                 quick_play,
+             }) => {
+                 if quick_play {
+-                    self.connect_quick_play(&address, &name)?;
++                    self.connect_quick_play(&address, &name, protocol)?;
+                 } else {
+                     self.connect_server_with_options(
+                         &address,
+@@ -187,6 +188,7 @@ impl Game<'_> {
+                         lan,
+                         realm,
+                         server_name.as_deref(),
++                        protocol,
+                     )?;
+                 }
+             }
+diff --git a/crates/horizon-client/src/game/world/world_session.rs b/crates/horizon-client/src/game/world/world_session.rs
+index 47bb264..1fb6a36 100644
+--- a/crates/horizon-client/src/game/world/world_session.rs
++++ b/crates/horizon-client/src/game/world/world_session.rs
+@@ -17,6 +17,7 @@ impl Game<'_> {
+                 retry.lan,
+                 self.last_server.realm,
+                 None,
++                self.last_server.protocol,
+             )?;
+         }
+         Ok(())
+@@ -73,6 +74,7 @@ impl Game<'_> {
+                 options,
+             } => self.open_world(&folder, Some(&name), seed, creative, Some(&options))?,
+             Action::Connect {
++                protocol,
+                 address,
+                 lan,
+                 realm,
+@@ -84,6 +86,7 @@ impl Game<'_> {
+                 lan,
+                 realm,
+                 server_name.as_deref(),
++                protocol,
+             )?,
+             Action::DataPacks { dir, selected } => {
+                 self.keys.clear();
+diff --git a/crates/horizon-client/src/item_render/glint_tests.rs b/crates/horizon-client/src/item_render/glint_tests.rs
+index 34e3342..d4bbebf 100644
+--- a/crates/horizon-client/src/item_render/glint_tests.rs
++++ b/crates/horizon-client/src/item_render/glint_tests.rs
+@@ -62,6 +62,7 @@ fn state(sprite: &str, foil: FoilType, display: DisplayContext) -> ItemRenderSta
+         force_translucent: false,
+     };
+     let baked = BakedItemModel {
++        custom_transforms: Default::default(),
+         quads: vec![horizon_assets::bake::ModelQuad {
+             positions: [
+                 [-0.5, 0.5, 0.0],
+@@ -87,7 +88,7 @@ fn state(sprite: &str, foil: FoilType, display: DisplayContext) -> ItemRenderSta
+         transforms: Default::default(),
+     };
+     ItemRenderState {
+-        display,
++        display: display.into(),
+         layers: vec![LayerRender {
+             geometry: LayerGeometry::Quads(Arc::new(baked)),
+             tints: vec![],
+diff --git a/crates/horizon-client/src/item_render/gui.rs b/crates/horizon-client/src/item_render/gui.rs
+index b663c42..7463960 100644
+--- a/crates/horizon-client/src/item_render/gui.rs
++++ b/crates/horizon-client/src/item_render/gui.rs
+@@ -980,6 +980,7 @@ mod tests {
+             shade: false,
+         };
+         Arc::new(BakedItemModel {
++            custom_transforms: Default::default(),
+             quads: vec![quad],
+             uses_block_light: false,
+             particle: material,
+@@ -1006,7 +1007,7 @@ mod tests {
+
+     fn test_state(layers: Vec<super::super::LayerRender>) -> ItemRenderState {
+         ItemRenderState {
+-            display: horizon_assets::item_model::DisplayContext::Gui,
++            display: horizon_assets::item_model::DisplayContext::Gui.into(),
+             layers,
+             oversized_in_gui: false,
+             animated: false,
+diff --git a/crates/horizon-client/src/item_render.rs b/crates/horizon-client/src/item_render.rs
+index abe4cc4..6b28145 100644
+--- a/crates/horizon-client/src/item_render.rs
++++ b/crates/horizon-client/src/item_render.rs
+@@ -2234,7 +2234,7 @@ mod tests {
+                 .insert(id.into(), serde_json::json!({"minecraft:item_model": id}));
+         }
+         let ctx = Context {
+-            display: DisplayContext::Gui,
++            display: DisplayContext::Gui.into(),
+             owner: None,
+             level: None,
+             seed: 0,
+@@ -3639,6 +3639,7 @@ mod tests {
+     fn public_api_layer_render_particle_and_stored_item_fields_preserved() {
+         use crate::mobs::skin::{ItemRun, StoredItem};
+         let baked = Arc::new(BakedItemModel {
++            custom_transforms: Default::default(),
+             quads: Vec::new(),
+             uses_block_light: false,
+             particle: horizon_assets::model::Material {
+diff --git a/crates/horizon-client/src/last_server.rs b/crates/horizon-client/src/last_server.rs
+index 42ceeef..90c9fd0 100644
+--- a/crates/horizon-client/src/last_server.rs
++++ b/crates/horizon-client/src/last_server.rs
+@@ -14,6 +14,8 @@ pub struct LastServer {
+     /// The open connection joined from Realms: `ServerData.isRealm` for the friends service's
+     /// presence status.
+     pub realm: bool,
++    /// Explicit protocol choice for this window's reconnect attempt.
++    pub protocol: Option<i32>,
+ }
+
+ impl LastServer {
+@@ -47,6 +49,7 @@ impl LastServer {
+     }
+     fn forget(&mut self) {
+         self.address = None;
++        self.protocol = None;
+         self.lan = false;
+     }
+     /// The server's address, while the window keeps it.
+diff --git a/crates/horizon-client/src/menu.rs b/crates/horizon-client/src/menu.rs
+index dd05f85..821f80c 100644
+--- a/crates/horizon-client/src/menu.rs
++++ b/crates/horizon-client/src/menu.rs
+@@ -3416,6 +3416,7 @@ pub(crate) mod tests {
+         let enchantments = crate::enchant::Enchantments::default();
+         let names = crate::creative::Names::default();
+         let env = Env {
++            crafting_result: None,
+             crafting_remainder: None,
+             player: None,
+             player_entity_id: None,
+@@ -3664,6 +3665,7 @@ pub(crate) mod tests {
+         let enchantments = crate::enchant::Enchantments::default();
+         let names = crate::creative::Names::default();
+         let env = Env {
++            crafting_result: None,
+             crafting_remainder: None,
+             player: None,
+             player_entity_id: None,
+@@ -3726,6 +3728,7 @@ pub(crate) mod tests {
+         let enchantments = crate::enchant::Enchantments::default();
+         let names = crate::creative::Names::default();
+         let env = Env {
++            crafting_result: None,
+             crafting_remainder: None,
+             player: None,
+             player_entity_id: None,
+@@ -3789,6 +3792,7 @@ pub(crate) mod tests {
+         let enchantments = crate::enchant::Enchantments::default();
+         let names = crate::creative::Names::default();
+         let env = Env {
++            crafting_result: None,
+             crafting_remainder: None,
+             player: None,
+             player_entity_id: None,
+@@ -3876,6 +3880,7 @@ pub(crate) mod tests {
+         let enchantments = crate::enchant::Enchantments::default();
+         let names = crate::creative::Names::default();
+         let env = Env {
++            crafting_result: None,
+             crafting_remainder: None,
+             player: None,
+             player_entity_id: None,
+@@ -4111,6 +4116,7 @@ pub(crate) mod tests {
+         let (enchantments, names) = (Default::default(), Default::default());
+         let rules = ContextRules(loop_context);
+         test(&Env {
++            crafting_result: None,
+             crafting_remainder: None,
+             player: Some(7),
+             player_entity_id: Some(41),
+@@ -5262,6 +5268,7 @@ pub(crate) mod tests {
+         let (banners, station_recipes) = (Banners::default(), Default::default());
+         let (enchantments, names) = (Default::default(), Default::default());
+         let env = &Env {
++            crafting_result: None,
+             crafting_remainder: None,
+             player: None,
+             player_entity_id: None,
+@@ -5343,6 +5350,7 @@ pub(crate) mod tests {
+         let (banners, station_recipes) = (Banners::default(), Default::default());
+         let (enchantments, names) = (Default::default(), Default::default());
+         let env = &Env {
++            crafting_result: None,
+             crafting_remainder: None,
+             player: None,
+             player_entity_id: None,
+@@ -5418,6 +5426,7 @@ pub(crate) mod tests {
+         let (banners, station_recipes) = (Banners::default(), Default::default());
+         let (enchantments, names) = (Default::default(), Default::default());
+         let env = &Env {
++            crafting_result: None,
+             crafting_remainder: None,
+             player: None,
+             player_entity_id: None,
+@@ -5534,6 +5543,7 @@ pub(crate) mod tests {
+         let (banners, station_recipes) = (Banners::default(), Default::default());
+         let (enchantments, names) = (Default::default(), Default::default());
+         let env = &Env {
++            crafting_result: None,
+             crafting_remainder: None,
+             player: None,
+             player_entity_id: None,
+@@ -5635,6 +5645,7 @@ pub(crate) mod tests {
+         let (banners, station_recipes) = (Banners::default(), Default::default());
+         let (enchantments, names) = (Default::default(), Default::default());
+         let env = &Env {
++            crafting_result: None,
+             crafting_remainder: None,
+             player: None,
+             player_entity_id: None,
+@@ -5740,6 +5751,7 @@ pub(crate) mod tests {
+             .unwrap();
+         let names = Default::default();
+         let env = &Env {
++            crafting_result: None,
+             crafting_remainder: None,
+             player: None,
+             player_entity_id: None,
+@@ -6120,6 +6132,7 @@ pub(crate) mod tests {
+         let names = crate::creative::Names::default();
+
+         let env = Env {
++            crafting_result: None,
+             crafting_remainder: None,
+             items: &items,
+             recipes: &recipes,
+@@ -6178,6 +6191,7 @@ pub(crate) mod tests {
+
+         let known = ["minecraft:stick"];
+         let env = Env {
++            crafting_result: None,
+             crafting_remainder: None,
+             items: &items,
+             recipes: &recipes,
+@@ -6236,6 +6250,7 @@ pub(crate) mod tests {
+
+         let known = ["minecraft:oak_planks"];
+         let env = Env {
++            crafting_result: None,
+             crafting_remainder: None,
+             items: &items,
+             recipes: &recipes,
+@@ -6316,6 +6331,7 @@ pub(crate) mod tests {
+
+         let known: [&str; 0] = [];
+         let env = Env {
++            crafting_result: None,
+             crafting_remainder: None,
+             items: &items,
+             recipes: &recipes,
+@@ -6378,6 +6394,7 @@ pub(crate) mod tests {
+         let (banners, station_recipes) = (Default::default(), Default::default());
+         let (enchantments, names) = (Default::default(), Default::default());
+         let env = &Env {
++            crafting_result: None,
+             crafting_remainder: None,
+             player: Some(7),
+             player_entity_id: Some(41),
+diff --git a/crates/horizon-client/src/mobs/camel.rs b/crates/horizon-client/src/mobs/camel.rs
+index be34412..1243b3c 100644
+--- a/crates/horizon-client/src/mobs/camel.rs
++++ b/crates/horizon-client/src/mobs/camel.rs
+@@ -844,6 +844,8 @@ mod tests {
+     fn camel() -> Mob {
+         let model = Arc::new(Part::parse("root", &json!({"children": {"head": {}}})));
+         let kind = Arc::new(MobType {
++            equipment: Vec::new(),
++            drop_chances: Vec::new(),
+             shadow: None,
+             id: "minecraft:camel".into(),
+             species: Species::Camel,
+diff --git a/crates/horizon-client/src/mobs/rabbit.rs b/crates/horizon-client/src/mobs/rabbit.rs
+index 1f67bb4..1f46099 100644
+--- a/crates/horizon-client/src/mobs/rabbit.rs
++++ b/crates/horizon-client/src/mobs/rabbit.rs
+@@ -483,6 +483,8 @@ mod tests {
+             &json!({"children": {"head": {}, "left_hind_foot": {}}}),
+         ));
+         let kind = Arc::new(MobType {
++            equipment: Vec::new(),
++            drop_chances: Vec::new(),
+             shadow: None,
+             id: "minecraft:rabbit".into(),
+             species: Species::Rabbit,
+diff --git a/crates/horizon-client/src/mobs/render.rs b/crates/horizon-client/src/mobs/render.rs
+index e618a17..5c4dc90 100644
+--- a/crates/horizon-client/src/mobs/render.rs
++++ b/crates/horizon-client/src/mobs/render.rs
+@@ -4453,6 +4453,8 @@ mod tests {
+
+         let model = Arc::new(Part::parse("root", &json!({"children": {"head": {}}})));
+         let kind = Arc::new(MobType {
++            equipment: Vec::new(),
++            drop_chances: Vec::new(),
+             shadow: None,
+             id: "minecraft:player".into(),
+             species: Species::Zombie,
+diff --git a/crates/horizon-client/src/mobs/villager.rs b/crates/horizon-client/src/mobs/villager.rs
+index 58a5b9c..4923d12 100644
+--- a/crates/horizon-client/src/mobs/villager.rs
++++ b/crates/horizon-client/src/mobs/villager.rs
+@@ -1596,6 +1596,8 @@ mod tests {
+         use crate::mobs::{Anim, Brain, Flags, MobType, Part, Species};
+         use std::sync::Arc;
+         let kind = Arc::new(MobType {
++            equipment: Vec::new(),
++            drop_chances: Vec::new(),
+             shadow: None,
+             id: "minecraft:villager".into(),
+             species: Species::Villager,
+diff --git a/crates/horizon-client/src/mobs.rs b/crates/horizon-client/src/mobs.rs
+index 77a7615..b406c24 100644
+--- a/crates/horizon-client/src/mobs.rs
++++ b/crates/horizon-client/src/mobs.rs
+@@ -6243,6 +6243,8 @@ pub(crate) mod sensor_scan_tests {
+
+     pub(crate) fn kind() -> Arc<MobType> {
+         Arc::new(MobType {
++            equipment: Vec::new(),
++            drop_chances: Vec::new(),
+             shadow: None,
+             id: "minecraft:cow".into(),
+             species: Species::Cow,
+diff --git a/crates/horizon-client/src/mod_content/entity_sounds_tests.rs b/crates/horizon-client/src/mod_content/entity_sounds_tests.rs
+index 2bab482..4f1bbd1 100644
+--- a/crates/horizon-client/src/mod_content/entity_sounds_tests.rs
++++ b/crates/horizon-client/src/mod_content/entity_sounds_tests.rs
+@@ -6,6 +6,13 @@ fn a_living_mod_types_row_is_its_templates_with_its_attributes() {
+     let zombie = r#"{"width":0.6,"height":1.95,"eye_height":1.74,"category":"monster","fire_immune":false,"attributes":{"minecraft:max_health":20.0,"minecraft:movement_speed":0.23000000417232513,"minecraft:armor":2.0}}"#;
+     let row = serde_json::value::RawValue::from_string(zombie.to_owned()).unwrap();
+     let ghoul = |attributes: &[(&str, f64)], attachments: &[[f32; 3]]| EntityType {
++        model: None,
++        animation: None,
++        texture: None,
++        eye_height: None,
++        fire_immune: false,
++        equipment: Default::default(),
++        drop_chances: Default::default(),
+         id: "ruby:ghoul".into(),
+         template: "minecraft:zombie".into(),
+         shadow_radius: Some(0.2),
+@@ -45,6 +52,13 @@ fn a_living_mod_types_declared_box_replaces_its_templates() {
+     let zombie = r#"{"attributes":{"minecraft:movement_speed":0.23000000417232513},"category":"monster","eye_height":1.74,"fire_immune":false,"height":1.95,"width":0.6}"#;
+     let row = serde_json::value::RawValue::from_string(zombie.to_owned()).unwrap();
+     let raider = |width: Option<f32>, height: Option<f32>| EntityType {
++        model: None,
++        animation: None,
++        texture: None,
++        eye_height: None,
++        fire_immune: false,
++        equipment: Default::default(),
++        drop_chances: Default::default(),
+         id: "ruby:raider".into(),
+         template: "minecraft:zombie".into(),
+         shadow_radius: None,
+diff --git a/crates/horizon-client/src/multiplayer/page.rs b/crates/horizon-client/src/multiplayer/page.rs
+index 2af98ea..7693091 100644
+--- a/crates/horizon-client/src/multiplayer/page.rs
++++ b/crates/horizon-client/src/multiplayer/page.rs
+@@ -287,6 +287,7 @@ impl Form {
+         self.page.act(row, act);
+         match pages::engine::take_connect() {
+             Some(address) => Outcome::Connect {
++                protocol: None,
+                 address,
+                 lan: false,
+                 server_name: None,
+diff --git a/crates/horizon-client/src/multiplayer.rs b/crates/horizon-client/src/multiplayer.rs
+index 091540b..d266bb0 100644
+--- a/crates/horizon-client/src/multiplayer.rs
++++ b/crates/horizon-client/src/multiplayer.rs
+@@ -4,6 +4,7 @@
+ //! ServerStatusPinger to show the MOTD, player count and latency.
+ use crate::hud::{HudAtlas, HudBatch, rgba};
+ use crate::lan::discovery::Scanner;
++use crate::multiversion as versions;
+ use crate::text::{DARK_GRAY, GRAY, Text, format_translation};
+ use crate::title::confirm_top;
+ use horizon_protocol::servers::{self, ServerEntry};
+@@ -97,6 +98,27 @@ pub struct Held {
+ /// and then from each ping's favicon.
+ type Icons = Arc<Mutex<HashMap<String, Arc<Vec<u8>>>>>;
+
++/// On the add form a restored hidden server keeps its choice until the
++/// player actually selects a version, including explicitly choosing Auto.
++#[derive(Clone, Debug)]
++pub enum EditProtocol {
++    Inherit(HashMap<String, Option<i32>>),
++    Selected(Option<i32>),
++}
++impl Default for EditProtocol {
++    fn default() -> Self {
++        Self::Selected(None)
++    }
++}
++impl EditProtocol {
++    fn for_address(&self, address: &str) -> Option<i32> {
++        match self {
++            Self::Inherit(rows) => direct_choice(rows, address),
++            Self::Selected(choice) => *choice,
++        }
++    }
++}
++
+ #[derive(Clone, Debug)]
+ pub enum Screen {
+     List {
+@@ -121,9 +143,16 @@ pub enum Screen {
+         /// Server Resource Packs (`acceptTextures`): Enabled, Disabled, or
+         /// none for Prompt.
+         packs: Option<bool>,
++        protocol: EditProtocol,
+     },
+     Direct {
+         address: String,
++        /// Choices follow the exact destination while editing or pasting an address.
++        protocols: std::collections::HashMap<String, Option<i32>>,
++    },
++    Protocol {
++        back: Box<Screen>,
++        page: usize,
+     },
+     /// ConfirmScreen for Delete: the list it returns to, the server's name
+     /// and how many lines the warning took when last drawn.
+@@ -279,6 +308,7 @@ pub enum Outcome {
+     Back,
+     Connect {
+         address: String,
++        protocol: Option<i32>,
+         lan: bool,
+         /// The joined saved row's name (`None` for a direct, friend or LAN join):
+         /// the row the server's resource-pack answer is saved to.
+@@ -304,12 +334,22 @@ pub fn button_action(id: u8) -> Option<crate::widgets::Action> {
+     match id {
+         46 => Some(Action::Back),
+         50 => Some(Action::Done),
+-        51 | 53 | 57 | 59 | CONFIRM_LINK_NO => Some(Action::Cancel),
++        51 | 53 | 57 | 59 | CONFIRM_LINK_NO | versions::CANCEL => Some(Action::Cancel),
+         _ => None,
+     }
+ }
+
+ impl Screen {
++    fn protocol(&self) -> Option<i32> {
++        match self {
++            Self::Edit {
++                protocol, address, ..
++            } => protocol.for_address(address),
++            Self::Direct { address, protocols } => direct_choice(protocols, address),
++            _ => None,
++        }
++    }
++
+     /// The id native mods see for this screen (`ScreenView.id`, the
+     /// screen hooks): one per variant, a hook's contract, so it stays the
+     /// same from release to release. A new variant must add one.
+@@ -319,6 +359,7 @@ impl Screen {
+             Self::Edit { index: None, .. } => "add_server",
+             Self::Edit { index: Some(_), .. } => "edit_server",
+             Self::Direct { .. } => "direct_connect",
++            Self::Protocol { .. } => "nclr_server_protocol",
+             Self::ConfirmDelete { .. } => "server_delete",
+             Self::Friend { .. } => "friends_join",
+             Self::Page(form) => form.id(),
+@@ -392,7 +433,15 @@ fn favicon_bytes(json: &serde_json::Value) -> Option<Vec<u8>> {
+ fn ping_all(servers: &[ServerEntry], pings: &Pings, icons: &Icons, file: &Path) {
+     for s in servers {
+         let address = s.ip.clone();
+-        pings.lock().unwrap().insert(address.clone(), Ping::Pinging);
++        if pings
++            .lock()
++            .unwrap()
++            .insert(address.clone(), Ping::Pinging)
++            .is_some()
++        {
++            continue;
++        }
++        let ticket = versions::begin(&address);
+         let saved = s.icon.clone();
+         if let Some(pixels) = saved
+             .as_deref()
+@@ -423,6 +472,7 @@ fn ping_all(servers: &[ServerEntry], pings: &Pings, icons: &Icons, file: &Path)
+                         // ServerStatus.version absent: `multiplayer.status.old`
+                         // and protocol 0.
+                         let protocol = json["version"]["protocol"].as_i64().unwrap_or(0);
++                        versions::report(&address, ticket, protocol);
+                         let version_text = if json["version"].is_object() {
+                             Text::literal(version.clone())
+                         } else {
+@@ -449,10 +499,7 @@ fn ping_all(servers: &[ServerEntry], pings: &Pings, icons: &Icons, file: &Path)
+                             || (crate::net::older_servers_enabled()
+                                 && i32::try_from(protocol)
+                                     .ok()
+-                                    .and_then(
+-                                        horizon_protocol::adapter::ServerVersion::from_protocol,
+-                                    )
+-                                    .is_some());
++                                    .is_some_and(horizon_protocol::adapter::pre_config::supported));
+                         if joinable {
+                             Ping::Ok {
+                                 motd,
+@@ -533,9 +580,9 @@ fn entry_address(
+     servers: &[ServerEntry],
+     lan: &Scanner,
+     index: usize,
+-) -> Option<(String, bool, Option<String>)> {
++) -> Option<(String, bool, Option<String>, Option<i32>)> {
+     match servers.get(index) {
+-        Some(s) => Some((s.ip.clone(), false, Some(s.name.clone()))),
++        Some(s) => Some((s.ip.clone(), false, Some(s.name.clone()), s.protocol)),
+         None => lan
+             .games()
+             .into_iter()
+@@ -543,7 +590,14 @@ fn entry_address(
+             // A LAN game joins its sender's IP and announced port, never the
+             // listed text as a host name. One that names no port passes its
+             // listed text, which the LAN connection refuses as an invalid address.
+-            .map(|g| (g.join.map_or(g.address, |a| a.to_string()), true, None)),
++            .map(|g| {
++                (
++                    g.join.map_or(g.address, |a| a.to_string()),
++                    true,
++                    None,
++                    None,
++                )
++            }),
+     }
+ }
+
+@@ -799,6 +853,15 @@ impl Screen {
+             })
+             .unwrap_or_default(),
+         };
++        if !lines.is_empty()
++            && let Some(Row::Server(i)) = row_at(servers.len(), 0, cursor, size, scroll.amount)
++        {
++            let row = &servers[i];
++            lines.push(Text::literal(versions::detail(&row.ip, row.protocol)));
++            if crate::net::older_servers_enabled() {
++                lines.push(Text::literal(versions::warning()));
++            }
++        }
+         if lines.is_empty() {
+             lines = decorations;
+         } else {
+@@ -899,7 +962,13 @@ impl Screen {
+                     ),
+                 ]
+             }
+-            Self::Edit { address, packs, .. } => vec![
++            Self::Protocol { back, page } => versions::buttons(w, h, *page, back.protocol()),
++            Self::Edit {
++                address,
++                packs,
++                protocol,
++                ..
++            } => vec![
+                 // ManageServerScreen's CycleButton, above Done.
+                 b(
+                     half(w) - 100.0,
+@@ -911,7 +980,15 @@ impl Screen {
+                 ),
+                 b(
+                     half(w) - 100.0,
+-                    quarter(h) + 96.0 + 18.0,
++                    quarter(h) + 95.0,
++                    200.0,
++                    &versions::button(protocol.for_address(address)),
++                    crate::net::older_servers_enabled(),
++                    versions::PICK,
++                ),
++                b(
++                    half(w) - 100.0,
++                    quarter(h) + 119.0,
+                     200.0,
+                     &crate::lang::get_or("gui.done", "Done"),
+                     servers::is_valid_address(address),
+@@ -919,7 +996,7 @@ impl Screen {
+                 ),
+                 b(
+                     half(w) - 100.0,
+-                    quarter(h) + 120.0 + 18.0,
++                    quarter(h) + 143.0,
+                     200.0,
+                     &crate::lang::get_or("gui.cancel", "Cancel"),
+                     true,
+@@ -949,7 +1026,15 @@ impl Screen {
+                     ),
+                 ]
+             }
+-            Self::Direct { address } => vec![
++            Self::Direct { address, .. } => vec![
++                b(
++                    half(w) - 100.0,
++                    quarter(h) + 84.0,
++                    200.0,
++                    &versions::button(self.protocol()),
++                    crate::net::older_servers_enabled(),
++                    versions::PICK,
++                ),
+                 b(
+                     half(w) - 100.0,
+                     quarter(h) + 96.0 + 12.0,
+@@ -1097,6 +1182,10 @@ impl Screen {
+                     get("manageServer.add.title", "Add Server")
+                 },
+             ),
++            Self::Protocol { .. } => ScreenInfo::new(
++                "multiplayer/protocol",
++                get("nclr.protocol.title", "Server version"),
++            ),
+             Self::Direct { .. } => ScreenInfo::new(
+                 "multiplayer/direct",
+                 get("selectServer.direct", "Direct Connection"),
+@@ -1571,7 +1660,26 @@ impl Screen {
+                     *focus == 1,
+                 );
+             }
+-            Self::Direct { address } => {
++            Self::Protocol { back, page } => {
++                let title = crate::lang::get_or("nclr.protocol.title", "Server version");
++                let y = half(batch.height) - 70.0;
++                centered(
++                    batch,
++                    &format!("{title}   {} / {}", page + 1, versions::pages()),
++                    y - 34.0,
++                    u32::MAX,
++                );
++                if let Self::Edit { address, .. } | Self::Direct { address, .. } = &**back {
++                    centered(
++                        batch,
++                        &versions::detail(address, back.protocol()),
++                        y - 18.0,
++                        0xffcccccc,
++                    );
++                }
++                centered(batch, &versions::warning(), y + 155.0, 0xffffcc66);
++            }
++            Self::Direct { address, .. } => {
+                 // DirectJoinServerScreen: the title at 20, the label at 100
+                 // and the box at 116.
+                 centered(
+@@ -1700,21 +1808,26 @@ impl Screen {
+             Self::Page(form) => form.confirm(),
+             Self::Friend { code, .. } if crate::net::is_invite(code, false) => Outcome::Connect {
+                 address: format!("{}{code}", crate::net::FRIEND),
++                protocol: None,
+                 lan: false,
+                 server_name: None,
+             },
+-            Self::Direct { address } if servers::is_valid_address(address) => Outcome::Connect {
+-                address: direct_address(address),
+-                lan: false,
+-                server_name: None,
+-            },
++            Self::Direct { address, .. } if servers::is_valid_address(address) => {
++                Outcome::Connect {
++                    protocol: self.protocol(),
++                    address: direct_address(address),
++                    lan: false,
++                    server_name: None,
++                }
++            }
+             Self::List {
+                 servers,
+                 selected,
+                 lan,
+                 ..
+             } => match selected.and_then(|i| entry_address(servers, lan, i)) {
+-                Some((address, lan, server_name)) => Outcome::Connect {
++                Some((address, lan, server_name, protocol)) => Outcome::Connect {
++                    protocol,
+                     address,
+                     lan,
+                     server_name,
+@@ -1758,7 +1871,33 @@ impl Screen {
+         if let Self::Page(form) = self {
+             return form.click(id, x, y);
+         }
++        if matches!(self, Self::Edit { .. } | Self::Direct { .. })
++            && id == Some(versions::PICK)
++            && crate::net::older_servers_enabled()
++        {
++            return Outcome::Open(Box::new(Self::Protocol {
++                page: versions::page_of(self.protocol()),
++                back: Box::new(self.clone()),
++            }));
++        }
+         match (&mut *self, id) {
++            (Self::Protocol { back, page }, Some(id)) => match id {
++                versions::PREV if *page > 0 => *page -= 1,
++                versions::NEXT if *page + 1 < versions::pages() => *page += 1,
++                versions::CANCEL => return Outcome::Open(back.clone()),
++                _ => {
++                    if let Some(next) = versions::pick(*page, id) {
++                        match &mut **back {
++                            Self::Edit { protocol, .. } => *protocol = EditProtocol::Selected(next),
++                            Self::Direct { address, protocols } => {
++                                protocols.insert(direct_address(address), next);
++                            }
++                            _ => {}
++                        }
++                        return Outcome::Open(back.clone());
++                    }
++                }
++            },
+             (
+                 Self::List {
+                     servers,
+@@ -1768,10 +1907,11 @@ impl Screen {
+                 },
+                 Some(40),
+             ) => {
+-                if let Some((address, lan, server_name)) =
++                if let Some((address, lan, server_name, protocol)) =
+                     selected.and_then(|i| entry_address(servers, lan, i))
+                 {
+                     return Outcome::Connect {
++                        protocol,
+                         address,
+                         lan,
+                         server_name,
+@@ -1781,6 +1921,7 @@ impl Screen {
+             (Self::List { .. }, Some(41)) => {
+                 return Outcome::Open(Box::new(Self::Direct {
+                     address: String::new(),
++                    protocols: direct_choices(saves),
+                 }));
+             }
+             (Self::List { .. }, Some(47)) => return Outcome::Open(Box::new(Self::friend(false))),
+@@ -1791,6 +1932,7 @@ impl Screen {
+                     address: String::new(),
+                     focus: 1,
+                     packs: None,
++                    protocol: EditProtocol::Inherit(direct_choices(saves)),
+                 }));
+             }
+             (
+@@ -1807,6 +1949,7 @@ impl Screen {
+                         address: s.ip,
+                         focus: 0,
+                         packs: s.accept_textures,
++                        protocol: EditProtocol::Selected(s.protocol),
+                     }));
+                 }
+             }
+@@ -1876,6 +2019,7 @@ impl Screen {
+                         *selected = Some(k);
+                         return Outcome::Connect {
+                             address: servers[k].ip.clone(),
++                            protocol: servers[k].protocol,
+                             lan: false,
+                             server_name: Some(servers[k].name.clone()),
+                         };
+@@ -1906,10 +2050,12 @@ impl Screen {
+                     None => None,
+                 };
+                 if let Some(index) = index
+-                    && let Some((address, lan, server_name)) = entry_address(servers, lan, index)
++                    && let Some((address, lan, server_name, protocol)) =
++                        entry_address(servers, lan, index)
+                 {
+                     if *selected == Some(index) {
+                         return Outcome::Connect {
++                            protocol,
+                             address,
+                             lan,
+                             server_name,
+@@ -1939,6 +2085,7 @@ impl Screen {
+                     name,
+                     address,
+                     packs,
++                    protocol,
+                     ..
+                 },
+                 Some(50),
+@@ -1948,11 +2095,13 @@ impl Screen {
+                 let (mut list, mut hidden) = servers::load_all(&servers_file(saves));
+                 let mut entry = ServerEntry::new(name.trim(), address.trim());
+                 entry.accept_textures = *packs;
++                entry.protocol = protocol.for_address(address);
+                 match index.and_then(|i| list.get_mut(i)) {
+                     Some(e) => {
+                         e.name = entry.name;
+                         e.ip = entry.ip;
+                         e.accept_textures = entry.accept_textures;
++                        e.protocol = entry.protocol;
+                     }
+                     // addServerCallback: ServerList.unhide brings back a hidden entry
+                     // for the address, given the new name and icon
+@@ -1962,6 +2111,11 @@ impl Screen {
+                             let mut e = hidden.remove(h);
+                             e.name = entry.name;
+                             e.icon = entry.icon;
++                            if crate::net::older_servers_enabled()
++                                && matches!(protocol, EditProtocol::Selected(_))
++                            {
++                                e.protocol = entry.protocol;
++                            }
+                             list.push(e);
+                         }
+                         None => list.push(entry),
+@@ -2016,10 +2170,12 @@ impl Screen {
+                 CONFIRM_LINK_NO => return Outcome::Open(parent.clone()),
+                 _ => {}
+             },
+-            (Self::Direct { address }, Some(52)) => {
++            (Self::Direct { address, protocols }, Some(52)) => {
++                let protocol = direct_choice(protocols, address);
+                 let address = direct_address(address);
+-                remember_direct_join(saves, &address);
++                remember_protocol(saves, &address, protocol);
+                 return Outcome::Connect {
++                    protocol,
+                     address,
+                     lan: false,
+                     server_name: None,
+@@ -2030,6 +2186,7 @@ impl Screen {
+                     let code: String = code.chars().filter(|c| !c.is_whitespace()).collect();
+                     return Outcome::Connect {
+                         address: format!("{}{code}", crate::net::FRIEND),
++                        protocol: None,
+                         lan: false,
+                         server_name: None,
+                     };
+@@ -2200,10 +2357,8 @@ impl Screen {
+                 // A button has the focus.
+                 _ => None,
+             },
+-            Self::Direct { address } => Some(address),
+-            Self::Friend {
+-                code, focus, ..
+-            } => match *focus {
++            Self::Direct { address, .. } => Some(address),
++            Self::Friend { code, focus, .. } => match *focus {
+                 0 => Some(code),
+                 _ => None,
+             },
+@@ -2339,6 +2494,7 @@ impl Screen {
+             Self::Disconnected { back, .. } => back.outcome(saves),
+             // ConfirmScreen.keyPressed: Escape answers no.
+             Self::ConfirmDelete { list, .. } => Outcome::Open(list.clone()),
++            Self::Protocol { back, .. } => Outcome::Open(back.clone()),
+             Self::ConfirmLink { parent, .. } => Outcome::Open(parent.clone()),
+             _ => Outcome::Open(Box::new(Self::list(saves))),
+         }
+@@ -2349,20 +2505,72 @@ impl Screen {
+ /// or hidden (`ServerList.get`), gets a hidden one named
+ /// `selectServer.defaultName`, which keeps the server's resource pack and Code
+ /// of Conduct answers. A friend's invite gets none.
+-pub fn remember_direct_join(saves: &Path, address: &str) {
++pub fn remember_direct_join(saves: &Path, address: &str) -> Option<i32> {
++    remember_entry(saves, address, None)
++}
++fn direct_choices(saves: &Path) -> std::collections::HashMap<String, Option<i32>> {
++    let _guard = servers::lock();
++    let (_, hidden) = servers::load_all(&servers_file(saves));
++    // remember_entry updates the first, newest hidden row. Some imported
++    // lists contain older duplicates with the same address.
++    hidden
++        .into_iter()
++        .rev()
++        .map(|s| (s.ip, s.protocol))
++        .collect()
++}
++fn direct_choice(
++    rows: &std::collections::HashMap<String, Option<i32>>,
++    address: &str,
++) -> Option<i32> {
++    let target = direct_address(address);
++    if target.starts_with(crate::net::FRIEND) {
++        return None;
++    }
++    // A version picked in an empty form applies to the address typed next.
++    rows.get(&target)
++        .or_else(|| rows.get(""))
++        .copied()
++        .flatten()
++}
++pub(crate) fn remember_protocol(saves: &Path, address: &str, protocol: Option<i32>) {
++    remember_entry(
++        saves,
++        address,
++        crate::net::older_servers_enabled().then_some(protocol),
++    );
++}
++fn remember_entry(saves: &Path, address: &str, selection: Option<Option<i32>>) -> Option<i32> {
+     if address.starts_with(crate::net::FRIEND) {
+-        return;
++        return None;
+     }
+     let file = servers_file(saves);
+     let _guard = servers::lock();
+-    let (shown, hidden) = servers::load_all(&file);
+-    if shown.iter().chain(&hidden).any(|s| s.ip == address) {
+-        return;
++    let (shown, mut hidden) = servers::load_all(&file);
++    if let Some(row) = hidden.iter_mut().find(|s| s.ip == address) {
++        if let Some(protocol) = selection
++            && row.protocol != protocol
++        {
++            row.protocol = protocol;
++            if let Err(e) = servers::save_all(&file, &shown, &hidden) {
++                log::warn!("could not save {}: {e}", file.display());
++            }
++        }
++        return hidden
++            .iter()
++            .find(|s| s.ip == address)
++            .and_then(|s| s.protocol);
++    }
++    if shown.iter().any(|s| s.ip == address) && selection.flatten().is_none() {
++        return None;
+     }
+     let name = crate::lang::get_or("selectServer.defaultName", "Minecraft Server");
+-    if let Err(e) = servers::add_hidden(&file, ServerEntry::new(&name, address)) {
++    let mut entry = ServerEntry::new(&name, address);
++    entry.protocol = selection.flatten();
++    if let Err(e) = servers::add_hidden(&file, entry) {
+         log::warn!("could not save {}: {e}", file.display());
+     }
++    selection.flatten()
+ }
+
+ /// Direct Connection's address; a full invite code pasted there joins the
+@@ -2486,6 +2694,31 @@ pub fn wrap(text: &str, width: f32, atlas: &HudAtlas) -> Vec<String> {
+ mod tests {
+     use super::*;
+
++    #[test]
++    fn hidden_protocol_is_consistent_for_native_direct_and_add() {
++        let root = tempfile::tempdir().unwrap();
++        let saves = root.path().join("saves");
++        std::fs::create_dir_all(&saves).unwrap();
++        let address = "127.0.0.1:21014";
++        let mut newest = ServerEntry::new("newest", address);
++        newest.protocol = Some(47);
++        let mut old = ServerEntry::new("older", address);
++        old.protocol = Some(763);
++        servers::save_all(&servers_file(&saves), &[], &[newest, old]).unwrap();
++        assert_eq!(remember_direct_join(&saves, address), Some(47));
++        let rows = direct_choices(&saves);
++        assert_eq!(direct_choice(&rows, address), Some(47));
++        assert_eq!(direct_choice(&rows, "127.0.0.1:12345"), None);
++        let inherit = EditProtocol::Inherit(rows);
++        assert_eq!(inherit.for_address(address), Some(47));
++        assert_eq!(EditProtocol::Selected(None).for_address(address), None);
++        assert_eq!(remember_entry(&saves, address, Some(Some(5))), Some(5));
++        assert_eq!(direct_choice(&direct_choices(&saves), address), Some(5));
++        assert_eq!(remember_direct_join(&saves, "friend:ignore"), None);
++        assert_eq!(remember_entry(&saves, address, Some(None)), None);
++        assert_eq!(direct_choice(&direct_choices(&saves), address), None);
++    }
++
+     /// `Screen::click` as the title applies it: an `Open` replaces the screen.
+     fn click(
+         screen: &mut Screen,
+@@ -2590,6 +2823,7 @@ mod tests {
+             }
+             let Outcome::Connect {
+                 address: actual,
++                protocol: _,
+                 lan,
+                 server_name,
+             } = click(
+@@ -2608,6 +2842,7 @@ mod tests {
+             assert_eq!(server_name.as_deref(), expected_name);
+         }
+         let direct = Screen::Direct {
++            protocols: Default::default(),
+             address: address.into(),
+         };
+         assert!(matches!(
+@@ -2630,6 +2865,7 @@ mod tests {
+             ("play..example.org", false),
+         ] {
+             let edit = Screen::Edit {
++                protocol: Default::default(),
+                 index: None,
+                 name: "Server".into(),
+                 address: address.into(),
+@@ -2638,6 +2874,7 @@ mod tests {
+             };
+             assert_eq!(enabled(&edit, 50), Some(valid), "Done: {address}");
+             let direct = Screen::Direct {
++                protocols: Default::default(),
+                 address: address.into(),
+             };
+             assert_eq!(enabled(&direct, 52), Some(valid), "Join Server: {address}");
+@@ -2719,13 +2956,20 @@ mod tests {
+         // a 1281-wide one 427 wide: vanilla's `height / 4` is 83 and
+         // `width / 2` 213, never 83.5 and 213.5.
+         let direct = Screen::Direct {
++            protocols: Default::default(),
+             address: "localhost".into(),
+         };
+         let at = |screen: &Screen, w, h| -> Vec<(f32, f32)> {
+             screen.buttons(w, h).iter().map(|b| (b.0, b.1)).collect()
+         };
+-        assert_eq!(at(&direct, 427.0, 334.0), [(113.0, 191.0), (113.0, 215.0)]);
+-        assert_eq!(at(&direct, 320.0, 240.0), [(60.0, 168.0), (60.0, 192.0)]);
++        assert_eq!(
++            at(&direct, 427.0, 334.0),
++            [(113.0, 167.0), (113.0, 191.0), (113.0, 215.0)]
++        );
++        assert_eq!(
++            at(&direct, 320.0, 240.0),
++            [(60.0, 144.0), (60.0, 168.0), (60.0, 192.0)]
++        );
+         let friend = Screen::Friend {
+             from_title: false,
+             code: String::new(),
+@@ -2820,9 +3064,9 @@ mod tests {
+
+     #[test]
+     fn rows_sit_two_pixels_under_the_header_and_scroll_with_the_list() {
+-        // 427x240 GUI: the list spans 33..180, rows 305 wide from x 61.
++        // 427x240 GUI: the list spans 33..156, rows 305 wide from x 61.
+         let size = (427.0, 240.0);
+-        assert_eq!(list_area(size.0, size.1), (33.0, 180.0, 61.0));
++        assert_eq!(list_area(size.0, size.1), (33.0, 156.0, 61.0));
+         assert_eq!(row_at(3, 0, (100.0, 35.0), size, 0.0), Some(Row::Server(0)));
+         assert_eq!(row_at(3, 0, (100.0, 70.9), size, 0.0), Some(Row::Server(0)));
+         assert_eq!(row_at(3, 0, (100.0, 71.0), size, 0.0), Some(Row::Server(1)));
+diff --git a/crates/horizon-client/src/net/queued_writer.rs b/crates/horizon-client/src/net/queued_writer.rs
+index 88228df..5e70bbd 100644
+--- a/crates/horizon-client/src/net/queued_writer.rs
++++ b/crates/horizon-client/src/net/queued_writer.rs
+@@ -40,6 +40,8 @@ pub(crate) struct Inner {
+     retired: AtomicBool,
+     terminal: AtomicBool,
+     version: ServerVersion,
++    wire: i32,
++    pub(super) legacy_chat: Option<Arc<horizon_protocol::adapter::pre_config::chat::Context>>,
+     /// The older release this writer's client is on (`ConnWriter::older_client`).
+     client: Option<ServerVersion>,
+     secure_chat: Box<dyn Fn() -> Option<bool> + Send + Sync>,
+@@ -160,6 +162,8 @@ impl QueuedWriter {
+         let closer = Arc::new(writer.closer()?);
+         let alive = Arc::new(AtomicBool::new(true));
+         let version = writer.server_version();
++        let wire = writer.wire_protocol();
++        let legacy_chat = writer.legacy_chat();
+         let client = writer.older_client();
+         let secure_chat = Box::new(writer.legacy_secure_chat_observer());
+         let (sender, receiver) = byte_channel::channel(CAPACITY).expect("nonzero writer capacity");
+@@ -218,6 +222,8 @@ impl QueuedWriter {
+             closer,
+             alive,
+             version,
++            wire,
++            legacy_chat,
+             client,
+             secure_chat,
+             phase: Mutex::new((0, Phase::Configuration)),
+@@ -250,6 +256,9 @@ impl QueuedWriter {
+     pub(crate) fn payload_capacity(&self) -> usize {
+         CAPACITY
+     }
++    pub(crate) fn wire_protocol(&self) -> i32 {
++        self.wire
++    }
+     pub(crate) fn server_version(&self) -> ServerVersion {
+         self.version
+     }
+@@ -305,26 +314,31 @@ impl QueuedWriter {
+         body: Vec<u8>,
+         id: &PayloadId,
+     ) -> std::result::Result<PreparedPayload, PayloadSendError> {
+-        self.prepare_contents(body)
+-            .map_err(|failure| match failure {
+-                PrepareFailure::Closed => PayloadSendError::Disconnected,
+-                PrepareFailure::Full => PayloadSendError::Backpressure,
+-                PrepareFailure::Encode(error) => {
+-                    if let Some(detail) = error.frame_limit() {
+-                        PayloadSendError::FrameTooLarge {
+-                            id: id.clone(),
+-                            stage: match detail.stage {
+-                                FrameSize::Encoded => PayloadFrameStage::Encoded,
+-                                FrameSize::Uncompressed => PayloadFrameStage::Uncompressed,
+-                            },
+-                            size: detail.size as u64,
+-                            limit: detail.limit as u64,
+-                        }
+-                    } else {
+-                        PayloadSendError::EncodeFailed(error.to_string())
++        // Plugin payloads follow the same FIFO and phase as ordinary adapted packets.
++        let prepared = if self.version == ServerVersion::Current {
++            self.prepare_contents(body)
++        } else {
++            self.prepare_job(WriteJob::Packet(body))
++        };
++        prepared.map_err(|failure| match failure {
++            PrepareFailure::Closed => PayloadSendError::Disconnected,
++            PrepareFailure::Full => PayloadSendError::Backpressure,
++            PrepareFailure::Encode(error) => {
++                if let Some(detail) = error.frame_limit() {
++                    PayloadSendError::FrameTooLarge {
++                        id: id.clone(),
++                        stage: match detail.stage {
++                            FrameSize::Encoded => PayloadFrameStage::Encoded,
++                            FrameSize::Uncompressed => PayloadFrameStage::Uncompressed,
++                        },
++                        size: detail.size as u64,
++                        limit: detail.limit as u64,
+                     }
++                } else {
++                    PayloadSendError::EncodeFailed(error.to_string())
+                 }
+-            })
++            }
++        })
+     }
+     fn prepare_contents(
+         &self,
+diff --git a/crates/horizon-client/src/net.rs b/crates/horizon-client/src/net.rs
+index 77319c9..9ab6580 100644
+--- a/crates/horizon-client/src/net.rs
++++ b/crates/horizon-client/src/net.rs
+@@ -348,7 +348,21 @@ impl Session {
+     pub fn reached(&self) -> Reached {
+         Reached::from_u8(self.reached.load(Ordering::Acquire))
+     }
+-    /// The negotiated wire release, once the connection has been established.
++    /// Actual remote protocol, including releases older than the intermediate codec.
++    pub fn wire_protocol(&self) -> i32 {
++        self.writer
++            .lock()
++            .unwrap()
++            .as_ref()
++            .map_or(PROTOCOL_VERSION, QueuedWriter::wire_protocol)
++    }
++    pub fn legacy_chat(&self) -> Option<Arc<horizon_protocol::adapter::pre_config::chat::Context>> {
++        self.writer.lock().unwrap().as_ref()?.legacy_chat.clone()
++    }
++    pub fn capabilities(&self) -> crate::multiversion::Capabilities {
++        crate::multiversion::Capabilities::for_protocol(self.wire_protocol())
++    }
++    /// The Horizon adapter selected for this connection.
+     pub fn server_version(&self) -> horizon_protocol::adapter::ServerVersion {
+         self.writer.lock().unwrap().as_ref().map_or(
+             horizon_protocol::adapter::ServerVersion::Current,
+@@ -373,9 +387,20 @@ impl Session {
+         info: cfg::ClientInformation,
+         lang: Arc<Language>,
+         resources: Arc<ItemData>,
++    ) -> Self {
++        Self::connect_protocol(address, name, auth, info, lang, resources, None)
++    }
++    pub fn connect_protocol(
++        address: &str,
++        name: &str,
++        auth: Option<Arc<AuthSession>>,
++        info: cfg::ClientInformation,
++        lang: Arc<Language>,
++        resources: Arc<ItemData>,
++        protocol: Option<i32>,
+     ) -> Self {
+         Self::start(
+-            address, name, auth, info, lang, None, None, resources, false,
++            address, name, auth, info, lang, None, None, resources, false, protocol,
+         )
+     }
+     /// `ClientHandshakePacketListenerImpl.handleHello`: LAN entries can continue
+@@ -389,7 +414,9 @@ impl Session {
+         lang: Arc<Language>,
+         resources: Arc<ItemData>,
+     ) -> Self {
+-        Self::start(address, name, auth, info, lang, None, None, resources, true)
++        Self::start(
++            address, name, auth, info, lang, None, None, resources, true, None,
++        )
+     }
+     /// `ConnectScreen.startConnecting` for a `transfer`: the cookies the
+     /// server stored carry to the new connection (`TransferState`).
+@@ -412,6 +439,7 @@ impl Session {
+             Some(cookies),
+             resources,
+             false,
++            None,
+         )
+     }
+     /// Join an integrated server through memory (`Connection.connectToLocalServer`). The
+@@ -436,6 +464,7 @@ impl Session {
+             None,
+             resources,
+             false,
++            None,
+         )
+     }
+     /// A lightweight session for studio replay playback without background network IO.
+@@ -473,6 +502,7 @@ impl Session {
+         cookies: Option<Cookies>,
+         resources: Arc<ItemData>,
+         lan: bool,
++        protocol: Option<i32>,
+     ) -> Self {
+         let (send, events) = event_channel();
+         let payload_events = send.clone();
+@@ -571,7 +601,7 @@ impl Session {
+                     local,
+                     &address_owned,
+                     &name_owned,
+-                    auth.as_deref(),
++                    auth.as_ref(),
+                     info,
+                     &lang,
+                     &send,
+@@ -588,6 +618,7 @@ impl Session {
+                     &thread_payloads,
+                     &thread_reached,
+                     &thread_cancelled,
++                    protocol,
+                 )
+             });
+             thread_payloads.close();
+@@ -1187,40 +1218,15 @@ fn older_servers_setting(value: Option<&std::ffi::OsStr>) -> bool {
+     value.is_none_or(|v| v != "0")
+ }
+
+-/// The older release a server speaks, by its status ping, when Horizon can translate it; `None` for the
+-/// pinned version, an unknown one, a failed ping, or with the feature off.
+-fn older_server(address: &str) -> Option<horizon_protocol::adapter::ServerVersion> {
+-    use horizon_protocol::adapter::ServerVersion;
+-    if !older_servers_enabled() {
+-        return None;
+-    }
+-    let (json, _) = match ping(address, Duration::from_secs(5)) {
+-        Ok(res) => res,
+-        Err(e) => {
+-            log::warn!("older_server ping failed for {address}: {e}");
+-            return None;
+-        }
+-    };
+-    let Some(protocol) = json["version"]["protocol"]
+-        .as_i64()
+-        .and_then(|p| i32::try_from(p).ok())
+-    else {
+-        log::warn!("older_server ping for {address} returned no valid protocol number");
+-        return None;
+-    };
+-    let Some(version) = ServerVersion::from_protocol(protocol) else {
+-        log::warn!("older_server ping for {address} returned unrecognized protocol {protocol}");
+-        return None;
+-    };
+-    (version != ServerVersion::Current).then_some(version)
+-}
+-
+ /// `Connection.exceptionCaught`: a read that timed out ends with
+ /// `disconnect.timeout`, any other failure with `disconnect.genericReason`
+ /// ("Internal Exception: ...") and the exception kept for its report
+ /// (`ClientCommonPacketListenerImpl.createDisconnectionInfo`); a stream the server closed ends
+ /// with `disconnect.endOfStream` (`Connection.channelInactive`).
+ fn connection_lost(e: horizon_protocol::Error, lang: &Language) -> Reason {
++    if e.0.starts_with("NCLR protocol ") {
++        return Reason::keyed_arg("nclr.protocol.incompatible", lang, &e.0);
++    }
+     if e.is_timed_out() {
+         Reason::plain(tr(lang, "disconnect.timeout"))
+     } else if e.is_end_of_stream() {
+@@ -1354,6 +1360,8 @@ fn login_once(
+     reached: &AtomicU8,
+     cancelled: &AtomicBool,
+     rate_limit_waits: &mut usize,
++    protocol: i32,
++    chat_keys: Option<&crate::auth::ChatKeyPair>,
+ ) -> Result<LoginAttempt, Reason> {
+     let fresh_socket = local.is_none();
+     let (host, port, mut c) = if let Some(pipe) = local {
+@@ -1403,11 +1411,9 @@ fn login_once(
+                 .write_raw(&token)
+                 .map_err(|e| Reason::plain(e.to_string()))?;
+         }
+-        if !address.starts_with(FRIEND)
+-            && let Some(version) = older_server(address)
+-        {
+-            log::info!("Joining {address} as a {} server", version.name());
+-            c.adapt(version);
++        if protocol != PROTOCOL_VERSION && !address.starts_with(FRIEND) {
++            c.adapt_protocol(protocol)
++                .map_err(|e| connection_lost(e, lang))?;
+         }
+         (host, port, c)
+     };
+@@ -1432,6 +1438,15 @@ fn login_once(
+     .map_err(e)?;
+     // Vanilla's login sends the account's profile id, or the offline one.
+     let uuid = auth.map_or_else(|| offline_uuid(name), |a| a.uuid);
++    let legacy_identity = c
++        .writer
++        .legacy_chat()
++        .zip(chat_keys)
++        .filter(|(chat, keys)| {
++            auth.is_some()
++                && !keys.public.has_expired(crate::auth::now_millis())
++                && chat.set_profile(uuid, &keys.public, keys.signature_v1.as_deref())
++        });
+     c.send(
+         &login::Serverbound::Hello(login::ServerHello {
+             name: name.to_owned(),
+@@ -1481,7 +1496,13 @@ fn login_once(
+                             return Err(aborted(lang));
+                         }
+                         match crate::auth::join_server(account, &hash) {
+-                            Ok(()) => break,
++                            Ok(()) => {
++                                if let Some((chat, keys)) = &legacy_identity {
++                                    chat.prove(uuid, &keys.private, &hello.challenge)
++                                        .map_err(e)?;
++                                }
++                                break;
++                            }
+                             Err(error) => {
+                                 let retry_after = error.retry_after();
+                                 if matches!(error, crate::auth::JoinError::RateLimited { .. })
+@@ -1566,7 +1587,7 @@ fn run(
+     local: Option<horizon_protocol::connection::Pipe>,
+     address: &str,
+     name: &str,
+-    auth: Option<&AuthSession>,
++    auth: Option<&Arc<AuthSession>>,
+     info: cfg::ClientInformation,
+     lang: &Language,
+     send: &ingress::Producer<Event>,
+@@ -1583,7 +1604,38 @@ fn run(
+     payloads: &Arc<crate::raw_payloads::Transport>,
+     reached: &AtomicU8,
+     cancelled: &AtomicBool,
++    choice: Option<i32>,
+ ) -> Result<Reason, Reason> {
++    if cancelled.load(Ordering::Acquire) {
++        return Err(aborted(lang));
++    }
++    // Resolve before opening the login socket. A rate-limit retry reuses this decision.
++    let protocol = if local.is_some() || address.starts_with(FRIEND) {
++        PROTOCOL_VERSION
++    } else {
++        let p = crate::multiversion::resolve(address, choice, transferred)
++            .map_err(|why| Reason::keyed_arg("nclr.protocol.incompatible", lang, why))?;
++        log::info!("Joining Java server with protocol {p} (selected {choice:?})");
++        p
++    };
++    let legacy_keys = if matches!(protocol, 759 | 760)
++        && let Some(account) = auth
++    {
++        crate::auth::prepare_chat_keys_for(account.clone(), true);
++        let deadline = std::time::Instant::now() + Duration::from_secs(5);
++        while crate::auth::chat_keys_for(account.uuid).is_none()
++            && crate::auth::chat_keys_pending(account.uuid)
++            && std::time::Instant::now() < deadline
++        {
++            if cancelled.load(Ordering::Acquire) {
++                return Err(aborted(lang));
++            }
++            std::thread::sleep(Duration::from_millis(25));
++        }
++        crate::auth::chat_keys_for(account.uuid)
++    } else {
++        None
++    };
+     // A 429 from the session service ends the login, not the connection:
+     // wait it out on the connecting screen (cancellable there), then start
+     // a fresh handshake on a fresh socket. A connection over a local pipe
+@@ -1599,7 +1651,7 @@ fn run(
+             local.take(),
+             address,
+             name,
+-            auth,
++            auth.map(Arc::as_ref),
+             lang,
+             send,
+             shared_counters,
+@@ -1609,6 +1661,8 @@ fn run(
+             reached,
+             cancelled,
+             &mut rate_limit_waits,
++            protocol,
++            legacy_keys.as_deref(),
+         )? {
+             LoginAttempt::LoggedIn(c, profile) => break (c, profile),
+             LoginAttempt::Ended(result) => return result,
+@@ -1814,6 +1868,19 @@ fn receive_play(
+             ) {
+                 Ok(p) => p,
+                 Err(err) => {
++                    if let Some(wire) = shared_writer
++                        .lock()
++                        .unwrap()
++                        .as_ref()
++                        .map(QueuedWriter::wire_protocol)
++                        .filter(|&p| p < 764)
++                    {
++                        return Err(Reason::keyed_arg(
++                            "nclr.protocol.incompatible",
++                            lang,
++                            &format!("NCLR protocol {wire} Play decode 0x{id:02x}"),
++                        ));
++                    }
+                     if id == horizon_protocol::ids::play::clientbound::PLAYER_POSITION
+                         && (34..=38).contains(&payload.len())
+                         && shared_writer.lock().unwrap().as_ref().is_some_and(|w| {
+@@ -3757,29 +3824,16 @@ mod tests {
+         ] {
+             let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+             let port = listener.local_addr().unwrap().port();
+-            let session = Session::connect(
++            let session = Session::connect_protocol(
+                 &format!("localhost:{port}"),
+                 "Probe",
+                 None,
+                 cfg::ClientInformation::new(8),
+                 Arc::new(Language::new()),
+                 Arc::clone(&data),
++                Some(PROTOCOL_VERSION),
+             );
+             let (stream, _) = listener.accept().unwrap();
+-            // Older-server detection pings the address on a second connection before the login
+-            // handshake goes out; dropping that one leaves the release unknown, so this one
+-            // (the login) is the one under test. With detection off no second one arrives.
+-            listener.set_nonblocking(true).unwrap();
+-            let waited = std::time::Instant::now();
+-            while waited.elapsed() < Duration::from_secs(2) {
+-                match listener.accept() {
+-                    Ok(_) => break,
+-                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+-                        std::thread::sleep(Duration::from_millis(20));
+-                    }
+-                    Err(e) => panic!("accept: {e}"),
+-                }
+-            }
+             stream
+                 .set_read_timeout(Some(Duration::from_secs(5)))
+                 .unwrap();
+@@ -5002,6 +5056,10 @@ mod tests {
+                 true
+             });
+             let address = format!("127.0.0.1:{port}");
++            // This listener only speaks login. Model the status response
++            // already obtained by the multiplayer list.
++            let ticket = crate::multiversion::begin(&address);
++            crate::multiversion::report(&address, ticket, i64::from(PROTOCOL_VERSION));
+             let connect = if lan {
+                 Session::connect_lan
+             } else {
+diff --git a/crates/horizon-client/src/reconnect.rs b/crates/horizon-client/src/reconnect.rs
+index 9912c2d..43cb13c 100644
+--- a/crates/horizon-client/src/reconnect.rs
++++ b/crates/horizon-client/src/reconnect.rs
+@@ -79,7 +79,7 @@ fn classified_key(key: &str) -> Option<bool> {
+     // whitelists, version refusals, the account's session refusals and
+     // Horizon's own refusals: never. Shutdowns, timeouts, a full server, a
+     // slow login and the session servers being down: retry.
+-    const NEVER: [&str; 17] = [
++    const NEVER: [&str; 18] = [
+         "multiplayer.disconnect.banned",
+         "multiplayer.disconnect.ip_banned",
+         "multiplayer.disconnect.kicked",
+@@ -94,6 +94,7 @@ fn classified_key(key: &str) -> Option<bool> {
+         "disconnect.loginFailedInfo.userBanned",
+         "horizon.multiplayer.not_signed_in",
+         "horizon.multiplayer.invalid_address",
++        "nclr.protocol.incompatible",
+         "horizon.multiplayer.incoming_too_large",
+         "horizon.multiplayer.peer_state_too_large",
+         crate::build_mismatch::KEY,
+diff --git a/crates/horizon-client/src/stations.rs b/crates/horizon-client/src/stations.rs
+index 9e04059..dabea4b 100644
+--- a/crates/horizon-client/src/stations.rs
++++ b/crates/horizon-client/src/stations.rs
+@@ -2494,6 +2494,7 @@ mod tests {
+         let banners = Banners::load(&root, &defaults);
+         let names = Names::default();
+         let env = menu::Env {
++            crafting_result: None,
+             crafting_remainder: None,
+             player: None,
+             player_entity_id: None,
+diff --git a/crates/horizon-client/src/title/tests.rs b/crates/horizon-client/src/title/tests.rs
+index db7738c..c1513ad 100644
+--- a/crates/horizon-client/src/title/tests.rs
++++ b/crates/horizon-client/src/title/tests.rs
+@@ -194,9 +194,11 @@ mod multiplayer_parent_navigation {
+     fn direct_and_add_edit_cancel_and_escape_return_to_list() {
+         for screen in [
+             Screen::Direct {
++                protocols: Default::default(),
+                 address: String::new(),
+             },
+             Screen::Edit {
++                protocol: Default::default(),
+                 index: None,
+                 name: String::new(),
+                 address: String::new(),
+@@ -204,6 +206,7 @@ mod multiplayer_parent_navigation {
+                 packs: None,
+             },
+             Screen::Edit {
++                protocol: Default::default(),
+                 index: Some(0),
+                 name: String::new(),
+                 address: String::new(),
+@@ -260,6 +263,7 @@ fn direct_connection_remembers_the_address_on_cancel_escape_and_join() {
+             lan: false,
+             realm: false,
+             server_name: None,
++            protocol: None,
+         }
+     );
+     assert_eq!(f.title.last_server, "localhost:25569");
+@@ -270,6 +274,73 @@ fn direct_connection_remembers_the_address_on_cancel_escape_and_join() {
+     assert!(f.title.focused_field().unwrap().1.is_empty());
+ }
+
++#[test]
++fn direct_picker_applies_every_page_without_changing_the_address() {
++    use crate::multiplayer::{Screen, servers_file};
++    use crate::multiversion as versions;
++    use horizon_protocol::servers::{self, ServerEntry};
++    let mut f = Fixture::new();
++    let address = "127.0.0.1:25569";
++    f.title.last_server = address.into();
++    let file = servers_file(&f.title.saves);
++    let mut row = ServerEntry::new("Saved direct choice", address);
++    row.protocol = Some(47);
++    servers::save_all(&file, &[], &[row]).unwrap();
++    f.click("Multiplayer");
++    f.click("Proceed");
++    f.click("Direct Connection");
++    let press = |t: &mut Title, id| {
++        let (x, y) = button_middle(t, id);
++        t.click(x, y, (480., 262.)).0
++    };
++    press(&mut f.title, versions::PICK);
++    if !crate::net::older_servers_enabled() {
++        assert!(matches!(
++            f.title.mode,
++            Mode::Multiplayer(Screen::Direct { .. })
++        ));
++        f.click("Join Server");
++        assert_eq!(servers::load_all(&file).1[0].protocol, Some(47));
++        return;
++    }
++    assert!(
++        matches!(&f.title.mode,Mode::Multiplayer(Screen::Protocol{page,..}) if *page==versions::page_of(Some(47)))
++    );
++    f.title.escape();
++    assert_eq!(f.title.focused_field().unwrap().1, address);
++    press(&mut f.title, versions::PICK);
++    press(&mut f.title, versions::CANCEL);
++    assert_eq!(f.title.focused_field().unwrap().1, address);
++    for (i, expected) in std::iter::once(None)
++        .chain(horizon_protocol::adapter::pre_config::versions().map(|v| Some(v.0)))
++        .enumerate()
++    {
++        press(&mut f.title, versions::PICK);
++        let page = versions::page_of(expected);
++        let Mode::Multiplayer(Screen::Protocol { page: current, .. }) = &f.title.mode else {
++            panic!("picker")
++        };
++        let from = *current;
++        for _ in page..from {
++            press(&mut f.title, versions::PREV);
++        }
++        for _ in from..page {
++            press(&mut f.title, versions::NEXT);
++        }
++        let offset = i % usize::from(versions::PREV - versions::FIRST);
++        press(&mut f.title, versions::FIRST + offset as u8);
++        assert_eq!(f.title.focused_field().unwrap().1, address);
++        let request = f.click("Join Server");
++        assert!(
++            matches!(request,Action::Connect{protocol,..} if protocol==expected),
++            "{expected:?}"
++        );
++        let (_, hidden) = servers::load_all(&file);
++        assert_eq!(hidden.len(), 1);
++        assert_eq!(hidden[0].protocol, expected);
++    }
++}
++
+ /// While the game gates the title (a mod listens to the screen hooks), the
+ /// multiplayer list's own steps are asked for, not applied: the game fires
+ /// `screen_opening` first, then applies them (`take_requested`).
+@@ -292,7 +363,7 @@ fn a_gated_title_asks_for_the_multiplayer_lists_steps() {
+         .expect("Direct Connection is asked for");
+     assert!(matches!(
+         &next,
+-        Mode::Multiplayer(Screen::Direct { address }) if address == "localhost:25566"
++        Mode::Multiplayer(Screen::Direct { address, .. }) if address == "localhost:25566"
+     ));
+     f.title.mode = next;
+     f.title.escape();
+@@ -1774,6 +1845,7 @@ fn tab_walks_the_edit_server_screen_through_its_buttons() {
+     let size = (854.0, 480.0);
+     let mut f = Fixture::new();
+     f.title.mode = Mode::Multiplayer(Screen::Edit {
++        protocol: Default::default(),
+         index: None,
+         name: "Minecraft Server".into(),
+         address: "localhost".into(),
+@@ -1784,22 +1856,16 @@ fn tab_walks_the_edit_server_screen_through_its_buttons() {
+         Mode::Multiplayer(Screen::Edit { focus, .. }) => (*focus, f.title.focused_button),
+         _ => panic!("edit"),
+     };
+-    let mut seen = Vec::new();
+-    for _ in 0..5 {
++    // A disabled version button must be skipped when tabbing in either direction.
++    let mut expected = vec![(1, None), (2, Some(60))];
++    if crate::net::older_servers_enabled() {
++        expected.push((2, Some(crate::multiversion::PICK)));
++    }
++    expected.extend([(2, Some(50)), (2, Some(51)), (0, None)]);
++    for target in expected {
+         f.title.tab_dir(false, size);
+-        seen.push(focus(&f));
++        assert_eq!(focus(&f), target);
+     }
+-    // Address, then packs (60), Done (50), Cancel (51), and round to the name.
+-    assert_eq!(
+-        seen,
+-        [
+-            (1, None),
+-            (2, Some(60)),
+-            (2, Some(50)),
+-            (2, Some(51)),
+-            (0, None)
+-        ]
+-    );
+     // A button has the focus: typing goes nowhere.
+     f.title.tab_dir(true, size);
+     assert_eq!(focus(&f), (2, Some(51)));
+@@ -1818,6 +1884,7 @@ fn server_fields_edit_at_their_cursor() {
+     use winit::keyboard::KeyCode;
+     let mut f = Fixture::new();
+     f.title.mode = Mode::Multiplayer(crate::multiplayer::Screen::Edit {
++        protocol: Default::default(),
+         index: None,
+         name: "Minecraft Server".into(),
+         address: String::new(),
+@@ -1849,12 +1916,14 @@ fn server_fields_edit_at_their_cursor() {
+     };
+     assert_eq!(name, "Minecraft ServeXr");
+     f.title.mode = Mode::Multiplayer(crate::multiplayer::Screen::Direct {
++        protocols: Default::default(),
+         address: String::new(),
+     });
+     f.title.type_text("one two");
+     // Ctrl+Backspace deletes the word before the caret.
+     f.title.field_key(KeyCode::Backspace, true, false);
+-    let Mode::Multiplayer(crate::multiplayer::Screen::Direct { address }) = &f.title.mode else {
++    let Mode::Multiplayer(crate::multiplayer::Screen::Direct { address, .. }) = &f.title.mode
++    else {
+         panic!("direct");
+     };
+     assert_eq!(address, "one ");
+@@ -3236,6 +3305,7 @@ fn the_multiplayer_screens_have_their_own_ids() {
+     use crate::multiplayer::Screen as M;
+     assert_eq!(
+         M::Direct {
++            protocols: Default::default(),
+             address: String::new()
+         }
+         .id(),
+@@ -3243,6 +3313,7 @@ fn the_multiplayer_screens_have_their_own_ids() {
+     );
+     assert_eq!(
+         M::Edit {
++            protocol: Default::default(),
+             index: None,
+             name: String::new(),
+             address: String::new(),
+@@ -3254,6 +3325,7 @@ fn the_multiplayer_screens_have_their_own_ids() {
+     );
+     assert_eq!(
+         M::Edit {
++            protocol: Default::default(),
+             index: Some(0),
+             name: String::new(),
+             address: String::new(),
+@@ -3267,7 +3339,6 @@ fn the_multiplayer_screens_have_their_own_ids() {
+         M::Friend {
+             from_title: false,
+             code: String::new(),
+-            relay: String::new(),
+             focus: 0,
+         }
+         .id(),
+diff --git a/crates/horizon-client/src/title/title_request_tests.rs b/crates/horizon-client/src/title/title_request_tests.rs
+index 50f2de8..e1a42dc 100644
+--- a/crates/horizon-client/src/title/title_request_tests.rs
++++ b/crates/horizon-client/src/title/title_request_tests.rs
+@@ -23,7 +23,7 @@ fn a_join_is_direct_connections_and_keeps_the_address() {
+     let action = f.title.direct_join("play.example.net:25566");
+     assert!(matches!(
+         action,
+-        Some(Action::Connect { ref address, lan: false, realm: false, server_name: None }) if address == "play.example.net:25566"
++        Some(Action::Connect { ref address, lan: false, realm: false, server_name: None, protocol: None }) if address == "play.example.net:25566"
+     ));
+     // Kept as the last direct address, a hidden entry of the server list.
+     let (shown, hidden) =
+diff --git a/crates/horizon-client/src/title.rs b/crates/horizon-client/src/title.rs
+index 0d8ce3d..bec6c91 100644
+--- a/crates/horizon-client/src/title.rs
++++ b/crates/horizon-client/src/title.rs
+@@ -490,6 +490,7 @@ pub enum Action {
+     },
+     Connect {
+         address: String,
++        protocol: Option<i32>,
+         lan: bool,
+         realm: bool,
+         /// The joined saved row's name (`None` for a direct, friend or Realm
+@@ -1571,11 +1572,12 @@ impl Title {
+         // Direct Connection keeps what was typed for its next opening (`remember_direct_address`).
+         self.last_server = address.to_owned();
+         let address = crate::multiplayer::direct_address(address);
+-        crate::multiplayer::remember_direct_join(&self.saves, &address);
++        let protocol = crate::multiplayer::remember_direct_join(&self.saves, &address);
+         Some(Action::Connect {
+             address,
+             lan: false,
+             realm: false,
++            protocol,
+             server_name: None,
+         })
+     }
+@@ -2085,6 +2087,7 @@ impl Title {
+             address,
+             lan: false,
+             realm: true,
++            protocol: None,
+             server_name: None,
+         })
+     }
+@@ -3316,6 +3319,7 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
+                         address,
+                         lan: false,
+                         realm: true,
++                        protocol: None,
+                         server_name: None,
+                     },
+                     crate::realms::Outcome::OpenUri(uri) => Action::OpenUri(uri),
+@@ -3355,11 +3359,13 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
+                 crate::multiplayer::Outcome::Connect {
+                     address,
+                     lan,
++                    protocol,
+                     server_name,
+                 } => Action::Connect {
+                     address,
+                     lan,
+                     realm: false,
++                    protocol,
+                     server_name,
+                 },
+                 // ConfirmLinkScreen's callback: the parent screen returns, then the link opens
+@@ -3963,6 +3969,7 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
+                         address,
+                         lan: false,
+                         realm: true,
++                        protocol: None,
+                         server_name: None,
+                     },
+                     true,
+@@ -3993,16 +4000,18 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
+                 crate::multiplayer::Outcome::Connect {
+                     address,
+                     lan,
++                    protocol,
+                     server_name,
+                 } => {
+                     if matches!(screen, crate::multiplayer::Screen::Direct { .. }) {
+-                        crate::multiplayer::remember_direct_join(&self.saves, &address);
++                        crate::multiplayer::remember_protocol(&self.saves, &address, protocol);
+                     }
+                     (
+                         Action::Connect {
+                             address,
+                             lan,
+                             realm: false,
++                            protocol,
+                             server_name,
+                         },
+                         true,
+@@ -4381,7 +4390,7 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
+         }
+     }
+     pub(crate) fn remember_direct_address(&mut self) {
+-        if let Mode::Multiplayer(crate::multiplayer::Screen::Direct { address }) = &self.mode {
++        if let Mode::Multiplayer(crate::multiplayer::Screen::Direct { address, .. }) = &self.mode {
+             self.last_server.clone_from(address);
+         }
+     }
+@@ -4404,7 +4413,9 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
+         };
+         match screen.click(hit, x, y, size, &self.saves) {
+             crate::multiplayer::Outcome::Open(mut next) => {
+-                if let crate::multiplayer::Screen::Direct { address } = &mut *next {
++                if matches!(screen, crate::multiplayer::Screen::List { .. })
++                    && let crate::multiplayer::Screen::Direct { address, .. } = &mut *next
++                {
+                     address.clone_from(&self.last_server);
+                 }
+                 self.set_mode(Mode::Multiplayer(*next));
+diff --git a/crates/horizon-client-render/src/auth.rs b/crates/horizon-client-render/src/auth.rs
+index 2cf04a7..7753611 100644
+--- a/crates/horizon-client-render/src/auth.rs
++++ b/crates/horizon-client-render/src/auth.rs
+@@ -464,6 +464,8 @@ fn join_server_once(session: &AuthSession, server_hash: &str) -> Result<(), Join
+ pub struct ChatKeyPair {
+     pub private: horizon_protocol::rsa::RsaPrivateKey,
+     pub public: horizon_protocol::secure_chat::ProfileKey,
++    /// The original 1.19 service signature is optional and not interchangeable with v2.
++    pub signature_v1: Option<Vec<u8>>,
+     pub refreshed_after: i64,
+ }
+ impl std::fmt::Debug for ChatKeyPair {
+@@ -548,6 +550,7 @@ pub fn parse_certificates(body: &str) -> Option<ChatKeyPair> {
+             key,
+             signature,
+         },
++        signature_v1: field("/publicKeySignature").and_then(crate::skins::base64_decode),
+         refreshed_after: parse_instant(field("/refreshedAfter")?)?,
+     })
+ }
+@@ -656,6 +659,16 @@ pub fn chat_keys_for(uuid: u128) -> Option<Arc<ChatKeyPair>> {
+         .filter(|k| !k.public.has_expired(now_millis()))
+ }
+
++/// 1.19 sends the profile certificate in Login Start, so the network
++/// thread may briefly wait for the account manager's first fetch.
++pub fn chat_keys_pending(uuid: u128) -> bool {
++    CHAT_KEYS
++        .lock()
++        .unwrap()
++        .get(&uuid)
++        .is_some_and(|state| state.fetching)
++}
++
+ /// Replace or clear the cached chat key pair for `uuid` (used by tests).
+ pub fn set_chat_keys_for(uuid: u128, pair: Option<Arc<ChatKeyPair>>) {
+     let mut accounts = CHAT_KEYS.lock().unwrap();
+diff --git a/crates/horizon-client-render/src/gfx/native_post.rs b/crates/horizon-client-render/src/gfx/native_post.rs
+index f88785d..5c9b26d 100644
+--- a/crates/horizon-client-render/src/gfx/native_post.rs
++++ b/crates/horizon-client-render/src/gfx/native_post.rs
+@@ -2523,6 +2523,8 @@ mod tests {
+             health: 15.0,
+             max_health: 20.0,
+             food: 10.0,
++            max_food: 20.0,
++            alive: true,
+             air: 150.0,
+             armor: 25.0,
+             spectator: false,
+diff --git a/crates/horizon-protocol/examples/probe.rs b/crates/horizon-protocol/examples/probe.rs
+index f41a048..8a128d1 100644
+--- a/crates/horizon-protocol/examples/probe.rs
++++ b/crates/horizon-protocol/examples/probe.rs
+@@ -35,10 +35,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
+             .ok_or("--server-protocol needs a number")?
+             .parse()?;
+         args.remove(at);
+-        Some(
+-            horizon_protocol::adapter::ServerVersion::from_protocol(protocol)
+-                .ok_or("unsupported server protocol")?,
+-        )
++        Some(protocol)
+     } else {
+         None
+     };
+@@ -52,7 +49,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
+     let mut c = Connection::connect(&host, port, Duration::from_secs(5))?;
+     c.reader.set_read_timeout(Some(Duration::from_secs(10)))?;
+     if let Some(version) = version {
+-        c.adapt(version);
++        c.adapt_protocol(version)?;
+     }
+     c.send(
+         &handshake::Serverbound::Intention(handshake::Intention {
+diff --git a/crates/horizon-protocol/src/adapter/session.rs b/crates/horizon-protocol/src/adapter/session.rs
+index 3e01857..52e57b8 100644
+--- a/crates/horizon-protocol/src/adapter/session.rs
++++ b/crates/horizon-protocol/src/adapter/session.rs
+@@ -43,6 +43,8 @@ fn from_u8(v: u8) -> State {
+ /// Shared by a connection's reader and writer.
+ pub struct Session {
+     pub version: ServerVersion,
++    wire_protocol: i32,
++    bridge: Option<Mutex<super::pre_config::Bridge>>,
+     /// Dimension of the last play login or respawn, for older packets with only a local block position.
+     pub(super) dimension: Mutex<String>,
+     /// Local entity id and last shift input, for pre-1.21.6 crouch commands.
+@@ -75,6 +77,8 @@ impl Session {
+     pub fn new(version: ServerVersion) -> Self {
+         Self {
+             version,
++            wire_protocol: version.protocol(),
++            bridge: None,
+             dimension: Mutex::new("minecraft:overworld".into()),
+             local_player: Mutex::new(None),
+             chat_index: std::sync::atomic::AtomicI32::new(0),
+@@ -96,6 +100,25 @@ impl Session {
+             outgoing: Mutex::new(Vec::new()),
+         }
+     }
++    /// One bridge per remote connection. The intermediate codec never escapes onto the wire.
++    pub fn for_protocol(protocol: i32) -> Result<Self> {
++        if let Some(version) = ServerVersion::from_protocol(protocol) {
++            return Ok(Self::new(version));
++        }
++        let mut session = Self::new(ServerVersion::V1_20_2);
++        session.bridge = Some(Mutex::new(super::pre_config::Bridge::new(protocol)?));
++        session.wire_protocol = protocol;
++        Ok(session)
++    }
++
++    pub fn legacy_chat(&self) -> Option<Arc<super::pre_config::chat::Context>> {
++        self.bridge.as_ref()?.lock().unwrap().chat.clone()
++    }
++
++    pub fn wire_protocol(&self) -> i32 {
++        self.wire_protocol
++    }
++
+     pub fn reading(&self) -> State {
+         from_u8(self.reading.load(Ordering::Acquire))
+     }
+@@ -143,6 +166,34 @@ impl Session {
+     /// A packet the server sent, as the pinned version numbers and lays it out. `None` drops it: Horizon
+     /// knows no such packet.
+     pub fn clientbound(&self, id: i32, payload: Vec<u8>) -> Result<Option<(i32, Vec<u8>)>> {
++        let Some(bridge) = &self.bridge else {
++            return self.clientbound_inner(id, payload);
++        };
++        let state = self.reading();
++        let packets = bridge
++            .lock()
++            .unwrap()
++            .incoming(state, id, payload)
++            .map_err(|e| {
++                super::pre_config::diagnostic(self.wire_protocol, state, "receive", id, e)
++            })?;
++        let mut ready = VecDeque::new();
++        for (mapped, bytes) in packets {
++            if let Some(packet) = self.clientbound_inner(mapped, bytes).map_err(|e| {
++                super::pre_config::diagnostic(self.wire_protocol, state, "decode", id, e)
++            })? {
++                ready.push_back(packet);
++            }
++            // A registry or entity can fan out again inside the 764 codec. Drain it
++            // before the next intermediate packet so configuration finishes in order.
++            ready.append(&mut self.incoming.lock().unwrap());
++        }
++        let first = ready.pop_front();
++        self.incoming.lock().unwrap().extend(ready);
++        Ok(first)
++    }
++
++    fn clientbound_inner(&self, id: i32, payload: Vec<u8>) -> Result<Option<(i32, Vec<u8>)>> {
+         let state = self.reading();
+         let recipe_book = if self.version.at_most(ServerVersion::V1_20_3) {
+             63
+@@ -185,6 +236,7 @@ impl Session {
+             Ok(Some((id, Some(translated)))) => Some((id, translated)),
+             Ok(Some((id, None))) => Some((id, payload)),
+             Ok(None) => None,
++            Err(e) if self.bridge.is_some() => return Err(e),
+             Err(e) => {
+                 log::warn!(
+                     "Horizon: could not translate {} packet {pinned} ({state:?}): {e}",
+@@ -213,6 +265,31 @@ impl Session {
+     /// A packet body (VarInt id + payload) Horizon sends, as this server numbers and lays it out. `None`:
+     /// the server has no such packet, so nothing is sent.
+     pub fn serverbound(&self, body: &[u8]) -> Result<Option<Vec<u8>>> {
++        let Some(bridge) = &self.bridge else {
++            return self.serverbound_inner(body);
++        };
++        let state = self.writing();
++        let id = Reader::new(body).varint()?;
++        let main = self.serverbound_inner(body).map_err(|e| {
++            super::pre_config::diagnostic(self.wire_protocol, state, "encode", id, e)
++        })?;
++        let extra = self.take_outgoing();
++        let mut bridge = bridge.lock().unwrap();
++        let mut wire = bridge.take_replies();
++        for body in main.into_iter().chain(extra) {
++            if let Some(body) = bridge.outgoing(state, body).map_err(|e| {
++                super::pre_config::diagnostic(self.wire_protocol, state, "send", id, e)
++            })? {
++                wire.push(body);
++            }
++        }
++        let mut wire = wire.into_iter();
++        let first = wire.next();
++        self.outgoing.lock().unwrap().extend(wire);
++        Ok(first)
++    }
++
++    fn serverbound_inner(&self, body: &[u8]) -> Result<Option<Vec<u8>>> {
+         let state = self.writing();
+         let mut r = Reader::new(body);
+         let id = r.varint()?;
+@@ -267,7 +344,7 @@ impl Session {
+         self.set_reading(next);
+         let mut w = Writer::new();
+         w.varint(ids::handshake::serverbound::INTENTION);
+-        w.varint(self.version.protocol());
++        w.varint(self.wire_protocol);
+         w.string(&host);
+         w.u16(port);
+         w.varint(intent);
+diff --git a/crates/horizon-protocol/src/adapter/translate/v1_21_5.rs b/crates/horizon-protocol/src/adapter/translate/v1_21_5.rs
+index 5a3010a..23f2baf 100644
+--- a/crates/horizon-protocol/src/adapter/translate/v1_21_5.rs
++++ b/crates/horizon-protocol/src/adapter/translate/v1_21_5.rs
+@@ -38,7 +38,11 @@ pub(super) fn clientbound(
+             palette.write(&mut out);
+         }
+     }
+-    if sections.remaining() != padding || sections.rest().iter().any(|byte| *byte != 0) {
++    // Some 1.21.5 servers and protocol proxies preserve the allocator tail
++    // with non-zero bytes. The section parser has already consumed every
++    // complete section, and the remaining bytes are bounded by the size
++    // calculation above, so they are padding regardless of their contents.
++    if sections.remaining() > padding {
+         return Err(crate::Error::new("invalid 1.21.5 chunk padding"));
+     }
+     w.byte_array(&out.data);
+@@ -206,7 +210,9 @@ mod tests {
+         for _ in 0..7 {
+             sections.i64(0);
+         }
+-        sections.bytes(&[0; 5]); // VarInt sizes: singleton 1+1, local/global 2+1.
++        sections.bytes(&[0, 0, 0, 0, 0]); // VarInt sizes: singleton 1+1, local/global 2+1.
++        let tail = sections.data.len() - 1;
++        sections.data[tail] = 0x7f; // non-zero allocator tail from a proxy
+         let mut w = Writer::new();
+         w.i32(2);
+         w.i32(-3);
+diff --git a/crates/horizon-protocol/src/adapter.rs b/crates/horizon-protocol/src/adapter.rs
+index 7325cb8..cf4df18 100644
+--- a/crates/horizon-protocol/src/adapter.rs
++++ b/crates/horizon-protocol/src/adapter.rs
+@@ -12,6 +12,7 @@ pub mod layout_26_2;
+ mod legacy;
+ #[doc(hidden)]
+ pub mod pinned_ids;
++pub mod pre_config;
+ pub mod session;
+ pub mod splash_sound;
+ mod translate;
+diff --git a/crates/horizon-protocol/src/buf.rs b/crates/horizon-protocol/src/buf.rs
+index b4e8e1f..7efcc23 100644
+--- a/crates/horizon-protocol/src/buf.rs
++++ b/crates/horizon-protocol/src/buf.rs
+@@ -390,6 +390,15 @@ impl<'a> Reader<'a> {
+         self.pos += used;
+         Ok(tag)
+     }
++    /// Through 1.20.1 packet NBT has a (usually empty) root name.
++    pub(crate) fn named_nbt(&mut self) -> Result<Tag> {
++        let (root, used) = nbt::read_named(&self.data[self.pos..], nbt::Limits::network())
++            .map_err(|_| Error::new("invalid named network NBT"))?;
++        self.charge(crate::retained::OwnedHeap::owned_heap_bytes(&root.tag))?;
++        self.pos += used;
++        Ok(root.tag)
++    }
++
+     pub fn long_array(&mut self) -> Result<Vec<i64>> {
+         self.collect(self.remaining() / 8, Self::i64)
+     }
+diff --git a/crates/horizon-protocol/src/connection.rs b/crates/horizon-protocol/src/connection.rs
+index df19ae5..782a1ee 100644
+--- a/crates/horizon-protocol/src/connection.rs
++++ b/crates/horizon-protocol/src/connection.rs
+@@ -361,6 +361,19 @@ impl Connection {
+         self.reader.adapter = session.clone();
+         self.writer.adapter = session;
+     }
++
++    /// Select exactly one remote server protocol before sending the intention.
++    pub fn adapt_protocol(&mut self, protocol: i32) -> Result<()> {
++        if let Some(version) = crate::adapter::ServerVersion::from_protocol(protocol) {
++            self.adapt(version);
++        } else {
++            let session = Arc::new(crate::adapter::Session::for_protocol(protocol)?);
++            self.reader.adapter = Some(session.clone());
++            self.writer.adapter = Some(session);
++        }
++        Ok(())
++    }
++
+     /// Serve a client of `version` from now on (after its handshake): packets are renumbered both ways
+     /// (crate::adapter::ClientSession). The pinned version needs nothing.
+     pub fn serve_older(&mut self, version: crate::adapter::ServerVersion) {
+@@ -779,12 +792,23 @@ impl ConnWriter {
+     }
+
+     /// The server release selected for this connection (local play uses the pinned release).
++    pub fn wire_protocol(&self) -> i32 {
++        self.adapter
++            .as_ref()
++            .map_or(crate::PROTOCOL_VERSION, |s| s.wire_protocol())
++    }
++
+     pub fn server_version(&self) -> crate::adapter::ServerVersion {
+         self.adapter
+             .as_ref()
+             .map_or(crate::adapter::ServerVersion::Current, |a| a.version)
+     }
+
++    /// The login-bound 1.19/1.19.2 certificate and chat chain for this connection.
++    pub fn legacy_chat(&self) -> Option<Arc<crate::adapter::pre_config::chat::Context>> {
++        self.adapter.as_ref()?.legacy_chat()
++    }
++
+     /// The old ServerData flag, once it arrived on a pre-component connection.
+     pub fn legacy_secure_chat_enforcement(&self) -> Option<bool> {
+         self.adapter
+diff --git a/crates/horizon-protocol/src/servers.rs b/crates/horizon-protocol/src/servers.rs
+index 30b5273..57b25cd 100644
+--- a/crates/horizon-protocol/src/servers.rs
++++ b/crates/horizon-protocol/src/servers.rs
+@@ -12,6 +12,8 @@ use std::path::Path;
+ pub struct ServerEntry {
+     pub name: String,
+     pub ip: String,
++    /// None uses the reported protocol. An explicit native number also skips the probe.
++    pub protocol: Option<i32>,
+     /// Base64 PNG favicon from the last status ping.
+     pub icon: Option<String>,
+     /// ServerPackStatus: None = prompt, Some(true) enabled, Some(false) disabled.
+@@ -25,6 +27,7 @@ impl ServerEntry {
+         Self {
+             name: name.to_owned(),
+             ip: ip.to_owned(),
++            protocol: None,
+             icon: None,
+             accept_textures: None,
+             accepted_code_of_conduct: 0,
+@@ -35,6 +38,9 @@ impl ServerEntry {
+             ("name", Tag::String(JavaString::from(self.name.as_str()))),
+             ("ip", Tag::String(JavaString::from(self.ip.as_str()))),
+         ];
++        if let Some(p) = self.protocol {
++            entries.push(("nclrProtocol", Tag::Int(p)));
++        }
+         if let Some(icon) = &self.icon {
+             entries.push(("icon", Tag::String(JavaString::from(icon.as_str()))));
+         }
+@@ -57,6 +63,10 @@ impl ServerEntry {
+         Some(Self {
+             name: string("name").unwrap_or_default(),
+             ip: string("ip")?,
++            protocol: match tag.get("nclrProtocol") {
++                Some(Tag::Int(n)) if crate::adapter::pre_config::supported(*n) => Some(*n),
++                _ => None,
++            },
+             icon: string("icon"),
+             accept_textures: match tag.get("acceptTextures") {
+                 Some(Tag::Byte(b)) => Some(*b != 0),

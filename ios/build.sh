@@ -106,6 +106,11 @@ if nclr_uses_swift_sidebar "$MAIN_SOURCE"; then
         grep -Fq '+[NCLRGameLaunchCoordinator runFromWindow:resources:gameHome:sessionPath:]' "$OUT/launcher-symbols.txt"
         grep -Fq '_horizon_ios_run' "$OUT/launcher-symbols.txt"
     fi
+    if grep -Fq 'moreServerVersionsChanged:' "$MAIN_SOURCE"; then
+        grep -Fq 'moreServerVersionsChanged:' "$OUT/launcher-symbols.txt"
+        python3 "$ROOT/scripts/check-multiversion-engine.py" "$APP/$APP_NAME"
+        cp "$ROOT/tools/multiversion/MIT-minecraft-data.txt" "$APP/MIT-minecraft-data.txt"
+    fi
     grep -Fq 'downloadSourceChanged:' "$OUT/launcher-symbols.txt"
     if grep -Fq 'horizon_ios_gamepad_state' "$MAIN_SOURCE"; then
         grep -Fq '_horizon_ios_gamepad_state' "$OUT/launcher-symbols.txt"

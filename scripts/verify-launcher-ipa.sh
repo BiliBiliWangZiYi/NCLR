@@ -94,6 +94,11 @@ PY
 grep -Fq 'downloadSourceChanged:' "$UPLOAD/symbols.txt"
 grep -Fq -- '-[NCLRResourceDownloader fetchResource:' "$UPLOAD/symbols.txt"
 grep -Fq 'downloadConcurrencyChanged:' "$UPLOAD/symbols.txt"
+if grep -Fq 'moreServerVersionsChanged:' "$SOURCE"; then
+    grep -Fq 'moreServerVersionsChanged:' "$UPLOAD/symbols.txt"
+    python3 "$ROOT/scripts/check-multiversion-engine.py" "$EXECUTABLE"
+    cmp "$ROOT/tools/multiversion/MIT-minecraft-data.txt" "$APP/MIT-minecraft-data.txt"
+fi
 # The preference getter may be inlined in the release build.
 strings "$EXECUTABLE" > "$UPLOAD/strings.txt"
 grep -Fq 'offline_access XboxLive.signin' "$UPLOAD/strings.txt"

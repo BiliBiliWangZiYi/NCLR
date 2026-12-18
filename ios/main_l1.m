@@ -282,6 +282,13 @@ static NSString *const kNCLRThemeKey = @"NCLRThemeDark";
 static NSString *const kNCLRThemeModeKey = @"NCLRThemeMode";
 static NSString *const kNCLRResourceMirrorKey = @"NCLRResourceUseBMCLAPI";
 static NSString *const kNCLRResourceConcurrencyKey = @"NCLRResourceDownloadConcurrency";
+static NSString *const kNCLRMoreServerVersionsKey = @"NCLRMoreServerVersions";
+
+static BOOL NCLRMoreServerVersionsEnabled(void) {
+    NSNumber *saved = [NSUserDefaults.standardUserDefaults objectForKey:kNCLRMoreServerVersionsKey];
+    return saved == nil || saved.boolValue;
+}
+
 static NSString *const kNCLRPageTransitionBlurKey = @"NCLRPageTransitionBlurEnabled";
 static NSString *const NCLRPageTransitionBlurPreferenceChangedNotification =
     @"NCLRPageTransitionBlurPreferenceChanged";
@@ -5996,6 +6003,7 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
     NSInteger screenLimit = launcherWindow.screen.maximumFramesPerSecond;
     BOOL highRefresh = screenLimit >= 120 && !NSProcessInfo.processInfo.isLowPowerModeEnabled;
     setenv("HORIZON_IOS_FPS", highRefresh ? "120" : "60", 1);
+    setenv("HORIZON_OLDER_SERVERS", NCLRMoreServerVersionsEnabled() ? "1" : "0", 1);
     unsetenv("HORIZON_NO_AUDIO");
     NCLRGameAudioActive = YES;
     NCLRConfigureAudioSessionForMixing();
@@ -7887,6 +7895,13 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     motion.accessibilityLabel = @"页面切换模糊效果";
     [motion addTarget:self action:@selector(pageBlurChanged:) forControlEvents:UIControlEventValueChanged];
 
+    UISwitch *moreVersions = [[UISwitch alloc] init];
+    moreVersions.on = NCLRMoreServerVersionsEnabled();
+    moreVersions.onTintColor = NCLRAccent();
+    moreVersions.accessibilityLabel = @"更多版本联机";
+    moreVersions.accessibilityIdentifier = @"nclr.settings.moreServerVersions";
+    [moreVersions addTarget:self action:@selector(moreServerVersionsChanged:) forControlEvents:UIControlEventValueChanged];
+
     BOOL gyroAvailable = [CMMotionManager new].gyroAvailable;
     UISwitch *gyroEnabled = [[UISwitch alloc] init];
     gyroEnabled.onTintColor = NCLRAccent();
@@ -7908,6 +7923,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     __weak typeof(self) weakSelf = self;
     [self hostPage:@"settings" values:@{
         @"theme": theme, @"source": source, @"downloadConcurrency": downloadConcurrency, @"wasm": wasm, @"motion": motion,
+        @"moreServerVersions": moreVersions,
         @"gyroEnabled": gyroEnabled, @"gyro": self.gyroSlider,
         @"gyroAxes": @[self.gyroInvertXSwitch, self.gyroInvertYSwitch], @"gyroAvailable": @(gyroAvailable),
         @"mouseLookSensitivity": self.mouseLookSensitivitySlider,
@@ -7989,6 +8005,10 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     [NCLRInputPreferences.shared save];
     [self.pageContent updateValues:@{@"mouseLookSensitivityValue": [NSString stringWithFormat:@"%.2f×", sender.value]}];
     horizon_ios_set_mouse_look_sensitivity(sender.value);
+}
+
+- (void)moreServerVersionsChanged:(UISwitch *)sender {
+    [NSUserDefaults.standardUserDefaults setBool:sender.isOn forKey:kNCLRMoreServerVersionsKey];
 }
 
 - (void)pageBlurChanged:(UISwitch *)sender {

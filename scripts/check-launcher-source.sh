@@ -24,6 +24,12 @@ fi
 
 grep -q 'initWithConcurrency:concurrency' "$MAIN_SOURCE"
 grep -q 'downloadConcurrencyChanged:' "$MAIN_SOURCE"
+if grep -Fq 'moreServerVersionsChanged:' "$MAIN_SOURCE" || [ "$MAIN_SOURCE" = "$ROOT/ios/main_l1.m" ]; then
+    grep -Fq 'setenv("HORIZON_OLDER_SERVERS", NCLRMoreServerVersionsEnabled()' "$MAIN_SOURCE"
+    grep -Fq '@selector(moreServerVersionsChanged:)' "$MAIN_SOURCE"
+    grep -Fq 'control("moreServerVersions"' "$ROOT/ios/NCLRLauncherPageContent.swift"
+    test -s "$ROOT/port/hzr-legacy/protocol/ids.bin"
+fi
 grep -q 'downloadSourceChanged:' "$MAIN_SOURCE"
 
 if nclr_uses_swift_sidebar "$MAIN_SOURCE"; then

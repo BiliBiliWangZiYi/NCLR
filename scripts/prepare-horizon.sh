@@ -1,6 +1,6 @@
 #!/bin/bash
 # Extract the pinned upstream Horizon, overlay NCLR's iOS port crates and
-# winit fork, then apply the NCLR engine delta for that base. The single
+# winit fork, then apply the NCLR engine delta for that base. The base
 # engine patch also carries the complete NclRf ABI 1 layer, so
 # `scripts/apply-nclrf.py` is no longer run on this branch.
 #
@@ -92,14 +92,29 @@ PY
 # winit and their assets were overlaid above; the delta excludes those
 # paths and the generated workspace manifest.
 ENGINE_PATCH="$ROOT/patches/nclr-engine-2da1c007.patch"
-if apply_horizon_patch --check "$ENGINE_PATCH"; then
+PROTOCOL_PATCH="$ROOT/patches/java-multiversion.patch"
+if [ "$fresh" = true ] || apply_horizon_patch --check "$ENGINE_PATCH" 2>/dev/null; then
     apply_horizon_patch "$ENGINE_PATCH"
-elif apply_horizon_patch --reverse --check "$ENGINE_PATCH"; then
-    echo "NCLR engine patch already applied"
+    apply_horizon_patch "$PROTOCOL_PATCH"
+elif python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH"; then
+    echo "NCLR engine and multiplayer patches already applied"
+elif python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH"; then
+    apply_horizon_patch "$PROTOCOL_PATCH"
 else
-    echo "NCLR engine patch does not apply to $PIN" >&2
+    echo "Engine patch set differs from $PIN. Prepare in a new HORIZON_DIR." >&2
     exit 1
 fi
+
+# The two standalone source directories belong to the new protocol layer.
+for module in protocol:protocol/src/adapter/pre_config client:client/src/multiversion; do
+    destination="$HORIZON_DIR/crates/horizon-${module#*:}"
+    rm -rf "$destination"
+    cp -R "$ROOT/port/hzr-legacy/${module%:*}" "$destination"
+done
+cp "$ROOT/tools/multiversion/acceptance.rs" \
+    "$HORIZON_DIR/crates/horizon-protocol/examples/nclr_acceptance.rs"
+cp "$ROOT/tools/multiversion/game.rs" \
+    "$HORIZON_DIR/crates/horizon-client/src/game/network/remote/nclr_live_tests.rs"
 
 # The engine patch carries the frozen NclRf ABI 1 contract and the media/food/
 # nearby host calls appended after it. Reject a stale or mismatched contract

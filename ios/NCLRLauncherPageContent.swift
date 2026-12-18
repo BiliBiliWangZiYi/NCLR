@@ -745,6 +745,12 @@ private struct LauncherPage: View {
                 text("同时下载 1–64 个资源文件，默认 64 路。修改后于下一次资源下载生效。", 11, .regular, "subdued")
             }
             settingsCard(spacing: 7) {
+                inputHeader("更多版本联机", icon: "network") {
+                    control("moreServerVersions", intrinsic: true)
+                }
+                text("自动识别 Java 版服务器协议，也可以在多人游戏中手动指定。旧版本兼容仍在测试中。关闭后只使用 26.3 协议，保留每个服务器的设置。", 12, .regular, "body")
+            }
+            settingsCard(spacing: 7) {
                 settingValue("WASM 模组内存", "wasmValue")
                 control("wasm")
                 text("wasm 模组共享的线性内存上限，默认 1024 MB，按 256 MB 调节。设备内存紧张或加载 wasm 模组闪退时调低；调高只放宽上限，不会预占内存。下次启动游戏生效。",

@@ -183,29 +183,42 @@ def check_preparation():
             'crates/horizon-client/src/game/network/lan_trading.rs',
             'crates/horizon-client/src/multiplayer.rs',
             'crates/horizon-client/src/net.rs',
+            'crates/horizon-client/src/multiversion/mod.rs',
+            'crates/horizon-protocol/src/adapter/pre_config/mod.rs',
+            'crates/horizon-protocol/examples/nclr_acceptance.rs',
+            'crates/horizon-client/src/game/network/remote/nclr_live_tests.rs',
+            'crates/horizon-protocol/src/adapter/session.rs',
+            'crates/horizon-protocol/src/servers.rs',
             'crates/horizon-client/tests/lan_bot.rs',
             'crates/hzr-p2p/src/lib.rs',
             'crates/horizon-mod-package/src/manifest.rs',
             'crates/horizon-client/src/mod_registry.rs',
             'crates/horizon-client/src/game/modding/mods/mod.rs',
         )]
+        for relative in ('crates/horizon-client/src/multiversion',
+                         'crates/horizon-protocol/src/adapter/pre_config'):
+            paths.extend(p for p in (horizon / relative).rglob('*') if p.is_file())
+        # Compare every patched integration point as well as the copied modules.
+        delta = (ROOT / 'patches/java-multiversion.patch').read_text().splitlines()
+        paths.extend(horizon / line[6:] for line in delta if line.startswith('+++ b/'))
         before = {path: path.read_bytes() for path in paths}
         run(['bash', 'scripts/prepare-horizon.sh'], env=env)
         assert before == {path: path.read_bytes() for path in paths}
         shutil.rmtree(horizon / 'crates/horizon-client-render/src/controlify_assets')
         env['GIT_CEILING_DIRECTORIES'] = str(horizon.parent)
-        for patch in ('merchant-offer-refresh', 'direct-multiplayer', 'ios-workbench-right-click', 'ios-gamemode-touchpad', 'ios-controller-hint-layout', 'ios-controller-settings-language', 'ios-controlify-ui', 'ios-controller-experience', 'ios-mod-version-compatibility',
-                      'ios-compact-recipe-book', 'ios-gameplay-controls-and-recipes', 'touchpad-button-modes',
-                      'ios-mouse-cursor-size', 'ios-mouse-cursor-style', 'ios-locked-mouse-cursor', 'ios-yggdrasil', 'ios-gamepad-touch-visibility', 'ios-controller', 'ios-input-audit',
-                      'ios-title-touch', 'ios-frame-generation', 'wasm-reservation', 'wasm-memory',
-                      'touchpad-sneak', 'touchpad-attack-indicator', 'touchpad-chat-scene', 'touchpad-esc-art',
-                      'touchpad-sprint', 'touchpad-sensitivity', 'touchpad-input-mode', 'touchpad-scene-opacity',
-                      'touchpad-menu', 'touchpad-opacity', 'touchpad-hardware-mode', 'touchpad-layout',
-                      'pixel-touch-controls', 'mod-api-touch-input', 'ios-srv-resolution', 'ios-all'):
-            command = ['git', '-C', horizon, 'apply', '--reverse']
+        (horizon / 'crates/horizon-client/src/game/network/remote/nclr_live_tests.rs').unlink()
+        (horizon / 'crates/horizon-protocol/examples/nclr_acceptance.rs').unlink()
+        shutil.rmtree(horizon / 'crates/horizon-client/src/multiversion')
+        shutil.rmtree(horizon / 'crates/horizon-protocol/src/adapter/pre_config')
+        for patch in ('java-multiversion', 'nclr-engine-2da1c007'):
             patch_path = ROOT / f'patches/{patch}.patch'
-            run(command + ['--check', patch_path], env=env)
-            run(command + [patch_path], env=env)
+            # Dispose of the check tree before doing any work on the fixture.
+            with tempfile.TemporaryDirectory(dir=temporary) as check:
+                root = Path(check) / 'scratch'
+                shutil.copytree(horizon, root)
+                run(['git', '-C', root, 'apply', '--reverse', '--check', patch_path],
+                    env={**env, 'GIT_CEILING_DIRECTORIES': str(root.parent.resolve())})
+            run(['git', '-C', horizon, 'apply', '--reverse', patch_path], env=env)
         # Source overlays are copied before patches are applied. Remove them in
         # the exact reverse of the preparation sequence for the disposable fixture.
         shutil.rmtree(horizon / 'third_party/winit')
