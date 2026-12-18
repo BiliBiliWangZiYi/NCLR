@@ -53,6 +53,10 @@ if nclr_uses_swift_page_content "$MAIN_SOURCE"; then
     test -s "$ROOT/ios/NCLRLauncherPageContent.h"
     test -s "$ROOT/ios/NCLRLauncherPageContent.swift"
     test -s "$ROOT/ios/NCLRHomeAppearance.swift"
+    grep -Fq 'if page == "mods" || page == "pack"' "$ROOT/ios/NCLRLauncherPageContent.swift"
+    grep -Fq 'model.action("delete", ["index": row.index, "id": row.id])' "$ROOT/ios/NCLRLauncherPageContent.swift"
+    grep -Fq -- '- (void)confirmDeleteOfFile:(NSString *)identifier atIndex:(NSInteger)index' "$MAIN_SOURCE"
+    grep -Fq '[NSFileManager.defaultManager removeItemAtPath:path error:&problem]' "$MAIN_SOURCE"
 fi
 
 if nclr_uses_touchpad_layout "$MAIN_SOURCE"; then
