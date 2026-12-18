@@ -1,6 +1,8 @@
 # 服务端交易刷新 API（`TradeCycling`）
 
-对应引擎补丁：`patches/0074-nclr-trade-cycling.patch`（NCLR issue #55）。
+对应引擎补丁：`patches/nclr-engine-2da1c007.patch`（NCLR issue #55；main 的
+`0074-nclr-trade-cycling.patch` 语义已移植进 2da1c007 的单一引擎补丁，旧 0074 补丁
+不用于本分支）。
 
 ## 用途
 
@@ -36,12 +38,23 @@ pub trait TradeCycling {
 3. 对 LAN 访客通过 `lan_trade_edit` 更新会话并重发 `MerchantOffers` 与容器内容；对主机自己打开的界面直接更新其会话（并修正滚动/焦点范围），本地界面立即使用新报价。
 4. 返回 true 表示已成功刷新；条件不满足、会话已消失或刷新失败返回 false，且不产生部分修改。
 
-这是只读条件检查 + 单次重生成；`can_cycle_trades` 不抽取随机数、不改变界面或存档。新报价只在交易界面打开期间生效；关闭交易界面时仍由现有 `merchant_closed`/`merchant_apply` 路径写回村民，之后的存档/读档沿用既有交易数据规则。
+这是只读条件检查 + 单次重生成；`can_cycle_trades` 不抽取随机数、不改变界面或存档。
+2da1c007 的 `merchant_sync_out`/`interact_trader` 语义是“界面打开期间村民就是 live
+offers 的持有者”（`The mob owns the live offers even while a menu is open`），因此本
+移植在更新开关交易会话的同时把新 offers 也写回村民（host 窗口直接同步；LAN 访客经
+`lan_trade_edit`/`merchant_update` 同步），关闭界面后保持新报价；之后的存档/读档沿用
+既有交易数据规则。
 
 ## ABI 与兼容性
 
-- 新 trait 作为两个追加 import 加入当前 import 表：`TradeCycling.can_cycle_trades` 为 **1472**，`TradeCycling.cycle_trades` 为 **1473**（当前 main 已有 1472 项，最后一项是 1471；issue #55 正文中的 1432/1433 来自较旧基线，不适用于本树）。
-- 旧 import 0..1471 全部不变；`legacy_abi1.json` 的冻结布局/映射、旧回调顺序、`MOD_ABI=1` 均未改动。旧模组无需重编。
+- 新 trait 作为两个追加 import 加入 **2da1c007 当前 2071 项** import 表之后：
+  `TradeCycling.can_cycle_trades` 为 **2071**，`TradeCycling.cycle_trades` 为
+  **2072**（合并前本分支最后一项是 id 2070
+  `ResourceHandler<FluidResource>::backing`；main 树曾用的 1472/1473 是旧 1472 项表上
+  的编号，在本树不适用）。
+- 旧 import **0..2070 全部不变**（更早的 frozen 0..1471 也逐一保持）；生成器的
+  `numbered_imports` 把 `TradeCycling` 两个调用固定排在所有既有和非 frozen 调用之后。
+  `legacy_abi1.json` 的冻结布局/映射、旧回调顺序、`MOD_ABI=1` 均未改动。旧模组无需重编。
 - 该扩展只增加 host 方法和一个非 Wire 的 trait，不增加 Wire 类型，因此不产生新的 wire layout/profile；现有 `legacy_abi1` 冻结布局（7170628247135325645）继续服务旧模组。无需新增其它 profile。
 - 使用本 API 的模组需要用含 `TradeCycling` 的新 SDK 重新编译；旧 SDK 模组仍可按 ABI1 兼容加载。
 

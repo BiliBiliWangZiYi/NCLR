@@ -54,7 +54,7 @@ python3 scripts/check-abi-diff.py \
 ## 2. FROZEN_IMPORTS 数据化校验：`scripts/gen-frozen-imports.py`
 
 单一事实来源是 prepared engine 里的 `abi/nclr-wire-contract.json`。脚本读取
-contract 的 2071 条 imports，和
+contract 的 2073 条 imports（含 TradeCycling 追加 2071/2072），和
 `crates/horizon-mod-api-gen/src/wire/calls.rs` 的 `FROZEN_IMPORTS` 比较：后者
 必须等于 contract imports 的前 N 条（当前 N=1472，即 87f37a 冻结前缀）。
 
@@ -64,7 +64,7 @@ python3 scripts/gen-frozen-imports.py --engine-root /path/to/prepared-engine
 python3 scripts/gen-frozen-imports.py --engine-root /path/to/prepared-engine --write
 ```
 
-当前输出：`FROZEN_IMPORTS OK: 1472 frozen imports match contract prefix (of 2071 total imports)`。
+当前输出：`FROZEN_IMPORTS OK: 1472 frozen imports match contract prefix (of 2073 total imports)`。
 `--write` 会保留现有 N（不改变冻结数量），只按 contract 重写条目，防止手工漂移。
 `legacy_abi1_payloads` 的字段/回调投影已从同一份 `abi/nclr-payload-projections.json` 的 `legacy_abi1_fields` / `legacy_abi1_callbacks` 编译期读取（见第 3.1 节）。
 

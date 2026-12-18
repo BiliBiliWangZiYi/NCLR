@@ -32,9 +32,10 @@
   + `ff19fd5 docs`；`upstream/horizon-87f37a` 仍为 `a51bf3c`。
 - 这次已经做的兼容工作：
   - 冻结的 1472 个 host import 固定在前面，上游新增的 599 个调用追加在后
-    （共 2071），media 1459..1467 与 NCLR 追加的 1468..1471 编号不变；
+    （2026-12-18 main 合并前共 2071；TradeCycling 追加 2071/2072 后共 2073），
+    media 1459..1467 与 NCLR 追加的 1468..1471 编号不变；
   - `legacy_abi1_payloads` 的 `ScreenView.menu_window` 投影 27→29；
-  - `abi/nclr-wire-contract.json` 重新冻结：1738 个 source hash、2071 imports、
+  - `abi/nclr-wire-contract.json` 重新冻结：1738 个 source hash、2071 imports（TradeCycling 后 2073）、
     1027 exports（旧 846 前缀 + 181 新回调）、新的 generated-host 哈希；
   - `crates/horizon-mod-wasm/src/legacy_abi1.json`（69ab572 legacy profile）不变。
 - 已验证：2da1c007 归档 + `prepare-horizon.sh` 重放成功；`check-media-abi.py`
@@ -197,7 +198,7 @@ changed call 被拒；iOS 宿主与模拟器/真机启动通过。
    失败→声明→通过。详见 `docs/nclr-p1-tooling.md`。）
 3. **冻结列表/投影数据化（已实现）**：`FROZEN_IMPORTS` 由
    `scripts/gen-frozen-imports.py` 从引擎 `abi/nclr-wire-contract.json` 校验/
-   重写（当前 1472 条等于 contract 2071 条的前缀，`--write` 保留冻结数量）。
+   重写（当前 1472 条等于 contract 2073 条的前缀，`--write` 保留冻结数量）。
    `legacy_abi1_payloads` 也改为从引擎 `abi/nclr-payload-projections.json` 的
    `legacy_abi1_fields`（字段+出现次数）与 `legacy_abi1_callbacks`（函数/旧文本/新文本）
    表编译期读取生成（仍是文本级投影，但数据已集中声明、计数不符会 fail；
@@ -284,3 +285,12 @@ ABI gate，Build WASM smoke 后跑旧模组夹具 runner）；新增 CI 步骤�
 私有 API 也遵守同一套规则：用 `nclr_` 前缀独立文件声明；只追加不改旧签名；
 新 API 冻结在契约里（排在公共冻结列表之后）；payload 变化同样要投影。具体
 手把手的添加方法见 [nclr-private-api-guide.md](nclr-private-api-guide.md)。
+
+## main 独有 TradeCycling 的语义移植
+
+`main` 的唯一独有提交 `4c8c223` 已 merge（保留历史）并把 TradeCycling 代码语义
+移植进 2da1c007 引擎补丁；其旧 0074 补丁/文档编号（1472/1473）不适用于本树。
+新 `ServerHost` supertrait 的两个 import 实际追加为 **2071**
+（`TradeCycling.can_cycle_trades`）与 **2072**（`TradeCycling.cycle_trades`）；
+既有 0..2070 全部不变，`abi/nclr-wire-contract.json` 已 refreeze 为 2073 imports。
+详见 `docs/trade-cycling.md` 与 `docs/upstream-horizon-2da1c007.md`。

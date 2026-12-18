@@ -198,4 +198,24 @@ target/CARGO_HOME 使用纯 ASCII 路径。
   需用 macOS CI 复验；游戏内行为/真机仍没有跑。
 - `scripts/test-wasm-std.py` 的 `check_preparation` 仍是旧的逐项补丁反向流程，
   `check_preflight` 依赖 macOS 打包工具链，整脚本仍未适配本接入方式。
-- 上游 `main` 可能继续前进；本分支只到 `2da1c007`。
+- 本分支引擎基线上游仍只到 `2da1c007`；NCLR-work 的 `main` 独有提交 `4c8c223`
+  （TradeCycling）已通过合并保留历史，且其引擎语义已移植到本分支，见下。
+
+## main 合并：服务端交易刷新（TradeCycling，issue #55）
+
+NCLR-work `main` 的独有提交 `4c8c223` 已 merge 进本分支（保留 main 历史）。
+它原先以旧 1472 项 import 表为基数的 `0074-nclr-trade-cycling.patch` 不再用于
+本树（已移除）；交易的语义移植直接进入 `patches/nclr-engine-2da1c007.patch` 与冻结契约：
+
+- `TradeCycling`（`can_cycle_trades` / `cycle_trades`）作为 `ServerHost` 的 supertrait；
+  词表 `trade_cycling.rs`、导出的 trait、host generator 的 `SERVER_HOST_TRAITS`
+  与 test-double 默认实现、generator 的 `areas_source`/`generate` 都已包含。
+- **import 编号按当前 2071 项契约实际追加**：`TradeCycling.can_cycle_trades = 2071`、
+  `TradeCycling.cycle_trades = 2072`（不是 main 的 1472/1473）。原有 id 0..2070
+  （包括 frozen 0..1471）一一不变；`legacy_abi1.json` 的旧布局/旧映射不动。
+- `crates/horizon-client/src/game/modding/native_trade_cycling.rs`（host 自己窗口与
+  LAN guest 会话的读取/重新生成/推送 + 测试）与 `trading.rs`/`lan_trading.rs` 的
+  可见性修改来自 main 语义，适配到 2da1c007 树。
+- `scripts/check-media-abi.py` 的 trade cycling 检查改为 2071/2072；
+  `scripts/apply-nclrf.py` 已在本分支废弃（early exit），不在其中恢复旧 0074 应用。
+  `docs/trade-cycling.md` 的 ABI 段落与补丁路径已同步到本树。

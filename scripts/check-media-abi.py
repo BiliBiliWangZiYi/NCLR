@@ -33,8 +33,10 @@ def check(engine):
         (1469, "Backend", "player_food_rules"),
         (1470, "BackendMut", "player_set_food_rules"),
         (1471, "ClientHost", "client_entities_in_range"),
-        (1472, "TradeCycling", "can_cycle_trades"),
-        (1473, "TradeCycling", "cycle_trades"),
+        # On upstream/horizon-2da1c007 the current contract already has 2071
+        # imports; trade cycling appends after those, not at main's old 1472/1473.
+        (2071, "TradeCycling", "can_cycle_trades"),
+        (2072, "TradeCycling", "cycle_trades"),
     ):
         if len(contract["imports"]) > i:
             checks.append((f"appended call {i}", contract["imports"][i], dict(id=i, owner=owner, method=method)))

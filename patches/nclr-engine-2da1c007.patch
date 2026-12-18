@@ -2527,10 +2527,10 @@ index 0000000000000000000000000000000000000000..bb6df51788cef884f72c1c4fac83134e
 +}
 diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
 new file mode 100644
-index 0000000000000000000000000000000000000000..f8d1f00098cfb6035ae5123291bfc0800097fbc5
+index 0000000000000000000000000000000000000000..cb605aff93f7371472209524a6a64b9bd03d85a0
 --- /dev/null
 +++ b/abi/nclr-wire-contract.json
-@@ -0,0 +1,17253 @@
+@@ -0,0 +1,17265 @@
 +{
 +  "schema": 1,
 +  "mod_abi": 1,
@@ -2557,7 +2557,7 @@ index 0000000000000000000000000000000000000000..f8d1f00098cfb6035ae5123291bfc080
 +    "crates/horizon-mod-api-gen/src/functions/tests.rs": "ab2db5a700e7e72c8d9485e703f1952ac2be27097ec3a521d8a39f17d8975ab6",
 +    "crates/horizon-mod-api-gen/src/game_modules.rs": "18f34f8cc9b7ef11442bb05ce27ef5d3bd5f7f634d9b4b4f8d1b74a89569a151",
 +    "crates/horizon-mod-api-gen/src/hook_targets.rs": "bc4346a95cc64c82853dbd5af2330f3d8b4d95e46e134b6a5e7854c73e6e8b24",
-+    "crates/horizon-mod-api-gen/src/host.rs": "dc416a85049468ac799bc5e41918d9e450dbb938ccf25ec128aedc0dc4c89176",
++    "crates/horizon-mod-api-gen/src/host.rs": "d0c3dfa32865f90a468e53b1dd8ab351aa869a3f5903f6244490a07d197dad07",
 +    "crates/horizon-mod-api-gen/src/host/access_refusals.rs": "d114984955a31181d542a751cfc3c795ebf85ade78baa5e2cf6018a48c19c26d",
 +    "crates/horizon-mod-api-gen/src/host/state_write_tests.rs": "4b7a83d1a5d1a26eb9c33c8c9b172bae5975153c42605aaea4fcb3161d417e75",
 +    "crates/horizon-mod-api-gen/src/host_boundary.rs": "37f9fa3daee0e9eeb986aae3c2b6394ee8052a2ac8a78a85fd761169a64f3027",
@@ -2591,7 +2591,7 @@ index 0000000000000000000000000000000000000000..f8d1f00098cfb6035ae5123291bfc080
 +    "crates/horizon-mod-api-gen/src/surface/wire_forms.rs": "c657e56ec23889c4d1ecdcfd4aa2dbcf7a3319d140cca2b4482787056c062ae6",
 +    "crates/horizon-mod-api-gen/src/wire/append.rs": "699b60fbf2231b7a182f0ee27b6a17ac7a1854d07403e321ef5aad1c0423d2d0",
 +    "crates/horizon-mod-api-gen/src/wire/borrowed.rs": "886d570ad909aad2e890d4d52c82147e63919aeda2a0e142ac7b29bc0578fcca",
-+    "crates/horizon-mod-api-gen/src/wire/calls.rs": "054944b5dc5ca22df47a142c699e526d02da0342cf1e9f495bc3d64b01528320",
++    "crates/horizon-mod-api-gen/src/wire/calls.rs": "922feb40431e9f23406f31a4b5bc537928fa138a0f41590ba68efc939caf714d",
 +    "crates/horizon-mod-api-gen/src/wire/host.rs": "3e4777093219133acd6a09fc5bcc53e305d0f0e242849ae862296b1b8bdb1d08",
 +    "abi/nclr-call-adapters.json": "30c293fb450132417cd35946ce98937b3b9ee9a18603da3611458741df71096e",
 +    "crates/horizon-mod-wasm/src/calls.rs": "9cd315c892569e0cd09680169c0b218a558dd53ea77a7fa0795e4b3f641d090a",
@@ -4278,9 +4278,11 @@ index 0000000000000000000000000000000000000000..f8d1f00098cfb6035ae5123291bfc080
 +    "crates/horizon-mod-vocab/src/world/terrain_view.rs": "25928b95b6b4dfdbbe68cbbf9c6f6697edc0a3349f1bfcd263c0af377fdd7aee",
 +    "crates/horizon-mod-vocab/src/world/ticket_controller.rs": "b3680f6c064714d16875d03a8665a605cda7a97a48b934d08c5f47a93e433d10",
 +    "crates/horizon-mod-vocab/src/world/types.rs": "62e19ddda223c35629f897babb3a5ae2d64e3b4c91e30a125bcf8a7891496538",
-+    "crates/horizon-mod-vocab/src/world/world_fluid.rs": "45982d5584d0a35a5fe82b1be9efd3e41a107acd40a743d46f7a21e16c506e78"
++    "crates/horizon-mod-vocab/src/world/world_fluid.rs": "45982d5584d0a35a5fe82b1be9efd3e41a107acd40a743d46f7a21e16c506e78",
++    "crates/horizon-mod-vocab/src/exports/trade_cycling.rs": "3eeead9a20c7753529c2e5d0b6d300537976ac912c9573568c6a951e780eb8f7",
++    "crates/horizon-mod-vocab/src/trade_cycling.rs": "3a4ebabbe2b5abd79d2f920d86356f79cdafac5f11065a6bdbe289d842693657"
 +  },
-+  "generated_host_sha256": "c22e3f3cc465c9ed09b6639f890801e0be61d19f0452b94a5d63474f36917966",
++  "generated_host_sha256": "488b58977173b072d7e31cd5c5eff159ea9db373c689e70161cf5ba7fe63cc7d",
 +  "imports": [
 +    {
 +      "id": 0,
@@ -14636,6 +14638,16 @@ index 0000000000000000000000000000000000000000..f8d1f00098cfb6035ae5123291bfc080
 +      "id": 2070,
 +      "owner": "ResourceHandler<FluidResource>",
 +      "method": "backing"
++    },
++    {
++      "id": 2071,
++      "owner": "TradeCycling",
++      "method": "can_cycle_trades"
++    },
++    {
++      "id": 2072,
++      "owner": "TradeCycling",
++      "method": "cycle_trades"
 +    }
 +  ],
 +  "exports": [
@@ -38047,9 +38059,18 @@ index 28978f03ba708fdfb41042735b53ef2e5ca9481a..553ba57f522ed1818b3b2ad34d149e7d
          tooltip
      }
 diff --git a/crates/horizon-client/src/game/items/trading.rs b/crates/horizon-client/src/game/items/trading.rs
-index 7df25170bf0aa5e0eb8e819f2f4db119f02846d0..86a9104df441999294c32c68b9e733f3119b2b9e 100644
+index 7df25170bf0aa5e0eb8e819f2f4db119f02846d0..a107fe5b8d30cb69ccda3a9097be472c3a2821de 100644
 --- a/crates/horizon-client/src/game/items/trading.rs
 +++ b/crates/horizon-client/src/game/items/trading.rs
+@@ -223,7 +223,7 @@ impl Game<'_> {
+     }
+     /// `AbstractVillager.addOffersFromTradeSet` with the world's random
+     /// sequence of the set, at the merchant's position.
+-    fn offers_from_set(
++    pub(super) fn offers_from_set(
+         &mut self,
+         set: &str,
+         variant: &str,
 @@ -617,6 +617,16 @@ impl Game<'_> {
          }
          let (mut session, traded) = self.merchant_apply(session, mob);
@@ -41016,6 +41037,661 @@ index 5f0afb19c7662b8a5fc23eb2867ab558e9fd421c..441c7894e294d84cd315496ab2dbddaa
          assert_eq!(
              read.abilities(),
              Some(mod_api::PlayerAbilities::from(
+diff --git a/crates/horizon-client/src/game/modding/native_trade_cycling.rs b/crates/horizon-client/src/game/modding/native_trade_cycling.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..f4d5e0098e7ae5695212d50146c27210473f6f75
+--- /dev/null
++++ b/crates/horizon-client/src/game/modding/native_trade_cycling.rs
+@@ -0,0 +1,649 @@
++//! Cycling a villager's open trade for native server mods: the server side of
++//! `mod_api::TradeCycling` (`ServerHost::can_cycle_trades` / `cycle_trades`).
++//!
++//! A mod asks whether the player's open trading screen is with a live villager
++//! that still has its job site and has gained no experience (`xp <= 0`), then
++//! rerolls the offers of the current level. Vanilla's `setOffers(null)` +
++//! `getOffers()` rolls the level's trade set from the world's `RandomSequences`
++//! (`Villager.updateTrades` / `AbstractVillager.addOffersFromTradeSet`); this
++//! module does the same and puts the new offers into the live session, so the
++//! screen the player is looking at refreshes without being reopened: a LAN
++//! guest is sent the new offers and slots, and the host's own open window in
++//! `Game::station` is updated in place.
++//!
++//! Two places hold an open trade:
++//! - a LAN guest's screen (the integrated server's owner trades as its
++//!   connection, so single player is here too) in `lan.play[conn].merchant`;
++//! - the host player's own screen, opened on this game, in `Game::station`.
++//! Both are found for a current `PlayerRef` (`player_handle_read`); a stale or
++//! unknown handle, a player with no open trade, or a trade whose mob or
++//! session does not qualify reads as "cannot cycle".
++use super::Game;
++use horizon_client::mobs::Species;
++use horizon_client::merchant::{self, MerchantOffer};
++use mod_api::PlayerRef;
++
++/// The open trading screen a cycle would replace, with what the new offers are
++/// rolled from. Built by a read-only pass over the live session.
++struct CycleTarget {
++    /// The LAN guest's connection; `None` for the host player's own window.
++    conn: Option<u32>,
++    /// The trade set of the session's profession and level.
++    set: String,
++    /// The session's villager type (`minecraft:plains`, ...).
++    variant: String,
++    /// The merchant's position for the trade context's origin.
++    origin: [f64; 3],
++}
++
++/// Puts freshly rolled `offers` into a live session: the menu's selection hint
++/// (and the active offer and predicted experience it points at) stay inside
++/// the new list, the trading player's special prices are recomputed, and the
++/// refresh event is queued for whoever applies the session.
++fn refresh_session(session: &mut merchant::Session, offers: Vec<MerchantOffer>) {
++    session.offers = offers;
++    session.selection_hint = session
++        .selection_hint
++        .min(session.offers.len().saturating_sub(1));
++    // The active offer and the predicted experience indexed the old list.
++    session.active = None;
++    session.future_xp = 0;
++    session.update_special_prices();
++    session.events.push(merchant::Event::OffersRefreshed);
++}
++
++impl Game<'_> {
++    /// The host player's UUID, when this server has a local host (the single
++    /// player / LAN world's owner); a dedicated server has none.
++    fn host_player_uuid(&self) -> Option<u128> {
++        self.level
++            .player_uuid
++            .map(horizon_client::lan::playerdata::ints_uuid)
++    }
++
++    /// The validated open trade for `player`, or None when there is nothing to
++    /// cycle. Read-only: no random draw and no write.
++    ///
++    /// A LAN guest's trade is found by their UUID among the play states with an
++    /// open merchant; the host's own trade is `self.station`'s merchant when
++    /// `player` names the local host. The trading mob must be a live,
++    /// unremoved villager with its JOB_SITE memory (`extra.home`), the session
++    /// must be a villager's (not a wandering trader's), no experience may have
++    /// been gained yet (`xp <= 0`).
++    fn trade_cycling_target(&self, player: PlayerRef) -> Option<CycleTarget> {
++        // Trade cycling is the server's: a client's screen is a copy, and its
++        // station has no trading mob to validate.
++        if !self.is_logical_server() {
++            return None;
++        }
++        // Reject a stale or unknown handle before reading anything about it.
++        self.player_handle_read(player)?;
++        let uuid = player.uuid();
++        if let Some(host) = self.lan.as_ref() {
++            for (conn, play) in &host.play {
++                let Some(gm) = play.merchant.as_ref() else {
++                    continue;
++                };
++                if host.hub.guest(*conn).is_none_or(|guest| guest.uuid != uuid) {
++                    continue;
++                }
++                return self.trade_cycling_target_for(Some(*conn), &gm.merchant);
++            }
++        }
++        if self.host_player_uuid() == Some(uuid)
++            && let Some(state) = self.station.as_ref().and_then(|s| s.merchant.as_deref())
++        {
++            return self.trade_cycling_target_for(None, state);
++        }
++        None
++    }
++
++    /// Validates one open `MerchantState` (the guest's or the host's) and takes
++    /// the trade set its offers come from. None, changing nothing, for a
++    /// wandering trader, another species, a dead or removed mob, a villager
++    /// without its job site, experience already earned, or a session whose
++    /// profession and level have no trade set.
++    fn trade_cycling_target_for(
++        &self,
++        conn: Option<u32>,
++        state: &super::trading::MerchantState,
++    ) -> Option<CycleTarget> {
++        let mob = state.mob.and_then(|id| {
++            self.mobs
++                .iter()
++                .find(|m| m.id == id && !m.removed)
++        })?;
++        // A wandering trader has offers but no job site and cannot be cycled;
++        // a dead (or removed) villager closes its screen and cannot either.
++        if !mob.alive() || mob.species() != Species::Villager || mob.extra.home.is_none() {
++            return None;
++        }
++        let session = &state.session;
++        // `session.villager` is false for a wandering trader; `xp > 0` means the
++        // villager has been traded with, so its offers are no longer the
++        // untouched first roll.
++        if !session.villager || session.xp > 0 {
++            return None;
++        }
++        // `AbstractVillager.getOffers`'s trade set for the session's profession
++        // and level. A session with no set (a nitwit, an unknown profession) has
++        // nothing to roll, as vanilla's `getOffers` would roll nothing.
++        let set = self
++            .stations()
++            .trades
++            .set_for(&session.profession, session.level);
++        Some(CycleTarget {
++            conn,
++            set,
++            variant: session.variant.clone(),
++            origin: session.origin,
++        })
++    }
++
++    /// `TradeCycling::can_cycle_trades`: whether `player` has an open villager
++    /// trade that may be cycled now. Read-only: draws no random and writes
++    /// nothing.
++    pub(super) fn can_cycle_trades(&self, player: PlayerRef) -> bool {
++        self.trade_cycling_target(player).is_some()
++    }
++
++    /// `TradeCycling::cycle_trades`: rerolls `player`'s open trade's current
++    /// level offers as vanilla's `setOffers(null)` + `getOffers()` does (the
++    /// trade set's world random sequence is drawn), then updates the live
++    /// session and refreshes the open screen. The session's experience, level,
++    /// profession and villager type are kept; the merchant's own random is not
++    /// drawn. False, changing nothing, wherever [`Self::can_cycle_trades`] is
++    /// false.
++    pub(super) fn cycle_trades(&mut self, player: PlayerRef) -> bool {
++        let Some(target) = self.trade_cycling_target(player) else {
++            return false;
++        };
++        let offers = self.offers_from_set(&target.set, &target.variant, target.origin);
++        match target.conn {
++            // A LAN guest's screen: the edit runs through their merchant menu,
++            // which resends the offers (and content) to their client. The
++            // OffersRefreshed event is what makes the resend mandatory even if
++            // the new offers happened to equal the old.
++            Some(conn) => {
++                let mut applied = false;
++                let sent = self.lan_trade_edit(conn, |session| {
++                    refresh_session(session, offers);
++                    applied = true;
++                });
++                sent && applied
++            }
++            // The host's own window: the station's live session is what the
++            // screen draws; no packet is sent.
++            None => self.refresh_host_merchant(offers),
++        }
++    }
++
++    /// Replaces the open host merchant's offers in `self.station` and keeps its
++    /// list view inside the new offers. The station's result slot belonged to
++    /// the old offers and is cleared: the menu recomputes it from the payment
++    /// slots and the new offers on the next click. The mob's persisted offers
++    /// follow when the screen closes, as a guest's do.
++    fn refresh_host_merchant(&mut self, offers: Vec<MerchantOffer>) -> bool {
++        let Some(station) = self.station.as_mut() else {
++            return false;
++        };
++        let Some(state) = station.merchant.as_mut() else {
++            return false;
++        };
++        refresh_session(&mut state.session, offers);
++        let len = state.session.offers.len();
++        // The scroller's furthest position shows the last seven offers.
++        state.scroll = state.scroll.min(len.saturating_sub(7));
++        // A focused button past the new list's end is a hidden, inactive one.
++        if state.focused.is_some_and(|row| row + state.scroll >= len) {
++            state.focused = None;
++        }
++        station.result = None;
++        let mob = state.mob;
++        let new_offers = state.session.offers.clone();
++        // 2da1c007: the mob owns the live offers even while a merchant menu is
++        // open (merchant_sync_out commits every menu update to it). Keep the
++        // same invariant here: a save or a crash during the open screen sees
++        // the cycled offers, and closing the screen does not restore the old.
++        if let Some(mob) = mob
++            && let Some(m) = self.mobs.iter_mut().find(|m| m.id == mob)
++            && let Some(trade) = m.extra.trade.as_mut()
++        {
++            trade.offers = new_offers;
++        }
++        true
++    }
++}
++
++impl mod_api::TradeCycling for Game<'_> {
++    fn can_cycle_trades(&self, player: PlayerRef) -> bool {
++        Game::can_cycle_trades(self, player)
++    }
++
++    fn cycle_trades(&mut self, player: PlayerRef) -> bool {
++        Game::cycle_trades(self, player)
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::super::native_entity_refs::tests::with_game;
++    use super::super::native_guest_turn_tests::place_host;
++    use super::super::native_merchant_refs::tests::{offer, spawn};
++    use super::super::integrated::tests::install_serving;
++    use super::super::lan_trading::tests::open_trade;
++    use super::*;
++    use horizon_client::lan::Out;
++    use horizon_client::mobs::villager::ProfessionState;
++    use horizon_client::merchant::Trader;
++    use horizon_protocol::packets::play::{self, Clientbound as C};
++    use mod_api::{EntityRef, WorldEpoch};
++    use std::sync::mpsc::Receiver;
++
++    /// The host player is entity and UUID 99 (`place_host`), trading with the
++    /// farmer mob 40, whose job site is set and whose offers are one rolled
++    /// trade. The open screen lives in `Game::station`.
++    fn open_host_trade(game: &mut Game<'_>) -> PlayerRef {
++        place_host(game);
++        let _villager = spawn(game, 40, "minecraft:villager");
++        game.mobs[0].extra.profession = ProfessionState::from_index(5);
++        game.mobs[0].extra.home = Some([0, 64, 0]);
++        game.mobs[0].extra.trade = Some(Box::new(Trader {
++            offers: vec![offer("minecraft:wheat", "minecraft:emerald")],
++            ..Trader::default()
++        }));
++        assert!(game.interact_trader(0, "minecraft:air").unwrap());
++        game.player(99).expect("host player")
++    }
++
++    /// The `MerchantOffers` packets a guest was sent since the last call.
++    fn sent_merchant_offers(rx: &Receiver<Out>) -> Vec<play::MerchantOffers> {
++        let mut out = Vec::new();
++        for sent in rx.try_iter() {
++            let bodies = match sent {
++                Out::Packet(body) => vec![body],
++                Out::Packets(bodies) => bodies,
++                _ => Vec::new(),
++            };
++            for body in bodies {
++                let mut reader = horizon_protocol::buf::Reader::new(&body);
++                let Ok(id) = reader.varint() else { continue };
++                if let Ok(C::MerchantOffers(packet)) = C::decode(id, reader.rest()) {
++                    out.push(packet);
++                }
++            }
++        }
++        out
++    }
++
++    /// The open session of the host's window.
++    fn host_session<'g>(game: &'g Game<'_>) -> &'g merchant::Session {
++        &*game
++            .station
++            .as_ref()
++            .expect("open host merchant")
++            .merchant
++            .as_ref()
++            .expect("merchant state")
++            .session
++    }
++
++    /// The open session of guest conn 12's trade.
++    fn guest_session<'g>(game: &'g mut Game<'_>) -> &'g mut merchant::Session {
++        &mut *game
++            .lan
++            .as_mut()
++            .unwrap()
++            .play
++            .get_mut(&12)
++            .unwrap()
++            .merchant
++            .as_mut()
++            .unwrap()
++            .merchant
++            .session
++    }
++
++    /// The host's open trade is rolled again in place: the live session gets new
++    /// offers for the same profession/level/variant while its level and
++    /// experience stay; the screen's list view stays inside the new offers, and
++    /// closing the screen writes the new offers to the mob. `can_cycle_trades`
++    /// draws nothing and changes nothing.
++    #[test]
++    #[ignore = "daily"]
++    fn cycling_the_host_trade_rolls_new_offers_for_the_open_screen() {
++        with_game(|game| {
++            let _serving = install_serving(game, false);
++            let player = open_host_trade(game);
++            let old = host_session(game).offers.clone();
++            // 2da1c007: `startTrading` commits the live session to the mob even
++            // while the menu is open; the mob's copy equals the session's.
++            assert_eq!(
++                game.mobs[0].extra.trade.as_ref().unwrap().offers,
++                old
++            );
++            let before = game.rand_sequences.to_nbt();
++            assert!(game.can_cycle_trades(player), "an untraded farmer's trade");
++            assert_eq!(
++                game.rand_sequences.to_nbt(),
++                before,
++                "asking draws no random sequence"
++            );
++            assert_eq!(host_session(game).offers, old, "asking changes nothing");
++            {
++                let state = game
++                    .station
++                    .as_mut()
++                    .unwrap()
++                    .merchant
++                    .as_mut()
++                    .unwrap();
++                state.scroll = 9;
++                state.focused = Some(6);
++            }
++
++            assert!(game.cycle_trades(player));
++            let new = host_session(game).offers.clone();
++            assert!(!new.is_empty(), "the farmer's level 1 set rolled offers");
++            assert_ne!(new, old, "the open trade was rolled again");
++            let session = host_session(game);
++            assert_eq!(
++                (session.level, session.xp),
++                (1, 0),
++                "level and experience are kept"
++            );
++            assert_eq!(session.profession, "minecraft:farmer");
++            assert_eq!(session.variant, "minecraft:plains");
++            assert_eq!(
++                session.offers, new,
++                "the screen draws the new offers in place"
++            );
++            assert!(
++                session.events.contains(&merchant::Event::OffersRefreshed),
++                "the refresh event is queued"
++            );
++            let state = game.station.as_ref().unwrap().merchant.as_ref().unwrap();
++            assert!(
++                state.scroll <= new.len().saturating_sub(7),
++                "the list is not scrolled past its last page"
++            );
++            assert!(
++                state.focused.is_none_or(|row| row + state.scroll < new.len()),
++                "focus stays on a visible offer button"
++            );
++            assert!(
++                game.station.as_ref().unwrap().result.is_none(),
++                "the old offers' result is cleared"
++            );
++            // 2da1c007: the mob owns the live offers while the menu is open.
++            assert_eq!(
++                game.mobs[0].extra.trade.as_ref().unwrap().offers,
++                new,
++                "the mob's live offers are the cycled offers"
++            );
++            game.close_container();
++            let trade = game.mobs[0].extra.trade.as_ref().unwrap();
++            assert_eq!(trade.offers, new);
++            assert_eq!(trade.xp, 0);
++            assert!(game.station.is_none());
++        });
++    }
++
++    /// A LAN guest's open trade is rolled again through their merchant menu:
++    /// the guest is sent the new offers and the session keeps its level and
++    /// experience; the client's sent copy is the new list.
++    #[test]
++    #[ignore = "daily"]
++    fn cycling_the_guests_trade_resends_the_new_offers() {
++        with_game(|game| {
++            let (_villager, rx, old_offer) = open_trade(game, 2);
++            game.mobs[0].extra.home = Some([0, 64, 0]);
++            let player = game.player(12).unwrap();
++            let old = vec![old_offer.clone()];
++            assert_eq!(game.lan_trade_session(12).unwrap().offers, old);
++            let before = game.rand_sequences.to_nbt();
++            assert!(game.can_cycle_trades(player), "an untraded farmer's trade");
++            assert_eq!(
++                game.rand_sequences.to_nbt(),
++                before,
++                "asking draws no random sequence"
++            );
++            assert_eq!(game.lan_trade_session(12).unwrap().offers, old);
++            assert!(
++                sent_merchant_offers(&rx).is_empty(),
++                "asking sends no packet"
++            );
++
++            assert!(game.cycle_trades(player));
++            let new = game.lan_trade_session(12).unwrap().offers.clone();
++            assert!(!new.is_empty(), "the farmer's level 2 set rolled offers");
++            assert_ne!(new, old, "the open trade was rolled again");
++            let session = game.lan_trade_session(12).unwrap();
++            assert_eq!(
++                (session.level, session.xp),
++                (2, 0),
++                "level and experience are kept"
++            );
++            assert_eq!(session.profession, "minecraft:farmer");
++            assert_eq!(session.variant, "minecraft:plains");
++            // The guest's client was sent the new list, and the menu kept it.
++            let sent = sent_merchant_offers(&rx);
++            assert_eq!(sent.len(), 1, "the guest is sent the offers again");
++            assert_eq!(sent[0].level, 2);
++            assert_eq!(sent[0].xp, 0);
++            assert_eq!(
++                sent[0].offers.len(),
++                new.len(),
++                "the packet carries the new offers"
++            );
++            let gm = game.lan.as_ref().unwrap().play[&12]
++                .merchant
++                .as_ref()
++                .unwrap();
++            assert_eq!(gm.sent, new);
++            // 2da1c007: the mob owns the live offers while the guest's menu is open.
++            assert_eq!(
++                game.mobs[0].extra.trade.as_ref().unwrap().offers,
++                new,
++                "the mob's live offers are the cycled offers"
++            );
++            let mut gm = game
++                .lan
++                .as_mut()
++                .unwrap()
++                .play
++                .get_mut(&12)
++                .unwrap()
++                .merchant
++                .take()
++                .unwrap();
++            game.merchant_closed(&mut gm.merchant);
++            assert_eq!(game.mobs[0].extra.trade.as_ref().unwrap().offers, new);
++        });
++    }
++
++    /// Every precondition the trait documents is checked, read-only, and a
++    /// refused cycle leaves the open trade (and the guest's client) untouched.
++    #[test]
++    #[ignore = "daily"]
++    fn cycling_refuses_trades_that_do_not_qualify() {
++        with_game(|game| {
++            let (_villager, rx, first) = open_trade(game, 1);
++            game.mobs[0].extra.home = Some([0, 64, 0]);
++            let initial = vec![first.clone()];
++            let player = game.player(12).unwrap();
++            assert!(game.can_cycle_trades(player));
++            let _ = sent_merchant_offers(&rx);
++
++            // The trade has earned experience: it is no longer the first roll.
++            guest_session(game).xp = 1;
++            assert!(!game.can_cycle_trades(player));
++            assert!(!game.cycle_trades(player));
++            assert_eq!(game.lan_trade_session(12).unwrap().offers, initial);
++            assert_eq!(game.lan_trade_session(12).unwrap().xp, 1);
++
++            // No JOB_SITE memory.
++            guest_session(game).xp = 0;
++            game.mobs[0].extra.home = None;
++            assert!(!game.can_cycle_trades(player), "no job site");
++            assert!(!game.cycle_trades(player));
++            assert_eq!(game.lan_trade_session(12).unwrap().offers, initial);
++
++            // A dead or removed trading mob.
++            game.mobs[0].extra.home = Some([0, 64, 0]);
++            let health = game.mobs[0].health;
++            game.mobs[0].health = 0.0;
++            assert!(!game.can_cycle_trades(player), "dead villager");
++            assert!(!game.cycle_trades(player));
++            game.mobs[0].health = health;
++            game.mobs[0].removed = true;
++            assert!(!game.can_cycle_trades(player), "removed villager");
++            assert!(!game.cycle_trades(player));
++            game.mobs[0].removed = false;
++
++            // A wandering-trader session even on a villager mob's screen.
++            guest_session(game).villager = false;
++            assert!(!game.can_cycle_trades(player), "wandering trader session");
++            assert!(!game.cycle_trades(player));
++            guest_session(game).villager = true;
++            assert!(game.can_cycle_trades(player), "restored");
++
++            // Stale and unknown handles: an expired world epoch, another UUID.
++            let epoch = player.entity().epoch();
++            let stale = mod_api::__private::game::player_ref(
++                EntityRef::new(WorldEpoch::new(epoch.get() + 1), player.entity().id()),
++                player.uuid(),
++            );
++            let stranger =
++                mod_api::__private::game::player_ref(player.entity(), player.uuid() ^ 1);
++            for bad in [stale, stranger] {
++                assert!(!game.can_cycle_trades(bad));
++                assert!(!game.cycle_trades(bad));
++            }
++
++            // No open trade at all.
++            let gm = game.lan.as_mut().unwrap().play.get_mut(&12).unwrap()
++                .merchant.take();
++            assert!(!game.can_cycle_trades(player), "no open trade");
++            assert!(!game.cycle_trades(player));
++            game.lan.as_mut().unwrap().play.get_mut(&12).unwrap().merchant = gm;
++            assert!(game.can_cycle_trades(player), "restored");
++
++            assert!(
++                sent_merchant_offers(&rx).is_empty(),
++                "refused cycles send nothing"
++            );
++        });
++    }
++
++    /// A wandering trader's open screen cannot be cycled, nor can a villager
++    /// whose session is a trader's; both are host windows with `self.station`.
++    #[test]
++    #[ignore = "daily"]
++    fn cycling_refuses_wandering_traders() {
++        with_game(|game| {
++            let _serving = install_serving(game, false);
++            place_host(game);
++            let _trader = spawn(game, 41, "minecraft:wandering_trader");
++            game.mobs[0].extra.home = Some([0, 64, 0]);
++            game.mobs[0].extra.trade = Some(Box::new(Trader {
++                offers: vec![offer("minecraft:emerald", "minecraft:diamond")],
++                ..Trader::default()
++            }));
++            assert!(game.interact_trader(0, "minecraft:air").unwrap());
++            let player = game.player(99).unwrap();
++            let old = host_session(game).offers.clone();
++            assert!(!host_session(game).villager);
++            assert!(!game.can_cycle_trades(player), "a wandering trader");
++            assert!(!game.cycle_trades(player));
++            assert_eq!(host_session(game).offers, old);
++
++            // A villager mob open with a trader's session is not a villager's
++            // trade either (the session's `villager` flag, not just the mob).
++            game.close_container();
++            let _villager = spawn(game, 40, "minecraft:villager");
++            let index = game.mobs.iter().position(|m| m.id == 40).unwrap();
++            game.mobs[index].extra.profession = ProfessionState::from_index(5);
++            game.mobs[index].extra.home = Some([0, 64, 0]);
++            game.mobs[index].extra.trade = Some(Box::new(Trader {
++                offers: vec![offer("minecraft:wheat", "minecraft:emerald")],
++                ..Trader::default()
++            }));
++            assert!(game.interact_trader(index, "minecraft:air").unwrap());
++            {
++                let state = game.station.as_mut().unwrap().merchant.as_mut().unwrap();
++                state.session.villager = false;
++            }
++            let old = host_session(game).offers.clone();
++            assert!(!game.can_cycle_trades(player), "trader session on a villager");
++            assert!(!game.cycle_trades(player));
++            assert_eq!(host_session(game).offers, old);
++        });
++    }
++
++    /// The host's open trade is only the host's: another player's handle does
++    /// not reach it, and a `PlayerRef` whose UUID is not the host's finds no
++    /// trade even while `self.station` is open.
++    #[test]
++    #[ignore = "daily"]
++    fn the_host_trade_belongs_to_the_host_player_only() {
++        with_game(|game| {
++            let _serving = install_serving(game, false);
++            let player = open_host_trade(game);
++            let old = host_session(game).offers.clone();
++            let guard = mod_api::__private::game::player_ref(
++                player.entity(),
++                player.uuid() ^ 1,
++            );
++            assert!(!game.can_cycle_trades(guard));
++            assert!(!game.cycle_trades(guard));
++            assert_eq!(host_session(game).offers, old);
++            // A guest handle (another player) does not reach the host window.
++            let guest = mod_api::__private::game::player_ref(
++                EntityRef::new(player.entity().epoch(), 12),
++                12,
++            );
++            assert!(!game.can_cycle_trades(guest));
++            assert!(!game.cycle_trades(guest));
++            assert_eq!(host_session(game).offers, old);
++            assert!(game.can_cycle_trades(player));
++        });
++    }
++
++    /// The trait sends the same calls through the `ServerHost` supertrait a mod
++    /// sees: a `&mut dyn ServerHost` reaches the host player's open trade.
++    #[test]
++    #[ignore = "daily"]
++    fn a_mod_reaches_cycling_through_the_server_host() {
++        with_game(|game| {
++            let _serving = install_serving(game, false);
++            let player = open_host_trade(game);
++            let old = host_session(game).offers.clone();
++            let host: &mut dyn mod_api::ServerHost = game;
++            assert!(host.can_cycle_trades(player));
++            assert!(host.cycle_trades(player));
++            assert_ne!(host_session(game).offers, old);
++        });
++    }
++
++    /// A guest's open trade is serviced while the guest's client is sent new
++    /// packets, and a non-host guest UUID never reaches the host's window.
++    #[test]
++    #[ignore = "daily"]
++    fn cycling_targets_the_player_with_the_open_trade() {
++        with_game(|game| {
++            let (_villager, _rx, _first) = open_trade(game, 1);
++            game.mobs[0].extra.home = Some([0, 64, 0]);
++            let player = game.player(12).unwrap();
++            // The host's UUID is not set in this world: no host trade exists.
++            let stranger = mod_api::__private::game::player_ref(
++                player.entity(),
++                u128::from(99u32),
++            );
++            assert!(!game.can_cycle_trades(stranger));
++            assert!(!game.cycle_trades(stranger));
++            assert!(game.can_cycle_trades(player));
++            assert!(game.cycle_trades(player));
++        });
++    }
++}
 diff --git a/crates/horizon-client/src/game/modding/native_world_columns.rs b/crates/horizon-client/src/game/modding/native_world_columns.rs
 index 02f14c749c6d494090a4682d66c1f1ed4f85affc..008775178c876826296390df5e39cbfd38e62c1f 100644
 --- a/crates/horizon-client/src/game/modding/native_world_columns.rs
@@ -42539,9 +43215,18 @@ index 6f0620ab3ae3cf88bd021f0e48d0e2cd3c225fd4..065d13ef2dfbffceb64a00dcc4322020
              Mob::new(1, kind, MOB, 0.0)
          };
 diff --git a/crates/horizon-client/src/game/network/lan_trading.rs b/crates/horizon-client/src/game/network/lan_trading.rs
-index 9596b30a52500af7a29bf83a4b57724bdbb53dbc..e55812845c30fe0bc5fde7edbd284cd79c800f03 100644
+index 9596b30a52500af7a29bf83a4b57724bdbb53dbc..6244cb30b4274d1ce995395d2ce7a17c88b8ea60 100644
 --- a/crates/horizon-client/src/game/network/lan_trading.rs
 +++ b/crates/horizon-client/src/game/network/lan_trading.rs
+@@ -21,7 +21,7 @@ pub(super) struct GuestMerchant {
+     pub(super) slots: [Option<ItemStack>; 3],
+     pub(super) merchant: Box<MerchantState>,
+     /// The offers the client was last sent.
+-    sent: Vec<merchant::MerchantOffer>,
++    pub(super) sent: Vec<merchant::MerchantOffer>,
+     sent_level: i32,
+     sent_xp: i32,
+ }
 @@ -326,6 +326,7 @@ impl Game<'_> {
          let g = &host.hub.guests[gi];
          let (player_uuid, player_entity_id) = (g.uuid, g.entity_id);
@@ -42599,6 +43284,24 @@ index 9596b30a52500af7a29bf83a4b57724bdbb53dbc..e55812845c30fe0bc5fde7edbd284cd7
      }
      /// Refresh open guest prices after reputation changes or a restock.
      pub(super) fn lan_merchant_reputation(&mut self, id: u32) {
+@@ -946,7 +980,7 @@ impl Game<'_> {
+ }
+ 
+ #[cfg(test)]
+-mod tests {
++pub(in crate::game) mod tests {
+     use super::super::api_values::TryIntoApi;
+     use super::super::native_entity_refs::tests::with_game;
+     use super::super::native_merchant_refs::tests::{offer, spawn};
+@@ -965,7 +999,7 @@ mod tests {
+ 
+     /// A hub with one guest (conn 12) trading with a farmer villager (mob 40)
+     /// at `level`; the guest's channel comes back with the villager.
+-    fn open_trade(
++    pub(in crate::game) fn open_trade(
+         game: &mut Game<'_>,
+         level: i32,
+     ) -> (
 diff --git a/crates/horizon-client/src/game/network/remote/apply_packet.rs b/crates/horizon-client/src/game/network/remote/apply_packet.rs
 index addd6f948ec13bf4c2a69ba2c2eb481df8453661..3f1b265eb93a83e93d0cecb86039c1cad962cdea 100644
 --- a/crates/horizon-client/src/game/network/remote/apply_packet.rs
@@ -49622,6 +50325,139 @@ index f2037f42fcbbd340a130df780ce0d25d0ee4e1f2..b15ffd03047a25c3c8e7be610c04d1f9
                      dye: c["minecraft:dye"].as_str().map(str::to_owned),
                      cushion_color: c["minecraft:cushion/color"].as_str().map(str::to_owned),
                      block_transformer: c["minecraft:block_transformer"].as_str().map(str::to_owned),
+diff --git a/crates/horizon-mod-api-gen/src/host.rs b/crates/horizon-mod-api-gen/src/host.rs
+index f9dd8d55c1c79ddf3d425f83468a5b0d9cf5d7e4..3f42d6729ea5592937d59b2db90e99ed41174a1c 100644
+--- a/crates/horizon-mod-api-gen/src/host.rs
++++ b/crates/horizon-mod-api-gen/src/host.rs
+@@ -3,7 +3,7 @@
+ //! that name them (`Host`, `ServerHost`, `ClientHost` and the hidden backends), the handles'
+ //! forwarding methods and the mob tick's goal view.
+ use super::*;
+-use heck::ToUpperCamelCase;
++use heck::{ToSnakeCase, ToUpperCamelCase};
+ use std::fmt::Write as _;
+ 
+ /// Reads implemented by the scoped goal context over the active mob and its
+@@ -172,6 +172,31 @@ pub(super) const DIRECTORY: &str = "crates/horizon-mod-vocab/src/host";
+ /// The generated file `horizon-mod-api/src/host.rs` includes: the area modules and the prelude.
+ pub(super) const AREAS_OUTPUT: &str = "mod_api_host_areas.rs";
+ 
++/// A root trait `ServerHost` also requires beyond the area traits. `source` is the file that
++/// declares it: a tree without the file (a fixture, or an older source tree the surface exporter
++/// reads) keeps the old union shape.
++struct ServerHostTrait {
++    name: &'static str,
++    source: &'static str,
++    /// Bodies the generated `impl_server_host_areas!` gives a test double that does not implement
++    /// the trait itself.
++    test_double: &'static str,
++}
++
++const SERVER_HOST_TRAITS: &[ServerHostTrait] = &[ServerHostTrait {
++    name: "TradeCycling",
++    source: "crates/horizon-mod-vocab/src/trade_cycling.rs",
++    test_double: "fn can_cycle_trades(&self, _: $crate::PlayerRef) -> bool { false } fn cycle_trades(&mut self, _: $crate::PlayerRef) -> bool { false }",
++}];
++
++/// The standalone traits of `ServerHost` this tree declares.
++fn server_host_traits(root: &Path) -> Vec<&'static ServerHostTrait> {
++    SERVER_HOST_TRAITS
++        .iter()
++        .filter(|entry| root.join(entry.source).is_file())
++        .collect()
++}
++
+ /// The traits an area file may hold, each a part of one of the unions.
+ #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+ enum Tier {
+@@ -346,6 +371,7 @@ fn load(root: &Path) -> Result<Vec<Area>, String> {
+ /// host writes instead of an `impl` for each area.
+ pub(super) fn areas_source(root: &Path) -> Result<String, String> {
+     let areas = load(root)?;
++    let server_traits = server_host_traits(root);
+     let dir = root.join(DIRECTORY);
+     let mut modules = String::new();
+     let mut prelude = String::new();
+@@ -355,6 +381,9 @@ pub(super) fn areas_source(root: &Path) -> Result<String, String> {
+         modules.push_str(&format!("#[path = {path:?}] pub mod {};\n", area.stem));
+         prelude.push_str(&format!("pub use super::{}::*;\n", area.stem));
+     }
++    for entry in &server_traits {
++        prelude.push_str(&format!("pub use crate::{};\n", entry.name));
++    }
+     // One helper per area: it expands its item unless the area is in the skip list.
+     // Rustc rejects public re-exports of non-exported macro_rules macros. Export
+     // hidden __mod_api_* implementations and re-export their caller-facing names
+@@ -367,6 +396,12 @@ pub(super) fn areas_source(root: &Path) -> Result<String, String> {
+             stem = area.stem
+         ));
+     }
++    for entry in &server_traits {
++        let skip = entry.name.to_snake_case();
++        macros.push_str(&format!(
++            "#[doc(hidden)]\n#[macro_export]\nmacro_rules! __mod_api_skip_{skip} {{ ([] $body:item) => {{ $body }}; ([{skip} $($rest:ident)*] $body:item) => {{}}; ([$other:ident $($rest:ident)*] $body:item) => {{ $crate::__skip_{skip}!([$($rest)*] $body); }}; }}\n#[doc(hidden)]\npub use __mod_api_skip_{skip} as __skip_{skip};\n"
++        ));
++    }
+     for (name, tiers, union) in [
+         ("impl_host_areas", &[Tier::Host][..], "Host"),
+         (
+@@ -407,8 +442,26 @@ pub(super) fn areas_source(root: &Path) -> Result<String, String> {
+                 )
+             })
+             .collect();
++        let mut extra_impls = String::new();
++        if name == "impl_server_host_areas" {
++            for entry in &server_traits {
++                let skip = entry.name.to_snake_case();
++                extra_impls.push_str("$crate::__skip_");
++                extra_impls.push_str(&skip);
++                extra_impls.push_str("!([$($($skip)*)?] impl $crate::");
++                extra_impls.push_str(entry.name);
++                extra_impls.push_str(" for $host { ");
++                extra_impls.push_str(entry.test_double);
++                extra_impls.push_str(" });\n");
++            }
++        }
++        let sentence = if name == "impl_server_host_areas" && !server_traits.is_empty() {
++            format!("Implements the area traits of `{union}` for `$host` with their defaults, except the areas listed in `except(...)`, which the caller implements itself, and any standalone `ServerHost` supertrait with a false-answer default (skippable by its snake_case name in `except(...)`). The union trait is left to the caller.")
++        } else {
++            format!("Implements the area traits of `{union}` for `$host` with their defaults, except the areas listed in `except(...)`, which the caller implements itself. The union trait is left to the caller.")
++        };
+         macros.push_str(&format!(
+-            "/// Implements the area traits of `{union}` for `$host` with their defaults, except the areas listed in `except(...)`, which the caller implements itself. The union trait is left to the caller.\n#[doc(hidden)]\n#[macro_export]\nmacro_rules! __mod_api_{name} {{ ($host:ty $(, except($($skip:ident),*))?) => {{ {impls} }}; }}\n#[doc(hidden)]\npub use __mod_api_{name} as {name};\n"
++            "/// {sentence}\n#[doc(hidden)]\n#[macro_export]\nmacro_rules! __mod_api_{name} {{ ($host:ty $(, except($($skip:ident),*))?) => {{ {extra_impls}{impls} }}; }}\n#[doc(hidden)]\npub use __mod_api_{name} as {name};\n"
+         ));
+     }
+     Ok(format!(
+@@ -833,8 +886,9 @@ pub(super) fn generate(root: &Path) -> Result<(String, String), String> {
+             }
+         }
+     }
++    let server_traits = server_host_traits(root);
+     let supertraits = |union: &str| -> String {
+-        areas
++        let mut parts: Vec<String> = areas
+             .iter()
+             .flat_map(|area| {
+                 Tier::ALL
+@@ -842,8 +896,15 @@ pub(super) fn generate(root: &Path) -> Result<(String, String), String> {
+                     .filter(|tier| tier.union() == union && area.tiers.contains_key(tier))
+                     .map(|tier| area.trait_path(tier))
+             })
+-            .collect::<Vec<_>>()
+-            .join(" + ")
++            .collect();
++        if union == "ServerHost" {
++            parts.extend(
++                server_traits
++                    .iter()
++                    .map(|entry| format!("crate::{}", entry.name)),
++            );
++        }
++        parts.join(" + ")
+     };
+     let mut reads: Vec<(&Area, Tier, &Entry)> = Vec::new();
+     let mut host_methods: Vec<(&Area, &Entry)> = Vec::new();
 diff --git a/crates/horizon-mod-api-gen/src/lib.rs b/crates/horizon-mod-api-gen/src/lib.rs
 index 9e346b5b19d9152b0a09ad566d993f4a12cf7d20..8ff501a55538dfa5049764a364ff3211f45ea191 100644
 --- a/crates/horizon-mod-api-gen/src/lib.rs
@@ -49635,10 +50471,10 @@ index 9e346b5b19d9152b0a09ad566d993f4a12cf7d20..8ff501a55538dfa5049764a364ff3211
  pub use wire::generate_coverage as generate_wire_coverage;
  
 diff --git a/crates/horizon-mod-api-gen/src/wire/calls.rs b/crates/horizon-mod-api-gen/src/wire/calls.rs
-index d2f0ba5ec84a3e3f25a07259eb24ac17ca0ed3f1..27940a98eec93d149d39c194e49cb79891abaa60 100644
+index d2f0ba5ec84a3e3f25a07259eb24ac17ca0ed3f1..b1bb8a2546bd91496edf1bf51b4f05ceff155958 100644
 --- a/crates/horizon-mod-api-gen/src/wire/calls.rs
 +++ b/crates/horizon-mod-api-gen/src/wire/calls.rs
-@@ -135,6 +135,1505 @@ pub(super) fn held_methods(methods: &[Method]) -> Vec<&Method> {
+@@ -135,6 +135,1509 @@ pub(super) fn held_methods(methods: &[Method]) -> Vec<&Method> {
      methods.iter().filter(|m| super::held(m.owner)).collect()
  }
  
@@ -51132,10 +51968,14 @@ index d2f0ba5ec84a3e3f25a07259eb24ac17ca0ed3f1..27940a98eec93d149d39c194e49cb798
 +    let mut calls: Vec<_> = imports(methods).into_iter().map(|m| (m, false))
 +        .chain(held_methods(methods).into_iter().map(|m| (m, true))).collect();
 +    calls.sort_by_key(|(m, _)| {
-+        FROZEN_IMPORTS
-+            .iter()
-+            .position(|&(owner, name)| owner == m.owner && name == m.name)
-+            .unwrap_or(FROZEN_IMPORTS.len())
++        if m.owner == "TradeCycling" {
++            usize::MAX
++        } else {
++            FROZEN_IMPORTS
++                .iter()
++                .position(|&(owner, name)| owner == m.owner && name == m.name)
++                .unwrap_or(FROZEN_IMPORTS.len())
++        }
 +    });
 +    calls
 +}
@@ -51144,7 +51984,7 @@ index d2f0ba5ec84a3e3f25a07259eb24ac17ca0ed3f1..27940a98eec93d149d39c194e49cb798
  pub(super) fn has_frame(ty: &Ty) -> bool {
      match ty {
          Ty::Dyn(..) => true,
-@@ -221,7 +1720,7 @@ pub(super) fn guest(
+@@ -221,7 +1724,7 @@ pub(super) fn guest(
      let mut out = String::from(
          "// @generated by horizon-mod-api-gen; do not edit.\n// no wire: guest transport service, not a boundary value.\npub struct Guest;\n// no wire: bounded selector for a borrowed file capability.\nstruct FileGuest(u8);\n",
      );
@@ -51153,7 +51993,7 @@ index d2f0ba5ec84a3e3f25a07259eb24ac17ca0ed3f1..27940a98eec93d149d39c194e49cb798
      // Every imported trait, a method or not (one with none still holds up its subtraits), and
      // each area trait that is a part of one.
      let mut owners: Vec<&str> = super::imports().to_vec();
-@@ -239,10 +1738,11 @@ pub(super) fn guest(
+@@ -239,10 +1742,11 @@ pub(super) fn guest(
              "ClientHost" => "fn client_backend_mut(&mut self) -> Option<crate::ClientBackendMutRef<'_>> { Some(crate::ClientBackendMutRef::of(self)) }\n",
              _ => "",
          });
@@ -51168,7 +52008,7 @@ index d2f0ba5ec84a3e3f25a07259eb24ac17ca0ed3f1..27940a98eec93d149d39c194e49cb798
          {
              let prefix = if owner == "ConfigFiles" {
                  "w.put(&self.0);"
-@@ -290,16 +1790,14 @@ pub(super) fn guest(
+@@ -290,16 +1794,14 @@ pub(super) fn guest(
              trait_path(owner)
          )
          .unwrap();
@@ -54483,6 +55323,14 @@ index db2a6116ccaddb6f505f5e8b853347eff5ce0c52..b36347d22d8a6cc2a9ff02b54d45b9e1
 @@ -1 +1 @@
 -pub use client::screen::{Screen, ScreenSlot};
 +pub use client::screen::{Screen, ScreenV1, ScreenSlot};
+diff --git a/crates/horizon-mod-vocab/src/exports/trade_cycling.rs b/crates/horizon-mod-vocab/src/exports/trade_cycling.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..3fa07af61f8dc5c4a1c459c23488f915eb766c28
+--- /dev/null
++++ b/crates/horizon-mod-vocab/src/exports/trade_cycling.rs
+@@ -0,0 +1,2 @@
++mod trade_cycling;
++pub use trade_cycling::TradeCycling;
 diff --git a/crates/horizon-mod-vocab/src/hook_budget.rs b/crates/horizon-mod-vocab/src/hook_budget.rs
 new file mode 100644
 index 0000000000000000000000000000000000000000..879bc6dd2657be5bd580eb1a6756d2302205cd3e
@@ -55999,6 +56847,47 @@ index 7859076a9e8e0780798bf62ed0edd412b34c17f3..f4d09f25f7cdc46b7e343e2650635e5e
      pub(crate) spawn_placements: Vec<SpawnPlacementDeclaration>,
      pub(crate) entity_part_states: Vec<crate::entity::part_state::EntityPartStateDeclaration>,
      /// Entity types requesting per-entity `entity_tick_pre`/`entity_tick_post` delivery
+diff --git a/crates/horizon-mod-vocab/src/trade_cycling.rs b/crates/horizon-mod-vocab/src/trade_cycling.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..fd9c8196ed20ecc6a596e90436befb548a6e834c
+--- /dev/null
++++ b/crates/horizon-mod-vocab/src/trade_cycling.rs
+@@ -0,0 +1,28 @@
++//! Server-side control of a player's open villager trade: whether it can be cycled and the cycle
++//! itself, for mods that reroll offers while the villager keeps its profession and level.
++use crate::PlayerRef;
++
++/// Server-side trade cycling for a player's open villager trade, reached through
++/// [`crate::ServerHost`].
++///
++/// The player may be the host of a LAN world or a guest; either way the calls find their open
++/// trade. Both return false when `player` is stale or unavailable, has no open trade, or trades
++/// with a mob that is not a live villager with a job site, or once the trade has gained
++/// experience (`xp > 0`). `can_cycle_trades` only reads; `cycle_trades` regenerates the offers
++/// for the trade's profession, level, variant and origin, keeps the villager's level and
++/// experience, and refreshes the open trade for the player.
++pub trait TradeCycling {
++    /// Side: server.
++    /// Whether `player`'s open villager trade may be cycled now: the trading mob is a live
++    /// villager with a JOB_SITE memory (not a wandering trader or another mob), the trade has
++    /// gained no experience (`xp <= 0`), and the player has an open host or LAN trade with it.
++    /// Read-only: changes nothing and draws no random numbers.
++    fn can_cycle_trades(&self, player: PlayerRef) -> bool;
++    /// Side: server.
++    /// Regenerates the offers of `player`'s open villager trade as vanilla's
++    /// `Merchant.setOffers(null)` would, keeping the villager's profession, level, variant and
++    /// experience, and refreshes the open trade: a LAN guest is sent the new offers and slots, and
++    /// the host's open screen is updated. Returns false, changing nothing, where
++    /// [`Self::can_cycle_trades`] is false.
++    fn cycle_trades(&mut self, player: PlayerRef) -> bool;
++}
+diff --git a/crates/horizon-mod-vocab/src/wire/traits/TradeCycling.import b/crates/horizon-mod-vocab/src/wire/traits/TradeCycling.import
+new file mode 100644
+index 0000000000000000000000000000000000000000..82c794e6c3fc2275f5c77571208238e6168b148d
+--- /dev/null
++++ b/crates/horizon-mod-vocab/src/wire/traits/TradeCycling.import
+@@ -0,0 +1 @@
++Called by a server mod from its host (`&mut dyn ServerHost`) to ask whether a player's open villager trade can be cycled and to cycle it.
 diff --git a/crates/horizon-mod-vocab/src/world/dimension.rs b/crates/horizon-mod-vocab/src/world/dimension.rs
 index bb6c95f3c492e18b49b1c9234828ea73649c0306..ffa1ec6e4978825fe7b3ed21b36f4bddb1af31ef 100644
 --- a/crates/horizon-mod-vocab/src/world/dimension.rs
