@@ -288,3 +288,9 @@ subprocess.run([sys.executable, str(root / "scripts/check-media-abi.py"), str(h)
 # contract is created and frozen later in this script.
 apply(root / "patches/0073-nclr-nearby-entities.patch")
 subprocess.run([sys.executable, str(root / "scripts/check-media-abi.py"), str(h)], check=True)
+
+# Server-side trade cycling for client map/trade mods (issue #55): the two
+# host calls for an open villager trade append after 0073, and the contract is
+# refrozen for the new ServerHost supertrait.
+apply(root / "patches/0074-nclr-trade-cycling.patch")
+subprocess.run([sys.executable, str(root / "scripts/check-media-abi.py"), str(h)], check=True)
