@@ -308,3 +308,24 @@ PASS；2 个 Game-level 测试（`mob_projectile_launch_tests`，HORIZON_TEST_RE
 **2 passed / 0 failed**（71.01s）；ABI gate **29 additive / 0 undeclared breaking**；
 `FROZEN_IMPORTS OK: 1472 frozen imports match contract prefix (of 2077 total)`；
 `check-media-abi.py` PASS。未在 Windows 验证实机 WASM/iOS。
+
+## Issue #56 追加：`spawn_projectile_from_rotation` 支持 arrow / spectral_arrow
+
+扩展现有 host call `spawn_projectile_from_rotation`（不新增 import id），让模组可以
+用完整 `ItemStack` 弹药物品生成箭：
+
+- 支持 `minecraft:arrow`、`minecraft:spectral_arrow`；复用
+  `Game::arrow_from_ammo`（`crossbow.rs` 中仅把既有辅助函数可见性放宽到
+  `pub(in crate::game)`），保留 owner/已知运动继承与 eye−0.1 出生点。
+- 普通箭、光灵箭（glowing 200）、药水箭（item `potion_contents` 的 custom effects）
+  的射弹效果、pickup 规则与 `can_break` 由弹药 stack 决定；只有玩家 owner 可拾取，
+  mob owner 默认不可 pickup。`base_damage=2.0`、`critical=false`、`pierce=0`；
+  `power` 直接作为 shoot speed（不额外乘 3）。
+- 现有 non-arrow 投射物（含自定义 splash/lingering potion）路径保持不变；本次不新增
+  arrow typed spawn 参数（仍通过 `spawn_projectile_from_rotation` 的 stack/power）。
+- `abi/nclr-wire-contract.json` 仅刷新 `host/projectiles.rs` source hash，
+  generated-host hash/imports/exports 均不变（仍 2077 imports/1028 exports）。
+- 测试：`native_projectile_launch_tests` **5 passed / 0 failed**（95.18s，单 job），
+  其中新增 3 项覆盖普通 arrow、spectral/tipped arrow、mob owner 自定义 splash potion
+  contents；既有 owner/guest listener 2 项继续通过。`cargo check -p horizon-mod-api`、
+  `cargo check -p horizon-client --lib`、`cargo check -p horizon-client --tests` 通过。

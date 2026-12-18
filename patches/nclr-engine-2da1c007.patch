@@ -2527,7 +2527,7 @@ index 0000000000000000000000000000000000000000..bb6df51788cef884f72c1c4fac83134e
 +}
 diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
 new file mode 100644
-index 0000000000000000000000000000000000000000..d31c3bb93807c8c2c7313976343005acfa2128bd
+index 0000000000000000000000000000000000000000..2ad06665598bf87620411ddbef963f690a692d84
 --- /dev/null
 +++ b/abi/nclr-wire-contract.json
 @@ -0,0 +1,17293 @@
@@ -4021,7 +4021,7 @@ index 0000000000000000000000000000000000000000..d31c3bb93807c8c2c7313976343005ac
 +    "crates/horizon-mod-vocab/src/host/payload_tokens.rs": "f946ba346c929584768b207b181860168b425ab13e0ec19928f3e77832340d5e",
 +    "crates/horizon-mod-vocab/src/host/payloads.rs": "b5630a0b177cbf6dd9911ea78b3ec73e89e7b1596fe8fbe7af096f944c67bcfc",
 +    "crates/horizon-mod-vocab/src/host/players.rs": "0cfc8118e1261147fc6367f83dc7e1ccb573e7976852bd808e3b8f5a5b1a8785",
-+    "crates/horizon-mod-vocab/src/host/projectiles.rs": "b41cbee14df9e24e5f04ecd4cee65e30ea6457078f2493d4200b5357b414d8a7",
++    "crates/horizon-mod-vocab/src/host/projectiles.rs": "aaff884413ea780be343ce34ecf0b91a27db04a12b69c66c7961394cea9b1055",
 +    "crates/horizon-mod-vocab/src/host/raids.rs": "90740fb77da2601b13bd0ad1d6ced2e0e06fa95333b69340a00b07c323a4ecf2",
 +    "crates/horizon-mod-vocab/src/host/recipe_properties.rs": "e4489fa0c9176767ef2ee2be97831f3a06d80e9e0b5e1056be2cb3faf7802f3f",
 +    "crates/horizon-mod-vocab/src/host/recipes.rs": "0c907b72f87aaf8b115bd5966dc14d7518ca954f577a8375e5fab85ee64a41b9",
@@ -37658,6 +37658,19 @@ index 5684e15608a214a518c07343b543e8228aaf9478..ee6a9d1d4ac0966f041c83170ad36101
 +        };
 +    }
 +}
+diff --git a/crates/horizon-client/src/game/items/crossbow.rs b/crates/horizon-client/src/game/items/crossbow.rs
+index a1b4a93e04c8cd9d8d4539b224232e8374840768..1161fed8ddb2065ca4463abac1632755b0fdb320 100644
+--- a/crates/horizon-client/src/game/items/crossbow.rs
++++ b/crates/horizon-client/src/game/items/crossbow.rs
+@@ -255,7 +255,7 @@ impl Game<'_> {
+             .unwrap_or_else(|| ItemStack::new(ARROW, 1))
+     }
+     /// `ProjectileUtil.getMobArrow`: `arrow` carries `ammo`'s item and effect.
+-    pub(super) fn arrow_from_ammo(ammo: &ItemStack, arrow: &mut Projectile) {
++    pub(in crate::game) fn arrow_from_ammo(ammo: &ItemStack, arrow: &mut Projectile) {
+         if let ProjectileKind::Arrow { effect, .. } = &mut arrow.kind {
+             if &*ammo.item == "minecraft:spectral_arrow" {
+                 *effect = Some(("minecraft:glowing", 200));
 diff --git a/crates/horizon-client/src/game/items/enchant_effects.rs b/crates/horizon-client/src/game/items/enchant_effects.rs
 index 579e57a2637015eec6674d7215da710c359c9809..84d0f6d9bfa6c3365581cad02e6c3766b1d11420 100644
 --- a/crates/horizon-client/src/game/items/enchant_effects.rs
@@ -42582,6 +42595,248 @@ index 311bf0dc0e966a80c73359ad5b59e87317f6370a..d0e4693dbbaa2f097fa83e6ed3b8d695
 +        });
 +    }
  }
+diff --git a/crates/horizon-client/src/game/modding/native_projectile_launch.rs b/crates/horizon-client/src/game/modding/native_projectile_launch.rs
+index e32c6676ec037158e794b87bd815238dac85fe45..a15f4a678a7abc848dcd06e7d29167061cd2da01 100644
+--- a/crates/horizon-client/src/game/modding/native_projectile_launch.rs
++++ b/crates/horizon-client/src/game/modding/native_projectile_launch.rs
+@@ -1,4 +1,4 @@
+-//! Owner-created rotational throws, distinct from generic entity summoning.
++//! Owner-created rotational launches, distinct from generic entity summoning.
+ use super::{Game, commands::Target};
+ use horizon_client::{
+     items::ItemStack,
+@@ -46,6 +46,16 @@ impl Game<'_> {
+             "minecraft:wind_charge" => ProjectileKind::WindCharge,
+             "minecraft:splash_potion" => ProjectileKind::Potion(Box::new(carried.clone()), false),
+             "minecraft:lingering_potion" => ProjectileKind::Potion(Box::new(carried.clone()), true),
++            "minecraft:arrow" => ProjectileKind::Arrow {
++                base_damage: 2.0,
++                critical: false,
++                effect: None,
++            },
++            "minecraft:spectral_arrow" => ProjectileKind::Arrow {
++                base_damage: 2.0,
++                critical: false,
++                effect: Some(("minecraft:glowing", 200)),
++            },
+             id => ProjectileKind::Thrown(horizon_client::projectiles::thrown_type(id)?),
+         };
+         let entity = owner.entity();
+@@ -63,6 +73,20 @@ impl Game<'_> {
+         };
+         let mut shot = Projectile::new(kind, Vec3::new(x, start_y, z), who);
+         (shot.owner_uuid, shot.guest, shot.owner_vehicle) = (uuid, guest, vehicle);
++        if shot.arrow.is_some() {
++            // An arrow is made from its ammo as a bow's is: the stack's item is
++            // the pickup item, its potion or spectral nature supplies the
++            // effect, and its CAN_BREAK component becomes the break predicate.
++            // The stack's own enchantments are applied after insertion by
++            // `spawn_projectile`; no weapon is inferred from it.
++            Self::arrow_from_ammo(stack, &mut shot);
++            let arrow_owner = shot.owner;
++            if let Some(state) = shot.arrow.as_mut() {
++                // `AbstractArrow.setOwner`: a player owner makes the arrow
++                // theirs to pick up; a mob's stays disallowed, as vanilla's.
++                state.set_owner(arrow_owner);
++            }
++        }
+         shot.shoot_from_rotation(pitch, yaw, offset, power, inaccuracy, motion, on_ground);
+         shot.item = Some(carried);
+         self.next_entity += 1;
+diff --git a/crates/horizon-client/src/game/modding/native_projectile_launch_tests.rs b/crates/horizon-client/src/game/modding/native_projectile_launch_tests.rs
+index 31c67413ccea01e8181a95116d34a981eb1b3794..6a5d1b85f2db8bd20454272a6f72ae6e847855ae 100644
+--- a/crates/horizon-client/src/game/modding/native_projectile_launch_tests.rs
++++ b/crates/horizon-client/src/game/modding/native_projectile_launch_tests.rs
+@@ -190,3 +190,189 @@ fn owner_launch_reports_explicit_guest_to_launch_listeners() {
+         });
+     });
+ }
++
++/// An arrow launched through the owner call is a real arrow made from its
++/// ammo: the mob owner is kept, the requested rotation and speed are used,
++/// and the ammo's count-one stack and pickup rule follow vanilla's arrow.
++#[test]
++#[ignore = "daily"]
++fn owner_launch_builds_an_arrow_from_its_ammo() {
++    use horizon_client::projectiles::ProjectileKind;
++
++    with_game(|game| {
++        let kind = game
++            .res
++            .mob_types()
++            .get("minecraft:zombie")
++            .unwrap()
++            .clone();
++        let mob = Mob::new(21, kind, Vec3::new(0.0, 64.0, 0.0), 0.0);
++        game.mobs.push(mob);
++        let source = game.entity(21).unwrap();
++        let owner = game.living(source).unwrap();
++        let eye = game.entity_eye_position(source).unwrap();
++        let arrow_type = Identifier::parse("minecraft:arrow").unwrap();
++        let stack = ItemStack::new("minecraft:arrow", 8);
++
++        let shot = game
++            .spawn_projectile_from_rotation(owner, &arrow_type, &stack, 0.0, 3.0, 0.0)
++            .unwrap();
++        assert_eq!(game.projectile_owner(shot), Some(source));
++        let projectile = game
++            .creatures
++            .projectiles
++            .iter()
++            .find(|p| p.id == shot.entity().id())
++            .unwrap();
++        let ProjectileKind::Arrow {
++            base_damage,
++            critical,
++            effect,
++        } = &projectile.kind
++        else {
++            panic!("expected an arrow projectile");
++        };
++        assert_eq!(*base_damage, 2.0);
++        assert!(!*critical);
++        assert!(effect.is_none());
++        let arrow = projectile.arrow.as_ref().expect("arrow state");
++        assert_eq!(&*arrow.pickup_item.item, "minecraft:arrow");
++        assert_eq!(arrow.pickup_item.count, 1);
++        assert_eq!(arrow.pickup, horizon_client::arrows::Pickup::Disallowed);
++        assert_eq!(arrow.pierce, 0);
++        assert!(arrow.fired_from_weapon.is_none());
++        assert_eq!(projectile.entity_type(), "minecraft:arrow");
++        // Yaw and pitch are zero for this mob: a straight +z shot at speed 3.
++        assert!((projectile.position.x - eye[0]).abs() < 1e-9);
++        assert!((projectile.position.y - (eye[1] - 0.10000000149011612)).abs() < 1e-9);
++        assert!((projectile.position.z - eye[2]).abs() < 1e-9);
++        assert!(projectile.velocity.x.abs() < 1e-9);
++        assert!(projectile.velocity.y.abs() < 1e-9);
++        assert!((projectile.velocity.z - 3.0).abs() < 1e-9);
++        assert_eq!(stack.count, 8, "the supplied ammo stack is unchanged");
++    });
++}
++
++/// Spectral and tipped arrows keep their entity type and effect when made
++/// through the owner launch call, and their pickup item is the ammo stack.
++#[test]
++#[ignore = "daily"]
++fn owner_launch_keeps_spectral_and_tipped_arrow_effects() {
++    use horizon_client::projectiles::ProjectileKind;
++
++    with_game(|game| {
++        let kind = game
++            .res
++            .mob_types()
++            .get("minecraft:zombie")
++            .unwrap()
++            .clone();
++        game.mobs
++            .push(Mob::new(21, kind, Vec3::new(0.0, 64.0, 0.0), 0.0));
++        let source = game.entity(21).unwrap();
++        let owner = game.living(source).unwrap();
++        let arrow_type = Identifier::parse("minecraft:arrow").unwrap();
++        let spectral_type = Identifier::parse("minecraft:spectral_arrow").unwrap();
++
++        let spectral_stack = ItemStack::new("minecraft:spectral_arrow", 1);
++        let shot = game
++            .spawn_projectile_from_rotation(owner, &spectral_type, &spectral_stack, 0.0, 3.0, 0.0)
++            .unwrap();
++        let projectile = game
++            .creatures
++            .projectiles
++            .iter()
++            .find(|p| p.id == shot.entity().id())
++            .unwrap();
++        assert_eq!(projectile.entity_type(), "minecraft:spectral_arrow");
++        let ProjectileKind::Arrow { effect, .. } = &projectile.kind else {
++            panic!("expected an arrow projectile");
++        };
++        assert_eq!(*effect, Some(("minecraft:glowing", 200)));
++        let arrow = projectile.arrow.as_ref().unwrap();
++        assert!(arrow.is_spectral_type());
++        assert_eq!(&*arrow.pickup_item.item, "minecraft:spectral_arrow");
++
++        let tipped = ItemStack::new("minecraft:tipped_arrow", 1).with_potion("minecraft:poison");
++        let shot = game
++            .spawn_projectile_from_rotation(owner, &arrow_type, &tipped, 0.0, 3.0, 0.0)
++            .unwrap();
++        let projectile = game
++            .creatures
++            .projectiles
++            .iter()
++            .find(|p| p.id == shot.entity().id())
++            .unwrap();
++        let ProjectileKind::Arrow { effect, .. } = &projectile.kind else {
++            panic!("expected an arrow projectile");
++        };
++        assert!(
++            matches!(effect, Some(("minecraft:poison", duration)) if *duration > 0),
++            "a tipped arrow keeps its potion effect: {effect:?}"
++        );
++        assert_eq!(
++            &*projectile.arrow.as_ref().unwrap().pickup_item.item,
++            "minecraft:tipped_arrow"
++        );
++    });
++}
++
++/// The existing owner launch combination carries a splash potion's whole
++/// `potion_contents` (base potion and custom effects) on the projectile.
++/// Applying those contents on impact is covered by the potion contents tests.
++#[test]
++#[ignore = "daily"]
++fn owner_launch_carries_custom_splash_potion_contents() {
++    use horizon_client::projectiles::ProjectileKind;
++    use horizon_core::nbt::Tag;
++
++    with_game(|game| {
++        let kind = game
++            .res
++            .mob_types()
++            .get("minecraft:zombie")
++            .unwrap()
++            .clone();
++        game.mobs
++            .push(Mob::new(21, kind, Vec3::new(0.0, 64.0, 0.0), 0.0));
++        let source = game.entity(21).unwrap();
++        let owner = game.living(source).unwrap();
++
++        let mut potion = ItemStack::new("minecraft:splash_potion", 16)
++            .with_potion("minecraft:swiftness");
++        potion.data_mut().potion_extra.push((
++            "custom_effects".into(),
++            Tag::List(vec![Tag::compound([
++                ("id", Tag::String("minecraft:poison".into())),
++                ("duration", Tag::Int(200)),
++                ("amplifier", Tag::Int(1)),
++            ])]),
++        ));
++        let potion_type = Identifier::parse("minecraft:splash_potion").unwrap();
++        let shot = game
++            .spawn_projectile_from_rotation(owner, &potion_type, &potion, 0.0, 1.5, 0.0)
++            .unwrap();
++        let projectile = game
++            .creatures
++            .projectiles
++            .iter()
++            .find(|p| p.id == shot.entity().id())
++            .unwrap();
++        match &projectile.kind {
++            ProjectileKind::Potion(stack, false) => {
++                assert_eq!(stack.potion(), Some("minecraft:swiftness"));
++                assert_eq!(
++                    stack.custom_potion_effects(),
++                    vec![("minecraft:poison".to_owned(), 200, 1)]
++                );
++                assert_eq!(stack.count, 1);
++            }
++            _ => panic!("expected a splash potion projectile"),
++        }
++        assert_eq!(potion.count, 16);
++        assert_eq!(
++            potion.custom_potion_effects(),
++            vec![("minecraft:poison".to_owned(), 200, 1)]
++        );
++    });
++}
 diff --git a/crates/horizon-client/src/game/modding/native_recipes.rs b/crates/horizon-client/src/game/modding/native_recipes.rs
 index b6437a5e68eafedbb9b6e1869ecd08b0a7d84d89..36c457842620db5860bf4662b495d07f227c9b30 100644
 --- a/crates/horizon-client/src/game/modding/native_recipes.rs
@@ -58168,6 +58423,41 @@ index 886512e13f809be807ec56bf6fb91d7add5461b7..b52a5bc033b9e82633125168f7c263f9
      /// `ServerPlayer.setExperiencePoints`: sets the progress toward the next
      /// level to `points` of the points it needs, kept below a full bar. The
      /// level and the total are kept.
+diff --git a/crates/horizon-mod-vocab/src/host/projectiles.rs b/crates/horizon-mod-vocab/src/host/projectiles.rs
+index ca50c503180138fe3df8d1198c9ceeb0b04d105e..d302201fdef2f6d870ae0aa743ec6f651d292f32 100644
+--- a/crates/horizon-mod-vocab/src/host/projectiles.rs
++++ b/crates/horizon-mod-vocab/src/host/projectiles.rs
+@@ -5,12 +5,25 @@ use crate::*;
+ #[horizon_mod_api_macros::host_area]
+ pub trait ProjectilesServerHost {
+     /// Side: server. `Projectile.spawnProjectileFromRotation` for a thrown item
+-    /// projectile: snowball, egg, pearl, potion, experience bottle, wind charge,
+-    /// or a registered mod thrown type. Constructs at the owner's eyes minus
+-    /// 0.1F blocks (wind charges use eye height directly), sets ownership before
+-    /// shooting, inherits known movement
+-    /// (vertical only while airborne), adds to the level and fires projectile_launch.
++    /// projectile (snowball, egg, pearl, potion, experience bottle, wind charge,
++    /// or a registered mod thrown type) or an arrow (`minecraft:arrow`,
++    /// `minecraft:spectral_arrow`). Constructs at the owner's eyes minus 0.1F
++    /// blocks (wind charges use eye height directly), sets ownership before
++    /// shooting, inherits known movement (vertical only while airborne), adds
++    /// to the level and fires projectile_launch.
+     /// Spread draws x, y, z triangular noise from the new projectile's own random.
++    /// An arrow is built from `stack` as its ammo, as `ProjectileUtil.getMobArrow`
++    /// and a bow's shot do: the stack's item becomes the arrow's count-one pickup
++    /// item, a spectral or tipped arrow supplies its effect, and its CAN_BREAK
++    /// component becomes the break predicate. `power` is the arrow's launch speed
++    /// passed to `shootFromRotation` as given: a full-charge bow's shot is 3.0
++    /// (`BowItem`'s power * 3); the call does not scale it. An arrow starts with
++    /// base damage 2.0, critical false and pierce 0. It has no weapon argument,
++    /// so no weapon enchantment is read; change damage, critical, pierce, pickup
++    /// or fire ticks through the returned handle or a `projectile_launch`
++    /// listener after launch. A player owner's arrow is theirs to pick up; a
++    /// mob's stays disallowed.
++    ///
+     /// Once it is in the level, `stack`'s enchantments run their
+     /// `projectile_spawned` effects on it (`Projectile.applyOnProjectileSpawned`):
+     /// in the stack's order, each effect's requirements tested with the level
 diff --git a/crates/horizon-mod-vocab/src/host/recipes.rs b/crates/horizon-mod-vocab/src/host/recipes.rs
 index aaa1ba0e0bde214dd03772e3e2deb727dedbf7e8..467d5adc2e841999dc92ef28b4e40d72f8c0e78d 100644
 --- a/crates/horizon-mod-vocab/src/host/recipes.rs
@@ -76597,10 +76887,37 @@ index 0000000000000000000000000000000000000000..e543a5078ebdf8a3d0fd11fd7f8dcba6
 +textures are not exposed yet: the renderer has no elytra texture override, so an elytra
 +wing keeps the listed texture.
 diff --git a/docs/modding/src/how-to/content-mods.md b/docs/modding/src/how-to/content-mods.md
-index a763a7985a866d203fa983d7e66c9cef320f8af3..cb7e3114715cadf4014b237840448bcf3cdae17f 100644
+index a763a7985a866d203fa983d7e66c9cef320f8af3..70c533c5ef86b597774a38297db8db8772c2a77d 100644
 --- a/docs/modding/src/how-to/content-mods.md
 +++ b/docs/modding/src/how-to/content-mods.md
-@@ -940,9 +940,13 @@ world load.
+@@ -785,7 +785,8 @@ A code mod can launch a thrown type with
+ This is the owner-based `Projectile.spawnProjectileFromRotation` operation, not a summon:
+ ownership is set before shooting and the existing launch hook runs after insertion.
+ It supports registered mod thrown types and vanilla snowballs, eggs, pearls, potions,
+-experience bottles and wind charges. Spread uses the projectile's own random in x/y/z
++experience bottles and wind charges, and the arrows `minecraft:arrow` and
++`minecraft:spectral_arrow`. Spread uses the projectile's own random in x/y/z
+ order, and known owner movement is inherited (vertical movement only when airborne).
+ It does not consume an item, award use statistics or apply cooldowns; invalid parameters
+ or unsupported types return `None` without spawning or drawing random values.
+@@ -802,6 +803,16 @@ Owner launch also refuses unsupported requirement contexts (including entity fla
+ and invalid clamped level-value ranges before insertion. Supported requirements
+ are entity type predicates, random chance, and their boolean combinations.
+ 
++For an arrow, `stack` is its ammo stack, as for a bow: the stack's item becomes the
++arrow's count-one pickup item, a spectral or tipped arrow supplies its effect, and the
++stack's `can_break` component becomes the arrow's break predicate. A player owner's
++arrow is theirs to pick up; a mob's is not. `power` is the arrow's launch speed as
++`shootFromRotation` takes it — a full-charge bow shot is 3.0, the bow's charge power
++times 3 — and is not scaled again. The arrow starts with base damage 2.0, critical
++false and pierce 0. There is no weapon parameter, so no bow or crossbow enchantment is
++read; use the returned `ProjectileRef`'s setters or a `projectile_launch` listener to
++change its damage, critical flag, pierce, pickup or fire ticks after launch.
++
+ A living type may set optional `shadow_radius` and `shadow_strength` next to `template`:
+ `{ "template": "minecraft:zombie", "shadow_radius": 0.2, "shadow_strength": 0.6 }`.
+ Each omitted value inherits the template renderer's value. Values must be finite and nonnegative;
+@@ -940,9 +951,13 @@ world load.
  
  A code mod can declare a datapack registry of its own with `Registrar::declare_datapack_registry(path, sync,
  fields)` (NeoForge's `DataPackRegistryEvent.NewRegistry`).
