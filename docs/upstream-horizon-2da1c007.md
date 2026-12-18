@@ -329,3 +329,32 @@ PASS；2 个 Game-level 测试（`mob_projectile_launch_tests`，HORIZON_TEST_RE
   其中新增 3 项覆盖普通 arrow、spectral/tipped arrow、mob owner 自定义 splash potion
   contents；既有 owner/guest listener 2 项继续通过。`cargo check -p horizon-mod-api`、
   `cargo check -p horizon-client --lib`、`cargo check -p horizon-client --tests` 通过。
+
+## Issue #56 追加：wasm 自定义 mob Goal（第一版核心子集）
+
+新增 append-only host import **2077** `Registrar::attach_wasm_goal` 和 export hook
+**299241672** `Hooks::wasm_mob_goal`；提供 guest `WasmGoal` / `WasmGoalCx` /
+`WasmGoalAnswer` / `WasmGoalWrite`、生命周期 `CanUse/CanContinue/Start/Stop/Tick`、
+按 `(kind, instance)` 保存的每实例 guest 状态，以及经现有 `GoalContext` 在回调后
+按序应用的排队写动作。`horizon-client` 的 `WasmMobGoal` 实现 native
+`mod_api::Goal`，在 Mob 构造时挂入现有 `ModGoal` / `GoalSelector`；旧 native Goal
+和 EntityPart 路径不变，仅 wasm 模组可注册。
+
+合并后的 wire contract：**2078 imports / 1029 exports**（在 2077 imports 与 1024
+pre-launch export 基础上分别追加 2077 `attach_wasm_goal`、299241672
+`wasm_mob_goal`）；旧编号不变，generated_host_sha256 已按最终合并树重新生成。
+详见 `docs/wasm-mob-goals.md`。
+
+外部 macOS 验证（独立 prepared engine，含同一 WIP + fix 补丁）：
+`cargo check -p horizon-mod-vocab -p horizon-mod-api -p horizon-client --lib` 通过；
+vocab `wasm_goal` **3 passed**；api `wasm_goal` **1 passed**；
+`horizon-mod-wasm --lib` **152 passed / 0 failed / 13 ignored**。修复包含 wasm
+host-boundary 生成器的过度替换（`WasmMobGoalEvent`/`WasmGoalAnswer` 不应被改成
+`crate::Wasm*`）、旧 `CaptureRegistrar` 测试桩、`HandRender` 测试初始化字段、
+`EmptyHost` 的 Host area supertraits，以及真正执行生命周期/状态保持的测试。
+本地合并后 `cargo check -p horizon-mod-api --lib` 与 `cargo check -p horizon-client
+--lib` 均通过，FROZEN_IMPORTS 2078、media ABI 通过。
+
+已知限制（第一版）：仅服务端；无 wasm EntityPart/BehaviorRegistrar；每实例状态不持久化、
+无显式 Drop；`delta_movement()` 只反映当前回调此前排队的 set/add；random stream 与
+target goal 完整语义未实现；真实 client Game-level mob AI 行为测试仍待资源环境验证。
