@@ -29,6 +29,8 @@ grep -Fq 'static BOOL NCLRResourceMirrorEnabled(void)' "$MAIN_SOURCE"
 grep -Fq 'return saved == nil ? YES : saved.boolValue;' "$MAIN_SOURCE"
 grep -Fq 'BOOL mirror = NCLRResourceMirrorEnabled();' "$MAIN_SOURCE"
 grep -Fq 'BOOL preferMirror = NCLRResourceMirrorEnabled();' "$MAIN_SOURCE"
+grep -Fq 'preferredScreenEdgesDeferringSystemGestures' "$MAIN_SOURCE"
+grep -Fq 'return UIRectEdgeBottom;' "$MAIN_SOURCE"
 
 if nclr_uses_swift_sidebar "$MAIN_SOURCE"; then
     test -s "$ROOT/ios/NCLRSidebar.swift"
@@ -44,6 +46,7 @@ if grep -Eq '^[[:space:]]*#[[:space:]]*import[[:space:]]*[<"]NCLRDownloadCenter[
     test -s "$ROOT/ios/NCLRDownloadCenter.h"
     test -s "$ROOT/ios/NCLRResourceCenter-Bridging.h"
     grep -Eq '@objc\(NCLRDownloadCenterController\)' "$ROOT/ios/NCLRDownloadCenter.swift"
+    grep -Fq 'preferredScreenEdgesDeferringSystemGestures: UIRectEdge { .bottom }' "$ROOT/ios/NCLRDownloadCenter.swift"
     grep -Fq 'arrow.down.circle.fill' "$ROOT/ios/NCLRSidebar.swift"
     grep -Fq 'NCLRCommunityValidateResourceArchive' "$ROOT/ios/NCLRDownloadCenter.swift"
 fi
@@ -51,6 +54,8 @@ fi
 if grep -Eq '^[[:space:]]*#[[:space:]]*import[[:space:]]*[<"]NCLRModCommunity[.]h[>"]' "$MAIN_SOURCE"; then
     test -s "$ROOT/ios/NCLRModCommunity.h"
     test -s "$ROOT/ios/NCLRModCommunity.m"
+    grep -Fq 'NCLRCommunityNavigationController' "$ROOT/ios/NCLRModCommunity.m"
+    grep -Fq 'preferredScreenEdgesDeferringSystemGestures' "$ROOT/ios/NCLRModCommunity.m"
 fi
 
 if nclr_uses_swift_page_content "$MAIN_SOURCE"; then

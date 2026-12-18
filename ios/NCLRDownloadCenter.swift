@@ -1963,6 +1963,7 @@ final class NCLRDownloadCenterController: UIViewController {
     }
 
     override var prefersHomeIndicatorAutoHidden: Bool { true }
+    override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { .bottom }
 
     @objc(handleBackgroundSessionEvents:completionHandler:)
     class func handleBackgroundSessionEvents(_ identifier: String,

@@ -110,6 +110,12 @@ static NSUInteger NCLRLegacyUIKitDispatchDepth = 0;
 - (BOOL)prefersPointerLocked {
     return NCLRPointerLockWanted;
 }
+- (BOOL)prefersHomeIndicatorAutoHidden {
+    return YES;
+}
+- (UIRectEdge)preferredScreenEdgesDeferringSystemGestures {
+    return UIRectEdgeBottom;
+}
 @end
 
 @class NCLRResourcePreparer;
@@ -5702,6 +5708,9 @@ static NSArray<NSDictionary *> *NCLRLauncherVersionRows(BOOL home) {
 - (BOOL)prefersHomeIndicatorAutoHidden {
     return YES;
 }
+- (UIRectEdge)preferredScreenEdgesDeferringSystemGestures {
+    return UIRectEdgeBottom;
+}
 
 - (void)hostPage:(NSString *)page values:(NSDictionary *)values
           action:(void (^)(NSString *, NSDictionary *))action {
@@ -9567,6 +9576,9 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 - (BOOL)prefersHomeIndicatorAutoHidden {
     return YES;
 }
+- (UIRectEdge)preferredScreenEdgesDeferringSystemGestures {
+    return UIRectEdgeBottom;
+}
 
 - (CGRect)previewContentRect {
     if (!self.canvasFullscreen) return self.preview.bounds;
@@ -10888,6 +10900,9 @@ static CIContext *NCLRTransitionCIContext(void) {
 
 - (BOOL)prefersHomeIndicatorAutoHidden {
     return YES;
+}
+- (UIRectEdge)preferredScreenEdgesDeferringSystemGestures {
+    return UIRectEdgeBottom;
 }
 
 - (void)updateOrientationsAfterLeavingAccount:(BOOL)leaving {

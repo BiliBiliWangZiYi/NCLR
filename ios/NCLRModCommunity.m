@@ -440,6 +440,8 @@ static UITableViewCell *CommunityCell(NSString *title, NSString *detail, BOOL ac
 @end
 
 @implementation NCLRCommunityProject
+- (BOOL)prefersHomeIndicatorAutoHidden { return YES; }
+- (UIRectEdge)preferredScreenEdgesDeferringSystemGestures { return UIRectEdgeBottom; }
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.title = self.project[@"name"];
@@ -590,6 +592,8 @@ static UITableViewCell *CommunityCell(NSString *title, NSString *detail, BOOL ac
 @end
 
 @implementation NCLRCommunityBrowser
+- (BOOL)prefersHomeIndicatorAutoHidden { return YES; }
+- (UIRectEdge)preferredScreenEdgesDeferringSystemGestures { return UIRectEdgeBottom; }
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.title = @"模组社区";
@@ -740,6 +744,14 @@ static UITableViewCell *CommunityCell(NSString *title, NSString *detail, BOOL ac
 }
 @end
 
+@interface NCLRCommunityNavigationController : UINavigationController
+@end
+
+@implementation NCLRCommunityNavigationController
+- (BOOL)prefersHomeIndicatorAutoHidden { return YES; }
+- (UIRectEdge)preferredScreenEdgesDeferringSystemGestures { return UIRectEdgeBottom; }
+@end
+
 BOOL NCLRShowModCommunity(UIViewController *presenter, NSString *home, NSDictionary *route, dispatch_block_t onChange) {
     UIViewController *presented = presenter.presentedViewController;
     if ([presented isKindOfClass:UINavigationController.class]) {
@@ -759,7 +771,7 @@ BOOL NCLRShowModCommunity(UIViewController *presenter, NSString *home, NSDiction
     browser.service = [NCLRCommunityService forHome:home];
     browser.onChange = onChange;
     browser.route = route;
-    UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:browser];
+    UINavigationController *navigation = [[NCLRCommunityNavigationController alloc] initWithRootViewController:browser];
     navigation.modalPresentationStyle = UIModalPresentationFormSheet;
     [presenter presentViewController:navigation animated:!UIAccessibilityIsReduceMotionEnabled() completion:nil];
     return YES;
