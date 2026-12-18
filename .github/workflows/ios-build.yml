@@ -77,6 +77,12 @@ jobs:
           set -euxo pipefail
           cargo +1.100.0 build --manifest-path "$HORIZON_DIR/Cargo.toml"             --target-dir "$HORIZON_DIR/target" --profile fast             -p horizon-mod-wasm --features release-verifier --bin nclr-wasm-verify
           python3 scripts/check-mod-compat.py             --verifier "$HORIZON_DIR/target/fast/nclr-wasm-verify"             --std ios/wasm-std --verbose
+      - name: Verify Legacy PvP (1.8) mod loads
+        env:
+          HORIZON_DIR: ${{ runner.temp }}/horizon
+        run: |
+          set -euxo pipefail
+          "$HORIZON_DIR/target/fast/nclr-wasm-verify" ios/wasm-std mods/legacy-pvp/legacy_pvp.hmod
       # Package the manifested compatibility set and verify the final archive
       # with the production Pulley linker, API checks and a smoke package.
       - name: Regression - Microsoft account renewal

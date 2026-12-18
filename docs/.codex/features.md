@@ -105,3 +105,4 @@ Last reviewed 2026-12-18
 - Microsoft 登录同时保存 Minecraft 访问令牌、Microsoft 续期令牌和短期 Microsoft 访问令牌。启动、切换账号、应用皮肤及回到启动器前台时自动续期，续期凭据轮换先写入 Keychain；同一账号的并发续期合并。授权被拒绝时提示重新登录，断网、5xx 和异常响应保留凭据供下次重试。旧版本已过期且没有续期凭据的账号仍需重新登录。
 - 续期覆盖启动器侧会话。引擎在 `NCLRGameLaunchCoordinator` 启动时读取一次性 session 文件，运行期间没有会话替换接口；游戏内联机令牌失效仍需退出后重新启动。
 - 创建离线账号时可导入 64×64 或 64×32 PNG。登录表单和设置浮窗的内容使用 SwiftUI。创建时可以选择手臂模型和设置披风。未选择皮肤时自动显示史蒂夫，头像与角色使用像素采样。账号详情可换皮肤、调整手臂模型、设置披风和恢复默认。游戏大厅预览与引擎启动使用同一皮肤。默认皮肤为用户提供的原始 PNG，打包时保留原始字节。
+- 新增 `mods/legacy-pvp` 客户端模组 `legacy_pvp.hmod`：用 `minecraft:swords` 物品标签给全部剑授予 `shield_block` 能力（右键剑格挡），并通过 `set_client_option` 与 `hotbar_attack_indicator_progress` 隐藏攻击冷却指示器；配合 Hypixel 的 1.8 服务端战斗规则使用。完整 1.8 第一人称外观由引擎自带 PvP & HUD → Combat feel → Legacy 提供，模组不扩 mod API。
