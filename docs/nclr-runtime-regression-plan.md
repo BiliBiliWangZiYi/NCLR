@@ -265,3 +265,23 @@ lib tests 默认并行，同一进程中的
 再看进程级 `CALL_BUDGET`（`copy_probe::with_load_budget` 的进程级 30 s 行为不变）；该
 预算测试只把自己的 module store 的 override 设为 `Some(1)`，不再写全局。修改后连续两次
 全量 `cargo test -p horizon-mod-wasm --lib` 都是 155 passed / 0 failed / 7 ignored。
+
+## CI #531 step 13 负向 probe 文案 & 失败诊断（已修）
+
+CI `Regression - frozen SDK real Keystrokes registration` 的负向运行
+（`NCLR_TEST_DISABLE_LEGACY_IDS=1`）原先期望在 `nclr-compat-before.log` 里 grep 到旧
+wire 解码错误 `Decode(Tag(`。P2.2 的 legacy-std 兼容之后，关闭 legacy id 映射会让
+`runtime.rs` 在 link/initialize 之前直接以
+`libkeystrokes.so: the pre-87f37a std only serves the frozen 69ab572 legacy profile;
+this mod has layout 7170628247135325645 and needs the current std` 拒绝旧 std candidate
+（同时 1.99.1 std 因缺旧 core 符号失败），所以旧的 `Decode(Tag(` 文案不再出现，CI
+在 `grep -F 'Decode(Tag('` 处以 exit 1 失败，而重定向到 `RUNNER_TEMP` 的 before.log
+没有被 cat，看起来只有 `Process completed with exit code 1`。
+
+本地用从 `318bee9`/`0cb131a` 重建的 `nclr-legacy-wire-probe`（fresh `cargo build
+--profile fast`）实跑证实：negative exit 101（上述 legacy-profile refusal），
+positive exit 0（`PASS: unchanged real Keystrokes linked, initialized and registered
+through production Pulley loader`）。`.github/workflows/ios-build.yml` 已改：
+negative 期望改为 grep `the pre-87f37a std only serves the frozen 69ab572 legacy
+profile`；negative 意外成功、negative grep 不匹配、或 positive 失败时都会把完整
+before/after log `cat` 到 job output 再 exit 1。probe 代码不改。

@@ -98,10 +98,23 @@ jobs:
           mkdir -p "$HORIZON_HOME"
           cd "$HORIZON_HOME"
           if NCLR_TEST_DISABLE_LEGACY_IDS=1 "$executable" "$root/ios/wasm-std" "$fixture" > "$RUNNER_TEMP/nclr-compat-before.log" 2>&1; then
-            echo 'Regression fixture did not reproduce the original failure'; exit 1
+            echo 'Regression fixture did not reproduce the original failure'
+            cat "$RUNNER_TEMP/nclr-compat-before.log"
+            exit 1
           fi
-          grep -F 'Decode(Tag(' "$RUNNER_TEMP/nclr-compat-before.log"
-          "$executable" "$root/ios/wasm-std" "$fixture" > "$RUNNER_TEMP/nclr-compat-after.log" 2>&1
+          # With legacy ids disabled, the legacy std candidate is now refused by the
+          # frozen-legacy-profile check (the old Decode(Tag(...)) wire decode is
+          # intentionally no longer reached). Print the full log if the reason differs.
+          if ! grep -F 'the pre-87f37a std only serves the frozen 69ab572 legacy profile' "$RUNNER_TEMP/nclr-compat-before.log"; then
+            echo 'The negative probe did not fail with the expected legacy-profile refusal:'
+            cat "$RUNNER_TEMP/nclr-compat-before.log"
+            exit 1
+          fi
+          if ! "$executable" "$root/ios/wasm-std" "$fixture" > "$RUNNER_TEMP/nclr-compat-after.log" 2>&1; then
+            echo 'The positive Keystrokes probe failed:'
+            cat "$RUNNER_TEMP/nclr-compat-after.log"
+            exit 1
+          fi
           cat "$RUNNER_TEMP/nclr-compat-after.log"
       - name: Package NCLR
         env:
