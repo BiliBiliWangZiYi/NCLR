@@ -257,3 +257,32 @@ ops 表中：
 真正新的 changed call 仍需往本 registry 添加一条 `param_codec`/`reply_codec`（及若
 需要的 `LegacyCodec`/字段级 kind），目前是数据 + 手写 codec 模板，不是完全自动生成
 typed adapter。可以把参数字段自动 schema 化作为后续增强。
+
+## 最终收尾验证（代码状态 `318bee9`）
+
+- 从 `318bee9`（scratch `97ca672`）**重新构建**了 `fast` profile 的
+  `nclr-wasm-verify`（exe 时间 2026-12-18 07:57:17，75,413,831 bytes；不是沿用上一版
+  二进制），随后实际运行：
+  - `scripts/check-mod-compat.py --verifier …/fast/nclr-wasm-verify.exe --std ios/wasm-std
+    --verbose` → **3/3 PASS**：`87f37a-wasm-smoke`、`nclr_legacy_listener-0.1.0-87f37a`、
+    `nclr_legacy_listener-0.2.0-87f37a`。
+  - `nclr-wasm-verify ios/wasm-std fixtures/legacy-wire/keystrokes-3.0.1.hmod` → 使用
+    `horizon-wasm-std-69ab572-legacy.wasm`（sha256 `123d39c4…`）链接通过，
+    `package linking, API and initialization passed for 1 packages`。
+  - `nclr-wasm-verify ios/wasm-std fixtures/wasm-smoke/wasm_smoke.hmod` → 使用
+    `horizon-wasm-std-1.99.1.wasm`（sha256 `c1d04e08…`），同上 PASS。
+  - `scripts/check-media-abi.py .local/merge-2da` →
+    `ABI 1: legacy profile, 1459 existing calls, 846 callbacks and 9 media calls verified`。
+  - `cargo test -p horizon-mod-wasm --lib runtime_tests::legacy_exports` →
+    **27 passed, 0 failed**（49.62 s）。
+  - `git -C .local/merge-2da apply --check --reverse patches/nclr-engine-2da1c007.patch`
+    → exit 0；正式仓库与 scratch 在该验证时点均干净。
+
+**边界（唯一剩余的非阻塞后续项）**：P2.3 已完成的是把**当前既有** changed-call
+投影全部纳入并数据驱动（`nclr-call-adapters.json` 的
+`legacy_abi1_call_adapters` 是 calls.rs/host.rs 的真实输入）。**未来上游又新增
+changed call 时**，仍需要人工/agent author 具体的 adapter：给它新增一条
+`legacy_abi1_param_codecs` / `legacy_abi1_reply_codecs`（或新的 `LegacyCodec<T>` /
+字段 kind 模板），并在 `adapted_calls` 里做 gate 声明——目前不是从 surface diff
+全自动生成 typed adapter。这是后续增强，不是当前已知的 legacy 行为缺口；除此之外
+没有其它待提交代码。
