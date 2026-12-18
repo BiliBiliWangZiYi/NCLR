@@ -10,9 +10,18 @@ const DIMENSIONS: [&str; 3] = [
     "minecraft:the_end",
 ];
 
+struct Dimension {
+    key: String,
+    height: i32,
+    min: i32,
+    sky: bool,
+    // Only 1.16.2–1.18.2 send a dimension compound instead of a key.
+    inline: Option<Tag>,
+}
+
 #[derive(Default)]
 pub(super) struct World {
-    dimensions: Vec<(String, String, i32, i32, bool)>,
+    dimensions: Vec<Dimension>,
     pub(super) biome_ids: Vec<i32>,
     pub(super) biome_count: usize,
     pub(super) sections: usize,
@@ -98,16 +107,17 @@ impl World {
             let data = entry.get("element").unwrap();
             let height = integer(data, "height", 256);
             let min = integer(data, "min_y", 0);
-            if !(16..=4064).contains(&height)
-                || height % 16 != 0
-                || min % 16 != 0
-                || !(-2032..=2032).contains(&min)
-            {
+            if !crate::registry::DimensionType::valid_shape(min, height) {
                 return Err(fail("invalid dimension height"));
             }
-            let effects = name(data, "effects").unwrap_or_else(|| key.clone());
             let sky = matches!(data.get("has_skylight"), Some(Tag::Byte(1)));
-            self.dimensions.push((key, effects, height, min, sky));
+            self.dimensions.push(Dimension {
+                key,
+                height,
+                min,
+                sky,
+                inline: (751..759).contains(&p).then(|| data.clone()),
+            });
         }
         let Some(Tag::List(biomes)) = codec.get_mut(BIOMES).and_then(|t| t.get_mut("value")) else {
             return Err(fail("missing biome registry"));
@@ -156,33 +166,51 @@ impl World {
         } else if (751..759).contains(&p) {
             let inline = r.named_nbt()?;
             let world = r.string(32767)?;
-            let effect = name(&inline, "effects").unwrap_or_else(|| world.clone());
+            // A level key need not identify its dimension type. Match the
+            // synchronized element first, then the closest compatible shape.
+            let Tag::Compound(fields) = &inline else {
+                return Err(fail("invalid inline dimension"));
+            };
+            let (height, min) = if p < 755 {
+                (256, 0)
+            } else {
+                (
+                    integer(&inline, "height", 256),
+                    integer(&inline, "min_y", 0),
+                )
+            };
             let kind = self
                 .dimensions
                 .iter()
-                .find(|d| d.0 == world && d.1 == effect)
-                .or_else(|| {
-                    self.dimensions.iter().find(|d| {
-                        d.1 == effect
-                            && d.2 == integer(&inline, "height", 256)
-                            && d.3 == integer(&inline, "min_y", 0)
-                    })
+                .filter(|d| d.height == height && d.min == min)
+                .max_by_key(|d| {
+                    let Some(Tag::Compound(candidate)) = d.inline.as_ref() else {
+                        return (false, 0, false);
+                    };
+                    (
+                        candidate == fields,
+                        fields
+                            .iter()
+                            .filter(|(k, v)| candidate.get(*k) == Some(*v))
+                            .count(),
+                        d.key == world,
+                    )
                 })
                 .ok_or_else(|| fail("unknown inline dimension"))?
-                .0
+                .key
                 .clone();
             (kind, world)
         } else {
             (r.string(32767)?, r.string(32767)?)
         };
-        let (_, _, height, min, sky) = self
+        let dim = self
             .dimensions
             .iter()
-            .find(|d| d.0 == kind)
+            .find(|d| d.key == kind)
             .ok_or_else(|| fail("unknown dimension type"))?;
-        self.sections = (*height / 16) as usize;
-        self.min_y = *min;
-        self.sky = *sky;
+        self.sections = (dim.height / 16) as usize;
+        self.min_y = dim.min;
+        self.sky = dim.sky;
         self.spawn_seen = false;
         self.positioned = false;
         self.early_bounds = None;
@@ -268,18 +296,17 @@ impl Bridge {
         });
         w.bool(if p >= 735 { r.bool()? } else { level == "flat" });
         spawn_tail(p, &mut r, &mut w)?;
-        if initial {
+        // A proxy can send another Join Game without a new TCP login.
+        // Re-enter configuration only if the synchronized registries changed.
+        if initial || self.last_codec.as_ref() != Some(&codec) {
+            if !initial {
+                result.push(packet("start_configuration", vec![]));
+            }
             let mut registries = Writer::new();
             registries.nbt(&codec);
-            result.push((5, registries.data));
-            // The pinned 1.20.2 codec uses id 3 for the clientbound
-            // Finish Configuration packet. Sending id 2 leaves the session
-            // in Configuration, so the first legacy Play packet is decoded
-            // with the wrong state.
-            result.push((
-                crate::ids::configuration::clientbound::FINISH_CONFIGURATION,
-                vec![],
-            ));
+            result.push(config_packet(cfg::REGISTRY_DATA, registries.data));
+            result.push(config_packet(cfg::FINISH_CONFIGURATION, vec![]));
+            self.last_codec = Some(codec);
         }
         result.push(packet("login", w.data));
         if let Some(value) = difficulty {

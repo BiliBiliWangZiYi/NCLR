@@ -602,6 +602,22 @@ impl Bridge {
             "held_item_slot" | "window_click" | "set_creative_slot" | "close_window" => {
                 return self.send_inventory(name, &mut r);
             }
+            "update_command_block" | "update_structure_block" if p >= 393 => {
+                // Packed position changed axes in 1.14. The strict-placement
+                // flag was introduced after the intermediate release.
+                write_pos(p, &mut w, unpack_block_pos(r.i64()?));
+                if name == "update_structure_block" {
+                    let Some((&flags, fields)) = r.rest().split_last() else {
+                        return Err(fail("missing structure flags"));
+                    };
+                    w.bytes(fields);
+                    w.u8(flags & 7);
+                } else {
+                    w.bytes(r.rest());
+                }
+            }
+            "update_command_block_minecart" if p >= 393 => w.bytes(payload),
+            "generate_structure" | "update_jigsaw_block" if p >= 735 => w.bytes(payload),
             "query_block_nbt" if p < 477 => {
                 w.varint(r.varint()?);
                 write_pos(p, &mut w, unpack_block_pos(r.i64()?));

@@ -1,6 +1,8 @@
 //! Client-only bridge for releases before the configuration state.
 //! Each connection owns its translation state. Body framing, compression,
 //! encryption and authentication stay in the normal Horizon connection.
+use super::ServerVersion::V1_20_2 as INTERMEDIATE;
+use crate::ids::configuration::{clientbound as cfg, serverbound as cfg_out};
 use crate::{
     Error, Result, State,
     buf::{Reader, Writer},
@@ -109,6 +111,16 @@ fn packet(name: &str, data: Vec<u8>) -> Packet {
         data,
     )
 }
+// Session consumes 764 wire IDs here, even though the engine uses pinned IDs.
+fn config_packet(pinned: i32, data: Vec<u8>) -> Packet {
+    (
+        INTERMEDIATE
+            .clientbound_id_down(State::Configuration, pinned)
+            .expect("missing 764 configuration mapping"),
+        data,
+    )
+}
+
 fn one(name: &str, w: Writer) -> Packets {
     vec![packet(name, w.data)]
 }
@@ -130,6 +142,7 @@ pub(super) struct Bridge {
     // Packets allowed before the server sends Join Game, delivered in play order.
     pending: VecDeque<Packet>,
     pending_bytes: usize,
+    last_codec: Option<Tag>,
     replies: Vec<Vec<u8>>,
     before_join: Vec<Vec<u8>>,
     teleport: i32,
@@ -156,6 +169,7 @@ impl Bridge {
             actors: Default::default(),
             pending: VecDeque::new(),
             pending_bytes: 0,
+            last_codec: None,
             recipe_settings: [0; 8],
             replies: Vec::new(),
             before_join: Vec::new(),
@@ -202,10 +216,25 @@ impl Bridge {
         }
         if state == State::Configuration {
             return match name {
-                "kick_disconnect" => Ok(vec![(1, payload)]),
-                "keep_alive" => Ok(vec![(3, self.heartbeat(&payload)?)]),
-                "ping" => Ok(vec![(4, payload)]),
-                "resource_pack_send" => Ok(vec![(6, self.pack_offer(&payload)?)]),
+                "kick_disconnect" => Ok(vec![config_packet(cfg::DISCONNECT, payload)]),
+                "keep_alive" => Ok(vec![config_packet(
+                    cfg::KEEP_ALIVE,
+                    self.heartbeat(&payload)?,
+                )]),
+                "ping" => Ok(vec![config_packet(cfg::PING, payload)]),
+                "resource_pack_send" => Ok(vec![config_packet(
+                    cfg::RESOURCE_PACK_PUSH,
+                    self.pack_offer(&payload)?,
+                )]),
+                // 1.17 biome tags need the Join Game remap, so remain queued.
+                "tags" if self.p >= 757 => Ok(vec![config_packet(
+                    cfg::UPDATE_TAGS,
+                    self.tags(&mut Reader::new(&payload))?,
+                )]),
+                "feature_flags" => Ok(vec![config_packet(cfg::UPDATE_ENABLED_FEATURES, payload)]),
+                "custom_payload" if self.p >= 393 => {
+                    Ok(vec![config_packet(cfg::CUSTOM_PAYLOAD, payload)])
+                }
                 _ => {
                     self.pending_bytes += payload.len();
                     if self.pending.len() >= 64 || self.pending_bytes > 1024 * 1024 {
@@ -294,12 +323,12 @@ impl Bridge {
                 }
                 return Ok(Some(w.data));
             }
-            State::Configuration => match id {
-                0 => "settings",
-                1 => "custom_payload",
-                3 => "keep_alive",
-                4 => "pong",
-                5 => "resource_pack_receive",
+            State::Configuration => match INTERMEDIATE.serverbound_id_up(state, id) {
+                Some(cfg_out::CLIENT_INFORMATION) => "settings",
+                Some(cfg_out::CUSTOM_PAYLOAD) => "custom_payload",
+                Some(cfg_out::KEEP_ALIVE) => "keep_alive",
+                Some(cfg_out::PONG) => "pong",
+                Some(cfg_out::RESOURCE_PACK) => "resource_pack_receive",
                 _ => return Ok(None),
             },
             State::Play => {

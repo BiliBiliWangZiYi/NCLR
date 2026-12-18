@@ -195,7 +195,7 @@ impl Bridge {
         Ok(one("world_particles", w))
     }
 
-    fn tags(&self, r: &mut Reader<'_>) -> Result<Packets> {
+    pub(super) fn tags(&self, r: &mut Reader<'_>) -> Result<Vec<u8>> {
         let p = self.p;
         let n = if p >= 755 {
             r.count(256)?
@@ -233,8 +233,19 @@ impl Bridge {
                 let mut values = Vec::new();
                 for _ in 0..len {
                     let raw = r.varint()?;
-                    if let Some(mapped) = ids.map_or(Some(raw), |m| m.get(raw)) {
-                        values.push(mapped);
+                    let mapped = if registry == "minecraft:worldgen/biome"
+                        && !self.world.biome_ids.is_empty()
+                    {
+                        self.world
+                            .biome_ids
+                            .get(raw as usize)
+                            .copied()
+                            .filter(|&id| id >= 0)
+                    } else {
+                        ids.map_or(Some(raw), |m| m.get(raw))
+                    };
+                    if let Some(id) = mapped {
+                        values.push(id);
                     }
                 }
                 w.varint(values.len() as i32);
@@ -243,7 +254,7 @@ impl Bridge {
                 }
             }
         }
-        Ok(one("tags", w))
+        Ok(w.data)
     }
 
     fn old_chat(&mut self, r: &mut Reader<'_>) -> Result<Packets> {
@@ -314,7 +325,7 @@ impl Bridge {
         let p = self.p;
         let mut w = Writer::new();
         match name {
-            "tags" => return self.tags(r),
+            "tags" => return Ok(vec![packet("tags", self.tags(r)?)]),
             "map" => return self.map_update(r),
             "statistics" => return self.statistics(r),
             "player_chat" if (759..761).contains(&p) => return self.old_chat(r),

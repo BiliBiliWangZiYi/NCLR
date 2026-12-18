@@ -831,3 +831,408 @@ fn separate_painting_and_thunderbolt_spawns_and_bed_pose_are_play_packets() {
         }
     }
 }
+
+// Exercise the complete two-stage receive path. Calling Bridge::join alone
+// misses collisions between intermediate and pinned configuration IDs.
+fn configuring(p: i32) -> Session {
+    let s = session(p);
+    let mut ok = Writer::new();
+    if p < 735 {
+        ok.string("01234567-89ab-cdef-0123-456789abcdef");
+    } else {
+        ok.uuid(42);
+    }
+    ok.string("Fixture");
+    if p >= 759 {
+        ok.varint(0);
+    }
+    let (id, data) = s.clientbound(2, ok.data).unwrap().unwrap();
+    assert!(matches!(
+        login::Clientbound::decode(id, &data).unwrap(),
+        login::Clientbound::LoginFinished(_)
+    ));
+    assert!(
+        s.serverbound(&login::Serverbound::LoginAcknowledged(Empty).encode())
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(
+        (s.reading(), s.writing()),
+        (State::Configuration, State::Configuration)
+    );
+    s
+}
+
+fn named(w: &mut Writer, tag: Tag) {
+    use horizon_core::nbt::{Limits, NamedTag, write_named_into};
+    write_named_into(
+        &NamedTag {
+            name: "".into(),
+            tag,
+        },
+        Limits::network(),
+        &mut w.data,
+    )
+    .unwrap();
+}
+
+fn dimension(height: i32) -> Tag {
+    Tag::compound([
+        ("height", Tag::Int(height)),
+        ("min_y", Tag::Int(-64)),
+        ("effects", Tag::String("minecraft:overworld".into())),
+        ("has_skylight", Tag::Byte(1)),
+    ])
+}
+
+fn join_game(p: i32, height: i32, biome: i32) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.i32(12);
+    if p >= 751 {
+        w.bool(false);
+    }
+    w.u8(1);
+    if p >= 735 {
+        w.i8(-1);
+        w.varint(1);
+        w.string("minecraft:overworld");
+        let entry = |id, key: &str, data| {
+            Tag::compound([
+                ("id", Tag::Int(id)),
+                ("name", Tag::String(key.into())),
+                ("element", data),
+            ])
+        };
+        let registry = |key: &str, entries| {
+            Tag::compound([
+                ("type", Tag::String(key.into())),
+                ("value", Tag::List(entries)),
+            ])
+        };
+        let dims = "minecraft:dimension_type";
+        let biomes = "minecraft:worldgen/biome";
+        let mut types = vec![entry(0, "minecraft:overworld", dimension(256))];
+        if p >= 755 {
+            types.push(entry(1, "test:tall", dimension(height)));
+        }
+        named(
+            &mut w,
+            Tag::compound([
+                (dims, registry(dims, types)),
+                (
+                    biomes,
+                    registry(
+                        biomes,
+                        vec![entry(
+                            biome,
+                            "test:grove",
+                            Tag::Compound(Default::default()),
+                        )],
+                    ),
+                ),
+            ]),
+        );
+        if (751..759).contains(&p) {
+            named(&mut w, dimension(if p >= 755 { height } else { 256 }));
+        } else {
+            w.string(if p >= 759 {
+                "test:tall"
+            } else {
+                "minecraft:overworld"
+            });
+        }
+        w.string("minecraft:overworld");
+    } else if p < 108 {
+        w.u8(0);
+    } else {
+        w.i32(0);
+    }
+    if p < 477 {
+        w.u8(1);
+    }
+    if p >= 573 {
+        w.i64(10);
+    }
+    w.u8(8); // also a one-byte VarInt
+    if p < 735 {
+        w.string("default");
+    }
+    if p >= 477 {
+        w.varint(8);
+    }
+    if p >= 757 {
+        w.varint(6);
+    }
+    if p >= 47 {
+        w.bool(false);
+    }
+    if p >= 573 {
+        w.bool(true);
+    }
+    if p >= 735 {
+        w.bool(false);
+        w.bool(false);
+    }
+    if p >= 759 {
+        w.bool(false);
+    }
+    if p >= 763 {
+        w.varint(0);
+    }
+    w.data
+}
+
+fn receive(s: &Session, id: i32, data: Vec<u8>) -> Packets {
+    let mut packets: Packets = s.clientbound(id, data).unwrap().into_iter().collect();
+    while let Some(packet) = s.next_incoming() {
+        packets.push(packet);
+    }
+    packets
+}
+
+fn finish_join(s: &Session, packets: Packets) -> crate::registry::Dynamic {
+    let mut registry = crate::registry::Dynamic::default();
+    let mut finished = false;
+    let mut joined = false;
+    for (id, data) in packets {
+        if !finished {
+            match configuration::Clientbound::decode(id, &data).unwrap() {
+                configuration::Clientbound::RegistryData(packet) => {
+                    registry.try_add(packet).unwrap()
+                }
+                configuration::Clientbound::FinishConfiguration(_) => {
+                    assert!(registry.len("minecraft:dimension_type") > 0);
+                    assert!(registry.len("minecraft:worldgen/biome") > 0);
+                    assert_eq!(s.writing(), State::Configuration);
+                    s.serverbound(&configuration::Serverbound::FinishConfiguration(Empty).encode())
+                        .unwrap();
+                    finished = true;
+                }
+                _ => panic!("unexpected configuration id {id}"),
+            }
+        } else {
+            let packet = play::Clientbound::decode(id, &data).unwrap();
+            if !joined {
+                let play::Clientbound::Login(login) = packet else {
+                    panic!("missing join")
+                };
+                assert_eq!(login.player_id, 12);
+                if s.wire_protocol() >= 755 {
+                    assert_eq!(login.spawn.dimension_type, 1);
+                }
+                joined = true;
+            }
+        }
+    }
+    assert!(finished && joined);
+    assert_eq!((s.reading(), s.writing()), (State::Play, State::Play));
+    registry
+}
+
+#[test]
+fn all_legacy_sessions_finish_configuration_before_play() {
+    for (p, _) in versions().filter(|v| v.0 < 764) {
+        let s = configuring(p);
+        let id = number(profile(p).unwrap().incoming, "login").unwrap();
+        let packets = receive(&s, id, join_game(p, 384, 0));
+        finish_join(&s, packets);
+    }
+}
+
+#[test]
+fn proxy_758_prejoin_queue_and_changed_registry_on_second_join() {
+    let s = configuring(758);
+    let id = |name| number(profile(758).unwrap().incoming, name).unwrap();
+    let settings =
+        configuration::Serverbound::ClientInformation(configuration::ClientInformation::new(8))
+            .encode();
+    assert!(s.serverbound(&settings).unwrap().is_none());
+    let heartbeat = 1234i64.to_be_bytes();
+    assert_eq!(
+        receive(&s, id("keep_alive"), heartbeat.to_vec()),
+        [(cfg::KEEP_ALIVE, heartbeat.to_vec())]
+    );
+    let pong = s
+        .serverbound(&body(cfg_out::KEEP_ALIVE, &heartbeat))
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        pong,
+        body(
+            number(profile(758).unwrap().outgoing, "keep_alive").unwrap(),
+            &heartbeat
+        )
+    );
+    assert!(receive(&s, id("difficulty"), vec![2, 0]).is_empty());
+    let packets = receive(&s, 0x26, join_game(758, 384, 173));
+    assert_eq!(
+        packets.last().unwrap().0,
+        crate::ids::play::clientbound::CHANGE_DIFFICULTY
+    );
+    let registry = finish_join(&s, packets);
+    assert_eq!(
+        registry.name("minecraft:worldgen/biome", 173),
+        Some("test:grove")
+    );
+    assert_eq!(registry.dimension(1).sections(), 24);
+    let same = receive(&s, 0x26, join_game(758, 384, 173));
+    assert_eq!(same.len(), 1);
+    assert_eq!(same[0].0, crate::ids::play::clientbound::LOGIN);
+    let mut next = receive(&s, 0x26, join_game(758, 320, 0));
+    assert_eq!(
+        next.remove(0).0,
+        crate::ids::play::clientbound::START_CONFIGURATION
+    );
+    assert!(
+        s.serverbound(&S::ConfigurationAcknowledged(Empty).encode())
+            .unwrap()
+            .is_none()
+    );
+    let registry = finish_join(&s, next);
+    assert_eq!(registry.dimension(1).sections(), 20);
+    assert_eq!(registry.len("minecraft:worldgen/biome"), 1);
+}
+
+#[test]
+fn invalid_758_registry_reports_intermediate_phase_and_id_without_payload() {
+    for id in [-1, 65535, i32::MAX] {
+        let s = configuring(758);
+        let e = s.clientbound(0x26, join_game(758, 384, id)).unwrap_err();
+        assert!(
+            e.0.contains("758 Configuration decode 0x26")
+                && e.0.contains("764 Configuration registry_data 0x05"),
+            "{}",
+            e.0
+        );
+        assert!(!e.0.contains("grove"));
+        assert!(s.next_incoming().is_none());
+    }
+}
+
+#[test]
+fn pre_join_configuration_channels_and_tags_keep_their_ids() {
+    let s = configuring(763);
+    let id = |name| number(profile(763).unwrap().incoming, name).unwrap();
+    let mut brand = Writer::new();
+    brand.string("minecraft:brand");
+    brand.string("Fixture");
+    for (name, pinned, data) in [
+        ("feature_flags", cfg::UPDATE_ENABLED_FEATURES, vec![0]),
+        ("tags", cfg::UPDATE_TAGS, vec![0]),
+        ("custom_payload", cfg::CUSTOM_PAYLOAD, brand.data),
+        ("ping", cfg::PING, vec![0, 0, 0, 7]),
+    ] {
+        let packets = receive(&s, id(name), data);
+        assert_eq!(packets.len(), 1);
+        assert_eq!(packets[0].0, pinned);
+        configuration::Clientbound::decode(pinned, &packets[0].1).unwrap();
+        assert_eq!(s.reading(), State::Configuration);
+    }
+    let mut b = Bridge::new(756).unwrap();
+    b.join(&join_game(756, 384, 42), true).unwrap();
+    let mut tags = Writer::new();
+    tags.varint(1);
+    tags.string("minecraft:worldgen/biome");
+    tags.varint(1);
+    tags.string("test:spawn");
+    tags.bytes(&[2, 42, 11]);
+    let mapped = b.tags(&mut Reader::new(&tags.data)).unwrap();
+    let configuration::Clientbound::UpdateTags(tags) =
+        configuration::Clientbound::decode(cfg::UPDATE_TAGS, &mapped).unwrap()
+    else {
+        panic!()
+    };
+    assert_eq!(tags.registries[0].tags[0].ids, [0]);
+}
+
+#[test]
+fn command_and_structure_edits_reach_the_selected_server() {
+    let pos = [-75, 38, 1234];
+    for p in [393, 404, 477, 735, 758, 763] {
+        let s = playing(p);
+        let table = profile(p).unwrap().outgoing;
+        let name = |r: &mut Reader<'_>| by_id(table, r.varint().unwrap()).unwrap();
+        let command = wire(
+            &s,
+            S::SetCommandBlock(play::SetCommandBlock {
+                pos,
+                command: "say ok".into(),
+                mode: 1,
+                flags: 5,
+            }),
+        );
+        let mut r = Reader::new(&command[0]);
+        assert_eq!(name(&mut r), "update_command_block");
+        assert_eq!(super::play::read_pos(p, &mut r).unwrap(), pos);
+        assert_eq!(r.string(64).unwrap(), "say ok");
+        assert_eq!(r.rest(), [1, 5]);
+        let minecart = wire(
+            &s,
+            S::SetCommandMinecart(play::SetCommandMinecart {
+                entity: 412,
+                command: "say ok".into(),
+                track_output: true,
+            }),
+        );
+        let mut r = Reader::new(&minecart[0]);
+        assert_eq!(name(&mut r), "update_command_block_minecart");
+        assert_eq!(r.varint().unwrap(), 412);
+        let structure = wire(
+            &s,
+            S::SetStructureBlock(play::SetStructureBlock {
+                pos,
+                update_type: 0,
+                mode: 0,
+                name: "test:house".into(),
+                offset: [0; 3],
+                size: [4; 3],
+                mirror: 0,
+                rotation: 0,
+                data: String::new(),
+                ignore_entities: true,
+                strict: true,
+                show_air: false,
+                show_bounding_box: true,
+                integrity: 1.,
+                seed: 5,
+            }),
+        );
+        let mut r = Reader::new(&structure[0]);
+        assert_eq!(name(&mut r), "update_structure_block");
+        assert_eq!(super::play::read_pos(p, &mut r).unwrap(), pos);
+        assert_eq!(r.rest().last(), Some(&5));
+        let generate = wire(
+            &s,
+            S::JigsawGenerate(play::JigsawGenerate {
+                pos,
+                levels: 2,
+                keep_jigsaws: true,
+            }),
+        );
+        let jigsaw = wire(
+            &s,
+            S::SetJigsawBlock(play::SetJigsawBlock {
+                pos,
+                name: "test:a".into(),
+                target: "test:b".into(),
+                pool: "test:c".into(),
+                final_state: "minecraft:air".into(),
+                joint: "aligned".into(),
+                selection_priority: 3,
+                placement_priority: 2,
+            }),
+        );
+        if p < 735 {
+            assert!(generate.is_empty() && jigsaw.is_empty());
+        } else {
+            assert_eq!(name(&mut Reader::new(&generate[0])), "generate_structure");
+            let mut r = Reader::new(&jigsaw[0]);
+            assert_eq!(name(&mut r), "update_jigsaw_block");
+            assert_eq!(super::play::read_pos(p, &mut r).unwrap(), pos);
+            for _ in 0..5 {
+                r.string(64).unwrap();
+            }
+            assert_eq!(r.remaining(), 0);
+        }
+    }
+}

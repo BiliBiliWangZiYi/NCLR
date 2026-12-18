@@ -2869,29 +2869,138 @@ index f41a048..8a128d1 100644
      }
      c.send(
          &handshake::Serverbound::Intention(handshake::Intention {
+diff --git a/crates/horizon-protocol/src/adapter/legacy.rs b/crates/horizon-protocol/src/adapter/legacy.rs
+index bbb4850..acab426 100644
+--- a/crates/horizon-protocol/src/adapter/legacy.rs
++++ b/crates/horizon-protocol/src/adapter/legacy.rs
+@@ -89,6 +89,9 @@ pub(super) fn split_registry_data(tag: &Tag) -> Result<Vec<configuration::Regist
+         return Err(Error::new("invalid legacy registry compound"));
+     };
+     let mut out = Vec::new();
++    // Proxies can leave holes. Keep numeric references stable, with one
++    // shared cap across the codec to bound expansion of sparse tables.
++    let mut remaining_holes = 4096usize;
+     for (key, value) in registries {
+         let registry = key.to_string_lossy();
+         let Some(Tag::List(entries)) = value.get("value") else {
+@@ -97,7 +100,19 @@ pub(super) fn split_registry_data(tag: &Tag) -> Result<Vec<configuration::Regist
+         if entries.len() > 65536 {
+             return Err(Error::new("legacy registry is too large"));
+         }
+-        let mut ordered = vec![None; entries.len()];
++        let mut span = entries.len();
++        for entry in entries {
++            if let Some(Tag::Int(id)) = entry.get("id") {
++                if !(0..65536).contains(id) {
++                    return Err(Error::new("legacy registry id out of range"));
++                }
++                span = span.max(*id as usize + 1);
++            }
++        }
++        remaining_holes = remaining_holes
++            .checked_sub(span - entries.len())
++            .ok_or_else(|| Error::new("too many legacy registry holes"))?;
++        let mut ordered = vec![None; span];
+         for entry in entries {
+             let Some(Tag::String(name)) = entry.get("name") else {
+                 return Err(Error::new("missing legacy registry name"));
+@@ -119,8 +134,14 @@ pub(super) fn split_registry_data(tag: &Tag) -> Result<Vec<configuration::Regist
+         }
+         let entries = ordered
+             .into_iter()
+-            .collect::<Option<Vec<_>>>()
+-            .ok_or_else(|| Error::new("non-contiguous legacy registry ids"))?;
++            .enumerate()
++            .map(|(id, entry)| {
++                entry.unwrap_or_else(|| configuration::RegistryEntry {
++                    id: format!("nclr:unassigned/{id}"),
++                    data: None,
++                })
++            })
++            .collect();
+         out.push(configuration::RegistryData { registry, entries });
+     }
+     Ok(out)
+diff --git a/crates/horizon-protocol/src/adapter/translate.rs b/crates/horizon-protocol/src/adapter/translate.rs
+index 0a470b7..0a32295 100644
+--- a/crates/horizon-protocol/src/adapter/translate.rs
++++ b/crates/horizon-protocol/src/adapter/translate.rs
+@@ -24,7 +24,7 @@ mod v1_20_5;
+ pub(super) mod v1_21_1;
+ mod v1_21_3;
+ mod v1_21_4;
+-mod v1_21_5;
++pub(super) mod v1_21_5;
+
+ pub(super) fn old_experience_orb(session: &Session, payload: &[u8]) -> Result<(i32, Vec<u8>)> {
+     v1_21_4::experience_orb(session, payload)
+@@ -94,7 +94,15 @@ pub fn clientbound(
+             )
+     {
+         let mut r = Reader::new(payload);
+-        let packets = super::legacy::split_registry_data(&r.nbt()?)?;
++        // A pre-764 Join Game carried a named compound, already bounded by
++        // the network reader. Its aggregate can exceed a single entry's NBT
++        // quota. Keep the network limits and apply the entry quota on decode.
++        let codec = if session.wire_protocol() < 764 {
++            r.nbt_within(horizon_core::nbt::Limits::network())?
++        } else {
++            r.nbt()?
++        };
++        let packets = super::legacy::split_registry_data(&codec)?;
+         if r.remaining() != 0 || packets.is_empty() {
+             return Err(crate::Error::new("invalid legacy registry packet"));
+         }
+@@ -234,6 +242,9 @@ pub fn clientbound(
+             let body = login(payload, session.version)?;
+             let login = play::Login::read(&mut Reader::new(&body))?;
+             *session.local_player.lock().unwrap() = Some((login.player_id, false));
++            if session.version == ServerVersion::V1_21_5 {
++                session.chunk_shape.lock().unwrap().select(login.spawn.dimension_type, &login.spawn.dimension)?;
++            }
+             *session.dimension.lock().unwrap() = login.spawn.dimension;
+             // The local player receives no AddEntity packet; its metadata still needs the player step.
+             session
+@@ -248,9 +259,11 @@ pub fn clientbound(
+                 *shift = false;
+             }
+             let body = respawn(payload, session.version)?;
+-            let dimension = play::Respawn::read(&mut Reader::new(&body))?
+-                .spawn
+-                .dimension;
++            let spawn = play::Respawn::read(&mut Reader::new(&body))?.spawn;
++            if session.version == ServerVersion::V1_21_5 {
++                session.chunk_shape.lock().unwrap().select(spawn.dimension_type, &spawn.dimension)?;
++            }
++            let dimension = spawn.dimension;
+             if *session.dimension.lock().unwrap() != dimension {
+                 session.legacy_boats.lock().unwrap().clear();
+                 session.legacy_metadata.lock().unwrap().clear();
 diff --git a/crates/horizon-protocol/src/adapter/session.rs b/crates/horizon-protocol/src/adapter/session.rs
-index 3e01857..52e57b8 100644
+index 3e01857..2f7f166 100644
 --- a/crates/horizon-protocol/src/adapter/session.rs
 +++ b/crates/horizon-protocol/src/adapter/session.rs
-@@ -43,6 +43,8 @@ fn from_u8(v: u8) -> State {
+@@ -43,6 +43,9 @@ fn from_u8(v: u8) -> State {
  /// Shared by a connection's reader and writer.
  pub struct Session {
      pub version: ServerVersion,
 +    wire_protocol: i32,
 +    bridge: Option<Mutex<super::pre_config::Bridge>>,
++    pub(super) chunk_shape: Mutex<translate::v1_21_5::ChunkShape>,
      /// Dimension of the last play login or respawn, for older packets with only a local block position.
      pub(super) dimension: Mutex<String>,
      /// Local entity id and last shift input, for pre-1.21.6 crouch commands.
-@@ -75,6 +77,8 @@ impl Session {
+@@ -75,6 +78,9 @@ impl Session {
      pub fn new(version: ServerVersion) -> Self {
          Self {
              version,
 +            wire_protocol: version.protocol(),
 +            bridge: None,
++            chunk_shape: Mutex::new(Default::default()),
              dimension: Mutex::new("minecraft:overworld".into()),
              local_player: Mutex::new(None),
              chat_index: std::sync::atomic::AtomicI32::new(0),
-@@ -96,6 +100,25 @@ impl Session {
+@@ -96,6 +102,25 @@ impl Session {
              outgoing: Mutex::new(Vec::new()),
          }
      }
@@ -2917,7 +3026,7 @@ index 3e01857..52e57b8 100644
      pub fn reading(&self) -> State {
          from_u8(self.reading.load(Ordering::Acquire))
      }
-@@ -143,6 +166,34 @@ impl Session {
+@@ -143,6 +168,46 @@ impl Session {
      /// A packet the server sent, as the pinned version numbers and lays it out. `None` drops it: Horizon
      /// knows no such packet.
      pub fn clientbound(&self, id: i32, payload: Vec<u8>) -> Result<Option<(i32, Vec<u8>)>> {
@@ -2934,8 +3043,20 @@ index 3e01857..52e57b8 100644
 +            })?;
 +        let mut ready = VecDeque::new();
 +        for (mapped, bytes) in packets {
++            let phase = self.reading();
++            let size = bytes.len();
 +            if let Some(packet) = self.clientbound_inner(mapped, bytes).map_err(|e| {
-+                super::pre_config::diagnostic(self.wire_protocol, state, "decode", id, e)
++                let name = self
++                    .version
++                    .clientbound_id(phase, mapped)
++                    .and_then(|n| ids::name(phase, crate::Direction::Clientbound, n))
++                    .unwrap_or("unknown");
++                let error =
++                    super::pre_config::diagnostic(self.wire_protocol, state, "decode", id, e);
++                crate::Error::new(format!(
++                    "{} [764 {phase:?} {name} 0x{mapped:02x}, {size} bytes]",
++                    error.0
++                ))
 +            })? {
 +                ready.push_back(packet);
 +            }
@@ -2952,15 +3073,32 @@ index 3e01857..52e57b8 100644
          let state = self.reading();
          let recipe_book = if self.version.at_most(ServerVersion::V1_20_3) {
              63
-@@ -185,6 +236,7 @@ impl Session {
+@@ -185,6 +250,24 @@ impl Session {
              Ok(Some((id, Some(translated)))) => Some((id, translated)),
              Ok(Some((id, None))) => Some((id, payload)),
              Ok(None) => None,
 +            Err(e) if self.bridge.is_some() => return Err(e),
++            // Passing a malformed 770 chunk through as 777 silently loses terrain.
++            Err(_)
++                if self.version == ServerVersion::V1_21_5
++                    && matches!(
++                        (state, pinned),
++                        (
++                            State::Play,
++                            ids::play::clientbound::LEVEL_CHUNK_WITH_LIGHT
++                                | ids::play::clientbound::CHUNKS_BIOMES
++                        )
++                    ) =>
++            {
++                return Err(crate::Error::new(format!(
++                    "NCLR protocol 770 Play decode 0x{id:02x}: invalid chunk layout ({} sections)",
++                    self.chunk_shape.lock().unwrap().active
++                )));
++            }
              Err(e) => {
                  log::warn!(
                      "Horizon: could not translate {} packet {pinned} ({state:?}): {e}",
-@@ -213,6 +265,31 @@ impl Session {
+@@ -213,6 +296,31 @@ impl Session {
      /// A packet body (VarInt id + payload) Horizon sends, as this server numbers and lays it out. `None`:
      /// the server has no such packet, so nothing is sent.
      pub fn serverbound(&self, body: &[u8]) -> Result<Option<Vec<u8>>> {
@@ -2992,7 +3130,7 @@ index 3e01857..52e57b8 100644
          let state = self.writing();
          let mut r = Reader::new(body);
          let id = r.varint()?;
-@@ -267,7 +344,7 @@ impl Session {
+@@ -267,7 +375,7 @@ impl Session {
          self.set_reading(next);
          let mut w = Writer::new();
          w.varint(ids::handshake::serverbound::INTENTION);
@@ -3002,23 +3140,253 @@ index 3e01857..52e57b8 100644
          w.u16(port);
          w.varint(intent);
 diff --git a/crates/horizon-protocol/src/adapter/translate/v1_21_5.rs b/crates/horizon-protocol/src/adapter/translate/v1_21_5.rs
-index 5a3010a..23f2baf 100644
+index 5a3010a..ce59b53 100644
 --- a/crates/horizon-protocol/src/adapter/translate/v1_21_5.rs
 +++ b/crates/horizon-protocol/src/adapter/translate/v1_21_5.rs
-@@ -38,7 +38,11 @@ pub(super) fn clientbound(
-             palette.write(&mut out);
+@@ -2,47 +2,115 @@
+ use super::*;
+ use crate::adapter::pinned_ids::entity_type as entity;
+
++// In 770, section data has no long-array lengths but vanilla still
++// includes their VarInt sizes in the allocation. Proxies may remove any
++// part of that tail. Only the selected dimension tells us where to stop.
++#[derive(Default)]
++pub(in crate::adapter) struct ChunkShape {
++    counts: Vec<usize>,
++    pub(in crate::adapter) active: usize,
++}
++
++impl ChunkShape {
++    pub(super) fn select(&mut self, id: i32, level: &str) -> Result<()> {
++        // Some peers skip synchronization for an entirely vanilla registry.
++        // Never carry over the previous dimension on a failed lookup.
++        self.active = 0;
++        self.active = if self.counts.is_empty()
++            && matches!(
++                level,
++                "minecraft:overworld" | "minecraft:the_nether" | "minecraft:the_end"
++            ) {
++            crate::registry::DimensionType::vanilla(level).sections()
++        } else {
++            *self
++                .counts
++                .get(id as usize)
++                .ok_or_else(|| crate::Error::new("unknown 1.21.5 dimension type"))?
++        };
++        Ok(())
++    }
++}
++
++fn sections(r: &mut Reader, w: &mut Writer, count: usize, biomes_only: bool) -> Result<()> {
++    if count == 0 {
++        return Err(crate::Error::new("missing 1.21.5 dimension"));
++    }
++    let size = r.count(r.remaining())?;
++    let mut data = Reader::new(r.bytes(size)?);
++    let mut out = Writer::new();
++    let mut padding = 0;
++    for _ in 0..count {
++        if !biomes_only {
++            out.i16(data.i16()?);
++        }
++        for strategy in [Strategy::Blocks, Strategy::Biomes]
++            .into_iter()
++            .skip(usize::from(biomes_only))
++        {
++            let palette = Paletted::read(&mut data, strategy, 0)?;
++            padding +=
++                ((usize::BITS - palette.data.len().max(1).leading_zeros()).div_ceil(7)) as usize;
++            palette.write(&mut out);
++        }
++    }
++    if data.remaining() > padding {
++        return Err(crate::Error::new("invalid 1.21.5 chunk padding"));
++    }
++    w.byte_array(&out.data);
++    Ok(())
++}
++
+ pub(super) fn clientbound(
+     session: &Session,
+     state: State,
+     id: i32,
+     payload: &[u8],
+ ) -> Result<Option<Vec<u8>>> {
+-    if session.version != ServerVersion::V1_21_5
+-        || (state, id)
+-            != (
+-                State::Play,
+-                packet_ids::play::clientbound::LEVEL_CHUNK_WITH_LIGHT,
+-            )
+-    {
++    if session.version != ServerVersion::V1_21_5 {
+         return Ok(None);
+     }
++    use packet_ids::{configuration::clientbound as cfg, play::clientbound as cb};
+     let mut r = Reader::new(payload);
+     let mut w = Writer::new();
+-    w.i32(r.i32()?);
+-    w.i32(r.i32()?);
+-    crate::chunk::Heightmaps::write(&crate::chunk::Heightmaps::read(&mut r)?, &mut w);
+-    let buffer = r.byte_array(r.remaining())?;
+-    let mut sections = Reader::new(&buffer);
+-    let mut out = Writer::new();
+-    // 1.21.5's Data.getSerializedSize still counts two VarInt long-array lengths per section,
+-    // but Data.write uses writeFixedSizeLongArray. ClientboundLevelChunkPacketData allocates that
+-    // larger size and transmits the unused zero-filled tail. 1.21.6 fixed the size calculation.
+-    let mut padding = 0;
+-    while sections.remaining() > padding {
+-        out.i16(sections.i16()?);
+-        for strategy in [Strategy::Blocks, Strategy::Biomes] {
+-            let palette = Paletted::read(&mut sections, strategy, 0)?;
+-            padding +=
+-                ((usize::BITS - palette.data.len().max(1).leading_zeros()).div_ceil(7)) as usize;
+-            palette.write(&mut out);
++    match (state, id) {
++        (State::Configuration, cfg::REGISTRY_DATA) => {
++            if r.string(32767)? == "minecraft:dimension_type" {
++                let packet = configuration::RegistryData::read(&mut Reader::new(payload))?;
++                let n = packet.entries.len();
++                let mut registry = crate::registry::Dynamic::default();
++                registry.try_add(packet).map_err(crate::Error::new)?;
++                session.chunk_shape.lock().unwrap().counts = (0..n)
++                    .map(|i| registry.dimension(i as i32).sections())
++                    .collect();
++            }
++            return Ok(None);
          }
++        (State::Play, cb::START_CONFIGURATION) => {
++            *session.chunk_shape.lock().unwrap() = Default::default();
++            return Ok(None);
++        }
++        (State::Play, cb::LEVEL_CHUNK_WITH_LIGHT) => {
++            let count = session.chunk_shape.lock().unwrap().active;
++            w.bytes(r.bytes(8)?);
++            crate::chunk::Heightmaps::write(&crate::chunk::Heightmaps::read(&mut r)?, &mut w);
++            sections(&mut r, &mut w, count, false)?;
++            w.bytes(r.rest());
++        }
++        (State::Play, cb::CHUNKS_BIOMES) => {
++            let count = session.chunk_shape.lock().unwrap().active;
++            let n = r.count(r.remaining() / 9)?;
++            w.varint(n as i32);
++            for _ in 0..n {
++                w.i64(r.i64()?);
++                sections(&mut r, &mut w, count, true)?;
++            }
++            if r.remaining() != 0 {
++                return Err(crate::Error::new("trailing 1.21.5 biome data"));
++            }
++        }
++        _ => return Ok(None),
      }
 -    if sections.remaining() != padding || sections.rest().iter().any(|byte| *byte != 0) {
-+    // Some 1.21.5 servers and protocol proxies preserve the allocator tail
-+    // with non-zero bytes. The section parser has already consumed every
-+    // complete section, and the remaining bytes are bounded by the size
-+    // calculation above, so they are padding regardless of their contents.
-+    if sections.remaining() > padding {
-         return Err(crate::Error::new("invalid 1.21.5 chunk padding"));
+-        return Err(crate::Error::new("invalid 1.21.5 chunk padding"));
+-    }
+-    w.byte_array(&out.data);
+-    w.bytes(r.rest());
+     Ok(Some(w.data))
+ }
+
+@@ -191,9 +259,97 @@ mod tests {
+         }
      }
-     w.byte_array(&out.data);
-@@ -206,7 +210,9 @@ mod tests {
+
++    #[test]
++    fn dimension_selects_exact_section_count_even_for_tightly_packed_air() {
++        use horizon_core::nbt::Tag;
++        use packet_ids::{configuration::clientbound as cfg, play::clientbound as cb};
++        let s = Session::new(ServerVersion::V1_21_5);
++        let mut registry = Writer::new();
++        configuration::RegistryData::write(
++            &configuration::RegistryData {
++                registry: "minecraft:dimension_type".into(),
++                entries: [384, 256, 320]
++                    .into_iter()
++                    .map(|height| configuration::RegistryEntry {
++                        id: format!("test:world_{height}"),
++                        data: Some(Tag::compound([
++                            ("height", Tag::Int(height)),
++                            ("min_y", Tag::Int(-64)),
++                        ])),
++                    })
++                    .collect(),
++            },
++            &mut registry,
++        );
++        clientbound(&s, State::Configuration, cfg::REGISTRY_DATA, &registry.data).unwrap();
++        let column = |n: usize, padding: usize| {
++            let mut data = [0, 0, 0, 0, 0, 7].repeat(n);
++            data.extend(vec![0xab; padding]);
++            let mut w = Writer::new();
++            w.bytes(&[0; 9]);
++            w.byte_array(&data);
++            w.bytes(&[0; 7]);
++            w.data
++        };
++        for (dimension, count) in [(0, 24), (1, 16), (2, 20)] {
++            s.chunk_shape
++                .lock()
++                .unwrap()
++                .select(dimension, "test:custom")
++                .unwrap();
++            for pad in [0, 1, count * 2] {
++                let (id, data) = super::super::clientbound(
++                    &s,
++                    State::Play,
++                    cb::LEVEL_CHUNK_WITH_LIGHT,
++                    &column(count, pad),
++                )
++                .unwrap()
++                .unwrap();
++                let play::Clientbound::LevelChunkWithLight(p) =
++                    play::Clientbound::decode(id, &data.unwrap()).unwrap()
++                else {
++                    panic!()
++                };
++                let sections = p.chunk.sections(count, 16, 8).unwrap();
++                assert_eq!(sections.last().unwrap().biomes.get(63), 7);
++            }
++            for bad in [column(count - 1, 0), column(count, 2 * count + 1)] {
++                assert!(clientbound(&s, State::Play, cb::LEVEL_CHUNK_WITH_LIGHT, &bad).is_err());
++            }
++            let mut updates = Writer::new();
++            updates.varint(2);
++            for pad in [0, count] {
++                updates.i64(123);
++                let mut data = [0, 7].repeat(count);
++                data.extend(vec![0xff; pad]);
++                updates.byte_array(&data);
++            }
++            let bytes = clientbound(&s, State::Play, cb::CHUNKS_BIOMES, &updates.data)
++                .unwrap()
++                .unwrap();
++            let mut r = Reader::new(&bytes);
++            assert_eq!(r.varint().unwrap(), 2);
++            for _ in 0..2 {
++                assert_eq!(r.i64().unwrap(), 123);
++                assert_eq!(r.byte_array(1024).unwrap(), [0, 7].repeat(count));
++            }
++            assert_eq!(r.remaining(), 0);
++        }
++        clientbound(&s, State::Play, cb::START_CONFIGURATION, &[]).unwrap();
++        assert!(
++            s.chunk_shape
++                .lock()
++                .unwrap()
++                .select(0, "test:custom")
++                .is_err()
++        );
++    }
++
+     #[test]
+     fn vanilla_chunk_padding_is_removed_without_losing_sections() {
+         let session = Session::new(ServerVersion::V1_21_5);
++        session.chunk_shape.lock().unwrap().active = 2;
+         let mut sections = Writer::new();
+         // Singleton stone/biome 7. Vanilla writes no lengths, but over-allocates two bytes here.
+         sections.bytes(&[0x10, 0, 0, 1, 0, 7]);
+@@ -206,7 +362,9 @@ mod tests {
          for _ in 0..7 {
              sections.i64(0);
          }
