@@ -285,3 +285,26 @@ player_arm_pose(left, equip_displacement(heights[idx], scales[idx]), attacks[idx
   patch reverse-check 通过。
 - 未在本切片：完整 wasm 自定义 Goal 协议、mob 发射前 hook、原版女巫选药替换等大项；
   现有可用通用组合与仍缺项见 issue #56 回复草稿/维护者说明。
+
+## Issue #56 第 2 项：`mob_projectile_launch` 预发射 hook
+
+在 `Game::launch_mob_projectile` 最前（实体 id 分配、LlamaSpit 粒子、Flame/附魔
+projectile_spawned、旧 `projectile_launch` 之前）触发新服务端 cancel export hook
+`Hooks::mob_projectile_launch`。新增导出 Wire 类型 `MobProjectile`
+（`entity_type`, `position`, `velocity`, `yaw`, `pitch`, `fire_ticks`, `critical`,
+`base_damage`, `pierce_level`）及 `MobProjectileLaunchEvent`（`mob: Option<EntityRef>`,
+`weapon: Option<&ItemStack>`, `projectile: &mut MobProjectile`, `cancelled: bool`）。
+可改箭字段/位置/速度/旋转/燃烧，改常见 vanilla 投射物类型，或取消；无效数值或
+不支持的类型修改整体忽略，原弹仍发射。覆盖 `MobEvent::Projectile`、`BowShot`、
+`CrossbowShot` 普通箭；不覆盖玩家发射、命令/dispenser、反弹重入队与装填烟花火箭的
+弩（独立 rocket 路径）。
+
+ABI：**imports 不变仍 2077**；contract exports 追加 `Hooks::mob_projectile_launch`
+id **1024**（exports 1028，旧 id 不变）；generated_host_sha256 已 refreeze。
+`MobProjectile` 是新增导出类型；hook 是新增 export。详见 `docs/mob-projectile-launch.md`。
+
+本地验证：`cargo check -p horizon-mod-api --lib` + `cargo check -p horizon-client --lib`
+PASS；2 个 Game-level 测试（`mob_projectile_launch_tests`，HORIZON_TEST_RESOURCES）
+**2 passed / 0 failed**（71.01s）；ABI gate **29 additive / 0 undeclared breaking**；
+`FROZEN_IMPORTS OK: 1472 frozen imports match contract prefix (of 2077 total)`；
+`check-media-abi.py` PASS。未在 Windows 验证实机 WASM/iOS。

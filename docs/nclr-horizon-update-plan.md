@@ -301,3 +301,11 @@ ABI gate，Build WASM smoke 后跑旧模组夹具 runner）；新增 CI 步骤�
 新增导出 `ArmSide{Left,Right}`，不改 `RenderHandEvent` v2 payload。实现与语义见
 `docs/local-player-arm.md`。Windows 测试覆盖见该文档；iOS/WASM 实机仍需验收。
 详见 `docs/trade-cycling.md` 与 `docs/upstream-horizon-2da1c007.md`。
+
+## Issue #56 第 2 项：`mob_projectile_launch`
+
+新服务端 cancel export hook + 导出 Wire `MobProjectile`；在真实 AI 的
+`launch_mob_projectile` 发 id/入世界前触发，可编辑类型/参数或取消。imports 保持
+**2077**；contract exports 追加 `Hooks::mob_projectile_launch` id 1024（共 1028），
+旧 export id 不变。详见 `docs/mob-projectile-launch.md` 与
+`docs/upstream-horizon-2da1c007.md`。

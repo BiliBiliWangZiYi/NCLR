@@ -2527,10 +2527,10 @@ index 0000000000000000000000000000000000000000..bb6df51788cef884f72c1c4fac83134e
 +}
 diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
 new file mode 100644
-index 0000000000000000000000000000000000000000..0f25a9fbe1ac70316b0ee8533e9bfc283b25edb5
+index 0000000000000000000000000000000000000000..d31c3bb93807c8c2c7313976343005acfa2128bd
 --- /dev/null
 +++ b/abi/nclr-wire-contract.json
-@@ -0,0 +1,17285 @@
+@@ -0,0 +1,17293 @@
 +{
 +  "schema": 1,
 +  "mod_abi": 1,
@@ -2686,7 +2686,7 @@ index 0000000000000000000000000000000000000000..0f25a9fbe1ac70316b0ee8533e9bfc28
 +    "crates/horizon-mod-vocab/src/client/loading_overlay.rs": "03ed0e5cf4d3a80c7ec4b9ae486299a79c9405f3cab799db2ad51e8ed8ee1dcc",
 +    "crates/horizon-mod-vocab/src/client/media.rs": "711a6a1b34cf2535dcd9c606dced624363186629487bee2f2c3b5fc421f01db2",
 +    "crates/horizon-mod-vocab/src/client/mesher.rs": "d51e3d3019636e96090434435d656476863f6eb01dd60536d0b174e26eaf60ed",
-+    "crates/horizon-mod-vocab/src/client/mod.rs": "25fcfb40b309d8490abc2e2f69fa3b65f212cc00438790052f9834e8c10988a3",
++    "crates/horizon-mod-vocab/src/client/mod.rs": "1777cd56a0128b471a7246c125352434d8a347f9874fa7321f861e2023b041e0",
 +    "crates/horizon-mod-vocab/src/client/mod_post_effect.rs": "ebba47dc53b0d8e2864e426c600ba81198f3f09dd800c4b707b747f1e661d6c2",
 +    "crates/horizon-mod-vocab/src/client/model_instance.rs": "855d356e2011bc84969dc33dc39bdcb8ebf664755d6ed933b8bf9c18d3170a18",
 +    "crates/horizon-mod-vocab/src/client/model_layers.rs": "0212d6d8be2a5eaec932015abd752c5eb8eb7c67c0b5d52789fdad0993ac0e1b",
@@ -4280,9 +4280,12 @@ index 0000000000000000000000000000000000000000..0f25a9fbe1ac70316b0ee8533e9bfc28
 +    "crates/horizon-mod-vocab/src/world/types.rs": "62e19ddda223c35629f897babb3a5ae2d64e3b4c91e30a125bcf8a7891496538",
 +    "crates/horizon-mod-vocab/src/world/world_fluid.rs": "45982d5584d0a35a5fe82b1be9efd3e41a107acd40a743d46f7a21e16c506e78",
 +    "crates/horizon-mod-vocab/src/exports/trade_cycling.rs": "3eeead9a20c7753529c2e5d0b6d300537976ac912c9573568c6a951e780eb8f7",
-+    "crates/horizon-mod-vocab/src/trade_cycling.rs": "3a4ebabbe2b5abd79d2f920d86356f79cdafac5f11065a6bdbe289d842693657"
++    "crates/horizon-mod-vocab/src/trade_cycling.rs": "3a4ebabbe2b5abd79d2f920d86356f79cdafac5f11065a6bdbe289d842693657",
++    "crates/horizon-mod-vocab/src/client/mob_projectile.rs": "91233a7b68ca1b7f9c28b9a996955390705c39927f7f2a562deb4f646848f3df",
++    "crates/horizon-mod-vocab/src/exports/mob_projectile.rs": "9687dbe1880471ee09b0a6158893b7e4b0a22a46684b4f38009d74b3fe5d40cf",
++    "crates/horizon-mod-vocab/src/hooks/mob_projectile_launch.rs": "db1c787cd36d8de52728c28e4b4f31cff5dc033e4aadcdfe4081fa0a9694ea15"
 +  },
-+  "generated_host_sha256": "71475dbe097b067dbcc3605d4b0e3b127e136a83b646c855b870e78868336d9f",
++  "generated_host_sha256": "180e11ced43bc71379e77c2272d23794c0f68c0a77adfc3df7081da8e1058b95",
 +  "imports": [
 +    {
 +      "id": 0,
@@ -19805,6 +19808,11 @@ index 0000000000000000000000000000000000000000..0f25a9fbe1ac70316b0ee8533e9bfc28
 +      "id": 1023,
 +      "owner": "ResourceHandler<FluidResource>",
 +      "method": "backing"
++    },
++    {
++      "id": 1024,
++      "owner": "Hooks",
++      "method": "mob_projectile_launch"
 +    }
 +  ],
 +  "legacy_payload_projection": {
@@ -38286,11 +38294,507 @@ index 91008f2a8092c3dfd8563f1bdf78cf6a8f8c0630..da1e7b1abfbf93cdc5968f3a24fa2885
              "minecraft:trident" if release => self.release_trident(self.ticks_held(stack, ticks)),
              "minecraft:spyglass" if spyglass => self.stop_spyglass(),
              id if release
+diff --git a/crates/horizon-client/src/game/mobs/creatures/mob_projectile_launch.rs b/crates/horizon-client/src/game/mobs/creatures/mob_projectile_launch.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..ad1b875a3e74b39f33e4557cea14c930745296d7
+--- /dev/null
++++ b/crates/horizon-client/src/game/mobs/creatures/mob_projectile_launch.rs
+@@ -0,0 +1,176 @@
++//! `mob_projectile_launch` (issue #56): the editable snapshot of a mob
++//! projectile, before `launch_mob_projectile` gives it an id or inserts it.
++use horizon_client::arrows::ArrowState;
++use horizon_client::items::ItemStack;
++use horizon_client::projectiles::{Projectile, ProjectileKind};
++use horizon_core::geometry::Vec3;
++
++/// The API snapshot of a projectile about to launch.
++pub(super) fn snapshot(p: &Projectile) -> mod_api::MobProjectile {
++    let (critical, base_damage) = match &p.kind {
++        ProjectileKind::Arrow {
++            base_damage,
++            critical,
++            ..
++        } => (*critical, Some(*base_damage)),
++        ProjectileKind::Trident { critical } => (*critical, None),
++        _ => (false, None),
++    };
++    let fire_ticks = match p.arrow.as_deref() {
++        Some(a) if a.fire_ticks <= 0 && a.synced_fire => 1,
++        Some(a) => a.fire_ticks,
++        None => p.fire_ticks,
++    };
++    let mut projectile = mod_api::MobProjectile::new(
++        p.entity_type(),
++        [p.position.x, p.position.y, p.position.z],
++        [p.velocity.x, p.velocity.y, p.velocity.z],
++    );
++    projectile.yaw = p.yaw;
++    projectile.pitch = p.pitch;
++    projectile.fire_ticks = fire_ticks;
++    projectile.critical = critical;
++    projectile.base_damage = base_damage;
++    projectile.pierce_level = p.arrow.as_ref().map(|a| a.pierce);
++    projectile
++}
++
++/// The kind a changed `entity_type` selects. Only fixed-parameter vanilla
++/// projectile kinds are constructed here; an original custom kind can only be
++/// kept unchanged. `None` refuses an unsupported type change.
++fn converted_kind(p: &Projectile, edit: &mod_api::MobProjectile) -> Option<ProjectileKind> {
++    let prior_damage = match &p.kind {
++        ProjectileKind::Arrow { base_damage, .. } => Some(*base_damage),
++        _ => None,
++    };
++    let prior_effect = match &p.kind {
++        ProjectileKind::Arrow { effect, .. } => *effect,
++        _ => None,
++    };
++    Some(match edit.entity_type.as_str() {
++        "minecraft:arrow" => ProjectileKind::Arrow {
++            base_damage: edit.base_damage.or(prior_damage).unwrap_or(2.0),
++            critical: edit.critical,
++            effect: prior_effect,
++        },
++        "minecraft:trident" => ProjectileKind::Trident {
++            critical: edit.critical,
++        },
++        "minecraft:snowball" => ProjectileKind::Snowball,
++        "minecraft:egg" => ProjectileKind::Egg,
++        "minecraft:ender_pearl" => ProjectileKind::EnderPearl,
++        "minecraft:small_fireball" => ProjectileKind::SmallFireball,
++        "minecraft:fireball" => ProjectileKind::LargeFireball { power: 1 },
++        "minecraft:dragon_fireball" => ProjectileKind::DragonFireball,
++        "minecraft:llama_spit" => ProjectileKind::LlamaSpit,
++        "minecraft:wind_charge" => ProjectileKind::WindCharge,
++        "minecraft:breeze_wind_charge" => ProjectileKind::BreezeWindCharge,
++        "minecraft:shulker_bullet" => ProjectileKind::ShulkerBullet {
++            target: None,
++            dir: None,
++            steps: 0,
++            delta: [0.0; 3],
++            seed: 0,
++        },
++        "minecraft:wither_skull" => ProjectileKind::WitherSkull { dangerous: false },
++        "minecraft:experience_bottle" => ProjectileKind::ExperienceBottle,
++        _ => return None,
++    })
++}
++
++/// Apply a listener's snapshot edit to `p`. The caller passes a clone, so a
++/// refusal (invalid number, negative/non-finite damage, unsupported changed
++/// type) leaves the real projectile untouched.
++pub(super) fn apply(p: &mut Projectile, edit: &mod_api::MobProjectile) -> bool {
++    if !edit.position.iter().all(|v| v.is_finite())
++        || !edit.velocity.iter().all(|v| v.is_finite())
++        || !edit.yaw.is_finite()
++        || !edit.pitch.is_finite()
++    {
++        return false;
++    }
++    if let Some(damage) = edit.base_damage
++        && (!damage.is_finite() || damage < 0.0)
++    {
++        return false;
++    }
++    let same_kind = edit.entity_type == p.entity_type();
++    let converted = if same_kind {
++        None
++    } else {
++        let Some(kind) = converted_kind(p, edit) else {
++            return false;
++        };
++        Some(kind)
++    };
++    let original_fire = snapshot(p).fire_ticks;
++    let original_arrow = p.arrow.is_some();
++    if let Some(kind) = converted {
++        let arrow = matches!(
++            &kind,
++            ProjectileKind::Arrow { .. } | ProjectileKind::Trident { .. }
++        );
++        let item_fireball = kind.is_item_fireball();
++        let wind_charge = matches!(
++            &kind,
++            ProjectileKind::WindCharge | ProjectileKind::BreezeWindCharge
++        );
++        p.kind = kind;
++        p.arrow = arrow.then(|| Box::new(ArrowState::new()));
++        p.item = item_fireball.then(|| ItemStack::new("minecraft:fire_charge", 1));
++        p.egg_variant = None;
++        p.target_uuid = None;
++        p.acceleration = if wind_charge { 0.0 } else { 0.1 };
++        p.no_deflect_ticks = if matches!(&p.kind, ProjectileKind::WindCharge) {
++            5
++        } else {
++            0
++        };
++        p.fire_ticks = edit.fire_ticks;
++        if let Some(a) = p.arrow.as_mut() {
++            a.fire_ticks = edit.fire_ticks;
++            a.synced_fire = edit.fire_ticks > 0;
++            if let Some(pierce) = edit.pierce_level {
++                a.pierce = pierce;
++            }
++        }
++    } else {
++        // Same entity type: edit only the fields its kind has.
++        match &mut p.kind {
++            ProjectileKind::Arrow {
++                base_damage,
++                critical,
++                ..
++            } => {
++                if let Some(damage) = edit.base_damage {
++                    *base_damage = damage;
++                }
++                *critical = edit.critical;
++            }
++            ProjectileKind::Trident { critical } => *critical = edit.critical,
++            _ => {}
++        }
++        if let Some(a) = p.arrow.as_mut() {
++            if original_arrow
++                && let Some(pierce) = edit.pierce_level
++            {
++                a.pierce = pierce;
++            }
++            if edit.fire_ticks != original_fire {
++                a.fire_ticks = edit.fire_ticks;
++                a.synced_fire = edit.fire_ticks > 0;
++            }
++        }
++        if edit.fire_ticks != original_fire {
++            p.fire_ticks = edit.fire_ticks;
++        }
++    }
++    p.position = Vec3::new(edit.position[0], edit.position[1], edit.position[2]);
++    p.previous = p.position;
++    p.velocity = Vec3::new(edit.velocity[0], edit.velocity[1], edit.velocity[2]);
++    p.yaw = edit.yaw;
++    p.pitch = edit.pitch;
++    p.previous_yaw = edit.yaw;
++    p.previous_pitch = edit.pitch;
++    true
++}
+diff --git a/crates/horizon-client/src/game/mobs/creatures/mob_projectile_launch_tests.rs b/crates/horizon-client/src/game/mobs/creatures/mob_projectile_launch_tests.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..570aad47fa29cf788dc9e4f9ed887f921ba3a2c2
+--- /dev/null
++++ b/crates/horizon-client/src/game/mobs/creatures/mob_projectile_launch_tests.rs
+@@ -0,0 +1,298 @@
++//! Windows Game-level tests for the `mob_projectile_launch` pre-shoot hook.
++use crate::game::Game;
++use horizon_client::items::ItemStack;
++use horizon_client::mobs::{Mob, Who};
++use horizon_client::projectiles::{Projectile, ProjectileKind};
++use horizon_core::geometry::Vec3;
++use mod_api::{
++    Hooks, ModEntry, Mods, MobProjectile, MobProjectileLaunchEvent, ProjectileLaunchEvent,
++    ServerHost,
++};
++use std::sync::{Arc, Mutex};
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++enum Mode {
++    Observe,
++    SetFields,
++    ToSnowball,
++    ToArrow,
++    BadType,
++    BadNumber,
++    Cancel,
++}
++
++#[derive(Clone, Debug, PartialEq)]
++struct Seen {
++    mob: Option<u32>,
++    weapon_count: Option<u32>,
++    projectile: MobProjectile,
++}
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++enum Order {
++    Pre,
++    Post,
++}
++
++struct Probe {
++    mode: Arc<Mutex<Mode>>,
++    seen: Arc<Mutex<Vec<Seen>>>,
++    order: Arc<Mutex<Vec<Order>>>,
++    post: Arc<Mutex<Vec<(u32, String)>>>,
++}
++
++struct LaunchMod {
++    mode: Arc<Mutex<Mode>>,
++    seen: Arc<Mutex<Vec<Seen>>>,
++    order: Arc<Mutex<Vec<Order>>>,
++    post: Arc<Mutex<Vec<(u32, String)>>>,
++}
++
++#[mod_api::__subscriptions]
++impl Hooks for LaunchMod {
++    fn mob_projectile_launch(
++        &self,
++        _: &mut dyn ServerHost,
++        event: &mut MobProjectileLaunchEvent<'_>,
++    ) -> mod_api::Flow {
++        let mode = *self.mode.lock().unwrap();
++        self.seen.lock().unwrap().push(Seen {
++            mob: event.mob.map(|mob| mob.id()),
++            weapon_count: event.weapon.map(|weapon| weapon.count()),
++            projectile: event.projectile.clone(),
++        });
++        self.order.lock().unwrap().push(Order::Pre);
++        match mode {
++            Mode::Observe => {}
++            Mode::SetFields => {
++                let p = &mut *event.projectile;
++                p.fire_ticks = 2000;
++                p.base_damage = Some(7.5);
++                p.critical = true;
++                p.pierce_level = Some(3);
++                p.position = [1.0, 65.0, 2.0];
++                p.velocity = [0.25, 0.5, -0.75];
++                p.yaw = 42.0;
++                p.pitch = -12.5;
++            }
++            Mode::ToSnowball => {
++                event.projectile.entity_type = "minecraft:snowball".into();
++                event.projectile.velocity = [0.1, 0.2, 0.3];
++            }
++            Mode::ToArrow => {
++                let p = &mut *event.projectile;
++                p.entity_type = "minecraft:arrow".into();
++                p.base_damage = Some(5.0);
++                p.critical = true;
++                p.pierce_level = Some(2);
++                p.fire_ticks = 120;
++            }
++            Mode::BadType => {
++                event.projectile.entity_type = "example:not_a_projectile".into();
++                event.projectile.velocity = [9.0, 9.0, 9.0];
++            }
++            Mode::BadNumber => {
++                event.projectile.velocity[0] = f64::NAN;
++                event.projectile.velocity[1] = 9.0;
++            }
++            Mode::Cancel => event.cancelled = true,
++        }
++        mod_api::Flow::Continue
++    }
++
++    fn projectile_launch(
++        &self,
++        _: &mut dyn ServerHost,
++        event: &mut ProjectileLaunchEvent<'_>,
++    ) {
++        self.order.lock().unwrap().push(Order::Post);
++        self.post
++            .lock()
++            .unwrap()
++            .push((event.entity, event.kind.to_owned()));
++    }
++}
++
++fn with_probe(mode: Mode, body: impl FnOnce(&mut Game<'_>, &Probe)) {
++    let probe = Probe {
++        mode: Arc::new(Mutex::new(mode)),
++        seen: Arc::default(),
++        order: Arc::default(),
++        post: Arc::default(),
++    };
++    let hook = LaunchMod {
++        mode: probe.mode.clone(),
++        seen: probe.seen.clone(),
++        order: probe.order.clone(),
++        post: probe.post.clone(),
++    };
++    let mods: Mods = vec![ModEntry::new("projectile_probe", Box::new(hook))].into();
++    mod_platform::testing::with_mods(mods, || {
++        crate::game::native_entity_refs::tests::with_game(|game| body(game, &probe));
++    });
++}
++
++fn set_mode(probe: &Probe, mode: Mode) {
++    *probe.mode.lock().unwrap() = mode;
++    probe.seen.lock().unwrap().clear();
++    probe.order.lock().unwrap().clear();
++    probe.post.lock().unwrap().clear();
++}
++
++fn owner(game: &mut Game<'_>) -> u32 {
++    let kind = game
++        .res
++        .mob_types()
++        .get("minecraft:zombie")
++        .unwrap()
++        .clone();
++    let mob = Mob::new(21, kind, Vec3::new(0.0, 64.0, 0.0), 0.0);
++    game.mobs.push(mob);
++    let source = game.entity(21).unwrap();
++    game.entity_uuid(source).expect("owner UUID");
++    21
++}
++
++fn arrow(owner: u32) -> Projectile {
++    let mut p = Projectile::new(
++        ProjectileKind::Arrow {
++            base_damage: 2.0,
++            critical: false,
++            effect: None,
++        },
++        Vec3::new(0.5, 64.5, 0.5),
++        Some(Who::Mob(owner)),
++    );
++    p.velocity = Vec3::new(0.0, 0.0, 1.0);
++    p.arrow.as_mut().unwrap().fired_from_weapon = Some(ItemStack::new("minecraft:bow", 3));
++    p
++}
++
++fn snowball(owner: u32) -> Projectile {
++    let mut p = Projectile::new(
++        ProjectileKind::Snowball,
++        Vec3::new(0.5, 64.5, 0.5),
++        Some(Who::Mob(owner)),
++    );
++    p.velocity = Vec3::new(0.0, 0.0, 1.0);
++    p
++}
++
++#[test]
++#[ignore = "daily"]
++fn mob_projectile_launch_edits_an_arrow_before_it_is_added() {
++    with_probe(Mode::SetFields, |game, probe| {
++        let owner = owner(game);
++        let before = game.next_entity;
++        let original = arrow(owner);
++        game.launch_mob_projectile(original);
++        let spawned = game.creatures.projectiles.last().unwrap();
++        assert_eq!(spawned.id, before + 1, "the hook runs before id assignment");
++        assert_eq!(spawned.kind, ProjectileKind::Arrow {
++            base_damage: 7.5,
++            critical: true,
++            effect: None,
++        });
++        let state = spawned.arrow.as_ref().unwrap();
++        assert_eq!(state.fire_ticks, 2000);
++        assert!(state.synced_fire);
++        assert_eq!(state.pierce, 3);
++        assert_eq!(spawned.fire_ticks, 2000);
++        assert_eq!((spawned.position.x, spawned.position.y, spawned.position.z), (1.0, 65.0, 2.0));
++        assert_eq!((spawned.previous.x, spawned.previous.y, spawned.previous.z), (1.0, 65.0, 2.0));
++        assert_eq!((spawned.velocity.x, spawned.velocity.y, spawned.velocity.z), (0.25, 0.5, -0.75));
++        assert_eq!((spawned.yaw, spawned.pitch), (42.0, -12.5));
++        assert_eq!((spawned.previous_yaw, spawned.previous_pitch), (42.0, -12.5));
++
++        let seen = probe.seen.lock().unwrap();
++        assert_eq!(seen.len(), 1);
++        assert_eq!(seen[0].mob, Some(owner));
++        assert_eq!(seen[0].weapon_count, Some(3));
++        assert_eq!(seen[0].projectile.entity_type, "minecraft:arrow");
++        assert_eq!(seen[0].projectile.fire_ticks, 0);
++        assert_eq!(seen[0].projectile.base_damage, Some(2.0));
++        assert_eq!(seen[0].projectile.pierce_level, Some(0));
++        assert_eq!(seen[0].projectile.velocity, [0.0, 0.0, 1.0]);
++        assert_eq!(*probe.order.lock().unwrap(), [Order::Pre, Order::Post]);
++        assert_eq!(*probe.post.lock().unwrap(), [(spawned.id, "minecraft:arrow".to_owned())]);
++    });
++}
++
++#[test]
++#[ignore = "daily"]
++fn mob_projectile_launch_changes_type_and_cancels_or_keeps_invalid_edits() {
++    with_probe(Mode::Observe, |game, probe| {
++        let owner = owner(game);
++
++        // No-op listener: the original arrow still launches unchanged.
++        game.launch_mob_projectile(arrow(owner));
++        let spawned = game.creatures.projectiles.last().unwrap();
++        assert_eq!(spawned.kind, ProjectileKind::Arrow {
++            base_damage: 2.0,
++            critical: false,
++            effect: None,
++        });
++        assert_eq!((spawned.velocity.z, spawned.fire_ticks), (1.0, 0));
++        assert_eq!(probe.seen.lock().unwrap()[0].projectile.entity_type, "minecraft:arrow");
++
++        // Arrow -> snowball: the arrow-only state is dropped and the edit made
++        // before launch is what enters the projectile list.
++        set_mode(probe, Mode::ToSnowball);
++        game.launch_mob_projectile(arrow(owner));
++        let spawned = game.creatures.projectiles.last().unwrap();
++        assert_eq!(spawned.kind, ProjectileKind::Snowball);
++        assert!(spawned.arrow.is_none());
++        assert_eq!((spawned.velocity.x, spawned.velocity.y, spawned.velocity.z), (0.1, 0.2, 0.3));
++        assert_eq!(probe.post.lock().unwrap().last().unwrap().1, "minecraft:snowball");
++
++        // Snowball -> arrow: a fresh arrow state and base damage from the edit.
++        set_mode(probe, Mode::ToArrow);
++        game.launch_mob_projectile(snowball(owner));
++        let spawned = game.creatures.projectiles.last().unwrap();
++        assert_eq!(spawned.kind, ProjectileKind::Arrow {
++            base_damage: 5.0,
++            critical: true,
++            effect: None,
++        });
++        let state = spawned.arrow.as_ref().unwrap();
++        assert_eq!((state.fire_ticks, state.synced_fire, state.pierce), (120, true, 2));
++        assert_eq!(spawned.fire_ticks, 120);
++        assert_eq!(probe.post.lock().unwrap().last().unwrap().1, "minecraft:arrow");
++
++        // Unsupported changed type: the edit is ignored, the original arrow is
++        // launched (with its original velocity, not the sentinel edit).
++        set_mode(probe, Mode::BadType);
++        let before = game.creatures.projectiles.len();
++        game.launch_mob_projectile(arrow(owner));
++        assert_eq!(game.creatures.projectiles.len(), before + 1);
++        let spawned = game.creatures.projectiles.last().unwrap();
++        assert_eq!(spawned.kind, ProjectileKind::Arrow {
++            base_damage: 2.0,
++            critical: false,
++            effect: None,
++        });
++        assert_eq!((spawned.velocity.x, spawned.velocity.y, spawned.velocity.z), (0.0, 0.0, 1.0));
++        assert_eq!(probe.post.lock().unwrap().last().unwrap().1, "minecraft:arrow");
++
++        // Non-finite velocity: the whole edit is ignored, never applied
++        // partially; the original still launches.
++        set_mode(probe, Mode::BadNumber);
++        let before = game.creatures.projectiles.len();
++        game.launch_mob_projectile(arrow(owner));
++        assert_eq!(game.creatures.projectiles.len(), before + 1);
++        let spawned = game.creatures.projectiles.last().unwrap();
++        assert_eq!((spawned.velocity.x, spawned.velocity.y, spawned.velocity.z), (0.0, 0.0, 1.0));
++
++        // Cancellation: no projectile is inserted, no entity id consumed and
++        // the post-launch hook does not run.
++        set_mode(probe, Mode::Cancel);
++        let count = game.creatures.projectiles.len();
++        let next = game.next_entity;
++        game.launch_mob_projectile(arrow(owner));
++        assert_eq!(game.creatures.projectiles.len(), count);
++        assert_eq!(game.next_entity, next, "a cancelled shot consumes no entity id");
++        assert_eq!(probe.seen.lock().unwrap().len(), 1);
++        assert!(probe.post.lock().unwrap().is_empty());
++        assert_eq!(*probe.order.lock().unwrap(), [Order::Pre]);
++    });
++}
 diff --git a/crates/horizon-client/src/game/mobs/creatures/mod.rs b/crates/horizon-client/src/game/mobs/creatures/mod.rs
-index 89b738f99c0587ff3495dabafaa6dd4390f4f494..e0bc964760e14f2ba0461b51f86a6d961299c079 100644
+index 89b738f99c0587ff3495dabafaa6dd4390f4f494..b4b86366486969bcf4301920f78dbc93f4ef3ffb 100644
 --- a/crates/horizon-client/src/game/mobs/creatures/mod.rs
 +++ b/crates/horizon-client/src/game/mobs/creatures/mod.rs
-@@ -741,6 +741,8 @@ impl Game<'_> {
+@@ -15,6 +15,9 @@ mod hoglin_target;
+ mod invisible_pass;
+ #[path = "../../creatures/mob_conversion.rs"]
+ mod mob_conversion;
++mod mob_projectile_launch;
++#[cfg(test)]
++mod mob_projectile_launch_tests;
+ #[cfg(test)]
+ mod mob_dispatch_panic_tests;
+ mod player_cramming;
+@@ -741,6 +744,8 @@ impl Game<'_> {
              format!("minecraft:{kind}")
          };
          let t = self.res.mob_types().get(&kind).cloned()?;
@@ -38299,7 +38803,7 @@ index 89b738f99c0587ff3495dabafaa6dd4390f4f494..e0bc964760e14f2ba0461b51f86a6d96
          self.next_entity += 1;
          // Yaw belongs to the vanilla creation path, independently of whether
          // the fork's SpawnSite allows finalizeSpawn (and its hook).
-@@ -767,10 +769,11 @@ impl Game<'_> {
+@@ -767,10 +772,11 @@ impl Game<'_> {
          self.initialize_entity(mod_api::Holder::Entity(mob.id), &kind);
          mob.persistent = persistent;
          match site {
@@ -38313,7 +38817,7 @@ index 89b738f99c0587ff3495dabafaa6dd4390f4f494..e0bc964760e14f2ba0461b51f86a6d96
                  Finalized::Done => horizon_client::mobs::shulker::finalize_spawn(&mut mob),
              },
              // A plain spawn finalizes as a summoned one (vanilla's /summon
-@@ -786,6 +789,29 @@ impl Game<'_> {
+@@ -786,6 +792,29 @@ impl Game<'_> {
                  horizon_client::mobs::shulker::finalize_spawn(&mut mob);
              }
          }
@@ -38343,7 +38847,48 @@ index 89b738f99c0587ff3495dabafaa6dd4390f4f494..e0bc964760e14f2ba0461b51f86a6d96
          Some(mob)
      }
  
-@@ -9315,6 +9341,7 @@ impl Game<'_> {
+@@ -2648,6 +2677,40 @@ impl Game<'_> {
+     }
+     /// A mob's projectile enters the level.
+     fn launch_mob_projectile(&mut self, mut p: Projectile) {
++        // A listener can edit the shot or cancel it before it gets an entity
++        // id, before Flame/enchantment spawn effects and before projectile_launch.
++        if mod_api::__private::listened(mod_api::HookId::MobProjectileLaunch) {
++            let mob = match p.owner {
++                Some(Who::Mob(id)) => self.entity(id),
++                _ => None,
++            };
++            let weapon = p
++                .arrow
++                .as_ref()
++                .and_then(|a| a.fired_from_weapon.as_ref())
++                .and_then(|weapon| weapon.try_into_api().ok());
++            let original = p.clone();
++            let original_snapshot = mob_projectile_launch::snapshot(&original);
++            let mut edited = original_snapshot.clone();
++            let mut cancel = false;
++            self.native_mob_projectile_launch(
++                mod_api::__private::MobProjectileLaunchCall {
++                    mob,
++                    weapon: weapon.as_ref(),
++                    projectile: &mut edited,
++                    cancel: &mut cancel,
++                },
++            );
++            if cancel {
++                return;
++            }
++            if edited != original_snapshot {
++                let mut candidate = original;
++                if mob_projectile_launch::apply(&mut candidate, &edited) {
++                    p = candidate;
++                }
++            }
++        }
+         self.next_entity += 1;
+         p.id = self.next_entity;
+         let at = [p.position.x, p.position.y, p.position.z];
+@@ -9315,6 +9378,7 @@ impl Game<'_> {
          } else {
              self.mob_geometry_inner::<false>(camera, alpha, out);
          }
@@ -38351,7 +38896,7 @@ index 89b738f99c0587ff3495dabafaa6dd4390f4f494..e0bc964760e14f2ba0461b51f86a6d96
      }
  
      fn mob_geometry_inner<const PRECHECK: bool>(
-@@ -9508,7 +9535,9 @@ impl Game<'_> {
+@@ -9508,7 +9572,9 @@ impl Game<'_> {
              if worn_first {
                  self.mob_block_geometry(mob, camera, alpha, packed, None, out);
              }
@@ -38362,7 +38907,7 @@ index 89b738f99c0587ff3495dabafaa6dd4390f4f494..e0bc964760e14f2ba0461b51f86a6d96
              let armor = if is_player {
                  self.worn_armor_layers(mob)
              } else {
-@@ -11554,6 +11583,8 @@ mod damage_type_tests {
+@@ -11554,6 +11620,8 @@ mod damage_type_tests {
              food: Default::default(),
              tempt: Default::default(),
              passenger_attachments: Vec::new(),
@@ -38371,7 +38916,7 @@ index 89b738f99c0587ff3495dabafaa6dd4390f4f494..e0bc964760e14f2ba0461b51f86a6d96
          })
      }
  
-@@ -12967,3 +12998,75 @@ pub(in crate::game) mod prep;
+@@ -12967,3 +13035,75 @@ pub(in crate::game) mod prep;
  #[cfg(test)]
  #[path = "frame_projectile_tests.rs"]
  mod frame_projectile_tests;
@@ -43268,6 +43813,24 @@ index 0000000000000000000000000000000000000000..af4fd11b815aa6b31cabc90b1a3204df
 +    /// The crafting grid's result, as the mods' `crafting_result` answers it.
 +    pub(in crate::game) fn native_crafting_result(&self, call: mod_api::__private::CraftingResultCall<'_>) {
 +        self.fire_crafting_result(call);
++    }
++}
+diff --git a/crates/horizon-client/src/game/native_hooks/mob_projectile_launch.rs b/crates/horizon-client/src/game/native_hooks/mob_projectile_launch.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..a15181d58dfa7241162d890b2436442313a90284
+--- /dev/null
++++ b/crates/horizon-client/src/game/native_hooks/mob_projectile_launch.rs
+@@ -0,0 +1,12 @@
++use super::*;
++
++impl Game<'_> {
++    /// `mob_projectile_launch`: a mob's projectile before it enters the level.
++    #[inline(always)]
++    pub(in crate::game) fn native_mob_projectile_launch(
++        &mut self,
++        call: mod_api::__private::MobProjectileLaunchCall<'_>,
++    ) {
++        self.fire_mob_projectile_launch(call);
 +    }
 +}
 diff --git a/crates/horizon-client/src/game/native_hooks/mod.rs b/crates/horizon-client/src/game/native_hooks/mod.rs
@@ -55354,8 +55917,96 @@ index 0000000000000000000000000000000000000000..5d7d94f3f2fccd052f479f64edd95f4d
 +    /// Why the stream could not be opened or decoded; empty while it is fine.
 +    pub error: String,
 +}
+diff --git a/crates/horizon-mod-vocab/src/client/mob_projectile.rs b/crates/horizon-mod-vocab/src/client/mob_projectile.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..e14a5d6c83bc36b38ca331a97099d7958acad215
+--- /dev/null
++++ b/crates/horizon-mod-vocab/src/client/mob_projectile.rs
+@@ -0,0 +1,82 @@
++//! The editable projectile a mob or its AI is about to launch (`mob_projectile_launch`).
++
++/// A mob's projectile before it enters the level, as `mob_projectile_launch`
++/// shows and lets a listener edit it.
++///
++/// An arrow's `fire_ticks` includes a Flame-enchanted or wither-skeleton
++/// arrow's existing burn time; `critical`, `base_damage` and `pierce_level`
++/// are meaningful for an arrow (and `critical` for a mob's trident). Other
++/// projectile kinds ignore them. Changing `entity_type` converts the shot:
++/// the supported vanilla targets are `minecraft:arrow`, `minecraft:trident`,
++/// `minecraft:snowball`, `minecraft:egg`, `minecraft:ender_pearl`,
++/// `minecraft:small_fireball`, `minecraft:fireball`,
++/// `minecraft:dragon_fireball`, `minecraft:llama_spit`,
++/// `minecraft:wind_charge`, `minecraft:breeze_wind_charge`,
++/// `minecraft:shulker_bullet`, `minecraft:wither_skull` and
++/// `minecraft:experience_bottle`. An unchanged custom projectile type is
++/// preserved. A new arrow starts with an empty arrow state, no enchantment
++/// bonus and `base_damage` from this value (2.0 when left `None`); a new
++/// non-arrow does not keep arrow-only state. The weapon stack is read-only
++/// and available as the hook's `weapon` argument.
++#[derive(Clone, Debug, PartialEq)]
++#[non_exhaustive]
++#[derive(horizon_mod_api_macros::Wire)]
++pub struct MobProjectile {
++    /// The projectile entity type id, e.g. `minecraft:arrow`.
++    pub entity_type: String,
++    /// The initial position, in blocks.
++    pub position: [f64; 3],
++    /// The initial motion, in blocks per tick.
++    pub velocity: [f64; 3],
++    /// Yaw in degrees.
++    pub yaw: f32,
++    /// Pitch in degrees.
++    pub pitch: f32,
++    /// Remaining fire ticks (wither-skeleton/Flame arrows start at 2000).
++    pub fire_ticks: i32,
++    /// `AbstractArrow.isCritArrow` for an arrow, or the trident's critical
++    /// flag; ignored for other kinds. Changing to an arrow uses this value.
++    pub critical: bool,
++    /// `AbstractArrow.getBaseDamage` for an arrow; `None` keeps the current
++    /// arrow damage (2.0 when converting another kind to an arrow), and is
++    /// ignored for other kinds.
++    pub base_damage: Option<f64>,
++    /// `AbstractArrow.getPierceLevel` for an arrow; `None` keeps the current
++    /// value (0 when converting another kind to an arrow), and is ignored for
++    /// other kinds.
++    pub pierce_level: Option<u8>,
++}
++
++impl MobProjectile {
++    /// A projectile of `entity_type` starting at `position` with `velocity`
++    /// (in blocks per tick), zero rotation and fire ticks, not critical, with
++    /// no base damage or pierce level override. The launched snapshot starts
++    /// from the engine's actual values; this constructs a detached value for
++    /// tests or for a listener building a replacement.
++    pub fn new(
++        entity_type: impl Into<String>,
++        position: [f64; 3],
++        velocity: [f64; 3],
++    ) -> Self {
++        Self {
++            entity_type: entity_type.into(),
++            position,
++            velocity,
++            yaw: 0.0,
++            pitch: 0.0,
++            fire_ticks: 0,
++            critical: false,
++            base_damage: None,
++            pierce_level: None,
++        }
++    }
++
++    /// Whether this is an arrow or a mob's trident (the arrow-family kinds
++    /// whose `critical`, `base_damage` and `pierce_level` apply).
++    pub fn is_arrow(&self) -> bool {
++        matches!(
++            self.entity_type.as_str(),
++            "minecraft:arrow" | "minecraft:trident"
++        )
++    }
++}
 diff --git a/crates/horizon-mod-vocab/src/client/mod.rs b/crates/horizon-mod-vocab/src/client/mod.rs
-index 86fb057ef585979c571f07e76e90d749b713b026..2946dc83b238b4bb6542f1088219718cef367a7f 100644
+index 86fb057ef585979c571f07e76e90d749b713b026..8ec577917fb3824e36502d2f012be0121e5ea556 100644
 --- a/crates/horizon-mod-vocab/src/client/mod.rs
 +++ b/crates/horizon-mod-vocab/src/client/mod.rs
 @@ -37,6 +37,7 @@ pub(crate) mod gui_layers;
@@ -55366,14 +56017,17 @@ index 86fb057ef585979c571f07e76e90d749b713b026..2946dc83b238b4bb6542f1088219718c
  // hidden: module of API-owned HUD values; mods use the re-export
  #[doc(hidden)]
  pub mod hud_mode;
-@@ -46,6 +47,7 @@ pub(crate) mod key_mapping;
+@@ -46,8 +47,10 @@ pub(crate) mod key_mapping;
  pub(crate) mod keyframe_animation;
  pub(crate) mod loading_overlay;
  // hidden: a module of game-side types; mods use their re-exports
 +pub(crate) mod living_model_transform;
  #[doc(hidden)]
  pub mod mesher;
++pub(crate) mod mob_projectile;
  pub(crate) mod mod_post_effect;
+ pub(crate) mod model_instance;
+ pub(crate) mod model_layers;
 diff --git a/crates/horizon-mod-vocab/src/client/posed_parts.rs b/crates/horizon-mod-vocab/src/client/posed_parts.rs
 index 646ebe48206e1b9755059b4c8aa755b86fb7fbd3..8d7b15c72a4749c016b476cc3c0c84969ae4a3b5 100644
 --- a/crates/horizon-mod-vocab/src/client/posed_parts.rs
@@ -56489,6 +57143,13 @@ index 0000000000000000000000000000000000000000..4274d390b4916d9cd87fc7c4c60c4eac
 +++ b/crates/horizon-mod-vocab/src/exports/media.rs
 @@ -0,0 +1 @@
 +pub use crate::client::media::{AudioAnalysis, AudioStatus};
+diff --git a/crates/horizon-mod-vocab/src/exports/mob_projectile.rs b/crates/horizon-mod-vocab/src/exports/mob_projectile.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..342023ee29322a25bcf2652b7f7ed938ed8d9247
+--- /dev/null
++++ b/crates/horizon-mod-vocab/src/exports/mob_projectile.rs
+@@ -0,0 +1 @@
++pub use crate::client::mob_projectile::MobProjectile;
 diff --git a/crates/horizon-mod-vocab/src/exports/parts_equipment_slots.rs b/crates/horizon-mod-vocab/src/exports/parts_equipment_slots.rs
 new file mode 100644
 index 0000000000000000000000000000000000000000..c4414153537ccfcef3cf54a642ee47bceff950d7
@@ -56678,6 +57339,51 @@ index d89bf10d9e29b79e12be0c80eec23e6882378500..188ec26d17dbd7a75d23d7b1fbdeda42
 +        menu: Option<String>,
 +    );
  }
+diff --git a/crates/horizon-mod-vocab/src/hooks/mob_projectile_launch.rs b/crates/horizon-mod-vocab/src/hooks/mob_projectile_launch.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..a829116d3553ad9395c01a6f6ecb7f21ad133e19
+--- /dev/null
++++ b/crates/horizon-mod-vocab/src/hooks/mob_projectile_launch.rs
+@@ -0,0 +1,39 @@
++//! The `mob_projectile_launch` hook: a mob's AI is about to launch a projectile.
++
++pub trait Hooks {
++    /// A mob's AI is about to launch `projectile` into the server level, before
++    /// it gets an entity id, before any enchantment spawn effect (`Flame`) and
++    /// before `projectile_launch`: edit its fields, type or parameters, or set
++    /// `cancel` to drop this shot. This is the pre-launch analogue of
++    /// `EntityShootBowEvent` for arrows and extends to the other mob
++    /// projectiles that enter through `launch_mob_projectile` (snowballs,
++    /// fireballs, wither skulls, shulker bullets, llama spit, witch potions,
++    /// etc.). `mob` is the shooting mob when its owner is still in this level,
++    /// otherwise None; `weapon` is the bow or crossbow for a bow/crossbow shot.
++    ///
++    /// `projectile` is a `MobProjectile` snapshot. `position`, `velocity`,
++    /// `yaw`, `pitch`, `fire_ticks` and `entity_type` apply to every kind;
++    /// `critical`, `base_damage`, `pierce_level` apply to arrows (and
++    /// `critical` to a mob's trident). Changing `entity_type` converts the shot
++    /// to another supported vanilla projectile kind; an unchanged custom kind
++    /// is preserved. Invalid edits (a non-finite number, a negative/non-finite
++    /// base damage, or an unsupported changed type) are ignored and the
++    /// original projectile still launches. With `cancel` set nothing enters the
++    /// level (no entity id, no spawn particles, no `projectile_launch`); an
++    /// earlier game-side option to skip the shot also skips this hook. A
++    /// crossbow's charged firework rocket uses its separate rocket path and
++    /// does not fire this hook. Server-side only. API @API:mob_projectile@.
++    #[hook(
++        side = "server",
++        contract = "cancel",
++        out = "cancel",
++        neoforge = "EntityShootBowEvent (bow/crossbow only; no single NeoForge event for other mob projectiles)",
++        cancellable = true
++    )]
++    fn mob_projectile_launch(
++        mob: Option<EntityRef>,
++        weapon: Option<&ItemStack>,
++        projectile: &mut MobProjectile,
++        cancel: &mut bool,
++    );
++}
 diff --git a/crates/horizon-mod-vocab/src/hooks/render_hand.rs b/crates/horizon-mod-vocab/src/hooks/render_hand.rs
 index ac25759454a8a589230590e512f336946fdb428a..78842f74f0951f633d9fdbd67f1b2bc622cc6027 100644
 --- a/crates/horizon-mod-vocab/src/hooks/render_hand.rs
