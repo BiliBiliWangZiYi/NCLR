@@ -198,6 +198,38 @@ fn registry_file_names_accept_unicode_but_not_paths() {
 }
 
 #[test]
+fn registry_accepts_large_packages_up_to_64_mib_and_rejects_over_limit() {
+    let bytes = package::test_archive(CONTENT);
+    let mut entry = project(CONTENT, &bytes);
+
+    // The real TaCZ 0.1.27 release that exposed the old 32 MiB cap.
+    entry["versions"][0]["file"]["size"] = json!(45_839_926u64);
+    let temp = tempfile::tempdir().unwrap();
+    let mut client = Client::open(settings(&temp)).unwrap();
+    client.accept(snapshot(1, vec![entry.clone()], vec![])).unwrap();
+    assert_eq!(client.snapshot.as_ref().unwrap().revision, 1);
+
+    // Inclusive upper boundary on a fresh client (published versions are immutable).
+    entry["versions"][0]["file"]["size"] = json!(registry::MAX_PACKAGE);
+    let boundary_temp = tempfile::tempdir().unwrap();
+    let mut boundary = Client::open(settings(&boundary_temp)).unwrap();
+    boundary
+        .accept(snapshot(1, vec![entry.clone()], vec![]))
+        .unwrap();
+    assert_eq!(boundary.snapshot.as_ref().unwrap().revision, 1);
+
+    // One byte over the cap keeps the last valid snapshot.
+    entry["versions"][0]["file"]["size"] = json!(registry::MAX_PACKAGE + 1);
+    assert!(
+        boundary
+            .accept(snapshot(2, vec![entry], vec![]))
+            .unwrap_err()
+            .contains("invalid metadata")
+    );
+    assert_eq!(boundary.snapshot.as_ref().unwrap().revision, 1);
+}
+
+#[test]
 fn refresh_reuses_a_verified_snapshot_only_for_the_same_signed_root() {
     let temp = tempfile::tempdir().unwrap();
     let bytes = package::test_archive(CONTENT);

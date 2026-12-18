@@ -10,7 +10,12 @@ pub const DEFAULT_ROOT: &str = "https://nclauncher.top/api/v1/registry/root.json
 pub const MAX_ROOT: usize = 2 << 20;
 pub const MAX_CATALOG: usize = 16 << 20;
 pub const MAX_REVOCATIONS: usize = 16 << 20;
-pub const MAX_PACKAGE: u64 = 32 << 20;
+/// Maximum compressed community `.hmod` size and per-entry payload cap.
+///
+/// 64 MiB accommodates real texture-heavy mods such as TaCZ 0.1.27
+/// (45,839,926 bytes), while the expanded archive stays bounded by
+/// `MAX_EXPANDED` in `package.rs`.
+pub const MAX_PACKAGE: u64 = 64 << 20;
 pub const MAX_REVISION: u64 = (1 << 53) - 1;
 
 #[derive(Deserialize)]

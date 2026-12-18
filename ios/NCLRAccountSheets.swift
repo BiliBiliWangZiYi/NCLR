@@ -54,6 +54,9 @@ final class NCLRAccountWardrobeController: UIViewController {
         hostAccountContent(AccountWardrobeView(model: model, palette: palette, send: handler), canvas: palette.canvasColor)
     }
 
+    override var prefersHomeIndicatorAutoHidden: Bool { true }
+    override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { .bottom }
+
     @objc(showAccounts:revealKey:)
     func show(accounts: [[String: Any]], revealKey: String?) {
         model.accounts = accounts.compactMap(AccountWardrobeEntry.init)
@@ -101,6 +104,9 @@ final class NCLRAccountSheetController: UIViewController {
         }
         hostAccountContent(AccountSheetView(model: model, palette: palette, send: handler), canvas: palette.canvasColor)
     }
+
+    override var prefersHomeIndicatorAutoHidden: Bool { true }
+    override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { .bottom }
 
     @objc(showPage:values:)
     func show(page: String, values: NSDictionary) {

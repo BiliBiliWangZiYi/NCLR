@@ -241,3 +241,136 @@ husk、trim、spawned gear；本轮又新增 `crates/horizon-client/src/game/mod
 中的 `a_non_player_humanoid_draws_each_worn_armor_piece`：通过真实 `Game::mob_geometry`
 给 zombie 逐件穿四件钻石盔甲并检查顶点数增加、脱掉后回到裸体。该测试 Windows 本地
 在 `HORIZON_TEST_RESOURCES` 下运行通过（79.38 s）。**无行为代码改动、无 ABI/contract 变化**。
+
+## Issue #60：RenderHand 请求原生本地玩家手臂
+
+新导出 `ArmSide{Left,Right}`（物理左右，`client/first_person.rs`）及
+`BlockEntityDrawContext::draw_local_player_arm(side, transform) -> bool`（host/draw.rs
+末尾，非 hand draw 默认 false）。host call **追加为 import id 2073**（contract
+2074 imports；0..2072 包括 frozen 0..1471、TradeCycling 2071/2072 不变）；
+`APPENDED_IMPORTS` 固定其发布顺序。`RenderHandEvent` v2 的 payload/字段不改。
+
+实现：`BlockEntityDraw` 只在 `render_hand_cancelled` 建的 hand draw 上开启
+`[Left,Right]` 请求槽；请求经有限性/scale>0/blocked 检查、每次 draw 同侧 first-wins；
+`hand_geometry` 按 `side_hand`（主手设置）映射到主/副手，合并跨事件请求（先到先得），
+在 OIT 清理前（整手事件循环之后）以 `to_world(sway) * part_pose_matrix(transform) *
+player_arm_pose(left, equip_displacement(heights[idx], scales[idx]), attacks[idx])`
+调用现有 `first_person_arm`，按手部 run 标记并照常触发 `RenderArmEvent`。拒绝/跳过空
+主手自然臂、任何地图帧、own invisible、shown=false 的手位、legacy_block 副手、
+无本地玩家/皮肤/宽窄臂模型；无效变换不占槽。复用现有皮肤/slim/袖口/光照/姿态。
+
+验证：4 个 Windows Game-level runtime 测试 + 1 个请求槽单测（见
+`docs/local-player-arm.md`）。无 ABI 破坏；iOS/WASM 实机与旧引擎对新 import 的
+链接拒绝行为不在本机验证范围（文档已说明需要 legacy build）。
+
+## Issue #56 首批：寄生方块写入与 Bat 目标 API
+
+为 MITE 风格生物机制追加的两个 host API 已进入本分支（详见
+`docs/mod-api-infest-and-bat-target.md`）：
+
+- `BackendMut::level_set_infested(level, pos, infested) -> Result<bool, LevelWriteError>`：
+  按原版 infest 白名单与 `minecraft:` ↔ `minecraft:infested_` 映射写入/还原本方块的
+  可寄生形态，保留 properties 并走 `NEIGHBORS | CLIENTS` 标准写入；非白名单/越界/重复/
+  锁定返回 `Ok(false)`，句柄过期或 level 不可用返回 typed Err。
+- `Backend::mob_bat_target(mob) -> Option<[i32;3]>` 与
+  `BackendMut::mob_set_bat_target(mob, Option<[i32;3]>) -> bool`：仅 `Species::Bat`，
+  读写 `extra.positions[0]`，越界（绝对值 > 2,000,000,000）拒绝；不修改导航/Goal。
+- imports 按顺序追加为 **2074 `level_set_infested`、2075 `mob_bat_target`、
+  2076 `mob_set_bat_target`**；连同 issue #60 的 2073，当前 contract 为 **2077 imports**。
+  既有 0..2072（含冻结 0..1471、TradeCycling 2071/2072）不变，`legacy_abi1.json` 未改。
+- 验证：`cargo check -p horizon-mod-api`、`cargo check -p horizon-client --lib`、
+  `cargo check -p horizon-client --tests` 通过；新增的 infested 与 Bat 定向测试各
+  1 passed；合并 #60 后 `horizon-mod-wasm --lib` 155 passed / 0 failed / 7 ignored；
+  ABI gate 23 additive / 0 undeclared breaking / OK；FROZEN_IMPORTS、media ABI、
+  patch reverse-check 通过。
+- 未在本切片：完整 wasm 自定义 Goal 协议、mob 发射前 hook、原版女巫选药替换等大项；
+  现有可用通用组合与仍缺项见 issue #56 回复草稿/维护者说明。
+
+## Issue #56 第 2 项：`mob_projectile_launch` 预发射 hook
+
+在 `Game::launch_mob_projectile` 最前（实体 id 分配、LlamaSpit 粒子、Flame/附魔
+projectile_spawned、旧 `projectile_launch` 之前）触发新服务端 cancel export hook
+`Hooks::mob_projectile_launch`。新增导出 Wire 类型 `MobProjectile`
+（`entity_type`, `position`, `velocity`, `yaw`, `pitch`, `fire_ticks`, `critical`,
+`base_damage`, `pierce_level`）及 `MobProjectileLaunchEvent`（`mob: Option<EntityRef>`,
+`weapon: Option<&ItemStack>`, `projectile: &mut MobProjectile`, `cancelled: bool`）。
+可改箭字段/位置/速度/旋转/燃烧，改常见 vanilla 投射物类型，或取消；无效数值或
+不支持的类型修改整体忽略，原弹仍发射。覆盖 `MobEvent::Projectile`、`BowShot`、
+`CrossbowShot` 普通箭；不覆盖玩家发射、命令/dispenser、反弹重入队与装填烟花火箭的
+弩（独立 rocket 路径）。
+
+ABI：**imports 不变仍 2077**；contract exports 追加 `Hooks::mob_projectile_launch`
+id **1024**（exports 1028，旧 id 不变）；generated_host_sha256 已 refreeze。
+`MobProjectile` 是新增导出类型；hook 是新增 export。详见 `docs/mob-projectile-launch.md`。
+
+本地验证：`cargo check -p horizon-mod-api --lib` + `cargo check -p horizon-client --lib`
+PASS；2 个 Game-level 测试（`mob_projectile_launch_tests`，HORIZON_TEST_RESOURCES）
+**2 passed / 0 failed**（71.01s）；ABI gate **29 additive / 0 undeclared breaking**；
+`FROZEN_IMPORTS OK: 1472 frozen imports match contract prefix (of 2077 total)`；
+`check-media-abi.py` PASS。未在 Windows 验证实机 WASM/iOS。
+
+## Issue #56 追加：`spawn_projectile_from_rotation` 支持 arrow / spectral_arrow
+
+扩展现有 host call `spawn_projectile_from_rotation`（不新增 import id），让模组可以
+用完整 `ItemStack` 弹药物品生成箭：
+
+- 支持 `minecraft:arrow`、`minecraft:spectral_arrow`；复用
+  `Game::arrow_from_ammo`（`crossbow.rs` 中仅把既有辅助函数可见性放宽到
+  `pub(in crate::game)`），保留 owner/已知运动继承与 eye−0.1 出生点。
+- 普通箭、光灵箭（glowing 200）、药水箭（item `potion_contents` 的 custom effects）
+  的射弹效果、pickup 规则与 `can_break` 由弹药 stack 决定；只有玩家 owner 可拾取，
+  mob owner 默认不可 pickup。`base_damage=2.0`、`critical=false`、`pierce=0`；
+  `power` 直接作为 shoot speed（不额外乘 3）。
+- 现有 non-arrow 投射物（含自定义 splash/lingering potion）路径保持不变；本次不新增
+  arrow typed spawn 参数（仍通过 `spawn_projectile_from_rotation` 的 stack/power）。
+- `abi/nclr-wire-contract.json` 仅刷新 `host/projectiles.rs` source hash，
+  generated-host hash/imports/exports 均不变（仍 2077 imports/1028 exports）。
+- 测试：`native_projectile_launch_tests` **5 passed / 0 failed**（95.18s，单 job），
+  其中新增 3 项覆盖普通 arrow、spectral/tipped arrow、mob owner 自定义 splash potion
+  contents；既有 owner/guest listener 2 项继续通过。`cargo check -p horizon-mod-api`、
+  `cargo check -p horizon-client --lib`、`cargo check -p horizon-client --tests` 通过。
+
+## Issue #56 追加：wasm 自定义 mob Goal（第一版核心子集）
+
+新增 append-only host import **2077** `Registrar::attach_wasm_goal` 和 export hook
+**299241672** `Hooks::wasm_mob_goal`；提供 guest `WasmGoal` / `WasmGoalCx` /
+`WasmGoalAnswer` / `WasmGoalWrite`、生命周期 `CanUse/CanContinue/Start/Stop/Tick`、
+按 `(kind, instance)` 保存的每实例 guest 状态，以及经现有 `GoalContext` 在回调后
+按序应用的排队写动作。`horizon-client` 的 `WasmMobGoal` 实现 native
+`mod_api::Goal`，在 Mob 构造时挂入现有 `ModGoal` / `GoalSelector`；旧 native Goal
+和 EntityPart 路径不变，仅 wasm 模组可注册。
+
+合并后的 wire contract：**2078 imports / 1029 exports**（在 2077 imports 与 1024
+pre-launch export 基础上分别追加 2077 `attach_wasm_goal`、299241672
+`wasm_mob_goal`）；旧编号不变，generated_host_sha256 已按最终合并树重新生成。
+详见 `docs/wasm-mob-goals.md`。
+
+外部 macOS 验证（独立 prepared engine，含同一 WIP + fix 补丁）：
+`cargo check -p horizon-mod-vocab -p horizon-mod-api -p horizon-client --lib` 通过；
+vocab `wasm_goal` **3 passed**；api `wasm_goal` **1 passed**；
+`horizon-mod-wasm --lib` **152 passed / 0 failed / 13 ignored**。修复包含 wasm
+host-boundary 生成器的过度替换（`WasmMobGoalEvent`/`WasmGoalAnswer` 不应被改成
+`crate::Wasm*`）、旧 `CaptureRegistrar` 测试桩、`HandRender` 测试初始化字段、
+`EmptyHost` 的 Host area supertraits，以及真正执行生命周期/状态保持的测试。
+本地合并后 `cargo check -p horizon-mod-api --lib` 与 `cargo check -p horizon-client
+--lib` 均通过，FROZEN_IMPORTS 2078、media ABI 通过。
+
+已知限制（第一版）：仅服务端；无 wasm EntityPart/BehaviorRegistrar；每实例状态不持久化、
+无显式 Drop；`delta_movement()` 只反映当前回调此前排队的 set/add；random stream 与
+target goal 完整语义未实现；真实 client Game-level mob AI 行为测试仍待资源环境验证。
+
+## 旧 NCLR 69ab572 numeric-ID 模组兼容（2026-12-18）
+
+87f37a 的按名调用与 CALLS 协议、以及重建后的新 core hash std，使旧 NCLR 69ab572 SDK
+编译的社区模组几乎全部被拒（Twilight Forest、AppleSkin、JEI、Chain 等）。现已新增
+`legacy_nclr.json`（layout `1390890841654478048`，从旧 NCLR 生成代码导出的 numeric
+import/export 映射）与历史 macOS std `3e961c6b…`，并允许两份精确历史 std
+（`123d39c4…`、`3e961c6b…`）服务旧 numeric layout；当前 layout 与新 std 的严格检查
+不变。四个真实 registry 包均通过链接/API/初始化；本机
+`horizon-mod-wasm --lib` 156 passed / 0 failed / 7 ignored，`check-mod-compat.py`
+3/3。详见 `docs/nclr-runtime-regression-plan.md` 的 E 节。
+
+与此同时，iOS 构建在 `port/horizon-ios/Cargo.toml` 恢复启用 `horizon-extras`，
+恢复标题页 `RUST EDITION` 与 Horizon Settings/Mods 页入口。新增
+`scripts/check-ios-features.py` 和 CI 前置步骤，防止以后构建再次漏掉该 feature 或
+历史 std 候选；CI 负向 probe 的期望文案也已随错误信息更新。

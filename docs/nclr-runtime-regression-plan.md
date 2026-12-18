@@ -285,3 +285,53 @@ through production Pulley loader`）。`.github/workflows/ios-build.yml` 已改�
 negative 期望改为 grep `the pre-87f37a std only serves the frozen 69ab572 legacy
 profile`；negative 意外成功、negative grep 不匹配、或 positive 失败时都会把完整
 before/after log `cat` 到 job output 再 exit 1。probe 代码不改。
+
+## E. 2026-12-18：旧 NCLR 数值 ID profile 与历史 std（Twilight 等社区模组）
+
+**问题**：更新到 87f37a 后，社区里用旧 NCLR 69ab572 SDK 构建的模组几乎全部无法加载。
+发布包（registry revision 124）的 `twilightforest 4.10.3972+horizon.2` 报
+`all wasm standard-library candidates failed`：当前 std 缺旧 core 符号，旧 legacy std
+又被 layout 检查拒绝。进一步发现这不是 Twilight 一个包：
+
+- `twilightforest 4.10.3972+horizon.2`、`chain 0.3.2`：core hash
+  `Cs1SJTbsAhpUU`，对应旧 std `123d39c4…`；layout `1390890841654478048`。
+- `appleskin 0.3.1`、`jei 0.8.2`：另一份 Rust 1.99.1 macOS 编译出的旧 std
+  `3e961c6b…`（core hash `CsiancVaMSlX`），同样使用旧 NCLR numeric ABI。
+
+旧 NCLR SDK 的生成代码（`D:\nclrf-ref-0021` 的
+`target/fast/build/horizon-mod-api-069a778a926de6f0/out/wire_guest_generated.rs`）
+给导出和 `horizon.host` 使用顺序数字 ID，且早于 `CALLS` 查询协议。原加载器只识别
+upstream 69ab572 的 layout `7170628247135325645` 与 `legacy_abi1.json`；NCLR 当时另
+一套 layout `1390890841654478048` 及其数字映射没有登记。
+
+**修复**：
+
+1. `crates/horizon-mod-wasm/src/legacy_nclr.json`：从上述旧 NCLR 生成代码导出的
+   1366 个已解析 import（1444 个槽位，78 个空槽；旧 SDK 共 1430 个有数值定义的
+   import）与 842 个 export numeric ID 映射，布局 `1390890841654478048`。
+2. `legacy_abi1.rs` 按 layout 选择两份 profile；`runtime.rs` 对旧 numeric profile
+   跳过 `CALLS` 表校验，并把旧导出/导入 ID 映射到当前按名调用；旧 profile 里的
+   导出形状/兼容适配仍走既有 compat 层。
+3. `link.rs` 同时认可两份**精确 sha256** 的历史 std：`123d39c4…`（69ab572）与
+   `3e961c6b…`（旧 NCLR/macOS 1.99.1）。两者都缺少 `horizon_group_words`，但旧
+   SDK 源码的 `GROUP_WORDS` 同为 32，故只放行旧 numeric layout；其它 layout 仍拒绝。
+4. `ios/wasm-std` 新增 `horizon-wasm-std-1.99.1_legacy-darwin.wasm`（sha256
+   `3e961c6b…`）并更新 manifest/README；候选顺序为当前 87f37a std → 该历史
+   macOS std → 69ab572 legacy std。
+5. `port/horizon-ios/Cargo.toml` 的 `horizon-client` 恢复
+   `horizon-extras`：这是标题 `RUST EDITION` 与 Horizon Settings/Mods 页的编译开关。
+   之前的 iOS 构建漏了它，所以页面图标和 RUST 标题一起消失，与 WASM 拒绝无关。
+
+**验证**（本机 Windows host，debug verifier）：
+
+- 四个真实 registry hmod 经 `nclr-wasm-verify ios/wasm-std <hmod>` 全部
+  `package linking, API and initialization passed for 1 packages`：
+  Twilight、AppleSkin、JEI、Chain。Twilight/Chain 落到 69ab572 std；
+  AppleSkin/JEI 落到 macOS 旧 std。
+- `cargo test -p horizon-mod-wasm --lib`：**156 passed / 0 failed / 7 ignored**
+  （含 `runtime_tests::legacy_exports` 27 passed 与新增
+  `nclr_69ab_numeric_profile_maps_to_current_calls`）。
+- `scripts/check-mod-compat.py`：既有三份 87f37a/69ab fixture **3/3 pass**。
+- 这仍不是完整游戏内行为验证；旧 profile 有 64 个 import 槽位置空
+  （`ItemsCapabilityProviders` 60 个、`LevelWriteHost` 4 个），用到它们的旧模组
+  仍会得到明确的 unknown-host-call 拒绝，需继续补映射后才能声称全量兼容。

@@ -574,20 +574,24 @@ private struct LauncherPage: View {
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        if page == "mods" {
-                            Toggle(row.title, isOn: Binding(get: { row.enabled }, set: { enabled in
-                                model.action("toggle", ["index": row.index, "enabled": enabled])
-                            }))
-                            .labelsHidden()
-                            .fixedSize()
+                        if page == "mods" || page == "pack" {
+                            if page == "mods" {
+                                Toggle(row.title, isOn: Binding(get: { row.enabled }, set: { enabled in
+                                    model.action("toggle", ["index": row.index, "enabled": enabled])
+                                }))
+                                .labelsHidden()
+                                .fixedSize()
+                            }
                             Menu {
-                                Button {
-                                    model.action("details", ["index": row.index])
-                                } label: {
-                                    Label("详情", systemImage: "info.circle")
+                                if page == "mods" {
+                                    Button {
+                                        model.action("details", ["index": row.index])
+                                    } label: {
+                                        Label("详情", systemImage: "info.circle")
+                                    }
                                 }
                                 Button(role: .destructive) {
-                                    model.action("delete", ["index": row.index])
+                                    model.action("delete", ["index": row.index, "id": row.id])
                                 } label: {
                                     Label("删除", systemImage: "trash")
                                 }

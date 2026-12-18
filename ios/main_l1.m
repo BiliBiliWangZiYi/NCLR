@@ -110,6 +110,12 @@ static NSUInteger NCLRLegacyUIKitDispatchDepth = 0;
 - (BOOL)prefersPointerLocked {
     return NCLRPointerLockWanted;
 }
+- (BOOL)prefersHomeIndicatorAutoHidden {
+    return YES;
+}
+- (UIRectEdge)preferredScreenEdgesDeferringSystemGestures {
+    return UIRectEdgeBottom;
+}
 @end
 
 @class NCLRResourcePreparer;
@@ -302,6 +308,12 @@ static BOOL NCLRPageTransitionBlurEnabled(void) {
 static NSInteger NCLRResourceDownloadConcurrency(void) {
     NSInteger value = [[NSUserDefaults standardUserDefaults] integerForKey:kNCLRResourceConcurrencyKey];
     return (value >= 1 && value <= 64) ? value : 64;
+}
+
+static BOOL NCLRResourceMirrorEnabled(void) {
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    NSNumber *saved = [defaults objectForKey:kNCLRResourceMirrorKey];
+    return saved == nil ? YES : saved.boolValue;
 }
 
 static void NCLRThemeResolveFromTraitCollection(UITraitCollection *traitCollection) {
@@ -5703,6 +5715,9 @@ static NSArray<NSDictionary *> *NCLRLauncherVersionRows(BOOL home) {
 - (BOOL)prefersHomeIndicatorAutoHidden {
     return YES;
 }
+- (UIRectEdge)preferredScreenEdgesDeferringSystemGestures {
+    return UIRectEdgeBottom;
+}
 
 - (void)hostPage:(NSString *)page values:(NSDictionary *)values
           action:(void (^)(NSString *, NSDictionary *))action {
@@ -6802,13 +6817,15 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     return [self.extensions containsObject:ext];
 }
 
-- (void)viewDidLoad {
-    [super viewDidLoad];
-    NSString *directory = self.directoryPath;
+- (NSArray<NSString *> *)sortedPackFiles {
     NSArray<NSString *> *files = NCLRPackFiles(self.directoryName, self.extensions);
-    files = [files sortedArrayUsingSelector:@selector(localizedCaseInsensitiveCompare:)];
-    NSMutableArray *rows = [NSMutableArray arrayWithCapacity:files.count];
-    for (NSString *file in files) {
+    return [files sortedArrayUsingSelector:@selector(localizedCaseInsensitiveCompare:)];
+}
+
+- (NSArray *)packRows {
+    NSString *directory = self.directoryPath;
+    NSMutableArray *rows = [NSMutableArray array];
+    [[self sortedPackFiles] enumerateObjectsUsingBlock:^(NSString *file, NSUInteger index, BOOL *stop) {
         NSString *path = [directory stringByAppendingPathComponent:file];
         BOOL isDirectory = NO;
         [[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&isDirectory];
@@ -6817,16 +6834,25 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
             ? [NSString stringWithFormat:@"%@/%@ · 文件夹", self.directoryName, file]
             : [NSString stringWithFormat:@"%@/%@ · %llu KB", self.directoryName, file,
                 [attributes[NSFileSize] unsignedLongLongValue] / 1024];
-        [rows addObject:@{@"id": file, @"title": file, @"detail": detail}];
-    }
+        [rows addObject:@{@"id": file, @"title": file, @"detail": detail, @"index": @(index)}];
+    }];
+    return rows;
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
     __weak typeof(self) weakSelf = self;
     [self hostPage:@"pack" values:@{
         @"title": self.pageTitle ?: @"文件",
         @"empty": self.emptyText ?: @"还没有文件。点击右上角导入。",
-        @"rows": rows,
-    } action:^(NSString *action, NSDictionary *unused) {
+        @"rows": [self packRows],
+    } action:^(NSString *action, NSDictionary *values) {
         if ([action isEqual:@"import"]) [weakSelf importTapped];
         else if ([action isEqual:@"download"]) [weakSelf downloadTapped];
+        else if ([action isEqual:@"delete"]) {
+            NSString *identifier = [values[@"id"] isKindOfClass:NSString.class] ? values[@"id"] : nil;
+            [weakSelf confirmDeleteOfFile:identifier atIndex:[values[@"index"] integerValue]];
+        }
     }];
 }
 
@@ -6840,6 +6866,42 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
 
 - (void)downloadTapped {
     if (self.onOpenDownload) self.onOpenDownload(self.downloadCategory);
+}
+
+- (void)confirmDeleteOfFile:(NSString *)identifier atIndex:(NSInteger)index {
+    NSArray<NSString *> *files = [self sortedPackFiles];
+    NSString *file = nil;
+    if (identifier.length && [files containsObject:identifier]) file = identifier;
+    else if (index >= 0 && index < (NSInteger)files.count) file = files[index];
+    if (file == nil) return;
+    NSString *path = [self.directoryPath stringByAppendingPathComponent:file];
+    BOOL isDirectory = NO;
+    [[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&isDirectory];
+    NSString *impact = isDirectory
+        ? @"将删除这个文件夹及其中的全部内容，且不可恢复。"
+        : @"将永久删除这个本地文件，且不可恢复。";
+    NSString *title = [NSString stringWithFormat:@"删除%@？", self.pageTitle ?: @"文件"];
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:title
+        message:[NSString stringWithFormat:@"%@\n%@", file, impact]
+        preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
+    __weak typeof(self) weakSelf = self;
+    [alert addAction:[UIAlertAction actionWithTitle:@"删除" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
+        NCLRPackController *controller = weakSelf;
+        if (controller == nil) return;
+        NSError *problem = nil;
+        if (![NSFileManager.defaultManager removeItemAtPath:path error:&problem]) {
+            UIAlertController *failure = [UIAlertController alertControllerWithTitle:@"删除失败"
+                message:problem.localizedDescription ?: @"无法删除文件"
+                preferredStyle:UIAlertControllerStyleAlert];
+            [failure addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
+            [controller presentViewController:failure animated:YES completion:nil];
+            return;
+        }
+        [controller.pageContent updateValues:@{@"rows": [controller packRows]}];
+        if (controller.onDataChanged) controller.onDataChanged();
+    }]];
+    [self presentViewController:alert animated:YES completion:nil];
 }
 
 - (void)documentPicker:(UIDocumentPickerViewController *)controller
@@ -7875,7 +7937,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     NCLRInputPreferences *preferences = NCLRInputPreferences.shared;
     UISegmentedControl *theme = [self segments:@[@"跟随系统", @"深色", @"浅色"] index:NCLRThemeModeValue
                                          action:@selector(themeChanged:)];
-    BOOL mirror = [NSUserDefaults.standardUserDefaults boolForKey:kNCLRResourceMirrorKey];
+    BOOL mirror = NCLRResourceMirrorEnabled();
     UISegmentedControl *source = [self segments:@[@"官方源", @"国内源"] index:mirror ? 1 : 0
                                           action:@selector(downloadSourceChanged:)];
     source.accessibilityLabel = @"资源下载源";
@@ -9534,6 +9596,9 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 - (BOOL)prefersHomeIndicatorAutoHidden {
     return YES;
 }
+- (UIRectEdge)preferredScreenEdgesDeferringSystemGestures {
+    return UIRectEdgeBottom;
+}
 
 - (CGRect)previewContentRect {
     if (!self.canvasFullscreen) return self.preview.bounds;
@@ -10202,7 +10267,7 @@ static NSString *NCLRResourceObjectPath(NSString *objects, NSString *hash) {
     UIApplication.sharedApplication.idleTimerDisabled = YES;
     self.cancellable = YES;
     self.cancelRequested = NO;
-    BOOL preferMirror = [NSUserDefaults.standardUserDefaults boolForKey:kNCLRResourceMirrorKey];
+    BOOL preferMirror = NCLRResourceMirrorEnabled();
     NSInteger concurrency = NCLRResourceDownloadConcurrency();
     self.progressValue = 0;
     self.lastLine = @"准备游戏资源";
@@ -10855,6 +10920,9 @@ static CIContext *NCLRTransitionCIContext(void) {
 
 - (BOOL)prefersHomeIndicatorAutoHidden {
     return YES;
+}
+- (UIRectEdge)preferredScreenEdgesDeferringSystemGestures {
+    return UIRectEdgeBottom;
 }
 
 - (void)updateOrientationsAfterLeavingAccount:(BOOL)leaving {
