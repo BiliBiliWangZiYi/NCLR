@@ -31,16 +31,66 @@ fn reject_relay_and_invalid_codes() {
 #[test]
 #[ignore = "needs the companion service, started by scripts/test-direct.sh"]
 fn tunnel() {
+    if std::env::var_os("DIRECT_PUBLIC").is_some() {
+        exercise(SERVER, SERVER, true);
+        return;
+    }
+    let new = Server {
+        url: "ws://127.0.0.1:18674/direct/v1",
+        stun: "stun:127.0.0.1:3478",
+        secondary: None,
+        max_wire: 3,
+        force: None,
+    };
+    let old = Server { max_wire: 1, ..new };
+    let quic = Server {
+        force: Some("quic"),
+        ..new
+    };
+    // Hold a silent UDP port open. A missing secondary STUN reply must not
+    // serialize the two gatherers or disable the normal ICE path.
+    let silent = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+    static SECONDARY: OnceLock<String> = OnceLock::new();
+    let delayed = Server {
+        secondary: Some(SECONDARY.get_or_init(|| format!("stun:{}", silent.local_addr().unwrap()))),
+        ..new
+    };
+    let tcp = Server {
+        force: Some("tcp"),
+        ..new
+    };
+    let race = Server {
+        force: Some("race"),
+        ..new
+    };
+    let v2 = Server { max_wire: 2, ..new };
+    for (index, (host, guest)) in [
+        (tcp, tcp),
+        (race, race),
+        (new, v2),
+        (v2, new),
+        (delayed, delayed),
+        (quic, quic),
+        (new, old),
+        (old, new),
+        (old, old),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        eprintln!(
+            "wire host={} guest={} forced={:?} silent STUN={}",
+            host.max_wire,
+            guest.max_wire,
+            host.force,
+            host.secondary.is_some()
+        );
+        exercise(host, guest, index == 0);
+    }
+}
+fn exercise(server: Server, guest_server: Server, check_denial: bool) {
     runtime().block_on(async {
         timeout(SEC * 65, async {
-            let server = if std::env::var_os("DIRECT_PUBLIC").is_some() {
-                SERVER
-            } else {
-                Server {
-                    url: "ws://127.0.0.1:18674/direct/v1",
-                    stun: "stun:127.0.0.1:3478",
-                }
-            };
             let game = TcpListener::bind("127.0.0.1:0").await.unwrap();
             let room = Room::start(game.local_addr().unwrap().port(), version(), server);
             let code = loop {
@@ -52,10 +102,13 @@ fn tunnel() {
                 sleep(Duration::from_millis(20)).await;
             };
             for approve in [false, true] {
+                if !approve && !check_denial {
+                    continue;
+                }
                 let start = Instant::now();
                 let c = code.clone();
                 let joining = tokio::spawn(async move {
-                    guest(&c, "Guest", version(), server, &watch::channel("").0).await
+                    guest(&c, "Guest", version(), guest_server, &watch::channel("").0).await
                 });
                 let id = loop {
                     if let Some(id) = room.status().members.keys().next() {
@@ -88,6 +141,31 @@ fn tunnel() {
                     .unwrap();
                 client.write_all(&tunnel.token).await.unwrap();
                 let (mut host, _) = game.accept().await.unwrap();
+                let state = timeout(SEC * 2, async {
+                    loop {
+                        if let Some(player) = room.status().members.get(&id)
+                            && player.connected
+                        {
+                            return player.state;
+                        }
+                        sleep(Duration::from_millis(10)).await;
+                    }
+                })
+                .await
+                .expect("host did not confirm path");
+                eprintln!("selected {state}");
+                if server.force == Some("tcp") {
+                    assert_eq!(state, "TCP 直连");
+                } else if server.force == Some("quic") {
+                    assert_eq!(state, "QUIC 直连");
+                } else if server.url.starts_with("ws:") && server.force.is_none() {
+                    assert_ne!(state, "QUIC 直连");
+                }
+                assert!(
+                    timeout(Duration::from_millis(50), game.accept())
+                        .await
+                        .is_err()
+                );
                 let start = Instant::now();
                 client.write_all(b"ping").await.unwrap();
                 let mut word = [0; 4];

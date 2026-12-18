@@ -1,6 +1,9 @@
 //! The game owns a Room; dropping it tears down all approved peers. Joining
 //! blocks only Horizon's existing network thread, never the menu or game tick.
+mod direct;
 mod peer;
+mod punch;
+mod tcp;
 mod wire;
 use futures_util::{SinkExt, StreamExt};
 use std::{
@@ -42,19 +45,40 @@ fn runtime() -> &'static Runtime {
 struct Server {
     url: &'static str,
     stun: &'static str,
+    secondary: Option<&'static str>,
+    max_wire: u8,
+    #[cfg(test)]
+    force: Option<&'static str>,
 }
 const SERVER: Server = Server {
     url: "wss://nclauncher.top/direct/v1",
     stun: "stun:nclauncher.top:3478",
+    secondary: option_env!("NCLR_DIRECT_STUN2"),
+    max_wire: 3,
+    #[cfg(test)]
+    force: None,
 };
 type Ws = WebSocketStream<MaybeTlsStream<TcpStream>>;
-async fn dial(server: Server) -> Result<Ws> {
+async fn dial(server: Server, version: &mut Version) -> Result<Ws> {
+    // Downgrade only before sending any room operation. Never retry Join.
+    if let Some(base) = server.url.strip_suffix("/v1") {
+        for wire in (2..=server.max_wire).rev() {
+            if let Ok(Ok(socket)) = timeout(SEC * 5, open(&format!("{base}/v{wire}"))).await {
+                version.wire = wire;
+                return Ok(socket);
+            }
+        }
+    }
+    version.wire = 1;
+    open(server.url).await
+}
+async fn open(url: &str) -> Result<Ws> {
     let config = WebSocketConfig::default()
         .max_frame_size(Some(MAX))
         .max_message_size(Some(MAX));
     let (ws, _) = timeout(
         SEC * 10,
-        tokio_tungstenite::connect_async_with_config(server.url, Some(config), true),
+        tokio_tungstenite::connect_async_with_config(url, Some(config), true),
     )
     .await
     .map_err(|_| SIGNAL)?
@@ -150,6 +174,7 @@ impl Room {
     }
 }
 enum Update {
+    Signal(Id, Request),
     Answer(Id, Key, Ice),
     Connected(Id, &'static str),
 }
@@ -163,13 +188,15 @@ async fn host(
     if port == 0 {
         return Err(GAME);
     }
-    let mut ws = dial(server).await?;
+    let mut version = version;
+    let mut ws = dial(server, &mut version).await?;
     send(&mut ws, Request::Host { version }).await?;
     let mut heartbeat = tokio::time::interval(SEC * 12);
     let mut online = true;
     let mut last = tokio::time::Instant::now();
     let (updates, mut events) = mpsc::channel(16);
     let mut tasks = JoinSet::new();
+    let mut inputs = BTreeMap::<Id, mpsc::Sender<Event>>::new();
     let mut active = BTreeMap::<Id, tokio::task::AbortHandle>::new();
     loop {
         let mut out = None;
@@ -183,7 +210,19 @@ async fn host(
         if tx.borrow().members.len()>=7{out=Some(Request::Remove{id})}
         else{tx.send_modify(|s|{s.members.insert(id,Player{name,state:"申请加入",connected:false});})}
         }
+        Ok(Event::Begin{id,key,challenge,extensions})=>{
+            if !tx.borrow().members.get(&id).is_some_and(|p|p.state=="连接中") || active.contains_key(&id){continue}
+            let (input,incoming)=mpsc::channel(16);
+            inputs.insert(id,input);
+            let updates=updates.clone();
+            let session=direct::Session{server,id,key,challenge,extensions:extensions.unwrap_or_default(),host:true};
+            let task=tasks.spawn(async move{(id,session.accept(port,updates,incoming).await)});
+            active.insert(id,task);
+        }
+        Ok(e @ Event::Extra{id,..})=>{if let Some(input)=inputs.get(&id){let _=input.try_send(e);}}
+        Ok(e @ Event::Offer{id,..}) if inputs.contains_key(&id)=>{let _=inputs[&id].try_send(e);}
         Ok(Event::Offer{id,key,ice})=>{
+        if !tx.borrow().members.contains_key(&id){continue}
         if !tx.borrow().members.get(&id).is_some_and(|p|p.state=="连接中")||active.contains_key(&id){return Err(SIGNAL)}
         let updates=updates.clone();
         let task=tasks.spawn(async move{(id,accept(port,ice,key,server,id,updates).await)});
@@ -207,6 +246,7 @@ async fn host(
         _=>()
         },
         Some(update)=events.recv()=>match update{
+        Update::Signal(id,req) if active.contains_key(&id)=>out=Some(req),
         Update::Answer(id,key,ice) if active.contains_key(&id)=>out=Some(Request::Answer{id,key,ice}),
         Update::Connected(id,path)=>tx.send_modify(|s|if let Some(p)=s.members.get_mut(&id){p.state=path;p.connected=true}),
         _=>()
@@ -220,6 +260,7 @@ async fn host(
         }
         }
         if let Some(id) = remove {
+            inputs.remove(&id);
             if let Some(task) = active.remove(&id) {
                 task.abort()
             }
@@ -250,7 +291,7 @@ async fn accept(
     id: Id,
     tx: mpsc::Sender<Update>,
 ) -> Result<()> {
-    let (peer, answer) = timeout(SEC * 12, peer::Peer::start(Some(&ice), server.stun))
+    let (peer, answer) = timeout(SEC * 12, peer::Peer::start(Some(&ice), server, false))
         .await
         .map_err(|_| DIRECT)??;
     let stun = answer.paths.iter().any(|p| p.reflexive);
@@ -304,7 +345,8 @@ async fn guest(
     status: &watch::Sender<&'static str>,
 ) -> Result<Tunnel> {
     let mut stop = lifetime().subscribe();
-    let mut ws = dial(server).await?;
+    let mut version = version;
+    let mut ws = dial(server, &mut version).await?;
     send(
         &mut ws,
         Request::Join {
@@ -318,16 +360,24 @@ async fn guest(
     let deadline = tokio::time::sleep(SEC * 100);
     tokio::pin!(deadline);
     let mut pending = None;
-    let (peer, key, ice, stun) = loop {
+    let link = loop {
         tokio::select! {
         _=stop.changed()=>return Err("应用进入后台"),
         _=&mut deadline=>return Err("等待房主确认超时"),
         _=beat.tick()=>send(&mut ws,Request::Beat{}).await?,
         event=next(&mut ws)=>match event?{
         Event::Waiting{}=>{status.send_replace("等待房主确认");}
+        Event::Begin{id,key,challenge,extensions} if pending.is_none()=>{
+            status.send_replace("正在协商直连路径");
+            let session=direct::Session{server,id,key,challenge,extensions:extensions.unwrap_or_default(),host:false};
+            tokio::select!{
+                _=stop.changed()=>return Err("应用进入后台"),
+                result=session.guest(&mut ws,&mut beat)=>break result?
+            }
+        }
         Event::Go{key,..} if pending.is_none()=>{
         status.send_replace("正在建立点对点连接");
-        let (peer,ice)=timeout(SEC*12,peer::Peer::start(None,server.stun)).await.map_err(|_|DIRECT)??;
+        let (peer,ice)=timeout(SEC*12,peer::Peer::start(None,server,false)).await.map_err(|_|DIRECT)??;
         let stun=ice.paths.iter().any(|p|p.reflexive);
         send(&mut ws,Request::Offer{key,ice}).await?;
         pending=Some((peer,key,stun));
@@ -335,7 +385,8 @@ async fn guest(
         Event::Answer{key,ice}=>{
         let (peer,expected,stun)=pending.take().ok_or(SIGNAL)?;
         if key!=expected{return Err(SIGNAL)}
-        break (peer,key,ice,stun)
+        let (dc,path)=peer.connect(Some(&ice),key,stun).await?;
+        break direct::Link::Ice(peer,dc,ice.max,path)
         }
         Event::End{reason:f}=>return Err(reason(f)),
         Event::Beat{}=>(),
@@ -343,7 +394,7 @@ async fn guest(
         }
         }
     };
-    let (dc, _) = peer.connect(Some(&ice), key, stun).await?;
+
     status.send_replace("正在加入世界");
     let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
         .await
@@ -368,7 +419,7 @@ async fn guest(
             return;
         };
         drop(listener);
-        let data = peer.bridge(dc, tcp, ice.max);
+        let data = link.bridge(tcp);
         tokio::pin!(data);
         let mut online = true;
         loop {

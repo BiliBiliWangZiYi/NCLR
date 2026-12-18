@@ -26,6 +26,7 @@ const INVALID: &str = "连接认证信息无效";
 pub struct Peer {
     pc: Arc<RTCPeerConnection>,
     channel: Arc<RTCDataChannel>,
+    trickle: bool,
 }
 impl Drop for Peer {
     fn drop(&mut self) {
@@ -37,7 +38,7 @@ impl Drop for Peer {
 }
 
 impl Ice {
-    fn collect(sdp: &str) -> Result<Self> {
+    fn collect(sdp: &str, trickle: bool) -> Result<Self> {
         let attr = |key: &str| sdp.lines().find_map(|s| s.strip_prefix(key)).ok_or(INVALID);
         let mut sha256 = [0; 32];
         let digest = attr("a=fingerprint:sha-256 ")?
@@ -64,14 +65,23 @@ impl Ice {
             if ip.is_loopback() || ip.is_unspecified() || ip.is_multicast() {
                 continue;
             }
-            paths.push(Path {
+            let path = Path {
                 ip,
                 port: c[5].parse().map_err(|_| INVALID)?,
                 priority: c[3].parse().map_err(|_| INVALID)?,
                 reflexive: c[7] == "srflx",
-            });
+            };
+            if path.valid()
+                && !paths
+                    .iter()
+                    .any(|q: &Path| q.ip == path.ip && q.port == path.port)
+            {
+                paths.push(path)
+            }
         }
-        if paths.is_empty() {
+        paths.sort_by_key(|p| std::cmp::Reverse((p.reflexive, p.priority)));
+        paths.truncate(32);
+        if paths.is_empty() && !trickle {
             return Err("没有可用网络地址，请检查网络和本地网络权限");
         }
         let ice = Self {
@@ -81,13 +91,13 @@ impl Ice {
             sha256,
             max: attr("a=max-message-size:")?.parse().map_err(|_| INVALID)?,
         };
-        if !ice.valid() {
+        if !ice.valid(trickle) {
             return Err(INVALID);
         }
         Ok(ice)
     }
-    fn description(&self, offer: bool) -> Result<RTCSessionDescription> {
-        if !self.valid() {
+    fn description(&self, offer: bool, trickle: bool) -> Result<RTCSessionDescription> {
+        if !self.valid(trickle) {
             return Err(INVALID);
         }
         let fp = self
@@ -109,7 +119,9 @@ impl Ice {
                 p.priority, p.ip, p.port
             );
         }
-        s.push_str("a=end-of-candidates\r\n");
+        if !trickle {
+            s.push_str("a=end-of-candidates\r\n");
+        }
         if offer {
             RTCSessionDescription::offer(s)
         } else {
@@ -120,8 +132,15 @@ impl Ice {
 }
 
 impl Peer {
-    pub async fn start(offer: Option<&Ice>, stun: &str) -> Result<(Self, Ice)> {
-        if !stun.starts_with("stun:") || stun.contains(['@', '?', '/']) {
+    pub async fn start(offer: Option<&Ice>, server: Server, trickle: bool) -> Result<(Self, Ice)> {
+        let urls: Vec<String> = std::iter::once(server.stun)
+            .chain(server.secondary)
+            .map(str::to_owned)
+            .collect();
+        if urls
+            .iter()
+            .any(|stun| !stun.starts_with("stun:") || stun.contains(['@', '?', '/']))
+        {
             return Err(INVALID);
         }
         let mut settings = SettingEngine::default();
@@ -132,7 +151,7 @@ impl Peer {
         let api = APIBuilder::new().with_setting_engine(settings).build();
         let config = RTCConfiguration {
             ice_servers: vec![RTCIceServer {
-                urls: vec![stun.into()],
+                urls,
                 ..Default::default()
             }],
             ..Default::default()
@@ -154,10 +173,14 @@ impl Peer {
             )
             .await
             .map_err(|_| DIRECT)?;
-        let peer = Self { pc, channel };
+        let peer = Self {
+            pc,
+            channel,
+            trickle,
+        };
         let pc = &peer.pc;
         let desc = if let Some(remote) = offer {
-            pc.set_remote_description(remote.description(true)?)
+            pc.set_remote_description(remote.description(true, trickle)?)
                 .await
                 .map_err(|_| INVALID)?;
             pc.create_answer(None).await
@@ -167,9 +190,89 @@ impl Peer {
         .map_err(|_| DIRECT)?;
         let mut done = pc.gathering_complete_promise().await;
         pc.set_local_description(desc).await.map_err(|_| DIRECT)?;
-        let _ = timeout(SEC * 7, done.recv()).await;
-        let local = Ice::collect(&pc.local_description().await.ok_or(DIRECT)?.sdp)?;
+        // Coalesce fast LAN candidates before the first ICE checklist tick.
+        // A slow STUN transaction must not block the other side's gatherer.
+        let grace = if trickle {
+            Duration::from_millis(35)
+        } else {
+            SEC * 7
+        };
+        let _ = timeout(grace, done.recv()).await;
+        let local = Ice::collect(&pc.local_description().await.ok_or(DIRECT)?.sdp, trickle)?;
         Ok((peer, local))
+    }
+    pub async fn add(&self, paths: Vec<Path>, done: bool) -> Result<()> {
+        use webrtc::ice_transport::ice_candidate::RTCIceCandidateInit;
+        for p in paths {
+            if !p.valid() {
+                return Err(INVALID);
+            }
+            let kind = if p.reflexive { "srflx" } else { "host" };
+            let candidate = format!(
+                "candidate:{} 1 udp {} {} {} typ {}",
+                p.port, p.priority, p.ip, p.port, kind
+            );
+            self.pc
+                .add_ice_candidate(RTCIceCandidateInit {
+                    candidate,
+                    ..Default::default()
+                })
+                .await
+                .map_err(|_| INVALID)?;
+        }
+        if done {
+            self.pc
+                .add_ice_candidate(Default::default())
+                .await
+                .map_err(|_| INVALID)?;
+        }
+        Ok(())
+    }
+    pub async fn gather(
+        &self,
+        mut sent: Vec<Path>,
+        id: Id,
+        tx: &mpsc::Sender<Request>,
+    ) -> Result<()> {
+        use webrtc::ice_transport::ice_gathering_state::RTCIceGatheringState;
+        let start = tokio::time::Instant::now();
+        let mut batches = 0;
+        loop {
+            sleep(Duration::from_millis(if sent.is_empty() {
+                40
+            } else {
+                150
+            }))
+            .await;
+            let complete = self.pc.ice_gathering_state() == RTCIceGatheringState::Complete;
+            let local = Ice::collect(&self.pc.local_description().await.ok_or(DIRECT)?.sdp, true)?;
+            let mut paths = Vec::new();
+            for p in local.paths {
+                if sent.len() < 32 && !sent.iter().any(|q| q.ip == p.ip && q.port == p.port) {
+                    sent.push(p.clone());
+                    paths.push(p);
+                }
+            }
+            let done = complete || sent.len() == 32 || batches == 7 || start.elapsed() >= SEC * 8;
+            if !paths.is_empty() || done {
+                tx.send(Request::Extra {
+                    id,
+                    extra: Extra::Candidates { paths, done },
+                })
+                .await
+                .map_err(|_| SIGNAL)?;
+                batches += 1;
+            }
+            if done {
+                return Ok(());
+            }
+        }
+    }
+    pub async fn answer(&self, remote: &Ice) -> Result<()> {
+        self.pc
+            .set_remote_description(remote.description(false, self.trickle)?)
+            .await
+            .map_err(|_| INVALID)
     }
     pub async fn connect(
         &self,
@@ -178,10 +281,7 @@ impl Peer {
         has_stun: bool,
     ) -> Result<(Arc<DataChannel>, &'static str)> {
         if let Some(remote) = answer {
-            self.pc
-                .set_remote_description(remote.description(false)?)
-                .await
-                .map_err(|_| INVALID)?;
+            self.answer(remote).await?;
         }
         let failed = if has_stun {
             DIRECT
