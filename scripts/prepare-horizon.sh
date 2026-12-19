@@ -91,12 +91,15 @@ PY
 # Apply the NCLR engine delta for this pinned upstream. The port crates,
 # winit and their assets were overlaid above; the delta excludes those
 # paths and the generated workspace manifest. The mod-api patches then widen
-# the wasm runtime and dynamic-texture limits for large model mods (YSM).
+# the wasm runtime, dynamic-texture, pipeline-texture and model limits for
+# large model mods (YSM) and add the native file-picker host calls.
 ENGINE_PATCH="$ROOT/patches/nclr-engine-2da1c007.patch"
 PROTOCOL_PATCH="$ROOT/patches/java-multiversion.patch"
 MOD_API_PATCHES=(
     "$ROOT/patches/mod-api-dynamic-texture-capacity.patch"
     "$ROOT/patches/mod-api-wasm-budget-and-storage.patch"
+    "$ROOT/patches/mod-api-pipeline-textures-and-limits.patch"
+    "$ROOT/patches/mod-api-file-import.patch"
 )
 apply_mod_api_patches() {
     for patch in "${MOD_API_PATCHES[@]}"; do

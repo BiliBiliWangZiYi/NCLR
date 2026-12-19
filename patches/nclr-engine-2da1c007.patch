@@ -2530,7 +2530,7 @@ new file mode 100644
 index 0000000000000000000000000000000000000000..46b7be6fa41689bc53d13dd559da1151180d8989
 --- /dev/null
 +++ b/abi/nclr-wire-contract.json
-@@ -0,0 +1,17303 @@
+@@ -0,0 +1,17318 @@
 +{
 +  "schema": 1,
 +  "mod_abi": 1,
@@ -2591,7 +2591,7 @@ index 0000000000000000000000000000000000000000..46b7be6fa41689bc53d13dd559da1151
 +    "crates/horizon-mod-api-gen/src/surface/wire_forms.rs": "c657e56ec23889c4d1ecdcfd4aa2dbcf7a3319d140cca2b4482787056c062ae6",
 +    "crates/horizon-mod-api-gen/src/wire/append.rs": "699b60fbf2231b7a182f0ee27b6a17ac7a1854d07403e321ef5aad1c0423d2d0",
 +    "crates/horizon-mod-api-gen/src/wire/borrowed.rs": "886d570ad909aad2e890d4d52c82147e63919aeda2a0e142ac7b29bc0578fcca",
-+    "crates/horizon-mod-api-gen/src/wire/calls.rs": "cf1abb099b456502a75d352a62d68d9367d44dbcccd6ee93216857c0a92df0a9",
++    "crates/horizon-mod-api-gen/src/wire/calls.rs": "be425f87ac27482680173bb8920ca02a6c0ea4e4b7345526d90f7e1fe7c626d4",
 +    "crates/horizon-mod-api-gen/src/wire/host.rs": "ac7c43cd1d43218bf610396c069a7850c2833fca1cf230bb98991192356151fb",
 +    "abi/nclr-call-adapters.json": "30c293fb450132417cd35946ce98937b3b9ee9a18603da3611458741df71096e",
 +    "crates/horizon-mod-wasm/src/calls.rs": "9cd315c892569e0cd09680169c0b218a558dd53ea77a7fa0795e4b3f641d090a",
@@ -2686,7 +2686,7 @@ index 0000000000000000000000000000000000000000..46b7be6fa41689bc53d13dd559da1151
 +    "crates/horizon-mod-vocab/src/client/loading_overlay.rs": "03ed0e5cf4d3a80c7ec4b9ae486299a79c9405f3cab799db2ad51e8ed8ee1dcc",
 +    "crates/horizon-mod-vocab/src/client/media.rs": "711a6a1b34cf2535dcd9c606dced624363186629487bee2f2c3b5fc421f01db2",
 +    "crates/horizon-mod-vocab/src/client/mesher.rs": "d51e3d3019636e96090434435d656476863f6eb01dd60536d0b174e26eaf60ed",
-+    "crates/horizon-mod-vocab/src/client/mod.rs": "1777cd56a0128b471a7246c125352434d8a347f9874fa7321f861e2023b041e0",
++    "crates/horizon-mod-vocab/src/client/mod.rs": "c68755bafed2330ecd385fd3f00c8a7d9eb9bc8d18f740fb2747aee81b0aaeef",
 +    "crates/horizon-mod-vocab/src/client/mod_post_effect.rs": "ebba47dc53b0d8e2864e426c600ba81198f3f09dd800c4b707b747f1e661d6c2",
 +    "crates/horizon-mod-vocab/src/client/model_instance.rs": "855d356e2011bc84969dc33dc39bdcb8ebf664755d6ed933b8bf9c18d3170a18",
 +    "crates/horizon-mod-vocab/src/client/model_layers.rs": "0212d6d8be2a5eaec932015abd752c5eb8eb7c67c0b5d52789fdad0993ac0e1b",
@@ -2704,7 +2704,7 @@ index 0000000000000000000000000000000000000000..46b7be6fa41689bc53d13dd559da1151
 +    "crates/horizon-mod-vocab/src/client/recipe_view.rs": "2bba29c0daf431654bea09bc43bf0858a114bcbce188fa9dc456e7249582565a",
 +    "crates/horizon-mod-vocab/src/client/recording.rs": "f723dbb8b5c59c950989e2b2aec2103e1abb8a25e67564a69b685c15d6565be1",
 +    "crates/horizon-mod-vocab/src/client/recordings.rs": "e04091c1ce9a4c81be2202d4737e1882bc45c9d3bef6121da1d595fa466155a7",
-+    "crates/horizon-mod-vocab/src/client/render_pipeline.rs": "022d36d5013510302f7ae674665a5b1c723282f486d63ed017737994286048c8",
++    "crates/horizon-mod-vocab/src/client/render_pipeline.rs": "16bb4a553cb3f3314ca51bff2bc6109d6946911b532a9e47a15e0ef75fe19433",
 +    "crates/horizon-mod-vocab/src/client/replay.rs": "89b480d28852c2fe0b7d03dbb85e41dc9045fea3e7c0adb08f2f48c509da2e39",
 +    "crates/horizon-mod-vocab/src/client/scene.rs": "6990c0241a8f1245d0827424e3b4b2fb1deb9334160ec874790aa45d04d3c87f",
 +    "crates/horizon-mod-vocab/src/client/screen.rs": "4548052d29f891971450432181a8f0a86eeb3ca5da272506f30a1a932edef0e1",
@@ -3026,7 +3026,7 @@ index 0000000000000000000000000000000000000000..46b7be6fa41689bc53d13dd559da1151
 +    "crates/horizon-mod-vocab/src/exports/registry_keys.rs": "fcd6a1727817210048759c300131823beef396757a2da4b28aca258873dc95a8",
 +    "crates/horizon-mod-vocab/src/exports/reload.rs": "d2b6b0f4c8bbecbcf2ffe8e5976dbb5a7dc5f80cae1e1bc21d78949f58439d3c",
 +    "crates/horizon-mod-vocab/src/exports/reload_order.rs": "6b800d7cb9b7daceff26c6f5fc4f18ec91cbe395c459e6701a55a825d12c93a2",
-+    "crates/horizon-mod-vocab/src/exports/render_pipeline.rs": "60c5b8f98f6260ce1f9e94a56408729dd0ad62da036e2cfad85a7276285d0286",
++    "crates/horizon-mod-vocab/src/exports/render_pipeline.rs": "1f3c55d20b126356bc7cbf1ce4b2ffb1c2e2162899f83a97a246a5f8c5253456",
 +    "crates/horizon-mod-vocab/src/exports/replay.rs": "d9052c907a1df43071247d461d828e6a409072733ab0604be491e3f1802dde99",
 +    "crates/horizon-mod-vocab/src/exports/resource.rs": "13a02a75dedbe603bcbac1b853efec480b981f4bfb61167c4939dd64740d735d",
 +    "crates/horizon-mod-vocab/src/exports/runtime_environment.rs": "3a6ce59b67525a44f1b3f6bfe4895e54faf58608eda4312587b86153030f0e1d",
@@ -3989,11 +3989,11 @@ index 0000000000000000000000000000000000000000..46b7be6fa41689bc53d13dd559da1151
 +    "crates/horizon-mod-vocab/src/host/client_render.rs": "4e7a1f273394ef142589b3286ef94700095528c4d8c56e291d9088975da67c21",
 +    "crates/horizon-mod-vocab/src/host/client_text.rs": "aeca454244499160e58aa8ae02a2f23178ac490c71063b9446e36c2d94739ad2",
 +    "crates/horizon-mod-vocab/src/host/client_view.rs": "cc5e618eb66508be7b68f98dd0bc10ff3aa34e233fb5e83adecb55143034bee4",
-+    "crates/horizon-mod-vocab/src/host/config.rs": "9051205800cfbda1107abb04832627cc81a38aeaeaccca143b8f582848da5fc4",
++    "crates/horizon-mod-vocab/src/host/config.rs": "a403bb25bb2b2d58df0d963d71ec579d6921b0f8ffc23b7571509d25d3540c0e",
 +    "crates/horizon-mod-vocab/src/host/data_maps.rs": "c201c051b1e7fac305248a461b6600b0d061e24d9714fdf40aa7e9450e502afa",
 +    "crates/horizon-mod-vocab/src/host/diagnostics.rs": "87ffa5d9bc175e62bb9f7852c046f13e07342a62613ea8a8a5b228c15a28987f",
 +    "crates/horizon-mod-vocab/src/host/displays.rs": "bee84c3189a807ee5a630517d6a5254cd5d1b2a373640ad1a92bfd360c1f12c7",
-+    "crates/horizon-mod-vocab/src/host/draw.rs": "e21b128854f266dd9c7ef611f8538aa86a02852c356f8e9a6baa2437a681319e",
++    "crates/horizon-mod-vocab/src/host/draw.rs": "8b614a079db0d654a2caddb6a7ff4abb2931be5ddaced51b26fe4f2c0c98cb38",
 +    "crates/horizon-mod-vocab/src/host/effects.rs": "64cac756e98523744a943ee5e6230b3cd971aedc5fa2ff419533b5224412baf0",
 +    "crates/horizon-mod-vocab/src/host/entities.rs": "7c46ede4c7299f2490b0a5112b01f9e6f1124e99c681df052a08d7e814892fb5",
 +    "crates/horizon-mod-vocab/src/host/export.rs": "df03283f7507bdbf609f0d5e3f6cfa5c2e68e837a092761bdc9b8ffea68b355b",
@@ -4285,7 +4285,7 @@ index 0000000000000000000000000000000000000000..46b7be6fa41689bc53d13dd559da1151
 +    "crates/horizon-mod-vocab/src/exports/mob_projectile.rs": "9687dbe1880471ee09b0a6158893b7e4b0a22a46684b4f38009d74b3fe5d40cf",
 +    "crates/horizon-mod-vocab/src/hooks/mob_projectile_launch.rs": "db1c787cd36d8de52728c28e4b4f31cff5dc033e4aadcdfe4081fa0a9694ea15"
 +  },
-+  "generated_host_sha256": "bb00da7f878730f97782a507a77a68a81577b76c9e876623184f857e1c2fe815",
++  "generated_host_sha256": "9af5a3b64e804b3f6ce519cb0c0d1c6b2ca9a3e28e6b9eb17fbded0aff1f9a4c",
 +  "imports": [
 +    {
 +      "id": 0,
@@ -14676,6 +14676,21 @@ index 0000000000000000000000000000000000000000..46b7be6fa41689bc53d13dd559da1151
 +      "id": 2077,
 +      "owner": "Registrar",
 +      "method": "attach_wasm_goal"
++    },
++    {
++      "id": 2078,
++      "owner": "WorldDrawContext",
++      "method": "pipeline_quad_instances"
++    },
++    {
++      "id": 2079,
++      "owner": "ClientHost",
++      "method": "pick_data_files"
++    },
++    {
++      "id": 2080,
++      "owner": "ClientHost",
++      "method": "data_file_import"
 +    }
 +  ],
 +  "exports": [
