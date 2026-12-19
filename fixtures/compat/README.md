@@ -16,6 +16,40 @@ nclr-wasm-verify ios/wasm-std fixtures/compat/<name>.hmod
 
 The current 2da1c007-built smoke is `fixtures/wasm-smoke/wasm_smoke.hmod` and passes.
 
+## Legacy numeric-ID SDK fixtures (registration-gated, 2026-12-19)
+
+The numeric-ID SDKs share layouts but not import tables. A layout therefore never
+selects a profile: `crates/horizon-mod-wasm/src/legacy_packages.json` maps the exact
+`mod.wasm` SHA-512 to a verified profile, and the loader refuses any other numeric-ID
+package before guest code runs. Two verified profiles exist:
+
+- **Frozen69ab** (layout `7170628247135325645`): Keystrokes 3.0.1, AppleSkin 0.3.1,
+  JEI 0.8.2, Chain 0.3.2.
+- **NclrMedia** (layout `1390890841654478048`, generated table from the old
+  `nclr-media-engine-1214` SDK): Twilight Forest 4.10.3972+horizon.1 / +horizon.2,
+  Netease Flow 0.1.8. Its pre-87 `add_dimension` payload (49-field
+  `DimensionSettings`) is projected to `DimensionSettingsV1` by
+  `legacy_abi1::adapt_host_call`; an earlier generic `legacy_nclr.json` table is
+  retired because it did not match any verified package.
+
+The four new `.hmod` fixtures below are **trimmed to the original
+`horizon-mod.toml` + `mod.wasm` + `Cargo.toml`/`src/` entries** so the real guest remains byte-identical while
+their assets are omitted (the verifier does not render them). Original-package
+SHA-256 and trimmed-fixture SHA-256:
+
+| Fixture | Original hmod sha256 | Trimmed fixture sha256 | Profile |
+|---|---|---|---|
+| `legacy-numeric-appleskin-0.3.1.hmod` | `ac11fef0…18bd7b9` | `e81014dc0c09158e485f04e06824ec4227ccb0a5fb579aecccc2ffe4a2aac8c3` | Frozen69ab |
+| `legacy-numeric-twilightforest-4.10.3972-horizon.1.hmod` | `cf90ede1…5f41e4c` | `4717e0483eeb3ebfe140a62a76529bf072247a1a006f72c4ba9d8ad174568516` | NclrMedia |
+| `legacy-numeric-twilightforest-4.10.3972-horizon.2.hmod` | `a9bd5d42…540a900` | `26f15a5cdd8db371ba457fbcce8667fdfe7b852da72fa3924c9daa07799e03bd` | NclrMedia |
+| `legacy-numeric-netease-flow-0.1.8.hmod` | `dfa73360…35c683` | `8110d1dfb3af1b4caeadc8c48321e455753ca7f22bfa7cd5972005813e334808` | NclrMedia |
+
+`keystrokes-3.0.1.hmod` (already in `fixtures/legacy-wire/`) is the fifth
+registration fixture; it is the original full package rather than a trimmed copy.
+All five must pass the registration-gated verifier; before 2026-12-19 only
+load/initialization was checked, which let Twilight's wrong `item_key` mapping reach
+`Hooks::register` and crash.
+
 ## Running the fixtures
 
 The regression runner reads `expectations.json` and invokes the current engine's
@@ -26,9 +60,12 @@ python3 scripts/check-mod-compat.py \
   --verifier /path/to/nclr-wasm-verify --std ios/wasm-std --verbose
 ```
 
-`nclr-wasm-verify` returns success when a fixture passes linking, API and
-initialization; that is a load test only. The three fixtures above are expected to
-pass this load check.
+`nclr-wasm-verify` now returns success only when a fixture passes linking, API,
+initialization **and registration** (`Hooks::register` through `install_parts`, with
+a permissive dimension-shape validator because the verifier has no game world). A
+wrong numeric profile, a registration trap or a refused registration fails the
+fixture. The three original fixtures above are expected to pass this tighter check.
+Runtime hook payload projections remain separately tested below.
 
 ## Legacy hook payload projections (runtime-tested: synthetic guests + real old SDK listeners)
 

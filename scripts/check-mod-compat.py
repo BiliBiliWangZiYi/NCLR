@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the current nclr-wasm-verify over the old-mod compatibility fixtures.
+"""Run the current registration-gated nclr-wasm-verify over compatibility fixtures.
 
 Usage:
   python3 scripts/check-mod-compat.py --verifier /path/to/nclr-wasm-verify.exe \
@@ -7,6 +7,9 @@ Usage:
 
 The verifier is the release-verifier binary built from horizon-mod-wasm (built with
 `--profile fast -p horizon-mod-wasm --features release-verifier --bin nclr-wasm-verify`).
+It now runs linking, API, initialization, Hooks::register + install_parts. A wrong
+numeric profile or a registration trap fails the fixture; initialization alone is
+no longer accepted as proof.
 It is not committed; point at your build with --verifier or NCLR_WASM_VERIFY.
 Fixtures and their expected load result live in fixtures/compat/expectations.json.
 """

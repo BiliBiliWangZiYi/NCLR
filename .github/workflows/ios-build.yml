@@ -70,7 +70,7 @@ jobs:
           set -euxo pipefail
           cargo +1.100.0 build --manifest-path "$HORIZON_DIR/Cargo.toml"             --target-dir "$HORIZON_DIR/target" --profile fast -p cargo-horizon-mod
           HORIZON_DIR="$HORIZON_DIR" TOOL="$HORIZON_DIR/target/fast/cargo-horizon-mod"             bash scripts/build-wasm-smoke.sh
-      - name: P1 - old-mod load regression fixtures
+      - name: P1 - old-mod load and registration regression fixtures
         env:
           HORIZON_DIR: ${{ runner.temp }}/horizon
         run: |

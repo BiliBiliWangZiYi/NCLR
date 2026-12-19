@@ -105,3 +105,4 @@ Last reviewed 2026-12-18
 - Microsoft 登录同时保存 Minecraft 访问令牌、Microsoft 续期令牌和短期 Microsoft 访问令牌。启动、切换账号、应用皮肤及回到启动器前台时自动续期，续期凭据轮换先写入 Keychain；同一账号的并发续期合并。授权被拒绝时提示重新登录，断网、5xx 和异常响应保留凭据供下次重试。旧版本已过期且没有续期凭据的账号仍需重新登录。
 - 续期覆盖启动器侧会话。引擎在 `NCLRGameLaunchCoordinator` 启动时读取一次性 session 文件，运行期间没有会话替换接口；游戏内联机令牌失效仍需退出后重新启动。
 - 创建离线账号时可导入 64×64 或 64×32 PNG。登录表单和设置浮窗的内容使用 SwiftUI。创建时可以选择手臂模型和设置披风。未选择皮肤时自动显示史蒂夫，头像与角色使用像素采样。账号详情可换皮肤、调整手臂模型、设置披风和恢复默认。游戏大厅预览与引擎启动使用同一皮肤。默认皮肤为用户提供的原始 PNG，打包时保留原始字节。
+- 旧 wasm 模组兼容修正（2026-12-19）：numerical-ID profile 不再按 layout 猜，改为 `legacy_packages.json` 精确 `mod.wasm` SHA-512 白名单；`Frozen69ab` 覆盖 Keystrokes/AppleSkin0.3.1/JEI/Chain，新增 `NclrMedia`（来自 `nclr-media-engine-1214` 真实旧 SDK 表，含 49→50 字段 DimensionSettings 投影）覆盖 Twilight horizon.1/2 与 Netease Flow0.1.8；未列出的旧 numeric 包 fail-closed。`nclr-wasm-verify` 新增真实 `Hooks::register`/`install_parts` 注册级门禁与日志，`check-mod-compat.py` 8 个 fixture 均要求 registration pass。
