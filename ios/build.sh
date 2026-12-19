@@ -103,6 +103,7 @@ if nclr_uses_swift_sidebar "$MAIN_SOURCE"; then
         grep -Fq '_horizon_ios_set_java_native_server' "$OUT/launcher-symbols.txt"
         LC_ALL=C strings -a "$APP/$APP_NAME" | grep -F 'nclr.java-native-server' > /dev/null
         LC_ALL=C strings -a "$APP/$APP_NAME" | grep -F 'fabric:registry/sync/complete' > /dev/null
+        LC_ALL=C strings -a "$APP/$APP_NAME" | grep -F 'polymer:sync/creative_tab/contents/add' > /dev/null
         LC_ALL=C strings -a "$APP/$APP_NAME" | grep -F 'duckmod:duck_spawn_egg' > /dev/null
         LC_ALL=C strings -a "$APP/$APP_NAME" | grep -F 'data/duckmod/horizon_entity_model/duck.json' > /dev/null
         LC_ALL=C strings -a "$APP/$APP_NAME" | grep -F 'duckmod:entity/duck/duck_cold_baby' > /dev/null

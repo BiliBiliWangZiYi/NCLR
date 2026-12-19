@@ -60,6 +60,7 @@ if grep -Fq 'horizon_ios_convert_fabric_item' "$SOURCE"; then
     grep -Fq '_horizon_ios_set_java_native_server' "$UPLOAD/symbols.txt"
     LC_ALL=C strings -a "$EXECUTABLE" | grep -F 'nclr.java-native-server' > /dev/null
     LC_ALL=C strings -a "$EXECUTABLE" | grep -F 'fabric:registry/sync/complete' > /dev/null
+    LC_ALL=C strings -a "$EXECUTABLE" | grep -F 'polymer:sync/creative_tab/contents/add' > /dev/null
     LC_ALL=C strings -a "$EXECUTABLE" | grep -F 'duckmod:duck_spawn_egg' > /dev/null
     LC_ALL=C strings -a "$EXECUTABLE" | grep -F 'data/duckmod/horizon_entity_model/duck.json' > /dev/null
     LC_ALL=C strings -a "$EXECUTABLE" | grep -F 'duckmod:entity/duck/duck_cold_baby' > /dev/null

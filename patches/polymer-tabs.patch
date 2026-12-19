@@ -1,0 +1,264 @@
+diff --git a/crates/horizon-client/src/client_lib.rs b/crates/horizon-client/src/client_lib.rs
+index 812b304..0591b7d 100644
+--- a/crates/horizon-client/src/client_lib.rs
++++ b/crates/horizon-client/src/client_lib.rs
+@@ -139,6 +139,7 @@ pub mod menu_extra_net;
+ pub mod merchant;
+ pub mod mobs;
+ pub mod fabric_items;
++pub mod polymer;
+ pub mod mod_content;
+ pub mod mod_registry;
+ pub mod modgen;
+diff --git a/crates/horizon-client/src/creative.rs b/crates/horizon-client/src/creative.rs
+index ee27972..dabde59 100644
+--- a/crates/horizon-client/src/creative.rs
++++ b/crates/horizon-client/src/creative.rs
+@@ -122,6 +122,7 @@ pub struct Creative {
+     /// The tabs shown (`CreativeModeTabs.tabs()`), with the stacks the current
+     /// permissions put in them.
+     pub tabs: Vec<Tab>,
++    pub polymer: crate::polymer::Tabs,
+     pub selected: usize,
+     /// The page of tabs shown.
+     pub page: u32,
+@@ -508,6 +509,7 @@ impl Creative {
+     fn new(exported: Vec<Exported>, exported_search: Vec<(ItemStack, SearchEntry, bool)>) -> Self {
+         let mut creative = Self {
+             tabs: Vec::new(),
++            polymer: Default::default(),
+             selected: 0,
+             page: 0,
+             scroll: 0.0,
+@@ -641,6 +643,7 @@ impl Creative {
+                 });
+             }
+         }
++        self.polymer.append_tabs(&mut self.tabs);
+         let stacks = added.iter().flat_map(|(_, stacks)| stacks).filter(usable);
+         append_unique_stacks(&mut self.search_items, stacks, |stack| {
+             // No exported tooltip lines or tags: searched by its name.
+@@ -651,6 +654,11 @@ impl Creative {
+                 ..Default::default()
+             });
+         });
++        append_unique_stacks(&mut self.search_items, self.polymer.search_items(), |stack| {
++            let id = crate::polymer::search_id(stack);
++            let (namespace, path) = split_id(&java_lower(&id));
++            self.search_index.push(SearchEntry { namespace, path, ..Default::default() });
++        });
+         self.forget_items();
+     }
+     /// The packs' Polytone creative tab modifiers (wiki "Creative Tab Modifiers"): the tabs are
+@@ -721,6 +729,15 @@ impl Creative {
+                 .collect(),
+         )
+     }
++    /// Discard both staged and visible server data on disconnect or reconfiguration.
++    pub fn clear_polymer_tabs(&mut self) {
++        if std::mem::take(&mut self.polymer).has_tabs() {
++            self.invalidate_build();
++            self.rebuild();
++            self.select(0);
++            self.page = 0;
++        }
++    }
+     /// Invalidate collected contents after client resources are published, even
+     /// when permissions have not changed. The next refresh recollects mod stacks.
+     pub fn invalidate_build(&mut self) {
+@@ -748,6 +765,7 @@ impl Creative {
+         self.built = true;
+         self.added = added;
+         self.rebuild();
++        self.page = self.page.min(self.pages() - 1);
+         match self.tabs.iter().position(|t| t.id == selected) {
+             Some(tab) => {
+                 self.selected = tab;
+diff --git a/crates/horizon-client/src/game/interface/creative_screen.rs b/crates/horizon-client/src/game/interface/creative_screen.rs
+index aa6974a..be4ba6b 100644
+--- a/crates/horizon-client/src/game/interface/creative_screen.rs
++++ b/crates/horizon-client/src/game/interface/creative_screen.rs
+@@ -190,7 +190,7 @@ impl Game<'_> {
+             };
+             self.draw_item(
+                 batch,
+-                &stack,
++                self.creative_screen.polymer.icon(&t.id).unwrap_or(&stack),
+                 ox + tx + 5.0,
+                 oy + ty + if t.top { 9.0 } else { 7.0 },
+             );
+diff --git a/crates/horizon-client/src/game/network/remote/apply_packet.rs b/crates/horizon-client/src/game/network/remote/apply_packet.rs
+index 3f1b265..ce446b3 100644
+--- a/crates/horizon-client/src/game/network/remote/apply_packet.rs
++++ b/crates/horizon-client/src/game/network/remote/apply_packet.rs
+@@ -13,6 +13,17 @@ impl Game<'_> {
+             // ClientCommonPacketListenerImpl.handlePing runs on the game
+             // thread, after all preceding packets (especially teleports).
+             C::Ping(p) => self.send(S::Pong(p)),
++            C::CustomPayload(p) if p.channel.starts_with("polymer:sync/") => {
++                if let Some(remote) = &self.remote
++                    && remote.registries.polymer_tabs
++                    && self.creative_screen.polymer.receive(&p, &remote.builtin, &remote.registries)
++                {
++                    self.creative_screen.invalidate_build();
++                    if self.screen == Screen::Creative {
++                        self.refresh_creative_tabs();
++                    }
++                }
++            }
+             // The server's next generation of mod registries: all of it or the connection.
+             C::CustomPayload(p) if p.channel == horizon_client::datapack_net::CHANNEL => {
+                 horizon_client::datapack_net::accept_chunk(&p.data)?;
+diff --git a/crates/horizon-client/src/game/network/remote/wire.rs b/crates/horizon-client/src/game/network/remote/wire.rs
+index 7b59a47..ea99069 100644
+--- a/crates/horizon-client/src/game/network/remote/wire.rs
++++ b/crates/horizon-client/src/game/network/remote/wire.rs
+@@ -7,6 +7,7 @@ impl Game<'_> {
+     /// (a proxy's reconfiguration too), but the chat: joining clears it and a
+     /// reconfiguration keeps it (`ChatComponent.storeState`).
+     pub(super) fn hud_disconnected_body(&mut self) {
++        self.creative_screen.clear_polymer_tabs();
+         self.tab_list.reset();
+         self.boss_overlay.reset();
+         self.adv.toasts.clear();
+diff --git a/crates/horizon-client/src/mod_content.rs b/crates/horizon-client/src/mod_content.rs
+index c7f80ca..7db3a0e 100644
+--- a/crates/horizon-client/src/mod_content.rs
++++ b/crates/horizon-client/src/mod_content.rs
+@@ -3631,8 +3631,23 @@ struct ModLayer<'a> {
+ }
+ 
+ impl<'a> ModLayer<'a> {
+-    fn new(id: String, source: crate::packs::Source, jar: Option<&'a JarRef>) -> Result<Self> {
++    fn new(
++        id: String,
++        source: crate::packs::Source,
++        jar: Option<&'a JarRef>,
++        jar_assets: Option<&[String]>,
++    ) -> Result<Self> {
+         let mut source = source.open()?;
++        // Opening the raw archive again would reintroduce server tags such
++        // as #c:ores into block-tags.json before the server is even contacted.
++        if let Some(files) = jar_assets {
++            use horizon_assets::resource_source::{Resource, ResourceSource};
++            source = ResourceSource::indexed(
++                files.iter()
++                    .map(|name| (name.clone(), Resource::file(source.clone(), name.clone())))
++                    .collect(),
++            );
++        }
+         if let Some(jar) = jar.filter(|jar| jar.take().is_some()) {
+             source = taken(&id, source, jar);
+         }
+@@ -3693,6 +3708,7 @@ fn load_layers<'a>(jar_store: &Path, mods: &'a [ContentMod]) -> Result<Vec<ModLa
+                 format!("{}/{}", m.id, jar.id()),
+                 crate::packs::Source::Zip(jar.cache_path(jar_store)),
+                 Some(jar),
++                None,
+             )?);
+         }
+         if !m.content.files.is_empty() {
+@@ -3710,6 +3726,7 @@ fn load_layers<'a>(jar_store: &Path, mods: &'a [ContentMod]) -> Result<Vec<ModLa
+                     )
+                 },
+                 None,
++                m.content.jar_assets_only.then_some(&m.content.files),
+             )?);
+         }
+         loaded.push(ModLayers { source: m, layers });
+@@ -3986,6 +4003,9 @@ fn stamp(
+     }
+     for m in mods {
+         parts.push(m.id.clone());
++        if m.content.jar_assets_only {
++            parts.push("jar client assets only".to_owned());
++        }
+         parts.push(format!("jars {}", serde_json::to_string(&m.jars)?));
+         for jar in &m.jars {
+             parts.push(meta(&jar.cache_path(jar_store)).unwrap_or_else(|_| "not cached".into()));
+diff --git a/crates/horizon-client/src/net.rs b/crates/horizon-client/src/net.rs
+index 37e39b5..66b54c4 100644
+--- a/crates/horizon-client/src/net.rs
++++ b/crates/horizon-client/src/net.rs
+@@ -2295,6 +2295,7 @@ fn configure(
+     let mut registries = Dynamic::default();
+     let mut content_verified = false;
+     let mut fabric = crate::fabric_items::Handshake::default();
++    let mut polymer = crate::polymer::Handshake::default();
+     let current_wire = horizon_mod_package::mod_list::java_native_server()
+         && writer.lock().unwrap().as_ref()
+         .is_some_and(|w| w.wire_protocol() == PROTOCOL_VERSION);
+@@ -2395,6 +2396,11 @@ fn configure(
+                 }
+             }
+             cfg::Clientbound::CustomPayload(p) => {
++                if current_wire && let Some(response) = polymer.receive(&p) {
++                    reply(cfg::Serverbound::CustomPayload(response))?;
++                    registries.polymer_tabs = true;
++                    continue;
++                }
+                 if current_wire && let Some(response) = fabric
+                     .receive(&p.channel, &p.data, resources)
+                     .map_err(|e| Reason::plain(e.to_string()))?
+diff --git a/crates/horizon-mod-package/src/content.rs b/crates/horizon-mod-package/src/content.rs
+index 7c37abb..051e1f4 100644
+--- a/crates/horizon-mod-package/src/content.rs
++++ b/crates/horizon-mod-package/src/content.rs
+@@ -1474,6 +1474,8 @@ enum Source {
+ #[derive(Debug)]
+ pub struct Content {
+     source: Source,
++    /// Generic JAR imports carry remote server data for archival purposes only.
++    pub jar_assets_only: bool,
+     /// Every content file (`assets/...`, `data/...`), sorted.
+     pub files: Vec<String>,
+     pub blocks: Vec<Block>,
+@@ -1614,8 +1616,19 @@ impl Content {
+         }
+         files.sort();
+         files.dedup();
++        // Both already installed and new generic imports have this marker.
++        // Audited profiles use "(Fabric 26.3)" and supply local declarations.
++        let jar_assets_only = crate::mod_list::jar_profile(manifest)
++            && manifest.name.ends_with(" (Fabric JAR)");
++        if jar_assets_only {
++            for name in &files {
++                check_namespace(name, manifest)?;
++            }
++            files.retain(|name| name.starts_with("assets/"));
++        }
+         let mut content = Content {
+             source,
++            jar_assets_only,
+             files,
+             blocks: Vec::new(),
+             block_files: BTreeMap::new(),
+@@ -1639,6 +1652,7 @@ impl Content {
+     pub fn declared(namespace: &str) -> Content {
+         Content {
+             source: Source::Code,
++            jar_assets_only: false,
+             files: Vec::new(),
+             blocks: Vec::new(),
+             block_files: BTreeMap::new(),
+diff --git a/crates/horizon-protocol/src/registry.rs b/crates/horizon-protocol/src/registry.rs
+index 3eac97f..090f91a 100644
+--- a/crates/horizon-protocol/src/registry.rs
++++ b/crates/horizon-protocol/src/registry.rs
+@@ -167,6 +167,8 @@ pub struct Dynamic {
+     pub tags: HashMap<String, HashMap<String, Vec<i32>>>,
+     /// The peer confirmed the native component registry identity.
+     pub custom_components: bool,
++    /// Negotiated for this configuration only, on the native 26.3 wire.
++    pub polymer_tabs: bool,
+     /// The `horizon:menu_extra` payload layout the peer serves: the revision its
+     /// configuration query carried, 0 when it never asked (the legacy layout).
+     pub menu_extra_revision: u8,
+@@ -221,6 +223,7 @@ impl Dynamic {
+             registries,
+             tags,
+             custom_components: _,
++            polymer_tabs: _,
+             menu_extra_revision: _,
+             entry_count: _,
+             entry_bytes: _,
