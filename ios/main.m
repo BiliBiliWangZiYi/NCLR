@@ -16,6 +16,7 @@ extern const char *horizon_ios_auth_poll(const char *client_id, const char *devi
 extern const char *horizon_ios_auth_minecraft(const char *microsoft_token);
 extern const char *horizon_ios_forget_downloads(const char *jar_dir, const char *store_dir);
 extern int horizon_ios_run(const char *resources, const char *game_dir);
+extern void horizon_ios_free_string(char *value);
 
 static NSString *const kNCLRService = @"dev.zrxmaxlnx.nclr";
 static NSString *const kNCLRAccount = @"minecraft-access-token";
@@ -34,8 +35,15 @@ static NSInteger NCLRResourceDownloadConcurrency(void) {
 // iOS 13+, which is a black screen with no crash report.
 static BOOL NCLREngineLaunch = NO;
 
-static NSString *NCLRString(const char *text) {
-    return text == NULL ? nil : [NSString stringWithUTF8String:text];
+// Convert an owned C string returned by libhorizon_ios.a into an NSString and
+// release the Rust allocation. These entry points allocate a fresh CString on
+// every call; the old code leaked one allocation per call (notably the auth
+// poll timer, which runs repeatedly).
+static NSString *NCLRStringConsume(const char *text) {
+    if (text == NULL) return nil;
+    NSString *value = [NSString stringWithUTF8String:text];
+    horizon_ios_free_string((char *)text);
+    return value;
 }
 
 static NSString *NCLRDocuments(void) {
@@ -403,7 +411,7 @@ static UIColor *NCLRColor(CGFloat r, CGFloat g, CGFloat b, CGFloat a) {
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         NSString *resources = NCLRResourcesDirectory();
         const char *failure = horizon_ios_check_resources(resources.UTF8String);
-        NSString *message = NCLRString(failure);
+        NSString *message = NCLRStringConsume(failure);
         dispatch_async(dispatch_get_main_queue(), ^{
             self.resourcesReady = (message == nil);
             self.resourceStatus.text = self.resourcesReady ? @"26.3 已准备" : @"26.3 未准备";
@@ -550,7 +558,7 @@ static UIColor *NCLRColor(CGFloat r, CGFloat g, CGFloat b, CGFloat a) {
     [self setBusy:YES log:@"正在向 Microsoft 申请设备码…"];
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         const char *answer = horizon_ios_auth_start(self.clientId.UTF8String);
-        NSString *text = NCLRString(answer);
+        NSString *text = NCLRStringConsume(answer);
         dispatch_async(dispatch_get_main_queue(), ^{
             [self handleAuthStart:text];
         });
@@ -602,7 +610,7 @@ static UIColor *NCLRColor(CGFloat r, CGFloat g, CGFloat b, CGFloat a) {
     }
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         const char *answer = horizon_ios_auth_poll(self.clientId.UTF8String, self.deviceCode.UTF8String);
-        NSString *text = NCLRString(answer);
+        NSString *text = NCLRStringConsume(answer);
         dispatch_async(dispatch_get_main_queue(), ^{
             [self handlePoll:text];
         });
@@ -628,7 +636,7 @@ static UIColor *NCLRColor(CGFloat r, CGFloat g, CGFloat b, CGFloat a) {
         NSString *microsoftToken = lines[1];
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
             const char *minecraft = horizon_ios_auth_minecraft(microsoftToken.UTF8String);
-            NSString *answer = NCLRString(minecraft);
+            NSString *answer = NCLRStringConsume(minecraft);
             dispatch_async(dispatch_get_main_queue(), ^{
                 [self handleMinecraftAuth:answer];
             });
@@ -682,7 +690,7 @@ static UIColor *NCLRColor(CGFloat r, CGFloat g, CGFloat b, CGFloat a) {
         NSString *concurrency = [NSString stringWithFormat:@"%ld", (long)NCLRResourceDownloadConcurrency()];
         setenv("NCLR_RESOURCE_DOWNLOAD_CONCURRENCY", concurrency.UTF8String, 1);
         const char *fetchFailure = horizon_ios_fetch("26.3", jarDir.UTF8String, assetsDir.UTF8String);
-        NSString *fetchMessage = NCLRString(fetchFailure);
+        NSString *fetchMessage = NCLRStringConsume(fetchFailure);
         if (fetchMessage != nil) {
             dispatch_async(dispatch_get_main_queue(), ^{
                 [self finishPrepareWithError:[NSString stringWithFormat:@"下载失败：%@", fetchMessage]];
@@ -697,12 +705,13 @@ static UIColor *NCLRColor(CGFloat r, CGFloat g, CGFloat b, CGFloat a) {
         const char *assembleFailure = horizon_ios_assemble(ship.UTF8String, jar.UTF8String,
                                                            index.UTF8String, store.UTF8String,
                                                            resources.UTF8String);
-        NSString *assembleMessage = NCLRString(assembleFailure);
+        NSString *assembleMessage = NCLRStringConsume(assembleFailure);
         if (assembleMessage == nil) {
-            horizon_ios_forget_downloads(jarDir.UTF8String, assetsDir.UTF8String);
+            char *forget = (char *)horizon_ios_forget_downloads(jarDir.UTF8String, assetsDir.UTF8String);
+            horizon_ios_free_string(forget);
         }
         const char *checkFailure = horizon_ios_check_resources(resources.UTF8String);
-        NSString *checkMessage = NCLRString(checkFailure);
+        NSString *checkMessage = NCLRStringConsume(checkFailure);
         dispatch_async(dispatch_get_main_queue(), ^{
             if (assembleMessage != nil) {
                 [self finishPrepareWithError:[NSString stringWithFormat:@"装配失败：%@", assembleMessage]];
@@ -801,6 +810,7 @@ int main(int argc, char *argv[]) {
                 setenv("HORIZON_NO_DISCORD", "1", 1);
                 return horizon_ios_run(resources.UTF8String, game.UTF8String);
             }
+            horizon_ios_free_string((char *)failure);
         }
         return UIApplicationMain(argc, argv, nil, NSStringFromClass([NCLRAppDelegate class]));
     }

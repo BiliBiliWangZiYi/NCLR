@@ -5,9 +5,18 @@ extern int horizon_ios_run(const char *resources, const char *game_dir);
 extern const char *horizon_ios_fetch(const char *version, const char *jar_dir,
                                      const char *store_dir);
 extern const char *horizon_ios_assemble(const char *bundle, const char *client_jar,
-                                      const char *index, const char *store,
-                                      const char *out);
+                                       const char *index, const char *store,
+                                       const char *out);
 extern const char *horizon_ios_check_resources(const char *resources);
+extern void horizon_ios_free_string(char *value);
+
+// Convert and release an owned C string returned by libhorizon_ios.a.
+static NSString *NCLRConsumeString(const char *text) {
+    if (text == NULL) return nil;
+    NSString *value = [NSString stringWithUTF8String:text];
+    horizon_ios_free_string((char *)text);
+    return value;
+}
 
 // The engine app has no UIKit shell of its own: winit's iOS backend calls
 // `UIApplicationMain` and builds the window from Rust. So there are two launch
@@ -125,7 +134,8 @@ static NSString *Describe(FirstRun *run) {
     [text appendFormat:@"asset index  %@\n", [manager fileExistsAtPath:run.assetIndex] ? @"yes" : @"no"];
     [text appendFormat:@"asset store  %@\n", [manager fileExistsAtPath:run.assetStore] ? @"yes" : @"no"];
     const char *gaps = horizon_ios_check_resources(run.resources.UTF8String);
-    [text appendFormat:@"check         %@\n", gaps ? [NSString stringWithUTF8String:gaps] : @"(complete)"];
+    NSString *gapText = NCLRConsumeString(gaps);
+    [text appendFormat:@"check         %@\n", gapText ?: @"(complete)"];
     return text;
 }
 
@@ -194,7 +204,8 @@ static NSString *Describe(FirstRun *run) {
         const char *first = horizon_ios_fetch("26.3", run.jarDir.UTF8String,
                                               run.assetsDir.UTF8String);
         if (first != NULL) {
-            [self fail:[NSString stringWithFormat:@"download failed: %s", first]];
+            NSString *firstText = NCLRConsumeString(first);
+            [self fail:[NSString stringWithFormat:@"download failed: %@", firstText]];
             return;
         }
     }
@@ -213,14 +224,16 @@ static NSString *Describe(FirstRun *run) {
                                               run.assetIndex.UTF8String, run.assetStore.UTF8String,
                                               run.resources.UTF8String);
     if (second != NULL) {
-        [self fail:[NSString stringWithFormat:@"assembly failed: %s", second]];
+        NSString *secondText = NCLRConsumeString(second);
+        [self fail:[NSString stringWithFormat:@"assembly failed: %@", secondText]];
         return;
     }
     Log(@"preparing: assembled");
 
     const char *gaps = horizon_ios_check_resources(run.resources.UTF8String);
     if (gaps != NULL) {
-        [self fail:[NSString stringWithFormat:@"still incomplete: %s", gaps]];
+        NSString *gapText = NCLRConsumeString(gaps);
+        [self fail:[NSString stringWithFormat:@"still incomplete: %@", gapText]];
         return;
     }
 
@@ -299,7 +312,10 @@ int main(int argc, char *argv[]) {
         setenv("HORIZON_NO_AUDIO", "1", 1);
         setenv("HORIZON_NO_DISCORD", "1", 1);
 
-        if (![run prepared] || horizon_ios_check_resources(gResources.UTF8String) != NULL) {
+        const char *launchGaps = horizon_ios_check_resources(gResources.UTF8String);
+        BOOL resourcesReady = [run prepared] && launchGaps == NULL;
+        horizon_ios_free_string((char *)launchGaps);
+        if (!resourcesReady) {
             // Nothing to hand the engine yet: prepare with a real run loop, so
             // the launch watchdog never sees a blocked main thread.
             Log(@"launch: resources are not ready, starting the prepare screen");

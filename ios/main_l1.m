@@ -168,7 +168,8 @@ void NCLRAssemblyProgress(int done, int total) {
     });
 }
 extern const char *horizon_ios_assemble_from_jar(const char *client_jar, const char *index,
-                                                 const char *store, const char *out);
+                                                  const char *store, const char *out);
+extern void horizon_ios_free_string(char *value);
 
 
 static NSString *const kNCLRService = @"dev.zrxmaxlnx.nclr.launcher";
@@ -10509,7 +10510,9 @@ static NSString *NCLRResourceObjectPath(NSString *objects, NSString *hash) {
                                                            objects.UTF8String,
                                                            out.UTF8String);
         if (message != NULL) {
-            finish([NSString stringWithUTF8String:message]);
+            NSString *messageText = [NSString stringWithUTF8String:message];
+            horizon_ios_free_string((char *)message);
+            finish(messageText);
             return;
         }
         // hzr-device assembles models/data but not the optional 360 MB sound
@@ -11460,8 +11463,10 @@ static void NCLRTextInputBackspace(void) {
         view.delegate = self;
         self.textView = view;
     }
-    self.textView.text = @"";
-    self.lastText = @"";
+    // Keep whatever was typed before the keyboard was collapsed: the game's
+    // chat field still holds it, and clearing here made the text view start
+    // from an empty line, so editing (backspace, selection) no longer matched
+    // the text the player saw.
     [window addSubview:self.textView];
     [self.textView becomeFirstResponder];
 }
@@ -11469,8 +11474,6 @@ static void NCLRTextInputBackspace(void) {
 - (void)end {
     [self.textView resignFirstResponder];
     [self.textView removeFromSuperview];
-    self.textView.text = @"";
-    self.lastText = @"";
 }
 
 - (void)textViewDidChange:(UITextView *)textView {
@@ -11513,6 +11516,10 @@ static void NCLRTextInputBackspace(void) {
     if ([text isEqualToString:@"\n"]) {
         horizon_ios_hardware_key(0x28, 1, 0, 0);
         horizon_ios_hardware_key(0x28, 0, 0, 0);
+        // Enter submits the message and closes the chat: the next open starts
+        // a new line. A collapsed keyboard keeps its draft.
+        self.textView.text = @"";
+        self.lastText = @"";
         return NO;
     }
     return YES;
