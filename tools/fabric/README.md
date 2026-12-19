@@ -1,12 +1,22 @@
 # Fabric 新物品与自定义生物联机测试
 
-Java 26.3，协议 777。客户端只支持下列两个经过校验的原始 JAR，每次只启用与服务器对应的一款。
+Java 26.3，协议 777。客户端可从 JAR 提取资源。下面的联机测试分别验证 Polymer 创造栏同步与两种固定注册表适配。每次测试只启用与服务器对应的内容包。
 
 ## 选择启动版本
 
 在「版本」页或首页版本列表中选择内置的 **Java Native Server**，再打开「模组」点「导入 JAR」。第一次启动或升级会保留原本的普通版本选择。专用版的游戏主菜单只提供多人游戏作为游戏模式，保留设置、辅助功能和退出等操作。自建同名配置不会开启此功能。
 
 普通版本只提供 .hmod 导入。切回普通版本后，JAR 转换包会从启动器列表、首页数量以及游戏的已安装列表和资源加载中排除。普通 .hmod 模组保持可用。资源包文件及开关仍保留，再次选择 Java Native Server 时恢复。请在启动游戏前完成切换。
+
+## More Tools 1.10.1+26.3
+
+使用内置的 **Java Native Server**，在模组列表启用 `moretools.hmod`。已成功导入同版本 JAR 的用户可保留原转换包。完全退出再启动，进入装有 More Tools 和 Fabric API 的 26.3 服务器。进入创造模式后打开物品栏，点面板上方的右箭头翻页，选择钻石锤图标。仅有这款模组时它在第 2 页。搜索页输入 `moretools:` 可查看全部 35 把工具。普通物品栏和生存模式不会显示创造标签。
+
+- 通用转换包中的 `data/` 仅存档，加载时只挂载 `assets/`。More Tools 的 `vein_hammer_applicable` 引用了服务器提供的 `#c:ores`，把它混入本地原版方块标签会触发 `unresolved block tags`。挂载规则写入缓存标识，已导入的旧包会按新规则重新构建。Duck Mod 和下界合金粒的专用声明保持不变。
+- 服务器的 Polymer 0.18.2 在配置阶段发送 `polymer:hello`。客户端只在专用版和协议 777 下答复，声明支持同步生命周期 v6 和创造栏 v15。服务器会在游戏阶段下发标签名、图标、列表和搜索物品。未收到对应同步时不生成本地物品 ID。
+- 物品以原版载体、`minecraft:item_model` 和 `$polymer:stack` 等组件传输。客户端保留原始组件，使用已导入的 JAR 资源渲染，取物走原版创造槽位协议。切换服务器和断开连接都会清空标签。
+- 仅接入 Polymer 单独定义的创造标签。向原版分类插入物品、任意 Fabric 注册表、Java 客户端逻辑和 More Tools 范围挖掘描边不在此适配中。
+- 回环测试服使用 Fabric Loader 0.20.1，`mods/` 仅放 `fabric-api-0.170.0+26.3.jar` 和原始 JAR 的副本 `moretools.jar`。给下方联机命令加 `--moretools`。测试检查 35 把工具、图标、搜索、界面及手持模型，取出钻石锤后通过服务端 `clear horizonprobe moretools:diamond_hammer 0` 检查身份，随后断开重连。
 
 ## Duck Mod 5.0.1
 
@@ -31,7 +41,7 @@ cargo run --manifest-path port/hzr-export-models/Cargo.toml \
 
 - `layers` 按类名与工厂名索引已烘焙模型，包含局部姿态、子节点、四边形、法线和 UV。仅识别静态无参的 `LayerDefinition` 入口以及受限的辅助调用和常量分支。每个失败工厂记录在 `diagnostics`，正式导入遇到不支持的工厂会拒绝转换。
 - `geo` 按资源路径和序号索引 `.geo.json`。保留原始骨骼、枢轴、旋转和方块定义，生成根节点和子节点下标，检查缺失父级、重名与环。仅供离线检查，未实现 GeckoLib 到游戏渲染坐标的转换或动画播放。
-- 扫到一份模型不代表它已绑定实体，也不代表已接入该模组的网络协议。额外样本、结果与未覆盖项见[临时资源表](../../docs/fabric-items-test-resources.md)。额外 JAR 没有加入 iOS 导入白名单。
+- 扫到一份模型不代表它已绑定实体，也不代表已接入该模组的网络协议。额外样本、结果与未覆盖项见[临时资源表](../../docs/fabric-items-test-resources.md)。通用导入器能够提取资源，额外样本尚未验证联机适配。
 
 按临时资源表摆放本地测试样本及 26.3 `resources/entity-models.json`，将 `NCLR_MODEL_FIXTURES` 设为该目录的绝对路径，再执行下列测试。第二条包含在内存中修改一个骨骼名的来源对照。
 
@@ -61,7 +71,7 @@ cargo test --manifest-path port/hzr-export-models/Cargo.toml -- --include-ignore
 export HORIZON_DIR="$WORK/engine" CARGO_TARGET_DIR="$WORK/target"
 export CARGO_PROFILE_TEST_DEBUG=0 CARGO_PROFILE_DEV_DEBUG=0
 bash scripts/prepare-horizon.sh
-(cd "$HORIZON_DIR" && cargo test -p horizon-client-lib --lib -- fabric_items::)
+(cd "$HORIZON_DIR" && cargo test -p horizon-client-lib --lib -- fabric_items:: polymer::)
 (cd "$HORIZON_DIR" && cargo test -p horizon-client-lib --lib java_native_server_menu_switch -- --ignored --test-threads=1)
 (cd "$HORIZON_DIR" && cargo test -p horizon-client --lib --no-run)
 ```

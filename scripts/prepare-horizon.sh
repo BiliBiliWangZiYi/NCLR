@@ -219,6 +219,18 @@ else
     exit 1
 fi
 
+POLYMER_PATCH="$ROOT/patches/polymer-tabs.patch"
+if [ "$fresh" = true ]; then
+    apply_horizon_patch "$POLYMER_PATCH"
+elif python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$FABRIC_PATCH" "$POLYMER_PATCH"; then
+    echo "NCLR engine, multiplayer, Fabric item and Polymer patches already applied"
+elif python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$FABRIC_PATCH"; then
+    apply_horizon_patch "$POLYMER_PATCH"
+else
+    echo "Polymer patch set differs from $PIN. Prepare in a new HORIZON_DIR." >&2
+    exit 1
+fi
+
 if [ "$terrain_applied" = false ]; then
     apply_horizon_patch "$TERRAIN_PATCH"
 fi
@@ -269,6 +281,7 @@ cp "$ROOT/tools/multiversion/acceptance.rs" \
 cp "$ROOT/tools/multiversion/game.rs" \
     "$HORIZON_DIR/crates/horizon-client/src/game/network/remote/nclr_live_tests.rs"
 
+cp "$ROOT/port/hzr-fabric/polymer.rs" "$HORIZON_DIR/crates/horizon-client/src/polymer.rs"
 # The engine patch carries the frozen NclRf ABI 1 contract and the media/food/
 # nearby host calls appended after it. Reject a stale or mismatched contract
 # before cargo gets a chance to build it.

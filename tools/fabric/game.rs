@@ -504,3 +504,169 @@ fn fabric_profile_isolation() {
         );
     }
 }
+
+#[test]
+#[ignore = "requires local More Tools 1.10.1 + Fabric 26.3, see tools/fabric"]
+fn fabric_moretools_round_trip() {
+    use horizon_client::item_render::stack_view;
+    horizon_mod_package::mod_list::set_java_native_server(true);
+    let root = PathBuf::from(std::env::var_os("HORIZON_TEST_RESOURCES").unwrap());
+    let jar = std::fs::read(std::env::var_os("NCLR_MORETOOLS_JAR").unwrap()).unwrap();
+    let home = tempfile::tempdir().unwrap();
+    let dir = home.path().join("horizon-mods");
+    std::fs::create_dir(&dir).unwrap();
+    let (id, bytes) = convert(&jar).unwrap();
+    assert_eq!(id, "moretools");
+    std::fs::write(dir.join("moretools.hmod"), bytes).unwrap();
+    let address = format!("127.0.0.1:{}", std::env::var("NCLR_TEST_PORT").unwrap());
+    let model = |s: &ItemStack| {
+        stack_view(s)
+            .patch
+            .get("minecraft:item_model")
+            .and_then(|v| v.as_ref()?.as_str())
+            .map(str::to_owned)
+    };
+    let hammer = "moretools:diamond_hammer";
+    mod_platform::testing::with_mods(Default::default(), || {
+        let mut mods = crate::game::mods::ModsState::default();
+        mods.select(home.path(), &[id].into());
+        let overlay =
+            crate::game::mods::content_overlay(&root, &mods, &home.path().join("jars")).unwrap();
+        assert!(
+            overlay
+                .root
+                .source()
+                .read("assets/moretools/items/diamond_hammer.json")
+                .is_ok()
+        );
+        let ids = horizon_protocol::registry::Builtin::load(
+            &overlay.root.prepared().join("registries.json"),
+        )
+        .unwrap();
+        assert_eq!(ids.get("minecraft:item").unwrap().id(hammer), None);
+        let tags: serde_json::Value = serde_json::from_slice(
+            &std::fs::read(overlay.root.prepared().join("block-tags.json")).unwrap(),
+        )
+        .unwrap();
+        assert!(tags.get("moretools:vein_hammer_applicable").is_none());
+        mark("IMPORTED");
+        crate::game::native_entity_refs::tests::with_resource_root(
+            overlay.root,
+            crate::game::execution_role::ExecutionRole::Client,
+            |g| {
+                let _phase =
+                    mod_api::__private::PhaseOwner::scope(mod_api::__private::ModPhase::World);
+                g.settings.render_distance = 4;
+                g.focused = true;
+                let has_tab =
+                    |g: &Game<'_>| g.creative_screen.polymer.icon("moretools:items").is_some();
+                assert!(!has_tab(g));
+                join(g, &address);
+                assert!(g.remote.as_ref().unwrap().registries.polymer_tabs);
+                mark("JOINED");
+                wait(g, "Polymer creative tab", has_tab);
+                assert!(g.creative);
+                g.enter_creative_screen();
+                let tab = g
+                    .creative_screen
+                    .tabs
+                    .iter()
+                    .find(|t| t.id == "moretools:items")
+                    .unwrap();
+                assert_eq!(g.creative_tab_title(tab), "More Tools");
+                assert_eq!(tab.items.len(), 35);
+                let page = tab.page;
+                assert!(page > 0);
+                g.creative_screen.set_page(page);
+                assert_eq!(g.creative_screen.tab().id, "moretools:items");
+                let icon = g.creative_screen.polymer.icon("moretools:items").unwrap();
+                assert_eq!(model(icon).as_deref(), Some(hammer));
+                let grid = g.creative_screen.items(&g.pack.names);
+                let mut models = std::collections::HashSet::new();
+                for stack in grid.iter() {
+                    let id = model(stack).expect("Polymer item_model");
+                    assert!(models.insert(id.clone()));
+                    let path = id.strip_prefix("moretools:").unwrap();
+                    assert!(stack.item.starts_with("minecraft:"));
+                    assert!(stack.wire_patch().is_some());
+                    for display in [DisplayContext::Gui, DisplayContext::FirstPersonRightHand] {
+                        let state = g.resolve_item(stack, display, None, 0);
+                        let layer = &state.layers[0];
+                        assert!(
+                            layer.particle.contains(&format!("mt_{path}")),
+                            "{id}: {}",
+                            layer.particle
+                        );
+                        assert!(!layer.extents.is_empty());
+                    }
+                }
+                let search: std::collections::HashSet<_> = g
+                    .creative_screen
+                    .search_items()
+                    .iter()
+                    .filter_map(model)
+                    .filter(|id| id.starts_with("moretools:"))
+                    .collect();
+                assert_eq!(search, models);
+                assert_eq!(
+                    g.creative_screen
+                        .search_results("moretools:", &g.pack.names)
+                        .len(),
+                    35
+                );
+                assert_eq!(
+                    g.creative_screen
+                        .search_results(hammer, &g.pack.names)
+                        .len(),
+                    1
+                );
+                mark("MODELS");
+                let index = grid
+                    .iter()
+                    .position(|s| model(s).as_deref() == Some(hammer))
+                    .unwrap();
+                assert_eq!(index, 5);
+                let display = horizon_client::creative::Creative::DISPLAY + index;
+                assert!(g.click_open_inventory(Some(display), 0, Input::Swap));
+                let held = |g: &Game<'_>| {
+                    g.inventory[0].as_ref().and_then(model).as_deref() == Some(hammer)
+                };
+                assert!(held(g));
+                mark("TAKEN");
+                wait(g, "server confirmed More Tools hammer", |g| {
+                    slot(g, "minecraft:stick", 1).is_some()
+                });
+                g.leave_server(None).unwrap();
+                assert!(!has_tab(g));
+                assert!(
+                    !g.creative_screen
+                        .tabs
+                        .iter()
+                        .any(|t| t.id == "moretools:items")
+                );
+                assert!(
+                    !g.creative_screen
+                        .search_items()
+                        .iter()
+                        .any(|s| model(s).as_deref() == Some(hammer))
+                );
+                std::thread::sleep(Duration::from_secs(1));
+                join(g, &address);
+                wait(g, "persistent hammer and fresh tab", |g| {
+                    held(g) && has_tab(g)
+                });
+                g.enter_creative_screen();
+                assert_eq!(
+                    g.creative_screen
+                        .tabs
+                        .iter()
+                        .filter(|t| t.id == "moretools:items")
+                        .count(),
+                    1
+                );
+                mark("REJOINED");
+                g.leave_server(None).unwrap();
+            },
+        );
+    });
+}

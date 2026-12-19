@@ -35,7 +35,11 @@ def run(args, scratch):
                 shutil.copytree(path, scratch / name)
             else:
                 shutil.copyfile(path, scratch / name)
-    if args.duck:
+    if args.moretools:
+        jar = scratch / "mods/moretools.jar"
+        checksum = "84f5809253a6e04e8a74b9a2185fee430ae671869892690f4667fe89a29a1321"
+        fixture, variable = "fabric_moretools_round_trip", "NCLR_MORETOOLS_JAR"
+    elif args.duck:
         jar = scratch / "mods/mcduckmod.jar"
         checksum = "35f71f200cef0985012af88c55da6bd61c832c5e66f2f91b3b8f55dc84223f23"
         fixture, variable = "fabric_duck_round_trip", "NCLR_DUCK_JAR"
@@ -53,6 +57,7 @@ def run(args, scratch):
     ]))
     (scratch / "server.properties").write_text(f"""server-ip=127.0.0.1
 server-port={args.port}
+gamemode={"creative" if args.moretools else "survival"}
 online-mode=false
 enforce-secure-profile=false
 white-list=true
@@ -87,7 +92,9 @@ spawn-protection=0
         print(command, file=server.stdin, flush=True)
 
     stages = ["IMPORTED", "MODELS", "JOINED", "DROPPED", "PICKED_UP", "CRAFTED", "REJOINED"]
-    if args.duck:
+    if args.moretools:
+        stages = ["IMPORTED", "JOINED", "MODELS", "TAKEN", "REJOINED"]
+    elif args.duck:
         stages = ["IMPORTED", "MODELS", "JOINED", "HIT", "REJOINED", "SPAWNED"]
     verified = False
     expected_health = None
@@ -113,7 +120,8 @@ spawn-protection=0
                         expected_health = None
                         verified = True
                         console(f"give {PLAYER} minecraft:stick")
-                if not args.duck and "Found 11 matching item(s) on player " + PLAYER in line:
+                count = 1 if args.moretools else 11
+                if not args.duck and f"Found {count} matching item(s) on player {PLAYER}" in line:
                     verified = True
                     console(f"give {PLAYER} minecraft:stick")
                 continue
@@ -128,7 +136,12 @@ spawn-protection=0
             stage = line.split()[1]
             if not stages or stage != stages.pop(0):
                 raise RuntimeError(f"unexpected milestone {line}")
-            if args.duck and stage == "JOINED":
+            if args.moretools:
+                if stage == "TAKEN":
+                    # Let the enqueued creative slot reach the next server tick.
+                    time.sleep(0.5)
+                    console(f"clear {PLAYER} moretools:diamond_hammer 0")
+            elif args.duck and stage == "JOINED":
                 for i, variant in enumerate(("temperate", "warm", "cold")):
                     for baby in (0, 1):
                         offset = 2 * i + baby
@@ -172,7 +185,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     for name in ("server", "assets", "client", "work"):
         parser.add_argument("--" + name, required=True, type=Path)
-    parser.add_argument("--duck", action="store_true", help="use Duck Mod 5.0.1 instead of Nuggets")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--moretools", action="store_true", help="use More Tools 1.10.1 with Polymer")
+    mode.add_argument("--duck", action="store_true", help="use Duck Mod 5.0.1 instead of Nuggets")
     parser.add_argument("--port", type=int, default=34978)
     parser.add_argument("--java", default="java")
     parser.add_argument("--accept-eula", action="store_true", required=True,
@@ -181,7 +196,9 @@ if __name__ == "__main__":
     a.work.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="fabric-", dir=a.work.resolve()) as folder:
         run(a, Path(folder))
-    if a.duck:
+    if a.moretools:
+        print("PASS Polymer tab, icon, 35 tools, search, GUI and hand models, creative slot, server ID and rejoin")
+    elif a.duck:
         print("PASS Duck Mod registries, six items, spawn, mesh, crosshair attack, server health, rejoin and spawn egg")
     else:
         print("PASS Fabric registry, model, give, move, drop, pickup, craft and rejoin")
