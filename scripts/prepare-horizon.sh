@@ -90,16 +90,30 @@ PY
 
 # Apply the NCLR engine delta for this pinned upstream. The port crates,
 # winit and their assets were overlaid above; the delta excludes those
-# paths and the generated workspace manifest.
+# paths and the generated workspace manifest. The mod-api patches then widen
+# the wasm runtime and dynamic-texture limits for large model mods (YSM).
 ENGINE_PATCH="$ROOT/patches/nclr-engine-2da1c007.patch"
 PROTOCOL_PATCH="$ROOT/patches/java-multiversion.patch"
+MOD_API_PATCHES=(
+    "$ROOT/patches/mod-api-dynamic-texture-capacity.patch"
+    "$ROOT/patches/mod-api-wasm-budget-and-storage.patch"
+)
+apply_mod_api_patches() {
+    for patch in "${MOD_API_PATCHES[@]}"; do
+        apply_horizon_patch "$patch"
+    done
+}
 if [ "$fresh" = true ] || apply_horizon_patch --check "$ENGINE_PATCH" 2>/dev/null; then
     apply_horizon_patch "$ENGINE_PATCH"
     apply_horizon_patch "$PROTOCOL_PATCH"
+    apply_mod_api_patches
+elif python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "${MOD_API_PATCHES[@]}"; then
+    echo "NCLR engine, multiplayer and mod-api patches already applied"
 elif python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH"; then
-    echo "NCLR engine and multiplayer patches already applied"
+    apply_mod_api_patches
 elif python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH"; then
     apply_horizon_patch "$PROTOCOL_PATCH"
+    apply_mod_api_patches
 else
     echo "Engine patch set differs from $PIN. Prepare in a new HORIZON_DIR." >&2
     exit 1
