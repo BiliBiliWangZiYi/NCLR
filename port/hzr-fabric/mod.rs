@@ -1,9 +1,5 @@
 //! Data-only Fabric profiles for Java 26.3. No class loading, recipes or AI.
-use horizon_protocol::{
-    Error, Result,
-    buf::Reader,
-    registry::{Builtin, Ids},
-};
+use horizon_protocol::{Error, Result, buf::Reader, registry::Builtin};
 
 pub const ITEM: &str = "netherite_nugget:netherite_nugget";
 const SYNC: &str = "fabric:registry/sync";
@@ -78,7 +74,7 @@ pub(crate) fn order_registries(registries: &mut Vec<(&'static str, Vec<String>)>
     }
 }
 
-/// Only the exact audited archives are accepted. The caller bounds the read
+/// Only exact audited archives use dedicated profiles. The caller bounds the read
 /// to MAX_JAR + 1, so an oversized file cannot masquerade as a valid prefix.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn convert(bytes: &[u8]) -> std::result::Result<(String, Vec<u8>), String> {
@@ -267,6 +263,9 @@ fn convert_generic(bytes: &[u8]) -> std::result::Result<(String, Vec<u8>), Strin
     };
 
     let mut candidates = Vec::new();
+    let mut class_budget = 16 * 1024 * 1024u64;
+    let mut class_count = 0;
+    let mut hints = BTreeMap::<String, String>::new();
     let mut namespaces = BTreeSet::new();
     let mut namespace_counts: BTreeMap<String, usize> = BTreeMap::new();
     let mut paths = HashSet::new();
@@ -277,6 +276,31 @@ fn convert_generic(bytes: &[u8]) -> std::result::Result<(String, Vec<u8>), Strin
             continue;
         }
         let name = entry.name().map_err(|e| e.to_string())?.into_owned();
+        if name.ends_with(".class")
+            && entry.size() <= class_budget.min(256 * 1024)
+            && class_count < 4096
+        {
+            let size = entry.size();
+            drop(entry);
+            class_count += 1;
+            class_budget = class_budget.saturating_sub(size + 1);
+            let mut class = Vec::new();
+            if let Ok(file) = jar.by_index(index)
+                && file.take(size + 1).read_to_end(&mut class).is_ok()
+                && class.len() as u64 == size
+            {
+                for (key, codec) in hzr_export_models::component_codecs(&class) {
+                    if hints.len() >= 1024 {
+                        break;
+                    }
+                    hints.entry(key).and_modify(|v| v.clear()).or_insert(codec);
+                }
+            }
+            continue;
+        }
+        if name.ends_with("/nclr/fabric_component_codecs.json") {
+            continue;
+        }
         if !(name.starts_with("assets/") || name.starts_with("data/")) {
             continue;
         }
@@ -368,7 +392,25 @@ fn convert_generic(bytes: &[u8]) -> std::result::Result<(String, Vec<u8>), Strin
         .map_err(|e| e.to_string())?;
     out.write_all(manifest.as_bytes())
         .map_err(|e| e.to_string())?;
+    hints.retain(|key, codec| {
+        !codec.is_empty()
+            && key.split_once(':').is_some_and(|(ns, path)| {
+                (ns == id || namespaces.iter().any(|s| s == ns))
+                    && valid_generic_namespace(ns)
+                    && registry::valid_part(path, true)
+            })
+    });
     let mut expanded = manifest.len() as u64;
+    if !hints.is_empty() {
+        let json = serde_json::to_vec(&hints).map_err(|e| e.to_string())?;
+        expanded += json.len() as u64;
+        out.start_file(
+            format!("assets/{id}/nclr/fabric_component_codecs.json"),
+            opts,
+        )
+        .map_err(|e| e.to_string())?;
+        out.write_all(&json).map_err(|e| e.to_string())?;
+    }
     let mut copied = 0;
     for resource in candidates {
         let mut entry = jar.by_index(resource.index).map_err(|e| e.to_string())?;
@@ -401,6 +443,65 @@ fn convert_generic(bytes: &[u8]) -> std::result::Result<(String, Vec<u8>), Strin
     let package = out.finish().map_err(|e| e.to_string())?.into_inner();
     horizon_mod_package::Package::read_stream(Cursor::new(&package))?;
     Ok((id, package))
+}
+
+/// A user-initiated reimport may add the new codec map to a legacy export.
+/// All previous members (including the manifest) must be identical. Compare
+/// the compressed streams, so this check never expands an installed archive.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn is_codec_upgrade(old: &std::path::Path, new: &std::path::Path) -> bool {
+    use std::{fs::File, io::Read, path::Path};
+    fn compare(old: &Path, new: &Path) -> Option<bool> {
+        let id = old.file_stem()?.to_str()?;
+        let extra = format!("assets/{id}/nclr/fabric_component_codecs.json");
+        for path in [old, new] {
+            let m = path.symlink_metadata().ok()?;
+            if !m.is_file() || m.len() > 256 * 1024 * 1024 {
+                return None;
+            }
+        }
+        let mut before = zip::ZipArchive::new(File::open(old).ok()?).ok()?;
+        let mut after = zip::ZipArchive::new(File::open(new).ok()?).ok()?;
+        if before.is_empty()
+            || before.len() > 131072
+            || after.len() != before.len() + 1
+            || after.by_index_raw(0).ok()?.name_raw() != b"horizon-mod.toml"
+            || after.by_index_raw(1).ok()?.name_raw() != extra.as_bytes()
+        {
+            return None;
+        }
+        let mut a = [0; 8192];
+        let mut b = [0; 8192];
+        let mut budget = 256 * 1024 * 1024u64;
+        for i in 0..before.len() {
+            let mut left = before.by_index_raw(i).ok()?;
+            let mut right = after.by_index_raw(if i == 0 { 0 } else { i + 1 }).ok()?;
+            if left.name_raw() != right.name_raw()
+                || left.name_raw() == extra.as_bytes()
+                || !left.is_file()
+                || left.encrypted()
+                || left.compression() != right.compression()
+                || left.size() != right.size()
+                || left.crc32() != right.crc32()
+                || left.compressed_size() != right.compressed_size()
+            {
+                return None;
+            }
+            let mut remaining = left.compressed_size();
+            budget = budget.checked_sub(remaining)?;
+            while remaining > 0 {
+                let n = remaining.min(a.len() as u64) as usize;
+                left.read_exact(&mut a[..n]).ok()?;
+                right.read_exact(&mut b[..n]).ok()?;
+                if a[..n] != b[..n] {
+                    return None;
+                }
+                remaining -= n as u64;
+            }
+        }
+        Some(true)
+    }
+    compare(old, new).unwrap_or(false)
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -525,176 +626,18 @@ fn shared_path_allowed(top: &str, namespace: &str, rest: &str) -> bool {
     }
 }
 
-fn unsupported() -> Error {
-    Error::new(
-        "Fabric 26.3 注册表不匹配，请仅启用与服务器一致的 Duck Mod 5.0.1 或 Netherite Nuggets 1.7.0",
-    )
-}
+mod assets;
+mod registry;
 
-fn namespace(input: &mut Reader) -> Result<String> {
-    let ns = input.string(64)?;
-    Ok(if ns.is_empty() {
-        "minecraft".into()
-    } else {
-        ns
-    })
-}
-
-// Fabric registry sync v8 uses signed deltas from the last raw ID, including
-// across entry namespaces. Require complete coverage with no duplicate IDs.
-fn verify_table(input: &mut Reader, local: &Ids) -> Result<()> {
-    if local.names.is_empty() || local.names.len() > 4096 || input.u8()? != 0 {
-        return Err(unsupported());
-    }
-    let mut seen = vec![false; local.names.len()];
-    let mut last = 0i32;
-    for _ in 0..input.count(2)? {
-        let ns = namespace(input)?;
-        let runs = input.count(local.names.len())?;
-        if runs == 0 {
-            return Err(unsupported());
-        }
-        for _ in 0..runs {
-            let first = last.checked_add(input.varint()?).ok_or_else(unsupported)?;
-            let count = input.count(local.names.len())?;
-            if count == 0 {
-                return Err(unsupported());
-            }
-            for offset in 0..count {
-                last = first.checked_add(offset as i32).ok_or_else(unsupported)?;
-                let path = input.string(256)?;
-                let name = format!("{ns}:{path}");
-                if local.name(last) != Some(&name)
-                    || std::mem::replace(&mut seen[last as usize], true)
-                {
-                    return Err(Error::new(format!(
-                        "Fabric registry mismatch at {last}: {name}"
-                    )));
-                }
-            }
-        }
-    }
-    if seen.contains(&false) {
-        return Err(unsupported());
-    }
-    Ok(())
-}
-
-fn verify(data: &[u8], mut local: Builtin, duck: bool) -> Result<()> {
-    let mut required = vec!["minecraft:item"];
-    let items = local.get("minecraft:item").ok_or_else(unsupported)?;
-    if duck {
-        if !items
-            .names
-            .ends_with(&duck_names(DUCK_ITEMS.map(|(name, _)| name)))
-            || !local
-                .get("minecraft:entity_type")
-                .is_some_and(|ids| ids.names.ends_with(&duck_names(["duck", "white_egg"])))
-            || !local
-                .get("minecraft:sound_event")
-                .is_some_and(|ids| ids.names.ends_with(&duck_names(SOUNDS)))
-        {
-            return Err(unsupported());
-        }
-        required.extend([
-            "minecraft:entity_type",
-            "minecraft:sound_event",
-            "minecraft:data_component_type",
-            TRACKED,
-        ]);
-        // Verification-only tables. Do not install foreign component codecs
-        // into vanilla connections or the local content registry.
-        let components = local
-            .registries
-            .get_mut("minecraft:data_component_type")
-            .ok_or_else(unsupported)?;
-        components
-            .names
-            .extend(duck_names(["duck/variant", "duck/sound_variant"]));
-        local.registries.insert(
-            TRACKED.into(),
-            Ids::from_names(duck_names(["duck_variant", "duck_sound_variant"])),
-        );
-    } else if items.names.last().map(String::as_str) != Some(ITEM) {
-        return Err(unsupported());
-    }
-    let mut input = Reader::new(data);
-    let groups = if duck { 2 } else { 1 };
-    if input.count(2)? != groups {
-        return Err(unsupported());
-    }
-    for _ in 0..groups {
-        let ns = namespace(&mut input)?;
-        let n = input.count(required.len())?;
-        if n == 0 {
-            return Err(unsupported());
-        }
-        for _ in 0..n {
-            let key = format!("{ns}:{}", input.string(64)?);
-            let pos = required
-                .iter()
-                .position(|k| *k == key)
-                .ok_or_else(unsupported)?;
-            required.swap_remove(pos);
-            verify_table(&mut input, local.get(&key).ok_or_else(unsupported)?)?;
-        }
-    }
-    if !required.is_empty() || input.remaining() != 0 {
-        return Err(unsupported());
-    }
-    Ok(())
-}
-
-#[derive(Default)]
-pub(crate) enum Handshake {
-    #[default]
-    Idle,
-    Offered,
-    Verified,
-}
-
-impl Handshake {
-    pub(crate) fn receive(
-        &mut self,
-        channel: &str,
-        data: &[u8],
-        resources: &horizon_world::item_defaults::ItemData,
-    ) -> Result<Option<horizon_protocol::packets::configuration::CustomPayload>> {
-        use horizon_protocol::{packets::configuration::CustomPayload, registry::Builtin};
-        if channel == "minecraft:register"
-            && matches!(self, Self::Idle)
-            && data.split(|b| *b == 0).any(|id| id == COMPLETE.as_bytes())
-            && (resources.description_id(ITEM).is_some()
-                || resources.description_id("duckmod:duck_spawn_egg").is_some())
-        {
-            *self = Self::Offered;
-            return Ok(Some(CustomPayload {
-                channel: channel.into(),
-                data: SYNC.as_bytes().to_vec(),
-            }));
-        }
-        if channel != SYNC {
-            return Ok(None);
-        }
-        if !matches!(self, Self::Offered) {
-            return Err(Error::new("Unexpected Fabric registry sync"));
-        }
-        let builtin = Builtin::load(&resources.root().join("registries.json"))?;
-        let duck = resources.description_id("duckmod:duck_spawn_egg").is_some();
-        verify(data, builtin, duck)?;
-        *self = Self::Verified;
-        log::info!("Fabric 26.3: verified server registry IDs, duckmod={duck}");
-        Ok(Some(CustomPayload {
-            channel: COMPLETE.into(),
-            data: Vec::new(),
-        }))
-    }
-}
+pub use assets::apply_armor_tags;
+pub(crate) use assets::{Catalog, prepare_assets};
+pub(crate) use registry::Handshake;
 
 #[cfg(test)]
 mod tests {
+    use super::registry::verify;
     use super::*;
-    use horizon_protocol::buf::Writer;
+    use horizon_protocol::{buf::Writer, registry::Ids};
 
     #[cfg(not(target_arch = "wasm32"))]
     fn make_jar(entries: &[(&str, &[u8])]) -> Vec<u8> {
@@ -719,6 +662,38 @@ mod tests {
         }
         names.sort();
         names
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn legacy_refresh_only_accepts_a_new_codec_map_and_identical_original_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let old = dir.path().join("demo.hmod");
+        let new = dir.path().join("fresh.hmod");
+        let manifest = ("horizon-mod.toml", b"id = \"demo\"".as_slice());
+        let map = (
+            "assets/demo/nclr/fabric_component_codecs.json",
+            b"{}".as_slice(),
+        );
+        let asset = ("assets/demo/lang/en_us.json", b"abc".as_slice());
+        std::fs::write(&old, make_jar(&[manifest, asset])).unwrap();
+        std::fs::write(&new, make_jar(&[manifest, map, asset])).unwrap();
+        assert!(is_codec_upgrade(&old, &new));
+        assert!(!is_codec_upgrade(&old, &old));
+        for different in [
+            make_jar(&[manifest, map, (asset.0, b"xyz")]),
+            make_jar(&[
+                manifest,
+                ("assets/other/nclr/fabric_component_codecs.json", b"{}"),
+                asset,
+            ]),
+            make_jar(&[manifest, map, asset, ("extra", b"")]),
+            make_jar(&[("horizon-mod.toml", b"bad"), map, asset]),
+            vec![0, 1, 2],
+        ] {
+            std::fs::write(&new, different).unwrap();
+            assert!(!is_codec_upgrade(&old, &new));
+        }
     }
 
     #[test]

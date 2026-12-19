@@ -67,6 +67,7 @@ static void NCLRInviteAction(uint32_t number, bool share) {
 
 extern void horizon_ios_set_java_native_server(uint8_t enabled);
 extern char *horizon_ios_convert_fabric_item(const char *input, const char *output, uint8_t *duck);
+extern uint8_t horizon_ios_fabric_codec_upgrade(const char *installed, const char *converted);
 extern void nclr_community_free(char *result);
 extern int horizon_ios_run(const char *resources, const char *game_dir);
 extern void horizon_ios_add_motion(double dx, double dy);
@@ -4962,9 +4963,23 @@ static NSString *const kNCLRJavaNativeServerID = @"nclr.java-native-server";
         NSString *destination = [self.modsDirectory stringByAppendingPathComponent:name];
         // Never replace an unrelated package sharing the generated filename.
         if ([files fileExistsAtPath:destination]) {
-            BOOL same = [files contentsEqualAtPath:temporary andPath:destination];
-            [files removeItemAtPath:temporary error:nil];
-            if (!same) {
+            if ([files contentsEqualAtPath:temporary andPath:destination]) {
+                [files removeItemAtPath:temporary error:nil];
+            } else if (horizon_ios_fabric_codec_upgrade(destination.fileSystemRepresentation,
+                                                        temporary.fileSystemRepresentation)) {
+                // The original archive remains available, outside the .hmod scan.
+                NSString *backup = [NSString stringWithFormat:@"%@.%@.bak", name, NSUUID.UUID.UUIDString];
+                if (![files replaceItemAtURL:[NSURL fileURLWithPath:destination]
+                               withItemAtURL:[NSURL fileURLWithPath:temporary]
+                              backupItemName:backup
+                                     options:NSFileManagerItemReplacementWithoutDeletingBackupItem
+                            resultingItemURL:nil error:&problem]) {
+                    [files removeItemAtPath:temporary error:nil];
+                    if (error) *error = problem.localizedDescription;
+                    return NO;
+                }
+            } else {
+                [files removeItemAtPath:temporary error:nil];
                 if (error) *error = @"已有同名模组且内容不同，请备份并移走后再导入。";
                 return NO;
             }
@@ -7092,16 +7107,13 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     __weak typeof(self) weakSelf = self;
     [self hostPage:@"mods" values:@{
         @"title": @"模组",
-        @"javaNativeServer": @(NCLRStore.shared.javaNativeServer),
         @"empty": NCLRStore.shared.javaNativeServer
-            ? @"点击「导入 JAR」选择 Fabric 模组。客户端只导出资源，玩法由服务器处理。"
+            ? @"点击右上角导入 .hmod 或支持的 Fabric 26.3 JAR。JAR 仅提取资源，玩法由服务器处理。"
             : @"点击右上角导入 .hmod 模组。",
         @"refusals": NCLRWasmRefusalText() ?: @"",
         @"rows": [self modRows],
     } action:^(NSString *action, NSDictionary *values) {
-        if ([action isEqual:@"import"]) [weakSelf importModType:@"hmod"];
-        else if ([action isEqual:@"importJar"] && NCLRStore.shared.javaNativeServer)
-            [weakSelf importModType:@"jar"];
+        if ([action isEqual:@"import"]) [weakSelf importMod];
         else if ([action isEqual:@"download"]) [weakSelf downloadTapped];
         else if ([action isEqual:@"details"]) [weakSelf showModAtIndex:[values[@"index"] integerValue]];
         else if ([action isEqual:@"delete"]) [weakSelf confirmDeleteAtIndex:[values[@"index"] integerValue]];
@@ -7132,11 +7144,13 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     return rows;
 }
 
-- (void)importModType:(NSString *)extension {
-    UTType *type = [UTType typeWithFilenameExtension:extension];
-    if (!type) return;
+- (void)importMod {
+    UTType *hmod = [UTType typeWithFilenameExtension:@"hmod"];
+    if (!hmod) return;
+    UTType *jar = NCLRStore.shared.javaNativeServer ? [UTType typeWithFilenameExtension:@"jar"] : nil;
+    NSArray<UTType *> *types = jar ? @[hmod, jar] : @[hmod];
     UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
-        initForOpeningContentTypes:@[type] asCopy:YES];
+        initForOpeningContentTypes:types asCopy:YES];
     picker.delegate = self;
     picker.allowsMultipleSelection = NO;
     [self presentViewController:picker animated:YES completion:nil];

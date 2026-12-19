@@ -319,10 +319,6 @@ private struct LauncherPage: View {
                     case "touch":
                         toolbarButton("编辑布局", symbol: "slider.horizontal.3", action: "edit")
                     default:
-                        if page == "mods" && model.flag("javaNativeServer") {
-                            Button("导入 JAR") { model.action("importJar", [:]) }
-                                .tint(model.color("toolbarForeground"))
-                        }
                         toolbarButton(page == "mods" ? "导入模组" : "导入",
                                       symbol: "square.and.arrow.down", action: "import")
                         toolbarButton("下载", symbol: "arrow.down.circle", action: "download")

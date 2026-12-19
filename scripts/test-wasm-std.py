@@ -202,11 +202,13 @@ def check_preparation():
         delta = (ROOT / 'patches/java-multiversion.patch').read_text().splitlines()
         delta += (ROOT / 'patches/fabric-items.patch').read_text().splitlines()
         delta += (ROOT / 'patches/polymer-tabs.patch').read_text().splitlines()
+        delta += (ROOT / 'patches/fabric-registry.patch').read_text().splitlines()
         fabric_files = [horizon / 'crates/horizon-client/src' / name for name in
-                        ('fabric_items.rs', 'polymer.rs', 'game/network/remote/fabric_item_tests.rs')]
+                        ('fabric_items.rs', 'fabric_items/registry.rs', 'fabric_items/assets.rs', 'polymer.rs', 'game/network/remote/fabric_item_tests.rs')]
         paths.extend(fabric_files)
         paths.extend(horizon / 'crates' / name for name in (
             'hzr-export/src/models.rs', 'hzr-export/src/mod_layers.rs',
+            'hzr-bytecode/src/classfile.rs', 'hzr-export-models/src/components.rs',
             'hzr-export-models/src/lib.rs', 'hzr-export-models/Cargo.toml'))
         paths.extend(horizon / line[6:] for line in delta if line.startswith('+++ b/'))
         before = {path: path.read_bytes() for path in paths}
@@ -220,7 +222,7 @@ def check_preparation():
         (horizon / 'crates/horizon-protocol/examples/nclr_acceptance.rs').unlink()
         shutil.rmtree(horizon / 'crates/horizon-client/src/multiversion')
         shutil.rmtree(horizon / 'crates/horizon-protocol/src/adapter/pre_config')
-        for patch in ('polymer-tabs', 'fabric-items', 'java-multiversion', 'nclr-engine-2da1c007'):
+        for patch in ('fabric-registry', 'polymer-tabs', 'fabric-items', 'java-multiversion', 'nclr-engine-2da1c007'):
             patch_path = ROOT / f'patches/{patch}.patch'
             # Dispose of the check tree before doing any work on the fixture.
             with tempfile.TemporaryDirectory(dir=temporary) as check:

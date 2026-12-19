@@ -1,0 +1,1012 @@
+diff --git a/crates/horizon-client/src/creative.rs b/crates/horizon-client/src/creative.rs
+index dabde59..099d19e 100644
+--- a/crates/horizon-client/src/creative.rs
++++ b/crates/horizon-client/src/creative.rs
+@@ -80,6 +80,29 @@ pub struct Tab {
+     pub name: Option<(String, Option<u32>, bool)>,
+ }
+ impl Tab {
++    pub(crate) fn server_category(
++        id: String,
++        title: String,
++        translate: bool,
++        icon: String,
++        items: Vec<ItemStack>,
++    ) -> Self {
++        Self {
++            id,
++            name: Some((title.clone(), None, translate)),
++            title,
++            icon,
++            items,
++            search: false,
++            inventory: false,
++            hotbar: false,
++            // Assigned together after all sources have supplied their categories.
++            top: true,
++            column: 0,
++            page: 0,
++        }
++    }
++
+     /// The tab without its stacks.
+     fn header(&self) -> Self {
+         Self {
+@@ -97,6 +120,27 @@ impl Tab {
+         }
+     }
+ }
++/// The vanilla page and the two right-hand columns are reserved. Fill holes
++/// on existing mod pages first, including a partial page from another source.
++fn append_server_tabs(tabs: &mut Vec<Tab>, categories: impl Iterator<Item = Tab>) {
++    let mut ids: HashSet<_> = tabs.iter().map(|t| t.id.clone()).collect();
++    let occupied: HashSet<_> = tabs.iter().map(|t| (t.page, t.top, t.column)).collect();
++    let mut slots = (1..)
++        .flat_map(|page| {
++            [true, false]
++                .into_iter()
++                .flat_map(move |top| (0..5).map(move |column| (page, top, column)))
++        })
++        .filter(|slot| !occupied.contains(slot));
++    for mut tab in categories {
++        if tab.items.is_empty() || !ids.insert(tab.id.clone()) {
++            continue;
++        }
++        (tab.page, tab.top, tab.column) = slots.next().expect("bounded tab count");
++        tabs.push(tab);
++    }
++}
++
+ /// A tab as exported, built with permissions: `operator` marks the stacks a
+ /// build without them leaves out (the export's `permissions_only`).
+ #[derive(Clone, Debug)]
+@@ -123,6 +167,7 @@ pub struct Creative {
+     /// permissions put in them.
+     pub tabs: Vec<Tab>,
+     pub polymer: crate::polymer::Tabs,
++    fabric_tabs: Vec<Tab>,
+     pub selected: usize,
+     /// The page of tabs shown.
+     pub page: u32,
+@@ -510,6 +555,7 @@ impl Creative {
+         let mut creative = Self {
+             tabs: Vec::new(),
+             polymer: Default::default(),
++            fabric_tabs: Vec::new(),
+             selected: 0,
+             page: 0,
+             scroll: 0.0,
+@@ -643,8 +689,17 @@ impl Creative {
+                 });
+             }
+         }
+-        self.polymer.append_tabs(&mut self.tabs);
+-        let stacks = added.iter().flat_map(|(_, stacks)| stacks).filter(usable);
++        append_server_tabs(
++            &mut self.tabs,
++            self.polymer
++                .categories()
++                .chain(self.fabric_tabs.iter().cloned()),
++        );
++        let stacks = added
++            .iter()
++            .flat_map(|(_, stacks)| stacks)
++            .chain(self.fabric_tabs.iter().flat_map(|tab| &tab.items))
++            .filter(usable);
+         append_unique_stacks(&mut self.search_items, stacks, |stack| {
+             // No exported tooltip lines or tags: searched by its name.
+             let (namespace, path) = split_id(&java_lower(&stack.item));
+@@ -729,9 +784,45 @@ impl Creative {
+                 .collect(),
+         )
+     }
++    /// The sync payload does not include Java tab construction callbacks.
++    /// Offer a fallback category per namespace in the server's own ID order.
++    pub fn set_fabric_items<'a>(&mut self, ids: impl Iterator<Item = &'a String>) {
++        let mut groups = std::collections::BTreeMap::<&str, Vec<ItemStack>>::new();
++        for id in ids {
++            if let Some((namespace, _)) = id.split_once(':') {
++                groups
++                    .entry(namespace)
++                    .or_default()
++                    .push(ItemStack::new(id.as_str(), 1));
++            }
++        }
++        self.fabric_tabs = groups
++            .into_iter()
++            .map(|(namespace, items)| {
++                Tab::server_category(
++                    format!("nclr:fabric/{namespace}"),
++                    namespace.into(),
++                    false,
++                    items[0].item.to_string(),
++                    items,
++                )
++            })
++            .collect();
++        let selected = self.tabs.get(self.selected).map(|t| t.id.clone());
++        self.invalidate_build();
++        self.rebuild();
++        let tab = self
++            .tabs
++            .iter()
++            .position(|t| Some(&t.id) == selected.as_ref());
++        self.select(tab.unwrap_or(0));
++        self.page = self.page.min(self.pages() - 1);
++    }
++
+     /// Discard both staged and visible server data on disconnect or reconfiguration.
+     pub fn clear_polymer_tabs(&mut self) {
+-        if std::mem::take(&mut self.polymer).has_tabs() {
++        if std::mem::take(&mut self.polymer).has_tabs() || !self.fabric_tabs.is_empty() {
++            self.fabric_tabs.clear();
+             self.invalidate_build();
+             self.rebuild();
+             self.select(0);
+@@ -769,6 +860,10 @@ impl Creative {
+         match self.tabs.iter().position(|t| t.id == selected) {
+             Some(tab) => {
+                 self.selected = tab;
++                // A later server category can move the active tab to a new page.
++                if !Self::on_every_page(&self.tabs[tab]) {
++                    self.page = self.tabs[tab].page;
++                }
+                 // ItemPickerMenu.getScrollForRowIndex.
+                 let hidden = self.hidden_rows(names);
+                 self.scroll = if hidden > 0 {
+@@ -1841,6 +1936,68 @@ mod tests {
+         assert_eq!(c.search.value, "");
+     }
+ 
++    #[test]
++    fn mixed_server_categories_fill_mod_pages_without_covering_reserved_tabs() {
++        let mut c = creative(0);
++        let original = c.tabs.len();
++        let category = |id: &str| {
++            Tab::server_category(
++                id.into(),
++                id.into(),
++                false,
++                "minecraft:stone".into(),
++                vec![stack("stone", 1)],
++            )
++        };
++        let mut installed = category("local:gear");
++        installed.page = 1;
++        installed.column = 1;
++        c.tabs.push(installed.clone());
++        let server = ["poly:tools", "local:gear", "nclr:fabric/a", "nclr:fabric/b"];
++        append_server_tabs(&mut c.tabs, server.into_iter().map(category));
++        assert_eq!(c.pages(), 2);
++        assert_eq!(c.tabs.len(), original + 4);
++        let positions = |c: &Creative| {
++            c.tabs[original..]
++                .iter()
++                .map(|t| (t.page, t.top, t.column))
++                .collect::<Vec<_>>()
++        };
++        assert_eq!(
++            positions(&c),
++            [(1, true, 1), (1, true, 0), (1, true, 2), (1, true, 3)]
++        );
++        append_server_tabs(&mut c.tabs, (0..7).map(|i| category(&format!("extra:{i}"))));
++        assert_eq!(c.pages(), 3);
++        assert_eq!(positions(&c)[9], (1, false, 4));
++        assert_eq!(positions(&c)[10], (2, true, 0));
++        assert_eq!(positions(&c).into_iter().collect::<HashSet<_>>().len(), 11);
++        for t in &c.tabs[original..] {
++            assert!(!Creative::on_every_page(t));
++        }
++    }
++
++    #[test]
++    fn rebuilding_tracks_the_selected_category_across_page_boundaries() {
++        let mut c = creative(0);
++        let ids = (0..10).map(|i| format!("d{i}:item")).collect::<Vec<_>>();
++        c.set_fabric_items(ids.iter());
++        c.select(c.tabs.len() - 1);
++        assert_eq!(c.page, 1);
++        let selected = c.tab().id.clone();
++        // A delayed category goes ahead of the selected one in display order.
++        let extra = String::from("a:item");
++        c.set_fabric_items(std::iter::once(&extra).chain(ids.iter()));
++        assert_eq!(c.tab().id, selected);
++        assert_eq!(c.page, 2);
++        c.set_fabric_items(ids.iter());
++        assert_eq!(c.tab().id, selected);
++        assert_eq!(c.page, 1);
++        c.clear_polymer_tabs();
++        assert_eq!((c.page, c.pages()), (0, 1));
++        assert!(!c.search_items().iter().any(|s| s.item.starts_with("d9:")));
++    }
++
+     #[test]
+     fn stepping_through_tabs_turns_their_pages() {
+         let stack = |id: &str| format!("{{count:1,id:\"minecraft:{id}\"}}");
+diff --git a/crates/horizon-client/src/game/entities/armor_stands.rs b/crates/horizon-client/src/game/entities/armor_stands.rs
+index 2304016..9b050ac 100644
+--- a/crates/horizon-client/src/game/entities/armor_stands.rs
++++ b/crates/horizon-client/src/game/entities/armor_stands.rs
+@@ -418,7 +418,7 @@ impl Game<'_> {
+     }
+     /// [`worn_equipment_layers`] on the game's item table and equipment assets.
+     pub(super) fn mob_armor_layers(&self, m: &Mob) -> horizon_client::mobs::render::WornArmor<'_> {
+-        worn_equipment_layers(m, self.res.items(), &self.armor_stand_assets)
++        worn_equipment_layers(m, self.items(), &self.armor_stand_assets)
+     }
+     /// The layers of the armour items `worn` (with their stacks when known,
+     /// for trims and CIT armour rules), head to feet.
+@@ -452,8 +452,8 @@ impl Game<'_> {
+             // HumanoidArmorLayer.renderArmorPiece: the stack's own
+             // `equippable`, drawn when it has an asset and is worn in its slot.
+             let equippable = match stack {
+-                Some(s) => horizon_client::item_sync::equippable(s, self.res.items()),
+-                None => horizon_client::item_sync::item_equippable(item, self.res.items()),
++                Some(s) => horizon_client::item_sync::equippable(s, self.items()),
++                None => horizon_client::item_sync::item_equippable(item, self.items()),
+             };
+             let Some(asset) = equippable
+                 .filter(|e| e.slot == slot)
+@@ -804,7 +804,7 @@ impl Game<'_> {
+     /// an equippable slot the stand has disabled is replaced by MAINHAND, so
+     /// e.g. a helmet for a head-locked stand goes in its hand.
+     fn equipment_slot(&self, stack: &ItemStack) -> usize {
+-        stand_slot(self.res.items(), stack)
++        stand_slot(self.items(), stack)
+     }
+     /// `ArmorStand.interact` for the stand under the crosshair, or for the
+     /// stand a guest's interact packet named (its client's click point).
+@@ -2532,7 +2532,7 @@ impl Game<'_> {
+             };
+             // HumanoidArmorLayer.renderArmorPiece: the stack's own
+             // `equippable`, drawn when it has an asset and is worn in its slot.
+-            let Some(asset) = horizon_client::item_sync::equippable(stack, self.res.items())
++            let Some(asset) = horizon_client::item_sync::equippable(stack, self.items())
+                 .filter(|e| e.slot == worn)
+                 .and_then(|e| e.asset_id)
+             else {
+@@ -3175,7 +3175,7 @@ impl Game<'_> {
+         }
+         // A head item that is not worn armour.
+         if let Some(stack) = &a.equipment[5]
+-            && !horizon_client::item_sync::equippable(stack, self.res.items())
++            && !horizon_client::item_sync::equippable(stack, self.items())
+                 .is_some_and(|e| e.asset_id.is_some() && e.slot == "head")
+             && let Some(head) = part_matrix(model, base, poses, "head", 0.0)
+         {
+diff --git a/crates/horizon-client/src/game/interface/menu_clicks.rs b/crates/horizon-client/src/game/interface/menu_clicks.rs
+index 4834046..1f74a04 100644
+--- a/crates/horizon-client/src/game/interface/menu_clicks.rs
++++ b/crates/horizon-client/src/game/interface/menu_clicks.rs
+@@ -1045,7 +1045,7 @@ impl Game<'_> {
+             let fits = self
+                 .carried
+                 .as_ref()
+-                .is_none_or(|c| armor_slot_accepts(self.res.items(), c, slot));
++                .is_none_or(|c| armor_slot_accepts(self.items(), c, slot));
+             if !fits {
+                 return;
+             }
+diff --git a/crates/horizon-client/src/game/network/remote/apply_packet.rs b/crates/horizon-client/src/game/network/remote/apply_packet.rs
+index ce446b3..d54bdbd 100644
+--- a/crates/horizon-client/src/game/network/remote/apply_packet.rs
++++ b/crates/horizon-client/src/game/network/remote/apply_packet.rs
+@@ -325,7 +325,13 @@ impl Game<'_> {
+                 }));
+             }
+             C::BlockUpdate(p) => self.server_block(p.pos, p.state),
+-            C::AddTransientBlock(p) => self.add_transient_block(p.pos, p.state),
++            C::AddTransientBlock(p) => {
++                let state = self
++                    .remote
++                    .as_ref()
++                    .map_or(p.state, |r| r.chunk_format.local_state(p.state));
++                self.add_transient_block(p.pos, state);
++            }
+             // ClientPacketListener.handleBlockDestruction: another player's crack.
+             C::BlockDestruction(p) => {
+                 self.destroy_block_progress(p.id, p.pos, i32::from(p.progress));
+diff --git a/crates/horizon-client/src/game/network/remote/blocks.rs b/crates/horizon-client/src/game/network/remote/blocks.rs
+index 1fb5436..563196d 100644
+--- a/crates/horizon-client/src/game/network/remote/blocks.rs
++++ b/crates/horizon-client/src/game/network/remote/blocks.rs
+@@ -72,6 +72,10 @@ impl Game<'_> {
+     /// predicted state until the server acknowledges the action; the server's state is
+     /// remembered for then.
+     pub(super) fn server_block_body(&mut self, pos: [i32; 3], state: i32) {
++        let state = self
++            .remote
++            .as_ref()
++            .map_or(state, |r| r.chunk_format.local_state(state));
+         if let Some(p) = self
+             .remote
+             .as_mut()
+diff --git a/crates/horizon-client/src/game/network/remote/connection.rs b/crates/horizon-client/src/game/network/remote/connection.rs
+index 4316dcd..9a28b87 100644
+--- a/crates/horizon-client/src/game/network/remote/connection.rs
++++ b/crates/horizon-client/src/game/network/remote/connection.rs
+@@ -392,6 +392,7 @@ impl Game<'_> {
+             attachments: HashMap::new(),
+             far_terrain: None,
+             splash_sound: Default::default(),
++            local_builtin: builtin.clone(),
+             builtin,
+             status: if transferred {
+                 lang.get("connect.transferring")
+@@ -670,6 +671,7 @@ impl Game<'_> {
+             attachments: HashMap::new(),
+             far_terrain: None,
+             splash_sound: Default::default(),
++            local_builtin: builtin.clone(),
+             builtin: builtin.clone(),
+             status: "Playing Studio Replay".into(),
+             lang,
+diff --git a/crates/horizon-client/src/game/network/remote/level_state.rs b/crates/horizon-client/src/game/network/remote/level_state.rs
+index 1a55cdd..f05d113 100644
+--- a/crates/horizon-client/src/game/network/remote/level_state.rs
++++ b/crates/horizon-client/src/game/network/remote/level_state.rs
+@@ -62,6 +62,28 @@ impl Game<'_> {
+                     .collect()
+             })
+             .unwrap_or_default();
++        if let Some(r) = self.remote.as_mut() {
++            if !registries.fabric_registries.is_empty()
++                || !r.registries.fabric_registries.is_empty()
++            {
++                r.builtin = Arc::clone(&r.local_builtin);
++                for (key, names) in &registries.fabric_registries {
++                    Arc::make_mut(&mut r.builtin).registries.insert(
++                        key.clone(),
++                        horizon_protocol::registry::Ids::from_names(names.clone()),
++                    );
++                }
++                let local = r.local_builtin.get("minecraft:item");
++                let items = registries
++                    .fabric_registries
++                    .iter()
++                    .find(|(key, _)| key == "minecraft:item")
++                    .into_iter()
++                    .flat_map(|(_, items)| items)
++                    .filter(|id| local.is_none_or(|table| table.id(id).is_none()));
++                self.creative_screen.set_fabric_items(items);
++            }
++        }
+         let items = self.server_items(&registries);
+         self.set_server_items(items);
+         if let Some(r) = self.remote.as_mut() {
+@@ -70,8 +92,11 @@ impl Game<'_> {
+             r.painting_variants = painting_variants;
+             let bits = ceil_log2(biomes.len());
+             let column = r.chunk_format.layout();
+-            r.chunk_format =
+-                Arc::new(ChunkFormat::new(&r.dimension, biomes, bits).in_column(column));
++            r.chunk_format = Arc::new(
++                ChunkFormat::new(&r.dimension, biomes, bits)
++                    .with_fabric_states(registries.fabric_states.as_ref())
++                    .in_column(column),
++            );
+             r.registries = registries;
+             r.resolve_clocks();
+         }
+diff --git a/crates/horizon-client/src/game/network/remote/mod.rs b/crates/horizon-client/src/game/network/remote/mod.rs
+index c0158e9..ff550d1 100644
+--- a/crates/horizon-client/src/game/network/remote/mod.rs
++++ b/crates/horizon-client/src/game/network/remote/mod.rs
+@@ -606,6 +606,8 @@ pub(super) struct Remote {
+     /// itself (`splash_sound`).
+     pub(super) splash_sound: horizon_protocol::adapter::splash_sound::SplashSound,
+     pub(super) builtin: Arc<Builtin>,
++    /// Original reports survive proxy reconfiguration without retaining the old server's IDs.
++    local_builtin: Arc<Builtin>,
+     lang: Arc<Language>,
+     pub(in crate::game) registries: Arc<Dynamic>,
+     /// The block, item and fluid tags of `registries` by name, as native mods read them
+diff --git a/crates/horizon-client/src/game/network/remote/tables.rs b/crates/horizon-client/src/game/network/remote/tables.rs
+index 05d4aaa..6be4ce6 100644
+--- a/crates/horizon-client/src/game/network/remote/tables.rs
++++ b/crates/horizon-client/src/game/network/remote/tables.rs
+@@ -47,10 +47,35 @@ impl Game<'_> {
+                 ))
+             })
+             .collect();
+-        if blocks.is_none() && items.is_none() && entities.is_none() && instruments.is_empty() {
++        let fabric_items = registries
++            .fabric_registries
++            .iter()
++            .find(|(key, _)| key == "minecraft:item");
++        if blocks.is_none()
++            && items.is_none()
++            && entities.is_none()
++            && instruments.is_empty()
++            && fabric_items.is_none()
++        {
+             return None;
+         }
+         let mut table = self.res.items().with_tags(blocks, items, entities);
++        if let Some((_, names)) = fabric_items {
++            table.registry_order = names.iter().map(|s| Arc::from(s.as_str())).collect();
++            if let Some(local) = r.local_builtin.get("minecraft:item") {
++                horizon_client::fabric_items::apply_armor_tags(
++                    &mut table,
++                    names.iter().filter(|id| local.id(id).is_none()),
++                    |asset, kind| {
++                        self.armor_stand_assets
++                            .equipment
++                            .get(asset)
++                            .and_then(|kinds| kinds.get(kind))
++                            .is_some_and(|layers| !layers.is_empty())
++                    },
++                );
++            }
++        }
+         for (name, instrument) in instruments {
+             table.instruments.insert(name.to_owned(), instrument);
+         }
+diff --git a/crates/horizon-client/src/game/network/remote_chunks.rs b/crates/horizon-client/src/game/network/remote_chunks.rs
+index 66eb68b..34f56ef 100644
+--- a/crates/horizon-client/src/game/network/remote_chunks.rs
++++ b/crates/horizon-client/src/game/network/remote_chunks.rs
+@@ -40,6 +40,27 @@ pub(super) struct ChunkFormat {
+     pub(super) has_skylight: bool,
+     biome_map: Vec<u16>,
+     biome_bits: u8,
++    fabric: FabricStates,
++}
++
++#[derive(Clone, Default)]
++struct FabricStates {
++    first: u32,
++    states: Arc<[u32]>,
++}
++
++impl FabricStates {
++    #[inline]
++    fn local(&self, raw: u32) -> u32 {
++        if raw < self.first || self.states.is_empty() {
++            raw
++        } else {
++            self.states
++                .get((raw - self.first) as usize)
++                .copied()
++                .unwrap_or(0)
++        }
++    }
+ }
+ 
+ /// Per-worker reusable scratch buffers for [`ChunkFormat::column_with_scratch`].
+@@ -122,6 +143,7 @@ fn unpack_wire_biomes_be(raw_words: &[u8], bits: u8, out: &mut [u32; 64]) {
+ }
+ 
+ fn decode_block_container(
++    fabric: &FabricStates,
+     r: &mut Reader<'_>,
+     ours: Strategy,
+     keep: bool,
+@@ -132,6 +154,7 @@ fn decode_block_container(
+         if !keep {
+             return Ok(None);
+         }
++        let raw = fabric.local(raw);
+         let v = if known_block_state(raw) && u64::from(raw) >> ours.global_bits == 0 {
+             raw
+         } else {
+@@ -164,7 +187,8 @@ fn decode_block_container(
+         let n = r.count(1 << bits).map_err(|e| e.to_string())?;
+         let mut palette = Vec::with_capacity(n);
+         for _ in 0..n {
+-            palette.push(r.varint().map_err(|e| e.to_string())? as u32);
++            let raw = r.varint().map_err(|e| e.to_string())? as u32;
++            palette.push(fabric.local(raw));
+         }
+         palette
+     } else {
+@@ -181,9 +205,19 @@ fn decode_block_container(
+     } else {
+         Strategy::blocks(bits)
+     };
+-    let mut blocks = known_blocks_only(
+-        PalettedContainer::from_wire(strategy, bits, palette, words).map_err(|e| e.to_string())?,
+-    );
++    let blocks =
++        PalettedContainer::from_wire(strategy, bits, palette, words).map_err(|e| e.to_string())?;
++    let blocks = if !has_palette && !fabric.states.is_empty() {
++        let mut cells = [0; 4096];
++        blocks.get_run(0, &mut cells);
++        for raw in &mut cells {
++            *raw = fabric.local(*raw);
++        }
++        PalettedContainer::from_values(ours, &cells)
++    } else {
++        blocks
++    };
++    let mut blocks = known_blocks_only(blocks);
+     if blocks.bits() != 0
+         && let Some(v) = blocks.uniform()
+     {
+@@ -252,8 +286,24 @@ impl ChunkFormat {
+             has_skylight: dimension.has_skylight,
+             biome_map,
+             biome_bits,
++            fabric: FabricStates::default(),
++        }
++    }
++
++    pub(super) fn with_fabric_states(mut self, mapping: Option<&(u32, Vec<u32>)>) -> Self {
++        if let Some((first, states)) = mapping {
++            self.fabric = FabricStates {
++                first: *first,
++                states: Arc::from(states.as_slice()),
++            };
+         }
++        self
++    }
++
++    pub(super) fn local_state(&self, raw: i32) -> i32 {
++        self.fabric.local(raw as u32) as i32
+     }
++
+     /// Decodes into chunks of `column`.
+     pub(super) fn in_column(self, column: ColumnLayout) -> Self {
+         Self { column, ..self }
+@@ -265,6 +315,7 @@ impl ChunkFormat {
+     pub(super) fn with_dimension(&self, dimension: &DimensionType) -> Self {
+         Self {
+             column: self.column,
++            fabric: self.fabric.clone(),
+             ..Self::new(dimension, self.biome_map.clone(), self.biome_bits)
+         }
+     }
+@@ -562,7 +613,7 @@ impl ChunkFormat {
+             let _ = r.bytes(4).map_err(|e| e.to_string())?;
+             let target = offset + i as i32;
+             let in_column = (0..column_i32).contains(&target);
+-            let blocks = decode_block_container(&mut r, ours, in_column)?;
++            let blocks = decode_block_container(&self.fabric, &mut r, ours, in_column)?;
+             let keep_first = need_below && i == 0;
+             let keep_last = need_above && i == self.sections - 1;
+             let biomes =
+@@ -1265,6 +1316,45 @@ mod tests {
+     use super::*;
+     use horizon_protocol::chunk::{ChunkData, Paletted, Section as Wire, Strategy as Wiring};
+ 
++    #[test]
++    fn fabric_maps_single_local_and_global_block_palettes() {
++        let mapping = FabricStates {
++            first: 400,
++            states: Arc::from([403, 402, 400, 401]),
++        };
++        for distinct in [1, 4, 300] {
++            let raw: Vec<i32> = (0..4096)
++                .map(|i| {
++                    if i % distinct < 4 {
++                        400 + i % distinct
++                    } else {
++                        i % distinct
++                    }
++                })
++                .collect();
++            let wire = Paletted::from_values(&raw, Wiring::Blocks, 16);
++            let mut buf = horizon_protocol::buf::Writer::new();
++            wire.write(&mut buf);
++            let mut reader = Reader::new(&buf.data);
++            let blocks = decode_block_container(&mapping, &mut reader, block_strategy(), true)
++                .unwrap()
++                .unwrap();
++            assert_eq!(reader.remaining(), 0);
++            for (i, &id) in raw.iter().enumerate() {
++                let expected = match id {
++                    400 => 403,
++                    401 => 402,
++                    402 => 400,
++                    403 => 401,
++                    _ => id as u32,
++                };
++                assert_eq!(blocks.get(i), expected);
++            }
++        }
++        assert_eq!(mapping.local(404), 0);
++        assert_eq!(FabricStates::default().local(404), 404);
++    }
++
+     /// A column of `state` with biome 1 everywhere, unlit.
+     fn packet(x: i32, state: i32) -> Box<C> {
+         let section = Wire {
+diff --git a/crates/horizon-client/src/mod_content.rs b/crates/horizon-client/src/mod_content.rs
+index 7db3a0e..49c436a 100644
+--- a/crates/horizon-client/src/mod_content.rs
++++ b/crates/horizon-client/src/mod_content.rs
+@@ -1048,6 +1048,8 @@ struct NewItem {
+ mod lang_names;
+ 
+ struct Plan<'a> {
++    // JAR models provide render prototypes. Only the remote server can assign their wire IDs.
++    fabric: crate::fabric_items::Catalog,
+     blocks: Vec<NewBlock<'a>>,
+     items: Vec<NewItem>,
+     /// Every vanilla item id, including items omitted from the search tab.
+@@ -1230,7 +1232,7 @@ pub fn accept_vanilla_shapes(
+ /// Check and accept one mod without disturbing previously accepted mods.
+ pub fn accept_mod(
+     mods: &mut Vec<ContentMod>,
+-    candidate: ContentMod,
++    mut candidate: ContentMod,
+     known: &BTreeSet<String>,
+ ) -> Result<()> {
+     validate_components(&candidate.content, known)?;
+@@ -1244,6 +1246,9 @@ pub fn accept_mod(
+     {
+         return Err(error.into());
+     }
++    if candidate.content.jar_assets_only {
++        crate::fabric_items::prepare_assets(&mut candidate.content)?;
++    }
+     mods.push(candidate);
+     Ok(())
+ }
+@@ -1871,7 +1876,14 @@ impl<'a> Plan<'a> {
+         }
+         let lang = lang_names::for_mods(&sorted);
+         let (vanilla_contexts, warnings) = vanilla_contexts(base, &sorted, &facts, &range)?;
++        let mut fabric = crate::fabric_items::Catalog::new(mods, names.len() as u32);
++        for block in &blocks {
++            if let Some(state) = fabric.blocks.get_mut(&block.decl.id) {
++                *state = block.rename.first;
++            }
++        }
+         Ok(Plan {
++            fabric,
+             blocks,
+             items,
+             vanilla_items,
+@@ -2472,8 +2484,16 @@ impl<'a> Plan<'a> {
+                 // effects and entity types through this report, so new ones get
+                 // the ids after vanilla's, in plan order. Chunk packets carry
+                 // the declared block entity type, not its block's id.
+-                let new_items = self.items.iter().map(|i| i.rename.to.clone());
+-                let new_blocks = self.blocks.iter().map(|b| b.decl.id.clone());
++                let new_items = self
++                    .items
++                    .iter()
++                    .map(|i| i.rename.to.clone())
++                    .filter(|name| !self.fabric.items.contains(name));
++                let new_blocks = self
++                    .blocks
++                    .iter()
++                    .map(|b| b.decl.id.clone())
++                    .filter(|name| !self.fabric.blocks.contains_key(name));
+                 let mut registries = vec![
+                     ("minecraft:item", new_items.collect::<Vec<_>>()),
+                     ("minecraft:block", new_blocks.collect()),
+@@ -2690,7 +2710,12 @@ impl<'a> Plan<'a> {
+         };
+         let stack = |id: &str| J::Str(format!("{{count:1,id:\"{id}\"}}"));
+         // Blocks' items are among `items` already.
+-        let new: Vec<&str> = self.items.iter().map(|i| i.rename.to.as_str()).collect();
++        let new: Vec<&str> = self
++            .items
++            .iter()
++            .map(|i| i.rename.to.as_str())
++            .filter(|name| !self.fabric.items.contains(*name))
++            .collect();
+         let search = tabs
+             .iter()
+             .position(|t| matches!(t.get("type"), Some(J::Str(k)) if k == "SEARCH"));
+@@ -4004,7 +4029,7 @@ fn stamp(
+     for m in mods {
+         parts.push(m.id.clone());
+         if m.content.jar_assets_only {
+-            parts.push("jar client assets only".to_owned());
++            parts.push("jar client assets with equippable prototypes v2".to_owned());
+         }
+         parts.push(format!("jars {}", serde_json::to_string(&m.jars)?));
+         for jar in &m.jars {
+diff --git a/crates/horizon-client/src/mod_content/load_conditions.rs b/crates/horizon-client/src/mod_content/load_conditions.rs
+index a3dc753..dcc4656 100644
+--- a/crates/horizon-client/src/mod_content/load_conditions.rs
++++ b/crates/horizon-client/src/mod_content/load_conditions.rs
+@@ -493,6 +493,12 @@ pub fn build_with_conditions(
+     // listed again it read each vanilla recipe twice, once as `minecraft:<name>`.
+     namespaces.remove("minecraft");
+     overlay.write(MARKER, &serde_json::to_vec(&namespaces)?)?;
++    if !plan.fabric.namespaces.is_empty() {
++        overlay.write(
++            crate::fabric_items::Catalog::FILE,
++            &serde_json::to_vec(&plan.fabric)?,
++        )?;
++    }
+     let requirements =
+         collect_jar_requirements(mods.iter().map(|m| (m.id.as_str(), m.jars.as_slice())))?;
+     overlay.write(JAR_INPUTS, &serde_json::to_vec(&requirements)?)?;
+diff --git a/crates/horizon-client/src/mod_content_tests.rs b/crates/horizon-client/src/mod_content_tests.rs
+index 3a8f9ae..4f8e4e1 100644
+--- a/crates/horizon-client/src/mod_content_tests.rs
++++ b/crates/horizon-client/src/mod_content_tests.rs
+@@ -946,6 +946,7 @@ fn creative_tabs_keep_vanilla_items_missing_from_search() {
+         .into(),
+     };
+     let plan = Plan {
++        fabric: Default::default(),
+         blocks: Vec::new(),
+         items: Vec::new(),
+         vanilla_items: tab.items.iter().cloned().collect(),
+diff --git a/crates/horizon-client/src/net.rs b/crates/horizon-client/src/net.rs
+index 66b54c4..9c416f1 100644
+--- a/crates/horizon-client/src/net.rs
++++ b/crates/horizon-client/src/net.rs
+@@ -1861,22 +1861,27 @@ fn receive_play(
+                 )?;
+                 continue;
+             }
++            let mut input = horizon_protocol::buf::Reader::with_payload_codecs(
++                &payload,
++                &payloads.local.codecs,
++            )
++            .with_fabric(&reader.fabric_codecs);
+             let decoded = if reader.extra_entity_id_field.is_some()
+                 && id == horizon_protocol::ids::play::clientbound::SET_ENTITY_DATA
+             {
+-                let mut r = horizon_protocol::buf::Reader::new(&payload);
+                 (|| {
+-                    let id = r.varint()?;
++                    let id = input.varint()?;
+                     let values = horizon_protocol::entity_data::EntityData::read_with_id(
+-                        &mut r, reader.extra_entity_id_field,
++                        &mut input,
++                        reader.extra_entity_id_field,
+                     )?;
+-                    if r.remaining() != 0 {
++                    if input.remaining() != 0 {
+                         return Err(horizon_protocol::Error::new("trailing entity data"));
+                     }
+                     Ok(play::Clientbound::SetEntityData(play::SetEntityData { id, values }))
+                 })()
+             } else {
+-                play::Clientbound::decode_with_payload_codecs(id, &payload, &payloads.local.codecs)
++                play::Clientbound::decode_reader(id, input)
+             };
+             let packet = match decoded {
+                 Ok(p) => p,
+@@ -2546,10 +2551,13 @@ fn configure(
+                 crate::datapack_net::finish_transfer().map_err(Reason::plain)?;
+                 data_maps.finish().map_err(Reason::plain)?;
+                 registries.custom_components = content_verified;
+-                reader.extra_entity_id_field = (matches!(fabric, crate::fabric_items::Handshake::Verified)
+-                    && resources.description_id("duckmod:duck_spawn_egg").is_some()
+-                    && registries.name(crate::fabric_items::DUCK_VARIANT, 0).is_some())
+-                    .then_some(crate::fabric_items::DUCK_FIELD);
++                let (duck, codecs) = fabric.finish(&mut registries);
++                reader.fabric_codecs = codecs;
++                reader.extra_entity_id_field = (duck
++                    && registries
++                        .name(crate::fabric_items::DUCK_VARIANT, 0)
++                        .is_some())
++                .then_some(crate::fabric_items::DUCK_FIELD);
+                 // A failed write keeps its exception for the disconnect report.
+                 let mut lost = None;
+                 payloads
+diff --git a/crates/horizon-protocol/src/buf.rs b/crates/horizon-protocol/src/buf.rs
+index 7efcc23..3d1d906 100644
+--- a/crates/horizon-protocol/src/buf.rs
++++ b/crates/horizon-protocol/src/buf.rs
+@@ -93,6 +93,7 @@ pub struct Reader<'a> {
+     data: &'a [u8],
+     pos: usize,
+     payload_codecs: Option<&'a crate::packets::custom_payload::PayloadCodecs>,
++    fabric: &'a [Option<crate::item::FabricCodec>],
+     /// What is left of [`MAX_PACKET_HEAP`] for the values decoded so far.
+     heap_left: usize,
+ }
+@@ -102,6 +103,7 @@ impl<'a> Reader<'a> {
+             data,
+             pos: 0,
+             payload_codecs: None,
++            fabric: &[],
+             heap_left: MAX_PACKET_HEAP,
+         }
+     }
+@@ -114,9 +116,19 @@ impl<'a> Reader<'a> {
+             data,
+             pos: 0,
+             payload_codecs: Some(codecs),
++            fabric: &[],
+             heap_left: MAX_PACKET_HEAP,
+         }
+     }
++    /// Additional component types verified for this connection and phase only.
++    pub fn with_fabric(mut self, codecs: &'a [Option<crate::item::FabricCodec>]) -> Self {
++        self.fabric = codecs;
++        self
++    }
++    pub(crate) fn fabric_codec(&self, id: i32) -> Option<crate::item::FabricCodec> {
++        let i = (id as usize).checked_sub(crate::item::component::NAMES.len())?;
++        self.fabric.get(i).copied().flatten()
++    }
+     pub(crate) fn payload_codecs(&self) -> Option<&crate::packets::custom_payload::PayloadCodecs> {
+         self.payload_codecs
+     }
+@@ -302,7 +314,7 @@ impl<'a> Reader<'a> {
+         len: usize,
+         read: impl FnOnce(&mut Reader<'a>) -> Result<T>,
+     ) -> Result<T> {
+-        let mut inner = Reader::new(self.bytes(len)?);
++        let mut inner = Reader::new(self.bytes(len)?).with_fabric(self.fabric);
+         inner.heap_left = self.heap_left;
+         let out = read(&mut inner);
+         self.heap_left = inner.heap_left;
+@@ -316,7 +328,7 @@ impl<'a> Reader<'a> {
+         bytes: &'a [u8],
+         read: impl FnOnce(&mut Reader<'a>) -> Result<T>,
+     ) -> Result<T> {
+-        let mut inner = Reader::new(bytes);
++        let mut inner = Reader::new(bytes).with_fabric(self.fabric);
+         inner.heap_left = self.heap_left;
+         inner.payload_codecs = self.payload_codecs;
+         let out = read(&mut inner);
+diff --git a/crates/horizon-protocol/src/connection.rs b/crates/horizon-protocol/src/connection.rs
+index 7985cb4..6c71708 100644
+--- a/crates/horizon-protocol/src/connection.rs
++++ b/crates/horizon-protocol/src/connection.rs
+@@ -133,6 +133,8 @@ const RELEASE_CAPACITY: usize = 1 << 20;
+ pub struct ConnReader {
+     /// Extra registry ID field (index, serializer) agreed for this connection.
+     pub extra_entity_id_field: Option<(u8, i32)>,
++    /// Indexed relative to the end of the vanilla component table.
++    pub fabric_codecs: Vec<Option<crate::item::FabricCodec>>,
+     memory: bool,
+     stream: Stream,
+     /// Bytes read: `buffer[start..end]` are not consumed yet, and reads go
+@@ -330,6 +332,7 @@ impl Connection {
+         Ok(Self {
+             reader: ConnReader {
+                 extra_entity_id_field: None,
++                fabric_codecs: Vec::new(),
+                 memory,
+                 stream,
+                 buffer: Vec::new(),
+diff --git a/crates/horizon-protocol/src/item.rs b/crates/horizon-protocol/src/item.rs
+index 5dc2c57..23c9422 100644
+--- a/crates/horizon-protocol/src/item.rs
++++ b/crates/horizon-protocol/src/item.rs
+@@ -61,6 +61,50 @@ impl Drop for Nested {
+ /// `adapter::pinned_ids::data_component_type`); `NAMES` indexes each type's identifier by id.
+ pub use crate::adapter::pinned_ids::data_component_type as component;
+ 
++/// Small, statically identified subset of extra stream codecs. Registry sync
++/// supplies IDs only, never an executable decoder or a length for these values.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum FabricCodec {
++    Bool,
++    VarInt,
++    Utf8,
++    BlockPosList,
++}
++
++impl FabricCodec {
++    pub fn from_name(name: &str) -> Option<Self> {
++        match name {
++            "BOOL" => Some(Self::Bool),
++            "VAR_INT" => Some(Self::VarInt),
++            "STRING_UTF8" => Some(Self::Utf8),
++            "BLOCK_POS_LIST" => Some(Self::BlockPosList),
++            _ => None,
++        }
++    }
++
++    fn read(self, r: &mut Reader) -> Result<Component> {
++        let start = r.position();
++        match self {
++            Self::Bool => {
++                r.bool()?;
++            }
++            Self::VarInt => {
++                r.varint()?;
++            }
++            Self::Utf8 => {
++                r.string(32767)?;
++            }
++            Self::BlockPosList => {
++                let count = r.count(4096)?;
++                r.bytes(count * 8)?;
++            }
++        }
++        let bytes = r.since(start);
++        r.charge(bytes.len())?;
++        Ok(Component::Raw(bytes.to_vec()))
++    }
++}
++
+ /// `EquipmentSlotGroup`'s serialized names by network id (`EquipmentSlotGroup.BY_ID`): the slot
+ /// group an [`component::ATTRIBUTE_MODIFIERS`] entry applies in.
+ pub const EQUIPMENT_SLOT_GROUPS: [&str; 11] = [
+@@ -540,6 +584,9 @@ impl Component {
+             }
+             other if custom::contains(other) => Self::Nbt(r.nbt()?),
+             other => {
++                if let Some(codec) = r.fabric_codec(other) {
++                    return codec.read(r);
++                }
+                 let start = r.position();
+                 skip::component(other, r)?;
+                 Self::Raw(r.since(start).to_vec())
+@@ -1447,7 +1494,20 @@ impl WirePatch {
+         for _ in 0..positive {
+             let raw = r.varint()?;
+             let len = r.count(r.remaining())?;
+-            if let Some((kind, component, _)) = r.within(len, |r| read_added(raw, r))? {
++            // A cached patch was already read with the connection's codecs.
++            // Its length prefixes let us retain an external value verbatim
++            // without losing vanilla values after it. Never do this for an
++            // incoming Slot, whose values have no length prefix.
++            if ids::active().is_none()
++                && (component::NAMES.len()..crate::registry::MAX_REGISTRY_ENTRIES)
++                    .contains(&(raw as usize))
++                && !custom::contains(raw)
++            {
++                r.charge(len)?;
++                let value = Component::Raw(r.bytes(len)?.to_vec());
++                Reader::grow_charged(&mut added, positive);
++                added.push((raw, value));
++            } else if let Some((kind, component, _)) = r.within(len, |r| read_added(raw, r))? {
+                 Reader::grow_charged(&mut added, positive);
+                 added.push((kind, component));
+             }
+@@ -1780,10 +1840,9 @@ fn read_stack(r: &mut Reader, delimited: bool) -> Result<Option<Stack>> {
+             let len = r.count(r.remaining())?;
+             r.within(len, |component_reader| {
+                 let read = read_added(raw, component_reader)?;
+-                if read
+-                    .as_ref()
+-                    .is_some_and(|(kind, ..)| custom::contains(*kind))
+-                    && component_reader.remaining() != 0
++                if read.as_ref().is_some_and(|(kind, ..)| {
++                    custom::contains(*kind) || component_reader.fabric_codec(*kind).is_some()
++                }) && component_reader.remaining() != 0
+                 {
+                     return Err(crate::Error::new("trailing custom component data"));
+                 }
+diff --git a/crates/horizon-protocol/src/packets/mod.rs b/crates/horizon-protocol/src/packets/mod.rs
+index dc635bc..487d540 100644
+--- a/crates/horizon-protocol/src/packets/mod.rs
++++ b/crates/horizon-protocol/src/packets/mod.rs
+@@ -56,7 +56,7 @@ macro_rules! packet_enum {
+             pub fn decode_with_payload_codecs(id: i32, payload: &[u8], codecs: &$crate::packets::custom_payload::PayloadCodecs) -> $crate::Result<Self> {
+                 Self::decode_reader(id, $crate::buf::Reader::with_payload_codecs(payload, codecs))
+             }
+-            fn decode_reader(id: i32, mut r: $crate::buf::Reader<'_>) -> $crate::Result<Self> {
++            pub fn decode_reader(id: i32, mut r: $crate::buf::Reader<'_>) -> $crate::Result<Self> {
+                 use $ids as ids;
+                 let packet = match id {
+                     $(ids::$id => Self::$variant(<$crate::packet_codec!($ty $(, $codec)?) as $crate::buf::Codec<$ty>>::read(&mut r)
+diff --git a/crates/horizon-protocol/src/registry.rs b/crates/horizon-protocol/src/registry.rs
+index 090f91a..cca52ee 100644
+--- a/crates/horizon-protocol/src/registry.rs
++++ b/crates/horizon-protocol/src/registry.rs
+@@ -169,6 +169,10 @@ pub struct Dynamic {
+     pub custom_components: bool,
+     /// Negotiated for this configuration only, on the native 26.3 wire.
+     pub polymer_tabs: bool,
++    /// Fabric built-ins are session-scoped, distinct from RegistryData and local content.
++    pub fabric_registries: Vec<(String, Vec<String>)>,
++    /// First non-vanilla block state and server-to-local mapping for this connection.
++    pub fabric_states: Option<(u32, Vec<u32>)>,
+     /// The `horizon:menu_extra` payload layout the peer serves: the revision its
+     /// configuration query carried, 0 when it never asked (the legacy layout).
+     pub menu_extra_revision: u8,
+@@ -224,6 +228,8 @@ impl Dynamic {
+             tags,
+             custom_components: _,
+             polymer_tabs: _,
++            fabric_registries,
++            fabric_states,
+             menu_extra_revision: _,
+             entry_count: _,
+             entry_bytes: _,
+@@ -238,6 +244,8 @@ impl Dynamic {
+         );
+         tags.iter().fold(
+             registry_bytes
++                .saturating_add(fabric_registries.owned_heap_bytes())
++                .saturating_add(fabric_states.owned_heap_bytes())
+                 .saturating_add(
+                     fresh_hash_table_bytes::<(String, HashMap<String, Vec<i32>>)>(tags.capacity()),
+                 ),
