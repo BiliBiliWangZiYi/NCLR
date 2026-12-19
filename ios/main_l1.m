@@ -4421,10 +4421,12 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
 - (void)reloadMods;
 - (void)migrateLegacyMods;
 - (BOOL)importModAtURL:(NSURL *)url error:(NSString **)error;
+- (BOOL)importYSMAtURLs:(NSArray<NSURL *> *)urls error:(NSString **)error;
 - (void)deleteMod:(NCLRMod *)mod;
 - (void)setMod:(NCLRMod *)mod enabled:(BOOL)enabled;
 - (NSString *)versionsDirectory;
 - (NSString *)modsDirectory;
+- (NSString *)ysmDataDirectory;
 - (NSString *)configPath;
 @end
 
@@ -4462,6 +4464,15 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
 
 - (NSString *)configPath {
     return [NCLRDocuments() stringByAppendingPathComponent:@"nclr-launcher.json"];
+}
+
+- (NSString *)ysmDataDirectory {
+    // Horizon's `Host::data_files()` root for the YSM mod:
+    // <game directory>/horizon-mod-data/<mod id>/.
+    NSString *path = [[NCLRDocuments() stringByAppendingPathComponent:@"horizon-mod-data"]
+        stringByAppendingPathComponent:@"ysm"];
+    NCLRCreateDirectory(path);
+    return path;
 }
 
 - (void)load {
@@ -4629,6 +4640,59 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
         }
     }
     return ok;
+}
+
+- (BOOL)importYSMAtURLs:(NSArray<NSURL *> *)urls error:(NSString **)error {
+    if (urls.count == 0) {
+        if (error) {
+            *error = @"没有选择 .ysm 文件。";
+        }
+        return NO;
+    }
+    for (NSURL *url in urls) {
+        if (![url.pathExtension.lowercaseString isEqualToString:@"ysm"]) {
+            if (error) {
+                *error = @"只能导入 .ysm 模型文件。";
+            }
+            return NO;
+        }
+    }
+    NSString *directory = [self ysmDataDirectory];
+    NSFileManager *fileManager = [NSFileManager defaultManager];
+    for (NSURL *url in urls) {
+        BOOL scoped = [url startAccessingSecurityScopedResource];
+        NSString *path = url.path;
+        BOOL isDirectory = NO;
+        BOOL exists = path.length > 0 &&
+            [fileManager fileExistsAtPath:path isDirectory:&isDirectory];
+        NSString *name = url.lastPathComponent;
+        if (!exists || isDirectory || name.length == 0) {
+            if (scoped) {
+                [url stopAccessingSecurityScopedResource];
+            }
+            if (error) {
+                *error = @"只能导入 .ysm 文件。";
+            }
+            return NO;
+        }
+        NSString *destination = [directory stringByAppendingPathComponent:name];
+        [fileManager removeItemAtPath:destination error:nil];
+        NSError *copyError = nil;
+        BOOL ok = [fileManager copyItemAtURL:url
+                                      toURL:[NSURL fileURLWithPath:destination]
+                                      error:&copyError];
+        if (scoped) {
+            [url stopAccessingSecurityScopedResource];
+        }
+        if (!ok) {
+            if (error) {
+                *error = copyError.localizedDescription ?:
+                    [NSString stringWithFormat:@"无法导入 %@", name];
+            }
+            return NO;
+        }
+    }
+    return YES;
 }
 
 - (void)deleteMod:(NCLRMod *)mod {
@@ -6687,7 +6751,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     __weak typeof(self) weakSelf = self;
     [self hostPage:@"mods" values:@{
         @"title": @"模组",
-        @"empty": @"还没有模组。点击右上角导入 .hmod 文件；Java .jar 不会被 Horizon 加载。",
+        @"empty": @"还没有模组。点击右上角导入 .hmod 或 .ysm 文件；Java .jar 不会被 Horizon 加载。",
         @"refusals": NCLRWasmRefusalText() ?: @"",
         @"rows": [self modRows],
     } action:^(NSString *action, NSDictionary *values) {
@@ -6725,7 +6789,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
         initWithDocumentTypes:@[@"public.data"] inMode:UIDocumentPickerModeImport];
     picker.delegate = self;
-    picker.allowsMultipleSelection = NO;
+    picker.allowsMultipleSelection = YES;
     [self presentViewController:picker animated:YES completion:nil];
 }
 
@@ -6733,18 +6797,46 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     if (self.onOpenDownload) self.onOpenDownload(0);
 }
 
+- (void)showImportError:(NSString *)message {
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"导入失败"
+                                                                   message:message ?: @"无法导入"
+                                                            preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
 - (void)documentPicker:(UIDocumentPickerViewController *)controller
     didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
+    NSMutableArray<NSURL *> *models = [NSMutableArray array];
+    NSMutableArray<NSURL *> *mods = [NSMutableArray array];
+    for (NSURL *url in urls) {
+        if ([url.pathExtension.lowercaseString isEqualToString:@"ysm"]) {
+            [models addObject:url];
+        } else {
+            [mods addObject:url];
+        }
+    }
     NSString *error = nil;
-    if (![NCLRStore.shared importModAtURL:urls.firstObject error:&error]) {
-        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"导入失败"
-                                                                       message:error ?: @"无法导入"
-                                                                preferredStyle:UIAlertControllerStyleAlert];
-        [alert addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
-        [self presentViewController:alert animated:YES completion:nil];
+    if (models.count > 0 && ![NCLRStore.shared importYSMAtURLs:models error:&error]) {
+        [self showImportError:error ?: @"无法导入"];
         return;
     }
+    for (NSURL *url in mods) {
+        if (![NCLRStore.shared importModAtURL:url error:&error]) {
+            [self showImportError:error ?: @"无法导入"];
+            return;
+        }
+    }
     if (self.onDataChanged) self.onDataChanged();
+    if (models.count > 0) {
+        UIAlertController *alert = [UIAlertController
+            alertControllerWithTitle:@"已导入 YSM 模型"
+                             message:[NSString stringWithFormat:@"已将 %lu 个 .ysm 文件保存到 horizon-mod-data/ysm。",
+                                                                (unsigned long)models.count]
+                      preferredStyle:UIAlertControllerStyleAlert];
+        [alert addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
+        [self presentViewController:alert animated:YES completion:nil];
+    }
 }
 
 - (void)showModAtIndex:(NSInteger)index {
