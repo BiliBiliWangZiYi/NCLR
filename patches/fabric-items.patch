@@ -1,0 +1,424 @@
+diff --git a/crates/horizon-client/src/mod_content.rs b/crates/horizon-client/src/mod_content.rs
+--- a/crates/horizon-client/src/mod_content.rs
++++ b/crates/horizon-client/src/mod_content.rs
+@@ -2503,6 +2503,7 @@
+                     let new_menus = self.menu_types.iter().map(|m| m.id.clone());
+                     registries.push(("minecraft:menu", new_menus.collect()));
+                 }
++                crate::fabric_items::order_registries(&mut registries);
+                 for (registry, names) in registries {
+                     let Some(J::Obj(entries)) =
+                         doc.get_mut(registry).and_then(|r| r.get_mut("entries"))
+diff --git a/crates/horizon-client/src/game/modding/mods/mod.rs b/crates/horizon-client/src/game/modding/mods/mod.rs
+--- a/crates/horizon-client/src/game/modding/mods/mod.rs
++++ b/crates/horizon-client/src/game/modding/mods/mod.rs
+@@ -1561,7 +1561,7 @@
+ /// from, and their thrown types, as their mob effects: set once, from the
+ /// startup root. Living types are mobs, loaded with vanilla's from the
+ /// content root's `entity-types.json`.
+-fn register_entity_types(mods: &[horizon_client::mod_content::ContentMod]) {
++pub(in crate::game) fn register_entity_types(mods: &[horizon_client::mod_content::ContentMod]) {
+     use horizon_client::{lan::tracking, projectiles};
+     let mut types = horizon_client::mod_content::entity_types(mods);
+     let templates = types.iter().map(|t| (t.id.clone(), t.template.clone()));
+diff --git a/crates/horizon-client/src/client_lib.rs b/crates/horizon-client/src/client_lib.rs
+--- a/crates/horizon-client/src/client_lib.rs
++++ b/crates/horizon-client/src/client_lib.rs
+@@ -138,6 +138,7 @@
+ pub mod menu_extra_net;
+ pub mod merchant;
+ pub mod mobs;
++pub mod fabric_items;
+ pub mod mod_content;
+ pub mod mod_registry;
+ pub mod modgen;
+diff --git a/crates/horizon-client/src/net.rs b/crates/horizon-client/src/net.rs
+--- a/crates/horizon-client/src/net.rs
++++ b/crates/horizon-client/src/net.rs
+@@ -1861,11 +1861,24 @@
+                 )?;
+                 continue;
+             }
+-            let packet = match play::Clientbound::decode_with_payload_codecs(
+-                id,
+-                &payload,
+-                &payloads.local.codecs,
+-            ) {
++            let decoded = if reader.extra_entity_id_field.is_some()
++                && id == horizon_protocol::ids::play::clientbound::SET_ENTITY_DATA
++            {
++                let mut r = horizon_protocol::buf::Reader::new(&payload);
++                (|| {
++                    let id = r.varint()?;
++                    let values = horizon_protocol::entity_data::EntityData::read_with_id(
++                        &mut r, reader.extra_entity_id_field,
++                    )?;
++                    if r.remaining() != 0 {
++                        return Err(horizon_protocol::Error::new("trailing entity data"));
++                    }
++                    Ok(play::Clientbound::SetEntityData(play::SetEntityData { id, values }))
++                })()
++            } else {
++                play::Clientbound::decode_with_payload_codecs(id, &payload, &payloads.local.codecs)
++            };
++            let packet = match decoded {
+                 Ok(p) => p,
+                 Err(err) => {
+                     if let Some(wire) = shared_writer
+@@ -2281,6 +2294,10 @@
+ ) -> Result<Dynamic, Reason> {
+     let mut registries = Dynamic::default();
+     let mut content_verified = false;
++    let mut fabric = crate::fabric_items::Handshake::default();
++    let current_wire = horizon_mod_package::mod_list::java_native_server()
++        && writer.lock().unwrap().as_ref()
++        .is_some_and(|w| w.wire_protocol() == PROTOCOL_VERSION);
+     payloads.begin_configuration();
+     let mut negotiation =
+         horizon_protocol::payload_negotiation::Negotiation::new(payloads.local.manifest.clone());
+@@ -2378,6 +2395,15 @@
+                 }
+             }
+             cfg::Clientbound::CustomPayload(p) => {
++                if current_wire && let Some(response) = fabric
++                    .receive(&p.channel, &p.data, resources)
++                    .map_err(|e| Reason::plain(e.to_string()))?
++                {
++                    reply(cfg::Serverbound::CustomPayload(response))?;
++                    if p.channel != "minecraft:register" {
++                        continue;
++                    }
++                }
+                 let endpoint = crate::raw_payloads::Endpoint::client(
+                     writer.clone(),
+                     configuring.clone(),
+@@ -2514,6 +2540,10 @@
+                 crate::datapack_net::finish_transfer().map_err(Reason::plain)?;
+                 data_maps.finish().map_err(Reason::plain)?;
+                 registries.custom_components = content_verified;
++                reader.extra_entity_id_field = (matches!(fabric, crate::fabric_items::Handshake::Verified)
++                    && resources.description_id("duckmod:duck_spawn_egg").is_some()
++                    && registries.name(crate::fabric_items::DUCK_VARIANT, 0).is_some())
++                    .then_some(crate::fabric_items::DUCK_FIELD);
+                 // A failed write keeps its exception for the disconnect report.
+                 let mut lost = None;
+                 payloads
+diff --git a/crates/horizon-client/src/game/modding/native_entity_refs.rs b/crates/horizon-client/src/game/modding/native_entity_refs.rs
+--- a/crates/horizon-client/src/game/modding/native_entity_refs.rs
++++ b/crates/horizon-client/src/game/modding/native_entity_refs.rs
+@@ -1891,8 +1891,21 @@
+         role: super::super::execution_role::ExecutionRole,
+         test: impl FnOnce(&mut super::Game<'_>),
+     ) {
++        with_resource_root(
++            horizon_assets::resource_source::ResourceRoot::directory(root),
++            role,
++            test,
++        );
++    }
++
++    pub(in crate::game) fn with_resource_root(
++        resources: horizon_assets::resource_source::ResourceRoot,
++        role: super::super::execution_role::ExecutionRole,
++        test: impl FnOnce(&mut super::Game<'_>),
++    ) {
+         use super::super::{Audio, Game, Options, Progress, Settings, load_resources};
+         use mod_api::Authority;
++        let root = resources.prepared().to_path_buf();
+ 
+         // Parts registration replaces its metadata snapshot. Finish registration before
+         // loading the resource graph, whose registry retains one immutable worker snapshot.
+@@ -1920,7 +1933,7 @@
+         let settings = Settings::default();
+         let loading = resource_load_lock();
+         let loaded = load_resources(
+-            horizon_assets::resource_source::ResourceRoot::directory(root.clone()),
++            resources,
+             Vec::new(),
+             None,
+             &root,
+diff --git a/crates/horizon-client/src/game/network/remote/mapping_press_tests.rs b/crates/horizon-client/src/game/network/remote/mapping_press_tests.rs
+--- a/crates/horizon-client/src/game/network/remote/mapping_press_tests.rs
++++ b/crates/horizon-client/src/game/network/remote/mapping_press_tests.rs
+@@ -10,6 +10,8 @@
+ mod input_burst_tests;
+ #[path = "nclr_live_tests.rs"]
+ mod nclr_live_tests;
++#[path = "fabric_item_tests.rs"]
++mod fabric_item_tests;
+ #[path = "pixel_touch_tests.rs"]
+ mod pixel_touch_tests;
+ 
+diff --git a/crates/horizon-client-lib/Cargo.toml b/crates/horizon-client-lib/Cargo.toml
+--- a/crates/horizon-client-lib/Cargo.toml
++++ b/crates/horizon-client-lib/Cargo.toml
+@@ -16,6 +16,7 @@
+ path = "../horizon-client/src/client_lib.rs"
+ 
+ [dependencies]
++hzr-export-models = { path = "../hzr-export-models" }
+ hzr-p2p = { path = "../hzr-p2p" }
+ horizon-guest-stack = { path = "../horizon-guest-stack" }
+ horizon-mod-api-macros = { path = "../horizon-mod-api-macros" }
+diff --git a/crates/horizon-protocol/src/connection.rs b/crates/horizon-protocol/src/connection.rs
+--- a/crates/horizon-protocol/src/connection.rs
++++ b/crates/horizon-protocol/src/connection.rs
+@@ -131,6 +131,8 @@
+ const RELEASE_CAPACITY: usize = 1 << 20;
+ 
+ pub struct ConnReader {
++    /// Extra registry ID field (index, serializer) agreed for this connection.
++    pub extra_entity_id_field: Option<(u8, i32)>,
+     memory: bool,
+     stream: Stream,
+     /// Bytes read: `buffer[start..end]` are not consumed yet, and reads go
+@@ -327,6 +329,7 @@
+         let memory = matches!(stream, Stream::Memory(_));
+         Ok(Self {
+             reader: ConnReader {
++                extra_entity_id_field: None,
+                 memory,
+                 stream,
+                 buffer: Vec::new(),
+diff --git a/crates/horizon-protocol/src/entity_data.rs b/crates/horizon-protocol/src/entity_data.rs
+--- a/crates/horizon-protocol/src/entity_data.rs
++++ b/crates/horizon-protocol/src/entity_data.rs
+@@ -680,8 +680,11 @@
+ 
+ /// (index, serializer id, value) entries.
+ pub struct EntityData;
+-impl Codec<Vec<(u8, i32, Value)>> for EntityData {
+-    fn read(r: &mut Reader) -> Result<Vec<(u8, i32, Value)>> {
++impl EntityData {
++    pub fn read_with_id(
++        r: &mut Reader,
++        extra: Option<(u8, i32)>,
++    ) -> Result<Vec<(u8, i32, Value)>> {
+         let mut out = Vec::new();
+         loop {
+             let index = r.u8()?;
+@@ -689,6 +692,10 @@
+                 return Ok(out);
+             }
+             let wire_kind = r.varint()?;
++            if extra == Some((index, wire_kind)) {
++                out.push((index, wire_kind, Value::Id(r.varint()?)));
++                continue;
++            }
+             if wire_kind == 16 && ids::quirks().shoulder_parrots_as_nbt {
+                 // Player.DATA_SHOULDER_LEFT/RIGHT: only parrots occupy shoulders in vanilla. 1.21.9
+                 // replaced their entity NBT with an optional Parrot.Variant (0 = absent, id + 1).
+@@ -727,6 +734,11 @@
+                 }
+             }
+         }
++    }
++}
++impl Codec<Vec<(u8, i32, Value)>> for EntityData {
++    fn read(r: &mut Reader) -> Result<Vec<(u8, i32, Value)>> {
++        Self::read_with_id(r, None)
+     }
+     fn write(v: &Vec<(u8, i32, Value)>, w: &mut Writer) {
+         for (index, kind, value) in v {
+diff --git a/crates/horizon-client/src/game/network/remote_mob_data.rs b/crates/horizon-client/src/game/network/remote_mob_data.rs
+--- a/crates/horizon-client/src/game/network/remote_mob_data.rs
++++ b/crates/horizon-client/src/game/network/remote_mob_data.rs
+@@ -459,7 +459,19 @@
+     game_time: i64,
+ ) {
+     let species = m.species();
+-    for (index, _, value) in values {
++    for (index, serializer, value) in values {
++        if m.kind.id == horizon_client::fabric_items::DUCK && *index == 18 {
++            use horizon_client::fabric_items::{DUCK_FIELD, DUCK_VARIANT};
++            if (*index, *serializer) == DUCK_FIELD && let Value::Id(id) = value {
++                m.extra.variant = match registries.name(DUCK_VARIANT, *id) {
++                    Some("duckmod:warm") => 1,
++                    Some("duckmod:cold") => 2,
++                    Some("duckmod:temperate") => 0,
++                    _ => continue,
++                };
++            }
++            continue;
++        }
+         let registry = match (species, *index, value) {
+             (Species::Cat, 20, Value::Id(_)) => "minecraft:cat_variant",
+             (Species::Wolf, 23, Value::Id(_)) => "minecraft:wolf_variant",
+diff --git a/crates/horizon-client/src/mobs.rs b/crates/horizon-client/src/mobs.rs
+--- a/crates/horizon-client/src/mobs.rs
++++ b/crates/horizon-client/src/mobs.rs
+@@ -606,6 +606,13 @@
+             let fields = MobType::catalog_fields(&defaults, attributes);
+             let mut layers = crate::fast_hash::FxHashMap::default();
+             if let Some(all) = models.as_ref().and_then(|m| m.value().as_object()) {
++                if model_key == crate::fabric_items::DUCK_MODEL {
++                    for key in [crate::fabric_items::DUCK_BABY, crate::fabric_items::DUCK_COLD] {
++                        if let Some(row) = all.get(key) {
++                            layers.insert(key.to_owned(), Arc::new(Part::parse("root", row)));
++                        }
++                    }
++                }
+                 for prefix in def.layer_prefixes() {
+                     let start = format!("minecraft:{prefix}#");
+                     for (k, v) in all.iter().filter(|(k, _)| k.starts_with(&start)) {
+diff --git a/crates/horizon-client/src/mobs/render.rs b/crates/horizon-client/src/mobs/render.rs
+--- a/crates/horizon-client/src/mobs/render.rs
++++ b/crates/horizon-client/src/mobs/render.rs
+@@ -501,6 +501,13 @@
+             if m.slim { "player_slim#main" } else { "main" }.into(),
+             m.skin.as_deref().unwrap_or(&m.kind.texture).into(),
+         );
++    }
++    if m.kind.id == crate::fabric_items::DUCK
++        && m.kind.layer(crate::fabric_items::DUCK_BABY).is_some()
++        && m.kind.layer(crate::fabric_items::DUCK_COLD).is_some()
++    {
++        let (model, texture) = crate::fabric_items::duck_appearance(m.extra.variant, baby);
++        return (model.into(), texture.into());
+     }
+     if super::has_content_texture(&m.kind.id) {
+         return (m.kind.model_name().into(), m.kind.texture.as_str().into());
+@@ -3001,6 +3008,9 @@
+             Some(skin_3d) => (skin_3d, false),
+             // A content type that names a baked model draws it, never the
+             // template species layer table entry (ravager#main).
++            None if m.kind.id == crate::fabric_items::DUCK && model_key.starts_with("duckmod:") => {
++                (m.kind.layer(&model_key).unwrap_or(&m.kind.model), false)
++            }
+             None if crate::mobs::is_content_model(&m.kind.id) => (&m.kind.model, false),
+             None => match m.kind.layer(&model_key) {
+                 Some(layer) => (layer, true),
+diff --git a/crates/horizon-mod-package/src/mod_list.rs b/crates/horizon-mod-package/src/mod_list.rs
+--- a/crates/horizon-mod-package/src/mod_list.rs
++++ b/crates/horizon-mod-package/src/mod_list.rs
+@@ -14,6 +14,25 @@
+ const WASM_MEMORY_CAP: &str = "wasm.memory_cap_mib";
+ /// The folder holding `.hmod` files, beside `options.txt`.
+ pub const DIR: &str = "horizon-mods";
++
++// The iOS launcher sets this at profile selection, before the engine scans
++// installed packages. A normal launch (including a missing setting) is off.
++static JAVA_NATIVE_SERVER: std::sync::atomic::AtomicBool =
++    std::sync::atomic::AtomicBool::new(false);
++
++pub fn set_java_native_server(enabled: bool) {
++    JAVA_NATIVE_SERVER.store(enabled, std::sync::atomic::Ordering::Release);
++}
++
++pub fn java_native_server() -> bool {
++    JAVA_NATIVE_SERVER.load(std::sync::atomic::Ordering::Acquire)
++}
++
++/// Match the original converter's manifest, including already installed and
++/// renamed files. Ordinary content with a similar filename stays independent.
++pub fn jar_profile(m: &crate::Manifest) -> bool {
++    m.description.starts_with("Imported from a Fabric JAR")
++}
+ /// Where the launcher installs native mods (`<id>.hmod`), beside [`DIR`]. They run only in a
+ /// game the launcher built with them.
+ pub const NATIVE_DIR: &str = "horizon-native-mods";
+diff --git a/crates/horizon-mod-package/src/manifest.rs b/crates/horizon-mod-package/src/manifest.rs
+--- a/crates/horizon-mod-package/src/manifest.rs
++++ b/crates/horizon-mod-package/src/manifest.rs
+@@ -1516,6 +1516,25 @@
+         .map(|e| e.path())
+         .filter(|p| p.extension().is_some_and(|e| e == "hmod") || p.join(MANIFEST).is_file())
+         .collect();
++    // Exclude converted JARs before package snapshots, the in-game Mods
++    // screen and content selection. Never change the player's saved switches.
++    #[cfg(not(target_arch = "wasm32"))]
++    if dir.ends_with(crate::mod_list::DIR) && !crate::mod_list::java_native_server() {
++        found.retain(|path| {
++            let bytes = if path.is_dir() {
++                let mut data = Vec::new();
++                std::fs::File::open(path.join(MANIFEST)).ok()
++                    .and_then(|f| f.take(65537).read_to_end(&mut data).ok())
++                    .map(|_| data)
++            } else {
++                Package::entry(path, MANIFEST, 65536).ok().flatten()
++            };
++            !bytes.as_deref()
++                .and_then(|b| std::str::from_utf8(b).ok())
++                .and_then(|s| Manifest::parse(s).ok())
++                .is_some_and(|m| crate::mod_list::jar_profile(&m))
++        });
++    }
+     found.sort();
+     found
+ }
+diff --git a/crates/horizon-client/src/title/preset_buttons.rs b/crates/horizon-client/src/title/preset_buttons.rs
+--- a/crates/horizon-client/src/title/preset_buttons.rs
++++ b/crates/horizon-client/src/title/preset_buttons.rs
+@@ -72,6 +72,11 @@
+                     .identified("minecraft-realms")
+                     .key("menu.online"),
+                 ];
++                if horizon_mod_package::mod_list::java_native_server() {
++                    // Keep the multiplayer row centred in the remaining stack.
++                    buttons.retain(|button| button.id == 4);
++                    y -= 24.0;
++                }
+                 for (i, (id, button)) in added.into_iter().enumerate() {
+                     let mut added = b(
+                         cx - 100.0,
+diff --git a/crates/horizon-client/src/title.rs b/crates/horizon-client/src/title.rs
+--- a/crates/horizon-client/src/title.rs
++++ b/crates/horizon-client/src/title.rs
+@@ -1533,6 +1533,9 @@
+     }
+     /// Vanilla bypasses the selector when there are no saves.
+     pub fn enter_singleplayer(&mut self) {
++        if horizon_mod_package::mod_list::java_native_server() {
++            return;
++        }
+         self.search.clear();
+         self.search_focused = true;
+         self.scroll.set(crate::ui::Scroll::default());
+@@ -3263,6 +3266,9 @@
+             return Action::None;
+         }
+         match (&mut self.mode, hit) {
++            (Mode::Main, Some(1 | 8)) if horizon_mod_package::mod_list::java_native_server() => {
++                Action::None
++            }
+             (Mode::Main, Some(1)) => {
+                 // The title button is no longer part of the world-select screen.
+                 // Clear it so Enter can activate the selected world after a
+diff --git a/crates/horizon-client/src/title/tests.rs b/crates/horizon-client/src/title/tests.rs
+--- a/crates/horizon-client/src/title/tests.rs
++++ b/crates/horizon-client/src/title/tests.rs
+@@ -4,6 +4,34 @@
+     fs,
+     sync::atomic::{AtomicUsize, Ordering},
+ };
++
++#[test]
++#[ignore = "run in a dedicated test process because the launcher profile is global"]
++fn java_native_server_menu_switch() {
++    use horizon_mod_package::mod_list::set_java_native_server;
++    for server in [false, true, false] {
++        set_java_native_server(server);
++        let mut f = Fixture::new();
++        let buttons = f.title.buttons(480.0, 262.0);
++        let ids: Vec<_> = buttons.iter().map(|b| b.id).collect();
++        for id in [1, 8] {
++            assert_eq!(ids.contains(&id), !server);
++        }
++        for id in [2, 3, 4] {
++            assert!(ids.contains(&id));
++        }
++        if server {
++            assert_eq!(ids[0], 4);
++            f.title.enter_singleplayer();
++            assert!(matches!(f.title.mode, Mode::Main));
++            f.click("Multiplayer");
++            assert!(matches!(f.title.mode, Mode::MultiplayerWarning { .. } | Mode::Multiplayer(_)));
++        } else {
++            f.title.enter_singleplayer();
++            assert!(!matches!(f.title.mode, Mode::Main));
++        }
++    }
++}
+ 
+ pub(super) struct Fixture {
+     root: PathBuf,
