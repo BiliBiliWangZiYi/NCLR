@@ -63,7 +63,7 @@ diff --git a/crates/horizon-client-render/src/hud/dynamic_textures.rs b/crates/h
          });
          let (big, strip, emoji) = (
              pixels([1024, 1024], [1; 4]),
-@@ -735,20 +736,20 @@
+@@ -735,24 +736,28 @@
          let one = fill(&mut textures, &mut atlas, "a", [1024, 1024], &big);
          assert_eq!(
              one,
@@ -89,6 +89,15 @@ diff --git a/crates/horizon-client-render/src/hud/dynamic_textures.rs b/crates/h
              "the other half still holds a whole set"
          );
          let third = fill(&mut textures, &mut atlas, "c", [32, 32], &emoji);
+-        assert_eq!(third, (0, NoSlot), "a third mod shares the left half");
++        assert_eq!(
++            third,
++            (64, NoSlot),
++            "a third mod shares the left half's leftover row below the strips"
++        );
+     }
+ 
+     #[test]
 diff --git a/crates/horizon-client-render/src/hud.rs b/crates/horizon-client-render/src/hud.rs
 --- a/crates/horizon-client-render/src/hud.rs
 +++ b/crates/horizon-client-render/src/hud.rs
