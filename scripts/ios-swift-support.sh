@@ -146,3 +146,30 @@ nclr_embed_swift_runtime() {
         codesign --force --sign - --timestamp=none "$library"
     done
 }
+
+# Check the same symbols and resource markers both before archiving and after
+# extraction. The dynamic handshake no longer embeds fully qualified item IDs.
+nclr_verify_fabric_binary() {
+    local executable="$1"
+    local symbols="$2"
+    local symbol
+    for symbol in _horizon_ios_convert_fabric_item _horizon_ios_set_java_native_server \
+        _horizon_ios_fabric_codec_upgrade; do
+        grep -Fq "$symbol" "$symbols" || { echo "Missing Fabric symbol $symbol" >&2; return 1; }
+    done
+    LC_ALL=C strings -a "$executable" | python3 -c '
+import sys
+expected = {
+    b"nclr.java-native-server", b"fabric:registry/sync/complete",
+    b"nclr-fabric-catalog.json", b"fabric_component_codecs.json", b"nclr:fabric/",
+    b"polymer:sync/creative_tab/contents/add", b"duckmod:duck_variant", b"duck_spawn_egg",
+    b"data/duckmod/horizon_entity_model/duck.json", b"duckmod:entity/duck/duck_cold_baby",
+    b"netherite_nugget", b"Netherite Nuggets",
+}
+for line in sys.stdin.buffer:
+    if expected:
+        expected = {entry for entry in expected if entry not in line}
+if expected:
+    raise SystemExit("Missing Fabric markers: " + ", ".join(sorted(s.decode() for s in expected)))
+'
+}

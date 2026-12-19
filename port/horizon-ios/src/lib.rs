@@ -95,6 +95,24 @@ pub unsafe extern "C" fn horizon_ios_convert_fabric_item(
     }
 }
 
+/// Only called with a temporary package just produced by the JAR converter.
+///
+/// # Safety
+/// Both paths must be NUL-terminated UTF-8.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn horizon_ios_fabric_codec_upgrade(
+    installed: *const c_char,
+    converted: *const c_char,
+) -> u8 {
+    let (Some(installed), Some(converted)) = (text(installed), text(converted)) else {
+        return 0;
+    };
+    u8::from(horizon_client_lib::fabric_items::is_codec_upgrade(
+        std::path::Path::new(&installed),
+        std::path::Path::new(&converted),
+    ))
+}
+
 /// Reads an installed mod's ID and version warning for the launcher list.
 ///
 /// # Safety

@@ -244,6 +244,18 @@ else
     exit 1
 fi
 
+REGISTRY_PATCH="$ROOT/patches/fabric-registry.patch"
+if [ "$fresh" = true ]; then
+    apply_horizon_patch "$REGISTRY_PATCH"
+elif python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$FABRIC_PATCH" "$POLYMER_PATCH" "$REGISTRY_PATCH"; then
+    echo "Fabric registry patch already applied"
+elif python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$FABRIC_PATCH" "$POLYMER_PATCH"; then
+    apply_horizon_patch "$REGISTRY_PATCH"
+else
+    echo "Fabric registry patch set differs from $PIN. Prepare in a new HORIZON_DIR." >&2
+    exit 1
+fi
+
 if [ "$terrain_applied" = false ]; then
     apply_horizon_patch "$TERRAIN_PATCH"
 fi
@@ -298,6 +310,10 @@ cp "$ROOT/tools/multiversion/acceptance.rs" \
 cp "$ROOT/tools/multiversion/game.rs" \
     "$HORIZON_DIR/crates/horizon-client/src/game/network/remote/nclr_live_tests.rs"
 
+cp "$ROOT/port/hzr-fabric/mod.rs" "$HORIZON_DIR/crates/horizon-client/src/fabric_items.rs"
+mkdir -p "$HORIZON_DIR/crates/horizon-client/src/fabric_items"
+cp "$ROOT/port/hzr-fabric/registry.rs" "$ROOT/port/hzr-fabric/assets.rs" \
+    "$HORIZON_DIR/crates/horizon-client/src/fabric_items/"
 cp "$ROOT/port/hzr-fabric/polymer.rs" "$HORIZON_DIR/crates/horizon-client/src/polymer.rs"
 # The engine patch carries the frozen NclRf ABI 1 contract and the media/food/
 # nearby host calls appended after it. Reject a stale or mismatched contract

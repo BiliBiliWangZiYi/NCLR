@@ -297,28 +297,16 @@ impl Tabs {
     pub(crate) fn search_items(&self) -> impl Iterator<Item = &ItemStack> {
         self.visible.iter().flat_map(|t| &t.search)
     }
-    pub(crate) fn append_tabs(&self, tabs: &mut Vec<Tab>) {
-        let first_page = tabs.iter().map(|t| t.page).max().unwrap_or(0) + 1;
-        let mut slot = 0;
-        for t in &self.visible {
-            if t.main.is_empty() || tabs.iter().any(|tab| tab.id == t.id) {
-                continue;
-            }
-            tabs.push(Tab {
-                id: t.id.clone(),
-                title: t.title.clone(),
-                icon: t.icon.item.to_string(),
-                name: Some((t.title.clone(), None, t.translate)),
-                items: t.main.clone(),
-                search: false,
-                inventory: false,
-                hotbar: false,
-                top: slot % 10 < 5,
-                column: slot % 5,
-                page: first_page + slot / 10,
-            });
-            slot += 1;
-        }
+    pub(crate) fn categories(&self) -> impl Iterator<Item = Tab> {
+        self.visible.iter().map(|t| {
+            Tab::server_category(
+                t.id.clone(),
+                t.title.clone(),
+                t.translate,
+                t.icon.item.to_string(),
+                t.main.clone(),
+            )
+        })
     }
 }
 
@@ -396,10 +384,8 @@ mod tests {
         assert!(!tabs.receive(&add, &ids, &synced));
         assert!(!tabs.has_tabs());
         assert!(tabs.receive(&apply, &ids, &synced));
-        let mut visible = Vec::new();
-        tabs.append_tabs(&mut visible);
+        let visible: Vec<_> = tabs.categories().collect();
         assert_eq!(visible.len(), 1);
-        assert_eq!(visible[0].page, 1);
         assert_eq!(visible[0].items[0].item.as_ref(), "minecraft:stick");
         assert_eq!(
             tabs.search_items().next().unwrap().item.as_ref(),

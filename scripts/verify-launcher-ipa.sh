@@ -56,14 +56,7 @@ xcrun otool -l "$EXECUTABLE" > "$UPLOAD/load-commands.txt"
 xcrun otool -L "$EXECUTABLE" > "$UPLOAD/libraries.txt"
 xcrun nm -m -U "$EXECUTABLE" > "$UPLOAD/symbols.txt"
 if grep -Fq 'horizon_ios_convert_fabric_item' "$SOURCE"; then
-    grep -Fq '_horizon_ios_convert_fabric_item' "$UPLOAD/symbols.txt"
-    grep -Fq '_horizon_ios_set_java_native_server' "$UPLOAD/symbols.txt"
-    LC_ALL=C strings -a "$EXECUTABLE" | grep -F 'nclr.java-native-server' > /dev/null
-    LC_ALL=C strings -a "$EXECUTABLE" | grep -F 'fabric:registry/sync/complete' > /dev/null
-    LC_ALL=C strings -a "$EXECUTABLE" | grep -F 'polymer:sync/creative_tab/contents/add' > /dev/null
-    LC_ALL=C strings -a "$EXECUTABLE" | grep -F 'duckmod:duck_spawn_egg' > /dev/null
-    LC_ALL=C strings -a "$EXECUTABLE" | grep -F 'data/duckmod/horizon_entity_model/duck.json' > /dev/null
-    LC_ALL=C strings -a "$EXECUTABLE" | grep -F 'duckmod:entity/duck/duck_cold_baby' > /dev/null
+    nclr_verify_fabric_binary "$EXECUTABLE" "$UPLOAD/symbols.txt"
 fi
 if grep -Fq '#import "NCLRSkyIsland.h"' "$SOURCE"; then
     grep -Fq '_NCLRCreateSkyIsland' "$UPLOAD/symbols.txt"

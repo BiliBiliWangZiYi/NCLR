@@ -6,6 +6,9 @@ use std::path::Path;
 #[allow(dead_code)]
 mod classfile;
 
+mod components;
+pub use components::component_codecs;
+
 #[path = "../../hzr-export/src/model_states.rs"]
 mod model_states;
 

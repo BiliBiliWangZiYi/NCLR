@@ -135,6 +135,16 @@ impl<'a> Reader<'a> {
 
 /// Parse a class file.
 pub fn parse(bytes: &[u8]) -> Result<ClassFile, Error> {
+    parse_inner(bytes, false)
+}
+
+/// For bounded metadata scans of arbitrary imported JARs. Limit repeated
+/// name/descriptor expansion as well as the caller's cap on class bytes.
+pub fn parse_limited(bytes: &[u8]) -> Result<ClassFile, Error> {
+    parse_inner(bytes, true)
+}
+
+fn parse_inner(bytes: &[u8], limited: bool) -> Result<ClassFile, Error> {
     let mut reader = Reader { bytes, at: 0 };
     if reader.u4()? != 0xCAFE_BABE {
         return Err(Error("not a class file".into()));
@@ -147,9 +157,16 @@ pub fn parse(bytes: &[u8]) -> Result<ClassFile, Error> {
     let mut index = 1;
     while index < count {
         let tag = reader.u1()?;
-        constants[index] = match tag {
+        let slot = index;
+        if matches!(tag, 5 | 6) && index + 1 >= count {
+            return Err(Error("missing second constant slot".into()));
+        }
+        constants[slot] = match tag {
             1 => {
                 let length = reader.u2()? as usize;
+                if limited && length > 1024 {
+                    return Err(Error("class string limit".into()));
+                }
                 let text = reader.take(length)?;
                 Constant::Utf8(String::from_utf8_lossy(text).into_owned())
             }
@@ -239,12 +256,18 @@ pub fn parse(bytes: &[u8]) -> Result<ClassFile, Error> {
 
     let mut fields = Vec::new();
     let field_count = reader.u2()? as usize;
+    if limited && field_count > 1024 {
+        return Err(Error("class member limit".into()));
+    }
     for _ in 0..field_count {
         fields.push(read_member(&mut reader, &constants)?);
     }
 
     let mut methods = Vec::new();
     let method_count = reader.u2()? as usize;
+    if limited && method_count > 1024 {
+        return Err(Error("class member limit".into()));
+    }
     for _ in 0..method_count {
         methods.push(read_member(&mut reader, &constants)?);
     }

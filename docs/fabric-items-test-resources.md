@@ -167,7 +167,7 @@ d7fd51ac49de7577a259ac9ec2cdf48f6da6631cf68dd4abcd0e93b217d74273  rig/additional
 
 ## 第四阶段 · Java Native Server 版本隔离
 
-2026-12-19。仍使用 `.local/nugget-lab/`，本轮未下载新模组。正式入口为「版本」或首页版本选择中的内置 **Java Native Server**，接着到「模组」点「导入 JAR」。普通版本隐藏此操作，导入选择器只接受 .hmod。专用版的游戏模式入口只保留多人游戏，继续显示选项、退出等辅助操作。
+2026-12-19。仍使用 `.local/nugget-lab/`，本轮未下载新模组。正式入口为「版本」或首页版本选择中的内置 **Java Native Server**，接着到「模组」点「导入模组」。该入口可选择 .hmod 或支持的 Fabric JAR，普通版本只接受 .hmod。专用版的游戏模式入口只保留多人游戏，继续显示选项、退出等辅助操作。
 
 两种模式仍共用 `horizon-mods/` 和开关文件。按转换包的清单 ID 和名称识别此前导入的 Duck Mod、Netherite Nuggets，包括改名的转换包。普通模式仅检查清单，排除这些包的内容加载、已安装列表和 Fabric 握手。切换版本不会删除文件或清空已有开关。内置版本通过保留标识符选中，自建同名配置不会开启 JAR 权限。
 
@@ -188,3 +188,34 @@ d7fd51ac49de7577a259ac9ec2cdf48f6da6631cf68dd4abcd0e93b217d74273  rig/additional
 - 专用版开启时 Duck Mod 的 6 种外观、准星攻击、受击后血量 3.792 HP、重连和刷怪蛋通过。下界合金粒丢弃、拾取、合成、服务端核对 11 粒和重连通过。两轮独立临时服均已停止，两个运行目录为空。上述测试均在 Mac 进行，未启动模拟器或真机。
 - 15 项 WASM 与补丁检查通过。最终启动器源码、arm64 对象、设备静态库和 IPA 核验通过，79 项源摘要匹配。打包前已核验版本开关、导入函数和变体标记，包内不含模组、class 或游戏 JAR。
 - [私仓预发布 202612191332](https://github.com/kexinOvO/nclr-test-builds/releases/tag/java-native-server-202612191332) 仅有一个未签名 IPA。仓库相对路径为 `dist/java-native-server-202612191332/NCLR-26.3-Java-Native-Server-202612191332-unsigned.ipa`。本地与远端均为 98,474,836 字节，SHA-256 为 `9118af4f4f0d6db21dc737f19b3bf5ce2482d772ff37f9d038db63f2f54ccb36`。
+
+## Fabric 26.3 注册表动态同步
+
+复测目录为 `.local/fabric-sync-lab/`。从 vendor 基线顺序应用引擎、多版本、Fabric 物品和 Polymer 补丁后生成 `patches/fabric-registry.patch`。宿主和设备各从基线重新准备，构建树不用于生成补丁。原服仅查配置、模组摘要和连接日志，保持正版验证及原有世界。隔离测试仅监听本机回环地址，每一轮都使用新世界。
+
+| 隔离测试输入 | SHA-256 |
+| --- | --- |
+| Fabric API 0.170.0+26.3 | `b09d2387498d66f1abaf68a88ad7d26e9f59d2a3eb75e6f7c4cd25b4972ce63b` |
+| Advanced Netherite 2.4.4 | `fbe6c57b6125534562ef4067f8e19b7ff2ee313466f5e4a7d4ef7cfda1c86f9e` |
+| Explorer’s Compass 2.5.2 | `0524c71d3da36a249d8cf01745e2c60ebb5b7005515879f9efde9a329b9287cb` |
+| More Tools 1.10.1 | `84f5809253a6e04e8a74b9a2185fee430ae671869892690f4667fe89a29a1321` |
+
+- `sample/` 与原服这四份 JAR 已按摘要比对。Fabric Loader 0.20.1，registry-sync-v0 8.0.10。`probe3.log` 与 `sync.bin` 记录隔离服 52,104 字节的 v8 同步包。物品 1,707 项，其中新增 49 项。方块 1,290 项，新增 4 项。组件 132 项，新增 10 项。More Tools 的 Polymer 物品使用原版载体，独立于上述新增 ID。
+- `test-final-{dynamic,component,old}.log` 使用真实 Game 客户端，核对三张表的双向映射、49 个新增物品共 98 个背包和第一人称模型、服务端发物、创造槽位、服务端数量、实时方块与重连后的区块。旧包测试从转换结果中移除新增的组件描述，以模拟已安装的转换包。新包测试发送带符号整数、布尔、字符串和方块位置列表，按组件名和值核对重连前后的数据，单次收发核对原始字节。
+- `test-final-{alpha,beta}.log` 记录独立测试模组 Plain Cargo 在两个临时服的结果。票据 ID 为 1659 和 1660，锌箱 ID 为 1287 和 1286，里程组件 ID 为 122 和 123。两次使用相同模组文件，均通过发物、创造取物、方块和重连。可用 [注册顺序测试](../tools/fabric/README.md#同一份-jar-的两种注册顺序) 复测。上述数值仅是观察结果。
+- `lib-final.log` 记录 61 项通过，另有 1 项原版多版本服测试默认忽略。`palettes-final.log`、`isolation-final.log` 记录三类调色板及普通版与专用版隔离。`replay-final.log` 记录 15 项 WASM 和补丁检查。`store.log` 使用本机 Foundation、模拟转换回调和临时目录核对同内容重导、异内容拒绝、仅更新组件信息并保留备份。`source-compile-full.log` 记录启动器源码和 arm64 对象检查。
+- `protocol-final.log` 中协议与缓冲区 159 项通过、12 项默认忽略，`models-final.log` 中组件与资源 155 项通过、41 项默认忽略。`test-final-{moretools,nugget,duck}.log` 中 Polymer 35 件工具、合金粒合成与服务端清点、Duck 生物的攻击血量和刷怪蛋均通过，三服已分别重连。
+- `order-final.log` 另用仓库中的 `registry_order.py` 生成一次测试 JAR 并启动两次，复现两组不同的 ID，运行目录已清空。`build-live-final.log`、`build-ios-a-final.log` 的宿主和 arm64 设备树均从基线重建，26 份关联源码逐文件一致。构建脚本仍报告 rust-objcopy 找不到 libLLVM，跳过了部分调试信息剥离。链接、符号和成品检查通过。未启动模拟器。
+- [私仓预发布 202612192343](https://github.com/kexinOvO/nclr-test-builds/releases/tag/java-native-server-fabric-202612192343) 仅包含 `dist/java-native-server-202612192343/NCLR-26.3-Java-Native-Server-202612192343-unsigned.ipa`，98,538,254 字节。GitHub 与本机 SHA-256 均为 `3320f14dcc84f2285afdb62ea1bc1eed68608106facadb2a0a8d69bb4d369cf2`。86 项源码摘要匹配。包内不含 JAR、class、hmod 或测试存档。原有统一导入入口随本次构建交付。WASM 成员缺失、清单缺失、内容变化及改写清单四项反向验证均通过。
+
+### 原服登录核验
+
+2026-12-19 北京时间，原服 `25565` 保持 `online-mode=true`。上线前 22:52:38、22:53:31、22:54:52 三次因未完成 Fabric 同步而被拒绝。交付上述 IPA 后，同一账号于 23:54:28 完成正版验证，23:54:29 登录，23:54:30 出现 `joined the game`，23:56:22 记录 `Disconnected` 和离开世界。期间约 112 秒，无 Fabric 拒绝、注册表或解码错误。23:54:32 服务端出现一次落后 2,036 毫秒（40 ticks）的警告。日志没有说明断开的发起方，也不能识别具体客户端构建号或证明模组界面与渲染效果。原服核验限于查看日志，未操作服务端控制台、配置或存档。
+
+
+### 本轮分页与护甲修复
+
+- 服务端提供的 Polymer 标签和动态注册表标签共用一个页面分配器，先填充第 2 页的空位，再继续向后分页。原版搜索、物品栏和快捷栏的常驻位置不参与分配。隔离实测中 moretools:items、nclr:fabric/advancednetherite 和 nclr:fabric/explorerscompass 均位于第 2/2 页，更新同步内容后仍能保持选中标签。
+- Fabric 物品注册表只传 ID，不能提供 Java Item.Properties 的默认组件。导入时读取装备资源图层，登录时使用服务端 minecraft:head_armor、chest_armor、leg_armor 和 foot_armor 标签为新增物品补齐 equippable.slot 与 asset_id。不会复制原版护甲的防护值、耐久或配方，也不按模组 ID 写死。
+- test-armor-b 通过 16 件护甲模型、创造模式四槽穿戴、断线重连、切换生存、卸下、右键重新穿戴和服务端装备槽核对。test-armor-b-component 与 test-armor-b-old 也通过，说明组件同步和旧导入包兼容。
+- 本轮使用真实 Game 客户端和隔离 Fabric 26.3 服务器。原服未改配置、存档或服务端文件，IPA 登录前的最终真机验证仍需查看原服登录日志。

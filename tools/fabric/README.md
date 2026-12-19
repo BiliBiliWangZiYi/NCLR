@@ -1,12 +1,22 @@
 # Fabric 新物品与自定义生物联机测试
 
-Java 26.3，协议 777。客户端可从 JAR 提取资源。下面的联机测试分别验证 Polymer 创造栏同步与两种固定注册表适配。每次测试只启用与服务器对应的内容包。
+Java 26.3，协议 777。客户端从启用的 JAR 转换包读取资源，连接时按当前服务器下发的 Fabric 表绑定 ID。这里分别验证通用同步、Polymer 创造栏和两个早期专用资源包。
 
 ## 选择启动版本
 
-在「版本」页或首页版本列表中选择内置的 **Java Native Server**，再打开「模组」点「导入 JAR」。第一次启动或升级会保留原本的普通版本选择。专用版的游戏主菜单只提供多人游戏作为游戏模式，保留设置、辅助功能和退出等操作。自建同名配置不会开启此功能。
+在「版本」页或首页版本列表中选择内置的 **Java Native Server**，再打开「模组」点「导入模组」。第一次启动或升级会保留原本的普通版本选择。专用版的游戏主菜单只提供多人游戏作为游戏模式，保留设置、辅助功能和退出等操作。自建同名配置不会开启此功能。
 
 普通版本只提供 .hmod 导入。切回普通版本后，JAR 转换包会从启动器列表、首页数量以及游戏的已安装列表和资源加载中排除。普通 .hmod 模组保持可用。资源包文件及开关仍保留，再次选择 Java Native Server 时恢复。请在启动游戏前完成切换。
+
+## Fabric 注册表动态同步
+
+选择内置的 **Java Native Server**，导入与服务器版本对应的内容模组，确认开关已打开，完全退出应用再启动。客户端无需导入 Fabric API。服务端按原来的方式加载 Fabric API 和模组。
+
+- 旧通用转换包中的物品模型和单状态方块可直接使用。若物品带有模组自定义组件，请用新版本重新导入同一份原始 JAR。只有新增组件描述且原有清单和所有文件压缩数据完全一致时才会升级，并在同目录保留 `.bak` 备份。资源不同的同名包仍需用户自行处理。
+- 协议 777 的配置阶段检测到服务端公布完成通道后，客户端声明 `fabric:registry/sync`，读取 v8 的命名空间、属性和带符号 ID 差值，核验原版 ID 与本地资源。成功后回复 `fabric:registry/sync/complete`。注册表只在当前连接和配置阶段生效，原始 `registries.json` 保持不变。
+- 物品用 `assets/<命名空间>/items/<路径>.json` 匹配。创造栏按服务端实际注册的物品分组，按命名空间翻页和搜索。没有默认堆叠信息时，普通物品按单件取出。单一无条件 variant 的方块使用本地方块状态，包含区块调色板和实时更新。多状态方块缺少状态空间描述时拒绝同步，避免后续方块错位。
+- 转换器静态识别直接声明并注册的布尔、VarInt、UTF-8 字符串和方块位置列表组件，按组件名绑定本次连接的数值 ID。只存布局信息和资源，不加载或运行 Java 类。注册表不提供任意组件的编码、客户端界面、特殊渲染器、AI 或自定义网络逻辑。收到无法确定长度的组件时不能安全跳读。
+- 断开、重连或重新配置时重新建立映射。若提示缺少物品、方块或命名空间，先核对已启用的 JAR 及其版本。关闭 JAR 后重启可撤销本地资源加载。
 
 ## More Tools 1.10.1+26.3
 
@@ -15,12 +25,12 @@ Java 26.3，协议 777。客户端可从 JAR 提取资源。下面的联机测�
 - 通用转换包中的 `data/` 仅存档，加载时只挂载 `assets/`。More Tools 的 `vein_hammer_applicable` 引用了服务器提供的 `#c:ores`，把它混入本地原版方块标签会触发 `unresolved block tags`。挂载规则写入缓存标识，已导入的旧包会按新规则重新构建。Duck Mod 和下界合金粒的专用声明保持不变。
 - 服务器的 Polymer 0.18.2 在配置阶段发送 `polymer:hello`。客户端只在专用版和协议 777 下答复，声明支持同步生命周期 v6 和创造栏 v15。服务器会在游戏阶段下发标签名、图标、列表和搜索物品。未收到对应同步时不生成本地物品 ID。
 - 物品以原版载体、`minecraft:item_model` 和 `$polymer:stack` 等组件传输。客户端保留原始组件，使用已导入的 JAR 资源渲染，取物走原版创造槽位协议。切换服务器和断开连接都会清空标签。
-- 仅接入 Polymer 单独定义的创造标签。向原版分类插入物品、任意 Fabric 注册表、Java 客户端逻辑和 More Tools 范围挖掘描边不在此适配中。
+- Polymer 独立下发的创造标签和 Fabric 注册表可共存。向原版分类插入物品、Java 客户端逻辑和 More Tools 范围挖掘描边仍未适配。
 - 回环测试服使用 Fabric Loader 0.20.1，`mods/` 仅放 `fabric-api-0.170.0+26.3.jar` 和原始 JAR 的副本 `moretools.jar`。给下方联机命令加 `--moretools`。测试检查 35 把工具、图标、搜索、界面及手持模型，取出钻石锤后通过服务端 `clear horizonprobe moretools:diamond_hammer 0` 检查身份，随后断开重连。
 
 ## Duck Mod 5.0.1
 
-下载 [Duck Mod 5.0.1 Fabric](https://modrinth.com/mod/mcduckmod/version/lvGmqGkc)。选择 Java Native Server，在「模组」页先停用下界合金粒，再点「导入 JAR」选择原始文件。启动器将生成并启用 `horizon-mods/duckmod-5.0.1.hmod`。完全退出并重新打开应用，在多人游戏中连接已装 Duck Mod 和 Fabric API 的 26.3 服务器。服主可用 `/summon duckmod:duck ~ ~ ~2` 和 `/give @s duckmod:duck_spawn_egg` 检查。不要向客户端导入 Fabric API。
+下载 [Duck Mod 5.0.1 Fabric](https://modrinth.com/mod/mcduckmod/version/lvGmqGkc)。选择 Java Native Server，在「模组」页先停用下界合金粒，再点「导入模组」选择原始文件。启动器将生成并启用 `horizon-mods/duckmod-5.0.1.hmod`。完全退出并重新打开应用，在多人游戏中连接已装 Duck Mod 和 Fabric API 的 26.3 服务器。服主可用 `/summon duckmod:duck ~ ~ ~2` 和 `/give @s duckmod:duck_spawn_egg` 检查。不要向客户端导入 Fabric API。
 
 如果装过早期鸭子测试包，先备份并移走旧的 `horizon-mods/duckmod-5.0.1.hmod`，再导入原始 JAR。同名异内容的包会被拒绝覆盖。旧包只有温带成鸭贴图和鸡模板，单独更新应用不会补齐模型。
 
@@ -52,14 +62,14 @@ cargo test --manifest-path port/hzr-export-models/Cargo.toml -- --include-ignore
 
 ## Netherite Nuggets 1.7.0
 
-第一阶段采用 [Netherite Nuggets 1.7.0](https://modrinth.com/mod/netherite-nuggets/version/aKdPHwnS)。下载这一版原始 JAR，选择 Java Native Server，在「模组」页点「导入 JAR」。生成的 `horizon-mods/netherite-nuggets-1.7.0.hmod` 会自动启用。若引擎已在运行，退出应用再启动。客户端无需导入 Fabric API、Cloth Config 或任何 Java 运行时。测试时关闭其他新增物品的模组，在多人游戏中输入可达的服务器地址。停用该物品包后重新启动即可恢复原配置。
+第一阶段采用 [Netherite Nuggets 1.7.0](https://modrinth.com/mod/netherite-nuggets/version/aKdPHwnS)。下载这一版原始 JAR，选择 Java Native Server，在「模组」页点「导入模组」。生成的 `horizon-mods/netherite-nuggets-1.7.0.hmod` 会自动启用。若引擎已在运行，退出应用再启动。客户端无需导入 Fabric API、Cloth Config 或任何 Java 运行时。测试时关闭其他新增物品的模组，在多人游戏中输入可达的服务器地址。停用该物品包后重新启动即可恢复原配置。
 
 ### 第一阶段兼容范围
 
 * 客户端先校验整包 SHA-256，仅复制物品定义、模型、PNG 和语言文件。物品使用原版铁粒的普通堆叠模板。此模板供显示和背包预测使用。不会引入 JAR 中的类、配方、原版标签修改或掉落逻辑。
 * 客户端沿用启用的内容模组注册流程，因此启用期间本地物品表也会有该物品。用独立测试环境，在打开其他存档前停用。不要用已有生产世界做测试。
-* 只有当前版本连接收到服务端的 `minecraft:register` 且发现对应通道和本地物品，才回复 `fabric:registry/sync`。核对命名空间、分组、每个原始 ID、完整覆盖和尾部后，回复空的 `fabric:registry/sync/complete`。未匹配的映射不会被确认。每次配置使用独立状态，不改登录品牌或其他版本协议。
-* 本阶段不支持多模组 ID 重排、自定义组件、专用 GUI、技能和其他加载器。测试服不需要 Bridge。服务端必须提供模组本身所需的依赖。缺少 Cloth Config 时服务端会提示 `me.shedaniel.autoconfig.ConfigData`。
+* 当前使用上述通用同步流程。物品注册顺序以服务器为准，登录品牌、认证和其他版本协议保持不变。
+* 早期资源包只提供下界合金粒的物品、模型和语言资源。测试服不需要 Bridge。服务端必须提供模组本身所需的依赖。缺少 Cloth Config 时服务端会提示 `me.shedaniel.autoconfig.ConfigData`。
 
 ## 复测环境
 
@@ -86,4 +96,28 @@ python3 tools/fabric/loopback.py --server "$SERVER" --assets "$ASSETS" \
   --client "$CLIENT" --work "$WORK/runs" --accept-eula
 ```
 
+通用测试将 `TAKE` 设为某个命名空间创造分类前 45 格内的普通物品，`GIVE` 设为另一个物品，`BLOCK` 设为单状态方块。变量值采用完整资源 ID。按需重复 `--jar`，文件名相对测试服的 `mods/`。可加 `--old-import` 检查旧转换包，或重复使用 `--component "命名空间:键=值"` 给物品附加组件。
+
+```bash
+python3 tools/fabric/loopback.py --server "$SERVER" --assets "$ASSETS" \
+  --client "$CLIENT" --work "$WORK/runs" --accept-eula \
+  --registry "$TAKE" "$GIVE" "$BLOCK" --jar "$JAR_A" --jar "$JAR_B"
+```
+
 脚本只绑定本机回环地址，临时世界和配置在结束时释放。使用 Rust Game 测试入口，加载实际资源与网络会话。下界合金粒测试第一次入服由控制台给予 2 粒，客户端在背包和快捷栏间移动、丢弃 1 粒，服务端将掉落实体移回玩家脚下触发拾取。随后控制台给予 1 锭，客户端将其放进合成格，等到服务端发回 9 粒结果后取出。服务端通过零数量 clear 查询总数，客户端断线重进后再次检查。模型检查覆盖背包、掉落和第一人称的几何与纹理引用，不创建窗口。
+
+### 同一份 JAR 的两种注册顺序
+
+使用完成过一次初始化、带 Fabric API 的独立 26.3 服务端目录和 JDK 26。目录需有 `versions/26.3/server-26.3.jar`、`libraries/` 及一份 `mods/fabric-api-*.jar`。脚本临时编译本仓库的 `fixtures/PlainCargo.java`，生成物品、方块和数据组件测试包。两次启动只改变注册顺序，使用同一份 JAR 和两个新世界，不复制原目录里的其他模组或存档。
+
+```bash
+python3 tools/fabric/registry_order.py --server "$SERVER" --assets "$ASSETS" \
+  --client "$CLIENT" --work "$WORK/runs" --accept-eula
+```
+
+脚本核对票据、箱子和里程组件在两次连接中获得的 ID 均不同，并比对服务端与客户端报告的组件 ID。每轮还核对创造取物、服务器发物、模型、实时方块更新及重连后的背包与区块。
+
+
+### 分页与护甲实测
+
+bash .local/fabric-sync-lab/run armor-b dynamic 会在本地临时服中检查三类来源的标签是否共用第 2 页，四组 Advanced Netherite 护甲是否能解析、穿戴、重连、卸下并重新穿戴。服务端用 execute if items entity 核对四个装备槽。component 和 old 模式继续覆盖组件编码与旧导入包。

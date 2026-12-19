@@ -670,3 +670,474 @@ fn fabric_moretools_round_trip() {
         );
     });
 }
+
+fn expected_categories(g: &mut Game<'_>) {
+    use horizon_client::creative::Creative;
+    let expected = std::env::var("NCLR_TABS").unwrap_or_default();
+    if expected.is_empty() {
+        return;
+    }
+    wait(g, "server categories", |g| {
+        expected.split(',').all(|id| {
+            id.starts_with("nclr:fabric/") || g.creative_screen.polymer.icon(id).is_some()
+        })
+    });
+    g.enter_creative_screen();
+    let screen = &mut g.creative_screen;
+    assert_eq!(screen.pages(), 2);
+    screen.set_page(1);
+    for (column, id) in expected.split(',').enumerate() {
+        let i = screen.tabs.iter().position(|t| t.id == id).unwrap();
+        let tab = &screen.tabs[i];
+        assert_eq!((tab.page, tab.top, tab.column), (1, true, column as u32));
+        let (x, y) = Creative::tab_position(tab);
+        assert_eq!(
+            Creative::hovered_tab(&screen.tabs, 1, (0., 0.), (x + 8., y + 8.)),
+            Some(i)
+        );
+        screen.select(i);
+        assert_eq!(screen.tab().id, id);
+        assert!(!screen.items(&g.pack.names).is_empty());
+    }
+    println!("TABS page 2/2 {expected}");
+}
+
+fn worn_set(g: &Game<'_>, kit: &[&str]) -> bool {
+    g.armor.iter().zip(kit).all(|(stack, &id)| {
+        stack
+            .as_ref()
+            .is_some_and(|s| s.item.as_ref() == id && s.count == 1)
+    })
+}
+
+fn check_armor_models(g: &Game<'_>, kit: &[&str]) {
+    assert_eq!(kit.len(), 4);
+    let stacks: [Option<ItemStack>; 4] = std::array::from_fn(|i| Some(ItemStack::new(kit[i], 1)));
+    let mut expected = Vec::new();
+    for (i, (slot, tag)) in [
+        ("head", "minecraft:head_armor"),
+        ("chest", "minecraft:chest_armor"),
+        ("legs", "minecraft:leg_armor"),
+        ("feet", "minecraft:foot_armor"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let id = kit[i];
+        assert!(
+            g.items().item_tags[tag].contains(id),
+            "{id} missing from {tag}"
+        );
+        let stack = stacks[i].as_ref().unwrap();
+        let eq = horizon_client::item_sync::equippable(stack, g.items())
+            .unwrap_or_else(|| panic!("no slot for {id}"));
+        assert_eq!(eq.slot, slot, "{id}");
+        assert!(eq.swappable && g.items().get(id).unwrap().max_stack == 1);
+        assert!(
+            g.to_network(&stacks[i]).unwrap().wire.0.is_none(),
+            "{id} leaked a local patch"
+        );
+        let asset = eq
+            .asset_id
+            .unwrap_or_else(|| panic!("no equipment asset for {id}"));
+        assert_eq!(id.rsplit_once('_').unwrap().0, asset, "{id}");
+        let kind = if i == 2 {
+            "humanoid_leggings"
+        } else {
+            "humanoid"
+        };
+        let layers = &g.armor_stand_assets.equipment[&asset][kind];
+        assert!(!layers.is_empty());
+        for (texture, _) in layers {
+            let (ns, family) = asset.split_once(':').unwrap();
+            assert_eq!(texture, &format!("{ns}:entity/equipment/{kind}/{family}"));
+            let uv = g
+                .gui
+                .atlas
+                .sprites
+                .get(texture)
+                .unwrap_or_else(|| panic!("no atlas entry for {texture}"));
+            assert!(uv.u0 < uv.u1 && uv.v0 < uv.v1);
+            expected.push([uv.u0, uv.v0, uv.u1, uv.v1]);
+        }
+    }
+    let actual: Vec<_> = g
+        .stack_armor_layers(&stacks)
+        .iter()
+        .map(|layer| layer.1)
+        .collect();
+    assert_eq!(actual, expected, "worn texture UVs for {kit:?}");
+    println!("ARMOR {} 4 slots + {} worn layers", kit[0], actual.len());
+}
+
+fn creative_wear(g: &mut Game<'_>, kit: &[&str]) {
+    use horizon_client::creative::Creative;
+    assert!(g.armor.iter().all(Option::is_none));
+    for (i, &id) in kit.iter().enumerate() {
+        let (tab, index) = g
+            .creative_screen
+            .tabs
+            .iter()
+            .enumerate()
+            .find_map(|(tab, t)| {
+                t.items
+                    .iter()
+                    .position(|s| s.item.as_ref() == id)
+                    .map(|index| (tab, index))
+            })
+            .unwrap();
+        g.creative_screen.select(tab);
+        assert!(index < 45);
+        assert!(g.click_open_inventory(
+            Some(Creative::DISPLAY + index),
+            (4 + i) as i32,
+            Input::Swap
+        ));
+        assert_eq!(slot(g, id, 1), Some(4 + i));
+    }
+    let inventory = g
+        .creative_screen
+        .tabs
+        .iter()
+        .position(|tab| tab.inventory)
+        .unwrap();
+    g.creative_screen.select(inventory);
+    assert!(g.creative_inventory_open());
+    for (i, &id) in kit.iter().enumerate() {
+        if i % 2 == 0 {
+            assert!(g.click_open_inventory(Some(4 + i), 0, Input::Pickup));
+            assert!(g.click_open_inventory(Some(561 + i), 0, Input::Pickup));
+            assert!(
+                g.armor[i + 1].is_none() && g.carried.is_some(),
+                "wrong slot accepted {id}"
+            );
+            assert!(g.click_open_inventory(Some(560 + i), 0, Input::Pickup));
+        } else {
+            assert!(g.click_open_inventory(Some(4 + i), 0, Input::QuickMove));
+        }
+        assert!(g.carried.is_none());
+        assert_eq!(
+            g.armor[i].as_ref().map(|s| s.item.as_ref()),
+            Some(id),
+            "slot {i}"
+        );
+    }
+    assert!(worn_set(g, kit));
+    assert_eq!(g.player_armor_layers().len(), 4);
+    mark("WORN");
+    wait(g, "server inspected armor slots", |g| {
+        slot(g, "minecraft:flint", 1).is_some()
+    });
+}
+
+fn survival_requip(g: &mut Game<'_>, kit: &[&str]) {
+    wait(g, "server restored armor", |g| worn_set(g, kit));
+    assert_eq!(g.player_armor_layers().len(), 4);
+    mark("RESTORED");
+    wait(g, "survival mode", |g| !g.creative);
+    g.set_screen(Screen::Inventory);
+    for i in 0..4 {
+        assert!(g.remote_menu_ops(&[(Some(560 + i), 0, Input::QuickMove)]));
+    }
+    assert!(g.armor.iter().all(Option::is_none));
+    assert!(g.player_armor_layers().is_empty());
+    mark("REMOVED");
+    wait(g, "server has empty armor slots", |g| {
+        slot(g, "minecraft:clay_ball", 1).is_some()
+    });
+    for (i, &id) in kit.iter().enumerate() {
+        let index = slot(g, id, 1).unwrap_or_else(|| panic!("lost {id}"));
+        if index != 8 {
+            assert!(g.remote_menu_ops(&[(Some(index), 8, Input::Swap)]));
+        }
+        assert_eq!(slot(g, id, 1), Some(8));
+        g.set_screen(Screen::Playing);
+        g.selected = 8;
+        g.pitch = -82.;
+        g.tick_hit.set(None);
+        g.use_delay = 0;
+        g.click_mapping("key.use").unwrap();
+        g.remote_handle_input();
+        assert!(g.use_delay > 0);
+        wait(g, id, |g| {
+            g.armor[i].as_ref().is_some_and(|s| s.item.as_ref() == id) && slot(g, id, 1).is_none()
+        });
+        g.set_screen(Screen::Inventory);
+    }
+    assert!(worn_set(g, kit));
+    assert_eq!(g.player_armor_layers().len(), 4);
+    mark("USED");
+    wait(g, "server confirmed hand equip", |g| {
+        slot(g, "minecraft:apple", 1).is_some()
+    });
+}
+
+#[test]
+#[ignore = "isolated Fabric 26.3 server, see tools/fabric/loopback.py --registry"]
+fn fabric_dynamic_round_trip() {
+    horizon_mod_package::mod_list::set_java_native_server(true);
+    let root = PathBuf::from(std::env::var_os("HORIZON_TEST_RESOURCES").unwrap());
+    let home = tempfile::tempdir().unwrap();
+    let dir = home.path().join("horizon-mods");
+    std::fs::create_dir(&dir).unwrap();
+    let mut enabled = std::collections::BTreeSet::new();
+    for path in std::env::split_paths(&std::env::var_os("NCLR_TEST_JARS").unwrap()) {
+        let (id, mut bytes) = convert(&std::fs::read(path).unwrap()).unwrap();
+        if std::env::var("NCLR_OLD_IMPORT").as_deref() == Ok("1") {
+            // Generic packages exported before dynamic sync kept only passive assets.
+            let mut source = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).unwrap();
+            let mut legacy = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+            for i in 0..source.len() {
+                let file = source.by_index(i).unwrap();
+                if !file
+                    .name()
+                    .unwrap()
+                    .ends_with("/nclr/fabric_component_codecs.json")
+                {
+                    legacy.raw_copy_file(file).unwrap();
+                }
+            }
+            drop(source);
+            let legacy = legacy.finish().unwrap().into_inner();
+            let old = home.path().join(format!("{id}.hmod"));
+            let fresh = home.path().join("converted.hmod");
+            std::fs::write(&fresh, &bytes).unwrap();
+            std::fs::write(&old, &legacy).unwrap();
+            if bytes != legacy {
+                assert!(
+                    horizon_client::fabric_items::is_codec_upgrade(&old, &fresh),
+                    "{id}"
+                );
+                println!("REFRESH {id} metadata only");
+            }
+            bytes = legacy;
+        }
+        std::fs::write(dir.join(format!("{id}.hmod")), bytes).unwrap();
+        assert!(enabled.insert(id));
+    }
+    let address = format!("127.0.0.1:{}", std::env::var("NCLR_TEST_PORT").unwrap());
+    let take = std::env::var("NCLR_TAKE").unwrap();
+    let give = std::env::var("NCLR_GIVE").unwrap();
+    let block = std::env::var("NCLR_BLOCK").unwrap();
+    mod_platform::testing::with_mods(Default::default(), || {
+        let mut mods = crate::game::mods::ModsState::default();
+        mods.select(home.path(), &enabled);
+        let overlay =
+            crate::game::mods::content_overlay(&root, &mods, &home.path().join("jars")).unwrap();
+        let original = overlay.root.prepared().join("registries.json");
+        let report = std::fs::read(&original).unwrap();
+        let local = horizon_protocol::registry::Builtin::load(&original).unwrap();
+        assert!(local.get("minecraft:item").unwrap().id(&take).is_none());
+        mark("IMPORTED");
+        crate::game::native_entity_refs::tests::with_resource_root(
+            overlay.root,
+            crate::game::execution_role::ExecutionRole::Client,
+            |g| {
+                let _phase =
+                    mod_api::__private::PhaseOwner::scope(mod_api::__private::ModPhase::World);
+                g.settings.render_distance = 4;
+                g.focused = true;
+                join(g, &address);
+                let tables = &g.remote.as_ref().unwrap().registries.fabric_registries;
+                let mut added = Vec::new();
+                for (key, entries) in tables {
+                    let table = g.remote.as_ref().unwrap().builtin.get(key).unwrap();
+                    let mut count = 0;
+                    for (i, name) in entries.iter().enumerate() {
+                        assert_eq!(table.id(name), Some(i as i32));
+                        assert_eq!(table.name(i as i32), Some(name.as_str()));
+                        if name.starts_with("minecraft:") {
+                            continue;
+                        }
+                        count += 1;
+                        if key == "minecraft:item" {
+                            assert_eq!(g.item_id(name), i as i32);
+                            assert_eq!(&*g.item_name(i as i32), name.as_str());
+                            let stack = Some(ItemStack::new(name, 1));
+                            let wire = g.to_network(&stack);
+                            assert_eq!(wire.as_ref().unwrap().item, i as i32);
+                            assert_eq!(&*g.to_stack(&wire).unwrap().item, name.as_str());
+                            added.push(name.clone());
+                        }
+                    }
+                    println!("TABLE {key} total={} additional={count}", entries.len());
+                }
+                assert!(added.contains(&take) && added.contains(&give));
+                let p = g.player.as_ref().unwrap().position;
+                let (x, y, z) = (
+                    p.x.floor() as i32 + 2,
+                    p.y.floor() as i32,
+                    p.z.floor() as i32,
+                );
+                let matches_block = |g: &Game<'_>| {
+                    g.pack
+                        .assets
+                        .registry
+                        .state(g.world.block(x, y, z))
+                        .is_some_and(|s| s.name == block)
+                };
+                mark("JOINED");
+                wait(g, "server stack and block update", |g| {
+                    slot(g, &give, 1).is_some() && matches_block(g)
+                });
+                let received = |g: &Game<'_>| {
+                    let stack = &g.inventory[slot(g, &give, 1).unwrap()];
+                    let patch = stack.as_ref().unwrap().wire_patch();
+                    let requested = std::env::var("NCLR_COMPONENTS").unwrap_or_default();
+                    for key in requested.split(',').filter(|key| !key.is_empty()) {
+                        let table = g
+                            .remote
+                            .as_ref()
+                            .unwrap()
+                            .builtin
+                            .get("minecraft:data_component_type")
+                            .unwrap();
+                        let id = table.id(key).unwrap();
+                        assert!(
+                            horizon_protocol::item::WirePatch::adds(patch.as_deref().unwrap(), id),
+                            "{key}"
+                        );
+                        println!("COMPONENT {key} ID {id}");
+                    }
+                    let encoded = g.to_network(stack).unwrap();
+                    // The client returns the exact bytes it received. The server can
+                    // enumerate the same components in a new order after saving.
+                    assert_eq!(encoded.wire.0, patch);
+                    let mut values = std::collections::BTreeMap::new();
+                    if let Some(patch) = patch {
+                        let table = g
+                            .remote
+                            .as_ref()
+                            .unwrap()
+                            .builtin
+                            .get("minecraft:data_component_type")
+                            .unwrap();
+                        let (added, removed) =
+                            horizon_protocol::item::WirePatch::decode(&patch).unwrap();
+                        for (id, value) in added {
+                            let name = table.name(id).unwrap().to_owned();
+                            assert!(values.insert(name, Some(value)).is_none());
+                        }
+                        for id in removed {
+                            let name = table.name(id).unwrap().to_owned();
+                            assert!(values.insert(name, None).is_none());
+                        }
+                    }
+                    values
+                };
+                let patch = received(g);
+                assert!(g.creative);
+                expected_categories(g);
+                g.enter_creative_screen();
+                let armor = std::env::var("NCLR_ARMOR").unwrap_or_default();
+                let kits: Vec<Vec<_>> = armor
+                    .split(';')
+                    .filter(|s| !s.is_empty())
+                    .map(|s| s.split(',').collect())
+                    .collect();
+                for kit in &kits {
+                    check_armor_models(g, kit);
+                }
+                if !kits.is_empty() {
+                    assert!(g.items().get(&take).unwrap().equip_slot.is_none());
+                    assert!(g.items().get(&give).unwrap().equip_slot.is_none());
+                }
+                let mut models = 0;
+                for id in &added {
+                    assert!(
+                        g.creative_screen
+                            .search_items()
+                            .iter()
+                            .any(|s| &*s.item == id.as_str()),
+                        "{id}"
+                    );
+                    for display in [DisplayContext::Gui, DisplayContext::FirstPersonRightHand] {
+                        let state = g.resolve_item(&ItemStack::new(id, 1), display, None, 0);
+                        let first = state
+                            .layers
+                            .first()
+                            .unwrap_or_else(|| panic!("no layer for {id}"));
+                        assert!(
+                            !first.extents.is_empty()
+                                && first.particle.starts_with(id.split_once(':').unwrap().0),
+                            "bad texture for {id}: {}",
+                            first.particle
+                        );
+                        models += 1;
+                    }
+                }
+                println!("RESOLVED {models} model views");
+                let tab = g
+                    .creative_screen
+                    .tabs
+                    .iter()
+                    .find(|t| {
+                        t.id.starts_with("nclr:fabric/")
+                            && t.items.iter().any(|s| &*s.item == take.as_str())
+                    })
+                    .unwrap();
+                let (page, idx) = (
+                    tab.page,
+                    tab.items
+                        .iter()
+                        .position(|s| &*s.item == take.as_str())
+                        .unwrap(),
+                );
+                let tab_idx = g
+                    .creative_screen
+                    .tabs
+                    .iter()
+                    .position(|t| t.id == tab.id)
+                    .unwrap();
+                g.creative_screen.set_page(page);
+                g.creative_screen.select(tab_idx);
+                assert!(idx < 45);
+                assert!(g.click_open_inventory(
+                    Some(horizon_client::creative::Creative::DISPLAY + idx),
+                    1,
+                    Input::Swap
+                ));
+                assert!(
+                    slot(g, &take, 1).is_some(),
+                    "creative slot 2: {:?}",
+                    g.inventory[1]
+                        .as_ref()
+                        .map(|s| (s.item.to_string(), s.count))
+                );
+                mark("TAKEN");
+                wait(g, "server counted creative stack", |g| {
+                    slot(g, "minecraft:stick", 1).is_some()
+                });
+                if let Some(kit) = kits.first() {
+                    creative_wear(g, kit);
+                }
+                g.leave_server(None).unwrap();
+                assert!(
+                    !g.creative_screen
+                        .tabs
+                        .iter()
+                        .any(|t| t.id.starts_with("nclr:fabric/"))
+                );
+                assert!(
+                    !g.creative_screen
+                        .search_items()
+                        .iter()
+                        .any(|s| &*s.item == take.as_str())
+                );
+                std::thread::sleep(Duration::from_secs(1));
+                join(g, &address);
+                wait(g, "persisted stacks and chunk palette", |g| {
+                    slot(g, &give, 1).is_some() && slot(g, &take, 1).is_some() && matches_block(g)
+                });
+                assert_eq!(received(g), patch, "component patch changed on rejoin");
+                expected_categories(g);
+                if let Some(kit) = kits.first() {
+                    survival_requip(g, kit);
+                }
+                assert_eq!(std::fs::read(&original).unwrap(), report);
+                mark("REJOINED");
+                g.leave_server(None).unwrap();
+            },
+        );
+    });
+}
