@@ -206,6 +206,19 @@ else
     exit 1
 fi
 
+# Apply the Fabric item overlay after the common NCLR engine patches.
+FABRIC_PATCH="$ROOT/patches/fabric-items.patch"
+if [ "$fresh" = true ]; then
+    apply_horizon_patch "$FABRIC_PATCH"
+elif python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$FABRIC_PATCH"; then
+    echo "NCLR engine, multiplayer and Fabric item patches already applied"
+elif python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH"; then
+    apply_horizon_patch "$FABRIC_PATCH"
+else
+    echo "Fabric item patch set differs from $PIN. Prepare in a new HORIZON_DIR." >&2
+    exit 1
+fi
+
 if [ "$terrain_applied" = false ]; then
     apply_horizon_patch "$TERRAIN_PATCH"
 fi

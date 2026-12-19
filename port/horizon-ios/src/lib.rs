@@ -4,11 +4,11 @@
 //! entry point will replace it once the client library builds for iOS.
 
 pub use hzr_community::{
-    nclr_community_asset_redirect, nclr_community_call, nclr_community_free,
-    nclr_community_link, nclr_community_open, nclr_community_validate_archive,
+    nclr_community_asset_redirect, nclr_community_call, nclr_community_free, nclr_community_link,
+    nclr_community_open, nclr_community_validate_archive,
 };
 
-use std::ffi::{CStr, CString, c_char};
+use std::ffi::{c_char, CStr, CString};
 use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -42,10 +42,57 @@ pub unsafe extern "C" fn horizon_ios_free_string(value: *mut c_char) {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn horizon_ios_mod_target_versions() -> *mut c_char {
-    CString::new(serde_json::json!({
-        "api": horizon_mod_package::manifest::API,
-        "game": horizon_core::VANILLA_VERSION,
-    }).to_string()).expect("JSON escapes NUL").into_raw()
+    CString::new(
+        serde_json::json!({
+            "api": horizon_mod_package::manifest::API,
+            "game": horizon_core::VANILLA_VERSION,
+        })
+        .to_string(),
+    )
+    .expect("JSON escapes NUL")
+    .into_raw()
+}
+
+/// Synchronize the selected built-in profile before discovery or import.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_set_java_native_server(enabled: u8) {
+    horizon_mod_package::mod_list::set_java_native_server(enabled != 0);
+}
+
+/// Convert a user-selected Fabric archive to a content-only package.
+/// The shell publishes the temporary output atomically after success.
+///
+/// # Safety
+/// Both paths are NUL-terminated UTF-8. duck must point to a writable byte.
+/// Free a non-null error with nclr_community_free.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn horizon_ios_convert_fabric_item(
+    input: *const c_char,
+    output: *const c_char,
+    duck: *mut u8,
+) -> *mut c_char {
+    use std::io::{Read, Write};
+    let convert = || -> Result<(), String> {
+        if !horizon_mod_package::mod_list::java_native_server() {
+            return Err("请先在版本页选择 Java Native Server".into());
+        }
+        let input = text(input).ok_or("无效的 JAR 路径")?;
+        let output = text(output).ok_or("无效的模组路径")?;
+        let mut bytes = Vec::new();
+        let limit = horizon_client_lib::fabric_items::MAX_JAR as u64 + 1;
+        std::fs::File::open(input)
+            .and_then(|file| file.take(limit).read_to_end(&mut bytes))
+            .map_err(|e| e.to_string())?;
+        let (id, package) = horizon_client_lib::fabric_items::convert(&bytes)?;
+        unsafe { *duck = u8::from(id == "duckmod") };
+        std::fs::File::create_new(output)
+            .and_then(|mut file| file.write_all(&package))
+            .map_err(|e| e.to_string())
+    };
+    match convert() {
+        Ok(()) => std::ptr::null_mut(),
+        Err(error) => CString::new(error.replace('\0', "?")).unwrap().into_raw(),
+    }
 }
 
 /// Reads an installed mod's ID and version warning for the launcher list.
@@ -61,12 +108,18 @@ pub unsafe extern "C" fn horizon_ios_local_mod_info(path: *const c_char) -> *mut
         let path = unsafe { CStr::from_ptr(path) }.to_str().ok()?;
         let manifest = hzr_community::local_mod_manifest(std::path::Path::new(path))?;
         let version_mismatch = manifest.api != horizon_mod_package::manifest::API
-            || manifest.wasm.as_ref().is_some_and(|wasm| {
-                horizon_mod_wasm::layout_mismatch(&manifest.id, wasm.sha512())
-            });
-        CString::new(serde_json::json!({
-            "id": manifest.id, "versionMismatch": version_mismatch,
-        }).to_string()).ok()
+            || manifest
+                .wasm
+                .as_ref()
+                .is_some_and(|wasm| horizon_mod_wasm::layout_mismatch(&manifest.id, wasm.sha512()));
+        CString::new(
+            serde_json::json!({
+                "id": manifest.id, "versionMismatch": version_mismatch,
+                "jarProfile": horizon_mod_package::mod_list::jar_profile(&manifest),
+            })
+            .to_string(),
+        )
+        .ok()
     };
     info().map_or(std::ptr::null_mut(), CString::into_raw)
 }
@@ -369,10 +422,21 @@ pub extern "C" fn horizon_ios_gamepad_state(
 ) {
     #[cfg(target_os = "ios")]
     horizon_client::entry::set_ios_gamepad_state(
-        buttons, [left_x, left_y], [right_x, right_y], [left_trigger, right_trigger],
+        buttons,
+        [left_x, left_y],
+        [right_x, right_y],
+        [left_trigger, right_trigger],
     );
     #[cfg(not(target_os = "ios"))]
-    let _ = (buttons, left_x, left_y, right_x, right_y, left_trigger, right_trigger);
+    let _ = (
+        buttons,
+        left_x,
+        left_y,
+        right_x,
+        right_y,
+        left_trigger,
+        right_trigger,
+    );
 }
 
 /// Committed text from the shell's IME view. The game sees the same
@@ -599,10 +663,8 @@ pub extern "C" fn horizon_ios_run(resources: *const c_char, game_dir: *const c_c
             // Content and behaviour are one mod: load the wasm group before the
             // game selects content, so a refused behaviour also hides its
             // models and items (`code_startup_refused`).
-            let (mut wasm, packages) = horizon_mod_wasm::load_installed(
-                launch,
-                &horizon_client::logging::player_dir(),
-            );
+            let (mut wasm, packages) =
+                horizon_mod_wasm::load_installed(launch, &horizon_client::logging::player_dir());
             // The launcher's Mods page reads this after the run; a refused
             // behaviour also disables that mod's content (`startup_refused`).
             let _ = WASM_REFUSAL_REPORT.set(launch.context.game_dir.join("nclr-wasm-refusals.txt"));
@@ -623,7 +685,8 @@ pub extern "C" fn horizon_ios_run(resources: *const c_char, game_dir: *const c_c
             initialize: |inventory| {
                 horizon_mod_wasm::initialize(inventory);
                 if let Some(path) = WASM_REFUSAL_REPORT.get() {
-                    let report: String = horizon_mod_wasm::refused().iter()
+                    let report: String = horizon_mod_wasm::refused()
+                        .iter()
                         .map(|(id, why)| format!("{id}\t{why}\n"))
                         .collect();
                     if let Err(error) = std::fs::write(path, report) {
@@ -714,7 +777,6 @@ pub extern "C" fn horizon_ios_check_resources(resources: *const c_char) -> *cons
         Err(_) => std::ptr::null(),
     }
 }
-
 
 /// Assembles a resource tree from a shipped bundle and the player's own copy.
 ///
@@ -866,12 +928,7 @@ fn fetch_into(version: &str, jar_dir: &str, store_dir: &str) -> Result<(), Strin
 
     // The jar and the asset index first: the index lists the objects.
     let root = hzr_download::root_files(&json, jar_dir, store);
-    let report = hzr_download::download_with_concurrency(
-        &transport,
-        &root,
-        concurrency,
-        |_, _| {},
-    );
+    let report = hzr_download::download_with_concurrency(&transport, &root, concurrency, |_, _| {});
     if !report.is_clean() {
         let (what, why) = &report.failures[0];
         return Err(format!("{what}: {why}"));

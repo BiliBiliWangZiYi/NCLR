@@ -12,6 +12,8 @@ mod model_states;
 #[path = "../../hzr-export/src/models.rs"]
 mod models;
 
+pub use models::mod_layers::{scan_static_layers, static_layers};
+
 /// Run one of this group's commands; `args` are the CLI arguments.
 pub fn run(args: &[String]) -> Result<(), String> {
     match args {

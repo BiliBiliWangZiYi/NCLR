@@ -65,6 +65,9 @@ static void NCLRInviteAction(uint32_t number, bool share) {
     });
 }
 
+extern void horizon_ios_set_java_native_server(uint8_t enabled);
+extern char *horizon_ios_convert_fabric_item(const char *input, const char *output, uint8_t *duck);
+extern void nclr_community_free(char *result);
 extern int horizon_ios_run(const char *resources, const char *game_dir);
 extern void horizon_ios_add_motion(double dx, double dy);
 extern void horizon_ios_set_hardware_input(int attached, int mouse, int ownPointer);
@@ -3802,6 +3805,7 @@ static void NCLRWriteModSwitch(NSString *identifier, BOOL enabled, BOOL remove) 
 @property (nonatomic, assign) unsigned long long size;
 @property (nonatomic, assign) BOOL enabled;
 @property (nonatomic, assign) BOOL versionMismatch;
+@property (nonatomic, assign) BOOL jarProfile;
 @property (nonatomic, copy) NSString *identifier;
 @end
 
@@ -4695,6 +4699,9 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
 
 #pragma mark - Store
 
+// The dot cannot occur in an identifier generated from a custom version name.
+static NSString *const kNCLRJavaNativeServerID = @"nclr.java-native-server";
+
 @interface NCLRStore : NSObject
 @property (nonatomic, strong) NSMutableArray<NCLRVersion *> *versions;
 @property (nonatomic, strong) NSMutableArray<NCLRMod *> *mods;
@@ -4703,6 +4710,8 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
 + (instancetype)shared;
 - (void)save;
 - (NCLRVersion *)selected;
+- (BOOL)javaNativeServer;
+- (void)installBuiltInVersions;
 - (void)selectVersion:(NCLRVersion *)version;
 - (NCLRVersion *)addVersionNamed:(NSString *)name game:(NSString *)game loader:(NSString *)loader;
 - (void)deleteVersion:(NCLRVersion *)version;
@@ -4763,11 +4772,22 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
     if ([json isKindOfClass:[NSDictionary class]]) {
         for (NSDictionary *item in json[@"versions"] ?: @[]) {
             if ([item isKindOfClass:[NSDictionary class]]) {
-                [self.versions addObject:[NCLRVersion fromDictionary:item]];
+                NCLRVersion *saved = [NCLRVersion fromDictionary:item];
+                if (![saved.identifier isEqualToString:kNCLRJavaNativeServerID]) {
+                    [self.versions addObject:saved];
+                }
             }
         }
         self.selectedVersion = NCLRString(json[@"selectedVersion"]) ?: @"";
     }
+    BOOL newLibrary = self.versions.count == 0;
+    [self installBuiltInVersions];
+    if (newLibrary) [self save];
+    [self migrateLegacyMods];
+    [self reloadMods];
+}
+
+- (void)installBuiltInVersions {
     if (self.versions.count == 0) {
         NCLRVersion *version = [[NCLRVersion alloc] init];
         version.identifier = @"26.3";
@@ -4776,20 +4796,28 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
         version.loader = @"Vanilla";
         version.installed = NO;
         [self.versions addObject:version];
-        self.selectedVersion = version.identifier;
-        [self save];
+        if (![self.selectedVersion isEqualToString:kNCLRJavaNativeServerID]) {
+            self.selectedVersion = version.identifier;
+        }
     }
-    if (self.selectedVersion.length == 0) {
-        self.selectedVersion = self.versions.firstObject.identifier;
-    }
-    [self migrateLegacyMods];
-    [self reloadMods];
+    NCLRVersion *server = [[NCLRVersion alloc] init];
+    server.identifier = kNCLRJavaNativeServerID;
+    server.name = @"Java Native Server";
+    server.gameVersion = @"26.3";
+    server.loader = @"仅多人游戏";
+    server.installed = YES;
+    [self.versions insertObject:server atIndex:1];
+    self.selectedVersion = self.selected.identifier;
+    horizon_ios_set_java_native_server(self.javaNativeServer);
 }
 
 - (void)save {
     NSMutableArray *items = [NSMutableArray array];
     for (NCLRVersion *version in self.versions) {
-        [items addObject:[version dictionary]];
+        // The built-in server profile is derived on load. Persist only its selection.
+        if (![version.identifier isEqualToString:kNCLRJavaNativeServerID]) {
+            [items addObject:[version dictionary]];
+        }
     }
     NSDictionary *json = @{
         @"versions" : items,
@@ -4809,8 +4837,14 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
     return self.versions.firstObject;
 }
 
+- (BOOL)javaNativeServer {
+    return [self.selected.identifier isEqualToString:kNCLRJavaNativeServerID];
+}
+
 - (void)selectVersion:(NCLRVersion *)version {
     self.selectedVersion = version.identifier;
+    horizon_ios_set_java_native_server(self.javaNativeServer);
+    [self reloadMods];
     [self save];
 }
 
@@ -4836,9 +4870,15 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
 }
 
 - (void)deleteVersion:(NCLRVersion *)version {
+    if ([version.identifier isEqualToString:kNCLRJavaNativeServerID] || self.versions.count <= 2) return;
     [self.versions removeObject:version];
     if ([self.selectedVersion isEqualToString:version.identifier]) {
-        self.selectedVersion = self.versions.firstObject.identifier ?: @"";
+        for (NCLRVersion *candidate in self.versions) {
+            if (![candidate.identifier isEqualToString:kNCLRJavaNativeServerID]) {
+                [self selectVersion:candidate];
+                return;
+            }
+        }
     }
     [self save];
 }
@@ -4877,6 +4917,8 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
         mod.path = path;
         mod.size = [attributes[NSFileSize] unsignedLongLongValue];
         NSDictionary *info = NCLRLocalModInfo(path);
+        mod.jarProfile = [info[@"jarProfile"] boolValue];
+        if (mod.jarProfile && !self.javaNativeServer) continue;
         mod.identifier = NCLRString(info[@"id"]) ?: file.stringByDeletingPathExtension;
         mod.versionMismatch = [info[@"versionMismatch"] boolValue];
         NSNumber *gameSwitch = switches[mod.identifier];
@@ -4889,14 +4931,72 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
 }
 
 - (BOOL)importModAtURL:(NSURL *)url error:(NSString **)error {
-    if (![url.pathExtension.lowercaseString isEqualToString:@"hmod"]) {
-        if (error) {
-            *error = @"Horizon 只加载 .hmod 模组；Java .jar 需要先用 horizon-port-pack 移植。";
+    if ([url.pathExtension.lowercaseString isEqualToString:@"jar"]) {
+        if (!self.javaNativeServer) {
+            if (error) *error = @"请先在版本页选择 Java Native Server。";
+            return NO;
         }
+        uint8_t duck = 0;
+        NSString *temporaryName = [NSUUID.UUID.UUIDString stringByAppendingPathExtension:@"hmod"];
+        NSString *temporary = [self.modsDirectory stringByAppendingPathComponent:temporaryName];
+        BOOL scoped = [url startAccessingSecurityScopedResource];
+        char *failure = horizon_ios_convert_fabric_item(url.fileSystemRepresentation,
+                                                       temporary.fileSystemRepresentation, &duck);
+        if (scoped) [url stopAccessingSecurityScopedResource];
+        NSFileManager *files = NSFileManager.defaultManager;
+        NSError *problem = nil;
+        if (failure) {
+            if (error) *error = [NSString stringWithUTF8String:failure];
+            nclr_community_free(failure);
+            [files removeItemAtPath:temporary error:nil];
+            return NO;
+        }
+        NSDictionary *converted = NCLRLocalModInfo(temporary);
+        NSString *identifier = NCLRString(converted[@"id"]);
+        if (identifier.length == 0) {
+            [files removeItemAtPath:temporary error:nil];
+            if (error) *error = @"JAR 未提供有效的 Fabric 模组 ID。";
+            return NO;
+        }
+        NSString *name = [identifier stringByAppendingString:@".hmod"];
+        NSString *destination = [self.modsDirectory stringByAppendingPathComponent:name];
+        // Never replace an unrelated package sharing the generated filename.
+        if ([files fileExistsAtPath:destination]) {
+            BOOL same = [files contentsEqualAtPath:temporary andPath:destination];
+            [files removeItemAtPath:temporary error:nil];
+            if (!same) {
+                if (error) *error = @"已有同名模组且内容不同，请备份并移走后再导入。";
+                return NO;
+            }
+        } else if (![files moveItemAtPath:temporary toPath:destination error:&problem]) {
+            [files removeItemAtPath:temporary error:nil];
+            if (error) *error = problem.localizedDescription;
+            return NO;
+        }
+        [self reloadMods];
+        for (NCLRMod *mod in self.mods) {
+            if ([mod.path isEqualToString:destination]) {
+                [self setMod:mod enabled:YES];
+                return YES;
+            }
+        }
+        if (error) *error = @"无法读取生成的资源模组";
+        return NO;
+    }
+    if (![url.pathExtension.lowercaseString isEqualToString:@"hmod"]) {
+        if (error) *error = self.javaNativeServer ? @"请选择 .hmod 或支持的 Fabric 26.3 JAR。" : @"请选择 .hmod 模组。";
         return NO;
     }
     BOOL scoped = [url startAccessingSecurityScopedResource];
     NSString *destination = [self.modsDirectory stringByAppendingPathComponent:url.lastPathComponent];
+    // A converted package may have been renamed, or already exist at this path.
+    if (!self.javaNativeServer &&
+        ([NCLRLocalModInfo(url.path)[@"jarProfile"] boolValue] ||
+         [NCLRLocalModInfo(destination)[@"jarProfile"] boolValue])) {
+        if (scoped) [url stopAccessingSecurityScopedResource];
+        if (error) *error = @"此模组仅适用于 Java Native Server。";
+        return NO;
+    }
     [[NSFileManager defaultManager] removeItemAtPath:destination error:nil];
     NSError *copyError = nil;
     BOOL ok = [[NSFileManager defaultManager] copyItemAtURL:url toURL:[NSURL fileURLWithPath:destination]
@@ -6298,6 +6398,7 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
     NSInteger screenLimit = launcherWindow.screen.maximumFramesPerSecond;
     BOOL highRefresh = screenLimit >= 120 && !NSProcessInfo.processInfo.isLowPowerModeEnabled;
     setenv("HORIZON_IOS_FPS", highRefresh ? "120" : "60", 1);
+    horizon_ios_set_java_native_server(NCLRStore.shared.javaNativeServer);
     setenv("HORIZON_OLDER_SERVERS", NCLRMoreServerVersionsEnabled() ? "1" : "0", 1);
     unsetenv("HORIZON_NO_AUDIO");
     NCLRGameAudioActive = YES;
@@ -6991,11 +7092,16 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     __weak typeof(self) weakSelf = self;
     [self hostPage:@"mods" values:@{
         @"title": @"模组",
-        @"empty": @"还没有模组。点击右上角导入 .hmod 文件；Java .jar 不会被 Horizon 加载。",
+        @"javaNativeServer": @(NCLRStore.shared.javaNativeServer),
+        @"empty": NCLRStore.shared.javaNativeServer
+            ? @"点击「导入 JAR」选择 Fabric 模组。客户端只导出资源，玩法由服务器处理。"
+            : @"点击右上角导入 .hmod 模组。",
         @"refusals": NCLRWasmRefusalText() ?: @"",
         @"rows": [self modRows],
     } action:^(NSString *action, NSDictionary *values) {
-        if ([action isEqual:@"import"]) [weakSelf importTapped];
+        if ([action isEqual:@"import"]) [weakSelf importModType:@"hmod"];
+        else if ([action isEqual:@"importJar"] && NCLRStore.shared.javaNativeServer)
+            [weakSelf importModType:@"jar"];
         else if ([action isEqual:@"download"]) [weakSelf downloadTapped];
         else if ([action isEqual:@"details"]) [weakSelf showModAtIndex:[values[@"index"] integerValue]];
         else if ([action isEqual:@"delete"]) [weakSelf confirmDeleteAtIndex:[values[@"index"] integerValue]];
@@ -7019,15 +7125,18 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     [NCLRStore.shared.mods enumerateObjectsUsingBlock:^(NCLRMod *mod, NSUInteger index, BOOL *stop) {
         NSString *detail = [NSString stringWithFormat:@"horizon-mods/%@ · %llu KB", mod.name, mod.size / 1024];
         BOOL warning = mod.versionMismatch || [self.versionWarnings containsObject:mod.name];
-        [rows addObject:@{@"id": mod.path, @"title": mod.name, @"detail": detail,
+        NSString *title = mod.jarProfile ? [mod.name.stringByDeletingPathExtension stringByAppendingString:@" · JAR"] : mod.name;
+        [rows addObject:@{@"id": mod.path, @"title": title, @"detail": detail,
                           @"warning": @(warning), @"index": @(index), @"enabled": @(mod.enabled)}];
     }];
     return rows;
 }
 
-- (void)importTapped {
+- (void)importModType:(NSString *)extension {
+    UTType *type = [UTType typeWithFilenameExtension:extension];
+    if (!type) return;
     UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
-        initWithDocumentTypes:@[@"public.data"] inMode:UIDocumentPickerModeImport];
+        initForOpeningContentTypes:@[type] asCopy:YES];
     picker.delegate = self;
     picker.allowsMultipleSelection = NO;
     [self presentViewController:picker animated:YES completion:nil];
@@ -8478,6 +8587,8 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
             [[NSFileManager defaultManager] removeItemAtPath:NCLRStore.shared.versionsDirectory error:nil];
             [NCLRStore.shared.versions removeAllObjects];
             [NCLRStore.shared.mods removeAllObjects];
+            NCLRStore.shared.selectedVersion = @"";
+            [NCLRStore.shared installBuiltInVersions];
             [NCLRStore.shared save];
             if (self.onDataChanged) self.onDataChanged();
         }]];

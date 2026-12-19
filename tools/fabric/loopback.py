@@ -1,0 +1,187 @@
+"""Run the ignored Game fixture in a new loopback-only server directory."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import queue
+import re
+import shutil
+import subprocess
+import tempfile
+import threading
+import time
+import uuid
+
+ITEM = "netherite_nugget:netherite_nugget"
+PLAYER = "horizonprobe"
+DUCK_ITEMS = ("duck_spawn_egg", "white_egg", "green_egg", "cream_egg", "raw_duck", "cooked_duck")
+DUCK = "@e[type=duckmod:duck,tag=nclr_target,limit=1]"
+
+
+def stream(proc, label, lines):
+    for line in proc.stdout:
+        print(f"[{label}] {line}", end="", flush=True)
+        lines.put((label, line.strip()))
+    lines.put((label, None))
+
+
+def run(args, scratch):
+    # Use only local, already installed inputs. Keep all world writes in scratch.
+    for name in ("fabric.jar", "server.jar", "mods", "libraries", ".fabric", "versions"):
+        path = args.server / name
+        if path.exists():
+            if path.is_dir():
+                shutil.copytree(path, scratch / name)
+            else:
+                shutil.copyfile(path, scratch / name)
+    if args.duck:
+        jar = scratch / "mods/mcduckmod.jar"
+        checksum = "35f71f200cef0985012af88c55da6bd61c832c5e66f2f91b3b8f55dc84223f23"
+        fixture, variable = "fabric_duck_round_trip", "NCLR_DUCK_JAR"
+    else:
+        jar = scratch / "mods/netherite-nuggets.jar"
+        checksum = "92b837b720d557d4f8605e9f5c08e5580f7cc620925c740744ecbc0a38d1b70a"
+        fixture, variable = "fabric_nugget_round_trip", "NCLR_NUGGET_JAR"
+    if hashlib.sha256(jar.read_bytes()).hexdigest() != checksum:
+        raise ValueError(f"unexpected archive for {fixture}")
+    (scratch / "eula.txt").write_text("eula=true\n")
+    flat = json.dumps(dict(biome="minecraft:plains", layers=[
+        dict(block="minecraft:bedrock", height=1),
+        dict(block="minecraft:dirt", height=2),
+        dict(block="minecraft:grass_block", height=1),
+    ]))
+    (scratch / "server.properties").write_text(f"""server-ip=127.0.0.1
+server-port={args.port}
+online-mode=false
+enforce-secure-profile=false
+white-list=true
+enable-query=false
+enable-rcon=false
+max-players=1
+allow-flight=true
+view-distance=3
+simulation-distance=3
+level-type=minecraft:flat
+generator-settings={flat}
+generate-structures=false
+difficulty=peaceful
+spawn-protection=0
+""")
+    player_id = uuid.UUID(bytes=hashlib.md5(f"OfflinePlayer:{PLAYER}".encode()).digest(), version=3)
+    (scratch / "whitelist.json").write_text(json.dumps([dict(uuid=str(player_id), name=PLAYER)]))
+    lines = queue.Queue()
+
+    def launch(command, label, **kwargs):
+        proc = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True, **kwargs)
+        threading.Thread(target=stream, args=(proc, label, lines), daemon=True).start()
+        return proc
+
+    server = launch([args.java, "-XX:ActiveProcessorCount=3", "-Xmx1500M", "-jar", "fabric.jar", "nogui"],
+                    "server", cwd=scratch)
+    client = None
+
+    def console(command):
+        print(">", command, flush=True)
+        print(command, file=server.stdin, flush=True)
+
+    stages = ["IMPORTED", "MODELS", "JOINED", "DROPPED", "PICKED_UP", "CRAFTED", "REJOINED"]
+    if args.duck:
+        stages = ["IMPORTED", "MODELS", "JOINED", "HIT", "REJOINED", "SPAWNED"]
+    verified = False
+    expected_health = None
+    try:
+        deadline = time.monotonic() + 180
+        while time.monotonic() < deadline:
+            label, line = lines.get(timeout=90)
+            if label == "server":
+                if line is None:
+                    raise RuntimeError("server stopped early")
+                if "Done (" in line and client is None:
+                    env = dict(os.environ, RUST_MIN_STACK="67108864", HORIZON_TEST_RESOURCES=str(args.assets.resolve()),
+                               NCLR_TEST_PORT=str(args.port), HOME=str(scratch),
+                               TMPDIR=str(scratch) + os.sep)
+                    env[variable] = str(jar)
+                    client = launch([str(args.client.resolve()), fixture, "--ignored",
+                                     "--nocapture", "--test-threads=1"], "client", cwd=scratch, env=env)
+                if expected_health is not None:
+                    match = re.search(r"has the following entity data: ([0-9.]+)f$", line)
+                    if match:
+                        if abs(float(match[1]) - expected_health) > 1e-5:
+                            raise RuntimeError(f"server and client disagree on health: {line}, {expected_health}")
+                        expected_health = None
+                        verified = True
+                        console(f"give {PLAYER} minecraft:stick")
+                if not args.duck and "Found 11 matching item(s) on player " + PLAYER in line:
+                    verified = True
+                    console(f"give {PLAYER} minecraft:stick")
+                continue
+            if line is None:
+                if client.wait() or stages:
+                    raise RuntimeError(f"client failed, outstanding {stages}")
+                if not verified:
+                    raise RuntimeError("missing independent server verification")
+                return
+            if not line.startswith("FABRIC "):
+                continue
+            stage = line.split()[1]
+            if not stages or stage != stages.pop(0):
+                raise RuntimeError(f"unexpected milestone {line}")
+            if args.duck and stage == "JOINED":
+                for i, variant in enumerate(("temperate", "warm", "cold")):
+                    for baby in (0, 1):
+                        offset = 2 * i + baby
+                        tags = '["nclr_probe","nclr_target"]' if offset == 0 else '["nclr_probe"]'
+                        console(f'execute at {PLAYER} run summon duckmod:duck ~{offset} ~ ~2 '
+                                f'{{Tags:{tags},variant:"duckmod:{variant}",Age:{-12000 * baby},'
+                                'NoAI:1b,PersistenceRequired:1b,Health:4.0f}')
+                for path in DUCK_ITEMS:
+                    console(f"give {PLAYER} duckmod:{path}")
+            elif args.duck and stage == "HIT":
+                expected_health = float(line.split()[2])
+                if not 0 < expected_health < 4:
+                    raise RuntimeError(f"expected a wounded duck: {expected_health}")
+                console(f"data get entity {DUCK} Health")
+            elif args.duck and stage == "SPAWNED":
+                console(f"execute at {PLAYER} if entity @e[type=duckmod:duck,tag=!nclr_probe,distance=..5] "
+                        f"run give {PLAYER} minecraft:apple")
+            elif stage == "JOINED":
+                console(f"give {PLAYER} {ITEM} 2")
+            elif stage == "DROPPED":
+                console(f"execute at {PLAYER} run tp @e[type=minecraft:item,distance=..12] {PLAYER}")
+            elif stage == "PICKED_UP":
+                console(f"give {PLAYER} minecraft:netherite_ingot")
+            elif stage == "CRAFTED":
+                console(f"clear {PLAYER} {ITEM} 0")
+        raise TimeoutError("Fabric round trip timed out")
+    finally:
+        if client and client.poll() is None:
+            client.terminate()
+            client.wait(timeout=10)
+        if server.poll() is None:
+            console("stop")
+            try:
+                server.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                server.terminate()
+                server.wait(timeout=15)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    for name in ("server", "assets", "client", "work"):
+        parser.add_argument("--" + name, required=True, type=Path)
+    parser.add_argument("--duck", action="store_true", help="use Duck Mod 5.0.1 instead of Nuggets")
+    parser.add_argument("--port", type=int, default=34978)
+    parser.add_argument("--java", default="java")
+    parser.add_argument("--accept-eula", action="store_true", required=True,
+                        help="only if you accept https://aka.ms/MinecraftEULA")
+    a = parser.parse_args()
+    a.work.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="fabric-", dir=a.work.resolve()) as folder:
+        run(a, Path(folder))
+    if a.duck:
+        print("PASS Duck Mod registries, six items, spawn, mesh, crosshair attack, server health, rejoin and spawn egg")
+    else:
+        print("PASS Fabric registry, model, give, move, drop, pickup, craft and rejoin")

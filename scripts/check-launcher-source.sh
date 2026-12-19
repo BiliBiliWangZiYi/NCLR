@@ -64,6 +64,11 @@ if grep -Eq '^[[:space:]]*#[[:space:]]*import[[:space:]]*[<"]NCLRModCommunity[.]
     grep -Fq 'preferredScreenEdgesDeferringSystemGestures' "$ROOT/ios/NCLRModCommunity.m"
 fi
 
+if grep -Fq 'horizon_ios_convert_fabric_item' "$MAIN_SOURCE"; then
+    # Temporary conversions must keep the .hmod suffix so NCLRLocalModInfo can read the manifest.
+    grep -Fq 'NSUUID.UUID.UUIDString stringByAppendingPathExtension:@"hmod"' "$MAIN_SOURCE"
+fi
+
 if nclr_uses_swift_page_content "$MAIN_SOURCE"; then
     test -s "$ROOT/ios/NCLRLauncherPageContent.h"
     test -s "$ROOT/ios/NCLRLauncherPageContent.swift"

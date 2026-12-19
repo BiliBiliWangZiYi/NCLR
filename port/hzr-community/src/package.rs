@@ -18,6 +18,7 @@ use tempfile::NamedTempFile;
 const MAX_ENTRIES: usize = 8192;
 const MAX_EXPANDED: u64 = 256 << 20;
 const MAX_MANIFEST: u64 = 1 << 20;
+const MAX_LOCAL_PACKAGE: u64 = 256 << 20;
 const MAX_INSTALLED: usize = 256;
 const MAX_RESOURCE_ARCHIVE: u64 = 1 << 30;
 const MAX_RESOURCE_ENTRIES: usize = 65_536;
@@ -54,6 +55,9 @@ impl Inventory {
             }
             let path = entry.map_err(message)?.path();
             if let Some(manifest) = read_manifest(&path) {
+                if !mod_list::java_native_server() && mod_list::jar_profile(&manifest) {
+                    continue;
+                }
                 if items.len() >= MAX_INSTALLED {
                     return Err("The local mods directory exceeds the installed-mod limit.".into());
                 }
@@ -86,7 +90,7 @@ pub fn read_manifest(path: &Path) -> Option<Manifest> {
         file.take(MAX_MANIFEST + 1).read_to_string(&mut text).ok()?;
         text
     } else if metadata.is_file()
-        && metadata.len() <= MAX_PACKAGE
+        && metadata.len() <= MAX_LOCAL_PACKAGE
         && path.extension().is_some_and(|ext| ext == "hmod")
     {
         String::from_utf8(Package::entry(path, MANIFEST, MAX_MANIFEST).ok()??).ok()?
