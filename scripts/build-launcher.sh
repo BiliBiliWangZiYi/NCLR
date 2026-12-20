@@ -101,6 +101,7 @@ sources = [
     root / "patches/nclr-wasm-call-budget.patch",
     root / "patches/nclr-ios-main-stack.patch",
     root / "scripts/check-applied-overlays.py", root / "patches/java-multiversion.patch",
+    root / "patches/java-mod-storage.patch",
     root / "patches/fabric-registry.patch", root / "port/hzr-fabric/registry.rs", root / "port/hzr-fabric/assets.rs",
     root / "patches/polymer-tabs.patch", root / "port/hzr-fabric/polymer.rs",
     root / "patches/fabric-items.patch", root / "port/hzr-fabric/mod.rs",

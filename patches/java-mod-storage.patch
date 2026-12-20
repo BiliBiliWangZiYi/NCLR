@@ -1,0 +1,86 @@
+diff --git a/crates/horizon-mod-package/src/mod_list.rs b/crates/horizon-mod-package/src/mod_list.rs
+--- a/crates/horizon-mod-package/src/mod_list.rs
++++ b/crates/horizon-mod-package/src/mod_list.rs
+@@ -14,6 +14,8 @@
+ const WASM_MEMORY_CAP: &str = "wasm.memory_cap_mib";
+ /// The folder holding `.hmod` files, beside `options.txt`.
+ pub const DIR: &str = "horizon-mods";
++/// Converted Fabric packages, beside the ordinary mods directory.
++pub const JAVA_DIR: &str = "mods-java";
+ 
+ // The iOS launcher sets this at profile selection, before the engine scans
+ // installed packages. A normal launch (including a missing setting) is off.
+diff --git a/crates/horizon-mod-package/src/manifest.rs b/crates/horizon-mod-package/src/manifest.rs
+--- a/crates/horizon-mod-package/src/manifest.rs
++++ b/crates/horizon-mod-package/src/manifest.rs
+@@ -1508,35 +1508,46 @@
+ 
+ /// The `.hmod` files and mod folders in `dir`, by name.
+ pub fn find(dir: &Path) -> Vec<PathBuf> {
++    let mut found = candidates(dir);
++    #[cfg(not(target_arch = "wasm32"))]
++    if dir.ends_with(crate::mod_list::DIR) {
++        if crate::mod_list::java_native_server() {
++            // Keep legacy imports usable if the launcher couldn't move them.
++            let java = dir.with_file_name(crate::mod_list::JAVA_DIR);
++            found.extend(candidates(&java).into_iter().filter(|p| is_jar_profile(p)));
++        } else {
++            found.retain(|p| !is_jar_profile(p));
++        }
++    }
++    found.sort();
++    found
++}
++
++fn candidates(dir: &Path) -> Vec<PathBuf> {
+     let Ok(read) = std::fs::read_dir(dir) else {
+         return Vec::new();
+     };
+-    let mut found: Vec<PathBuf> = read
+-        .flatten()
++    read.flatten()
+         .map(|e| e.path())
+         .filter(|p| p.extension().is_some_and(|e| e == "hmod") || p.join(MANIFEST).is_file())
+-        .collect();
+-    // Exclude converted JARs before package snapshots, the in-game Mods
+-    // screen and content selection. Never change the player's saved switches.
+-    #[cfg(not(target_arch = "wasm32"))]
+-    if dir.ends_with(crate::mod_list::DIR) && !crate::mod_list::java_native_server() {
+-        found.retain(|path| {
+-            let bytes = if path.is_dir() {
+-                let mut data = Vec::new();
+-                std::fs::File::open(path.join(MANIFEST)).ok()
+-                    .and_then(|f| f.take(65537).read_to_end(&mut data).ok())
+-                    .map(|_| data)
+-            } else {
+-                Package::entry(path, MANIFEST, 65536).ok().flatten()
+-            };
+-            !bytes.as_deref()
+-                .and_then(|b| std::str::from_utf8(b).ok())
+-                .and_then(|s| Manifest::parse(s).ok())
+-                .is_some_and(|m| crate::mod_list::jar_profile(&m))
+-        });
+-    }
+-    found.sort();
+-    found
++        .collect()
++}
++
++#[cfg(not(target_arch = "wasm32"))]
++fn is_jar_profile(path: &Path) -> bool {
++    let bytes = if path.is_dir() {
++        let mut data = Vec::new();
++        std::fs::File::open(path.join(MANIFEST))
++            .ok()
++            .and_then(|f| f.take(MAX_MANIFEST + 1).read_to_end(&mut data).ok())
++            .map(|_| data)
++    } else {
++        Package::entry(path, MANIFEST, MAX_MANIFEST).ok().flatten()
++    };
++    bytes.as_deref()
++        .and_then(|b| std::str::from_utf8(b).ok())
++        .and_then(|s| Manifest::parse(s).ok())
++        .is_some_and(|m| crate::mod_list::jar_profile(&m))
+ }
+ 
+ #[cfg(test)]
