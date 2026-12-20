@@ -501,6 +501,37 @@ static void NCLRLog(NSString *format, ...) {
 /// while the game runs instead of waking a silent session up in the launcher.
 static BOOL NCLRGameAudioActive = NO;
 
+// Main queue only. Give a short app switch a chance to return before closing
+// direct play. The OS can revoke the grant at any time.
+static UIBackgroundTaskIdentifier NCLRGameBackgroundTask = UIBackgroundTaskInvalid;
+static NSUInteger NCLRGameBackgroundGeneration;
+
+static void NCLRFinishGameBackground(BOOL disconnect) {
+    UIBackgroundTaskIdentifier task = NCLRGameBackgroundTask;
+    NCLRGameBackgroundTask = UIBackgroundTaskInvalid;
+    ++NCLRGameBackgroundGeneration;
+    if (disconnect && nclr_direct_background) nclr_direct_background();
+    if (task != UIBackgroundTaskInvalid) {
+        [UIApplication.sharedApplication endBackgroundTask:task];
+    }
+}
+
+static void NCLRBeginGameBackground(void) {
+    if (NCLRGameBackgroundTask != UIBackgroundTaskInvalid) return;
+    NSUInteger generation = ++NCLRGameBackgroundGeneration;
+    dispatch_block_t expire = ^{
+        if (generation == NCLRGameBackgroundGeneration) NCLRFinishGameBackground(YES);
+    };
+    NCLRGameBackgroundTask = [UIApplication.sharedApplication
+        beginBackgroundTaskWithName:@"NCLR game session" expirationHandler:expire];
+    if (NCLRGameBackgroundTask == UIBackgroundTaskInvalid) {
+        expire();
+        return;
+    }
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 20 * NSEC_PER_SEC),
+                   dispatch_get_main_queue(), expire);
+}
+
 static BOOL NCLRConfigureAudioSessionForMixing(void) {
     AVAudioSession *audio = AVAudioSession.sharedInstance;
     NSError *error = nil;
@@ -6313,7 +6344,12 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
     id background = [NSNotificationCenter.defaultCenter
         addObserverForName:UIApplicationDidEnterBackgroundNotification
         object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
-            if (nclr_direct_background) nclr_direct_background();
+            NCLRBeginGameBackground();
+        }];
+    id foreground = [NSNotificationCenter.defaultCenter
+        addObserverForName:UIApplicationWillEnterForegroundNotification
+        object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
+            NCLRFinishGameBackground(NO);
         }];
     NCLRLaunchProbeStart();
     // Pass the device size and estimated process limit before terrain workers start.
@@ -6331,6 +6367,8 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
     unsetenv("NCLR_LIMIT_MIB");
     NCLRLaunchProbeStop();
     [NSNotificationCenter.defaultCenter removeObserver:background];
+    [NSNotificationCenter.defaultCenter removeObserver:foreground];
+    NCLRFinishGameBackground(NO);
     unsetenv("NCLR_MENU_CURSOR_PNG");
     unsetenv("NCLR_MENU_CURSOR_SIZE_POINTS");
     unsetenv("HORIZON_IOS_TOUCH_CONTROLLER");

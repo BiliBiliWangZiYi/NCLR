@@ -744,6 +744,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
     private var lastPersistedProgress: [String: Date] = [:]
     private var lastPublishedProgress: [String: Date] = [:]
     private var backgroundCompletionHandlers: [String: () -> Void] = [:]
+    private let pendingInstalls = DispatchGroup()
     private let stateFile: URL
     private let stagingRoot: URL
     private let communityStagingRoot: URL
@@ -1069,10 +1070,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
                 current.error = nil
             }
             if let resume = job.resumeDataPath { try? fileManager.removeItem(atPath: resume) }
-            Task.detached(priority: .utility) { [weak self] in
-                guard let self else { return }
-                await self.process(id)
-            }
+            processInBackground(id)
         } catch {
             fail(id, error: error.localizedDescription)
         }
@@ -1138,7 +1136,20 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
     func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
         let handler: (() -> Void)?
         lock.lock(); handler = backgroundCompletionHandlers.removeValue(forKey: Self.sessionIdentifier); lock.unlock()
-        if let handler { DispatchQueue.main.async(execute: handler) }
+        if let handler {
+            DispatchQueue.main.async {
+                // Never hold the system completion indefinitely on a slow registry refresh.
+                let finish = DispatchWorkItem(block: handler)
+                self.pendingInstalls.notify(queue: .main) {
+                    finish.perform()
+                    finish.cancel()
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
+                    finish.perform()
+                    finish.cancel()
+                }
+            }
+        }
     }
 
     private func fail(_ id: String, error: String) {
@@ -1161,9 +1172,16 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
             return
         }
         mutate(id) { $0.state = .verifying; $0.error = nil }
-        Task.detached(priority: .utility) { [weak self] in
-            guard let self else { return }
+        processInBackground(id)
+    }
+
+    private func processInBackground(_ id: String) {
+        pendingInstalls.enter()
+        Task { @MainActor in
+            let grant = NCLRInstallBackgroundGrant()
             await self.process(id)
+            grant.finish()
+            self.pendingInstalls.leave()
         }
     }
 
@@ -1375,6 +1393,24 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
         guard attributes[.type] as? FileAttributeType == .typeRegular else {
             throw NCLRAPIError.http(409, "资源路径不是普通文件。")
         }
+    }
+}
+
+@MainActor
+private final class NCLRInstallBackgroundGrant {
+    private var identifier: UIBackgroundTaskIdentifier = .invalid
+
+    init() {
+        identifier = UIApplication.shared.beginBackgroundTask(withName: "NCLR resource installation") { [weak self] in
+            self?.finish()
+        }
+    }
+
+    func finish() {
+        guard identifier != .invalid else { return }
+        let current = identifier
+        identifier = .invalid
+        UIApplication.shared.endBackgroundTask(current)
     }
 }
 
