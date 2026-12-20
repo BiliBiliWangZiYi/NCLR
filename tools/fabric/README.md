@@ -14,11 +14,26 @@ Java 26.3，协议 777。客户端从启用的 JAR 转换包读取资源，连�
 
 选择内置的 **Java Native Server**，导入与服务器版本对应的内容模组，确认开关已打开，完全退出应用再启动。客户端无需导入 Fabric API。服务端按原来的方式加载 Fabric API 和模组。
 
-- 旧通用转换包中的物品模型和单状态方块可直接使用。若物品带有模组自定义组件，请用新版本重新导入同一份原始 JAR。只有新增组件描述且原有清单和所有文件压缩数据完全一致时才会升级，并在同目录保留 `.bak` 备份。资源不同的同名包仍需用户自行处理。
+- 旧通用转换包中保留了方块状态文件和物品模型。升级后首次启动会重建本地状态映射，已有资源无需重新导入。若需要自定义组件或静态容器界面，请用新版本重新导入同一份原始 JAR。只有新增组件或界面描述且原有清单和所有文件压缩数据完全一致时才会升级，并在同目录保留 `.bak` 备份。资源不同的同名包仍需用户自行处理。
 - 协议 777 的配置阶段检测到服务端公布完成通道后，客户端声明 `fabric:registry/sync`，读取 v8 的命名空间、属性和带符号 ID 差值，核验原版 ID 与本地资源。成功后回复 `fabric:registry/sync/complete`。注册表只在当前连接和配置阶段生效，原始 `registries.json` 保持不变。
-- 物品用 `assets/<命名空间>/items/<路径>.json` 匹配。创造栏按服务端实际注册的物品分组，按命名空间翻页和搜索。没有默认堆叠信息时，普通物品按单件取出。单一无条件 variant 的方块使用本地方块状态，包含区块调色板和实时更新。多状态方块缺少状态空间描述时拒绝同步，避免后续方块错位。
+- 物品用 `assets/<命名空间>/items/<路径>.json` 匹配。创造栏按服务端实际注册的物品分组，按命名空间翻页和搜索。没有默认堆叠信息时，普通物品按单件取出。
 - 转换器静态识别直接声明并注册的布尔、VarInt、UTF-8 字符串和方块位置列表组件，按组件名绑定本次连接的数值 ID。只存布局信息和资源，不加载或运行 Java 类。注册表不提供任意组件的编码、客户端界面、特殊渲染器、AI 或自定义网络逻辑。收到无法确定长度的组件时不能安全跳读。
 - 断开、重连或重新配置时重新建立映射。若提示缺少物品、方块或命名空间，先核对已启用的 JAR 及其版本。关闭 JAR 后重启可撤销本地资源加载。
+
+### 多状态方块
+
+- 客户端从 `assets/<命名空间>/blockstates/<路径>.json` 读取 `variants` 的属性组合及 `multipart` 的条件。单条 variant 可以省略对模型无影响的属性，但展开后每个组合必须恰好匹配一条规则。一个选择器里的加权模型、旋转和多部件模型共用对应的状态。客户端复用引擎的方块和模型表，生成每种属性组合的本地状态。
+- 联机时按服务端方块注册顺序拼接各方块的状态映射。属性按名称排序，先出现的变化最慢。布尔值按 `true, false`，连续整数按数值升序，枚举按当前原版状态表中相同值集的唯一顺序。区块、单方块和批量更新共用本次连接的映射。
+- 注册表同步包只传方块 ID。资源必须能描述完整的状态空间。Java 代码中额外定义、但所有模型都省略的属性或值无法从这些文件推断，可能使后续状态偏移。发现组合不全、重叠或枚举顺序未知时拒绝该次同步，提示具体方块。每个方块最多展开 4096 个状态，每个 JAR 共 16384 个。碰撞仍沿用模板，方块实体动画另行适配。
+
+### 静态容器界面
+
+**旧包需要重新导入原始 JAR 一次**。旧转换包没有保留 Java 类，无法在启动时补提取界面。导入后确认已启用，彻底退出并重启应用。开发者可在转换包的 `assets/<模组 ID>/nclr/fabric_screens.json` 查看布局。
+
+- 导入时只读 class 文件。提取器用 `MenuType` 字段和屏幕构造函数的菜单参数关联注册名、`AbstractContainerMenu` 与 `AbstractContainerScreen`，按 `addSlot` 的调用顺序记录槽位。支持固定坐标、末尾的 `addStandardInventorySlots`、面板尺寸和从原点裁切的背景贴图。没有可用背景时使用原生槽框。
+- 进入服务器后仅启用当前 Fabric 菜单注册表中的布局。原有原版界面和原生模组界面优先。客户端等待完整的容器内容包，校验自定义槽位和后续 36 个背包槽位的总数。数量不符会关窗，不写入背包。点击和关闭走游戏协议，由服务端判定物品是否可放入、能否取出和产物内容。
+- 仅覆盖可静态确定的容器。动态槽位、任意 Java 绘制逻辑、条件进度条、自定义按键和私有网络消息需要额外适配。独立配置页和地图搜索页也不属于这类容器。
+- 用 `tools/fabric/loopback.py` 的 `--registry` 测试时，可另加 `--menu 菜单ID 槽位序号 物品ID`。例如，将测试方块设为祛魔台，再加 `--menu disenchanting_table:disenchanting_table 1 minecraft:book`。测试在重连后打开方块，检查绘制、槽位命中、放书、取书、关闭与重新打开。测试客户端还会模拟未完成同步、背景缺失和槽位数量不符，依次检查点击拦截、原生槽框和安全关窗。
 
 ## More Tools 1.10.1+26.3
 
@@ -83,12 +98,13 @@ cargo test --manifest-path port/hzr-export-models/Cargo.toml -- --include-ignore
 export HORIZON_DIR="$WORK/engine" CARGO_TARGET_DIR="$WORK/target"
 export CARGO_PROFILE_TEST_DEBUG=0 CARGO_PROFILE_DEV_DEBUG=0
 bash scripts/prepare-horizon.sh
+python3 tools/fabric/static_screens.py --horizon "$HORIZON_DIR"
 (cd "$HORIZON_DIR" && cargo test -p horizon-client-lib --lib -- fabric_items:: polymer::)
 (cd "$HORIZON_DIR" && cargo test -p horizon-client-lib --lib java_native_server_menu_switch -- --ignored --test-threads=1)
 (cd "$HORIZON_DIR" && cargo test -p horizon-client --lib --no-run)
 ```
 
-将最后一条输出的 Executable unittests 路径设为 CLIENT。只在已接受 [Minecraft EULA](https://aka.ms/MinecraftEULA) 时运行联机测试。
+静态界面测试用 javac 临时生成独立样例，检查同一 JAR 内的两种注册方式、不同的菜单名与贴图名、自定义尺寸、逆序槽位和条件槽位拒绝。它不启动游戏或服务器。将最后一条输出的 Executable unittests 路径设为 CLIENT。只在已接受 [Minecraft EULA](https://aka.ms/MinecraftEULA) 时运行联机测试。
 
 ```bash
 # 仅隔离测试需要同时提供两份原始样本，联机仍每次仅启用一份。
@@ -98,7 +114,7 @@ python3 tools/fabric/loopback.py --server "$SERVER" --assets "$ASSETS" \
   --client "$CLIENT" --work "$WORK/runs" --accept-eula
 ```
 
-通用测试将 `TAKE` 设为某个命名空间创造分类前 45 格内的普通物品，`GIVE` 设为另一个物品，`BLOCK` 设为单状态方块。变量值采用完整资源 ID。按需重复 `--jar`，文件名相对测试服的 `mods/`。可加 `--old-import` 检查旧转换包，或重复使用 `--component "命名空间:键=值"` 给物品附加组件。
+通用测试将 `TAKE` 设为某个命名空间创造分类前 45 格内的普通物品，`GIVE` 设为另一个物品，`BLOCK` 设为可放置的方块。变量值采用完整资源 ID。按需重复 `--jar`，文件名相对测试服的 `mods/`。可加 `--old-import` 检查旧转换包，或重复使用 `--component "命名空间:键=值"` 给物品附加组件。可重复传入 `--state 'sample:panel[facing=east,powered=false]'`，在实时更新和重连后核对每个方块的全部属性和烘焙模型。
 
 ```bash
 python3 tools/fabric/loopback.py --server "$SERVER" --assets "$ASSETS" \
@@ -117,7 +133,7 @@ python3 tools/fabric/registry_order.py --server "$SERVER" --assets "$ASSETS" \
   --client "$CLIENT" --work "$WORK/runs" --accept-eula
 ```
 
-脚本核对票据、箱子和里程组件在两次连接中获得的 ID 均不同，并比对服务端与客户端报告的组件 ID。每轮还核对创造取物、服务器发物、模型、实时方块更新及重连后的背包与区块。
+脚本核对票据、箱子和里程组件在两次连接中获得的 ID 均不同，并比对服务端与客户端报告的组件 ID。每轮核对创造取物、服务器发物和重连后的背包。服务器另放置 2 个单状态方块、24 个方向 × 等级 × 开关组合（关闭时的 12 种状态共用 4 条规则）和 4 个多部件组合，客户端逐一核对实时更新与重连后的区块属性及模型。
 
 
 ### 分页与护甲实测

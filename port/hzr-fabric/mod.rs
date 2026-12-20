@@ -265,6 +265,7 @@ fn convert_generic(bytes: &[u8]) -> std::result::Result<(String, Vec<u8>), Strin
     let mut candidates = Vec::new();
     let mut class_budget = 16 * 1024 * 1024u64;
     let mut class_count = 0;
+    let mut ui = hzr_export_models::screens::ScreenScan::default();
     let mut hints = BTreeMap::<String, String>::new();
     let mut namespaces = BTreeSet::new();
     let mut namespace_counts: BTreeMap<String, usize> = BTreeMap::new();
@@ -289,6 +290,7 @@ fn convert_generic(bytes: &[u8]) -> std::result::Result<(String, Vec<u8>), Strin
                 && file.take(size + 1).read_to_end(&mut class).is_ok()
                 && class.len() as u64 == size
             {
+                ui.scan(&class);
                 for (key, codec) in hzr_export_models::component_codecs(&class) {
                     if hints.len() >= 1024 {
                         break;
@@ -298,7 +300,9 @@ fn convert_generic(bytes: &[u8]) -> std::result::Result<(String, Vec<u8>), Strin
             }
             continue;
         }
-        if name.ends_with("/nclr/fabric_component_codecs.json") {
+        if name.ends_with("/nclr/fabric_component_codecs.json")
+            || name.ends_with("/nclr/fabric_screens.json")
+        {
             continue;
         }
         if !(name.starts_with("assets/") || name.starts_with("data/")) {
@@ -411,6 +415,21 @@ fn convert_generic(bytes: &[u8]) -> std::result::Result<(String, Vec<u8>), Strin
         .map_err(|e| e.to_string())?;
         out.write_all(&json).map_err(|e| e.to_string())?;
     }
+    let mut screens = ui.finish(raw_id.as_deref().unwrap_or(&id));
+    screens::checked(
+        &mut screens,
+        |ns| ns == id || namespaces.iter().any(|s| s == ns),
+        |path| paths.contains(path),
+    );
+    if !screens.is_empty() {
+        let json = serde_json::to_vec(&screens).map_err(|e| e.to_string())?;
+        if json.len() <= 512 * 1024 {
+            expanded += json.len() as u64;
+            out.start_file(format!("assets/{id}/nclr/fabric_screens.json"), opts)
+                .map_err(|e| e.to_string())?;
+            out.write_all(&json).map_err(|e| e.to_string())?;
+        }
+    }
     let mut copied = 0;
     for resource in candidates {
         let mut entry = jar.by_index(resource.index).map_err(|e| e.to_string())?;
@@ -445,7 +464,7 @@ fn convert_generic(bytes: &[u8]) -> std::result::Result<(String, Vec<u8>), Strin
     Ok((id, package))
 }
 
-/// A user-initiated reimport may add the new codec map to a legacy export.
+/// A user-initiated reimport may add codec and static screen metadata.
 /// All previous members (including the manifest) must be identical. Compare
 /// the compressed streams, so this check never expands an installed archive.
 #[cfg(not(target_arch = "wasm32"))]
@@ -453,7 +472,8 @@ pub fn is_codec_upgrade(old: &std::path::Path, new: &std::path::Path) -> bool {
     use std::{fs::File, io::Read, path::Path};
     fn compare(old: &Path, new: &Path) -> Option<bool> {
         let id = old.file_stem()?.to_str()?;
-        let extra = format!("assets/{id}/nclr/fabric_component_codecs.json");
+        let codec = format!("assets/{id}/nclr/fabric_component_codecs.json");
+        let screen = format!("assets/{id}/nclr/fabric_screens.json");
         for path in [old, new] {
             let m = path.symlink_metadata().ok()?;
             if !m.is_file() || m.len() > 256 * 1024 * 1024 {
@@ -464,20 +484,43 @@ pub fn is_codec_upgrade(old: &std::path::Path, new: &std::path::Path) -> bool {
         let mut after = zip::ZipArchive::new(File::open(new).ok()?).ok()?;
         if before.is_empty()
             || before.len() > 131072
-            || after.len() != before.len() + 1
+            || !(1..=2).contains(&after.len().checked_sub(before.len())?)
             || after.by_index_raw(0).ok()?.name_raw() != b"horizon-mod.toml"
-            || after.by_index_raw(1).ok()?.name_raw() != extra.as_bytes()
         {
+            return None;
+        }
+        // Only these generated entries may be inserted, in converter order.
+        // A pre-existing codec map still has to compare byte-for-byte.
+        let mut inserted = Vec::new();
+        let mut j = 1;
+        for metadata in [&codec, &screen] {
+            if j < after.len() && after.by_index_raw(j).ok()?.name_raw() == metadata.as_bytes() {
+                let old_idx = j - inserted.len();
+                if old_idx >= before.len()
+                    || before.by_index_raw(old_idx).ok()?.name_raw() != metadata.as_bytes()
+                {
+                    inserted.push((j, metadata));
+                }
+                j += 1;
+            }
+        }
+        if inserted.len() != after.len() - before.len() {
             return None;
         }
         let mut a = [0; 8192];
         let mut b = [0; 8192];
         let mut budget = 256 * 1024 * 1024u64;
+        let mut index = 0;
         for i in 0..before.len() {
             let mut left = before.by_index_raw(i).ok()?;
-            let mut right = after.by_index_raw(if i == 0 { 0 } else { i + 1 }).ok()?;
+            while inserted.iter().any(|(j, _)| *j == index) {
+                index += 1;
+            }
+            let mut right = after.by_index_raw(index).ok()?;
             if left.name_raw() != right.name_raw()
-                || left.name_raw() == extra.as_bytes()
+                || inserted
+                    .iter()
+                    .any(|(_, m)| left.name_raw() == m.as_bytes())
                 || !left.is_file()
                 || left.encrypted()
                 || left.compression() != right.compression()
@@ -487,6 +530,7 @@ pub fn is_codec_upgrade(old: &std::path::Path, new: &std::path::Path) -> bool {
             {
                 return None;
             }
+            index += 1;
             let mut remaining = left.compressed_size();
             budget = budget.checked_sub(remaining)?;
             while remaining > 0 {
@@ -585,7 +629,6 @@ fn windows_device_name(name: &str) -> bool {
             && matches!(name.as_bytes()[3], b'1'..=b'9'))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn is_shared_namespace(namespace: &str) -> bool {
     matches!(namespace, "minecraft" | "c" | "horizon")
 }
@@ -628,10 +671,13 @@ fn shared_path_allowed(top: &str, namespace: &str, rest: &str) -> bool {
 
 mod assets;
 mod registry;
+pub mod screens;
+mod states;
 
 pub use assets::apply_armor_tags;
 pub(crate) use assets::{Catalog, prepare_assets};
 pub(crate) use registry::Handshake;
+pub(crate) use states::StateOrders;
 
 #[cfg(test)]
 mod tests {
@@ -666,7 +712,7 @@ mod tests {
 
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
-    fn legacy_refresh_only_accepts_a_new_codec_map_and_identical_original_files() {
+    fn legacy_refresh_only_accepts_new_metadata_and_identical_original_files() {
         let dir = tempfile::tempdir().unwrap();
         let old = dir.path().join("demo.hmod");
         let new = dir.path().join("fresh.hmod");
@@ -680,6 +726,17 @@ mod tests {
         std::fs::write(&new, make_jar(&[manifest, map, asset])).unwrap();
         assert!(is_codec_upgrade(&old, &new));
         assert!(!is_codec_upgrade(&old, &old));
+        let screen = ("assets/demo/nclr/fabric_screens.json", b"{}".as_slice());
+        for prior in [vec![manifest, asset], vec![manifest, map, asset]] {
+            std::fs::write(&old, make_jar(&prior)).unwrap();
+            std::fs::write(&new, make_jar(&[manifest, map, screen, asset])).unwrap();
+            assert!(is_codec_upgrade(&old, &new));
+            std::fs::write(&new, make_jar(&[manifest, map, screen, (asset.0, b"xyz")])).unwrap();
+            assert!(!is_codec_upgrade(&old, &new));
+        }
+        std::fs::write(&old, make_jar(&[manifest, asset])).unwrap();
+        std::fs::write(&new, make_jar(&[manifest, screen, asset])).unwrap();
+        assert!(is_codec_upgrade(&old, &new));
         for different in [
             make_jar(&[manifest, map, (asset.0, b"xyz")]),
             make_jar(&[
@@ -694,6 +751,26 @@ mod tests {
             std::fs::write(&new, different).unwrap();
             assert!(!is_codec_upgrade(&old, &new));
         }
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn generic_conversion_discards_injected_screens_and_invalid_class_files() {
+        let jar = make_jar(&[
+            ("fabric.mod.json", br#"{"id":"demo"}"#),
+            ("assets/demo/nclr/fabric_screens.json", b"{}"),
+            ("assets/foreign/nclr/fabric_screens.json", b"{}"),
+            (
+                "Bad.class",
+                b"net/minecraft/world/inventory/AbstractContainerMenu",
+            ),
+            ("assets/demo/lang/en_us.json", b"{}"),
+        ]);
+        let (_, pkg) = convert(&jar).unwrap();
+        assert_eq!(
+            package_names(&pkg),
+            ["assets/demo/lang/en_us.json", "horizon-mod.toml"]
+        );
     }
 
     #[test]

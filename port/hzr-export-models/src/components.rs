@@ -10,7 +10,7 @@ type Field = (String, String, String);
 
 // Skip methods with switches, wide instructions or incomplete operands.
 // Decoding ends at a method boundary, never at an arbitrary byte pattern.
-fn instructions(mut code: &[u8]) -> Option<Vec<(u8, usize)>> {
+pub(crate) fn instructions(mut code: &[u8]) -> Option<Vec<(u8, usize)>> {
     let mut out = Vec::new();
     while let Some(&op) = code.first() {
         let len = match op {

@@ -101,6 +101,8 @@ spawn-protection=0
         stages = ["IMPORTED", "JOINED", "TAKEN"]
         if args.armor:
             stages.extend(["WORN", "RESTORED", "REMOVED", "USED"])
+        if args.menu:
+            stages.extend(["MENU", "MENU_OK"])
         stages.append("REJOINED")
     elif args.moretools:
         stages = ["IMPORTED", "JOINED", "MODELS", "TAKEN", "REJOINED"]
@@ -121,10 +123,11 @@ spawn-protection=0
                                TMPDIR=str(scratch) + os.sep)
                     if args.registry:
                         env.update(NCLR_COMPONENTS=",".join(value.split("=", 1)[0] for value in args.component),
+                                   NCLR_MENU=",".join(args.menu or []),
                                    NCLR_OLD_IMPORT=str(int(args.old_import)),
                                    NCLR_TABS=",".join(args.tab),
                                    NCLR_ARMOR=";".join(",".join(kit) for kit in args.armor),
-                                   NCLR_TEST_JARS=os.pathsep.join(map(str, jars)),
+                                   NCLR_TEST_JARS=os.pathsep.join(map(str, jars)), NCLR_STATES=";".join(args.state),
                                    NCLR_TAKE=args.registry[0], NCLR_GIVE=args.registry[1], NCLR_BLOCK=args.registry[2])
                     else:
                         env[variable] = str(jar)
@@ -160,6 +163,10 @@ spawn-protection=0
                     patch = "[" + ",".join(args.component) + "]" if args.component else ""
                     console(f"give {PLAYER} {give}{patch}")
                     console(f"execute at {PLAYER} run setblock ~2 ~ ~ {block}")
+                    for i, state in enumerate(args.state):
+                        console(f"execute at {PLAYER} run setblock ~{2+i%6} ~ ~{1+i//6} {state}")
+                elif stage == "MENU":
+                    console(f"give {PLAYER} {args.menu[2]}")
                 elif stage == "TAKEN":
                     time.sleep(0.5)
                     console(f"clear {PLAYER} {take} 0")
@@ -229,7 +236,11 @@ if __name__ == "__main__":
     mode.add_argument("--moretools", action="store_true", help="use More Tools 1.10.1 with Polymer")
     mode.add_argument("--duck", action="store_true", help="use Duck Mod 5.0.1 instead of Nuggets")
     mode.add_argument("--registry", nargs=3, metavar=("TAKE", "GIVE", "BLOCK"),
-                      help="test server-assigned IDs, a creative item in the first 45 slots, a distinct given item and a single-state block")
+                      help="test server-assigned IDs, a creative item in the first 45 slots, a distinct given item and a block")
+    parser.add_argument("--menu", nargs=3, metavar=("ID", "SLOT", "ITEM"),
+                        help="open the registry block, test slot hitboxes, insert/retrieve one item and reopen")
+    parser.add_argument("--state", action="append", default=[], metavar="ID[KEY=VALUE,...]",
+                        help="check exact state properties and baked models on update and rejoin")
     parser.add_argument("--jar", action="append", default=[], help="filename in mods/ to import for --registry")
     parser.add_argument("--component", action="append", default=[], metavar="ID=VALUE",
                         help="attach a simple data component to the given item for --registry")
@@ -242,10 +253,18 @@ if __name__ == "__main__":
     parser.add_argument("--accept-eula", action="store_true", required=True,
                         help="only if you accept https://aka.ms/MinecraftEULA")
     a = parser.parse_args()
+    if a.menu and (not a.registry or a.old_import or not all(
+            re.fullmatch(r"[a-z0-9_.-]+:[a-z0-9_./-]+", x) for x in a.menu[::2])
+            or not re.fullmatch(r"[0-9]{1,3}", a.menu[1]) or int(a.menu[1]) >= 256):
+        parser.error("--menu requires --registry, a fresh import, a menu ID, slot index and item ID")
     if a.registry and not all(re.fullmatch(r"[a-z0-9_.-]+:[a-z0-9_./-]+", x) for x in a.registry):
         parser.error("expected namespaced identifiers")
-    if (a.old_import or a.component or a.armor or a.tab) and not a.registry:
-        parser.error("--old-import, --component, --armor and --tab require --registry")
+    if (a.old_import or a.component or a.armor or a.tab or a.state) and not a.registry:
+        parser.error("--old-import, --component, --armor, --tab and --state require --registry")
+    if len(a.state) > 96 or not all(re.fullmatch(
+            r"[a-z0-9_.-]+:[a-z0-9_./-]+(?:\[[a-z0-9_]+=[a-z0-9_]+(?:,[a-z0-9_]+=[a-z0-9_]+)*\])?", s)
+            for s in a.state):
+        parser.error("expected up to 96 namespaced block states")
     if not all(re.fullmatch(r"[a-z0-9_.-]+:[a-z0-9_./-]+", name)
                for name in a.tab + [item for kit in a.armor for item in kit]):
         parser.error("expected namespaced armor and tab identifiers")
@@ -259,6 +278,10 @@ if __name__ == "__main__":
         run(a, Path(folder))
     if a.registry:
         print("PASS dynamic registries, models, server IDs, block update and chunk palette after rejoin")
+        if a.menu:
+            print("PASS static screen, slot hitboxes, server pickup, deposit, withdrawal and reopen")
+        if a.state:
+            print(f"PASS {len(a.state)} exact server states and baked block models, live and rejoined")
         if a.armor:
             print(f"PASS {4 * len(a.armor)} armor models, creative slots, rejoin, survival removal and hand equip")
         if a.tab:

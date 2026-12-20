@@ -1,5 +1,6 @@
 """Build a small independent Fabric fixture and verify two different ID orders."""
 import argparse
+from collections import Counter
 import json
 import os
 from pathlib import Path
@@ -12,6 +13,41 @@ import zipfile
 import zlib
 
 HERE = Path(__file__).resolve().parent
+
+GAUGE = {
+    f"level={level},powered={power},facing={direction}": turn
+    for direction, turn in (("west", 270), ("south", 180), ("east", 90), ("north", 0))
+    for level in (2, 0, 1) for power in ("false", "true")
+}
+STATES = ["plaincargo:amber", "plaincargo:zinc",
+          *(f"plaincargo:gauge[{selector}]" for selector in GAUGE),
+          *(f"plaincargo:sensor[lit={lit},powered={power}]"
+            for lit in ("true", "false") for power in ("false", "true"))]
+
+
+def check_models(output):
+    # Check both snapshots against the Java fixture's model selectors. A
+    # correct property tuple alone does not prove the baker used that tuple.
+    seen = Counter()
+    for line in output.splitlines():
+        match = re.search(r"STATE (\d+) plaincargo:(\w+) (.*?) model=plaincargo:block/(\w+) rotation=\[0, (\d+), 0\]", line)
+        if not match:
+            continue
+        _, block, props, model, turn = match.groups()
+        if block != model:
+            raise RuntimeError(f"wrong model for state: {line}")
+        pairs = re.findall(r'\("(\w+)", "(\w+)"\)', props)
+        seen[block, tuple(sorted(pairs)), int(turn)] += 1
+    expected = Counter()
+    for spec in STATES:
+        name, _, selector = spec.removeprefix("plaincargo:").partition("[")
+        selector = selector.removesuffix("]")
+        pairs = tuple(sorted(re.findall(r"(\w+)=(\w+)", selector)))
+        expected[name, pairs, GAUGE.get(selector, 0) // 90] += 2
+        if name == "sensor" and "true" in selector:
+            expected[name, pairs, 1] += 2
+    if expected != seen:
+        raise RuntimeError(f"model mismatch: missing {expected-seen}, extra {seen-expected}")
 
 
 def tile(color):
@@ -38,7 +74,8 @@ def fixture(source, root):
     subprocess.run(["javac", "-proc:none", "-cp", os.pathsep.join(map(str, jars)),
                     "-d", root, HERE / "fixtures/PlainCargo.java"], check=True)
     with zipfile.ZipFile(mods / "plaincargo.jar", "w", zipfile.ZIP_DEFLATED) as jar:
-        jar.write(root / "lab/PlainCargo.class", "lab/PlainCargo.class")
+        for path in sorted((root / "lab").glob("PlainCargo*.class")):
+            jar.write(path, path.relative_to(root))
         jar.writestr("fabric.mod.json", json.dumps({
             "schemaVersion": 1, "id": "plaincargo", "version": "1.0.0", "name": "Plain Cargo",
             "entrypoints": {"main": ["lab.PlainCargo"]},
@@ -46,6 +83,7 @@ def fixture(source, root):
         for name, kind, color in (
             ("parcel", "item", (67, 170, 139)), ("ticket", "item", (35, 88, 213)),
             ("zinc", "block", (95, 131, 143)), ("amber", "block", (255, 150, 27)),
+            ("gauge", "block", (218, 36, 70)), ("sensor", "block", (96, 240, 132)),
         ):
             prefix = "assets/plaincargo"
             path = f"{kind}/{name}"
@@ -54,8 +92,21 @@ def fixture(source, root):
                 "model": {"type": "minecraft:model", "model": full},
             }))
             if kind == "block":
-                jar.writestr(f"{prefix}/blockstates/{name}.json",
-                             json.dumps({"variants": {"": {"model": full}}}))
+                definition = {"variants": {"": {"model": full}}}
+                if name == "gauge":
+                    # Every level draws the same model while switched off.
+                    variants = {}
+                    for key, turn in GAUGE.items():
+                        selector = key.split(",", 1)[1] if "powered=false" in key else key
+                        variants[selector] = {"model": full, "y": turn}
+                    definition = {"variants": variants}
+                elif name == "sensor":
+                    definition = {"multipart": [
+                        {"apply": {"model": full}},
+                        {"when": {"OR": [{"lit": True}, {"powered": "true"}]},
+                         "apply": {"model": full, "y": 90}},
+                    ]}
+                jar.writestr(f"{prefix}/blockstates/{name}.json", json.dumps(definition))
                 model = {"parent": "minecraft:block/cube_all", "textures": {"all": full}}
             else:
                 model = {"parent": "minecraft:item/generated", "textures": {"layer0": full}}
@@ -83,10 +134,12 @@ def main():
                 "--accept-eula", "--registry", "plaincargo:ticket", "plaincargo:parcel",
                 "plaincargo:zinc", "--jar", "plaincargo.jar", "--component", "plaincargo:miles=5791",
                 "--component", "plaincargo:loaded=true",
+                *(arg for state in STATES for arg in ("--state", state)),
             ], env={**os.environ, "NCLR_TEST_ORDER": order}, stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT, text=True)
             print(result.stdout, flush=True)
             result.check_returncode()
+            check_models(result.stdout)
             match = re.search(r"PlainCargo ticket=(\d+) zinc=(\d+) miles=(\d+)", result.stdout)
             if not match or f"COMPONENT plaincargo:miles ID {match[3]}" not in result.stdout:
                 raise RuntimeError("client and server component IDs did not match")

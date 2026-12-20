@@ -14,6 +14,10 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
 
 public final class PlainCargo implements ModInitializer {
     private static final DataComponentType<Integer> MILES = DataComponentType.<Integer>builder()
@@ -25,11 +29,38 @@ public final class PlainCargo implements ModInitializer {
         return Identifier.fromNamespaceAndPath("plaincargo", path);
     }
 
+    // Deliberately declare in a different order from the model selectors
+    // and from StateDefinition's alphabetic order.
+    static final class Gauge extends Block {
+        static final IntegerProperty LEVEL = IntegerProperty.create("level", 0, 2);
+
+        Gauge(BlockBehaviour.Properties properties) { super(properties); }
+
+        @Override
+        protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+            builder.add(BlockStateProperties.POWERED, LEVEL, BlockStateProperties.HORIZONTAL_FACING);
+        }
+    }
+
+    static final class Sensor extends Block {
+        Sensor(BlockBehaviour.Properties properties) { super(properties); }
+
+        @Override
+        protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+            builder.add(BlockStateProperties.POWERED, BlockStateProperties.LIT);
+        }
+    }
+
     private static void box(String name) {
         var blockKey = ResourceKey.create(Registries.BLOCK, id(name));
         var itemKey = ResourceKey.create(Registries.ITEM, id(name));
-        var block = Registry.register(BuiltInRegistries.BLOCK, blockKey,
-                new Block(BlockBehaviour.Properties.of().setId(blockKey)));
+        var properties = BlockBehaviour.Properties.of().setId(blockKey);
+        Block block = switch (name) {
+            case "gauge" -> new Gauge(properties);
+            case "sensor" -> new Sensor(properties);
+            default -> new Block(properties);
+        };
+        Registry.register(BuiltInRegistries.BLOCK, blockKey, block);
         Registry.register(BuiltInRegistries.ITEM, itemKey,
                 new BlockItem(block, new Item.Properties().setId(itemKey).useBlockDescriptionPrefix()));
     }
@@ -56,6 +87,8 @@ public final class PlainCargo implements ModInitializer {
             miles();
             item("parcel");
             box("zinc");
+            box("sensor");
+            box("gauge");
             item("ticket");
             box("amber");
         } else {
@@ -63,6 +96,8 @@ public final class PlainCargo implements ModInitializer {
             loaded();
             box("amber");
             item("ticket");
+            box("gauge");
+            box("sensor");
             box("zinc");
             item("parcel");
         }

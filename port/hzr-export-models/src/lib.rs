@@ -7,6 +7,7 @@ use std::path::Path;
 mod classfile;
 
 mod components;
+pub mod screens;
 pub use components::component_codecs;
 
 #[path = "../../hzr-export/src/model_states.rs"]
