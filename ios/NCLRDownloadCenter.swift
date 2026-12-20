@@ -703,6 +703,9 @@ private struct NCLRDownloadJob: Codable, Identifiable, Hashable {
     var bytesPerSecond: Double
     var error: String?
     var resumeDataPath: String?
+    var automaticRetries: Int? = nil
+    var taskNumber: Int? = nil
+    var retryStaged: Bool? = nil
     let createdAt: Date
 
     var progress: Double? {
@@ -737,7 +740,6 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
     private let resourceInstallLock = NSLock()
     private let fileManager = FileManager.default
     private var jobs: [String: NCLRDownloadJob] = [:]
-    private var cancelRequested = Set<String>()
     private var lastProgressSample: [String: (Date, Int64)] = [:]
     private var lastPersistedProgress: [String: Date] = [:]
     private var lastPublishedProgress: [String: Date] = [:]
@@ -835,7 +837,9 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
         guard var job = jobs[id], job.state == .failed || job.state == .cancelled else {
             lock.unlock(); return
         }
-        job.state = .queued
+        job.automaticRetries = 0
+        let staged = job.retryStaged == true && fileManager.fileExists(atPath: job.stagePath)
+        job.state = staged ? .verifying : .queued
         job.error = nil
         job.bytesReceived = 0
         job.totalBytes = job.fileSize
@@ -843,7 +847,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
         persistLocked()
         lock.unlock()
         publish()
-        start(id)
+        if staged { recover(id) } else { start(id) }
     }
 
     func cancel(_ id: String) {
@@ -851,21 +855,23 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
         guard var job = jobs[id], job.state == .queued || job.state == .downloading else {
             lock.unlock(); return
         }
-        cancelRequested.insert(id)
+        let number = job.taskNumber
+        let wasDownloading = job.state == .downloading
         job.state = .cancelled
         job.error = nil
         jobs[id] = job
         persistLocked()
         lock.unlock()
+        guard wasDownloading else { publish(); return }
         session.getAllTasks { [weak self] tasks in
             guard let self,
-                  let task = tasks.first(where: { $0.taskDescription == id }) as? URLSessionDownloadTask else {
+                  let task = tasks.first(where: { $0.taskDescription == id && (number == nil || $0.taskIdentifier == number) }) as? URLSessionDownloadTask else {
                 self?.publish(); return
             }
             task.cancel(byProducingResumeData: { [weak self] data in
                 guard let self else { return }
                 self.lock.lock()
-                if let data, var current = self.jobs[id] {
+                if let data, var current = self.jobs[id], current.state == .cancelled, current.taskNumber == number {
                     let resumeURL = self.resumeURL(id)
                     try? data.write(to: resumeURL, options: .atomic)
                     current.resumeDataPath = resumeURL.path
@@ -883,7 +889,6 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
         lock.lock()
         guard let job = jobs[id], job.state.isTerminal else { lock.unlock(); return }
         jobs.removeValue(forKey: id)
-        cancelRequested.remove(id)
         persistLocked()
         lock.unlock()
         try? fileManager.removeItem(atPath: job.stagePath)
@@ -896,9 +901,9 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
         _ = session
     }
 
-    private func start(_ id: String) {
+    private func start(_ id: String, previous: Int? = nil) {
         lock.lock()
-        guard var job = jobs[id], job.state == .queued || job.state == .failed || job.state == .cancelled else {
+        guard var job = jobs[id], job.state == .queued, previous == nil || job.taskNumber == previous else {
             lock.unlock(); return
         }
         job.state = .downloading
@@ -909,10 +914,9 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
             guard let path = job.resumeDataPath else { return nil }
             return try? Data(contentsOf: URL(fileURLWithPath: path))
         }()
-        cancelRequested.remove(id)
-        persistLocked()
-        lock.unlock()
-        publish()
+        if resumeData == nil { job.resumeDataPath = nil }
+        job.retryStaged = nil
+        lastProgressSample[id] = nil
 
         var request = URLRequest(url: job.downloadURL, cachePolicy: .reloadIgnoringLocalCacheData,
                                  timeoutInterval: 60)
@@ -920,6 +924,11 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
         let task = resumeData.map { session.downloadTask(withResumeData: $0) }
             ?? session.downloadTask(with: request)
         task.taskDescription = id
+        job.taskNumber = task.taskIdentifier
+        jobs[id] = job
+        persistLocked()
+        lock.unlock()
+        publish()
         task.resume()
     }
 
@@ -970,6 +979,10 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
         guard let id = downloadTask.taskDescription else { return }
         let now = Date()
         lock.lock()
+        guard let active = jobs[id], active.state == .downloading,
+              active.taskNumber == nil || active.taskNumber == downloadTask.taskIdentifier else {
+            lock.unlock(); return
+        }
         let previous = lastProgressSample[id]
         let elapsed = max(now.timeIntervalSince(previous?.0 ?? now), 0.01)
         let delta = max(0, totalBytesWritten - (previous?.1 ?? 0))
@@ -1018,7 +1031,23 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
                     didFinishDownloadingTo location: URL) {
         guard let id = downloadTask.taskDescription else { return }
         lock.lock()
-        guard let job = jobs[id], job.state == .downloading else { lock.unlock(); return }
+        guard var job = jobs[id], job.state == .downloading,
+              job.taskNumber == nil || job.taskNumber == downloadTask.taskIdentifier else { lock.unlock(); return }
+        if job.source == .community, let response = downloadTask.response as? HTTPURLResponse {
+            let code = response.statusCode
+            let resumed = job.resumeDataPath != nil
+            let size = (try? fileManager.attributesOfItem(atPath: location.path)[.size] as? NSNumber)?.int64Value
+            if [408, 429, 500, 502, 503, 504].contains(code)
+                || (resumed && (code == 416 || ((200..<300).contains(code) && size != job.fileSize))) {
+                if let path = job.resumeDataPath { try? fileManager.removeItem(atPath: path) }
+                job.resumeDataPath = nil
+                let wait = Int(response.value(forHTTPHeaderField: "Retry-After") ?? "") ?? 0
+                retryLocked(job, reason: "模组下载失败（HTTP \(code)），请稍后重试。", retryAfter: wait)
+                return
+            }
+        }
+        job.state = .verifying
+        jobs[id] = job
         let stageURL = URL(fileURLWithPath: job.stagePath)
         lock.unlock()
         do {
@@ -1052,29 +1081,58 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         guard let id = task.taskDescription, let error else { return }
         lock.lock()
-        let requested = cancelRequested.contains(id)
-        let resumeData = (error as NSError).userInfo[NSURLSessionDownloadTaskResumeData] as? Data
-        if requested {
-            if let resumeData, var job = jobs[id] {
-                let resumeURL = resumeURL(id)
-                try? resumeData.write(to: resumeURL, options: .atomic)
-                job.resumeDataPath = resumeURL.path
-                job.state = .cancelled
-                jobs[id] = job
-            }
-        } else if var job = jobs[id], job.state != .verifying && job.state != .installing {
-            if let resumeData {
-                let resumeURL = resumeURL(id)
-                try? resumeData.write(to: resumeURL, options: .atomic)
-                job.resumeDataPath = resumeURL.path
-            }
-            job.state = .failed
-            job.error = error.localizedDescription
-            jobs[id] = job
+        guard var job = jobs[id], job.state == .downloading,
+              job.taskNumber == nil || job.taskNumber == task.taskIdentifier else {
+            lock.unlock(); return
         }
+        let ns = error as NSError
+        let transient = ns.domain == NSURLErrorDomain && [
+            NSURLErrorTimedOut, NSURLErrorNetworkConnectionLost, NSURLErrorNotConnectedToInternet,
+            NSURLErrorCannotConnectToHost, NSURLErrorCannotFindHost, NSURLErrorDNSLookupFailed
+        ].contains(ns.code)
+        let resumed = job.resumeDataPath != nil
+        if let path = job.resumeDataPath { try? fileManager.removeItem(atPath: path) }
+        job.resumeDataPath = nil
+        if !resumed, let data = ns.userInfo[NSURLSessionDownloadTaskResumeData] as? Data {
+            let url = resumeURL(id)
+            do {
+                try data.write(to: url, options: .atomic)
+                job.resumeDataPath = url.path
+            } catch { NSLog("NCLR: unable to save download progress") }
+        }
+        jobs[id] = job
+        if job.source == .community && (transient || resumed) {
+            retryLocked(job, reason: "模组下载中断：" + error.localizedDescription)
+            return
+        }
+        job.state = .failed
+        job.error = error.localizedDescription
+        jobs[id] = job
         persistLocked()
         lock.unlock()
         publish()
+    }
+
+    // Consumes the lock. Only the same queued attempt may restart after backoff.
+    private func retryLocked(_ original: NCLRDownloadJob, reason: String, retryAfter: Int = 0) {
+        var job = original
+        let count = max(0, job.automaticRetries ?? 0)
+        let retry = count < 3 && retryAfter <= 120
+        job.state = retry ? .queued : .failed
+        job.error = retry ? nil : reason
+        job.bytesPerSecond = 0
+        if retry { job.automaticRetries = count + 1 }
+        jobs[job.id] = job
+        persistLocked()
+        lock.unlock()
+        publish()
+        guard retry else { return }
+        let delay = max(retryAfter, [2, 5, 10][count])
+        let id = job.id
+        let number = job.taskNumber
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + .seconds(delay)) { [weak self] in
+            self?.start(id, previous: number)
+        }
     }
 
     func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
@@ -1125,6 +1183,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
     private func process(_ id: String) async {
         guard let job = allJobs().first(where: { $0.id == id }) else { return }
         let stage = URL(fileURLWithPath: job.stagePath)
+        mutate(id) { $0.retryStaged = nil }
         do {
             let attributes = try fileManager.attributesOfItem(atPath: stage.path)
             let actualSize = (attributes[.size] as? NSNumber)?.int64Value ?? -1
@@ -1135,6 +1194,11 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
             mutate(id) { $0.state = .verifying; $0.bytesReceived = actualSize; $0.totalBytes = actualSize }
 
             if job.source == .community {
+                let digest = try NCLRFileHash.digest(file: stage, algorithm: "sha256")
+                guard digest.caseInsensitiveCompare(job.expectedHash) == .orderedSame else {
+                    throw NCLRAPIError.http(422, "模组文件校验失败，请重新下载。")
+                }
+                mutate(id) { $0.retryStaged = true }
                 try await installCommunity(job, stage: stage)
             } else {
                 let digest = try NCLRFileHash.digest(file: stage, algorithm: job.hashAlgorithm)
@@ -1158,8 +1222,12 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
                 NotificationCenter.default.post(name: .nclrResourcesDidChange, object: nil)
             }
         } catch {
-            try? fileManager.removeItem(at: stage)
-            fail(id, error: error.localizedDescription)
+            if allJobs().contains(where: { $0.id == id && $0.retryStaged == true }) {
+                fail(id, error: "安装前检查失败，已保留下载文件，可重试。" + error.localizedDescription)
+            } else {
+                try? fileManager.removeItem(at: stage)
+                fail(id, error: error.localizedDescription)
+            }
         }
     }
 
@@ -1174,7 +1242,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
             "sha256": selection.sha256, "installed": (selection.installedVersion as Any?) ?? NSNull(),
             "staging": stage.path
         ]) {
-            self.mutate(job.id) { $0.state = .installing }
+            self.mutate(job.id) { $0.state = .installing; $0.retryStaged = nil }
         }
         let association = NCLRInstalledAssociation(
             source: .community, projectID: selection.projectID, projectSlug: job.projectSlug,
