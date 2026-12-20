@@ -60497,28 +60497,42 @@ index bb6c95f3c492e18b49b1c9234828ea73649c0306..ffa1ec6e4978825fe7b3ed21b36f4bdd
 +    }
 +}
 diff --git a/crates/horizon-mod-wasm/Cargo.toml b/crates/horizon-mod-wasm/Cargo.toml
-index e58344e2148da89c246e0cb67297c9d4afd29954..9cbe877a457efdb8a5fdd29e13cb3ebd45a431ab 100644
+index e58344e2148da89c246e0cb67297c9d4afd29954..05145440d88b341600b33380f19be7393feed8b7 100644
 --- a/crates/horizon-mod-wasm/Cargo.toml
 +++ b/crates/horizon-mod-wasm/Cargo.toml
-@@ -43,6 +43,8 @@ wat = "1.261"
+@@ -43,6 +43,10 @@ wat = "1.261"
  workspace = true
  
  [features]
 +# Build the host release verifier with the same interpreter target as iOS.
-+release-verifier = []
++# Registration is driven through `mod_api::__private::part_tests`, so the
++# verifier includes the API's test fixtures (it is never linked into the game).
++release-verifier = ["mod_api/testing"]
  # Test instrumentation only; does not alter Wire layout.
  test-copy-probe = []
  runtime-fixture = []
 diff --git a/crates/horizon-mod-wasm/src/bin/nclr-wasm-verify.rs b/crates/horizon-mod-wasm/src/bin/nclr-wasm-verify.rs
 new file mode 100644
-index 0000000000000000000000000000000000000000..d847627a553414d9e2f9d91530173a2382d40a08
+index 0000000000000000000000000000000000000000..464ed54e3af53b2feba47d8cf11c742294b11d00
 --- /dev/null
 +++ b/crates/horizon-mod-wasm/src/bin/nclr-wasm-verify.rs
-@@ -0,0 +1,112 @@
+@@ -0,0 +1,150 @@
 +//! Release checks through the production loader, with Pulley as on iOS.
 +use horizon_mod_package::manifest::Package;
 +use horizon_mod_wasm::{WasmPackage, link, standard_library::Inventory};
 +use std::path::Path;
++
++struct Logger;
++impl log::Log for Logger {
++    fn enabled(&self, _: &log::Metadata) -> bool { true }
++    fn log(&self, record: &log::Record) {
++        // Traps during initialize/registration are reported through this channel by the
++        // runtime. Without a logger the verifier would only say "stopped modules".
++        eprintln!("{}: {}", record.level(), record.args());
++    }
++    fn flush(&self) {}
++}
++static LOGGER: Logger = Logger;
 +
 +fn verify(args: &[String]) -> Result<(), String> {
 +    let directory = args
@@ -60609,11 +60623,37 @@ index 0000000000000000000000000000000000000000..d847627a553414d9e2f9d91530173a23
 +            "package linking, API and initialization passed for {} packages",
 +            loaded.mods.len()
 +        );
++        // Hash registration is not initialization: the real game runs
++        // Hooks::register through install_parts after initialize. A wrong legacy import
++        // table can link and initialize yet panic right here (Twilight's old item_key).
++        // Drive the same registration path and fail closed if a guest traps or refuses.
++        // `install_parts_fixture` intentionally refuses every dimension (it has no
++        // engine dimension codec). The verifier is testing registration dispatch,
++        // not dimension semantics, so use the same schema with a permissive shape
++        // validator; the real client still runs its real validator.
++        let registered = mod_api::__private::install_parts(
++            &loaded.mods,
++            &mod_api::__private::part_tests::rule_schema(),
++            |_| true,
++        );
++        if let Err(errors) = registered {
++            return Err(format!("package registration refused: {errors:?}"));
++        }
++        let stopped = loaded.stopped_modules();
++        if !stopped.is_empty() {
++            return Err(format!("package registration stopped modules: {stopped:?}"));
++        }
++        println!(
++            "package registration passed for {} packages",
++            loaded.mods.len()
++        );
 +    }
 +    Ok(())
 +}
 +
 +fn main() {
++    let _ = log::set_logger(&LOGGER);
++    log::set_max_level(log::LevelFilter::Warn);
 +    let args: Vec<_> = std::env::args().skip(1).collect();
 +    let result = std::thread::scope(|scope| {
 +        horizon_guest_stack::builder()
@@ -70694,96 +70734,253 @@ index 0000000000000000000000000000000000000000..89d6cd8e1860475979687134e77df5bc
 +}
 diff --git a/crates/horizon-mod-wasm/src/legacy_abi1.rs b/crates/horizon-mod-wasm/src/legacy_abi1.rs
 new file mode 100644
-index 0000000000000000000000000000000000000000..b7c56c3a05eb8e43e3dab5a3b45dea2d3df4d95f
+index 0000000000000000000000000000000000000000..876307bd69ae5fc2cbc1e8704d69e522e1c4a2a3
 --- /dev/null
 +++ b/crates/horizon-mod-wasm/src/legacy_abi1.rs
-@@ -0,0 +1,76 @@
+@@ -0,0 +1,233 @@
 +//! Explicit legacy wire dispatch. ABI equality alone does not imply identical numeric IDs.
 +use std::sync::LazyLock;
-+const LAYOUT: u64 = 7170628247135325645;
-+/// The NCLR 69ab572 SDK's own numeric profile, before upstream 87f37a switched to
-+/// name-hashed ids and added the CALLS table. Almost every published community mod
-+/// was built with this one (layout 1390890841654478048), so it must not be treated
-+/// as unknown just because it is not the frozen upstream 69ab572 layout.
++
++/// One frozen numeric-ID SDK snapshot. Several snapshots share the same wire layout
++/// (`NCLR_LAYOUT`), so a layout never selects a profile by itself: the loader selects
++/// one from the exact `mod.wasm` SHA-512 allowlist in `legacy_packages.json`.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub(crate) enum LegacyProfile {
++    /// Upstream NCLR SDK final(4) / Horizon 69ab572; unique layout 7170… .
++    Frozen69ab,
++    /// NCLR 69ab572 snapshot used by Twilight horizon.1 and Netease Flow 0.1.8.
++    NclrMedia,
++}
++
++const FROZEN_69AB_LAYOUT: u64 = 7170628247135325645;
++/// NCLR's pre-87f37a numeric layout. Several SDK snapshots share this layout while
++/// their numeric host-call tables differ: the old WAT guests and the NCLR community
++/// packages (Twilight horizon.1, Netease Flow, ...) disagree on e.g. `item_key`.
++/// Layout alone therefore never identifies a numeric profile. A verified package
++/// fingerprint must select one explicitly (see `legacy_packages.json`).
 +const NCLR_LAYOUT: u64 = 1390890841654478048;
++
 +static PROFILE: LazyLock<serde_json::Value> = LazyLock::new(|| serde_json::from_str(include_str!("legacy_abi1.json")).expect("frozen ABI profile"));
-+static NCLR_PROFILE: LazyLock<serde_json::Value> = LazyLock::new(|| serde_json::from_str(include_str!("legacy_nclr.json")).expect("frozen NCLR ABI profile"));
-+fn profile(layout: u64) -> Option<&'static serde_json::Value> {
-+    match layout {
-+        LAYOUT => Some(&PROFILE),
-+        NCLR_LAYOUT => Some(&NCLR_PROFILE),
-+        _ => None,
++static NCLR_MEDIA_PROFILE: LazyLock<serde_json::Value> = LazyLock::new(|| serde_json::from_str(include_str!("legacy_nclr_media.json")).expect("frozen NCLR media-profile ABI table"));
++static PACKAGES: LazyLock<serde_json::Value> = LazyLock::new(|| serde_json::from_str(include_str!("legacy_packages.json")).expect("frozen legacy package allowlist"));
++
++impl LegacyProfile {
++    fn key(self) -> &'static str {
++        match self {
++            Self::Frozen69ab => "frozen69ab",
++            Self::NclrMedia => "nclr_media",
++        }
++    }
++
++    pub(crate) fn layout(self) -> u64 {
++        match self {
++            Self::Frozen69ab => FROZEN_69AB_LAYOUT,
++            Self::NclrMedia => NCLR_LAYOUT,
++        }
++    }
++
++    fn data(self) -> &'static serde_json::Value {
++        match self {
++            Self::Frozen69ab => &PROFILE,
++            Self::NclrMedia => &NCLR_MEDIA_PROFILE,
++        }
 +    }
 +}
-+pub(crate) fn legacy(layout: u64) -> bool {
-+    // Developer verifier only: exercise the original failure with the very same engine.
-+    // This branch is absent from the iOS application library.
++
++/// Developer verifier only: exercise the original failure with the very same engine.
++/// This branch is absent from the iOS application library.
++fn legacy_ids_disabled() -> bool {
 +    #[cfg(feature = "release-verifier")]
-+    if std::env::var_os("NCLR_TEST_DISABLE_LEGACY_IDS").is_some() { return false; }
-+    profile(layout).is_some()
++    {
++        std::env::var_os("NCLR_TEST_DISABLE_LEGACY_IDS").is_some()
++    }
++    #[cfg(not(feature = "release-verifier"))]
++    {
++        false
++    }
 +}
-+pub(crate) fn import(layout: u64, id: u32) -> Result<u32, String> {
-+    if !legacy(layout) { return Ok(id); }
-+    let profile = profile(layout).unwrap();
-+    let row = profile["imports"].get(id as usize).and_then(|row| row.as_array())
++
++/// Direct `WasmMod::instantiate` callers (unit tests) may still use the one unambiguous
++/// legacy layout. Production loads always select through `profile_by_module_sha512`.
++pub(crate) fn profile_by_layout(layout: u64) -> Option<LegacyProfile> {
++    if legacy_ids_disabled() {
++        return None;
++    }
++    (layout == FROZEN_69AB_LAYOUT).then_some(LegacyProfile::Frozen69ab)
++}
++
++/// Both old numeric-ID layouts. Used only for diagnostics when an unlisted package is
++/// refused before any guest code runs.
++pub(crate) fn is_numeric_layout(layout: u64) -> bool {
++    layout == FROZEN_69AB_LAYOUT || layout == NCLR_LAYOUT
++}
++
++/// Select a profile only for an exact `mod.wasm` SHA-512 from the verified allowlist.
++/// Unknown numeric-ID packages fail closed with an actionable refusal; they are never
++/// mapped by layout (two SDK snapshots can share the same layout with different IDs).
++pub(crate) fn profile_by_module_sha512(sha512: &str) -> Option<LegacyProfile> {
++    if legacy_ids_disabled() {
++        return None;
++    }
++    let key = PACKAGES["packages"].get(sha512)?.get("profile")?.as_str()?;
++    [LegacyProfile::Frozen69ab, LegacyProfile::NclrMedia]
++        .into_iter()
++        .find(|profile| profile.key() == key)
++}
++
++pub(crate) fn import(profile: LegacyProfile, id: u32) -> Result<u32, String> {
++    let profile_data = profile.data();
++    let row = profile_data["imports"].get(id as usize).and_then(|row| row.as_array())
 +        .ok_or_else(|| format!("legacy ABI1: unknown host call {id}"))?;
 +    let mut owner = row[0].as_str().unwrap();
 +    let name = row[1].as_str().unwrap();
 +    // 0009 moved this read from ServerHost to Host; its wire signature did not change.
 +    if owner == "ServerHost" && name == "merchant" { owner = "Host"; }
-+    crate::boundary::import_id(owner, name).ok_or_else(|| format!("legacy ABI1: unavailable host call {owner}::{name}"))
++    let resolved = crate::boundary::import_id(owner, name);
++    #[cfg(feature = "release-verifier")]
++    if std::env::var_os("NCLR_TRACE_LEGACY_HOST").is_some() {
++        log::warn!("legacy host id {id} -> {owner}::{name} => {resolved:?}");
++    }
++    resolved.ok_or_else(|| format!("legacy ABI1: unavailable host call {owner}::{name}"))
 +}
-+pub(crate) fn export(layout: u64, id: u32) -> Result<u32, String> {
-+    if !legacy(layout) { return Ok(id); }
-+    let profile = profile(layout).unwrap();
++
++pub(crate) fn export(profile: LegacyProfile, id: u32) -> Result<u32, String> {
++    let profile_data = profile.data();
 +    let Some((_, name)) = crate::boundary::EXPORT_NAMES.iter().find(|(current, _)| *current == id) else {
 +        // INIT, RELEASE, points, and prepared entry IDs occupy reserved ranges.
 +        return Ok(id);
 +    };
-+    profile["exports"].as_array().unwrap().iter().find(|row| {
++    profile_data["exports"].as_array().unwrap().iter().find(|row| {
 +        format!("{}::{}", row[1].as_str().unwrap(), row[2].as_str().unwrap()) == *name
 +    }).map(|row| row[0].as_u64().unwrap() as u32).ok_or_else(|| format!("legacy ABI1: callback {name} was not declared by this SDK"))
 +}
++
++/// Payload projections for numeric-ID profiles that predate the frozen 87f37a→2da1c007
++/// legacy codecs:
++///
++/// * The pre-87f37a `DimensionSettings` has 49 fields; current has 53 and the generated
++///   old-layout decoder expects `DimensionSettingsV1` (50, with `flat`). The old wire
++///   order is V1 with `flat` simply absent, so insert the default `flat` after `generator`
++///   and leave the rest untouched. Twilight's registration calls `add_dimension`.
++///
++/// Returns `None` when the call needs no projection. A malformed old payload also
++/// returns `None`, letting the normal generated decoder report the wire error.
++pub(crate) fn adapt_host_call(
++    profile: LegacyProfile,
++    _old_id: u32,
++    mapped_id: u32,
++    input: &[u8],
++) -> Option<Vec<u8>> {
++    if profile == LegacyProfile::NclrMedia
++        && crate::boundary::import_id("Registrar", "add_dimension") == Some(mapped_id)
++    {
++        return transcode_pre_87_dimension_settings(input);
++    }
++    None
++}
++
++fn transcode_pre_87_dimension_settings(input: &[u8]) -> Option<Vec<u8>> {
++    use mod_api::wire::{Reader, Writer};
++    let mut r = Reader::new(input);
++    let name: String = r.take().ok()?;
++    let min_y: i32 = r.take().ok()?;
++    let height: i32 = r.take().ok()?;
++    let logical_height: i32 = r.take().ok()?;
++    let has_skylight: bool = r.take().ok()?;
++    let has_ceiling: bool = r.take().ok()?;
++    let generator: String = r.take().ok()?;
++    let rest = r.rest();
++    let mut w = Writer::new();
++    w.put(&name);
++    w.put(&min_y);
++    w.put(&height);
++    w.put(&logical_height);
++    w.put(&has_skylight);
++    w.put(&has_ceiling);
++    w.put(&generator);
++    // FlatGenerator's default is the void preset; it only takes effect if the old
++    // dimension named minecraft:flat, which an old SDK predating flat could not do.
++    w.put_owned(mod_api::FlatGenerator::default());
++    w.put_bytes(rest);
++    if w.error().is_some() { return None; }
++    #[cfg(feature = "release-verifier")]
++    if std::env::var_os("NCLR_TRACE_LEGACY_HOST").is_some() {
++        log::warn!("transcoded pre-87 DimensionSettings for add_dimension");
++    }
++    Some(w.into_bytes())
++}
++
 +#[cfg(test)]
 +mod tests {
 +    use super::*;
 +    #[test]
 +    fn legacy_setting_and_config_ids_resolve_by_name() {
-+        assert_eq!(import(LAYOUT,1120).unwrap(),crate::boundary::import_id("ConfigFiles","read").unwrap());
-+        assert_eq!(import(LAYOUT,1222).unwrap(),crate::boundary::import_id("Registrar","register_setting").unwrap());
-+        for id in 0..PROFILE["imports"].as_array().unwrap().len() as u32 { import(LAYOUT,id).unwrap(); }
-+        assert!(import(LAYOUT,u32::MAX).is_err());
-+        assert_eq!(import(0,123).unwrap(),123);
-+        assert_eq!(export(LAYOUT,mod_api::wire::INIT).unwrap(),mod_api::wire::INIT);
-+        for (id,_) in crate::boundary::EXPORT_NAMES {
-+            let _ = export(LAYOUT,*id); // new callbacks may be absent from a legacy guest
++        let frozen = LegacyProfile::Frozen69ab;
++        assert_eq!(import(frozen, 1120).unwrap(), crate::boundary::import_id("ConfigFiles", "read").unwrap());
++        assert_eq!(import(frozen, 1222).unwrap(), crate::boundary::import_id("Registrar", "register_setting").unwrap());
++        for id in 0..PROFILE["imports"].as_array().unwrap().len() as u32 { import(frozen, id).unwrap(); }
++        assert!(import(frozen, u32::MAX).is_err());
++        assert_eq!(export(frozen, mod_api::wire::INIT).unwrap(), mod_api::wire::INIT);
++        for (id, _) in crate::boundary::EXPORT_NAMES {
++            let _ = export(frozen, *id); // new callbacks may be absent from a legacy guest
 +        }
 +    }
-+    #[test]
-+    fn nclr_69ab_numeric_profile_maps_to_current_calls() {
-+        let host_block_entity = crate::boundary::import_id("Host", "block_entity").unwrap();
-+        let host_set_setting = crate::boundary::import_id("Host", "set_setting").unwrap();
-+        assert_eq!(import(NCLR_LAYOUT, 0).unwrap(), host_block_entity);
-+        assert_eq!(import(NCLR_LAYOUT, 17).unwrap(), host_set_setting);
-+        assert!(import(NCLR_LAYOUT, 18).is_err());
 +
-+        let subscribed = crate::boundary::export_id("Hooks", "subscribed").unwrap();
-+        let toast_add = crate::boundary::export_id("Hooks", "toast_add").unwrap();
-+        assert_eq!(export(NCLR_LAYOUT, subscribed).unwrap(), 0);
-+        assert_eq!(export(NCLR_LAYOUT, toast_add).unwrap(), 591);
-+        assert!(!legacy(NCLR_LAYOUT + 1));
++    #[test]
++    fn every_profile_import_and_export_is_known_to_the_current_boundary() {
++        for profile in [LegacyProfile::Frozen69ab, LegacyProfile::NclrMedia] {
++            for (id, row) in profile.data()["imports"].as_array().unwrap().iter().enumerate() {
++                if let Some(row) = row.as_array() {
++                    let owner = row[0].as_str().unwrap();
++                    let name = row[1].as_str().unwrap();
++                    import(profile, id as u32)
++                        .unwrap_or_else(|why| panic!("{profile:?} import {id} {owner}::{name}: {why}"));
++                }
++            }
++            for (id, _) in crate::boundary::EXPORT_NAMES {
++                reachable_or_absent(profile, *id);
++            }
++        }
++    }
++
++    fn reachable_or_absent(profile: LegacyProfile, id: u32) {
++        // An old SDK does not declare callbacks added later; every callback it does declare
++        // must map back to a current export by name.
++        let _ = export(profile, id);
++    }
++
++    #[test]
++    fn media_profile_maps_its_shifted_item_key_id() {
++        let items = crate::boundary::import_id("Registrar", "item_key").unwrap();
++        // The media snapshot (layout 139…) shifted item_key from 1217 to 1232 while the
++        // older SDK table kept the same layout.
++        assert_eq!(import(LegacyProfile::NclrMedia, 1232).unwrap(), items);
++    }
++
++    #[test]
++    fn verified_package_hashes_select_profiles_and_unknown_ones_do_not() {
++        assert_eq!(profile_by_module_sha512(
++            "6b1e81a2b9ea4ad85a13c269bd499cc2c1028e8ff410381f2f2a122119e76e8190397f5e0ad36aca75dd1c4eb95df45353b0a3518629b7d62d5ccc99a156e531"),
++            Some(LegacyProfile::NclrMedia));
++        assert_eq!(profile_by_module_sha512(
++            "0c352b7fa111a46622b1fa640224d04f421634e3657e10b4f7fc146b1f7a9a08cd12daae3649168cb65ee03c286e4f3c08e64cfa11a164e3c5ba1ac19ec4010f"),
++            Some(LegacyProfile::Frozen69ab));
++        assert_eq!(profile_by_module_sha512(&"0".repeat(128)), None);
++        // Layout alone must never select a 139… profile.
++        assert_eq!(profile_by_layout(NCLR_LAYOUT), None);
++        assert_eq!(profile_by_layout(FROZEN_69AB_LAYOUT), Some(LegacyProfile::Frozen69ab));
 +    }
 +}
-diff --git a/crates/horizon-mod-wasm/src/legacy_nclr.json b/crates/horizon-mod-wasm/src/legacy_nclr.json
+diff --git a/crates/horizon-mod-wasm/src/legacy_nclr_media.json b/crates/horizon-mod-wasm/src/legacy_nclr_media.json
 new file mode 100644
-index 0000000000000000000000000000000000000000..e8a87dec564ed993cae6f5aa0622fcdf0edf81d5
+index 0000000000000000000000000000000000000000..0f16447cd6310ad11e8783e2ae701c3950165888
 --- /dev/null
-+++ b/crates/horizon-mod-wasm/src/legacy_nclr.json
-@@ -0,0 +1,9761 @@
++++ b/crates/horizon-mod-wasm/src/legacy_nclr_media.json
+@@ -0,0 +1,9862 @@
 +{
 + "schema": 1,
 + "layout": 1390890841654478048,
-+ "source": "NCLR Horizon 69ab572 SDK before 87f37a; numeric IDs from generated wire_guest_generated.rs",
++ "source": "NCLR old SDK snapshot used by Twilight horizon.1 / Netease Flow 0.1.8; generated guest sha256 C337F6A9...; owners normalized to current boundary",
 + "imports": [
 +  [
 +   "Host",
@@ -70812,6 +71009,10 @@ index 0000000000000000000000000000000000000000..e8a87dec564ed993cae6f5aa0622fcdf
 +  [
 +   "Host",
 +   "block_state_default"
++  ],
++  [
++   "Host",
++   "block_state_from_id"
 +  ],
 +  [
 +   "Host",
@@ -70890,6 +71091,18 @@ index 0000000000000000000000000000000000000000..e8a87dec564ed993cae6f5aa0622fcdf
 +  [
 +   "Host",
 +   "cauldron_level"
++  ],
++  [
++   "Host",
++   "http_start"
++  ],
++  [
++   "Host",
++   "http_poll"
++  ],
++  [
++   "Host",
++   "http_cancel"
 +  ],
 +  [
 +   "Host",
@@ -71107,6 +71320,10 @@ index 0000000000000000000000000000000000000000..e8a87dec564ed993cae6f5aa0622fcdf
 +  [
 +   "ServerHost",
 +   "advancement"
++  ],
++  [
++   "ServerHost",
++   "grant_advancement_criterion"
 +  ],
 +  [
 +   "ServerHost",
@@ -71476,6 +71693,10 @@ index 0000000000000000000000000000000000000000..e8a87dec564ed993cae6f5aa0622fcdf
 +  ],
 +  [
 +   "ClientHost",
++   "block_models"
++  ],
++  [
++   "ClientHost",
 +   "gui_sprite"
 +  ],
 +  [
@@ -71556,7 +71777,43 @@ index 0000000000000000000000000000000000000000..e8a87dec564ed993cae6f5aa0622fcdf
 +  ],
 +  [
 +   "ClientHost",
++   "client_column_map_colors"
++  ],
++  [
++   "ClientHost",
++   "client_block_states"
++  ],
++  [
++   "ClientHost",
 +   "client_read_columns"
++  ],
++  [
++   "ClientHost",
++   "hook_budget_remaining"
++  ],
++  [
++   "ClientHost",
++   "client_player_skin"
++  ],
++  [
++   "ClientHost",
++   "client_set_player_skin"
++  ],
++  [
++   "ClientHost",
++   "client_clear_player_skin"
++  ],
++  [
++   "ClientHost",
++   "client_set_player_cape"
++  ],
++  [
++   "ClientHost",
++   "client_clear_player_cape"
++  ],
++  [
++   "ClientHost",
++   "block_entity_openness"
 +  ],
 +  [
 +   "ClientHost",
@@ -76326,7 +76583,43 @@ index 0000000000000000000000000000000000000000..e8a87dec564ed993cae6f5aa0622fcdf
 +  null,
 +  null,
 +  null,
-+  null
++  null,
++  [
++   "ClientHost",
++   "audio_open"
++  ],
++  [
++   "ClientHost",
++   "audio_poll"
++  ],
++  [
++   "ClientHost",
++   "audio_seek"
++  ],
++  [
++   "ClientHost",
++   "audio_analyze"
++  ],
++  [
++   "ClientHost",
++   "audio_pause"
++  ],
++  [
++   "ClientHost",
++   "audio_volume"
++  ],
++  [
++   "ClientHost",
++   "audio_stop"
++  ],
++  [
++   "ClientHost",
++   "media_nonce"
++  ],
++  [
++   "ClientHost",
++   "media_local_minutes"
++  ]
 + ],
 + "exports": [
 +  [
@@ -79292,1258 +79585,1312 @@ index 0000000000000000000000000000000000000000..e8a87dec564ed993cae6f5aa0622fcdf
 +  [
 +   592,
 +   "Hooks",
-+   "use_item_on_block"
++   "touch_input"
 +  ],
 +  [
 +   593,
 +   "Hooks",
-+   "validate_tickets"
++   "use_item_on_block"
 +  ],
 +  [
 +   594,
 +   "Hooks",
-+   "vanilla_game_event"
++   "validate_tickets"
 +  ],
 +  [
 +   595,
 +   "Hooks",
-+   "viewed_level_sound"
++   "vanilla_game_event"
 +  ],
 +  [
 +   596,
 +   "Hooks",
-+   "wind_burst"
++   "viewed_level_sound"
 +  ],
 +  [
 +   597,
 +   "Hooks",
-+   "window_resize"
++   "wind_burst"
 +  ],
 +  [
 +   598,
 +   "Hooks",
-+   "xp_orb_targeting"
++   "window_resize"
 +  ],
 +  [
 +   599,
++   "Hooks",
++   "xp_orb_targeting"
++  ],
++  [
++   600,
 +   "ReloadApply",
 +   "apply"
 +  ],
 +  [
-+   600,
++   601,
 +   "BlockEntityTransform",
 +   "transform"
 +  ],
 +  [
-+   601,
++   602,
 +   "StructureType",
 +   "find_generation_point"
 +  ],
 +  [
-+   602,
++   603,
 +   "StructureType",
 +   "load_piece"
 +  ],
 +  [
-+   603,
++   604,
 +   "StructureType",
 +   "after_place"
 +  ],
 +  [
-+   604,
++   605,
 +   "StructurePiece",
 +   "bounding_box"
 +  ],
 +  [
-+   605,
++   606,
 +   "StructurePiece",
 +   "beardifier"
 +  ],
 +  [
-+   606,
++   607,
 +   "StructurePiece",
 +   "post_process"
 +  ],
 +  [
-+   607,
++   608,
 +   "StructurePiece",
 +   "add_additional_save_data"
 +  ],
 +  [
-+   608,
++   609,
 +   "BlockPart",
 +   "block_subscribed"
 +  ],
 +  [
-+   609,
++   610,
 +   "BlockPart",
 +   "explosion_resistance_is_pure"
 +  ],
 +  [
-+   610,
++   611,
 +   "BlockPart",
 +   "neighbor_changed"
 +  ],
 +  [
-+   611,
++   612,
 +   "BlockPart",
 +   "random_tick"
 +  ],
 +  [
-+   612,
++   613,
 +   "BlockPart",
 +   "tick_block"
 +  ],
 +  [
-+   613,
++   614,
 +   "BlockPart",
 +   "update_shape"
 +  ],
 +  [
-+   614,
++   615,
 +   "BlockPart",
 +   "block_signal"
 +  ],
 +  [
-+   615,
++   616,
 +   "BlockPart",
 +   "is_signal_source"
 +  ],
 +  [
-+   616,
++   617,
 +   "BlockPart",
 +   "has_analog_output"
 +  ],
 +  [
-+   617,
++   618,
 +   "BlockPart",
 +   "analog_output"
 +  ],
 +  [
-+   618,
++   619,
 +   "BlockPart",
 +   "can_survive"
 +  ],
 +  [
-+   619,
++   620,
 +   "BlockPart",
 +   "may_place_on"
 +  ],
 +  [
-+   620,
++   621,
 +   "BlockPart",
 +   "is_valid_bonemeal_target"
 +  ],
 +  [
-+   621,
++   622,
 +   "BlockPart",
 +   "is_bonemeal_success"
 +  ],
 +  [
-+   622,
++   623,
 +   "BlockPart",
 +   "perform_bonemeal"
 +  ],
 +  [
-+   623,
++   624,
 +   "BlockPart",
 +   "state_for_placement"
 +  ],
 +  [
-+   624,
++   625,
 +   "BlockPart",
 +   "fire_odds"
 +  ],
 +  [
-+   625,
++   626,
 +   "BlockPart",
 +   "smoke_source"
 +  ],
 +  [
-+   626,
++   627,
 +   "BlockPart",
 +   "adjacent_block_path_type"
 +  ],
 +  [
-+   627,
++   628,
 +   "BlockPart",
 +   "affect_neighbors_after_removal"
 +  ],
 +  [
-+   628,
++   629,
 +   "BlockPart",
 +   "beacon_color_multiplier"
 +  ],
 +  [
-+   629,
++   630,
 +   "BlockPart",
 +   "block_jump_factor"
 +  ],
 +  [
-+   630,
++   631,
 +   "BlockPart",
 +   "block_speed_factor"
 +  ],
 +  [
-+   631,
++   632,
 +   "BlockPart",
 +   "fall_on"
 +  ],
 +  [
-+   632,
++   633,
 +   "BlockPart",
 +   "bounce_on"
 +  ],
 +  [
-+   633,
++   634,
 +   "BlockPart",
 +   "block_path_type"
 +  ],
 +  [
-+   634,
++   635,
 +   "BlockPart",
 +   "block_render_visibility"
 +  ],
 +  [
-+   635,
++   636,
 +   "BlockPart",
 +   "is_slime_block"
 +  ],
 +  [
-+   636,
++   637,
 +   "BlockPart",
 +   "is_sticky_block"
 +  ],
 +  [
-+   637,
++   638,
 +   "BlockPart",
 +   "can_stick_to"
 +  ],
 +  [
-+   638,
++   639,
 +   "BlockPart",
 +   "use_item_on"
 +  ],
 +  [
-+   639,
++   640,
 +   "BlockPart",
 +   "use_without_item"
 +  ],
 +  [
-+   640,
++   641,
 +   "BlockPart",
 +   "bounce_restitution"
 +  ],
 +  [
-+   641,
++   642,
 +   "BlockPart",
 +   "can_be_connected_to"
 +  ],
 +  [
-+   642,
++   643,
 +   "BlockPart",
 +   "can_be_hydrated"
 +  ],
 +  [
-+   643,
++   644,
 +   "BlockPart",
 +   "can_drop_from_explosion"
 +  ],
 +  [
-+   644,
++   645,
 +   "BlockPart",
 +   "can_entity_destroy"
 +  ],
 +  [
-+   645,
++   646,
 +   "BlockPart",
 +   "can_harvest_block"
 +  ],
 +  [
-+   646,
++   647,
 +   "BlockPart",
 +   "can_sustain_plant"
 +  ],
 +  [
-+   647,
++   648,
 +   "BlockPart",
 +   "clone_item_stack"
 +  ],
 +  [
-+   648,
++   649,
 +   "BlockPart",
 +   "connects_to"
 +  ],
 +  [
-+   649,
++   650,
 +   "BlockPart",
 +   "contents_changed"
 +  ],
 +  [
-+   650,
++   651,
 +   "BlockPart",
 +   "dispense_method"
 +  ],
 +  [
-+   651,
++   652,
 +   "BlockPart",
 +   "enchant_power_bonus"
 +  ],
 +  [
-+   652,
++   653,
 +   "BlockPart",
 +   "entity_inside"
 +  ],
 +  [
-+   653,
++   654,
 +   "BlockPart",
 +   "exp_drop"
 +  ],
 +  [
-+   654,
++   655,
 +   "BlockPart",
 +   "explosion_resistance"
 +  ],
 +  [
-+   655,
++   656,
 +   "BlockPart",
 +   "falling_tick"
 +  ],
 +  [
-+   656,
++   657,
 +   "BlockPart",
 +   "friction"
 +  ],
 +  [
-+   657,
++   658,
 +   "BlockPart",
 +   "ignited_by_lava"
 +  ],
 +  [
-+   658,
++   659,
 +   "BlockPart",
 +   "is_fertile"
 +  ],
 +  [
-+   659,
++   660,
 +   "BlockPart",
 +   "is_fire_source"
 +  ],
 +  [
-+   660,
++   661,
 +   "BlockPart",
 +   "is_ladder"
 +  ],
 +  [
-+   661,
++   662,
 +   "BlockPart",
 +   "is_pathfindable"
 +  ],
 +  [
-+   662,
++   663,
 +   "BlockPart",
 +   "item_after_vertical_collision"
 +  ],
 +  [
-+   663,
++   664,
 +   "BlockPart",
 +   "light_emission"
 +  ],
 +  [
-+   664,
++   665,
 +   "BlockPart",
 +   "makes_open_trapdoor_above_climbable"
 +  ],
 +  [
-+   665,
++   666,
 +   "BlockPart",
 +   "minecart_pass"
 +  ],
 +  [
-+   666,
++   667,
 +   "BlockPart",
 +   "on_block_exploded"
 +  ],
 +  [
-+   667,
++   668,
 +   "BlockPart",
 +   "on_block_state_change"
 +  ],
 +  [
-+   668,
++   669,
 +   "BlockPart",
 +   "on_caught_fire"
 +  ],
 +  [
-+   669,
++   670,
 +   "BlockPart",
 +   "on_destroyed_by_player"
 +  ],
 +  [
-+   670,
++   671,
 +   "BlockPart",
 +   "on_destroyed_by_push_reaction"
 +  ],
 +  [
-+   671,
++   672,
 +   "BlockPart",
 +   "on_neighbor_change"
 +  ],
 +  [
-+   672,
++   673,
 +   "BlockPart",
 +   "on_tree_grow"
 +  ],
 +  [
-+   673,
++   674,
 +   "BlockPart",
 +   "piston_carries_block_entity"
 +  ],
 +  [
-+   674,
++   675,
 +   "BlockPart",
 +   "piston_push_reaction"
 +  ],
 +  [
-+   675,
++   676,
 +   "BlockPart",
 +   "play_hit_sound"
 +  ],
 +  [
-+   676,
++   677,
 +   "BlockPart",
 +   "rail_can_make_slopes"
 +  ],
 +  [
-+   677,
++   678,
 +   "BlockPart",
 +   "rail_direction"
 +  ],
 +  [
-+   678,
++   679,
 +   "BlockPart",
 +   "rail_flexible"
 +  ],
 +  [
-+   679,
++   680,
 +   "BlockPart",
 +   "rail_valid_shape"
 +  ],
 +  [
-+   680,
++   681,
 +   "BlockPart",
 +   "remove_block"
 +  ],
 +  [
-+   681,
++   682,
 +   "BlockPart",
 +   "respawn_position"
 +  ],
 +  [
-+   682,
++   683,
 +   "BlockPart",
 +   "rotate"
 +  ],
 +  [
-+   683,
++   684,
 +   "BlockPart",
 +   "should_check_weak_power"
 +  ],
 +  [
-+   684,
++   685,
 +   "BlockPart",
 +   "should_display_fluid_overlay"
 +  ],
 +  [
-+   685,
++   686,
 +   "BlockPart",
 +   "should_hide_adjacent_fluid_face"
 +  ],
 +  [
-+   686,
++   687,
 +   "BlockPart",
 +   "should_redstone_wire_connect_to"
 +  ],
 +  [
-+   687,
++   688,
 +   "BlockPart",
 +   "sound_type"
 +  ],
 +  [
-+   688,
++   689,
 +   "BlockPart",
 +   "state_at_viewpoint"
 +  ],
 +  [
-+   689,
++   690,
 +   "BlockPart",
 +   "tool_modified_state"
 +  ],
 +  [
-+   690,
++   691,
 +   "BlockPart",
 +   "weak_changes"
 +  ],
 +  [
-+   691,
++   692,
 +   "BlockEntityPart",
 +   "block_entity_subscribed"
 +  ],
 +  [
-+   692,
++   693,
 +   "BlockEntityPart",
 +   "block_entity"
 +  ],
 +  [
-+   693,
++   694,
 +   "BlockEntityPart",
 +   "block_entity_ticks"
 +  ],
 +  [
-+   694,
++   695,
 +   "BlockEntityPart",
 +   "block_entity_tick"
 +  ],
 +  [
-+   695,
++   696,
 +   "BlockEntityPart",
 +   "block_entity_update_tag"
 +  ],
 +  [
-+   696,
++   697,
 +   "BlockEntityPart",
 +   "screen"
 +  ],
 +  [
-+   697,
++   698,
 +   "BlockEntityPart",
 +   "screen_draw"
 +  ],
 +  [
-+   698,
++   699,
 +   "BlockEntityPart",
 +   "screen_click"
 +  ],
 +  [
-+   699,
++   700,
 +   "BlockEntityPart",
 +   "screen_tooltip"
 +  ],
 +  [
-+   700,
++   701,
 +   "BlockEntityPart",
 +   "menu_button"
 +  ],
 +  [
-+   701,
++   702,
 +   "BlockEntityPart",
 +   "block_entity_submit"
 +  ],
 +  [
-+   702,
++   703,
 +   "BlockEntityPart",
 +   "block_entity_render_bounding_box"
 +  ],
 +  [
-+   703,
++   704,
 +   "BlockEntityPart",
 +   "menu_quick_move"
 +  ],
 +  [
-+   704,
++   705,
 +   "BlockEntityPart",
 +   "block_entity_client_tick"
 +  ],
 +  [
-+   705,
++   706,
 +   "BlockEntityPart",
 +   "block_entity_client_ticks"
 +  ],
 +  [
-+   706,
++   707,
 +   "BlockEntityPart",
 +   "block_entity_data_received"
 +  ],
 +  [
-+   707,
++   708,
 +   "BlockEntityPart",
 +   "block_entity_on_load"
 +  ],
 +  [
-+   708,
++   709,
 +   "BlockEntityPart",
 +   "block_entity_view_distance"
 +  ],
 +  [
-+   709,
++   710,
 +   "BlockEntityPart",
 +   "on_chunk_unloaded"
 +  ],
 +  [
-+   710,
++   711,
 +   "BlockEntityPart",
 +   "pre_remove_side_effects"
 +  ],
 +  [
-+   711,
++   712,
 +   "BlockEntityPart",
 +   "stateful_block_entity"
 +  ],
 +  [
-+   712,
++   713,
 +   "ItemPart",
 +   "item_subscribed"
 +  ],
 +  [
-+   713,
++   714,
 +   "ItemPart",
 +   "tooltip"
 +  ],
 +  [
-+   714,
++   715,
 +   "ItemPart",
 +   "use_on"
 +  ],
 +  [
-+   715,
++   716,
 +   "ItemPart",
 +   "use_item"
 +  ],
 +  [
-+   716,
++   717,
 +   "ItemPart",
 +   "hurt_enemy"
 +  ],
 +  [
-+   717,
++   718,
 +   "ItemPart",
 +   "inventory_tick"
 +  ],
 +  [
-+   718,
++   719,
 +   "ItemPart",
 +   "item_bar"
 +  ],
 +  [
-+   719,
++   720,
 +   "ItemPart",
 +   "dispense_item"
 +  ],
 +  [
-+   720,
++   721,
 +   "ItemPart",
 +   "tooltip_component"
 +  ],
 +  [
-+   721,
++   722,
 +   "ItemPart",
 +   "tooltip_component_draw"
 +  ],
 +  [
-+   722,
++   723,
 +   "ItemPart",
 +   "item_decorations"
 +  ],
 +  [
-+   723,
++   724,
 +   "ItemPart",
 +   "use_duration"
 +  ],
 +  [
-+   724,
++   725,
 +   "ItemPart",
 +   "use_animation"
 +  ],
 +  [
-+   725,
++   726,
 +   "ItemPart",
 +   "on_use_tick"
 +  ],
 +  [
-+   726,
++   727,
 +   "ItemPart",
 +   "release_using"
 +  ],
 +  [
-+   727,
++   728,
 +   "ItemPart",
 +   "apply_enchantments"
 +  ],
 +  [
-+   728,
++   729,
 +   "ItemPart",
 +   "can_equip"
 +  ],
 +  [
-+   729,
++   730,
 +   "ItemPart",
 +   "can_fit_inside_container_items"
 +  ],
 +  [
-+   730,
++   731,
 +   "ItemPart",
 +   "can_grindstone_repair"
 +  ],
 +  [
-+   731,
++   732,
 +   "ItemPart",
 +   "can_perform_action"
 +  ],
 +  [
-+   732,
++   733,
 +   "ItemPart",
 +   "contained_fluid"
 +  ],
 +  [
-+   733,
++   734,
 +   "ItemPart",
 +   "crafting_remainder"
 +  ],
 +  [
-+   734,
++   735,
 +   "ItemPart",
 +   "creator_mod_id"
 +  ],
 +  [
-+   735,
++   736,
 +   "ItemPart",
 +   "damage_item"
 +  ],
 +  [
-+   736,
++   737,
 +   "ItemPart",
 +   "empty_contents"
 +  ],
 +  [
-+   737,
++   738,
 +   "ItemPart",
 +   "highlight_tip"
 +  ],
 +  [
-+   738,
++   739,
 +   "ItemPart",
 +   "is_combine_repairable"
 +  ],
 +  [
-+   739,
++   740,
 +   "ItemPart",
 +   "is_not_replaceable_by_pick_action"
 +  ],
 +  [
-+   740,
++   741,
 +   "ItemPart",
 +   "is_piglin_currency"
 +  ],
 +  [
-+   741,
++   742,
 +   "ItemPart",
 +   "is_primary_item_for"
 +  ],
 +  [
-+   742,
++   743,
 +   "ItemPart",
 +   "on_left_click_entity"
 +  ],
 +  [
-+   743,
++   744,
 +   "ItemPart",
 +   "on_entity_swing"
 +  ],
 +  [
-+   744,
++   745,
 +   "ItemPart",
 +   "item_interact_mob"
 +  ],
 +  [
-+   745,
++   746,
 +   "ItemPart",
 +   "makes_piglins_neutral"
 +  ],
 +  [
-+   746,
++   747,
 +   "ItemPart",
 +   "on_block_placed_by"
 +  ],
 +  [
-+   747,
++   748,
 +   "ItemPart",
 +   "on_dropped_by_player"
 +  ],
 +  [
-+   748,
++   749,
 +   "ItemPart",
 +   "on_entity_item_update"
 +  ],
 +  [
-+   749,
++   750,
 +   "ItemPart",
 +   "on_item_use_first"
 +  ],
 +  [
-+   750,
++   751,
 +   "ItemPart",
 +   "should_cause_block_break_reset"
 +  ],
 +  [
-+   751,
++   752,
 +   "ItemPart",
 +   "should_cause_reequip_animation"
 +  ],
 +  [
-+   752,
++   753,
 +   "ItemPart",
 +   "xp_repair_ratio"
 +  ],
 +  [
-+   753,
++   754,
 +   "MenuPart",
 +   "menu_subscribed"
 +  ],
 +  [
-+   754,
++   755,
 +   "MenuPart",
 +   "menu_slot_rules"
 +  ],
 +  [
-+   755,
++   756,
 +   "MenuPart",
 +   "menu_still_valid"
 +  ],
 +  [
-+   756,
++   757,
 +   "MenuPart",
 +   "menu_transfer"
 +  ],
 +  [
-+   757,
++   758,
 +   "FluidPart",
 +   "fluid_subscribed"
 +  ],
 +  [
-+   758,
++   759,
 +   "FluidPart",
 +   "fluid_rules"
 +  ],
 +  [
-+   759,
++   760,
 +   "ServerReloadListener",
 +   "prepare"
 +  ],
 +  [
-+   760,
++   761,
 +   "LoadCondition",
 +   "test"
 +  ],
 +  [
-+   761,
++   762,
 +   "GameTestFunction",
 +   "run"
 +  ],
 +  [
-+   762,
++   763,
 +   "ClientReloadListener",
 +   "prepare"
 +  ],
 +  [
-+   763,
-+   "BiomeColorResolver",
-+   "color"
-+  ],
-+  [
 +   764,
-+   "BlockTintSource",
++   "BiomeColorResolver",
 +   "color"
 +  ],
 +  [
 +   765,
 +   "BlockTintSource",
-+   "color_in_world"
++   "color"
 +  ],
 +  [
 +   766,
 +   "BlockTintSource",
-+   "color_as_terrain_particle"
++   "color_in_world"
 +  ],
 +  [
 +   767,
 +   "BlockTintSource",
-+   "relevant_properties"
++   "color_as_terrain_particle"
 +  ],
 +  [
 +   768,
-+   "Interaction",
-+   "decide"
++   "BlockTintSource",
++   "relevant_properties"
 +  ],
 +  [
 +   769,
 +   "Interaction",
-+   "fire"
++   "decide"
 +  ],
 +  [
 +   770,
++   "Interaction",
++   "fire"
++  ],
++  [
++   771,
 +   "SectionGeometry",
 +   "add"
 +  ],
 +  [
-+   771,
++   772,
 +   "ParticleProvider",
 +   "tick"
 +  ],
 +  [
-+   772,
++   773,
 +   "EnchantmentDamageEffect",
 +   "apply"
 +  ],
 +  [
-+   773,
++   774,
 +   "CommandArgumentType",
 +   "kind"
 +  ],
 +  [
-+   774,
++   775,
 +   "CommandArgumentType",
 +   "parse"
 +  ],
 +  [
-+   775,
++   776,
 +   "CommandArgumentType",
 +   "suggest"
 +  ],
 +  [
-+   776,
++   777,
 +   "EntitySelectorType",
 +   "base"
 +  ],
 +  [
-+   777,
++   778,
 +   "EntitySelectorType",
 +   "matches"
 +  ],
 +  [
-+   778,
++   779,
 +   "GroundStateProvider",
 +   "state_at"
 +  ],
 +  [
-+   779,
++   780,
 +   "PlaceProvider",
 +   "stack"
 +  ],
 +  [
-+   780,
++   781,
 +   "PlaceProvider",
 +   "insert"
 +  ],
 +  [
-+   781,
++   782,
 +   "PlaceProvider",
 +   "extract"
 +  ],
 +  [
-+   782,
++   783,
 +   "TooltipAppender",
 +   "append"
 +  ],
 +  [
-+   783,
++   784,
 +   "CriterionTest",
 +   "test"
 +  ],
 +  [
-+   784,
++   785,
 +   "CraftingRecipeHandler",
 +   "decode"
 +  ],
 +  [
-+   785,
++   786,
 +   "CraftingRecipeHandler",
 +   "write"
 +  ],
 +  [
-+   786,
++   787,
 +   "CraftingRecipeHandler",
 +   "matches"
 +  ],
 +  [
-+   787,
++   788,
 +   "CraftingRecipeHandler",
 +   "assemble"
 +  ],
 +  [
-+   788,
++   789,
 +   "CraftingRecipeHandler",
 +   "remaining_items"
 +  ],
 +  [
-+   789,
++   790,
 +   "CrashSection",
 +   "value"
 +  ],
 +  [
-+   790,
++   791,
 +   "EntityRenderLayer",
 +   "submit"
 +  ],
 +  [
-+   791,
++   792,
 +   "EntityRenderer",
 +   "submit"
 +  ],
 +  [
-+   792,
++   793,
 +   "IPayloadHandler",
 +   "handle"
 +  ],
 +  [
-+   793,
++   794,
 +   "ItemContainerProvider",
 +   "slots"
 +  ],
 +  [
-+   794,
++   795,
 +   "PayloadWork",
 +   "run"
 +  ],
 +  [
-+   795,
++   796,
 +   "SpecialModelRenderer",
 +   "extract"
 +  ],
 +  [
-+   796,
++   797,
 +   "StartupScreen",
 +   "open"
 +  ],
 +  [
-+   797,
++   798,
 +   "StartupScreen",
 +   "step"
 +  ],
 +  [
-+   798,
++   799,
 +   "StartupScreen",
 +   "set"
 +  ],
 +  [
-+   799,
++   800,
 +   "StartupScreen",
 +   "label"
 +  ],
 +  [
-+   800,
++   801,
 +   "StartupScreen",
 +   "close"
 +  ],
 +  [
-+   801,
++   802,
 +   "StartupScreen",
 +   "message"
 +  ],
 +  [
-+   802,
-+   "ResourceHandler<ItemResource>",
-+   "set_max_stack_size"
-+  ],
-+  [
 +   803,
 +   "ResourceHandler<ItemResource>",
-+   "size"
++   "set_max_stack_size"
 +  ],
 +  [
 +   804,
 +   "ResourceHandler<ItemResource>",
-+   "resource"
++   "size"
 +  ],
 +  [
 +   805,
 +   "ResourceHandler<ItemResource>",
-+   "amount"
++   "resource"
 +  ],
 +  [
 +   806,
 +   "ResourceHandler<ItemResource>",
-+   "capacity"
++   "amount"
 +  ],
 +  [
 +   807,
 +   "ResourceHandler<ItemResource>",
-+   "is_valid"
++   "capacity"
 +  ],
 +  [
 +   808,
 +   "ResourceHandler<ItemResource>",
-+   "insert"
++   "is_valid"
 +  ],
 +  [
 +   809,
 +   "ResourceHandler<ItemResource>",
-+   "extract"
++   "insert"
 +  ],
 +  [
 +   810,
 +   "ResourceHandler<ItemResource>",
-+   "insert_any"
++   "extract"
 +  ],
 +  [
 +   811,
 +   "ResourceHandler<ItemResource>",
-+   "extract_any"
++   "insert_any"
 +  ],
 +  [
 +   812,
++   "ResourceHandler<ItemResource>",
++   "extract_any"
++  ],
++  [
++   813,
 +   "BlockCapabilityProvider<dyn ResourceHandler<ItemResource>>",
 +   "provide"
 +  ],
 +  [
-+   813,
-+   "EnergyHandler",
-+   "amount"
-+  ],
-+  [
 +   814,
 +   "EnergyHandler",
-+   "capacity"
++   "amount"
 +  ],
 +  [
 +   815,
 +   "EnergyHandler",
-+   "insert"
++   "capacity"
 +  ],
 +  [
 +   816,
 +   "EnergyHandler",
-+   "extract"
++   "insert"
 +  ],
 +  [
 +   817,
++   "EnergyHandler",
++   "extract"
++  ],
++  [
++   818,
 +   "BlockCapabilityProvider<dyn EnergyHandler>",
 +   "provide"
 +  ],
 +  [
-+   818,
++   819,
 +   "ItemCapabilityProvider<dyn EnergyHandler>",
 +   "provide"
 +  ],
 +  [
-+   819,
++   820,
 +   "EntityCapabilityProvider<dyn ResourceHandler<ItemResource>, Option<Direction>>",
 +   "provide"
 +  ],
 +  [
-+   820,
++   821,
 +   "EntityCapabilityProvider<dyn EnergyHandler, Option<Direction>>",
 +   "provide"
 +  ],
 +  [
-+   821,
++   822,
 +   "ResourceHandler<FluidResource>",
 +   "set_max_stack_size"
 +  ],
 +  [
-+   822,
++   823,
 +   "ResourceHandler<FluidResource>",
 +   "size"
 +  ],
 +  [
-+   823,
++   824,
 +   "ResourceHandler<FluidResource>",
 +   "resource"
 +  ],
 +  [
-+   824,
-+   "ResourceHandler<FluidResource>",
-+   "amount"
-+  ],
-+  [
 +   825,
 +   "ResourceHandler<FluidResource>",
-+   "capacity"
++   "amount"
 +  ],
 +  [
 +   826,
 +   "ResourceHandler<FluidResource>",
-+   "is_valid"
++   "capacity"
 +  ],
 +  [
 +   827,
 +   "ResourceHandler<FluidResource>",
-+   "insert"
++   "is_valid"
 +  ],
 +  [
 +   828,
 +   "ResourceHandler<FluidResource>",
-+   "extract"
++   "insert"
 +  ],
 +  [
 +   829,
 +   "ResourceHandler<FluidResource>",
-+   "insert_any"
++   "extract"
 +  ],
 +  [
 +   830,
 +   "ResourceHandler<FluidResource>",
-+   "extract_any"
++   "insert_any"
 +  ],
 +  [
 +   831,
++   "ResourceHandler<FluidResource>",
++   "extract_any"
++  ],
++  [
++   832,
 +   "EntityCapabilityProvider<dyn ResourceHandler<FluidResource>, Option<Direction>>",
 +   "provide"
 +  ],
 +  [
-+   832,
++   833,
 +   "EntityCapabilityProvider<dyn ResourceHandler<ItemResource>, ()>",
 +   "provide"
 +  ],
 +  [
-+   833,
++   834,
 +   "BlockCapabilityProvider<dyn ResourceHandler<FluidResource>>",
 +   "provide"
 +  ],
 +  [
-+   834,
++   835,
 +   "ItemCapabilityProvider<dyn ResourceHandler<FluidResource>>",
 +   "provide"
 +  ],
 +  [
-+   835,
++   836,
 +   "ItemCapabilityProvider<dyn ResourceHandler<ItemResource>>",
 +   "provide"
 +  ],
 +  [
-+   836,
++   837,
 +   "ItemStorage",
 +   "amount"
 +  ],
 +  [
-+   837,
++   838,
 +   "ItemStorage",
 +   "space_for"
 +  ],
 +  [
-+   838,
++   839,
 +   "ItemStorage",
 +   "insert"
 +  ],
 +  [
-+   839,
++   840,
 +   "ItemStorage",
 +   "extract"
 +  ],
 +  [
-+   840,
++   841,
 +   "ItemStorage",
 +   "page"
 +  ],
 +  [
-+   841,
++   842,
 +   "BlockCapabilityProvider<dyn ItemStorage>",
 +   "provide"
 +  ]
 + ]
 +}
 \ No newline at end of file
+diff --git a/crates/horizon-mod-wasm/src/legacy_packages.json b/crates/horizon-mod-wasm/src/legacy_packages.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..89e863d46727c20cad156975d88c826d160a5c50
+--- /dev/null
++++ b/crates/horizon-mod-wasm/src/legacy_packages.json
+@@ -0,0 +1,42 @@
++{
++ "schema": 1,
++ "comment": "Exact mod.wasm SHA-512 fingerprints verified against current boundary. A numeric legacy layout is never trusted by layout alone: only a package listed here (or a direct test guest) selects a profile.",
++ "packages": {
++  "ec6f841f3c62f30e0f979d21798acc05b0a5a45a7698e682b445aed4d41aeb9910b152433f251dfefd00861bc207ec051ad529a8e94e6cea788167ec5e9762ca": {
++   "profile": "frozen69ab",
++   "mod": "keystrokes",
++   "version": "3.0.1"
++  },
++  "0c352b7fa111a46622b1fa640224d04f421634e3657e10b4f7fc146b1f7a9a08cd12daae3649168cb65ee03c286e4f3c08e64cfa11a164e3c5ba1ac19ec4010f": {
++   "profile": "frozen69ab",
++   "mod": "appleskin",
++   "version": "0.3.1"
++  },
++  "27216fa3685bd5fff2932d504c4797c119a6777190c00cac2c09b6e86dbfc807be7cf0a715b26fd640b312fd4a99bff723f882495adc69f41a9384290fead758": {
++   "profile": "frozen69ab",
++   "mod": "jei",
++   "version": "0.8.2"
++  },
++  "165f22225f65190bcfd3e5c6dfd3f94f17284b88800f5848b5e6a2d3811abcf80b3f0db6bffa2cf59b721128ac1ae9c5a8ae9a6fdf5e93261655312eb5cc69b4": {
++   "profile": "frozen69ab",
++   "mod": "chain",
++   "version": "0.3.2"
++  },
++  "87f5835eaece11b78832f26d742614d2954407f2a3ae4c3ba0607ae73ddd75b735902d36e0357d63449cc3b80376f24b31685fb3ba2c5cd70990dfe22bb237b4": {
++   "profile": "nclr_media",
++   "mod": "twilightforest",
++   "version": "4.10.3972+horizon.1"
++  },
++  "6b1e81a2b9ea4ad85a13c269bd499cc2c1028e8ff410381f2f2a122119e76e8190397f5e0ad36aca75dd1c4eb95df45353b0a3518629b7d62d5ccc99a156e531": {
++   "profile": "nclr_media",
++   "mod": "netease_flow",
++   "version": "0.1.8"
++  },
++  "c0b10ccc3e28633ec75cd8c975961f21ef066a6d7e08a7403c4c428e498093e0dd2c13cb062119ba4f61e1bce74b994e2bc17168c815652bd5937050ca477fa1": {
++   "profile": "nclr_media",
++   "mod": "twilightforest",
++   "version": "4.10.3972+horizon.2",
++   "test": "unverified guess"
++  }
++ }
++}
+\ No newline at end of file
 diff --git a/crates/horizon-mod-wasm/src/lib.rs b/crates/horizon-mod-wasm/src/lib.rs
-index c5c294f6cb54859392f81be03b134683e71daa52..00cfe0739c9c1c7f5536491615f76db6c4ba4d33 100644
+index c5c294f6cb54859392f81be03b134683e71daa52..0088a0a7708ad5825f9bd3a43a8ef3f772db88c7 100644
 --- a/crates/horizon-mod-wasm/src/lib.rs
 +++ b/crates/horizon-mod-wasm/src/lib.rs
 @@ -4,6 +4,7 @@
@@ -80730,7 +81077,7 @@ index c5c294f6cb54859392f81be03b134683e71daa52..00cfe0739c9c1c7f5536491615f76db6
  ) -> Loaded {
      let (groups, refused) = groups(&packages, side);
      let mut loaded = Loaded {
-@@ -757,92 +795,62 @@ fn load_with_cache(
+@@ -757,92 +795,78 @@ fn load_with_cache(
          }
      };
      for indices in groups {
@@ -80764,6 +81111,21 @@ index c5c294f6cb54859392f81be03b134683e71daa52..00cfe0739c9c1c7f5536491615f76db6
 +                module: &packages[i].module,
 +            })
 +            .collect();
++        // Old numeric-ID SDKs share wire layouts but not numeric IDs. Select a profile only
++        // from the exact `mod.wasm` fingerprint allowlist; never from layout alone.
++        let legacy_profiles: std::collections::HashMap<String, crate::legacy_abi1::LegacyProfile> =
++            indices
++                .iter()
++                .zip(&names)
++                .filter_map(|(&i, name)| {
++                    let sha512 = horizon_mod_package::manifest::sha512_of(&packages[i].module);
++                    crate::legacy_abi1::profile_by_module_sha512(&sha512)
++                        .map(|profile| (name.clone(), profile))
++                })
++                .collect();
++        for (name, profile) in &legacy_profiles {
++            diagnostics.push(format!("legacy numeric profile {profile:?} selected for {name}"));
++        }
 +        let mut errors = Vec::new();
 +        let mut last_error = None;
 +        let mut chosen = None;
@@ -80780,11 +81142,12 @@ index c5c294f6cb54859392f81be03b134683e71daa52..00cfe0739c9c1c7f5536491615f76db6
 +                name: member.name,
 +                module: member.module,
 +            }));
-+            let attempt = WasmMod::instantiate(
++            let attempt = WasmMod::instantiate_profiled(
 +                &engine,
 +                group_memory(&manifests, memory_cap_mib),
 +                &members,
 +                cache,
++                &legacy_profiles,
 +            )
 +            .and_then(|mods| check_subscriptions(mods, indices.len()));
 +            match attempt {
@@ -80868,7 +81231,7 @@ index c5c294f6cb54859392f81be03b134683e71daa52..00cfe0739c9c1c7f5536491615f76db6
                  for (module, i) in mods.into_iter().zip(indices) {
                      let manifest = packages[i].manifest.clone();
                      let id = Box::leak(manifest.id.clone().into_boxed_str());
-@@ -853,16 +861,94 @@ fn load_with_cache(
+@@ -853,16 +877,94 @@ fn load_with_cache(
                      loaded.manifests.push(manifest);
                  }
              }
@@ -80968,7 +81331,7 @@ index c5c294f6cb54859392f81be03b134683e71daa52..00cfe0739c9c1c7f5536491615f76db6
  #[cfg(test)]
  mod tests {
      use super::*;
-@@ -1062,10 +1148,21 @@ mod tests {
+@@ -1062,10 +1164,21 @@ mod tests {
      /// A guest answering `CALLS` as a current mod and running `body` for every other
      /// hook, with the given `horizon_layout`.
      fn subscription_guest(layout: u64, body: &str) -> Vec<u8> {
@@ -80990,7 +81353,7 @@ index c5c294f6cb54859392f81be03b134683e71daa52..00cfe0739c9c1c7f5536491615f76db6
                  (func (export "horizon_layout") (result i64) i64.const {layout})
                  (func (export "horizon_in") (param i32) (result i32) i32.const 512)
                  (func (export "horizon_hook") (param i32) (result i64) {})
-@@ -1124,7 +1221,7 @@ mod tests {
+@@ -1124,7 +1237,7 @@ mod tests {
      fn a_layout_mismatch_still_advises_rebuilding() {
          crate::test_stack::on_guest_stack(|| {
              let mut package = package("outdated_layout", "1.0.0", "", 'd', "t", "");
@@ -80999,7 +81362,7 @@ index c5c294f6cb54859392f81be03b134683e71daa52..00cfe0739c9c1c7f5536491615f76db6
              let loaded = load(&subscription_std(), vec![package]);
              assert!(loaded.mods.is_empty());
              assert_eq!(loaded.refused.len(), 1);
-@@ -1163,42 +1260,21 @@ mod tests {
+@@ -1163,42 +1276,21 @@ mod tests {
          let library = declaring("big_lib", 'a', Some(2048));
          let addon = declaring("addon", 'b', Some(1536));
          let plain = declaring("plain", 'c', None);
@@ -81267,7 +81630,7 @@ index 1a7207b93f52efec1a86550b50bd07301b29217e..d44e8d92ec7f425082f11f0b5bb429be
                  |_, _, _| None,
              )
 diff --git a/crates/horizon-mod-wasm/src/runtime.rs b/crates/horizon-mod-wasm/src/runtime.rs
-index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..b47a3ed69f965643127cbc830de91e4661c73e9e 100644
+index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..140af680bc0a8d9f7d4b0ff361a37bcd9e6f1943 100644
 --- a/crates/horizon-mod-wasm/src/runtime.rs
 +++ b/crates/horizon-mod-wasm/src/runtime.rs
 @@ -127,6 +127,10 @@ pub(crate) struct State {
@@ -81333,23 +81696,24 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..b47a3ed69f965643127cbc830de91e46
  struct PoisonOnPanic<'a>(&'a AtomicBool);
  impl Drop for PoisonOnPanic<'_> {
      fn drop(&mut self) {
-@@ -451,6 +486,8 @@ impl Drop for FrameScope {
+@@ -451,6 +486,9 @@ impl Drop for FrameScope {
  #[derive(Clone)]
  pub struct WasmMod {
      id: Arc<str>,
 +    pub(crate) layout_mismatch: bool,
 +    wire_layout: u64,
++    legacy_profile: Option<crate::legacy_abi1::LegacyProfile>,
      running: Arc<Running>,
      input: TypedFunc<u32, u32>,
      hook: TypedFunc<u32, u64>,
-@@ -465,10 +502,23 @@ pub struct WasmMod {
+@@ -465,10 +503,24 @@ pub struct WasmMod {
      /// as the mod not having it. Read only once the mod refused a call.
      missing: Arc<[u32]>,
  }
 +impl WasmMod {
 +    /// Project callbacks to the exact frozen guest codec, retaining the full native API.
 +    pub(crate) fn legacy_wire(&self) -> bool {
-+        crate::legacy_abi1::legacy(self.wire_layout)
++        self.legacy_profile.is_some()
 +    }
 +    /// The mod id of the guest whose import is executing, for host calls that
 +    /// must check ownership of a declaration.
@@ -81363,19 +81727,21 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..b47a3ed69f965643127cbc830de91e46
      id: Arc<str>,
 +    pub(crate) layout_mismatch: bool,
 +    wire_layout: u64,
++    legacy_profile: Option<crate::legacy_abi1::LegacyProfile>,
      running: Weak<Running>,
      input: TypedFunc<u32, u32>,
      hook: TypedFunc<u32, u64>,
-@@ -637,6 +687,8 @@ impl WeakWasmMod {
+@@ -637,6 +689,9 @@ impl WeakWasmMod {
          };
          Some(WasmMod {
              id: self.id.clone(),
 +            layout_mismatch: self.layout_mismatch,
 +            wire_layout: self.wire_layout,
++            legacy_profile: self.legacy_profile,
              running,
              input: self.input.clone(),
              hook: self.hook.clone(),
-@@ -767,7 +819,20 @@ fn control(
+@@ -767,7 +822,20 @@ fn control(
      out: u32,
      cap: u32,
  ) -> wasmtime::Result<u32> {
@@ -81388,37 +81754,54 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..b47a3ed69f965643127cbc830de91e46
 +        // SAFETY: during a guest call `module` borrows the live WasmMod, as in the generated
 +        // boundary; between calls it is null.
 +        unsafe { caller.data().cx.module.as_ref() }
-+            .is_some_and(|module| crate::legacy_abi1::legacy(module.wire_layout))
++            .and_then(|module| module.legacy_profile)
 +    };
 +    if id != mod_api::wire::HOST_RELEASE
 +        && id != mod_api::wire::HOST_LOG
-+        && !legacy_profile
++        && legacy_profile.is_none()
 +    {
          return Err(wasmtime::Error::msg(format!(
              "horizon.host carries the reserved ids only, not {id}"
          )));
-@@ -880,7 +945,10 @@ fn host(
+@@ -880,7 +948,20 @@ fn host(
      } else {
          // SAFETY: Cx is boxed and stable; serve must release its frame borrows before
          // invoking native code that can synchronously reenter the guest.
 -        unsafe { serve(id, cx, &input, &mut reply) }
-+        let mapped = unsafe { (&*cx).module.as_ref() }
-+            .map_or(Ok(id), |module| crate::legacy_abi1::import(module.wire_layout, id))
-+            .map_err(wasmtime::Error::msg)?;
-+        unsafe { serve(mapped, cx, &input, &mut reply) }
++        let profile = unsafe { (&*cx).module.as_ref() }.and_then(|module| module.legacy_profile);
++        let mapped = match profile {
++            Some(profile) => crate::legacy_abi1::import(profile, id)
++                .map_err(wasmtime::Error::msg)?,
++            None => id,
++        };
++        // Older numeric-ID SDKs also predate payload shapes that the 87f37a legacy
++        // adapters select for this layout. Project those few changed host-call
++        // payloads before the generated host boundary touches them.
++        let adapted = profile.and_then(|profile| {
++            crate::legacy_abi1::adapt_host_call(profile, id, mapped, &input)
++        });
++        let serve_input = adapted.as_deref().unwrap_or(&input);
++        unsafe { serve(mapped, cx, serve_input, &mut reply) }
              .map_err(|e| wasmtime::Error::msg(format!("{e:?}")))
      };
      drop(loan);
-@@ -938,6 +1006,8 @@ impl WasmMod {
+@@ -938,6 +1019,9 @@ impl WasmMod {
      pub(crate) fn downgrade(&self) -> WeakWasmMod {
          WeakWasmMod {
              id: self.id.clone(),
 +            layout_mismatch: self.layout_mismatch,
 +            wire_layout: self.wire_layout,
++            legacy_profile: self.legacy_profile,
              running: Arc::downgrade(&self.running),
              input: self.input.clone(),
              hook: self.hook.clone(),
-@@ -975,6 +1045,22 @@ impl WasmMod {
+@@ -970,11 +1054,60 @@ impl WasmMod {
+             drop(std::mem::take(&mut group.store.data_mut().cx.held));
+         }
+     }
++    #[allow(dead_code)] // direct WAT/unit-test path; production callers use instantiate_profiled
+     pub(crate) fn instantiate(
+         engine: &Engine,
          memory_mib: u32,
          members: &[Member<'_>],
          cache: Option<&crate::module_cache::ModuleCache>,
@@ -81432,16 +81815,48 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..b47a3ed69f965643127cbc830de91e46
 +        )
 +    }
 +
++    /// Production loader entry: old numeric-ID layouts are accepted only when the
++    /// exact package was selected by its `mod.wasm` fingerprint. `None` is reserved for
++    /// direct (test/fixture) instantiation, which has no package fingerprint to match.
++    pub(crate) fn instantiate_profiled(
++        engine: &Engine,
++        memory_mib: u32,
++        members: &[Member<'_>],
++        cache: Option<&crate::module_cache::ModuleCache>,
++        profiles: &std::collections::HashMap<String, crate::legacy_abi1::LegacyProfile>,
++    ) -> Result<Vec<Self>, Refusal> {
++        Self::instantiate_with_profiles(
++            engine,
++            memory_mib,
++            members,
++            cache,
++            cfg!(target_os = "ios"),
++            Some(profiles),
++        )
++    }
++
++    #[allow(dead_code)] // direct WAT/unit-test path; production callers use instantiate_profiled
 +    fn instantiate_with_layout_policy(
 +        engine: &Engine,
 +        memory_mib: u32,
 +        members: &[Member<'_>],
 +        cache: Option<&crate::module_cache::ModuleCache>,
 +        allow_mismatch: bool,
++    ) -> Result<Vec<Self>, Refusal> {
++        Self::instantiate_with_profiles(engine, memory_mib, members, cache, allow_mismatch, None)
++    }
++
++    fn instantiate_with_profiles(
++        engine: &Engine,
++        memory_mib: u32,
++        members: &[Member<'_>],
++        cache: Option<&crate::module_cache::ModuleCache>,
++        allow_mismatch: bool,
++        profiles: Option<&std::collections::HashMap<String, crate::legacy_abi1::LegacyProfile>>,
      ) -> Result<Vec<Self>, Refusal> {
          horizon_guest_stack::check_current().map_err(|error| Refusal::Runtime(error.into()))?;
          std::sync::LazyLock::force(&EXPORT_NAMES);
-@@ -992,58 +1078,64 @@ impl WasmMod {
+@@ -992,58 +1125,64 @@ impl WasmMod {
          store.limiter(|state| &mut state.limits);
          store.set_epoch_deadline(horizon_mod_runtime::MAX_GUEST_CALL_BUDGET_MILLIS);
          let mut armed = false;
@@ -81549,7 +81964,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..b47a3ed69f965643127cbc830de91e46
          group.store.data_mut().memory = Some(group.memory);
          let mut exports = Vec::new();
          // Every mod of a group shares its memory and std: they must agree exactly.
-@@ -1057,27 +1149,69 @@ impl WasmMod {
+@@ -1057,27 +1196,98 @@ impl WasmMod {
                  continue;
              }
              let load = |e: wasmtime::Error| Refusal::Runtime(format!("{e:#}"));
@@ -81572,13 +81987,42 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..b47a3ed69f965643127cbc830de91e46
 -                    built: layout,
 -                    game: *mod_api::wire::LAYOUT,
 -                });
-+            let legacy_profile = crate::legacy_abi1::legacy(layout);
-+            if legacy_std && !legacy_profile {
++            let legacy_profile = match profiles {
++                // Production: the exact package fingerprint must have selected a profile.
++                Some(profiles) => profiles.get(&name).copied(),
++                // Direct WAT/unit-test instantiation: the one unambiguously frozen layout
++                // (7170…) may select its profile. Layout 139… is never guessed.
++                None => crate::legacy_abi1::profile_by_layout(layout),
++            };
++            if let Some(profile) = legacy_profile {
++                if profile.layout() != layout {
++                    return Err(Refusal::Runtime(format!(
++                        "{name}: package profile {profile:?} expects layout {}, but this module has layout {layout}; rebuild with the current SDK",
++                        profile.layout()
++                    )));
++                }
++            }
++            // An old numeric layout that is not explicitly verified for this package must
++            // fail closed before initialization/registration can run guest code with the
++            // wrong import table. (A same-layout current-std 87f37a guest has CALLS and
++            // does not take this branch.)
++            if profiles.is_some()
++                && legacy_std
++                && legacy_profile.is_none()
++                && crate::legacy_abi1::is_numeric_layout(layout)
++            {
++                return Err(Refusal::Runtime(format!(
++                    "{name}: this historical pre-87f37a std only serves the old numeric-ID profiles; \
++                     this mod has layout {layout} but its package fingerprint is not in the verified legacy profile table; \
++                     rebuild with the current SDK"
++                )));
++            }
++            if legacy_std && legacy_profile.is_none() {
 +                return Err(Refusal::Runtime(format!(
 +                    "{name}: this historical pre-87f37a std only serves the old numeric-ID profiles; \
 +                     this mod has layout {layout} and needs the current std"
 +                )));
-             }
++            }
 +            let layout_mismatch = layout != *mod_api::wire::LAYOUT;
 +            if layout_mismatch {
 +                if abi_compatible || allow_mismatch {
@@ -81595,7 +82039,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..b47a3ed69f965643127cbc830de91e46
 +                        game: *mod_api::wire::LAYOUT,
 +                    });
 +                }
-+            }
+             }
 +            // Injection points and their `horizon_layout_ext` fingerprint were removed
 +            // upstream (#19576). A legacy NclRf guest may still export it; `link.rs`
 +            // tolerates that export, and there is no point layout left to compare it with.
@@ -81611,7 +82055,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..b47a3ed69f965643127cbc830de91e46
 +            // no case for that reserved id. Their export ids are numeric and name-mapped by
 +            // legacy_abi1, so there is no per-name call table to compare anyway; do not
 +            // ask, and let each generated wrapper call its mapped legacy export.
-+            let mut table = if legacy_profile {
++            let mut table = if legacy_profile.is_some() {
 +                Vec::new()
 +            } else {
 +                calls_of(&mut group.store, group.memory, &input, &hook)
@@ -81619,7 +82063,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..b47a3ed69f965643127cbc830de91e46
 +            };
              table.sort();
 -            let missing = crate::calls::check(&table, &imported)?;
-+            let missing = if legacy_profile {
++            let missing = if legacy_profile.is_some() {
 +                Vec::new()
 +            } else {
 +                crate::calls::check(&table, &imported)?
@@ -81627,7 +82071,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..b47a3ed69f965643127cbc830de91e46
              match &first {
                  Some((other, calls)) if *calls != table => {
                      return Err(Refusal::MixedGroup {
-@@ -1096,7 +1230,15 @@ impl WasmMod {
+@@ -1096,7 +1306,16 @@ impl WasmMod {
                      }
                  }
              }
@@ -81640,11 +82084,12 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..b47a3ed69f965643127cbc830de91e46
 +                missing,
 +                layout_mismatch,
 +                layout,
++                legacy_profile,
 +            ));
          }
          let lending = group.store.data().lending.clone();
          let running = Arc::new(Running {
-@@ -1114,20 +1256,26 @@ impl WasmMod {
+@@ -1114,20 +1333,27 @@ impl WasmMod {
              .group = Arc::as_ptr(&running) as usize;
          Ok(exports
              .into_iter()
@@ -81663,11 +82108,12 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..b47a3ed69f965643127cbc830de91e46
 -                missing: missing.into(),
 -            })
 +            .map(
-+                |(name, input, hook, prepared_entries, missing, layout_mismatch, wire_layout)| {
++                |(name, input, hook, prepared_entries, missing, layout_mismatch, wire_layout, legacy_profile)| {
 +                    Self {
 +                        id: name.into(),
 +                        layout_mismatch,
 +                        wire_layout,
++                        legacy_profile,
 +                        running: running.clone(),
 +                        input,
 +                        hook,
@@ -81685,7 +82131,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..b47a3ed69f965643127cbc830de91e46
              .collect())
      }
      /// Refusals answer unavailable without stopping the group; faults stop all members.
-@@ -1283,7 +1431,9 @@ impl WasmMod {
+@@ -1283,7 +1509,9 @@ impl WasmMod {
                  let budget = if class == CallClass::Load {
                      horizon_mod_runtime::MAX_GUEST_CALL_BUDGET_MILLIS
                  } else {
@@ -81696,7 +82142,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..b47a3ed69f965643127cbc830de91e46
                          0 => 100,
                          budget => budget,
                      }
-@@ -1302,6 +1452,12 @@ impl WasmMod {
+@@ -1302,6 +1530,12 @@ impl WasmMod {
              return Ok(CallOutcome::Failed(why));
          }
          let budget = store.data().epoch_budget;
@@ -81709,7 +82155,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..b47a3ed69f965643127cbc830de91e46
          let depth = store.data().depth + 1;
          if depth > 64 {
              let path = format!("{:?} -> ({}, {id}), limit 64", store.data().path, self.id);
-@@ -1341,7 +1497,10 @@ impl WasmMod {
+@@ -1341,7 +1575,10 @@ impl WasmMod {
          // This guard unwinds before the resource scope, whose native destructors
          // must already see the group stopped.
          let panic_stop = PoisonOnPanic(&self.running.poisoned);
@@ -81721,7 +82167,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..b47a3ed69f965643127cbc830de91e46
              if top {
                  for (slot, generation) in self.prepared_releases.take() {
                      w.clear();
-@@ -1385,7 +1544,17 @@ impl WasmMod {
+@@ -1385,7 +1622,17 @@ impl WasmMod {
                  return Err(CallError::Undecodable(WireError::Trailing));
              }
              Ok(value)
@@ -81740,7 +82186,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..b47a3ed69f965643127cbc830de91e46
          store.data_mut().inputs[depth] = w;
          store.data_mut().outputs[depth] = output;
          // A failed guest release may leave retained state in the slot.
-@@ -1394,6 +1563,11 @@ impl WasmMod {
+@@ -1394,6 +1641,11 @@ impl WasmMod {
          } else {
              result
          };
@@ -81752,7 +82198,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..b47a3ed69f965643127cbc830de91e46
          let fault = match &result {
              Err(CallError::Fault(e)) => Some(fault_reason(e, budget, &mut store.data_mut().limits)),
              // A top-level call that ended without a fault handled any refused growth itself: a
-@@ -1415,10 +1589,11 @@ impl WasmMod {
+@@ -1415,10 +1667,11 @@ impl WasmMod {
              note(why.clone());
              return Ok(CallOutcome::Failed(why));
          }
@@ -81766,7 +82212,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..b47a3ed69f965643127cbc830de91e46
              && !self.running.poisoned.swap(true, Ordering::Relaxed);
          let refused = match &result {
              Err(CallError::Refused(error)) => Some(format!("{error:#}")),
-@@ -1451,7 +1626,12 @@ impl WasmMod {
+@@ -1451,7 +1704,12 @@ impl WasmMod {
              }
              Err(CallError::Fault(e)) => {
                  let reason = fault.unwrap_or_default();
@@ -81780,13 +82226,16 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..b47a3ed69f965643127cbc830de91e46
                      log::error!(
                          "wasm mod {} stopped its group: {class:?}, depth {depth}, active epoch budget {budget}: {reason}: {e:#}",
                          self.id
-@@ -1496,7 +1676,9 @@ impl WasmMod {
+@@ -1496,7 +1754,12 @@ impl WasmMod {
          let result = if let Some(entry) = self.prepared_entries.get(&id) {
              entry.call(&mut *store, ()).map_err(CallError::Fault)?
          } else {
 -            self.hook.call(&mut *store, id).map_err(CallError::Fault)?
-+            let mapped = crate::legacy_abi1::export(self.wire_layout, id)
-+                .map_err(|why| CallError::Refused(wasmtime::Error::msg(why)))?;
++            let mapped = match self.legacy_profile {
++                Some(profile) => crate::legacy_abi1::export(profile, id)
++                    .map_err(|why| CallError::Refused(wasmtime::Error::msg(why)))?,
++                None => id,
++            };
 +            self.hook.call(&mut *store, mapped).map_err(CallError::Fault)?
          };
          let ptr = (result >> 32) as usize;

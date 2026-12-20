@@ -21,6 +21,25 @@ static DIAGNOSTICS: OnceLock<CString> = OnceLock::new();
 /// start.
 static ENGINE_INSTALLED: AtomicBool = AtomicBool::new(false);
 
+/// Free a C string returned by this library.
+///
+/// Several entry points below hand a heap-allocated `CString` to the caller via
+/// `CString::into_raw`. Those pointers are owned by the caller and must be
+/// released with this function (or, for the community helpers, with
+/// `nclr_community_free`). The one process-owned string intended to live forever
+/// (`horizon_ios_diagnostics`, backed by a `OnceLock`) must never be passed here.
+/// Passing a null pointer is a no-op.
+///
+/// # Safety
+/// `value` must be either null or a pointer previously returned by one of the
+/// allocating entry points in this library, and must not be freed twice.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn horizon_ios_free_string(value: *mut c_char) {
+    if !value.is_null() {
+        drop(unsafe { CString::from_raw(value) });
+    }
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn horizon_ios_mod_target_versions() -> *mut c_char {
     CString::new(serde_json::json!({

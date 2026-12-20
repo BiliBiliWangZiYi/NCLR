@@ -1,5 +1,56 @@
+diff --git a/crates/horizon-client-render/src/auth.rs b/crates/horizon-client-render/src/auth.rs
+index 2cf04a78bd8d957f0ef464a77a03123a2154e298..77536111a6a0ab9eec8ef24082218fe3eed49002 100644
+--- a/crates/horizon-client-render/src/auth.rs
++++ b/crates/horizon-client-render/src/auth.rs
+@@ -464,6 +464,8 @@ fn join_server_once(session: &AuthSession, server_hash: &str) -> Result<(), Join
+ pub struct ChatKeyPair {
+     pub private: horizon_protocol::rsa::RsaPrivateKey,
+     pub public: horizon_protocol::secure_chat::ProfileKey,
++    /// The original 1.19 service signature is optional and not interchangeable with v2.
++    pub signature_v1: Option<Vec<u8>>,
+     pub refreshed_after: i64,
+ }
+ impl std::fmt::Debug for ChatKeyPair {
+@@ -548,6 +550,7 @@ pub fn parse_certificates(body: &str) -> Option<ChatKeyPair> {
+             key,
+             signature,
+         },
++        signature_v1: field("/publicKeySignature").and_then(crate::skins::base64_decode),
+         refreshed_after: parse_instant(field("/refreshedAfter")?)?,
+     })
+ }
+@@ -656,6 +659,16 @@ pub fn chat_keys_for(uuid: u128) -> Option<Arc<ChatKeyPair>> {
+         .filter(|k| !k.public.has_expired(now_millis()))
+ }
+ 
++/// 1.19 sends the profile certificate in Login Start, so the network
++/// thread may briefly wait for the account manager's first fetch.
++pub fn chat_keys_pending(uuid: u128) -> bool {
++    CHAT_KEYS
++        .lock()
++        .unwrap()
++        .get(&uuid)
++        .is_some_and(|state| state.fetching)
++}
++
+ /// Replace or clear the cached chat key pair for `uuid` (used by tests).
+ pub fn set_chat_keys_for(uuid: u128, pair: Option<Arc<ChatKeyPair>>) {
+     let mut accounts = CHAT_KEYS.lock().unwrap();
+diff --git a/crates/horizon-client-render/src/gfx/native_post.rs b/crates/horizon-client-render/src/gfx/native_post.rs
+index f88785d958bba2e92f6ee3c1b6cc849a695991cc..5c9b26d48c2bd7473db6220ace88c88aa560acf2 100644
+--- a/crates/horizon-client-render/src/gfx/native_post.rs
++++ b/crates/horizon-client-render/src/gfx/native_post.rs
+@@ -2523,6 +2523,8 @@ mod tests {
+             health: 15.0,
+             max_health: 20.0,
+             food: 10.0,
++            max_food: 20.0,
++            alive: true,
+             air: 150.0,
+             armor: 25.0,
+             spectator: false,
 diff --git a/crates/horizon-client/assets/horizon/lang/en_us.json b/crates/horizon-client/assets/horizon/lang/en_us.json
-index 01fafcd..b91fbe2 100644
+index 01fafcd02713970ea3432ef113af64a8ffa858a7..b91fbe23bbd6440e9d95934b932e7d6264253935 100644
 --- a/crates/horizon-client/assets/horizon/lang/en_us.json
 +++ b/crates/horizon-client/assets/horizon/lang/en_us.json
 @@ -498,6 +498,14 @@
@@ -18,7 +69,7 @@ index 01fafcd..b91fbe2 100644
    "horizon.multiplayer.build_mismatch": "This server runs %s; your game is %s.",
    "horizon.multiplayer.build_mismatch.build": "Horizon %s",
 diff --git a/crates/horizon-client/assets/horizon/lang/zh_cn.json b/crates/horizon-client/assets/horizon/lang/zh_cn.json
-index 879ac3e..531ffd0 100644
+index 879ac3e8d44c8e0f54fcf807a72a1c0dc1f7dd07..531ffd0104bed049a17e3fb33888b3c6b3ca71e1 100644
 --- a/crates/horizon-client/assets/horizon/lang/zh_cn.json
 +++ b/crates/horizon-client/assets/horizon/lang/zh_cn.json
 @@ -489,6 +489,14 @@
@@ -37,7 +88,7 @@ index 879ac3e..531ffd0 100644
    "horizon.multiplayer.invite_code": "邀请码",
    "horizon.multiplayer.join": "加入",
 diff --git a/crates/horizon-client/src/client_lib.rs b/crates/horizon-client/src/client_lib.rs
-index d8d08ce..82c892f 100644
+index d8d08ceb16b3ec9ab5e0eda5afb55e3a146886d9..82c892f2f9a71432bd65db25f744539aa2c41698 100644
 --- a/crates/horizon-client/src/client_lib.rs
 +++ b/crates/horizon-client/src/client_lib.rs
 @@ -143,6 +143,7 @@ pub mod mod_registry;
@@ -49,7 +100,7 @@ index d8d08ce..82c892f 100644
  pub mod native_client_hooks;
  pub mod native_stack_hooks;
 diff --git a/crates/horizon-client/src/crafting/custom_data_tests.rs b/crates/horizon-client/src/crafting/custom_data_tests.rs
-index f1bc509..6a9b3db 100644
+index f1bc509314b428bf509af8c2a76c8801d87ba508..6a9b3dbfad37ae4a32a53f78ce9a9af89f7db3b7 100644
 --- a/crates/horizon-client/src/crafting/custom_data_tests.rs
 +++ b/crates/horizon-client/src/crafting/custom_data_tests.rs
 @@ -185,7 +185,12 @@ fn vanilla_recipe_corpus_preserves_ingredient_membership_and_order() {
@@ -67,7 +118,7 @@ index f1bc509..6a9b3db 100644
              assert!(parsed.custom.is_none());
              checked += 1;
 diff --git a/crates/horizon-client/src/game/entities/melee.rs b/crates/horizon-client/src/game/entities/melee.rs
-index 7685bb1..7d91587 100644
+index 7685bb1414cc4c810e4155478bdce508fc4586ba..7d9158702f93b5a75b8cbae2538eae881684fd86 100644
 --- a/crates/horizon-client/src/game/entities/melee.rs
 +++ b/crates/horizon-client/src/game/entities/melee.rs
 @@ -24,7 +24,7 @@ impl Game<'_> {
@@ -80,11 +131,11 @@ index 7685bb1..7d91587 100644
          }
          let delay = horizon_client::attack_strength::delay(self.main_hand_attack_speed());
 diff --git a/crates/horizon-client/src/game/entities/pvp.rs b/crates/horizon-client/src/game/entities/pvp.rs
-index 38bf5e9..1734b77 100644
+index 38bf5e940285bbc6f1d844b86d6ec39857147478..1734b77cfce603eb3c3d9bc7b95fa6a209e4faa3 100644
 --- a/crates/horizon-client/src/game/entities/pvp.rs
 +++ b/crates/horizon-client/src/game/entities/pvp.rs
 @@ -233,11 +233,11 @@ impl Game<'_> {
-
+ 
      /// Combat feel Legacy's pictures: 1.8.9's sword block, flat item pose and hand swing.
      pub(in crate::game) fn pvp_legacy_look(&self) -> bool {
 -        self.legacy_pose()
@@ -98,7 +149,7 @@ index 38bf5e9..1734b77 100644
      /// Legacy rules: the hits a server resolves follow 1.8.9 (`legacy_rules.rs`).
      pub(in crate::game) fn pvp_legacy_rules(&self) -> bool {
 diff --git a/crates/horizon-client/src/game/interface/focused_text_field.rs b/crates/horizon-client/src/game/interface/focused_text_field.rs
-index 1db5c31..e540743 100644
+index 1db5c31ab93548abe7fe5503661ca92dfcfd234d..e540743d32510fb4d749053f04a1dd85d85686c8 100644
 --- a/crates/horizon-client/src/game/interface/focused_text_field.rs
 +++ b/crates/horizon-client/src/game/interface/focused_text_field.rs
 @@ -316,6 +316,7 @@ mod tests {
@@ -110,12 +161,12 @@ index 1db5c31..e540743 100644
                  });
                  game.title = Some(menu);
 diff --git a/crates/horizon-client/src/game/interface/frame_geometry.rs b/crates/horizon-client/src/game/interface/frame_geometry.rs
-index fa67fae..821545f 100644
+index fb5a67b0bf746fbf55944b315341b35e89bf5838..6288040b51a38d567a1d9d4b6752546a74e152bf 100644
 --- a/crates/horizon-client/src/game/interface/frame_geometry.rs
 +++ b/crates/horizon-client/src/game/interface/frame_geometry.rs
-@@ -274,9 +274,15 @@ impl Game<'_> {
-         let items = self.visible_hand_items();
-         let off_hand_empty = items[1].is_none();
+@@ -311,9 +311,15 @@ impl Game<'_> {
+             naturally_drawn[side] = true;
+         }
          // Combat feel Legacy: a sword is held up while use is held, as 1.8.9's block looked.
 -        // Only the picture changes: the clicks and what they send stay 26.3's.
 +        // On 1.7/1.8 a real held use drives the pose. The cosmetic
@@ -131,7 +182,7 @@ index fa67fae..821545f 100644
              && self.screen == Screen::Playing
              && items[0]
                  .as_ref()
-@@ -286,7 +292,7 @@ impl Game<'_> {
+@@ -323,7 +329,7 @@ impl Game<'_> {
                  Some(Hand::Off) => items[1]
                      .as_ref()
                      .is_some_and(|s| &*s.item == "minecraft:shield"),
@@ -141,7 +192,7 @@ index fa67fae..821545f 100644
          for (i, (hand, item)) in Hand::BOTH.into_iter().zip(items).enumerate() {
              if !shown[i] {
 diff --git a/crates/horizon-client/src/game/interface/hud.rs b/crates/horizon-client/src/game/interface/hud.rs
-index edee5c1..a4ea518 100644
+index edee5c1e69906c8a8687f57bd7cb40a424f9f137..a4ea518d1758e26769d02118cb1ef1fdfca25712 100644
 --- a/crates/horizon-client/src/game/interface/hud.rs
 +++ b/crates/horizon-client/src/game/interface/hud.rs
 @@ -350,7 +350,11 @@ impl Game<'_> {
@@ -158,7 +209,7 @@ index edee5c1..a4ea518 100644
              // Hud.extractCrosshair: a spectator only sees it over something to open.
              // A touch crosshair the scheme hides still leaves the player's
 diff --git a/crates/horizon-client/src/game/interface/startup_menu.rs b/crates/horizon-client/src/game/interface/startup_menu.rs
-index 792982e..de5645c 100644
+index 792982eea38e7a5efcd06b88c424dfafe258cc0b..de5645ccdf4442bcdcff59424bd83ff53314b399 100644
 --- a/crates/horizon-client/src/game/interface/startup_menu.rs
 +++ b/crates/horizon-client/src/game/interface/startup_menu.rs
 @@ -63,9 +63,10 @@ pub(super) struct StartupMenu {
@@ -212,7 +263,7 @@ index 792982e..de5645c 100644
 +        ));
 +        let _ = std::fs::remove_dir_all(&root);
      }
-
+ 
      fn gui(root: &std::path::Path) -> UiResources {
 @@ -2209,6 +2223,7 @@ mod tests {
                  lan: true,
@@ -223,7 +274,7 @@ index 792982e..de5645c 100644
              "Guest".into(),
          );
 diff --git a/crates/horizon-client/src/game/items/hand.rs b/crates/horizon-client/src/game/items/hand.rs
-index 755c905..5d28209 100644
+index 755c905039c22355b0099f2a694ac8e66ac55fc0..5d28209296189111efb49e4550321626b9558e84 100644
 --- a/crates/horizon-client/src/game/items/hand.rs
 +++ b/crates/horizon-client/src/game/items/hand.rs
 @@ -328,6 +328,9 @@ impl Game<'_> {
@@ -237,7 +288,7 @@ index 755c905..5d28209 100644
          self.hand_strength.reset();
      }
 diff --git a/crates/horizon-client/src/game/items/item_use.rs b/crates/horizon-client/src/game/items/item_use.rs
-index db0297f..5548080 100644
+index db0297f8297e4b9cc9cc09f809e6301e6665fc0f..55480805176f8ed941e442264c6af28b0ec4bb88 100644
 --- a/crates/horizon-client/src/game/items/item_use.rs
 +++ b/crates/horizon-client/src/game/items/item_use.rs
 @@ -73,7 +73,9 @@ impl Game<'_> {
@@ -261,7 +312,7 @@ index db0297f..5548080 100644
          } else {
              match &*stack.item {
 diff --git a/crates/horizon-client/src/game/network/remote/connection.rs b/crates/horizon-client/src/game/network/remote/connection.rs
-index 7d07b8c..4316dcd 100644
+index 7d07b8c8d11c68b9936a54ee5de1d675fd61015e..4316dcdc351d7c56b74aa747c8f467999d257d49 100644
 --- a/crates/horizon-client/src/game/network/remote/connection.rs
 +++ b/crates/horizon-client/src/game/network/remote/connection.rs
 @@ -80,10 +80,16 @@ impl Game<'_> {
@@ -375,7 +426,7 @@ index 7d07b8c..4316dcd 100644
              }
          };
 diff --git a/crates/horizon-client/src/game/network/remote/input.rs b/crates/horizon-client/src/game/network/remote/input.rs
-index 6afb4fa..b1fdc3c 100644
+index 6afb4fad67bbca0cfd0fbed277ad9644d7195c86..b1fdc3c2b4937054101b37b553f7e7fecaf072b3 100644
 --- a/crates/horizon-client/src/game/network/remote/input.rs
 +++ b/crates/horizon-client/src/game/network/remote/input.rs
 @@ -176,6 +176,9 @@ impl Game<'_> {
@@ -412,7 +463,7 @@ index 6afb4fa..b1fdc3c 100644
          // Equal stacks swap with no slot update to wait for.
          let (main, off) = (self.stack_in(self.selected), self.offhand.as_ref());
 diff --git a/crates/horizon-client/src/game/network/remote/interaction_actions.rs b/crates/horizon-client/src/game/network/remote/interaction_actions.rs
-index 0769c6b..5f2915c 100644
+index 0769c6b459d92c74ef240bf97474923db0567f39..5f2915c202de59ad5c84a914b589293633b291d5 100644
 --- a/crates/horizon-client/src/game/network/remote/interaction_actions.rs
 +++ b/crates/horizon-client/src/game/network/remote/interaction_actions.rs
 @@ -107,8 +107,18 @@ impl Game<'_> {
@@ -447,20 +498,20 @@ index 0769c6b..5f2915c 100644
      }
      pub(in crate::game) fn remote_start_attack(&mut self) -> bool {
 diff --git a/crates/horizon-client/src/game/network/remote/mapping_press_tests.rs b/crates/horizon-client/src/game/network/remote/mapping_press_tests.rs
-index 1830e7a..f6a5d69 100644
+index 1830e7a98a57c2de8c4cff1615b800b469ec7c2b..f6a5d69a9201bc4c92cbffa0bef852c68eb1f1fe 100644
 --- a/crates/horizon-client/src/game/network/remote/mapping_press_tests.rs
 +++ b/crates/horizon-client/src/game/network/remote/mapping_press_tests.rs
 @@ -8,6 +8,8 @@ use mod_api::{ClientHost, InteractionKeyMappingTriggeredEvent, MappingError};
-
+ 
  #[path = "input_burst_tests.rs"]
  mod input_burst_tests;
 +#[path = "nclr_live_tests.rs"]
 +mod nclr_live_tests;
  #[path = "pixel_touch_tests.rs"]
  mod pixel_touch_tests;
-
+ 
 diff --git a/crates/horizon-client/src/game/network/remote/mod.rs b/crates/horizon-client/src/game/network/remote/mod.rs
-index df8b97b..c0158e9 100644
+index df8b97b7bc333a8a4894d30440a957d4a5b887a9..c0158e9e1eefd8340cd40f7057b5b0e47cd93d38 100644
 --- a/crates/horizon-client/src/game/network/remote/mod.rs
 +++ b/crates/horizon-client/src/game/network/remote/mod.rs
 @@ -1016,6 +1016,20 @@ mod wire;
@@ -520,7 +571,7 @@ index df8b97b..c0158e9 100644
      pub(super) fn connect_remote_session(
          &mut self,
 diff --git a/crates/horizon-client/src/game/network/remote/pixel_touch_tests.rs b/crates/horizon-client/src/game/network/remote/pixel_touch_tests.rs
-index 1a8c0ac..ea7acdd 100644
+index 1a8c0ac9ea34a675b4c12d8ad3f6e1562f52fdca..ea7acdd39ae5b717b12f6854e7304e28aa7a3857 100644
 --- a/crates/horizon-client/src/game/network/remote/pixel_touch_tests.rs
 +++ b/crates/horizon-client/src/game/network/remote/pixel_touch_tests.rs
 @@ -22,6 +22,10 @@ fn pixel_game(game: &mut Game<'_>) {
@@ -533,7 +584,7 @@ index 1a8c0ac..ea7acdd 100644
 +    game.view.old_fov_modifier = 1.0;
      game.forced_hit = None;
  }
-
+ 
 @@ -64,7 +68,7 @@ fn touchpad_sprint_switches_while_joystick_keeps_moving() {
              let home = tempfile::tempdir().unwrap();
              std::fs::write(
@@ -546,7 +597,7 @@ index 1a8c0ac..ea7acdd 100644
 @@ -74,13 +78,36 @@ fn touchpad_sprint_switches_while_joystick_keeps_moving() {
              game.focused = true;
              game.remote.as_mut().unwrap().level_load.finish();
-
+ 
 +            // Editable controls use the touchpad edge dispatcher, not the
 +            // built-in Bedrock layout's TouchControls::update path.
 +            use horizon_client_render::touch::touchpad::{Context, Edge, Input};
@@ -606,7 +657,7 @@ index 1a8c0ac..ea7acdd 100644
      }
 @@ -291,22 +316,36 @@ fn hidden_touch_crosshair_keeps_the_attack_indicator_setting() {
          }
-
+ 
          let attack = Some(0.5);
 -        assert!(hud_layout::crosshair_attack(854, 480, attack, false)
 -            .iter()
@@ -638,7 +689,7 @@ index 1a8c0ac..ea7acdd 100644
 +                if sprite == "hud/crosshair")
 +                )
 +        );
-
+ 
          // Switching to keyboard and mouse restores vanilla's crosshair unchanged.
 -        game.touch.settings.experimental_pixel_touch = false;
 -        assert!(game.pixel_touch_crosshair());
@@ -654,14 +705,14 @@ index 1a8c0ac..ea7acdd 100644
 +        }
      });
  }
-
+ 
 diff --git a/crates/horizon-client/src/game/network/remote/tick.rs b/crates/horizon-client/src/game/network/remote/tick.rs
-index 4222a55..1dbb711 100644
+index 4222a558194344636550a925a6ab449c8d4dc208..1dbb711fe3f367fac2f605733a74dcf4d54d032f 100644
 --- a/crates/horizon-client/src/game/network/remote/tick.rs
 +++ b/crates/horizon-client/src/game/network/remote/tick.rs
 @@ -92,6 +92,20 @@ impl Game<'_> {
      }
-
+ 
      pub(super) fn tick_remote_player_body(&mut self, running: bool, hold: bool) -> Result<()> {
 +        // Releases before 1.14 send no view-centre updates when walking.
 +        if let (Some(r), Some(player)) = (self.remote.as_mut(), self.player.as_ref())
@@ -689,7 +740,7 @@ index 4222a55..1dbb711 100644
              })),
          );
 diff --git a/crates/horizon-client/src/game/network/remote/use_item.rs b/crates/horizon-client/src/game/network/remote/use_item.rs
-index d415a85..0e14e07 100644
+index d415a853e72f1189e4983efc62a1703e342649f4..0e14e0792274fe1f81272b6369029821f7018e33 100644
 --- a/crates/horizon-client/src/game/network/remote/use_item.rs
 +++ b/crates/horizon-client/src/game/network/remote/use_item.rs
 @@ -28,7 +28,8 @@ impl Game<'_> {
@@ -715,7 +766,7 @@ index d415a85..0e14e07 100644
          // the armor slot and the hand change at once (the server confirms).
          if crate::game::armor_stands::hand_equip_slot(
 diff --git a/crates/horizon-client/src/game/network/remote/use_prediction.rs b/crates/horizon-client/src/game/network/remote/use_prediction.rs
-index d6f6103..7227000 100644
+index d6f610394f78d7841571128b52b8a166bcc67f3d..722700099800bbfa758cede4c454c75b3ee862ac 100644
 --- a/crates/horizon-client/src/game/network/remote/use_prediction.rs
 +++ b/crates/horizon-client/src/game/network/remote/use_prediction.rs
 @@ -566,7 +566,7 @@ impl Game<'_> {
@@ -738,7 +789,7 @@ index d6f6103..7227000 100644
          if let Some(swing) = self
              .native_interaction(InteractionKey::Use, Hand::Off, attempt)
 diff --git a/crates/horizon-client/src/game/network/remote_chat.rs b/crates/horizon-client/src/game/network/remote_chat.rs
-index e73c1b1..039cb86 100644
+index e73c1b1b752376d14e5e7acdb74f9f741d01c208..039cb862335fcfb9c0ffc124b6fb5c102b83d94e 100644
 --- a/crates/horizon-client/src/game/network/remote_chat.rs
 +++ b/crates/horizon-client/src/game/network/remote_chat.rs
 @@ -127,12 +127,17 @@ pub(super) fn truncate_utf16(content: &str, max_units: usize) -> String {
@@ -752,7 +803,7 @@ index e73c1b1..039cb86 100644
 +    )>,
      tracker: LastSeenTracker,
  }
-
+ 
  impl SecureChat {
      pub(super) fn signed(&self) -> bool {
 -        self.session.is_some()
@@ -873,7 +924,7 @@ index e73c1b1..039cb86 100644
          self.send(S::ChatCommandSigned(play::ChatCommandSigned {
              command: command.to_owned(),
 diff --git a/crates/horizon-client/src/game/network/remote_chunks.rs b/crates/horizon-client/src/game/network/remote_chunks.rs
-index 9c65723..66eb68b 100644
+index 9c6572307c30e2f55d64042c8408d8fec58718e4..66eb68bf8037843e3e8044ca9ecaa46158b92138 100644
 --- a/crates/horizon-client/src/game/network/remote_chunks.rs
 +++ b/crates/horizon-client/src/game/network/remote_chunks.rs
 @@ -1130,6 +1130,13 @@ impl Game<'_> {
@@ -891,7 +942,7 @@ index 9c65723..66eb68b 100644
          // A column sent again while it is resident (a bulk edit): only what changed is lit and meshed again.
          let resident = self.world.chunks.contains_key(&(x, z));
 diff --git a/crates/horizon-client/src/game/runtime/loading_window.rs b/crates/horizon-client/src/game/runtime/loading_window.rs
-index 75fe7da..bcda3d8 100644
+index 75fe7da1e85f776c06a598e80e6b2c93d76ba35c..bcda3d84964e4c2b526cb4c82be95c8ee893e1a0 100644
 --- a/crates/horizon-client/src/game/runtime/loading_window.rs
 +++ b/crates/horizon-client/src/game/runtime/loading_window.rs
 @@ -484,7 +484,11 @@ pub(super) fn start_game<'a>(
@@ -908,7 +959,7 @@ index 75fe7da..bcda3d8 100644
                  game.run_net_harness(report.as_ref())?;
                  return Ok(None);
 diff --git a/crates/horizon-client/src/game/runtime/pixel_touch.rs b/crates/horizon-client/src/game/runtime/pixel_touch.rs
-index 4f524a4..f873c56 100644
+index 4f524a446fd9dba0a16ca8e4b7373ac72a73e285..f873c5659e4769420bdb1146ff28e749186e082e 100644
 --- a/crates/horizon-client/src/game/runtime/pixel_touch.rs
 +++ b/crates/horizon-client/src/game/runtime/pixel_touch.rs
 @@ -61,7 +61,9 @@ impl Game<'_> {
@@ -930,7 +981,7 @@ index 4f524a4..f873c56 100644
 +            self.pixel_touch.attack_next = None;
          }
      }
-
+ 
 @@ -184,16 +188,13 @@ impl Game<'_> {
          }
          let interval = std::time::Duration::from_secs_f32(1.0 / f32::from(rate));
@@ -955,7 +1006,7 @@ index 4f524a4..f873c56 100644
              }
          }
 diff --git a/crates/horizon-client/src/game/runtime/resource_loader.rs b/crates/horizon-client/src/game/runtime/resource_loader.rs
-index 1d994db..6c15775 100644
+index 1d994dbe11db62952b2706c0eda983754f6d87ab..6c1577533e3476c75c94b280127b12d287f84fac 100644
 --- a/crates/horizon-client/src/game/runtime/resource_loader.rs
 +++ b/crates/horizon-client/src/game/runtime/resource_loader.rs
 @@ -208,6 +208,7 @@ pub(super) enum PendingWorldEntry {
@@ -967,7 +1018,7 @@ index 1d994db..6c15775 100644
          server_name: Option<String>,
          name: String,
 diff --git a/crates/horizon-client/src/game/world/world_entry.rs b/crates/horizon-client/src/game/world/world_entry.rs
-index e9e1e7b..34b634e 100644
+index e9e1e7bf7996ee496c19400f3bea78cf8057a49d..34b634eaeb4ed1f435fd5d7ee91590bba95aaec6 100644
 --- a/crates/horizon-client/src/game/world/world_entry.rs
 +++ b/crates/horizon-client/src/game/world/world_entry.rs
 @@ -169,6 +169,7 @@ impl Game<'_> {
@@ -996,7 +1047,7 @@ index e9e1e7b..34b634e 100644
                  }
              }
 diff --git a/crates/horizon-client/src/game/world/world_session.rs b/crates/horizon-client/src/game/world/world_session.rs
-index 47bb264..1fb6a36 100644
+index 47bb2642dce343fb6e51e693279497c26e550f5a..1fb6a36a1470ae6067479e598e701f906fc66146 100644
 --- a/crates/horizon-client/src/game/world/world_session.rs
 +++ b/crates/horizon-client/src/game/world/world_session.rs
 @@ -17,6 +17,7 @@ impl Game<'_> {
@@ -1023,8 +1074,29 @@ index 47bb264..1fb6a36 100644
              )?,
              Action::DataPacks { dir, selected } => {
                  self.keys.clear();
+diff --git a/crates/horizon-client/src/item_render.rs b/crates/horizon-client/src/item_render.rs
+index abe4cc4b04befa9834ba3c23c4b8ced765f31a7c..6b28145cddfd8b63d0f3887daf9a7aa8adc51d80 100644
+--- a/crates/horizon-client/src/item_render.rs
++++ b/crates/horizon-client/src/item_render.rs
+@@ -2234,7 +2234,7 @@ mod tests {
+                 .insert(id.into(), serde_json::json!({"minecraft:item_model": id}));
+         }
+         let ctx = Context {
+-            display: DisplayContext::Gui,
++            display: DisplayContext::Gui.into(),
+             owner: None,
+             level: None,
+             seed: 0,
+@@ -3639,6 +3639,7 @@ mod tests {
+     fn public_api_layer_render_particle_and_stored_item_fields_preserved() {
+         use crate::mobs::skin::{ItemRun, StoredItem};
+         let baked = Arc::new(BakedItemModel {
++            custom_transforms: Default::default(),
+             quads: Vec::new(),
+             uses_block_light: false,
+             particle: horizon_assets::model::Material {
 diff --git a/crates/horizon-client/src/item_render/glint_tests.rs b/crates/horizon-client/src/item_render/glint_tests.rs
-index 34e3342..d4bbebf 100644
+index 34e334202198776eee070f40ea9bb8dc03f74b77..d4bbebf4021bc8030ddb2b06502964174f2fcf6e 100644
 --- a/crates/horizon-client/src/item_render/glint_tests.rs
 +++ b/crates/horizon-client/src/item_render/glint_tests.rs
 @@ -62,6 +62,7 @@ fn state(sprite: &str, foil: FoilType, display: DisplayContext) -> ItemRenderSta
@@ -1045,7 +1117,7 @@ index 34e3342..d4bbebf 100644
              geometry: LayerGeometry::Quads(Arc::new(baked)),
              tints: vec![],
 diff --git a/crates/horizon-client/src/item_render/gui.rs b/crates/horizon-client/src/item_render/gui.rs
-index b663c42..7463960 100644
+index b663c42fd7c884fa5da7ccc3a9bf2d9a71cebdc6..7463960d626fd442ea481d2fd9aece82f7be0f98 100644
 --- a/crates/horizon-client/src/item_render/gui.rs
 +++ b/crates/horizon-client/src/item_render/gui.rs
 @@ -980,6 +980,7 @@ mod tests {
@@ -1057,7 +1129,7 @@ index b663c42..7463960 100644
              uses_block_light: false,
              particle: material,
 @@ -1006,7 +1007,7 @@ mod tests {
-
+ 
      fn test_state(layers: Vec<super::super::LayerRender>) -> ItemRenderState {
          ItemRenderState {
 -            display: horizon_assets::item_model::DisplayContext::Gui,
@@ -1065,29 +1137,8 @@ index b663c42..7463960 100644
              layers,
              oversized_in_gui: false,
              animated: false,
-diff --git a/crates/horizon-client/src/item_render.rs b/crates/horizon-client/src/item_render.rs
-index abe4cc4..6b28145 100644
---- a/crates/horizon-client/src/item_render.rs
-+++ b/crates/horizon-client/src/item_render.rs
-@@ -2234,7 +2234,7 @@ mod tests {
-                 .insert(id.into(), serde_json::json!({"minecraft:item_model": id}));
-         }
-         let ctx = Context {
--            display: DisplayContext::Gui,
-+            display: DisplayContext::Gui.into(),
-             owner: None,
-             level: None,
-             seed: 0,
-@@ -3639,6 +3639,7 @@ mod tests {
-     fn public_api_layer_render_particle_and_stored_item_fields_preserved() {
-         use crate::mobs::skin::{ItemRun, StoredItem};
-         let baked = Arc::new(BakedItemModel {
-+            custom_transforms: Default::default(),
-             quads: Vec::new(),
-             uses_block_light: false,
-             particle: horizon_assets::model::Material {
 diff --git a/crates/horizon-client/src/last_server.rs b/crates/horizon-client/src/last_server.rs
-index 42ceeef..90c9fd0 100644
+index 42ceeef1f4ecb98f7be6db71acdc25f6425ff0fb..90c9fd096621866a0f3eae70aca33fd1b37b28a2 100644
 --- a/crates/horizon-client/src/last_server.rs
 +++ b/crates/horizon-client/src/last_server.rs
 @@ -14,6 +14,8 @@ pub struct LastServer {
@@ -1097,7 +1148,7 @@ index 42ceeef..90c9fd0 100644
 +    /// Explicit protocol choice for this window's reconnect attempt.
 +    pub protocol: Option<i32>,
  }
-
+ 
  impl LastServer {
 @@ -47,6 +49,7 @@ impl LastServer {
      }
@@ -1108,7 +1159,7 @@ index 42ceeef..90c9fd0 100644
      }
      /// The server's address, while the window keeps it.
 diff --git a/crates/horizon-client/src/menu.rs b/crates/horizon-client/src/menu.rs
-index dd05f85..821f80c 100644
+index dd05f8540d409a3b9387f2fa8692680fb65a564f..821f80ca7482641a3169433610f05fb3ecdd4ddf 100644
 --- a/crates/horizon-client/src/menu.rs
 +++ b/crates/horizon-client/src/menu.rs
 @@ -3416,6 +3416,7 @@ pub(crate) mod tests {
@@ -1209,14 +1260,14 @@ index dd05f85..821f80c 100644
              player_entity_id: None,
 @@ -6120,6 +6132,7 @@ pub(crate) mod tests {
          let names = crate::creative::Names::default();
-
+ 
          let env = Env {
 +            crafting_result: None,
              crafting_remainder: None,
              items: &items,
              recipes: &recipes,
 @@ -6178,6 +6191,7 @@ pub(crate) mod tests {
-
+ 
          let known = ["minecraft:stick"];
          let env = Env {
 +            crafting_result: None,
@@ -1224,7 +1275,7 @@ index dd05f85..821f80c 100644
              items: &items,
              recipes: &recipes,
 @@ -6236,6 +6250,7 @@ pub(crate) mod tests {
-
+ 
          let known = ["minecraft:oak_planks"];
          let env = Env {
 +            crafting_result: None,
@@ -1232,7 +1283,7 @@ index dd05f85..821f80c 100644
              items: &items,
              recipes: &recipes,
 @@ -6316,6 +6331,7 @@ pub(crate) mod tests {
-
+ 
          let known: [&str; 0] = [];
          let env = Env {
 +            crafting_result: None,
@@ -1247,8 +1298,21 @@ index dd05f85..821f80c 100644
              crafting_remainder: None,
              player: Some(7),
              player_entity_id: Some(41),
+diff --git a/crates/horizon-client/src/mobs.rs b/crates/horizon-client/src/mobs.rs
+index 77a76156eb35ea61c73dda2544e6a1f80db93a4a..b406c2411718c6a5621320f6e979982a38312b23 100644
+--- a/crates/horizon-client/src/mobs.rs
++++ b/crates/horizon-client/src/mobs.rs
+@@ -6243,6 +6243,8 @@ pub(crate) mod sensor_scan_tests {
+ 
+     pub(crate) fn kind() -> Arc<MobType> {
+         Arc::new(MobType {
++            equipment: Vec::new(),
++            drop_chances: Vec::new(),
+             shadow: None,
+             id: "minecraft:cow".into(),
+             species: Species::Cow,
 diff --git a/crates/horizon-client/src/mobs/camel.rs b/crates/horizon-client/src/mobs/camel.rs
-index be34412..1243b3c 100644
+index be34412b518825d762c1feae9b4718cefa9fae44..1243b3c58c44b436a773c10b884693b13ae5f062 100644
 --- a/crates/horizon-client/src/mobs/camel.rs
 +++ b/crates/horizon-client/src/mobs/camel.rs
 @@ -844,6 +844,8 @@ mod tests {
@@ -1261,7 +1325,7 @@ index be34412..1243b3c 100644
              id: "minecraft:camel".into(),
              species: Species::Camel,
 diff --git a/crates/horizon-client/src/mobs/rabbit.rs b/crates/horizon-client/src/mobs/rabbit.rs
-index 1f67bb4..1f46099 100644
+index 1f67bb417682c684f85ae82a3bfe06fedcf025ac..1f4609981c2d8015f8cfe9eebdef753b3af37502 100644
 --- a/crates/horizon-client/src/mobs/rabbit.rs
 +++ b/crates/horizon-client/src/mobs/rabbit.rs
 @@ -483,6 +483,8 @@ mod tests {
@@ -1274,11 +1338,11 @@ index 1f67bb4..1f46099 100644
              id: "minecraft:rabbit".into(),
              species: Species::Rabbit,
 diff --git a/crates/horizon-client/src/mobs/render.rs b/crates/horizon-client/src/mobs/render.rs
-index e618a17..5c4dc90 100644
+index e618a178e76426c0213987d18ff34d74d4b2ac47..5c4dc90f14115ea9b5685f159334346c3404666e 100644
 --- a/crates/horizon-client/src/mobs/render.rs
 +++ b/crates/horizon-client/src/mobs/render.rs
 @@ -4453,6 +4453,8 @@ mod tests {
-
+ 
          let model = Arc::new(Part::parse("root", &json!({"children": {"head": {}}})));
          let kind = Arc::new(MobType {
 +            equipment: Vec::new(),
@@ -1287,7 +1351,7 @@ index e618a17..5c4dc90 100644
              id: "minecraft:player".into(),
              species: Species::Zombie,
 diff --git a/crates/horizon-client/src/mobs/villager.rs b/crates/horizon-client/src/mobs/villager.rs
-index 58a5b9c..4923d12 100644
+index 58a5b9cc6c79a430b655dfbfd52ca19ffe6fed0c..4923d12f324c3a98c6aeeb1ee6f4da573e9b94b4 100644
 --- a/crates/horizon-client/src/mobs/villager.rs
 +++ b/crates/horizon-client/src/mobs/villager.rs
 @@ -1596,6 +1596,8 @@ mod tests {
@@ -1299,21 +1363,8 @@ index 58a5b9c..4923d12 100644
              shadow: None,
              id: "minecraft:villager".into(),
              species: Species::Villager,
-diff --git a/crates/horizon-client/src/mobs.rs b/crates/horizon-client/src/mobs.rs
-index 77a7615..b406c24 100644
---- a/crates/horizon-client/src/mobs.rs
-+++ b/crates/horizon-client/src/mobs.rs
-@@ -6243,6 +6243,8 @@ pub(crate) mod sensor_scan_tests {
-
-     pub(crate) fn kind() -> Arc<MobType> {
-         Arc::new(MobType {
-+            equipment: Vec::new(),
-+            drop_chances: Vec::new(),
-             shadow: None,
-             id: "minecraft:cow".into(),
-             species: Species::Cow,
 diff --git a/crates/horizon-client/src/mod_content/entity_sounds_tests.rs b/crates/horizon-client/src/mod_content/entity_sounds_tests.rs
-index 2bab482..4f1bbd1 100644
+index 2bab482b98efdb307cdfa5d3043c024f09a620dc..4f1bbd1f385c62f4c0565dbf9fb5a673178af6e0 100644
 --- a/crates/horizon-client/src/mod_content/entity_sounds_tests.rs
 +++ b/crates/horizon-client/src/mod_content/entity_sounds_tests.rs
 @@ -6,6 +6,13 @@ fn a_living_mod_types_row_is_its_templates_with_its_attributes() {
@@ -1344,20 +1395,8 @@ index 2bab482..4f1bbd1 100644
          id: "ruby:raider".into(),
          template: "minecraft:zombie".into(),
          shadow_radius: None,
-diff --git a/crates/horizon-client/src/multiplayer/page.rs b/crates/horizon-client/src/multiplayer/page.rs
-index 2af98ea..7693091 100644
---- a/crates/horizon-client/src/multiplayer/page.rs
-+++ b/crates/horizon-client/src/multiplayer/page.rs
-@@ -287,6 +287,7 @@ impl Form {
-         self.page.act(row, act);
-         match pages::engine::take_connect() {
-             Some(address) => Outcome::Connect {
-+                protocol: None,
-                 address,
-                 lan: false,
-                 server_name: None,
 diff --git a/crates/horizon-client/src/multiplayer.rs b/crates/horizon-client/src/multiplayer.rs
-index 091540b..d266bb0 100644
+index 091540be6a90200a0580d0fdc7bfe6b00a31523d..d266bb0669ede8063c0a408100fd71745456473e 100644
 --- a/crates/horizon-client/src/multiplayer.rs
 +++ b/crates/horizon-client/src/multiplayer.rs
 @@ -4,6 +4,7 @@
@@ -1371,7 +1410,7 @@ index 091540b..d266bb0 100644
 @@ -97,6 +98,27 @@ pub struct Held {
  /// and then from each ping's favicon.
  type Icons = Arc<Mutex<HashMap<String, Arc<Vec<u8>>>>>;
-
+ 
 +/// On the add form a restored hidden server keeps its choice until the
 +/// player actually selects a version, including explicitly choosing Auto.
 +#[derive(Clone, Debug)]
@@ -1430,7 +1469,7 @@ index 091540b..d266bb0 100644
          _ => None,
      }
  }
-
+ 
  impl Screen {
 +    fn protocol(&self) -> Option<i32> {
 +        match self {
@@ -1517,7 +1556,7 @@ index 091540b..d266bb0 100644
 +            }),
      }
  }
-
+ 
 @@ -799,6 +853,15 @@ impl Screen {
              })
              .unwrap_or_default(),
@@ -1912,12 +1951,12 @@ index 091540b..d266bb0 100644
      }
 +    selection.flatten()
  }
-
+ 
  /// Direct Connection's address; a full invite code pasted there joins the
 @@ -2486,6 +2694,31 @@ pub fn wrap(text: &str, width: f32, atlas: &HudAtlas) -> Vec<String> {
  mod tests {
      use super::*;
-
+ 
 +    #[test]
 +    fn hidden_protocol_is_consistent_for_native_direct_and_add() {
 +        let root = tempfile::tempdir().unwrap();
@@ -2002,7 +2041,7 @@ index 091540b..d266bb0 100644
              from_title: false,
              code: String::new(),
 @@ -2820,9 +3064,9 @@ mod tests {
-
+ 
      #[test]
      fn rows_sit_two_pixels_under_the_header_and_scroll_with_the_list() {
 -        // 427x240 GUI: the list spans 33..180, rows 305 wide from x 61.
@@ -2013,99 +2052,20 @@ index 091540b..d266bb0 100644
          assert_eq!(row_at(3, 0, (100.0, 35.0), size, 0.0), Some(Row::Server(0)));
          assert_eq!(row_at(3, 0, (100.0, 70.9), size, 0.0), Some(Row::Server(0)));
          assert_eq!(row_at(3, 0, (100.0, 71.0), size, 0.0), Some(Row::Server(1)));
-diff --git a/crates/horizon-client/src/net/queued_writer.rs b/crates/horizon-client/src/net/queued_writer.rs
-index 88228df..5e70bbd 100644
---- a/crates/horizon-client/src/net/queued_writer.rs
-+++ b/crates/horizon-client/src/net/queued_writer.rs
-@@ -40,6 +40,8 @@ pub(crate) struct Inner {
-     retired: AtomicBool,
-     terminal: AtomicBool,
-     version: ServerVersion,
-+    wire: i32,
-+    pub(super) legacy_chat: Option<Arc<horizon_protocol::adapter::pre_config::chat::Context>>,
-     /// The older release this writer's client is on (`ConnWriter::older_client`).
-     client: Option<ServerVersion>,
-     secure_chat: Box<dyn Fn() -> Option<bool> + Send + Sync>,
-@@ -160,6 +162,8 @@ impl QueuedWriter {
-         let closer = Arc::new(writer.closer()?);
-         let alive = Arc::new(AtomicBool::new(true));
-         let version = writer.server_version();
-+        let wire = writer.wire_protocol();
-+        let legacy_chat = writer.legacy_chat();
-         let client = writer.older_client();
-         let secure_chat = Box::new(writer.legacy_secure_chat_observer());
-         let (sender, receiver) = byte_channel::channel(CAPACITY).expect("nonzero writer capacity");
-@@ -218,6 +222,8 @@ impl QueuedWriter {
-             closer,
-             alive,
-             version,
-+            wire,
-+            legacy_chat,
-             client,
-             secure_chat,
-             phase: Mutex::new((0, Phase::Configuration)),
-@@ -250,6 +256,9 @@ impl QueuedWriter {
-     pub(crate) fn payload_capacity(&self) -> usize {
-         CAPACITY
-     }
-+    pub(crate) fn wire_protocol(&self) -> i32 {
-+        self.wire
-+    }
-     pub(crate) fn server_version(&self) -> ServerVersion {
-         self.version
-     }
-@@ -305,26 +314,31 @@ impl QueuedWriter {
-         body: Vec<u8>,
-         id: &PayloadId,
-     ) -> std::result::Result<PreparedPayload, PayloadSendError> {
--        self.prepare_contents(body)
--            .map_err(|failure| match failure {
--                PrepareFailure::Closed => PayloadSendError::Disconnected,
--                PrepareFailure::Full => PayloadSendError::Backpressure,
--                PrepareFailure::Encode(error) => {
--                    if let Some(detail) = error.frame_limit() {
--                        PayloadSendError::FrameTooLarge {
--                            id: id.clone(),
--                            stage: match detail.stage {
--                                FrameSize::Encoded => PayloadFrameStage::Encoded,
--                                FrameSize::Uncompressed => PayloadFrameStage::Uncompressed,
--                            },
--                            size: detail.size as u64,
--                            limit: detail.limit as u64,
--                        }
--                    } else {
--                        PayloadSendError::EncodeFailed(error.to_string())
-+        // Plugin payloads follow the same FIFO and phase as ordinary adapted packets.
-+        let prepared = if self.version == ServerVersion::Current {
-+            self.prepare_contents(body)
-+        } else {
-+            self.prepare_job(WriteJob::Packet(body))
-+        };
-+        prepared.map_err(|failure| match failure {
-+            PrepareFailure::Closed => PayloadSendError::Disconnected,
-+            PrepareFailure::Full => PayloadSendError::Backpressure,
-+            PrepareFailure::Encode(error) => {
-+                if let Some(detail) = error.frame_limit() {
-+                    PayloadSendError::FrameTooLarge {
-+                        id: id.clone(),
-+                        stage: match detail.stage {
-+                            FrameSize::Encoded => PayloadFrameStage::Encoded,
-+                            FrameSize::Uncompressed => PayloadFrameStage::Uncompressed,
-+                        },
-+                        size: detail.size as u64,
-+                        limit: detail.limit as u64,
-                     }
-+                } else {
-+                    PayloadSendError::EncodeFailed(error.to_string())
-                 }
--            })
-+            }
-+        })
-     }
-     fn prepare_contents(
-         &self,
+diff --git a/crates/horizon-client/src/multiplayer/page.rs b/crates/horizon-client/src/multiplayer/page.rs
+index 2af98eae45d82b13ff06c2a283d38f500deaa0d0..76930912048929834e77214b6ad0259bbb5710b1 100644
+--- a/crates/horizon-client/src/multiplayer/page.rs
++++ b/crates/horizon-client/src/multiplayer/page.rs
+@@ -287,6 +287,7 @@ impl Form {
+         self.page.act(row, act);
+         match pages::engine::take_connect() {
+             Some(address) => Outcome::Connect {
++                protocol: None,
+                 address,
+                 lan: false,
+                 server_name: None,
 diff --git a/crates/horizon-client/src/net.rs b/crates/horizon-client/src/net.rs
-index 77319c9..9ab6580 100644
+index 77319c946c92e053692bc6d8a47191fc96e25721..9ab6580a11540ca589b1e6470c416f0d46952cb8 100644
 --- a/crates/horizon-client/src/net.rs
 +++ b/crates/horizon-client/src/net.rs
 @@ -348,7 +348,21 @@ impl Session {
@@ -2208,7 +2168,7 @@ index 77319c9..9ab6580 100644
 @@ -1187,40 +1218,15 @@ fn older_servers_setting(value: Option<&std::ffi::OsStr>) -> bool {
      value.is_none_or(|v| v != "0")
  }
-
+ 
 -/// The older release a server speaks, by its status ping, when Horizon can translate it; `None` for the
 -/// pinned version, an unknown one, a failed ping, or with the feature off.
 -fn older_server(address: &str) -> Option<horizon_protocol::adapter::ServerVersion> {
@@ -2433,8 +2393,99 @@ index 77319c9..9ab6580 100644
              let connect = if lan {
                  Session::connect_lan
              } else {
+diff --git a/crates/horizon-client/src/net/queued_writer.rs b/crates/horizon-client/src/net/queued_writer.rs
+index 88228df5560fa61ec74b8857360fb86a5b5ec20f..5e70bbd91dba3b40f512899ea54585571cb1832a 100644
+--- a/crates/horizon-client/src/net/queued_writer.rs
++++ b/crates/horizon-client/src/net/queued_writer.rs
+@@ -40,6 +40,8 @@ pub(crate) struct Inner {
+     retired: AtomicBool,
+     terminal: AtomicBool,
+     version: ServerVersion,
++    wire: i32,
++    pub(super) legacy_chat: Option<Arc<horizon_protocol::adapter::pre_config::chat::Context>>,
+     /// The older release this writer's client is on (`ConnWriter::older_client`).
+     client: Option<ServerVersion>,
+     secure_chat: Box<dyn Fn() -> Option<bool> + Send + Sync>,
+@@ -160,6 +162,8 @@ impl QueuedWriter {
+         let closer = Arc::new(writer.closer()?);
+         let alive = Arc::new(AtomicBool::new(true));
+         let version = writer.server_version();
++        let wire = writer.wire_protocol();
++        let legacy_chat = writer.legacy_chat();
+         let client = writer.older_client();
+         let secure_chat = Box::new(writer.legacy_secure_chat_observer());
+         let (sender, receiver) = byte_channel::channel(CAPACITY).expect("nonzero writer capacity");
+@@ -218,6 +222,8 @@ impl QueuedWriter {
+             closer,
+             alive,
+             version,
++            wire,
++            legacy_chat,
+             client,
+             secure_chat,
+             phase: Mutex::new((0, Phase::Configuration)),
+@@ -250,6 +256,9 @@ impl QueuedWriter {
+     pub(crate) fn payload_capacity(&self) -> usize {
+         CAPACITY
+     }
++    pub(crate) fn wire_protocol(&self) -> i32 {
++        self.wire
++    }
+     pub(crate) fn server_version(&self) -> ServerVersion {
+         self.version
+     }
+@@ -305,26 +314,31 @@ impl QueuedWriter {
+         body: Vec<u8>,
+         id: &PayloadId,
+     ) -> std::result::Result<PreparedPayload, PayloadSendError> {
+-        self.prepare_contents(body)
+-            .map_err(|failure| match failure {
+-                PrepareFailure::Closed => PayloadSendError::Disconnected,
+-                PrepareFailure::Full => PayloadSendError::Backpressure,
+-                PrepareFailure::Encode(error) => {
+-                    if let Some(detail) = error.frame_limit() {
+-                        PayloadSendError::FrameTooLarge {
+-                            id: id.clone(),
+-                            stage: match detail.stage {
+-                                FrameSize::Encoded => PayloadFrameStage::Encoded,
+-                                FrameSize::Uncompressed => PayloadFrameStage::Uncompressed,
+-                            },
+-                            size: detail.size as u64,
+-                            limit: detail.limit as u64,
+-                        }
+-                    } else {
+-                        PayloadSendError::EncodeFailed(error.to_string())
++        // Plugin payloads follow the same FIFO and phase as ordinary adapted packets.
++        let prepared = if self.version == ServerVersion::Current {
++            self.prepare_contents(body)
++        } else {
++            self.prepare_job(WriteJob::Packet(body))
++        };
++        prepared.map_err(|failure| match failure {
++            PrepareFailure::Closed => PayloadSendError::Disconnected,
++            PrepareFailure::Full => PayloadSendError::Backpressure,
++            PrepareFailure::Encode(error) => {
++                if let Some(detail) = error.frame_limit() {
++                    PayloadSendError::FrameTooLarge {
++                        id: id.clone(),
++                        stage: match detail.stage {
++                            FrameSize::Encoded => PayloadFrameStage::Encoded,
++                            FrameSize::Uncompressed => PayloadFrameStage::Uncompressed,
++                        },
++                        size: detail.size as u64,
++                        limit: detail.limit as u64,
+                     }
++                } else {
++                    PayloadSendError::EncodeFailed(error.to_string())
+                 }
+-            })
++            }
++        })
+     }
+     fn prepare_contents(
+         &self,
 diff --git a/crates/horizon-client/src/reconnect.rs b/crates/horizon-client/src/reconnect.rs
-index 9912c2d..43cb13c 100644
+index 9912c2dba87232dd912fb1344bbf071337adc5a8..43cb13cbfe9efc628cc12d91eaeff9efb0aebb8f 100644
 --- a/crates/horizon-client/src/reconnect.rs
 +++ b/crates/horizon-client/src/reconnect.rs
 @@ -79,7 +79,7 @@ fn classified_key(key: &str) -> Option<bool> {
@@ -2455,7 +2506,7 @@ index 9912c2d..43cb13c 100644
          "horizon.multiplayer.peer_state_too_large",
          crate::build_mismatch::KEY,
 diff --git a/crates/horizon-client/src/stations.rs b/crates/horizon-client/src/stations.rs
-index 9e04059..dabea4b 100644
+index 9e0405901131a243e52744d4205942bee10a66f2..dabea4b37715984211e4428f4490b7366742634a 100644
 --- a/crates/horizon-client/src/stations.rs
 +++ b/crates/horizon-client/src/stations.rs
 @@ -2494,6 +2494,7 @@ mod tests {
@@ -2466,8 +2517,112 @@ index 9e04059..dabea4b 100644
              crafting_remainder: None,
              player: None,
              player_entity_id: None,
+diff --git a/crates/horizon-client/src/title.rs b/crates/horizon-client/src/title.rs
+index 0d8ce3dc1d24e267dac81ff2c247a037ab51d5c8..bec6c91187e9ddded29ba3cd9bde478b51588487 100644
+--- a/crates/horizon-client/src/title.rs
++++ b/crates/horizon-client/src/title.rs
+@@ -490,6 +490,7 @@ pub enum Action {
+     },
+     Connect {
+         address: String,
++        protocol: Option<i32>,
+         lan: bool,
+         realm: bool,
+         /// The joined saved row's name (`None` for a direct, friend or Realm
+@@ -1571,11 +1572,12 @@ impl Title {
+         // Direct Connection keeps what was typed for its next opening (`remember_direct_address`).
+         self.last_server = address.to_owned();
+         let address = crate::multiplayer::direct_address(address);
+-        crate::multiplayer::remember_direct_join(&self.saves, &address);
++        let protocol = crate::multiplayer::remember_direct_join(&self.saves, &address);
+         Some(Action::Connect {
+             address,
+             lan: false,
+             realm: false,
++            protocol,
+             server_name: None,
+         })
+     }
+@@ -2085,6 +2087,7 @@ impl Title {
+             address,
+             lan: false,
+             realm: true,
++            protocol: None,
+             server_name: None,
+         })
+     }
+@@ -3316,6 +3319,7 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
+                         address,
+                         lan: false,
+                         realm: true,
++                        protocol: None,
+                         server_name: None,
+                     },
+                     crate::realms::Outcome::OpenUri(uri) => Action::OpenUri(uri),
+@@ -3355,11 +3359,13 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
+                 crate::multiplayer::Outcome::Connect {
+                     address,
+                     lan,
++                    protocol,
+                     server_name,
+                 } => Action::Connect {
+                     address,
+                     lan,
+                     realm: false,
++                    protocol,
+                     server_name,
+                 },
+                 // ConfirmLinkScreen's callback: the parent screen returns, then the link opens
+@@ -3963,6 +3969,7 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
+                         address,
+                         lan: false,
+                         realm: true,
++                        protocol: None,
+                         server_name: None,
+                     },
+                     true,
+@@ -3993,16 +4000,18 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
+                 crate::multiplayer::Outcome::Connect {
+                     address,
+                     lan,
++                    protocol,
+                     server_name,
+                 } => {
+                     if matches!(screen, crate::multiplayer::Screen::Direct { .. }) {
+-                        crate::multiplayer::remember_direct_join(&self.saves, &address);
++                        crate::multiplayer::remember_protocol(&self.saves, &address, protocol);
+                     }
+                     (
+                         Action::Connect {
+                             address,
+                             lan,
+                             realm: false,
++                            protocol,
+                             server_name,
+                         },
+                         true,
+@@ -4381,7 +4390,7 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
+         }
+     }
+     pub(crate) fn remember_direct_address(&mut self) {
+-        if let Mode::Multiplayer(crate::multiplayer::Screen::Direct { address }) = &self.mode {
++        if let Mode::Multiplayer(crate::multiplayer::Screen::Direct { address, .. }) = &self.mode {
+             self.last_server.clone_from(address);
+         }
+     }
+@@ -4404,7 +4413,9 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
+         };
+         match screen.click(hit, x, y, size, &self.saves) {
+             crate::multiplayer::Outcome::Open(mut next) => {
+-                if let crate::multiplayer::Screen::Direct { address } = &mut *next {
++                if matches!(screen, crate::multiplayer::Screen::List { .. })
++                    && let crate::multiplayer::Screen::Direct { address, .. } = &mut *next
++                {
+                     address.clone_from(&self.last_server);
+                 }
+                 self.set_mode(Mode::Multiplayer(*next));
 diff --git a/crates/horizon-client/src/title/tests.rs b/crates/horizon-client/src/title/tests.rs
-index db7738c..c1513ad 100644
+index db7738c81d5d01a28d57ce35b5182f7108c5cd25..c1513adf491326209f96f3da0374908d0a1ae84b 100644
 --- a/crates/horizon-client/src/title/tests.rs
 +++ b/crates/horizon-client/src/title/tests.rs
 @@ -194,9 +194,11 @@ mod multiplayer_parent_navigation {
@@ -2501,7 +2656,7 @@ index db7738c..c1513ad 100644
 @@ -270,6 +274,73 @@ fn direct_connection_remembers_the_address_on_cancel_escape_and_join() {
      assert!(f.title.focused_field().unwrap().1.is_empty());
  }
-
+ 
 +#[test]
 +fn direct_picker_applies_every_page_without_changing_the_address() {
 +    use crate::multiplayer::{Screen, servers_file};
@@ -2677,7 +2832,7 @@ index db7738c..c1513ad 100644
          }
          .id(),
 diff --git a/crates/horizon-client/src/title/title_request_tests.rs b/crates/horizon-client/src/title/title_request_tests.rs
-index 50f2de8..e1a42dc 100644
+index 50f2de8260f6ce094de85b7c83394de058e860b7..e1a42dcffd6c26bced1fd15741676263fc3026f7 100644
 --- a/crates/horizon-client/src/title/title_request_tests.rs
 +++ b/crates/horizon-client/src/title/title_request_tests.rs
 @@ -23,7 +23,7 @@ fn a_join_is_direct_connections_and_keeps_the_address() {
@@ -2689,163 +2844,8 @@ index 50f2de8..e1a42dc 100644
      ));
      // Kept as the last direct address, a hidden entry of the server list.
      let (shown, hidden) =
-diff --git a/crates/horizon-client/src/title.rs b/crates/horizon-client/src/title.rs
-index 0d8ce3d..bec6c91 100644
---- a/crates/horizon-client/src/title.rs
-+++ b/crates/horizon-client/src/title.rs
-@@ -490,6 +490,7 @@ pub enum Action {
-     },
-     Connect {
-         address: String,
-+        protocol: Option<i32>,
-         lan: bool,
-         realm: bool,
-         /// The joined saved row's name (`None` for a direct, friend or Realm
-@@ -1571,11 +1572,12 @@ impl Title {
-         // Direct Connection keeps what was typed for its next opening (`remember_direct_address`).
-         self.last_server = address.to_owned();
-         let address = crate::multiplayer::direct_address(address);
--        crate::multiplayer::remember_direct_join(&self.saves, &address);
-+        let protocol = crate::multiplayer::remember_direct_join(&self.saves, &address);
-         Some(Action::Connect {
-             address,
-             lan: false,
-             realm: false,
-+            protocol,
-             server_name: None,
-         })
-     }
-@@ -2085,6 +2087,7 @@ impl Title {
-             address,
-             lan: false,
-             realm: true,
-+            protocol: None,
-             server_name: None,
-         })
-     }
-@@ -3316,6 +3319,7 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
-                         address,
-                         lan: false,
-                         realm: true,
-+                        protocol: None,
-                         server_name: None,
-                     },
-                     crate::realms::Outcome::OpenUri(uri) => Action::OpenUri(uri),
-@@ -3355,11 +3359,13 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
-                 crate::multiplayer::Outcome::Connect {
-                     address,
-                     lan,
-+                    protocol,
-                     server_name,
-                 } => Action::Connect {
-                     address,
-                     lan,
-                     realm: false,
-+                    protocol,
-                     server_name,
-                 },
-                 // ConfirmLinkScreen's callback: the parent screen returns, then the link opens
-@@ -3963,6 +3969,7 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
-                         address,
-                         lan: false,
-                         realm: true,
-+                        protocol: None,
-                         server_name: None,
-                     },
-                     true,
-@@ -3993,16 +4000,18 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
-                 crate::multiplayer::Outcome::Connect {
-                     address,
-                     lan,
-+                    protocol,
-                     server_name,
-                 } => {
-                     if matches!(screen, crate::multiplayer::Screen::Direct { .. }) {
--                        crate::multiplayer::remember_direct_join(&self.saves, &address);
-+                        crate::multiplayer::remember_protocol(&self.saves, &address, protocol);
-                     }
-                     (
-                         Action::Connect {
-                             address,
-                             lan,
-                             realm: false,
-+                            protocol,
-                             server_name,
-                         },
-                         true,
-@@ -4381,7 +4390,7 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
-         }
-     }
-     pub(crate) fn remember_direct_address(&mut self) {
--        if let Mode::Multiplayer(crate::multiplayer::Screen::Direct { address }) = &self.mode {
-+        if let Mode::Multiplayer(crate::multiplayer::Screen::Direct { address, .. }) = &self.mode {
-             self.last_server.clone_from(address);
-         }
-     }
-@@ -4404,7 +4413,9 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
-         };
-         match screen.click(hit, x, y, size, &self.saves) {
-             crate::multiplayer::Outcome::Open(mut next) => {
--                if let crate::multiplayer::Screen::Direct { address } = &mut *next {
-+                if matches!(screen, crate::multiplayer::Screen::List { .. })
-+                    && let crate::multiplayer::Screen::Direct { address, .. } = &mut *next
-+                {
-                     address.clone_from(&self.last_server);
-                 }
-                 self.set_mode(Mode::Multiplayer(*next));
-diff --git a/crates/horizon-client-render/src/auth.rs b/crates/horizon-client-render/src/auth.rs
-index 2cf04a7..7753611 100644
---- a/crates/horizon-client-render/src/auth.rs
-+++ b/crates/horizon-client-render/src/auth.rs
-@@ -464,6 +464,8 @@ fn join_server_once(session: &AuthSession, server_hash: &str) -> Result<(), Join
- pub struct ChatKeyPair {
-     pub private: horizon_protocol::rsa::RsaPrivateKey,
-     pub public: horizon_protocol::secure_chat::ProfileKey,
-+    /// The original 1.19 service signature is optional and not interchangeable with v2.
-+    pub signature_v1: Option<Vec<u8>>,
-     pub refreshed_after: i64,
- }
- impl std::fmt::Debug for ChatKeyPair {
-@@ -548,6 +550,7 @@ pub fn parse_certificates(body: &str) -> Option<ChatKeyPair> {
-             key,
-             signature,
-         },
-+        signature_v1: field("/publicKeySignature").and_then(crate::skins::base64_decode),
-         refreshed_after: parse_instant(field("/refreshedAfter")?)?,
-     })
- }
-@@ -656,6 +659,16 @@ pub fn chat_keys_for(uuid: u128) -> Option<Arc<ChatKeyPair>> {
-         .filter(|k| !k.public.has_expired(now_millis()))
- }
-
-+/// 1.19 sends the profile certificate in Login Start, so the network
-+/// thread may briefly wait for the account manager's first fetch.
-+pub fn chat_keys_pending(uuid: u128) -> bool {
-+    CHAT_KEYS
-+        .lock()
-+        .unwrap()
-+        .get(&uuid)
-+        .is_some_and(|state| state.fetching)
-+}
-+
- /// Replace or clear the cached chat key pair for `uuid` (used by tests).
- pub fn set_chat_keys_for(uuid: u128, pair: Option<Arc<ChatKeyPair>>) {
-     let mut accounts = CHAT_KEYS.lock().unwrap();
-diff --git a/crates/horizon-client-render/src/gfx/native_post.rs b/crates/horizon-client-render/src/gfx/native_post.rs
-index f88785d..5c9b26d 100644
---- a/crates/horizon-client-render/src/gfx/native_post.rs
-+++ b/crates/horizon-client-render/src/gfx/native_post.rs
-@@ -2523,6 +2523,8 @@ mod tests {
-             health: 15.0,
-             max_health: 20.0,
-             food: 10.0,
-+            max_food: 20.0,
-+            alive: true,
-             air: 150.0,
-             armor: 25.0,
-             spectator: false,
 diff --git a/crates/horizon-protocol/examples/probe.rs b/crates/horizon-protocol/examples/probe.rs
-index f41a048..8a128d1 100644
+index f41a048cb6562f157e19e5ffa22816610ad06430..8a128d190374afe8d56cbd0b47024a81d5267ec9 100644
 --- a/crates/horizon-protocol/examples/probe.rs
 +++ b/crates/horizon-protocol/examples/probe.rs
 @@ -35,10 +35,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -2869,8 +2869,20 @@ index f41a048..8a128d1 100644
      }
      c.send(
          &handshake::Serverbound::Intention(handshake::Intention {
+diff --git a/crates/horizon-protocol/src/adapter.rs b/crates/horizon-protocol/src/adapter.rs
+index 7325cb8fbc299bdcb87e6c210e19885639cf4471..cf4df182d20c3de8701849a94356a138de93f148 100644
+--- a/crates/horizon-protocol/src/adapter.rs
++++ b/crates/horizon-protocol/src/adapter.rs
+@@ -12,6 +12,7 @@ pub mod layout_26_2;
+ mod legacy;
+ #[doc(hidden)]
+ pub mod pinned_ids;
++pub mod pre_config;
+ pub mod session;
+ pub mod splash_sound;
+ mod translate;
 diff --git a/crates/horizon-protocol/src/adapter/legacy.rs b/crates/horizon-protocol/src/adapter/legacy.rs
-index bbb4850..acab426 100644
+index bbb4850844c81dcb2f5d3a525249f21a75ca8a85..acab42615682a7c598000f9bba41a96694555764 100644
 --- a/crates/horizon-protocol/src/adapter/legacy.rs
 +++ b/crates/horizon-protocol/src/adapter/legacy.rs
 @@ -89,6 +89,9 @@ pub(super) fn split_registry_data(tag: &Tag) -> Result<Vec<configuration::Regist
@@ -2921,63 +2933,8 @@ index bbb4850..acab426 100644
          out.push(configuration::RegistryData { registry, entries });
      }
      Ok(out)
-diff --git a/crates/horizon-protocol/src/adapter/translate.rs b/crates/horizon-protocol/src/adapter/translate.rs
-index 0a470b7..0a32295 100644
---- a/crates/horizon-protocol/src/adapter/translate.rs
-+++ b/crates/horizon-protocol/src/adapter/translate.rs
-@@ -24,7 +24,7 @@ mod v1_20_5;
- pub(super) mod v1_21_1;
- mod v1_21_3;
- mod v1_21_4;
--mod v1_21_5;
-+pub(super) mod v1_21_5;
-
- pub(super) fn old_experience_orb(session: &Session, payload: &[u8]) -> Result<(i32, Vec<u8>)> {
-     v1_21_4::experience_orb(session, payload)
-@@ -94,7 +94,15 @@ pub fn clientbound(
-             )
-     {
-         let mut r = Reader::new(payload);
--        let packets = super::legacy::split_registry_data(&r.nbt()?)?;
-+        // A pre-764 Join Game carried a named compound, already bounded by
-+        // the network reader. Its aggregate can exceed a single entry's NBT
-+        // quota. Keep the network limits and apply the entry quota on decode.
-+        let codec = if session.wire_protocol() < 764 {
-+            r.nbt_within(horizon_core::nbt::Limits::network())?
-+        } else {
-+            r.nbt()?
-+        };
-+        let packets = super::legacy::split_registry_data(&codec)?;
-         if r.remaining() != 0 || packets.is_empty() {
-             return Err(crate::Error::new("invalid legacy registry packet"));
-         }
-@@ -234,6 +242,9 @@ pub fn clientbound(
-             let body = login(payload, session.version)?;
-             let login = play::Login::read(&mut Reader::new(&body))?;
-             *session.local_player.lock().unwrap() = Some((login.player_id, false));
-+            if session.version == ServerVersion::V1_21_5 {
-+                session.chunk_shape.lock().unwrap().select(login.spawn.dimension_type, &login.spawn.dimension)?;
-+            }
-             *session.dimension.lock().unwrap() = login.spawn.dimension;
-             // The local player receives no AddEntity packet; its metadata still needs the player step.
-             session
-@@ -248,9 +259,11 @@ pub fn clientbound(
-                 *shift = false;
-             }
-             let body = respawn(payload, session.version)?;
--            let dimension = play::Respawn::read(&mut Reader::new(&body))?
--                .spawn
--                .dimension;
-+            let spawn = play::Respawn::read(&mut Reader::new(&body))?.spawn;
-+            if session.version == ServerVersion::V1_21_5 {
-+                session.chunk_shape.lock().unwrap().select(spawn.dimension_type, &spawn.dimension)?;
-+            }
-+            let dimension = spawn.dimension;
-             if *session.dimension.lock().unwrap() != dimension {
-                 session.legacy_boats.lock().unwrap().clear();
-                 session.legacy_metadata.lock().unwrap().clear();
 diff --git a/crates/horizon-protocol/src/adapter/session.rs b/crates/horizon-protocol/src/adapter/session.rs
-index 3e01857..2f7f166 100644
+index 3e01857cbbfc76539697ce97e2a4811e36a60552..2f7f166d99ec38b4039b8651fbce52485833bc11 100644
 --- a/crates/horizon-protocol/src/adapter/session.rs
 +++ b/crates/horizon-protocol/src/adapter/session.rs
 @@ -43,6 +43,9 @@ fn from_u8(v: u8) -> State {
@@ -3139,14 +3096,69 @@ index 3e01857..2f7f166 100644
          w.string(&host);
          w.u16(port);
          w.varint(intent);
+diff --git a/crates/horizon-protocol/src/adapter/translate.rs b/crates/horizon-protocol/src/adapter/translate.rs
+index 0a470b71517d4fedd828f0fb3523548c62a5f619..0a3229543a2c561747e68a5b3208de0b671ad442 100644
+--- a/crates/horizon-protocol/src/adapter/translate.rs
++++ b/crates/horizon-protocol/src/adapter/translate.rs
+@@ -24,7 +24,7 @@ mod v1_20_5;
+ pub(super) mod v1_21_1;
+ mod v1_21_3;
+ mod v1_21_4;
+-mod v1_21_5;
++pub(super) mod v1_21_5;
+ 
+ pub(super) fn old_experience_orb(session: &Session, payload: &[u8]) -> Result<(i32, Vec<u8>)> {
+     v1_21_4::experience_orb(session, payload)
+@@ -94,7 +94,15 @@ pub fn clientbound(
+             )
+     {
+         let mut r = Reader::new(payload);
+-        let packets = super::legacy::split_registry_data(&r.nbt()?)?;
++        // A pre-764 Join Game carried a named compound, already bounded by
++        // the network reader. Its aggregate can exceed a single entry's NBT
++        // quota. Keep the network limits and apply the entry quota on decode.
++        let codec = if session.wire_protocol() < 764 {
++            r.nbt_within(horizon_core::nbt::Limits::network())?
++        } else {
++            r.nbt()?
++        };
++        let packets = super::legacy::split_registry_data(&codec)?;
+         if r.remaining() != 0 || packets.is_empty() {
+             return Err(crate::Error::new("invalid legacy registry packet"));
+         }
+@@ -234,6 +242,9 @@ pub fn clientbound(
+             let body = login(payload, session.version)?;
+             let login = play::Login::read(&mut Reader::new(&body))?;
+             *session.local_player.lock().unwrap() = Some((login.player_id, false));
++            if session.version == ServerVersion::V1_21_5 {
++                session.chunk_shape.lock().unwrap().select(login.spawn.dimension_type, &login.spawn.dimension)?;
++            }
+             *session.dimension.lock().unwrap() = login.spawn.dimension;
+             // The local player receives no AddEntity packet; its metadata still needs the player step.
+             session
+@@ -248,9 +259,11 @@ pub fn clientbound(
+                 *shift = false;
+             }
+             let body = respawn(payload, session.version)?;
+-            let dimension = play::Respawn::read(&mut Reader::new(&body))?
+-                .spawn
+-                .dimension;
++            let spawn = play::Respawn::read(&mut Reader::new(&body))?.spawn;
++            if session.version == ServerVersion::V1_21_5 {
++                session.chunk_shape.lock().unwrap().select(spawn.dimension_type, &spawn.dimension)?;
++            }
++            let dimension = spawn.dimension;
+             if *session.dimension.lock().unwrap() != dimension {
+                 session.legacy_boats.lock().unwrap().clear();
+                 session.legacy_metadata.lock().unwrap().clear();
 diff --git a/crates/horizon-protocol/src/adapter/translate/v1_21_5.rs b/crates/horizon-protocol/src/adapter/translate/v1_21_5.rs
-index 5a3010a..ce59b53 100644
+index 5a3010a3a9212e66839ee58301ec4730edff2523..ce59b5389b4d91bdab40b5ca1e053d4a697868f5 100644
 --- a/crates/horizon-protocol/src/adapter/translate/v1_21_5.rs
 +++ b/crates/horizon-protocol/src/adapter/translate/v1_21_5.rs
 @@ -2,47 +2,115 @@
  use super::*;
  use crate::adapter::pinned_ids::entity_type as entity;
-
+ 
 +// In 770, section data has no long-array lengths but vanilla still
 +// includes their VarInt sizes in the allocation. Proxies may remove any
 +// part of that tail. Only the selected dimension tells us where to stop.
@@ -3287,11 +3299,11 @@ index 5a3010a..ce59b53 100644
 -    w.bytes(r.rest());
      Ok(Some(w.data))
  }
-
+ 
 @@ -191,9 +259,97 @@ mod tests {
          }
      }
-
+ 
 +    #[test]
 +    fn dimension_selects_exact_section_count_even_for_tightly_packed_air() {
 +        use horizon_core::nbt::Tag;
@@ -3397,20 +3409,8 @@ index 5a3010a..ce59b53 100644
          let mut w = Writer::new();
          w.i32(2);
          w.i32(-3);
-diff --git a/crates/horizon-protocol/src/adapter.rs b/crates/horizon-protocol/src/adapter.rs
-index 7325cb8..cf4df18 100644
---- a/crates/horizon-protocol/src/adapter.rs
-+++ b/crates/horizon-protocol/src/adapter.rs
-@@ -12,6 +12,7 @@ pub mod layout_26_2;
- mod legacy;
- #[doc(hidden)]
- pub mod pinned_ids;
-+pub mod pre_config;
- pub mod session;
- pub mod splash_sound;
- mod translate;
 diff --git a/crates/horizon-protocol/src/buf.rs b/crates/horizon-protocol/src/buf.rs
-index b4e8e1f..7efcc23 100644
+index b4e8e1fa6ba27b0b4b2389c0c96bc9638f757de2..7efcc2352d984cd13d6c1059a090cd2bde4ae6b5 100644
 --- a/crates/horizon-protocol/src/buf.rs
 +++ b/crates/horizon-protocol/src/buf.rs
 @@ -390,6 +390,15 @@ impl<'a> Reader<'a> {
@@ -3430,7 +3430,7 @@ index b4e8e1f..7efcc23 100644
          self.collect(self.remaining() / 8, Self::i64)
      }
 diff --git a/crates/horizon-protocol/src/connection.rs b/crates/horizon-protocol/src/connection.rs
-index df19ae5..782a1ee 100644
+index df19ae548e6f02bd38f64f645a670af23e7bca96..782a1ee957f3528d0018931ffb8f5aebf4c3e29e 100644
 --- a/crates/horizon-protocol/src/connection.rs
 +++ b/crates/horizon-protocol/src/connection.rs
 @@ -361,6 +361,19 @@ impl Connection {
@@ -3455,7 +3455,7 @@ index df19ae5..782a1ee 100644
      pub fn serve_older(&mut self, version: crate::adapter::ServerVersion) {
 @@ -779,12 +792,23 @@ impl ConnWriter {
      }
-
+ 
      /// The server release selected for this connection (local play uses the pinned release).
 +    pub fn wire_protocol(&self) -> i32 {
 +        self.adapter
@@ -3468,7 +3468,7 @@ index df19ae5..782a1ee 100644
              .as_ref()
              .map_or(crate::adapter::ServerVersion::Current, |a| a.version)
      }
-
+ 
 +    /// The login-bound 1.19/1.19.2 certificate and chat chain for this connection.
 +    pub fn legacy_chat(&self) -> Option<Arc<crate::adapter::pre_config::chat::Context>> {
 +        self.adapter.as_ref()?.legacy_chat()
@@ -3478,7 +3478,7 @@ index df19ae5..782a1ee 100644
      pub fn legacy_secure_chat_enforcement(&self) -> Option<bool> {
          self.adapter
 diff --git a/crates/horizon-protocol/src/servers.rs b/crates/horizon-protocol/src/servers.rs
-index 30b5273..57b25cd 100644
+index 30b5273c84953207d2c570688a0bb3fe9ab88322..57b25cdbaebe5883ac206ec108d7a19f751f54d9 100644
 --- a/crates/horizon-protocol/src/servers.rs
 +++ b/crates/horizon-protocol/src/servers.rs
 @@ -12,6 +12,8 @@ use std::path::Path;

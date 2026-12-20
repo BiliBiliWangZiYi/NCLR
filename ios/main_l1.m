@@ -168,7 +168,8 @@ void NCLRAssemblyProgress(int done, int total) {
     });
 }
 extern const char *horizon_ios_assemble_from_jar(const char *client_jar, const char *index,
-                                                 const char *store, const char *out);
+                                                  const char *store, const char *out);
+extern void horizon_ios_free_string(char *value);
 
 
 static NSString *const kNCLRService = @"dev.zrxmaxlnx.nclr.launcher";
@@ -10530,7 +10531,9 @@ static NSString *NCLRResourceObjectPath(NSString *objects, NSString *hash) {
                                                            objects.UTF8String,
                                                            out.UTF8String);
         if (message != NULL) {
-            finish([NSString stringWithUTF8String:message]);
+            NSString *messageText = [NSString stringWithUTF8String:message];
+            horizon_ios_free_string((char *)message);
+            finish(messageText);
             return;
         }
         // hzr-device assembles models/data but not the optional 360 MB sound

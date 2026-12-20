@@ -335,3 +335,67 @@ upstream 69ab572 的 layout `7170628247135325645` 与 `legacy_abi1.json`；NCLR 
 - 这仍不是完整游戏内行为验证；旧 profile 有 64 个 import 槽位置空
   （`ItemsCapabilityProviders` 60 个、`LevelWriteHost` 4 个），用到它们的旧模组
   仍会得到明确的 unknown-host-call 拒绝，需继续补映射后才能声称全量兼容。
+
+## F. 2026-12-19：旧 numeric profile 闪退、注册级门禁与按包指纹选 profile
+
+**问题**：E 节的 `legacy_nclr.json` 只代表 `nclrf-ref-0021` 那一份旧 NCLR 生成代码
+（`Registrar::item_key` 编号 1217），但用户实际安装的 **Twilight Forest
+4.10.3972+horizon.1** 与 **Netease Flow 0.1.8** 来自 `nclr-media-engine-1214` 的
+旧 SDK 快照（另一份生成代码，`item_key` 是 **1232**，`registration_refusal` 是
+1247）。两份 SDK 的 wire layout 都是 `1390890841654478048`，所以按 layout 选择
+profile 一定会选错：
+
+- Twilight 调用 `item_key` 时被当成 `registration_refusal`（没有返回数据），guest
+  在 `wire_guest_generated.rs` 的注册 wrapper 里 panic：
+  `the host answered with a value of the wrong type: Eof`；
+- Netease 在同一错配下 `Decode(Tag(15))`；
+- 随后 `Mod parts refused: twilightforest:magic_map`，游戏保存 crash report 并闪退。
+
+另：AppleSkin 0.3.1 / JEI 0.8.2 / Chain 0.3.2 实际是 **7170 的 Frozen69ab** profile
+（此前 E 节误记为 139 旧 NCLR profile）；Netease/Twilight 才是 139 的 media 快照。
+
+**修复**：
+
+1. **止血**：移除 `layout 139…` 的全局 numeric profile；`legacy_abi1::profile_by_layout`
+   只保留唯一无歧义的 7170 → Frozen69ab（直接测试路径用）。生产加载中，139… 旧
+   numeric 包若没有验证过的包指纹，会在初始化/注册前被明确拒绝；不会进入 guest 注册
+   代码。Keystrokes 等 7170 已知包保持可用。`legacy_nclr.json`（nclrf-ref 表）删除。
+2. **注册级门禁**：`nclr-wasm-verify` 在 `loaded.initialize` 之后执行
+   `mod_api::__private::install_parts`（`rule_schema`，dimension shape 用 permissive
+   validator；verifier 没有真实世界，真实客户端仍用真实校验），即真实跑
+   `Hooks::register` + Part 注册，再检查 `loaded.stopped_modules()`。`release-verifier`
+   feature 打开 `mod_api/testing`。verifier 现在安装 log logger，所以 trap/拒绝原因
+   会直接打印。`check-mod-compat.py` 的 fixture 集新增 5 个真实旧 numeric 包
+   （Twilight horizon.1、horizon.2、Netease 0.1.8、AppleSkin 0.3.1、Keystrokes 3.0.1；
+   前四个是只保留原 manifest+mod.wasm 的 trimmed 副本，guest 字节完全一致）。
+3. **profile 识别与正确旧 SDK 映射**：
+   - `legacy_abi1::LegacyProfile`：`Frozen69ab`（`legacy_abi1.json`, layout 7170）与
+     `NclrMedia`（`legacy_nclr_media.json`, layout 139）。`legacy_nclr_media.json` 由
+     `nclr-media-engine-1214` 的真实 `wire_guest_generated.rs` 生成（1390 个 import、
+     843 个 export）；旧生成代码的拆分 trait owner（`ItemsRegistrar`、`prelude ::
+     LevelsBackend` 等）规范化为当前 boundary owner（`Registrar`、`Backend` 等），
+     并验证所有 import/export 名字都在当前 boundary 中。
+   - **不再用 layout 猜 profile**：`legacy_packages.json` 用精确
+     `mod.wasm` SHA-512 → profile 的 allowlist。目前条目：Frozen69ab——Keystrokes
+     3.0.1、AppleSkin 0.3.1、JEI 0.8.2、Chain 0.3.2；NclrMedia——Twilight horizon.1、
+     Twilight horizon.2、Netease Flow 0.1.8。未列出的 numeric 包一律 fail-closed 并
+     提示重编，不再可能用错表触发 panic。
+   - `legacy_abi1::adapt_host_call`：旧 media `add_dimension` 的
+     `DimensionSettings` 是 49 字段（无 `flat`、无 `hide_*`），而当前旧 layout 的
+     generated decoder 期望 `DimensionSettingsV1`（50 字段）。在 `horizon.host` 分发前
+     把 `String + 49-field` 转成 `String + V1`（在 generator 后插入默认
+     `FlatGenerator`），其余字节不动；Twilight 的 `add_dimension` 因此能正常注册。
+
+**验证**（本机 Windows host，debug verifier）：
+
+- `check-mod-compat.py`：既有 3 个 + 新增 5 个 = **8/8 PASS**（每个都到
+  `package registration passed`）。
+- `cargo test -p horizon-mod-wasm --lib`：**158 passed / 0 failed / 7 ignored**
+  （含新增 profile/allowlist/owner-boundary 4 个 legacy_abi1 测试）。
+- 手工逐包验证：上面 7 个真实旧包均 `package registration passed`；`appleskin 0.4.1`
+  仍被清晰拒绝（它的 layout 16269… 不是已验证旧 numeric profile，维持不加载、不崩）。
+- `nclr-wasm-verify` 的 `NCLR_TEST_DISABLE_LEGACY_IDS=1` 负向路径仍得到旧的 pre-87
+  std 拒绝文案（CI grep 保持匹配；`nclr-legacy-wire-probe` 走同一
+  `profile_by_module_sha512` 禁用路径）。
+- 未在真实 iPhone / 游戏中实测，也未覆盖 Twilight 所有世界生成/玩法 hook 的旧
+  payload 差异；注册阶段已验证，运行时其余差异按后续实测/报告继续补。

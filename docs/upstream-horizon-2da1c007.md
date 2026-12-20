@@ -374,3 +374,25 @@ import/export 映射）与历史 macOS std `3e961c6b…`，并允许两份精确
 恢复标题页 `RUST EDITION` 与 Horizon Settings/Mods 页入口。新增
 `scripts/check-ios-features.py` 和 CI 前置步骤，防止以后构建再次漏掉该 feature 或
 历史 std 候选；CI 负向 probe 的期望文案也已随错误信息更新。
+
+## 旧 numeric profile 的验收修正（2026-12-19）
+
+E 节把 `legacy_nclr.json`（来自 `nclrf-ref-0021`）当成所有旧 NCLR 模组的唯一
+139 layout profile。实际用户安装的 Twilight horizon.1 与 Netease Flow 0.1.8 来自
+`nclr-media-engine-1214` 的另一份旧 SDK，numeric ID 不同（`item_key` 等），
+注册时 host 回错类型 → guest panic / `Decode(Tag(15))` / `Mod parts refused` →
+闪退。现改为：
+
+- layout 不再单独选择 numeric profile；只有 `legacy_packages.json` 中精确
+  `mod.wasm` SHA-512 的包才进入对应 profile，未列出的旧 numeric 包 fail-closed。
+- `NclrMedia` profile 来自真实 `nclr-media-engine-1214` 生成代码（1390 import /
+  843 export，owner 名称已规范化到当前 boundary），覆盖 Twilight horizon.1/2 与
+  Netease Flow 0.1.8；此前 `legacy_nclr.json` 已删除。`Frozen69ab`（7170）覆盖
+  Keystrokes 3.0.1、AppleSkin 0.3.1、JEI 0.8.2、Chain 0.3.2。
+- `legacy_abi1::adapt_host_call` 为旧 media `add_dimension` 投影 49 字段
+  `DimensionSettings` → 当前旧 layout 解码器使用的 50 字段 `DimensionSettingsV1`。
+- `nclr-wasm-verify` 现在还会执行 `Hooks::register` / `install_parts` 并检查
+  `stopped_modules()`；CI `P1` 与 `check-mod-compat.py` 新增 5 个真实旧包 fixture
+  （Twilight horizon.1/2、Netease 0.1.8、AppleSkin 0.3.1、Keystrokes 3.0.1，
+  共 8 个全部要求 registration pass）。此前只测 load/init，正是漏掉注册 panic 的
+  原因。详见 `docs/nclr-runtime-regression-plan.md` F 节。

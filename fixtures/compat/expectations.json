@@ -1,5 +1,5 @@
 {
-  "comment": "Expected load/initialization result of each compatibility fixture against the current engine's nclr-wasm-verify and ios/wasm-std. A pass here means the verifier's package linking, API and initialization checks passed; it does not exercise changed hook payloads at runtime.",
+  "comment": "Expected linking, API, initialization and registration result of each compatibility fixture against the current engine's nclr-wasm-verify and ios/wasm-std. Registration is driven through install_parts (permissive dimension shape), so a wrong numeric import table or a registration trap fails here. Runtime hook payload projections still have separate tests.",
   "fixtures": [
     {
       "name": "87f37a-wasm-smoke",
@@ -18,6 +18,36 @@
       "path": "fixtures/compat/nclr_legacy_listener-0.2.0-87f37a.hmod",
       "expect": "pass",
       "note": "Real 87f37a-SDK-built listener implementing/subscribing all 16 changed exports (sha256 f66dcfba7193bda35799af9e5720b52d3569b63f4317cd6a6b15cc2b7de3d59b, 3,550,954 bytes). This verifier run is load/initialization only; horizon-mod-wasm lib tests runtime_tests::legacy_exports::real_87f37a_listener_v020_* instantiate it, fire the other 14 changed-export handlers (direct Hooks, registered parts/kind, entity layer/renderer) and assert the old-shape decode/reply lift."
+    },
+    {
+      "name": "legacy-numeric-frozen-keystrokes-3.0.1",
+      "path": "fixtures/legacy-wire/keystrokes-3.0.1.hmod",
+      "expect": "pass",
+      "note": "Real 69ab572-era numeric-ID package, layout 7170…; exact mod.wasm SHA-512 allowlisted to the Frozen69ab profile. Loads, initializes and registers through the registration-gated verifier; the separate nclr-legacy-wire-probe step also exercises the real registrar."
+    },
+    {
+      "name": "legacy-numeric-appleskin-0.3.1",
+      "path": "fixtures/compat/legacy-numeric-appleskin-0.3.1.hmod",
+      "expect": "pass",
+      "note": "Real AppleSkin 0.3.1 package (trimmed to its original manifest + mod.wasm + Cargo.toml/src entries for this regression; orig hmod sha256 ac11fef052a1b894d6370ad23686d60f36a60abab912a9129052ccef418bd7b9). Frozen69ab profile; exact mod.wasm SHA-512 allowlisted; registration must pass."
+    },
+    {
+      "name": "legacy-numeric-twilightforest-horizon.1",
+      "path": "fixtures/compat/legacy-numeric-twilightforest-4.10.3972-horizon.1.hmod",
+      "expect": "pass",
+      "note": "Real Twilight Forest 4.10.3972+horizon.1 package (trimmed to its original manifest + mod.wasm + Cargo.toml/src entries; orig hmod sha256 cf90ede1f79643aa1a7b5da19d33f57ea767404ad58cb607d952203e85f41e4c). NclrMedia profile (layout 139…); its add_dimension call uses the pre-87 DimensionSettings payload projection; registration must pass."
+    },
+    {
+      "name": "legacy-numeric-twilightforest-horizon.2",
+      "path": "fixtures/compat/legacy-numeric-twilightforest-4.10.3972-horizon.2.hmod",
+      "expect": "pass",
+      "note": "Real Twilight Forest 4.10.3972+horizon.2 package (trimmed to its original manifest + mod.wasm + Cargo.toml/src entries; orig hmod sha256 a9bd5d424365f4dfb17ff19f4cd1807fadd842ffb397be30394338b90540a900). Same NclrMedia profile; registration must pass."
+    },
+    {
+      "name": "legacy-numeric-netease-flow-0.1.8",
+      "path": "fixtures/compat/legacy-numeric-netease-flow-0.1.8.hmod",
+      "expect": "pass",
+      "note": "Real Netease Flow 0.1.8 package (trimmed to its original manifest + mod.wasm + Cargo.toml/src entries; original hmod sha256 dfa73360e74b2973642012d4ef960e55ef263d7cd370eade38f81c518a35c683). NclrMedia profile; registration must pass."
     }
   ]
 }

@@ -101,24 +101,26 @@ def main():
                         "exports": sorted((int(x[0]), str(x[1]), str(x[2])) for x in legacy["exports"]),
                     }
                     semantic = lambda value: hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
-                    nclr_path = profile.with_name("legacy_nclr.json")
-                    nclr = json.loads(nclr_path.read_text()) if nclr_path.is_file() else None
-                    nclr_mapping = None
-                    if nclr is not None:
-                        nclr_mapping = {
+                    media_path = profile.with_name("legacy_nclr_media.json")
+                    media = json.loads(media_path.read_text()) if media_path.is_file() else None
+                    media_mapping = None
+                    if media is not None:
+                        media_mapping = {
                             "schema": 1,
-                            "layout": str(nclr["layout"]),
+                            "layout": str(media["layout"]),
                             "imports": sorted((i, str(x[0]), str(x[1]))
-                                              for i, x in enumerate(nclr["imports"]) if x is not None),
-                            "exports": sorted((int(x[0]), str(x[1]), str(x[2])) for x in nclr["exports"]),
+                                              for i, x in enumerate(media["imports"]) if x is not None),
+                            "exports": sorted((int(x[0]), str(x[1]), str(x[2])) for x in media["exports"]),
                         }
+                    packages_path = profile.with_name("legacy_packages.json")
                     metadata["wire_protocol"] = {
                         "host_contract_sha256": sha256(contract),
-                        "legacy_layouts": ([str(legacy["layout"])] + ([str(nclr["layout"])] if nclr is not None else [])),
+                        "legacy_layouts": sorted({str(legacy["layout"]), *([str(media["layout"])] if media is not None else [])}),
                         "legacy_profile_sha256": sha256(profile),
                         "legacy_profile_contract_sha256": semantic(mapping),
-                        "nclr_legacy_profile_sha256": sha256(nclr_path) if nclr is not None else None,
-                        "nclr_legacy_profile_contract_sha256": semantic(nclr_mapping) if nclr_mapping is not None else None,
+                        "nclr_media_profile_sha256": sha256(media_path) if media is not None else None,
+                        "nclr_media_profile_contract_sha256": semantic(media_mapping) if media_mapping is not None else None,
+                        "legacy_package_allowlist_sha256": sha256(packages_path) if packages_path.is_file() else None,
                         "payload_projection": frozen["legacy_payload_projection"],
                         "payload_projection_sha256": semantic(frozen["legacy_payload_projection"]),
                     }
