@@ -89,6 +89,7 @@ sources = [
     root / "patches/nclr-ios-launch-diagnostics.patch",
     root / "patches/nclr-mob-navigation-mode.patch",
     root / "patches/nclr-ios-terrain-memory.patch",
+    root / "patches/nclr-custom-mob-controls.patch",
     root / "scripts/check-applied-overlays.py", root / "patches/java-multiversion.patch",
     root / "scripts/check-multiversion-engine.py",
     root / "tools/multiversion/MIT-minecraft-data.txt",

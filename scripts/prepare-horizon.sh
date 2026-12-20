@@ -96,10 +96,15 @@ PROTOCOL_PATCH="$ROOT/patches/java-multiversion.patch"
 LAUNCH_PATCH="$ROOT/patches/nclr-ios-launch-diagnostics.patch"
 NAV_PATCH="$ROOT/patches/nclr-mob-navigation-mode.patch"
 TERRAIN_PATCH="$ROOT/patches/nclr-ios-terrain-memory.patch"
+CONTROLS_PATCH="$ROOT/patches/nclr-custom-mob-controls.patch"
+controls_applied=false
 terrain_applied=false
-if [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH"; then
+if [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH" "$CONTROLS_PATCH"; then
     terrain_applied=true
-    echo "All NCLR patches including iOS terrain memory limits already applied"
+    controls_applied=true
+    echo "All NCLR patches including custom mob controls already applied"
+elif [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH"; then
+    terrain_applied=true
 elif [ "$fresh" = true ] || apply_horizon_patch --check "$ENGINE_PATCH" 2>/dev/null; then
     apply_horizon_patch "$ENGINE_PATCH"
     apply_horizon_patch "$PROTOCOL_PATCH"
@@ -127,6 +132,9 @@ fi
 
 if [ "$terrain_applied" = false ]; then
     apply_horizon_patch "$TERRAIN_PATCH"
+fi
+if [ "$controls_applied" = false ]; then
+    apply_horizon_patch "$CONTROLS_PATCH"
 fi
 
 # The two standalone source directories belong to the new protocol layer.

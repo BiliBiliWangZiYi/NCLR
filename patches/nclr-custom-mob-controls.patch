@@ -1,0 +1,1055 @@
+diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
+index 2634a721c74326b5745a00cb481b211aabce9db9..638e993f188c1012df6a38fcf4e0fb9e68e3b38e 100644
+--- a/abi/nclr-wire-contract.json
++++ b/abi/nclr-wire-contract.json
+@@ -58,7 +58,7 @@
+     "crates/horizon-mod-api-gen/src/surface/wire_forms.rs": "c657e56ec23889c4d1ecdcfd4aa2dbcf7a3319d140cca2b4482787056c062ae6",
+     "crates/horizon-mod-api-gen/src/wire/append.rs": "699b60fbf2231b7a182f0ee27b6a17ac7a1854d07403e321ef5aad1c0423d2d0",
+     "crates/horizon-mod-api-gen/src/wire/borrowed.rs": "886d570ad909aad2e890d4d52c82147e63919aeda2a0e142ac7b29bc0578fcca",
+-    "crates/horizon-mod-api-gen/src/wire/calls.rs": "b0dfefe685a7d167b4a114e142c346a9c847c6b98e5dd3c5fbba4c257413f86f",
++    "crates/horizon-mod-api-gen/src/wire/calls.rs": "b1f4f944540b2d5c15ede8f9ba540dda7ba5af3f2f706efe778f131d7e7fb7a5",
+     "crates/horizon-mod-api-gen/src/wire/host.rs": "ac7c43cd1d43218bf610396c069a7850c2833fca1cf230bb98991192356151fb",
+     "abi/nclr-call-adapters.json": "30c293fb450132417cd35946ce98937b3b9ee9a18603da3611458741df71096e",
+     "crates/horizon-mod-wasm/src/calls.rs": "9cd315c892569e0cd09680169c0b218a558dd53ea77a7fa0795e4b3f641d090a",
+@@ -1480,7 +1480,7 @@
+     "crates/horizon-mod-vocab/src/host/menus.rs": "9d1c59c90cd9d3bb42e633d77367b6419c7408fcc207392d78169df5cdba0fa0",
+     "crates/horizon-mod-vocab/src/host/merchants.rs": "d63769bf0ba36f8e3f8b575b4bc99d219f019eaacb4f6fd88cd9f7116315aa82",
+     "crates/horizon-mod-vocab/src/host/minecarts.rs": "aa83e8c727d3dfb96120ea5919f334f2a64c4327dbb883e4246d31ca8728e24b",
+-    "crates/horizon-mod-vocab/src/host/mobs.rs": "84fadc7da673a9d54d37f2f96263f870c87eeaaf20bc42b6c4200a9ff46a6df6",
++    "crates/horizon-mod-vocab/src/host/mobs.rs": "4e0d132904a80462061f0ae8f73f4711770d4b9bd4bcd7fad751e0345e81bfe4",
+     "crates/horizon-mod-vocab/src/host/mod_enchantments.rs": "dd243a8226bd082acf645b27923040c3ae90925c2f84829214c1bcbff07b9215",
+     "crates/horizon-mod-vocab/src/host/mod_slots.rs": "5238726913c4c42ba934c3f9145e258e435c21a3deed5d20837d533be884b34d",
+     "crates/horizon-mod-vocab/src/host/mod_state.rs": "ca127c02aaef103b07ce242971a92cb9d7472b5d86c5582e06fd5d311982d8eb",
+@@ -1752,7 +1752,7 @@
+     "crates/horizon-mod-vocab/src/exports/mob_projectile.rs": "9687dbe1880471ee09b0a6158893b7e4b0a22a46684b4f38009d74b3fe5d40cf",
+     "crates/horizon-mod-vocab/src/hooks/mob_projectile_launch.rs": "db1c787cd36d8de52728c28e4b4f31cff5dc033e4aadcdfe4081fa0a9694ea15"
+   },
+-  "generated_host_sha256": "57ff093dbb26c97c74452ffde9bb1957ded44753e1341550e1a3646246603a87",
++  "generated_host_sha256": "ede126836b6dd84a970d66bcfac1079900da26937f5d0455fdd1201d3702c579",
+   "imports": [
+     {
+       "id": 0,
+@@ -12168,6 +12168,36 @@
+       "id": 2082,
+       "owner": "BackendMut",
+       "method": "mob_set_navigation_mode"
++    },
++    {
++      "id": 2083,
++      "owner": "Backend",
++      "method": "mob_hit_part"
++    },
++    {
++      "id": 2084,
++      "owner": "Backend",
++      "method": "mob_flight_input"
++    },
++    {
++      "id": 2085,
++      "owner": "BackendMut",
++      "method": "mob_set_hit_part"
++    },
++    {
++      "id": 2086,
++      "owner": "BackendMut",
++      "method": "mob_set_seat_offset"
++    },
++    {
++      "id": 2087,
++      "owner": "BackendMut",
++      "method": "mob_set_flight_rider"
++    },
++    {
++      "id": 2088,
++      "owner": "BackendMut",
++      "method": "mob_set_flight_intent"
+     }
+   ],
+   "exports": [
+diff --git a/crates/horizon-client/src/arrows.rs b/crates/horizon-client/src/arrows.rs
+index e692aa5fe1b25b5be64310e23d56a5fb5bd4496f..dad6207302beb1a78fede2e5bf800f9eb5bc1912 100644
+--- a/crates/horizon-client/src/arrows.rs
++++ b/crates/horizon-client/src/arrows.rs
+@@ -705,7 +705,11 @@ pub fn tick(p: &mut Projectile, scene: &ArrowScene, targets: &[(Who, Aabb)]) ->
+         horizon_core::jmath::floor_i32(p.position.z) >> 4,
+     );
+     horizon_threads::work::set_entity(horizon_threads::work::entity_id(p.entity_type()));
+-    tick_with(p, scene, targets, true, false)
++    tick_parts(p, scene, targets, &[])
++}
++
++pub fn tick_parts(p: &mut Projectile, scene: &ArrowScene, targets: &[(Who, Aabb)], multipart: &[Who]) -> (bool, Hit) {
++    tick_with(p, scene, targets, true, false, multipart)
+ }
+ /// One arrow tick whose hit is canceled (`ProjectileImpactEvent`): the arrow
+ /// flies through its full movement: not stuck, nothing hurt, no hit.
+@@ -714,12 +718,12 @@ pub fn tick_through(
+     scene: &ArrowScene,
+     targets: &[(Who, Aabb)],
+ ) -> (bool, Hit) {
+-    tick_with(p, scene, targets, false, false)
++    tick_with(p, scene, targets, false, false, &[])
+ }
+ /// Simulate a remote arrow without server-only despawn or block reactions.
+ /// Entity hits remain authoritative on the server.
+ pub fn tick_client(p: &mut Projectile, scene: &ArrowScene) -> (bool, Hit) {
+-    let out = tick_with(p, scene, &[], true, true);
++    let out = tick_with(p, scene, &[], true, true, &[]);
+     // `Entity.playSound` passes no player to `Level.playSound`, and
+     // `ClientLevel.playSeededSound` plays only for its own player: the server's
+     // sound packets carry the hit and splash. The sounds' draws still happened.
+@@ -734,6 +738,7 @@ fn tick_with(
+     targets: &[(Who, Aabb)],
+     impact: bool,
+     client: bool,
++    multipart: &[Who],
+ ) -> (bool, Hit) {
+     let Some(mut st) = p.arrow.take() else {
+         return (false, Hit::None);
+@@ -743,6 +748,7 @@ fn tick_with(
+     p.set_old_pos_and_rot();
+     p.age += 1;
+     let hit = Ticker {
++        multipart,
+         p,
+         st: &mut st,
+         scene,
+@@ -798,6 +804,7 @@ pub fn finish_entity_hit(p: &mut Projectile, scene: &ArrowScene, outcome: Entity
+     };
+     let trident = matches!(p.kind, ProjectileKind::Trident { .. });
+     let mut ticker = Ticker {
++        multipart: &[],
+         p,
+         st: &mut st,
+         scene,
+@@ -829,6 +836,7 @@ pub fn finish_entity_hit(p: &mut Projectile, scene: &ArrowScene, outcome: Entity
+     keep
+ }
+ struct Ticker<'p, 's, 'a, 'r> {
++    multipart: &'s [Who],
+     p: &'p mut Projectile,
+     st: &'s mut ArrowState,
+     scene: &'s ArrowScene<'a, 'r>,
+@@ -1096,11 +1104,14 @@ impl Ticker<'_, '_, '_, '_> {
+             if self.st.pierced.contains(who) {
+                 continue;
+             }
+-            if let Some(at) = self.entity_hit(b, from, end, margin) {
++            let exact = self.multipart.contains(who);
++            if let Some(at) = self.entity_hit(b, from, end, if exact { 0.0 } else { margin }) {
+                 // Sorted by the distance to the entity's position (the
+                 // stable sort keeps the first of equals).
+                 let c = b.center();
+-                let d = from.distance_squared(Vec3::new(c.x, b.min_position().y, c.z));
++                let d = if exact { from.distance_squared(at) } else {
++                    from.distance_squared(Vec3::new(c.x, b.min_position().y, c.z))
++                };
+                 if best.is_none_or(|bb| d < bb.2) {
+                     best = Some((*who, at, d));
+                 }
+diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
+index 13af3aee4d8f716fcbab1a04d297b00e63d3703d..69c73cdb3880a8a16d20f6b31018dc995a581df0 100644
+--- a/crates/horizon-client/src/game.rs
++++ b/crates/horizon-client/src/game.rs
+@@ -6499,8 +6499,10 @@ impl Game<'_> {
+             if m.removed || Some(m.id) == self.riding || Some(m.id) == self.remote_camera_id() {
+                 continue;
+             }
+-            let box_ = m.bounds().inflate(Vec3::new(grow, grow, grow));
+-            if let Some(t) = ray_box(eye, dir, reach, box_)
++            let hit = m.hit_boxes().filter_map(|(_, b)| {
++                ray_box(eye, dir, reach, b.inflate(Vec3::new(grow, grow, grow)))
++            }).min_by(f64::total_cmp);
++            if let Some(t) = hit
+                 && best.is_none_or(|b| t < b.1)
+             {
+                 let point = Vec3::new(
+diff --git a/crates/horizon-client/src/game/entities/fireworks.rs b/crates/horizon-client/src/game/entities/fireworks.rs
+index ea7ae8e0b94a0e698e29a9cd7ec278c5b6eae0d3..9780dbaf3530382cb14a1bd480905812a03d5148 100644
+--- a/crates/horizon-client/src/game/entities/fireworks.rs
++++ b/crates/horizon-client/src/game/entities/fireworks.rs
+@@ -725,6 +725,7 @@ impl Game<'_> {
+         let mut to = from.add_vector(motion);
+         let w = self.mob_world_base(&[]);
+         let block = (super::creatures::ProjWorld {
++            multipart: &[],
+             w: &w,
+             targets: &[],
+             border: Some(self.border.bounds()),
+diff --git a/crates/horizon-client/src/game/entities/melee.rs b/crates/horizon-client/src/game/entities/melee.rs
+index 7d9158702f93b5a75b8cbae2538eae881684fd86..c66fef9ccbe11589401396c33d09e50ecb862039 100644
+--- a/crates/horizon-client/src/game/entities/melee.rs
++++ b/crates/horizon-client/src/game/entities/melee.rs
+@@ -260,7 +260,31 @@ impl Game<'_> {}
+ impl Game<'_> {
+     /// `Player.attack` on a mob: the damage, knockback, sweep, particles and
+     /// sounds.
++    pub(super) fn aimed_part(&self, index: usize) -> Option<(u32, horizon_core::geometry::Aabb)> {
++        let (target, distance, _) = self.mob_hit_within(self.entity_reach)?;
++        if index != target || !self.before_block(distance) || !self.held_range_allows(distance) {
++            return None;
++        }
++        let (eye, dir) = self.aim()?;
++        self.mobs[index].hit_boxes().filter_map(|(part, b)| {
++            Some((super::ray_box(eye, dir, self.entity_reach, b)?, part?, b))
++        }).min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, id, b)| (id, b))
++    }
++
+     pub(super) fn attack_mob(&mut self, index: usize) {
++        if !self.mobs[index].multipart() {
++            return self.attack_parent(index);
++        }
++        let Some((part, _)) = self.aimed_part(index) else { return };
++        let id = self.mobs[index].id;
++        let previous = self.mobs[index].custom_controls.as_mut().unwrap().hit.replace(part);
++        self.attack_parent(index);
++        if let Some(c) = self.mobs.iter_mut().find(|m| m.id == id).and_then(|m| m.custom_controls.as_mut()) {
++            c.hit = previous;
++        }
++    }
++
++    fn attack_parent(&mut self, index: usize) {
+         let attack = self.attack_of(self.player.as_ref().map_or(0, |p| p.entity_id));
+         let target_kind = self.mobs[index].kind.id.clone();
+         let target_kind = format!("minecraft:{}", target_kind.trim_start_matches("minecraft:"));
+diff --git a/crates/horizon-client/src/game/entities/passengers.rs b/crates/horizon-client/src/game/entities/passengers.rs
+index 0448a13dc341f973774d0584cd843b1707b11fa2..995071d430419de3b275f9b8613ea868be292f83 100644
+--- a/crates/horizon-client/src/game/entities/passengers.rs
++++ b/crates/horizon-client/src/game/entities/passengers.rs
+@@ -292,7 +292,9 @@ impl Game<'_> {
+         seat: usize,
+         count: usize,
+     ) -> [f64; 3] {
+-        if horizon_client::mobs::camel::is_camel(vehicle.species()) {
++        if vehicle.custom_live() && (!vehicle.kind.passenger_attachments.is_empty() || vehicle.custom_controls.is_some()) {
++            riders::passenger_attachment_at(vehicle, seat)
++        } else if horizon_client::mobs::camel::is_camel(vehicle.species()) {
+             horizon_client::mobs::camel::passenger_attachment_at(
+                 vehicle,
+                 seat,
+diff --git a/crates/horizon-client/src/game/entities/pick_entity.rs b/crates/horizon-client/src/game/entities/pick_entity.rs
+index 1fa041701aff5df8887823abdfda2f74e9c2af61..fd6b29de42fb8fb295f62476c9d5969e16c9a910 100644
+--- a/crates/horizon-client/src/game/entities/pick_entity.rs
++++ b/crates/horizon-client/src/game/entities/pick_entity.rs
+@@ -66,7 +66,7 @@ pub(super) fn pick_mob_within(
+         {
+             continue;
+         }
+-        if m.extra.model_scale <= 1.0
++        if !m.multipart() && m.extra.model_scale <= 1.0
+             && m.extra.size == 0
+             && m.size_answer.is_none()
+             && ((m.position.x - eye[0]).abs() > cheap_limit
+@@ -75,7 +75,7 @@ pub(super) fn pick_mob_within(
+         {
+             continue;
+         }
+-        if let Some(t) = ray_box(eye, dir, reach, m.bounds())
++        if let Some(t) = m.hit_boxes().filter_map(|(_, b)| ray_box(eye, dir, reach, b)).min_by(f64::total_cmp)
+             && (t > 0.0 || mob_can_be_picked_from_inside(m))
+             && best.is_none_or(|b| t < b.1)
+         {
+diff --git a/crates/horizon-client/src/game/interface/wind.rs b/crates/horizon-client/src/game/interface/wind.rs
+index 9bb63925df7f3649b2e1aa75edbbf4a3e336e1cb..3cbf5a205587b049d8d3fd0afa713c325396f98c 100644
+--- a/crates/horizon-client/src/game/interface/wind.rs
++++ b/crates/horizon-client/src/game/interface/wind.rs
+@@ -430,6 +430,7 @@ impl Game<'_> {
+         let (mut keep, mut hit) = {
+             let w = self.mob_world_base(&[]);
+             again.tick(&super::creatures::ProjWorld {
++            multipart: &[],
+                 w: &w,
+                 targets: &targets,
+                 border,
+diff --git a/crates/horizon-client/src/game/mobs/creatures/mod.rs b/crates/horizon-client/src/game/mobs/creatures/mod.rs
+index b4b86366486969bcf4301920f78dbc93f4ef3ffb..a7ee9884e757b2d60985a2e4f0d57ae6e635b638 100644
+--- a/crates/horizon-client/src/game/mobs/creatures/mod.rs
++++ b/crates/horizon-client/src/game/mobs/creatures/mod.rs
+@@ -1474,6 +1474,18 @@ impl Game<'_> {
+         self.tick_leads();
+         // Vanilla's spawning and raids run before ChunkMap.tick.
+         self.tick_spawners();
++        for i in 0..self.mobs.len() {
++            let m = &self.mobs[i];
++            if m.custom_controls.is_none() { continue; }
++            if !m.custom_live() {
++                self.mobs[i].custom_controls = None;
++            } else if let Some(id) = m.pilot()
++                && (!self.entity(id).is_some_and(|r| self.flight_candidate(i, r)))
++            {
++                self.mobs[i].release_flight();
++                self.mobs[i].rider = None;
++            }
++        }
+         let ticked =
+             horizon_client::spans::time("tick_creature_entities", || self.tick_creature_entities());
+         self.dismount_underwater_mob_riders();
+@@ -5513,12 +5525,13 @@ impl Game<'_> {
+                         near.extend_from_slice(&winds);
+                     }
+                     let (keep, hit) = if p.arrow.is_some() {
+-                        horizon_client::arrows::tick(p, &scene, &near)
++                        horizon_client::arrows::tick_parts(p, &scene, &near, &cache.multipart)
+                     } else {
+                         if cache.free_stands {
+                             self.drop_no_physics_stands(&p.kind, &mut near);
+                         }
+                         p.tick(&ProjWorld {
++                            multipart: &cache.multipart,
+                             w: &w,
+                             targets: &near,
+                             border,
+@@ -6447,7 +6460,19 @@ impl Game<'_> {
+     /// A projectile's hit, landed in the attack of its owner.
+     pub(super) fn projectile_hit(&mut self, p: &Projectile, hit: Hit) -> Result<()> {
+         let attack = self.projectile_attack(p);
++        let mut restore = None;
++        if let Hit::Entity { who: Who::Mob(id), at } = hit
++            && let Some(m) = self.mobs.iter_mut().find(|m| m.id == id && m.multipart())
++        {
++            let Some(part) = m.part_at(at) else { return Ok(()) };
++            restore = Some((id, m.custom_controls.as_mut().unwrap().hit.replace(part)));
++        }
+         let result = self.with_attack(attack, |g| g.projectile_hit_landed(p, hit));
++        if let Some((id, previous)) = restore
++            && let Some(c) = self.mobs.iter_mut().find(|m| m.id == id).and_then(|m| m.custom_controls.as_mut())
++        {
++            c.hit = previous;
++        }
+         // The resisted and absorbed damage go to the shooter: a guest's arrow credits
+         // that guest, not the player whose turn it is.
+         if p.owner == Some(Who::Player) {
+diff --git a/crates/horizon-client/src/game/mobs/creatures/pearl_tests.rs b/crates/horizon-client/src/game/mobs/creatures/pearl_tests.rs
+index 320e071bbc49e822d826048c424a8bfe108d2d59..8b9c279c82ec6be96b67348321b763badbe6eb35 100644
+--- a/crates/horizon-client/src/game/mobs/creatures/pearl_tests.rs
++++ b/crates/horizon-client/src/game/mobs/creatures/pearl_tests.rs
+@@ -126,6 +126,7 @@ fn a_pearl_feels_the_water_its_box_touches() {
+         section_writer: None,
+     };
+     let pw = ProjWorld {
++            multipart: &[],
+         w: &w,
+         targets: &[],
+         border: None,
+diff --git a/crates/horizon-client/src/game/mobs/creatures/projectile_targets.rs b/crates/horizon-client/src/game/mobs/creatures/projectile_targets.rs
+index 8f40e2f09418bb279009afa2128f0e047cccf168..b49532123354b9e4f162698aec6cb7d5b49ba737 100644
+--- a/crates/horizon-client/src/game/mobs/creatures/projectile_targets.rs
++++ b/crates/horizon-client/src/game/mobs/creatures/projectile_targets.rs
+@@ -145,7 +145,7 @@ impl Game<'_> {
+             .mobs
+             .iter()
+             .filter(|m| m.alive())
+-            .map(|m| (Who::Mob(m.id), m.bounds()))
++            .flat_map(|m| m.hit_boxes().map(move |(_, b)| (Who::Mob(m.id), b)))
+             .collect();
+         if let Some(p) = self.player_view()
+             && p.alive
+@@ -212,6 +212,7 @@ pub(in crate::game) struct ProjectileTargetStamp {
+ 
+ /// Cached projectile hit targets and per-pass entity metadata for `tick_projectiles_now`.
+ pub(super) struct ProjectileTargetCache {
++    pub(super) multipart: Vec<Who>,
+     pub(super) targets: Vec<(Who, Aabb)>,
+     pub(super) cells: horizon_client::projectile_reach::TargetCells,
+     pub(super) free_stands: bool,
+@@ -259,6 +260,7 @@ impl Game<'_> {
+                 .collect()
+         });
+         ProjectileTargetCache {
++            multipart: self.mobs.iter().filter(|m| m.multipart()).map(|m| Who::Mob(m.id)).collect(),
+             targets,
+             cells,
+             free_stands,
+diff --git a/crates/horizon-client/src/game/mobs/creatures/projectile_world.rs b/crates/horizon-client/src/game/mobs/creatures/projectile_world.rs
+index 36fa59e5b598b98043495979f20b83433db90901..bb64e666314869442a39e11f534529b0a8f07cf0 100644
+--- a/crates/horizon-client/src/game/mobs/creatures/projectile_world.rs
++++ b/crates/horizon-client/src/game/mobs/creatures/projectile_world.rs
+@@ -4,6 +4,7 @@ use super::*;
+ 
+ pub(crate) struct ProjWorld<'a, 'w> {
+     pub(crate) w: &'a MobWorld<'w>,
++    pub(crate) multipart: &'a [Who],
+     pub(crate) targets: &'a [(Who, Aabb)],
+     /// The world border's [minX, minZ, maxX, maxZ], which stops the ray as a
+     /// block would (`clipIncludingBorder`); None: no border.
+@@ -69,6 +70,7 @@ impl ProjectileWorld for ProjWorld<'_, '_> {
+     fn pushed_by_currents(&self, bounds: Aabb, velocity: Vec3) -> Vec3 {
+         self.w.pushed_by_currents(bounds, velocity)
+     }
++    fn exact_target(&self, who: Who) -> bool { self.multipart.contains(&who) }
+     fn targets(&self) -> &[(Who, Aabb)] {
+         self.targets
+     }
+diff --git a/crates/horizon-client/src/game/mobs/mounts.rs b/crates/horizon-client/src/game/mobs/mounts.rs
+index 6a5c640234552b7f9621d8749d47d11ed751b149..c972c4fdb52964baa5e83711cd8c21613eb3a166 100644
+--- a/crates/horizon-client/src/game/mobs/mounts.rs
++++ b/crates/horizon-client/src/game/mobs/mounts.rs
+@@ -700,6 +700,11 @@ impl Game<'_> {
+         } else {
+             i
+         };
++        if let Some(id) = self.mobs[i].pilot()
++            && self.lan_acting_entity.or_else(|| self.player.as_ref().map(|p| p.entity_id as u32)) != Some(id)
++        {
++            return true;
++        }
+         let strafe = f32::from(u8::from(keys.left)) - f32::from(u8::from(keys.right));
+         let forward = f32::from(u8::from(keys.forward)) - f32::from(u8::from(keys.backward));
+         // LocalPlayer.aiStep: the riding jump charges while space is held.
+@@ -766,7 +771,13 @@ impl Game<'_> {
+         // attachment (`EntityAttachments`, `getClamped(PASSENGER, 0, yRot)`),
+         // turned with the vehicle, less the player's own vehicle attachment
+         // (`Avatar.DEFAULT_VEHICLE_ATTACHMENT`).
+-        let mut at = if horizon_client::mobs::camel::is_camel(m.species()) {
++        let custom = m.custom_live() && (!m.kind.passenger_attachments.is_empty() || m.custom_controls.is_some());
++        let mut at = if custom {
++            let seat = self.remote.as_ref().map_or_else(|| {
++                self.seated_passengers(m.id).iter().position(|&(_, id, _)| Some(id) == self.lan_acting_entity).unwrap_or(0)
++            }, |r| r.passenger_index);
++            seat_of(m, horizon_client::mobs::riders::passenger_attachment_at(m, seat))
++        } else if horizon_client::mobs::camel::is_camel(m.species()) {
+             // Camel.getPassengerAttachmentPoint: the driver half a block
+             // forward, at the body anchor (lower while sitting), turned with
+             // the camel. Its point already carries the camel's own scale.
+@@ -781,7 +792,7 @@ impl Game<'_> {
+         } else {
+             seat_of(m, horizon_client::mobs::riders::type_attachment(m))
+         };
+-        if m.species() == Species::HappyGhast {
++        if !custom && m.species() == Species::HappyGhast {
+             // The attachment of the player's seat on the harnessed back.
+             let seat = self.remote.as_ref().map_or(0, |r| r.passenger_index);
+             at = seat_of(
+@@ -791,7 +802,7 @@ impl Game<'_> {
+         }
+         // AbstractHorse.getPassengerAttachmentPoint: the rider slides back and
+         // up while the horse rears.
+-        let rear = turned(equine::rear_offset(m), m.yaw);
++        let rear = if custom { Vec3::ZERO } else { turned(equine::rear_offset(m), m.yaw) };
+         at = Vec3::new(at.x + rear.x, at.y + rear.y, at.z + rear.z);
+         // The tick a rider takes its seat is a teleport (`Entity.moveTo`), which
+         // sets the old position too: the camera must not sweep from where the
+@@ -821,7 +832,10 @@ impl Game<'_> {
+         let Some(m) = self.mobs.iter_mut().find(|m| m.id == id) else {
+             return;
+         };
+-        m.rider = None;
++        if m.pilot().is_none_or(|id| self.lan_acting_entity.or_else(|| self.player.as_ref().map(|p| p.entity_id as u32)) == Some(id)) {
++            m.release_flight();
++            m.rider = None;
++        }
+         if m.species() == Species::HappyGhast {
+             let id = m.id;
+             self.dismount_happy_ghast(id);
+diff --git a/crates/horizon-client/src/game/modding/native_entity_riding.rs b/crates/horizon-client/src/game/modding/native_entity_riding.rs
+index b643aedc1969f03c0652ce110f10b7fc34d2778f..46ac331f5f67a64f95c149420c85ca6d04e934c5 100644
+--- a/crates/horizon-client/src/game/modding/native_entity_riding.rs
++++ b/crates/horizon-client/src/game/modding/native_entity_riding.rs
+@@ -326,6 +326,9 @@ impl Game<'_> {
+     /// The overrides of `getControllingPassenger` on `mob`: whether the player `rider`, its
+     /// first passenger, steers it.
+     pub(super) fn native_player_controls(&self, mob: &Mob, rider: Target) -> bool {
++        if let Some(id) = mob.pilot() {
++            return self.entity(id).and_then(|r| self.native_entity_target(r)) == Some(rider);
++        }
+         let species = mob.species();
+         match species {
+             Species::Pig | Species::Strider => {
+@@ -1565,6 +1568,36 @@ mod tests {
+ 
+     #[test]
+     #[ignore = "daily"]
++    fn custom_wolf_only_accepts_the_mounted_player() {
++        super::super::native_entity_refs::tests::with_game(|game| {
++            let player = super::super::native_player_death::tests::add_guest(game).entity();
++            let wolf = add_mob(game, 96, "minecraft:wolf", Vec3::ZERO);
++            let mob = game.mob(wolf).unwrap();
++            assert!(!mob.set_flight_rider(game, Some(player)));
++            let i = game.mobs.iter().position(|m| m.id == 96).unwrap();
++            std::sync::Arc::make_mut(&mut game.mobs[i].kind).id = "demo:dragon".into();
++            assert!(!mob.set_flight_rider(game, Some(player)));
++            game.lan.as_mut().unwrap().hub.update_guest(1, |g| g.vehicle = Some(96)).unwrap();
++            assert!(!mob.set_flight_rider(game, Some(wolf)));
++            assert!(mob.set_flight_rider(game, Some(player)));
++            assert_eq!(wolf.controlling_passenger(game), Some(LivingRef::new(player)));
++            game.mobs[i].rider = Some(horizon_client::mobs::equine::Rider {
++                forward: 1.0, jumping: true, ..Default::default()
++            });
++            assert_eq!(mob.flight_input(game, player), Some([0.0, 1.0, 1.0, 0.0, 0.0]));
++            assert!(!mob.set_flight_intent(game, player, [f32::NAN; 3]));
++            assert!(!mob.set_flight_intent(game, player, [1.01; 3]));
++            assert!(mob.set_flight_intent(game, player, [0.0, 1.0, 1.0]));
++            game.lan.as_mut().unwrap().hub.update_guest(1, |g| g.vehicle = None).unwrap();
++            assert_eq!(mob.flight_input(game, player), None);
++            assert!(!mob.set_flight_intent(game, player, [0.0; 3]));
++            assert!(mob.set_flight_rider(game, None));
++            assert_eq!(game.mobs[i].pilot(), None);
++            assert!(game.mobs[i].custom_controls.as_ref().unwrap().intent.is_none());
++        });
++    }
++
++    #[test]
+     fn the_first_passenger_controls_only_what_it_can_steer() {
+         use super::super::boats::Boat;
+         use horizon_client::items::ItemStack;
+diff --git a/crates/horizon-client/src/game/modding/native_mob_navigation.rs b/crates/horizon-client/src/game/modding/native_mob_navigation.rs
+index dac20486744e20daede0fbaca7a0d19ae181cbe1..32e7e3a0d9c11b2415c79978318c878749fcb06c 100644
+--- a/crates/horizon-client/src/game/modding/native_mob_navigation.rs
++++ b/crates/horizon-client/src/game/modding/native_mob_navigation.rs
+@@ -53,6 +53,70 @@ pub(super) fn supplied_path_refusal(followed: bool) -> Result<(), MoveToPathErro
+     }
+ }
+ 
++impl Game<'_> {
++    fn controlled_index(&self, mob: MobRef) -> Option<usize> {
++        let Target::Mob(id) = self.native_entity_target(mob.entity())? else { return None };
++        self.mobs.iter().position(|m| m.id == id && m.custom_live())
++    }
++
++    pub(super) fn mob_set_hit_part(&mut self, mob: MobRef, part: u32, center: Option<[f32; 3]>, size: [f32; 3]) -> bool {
++        let Some(i) = self.controlled_index(mob) else { return false };
++        self.mobs[i].set_part(part, center, size)
++    }
++
++    pub(super) fn mob_hit_part(&self, mob: MobRef) -> Option<u32> {
++        let Target::Mob(id) = self.native_entity_target(mob.entity())? else { return None };
++        self.mobs.iter().find(|m| m.id == id)?.custom_controls.as_ref()?.hit
++    }
++
++    pub(super) fn mob_set_seat_offset(&mut self, mob: MobRef, seat: u32, offset: Option<[f32; 3]>) -> bool {
++        let Some(i) = self.controlled_index(mob) else { return false };
++        self.mobs[i].set_seat(seat, offset)
++    }
++
++    pub(in crate::game) fn flight_candidate(&self, i: usize, rider: mod_api::EntityRef) -> bool {
++        let m = &self.mobs[i];
++        !m.no_ai && !m.ai.navigation_redirected() && m.extra.mount.is_none()
++            && matches!(self.native_entity_target(rider), Some(Target::Player | Target::Guest(_)))
++            && self.seated_passengers(m.id).first().is_some_and(|&(_, id, player)| player && rider.id() == id)
++    }
++
++    pub(super) fn mob_set_flight_rider(&mut self, mob: MobRef, rider: Option<mod_api::EntityRef>) -> bool {
++        let Some(i) = self.controlled_index(mob) else { return false };
++        let Some(rider) = rider else {
++            self.mobs[i].release_flight();
++            return true;
++        };
++        if !self.flight_candidate(i, rider) { return false; }
++        let m = &mut self.mobs[i];
++        if m.pilot() != Some(rider.id()) {
++            m.release_flight();
++            m.custom_controls.get_or_insert_default().pilot = Some(rider.id());
++            m.velocity = horizon_core::geometry::Vec3::ZERO;
++        }
++        true
++    }
++
++    pub(super) fn mob_flight_input(&self, mob: MobRef, rider: mod_api::EntityRef) -> Option<[f32; 5]> {
++        let i = self.controlled_index(mob)?;
++        let m = &self.mobs[i];
++        if m.pilot() != Some(rider.id()) || !self.flight_candidate(i, rider) { return None; }
++        let r = m.rider?;
++        let vertical = if r.jumping { 1.0 } else if r.sprint { -1.0 } else { 0.0 };
++        let input = [r.strafe, r.forward, vertical, r.yaw, r.pitch.clamp(-90.0, 90.0)];
++        input.iter().all(|v| v.is_finite()).then_some(input)
++    }
++
++    pub(super) fn mob_set_flight_intent(&mut self, mob: MobRef, rider: mod_api::EntityRef, input: [f32; 3]) -> bool {
++        if !input.iter().all(|v| v.abs() <= 1.0) || self.mob_flight_input(mob, rider).is_none() {
++            return false;
++        }
++        let Some(i) = self.controlled_index(mob) else { return false };
++        self.mobs[i].custom_controls.get_or_insert_default().intent = Some(input);
++        true
++    }
++}
++
+ impl Game<'_> {
+     /// `PathNavigation.moveTo(x, y, z, speed)`: true if a path was started.
+     /// Refuses a stale or unavailable mob, a client, non-finite arguments,
+@@ -378,7 +442,7 @@ mod tests {
+     use super::supplied_path_accepts;
+     use horizon_client::{chunk::Chunk, mobs::Mob};
+     use horizon_core::geometry::Vec3;
+-    use mod_api::{EntityRef, MobRef, MoveToPathError, PathNode, WorldEpoch};
++    use mod_api::{EntityRef, MobNavigationMode, MobRef, MoveToPathError, PathNode, WorldEpoch};
+     use std::sync::Arc;
+ 
+     /// `moveTo(Path, speed)`'s boundary never gets stricter than vanilla's:
+diff --git a/crates/horizon-client/src/game/modding/native_projectiles.rs b/crates/horizon-client/src/game/modding/native_projectiles.rs
+index 9aaaf485c535952625547a3ebc23c188744aa26c..b9cc6dc488d2d3725cac5dae2b8c42e17c29f314 100644
+--- a/crates/horizon-client/src/game/modding/native_projectiles.rs
++++ b/crates/horizon-client/src/game/modding/native_projectiles.rs
+@@ -465,6 +465,7 @@ impl Game<'_> {
+         } else {
+             let w = self.mob_world_base(&[]);
+             p.tick_through(&ProjWorld {
++            multipart: &[],
+                 w: &w,
+                 targets: &targets,
+                 border: Some(self.border.bounds()),
+diff --git a/crates/horizon-client/src/game/network/lan/mod.rs b/crates/horizon-client/src/game/network/lan/mod.rs
+index 31dab9b05d5394ce8e76ef3aaaa6b54bf962470b..bd690b5a2547dd7a010396480a69431f7698db5e 100644
+--- a/crates/horizon-client/src/game/network/lan/mod.rs
++++ b/crates/horizon-client/src/game/network/lan/mod.rs
+@@ -570,6 +570,12 @@ pub(super) fn mob_meta_sync(
+     meta: &mut Vec<(u8, i32, Value)>,
+     defaults: &mut Vec<(u8, i32, Value)>,
+ ) {
++    if let Some(data) = m.control_metadata() {
++        meta.push((0xfb, serializer::STRING, Value::String(data)));
++    }
++    if m.custom_controls.is_some() {
++        defaults.push((0xfb, serializer::STRING, Value::String(String::new())));
++    }
+     // The entries are the class's: a content mod's living type has its
+     // template's.
+     let kind = m.kind.class_id();
+diff --git a/crates/horizon-client/src/game/network/lan_actions/interaction.rs b/crates/horizon-client/src/game/network/lan_actions/interaction.rs
+index 954269dad55eb6e3f9177fbd9d1ee87296880dd5..2ce2545a22f7fb0aeb5851546592574eb198702a 100644
+--- a/crates/horizon-client/src/game/network/lan_actions/interaction.rs
++++ b/crates/horizon-client/src/game/network/lan_actions/interaction.rs
+@@ -1223,7 +1223,15 @@ impl Game<'_> {
+             return Ok(false);
+         }
+ 
+-        if let Some(target) = self.guest_target_box(gi, id) {
++        let target = if let Some(i) = self.mobs.iter().position(|m| m.id as i32 == id && m.multipart()) {
++            let Ok(Some((_, b))) = self.as_guest_at(gi, conn, |g| g.aimed_part(i)) else {
++                return Err(ActionRefused::OutOfReach);
++            };
++            Some(b)
++        } else {
++            self.guest_target_box(gi, id)
++        };
++        if let Some(target) = target {
+             if !self.inside_border(&target) {
+                 return Err(ActionRefused::Protected);
+             }
+diff --git a/crates/horizon-client/src/game/network/lan_vehicles.rs b/crates/horizon-client/src/game/network/lan_vehicles.rs
+index 5a7e6ac6009f967924e4a1626bed4ade7138b81b..9946eb39b3e6427d6191da8b4237b24b8e22e8f6 100644
+--- a/crates/horizon-client/src/game/network/lan_vehicles.rs
++++ b/crates/horizon-client/src/game/network/lan_vehicles.rs
+@@ -503,6 +503,9 @@ impl Game<'_> {
+         }
+         // Only the vehicle's controlling passenger moves it: the move of a
+         // player in a boat's second seat is ignored (#11541).
++        if g.vehicle.is_some_and(|id| self.mobs.iter().any(|m| m.id == id && m.pilot().is_some())) {
++            return;
++        }
+         if !controls_vehicle {
+             return;
+         }
+diff --git a/crates/horizon-client/src/game/network/remote_mob_data.rs b/crates/horizon-client/src/game/network/remote_mob_data.rs
+index 8967cc0c4fd9a2de7562cb18e5bfffd20a6f5011..6471afba1478582d2dd842934aa873f3ce7a0554 100644
+--- a/crates/horizon-client/src/game/network/remote_mob_data.rs
++++ b/crates/horizon-client/src/game/network/remote_mob_data.rs
+@@ -550,6 +550,13 @@ impl Game<'_> {
+         });
+         let professions = r.professions.clone();
+         if let Some(m) = self.mob_index.get_mut(&mut self.mobs, id as u32) {
++            for (field, kind, value) in values {
++                if *field == 0xfb && *kind == horizon_protocol::entity_data::serializer::STRING
++                    && let Value::String(data) = value
++                {
++                    m.receive_controls(data);
++                }
++            }
+             let stare_sound =
+                 super::villager_client::receive(m, values, &r.builtin, r.entity_id, &professions);
+             apply_registry_data(m, values, &r.registries, self.world.game_time);
+diff --git a/crates/horizon-client/src/game/network/remote_projectiles.rs b/crates/horizon-client/src/game/network/remote_projectiles.rs
+index 6b37928a008dc5e484b772b7de698e861fc6a4f1..185be2e39d5539b84c5c7e0c60d2930e4358c4dd 100644
+--- a/crates/horizon-client/src/game/network/remote_projectiles.rs
++++ b/crates/horizon-client/src/game/network/remote_projectiles.rs
+@@ -889,6 +889,7 @@ impl Game<'_> {
+         {
+             let w = self.mob_world_base(&[]);
+             let world = super::creatures::ProjWorld {
++            multipart: &[],
+                 w: &w,
+                 targets: &[],
+                 border: Some(self.border.bounds()),
+diff --git a/crates/horizon-client/src/lan/entity.rs b/crates/horizon-client/src/lan/entity.rs
+index 119de95117d725e4dcd57fcedee168173f4fd7b6..4d877c96eaff72cc0bcd0e314b426da0434fb39d 100644
+--- a/crates/horizon-client/src/lan/entity.rs
++++ b/crates/horizon-client/src/lan/entity.rs
+@@ -1217,7 +1217,7 @@ const TRACKS: u8 = 2;
+ 
+ /// Synched entity data with no counterpart a vanilla client can decode.
+ fn names_horizon_data(data: &SetEntityData) -> bool {
+-    data.values.iter().any(|(_, _, value)| match value {
++    data.values.iter().any(|(index, _, value)| *index == 0xfb || match value {
+         Value::VillagerType(_) => true,
+         Value::Particles(list) => list.iter().any(Particle::horizon_only),
+         _ => false,
+@@ -1232,6 +1232,7 @@ fn vanilla_metadata(data: &SetEntityData) -> Option<super::Body> {
+         .iter()
+         .filter_map(|(index, kind, value)| {
+             let value = match value {
++                _ if *index == 0xfb => return None,
+                 Value::VillagerType(_) => return None,
+                 Value::Particles(list) => {
+                     Value::Particles(list.iter().filter(|p| !p.horizon_only()).cloned().collect())
+diff --git a/crates/horizon-client/src/mobs.rs b/crates/horizon-client/src/mobs.rs
+index b406c2411718c6a5621320f6e979982a38312b23..d79d6ea16ab64eea581ae8c5f489bf6fec5c53fd 100644
+--- a/crates/horizon-client/src/mobs.rs
++++ b/crates/horizon-client/src/mobs.rs
+@@ -96,6 +96,7 @@ pub mod random_textures;
+ pub mod ravager;
+ pub mod render;
+ pub mod riders;
++pub mod custom_controls;
+ pub mod seen_grid;
+ pub mod sheep_dye;
+ pub mod shulker;
+@@ -1841,6 +1842,7 @@ impl BoxReach {
+ 
+ #[derive(Clone, Debug)]
+ pub struct Mob {
++    pub custom_controls: Option<Box<custom_controls::Controls>>,
+     /// Entity-owned registration metadata; content clones are detached.
+     pub attachment_lifetime: horizon_mod_runtime::attachments::AttachmentLifetime,
+     /// When it joined its list ([`crate::join_seq`]); set by the list, not by the spawn site.
+@@ -4386,6 +4388,7 @@ impl Mob {
+     ) -> Self {
+         let mut mob = Self {
+             emote: None,
++            custom_controls: None,
+             attachment_lifetime: Default::default(),
+             join: Default::default(),
+             id,
+diff --git a/crates/horizon-client/src/mobs/ai.rs b/crates/horizon-client/src/mobs/ai.rs
+index 8012a6442340d05a25a36f1ecef757f85991dace..a7e0748255fcbff32983acb4bce91aa822b0cb7e 100644
+--- a/crates/horizon-client/src/mobs/ai.rs
++++ b/crates/horizon-client/src/mobs/ai.rs
+@@ -2931,7 +2931,14 @@ fn ai_step(m: &mut Mob, w: &MobWorld, level: &mut DamageLevel<'_>, events: &mut
+     // returns there), so it still steps while eating or rearing — but a
+     // mod-paused mount is no exception: its step is held and the inputs
+     // zeroed (`ai_pause`), rider or none.
+-    if m.alive() && (!immobile || (super::equine::controlled(m) && !paused)) {
++    // Keep the suspended navigation and move controller intact.
++    let piloted = m.alive() && m.pilot().is_some();
++    if piloted {
++        m.ai.jumping = false;
++        m.ai.xxa = 0.0;
++        m.ai.yya = 0.0;
++        m.ai.zza = 0.0;
++    } else if m.alive() && (!immobile || (super::equine::controlled(m) && !paused)) {
+         super::dab::step(m, w, level, events);
+     } else {
+         m.ai.jumping = false;
+@@ -2946,7 +2953,18 @@ fn ai_step(m: &mut Mob, w: &MobWorld, level: &mut DamageLevel<'_>, events: &mut
+     );
+     update_fall_flying(m, w, events);
+     reset_effect_fall_distance(m);
+-    if super::equine::moved_by_client(m) {
++    if piloted {
++        let intent = m.custom_controls.as_mut().and_then(|c| c.intent.take());
++        let [side, forward, up] = intent.filter(|_| !paused).unwrap_or_default();
++        if let Some(r) = m.rider.filter(|r| r.yaw.is_finite()) {
++            m.yaw = r.yaw;
++            m.body_yaw = r.yaw;
++        }
++        m.fall_distance = 0.0;
++        m.velocity = m.velocity.scale(0.6);
++        let axes = Vec3::new(side.into(), up.into(), forward.into());
++        m.travel_flying_speeds(w, level, axes, events, 0.06, 0.04, 0.16);
++    } else if super::equine::moved_by_client(m) {
+         // LivingEntity.travelRidden: the rider's client moves it
+         // (handleMoveVehicle), so the server only stops it.
+         m.velocity = Vec3::ZERO;
+diff --git a/crates/horizon-client/src/mobs/custom_controls.rs b/crates/horizon-client/src/mobs/custom_controls.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..769978577985e6e909e7ed5e52ce57210f2a4ff7
+--- /dev/null
++++ b/crates/horizon-client/src/mobs/custom_controls.rs
+@@ -0,0 +1,189 @@
++//! Optional, transient controls. Only geometry crosses the tracking boundary.
++use super::{Mob, riders};
++use horizon_core::geometry::{Aabb, Vec3};
++use serde::{Deserialize, Serialize};
++
++#[derive(Clone, Debug, Serialize, Deserialize)]
++struct Part {
++    center: [f32; 3],
++    size: [f32; 3],
++}
++
++fn bounded(values: [f32; 3], max: f32) -> bool {
++    values.into_iter().all(|x| x.abs() <= max)
++}
++
++impl Part {
++    fn valid(&self) -> bool {
++        bounded(self.center, 32.0) && self.size.iter().all(|&s| (0.01..=16.0).contains(&s))
++    }
++
++    fn bounds(&self, m: &Mob) -> Aabb {
++        let scale = riders::scale(m);
++        let center = riders::seat(self.center.map(|v| f64::from(v) * scale), 0.0, m.position, m.body_yaw);
++        let [x, y, z] = self.size.map(|v| f64::from(v) * scale * 0.5);
++        Aabb::new(center, center).inflate(Vec3::new(x, y, z))
++    }
++}
++
++#[derive(Clone, Debug, Default, Serialize, Deserialize)]
++struct Geometry {
++    parts: [Option<Part>; 8],
++    seats: [Option<[f32; 3]>; 8],
++}
++
++#[derive(Clone, Debug, Default)]
++pub struct Controls {
++    geometry: Geometry,
++    pub hit: Option<u32>,
++    pub pilot: Option<u32>,
++    pub intent: Option<[f32; 3]>,
++}
++
++impl Mob {
++    pub fn custom_live(&self) -> bool {
++        self.alive() && !self.removed && !self.kind.id.starts_with("minecraft:")
++    }
++
++    pub fn set_part(&mut self, slot: u32, center: Option<[f32; 3]>, size: [f32; 3]) -> bool {
++        let part = center.map(|center| Part { center, size });
++        if !self.custom_live() || slot >= 8 || part.as_ref().is_some_and(|p| !p.valid()) {
++            return false;
++        }
++        self.custom_controls.get_or_insert_default().geometry.parts[slot as usize] = part;
++        true
++    }
++
++    pub fn set_seat(&mut self, seat: u32, offset: Option<[f32; 3]>) -> bool {
++        let i = seat as usize;
++        if !self.custom_live() || i >= self.kind.passenger_attachments.len().clamp(1, 8)
++            || offset.is_some_and(|d| !bounded(d, 2.0))
++        {
++            return false;
++        }
++        self.custom_controls.get_or_insert_default().geometry.seats[i] = offset;
++        true
++    }
++
++    pub fn seat_offset(&self, seat: usize) -> [f64; 3] {
++        self.custom_controls.as_ref().and_then(|c| c.geometry.seats.get(seat).copied().flatten())
++            .unwrap_or_default().map(f64::from)
++    }
++
++    pub fn control_metadata(&self) -> Option<String> {
++        let g = &self.custom_controls.as_ref()?.geometry;
++        if !self.custom_live() || !(self.multipart() || g.seats.iter().any(Option::is_some)) {
++            return None;
++        }
++        serde_json::to_string(g).ok()
++    }
++
++    pub fn receive_controls(&mut self, data: &str) {
++        if self.kind.id.starts_with("minecraft:") || data.len() > 4096 {
++            return;
++        }
++        if data.is_empty() {
++            self.custom_controls = None;
++        } else if let Ok(g) = serde_json::from_str::<Geometry>(data)
++            && g.parts.iter().flatten().all(Part::valid)
++            && g.seats.iter().flatten().all(|&d| bounded(d, 2.0))
++        {
++            self.custom_controls.get_or_insert_default().geometry = g;
++        }
++    }
++
++    pub fn multipart(&self) -> bool {
++        self.custom_controls.as_ref().is_some_and(|c| c.geometry.parts.iter().any(Option::is_some))
++    }
++
++    pub fn hit_boxes(&self) -> impl Iterator<Item = (Option<u32>, Aabb)> + '_ {
++        let multi = self.multipart();
++        let base = (!multi).then(|| (None, self.bounds()));
++        base.into_iter().chain(self.custom_controls.iter()
++            .filter(move |_| multi && self.alive() && !self.removed)
++            .flat_map(|c| c.geometry.parts.iter().enumerate())
++            .filter_map(|(i, p)| Some((Some(i as u32), p.as_ref()?.bounds(self)))))
++    }
++
++    pub fn part_at(&self, at: Vec3) -> Option<u32> {
++        self.hit_boxes().find(|(_, b)| b.distance_squared_to_point(at) < 1e-10)?.0
++    }
++
++    pub fn pilot(&self) -> Option<u32> {
++        self.custom_controls.as_ref()?.pilot
++    }
++
++    pub fn release_flight(&mut self) {
++        if let Some(c) = self.custom_controls.as_mut() && c.pilot.take().is_some() {
++            c.intent = None;
++            self.velocity = Vec3::ZERO;
++        }
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn dragon() -> Mob {
++        let mut kind = (*crate::mobs::sensor_scan_tests::kind()).clone();
++        kind.id = "demo:dragon".into();
++        kind.passenger_attachments = vec![[0.0, 1.0, 0.0], [0.0, 1.5, -0.5]];
++        Mob::new(42, std::sync::Arc::new(kind), Vec3::ZERO, 0.0)
++    }
++
++    #[test]
++    fn seat_round_trip_reset_and_limits() {
++        let mut host = dragon();
++        let mut peer = dragon();
++        let seat = |m: &Mob| riders::passenger_attachment_at(m, 1);
++        let base = seat(&host);
++        assert!(!host.set_seat(2, Some([0.0; 3])));
++        assert!(!host.set_seat(0, Some([f32::NAN; 3])));
++        assert!(!host.set_seat(1, Some([2.1; 3])));
++        assert!(host.set_seat(1, Some([2.0, 0.25, -0.5])));
++        host.custom_controls.as_mut().unwrap().pilot = Some(300);
++        peer.receive_controls(&host.control_metadata().unwrap());
++        assert_eq!(peer.pilot(), None);
++        assert_eq!(seat(&peer), seat(&host));
++        assert_eq!(seat(&host)[1], base[1] + 0.25);
++        assert_eq!(host.seat_offset(0), [0.0; 3]);
++        assert!(host.set_seat(1, None));
++        peer.receive_controls(&host.control_metadata().unwrap_or_default());
++        assert_eq!(seat(&host), base);
++        assert_eq!(seat(&peer), base);
++    }
++
++    #[test]
++    fn head_body_tail_and_gaps() {
++        let mut m = dragon();
++        let base = m.bounds();
++        assert!(!m.set_part(8, Some([0.0; 3]), [1.0; 3]));
++        assert!(!m.set_part(0, Some([0.0; 3]), [0.0; 3]));
++        for i in 0..3 {
++            assert!(m.set_part(i, Some([0.0, 1.0, 2.0 - i as f32 * 2.0]), [1.0; 3]));
++        }
++        let mut peer = dragon();
++        peer.receive_controls(&m.control_metadata().unwrap());
++        let strike = |m: &Mob, z| {
++            let start = Vec3::new(-3.0, 1.0, z);
++            let end = Vec3::new(3.0, 1.0, z);
++            m.hit_boxes().filter_map(|(_, b)| b.clip(start, end))
++                .min_by(|a, b| a.x.total_cmp(&b.x)).and_then(|at| m.part_at(at))
++        };
++        for mob in [&m, &peer] {
++            assert_eq!(strike(mob, 2.0), Some(0));
++            assert_eq!(strike(mob, 1.0), None);
++            assert_eq!(strike(mob, 0.0), Some(1));
++            assert_eq!(strike(mob, -2.0), Some(2));
++        }
++        assert!(m.set_part(3, Some([0.0, 1.0, 0.0]), [1.0; 3]));
++        assert_eq!(strike(&m, 0.0), Some(1));
++        assert_eq!(base, m.bounds());
++        m.body_yaw = 90.0;
++        assert_eq!(strike(&m, 2.0), None);
++        m.health = 0.0;
++        assert_eq!(m.hit_boxes().count(), 0);
++        assert!(m.control_metadata().is_none());
++    }
++}
+diff --git a/crates/horizon-client/src/mobs/riders.rs b/crates/horizon-client/src/mobs/riders.rs
+index e58fef1e0860f3de5563cc02c4a408de07865bce..c9c1db82a12965bf88cb401345ce4224964c00cd 100644
+--- a/crates/horizon-client/src/mobs/riders.rs
++++ b/crates/horizon-client/src/mobs/riders.rs
+@@ -45,7 +45,8 @@ pub fn passenger_attachment_at(v: &Mob, index: usize) -> [f64; 3] {
+     // AbstractHorse.getPassengerAttachmentPoint: a rearing horse slides it,
+     // after the scaled attachment (`rear_offset` scales with age itself).
+     let rear = super::equine::rear_offset(v);
+-    [x * s + rear[0], y * s + rear[1], z * s + rear[2]]
++    let [dx, dy, dz] = v.seat_offset(index);
++    [x * s + rear[0] + dx, y * s + rear[1] + dy, z * s + rear[2] + dz]
+ }
+ pub(crate) fn parse_passenger_attachments(value: &serde_json::Value) -> Vec<[f32; 3]> {
+     value.as_array().map_or_else(Vec::new, |a| {
+diff --git a/crates/horizon-client/src/projectiles.rs b/crates/horizon-client/src/projectiles.rs
+index 8a50c569989a2f43d992c46749091a1709f8081b..4b27583a4abc0fe22045e8dfb0cb9518df84d98f 100644
+--- a/crates/horizon-client/src/projectiles.rs
++++ b/crates/horizon-client/src/projectiles.rs
+@@ -514,6 +514,7 @@ pub fn stuck_speed_of(name: &str) -> Option<Vec3> {
+     }
+ }
+ pub trait ProjectileWorld {
++    fn exact_target(&self, _who: Who) -> bool { false }
+     fn clip(&self, from: Vec3, to: Vec3) -> Option<(Vec3, [i32; 3], [i32; 3])>;
+     /// [`Self::clip`], and whether its hit is the world border's
+     /// (`BlockHitResult.isWorldBorderHit`); a world with no border never says so.
+@@ -1842,6 +1843,7 @@ impl Projectile {
+             if !self.target_allowed(*who) {
+                 continue;
+             }
++            let margin = if w.exact_target(*who) { 0.0 } else { margin };
+             if let Some(at) = b.inflate(Vec3::new(margin, margin, margin)).clip(from, end) {
+                 let d = (at.x - from.x).powi(2) + (at.y - from.y).powi(2) + (at.z - from.z).powi(2);
+                 if best.is_none_or(|bb| d < bb.2) {
+@@ -2267,6 +2269,7 @@ impl Projectile {
+             if !self.target_allowed(*who) {
+                 continue;
+             }
++            let margin = if w.exact_target(*who) { 0.0 } else { margin };
+             let inflated = b.inflate(Vec3::new(margin, margin, margin));
+             if let Some(at) = inflated.clip(from, end) {
+                 let d = (at.x - from.x).powi(2) + (at.y - from.y).powi(2) + (at.z - from.z).powi(2);
+diff --git a/crates/horizon-mod-api-gen/src/wire/calls.rs b/crates/horizon-mod-api-gen/src/wire/calls.rs
+index fdf6e88000425308a8de11ac7dbdd792a00f3ec1..322c619a7956fe8363380fc51cf21198e1f0c659 100644
+--- a/crates/horizon-mod-api-gen/src/wire/calls.rs
++++ b/crates/horizon-mod-api-gen/src/wire/calls.rs
+@@ -1634,6 +1634,12 @@ pub(super) const APPENDED_IMPORTS: &[(&str, &str)] = &[
+     ("ClientHost", "data_file_import"),
+     ("Backend", "mob_navigation_mode"),
+     ("BackendMut", "mob_set_navigation_mode"),
++    ("Backend", "mob_hit_part"),
++    ("Backend", "mob_flight_input"),
++    ("BackendMut", "mob_set_hit_part"),
++    ("BackendMut", "mob_set_seat_offset"),
++    ("BackendMut", "mob_set_flight_rider"),
++    ("BackendMut", "mob_set_flight_intent"),
+ ];
+ 
+ // Upstream appends new host calls into the method list; NCLR's numeric wire contract
+diff --git a/crates/horizon-mod-vocab/src/host/mobs.rs b/crates/horizon-mod-vocab/src/host/mobs.rs
+index b270c94509648184578ac6da72e57b4eb98cd763..75124268baf2f3a51d66f0fc33cbce2c81878009 100644
+--- a/crates/horizon-mod-vocab/src/host/mobs.rs
++++ b/crates/horizon-mod-vocab/src/host/mobs.rs
+@@ -275,6 +275,14 @@ pub trait MobsBackend {
+     /// or otherwise unsupported kind.
+     #[access(WorldOnly)]
+     fn mob_navigation_mode(&self, mob: MobRef) -> Option<MobNavigationMode>;
++    /// Side: server.
++    /// Authorized rider input: strafe, forward, vertical, yaw and pitch.
++    #[access(WorldOnly)]
++    fn mob_flight_input(&self, mob: MobRef, rider: EntityRef) -> Option<[f32; 5]>;
++    /// Side: server.
++    /// Part struck during the current melee or projectile damage callback.
++    #[access(WorldOnly)]
++    fn mob_hit_part(&self, mob: MobRef) -> Option<u32>;
+ }
+ /// The handles' writes of the `mobs` area, implemented by the game and reached through [`BackendMut`].
+ // hidden: a handle's backend, reached through `Backend`; mods call the handle, never this trait
+@@ -638,4 +646,20 @@ pub trait MobsBackendMut {
+     /// navigation is currently loaned to a controlling passenger.
+     #[access(WorldOnly)]
+     fn mob_set_navigation_mode(&mut self, mob: MobRef, mode: MobNavigationMode) -> bool;
++    /// Side: server.
++    /// One tick of strafe, forward and vertical input, each in [-1,1].
++    #[access(WorldOnly)]
++    fn mob_set_flight_intent(&mut self, mob: MobRef, rider: EntityRef, input: [f32; 3]) -> bool;
++    /// Side: server.
++    /// Authorize the mounted first player for flight. None releases control.
++    #[access(WorldOnly)]
++    fn mob_set_flight_rider(&mut self, mob: MobRef, rider: Option<EntityRef>) -> bool;
++    /// Side: server.
++    /// Local block offset per passenger seat, +/-2 per axis. None resets.
++    #[access(WorldOnly)]
++    fn mob_set_seat_offset(&mut self, mob: MobRef, seat: u32, offset: Option<[f32; 3]>) -> bool;
++    /// Side: server.
++    /// Set local center and full dimensions for slot 0..8. None removes it.
++    #[access(WorldOnly)]
++    fn mob_set_hit_part(&mut self, mob: MobRef, part: u32, center: Option<[f32; 3]>, size: [f32; 3]) -> bool;
+ }
