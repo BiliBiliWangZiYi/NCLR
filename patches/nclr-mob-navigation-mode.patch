@@ -142,6 +142,22 @@ diff --git a/crates/horizon-mod-api-gen/src/wire/calls.rs b/crates/horizon-mod-a
  ];
  
  // Upstream appends new host calls into the method list; NCLR's numeric wire contract
+diff --git a/crates/horizon-client/src/mobs/ai.rs b/crates/horizon-client/src/mobs/ai.rs
+--- a/crates/horizon-client/src/mobs/ai.rs
++++ b/crates/horizon-client/src/mobs/ai.rs
+@@ -521,6 +521,12 @@
+     pub steps: super::living::Steps,
+ }
+ impl Ai {
++    /// Whether this mob's navigation is currently loaned to a controlling
++    /// passenger's vehicle (`NavigationLoan` in `riders.rs`). A mode switch
++    /// refuses such a mob so it cannot swap the navigation it does not own.
++    pub fn navigation_redirected(&self) -> bool {
++        self.navigation_redirect.is_some()
++    }
+     /// `Mob.getHomePosition`, including the position retained by clearHome.
+     pub fn home_position(&self) -> [i32; 3] {
+         self.home.map_or(self.last_home_position, |(pos, _)| pos)
 diff --git a/crates/horizon-client/src/game/modding/native_mob_navigation.rs b/crates/horizon-client/src/game/modding/native_mob_navigation.rs
 --- a/crates/horizon-client/src/game/modding/native_mob_navigation.rs
 +++ b/crates/horizon-client/src/game/modding/native_mob_navigation.rs
@@ -200,7 +216,7 @@ diff --git a/crates/horizon-client/src/game/modding/native_mob_navigation.rs b/c
 +        };
 +        // A redirect lends the real navigation to a controlling passenger's
 +        // vehicle; the mob's own nav is not what moves it while that is active.
-+        if mob.ai.navigation_redirect.is_some() {
++        if mob.ai.navigation_redirected() {
 +            return false;
 +        }
 +        let current = match (&mob.ai.nav.kind, &mob.ai.mov.kind) {
