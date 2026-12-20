@@ -6224,6 +6224,10 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
     if (cape) {
         SCNNode *cloth = [self boxWithAtlas:cape uv:CGPointZero size:SCNVector3Make(10,16,1)
               position:SCNVector3Make(0,-0.4,-3.0) atlasHeight:32 color:NCLRAccent()];
+        // The cape artwork faces away from the player (-Z), opposite the skin front.
+        NSMutableArray<SCNMaterial *> *faces = [cloth.geometry.materials mutableCopy];
+        [faces exchangeObjectAtIndex:0 withObjectAtIndex:2];
+        cloth.geometry.materials = faces;
         cloth.eulerAngles = SCNVector3Make(0.14,0,0);
     }
     [self updateSunlight];
