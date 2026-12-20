@@ -375,7 +375,11 @@ import/export 映射）与历史 macOS std `3e961c6b…`，并允许两份精确
 `scripts/check-ios-features.py` 和 CI 前置步骤，防止以后构建再次漏掉该 feature 或
 历史 std 候选；CI 负向 probe 的期望文案也已随错误信息更新。
 
-## 旧 numeric profile 的验收修正（2026-12-19）
+## 旧 numeric profile 的验收修正（2026-12-19，历史记录）
+
+后续版本已移除下文的包指纹名单。现行 SDK 匹配和注册回归见
+`docs/nclr-runtime-regression-plan.md` G 节。
+
 
 E 节把 `legacy_nclr.json`（来自 `nclrf-ref-0021`）当成所有旧 NCLR 模组的唯一
 139 layout profile。实际用户安装的 Twilight horizon.1 与 Netease Flow 0.1.8 来自

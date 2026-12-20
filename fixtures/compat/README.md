@@ -18,11 +18,15 @@ The current 2da1c007-built smoke is `fixtures/wasm-smoke/wasm_smoke.hmod` and pa
 
 ## Legacy numeric-ID SDK fixtures (registration-gated, 2026-12-19)
 
-The numeric-ID SDKs share layouts but not import tables. A layout therefore never
-selects a profile: `crates/horizon-mod-wasm/src/legacy_packages.json` maps the exact
-`mod.wasm` SHA-512 to a verified profile, and the loader refuses any other numeric-ID
-package before guest code runs. Two verified profiles exist:
+The numeric-ID SDKs can share a layout. Production matches generated Guest
+methods to their host-call numbers, checks for the intermediate SDK's guest-side
+translation and validates the ABI and layout. No package list is needed.
+The following SDK families are covered:
 
+- **PreMedia** (layout `7170628247135325645`) uses Frozen69ab wire IDs after
+  translating in the guest. Repeating that shift at the host breaks registration.
+- **NclrFood** (layout `16269536459122350404`) extends NclrMedia with
+  calls 1468–1471. AppleSkin 0.4.1 is a separate regression fixture.
 - **Frozen69ab** (layout `7170628247135325645`): Keystrokes 3.0.1, AppleSkin 0.3.1,
   JEI 0.8.2, Chain 0.3.2.
 - **NclrMedia** (layout `1390890841654478048`, generated table from the old

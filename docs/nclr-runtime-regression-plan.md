@@ -399,3 +399,22 @@ profile 一定会选错：
   `profile_by_module_sha512` 禁用路径）。
 - 未在真实 iPhone / 游戏中实测，也未覆盖 Twilight 所有世界生成/玩法 hook 的旧
   payload 差异；注册阶段已验证，运行时其余差异按后续实测/报告继续补。
+
+
+## G. 旧 SDK 接口回归（取代 F 节中的逐包指纹匹配）
+
+生产加载器不再读取模组名单。它读取 WASM 导出的方法和实际调用指令，
+交叉检查 SDK 的多个接口编号、历史标准库、ABI 和布局。新版标准库继续执行
+命名 CALLS 验证。包完整性和标准库哈希校验保留。
+
+- Frozen69ab 与 PreMedia 使用相同的线上编号。PreMedia 在模组内部先做了一次转换，
+  例如 `declare_block_entity_type` 在生成代码中使用 1190，送达宿主时已经是 1165。
+- NclrMedia 的 1468 个导入、843 个回调与冻结接口表逐项比对。NclrFood 在其后
+  增加 4 个调用，保留旧表的上界。
+- 注册维度时先补充 flat。更早的 SDK 缺少五个可选光照字段，只有补充默认值后
+  能完整解码且没有多余字节，才接受该转换。
+
+在干净的引擎目录执行 `scripts/prepare-horizon.sh` 后构建验证器。
+运行 `python3 scripts/check-mod-compat.py --verifier PATH --community-dir DIR`
+可逐包测试目录内能单独加载的 WASM 包。纯数据包需另行检查资源和数据加载。
+验证器不会代替真机渲染、进入世界、多人联机和多模组组合测试。

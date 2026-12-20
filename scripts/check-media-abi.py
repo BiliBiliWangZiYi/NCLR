@@ -48,6 +48,24 @@ def check(engine):
     ):
         if len(contract["imports"]) > i:
             checks.append((f"appended call {i}", contract["imports"][i], dict(id=i, owner=owner, method=method)))
+    # The numeric SDK shipped the first 1,468 import IDs and 843 callbacks.
+    # Validate every slot, including held-object calls formerly left null.
+    media_path = engine / "crates/horizon-mod-wasm/src/legacy_nclr_media.json"
+    if media_path.is_file():
+        media = json.loads(media_path.read_bytes())
+        expected = [[row["owner"], row["method"]] for row in contract["imports"][:1468]]
+        callbacks = [[row["id"], row["owner"], row["method"]] for row in contract["exports"][:843]]
+        if media["imports"] != expected or media["exports"] != callbacks:
+            raise SystemExit("NCLR legacy SDK dispatch table differs from frozen ABI 1")
+    # The numeric SDK shipped the first 1,468 import IDs and 843 callbacks.
+    # Validate every slot, including held-object calls formerly left null.
+    media_path = engine / "crates/horizon-mod-wasm/src/legacy_nclr_media.json"
+    if media_path.is_file():
+        media = json.loads(media_path.read_bytes())
+        expected = [[row["owner"], row["method"]] for row in contract["imports"][:1468]]
+        callbacks = [[row["id"], row["owner"], row["method"]] for row in contract["exports"][:843]]
+        if media["imports"] != expected or media["exports"] != callbacks:
+            raise SystemExit("NCLR legacy SDK dispatch table differs from frozen ABI 1")
     # The 87f37a build ships the rebuilt member. Historical std members in
     # ios/wasm-std are pinned by scripts/check-ios-features.py; the loader accepts
     # each only by its exact sha256 and only for the old numeric layouts.

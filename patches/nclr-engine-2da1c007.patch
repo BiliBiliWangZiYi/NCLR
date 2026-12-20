@@ -70749,48 +70749,60 @@ index 0000000000000000000000000000000000000000..89d6cd8e1860475979687134e77df5bc
 +}
 diff --git a/crates/horizon-mod-wasm/src/legacy_abi1.rs b/crates/horizon-mod-wasm/src/legacy_abi1.rs
 new file mode 100644
-index 0000000000000000000000000000000000000000..876307bd69ae5fc2cbc1e8704d69e522e1c4a2a3
+index 0000000000000000000000000000000000000000..3001bd6738d52046d31961db8761c1a9e23700c0
 --- /dev/null
 +++ b/crates/horizon-mod-wasm/src/legacy_abi1.rs
-@@ -0,0 +1,233 @@
+@@ -0,0 +1,400 @@
 +//! Explicit legacy wire dispatch. ABI equality alone does not imply identical numeric IDs.
 +use std::sync::LazyLock;
 +
-+/// One frozen numeric-ID SDK snapshot. Several snapshots share the same wire layout
-+/// (`NCLR_LAYOUT`), so a layout never selects a profile by itself: the loader selects
-+/// one from the exact `mod.wasm` SHA-512 allowlist in `legacy_packages.json`.
++/// Match SDK-generated numeric dispatch independently of package identity.
 +#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 +pub(crate) enum LegacyProfile {
-+    /// Upstream NCLR SDK final(4) / Horizon 69ab572; unique layout 7170… .
++    /// Upstream NCLR SDK final(4) / Horizon 69ab572; layout 7170… .
 +    Frozen69ab,
 +    /// NCLR 69ab572 snapshot used by Twilight horizon.1 and Netease Flow 0.1.8.
 +    NclrMedia,
++    /// NCLR SDK with food rules and nearby entities, before named CALLS.
++    NclrFood,
++    /// The intermediate SDK remaps its own imports to Frozen69ab IDs.
++    PreMedia,
 +}
 +
++const FOOD_LAYOUT: u64 = 16269536459122350404;
 +const FROZEN_69AB_LAYOUT: u64 = 7170628247135325645;
 +/// NCLR's pre-87f37a numeric layout. Several SDK snapshots share this layout while
 +/// their numeric host-call tables differ: the old WAT guests and the NCLR community
 +/// packages (Twilight horizon.1, Netease Flow, ...) disagree on e.g. `item_key`.
-+/// Layout alone therefore never identifies a numeric profile. A verified package
-+/// fingerprint must select one explicitly (see `legacy_packages.json`).
++/// Check the layout only after identifying the dispatch table.
 +const NCLR_LAYOUT: u64 = 1390890841654478048;
 +
 +static PROFILE: LazyLock<serde_json::Value> = LazyLock::new(|| serde_json::from_str(include_str!("legacy_abi1.json")).expect("frozen ABI profile"));
 +static NCLR_MEDIA_PROFILE: LazyLock<serde_json::Value> = LazyLock::new(|| serde_json::from_str(include_str!("legacy_nclr_media.json")).expect("frozen NCLR media-profile ABI table"));
-+static PACKAGES: LazyLock<serde_json::Value> = LazyLock::new(|| serde_json::from_str(include_str!("legacy_packages.json")).expect("frozen legacy package allowlist"));
-+
-+impl LegacyProfile {
-+    fn key(self) -> &'static str {
-+        match self {
-+            Self::Frozen69ab => "frozen69ab",
-+            Self::NclrMedia => "nclr_media",
-+        }
++// This SDK retained the media dispatch table and appended four host calls.
++// Keep the previous profile immutable so older guests cannot use later IDs.
++static NCLR_FOOD_PROFILE: LazyLock<serde_json::Value> = LazyLock::new(|| {
++    let mut data = (*NCLR_MEDIA_PROFILE).clone();
++    data["layout"] = serde_json::json!(FOOD_LAYOUT);
++    let imports = data["imports"].as_array_mut().unwrap();
++    assert_eq!(imports.len(), 1468);
++    for (owner, method) in [
++        ("ServerHost", "fake_player_shown"),
++        ("Backend", "player_food_rules"),
++        ("BackendMut", "player_set_food_rules"),
++        ("ClientHost", "client_entities_in_range"),
++    ] {
++        imports.push(serde_json::json!([owner, method]));
 +    }
-+
++    data
++});
++impl LegacyProfile {
 +    pub(crate) fn layout(self) -> u64 {
 +        match self {
 +            Self::Frozen69ab => FROZEN_69AB_LAYOUT,
 +            Self::NclrMedia => NCLR_LAYOUT,
++            Self::NclrFood => FOOD_LAYOUT,
++            Self::PreMedia => FROZEN_69AB_LAYOUT,
 +        }
 +    }
 +
@@ -70798,6 +70810,8 @@ index 0000000000000000000000000000000000000000..876307bd69ae5fc2cbc1e8704d69e522
 +        match self {
 +            Self::Frozen69ab => &PROFILE,
 +            Self::NclrMedia => &NCLR_MEDIA_PROFILE,
++            Self::NclrFood => &NCLR_FOOD_PROFILE,
++            Self::PreMedia => &PROFILE,
 +        }
 +    }
 +}
@@ -70815,8 +70829,8 @@ index 0000000000000000000000000000000000000000..876307bd69ae5fc2cbc1e8704d69e522
 +    }
 +}
 +
-+/// Direct `WasmMod::instantiate` callers (unit tests) may still use the one unambiguous
-+/// legacy layout. Production loads always select through `profile_by_module_sha512`.
++/// Synthetic WAT tests use the original frozen mapping for layout 7170…; no production
++/// guest selects by layout. Production uses `profile_by_module`.
 +pub(crate) fn profile_by_layout(layout: u64) -> Option<LegacyProfile> {
 +    if legacy_ids_disabled() {
 +        return None;
@@ -70824,23 +70838,115 @@ index 0000000000000000000000000000000000000000..876307bd69ae5fc2cbc1e8704d69e522
 +    (layout == FROZEN_69AB_LAYOUT).then_some(LegacyProfile::Frozen69ab)
 +}
 +
-+/// Both old numeric-ID layouts. Used only for diagnostics when an unlisted package is
++/// Old numeric-ID layouts. Used only for diagnostics when a module with unknown dispatch is
 +/// refused before any guest code runs.
 +pub(crate) fn is_numeric_layout(layout: u64) -> bool {
-+    layout == FROZEN_69AB_LAYOUT || layout == NCLR_LAYOUT
++    layout == FROZEN_69AB_LAYOUT || layout == NCLR_LAYOUT || layout == FOOD_LAYOUT
 +}
 +
-+/// Select a profile only for an exact `mod.wasm` SHA-512 from the verified allowlist.
-+/// Unknown numeric-ID packages fail closed with an actionable refusal; they are never
-+/// mapped by layout (two SDK snapshots can share the same layout with different IDs).
-+pub(crate) fn profile_by_module_sha512(sha512: &str) -> Option<LegacyProfile> {
++/// Read the numeric host IDs from the SDK-generated Guest methods. Rust symbols
++/// carry crate disambiguators, so compare only the length-prefixed method name.
++/// A method is evidence only when its code calls the SDK wire host directly.
++/// No mod, author, version, custom section or package digest is trusted here.
++pub(crate) fn profile_by_module(bytes: &[u8]) -> Option<LegacyProfile> {
++    use std::collections::HashMap;
++    use wasmparser::{ExternalKind, Operator, Parser, Payload, TypeRef};
 +    if legacy_ids_disabled() {
 +        return None;
 +    }
-+    let key = PACKAGES["packages"].get(sha512)?.get("profile")?.as_str()?;
-+    [LegacyProfile::Frozen69ab, LegacyProfile::NclrMedia]
-+        .into_iter()
-+        .find(|profile| profile.key() == key)
++    let mut index = 0u32;
++    let mut host = None;
++    let mut remaps = false;
++    let mut methods = HashMap::new();
++    let mut calls = HashMap::new();
++    for payload in Parser::new(0).parse_all(bytes) {
++        match payload.ok()? {
++            Payload::ImportSection(section) => {
++                for import in section.into_imports() {
++                    if matches!(import.ok()?.ty, TypeRef::Func(_) | TypeRef::FuncExact(_)) {
++                        index += 1;
++                    }
++                }
++            }
++            Payload::ExportSection(section) => {
++                for export in section {
++                    let export = export.ok()?;
++                    if export.kind != ExternalKind::Func { continue; }
++                    if export.name.ends_with("wire_guest4host") {
++                        if host.replace(export.index).is_some() { return None; }
++                    } else if export.name.contains("wire_guest9generated") {
++                        methods.insert(export.index, export.name);
++                    }
++                }
++            }
++            Payload::CodeSectionStart { .. } => {
++                host?;
++                if methods.is_empty() { return None; }
++            }
++            Payload::CodeSectionEntry(body) => {
++                // This SDK rewrites its generated call IDs through a 1458-entry
++                // table before calling horizon.host. Applying that shift twice
++                // dispatches declare_block_entity_type to client_latency.
++                if Some(index) == host {
++                    let mut bound = false;
++                    for op in body.get_operators_reader().ok()? {
++                        let op = op.ok()?;
++                        if bound && matches!(op, Operator::I32GtU) { remaps = true; }
++                        bound = matches!(op, Operator::I32Const { value: 1457 });
++                    }
++                }
++                let method = methods.get(&index);
++                index += 1;
++                let Some(&name) = method else { continue };
++                // In the generated call the numeric argument precedes the last
++                // stack-relative buffer address. Some stubs use a local instead.
++                let mut recent = [u32::MAX; 3];
++                for op in body.get_operators_reader().ok()? {
++                    match op.ok()? {
++                        Operator::I32Const { value } => {
++                            recent.rotate_left(1);
++                            recent[2] = value as u32;
++                        }
++                        Operator::Call { function_index } if Some(function_index) == host => {
++                            calls.insert(name, recent);
++                            break;
++                        }
++                        _ => {}
++                    }
++                }
++            }
++            _ => {}
++        }
++    }
++    identify(&calls, remaps)
++}
++
++fn identify(calls: &std::collections::HashMap<&str, [u32; 3]>, remaps: bool) -> Option<LegacyProfile> {
++    use LegacyProfile::*;
++    let mut candidates = [Frozen69ab, PreMedia, NclrMedia, NclrFood].into_iter().filter(|profile| {
++        if *profile == PreMedia && !remaps { return false; }
++        let table = if *profile == PreMedia { NclrMedia } else { *profile };
++        let imports = table.data()["imports"].as_array().unwrap();
++        // These generated interfaces span the host, both backends and the
++        // registrar. Distinguish even builds which share a wire layout.
++        let anchors: &[usize] = match profile {
++            Frozen69ab => &[7, 47, 87, 613, 825, 1205, 1222],
++            PreMedia => &[8, 51, 94, 637, 849, 1231, 1248],
++            NclrMedia => &[8, 51, 95, 638, 850, 1232, 1249, 1459, 1467],
++            NclrFood => &[8, 51, 95, 638, 850, 1232, 1249, 1459, 1467, 1469, 1471],
++        };
++        if *profile == NclrMedia && calls.keys().any(|s| s.ends_with("17player_food_rules")) {
++            return false;
++        }
++        anchors.iter().all(|&id| {
++            let slot = if *profile == PreMedia && id >= 87 { id + 1 } else { id };
++            let Some(method) = imports[slot][1].as_str() else { return false };
++            let suffix = format!("{}{method}", method.len());
++            calls.iter().any(|(name, ids)| name.ends_with(&suffix) && ids.contains(&(id as u32)))
++        })
++    });
++    let selected = candidates.next()?;
++    candidates.next().is_none().then_some(selected)
 +}
 +
 +pub(crate) fn import(profile: LegacyProfile, id: u32) -> Result<u32, String> {
@@ -70873,7 +70979,7 @@ index 0000000000000000000000000000000000000000..876307bd69ae5fc2cbc1e8704d69e522
 +/// Payload projections for numeric-ID profiles that predate the frozen 87f37a→2da1c007
 +/// legacy codecs:
 +///
-+/// * The pre-87f37a `DimensionSettings` has 49 fields; current has 53 and the generated
++/// * The old SDKs have 44 or 49 fields. Current has 53 and the generated
 +///   old-layout decoder expects `DimensionSettingsV1` (50, with `flat`). The old wire
 +///   order is V1 with `flat` simply absent, so insert the default `flat` after `generator`
 +///   and leave the rest untouched. Twilight's registration calls `add_dimension`.
@@ -70881,14 +70987,12 @@ index 0000000000000000000000000000000000000000..876307bd69ae5fc2cbc1e8704d69e522
 +/// Returns `None` when the call needs no projection. A malformed old payload also
 +/// returns `None`, letting the normal generated decoder report the wire error.
 +pub(crate) fn adapt_host_call(
-+    profile: LegacyProfile,
++    _profile: LegacyProfile,
 +    _old_id: u32,
 +    mapped_id: u32,
 +    input: &[u8],
 +) -> Option<Vec<u8>> {
-+    if profile == LegacyProfile::NclrMedia
-+        && crate::boundary::import_id("Registrar", "add_dimension") == Some(mapped_id)
-+    {
++    if crate::boundary::import_id("Registrar", "add_dimension") == Some(mapped_id) {
 +        return transcode_pre_87_dimension_settings(input);
 +    }
 +    None
@@ -70922,7 +71026,30 @@ index 0000000000000000000000000000000000000000..876307bd69ae5fc2cbc1e8704d69e522
 +    if std::env::var_os("NCLR_TRACE_LEGACY_HOST").is_some() {
 +        log::warn!("transcoded pre-87 DimensionSettings for add_dimension");
 +    }
-+    Some(w.into_bytes())
++    // The earliest SDK also predates five optional lighting settings.
++    // Prefer a full V1 decode. Only insert defaults before a valid final
++    // day_cycle and only accept the result if the entire payload decodes.
++    let valid = |bytes: &[u8]| {
++        let mut r = Reader::new(bytes);
++        r.take::<String>().is_ok()
++            && r.take::<mod_api::DimensionSettingsV1>().is_ok()
++            && r.rest().is_empty()
++    };
++    let mut bytes = w.into_bytes();
++    if valid(&bytes) { return Some(bytes); }
++    for cycle in ["overworld", "nether", "end", "none"] {
++        let mut tail = Writer::new();
++        tail.put_owned(cycle.to_owned());
++        if !bytes.ends_with(tail.bytes()) { continue; }
++        let start = bytes.len() - tail.bytes().len();
++        let mut light = Writer::new();
++        light.put(&Option::<f32>::None);
++        light.put(&Option::<f32>::None);
++        for _ in 0..3 { light.put(&Option::<String>::None); }
++        bytes.splice(start..start, light.bytes().iter().copied());
++        return valid(&bytes).then_some(bytes);
++    }
++    None
 +}
 +
 +#[cfg(test)]
@@ -70943,7 +71070,7 @@ index 0000000000000000000000000000000000000000..876307bd69ae5fc2cbc1e8704d69e522
 +
 +    #[test]
 +    fn every_profile_import_and_export_is_known_to_the_current_boundary() {
-+        for profile in [LegacyProfile::Frozen69ab, LegacyProfile::NclrMedia] {
++        for profile in [LegacyProfile::Frozen69ab, LegacyProfile::NclrMedia, LegacyProfile::NclrFood, LegacyProfile::PreMedia] {
 +            for (id, row) in profile.data()["imports"].as_array().unwrap().iter().enumerate() {
 +                if let Some(row) = row.as_array() {
 +                    let owner = row[0].as_str().unwrap();
@@ -70965,6 +71092,26 @@ index 0000000000000000000000000000000000000000..876307bd69ae5fc2cbc1e8704d69e522
 +    }
 +
 +    #[test]
++    fn remapped_guests_use_wire_ids_not_guest_stub_ids() {
++        use LegacyProfile::PreMedia;
++        for (id, method) in [(1165, "declare_block_entity_type"), (1205, "item_key"), (1211, "register_key_mapping")] {
++            assert_eq!(import(PreMedia, id).unwrap(), crate::boundary::import_id("Registrar", method).unwrap());
++        }
++    }
++
++    #[test]
++    fn food_snapshot_keeps_media_ids() {
++        use LegacyProfile::{NclrFood, NclrMedia};
++        assert_eq!(profile_by_layout(FOOD_LAYOUT), None);
++        assert_eq!(NclrFood.layout(), FOOD_LAYOUT);
++        assert_eq!(import(NclrFood, 1232).unwrap(), import(NclrMedia, 1232).unwrap());
++        assert_eq!(import(NclrFood, 1469).unwrap(),
++                   crate::boundary::import_id("Backend", "player_food_rules").unwrap());
++        assert!(import(NclrMedia, 1469).is_err());
++        assert!(import(NclrFood, 1472).is_err());
++    }
++
++    #[test]
 +    fn media_profile_maps_its_shifted_item_key_id() {
 +        let items = crate::boundary::import_id("Registrar", "item_key").unwrap();
 +        // The media snapshot (layout 139…) shifted item_key from 1217 to 1232 while the
@@ -70973,29 +71120,49 @@ index 0000000000000000000000000000000000000000..876307bd69ae5fc2cbc1e8704d69e522
 +    }
 +
 +    #[test]
-+    fn verified_package_hashes_select_profiles_and_unknown_ones_do_not() {
-+        assert_eq!(profile_by_module_sha512(
-+            "6b1e81a2b9ea4ad85a13c269bd499cc2c1028e8ff410381f2f2a122119e76e8190397f5e0ad36aca75dd1c4eb95df45353b0a3518629b7d62d5ccc99a156e531"),
-+            Some(LegacyProfile::NclrMedia));
-+        assert_eq!(profile_by_module_sha512(
-+            "0c352b7fa111a46622b1fa640224d04f421634e3657e10b4f7fc146b1f7a9a08cd12daae3649168cb65ee03c286e4f3c08e64cfa11a164e3c5ba1ac19ec4010f"),
-+            Some(LegacyProfile::Frozen69ab));
-+        assert_eq!(profile_by_module_sha512(&"0".repeat(128)), None);
-+        // Layout alone must never select a 139… profile.
++    fn old_dimension_packets_round_trip_without_changing_day_cycle() {
++        use mod_api::wire::{Reader, Writer};
++        let settings = mod_api::DimensionSettingsV1::from(mod_api::DimensionSettings::default());
++        let mut current = Writer::new();
++        current.put_owned("test:sky".to_owned());
++        current.put(&settings);
++        let mut r = Reader::new(current.bytes());
++        r.take::<String>().unwrap();
++        for _ in 0..3 { r.take::<i32>().unwrap(); }
++        r.take::<bool>().unwrap();
++        r.take::<bool>().unwrap();
++        r.take::<String>().unwrap();
++        let flat = current.bytes().len() - r.rest().len();
++        r.take::<mod_api::FlatGenerator>().unwrap();
++        let mut old = current.bytes()[..flat].to_vec();
++        old.extend_from_slice(r.rest());
++        assert_eq!(transcode_pre_87_dimension_settings(&old).unwrap(), current.bytes());
++        let cycle = old.len() - 4 - settings.day_cycle.len();
++        old.drain(cycle - 5..cycle);
++        assert_eq!(transcode_pre_87_dimension_settings(&old).unwrap(), current.bytes());
++        old.pop();
++        assert!(transcode_pre_87_dimension_settings(&old).is_none());
++    }
++
++    #[test]
++    fn unknown_or_ambiguous_dispatch_is_rejected() {
++        assert_eq!(profile_by_module(b"invalid"), None);
++        assert_eq!(profile_by_module(b"\0asm\x01\0\0\0"), None);
++        assert_eq!(identify(&std::collections::HashMap::new(), false), None);
 +        assert_eq!(profile_by_layout(NCLR_LAYOUT), None);
 +        assert_eq!(profile_by_layout(FROZEN_69AB_LAYOUT), Some(LegacyProfile::Frozen69ab));
 +    }
 +}
 diff --git a/crates/horizon-mod-wasm/src/legacy_nclr_media.json b/crates/horizon-mod-wasm/src/legacy_nclr_media.json
 new file mode 100644
-index 0000000000000000000000000000000000000000..0f16447cd6310ad11e8783e2ae701c3950165888
+index 0000000000000000000000000000000000000000..7493def8e8d5e97fc62d22205175767d5544edc9
 --- /dev/null
 +++ b/crates/horizon-mod-wasm/src/legacy_nclr_media.json
-@@ -0,0 +1,9862 @@
+@@ -0,0 +1,10096 @@
 +{
 + "schema": 1,
 + "layout": 1390890841654478048,
-+ "source": "NCLR old SDK snapshot used by Twilight horizon.1 / Netease Flow 0.1.8; generated guest sha256 C337F6A9...; owners normalized to current boundary",
++ "source": "NCLR media SDK; missing held calls restored from the frozen ABI contract (IDs 0 through 1467).",
 + "imports": [
 +  [
 +   "Host",
@@ -71073,8 +71240,14 @@ index 0000000000000000000000000000000000000000..0f16447cd6310ad11e8783e2ae701c39
 +   "Host",
 +   "set_setting"
 +  ],
-+  null,
-+  null,
++  [
++   "Host",
++   "config_files"
++  ],
++  [
++   "Host",
++   "data_files"
++  ],
 +  [
 +   "Host",
 +   "dimension"
@@ -71239,7 +71412,10 @@ index 0000000000000000000000000000000000000000..0f16447cd6310ad11e8783e2ae701c39
 +   "Host",
 +   "attachment_query"
 +  ],
-+  null,
++  [
++   "Host",
++   "attachments"
++  ],
 +  [
 +   "Host",
 +   "check_payload_token"
@@ -71396,7 +71572,10 @@ index 0000000000000000000000000000000000000000..0f16447cd6310ad11e8783e2ae701c39
 +   "ServerHost",
 +   "set_tick_rate"
 +  ],
-+  null,
++  [
++   "ServerHost",
++   "world_data_files"
++  ],
 +  [
 +   "ServerHost",
 +   "game_rules"
@@ -71405,7 +71584,10 @@ index 0000000000000000000000000000000000000000..0f16447cd6310ad11e8783e2ae701c39
 +   "ServerHost",
 +   "game_rule"
 +  ],
-+  null,
++  [
++   "ServerHost",
++   "reload_resources"
++  ],
 +  [
 +   "ServerHost",
 +   "display"
@@ -75502,7 +75684,10 @@ index 0000000000000000000000000000000000000000..0f16447cd6310ad11e8783e2ae701c39
 +   "LevelHost",
 +   "enabled_features"
 +  ],
-+  null,
++  [
++   "LevelRandomHost",
++   "attachments"
++  ],
 +  [
 +   "LevelRandomHost",
 +   "random"
@@ -75563,10 +75748,22 @@ index 0000000000000000000000000000000000000000..0f16447cd6310ad11e8783e2ae701c39
 +   "LevelWriteHost",
 +   "level_event"
 +  ],
-+  null,
-+  null,
-+  null,
-+  null,
++  [
++   "ConfigFiles",
++   "read"
++  ],
++  [
++   "ConfigFiles",
++   "write"
++  ],
++  [
++   "ConfigFiles",
++   "list"
++  ],
++  [
++   "ConfigFiles",
++   "stat"
++  ],
 +  [
 +   "Commands",
 +   "refresh_commands"
@@ -76115,7 +76312,10 @@ index 0000000000000000000000000000000000000000..0f16447cd6310ad11e8783e2ae701c39
 +   "WorldgenHost",
 +   "state_with_property"
 +  ],
-+  null,
++  [
++   "GenerationContext",
++   "metadata"
++  ],
 +  [
 +   "GenerationContext",
 +   "chunk"
@@ -76136,7 +76336,10 @@ index 0000000000000000000000000000000000000000..0f16447cd6310ad11e8783e2ae701c39
 +   "GenerationContext",
 +   "max_y"
 +  ],
-+  null,
++  [
++   "GenerationContext",
++   "random"
++  ],
 +  [
 +   "GenerationContext",
 +   "base_height"
@@ -76161,7 +76364,10 @@ index 0000000000000000000000000000000000000000..0f16447cd6310ad11e8783e2ae701c39
 +   "GenerationContext",
 +   "config"
 +  ],
-+  null,
++  [
++   "PieceContext",
++   "metadata"
++  ],
 +  [
 +   "PieceContext",
 +   "chunk"
@@ -76170,7 +76376,10 @@ index 0000000000000000000000000000000000000000..0f16447cd6310ad11e8783e2ae701c39
 +   "PieceContext",
 +   "chunk_box"
 +  ],
-+  null,
++  [
++   "PieceContext",
++   "random"
++  ],
 +  [
 +   "PieceContext",
 +   "state"
@@ -76339,7 +76548,10 @@ index 0000000000000000000000000000000000000000..0f16447cd6310ad11e8783e2ae701c39
 +   "SectionGeometryRenderers",
 +   "register"
 +  ],
-+  null,
++  [
++   "SectionGeometryContext",
++   "level"
++  ],
 +  [
 +   "SectionGeometryContext",
 +   "add"
@@ -76356,7 +76568,10 @@ index 0000000000000000000000000000000000000000..0f16447cd6310ad11e8783e2ae701c39
 +   "EnchantmentDamageEffects",
 +   "register"
 +  ],
-+  null,
++  [
++   "PoiTypeExtensions",
++   "metadata"
++  ],
 +  [
 +   "PoiTypeExtensions",
 +   "extend"
@@ -76417,7 +76632,10 @@ index 0000000000000000000000000000000000000000..0f16447cd6310ad11e8783e2ae701c39
 +   "GroundLevel",
 +   "decorator_state"
 +  ],
-+  null,
++  [
++   "GroundLevel",
++   "random"
++  ],
 +  [
 +   "BlockMetadata",
 +   "name"
@@ -76538,67 +76756,250 @@ index 0000000000000000000000000000000000000000..0f16447cd6310ad11e8783e2ae701c39
 +   "SpecialModelRenderers",
 +   "register"
 +  ],
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
-+  null,
++  [
++   "PlaceProvider",
++   "stack"
++  ],
++  [
++   "PlaceProvider",
++   "insert"
++  ],
++  [
++   "PlaceProvider",
++   "extract"
++  ],
++  [
++   "CraftingRecipeHandler",
++   "decode"
++  ],
++  [
++   "CraftingRecipeHandler",
++   "write"
++  ],
++  [
++   "CraftingRecipeHandler",
++   "matches"
++  ],
++  [
++   "CraftingRecipeHandler",
++   "assemble"
++  ],
++  [
++   "CraftingRecipeHandler",
++   "remaining_items"
++  ],
++  [
++   "CrashSection",
++   "value"
++  ],
++  [
++   "EntityRenderLayer",
++   "submit"
++  ],
++  [
++   "EntityRenderer",
++   "submit"
++  ],
++  [
++   "IPayloadHandler",
++   "handle"
++  ],
++  [
++   "ItemContainerProvider",
++   "slots"
++  ],
++  [
++   "PayloadWork",
++   "run"
++  ],
++  [
++   "SpecialModelRenderer",
++   "extract"
++  ],
++  [
++   "StartupScreen",
++   "open"
++  ],
++  [
++   "StartupScreen",
++   "step"
++  ],
++  [
++   "StartupScreen",
++   "set"
++  ],
++  [
++   "StartupScreen",
++   "label"
++  ],
++  [
++   "StartupScreen",
++   "close"
++  ],
++  [
++   "StartupScreen",
++   "message"
++  ],
++  [
++   "ResourceHandler<ItemResource>",
++   "set_max_stack_size"
++  ],
++  [
++   "ResourceHandler<ItemResource>",
++   "size"
++  ],
++  [
++   "ResourceHandler<ItemResource>",
++   "resource"
++  ],
++  [
++   "ResourceHandler<ItemResource>",
++   "amount"
++  ],
++  [
++   "ResourceHandler<ItemResource>",
++   "capacity"
++  ],
++  [
++   "ResourceHandler<ItemResource>",
++   "is_valid"
++  ],
++  [
++   "ResourceHandler<ItemResource>",
++   "insert"
++  ],
++  [
++   "ResourceHandler<ItemResource>",
++   "extract"
++  ],
++  [
++   "ResourceHandler<ItemResource>",
++   "insert_any"
++  ],
++  [
++   "ResourceHandler<ItemResource>",
++   "extract_any"
++  ],
++  [
++   "BlockCapabilityProvider<dyn ResourceHandler<ItemResource>>",
++   "provide"
++  ],
++  [
++   "EnergyHandler",
++   "amount"
++  ],
++  [
++   "EnergyHandler",
++   "capacity"
++  ],
++  [
++   "EnergyHandler",
++   "insert"
++  ],
++  [
++   "EnergyHandler",
++   "extract"
++  ],
++  [
++   "BlockCapabilityProvider<dyn EnergyHandler>",
++   "provide"
++  ],
++  [
++   "ItemCapabilityProvider<dyn EnergyHandler>",
++   "provide"
++  ],
++  [
++   "EntityCapabilityProvider<dyn ResourceHandler<ItemResource>, Option<Direction>>",
++   "provide"
++  ],
++  [
++   "EntityCapabilityProvider<dyn EnergyHandler, Option<Direction>>",
++   "provide"
++  ],
++  [
++   "ResourceHandler<FluidResource>",
++   "set_max_stack_size"
++  ],
++  [
++   "ResourceHandler<FluidResource>",
++   "size"
++  ],
++  [
++   "ResourceHandler<FluidResource>",
++   "resource"
++  ],
++  [
++   "ResourceHandler<FluidResource>",
++   "amount"
++  ],
++  [
++   "ResourceHandler<FluidResource>",
++   "capacity"
++  ],
++  [
++   "ResourceHandler<FluidResource>",
++   "is_valid"
++  ],
++  [
++   "ResourceHandler<FluidResource>",
++   "insert"
++  ],
++  [
++   "ResourceHandler<FluidResource>",
++   "extract"
++  ],
++  [
++   "ResourceHandler<FluidResource>",
++   "insert_any"
++  ],
++  [
++   "ResourceHandler<FluidResource>",
++   "extract_any"
++  ],
++  [
++   "EntityCapabilityProvider<dyn ResourceHandler<FluidResource>, Option<Direction>>",
++   "provide"
++  ],
++  [
++   "EntityCapabilityProvider<dyn ResourceHandler<ItemResource>, ()>",
++   "provide"
++  ],
++  [
++   "BlockCapabilityProvider<dyn ResourceHandler<FluidResource>>",
++   "provide"
++  ],
++  [
++   "ItemCapabilityProvider<dyn ResourceHandler<FluidResource>>",
++   "provide"
++  ],
++  [
++   "ItemCapabilityProvider<dyn ResourceHandler<ItemResource>>",
++   "provide"
++  ],
++  [
++   "ItemStorage",
++   "amount"
++  ],
++  [
++   "ItemStorage",
++   "space_for"
++  ],
++  [
++   "ItemStorage",
++   "insert"
++  ],
++  [
++   "ItemStorage",
++   "extract"
++  ],
++  [
++   "ItemStorage",
++   "page"
++  ],
++  [
++   "BlockCapabilityProvider<dyn ItemStorage>",
++   "provide"
++  ],
 +  [
 +   "ClientHost",
 +   "audio_open"
@@ -80854,58 +81255,8 @@ index 0000000000000000000000000000000000000000..0f16447cd6310ad11e8783e2ae701c39
 +  ]
 + ]
 +}
-\ No newline at end of file
-diff --git a/crates/horizon-mod-wasm/src/legacy_packages.json b/crates/horizon-mod-wasm/src/legacy_packages.json
-new file mode 100644
-index 0000000000000000000000000000000000000000..89e863d46727c20cad156975d88c826d160a5c50
---- /dev/null
-+++ b/crates/horizon-mod-wasm/src/legacy_packages.json
-@@ -0,0 +1,42 @@
-+{
-+ "schema": 1,
-+ "comment": "Exact mod.wasm SHA-512 fingerprints verified against current boundary. A numeric legacy layout is never trusted by layout alone: only a package listed here (or a direct test guest) selects a profile.",
-+ "packages": {
-+  "ec6f841f3c62f30e0f979d21798acc05b0a5a45a7698e682b445aed4d41aeb9910b152433f251dfefd00861bc207ec051ad529a8e94e6cea788167ec5e9762ca": {
-+   "profile": "frozen69ab",
-+   "mod": "keystrokes",
-+   "version": "3.0.1"
-+  },
-+  "0c352b7fa111a46622b1fa640224d04f421634e3657e10b4f7fc146b1f7a9a08cd12daae3649168cb65ee03c286e4f3c08e64cfa11a164e3c5ba1ac19ec4010f": {
-+   "profile": "frozen69ab",
-+   "mod": "appleskin",
-+   "version": "0.3.1"
-+  },
-+  "27216fa3685bd5fff2932d504c4797c119a6777190c00cac2c09b6e86dbfc807be7cf0a715b26fd640b312fd4a99bff723f882495adc69f41a9384290fead758": {
-+   "profile": "frozen69ab",
-+   "mod": "jei",
-+   "version": "0.8.2"
-+  },
-+  "165f22225f65190bcfd3e5c6dfd3f94f17284b88800f5848b5e6a2d3811abcf80b3f0db6bffa2cf59b721128ac1ae9c5a8ae9a6fdf5e93261655312eb5cc69b4": {
-+   "profile": "frozen69ab",
-+   "mod": "chain",
-+   "version": "0.3.2"
-+  },
-+  "87f5835eaece11b78832f26d742614d2954407f2a3ae4c3ba0607ae73ddd75b735902d36e0357d63449cc3b80376f24b31685fb3ba2c5cd70990dfe22bb237b4": {
-+   "profile": "nclr_media",
-+   "mod": "twilightforest",
-+   "version": "4.10.3972+horizon.1"
-+  },
-+  "6b1e81a2b9ea4ad85a13c269bd499cc2c1028e8ff410381f2f2a122119e76e8190397f5e0ad36aca75dd1c4eb95df45353b0a3518629b7d62d5ccc99a156e531": {
-+   "profile": "nclr_media",
-+   "mod": "netease_flow",
-+   "version": "0.1.8"
-+  },
-+  "c0b10ccc3e28633ec75cd8c975961f21ef066a6d7e08a7403c4c428e498093e0dd2c13cb062119ba4f61e1bce74b994e2bc17168c815652bd5937050ca477fa1": {
-+   "profile": "nclr_media",
-+   "mod": "twilightforest",
-+   "version": "4.10.3972+horizon.2",
-+   "test": "unverified guess"
-+  }
-+ }
-+}
-\ No newline at end of file
 diff --git a/crates/horizon-mod-wasm/src/lib.rs b/crates/horizon-mod-wasm/src/lib.rs
-index c5c294f6cb54859392f81be03b134683e71daa52..0088a0a7708ad5825f9bd3a43a8ef3f772db88c7 100644
+index c5c294f6cb54859392f81be03b134683e71daa52..0845bd9d7d681b106f4b272d9c5c5705554ca209 100644
 --- a/crates/horizon-mod-wasm/src/lib.rs
 +++ b/crates/horizon-mod-wasm/src/lib.rs
 @@ -4,6 +4,7 @@
@@ -81092,7 +81443,7 @@ index c5c294f6cb54859392f81be03b134683e71daa52..0088a0a7708ad5825f9bd3a43a8ef3f7
  ) -> Loaded {
      let (groups, refused) = groups(&packages, side);
      let mut loaded = Loaded {
-@@ -757,92 +795,78 @@ fn load_with_cache(
+@@ -757,92 +795,76 @@ fn load_with_cache(
          }
      };
      for indices in groups {
@@ -81126,15 +81477,13 @@ index c5c294f6cb54859392f81be03b134683e71daa52..0088a0a7708ad5825f9bd3a43a8ef3f7
 +                module: &packages[i].module,
 +            })
 +            .collect();
-+        // Old numeric-ID SDKs share wire layouts but not numeric IDs. Select a profile only
-+        // from the exact `mod.wasm` fingerprint allowlist; never from layout alone.
++        // Classify the SDK once per module, independent of package identity.
 +        let legacy_profiles: std::collections::HashMap<String, crate::legacy_abi1::LegacyProfile> =
 +            indices
 +                .iter()
 +                .zip(&names)
 +                .filter_map(|(&i, name)| {
-+                    let sha512 = horizon_mod_package::manifest::sha512_of(&packages[i].module);
-+                    crate::legacy_abi1::profile_by_module_sha512(&sha512)
++                    crate::legacy_abi1::profile_by_module(&packages[i].module)
 +                        .map(|profile| (name.clone(), profile))
 +                })
 +                .collect();
@@ -81246,7 +81595,7 @@ index c5c294f6cb54859392f81be03b134683e71daa52..0088a0a7708ad5825f9bd3a43a8ef3f7
                  for (module, i) in mods.into_iter().zip(indices) {
                      let manifest = packages[i].manifest.clone();
                      let id = Box::leak(manifest.id.clone().into_boxed_str());
-@@ -853,16 +877,94 @@ fn load_with_cache(
+@@ -853,16 +875,94 @@ fn load_with_cache(
                      loaded.manifests.push(manifest);
                  }
              }
@@ -81346,7 +81695,7 @@ index c5c294f6cb54859392f81be03b134683e71daa52..0088a0a7708ad5825f9bd3a43a8ef3f7
  #[cfg(test)]
  mod tests {
      use super::*;
-@@ -1062,10 +1164,21 @@ mod tests {
+@@ -1062,10 +1162,21 @@ mod tests {
      /// A guest answering `CALLS` as a current mod and running `body` for every other
      /// hook, with the given `horizon_layout`.
      fn subscription_guest(layout: u64, body: &str) -> Vec<u8> {
@@ -81368,7 +81717,7 @@ index c5c294f6cb54859392f81be03b134683e71daa52..0088a0a7708ad5825f9bd3a43a8ef3f7
                  (func (export "horizon_layout") (result i64) i64.const {layout})
                  (func (export "horizon_in") (param i32) (result i32) i32.const 512)
                  (func (export "horizon_hook") (param i32) (result i64) {})
-@@ -1124,7 +1237,7 @@ mod tests {
+@@ -1124,7 +1235,7 @@ mod tests {
      fn a_layout_mismatch_still_advises_rebuilding() {
          crate::test_stack::on_guest_stack(|| {
              let mut package = package("outdated_layout", "1.0.0", "", 'd', "t", "");
@@ -81377,7 +81726,7 @@ index c5c294f6cb54859392f81be03b134683e71daa52..0088a0a7708ad5825f9bd3a43a8ef3f7
              let loaded = load(&subscription_std(), vec![package]);
              assert!(loaded.mods.is_empty());
              assert_eq!(loaded.refused.len(), 1);
-@@ -1163,42 +1276,21 @@ mod tests {
+@@ -1163,42 +1274,21 @@ mod tests {
          let library = declaring("big_lib", 'a', Some(2048));
          let addon = declaring("addon", 'b', Some(1536));
          let plain = declaring("plain", 'c', None);
@@ -81645,7 +81994,7 @@ index 1a7207b93f52efec1a86550b50bd07301b29217e..d44e8d92ec7f425082f11f0b5bb429be
                  |_, _, _| None,
              )
 diff --git a/crates/horizon-mod-wasm/src/runtime.rs b/crates/horizon-mod-wasm/src/runtime.rs
-index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..140af680bc0a8d9f7d4b0ff361a37bcd9e6f1943 100644
+index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..6da01f50e03201e7ae7bc381d72b50e1eb2a4db9 100644
 --- a/crates/horizon-mod-wasm/src/runtime.rs
 +++ b/crates/horizon-mod-wasm/src/runtime.rs
 @@ -127,6 +127,10 @@ pub(crate) struct State {
@@ -81810,7 +82159,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..140af680bc0a8d9f7d4b0ff361a37bcd
              running: Arc::downgrade(&self.running),
              input: self.input.clone(),
              hook: self.hook.clone(),
-@@ -970,11 +1054,60 @@ impl WasmMod {
+@@ -970,11 +1054,59 @@ impl WasmMod {
              drop(std::mem::take(&mut group.store.data_mut().cx.held));
          }
      }
@@ -81830,9 +82179,8 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..140af680bc0a8d9f7d4b0ff361a37bcd
 +        )
 +    }
 +
-+    /// Production loader entry: old numeric-ID layouts are accepted only when the
-+    /// exact package was selected by its `mod.wasm` fingerprint. `None` is reserved for
-+    /// direct (test/fixture) instantiation, which has no package fingerprint to match.
++    /// Production uses generated SDK methods and the guest layout. Direct WAT
++    /// tests without generated methods use the synthetic fixture path.
 +    pub(crate) fn instantiate_profiled(
 +        engine: &Engine,
 +        memory_mib: u32,
@@ -81871,7 +82219,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..140af680bc0a8d9f7d4b0ff361a37bcd
      ) -> Result<Vec<Self>, Refusal> {
          horizon_guest_stack::check_current().map_err(|error| Refusal::Runtime(error.into()))?;
          std::sync::LazyLock::force(&EXPORT_NAMES);
-@@ -992,58 +1125,64 @@ impl WasmMod {
+@@ -992,58 +1124,64 @@ impl WasmMod {
          store.limiter(|state| &mut state.limits);
          store.set_epoch_deadline(horizon_mod_runtime::MAX_GUEST_CALL_BUDGET_MILLIS);
          let mut armed = false;
@@ -81979,7 +82327,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..140af680bc0a8d9f7d4b0ff361a37bcd
          group.store.data_mut().memory = Some(group.memory);
          let mut exports = Vec::new();
          // Every mod of a group shares its memory and std: they must agree exactly.
-@@ -1057,27 +1196,98 @@ impl WasmMod {
+@@ -1057,27 +1195,98 @@ impl WasmMod {
                  continue;
              }
              let load = |e: wasmtime::Error| Refusal::Runtime(format!("{e:#}"));
@@ -82003,21 +82351,21 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..140af680bc0a8d9f7d4b0ff361a37bcd
 -                    game: *mod_api::wire::LAYOUT,
 -                });
 +            let legacy_profile = match profiles {
-+                // Production: the exact package fingerprint must have selected a profile.
-+                Some(profiles) => profiles.get(&name).copied(),
-+                // Direct WAT/unit-test instantiation: the one unambiguously frozen layout
-+                // (7170…) may select its profile. Layout 139… is never guessed.
++                // Current standard libraries use named CALLS, even for a shared layout.
++                Some(profiles) if legacy_std && mod_abi == 1 => profiles.get(&name).copied(),
++                Some(_) => None,
++                // Synthetic WAT tests lack generated Guest method exports.
 +                None => crate::legacy_abi1::profile_by_layout(layout),
 +            };
 +            if let Some(profile) = legacy_profile {
 +                if profile.layout() != layout {
 +                    return Err(Refusal::Runtime(format!(
-+                        "{name}: package profile {profile:?} expects layout {}, but this module has layout {layout}; rebuild with the current SDK",
++                        "{name}: SDK profile {profile:?} expects layout {}, but this module has layout {layout}; rebuild with the current SDK",
 +                        profile.layout()
 +                    )));
 +                }
 +            }
-+            // An old numeric layout that is not explicitly verified for this package must
++            // An old numeric layout that has no matching dispatch table must
 +            // fail closed before initialization/registration can run guest code with the
 +            // wrong import table. (A same-layout current-std 87f37a guest has CALLS and
 +            // does not take this branch.)
@@ -82028,7 +82376,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..140af680bc0a8d9f7d4b0ff361a37bcd
 +            {
 +                return Err(Refusal::Runtime(format!(
 +                    "{name}: this historical pre-87f37a std only serves the old numeric-ID profiles; \
-+                     this mod has layout {layout} but its package fingerprint is not in the verified legacy profile table; \
++                     this mod has layout {layout} but its SDK call IDs are unknown or ambiguous; \
 +                     rebuild with the current SDK"
 +                )));
 +            }
@@ -82086,7 +82434,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..140af680bc0a8d9f7d4b0ff361a37bcd
              match &first {
                  Some((other, calls)) if *calls != table => {
                      return Err(Refusal::MixedGroup {
-@@ -1096,7 +1306,16 @@ impl WasmMod {
+@@ -1096,7 +1305,16 @@ impl WasmMod {
                      }
                  }
              }
@@ -82104,7 +82452,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..140af680bc0a8d9f7d4b0ff361a37bcd
          }
          let lending = group.store.data().lending.clone();
          let running = Arc::new(Running {
-@@ -1114,20 +1333,27 @@ impl WasmMod {
+@@ -1114,20 +1332,27 @@ impl WasmMod {
              .group = Arc::as_ptr(&running) as usize;
          Ok(exports
              .into_iter()
@@ -82146,7 +82494,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..140af680bc0a8d9f7d4b0ff361a37bcd
              .collect())
      }
      /// Refusals answer unavailable without stopping the group; faults stop all members.
-@@ -1283,7 +1509,9 @@ impl WasmMod {
+@@ -1283,7 +1508,9 @@ impl WasmMod {
                  let budget = if class == CallClass::Load {
                      horizon_mod_runtime::MAX_GUEST_CALL_BUDGET_MILLIS
                  } else {
@@ -82157,7 +82505,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..140af680bc0a8d9f7d4b0ff361a37bcd
                          0 => 100,
                          budget => budget,
                      }
-@@ -1302,6 +1530,12 @@ impl WasmMod {
+@@ -1302,6 +1529,12 @@ impl WasmMod {
              return Ok(CallOutcome::Failed(why));
          }
          let budget = store.data().epoch_budget;
@@ -82170,7 +82518,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..140af680bc0a8d9f7d4b0ff361a37bcd
          let depth = store.data().depth + 1;
          if depth > 64 {
              let path = format!("{:?} -> ({}, {id}), limit 64", store.data().path, self.id);
-@@ -1341,7 +1575,10 @@ impl WasmMod {
+@@ -1341,7 +1574,10 @@ impl WasmMod {
          // This guard unwinds before the resource scope, whose native destructors
          // must already see the group stopped.
          let panic_stop = PoisonOnPanic(&self.running.poisoned);
@@ -82182,7 +82530,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..140af680bc0a8d9f7d4b0ff361a37bcd
              if top {
                  for (slot, generation) in self.prepared_releases.take() {
                      w.clear();
-@@ -1385,7 +1622,17 @@ impl WasmMod {
+@@ -1385,7 +1621,17 @@ impl WasmMod {
                  return Err(CallError::Undecodable(WireError::Trailing));
              }
              Ok(value)
@@ -82201,7 +82549,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..140af680bc0a8d9f7d4b0ff361a37bcd
          store.data_mut().inputs[depth] = w;
          store.data_mut().outputs[depth] = output;
          // A failed guest release may leave retained state in the slot.
-@@ -1394,6 +1641,11 @@ impl WasmMod {
+@@ -1394,6 +1640,11 @@ impl WasmMod {
          } else {
              result
          };
@@ -82213,7 +82561,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..140af680bc0a8d9f7d4b0ff361a37bcd
          let fault = match &result {
              Err(CallError::Fault(e)) => Some(fault_reason(e, budget, &mut store.data_mut().limits)),
              // A top-level call that ended without a fault handled any refused growth itself: a
-@@ -1415,10 +1667,11 @@ impl WasmMod {
+@@ -1415,10 +1666,11 @@ impl WasmMod {
              note(why.clone());
              return Ok(CallOutcome::Failed(why));
          }
@@ -82227,7 +82575,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..140af680bc0a8d9f7d4b0ff361a37bcd
              && !self.running.poisoned.swap(true, Ordering::Relaxed);
          let refused = match &result {
              Err(CallError::Refused(error)) => Some(format!("{error:#}")),
-@@ -1451,7 +1704,12 @@ impl WasmMod {
+@@ -1451,7 +1703,12 @@ impl WasmMod {
              }
              Err(CallError::Fault(e)) => {
                  let reason = fault.unwrap_or_default();
@@ -82241,7 +82589,7 @@ index c9e5213f86be6536d324c2c2fde3c5476c5c74c2..140af680bc0a8d9f7d4b0ff361a37bcd
                      log::error!(
                          "wasm mod {} stopped its group: {class:?}, depth {depth}, active epoch budget {budget}: {reason}: {e:#}",
                          self.id
-@@ -1496,7 +1754,12 @@ impl WasmMod {
+@@ -1496,7 +1753,12 @@ impl WasmMod {
          let result = if let Some(entry) = self.prepared_entries.get(&id) {
              entry.call(&mut *store, ()).map_err(CallError::Fault)?
          } else {

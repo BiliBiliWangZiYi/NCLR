@@ -2,6 +2,12 @@
   "comment": "Expected linking, API, initialization and registration result of each compatibility fixture against the current engine's nclr-wasm-verify and ios/wasm-std. Registration is driven through install_parts (permissive dimension shape), so a wrong numeric import table or a registration trap fails here. Runtime hook payload projections still have separate tests.",
   "fixtures": [
     {
+      "name": "legacy-numeric-appleskin-0.4.1",
+      "path": "fixtures/compat/legacy-numeric-appleskin-0.4.1.hmod",
+      "expect": "pass",
+      "note": "Official 0.4.1 alpha, Unlicense, SHA-256 a965a62206873bec0f7e1cde0eab2b9804861da8caa7505f40dee76c1b743b53. Exercises the NclrFood layout and Darwin standard library."
+    },
+    {
       "name": "87f37a-wasm-smoke",
       "path": "fixtures/compat/87f37a-wasm-smoke.hmod",
       "expect": "pass",
@@ -23,13 +29,13 @@
       "name": "legacy-numeric-frozen-keystrokes-3.0.1",
       "path": "fixtures/legacy-wire/keystrokes-3.0.1.hmod",
       "expect": "pass",
-      "note": "Real 69ab572-era numeric-ID package, layout 7170…; exact mod.wasm SHA-512 allowlisted to the Frozen69ab profile. Loads, initializes and registers through the registration-gated verifier; the separate nclr-legacy-wire-probe step also exercises the real registrar."
+      "note": "Real 69ab572-era numeric-ID package, layout 7170…; Frozen69ab generated SDK methods. Loads, initializes and registers through the registration-gated verifier; the separate nclr-legacy-wire-probe step also exercises the real registrar."
     },
     {
       "name": "legacy-numeric-appleskin-0.3.1",
       "path": "fixtures/compat/legacy-numeric-appleskin-0.3.1.hmod",
       "expect": "pass",
-      "note": "Real AppleSkin 0.3.1 package (trimmed to its original manifest + mod.wasm + Cargo.toml/src entries for this regression; orig hmod sha256 ac11fef052a1b894d6370ad23686d60f36a60abab912a9129052ccef418bd7b9). Frozen69ab profile; exact mod.wasm SHA-512 allowlisted; registration must pass."
+      "note": "Real AppleSkin 0.3.1 package (trimmed to its original manifest + mod.wasm + Cargo.toml/src entries for this regression; orig hmod sha256 ac11fef052a1b894d6370ad23686d60f36a60abab912a9129052ccef418bd7b9). Frozen69ab profile; registration must pass."
     },
     {
       "name": "legacy-numeric-twilightforest-horizon.1",
