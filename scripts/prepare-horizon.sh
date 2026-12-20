@@ -94,19 +94,27 @@ PY
 ENGINE_PATCH="$ROOT/patches/nclr-engine-2da1c007.patch"
 PROTOCOL_PATCH="$ROOT/patches/java-multiversion.patch"
 LAUNCH_PATCH="$ROOT/patches/nclr-ios-launch-diagnostics.patch"
+NAV_PATCH="$ROOT/patches/nclr-mob-navigation-mode.patch"
 if [ "$fresh" = true ] || apply_horizon_patch --check "$ENGINE_PATCH" 2>/dev/null; then
     apply_horizon_patch "$ENGINE_PATCH"
     apply_horizon_patch "$PROTOCOL_PATCH"
     apply_horizon_patch "$LAUNCH_PATCH"
-elif python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH"; then
-    echo "NCLR engine, multiplayer and launch-diagnostics patches already applied"
+    apply_horizon_patch "$NAV_PATCH"
+elif python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH"; then
+    echo "NCLR engine, multiplayer, launch-diagnostics and navigation-mode patches already applied"
+elif python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" &&
+    apply_horizon_patch --check "$NAV_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$NAV_PATCH"
+    echo "NCLR engine, multiplayer and launch-diagnostics patches already applied; added mob navigation mode"
 elif python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" &&
     apply_horizon_patch --check "$LAUNCH_PATCH" 2>/dev/null; then
     apply_horizon_patch "$LAUNCH_PATCH"
-    echo "NCLR engine and multiplayer patches already applied; added launch diagnostics"
+    apply_horizon_patch "$NAV_PATCH"
+    echo "NCLR engine and multiplayer patches already applied; added launch diagnostics and mob navigation mode"
 elif python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH"; then
     apply_horizon_patch "$PROTOCOL_PATCH"
     apply_horizon_patch "$LAUNCH_PATCH"
+    apply_horizon_patch "$NAV_PATCH"
 else
     echo "Engine patch set differs from $PIN. Prepare in a new HORIZON_DIR." >&2
     exit 1

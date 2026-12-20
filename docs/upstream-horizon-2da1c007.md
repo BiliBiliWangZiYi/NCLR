@@ -420,3 +420,22 @@ V2.0.1 的 `engine.log` 停在 `Error while loading narrator: Unsupported platfo
 
 读法与仍需用户提供的 `.ips` 见 `docs/ios-launch-diagnostics.md`。在没有新日志和
 `.ips` 之前，不能把这次退出断定为 Jetsam 或 watchdog。
+
+## Issue #61：WASM 自定义生物的导航/移动模式切换（2026-12-20）
+
+按 issue 允许的“先做两种模式”，第一版实现地面 ↔ 自动飞行：
+
+- Wire 枚举 `MobNavigationMode { Ground, Flying }`（`mod_api::MobNavigationMode`）。
+- `Backend::mob_navigation_mode`（import **2081**）读取当前模式；
+  `BackendMut::mob_set_navigation_mode`（import **2082**）切换并返回是否成功。
+- `Ground` 为 `NavKind::Ground` + `MoveKind::Ground`（并恢复重力）；
+  `Flying` 为 `NavKind::Flying` + `MoveKind::Flying { max_turn: 20, hovers: true }`
+  与 `required_path_length = 48`。切换前清空路径、目标、移动愿望与速度；过期/不可用、
+  客户端、dragon、水生/两栖/自定义等其他组合，以及导航借给控制乘客的 mob 明确拒绝。
+- 改动位于独立的 `patches/nclr-mob-navigation-mode.patch`，在
+  `prepare-horizon.sh` 中排在 engine / protocol / launch-diagnostics 之后；contract
+  追加 import 2081–2082，`source_sha256` 与 `generated_host_sha256` 已刷新。详见
+  `docs/wasm-mob-navigation-mode.md`。
+
+Issue #62（多部位受击框）与 #63（骑乘中动态乘客座位）涉及服务端命中/同步到客户端的
+新协议数据与更多引擎状态，尚未实现，已分别回复说明拆分方案。
