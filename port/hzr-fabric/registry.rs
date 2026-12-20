@@ -146,6 +146,7 @@ pub(crate) struct Mapping {
 fn resolve(data: &[u8], local: &Builtin, catalog: &Catalog) -> Result<Mapping> {
     let tables = decode(data)?;
     let mut map = Mapping::default();
+    let mut seen_states = HashSet::new();
     for (key, table) in &tables {
         let ids = local.get(key);
         if matches!(key.as_str(), ITEMS | BLOCKS | COMPONENTS) && ids.is_none() {
@@ -171,22 +172,33 @@ fn resolve(data: &[u8], local: &Builtin, catalog: &Catalog) -> Result<Mapping> {
                 continue;
             }
             if key == BLOCKS {
-                // Block IDs and global state IDs belong to different spaces.
-                // Only local single-state models have a known footprint here.
-                let state = catalog
-                    .blocks
-                    .get(entry)
-                    .copied()
-                    .filter(|v| *v >= catalog.vanilla_states)
-                    .ok_or_else(|| {
-                        invalid(format!(
-                            "缺少方块或不支持其状态 {entry}，请核对已启用的 JAR"
-                        ))
-                    })?;
+                // The server orders blocks by registry ID. Each contributes
+                // a complete run of state IDs, in Java property order.
+                let states = catalog.blocks.get(entry).ok_or_else(|| {
+                    if catalog.namespaces.contains(ns) {
+                        invalid(format!("已加载 {ns}，但未能从资源解析方块 {entry} 的状态"))
+                    } else {
+                        invalid(format!("缺少方块 {entry}，请核对已启用的 JAR"))
+                    }
+                })?;
+                if states.is_empty() {
+                    return Err(invalid(format!(
+                        "无法确定方块 {entry} 的状态组合或枚举顺序"
+                    )));
+                }
+                if states.len() > super::states::MAX_STATES_PER_BLOCK
+                    || states.iter().any(|&id| {
+                        id < catalog.vanilla_states
+                            || id >= crate::mod_content::MAX_STATES
+                            || !seen_states.insert(id)
+                    })
+                {
+                    return Err(invalid(format!("方块 {entry} 的本地状态映射无效")));
+                }
                 map.states
                     .get_or_insert_with(|| (catalog.vanilla_states, Vec::new()))
                     .1
-                    .push(state);
+                    .extend_from_slice(states);
             } else if key == ITEMS {
                 if !catalog.items.contains(entry) && ids.and_then(|i| i.id(entry)).is_none() {
                     return Err(invalid(format!(
@@ -380,7 +392,11 @@ mod tests {
             items: ["one:red", "one:blue", "two:other"]
                 .map(str::to_owned)
                 .into(),
-            blocks: [("one:red".to_owned(), 601), ("one:blue".to_owned(), 600)].into(),
+            blocks: [
+                ("one:red".to_owned(), vec![601]),
+                ("one:blue".to_owned(), vec![600]),
+            ]
+            .into(),
             vanilla_states: 600,
             ..Catalog::default()
         };
@@ -408,6 +424,29 @@ mod tests {
             assert_eq!(remote.fabric_states, Some((600, states)));
             assert_eq!(local.get(ITEMS).unwrap().names.len(), 1);
             assert!(remote.fresh_owned_heap_bytes() > 0);
+        }
+    }
+
+    #[test]
+    fn remote_block_order_concatenates_complete_local_state_runs() {
+        for (reversed, expected) in [
+            (false, vec![603, 604, 602, 601, 600]),
+            (true, vec![600, 603, 604, 602, 601]),
+        ] {
+            let (wire, local, mut catalog) = fixture(reversed);
+            catalog
+                .blocks
+                .insert("one:red".into(), vec![603, 604, 602, 601]);
+            let serialized = serde_json::to_vec(&catalog).unwrap();
+            let restored = serde_json::from_slice(&serialized).unwrap();
+            assert_eq!(
+                resolve(&wire, &local, &restored).unwrap().states,
+                Some((600, expected))
+            );
+            for invalid in [vec![], vec![599], vec![600], vec![601, 601], vec![u32::MAX]] {
+                catalog.blocks.insert("one:red".into(), invalid);
+                assert!(resolve(&wire, &local, &catalog).is_err());
+            }
         }
     }
 

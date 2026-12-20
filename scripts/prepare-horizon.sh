@@ -268,6 +268,23 @@ else
     exit 1
 fi
 
+BLOCK_STATES_PATCH="$ROOT/patches/fabric-block-states.patch"
+SCREENS_PATCH="$ROOT/patches/fabric-screens.patch"
+for patch in "$BLOCK_STATES_PATCH" "$SCREENS_PATCH"; do
+    if [ "$fresh" = true ]; then
+        apply_horizon_patch "$patch"
+    elif python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$FABRIC_PATCH" "$POLYMER_PATCH" "$REGISTRY_PATCH" "$JAVA_STORAGE_PATCH" "$patch"; then
+        echo "$(basename "$patch") already applied"
+    elif [ "$patch" = "$BLOCK_STATES_PATCH" ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$FABRIC_PATCH" "$POLYMER_PATCH" "$REGISTRY_PATCH" "$JAVA_STORAGE_PATCH"; then
+        apply_horizon_patch "$patch"
+    elif [ "$patch" = "$SCREENS_PATCH" ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$FABRIC_PATCH" "$POLYMER_PATCH" "$REGISTRY_PATCH" "$JAVA_STORAGE_PATCH" "$BLOCK_STATES_PATCH"; then
+        apply_horizon_patch "$patch"
+    else
+        echo "Fabric screen patch set differs from $PIN. Prepare in a new HORIZON_DIR." >&2
+        exit 1
+    fi
+done
+
 if [ "$terrain_applied" = false ]; then
     apply_horizon_patch "$TERRAIN_PATCH"
 fi
@@ -325,6 +342,7 @@ cp "$ROOT/tools/multiversion/game.rs" \
 cp "$ROOT/port/hzr-fabric/mod.rs" "$HORIZON_DIR/crates/horizon-client/src/fabric_items.rs"
 mkdir -p "$HORIZON_DIR/crates/horizon-client/src/fabric_items"
 cp "$ROOT/port/hzr-fabric/registry.rs" "$ROOT/port/hzr-fabric/assets.rs" \
+    "$ROOT/port/hzr-fabric/states.rs" "$ROOT/port/hzr-fabric/screens.rs" \
     "$HORIZON_DIR/crates/horizon-client/src/fabric_items/"
 cp "$ROOT/port/hzr-fabric/polymer.rs" "$HORIZON_DIR/crates/horizon-client/src/polymer.rs"
 # The engine patch carries the frozen NclRf ABI 1 contract and the media/food/

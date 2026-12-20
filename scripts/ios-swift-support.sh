@@ -162,6 +162,7 @@ import sys
 expected = {
     b"nclr.java-native-server", b"mods-java", b"fabric:registry/sync/complete",
     b"nclr-fabric-catalog.json", b"fabric_component_codecs.json", b"nclr:fabric/",
+    b"jar client assets with block state mappings v3", b"fabric_screens.json", b"static container screens",
     b"polymer:sync/creative_tab/contents/add", b"duckmod:duck_variant", b"duck_spawn_egg",
     b"data/duckmod/horizon_entity_model/duck.json", b"duckmod:entity/duck/duck_cold_baby",
     b"netherite_nugget", b"Netherite Nuggets",

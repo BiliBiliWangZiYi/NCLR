@@ -1,0 +1,60 @@
+diff --git a/crates/horizon-client/src/mod_content.rs b/crates/horizon-client/src/mod_content.rs
+--- a/crates/horizon-client/src/mod_content.rs
++++ b/crates/horizon-client/src/mod_content.rs
+@@ -1877,9 +1877,45 @@
+         let lang = lang_names::for_mods(&sorted);
+         let (vanilla_contexts, warnings) = vanilla_contexts(base, &sorted, &facts, &range)?;
+         let mut fabric = crate::fabric_items::Catalog::new(mods, names.len() as u32);
++        // Blockstate JSON describes model selectors, not the wire order of
++        // enum values. Read that order from the pinned vanilla state rows.
++        let mut orders = crate::fabric_items::StateOrders::default();
++        if blocks
++            .iter()
++            .any(|b| !b.decl.state_properties.is_empty() && fabric.blocks.contains_key(&b.decl.id))
++            && let Some(J::Arr(rows)) = facts.get("states")
++        {
++            let mut offset = 0;
++            for group in names.chunk_by(|a, b| a == b) {
++                let block_rows = &rows[offset..offset + group.len()];
++                offset += group.len();
++                orders.observe(
++                    block_rows
++                        .iter()
++                        .filter_map(|row| {
++                            let J::Arr(row) = row else { return None };
++                            let J::Obj(props) = row.get(4)?.get("properties")? else {
++                                return None;
++                            };
++                            Some(props)
++                        })
++                        .flatten()
++                        .filter_map(|(key, value)| match value {
++                            J::Str(value) => Some((key.as_str(), value.as_str())),
++                            _ => None,
++                        }),
++                );
++            }
++        }
+         for block in &blocks {
+-            if let Some(state) = fabric.blocks.get_mut(&block.decl.id) {
+-                *state = block.rename.first;
++            if let Some(ids) = fabric.blocks.get_mut(&block.decl.id) {
++                *ids = orders
++                    .wire_ids(
++                        &block.decl.state_properties,
++                        block.rename.first,
++                        block.state_combinations().map(|(_, combo)| combo),
++                    )
++                    .unwrap_or_default();
+             }
+         }
+         Ok(Plan {
+@@ -4029,7 +4065,7 @@
+     for m in mods {
+         parts.push(m.id.clone());
+         if m.content.jar_assets_only {
+-            parts.push("jar client assets with equippable prototypes v2".to_owned());
++            parts.push("jar client assets with block state mappings v3".to_owned());
+         }
+         parts.push(format!("jars {}", serde_json::to_string(&m.jars)?));
+         for jar in &m.jars {

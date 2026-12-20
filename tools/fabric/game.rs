@@ -4,6 +4,7 @@ use super::*;
 use horizon_assets::item_model::DisplayContext;
 use horizon_client::fabric_items::{ITEM, convert};
 use horizon_client::menu::Input;
+use horizon_protocol::packets::play::{self, Clientbound as C};
 use std::{
     io::Write,
     path::PathBuf,
@@ -891,10 +892,9 @@ fn fabric_dynamic_round_trip() {
             let mut legacy = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
             for i in 0..source.len() {
                 let file = source.by_index(i).unwrap();
-                if !file
-                    .name()
-                    .unwrap()
-                    .ends_with("/nclr/fabric_component_codecs.json")
+                let path = file.name().unwrap();
+                if !path.ends_with("/nclr/fabric_component_codecs.json")
+                    && !path.ends_with("/nclr/fabric_screens.json")
                 {
                     legacy.raw_copy_file(file).unwrap();
                 }
@@ -971,17 +971,63 @@ fn fabric_dynamic_round_trip() {
                     p.y.floor() as i32,
                     p.z.floor() as i32,
                 );
+                let requested = std::env::var("NCLR_STATES").unwrap_or_default();
+                let states: Vec<_> = requested
+                    .split(';')
+                    .filter(|s| !s.is_empty())
+                    .enumerate()
+                    .map(|(i, text)| {
+                        let (name, properties) = text.split_once('[').unwrap_or((text, ""));
+                        let properties: Vec<_> = properties
+                            .trim_end_matches(']')
+                            .split(',')
+                            .filter_map(|s| s.split_once('='))
+                            .collect();
+                        (x + i as i32 % 6, z + 1 + i as i32 / 6, name, properties)
+                    })
+                    .collect();
                 let matches_block = |g: &Game<'_>| {
-                    g.pack
-                        .assets
-                        .registry
+                    let registry = g.pack.assets.registry;
+                    registry
                         .state(g.world.block(x, y, z))
                         .is_some_and(|s| s.name == block)
+                        && states.iter().all(|(x, z, name, props)| {
+                            registry.state(g.world.block(*x, y, *z)).is_some_and(|s| {
+                                s.name == *name
+                                    && s.properties.len() == props.len()
+                                    && props.iter().all(|&(k, v)| {
+                                        s.properties.get(k).is_some_and(|actual| actual == v)
+                                    })
+                            })
+                        })
+                };
+                let check_models = |g: &Game<'_>| {
+                    for (x, z, name, props) in &states {
+                        let id = g.world.block(*x, y, *z);
+                        let models = g.pack.render.model_catalog.collect_seeded(id, 0).unwrap();
+                        assert!(!models.is_empty(), "no model for {name} {props:?}");
+                        for (variant, model) in models {
+                            assert!(
+                                !model.faces.is_empty() && model.particle.is_some(),
+                                "missing geometry or sprite for {name} {props:?}"
+                            );
+                            assert!(
+                                variant.model.starts_with(name.split_once(':').unwrap().0),
+                                "unexpected model for {name}: {}",
+                                variant.model
+                            );
+                            println!(
+                                "STATE {} {name} {props:?} model={} rotation={:?}",
+                                id.0, variant.model, variant.rotations
+                            );
+                        }
+                    }
                 };
                 mark("JOINED");
                 wait(g, "server stack and block update", |g| {
                     slot(g, &give, 1).is_some() && matches_block(g)
                 });
+                check_models(g);
                 let received = |g: &Game<'_>| {
                     let stack = &g.inventory[slot(g, &give, 1).unwrap()];
                     let patch = stack.as_ref().unwrap().wire_patch();
@@ -1131,7 +1177,13 @@ fn fabric_dynamic_round_trip() {
                 wait(g, "persisted stacks and chunk palette", |g| {
                     slot(g, &give, 1).is_some() && slot(g, &take, 1).is_some() && matches_block(g)
                 });
+                check_models(g);
                 assert_eq!(received(g), patch, "component patch changed on rejoin");
+                if let Ok(spec) = std::env::var("NCLR_MENU")
+                    && !spec.is_empty()
+                {
+                    static_screen_round_trip(g, [x, y, z], &spec);
+                }
                 expected_categories(g);
                 if let Some(kit) = kits.first() {
                     survival_requip(g, kit);
@@ -1142,4 +1194,109 @@ fn fabric_dynamic_round_trip() {
             },
         );
     });
+}
+
+/// Server-backed screen test. The server decides whether each click is valid.
+/// Exercise the actual GUI hitboxes, resource draw and normal slot click path.
+fn static_screen_round_trip(g: &mut Game<'_>, pos: [i32; 3], spec: &str) {
+    let mut parts = spec.split(',');
+    let id = parts.next().unwrap();
+    let index = parts.next().unwrap().parse::<usize>().unwrap();
+    let item = parts.next().unwrap();
+    let layout = g
+        .fabric_screen(id)
+        .expect("no negotiated static screen")
+        .clone();
+    println!("STATIC {id} layout={layout:?}");
+    mark("MENU");
+    wait(g, "menu input", |g| slot(g, item, 1).is_some());
+    let original = slot(g, item, 1).unwrap();
+    let open = |g: &mut Game<'_>, expect_texture: bool| {
+        g.remote_click_block(pos);
+        wait(g, "server opened static menu", |g| {
+            g.remote_menu_type() == Some(id)
+                && g.native_screen_shown()
+                && g.remote.as_ref().unwrap().fabric_window.is_some()
+        });
+        let window = g.remote_menu().0;
+        assert!(window > 0);
+        let mut batch = horizon_client::hud::HudBatch::scratch([640, 480]);
+        let (ox, oy) = g.inventory_origin(&batch);
+        assert!(g.draw_native_screen(&mut batch, ox, oy));
+        if expect_texture {
+            assert!(!batch.pictures.is_empty());
+            let uv =
+                [0, 1].map(|axis| f32::from(layout.size[axis]) / f32::from(layout.sheet[axis]));
+            assert!(batch.vertices.iter().any(|v| v.uv == uv));
+        } else {
+            assert!(batch.pictures.is_empty());
+            assert!(batch.vertices.len() >= 4 * 3 * (layout.slots.len() + 36));
+        }
+        for (i, [x, y]) in layout.slots.iter().copied().enumerate() {
+            assert_eq!(
+                g.slot_at(&batch, ox + f32::from(x) + 8., oy + f32::from(y) + 8.),
+                Some(300 + i)
+            );
+            assert_eq!(g.wire_menu_slot(id, 300 + i), Some(i));
+        }
+        for i in 0..36 {
+            let (x, y) = g.slot_position(i);
+            assert_eq!(g.slot_at(&batch, ox + x + 8., oy + y + 8.), Some(i));
+            assert_eq!(
+                g.wire_menu_slot(id, i),
+                Some(layout.slots.len() + (i + 27) % 36)
+            );
+        }
+        window
+    };
+    let window = open(g, layout.texture.is_some());
+    let target = 300 + index;
+    // No input may leave the client before slot-count validation.
+    g.remote.as_mut().unwrap().fabric_window = None;
+    assert_eq!(g.wire_menu_slot(id, target), None);
+    assert!(!g.remote_menu_ops(&[(Some(original), 0, Input::Pickup)]));
+    assert!(!g.remote_menu_ops(&[(None, 0, Input::Pickup)]));
+    g.remote.as_mut().unwrap().fabric_window = Some(window);
+    let click =
+        |g: &mut Game<'_>, slot| assert!(g.click_open_inventory(Some(slot), 0, Input::Pickup));
+    let holding = |g: &Game<'_>| g.carried.as_ref().is_some_and(|s| &*s.item == item);
+    click(g, original);
+    wait(g, "pickup from player", holding);
+    click(g, target);
+    wait(g, "server accepted input", |g| {
+        g.carried.is_none() && g.slot_view(target).is_some_and(|s| &*s.item == item)
+    });
+    click(g, target);
+    wait(g, "pickup from machine", holding);
+    click(g, original);
+    wait(g, "returned to player", |g| {
+        g.carried.is_none() && slot(g, item, 1) == Some(original)
+    });
+    g.close_container();
+    g.set_screen(Screen::Playing);
+    assert!(!g.native_screen_shown() && g.remote_menu_type().is_none());
+    // Exercise the plain slot frames even if a pack invalidates the PNG.
+    g.remote
+        .as_mut()
+        .unwrap()
+        .fabric_screens
+        .get_mut(id)
+        .unwrap()
+        .texture = Some("test:textures/gui/unavailable_screen.png".to_owned());
+    let reopened = open(g, false);
+    assert_ne!(window, reopened);
+    assert!(g.slot_view(target).is_none());
+    assert_eq!(slot(g, item, 1), Some(original));
+    // A stale layout must not remap the first player slot into the machine.
+    // Inject one short full-content update after the real reopen round trip.
+    g.apply_packet(C::ContainerSetContent(play::ContainerSetContent {
+        container: reopened,
+        state: 42,
+        items: vec![None; layout.slots.len() + 35],
+        carried: None,
+    }))
+    .unwrap();
+    assert!(g.remote_menu_type().is_none() && !g.native_screen_shown());
+    assert_eq!(slot(g, item, 1), Some(original));
+    mark("MENU_OK");
 }

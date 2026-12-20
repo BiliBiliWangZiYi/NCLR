@@ -9,10 +9,14 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(crate) struct Catalog {
     pub namespaces: BTreeSet<String>,
     pub items: BTreeSet<String>,
-    pub blocks: BTreeMap<String, u32>,
+    /// Local state IDs in Java enumeration order, one list per block.
+    /// Empty when the asset exists but its layout cannot be established.
+    pub blocks: BTreeMap<String, Vec<u32>>,
     pub vanilla_states: u32,
     #[serde(default)]
     pub codecs: BTreeMap<String, String>,
+    #[serde(default)]
+    pub screens: super::screens::Screens,
 }
 
 impl Catalog {
@@ -23,7 +27,17 @@ impl Catalog {
             vanilla_states,
             ..Self::default()
         };
+        let mut seen_screens = BTreeSet::new();
         for m in mods.iter().filter(|m| m.content.jar_assets_only) {
+            if let Some(screens) = super::screens::read(&m.content, &m.id) {
+                for (key, screen) in screens {
+                    if seen_screens.insert(key.clone()) {
+                        c.screens.insert(key, screen);
+                    } else {
+                        c.screens.remove(&key);
+                    }
+                }
+            }
             c.namespaces.extend(m.content.namespaces.iter().cloned());
             let key = format!("assets/{}/nclr/fabric_component_codecs.json", m.id);
             if m.content.files.binary_search(&key).is_ok()
@@ -43,7 +57,7 @@ impl Catalog {
             }
             c.items.extend(m.content.items.iter().map(|i| i.id.clone()));
             for b in &m.content.blocks {
-                c.blocks.insert(b.id.clone(), 0);
+                c.blocks.insert(b.id.clone(), Vec::new());
                 if b.item {
                     c.items.insert(b.id.clone());
                 }
@@ -127,6 +141,7 @@ pub fn apply_armor_tags<'a>(
 pub(crate) fn prepare_assets(content: &mut Content) -> crate::Result<()> {
     let mut items = BTreeSet::new();
     let mut blocks = Vec::new();
+    let mut state_budget = super::states::MAX_STATES_PER_JAR;
     let mut reader = content.reader()?;
     // Older imports retain these files in the archive. Read just the four
     // direct membership lists as hints, without installing a local data pack.
@@ -168,17 +183,12 @@ pub(crate) fn prepare_assets(content: &mut Content) -> crate::Result<()> {
                 equipment.insert(id, layers);
             }
         } else if let Some(id) = asset_id(file, "blockstates/") {
-            // A block registry does not describe the state space. Only infer
-            // one state for an unconditional variant. Never guess the stride
-            // of a property-driven block and shift the rest of the palette.
             let data = reader.read(file)?;
-            if let Ok(json) = serde_json::from_slice::<serde_json::Value>(&data)
-                && json.get("multipart").is_none()
-                && let Some(variants) = json["variants"].as_object()
-                && variants.len() == 1
-                && variants.contains_key("")
-            {
-                blocks.push(id);
+            if let Some((properties, count)) = super::states::infer(&data) {
+                state_budget = state_budget
+                    .checked_sub(count)
+                    .ok_or("Fabric JAR exceeds the block state limit")?;
+                blocks.push((id, properties));
             }
         }
         if items.len() > 8192 || blocks.len() > 1024 {
@@ -186,10 +196,11 @@ pub(crate) fn prepare_assets(content: &mut Content) -> crate::Result<()> {
         }
     }
     drop(reader);
-    for id in blocks {
+    for (id, state_properties) in blocks {
         content.blocks.push(Block {
             item: items.remove(&id),
             id,
+            state_properties,
             template: "minecraft:stone".into(),
             ..Default::default()
         });
