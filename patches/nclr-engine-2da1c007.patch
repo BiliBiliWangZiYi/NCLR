@@ -90657,3 +90657,18 @@ index 27f4dc6..0c4f1d5 100644
 +    #[access(ClientSetup)]
 +    fn data_file_import(&self, mod_id: &str) -> DataFileImport;
  }
+diff --git a/crates/horizon-client-render/src/gfx/mesh_shader.rs b/crates/horizon-client-render/src/gfx/mesh_shader.rs
+--- a/crates/horizon-client-render/src/gfx/mesh_shader.rs
++++ b/crates/horizon-client-render/src/gfx/mesh_shader.rs
+@@ -279,6 +279,11 @@
+ 
+ /// Computes the adapter offer status for hardware mesh shaders (`MeshPipelineOffer`).
+ pub(super) fn adapter_offer(adapter: &wgpu::Adapter) -> crate::graphics::MeshPipelineOffer {
++    // Hardware mesh-shader terrain draws no solid terrain on iOS Metal: blocks vanish and
++    // only translucent fluids remain visible. Keep iOS on the regular MDI/Flat terrain paths.
++    if cfg!(target_os = "ios") {
++        return crate::graphics::MeshPipelineOffer::Unsupported;
++    }
+     if adapter.get_info().device_type == wgpu::DeviceType::Cpu {
+         crate::graphics::MeshPipelineOffer::Software
+     } else if adapter.features().contains(MESH_SHADER) {
