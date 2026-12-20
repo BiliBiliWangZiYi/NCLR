@@ -65,6 +65,7 @@ static void NCLRInviteAction(uint32_t number, bool share) {
     });
 }
 
+extern char *horizon_ios_java_mod_directory(void);
 extern void horizon_ios_set_java_native_server(uint8_t enabled);
 extern char *horizon_ios_convert_fabric_item(const char *input, const char *output, uint8_t *duck);
 extern uint8_t horizon_ios_fabric_codec_upgrade(const char *installed, const char *converted);
@@ -3636,11 +3637,12 @@ static NSDictionary<NSString *, NSNumber *> *NCLRReadModSwitches(void) {
     NSString *text = [NSString stringWithContentsOfFile:NCLRModSwitchesPath()
                                                encoding:NSUTF8StringEncoding error:nil];
     NSMutableDictionary *switches = [NSMutableDictionary dictionary];
+    NSString *prefix = @"mod.";
     for (NSString *line in [text componentsSeparatedByString:@"\n"]) {
-        if (![line hasPrefix:@"mod."]) continue;
+        if (![line hasPrefix:prefix]) continue;
         NSRange colon = [line rangeOfString:@":"];
         if (colon.location == NSNotFound) continue;
-        NSString *key = [line substringWithRange:NSMakeRange(3, colon.location - 3)];
+        NSString *key = [line substringWithRange:NSMakeRange(prefix.length, colon.location - prefix.length)];
         NSString *value = [[line substringFromIndex:colon.location + 1]
             stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
         switches[key] = @([value isEqualToString:@"true"]);
@@ -4723,6 +4725,7 @@ static NSString *const kNCLRJavaNativeServerID = @"nclr.java-native-server";
 - (void)setMod:(NCLRMod *)mod enabled:(BOOL)enabled;
 - (NSString *)versionsDirectory;
 - (NSString *)modsDirectory;
+- (NSString *)javaModsDirectory;
 - (NSString *)configPath;
 @end
 
@@ -4754,6 +4757,14 @@ static NSString *const kNCLRJavaNativeServerID = @"nclr.java-native-server";
     // Horizon reads content mods from `horizon-mods`, not the old `mods`
     // folder. Keep the launcher's import destination in sync with the engine.
     NSString *path = [NCLRDocuments() stringByAppendingPathComponent:@"horizon-mods"];
+    NCLRCreateDirectory(path);
+    return path;
+}
+
+- (NSString *)javaModsDirectory {
+    char *name = horizon_ios_java_mod_directory();
+    NSString *path = [NCLRDocuments() stringByAppendingPathComponent:[NSString stringWithUTF8String:name]];
+    nclr_community_free(name);
     NCLRCreateDirectory(path);
     return path;
 }
@@ -4892,42 +4903,86 @@ static NSString *const kNCLRJavaNativeServerID = @"nclr.java-native-server";
         if (![file.pathExtension.lowercaseString isEqualToString:@"hmod"]) {
             continue;
         }
+        NSString *source = [legacy stringByAppendingPathComponent:file];
+        NSDictionary *info = NCLRLocalModInfo(source);
+        if ([info[@"jarProfile"] boolValue]) {
+            [self moveJavaMod:source identifier:info[@"id"] toDirectory:self.javaModsDirectory];
+            continue;
+        }
         NSString *destination = [self.modsDirectory stringByAppendingPathComponent:file];
         if (![[NSFileManager defaultManager] fileExistsAtPath:destination]) {
-            [[NSFileManager defaultManager] copyItemAtPath:[legacy stringByAppendingPathComponent:file]
+            [[NSFileManager defaultManager] copyItemAtPath:source
                                                     toPath:destination error:nil];
         }
     }
 }
 
+// Move only packages identified by their manifest. A failed move leaves the
+// original available to the Java profile and will be retried on the next scan.
+- (BOOL)moveJavaMod:(NSString *)source identifier:(NSString *)identifier toDirectory:(NSString *)folder {
+    NSFileManager *files = NSFileManager.defaultManager;
+    NSString *name = source.lastPathComponent;
+    if ([files destinationOfSymbolicLinkAtPath:folder error:NULL]) return NO;
+    NSString *target = [folder stringByAppendingPathComponent:name];
+    NSError *problem = nil;
+    if ([files fileExistsAtPath:target]) {
+        NSDictionary *existing = NCLRLocalModInfo(target);
+        if ([existing[@"jarProfile"] boolValue] && [identifier isEqualToString:existing[@"id"]]) {
+            if ([files contentsEqualAtPath:source andPath:target]) {
+                return [files removeItemAtPath:source error:NULL];
+            }
+            // Keep the installed version active and retain the other bytes outside the scan.
+            target = [folder stringByAppendingPathComponent:
+                [NSString stringWithFormat:@"%@.%@.bak", identifier, NSUUID.UUID.UUIDString]];
+        } else {
+            target = [folder stringByAppendingPathComponent:
+                [NSUUID.UUID.UUIDString stringByAppendingPathExtension:@"hmod"]];
+        }
+    }
+    if (![files moveItemAtPath:source toPath:target error:&problem]) {
+        NSLog(@"Could not migrate Java mod %@: %@", name, problem.localizedDescription);
+        return NO;
+    }
+    return YES;
+}
+
 - (void)reloadMods {
     [self.mods removeAllObjects];
-    NSArray<NSString *> *files = [[NSFileManager defaultManager]
-        contentsOfDirectoryAtPath:self.modsDirectory error:nil];
+    NSString *normal = self.modsDirectory;
+    NSString *java = self.javaModsDirectory;
     NSDictionary *enabled = [[NSUserDefaults standardUserDefaults] dictionaryForKey:@"NCLRModsEnabled"] ?: @{};
     NSDictionary *switches = NCLRReadModSwitches();
-    for (NSString *file in files) {
-        NSString *extension = file.pathExtension.lowercaseString;
-        if (![extension isEqualToString:@"hmod"]) {
-            continue;
+    // Scan the old location first, even when the selected version is ordinary.
+    for (NSString *folder in @[normal, java]) {
+        BOOL javaFolder = [folder isEqualToString:java];
+        if (javaFolder && !self.javaNativeServer) continue;
+        for (NSString *file in [NSFileManager.defaultManager contentsOfDirectoryAtPath:folder error:nil]) {
+            if (![file.pathExtension.lowercaseString isEqualToString:@"hmod"]) continue;
+            NSString *path = [folder stringByAppendingPathComponent:file];
+            NSDictionary *info = NCLRLocalModInfo(path);
+            BOOL converted = [info[@"jarProfile"] boolValue];
+            if (javaFolder && !converted) continue;
+            if (!javaFolder && converted) {
+                if ([self moveJavaMod:path identifier:info[@"id"] toDirectory:java]) continue;
+                if (!self.javaNativeServer) continue;
+            }
+            NCLRMod *mod = [[NCLRMod alloc] init];
+            mod.name = file;
+            mod.path = path;
+            NSDictionary *attributes = [NSFileManager.defaultManager attributesOfItemAtPath:path error:nil];
+            mod.size = [attributes[NSFileSize] unsignedLongLongValue];
+            mod.jarProfile = converted;
+            mod.identifier = NCLRString(info[@"id"]) ?: file.stringByDeletingPathExtension;
+            mod.versionMismatch = [info[@"versionMismatch"] boolValue];
+            NSString *key = converted ? [@"java/" stringByAppendingString:mod.identifier] : file;
+            NSNumber *state = switches[mod.identifier] ?: enabled[key] ?: enabled[file];
+            mod.enabled = state.boolValue;
+            [self.mods addObject:mod];
         }
-        NSString *path = [self.modsDirectory stringByAppendingPathComponent:file];
-        NSDictionary *attributes = [[NSFileManager defaultManager] attributesOfItemAtPath:path error:nil];
-        NCLRMod *mod = [[NCLRMod alloc] init];
-        mod.name = file;
-        mod.path = path;
-        mod.size = [attributes[NSFileSize] unsignedLongLongValue];
-        NSDictionary *info = NCLRLocalModInfo(path);
-        mod.jarProfile = [info[@"jarProfile"] boolValue];
-        if (mod.jarProfile && !self.javaNativeServer) continue;
-        mod.identifier = NCLRString(info[@"id"]) ?: file.stringByDeletingPathExtension;
-        mod.versionMismatch = [info[@"versionMismatch"] boolValue];
-        NSNumber *gameSwitch = switches[mod.identifier];
-        mod.enabled = gameSwitch != nil ? gameSwitch.boolValue : [enabled[file] boolValue];
-        [self.mods addObject:mod];
     }
     [self.mods sortUsingComparator:^NSComparisonResult(NCLRMod *a, NCLRMod *b) {
-        return [a.name localizedCaseInsensitiveCompare:b.name];
+        NSComparisonResult order = [a.name localizedCaseInsensitiveCompare:b.name];
+        return order == NSOrderedSame ? [a.path compare:b.path] : order;
     }];
 }
 
@@ -4939,7 +4994,7 @@ static NSString *const kNCLRJavaNativeServerID = @"nclr.java-native-server";
         }
         uint8_t duck = 0;
         NSString *temporaryName = [NSUUID.UUID.UUIDString stringByAppendingPathExtension:@"hmod"];
-        NSString *temporary = [self.modsDirectory stringByAppendingPathComponent:temporaryName];
+        NSString *temporary = [self.javaModsDirectory stringByAppendingPathComponent:temporaryName];
         BOOL scoped = [url startAccessingSecurityScopedResource];
         char *failure = horizon_ios_convert_fabric_item(url.fileSystemRepresentation,
                                                        temporary.fileSystemRepresentation, &duck);
@@ -4960,7 +5015,7 @@ static NSString *const kNCLRJavaNativeServerID = @"nclr.java-native-server";
             return NO;
         }
         NSString *name = [identifier stringByAppendingString:@".hmod"];
-        NSString *destination = [self.modsDirectory stringByAppendingPathComponent:name];
+        NSString *destination = [self.javaModsDirectory stringByAppendingPathComponent:name];
         // Never replace an unrelated package sharing the generated filename.
         if ([files fileExistsAtPath:destination]) {
             if ([files contentsEqualAtPath:temporary andPath:destination]) {
@@ -5003,19 +5058,29 @@ static NSString *const kNCLRJavaNativeServerID = @"nclr.java-native-server";
         return NO;
     }
     BOOL scoped = [url startAccessingSecurityScopedResource];
-    NSString *destination = [self.modsDirectory stringByAppendingPathComponent:url.lastPathComponent];
-    // A converted package may have been renamed, or already exist at this path.
-    if (!self.javaNativeServer &&
-        ([NCLRLocalModInfo(url.path)[@"jarProfile"] boolValue] ||
-         [NCLRLocalModInfo(destination)[@"jarProfile"] boolValue])) {
+    BOOL converted = [NCLRLocalModInfo(url.path)[@"jarProfile"] boolValue];
+    NSString *folder = converted ? self.javaModsDirectory : self.modsDirectory;
+    NSString *destination = [folder stringByAppendingPathComponent:url.lastPathComponent];
+    if (converted && !self.javaNativeServer) {
         if (scoped) [url stopAccessingSecurityScopedResource];
         if (error) *error = @"此模组仅适用于 Java Native Server。";
         return NO;
     }
-    [[NSFileManager defaultManager] removeItemAtPath:destination error:nil];
+    NSFileManager *files = NSFileManager.defaultManager;
     NSError *copyError = nil;
-    BOOL ok = [[NSFileManager defaultManager] copyItemAtURL:url toURL:[NSURL fileURLWithPath:destination]
-                                                       error:&copyError];
+    BOOL ok = [url.path.stringByStandardizingPath isEqualToString:destination.stringByStandardizingPath] ||
+              [files contentsEqualAtPath:url.path andPath:destination];
+    if (!ok && [files fileExistsAtPath:destination]) {
+        if (converted || [NCLRLocalModInfo(destination)[@"jarProfile"] boolValue]) {
+            if (scoped) [url stopAccessingSecurityScopedResource];
+            if (error) *error = @"已有同名模组且内容不同，请备份并移走后再导入。";
+            return NO;
+        }
+        [files removeItemAtPath:destination error:&copyError];
+    }
+    if (!ok && !copyError) {
+        ok = [files copyItemAtURL:url toURL:[NSURL fileURLWithPath:destination] error:&copyError];
+    }
     if (scoped) {
         [url stopAccessingSecurityScopedResource];
     }
@@ -5025,7 +5090,7 @@ static NSString *const kNCLRJavaNativeServerID = @"nclr.java-native-server";
     if (ok) {
         [self reloadMods];
         for (NCLRMod *mod in self.mods) {
-            if ([mod.name isEqualToString:url.lastPathComponent]) {
+            if ([mod.path isEqualToString:destination]) {
                 [self setMod:mod enabled:YES];
                 break;
             }
@@ -5043,7 +5108,8 @@ static NSString *const kNCLRJavaNativeServerID = @"nclr.java-native-server";
 - (void)setMod:(NCLRMod *)mod enabled:(BOOL)enabled {
     NSMutableDictionary *values = [[[NSUserDefaults standardUserDefaults]
         dictionaryForKey:@"NCLRModsEnabled"] mutableCopy] ?: [NSMutableDictionary dictionary];
-    values[mod.name] = @(enabled);
+    NSString *key = mod.jarProfile ? [@"java/" stringByAppendingString:mod.identifier] : mod.name;
+    values[key] = @(enabled);
     [[NSUserDefaults standardUserDefaults] setObject:values forKey:@"NCLRModsEnabled"];
     NCLRWriteModSwitch(mod.identifier, enabled, NO);
     mod.enabled = enabled;
@@ -7124,9 +7190,9 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     if (NCLRStore.shared.mods.count) {
         NCLRCommunityCoreRequest(NCLRDocuments(), @{@"op": @"inventory"}, ^(NSDictionary *result, __unused NSString *error) {
             NCLRModsController *page = weakSelf;
-            NSArray *names = result[@"versionMismatches"];
-            if (!page || ![names isKindOfClass:NSArray.class]) return;
-            page.versionWarnings = [NSSet setWithArray:names];
+            NSArray *ids = result[@"versionMismatchIds"];
+            if (!page || ![ids isKindOfClass:NSArray.class]) return;
+            page.versionWarnings = [NSSet setWithArray:ids];
             [page.pageContent updateValues:@{@"rows": [page modRows]}];
         });
     }
@@ -7135,8 +7201,9 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
 - (NSArray *)modRows {
     NSMutableArray *rows = [NSMutableArray array];
     [NCLRStore.shared.mods enumerateObjectsUsingBlock:^(NCLRMod *mod, NSUInteger index, BOOL *stop) {
-        NSString *detail = [NSString stringWithFormat:@"horizon-mods/%@ · %llu KB", mod.name, mod.size / 1024];
-        BOOL warning = mod.versionMismatch || [self.versionWarnings containsObject:mod.name];
+        NSString *detail = [NSString stringWithFormat:@"%@/%@ · %llu KB",
+                            mod.path.stringByDeletingLastPathComponent.lastPathComponent, mod.name, mod.size / 1024];
+        BOOL warning = mod.versionMismatch || [self.versionWarnings containsObject:mod.identifier];
         NSString *title = mod.jarProfile ? [mod.name.stringByDeletingPathExtension stringByAppendingString:@" · JAR"] : mod.name;
         [rows addObject:@{@"id": mod.path, @"title": title, @"detail": detail,
                           @"warning": @(warning), @"index": @(index), @"enabled": @(mod.enabled)}];
@@ -8598,6 +8665,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
             [NCLRLauncherPageContent resetHomeAppearance];
             [[NSFileManager defaultManager] removeItemAtPath:NCLRStore.shared.configPath error:nil];
             [[NSFileManager defaultManager] removeItemAtPath:NCLRStore.shared.modsDirectory error:nil];
+            [[NSFileManager defaultManager] removeItemAtPath:NCLRStore.shared.javaModsDirectory error:nil];
             [[NSFileManager defaultManager] removeItemAtPath:NCLRStore.shared.versionsDirectory error:nil];
             [NCLRStore.shared.versions removeAllObjects];
             [NCLRStore.shared.mods removeAllObjects];

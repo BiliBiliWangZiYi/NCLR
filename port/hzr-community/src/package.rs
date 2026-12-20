@@ -37,25 +37,32 @@ pub struct Inventory {
 
 impl Inventory {
     pub fn scan(home: &Path) -> Result<Self, String> {
-        let dir = home.join(mod_list::DIR);
-        let entries = match fs::read_dir(&dir) {
-            Ok(entries) => entries,
-            Err(err) if err.kind() == io::ErrorKind::NotFound => {
-                return Ok(Self {
-                    items: Vec::new(),
-                    enabled: ModList::load(home).enabled,
-                });
-            }
-            Err(err) => return Err(message(err)),
-        };
+        let java = mod_list::java_native_server();
         let mut items = Vec::new();
-        for (index, entry) in entries.enumerate() {
-            if index >= MAX_ENTRIES {
-                return Err("The local mods directory exceeds the browse limit.".into());
+        let mut remaining = MAX_ENTRIES;
+        for folder in [mod_list::DIR, mod_list::JAVA_DIR] {
+            if folder == mod_list::JAVA_DIR && !java {
+                continue;
             }
-            let path = entry.map_err(message)?.path();
-            if let Some(manifest) = read_manifest(&path) {
-                if !mod_list::java_native_server() && mod_list::jar_profile(&manifest) {
+            let entries = match fs::read_dir(home.join(folder)) {
+                Ok(entries) => entries,
+                Err(err) if err.kind() == io::ErrorKind::NotFound => continue,
+                Err(err) => return Err(message(err)),
+            };
+            for entry in entries {
+                if remaining == 0 {
+                    return Err("The local mods directory exceeds the browse limit.".into());
+                }
+                remaining -= 1;
+                let path = entry.map_err(message)?.path();
+                let Some(manifest) = read_manifest(&path) else {
+                    continue;
+                };
+                if mod_list::jar_profile(&manifest) {
+                    if !java {
+                        continue;
+                    }
+                } else if folder == mod_list::JAVA_DIR {
                     continue;
                 }
                 if items.len() >= MAX_INSTALLED {

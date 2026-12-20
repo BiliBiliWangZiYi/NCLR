@@ -59,6 +59,14 @@ pub extern "C" fn horizon_ios_set_java_native_server(enabled: u8) {
     horizon_mod_package::mod_list::set_java_native_server(enabled != 0);
 }
 
+/// Use the engine's directory name in the launcher. Free with nclr_community_free.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_java_mod_directory() -> *mut c_char {
+    CString::new(horizon_mod_package::mod_list::JAVA_DIR)
+        .unwrap()
+        .into_raw()
+}
+
 /// Convert a user-selected Fabric archive to a content-only package.
 /// The shell publishes the temporary output atomically after success.
 ///

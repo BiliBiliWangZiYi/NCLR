@@ -521,10 +521,9 @@ fn installs_releases_with_different_target_versions_and_flags_local_rows() {
     client.execute(install_command("plan", &bytes, &stage, None)).unwrap();
     client.execute(install_command("verifyDownload", &bytes, &stage, None)).unwrap();
     client.execute(install_command("install", &bytes, &stage, None)).unwrap();
-    assert_eq!(
-        client.execute(Command::Inventory).unwrap()["versionMismatches"],
-        json!(["touch_controller.hmod"])
-    );
+    let inventory = client.execute(Command::Inventory).unwrap();
+    assert_eq!(inventory["versionMismatches"], json!(["touch_controller.hmod"]));
+    assert_eq!(inventory["versionMismatchIds"], json!(["touch_controller"]));
 }
 
 #[test]
@@ -793,4 +792,45 @@ fn verified_update_replaces_the_existing_file_and_preserves_enablement() {
         fs::read_to_string(game.join(mod_list::FILE)).unwrap(),
         "mod.touch_controller:true\n"
     );
+}
+
+#[test]
+fn java_mod_directory_matches_engine_discovery() {
+    let home = tempfile::tempdir().unwrap();
+    let normal = home.path().join(mod_list::DIR);
+    let java = home.path().join(mod_list::JAVA_DIR);
+    fs::create_dir(&java).unwrap();
+    let converted = package::test_archive(&format!(
+        "{}description='Imported from a Fabric JAR for Java Native Server'\n",
+        CONTENT.replace("touch_controller", "fabric_test")
+    ));
+    let plain = package::test_archive(CONTENT);
+    let jar = java.join("renamed.hmod");
+    fs::write(&jar, &converted).unwrap();
+    fs::write(java.join("unrelated.hmod"), &plain).unwrap();
+    fs::write(java.join("old.hmod.bak"), &converted).unwrap();
+    let check = |enabled, mut expected: Vec<std::path::PathBuf>| {
+        mod_list::set_java_native_server(enabled);
+        expected.sort();
+        let mut paths: Vec<_> = package::Inventory::scan(home.path())
+            .unwrap()
+            .items
+            .into_iter()
+            .map(|item| item.path)
+            .collect();
+        paths.sort();
+        assert_eq!(paths, expected);
+        assert_eq!(horizon_mod_package::find(&normal), expected);
+    };
+    check(false, vec![]);
+    check(true, vec![jar.clone()]);
+    fs::create_dir(&normal).unwrap();
+    let regular = normal.join("renamed.hmod");
+    fs::write(&regular, plain).unwrap();
+    check(true, vec![regular.clone(), jar.clone()]);
+    check(false, vec![regular.clone()]);
+    let legacy = normal.join("legacy.hmod");
+    fs::rename(jar, &legacy).unwrap();
+    check(true, vec![regular.clone(), legacy]);
+    check(false, vec![regular]);
 }

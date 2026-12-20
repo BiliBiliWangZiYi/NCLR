@@ -503,7 +503,7 @@ impl Client {
             }
             Command::Inventory => {
                 let inventory = Inventory::scan(&self.settings.game_home)?;
-                let version_mismatches: Vec<_> = inventory.items.iter().filter_map(|item| {
+                let (names, ids): (Vec<_>, Vec<_>) = inventory.items.iter().filter_map(|item| {
                     let manifest = &item.manifest;
                     let mismatch = manifest.api != manifest::API
                         || self.snapshot.as_ref().is_some_and(|snapshot| {
@@ -514,9 +514,10 @@ impl Client {
                                     })
                             })
                         });
-                    if mismatch { item.path.file_name()?.to_str() } else { None }
-                }).collect();
-                let result = json!({"versionMismatches": version_mismatches});
+                    if !mismatch { return None; }
+                    Some((item.path.file_name()?.to_str()?, &manifest.id))
+                }).unzip();
+                let result = json!({"versionMismatches": names, "versionMismatchIds": ids});
                 self.inventory = Some(inventory);
                 Ok(result)
             }

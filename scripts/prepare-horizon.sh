@@ -243,6 +243,18 @@ else
     exit 1
 fi
 
+JAVA_STORAGE_PATCH="$ROOT/patches/java-mod-storage.patch"
+if [ "$fresh" = true ]; then
+    apply_horizon_patch "$JAVA_STORAGE_PATCH"
+elif python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$FABRIC_PATCH" "$POLYMER_PATCH" "$REGISTRY_PATCH" "$JAVA_STORAGE_PATCH"; then
+    echo "Java mod storage patch already applied"
+elif python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$FABRIC_PATCH" "$POLYMER_PATCH" "$REGISTRY_PATCH"; then
+    apply_horizon_patch "$JAVA_STORAGE_PATCH"
+else
+    echo "Java mod storage patch set differs from $PIN. Prepare in a new HORIZON_DIR." >&2
+    exit 1
+fi
+
 if [ "$terrain_applied" = false ]; then
     apply_horizon_patch "$TERRAIN_PATCH"
 fi

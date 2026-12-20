@@ -6,6 +6,8 @@ Java 26.3，协议 777。客户端从启用的 JAR 转换包读取资源，连�
 
 在「版本」页或首页版本列表中选择内置的 **Java Native Server**，再打开「模组」点「导入模组」。第一次启动或升级会保留原本的普通版本选择。专用版的游戏主菜单只提供多人游戏作为游戏模式，保留设置、辅助功能和退出等操作。自建同名配置不会开启此功能。
 
+普通模组存放在 `horizon-mods/`，JAR 转换包存放在 `mods-java/`。启动器按清单识别转换包，升级后首次扫描会自动迁移旧包，即使当前选择的是普通版本。模组开关仍按 ID 保存在 `horizon-mods.txt`。迁移遇到同名且同 ID 的包时，相同内容仅保留一份，内容不同则保留目标包并将旧包移为 `.bak` 备份。同名但不同 ID 的包会另取文件名。迁移失败会保留原文件并在下次扫描时重试。
+
 普通版本只提供 .hmod 导入。切回普通版本后，JAR 转换包会从启动器列表、首页数量以及游戏的已安装列表和资源加载中排除。普通 .hmod 模组保持可用。资源包文件及开关仍保留，再次选择 Java Native Server 时恢复。请在启动游戏前完成切换。
 
 ## Fabric 注册表动态同步
@@ -30,9 +32,9 @@ Java 26.3，协议 777。客户端从启用的 JAR 转换包读取资源，连�
 
 ## Duck Mod 5.0.1
 
-下载 [Duck Mod 5.0.1 Fabric](https://modrinth.com/mod/mcduckmod/version/lvGmqGkc)。选择 Java Native Server，在「模组」页先停用下界合金粒，再点「导入模组」选择原始文件。启动器将生成并启用 `horizon-mods/duckmod-5.0.1.hmod`。完全退出并重新打开应用，在多人游戏中连接已装 Duck Mod 和 Fabric API 的 26.3 服务器。服主可用 `/summon duckmod:duck ~ ~ ~2` 和 `/give @s duckmod:duck_spawn_egg` 检查。不要向客户端导入 Fabric API。
+下载 [Duck Mod 5.0.1 Fabric](https://modrinth.com/mod/mcduckmod/version/lvGmqGkc)。选择 Java Native Server，在「模组」页先停用下界合金粒，再点「导入模组」选择原始文件。启动器将生成并启用 `mods-java/duckmod-5.0.1.hmod`。完全退出并重新打开应用，在多人游戏中连接已装 Duck Mod 和 Fabric API 的 26.3 服务器。服主可用 `/summon duckmod:duck ~ ~ ~2` 和 `/give @s duckmod:duck_spawn_egg` 检查。不要向客户端导入 Fabric API。
 
-如果装过早期鸭子测试包，先备份并移走旧的 `horizon-mods/duckmod-5.0.1.hmod`，再导入原始 JAR。同名异内容的包会被拒绝覆盖。旧包只有温带成鸭贴图和鸡模板，单独更新应用不会补齐模型。
+如果装过早期鸭子测试包，先备份并移走旧的 `mods-java/duckmod-5.0.1.hmod`，再导入原始 JAR。同名异内容的包会被拒绝覆盖。旧包只有温带成鸭贴图和鸡模板，单独更新应用不会补齐模型。
 
 - Rust 在导入时校验原始 JAR 的大小和 SHA-256，读取模型声明及资源。转换产物含 6 件物品、3 套鸭子模型、6 张鸭子贴图、语言及声音资源。实体表注册鸭子与白蛋投射物。鸭子仍使用鸡的物种与动作模板，成年宽 0.4、高 0.7，视点高 0.644。
 - 模型层来自 `AdultDuckModel`、`BabyDuckModel`、`ColdDuckModel` 的 `createBodyLayer`。导入器将结果写入 `data/duckmod/horizon_entity_model/duck.json`，游戏按实体类型中的 `model` 和年龄、变体选层。只在当前协议且 Fabric 注册表核验通过的 Duck 会话中识别字段 18 的序列化器 44，按动态注册表 `duckmod:duck_variant` 解析名称。温带与暖带成年共用主层，寒带成年使用冷区层，三种幼鸭共用幼体层。
@@ -62,7 +64,7 @@ cargo test --manifest-path port/hzr-export-models/Cargo.toml -- --include-ignore
 
 ## Netherite Nuggets 1.7.0
 
-第一阶段采用 [Netherite Nuggets 1.7.0](https://modrinth.com/mod/netherite-nuggets/version/aKdPHwnS)。下载这一版原始 JAR，选择 Java Native Server，在「模组」页点「导入模组」。生成的 `horizon-mods/netherite-nuggets-1.7.0.hmod` 会自动启用。若引擎已在运行，退出应用再启动。客户端无需导入 Fabric API、Cloth Config 或任何 Java 运行时。测试时关闭其他新增物品的模组，在多人游戏中输入可达的服务器地址。停用该物品包后重新启动即可恢复原配置。
+第一阶段采用 [Netherite Nuggets 1.7.0](https://modrinth.com/mod/netherite-nuggets/version/aKdPHwnS)。下载这一版原始 JAR，选择 Java Native Server，在「模组」页点「导入模组」。生成的 `mods-java/netherite-nuggets-1.7.0.hmod` 会自动启用。若引擎已在运行，退出应用再启动。客户端无需导入 Fabric API、Cloth Config 或任何 Java 运行时。测试时关闭其他新增物品的模组，在多人游戏中输入可达的服务器地址。停用该物品包后重新启动即可恢复原配置。
 
 ### 第一阶段兼容范围
 

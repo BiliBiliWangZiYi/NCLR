@@ -154,13 +154,13 @@ nclr_verify_fabric_binary() {
     local symbols="$2"
     local symbol
     for symbol in _horizon_ios_convert_fabric_item _horizon_ios_set_java_native_server \
-        _horizon_ios_fabric_codec_upgrade; do
+        _horizon_ios_fabric_codec_upgrade _horizon_ios_java_mod_directory; do
         grep -Fq "$symbol" "$symbols" || { echo "Missing Fabric symbol $symbol" >&2; return 1; }
     done
     LC_ALL=C strings -a "$executable" | python3 -c '
 import sys
 expected = {
-    b"nclr.java-native-server", b"fabric:registry/sync/complete",
+    b"nclr.java-native-server", b"mods-java", b"fabric:registry/sync/complete",
     b"nclr-fabric-catalog.json", b"fabric_component_codecs.json", b"nclr:fabric/",
     b"polymer:sync/creative_tab/contents/add", b"duckmod:duck_variant", b"duck_spawn_egg",
     b"data/duckmod/horizon_entity_model/duck.json", b"duckmod:entity/duck/duck_cold_baby",
