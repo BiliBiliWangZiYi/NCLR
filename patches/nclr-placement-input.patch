@@ -1,0 +1,491 @@
+diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
+index 5d3eae4..36d5e28 100644
+--- a/abi/nclr-wire-contract.json
++++ b/abi/nclr-wire-contract.json
+@@ -58,7 +58,7 @@
+     "crates/horizon-mod-api-gen/src/surface/wire_forms.rs": "c657e56ec23889c4d1ecdcfd4aa2dbcf7a3319d140cca2b4482787056c062ae6",
+     "crates/horizon-mod-api-gen/src/wire/append.rs": "699b60fbf2231b7a182f0ee27b6a17ac7a1854d07403e321ef5aad1c0423d2d0",
+     "crates/horizon-mod-api-gen/src/wire/borrowed.rs": "886d570ad909aad2e890d4d52c82147e63919aeda2a0e142ac7b29bc0578fcca",
+-    "crates/horizon-mod-api-gen/src/wire/calls.rs": "b1f4f944540b2d5c15ede8f9ba540dda7ba5af3f2f706efe778f131d7e7fb7a5",
++    "crates/horizon-mod-api-gen/src/wire/calls.rs": "3aac5dc0a56ed50a8c3b49a82e83b50f72ea71a51ce03c62bfdf4cbeb531fce1",
+     "crates/horizon-mod-api-gen/src/wire/host.rs": "ac7c43cd1d43218bf610396c069a7850c2833fca1cf230bb98991192356151fb",
+     "abi/nclr-call-adapters.json": "30c293fb450132417cd35946ce98937b3b9ee9a18603da3611458741df71096e",
+     "crates/horizon-mod-wasm/src/calls.rs": "9cd315c892569e0cd09680169c0b218a558dd53ea77a7fa0795e4b3f641d090a",
+@@ -1456,7 +1456,7 @@
+     "crates/horizon-mod-vocab/src/host/client_render.rs": "4e7a1f273394ef142589b3286ef94700095528c4d8c56e291d9088975da67c21",
+     "crates/horizon-mod-vocab/src/host/client_text.rs": "aeca454244499160e58aa8ae02a2f23178ac490c71063b9446e36c2d94739ad2",
+     "crates/horizon-mod-vocab/src/host/client_view.rs": "cc5e618eb66508be7b68f98dd0bc10ff3aa34e233fb5e83adecb55143034bee4",
+-    "crates/horizon-mod-vocab/src/host/config.rs": "a403bb25bb2b2d58df0d963d71ec579d6921b0f8ffc23b7571509d25d3540c0e",
++    "crates/horizon-mod-vocab/src/host/config.rs": "68df0ffe48d7e622d966e4fb044cfcc139a6d61354fac5325957fb99d5f3755c",
+     "crates/horizon-mod-vocab/src/host/data_maps.rs": "c201c051b1e7fac305248a461b6600b0d061e24d9714fdf40aa7e9450e502afa",
+     "crates/horizon-mod-vocab/src/host/diagnostics.rs": "87ffa5d9bc175e62bb9f7852c046f13e07342a62613ea8a8a5b228c15a28987f",
+     "crates/horizon-mod-vocab/src/host/displays.rs": "bee84c3189a807ee5a630517d6a5254cd5d1b2a373640ad1a92bfd360c1f12c7",
+@@ -1750,9 +1750,10 @@
+     "crates/horizon-mod-vocab/src/trade_cycling.rs": "3a4ebabbe2b5abd79d2f920d86356f79cdafac5f11065a6bdbe289d842693657",
+     "crates/horizon-mod-vocab/src/client/mob_projectile.rs": "91233a7b68ca1b7f9c28b9a996955390705c39927f7f2a562deb4f646848f3df",
+     "crates/horizon-mod-vocab/src/exports/mob_projectile.rs": "9687dbe1880471ee09b0a6158893b7e4b0a22a46684b4f38009d74b3fe5d40cf",
+-    "crates/horizon-mod-vocab/src/hooks/mob_projectile_launch.rs": "db1c787cd36d8de52728c28e4b4f31cff5dc033e4aadcdfe4081fa0a9694ea15"
++    "crates/horizon-mod-vocab/src/hooks/mob_projectile_launch.rs": "db1c787cd36d8de52728c28e4b4f31cff5dc033e4aadcdfe4081fa0a9694ea15",
++    "crates/horizon-mod-vocab/src/hooks/placement_input.rs": "064f21b385718ab146b588cec7354832302c08dd57c15c7979bfa3a77098b977"
+   },
+-  "generated_host_sha256": "ede126836b6dd84a970d66bcfac1079900da26937f5d0455fdd1201d3702c579",
++  "generated_host_sha256": "892d5fd24a16552d39f9562c0d49af76380e41b1f72352be140b9e315e276b68",
+   "imports": [
+     {
+       "id": 0,
+@@ -12198,6 +12199,11 @@
+       "id": 2088,
+       "owner": "BackendMut",
+       "method": "mob_set_flight_intent"
++    },
++    {
++      "id": 2089,
++      "owner": "ClientHost",
++      "method": "preview_placement"
+     }
+   ],
+   "exports": [
+@@ -17341,6 +17347,11 @@
+       "owner": "Hooks",
+       "method": "mob_projectile_launch"
+     },
++    {
++      "id": 278738613,
++      "owner": "Hooks",
++      "method": "placement_input"
++    },
+     {
+       "id": 299241672,
+       "owner": "Hooks",
+diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
+index daff753..d31a6dc 100644
+--- a/crates/horizon-client/src/game.rs
++++ b/crates/horizon-client/src/game.rs
+@@ -2310,6 +2310,7 @@ struct Game<'a> {
+     client_targeting: std::cell::Cell<mod_api::ClientTargeting>,
+     /// The part of a right click a guest's packet asks for (game/network/lan_actions/interaction.rs).
+     guest_use: Option<GuestUse>,
++    placement_rotation: Option<[f32; 2]>,
+     /// The last `use_hand` that ended the click did so with `FAIL`, which
+     /// does not consume the action (handleUseItemOn's ANY_BLOCK_USE).
+     use_failed: bool,
+@@ -12457,6 +12458,7 @@ impl<'a> Game<'a> {
+             block_reach: 4.5,
+             client_targeting: Default::default(),
+             guest_use: None,
++            placement_rotation: None,
+             use_failed: false,
+             block_use_original: Vec::new(),
+             lan_events: Vec::new(),
+diff --git a/crates/horizon-client/src/game/items/use_hand.rs b/crates/horizon-client/src/game/items/use_hand.rs
+index 4b4d037..b53fa70 100644
+--- a/crates/horizon-client/src/game/items/use_hand.rs
++++ b/crates/horizon-client/src/game/items/use_hand.rs
+@@ -647,13 +647,14 @@ impl Game<'_> {
+             _ => Direction::East,
+         };
+         // BlockItem.place through the vanilla placement rules.
++        let [yaw, pitch] = self.placement_rotation.unwrap_or([self.yaw, self.pitch]);
+         let ctx = PlaceContext {
+             clicked_pos: BlockPos::new(hit.pos[0], hit.pos[1], hit.pos[2]),
+             face,
+             hit: Vec3::new(hit.point[0], hit.point[1], hit.point[2]),
+             inside: hit.inside,
+-            yaw: self.yaw,
+-            pitch: self.pitch,
++            yaw,
++            pitch,
+             sneaking: self.keys.held(Mapping::Sneak),
+             item: stack.item.to_string(),
+             can_use_game_master_blocks: self.can_use_game_master_blocks(),
+diff --git a/crates/horizon-client/src/game/native_hooks/shared.rs b/crates/horizon-client/src/game/native_hooks/shared.rs
+index 7b86209..55e8b6f 100644
+--- a/crates/horizon-client/src/game/native_hooks/shared.rs
++++ b/crates/horizon-client/src/game/native_hooks/shared.rs
+@@ -2988,6 +2988,88 @@ impl Game<'_> {
+             .map_or_else(|| self.own_entity_id(), |id| id as i32);
+         (self.native_acting_id(), entity)
+     }
++    pub(in crate::game) fn native_placement_input(
++        &mut self,
++        call: mod_api::__private::PlacementInputCall<'_>,
++    ) {
++        self.fire_placement_input(call);
++    }
++
++    fn checked_placement_hit(
++        &self,
++        original: super::Hit,
++        hit: mod_api::BlockHit,
++    ) -> Option<super::Hit> {
++        if hit.face == original.face && hit.point == original.point && hit.inside == original.inside {
++            return Some(original);
++        }
++        let (eye, _) = self.aim()?;
++        let mut distance = 0.0;
++        for (i, coordinate) in hit.point.iter().enumerate() {
++            if !(0.0..=1.0).contains(&(coordinate - f64::from(original.pos[i]))) {
++                return None;
++            }
++            distance += (coordinate - eye[i]).powi(2);
++        }
++        if distance > self.block_reach.powi(2)
++            || !matches!(hit.face, [1 | -1, 0, 0] | [0, 1 | -1, 0] | [0, 0, 1 | -1])
++        {
++            return None;
++        }
++        Some(super::Hit { pos: original.pos, face: hit.face, point: hit.point, inside: hit.inside })
++    }
++
++    pub(in crate::game) fn prepare_placement(
++        &mut self,
++        original: super::Hit,
++        hand: Hand,
++        stack: Option<&ItemStack>,
++    ) -> Option<(super::Hit, Option<[f32; 2]>)> {
++        let unchanged = Some((original, None));
++        if !mod_api::__private::listened(mod_api::HookId::PlacementInput)
++            || self.lan_acting.is_some() || self.spectator()
++            || !stack.and_then(|s| self.items().get(&s.item)).is_some_and(|i| i.block.is_some())
++        {
++            return unchanged;
++        }
++        let Ok(snapshot) = stack.try_into_api() else { return unchanged };
++        let click = self.block_click(&original, hand, snapshot.as_ref());
++        let mut hit = original.native();
++        let mut rotation = None;
++        let mut cancel = false;
++        self.native_placement_input(mod_api::__private::PlacementInputCall {
++            click: &click, hit: &mut hit, rotation: &mut rotation, cancel: &mut cancel,
++        });
++        if cancel {
++            return None;
++        }
++        let rotation = rotation.filter(|[yaw, pitch]| {
++            self.integrated.is_some() && yaw.is_finite() && (-90.0..=90.0).contains(pitch)
++        });
++        let Some(hit) = self.checked_placement_hit(original, hit) else {
++            return unchanged;
++        };
++        Some((hit, rotation))
++    }
++
++    pub(in crate::game) fn preview_placement(
++        &mut self,
++        hand: Hand,
++        hit: mod_api::BlockHit,
++    ) -> Option<BlockStateId> {
++        let hit = self.checked_placement_hit(self.pick()?, hit)?;
++        if self.spectator() || !self.border.contains(f64::from(hit.pos[0]), f64::from(hit.pos[2])) {
++            return None;
++        }
++        let stack = self.with_hand(hand, |g| g.held().cloned())?;
++        if !stack.item.starts_with("minecraft:") || self.items().get(&stack.item)?.block.is_none() {
++            return None;
++        }
++        let (pos, changes) = self.remote_can_place(&hit, &stack)?;
++        let (_, state) = changes.into_iter().rev().find(|(at, _)| *at == pos)?;
++        Some(state)
++    }
++
+     /// `PlayerInteractEvent.RightClickBlock` for a click on `hit` with
+     /// `hand` holding `stack`: what the mods let it use.
+     pub(super) fn right_click_block(
+diff --git a/crates/horizon-client/src/game/network/lan_actions/packets.rs b/crates/horizon-client/src/game/network/lan_actions/packets.rs
+index e5ce05f..104ffd1 100644
+--- a/crates/horizon-client/src/game/network/lan_actions/packets.rs
++++ b/crates/horizon-client/src/game/network/lan_actions/packets.rs
+@@ -653,11 +653,16 @@ impl Game<'_> {
+                 host.hub
+                     .guests
+                     .update(gi, |g| g.use_on_waiting = g.use_on_waits.pop_front());
++                let rotation = self.serving.as_ref().and_then(|server| {
++                    server.take_placement(host.hub.guests[gi].uuid, p.sequence, p.pos, p.hand)
++                });
+                 let hit = Hit::from_use_item_on(&p);
+                 let hand = if p.hand == 1 { Hand::Off } else { Hand::Main };
+                 // An item put in a decorated pot: the ledger sees the hand and the pot.
+                 let observation = self.provenance_pot_before(conn, hit.pos);
++                let prior = std::mem::replace(&mut self.placement_rotation, rotation);
+                 let _ = self.guest_use_item_on(conn, gi, hit, hand);
++                self.placement_rotation = prior;
+                 if let Some(host) = self.lan.as_mut() {
+                     host.hub.guests.update(gi, |g| g.use_on_waiting = None);
+                 }
+diff --git a/crates/horizon-client/src/game/network/remote/apply_packet.rs b/crates/horizon-client/src/game/network/remote/apply_packet.rs
+index 3dc9307..d16a114 100644
+--- a/crates/horizon-client/src/game/network/remote/apply_packet.rs
++++ b/crates/horizon-client/src/game/network/remote/apply_packet.rs
+@@ -119,6 +119,9 @@ impl Game<'_> {
+                     r.carried.set(Some(0));
+                     // handleLogin makes a new ClientLevel: its predictions count from 0.
+                     r.sequence = 0;
++                    if let Some(server) = &self.integrated {
++                        server.clear_placements();
++                    }
+                     r.own_invisible = false;
+                     r.own_glowing = false;
+                     r.own_on_fire = false;
+@@ -238,6 +241,9 @@ impl Game<'_> {
+                     && r.level != p.spawn.dimension
+                 {
+                     r.sequence = 0;
++                    if let Some(server) = &self.integrated {
++                        server.clear_placements();
++                    }
+                 }
+                 self.portals.respawn_attributes.respawn(p.keep & 1 != 0);
+                 self.enter_respawn_level(&p, reason);
+diff --git a/crates/horizon-client/src/game/network/remote/interaction_event_tests.rs b/crates/horizon-client/src/game/network/remote/interaction_event_tests.rs
+index 932cd40..a193562 100644
+--- a/crates/horizon-client/src/game/network/remote/interaction_event_tests.rs
++++ b/crates/horizon-client/src/game/network/remote/interaction_event_tests.rs
+@@ -2251,3 +2251,44 @@ fn mining_destroy_delay_reads_five_after_a_creative_attack_then_counts_down() {
+         assert_eq!(ClientViewClientHost::mining_destroy_delay(game), 0);
+     });
+ }
++
++#[test]
++#[ignore = "daily"]
++fn placement_input_previews_vanilla_and_cancels_before_prediction() {
++    struct Cancel;
++    #[mod_api::__subscriptions]
++    impl Hooks for Cancel {
++        fn placement_input(
++            &self,
++            host: &mut dyn mod_api::ClientHost,
++            event: &mut mod_api::PlacementInputEvent<'_>,
++        ) -> Flow {
++            assert_eq!(event.click.side, LogicalSide::Client);
++            assert_eq!(event.click.hand, Hand::Main);
++            assert!(host.preview_placement(event.click.hand, *event.hit).is_some());
++            event.hit.point[0] = f64::NAN;
++            assert!(host.preview_placement(event.click.hand, *event.hit).is_none());
++            Flow::Cancel
++        }
++    }
++    let mods: mod_api::Mods = vec![mod_api::ModEntry::new("placement_cancel", Box::new(Cancel))].into();
++    crate::game::api_values::install_parts(&mods).unwrap();
++    mod_platform::testing::with_mods(mods, || {
++        with_interaction_game(true, |game| {
++            let stone = game.pack.assets.registry.default_state("minecraft:stone").unwrap();
++            game.world.set(0, 64, 0, stone).unwrap();
++            game.forced_hit = Some(hit());
++            let camera = (game.yaw, game.pitch);
++            let sequence = game.remote.as_ref().unwrap().sequence;
++            let before = game.world.block(0, 65, 0);
++            for item in ["minecraft:piston", "minecraft:observer", "minecraft:dispenser"] {
++                game.inventory[game.selected] = Some(ItemStack::new(item, 3));
++                assert!(game.remote_use_item_on(Hand::Main));
++                assert_eq!(game.remote.as_ref().unwrap().sequence, sequence);
++                assert_eq!(game.world.block(0, 65, 0), before);
++                assert_eq!((game.yaw, game.pitch), camera);
++                assert_eq!(game.held().unwrap().count, 3);
++            }
++        });
++    });
++}
+diff --git a/crates/horizon-client/src/game/network/remote/interaction_prediction.rs b/crates/horizon-client/src/game/network/remote/interaction_prediction.rs
+index bf3fae9..8fc7c3e 100644
+--- a/crates/horizon-client/src/game/network/remote/interaction_prediction.rs
++++ b/crates/horizon-client/src/game/network/remote/interaction_prediction.rs
+@@ -255,6 +255,9 @@ impl Game<'_> {
+             {
+                 return true;
+             }
++            let Some((hit, rotation)) = self.prepare_placement(hit, hand, held.as_ref()) else {
++                return true;
++            };
+             use mod_api::InteractionResult as Answer;
+             use mod_api::TriState;
+             let spectator = self.spectator();
+@@ -441,6 +444,11 @@ impl Game<'_> {
+                 (hit.point[1] - f64::from(hit.pos[1])) as f32,
+                 (hit.point[2] - f64::from(hit.pos[2])) as f32,
+             ];
++            let rotation = rotation.filter(|&angles| {
++                self.integrated.as_ref().is_some_and(|server| {
++                    server.request_placement(seq, hit.pos, hand_id(hand), angles)
++                })
++            });
+             self.send(S::UseItemOn(play::UseItemOn {
+                 hand: hand_id(hand),
+                 pos: hit.pos,
+@@ -611,7 +619,7 @@ impl Game<'_> {
+                     None
+                 } else {
+                     held.as_ref()
+-                        .and_then(|stack| self.remote_can_place(&hit, stack))
++                        .and_then(|stack| self.remote_can_place_body(&hit, stack, rotation))
+                 };
+                 // BlockItem.useOn: a consumable that could not be placed is used
+                 // (Item.use), which the server does for this same packet. CONSUME
+diff --git a/crates/horizon-client/src/game/network/remote/mod.rs b/crates/horizon-client/src/game/network/remote/mod.rs
+index a4ec67e..11e00d8 100644
+--- a/crates/horizon-client/src/game/network/remote/mod.rs
++++ b/crates/horizon-client/src/game/network/remote/mod.rs
+@@ -1679,12 +1679,12 @@ impl Game<'_> {
+     pub(super) fn predict_blocks(&mut self, changes: &DryChanges, seq: i32) {
+         self.predict_blocks_body(changes, seq)
+     }
+-    pub(super) fn remote_can_place(
++    pub(in crate::game) fn remote_can_place(
+         &mut self,
+         hit: &super::Hit,
+         stack: &ItemStack,
+     ) -> Option<DryPlace> {
+-        self.remote_can_place_body(hit, stack)
++        self.remote_can_place_body(hit, stack, None)
+     }
+     fn remote_use_bucket(
+         &mut self,
+diff --git a/crates/horizon-client/src/game/network/remote/use_prediction.rs b/crates/horizon-client/src/game/network/remote/use_prediction.rs
+index 6a7f7cb..0d7950b 100644
+--- a/crates/horizon-client/src/game/network/remote/use_prediction.rs
++++ b/crates/horizon-client/src/game/network/remote/use_prediction.rs
+@@ -279,7 +279,9 @@ impl Game<'_> {
+         &mut self,
+         hit: &super::super::Hit,
+         stack: &ItemStack,
++        rotation: Option<[f32; 2]>,
+     ) -> Option<DryPlace> {
++        let [yaw, pitch] = rotation.unwrap_or([self.yaw, self.pitch]);
+         if !self.may_build() && !self.stack_can_place_on_in_adventure(stack, hit.pos) {
+             return None;
+         }
+@@ -288,8 +290,8 @@ impl Game<'_> {
+             face: horizon_core::geometry::Direction::ALL[face_direction(hit.face) as usize],
+             hit: Vec3::new(hit.point[0], hit.point[1], hit.point[2]),
+             inside: hit.inside,
+-            yaw: self.yaw,
+-            pitch: self.pitch,
++            yaw,
++            pitch,
+             sneaking: self.remote_shift_down(),
+             item: stack.item.to_string(),
+             can_use_game_master_blocks: self.can_use_game_master_blocks(),
+diff --git a/crates/horizon-client/src/game/world/integrated.rs b/crates/horizon-client/src/game/world/integrated.rs
+index 02eef49..7133d38 100644
+--- a/crates/horizon-client/src/game/world/integrated.rs
++++ b/crates/horizon-client/src/game/world/integrated.rs
+@@ -91,6 +91,8 @@ const PLAYER_CHUNKS: usize = 49;
+ /// What the window tells its server thread.
+ #[derive(Default)]
+ struct Flags {
++    // Only the owning window and its server share these requests.
++    placements: Mutex<std::collections::VecDeque<(i32, [i32; 3], i32, [f32; 2])>>,
+     #[cfg(test)]
+     fail_tick: AtomicBool,
+     /// `Minecraft.pause`: a single-player pause screen is open.
+@@ -200,6 +202,23 @@ pub(super) struct Integrated {
+     pub rule_registry: Arc<horizon_client::gamerules::RuleRegistry>,
+ }
+ impl Integrated {
++    pub(super) fn clear_placements(&self) {
++        if let Ok(mut queue) = self.flags.placements.lock() {
++            queue.clear();
++        }
++    }
++
++    pub(super) fn request_placement(
++        &self, sequence: i32, pos: [i32; 3], hand: i32, rotation: [f32; 2],
++    ) -> bool {
++        let Ok(mut queue) = self.flags.placements.lock() else { return false };
++        if queue.len() >= 128 {
++            queue.pop_front();
++        }
++        queue.push_back((sequence, pos, hand, rotation));
++        true
++    }
++
+     /// Queue every change, even if the currently published tree still has the requested state:
+     /// an earlier update may be waiting for a busy server thread.
+     fn queue_pregen_option(&self, enabled: bool) {
+@@ -451,6 +470,18 @@ struct LoadPhase {
+     done: bool,
+ }
+ impl Serving {
++    pub(super) fn take_placement(
++        &self, player: u128, sequence: i32, pos: [i32; 3], hand: i32,
++    ) -> Option<[f32; 2]> {
++        if self.owner != player {
++            return None;
++        }
++        let mut queue = self.flags.placements.lock().ok()?;
++        let index = queue.iter().position(|e| e.0 == sequence)?;
++        let (_, target, requested_hand, rotation) = queue.remove(index)?;
++        (target == pos && requested_hand == hand).then_some(rotation)
++    }
++
+     /// The window reads this as `MinecraftServer.isCurrentlySaving`.
+     pub(super) fn set_saving(&self, saving: bool) {
+         self.flags.saving.store(saving, Ordering::Relaxed);
+@@ -2396,3 +2427,24 @@ pub(super) mod tests {
+         assert_eq!(server.stop().unwrap_err().to_string(), "disk write failed");
+     }
+ }
++
++#[cfg(test)]
++#[test]
++fn placement_requests_are_owner_bound_and_single_use() {
++    let flags = Arc::new(Flags::default());
++    let (tx, rx) = std::sync::mpsc::channel();
++    drop(tx);
++    let server = Serving {
++        flags: flags.clone(), tasks: rx, owner: 42, pending: None, load: LoadPhase::default(),
++    };
++    let pos = [1, 65, 2];
++    let angles = [90.0, -45.0];
++    flags.placements.lock().unwrap().push_back((7, pos, 0, angles));
++    assert_eq!(server.take_placement(41, 7, pos, 0), None);
++    assert_eq!(server.take_placement(42, 8, pos, 0), None);
++    assert_eq!(server.take_placement(42, 7, pos, 0), Some(angles));
++    assert_eq!(server.take_placement(42, 7, pos, 0), None);
++    flags.placements.lock().unwrap().push_back((8, pos, 0, angles));
++    assert_eq!(server.take_placement(42, 8, pos, 1), None);
++    assert_eq!(server.take_placement(42, 8, pos, 0), None);
++}
+diff --git a/crates/horizon-mod-api-gen/src/wire/calls.rs b/crates/horizon-mod-api-gen/src/wire/calls.rs
+index e4e197f..04ab452 100644
+--- a/crates/horizon-mod-api-gen/src/wire/calls.rs
++++ b/crates/horizon-mod-api-gen/src/wire/calls.rs
+@@ -1640,6 +1640,7 @@ pub(super) const APPENDED_IMPORTS: &[(&str, &str)] = &[
+     ("BackendMut", "mob_set_seat_offset"),
+     ("BackendMut", "mob_set_flight_rider"),
+     ("BackendMut", "mob_set_flight_intent"),
++    ("ClientHost", "preview_placement"),
+ ];
+ 
+ // Upstream appends new host calls into the method list; NCLR's numeric wire contract
+diff --git a/crates/horizon-mod-vocab/src/hooks/placement_input.rs b/crates/horizon-mod-vocab/src/hooks/placement_input.rs
+new file mode 100644
+index 0000000..c3d8b4c
+--- /dev/null
++++ b/crates/horizon-mod-vocab/src/hooks/placement_input.rs
+@@ -0,0 +1,13 @@
++//! Local BlockItem input, before prediction and the existing click event.
++pub trait Hooks {
++    /// Original click and editable hit on the targeted block. Set cancel to stop
++    /// both hands before prediction. A finite [yaw, pitch] in degrees affects
++    /// only integrated placement. Remote servers always use real rotation.
++    #[hook(side = "client", contract = "cancel", out = "cancel", cancellable = true)]
++    fn placement_input(
++        click: &BlockClick<'_>,
++        hit: &mut BlockHit,
++        rotation: &mut Option<[f32; 2]>,
++        cancel: &mut bool,
++    );
++}
+diff --git a/crates/horizon-mod-vocab/src/host/config.rs b/crates/horizon-mod-vocab/src/host/config.rs
+index d4d9d8b..7b5260f 100644
+--- a/crates/horizon-mod-vocab/src/host/config.rs
++++ b/crates/horizon-mod-vocab/src/host/config.rs
+@@ -343,4 +343,8 @@ pub trait ConfigClientHost {
+     /// `Unavailable` clears it back to `Idle`.
+     #[access(ClientSetup)]
+     fn data_file_import(&self, mod_id: &str) -> DataFileImport;
++    /// Preview the held vanilla block on the current target using the supplied
++    /// hit and real player rotation. No world writes or inventory consumption.
++    #[access(WorldOnly)]
++    fn preview_placement(&mut self, hand: Hand, hit: BlockHit) -> Option<BlockState>;
+ }
