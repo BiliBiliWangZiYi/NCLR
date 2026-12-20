@@ -501,8 +501,8 @@ static void NCLRLog(NSString *format, ...) {
 /// while the game runs instead of waking a silent session up in the launcher.
 static BOOL NCLRGameAudioActive = NO;
 
-// Main queue only. Give a short app switch a chance to return before closing
-// direct play. The OS can revoke the grant at any time.
+// Main queue only. Keep direct play until foreground return, engine exit or
+// UIKit expiration. The system determines the available background time.
 static UIBackgroundTaskIdentifier NCLRGameBackgroundTask = UIBackgroundTaskInvalid;
 static NSUInteger NCLRGameBackgroundGeneration;
 
@@ -526,10 +526,7 @@ static void NCLRBeginGameBackground(void) {
         beginBackgroundTaskWithName:@"NCLR game session" expirationHandler:expire];
     if (NCLRGameBackgroundTask == UIBackgroundTaskInvalid) {
         expire();
-        return;
     }
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 20 * NSEC_PER_SEC),
-                   dispatch_get_main_queue(), expire);
 }
 
 static BOOL NCLRConfigureAudioSessionForMixing(void) {
