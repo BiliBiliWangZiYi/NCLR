@@ -503,7 +503,7 @@ static BOOL NCLRGameAudioActive = NO;
 
 // Main queue only. Keep direct play until foreground return, engine exit or
 // UIKit expiration. The system determines the available background time.
-static UIBackgroundTaskIdentifier NCLRGameBackgroundTask = UIBackgroundTaskInvalid;
+static UIBackgroundTaskIdentifier NCLRGameBackgroundTask;
 static NSUInteger NCLRGameBackgroundGeneration;
 
 static void NCLRFinishGameBackground(BOOL disconnect) {
@@ -12024,6 +12024,7 @@ static void NCLRFilePickerHook(uint64_t request, const char *destination, const 
 
 int main(int argc, char *argv[]) {
     @autoreleasepool {
+        NCLRGameBackgroundTask = UIBackgroundTaskInvalid;
         // The launcher owns UIApplicationMain. The engine is started later,
         // from launchTapped, through patched winit's late-start path.
         return UIApplicationMain(argc, argv, NSStringFromClass(NCLRApplication.class),
