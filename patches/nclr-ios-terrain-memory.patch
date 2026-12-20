@@ -1,0 +1,453 @@
+diff --git a/crates/horizon-client-render/src/settings.rs b/crates/horizon-client-render/src/settings.rs
+--- a/crates/horizon-client-render/src/settings.rs
++++ b/crates/horizon-client-render/src/settings.rs
+@@ -1788,3 +1788,21 @@
+         );
+     }
+ }
++
++
++impl Settings {
++    /// Runtime limits never replace the user's saved preferences.
++    pub fn terrain_view(&self) -> i32 {
++        let distance = self.render_distance;
++        #[cfg(target_os = "ios")]
++        let distance = distance.min(horizon_threads::ios_memory::budget().view);
++        distance
++    }
++
++    pub fn terrain_simulation(&self) -> i32 {
++        let distance = self.simulation_distance;
++        #[cfg(target_os = "ios")]
++        let distance = distance.min(horizon_threads::ios_memory::budget().simulation);
++        distance
++    }
++}
+diff --git a/crates/horizon-client-render/src/streaming.rs b/crates/horizon-client-render/src/streaming.rs
+--- a/crates/horizon-client-render/src/streaming.rs
++++ b/crates/horizon-client-render/src/streaming.rs
+@@ -2953,6 +2953,12 @@
+         // vanilla's order: decoration is order dependent where write regions
+         // overlap (see `DecorationOrder`).
+         let workers = self.workers;
++        // Don't multiply the queued region snapshots after a slow frame on small phones.
++        // Leave dirty work queued for the normal nearest-first retry.
++        #[cfg(target_os = "ios")]
++        let budget = horizon_threads::ios_memory::budget();
++        #[cfg(target_os = "ios")]
++        let (workers, scale) = (workers.min(budget.workers), scale.min(budget.scale));
+         if self.decorates && self.order_area != Some((self.center, self.radius)) {
+             let (decorated, chunks) = (&self.decorated, &world.chunks);
+             // The render distance is the server view distance in singleplayer.
+@@ -3190,7 +3196,11 @@
+         // Meshes waiting for upload count too: when uploads fall behind (a
+         // low frame rate at a wide distance), meshing on held gigabytes of
+         // them until the system swapped.
+-        let room = (self.workers * 32).saturating_sub(self.meshing.len() + self.upload_backlog);
++        #[cfg(target_os = "ios")]
++        let mesh_limit = workers * budget.meshes;
++        #[cfg(not(target_os = "ios"))]
++        let mesh_limit = workers * 32;
++        let room = mesh_limit.saturating_sub(self.meshing.len() + self.upload_backlog);
+         // Column by column: skip scanning dirty columns entirely when no mesh
+         // room is available or nothing is dirty.
+         if room > 0 && !world.dirty_sections.is_empty() {
+diff --git a/crates/horizon-client/src/entry.rs b/crates/horizon-client/src/entry.rs
+--- a/crates/horizon-client/src/entry.rs
++++ b/crates/horizon-client/src/entry.rs
+@@ -369,6 +369,8 @@
+ /// directory and the writable game directory. The synthetic command line is
+ /// accepted by the same parser the desktop executable uses.
+ pub fn prepare_ios(resources: PathBuf, game_dir: PathBuf) -> Result<Startup, String> {
++    #[cfg(target_os = "ios")]
++    horizon_threads::ios_memory::start();
+     let exe = std::env::current_exe().map_err(|error| error.to_string())?;
+     let mut command = std::process::Command::new(exe);
+     command
+diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
+--- a/crates/horizon-client/src/game.rs
++++ b/crates/horizon-client/src/game.rs
+@@ -3682,10 +3682,10 @@
+                     && self.fight.arena_watched())
+                 .then_some((0, 0)),
+                 viewed: self.viewed_tickets(),
+-                view_distance: self.settings.render_distance.clamp(2, 32),
++                view_distance: self.settings.terrain_view().clamp(2, 32),
+                 // As written: DistanceManager.getPlayerTicketLevel floors the level, not the
+                 // distance (the integrated server raises its window's option to 2 itself).
+-                simulation_distance: self.settings.simulation_distance,
++                simulation_distance: self.settings.terrain_simulation(),
+             }
+         });
+         // The levels' changes are kept only for a listener, so that a tick
+@@ -11592,8 +11592,8 @@
+                     if let Some(server) = &self.integrated {
+                         server.set_paused(self.pause);
+                         server.set_distances(
+-                            self.settings.render_distance,
+-                            self.settings.simulation_distance,
++                            self.settings.terrain_view(),
++                            self.settings.terrain_simulation(),
+                             self.settings.entity_distance,
+                         );
+                         server.set_legacy_rules(self.settings.extras.pvp.combat.rules);
+diff --git a/crates/horizon-client/src/game/interface/render_settings.rs b/crates/horizon-client/src/game/interface/render_settings.rs
+--- a/crates/horizon-client/src/game/interface/render_settings.rs
++++ b/crates/horizon-client/src/game/interface/render_settings.rs
+@@ -209,7 +209,7 @@
+         // A render distance that went down frees the peak view's sections and
+         // meshes: ask every thread's heap to give the memory back now, and
+         // again once the smaller view has settled (`update_world`, #19332).
+-        if render_distance_changed && self.settings.render_distance < old_radius {
++        if render_distance_changed && self.settings.terrain_view() < old_radius {
+             self.release_when_settled = true;
+             // Armed afresh: only the unloads this shrink causes count (`update_world`).
+             self.release_last_unload = None;
+@@ -254,5 +254,7 @@
+             Some(offer) => g.lod_distance.min(offer.distance),
+             None => g.lod_distance,
+         };
++        #[cfg(target_os = "ios")]
++        let distance = distance.min(horizon_threads::ios_memory::budget().lod);
+         (distance, reduced)
+     }
+@@ -285,6 +287,6 @@
+     /// The client streams to its chosen distance within the server's one-chunk margin.
+     pub(super) fn streaming_render_distance(&self, server_distance: Option<i32>) -> i32 {
+-        let distance = self.settings.render_distance;
++        let distance = self.settings.terrain_view();
+         server_distance.map_or(distance, |server| {
+             distance.min(server.saturating_add(1)).max(2)
+         })
+@@ -296,7 +298,7 @@
+     /// scale follow; the streaming radius keeps its own one-chunk margin.
+     pub(super) fn effective_render_distance(&self) -> i32 {
+         effective_render_distance(
+-            self.settings.render_distance,
++            self.settings.terrain_view(),
+             self.remote
+                 .as_ref()
+                 .map_or(0, |remote| remote.view_distance),
+diff --git a/crates/horizon-client/src/game/network/remote/client_level_tick.rs b/crates/horizon-client/src/game/network/remote/client_level_tick.rs
+--- a/crates/horizon-client/src/game/network/remote/client_level_tick.rs
++++ b/crates/horizon-client/src/game/network/remote/client_level_tick.rs
+@@ -60,7 +60,7 @@
+         // is sent again.
+         let info = self
+             .settings
+-            .client_information(client_view_distance(self.settings.render_distance));
++            .client_information(client_view_distance(self.settings.terrain_view()));
+         if let Some(r) = self.remote.as_mut()
+             && r.joined
+             && r.sent_info != info
+diff --git a/crates/horizon-client/src/game/network/remote/connection.rs b/crates/horizon-client/src/game/network/remote/connection.rs
+--- a/crates/horizon-client/src/game/network/remote/connection.rs
++++ b/crates/horizon-client/src/game/network/remote/connection.rs
+@@ -207,7 +207,7 @@
+         // sent again when one of those options changes.
+         let info = self
+             .settings
+-            .client_information(client_view_distance(self.settings.render_distance));
++            .client_information(client_view_distance(self.settings.terrain_view()));
+         if local.is_none() && !self.options.split_guest {
+             mod_api::content::crash::set_detail(
+                 "Server",
+@@ -288,7 +288,7 @@
+             self.res.threads(),
+         );
+         streaming.remote = true;
+-        streaming.radius = self.settings.render_distance;
++        streaming.radius = self.settings.terrain_view();
+         self.streaming = streaming;
+         self.world = Game::world_for_mods(self.res.facts().air, 0);
+         self.save = Arc::new(SaveDir::new(
+@@ -437,8 +437,8 @@
+             )),
+             decoder: ChunkDecoder::new(),
+             chunk_batch: Default::default(),
+-            view_distance: self.settings.render_distance,
+-            simulation_distance: self.settings.simulation_distance,
++            view_distance: self.settings.terrain_view(),
++            simulation_distance: self.settings.terrain_simulation(),
+             sequence: 0,
+             last_teleport_sequence: -1,
+             position_sender: Default::default(),
+@@ -576,7 +576,7 @@
+         let lang = Arc::new(horizon_client::net::load_language(&root));
+         let info = self
+             .settings
+-            .client_information(client_view_distance(self.settings.render_distance));
++            .client_information(client_view_distance(self.settings.terrain_view()));
+         let auth = self.auth();
+         let name = auth.as_ref().map_or("ReplayPlayer", |a| a.name.as_str());
+         let user = auth.as_ref().map_or_else(
+@@ -597,7 +597,7 @@
+             self.res.threads(),
+         );
+         streaming.remote = true;
+-        streaming.radius = self.settings.render_distance;
++        streaming.radius = self.settings.terrain_view();
+         self.streaming = streaming;
+         self.world = Game::world_for_mods(self.res.facts().air, 0);
+         self.save = Arc::new(SaveDir::new(
+@@ -713,8 +713,8 @@
+             )),
+             decoder: ChunkDecoder::new(),
+             chunk_batch: Default::default(),
+-            view_distance: self.settings.render_distance,
+-            simulation_distance: self.settings.simulation_distance,
++            view_distance: self.settings.terrain_view(),
++            simulation_distance: self.settings.terrain_simulation(),
+             sequence: 0,
+             last_teleport_sequence: -1,
+             position_sender: Default::default(),
+diff --git a/crates/horizon-client/src/game/runtime/loading_screen.rs b/crates/horizon-client/src/game/runtime/loading_screen.rs
+--- a/crates/horizon-client/src/game/runtime/loading_screen.rs
++++ b/crates/horizon-client/src/game/runtime/loading_screen.rs
+@@ -980,6 +980,10 @@
+         }
+         let step = match self {
+             App::Ready(game) => {
++                #[cfg(target_os = "ios")]
++                if horizon_threads::ios_memory::poll(false) {
++                    game.game().apply_settings();
++                }
+                 game.about_to_wait(event_loop);
+                 return;
+             }
+@@ -1029,6 +1033,12 @@
+         // iOS the system heap's `release` empties its free pages, which can
+         // bring the footprint back below the limit without touching live
+         // data; log it so a report that ends here says a warning arrived.
++        #[cfg(target_os = "ios")]
++        if horizon_threads::ios_memory::poll(true)
++            && let App::Ready(game) = self
++        {
++            game.game().apply_settings();
++        }
+         log::warn!("Horizon: memory warning; releasing free heap pages");
+         horizon_threads::release_everywhere();
+     }
+diff --git a/crates/horizon-client/src/game/world/integrated.rs b/crates/horizon-client/src/game/world/integrated.rs
+--- a/crates/horizon-client/src/game/world/integrated.rs
++++ b/crates/horizon-client/src/game/world/integrated.rs
+@@ -654,10 +654,10 @@
+         let flags = Arc::new(Flags::default());
+         flags
+             .render_distance
+-            .store(settings.render_distance, Ordering::Relaxed);
++            .store(settings.terrain_view(), Ordering::Relaxed);
+         flags
+             .simulation_distance
+-            .store(settings.simulation_distance, Ordering::Relaxed);
++            .store(settings.terrain_simulation(), Ordering::Relaxed);
+         flags
+             .entity_distance
+             .store(settings.entity_distance.to_bits(), Ordering::Relaxed);
+@@ -1089,7 +1089,7 @@
+         self.refresh_loop_context()?;
+         // Math.max(2, options.renderDistance): past vanilla's 32 when the
+         // window's render distance is (Horizon's options go to 64).
+-        let view_distance = self.settings.render_distance.max(2);
++        let view_distance = self.settings.terrain_view().max(2);
+         let config = HubConfig {
+             allow_flight: true,
+             default_game_mode: self.level.mode(),
+@@ -1098,7 +1098,7 @@
+             force_game_mode: false,
+             hardcore: self.level.hardcore,
+             view_distance,
+-            simulation_distance: self.settings.simulation_distance.max(2),
++            simulation_distance: self.settings.terrain_simulation().max(2),
+             dimension: self.dim.id().to_owned(),
+             levels: self.level_shapes,
+             level_seeds: self.levels.runtime.seeds(),
+diff --git a/crates/horizon-client/src/game/world/world_loading.rs b/crates/horizon-client/src/game/world/world_loading.rs
+--- a/crates/horizon-client/src/game/world/world_loading.rs
++++ b/crates/horizon-client/src/game/world/world_loading.rs
+@@ -391,7 +391,7 @@
+         streaming.radius = if options.execution_role.is_dedicated_server() {
+             -1
+         } else {
+-            settings.render_distance
++            settings.terrain_view()
+         };
+         let mut world = Game::world_for_mods(res.facts().air, level.seed);
+         world.attachments = save.load_attachments();
+@@ -1672,7 +1672,7 @@
+     streaming.radius = if options.execution_role.is_dedicated_server() {
+         -1
+     } else {
+-        settings.render_distance
++        settings.terrain_view()
+     };
+     streaming.biome_blend = settings.biome_blend;
+     streaming.smooth_lighting = settings.smooth_lighting;
+diff --git a/crates/horizon-threads/src/ios_memory.rs b/crates/horizon-threads/src/ios_memory.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/horizon-threads/src/ios_memory.rs
+@@ -0,0 +1,151 @@
++//! Session-only terrain budgets. Do not change options.txt or mod memory limits.
++use std::sync::atomic::{AtomicU8, Ordering};
++use std::time::{Duration, Instant};
++use std::cell::Cell;
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub struct Budget {
++    pub view: i32,
++    pub simulation: i32,
++    pub lod: u32,
++    pub workers: usize,
++    pub scale: usize,
++    pub meshes: usize,
++}
++
++const NORMAL: Budget = Budget {
++    view: i32::MAX, simulation: i32::MAX, lod: u32::MAX,
++    workers: usize::MAX, scale: usize::MAX, meshes: 32,
++};
++const SMALL: Budget = Budget {
++    view: 7, simulation: 5, lod: 32, workers: 3, scale: 2, meshes: 16,
++};
++const TIGHT: Budget = Budget {
++    view: 5, simulation: 5, lod: 0, workers: 2, scale: 1, meshes: 8,
++};
++const CRITICAL: Budget = Budget {
++    view: 3, simulation: 3, lod: 0, workers: 1, scale: 1, meshes: 4,
++};
++const LEVELS: [Budget; 4] = [NORMAL, SMALL, TIGHT, CRITICAL];
++static LEVEL: AtomicU8 = AtomicU8::new(0);
++
++pub fn budget() -> Budget {
++    LEVELS[LEVEL.load(Ordering::Relaxed) as usize]
++}
++
++fn initial(physical: u64, limit: u64) -> u8 {
++    if (1..=3072).contains(&physical) || (1..=1800).contains(&limit) {
++        2
++    } else if (1..=4096).contains(&physical) || (1..=2800).contains(&limit) {
++        1
++    } else {
++        0
++    }
++}
++
++fn next(current: u8, available: u64, warning: bool) -> u8 {
++    // A zero estimate may mean that iOS can't supply one. UIKit warnings
++    // still take priority. Never re-expand mid-session and reload just-evicted chunks.
++    let pressure = match available {
++        _ if warning => 3,
++        1..=256 => 3,
++        257..=512 => 2,
++        513..=768 => 1,
++        _ => 0,
++    };
++    current.max(pressure)
++}
++
++thread_local! {
++    static LAST: Cell<Option<Instant>> = const { Cell::new(None) };
++}
++
++#[cfg(target_os = "ios")]
++fn available_mib() -> u64 {
++    unsafe extern "C" {
++        fn os_proc_available_memory() -> usize;
++    }
++    // SAFETY: this libSystem query has no arguments or ownership requirements.
++    (unsafe { os_proc_available_memory() } as u64).div_ceil(1 << 20)
++}
++
++#[cfg(not(target_os = "ios"))]
++fn available_mib() -> u64 { 0 }
++
++pub fn start() {
++    let read = |name| std::env::var(name).ok().and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
++    let physical = read("NCLR_PHYSICAL_MIB");
++    let limit = read("NCLR_LIMIT_MIB");
++    let available = available_mib();
++    let level = next(initial(physical, limit), available, false);
++    LEVEL.store(level, Ordering::Relaxed);
++    LAST.set(None);
++    eprintln!("Horizon: iOS terrain: physical={physical} limit={limit} available={available} MiB {:?}", budget());
++}
++
++/// Called only by the event loop. A change requires updating the live streaming radius.
++pub fn poll(warning: bool) -> bool {
++    let now = Instant::now();
++    if !warning && LAST.get().is_some_and(|t| now.duration_since(t) < Duration::from_millis(500)) {
++        return false;
++    }
++    LAST.set(Some(now));
++    let available = available_mib();
++    let old = LEVEL.load(Ordering::Relaxed);
++    let new = next(old, available, warning);
++    if old == new {
++        return false;
++    }
++    LEVEL.store(new, Ordering::Relaxed);
++    eprintln!("Horizon: iOS terrain: available={available} MiB warning={warning} {:?}", budget());
++    true
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn launch_considers_device_and_process_limit() {
++        assert_eq!(initial(0, 0), 0);
++        assert_eq!(initial(6144, 4000), 0);
++        assert_eq!(initial(4096, 0), 1);
++        assert_eq!(initial(3072, 2200), 2);
++        assert_eq!(initial(8192, 1700), 2);
++        assert_eq!(initial(8192, 2700), 1);
++    }
++
++    #[test]
++    fn warning_or_pressure_shrinks_without_oscillation() {
++        assert_eq!(next(0, 0, false), 0);
++        assert_eq!(next(0, 0, true), 3);
++        assert_eq!(next(0, 768, false), 1);
++        assert_eq!(next(1, 512, false), 2);
++        assert_eq!(next(2, 256, false), 3);
++        for level in 0..=3 {
++            assert_eq!(next(level, 4096, false), level);
++            assert_eq!(next(level, 4096, true), 3);
++        }
++    }
++
++    #[test]
++    fn smaller_preferences_and_idle_queues_are_preserved() {
++        for b in LEVELS {
++            assert_eq!(2.min(b.view), 2);
++            assert_eq!(2.min(b.simulation), 2);
++            assert_eq!(0.min(b.lod), 0);
++            assert_eq!(1.min(b.workers), 1);
++            assert_eq!(1.min(b.scale), 1);
++        }
++    }
++
++    #[test]
++    fn delayed_frame_queue_limits() {
++        let caps = LEVELS.map(|b| {
++            let workers = 6.min(b.workers);
++            let scale = 8.min(b.scale);
++            (workers * 3 * scale, workers * 4 * scale, workers * b.meshes)
++        });
++        assert_eq!(caps, [(144,192,192), (18,24,48), (6,8,16), (3,4,4)]);
++    }
++}
+diff --git a/crates/horizon-threads/src/lib.rs b/crates/horizon-threads/src/lib.rs
+--- a/crates/horizon-threads/src/lib.rs
++++ b/crates/horizon-threads/src/lib.rs
+@@ -77,6 +77,8 @@
+ pub mod jobs;
+ #[cfg(windows)]
+ pub mod process_job;
++#[cfg(target_os = "ios")]
++pub mod ios_memory;
+ pub mod process_memory;
+ #[cfg(target_os = "linux")]
+ pub mod profile;

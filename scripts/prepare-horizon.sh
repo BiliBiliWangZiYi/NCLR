@@ -95,7 +95,12 @@ ENGINE_PATCH="$ROOT/patches/nclr-engine-2da1c007.patch"
 PROTOCOL_PATCH="$ROOT/patches/java-multiversion.patch"
 LAUNCH_PATCH="$ROOT/patches/nclr-ios-launch-diagnostics.patch"
 NAV_PATCH="$ROOT/patches/nclr-mob-navigation-mode.patch"
-if [ "$fresh" = true ] || apply_horizon_patch --check "$ENGINE_PATCH" 2>/dev/null; then
+TERRAIN_PATCH="$ROOT/patches/nclr-ios-terrain-memory.patch"
+terrain_applied=false
+if [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH"; then
+    terrain_applied=true
+    echo "All NCLR patches including iOS terrain memory limits already applied"
+elif [ "$fresh" = true ] || apply_horizon_patch --check "$ENGINE_PATCH" 2>/dev/null; then
     apply_horizon_patch "$ENGINE_PATCH"
     apply_horizon_patch "$PROTOCOL_PATCH"
     apply_horizon_patch "$LAUNCH_PATCH"
@@ -118,6 +123,10 @@ elif python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_P
 else
     echo "Engine patch set differs from $PIN. Prepare in a new HORIZON_DIR." >&2
     exit 1
+fi
+
+if [ "$terrain_applied" = false ]; then
+    apply_horizon_patch "$TERRAIN_PATCH"
 fi
 
 # The two standalone source directories belong to the new protocol layer.

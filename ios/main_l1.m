@@ -6307,7 +6307,19 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
             if (nclr_direct_background) nclr_direct_background();
         }];
     NCLRLaunchProbeStart();
+    // Pass the device size and estimated process limit before terrain workers start.
+    // A zero estimate is unknown, as in the launch probe.
+    NCLRLaunchMemory terrainMemory = NCLRLaunchMemoryNow();
+    double terrainLimit = terrainMemory.available_mb > 0.0
+        ? terrainMemory.footprint_mb + terrainMemory.available_mb : 0.0;
+    char physicalMiB[32], limitMiB[32];
+    snprintf(physicalMiB, sizeof physicalMiB, "%.0f", NCLRLaunchProbePhysicalMB);
+    snprintf(limitMiB, sizeof limitMiB, "%.0f", terrainLimit);
+    setenv("NCLR_PHYSICAL_MIB", physicalMiB, 1);
+    setenv("NCLR_LIMIT_MIB", limitMiB, 1);
     int result = horizon_ios_run(resources.UTF8String, game.UTF8String);
+    unsetenv("NCLR_PHYSICAL_MIB");
+    unsetenv("NCLR_LIMIT_MIB");
     NCLRLaunchProbeStop();
     [NSNotificationCenter.defaultCenter removeObserver:background];
     unsetenv("NCLR_MENU_CURSOR_PNG");
