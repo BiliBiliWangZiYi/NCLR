@@ -643,6 +643,16 @@ private struct LauncherPage: View {
                         touchSelector("交互方式", "interaction")
                     }
                 }
+                if model.flag("touchpadJoystick") {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            text("摇杆冲刺", 14, .semibold, "ink").accessibilityHidden(true)
+                            Spacer()
+                            control("joystickSprint", intrinsic: true)
+                        }
+                        text("向前推过摇杆外圈时冲刺，收回时停止。开启后隐藏独立疾跑键。", 11, .regular, "subdued")
+                    }
+                }
             }
             VStack(alignment: .leading, spacing: 4) {
                 text("视角灵敏度", 14, .semibold, "ink").accessibilityHidden(true)

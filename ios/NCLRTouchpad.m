@@ -429,6 +429,7 @@ static NSData *NCLRTouchpadReadImage(NSURL *url, NSError **error) {
     }
     _movement = [json[@"movement"] isEqual:@"joystick"] ? @"joystick" : @"dpad";
     _interaction = [json[@"interaction"] isEqual:@"crosshair"] ? @"crosshair" : @"touch";
+    _joystickSprint = [json[@"joystickSprint"] isEqual:@YES];
     _sensitivity = NCLRTouchpadSensitivity(json[@"sensitivity"]);
     NSDictionary *savedOpacities = [json[@"opacities"] isKindOfClass:NSDictionary.class]
         ? json[@"opacities"] : nil;
@@ -560,6 +561,7 @@ static NSData *NCLRTouchpadReadImage(NSURL *url, NSError **error) {
     }
     NSDictionary *json = @{
         @"version": @1, @"movement": self.movement, @"interaction": self.interaction,
+        @"joystickSprint": @(self.joystickSprint),
         @"sensitivity": @(self.sensitivity),
         @"opacities": [self.sceneOpacities copy], NCLRDefaultsVersionKey: @(NCLRMenuDefaultsVersion),
         @"layouts": layouts, NCLRButtonModesVersionKey: @(NCLRButtonModesVersion)
@@ -609,7 +611,7 @@ static NSData *NCLRTouchpadReadImage(NSURL *url, NSError **error) {
 
 static BOOL NCLRTouchpadControlVisible(NCLRTouchpadProfile *profile, NSString *identifier) {
     if ([identifier isEqualToString:@"sprint"]) {
-        return [profile.movement isEqualToString:@"joystick"];
+        return [profile.movement isEqualToString:@"joystick"] && !profile.joystickSprint;
     }
     if ([identifier isEqualToString:@"attack"] || [identifier isEqualToString:@"use"]) {
         return [profile.interaction isEqualToString:@"crosshair"];

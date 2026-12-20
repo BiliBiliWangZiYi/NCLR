@@ -8077,6 +8077,7 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
 @property (nonatomic, copy) NSString *selectedKey;
 @property (nonatomic, assign) CGPoint dragStartCenter;
 @property (nonatomic, strong) NSLayoutConstraint *previewHeight;
+@property (nonatomic, strong) NSLayoutConstraint *previewTop;
 @property (nonatomic, strong) UIView *previewCard;
 @property (nonatomic, strong) UIButton *canvasClose;
 @property (nonatomic, strong) UIButton *undoTool;
@@ -8086,6 +8087,8 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
 @property (nonatomic, strong) UIStackView *editorWorkspace;
 @property (nonatomic, strong) UIView *editorInspector;
 @property (nonatomic, strong) NSLayoutConstraint *inspectorWidth;
+@property (nonatomic, strong) NSLayoutConstraint *stackedInspectorHeight;
+@property (nonatomic, strong) UIView *editorHeader;
 @property (nonatomic, strong) UILabel *canvasStatus;
 @property (nonatomic, assign) BOOL canvasFullscreen;
 @property (nonatomic, strong) NSMutableArray<NSDictionary *> *undoStack;
@@ -8420,8 +8423,6 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.view.backgroundColor = NCLRColor(0.02, 0.02, 0.02, 1.0);
-    self.scroll.delaysContentTouches = NO;
-    self.scroll.canCancelContentTouches = YES;
     self.keyButtons = [NSMutableArray array];
     self.visibilitySwitches = [NSMutableDictionary dictionary];
     self.previewButtons = [NSMutableDictionary dictionary];
@@ -8429,11 +8430,8 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     self.redoStack = [NSMutableArray array];
     [self setupPage];
     self.view.backgroundColor = NCLRCanvas();
-    self.stack.spacing = 12;
-    UILabel *title = [self label:@"触控编辑" size:28.0 weight:UIFontWeightBold
-                            color:NCLRColor(1.0, 1.0, 1.0, 1.0)];
-    title.accessibilityTraits |= UIAccessibilityTraitHeader;
-    [self.stack addArrangedSubview:title];
+    self.scroll.delaysContentTouches = NO;
+    self.stack.spacing = 8;
 
     UIView *menu = [self card];
     self.menuToggle = [self button:@"触控设置  ▾" action:@selector(toggleMenu) primary:NO];
@@ -8623,8 +8621,10 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
         [menuStack.bottomAnchor constraintEqualToAnchor:menu.bottomAnchor constant:-10.0],
     ]];
     UIView *previewCard = [self card];
-    self.canvasStatus = [self label:@"触控布局" size:15 weight:UIFontWeightSemibold
+    self.canvasStatus = [self label:@"触控编辑" size:18 weight:UIFontWeightBold
                               color:NCLRColor(0.94, 0.94, 0.94, 1.0)];
+    self.canvasStatus.numberOfLines = 1;
+    self.canvasStatus.accessibilityTraits |= UIAccessibilityTraitHeader;
     self.canvasStatus.lineBreakMode = NSLineBreakByTruncatingTail;
     self.undoTool = [self canvasTool:@"arrow.uturn.backward" label:@"撤销" action:@selector(undoTapped)];
     self.redoTool = [self canvasTool:@"arrow.uturn.forward" label:@"重做" action:@selector(redoTapped)];
@@ -8646,14 +8646,42 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     ]];
     more.showsMenuAsPrimaryAction = YES;
     UIButton *addKeyTool = [self canvasTool:@"plus" label:@"添加触控键" action:@selector(addKeyTapped)];
+    // Keep the actions reachable on narrow displays without shrinking the hit targets.
     UIStackView *toolbar = [[UIStackView alloc] initWithArrangedSubviews:
-        @[self.canvasStatus, self.undoTool, self.redoTool, addKeyTool, keyboardTool,
-          self.gridTool, self.canvasClose, more]];
-    toolbar.alignment = UIStackViewAlignmentCenter;
+        @[self.undoTool, self.redoTool, addKeyTool, keyboardTool, self.gridTool, self.canvasClose, more]];
     toolbar.spacing = 2;
     toolbar.translatesAutoresizingMaskIntoConstraints = NO;
+    UIScrollView *tools = [[UIScrollView alloc] init];
+    tools.showsHorizontalScrollIndicator = NO;
+    tools.delaysContentTouches = NO;
+    tools.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+    [tools addSubview:toolbar];
+    UIButton *save = [self button:@"保存" action:@selector(saveKeymap) primary:YES];
+    UIButton *exit = [self button:@"退出" action:@selector(exitKeymap) primary:NO];
+    UIStackView *header = [[UIStackView alloc] initWithArrangedSubviews:
+        @[self.canvasStatus, tools, exit, save]];
+    header.spacing = 8;
+    header.alignment = UIStackViewAlignmentCenter;
+    header.layoutMarginsRelativeArrangement = YES;
+    header.directionalLayoutMargins = NSDirectionalEdgeInsetsZero;
+    self.editorHeader = header;
+    [self.stack addArrangedSubview:header];
+    NSLayoutConstraint *fitTools = [tools.widthAnchor constraintEqualToAnchor:toolbar.widthAnchor];
+    fitTools.priority = UILayoutPriorityDefaultHigh;
     [self.canvasStatus setContentCompressionResistancePriority:UILayoutPriorityDefaultLow
-                                                       forAxis:UILayoutConstraintAxisHorizontal];
+                                                      forAxis:UILayoutConstraintAxisHorizontal];
+    [NSLayoutConstraint activateConstraints:@[
+        [header.heightAnchor constraintEqualToConstant:44],
+        [save.widthAnchor constraintEqualToConstant:64],
+        [exit.widthAnchor constraintEqualToConstant:60],
+        [self.canvasStatus.widthAnchor constraintGreaterThanOrEqualToConstant:56],
+        [tools.heightAnchor constraintEqualToConstant:44],
+        [toolbar.leadingAnchor constraintEqualToAnchor:tools.contentLayoutGuide.leadingAnchor],
+        [toolbar.trailingAnchor constraintEqualToAnchor:tools.contentLayoutGuide.trailingAnchor],
+        [toolbar.topAnchor constraintEqualToAnchor:tools.contentLayoutGuide.topAnchor],
+        [toolbar.bottomAnchor constraintEqualToAnchor:tools.contentLayoutGuide.bottomAnchor],
+        fitTools,
+    ]];
     [self updateCanvasTools];
     NCLRKeyCanvas *keyCanvas = [[NCLRKeyCanvas alloc] init];
     __weak typeof(self) weakLayout = self;
@@ -8669,20 +8697,18 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     self.layoutScreenControl.accessibilityLabel = @"选择触控布局界面";
     [self.layoutScreenControl addTarget:self action:@selector(layoutScreenChanged)
                        forControlEvents:UIControlEventValueChanged];
-    [previewCard addSubview:toolbar];
     [previewCard addSubview:self.layoutScreenControl];
     [previewCard addSubview:self.preview];
     self.previewCard = previewCard;
     self.previewHeight = [self.preview.heightAnchor constraintEqualToConstant:200.0];
+    self.previewTop = [self.preview.topAnchor constraintEqualToAnchor:previewCard.topAnchor constant:48];
     [NSLayoutConstraint activateConstraints:@[
-        [toolbar.leadingAnchor constraintEqualToAnchor:previewCard.leadingAnchor constant:12],
-        [toolbar.trailingAnchor constraintEqualToAnchor:previewCard.trailingAnchor constant:-8],
-        [toolbar.topAnchor constraintEqualToAnchor:previewCard.topAnchor constant:4],
         [self.preview.centerXAnchor constraintEqualToAnchor:previewCard.centerXAnchor],
-        [self.layoutScreenControl.leadingAnchor constraintEqualToAnchor:toolbar.leadingAnchor],
-        [self.layoutScreenControl.trailingAnchor constraintEqualToAnchor:toolbar.trailingAnchor],
-        [self.layoutScreenControl.topAnchor constraintEqualToAnchor:toolbar.bottomAnchor constant:2],
-        [self.preview.topAnchor constraintEqualToAnchor:self.layoutScreenControl.bottomAnchor constant:8],
+        [self.layoutScreenControl.leadingAnchor constraintEqualToAnchor:previewCard.leadingAnchor constant:12],
+        [self.layoutScreenControl.trailingAnchor constraintEqualToAnchor:previewCard.trailingAnchor constant:-12],
+        [self.layoutScreenControl.topAnchor constraintEqualToAnchor:previewCard.topAnchor constant:8],
+        [self.layoutScreenControl.heightAnchor constraintEqualToConstant:32],
+        self.previewTop,
         [self.preview.widthAnchor constraintLessThanOrEqualToAnchor:previewCard.widthAnchor constant:-24.0],
         [self.preview.bottomAnchor constraintEqualToAnchor:previewCard.bottomAnchor constant:-10.0],
         self.previewHeight,
@@ -8892,9 +8918,26 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
         [keyStack.topAnchor constraintEqualToAnchor:keyCard.topAnchor constant:14.0],
         [keyStack.bottomAnchor constraintEqualToAnchor:keyCard.bottomAnchor constant:-14.0],
     ]];
-    self.editorInspector = keyCard;
-    self.inspectorWidth = [keyCard.widthAnchor constraintEqualToConstant:222];
-    self.editorWorkspace = [[UIStackView alloc] initWithArrangedSubviews:@[previewCard, keyCard]];
+    // The inspector's content height must not stretch the canvas column.
+    UIScrollView *inspectorScroll = [[UIScrollView alloc] init];
+    inspectorScroll.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+    inspectorScroll.delaysContentTouches = NO;
+    inspectorScroll.layer.cornerRadius = 18;
+    inspectorScroll.backgroundColor = NCLRSurface();
+    [inspectorScroll addSubview:keyCard];
+    [NSLayoutConstraint activateConstraints:@[
+        [keyCard.leadingAnchor constraintEqualToAnchor:inspectorScroll.contentLayoutGuide.leadingAnchor],
+        [keyCard.trailingAnchor constraintEqualToAnchor:inspectorScroll.contentLayoutGuide.trailingAnchor],
+        [keyCard.topAnchor constraintEqualToAnchor:inspectorScroll.contentLayoutGuide.topAnchor],
+        [keyCard.bottomAnchor constraintEqualToAnchor:inspectorScroll.contentLayoutGuide.bottomAnchor],
+        [keyCard.widthAnchor constraintEqualToAnchor:inspectorScroll.frameLayoutGuide.widthAnchor],
+    ]];
+    self.editorInspector = inspectorScroll;
+    self.inspectorWidth = [inspectorScroll.widthAnchor constraintEqualToConstant:222];
+    self.stackedInspectorHeight = [inspectorScroll.heightAnchor constraintEqualToAnchor:keyCard.heightAnchor];
+    self.stackedInspectorHeight.priority = 999;
+    self.stackedInspectorHeight.active = YES;
+    self.editorWorkspace = [[UIStackView alloc] initWithArrangedSubviews:@[previewCard, inspectorScroll]];
     self.editorWorkspace.axis = UILayoutConstraintAxisVertical;
     self.editorWorkspace.spacing = 12;
     [self.stack addArrangedSubview:self.editorWorkspace];
@@ -8902,14 +8945,6 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
                                      action:@selector(editKeyboardOverlay) primary:NO];
     [self.stack addArrangedSubview:keyboardLayout];
     [self.stack addArrangedSubview:menu];
-
-    UIButton *save = [self button:@"保存" action:@selector(saveKeymap) primary:YES];
-    UIButton *exit = [self button:@"退出" action:@selector(exitKeymap) primary:NO];
-    UIStackView *actions = [[UIStackView alloc] initWithArrangedSubviews:@[save, exit]];
-    actions.axis = UILayoutConstraintAxisHorizontal;
-    actions.spacing = 10.0;
-    actions.distribution = UIStackViewDistributionFillEqually;
-    [self.stack addArrangedSubview:actions];
 }
 
 - (void)refreshPreviewButtons {
@@ -8973,13 +9008,24 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
-    BOOL wide = !self.canvasFullscreen && CGRectGetWidth(self.view.bounds) >= 720;
+    CGFloat width = CGRectGetWidth(self.view.bounds);
+    BOOL wide = !self.canvasFullscreen && width >= 720;
     UILayoutConstraintAxis axis = wide ? UILayoutConstraintAxisHorizontal : UILayoutConstraintAxisVertical;
     if (self.editorWorkspace.axis != axis) {
         self.inspectorWidth.active = NO;
+        self.stackedInspectorHeight.active = NO;
         self.editorWorkspace.axis = axis;
         self.inspectorWidth.active = wide;
     }
+    self.stackedInspectorHeight.active = !wide && !self.canvasFullscreen;
+    // Reserve the page inset, action row, spacing, scene picker and card padding.
+    UIEdgeInsets insets = self.scroll.adjustedContentInset;
+    CGFloat available = CGRectGetHeight(self.scroll.bounds) - insets.top - insets.bottom
+                      - 18 - 44 - self.stack.spacing - self.previewTop.constant - 10;
+    CGFloat canvasWidth = width - self.stackLeading.constant + self.stackTrailing.constant - 24;
+    if (wide) canvasWidth -= self.inspectorWidth.constant + self.editorWorkspace.spacing;
+    CGFloat height = floor(MIN(MAX(120, available), MAX(0, canvasWidth) * 9 / 16));
+    if (height > 0 && self.previewHeight.constant != height) self.previewHeight.constant = height;
 }
 
 - (UIButton *)canvasTool:(NSString *)symbol label:(NSString *)label action:(SEL)action {
@@ -9219,7 +9265,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
         ![key isEqualToString:@"move"];
     NSString *caption = key.length ? [self.previewButtons[key] titleForState:UIControlStateNormal] : nil;
     self.keyEditTitle.text = key.length > 0 ? (caption ?: @"移动摇杆") : @"选择画布上的按键";
-    self.canvasStatus.text = caption ?: @"触控布局";
+    self.canvasStatus.text = key.length ? self.keyEditTitle.text : @"触控编辑";
     [self updateCoordinateReadout];
     [self updateCanvasTools];
     [self.preview setNeedsLayout];
@@ -9819,16 +9865,6 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     };
     [self presentViewController:picker animated:!UIAccessibilityIsReduceMotionEnabled() completion:nil];
 }
-- (void)viewDidAppear:(BOOL)animated {
-    [super viewDidAppear:animated];
-    [UIView performWithoutAnimation:^{
-        CGFloat height = self.view.bounds.size.height;
-        self.previewHeight.constant = self.canvasFullscreen ? MAX(150.0, self.scroll.bounds.size.height - 110.0)
-                                                            : MAX(170.0, MIN(410.0, height * 0.58));
-        [self.view layoutIfNeeded];
-    }];
-}
-
 - (BOOL)prefersStatusBarHidden {
     return YES;
 }
@@ -9848,37 +9884,24 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 - (void)toggleCanvas {
     self.canvasFullscreen = !self.canvasFullscreen;
     for (UIView *view in self.stack.arrangedSubviews) {
-        view.hidden = self.canvasFullscreen && view != self.editorWorkspace;
+        view.hidden = self.canvasFullscreen && view != self.editorWorkspace && view != self.editorHeader;
     }
-    self.editorInspector.hidden = self.canvasFullscreen;
     if (self.canvasFullscreen) {
         self.inspectorWidth.active = NO;
-        self.editorWorkspace.axis = UILayoutConstraintAxisVertical;
+        self.stackedInspectorHeight.active = NO;
     }
+    self.editorInspector.hidden = self.canvasFullscreen;
+    self.layoutScreenControl.hidden = self.canvasFullscreen;
+    self.previewTop.constant = self.canvasFullscreen ? 8 : 48;
+    [self.view setNeedsLayout];
     NSString *symbol = self.canvasFullscreen ? @"arrow.down.right.and.arrow.up.left" : @"arrow.up.left.and.arrow.down.right";
     [self.canvasClose setImage:[UIImage systemImageNamed:symbol] forState:UIControlStateNormal];
     self.canvasClose.accessibilityLabel = self.canvasFullscreen ? @"退出全屏" : @"全屏编辑";
     [self.preview setNeedsLayout];
     self.scroll.scrollEnabled = !self.canvasFullscreen;
     if (self.canvasFullscreen) [self.scroll setContentOffset:CGPointZero animated:NO];
-    if (self.canvasFullscreen) {
-        self.previewCard.backgroundColor = NCLRSurface();
-        self.previewCard.layer.cornerRadius = 0.0;
-        self.preview.backgroundColor = NCLRSunkenSurface();
-        self.preview.layer.cornerRadius = 0.0;
-        self.stackLeading.constant = 0.0;
-        self.stackTrailing.constant = 0.0;
-        self.previewHeight.constant = MAX(150.0, self.scroll.bounds.size.height - 110.0);
-    } else {
-        self.previewCard.backgroundColor = NCLRSurface();
-        self.previewCard.layer.cornerRadius = 16.0;
-        self.preview.backgroundColor = NCLRSunkenSurface();
-        self.preview.layer.cornerRadius = 12.0;
-        self.stackLeading.constant = 24.0;
-        self.stackTrailing.constant = -24.0;
-        self.previewHeight.constant = MAX(170.0, MIN(410.0, self.view.bounds.size.height * 0.58));
-    }
-    [self.preview setNeedsLayout];
+    self.previewCard.layer.cornerRadius = self.canvasFullscreen ? 0 : 18;
+    self.preview.layer.cornerRadius = self.canvasFullscreen ? 0 : 12;
     if (UIAccessibilityIsReduceMotionEnabled()) {
         [self.view layoutIfNeeded];
     } else {
@@ -9981,6 +10004,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 @property (nonatomic, strong) NCLRTouchpadProfile *touchpad;
 @property (nonatomic, strong) UISegmentedControl *controllerControl;
 @property (nonatomic, strong) UISegmentedControl *movementControl;
+@property (nonatomic, strong) UISwitch *touchpadSprintSwitch;
 @property (nonatomic, strong) UISegmentedControl *interactionControl;
 @property (nonatomic, strong) NSMutableDictionary<NSString *, UISlider *> *touchpadOpacitySliders;
 @property (nonatomic, strong) UISlider *touchSensitivitySlider;
@@ -10001,6 +10025,11 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     self.controllerControl = [self selectorWithItems:@[@"touchpad（推荐）", @"keypad"]
         label:@"触控控制器" action:@selector(controllerChanged:)];
     self.controllerControl.apportionsSegmentWidthsByContent = YES;
+    self.touchpadSprintSwitch = [[UISwitch alloc] init];
+    self.touchpadSprintSwitch.accessibilityLabel = @"摇杆冲刺";
+    self.touchpadSprintSwitch.accessibilityIdentifier = @"nclr.touch.joystickSprint";
+    [self.touchpadSprintSwitch addTarget:self action:@selector(touchpadSprintChanged:)
+                       forControlEvents:UIControlEventValueChanged];
     self.movementControl = [self selectorWithItems:@[@"摇杆", @"十字键"]
         label:@"移动方式" action:@selector(touchpadModeChanged:)];
     self.interactionControl = [self selectorWithItems:@[@"准心", @"触摸"]
@@ -10072,6 +10101,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     __weak typeof(self) weakSelf = self;
     [self hostPage:@"touch" values:@{
         @"controller": self.controllerControl, @"movement": self.movementControl,
+        @"joystickSprint": self.touchpadSprintSwitch,
         @"interaction": self.interactionControl, @"scene": self.previewSceneControl,
         @"sensitivity": self.touchSensitivitySlider, @"opacityControls": controls,
         @"accelerationSensitivity": self.accelerationSensitivitySlider,
@@ -10284,6 +10314,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 - (void)updatePreview {
     UIView *preview;
     if (self.touchpad) {
+        self.touchpadSprintSwitch.on = self.touchpad.joystickSprint;
         self.movementControl.selectedSegmentIndex = [self.touchpad.movement isEqualToString:@"joystick"] ? 0 : 1;
         self.interactionControl.selectedSegmentIndex = [self.touchpad.interaction isEqualToString:@"crosshair"] ? 0 : 1;
         [self syncTouchpadOpacity];
@@ -10301,7 +10332,8 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     preview.layer.cornerRadius = 10;
     preview.clipsToBounds = YES;
     self.layoutPreview = preview;
-    [self.pageContent updateValues:@{@"preview": preview, @"touchpad": @(self.touchpad != nil)}];
+    [self.pageContent updateValues:@{@"preview": preview, @"touchpad": @(self.touchpad != nil),
+                                     @"touchpadJoystick": @([self.touchpad.movement isEqualToString:@"joystick"])}];
 }
 
 - (void)showTouchError:(NSError *)error {
@@ -10341,9 +10373,21 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     if (![self.touchpad saveWithError:&error]) {
         self.touchpad.movement = previousMovement;
         self.touchpad.interaction = previousInteraction;
-        [self updatePreview];
         [self showTouchError:error];
     }
+    [self updatePreview];
+}
+
+- (void)touchpadSprintChanged:(UISwitch *)sender {
+    if (![self.touchpad.movement isEqualToString:@"joystick"]) return;
+    BOOL previous = self.touchpad.joystickSprint;
+    self.touchpad.joystickSprint = sender.isOn;
+    NSError *error = nil;
+    if (![self.touchpad saveWithError:&error]) {
+        self.touchpad.joystickSprint = previous;
+        [self showTouchError:error];
+    }
+    [self updatePreview];
 }
 
 - (void)openLayoutEditor {

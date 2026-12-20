@@ -7,6 +7,7 @@ FOUNDATION_EXPORT const CGFloat NCLRTouchpadMaximumSensitivity;
 @interface NCLRTouchpadProfile : NSObject
 
 @property (nonatomic, copy) NSString *movement;
+@property (nonatomic, assign) BOOL joystickSprint;
 @property (nonatomic, copy) NSString *interaction;
 /// Camera turn speed for look drags: 100% is the stock speed, 200% turns twice as far.
 @property (nonatomic, assign) CGFloat sensitivity;

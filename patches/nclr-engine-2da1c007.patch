@@ -24017,7 +24017,7 @@ index 99d2c29f4b535a9bf2dc8f62f64870a5b14c6944..7ee0d717ca141b5ac614c723ce00598d
      PadScrollSpeed,
      PadRepeatDelay,
 diff --git a/crates/horizon-client-render/src/touch.rs b/crates/horizon-client-render/src/touch.rs
-index 5b482b1d67a079dd1206a7c7184f6eca6d97f813..103de9e7ca4f377b48098e1c7ff5554d9616747c 100644
+index 5b482b1d67a079dd1206a7c7184f6eca6d97f813..d81a9a6a0059d3746c215759dc8c4750a94f608d 100644
 --- a/crates/horizon-client-render/src/touch.rs
 +++ b/crates/horizon-client-render/src/touch.rs
 @@ -13,6 +13,10 @@
@@ -24198,7 +24198,7 @@ index 5b482b1d67a079dd1206a7c7184f6eca6d97f813..103de9e7ca4f377b48098e1c7ff5554d
          Control::ALL.into_iter().rev().find(|&c| {
              if !self.visible(c) {
                  return false;
-@@ -201,16 +275,32 @@ impl TouchControls {
+@@ -201,16 +275,40 @@ impl TouchControls {
                      && !self.moving()
                      && layout::contains(area, point);
              }
@@ -24216,9 +24216,17 @@ index 5b482b1d67a079dd1206a7c7184f6eca6d97f813..103de9e7ca4f377b48098e1c7ff5554d
  
 +    /// The player's explicit sprint choice for the current joystick gesture.
 +    pub fn touchpad_sprint(&self) -> Option<bool> {
-+        if !self.has_touchpad() || !self.settings.bedrock_joystick
-+            || !self.moving() || !self.visible(Control::Sprint)
-+        {
++        if !self.has_touchpad() || !self.settings.bedrock_joystick || self.boat {
++            return None;
++        }
++        if self.settings.sprint_with_joystick {
++            // Report false inside the rim so vanilla releases a latched sprint
++            // even when the stick is still far enough forward to keep running.
++            let point = self.touchpad_movement_point()?;
++            let movement = self.placement(Control::Move);
++            return Some(movement.center[1] - point[1] > movement.size * 0.5);
++        }
++        if !self.moving() || !self.visible(Control::Sprint) {
 +            return None;
 +        }
 +        self.touchpad_sprint_selection()
@@ -24233,7 +24241,7 @@ index 5b482b1d67a079dd1206a7c7184f6eca6d97f813..103de9e7ca4f377b48098e1c7ff5554d
      /// Whether this finger belongs to the touch controls.
      pub fn owns_pointer(&self, id: u64) -> bool {
          self.fingers.contains_key(&id) || self.custom_fingers.contains_key(&id)
-@@ -218,6 +308,11 @@ impl TouchControls {
+@@ -218,6 +316,11 @@ impl TouchControls {
  
      /// Hands a finger to something else (a menu) until it lifts.
      pub fn ignore(&mut self, id: u64) {
@@ -24245,7 +24253,7 @@ index 5b482b1d67a079dd1206a7c7184f6eca6d97f813..103de9e7ca4f377b48098e1c7ff5554d
          self.fingers.insert(id, (Role::Ignore, [0.0; 2]));
      }
  
-@@ -227,7 +322,16 @@ impl TouchControls {
+@@ -227,7 +330,16 @@ impl TouchControls {
      }
  
      fn visible(&self, c: Control) -> bool {
@@ -24262,7 +24270,7 @@ index 5b482b1d67a079dd1206a7c7184f6eca6d97f813..103de9e7ca4f377b48098e1c7ff5554d
          if c == Control::Shield
              && (!self.shield_available
                  || (self.force_crosshair
-@@ -250,8 +354,9 @@ impl TouchControls {
+@@ -250,8 +362,9 @@ impl TouchControls {
          self.settings.visible(c)
              || (c == Control::Use
                  && visibility != layout::HIDDEN
@@ -24273,7 +24281,7 @@ index 5b482b1d67a079dd1206a7c7184f6eca6d97f813..103de9e7ca4f377b48098e1c7ff5554d
                      || self
                          .fingers
                          .values()
-@@ -261,6 +366,10 @@ impl TouchControls {
+@@ -261,6 +374,10 @@ impl TouchControls {
      /// Where a control is on this surface: the saved placement, scaled by
      /// `button_scale` and kept on screen.
      fn placement(&self, c: Control) -> Placement {
@@ -24284,7 +24292,7 @@ index 5b482b1d67a079dd1206a7c7184f6eca6d97f813..103de9e7ca4f377b48098e1c7ff5554d
          let aspect = self.aspect();
          let mut p = self.settings.placement(c);
          let factory_swap = c == Control::Offhand
-@@ -297,9 +406,9 @@ impl TouchControls {
+@@ -297,9 +414,9 @@ impl TouchControls {
              // so it never covers the jump, sneak or sprint buttons.
              let inventory = self.placement(Control::Inventory);
              let side = if self.settings.left_handed { -1.0 } else { 1.0 };
@@ -24296,7 +24304,7 @@ index 5b482b1d67a079dd1206a7c7184f6eca6d97f813..103de9e7ca4f377b48098e1c7ff5554d
                  .clamp(half, 1.0 - half);
          }
          p
-@@ -308,8 +417,15 @@ impl TouchControls {
+@@ -308,8 +425,15 @@ impl TouchControls {
      /// Scales a placement by `button_scale` and keeps it inside the surface.
      fn fit(&self, mut p: Placement) -> Placement {
          let aspect = self.aspect();
@@ -24313,7 +24321,7 @@ index 5b482b1d67a079dd1206a7c7184f6eca6d97f813..103de9e7ca4f377b48098e1c7ff5554d
          for (c, half) in p.center.iter_mut().zip(half) {
              *c = c.clamp(half, 1.0 - half);
          }
-@@ -334,10 +450,11 @@ impl TouchControls {
+@@ -334,10 +458,11 @@ impl TouchControls {
      pub fn shield_held(&self) -> bool {
          self.settings.shield_button
              && self.shield_available
@@ -24327,7 +24335,7 @@ index 5b482b1d67a079dd1206a7c7184f6eca6d97f813..103de9e7ca4f377b48098e1c7ff5554d
      }
  
      /// Where the touch marker goes in the tap schemes: under a look finger, or
-@@ -366,7 +483,7 @@ impl TouchControls {
+@@ -366,7 +491,7 @@ impl TouchControls {
      }
  
      fn world_gestures(&self) -> bool {
@@ -24336,7 +24344,7 @@ index 5b482b1d67a079dd1206a7c7184f6eca6d97f813..103de9e7ca4f377b48098e1c7ff5554d
      }
  
      /// One touch event: finger `id` at `point` (0..1 of the surface), as it
-@@ -377,7 +494,7 @@ impl TouchControls {
+@@ -377,7 +502,7 @@ impl TouchControls {
              return [0.0; 2];
          }
          if ended {
@@ -24345,7 +24353,7 @@ index 5b482b1d67a079dd1206a7c7184f6eca6d97f813..103de9e7ca4f377b48098e1c7ff5554d
              return [0.0; 2];
          }
          if started {
-@@ -385,11 +502,18 @@ impl TouchControls {
+@@ -385,11 +510,18 @@ impl TouchControls {
              return [0.0; 2];
          }
          let aspect = self.aspect();
@@ -24364,7 +24372,7 @@ index 5b482b1d67a079dd1206a7c7184f6eca6d97f813..103de9e7ca4f377b48098e1c7ff5554d
          let turns = match role {
              Role::Look {
                  start,
-@@ -404,38 +528,212 @@ impl TouchControls {
+@@ -404,38 +536,212 @@ impl TouchControls {
                  *dragged |= ((point[0] - start[0]) * aspect).hypot(point[1] - start[1]) > DRAG_SLOP;
                  *dragged
              }
@@ -24477,18 +24485,18 @@ index 5b482b1d67a079dd1206a7c7184f6eca6d97f813..103de9e7ca4f377b48098e1c7ff5554d
 +            vec![button.label.clone()]
 +        } else {
 +            button.keys.clone()
-+        }
-+    }
-+
+         }
+     }
+ 
 +    fn extra_release(&mut self, index: usize) {
 +        if self.settings.extra_buttons.get(index).is_some_and(|b| b.label == "Shift") {
 +            return;
 +        }
 +        for key in self.extra_keys(index).into_iter().rev() {
 +            self.key_events.push((key, false));
-         }
-     }
- 
++        }
++    }
++
 +    fn extra_placement(&self, index: usize) -> Placement {
 +        self.fit(self.settings.extra_buttons[index].placement)
 +    }
@@ -24592,7 +24600,7 @@ index 5b482b1d67a079dd1206a7c7184f6eca6d97f813..103de9e7ca4f377b48098e1c7ff5554d
              Some(Control::Move) if !self.moving() => Role::Move(if self.dynamic_joystick() {
                  point
              } else {
-@@ -461,15 +759,23 @@ impl TouchControls {
+@@ -461,15 +767,23 @@ impl TouchControls {
                  Role::Ignore
              }
              Some(Control::Debug) => {
@@ -24619,7 +24627,7 @@ index 5b482b1d67a079dd1206a7c7184f6eca6d97f813..103de9e7ca4f377b48098e1c7ff5554d
                      && !self.vertical_movement
                      && !self.swimming
                      && !self.mounted =>
-@@ -500,7 +806,10 @@ impl TouchControls {
+@@ -500,7 +814,10 @@ impl TouchControls {
                  committed: false,
              },
          };
@@ -24631,7 +24639,7 @@ index 5b482b1d67a079dd1206a7c7184f6eca6d97f813..103de9e7ca4f377b48098e1c7ff5554d
          // Latch the press so a tap shorter than a tick still reaches the game.
          match role {
              Role::Button(Button::LeftTrigger) => self.pending.triggers[0] = 1.0,
-@@ -510,13 +819,41 @@ impl TouchControls {
+@@ -510,13 +827,41 @@ impl TouchControls {
          }
      }
  
@@ -24673,7 +24681,7 @@ index 5b482b1d67a079dd1206a7c7184f6eca6d97f813..103de9e7ca4f377b48098e1c7ff5554d
          self.sprint_latched = false;
          self.pending = PadState::default();
          self.aim = None;
-@@ -529,16 +866,69 @@ impl TouchControls {
+@@ -529,16 +874,69 @@ impl TouchControls {
          self.settings_requested = false;
          self.debug_requested = false;
          self.perspective_requested = false;
@@ -24743,7 +24751,7 @@ index 5b482b1d67a079dd1206a7c7184f6eca6d97f813..103de9e7ca4f377b48098e1c7ff5554d
      pub fn key_events(&mut self) -> Vec<(String, bool)> {
          std::mem::take(&mut self.key_events)
      }
-@@ -547,6 +937,12 @@ impl TouchControls {
+@@ -547,6 +945,12 @@ impl TouchControls {
      /// sets [`Self::aim`], [`Self::holding`] and [`Self::holding_use`].
      pub fn poll_state(&mut self) -> PadState {
          let mut state = self.state().merge(&std::mem::take(&mut self.pending));
@@ -24756,7 +24764,7 @@ index 5b482b1d67a079dd1206a7c7184f6eca6d97f813..103de9e7ca4f377b48098e1c7ff5554d
          self.aim = self.tap_aim.take();
          self.holding_use = false;
          self.holding = false;
-@@ -579,12 +975,39 @@ impl TouchControls {
+@@ -579,12 +983,39 @@ impl TouchControls {
              if committed {
                  self.holding = true;
                  self.holding_use = held_use;
@@ -24797,7 +24805,7 @@ index 5b482b1d67a079dd1206a7c7184f6eca6d97f813..103de9e7ca4f377b48098e1c7ff5554d
      /// Keeps the current hold using the item, even after the last one was
      /// eaten or the target changed.
      pub fn latch_use(&mut self) {
-@@ -602,44 +1025,699 @@ impl TouchControls {
+@@ -602,44 +1033,699 @@ impl TouchControls {
          self.holding_use = true;
      }
  
@@ -28404,7 +28412,7 @@ index 54d97b7a98ec97d413e0e074afebf4a585e8f818..a0a4edde544b752bf29b4077bbe48f30
          t.update(1, end, false, true);
          assert_eq!(t.poll_state().triggers[1], 0.0);
 diff --git a/crates/horizon-client-render/src/touch/tests/mod.rs b/crates/horizon-client-render/src/touch/tests/mod.rs
-index 799fe68cab00154e07694114e0ef08007f56ba5d..058e5c1894fd7127f8d00ad7f50a7ca532cf1adf 100644
+index 799fe68cab00154e07694114e0ef08007f56ba5d..7d179ec888239d0f2bd418304520dea1b98483f3 100644
 --- a/crates/horizon-client-render/src/touch/tests/mod.rs
 +++ b/crates/horizon-client-render/src/touch/tests/mod.rs
 @@ -65,6 +65,30 @@ fn swap_hands_sends_one_press_and_shield_holds_until_release() {
@@ -28438,10 +28446,44 @@ index 799fe68cab00154e07694114e0ef08007f56ba5d..058e5c1894fd7127f8d00ad7f50a7ca5
  #[test]
  fn shield_uses_the_use_button_in_crosshair_layouts() {
      let mut t = TouchControls {
-@@ -101,6 +125,44 @@ fn shield_uses_the_use_button_in_crosshair_layouts() {
+@@ -101,6 +125,78 @@ fn shield_uses_the_use_button_in_crosshair_layouts() {
      assert!(!t.visible(Control::Shield));
  }
  
++#[test]
++fn touchpad_sprint_follows_the_forward_rim_only_in_joystick_mode() {
++    use winit::event::TouchPhase::{Ended, Moved, Started};
++
++    let home = tempfile::tempdir().unwrap();
++    let path = home.path().join("touchpad.json");
++    for (movement, enabled) in [("joystick", true), ("dpad", false)] {
++        std::fs::write(&path, format!(r#"{{
++            "version":1,"movement":"{movement}","joystickSprint":true
++        }}"#)).unwrap();
++        let mut touch = TouchControls::reload_native_ios_controller(Some(home.path()), Some("touchpad"));
++        touch.viewport(844, 390);
++        touch.reset_touchpad(Some(touchpad::Context::World));
++        assert_eq!(touch.settings.sprint_with_joystick, enabled);
++        assert!(!touch.visible(Control::Sprint));
++        if !enabled {
++            assert_eq!(touch.touchpad_sprint(), None);
++            continue;
++        }
++        let pad = touch.placement(Control::Move);
++        let [x, y] = pad.center;
++        let now = Instant::now();
++        assert!(touch.touchpad_contact(1, Started, pad.center, now).consumed);
++        for (offset, running) in [(0.45, false), (0.55, true), (0.45, false), (-0.55, false)] {
++            let point = [x, y - offset * pad.size];
++            touch.touchpad_contact(1, Moved, point, now);
++            assert_eq!(touch.poll_state().held(Button::LeftStick), running);
++            assert_eq!(touch.touchpad_sprint(), Some(running));
++        }
++        touch.touchpad_contact(1, Ended, pad.center, now);
++        assert_eq!(touch.touchpad_sprint(), None);
++    }
++}
++
 +#[test]
 +fn touchpad_sprint_modes_keep_the_joystick_vector() {
 +    use touchpad::{Context, Edge, Input};
@@ -28483,7 +28525,7 @@ index 799fe68cab00154e07694114e0ef08007f56ba5d..058e5c1894fd7127f8d00ad7f50a7ca5
  #[test]
  fn sprint_toggle_survives_release_and_clears_with_focus() {
      let mut t = TouchControls::default();
-@@ -180,9 +242,11 @@ fn shortcut_only_overlay_keeps_menus_without_movement() {
+@@ -180,9 +276,11 @@ fn shortcut_only_overlay_keeps_menus_without_movement() {
      assert!(t.auxiliary_at(at));
      assert!(!t.auxiliary_at(t.settings.placement(Control::Jump).center));
      t.update(77, at, true, false);
@@ -28496,7 +28538,7 @@ index 799fe68cab00154e07694114e0ef08007f56ba5d..058e5c1894fd7127f8d00ad7f50a7ca5
  }
  
  #[test]
-@@ -200,12 +264,17 @@ fn shortcuts_take_their_finger_and_leave_movement_alone() {
+@@ -200,12 +298,17 @@ fn shortcuts_take_their_finger_and_leave_movement_alone() {
      ] {
          let point = t.settings.placement(control).center;
          t.update(id, point, true, false);
@@ -28516,7 +28558,7 @@ index 799fe68cab00154e07694114e0ef08007f56ba5d..058e5c1894fd7127f8d00ad7f50a7ca5
      assert!(t.chat_requested && t.settings_requested);
      t.clear();
      assert!(!t.debug_requested && !t.perspective_requested && !t.chat_requested);
-@@ -361,3 +430,35 @@ fn a_world_touch_turns_the_camera_only_once_it_drags() {
+@@ -361,3 +464,35 @@ fn a_world_touch_turns_the_camera_only_once_it_drags() {
          [0.0; 2]
      );
  }
@@ -28554,10 +28596,10 @@ index 799fe68cab00154e07694114e0ef08007f56ba5d..058e5c1894fd7127f8d00ad7f50a7ca5
 +}
 diff --git a/crates/horizon-client-render/src/touch/touchpad.rs b/crates/horizon-client-render/src/touch/touchpad.rs
 new file mode 100644
-index 0000000000000000000000000000000000000000..96ec22e9f133f9b9d0842419529253e71f8a4792
+index 0000000000000000000000000000000000000000..92f5de5731862d609f4889cf3bf538ccc511ad2c
 --- /dev/null
 +++ b/crates/horizon-client-render/src/touch/touchpad.rs
-@@ -0,0 +1,2543 @@
+@@ -0,0 +1,2550 @@
 +//! NCLR's versioned iOS touchpad profile, shared by drawing and hit testing.
 +use super::{Control, DOUBLE_TAP, DRAG_SLOP, HOLD_DELAY, Placement, TouchControls, layout};
 +use super::layout::Settings;
@@ -28965,6 +29007,8 @@ index 0000000000000000000000000000000000000000..96ec22e9f133f9b9d0842419529253e7
 +    version: u32,
 +    #[serde(default, rename = "buttonModesVersion")]
 +    button_modes_version: u32,
++    #[serde(default, rename = "joystickSprint")]
++    joystick_sprint: bool,
 +    #[serde(default)]
 +    movement: Movement,
 +    #[serde(default)]
@@ -28981,6 +29025,7 @@ index 0000000000000000000000000000000000000000..96ec22e9f133f9b9d0842419529253e7
 +
 +pub(super) struct Profile {
 +    movement: Movement,
++    joystick_sprint: bool,
 +    interaction: Interaction,
 +    sensitivity: f32,
 +    opacities: [f32; 4],
@@ -28991,6 +29036,7 @@ index 0000000000000000000000000000000000000000..96ec22e9f133f9b9d0842419529253e7
 +    fn default() -> Self {
 +        Self {
 +            movement: Movement::default(),
++            joystick_sprint: false,
 +            interaction: Interaction::default(),
 +            sensitivity: default_touch_sensitivity(),
 +            opacities: [1.0; 4],
@@ -29086,6 +29132,7 @@ index 0000000000000000000000000000000000000000..96ec22e9f133f9b9d0842419529253e7
 +        };
 +        (file.version == 1).then(|| Self {
 +            movement: file.movement,
++            joystick_sprint: file.joystick_sprint,
 +            interaction: file.interaction,
 +            sensitivity: touch_sensitivity(file.sensitivity),
 +            opacities,
@@ -29591,6 +29638,8 @@ index 0000000000000000000000000000000000000000..96ec22e9f133f9b9d0842419529253e7
 +            controls.settings.bedrock_joystick = matches!(profile.movement, Movement::Joystick);
 +            controls.settings.bedrock_crosshair =
 +                matches!(profile.interaction, Interaction::Crosshair);
++            controls.settings.sprint_with_joystick =
++                controls.settings.bedrock_joystick && profile.joystick_sprint;
 +            controls.settings.sprint_button = controls.settings.bedrock_joystick;
 +            controls.settings.offhand_button = profile
 +                .layout(Context::World)
