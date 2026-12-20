@@ -373,7 +373,9 @@ private final class AccountSheetModel: ObservableObject {
 
         message = nil
         if previous == .community { password = "" }
-        if page == .offline && previous != .required { player = "" }
+        if !pages.contains(page), nextValues["offline"] as? Bool == true {
+            player = nextValues["title"] as? String ?? ""
+        }
         if page == .community {
             let address = nextValues["api"] as? String ?? ""
             if previous != .required || !address.isEmpty { api = address }
@@ -570,7 +572,7 @@ private struct AccountSheetContent: View {
 
     private var title: String {
         switch page {
-        case .settings: return text("title")
+        case .settings: return flag("offline") ? "编辑离线账号" : text("title")
         case .offline: return "创建离线账号"
         case .community: return "第三方登录"
         case .microsoft: return "Microsoft 正版登录"
@@ -587,7 +589,12 @@ private struct AccountSheetContent: View {
         })
         case .microsoft: return ("继续登录", { send("microsoftStart", [:]) })
         case .required: return ("去登录", { send("microsoftStart", [:]) })
-        case .settings, .roles: return nil
+        case .settings:
+            guard flag("canEdit") else { return nil }
+            if flag("offline") { return ("保存修改", { send("saveOffline", ["player": model.player]) }) }
+            if flag("premium") && flag("changed") { return ("应用皮肤", { send("applySkin", [:]) }) }
+            return nil
+        case .roles: return nil
         }
     }
 
@@ -609,10 +616,45 @@ private struct AccountSheetContent: View {
         }
     }
 
-    private var appearanceForm: some View {
-        accountForm {
-            feedback
-            appearanceSections
+    @ViewBuilder private var appearanceForm: some View {
+        if let preview = model.values[page]?["preview"] as? UIView {
+            GeometryReader { proxy in
+                let width = max(0, proxy.size.width - 32)
+                let height = max(0, proxy.size.height - 20)
+                let sceneWidth = min(width * 0.41, height * 1.20)
+                if width >= 480 && height >= 154 {
+                    HStack(spacing: 16) {
+                        scene(preview, width: sceneWidth, height: min(height, sceneWidth * 1.55))
+                        ScrollView { editorControls }
+                            .frame(maxWidth: .infinity, maxHeight: height)
+                    }
+                    .frame(width: width, height: height)
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                } else {
+                    ScrollView {
+                        VStack(spacing: 14) {
+                            if height >= 154 {
+                                scene(preview, width: min(width, 312), height: min(width, 312) / 1.2)
+                            }
+                            editorControls
+                        }
+                        .padding(16)
+                    }
+                }
+            }
+        } else {
+            accountForm {
+                feedback
+                Section {
+                    Text("皮肤和披风由该社区认证服务管理。")
+                        .foregroundStyle(palette.secondary)
+                        .listRowBackground(palette.surface)
+                }
+                Section(text("detail")) {
+                    accountActions
+                }
+                .listRowBackground(palette.surface)
+            }
         }
     }
 
@@ -620,77 +662,128 @@ private struct AccountSheetContent: View {
         Form(content: content).nclrLauncherScrollBackground()
     }
 
-    @ViewBuilder private var appearanceSections: some View {
-        if page == .offline {
-            Section {
-                TextField("玩家名", text: $model.player,
-                          prompt: Text("1–16 个字母、数字或下划线").foregroundColor(palette.secondary))
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .listRowBackground(palette.surface)
+    private func scene(_ view: UIView, width: CGFloat, height: CGFloat) -> some View {
+        AccountPlayerPreview(view: view)
+            .frame(width: width, height: height)
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(alignment: .bottom) {
+                Label("拖动旋转", systemImage: "rotate.3d")
+                    .font(.caption2.weight(.medium)).foregroundStyle(.white)
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .background(Color.black.opacity(0.42), in: Capsule())
+                    .padding(.bottom, 6).allowsHitTesting(false)
             }
-        }
-        if page == .offline || flag("editableSkin") {
-            Section("皮肤") {
-                texture("皮肤", value: text("skin"), pick: "pickSkin", clear: flag("hasSkin") ? "clearSkin" : nil)
-                    .disabled(page == .settings && !flag("canEdit"))
-                Picker("手臂模型", selection: Binding(
-                    get: { flag("slim") },
-                    set: { send("model", ["slim": $0]) }
-                )) {
-                    Text("经典").tag(false)
-                    Text("细手臂").tag(true)
-                }
-                .disabled(!flag("canEditModel"))
-                .listRowBackground(palette.surface)
-            }
-        } else {
-            Section {
-                Text("皮肤和披风由该社区认证服务管理。")
-                    .foregroundStyle(palette.secondary)
-                    .listRowBackground(palette.surface)
-            }
-        }
-        if page == .offline || flag("offline") {
-            Section(page == .offline ? "披风（可选）" : "披风") {
-                texture("披风", value: text("cape"), pick: "pickCape", clear: flag("hasCape") ? "clearCape" : nil)
-                    .disabled(page == .settings && !flag("canEdit"))
-            }
-        }
-        if page == .settings {
-            Section {
-                if !flag("offline") {
-                    Button { send("relogin", [:]) } label: {
-                        Label("重新登录", systemImage: "arrow.clockwise")
+    }
+
+    private var editorControls: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            feedback
+            VStack(spacing: 0) {
+                HStack(spacing: 10) {
+                    Image(systemName: "person").frame(width: 20)
+                    if flag("premium") {
+                        Text(text("title")).lineLimit(1)
+                        Spacer()
+                        Text("Microsoft").font(.caption).foregroundStyle(palette.secondary)
+                    } else {
+                        TextField("游戏昵称", text: $model.player,
+                                  prompt: Text("昵称（1–16 位）").foregroundColor(palette.secondary))
+                            .keyboardType(.asciiCapable)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .accessibilityLabel("游戏昵称")
                     }
-                    .listRowBackground(palette.surface)
                 }
-                Button(role: .destructive) { model.confirmingRemoval = true } label: {
-                    Label("移除账号", systemImage: "trash").foregroundStyle(.red)
+                .frame(minHeight: 46)
+                Divider()
+                texture("皮肤", icon: "tshirt", key: "skin", pick: "pickSkin",
+                        clear: flag("offline") && flag("hasSkin") ? "clearSkin" : nil)
+                Divider()
+                HStack {
+                    Text("手臂模型").font(.subheadline)
+                    Spacer(minLength: 4)
+                    Picker("手臂模型", selection: Binding(
+                        get: { flag("slim") },
+                        set: { send("model", ["slim": $0]) }
+                    )) {
+                        Text("经典").tag(false)
+                        Text("纤细").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(maxWidth: 190)
+                    .disabled(!flag("canEditModel"))
                 }
-                .listRowBackground(palette.surface)
-            } header: {
-                Text(text("detail"))
+                .frame(minHeight: 46)
+                Divider()
+                if flag("premium") {
+                    HStack {
+                        Label("披风", systemImage: "rectangle.portrait")
+                        Spacer()
+                        Text(flag("hasCape") ? "已佩戴 · 由正版账号管理" : "由正版账号管理")
+                            .font(.caption).foregroundStyle(palette.secondary)
+                    }
+                    .frame(minHeight: 46)
+                } else {
+                    texture("披风", icon: "rectangle.portrait", key: "cape", pick: "pickCape",
+                            clear: flag("hasCape") ? "clearCape" : nil)
+                }
             }
+            .padding(.horizontal, 14)
+            .background(palette.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .disabled(!flag("canEdit"))
+            if !flag("canEdit") {
+                Text(flag("premium") ? "请重新登录后修改皮肤。" : "请先登录正版账号后再编辑。")
+                    .font(.caption).foregroundStyle(palette.secondary)
+            } else if !flag("canEditModel") {
+                Text("导入 64×64 PNG 皮肤后可选择纤细手臂。")
+                    .font(.caption).foregroundStyle(palette.secondary)
+            }
+            if page == .settings {
+                HStack(spacing: 16) { accountActions }
+                    .font(.subheadline)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+        }
+        .foregroundStyle(palette.foreground)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private var accountActions: some View {
+        if !flag("offline") {
+            Button { send("relogin", [:]) } label: {
+                Label("重新登录", systemImage: "arrow.clockwise")
+            }
+        }
+        Button(role: .destructive) { model.confirmingRemoval = true } label: {
+            Label("移除账号", systemImage: "trash").foregroundStyle(.red)
         }
     }
 
-    @ViewBuilder private func texture(_ name: String, value: String, pick: String, clear: String?) -> some View {
-        Button { send(pick, [:]) } label: {
-            Label {
-                VStack(alignment: .leading) {
-                    Text("选择 PNG")
-                    Text(value).font(.caption).foregroundStyle(palette.secondary)
+    private func texture(_ name: String, icon: String, key: String, pick: String, clear: String?) -> some View {
+        HStack(spacing: 6) {
+            Button { send(pick, [:]) } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: icon).frame(width: 20)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(name).font(.subheadline)
+                        Text(text(key)).font(.caption).foregroundStyle(palette.secondary)
+                            .lineLimit(1).truncationMode(.middle)
+                    }
+                    Spacer(minLength: 2)
+                    Text("导入 PNG").font(.subheadline.weight(.medium)).fixedSize()
                 }
-            } icon: {
-                Image(systemName: "photo")
+                .frame(minHeight: 54)
+                .contentShape(Rectangle())
             }
-        }
-        .accessibilityLabel("选择\(name) PNG，当前：\(value)")
-        .listRowBackground(palette.surface)
-        if let clear {
-            Button("清除\(name)", role: .destructive) { send(clear, [:]) }
-                .listRowBackground(palette.surface)
+            .buttonStyle(.plain)
+            .accessibilityLabel("导入\(name) PNG，当前：\(text(key))")
+            if let clear {
+                Button { send(clear, [:]) } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(palette.secondary)
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .accessibilityLabel("清除\(name)")
+            }
         }
     }
 

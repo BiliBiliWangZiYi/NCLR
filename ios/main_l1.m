@@ -4952,11 +4952,6 @@ static NSDictionary *NCLRSkinWithId(NSString *identifier) {
     return nil;
 }
 
-static NSDictionary *NCLRActiveSkin(void) {
-    NSDictionary *skin = NCLRSkinWithId(NCLRString(NCLRSkinIndex()[@"active"]) ?: @"");
-    return skin ?: NCLRSkins().firstObject;
-}
-
 static NSString *NCLRSkinPath(NSDictionary *skin) {
     NSString *file = NCLRString(skin[@"file"]);
     if (file.length == 0) file = NCLRString(skin[@"id"]);
@@ -5022,21 +5017,6 @@ static void NCLRSetActiveSkin(NSString *identifier) {
     NCLRSaveSkinIndex(index);
 }
 
-static BOOL NCLRUpdateSkinVariant(NSString *identifier, BOOL slim) {
-    NSMutableDictionary *index = NCLRSkinIndex();
-    NSMutableArray *skins = index[@"skins"];
-    for (NSInteger position = 0; position < (NSInteger)skins.count; position++) {
-        if (![NCLRString(skins[position][@"id"]) isEqualToString:identifier]) continue;
-        NSMutableDictionary *skin = [skins[position] mutableCopy];
-        skin[@"variant"] = slim ? @"slim" : @"classic";
-        skins[position] = skin;
-        index[@"skins"] = skins;
-        NCLRSaveSkinIndex(index);
-        return YES;
-    }
-    return NO;
-}
-
 static NSString *NCLRStoredOfflineTexturePath(NSString *path) {
     NSString *library = [[NCLRDocuments() stringByAppendingPathComponent:@"skins"] stringByAppendingString:@"/"];
     NSString *normalized = path.stringByStandardizingPath;
@@ -5052,6 +5032,9 @@ static BOOL NCLRSaveOfflineProfile(NSDictionary *profile, NSString *skinPath, BO
     id json = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
     NSMutableDictionary *account = [json isKindOfClass:NSDictionary.class] ? [json mutableCopy]
         : [@{@"name": profile[@"name"], @"uuid": profile[@"uuid"]} mutableCopy];
+    // Renaming a profile keeps its file, UUID and active state.
+    account[@"name"] = profile[@"name"];
+    account[@"uuid"] = profile[@"uuid"];
     account[@"skin"] = NCLRStoredOfflineTexturePath(skinPath);
     if (profile[@"cape"]) account[@"cape"] = NCLRStoredOfflineTexturePath(NCLRString(profile[@"cape"]));
     account[@"slim"] = @(skinPath.length && slim);
@@ -7281,9 +7264,9 @@ static void NCLRDownloadPreviewPNG(NSURL *url, void (^completion)(UIImage *)) {
     }] resume];
 }
 
-static void NCLRLoadAccountPreview(NSDictionary *account, NCLRAccountPreview display) {
+static void NCLRLoadAccountPreview(NSDictionary *account, BOOL usePlaceholder, NCLRAccountPreview display) {
     if (!account) { display(nil, nil, NO); return; }
-    UIImage *steve = [UIImage imageWithContentsOfFile:NCLROfflineSkinPath(nil) ?: @""];
+    UIImage *steve = usePlaceholder ? [UIImage imageWithContentsOfFile:NCLROfflineSkinPath(nil) ?: @""] : nil;
     if ([account[@"type"] isEqual:@"offline"]) {
         NSString *path = NCLROfflineSkinPath(account);
         UIImage *skin = [UIImage imageWithContentsOfFile:path ?: @""];
@@ -7298,7 +7281,7 @@ static void NCLRLoadAccountPreview(NSDictionary *account, NCLRAccountPreview dis
     UIImage *localCape = local ? [UIImage imageWithContentsOfFile:NCLRTextureCache(uuid, @"cape.png") ?: @""] : nil;
     NSDictionary *skinInfo = local ? NCLRActiveTexture(NCLRReadAppearance(uuid), @"skins") : nil;
     if (local && skinInfo) {
-        display(local, localCape, [skinInfo[@"variant"] isEqual:@"slim"]);
+        display(local, localCape, [NCLRString(skinInfo[@"variant"]).lowercaseString isEqual:@"slim"]);
         return;
     }
     NSDictionary *preview = [NCLRAccountPreviewCache() objectForKey:key];
@@ -7379,6 +7362,64 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
         accent:NCLRAccent() foreground:NCLRSidebarSelectedForeground() secondary:NCLRSidebarUnselectedForeground()];
 }
 
+// Crop a fixed home viewport around the grass anchor. The two layers share
+// the same scale so resizing the sheet keeps the player's feet on the island.
+@interface NCLRAccountScene : UIView
+@property (nonatomic, strong) UIImageView *island;
+@property (nonatomic, strong) NCLRPlayerStage *stage;
+@end
+
+@implementation NCLRAccountScene
+- (instancetype)initWithFrame:(CGRect)frame {
+    if (!(self = [super initWithFrame:frame])) return nil;
+    self.clipsToBounds = YES;
+    self.backgroundColor = [UIColor colorWithRed:0.55 green:0.79 blue:0.98 alpha:1];
+    _island = [UIImageView new];
+    _stage = [[NCLRPlayerStage alloc] initWithFrame:CGRectZero skyIsland:YES];
+    [self addSubview:_island];
+    [self addSubview:_stage];
+
+    static NSCache *cache;
+    static dispatch_queue_t queue;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        cache = [NSCache new];
+        cache.countLimit = 1;
+        queue = dispatch_queue_create("dev.nclr.account-island", DISPATCH_QUEUE_SERIAL);
+    });
+    NSString *jar = [NCLRDocuments() stringByAppendingPathComponent:@".nclr-cache/client.jar"];
+    NSDictionary *attrs = [NSFileManager.defaultManager attributesOfItemAtPath:jar error:nil];
+    NSString *key = [NSString stringWithFormat:@"%@:%@", attrs[NSFileSize], attrs[NSFileModificationDate]];
+    __weak UIImageView *target = _island;
+    dispatch_async(queue, ^{
+        @autoreleasepool {
+            UIImage *image = [cache objectForKey:key];
+            if (!image) {
+                CGImageRef scene = NCLRCreateSkyIsland(jar, 1600, 800, 320, 0, NO);
+                if (!scene) return;
+                image = [UIImage imageWithCGImage:scene];
+                CGImageRelease(scene);
+                [cache setObject:image forKey:key];
+            }
+            dispatch_async(dispatch_get_main_queue(), ^{ target.image = image; });
+        }
+    });
+    return self;
+}
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    CGFloat h = CGRectGetHeight(self.bounds), x = CGRectGetMidX(self.bounds);
+    CGFloat feet = h * 0.81, sceneHeight = h * 1.72;
+    // 320 px sidebar + 20% of the remaining 1280 px, in an 800 px tall image.
+    _island.frame = CGRectMake(x - 0.72 * sceneHeight, feet - 0.688 * sceneHeight,
+                               2 * sceneHeight, sceneHeight);
+    CGFloat playerHeight = 0.48 * sceneHeight;
+    _stage.frame = CGRectMake(x - 0.31 * playerHeight, feet - 0.886 * playerHeight,
+                              0.62 * playerHeight, playerHeight);
+}
+@end
+
 @interface NCLRAccountController : NCLRPageController <UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate>
 @property (nonatomic, copy) NSDictionary *detailAccount;
 @property (nonatomic, strong) NCLRAccountWardrobeController *wardrobe;
@@ -7392,6 +7433,10 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
 @property (nonatomic, copy) NSString *draftSkinName;
 @property (nonatomic, copy) NSString *draftCapeName;
 @property (nonatomic) BOOL draftSlim;
+@property (nonatomic, strong) NCLRAccountScene *editorScene;
+@property (nonatomic, copy) NSString *existingSkin;
+@property (nonatomic, copy) NSString *existingCape;
+@property (nonatomic) BOOL premiumSkinChanged;
 @property (nonatomic, copy) void (^premiumContinuation)(void);
 @property (nonatomic, copy) NSArray<NSDictionary *> *availableRoles;
 @property (nonatomic, copy) NSString *roleToken;
@@ -7475,7 +7520,7 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
     [accounts enumerateObjectsUsingBlock:^(NSDictionary *profile, NSUInteger index, BOOL *stop) {
         NSString *key = profile[@"key"];
         __weak NCLRPlayerStage *preview = entries[index][@"preview"];
-        NCLRLoadAccountPreview(profile, ^(UIImage *skin, UIImage *cape, BOOL slim) {
+        NCLRLoadAccountPreview(profile, YES, ^(UIImage *skin, UIImage *cape, BOOL slim) {
             NCLRPlayerStage *stage = preview;
             if (!stage) return;
             [stage showSkin:skin cape:cape slim:slim];
@@ -7494,6 +7539,10 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
 
 - (void)clearAccountFlow {
     self.detailAccount = nil;
+    self.editorScene = nil;
+    self.existingSkin = nil;
+    self.existingCape = nil;
+    self.premiumSkinChanged = NO;
     self.skinPicked = nil;
     self.premiumContinuation = nil;
     self.sheetPage = nil;
@@ -7559,53 +7608,67 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
 }
 
 - (void)createOfflineAccount {
-    self.draftSkin = nil;
-    self.draftCape = nil;
-    self.draftSkinName = nil;
-    self.draftCapeName = nil;
-    self.draftSlim = NO;
-    [self renderOfflineDraft];
-}
-
-- (void)renderOfflineDraft {
-    UIImage *skin = self.draftSkin ? [UIImage imageWithData:self.draftSkin] : nil;
-    [self showSheet:@"offline" values:@{
-        @"skin": self.draftSkinName ?: @"史蒂夫",
-        @"cape": self.draftCapeName ?: @"无", @"hasSkin": @(self.draftSkin != nil), @"hasCape": @(self.draftCape != nil),
-        @"slim": @(self.draftSlim), @"canEditModel": @(self.draftSkin && CGImageGetHeight(skin.CGImage) == 64),
-    }];
+    self.editorScene = [[NCLRAccountScene alloc] initWithFrame:CGRectZero];
+    [self renderEditor];
 }
 
 - (void)showSettingsForAccount:(NSDictionary *)profile {
     if (self.nativeAccountSheet) return;
     self.detailAccount = profile;
+    BOOL offline = [profile[@"type"] isEqual:@"offline"];
+    if (offline || [profile[@"type"] isEqual:@"msa"]) {
+        self.editorScene = [[NCLRAccountScene alloc] initWithFrame:CGRectZero];
+        if (offline) {
+            self.existingSkin = NCLRString(profile[@"skin"]);
+            self.existingCape = NCLRString(profile[@"cape"]);
+            self.draftSkinName = NCLRString(NCLRSkinWithId(self.existingSkin.lastPathComponent)[@"name"]);
+            self.draftSlim = self.existingSkin.length && [profile[@"slim"] boolValue];
+        } else {
+            __weak typeof(self) weakSelf = self;
+            __weak NCLRAccountScene *scene = self.editorScene;
+            NCLRLoadAccountPreview(profile, NO, ^(UIImage *skin, UIImage *cape, BOOL slim) {
+                typeof(self) owner = weakSelf;
+                if (!scene || owner.editorScene != scene) return;
+                owner.draftCape = cape ? UIImagePNGRepresentation(cape) : nil;
+                if (!owner.premiumSkinChanged) {
+                    owner.draftSkin = skin ? UIImagePNGRepresentation(skin) : nil;
+                    owner.draftSlim = slim;
+                }
+                if ([owner.sheetPage isEqual:@"settings"]) [owner renderSettings];
+            });
+        }
+    }
     [self renderSettings];
 }
 
 - (void)renderSettings {
+    if (!self.detailAccount) return;
+    if (self.editorScene) { [self renderEditor]; return; }
+    [self showSheet:@"settings" values:@{@"title": self.detailAccount[@"name"],
+                                         @"detail": NCLRAccountKind(self.detailAccount)}];
+}
+
+- (void)renderEditor {
     NSDictionary *profile = self.detailAccount;
-    if (!profile) return;
-    NSString *type = profile[@"type"];
-    BOOL offline = [type isEqual:@"offline"];
-    BOOL premium = [type isEqual:@"msa"];
+    BOOL premium = [profile[@"type"] isEqual:@"msa"];
     NSString *token = premium ? NCLRReadAccountSecret(profile[@"key"]) : nil;
-    BOOL canRenew = NCLRAuthCanRenewAccount(profile[@"key"]);
-    BOOL available = offline ? NCLRAuth.shared.canUseOfflineAccounts :
-        (token.length && !NCLRTokenExpired(token)) || canRenew;
-    NSString *custom = NCLRString(profile[@"skin"]);
-    NSDictionary *chosen = offline ? NCLRSkinWithId(custom.lastPathComponent) : NCLRActiveSkin();
-    BOOL slim = offline ? custom.length && [profile[@"slim"] boolValue] : NCLRSkinIsSlim(chosen);
-    NSString *skinName = offline && !custom.length ? @"史蒂夫" : NCLRString(chosen[@"name"]) ?: @"当前皮肤";
-    NSString *cape = NCLRString(profile[@"cape"]);
-    NSString *path = offline ? custom : NCLRSkinPath(chosen);
-    UIImage *chosenTexture = path.length ? [UIImage imageWithContentsOfFile:path] : nil;
-    BOOL modern = chosenTexture && CGImageGetHeight(chosenTexture.CGImage) == 64;
-    [self showSheet:@"settings" values:@{
-        @"title": profile[@"name"], @"detail": NCLRAccountKind(profile),
-        @"skin": skinName, @"cape": cape.length ? @"已应用披风" : @"无",
-        @"editableSkin": @(offline || premium), @"canEdit": @(available), @"canEditModel": @(available && modern),
-        @"offline": @(offline), @"hasSkin": @(custom.length > 0), @"hasCape": @(cape.length > 0),
-        @"slim": @(slim),
+    BOOL available = premium ? ((token.length && !NCLRTokenExpired(token)) || NCLRAuthCanRenewAccount(profile[@"key"]))
+                             : NCLRAuth.shared.canUseOfflineAccounts;
+    UIImage *skin = self.draftSkin ? [UIImage imageWithData:self.draftSkin] :
+        (self.existingSkin.length ? [UIImage imageWithContentsOfFile:self.existingSkin] : nil);
+    UIImage *cape = self.draftCape ? [UIImage imageWithData:self.draftCape] :
+        (self.existingCape.length ? [UIImage imageWithContentsOfFile:self.existingCape] : nil);
+    BOOL modern = skin && CGImageGetHeight(skin.CGImage) == 64 && CGImageGetWidth(skin.CGImage) == 64;
+    BOOL hasSkin = self.draftSkin || self.existingSkin.length;
+    BOOL hasCape = self.draftCape || self.existingCape.length;
+    [self.editorScene.stage showSkin:skin cape:cape slim:modern && self.draftSlim];
+    [self showSheet:profile ? @"settings" : @"offline" values:@{
+        @"title": profile[@"name"] ?: @"", @"preview": self.editorScene,
+        @"premium": @(premium), @"offline": @(!premium), @"canEdit": @(available),
+        @"skin": self.draftSkinName ?: (hasSkin ? @"当前皮肤" : (premium ? @"账号皮肤" : @"史蒂夫")),
+        @"cape": self.draftCapeName ?: (hasCape ? @"已应用" : @"无"),
+        @"hasSkin": @(hasSkin), @"hasCape": @(hasCape), @"canEditModel": @(modern),
+        @"slim": @(modern && self.draftSlim), @"changed": @(self.premiumSkinChanged)
     }];
 }
 
@@ -7620,16 +7683,18 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
         if ([self.sheetPage isEqual:@"settings"]) [self renderSettings];
     } else if ([action isEqual:@"microsoftStart"]) {
         [self loginMicrosoftThen:self.premiumContinuation];
-    } else if ([action isEqual:@"create"]) {
+    } else if ([action isEqual:@"applySkin"]) {
+        if ([self.detailAccount[@"type"] isEqual:@"msa"] && self.premiumSkinChanged) [self applyPremiumDraft];
+    } else if ([action isEqual:@"create"] || [action isEqual:@"saveOffline"]) {
         NSString *player = [NCLRString(values[@"player"]) stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
         if (!NCLRIsValidPlayerName(player)) {
             [self showAccountMessage:@"玩家名可使用 1–16 个字母、数字或下划线。"];
             return;
         }
+        if (self.detailAccount && ![self.detailAccount[@"type"] isEqual:@"offline"]) return;
         [self authorizeOffline:YES then:^{
-            if ([weakSelf.sheetPage isEqual:@"required"]) [weakSelf renderOfflineDraft];
-            [weakSelf createOfflinePlayer:player skinData:weakSelf.draftSkin filename:weakSelf.draftSkinName
-                                      slim:weakSelf.draftSlim capeData:weakSelf.draftCape];
+            if ([weakSelf.sheetPage isEqual:@"required"]) [weakSelf renderEditor];
+            [weakSelf saveOfflineDraft:player];
         }];
     } else if ([action isEqual:@"communityStart"]) {
         NSString *api = NCLRCommunityAPI(NCLRString(values[@"api"]));
@@ -7657,8 +7722,10 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
 }
 
 - (void)editSheetTexture:(NSString *)action values:(NSDictionary *)values {
-    BOOL draft = [self.sheetPage isEqual:@"offline"];
+    BOOL premium = [self.detailAccount[@"type"] isEqual:@"msa"];
     BOOL cape = [action isEqual:@"pickCape"] || [action isEqual:@"clearCape"];
+    if (!self.editorScene || (premium && cape)) return;
+    [self.nativeAccountSheet showMessage:nil error:NO];
     __weak typeof(self) weakSelf = self;
     if ([action isEqual:@"pickSkin"] || [action isEqual:@"pickCape"]) {
         [self pickAccountTexture:^(NSData *data, NSString *name) {
@@ -7668,71 +7735,67 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
                 [weakSelf showAccountMessage:cape ? @"披风须为 64×32 的 PNG。" : @"皮肤须为 64×64 或 64×32 的 PNG。"];
                 return;
             }
-            [weakSelf.nativeAccountSheet showMessage:nil error:NO];
-            if (!draft) {
-                if (cape) [weakSelf saveDetailCape:data]; else [weakSelf saveDetailSkin:data name:name];
+            if (cape) {
+                weakSelf.draftCape = data;
+                weakSelf.draftCapeName = name;
             } else {
-                if (cape) {
-                    weakSelf.draftCape = data;
-                    weakSelf.draftCapeName = name;
-                } else {
-                    weakSelf.draftSkin = data;
-                    weakSelf.draftSkinName = name;
-                    if (height == 32) weakSelf.draftSlim = NO;
-                }
-                [weakSelf renderOfflineDraft];
+                weakSelf.draftSkin = data;
+                weakSelf.draftSkinName = name;
+                weakSelf.premiumSkinChanged = premium;
+                if (height == 32) weakSelf.draftSlim = NO;
             }
+            [weakSelf renderEditor];
         }];
-    } else if ([action isEqual:@"clearSkin"] || [action isEqual:@"clearCape"]) {
-        if (!draft) {
-            if (cape) [self saveDetailCape:nil]; else [self updateOfflineSkinPath:nil slim:NO];
-        } else {
-            if (cape) { self.draftCape = nil; self.draftCapeName = nil; }
-            else { self.draftSkin = nil; self.draftSkinName = nil; self.draftSlim = NO; }
-            [self renderOfflineDraft];
-        }
-    } else if ([action isEqual:@"model"]) {
-        BOOL slim = [values[@"slim"] boolValue];
-        if (draft) {
-            self.draftSlim = slim;
-            [self renderOfflineDraft];
-        } else if ([self.detailAccount[@"type"] isEqual:@"offline"]) {
-            [self updateOfflineSkinPath:self.detailAccount[@"skin"] slim:slim];
-        } else {
-            NSString *identifier = NCLRActiveSkin()[@"id"];
-            if (identifier.length && NCLRUpdateSkinVariant(identifier, slim)) [self applyActiveSkin];
-        }
+        return;
     }
+    if (!premium && [action isEqual:@"clearSkin"]) {
+        self.draftSkin = nil;
+        self.existingSkin = nil;
+        self.draftSkinName = nil;
+        self.draftSlim = NO;
+    } else if (!premium && [action isEqual:@"clearCape"]) {
+        self.draftCape = nil;
+        self.existingCape = nil;
+        self.draftCapeName = nil;
+    } else if ([action isEqual:@"model"]) {
+        self.draftSlim = [values[@"slim"] boolValue];
+        self.premiumSkinChanged = premium;
+    } else return;
+    [self renderEditor];
 }
 
-- (void)createOfflinePlayer:(NSString *)name skinData:(NSData *)data filename:(NSString *)filename
-                        slim:(BOOL)slim capeData:(NSData *)capeData {
-    NSDictionary *skin = data ? NCLRWriteImportedSkin(data, filename, slim) : nil;
-    NSDictionary *cape = capeData ? NCLRWriteImportedSkin(capeData, @"披风", NO) : nil;
-    if ((data && !skin) || (capeData && !cape) || ![self saveOfflineAccount:name skin:skin cape:NCLRSkinPath(cape)]) {
+- (void)saveOfflineDraft:(NSString *)name {
+    for (NSDictionary *entry in NCLROfflineProfiles()) {
+        if (![entry[@"file"] isEqual:self.detailAccount[@"file"]] &&
+            [entry[@"name"] caseInsensitiveCompare:name] == NSOrderedSame) {
+            [self showAccountMessage:@"已有同名离线账号，请换一个昵称。"];
+            return;
+        }
+    }
+    NSMutableDictionary *profile = [self.detailAccount mutableCopy];
+    if (!profile) {
+        profile = [@{@"uuid": NCLROfflineUUID(name),
+                     @"file": [NSString stringWithFormat:@"nclr-%@.json", NSUUID.UUID.UUIDString.lowercaseString]} mutableCopy];
+    }
+    NSDictionary *skin = self.draftSkin ? NCLRWriteImportedSkin(self.draftSkin, self.draftSkinName, self.draftSlim) : nil;
+    NSDictionary *cape = self.draftCape ? NCLRWriteImportedSkin(self.draftCape, @"披风", NO) : nil;
+    profile[@"name"] = name;
+    profile[@"skin"] = NCLRSkinPath(skin) ?: self.existingSkin ?: @"";
+    profile[@"cape"] = NCLRSkinPath(cape) ?: self.existingCape ?: @"";
+    profile[@"slim"] = @(self.draftSlim);
+    if ((self.draftSkin && !skin) || (self.draftCape && !cape) ||
+        !NCLRSaveOfflineProfile(profile, profile[@"skin"], self.draftSlim)) {
         if (skin) [NSFileManager.defaultManager removeItemAtPath:NCLRSkinPath(skin) error:nil];
         if (cape) [NSFileManager.defaultManager removeItemAtPath:NCLRSkinPath(cape) error:nil];
         [self showAccountMessage:@"无法保存离线账号或材质，请重试。"];
+        return;
     }
-}
-
-- (BOOL)saveOfflineAccount:(NSString *)name skin:(NSDictionary *)skin cape:(NSString *)cape {
-    NSMutableDictionary *profile = nil;
-    for (NSDictionary *entry in NCLROfflineProfiles()) {
-        if ([entry[@"name"] isEqual:name]) {
-            profile = [entry mutableCopy];
-            break;
-        }
-    }
-    if (!profile) {
-        profile = [@{@"name": name, @"uuid": NCLROfflineUUID(name),
-                     @"file": [NSString stringWithFormat:@"nclr-%@.json", NSUUID.UUID.UUIDString.lowercaseString]} mutableCopy];
-    }
-    profile[@"cape"] = cape ?: @"";
-    if (!NCLRSaveOfflineProfile(profile, NCLRSkinPath(skin), NCLRSkinIsSlim(skin))) return NO;
     if (skin) NCLRRegisterImportedSkin(skin, NO);
-    [self activateAccount:NCLRTypedOfflineAccount(profile)];
-    return YES;
+    if (!self.detailAccount) { [self activateAccount:NCLRTypedOfflineAccount(profile)]; return; }
+    self.revealAccountKey = profile[@"key"];
+    [[NSNotificationCenter defaultCenter] postNotificationName:NCLRAvatarUpdatedNotification object:self];
+    [self renderAccounts];
+    [self closeAccountFlow];
 }
 
 - (void)activateAccount:(NSDictionary *)profile {
@@ -7876,90 +7939,34 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
     [presenter presentViewController:picker animated:YES completion:nil];
 }
 
-- (void)applyActiveSkin {
-    __block NSDictionary *account = self.detailAccount;
-    __weak NCLRAccountSheetController *settingsSheet = self.nativeAccountSheet;
-    NSDictionary *skin = NCLRActiveSkin();
-    NSString *path = NCLRSkinPath(skin);
-    NSData *png = path ? [NSData dataWithContentsOfFile:path] : nil;
-    if (png.length == 0) {
-        [self showSkinMessage:@"先导入一个皮肤再应用。"];
-        return;
-    }
-    [NCLRAuth.shared refreshAccount:account completion:^(NSDictionary *renewed, NSError *renewError) {
-        if (renewError) {
-            [self showSkinMessage:renewError.localizedDescription ?: @"登录续期失败，请重新登录。"];
+- (void)applyPremiumDraft {
+    NSData *png = self.draftSkin;
+    BOOL slim = self.draftSlim;
+    if (!NCLRSkinPngIsValid(png)) { [self showAccountMessage:@"请先导入皮肤。"]; return; }
+    NSDictionary *skin = NCLRWriteImportedSkin(png, self.draftSkinName ?: self.detailAccount[@"name"], slim);
+    if (!skin) { [self showAccountMessage:@"无法保存皮肤文件。"]; return; }
+    [self showLoginProgress:@"正在同步皮肤…"];
+    void (^finish)(NSString *) = ^(NSString *error) {
+        [self hideLoginProgress];
+        if (error.length) {
+            [NSFileManager.defaultManager removeItemAtPath:NCLRSkinPath(skin) error:nil];
+            [self showAccountMessage:error];
             return;
         }
-        account = renewed;
-        [NCLRAuth.shared uploadSkinData:png variant:(NCLRSkinIsSlim(skin) ? @"slim" : @"classic")
-                                token:NCLRReadAccountSecret(account[@"key"]) completion:^(NSString *error) {
-            BOOL showingSettings = settingsSheet && settingsSheet == self.nativeAccountSheet &&
-                [self.sheetPage isEqual:@"settings"] && [self.detailAccount[@"key"] isEqual:account[@"key"]];
-            if (error.length > 0) {
-                if (showingSettings) [self showSkinMessage:error];
-                return;
-            }
-            NCLRCacheSkinForPremium(account[@"uuid"], skin);
-            [NCLRAccountPreviewCache() removeObjectForKey:account[@"key"]];
-            [[NSNotificationCenter defaultCenter] postNotificationName:NCLRAvatarUpdatedNotification object:self];
-            [self renderAccounts];
-            if (showingSettings) {
-                [self renderSettings];
-                [settingsSheet showMessage:@"已同步到 Microsoft 账号。" error:NO];
-            }
-        }];
+        NCLRRegisterImportedSkin(skin, YES);
+        NCLRCacheSkinForPremium(self.detailAccount[@"uuid"], skin);
+        [NCLRAccountPreviewCache() removeObjectForKey:self.detailAccount[@"key"]];
+        self.premiumSkinChanged = NO;
+        [[NSNotificationCenter defaultCenter] postNotificationName:NCLRAvatarUpdatedNotification object:self];
+        [self renderAccounts];
+        [self renderSettings];
+        [self.nativeAccountSheet showMessage:@"已同步到 Microsoft 账号。" error:NO];
+    };
+    [NCLRAuth.shared refreshAccount:self.detailAccount completion:^(NSDictionary *renewed, NSError *error) {
+        if (error || !renewed) { finish(error.localizedDescription ?: @"请重新登录。"); return; }
+        [NCLRAuth.shared uploadSkinData:png variant:(slim ? @"slim" : @"classic")
+                                token:NCLRReadAccountSecret(renewed[@"key"]) completion:finish];
     }];
-}
-
-- (void)resetOfflineSkin {
-    [self updateOfflineSkinPath:nil slim:NO];
-}
-
-- (BOOL)updateOfflineSkinPath:(NSString *)path slim:(BOOL)slim {
-    if (!NCLRAuth.shared.canUseOfflineAccounts) {
-        [self showSkinMessage:NCLRMicrosoftRequiredMessage];
-        return NO;
-    }
-    if (!NCLRSaveOfflineProfile(self.detailAccount, path, slim)) {
-        [self showSkinMessage:@"无法保存离线账号的皮肤。"];
-        return NO;
-    }
-    NSMutableDictionary *updated = [self.detailAccount mutableCopy];
-    updated[@"skin"] = path ?: @"";
-    updated[@"slim"] = @(slim);
-    self.detailAccount = updated;
-    [[NSNotificationCenter defaultCenter] postNotificationName:NCLRAvatarUpdatedNotification object:self];
-    [self renderAccounts];
-    [self renderSettings];
-    return YES;
-}
-
-- (void)saveDetailCape:(NSData *)data {
-    if (data && (!NCLRSkinPngIsValid(data) || CGImageGetHeight([UIImage imageWithData:data].CGImage) != 32)) {
-        [self showSkinMessage:@"披风须为 64×32 的 PNG。"];
-        return;
-    }
-    if (!NCLRAuth.shared.canUseOfflineAccounts) {
-        [self showSkinMessage:NCLRMicrosoftRequiredMessage];
-        return;
-    }
-    NSDictionary *texture = data ? NCLRWriteImportedSkin(data, @"披风", NO) : nil;
-    NSString *path = NCLRSkinPath(texture);
-    NSMutableDictionary *profile = [self.detailAccount mutableCopy];
-    profile[@"cape"] = path ?: @"";
-    if ((data && !path) || !NCLRSaveOfflineProfile(profile, profile[@"skin"], [profile[@"slim"] boolValue])) {
-        if (path) [NSFileManager.defaultManager removeItemAtPath:path error:nil];
-        [self showSkinMessage:@"无法保存披风。"];
-        return;
-    }
-    self.detailAccount = profile;
-    [self renderAccounts];
-    [self renderSettings];
-}
-
-- (void)showSkinMessage:(NSString *)message {
-    [self showAccountMessage:message];
 }
 
 - (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)controller {
@@ -7975,28 +7982,6 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
     NSData *data = [NSData dataWithContentsOfURL:url];
     if (scoped) [url stopAccessingSecurityScopedResource];
     completion(data, url.lastPathComponent.stringByDeletingPathExtension);
-}
-
-- (void)saveDetailSkin:(NSData *)data name:(NSString *)name {
-    if (!NCLRSkinPngIsValid(data)) {
-        [self showSkinMessage:@"皮肤须为 64×64 或 64×32 的 PNG。"];
-        return;
-    }
-    BOOL offline = [self.detailAccount[@"type"] isEqual:@"offline"];
-    BOOL previousSlim = offline ? [self.detailAccount[@"slim"] boolValue] : NCLRSkinIsSlim(NCLRActiveSkin());
-    BOOL slim = previousSlim && CGImageGetHeight([UIImage imageWithData:data].CGImage) == 64;
-    NSDictionary *skin = NCLRWriteImportedSkin(data, name, slim);
-    if (!skin) {
-        [self showSkinMessage:@"无法保存皮肤文件。"];
-        return;
-    }
-    if (offline && ![self updateOfflineSkinPath:NCLRSkinPath(skin) slim:slim]) {
-        [NSFileManager.defaultManager removeItemAtPath:NCLRSkinPath(skin) error:nil];
-        return;
-    }
-    NCLRRegisterImportedSkin(skin, !offline);
-    if (offline) [self renderSettings];
-    else [self applyActiveSkin];
 }
 
 - (void)showLoginProgress:(NSString *)statusText {
@@ -11462,7 +11447,7 @@ static CIContext *NCLRTransitionCIContext(void) {
     NSString *detail = account ? NCLRAccountKind(account) : @"添加账号";
     NSUInteger revision = ++self.accountAvatarRevision;
     __weak typeof(self) weakSelf = self;
-    NCLRLoadAccountPreview(account, ^(UIImage *skin, UIImage *cape, BOOL slim) {
+    NCLRLoadAccountPreview(account, YES, ^(UIImage *skin, UIImage *cape, BOOL slim) {
         if (weakSelf.accountAvatarRevision != revision) return;
         [weakSelf.sidebarController updateAccountWithName:name detail:detail avatarImage:NCLRSkinHeadImage(skin)];
     });
