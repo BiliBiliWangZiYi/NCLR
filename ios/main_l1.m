@@ -11123,7 +11123,7 @@ static CIContext *NCLRTransitionCIContext(void) {
 }
 
 - (UIInterfaceOrientationMask)supportedInterfaceOrientations {
-    return self.page == NCLRAccountPage ? UIInterfaceOrientationMaskAllButUpsideDown : UIInterfaceOrientationMaskLandscape;
+    return UIInterfaceOrientationMaskLandscape;
 }
 
 - (BOOL)prefersHomeIndicatorAutoHidden {
@@ -11131,19 +11131,6 @@ static CIContext *NCLRTransitionCIContext(void) {
 }
 - (UIRectEdge)preferredScreenEdgesDeferringSystemGestures {
     return UIRectEdgeBottom;
-}
-
-- (void)updateOrientationsAfterLeavingAccount:(BOOL)leaving {
-    if (@available(iOS 16.0, *)) {
-        [self setNeedsUpdateOfSupportedInterfaceOrientations];
-        if (leaving) {
-            UIWindowSceneGeometryPreferencesIOS *preferences = [[UIWindowSceneGeometryPreferencesIOS alloc]
-                initWithInterfaceOrientations:UIInterfaceOrientationMaskLandscape];
-            [self.view.window.windowScene requestGeometryUpdateWithPreferences:preferences errorHandler:nil];
-        }
-    } else {
-        [UIViewController attemptRotationToDeviceOrientation];
-    }
 }
 
 - (void)viewWillTransitionToSize:(CGSize)size
@@ -11356,9 +11343,6 @@ static CIContext *NCLRTransitionCIContext(void) {
     self.hasDisplayedPage = YES;
     [self updateAccountSidebar];
     [self renewAccountOnForeground:nil];
-    if ((previousPage == NCLRAccountPage) != (page == NCLRAccountPage)) {
-        [self updateOrientationsAfterLeavingAccount:page != NCLRAccountPage];
-    }
     if (!animated) {
         controller.view.alpha = 1.0;
         controller.view.transform = CGAffineTransformIdentity;
