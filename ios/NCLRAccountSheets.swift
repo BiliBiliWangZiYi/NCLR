@@ -471,6 +471,7 @@ private struct LegacyAccountDestination: View {
 
 private struct AccountSheetContent: View {
     @ObservedObject var model: AccountSheetModel
+    @State private var confirmingOfflineCreation = false
     let page: AccountSheetPage
     let isRoot: Bool
     let palette: NCLRAccountPalette
@@ -489,6 +490,10 @@ private struct AccountSheetContent: View {
                     }
             case .offline:
                 appearanceForm
+                    .alert("离线账户仅供玩家游玩单人游戏。", isPresented: $confirmingOfflineCreation) {
+                        Button("取消", role: .cancel) {}
+                        Button("确认") { send("create", ["player": model.player]) }
+                    }
             case .community:
                 accountForm {
                     feedback
@@ -576,7 +581,7 @@ private struct AccountSheetContent: View {
 
     private var confirmation: (title: String, action: () -> Void)? {
         switch page {
-        case .offline: return ("创建并使用", { send("create", ["player": model.player]) })
+        case .offline: return ("创建并使用", { confirmingOfflineCreation = true })
         case .community: return ("登录并使用", {
             send("communityStart", ["api": model.api, "user": model.user, "password": model.password])
         })

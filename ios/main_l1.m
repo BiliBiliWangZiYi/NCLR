@@ -195,16 +195,20 @@ static BOOL NCLRIsValidPlayerName(NSString *name) {
 static NSString *NCLRString(id value);
 static NSString *NCLRDocuments(void);
 
-static BOOL NCLRRequiresMicrosoftAccount(void) {
+static BOOL NCLRRequiresMicrosoftAccount(BOOL offline) {
     NSString *path = [NCLRDocuments() stringByAppendingPathComponent:@"account-settings.json"];
     NSData *data = [NSData dataWithContentsOfFile:path];
     if (!data && ![NSFileManager.defaultManager fileExistsAtPath:path]) {
-        [@"{\n  \"必须使用正版账户\": true\n}\n" writeToFile:path atomically:YES
+        [@"{\n  \"必须使用正版账户\": true,\n  \"离线登录需要正版账户\": false\n}\n" writeToFile:path atomically:YES
                                             encoding:NSUTF8StringEncoding error:nil];
-        return YES;
+        return !offline;
     }
     id json = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
     id value = [json isKindOfClass:NSDictionary.class] ? json[@"必须使用正版账户"] : nil;
+    // Preserve existing explicit account policies unless an offline override is set.
+    if (offline && [json isKindOfClass:NSDictionary.class] && json[@"离线登录需要正版账户"]) {
+        value = json[@"离线登录需要正版账户"];
+    }
     return value != (__bridge id)kCFBooleanFalse;
 }
 
@@ -5130,6 +5134,7 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
 - (NSDictionary *)selectedAccount;
 - (BOOL)hasMicrosoftSession;
 - (BOOL)canUseAlternativeAccounts;
+- (BOOL)canUseOfflineAccounts;
 - (void)selectAccount:(NSDictionary *)account;
 - (BOOL)storeSession:(NCLRAuthSessionResult *)session refreshToken:(NSString *)refreshToken;
 - (void)refreshAccount:(NSDictionary *)account
@@ -5182,7 +5187,7 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
         }
         [NSFileManager.defaultManager createDirectoryAtPath:NCLROfflineDirectory()
                                  withIntermediateDirectories:YES attributes:nil error:nil];
-        (void)NCLRRequiresMicrosoftAccount();
+        (void)NCLRRequiresMicrosoftAccount(NO);
         [NSFileManager.defaultManager removeItemAtPath:
             [NCLRDocuments() stringByAppendingPathComponent:@".nclr-session.json"] error:nil];
         _developerPremium = NO;
@@ -5225,8 +5230,12 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
     return NO;
 }
 
+- (BOOL)canUseOfflineAccounts {
+    return !NCLRRequiresMicrosoftAccount(YES) || self.hasMicrosoftSession;
+}
+
 - (BOOL)canUseAlternativeAccounts {
-    return !NCLRRequiresMicrosoftAccount() || self.hasMicrosoftSession;
+    return !NCLRRequiresMicrosoftAccount(NO) || self.hasMicrosoftSession;
 }
 
 - (void)loadMicrosoftAccount:(NSDictionary *)account {
@@ -6634,7 +6643,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
         [self showAccountRequired:@"请先添加并选择一个游戏账号。"];
         return;
     }
-    if (!microsoft && !auth.canUseAlternativeAccounts) {
+    if (!microsoft && !([type isEqual:@"offline"] ? auth.canUseOfflineAccounts : auth.canUseAlternativeAccounts)) {
         [self showAccountRequired:NCLRMicrosoftRequiredMessage];
         return;
     }
@@ -7386,9 +7395,9 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
     } else if ([action isEqual:@"microsoft"]) {
         [self showMicrosoftLogin];
     } else if ([action isEqual:@"community"]) {
-        [self requireMicrosoftThen:^{ [weakSelf showCommunityLogin:nil]; }];
+        [self authorizeOffline:NO then:^{ [weakSelf showCommunityLogin:nil]; }];
     } else if ([action isEqual:@"offline"]) {
-        [self requireMicrosoftThen:^{ [weakSelf createOfflineAccount]; }];
+        [self authorizeOffline:YES then:^{ [weakSelf createOfflineAccount]; }];
     } else if ([action isEqual:@"settings"] || [action isEqual:@"use"]) {
         for (NSDictionary *profile in NCLRAuth.shared.accounts) {
             if (![profile[@"key"] isEqual:values[@"key"]]) continue;
@@ -7404,13 +7413,14 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
     NSArray<NSDictionary *> *accounts = auth.accounts;
     NSDictionary *selected = auth.selectedAccount;
     BOOL alternatives = auth.canUseAlternativeAccounts;
+    BOOL offlineAllowed = auth.canUseOfflineAccounts;
     NSMutableArray<NSDictionary *> *entries = [NSMutableArray arrayWithCapacity:accounts.count];
     for (NSDictionary *profile in accounts) {
         BOOL offline = [profile[@"type"] isEqual:@"offline"];
         BOOL microsoft = [profile[@"type"] isEqual:@"msa"];
         NSString *token = offline ? nil : NCLRReadAccountSecret(profile[@"key"]);
         BOOL active = [selected[@"key"] isEqual:profile[@"key"]];
-        BOOL locked = !microsoft && !alternatives;
+        BOOL locked = !microsoft && !(offline ? offlineAllowed : alternatives);
         BOOL recoverable = microsoft && NCLRAuthCanRenewAccount(profile[@"key"]);
         BOOL expired = !offline && (!token.length || NCLRTokenExpired(token)) && !recoverable;
         NSString *status = locked ? @"需正版" : expired ? @"重新登录" : active ? @"使用中" : @"使用";
@@ -7494,8 +7504,8 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
     [self.nativeAccountSheet showMessage:message error:YES];
 }
 
-- (void)requireMicrosoftThen:(void (^)(void))next {
-    if (NCLRAuth.shared.canUseAlternativeAccounts) { next(); return; }
+- (void)authorizeOffline:(BOOL)offline then:(void (^)(void))next {
+    if (offline ? NCLRAuth.shared.canUseOfflineAccounts : NCLRAuth.shared.canUseAlternativeAccounts) { next(); return; }
     self.premiumContinuation = next;
     [self showSheet:@"required" values:@{@"detail": NCLRMicrosoftRequiredMessage}];
 }
@@ -7541,7 +7551,7 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
     BOOL premium = [type isEqual:@"msa"];
     NSString *token = premium ? NCLRReadAccountSecret(profile[@"key"]) : nil;
     BOOL canRenew = NCLRAuthCanRenewAccount(profile[@"key"]);
-    BOOL available = offline ? NCLRAuth.shared.canUseAlternativeAccounts :
+    BOOL available = offline ? NCLRAuth.shared.canUseOfflineAccounts :
         (token.length && !NCLRTokenExpired(token)) || canRenew;
     NSString *custom = NCLRString(profile[@"skin"]);
     NSDictionary *chosen = offline ? NCLRSkinWithId(custom.lastPathComponent) : NCLRActiveSkin();
@@ -7577,7 +7587,7 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
             [self showAccountMessage:@"玩家名可使用 1–16 个字母、数字或下划线。"];
             return;
         }
-        [self requireMicrosoftThen:^{
+        [self authorizeOffline:YES then:^{
             if ([weakSelf.sheetPage isEqual:@"required"]) [weakSelf renderOfflineDraft];
             [weakSelf createOfflinePlayer:player skinData:weakSelf.draftSkin filename:weakSelf.draftSkinName
                                       slim:weakSelf.draftSlim capeData:weakSelf.draftCape];
@@ -7588,7 +7598,7 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
         NSString *password = NCLRString(values[@"password"]);
         if (!api) { [self showAccountMessage:@"请填写有效的 HTTPS 认证地址。"]; return; }
         if (!name.length || !password.length) { [self showAccountMessage:@"请填写该服务的账号和密码。"]; return; }
-        [self requireMicrosoftThen:^{
+        [self authorizeOffline:NO then:^{
             if ([weakSelf.sheetPage isEqual:@"required"]) [weakSelf showCommunityLogin:api];
             [weakSelf authenticateCommunity:api username:name password:password];
         }];
@@ -7712,7 +7722,7 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
         return;
     }
     __weak typeof(self) weakSelf = self;
-    [self requireMicrosoftThen:^{
+    [self authorizeOffline:[profile[@"type"] isEqual:@"offline"] then:^{
         NSString *token = NCLRReadAccountSecret(profile[@"key"]);
         if ([profile[@"type"] isEqual:@"yggdrasil"] && (!token.length || NCLRTokenExpired(token))) {
             [weakSelf showCommunityLogin:profile[@"api"]];
@@ -7728,7 +7738,7 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
     } else {
         NSString *api = self.detailAccount[@"api"];
         __weak typeof(self) weakSelf = self;
-        [self requireMicrosoftThen:^{ [weakSelf showCommunityLogin:api]; }];
+        [self authorizeOffline:NO then:^{ [weakSelf showCommunityLogin:api]; }];
     }
 }
 
@@ -7868,7 +7878,7 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
 }
 
 - (BOOL)updateOfflineSkinPath:(NSString *)path slim:(BOOL)slim {
-    if (!NCLRAuth.shared.canUseAlternativeAccounts) {
+    if (!NCLRAuth.shared.canUseOfflineAccounts) {
         [self showSkinMessage:NCLRMicrosoftRequiredMessage];
         return NO;
     }
@@ -7891,7 +7901,7 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
         [self showSkinMessage:@"披风须为 64×32 的 PNG。"];
         return;
     }
-    if (!NCLRAuth.shared.canUseAlternativeAccounts) {
+    if (!NCLRAuth.shared.canUseOfflineAccounts) {
         [self showSkinMessage:NCLRMicrosoftRequiredMessage];
         return;
     }
