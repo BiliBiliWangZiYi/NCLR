@@ -1,0 +1,821 @@
+diff --git a/crates/horizon-client-lib/Cargo.toml b/crates/horizon-client-lib/Cargo.toml
+index eb0caf2..0f0efb5 100644
+--- a/crates/horizon-client-lib/Cargo.toml
++++ b/crates/horizon-client-lib/Cargo.toml
+@@ -16,6 +16,8 @@ horizon-game-discovery = { path = "../horizon-game-discovery" }
+ path = "../horizon-client/src/client_lib.rs"
+ 
+ [dependencies]
++hzr-fabric-runtime = { path = "../hzr-fabric-runtime" }
++hzr-java-runtime = { path = "../hzr-java-runtime" }
+ hzr-export-models = { path = "../hzr-export-models" }
+ hzr-p2p = { path = "../hzr-p2p" }
+ horizon-guest-stack = { path = "../horizon-guest-stack" }
+diff --git a/crates/horizon-client/src/game/blocks/machines/mod.rs b/crates/horizon-client/src/game/blocks/machines/mod.rs
+index e900787..0db51b5 100644
+--- a/crates/horizon-client/src/game/blocks/machines/mod.rs
++++ b/crates/horizon-client/src/game/blocks/machines/mod.rs
+@@ -976,7 +976,11 @@ impl Game<'_> {
+     }
+     /// `BlockEntity.setChanged` at `pos`: comparators re-read the container.
+     pub(super) fn container_changed(&mut self, pos: Pos) {
+-        if pos.1 == super::minecarts::CART_KEY_Y {
++        // A server-owned window can have slots without a block. Never mark
++        // its synthetic key dirty or fire local block-change callbacks for it.
++        if pos.1 == super::minecarts::CART_KEY_Y
++            || (self.remote.is_some() && pos == Self::REMOTE_WINDOW_KEY)
++        {
+             return;
+         }
+         if mod_api::__private::has_scoped_hook(mod_api::HookId::ContentsChanged)
+diff --git a/crates/horizon-client/src/game/interface/inventory_input.rs b/crates/horizon-client/src/game/interface/inventory_input.rs
+index aafffa0..79e0f20 100644
+--- a/crates/horizon-client/src/game/interface/inventory_input.rs
++++ b/crates/horizon-client/src/game/interface/inventory_input.rs
+@@ -294,13 +294,9 @@ impl Game<'_> {
+     /// mod moved (`set_screen_slot`) is never outside, as a Java screen that
+     /// places slots outside its image widens `hasClickedOutside` over them.
+     pub(super) fn inventory_target(&self) -> (Option<usize>, bool) {
+-        let Some(r) = self.renderer.as_ref() else {
++        let Some(batch) = self.batch_for_size() else {
+             return (None, false);
+         };
+-        let batch = HudBatch::new(
+-            [r.config.width, r.config.height],
+-            self.settings.gui_scale_inputs(),
+-        );
+         let cursor = self.cursor.input();
+         let slot = self.slot_at(&batch, cursor.0, cursor.1);
+         let moved = slot.is_some_and(|slot| self.moved_slot(slot).is_some());
+diff --git a/crates/horizon-client/src/game/interface/play_input.rs b/crates/horizon-client/src/game/interface/play_input.rs
+index 63bc3f7..fc40dcb 100644
+--- a/crates/horizon-client/src/game/interface/play_input.rs
++++ b/crates/horizon-client/src/game/interface/play_input.rs
+@@ -360,6 +360,11 @@ impl Game<'_> {
+         repeat: bool,
+         source: Source,
+     ) -> Result<()> {
++        // Route a physical edge once, before translation can open a conflicting
++        // screen or expand this key to several mappings. Releases still pass.
++        if pressed && !repeat && self.fabric_key_press(key) {
++            return Ok(());
++        }
+         for mapped in self.settings.keys.translate_all(key) {
+             match mapped {
+                 Ok(k) => {
+diff --git a/crates/horizon-client/src/game/interface/pointer_capture.rs b/crates/horizon-client/src/game/interface/pointer_capture.rs
+index 3495ed2..eed607c 100644
+--- a/crates/horizon-client/src/game/interface/pointer_capture.rs
++++ b/crates/horizon-client/src/game/interface/pointer_capture.rs
+@@ -448,6 +448,10 @@ impl Game<'_> {
+                             self.debug_key(key, horizon_client::debug_keys::KeyAction::Release);
+                         }
+                     }
++                    if down && self.fabric_key_press(key) {
++                        self.with_user_input(true, |game| game.touch_key_input(key, down));
++                        continue;
++                    }
+                     if matches!(key, KeyCode::ShiftLeft | KeyCode::ControlLeft) {
+                         let slot = usize::from(key == KeyCode::ControlLeft);
+                         let action = if down { horizon_client_input::keymapping::KeyAction::Press }
+diff --git a/crates/horizon-client/src/game/modding/mods/mod.rs b/crates/horizon-client/src/game/modding/mods/mod.rs
+index 5e910e3..2d0c033 100644
+--- a/crates/horizon-client/src/game/modding/mods/mod.rs
++++ b/crates/horizon-client/src/game/modding/mods/mod.rs
+@@ -74,6 +74,7 @@ pub(super) struct CodeSwitches {
+ 
+ #[derive(Clone, Default)]
+ pub(super) struct ModsState {
++    pub(super) fabric: Arc<std::sync::OnceLock<Arc<horizon_client::fabric_items::runtime::Programs>>>,
+     pub(super) active_condition_root: Option<Arc<horizon_client::mod_content::RootHold>>,
+     pub(super) load_condition_candidate: Option<horizon_world::conditions::LoadConditions>,
+     /// Flags under which the currently installed content root was prepared.
+@@ -193,6 +194,7 @@ impl ModsState {
+         game_dir: &std::path::Path,
+         enabled: &std::collections::BTreeSet<String>,
+     ) {
++        self.fabric = Default::default();
+         self.selected = horizon_mod_package::selection::content_packages_with_snapshot(
+             game_dir,
+             enabled,
+@@ -1232,6 +1234,7 @@ pub(super) fn content_root(
+     })?;
+     register_entity_types(&overlay.mods);
+     register_menu_types(&overlay.mods)?;
++    sources.fabric.get_or_init(|| Arc::new(horizon_client::fabric_items::runtime::Programs::read(&overlay.mods)));
+     register_iterated_registries(overlay.root.prepared())?;
+     horizon_client::mod_content::set_fluid_looks(&overlay.mods);
+     Ok(overlay.root)
+diff --git a/crates/horizon-client/src/game/native_hooks/shared.rs b/crates/horizon-client/src/game/native_hooks/shared.rs
+index f7d739d..708a637 100644
+--- a/crates/horizon-client/src/game/native_hooks/shared.rs
++++ b/crates/horizon-client/src/game/native_hooks/shared.rs
+@@ -3702,6 +3702,31 @@ impl Game<'_> {
+                 );
+             }
+         }
++        if let Some(panel) = self.fabric_panel() {
++            use horizon_client::fabric_items::runtime::Draw;
++            let dx = ox - panel.offset[0] as f32;
++            let dy = oy - panel.offset[1] as f32;
++            for draw in &panel.draws {
++                match *draw {
++                    Draw::Blit { ref id, x, y, w, h, u, v, tw, th } => {
++                        if let Ok(texture) = mod_api::Identifier::parse(id)
++                            && atlas.has_standalone_texture(&texture)
++                        {
++                            batch.standalone_texture(
++                                atlas, &texture,
++                                [dx + x as f32, dy + y as f32, w as f32, h as f32],
++                                [u as f32, v as f32], [w as f32, h as f32],
++                                [tw as f32, th as f32], u32::MAX,
++                            );
++                        }
++                    }
++                    Draw::Fill { x, y, w, h, color } => {
++                        let [a, r, g, b] = color.to_be_bytes();
++                        batch.fill(atlas, dx + x as f32, dy + y as f32, w as f32, h as f32, rgba(r,g,b,a));
++                    }
++                }
++            }
++        }
+         if let Some(block) = &s.block {
+             self.native_screen_draw(block, &s.data, batch, [ox, oy]);
+             self.native_screen_draw_v2(block, &s.data, batch, [ox, oy], s.pos());
+@@ -3789,6 +3814,15 @@ impl Game<'_> {
+         let Some(batch) = self.batch_for_size() else {
+             return false;
+         };
++        if self.fabric_panel().is_some() {
++            let (x, y) = self.cursor.input();
++            if self.slot_at(&batch, x, y).is_none()
++                && self.fabric_press(self.native_screen_cursor(&batch), right)
++            {
++                self.audio.play_button_click();
++                return true;
++            }
++        }
+         let Some(button) = self.native_screen_button(&batch, right) else {
+             return false;
+         };
+diff --git a/crates/horizon-client/src/game/network/remote/apply_packet.rs b/crates/horizon-client/src/game/network/remote/apply_packet.rs
+index 9955ebe..79abca1 100644
+--- a/crates/horizon-client/src/game/network/remote/apply_packet.rs
++++ b/crates/horizon-client/src/game/network/remote/apply_packet.rs
+@@ -13,6 +13,9 @@ impl Game<'_> {
+             // ClientCommonPacketListenerImpl.handlePing runs on the game
+             // thread, after all preceding packets (especially teleports).
+             C::Ping(p) => self.send(S::Pong(p)),
++            C::CustomPayload(p) if self.remote.as_ref().is_some_and(|r| r.fabric_runtime.listens(&p.channel)) => {
++                self.fabric_play_payload(&p);
++            }
+             C::CustomPayload(p) if p.channel.starts_with("polymer:sync/") => {
+                 if let Some(remote) = &self.remote
+                     && remote.registries.polymer_tabs
+@@ -1675,7 +1678,7 @@ impl Game<'_> {
+                         return Ok(());
+                     }
+                     if self.remote.as_ref().and_then(|r| r.fabric_window) != Some(p.container) {
+-                        log::info!("Fabric: opened static menu {menu} with {expected} slots");
++                        log::info!("Fabric: confirmed menu {menu} with {expected} slots");
+                         if let Some(r) = self.remote.as_mut() {
+                             r.fabric_window = Some(p.container);
+                         }
+diff --git a/crates/horizon-client/src/game/network/remote/block_entity_data.rs b/crates/horizon-client/src/game/network/remote/block_entity_data.rs
+index eef2bd6..01933ad 100644
+--- a/crates/horizon-client/src/game/network/remote/block_entity_data.rs
++++ b/crates/horizon-client/src/game/network/remote/block_entity_data.rs
+@@ -12,6 +12,15 @@ impl Game<'_> {
+         source: BlockEntityDataSource,
+         tag: &Tag,
+     ) {
++        if let Some(r) = self.remote.as_mut()
++            && let Some(name) = r.builtin.get("minecraft:block_entity_type").and_then(|ids| ids.name(kind))
++            && !name.starts_with("minecraft:")
++            && self.world.is_loaded_at(pos[0], pos[1], pos[2])
++        {
++            let state = self.world.block(pos[0], pos[1], pos[2]);
++            let block = self.res.facts().get(state);
++            r.fabric_runtime.update_block_entity(pos, name, &block.name, tag);
++        }
+         let key = (pos[0], pos[1], pos[2]);
+         let Some(name) = self
+             .remote
+diff --git a/crates/horizon-client/src/game/network/remote/blocks.rs b/crates/horizon-client/src/game/network/remote/blocks.rs
+index 563196d..42ec252 100644
+--- a/crates/horizon-client/src/game/network/remote/blocks.rs
++++ b/crates/horizon-client/src/game/network/remote/blocks.rs
+@@ -19,6 +19,9 @@ impl Game<'_> {
+         // LevelChunk.setBlockState: another block's block entity goes, even
+         // one of the same type (a mod's blocks may share one).
+         let other_block = previous.is_some_and(|p| self.res.facts().get(p).name != name);
++        if other_block && let Some(r) = self.remote.as_mut() {
++            r.fabric_runtime.forget_block([pos.0, pos.1, pos.2]);
++        }
+         use horizon_client::block_entity_types::{WATER_CAULDRON, type_for};
+         if name.as_ref() == WATER_CAULDRON && type_for(WATER_CAULDRON).is_some() {
+             // This vanilla block may come from an unmodded server. Only the
+diff --git a/crates/horizon-client/src/game/network/remote/connection.rs b/crates/horizon-client/src/game/network/remote/connection.rs
+index c1c9650..0a5e418 100644
+--- a/crates/horizon-client/src/game/network/remote/connection.rs
++++ b/crates/horizon-client/src/game/network/remote/connection.rs
+@@ -247,38 +247,13 @@ impl Game<'_> {
+             ),
+             None => {
+                 self.last_server.connecting(address, name, lan);
+-                match cookies {
+-                    Some(cookies) => Session::connect_transferred(
+-                        address,
+-                        name,
+-                        auth.clone(),
+-                        info.clone(),
+-                        lang.clone(),
+-                        cookies,
+-                        item_data.clone(),
+-                    ),
+-                    None if lan => Session::connect_lan(
+-                        address,
+-                        name,
+-                        auth.clone(),
+-                        info.clone(),
+-                        lang.clone(),
+-                        item_data.clone(),
+-                    ),
+-                    None => Session::connect_protocol(
+-                        address,
+-                        name,
+-                        auth.clone(),
+-                        info.clone(),
+-                        lang.clone(),
+-                        item_data.clone(),
+-                        if realm {
+-                            None
+-                        } else {
+-                            self.last_server.protocol
+-                        },
+-                    ),
+-                }
++                let transferred = cookies.is_some();
++                Session::connect_with_mods(
++                    address, name, auth.clone(), info.clone(), lang.clone(), None,
++                    cookies, item_data.clone(), lan && !transferred,
++                    if realm || lan || transferred { None } else { self.last_server.protocol },
++                    self.mods.fabric.get().cloned(),
++                )
+             }
+         };
+         let player_type = super::super::perspective::player_type(&root);
+@@ -394,6 +369,7 @@ impl Game<'_> {
+             splash_sound: Default::default(),
+             local_builtin: builtin.clone(),
+             fabric_screens: Default::default(),
++            fabric_runtime: Default::default(),
+             fabric_window: None,
+             builtin,
+             status: if transferred {
+@@ -675,6 +651,7 @@ impl Game<'_> {
+             splash_sound: Default::default(),
+             local_builtin: builtin.clone(),
+             fabric_screens: Default::default(),
++            fabric_runtime: Default::default(),
+             fabric_window: None,
+             builtin: builtin.clone(),
+             status: "Playing Studio Replay".into(),
+diff --git a/crates/horizon-client/src/game/network/remote/input.rs b/crates/horizon-client/src/game/network/remote/input.rs
+index b1fdc3c..1f32771 100644
+--- a/crates/horizon-client/src/game/network/remote/input.rs
++++ b/crates/horizon-client/src/game/network/remote/input.rs
+@@ -553,14 +553,9 @@ impl Game<'_> {
+     /// A container click: the server answers with the authoritative slots.
+     pub(super) fn remote_click_body(&mut self, right: bool) {
+         let cursor = self.cursor.input();
+-        let Some(size) = self
+-            .renderer
+-            .as_ref()
+-            .map(|r| [r.config.width, r.config.height])
+-        else {
++        let Some(batch) = self.batch_for_size() else {
+             return;
+         };
+-        let batch = HudBatch::new(size, self.settings.gui_scale_inputs());
+         let Some(internal) = self.slot_at(&batch, cursor.0, cursor.1) else {
+             return;
+         };
+diff --git a/crates/horizon-client/src/game/network/remote/level_state.rs b/crates/horizon-client/src/game/network/remote/level_state.rs
+index 090eabd..d87651f 100644
+--- a/crates/horizon-client/src/game/network/remote/level_state.rs
++++ b/crates/horizon-client/src/game/network/remote/level_state.rs
+@@ -67,6 +67,9 @@ impl Game<'_> {
+                 || !r.registries.fabric_registries.is_empty()
+             {
+                 r.fabric_window = None;
++                r.fabric_runtime = self.mods.fabric.get()
++                    .map(|images| images.connect_with_config(&registries.fabric_registries, &registries.fabric_configs))
++                    .unwrap_or_default();
+                 r.fabric_screens = horizon_client::fabric_items::screens::session_screens(
+                     self.res.core.item_data.root(),
+                     &registries.fabric_registries,
+@@ -105,6 +108,9 @@ impl Game<'_> {
+             r.registries = registries;
+             r.resolve_clocks();
+         }
++        if let Some(packet) = self.remote.as_ref().and_then(|r| r.fabric_runtime.registration()) {
++            self.send(S::CustomPayload(packet));
++        }
+         self.sync_enchantment_registries();
+         self.invalidate_tagged_shader_ids();
+     }
+@@ -139,6 +145,9 @@ impl Game<'_> {
+         );
+         if !same {
+             self.forget_all_remote_columns();
++            if let Some(r) = self.remote.as_mut() {
++                r.fabric_runtime.clear_level();
++            }
+         }
+         let r = self.remote.as_mut().unwrap();
+         // A Horizon server's bulk edit sends whole columns with the light
+@@ -337,6 +346,9 @@ impl Game<'_> {
+         if gone.is_empty() {
+             return Vec::new();
+         }
++        if let Some(r) = self.remote.as_mut() {
++            r.fabric_runtime.forget_columns(|column| gone.contains(&column));
++        }
+         // The client chunk seam: one unload per column still resident, with
+         // its data still there, before `take_remote_columns` frees it.
+         let freed_at: Vec<(i32, i32)> = gone
+diff --git a/crates/horizon-client/src/game/network/remote/menu_slots.rs b/crates/horizon-client/src/game/network/remote/menu_slots.rs
+index bc777a9..aed448e 100644
+--- a/crates/horizon-client/src/game/network/remote/menu_slots.rs
++++ b/crates/horizon-client/src/game/network/remote/menu_slots.rs
+@@ -8,6 +8,9 @@ impl Game<'_> {
+         menu: &str,
+     ) -> Option<&horizon_client::fabric_items::screens::StaticScreen> {
+         let remote = self.remote.as_ref()?;
++        if let Some(layout) = remote.fabric_runtime.layout(menu) {
++            return Some(&layout.panel);
++        }
+         if remote.fabric_screens.is_empty()
+             || horizon_client::containers::mod_menu_type(menu).is_some()
+         {
+@@ -23,6 +26,9 @@ impl Game<'_> {
+             if remote.fabric_window != Some(window) {
+                 return None;
+             }
++            if let Some(layout) = remote.fabric_runtime.layout(menu) {
++                return layout.wire(internal);
++            }
+             let n = panel.slots.len();
+             return (0..n + 36).find(|&wire| {
+                 horizon_client::fabric_items::screens::screen_slot(n, wire) == Some(internal)
+@@ -183,6 +189,9 @@ impl Game<'_> {
+                 return;
+             }
+             usize::try_from(slot).ok().and_then(|wire| {
++                if let Some(layout) = self.remote.as_ref()?.fabric_runtime.layout(&menu) {
++                    return layout.internal(wire);
++                }
+                 horizon_client::fabric_items::screens::screen_slot(panel.slots.len(), wire)
+             })
+         } else {
+diff --git a/crates/horizon-client/src/game/network/remote/menus.rs b/crates/horizon-client/src/game/network/remote/menus.rs
+index 9914dd8..070e8a9 100644
+--- a/crates/horizon-client/src/game/network/remote/menus.rs
++++ b/crates/horizon-client/src/game/network/remote/menus.rs
+@@ -6,6 +6,9 @@ const DROP_COST: u32 = 20;
+ const LOCAL_DROP_THRESHOLD: u32 = 1280;
+ 
+ impl Game<'_> {
++    /// Backing store for remote windows without one corresponding world block.
++    pub(in crate::game) const REMOTE_WINDOW_KEY: (i32, i32, i32) = (i32::MIN, 0, 0);
++
+     /// `LocalPlayer.canDropItems`: check before each take, not after charging it.
+     /// Only creative screen drops cost anything. An ordinary menu still checks
+     /// the player's throttle, but sends ContainerClick even if prediction stops.
+@@ -485,6 +488,7 @@ impl Game<'_> {
+         if let Some(r) = self.remote.as_mut() {
+             r.menu.set(None);
+             r.fabric_window = None;
++            r.fabric_runtime.close();
+             r.menu_state_id = 0;
+             r.set_menu_title(None);
+             r.craft_result = None;
+@@ -736,7 +740,7 @@ impl Game<'_> {
+             let key = target
+                 .filter(|_| static_slots.is_none())
+                 .filter(holds)
+-                .unwrap_or((i32::MIN, 0, 0));
++                .unwrap_or(Self::REMOTE_WINDOW_KEY);
+             self.world.block_entities.insert(key, entity);
+             self.container = Some(key);
+             // A server that negotiated menu-extra sends the block's position
+diff --git a/crates/horizon-client/src/game/network/remote/mod.rs b/crates/horizon-client/src/game/network/remote/mod.rs
+index 1ceb4e5..41d2524 100644
+--- a/crates/horizon-client/src/game/network/remote/mod.rs
++++ b/crates/horizon-client/src/game/network/remote/mod.rs
+@@ -6,6 +6,7 @@
+ //! clicks). The player still moves with the local physics, as the vanilla
+ //! client predicts its own movement; the server stays authoritative for
+ //! everything else.
++mod fabric_runtime;
+ mod selector_metadata;
+ use selector_metadata::hurt_sound_for;
+ mod attack_target;
+@@ -609,6 +610,7 @@ pub(super) struct Remote {
+     /// Original reports survive proxy reconfiguration without retaining the old server's IDs.
+     local_builtin: Arc<Builtin>,
+     fabric_screens: horizon_client::fabric_items::screens::Screens,
++    fabric_runtime: horizon_client::fabric_items::runtime::Session,
+     /// Only a complete matching ContainerSetContent enables clicks.
+     fabric_window: Option<i32>,
+     lang: Arc<Language>,
+diff --git a/crates/horizon-client/src/game/network/remote/tables.rs b/crates/horizon-client/src/game/network/remote/tables.rs
+index 6be4ce6..4bf3ec2 100644
+--- a/crates/horizon-client/src/game/network/remote/tables.rs
++++ b/crates/horizon-client/src/game/network/remote/tables.rs
+@@ -63,6 +63,12 @@ impl Game<'_> {
+         if let Some((_, names)) = fabric_items {
+             table.registry_order = names.iter().map(|s| Arc::from(s.as_str())).collect();
+             if let Some(local) = r.local_builtin.get("minecraft:item") {
++                if let Some(programs) = self.mods.fabric.get() {
++                    programs.apply_stack_limits(
++                        &mut table,
++                        names.iter().filter(|id| local.id(id).is_none()),
++                    );
++                }
+                 horizon_client::fabric_items::apply_armor_tags(
+                     &mut table,
+                     names.iter().filter(|id| local.id(id).is_none()),
+diff --git a/crates/horizon-client/src/game/network/remote_chunks.rs b/crates/horizon-client/src/game/network/remote_chunks.rs
+index 34f56ef..224a2ef 100644
+--- a/crates/horizon-client/src/game/network/remote_chunks.rs
++++ b/crates/horizon-client/src/game/network/remote_chunks.rs
+@@ -1231,6 +1231,7 @@ impl Game<'_> {
+         (x, z): (i32, i32),
+         infos: &[horizon_protocol::chunk::BlockEntityInfo],
+     ) {
++        self.fabric_forget_column(x, z);
+         for info in infos {
+             let pos = (
+                 x * 16 + i32::from(info.packed_xz as u8 >> 4),
+diff --git a/crates/horizon-client/src/game/runtime/control.rs b/crates/horizon-client/src/game/runtime/control.rs
+index 8ddd05f..e4c96f0 100644
+--- a/crates/horizon-client/src/game/runtime/control.rs
++++ b/crates/horizon-client/src/game/runtime/control.rs
+@@ -1773,7 +1773,7 @@ impl Game<'_> {
+             self.block_editor_key_code(key, None, None);
+             return Ok(());
+         }
+-        if self.keys.press(key, Source::Agent) {
++        if self.keys.press(key, Source::Agent) && !self.fabric_key_press(raw) {
+             self.key_pressed(key, raw)?;
+         }
+         Ok(())
+diff --git a/crates/horizon-client/src/game/world/packs/mod.rs b/crates/horizon-client/src/game/world/packs/mod.rs
+index 3b29804..051622d 100644
+--- a/crates/horizon-client/src/game/world/packs/mod.rs
++++ b/crates/horizon-client/src/game/world/packs/mod.rs
+@@ -389,6 +389,8 @@ impl Game<'_> {
+             .filter(|p| p.package.manifest.wasm.is_some())
+             .cloned();
+         self.mods.selected = content.chain(code).collect();
++        // Keep current connections isolated from a replacement selection.
++        self.mods.fabric = Default::default();
+         self.mods.refused = Default::default();
+         let mod_sources = self.mods.clone();
+         let (selected, server) = (
+diff --git a/crates/horizon-client/src/mod_content.rs b/crates/horizon-client/src/mod_content.rs
+index 6e67361..ea3cbbe 100644
+--- a/crates/horizon-client/src/mod_content.rs
++++ b/crates/horizon-client/src/mod_content.rs
+@@ -3703,11 +3703,12 @@ impl<'a> ModLayer<'a> {
+         // as #c:ores into block-tags.json before the server is even contacted.
+         if let Some(files) = jar_assets {
+             use horizon_assets::resource_source::{Resource, ResourceSource};
+-            source = ResourceSource::indexed(
+-                files.iter()
+-                    .map(|name| (name.clone(), Resource::file(source.clone(), name.clone())))
+-                    .collect(),
+-            );
++            let mut selected = files.iter()
++                .map(|name| (name.clone(), Resource::file(source.clone(), name.clone())))
++                .collect();
++            #[cfg(not(target_arch = "wasm32"))]
++            crate::fabric_items::resolve_models(&mut selected);
++            source = ResourceSource::indexed(selected);
+         }
+         if let Some(jar) = jar.filter(|jar| jar.take().is_some()) {
+             source = taken(&id, source, jar);
+@@ -4070,6 +4071,7 @@ fn stamp(
+         if m.content.jar_assets_only {
+             parts.push("jar client assets with block state mappings v3".to_owned());
+             parts.push("static container screens v1".to_owned());
++            parts.push("fabric model templates v1".to_owned());
+         }
+         parts.push(format!("jars {}", serde_json::to_string(&m.jars)?));
+         for jar in &m.jars {
+diff --git a/crates/horizon-client/src/net.rs b/crates/horizon-client/src/net.rs
+index 8c92db8..0010e92 100644
+--- a/crates/horizon-client/src/net.rs
++++ b/crates/horizon-client/src/net.rs
+@@ -503,11 +503,27 @@ impl Session {
+         resources: Arc<ItemData>,
+         lan: bool,
+         protocol: Option<i32>,
++    ) -> Self {
++        Self::connect_with_mods(address, name, auth, info, lang, local, cookies, resources, lan, protocol, None)
++    }
++    pub fn connect_with_mods(
++        address: &str,
++        name: &str,
++        auth: Option<Arc<AuthSession>>,
++        info: cfg::ClientInformation,
++        lang: Arc<Language>,
++        local: Option<horizon_protocol::connection::Pipe>,
++        cookies: Option<Cookies>,
++        resources: Arc<ItemData>,
++        lan: bool,
++        protocol: Option<i32>,
++        programs: Option<Arc<crate::fabric_items::runtime::Programs>>,
+     ) -> Self {
+         let (send, events) = event_channel();
+         let payload_events = send.clone();
+         let captured_payloads =
+-            crate::raw_payloads::Transport::capture(crate::raw_payloads::Side::Client);
++            crate::raw_payloads::Transport::capture(crate::raw_payloads::Side::Client)
++                .map(|transport| transport.with_fabric(programs));
+         let payloads = captured_payloads
+             .as_ref()
+             .cloned()
+@@ -2300,6 +2316,7 @@ fn configure(
+     let mut registries = Dynamic::default();
+     let mut content_verified = false;
+     let mut fabric = crate::fabric_items::Handshake::default();
++    fabric.bind(payloads.fabric.clone());
+     let mut polymer = crate::polymer::Handshake::default();
+     let current_wire = horizon_mod_package::mod_list::java_native_server()
+         && writer.lock().unwrap().as_ref()
+diff --git a/crates/horizon-client/src/raw_payloads/transport.rs b/crates/horizon-client/src/raw_payloads/transport.rs
+index 892ae2f..d590727 100644
+--- a/crates/horizon-client/src/raw_payloads/transport.rs
++++ b/crates/horizon-client/src/raw_payloads/transport.rs
+@@ -8,6 +8,7 @@ use mod_api::{PayloadSendError, PlayerRef};
+ use std::sync::{Arc, OnceLock};
+ 
+ pub struct Transport {
++    pub(crate) fabric: Option<Arc<crate::fabric_items::runtime::Programs>>,
+     pub local: Arc<Local>,
+     pub connection: Option<Arc<Connection>>,
+ }
+@@ -21,10 +22,16 @@ impl Transport {
+             return Self::empty();
+         }
+         Arc::new(Self {
++            fabric: None,
+             connection: Some(Connection::new(local.clone(), side)),
+             local,
+         })
+     }
++    pub(crate) fn with_fabric(self: Arc<Self>, fabric: Option<Arc<crate::fabric_items::runtime::Programs>>) -> Arc<Self> {
++        // The empty transport can be shared between windows. Never mutate it.
++        if fabric.is_none() { return self; }
++        Arc::new(Self { local: self.local.clone(), connection: self.connection.clone(), fabric })
++    }
+     pub(crate) fn empty() -> Arc<Self> {
+         static EMPTY: OnceLock<Arc<Transport>> = OnceLock::new();
+         EMPTY
+@@ -32,6 +39,7 @@ impl Transport {
+                 Arc::new(Self {
+                     local: Local::empty(),
+                     connection: None,
++                    fabric: None,
+                 })
+             })
+             .clone()
+diff --git a/crates/horizon-mod-package/src/manifest.rs b/crates/horizon-mod-package/src/manifest.rs
+index ae0c5ee..791292d 100644
+--- a/crates/horizon-mod-package/src/manifest.rs
++++ b/crates/horizon-mod-package/src/manifest.rs
+@@ -1431,6 +1431,19 @@ impl std::error::Error for ContentFileError {
+     }
+ }
+ 
++/// Only hashed class images produced by the Fabric converter. The guest VM
++/// checks the binary name, index and class structure prior to dispatch.
++fn fabric_class_path(name: &str) -> bool {
++    let Some((ns, suffix)) = name.strip_prefix("assets/").and_then(|s| s.split_once('/')) else {
++        return false;
++    };
++    !ns.is_empty() && ns.len() <= 64
++        && ns.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
++        && suffix.strip_prefix("nclr/fabric_runtime/classes/")
++            .and_then(|s| s.strip_suffix(".class"))
++            .is_some_and(|s| s.len() == 64 && s.bytes().all(|b| b.is_ascii_digit() || matches!(b, b'a'..=b'f')))
++}
++
+ /// The shared content-file boundary. Refuse type/mode before opening a file,
+ /// then inspect its header even when its name has no executable extension.
+ pub(crate) fn check_file<R: Read>(
+@@ -1452,7 +1465,8 @@ pub(crate) fn check_file<R: Read>(
+         .iter()
+         .any(|kind| ext.eq_ignore_ascii_case(kind))
+     });
+-    if executable || mode & 0o111 != 0 {
++    let class_image = executable && fabric_class_path(name);
++    if (executable && !class_image) || mode & 0o111 != 0 {
+         return Err(ContentFileError::Executable(name.into()));
+     }
+     let error = |source| ContentFileError::Read {
+@@ -1469,6 +1483,17 @@ pub(crate) fn check_file<R: Read>(
+         }
+         read += size;
+     }
++    if class_image {
++        let mut version = [0; 4];
++        // CAFEBABE is also the universal Mach-O header. Require a Java
++        // version in the supported range. No executable bit or symlinks.
++        if header == *b"\xca\xfe\xba\xbe" && file.read_exact(&mut version).is_ok()
++            && matches!(version, [0, 0, 0, 45..=70])
++        {
++            return Ok(());
++        }
++        return Err(ContentFileError::Executable(name.into()));
++    }
+     let executable = matches!(
+         &header,
+         b"\0asm"
+diff --git a/crates/horizon-protocol/src/buf.rs b/crates/horizon-protocol/src/buf.rs
+index 3d1d906..cfc6fed 100644
+--- a/crates/horizon-protocol/src/buf.rs
++++ b/crates/horizon-protocol/src/buf.rs
+@@ -127,7 +127,7 @@ impl<'a> Reader<'a> {
+     }
+     pub(crate) fn fabric_codec(&self, id: i32) -> Option<crate::item::FabricCodec> {
+         let i = (id as usize).checked_sub(crate::item::component::NAMES.len())?;
+-        self.fabric.get(i).copied().flatten()
++        self.fabric.get(i).cloned().flatten()
+     }
+     pub(crate) fn payload_codecs(&self) -> Option<&crate::packets::custom_payload::PayloadCodecs> {
+         self.payload_codecs
+diff --git a/crates/horizon-protocol/src/item.rs b/crates/horizon-protocol/src/item.rs
+index 23c9422..a6e4c1d 100644
+--- a/crates/horizon-protocol/src/item.rs
++++ b/crates/horizon-protocol/src/item.rs
+@@ -61,50 +61,103 @@ impl Drop for Nested {
+ /// `adapter::pinned_ids::data_component_type`); `NAMES` indexes each type's identifier by id.
+ pub use crate::adapter::pinned_ids::data_component_type as component;
+ 
+-/// Small, statically identified subset of extra stream codecs. Registry sync
+-/// supplies IDs only, never an executable decoder or a length for these values.
+-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++/// Wire shapes derived solely from local registrations. We need to consume
++/// exactly one value, never guess how far to skip in an unframed stack.
++#[derive(Clone, Debug, PartialEq, Eq)]
+ pub enum FabricCodec {
+-    Bool,
+-    VarInt,
+-    Utf8,
+-    BlockPosList,
++    Bool, VarInt, VarLong, Utf8, BlockPosList, Fixed(u8), Bytes, Nbt,
++    Stack, TemplateList, Variant, Typed, Unit,
++    List(Arc<Self>), Optional(Arc<Self>), Record(Arc<[Self]>),
+ }
+ 
+ impl FabricCodec {
+     pub fn from_name(name: &str) -> Option<Self> {
+-        match name {
+-            "BOOL" => Some(Self::Bool),
+-            "VAR_INT" => Some(Self::VarInt),
+-            "STRING_UTF8" => Some(Self::Utf8),
+-            "BLOCK_POS_LIST" => Some(Self::BlockPosList),
+-            _ => None,
+-        }
++        Some(match name {
++            "BOOL" => Self::Bool,
++            "VAR_INT" | "ITEM" => Self::VarInt,
++            "VAR_LONG" => Self::VarLong,
++            "STRING_UTF8" | "IDENTIFIER" => Self::Utf8,
++            "BLOCK_POS_LIST" => Self::BlockPosList,
++            "BYTE" | "UNSIGNED_BYTE" => Self::Fixed(1),
++            "SHORT" | "UNSIGNED_SHORT" => Self::Fixed(2),
++            "INT" | "FLOAT" => Self::Fixed(4),
++            "LONG" | "DOUBLE" | "BLOCK_POS" => Self::Fixed(8),
++            "BYTE_ARRAY" => Self::Bytes,
++            "NBT" | "COMPOUND_TAG" => Self::Nbt,
++            "ITEM_STACK" | "OPTIONAL_ITEM_STACK" => Self::Stack,
++            "ITEM_CONTAINER_CONTENTS" => Self::TemplateList,
++            "FLUID_VARIANT" => Self::Variant,
++            "TYPED_COMPONENT" => Self::Typed,
++            _ => return None,
++        })
+     }
+ 
+-    fn read(self, r: &mut Reader) -> Result<Component> {
+-        let start = r.position();
++    fn skip(&self, r: &mut Reader, left: &mut usize, depth: u8) -> Result<()> {
++        if depth > 16 || *left == 0 {
++            return Err(crate::Error::new("Fabric component structure limit"));
++        }
++        *left -= 1;
+         match self {
+-            Self::Bool => {
+-                r.bool()?;
+-            }
+-            Self::VarInt => {
+-                r.varint()?;
+-            }
+-            Self::Utf8 => {
+-                r.string(32767)?;
+-            }
++            Self::Bool => { r.bool()?; }
++            Self::VarInt => { r.varint()?; }
++            Self::VarLong => { r.varlong()?; }
++            Self::Utf8 => { r.string(32767)?; }
+             Self::BlockPosList => {
+                 let count = r.count(4096)?;
+                 r.bytes(count * 8)?;
+             }
++            Self::Fixed(n) => { r.bytes(*n as usize)?; }
++            Self::Bytes => { let n = r.count(65536)?; r.bytes(n)?; }
++            Self::Nbt => { r.nbt()?; }
++            Self::Stack => { Slot::read(r)?; }
++            Self::TemplateList => {
++                for _ in 0..r.count(256)? {
++                    if r.bool()? { Template::read(r)?; }
++                }
++            }
++            Self::Variant => { read_fabric_variant(r)?; }
++            Self::Typed => { read_fabric_typed(r)?; }
++            Self::Unit => {}
++            Self::List(inner) => {
++                for _ in 0..r.count(4096.min(*left))? {
++                    inner.skip(r, left, depth + 1)?;
++                }
++            }
++            Self::Optional(inner) => {
++                if r.bool()? { inner.skip(r, left, depth + 1)?; }
++            }
++            Self::Record(fields) => {
++                for field in fields.iter() { field.skip(r, left, depth + 1)?; }
++            }
+         }
++        Ok(())
++    }
++
++    fn read(&self, r: &mut Reader) -> Result<Component> {
++        let start = r.position();
++        self.skip(r, &mut 8192, 0)?;
+         let bytes = r.since(start);
+         r.charge(bytes.len())?;
+         Ok(Component::Raw(bytes.to_vec()))
+     }
+ }
+ 
++pub fn read_fabric_typed(r: &mut Reader) -> Result<(i32, Component)> {
++    let raw = r.varint()?;
++    read_added(raw, r)?.map(|(id, v, _)| (id, v))
++        .ok_or_else(|| crate::Error::new("unsupported typed component"))
++}
++
++pub fn read_fabric_variant(r: &mut Reader) -> Result<i32> {
++    let id = r.varint()?;
++    if id < 0 { return Err(crate::Error::new("invalid variant")); }
++    let added = r.count(1024)?;
++    let removed = r.count(1024)?;
++    for _ in 0..added { read_fabric_typed(r)?; }
++    for _ in 0..removed { r.varint()?; }
++    Ok(id)
++}
++
+ /// `EquipmentSlotGroup`'s serialized names by network id (`EquipmentSlotGroup.BY_ID`): the slot
+ /// group an [`component::ATTRIBUTE_MODIFIERS`] entry applies in.
+ pub const EQUIPMENT_SLOT_GROUPS: [&str; 11] = [
+diff --git a/crates/horizon-protocol/src/registry.rs b/crates/horizon-protocol/src/registry.rs
+index cca52ee..5c9caf0 100644
+--- a/crates/horizon-protocol/src/registry.rs
++++ b/crates/horizon-protocol/src/registry.rs
+@@ -171,6 +171,7 @@ pub struct Dynamic {
+     pub polymer_tabs: bool,
+     /// Fabric built-ins are session-scoped, distinct from RegistryData and local content.
+     pub fabric_registries: Vec<(String, Vec<String>)>,
++    pub fabric_configs: Vec<(String, Vec<u8>)>,
+     /// First non-vanilla block state and server-to-local mapping for this connection.
+     pub fabric_states: Option<(u32, Vec<u32>)>,
+     /// The `horizon:menu_extra` payload layout the peer serves: the revision its
+@@ -229,6 +230,7 @@ impl Dynamic {
+             custom_components: _,
+             polymer_tabs: _,
+             fabric_registries,
++            fabric_configs,
+             fabric_states,
+             menu_extra_revision: _,
+             entry_count: _,
+@@ -245,6 +247,7 @@ impl Dynamic {
+         tags.iter().fold(
+             registry_bytes
+                 .saturating_add(fabric_registries.owned_heap_bytes())
++                .saturating_add(fabric_configs.owned_heap_bytes())
+                 .saturating_add(fabric_states.owned_heap_bytes())
+                 .saturating_add(
+                     fresh_hash_table_bytes::<(String, HashMap<String, Vec<i32>>)>(tags.capacity()),

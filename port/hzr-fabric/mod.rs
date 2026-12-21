@@ -1,5 +1,7 @@
-//! Data-only Fabric profiles for Java 26.3. No class loading, recipes or AI.
+//! Fabric imports, negotiated registries and local client callbacks for Java Native Server.
 use horizon_protocol::{Error, Result, buf::Reader, registry::Builtin};
+
+mod mod_protocol;
 
 pub const ITEM: &str = "netherite_nugget:netherite_nugget";
 const SYNC: &str = "fabric:registry/sync";
@@ -104,6 +106,7 @@ pub fn convert(bytes: &[u8]) -> std::result::Result<(String, Vec<u8>), String> {
             _ => return convert_generic(bytes),
         };
     let mut jar = ZipArchive::new(Cursor::new(bytes)).map_err(|e| e.to_string())?;
+    let fabric_metadata = mod_protocol::read_manifest(&mut jar)?;
     let mut out = ZipWriter::new(Cursor::new(Vec::new()));
     let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
     let mut write = |name: &str, data: &str| -> std::result::Result<(), String> {
@@ -123,6 +126,14 @@ capabilities = ["registries"]
 "#
         ),
     )?;
+    if let Some((_, meta)) = fabric_metadata
+        && let Some(data) = mod_protocol::export(&meta, &mut jar)?
+    {
+        write(
+            &mod_protocol::path(id),
+            std::str::from_utf8(&data).map_err(|e| e.to_string())?,
+        )?;
+    }
     let mut assets = Vec::new();
     for (path, template) in items {
         write(
@@ -198,7 +209,6 @@ capabilities = ["registries"]
 
 #[cfg(not(target_arch = "wasm32"))]
 fn convert_generic(bytes: &[u8]) -> std::result::Result<(String, Vec<u8>), String> {
-    use serde_json::Value;
     use sha2::{Digest, Sha256};
     use std::collections::{BTreeMap, BTreeSet, HashSet};
     use std::io::{Cursor, Read, Write};
@@ -208,7 +218,6 @@ fn convert_generic(bytes: &[u8]) -> std::result::Result<(String, Vec<u8>), Strin
     const MAX_FILE: u64 = 16 * 1024 * 1024;
     const MAX_EXPANDED: u64 = 192 * 1024 * 1024;
     const MAX_NAMESPACES: usize = 1024;
-    const MAX_METADATA: u64 = 1024 * 1024;
 
     struct Resource {
         index: usize,
@@ -218,33 +227,14 @@ fn convert_generic(bytes: &[u8]) -> std::result::Result<(String, Vec<u8>), Strin
 
     let digest = format!("{:x}", Sha256::digest(bytes));
     let mut jar = ZipArchive::new(Cursor::new(bytes)).map_err(|e| e.to_string())?;
+    if jar.has_duplicate_names() {
+        return Err("duplicate JAR entries".into());
+    }
     if jar.len() > MAX_ENTRIES {
         return Err("JAR entry limit exceeded".into());
     }
 
-    let mut meta = None;
-    for name in ["fabric.mod.json", "quilt.mod.json"] {
-        let Ok(mut entry) = jar.by_name(name) else {
-            continue;
-        };
-        if entry.size() > MAX_METADATA {
-            continue;
-        }
-        let mut data = Vec::with_capacity(entry.size() as usize);
-        entry
-            .by_ref()
-            .take(MAX_METADATA + 1)
-            .read_to_end(&mut data)
-            .map_err(|e| e.to_string())?;
-        if data.len() as u64 > MAX_METADATA {
-            continue;
-        }
-        if let Ok(value) = serde_json::from_slice::<Value>(&data) {
-            meta = Some((name, value));
-            break;
-        }
-    }
-
+    let meta = mod_protocol::read_manifest(&mut jar)?;
     let (raw_id, raw_name, raw_version) = match meta.as_ref() {
         Some(("fabric.mod.json", value)) => (
             value["id"].as_str().map(str::to_owned),
@@ -263,6 +253,14 @@ fn convert_generic(bytes: &[u8]) -> std::result::Result<(String, Vec<u8>), Strin
     };
 
     let mut candidates = Vec::new();
+    // Preserve verified class files under the package's private NCLR asset
+    // namespace.  They are loaded lazily by the Java runtime and never enter
+    // the normal resource graph.
+    let entries = meta
+        .as_ref()
+        .and_then(|(_, value)| hzr_fabric_runtime::Entrypoints::read(value));
+    let mut runtime_classes = Vec::new();
+    let mut class_names = HashSet::new();
     let mut class_budget = 16 * 1024 * 1024u64;
     let mut class_count = 0;
     let mut ui = hzr_export_models::screens::ScreenScan::default();
@@ -277,6 +275,9 @@ fn convert_generic(bytes: &[u8]) -> std::result::Result<(String, Vec<u8>), Strin
             continue;
         }
         let name = entry.name().map_err(|e| e.to_string())?.into_owned();
+        if name.contains("/nclr/fabric_runtime/") {
+            continue;
+        }
         if name.ends_with(".class")
             && entry.size() <= class_budget.min(256 * 1024)
             && class_count < 4096
@@ -297,10 +298,30 @@ fn convert_generic(bytes: &[u8]) -> std::result::Result<(String, Vec<u8>), Strin
                     }
                     hints.entry(key).and_modify(|v| v.clear()).or_insert(codec);
                 }
+                if entries.is_some()
+                    && !name.starts_with("META-INF/")
+                    && !name.starts_with("assets/")
+                    && !name.starts_with("data/")
+                    && name != "module-info.class"
+                    && class
+                        .get(4..8)
+                        .is_some_and(|v| matches!(v, [0, 0, 0, 45..=70]))
+                    && let Ok(binary) = hzr_java_runtime::Classes::default().insert(&class)
+                    && name.strip_suffix(".class") == Some(&binary)
+                    && class_names.insert(binary)
+                {
+                    runtime_classes.push(Resource {
+                        index,
+                        name: name.clone(),
+                        size,
+                    });
+                }
             }
             continue;
         }
-        if name.ends_with("/nclr/fabric_component_codecs.json")
+        if name.ends_with(".class")
+            || name.ends_with(mod_protocol::SUFFIX)
+            || name.ends_with("/nclr/fabric_component_codecs.json")
             || name.ends_with("/nclr/fabric_screens.json")
         {
             continue;
@@ -392,10 +413,19 @@ fn convert_generic(bytes: &[u8]) -> std::result::Result<(String, Vec<u8>), Strin
 
     let mut out = ZipWriter::new(Cursor::new(Vec::new()));
     let opts = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    let mut expanded = manifest.len() as u64;
     out.start_file("horizon-mod.toml", opts)
         .map_err(|e| e.to_string())?;
     out.write_all(manifest.as_bytes())
         .map_err(|e| e.to_string())?;
+    if let Some((_, meta)) = &meta
+        && let Some(data) = mod_protocol::export(meta, &mut jar)?
+    {
+        expanded += data.len() as u64;
+        out.start_file(mod_protocol::path(&id), opts)
+            .map_err(|e| e.to_string())?;
+        out.write_all(&data).map_err(|e| e.to_string())?;
+    }
     hints.retain(|key, codec| {
         !codec.is_empty()
             && key.split_once(':').is_some_and(|(ns, path)| {
@@ -404,7 +434,6 @@ fn convert_generic(bytes: &[u8]) -> std::result::Result<(String, Vec<u8>), Strin
                     && registry::valid_part(path, true)
             })
     });
-    let mut expanded = manifest.len() as u64;
     if !hints.is_empty() {
         let json = serde_json::to_vec(&hints).map_err(|e| e.to_string())?;
         expanded += json.len() as u64;
@@ -430,6 +459,36 @@ fn convert_generic(bytes: &[u8]) -> std::result::Result<(String, Vec<u8>), Strin
             out.write_all(&json).map_err(|e| e.to_string())?;
         }
     }
+    if let Some(mut entrypoints) = entries.filter(|e| {
+        e.main
+            .iter()
+            .chain(&e.client)
+            .any(|s| class_names.contains(s))
+    }) {
+        // Keep the loader id even if the HMOD filename was normalized.
+        entrypoints.namespaces.extend(
+            namespaces
+                .iter()
+                .filter(|ns| hzr_fabric_runtime::valid_namespace(ns))
+                .cloned(),
+        );
+        entrypoints.namespaces.insert(id.clone());
+        let data = serde_json::to_vec(&entrypoints).map_err(|e| e.to_string())?;
+        expanded = expanded
+            .checked_add(data.len() as u64)
+            .ok_or("JAR resource size overflow")?;
+        if expanded > MAX_EXPANDED {
+            return Err("expanded Fabric resources exceed 192 MiB".into());
+        }
+        out.start_file(
+            format!("assets/{id}/nclr/fabric_runtime/entrypoints.json"),
+            opts,
+        )
+        .map_err(|e| e.to_string())?;
+        out.write_all(&data).map_err(|e| e.to_string())?;
+    } else {
+        runtime_classes.clear();
+    }
     let mut copied = 0;
     for resource in candidates {
         let mut entry = jar.by_index(resource.index).map_err(|e| e.to_string())?;
@@ -442,7 +501,31 @@ fn convert_generic(bytes: &[u8]) -> std::result::Result<(String, Vec<u8>), Strin
         if data.len() as u64 != resource.size || data.len() as u64 > MAX_FILE {
             continue;
         }
-        if horizon_mod_package::content::check_bytes(&resource.name, &data).is_err() {
+        let output = data;
+        if horizon_mod_package::content::check_bytes(&resource.name, &output).is_err() {
+            continue;
+        }
+        expanded = expanded
+            .checked_add(output.len() as u64)
+            .ok_or("JAR resource size overflow")?;
+        if expanded > MAX_EXPANDED {
+            return Err("expanded Fabric resources exceed 192 MiB".into());
+        }
+        out.start_file(&resource.name, opts)
+            .map_err(|e| e.to_string())?;
+        out.write_all(&output).map_err(|e| e.to_string())?;
+        copied += 1;
+    }
+    let mut class_index = BTreeMap::new();
+    for resource in runtime_classes {
+        let mut entry = jar.by_index(resource.index).map_err(|e| e.to_string())?;
+        let mut data = Vec::with_capacity(resource.size as usize);
+        entry
+            .by_ref()
+            .take(resource.size + 1)
+            .read_to_end(&mut data)
+            .map_err(|e| e.to_string())?;
+        if data.len() as u64 != resource.size || data.len() > 256 * 1024 {
             continue;
         }
         expanded = expanded
@@ -451,10 +534,33 @@ fn convert_generic(bytes: &[u8]) -> std::result::Result<(String, Vec<u8>), Strin
         if expanded > MAX_EXPANDED {
             return Err("expanded Fabric resources exceed 192 MiB".into());
         }
-        out.start_file(&resource.name, opts)
-            .map_err(|e| e.to_string())?;
+        let file_name = format!("{:x}.class", Sha256::digest(resource.name.as_bytes()));
+        class_index.insert(
+            resource.name.trim_end_matches(".class").replace('/', "."),
+            file_name.clone(),
+        );
+        out.start_file(
+            format!("assets/{id}/nclr/fabric_runtime/classes/{file_name}"),
+            opts,
+        )
+        .map_err(|e| e.to_string())?;
         out.write_all(&data).map_err(|e| e.to_string())?;
         copied += 1;
+    }
+    if !class_index.is_empty() {
+        let data = serde_json::to_vec(&class_index).map_err(|e| e.to_string())?;
+        expanded = expanded
+            .checked_add(data.len() as u64)
+            .ok_or("JAR resource size overflow")?;
+        if expanded > MAX_EXPANDED {
+            return Err("expanded Fabric resources exceed 192 MiB".into());
+        }
+        out.start_file(
+            format!("assets/{id}/nclr/fabric_runtime/classes.json"),
+            opts,
+        )
+        .map_err(|e| e.to_string())?;
+        out.write_all(&data).map_err(|e| e.to_string())?;
     }
     if meta.is_none() && copied == 0 {
         return Err("JAR contains no usable Fabric resources".into());
@@ -464,7 +570,161 @@ fn convert_generic(bytes: &[u8]) -> std::result::Result<(String, Vec<u8>), Strin
     Ok((id, package))
 }
 
-/// A user-initiated reimport may add codec and static screen metadata.
+/// Preserve the bytes of the entire imported archive. Apply compatible model
+/// substitutions only inside this validated JAR layer, before user packs.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn resolve_models<K>(
+    files: &mut std::collections::BTreeMap<K, horizon_assets::resource_source::Resource>,
+) where
+    K: std::borrow::Borrow<str> + Ord + Clone,
+{
+    use horizon_assets::resource_source::Resource;
+    use serde_json::{Value, json};
+    use std::collections::BTreeMap;
+
+    fn local<'a>(id: &'a str, namespace: &str) -> Option<&'a str> {
+        let (owner, path) = id.split_once(':')?;
+        (owner == namespace && registry::valid_part(path, true)).then_some(path)
+    }
+
+    // Only use native templates with an unambiguous material assignment.
+    // Mixed material or dynamically supplied geometry cannot be inferred.
+    fn material(model: &Value) -> Option<String> {
+        let slots = model.get("textures")?.as_object()?;
+        let mut keys = slots.keys().filter(|k| *k != "particle");
+        let key = keys.next()?;
+        if keys.next().is_some()
+            || !registry::valid_part(key, false)
+            || model.get("parent").is_some()
+        {
+            return None;
+        }
+        let elements = model.get("elements")?.as_array()?;
+        if !(1..=256).contains(&elements.len()) {
+            return None;
+        }
+        let reference = format!("#{key}");
+        for element in elements {
+            for name in ["from", "to"] {
+                let coords = element.get(name)?.as_array()?;
+                if coords.len() != 3
+                    || !coords
+                        .iter()
+                        .all(|n| n.as_f64().is_some_and(|v| (-16.0..=32.0).contains(&v)))
+                {
+                    return None;
+                }
+            }
+            let faces = element.get("faces")?.as_object()?;
+            if faces.is_empty()
+                || !faces
+                    .values()
+                    .all(|face| face.get("texture").and_then(Value::as_str) == Some(&reference))
+            {
+                return None;
+            }
+        }
+        Some(key.clone())
+    }
+
+    fn texture<'a, K: std::borrow::Borrow<str> + Ord>(
+        v: &'a Value,
+        ns: &str,
+        files: &BTreeMap<K, Resource>,
+        in_textures: bool,
+    ) -> Option<&'a str> {
+        match v {
+            Value::Object(o) => o.iter().find_map(|(key, v)| {
+                texture(
+                    v,
+                    ns,
+                    files,
+                    in_textures || key.to_ascii_lowercase().contains("texture"),
+                )
+            }),
+            Value::Array(a) => a.iter().find_map(|v| texture(v, ns, files, in_textures)),
+            Value::String(s) if in_textures => {
+                let path = local(s, ns)?;
+                files
+                    .contains_key(&format!("assets/{ns}/textures/{path}.png"))
+                    .then_some(s.as_str())
+            }
+            _ => None,
+        }
+    }
+
+    let mut budget = 16 * 1024 * 1024u64;
+    let mut read = |name: &str| -> Option<Value> {
+        let data = files.get(name)?.read_limited(budget.min(256 * 1024)).ok()?;
+        budget = budget.checked_sub(data.len() as u64)?;
+        serde_json::from_slice(&data).ok()
+    };
+    let mut templates = BTreeMap::new();
+    let mut replacements = BTreeMap::new();
+    for name_key in files.keys() {
+        let name = name_key.borrow();
+        let Some((ns, path)) = name
+            .strip_prefix("assets/")
+            .and_then(|p| p.strip_suffix(".json"))
+            .and_then(|p| p.split_once('/'))
+        else {
+            continue;
+        };
+        if !valid_generic_namespace(ns) {
+            continue;
+        }
+        let fallback = (|| -> Option<Value> {
+            if path.starts_with("items/") {
+                let mut root = read(name)?;
+                let node = root.get_mut("model")?;
+                local(node.get("type")?.as_str()?, ns)?;
+                let base = node.get("base")?.as_str()?;
+                let path = local(base, ns)?;
+                if !files.contains_key(&format!("assets/{ns}/models/{path}.json")) {
+                    return None;
+                }
+                *node = json!({"type":"minecraft:model","model":base});
+                return Some(root);
+            }
+            if !path.starts_with("models/block/") {
+                return None;
+            }
+            let root = read(name)?;
+            if root.get("parent").is_some() || root.get("elements").is_some() {
+                return None;
+            }
+            let loader = local(
+                root.get("fabric:type")
+                    .or_else(|| root.get("loader"))?
+                    .as_str()?,
+                ns,
+            )?;
+            let texture = texture(&root, ns, files, false)?;
+            for suffix in ["_base", ""] {
+                let parent = format!("block/{loader}{suffix}");
+                let source = format!("assets/{ns}/models/{parent}.json");
+                if source == *name {
+                    continue;
+                }
+                let key = templates
+                    .entry(source.clone())
+                    .or_insert_with(|| material(&read(&source)?));
+                if let Some(key) = key {
+                    return Some(
+                        json!({"parent":format!("{ns}:{parent}"),"textures":{(key.as_str()):texture,"particle":texture}}),
+                    );
+                }
+            }
+            Some(json!({"parent":"block/cube_all","textures":{"all":texture}}))
+        })();
+        if let Some(bytes) = fallback.and_then(|value| serde_json::to_vec(&value).ok()) {
+            replacements.insert(name_key.clone(), Resource::bytes(bytes));
+        }
+    }
+    files.extend(replacements);
+}
+
+/// A reimport may add generated protocol, codec, screen and runtime entries.
 /// All previous members (including the manifest) must be identical. Compare
 /// the compressed streams, so this check never expands an installed archive.
 #[cfg(not(target_arch = "wasm32"))]
@@ -472,8 +732,10 @@ pub fn is_codec_upgrade(old: &std::path::Path, new: &std::path::Path) -> bool {
     use std::{fs::File, io::Read, path::Path};
     fn compare(old: &Path, new: &Path) -> Option<bool> {
         let id = old.file_stem()?.to_str()?;
+        let protocol = mod_protocol::path(id);
         let codec = format!("assets/{id}/nclr/fabric_component_codecs.json");
         let screen = format!("assets/{id}/nclr/fabric_screens.json");
+        let runtime = format!("assets/{id}/nclr/fabric_runtime/");
         for path in [old, new] {
             let m = path.symlink_metadata().ok()?;
             if !m.is_file() || m.len() > 256 * 1024 * 1024 {
@@ -483,45 +745,46 @@ pub fn is_codec_upgrade(old: &std::path::Path, new: &std::path::Path) -> bool {
         let mut before = zip::ZipArchive::new(File::open(old).ok()?).ok()?;
         let mut after = zip::ZipArchive::new(File::open(new).ok()?).ok()?;
         if before.is_empty()
+            || before.has_duplicate_names()
+            || after.has_duplicate_names()
             || before.len() > 131072
-            || !(1..=2).contains(&after.len().checked_sub(before.len())?)
+            || !(1..=4101).contains(&after.len().checked_sub(before.len())?)
             || after.by_index_raw(0).ok()?.name_raw() != b"horizon-mod.toml"
         {
             return None;
         }
-        // Only these generated entries may be inserted, in converter order.
-        // A pre-existing codec map still has to compare byte-for-byte.
-        let mut inserted = Vec::new();
-        let mut j = 1;
-        for metadata in [&codec, &screen] {
-            if j < after.len() && after.by_index_raw(j).ok()?.name_raw() == metadata.as_bytes() {
-                let old_idx = j - inserted.len();
-                if old_idx >= before.len()
-                    || before.by_index_raw(old_idx).ok()?.name_raw() != metadata.as_bytes()
-                {
-                    inserted.push((j, metadata));
-                }
-                j += 1;
-            }
-        }
-        if inserted.len() != after.len() - before.len() {
-            return None;
-        }
+        // Linear merge. Do not expand either archive, nor allow a file to
+        // shadow an existing member or be inserted twice.
+        let mut added = std::collections::BTreeSet::new();
         let mut a = [0; 8192];
         let mut b = [0; 8192];
         let mut budget = 256 * 1024 * 1024u64;
         let mut index = 0;
-        for i in 0..before.len() {
-            let mut left = before.by_index_raw(i).ok()?;
-            while inserted.iter().any(|(j, _)| *j == index) {
-                index += 1;
+        for j in 0..after.len() {
+            let mut right = after.by_index_raw(j).ok()?;
+            if !right.is_file() || right.encrypted() {
+                return None;
             }
-            let mut right = after.by_index_raw(index).ok()?;
-            if left.name_raw() != right.name_raw()
-                || inserted
-                    .iter()
-                    .any(|(_, m)| left.name_raw() == m.as_bytes())
-                || !left.is_file()
+            let name = std::str::from_utf8(right.name_raw()).ok()?;
+            if index == before.len()
+                || before.by_index_raw(index).ok()?.name_raw() != right.name_raw()
+            {
+                if j == 0
+                    || !(name == protocol
+                        || name == codec
+                        || name == screen
+                        || name
+                            .strip_prefix(&runtime)
+                            .is_some_and(runtime::generated_path))
+                    || !added.insert(name.to_owned())
+                    || before.index_for_name(name).is_some()
+                {
+                    return None;
+                }
+                continue;
+            }
+            let mut left = before.by_index_raw(index).ok()?;
+            if !left.is_file()
                 || left.encrypted()
                 || left.compression() != right.compression()
                 || left.size() != right.size()
@@ -543,7 +806,7 @@ pub fn is_codec_upgrade(old: &std::path::Path, new: &std::path::Path) -> bool {
                 remaining -= n as u64;
             }
         }
-        Some(true)
+        Some(index == before.len() && !added.is_empty())
     }
     compare(old, new).unwrap_or(false)
 }
@@ -671,6 +934,7 @@ fn shared_path_allowed(top: &str, namespace: &str, rest: &str) -> bool {
 
 mod assets;
 mod registry;
+pub mod runtime;
 pub mod screens;
 mod states;
 
@@ -686,7 +950,7 @@ mod tests {
     use horizon_protocol::{buf::Writer, registry::Ids};
 
     #[cfg(not(target_arch = "wasm32"))]
-    fn make_jar(entries: &[(&str, &[u8])]) -> Vec<u8> {
+    pub(super) fn make_jar(entries: &[(&str, &[u8])]) -> Vec<u8> {
         use std::io::{Cursor, Write};
         use zip::{ZipWriter, write::SimpleFileOptions};
         let mut out = ZipWriter::new(Cursor::new(Vec::new()));
@@ -727,6 +991,19 @@ mod tests {
         assert!(is_codec_upgrade(&old, &new));
         assert!(!is_codec_upgrade(&old, &old));
         let screen = ("assets/demo/nclr/fabric_screens.json", b"{}".as_slice());
+        let protocol = (
+            "assets/demo/nclr/fabric_mod_protocol.json",
+            b"[]".as_slice(),
+        );
+        for prior in [
+            vec![manifest, asset],
+            vec![manifest, map, asset],
+            vec![manifest, map, screen, asset],
+        ] {
+            std::fs::write(&old, make_jar(&prior)).unwrap();
+            std::fs::write(&new, make_jar(&[manifest, protocol, map, screen, asset])).unwrap();
+            assert!(is_codec_upgrade(&old, &new));
+        }
         for prior in [vec![manifest, asset], vec![manifest, map, asset]] {
             std::fs::write(&old, make_jar(&prior)).unwrap();
             std::fs::write(&new, make_jar(&[manifest, map, screen, asset])).unwrap();
@@ -737,7 +1014,47 @@ mod tests {
         std::fs::write(&old, make_jar(&[manifest, asset])).unwrap();
         std::fs::write(&new, make_jar(&[manifest, screen, asset])).unwrap();
         assert!(is_codec_upgrade(&old, &new));
+        let entry = (
+            "assets/demo/nclr/fabric_runtime/entrypoints.json",
+            b"{}".as_slice(),
+        );
+        let index = (
+            "assets/demo/nclr/fabric_runtime/classes.json",
+            b"{}".as_slice(),
+        );
+        let class_name = format!(
+            "assets/demo/nclr/fabric_runtime/classes/{}.class",
+            "f".repeat(64)
+        );
+        let class = (class_name.as_str(), b"test".as_slice());
+        std::fs::write(&new, make_jar(&[manifest, entry, index, class, asset])).unwrap();
+        assert!(is_codec_upgrade(&old, &new));
+        // A normal ZipWriter rejects duplicates. Rename a second same-length
+        // member in both headers to exercise an archive supplied by a user.
+        let shadow = entry.0.replace("entrypoints", "EntryPoints");
+        let mut duplicate = make_jar(&[manifest, entry, (&shadow, b"x"), asset]);
+        let mut headers = 0;
+        for i in 0..=duplicate.len() - shadow.len() {
+            let part = &mut duplicate[i..i + shadow.len()];
+            if part == shadow.as_bytes() {
+                part.copy_from_slice(entry.0.as_bytes());
+                headers += 1;
+            }
+        }
+        assert_eq!(headers, 2);
         for different in [
+            duplicate,
+            make_jar(&[
+                manifest,
+                ("assets/other/nclr/fabric_runtime/classes.json", b"{}"),
+                asset,
+            ]),
+            make_jar(&[
+                manifest,
+                ("assets/demo/nclr/fabric_runtime/extra.json", b"{}"),
+                asset,
+            ]),
+            make_jar(&[manifest, entry, index, class, (asset.0, b"xyz")]),
             make_jar(&[manifest, map, (asset.0, b"xyz")]),
             make_jar(&[
                 manifest,
@@ -759,6 +1076,14 @@ mod tests {
         let jar = make_jar(&[
             ("fabric.mod.json", br#"{"id":"demo"}"#),
             ("assets/demo/nclr/fabric_screens.json", b"{}"),
+            ("assets/demo/nclr/fabric_runtime/classes.json", b"{}"),
+            ("assets/demo/nclr/fabric_runtime/entrypoints.json", b"{}"),
+            (
+                "assets/foreign/nclr/fabric_runtime/classes/fake.class",
+                b"bad",
+            ),
+            ("assets/demo/nclr/fabric_mod_protocol.json", b"{}"),
+            ("assets/foreign/nclr/fabric_mod_protocol.json", b"{}"),
             ("assets/foreign/nclr/fabric_screens.json", b"{}"),
             (
                 "Bad.class",
@@ -947,6 +1272,7 @@ mod tests {
             [
                 "assets/demo-mod/lang/en_us.json",
                 "assets/demo-mod/textures/item/widget.png",
+                "assets/demo_mod/nclr/fabric_mod_protocol.json",
                 "assets/minecraft/atlases/blocks.json",
                 "assets/shared-lib/models/item/x.json",
                 "data/c/tags/item/demo.json",
@@ -971,7 +1297,32 @@ mod tests {
         assert_eq!(parsed.name, "Reserved (Fabric JAR)");
         assert_eq!(parsed.version, "0.0.0+26w45a");
         assert!(parsed.namespaces.is_empty());
-        assert_eq!(package_names(&package), ["horizon-mod.toml"]);
+        assert_eq!(
+            package_names(&package),
+            [
+                "assets/jar_con/nclr/fabric_mod_protocol.json",
+                "horizon-mod.toml"
+            ]
+        );
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    #[ignore = "set NCLR_TEST_RUNTIME_JAR to inspect a real Fabric JAR"]
+    fn generic_fabric_export_persists_runtime_classes() {
+        let path = std::env::var_os("NCLR_TEST_RUNTIME_JAR").unwrap();
+        let jar = std::fs::read(path).unwrap();
+        let (id, package) = convert(&jar).unwrap();
+        let names = package_names(&package);
+        assert!(
+            names.iter().any(|name| {
+                name == &format!("assets/{id}/nclr/fabric_runtime/entrypoints.json")
+            })
+        );
+        assert!(names.iter().any(|name| {
+            name.starts_with(&format!("assets/{id}/nclr/fabric_runtime/classes/"))
+                && name.ends_with(".class")
+        }));
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -993,6 +1344,86 @@ mod tests {
         assert!(
             package_names(&package).contains(&"assets/fallback-mod/textures/item/a.png".into())
         );
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn custom_model_overlays_leave_the_archive_intact() {
+        use horizon_assets::resource_source::Resource;
+        use std::io::Read;
+        let definition = br#"{"model":{"type":"example:carrier","base":"example:block/blue","tintSources":[]},"hand_animation_on_swap":false}"#;
+        let block = br#"{"fabric:type":"example:carrier","outerTexture":"example:block/cloth"}"#;
+        let jar = make_jar(&[
+            ("fabric.mod.json", br#"{"id":"example"}"#),
+            ("assets/example/items/blue.json", definition),
+            ("assets/example/models/block/blue.json", block),
+            (
+                "assets/example/textures/block/cloth.png",
+                b"\x89PNG\r\n\x1a\n",
+            ),
+        ]);
+        let (_, package) = convert(&jar).unwrap();
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(package)).unwrap();
+        let mut files = std::collections::BTreeMap::new();
+        for i in 0..archive.len() {
+            let mut f = archive.by_index(i).unwrap();
+            let mut data = Vec::new();
+            f.read_to_end(&mut data).unwrap();
+            files.insert(f.name().unwrap().into_owned(), Resource::bytes(data));
+        }
+        let item = "assets/example/items/blue.json";
+        let model = "assets/example/models/block/blue.json";
+        assert_eq!(files[item].read().unwrap(), definition);
+        assert_eq!(files[model].read().unwrap(), block);
+        let mut plain = files.clone();
+        resolve_models(&mut plain);
+        let json = |file: &Resource| {
+            serde_json::from_slice::<serde_json::Value>(&file.read().unwrap()).unwrap()
+        };
+        assert_eq!(json(&plain[item])["model"]["type"], "minecraft:model");
+        assert_eq!(json(&plain[item])["model"]["model"], "example:block/blue");
+        assert_eq!(json(&plain[item])["hand_animation_on_swap"], false);
+        assert_eq!(json(&plain[model])["parent"], "block/cube_all");
+        assert_eq!(
+            json(&plain[model])["textures"]["all"],
+            "example:block/cloth"
+        );
+        let mut missing = files.clone();
+        missing.remove("assets/example/textures/block/cloth.png");
+        resolve_models(&mut missing);
+        assert_eq!(missing[model].read().unwrap(), block);
+        let template = "assets/example/models/block/carrier_base.json";
+        files.insert(template.into(),Resource::bytes(br##"{"textures":{"skin":"minecraft:block/dirt","particle":"minecraft:block/dirt"},"elements":[{"from":[0,1,2],"to":[11,12,13],"faces":{"north":{"texture":"#skin"}}}]}"##.to_vec()));
+        let mut derived = files.clone();
+        resolve_models(&mut derived);
+        assert_eq!(
+            json(&derived[model])["parent"],
+            "example:block/carrier_base"
+        );
+        for key in ["skin", "particle"] {
+            assert_eq!(
+                json(&derived[model])["textures"][key],
+                "example:block/cloth"
+            );
+        }
+        assert_eq!(files[template], derived[template]);
+        for loader in [
+            "minecraft:carrier",
+            "foreign:carrier",
+            "example:../escape",
+            "broken",
+        ] {
+            let mut bad = files.clone();
+            for file in [item, model] {
+                let data = String::from_utf8(bad[file].read().unwrap())
+                    .unwrap()
+                    .replace("example:carrier", loader);
+                bad.insert(file.into(), Resource::bytes(data.into_bytes()));
+            }
+            let original = bad.clone();
+            resolve_models(&mut bad);
+            assert_eq!(bad, original);
+        }
     }
 
     #[cfg(not(target_arch = "wasm32"))]

@@ -3,7 +3,7 @@
 //! shared registry, even when several clients are connected in one process.
 use super::{
     Builtin, COMPLETE, Catalog, DUCK_ITEMS, Error, Reader, Result, SOUNDS, SYNC, TRACKED,
-    duck_names,
+    duck_names, mod_protocol,
 };
 use horizon_protocol::{
     item::{FabricCodec, component, custom},
@@ -260,50 +260,144 @@ fn resolve(data: &[u8], local: &Builtin, catalog: &Catalog) -> Result<Mapping> {
 }
 
 #[derive(Default)]
-pub(crate) enum Handshake {
+enum RegistrySync {
     #[default]
     Idle,
     Offered,
     Verified(Mapping),
 }
 
+#[derive(Default)]
+enum ProtocolSync {
+    #[default]
+    Idle,
+    Offered,
+    Responded,
+}
+
+#[derive(Default)]
+pub(crate) struct Handshake {
+    programs: Option<std::sync::Arc<super::runtime::Programs>>,
+    configs: Vec<(String, Vec<u8>)>,
+    config_receiver: bool,
+    registry: RegistrySync,
+    protocol: ProtocolSync,
+    catalog: Option<Catalog>,
+}
+
+pub(super) const CONFIG_FILE: &str = "forgeconfigapiport:config_file";
 impl Handshake {
+    pub(crate) fn bind(&mut self, programs: Option<std::sync::Arc<super::runtime::Programs>>) {
+        self.programs = programs;
+    }
+    pub(super) fn config(data: &[u8]) -> Result<(String, Vec<u8>)> {
+        let mut r = Reader::new(data);
+        let name = r.string(255)?;
+        let bytes = r.byte_array(256 * 1024)?;
+        if r.remaining() != 0 || name.contains(['/', '\\', '\0']) || !name.ends_with(".toml") {
+            return Err(invalid("无效的配置数据"));
+        }
+        Ok((name, bytes))
+    }
+    // Fabric resumes configuration on the FIRST registration response.
+    // Advertise both receivers in the same packet, before the pending Pong.
+    fn register(&mut self, data: &[u8]) -> Option<CustomPayload> {
+        let offered = |channel: &str| data.split(|b| *b == 0).any(|id| id == channel.as_bytes());
+        let mut receivers = Vec::new();
+        if matches!(self.registry, RegistrySync::Idle) && offered(COMPLETE) {
+            self.registry = RegistrySync::Offered;
+            receivers.push(SYNC);
+        }
+        if matches!(self.protocol, ProtocolSync::Idle) && offered(mod_protocol::RESPONSE) {
+            self.protocol = ProtocolSync::Offered;
+            receivers.push(mod_protocol::REQUEST);
+        }
+        if !self.config_receiver && self.programs.as_ref().is_some_and(|p| p.has_server_specs()) {
+            self.config_receiver = true;
+            receivers.push(CONFIG_FILE);
+        }
+        (!receivers.is_empty()).then(|| CustomPayload {
+            channel: "minecraft:register".into(),
+            data: receivers.join("\0").into_bytes(),
+        })
+    }
+
+    fn catalog(&mut self, root: &std::path::Path) -> Result<&mut Catalog> {
+        if self.catalog.is_none() {
+            self.catalog = Some(match std::fs::read(root.join(Catalog::FILE)) {
+                Ok(bytes) => {
+                    serde_json::from_slice(&bytes).map_err(|_| invalid("本地 JAR 清单损坏"))?
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Catalog::default(),
+                Err(e) => return Err(invalid(e)),
+            });
+        }
+        Ok(self.catalog.as_mut().unwrap())
+    }
+
+    // Fabric checks REQUIRED_ON_SERVER before answering SelectKnownPacks.
+    // FinishConfiguration also covers peers that omit known packs entirely.
+    pub(crate) fn check_server(&mut self, root: &std::path::Path) -> Result<()> {
+        if !matches!(self.protocol, ProtocolSync::Responded) {
+            let catalog = self.catalog(root)?;
+            if catalog.has_mods() {
+                mod_protocol::check_absent_server(std::mem::take(&mut catalog.mods))?;
+            }
+        }
+        Ok(())
+    }
+
     pub(crate) fn receive(
         &mut self,
         channel: &str,
         data: &[u8],
         resources: &horizon_world::item_defaults::ItemData,
     ) -> Result<Option<CustomPayload>> {
-        let catalog = resources.root().join(Catalog::FILE);
-        if channel == "minecraft:register"
-            && matches!(self, Self::Idle)
-            && data.split(|b| *b == 0).any(|id| id == COMPLETE.as_bytes())
-        {
-            *self = Self::Offered;
+        if channel == "minecraft:register" {
+            return Ok(self.register(data));
+        }
+        if channel == CONFIG_FILE && self.config_receiver {
+            let (name, contents) = Self::config(data)?;
+            if self
+                .programs
+                .as_ref()
+                .is_some_and(|p| p.accepts_config(&name))
+            {
+                if self.configs.len() >= 64
+                    || self.configs.iter().map(|(_, b)| b.len()).sum::<usize>() + contents.len()
+                        > 1024 * 1024
+                    || self.configs.iter().any(|(k, _)| *k == name)
+                {
+                    return Err(invalid("重复或过大的配置数据"));
+                }
+                self.configs.push((name, contents));
+            }
+            return Ok(None);
+        }
+        if channel == mod_protocol::REQUEST {
+            if !matches!(self.protocol, ProtocolSync::Offered) {
+                return Err(Error::new("未协商或重复的 Fabric 模组协议请求"));
+            }
+            let mods = std::mem::take(&mut self.catalog(resources.root())?.mods);
+            let response = mod_protocol::respond(data, mods)?;
+            self.protocol = ProtocolSync::Responded;
             return Ok(Some(CustomPayload {
-                channel: channel.into(),
-                data: SYNC.as_bytes().to_vec(),
+                channel: mod_protocol::RESPONSE.into(),
+                data: response,
             }));
         }
         if channel != SYNC {
             return Ok(None);
         }
-        if !matches!(self, Self::Offered) {
+        if !matches!(self.registry, RegistrySync::Offered) {
             return Err(invalid("未协商或重复的同步包"));
         }
         let local = Builtin::load(&resources.root().join("registries.json"))?;
-        let catalog = match std::fs::read(catalog) {
-            Ok(bytes) => {
-                serde_json::from_slice(&bytes).map_err(|_| invalid("本地 JAR 清单损坏"))?
-            }
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Catalog::default(),
-            Err(e) => return Err(invalid(e)),
-        };
-        let map = resolve(data, &local, &catalog)?;
+        let map = resolve(data, &local, self.catalog(resources.root())?)?;
         for (key, names) in &map.tables {
             log::info!("Fabric 26.3: mapped {} entries in {key}", names.len());
         }
-        *self = Self::Verified(map);
+        self.registry = RegistrySync::Verified(map);
         Ok(Some(CustomPayload {
             channel: COMPLETE.into(),
             data: Vec::new(),
@@ -311,10 +405,14 @@ impl Handshake {
     }
 
     pub(crate) fn finish(self, dynamic: &mut Dynamic) -> (bool, Vec<Option<FabricCodec>>) {
-        let mapping = match self {
-            Self::Verified(mapping) => mapping,
-            Self::Idle | Self::Offered => Mapping::default(),
+        let mut mapping = match self.registry {
+            RegistrySync::Verified(mapping) => mapping,
+            RegistrySync::Idle | RegistrySync::Offered => Mapping::default(),
         };
+        if let Some(programs) = self.programs {
+            programs.install_codecs(&mapping.tables, &mut mapping.codecs);
+        }
+        dynamic.fabric_configs = self.configs;
         dynamic.fabric_registries = mapping.tables;
         dynamic.fabric_states = mapping.states;
         (mapping.duck, mapping.codecs)
@@ -412,7 +510,14 @@ mod tests {
             let (wire, local, catalog) = fixture(reversed);
             let mapping = resolve(&wire, &local, &catalog).unwrap();
             let mut remote = Dynamic::default();
-            assert!(!Handshake::Verified(mapping).finish(&mut remote).0);
+            assert!(
+                !Handshake {
+                    registry: RegistrySync::Verified(mapping),
+                    ..Default::default()
+                }
+                .finish(&mut remote)
+                .0
+            );
             let names = &remote
                 .fabric_registries
                 .iter()
@@ -456,11 +561,15 @@ mod tests {
         let mut dynamic = Dynamic::default();
         let mut mapping = resolve(&wire, &local, &catalog).unwrap();
         mapping.codecs.push(Some(FabricCodec::Bool));
-        let (_, codecs) = Handshake::Verified(mapping).finish(&mut dynamic);
+        let (_, codecs) = Handshake {
+            registry: RegistrySync::Verified(mapping),
+            ..Default::default()
+        }
+        .finish(&mut dynamic);
         assert_eq!(codecs, [Some(FabricCodec::Bool)]);
         assert!(dynamic.fabric_states.is_some());
         assert!(!dynamic.fabric_registries.is_empty());
-        assert_eq!(Handshake::Idle.finish(&mut dynamic), (false, vec![]));
+        assert_eq!(Handshake::default().finish(&mut dynamic), (false, vec![]));
         assert!(dynamic.fabric_states.is_none());
         assert!(dynamic.fabric_registries.is_empty());
     }

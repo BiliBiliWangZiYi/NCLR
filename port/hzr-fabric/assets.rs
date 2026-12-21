@@ -17,10 +17,16 @@ pub(crate) struct Catalog {
     pub codecs: BTreeMap<String, String>,
     #[serde(default)]
     pub screens: super::screens::Screens,
+    #[serde(default)]
+    pub(super) mods: Vec<super::mod_protocol::Metadata>,
 }
 
 impl Catalog {
     pub const FILE: &'static str = "nclr-fabric-catalog.json";
+
+    pub(crate) fn has_mods(&self) -> bool {
+        !self.mods.is_empty()
+    }
 
     pub fn new(mods: &[ContentMod], vanilla_states: u32) -> Self {
         let mut c = Self {
@@ -28,7 +34,11 @@ impl Catalog {
             ..Self::default()
         };
         let mut seen_screens = BTreeSet::new();
-        for m in mods.iter().filter(|m| m.content.jar_assets_only) {
+        for m in mods.iter().filter(|m| m.content.jar_profile) {
+            c.mods.extend(super::mod_protocol::read_import(m));
+            if !m.content.jar_assets_only {
+                continue;
+            }
             if let Some(screens) = super::screens::read(&m.content, &m.id) {
                 for (key, screen) in screens {
                     if seen_screens.insert(key.clone()) {

@@ -67,6 +67,7 @@ nclr_compile_ios_sources() {
             swift_sources+=("$ROOT/ios/NCLRDownloadCenter.swift")
         fi
         xcrun --sdk "$SDK_NAME" swiftc \
+            -disable-sandbox \
             -sdk "$SDK" -target "$IOS_TARGET" \
             -swift-version 5 -parse-as-library -module-name NCLRSidebar \
             -module-cache-path "${NCLR_MODULE_CACHE:-$objects/ModuleCache}" \
@@ -162,6 +163,13 @@ import sys
 expected = {
     b"nclr.java-native-server", b"mods-java", b"fabric:registry/sync/complete",
     b"nclr-fabric-catalog.json", b"fabric_component_codecs.json", b"nclr:fabric/",
+    b"fabric:mod_protocol/request/v1", b"fabric:mod_protocol/response/v1",
+    b"nclr/fabric_runtime/", b"fabric-menu-api-v1:open_screen", b"forgeconfigapiport:config_file",
+    # Rust compiles the owner match into a compact string/hash dispatch and may
+    # remove the fully qualified owner literal from the final executable. The
+    # runtime lambda path still retains this diagnostic marker, so use it for
+    # the artifact check instead of depending on an optimizer-sensitive string.
+    b"lambda target", b"invalid player inventory",
     b"jar client assets with block state mappings v3", b"fabric_screens.json", b"static container screens",
     b"polymer:sync/creative_tab/contents/add", b"duckmod:duck_variant", b"duck_spawn_egg",
     b"data/duckmod/horizon_entity_model/duck.json", b"duckmod:entity/duck/duck_cold_baby",

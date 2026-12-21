@@ -1,0 +1,11 @@
+[package]
+name = "hzr-java-runtime"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Bounded, portable interpreter for client mod callbacks"
+
+[dependencies]
+hzr-bytecode = { path = "../hzr-bytecode" }
+
+[workspace]

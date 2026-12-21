@@ -135,16 +135,76 @@ impl<'a> Reader<'a> {
 
 /// Parse a class file.
 pub fn parse(bytes: &[u8]) -> Result<ClassFile, Error> {
-    parse_inner(bytes, false)
+    parse_inner(bytes, false, None)
 }
 
 /// For bounded metadata scans of arbitrary imported JARs. Limit repeated
 /// name/descriptor expansion as well as the caller's cap on class bytes.
 pub fn parse_limited(bytes: &[u8]) -> Result<ClassFile, Error> {
-    parse_inner(bytes, true)
+    parse_inner(bytes, true, None)
 }
 
-fn parse_inner(bytes: &[u8], limited: bool) -> Result<ClassFile, Error> {
+/// Information only needed by the callback interpreter. Ordinary resource
+/// scans don't allocate these tables or change their permissive decoding.
+#[derive(Debug, Default)]
+pub struct Execution {
+    pub handles: HashMap<usize, u8>,
+    pub interfaces: Vec<usize>,
+    pub initializers: HashMap<usize, usize>,
+    pub handlers: HashMap<usize, Vec<Handler>>,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Handler {
+    pub start: u16,
+    pub end: u16,
+    pub target: u16,
+    pub catch: u16,
+}
+
+pub fn parse_executable(bytes: &[u8]) -> Result<(ClassFile, Execution), Error> {
+    if bytes.len() > 256 * 1024 {
+        return Err(Error("class size limit".into()));
+    }
+    let mut info = Execution::default();
+    let class = parse_inner(bytes, true, Some(&mut info))?;
+    Ok((class, info))
+}
+
+// JVM constants use modified UTF-8 (including UTF-16 surrogate pairs).
+fn modified_utf8(bytes: &[u8]) -> Result<String, Error> {
+    if let Ok(s) = std::str::from_utf8(bytes) {
+        return Ok(s.to_owned());
+    }
+    let mut units = Vec::with_capacity(bytes.len());
+    let mut b = bytes.iter().copied();
+    while let Some(lead) = b.next() {
+        let (mut unit, n) = match lead {
+            1..=127 => (lead as u16, 0),
+            0xc0..=0xdf => ((lead & 31) as u16, 1),
+            0xe0..=0xef => ((lead & 15) as u16, 2),
+            _ => return Err(Error("invalid modified UTF-8".into())),
+        };
+        for _ in 0..n {
+            let c = b
+                .next()
+                .filter(|c| c & 0xc0 == 0x80)
+                .ok_or_else(|| Error("invalid modified UTF-8".into()))?;
+            unit = (unit << 6) | (c & 63) as u16;
+        }
+        if (n == 1 && (1..128).contains(&unit)) || (n == 2 && unit < 2048) {
+            return Err(Error("overlong modified UTF-8".into()));
+        }
+        units.push(unit);
+    }
+    String::from_utf16(&units).map_err(|_| Error("unpaired UTF-16 surrogate".into()))
+}
+
+fn parse_inner(
+    bytes: &[u8],
+    limited: bool,
+    mut exec: Option<&mut Execution>,
+) -> Result<ClassFile, Error> {
     let mut reader = Reader { bytes, at: 0 };
     if reader.u4()? != 0xCAFE_BABE {
         return Err(Error("not a class file".into()));
@@ -153,6 +213,9 @@ fn parse_inner(bytes: &[u8], limited: bool) -> Result<ClassFile, Error> {
     let _major = reader.u2()?;
 
     let count = reader.u2()? as usize;
+    if limited && count > bytes.len() / 3 + 1 {
+        return Err(Error("invalid constant count".into()));
+    }
     let mut constants = vec![Constant::Unused; count];
     let mut index = 1;
     while index < count {
@@ -168,7 +231,11 @@ fn parse_inner(bytes: &[u8], limited: bool) -> Result<ClassFile, Error> {
                     return Err(Error("class string limit".into()));
                 }
                 let text = reader.take(length)?;
-                Constant::Utf8(String::from_utf8_lossy(text).into_owned())
+                Constant::Utf8(if exec.is_some() {
+                    modified_utf8(text)?
+                } else {
+                    String::from_utf8_lossy(text).into_owned()
+                })
             }
             3 => Constant::Integer(reader.u4()? as i32),
             4 => Constant::Float(f32::from_bits(reader.u4()?)),
@@ -224,7 +291,10 @@ fn parse_inner(bytes: &[u8], limited: bool) -> Result<ClassFile, Error> {
                 kind: format!("#{}", reader.u2()?),
             },
             15 => {
-                let _kind = reader.u1()?;
+                let kind = reader.u1()?;
+                if let Some(info) = &mut exec {
+                    info.handles.insert(slot, kind);
+                }
                 Constant::MethodHandle {
                     reference: reader.u2()? as usize,
                 }
@@ -252,7 +322,16 @@ fn parse_inner(bytes: &[u8], limited: bool) -> Result<ClassFile, Error> {
     let super_name = class_name(&constants, super_class);
 
     let interfaces = reader.u2()? as usize;
-    reader.skip(interfaces * 2)?;
+    if let Some(info) = &mut exec {
+        if interfaces > 256 {
+            return Err(Error("interface limit".into()));
+        }
+        for _ in 0..interfaces {
+            info.interfaces.push(reader.u2()? as usize);
+        }
+    } else {
+        reader.skip(interfaces * 2)?;
+    }
 
     let mut fields = Vec::new();
     let field_count = reader.u2()? as usize;
@@ -260,7 +339,13 @@ fn parse_inner(bytes: &[u8], limited: bool) -> Result<ClassFile, Error> {
         return Err(Error("class member limit".into()));
     }
     for _ in 0..field_count {
-        fields.push(read_member(&mut reader, &constants)?);
+        fields.push(read_member(
+            &mut reader,
+            &constants,
+            exec.as_deref_mut(),
+            false,
+            fields.len(),
+        )?);
     }
 
     let mut methods = Vec::new();
@@ -269,7 +354,13 @@ fn parse_inner(bytes: &[u8], limited: bool) -> Result<ClassFile, Error> {
         return Err(Error("class member limit".into()));
     }
     for _ in 0..method_count {
-        methods.push(read_member(&mut reader, &constants)?);
+        methods.push(read_member(
+            &mut reader,
+            &constants,
+            exec.as_deref_mut(),
+            true,
+            methods.len(),
+        )?);
     }
 
     // Class-level attributes: only BootstrapMethods matters here.
@@ -299,6 +390,9 @@ fn parse_inner(bytes: &[u8], limited: bool) -> Result<ClassFile, Error> {
         }
     }
 
+    if exec.is_some() && (reader.at != bytes.len() || name.is_empty()) {
+        return Err(Error("invalid executable class".into()));
+    }
     Ok(ClassFile {
         name,
         super_name,
@@ -309,7 +403,7 @@ fn parse_inner(bytes: &[u8], limited: bool) -> Result<ClassFile, Error> {
     })
 }
 
-fn class_name(constants: &[Constant], index: usize) -> String {
+pub fn class_name(constants: &[Constant], index: usize) -> String {
     match constants.get(index) {
         Some(Constant::Class(reference)) => {
             let inner: usize = reference.trim_start_matches('#').parse().unwrap_or(0);
@@ -322,7 +416,13 @@ fn class_name(constants: &[Constant], index: usize) -> String {
     }
 }
 
-fn read_member(reader: &mut Reader<'_>, constants: &[Constant]) -> Result<Member, Error> {
+fn read_member(
+    reader: &mut Reader<'_>,
+    constants: &[Constant],
+    mut exec: Option<&mut Execution>,
+    method: bool,
+    index: usize,
+) -> Result<Member, Error> {
     let access = reader.u2()?;
     let name_index = reader.u2()? as usize;
     let descriptor_index = reader.u2()? as usize;
@@ -334,12 +434,48 @@ fn read_member(reader: &mut Reader<'_>, constants: &[Constant]) -> Result<Member
         let body = reader.take(length)?;
         let is_code =
             matches!(constants.get(name_index), Some(Constant::Utf8(text)) if text == "Code");
+        if let Some(info) = &mut exec {
+            if !method
+                && matches!(constants.get(name_index), Some(Constant::Utf8(s)) if s == "ConstantValue")
+            {
+                let value = u16::from_be_bytes(
+                    body.try_into()
+                        .map_err(|_| Error("invalid ConstantValue".into()))?,
+                );
+                info.initializers.insert(index, usize::from(value));
+            }
+            if is_code && (!method || code.is_some()) {
+                return Err(Error("invalid Code attribute".into()));
+            }
+        }
         if is_code {
             let mut inner = Reader { bytes: body, at: 0 };
             let max_stack = inner.u2()?;
             let max_locals = inner.u2()?;
             let code_length = inner.u4()? as usize;
             let bytes = inner.take(code_length)?.to_vec();
+            if let Some(info) = &mut exec {
+                let count = inner.u2()?;
+                if count > 1024 || code_length == 0 || code_length > 65535 {
+                    return Err(Error("method size limit".into()));
+                }
+                for _ in 0..count {
+                    info.handlers.entry(index).or_default().push(Handler {
+                        start: inner.u2()?,
+                        end: inner.u2()?,
+                        target: inner.u2()?,
+                        catch: inner.u2()?,
+                    });
+                }
+                for _ in 0..inner.u2()? {
+                    inner.u2()?;
+                    let n = inner.u4()? as usize;
+                    inner.skip(n)?;
+                }
+                if inner.at != body.len() {
+                    return Err(Error("invalid Code length".into()));
+                }
+            }
             code = Some(Code {
                 max_stack,
                 max_locals,
@@ -360,6 +496,16 @@ pub fn utf8(constants: &[Constant], index: usize) -> String {
         Some(Constant::Utf8(text)) => text.clone(),
         _ => String::new(),
     }
+}
+
+/// Resolve a `CONSTANT_MethodType` entry to its method descriptor.
+pub fn method_type(constants: &[Constant], index: usize) -> Option<String> {
+    let reference = match constants.get(index)? {
+        Constant::MethodType(reference) => reference,
+        _ => return None,
+    };
+    let inner: usize = reference.trim_start_matches('#').parse().ok()?;
+    Some(utf8(constants, inner)).filter(|descriptor| !descriptor.is_empty())
 }
 
 impl ClassFile {

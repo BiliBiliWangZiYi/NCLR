@@ -272,6 +272,23 @@ for patch in "$BLOCK_STATES_PATCH" "$SCREENS_PATCH"; do
     fi
 done
 
+MOD_PROTOCOL_PATCH="$ROOT/patches/fabric-mod-protocol.patch"
+FABRIC_RUNTIME_CONTENT_PATCH="$ROOT/patches/fabric-runtime-content.patch"
+for patch in "$MOD_PROTOCOL_PATCH" "$FABRIC_RUNTIME_CONTENT_PATCH"; do
+    if [ "$fresh" = true ]; then
+        apply_horizon_patch "$patch"
+    elif python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$FABRIC_PATCH" "$POLYMER_PATCH" "$REGISTRY_PATCH" "$JAVA_STORAGE_PATCH" "$BLOCK_STATES_PATCH" "$SCREENS_PATCH" "$patch"; then
+        echo "$(basename "$patch") already applied"
+    elif [ "$patch" = "$MOD_PROTOCOL_PATCH" ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$FABRIC_PATCH" "$POLYMER_PATCH" "$REGISTRY_PATCH" "$JAVA_STORAGE_PATCH" "$BLOCK_STATES_PATCH" "$SCREENS_PATCH"; then
+        apply_horizon_patch "$patch"
+    elif [ "$patch" = "$FABRIC_RUNTIME_CONTENT_PATCH" ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$FABRIC_PATCH" "$POLYMER_PATCH" "$REGISTRY_PATCH" "$JAVA_STORAGE_PATCH" "$BLOCK_STATES_PATCH" "$SCREENS_PATCH" "$MOD_PROTOCOL_PATCH"; then
+        apply_horizon_patch "$patch"
+    else
+        echo "Fabric runtime patch set differs from $PIN. Prepare in a new HORIZON_DIR." >&2
+        exit 1
+    fi
+done
+
 if [ "$terrain_applied" = false ]; then
     apply_horizon_patch "$TERRAIN_PATCH"
 fi
@@ -327,7 +344,16 @@ mkdir -p "$HORIZON_DIR/crates/horizon-client/src/fabric_items"
 cp "$ROOT/port/hzr-fabric/registry.rs" "$ROOT/port/hzr-fabric/assets.rs" \
     "$ROOT/port/hzr-fabric/states.rs" "$ROOT/port/hzr-fabric/screens.rs" \
     "$HORIZON_DIR/crates/horizon-client/src/fabric_items/"
+cp "$ROOT/port/hzr-fabric/mod_protocol.rs" "$ROOT/port/hzr-fabric/mod_protocol_tests.rs" \
+    "$HORIZON_DIR/crates/horizon-client/src/fabric_items/"
+cp "$ROOT/port/hzr-fabric/runtime.rs" "$HORIZON_DIR/crates/horizon-client/src/fabric_items/"
+rm -rf "$HORIZON_DIR/crates/horizon-client/src/fabric_items/runtime"
+cp -R "$ROOT/port/hzr-fabric/runtime" "$HORIZON_DIR/crates/horizon-client/src/fabric_items/runtime"
 cp "$ROOT/port/hzr-fabric/polymer.rs" "$HORIZON_DIR/crates/horizon-client/src/polymer.rs"
+cp "$ROOT/port/hzr-fabric/game_runtime.rs" \
+    "$HORIZON_DIR/crates/horizon-client/src/game/network/remote/fabric_runtime.rs"
+cp "$ROOT/tools/fabric/game.rs" \
+    "$HORIZON_DIR/crates/horizon-client/src/game/network/remote/fabric_item_tests.rs"
 # The engine patch carries the frozen NclRf ABI 1 contract and the media/food/
 # nearby host calls appended after it. Reject a stale or mismatched contract
 # before cargo gets a chance to build it.
