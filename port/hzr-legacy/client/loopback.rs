@@ -16,6 +16,10 @@ use std::{
 
 #[test]
 fn transfer_handshake_uses_the_choice_even_when_target_reports_another_version() {
+    verify_transfer_handshake(None);
+}
+
+pub(super) fn verify_transfer_handshake(profile_wire: Option<i32>) {
     use horizon_protocol::{PROTOCOL_VERSION, connection::Connection, packets::handshake};
     let root = tempfile::tempdir().unwrap();
     std::fs::write(root.path().join("items.json"), "{}").unwrap();
@@ -66,7 +70,9 @@ fn transfer_handshake_uses_the_choice_even_when_target_reports_another_version()
             panic!("missing transfer handshake")
         };
         assert_eq!(packet.intent, handshake::TRANSFER);
-        let wire = if crate::net::older_servers_enabled() {
+        let wire = if let Some(fixed) = profile_wire {
+            fixed
+        } else if crate::net::older_servers_enabled() {
             expected
         } else {
             PROTOCOL_VERSION

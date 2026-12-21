@@ -796,41 +796,50 @@ fn verified_update_replaces_the_existing_file_and_preserves_enablement() {
 
 #[test]
 fn java_mod_directory_matches_engine_discovery() {
+    use mod_list::JavaProfile::{V1_21_1, V26_3};
     let home = tempfile::tempdir().unwrap();
-    let normal = home.path().join(mod_list::DIR);
-    let java = home.path().join(mod_list::JAVA_DIR);
-    fs::create_dir(&java).unwrap();
-    let converted = package::test_archive(&format!(
-        "{}description='Imported from a Fabric JAR for Java Native Server'\n",
-        CONTENT.replace("touch_controller", "fabric_test")
-    ));
-    let plain = package::test_archive(CONTENT);
-    let jar = java.join("renamed.hmod");
-    fs::write(&jar, &converted).unwrap();
-    fs::write(java.join("unrelated.hmod"), &plain).unwrap();
-    fs::write(java.join("old.hmod.bak"), &converted).unwrap();
-    let check = |enabled, mut expected: Vec<std::path::PathBuf>| {
-        mod_list::set_java_native_server(enabled);
+    let home = home.path();
+    let normal = home.join(mod_list::DIR);
+    let previous = home.join(mod_list::JAVA_DIR);
+    let mut packages = Vec::new();
+    for profile in [V26_3, V1_21_1] {
+        let dir = profile.directory(home);
+        fs::create_dir_all(&dir).unwrap();
+        let suffix = if profile == V26_3 { "" } else { " (1.21.1)" };
+        let bytes = package::test_archive(&format!(
+            "{}description='Imported from a Fabric JAR for Java Native Server{suffix}'\n",
+            CONTENT.replace("touch_controller", "fabric_test")
+        ));
+        let jar = dir.join("renamed.hmod");
+        fs::write(&jar, &bytes).unwrap();
+        fs::write(dir.join("unrelated.hmod"), package::test_archive(CONTENT)).unwrap();
+        fs::write(dir.join("old.hmod.bak"), bytes).unwrap();
+        fs::write(dir.join(mod_list::FILE), format!("mod.fabric_test:{}\n", profile == V26_3)).unwrap();
+        packages.push(jar);
+    }
+    let check = |profile, mut expected: Vec<std::path::PathBuf>| {
+        mod_list::set_java_native_profile(profile);
         expected.sort();
-        let mut paths: Vec<_> = package::Inventory::scan(home.path())
-            .unwrap()
-            .items
-            .into_iter()
-            .map(|item| item.path)
-            .collect();
+        let inventory = package::Inventory::scan(home).unwrap();
+        assert_eq!(inventory.enabled.contains("fabric_test"), profile == Some(V26_3));
+        let mut paths: Vec<_> = inventory.items.into_iter().map(|item| item.path).collect();
         paths.sort();
         assert_eq!(paths, expected);
         assert_eq!(horizon_mod_package::find(&normal), expected);
     };
-    check(false, vec![]);
-    check(true, vec![jar.clone()]);
+    check(None, vec![]);
+    check(Some(V26_3), vec![packages[0].clone()]);
+    check(Some(V1_21_1), vec![packages[1].clone()]);
     fs::create_dir(&normal).unwrap();
     let regular = normal.join("renamed.hmod");
-    fs::write(&regular, plain).unwrap();
-    check(true, vec![regular.clone(), jar.clone()]);
-    check(false, vec![regular.clone()]);
+    fs::write(&regular, package::test_archive(CONTENT)).unwrap();
     let legacy = normal.join("legacy.hmod");
-    fs::rename(jar, &legacy).unwrap();
-    check(true, vec![regular.clone(), legacy]);
-    check(false, vec![regular]);
+    fs::rename(&packages[0], &legacy).unwrap();
+    check(Some(V26_3), vec![regular.clone(), legacy.clone()]);
+    check(Some(V1_21_1), vec![regular.clone(), packages[1].clone()]);
+    let unmoved = previous.join("legacy.hmod");
+    fs::rename(legacy, &unmoved).unwrap();
+    check(Some(V26_3), vec![regular.clone(), unmoved]);
+    check(Some(V1_21_1), vec![regular.clone(), packages[1].clone()]);
+    check(None, vec![regular]);
 }

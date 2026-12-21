@@ -37,14 +37,19 @@ pub struct Inventory {
 
 impl Inventory {
     pub fn scan(home: &Path) -> Result<Self, String> {
-        let java = mod_list::java_native_server();
+        let profile = mod_list::java_native_profile();
         let mut items = Vec::new();
         let mut remaining = MAX_ENTRIES;
-        for folder in [mod_list::DIR, mod_list::JAVA_DIR] {
-            if folder == mod_list::JAVA_DIR && !java {
-                continue;
+        let normal = home.join(mod_list::DIR);
+        let mut folders = vec![normal.clone()];
+        if let Some(profile) = profile {
+            folders.push(profile.directory(home));
+            if profile == mod_list::JavaProfile::V26_3 {
+                folders.push(home.join(mod_list::JAVA_DIR));
             }
-            let entries = match fs::read_dir(home.join(folder)) {
+        }
+        for folder in folders {
+            let entries = match fs::read_dir(&folder) {
                 Ok(entries) => entries,
                 Err(err) if err.kind() == io::ErrorKind::NotFound => continue,
                 Err(err) => return Err(message(err)),
@@ -58,11 +63,13 @@ impl Inventory {
                 let Some(manifest) = read_manifest(&path) else {
                     continue;
                 };
-                if mod_list::jar_profile(&manifest) {
-                    if !java {
+                if let Some(target) = mod_list::jar_version(&manifest) {
+                    if Some(target) != profile
+                        || (target != mod_list::JavaProfile::V26_3 && folder != target.directory(home))
+                    {
                         continue;
                     }
-                } else if folder == mod_list::JAVA_DIR {
+                } else if folder != normal {
                     continue;
                 }
                 if items.len() >= MAX_INSTALLED {

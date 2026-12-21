@@ -18,15 +18,26 @@ const MAX_ENTRIES: usize = 2048;
 const MAX_STRING: usize = 32_767;
 const MAX_METADATA: usize = 1024 * 1024;
 
-// Dependency checks only, never reported as installed protocols. The API
-// baseline is the 26.3 distribution containing mod-protocol-api-v1 1.0.4.
-// An explicit API import (even an incompatible one) takes precedence.
-const PLATFORM: [(&str, &str); 4] = [
-    ("minecraft", horizon_protocol::GAME_VERSION),
-    ("java", "25"),
-    ("fabricloader", "0.20.1"),
-    ("fabric-api", "0.170.0+26.3"),
-];
+// Dependency checks only, never reported as installed protocols. An explicit
+// API import, even an incompatible one, takes precedence.
+fn platform() -> [(&'static str, &'static str); 4] {
+    use horizon_mod_package::mod_list::{JavaProfile, java_native_profile};
+    if java_native_profile() == Some(JavaProfile::V1_21_1) {
+        [
+            ("minecraft", "1.21.1"),
+            ("java", "21"),
+            ("fabricloader", "0.16.5"),
+            ("fabric-api", "0.107.0+1.21.1"),
+        ]
+    } else {
+        [
+            ("minecraft", horizon_protocol::GAME_VERSION),
+            ("java", "25"),
+            ("fabricloader", "0.20.1"),
+            ("fabric-api", "0.170.0+26.3"),
+        ]
+    }
+}
 
 #[derive(Debug, Deserialize, Serialize)]
 struct Dependency {
@@ -380,6 +391,19 @@ impl<'a> Version<'a> {
     }
 }
 
+/// Reject an explicit, incompatible Minecraft requirement before publishing
+/// the archive. A missing requirement still allows resource-only imports.
+pub(super) fn check_game(meta: &Value, game: &str) -> std::result::Result<(), String> {
+    if let Some(requirement) = meta.get("depends").and_then(|d| d.get("minecraft")) {
+        let allowed = alternatives(requirement)
+            .is_some_and(|values| values.iter().any(|v| matches_version(v, game)));
+        if !allowed {
+            return Err(format!("此 JAR 要求 Minecraft {requirement}，当前选择的是 {game}。"));
+        }
+    }
+    Ok(())
+}
+
 fn matches_version(predicate: &str, installed: &str) -> bool {
     use std::cmp::Ordering::*;
     if predicate.is_empty() {
@@ -484,7 +508,7 @@ fn resolve(mods: Vec<Metadata>) -> Inventory {
     // satisfy transitive dependencies, regardless of import order.
     loop {
         let mut versions = BTreeMap::<&str, Vec<&str>>::new();
-        for (id, version) in PLATFORM {
+        for (id, version) in platform() {
             if !selected.contains_key(id) {
                 versions.insert(id, vec![version]);
             }

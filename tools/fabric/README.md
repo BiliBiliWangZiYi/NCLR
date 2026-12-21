@@ -1,18 +1,38 @@
 # Fabric 新物品与自定义生物联机测试
 
-Java 26.3，协议 777。客户端从启用的 JAR 转换包读取资源，连接时按当前服务器下发的 Fabric 表绑定 ID。这里分别验证通用同步、Polymer 创造栏和两个早期专用资源包。
+客户端从启用的 JAR 转换包读取资源，连接时按当前服务器下发的 Fabric 表绑定 ID。两个内置版本共用引擎和基础资源。
 
 ## 选择启动版本
 
-在「版本」页或首页版本列表中选择内置的 **Java Native Server**，再打开「模组」点「导入模组」。第一次启动或升级会保留原本的普通版本选择。专用版的游戏主菜单只提供多人游戏作为游戏模式，保留设置、辅助功能和退出等操作。自建同名配置不会开启此功能。
+在「版本」页或首页列表里选择与服务器匹配的内置版本，再到「模组」导入 JAR。两个内置版本都仅提供多人游戏。手动指定协议、「更多服务器版本」开关和自建同名版本不会改变它们的目标协议。
 
-普通模组存放在 `horizon-mods/`，JAR 转换包存放在 `mods-java/`。启动器按清单识别转换包，升级后首次扫描会自动迁移旧包，即使当前选择的是普通版本。模组开关仍按 ID 保存在 `horizon-mods.txt`。迁移遇到同名且同 ID 的包时，相同内容仅保留一份，内容不同则保留目标包并将旧包移为 `.bak` 备份。同名但不同 ID 的包会另取文件名。迁移失败会保留原文件并在下次扫描时重试。
+| 版本 | 协议 | 转换包和模组配置所在目录 |
+| --- | --- | --- |
+| Java Native Server · 26.3 | 777 | `mods-java/26.3/` |
+| Java Native Server · 1.21.1 | 767 | `mods-java/1.21.1/` |
 
-普通版本只提供 .hmod 导入。切回普通版本后，JAR 转换包会从启动器列表、首页数量以及游戏的已安装列表和资源加载中排除。普通 .hmod 模组保持可用。资源包文件及开关仍保留，再次选择 Java Native Server 时恢复。请在启动游戏前完成切换。
+每个目录各有一份 `horizon-mods.txt`，记录开关、按键和运行预算。相同 ID 的 JAR 可分别导入、启停和删除。JAR 声明的 Minecraft 依赖与所选版本不符时会拒绝导入。普通 `.hmod` 文件仍存放在共享的 `horizon-mods/`，普通版本沿用根目录的配置，且不会加载 JAR 转换包。
+
+升级时，旧的 Java Native Server 选择和未分版本的转换包归入 26.3。启动器从 `mods/`、`horizon-mods/` 和 `mods-java/` 根目录按清单识别旧包，首次初始化时为 26.3 复制一份旧配置。1.21.1 从空清单开始。同名同 ID 的包如果内容不同，会保留目标包并将旧包移为 `.bak` 备份。迁移失败时保留原文件，下次启动重试。
+
+## 1.21.1 联机
+
+1.21.1 使用 Fabric API 的 `fabric:registry/sync/direct`，由空分片标记结束。客户端核对原版表和本地资源，回复 `fabric:registry/sync/complete`，按本次连接协商的范围双向换算扩展 ID。旧协议在转换物品栈时使用同一次连接确认的组件编码，重连或重新配置时清空。导入时会为旧版 `models/item/` 模型生成缺少的 `items/` 定义。依赖检查以 Java 21、Fabric Loader 0.16.5 和 Fabric API 0.107.0+1.21.1 为基准。
+
+仅适用于现有转换器和受限运行时能处理的 Fabric 内容。需要专用客户端代码或私有协议的模组需单独验证。下文的 Polymer、Duck Mod、下界合金粒和其他 26.3 示例仅适用于 26.3。
+
+在新准备的 Horizon 目录中单独执行以下测试。最后一项使用本机 TCP 测试对端，覆盖协议选择、登录、注册表分片、配置完成、模组物品槽位和自定义 VarInt 组件回传。真实服务器进服、渲染及真机交互需另外验收。
+
+```sh
+cargo test -p horizon-mod-package --lib java_profile_switches_round_trip -- --ignored
+cargo test -p hzr-community --lib java_mod_directory_matches_engine_discovery
+cargo test -p horizon-client-lib --lib java_profiles_pin_the_wire -- --ignored
+cargo test -p horizon-client-lib --lib fabric_767_tcp_round_trip -- --ignored
+```
 
 ## Fabric 注册表动态同步
 
-选择内置的 **Java Native Server**，导入与服务器版本对应的内容模组，确认开关已打开，完全退出应用再启动。客户端无需导入 Fabric API。服务端按原来的方式加载 Fabric API 和模组。
+选择与服务器匹配的内置版本，导入对应的内容模组，确认开关已打开，完全退出应用再启动。客户端无需导入 Fabric API。服务端按原来的方式加载 Fabric API 和模组。
 
 - 旧通用转换包中保留了方块状态文件和物品模型。升级后首次启动会重建本地状态映射，已有资源无需重新导入。若需要自定义组件、握手、静态界面或运行时回调，请用新版本重新导入同一份原始 JAR。只有新增文件全部属于转换器生成的字段或类文件，且原有清单和所有文件压缩数据完全一致时才会升级，并在同目录保留 `.bak` 备份。资源不同的同名包仍需用户自行处理。
 - 协议 777 的配置阶段检测到服务端公布完成通道后，客户端声明 `fabric:registry/sync`，读取 v8 的命名空间、属性和带符号 ID 差值，核验原版 ID 与本地资源。成功后回复 `fabric:registry/sync/complete`。注册表只在当前连接和配置阶段生效，原始 `registries.json` 保持不变。
@@ -37,7 +57,7 @@ Java 26.3，协议 777。客户端从启用的 JAR 转换包读取资源，连�
 
 ### 动态容器与 Traveler’s Backpack
 
-1. 选择内置 **Java Native Server**，分别重新导入原始的 Traveler’s Backpack 11.4.8 Fabric 和 ForgeConfigAPIPort 26.3.1 Fabric 两份 JAR。检查开关，完全退出启动器再启动。服务端保留 Fabric API 和这两份模组。这个组合在客户端只需要导入两份 JAR。
+1. 选择内置 **Java Native Server · 26.3**，分别重新导入原始的 Traveler’s Backpack 11.4.8 Fabric 和 ForgeConfigAPIPort 26.3.1 Fabric 两份 JAR。检查开关，完全退出启动器再启动。服务端保留 Fabric API 和这两份模组。这个组合在客户端只需要导入两份 JAR。
 2. 在世界里手持标准背包，对空使用，打开背包界面后点击装备按钮。该组合由模组管理穿戴数据，玩家物品栏里没有新增的常规盔甲槽。若要放在地上，蹲下对地面使用，再空手对背包使用。
 3. 装备后按默认 **B** 打开随身背包。触控布局没有 B 时，在启动器按键编辑器选择“添加按键”，给游玩界面添加字母 B，保存后使用。展开“更多”再点卸下，检查背包返回物品栏。该路径依赖服务器配置，未验证额外饰品槽模组的联动。
 
@@ -47,7 +67,7 @@ Java 26.3，协议 777。客户端从启用的 JAR 转换包读取资源，连�
 
 ## More Tools 1.10.1+26.3
 
-使用内置的 **Java Native Server**，在模组列表启用 `moretools.hmod`。已成功导入同版本 JAR 的用户可保留原转换包。完全退出再启动，进入装有 More Tools 和 Fabric API 的 26.3 服务器。进入创造模式后打开物品栏，点面板上方的右箭头翻页，选择钻石锤图标。仅有这款模组时它在第 2 页。搜索页输入 `moretools:` 可查看全部 35 把工具。普通物品栏和生存模式不会显示创造标签。
+使用内置的 **Java Native Server · 26.3**，在模组列表启用 `moretools.hmod`。已成功导入同版本 JAR 的用户可保留原转换包。完全退出再启动，进入装有 More Tools 和 Fabric API 的 26.3 服务器。进入创造模式后打开物品栏，点面板上方的右箭头翻页，选择钻石锤图标。仅有这款模组时它在第 2 页。搜索页输入 `moretools:` 可查看全部 35 把工具。普通物品栏和生存模式不会显示创造标签。
 
 - 通用转换包中的 `data/` 仅存档，加载时只挂载 `assets/`。More Tools 的 `vein_hammer_applicable` 引用了服务器提供的 `#c:ores`，把它混入本地原版方块标签会触发 `unresolved block tags`。挂载规则写入缓存标识，已导入的旧包会按新规则重新构建。Duck Mod 和下界合金粒的专用声明保持不变。
 - 服务器的 Polymer 0.18.2 在配置阶段发送 `polymer:hello`。客户端只在专用版和协议 777 下答复，声明支持同步生命周期 v6 和创造栏 v15。服务器会在游戏阶段下发标签名、图标、列表和搜索物品。未收到对应同步时不生成本地物品 ID。
@@ -57,9 +77,9 @@ Java 26.3，协议 777。客户端从启用的 JAR 转换包读取资源，连�
 
 ## Duck Mod 5.0.1
 
-下载 [Duck Mod 5.0.1 Fabric](https://modrinth.com/mod/mcduckmod/version/lvGmqGkc)。选择 Java Native Server，在「模组」页先停用下界合金粒，再点「导入模组」选择原始文件。启动器将生成并启用 `mods-java/duckmod-5.0.1.hmod`。完全退出并重新打开应用，在多人游戏中连接已装 Duck Mod 和 Fabric API 的 26.3 服务器。服主可用 `/summon duckmod:duck ~ ~ ~2` 和 `/give @s duckmod:duck_spawn_egg` 检查。不要向客户端导入 Fabric API。
+下载 [Duck Mod 5.0.1 Fabric](https://modrinth.com/mod/mcduckmod/version/lvGmqGkc)。选择 Java Native Server · 26.3，在「模组」页先停用下界合金粒，再点「导入模组」选择原始文件。启动器将生成并启用 `mods-java/26.3/duckmod-5.0.1.hmod`。完全退出并重新打开应用，在多人游戏中连接已装 Duck Mod 和 Fabric API 的 26.3 服务器。服主可用 `/summon duckmod:duck ~ ~ ~2` 和 `/give @s duckmod:duck_spawn_egg` 检查。不要向客户端导入 Fabric API。
 
-如果装过早期鸭子测试包，先备份并移走旧的 `mods-java/duckmod-5.0.1.hmod`，再导入原始 JAR。同名异内容的包会被拒绝覆盖。旧包只有温带成鸭贴图和鸡模板，单独更新应用不会补齐模型。
+如果装过早期鸭子测试包，先备份并移走旧的 `mods-java/26.3/duckmod-5.0.1.hmod`，再导入原始 JAR。同名异内容的包会被拒绝覆盖。旧包只有温带成鸭贴图和鸡模板，单独更新应用不会补齐模型。
 
 - Rust 在导入时校验原始 JAR 的大小和 SHA-256，读取模型声明及资源。转换产物含 6 件物品、3 套鸭子模型、6 张鸭子贴图、语言及声音资源。实体表注册鸭子与白蛋投射物。鸭子仍使用鸡的物种与动作模板，成年宽 0.4、高 0.7，视点高 0.644。
 - 模型层来自 `AdultDuckModel`、`BabyDuckModel`、`ColdDuckModel` 的 `createBodyLayer`。导入器将结果写入 `data/duckmod/horizon_entity_model/duck.json`，游戏按实体类型中的 `model` 和年龄、变体选层。只在当前协议且 Fabric 注册表核验通过的 Duck 会话中识别字段 18 的序列化器 44，按动态注册表 `duckmod:duck_variant` 解析名称。温带与暖带成年共用主层，寒带成年使用冷区层，三种幼鸭共用幼体层。
@@ -89,7 +109,7 @@ cargo test --manifest-path port/hzr-export-models/Cargo.toml -- --include-ignore
 
 ## Netherite Nuggets 1.7.0
 
-第一阶段采用 [Netherite Nuggets 1.7.0](https://modrinth.com/mod/netherite-nuggets/version/aKdPHwnS)。下载这一版原始 JAR，选择 Java Native Server，在「模组」页点「导入模组」。生成的 `mods-java/netherite-nuggets-1.7.0.hmod` 会自动启用。若引擎已在运行，退出应用再启动。客户端无需导入 Fabric API、Cloth Config 或任何 Java 运行时。测试时关闭其他新增物品的模组，在多人游戏中输入可达的服务器地址。停用该物品包后重新启动即可恢复原配置。
+第一阶段采用 [Netherite Nuggets 1.7.0](https://modrinth.com/mod/netherite-nuggets/version/aKdPHwnS)。下载这一版原始 JAR，选择 Java Native Server · 26.3，在「模组」页点「导入模组」。生成的 `mods-java/26.3/netherite-nuggets-1.7.0.hmod` 会自动启用。若引擎已在运行，退出应用再启动。客户端无需导入 Fabric API、Cloth Config 或任何 Java 运行时。测试时关闭其他新增物品的模组，在多人游戏中输入可达的服务器地址。停用该物品包后重新启动即可恢复原配置。
 
 ### 第一阶段兼容范围
 

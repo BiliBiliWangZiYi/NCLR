@@ -71,8 +71,8 @@ fn fabric_nugget_round_trip() {
     let root = PathBuf::from(std::env::var_os("HORIZON_TEST_RESOURCES").unwrap());
     let jar = std::fs::read(std::env::var_os("NCLR_NUGGET_JAR").unwrap()).unwrap();
     let home = tempfile::tempdir().unwrap();
-    let dir = home.path().join(horizon_mod_package::mod_list::JAVA_DIR);
-    std::fs::create_dir(&dir).unwrap();
+    let dir = horizon_mod_package::mod_list::JavaProfile::V26_3.directory(home.path());
+    std::fs::create_dir_all(&dir).unwrap();
     let (_, bytes) = convert(&jar).unwrap();
     let pkg = dir.join("netherite-nuggets-1.7.0.hmod");
     std::fs::write(&pkg, &bytes).unwrap();
@@ -209,8 +209,8 @@ fn fabric_duck_round_trip() {
     let root = PathBuf::from(std::env::var_os("HORIZON_TEST_RESOURCES").unwrap());
     let jar = std::fs::read(std::env::var_os("NCLR_DUCK_JAR").unwrap()).unwrap();
     let home = tempfile::tempdir().unwrap();
-    let dir = home.path().join(horizon_mod_package::mod_list::JAVA_DIR);
-    std::fs::create_dir(&dir).unwrap();
+    let dir = horizon_mod_package::mod_list::JavaProfile::V26_3.directory(home.path());
+    std::fs::create_dir_all(&dir).unwrap();
     let (id, bytes) = convert(&jar).unwrap();
     assert_eq!(id, "duckmod");
     let pkg = dir.join("duckmod-5.0.1.hmod");
@@ -464,9 +464,9 @@ fn fabric_profile_isolation() {
     use horizon_mod_package::{find, mod_list, selection};
     let home = tempfile::tempdir().unwrap();
     let dir = home.path().join(mod_list::DIR);
-    let java = home.path().join(mod_list::JAVA_DIR);
-    std::fs::create_dir(&java).unwrap();
-    std::fs::create_dir(&dir).unwrap();
+    let java = mod_list::JavaProfile::V26_3.directory(home.path());
+    std::fs::create_dir_all(&java).unwrap();
+    std::fs::create_dir_all(&dir).unwrap();
     let mut enabled = std::collections::BTreeSet::new();
     for (env, file) in [
         ("NCLR_DUCK_JAR", "renamed.hmod"),
@@ -516,8 +516,8 @@ fn fabric_moretools_round_trip() {
     let root = PathBuf::from(std::env::var_os("HORIZON_TEST_RESOURCES").unwrap());
     let jar = std::fs::read(std::env::var_os("NCLR_MORETOOLS_JAR").unwrap()).unwrap();
     let home = tempfile::tempdir().unwrap();
-    let dir = home.path().join(horizon_mod_package::mod_list::JAVA_DIR);
-    std::fs::create_dir(&dir).unwrap();
+    let dir = horizon_mod_package::mod_list::JavaProfile::V26_3.directory(home.path());
+    std::fs::create_dir_all(&dir).unwrap();
     let (id, bytes) = convert(&jar).unwrap();
     assert_eq!(id, "moretools");
     std::fs::write(dir.join("moretools.hmod"), bytes).unwrap();
@@ -899,8 +899,8 @@ fn fabric_dynamic_round_trip() {
     horizon_mod_package::mod_list::set_java_native_server(true);
     let root = PathBuf::from(std::env::var_os("HORIZON_TEST_RESOURCES").unwrap());
     let home = tempfile::tempdir().unwrap();
-    let dir = home.path().join(horizon_mod_package::mod_list::JAVA_DIR);
-    std::fs::create_dir(&dir).unwrap();
+    let dir = horizon_mod_package::mod_list::JavaProfile::V26_3.directory(home.path());
+    std::fs::create_dir_all(&dir).unwrap();
     let mut enabled = std::collections::BTreeSet::new();
     let keep_old = std::env::var("NCLR_OLD_IMPORT").as_deref() == Ok("1");
     let refresh = std::env::var("NCLR_REFRESH_IMPORT").unwrap_or_default();

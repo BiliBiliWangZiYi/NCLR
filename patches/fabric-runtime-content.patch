@@ -216,15 +216,15 @@ index 563196d..42ec252 100644
          if name.as_ref() == WATER_CAULDRON && type_for(WATER_CAULDRON).is_some() {
              // This vanilla block may come from an unmodded server. Only the
 diff --git a/crates/horizon-client/src/game/network/remote/connection.rs b/crates/horizon-client/src/game/network/remote/connection.rs
-index c1c9650..0a5e418 100644
+index f54692d..2841315 100644
 --- a/crates/horizon-client/src/game/network/remote/connection.rs
 +++ b/crates/horizon-client/src/game/network/remote/connection.rs
-@@ -247,38 +247,13 @@ impl Game<'_> {
+@@ -234,39 +234,19 @@
              ),
              None => {
                  self.last_server.connecting(address, name, lan);
 -                match cookies {
--                    Some(cookies) => Session::connect_transferred(
+-                    Some(cookies) => Session::connect_transferred_protocol(
 -                        address,
 -                        name,
 -                        auth.clone(),
@@ -232,6 +232,7 @@ index c1c9650..0a5e418 100644
 -                        lang.clone(),
 -                        cookies,
 -                        item_data.clone(),
+-                        self.last_server.protocol,
 -                    ),
 -                    None if lan => Session::connect_lan(
 -                        address,
@@ -255,17 +256,23 @@ index c1c9650..0a5e418 100644
 -                        },
 -                    ),
 -                }
-+                let transferred = cookies.is_some();
 +                Session::connect_with_mods(
-+                    address, name, auth.clone(), info.clone(), lang.clone(), None,
-+                    cookies, item_data.clone(), lan && !transferred,
-+                    if realm || lan || transferred { None } else { self.last_server.protocol },
++                    address,
++                    name,
++                    auth.clone(),
++                    info.clone(),
++                    lang.clone(),
++                    None,
++                    cookies,
++                    item_data.clone(),
++                    lan && !transferred,
++                    if realm || lan { None } else { self.last_server.protocol },
 +                    self.mods.fabric.get().cloned(),
 +                )
              }
          };
          let player_type = super::super::perspective::player_type(&root);
-@@ -394,6 +369,7 @@ impl Game<'_> {
+@@ -382,6 +362,7 @@
              splash_sound: Default::default(),
              local_builtin: builtin.clone(),
              fabric_screens: Default::default(),
@@ -273,7 +280,7 @@ index c1c9650..0a5e418 100644
              fabric_window: None,
              builtin,
              status: if transferred {
-@@ -675,6 +651,7 @@ impl Game<'_> {
+@@ -663,6 +644,7 @@
              splash_sound: Default::default(),
              local_builtin: builtin.clone(),
              fabric_screens: Default::default(),

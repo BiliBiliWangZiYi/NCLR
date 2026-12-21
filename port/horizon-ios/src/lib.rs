@@ -59,12 +59,27 @@ pub extern "C" fn horizon_ios_set_java_native_server(enabled: u8) {
     horizon_mod_package::mod_list::set_java_native_server(enabled != 0);
 }
 
-/// Use the engine's directory name in the launcher. Free with nclr_community_free.
+/// Select the Java Native Server compatibility profile. A null or unknown
+/// profile disables the Java Native Server mode.
+///
+/// # Safety
+/// A non-null pointer must reference a NUL-terminated string for this call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn horizon_ios_set_java_native_profile(profile: *const c_char) {
+    let profile = if profile.is_null() {
+        None
+    } else {
+        unsafe { CStr::from_ptr(profile) }.to_str().ok()
+    };
+    use horizon_mod_package::mod_list::{JavaProfile, set_java_native_profile};
+    set_java_native_profile(profile.and_then(JavaProfile::from_version));
+}
+
+/// Relative mod-list directory, empty for ordinary launches. Free with nclr_community_free.
 #[unsafe(no_mangle)]
 pub extern "C" fn horizon_ios_java_mod_directory() -> *mut c_char {
-    CString::new(horizon_mod_package::mod_list::JAVA_DIR)
-        .unwrap()
-        .into_raw()
+    let path = horizon_mod_package::mod_list::mod_list_directory(std::path::Path::new(""));
+    CString::new(path.to_string_lossy().as_bytes()).unwrap().into_raw()
 }
 
 /// Convert a user-selected Fabric archive to a content-only package.
@@ -142,6 +157,7 @@ pub unsafe extern "C" fn horizon_ios_local_mod_info(path: *const c_char) -> *mut
             serde_json::json!({
                 "id": manifest.id, "versionMismatch": version_mismatch,
                 "jarProfile": horizon_mod_package::mod_list::jar_profile(&manifest),
+                "jarVersion": horizon_mod_package::mod_list::jar_version(&manifest).map(|p| p.version()),
             })
             .to_string(),
         )

@@ -102,6 +102,11 @@ pub(crate) fn resolve(
     if address.starts_with(crate::net::FRIEND) {
         return Ok(NATIVE);
     }
+    if let Some(profile) = horizon_mod_package::mod_list::java_native_profile() {
+        // A Java Native Server version selects one exact wire release. Do not
+        // ping or fall back to the ordinary native protocol for that profile.
+        return Ok(profile.protocol());
+    }
     let protocol = choose(crate::net::older_servers_enabled(), manual, || {
         if let Some(p) = reported(address) {
             return Some(p);
@@ -154,6 +159,9 @@ fn label(p: Option<i32>) -> String {
     }
 }
 pub(crate) fn button(p: Option<i32>) -> String {
+    if let Some(profile) = horizon_mod_package::mod_list::java_native_profile() {
+        return format!("Fabric · {}", profile.version());
+    }
     if !crate::net::older_servers_enabled() {
         return get_or("nclr.protocol.off", "More versions off · 26.3");
     }
@@ -165,7 +173,10 @@ pub(crate) fn button(p: Option<i32>) -> String {
 }
 pub(crate) fn detail(address: &str, p: Option<i32>) -> String {
     let status = reported(address);
-    let target = choose(crate::net::older_servers_enabled(), p, || status).unwrap_or(NATIVE);
+    let target = horizon_mod_package::mod_list::java_native_profile().map_or_else(
+        || choose(crate::net::older_servers_enabled(), p, || status).unwrap_or(NATIVE),
+        |profile| profile.protocol(),
+    );
     let from = status.map_or_else(|| "?".into(), |v| v.to_string());
     format!(
         "{} {}   {} {} ({target})",
@@ -344,3 +355,21 @@ fn capabilities_track_wire_releases() {
 
 #[cfg(test)]
 mod loopback;
+
+#[test]
+#[ignore = "run separately because the launcher profile is process-wide"]
+fn java_profiles_pin_the_wire_without_probing() {
+    use horizon_mod_package::mod_list::{JavaProfile, set_java_native_profile};
+    for (profile, wire) in [(JavaProfile::V26_3, 777), (JavaProfile::V1_21_1, 767)] {
+        set_java_native_profile(Some(profile));
+        assert_eq!(resolve("example.invalid", Some(47), false), Ok(wire));
+        assert_eq!(resolve("example.invalid", None, true), Ok(wire));
+        // A transfer can carry a previously saved choice for ordinary play.
+        assert_eq!(resolve("example.invalid", Some(768), true), Ok(wire));
+        loopback::verify_transfer_handshake(Some(wire));
+        assert_eq!(resolve(crate::net::FRIEND, None, false), Ok(NATIVE));
+        assert!(button(None).contains(profile.version()));
+        assert!(detail("example.invalid", None).contains(&format!("({wire})")));
+    }
+    set_java_native_profile(None);
+}
