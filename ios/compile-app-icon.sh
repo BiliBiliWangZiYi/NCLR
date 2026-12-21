@@ -23,7 +23,7 @@ else
     cp "$ROOT/ios/icons/BrandIcon.png" "$APP/"
 fi
 
-xcrun --sdk "$SDK_NAME" actool "$ICON_SOURCE" \
+if ! xcrun --sdk "$SDK_NAME" actool "$ICON_SOURCE" \
     --compile "$APP" \
     --platform "$SDK_NAME" \
     --minimum-deployment-target "$IPHONEOS_DEPLOYMENT_TARGET" \
@@ -31,7 +31,15 @@ xcrun --sdk "$SDK_NAME" actool "$ICON_SOURCE" \
     --target-device ipad \
     --app-icon NCLRG \
     --output-partial-info-plist "$PARTIAL" \
-    --output-format human-readable-text --warnings --errors
+    --output-format human-readable-text --warnings --errors; then
+    echo "Icon Composer export unavailable, using legacy PNG icon set" >&2
+    cp "$ICON_DIR"/AppIcon*.png "$APP/"
+    /usr/libexec/PlistBuddy -c 'Add :CFBundleIconFiles array' "$APP/Info.plist" 2>/dev/null || true
+    for icon in AppIcon29x29@2x AppIcon29x29@3x AppIcon40x40@2x AppIcon40x40@3x AppIcon60x60@2x AppIcon60x60@3x AppIcon76x76@2x~ipad AppIcon83.5x83.5@2x~ipad; do
+        /usr/libexec/PlistBuddy -c "Add :CFBundleIconFiles: string $icon" "$APP/Info.plist" 2>/dev/null || true
+    done
+    exit 0
+fi
 
 test -s "$APP/Assets.car"
 test -s "$PARTIAL"
