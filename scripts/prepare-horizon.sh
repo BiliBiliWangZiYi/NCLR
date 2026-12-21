@@ -148,6 +148,12 @@ if [ "$placement_applied" = false ]; then
     apply_horizon_patch "$PLACEMENT_PATCH"
 fi
 
+# Keep this independent of the optional placement input overlay.
+TAG_PATCH="$ROOT/patches/nclr-block-tags.patch"
+if ! apply_horizon_patch --reverse --check "$TAG_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$TAG_PATCH"
+fi
+
 # The two standalone source directories belong to the new protocol layer.
 for module in protocol:protocol/src/adapter/pre_config client:client/src/multiversion; do
     destination="$HORIZON_DIR/crates/horizon-${module#*:}"
