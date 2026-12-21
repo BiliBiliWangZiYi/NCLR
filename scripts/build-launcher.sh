@@ -101,6 +101,7 @@ sources = [
     root / "patches/nclr-wasm-call-budget.patch",
     root / "patches/nclr-ios-main-stack.patch", root / "patches/nclr-virtual-cursor.patch",
     root / "patches/nclr-direct-touch-cursor.patch",
+    root / "patches/nclr-keybinds-touch-preview.patch",
     root / "scripts/check-applied-overlays.py", root / "patches/java-multiversion.patch",
     root / "scripts/check-multiversion-engine.py",
     root / "tools/multiversion/MIT-minecraft-data.txt",

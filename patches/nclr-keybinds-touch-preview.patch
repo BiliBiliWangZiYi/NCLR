@@ -1,0 +1,779 @@
+diff --git a/crates/horizon-client-render/src/options_ui.rs b/crates/horizon-client-render/src/options_ui.rs
+index d0ea7bf..6b3521c 100644
+--- a/crates/horizon-client-render/src/options_ui.rs
++++ b/crates/horizon-client-render/src/options_ui.rs
+@@ -1890,6 +1890,9 @@ pub struct OptionsUi {
+     slider_value: Option<(Opt, f32, Instant)>,
+     /// The pointer's last y while a scrollbar is held.
+     pub(crate) scrollbar_drag_y: Option<f32>,
++    /// Key Binds: show the world's touch controls over the editor, for checking
++    /// the layout without sending input. Reset whenever the page is entered or left.
++    keybinds_touch_preview: bool,
+     /// Key Binds: the mapping waiting for a key (`MOD_KEY` for a registered mod key).
+     pub selected_key: Option<&'static str>,
+     /// The registered key waiting: (mod, mapping) in `mods.installed`.
+@@ -2031,6 +2034,7 @@ impl Default for OptionsUi {
+             modifiers: 0,
+             slider_value: None,
+             scrollbar_drag_y: None,
++            keybinds_touch_preview: false,
+             selected_key: None,
+             selected_mod_key: None,
+             selected_page_key: None,
+@@ -2426,6 +2430,41 @@ impl OptionsUi {
+     pub fn page(&self) -> Page {
+         *self.stack.last().unwrap_or(&Page::Main)
+     }
++    /// Whether Key Binds is open and showing the full in-game touch layout.
++    pub fn keybinds_touch_preview(&self) -> bool {
++        self.page() == Page::KeyBinds && self.keybinds_touch_preview
++    }
++    /// The toggle beside Key Binds' search field, in GUI pixels.
++    fn keybinds_touch_preview_rect(&self) -> [f32; 4] {
++        let search = &self.settings_search;
++        [search.x - 70.0, search.y - 2.0, 64.0, 20.0]
++    }
++    /// The Key Binds toggle uses the same button material and label handling as
++    /// the page's Done button. The game draws it once more over an active
++    /// preview so the full-size touch controls cannot hide the way back out.
++    pub fn draw_keybinds_touch_preview_button(
++        &self,
++        batch: &mut HudBatch,
++        atlas: &HudAtlas,
++        cursor: (f32, f32),
++    ) {
++        if self.page() != Page::KeyBinds || self.resource_error.is_some() {
++            return;
++        }
++        let rect = self.keybinds_touch_preview_rect();
++        let hover = ui::hovered(cursor, rect[0], rect[1], rect[2], rect[3]);
++        ui::focused_button(
++            batch,
++            atlas,
++            rect,
++            &Text::literal("显示按键映射"),
++            true,
++            hover,
++            false,
++            None,
++            Some("keybinds-touch-preview"),
++        );
++    }
+     /// Whether the screen's focus is a search box that takes the keys (an
+     /// `EditBox` that `canConsumeInput`): the language list's, the settings
+     /// search, or the pack screen's.
+@@ -2542,6 +2581,7 @@ impl OptionsUi {
+     }
+     fn push(&mut self, page: Page) {
+         self.relayout();
++        self.keybinds_touch_preview = false;
+         self.stack.push(page);
+         self.scroll = 0.0;
+         self.scrollbar_drag_y = None;
+@@ -3516,6 +3556,18 @@ impl OptionsUi {
+         self.size = size;
+         self.framebuffer = framebuffer;
+         let mut events = Vec::new();
++        if !drag && !right && self.page() == Page::KeyBinds {
++            let rect = self.keybinds_touch_preview_rect();
++            if ui::hovered((x, y), rect[0], rect[1], rect[2], rect[3]) {
++                self.settings_search.focused = false;
++                self.focus = None;
++                self.focus_from_keyboard = false;
++                self.can_change_value = false;
++                self.keybinds_touch_preview = !self.keybinds_touch_preview;
++                events.push(Event::ButtonClick);
++                return events;
++            }
++        }
+         if !drag
+             && matches!(
+                 self.page(),
+@@ -4093,6 +4145,7 @@ impl OptionsUi {
+             return events;
+         }
+         let page = self.stack.pop().unwrap_or(Page::Main);
++        self.keybinds_touch_preview = false;
+         self.scroll = 0.0;
+         self.scrollbar_drag_y = None;
+         self.dragging = None;
+@@ -9655,6 +9708,103 @@ mod tests {
+         assert_eq!(s.particles, 0);
+         ui.shift = false;
+     }
++
++    #[test]
++    fn keybinds_touch_preview_toggle_uses_done_button_material_and_controls_only_its_page() {
++        let atlas = atlas();
++        let mut s = Settings::default();
++        let mut ui = OptionsUi::default();
++        ui.show(Page::KeyBinds);
++        ui.layout_now(&s, 320.0, 240.0);
++        assert!(ui.keybinds_touch_preview_rect()[0] >= 4.0);
++        let size = (480.0, 270.0);
++        let framebuffer = [960, 540];
++        let mut frame = HudBatch::scratch(framebuffer);
++        ui.draw_test_frame(&s, NONE, &mut frame, &atlas, (-1.0, -1.0), &mut |_, _| {});
++        let rect = ui.keybinds_touch_preview_rect();
++        let search = [
++            ui.settings_search.x,
++            ui.settings_search.y,
++            ui.settings_search.width,
++            ui.settings_search.height,
++        ];
++        assert_eq!([rect[2], rect[3]], [64.0, 20.0]);
++        assert_eq!(rect[0] + rect[2] + 6.0, search[0]);
++        assert!(rect[0] >= 0.0 && rect[0] + rect[2] <= size.0);
++        assert!(frame.vertices.iter().any(|v| {
++            v.pos[0] >= rect[0]
++                && v.pos[0] <= rect[0] + rect[2]
++                && v.pos[1] >= rect[1]
++                && v.pos[1] <= rect[1] + rect[3]
++        }));
++
++        // It is the same focused_button path as Done: same atlas sprites,
++        // nine-slice geometry, label treatment, hover state and colours.
++        let mut actual = HudBatch::scratch(framebuffer);
++        ui.draw_keybinds_touch_preview_button(&mut actual, &atlas, (-1.0, -1.0));
++        let mut done_style = HudBatch::scratch(framebuffer);
++        ui::focused_button(
++            &mut done_style,
++            &atlas,
++            rect,
++            &Text::literal("显示按键映射"),
++            true,
++            false,
++            false,
++            None,
++            Some("keybinds-touch-preview"),
++        );
++        assert_eq!(actual.vertices.len(), done_style.vertices.len());
++        for (got, want) in actual.vertices.iter().zip(&done_style.vertices) {
++            assert_eq!(
++                (got.pos, got.uv, got.color, got.depth, got.glint_uv, got.text),
++                (want.pos, want.uv, want.color, want.depth, want.glint_uv, want.text)
++            );
++        }
++
++        let center = (rect[0] + rect[2] / 2.0, rect[1] + rect[3] / 2.0);
++        let mut click = |ui: &mut OptionsUi, x: f32, y: f32, drag: bool, right: bool| {
++            ui.click(&mut s, &atlas, x, y, size, [960, 540], drag, right)
++        };
++        assert!(!ui.keybinds_touch_preview());
++        assert!(click(&mut ui, center.0, center.1, true, false).is_empty());
++        assert!(click(&mut ui, center.0, center.1, false, true).is_empty());
++        assert!(!ui.keybinds_touch_preview());
++        assert_eq!(
++            click(&mut ui, center.0, center.1, false, false),
++            vec![Event::ButtonClick]
++        );
++        assert!(ui.keybinds_touch_preview());
++
++        // Searching while the preview is on leaves it on and still focuses the box.
++        let search_center = (search[0] + search[2] / 2.0, search[1] + search[3] / 2.0);
++        assert_eq!(
++            click(&mut ui, search_center.0, search_center.1, false, false),
++            vec![Event::ButtonClick]
++        );
++        assert!(ui.settings_search.focused);
++        assert!(ui.keybinds_touch_preview());
++        assert_eq!(
++            click(&mut ui, center.0, center.1, false, false),
++            vec![Event::ButtonClick]
++        );
++        assert!(!ui.keybinds_touch_preview());
++
++        // Leaving the page ends the preview, and coming back starts it off.
++        assert_eq!(
++            click(&mut ui, center.0, center.1, false, false),
++            vec![Event::ButtonClick]
++        );
++        assert!(ui.keybinds_touch_preview());
++        ui.back(&mut s);
++        assert_ne!(ui.page(), Page::KeyBinds);
++        assert!(!ui.keybinds_touch_preview());
++        let mut hidden = HudBatch::scratch(framebuffer);
++        ui.draw_keybinds_touch_preview_button(&mut hidden, &atlas, center);
++        assert!(hidden.vertices.is_empty());
++        ui.show(Page::KeyBinds);
++        assert!(!ui.keybinds_touch_preview());
++    }
+ }
+
+ fn preset_from_slider(v: f32) -> usize {
+diff --git a/crates/horizon-client-render/src/options_ui/draw.rs b/crates/horizon-client-render/src/options_ui/draw.rs
+index fea4266..23984ae 100644
+--- a/crates/horizon-client-render/src/options_ui/draw.rs
++++ b/crates/horizon-client-render/src/options_ui/draw.rs
+@@ -600,6 +600,9 @@ impl OptionsUi {
+                 );
+             }
+             self.settings_search = search;
++            if self.page() == Page::KeyBinds {
++                self.draw_keybinds_touch_preview_button(batch, atlas, cursor);
++            }
+         }
+         FrameDraw::Tooltip(tooltip, tooltip_rect)
+     }
+diff --git a/crates/horizon-client-render/src/options_ui/layout.rs b/crates/horizon-client-render/src/options_ui/layout.rs
+index bde2115..6a33282 100644
+--- a/crates/horizon-client-render/src/options_ui/layout.rs
++++ b/crates/horizon-client-render/src/options_ui/layout.rs
+@@ -103,7 +103,12 @@ impl OptionsUi {
+             page,
+             Page::Video | Page::Controls | Page::KeyBinds | Page::ModBrowser
+         ) {
+-            self.settings_search.x = cx - 100.0;
++            // Leave room for the preview button on narrow GUIs.
++            self.settings_search.x = if page == Page::KeyBinds {
++                (cx - 100.0).max(74.0)
++            } else {
++                cx - 100.0
++            };
+             self.settings_search.y = 17.0;
+         }
+         let done = |y: f32| button(cx - 100.0, y, 200.0, tr("gui.done"), Act::Done);
+diff --git a/crates/horizon-client-render/src/touch/custom.rs b/crates/horizon-client-render/src/touch/custom.rs
+index ebe1027..859f6c6 100644
+--- a/crates/horizon-client-render/src/touch/custom.rs
++++ b/crates/horizon-client-render/src/touch/custom.rs
+@@ -196,13 +196,13 @@ impl TouchControls {
+         self.holding_use = false;
+     }
+
+-    pub(super) fn draw_custom(&self, b: &mut HudBatch, a: &HudAtlas) {
++    pub(super) fn draw_custom(&self, b: &mut HudBatch, a: &HudAtlas, preview: bool) {
+         for (i, button) in self.settings.custom_buttons.iter().enumerate() {
+             let p = self.custom_placement(i);
+             if p.opacity <= 0.0 {
+                 continue;
+             }
+-            let pressed = self.custom_fingers.values().any(|k| *k == button.key);
++            let pressed = !preview && self.custom_fingers.values().any(|k| *k == button.key);
+             let color = rgba(255, 255, 255, draw::alpha(p.opacity));
+             let bounds = draw::square(b, p.center, p.size);
+             draw::button(b, a, bounds, &button.label(), pressed, color);
+diff --git a/crates/horizon-client-render/src/touch/draw.rs b/crates/horizon-client-render/src/touch/draw.rs
+index 4ba34a0..7197646 100644
+--- a/crates/horizon-client-render/src/touch/draw.rs
++++ b/crates/horizon-client-render/src/touch/draw.rs
+@@ -43,45 +43,62 @@ impl TouchControls {
+
+     /// Draws every visible control, then the tap marker in the tap schemes.
+     pub fn draw(&self, b: &mut HudBatch, a: &HudAtlas) {
+-        let state = self.state();
++        self.draw_controls(b, a, false);
++    }
++
++    /// Draw the world controls at rest for the Key Binds page. Unlike draw,
++    /// this ignores live touches and latches and keeps dynamic sticks at home.
++    pub fn draw_preview(&self, b: &mut HudBatch, a: &HudAtlas) {
++        self.draw_controls(b, a, true);
++    }
++
++    fn draw_controls(&self, b: &mut HudBatch, a: &HudAtlas, preview: bool) {
++        let state = if preview { PadState::default() } else { self.state() };
+         for control in Control::ALL {
+             // Drawn once by the shell as a persistent overlay on every screen.
+             if control == Control::Keyboard {
+                 continue;
+             }
+-            if !self.visible(control) {
++            // Preview the configured scheme independently of hardware, HUD and
++            // transient in-world visibility. Respect explicitly hidden buttons.
++            let visible = if preview { self.settings.visible(control) } else { self.visible(control) };
++            if !visible {
+                 continue;
+             }
+             let p = self.placement(control);
+             let color = rgba(255, 255, 255, alpha(p.opacity));
+             if control == Control::Move {
+                 if self.settings.experimental_pixel_touch {
+-                    self.draw_pixel_move(b, a, &state);
++                    self.draw_pixel_move(b, a, &state, preview);
+                     continue;
+                 }
+-                self.draw_move(b, a, p, &state, color);
++                self.draw_move(b, a, p, &state, color, preview);
+                 continue;
+             }
+             let bounds = control_bounds(b, p.center, p.effective_width(), p.size);
+             let rect = p.rect(self.aspect());
+-            let touched = self
+-                .fingers
+-                .values()
+-                .any(|(_, point)| layout::contains(rect, *point));
++            let touched = !preview
++                && self
++                    .fingers
++                    .values()
++                    .any(|(_, point)| layout::contains(rect, *point));
+             // The D-pad's centre is a double-tap control, not a hold: one tap
+             // only starts the sequence, so it must not look pressed until the
+             // crouch actually latches.
+             let double_tap = self.double_tap_sneak(control);
+-            let pressed = (self.held(control, &state) || touched || self.touchpad_builtin_pressed(control))
++            let pressed = !preview
++                && (self.held(control, &state) || touched || self.touchpad_builtin_pressed(control))
+                 && !double_tap;
+             if self.settings.experimental_pixel_touch
+-                && self.draw_pixel_button(b, a, control, bounds, pressed)
++                && self.draw_pixel_button(b, a, control, bounds, pressed, preview)
+             {
+                 continue;
+             }
+             styled_button(b, a, bounds, &self.label(control), pressed, color, self.settings.button_style);
+         }
+-        if !self.auxiliary_only && !(self.settings.experimental_pixel_touch && self.hud_hidden) {
++        if (preview || !self.auxiliary_only)
++            && (preview || !(self.settings.experimental_pixel_touch && self.hud_hidden))
++        {
+             for (index, extra) in self.settings.extra_buttons.iter().enumerate() {
+                 let p = self.extra_placement(index);
+                 // Inventory and Swap hands sometimes arrive as extra bindings.
+@@ -90,8 +107,9 @@ impl TouchControls {
+                 if self.settings.experimental_pixel_touch && p.center[1] < 0.3 {
+                     continue;
+                 }
+-                let pressed = self.extra_latched.contains(&index)
+-                    || self.fingers.values().any(|(role, _)| matches!(role, super::Role::Extra(i) if *i == index));
++                let pressed = !preview
++                    && (self.extra_latched.contains(&index)
++                        || self.fingers.values().any(|(role, _)| matches!(role, super::Role::Extra(i) if *i == index)));
+                 let bounds = control_bounds(b, p.center, p.effective_width(), p.size);
+                 let caption = extra.label_text.as_deref().unwrap_or(extra.label.as_str());
+                 let colour = rgba(255, 255, 255, alpha(p.opacity));
+@@ -106,8 +124,8 @@ impl TouchControls {
+                 }
+             }
+         }
+-        self.draw_custom(b, a);
+-        if let Some(point) = self.pointer() {
++        self.draw_custom(b, a, preview);
++        if !preview && let Some(point) = self.pointer() {
+             let center = [point[0] * b.width, point[1] * b.height];
+             let radius = self.settings.circle_size / 2.0;
+             ring(b, a, center, radius + 0.7, rgba(0, 0, 0, 110));
+@@ -124,9 +142,24 @@ impl TouchControls {
+     /// The persistent keyboard button, using the same atlas, shape, opacity
+     /// and label treatment as every other touch control.
+     pub fn draw_keyboard_overlay(&self, b: &mut HudBatch, a: &HudAtlas, bounds: [f32; 4]) {
++        self.draw_keyboard_inner(b, a, bounds, false);
++    }
++
++    /// The world keyboard button in its resting state for the layout preview.
++    pub fn draw_keyboard_preview(&self, b: &mut HudBatch, a: &HudAtlas, bounds: [f32; 4]) {
++        self.draw_keyboard_inner(b, a, bounds, true);
++    }
++
++    fn draw_keyboard_inner(
++        &self,
++        b: &mut HudBatch,
++        a: &HudAtlas,
++        bounds: [f32; 4],
++        preview: bool,
++    ) {
+         if self.settings.experimental_pixel_touch {
+-            let pressed = self.touchpad_builtin_pressed(Control::Keyboard);
+-            self.draw_pixel_button(b, a, Control::Keyboard, bounds, pressed);
++            let pressed = !preview && self.touchpad_builtin_pressed(Control::Keyboard);
++            self.draw_pixel_button(b, a, Control::Keyboard, bounds, pressed, preview);
+             return;
+         }
+         styled_button(
+@@ -261,15 +294,21 @@ impl TouchControls {
+         p: Placement,
+         state: &PadState,
+         color: u32,
++        preview: bool,
+     ) {
+-        let anchor = self.fingers.values().find_map(|(role, _)| match role {
+-            Role::Move(anchor) => Some(*anchor),
+-            _ => None,
+-        });
++        let anchor = if preview {
++            None
++        } else {
++            self.fingers.values().find_map(|(role, _)| match role {
++                Role::Move(anchor) => Some(*anchor),
++                _ => None,
++            })
++        };
+         let center = match anchor {
+             Some(anchor) if self.dynamic_joystick() => anchor,
+-            // A dynamic joystick only shows while a finger holds it.
+-            None if self.dynamic_joystick() => return,
++            // A dynamic joystick only shows while a finger holds it. The editor
++            // preview shows its configured home so the layout is visible.
++            None if self.dynamic_joystick() && !preview => return,
+             _ => p.center,
+         };
+         let [x, y, width, height] = control_bounds(b, center, p.effective_width(), p.size);
+@@ -579,6 +618,52 @@ mod tests {
+         assert_eq!(vertices(&t, &a), 0);
+     }
+
++    fn preview_picture(t: &TouchControls, a: &HudAtlas) -> Vec<([f32; 2], [f32; 2], u32)> {
++        let mut b = HudBatch::new(
++            [1920, 1080],
++            crate::hud::GuiScale {
++                requested: 0,
++                unicode: false,
++            },
++        );
++        t.draw_preview(&mut b, a);
++        b.vertices
++            .iter()
++            .map(|v| (v.pos, v.uv, v.color))
++            .collect()
++    }
++
++    #[test]
++    fn keybinds_preview_is_at_rest_and_shows_dynamic_sticks_at_home() {
++        let a = atlas();
++        for pixel in [false, true] {
++            let mut t = TouchControls::default();
++            t.settings.experimental_pixel_touch = pixel;
++            t.settings.dynamic_joystick = true;
++            let idle = preview_picture(&t, &a);
++            assert!(!idle.is_empty());
++            // A dynamic joystick is hidden until touched in play, but the
++            // preview has to show where it will appear.
++            let mut live = HudBatch::new(
++                [1920, 1080],
++                crate::hud::GuiScale {
++                    requested: 0,
++                    unicode: false,
++                },
++            );
++            t.draw(&mut live, &a);
++            assert!(idle.len() > live.vertices.len());
++            t.auxiliary_only = true;
++            assert_eq!(preview_picture(&t, &a), idle);
++            t.auxiliary_only = false;
++            t.update(1, [0.1, 0.6], true, false);
++            assert_eq!(preview_picture(&t, &a), idle, "live touches do not change the preview: pixel={pixel}");
++            t.break_progress = 0.5;
++            t.sneaking = true;
++            assert_eq!(preview_picture(&t, &a), idle, "latched or contextual state does not change the preview: pixel={pixel}");
++        }
++    }
++
+     #[test]
+     fn a_dynamic_joystick_shows_only_while_held() {
+         let a = atlas();
+diff --git a/crates/horizon-client-render/src/touch/pixel_controls.rs b/crates/horizon-client-render/src/touch/pixel_controls.rs
+index 7bab3e9..bea08c2 100644
+--- a/crates/horizon-client-render/src/touch/pixel_controls.rs
++++ b/crates/horizon-client-render/src/touch/pixel_controls.rs
+@@ -263,7 +263,13 @@ impl TouchControls {
+         })
+     }
+
+-    pub(super) fn draw_pixel_move(&self, batch: &mut HudBatch, atlas: &HudAtlas, state: &PadState) {
++    pub(super) fn draw_pixel_move(
++        &self,
++        batch: &mut HudBatch,
++        atlas: &HudAtlas,
++        state: &PadState,
++        preview: bool,
++    ) {
+         let opacity = self.pixel_placement(Control::Move).opacity;
+         if self.uses_boat_paddles() {
+             for (index, rect) in self.boat_paddles().into_iter().enumerate() {
+@@ -273,10 +279,12 @@ impl TouchControls {
+                     rect[2] * batch.width,
+                     rect[3] * batch.height,
+                 ];
+-                let pressed = self.touchpad_input_held(super::touchpad::Input::Paddle(index == 0)) || self
+-                    .fingers
+-                    .values()
+-                    .any(|(role, _)| matches!(role, Role::Paddle(left) if *left == (index == 0)));
++                let pressed = !preview
++                    && (self.touchpad_input_held(super::touchpad::Input::Paddle(index == 0))
++                        || self
++                            .fingers
++                            .values()
++                            .any(|(role, _)| matches!(role, Role::Paddle(left) if *left == (index == 0))));
+                 let name = if index == 0 {
+                     "bedrock/04_dpad/left"
+                 } else {
+@@ -288,14 +296,18 @@ impl TouchControls {
+         }
+         if !self.settings.dpad() {
+             let home = self.pixel_placement(Control::Move);
+-            let anchor = self.fingers.values().find_map(|(role, _)| {
+-                if let Role::Move(anchor) = role {
+-                    Some(*anchor)
+-                } else {
+-                    None
+-                }
+-            });
+-            if self.dynamic_joystick() && anchor.is_none() {
++            let anchor = if preview {
++                None
++            } else {
++                self.fingers.values().find_map(|(role, _)| {
++                    if let Role::Move(anchor) = role {
++                        Some(*anchor)
++                    } else {
++                        None
++                    }
++                })
++            };
++            if self.dynamic_joystick() && anchor.is_none() && !preview {
+                 return;
+             }
+             let center = if self.dynamic_joystick() {
+@@ -344,7 +356,8 @@ impl TouchControls {
+                 rect[2] * batch.width,
+                 rect[3] * batch.height,
+             ];
+-            let pressed = (vector[0] == 0.0 || state.left[0] == vector[0])
++            let pressed = !preview
++                && (vector[0] == 0.0 || state.left[0] == vector[0])
+                 && (vector[1] == 0.0 || state.left[1] == vector[1]);
+             let name = match icon {
+                 Icon::Forward => "up",
+@@ -389,6 +402,7 @@ impl TouchControls {
+         control: Control,
+         bounds: [f32; 4],
+         pressed: bool,
++        preview: bool,
+     ) -> bool {
+         let name = match self.pixel_icon(control) {
+             Some(Icon::SwimUp) => "05_movement_extras/waterascend",
+@@ -415,17 +429,19 @@ impl TouchControls {
+             },
+         };
+         let opacity = self.pixel_placement(control).opacity;
+-        let latched = match control {
+-            Control::Sneak => {
+-                !self.vertical_movement
+-                    && !self.swimming
+-                    && !self.mounted
+-                    && (self.sneaking || self.pixel_sneak_latched
+-                        || self.touchpad_input_held(super::touchpad::Input::Builtin(Control::Sneak)))
+-            }
+-            Control::Sprint => self.touchpad_sprint_selection() == Some(true),
+-            _ => false,
+-        };
++        let latched = !preview
++            && match control {
++                Control::Sneak => {
++                    !self.vertical_movement
++                        && !self.swimming
++                        && !self.mounted
++                        && (self.sneaking
++                            || self.pixel_sneak_latched
++                            || self.touchpad_input_held(super::touchpad::Input::Builtin(Control::Sneak)))
++                }
++                Control::Sprint => self.touchpad_sprint_selection() == Some(true),
++                _ => false,
++            };
+         if control == Control::Inventory {
+             bedrock::panel(batch, atlas, bounds, pressed, opacity);
+             let [x, y, width, height] = bounds;
+@@ -447,7 +463,7 @@ impl TouchControls {
+                 opacity,
+             );
+         }
+-        if control == Control::Jump && self.mount_can_jump && self.mount_jump_charge > 0.0 {
++        if !preview && control == Control::Jump && self.mount_can_jump && self.mount_jump_charge > 0.0 {
+             let [x, y, width, height] = bounds;
+             batch.fill(
+                 atlas,
+@@ -458,7 +474,8 @@ impl TouchControls {
+                 crate::hud::rgba(90, 230, 110, 240),
+             );
+         }
+-        if control == Control::Use
++        if !preview
++            && control == Control::Use
+             && let Some(label) = self.context_label.as_ref()
+         {
+             let [x, y, width, height] = bounds;
+@@ -1052,7 +1069,8 @@ mod tests {
+                             &atlas,
+                             control,
+                             [10.0, 10.0, 30.0, 30.0],
+-                            pressed
++                            pressed,
++                            false,
+                         ));
+                         assert!(
+                             !batch.vertices.is_empty(),
+diff --git a/crates/horizon-client-render/src/touch/touchpad.rs b/crates/horizon-client-render/src/touch/touchpad.rs
+index 92f5de5..d8c075f 100644
+--- a/crates/horizon-client-render/src/touch/touchpad.rs
++++ b/crates/horizon-client-render/src/touch/touchpad.rs
+@@ -1775,6 +1775,29 @@ impl TouchControls {
+         atlas: &HudAtlas,
+         context: Context,
+         aspect: f32,
++    ) {
++        self.draw_touchpad_inner(batch, atlas, context, aspect, false);
++    }
++
++    /// Draw every configured world button at rest, including buttons normally
++    /// hidden while a hardware keyboard is attached. Used only by the editor preview.
++    pub fn draw_touchpad_preview(
++        &self,
++        batch: &mut HudBatch,
++        atlas: &HudAtlas,
++        context: Context,
++        aspect: f32,
++    ) {
++        self.draw_touchpad_inner(batch, atlas, context, aspect, true);
++    }
++
++    fn draw_touchpad_inner(
++        &self,
++        batch: &mut HudBatch,
++        atlas: &HudAtlas,
++        context: Context,
++        aspect: f32,
++        preview: bool,
+     ) {
+         let Some(profile) = &self.touchpad else {
+             return;
+@@ -1782,7 +1805,8 @@ impl TouchControls {
+         let (width, height) = (batch.width, batch.height);
+         let bounds = |[x, y, w, h]: [f32; 4]| [x * width, y * height, w * width, h * height];
+         let pressed = |index| {
+-            self.touchpad_contacts.context == Some(context)
++            !preview
++                && self.touchpad_contacts.context == Some(context)
+                 && self.touchpad_contacts.pressed(ButtonId::Custom(index))
+         };
+         for (index, button) in profile
+@@ -1790,7 +1814,9 @@ impl TouchControls {
+             .custom
+             .iter()
+             .enumerate()
+-            .filter(|(_, button)| !self.touchpad_hardware_mode || button.show_in_keyboard_mouse_mode)
++            .filter(|(_, button)| {
++                preview || !self.touchpad_hardware_mode || button.show_in_keyboard_mouse_mode
++            })
+         {
+             let placement = button.geometry.placement(aspect, false);
+             let opacity = combined_opacity(profile.opacity(context), placement.opacity);
+@@ -2547,4 +2573,51 @@ mod tests {
+         assert!(vector[1] < -0.5, "native joystick boat backward: {vector:?}");
+         touch.touchpad_contact(2, TouchPhase::Ended, [x, y + movement.size * 0.45], now);
+     }
++
++    #[test]
++    fn keybinds_preview_shows_the_world_layout_at_rest_even_in_hardware_mode() {
++        let profile = Profile::parse(br#"{
++            "version": 1, "layouts": {"world": [
++                {"id":"custom-98c5dd43-cbd0-46c8-b927-d963b8b7eb13","key":"Space","label":"Jump",
++                  "x":0.8,"y":0.7,"width":0.12,"height":0.12,"opacity":0.6}
++            ]}
++        }"#);
++        let mut controls = TouchControls {
++            touchpad: profile,
++            ..TouchControls::default()
++        };
++        controls.viewport(844, 390);
++        controls.set_touchpad_hardware_mode(true);
++        let atlas = HudAtlas::build(&horizon_assets::resource_source::ResourceSource::directory(
++            std::path::PathBuf::from("/nonexistent/horizon-touch-preview"),
++        ))
++        .unwrap();
++        let mut live = HudBatch::scratch([844, 390]);
++        controls.draw_touchpad(&mut live, &atlas, Context::World, controls.aspect());
++        assert!(live.vertices.is_empty(), "hardware mode hides the opt-out button in play");
++        let picture = |controls: &TouchControls| {
++            let mut batch = HudBatch::scratch([844, 390]);
++            controls.draw_touchpad_preview(&mut batch, &atlas, Context::World, controls.aspect());
++            assert!(!batch.vertices.is_empty());
++            batch
++                .vertices
++                .iter()
++                .map(|v| (v.pos, v.uv, v.color))
++                .collect::<Vec<_>>()
++        };
++        let idle = picture(&controls);
++        controls.set_touchpad_hardware_mode(false);
++        controls.reset_touchpad(Some(Context::World));
++        let now = Instant::now();
++        assert!(
++            controls
++                .touchpad_contact(1, TouchPhase::Started, [0.8, 0.7], now)
++                .consumed
++        );
++        assert_eq!(
++            picture(&controls),
++            idle,
++            "a finger on the button does not draw it pressed in the preview"
++        );
++    }
+ }
+diff --git a/crates/horizon-client/src/game/interface/hud.rs b/crates/horizon-client/src/game/interface/hud.rs
+index 36d2675..808d796 100644
+--- a/crates/horizon-client/src/game/interface/hud.rs
++++ b/crates/horizon-client/src/game/interface/hud.rs
+@@ -114,7 +114,9 @@ impl Game<'_> {
+         // The touch controls' keyboard button and the iOS shell's pointer are
+         // drawn over every screen, the prompts and the debug overlay included.
+         self.touch.viewport(size[0], size[1]);
+-        if let Some(bounds) = self.keyboard_button_rect(batch.width, batch.height) {
++        if !self.ui.options.keybinds_touch_preview()
++            && let Some(bounds) = self.keyboard_button_rect(batch.width, batch.height)
++        {
+             self.touch.draw_keyboard_overlay(batch, &self.gui.atlas, bounds);
+         }
+         #[cfg(target_os = "ios")]
+@@ -871,5 +873,38 @@ impl Game<'_> {
+                 }
+             }
+         }
++        if self.screen == Screen::Options && self.ui.options.keybinds_touch_preview() {
++            self.draw_keybinds_touch_preview(batch);
++        }
++    }
++
++    /// Key Binds: draw the current world touch layout over the editor at rest.
++    /// This is drawing only; touch routing never sees these rectangles, so the
++    /// preview cannot press a game control or change a key binding.
++    fn draw_keybinds_touch_preview(&mut self, batch: &mut HudBatch) {
++        let (width, height) = (batch.width.max(1.0), batch.height.max(1.0));
++        self.touch.viewport(width as u32, height as u32);
++        self.touch.draw_preview(batch, &self.gui.atlas);
++        if self.touch.has_touchpad() {
++            self.touch.draw_touchpad_preview(
++                batch,
++                &self.gui.atlas,
++                horizon_client_render::touch::touchpad::Context::World,
++                width / height,
++            );
++        }
++        // The keyboard is a persistent overlay in play (and therefore omitted
++        // from TouchControls::draw). Show it at its world position as well.
++        let bounds = self.touch.keyboard_rect(
++            batch.width,
++            batch.height,
++            Some(self.world_keyboard_safe_origin()),
++        );
++        self.touch
++            .draw_keyboard_preview(batch, &self.gui.atlas, bounds);
++        // Keep the toggle above the preview even if a world control covers it.
++        self.ui
++            .options
++            .draw_keybinds_touch_preview_button(batch, &self.gui.atlas, self.cursor.pixel());
+     }
+ }
+diff --git a/crates/horizon-client/src/game/interface/pointer_capture.rs b/crates/horizon-client/src/game/interface/pointer_capture.rs
+index b3633fe..8bb4674 100644
+--- a/crates/horizon-client/src/game/interface/pointer_capture.rs
++++ b/crates/horizon-client/src/game/interface/pointer_capture.rs
+@@ -195,7 +195,7 @@ impl Game<'_> {
+         Some(self.touch.keyboard_rect(width, height, safe_origin))
+     }
+
+-    fn world_keyboard_safe_origin(&self) -> [f32; 2] {
++    pub(super) fn world_keyboard_safe_origin(&self) -> [f32; 2] {
+         #[cfg(target_os = "ios")]
+         if let Some(window) = &self.window
+             && let (Ok(inner), Ok(outer)) = (window.inner_position(), window.outer_position())
