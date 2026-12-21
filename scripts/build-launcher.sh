@@ -99,6 +99,7 @@ sources = [
     root / "patches/nclr-mobile-guest-stack.patch",
     root / "patches/nclr-switcher-cycle.patch",
     root / "patches/nclr-wasm-call-budget.patch",
+    root / "patches/nclr-ios-main-stack.patch",
     root / "scripts/check-applied-overlays.py", root / "patches/java-multiversion.patch",
     root / "scripts/check-multiversion-engine.py",
     root / "tools/multiversion/MIT-minecraft-data.txt",

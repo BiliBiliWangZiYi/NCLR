@@ -47,6 +47,12 @@ jobs:
         env:
           HORIZON_DIR: ${{ runner.temp }}/horizon
         run: bash scripts/prepare-horizon.sh
+      - name: Regression - game launch on a 1 MiB host stack
+        env:
+          HORIZON_DIR: ${{ runner.temp }}/horizon
+        run: |
+          cargo +1.100.0 test --manifest-path "$HORIZON_DIR/Cargo.toml" \
+            -p horizon-guest-stack --features mobile-verifier --lib -- tests::
       - name: P1 - frozen imports and ABI surface gate
         env:
           HORIZON_DIR: ${{ runner.temp }}/horizon

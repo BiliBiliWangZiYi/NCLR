@@ -110,12 +110,25 @@ CHAT_PATCH="$ROOT/patches/nclr-chat-keyboard.patch"
 STACK_PATCH="$ROOT/patches/nclr-mobile-guest-stack.patch"
 SWITCHER_PATCH="$ROOT/patches/nclr-switcher-cycle.patch"
 BUDGET_PATCH="$ROOT/patches/nclr-wasm-call-budget.patch"
+MAIN_STACK_PATCH="$ROOT/patches/nclr-ios-main-stack.patch"
+main_stack_applied=false
 budget_applied=false
 switcher_applied=false
 stack_applied=false
 chat_applied=false
 pointer_applied=false
-if [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH" "$CONTROLS_PATCH" "$PLACEMENT_PATCH" "$TAG_PATCH" "$RECOVERY_PATCH" "$COMPAT_PATCH" "$POINTER_PATCH" "$CHAT_PATCH" "$STACK_PATCH" "$SWITCHER_PATCH" "$BUDGET_PATCH"; then
+if [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH" "$CONTROLS_PATCH" "$PLACEMENT_PATCH" "$TAG_PATCH" "$RECOVERY_PATCH" "$COMPAT_PATCH" "$POINTER_PATCH" "$CHAT_PATCH" "$STACK_PATCH" "$SWITCHER_PATCH" "$BUDGET_PATCH" "$MAIN_STACK_PATCH"; then
+    terrain_applied=true
+    controls_applied=true
+    placement_applied=true
+    compat_applied=true
+    pointer_applied=true
+    chat_applied=true
+    stack_applied=true
+    switcher_applied=true
+    budget_applied=true
+    main_stack_applied=true
+elif [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH" "$CONTROLS_PATCH" "$PLACEMENT_PATCH" "$TAG_PATCH" "$RECOVERY_PATCH" "$COMPAT_PATCH" "$POINTER_PATCH" "$CHAT_PATCH" "$STACK_PATCH" "$SWITCHER_PATCH" "$BUDGET_PATCH"; then
     terrain_applied=true
     controls_applied=true
     placement_applied=true
@@ -243,6 +256,10 @@ fi
 
 if [ "$budget_applied" = false ]; then
     apply_horizon_patch "$BUDGET_PATCH"
+fi
+
+if [ "$main_stack_applied" = false ]; then
+    apply_horizon_patch "$MAIN_STACK_PATCH"
 fi
 
 # The two standalone source directories belong to the new protocol layer.

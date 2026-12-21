@@ -6699,16 +6699,13 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
 - (void)launchTapped {
     if (self.launchScheduled || NCLRHardwareGameActive ||
         NCLRResourcePreparer.shared.preparing || self.checkingAccount) return;
-    if (!NCLRLegacyTouchDispatch()) {
-        [self launchGameIfReady];
-        return;
-    }
-
-    // winit runs a nested main run loop. Enter it after UIKit finishes
-    // dispatching the launch tap so subsequent touches can be delivered.
+    // Unwind the SwiftUI button and UIKit gesture handlers before entering
+    // winit's nested run loop, including on hosts with a small main stack.
     self.launchScheduled = YES;
     [self updateLaunchControlsAnimated:NO];
-    NCLRLog(@"touch diag: launch scheduled dispatchDepth=%lu", (unsigned long)NCLRLegacyUIKitDispatchDepth);
+    if (NCLRLegacyTouchDispatch()) {
+        NCLRLog(@"touch diag: launch scheduled dispatchDepth=%lu", (unsigned long)NCLRLegacyUIKitDispatchDepth);
+    }
     CFRunLoopRef runLoop = CFRunLoopGetMain();
     CFRunLoopPerformBlock(runLoop, kCFRunLoopDefaultMode, ^{
         self.launchScheduled = NO;
@@ -6750,7 +6747,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
             if (![auth.selectedAccount[@"key"] isEqual:account[@"key"]]) return;
             account = renewed;
             if ([auth.uuid isEqual:account[@"uuid"]]) [auth loadMicrosoftAccount:account];
-            [self launchGameIfReady];
+            [self launchTapped];
         }];
         return;
     }
@@ -6864,7 +6861,11 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     }
     int result = [NCLRGameLaunchCoordinator runFromWindow:self.view.window resources:resources
                                                  gameHome:game sessionPath:sessionPath];
-    if (result != 0) [self showLaunchError:@"引擎未接受启动请求，请重新登录或重新启动应用。"];
+    if (result == 5) {
+        [self showLaunchError:@"无法为游戏主线程预留足够的栈空间。请关闭其他应用后重试，或尝试独立安装 NCLR。"];
+    } else if (result != 0) {
+        [self showLaunchError:@"引擎未接受启动请求，请重新登录或重新启动应用。"];
+    }
 }
 
 - (void)prepareProgress:(NSNotification *)note {
