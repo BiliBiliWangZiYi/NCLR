@@ -388,13 +388,19 @@ pub extern "C" fn horizon_ios_text_commit(value: *const c_char) {
     let _ = value;
 }
 
-/// Fraction of the game window below the software keyboard's top edge.
+/// Keyboard edges and safe insets as fractions of the game view height.
+/// Equal edges clear the keyboard when it leaves the window.
 #[unsafe(no_mangle)]
-pub extern "C" fn horizon_ios_set_keyboard_overlap(fraction: f32) {
+pub extern "C" fn horizon_ios_set_keyboard_frame(
+    top: f64,
+    bottom: f64,
+    safe_top: f64,
+    safe_bottom: f64,
+) {
     #[cfg(target_os = "ios")]
-    horizon_client::chat::set_ios_keyboard_overlap(fraction);
+    horizon_client::chat::set_ios_keyboard_frame([top, bottom, safe_top, safe_bottom]);
     #[cfg(not(target_os = "ios"))]
-    let _ = fraction;
+    let _ = (top, bottom, safe_top, safe_bottom);
 }
 
 /// Hands the text-input view to the UIKit shell. While these hooks are

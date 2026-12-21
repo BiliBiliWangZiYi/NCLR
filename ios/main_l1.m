@@ -93,7 +93,7 @@ extern void horizon_ios_set_virtual_mouse_speed(double speed);
 extern uint32_t horizon_ios_take_touch_haptic(void);
 extern void horizon_ios_audio_output_changed(void);
 extern void horizon_ios_text_commit(const char *text);
-extern void horizon_ios_set_keyboard_overlap(float fraction);
+extern void horizon_ios_set_keyboard_frame(double top, double bottom, double safeTop, double safeBottom);
 extern void horizon_ios_set_text_input_hooks(void (*begin)(void), void (*end)(void));
 extern void horizon_ios_set_file_picker_hook(void (*hook)(uint64_t request, const char *destination, const char *extensions));
 extern void horizon_ios_file_picker_done(uint64_t request, int32_t copied);
@@ -11804,12 +11804,43 @@ static void NCLRTextInputBackspace(void) {
 }
 @end
 
+// All rectangles here are in the game view's coordinate space. A guide can
+// briefly cover the whole view during layout, or just the home indicator
+// when a floating keyboard leaves an iPad window.
+static CGRect NCLRKeyboardInView(CGRect bounds, UIEdgeInsets safe, CGRect keyboard,
+                                 CGRect guide, BOOL *followingFloatingGuide) {
+    CGFloat ceilingY = CGRectGetMinY(bounds) + safe.top;
+    CGFloat floorY = CGRectGetMaxY(bounds) - safe.bottom;
+    CGFloat width = CGRectGetWidth(bounds) - safe.left - safe.right;
+    CGRect frame = CGRectIntersection(bounds, keyboard);
+    CGRect live = CGRectIntersection(bounds, guide);
+    // Reject full-height placeholders from either source, but allow a real
+    // floating keyboard at the top when it leaves usable space below.
+    BOOL hasFrame = !CGRectIsEmpty(frame) && CGRectGetMinY(frame) < floorY
+        && (CGRectGetMinY(frame) > ceilingY + 1 || CGRectGetMaxY(frame) < floorY - 1);
+    BOOL hasGuide = !CGRectIsEmpty(live) && CGRectGetMinY(live) < floorY
+        && (CGRectGetMinY(live) > ceilingY + 1 || CGRectGetMaxY(live) < floorY - 1);
+    // A full-width docked frame from UIKit wins over an unlaid-out guide.
+    if (hasFrame && CGRectGetWidth(frame) >= width - 1 && CGRectGetMaxY(frame) >= floorY - 1) {
+        *followingFloatingGuide = NO;
+        return frame;
+    }
+    if (hasGuide && (CGRectGetWidth(live) < width - 1 || CGRectGetMaxY(live) < floorY - 1)) {
+        *followingFloatingGuide = YES;
+        return live;
+    }
+    if (*followingFloatingGuide && !hasGuide) return CGRectNull;
+    if (hasFrame) return frame;
+    return hasGuide ? live : CGRectNull;
+}
+
 @interface NCLRTextInput : NSObject <UITextViewDelegate>
 @property (nonatomic, strong) UITextView *textView;
 @property (nonatomic, copy) NSString *lastText;
 @property (nonatomic, strong) UIView *keyboardMarker;
 @property (nonatomic, assign) CGRect keyboardScreenFrame;
 @property (nonatomic, assign) BOOL keyboardHidden;
+@property (nonatomic, assign) BOOL followingFloatingGuide;
 @property (nonatomic, strong) CADisplayLink *keyboardLink;
 @property (nonatomic, assign) BOOL previouslyFollowedUndockedKeyboard;
 + (instancetype)shared;
@@ -11832,7 +11863,8 @@ static void NCLRTextInputBackspace(void) {
     self.keyboardMarker = nil;
     self.keyboardScreenFrame = CGRectNull;
     self.keyboardHidden = NO;
-    horizon_ios_set_keyboard_overlap(0);
+    self.followingFloatingGuide = NO;
+    horizon_ios_set_keyboard_frame(0, 0, 0, 0);
 }
 
 - (void)keyboardFrameChanged:(NSNotification *)note {
@@ -11843,7 +11875,8 @@ static void NCLRTextInputBackspace(void) {
     self.keyboardScreenFrame = self.keyboardHidden || !frame ? CGRectNull : frame.CGRectValue;
     // A will-change notification contains the destination, not the current
     // animation frame. Let the next display tick sample it after layout.
-    if (self.keyboardHidden) horizon_ios_set_keyboard_overlap(0);
+    self.followingFloatingGuide = NO;
+    if (self.keyboardHidden) horizon_ios_set_keyboard_frame(0, 0, 0, 0);
 }
 
 - (void)trackKeyboard:(CADisplayLink *)link {
@@ -11856,44 +11889,45 @@ static void NCLRTextInputBackspace(void) {
     }
     CGRect bounds = view.bounds;
     if (CGRectIsEmpty(bounds)) return;
-    CGFloat bottom = CGRectGetMaxY(bounds);
-    CGFloat top = bottom;
+    UIEdgeInsets safe = view.safeAreaInsets;
+    CGRect visible = CGRectNull;
     if (!self.keyboardHidden) {
-        // Notifications use screen coordinates. Reconvert every frame because
-        // an iPad window can resize or move while the keyboard stays in place.
+        // Reconvert on each tick: the window can move under a stationary
+        // keyboard in Split View or Stage Manager.
         CGRect keyboard = CGRectNull;
         if (!CGRectIsNull(self.keyboardScreenFrame)) {
             keyboard = [view convertRect:self.keyboardScreenFrame
                       fromCoordinateSpace:window.windowScene.screen.coordinateSpace];
         }
         CGRect guide = view.keyboardLayoutGuide.layoutFrame;
-        BOOL guideValid = !CGRectIsEmpty(guide) && CGRectIntersectsRect(bounds, guide)
-            && CGRectGetMinY(guide) > CGRectGetMinY(bounds)
-            && CGRectGetMinY(guide) < bottom - view.safeAreaInsets.bottom;
-        // An undocked keyboard can move without a fresh frame notification.
-        // Ignore an unlaid-out guide at y=0, which used to lift chat to the top.
-        BOOL floating = guideValid && (CGRectGetMaxY(guide) < bottom - view.safeAreaInsets.bottom
-            || CGRectGetWidth(guide) < CGRectGetWidth(bounds) - view.safeAreaInsets.left - view.safeAreaInsets.right);
-        if (floating || (guideValid && (CGRectIsNull(keyboard) || CGRectGetMinY(keyboard) <= CGRectGetMinY(bounds)))) {
-            top = CGRectGetMinY(guide);
-        } else if (CGRectIntersectsRect(bounds, keyboard) && CGRectGetMinY(keyboard) > CGRectGetMinY(bounds)) {
-            top = CGRectGetMinY(keyboard);
-        }
-        // Only sample the presentation layer while the guide is animating
-        // toward the same edge. At rest the measured keyboard is authoritative.
+        BOOL following = self.followingFloatingGuide;
+        visible = NCLRKeyboardInView(bounds, safe, keyboard, guide, &following);
+        self.followingFloatingGuide = following;
+
+        // Follow the animation only when its destination matches the chosen
+        // frame. Track both edges so a floating keyboard can pass above chat.
         CALayer *animated = marker.layer.presentationLayer;
-        if (animated && marker.layer.animationKeys.count && fabs(CGRectGetMinY(marker.frame) - top) < 1.0) {
-            CGFloat edge = CGRectGetMinY(animated.frame);
-            if (edge > CGRectGetMinY(bounds) && edge <= bottom) top = edge;
+        BOOL hiding = CGRectIsEmpty(visible) && CGRectGetMinY(guide) >= CGRectGetMaxY(bounds) - safe.bottom;
+        if (animated && marker.layer.animationKeys.count &&
+            (hiding || (!CGRectIsEmpty(visible) &&
+             fabs(CGRectGetMinY(marker.frame) - CGRectGetMinY(visible)) < 1 &&
+             fabs(CGRectGetMaxY(marker.frame) - CGRectGetMaxY(visible)) < 1))) {
+            CGRect moving = animated.frame;
+            if (CGRectGetMinY(moving) > CGRectGetMinY(bounds) + safe.top) {
+                visible = CGRectIntersection(bounds, moving);
+            }
         }
     }
-    CGFloat overlap = bottom - top;
-    if (!self.textView.window && overlap <= view.safeAreaInsets.bottom) {
-        [self stopKeyboardTracking];
+    CGFloat origin = CGRectGetMinY(bounds);
+    CGFloat height = CGRectGetHeight(bounds);
+    if (CGRectIsEmpty(visible) || CGRectGetMinY(visible) >= CGRectGetMaxY(bounds) - safe.bottom) {
+        if (!self.textView.window) [self stopKeyboardTracking];
+        else horizon_ios_set_keyboard_frame(0, 0, 0, 0);
         return;
     }
-    horizon_ios_set_keyboard_overlap(overlap > view.safeAreaInsets.bottom
-        ? (float)(overlap / CGRectGetHeight(bounds)) : 0);
+    horizon_ios_set_keyboard_frame((CGRectGetMinY(visible) - origin) / height,
+                                   (CGRectGetMaxY(visible) - origin) / height,
+                                   safe.top / height, safe.bottom / height);
 }
 
 - (void)startKeyboardTracking:(UIWindow *)window {
@@ -11911,7 +11945,7 @@ static void NCLRTextInputBackspace(void) {
         [marker.topAnchor constraintEqualToAnchor:view.keyboardLayoutGuide.topAnchor],
         [marker.leadingAnchor constraintEqualToAnchor:view.leadingAnchor],
         [marker.widthAnchor constraintEqualToConstant:1],
-        [marker.heightAnchor constraintEqualToConstant:1],
+        [marker.bottomAnchor constraintEqualToAnchor:view.keyboardLayoutGuide.bottomAnchor],
     ]];
     for (NSString *name in @[UIKeyboardWillChangeFrameNotification, UIKeyboardDidChangeFrameNotification,
                              UIKeyboardDidShowNotification, UIKeyboardDidHideNotification]) {
