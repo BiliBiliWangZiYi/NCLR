@@ -388,6 +388,15 @@ pub extern "C" fn horizon_ios_text_commit(value: *const c_char) {
     let _ = value;
 }
 
+/// Fraction of the game window below the software keyboard's top edge.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_set_keyboard_overlap(fraction: f32) {
+    #[cfg(target_os = "ios")]
+    horizon_client::chat::set_ios_keyboard_overlap(fraction);
+    #[cfg(not(target_os = "ios"))]
+    let _ = fraction;
+}
+
 /// Hands the text-input view to the UIKit shell. While these hooks are
 /// installed, `set_ime_allowed` shows the shell's IME-capable view (a real
 /// UITextView, so a Chinese keyboard can compose) instead of winit's plain

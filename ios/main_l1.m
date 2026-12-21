@@ -93,6 +93,7 @@ extern void horizon_ios_set_virtual_mouse_speed(double speed);
 extern uint32_t horizon_ios_take_touch_haptic(void);
 extern void horizon_ios_audio_output_changed(void);
 extern void horizon_ios_text_commit(const char *text);
+extern void horizon_ios_set_keyboard_overlap(float fraction);
 extern void horizon_ios_set_text_input_hooks(void (*begin)(void), void (*end)(void));
 extern void horizon_ios_set_file_picker_hook(void (*hook)(uint64_t request, const char *destination, const char *extensions));
 extern void horizon_ios_file_picker_done(uint64_t request, int32_t copied);
@@ -11707,12 +11708,65 @@ static void NCLRTextInputBackspace(void) {
 @interface NCLRTextInput : NSObject <UITextViewDelegate>
 @property (nonatomic, strong) UITextView *textView;
 @property (nonatomic, copy) NSString *lastText;
+@property (nonatomic, strong) UIView *keyboardMarker;
+@property (nonatomic, strong) CADisplayLink *keyboardLink;
+@property (nonatomic, assign) BOOL previouslyFollowedUndockedKeyboard;
 + (instancetype)shared;
 - (void)begin;
 - (void)end;
 @end
 
 @implementation NCLRTextInput
+- (void)stopKeyboardTracking {
+    [self.keyboardLink invalidate];
+    self.keyboardLink = nil;
+    UIWindow *window = self.keyboardMarker.window;
+    [self.keyboardMarker removeFromSuperview];
+    self.keyboardMarker = nil;
+    window.keyboardLayoutGuide.followsUndockedKeyboard = self.previouslyFollowedUndockedKeyboard;
+    horizon_ios_set_keyboard_overlap(0);
+}
+
+- (void)trackKeyboard:(CADisplayLink *)link {
+    UIView *marker = self.keyboardMarker;
+    UIWindow *window = marker.window;
+    CGFloat height = CGRectGetHeight(window.bounds);
+    if (!window || height <= 0) {
+        [self stopKeyboardTracking];
+        return;
+    }
+    // Follow the animated edge, not the final frame of a keyboard notification.
+    CALayer *layer = marker.layer.presentationLayer ?: marker.layer;
+    CGFloat overlap = CGRectGetMaxY(window.bounds) - CGRectGetMinY(layer.frame);
+    // The guide rests on the bottom safe area when the software keyboard is hidden.
+    if (!self.textView.window && overlap <= window.safeAreaInsets.bottom + 0.5) {
+        [self stopKeyboardTracking];
+        return;
+    }
+    horizon_ios_set_keyboard_overlap(overlap > window.safeAreaInsets.bottom + 0.5
+        ? (float)MIN(1.0, overlap / height) : 0);
+}
+
+- (void)startKeyboardTracking:(UIWindow *)window {
+    if (self.keyboardMarker.window == window) return;
+    [self stopKeyboardTracking];
+    UIView *marker = [[UIView alloc] initWithFrame:CGRectMake(0, CGRectGetMaxY(window.bounds), 1, 1)];
+    marker.userInteractionEnabled = NO;
+    marker.translatesAutoresizingMaskIntoConstraints = NO;
+    [window addSubview:marker];
+    self.keyboardMarker = marker;
+    self.previouslyFollowedUndockedKeyboard = window.keyboardLayoutGuide.followsUndockedKeyboard;
+    window.keyboardLayoutGuide.followsUndockedKeyboard = YES;
+    [NSLayoutConstraint activateConstraints:@[
+        [marker.topAnchor constraintEqualToAnchor:window.keyboardLayoutGuide.topAnchor],
+        [marker.leadingAnchor constraintEqualToAnchor:window.leadingAnchor],
+        [marker.widthAnchor constraintEqualToConstant:1],
+        [marker.heightAnchor constraintEqualToConstant:1],
+    ]];
+    self.keyboardLink = [CADisplayLink displayLinkWithTarget:self selector:@selector(trackKeyboard:)];
+    [self.keyboardLink addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+}
+
 + (instancetype)shared {
     static NCLRTextInput *input;
     static dispatch_once_t once;
@@ -11741,12 +11795,20 @@ static void NCLRTextInputBackspace(void) {
     // from an empty line, so editing (backspace, selection) no longer matched
     // the text the player saw.
     [window addSubview:self.textView];
+    [self startKeyboardTracking:window];
     [self.textView becomeFirstResponder];
 }
 
 - (void)end {
+    if (!self.textView.window) return;
     [self.textView resignFirstResponder];
     [self.textView removeFromSuperview];
+    // Follow dismissal to the bottom. Bound tracking if another responder
+    // takes over the keyboard without a hide animation.
+    CADisplayLink *link = self.keyboardLink;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        if (self.keyboardLink == link && !self.textView.window) [self stopKeyboardTracking];
+    });
 }
 
 - (void)textViewDidChange:(UITextView *)textView {

@@ -106,8 +106,17 @@ terrain_applied=false
 COMPAT_PATCH="$ROOT/patches/nclr-legacy-waterlogging.patch"
 compat_applied=false
 POINTER_PATCH="$ROOT/patches/nclr-menu-pointer.patch"
+CHAT_PATCH="$ROOT/patches/nclr-chat-keyboard.patch"
+chat_applied=false
 pointer_applied=false
-if [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH" "$CONTROLS_PATCH" "$PLACEMENT_PATCH" "$TAG_PATCH" "$RECOVERY_PATCH" "$COMPAT_PATCH" "$POINTER_PATCH"; then
+if [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH" "$CONTROLS_PATCH" "$PLACEMENT_PATCH" "$TAG_PATCH" "$RECOVERY_PATCH" "$COMPAT_PATCH" "$POINTER_PATCH" "$CHAT_PATCH"; then
+    terrain_applied=true
+    controls_applied=true
+    placement_applied=true
+    compat_applied=true
+    pointer_applied=true
+    chat_applied=true
+elif [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH" "$CONTROLS_PATCH" "$PLACEMENT_PATCH" "$TAG_PATCH" "$RECOVERY_PATCH" "$COMPAT_PATCH" "$POINTER_PATCH"; then
     terrain_applied=true
     controls_applied=true
     placement_applied=true
@@ -185,6 +194,10 @@ fi
 
 if [ "$pointer_applied" = false ]; then
     apply_horizon_patch "$POINTER_PATCH"
+fi
+
+if [ "$chat_applied" = false ]; then
+    apply_horizon_patch "$CHAT_PATCH"
 fi
 
 # The two standalone source directories belong to the new protocol layer.

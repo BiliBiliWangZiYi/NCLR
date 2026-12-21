@@ -1,0 +1,100 @@
+--- a/crates/horizon-client-render/src/chat.rs
++++ b/crates/horizon-client-render/src/chat.rs
+@@ -1771,7 +1771,30 @@
+     }
+     s.to_owned()
+ }
++#[cfg(target_os = "ios")]
++static IOS_KEYBOARD_OVERLAP: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
++
++#[cfg(target_os = "ios")]
++pub fn set_ios_keyboard_overlap(fraction: f32) {
++    IOS_KEYBOARD_OVERLAP.store(fraction.to_bits(), std::sync::atomic::Ordering::Relaxed);
++}
++
+ impl ChatScreen {
++    // Resizing the screen would recreate the editor and lose its selection.
++    // Keep the viewport unchanged and move the live field and its hit targets.
++    #[cfg(any(target_os = "ios", test))]
++    fn position_above_keyboard(&mut self, overlap: f32) {
++        if self.layout != SuggestLayout::CHAT {
++            return;
++        }
++        let inset = (self.height as f32 * overlap.clamp(0.0, 1.0)).ceil() as i32;
++        let y = (self.height - inset - 12).max(2);
++        if let Some(list) = &mut self.suggestions {
++            list.rect[1] += y - self.input.y;
++        }
++        self.input.y = y;
++    }
++
+     /// `ChatScreen.init`: the input at the bottom, focused, holding `initial`,
+     /// which is a draft when `is_draft` (`ChatComponent.createScreen`).
+     pub fn new(
+@@ -2188,7 +2211,7 @@
+             self.input.screen_x(m, 0) + self.input.inner_width() - width,
+         );
+         let y = if self.layout.anchor_to_bottom {
+-            self.height - 12
++            self.input.y
+         } else {
+             72
+         };
+@@ -2530,7 +2553,11 @@
+         blink_ms: u64,
+         background: i32,
+     ) -> Vec<Draw> {
+-        let (w, h) = (self.width, self.height);
++        #[cfg(target_os = "ios")]
++        self.position_above_keyboard(f32::from_bits(
++            IOS_KEYBOARD_OVERLAP.load(std::sync::atomic::Ordering::Relaxed),
++        ));
++        let (w, h) = (self.width, self.input.y + 12);
+         let mut out = Vec::new();
+         if self.layout.anchor_to_bottom {
+             d::fill(&mut out, 2, h - 14, w - 2, h - 2, background);
+--- a/crates/horizon-client-render/src/chat_tests.rs
++++ b/crates/horizon-client-render/src/chat_tests.rs
+@@ -62,6 +62,42 @@
+     );
+     screen.key(&m, &c, &VecDeque::new(), K::Escape, false, false);
+     assert!(screen.take_suggestion_completion().is_none());
++}
++
++#[test]
++fn keyboard_moves_chat_and_completion_hits_without_replacing_the_editor() {
++    use winit::keyboard::KeyCode as K;
++    let font = font();
++    let m = Measure(&font);
++    let registries = Registries {
++        players: vec!["Steve".into()],
++        ..Registries::default()
++    };
++    let c = Commands {
++        dispatcher: crate::command::vanilla::game_dispatcher(),
++        registries: &registries,
++    };
++    let mut screen = ChatScreen::new(&m, &c, "", false, 0, 640, 360, full());
++    screen.position_above_keyboard(0.5);
++    screen.type_text(&m, &c, "hi st");
++    screen.key(&m, &c, &VecDeque::new(), K::Tab, false, false);
++    let [x, y, _, h] = screen.suggestions.as_ref().unwrap().rect;
++    assert_eq!(y + h, 165);
++    assert!(screen.takes_click(10.0, 170.0));
++    assert!(!screen.takes_click(10.0, 350.0));
++    screen.input.highlight = 2;
++    for overlap in [0.25, 0.25, 0.0] {
++        screen.position_above_keyboard(overlap);
++        assert_eq!(screen.input.highlight, 2);
++        assert_eq!(screen.value(), "hi st");
++        assert_eq!(screen.input.y, 348 - (360.0 * overlap) as i32);
++        assert_eq!(screen.suggestions.as_ref().unwrap().rect[1] + h, screen.input.y - 3);
++    }
++    assert!(screen.takes_click(f64::from(x + 1), f64::from(y + 181)));
++    let mut block = ChatScreen::command_block(&m, &c, "", 640, 360);
++    let original_y = block.input.y;
++    block.position_above_keyboard(0.5);
++    assert_eq!(block.input.y, original_y);
+ }
+ 
+ #[test]
