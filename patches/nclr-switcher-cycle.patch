@@ -1,0 +1,45 @@
+--- a/crates/horizon-client/src/game/interface/pointer_capture.rs
++++ b/crates/horizon-client/src/game/interface/pointer_capture.rs
+@@ -1165,6 +1165,30 @@
+         Grab, confined_grab_motion_scale, grab_hook_fires, grab_refused, grab_sets_miss_time,
+         studio_suppresses_focus_pause, top_screen_pauses,
+     };
++
++    #[test]
++    #[ignore = "daily"]
++    fn touch_can_cycle_after_gameplay_mappings_are_released() {
++        use super::{KeyCode, Screen};
++        use horizon_client::game_mode_switcher::{GameModeSwitcher, MODES};
++        crate::game::native_entity_refs::tests::with_game(|game| {
++            game.title = None;
++            game.focused = true;
++            game.screen = Screen::GameModeSwitcher;
++            game.gamemode_switcher = Some(GameModeSwitcher::new(MODES[1], Some(MODES[0])));
++            game.touchpad_debug_modifier = Some(KeyCode::F3);
++            game.was_playing = true;
++            game.debug_keys.modifier_down = true;
++            game.track_toggle_screens();
++            assert!(!game.debug_keys.modifier_down);
++            for expected in [MODES[1], MODES[2], MODES[3], MODES[0]] {
++                assert!(game.touchpad_debug_key(KeyCode::F4));
++                assert_eq!(game.gamemode_switcher.as_ref().unwrap().selected, expected);
++            }
++            game.touchpad_debug_modifier = None;
++            assert!(!game.touchpad_debug_key(KeyCode::F4));
++        });
++    }
+ 
+     fn grab(
+         capture: bool,
+@@ -1591,7 +1615,10 @@
+         if modifier {
+             self.touchpad_debug_modifier = Some(key);
+         }
+-        (modifier || overlay || self.debug_keys.modifier_down)
++        // Opening the switcher clears gameplay mappings in track_toggle_screens.
++        // The touch contact still owns the modifier until its finger lifts.
++        let cycle = self.touch_switcher_keys().is_some_and(|keys| keys[1] == key);
++        (modifier || overlay || self.debug_keys.modifier_down || cycle)
+             && self.debug_key(key, horizon_client::debug_keys::KeyAction::Press)
+     }
+ 

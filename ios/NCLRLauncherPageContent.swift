@@ -770,6 +770,12 @@ private struct LauncherPage: View {
                 text("wasm 模组共享的线性内存上限，默认 1024 MB，按 256 MB 调节。设备内存紧张或加载 wasm 模组闪退时调低；调高只放宽上限，不会预占内存。下次启动游戏生效。",
                      11, .regular, "subdued")
             }
+            settingsCard(spacing: 7) {
+                settingValue("WASM 模组执行栈", "guestStackValue")
+                control("guestStack", height: 44)
+                text("默认使用均衡模式。内存紧张时可试用低内存模式。若模组提示栈溢出，请改用高兼容模式。重新启动应用后生效。",
+                     11, .regular, "subdued")
+            }
             settingsCard(spacing: 0) {
                 HStack(spacing: 14) {
                     VStack(alignment: .leading, spacing: 6) {

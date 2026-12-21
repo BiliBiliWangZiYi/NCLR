@@ -1,0 +1,370 @@
+--- a/crates/horizon-guest-stack/Cargo.toml
++++ b/crates/horizon-guest-stack/Cargo.toml
+@@ -9,5 +9,8 @@
+ [target.'cfg(unix)'.dependencies]
+ libc = "0.2"
+ 
++[features]
++mobile-verifier = []
++
+ [lints]
+ workspace = true
+--- a/crates/horizon-guest-stack/src/lib.rs
++++ b/crates/horizon-guest-stack/src/lib.rs
+@@ -4,9 +4,47 @@
+ mod constants;
+ pub use constants::{GUEST_STACK_BYTES, HOST_HEADROOM};
+ 
++/// One budget for the lifetime of the engine, including cached thread checks.
++/// Only the iOS launcher and its host-side Pulley verifier select smaller stacks.
++pub fn guest_bytes() -> usize {
++    #[cfg(any(target_os = "ios", feature = "mobile-verifier"))]
++    {
++        static BYTES: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
++        *BYTES.get_or_init(|| {
++            let value = std::env::var("NCLR_GUEST_STACK_MIB").ok();
++            mobile_bytes(value.as_deref())
++        })
++    }
++    #[cfg(not(any(target_os = "ios", feature = "mobile-verifier")))]
++    {
++        GUEST_STACK_BYTES
++    }
++}
++
++#[cfg(any(target_os = "ios", feature = "mobile-verifier", test))]
++fn mobile_bytes(value: Option<&str>) -> usize {
++    match value {
++        Some("32") => 32 * 1024 * 1024,
++        Some("128") => GUEST_STACK_BYTES,
++        _ => 64 * 1024 * 1024,
++    }
++}
++
++#[test]
++fn mobile_presets_keep_host_headroom() {
++    for (value, mib) in [(Some("32"), 32), (Some("64"), 64), (Some("128"), 128),
++                         (None, 64), (Some("0"), 64), (Some("99999"), 64)] {
++        assert_eq!(mobile_bytes(value) + HOST_HEADROOM, (mib + 8) * 1024 * 1024);
++    }
++}
++
++pub fn thread_bytes() -> usize {
++    guest_bytes() + HOST_HEADROOM
++}
++
+ /// Spawn guarantees the reservation even on platforms without a stack-size query.
+ pub fn builder() -> std::thread::Builder {
+-    std::thread::Builder::new().stack_size(GUEST_STACK_BYTES + HOST_HEADROOM)
++    std::thread::Builder::new().stack_size(thread_bytes())
+ }
+ 
+ /// Starts a thread that may enter a guest: guest-sized and named `name`, and in debug builds it
+@@ -49,7 +87,7 @@
+     {
+         // SAFETY: pthread_main_np only reads the calling thread's identity.
+         if inspect_current().is_err() && unsafe { libc::pthread_main_np() } != 0 {
+-            let switched = on_new_stack(REQUIRED + HOST_HEADROOM, |_| {
++            let switched = on_new_stack(thread_bytes() + HOST_HEADROOM, |_| {
+                 // Judged on the new stack: refuses as before if even that is too small.
+                 prepare_main();
+                 body()
+@@ -231,7 +269,7 @@
+ #[cfg(target_os = "linux")]
+ fn prepare() -> std::io::Result<()> {
+     use std::os::unix::process::CommandExt;
+-    let required = (GUEST_STACK_BYTES + HOST_HEADROOM) as libc::rlim_t;
++    let required = thread_bytes() as libc::rlim_t;
+     let mut limit = libc::rlimit {
+         rlim_cur: 0,
+         rlim_max: 0,
+@@ -308,8 +346,6 @@
+     }
+ }
+ 
+-const REQUIRED: usize = GUEST_STACK_BYTES + HOST_HEADROOM;
+-
+ /// A refusal naming what was measured. Leaked once per refusing thread: `check_current` keeps it
+ /// for the thread's life.
+ #[cfg(any(target_os = "linux", target_vendor = "apple", windows))]
+@@ -322,7 +358,7 @@
+ /// A refusal where nothing could be measured: the reason, and the requirement.
+ #[cfg(target_os = "linux")]
+ fn unmeasured(why: &str) -> Result<(), &'static str> {
+-    refuse(format!("{why}; needs {} KiB", REQUIRED / 1024))
++    refuse(format!("{why}; needs {} KiB", thread_bytes() / 1024))
+ }
+ 
+ #[cfg(any(target_os = "linux", target_vendor = "apple", windows))]
+@@ -330,7 +366,7 @@
+     refuse(format!(
+         "the calling thread has {} KiB of stack, needs {} KiB ({measured_by})",
+         size / 1024,
+-        REQUIRED / 1024
++        thread_bytes() / 1024
+     ))
+ }
+ 
+@@ -345,7 +381,7 @@
+         let anchor = 0u8;
+         let anchor = std::hint::black_box(&raw const anchor).addr();
+         if (start..end).contains(&anchor) {
+-            return if anchor - start >= REQUIRED {
++            return if anchor - start >= thread_bytes() {
+                 Ok(())
+             } else {
+                 too_small(
+@@ -370,11 +406,11 @@
+             }
+             Some(true) => {
+                 return match main_thread_room() {
+-                    Ok((room, _)) if room >= REQUIRED => Ok(()),
++                    Ok((room, _)) if room >= thread_bytes() => Ok(()),
+                     Ok((room, bound)) => refuse(format!(
+                         "the main thread has {} KiB of stack, needs {} KiB ({bound})",
+                         room / 1024,
+-                        REQUIRED / 1024
++                        thread_bytes() / 1024
+                     )),
+                     Err(why) => {
+                         unmeasured(&format!("cannot measure the main thread's stack: {why}"))
+@@ -400,7 +436,7 @@
+                     "cannot inspect the calling thread stack: pthread_attr_getstacksize failed",
+                 );
+             }
+-            if size < REQUIRED {
++            if size < thread_bytes() {
+                 return too_small(size, "pthread_getattr_np");
+             }
+         }
+@@ -410,14 +446,14 @@
+         // SAFETY: pthread_self names the live calling thread.
+         let size = unsafe { libc::pthread_get_stacksize_np(libc::pthread_self()) };
+         // SAFETY: pthread_main_np only reads the calling thread's identity.
+-        if size < REQUIRED && unsafe { libc::pthread_main_np() } == 0 {
++        if size < thread_bytes() && unsafe { libc::pthread_main_np() } == 0 {
+             return too_small(size, "pthread_get_stacksize_np");
+         }
+-        if size < REQUIRED {
++        if size < thread_bytes() {
+             // For the main thread libpthread answers the soft stack limit unless the stack it was
+             // told about has exactly one guard page: an x86_64 game under Rosetta 2 got 8176 KiB
+             // (the default soft limit) though it links a larger `-stack_size`. The mapping decides:
+-            // the room below this frame, which is why macOS links more than REQUIRED.
++            // the room below this frame, which is why macOS links more than thread_bytes().
+             let anchor = 0u8;
+             let anchor = std::hint::black_box(&raw const anchor).addr();
+             let pthread = format!(
+@@ -425,20 +461,20 @@
+                 size / 1024,
+                 soft_stack_limit()
+             );
+-            match mapped_stack(anchor, REQUIRED, vm_region) {
+-                Ok(mapped) if mapped >= REQUIRED => {}
++            match mapped_stack(anchor, thread_bytes(), vm_region) {
++                Ok(mapped) if mapped >= thread_bytes() => {}
+                 Ok(mapped) => {
+                     return refuse(format!(
+                         "the main thread has {} KiB of stack below this frame, needs {} KiB (its \
+                          mapped stack regions; {pthread})",
+                         mapped / 1024,
+-                        REQUIRED / 1024
++                        thread_bytes() / 1024
+                     ));
+                 }
+                 Err(why) => {
+                     return refuse(format!(
+                         "cannot measure the main thread's stack: {why}; needs {} KiB ({pthread})",
+-                        REQUIRED / 1024
++                        thread_bytes() / 1024
+                     ));
+                 }
+             }
+@@ -450,7 +486,7 @@
+         let mut high = 0;
+         // SAFETY: both pointers refer to writable stack bounds.
+         unsafe { get_current_thread_stack_limits(&mut low, &mut high) };
+-        if high - low < REQUIRED {
++        if high - low < thread_bytes() {
+             return too_small(high - low, "GetCurrentThreadStackLimits");
+         }
+     }
+@@ -790,7 +826,7 @@
+     fn main_stack_is_judged_by_its_limit() {
+         use super::StackBound::{Limit, MappingBelow};
+         const MIB: usize = 1024 * 1024;
+-        let needed = super::GUEST_STACK_BYTES + super::HOST_HEADROOM;
++        let needed = super::thread_bytes();
+         let gap = MIB;
+         // Fits a 32-bit address space too.
+         let top: usize = 0xc000_0000;
+@@ -867,7 +903,7 @@
+     fn the_mapped_stack_ends_at_a_guard_a_gap_or_another_mapping() {
+         use super::Region;
+         const MIB: usize = 1024 * 1024;
+-        let needed = super::GUEST_STACK_BYTES + super::HOST_HEADROOM;
++        let needed = super::thread_bytes();
+         let top: usize = 0xc000_0000;
+         // `mach_vm_region`: the region holding the address, or the next one above it.
+         let query = |regions: Vec<Region>| {
+@@ -1018,7 +1054,7 @@
+         std::thread::Builder::new()
+             .stack_size(1024 * 1024)
+             .spawn(|| {
+-                let guest_sized = super::REQUIRED + super::HOST_HEADROOM;
++                let guest_sized = super::thread_bytes() + super::HOST_HEADROOM;
+                 // Refused first, and that cached refusal doesn't stick on the new stack...
+                 assert!(super::check_current().is_err());
+                 let inside = super::on_new_stack(guest_sized, |_| super::check_current());
+@@ -1036,7 +1072,7 @@
+                 assert!(super::check_current().is_err());
+                 // A new stack smaller than the guest needs is refused.
+                 let small =
+-                    super::on_new_stack(super::GUEST_STACK_BYTES, |_| super::check_current());
++                    super::on_new_stack(super::guest_bytes(), |_| super::check_current());
+                 assert!(small.unwrap().is_err());
+             })
+             .unwrap()
+@@ -1061,7 +1097,7 @@
+             result
+         }
+         // One mapping, so both switches have the same address and size.
+-        let mapped = super::MappedStack::new(super::REQUIRED + 1024 * 1024).unwrap();
++        let mapped = super::MappedStack::new(super::thread_bytes() + 1024 * 1024).unwrap();
+         // Near its top there is room enough...
+         assert_eq!(super::on_stack(&mapped, |_| super::check_current()), Ok(()));
+         // ...and with no check on the outer stack in between, the next switch deep below it must
+--- a/crates/horizon-mod-wasm/Cargo.toml
++++ b/crates/horizon-mod-wasm/Cargo.toml
+@@ -46,7 +46,7 @@
+ # Build the host release verifier with the same interpreter target as iOS.
+ # Registration is driven through `mod_api::__private::part_tests`, so the
+ # verifier includes the API's test fixtures (it is never linked into the game).
+-release-verifier = ["mod_api/testing"]
++release-verifier = ["mod_api/testing", "horizon-guest-stack/mobile-verifier"]
+ # Test instrumentation only; does not alter Wire layout.
+ test-copy-probe = []
+ runtime-fixture = []
+--- a/crates/horizon-mod-wasm/src/runtime.rs
++++ b/crates/horizon-mod-wasm/src/runtime.rs
+@@ -207,12 +207,10 @@
+         .guard_before_linear_memory(false);
+     without_threads(&mut config);
+     config.epoch_interruption(ENGINE_CONFIG.1);
+-    config.max_wasm_stack(horizon_guest_stack::GUEST_STACK_BYTES);
++    config.max_wasm_stack(horizon_guest_stack::guest_bytes());
+     // Wasmtime validates this bound even for synchronous engines. No async
+     // support or fiber execution is enabled by setting its size.
+-    config.async_stack_size(
+-        horizon_guest_stack::GUEST_STACK_BYTES + horizon_guest_stack::HOST_HEADROOM,
+-    );
++    config.async_stack_size(horizon_guest_stack::thread_bytes());
+     config
+ }
+ 
+--- a/crates/horizon-mod-wasm/src/module_cache.rs
++++ b/crates/horizon-mod-wasm/src/module_cache.rs
+@@ -163,7 +163,7 @@
+         // but a policy change still starts a new Horizon cache generation.
+         digest
+             .0
+-            .update((horizon_guest_stack::GUEST_STACK_BYTES as u64).to_le_bytes());
++            .update((horizon_guest_stack::guest_bytes() as u64).to_le_bytes());
+         digest
+             .0
+             .update((horizon_guest_stack::HOST_HEADROOM as u64).to_le_bytes());
+--- a/crates/horizon-mod-wasm/src/module_cache_tests.rs
++++ b/crates/horizon-mod-wasm/src/module_cache_tests.rs
+@@ -118,12 +118,10 @@
+     let mut config = wasmtime::Config::new();
+     crate::runtime::without_threads(&mut config);
+     config.epoch_interruption(crate::runtime::ENGINE_CONFIG.1);
+-    config.max_wasm_stack(horizon_guest_stack::GUEST_STACK_BYTES);
++    config.max_wasm_stack(horizon_guest_stack::guest_bytes());
+     // Wasmtime validates this bound even for synchronous engines. No async
+     // support or fiber execution is enabled by setting its size.
+-    config.async_stack_size(
+-        horizon_guest_stack::GUEST_STACK_BYTES + horizon_guest_stack::HOST_HEADROOM,
+-    );
++    config.async_stack_size(horizon_guest_stack::thread_bytes());
+     config.cranelift_opt_level(wasmtime::OptLevel::None);
+     let other = Engine::new(&config).unwrap();
+     assert_ne!(
+--- a/crates/horizon-mod-wasm/src/bin/nclr-wasm-verify.rs
++++ b/crates/horizon-mod-wasm/src/bin/nclr-wasm-verify.rs
+@@ -135,6 +135,8 @@
+ fn main() {
+     let _ = log::set_logger(&LOGGER);
+     log::set_max_level(log::LevelFilter::Warn);
++    eprintln!("Pulley guest stack: {} MiB, thread: {} MiB",
++        horizon_guest_stack::guest_bytes() >> 20, horizon_guest_stack::thread_bytes() >> 20);
+     let args: Vec<_> = std::env::args().skip(1).collect();
+     let result = std::thread::scope(|scope| {
+         horizon_guest_stack::builder()
+--- a/crates/horizon-client/src/game/world/integrated.rs
++++ b/crates/horizon-client/src/game/world/integrated.rs
+@@ -53,11 +53,6 @@
+ pub(super) const NO_ANSWER: &str =
+     "the integrated server stopped or did not answer within 10 s (the game log says which)";
+ 
+-/// The server thread holds its `Game` by value and runs every tick on it.
+-/// It reserves the same guest limit and host headroom as the main thread.
+-const SERVER_THREAD_STACK: usize =
+-    horizon_guest_stack::GUEST_STACK_BYTES + horizon_guest_stack::HOST_HEADROOM;
+-
+ /// `horizon_threads::server_core::take`, told in the log: the server thread keeps one physical
+ /// core while cooperating workers avoid it, until the hold drops as the thread ends.
+ pub(super) fn take_server_core() -> Option<horizon_threads::server_core::ServerCore> {
+@@ -69,7 +64,7 @@
+     Some(core)
+ }
+ 
+-/// The server thread's stack size: [`SERVER_THREAD_STACK`], or what `RUST_MIN_STACK` asks for
++/// The server thread's stack size: the guest thread budget, or what `RUST_MIN_STACK` asks for
+ /// when that is larger. std reads the variable only for a thread spawned without a size, and
+ /// harnesses raise it for this thread (`tools/test_wind_burst_hook.py`, the parity tools).
+ pub(in crate::game) fn server_thread_stack() -> usize {
+@@ -77,12 +72,13 @@
+     *SIZE.get_or_init(|| stack_for(std::env::var("RUST_MIN_STACK").ok().as_deref()))
+ }
+ 
+-/// [`SERVER_THREAD_STACK`], or `min_stack` (a byte count, as std parses `RUST_MIN_STACK`) when
++/// the guest thread budget, or `min_stack` (a byte count, as std parses `RUST_MIN_STACK`) when
+ /// that is larger.
+ fn stack_for(min_stack: Option<&str>) -> usize {
+     min_stack
+         .and_then(|bytes| bytes.parse::<usize>().ok())
+-        .map_or(SERVER_THREAD_STACK, |bytes| bytes.max(SERVER_THREAD_STACK))
++        .unwrap_or_default()
++        .max(horizon_guest_stack::thread_bytes())
+ }
+ 
+ /// `LevelLoadProgressTracker.EXPECTED_PLAYER_CHUNKS`: the 7x7 chunks around the spawn.
+@@ -2034,7 +2030,7 @@
+     /// reaches it (arismoko/horizon#2430).
+     #[test]
+     fn the_server_thread_stack_keeps_guest_headroom_and_larger_overrides() {
+-        let minimum = 136 * 1024 * 1024;
++        let minimum = horizon_guest_stack::thread_bytes();
+         assert_eq!(super::stack_for(None), minimum);
+         assert_eq!(
+             super::stack_for(Some("1048576")),
+--- a/crates/horizon-client/src/game/administration/functions.rs
++++ b/crates/horizon-client/src/game/administration/functions.rs
+@@ -1091,12 +1091,12 @@
+         // could overflow the guest stack. One level (`run_function`,
+         // `execute_line`, `run_chain` and the `function` command) measured
+         // about 9.7 KiB in a debug build; at a 16 KiB budget the guest stack
+-        // holds 8192 levels. A deeper call returns `NoReturn` and its body does
++        // holds 8192 levels at 128 MiB. A deeper call returns `NoReturn` and its body does
+         // not run.
+         const FUNCTION_CALL_STACK_BYTES: usize = 16 * 1024;
+-        const MAX_FUNCTION_DEPTH: usize =
+-            horizon_guest_stack::GUEST_STACK_BYTES / FUNCTION_CALL_STACK_BYTES;
+-        if self.exec.functions.len() >= MAX_FUNCTION_DEPTH {
++        let max_function_depth =
++            horizon_guest_stack::guest_bytes() / FUNCTION_CALL_STACK_BYTES;
++        if self.exec.functions.len() >= max_function_depth {
+             return Ok(Outcome::NoReturn);
+         }
+         self.exec.functions.push(f.id.clone());

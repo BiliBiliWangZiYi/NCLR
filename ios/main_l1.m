@@ -3541,6 +3541,12 @@ static NSString *NCLRModSwitchesPath(void) {
 #pragma mark - WASM memory
 
 static NSString *const kNCLRWasmMemoryMibKey = @"NCLRWasmMemoryMib";
+static NSString *const kNCLRGuestStackKey = @"NCLRGuestStackMiB";
+
+static NSInteger NCLRGuestStackMiB(void) {
+    NSInteger mib = [NSUserDefaults.standardUserDefaults integerForKey:kNCLRGuestStackKey];
+    return mib == 32 || mib == 128 ? mib : 64;
+}
 static NSInteger const kNCLRWasmMemoryDefaultMib = 1024;
 static NSInteger const kNCLRWasmMemoryStepMib = 256;
 static NSInteger const kNCLRWasmMemoryMinimumMib = 256;
@@ -6753,6 +6759,9 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     NCLRCreateDirectory(game);
     // The engine reads the wasm memory limit from horizon-mods.txt when it loads mods.
     NCLRWriteWasmMemoryCap(NCLRWasmMemoryMib());
+    NSInteger guestStack = NCLRGuestStackMiB();
+    setenv("NCLR_GUEST_STACK_MIB", guestStack == 32 ? "32" : guestStack == 128 ? "128" : "64", 1);
+    NCLRLog(@"WASM guest stack=%ld MiB, worker stack=%ld MiB", (long)guestStack, (long)guestStack + 8);
     NSString *sessionPath = [NSTemporaryDirectory() stringByAppendingPathComponent:@"nclr-session.json"];
     setenv("HORIZON_HOME", game.UTF8String, 1);
     setenv("HORIZON_IOS_TOUCH_CONTROLLER", touchController.UTF8String, 1);
@@ -8200,6 +8209,11 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     UISlider *wasm = [self sliderWithMinimum:kNCLRWasmMemoryMinimumMib maximum:kNCLRWasmMemoryMaximumMib
         value:memory label:@"WASM 模组内存上限" action:@selector(wasmMemoryChanged:)];
     wasm.accessibilityValue = [NSString stringWithFormat:@"%ld MB", (long)memory];
+    NSInteger stackMiB = NCLRGuestStackMiB();
+    UISegmentedControl *guestStack = [self segments:@[@"低内存", @"均衡", @"高兼容"]
+        index:(stackMiB == 32 ? 0 : stackMiB == 128 ? 2 : 1) action:@selector(guestStackChanged:)];
+    guestStack.accessibilityLabel = @"WASM 模组执行栈";
+    guestStack.accessibilityIdentifier = @"nclr.settings.guestStack";
 
     UISwitch *motion = [[UISwitch alloc] init];
     motion.on = NCLRPageTransitionBlurEnabled();
@@ -8242,6 +8256,8 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
         @"mouseLookSensitivityValue": [NSString stringWithFormat:@"%.2f×", self.mouseLookSensitivitySlider.value],
         @"concurrencyValue": [NSString stringWithFormat:@"%ld 路", (long)concurrency],
         @"wasmValue": wasm.accessibilityValue,
+        @"guestStack": guestStack,
+        @"guestStackValue": [NSString stringWithFormat:@"%ld MiB", (long)stackMiB],
         @"gyroValue": [NSString stringWithFormat:@"%.2f×", self.gyroSlider.value],
         @"diagnostics": self.lastMouseDiagnostics ?: @"",
         @"about": [NSString stringWithFormat:@"NCLR Launcher · %@\n作者 ZRXMAXLNX、可心\nMinecraft 是 Mojang / Microsoft 的产品；本项目不是官方产品。", bundleVersion],
@@ -8342,6 +8358,14 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     [[NSUserDefaults standardUserDefaults] setInteger:value forKey:kNCLRResourceConcurrencyKey];
     sender.accessibilityValue = [NSString stringWithFormat:@"%ld", (long)value];
     [self.pageContent updateValues:@{@"concurrencyValue": [NSString stringWithFormat:@"%ld 路", (long)value]}];
+}
+
+- (void)guestStackChanged:(UISegmentedControl *)sender {
+    NSInteger index = sender.selectedSegmentIndex;
+    if (index < 0 || index > 2) return;
+    NSInteger mib = 32 << index;
+    [NSUserDefaults.standardUserDefaults setInteger:mib forKey:kNCLRGuestStackKey];
+    [self.pageContent updateValues:@{@"guestStackValue": [NSString stringWithFormat:@"%ld MiB", (long)mib]}];
 }
 
 - (void)wasmMemoryChanged:(UISlider *)sender {
