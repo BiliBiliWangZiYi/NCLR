@@ -4746,7 +4746,7 @@ static NSString *NCLRJavaRoot(void) {
 - (void)deleteVersion:(NCLRVersion *)version;
 - (void)reloadMods;
 - (void)migrateLegacyMods;
-- (BOOL)importModAtURL:(NSURL *)url error:(NSString **)error;
+- (NSString *)importModAtURL:(NSURL *)url error:(NSString **)error;
 - (void)deleteMod:(NCLRMod *)mod;
 - (void)setMod:(NCLRMod *)mod enabled:(BOOL)enabled;
 - (NSString *)versionsDirectory;
@@ -5055,11 +5055,11 @@ static NSString *NCLRJavaRoot(void) {
     }];
 }
 
-- (BOOL)importModAtURL:(NSURL *)url error:(NSString **)error {
+- (NSString *)importModAtURL:(NSURL *)url error:(NSString **)error {
     if ([url.pathExtension.lowercaseString isEqualToString:@"jar"]) {
         if (!self.javaNativeServer) {
             if (error) *error = @"请先在版本页选择 Java Native Server。";
-            return NO;
+            return nil;
         }
         uint8_t duck = 0;
         NSString *temporaryName = [NSUUID.UUID.UUIDString stringByAppendingPathExtension:@"hmod"];
@@ -5074,14 +5074,14 @@ static NSString *NCLRJavaRoot(void) {
             if (error) *error = [NSString stringWithUTF8String:failure];
             nclr_community_free(failure);
             [files removeItemAtPath:temporary error:nil];
-            return NO;
+            return nil;
         }
         NSDictionary *converted = NCLRLocalModInfo(temporary);
         NSString *identifier = NCLRString(converted[@"id"]);
         if (identifier.length == 0) {
             [files removeItemAtPath:temporary error:nil];
             if (error) *error = @"JAR 未提供有效的 Fabric 模组 ID。";
-            return NO;
+            return nil;
         }
         NSString *name = [identifier stringByAppendingString:@".hmod"];
         NSString *destination = [NCLRModListDirectory() stringByAppendingPathComponent:name];
@@ -5100,33 +5100,25 @@ static NSString *NCLRJavaRoot(void) {
                             resultingItemURL:nil error:&problem]) {
                     [files removeItemAtPath:temporary error:nil];
                     if (error) *error = problem.localizedDescription;
-                    return NO;
+                    return nil;
                 }
             } else {
                 [files removeItemAtPath:temporary error:nil];
                 if (error) *error = @"已有同名模组且内容不同，请备份并移走后再导入。";
-                return NO;
+                return nil;
             }
         } else if (![files moveItemAtPath:temporary toPath:destination error:&problem]) {
             [files removeItemAtPath:temporary error:nil];
             if (error) *error = problem.localizedDescription;
-            return NO;
+            return nil;
         }
-        [self reloadMods];
-        for (NCLRMod *mod in self.mods) {
-            if ([mod.path isEqualToString:destination]) {
-                [self setMod:mod enabled:YES];
-                return YES;
-            }
-        }
-        if (error) *error = @"无法读取生成的资源模组";
-        return NO;
+        return destination;
     }
     if (![url.pathExtension.lowercaseString isEqualToString:@"hmod"]) {
         if (error) *error = self.javaNativeServer
             ? [NSString stringWithFormat:@"请选择 .hmod 或支持的 Fabric %@ JAR。", self.javaNativeProfile]
             : @"请选择 .hmod 模组。";
-        return NO;
+        return nil;
     }
     BOOL scoped = [url startAccessingSecurityScopedResource];
     NSDictionary *info = NCLRLocalModInfo(url.path);
@@ -5136,7 +5128,7 @@ static NSString *NCLRJavaRoot(void) {
     if (converted && ![info[@"jarVersion"] isEqual:self.javaNativeProfile]) {
         if (scoped) [url stopAccessingSecurityScopedResource];
         if (error) *error = [NSString stringWithFormat:@"请先选择 Java Native Server · %@。", info[@"jarVersion"]];
-        return NO;
+        return nil;
     }
     NSFileManager *files = NSFileManager.defaultManager;
     NSError *copyError = nil;
@@ -5146,7 +5138,7 @@ static NSString *NCLRJavaRoot(void) {
         if (converted || [NCLRLocalModInfo(destination)[@"jarProfile"] boolValue]) {
             if (scoped) [url stopAccessingSecurityScopedResource];
             if (error) *error = @"已有同名模组且内容不同，请备份并移走后再导入。";
-            return NO;
+            return nil;
         }
         [files removeItemAtPath:destination error:&copyError];
     }
@@ -5159,16 +5151,7 @@ static NSString *NCLRJavaRoot(void) {
     if (!ok && error) {
         *error = copyError.localizedDescription ?: @"无法导入模组";
     }
-    if (ok) {
-        [self reloadMods];
-        for (NCLRMod *mod in self.mods) {
-            if ([mod.path isEqualToString:destination]) {
-                [self setMod:mod enabled:YES];
-                break;
-            }
-        }
-    }
-    return ok;
+    return ok ? destination : nil;
 }
 
 - (void)deleteMod:(NCLRMod *)mod {
@@ -7297,7 +7280,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
         initForOpeningContentTypes:types asCopy:YES];
     picker.delegate = self;
-    picker.allowsMultipleSelection = NO;
+    picker.allowsMultipleSelection = YES;
     [self presentViewController:picker animated:YES completion:nil];
 }
 
@@ -7307,16 +7290,77 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
 
 - (void)documentPicker:(UIDocumentPickerViewController *)controller
     didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
-    NSString *error = nil;
-    if (![NCLRStore.shared importModAtURL:urls.firstObject error:&error]) {
-        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"导入失败"
-                                                                       message:error ?: @"无法导入"
-                                                                preferredStyle:UIAlertControllerStyleAlert];
+    if (!urls.count) return;
+    // Wait for the document picker to leave before presenting progress.
+    if (controller.isBeingDismissed && [controller.transitionCoordinator
+        animateAlongsideTransition:nil completion:^(__unused id<UIViewControllerTransitionCoordinatorContext> context) {
+            [self importModFiles:urls];
+        }]) return;
+    if (self.presentedViewController == controller) {
+        [controller dismissViewControllerAnimated:YES completion:^{ [self importModFiles:urls]; }];
+    } else {
+        [self importModFiles:urls];
+    }
+}
+
+- (void)importModFiles:(NSArray<NSURL *> *)urls {
+    // Keep the selected version fixed while the batch is being converted.
+    UIAlertController *progress = [UIAlertController alertControllerWithTitle:@"正在导入模组"
+        message:nil preferredStyle:UIAlertControllerStyleAlert];
+    [self presentViewController:progress animated:YES completion:^{
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            NSMutableDictionary<NSString *, NSString *> *installed = [NSMutableDictionary dictionary];
+            NSMutableArray<NSString *> *failures = [NSMutableArray array];
+            NSUInteger index = 0;
+            for (NSURL *url in urls) {
+                @autoreleasepool {
+                    NSString *status = [NSString stringWithFormat:@"%lu / %lu\n%@",
+                        (unsigned long)++index, (unsigned long)urls.count, url.lastPathComponent];
+                    dispatch_async(dispatch_get_main_queue(), ^{ progress.message = status; });
+                    NSString *error = nil;
+                    NSString *path = [NCLRStore.shared importModAtURL:url error:&error];
+                    if (path) {
+                        installed[path] = url.lastPathComponent;
+                    } else {
+                        [failures addObject:[NSString stringWithFormat:@"%@ · %@",
+                            url.lastPathComponent, error ?: @"无法导入"]];
+                    }
+                }
+            }
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [self finishModImport:installed failures:failures progress:progress];
+            });
+        });
+    }];
+}
+
+- (void)finishModImport:(NSMutableDictionary<NSString *, NSString *> *)installed
+               failures:(NSMutableArray<NSString *> *)failures
+               progress:(UIAlertController *)progress {
+    // Scan the directory once for the whole batch. Repeated files enable one mod.
+    NSUInteger imported = 0;
+    if (installed.count) {
+        [NCLRStore.shared reloadMods];
+        for (NCLRMod *mod in NCLRStore.shared.mods) {
+            if (!installed[mod.path]) continue;
+            [NCLRStore.shared setMod:mod enabled:YES];
+            [installed removeObjectForKey:mod.path];
+            imported++;
+        }
+        for (NSString *file in installed.allValues) {
+            [failures addObject:[file stringByAppendingString:@" · 无法读取导入的模组"]];
+        }
+        [self.pageContent updateValues:@{@"rows": [self modRows]}];
+    }
+    [progress dismissViewControllerAnimated:YES completion:^{
+        if (!failures.count) return;
+        NSString *title = imported ? [NSString stringWithFormat:@"已导入 %lu 个模组，%lu 个文件失败",
+            (unsigned long)imported, (unsigned long)failures.count] : @"导入失败";
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:title
+            message:[failures componentsJoinedByString:@"\n"] preferredStyle:UIAlertControllerStyleAlert];
         [alert addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
         [self presentViewController:alert animated:YES completion:nil];
-        return;
-    }
-    if (self.onDataChanged) self.onDataChanged();
+    }];
 }
 
 - (void)showModAtIndex:(NSInteger)index {
