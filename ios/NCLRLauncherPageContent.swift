@@ -776,6 +776,12 @@ private struct LauncherPage: View {
                 text("默认使用均衡模式。内存紧张时可试用低内存模式。若模组提示栈溢出，请改用高兼容模式。重新启动应用后生效。",
                      11, .regular, "subdued")
             }
+            settingsCard(spacing: 7) {
+                settingValue("WASM 模组单次调用时限", "callBudgetValue")
+                control("callBudget", height: 44)
+                text("自动采用同组模组声明的最长时限，未声明时为 0.5 秒。手动设置会覆盖所有模组组的普通调用时限。导入大型模型超时可试用 8 秒，时限过长可能延长卡顿。下次启动游戏生效。",
+                     11, .regular, "subdued")
+            }
             settingsCard(spacing: 0) {
                 HStack(spacing: 14) {
                     VStack(alignment: .leading, spacing: 6) {

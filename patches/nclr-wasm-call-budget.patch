@@ -1,0 +1,463 @@
+--- a/crates/horizon-mod-package/src/manifest/tests.rs
++++ b/crates/horizon-mod-package/src/manifest/tests.rs
+@@ -8,6 +8,27 @@
+     ] {
+         let error = Manifest::parse(&format!("{EXAMPLE}{inject}")).unwrap_err();
+         assert_eq!(error, format!("{MANIFEST}: {INJECT_REMOVED}"));
++    }
++}
++
++#[test]
++fn declared_wasm_call_budget_is_bounded() {
++    let declare = |value: &str| {
++        Manifest::parse(&EXAMPLE.replace(
++            "capabilities = [\"registries\"]\n",
++            &format!("capabilities = [\"registries\"]\nwasm_call_budget_ms = {value}\n"),
++        ))
++    };
++    assert_eq!(Manifest::parse(EXAMPLE).unwrap().wasm_call_budget_ms, None);
++    assert_eq!(declare("1").unwrap().wasm_call_budget_ms, Some(1));
++    assert_eq!(declare("60000").unwrap().wasm_call_budget_ms, Some(60000));
++    for value in ["0", "60001"] {
++        assert!(
++            declare(value)
++                .unwrap_err()
++                .contains(&format!("wasm_call_budget_ms {value} is not 1 to 60000")),
++            "{value}"
++        );
+     }
+ }
+ 
+--- a/crates/horizon-mod-package/src/manifest.rs
++++ b/crates/horizon-mod-package/src/manifest.rs
+@@ -111,6 +111,10 @@
+     /// share the game's memory, and the key means nothing to them.
+     #[serde(default)]
+     pub wasm_memory_mib: Option<u32>,
++    /// One non-load call in milliseconds. A player override takes precedence
++    /// over the largest declaration in this dependency group.
++    #[serde(default)]
++    pub wasm_call_budget_ms: Option<u64>,
+     /// Game internals used by this mod, fingerprinted against its pinned build.
+     #[serde(default)]
+     pub internals: Vec<Internal>,
+@@ -520,6 +524,11 @@
+             if url.as_ref().is_some_and(|url| !url.starts_with("https://")) {
+                 return Err(format!("{MANIFEST}: rule for {id}: url is not https://"));
+             }
++        }
++        if let Some(ms) = m.wasm_call_budget_ms
++            && !(1..=60_000).contains(&ms)
++        {
++            return Err(format!("{MANIFEST}: wasm_call_budget_ms {ms} is not 1 to 60000"));
+         }
+         if let Some(mib) = m.wasm_memory_mib
+             && !(1..=MAX_WASM_MEMORY_MIB).contains(&mib)
+--- a/crates/horizon-mod-package/src/mod_list.rs
++++ b/crates/horizon-mod-package/src/mod_list.rs
+@@ -12,6 +12,8 @@
+ pub const FILE: &str = "horizon-mods.txt";
+ /// The `horizon-mods.txt` key of [`ModList::wasm_memory_cap_mib`].
+ const WASM_MEMORY_CAP: &str = "wasm.memory_cap_mib";
++/// The `horizon-mods.txt` key of [`ModList::wasm_call_budget_ms`].
++const WASM_CALL_BUDGET: &str = "wasm.call_budget_ms";
+ /// The folder holding `.hmod` files, beside `options.txt`.
+ pub const DIR: &str = "horizon-mods";
+ /// Where the launcher installs native mods (`<id>.hmod`), beside [`DIR`]. They run only in a
+@@ -34,6 +36,8 @@
+     /// (`wasm.memory_cap_mib:<1 to 4096>`); unset, wasm32's whole 4 GiB. A group whose mods
+     /// declare more (`wasm_memory_mib`) is refused at load, naming both numbers.
+     pub wasm_memory_cap_mib: Option<u32>,
++    /// Optional player override for all groups, in milliseconds (1..=60000).
++    pub wasm_call_budget_ms: Option<u64>,
+     /// What the Mods page shows, filled by the game from the mods it found.
+     pub installed: Vec<Installed>,
+     /// What the Mods screen's panel shows of each installed mod, by id.
+@@ -427,11 +431,18 @@
+             .filter(|(k, _)| k.trim() == WASM_MEMORY_CAP)
+             .filter_map(|(_, v)| v.trim().parse().ok())
+             .rfind(|mib| (1..=crate::manifest::MAX_WASM_MEMORY_MIB).contains(mib));
++        let wasm_call_budget_ms = text
++            .lines()
++            .filter_map(|l| l.split_once(':'))
++            .filter(|(k, _)| k.trim() == WASM_CALL_BUDGET)
++            .filter_map(|(_, v)| v.trim().parse().ok())
++            .rfind(|ms| (1..=60_000).contains(ms));
+         Self {
+             enabled,
+             disabled,
+             keys,
+             wasm_memory_cap_mib,
++            wasm_call_budget_ms,
+             installed: Vec::new(),
+             info: BTreeMap::new(),
+         }
+@@ -446,12 +457,19 @@
+         let cap = self
+             .wasm_memory_cap_mib
+             .map(|mib| format!("{WASM_MEMORY_CAP}:{mib}\n"));
+-        on.chain(off).chain(keys).chain(cap).collect()
++        let budget = self
++            .wasm_call_budget_ms
++            .map(|ms| format!("{WASM_CALL_BUDGET}:{ms}\n"));
++        on.chain(off).chain(keys).chain(cap).chain(budget).collect()
+     }
+     /// The cap on each wasm group's memory this instance allows, in MiB.
+     pub fn wasm_memory_cap(&self) -> u32 {
+         self.wasm_memory_cap_mib
+             .unwrap_or(crate::manifest::MAX_WASM_MEMORY_MIB)
++    }
++    /// Zero defers to the group declarations or the default.
++    pub fn wasm_call_budget(&self) -> u64 {
++        self.wasm_call_budget_ms.unwrap_or(0)
+     }
+     /// Mod `id`'s chosen keys, for `Mods::set_bindings`.
+     pub fn keys_of(&self, id: &str) -> Vec<(&str, &str)> {
+@@ -486,6 +504,7 @@
+             && self.disabled.is_empty()
+             && self.keys.is_empty()
+             && self.wasm_memory_cap_mib.is_none()
++            && self.wasm_call_budget_ms.is_none()
+             && !path.exists()
+         {
+             return;
+@@ -545,6 +564,25 @@
+         assert_eq!(ModList::default().serialize(), "");
+     }
+ 
++    #[test]
++    fn the_player_may_set_the_wasm_call_budget() {
++        assert_eq!(ModList::parse("").wasm_call_budget(), 0);
++        let list = ModList::parse("mod.a:true\nwasm.call_budget_ms:5000\n");
++        assert_eq!(list.wasm_call_budget(), 5000);
++        assert_eq!(ModList::parse(&list.serialize()), list);
++        let dir = tempfile::tempdir().unwrap();
++        let only = ModList::parse("wasm.call_budget_ms:1\nwasm.call_budget_ms:60000\nwasm.call_budget_ms:60001\n");
++        only.save(dir.path());
++        assert_eq!(ModList::load(dir.path()).wasm_call_budget(), 60000);
++        // Outside 1 to 60000 ms (the load call's own budget) the line is ignored.
++        for text in [
++            "wasm.call_budget_ms:0\n",
++            "wasm.call_budget_ms:120000\n",
++            "wasm.call_budget_ms:ages\n",
++        ] {
++            assert_eq!(ModList::parse(text).wasm_call_budget(), 0, "{text}");
++        }
++    }
+     #[test]
+     fn the_player_may_lower_the_wasm_memory_cap() {
+         assert_eq!(ModList::parse("").wasm_memory_cap(), 4096);
+--- a/crates/horizon-mod-wasm/src/lib.rs
++++ b/crates/horizon-mod-wasm/src/lib.rs
+@@ -505,6 +505,7 @@
+     }
+     let mod_list = horizon_mod_package::mod_list::ModList::load(game_dir);
+     let memory_cap_mib = mod_list.wasm_memory_cap();
++    let call_budget_ms = mod_list.wasm_call_budget();
+     let enabled = mod_list.enabled;
+     let packages_timer = load_times::timer(load_times::Phase::Packages);
+     let installed: Vec<_> =
+@@ -587,6 +588,7 @@
+                 packages,
+                 Some(&cache),
+                 memory_cap_mib,
++                call_budget_ms,
+                 launch.installation_side(),
+             );
+             let diagnostics = stds.diagnostics.join("\n");
+@@ -702,10 +704,11 @@
+     packages: Vec<WasmPackage>,
+     cache: Option<&module_cache::ModuleCache>,
+     memory_cap_mib: u32,
++    call_budget_ms: u64,
+     side: horizon_mod_package::manifest::Side,
+ ) -> Loaded {
+     match std {
+-        Some(std) => load_with_cache(std, packages, cache, memory_cap_mib, side),
++        Some(std) => load_with_cache(std, packages, cache, memory_cap_mib, call_budget_ms, side),
+         None => Loaded {
+             refused: packages
+                 .into_iter()
+@@ -723,8 +726,22 @@
+         packages,
+         None,
+         horizon_mod_package::manifest::MAX_WASM_MEMORY_MIB,
++        0,
+         horizon_mod_package::manifest::Side::Both,
+     )
++}
++
++/// Account for the explicit player choice before consulting group declarations.
++fn group_call_budget(player: u64, manifests: &[(&str, &Manifest)]) -> u64 {
++    let valid = |ms: &u64| (1..=horizon_mod_runtime::MAX_GUEST_CALL_BUDGET_MILLIS).contains(ms);
++    if valid(&player) {
++        return player;
++    }
++    manifests.iter()
++        .filter_map(|(_, m)| m.wasm_call_budget_ms)
++        .filter(valid)
++        .max()
++        .unwrap_or(500)
+ }
+ 
+ /// A group's memory, in MiB: the largest any member declares, else 1 GiB, within the instance's
+@@ -756,6 +773,7 @@
+     packages: Vec<WasmPackage>,
+     cache: Option<&module_cache::ModuleCache>,
+     memory_cap_mib: u32,
++    call_budget_ms: u64,
+     side: horizon_mod_package::manifest::Side,
+ ) -> Loaded {
+     load_with_cache_multi(
+@@ -764,6 +782,7 @@
+         packages,
+         cache,
+         memory_cap_mib,
++        call_budget_ms,
+         side,
+         &mut Vec::new(),
+     )
+@@ -775,6 +794,7 @@
+     packages: Vec<WasmPackage>,
+     cache: Option<&module_cache::ModuleCache>,
+     memory_cap_mib: u32,
++    call_budget_ms: u64,
+     side: horizon_mod_package::manifest::Side,
+     diagnostics: &mut Vec<String>,
+ ) -> Loaded {
+@@ -804,6 +824,7 @@
+             .zip(&names)
+             .map(|(&i, name)| (name.as_str(), &packages[i].manifest))
+             .collect();
++        let call_budget_ms = group_call_budget(call_budget_ms, &manifests);
+         let mod_members: Vec<_> = indices
+             .iter()
+             .zip(&names)
+@@ -847,6 +868,7 @@
+                 &members,
+                 cache,
+                 &legacy_profiles,
++                call_budget_ms,
+             )
+             .and_then(|mods| check_subscriptions(mods, indices.len()));
+             match attempt {
+@@ -996,6 +1018,7 @@
+             vec![package("missing_std_mod", "1.0.0", "", 'a', "t", "")],
+             None,
+             horizon_mod_package::manifest::MAX_WASM_MEMORY_MIB,
++            0,
+             horizon_mod_package::manifest::Side::Both,
+         );
+         assert!(loaded.mods.is_empty());
+@@ -1270,6 +1293,20 @@
+     }
+ 
+     #[test]
++    fn the_player_can_lower_or_raise_the_group_call_budget() {
++        let mut a = declaring("first", 'a', None);
++        let mut b = declaring("second", 'b', None);
++        assert_eq!(group_call_budget(0, &[("a", &a.manifest)]), 500);
++        a.manifest.wasm_call_budget_ms = Some(8000);
++        b.manifest.wasm_call_budget_ms = Some(2000);
++        let group = [("a", &a.manifest), ("b", &b.manifest)];
++        assert_eq!(group_call_budget(0, &group), 8000);
++        assert_eq!(group_call_budget(500, &group), 500);
++        assert_eq!(group_call_budget(60000, &group), 60000);
++        assert_eq!(group_call_budget(60001, &group), 8000);
++    }
++
++    #[test]
+     fn a_group_takes_its_largest_declared_memory_within_the_instance_cap() {
+         let library = declaring("big_lib", 'a', Some(2048));
+         let addon = declaring("addon", 'b', Some(1536));
+--- a/crates/horizon-mod-wasm/src/runtime.rs
++++ b/crates/horizon-mod-wasm/src/runtime.rs
+@@ -62,15 +62,23 @@
+     refused_growth: Option<(usize, bool)>,
+     /// Whether the log already named this group's limit, so a guest at its limit logs once.
+     warned: bool,
++    /// The group's budget for one non-load call, in epoch ticks (about 1 ms each);
++    /// 0 keeps the engine default.
++    call_budget_ms: u64,
+ }
+ impl Limits {
++    #[cfg(test)]
+     pub(crate) fn new(group: Arc<str>, memory_mib: u32) -> Self {
++        Self::with_call_budget(group, memory_mib, 0)
++    }
++    pub(crate) fn with_call_budget(group: Arc<str>, memory_mib: u32, call_budget_ms: u64) -> Self {
+         Self {
+             group,
+             memory: usize::try_from(u64::from(memory_mib) << 20).unwrap_or(usize::MAX),
+             allowed_growth: 0,
+             refused_growth: None,
+             warned: false,
++            call_budget_ms,
+         }
+     }
+ }
+@@ -347,7 +355,7 @@
+     };
+ }
+ /// A test's budget for non-load calls in this process, in epoch ticks (about 1 ms each); 0 keeps
+-/// a hook's 100. Process-wide: the calls it covers run on the game's own threads.
++/// the configured group budget. Process-wide: the calls it covers run on the game's own threads.
+ pub(crate) static CALL_BUDGET: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+ fn note(reason: String) {
+     LAST_REFUSAL.with(|last| *last.borrow_mut() = Some(reason));
+@@ -1068,6 +1076,7 @@
+         )
+     }
+ 
++
+     /// Production uses generated SDK methods and the guest layout. Direct WAT
+     /// tests without generated methods use the synthetic fixture path.
+     pub(crate) fn instantiate_profiled(
+@@ -1076,6 +1085,7 @@
+         members: &[Member<'_>],
+         cache: Option<&crate::module_cache::ModuleCache>,
+         profiles: &std::collections::HashMap<String, crate::legacy_abi1::LegacyProfile>,
++        call_budget_ms: u64,
+     ) -> Result<Vec<Self>, Refusal> {
+         Self::instantiate_with_profiles(
+             engine,
+@@ -1084,6 +1094,7 @@
+             cache,
+             cfg!(target_os = "ios"),
+             Some(profiles),
++            call_budget_ms,
+         )
+     }
+ 
+@@ -1095,7 +1106,15 @@
+         cache: Option<&crate::module_cache::ModuleCache>,
+         allow_mismatch: bool,
+     ) -> Result<Vec<Self>, Refusal> {
+-        Self::instantiate_with_profiles(engine, memory_mib, members, cache, allow_mismatch, None)
++        Self::instantiate_with_profiles(
++            engine,
++            memory_mib,
++            members,
++            cache,
++            allow_mismatch,
++            None,
++            0,
++        )
+     }
+ 
+     fn instantiate_with_profiles(
+@@ -1105,6 +1124,7 @@
+         cache: Option<&crate::module_cache::ModuleCache>,
+         allow_mismatch: bool,
+         profiles: Option<&std::collections::HashMap<String, crate::legacy_abi1::LegacyProfile>>,
++        call_budget_ms: u64,
+     ) -> Result<Vec<Self>, Refusal> {
+         horizon_guest_stack::check_current().map_err(|error| Refusal::Runtime(error.into()))?;
+         std::sync::LazyLock::force(&EXPORT_NAMES);
+@@ -1117,7 +1137,7 @@
+                 name.strip_prefix("lib").unwrap_or(name)
+             })
+             .collect();
+-        let limits = Limits::new(group.join("+").into(), memory_mib);
++        let limits = Limits::with_call_budget(group.join("+").into(), memory_mib, call_budget_ms);
+         let mut store = Store::new(engine, State::new(limits));
+         store.limiter(|state| &mut state.limits);
+         store.set_epoch_deadline(horizon_mod_runtime::MAX_GUEST_CALL_BUDGET_MILLIS);
+@@ -1506,9 +1526,11 @@
+                 let budget = if class == CallClass::Load {
+                     horizon_mod_runtime::MAX_GUEST_CALL_BUDGET_MILLIS
+                 } else {
++                    let group_budget = store.data().limits.call_budget_ms;
+                     match store.data().call_budget_override.unwrap_or_else(|| {
+                         CALL_BUDGET.load(Ordering::Relaxed)
+                     }) {
++                        0 if group_budget != 0 => group_budget,
+                         0 => 500,
+                         budget => budget,
+                     }
+--- a/crates/horizon-mod-wasm/src/runtime_tests.rs
++++ b/crates/horizon-mod-wasm/src/runtime_tests.rs
+@@ -1109,6 +1109,29 @@
+             !module.is_stopped(),
+             "a budget overrun stops only the call that ran over"
+         );
++    })
++}
++
++#[test]
++fn configured_group_budget_applies_to_hooks_but_not_load() {
++    crate::test_stack::on_guest_stack(|| {
++        let module = module("i64.const 2199023255556");
++        let budget = || module.running.group.lock().unwrap().store.data().epoch_budget;
++        {
++            let mut group = module.running.group.lock().unwrap();
++            let state = group.store.data_mut();
++            state.call_budget_override = Some(0); // isolate this group from process-wide test overrides
++            state.limits.call_budget_ms = 8000;
++        }
++        assert_eq!(call(&module), Some(42));
++        assert_eq!(budget(), 8000);
++        let value: Option<u32> = module.call(
++            CallClass::Load, Frame::default(), 0, None, |w| w.put(&42u32), |r| r.take(),
++        );
++        assert_eq!(value, Some(42));
++        assert_eq!(budget(), horizon_mod_runtime::MAX_GUEST_CALL_BUDGET_MILLIS);
++        assert_eq!(call(&module), Some(42));
++        assert_eq!(budget(), 8000);
+     })
+ }
+ 
+--- a/crates/horizon-mod-wasm/src/standard_library.rs
++++ b/crates/horizon-mod-wasm/src/standard_library.rs
+@@ -141,6 +141,7 @@
+         packages: Vec<WasmPackage>,
+         cache: Option<&module_cache::ModuleCache>,
+         memory_cap_mib: u32,
++        call_budget_ms: u64,
+         side: horizon_mod_package::manifest::Side,
+     ) -> Loaded {
+         if self.members.is_empty() {
+@@ -172,6 +173,7 @@
+             packages,
+             cache,
+             memory_cap_mib,
++            call_budget_ms,
+             side,
+             &mut self.diagnostics,
+         )
+@@ -183,6 +185,7 @@
+             packages,
+             None,
+             horizon_mod_package::manifest::MAX_WASM_MEMORY_MIB,
++            0,
+             horizon_mod_package::manifest::Side::Both,
+         )
+     }
+--- a/docs/modding/src/how-to/wasm-mods.md
++++ b/docs/modding/src/how-to/wasm-mods.md
+@@ -275,6 +275,11 @@
+ guest and the call goes on; Rust's allocator then reports the failure as usual (`try_reserve` returns an
+ error; an infallible allocation ends the call with a trap and the log names the group and its limit).
+ 
++Set `wasm.call_budget_ms:8000` in `horizon-mods.txt` to allow up to eight seconds per
++non-load call for all wasm groups. The last valid integer (1 to 60000 milliseconds) wins.
++Remove this setting to use each group's largest `wasm_call_budget_ms` declaration, or
++500 ms when absent. Raising the limit can delay recovery from a stalled hook.
++
+ Each instance caps every group with `wasm.memory_cap_mib:<MiB>` in `horizon-mods.txt`, beside `options.txt`:
+ 4096 unless the player lowers it. A group whose members declare more than the cap is refused at load, and
+ the Mods page names the group, what it declares and the cap.
+--- a/docs/modding/src/reference/manifest.md
++++ b/docs/modding/src/reference/manifest.md
+@@ -116,6 +116,11 @@
+ 
+ At load `mod.wasm` must start with `\0asm`, be at most 64 MiB and match `sha512`; each failure refuses the
+ package with its reason.
++
++A wasm mod or library may set the top-level integer `wasm_call_budget_ms` (1 to 60000 ms).
++Each non-load call shares its deadline with nested calls. A group uses the largest declaration
++among its members, or 500 ms if none declares one. A player setting in `horizon-mods.txt`
++overrides this value in either direction. Load calls keep their separate 60 second deadline.
+ 
+ A wasm mod or library may declare the memory it expects its dependency group to have, as top-level
+ `wasm_memory_mib`: an integer from 1 to 4096 (wasm32's 4 GiB), in MiB. The group gets the largest value any

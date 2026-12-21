@@ -3577,6 +3577,57 @@ static void NCLRWriteWasmMemoryCap(NSInteger mib) {
         encoding:NSUTF8StringEncoding error:nil];
 }
 
+// Keep the file authoritative so manually configured millisecond values survive launch.
+static NSString *const kNCLRCallBudgetKey = @"wasm.call_budget_ms";
+
+static NSArray<NSNumber *> *NCLRCallBudgetPresets(void) {
+    return @[@0, @500, @2000, @8000, @15000];
+}
+
+static BOOL NCLRCallBudgetLine(NSString *line, NSString **value) {
+    NSRange colon = [line rangeOfString:@":"];
+    if (colon.location == NSNotFound) return NO;
+    NSCharacterSet *ws = NSCharacterSet.whitespaceAndNewlineCharacterSet;
+    NSString *key = [[line substringToIndex:colon.location] stringByTrimmingCharactersInSet:ws];
+    if (![key isEqualToString:kNCLRCallBudgetKey]) return NO;
+    if (value) *value = [[line substringFromIndex:colon.location + 1] stringByTrimmingCharactersInSet:ws];
+    return YES;
+}
+
+static NSInteger NCLRReadCallBudget(void) {
+    NSString *text = [NSString stringWithContentsOfFile:NCLRModSwitchesPath()
+                                              encoding:NSUTF8StringEncoding error:nil];
+    NSInteger result = 0;
+    for (NSString *line in [text componentsSeparatedByString:@"\n"]) {
+        NSString *value = nil;
+        if (!NCLRCallBudgetLine(line, &value)) continue;
+        NSScanner *scanner = [NSScanner scannerWithString:value];
+        NSInteger ms = 0;
+        if ([scanner scanInteger:&ms] && scanner.isAtEnd && ms >= 1 && ms <= 60000) result = ms;
+    }
+    return result;
+}
+
+static NSString *NCLRCallBudgetLabel(NSInteger ms) {
+    return ms ? [NSString stringWithFormat:@"%ld ms", (long)ms] : @"自动";
+}
+
+static BOOL NCLRSaveCallBudget(NSInteger ms) {
+    NSString *path = NCLRModSwitchesPath();
+    NSError *error = nil;
+    NSString *text = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:&error];
+    if (!text && !([error.domain isEqualToString:NSCocoaErrorDomain] && error.code == NSFileReadNoSuchFileError)) {
+        return NO;
+    }
+    NSMutableArray<NSString *> *lines = [NSMutableArray array];
+    for (NSString *line in [text componentsSeparatedByString:@"\n"]) {
+        if (!NCLRCallBudgetLine(line, NULL)) [lines addObject:line];
+    }
+    if (ms) [lines addObject:[NSString stringWithFormat:@"%@:%ld", kNCLRCallBudgetKey, (long)ms]];
+    return [[lines componentsJoinedByString:@"\n"] writeToFile:path atomically:YES
+        encoding:NSUTF8StringEncoding error:nil];
+}
+
 static NSDictionary<NSString *, NSNumber *> *NCLRReadModSwitches(void) {
     NSString *text = [NSString stringWithContentsOfFile:NCLRModSwitchesPath()
                                                encoding:NSUTF8StringEncoding error:nil];
@@ -8214,6 +8265,13 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
         index:(stackMiB == 32 ? 0 : stackMiB == 128 ? 2 : 1) action:@selector(guestStackChanged:)];
     guestStack.accessibilityLabel = @"WASM 模组执行栈";
     guestStack.accessibilityIdentifier = @"nclr.settings.guestStack";
+    NSInteger budget = NCLRReadCallBudget();
+    NSUInteger budgetIndex = [NCLRCallBudgetPresets() indexOfObject:@(budget)];
+    UISegmentedControl *callBudget = [self segments:@[@"自动", @"0.5 秒", @"2 秒", @"8 秒", @"15 秒"]
+        index:(budgetIndex == NSNotFound ? UISegmentedControlNoSegment : (NSInteger)budgetIndex)
+        action:@selector(callBudgetChanged:)];
+    callBudget.accessibilityLabel = @"WASM 模组单次调用时限";
+    callBudget.accessibilityIdentifier = @"nclr.settings.callBudget";
 
     UISwitch *motion = [[UISwitch alloc] init];
     motion.on = NCLRPageTransitionBlurEnabled();
@@ -8257,6 +8315,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
         @"concurrencyValue": [NSString stringWithFormat:@"%ld 路", (long)concurrency],
         @"wasmValue": wasm.accessibilityValue,
         @"guestStack": guestStack,
+        @"callBudget": callBudget, @"callBudgetValue": NCLRCallBudgetLabel(budget),
         @"guestStackValue": [NSString stringWithFormat:@"%ld MiB", (long)stackMiB],
         @"gyroValue": [NSString stringWithFormat:@"%.2f×", self.gyroSlider.value],
         @"diagnostics": self.lastMouseDiagnostics ?: @"",
@@ -8358,6 +8417,20 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     [[NSUserDefaults standardUserDefaults] setInteger:value forKey:kNCLRResourceConcurrencyKey];
     sender.accessibilityValue = [NSString stringWithFormat:@"%ld", (long)value];
     [self.pageContent updateValues:@{@"concurrencyValue": [NSString stringWithFormat:@"%ld 路", (long)value]}];
+}
+
+- (void)callBudgetChanged:(UISegmentedControl *)sender {
+    NSArray<NSNumber *> *presets = NCLRCallBudgetPresets();
+    NSInteger index = sender.selectedSegmentIndex;
+    if (index < 0 || (NSUInteger)index >= presets.count) return;
+    NSInteger ms = presets[index].integerValue;
+    if (!NCLRSaveCallBudget(ms)) {
+        NSUInteger previous = [presets indexOfObject:@(NCLRReadCallBudget())];
+        sender.selectedSegmentIndex = previous == NSNotFound ? UISegmentedControlNoSegment : (NSInteger)previous;
+        [self.pageContent updateValues:@{@"callBudgetValue": @"保存失败"}];
+        return;
+    }
+    [self.pageContent updateValues:@{@"callBudgetValue": NCLRCallBudgetLabel(ms)}];
 }
 
 - (void)guestStackChanged:(UISegmentedControl *)sender {
