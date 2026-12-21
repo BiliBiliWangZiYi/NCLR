@@ -1,0 +1,97 @@
+--- a/crates/horizon-client/src/game/runtime/resource_load.rs
++++ b/crates/horizon-client/src/game/runtime/resource_load.rs
+@@ -597,6 +597,7 @@
+         menu,
+         role,
+         progress,
++        None,
+         &mut |ui, root, _| publish(ui, root),
+     )
+ }
+@@ -612,6 +613,7 @@
+     menu: bool,
+     role: impl Into<mods::LoadRole>,
+     progress: &Progress,
++    fallback_mods: Option<&mods::ModsState>,
+     publish: &mut dyn FnMut(
+         UiResources,
+         &std::path::Path,
+@@ -717,16 +719,20 @@
+             (_, Err(e)) => return Err(e.into()),
+             (Err(e), Ok(Ok(_))) => return Err(e),
+         };
++        // Keep the mod registry paired with the installed code on retry.
++        let fallback = if let Some(sources) = fallback_mods {
++            mods::content_root(vanilla_root, sources)
++                .map_err(|e| format!("{failure}; mod resource fallback failed: {e}"))?
++        } else {
++            horizon_assets::resource_source::ResourceRoot::directory(vanilla_root.to_path_buf())
++        };
+         log::warn!(
+-            "Horizon: resource packs failed to load ({failure}); using the default resources"
++            "Horizon: resource packs failed to load ({failure}); retrying without selected packs"
+         );
+         pack_error = Some(failure);
+         can_rollback = false;
+-        root = vanilla_root.to_path_buf();
+-        resolved = client_reload::stage_runtime_sprites(
+-            horizon_assets::resource_source::ResourceRoot::directory(root.clone()),
+-            &runtime_sprites,
+-        );
++        root = fallback.prepared().to_path_buf();
++        resolved = client_reload::stage_runtime_sprites(fallback, &runtime_sprites);
+         resolved = client_reload::stage_texture_atlases(resolved, &texture_atlases);
+     };
+     // Every loaded game publishes scalar registry keys, including callers that
+--- a/crates/horizon-client/src/game/interface/startup_menu.rs
++++ b/crates/horizon-client/src/game/interface/startup_menu.rs
+@@ -504,6 +504,7 @@
+                         true,
+                         load_role,
+                         &progress,
++                        Some(&mod_sources),
+                         &mut |gui, root, source| {
+                             let _ = sender.send(LoaderMsg::Ui(
+                                 gui,
+@@ -539,6 +540,18 @@
+                 match self.receiver.try_recv() {
+                     Ok(LoaderMsg::Ui(gui, root, source)) => self.set_ui(gui, root, source),
+                     Ok(LoaderMsg::Done(result)) => {
++                        // iOS ignores event_loop.exit(). Keep the failed generation
++                        // available to restart_menu_resources when packs change.
++                        if cfg!(target_os = "ios")
++                            && self.ui_at.is_some()
++                            && let Err(error) = &result
++                        {
++                            self.menu.pending = None;
++                            self.menu.win = None;
++                            self.menu.options.open_at(false, Page::Packs);
++                            self.menu.options.resource_error = Some(error.clone());
++                            self.menu.options_open = true;
++                        }
+                         self.loaded = Some(result);
+                         self.delivered = true;
+                         break;
+@@ -1581,6 +1594,7 @@
+         )?;
+         self.receiver = receiver;
+         self.handle = Some(handle);
++        self.menu.options.resource_error = None;
+         self.menu.reload_packs = false;
+         Ok(())
+     }
+--- a/crates/horizon-client/src/game/runtime/loading_screen.rs
++++ b/crates/horizon-client/src/game/runtime/loading_screen.rs
+@@ -993,6 +993,12 @@
+                     event_loop.exit();
+                     return;
+                 }
++                if cfg!(target_os = "ios")
++                    && loading.ui_at.is_some()
++                    && matches!(loading.loaded, Some(Err(_)))
++                {
++                    return;
++                }
+                 match if loading.menu.reload_packs
+                     || !loading.ready_for_handoff()
+                     || !loading.world_resources_done()
