@@ -305,6 +305,12 @@ if ! apply_horizon_patch --reverse --check "$VISIBILITY_PATCH" 2>/dev/null; then
     apply_horizon_patch "$VISIBILITY_PATCH"
 fi
 
+# Mod API: a mob may ride a player, with a mod-chosen seat offset for carrying.
+PASSENGER_API_PATCH="$ROOT/patches/nclr-entity-passenger-api.patch"
+if ! apply_horizon_patch --reverse --check "$PASSENGER_API_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$PASSENGER_API_PATCH"
+fi
+
 # The two standalone source directories belong to the new protocol layer.
 for module in protocol:protocol/src/adapter/pre_config client:client/src/multiversion; do
     destination="$HORIZON_DIR/crates/horizon-${module#*:}"
