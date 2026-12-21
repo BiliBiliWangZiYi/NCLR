@@ -11674,6 +11674,8 @@ static CIContext *NCLRTransitionCIContext(void) {
 
 @interface NCLRSceneDelegate : UIResponder <UIWindowSceneDelegate>
 @property (nonatomic, strong) UIWindow *window;
+@property (nonatomic) BOOL homeIndicatorRefreshPending;
+- (void)scheduleHomeIndicatorRefresh;
 @end
 
 // The first launch asks for local-network access with a Bonjour browse. A
@@ -11699,6 +11701,45 @@ static void NCLRWarmUpNetwork(void) {
 }
 
 @implementation NCLRSceneDelegate
+// A system overlay can leave the home indicator visible without recreating
+// the game window. Resolve the key window after the transition: winit owns
+// a separate window, and the transparent touch overlay never becomes key.
+- (void)scheduleHomeIndicatorRefresh {
+    if (self.homeIndicatorRefreshPending) return;
+    self.homeIndicatorRefreshPending = YES;
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 350 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+        NCLRSceneDelegate *owner = weakSelf;
+        owner.homeIndicatorRefreshPending = NO;
+        UIWindowScene *scene = owner.window.windowScene;
+        if (!scene || scene.activationState != UISceneActivationStateForegroundActive) return;
+        UIWindow *window = scene.keyWindow;
+        if (!window || window.hidden || window.alpha < 0.01) return;
+        UIViewController *controller = window.rootViewController;
+        while (controller) {
+            [controller setNeedsUpdateOfHomeIndicatorAutoHidden];
+            [controller setNeedsUpdateOfScreenEdgesDeferringSystemGestures];
+            controller = controller.presentedViewController;
+        }
+    });
+}
+
+- (void)windowBecameKey:(NSNotification *)note {
+    UIWindow *window = note.object;
+    if (window.windowScene == self.window.windowScene) [self scheduleHomeIndicatorRefresh];
+}
+
+- (void)keyboardDidHide:(NSNotification *)note {
+    if (self.window.windowScene.activationState == UISceneActivationStateForegroundActive) {
+        [self scheduleHomeIndicatorRefresh];
+    }
+}
+
+- (void)sceneDidDisconnect:(UIScene *)scene {
+    [NSNotificationCenter.defaultCenter removeObserver:self name:UIWindowDidBecomeKeyNotification object:nil];
+    [NSNotificationCenter.defaultCenter removeObserver:self name:UIKeyboardDidHideNotification object:nil];
+}
+
 - (void)openCommunityURL:(NSURL *)url {
     NSDictionary *route = NCLRCommunityLink(url);
     if (!route) return;
@@ -11727,6 +11768,9 @@ static void NCLRWarmUpNetwork(void) {
     NCLRThemeResolveFromTraitCollection(self.window.traitCollection);
     self.window.rootViewController = [[NCLRRootController alloc] init];
     self.window.windowLevel = UIWindowLevelNormal;
+    NSNotificationCenter *notifications = NSNotificationCenter.defaultCenter;
+    [notifications addObserver:self selector:@selector(windowBecameKey:) name:UIWindowDidBecomeKeyNotification object:nil];
+    [notifications addObserver:self selector:@selector(keyboardDidHide:) name:UIKeyboardDidHideNotification object:nil];
     [self.window makeKeyAndVisible];
     for (UIOpenURLContext *context in connectionOptions.URLContexts) {
         [self openCommunityURL:context.URL];
@@ -11750,14 +11794,34 @@ static void NCLRWarmUpNetwork(void) {
 // take the output from another player.
 - (void)sceneDidBecomeActive:(UIScene *)scene {
     NCLRRecoverGameAudio(@"returning to the foreground");
+    [self scheduleHomeIndicatorRefresh];
 }
 @end
+
+// Type to Siri can take a bottom-edge tap without deactivating the scene.
+// Observe only; never consume the event or install a gesture recognizer.
+static void NCLRObserveHomeIndicatorTouches(UIEvent *event) {
+    if (event.type != UIEventTypeTouches) return;
+    for (UITouch *touch in event.allTouches) {
+        if (touch.type != UITouchTypeDirect) continue;
+        if (touch.phase != UITouchPhaseEnded && touch.phase != UITouchPhaseCancelled) continue;
+        UIWindow *window = touch.window;
+        if (!window) continue;
+        CGFloat bottom = CGRectGetMaxY(window.bounds) - MAX(window.safeAreaInsets.bottom, 24.0);
+        if (touch.phase != UITouchPhaseCancelled && [touch locationInView:window].y < bottom) continue;
+        id delegate = window.windowScene.delegate;
+        if ([delegate isKindOfClass:NCLRSceneDelegate.class]) {
+            [(NCLRSceneDelegate *)delegate scheduleHomeIndicatorRefresh];
+        }
+    }
+}
 
 @interface NCLRApplication : UIApplication
 @end
 
 @implementation NCLRApplication
 - (void)sendEvent:(UIEvent *)event {
+    NCLRObserveHomeIndicatorTouches(event);
     NCLRObserveGameTouches(event);
     NCLRHardwareInput *input = NCLRHardwareInput.shared;
     BOOL legacyTouch = NCLRLegacyTouchDispatch();
