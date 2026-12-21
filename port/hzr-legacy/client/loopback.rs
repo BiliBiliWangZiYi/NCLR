@@ -1,5 +1,4 @@
-//! Opt-in test of the real client connection, queue and registry path.
-//! Only accepts local test port numbers. No profiles, cookies or tokens.
+//! Local tests of the real client connection, queue and registry path.
 use crate::net::{Event, Session};
 use horizon_protocol::{
     packets::{
@@ -14,6 +13,68 @@ use std::{
     sync::Arc,
     time::{Duration, Instant},
 };
+
+#[test]
+fn transfer_handshake_uses_the_choice_even_when_target_reports_another_version() {
+    use horizon_protocol::{PROTOCOL_VERSION, connection::Connection, packets::handshake};
+    let root = tempfile::tempdir().unwrap();
+    std::fs::write(root.path().join("items.json"), "{}").unwrap();
+    let data = crate::test_resources::item_data(root.path(), DataLoadOrigin::ClientPreload).unwrap();
+    let cookies = crate::net::Cookies::default();
+    for (choice, reported, expected) in [
+        (Some(767), 768, 767),
+        (Some(767), 777, 767),
+        (Some(777), 767, 777),
+        (None, 766, 766),
+    ] {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let address = listener.local_addr().unwrap().to_string();
+        super::report(&address, super::begin(&address), reported);
+        let mut session = Session::connect_transferred_protocol(
+            &address,
+            "HorizonProbe",
+            None,
+            configuration::ClientInformation::new(4),
+            Arc::default(),
+            cookies.clone(),
+            data.clone(),
+            choice,
+        );
+        assert!(Arc::ptr_eq(&session.cookies, &cookies));
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let stream = loop {
+            match listener.accept() {
+                Ok((stream, _)) => break stream,
+                Err(e)
+                    if e.kind() == std::io::ErrorKind::WouldBlock && Instant::now() < deadline =>
+                {
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+                Err(e) => panic!("no transfer connection for {choice:?}: {e}"),
+            }
+        };
+        stream.set_nonblocking(false).unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
+        let mut server = Connection::from_stream(stream).unwrap();
+        let (id, body) = server.recv().unwrap();
+        let handshake::Serverbound::Intention(packet) =
+            handshake::Serverbound::decode(id, &body).unwrap()
+        else {
+            panic!("missing transfer handshake")
+        };
+        assert_eq!(packet.intent, handshake::TRANSFER);
+        let wire = if crate::net::older_servers_enabled() {
+            expected
+        } else {
+            PROTOCOL_VERSION
+        };
+        assert_eq!(packet.protocol, wire);
+        session.disconnect();
+    }
+}
 
 #[derive(Default)]
 struct Progress {

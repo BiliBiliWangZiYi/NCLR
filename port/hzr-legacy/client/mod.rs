@@ -102,20 +102,16 @@ pub(crate) fn resolve(
     if address.starts_with(crate::net::FRIEND) {
         return Ok(NATIVE);
     }
-    let protocol = choose(
-        crate::net::older_servers_enabled(),
-        if transfer { None } else { manual },
-        || {
-            if let Some(p) = reported(address) {
-                return Some(p);
-            }
-            let ticket = begin(address);
-            let (response, _) = crate::net::ping(address, Duration::from_secs(5)).ok()?;
-            let p = response["version"]["protocol"].as_i64()?;
-            report(address, ticket, p);
-            i32::try_from(p).ok()
-        },
-    )?;
+    let protocol = choose(crate::net::older_servers_enabled(), manual, || {
+        if let Some(p) = reported(address) {
+            return Some(p);
+        }
+        let ticket = begin(address);
+        let (response, _) = crate::net::ping(address, Duration::from_secs(5)).ok()?;
+        let p = response["version"]["protocol"].as_i64()?;
+        report(address, ticket, p);
+        i32::try_from(p).ok()
+    })?;
     if transfer && protocol < 766 {
         return Err("server does not support Transfer");
     }
@@ -258,6 +254,29 @@ mod tests {
         for unknown in [None, Some(-1), Some(9999)] {
             assert_eq!(choose(true, None, || unknown), Ok(777));
         }
+    }
+    #[test]
+    fn transfers_keep_explicit_choices_without_overwriting_target_status() {
+        let address = "transfer.example:25566";
+        report(address, begin(address), 768);
+        if !crate::net::older_servers_enabled() {
+            assert_eq!(resolve(address, Some(767), true), Ok(NATIVE));
+            assert_eq!(resolve(address, None, true), Ok(NATIVE));
+            return;
+        }
+        for (p, _) in pre_config::versions() {
+            if p >= 766 {
+                assert_eq!(resolve(address, Some(p), true), Ok(p));
+            } else {
+                assert!(resolve(address, Some(p), true).is_err());
+            }
+        }
+        assert!(resolve(address, Some(6), true).is_err());
+        assert_eq!(resolve(address, None, true), Ok(768));
+        assert_eq!(resolve(address, None, false), Ok(768));
+        report(address, begin(address), 765);
+        assert!(resolve(address, None, true).is_err());
+        assert_eq!(resolve(address, None, false), Ok(765));
     }
     #[test]
     fn every_supported_release_can_be_selected() {
