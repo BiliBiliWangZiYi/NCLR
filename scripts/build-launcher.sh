@@ -93,6 +93,7 @@ sources = [
     root / "patches/nclr-placement-input.patch",
     root / "patches/nclr-block-tags.patch",
     root / "patches/nclr-startup-recovery.patch",
+    root / "patches/nclr-legacy-waterlogging.patch",
     root / "scripts/check-applied-overlays.py", root / "patches/java-multiversion.patch",
     root / "scripts/check-multiversion-engine.py",
     root / "tools/multiversion/MIT-minecraft-data.txt",

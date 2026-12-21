@@ -1,0 +1,144 @@
+--- a/crates/horizon-mod-package/src/content.rs
++++ b/crates/horizon-mod-package/src/content.rs
+@@ -597,6 +597,17 @@
+ }
+ 
+ impl StateProperty {
++    // Older packages encoded waterlogging as a two-value enum. Normalize
++    // before validation and state expansion, without changing other enums.
++    fn normalize_waterlogged(properties: &mut BTreeMap<String, Self>) {
++        if let Some(prop) = properties.get_mut("waterlogged")
++            && let Self::Enum { values } = prop
++            && (values.as_slice() == ["false", "true"] || values.as_slice() == ["true", "false"])
++        {
++            *prop = Self::Boolean;
++        }
++    }
++
+     /// Its values, in the order the state space is built in; a boolean's two
+     /// come `false` first, as vanilla orders them.
+     pub fn values(&self) -> Vec<&str> {
+@@ -604,6 +615,26 @@
+             StateProperty::Boolean => vec!["false", "true"],
+             StateProperty::Enum { values } => values.iter().map(String::as_str).collect(),
+         }
++    }
++}
++
++#[test]
++fn legacy_waterlogging_is_typed_before_registry_expansion() {
++    for (values, valid) in [
++        (vec!["false", "true"], true),
++        (vec!["true", "false"], true),
++        (vec!["true", "true"], false),
++        (vec!["false"], false),
++        (vec!["false", "true", "other"], false),
++    ] {
++        let prop = StateProperty::Enum { values: values.into_iter().map(String::from).collect() };
++        let mut props = BTreeMap::from([
++            ("waterlogged".to_owned(), prop.clone()),
++            ("supporting".to_owned(), prop),
++        ]);
++        StateProperty::normalize_waterlogged(&mut props);
++        assert_eq!(matches!(props["waterlogged"], StateProperty::Boolean), valid);
++        assert!(matches!(props["supporting"], StateProperty::Enum { .. }));
+     }
+ }
+ 
+@@ -1672,6 +1703,18 @@
+     /// that is vanilla or this mod's. All or nothing: on an error nothing is
+     /// added.
+     pub fn declare(&mut self, blocks: &[Block], items: &[Item]) -> Result<(), String> {
++        let mut normalized;
++        let blocks = if blocks.iter().any(|b| matches!(
++            b.state_properties.get("waterlogged"), Some(StateProperty::Enum { .. })
++        )) {
++            normalized = blocks.to_vec();
++            for block in &mut normalized {
++                StateProperty::normalize_waterlogged(&mut block.state_properties);
++            }
++            normalized.as_slice()
++        } else {
++            blocks
++        };
+         let mut ids: BTreeSet<&str> = self
+             .blocks
+             .iter()
+@@ -1872,8 +1915,9 @@
+         }
+         let mut ids = BTreeSet::new();
+         for (block, name) in blocks {
+-            let file: BlockFile =
++            let mut file: BlockFile =
+                 serde_json::from_slice(&reader.read(&name)?).map_err(|e| format!("{name}: {e}"))?;
++            StateProperty::normalize_waterlogged(&mut file.state_properties);
+             if file
+                 .connects_to
+                 .as_ref()
+--- a/crates/horizon-mod-package/src/content/waterlogged_tests.rs
++++ b/crates/horizon-mod-package/src/content/waterlogged_tests.rs
+@@ -29,12 +29,25 @@
+         )],
+     );
+     assert!(ok.is_ok(), "boolean waterlogged should be accepted: {ok:?}");
+-    let err = hmod(
++    let legacy = hmod(
+         "waterlogged-enum",
+         MANIFEST_TEXT,
+         &[(
+             "data/ruby/horizon/block/a.json",
+             br#"{"template":"minecraft:stone","state_properties":{"waterlogged":{"type":"enum","values":["false","true"]}}}"#,
++        )],
++    )
++    .unwrap();
++    assert!(matches!(
++        legacy.blocks[0].state_properties["waterlogged"],
++        super::StateProperty::Boolean
++    ));
++    let err = hmod(
++        "waterlogged-invalid",
++        MANIFEST_TEXT,
++        &[(
++            "data/ruby/horizon/block/a.json",
++            br#"{"template":"minecraft:stone","state_properties":{"waterlogged":{"type":"enum","values":["dry","wet"]}}}"#,
+         )],
+     )
+     .unwrap_err()
+--- a/crates/horizon-client/src/game/interface/startup_menu.rs
++++ b/crates/horizon-client/src/game/interface/startup_menu.rs
+@@ -485,6 +485,7 @@
+         .name("resource-loader".into())
+         .spawn(move || {
+             log::info!("Horizon: startup: resource loader thread started");
++            let mut published_ui = false;
+             let mut pack_error = None;
+             let root =
+                 packs::startup_root(&vanilla_root, &settings.resource_packs, &[], &mod_sources)
+@@ -506,6 +507,7 @@
+                         &progress,
+                         Some(&mod_sources),
+                         &mut |gui, root, source| {
++                            published_ui = true;
+                             let _ = sender.send(LoaderMsg::Ui(
+                                 gui,
+                                 root.to_path_buf(),
+@@ -525,6 +527,19 @@
+             );
+             if let Err(error) = &result {
+                 log::error!("Horizon: startup resource load failed: {error}");
++                // A failed content root can precede the first UI message.
++                // Load only the vanilla error UI, never a world without its mods.
++                if cfg!(target_os = "ios") && !published_ui && load_role.execution.is_client() {
++                    let base = horizon_assets::resource_source::ResourceRoot::directory(vanilla_root.clone());
++                    match UiResources::load(base.source()) {
++                        Ok(gui) => {
++                            let _ = sender.send(LoaderMsg::Ui(
++                                gui, vanilla_root.clone(), base.source().clone(),
++                            ));
++                        }
++                        Err(e) => log::error!("Horizon: error UI unavailable: {e}"),
++                    }
++                }
+             }
+             let _ = sender.send(LoaderMsg::Done(result));
+         })?;

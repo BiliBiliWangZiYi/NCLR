@@ -103,7 +103,14 @@ RECOVERY_PATCH="$ROOT/patches/nclr-startup-recovery.patch"
 placement_applied=false
 controls_applied=false
 terrain_applied=false
-if [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH" "$CONTROLS_PATCH" "$PLACEMENT_PATCH" "$TAG_PATCH" "$RECOVERY_PATCH"; then
+COMPAT_PATCH="$ROOT/patches/nclr-legacy-waterlogging.patch"
+compat_applied=false
+if [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH" "$CONTROLS_PATCH" "$PLACEMENT_PATCH" "$TAG_PATCH" "$RECOVERY_PATCH" "$COMPAT_PATCH"; then
+    terrain_applied=true
+    controls_applied=true
+    placement_applied=true
+    compat_applied=true
+elif [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH" "$CONTROLS_PATCH" "$PLACEMENT_PATCH" "$TAG_PATCH" "$RECOVERY_PATCH"; then
     terrain_applied=true
     controls_applied=true
     placement_applied=true
@@ -160,12 +167,12 @@ if [ "$placement_applied" = false ]; then
     apply_horizon_patch "$PLACEMENT_PATCH"
 fi
 
-if ! apply_horizon_patch --reverse --check "$TAG_PATCH" 2>/dev/null; then
-    apply_horizon_patch "$TAG_PATCH"
-fi
-
-if ! apply_horizon_patch --reverse --check "$RECOVERY_PATCH" 2>/dev/null; then
-    apply_horizon_patch "$RECOVERY_PATCH"
+if [ "$compat_applied" = false ]; then
+    for overlay in "$TAG_PATCH" "$RECOVERY_PATCH" "$COMPAT_PATCH"; do
+        if ! apply_horizon_patch --reverse --check "$overlay" 2>/dev/null; then
+            apply_horizon_patch "$overlay"
+        fi
+    done
 fi
 
 # The two standalone source directories belong to the new protocol layer.
