@@ -99,7 +99,8 @@ sources = [
     root / "patches/nclr-mobile-guest-stack.patch",
     root / "patches/nclr-switcher-cycle.patch",
     root / "patches/nclr-wasm-call-budget.patch",
-    root / "patches/nclr-ios-main-stack.patch",
+    root / "patches/nclr-ios-main-stack.patch", root / "patches/nclr-virtual-cursor.patch",
+    root / "patches/nclr-direct-touch-cursor.patch",
     root / "scripts/check-applied-overlays.py", root / "patches/java-multiversion.patch",
     root / "scripts/check-multiversion-engine.py",
     root / "tools/multiversion/MIT-minecraft-data.txt",
@@ -107,7 +108,7 @@ sources = [
     *sorted(path for path in (root / "port/hzr-legacy").rglob("*") if path.suffix in (".rs", ".bin")),
     root / "ios/NCLRResourceDownloader.m", root / "ios/NCLRResourceDownloader.h",
     root / "assets/bedrock-touch/custom_button.png",
-    root / "assets/cursor/dot.png",
+    root / "assets/cursor/dot.png", root / "assets/cursor/arrow.png",
     root / "ios/compile-app-icon.sh", root / "ios/icons/BrandIcon.png",
     root / "ios/icons/NCLRDefaultSteve.png",
 ]

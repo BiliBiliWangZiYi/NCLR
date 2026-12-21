@@ -12,6 +12,8 @@ NS_ASSUME_NONNULL_BEGIN
                      action:(void (^)(NSString *name, NSDictionary<NSString *, id> *values))action;
 - (UIViewController *)makeHomeEditor;
 + (void)resetHomeAppearance;
++ (nullable NSURL *)virtualCursorURL;
++ (NSInteger)virtualCursorPoints;
 - (void)updateValues:(NSDictionary<NSString *, id> *)values;
 @end
 

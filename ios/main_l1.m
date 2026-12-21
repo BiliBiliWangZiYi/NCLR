@@ -3999,6 +3999,7 @@ static NSData *NCLRReadMouseCursorPNG(NSURL *url) {
 @property (nonatomic, assign) CGFloat mouseLookSensitivity;
 @property (nonatomic, assign) NCLRMouseCursorStyle mouseCursorStyle;
 @property (nonatomic, assign) BOOL virtualMouse;
+@property (nonatomic, assign) BOOL showTouchCursor;
 + (instancetype)shared;
 - (void)save;
 @end
@@ -4029,6 +4030,7 @@ static NSData *NCLRReadMouseCursorPNG(NSURL *url) {
             && cursorStyle.integerValue <= NCLRMouseCursorCustom) {
             preferences.mouseCursorStyle = cursorStyle.integerValue;
         }
+        preferences.showTouchCursor = NCLRInputFlag(json, @"showTouchCursor");
         preferences.virtualMouse = NCLRInputFlag(json, @"virtualMouse") ||
             NCLRFlagFile(@"virtual-mouse.txt");
         [preferences updateMouseMirrors];
@@ -4061,6 +4063,7 @@ static NSData *NCLRReadMouseCursorPNG(NSURL *url) {
         @"mouseLookSensitivity": @(self.mouseLookSensitivity),
         @"mouseCursorStyle": @(self.mouseCursorStyle),
         @"virtualMouse": @(self.virtualMouse),
+        @"showTouchCursor": @(self.showTouchCursor),
     } forKey:NCLRHardwareInputPreference];
 }
 @end
@@ -6340,8 +6343,20 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
         fprintf(stderr, "NCLR engine start %s\n", NSDate.date.description.UTF8String);
         fflush(stderr);
     }
+    unsetenv("NCLR_SHOW_TOUCH_CURSOR");
+    unsetenv("NCLR_VIRTUAL_CURSOR_PNG");
+    unsetenv("NCLR_VIRTUAL_CURSOR_POINTS");
     unsetenv("NCLR_MENU_CURSOR_PNG");
     unsetenv("NCLR_MENU_CURSOR_SIZE_POINTS");
+    // The engine can switch back to a hardware pointer while a game is running.
+    BOOL directCursor = !input.virtualMouse && input.showTouchCursor;
+    if (directCursor) setenv("NCLR_SHOW_TOUCH_CURSOR", "1", 1);
+    NSURL *virtualCursor = (input.virtualMouse || directCursor) ? [NCLRLauncherPageContent virtualCursorURL] : nil;
+    if (virtualCursor) {
+        setenv("NCLR_VIRTUAL_CURSOR_PNG", virtualCursor.fileSystemRepresentation, 1);
+        NSString *points = @([NCLRLauncherPageContent virtualCursorPoints]).stringValue;
+        setenv("NCLR_VIRTUAL_CURSOR_POINTS", points.UTF8String, 1);
+    }
     BOOL padCursor = NCLRCurrentInputRoute() == NCLRInputRoutePad;
     if (padCursor) {
         // iPad draws the packaged menu pointer image at 22 points.
@@ -6417,6 +6432,9 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
     [NSNotificationCenter.defaultCenter removeObserver:background];
     [NSNotificationCenter.defaultCenter removeObserver:foreground];
     NCLRFinishGameBackground(NO);
+    unsetenv("NCLR_SHOW_TOUCH_CURSOR");
+    unsetenv("NCLR_VIRTUAL_CURSOR_PNG");
+    unsetenv("NCLR_VIRTUAL_CURSOR_POINTS");
     unsetenv("NCLR_MENU_CURSOR_PNG");
     unsetenv("NCLR_MENU_CURSOR_SIZE_POINTS");
     unsetenv("HORIZON_IOS_TOUCH_CONTROLLER");
@@ -10203,6 +10221,13 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     [virtualMouseSwitch addTarget:self action:@selector(virtualMouseChanged:)
                  forControlEvents:UIControlEventValueChanged];
 
+    UISwitch *touchCursorSwitch = [[UISwitch alloc] init];
+    touchCursorSwitch.on = NCLRInputPreferences.shared.showTouchCursor;
+    touchCursorSwitch.accessibilityLabel = @"直接触控时显示指针";
+    touchCursorSwitch.accessibilityIdentifier = @"nclr.touch.showTouchCursor";
+    [touchCursorSwitch addTarget:self action:@selector(showTouchCursorChanged:)
+                forControlEvents:UIControlEventValueChanged];
+
     __weak typeof(self) weakSelf = self;
     [self hostPage:@"touch" values:@{
         @"controller": self.controllerControl, @"movement": self.movementControl,
@@ -10211,6 +10236,8 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
         @"sensitivity": self.touchSensitivitySlider, @"opacityControls": controls,
         @"accelerationSensitivity": self.accelerationSensitivitySlider,
         @"virtualMouse": virtualMouseSwitch,
+        @"virtualMouseEnabled": @(virtualMouseSwitch.isOn),
+        @"showTouchCursor": touchCursorSwitch,
         @"virtualMouseSpeed": self.virtualMouseSpeedSlider,
         @"virtualMouseSpeedValue": [NSString stringWithFormat:@"%.2f×", self.virtualMouseSpeedSlider.value],
         @"accelerationSensitivityValue": [NSString stringWithFormat:@"%.2f", self.accelerationSensitivitySlider.value],
@@ -10222,8 +10249,14 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 
 - (void)virtualMouseChanged:(UISwitch *)sender {
     NCLRInputPreferences.shared.virtualMouse = sender.isOn;
+    [self.pageContent updateValues:@{@"virtualMouseEnabled": @(sender.isOn)}];
     [NCLRInputPreferences.shared save];
     [NCLRVirtualMouse.shared refresh];
+}
+
+- (void)showTouchCursorChanged:(UISwitch *)sender {
+    NCLRInputPreferences.shared.showTouchCursor = sender.isOn;
+    [NCLRInputPreferences.shared save];
 }
 
 - (void)virtualMouseSpeedChanged:(UISlider *)sender {

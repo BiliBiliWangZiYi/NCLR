@@ -140,6 +140,13 @@ if nclr_uses_swift_sidebar "$MAIN_SOURCE"; then
     if grep -Fq 'NCLR_MENU_CURSOR_SIZE_POINTS' "$MAIN_SOURCE"; then
         strings "$STATIC_LIB" > "$OUT/menu-cursor-engine-strings.txt"
         grep -Fq 'NCLR_MENU_CURSOR_SIZE_POINTS' "$OUT/menu-cursor-engine-strings.txt"
+        if grep -Fq 'NCLR_VIRTUAL_CURSOR_PNG' "$MAIN_SOURCE"; then
+            grep -Fq 'NCLR_VIRTUAL_CURSOR_PNG' "$OUT/menu-cursor-engine-strings.txt"
+            grep -Fq 'NCLR_VIRTUAL_CURSOR_POINTS' "$OUT/menu-cursor-engine-strings.txt"
+            if grep -Fq 'NCLR_SHOW_TOUCH_CURSOR' "$MAIN_SOURCE"; then
+                grep -Fq 'NCLR_SHOW_TOUCH_CURSOR' "$OUT/menu-cursor-engine-strings.txt"
+            fi
+        fi
     fi
     if grep -Eq '^[[:space:]]*#[[:space:]]*import[[:space:]]*[<"]NCLRDownloadCenter[.]h[>"]' "$MAIN_SOURCE"; then
         grep -Fq '_OBJC_CLASS_$_NCLRDownloadCenterController' "$OUT/launcher-symbols.txt"
@@ -181,6 +188,7 @@ if grep -Fq 'horizon_ios_gamepad_state' "$MAIN_SOURCE"; then
 fi
 if grep -q 'NCLRMenuCursor' "$MAIN_SOURCE"; then
     cp -X "$ROOT/assets/cursor/arrow.png" "$APP/NCLRMenuCursor.png"
+    cp -X "$ROOT/assets/cursor/dot.png" "$APP/NCLRMenuCursorDot.png"
 fi
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" "$APP/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $BUNDLE_ID" "$APP/Info.plist"
