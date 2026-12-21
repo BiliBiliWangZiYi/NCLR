@@ -1,0 +1,104 @@
+diff --git a/crates/horizon-client-render/src/gfx/occlusion.rs b/crates/horizon-client-render/src/gfx/occlusion.rs
+--- a/crates/horizon-client-render/src/gfx/occlusion.rs
++++ b/crates/horizon-client-render/src/gfx/occlusion.rs
+@@ -1339,12 +1339,13 @@
+         if self.running.is_none() && (self.dirty || self.searched != Some((from, radius))) {
+             self.start(camera, radius);
+         }
+-        // A graph that never reached the camera's section hides everything
+-        // around it: until the new one lands, cull by the frustum alone.
++        // Reaching the new camera section does not guarantee the same sightlines
++        // from it. A smaller search also rejects everything beyond its bounds.
++        // Use only the frustum until a search covers the current view.
+         if self
+             .graph
+             .as_ref()
+-            .is_some_and(|g| g.from != from && !g.contains_bit(from))
++            .is_some_and(|g| g.from != from || g.radius < radius)
+             && let Some(graph) = self.graph.take()
+         {
+             self.spare = graph;
+diff --git a/crates/horizon-client-render/src/gfx/occlusion/tests.rs b/crates/horizon-client-render/src/gfx/occlusion/tests.rs
+--- a/crates/horizon-client-render/src/gfx/occlusion/tests.rs
++++ b/crates/horizon-client-render/src/gfx/occlusion/tests.rs
+@@ -1864,3 +1864,51 @@
+         "distant rays must actively cull behind wall ({culled_by_rays})"
+     );
+ }
++
++/// Hold the worker response through both the game preparation and draw updates.
++fn check_delayed_search(
++    old_x: f64,
++    new_x: f64,
++    old_radius: i32,
++    new_radius: i32,
++    target: SectionKey,
++) {
++    let mut o = Occlusion::new(0, 24);
++    let wall = (0, 5, 1);
++    o.set(wall, 0);
++    let before = DVec3::new(old_x, 88.0, 8.0);
++    let after = DVec3::new(new_x, 88.0, 8.0);
++    o.settle(before, old_radius);
++    assert!(!o.contains(target));
++    assert!(o.contains(o.columns.section_of(after)));
++
++    let (jobs, pending) = mpsc::channel();
++    let (complete, done) = mpsc::channel();
++    o.worker = Some(Worker { jobs, done });
++    o.update(after, new_radius);
++    let mut job = pending.try_recv().expect("new search");
++    o.update(after, new_radius);
++    let during = o.contains(target);
++    let exported = o.reach().is_none_or(|g| g.contains(target));
++    job.graph.search(
++        &o.columns,
++        job.camera,
++        job.radius,
++        &mut SearchScratch::default(),
++    );
++    complete.send((job.graph, job.edits)).unwrap();
++    o.update(after, new_radius);
++    assert!(o.contains(target), "a fresh graph must reach the target");
++    assert!(o.reach().is_some(), "resume culling on completion");
++    assert!(during && exported, "stale graph hid {target:?} during the draw");
++}
++
++#[test]
++fn moving_to_a_reached_section_does_not_hide_new_sightlines() {
++    check_delayed_search(15.99, 16.01, 14, 14, (0, 5, 2));
++}
++
++#[test]
++fn growing_the_search_does_not_cull_outside_the_old_box() {
++    check_delayed_search(8.0, 8.0, 8, 14, (9, 5, 0));
++}
+diff --git a/crates/horizon-client-render/src/gfx.rs b/crates/horizon-client-render/src/gfx.rs
+--- a/crates/horizon-client-render/src/gfx.rs
++++ b/crates/horizon-client-render/src/gfx.rs
+@@ -6603,6 +6603,14 @@
+             );
+         }
+         let drawn = section.is_some() || facts.empty;
++        // Only resident meshes and genuinely empty sections provide a valid
++        // visibility mask. A refused section cannot occlude its neighbours.
++        let visibility = if drawn {
++            facts.visibility
++        } else {
++            crate::mesher::ALL_VISIBLE
++        };
++        self.occlusion.set(key, visibility);
+         if drawn {
+             self.upload_retries.uploaded(key);
+         } else {
+diff --git a/crates/horizon-client-render/src/gfx/block_entity_positions.rs b/crates/horizon-client-render/src/gfx/block_entity_positions.rs
+--- a/crates/horizon-client-render/src/gfx/block_entity_positions.rs
++++ b/crates/horizon-client-render/src/gfx/block_entity_positions.rs
+@@ -4,7 +4,6 @@
+     /// What goes with section `key`'s new mesh, before its quads go in: its old mesh is
+     /// released. The fade it keeps.
+     pub(super) fn before_mesh(&mut self, key: SectionKey, mesh: &MeshFacts) -> Option<Instant> {
+-        self.occlusion.set(key, mesh.visibility);
+         let changed = if mesh.block_entities.is_empty() {
+             self.block_entities.remove(&key).is_some()
+         } else {

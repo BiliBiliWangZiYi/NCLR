@@ -299,6 +299,12 @@ if [ "$direct_cursor_applied" = false ]; then
     apply_horizon_patch "$DIRECT_CURSOR_PATCH"
 fi
 
+# This overlay touches separate renderer files and can update an existing engine tree.
+VISIBILITY_PATCH="$ROOT/patches/nclr-terrain-visibility.patch"
+if ! apply_horizon_patch --reverse --check "$VISIBILITY_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$VISIBILITY_PATCH"
+fi
+
 # The two standalone source directories belong to the new protocol layer.
 for module in protocol:protocol/src/adapter/pre_config client:client/src/multiversion; do
     destination="$HORIZON_DIR/crates/horizon-${module#*:}"
