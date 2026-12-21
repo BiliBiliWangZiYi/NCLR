@@ -1107,6 +1107,7 @@ static BOOL NCLRMouseInvertX = NO;
 static BOOL NCLRMouseInvertY = NO;
 static BOOL NCLRMouseSwapAxes = NO;
 static CGFloat NCLRMouseSensitivity = 1.5;
+static CGFloat NCLRVirtualSpeed = 1.0;
 typedef NS_ENUM(NSInteger, NCLRMouseCursorStyle) {
     NCLRMouseCursorDot,
     NCLRMouseCursorSystem,
@@ -3621,7 +3622,7 @@ static void NCLRWriteModSwitch(NSString *identifier, BOOL enabled, BOOL remove) 
         NCLRHardwareInput.shared.running &&
         UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
     horizon_ios_set_virtual_mouse_mode(enabled ? 1 : 0);
-    horizon_ios_set_virtual_mouse_speed(NCLRMouseSensitivity);
+    horizon_ios_set_virtual_mouse_speed(NCLRVirtualSpeed);
 }
 
 - (void)refresh {
@@ -3936,6 +3937,7 @@ static NSData *NCLRReadMouseCursorPNG(NSURL *url) {
 @property (nonatomic, assign) BOOL mouseInvertY;
 @property (nonatomic, assign) BOOL mouseSwapAxes;
 @property (nonatomic, assign) CGFloat mouseSensitivity;
+@property (nonatomic, assign) CGFloat virtualMouseSpeed;
 @property (nonatomic, assign) CGFloat mouseLookSensitivity;
 @property (nonatomic, assign) NCLRMouseCursorStyle mouseCursorStyle;
 @property (nonatomic, assign) BOOL virtualMouse;
@@ -3959,6 +3961,8 @@ static NSData *NCLRReadMouseCursorPNG(NSURL *url) {
         preferences.mouseInvertY = NCLRInputFlag(json, @"mouseInvertY");
         preferences.mouseSwapAxes = NCLRInputFlag(json, @"mouseSwapAxes");
         preferences.mouseSensitivity = NCLRInputSensitivity(json, @"mouseSensitivity", 1.5, 0.5, 10.0);
+        preferences.virtualMouseSpeed = NCLRInputSensitivity(json, @"virtualMouseSpeed",
+            json[@"mouseSensitivity"] ? preferences.mouseSensitivity : 1.0, 0.5, 10.0);
         preferences.mouseLookSensitivity = NCLRInputSensitivity(json, @"mouseLookSensitivity", 1.0, 0.5, 10.0);
         preferences.mouseCursorStyle = NCLRUsesPhoneMouseCapture() ? NCLRMouseCursorDot : NCLRMouseCursorSystem;
         NSNumber *cursorStyle = stored[@"mouseCursorStyle"];
@@ -3980,6 +3984,7 @@ static NSData *NCLRReadMouseCursorPNG(NSURL *url) {
     NCLRMouseInvertY = self.mouseInvertY;
     NCLRMouseSwapAxes = self.mouseSwapAxes;
     NCLRMouseSensitivity = self.mouseSensitivity;
+    NCLRVirtualSpeed = self.virtualMouseSpeed;
     NCLRVirtualMouseMode = self.virtualMouse;
 }
 
@@ -3994,6 +3999,7 @@ static NSData *NCLRReadMouseCursorPNG(NSURL *url) {
         @"mouseInvertY": @(self.mouseInvertY),
         @"mouseSwapAxes": @(self.mouseSwapAxes),
         @"mouseSensitivity": @(self.mouseSensitivity),
+        @"virtualMouseSpeed": @(self.virtualMouseSpeed),
         @"mouseLookSensitivity": @(self.mouseLookSensitivity),
         @"mouseCursorStyle": @(self.mouseCursorStyle),
         @"virtualMouse": @(self.virtualMouse),
@@ -10083,7 +10089,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     self.virtualMouseSpeedSlider = [[UISlider alloc] init];
     self.virtualMouseSpeedSlider.minimumValue = 0.5f;
     self.virtualMouseSpeedSlider.maximumValue = 10.0f;
-    self.virtualMouseSpeedSlider.value = NCLRInputPreferences.shared.mouseSensitivity;
+    self.virtualMouseSpeedSlider.value = NCLRInputPreferences.shared.virtualMouseSpeed;
     self.virtualMouseSpeedSlider.accessibilityLabel = @"虚拟鼠标速度";
     self.virtualMouseSpeedSlider.accessibilityIdentifier = @"nclr.touch.virtualMouseSpeed";
     self.virtualMouseSpeedSlider.minimumTrackTintColor = NCLRColor(.95, .95, .95, 1);
@@ -10122,7 +10128,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 }
 
 - (void)virtualMouseSpeedChanged:(UISlider *)sender {
-    NCLRInputPreferences.shared.mouseSensitivity = sender.value;
+    NCLRInputPreferences.shared.virtualMouseSpeed = sender.value;
     [NCLRInputPreferences.shared save];
     sender.accessibilityValue = [NSString stringWithFormat:@"%.2f×", sender.value];
     [self.pageContent updateValues:@{@"virtualMouseSpeedValue": sender.accessibilityValue}];
