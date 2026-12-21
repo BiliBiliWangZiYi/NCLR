@@ -1,0 +1,177 @@
+diff --git a/crates/horizon-client-render/src/hud.rs b/crates/horizon-client-render/src/hud.rs
+index ef2e98e..10b28db 100644
+--- a/crates/horizon-client-render/src/hud.rs
++++ b/crates/horizon-client-render/src/hud.rs
+@@ -108,7 +108,79 @@ pub(crate) fn missing_image() -> Vec<u8> {
+         })
+         .collect()
+ }
++#[cfg(target_os = "ios")]
++struct CursorAnimation {
++    start: std::time::Instant,
++    frames: Vec<String>,
++    steps: Vec<(u64, usize)>,
++    period: u64,
++}
++
++#[cfg(target_os = "ios")]
++impl CursorAnimation {
++    // The launcher validates RIFF/CUR and hands us PNG frames plus a table
++    // of frame indices and jiffies (1/60 second) in little-endian order.
++    fn load(path: &std::path::Path, images: &mut Vec<(String, u32, u32, Vec<u8>)>) -> Option<Self> {
++        use std::io::Read;
++        let mut bytes = Vec::new();
++        std::fs::File::open(path).ok()?.take(24 * 1024 * 1024).read_to_end(&mut bytes).ok()?;
++        let mut data = bytes.strip_prefix(b"NCA1")?;
++        fn word(data: &mut &[u8]) -> Option<u32> {
++            let value = u32::from_le_bytes(data.get(..4)?.try_into().ok()?);
++            *data = &data[4..];
++            Some(value)
++        }
++        let count = word(&mut data)? as usize;
++        let length = word(&mut data)?;
++        if !(1..=128).contains(&count) || !(1..=1024).contains(&length) {
++            return None;
++        }
++        let mut steps = Vec::new();
++        let mut period = 0u64;
++        for _ in 0..length {
++            let index = word(&mut data)? as usize;
++            let ticks = word(&mut data)?;
++            if index >= count || ticks == 0 {
++                return None;
++            }
++            period += u64::from(ticks);
++            steps.push((period, index));
++        }
++        let mut frames = Vec::new();
++        let mut decoded = Vec::new();
++        let mut budget = 4 * 1024 * 1024u32;
++        for i in 0..count {
++            let len = word(&mut data)? as usize;
++            let png = data.get(..len)?;
++            data = &data[len..];
++            let mut decoder = png::Decoder::new(std::io::Cursor::new(png));
++            let header = decoder.read_header_info().ok()?;
++            if !(1..=256).contains(&header.width) || !(1..=256).contains(&header.height) {
++                return None;
++            }
++            budget = budget.checked_sub(header.width * header.height)?;
++            let (w, h, rgba) = decode_bytes(png).ok()?;
++            let name = format!("nclr/virtual_cursor/{i}");
++            frames.push(name.clone());
++            decoded.push((name, w, h, rgba));
++        }
++        if !data.is_empty() {
++            return None;
++        }
++        images.extend(decoded);
++        Some(Self { start: std::time::Instant::now(), frames, steps, period })
++    }
++
++    fn frame(&self, elapsed: std::time::Duration) -> &str {
++        let tick = ((elapsed.as_nanos() * 60 / 1_000_000_000) % self.period as u128) as u64;
++        let step = self.steps.partition_point(|&(end, _)| end <= tick);
++        &self.frames[self.steps[step].1]
++    }
++}
++
+ pub struct HudAtlas {
++    #[cfg(target_os = "ios")]
++    cursor_animation: Option<CursorAnimation>,
+     pictures: std::sync::Mutex<pictures::Cache>,
+     /// Identity of this packed atlas, used to invalidate cached model UV data
+     /// even when a resource reload places sprites at the same coordinates.
+@@ -1373,6 +1445,8 @@ impl HudAtlas {
+             width,
+             height,
+             sprites,
++            #[cfg(target_os = "ios")]
++            cursor_animation: None,
+             gui_sprites: HashMap::new(),
+             at_scale_one: HashMap::new(),
+             translucent: HashSet::new(),
+@@ -1884,12 +1958,16 @@ impl HudAtlas {
+         images.extend(crate::touch::touchpad::atlas_images());
+         // Keep virtual and hardware pointers separate for mouse hot-plugging.
+         #[cfg(target_os = "ios")]
+-        if let Some(path) = std::env::var_os("NCLR_VIRTUAL_CURSOR_PNG")
+-            && let Some((w, h, rgba)) =
+-                crate::touch::touchpad::uploaded_png(std::path::Path::new(&path), 1024 * 1024)
+-        {
+-            images.push(("nclr/virtual_cursor".to_owned(), w, h, rgba));
+-        }
++        let cursor_animation = std::env::var_os("NCLR_VIRTUAL_CURSOR_PNG").and_then(|path| {
++            let path = std::path::Path::new(&path);
++            if path.extension().and_then(|ext| ext.to_str()) == Some("nclra") {
++                return CursorAnimation::load(path, &mut images);
++            }
++            if let Some((w, h, rgba)) = crate::touch::touchpad::uploaded_png(path, 1024 * 1024) {
++                images.push(("nclr/virtual_cursor".to_owned(), w, h, rgba));
++            }
++            None
++        });
+         #[cfg(target_os = "ios")]
+         if let Some(path) = std::env::var_os("NCLR_MENU_CURSOR_PNG") {
+             match crate::touch::touchpad::uploaded_png(std::path::Path::new(&path), 256 * 256) {
+@@ -1926,7 +2004,9 @@ impl HudAtlas {
+                 .or_else(|error| {
+                     // Only drop the cursor if removing optional button art did not suffice.
+                     let before = images.len();
+-                    images.retain(|(name, ..)| name != "nclr/virtual_cursor");
++                    images.retain(|(name, ..)| {
++                        name != "nclr/virtual_cursor" && !name.starts_with("nclr/virtual_cursor/")
++                    });
+                     if images.len() == before {
+                         return Err(error);
+                     }
+@@ -2137,6 +2217,8 @@ impl HudAtlas {
+             width,
+             height,
+             sprites,
++            #[cfg(target_os = "ios")]
++            cursor_animation,
+             gui_sprites,
+             at_scale_one,
+             object_skins: HashMap::new(),
+@@ -2975,13 +3057,16 @@ impl HudBatch {
+     pub fn draw_menu_cursor(
+         &mut self,
+         atlas: &HudAtlas,
+-        center: (f32, f32),
++        hotspot: (f32, f32),
+         pixels_per_point: f32,
+         virtual_mouse: bool,
+     ) {
+         let (sprite, size_key, default_size) = if virtual_mouse {
+             // The bundled dot really is 5x5. Keep tiny custom PNGs too.
+-            ("nclr/virtual_cursor", "NCLR_VIRTUAL_CURSOR_POINTS", 22.0)
++            let name = atlas.cursor_animation.as_ref()
++                .map(|animation| animation.frame(animation.start.elapsed()))
++                .unwrap_or("nclr/virtual_cursor");
++            (name, "NCLR_VIRTUAL_CURSOR_POINTS", 22.0)
+         } else {
+             ("nclr/menu_cursor", "NCLR_MENU_CURSOR_SIZE_POINTS", 9.0)
+         };
+@@ -3000,7 +3085,9 @@ impl HudBatch {
+         if let Some(r) = rect.filter(|r| virtual_mouse || r.w > 8 || r.h > 8) {
+             let scale = side / r.w.max(r.h) as f32;
+             let (w, h) = (r.w as f32 * scale, r.h as f32 * scale);
+-            self.rect_uv(center.0 - w / 2.0, center.1 - h / 2.0, w, h, r, u32::MAX);
++            // Virtual and direct-touch cursors anchor the texture at its top left.
++            let (x, y) = if virtual_mouse { hotspot } else { (hotspot.0 - w / 2.0, hotspot.1 - h / 2.0) };
++            self.rect_uv(x, y, w, h, r, u32::MAX);
+             return;
+         }
+         // If the image could not be loaded, keep a visible arrow.
+@@ -3019,8 +3106,8 @@ impl HudBatch {
+             let at = |i: usize| {
+                 let (x, y) = outline[i];
+                 [
+-                    center.0 + (mid[0] + (x - mid[0]) * scale - 0.10) * side + offset[0],
+-                    center.1 + (mid[1] + (y - mid[1]) * scale - 0.04) * side + offset[1],
++                    hotspot.0 + (mid[0] + (x - mid[0]) * scale - 0.10) * side + offset[0],
++                    hotspot.1 + (mid[1] + (y - mid[1]) * scale - 0.04) * side + offset[1],
+                 ]
+             };
+             let mut i = 1;

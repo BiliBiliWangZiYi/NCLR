@@ -31,7 +31,7 @@ final class NCLRLauncherPageContent: NSObject {
         return host
     }
 
-    @objc static func virtualCursorURL() -> URL? { VirtualCursor.url(VirtualCursor.selected()) }
+    @objc static func virtualCursorURL() -> URL? { VirtualCursor.gameURL() }
     @objc static func virtualCursorPoints() -> Int { VirtualCursor.points }
 
     @objc static func resetHomeAppearance() {
@@ -303,7 +303,7 @@ private enum VirtualCursor {
 
     static var styles: [String] {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
-        return ["dot", "arrow"] + names.filter { $0.hasSuffix(".png") }.sorted()
+        return ["dot", "arrow"] + names.filter { $0.hasSuffix(".png") || $0.hasSuffix(".ani") }.sorted()
     }
 
     static func title(_ style: String) -> String {
@@ -322,21 +322,111 @@ private enum VirtualCursor {
         }
     }
 
-    static func read(_ url: URL) -> (data: Data, image: CGImage)? {
+    struct Artwork {
+        let data: Data
+        let frames: [CGImage]
+        let steps: [NCLRAniStep]
+        let started = ProcessInfo.processInfo.systemUptime
+
+        func currentFrame() -> CGImage {
+            let total = steps.reduce(UInt64(0)) { $0 + UInt64($1.ticks) }
+            guard total > 0 else { return frames[0] }
+            var tick = UInt64(max(0, ProcessInfo.processInfo.systemUptime - started) * 60) % total
+            for step in steps {
+                if tick < UInt64(step.ticks) { return frames[Int(step.index)] }
+                tick -= UInt64(step.ticks)
+            }
+            return frames[0]
+        }
+    }
+
+    static func read(_ url: URL) -> Artwork? {
         let limit = 8 * 1024 * 1024
         guard let info = try? url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey]),
               info.isRegularFile == true, info.isSymbolicLink != true,
               let count = info.fileSize, (1...limit).contains(count),
-              let data = try? Data(contentsOf: url), data.count <= limit,
-              let source = CGImageSourceCreateWithData(data as CFData, nil),
-              CGImageSourceGetType(source) as String? == UTType.png.identifier,
+              let data = try? Data(contentsOf: url), data.count <= limit else { return nil }
+        if url.pathExtension.lowercased() == "ani" {
+            var ani = NCLRAni()
+            let valid = data.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) in
+                NCLRAniParse(bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count, &ani)
+            }
+            guard valid else { return nil }
+            var frames: [CGImage] = []
+            for index in 0..<ani.frameCount {
+                let entry = NCLRAniGetFrame(&ani, index)
+                let start = Int(entry.offset)
+                let bytes = data.subdata(in: start..<(start + Int(entry.length)))
+                guard let image = icon(bytes, entry) else { return nil }
+                frames.append(image)
+            }
+            var steps: [NCLRAniStep] = []
+            for index in 0..<ani.stepCount { steps.append(NCLRAniGetStep(&ani, index)) }
+            return Artwork(data: data, frames: frames, steps: steps)
+        }
+        guard url.pathExtension.lowercased() == "png", let image = decode(data, png: true) else { return nil }
+        return Artwork(data: data, frames: [image], steps: [])
+    }
+
+    private static func decode(_ data: Data, png: Bool, maxSide: Int = 1024) -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              !png || CGImageSourceGetType(source) as String? == UTType.png.identifier,
               CGImageSourceGetCount(source) == 1,
               let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-              let width = props[kCGImagePropertyPixelWidth] as? Int, (1...1024).contains(width),
-              let height = props[kCGImagePropertyPixelHeight] as? Int, (1...1024).contains(height),
+              let width = props[kCGImagePropertyPixelWidth] as? Int, (1...maxSide).contains(width),
+              let height = props[kCGImagePropertyPixelHeight] as? Int, (1...maxSide).contains(height),
               let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
               CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete else { return nil }
-        return (data, image)
+        return image
+    }
+
+    private static func icon(_ data: Data, _ frame: NCLRAniFrame) -> CGImage? {
+        let png = data.starts(with: [137, 80, 78, 71, 13, 10, 26, 10])
+        var encoded = data
+        if !png {
+            // ImageIO accepts Windows DIB frames in a single-entry ICO container.
+            guard data.count >= 40 else { return nil }
+            func word(_ i: Int) -> UInt32 {
+                data.withUnsafeBytes { (buf: UnsafeRawBufferPointer) in
+                    NCLRAniU32(buf.bindMemory(to: UInt8.self).baseAddress!.advanced(by: i))
+                }
+            }
+            guard word(0) >= 40, word(0) <= frame.length, word(4) == frame.width,
+                  word(8) == 2 * frame.height else { return nil }
+            encoded = Data([0, 0, 1, 0, 1, 0, UInt8(truncatingIfNeeded: frame.width),
+                            UInt8(truncatingIfNeeded: frame.height), 0, 0, 1, 0, data[14], data[15]])
+            encoded.appendWord(frame.length)
+            encoded.appendWord(22)
+            encoded.append(data)
+        }
+        guard let image = decode(encoded, png: png, maxSide: 256),
+              image.width == Int(frame.width), image.height == Int(frame.height) else { return nil }
+        return image
+    }
+
+    // The original ANI stays in Documents. The HUD gets one atomic snapshot
+    // of the step table and lossless PNGs, so it never decodes in the draw loop.
+    static func gameURL() -> URL? {
+        guard let saved = UserDefaults.standard.string(forKey: styleKey), styles.contains(saved),
+              let file = url(saved), let art = read(file) else { return url("arrow") }
+        if art.steps.isEmpty { return file }
+        var cache = Data("NCA1".utf8)
+        cache.appendWord(UInt32(art.frames.count))
+        cache.appendWord(UInt32(art.steps.count))
+        for step in art.steps {
+            cache.appendWord(step.index)
+            cache.appendWord(step.ticks)
+        }
+        for frame in art.frames {
+            guard let png = UIImage(cgImage: frame).pngData() else { return url("arrow") }
+            cache.appendWord(UInt32(png.count))
+            cache.append(png)
+        }
+        let temp = FileManager.default.temporaryDirectory.appendingPathComponent("NCLR-cursor.nclra")
+        do {
+            try cache.write(to: temp, options: .atomic)
+            return temp
+        } catch { return url("arrow") }
     }
 
     static func selected() -> String {
@@ -345,21 +435,49 @@ private enum VirtualCursor {
         return "arrow"
     }
 
-    static func importPNG(_ url: URL) throws -> String {
+    static func importCursor(_ url: URL) throws -> String {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        guard let png = read(url) else { throw CocoaError(.fileReadCorruptFile) }
+        guard let artwork = read(url) else { throw CocoaError(.fileReadCorruptFile) }
         let files = FileManager.default
         try files.createDirectory(at: directory, withIntermediateDirectories: true)
         let base = url.deletingPathExtension().lastPathComponent
-        var name = base + ".png"
+        let ext = "." + url.pathExtension.lowercased()
+        var name = base + ext
         var suffix = 2
         while files.fileExists(atPath: directory.appendingPathComponent(name).path) {
-            name = "\(base) (\(suffix)).png"
+            name = "\(base) (\(suffix))" + ext
             suffix += 1
         }
-        try png.data.write(to: directory.appendingPathComponent(name), options: .atomic)
+        try artwork.data.write(to: directory.appendingPathComponent(name), options: .atomic)
         return name
+    }
+}
+
+private extension Data {
+    mutating func appendWord(_ value: UInt32) {
+        Swift.withUnsafeBytes(of: value.littleEndian) { append(contentsOf: $0) }
+    }
+}
+
+private struct VirtualCursorPreview: View {
+    let art: VirtualCursor.Artwork
+    let points: Int
+
+    private func picture(_ frame: CGImage) -> some View {
+        Image(decorative: frame, scale: 1)
+            .resizable().interpolation(.none).scaledToFit()
+            .frame(width: CGFloat(points), height: CGFloat(points))
+    }
+
+    var body: some View {
+        if art.frames.count == 1 {
+            picture(art.frames[0])
+        } else {
+            TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { _ in
+                picture(art.currentFrame())
+            }
+        }
     }
 }
 
@@ -369,7 +487,7 @@ private struct VirtualCursorOptions: View {
     @State private var index = 0
     @State private var dragStart: String?
     @State private var points = VirtualCursor.points
-    @State private var preview: CGImage?
+    @State private var preview: VirtualCursor.Artwork?
     @State private var importing = false
     @State private var busy = false
     @State private var failure: String?
@@ -380,12 +498,12 @@ private struct VirtualCursorOptions: View {
 
     private func select(_ style: String) {
         guard let position = styles.firstIndex(of: style), let url = VirtualCursor.url(style),
-              let png = VirtualCursor.read(url) else {
+              let art = VirtualCursor.read(url) else {
             failure = "这张贴图无法读取，请重新导入。"
             return
         }
         index = position
-        preview = png.image
+        preview = art
         UserDefaults.standard.set(style, forKey: VirtualCursor.styleKey)
     }
 
@@ -420,10 +538,8 @@ private struct VirtualCursorOptions: View {
                 Spacer(minLength: 0)
                 ZStack {
                     RoundedRectangle(cornerRadius: 10).fill(Color(white: 0.45))
-                    if let image = preview {
-                        Image(decorative: image, scale: 1)
-                            .resizable().interpolation(.none).scaledToFit()
-                            .frame(width: CGFloat(points), height: CGFloat(points))
+                    if let art = preview {
+                        VirtualCursorPreview(art: art, points: points)
                     }
                 }
                 .frame(width: 60, height: 60)
@@ -450,7 +566,7 @@ private struct VirtualCursorOptions: View {
             }.padding(.top, 8)
             styleSlider.frame(height: 36)
             Button { importing = true } label: {
-                Label("添加新样式", systemImage: "plus.circle").frame(minHeight: 44)
+                Label("添加新样式（PNG / ANI）", systemImage: "plus.circle").frame(minHeight: 44)
             }
             .buttonStyle(.plain).foregroundColor(model.color("accent")).disabled(busy)
             .accessibilityIdentifier("nclr.touch.addCursor")
@@ -475,7 +591,7 @@ private struct VirtualCursorOptions: View {
             styles = VirtualCursor.styles
             select(VirtualCursor.selected())
         }
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.png]) { result in
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.png, UTType(filenameExtension: "ani") ?? .data]) { result in
             guard case .success(let url) = result else {
                 failure = "无法打开所选文件。"
                 return
@@ -485,12 +601,12 @@ private struct VirtualCursorOptions: View {
                 defer { busy = false }
                 do {
                     let name = try await Task.detached(priority: .userInitiated) {
-                        try VirtualCursor.importPNG(url)
+                        try VirtualCursor.importCursor(url)
                     }.value
                     styles = VirtualCursor.styles
                     select(name)
                 } catch {
-                    failure = "请选择宽高各不超过 1024 像素、文件不超过 8 MB 的静态 PNG，并检查存储空间。"
+                    failure = "请选择不超过 8 MB 的静态 PNG（最大 1024 × 1024）或 ANI 动态指针（最多 128 帧），并检查存储空间。"
                 }
             }
         }
