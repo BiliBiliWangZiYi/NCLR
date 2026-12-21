@@ -1,6 +1,6 @@
 --- a/crates/horizon-client-render/src/chat.rs
 +++ b/crates/horizon-client-render/src/chat.rs
-@@ -1771,7 +1771,30 @@
+@@ -1771,7 +1771,34 @@
      }
      s.to_owned()
  }
@@ -20,7 +20,11 @@
 +        if self.layout != SuggestLayout::CHAT {
 +            return;
 +        }
-+        let inset = (self.height as f32 * overlap.clamp(0.0, 1.0)).ceil() as i32;
++        // Ignore transient full-view or invalid frames during UIKit relayout.
++        if !(0.0..1.0).contains(&overlap) {
++            return;
++        }
++        let inset = (self.height as f32 * overlap).ceil() as i32;
 +        let y = (self.height - inset - 12).max(2);
 +        if let Some(list) = &mut self.suggestions {
 +            list.rect[1] += y - self.input.y;
@@ -31,7 +35,7 @@
      /// `ChatScreen.init`: the input at the bottom, focused, holding `initial`,
      /// which is a draft when `is_draft` (`ChatComponent.createScreen`).
      pub fn new(
-@@ -2188,7 +2211,7 @@
+@@ -2188,7 +2215,7 @@
              self.input.screen_x(m, 0) + self.input.inner_width() - width,
          );
          let y = if self.layout.anchor_to_bottom {
@@ -40,7 +44,7 @@
          } else {
              72
          };
-@@ -2530,7 +2553,11 @@
+@@ -2530,7 +2557,11 @@
          blink_ms: u64,
          background: i32,
      ) -> Vec<Draw> {
@@ -55,7 +59,7 @@
              d::fill(&mut out, 2, h - 14, w - 2, h - 2, background);
 --- a/crates/horizon-client-render/src/chat_tests.rs
 +++ b/crates/horizon-client-render/src/chat_tests.rs
-@@ -62,6 +62,42 @@
+@@ -62,6 +62,51 @@
      );
      screen.key(&m, &c, &VecDeque::new(), K::Escape, false, false);
      assert!(screen.take_suggestion_completion().is_none());
@@ -75,6 +79,15 @@
 +        registries: &registries,
 +    };
 +    let mut screen = ChatScreen::new(&m, &c, "", false, 0, 640, 360, full());
++    // Screen pixels and GUI units differ. Recompute with each keyboard edge.
++    for (height, top) in [(1206.0, 535.0), (1024.0, 680.0), (768.0, 350.0), (768.0, 499.0)] {
++        screen.position_above_keyboard((height - top) / height);
++        let bottom = (screen.input.y + 12) as f32 * height / 360.0;
++        assert!(bottom <= top + 0.001 && top - bottom <= height / 360.0);
++        let y = screen.input.y;
++        screen.position_above_keyboard(1.0);
++        assert_eq!(screen.input.y, y);
++    }
 +    screen.position_above_keyboard(0.5);
 +    screen.type_text(&m, &c, "hi st");
 +    screen.key(&m, &c, &VecDeque::new(), K::Tab, false, false);

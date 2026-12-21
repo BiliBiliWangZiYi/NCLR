@@ -11765,6 +11765,8 @@ static void NCLRWarmUpNetwork(void) {
 @end
 
 static UIWindow *NCLRIMEKeyWindow(void) {
+    UIWindow *game = NCLRHardwareInput.shared.touchForwarder.gameView.window;
+    if (game.isKeyWindow && !game.hidden) return game;
     UIWindow *fallback = nil;
     for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
         if (![scene isKindOfClass:UIWindowScene.class]) continue;
@@ -11806,6 +11808,8 @@ static void NCLRTextInputBackspace(void) {
 @property (nonatomic, strong) UITextView *textView;
 @property (nonatomic, copy) NSString *lastText;
 @property (nonatomic, strong) UIView *keyboardMarker;
+@property (nonatomic, assign) CGRect keyboardScreenFrame;
+@property (nonatomic, assign) BOOL keyboardHidden;
 @property (nonatomic, strong) CADisplayLink *keyboardLink;
 @property (nonatomic, assign) BOOL previouslyFollowedUndockedKeyboard;
 + (instancetype)shared;
@@ -11817,49 +11821,102 @@ static void NCLRTextInputBackspace(void) {
 - (void)stopKeyboardTracking {
     [self.keyboardLink invalidate];
     self.keyboardLink = nil;
-    UIWindow *window = self.keyboardMarker.window;
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    for (NSString *name in @[UIKeyboardWillChangeFrameNotification, UIKeyboardDidChangeFrameNotification,
+                             UIKeyboardDidShowNotification, UIKeyboardDidHideNotification]) {
+        [center removeObserver:self name:name object:nil];
+    }
+    UIView *view = self.keyboardMarker.superview;
+    view.keyboardLayoutGuide.followsUndockedKeyboard = self.previouslyFollowedUndockedKeyboard;
     [self.keyboardMarker removeFromSuperview];
     self.keyboardMarker = nil;
-    window.keyboardLayoutGuide.followsUndockedKeyboard = self.previouslyFollowedUndockedKeyboard;
+    self.keyboardScreenFrame = CGRectNull;
+    self.keyboardHidden = NO;
     horizon_ios_set_keyboard_overlap(0);
+}
+
+- (void)keyboardFrameChanged:(NSNotification *)note {
+    UIWindow *window = self.keyboardMarker.window;
+    if (!window || ([note.object isKindOfClass:UIScreen.class] && note.object != window.windowScene.screen)) return;
+    self.keyboardHidden = [note.name isEqualToString:UIKeyboardDidHideNotification];
+    NSValue *frame = note.userInfo[UIKeyboardFrameEndUserInfoKey];
+    self.keyboardScreenFrame = self.keyboardHidden || !frame ? CGRectNull : frame.CGRectValue;
+    // A will-change notification contains the destination, not the current
+    // animation frame. Let the next display tick sample it after layout.
+    if (self.keyboardHidden) horizon_ios_set_keyboard_overlap(0);
 }
 
 - (void)trackKeyboard:(CADisplayLink *)link {
     UIView *marker = self.keyboardMarker;
-    UIWindow *window = marker.window;
-    CGFloat height = CGRectGetHeight(window.bounds);
-    if (!window || height <= 0) {
+    UIView *view = marker.superview;
+    UIWindow *window = view.window;
+    if (!window) {
         [self stopKeyboardTracking];
         return;
     }
-    // Follow the animated edge, not the final frame of a keyboard notification.
-    CALayer *layer = marker.layer.presentationLayer ?: marker.layer;
-    CGFloat overlap = CGRectGetMaxY(window.bounds) - CGRectGetMinY(layer.frame);
-    // The guide rests on the bottom safe area when the software keyboard is hidden.
-    if (!self.textView.window && overlap <= window.safeAreaInsets.bottom + 0.5) {
+    CGRect bounds = view.bounds;
+    if (CGRectIsEmpty(bounds)) return;
+    CGFloat bottom = CGRectGetMaxY(bounds);
+    CGFloat top = bottom;
+    if (!self.keyboardHidden) {
+        // Notifications use screen coordinates. Reconvert every frame because
+        // an iPad window can resize or move while the keyboard stays in place.
+        CGRect keyboard = CGRectNull;
+        if (!CGRectIsNull(self.keyboardScreenFrame)) {
+            keyboard = [view convertRect:self.keyboardScreenFrame
+                      fromCoordinateSpace:window.windowScene.screen.coordinateSpace];
+        }
+        CGRect guide = view.keyboardLayoutGuide.layoutFrame;
+        BOOL guideValid = !CGRectIsEmpty(guide) && CGRectIntersectsRect(bounds, guide)
+            && CGRectGetMinY(guide) > CGRectGetMinY(bounds)
+            && CGRectGetMinY(guide) < bottom - view.safeAreaInsets.bottom;
+        // An undocked keyboard can move without a fresh frame notification.
+        // Ignore an unlaid-out guide at y=0, which used to lift chat to the top.
+        BOOL floating = guideValid && (CGRectGetMaxY(guide) < bottom - view.safeAreaInsets.bottom
+            || CGRectGetWidth(guide) < CGRectGetWidth(bounds) - view.safeAreaInsets.left - view.safeAreaInsets.right);
+        if (floating || (guideValid && (CGRectIsNull(keyboard) || CGRectGetMinY(keyboard) <= CGRectGetMinY(bounds)))) {
+            top = CGRectGetMinY(guide);
+        } else if (CGRectIntersectsRect(bounds, keyboard) && CGRectGetMinY(keyboard) > CGRectGetMinY(bounds)) {
+            top = CGRectGetMinY(keyboard);
+        }
+        // Only sample the presentation layer while the guide is animating
+        // toward the same edge. At rest the measured keyboard is authoritative.
+        CALayer *animated = marker.layer.presentationLayer;
+        if (animated && marker.layer.animationKeys.count && fabs(CGRectGetMinY(marker.frame) - top) < 1.0) {
+            CGFloat edge = CGRectGetMinY(animated.frame);
+            if (edge > CGRectGetMinY(bounds) && edge <= bottom) top = edge;
+        }
+    }
+    CGFloat overlap = bottom - top;
+    if (!self.textView.window && overlap <= view.safeAreaInsets.bottom) {
         [self stopKeyboardTracking];
         return;
     }
-    horizon_ios_set_keyboard_overlap(overlap > window.safeAreaInsets.bottom + 0.5
-        ? (float)MIN(1.0, overlap / height) : 0);
+    horizon_ios_set_keyboard_overlap(overlap > view.safeAreaInsets.bottom
+        ? (float)(overlap / CGRectGetHeight(bounds)) : 0);
 }
 
 - (void)startKeyboardTracking:(UIWindow *)window {
-    if (self.keyboardMarker.window == window) return;
+    UIView *view = window.rootViewController.viewIfLoaded ?: window;
+    if (self.keyboardMarker.superview == view) return;
     [self stopKeyboardTracking];
-    UIView *marker = [[UIView alloc] initWithFrame:CGRectMake(0, CGRectGetMaxY(window.bounds), 1, 1)];
+    UIView *marker = [[UIView alloc] initWithFrame:CGRectMake(0, CGRectGetMaxY(view.bounds), 1, 1)];
     marker.userInteractionEnabled = NO;
     marker.translatesAutoresizingMaskIntoConstraints = NO;
-    [window addSubview:marker];
+    [view addSubview:marker];
     self.keyboardMarker = marker;
-    self.previouslyFollowedUndockedKeyboard = window.keyboardLayoutGuide.followsUndockedKeyboard;
-    window.keyboardLayoutGuide.followsUndockedKeyboard = YES;
+    self.previouslyFollowedUndockedKeyboard = view.keyboardLayoutGuide.followsUndockedKeyboard;
+    view.keyboardLayoutGuide.followsUndockedKeyboard = YES;
     [NSLayoutConstraint activateConstraints:@[
-        [marker.topAnchor constraintEqualToAnchor:window.keyboardLayoutGuide.topAnchor],
-        [marker.leadingAnchor constraintEqualToAnchor:window.leadingAnchor],
+        [marker.topAnchor constraintEqualToAnchor:view.keyboardLayoutGuide.topAnchor],
+        [marker.leadingAnchor constraintEqualToAnchor:view.leadingAnchor],
         [marker.widthAnchor constraintEqualToConstant:1],
         [marker.heightAnchor constraintEqualToConstant:1],
     ]];
+    for (NSString *name in @[UIKeyboardWillChangeFrameNotification, UIKeyboardDidChangeFrameNotification,
+                             UIKeyboardDidShowNotification, UIKeyboardDidHideNotification]) {
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(keyboardFrameChanged:) name:name object:nil];
+    }
     self.keyboardLink = [CADisplayLink displayLinkWithTarget:self selector:@selector(trackKeyboard:)];
     [self.keyboardLink addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
 }
