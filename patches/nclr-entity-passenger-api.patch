@@ -1,47 +1,5 @@
-diff --git a/crates/horizon-mod-vocab/src/host/entities.rs b/crates/horizon-mod-vocab/src/host/entities.rs
---- a/crates/horizon-mod-vocab/src/host/entities.rs
-+++ b/crates/horizon-mod-vocab/src/host/entities.rs
-@@ -1260,7 +1260,9 @@
-     /// Attempts to board a vehicle through the shared server mount path.
-     ///
-     /// Players and mobs can ride a mob, boat, minecart or generic seat entity
--    /// (an armor stand, display, marker or interaction). Returns false for
-+    /// (an armor stand, display, marker or interaction). A mob can also ride a
-+    /// player: that player then carries one mob passenger, and
-+    /// entity_set_riding_offset can place it relative to the player. Returns false for
-     /// unsupported entity pairs, stale or held-out handles, a full stored
-     /// vehicle, a cycle, or a canceled mount or dismount. Mob vehicle capacity
-     /// follows its species; minecarts store one passenger and boats store one
-@@ -1282,6 +1284,17 @@
-     /// order. False when nothing rode it, or for a stale handle.
-     #[access(WorldOnly)]
-     fn entity_eject_passengers(&mut self, entity: EntityRef) -> bool;
-+    /// Side: server.
-+    /// Sets where mob entity sits while riding, as an offset in blocks from its vehicle's feet.
-+    /// The offset turns with the vehicle's yaw: +z is in front, +y is up, and +x is its left.
-+    /// The offset stays on the mob until replaced or cleared with None, and takes effect on the
-+    /// next seating pass, about one tick. Without an offset, riding keeps the vehicle's normal
-+    /// passenger attachment. It takes effect while the vehicle is a player, where
-+    /// entity_start_riding accepts a player as the vehicle for a mob. Finite
-+    /// values only, each within plus or minus 16 blocks. False, changing nothing, for a stale
-+    /// handle, an unavailable or removed mob, an invalid offset, or on a client.
-+    #[access(WorldOnly)]
-+    fn entity_set_riding_offset(&mut self, entity: EntityRef, offset: Option<[f32; 3]>) -> bool;
-     /// Side: server.
-     /// Gives the holder the mob's or boat's lead (`Leashable.setLeashedTo`): the entity lets go
-     /// of any other holder and gets off its vehicle, where a mod's `mob_ride` lets it. As
-diff --git a/crates/horizon-mod-api-gen/src/wire/calls.rs b/crates/horizon-mod-api-gen/src/wire/calls.rs
---- a/crates/horizon-mod-api-gen/src/wire/calls.rs
-+++ b/crates/horizon-mod-api-gen/src/wire/calls.rs
-@@ -1641,6 +1641,7 @@
-     ("BackendMut", "mob_set_flight_rider"),
-     ("BackendMut", "mob_set_flight_intent"),
-     ("ClientHost", "preview_placement"),
-+    ("BackendMut", "entity_set_riding_offset"),
- ];
- 
- // Upstream appends new host calls into the method list; NCLR's numeric wire contract
 diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
+index 36d5e28..f45eb88 100644
 --- a/abi/nclr-wire-contract.json
 +++ b/abi/nclr-wire-contract.json
 @@ -58,7 +58,7 @@
@@ -67,7 +25,7 @@ diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
      "crates/horizon-mod-vocab/src/hooks/placement_input.rs": "064f21b385718ab146b588cec7354832302c08dd57c15c7979bfa3a77098b977"
    },
 -  "generated_host_sha256": "892d5fd24a16552d39f9562c0d49af76380e41b1f72352be140b9e315e276b68",
-+  "generated_host_sha256": "8b78e4c7de15a383ec98aa8b19493ba91d097df108a0c6dd5d624ffef7d7170d",
++  "generated_host_sha256": "7a364ddf6239fade91ec85a10e121aa4fce75d40c5d281c2afdb79454dc10173",
    "imports": [
      {
        "id": 0,
@@ -83,133 +41,11 @@ diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
      }
    ],
    "exports": [
-diff --git a/crates/horizon-client/src/mobs.rs b/crates/horizon-client/src/mobs.rs
---- a/crates/horizon-client/src/mobs.rs
-+++ b/crates/horizon-client/src/mobs.rs
-@@ -1617,6 +1617,10 @@
-     /// `Entity.boardingCooldown`: ticks after leaving a boat before a boat
-     /// can pick this mob up again.
-     pub boarding_cooldown: i32,
-+    /// A mod's passenger offset in blocks from the vehicle's feet, turned
-+    /// with its yaw (+z forward, +y up). None keeps the normal attachment.
-+    /// Set by entity_set_riding_offset and not saved.
-+    pub riding_offset: Option<[f32; 3]>,
-     /// A chicken carrying a zombie (`IsChickenJockey`).
-     pub jockey: bool,
-     /// A skeleton horse waiting to spring its trap, and how long it has waited.
-diff --git a/crates/horizon-client/src/game/modding/native_entity_riding.rs b/crates/horizon-client/src/game/modding/native_entity_riding.rs
---- a/crates/horizon-client/src/game/modding/native_entity_riding.rs
-+++ b/crates/horizon-client/src/game/modding/native_entity_riding.rs
-@@ -74,6 +74,24 @@
-             _ => None,
-         }
-     }
-+    /// The vehicle id of an entity known only by its id, including an off-level mob
-+    /// or general row and a player using a mod seat as a carrier.
-+    fn native_vehicle_of_id(&self, id: u32) -> Option<u32> {
-+        self.native_vehicle_id(Target::Mob(id))
-+            .or_else(|| self.native_vehicle_id(Target::General(id)))
-+            .or_else(|| {
-+                match self
-+                    .entity(id)
-+                    .and_then(|handle| self.native_entity_target(handle))
-+                {
-+                    Some(Target::Player) => self.riding,
-+                    Some(Target::Guest(conn)) => {
-+                        self.command_guest(conn).and_then(|guest| guest.vehicle)
-+                    }
-+                    _ => None,
-+                }
-+            })
-+    }
-     /// The entity's vehicle as a handle, if it rides one in this level.
-     fn native_vehicle(&self, entity: EntityRef) -> Option<Option<EntityRef>> {
-         let t = self.native_entity_target(entity)?;
-@@ -187,9 +205,7 @@
-                 return Some(root);
-             };
-             root = vehicle;
--            next = self
--                .native_vehicle_id(Target::Mob(vehicle))
--                .or_else(|| self.native_vehicle_id(Target::General(vehicle)));
-+            next = self.native_vehicle_of_id(vehicle);
-         }
-         None
-     }
-@@ -672,9 +688,7 @@
-             if rider == Target::Mob(id) {
-                 return None;
-             }
--            current = self
--                .native_vehicle_id(Target::Mob(id))
--                .or_else(|| self.native_vehicle_id(Target::General(id)));
-+            current = self.native_vehicle_of_id(id);
-         }
-         if current.is_some() {
-             return None;
-@@ -732,6 +746,16 @@
-             }
-             Target::Stand(id) | Target::Other(id) | Target::General(id) => {
-                 if self.seat(id).is_none() || (!force && !self.seated_passengers(id).is_empty()) {
-+                    return None;
-+                }
-+            }
-+            Target::Player | Target::Guest(_) => {
-+                // A player carries one mob passenger. This is for mods that hold the mob,
-+                // not a new vanilla boarding rule, so only a mob rider is admitted and the
-+                // one-seat limit is kept even with force.
-+                if !matches!(rider, Target::Mob(_))
-+                    || !self.seated_passengers(vehicle_id).is_empty()
-+                {
-                     return None;
-                 }
-             }
-@@ -821,6 +845,25 @@
-         }
-         any
-     }
-+    /// Gives a mob a custom seat while it rides a player. The offset is in
-+    /// blocks from the player's feet and turns with yaw (+z forward, +y up).
-+    /// The next seating pass places it there. None restores normal seating.
-+    pub(super) fn entity_set_riding_offset(
-+        &mut self,
-+        entity: EntityRef,
-+        offset: Option<[f32; 3]>,
-+    ) -> bool {
-+        if offset.is_some_and(|at| at.iter().any(|v| !v.is_finite() || v.abs() > 16.0)) {
-+            return false;
-+        }
-+        let Some(Target::Mob(id)) = self.native_entity_target(entity) else {
-+            return false;
-+        };
-+        let Some(mob) = self.mob_object_mut(id).filter(|mob| !mob.removed) else {
-+            return false;
-+        };
-+        mob.extra.riding_offset = offset;
-+        true
-     }
- }
- 
-diff --git a/crates/horizon-client/src/game/modding/native_mounts.rs b/crates/horizon-client/src/game/modding/native_mounts.rs
---- a/crates/horizon-client/src/game/modding/native_mounts.rs
-+++ b/crates/horizon-client/src/game/modding/native_mounts.rs
-@@ -59,6 +59,12 @@
- 
-     /// The type of the vehicle with entity id `id`.
-     pub(in crate::game) fn native_vehicle_kind(&self, id: u32) -> String {
-+        if matches!(
-+            self.entity(id).and_then(|handle| self.native_entity_target(handle)),
-+            Some(Target::Player | Target::Guest(_))
-+        ) {
-+            return "minecraft:player".into();
-+        }
-         if let Some(b) = self.boat_object(id) {
-             b.entity_type()
-         } else if let Some(c) = self.cart_object(id) {
 diff --git a/crates/horizon-client/src/game/entities/passengers/mob_seating.rs b/crates/horizon-client/src/game/entities/passengers/mob_seating.rs
+index 4b06125..56c70b8 100644
 --- a/crates/horizon-client/src/game/entities/passengers/mob_seating.rs
 +++ b/crates/horizon-client/src/game/entities/passengers/mob_seating.rs
-@@ -2,6 +2,63 @@
+@@ -2,10 +2,63 @@
  use super::*;
  
  impl Game<'_> {
@@ -246,10 +82,10 @@ diff --git a/crates/horizon-client/src/game/entities/passengers/mob_seating.rs b
 +        }
 +    }
 +
-+    pub(in crate::game) fn position_mob_rider(&mut self, i: usize, index: &HashMap<u32, usize>) {
-+        let Some(v) = self.mobs[i].extra.mount else {
-+            return;
-+        };
+     pub(in crate::game) fn position_mob_rider(&mut self, i: usize, index: &HashMap<u32, usize>) {
+         let Some(v) = self.mobs[i].extra.mount else {
+             return;
+         };
 +        // Mods carrying a mob give it a seat on a player in vehicle-local
 +        // blocks. Rotate the offset with the view yaw and interpolate between
 +        // the player's previous and current positions like any other rider.
@@ -273,3 +109,175 @@ diff --git a/crates/horizon-client/src/game/entities/passengers/mob_seating.rs b
          let Some(&j) = index.get(&v) else {
              // Boats, minecarts, primed TNT and cushions seated their
              // riders above, each in its own seat and from the
+diff --git a/crates/horizon-client/src/game/modding/native_entity_riding.rs b/crates/horizon-client/src/game/modding/native_entity_riding.rs
+index 46ac331..ea2736a 100644
+--- a/crates/horizon-client/src/game/modding/native_entity_riding.rs
++++ b/crates/horizon-client/src/game/modding/native_entity_riding.rs
+@@ -74,6 +74,24 @@ impl Game<'_> {
+             _ => None,
+         }
+     }
++    /// The vehicle id of an entity known only by its id, including an off-level mob
++    /// or general row and a player using a mod seat as a carrier.
++    fn native_vehicle_of_id(&self, id: u32) -> Option<u32> {
++        self.native_vehicle_id(Target::Mob(id))
++            .or_else(|| self.native_vehicle_id(Target::General(id)))
++            .or_else(|| {
++                match self
++                    .entity(id)
++                    .and_then(|handle| self.native_entity_target(handle))
++                {
++                    Some(Target::Player) => self.riding,
++                    Some(Target::Guest(conn)) => {
++                        self.command_guest(conn).and_then(|guest| guest.vehicle)
++                    }
++                    _ => None,
++                }
++            })
++    }
+     /// The entity's vehicle as a handle, if it rides one in this level.
+     fn native_vehicle(&self, entity: EntityRef) -> Option<Option<EntityRef>> {
+         let t = self.native_entity_target(entity)?;
+@@ -187,9 +205,7 @@ impl Game<'_> {
+                 return Some(root);
+             };
+             root = vehicle;
+-            next = self
+-                .native_vehicle_id(Target::Mob(vehicle))
+-                .or_else(|| self.native_vehicle_id(Target::General(vehicle)));
++            next = self.native_vehicle_of_id(vehicle);
+         }
+         None
+     }
+@@ -672,9 +688,7 @@ impl Game<'_> {
+             if rider == Target::Mob(id) {
+                 return None;
+             }
+-            current = self
+-                .native_vehicle_id(Target::Mob(id))
+-                .or_else(|| self.native_vehicle_id(Target::General(id)));
++            current = self.native_vehicle_of_id(id);
+         }
+         if current.is_some() {
+             return None;
+@@ -735,6 +749,16 @@ impl Game<'_> {
+                     return None;
+                 }
+             }
++            Target::Player | Target::Guest(_) => {
++                // A player carries one mob passenger. This is for mods that hold the mob,
++                // not a new vanilla boarding rule, so only a mob rider is admitted and the
++                // one-seat limit is kept even with force.
++                if !matches!(rider, Target::Mob(_))
++                    || !self.seated_passengers(vehicle_id).is_empty()
++                {
++                    return None;
++                }
++            }
+             _ => return None,
+         }
+         Some(vehicle_id)
+@@ -821,6 +845,26 @@ impl Game<'_> {
+         }
+         any
+     }
++    /// Gives a mob a custom seat while it rides a player. The offset is in
++    /// blocks from the player's feet and turns with yaw (+z forward, +y up).
++    /// The next seating pass places it there. None restores normal seating.
++    pub(super) fn entity_set_riding_offset(
++        &mut self,
++        entity: EntityRef,
++        offset: Option<[f32; 3]>,
++    ) -> bool {
++        if offset.is_some_and(|at| at.iter().any(|v| !v.is_finite() || v.abs() > 16.0)) {
++            return false;
++        }
++        let Some(Target::Mob(id)) = self.native_entity_target(entity) else {
++            return false;
++        };
++        let Some(mob) = self.mob_object_mut(id).filter(|mob| !mob.removed) else {
++            return false;
++        };
++        mob.extra.riding_offset = offset;
++        true
++    }
+ }
+ 
+ #[cfg(test)]
+diff --git a/crates/horizon-client/src/game/modding/native_mounts.rs b/crates/horizon-client/src/game/modding/native_mounts.rs
+index f649f07..d982f2b 100644
+--- a/crates/horizon-client/src/game/modding/native_mounts.rs
++++ b/crates/horizon-client/src/game/modding/native_mounts.rs
+@@ -59,6 +59,12 @@ impl Game<'_> {
+ 
+     /// The type of the vehicle with entity id `id`.
+     pub(in crate::game) fn native_vehicle_kind(&self, id: u32) -> String {
++        if matches!(
++            self.entity(id).and_then(|handle| self.native_entity_target(handle)),
++            Some(Target::Player | Target::Guest(_))
++        ) {
++            return "minecraft:player".into();
++        }
+         if let Some(b) = self.boat_object(id) {
+             b.entity_type()
+         } else if let Some(c) = self.cart_object(id) {
+diff --git a/crates/horizon-client/src/mobs.rs b/crates/horizon-client/src/mobs.rs
+index d79d6ea..90b9912 100644
+--- a/crates/horizon-client/src/mobs.rs
++++ b/crates/horizon-client/src/mobs.rs
+@@ -1617,6 +1617,10 @@ pub struct Extra {
+     /// `Entity.boardingCooldown`: ticks after leaving a boat before a boat
+     /// can pick this mob up again.
+     pub boarding_cooldown: i32,
++    /// A mod's passenger offset in blocks from the vehicle's feet, turned
++    /// with its yaw (+z forward, +y up). None keeps the normal attachment.
++    /// Set by entity_set_riding_offset and not saved.
++    pub riding_offset: Option<[f32; 3]>,
+     /// A chicken carrying a zombie (`IsChickenJockey`).
+     pub jockey: bool,
+     /// A skeleton horse waiting to spring its trap, and how long it has waited.
+diff --git a/crates/horizon-mod-api-gen/src/wire/calls.rs b/crates/horizon-mod-api-gen/src/wire/calls.rs
+index 04ab452..560e89f 100644
+--- a/crates/horizon-mod-api-gen/src/wire/calls.rs
++++ b/crates/horizon-mod-api-gen/src/wire/calls.rs
+@@ -1641,6 +1641,7 @@ pub(super) const APPENDED_IMPORTS: &[(&str, &str)] = &[
+     ("BackendMut", "mob_set_flight_rider"),
+     ("BackendMut", "mob_set_flight_intent"),
+     ("ClientHost", "preview_placement"),
++    ("BackendMut", "entity_set_riding_offset"),
+ ];
+ 
+ // Upstream appends new host calls into the method list; NCLR's numeric wire contract
+diff --git a/crates/horizon-mod-vocab/src/host/entities.rs b/crates/horizon-mod-vocab/src/host/entities.rs
+index 4898bd2..2d79481 100644
+--- a/crates/horizon-mod-vocab/src/host/entities.rs
++++ b/crates/horizon-mod-vocab/src/host/entities.rs
+@@ -1260,7 +1260,9 @@ pub trait EntitiesBackendMut {
+     /// Attempts to board a vehicle through the shared server mount path.
+     ///
+     /// Players and mobs can ride a mob, boat, minecart or generic seat entity
+-    /// (an armor stand, display, marker or interaction). Returns false for
++    /// (an armor stand, display, marker or interaction). A mob can also ride a
++    /// player: that player then carries one mob passenger, and
++    /// entity_set_riding_offset can place it relative to the player. Returns false for
+     /// unsupported entity pairs, stale or held-out handles, a full stored
+     /// vehicle, a cycle, or a canceled mount or dismount. Mob vehicle capacity
+     /// follows its species; minecarts store one passenger and boats store one
+@@ -1283,6 +1285,17 @@ pub trait EntitiesBackendMut {
+     #[access(WorldOnly)]
+     fn entity_eject_passengers(&mut self, entity: EntityRef) -> bool;
+     /// Side: server.
++    /// Sets where mob entity sits while riding, as an offset in blocks from its vehicle's feet.
++    /// The offset turns with the vehicle's yaw: +z is in front, +y is up, and +x is its left.
++    /// The offset stays on the mob until replaced or cleared with None, and takes effect on the
++    /// next seating pass, about one tick. Without an offset, riding keeps the vehicle's normal
++    /// passenger attachment. It takes effect while the vehicle is a player, where
++    /// entity_start_riding accepts a player as the vehicle for a mob. Finite
++    /// values only, each within plus or minus 16 blocks. False, changing nothing, for a stale
++    /// handle, an unavailable or removed mob, an invalid offset, or on a client.
++    #[access(WorldOnly)]
++    fn entity_set_riding_offset(&mut self, entity: EntityRef, offset: Option<[f32; 3]>) -> bool;
++    /// Side: server.
+     /// Gives the holder the mob's or boat's lead (`Leashable.setLeashedTo`): the entity lets go
+     /// of any other holder and gets off its vehicle, where a mod's `mob_ride` lets it. As
+     /// there, neither `canBeLeashed` nor the distance is asked: a holder too far away snaps
