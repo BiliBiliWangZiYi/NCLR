@@ -621,8 +621,10 @@ private struct AccountSheetContent: View {
             GeometryReader { proxy in
                 let width = max(0, proxy.size.width - 32)
                 let height = max(0, proxy.size.height - 20)
-                let sceneWidth = min(width * 0.41, height * 1.20)
-                if width >= 480 && height >= 154 {
+                // The keyboard changes the available height. Keep the same text field
+                // and column widths while the editor scrolls above it.
+                let sceneWidth = min(width * 0.41, 312)
+                if width >= 480 {
                     HStack(spacing: 16) {
                         scene(preview, width: sceneWidth, height: min(height, sceneWidth * 1.55))
                         ScrollView { editorControls }
@@ -633,9 +635,7 @@ private struct AccountSheetContent: View {
                 } else {
                     ScrollView {
                         VStack(spacing: 14) {
-                            if height >= 154 {
-                                scene(preview, width: min(width, 312), height: min(width, 312) / 1.2)
-                            }
+                            scene(preview, width: min(width, 312), height: min(width, 312) / 1.2)
                             editorControls
                         }
                         .padding(16)
