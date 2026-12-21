@@ -103,8 +103,17 @@ pub fn convert(bytes: &[u8]) -> std::result::Result<(String, Vec<u8>), String> {
                 &DUCK_ITEMS,
                 &["ar_sa", "en_us", "es_es"],
             ),
-            _ => return convert_generic(bytes),
+            _ => return convert_generic(
+                bytes,
+                horizon_mod_package::mod_list::java_native_profile()
+                    .unwrap_or(horizon_mod_package::mod_list::JavaProfile::V26_3),
+            ),
         };
+    if horizon_mod_package::mod_list::java_native_profile()
+        == Some(horizon_mod_package::mod_list::JavaProfile::V1_21_1)
+    {
+        return Err("此 JAR 仅适用于 Java Native Server · 26.3。".into());
+    }
     let mut jar = ZipArchive::new(Cursor::new(bytes)).map_err(|e| e.to_string())?;
     let fabric_metadata = mod_protocol::read_manifest(&mut jar)?;
     let mut out = ZipWriter::new(Cursor::new(Vec::new()));
@@ -208,7 +217,10 @@ capabilities = ["registries"]
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn convert_generic(bytes: &[u8]) -> std::result::Result<(String, Vec<u8>), String> {
+fn convert_generic(
+    bytes: &[u8],
+    profile: horizon_mod_package::mod_list::JavaProfile,
+) -> std::result::Result<(String, Vec<u8>), String> {
     use sha2::{Digest, Sha256};
     use std::collections::{BTreeMap, BTreeSet, HashSet};
     use std::io::{Cursor, Read, Write};
@@ -235,6 +247,10 @@ fn convert_generic(bytes: &[u8]) -> std::result::Result<(String, Vec<u8>), Strin
     }
 
     let meta = mod_protocol::read_manifest(&mut jar)?;
+    use horizon_mod_package::mod_list::JavaProfile;
+    if let Some(("fabric.mod.json", value)) = &meta {
+        mod_protocol::check_game(value, profile.version())?;
+    }
     let (raw_id, raw_name, raw_version) = match meta.as_ref() {
         Some(("fabric.mod.json", value)) => (
             value["id"].as_str().map(str::to_owned),
@@ -398,8 +414,10 @@ fn convert_generic(bytes: &[u8]) -> std::result::Result<(String, Vec<u8>), Strin
         "{} (Fabric JAR)",
         generic_mod_name(raw_name.as_deref(), raw_id.as_deref(), &id)
     );
+    // Keep the original 26.3 manifest byte-for-byte for in-place upgrades.
+    let suffix = if profile == JavaProfile::V1_21_1 { " (1.21.1)" } else { "" };
     let mut manifest = format!(
-        "id = \"{id}\"\nname = {}\nversion = {}\ndescription = \"Imported from a Fabric JAR for Java Native Server\"\napi = \"0.2\"\nside = \"both\"\ncapabilities = [\"registries\"]\n",
+        "id = \"{id}\"\nname = {}\nversion = {}\ndescription = \"Imported from a Fabric JAR for Java Native Server{suffix}\"\napi = \"0.2\"\nside = \"both\"\ncapabilities = [\"registries\"]\n",
         serde_json::to_string(&display).map_err(|e| e.to_string())?,
         serde_json::to_string(&generic_mod_version(raw_version.as_deref()))
             .map_err(|e| e.to_string())?,
@@ -514,6 +532,29 @@ fn convert_generic(bytes: &[u8]) -> std::result::Result<(String, Vec<u8>), Strin
         out.start_file(&resource.name, opts)
             .map_err(|e| e.to_string())?;
         out.write_all(&output).map_err(|e| e.to_string())?;
+        // 1.21.1 predates the separate items/<id>.json definitions. Keep
+        // the original model and point the pinned renderer at it.
+        if profile == JavaProfile::V1_21_1
+            && let Some((ns, path)) = resource.name.strip_prefix("assets/")
+                .and_then(|p| p.strip_suffix(".json"))
+                .and_then(|p| p.split_once("/models/item/"))
+            && valid_generic_namespace(ns)
+            && registry::valid_part(path, true)
+            && !is_shared_namespace(ns)
+        {
+            let definition = format!("assets/{ns}/items/{path}.json");
+            if paths.insert(definition.clone()) {
+                let data = serde_json::to_vec(&serde_json::json!({
+                    "model": {"type": "minecraft:model", "model": format!("{ns}:item/{path}")}
+                })).map_err(|e| e.to_string())?;
+                expanded += data.len() as u64;
+                if expanded > MAX_EXPANDED || paths.len() > MAX_ENTRIES {
+                    return Err("Fabric item definitions exceed resource limits".into());
+                }
+                out.start_file(definition, opts).map_err(|e| e.to_string())?;
+                out.write_all(&data).map_err(|e| e.to_string())?;
+            }
+        }
         copied += 1;
     }
     let mut class_index = BTreeMap::new();
@@ -1227,6 +1268,35 @@ mod tests {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn legacy_item_models_are_mounted_only_for_their_profile() {
+        use horizon_mod_package::mod_list::{JavaProfile::*, jar_version};
+        let jar = make_jar(&[
+            ("fabric.mod.json", br#"{"id":"demo","version":"2","depends":{"minecraft":["1.20.2","~1.21.1"]}}"#),
+            ("assets/demo/models/item/widget.json", br#"{"parent":"minecraft:item/generated"}"#),
+        ]);
+        assert!(convert_generic(&jar, V26_3).unwrap_err().contains("26.3"));
+        let (id, bytes) = convert_generic(&jar, V1_21_1).unwrap();
+        assert_eq!(id, "demo");
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("demo.hmod");
+        std::fs::write(&path, &bytes).unwrap();
+        let manifest = horizon_mod_package::Package::read(&path).unwrap().manifest;
+        assert_eq!(jar_version(&manifest), Some(V1_21_1));
+        let content = horizon_mod_package::Content::read(&path, &manifest).unwrap();
+        assert!(content.jar_assets_only);
+        let item = content.file("assets/demo/items/widget.json").unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&item).unwrap();
+        assert_eq!(json["model"]["model"], "demo:item/widget");
+        let current = make_jar(&[
+            ("fabric.mod.json", br#"{"id":"demo","version":"3","depends":{"minecraft":">=26.3"}}"#),
+        ]);
+        assert!(convert_generic(&current, V1_21_1).is_err());
+        let (_, bytes) = convert_generic(&current, V26_3).unwrap();
+        let m = horizon_mod_package::Package::read_stream(std::io::Cursor::new(bytes)).unwrap().manifest;
+        assert_eq!(jar_version(&m), Some(V26_3));
+    }
+
     #[test]
     fn generic_fabric_export_preserves_resources_and_safe_metadata() {
         let meta = br#"{"id":"demo-mod","name":"Demo \"Mod\"","version":"1.2.3+26.3"}"#;

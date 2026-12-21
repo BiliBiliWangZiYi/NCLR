@@ -154,14 +154,15 @@ nclr_verify_fabric_binary() {
     local executable="$1"
     local symbols="$2"
     local symbol
-    for symbol in _horizon_ios_convert_fabric_item _horizon_ios_set_java_native_server \
+    for symbol in _horizon_ios_convert_fabric_item _horizon_ios_set_java_native_profile \
         _horizon_ios_fabric_codec_upgrade _horizon_ios_java_mod_directory; do
         grep -Fq "$symbol" "$symbols" || { echo "Missing Fabric symbol $symbol" >&2; return 1; }
     done
     LC_ALL=C strings -a "$executable" | python3 -c '
 import sys
 expected = {
-    b"nclr.java-native-server", b"mods-java", b"fabric:registry/sync/complete",
+    b"nclr.java-native-server.26.3", b"nclr.java-native-server.1.21.1",
+    b"mods-java", b"fabric:registry/sync/direct", b"fabric:registry/sync/complete",
     b"nclr-fabric-catalog.json", b"fabric_component_codecs.json", b"nclr:fabric/",
     b"fabric:mod_protocol/request/v1", b"fabric:mod_protocol/response/v1",
     b"nclr/fabric_runtime/", b"fabric-menu-api-v1:open_screen", b"forgeconfigapiport:config_file",

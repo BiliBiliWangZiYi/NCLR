@@ -66,7 +66,7 @@ static void NCLRInviteAction(uint32_t number, bool share) {
 }
 
 extern char *horizon_ios_java_mod_directory(void);
-extern void horizon_ios_set_java_native_server(uint8_t enabled);
+extern void horizon_ios_set_java_native_profile(const char *profile);
 extern char *horizon_ios_convert_fabric_item(const char *input, const char *output, uint8_t *duck);
 extern uint8_t horizon_ios_fabric_codec_upgrade(const char *installed, const char *converted);
 extern void nclr_community_free(char *result);
@@ -98,7 +98,7 @@ extern void horizon_ios_set_virtual_mouse_speed(double speed);
 extern uint32_t horizon_ios_take_touch_haptic(void);
 extern void horizon_ios_audio_output_changed(void);
 extern void horizon_ios_text_commit(const char *text);
-extern void horizon_ios_set_keyboard_overlap(float fraction);
+extern void horizon_ios_set_keyboard_frame(double top, double bottom, double safeTop, double safeBottom);
 extern void horizon_ios_set_text_input_hooks(void (*begin)(void), void (*end)(void));
 extern void horizon_ios_set_file_picker_hook(void (*hook)(uint64_t request, const char *destination, const char *extensions));
 extern void horizon_ios_file_picker_done(uint64_t request, int32_t copied);
@@ -3539,8 +3539,20 @@ static BOOL NCLRVirtualMouseActive(void) {
 }
 @end
 
+// The Rust selection is also used by ModList and the community inventory.
+// Resolve without calling NCLRStore.shared during its own initial reload.
+static NSString *NCLRModListDirectory(void) {
+    char *name = horizon_ios_java_mod_directory();
+    NSString *relative = [NSString stringWithUTF8String:name];
+    nclr_community_free(name);
+    if (!relative.length) return NCLRDocuments();
+    NSString *directory = [NCLRDocuments() stringByAppendingPathComponent:relative];
+    NCLRCreateDirectory(directory);
+    return directory;
+}
+
 static NSString *NCLRModSwitchesPath(void) {
-    return [NCLRDocuments() stringByAppendingPathComponent:@"horizon-mods.txt"];
+    return [NCLRModListDirectory() stringByAppendingPathComponent:@"horizon-mods.txt"];
 }
 
 #pragma mark - WASM memory
@@ -3633,8 +3645,8 @@ static BOOL NCLRSaveCallBudget(NSInteger ms) {
         encoding:NSUTF8StringEncoding error:nil];
 }
 
-static NSDictionary<NSString *, NSNumber *> *NCLRReadModSwitches(void) {
-    NSString *text = [NSString stringWithContentsOfFile:NCLRModSwitchesPath()
+static NSDictionary<NSString *, NSNumber *> *NCLRReadModSwitches(NSString *path) {
+    NSString *text = [NSString stringWithContentsOfFile:path
                                                encoding:NSUTF8StringEncoding error:nil];
     NSMutableDictionary *switches = [NSMutableDictionary dictionary];
     NSString *prefix = @"mod.";
@@ -4705,6 +4717,19 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
 // The dot cannot occur in an identifier generated from a custom version name.
 static NSString *const kNCLRJavaNativeServerID = @"nclr.java-native-server";
 
+static NSString *const kNCLRJava26 = @"nclr.java-native-server.26.3";
+static NSString *const kNCLRJava1211 = @"nclr.java-native-server.1.21.1";
+
+static NSString *NCLRJavaProfile(NSString *identifier) {
+    if ([identifier isEqualToString:kNCLRJava26]) return @"26.3";
+    if ([identifier isEqualToString:kNCLRJava1211]) return @"1.21.1";
+    return nil;
+}
+
+static NSString *NCLRJavaRoot(void) {
+    return [NCLRDocuments() stringByAppendingPathComponent:@"mods-java"];
+}
+
 @interface NCLRStore : NSObject
 @property (nonatomic, strong) NSMutableArray<NCLRVersion *> *versions;
 @property (nonatomic, strong) NSMutableArray<NCLRMod *> *mods;
@@ -4713,6 +4738,7 @@ static NSString *const kNCLRJavaNativeServerID = @"nclr.java-native-server";
 + (instancetype)shared;
 - (void)save;
 - (NCLRVersion *)selected;
+- (NSString *)javaNativeProfile;
 - (BOOL)javaNativeServer;
 - (void)installBuiltInVersions;
 - (void)selectVersion:(NCLRVersion *)version;
@@ -4720,12 +4746,12 @@ static NSString *const kNCLRJavaNativeServerID = @"nclr.java-native-server";
 - (void)deleteVersion:(NCLRVersion *)version;
 - (void)reloadMods;
 - (void)migrateLegacyMods;
-- (BOOL)importModAtURL:(NSURL *)url error:(NSString **)error;
+- (NSString *)importModAtURL:(NSURL *)url error:(NSString **)error;
 - (void)deleteMod:(NCLRMod *)mod;
 - (void)setMod:(NCLRMod *)mod enabled:(BOOL)enabled;
 - (NSString *)versionsDirectory;
 - (NSString *)modsDirectory;
-- (NSString *)javaModsDirectory;
+- (void)syncJavaNativeProfile;
 - (NSString *)configPath;
 @end
 
@@ -4761,14 +4787,6 @@ static NSString *const kNCLRJavaNativeServerID = @"nclr.java-native-server";
     return path;
 }
 
-- (NSString *)javaModsDirectory {
-    char *name = horizon_ios_java_mod_directory();
-    NSString *path = [NCLRDocuments() stringByAppendingPathComponent:[NSString stringWithUTF8String:name]];
-    nclr_community_free(name);
-    NCLRCreateDirectory(path);
-    return path;
-}
-
 - (NSString *)configPath {
     return [NCLRDocuments() stringByAppendingPathComponent:@"nclr-launcher.json"];
 }
@@ -4785,7 +4803,7 @@ static NSString *const kNCLRJavaNativeServerID = @"nclr.java-native-server";
         for (NSDictionary *item in json[@"versions"] ?: @[]) {
             if ([item isKindOfClass:[NSDictionary class]]) {
                 NCLRVersion *saved = [NCLRVersion fromDictionary:item];
-                if (![saved.identifier isEqualToString:kNCLRJavaNativeServerID]) {
+                if (!NCLRJavaProfile(saved.identifier) && ![saved.identifier isEqualToString:kNCLRJavaNativeServerID]) {
                     [self.versions addObject:saved];
                 }
             }
@@ -4793,8 +4811,10 @@ static NSString *const kNCLRJavaNativeServerID = @"nclr.java-native-server";
         self.selectedVersion = NCLRString(json[@"selectedVersion"]) ?: @"";
     }
     BOOL newLibrary = self.versions.count == 0;
+    BOOL legacySelection = [self.selectedVersion isEqualToString:kNCLRJavaNativeServerID];
+    if (legacySelection) self.selectedVersion = kNCLRJava26;
     [self installBuiltInVersions];
-    if (newLibrary) [self save];
+    if (newLibrary || legacySelection) [self save];
     [self migrateLegacyMods];
     [self reloadMods];
 }
@@ -4808,26 +4828,32 @@ static NSString *const kNCLRJavaNativeServerID = @"nclr.java-native-server";
         version.loader = @"Vanilla";
         version.installed = NO;
         [self.versions addObject:version];
-        if (![self.selectedVersion isEqualToString:kNCLRJavaNativeServerID]) {
-            self.selectedVersion = version.identifier;
-        }
     }
-    NCLRVersion *server = [[NCLRVersion alloc] init];
-    server.identifier = kNCLRJavaNativeServerID;
-    server.name = @"Java Native Server";
-    server.gameVersion = @"26.3";
-    server.loader = @"仅多人游戏";
-    server.installed = YES;
-    [self.versions insertObject:server atIndex:1];
+    NSIndexSet *builtIns = [self.versions indexesOfObjectsPassingTest:
+        ^BOOL(NCLRVersion *version, NSUInteger index, BOOL *stop) {
+            return NCLRJavaProfile(version.identifier) != nil;
+        }];
+    [self.versions removeObjectsAtIndexes:builtIns];
+    NSUInteger position = 1;
+    for (NSString *identifier in @[kNCLRJava26, kNCLRJava1211]) {
+        NSString *profile = NCLRJavaProfile(identifier);
+        NCLRVersion *server = [[NCLRVersion alloc] init];
+        server.identifier = identifier;
+        server.name = [NSString stringWithFormat:@"Java Native Server · %@", profile];
+        server.gameVersion = profile;
+        server.loader = @"Fabric · 仅多人游戏";
+        server.installed = YES;
+        [self.versions insertObject:server atIndex:position++];
+    }
     self.selectedVersion = self.selected.identifier;
-    horizon_ios_set_java_native_server(self.javaNativeServer);
+    [self syncJavaNativeProfile];
 }
 
 - (void)save {
     NSMutableArray *items = [NSMutableArray array];
     for (NCLRVersion *version in self.versions) {
-        // The built-in server profile is derived on load. Persist only its selection.
-        if (![version.identifier isEqualToString:kNCLRJavaNativeServerID]) {
+        // Both built-in profiles are derived on load. Persist only the selection.
+        if (!NCLRJavaProfile(version.identifier)) {
             [items addObject:[version dictionary]];
         }
     }
@@ -4849,13 +4875,21 @@ static NSString *const kNCLRJavaNativeServerID = @"nclr.java-native-server";
     return self.versions.firstObject;
 }
 
+- (NSString *)javaNativeProfile {
+    return NCLRJavaProfile(self.selected.identifier);
+}
+
 - (BOOL)javaNativeServer {
-    return [self.selected.identifier isEqualToString:kNCLRJavaNativeServerID];
+    return self.javaNativeProfile != nil;
+}
+
+- (void)syncJavaNativeProfile {
+    horizon_ios_set_java_native_profile(self.javaNativeProfile.UTF8String);
 }
 
 - (void)selectVersion:(NCLRVersion *)version {
     self.selectedVersion = version.identifier;
-    horizon_ios_set_java_native_server(self.javaNativeServer);
+    [self syncJavaNativeProfile];
     [self reloadMods];
     [self save];
 }
@@ -4882,11 +4916,11 @@ static NSString *const kNCLRJavaNativeServerID = @"nclr.java-native-server";
 }
 
 - (void)deleteVersion:(NCLRVersion *)version {
-    if ([version.identifier isEqualToString:kNCLRJavaNativeServerID] || self.versions.count <= 2) return;
+    if (NCLRJavaProfile(version.identifier) || self.versions.count <= 3) return;
     [self.versions removeObject:version];
     if ([self.selectedVersion isEqualToString:version.identifier]) {
         for (NCLRVersion *candidate in self.versions) {
-            if (![candidate.identifier isEqualToString:kNCLRJavaNativeServerID]) {
+            if (!NCLRJavaProfile(candidate.identifier)) {
                 [self selectVersion:candidate];
                 return;
             }
@@ -4896,23 +4930,56 @@ static NSString *const kNCLRJavaNativeServerID = @"nclr.java-native-server";
 }
 
 - (void)migrateLegacyMods {
+    NSFileManager *files = NSFileManager.defaultManager;
     NSString *legacy = [NCLRDocuments() stringByAppendingPathComponent:@"mods"];
-    NSArray<NSString *> *files = [[NSFileManager defaultManager]
-        contentsOfDirectoryAtPath:legacy error:nil];
-    for (NSString *file in files) {
-        if (![file.pathExtension.lowercaseString isEqualToString:@"hmod"]) {
-            continue;
+    NSString *original = [NCLRJavaRoot() stringByAppendingPathComponent:@"26.3"];
+    NCLRCreateDirectory(original);
+    // Fork the old list once, even when empty. Later edits to ordinary
+    // settings and stale NSUserDefaults must never leak into a Java profile.
+    NSString *sourceList = [NCLRDocuments() stringByAppendingPathComponent:@"horizon-mods.txt"];
+    NSString *targetList = [original stringByAppendingPathComponent:@"horizon-mods.txt"];
+    NSMutableString *initial = nil;
+    NSDictionary *switches = nil;
+    NSDictionary *defaults = nil;
+    if (![files fileExistsAtPath:targetList]) {
+        if ([files fileExistsAtPath:sourceList]) {
+            NSError *error = nil;
+            initial = [NSMutableString stringWithContentsOfFile:sourceList
+                                                       encoding:NSUTF8StringEncoding error:&error];
+            if (!initial) NSLog(@"Could not read old mod settings: %@", error.localizedDescription);
+        } else {
+            initial = [NSMutableString string];
         }
-        NSString *source = [legacy stringByAppendingPathComponent:file];
-        NSDictionary *info = NCLRLocalModInfo(source);
-        if ([info[@"jarProfile"] boolValue]) {
-            [self moveJavaMod:source identifier:info[@"id"] toDirectory:self.javaModsDirectory];
-            continue;
+        switches = NCLRReadModSwitches(sourceList);
+        defaults = [NSUserDefaults.standardUserDefaults dictionaryForKey:@"NCLRModsEnabled"];
+    }
+    for (NSString *directory in @[NCLRJavaRoot(), legacy, self.modsDirectory]) {
+        for (NSString *file in [files contentsOfDirectoryAtPath:directory error:nil]) {
+            if (![file.pathExtension.lowercaseString isEqualToString:@"hmod"]) continue;
+            NSString *source = [directory stringByAppendingPathComponent:file];
+            NSDictionary *info = NCLRLocalModInfo(source);
+            if ([info[@"jarProfile"] boolValue]) {
+                NSString *target = [info[@"jarVersion"] isEqual:@"1.21.1"]
+                    ? [NCLRJavaRoot() stringByAppendingPathComponent:@"1.21.1"] : original;
+                NSString *identifier = NCLRString(info[@"id"]);
+                if (initial && [target isEqualToString:original] && identifier.length && !switches[identifier]) {
+                    NSNumber *old = defaults[[@"java/" stringByAppendingString:identifier]] ?: defaults[file];
+                    if (old) [initial appendFormat:@"\nmod.%@:%@\n", identifier, old.boolValue ? @"true" : @"false"];
+                }
+                NCLRCreateDirectory(target);
+                [self moveJavaMod:source identifier:info[@"id"] toDirectory:target];
+            } else if ([directory isEqualToString:legacy]) {
+                NSString *destination = [self.modsDirectory stringByAppendingPathComponent:file];
+                if (![files fileExistsAtPath:destination]) {
+                    [files copyItemAtPath:source toPath:destination error:nil];
+                }
+            }
         }
-        NSString *destination = [self.modsDirectory stringByAppendingPathComponent:file];
-        if (![[NSFileManager defaultManager] fileExistsAtPath:destination]) {
-            [[NSFileManager defaultManager] copyItemAtPath:source
-                                                    toPath:destination error:nil];
+    }
+    if (initial) {
+        NSError *error = nil;
+        if (![initial writeToFile:targetList atomically:YES encoding:NSUTF8StringEncoding error:&error]) {
+            NSLog(@"Could not migrate 26.3 mod settings: %@", error.localizedDescription);
         }
     }
 }
@@ -4949,22 +5016,24 @@ static NSString *const kNCLRJavaNativeServerID = @"nclr.java-native-server";
 - (void)reloadMods {
     [self.mods removeAllObjects];
     NSString *normal = self.modsDirectory;
-    NSString *java = self.javaModsDirectory;
+    NSString *profile = self.javaNativeProfile;
     NSDictionary *enabled = [[NSUserDefaults standardUserDefaults] dictionaryForKey:@"NCLRModsEnabled"] ?: @{};
-    NSDictionary *switches = NCLRReadModSwitches();
-    // Scan the old location first, even when the selected version is ordinary.
-    for (NSString *folder in @[normal, java]) {
-        BOOL javaFolder = [folder isEqualToString:java];
-        if (javaFolder && !self.javaNativeServer) continue;
+    NSDictionary *switches = NCLRReadModSwitches(NCLRModSwitchesPath());
+    NSMutableArray *folders = [NSMutableArray arrayWithObject:normal];
+    if (profile) [folders addObject:NCLRModListDirectory()];
+    BOOL original = [profile isEqualToString:@"26.3"];
+    if (original) [folders addObject:NCLRJavaRoot()];
+    for (NSString *folder in folders) {
+        BOOL ordinary = [folder isEqualToString:normal];
         for (NSString *file in [NSFileManager.defaultManager contentsOfDirectoryAtPath:folder error:nil]) {
             if (![file.pathExtension.lowercaseString isEqualToString:@"hmod"]) continue;
             NSString *path = [folder stringByAppendingPathComponent:file];
             NSDictionary *info = NCLRLocalModInfo(path);
             BOOL converted = [info[@"jarProfile"] boolValue];
-            if (javaFolder && !converted) continue;
-            if (!javaFolder && converted) {
-                if ([self moveJavaMod:path identifier:info[@"id"] toDirectory:java]) continue;
-                if (!self.javaNativeServer) continue;
+            if (converted) {
+                if (![info[@"jarVersion"] isEqual:profile] || (ordinary && !original)) continue;
+            } else if (!ordinary) {
+                continue;
             }
             NCLRMod *mod = [[NCLRMod alloc] init];
             mod.name = file;
@@ -4974,8 +5043,8 @@ static NSString *const kNCLRJavaNativeServerID = @"nclr.java-native-server";
             mod.jarProfile = converted;
             mod.identifier = NCLRString(info[@"id"]) ?: file.stringByDeletingPathExtension;
             mod.versionMismatch = [info[@"versionMismatch"] boolValue];
-            NSString *key = converted ? [@"java/" stringByAppendingString:mod.identifier] : file;
-            NSNumber *state = switches[mod.identifier] ?: enabled[key] ?: enabled[file];
+            NSNumber *state = switches[mod.identifier];
+            if (!profile && !state) state = enabled[file];
             mod.enabled = state.boolValue;
             [self.mods addObject:mod];
         }
@@ -4986,15 +5055,15 @@ static NSString *const kNCLRJavaNativeServerID = @"nclr.java-native-server";
     }];
 }
 
-- (BOOL)importModAtURL:(NSURL *)url error:(NSString **)error {
+- (NSString *)importModAtURL:(NSURL *)url error:(NSString **)error {
     if ([url.pathExtension.lowercaseString isEqualToString:@"jar"]) {
         if (!self.javaNativeServer) {
             if (error) *error = @"请先在版本页选择 Java Native Server。";
-            return NO;
+            return nil;
         }
         uint8_t duck = 0;
         NSString *temporaryName = [NSUUID.UUID.UUIDString stringByAppendingPathExtension:@"hmod"];
-        NSString *temporary = [self.javaModsDirectory stringByAppendingPathComponent:temporaryName];
+        NSString *temporary = [NCLRModListDirectory() stringByAppendingPathComponent:temporaryName];
         BOOL scoped = [url startAccessingSecurityScopedResource];
         char *failure = horizon_ios_convert_fabric_item(url.fileSystemRepresentation,
                                                        temporary.fileSystemRepresentation, &duck);
@@ -5005,17 +5074,17 @@ static NSString *const kNCLRJavaNativeServerID = @"nclr.java-native-server";
             if (error) *error = [NSString stringWithUTF8String:failure];
             nclr_community_free(failure);
             [files removeItemAtPath:temporary error:nil];
-            return NO;
+            return nil;
         }
         NSDictionary *converted = NCLRLocalModInfo(temporary);
         NSString *identifier = NCLRString(converted[@"id"]);
         if (identifier.length == 0) {
             [files removeItemAtPath:temporary error:nil];
             if (error) *error = @"JAR 未提供有效的 Fabric 模组 ID。";
-            return NO;
+            return nil;
         }
         NSString *name = [identifier stringByAppendingString:@".hmod"];
-        NSString *destination = [self.javaModsDirectory stringByAppendingPathComponent:name];
+        NSString *destination = [NCLRModListDirectory() stringByAppendingPathComponent:name];
         // Never replace an unrelated package sharing the generated filename.
         if ([files fileExistsAtPath:destination]) {
             if ([files contentsEqualAtPath:temporary andPath:destination]) {
@@ -5031,40 +5100,35 @@ static NSString *const kNCLRJavaNativeServerID = @"nclr.java-native-server";
                             resultingItemURL:nil error:&problem]) {
                     [files removeItemAtPath:temporary error:nil];
                     if (error) *error = problem.localizedDescription;
-                    return NO;
+                    return nil;
                 }
             } else {
                 [files removeItemAtPath:temporary error:nil];
                 if (error) *error = @"已有同名模组且内容不同，请备份并移走后再导入。";
-                return NO;
+                return nil;
             }
         } else if (![files moveItemAtPath:temporary toPath:destination error:&problem]) {
             [files removeItemAtPath:temporary error:nil];
             if (error) *error = problem.localizedDescription;
-            return NO;
+            return nil;
         }
-        [self reloadMods];
-        for (NCLRMod *mod in self.mods) {
-            if ([mod.path isEqualToString:destination]) {
-                [self setMod:mod enabled:YES];
-                return YES;
-            }
-        }
-        if (error) *error = @"无法读取生成的资源模组";
-        return NO;
+        return destination;
     }
     if (![url.pathExtension.lowercaseString isEqualToString:@"hmod"]) {
-        if (error) *error = self.javaNativeServer ? @"请选择 .hmod 或支持的 Fabric 26.3 JAR。" : @"请选择 .hmod 模组。";
-        return NO;
+        if (error) *error = self.javaNativeServer
+            ? [NSString stringWithFormat:@"请选择 .hmod 或支持的 Fabric %@ JAR。", self.javaNativeProfile]
+            : @"请选择 .hmod 模组。";
+        return nil;
     }
     BOOL scoped = [url startAccessingSecurityScopedResource];
-    BOOL converted = [NCLRLocalModInfo(url.path)[@"jarProfile"] boolValue];
-    NSString *folder = converted ? self.javaModsDirectory : self.modsDirectory;
+    NSDictionary *info = NCLRLocalModInfo(url.path);
+    BOOL converted = [info[@"jarProfile"] boolValue];
+    NSString *folder = converted ? NCLRModListDirectory() : self.modsDirectory;
     NSString *destination = [folder stringByAppendingPathComponent:url.lastPathComponent];
-    if (converted && !self.javaNativeServer) {
+    if (converted && ![info[@"jarVersion"] isEqual:self.javaNativeProfile]) {
         if (scoped) [url stopAccessingSecurityScopedResource];
-        if (error) *error = @"此模组仅适用于 Java Native Server。";
-        return NO;
+        if (error) *error = [NSString stringWithFormat:@"请先选择 Java Native Server · %@。", info[@"jarVersion"]];
+        return nil;
     }
     NSFileManager *files = NSFileManager.defaultManager;
     NSError *copyError = nil;
@@ -5074,7 +5138,7 @@ static NSString *const kNCLRJavaNativeServerID = @"nclr.java-native-server";
         if (converted || [NCLRLocalModInfo(destination)[@"jarProfile"] boolValue]) {
             if (scoped) [url stopAccessingSecurityScopedResource];
             if (error) *error = @"已有同名模组且内容不同，请备份并移走后再导入。";
-            return NO;
+            return nil;
         }
         [files removeItemAtPath:destination error:&copyError];
     }
@@ -5087,16 +5151,7 @@ static NSString *const kNCLRJavaNativeServerID = @"nclr.java-native-server";
     if (!ok && error) {
         *error = copyError.localizedDescription ?: @"无法导入模组";
     }
-    if (ok) {
-        [self reloadMods];
-        for (NCLRMod *mod in self.mods) {
-            if ([mod.path isEqualToString:destination]) {
-                [self setMod:mod enabled:YES];
-                break;
-            }
-        }
-    }
-    return ok;
+    return ok ? destination : nil;
 }
 
 - (void)deleteMod:(NCLRMod *)mod {
@@ -5106,11 +5161,13 @@ static NSString *const kNCLRJavaNativeServerID = @"nclr.java-native-server";
 }
 
 - (void)setMod:(NCLRMod *)mod enabled:(BOOL)enabled {
-    NSMutableDictionary *values = [[[NSUserDefaults standardUserDefaults]
-        dictionaryForKey:@"NCLRModsEnabled"] mutableCopy] ?: [NSMutableDictionary dictionary];
-    NSString *key = mod.jarProfile ? [@"java/" stringByAppendingString:mod.identifier] : mod.name;
-    values[key] = @(enabled);
-    [[NSUserDefaults standardUserDefaults] setObject:values forKey:@"NCLRModsEnabled"];
+    if (!self.javaNativeServer) {
+        NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+        NSMutableDictionary *values = [[defaults dictionaryForKey:@"NCLRModsEnabled"] mutableCopy]
+            ?: [NSMutableDictionary dictionary];
+        values[mod.name] = @(enabled);
+        [defaults setObject:values forKey:@"NCLRModsEnabled"];
+    }
     NCLRWriteModSwitch(mod.identifier, enabled, NO);
     mod.enabled = enabled;
 }
@@ -6140,7 +6197,8 @@ static NSArray<NSDictionary *> *NCLRLauncherVersionRows(BOOL home) {
     NSMutableArray *rows = [NSMutableArray arrayWithCapacity:store.versions.count];
     [store.versions enumerateObjectsUsingBlock:^(NCLRVersion *version, NSUInteger index, BOOL *stop) {
         BOOL current = [version.identifier isEqualToString:store.selectedVersion];
-        NSString *detail = [NSString stringWithFormat:@"%@ · %@", version.gameVersion, version.loader];
+        NSString *detail = NCLRJavaProfile(version.identifier) ? version.loader
+            : [NSString stringWithFormat:@"%@ · %@", version.gameVersion, version.loader];
         if (!home) detail = [detail stringByAppendingFormat:@" · %@", version.installed ? @"已安装" : @"仅配置"];
         NSString *badge = current ? @"当前" : version.installed ? @"已安装" : @"配置";
         [rows addObject:@{@"id": version.identifier, @"title": version.name, @"detail": detail,
@@ -6479,7 +6537,7 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
     NSInteger screenLimit = launcherWindow.screen.maximumFramesPerSecond;
     BOOL highRefresh = screenLimit >= 120 && !NSProcessInfo.processInfo.isLowPowerModeEnabled;
     setenv("HORIZON_IOS_FPS", highRefresh ? "120" : "60", 1);
-    horizon_ios_set_java_native_server(NCLRStore.shared.javaNativeServer);
+    [NCLRStore.shared syncJavaNativeProfile];
     setenv("HORIZON_OLDER_SERVERS", NCLRMoreServerVersionsEnabled() ? "1" : "0", 1);
     unsetenv("HORIZON_NO_AUDIO");
     NCLRGameAudioActive = YES;
@@ -6774,7 +6832,8 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     [self.view addSubview:self.sceneView];
     [self hostPage:@"home" values:@{
         @"title": selected.name ?: @"Minecraft 26.3",
-        @"subtitle": [NSString stringWithFormat:@"%@ · %@ · %@", game, loader, state],
+        @"subtitle": store.javaNativeServer ? [NSString stringWithFormat:@"%@ · %@", loader, state]
+            : [NSString stringWithFormat:@"%@ · %@ · %@", game, loader, state],
         @"playerView": stage,
         @"appearancePreview": @(self.appearancePreview),
         @"versionCount": [NSString stringWithFormat:@"%lu", (unsigned long)store.versions.count],
@@ -6881,16 +6940,13 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
 - (void)launchTapped {
     if (self.launchScheduled || NCLRHardwareGameActive ||
         NCLRResourcePreparer.shared.preparing || self.checkingAccount) return;
-    if (!NCLRLegacyTouchDispatch()) {
-        [self launchGameIfReady];
-        return;
-    }
-
-    // winit runs a nested main run loop. Enter it after UIKit finishes
-    // dispatching the launch tap so subsequent touches can be delivered.
+    // Unwind the SwiftUI button and UIKit gesture handlers before entering
+    // winit's nested run loop, including on hosts with a small main stack.
     self.launchScheduled = YES;
     [self updateLaunchControlsAnimated:NO];
-    NCLRLog(@"touch diag: launch scheduled dispatchDepth=%lu", (unsigned long)NCLRLegacyUIKitDispatchDepth);
+    if (NCLRLegacyTouchDispatch()) {
+        NCLRLog(@"touch diag: launch scheduled dispatchDepth=%lu", (unsigned long)NCLRLegacyUIKitDispatchDepth);
+    }
     CFRunLoopRef runLoop = CFRunLoopGetMain();
     CFRunLoopPerformBlock(runLoop, kCFRunLoopDefaultMode, ^{
         self.launchScheduled = NO;
@@ -6932,7 +6988,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
             if (![auth.selectedAccount[@"key"] isEqual:account[@"key"]]) return;
             account = renewed;
             if ([auth.uuid isEqual:account[@"uuid"]]) [auth loadMicrosoftAccount:account];
-            [self launchGameIfReady];
+            [self launchTapped];
         }];
         return;
     }
@@ -7046,7 +7102,11 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     }
     int result = [NCLRGameLaunchCoordinator runFromWindow:self.view.window resources:resources
                                                  gameHome:game sessionPath:sessionPath];
-    if (result != 0) [self showLaunchError:@"引擎未接受启动请求，请重新登录或重新启动应用。"];
+    if (result == 5) {
+        [self showLaunchError:@"无法为游戏主线程预留足够的栈空间。请关闭其他应用后重试，或尝试独立安装 NCLR。"];
+    } else if (result != 0) {
+        [self showLaunchError:@"引擎未接受启动请求，请重新登录或重新启动应用。"];
+    }
 }
 
 - (void)prepareProgress:(NSNotification *)note {
@@ -7174,7 +7234,8 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     [self hostPage:@"mods" values:@{
         @"title": @"模组",
         @"empty": NCLRStore.shared.javaNativeServer
-            ? @"点击右上角导入 .hmod 或支持的 Fabric 26.3 JAR。JAR 仅提取资源，玩法由服务器处理。"
+            ? [NSString stringWithFormat:@"点击右上角导入 .hmod 或支持的 Fabric %@ JAR。JAR 仅提取资源，玩法由服务器处理。",
+                NCLRStore.shared.javaNativeProfile]
             : @"点击右上角导入 .hmod 模组。",
         @"refusals": NCLRWasmRefusalText() ?: @"",
         @"rows": [self modRows],
@@ -7219,7 +7280,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
         initForOpeningContentTypes:types asCopy:YES];
     picker.delegate = self;
-    picker.allowsMultipleSelection = NO;
+    picker.allowsMultipleSelection = YES;
     [self presentViewController:picker animated:YES completion:nil];
 }
 
@@ -7229,16 +7290,77 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
 
 - (void)documentPicker:(UIDocumentPickerViewController *)controller
     didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
-    NSString *error = nil;
-    if (![NCLRStore.shared importModAtURL:urls.firstObject error:&error]) {
-        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"导入失败"
-                                                                       message:error ?: @"无法导入"
-                                                                preferredStyle:UIAlertControllerStyleAlert];
+    if (!urls.count) return;
+    // Wait for the document picker to leave before presenting progress.
+    if (controller.isBeingDismissed && [controller.transitionCoordinator
+        animateAlongsideTransition:nil completion:^(__unused id<UIViewControllerTransitionCoordinatorContext> context) {
+            [self importModFiles:urls];
+        }]) return;
+    if (self.presentedViewController == controller) {
+        [controller dismissViewControllerAnimated:YES completion:^{ [self importModFiles:urls]; }];
+    } else {
+        [self importModFiles:urls];
+    }
+}
+
+- (void)importModFiles:(NSArray<NSURL *> *)urls {
+    // Keep the selected version fixed while the batch is being converted.
+    UIAlertController *progress = [UIAlertController alertControllerWithTitle:@"正在导入模组"
+        message:nil preferredStyle:UIAlertControllerStyleAlert];
+    [self presentViewController:progress animated:YES completion:^{
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            NSMutableDictionary<NSString *, NSString *> *installed = [NSMutableDictionary dictionary];
+            NSMutableArray<NSString *> *failures = [NSMutableArray array];
+            NSUInteger index = 0;
+            for (NSURL *url in urls) {
+                @autoreleasepool {
+                    NSString *status = [NSString stringWithFormat:@"%lu / %lu\n%@",
+                        (unsigned long)++index, (unsigned long)urls.count, url.lastPathComponent];
+                    dispatch_async(dispatch_get_main_queue(), ^{ progress.message = status; });
+                    NSString *error = nil;
+                    NSString *path = [NCLRStore.shared importModAtURL:url error:&error];
+                    if (path) {
+                        installed[path] = url.lastPathComponent;
+                    } else {
+                        [failures addObject:[NSString stringWithFormat:@"%@ · %@",
+                            url.lastPathComponent, error ?: @"无法导入"]];
+                    }
+                }
+            }
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [self finishModImport:installed failures:failures progress:progress];
+            });
+        });
+    }];
+}
+
+- (void)finishModImport:(NSMutableDictionary<NSString *, NSString *> *)installed
+               failures:(NSMutableArray<NSString *> *)failures
+               progress:(UIAlertController *)progress {
+    // Scan the directory once for the whole batch. Repeated files enable one mod.
+    NSUInteger imported = 0;
+    if (installed.count) {
+        [NCLRStore.shared reloadMods];
+        for (NCLRMod *mod in NCLRStore.shared.mods) {
+            if (!installed[mod.path]) continue;
+            [NCLRStore.shared setMod:mod enabled:YES];
+            [installed removeObjectForKey:mod.path];
+            imported++;
+        }
+        for (NSString *file in installed.allValues) {
+            [failures addObject:[file stringByAppendingString:@" · 无法读取导入的模组"]];
+        }
+        [self.pageContent updateValues:@{@"rows": [self modRows]}];
+    }
+    [progress dismissViewControllerAnimated:YES completion:^{
+        if (!failures.count) return;
+        NSString *title = imported ? [NSString stringWithFormat:@"已导入 %lu 个模组，%lu 个文件失败",
+            (unsigned long)imported, (unsigned long)failures.count] : @"导入失败";
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:title
+            message:[failures componentsJoinedByString:@"\n"] preferredStyle:UIAlertControllerStyleAlert];
         [alert addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
         [self presentViewController:alert animated:YES completion:nil];
-        return;
-    }
-    if (self.onDataChanged) self.onDataChanged();
+    }];
 }
 
 - (void)showModAtIndex:(NSInteger)index {
@@ -8665,7 +8787,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
             [NCLRLauncherPageContent resetHomeAppearance];
             [[NSFileManager defaultManager] removeItemAtPath:NCLRStore.shared.configPath error:nil];
             [[NSFileManager defaultManager] removeItemAtPath:NCLRStore.shared.modsDirectory error:nil];
-            [[NSFileManager defaultManager] removeItemAtPath:NCLRStore.shared.javaModsDirectory error:nil];
+            [[NSFileManager defaultManager] removeItemAtPath:NCLRJavaRoot() error:nil];
             [[NSFileManager defaultManager] removeItemAtPath:NCLRStore.shared.versionsDirectory error:nil];
             [NCLRStore.shared.versions removeAllObjects];
             [NCLRStore.shared.mods removeAllObjects];
@@ -11997,12 +12119,43 @@ static void NCLRTextInputBackspace(void) {
 }
 @end
 
+// All rectangles here are in the game view's coordinate space. A guide can
+// briefly cover the whole view during layout, or just the home indicator
+// when a floating keyboard leaves an iPad window.
+static CGRect NCLRKeyboardInView(CGRect bounds, UIEdgeInsets safe, CGRect keyboard,
+                                 CGRect guide, BOOL *followingFloatingGuide) {
+    CGFloat ceilingY = CGRectGetMinY(bounds) + safe.top;
+    CGFloat floorY = CGRectGetMaxY(bounds) - safe.bottom;
+    CGFloat width = CGRectGetWidth(bounds) - safe.left - safe.right;
+    CGRect frame = CGRectIntersection(bounds, keyboard);
+    CGRect live = CGRectIntersection(bounds, guide);
+    // Reject full-height placeholders from either source, but allow a real
+    // floating keyboard at the top when it leaves usable space below.
+    BOOL hasFrame = !CGRectIsEmpty(frame) && CGRectGetMinY(frame) < floorY
+        && (CGRectGetMinY(frame) > ceilingY + 1 || CGRectGetMaxY(frame) < floorY - 1);
+    BOOL hasGuide = !CGRectIsEmpty(live) && CGRectGetMinY(live) < floorY
+        && (CGRectGetMinY(live) > ceilingY + 1 || CGRectGetMaxY(live) < floorY - 1);
+    // A full-width docked frame from UIKit wins over an unlaid-out guide.
+    if (hasFrame && CGRectGetWidth(frame) >= width - 1 && CGRectGetMaxY(frame) >= floorY - 1) {
+        *followingFloatingGuide = NO;
+        return frame;
+    }
+    if (hasGuide && (CGRectGetWidth(live) < width - 1 || CGRectGetMaxY(live) < floorY - 1)) {
+        *followingFloatingGuide = YES;
+        return live;
+    }
+    if (*followingFloatingGuide && !hasGuide) return CGRectNull;
+    if (hasFrame) return frame;
+    return hasGuide ? live : CGRectNull;
+}
+
 @interface NCLRTextInput : NSObject <UITextViewDelegate>
 @property (nonatomic, strong) UITextView *textView;
 @property (nonatomic, copy) NSString *lastText;
 @property (nonatomic, strong) UIView *keyboardMarker;
 @property (nonatomic, assign) CGRect keyboardScreenFrame;
 @property (nonatomic, assign) BOOL keyboardHidden;
+@property (nonatomic, assign) BOOL followingFloatingGuide;
 @property (nonatomic, strong) CADisplayLink *keyboardLink;
 @property (nonatomic, assign) BOOL previouslyFollowedUndockedKeyboard;
 + (instancetype)shared;
@@ -12025,7 +12178,8 @@ static void NCLRTextInputBackspace(void) {
     self.keyboardMarker = nil;
     self.keyboardScreenFrame = CGRectNull;
     self.keyboardHidden = NO;
-    horizon_ios_set_keyboard_overlap(0);
+    self.followingFloatingGuide = NO;
+    horizon_ios_set_keyboard_frame(0, 0, 0, 0);
 }
 
 - (void)keyboardFrameChanged:(NSNotification *)note {
@@ -12036,7 +12190,8 @@ static void NCLRTextInputBackspace(void) {
     self.keyboardScreenFrame = self.keyboardHidden || !frame ? CGRectNull : frame.CGRectValue;
     // A will-change notification contains the destination, not the current
     // animation frame. Let the next display tick sample it after layout.
-    if (self.keyboardHidden) horizon_ios_set_keyboard_overlap(0);
+    self.followingFloatingGuide = NO;
+    if (self.keyboardHidden) horizon_ios_set_keyboard_frame(0, 0, 0, 0);
 }
 
 - (void)trackKeyboard:(CADisplayLink *)link {
@@ -12049,44 +12204,45 @@ static void NCLRTextInputBackspace(void) {
     }
     CGRect bounds = view.bounds;
     if (CGRectIsEmpty(bounds)) return;
-    CGFloat bottom = CGRectGetMaxY(bounds);
-    CGFloat top = bottom;
+    UIEdgeInsets safe = view.safeAreaInsets;
+    CGRect visible = CGRectNull;
     if (!self.keyboardHidden) {
-        // Notifications use screen coordinates. Reconvert every frame because
-        // an iPad window can resize or move while the keyboard stays in place.
+        // Reconvert on each tick: the window can move under a stationary
+        // keyboard in Split View or Stage Manager.
         CGRect keyboard = CGRectNull;
         if (!CGRectIsNull(self.keyboardScreenFrame)) {
             keyboard = [view convertRect:self.keyboardScreenFrame
                       fromCoordinateSpace:window.windowScene.screen.coordinateSpace];
         }
         CGRect guide = view.keyboardLayoutGuide.layoutFrame;
-        BOOL guideValid = !CGRectIsEmpty(guide) && CGRectIntersectsRect(bounds, guide)
-            && CGRectGetMinY(guide) > CGRectGetMinY(bounds)
-            && CGRectGetMinY(guide) < bottom - view.safeAreaInsets.bottom;
-        // An undocked keyboard can move without a fresh frame notification.
-        // Ignore an unlaid-out guide at y=0, which used to lift chat to the top.
-        BOOL floating = guideValid && (CGRectGetMaxY(guide) < bottom - view.safeAreaInsets.bottom
-            || CGRectGetWidth(guide) < CGRectGetWidth(bounds) - view.safeAreaInsets.left - view.safeAreaInsets.right);
-        if (floating || (guideValid && (CGRectIsNull(keyboard) || CGRectGetMinY(keyboard) <= CGRectGetMinY(bounds)))) {
-            top = CGRectGetMinY(guide);
-        } else if (CGRectIntersectsRect(bounds, keyboard) && CGRectGetMinY(keyboard) > CGRectGetMinY(bounds)) {
-            top = CGRectGetMinY(keyboard);
-        }
-        // Only sample the presentation layer while the guide is animating
-        // toward the same edge. At rest the measured keyboard is authoritative.
+        BOOL following = self.followingFloatingGuide;
+        visible = NCLRKeyboardInView(bounds, safe, keyboard, guide, &following);
+        self.followingFloatingGuide = following;
+
+        // Follow the animation only when its destination matches the chosen
+        // frame. Track both edges so a floating keyboard can pass above chat.
         CALayer *animated = marker.layer.presentationLayer;
-        if (animated && marker.layer.animationKeys.count && fabs(CGRectGetMinY(marker.frame) - top) < 1.0) {
-            CGFloat edge = CGRectGetMinY(animated.frame);
-            if (edge > CGRectGetMinY(bounds) && edge <= bottom) top = edge;
+        BOOL hiding = CGRectIsEmpty(visible) && CGRectGetMinY(guide) >= CGRectGetMaxY(bounds) - safe.bottom;
+        if (animated && marker.layer.animationKeys.count &&
+            (hiding || (!CGRectIsEmpty(visible) &&
+             fabs(CGRectGetMinY(marker.frame) - CGRectGetMinY(visible)) < 1 &&
+             fabs(CGRectGetMaxY(marker.frame) - CGRectGetMaxY(visible)) < 1))) {
+            CGRect moving = animated.frame;
+            if (CGRectGetMinY(moving) > CGRectGetMinY(bounds) + safe.top) {
+                visible = CGRectIntersection(bounds, moving);
+            }
         }
     }
-    CGFloat overlap = bottom - top;
-    if (!self.textView.window && overlap <= view.safeAreaInsets.bottom) {
-        [self stopKeyboardTracking];
+    CGFloat origin = CGRectGetMinY(bounds);
+    CGFloat height = CGRectGetHeight(bounds);
+    if (CGRectIsEmpty(visible) || CGRectGetMinY(visible) >= CGRectGetMaxY(bounds) - safe.bottom) {
+        if (!self.textView.window) [self stopKeyboardTracking];
+        else horizon_ios_set_keyboard_frame(0, 0, 0, 0);
         return;
     }
-    horizon_ios_set_keyboard_overlap(overlap > view.safeAreaInsets.bottom
-        ? (float)(overlap / CGRectGetHeight(bounds)) : 0);
+    horizon_ios_set_keyboard_frame((CGRectGetMinY(visible) - origin) / height,
+                                   (CGRectGetMaxY(visible) - origin) / height,
+                                   safe.top / height, safe.bottom / height);
 }
 
 - (void)startKeyboardTracking:(UIWindow *)window {
@@ -12104,7 +12260,7 @@ static void NCLRTextInputBackspace(void) {
         [marker.topAnchor constraintEqualToAnchor:view.keyboardLayoutGuide.topAnchor],
         [marker.leadingAnchor constraintEqualToAnchor:view.leadingAnchor],
         [marker.widthAnchor constraintEqualToConstant:1],
-        [marker.heightAnchor constraintEqualToConstant:1],
+        [marker.bottomAnchor constraintEqualToAnchor:view.keyboardLayoutGuide.bottomAnchor],
     ]];
     for (NSString *name in @[UIKeyboardWillChangeFrameNotification, UIKeyboardDidChangeFrameNotification,
                              UIKeyboardDidShowNotification, UIKeyboardDidHideNotification]) {

@@ -1,4 +1,4 @@
-//! Fabric registry sync v8, Java 26.3. Decode a complete configuration into
+//! Fabric registry sync v8 (26.3) and direct (1.21.1). Decode a complete configuration into
 //! temporary tables. Never modify registries.json, numeric codec tables or any
 //! shared registry, even when several clients are connected in one process.
 use super::{
@@ -6,18 +6,24 @@ use super::{
     duck_names, mod_protocol,
 };
 use horizon_protocol::{
+    adapter::{
+        ServerVersion,
+        ids::{FabricCounts, FabricRegistry},
+    },
     item::{FabricCodec, component, custom},
     packets::configuration::CustomPayload,
     registry::{Dynamic, MAX_REGISTRIES, MAX_REGISTRY_ENTRIES},
 };
 use std::collections::{BTreeMap, HashSet};
 
+const DIRECT: &str = "fabric:registry/sync/direct";
+const DIRECT_LIMIT: usize = 8 << 20;
 const ITEMS: &str = "minecraft:item";
 const BLOCKS: &str = "minecraft:block";
 const COMPONENTS: &str = "minecraft:data_component_type";
 
 fn invalid(detail: impl std::fmt::Display) -> Error {
-    Error::new(format!("Fabric 26.3 注册表同步失败：{detail}"))
+    Error::new(format!("Fabric 注册表同步失败：{detail}"))
 }
 
 pub(super) fn valid_part(s: &str, path: bool) -> bool {
@@ -63,8 +69,13 @@ struct Table {
     names: Vec<String>,
 }
 
+#[cfg(test)]
 fn decode(data: &[u8]) -> Result<BTreeMap<String, Table>> {
-    if data.len() > 1 << 20 {
+    decode_tables(data, false)
+}
+
+fn decode_tables(data: &[u8], direct: bool) -> Result<BTreeMap<String, Table>> {
+    if data.len() > if direct { DIRECT_LIMIT } else { 1 << 20 } {
         return Err(invalid("同步包过大"));
     }
     let mut r = Reader::new(data);
@@ -78,7 +89,7 @@ fn decode(data: &[u8]) -> Result<BTreeMap<String, Table>> {
         }
         for _ in 0..count(&mut r, MAX_REGISTRIES - tables.len())? {
             let key = name(&mut r, &ns)?;
-            let optional = match r.u8()? {
+            let optional = match if direct { 0 } else { r.u8()? } {
                 0 => false,
                 1 => true,
                 _ => return Err(invalid("未知属性标志")),
@@ -137,15 +148,74 @@ fn decode(data: &[u8]) -> Result<BTreeMap<String, Table>> {
 
 #[derive(Default)]
 pub(crate) struct Mapping {
+    counts: FabricCounts,
     tables: Vec<(String, Vec<String>)>,
     states: Option<(u32, Vec<u32>)>,
     duck: bool,
     codecs: Vec<Option<FabricCodec>>,
 }
 
+#[cfg(test)]
 fn resolve(data: &[u8], local: &Builtin, catalog: &Catalog) -> Result<Mapping> {
-    let tables = decode(data)?;
+    resolve_tables(data, local, catalog, false)
+}
+
+// The adapter has already translated vanilla IDs before the game reads a
+// packet. Build the same numbering for synchronized tables, preserving the
+// server's order of appended entries in both directions.
+fn normalize_direct(
+    tables: &mut BTreeMap<String, Table>,
+    local: &Builtin,
+    counts: &mut FabricCounts,
+) -> Result<()> {
+    let ids = ServerVersion::V1_21_1.ids().unwrap();
+    for (key, table) in tables {
+        let Some(registry) = FabricRegistry::for_key(key) else {
+            continue;
+        };
+        let (wire, pinned) = registry.bases();
+        let base = local
+            .get(key)
+            .ok_or_else(|| invalid(format!("缺少原版注册表 {key}")))?;
+        let Some(vanilla) = base.names.get(..pinned as usize) else {
+            return Err(invalid(format!("{key} 本地注册表不完整")));
+        };
+        if table.names.len() < wire as usize
+            || table.names[wire as usize..]
+                .iter()
+                .any(|s| s.starts_with("minecraft:"))
+        {
+            return Err(invalid(format!("{key} 1.21.1 注册表长度或扩展条目无效")));
+        }
+        let remap = ids.by_registry(key);
+        for (id, name) in table.names[..wire as usize].iter().enumerate() {
+            if (key == ITEMS
+                && horizon_protocol::adapter::V1_21_1_ITEMS.get(id).copied() != Some(name.as_str()))
+                || !name.starts_with("minecraft:")
+                || base.id(name).is_some_and(|known| {
+                    known < pinned && remap.up(id as i32).is_some_and(|mapped| mapped != known)
+                })
+            {
+                return Err(invalid(format!("{key} 1.21.1 原版 ID {id} 与 {name} 不符")));
+            }
+        }
+        counts.set(registry, table.names.len() - wire as usize);
+        table.names.splice(..wire as usize, vanilla.iter().cloned());
+    }
+    Ok(())
+}
+
+fn resolve_tables(
+    data: &[u8],
+    local: &Builtin,
+    catalog: &Catalog,
+    direct: bool,
+) -> Result<Mapping> {
+    let mut tables = decode_tables(data, direct)?;
     let mut map = Mapping::default();
+    if direct {
+        normalize_direct(&mut tables, local, &mut map.counts)?;
+    }
     let mut seen_states = HashSet::new();
     for (key, table) in &tables {
         let ids = local.get(key);
@@ -255,6 +325,12 @@ fn resolve(data: &[u8], local: &Builtin, catalog: &Catalog) -> Result<Mapping> {
         }
         map.duck = true;
     }
+    if direct && let Some((first, states)) = &map.states {
+        if *first != FabricRegistry::State.bases().1 as u32 {
+            return Err(invalid("本地方块状态表与协议基线不符"));
+        }
+        map.counts.set(FabricRegistry::State, states.len());
+    }
     map.tables = tables.into_iter().map(|(k, v)| (k, v.names)).collect();
     Ok(map)
 }
@@ -277,6 +353,8 @@ enum ProtocolSync {
 
 #[derive(Default)]
 pub(crate) struct Handshake {
+    // Direct sync has no flag byte and terminates with a separate empty payload.
+    direct: Option<Vec<u8>>,
     programs: Option<std::sync::Arc<super::runtime::Programs>>,
     configs: Vec<(String, Vec<u8>)>,
     config_receiver: bool,
@@ -287,6 +365,45 @@ pub(crate) struct Handshake {
 
 pub(super) const CONFIG_FILE: &str = "forgeconfigapiport:config_file";
 impl Handshake {
+    pub(crate) fn use_direct_sync(&mut self, enabled: bool) {
+        self.direct = enabled.then(Vec::new);
+    }
+
+    pub(crate) fn direct_counts(&self) -> Option<FabricCounts> {
+        match &self.registry {
+            RegistrySync::Verified(mapping) if self.direct.is_some() => Some(mapping.counts),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn is_direct_fragment(&self, channel: &str) -> bool {
+        channel == DIRECT && self.direct.is_some()
+    }
+
+    fn sync_channel(&self) -> &'static str {
+        if self.direct.is_some() { DIRECT } else { SYNC }
+    }
+
+    fn fragment<'a>(&mut self, data: &'a [u8]) -> Result<Option<std::borrow::Cow<'a, [u8]>>> {
+        if !matches!(self.registry, RegistrySync::Offered) {
+            return Err(invalid("未协商或重复的同步包"));
+        }
+        let Some(buf) = &mut self.direct else {
+            return Ok(Some(data.into()));
+        };
+        if data.is_empty() {
+            if buf.is_empty() {
+                return Err(invalid("注册表分片为空"));
+            }
+            return Ok(Some(std::mem::take(buf).into()));
+        }
+        if data.len() > 1 << 20 || data.len() > DIRECT_LIMIT - buf.len() {
+            return Err(invalid("注册表分片过大"));
+        }
+        buf.extend_from_slice(data);
+        Ok(None)
+    }
+
     pub(crate) fn bind(&mut self, programs: Option<std::sync::Arc<super::runtime::Programs>>) {
         self.programs = programs;
     }
@@ -306,7 +423,7 @@ impl Handshake {
         let mut receivers = Vec::new();
         if matches!(self.registry, RegistrySync::Idle) && offered(COMPLETE) {
             self.registry = RegistrySync::Offered;
-            receivers.push(SYNC);
+            receivers.push(self.sync_channel());
         }
         if matches!(self.protocol, ProtocolSync::Idle) && offered(mod_protocol::RESPONSE) {
             self.protocol = ProtocolSync::Offered;
@@ -338,6 +455,13 @@ impl Handshake {
     // Fabric checks REQUIRED_ON_SERVER before answering SelectKnownPacks.
     // FinishConfiguration also covers peers that omit known packs entirely.
     pub(crate) fn check_server(&mut self, root: &std::path::Path) -> Result<()> {
+        if self
+            .direct
+            .as_ref()
+            .is_some_and(|buffer| !buffer.is_empty())
+        {
+            return Err(invalid("注册表分片未接收完整"));
+        }
         if !matches!(self.protocol, ProtocolSync::Responded) {
             let catalog = self.catalog(root)?;
             if catalog.has_mods() {
@@ -386,16 +510,17 @@ impl Handshake {
                 data: response,
             }));
         }
-        if channel != SYNC {
+        if channel != self.sync_channel() {
             return Ok(None);
         }
-        if !matches!(self.registry, RegistrySync::Offered) {
-            return Err(invalid("未协商或重复的同步包"));
-        }
+        let Some(data) = self.fragment(data)? else {
+            return Ok(None);
+        };
+        let direct = self.direct.is_some();
         let local = Builtin::load(&resources.root().join("registries.json"))?;
-        let map = resolve(data, &local, self.catalog(resources.root())?)?;
+        let map = resolve_tables(&data, &local, self.catalog(resources.root())?, direct)?;
         for (key, names) in &map.tables {
-            log::info!("Fabric 26.3: mapped {} entries in {key}", names.len());
+            log::info!("Fabric: mapped {} entries in {key}", names.len());
         }
         self.registry = RegistrySync::Verified(map);
         Ok(Some(CustomPayload {
@@ -432,6 +557,279 @@ pub(super) fn verify(data: &[u8], local: Builtin, duck: bool) -> Result<()> {
 mod tests {
     use super::*;
     use horizon_protocol::{buf::Writer, registry::Ids};
+
+    fn direct_items(with_component: bool) -> Vec<u8> {
+        let mut w = Writer::new();
+        w.varint(1);
+        w.string("");
+        w.varint(if with_component { 2 } else { 1 });
+        w.string("item");
+        w.varint(2);
+        w.string("");
+        w.varint(1);
+        w.varint(0);
+        w.varint(1333);
+        for item in horizon_protocol::adapter::V1_21_1_ITEMS {
+            w.string(item.strip_prefix("minecraft:").unwrap());
+        }
+        w.string("demo");
+        w.varint(1);
+        w.varint(1);
+        w.varint(1);
+        w.string("example");
+        if with_component {
+            w.string("data_component_type");
+            w.varint(2);
+            w.string("");
+            w.varint(1);
+            w.varint(0);
+            w.varint(57);
+            for i in 0..57 {
+                w.string(&format!("old_{i}"));
+            }
+            w.string("demo");
+            w.varint(1);
+            w.varint(1);
+            w.varint(1);
+            w.string("charge");
+        }
+        w.data
+    }
+
+    // Exercise the network thread and both halves of the adapter. The peer
+    // uses raw 767 packet layouts, including the pre-1.21.2 slot format.
+    #[test]
+    #[ignore = "run separately because the launcher profile is process-wide"]
+    fn fabric_767_tcp_round_trip() {
+        use crate::net::{Event, Session};
+        use horizon_mod_package::mod_list::{self, JavaProfile};
+        use horizon_protocol::{
+            State,
+            connection::Connection,
+            ids::play as ids,
+            packets::{Empty, configuration as cfg, play},
+        };
+        use horizon_world::native_load_context::DataLoadOrigin;
+        use std::{
+            fs,
+            net::TcpListener,
+            time::{Duration, Instant},
+        };
+
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        let entries: BTreeMap<_, _> = (0..1658)
+            .map(|i| {
+                (
+                    format!("minecraft:base_{i}"),
+                    serde_json::json!({"protocol_id": i}),
+                )
+            })
+            .collect();
+        let components: BTreeMap<_, _> = (0..122)
+            .map(|i| {
+                (
+                    format!("minecraft:type_{i}"),
+                    serde_json::json!({"protocol_id": i}),
+                )
+            })
+            .collect();
+        fs::write(
+            root.join("registries.json"),
+            serde_json::json!({
+                "minecraft:item": {"entries": entries},
+                "minecraft:data_component_type": {"entries": components}
+            })
+            .to_string(),
+        )
+        .unwrap();
+        fs::write(root.join("items.json"), "{}").unwrap();
+        let mut catalog = Catalog::default();
+        catalog.items.insert("demo:example".into());
+        catalog.namespaces.insert("demo".into());
+        catalog
+            .codecs
+            .insert("demo:charge".into(), "VAR_INT".into());
+        fs::write(
+            root.join(Catalog::FILE),
+            serde_json::to_vec(&catalog).unwrap(),
+        )
+        .unwrap();
+        let resources =
+            crate::test_resources::item_data(root, DataLoadOrigin::ClientPreload).unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        mod_list::set_java_native_profile(Some(JavaProfile::V1_21_1));
+        let mut session = Session::connect_protocol(
+            &listener.local_addr().unwrap().to_string(),
+            "Probe",
+            None,
+            cfg::ClientInformation::new(4),
+            Default::default(),
+            resources,
+            Some(777),
+        );
+        let (mut rx, mut tx) = Connection::from_stream(listener.accept().unwrap().0)
+            .unwrap()
+            .split();
+        rx.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        let (id, packet) = rx.recv().unwrap();
+        assert_eq!(id, 0);
+        assert_eq!(Reader::new(&packet).varint().unwrap(), 767);
+        assert_eq!(rx.recv().unwrap().0, 0); // hello
+        let mut w = Writer::new();
+        w.varint(2);
+        w.uuid(1);
+        w.string("Probe");
+        w.varint(0);
+        w.bool(true);
+        tx.send(&w.data).unwrap();
+        assert_eq!(rx.recv().unwrap().0, 3); // login acknowledged
+        assert_eq!(rx.recv().unwrap().0, 2); // brand
+        assert_eq!(rx.recv().unwrap().0, 0); // client information
+        let payload = |channel: &str, data: &[u8]| CustomPayload {
+            channel: channel.into(),
+            data: data.to_vec(),
+        };
+        let custom = |channel: &str, data: &[u8]| {
+            cfg::Clientbound::CustomPayload(payload(channel, data)).encode()
+        };
+        let mut receive = || {
+            let (id, data) = rx.recv().unwrap();
+            cfg::Serverbound::decode(id, &data).unwrap()
+        };
+        tx.send(&custom("minecraft:register", COMPLETE.as_bytes()))
+            .unwrap();
+        assert_eq!(
+            receive(),
+            cfg::Serverbound::CustomPayload(payload("minecraft:register", DIRECT.as_bytes()))
+        );
+        for chunk in direct_items(true).chunks(4096) {
+            tx.send(&custom(DIRECT, chunk)).unwrap();
+        }
+        tx.send(&custom(DIRECT, &[])).unwrap();
+        assert_eq!(
+            receive(),
+            cfg::Serverbound::CustomPayload(payload(COMPLETE, &[]))
+        );
+        tx.send(&cfg::Clientbound::FinishConfiguration(Empty).encode())
+            .unwrap();
+        assert_eq!(receive(), cfg::Serverbound::FinishConfiguration(Empty));
+
+        let version = ServerVersion::V1_21_1;
+        let mut w = Writer::new();
+        w.varint(
+            version
+                .clientbound_id_down(State::Play, ids::clientbound::CONTAINER_SET_SLOT)
+                .unwrap(),
+        );
+        w.u8(0);
+        w.varint(0);
+        w.i16(36);
+        w.varint(1);
+        w.varint(1333);
+        w.varint(1);
+        w.varint(0);
+        w.varint(57);
+        w.varint(300);
+        tx.send(&w.data).unwrap();
+        let start = Instant::now();
+        let mut joined = false;
+        'play: loop {
+            for receipt in session.poll() {
+                let (event, _credit) = receipt.into_parts();
+                match event {
+                    Event::Joined { registries, .. } => {
+                        let entry = |name: &str, id: usize| {
+                            registries
+                                .fabric_registries
+                                .iter()
+                                .find(|(k, _)| k == name)
+                                .unwrap()
+                                .1[id]
+                                .clone()
+                        };
+                        assert_eq!(entry(ITEMS, 1658), "demo:example");
+                        assert_eq!(entry(COMPONENTS, 122), "demo:charge");
+                        joined = true;
+                    }
+                    Event::Packet(packet) => {
+                        if let play::Clientbound::ContainerSetSlot(slot) = *packet {
+                            assert!(joined);
+                            let stack = slot.item.as_ref().unwrap();
+                            assert_eq!(stack.item, 1658);
+                            assert_eq!(stack.added[0].0, 122);
+                            session.send(play::Serverbound::SetCreativeModeSlot(
+                                play::SetCreativeModeSlot {
+                                    slot: slot.slot,
+                                    item: slot.item,
+                                },
+                            ));
+                            break 'play;
+                        }
+                    }
+                    Event::DecodeError(error) => panic!("{error}"),
+                    Event::Disconnected { key, .. } => panic!("disconnected: {key:?}"),
+                    _ => {}
+                }
+            }
+            assert!(
+                start.elapsed() < Duration::from_secs(5),
+                "no play slot received"
+            );
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let (id, packet) = rx.recv().unwrap();
+        assert_eq!(
+            Some(id),
+            version.serverbound_id(State::Play, ids::serverbound::SET_CREATIVE_MODE_SLOT)
+        );
+        let mut r = Reader::new(&packet);
+        assert_eq!(r.i16().unwrap(), 36);
+        assert_eq!(r.varint().unwrap(), 1);
+        assert_eq!(r.varint().unwrap(), 1333);
+        assert_eq!(r.varint().unwrap(), 1);
+        assert_eq!(r.varint().unwrap(), 0);
+        assert_eq!(r.varint().unwrap(), 57);
+        assert_eq!(r.varint().unwrap(), 300);
+        assert_eq!(r.remaining(), 0);
+        session.disconnect();
+        mod_list::set_java_native_profile(None);
+    }
+
+    #[test]
+    fn direct_sync_uses_bounded_fragments_and_a_separate_terminator() {
+        let mut h = Handshake::default();
+        h.use_direct_sync(true);
+        assert!(h.fragment(b"early").is_err());
+        assert_eq!(
+            h.register(COMPLETE.as_bytes()).unwrap().data,
+            DIRECT.as_bytes()
+        );
+        assert!(h.fragment(&[]).is_err());
+        assert!(h.fragment(&vec![0; (1 << 20) + 1]).is_err());
+        let data = direct_items(false);
+        let names = (0..1658).map(|i| format!("minecraft:base_{i}")).collect();
+        let mut local = Builtin::default();
+        local
+            .registries
+            .insert(ITEMS.into(), Ids::from_names(names));
+        for part in data.chunks(256) {
+            assert!(h.fragment(part).unwrap().is_none());
+        }
+        assert!(h.check_server(std::path::Path::new(".")).is_err());
+        let complete = h.fragment(&[]).unwrap().unwrap();
+        assert_eq!(complete.as_ref(), data.as_slice());
+        let mut catalog = Catalog::default();
+        assert!(resolve_tables(&complete, &local, &catalog, true).is_err());
+        catalog.items.insert("demo:example".into());
+        let map = resolve_tables(&complete, &local, &catalog, true).unwrap();
+        assert_eq!(map.tables[0].1[1658], "demo:example");
+        assert_eq!(map.tables[0].1[1333], "minecraft:base_1333");
+        h.registry = RegistrySync::Verified(map);
+        assert!(h.direct_counts().is_some());
+        assert!(h.fragment(b"again").is_err());
+        assert!(Handshake::default().direct_counts().is_none());
+    }
 
     fn table(w: &mut Writer, key: &str, entries: &[(&str, &[(i32, &str)])]) {
         w.string(key);

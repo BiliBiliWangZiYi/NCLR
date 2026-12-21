@@ -90721,3 +90721,18 @@ diff --git a/crates/horizon-client-render/src/gfx/mesh_shader.rs b/crates/horizo
      if adapter.get_info().device_type == wgpu::DeviceType::Cpu {
          crate::graphics::MeshPipelineOffer::Software
      } else if adapter.features().contains(MESH_SHADER) {
+diff --git a/crates/horizon-client/src/game/interface/perspective.rs b/crates/horizon-client/src/game/interface/perspective.rs
+index fbfaf50..2a35d40 100644
+--- a/crates/horizon-client/src/game/interface/perspective.rs
++++ b/crates/horizon-client/src/game/interface/perspective.rs
+@@ -674,6 +674,10 @@ impl Game<'_> {
+             m.limb_speed += ((walked * 4.0).min(1.0) - m.limb_speed) * 0.4;
+             m.limb_position += m.limb_speed;
+         }
++        // The walk's ground flag: the model's jump-vs-walk-vs-idle choice reads it
++        // (`PlayerRender.on_ground`), and a player mob has no physics tick of its
++        // own to set it — Entity.onGround from the live movement state.
++        m.on_ground = p.ground.on_ground;
+         // Its idle swing holds with the world under `HORIZON_STILL`.
+         if self.clock.runs_normally() || !self.clock.still() {
+             m.age = m.age.wrapping_add(1);

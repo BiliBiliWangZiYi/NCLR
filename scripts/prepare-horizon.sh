@@ -32,7 +32,7 @@ apply_horizon_patch() {
 rm -rf "$HORIZON_DIR/crates/horizon-ios"
 cp -R "$ROOT/port/horizon-ios" "$HORIZON_DIR/crates/horizon-ios"
 
-for crate in hzr-p2p hzr-pack hzr-fetch hzr-device hzr-download hzr-community hzr-bytecode hzr-export \
+for crate in hzr-p2p hzr-pack hzr-fetch hzr-device hzr-download hzr-community hzr-bytecode hzr-java-runtime hzr-fabric-runtime hzr-export \
     hzr-export-behaviour hzr-export-blocks hzr-export-commands hzr-export-creative \
     hzr-export-entity hzr-export-gameplay hzr-export-items hzr-export-mob \
     hzr-export-models hzr-export-registries hzr-export-render hzr-export-shapes \
@@ -52,7 +52,7 @@ from pathlib import Path
 
 root = Path(sys.argv[1])
 members = ["horizon-ios", "hzr-p2p", "hzr-pack", "hzr-fetch", "hzr-device", "hzr-download",
-           "hzr-community", "hzr-bytecode", "hzr-export", "hzr-export-behaviour", "hzr-export-blocks",
+           "hzr-community", "hzr-bytecode", "hzr-java-runtime", "hzr-fabric-runtime", "hzr-export", "hzr-export-behaviour", "hzr-export-blocks",
            "hzr-export-commands", "hzr-export-creative", "hzr-export-entity",
            "hzr-export-gameplay", "hzr-export-items", "hzr-export-mob",
            "hzr-export-models", "hzr-export-registries", "hzr-export-render",
@@ -91,242 +91,57 @@ PY
 # Apply the NCLR engine delta for this pinned upstream. The port crates,
 # winit and their assets were overlaid above; the delta excludes those
 # paths and the generated workspace manifest.
-ENGINE_PATCH="$ROOT/patches/nclr-engine-2da1c007.patch"
-PROTOCOL_PATCH="$ROOT/patches/java-multiversion.patch"
-LAUNCH_PATCH="$ROOT/patches/nclr-ios-launch-diagnostics.patch"
-NAV_PATCH="$ROOT/patches/nclr-mob-navigation-mode.patch"
-TERRAIN_PATCH="$ROOT/patches/nclr-ios-terrain-memory.patch"
-CONTROLS_PATCH="$ROOT/patches/nclr-custom-mob-controls.patch"
-PLACEMENT_PATCH="$ROOT/patches/nclr-placement-input.patch"
-TAG_PATCH="$ROOT/patches/nclr-block-tags.patch"
-RECOVERY_PATCH="$ROOT/patches/nclr-startup-recovery.patch"
-placement_applied=false
-controls_applied=false
-terrain_applied=false
-COMPAT_PATCH="$ROOT/patches/nclr-legacy-waterlogging.patch"
-compat_applied=false
-POINTER_PATCH="$ROOT/patches/nclr-menu-pointer.patch"
-CHAT_PATCH="$ROOT/patches/nclr-chat-keyboard.patch"
-STACK_PATCH="$ROOT/patches/nclr-mobile-guest-stack.patch"
-SWITCHER_PATCH="$ROOT/patches/nclr-switcher-cycle.patch"
-BUDGET_PATCH="$ROOT/patches/nclr-wasm-call-budget.patch"
-budget_applied=false
-switcher_applied=false
-stack_applied=false
-chat_applied=false
-pointer_applied=false
-if [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH" "$CONTROLS_PATCH" "$PLACEMENT_PATCH" "$TAG_PATCH" "$RECOVERY_PATCH" "$COMPAT_PATCH" "$POINTER_PATCH" "$CHAT_PATCH" "$STACK_PATCH" "$SWITCHER_PATCH" "$BUDGET_PATCH"; then
-    terrain_applied=true
-    controls_applied=true
-    placement_applied=true
-    compat_applied=true
-    pointer_applied=true
-    chat_applied=true
-    stack_applied=true
-    switcher_applied=true
-    budget_applied=true
-elif [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH" "$CONTROLS_PATCH" "$PLACEMENT_PATCH" "$TAG_PATCH" "$RECOVERY_PATCH" "$COMPAT_PATCH" "$POINTER_PATCH" "$CHAT_PATCH" "$STACK_PATCH" "$SWITCHER_PATCH"; then
-    terrain_applied=true
-    controls_applied=true
-    placement_applied=true
-    compat_applied=true
-    pointer_applied=true
-    chat_applied=true
-    stack_applied=true
-    switcher_applied=true
-elif [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH" "$CONTROLS_PATCH" "$PLACEMENT_PATCH" "$TAG_PATCH" "$RECOVERY_PATCH" "$COMPAT_PATCH" "$POINTER_PATCH" "$CHAT_PATCH" "$STACK_PATCH"; then
-    terrain_applied=true
-    controls_applied=true
-    placement_applied=true
-    compat_applied=true
-    pointer_applied=true
-    chat_applied=true
-    stack_applied=true
-elif [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH" "$CONTROLS_PATCH" "$PLACEMENT_PATCH" "$TAG_PATCH" "$RECOVERY_PATCH" "$COMPAT_PATCH" "$POINTER_PATCH" "$CHAT_PATCH"; then
-    terrain_applied=true
-    controls_applied=true
-    placement_applied=true
-    compat_applied=true
-    pointer_applied=true
-    chat_applied=true
-elif [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH" "$CONTROLS_PATCH" "$PLACEMENT_PATCH" "$TAG_PATCH" "$RECOVERY_PATCH" "$COMPAT_PATCH" "$POINTER_PATCH"; then
-    terrain_applied=true
-    controls_applied=true
-    placement_applied=true
-    compat_applied=true
-    pointer_applied=true
-elif [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH" "$CONTROLS_PATCH" "$PLACEMENT_PATCH" "$TAG_PATCH" "$RECOVERY_PATCH" "$COMPAT_PATCH"; then
-    terrain_applied=true
-    controls_applied=true
-    placement_applied=true
-    compat_applied=true
-elif [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH" "$CONTROLS_PATCH" "$PLACEMENT_PATCH" "$TAG_PATCH" "$RECOVERY_PATCH"; then
-    terrain_applied=true
-    controls_applied=true
-    placement_applied=true
-    echo "All NCLR patches including startup recovery already applied"
-elif [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH" "$CONTROLS_PATCH" "$PLACEMENT_PATCH" "$TAG_PATCH"; then
-    terrain_applied=true
-    controls_applied=true
-    placement_applied=true
-    echo "NCLR block tags already applied"
-elif [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH" "$CONTROLS_PATCH" "$PLACEMENT_PATCH"; then
-    terrain_applied=true
-    controls_applied=true
-    placement_applied=true
-    echo "All NCLR patches including placement input already applied"
-elif [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH" "$CONTROLS_PATCH"; then
-    terrain_applied=true
-    controls_applied=true
-    echo "All NCLR patches including custom mob controls already applied"
-elif [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH"; then
-    terrain_applied=true
-elif [ "$fresh" = true ] || apply_horizon_patch --check "$ENGINE_PATCH" 2>/dev/null; then
-    apply_horizon_patch "$ENGINE_PATCH"
-    apply_horizon_patch "$PROTOCOL_PATCH"
-    apply_horizon_patch "$LAUNCH_PATCH"
-    apply_horizon_patch "$NAV_PATCH"
-elif python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH"; then
-    echo "NCLR engine, multiplayer, launch-diagnostics and navigation-mode patches already applied"
-elif python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" &&
-    apply_horizon_patch --check "$NAV_PATCH" 2>/dev/null; then
-    apply_horizon_patch "$NAV_PATCH"
-    echo "NCLR engine, multiplayer and launch-diagnostics patches already applied; added mob navigation mode"
-elif python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" &&
-    apply_horizon_patch --check "$LAUNCH_PATCH" 2>/dev/null; then
-    apply_horizon_patch "$LAUNCH_PATCH"
-    apply_horizon_patch "$NAV_PATCH"
-    echo "NCLR engine and multiplayer patches already applied; added launch diagnostics and mob navigation mode"
-elif python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH"; then
-    apply_horizon_patch "$PROTOCOL_PATCH"
-    apply_horizon_patch "$LAUNCH_PATCH"
-    apply_horizon_patch "$NAV_PATCH"
-else
-    echo "Engine patch set differs from $PIN. Prepare in a new HORIZON_DIR." >&2
-    exit 1
-fi
-
-# Apply the Fabric item overlay after the common NCLR engine patches.
-FABRIC_PATCH="$ROOT/patches/fabric-items.patch"
-if [ "$fresh" = true ]; then
-    apply_horizon_patch "$FABRIC_PATCH"
-elif python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$FABRIC_PATCH"; then
-    echo "NCLR engine, multiplayer and Fabric item patches already applied"
-elif python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH"; then
-    apply_horizon_patch "$FABRIC_PATCH"
-else
-    echo "Fabric item patch set differs from $PIN. Prepare in a new HORIZON_DIR." >&2
-    exit 1
-fi
-
-POLYMER_PATCH="$ROOT/patches/polymer-tabs.patch"
-if [ "$fresh" = true ]; then
-    apply_horizon_patch "$POLYMER_PATCH"
-elif python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$FABRIC_PATCH" "$POLYMER_PATCH"; then
-    echo "NCLR engine, multiplayer, Fabric item and Polymer patches already applied"
-elif python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$FABRIC_PATCH"; then
-    apply_horizon_patch "$POLYMER_PATCH"
-else
-    echo "Polymer patch set differs from $PIN. Prepare in a new HORIZON_DIR." >&2
-    exit 1
-fi
-
-REGISTRY_PATCH="$ROOT/patches/fabric-registry.patch"
-if [ "$fresh" = true ]; then
-    apply_horizon_patch "$REGISTRY_PATCH"
-elif python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$FABRIC_PATCH" "$POLYMER_PATCH" "$REGISTRY_PATCH"; then
-    echo "Fabric registry patch already applied"
-elif python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$FABRIC_PATCH" "$POLYMER_PATCH"; then
-    apply_horizon_patch "$REGISTRY_PATCH"
-else
-    echo "Fabric registry patch set differs from $PIN. Prepare in a new HORIZON_DIR." >&2
-    exit 1
-fi
-
-JAVA_STORAGE_PATCH="$ROOT/patches/java-mod-storage.patch"
-if [ "$fresh" = true ]; then
-    apply_horizon_patch "$JAVA_STORAGE_PATCH"
-elif python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$FABRIC_PATCH" "$POLYMER_PATCH" "$REGISTRY_PATCH" "$JAVA_STORAGE_PATCH"; then
-    echo "Java mod storage patch already applied"
-elif python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$FABRIC_PATCH" "$POLYMER_PATCH" "$REGISTRY_PATCH"; then
-    apply_horizon_patch "$JAVA_STORAGE_PATCH"
-else
-    echo "Java mod storage patch set differs from $PIN. Prepare in a new HORIZON_DIR." >&2
-    exit 1
-fi
-
-BLOCK_STATES_PATCH="$ROOT/patches/fabric-block-states.patch"
-SCREENS_PATCH="$ROOT/patches/fabric-screens.patch"
-for patch in "$BLOCK_STATES_PATCH" "$SCREENS_PATCH"; do
-    if [ "$fresh" = true ]; then
-        apply_horizon_patch "$patch"
-    elif python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$FABRIC_PATCH" "$POLYMER_PATCH" "$REGISTRY_PATCH" "$JAVA_STORAGE_PATCH" "$patch"; then
-        echo "$(basename "$patch") already applied"
-    elif [ "$patch" = "$BLOCK_STATES_PATCH" ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$FABRIC_PATCH" "$POLYMER_PATCH" "$REGISTRY_PATCH" "$JAVA_STORAGE_PATCH"; then
-        apply_horizon_patch "$patch"
-    elif [ "$patch" = "$SCREENS_PATCH" ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$FABRIC_PATCH" "$POLYMER_PATCH" "$REGISTRY_PATCH" "$JAVA_STORAGE_PATCH" "$BLOCK_STATES_PATCH"; then
-        apply_horizon_patch "$patch"
-    else
-        echo "Fabric screen patch set differs from $PIN. Prepare in a new HORIZON_DIR." >&2
-        exit 1
-    fi
+# Keep this in lockstep with the reverse order in test-wasm-std.py.
+overlays=(
+    nclr-engine-2da1c007
+    java-multiversion
+    nclr-ios-launch-diagnostics
+    nclr-mob-navigation-mode
+    fabric-items
+    polymer-tabs
+    fabric-registry
+    java-mod-storage
+    fabric-block-states
+    fabric-screens
+    fabric-mod-protocol
+    fabric-runtime-content
+    nclr-ios-terrain-memory
+    nclr-custom-mob-controls
+    nclr-placement-input
+    nclr-block-tags
+    nclr-startup-recovery
+    nclr-legacy-waterlogging
+    nclr-menu-pointer
+    nclr-chat-keyboard
+    nclr-mobile-guest-stack
+    nclr-switcher-cycle
+    nclr-wasm-call-budget
+    nclr-ios-main-stack
+    java-native-profiles
+)
+patches=()
+for overlay in "${overlays[@]}"; do
+    patches+=("$ROOT/patches/$overlay.patch")
 done
 
-MOD_PROTOCOL_PATCH="$ROOT/patches/fabric-mod-protocol.patch"
-FABRIC_RUNTIME_CONTENT_PATCH="$ROOT/patches/fabric-runtime-content.patch"
-for patch in "$MOD_PROTOCOL_PATCH" "$FABRIC_RUNTIME_CONTENT_PATCH"; do
-    if [ "$fresh" = true ]; then
-        apply_horizon_patch "$patch"
-    elif python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$FABRIC_PATCH" "$POLYMER_PATCH" "$REGISTRY_PATCH" "$JAVA_STORAGE_PATCH" "$BLOCK_STATES_PATCH" "$SCREENS_PATCH" "$patch"; then
-        echo "$(basename "$patch") already applied"
-    elif [ "$patch" = "$MOD_PROTOCOL_PATCH" ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$FABRIC_PATCH" "$POLYMER_PATCH" "$REGISTRY_PATCH" "$JAVA_STORAGE_PATCH" "$BLOCK_STATES_PATCH" "$SCREENS_PATCH"; then
-        apply_horizon_patch "$patch"
-    elif [ "$patch" = "$FABRIC_RUNTIME_CONTENT_PATCH" ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$FABRIC_PATCH" "$POLYMER_PATCH" "$REGISTRY_PATCH" "$JAVA_STORAGE_PATCH" "$BLOCK_STATES_PATCH" "$SCREENS_PATCH" "$MOD_PROTOCOL_PATCH"; then
-        apply_horizon_patch "$patch"
-    else
-        echo "Fabric runtime patch set differs from $PIN. Prepare in a new HORIZON_DIR." >&2
-        exit 1
-    fi
-done
-
-if [ "$terrain_applied" = false ]; then
-    apply_horizon_patch "$TERRAIN_PATCH"
-fi
-if [ "$controls_applied" = false ]; then
-    apply_horizon_patch "$CONTROLS_PATCH"
-fi
-
-if [ "$placement_applied" = false ]; then
-    apply_horizon_patch "$PLACEMENT_PATCH"
-fi
-
-if [ "$compat_applied" = false ]; then
-    for overlay in "$TAG_PATCH" "$RECOVERY_PATCH" "$COMPAT_PATCH"; do
-        if ! apply_horizon_patch --reverse --check "$overlay" 2>/dev/null; then
-            apply_horizon_patch "$overlay"
+# A later patch may change an earlier patch's context. Check complete
+# prefixes, always in the helper's disposable copy, never in the build tree.
+applied=0
+if [ "$fresh" = false ] && ! apply_horizon_patch --check "${patches[0]}" 2>/dev/null; then
+    for ((n=${#patches[@]}; n>0; n--)); do
+        if python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "${patches[@]:0:n}"; then
+            applied=$n
+            break
         fi
     done
+    if [ "$applied" = 0 ]; then
+        echo "Engine patch set differs from $PIN. Prepare in a new HORIZON_DIR." >&2
+        exit 1
+    fi
 fi
-
-if [ "$pointer_applied" = false ]; then
-    apply_horizon_patch "$POINTER_PATCH"
-fi
-
-if [ "$chat_applied" = false ]; then
-    apply_horizon_patch "$CHAT_PATCH"
-fi
-
-if [ "$stack_applied" = false ]; then
-    apply_horizon_patch "$STACK_PATCH"
-fi
-
-if [ "$switcher_applied" = false ]; then
-    apply_horizon_patch "$SWITCHER_PATCH"
-fi
-
-if [ "$budget_applied" = false ]; then
-    apply_horizon_patch "$BUDGET_PATCH"
-fi
+for ((i=applied; i<${#patches[@]}; i++)); do
+    apply_horizon_patch "${patches[i]}"
+done
 
 # The two standalone source directories belong to the new protocol layer.
 for module in protocol:protocol/src/adapter/pre_config client:client/src/multiversion; do

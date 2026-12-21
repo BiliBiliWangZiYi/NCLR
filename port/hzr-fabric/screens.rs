@@ -87,7 +87,7 @@ pub fn session_screens(root: &std::path::Path, tables: &[(String, Vec<String>)])
         allowed.contains(id.as_str()) && !id.starts_with("minecraft:") && s.valid_geometry()
     });
     log::info!(
-        "Fabric 26.3: matched {} static container screens",
+        "Fabric: matched {} static container screens",
         index.screens.len()
     );
     index.screens

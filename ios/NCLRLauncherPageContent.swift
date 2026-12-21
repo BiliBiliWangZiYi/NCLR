@@ -762,7 +762,7 @@ private struct LauncherPage: View {
                 inputHeader("更多版本联机", icon: "network") {
                     control("moreServerVersions", intrinsic: true)
                 }
-                text("自动识别 Java 版服务器协议，也可以在多人游戏中手动指定。旧版本兼容仍在测试中。关闭后只使用 26.3 协议，保留每个服务器的设置。", 12, .regular, "body")
+                text("普通版本可自动识别或手动指定服务器协议，关闭后使用 26.3 并保留每个服务器的设置。Java Native Server 始终使用所选版本的协议。", 12, .regular, "body")
             }
             settingsCard(spacing: 7) {
                 settingValue("WASM 模组内存", "wasmValue")

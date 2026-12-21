@@ -1,0 +1,240 @@
+--- a/crates/horizon-guest-stack/src/lib.rs
++++ b/crates/horizon-guest-stack/src/lib.rs
+@@ -104,6 +104,54 @@
+     body()
+ }
+
++/// A late launch can inherit another executable's main stack (e.g. LiveContainer).
++/// Measure below the current frame, including any UIKit frames already in use.
++/// Keep the whole engine run, including nested run-loop callbacks, on this thread.
++#[cfg(target_os = "ios")]
++pub fn run_ios_main(body: impl FnOnce() -> i32) -> std::io::Result<i32> {
++    // SAFETY: pthread_main_np only queries this thread's identity.
++    if unsafe { libc::pthread_main_np() } == 0 {
++        return Err(std::io::Error::other("iOS game launch requires the main thread"));
++    }
++    let anchor = 0u8;
++    let here = std::hint::black_box(&raw const anchor).addr();
++    let room = mapped_stack(here, thread_bytes() + HOST_HEADROOM, vm_region);
++    match room {
++        Ok(bytes) => run_with_ios_stack(Some(bytes), body),
++        Err(error) => {
++            eprintln!("Horizon: iOS main stack measurement unavailable: {error}");
++            run_with_ios_stack(None, body)
++        }
++    }
++}
++
++#[cfg(any(
++    target_os = "ios",
++    all(
++        test,
++        any(target_arch = "x86_64", target_arch = "aarch64"),
++        any(target_vendor = "apple", target_os = "linux")
++    )
++))]
++fn run_with_ios_stack(room: Option<usize>, body: impl FnOnce() -> i32) -> std::io::Result<i32> {
++    // Leave space for the event loop above the reservation checked at guest entry.
++    let size = thread_bytes() + HOST_HEADROOM;
++    if let Some(bytes) = room.filter(|&n| n >= size) {
++        eprintln!("Horizon: iOS main stack: native, {} KiB available", bytes / 1024);
++        return Ok(body());
++    }
++    eprintln!(
++        "Horizon: iOS main stack: guarded, {} KiB confirmed, {} MiB reserved",
++        room.unwrap_or_default() / 1024,
++        size >> 20
++    );
++    // Allocation failure must return to the launcher before any engine setup.
++    on_new_stack(size, |_| {
++        check_current().map_err(std::io::Error::other)?;
++        Ok(body())
++    })?
++}
++
+ thread_local! {
+     /// The stack `on_new_stack` switched this thread to, as (start, end), or (0, 0) on its own.
+     /// It scopes `check_current`'s cache and tells `inspect_current` the switched stack's bounds.
+@@ -116,7 +164,7 @@
+ /// Runs `body` on this same thread on a new stack of `size` bytes above a guard, then returns its
+ /// result here, or resumes its panic here. `body` gets the new stack's usable range.
+ #[cfg(all(
+-    target_arch = "x86_64",
++    any(target_arch = "x86_64", all(target_arch = "aarch64", any(target_os = "ios", test))),
+     any(target_vendor = "apple", all(test, target_os = "linux"))
+ ))]
+ fn on_new_stack<R>(
+@@ -131,7 +179,7 @@
+ /// taken on it that walks past its first frame by the stack pointer reads zeros, which end the
+ /// walk, not unmapped memory. Unmapped when dropped.
+ #[cfg(all(
+-    target_arch = "x86_64",
++    any(target_arch = "x86_64", all(target_arch = "aarch64", any(target_os = "ios", test))),
+     any(target_vendor = "apple", all(test, target_os = "linux"))
+ ))]
+ struct MappedStack {
+@@ -141,7 +189,7 @@
+ }
+
+ #[cfg(all(
+-    target_arch = "x86_64",
++    any(target_arch = "x86_64", all(target_arch = "aarch64", any(target_os = "ios", test))),
+     any(target_vendor = "apple", all(test, target_os = "linux"))
+ ))]
+ impl MappedStack {
+@@ -177,7 +225,7 @@
+ }
+
+ #[cfg(all(
+-    target_arch = "x86_64",
++    any(target_arch = "x86_64", all(target_arch = "aarch64", any(target_os = "ios", test))),
+     any(target_vendor = "apple", all(test, target_os = "linux"))
+ ))]
+ impl Drop for MappedStack {
+@@ -191,7 +239,7 @@
+ /// body checks afresh, and whatever the body cached is dropped on the way out, so a later switch
+ /// to a mapping at the same address checks afresh too.
+ #[cfg(all(
+-    target_arch = "x86_64",
++    any(target_arch = "x86_64", all(target_arch = "aarch64", any(target_os = "ios", test))),
+     any(target_vendor = "apple", all(test, target_os = "linux"))
+ ))]
+ fn on_stack<R>(mapped: &MappedStack, body: impl FnOnce(std::ops::Range<usize>) -> R) -> R {
+@@ -226,7 +274,7 @@
+ /// `top` must be the 16-byte aligned end of writable memory deep enough for `run`, and `run`
+ /// must not unwind.
+ #[cfg(all(
+-    target_arch = "x86_64",
++    any(target_arch = "x86_64", all(target_arch = "aarch64", any(target_os = "ios", test))),
+     any(target_vendor = "apple", all(test, target_os = "linux"))
+ ))]
+ unsafe fn call_on_stack(top: usize, run: &mut &mut dyn FnMut()) {
+@@ -235,6 +283,7 @@
+         let run = unsafe { &mut *run.cast::<&mut dyn FnMut()>() };
+         run();
+     }
++    #[cfg(target_arch = "x86_64")]
+     // SAFETY: the caller's contract; r12 is callee-saved, so it still holds the old stack pointer
+     // when `enter` returns. A call needs rsp 16-byte aligned, which `top` is.
+     unsafe {
+@@ -247,6 +296,22 @@
+             enter = sym enter,
+             in("rdi") std::ptr::from_mut(run).cast::<std::ffi::c_void>(),
+             out("r12") _,
++            clobber_abi("C"),
++        );
++    }
++    #[cfg(target_arch = "aarch64")]
++    // SAFETY: top is 16-byte aligned. The C ABI preserves x20 across enter,
++    // which catches panics on the mapped stack before we restore sp.
++    unsafe {
++        std::arch::asm!(
++            "mov x20, sp",
++            "mov sp, {top}",
++            "bl {enter}",
++            "mov sp, x20",
++            top = in(reg) top,
++            enter = sym enter,
++            in("x0") std::ptr::from_mut(run).cast::<std::ffi::c_void>(),
++            out("x20") _,
+             clobber_abi("C"),
+         );
+     }
+@@ -372,7 +437,7 @@
+
+ fn inspect_current() -> Result<(), &'static str> {
+     #[cfg(all(
+-        target_arch = "x86_64",
++        any(target_arch = "x86_64", all(target_arch = "aarch64", any(target_os = "ios", test))),
+         any(target_vendor = "apple", all(test, target_os = "linux"))
+     ))]
+     {
+@@ -943,6 +1008,12 @@
+             super::mapped_stack(anchor, needed, query(stack(linked))),
+             Ok(linked - used)
+         );
++        // LiveContainer #64: only 1008 KiB above the guard, less the
++        // space occupied by the host's existing launch and UIKit frames.
++        assert_eq!(
++            super::mapped_stack(anchor, needed, query(stack(1008 * 1024))),
++            Ok(1008 * 1024 - used)
++        );
+         // A stack of exactly the requirement has less than that below a frame: refused...
+         assert_eq!(
+             super::mapped_stack(anchor, needed, query(stack(needed))),
+@@ -1013,7 +1084,7 @@
+     }
+
+     #[cfg(all(
+-        target_arch = "x86_64",
++        any(target_arch = "x86_64", target_arch = "aarch64"),
+         any(target_vendor = "apple", target_os = "linux")
+     ))]
+     #[test]
+@@ -1045,7 +1116,7 @@
+     }
+
+     #[cfg(all(
+-        target_arch = "x86_64",
++        any(target_arch = "x86_64", target_arch = "aarch64"),
+         any(target_vendor = "apple", target_os = "linux")
+     ))]
+     #[test]
+@@ -1081,7 +1152,7 @@
+     }
+
+     #[cfg(all(
+-        target_arch = "x86_64",
++        any(target_arch = "x86_64", target_arch = "aarch64"),
+         any(target_vendor = "apple", target_os = "linux")
+     ))]
+     #[test]
+@@ -1105,6 +1176,48 @@
+         assert!(super::on_stack(&mapped, |_| deep_check(512)).is_err());
+     }
+
++    #[cfg(all(
++        any(target_arch = "x86_64", target_arch = "aarch64"),
++        any(target_vendor = "apple", target_os = "linux")
++    ))]
++    #[test]
++    fn ios_launch_on_small_host_stack_preserves_thread_and_restores_checks() {
++        std::thread::Builder::new()
++            .stack_size(1024 * 1024)
++            .spawn(|| {
++                let thread = std::thread::current().id();
++                let required = super::thread_bytes() + super::HOST_HEADROOM;
++                let before = super::check_current();
++                assert!(before.is_err());
++                // #64: 1008 KiB usable above a 16 KiB guard. Repeat after exit,
++                // including the case where the host stack cannot be measured.
++                for room in [Some(1008 * 1024), None, Some(required - 1)] {
++                    let result = super::run_with_ios_stack(room, || {
++                        assert_eq!(thread, std::thread::current().id());
++                        assert_eq!(super::check_current(), Ok(()));
++                        let (start, end) = super::ACTIVE_STACK.get();
++                        let marker = 0u8;
++                        let here = std::hint::black_box(&raw const marker).addr();
++                        assert!((start..end).contains(&here));
++                        assert_eq!(end - start, required);
++                        17
++                    });
++                    assert_eq!(result.unwrap(), 17);
++                    assert_eq!(super::ACTIVE_STACK.get(), (0, 0));
++                    assert_eq!(super::check_current(), before);
++                }
++                // A regular standalone launch must avoid the extra mapping.
++                let native = super::run_with_ios_stack(Some(required), || {
++                    assert_eq!(super::ACTIVE_STACK.get(), (0, 0));
++                    23
++                });
++                assert_eq!(native.unwrap(), 23);
++            })
++            .unwrap()
++            .join()
++            .unwrap();
++    }
++
+     #[test]
+     fn guest_worker_reserves_the_required_stack() {
+         super::builder()

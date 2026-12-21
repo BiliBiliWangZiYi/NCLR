@@ -59,12 +59,27 @@ pub extern "C" fn horizon_ios_set_java_native_server(enabled: u8) {
     horizon_mod_package::mod_list::set_java_native_server(enabled != 0);
 }
 
-/// Use the engine's directory name in the launcher. Free with nclr_community_free.
+/// Select the Java Native Server compatibility profile. A null or unknown
+/// profile disables the Java Native Server mode.
+///
+/// # Safety
+/// A non-null pointer must reference a NUL-terminated string for this call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn horizon_ios_set_java_native_profile(profile: *const c_char) {
+    let profile = if profile.is_null() {
+        None
+    } else {
+        unsafe { CStr::from_ptr(profile) }.to_str().ok()
+    };
+    use horizon_mod_package::mod_list::{JavaProfile, set_java_native_profile};
+    set_java_native_profile(profile.and_then(JavaProfile::from_version));
+}
+
+/// Relative mod-list directory, empty for ordinary launches. Free with nclr_community_free.
 #[unsafe(no_mangle)]
 pub extern "C" fn horizon_ios_java_mod_directory() -> *mut c_char {
-    CString::new(horizon_mod_package::mod_list::JAVA_DIR)
-        .unwrap()
-        .into_raw()
+    let path = horizon_mod_package::mod_list::mod_list_directory(std::path::Path::new(""));
+    CString::new(path.to_string_lossy().as_bytes()).unwrap().into_raw()
 }
 
 /// Convert a user-selected Fabric archive to a content-only package.
@@ -142,6 +157,7 @@ pub unsafe extern "C" fn horizon_ios_local_mod_info(path: *const c_char) -> *mut
             serde_json::json!({
                 "id": manifest.id, "versionMismatch": version_mismatch,
                 "jarProfile": horizon_mod_package::mod_list::jar_profile(&manifest),
+                "jarVersion": horizon_mod_package::mod_list::jar_version(&manifest).map(|p| p.version()),
             })
             .to_string(),
         )
@@ -478,13 +494,19 @@ pub extern "C" fn horizon_ios_text_commit(value: *const c_char) {
     let _ = value;
 }
 
-/// Fraction of the game window below the software keyboard's top edge.
+/// Keyboard edges and safe insets as fractions of the game view height.
+/// Equal edges clear the keyboard when it leaves the window.
 #[unsafe(no_mangle)]
-pub extern "C" fn horizon_ios_set_keyboard_overlap(fraction: f32) {
+pub extern "C" fn horizon_ios_set_keyboard_frame(
+    top: f64,
+    bottom: f64,
+    safe_top: f64,
+    safe_bottom: f64,
+) {
     #[cfg(target_os = "ios")]
-    horizon_client::chat::set_ios_keyboard_overlap(fraction);
+    horizon_client::chat::set_ios_keyboard_frame([top, bottom, safe_top, safe_bottom]);
     #[cfg(not(target_os = "ios"))]
-    let _ = fraction;
+    let _ = (top, bottom, safe_top, safe_bottom);
 }
 
 /// Hands the text-input view to the UIKit shell. While these hooks are
@@ -615,8 +637,8 @@ pub extern "C" fn horizon_ios_self_test() -> i32 {
     }
 }
 
-/// Starts the real game. The caller must not have called `UIApplicationMain`:
-/// winit's iOS backend owns that call and the app's lifecycle.
+/// Starts the game on the launcher's UIKit main thread. A container may
+/// have started that thread with a much smaller stack than our IPA requests.
 ///
 /// `resources` must point at a directory prepared by `horizon-prepare`;
 /// `game_dir` must be writable (the app's Documents directory).
@@ -625,6 +647,20 @@ pub extern "C" fn horizon_ios_run(resources: *const c_char, game_dir: *const c_c
     if resources.is_null() || game_dir.is_null() {
         return 2;
     }
+    #[cfg(target_os = "ios")]
+    {
+        horizon_guest_stack::run_ios_main(|| run_engine(resources, game_dir)).unwrap_or_else(|error| {
+            eprintln!("Horizon: iOS main stack unavailable: {error}");
+            5
+        })
+    }
+    #[cfg(not(target_os = "ios"))]
+    run_engine(resources, game_dir)
+}
+
+// Keep the startup frame off the host stack even with release LTO.
+#[inline(never)]
+fn run_engine(resources: *const c_char, game_dir: *const c_char) -> i32 {
     let resources = match unsafe { CStr::from_ptr(resources) }.to_str() {
         Ok(path) => PathBuf::from(path),
         Err(_) => return 2,

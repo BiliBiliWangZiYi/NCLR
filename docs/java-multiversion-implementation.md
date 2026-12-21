@@ -23,7 +23,8 @@
 
 共 52 个正式版协议。相同协议号合并显示，1.20 和 1.20.1 分别测过。完整版本号见 [versions.json](../tools/multiversion/versions.json)。未覆盖快照、预发布、基岩版或需要专用客户端模块的服务器。
 
-- [集成补丁](../patches/java-multiversion.patch)将游戏入口、协议选择、登录、读写队列、输入和界面接到 Rust 适配层。[客户端模块](../port/hzr-legacy/client/mod.rs)把手选协议写到服务器条目的 `nclrProtocol`，直接连接用隐藏条目。状态结果按主机和端口缓存 30 秒，最多 256 条，手选绕过登录前查询。单人、邀请码、LAN 和 Realms 保留各自入口。Transfer 按目的地重选协议。
+- [集成补丁](../patches/java-multiversion.patch)将游戏入口、协议选择、登录、读写队列、输入和界面接到 Rust 适配层。[客户端模块](../port/hzr-legacy/client/mod.rs)把手选协议写到服务器条目的 `nclrProtocol`，直接连接用隐藏条目。状态结果按主机和端口缓存 30 秒，最多 256 条，手选绕过登录前查询。单人、邀请码、LAN 和 Realms 保留各自入口。
+- 收到服务端 Transfer 时，手选版本会沿本次连接的每一跳传递，不会修改目标服的保存设置。自动模式按每个目的地的状态选择协议。协议号低于 766 时拒绝发送 Transfer 握手。
 - [协议模块](../port/hzr-legacy/protocol/mod.rs)把 4–763 的实际线上协议接到 764 内部格式，复用 764 至原生的转换。每条连接独立维护维度、实体、物品、窗口、地图和聊天状态。关键包转换失败时结束本次连接并携带协议号、方向、阶段和包号。设备端无需代理、JVM 和整套旧版资源。
 - 映射以 [PrismarineJS minecraft-data](https://github.com/PrismarineJS/minecraft-data) 3.120.0 和原版报告为依据，按注册名、方块属性及旧元数据生成。MIT 声明随包提供。JAR、客户端资源、世界和回放仅用于本机复测。
 

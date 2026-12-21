@@ -99,6 +99,7 @@ sources = [
     root / "patches/nclr-mobile-guest-stack.patch",
     root / "patches/nclr-switcher-cycle.patch",
     root / "patches/nclr-wasm-call-budget.patch",
+    root / "patches/nclr-ios-main-stack.patch",
     root / "scripts/check-applied-overlays.py", root / "patches/java-multiversion.patch",
     root / "patches/java-mod-storage.patch",
     root / "patches/fabric-mod-protocol.patch", root / "port/hzr-fabric/mod_protocol.rs",

@@ -312,10 +312,15 @@ index db0297f8297e4b9cc9cc09f809e6301e6665fc0f..55480805176f8ed941e442264c6af28b
          } else {
              match &*stack.item {
 diff --git a/crates/horizon-client/src/game/network/remote/connection.rs b/crates/horizon-client/src/game/network/remote/connection.rs
-index 7d07b8c8d11c68b9936a54ee5de1d675fd61015e..4316dcdc351d7c56b74aa747c8f467999d257d49 100644
+index 7d07b8c8d11c68b9936a54ee5de1d675fd61015e..01c7800c2b96628b0e62015045e051da875bacec 100644
 --- a/crates/horizon-client/src/game/network/remote/connection.rs
 +++ b/crates/horizon-client/src/game/network/remote/connection.rs
-@@ -80,10 +80,16 @@ impl Game<'_> {
+@@ -76,14 +76,20 @@ impl Game<'_> {
+     }
+     /// Leave the title for a server (ConnectScreen): an empty world fed by the connection.
+     pub(super) fn connect_server_body(&mut self, address: &str, name: &str) -> Result<()> {
+-        self.connect_server_with_cookies(address, name, None)
++        self.connect_server_with_options(address, name, None, false, false, None, None)
      }
      /// `QuickPlay.joinMultiplayerWorld`: `connect_server`, the connection marked as quick play's
      /// for its disconnect screen's title (`ConnectScreen.startConnecting`'s `isQuickPlay`).
@@ -333,7 +338,7 @@ index 7d07b8c8d11c68b9936a54ee5de1d675fd61015e..4316dcdc351d7c56b74aa747c8f46799
              name: name.to_owned(),
              cookies: None,
              lan: false,
-@@ -92,7 +98,7 @@ impl Game<'_> {
+@@ -92,22 +98,12 @@ impl Game<'_> {
          })? {
              return Ok(());
          }
@@ -342,16 +347,22 @@ index 7d07b8c8d11c68b9936a54ee5de1d675fd61015e..4316dcdc351d7c56b74aa747c8f46799
          if let Some(remote) = self.remote.as_mut() {
              remote.quick_play = true;
          }
-@@ -106,7 +112,7 @@ impl Game<'_> {
-         name: &str,
-         cookies: Option<horizon_client::net::Cookies>,
-     ) -> Result<()> {
--        self.connect_server_with_options(address, name, cookies, false, false, None)
-+        self.connect_server_with_options(address, name, cookies, false, false, None, None)
+         Ok(())
      }
+-    /// `connect_server` carrying a transfer's stored server cookies
+-    /// (`TransferState`); None on an ordinary join.
+-    pub(super) fn connect_server_with_cookies_body(
+-        &mut self,
+-        address: &str,
+-        name: &str,
+-        cookies: Option<horizon_client::net::Cookies>,
+-    ) -> Result<()> {
+-        self.connect_server_with_options(address, name, cookies, false, false, None)
+-    }
      /// `ConnectScreen.startConnecting`: keep LAN discovery's server kind through loading.
      pub(super) fn connect_server_with_options_body(
-@@ -117,6 +123,7 @@ impl Game<'_> {
+         &mut self,
+@@ -117,6 +113,7 @@ impl Game<'_> {
          lan: bool,
          realm: bool,
          server_name: Option<&str>,
@@ -359,7 +370,7 @@ index 7d07b8c8d11c68b9936a54ee5de1d675fd61015e..4316dcdc351d7c56b74aa747c8f46799
      ) -> Result<()> {
          super::super::world_loading::preload_server_loot(
              &self.options.resources,
-@@ -125,6 +132,7 @@ impl Game<'_> {
+@@ -125,6 +122,7 @@ impl Game<'_> {
          if self.defer_world_entry(super::super::PendingWorldEntry::Server {
              address: address.to_owned(),
              server_name: server_name.map(str::to_owned),
@@ -367,25 +378,33 @@ index 7d07b8c8d11c68b9936a54ee5de1d675fd61015e..4316dcdc351d7c56b74aa747c8f46799
              name: name.to_owned(),
              cookies: cookies.clone(),
              lan,
-@@ -135,6 +143,15 @@ impl Game<'_> {
+@@ -135,6 +133,12 @@ impl Game<'_> {
          }
          self.join_world_rest()?;
          self.client_logging_out();
-+        self.last_server.protocol = if lan
-+            || realm
-+            || cookies.is_some()
-+            || address.starts_with(horizon_client::net::FRIEND)
-+        {
-+            None
-+        } else {
-+            protocol
-+        };
++        self.last_server.protocol =
++            if lan || realm || address.starts_with(horizon_client::net::FRIEND) {
++                None
++            } else {
++                protocol
++            };
          if let Err(error) = self.join_server(address, name, None, cookies, lan, realm, server_name)
          {
              log::warn!("Horizon: could not join server: {error}");
-@@ -240,21 +257,27 @@ impl Game<'_> {
+@@ -231,7 +235,7 @@ impl Game<'_> {
+             None => {
+                 self.last_server.connecting(address, name, lan);
+                 match cookies {
+-                    Some(cookies) => Session::connect_transferred(
++                    Some(cookies) => Session::connect_transferred_protocol(
+                         address,
+                         name,
+                         auth.clone(),
+@@ -239,22 +243,29 @@ impl Game<'_> {
+                         lang.clone(),
                          cookies,
                          item_data.clone(),
++                        self.last_server.protocol,
                      ),
 -                    None => {
 -                        let connect = if lan {
@@ -511,7 +530,7 @@ index 1830e7a98a57c2de8c4cff1615b800b469ec7c2b..f6a5d69a9201bc4c92cbffa0bef852c6
  mod pixel_touch_tests;
  
 diff --git a/crates/horizon-client/src/game/network/remote/mod.rs b/crates/horizon-client/src/game/network/remote/mod.rs
-index df8b97b7bc333a8a4894d30440a957d4a5b887a9..c0158e9e1eefd8340cd40f7057b5b0e47cd93d38 100644
+index df8b97b7bc333a8a4894d30440a957d4a5b887a9..07bdf95eb02c2a5ebb97aaf28b677405cb45a9c1 100644
 --- a/crates/horizon-client/src/game/network/remote/mod.rs
 +++ b/crates/horizon-client/src/game/network/remote/mod.rs
 @@ -1016,6 +1016,20 @@ mod wire;
@@ -535,23 +554,27 @@ index df8b97b7bc333a8a4894d30440a957d4a5b887a9..c0158e9e1eefd8340cd40f7057b5b0e4
      // connection.rs
      pub(super) fn remote_sound_name(
          &self,
-@@ -1035,8 +1049,13 @@ impl Game<'_> {
+@@ -1035,16 +1049,13 @@ impl Game<'_> {
      pub(super) fn connect_server(&mut self, address: &str, name: &str) -> Result<()> {
          self.connect_server_body(address, name)
      }
 -    pub(super) fn connect_quick_play(&mut self, address: &str, name: &str) -> Result<()> {
 -        self.connect_quick_play_body(address, name)
+-    }
+-    pub(super) fn connect_server_with_cookies(
 +    pub(super) fn connect_quick_play(
-+        &mut self,
-+        address: &str,
-+        name: &str,
+         &mut self,
+         address: &str,
+         name: &str,
+-        cookies: Option<horizon_client::net::Cookies>,
 +        protocol: Option<i32>,
-+    ) -> Result<()> {
+     ) -> Result<()> {
+-        self.connect_server_with_cookies_body(address, name, cookies)
 +        self.connect_quick_play_body(address, name, protocol)
      }
-     pub(super) fn connect_server_with_cookies(
+     pub(super) fn connect_server_with_options(
          &mut self,
-@@ -1054,8 +1073,17 @@ impl Game<'_> {
+@@ -1054,8 +1065,17 @@ impl Game<'_> {
          lan: bool,
          realm: bool,
          server_name: Option<&str>,
@@ -706,6 +729,31 @@ index 1a8c0ac9ea34a675b4c12d8ad3f6e1562f52fdca..ea7acdd39ae5b717b12f6854e7304e28
      });
  }
  
+diff --git a/crates/horizon-client/src/game/network/remote/raw_ingress.rs b/crates/horizon-client/src/game/network/remote/raw_ingress.rs
+index 4539ae10a6c61731f314b5ac034f7b965f61edcd..2ebcfaf1e603284d84da4f43620bdf19e73fe0e5 100644
+--- a/crates/horizon-client/src/game/network/remote/raw_ingress.rs
++++ b/crates/horizon-client/src/game/network/remote/raw_ingress.rs
+@@ -449,8 +449,19 @@ impl Game<'_> {
+                         })
+                     });
+                     if let Some((address, name, cookies)) = transfer {
++                        // Leaving forgets the old server. Carry only its explicit choice
++                        // so Auto can still probe the destination on every hop.
++                        let protocol = self.last_server.protocol;
+                         self.leave_server_for_transfer()?;
+-                        self.connect_server_with_cookies(&address, &name, Some(cookies))?;
++                        self.connect_server_with_options(
++                            &address,
++                            &name,
++                            Some(cookies),
++                            false,
++                            false,
++                            None,
++                            protocol,
++                        )?;
+                         return Ok(());
+                     }
+                     // ClientCommonPacketListenerImpl.createDisconnectionInfo: an exception
 diff --git a/crates/horizon-client/src/game/network/remote/tick.rs b/crates/horizon-client/src/game/network/remote/tick.rs
 index 4222a558194344636550a925a6ab449c8d4dc208..1dbb711fe3f367fac2f605733a74dcf4d54d032f 100644
 --- a/crates/horizon-client/src/game/network/remote/tick.rs
@@ -2065,7 +2113,7 @@ index 2af98eae45d82b13ff06c2a283d38f500deaa0d0..76930912048929834e77214b6ad0259b
                  lan: false,
                  server_name: None,
 diff --git a/crates/horizon-client/src/net.rs b/crates/horizon-client/src/net.rs
-index 77319c946c92e053692bc6d8a47191fc96e25721..9ab6580a11540ca589b1e6470c416f0d46952cb8 100644
+index 77319c946c92e053692bc6d8a47191fc96e25721..4fc1121778f3b5ea7b5d032a321db9b0b0308feb 100644
 --- a/crates/horizon-client/src/net.rs
 +++ b/crates/horizon-client/src/net.rs
 @@ -348,7 +348,21 @@ impl Session {
@@ -2124,15 +2172,35 @@ index 77319c946c92e053692bc6d8a47191fc96e25721..9ab6580a11540ca589b1e6470c416f0d
      }
      /// `ConnectScreen.startConnecting` for a `transfer`: the cookies the
      /// server stored carry to the new connection (`TransferState`).
-@@ -412,6 +439,7 @@ impl Session {
+@@ -401,6 +428,19 @@ impl Session {
+         lang: Arc<Language>,
+         cookies: Cookies,
+         resources: Arc<ItemData>,
++    ) -> Self {
++        Self::connect_transferred_protocol(address, name, auth, info, lang, cookies, resources, None)
++    }
++    /// Keep the originating server's explicit choice for the entire transfer chain.
++    pub fn connect_transferred_protocol(
++        address: &str,
++        name: &str,
++        auth: Option<Arc<AuthSession>>,
++        info: cfg::ClientInformation,
++        lang: Arc<Language>,
++        cookies: Cookies,
++        resources: Arc<ItemData>,
++        protocol: Option<i32>,
+     ) -> Self {
+         Self::start(
+             address,
+@@ -412,6 +452,7 @@ impl Session {
              Some(cookies),
              resources,
              false,
-+            None,
++            protocol,
          )
      }
      /// Join an integrated server through memory (`Connection.connectToLocalServer`). The
-@@ -436,6 +464,7 @@ impl Session {
+@@ -436,6 +477,7 @@ impl Session {
              None,
              resources,
              false,
@@ -2140,7 +2208,7 @@ index 77319c946c92e053692bc6d8a47191fc96e25721..9ab6580a11540ca589b1e6470c416f0d
          )
      }
      /// A lightweight session for studio replay playback without background network IO.
-@@ -473,6 +502,7 @@ impl Session {
+@@ -473,6 +515,7 @@ impl Session {
          cookies: Option<Cookies>,
          resources: Arc<ItemData>,
          lan: bool,
@@ -2148,7 +2216,7 @@ index 77319c946c92e053692bc6d8a47191fc96e25721..9ab6580a11540ca589b1e6470c416f0d
      ) -> Self {
          let (send, events) = event_channel();
          let payload_events = send.clone();
-@@ -571,7 +601,7 @@ impl Session {
+@@ -571,7 +614,7 @@ impl Session {
                      local,
                      &address_owned,
                      &name_owned,
@@ -2157,7 +2225,7 @@ index 77319c946c92e053692bc6d8a47191fc96e25721..9ab6580a11540ca589b1e6470c416f0d
                      info,
                      &lang,
                      &send,
-@@ -588,6 +618,7 @@ impl Session {
+@@ -588,6 +631,7 @@ impl Session {
                      &thread_payloads,
                      &thread_reached,
                      &thread_cancelled,
@@ -2165,7 +2233,7 @@ index 77319c946c92e053692bc6d8a47191fc96e25721..9ab6580a11540ca589b1e6470c416f0d
                  )
              });
              thread_payloads.close();
-@@ -1187,40 +1218,15 @@ fn older_servers_setting(value: Option<&std::ffi::OsStr>) -> bool {
+@@ -1187,40 +1231,15 @@ fn older_servers_setting(value: Option<&std::ffi::OsStr>) -> bool {
      value.is_none_or(|v| v != "0")
  }
  
@@ -2209,7 +2277,7 @@ index 77319c946c92e053692bc6d8a47191fc96e25721..9ab6580a11540ca589b1e6470c416f0d
      if e.is_timed_out() {
          Reason::plain(tr(lang, "disconnect.timeout"))
      } else if e.is_end_of_stream() {
-@@ -1354,6 +1360,8 @@ fn login_once(
+@@ -1354,6 +1373,8 @@ fn login_once(
      reached: &AtomicU8,
      cancelled: &AtomicBool,
      rate_limit_waits: &mut usize,
@@ -2218,7 +2286,7 @@ index 77319c946c92e053692bc6d8a47191fc96e25721..9ab6580a11540ca589b1e6470c416f0d
  ) -> Result<LoginAttempt, Reason> {
      let fresh_socket = local.is_none();
      let (host, port, mut c) = if let Some(pipe) = local {
-@@ -1403,11 +1411,9 @@ fn login_once(
+@@ -1403,11 +1424,9 @@ fn login_once(
                  .write_raw(&token)
                  .map_err(|e| Reason::plain(e.to_string()))?;
          }
@@ -2233,7 +2301,7 @@ index 77319c946c92e053692bc6d8a47191fc96e25721..9ab6580a11540ca589b1e6470c416f0d
          }
          (host, port, c)
      };
-@@ -1432,6 +1438,15 @@ fn login_once(
+@@ -1432,6 +1451,15 @@ fn login_once(
      .map_err(e)?;
      // Vanilla's login sends the account's profile id, or the offline one.
      let uuid = auth.map_or_else(|| offline_uuid(name), |a| a.uuid);
@@ -2249,7 +2317,7 @@ index 77319c946c92e053692bc6d8a47191fc96e25721..9ab6580a11540ca589b1e6470c416f0d
      c.send(
          &login::Serverbound::Hello(login::ServerHello {
              name: name.to_owned(),
-@@ -1481,7 +1496,13 @@ fn login_once(
+@@ -1481,7 +1509,13 @@ fn login_once(
                              return Err(aborted(lang));
                          }
                          match crate::auth::join_server(account, &hash) {
@@ -2264,7 +2332,7 @@ index 77319c946c92e053692bc6d8a47191fc96e25721..9ab6580a11540ca589b1e6470c416f0d
                              Err(error) => {
                                  let retry_after = error.retry_after();
                                  if matches!(error, crate::auth::JoinError::RateLimited { .. })
-@@ -1566,7 +1587,7 @@ fn run(
+@@ -1566,7 +1600,7 @@ fn run(
      local: Option<horizon_protocol::connection::Pipe>,
      address: &str,
      name: &str,
@@ -2273,7 +2341,7 @@ index 77319c946c92e053692bc6d8a47191fc96e25721..9ab6580a11540ca589b1e6470c416f0d
      info: cfg::ClientInformation,
      lang: &Language,
      send: &ingress::Producer<Event>,
-@@ -1583,7 +1604,38 @@ fn run(
+@@ -1583,7 +1617,38 @@ fn run(
      payloads: &Arc<crate::raw_payloads::Transport>,
      reached: &AtomicU8,
      cancelled: &AtomicBool,
@@ -2312,7 +2380,7 @@ index 77319c946c92e053692bc6d8a47191fc96e25721..9ab6580a11540ca589b1e6470c416f0d
      // A 429 from the session service ends the login, not the connection:
      // wait it out on the connecting screen (cancellable there), then start
      // a fresh handshake on a fresh socket. A connection over a local pipe
-@@ -1599,7 +1651,7 @@ fn run(
+@@ -1599,7 +1664,7 @@ fn run(
              local.take(),
              address,
              name,
@@ -2321,7 +2389,7 @@ index 77319c946c92e053692bc6d8a47191fc96e25721..9ab6580a11540ca589b1e6470c416f0d
              lang,
              send,
              shared_counters,
-@@ -1609,6 +1661,8 @@ fn run(
+@@ -1609,6 +1674,8 @@ fn run(
              reached,
              cancelled,
              &mut rate_limit_waits,
@@ -2330,7 +2398,7 @@ index 77319c946c92e053692bc6d8a47191fc96e25721..9ab6580a11540ca589b1e6470c416f0d
          )? {
              LoginAttempt::LoggedIn(c, profile) => break (c, profile),
              LoginAttempt::Ended(result) => return result,
-@@ -1814,6 +1868,19 @@ fn receive_play(
+@@ -1814,6 +1881,19 @@ fn receive_play(
              ) {
                  Ok(p) => p,
                  Err(err) => {
@@ -2350,7 +2418,7 @@ index 77319c946c92e053692bc6d8a47191fc96e25721..9ab6580a11540ca589b1e6470c416f0d
                      if id == horizon_protocol::ids::play::clientbound::PLAYER_POSITION
                          && (34..=38).contains(&payload.len())
                          && shared_writer.lock().unwrap().as_ref().is_some_and(|w| {
-@@ -3757,29 +3824,16 @@ mod tests {
+@@ -3757,29 +3837,16 @@ mod tests {
          ] {
              let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
              let port = listener.local_addr().unwrap().port();
@@ -2382,7 +2450,7 @@ index 77319c946c92e053692bc6d8a47191fc96e25721..9ab6580a11540ca589b1e6470c416f0d
              stream
                  .set_read_timeout(Some(Duration::from_secs(5)))
                  .unwrap();
-@@ -5002,6 +5056,10 @@ mod tests {
+@@ -5002,6 +5069,10 @@ mod tests {
                  true
              });
              let address = format!("127.0.0.1:{port}");

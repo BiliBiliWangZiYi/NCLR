@@ -199,15 +199,35 @@ def check_preparation():
                          'crates/horizon-protocol/src/adapter/pre_config'):
             paths.extend(p for p in (horizon / relative).rglob('*') if p.is_file())
         # Compare every patched integration point as well as the copied modules.
-        delta = (ROOT / 'patches/java-multiversion.patch').read_text().splitlines()
-        delta += (ROOT / 'patches/fabric-items.patch').read_text().splitlines()
-        delta += (ROOT / 'patches/polymer-tabs.patch').read_text().splitlines()
-        delta += (ROOT / 'patches/fabric-registry.patch').read_text().splitlines()
-        delta += (ROOT / 'patches/java-mod-storage.patch').read_text().splitlines()
-        delta += (ROOT / 'patches/fabric-block-states.patch').read_text().splitlines()
-        delta += (ROOT / 'patches/fabric-screens.patch').read_text().splitlines()
-        delta += (ROOT / 'patches/fabric-mod-protocol.patch').read_text().splitlines()
-        delta += (ROOT / 'patches/fabric-runtime-content.patch').read_text().splitlines()
+        reverse_patches = (
+            'java-native-profiles',
+            'nclr-ios-main-stack',
+            'nclr-wasm-call-budget',
+            'nclr-switcher-cycle',
+            'nclr-mobile-guest-stack',
+            'nclr-chat-keyboard',
+            'nclr-menu-pointer',
+            'nclr-legacy-waterlogging',
+            'nclr-startup-recovery',
+            'nclr-block-tags',
+            'nclr-placement-input',
+            'nclr-custom-mob-controls',
+            'nclr-ios-terrain-memory',
+            'fabric-runtime-content',
+            'fabric-mod-protocol',
+            'fabric-screens',
+            'fabric-block-states',
+            'java-mod-storage',
+            'fabric-registry',
+            'polymer-tabs',
+            'fabric-items',
+            'nclr-mob-navigation-mode',
+            'nclr-ios-launch-diagnostics',
+            'java-multiversion',
+            'nclr-engine-2da1c007',
+        )
+        delta = [line for patch in reverse_patches
+                 for line in (ROOT / f'patches/{patch}.patch').read_text().splitlines()]
         fabric_files = [horizon / 'crates/horizon-client/src' / name for name in
                         ('fabric_items.rs', 'fabric_items/mod_protocol.rs', 'fabric_items/mod_protocol_tests.rs',
                          'fabric_items/registry.rs', 'fabric_items/assets.rs', 'fabric_items/states.rs', 'fabric_items/screens.rs', 'fabric_items/runtime.rs', 'polymer.rs', 'game/network/remote/fabric_runtime.rs', 'game/network/remote/fabric_item_tests.rs')]
@@ -217,7 +237,8 @@ def check_preparation():
             'hzr-export/src/models.rs', 'hzr-export/src/mod_layers.rs',
             'hzr-bytecode/src/classfile.rs', 'hzr-export-models/src/components.rs',
             'hzr-export-models/src/screens.rs', 'hzr-export-models/src/lib.rs', 'hzr-export-models/Cargo.toml'))
-        paths.extend(horizon / line[6:] for line in delta if line.startswith('+++ b/'))
+        paths.extend(horizon / line[6:] for line in delta if line.startswith('+++ b/')
+                     and (horizon / line[6:]).is_file())
         before = {path: path.read_bytes() for path in paths}
         run(['bash', 'scripts/prepare-horizon.sh'], env=env)
         assert before == {path: path.read_bytes() for path in paths}
@@ -229,12 +250,18 @@ def check_preparation():
         (horizon / 'crates/horizon-protocol/examples/nclr_acceptance.rs').unlink()
         shutil.rmtree(horizon / 'crates/horizon-client/src/multiversion')
         shutil.rmtree(horizon / 'crates/horizon-protocol/src/adapter/pre_config')
-        for patch in ('fabric-runtime-content', 'fabric-mod-protocol', 'fabric-screens', 'fabric-block-states', 'java-mod-storage', 'fabric-registry', 'polymer-tabs', 'fabric-items', 'java-multiversion', 'nclr-engine-2da1c007'):
+        for patch in reverse_patches:
             patch_path = ROOT / f'patches/{patch}.patch'
             # Dispose of the check tree before doing any work on the fixture.
             with tempfile.TemporaryDirectory(dir=temporary) as check:
                 root = Path(check) / 'scratch'
-                shutil.copytree(horizon, root)
+                root.mkdir()
+                for line in patch_path.read_text().splitlines():
+                    if line.startswith('+++ b/'):
+                        file = Path(line[6:])
+                        if (horizon / file).is_file():
+                            (root / file).parent.mkdir(parents=True, exist_ok=True)
+                            shutil.copy2(horizon / file, root / file)
                 run(['git', '-C', root, 'apply', '--reverse', '--check', patch_path],
                     env={**env, 'GIT_CEILING_DIRECTORIES': str(root.parent.resolve())})
             run(['git', '-C', horizon, 'apply', '--reverse', patch_path], env=env)
