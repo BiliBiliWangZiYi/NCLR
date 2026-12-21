@@ -1,0 +1,76 @@
+diff --git a/crates/horizon-mod-package/src/content.rs b/crates/horizon-mod-package/src/content.rs
+--- a/crates/horizon-mod-package/src/content.rs
++++ b/crates/horizon-mod-package/src/content.rs
+@@ -1476,6 +1476,8 @@
+     source: Source,
+     /// Generic JAR imports carry remote server data for archival purposes only.
+     pub jar_assets_only: bool,
++    /// Both generic and audited Fabric imports can supply loader metadata.
++    pub jar_profile: bool,
+     /// Every content file (`assets/...`, `data/...`), sorted.
+     pub files: Vec<String>,
+     pub blocks: Vec<Block>,
+@@ -1629,6 +1631,7 @@
+         let mut content = Content {
+             source,
+             jar_assets_only,
++            jar_profile: crate::mod_list::jar_profile(manifest),
+             files,
+             blocks: Vec::new(),
+             block_files: BTreeMap::new(),
+@@ -1653,6 +1656,7 @@
+         Content {
+             source: Source::Code,
+             jar_assets_only: false,
++            jar_profile: false,
+             files: Vec::new(),
+             blocks: Vec::new(),
+             block_files: BTreeMap::new(),
+diff --git a/crates/horizon-client/src/mod_content.rs b/crates/horizon-client/src/mod_content.rs
+--- a/crates/horizon-client/src/mod_content.rs
++++ b/crates/horizon-client/src/mod_content.rs
+@@ -4064,6 +4064,9 @@
+     }
+     for m in mods {
+         parts.push(m.id.clone());
++        if m.content.jar_profile {
++            parts.push("fabric mod protocol v1".to_owned());
++        }
+         if m.content.jar_assets_only {
+             parts.push("jar client assets with block state mappings v3".to_owned());
+             parts.push("static container screens v1".to_owned());
+diff --git a/crates/horizon-client/src/mod_content/load_conditions.rs b/crates/horizon-client/src/mod_content/load_conditions.rs
+--- a/crates/horizon-client/src/mod_content/load_conditions.rs
++++ b/crates/horizon-client/src/mod_content/load_conditions.rs
+@@ -493,7 +493,7 @@
+     // listed again it read each vanilla recipe twice, once as `minecraft:<name>`.
+     namespaces.remove("minecraft");
+     overlay.write(MARKER, &serde_json::to_vec(&namespaces)?)?;
+-    if !plan.fabric.namespaces.is_empty() {
++    if !plan.fabric.namespaces.is_empty() || plan.fabric.has_mods() {
+         overlay.write(
+             crate::fabric_items::Catalog::FILE,
+             &serde_json::to_vec(&plan.fabric)?,
+diff --git a/crates/horizon-client/src/net.rs b/crates/horizon-client/src/net.rs
+--- a/crates/horizon-client/src/net.rs
++++ b/crates/horizon-client/src/net.rs
+@@ -2468,6 +2468,9 @@
+             }
+             cfg::Clientbound::Ping(p) => reply(cfg::Serverbound::Pong(p))?,
+             cfg::Clientbound::SelectKnownPacks(p) => {
++                if current_wire {
++                    fabric.check_server(resources.root()).map_err(|e| Reason::plain(e.to_string()))?;
++                }
+                 reply(cfg::Serverbound::SelectKnownPacks(cfg::SelectKnownPacks {
+                     packs: select_known_packs(p.packs),
+                 }))?
+@@ -2522,6 +2525,9 @@
+             }
+             cfg::Clientbound::Disconnect(d) => return Err(Reason::tag(&d.reason, lang)),
+             cfg::Clientbound::FinishConfiguration(_) => {
++                if current_wire {
++                    fabric.check_server(resources.root()).map_err(|e| Reason::plain(e.to_string()))?;
++                }
+                 // A Horizon server that never sent on horizon:payloads predates the
+                 // negotiation: play on with nothing negotiated, as on a vanilla server.
+                 // Only on the first configuration: a server that goes silent when it

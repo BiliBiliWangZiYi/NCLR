@@ -12,7 +12,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE_CRATE_OVERLAYS = (
-    "hzr-p2p", "hzr-pack", "hzr-fetch", "hzr-device", "hzr-download", "hzr-community", "hzr-bytecode",
+    "hzr-p2p", "hzr-pack", "hzr-fetch", "hzr-device", "hzr-download", "hzr-community", "hzr-bytecode", "hzr-java-runtime", "hzr-fabric-runtime",
     "hzr-export", "hzr-export-behaviour", "hzr-export-blocks", "hzr-export-commands",
     "hzr-export-creative", "hzr-export-entity", "hzr-export-gameplay", "hzr-export-items",
     "hzr-export-mob", "hzr-export-models", "hzr-export-registries", "hzr-export-render",
@@ -206,8 +206,12 @@ def check_preparation():
         delta += (ROOT / 'patches/java-mod-storage.patch').read_text().splitlines()
         delta += (ROOT / 'patches/fabric-block-states.patch').read_text().splitlines()
         delta += (ROOT / 'patches/fabric-screens.patch').read_text().splitlines()
+        delta += (ROOT / 'patches/fabric-mod-protocol.patch').read_text().splitlines()
+        delta += (ROOT / 'patches/fabric-runtime-content.patch').read_text().splitlines()
         fabric_files = [horizon / 'crates/horizon-client/src' / name for name in
-                        ('fabric_items.rs', 'fabric_items/registry.rs', 'fabric_items/assets.rs', 'fabric_items/states.rs', 'fabric_items/screens.rs', 'polymer.rs', 'game/network/remote/fabric_item_tests.rs')]
+                        ('fabric_items.rs', 'fabric_items/mod_protocol.rs', 'fabric_items/mod_protocol_tests.rs',
+                         'fabric_items/registry.rs', 'fabric_items/assets.rs', 'fabric_items/states.rs', 'fabric_items/screens.rs', 'fabric_items/runtime.rs', 'polymer.rs', 'game/network/remote/fabric_runtime.rs', 'game/network/remote/fabric_item_tests.rs')]
+        fabric_files.extend(sorted((horizon / 'crates/horizon-client/src/fabric_items/runtime').rglob('*.rs')))
         paths.extend(fabric_files)
         paths.extend(horizon / 'crates' / name for name in (
             'hzr-export/src/models.rs', 'hzr-export/src/mod_layers.rs',
@@ -225,7 +229,7 @@ def check_preparation():
         (horizon / 'crates/horizon-protocol/examples/nclr_acceptance.rs').unlink()
         shutil.rmtree(horizon / 'crates/horizon-client/src/multiversion')
         shutil.rmtree(horizon / 'crates/horizon-protocol/src/adapter/pre_config')
-        for patch in ('fabric-screens', 'fabric-block-states', 'java-mod-storage', 'fabric-registry', 'polymer-tabs', 'fabric-items', 'java-multiversion', 'nclr-engine-2da1c007'):
+        for patch in ('fabric-runtime-content', 'fabric-mod-protocol', 'fabric-screens', 'fabric-block-states', 'java-mod-storage', 'fabric-registry', 'polymer-tabs', 'fabric-items', 'java-multiversion', 'nclr-engine-2da1c007'):
             patch_path = ROOT / f'patches/{patch}.patch'
             # Dispose of the check tree before doing any work on the fixture.
             with tempfile.TemporaryDirectory(dir=temporary) as check:

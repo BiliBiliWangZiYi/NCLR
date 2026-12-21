@@ -14,10 +14,10 @@ Java 26.3，协议 777。客户端从启用的 JAR 转换包读取资源，连�
 
 选择内置的 **Java Native Server**，导入与服务器版本对应的内容模组，确认开关已打开，完全退出应用再启动。客户端无需导入 Fabric API。服务端按原来的方式加载 Fabric API 和模组。
 
-- 旧通用转换包中保留了方块状态文件和物品模型。升级后首次启动会重建本地状态映射，已有资源无需重新导入。若需要自定义组件或静态容器界面，请用新版本重新导入同一份原始 JAR。只有新增组件或界面描述且原有清单和所有文件压缩数据完全一致时才会升级，并在同目录保留 `.bak` 备份。资源不同的同名包仍需用户自行处理。
+- 旧通用转换包中保留了方块状态文件和物品模型。升级后首次启动会重建本地状态映射，已有资源无需重新导入。若需要自定义组件、握手、静态界面或运行时回调，请用新版本重新导入同一份原始 JAR。只有新增文件全部属于转换器生成的字段或类文件，且原有清单和所有文件压缩数据完全一致时才会升级，并在同目录保留 `.bak` 备份。资源不同的同名包仍需用户自行处理。
 - 协议 777 的配置阶段检测到服务端公布完成通道后，客户端声明 `fabric:registry/sync`，读取 v8 的命名空间、属性和带符号 ID 差值，核验原版 ID 与本地资源。成功后回复 `fabric:registry/sync/complete`。注册表只在当前连接和配置阶段生效，原始 `registries.json` 保持不变。
 - 物品用 `assets/<命名空间>/items/<路径>.json` 匹配。创造栏按服务端实际注册的物品分组，按命名空间翻页和搜索。没有默认堆叠信息时，普通物品按单件取出。
-- 转换器静态识别直接声明并注册的布尔、VarInt、UTF-8 字符串和方块位置列表组件，按组件名绑定本次连接的数值 ID。只存布局信息和资源，不加载或运行 Java 类。注册表不提供任意组件的编码、客户端界面、特殊渲染器、AI 或自定义网络逻辑。收到无法确定长度的组件时不能安全跳读。
+- 转换器静态识别直接声明并注册的布尔、VarInt、UTF-8 字符串和方块位置列表组件，按组件名绑定本次连接的数值 ID。启用的 Fabric 入口还可通过受限 Java 回调注册流编码器、菜单和自定义网络消息。注册表本身不包含组件编码、界面布局、渲染器或 AI。收到无法确定长度的组件时不能安全跳读。
 - 断开、重连或重新配置时重新建立映射。若提示缺少物品、方块或命名空间，先核对已启用的 JAR 及其版本。关闭 JAR 后重启可撤销本地资源加载。
 
 ### 多状态方块
@@ -34,6 +34,16 @@ Java 26.3，协议 777。客户端从启用的 JAR 转换包读取资源，连�
 - 进入服务器后仅启用当前 Fabric 菜单注册表中的布局。原有原版界面和原生模组界面优先。客户端等待完整的容器内容包，校验自定义槽位和后续 36 个背包槽位的总数。数量不符会关窗，不写入背包。点击和关闭走游戏协议，由服务端判定物品是否可放入、能否取出和产物内容。
 - 仅覆盖可静态确定的容器。动态槽位、任意 Java 绘制逻辑、条件进度条、自定义按键和私有网络消息需要额外适配。独立配置页和地图搜索页也不属于这类容器。
 - 用 `tools/fabric/loopback.py` 的 `--registry` 测试时，可另加 `--menu 菜单ID 槽位序号 物品ID`。例如，将测试方块设为祛魔台，再加 `--menu disenchanting_table:disenchanting_table 1 minecraft:book`。测试在重连后打开方块，检查绘制、槽位命中、放书、取书、关闭与重新打开。测试客户端还会模拟未完成同步、背景缺失和槽位数量不符，依次检查点击拦截、原生槽框和安全关窗。
+
+### 动态容器与 Traveler’s Backpack
+
+1. 选择内置 **Java Native Server**，分别重新导入原始的 Traveler’s Backpack 11.4.8 Fabric 和 ForgeConfigAPIPort 26.3.1 Fabric 两份 JAR。检查开关，完全退出启动器再启动。服务端保留 Fabric API 和这两份模组。这个组合在客户端只需要导入两份 JAR。
+2. 在世界里手持标准背包，对空使用，打开背包界面后点击装备按钮。该组合由模组管理穿戴数据，玩家物品栏里没有新增的常规盔甲槽。若要放在地上，蹲下对地面使用，再空手对背包使用。
+3. 装备后按默认 **B** 打开随身背包。触控布局没有 B 时，在启动器按键编辑器选择“添加按键”，给游玩界面添加字母 B，保存后使用。展开“更多”再点卸下，检查背包返回物品栏。该路径依赖服务器配置，未验证额外饰品槽模组的联动。
+
+服务器选择菜单 ID 并发送窗口、标题和初始数据。客户端执行本地 JAR 注册的菜单工厂，根据实际的 `addSlot` 调用顺序建立双向映射。服务端首次下发完整容器内容、总槽数吻合后才允许点击。材质来自本地 JAR 的资源，菜单按钮来自屏幕回调。受限运行时只在注册、打开、按键、点击和收到相关消息时调用。详见[运行时边界和验收](../../docs/java-fabric-runtime.md)。
+
+默认 27 格储物对应 67 个总槽位，其中包括 36 个玩家格、2 个工具格和 2 个升级格。服务器把储物数调到 36 后总数为 76。若仍是紫黑格，检查两份 JAR 的重新导入、启用状态和是否彻底重启。若能看到模型却无法打开，检查日志里的 `Fabric runtime`、`Fabric could not open` 和 `confirmed menu`。
 
 ## More Tools 1.10.1+26.3
 
@@ -123,6 +133,46 @@ python3 tools/fabric/loopback.py --server "$SERVER" --assets "$ASSETS" \
 ```
 
 脚本只绑定本机回环地址，临时世界和配置在结束时释放。使用 Rust Game 测试入口，加载实际资源与网络会话。下界合金粒测试第一次入服由控制台给予 2 粒，客户端在背包和快捷栏间移动、丢弃 1 粒，服务端将掉落实体移回玩家脚下触发拾取。随后控制台给予 1 锭，客户端将其放进合成格，等到服务端发回 9 粒结果后取出。服务端通过零数量 clear 查询总数，客户端断线重进后再次检查。模型检查覆盖背包、掉落和第一人称的几何与纹理引用，不创建窗口。
+
+### 背包与独立动态菜单回环
+
+下列命令使用上文的测试目录变量。服务端模板的 `mods/` 放置 Fabric API 及下列两份原始 JAR。请使用 Bash 数组保留文件名，并仅在已接受 EULA 时运行。坐标、槽数和材质名是外部测试的预期值。
+
+```bash
+run=(python3 tools/fabric/loopback.py --server "$SERVER" --assets "$ASSETS"
+  --client "$CLIENT" --work "$WORK/runs" --accept-eula
+  --registry travelersbackpack:bat travelersbackpack:standard travelersbackpack:standard
+  --jar travelersbackpack-fabric-26.3-11.4.8.jar
+  --jar ForgeConfigAPIPort-v26.3.1-mc26.3.x-Fabric.jar
+  --model travelersbackpack:standard travelersbackpack:block/backpack/standard 36)
+"${run[@]}" --refresh-import protocol --survival \
+  --wear travelersbackpack:backpack_item key.keyboard.b 180 78 67 0 \
+  --unwear 180 78 168 78
+"${run[@]}" --place --survival \
+  --menu travelersbackpack:backpack_block 0 minecraft:diamond
+"${run[@]}" --place --survival \
+  --menu travelersbackpack:backpack_block 0 minecraft:stick \
+  --wear travelersbackpack:backpack_item key.keyboard.b 180 78 67 0 \
+  --unwear 180 78 168 78
+"${run[@]}" --component travelersbackpack:storage_slots=36 \
+  --wear travelersbackpack:backpack_item key.keyboard.b 180 96 76 35 \
+  --unwear 180 96 168 96
+```
+
+再用测试服生成的 `travelersbackpack-server.toml` 副本，只把基础层的 `inventorySlotCount` 从 27 改为 36。将最后一条命令的 `--component` 参数及其值替换成 `--server-config "$WORK/travelersbackpack-server.toml" --refresh-import passive --survival`。文件只复制到临时服，客户端必须从协议收到配置。两次扩容都检查最后一个储物格。
+
+`--refresh-import` 从同一包的原有压缩成员重建旧格式，先走启动器使用的升级校验，再用更新后的包进服。`--old-import` 始终保留旧格式，只适用于无需协议声明和运行时的资源模组。两者不同时使用。
+
+测试程序先列出目标用例，再启动临时服。服务端确认创造取物数量后发一根木棍，开启 `--survival` 时先切换生存模式。在生存模式下，`--place` 通过玩家的蹲下与使用按键放置背包。服务端检查目标方块已出现且玩家已消耗背包，才另发一份给重连和穿戴测试使用。
+
+`--menu` 复用已发的木棍或另发指定物品。玩家放入、取回并重开界面后，服务端通过零数量 `clear` 查询背包，只有恰好一件才发回执。最后向客户端注入一次比当前窗口少一格的内容更新，验证它关闭窗口且玩家物品不变。组合用例接着用手中的另一份背包装入同一根木棍，检查穿戴、B 键、再重连、取回和卸下。
+
+独立样例使用 JDK 编译另一套菜单工厂。它在两次打开时返回不同槽数，并交错插入逆序的玩家物品栏。将 `CLIENT_JAR` 设为 26.3 的原始客户端 JAR。
+
+```bash
+python3 tools/fabric/dynamic_menu.py --server "$SERVER" --assets "$ASSETS" \
+  --client "$CLIENT" --client-jar "$CLIENT_JAR" --work "$WORK/runs" --accept-eula
+```
 
 ### 同一份 JAR 的两种注册顺序
 

@@ -878,45 +878,81 @@ fn survival_requip(g: &mut Game<'_>, kit: &[&str]) {
 #[test]
 #[ignore = "isolated Fabric 26.3 server, see tools/fabric/loopback.py --registry"]
 fn fabric_dynamic_round_trip() {
+    struct Trace;
+    impl log::Log for Trace {
+        fn enabled(&self, _: &log::Metadata<'_>) -> bool {
+            true
+        }
+        fn log(&self, record: &log::Record<'_>) {
+            if record.target().contains("fabric")
+                || record.target().ends_with("inventory_input")
+                || record.level() <= log::Level::Warn
+            {
+                eprintln!("{} {} {}", record.level(), record.target(), record.args());
+            }
+        }
+        fn flush(&self) {}
+    }
+    if log::set_logger(&Trace).is_ok() {
+        log::set_max_level(log::LevelFilter::Info);
+    }
     horizon_mod_package::mod_list::set_java_native_server(true);
     let root = PathBuf::from(std::env::var_os("HORIZON_TEST_RESOURCES").unwrap());
     let home = tempfile::tempdir().unwrap();
     let dir = home.path().join(horizon_mod_package::mod_list::JAVA_DIR);
     std::fs::create_dir(&dir).unwrap();
     let mut enabled = std::collections::BTreeSet::new();
+    let keep_old = std::env::var("NCLR_OLD_IMPORT").as_deref() == Ok("1");
+    let refresh = std::env::var("NCLR_REFRESH_IMPORT").unwrap_or_default();
+    let mut replacements = 0;
     for path in std::env::split_paths(&std::env::var_os("NCLR_TEST_JARS").unwrap()) {
-        let (id, mut bytes) = convert(&std::fs::read(path).unwrap()).unwrap();
-        if std::env::var("NCLR_OLD_IMPORT").as_deref() == Ok("1") {
-            // Generic packages exported before dynamic sync kept only passive assets.
+        let (id, bytes) = convert(&std::fs::read(path).unwrap()).unwrap();
+        let installed = dir.join(format!("{id}.hmod"));
+        if keep_old || !refresh.is_empty() {
+            // Reconstruct both older generations from the same compressed
+            // members. The protocol-only launcher lacked just the classes.
+            let passive = keep_old || refresh == "passive";
             let mut source = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).unwrap();
             let mut legacy = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
             for i in 0..source.len() {
                 let file = source.by_index(i).unwrap();
                 let path = file.name().unwrap();
-                if !path.ends_with("/nclr/fabric_component_codecs.json")
-                    && !path.ends_with("/nclr/fabric_screens.json")
-                {
+                let metadata = path.ends_with("/nclr/fabric_component_codecs.json")
+                    || path.ends_with("/nclr/fabric_screens.json")
+                    || path.ends_with("/nclr/fabric_mod_protocol.json");
+                if !(passive && metadata) && !path.contains("/nclr/fabric_runtime/") {
                     legacy.raw_copy_file(file).unwrap();
                 }
             }
             drop(source);
             let legacy = legacy.finish().unwrap().into_inner();
-            let old = home.path().join(format!("{id}.hmod"));
-            let fresh = home.path().join("converted.hmod");
-            std::fs::write(&fresh, &bytes).unwrap();
-            std::fs::write(&old, &legacy).unwrap();
+            std::fs::write(&installed, &legacy).unwrap();
             if bytes != legacy {
+                let fresh = home.path().join("converted.hmod");
+                std::fs::write(&fresh, &bytes).unwrap();
                 assert!(
-                    horizon_client::fabric_items::is_codec_upgrade(&old, &fresh),
+                    horizon_client::fabric_items::is_codec_upgrade(&installed, &fresh),
                     "{id}"
                 );
-                println!("REFRESH {id} metadata only");
+                if !keep_old {
+                    let backup = installed.with_extension("hmod.bak");
+                    std::fs::rename(&installed, &backup).unwrap();
+                    std::fs::rename(&fresh, &installed).unwrap();
+                    assert!(std::fs::read(backup).unwrap() == legacy);
+                    assert!(std::fs::read(&installed).unwrap() == bytes);
+                    replacements += 1;
+                    println!("REFRESH {id} from {refresh}, original preserved");
+                }
             }
-            bytes = legacy;
+        } else {
+            std::fs::write(&installed, bytes).unwrap();
         }
-        std::fs::write(dir.join(format!("{id}.hmod")), bytes).unwrap();
         assert!(enabled.insert(id));
     }
+    assert!(
+        refresh.is_empty() || replacements > 0,
+        "no package was upgraded"
+    );
     let address = format!("127.0.0.1:{}", std::env::var("NCLR_TEST_PORT").unwrap());
     let take = std::env::var("NCLR_TAKE").unwrap();
     let give = std::env::var("NCLR_GIVE").unwrap();
@@ -924,22 +960,37 @@ fn fabric_dynamic_round_trip() {
     mod_platform::testing::with_mods(Default::default(), || {
         let mut mods = crate::game::mods::ModsState::default();
         mods.select(home.path(), &enabled);
-        let overlay =
-            crate::game::mods::content_overlay(&root, &mods, &home.path().join("jars")).unwrap();
-        let original = overlay.root.prepared().join("registries.json");
+        // content_overlay alone skips the registrations used on a real connection.
+        let resources = crate::game::mods::content_root(&root, &mods).unwrap();
+        let original = resources.prepared().join("registries.json");
         let report = std::fs::read(&original).unwrap();
         let local = horizon_protocol::registry::Builtin::load(&original).unwrap();
         assert!(local.get("minecraft:item").unwrap().id(&take).is_none());
         mark("IMPORTED");
         crate::game::native_entity_refs::tests::with_resource_root(
-            overlay.root,
+            resources,
             crate::game::execution_role::ExecutionRole::Client,
             |g| {
                 let _phase =
                     mod_api::__private::PhaseOwner::scope(mod_api::__private::ModPhase::World);
+                g.mods = mods;
                 g.settings.render_distance = 4;
                 g.focused = true;
                 join(g, &address);
+                if let Ok(file) = std::env::var("NCLR_EXPECT_CONFIG")
+                    && !file.is_empty()
+                {
+                    assert!(
+                        g.remote
+                            .as_ref()
+                            .unwrap()
+                            .registries
+                            .fabric_configs
+                            .iter()
+                            .any(|(name, bytes)| name == &file && !bytes.is_empty()),
+                        "missing server config {file}"
+                    );
+                }
                 let tables = &g.remote.as_ref().unwrap().registries.fabric_registries;
                 let mut added = Vec::new();
                 for (key, entries) in tables {
@@ -1024,10 +1075,11 @@ fn fabric_dynamic_round_trip() {
                     }
                 };
                 mark("JOINED");
-                wait(g, "server stack and block update", |g| {
-                    slot(g, &give, 1).is_some() && matches_block(g)
+                let placing = std::env::var("NCLR_PLACE").as_deref() == Ok("1");
+                let survival = std::env::var("NCLR_SURVIVAL").as_deref() == Ok("1");
+                wait(g, "server stack and initial block update", |g| {
+                    slot(g, &give, 1).is_some() && (placing || matches_block(g))
                 });
-                check_models(g);
                 let received = |g: &Game<'_>| {
                     let stack = &g.inventory[slot(g, &give, 1).unwrap()];
                     let patch = stack.as_ref().unwrap().wire_patch();
@@ -1091,6 +1143,8 @@ fn fabric_dynamic_round_trip() {
                     assert!(g.items().get(&give).unwrap().equip_slot.is_none());
                 }
                 let mut models = 0;
+                let expected_model = std::env::var("NCLR_MODEL").unwrap_or_default();
+                let mut model_hits = 0;
                 for id in &added {
                     assert!(
                         g.creative_screen
@@ -1111,8 +1165,28 @@ fn fabric_dynamic_round_trip() {
                             "bad texture for {id}: {}",
                             first.particle
                         );
+                        if let [item, sprite, quads] =
+                            expected_model.split(',').collect::<Vec<_>>().as_slice()
+                            && *item == id
+                        {
+                            let horizon_client::item_render::LayerGeometry::Quads(geometry) =
+                                &first.geometry
+                            else {
+                                panic!("expected baked geometry for {id}")
+                            };
+                            assert_eq!(geometry.quads.len(), quads.parse::<usize>().unwrap());
+                            for quad in &geometry.quads {
+                                assert_eq!(quad.material.sprite, *sprite, "{id}");
+                            }
+                            assert_eq!(first.particle, *sprite);
+                            println!("MODEL {id} {} quads {sprite}", geometry.quads.len());
+                            model_hits += 1;
+                        }
                         models += 1;
                     }
+                }
+                if !expected_model.is_empty() {
+                    assert_eq!(model_hits, 2);
                 }
                 println!("RESOLVED {models} model views");
                 let tab = g
@@ -1156,6 +1230,44 @@ fn fabric_dynamic_round_trip() {
                 wait(g, "server counted creative stack", |g| {
                     slot(g, "minecraft:stick", 1).is_some()
                 });
+                if survival {
+                    wait(g, "survival before interactions", |g| {
+                        !g.creative && !g.spectator()
+                    });
+                }
+                if placing {
+                    assert!(!matches_block(g));
+                    g.set_screen(Screen::Playing);
+                    g.selected = slot(g, &give, 1).unwrap();
+                    assert!(g.selected < 9);
+                    let [ex, ey, ez] = g.eye_position().unwrap();
+                    let dx = f64::from(x) + 0.5 - ex;
+                    let dz = f64::from(z) + 0.5 - ez;
+                    g.yaw = (-dx).atan2(dz).to_degrees() as f32;
+                    g.pitch = (ey - f64::from(y)).atan2(dx.hypot(dz)).to_degrees() as f32;
+                    g.tick_hit.set(None);
+                    assert_eq!(g.pick().unwrap().pos, [x, y - 1, z]);
+                    g.use_delay = 0;
+                    g.remote_send_state(crate::game::remote::SHIFT_INPUT);
+                    g.click_mapping("key.use").unwrap();
+                    g.remote_handle_input();
+                    assert!(g.use_delay > 0);
+                    g.remote_send_state(0);
+                    g.selected = g.inventory[..9].iter().position(Option::is_none).unwrap();
+                    g.remote_handle_input();
+                    wait(g, "placed block and consumed survival stack", |g| {
+                        matches_block(g) && (!survival || slot(g, &give, 1).is_none())
+                    });
+                    if survival {
+                        // The server issues a new stack only after checking both
+                        // the consumed item and the placed block.
+                        mark("PLACED");
+                        wait(g, "server confirmed survival placement", |g| {
+                            slot(g, &give, 1).is_some()
+                        });
+                    }
+                }
+                check_models(g);
                 if let Some(kit) = kits.first() {
                     creative_wear(g, kit);
                 }
@@ -1179,10 +1291,20 @@ fn fabric_dynamic_round_trip() {
                 });
                 check_models(g);
                 assert_eq!(received(g), patch, "component patch changed on rejoin");
+                if survival {
+                    wait(g, "survival after rejoin", |g| {
+                        !g.creative && !g.spectator()
+                    });
+                }
                 if let Ok(spec) = std::env::var("NCLR_MENU")
                     && !spec.is_empty()
                 {
-                    static_screen_round_trip(g, [x, y, z], &spec);
+                    screen_round_trip(g, [x, y, z], &spec);
+                }
+                if let Ok(spec) = std::env::var("NCLR_WEAR")
+                    && !spec.is_empty()
+                {
+                    wear_round_trip(g, &address, &give, &spec);
                 }
                 expected_categories(g);
                 if let Some(kit) = kits.first() {
@@ -1196,107 +1318,363 @@ fn fabric_dynamic_round_trip() {
     });
 }
 
+/// Exercise the same cursor, hit testing and press/release path as the game.
+/// The fixture supplies a viewport but does not create a GPU window.
+fn press_panel(g: &mut Game<'_>, at: [f32; 2], expected: Option<usize>) {
+    let batch = g.batch_for_size().expect("menu needs a viewport");
+    let (x, y) = g.inventory_origin(&batch);
+    g.cursor = (x + at[0], y + at[1]).into();
+    let (hit, outside) = g.inventory_target();
+    assert_eq!(hit, expected, "wrong input target at {at:?}");
+    if expected.is_some() {
+        assert!(!outside, "slot outside the active panel at {at:?}");
+    }
+    g.inventory_press(false);
+    g.inventory_mouse_release(false);
+}
+
+fn press_panel_slot(g: &mut Game<'_>, slot: usize) {
+    let (x, y) = g.slot_position(slot);
+    press_panel(g, [x + 8., y + 8.], Some(slot));
+}
+
 /// Server-backed screen test. The server decides whether each click is valid.
 /// Exercise the actual GUI hitboxes, resource draw and normal slot click path.
-fn static_screen_round_trip(g: &mut Game<'_>, pos: [i32; 3], spec: &str) {
+fn screen_round_trip(g: &mut Game<'_>, pos: [i32; 3], spec: &str) {
+    g.settings.gui_scale = 1;
+    g.recipe_ui.test_viewport = Some([640, 480]);
     let mut parts = spec.split(',');
     let id = parts.next().unwrap();
     let index = parts.next().unwrap().parse::<usize>().unwrap();
     let item = parts.next().unwrap();
-    let layout = g
-        .fabric_screen(id)
-        .expect("no negotiated static screen")
-        .clone();
-    println!("STATIC {id} layout={layout:?}");
+    let dynamic = g
+        .remote
+        .as_ref()
+        .unwrap()
+        .fabric_runtime
+        .menu_ids()
+        .any(|m| m == id);
+    assert!(
+        dynamic || g.fabric_screen(id).is_some(),
+        "no negotiated screen for {id}"
+    );
     mark("MENU");
     wait(g, "menu input", |g| slot(g, item, 1).is_some());
     let original = slot(g, item, 1).unwrap();
-    let open = |g: &mut Game<'_>, expect_texture: bool| {
-        g.remote_click_block(pos);
-        wait(g, "server opened static menu", |g| {
-            g.remote_menu_type() == Some(id)
-                && g.native_screen_shown()
-                && g.remote.as_ref().unwrap().fabric_window.is_some()
-        });
-        let window = g.remote_menu().0;
-        assert!(window > 0);
-        let mut batch = horizon_client::hud::HudBatch::scratch([640, 480]);
-        let (ox, oy) = g.inventory_origin(&batch);
-        assert!(g.draw_native_screen(&mut batch, ox, oy));
-        if expect_texture {
-            assert!(!batch.pictures.is_empty());
-            let uv =
-                [0, 1].map(|axis| f32::from(layout.size[axis]) / f32::from(layout.sheet[axis]));
-            assert!(batch.vertices.iter().any(|v| v.uv == uv));
+    let open = |g: &mut Game<'_>| {
+        if std::env::var("NCLR_PLACE").as_deref() == Ok("1") {
+            g.set_screen(Screen::Playing);
+            g.selected = g.inventory[..9].iter().position(Option::is_none).unwrap();
+            let [ex, ey, ez] = g.eye_position().unwrap();
+            let dx = f64::from(pos[0]) + 0.5 - ex;
+            let dz = f64::from(pos[2]) + 0.5 - ez;
+            g.yaw = (-dx).atan2(dz).to_degrees() as f32;
+            g.pitch = (ey - f64::from(pos[1]) - 0.5)
+                .atan2(dx.hypot(dz))
+                .to_degrees() as f32;
+            g.tick_hit.set(None);
+            assert_eq!(g.pick().unwrap().pos, pos);
+            g.use_delay = 0;
+            g.click_mapping("key.use").unwrap();
+            g.remote_handle_input();
         } else {
-            assert!(batch.pictures.is_empty());
-            assert!(batch.vertices.len() >= 4 * 3 * (layout.slots.len() + 36));
+            g.remote_click_block(pos);
         }
-        for (i, [x, y]) in layout.slots.iter().copied().enumerate() {
-            assert_eq!(
-                g.slot_at(&batch, ox + f32::from(x) + 8., oy + f32::from(y) + 8.),
-                Some(300 + i)
-            );
-            assert_eq!(g.wire_menu_slot(id, 300 + i), Some(i));
-        }
-        for i in 0..36 {
-            let (x, y) = g.slot_position(i);
-            assert_eq!(g.slot_at(&batch, ox + x + 8., oy + y + 8.), Some(i));
-            assert_eq!(
-                g.wire_menu_slot(id, i),
-                Some(layout.slots.len() + (i + 27) % 36)
-            );
-        }
-        window
+        wait_for_menu(g, id);
+        check_menu(g, id)
     };
-    let window = open(g, layout.texture.is_some());
+    let window = open(g);
+    assert!(index < g.fabric_screen(id).unwrap().slots.len());
+    assert_eq!(slot(g, item, 1), Some(original));
     let target = 300 + index;
+    assert!(g.slot_view(target).is_none());
     // No input may leave the client before slot-count validation.
     g.remote.as_mut().unwrap().fabric_window = None;
     assert_eq!(g.wire_menu_slot(id, target), None);
     assert!(!g.remote_menu_ops(&[(Some(original), 0, Input::Pickup)]));
     assert!(!g.remote_menu_ops(&[(None, 0, Input::Pickup)]));
     g.remote.as_mut().unwrap().fabric_window = Some(window);
-    let click =
-        |g: &mut Game<'_>, slot| assert!(g.click_open_inventory(Some(slot), 0, Input::Pickup));
-    let holding = |g: &Game<'_>| g.carried.as_ref().is_some_and(|s| &*s.item == item);
-    click(g, original);
-    wait(g, "pickup from player", holding);
-    click(g, target);
-    wait(g, "server accepted input", |g| {
-        g.carried.is_none() && g.slot_view(target).is_some_and(|s| &*s.item == item)
+    let holding = |g: &Game<'_>| {
+        g.carried
+            .as_ref()
+            .is_some_and(|s| &*s.item == item && s.count == 1)
+    };
+    press_panel_slot(g, original);
+    wait(g, "pickup from player", |g| {
+        holding(g) && g.slot_view(original).is_none()
     });
-    click(g, target);
-    wait(g, "pickup from machine", holding);
-    click(g, original);
+    press_panel_slot(g, target);
+    wait(g, "server accepted input", |g| {
+        g.carried.is_none()
+            && g.slot_view(target)
+                .is_some_and(|s| &*s.item == item && s.count == 1)
+    });
+    press_panel_slot(g, target);
+    wait(g, "pickup from machine", |g| {
+        holding(g) && g.slot_view(target).is_none()
+    });
+    press_panel_slot(g, original);
     wait(g, "returned to player", |g| {
         g.carried.is_none() && slot(g, item, 1) == Some(original)
     });
     g.close_container();
     g.set_screen(Screen::Playing);
     assert!(!g.native_screen_shown() && g.remote_menu_type().is_none());
-    // Exercise the plain slot frames even if a pack invalidates the PNG.
-    g.remote
-        .as_mut()
-        .unwrap()
-        .fabric_screens
-        .get_mut(id)
-        .unwrap()
-        .texture = Some("test:textures/gui/unavailable_screen.png".to_owned());
-    let reopened = open(g, false);
+    if !dynamic {
+        // Exercise the plain slot frames even if a pack invalidates the PNG.
+        g.remote
+            .as_mut()
+            .unwrap()
+            .fabric_screens
+            .get_mut(id)
+            .unwrap()
+            .texture = Some("test:textures/gui/unavailable_screen.png".to_owned());
+    }
+    let reopened = open(g);
     assert_ne!(window, reopened);
-    assert!(g.slot_view(target).is_none());
+    let count = g.fabric_screen(id).unwrap().slots.len();
+    assert!(index < count && g.slot_view(target).is_none());
     assert_eq!(slot(g, item, 1), Some(original));
+    let receipt = std::env::var("NCLR_MENU_RECEIPT").unwrap();
+    assert!(slot(g, &receipt, 1).is_none());
+    mark("MENU_RETURNED");
+    wait(g, "server counted the single returned item", |g| {
+        slot(g, &receipt, 1).is_some()
+    });
     // A stale layout must not remap the first player slot into the machine.
     // Inject one short full-content update after the real reopen round trip.
     g.apply_packet(C::ContainerSetContent(play::ContainerSetContent {
         container: reopened,
         state: 42,
-        items: vec![None; layout.slots.len() + 35],
+        items: vec![None; count + 35],
         carried: None,
     }))
     .unwrap();
     assert!(g.remote_menu_type().is_none() && !g.native_screen_shown());
     assert_eq!(slot(g, item, 1), Some(original));
     mark("MENU_OK");
+}
+
+fn wait_for_menu(g: &mut Game<'_>, id: &str) {
+    wait(g, "complete server menu", |g| {
+        g.remote_menu_type() == Some(id)
+            && g.native_screen_shown()
+            && g.remote.as_ref().unwrap().fabric_window == Some(g.remote_menu().0)
+    });
+}
+
+fn check_menu(g: &Game<'_>, id: &str) -> i32 {
+    let window = g.remote_menu().0;
+    assert!(window > 0);
+    let layout = g.fabric_screen(id).unwrap();
+    let mut batch = horizon_client::hud::HudBatch::scratch([640, 480]);
+    let (ox, oy) = g.inventory_origin(&batch);
+    assert!(g.draw_native_screen(&mut batch, ox, oy));
+    let runtime = g.fabric_panel();
+    println!(
+        "MENU {id} window={window} slots={} size={:?} draws={} pictures={}",
+        layout.slots.len() + 36,
+        layout.size,
+        runtime.map_or(0, |r| r.draws.len()),
+        batch.pictures.len()
+    );
+    if let Some(rt) = runtime {
+        assert_eq!(rt.window, window);
+        if rt
+            .draws
+            .iter()
+            .any(|d| matches!(d, horizon_client::fabric_items::runtime::Draw::Blit { .. }))
+        {
+            assert!(!batch.pictures.is_empty(), "no textures rendered");
+        }
+    } else if let Some(texture) = &layout.texture
+        && !texture.starts_with("test:")
+    {
+        assert!(!batch.pictures.is_empty());
+        let uv = [0, 1].map(|axis| f32::from(layout.size[axis]) / f32::from(layout.sheet[axis]));
+        assert!(batch.vertices.iter().any(|v| v.uv == uv));
+    } else {
+        assert!(batch.pictures.is_empty());
+        assert!(batch.vertices.len() >= 4 * 3 * (layout.slots.len() + 36));
+    }
+    let mut visited = std::collections::BTreeSet::new();
+    for internal in (0..36).chain(300..300 + layout.slots.len()) {
+        let (x, y) = g.slot_position(internal);
+        if internal >= 300 {
+            assert_eq!([x, y], layout.slots[internal - 300].map(f32::from));
+        }
+        assert_eq!(g.slot_at(&batch, ox + x + 8., oy + y + 8.), Some(internal));
+        let wire = g.wire_menu_slot(id, internal).unwrap();
+        if let Some(rt) = runtime {
+            assert_eq!(rt.internal(wire), Some(internal));
+        } else {
+            assert_eq!(
+                horizon_client::fabric_items::screens::screen_slot(layout.slots.len(), wire),
+                Some(internal)
+            );
+        }
+        assert!(visited.insert(wire) && wire < layout.slots.len() + 36);
+    }
+    window
+}
+
+/// Parameters are supplied by the test, never by the runtime. Drive an
+/// actual on-screen action, touch key and server-side persistent inventory.
+fn wear_round_trip(g: &mut Game<'_>, address: &str, item: &str, spec: &str) {
+    let mut args = spec.split(',');
+    let id = args.next().unwrap();
+    let key = args.next().unwrap();
+    let at: [f32; 2] = std::array::from_fn(|_| args.next().unwrap().parse().unwrap());
+    let slots: usize = args.next().unwrap().parse().unwrap();
+    let target = 300 + args.next().unwrap().parse::<usize>().unwrap();
+    g.settings.gui_scale = 1;
+    g.recipe_ui.test_viewport = Some([640, 480]);
+    let check = |g: &Game<'_>| {
+        check_menu(g, id);
+        let active = g.fabric_panel().unwrap();
+        assert_eq!(active.panel.slots.len() + 36, slots);
+        assert!(!active.draws.is_empty());
+    };
+    let press = |g: &mut Game<'_>, at: [f32; 2]| press_panel(g, at, None);
+    let open = |g: &mut Game<'_>, keypad: bool| {
+        let code = horizon_client::keybinds::key_code(key).unwrap();
+        assert!(
+            g.remote
+                .as_ref()
+                .unwrap()
+                .fabric_runtime
+                .key_for(key)
+                .is_some()
+        );
+        if keypad {
+            let label = key
+                .strip_prefix("key.keyboard.")
+                .unwrap()
+                .to_ascii_uppercase();
+            g.touch.tap_label(&label);
+            g.apply_touch_key_events();
+        } else {
+            use horizon_client_input::held::Source;
+            g.mapped_key_from_source(code, true, false, Source::Touchpad)
+                .unwrap();
+            g.touch_key_input(code, true);
+            g.mapped_key_from_source(code, false, false, Source::Touchpad)
+                .unwrap();
+            g.touch_key_input(code, false);
+        }
+        assert_eq!(
+            g.screen,
+            Screen::Playing,
+            "a conflicting default binding opened another screen"
+        );
+        wait_for_menu(g, id);
+        check(g);
+    };
+    let r = g.remote.as_ref().unwrap();
+    println!(
+        "REGISTERED menus={:?} keys={:?} configs={:?}",
+        r.fabric_runtime.menu_ids().collect::<Vec<_>>(),
+        r.fabric_runtime.keys().collect::<Vec<_>>(),
+        r.registries
+            .fabric_configs
+            .iter()
+            .map(|(k, _)| k)
+            .collect::<Vec<_>>()
+    );
+    assert!(r.fabric_runtime.menu_ids().any(|name| name == id));
+    g.set_screen(Screen::Playing);
+    g.selected = slot(g, item, 1).unwrap();
+    assert!(g.selected < 9);
+    g.pitch = -82.;
+    g.tick_hit.set(None);
+    g.use_delay = 0;
+    g.click_mapping("key.use").unwrap();
+    g.remote_handle_input();
+    wait_for_menu(g, id);
+    check(g);
+    let from = slot(g, "minecraft:stick", 1).unwrap();
+    let holding = |g: &Game<'_>| {
+        g.carried
+            .as_ref()
+            .is_some_and(|s| s.item.as_ref() == "minecraft:stick" && s.count == 1)
+    };
+    let stored = |g: &Game<'_>| {
+        g.slot_view(target)
+            .is_some_and(|s| s.item.as_ref() == "minecraft:stick" && s.count == 1)
+    };
+    assert!(g.slot_view(target).is_none());
+    press_panel_slot(g, from);
+    wait(g, "held test item", |g| {
+        holding(g) && g.slot_view(from).is_none()
+    });
+    press_panel_slot(g, target);
+    wait(g, "deposited test item", |g| {
+        g.carried.is_none() && stored(g)
+    });
+    press(g, at);
+    wait(g, "equipped item", |g| {
+        g.remote_menu_type().is_none() && slot(g, item, 1).is_none()
+    });
+    mark("EQUIPPED");
+    wait(g, "server confirmed equip", |g| {
+        slot(g, "minecraft:paper", 1).is_some()
+    });
+    open(g, true);
+    assert!(stored(g));
+    g.close_container();
+    g.set_screen(Screen::Playing);
+    assert!(g.fabric_panel().is_none());
+    g.leave_server(None).unwrap();
+    std::thread::sleep(Duration::from_secs(1));
+    join(g, address);
+    wait(g, "synced equipped inventory", |g| {
+        slot(g, "minecraft:paper", 1).is_some()
+    });
+    if std::env::var("NCLR_SURVIVAL").as_deref() == Ok("1") {
+        assert!(!g.creative && !g.spectator());
+    }
+    assert!(slot(g, item, 1).is_none());
+    open(g, false);
+    assert!(stored(g));
+    press_panel_slot(g, target);
+    wait(g, "withdrew stored item", |g| {
+        holding(g) && g.slot_view(target).is_none()
+    });
+    let to = g
+        .inventory
+        .iter()
+        .take(36)
+        .position(Option::is_none)
+        .unwrap();
+    press_panel_slot(g, to);
+    wait(g, "returned stored item", |g| {
+        g.carried.is_none() && slot(g, "minecraft:stick", 1) == Some(to)
+    });
+    let unwear = std::env::var("NCLR_UNWEAR").unwrap_or_default();
+    let points = unwear
+        .split(',')
+        .filter(|x| !x.is_empty())
+        .map(|x| x.parse::<f32>().unwrap())
+        .collect::<Vec<_>>();
+    if points.is_empty() {
+        press(g, at);
+    } else {
+        for (i, point) in points.chunks_exact(2).enumerate() {
+            let before = g.fabric_panel().unwrap().draws.clone();
+            press(g, [point[0], point[1]]);
+            if (i + 1) * 2 < points.len() {
+                wait(g, "next visible screen action", |g| {
+                    g.fabric_panel().is_some_and(|p| p.draws != before)
+                });
+                check(g);
+            }
+        }
+    }
+    wait(g, "unequipped item", |g| {
+        g.remote_menu_type().is_none() && slot(g, item, 1).is_some()
+    });
+    mark("UNEQUIPPED");
+    wait(g, "server confirmed unequip", |g| {
+        slot(g, "minecraft:apple", 1).is_some()
+    });
 }

@@ -1,0 +1,238 @@
+//! Runtime for local Fabric imports. Registration collects data only. No
+//! callback is granted a socket, file system access or a native pointer.
+#![forbid(unsafe_code)]
+mod bindings;
+mod block;
+mod codec;
+mod components;
+mod config;
+mod game;
+mod input;
+mod registry;
+mod screen;
+pub use components::typed;
+pub use screen::{Draw, Screen};
+pub mod tag;
+mod wire;
+pub use game::{Game, INVENTORY_BYTES, Player, Slot, Stack, stack};
+pub use wire::NativeWire;
+
+use hzr_java_runtime::{
+    Bindings, Classes, Error, Limits, Method, Result,
+    Value::{self, *},
+    Vm,
+};
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+
+pub use codec::Codec;
+pub use config::Config;
+
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
+pub struct Entrypoints {
+    pub namespace: String,
+    #[serde(default)]
+    pub namespaces: BTreeSet<String>,
+    pub main: Vec<String>,
+    pub client: Vec<String>,
+}
+impl Entrypoints {
+    pub fn read(meta: &serde_json::Value) -> Option<Self> {
+        if meta
+            .get("environment")
+            .is_some_and(|env| env != "*" && env != "client")
+        {
+            return None;
+        }
+        let namespace = meta["id"].as_str()?;
+        if !valid_namespace(namespace) {
+            return None;
+        }
+        let entries = |phase: &str| {
+            meta["entrypoints"][phase]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|e| {
+                    e.as_str().or_else(|| {
+                        if !e["adapter"].is_null() && e["adapter"] != "default" {
+                            return None;
+                        }
+                        e["value"].as_str()
+                    })
+                })
+                .filter(|e| !e.is_empty() && e.len() <= 512 && !e.contains(':'))
+                .take(16)
+                .map(|e| e.replace('.', "/"))
+                .collect::<Vec<_>>()
+        };
+        let result = Self {
+            namespace: namespace.to_owned(),
+            namespaces: [namespace.to_owned()].into_iter().collect(),
+            main: entries("main"),
+            client: entries("client"),
+        };
+        if result.main.is_empty() && result.client.is_empty() {
+            None
+        } else {
+            Some(result)
+        }
+    }
+}
+pub fn valid_namespace(ns: &str) -> bool {
+    !matches!(
+        ns,
+        "" | "." | ".." | "minecraft" | "fabric" | "nclr" | "horizon"
+    ) && ns.len() <= 64
+        && ns
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"._-".contains(&b))
+}
+fn owned(ns: &str, id: &str) -> bool {
+    id.split_once(':').is_some_and(|(domain, path)| {
+        domain == ns
+            && valid_namespace(domain)
+            && id.len() <= 256
+            && path.split('/').all(|p| {
+                !matches!(p, "" | "." | "..")
+                    && p.bytes().all(|b| {
+                        b.is_ascii_lowercase() || b.is_ascii_digit() || b"._-".contains(&b)
+                    })
+            })
+    })
+}
+#[derive(Default, Clone)]
+pub struct Host {
+    pub namespace: String,
+    pub namespaces: BTreeSet<String>,
+    pub enabled: BTreeSet<String>,
+    pub menus: BTreeMap<String, Value>,
+    pub screens: BTreeMap<String, Value>,
+    pub incoming: BTreeMap<String, Value>,
+    pub outgoing: BTreeMap<String, Value>,
+    pub receivers: BTreeMap<String, Value>,
+    pub events: BTreeMap<String, Vec<Value>>,
+    pub config: Config,
+    pub game: Game,
+}
+
+impl Host {
+    pub fn owns_namespace(&self, namespace: &str) -> bool {
+        self.namespaces.contains(namespace)
+    }
+
+    pub fn owns_id(&self, id: &str) -> bool {
+        self.namespaces.iter().any(|namespace| owned(namespace, id))
+    }
+}
+
+#[derive(Clone)]
+pub struct Runtime {
+    pub vm: Vm,
+    pub host: Host,
+}
+
+impl Runtime {
+    pub fn load(
+        classes: Classes,
+        entries: &Entrypoints,
+        enabled: BTreeSet<String>,
+        mut warn: impl FnMut(&str),
+    ) -> Result<Self> {
+        if !valid_namespace(&entries.namespace)
+            || entries.namespaces.is_empty()
+            || entries.namespaces.len() > 1025
+            || !entries.namespaces.contains(&entries.namespace)
+            || entries.namespaces.iter().any(|ns| !valid_namespace(ns))
+            || entries.main.len() + entries.client.len() > 32
+        {
+            return Err("invalid entrypoints".into());
+        }
+        let mut rt = Self {
+            vm: Vm::new(classes, Limits::default()),
+            host: Host {
+                namespace: entries.namespace.clone(),
+                namespaces: entries.namespaces.clone(),
+                enabled,
+                ..Default::default()
+            },
+        };
+        rt.host.enabled.insert(entries.namespace.clone());
+        for (list, method) in [
+            (&entries.main, "onInitialize"),
+            (&entries.client, "onInitializeClient"),
+        ] {
+            for class in list {
+                let init = Method::new(class, method, "()V");
+                if !rt.vm.classes.contains(class) {
+                    continue;
+                }
+                let result = rt
+                    .vm
+                    .construct(&mut rt.host, class, "()V", &[])
+                    .and_then(|this| rt.vm.call(&mut rt.host, this, &init, &[]));
+                if let Err(error) = result {
+                    warn(&format!("{method}: {error}"));
+                    // Keep a passive registration path for a mod whose entrypoint
+                    // also installs unsupported server-only game logic. Only
+                    // replay direct parameterless calls in its linear prefix.
+                    let Some(pc) = error.stopped_at(&init) else {
+                        continue;
+                    };
+                    for helper in rt
+                        .vm
+                        .classes
+                        .remaining_initializers(&init, Some(pc))
+                        .unwrap_or_default()
+                    {
+                        let Ok(calls) = rt.vm.classes.calls(&helper) else {
+                            continue;
+                        };
+                        if !calls.iter().any(|m|matches!((m.owner.as_str(),m.name.as_str()),
+                            ("net/fabricmc/fabric/api/client/keymapping/v1/KeyMappingHelper","registerKeyMapping")|
+                            ("net/fabricmc/fabric/api/event/Event","register")|
+                            ("net/minecraft/core/Registry","register")|
+                            ("net/fabricmc/fabric/api/networking/v1/PayloadTypeRegistry","register")|
+                            ("net/fabricmc/fabric/api/client/networking/v1/ClientPlayNetworking","registerGlobalReceiver"))){continue;}
+                        if let Err(err) = rt.vm.call_static(&mut rt.host, &helper, &[]) {
+                            warn(&format!(
+                                "registration {}.{}: {err}",
+                                helper.owner, helper.name
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+        rt.collect(&[])?;
+        Ok(rt)
+    }
+    pub fn collect(&mut self, extra: &[Value]) -> Result<usize> {
+        let h = &self.host;
+        let mut roots = extra.to_vec();
+        for map in [&h.menus, &h.screens, &h.incoming, &h.outgoing, &h.receivers] {
+            roots.extend(map.values().copied());
+        }
+        roots.extend(h.events.values().flatten().copied());
+        roots.extend(h.config.roots());
+        roots.extend(h.game.roots());
+        self.vm.collect(&roots)
+    }
+    pub fn menu_codec(&self, id: &str) -> Result<Codec> {
+        let menu = *self.host.menus.get(id).ok_or("unknown menu")?;
+        Codec::read(
+            &self.vm,
+            self.vm
+                .obj(menu)?
+                .get("#codec")
+                .ok_or("missing menu codec")?,
+        )
+    }
+    pub fn menu_factory(&self, id: &str) -> Result<Value> {
+        let menu = *self.host.menus.get(id).ok_or("unknown menu")?;
+        self.vm
+            .obj(menu)?
+            .get("#factory")
+            .ok_or_else(|| "missing factory".into())
+    }
+}

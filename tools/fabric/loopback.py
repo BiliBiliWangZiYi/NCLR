@@ -36,6 +36,10 @@ def run(args, scratch):
             else:
                 shutil.copyfile(path, scratch / name)
     if args.registry:
+        if args.server_config:
+            config = scratch / "config"
+            config.mkdir(exist_ok=True)
+            shutil.copyfile(args.server_config, config / args.server_config.name)
         jars = [scratch / "mods" / name for name in args.jar]
         if not jars or not all(j.is_file() and j.parent == scratch / "mods" for j in jars):
             raise ValueError("specify the --jar filenames to import from server/mods")
@@ -54,6 +58,17 @@ def run(args, scratch):
         fixture, variable = "fabric_nugget_round_trip", "NCLR_NUGGET_JAR"
     if not args.registry and hashlib.sha256(jar.read_bytes()).hexdigest() != checksum:
         raise ValueError(f"unexpected archive for {fixture}")
+    # Check the selected test binary before bringing up a world. A cold
+    # translated host executable can take longer to start than a live session.
+    listing = subprocess.run(
+        [str(args.client.resolve()), fixture, "--ignored", "--list", "--format", "terse"],
+        cwd=scratch, check=True, capture_output=True, text=True, timeout=360,
+    )
+    tests = [line.removesuffix(": test") for line in listing.stdout.splitlines()
+             if line.endswith(": test") and line.removesuffix(": test").split("::")[-1] == fixture]
+    if len(tests) != 1:
+        raise RuntimeError(f"expected one ignored {fixture} test in {args.client}, found {len(tests)}")
+    print(f"Host test ready: {tests[0]}", flush=True)
     (scratch / "eula.txt").write_text("eula=true\n")
     flat = json.dumps(dict(biome="minecraft:plains", layers=[
         dict(block="minecraft:bedrock", height=1),
@@ -98,17 +113,26 @@ spawn-protection=0
 
     stages = ["IMPORTED", "MODELS", "JOINED", "DROPPED", "PICKED_UP", "CRAFTED", "REJOINED"]
     if args.registry:
+        patch = "[" + ",".join(args.component) + "]" if args.component else ""
+        receipt = next(item for item in ("minecraft:brick", "minecraft:flint", "minecraft:coal", "minecraft:clay_ball")
+                       if item not in args.registry[:2] and (not args.menu or item != args.menu[2]))
         stages = ["IMPORTED", "JOINED", "TAKEN"]
+        if args.place and args.survival:
+            stages.append("PLACED")
         if args.armor:
             stages.extend(["WORN", "RESTORED", "REMOVED", "USED"])
         if args.menu:
-            stages.extend(["MENU", "MENU_OK"])
+            stages.extend(["MENU", "MENU_RETURNED", "MENU_OK"])
+        if args.wear:
+            stages.extend(["EQUIPPED", "UNEQUIPPED"])
         stages.append("REJOINED")
     elif args.moretools:
         stages = ["IMPORTED", "JOINED", "MODELS", "TAKEN", "REJOINED"]
     elif args.duck:
         stages = ["IMPORTED", "MODELS", "JOINED", "HIT", "REJOINED", "SPAWNED"]
     verified = False
+    checking_return = False
+    return_verified = False
     expected_health = None
     try:
         deadline = time.monotonic() + 180
@@ -123,15 +147,23 @@ spawn-protection=0
                                TMPDIR=str(scratch) + os.sep)
                     if args.registry:
                         env.update(NCLR_COMPONENTS=",".join(value.split("=", 1)[0] for value in args.component),
+                                   NCLR_MODEL=",".join(args.model or []),
+                                   NCLR_UNWEAR=",".join(args.unwear or []),
+                                   NCLR_WEAR=",".join(args.wear or []),
                                    NCLR_MENU=",".join(args.menu or []),
+                                   NCLR_MENU_RECEIPT=receipt,
+                                   NCLR_PLACE=str(int(args.place)),
+                                   NCLR_SURVIVAL=str(int(args.survival)),
                                    NCLR_OLD_IMPORT=str(int(args.old_import)),
+                                   NCLR_REFRESH_IMPORT=args.refresh_import or "",
+                                   NCLR_EXPECT_CONFIG=args.server_config.name if args.server_config else "",
                                    NCLR_TABS=",".join(args.tab),
                                    NCLR_ARMOR=";".join(",".join(kit) for kit in args.armor),
                                    NCLR_TEST_JARS=os.pathsep.join(map(str, jars)), NCLR_STATES=";".join(args.state),
                                    NCLR_TAKE=args.registry[0], NCLR_GIVE=args.registry[1], NCLR_BLOCK=args.registry[2])
                     else:
                         env[variable] = str(jar)
-                    client = launch([str(args.client.resolve()), fixture, "--ignored",
+                    client = launch([str(args.client.resolve()), tests[0], "--exact", "--ignored",
                                      "--nocapture", "--test-threads=1"], "client", cwd=scratch, env=env)
                 if expected_health is not None:
                     match = re.search(r"has the following entity data: ([0-9.]+)f$", line)
@@ -142,14 +174,22 @@ spawn-protection=0
                         verified = True
                         console(f"give {PLAYER} minecraft:stick")
                 count = 1 if args.moretools or args.registry else 11
-                if not args.duck and f"Found {count} matching item(s) on player {PLAYER}" in line:
+                if checking_return and f"matching item(s) on player {PLAYER}" in line:
+                    if f"Found 1 matching item(s) on player {PLAYER}" not in line:
+                        raise RuntimeError(f"wrong quantity after withdrawal: {line}")
+                    checking_return = False
+                    return_verified = True
+                    console(f"give {PLAYER} {receipt}")
+                elif not verified and not args.duck and f"Found {count} matching item(s) on player {PLAYER}" in line:
                     verified = True
+                    if args.survival:
+                        console(f"gamemode survival {PLAYER}")
                     console(f"give {PLAYER} minecraft:stick")
                 continue
             if line is None:
                 if client.wait() or stages:
                     raise RuntimeError(f"client failed, outstanding {stages}")
-                if not verified:
+                if not verified or (args.menu and not return_verified):
                     raise RuntimeError("missing independent server verification")
                 return
             if not line.startswith("FABRIC "):
@@ -160,13 +200,33 @@ spawn-protection=0
             if args.registry:
                 take, give, block = args.registry
                 if stage == "JOINED":
-                    patch = "[" + ",".join(args.component) + "]" if args.component else ""
                     console(f"give {PLAYER} {give}{patch}")
-                    console(f"execute at {PLAYER} run setblock ~2 ~ ~ {block}")
+                    tag = ""
+                    if args.block_stack:
+                        key, stack = args.block_stack
+                        tag = f'{{{key}:{{id:"{stack}",count:1}}}}'
+                    if not args.place:
+                        console(f"execute at {PLAYER} run setblock ~2 ~ ~ {block}{tag}")
                     for i, state in enumerate(args.state):
                         console(f"execute at {PLAYER} run setblock ~{2+i%6} ~ ~{1+i//6} {state}")
+                elif stage == "PLACED":
+                    console(f"execute as {PLAYER} at @s if block ~2 ~ ~ {block} "
+                            f"unless items entity @s container.* {give} run give @s {give}{patch}")
+                elif stage == "EQUIPPED":
+                    console(f"execute as {PLAYER} unless items entity @s inventory.* {give} "
+                            f"unless items entity @s hotbar.* {give} unless items entity @s hotbar.* minecraft:stick "
+                            "unless items entity @s inventory.* minecraft:stick run give @s minecraft:paper")
+                elif stage == "UNEQUIPPED":
+                    console(f"execute as {PLAYER} if items entity @s container.* {give} "
+                            "if items entity @s container.* minecraft:stick run give @s minecraft:apple")
                 elif stage == "MENU":
-                    console(f"give {PLAYER} {args.menu[2]}")
+                    # The creative-count receipt already survived the rejoin.
+                    # Reuse it when requested, otherwise provide the actual test item.
+                    if args.menu[2] != "minecraft:stick":
+                        console(f"give {PLAYER} {args.menu[2]}")
+                elif stage == "MENU_RETURNED":
+                    checking_return = True
+                    console(f"clear {PLAYER} {args.menu[2]} 0")
                 elif stage == "TAKEN":
                     time.sleep(0.5)
                     console(f"clear {PLAYER} {take} 0")
@@ -218,7 +278,11 @@ spawn-protection=0
     finally:
         if client and client.poll() is None:
             client.terminate()
-            client.wait(timeout=10)
+            try:
+                client.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                client.kill()
+                client.wait(timeout=10)
         if server.poll() is None:
             console("stop")
             try:
@@ -237,6 +301,16 @@ if __name__ == "__main__":
     mode.add_argument("--duck", action="store_true", help="use Duck Mod 5.0.1 instead of Nuggets")
     mode.add_argument("--registry", nargs=3, metavar=("TAKE", "GIVE", "BLOCK"),
                       help="test server-assigned IDs, a creative item in the first 45 slots, a distinct given item and a block")
+    placement = parser.add_mutually_exclusive_group()
+    placement.add_argument("--block-stack", nargs=2, metavar=("KEY", "ITEM"), help="seed a placed block's item field")
+    placement.add_argument("--place", action="store_true",
+                           help="sneak and use the given item on the ground instead of using setblock")
+    parser.add_argument("--survival", action="store_true",
+                        help="switch to survival after creative and registry checks, before opening menus")
+    parser.add_argument("--model", nargs=3, metavar=("ITEM","SPRITE","QUADS"), help="verify every baked face of an item in both display modes")
+    parser.add_argument("--unwear", nargs="+", metavar="COORD", help="x y pairs to expand controls and remove the equipped item")
+    parser.add_argument("--wear", nargs=6, metavar=("MENU", "KEY", "X", "Y", "SLOTS", "SLOT"),
+                        help="use the given item, deposit a stick, equip, reopen with a key, rejoin and unequip")
     parser.add_argument("--menu", nargs=3, metavar=("ID", "SLOT", "ITEM"),
                         help="open the registry block, test slot hitboxes, insert/retrieve one item and reopen")
     parser.add_argument("--state", action="append", default=[], metavar="ID[KEY=VALUE,...]",
@@ -247,12 +321,39 @@ if __name__ == "__main__":
     parser.add_argument("--armor", nargs=4, action="append", default=[], metavar=("HEAD", "CHEST", "LEGS", "FEET"),
                         help="check the given sets and wear the first one in creative and survival")
     parser.add_argument("--tab", action="append", default=[], help="expected mod tab IDs, in order on page two")
-    parser.add_argument("--old-import", action="store_true", help="test old imports lacking codec metadata")
+    imports = parser.add_mutually_exclusive_group()
+    imports.add_argument("--old-import", action="store_true", help="keep a passive package without reimporting it")
+    imports.add_argument("--refresh-import", choices=("passive", "protocol"),
+                         help="reimport over an older package after checking every retained member")
+    parser.add_argument("--server-config", type=Path, help="seed a server TOML file in the isolated server only")
     parser.add_argument("--port", type=int, default=34978)
     parser.add_argument("--java", default="java")
     parser.add_argument("--accept-eula", action="store_true", required=True,
                         help="only if you accept https://aka.ms/MinecraftEULA")
     a = parser.parse_args()
+    if a.server_config and (not a.registry or not a.server_config.is_file()
+                            or not re.fullmatch(r"[a-zA-Z0-9_.-]+\.toml", a.server_config.name)
+                            or a.server_config.stat().st_size > 256 * 1024):
+        parser.error("--server-config requires --registry and a local TOML file up to 256 KiB")
+    if a.survival and (not (a.menu or a.wear) or a.armor):
+        parser.error("--survival requires --wear or --menu and cannot be combined with --armor")
+    if a.refresh_import and not a.registry:
+        parser.error("--refresh-import requires --registry")
+    if a.model and (not a.registry or not all(re.fullmatch(r"[a-z0-9_.-]+:[a-z0-9_./-]+", x) for x in a.model[:2])
+                    or not re.fullmatch(r"[1-9][0-9]{0,4}",a.model[2])):
+        parser.error("--model expects two IDs and a positive face count")
+    if a.place and not (a.registry and a.menu):
+        parser.error("--place requires --registry and --menu")
+    if a.block_stack and (not a.menu or not re.fullmatch(r"[A-Za-z0-9_]{1,64}",a.block_stack[0])
+                          or not re.fullmatch(r"[a-z0-9_.-]+:[a-z0-9_./-]+",a.block_stack[1])):
+        parser.error("--block-stack expects a menu, field and item")
+    if a.unwear and (not a.wear or len(a.unwear)%2 or len(a.unwear)>12 or not all(
+            x.isdecimal() and int(x)<=512 for x in a.unwear)):
+        parser.error("--unwear requires --wear and up to six coordinate pairs")
+    if a.wear and (not a.registry or a.registry[0] == a.registry[1] or a.old_import
+                   or not all(x.isdecimal() and int(x) <= 512 for x in a.wear[2:])
+                   or int(a.wear[5]) >= int(a.wear[4]) - 36):
+        parser.error("--wear requires a distinct given item, current or refreshed import and valid coordinates/slot counts")
     if a.menu and (not a.registry or a.old_import or not all(
             re.fullmatch(r"[a-z0-9_.-]+:[a-z0-9_./-]+", x) for x in a.menu[::2])
             or not re.fullmatch(r"[0-9]{1,3}", a.menu[1]) or int(a.menu[1]) >= 256):
@@ -278,8 +379,14 @@ if __name__ == "__main__":
         run(a, Path(folder))
     if a.registry:
         print("PASS dynamic registries, models, server IDs, block update and chunk palette after rejoin")
+        if a.place:
+            print("PASS player sneak placement via use input and persistence after rejoin")
+        if a.survival:
+            print("PASS server switched to survival before container interactions")
         if a.menu:
-            print("PASS static screen, slot hitboxes, server pickup, deposit, withdrawal and reopen")
+            print("PASS container screen, slot hitboxes, server pickup, deposit, withdrawal and reopen")
+        if a.wear:
+            print("PASS item menu, server storage, equip, touch key, rejoin, retrieval and unequip")
         if a.state:
             print(f"PASS {len(a.state)} exact server states and baked block models, live and rejoined")
         if a.armor:

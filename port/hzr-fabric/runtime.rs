@@ -1,0 +1,386 @@
+//! Only locally admitted Fabric imports can supply callbacks. The server and
+//! resource packs supply no class bytes. Connections share immutable class
+//! images, never statics, live menus, decoded payloads or player handles.
+mod blocks;
+mod menu;
+mod wire;
+use crate::mod_content::ContentMod;
+use horizon_protocol::item::{FabricCodec, component};
+pub use hzr_fabric_runtime::INVENTORY_BYTES;
+use hzr_fabric_runtime::{Entrypoints, Runtime};
+use hzr_java_runtime::Classes;
+pub use menu::{Draw, Layout, OPEN, Player, Request, Stack, needs_player};
+use sha2::{Digest, Sha256};
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
+
+const PREFIX: &str = "nclr/fabric_runtime/";
+const INDEX_LIMIT: usize = 1024 * 1024;
+const CLASS_LIMIT: usize = 256 * 1024;
+const TOTAL_LIMIT: usize = 32 * 1024 * 1024;
+
+pub(super) fn generated_path(path: &str) -> bool {
+    matches!(path, "entrypoints.json" | "classes.json")
+        || path
+            .strip_prefix("classes/")
+            .and_then(|p| p.strip_suffix(".class"))
+            .is_some_and(|s| {
+                s.len() == 64
+                    && s.bytes()
+                        .all(|b| b.is_ascii_digit() || matches!(b, b'a'..=b'f'))
+            })
+}
+
+fn read_program(
+    m: &ContentMod,
+    owner: &str,
+    enabled: &BTreeSet<String>,
+    left: &mut usize,
+) -> Result<Runtime, String> {
+    let mut reader = m.content.reader()?;
+    let prefix = format!("assets/{}/{PREFIX}", m.id);
+    let mut load = |name: &str, limit: usize| {
+        let file = format!("{prefix}{name}");
+        if m.content.files.binary_search(&file).is_err() {
+            return Err(format!("missing {name}"));
+        }
+        let bytes = reader.read(&file)?;
+        if bytes.len() > limit {
+            return Err(format!("oversized {name}"));
+        }
+        Ok(bytes)
+    };
+    let entries: Entrypoints = serde_json::from_slice(&load("entrypoints.json", INDEX_LIMIT)?)
+        .map_err(|_| "malformed entrypoints")?;
+    if entries.namespace != owner
+        || !entries
+            .namespaces
+            .iter()
+            .all(|ns| m.content.namespaces.contains(ns))
+    {
+        return Err("unowned namespace".into());
+    }
+    let index: BTreeMap<String, String> =
+        serde_json::from_slice(&load("classes.json", INDEX_LIMIT)?)
+            .map_err(|_| "malformed class index")?;
+    if !(1..=4096).contains(&index.len()) {
+        return Err("class count".into());
+    }
+    let mut classes = Classes::default();
+    for (binary, resource) in index {
+        let name = binary.replace('.', "/");
+        if binary.contains('/')
+            || binary.len() > 512
+            || resource
+                != format!(
+                    "{:x}.class",
+                    Sha256::digest(format!("{name}.class").as_bytes())
+                )
+        {
+            return Err("invalid class reference".into());
+        }
+        let image = load(&format!("classes/{resource}"), CLASS_LIMIT)?;
+        *left = left
+            .checked_sub(image.len())
+            .ok_or("session class budget")?;
+        if classes.insert(&image).map_err(|e| e.to_string())? != name {
+            return Err("class index name mismatch".into());
+        }
+    }
+    if !entries
+        .main
+        .iter()
+        .chain(&entries.client)
+        .any(|name| classes.contains(name))
+    {
+        return Err("missing entrypoint class".into());
+    }
+    Runtime::load(classes, &entries, enabled.clone(), |warning| {
+        log::warn!("Fabric runtime {owner}: {warning}");
+    })
+    .map_err(|e| e.to_string())
+}
+
+/// Built once alongside an admitted content generation. Parsing never occurs
+/// on a render or tick callback.
+#[derive(Default)]
+pub struct Programs {
+    templates: Vec<Runtime>,
+    stack_limits: BTreeMap<String, Option<u32>>,
+}
+
+impl Programs {
+    pub fn read(mods: &[ContentMod]) -> Self {
+        let mut result = Self::default();
+        let mut metadata = Vec::new();
+        let mut imports = Vec::new();
+        for m in mods.iter().filter(|m| m.content.jar_profile) {
+            let descriptors = super::mod_protocol::read_import(m);
+            if m.content.jar_assets_only
+                && let Some(root) = descriptors.first()
+                && m.content
+                    .files
+                    .binary_search(&format!("assets/{}/{PREFIX}entrypoints.json", m.id))
+                    .is_ok()
+            {
+                imports.push((m, root.id.clone()));
+            }
+            metadata.extend(descriptors);
+        }
+        if imports.is_empty() {
+            return result;
+        }
+        let enabled = super::mod_protocol::enabled(metadata);
+        let mut left = TOTAL_LIMIT;
+        for (m, owner) in imports {
+            if !enabled.contains(&owner) {
+                continue;
+            }
+            if result.templates.len() >= 64 || left == 0 {
+                log::warn!("Fabric runtime generation limit");
+                break;
+            }
+            match read_program(m, &owner, &enabled, &mut left) {
+                Ok(rt) => {
+                    log::info!(
+                        "Fabric runtime {owner}: {} menus, {} receivers, {} configs",
+                        rt.host.menus.len(),
+                        rt.host.receivers.len(),
+                        rt.host.config.files.len()
+                    );
+                    for (id, limit) in rt.stack_limits() {
+                        result
+                            .stack_limits
+                            .entry(id.to_owned())
+                            .and_modify(|v| *v = None)
+                            .or_insert(Some(limit));
+                    }
+                    if !rt.host.menus.is_empty()
+                        || !rt.host.receivers.is_empty()
+                        || !rt.host.events.is_empty()
+                        || !rt.host.config.files.is_empty()
+                    {
+                        result.templates.push(rt);
+                    }
+                }
+                Err(e) => log::warn!("Fabric runtime {owner} disabled: {e}"),
+            }
+        }
+        result
+    }
+
+    pub fn apply_stack_limits<'a>(
+        &self,
+        table: &mut crate::items::Items,
+        extra: impl Iterator<Item = &'a String>,
+    ) {
+        for id in extra {
+            if let Some(&Some(n)) = self.stack_limits.get(id)
+                && table.get(id).is_some_and(|i| i.max_stack != n)
+                && let Some(info) = Arc::make_mut(&mut table.items).get_mut(id.as_str())
+            {
+                info.max_stack = n;
+            }
+        }
+    }
+    pub(crate) fn accepts_config(&self, name: &str) -> bool {
+        self.templates
+            .iter()
+            .filter(|m| m.accepts_config(name))
+            .count()
+            == 1
+    }
+    pub(crate) fn has_server_specs(&self) -> bool {
+        self.templates
+            .iter()
+            .any(|m| m.host.config.files.keys().any(|s| m.accepts_config(s)))
+    }
+    pub(crate) fn install_codecs(
+        &self,
+        tables: &[(String, Vec<String>)],
+        codecs: &mut Vec<Option<FabricCodec>>,
+    ) {
+        let Some((_, names)) = tables
+            .iter()
+            .find(|(key, _)| key == "minecraft:data_component_type")
+        else {
+            return;
+        };
+        let names = names.get(component::NAMES.len()..).unwrap_or_default();
+        codecs.resize(names.len(), None);
+        let mut declared = BTreeMap::new();
+        for rt in &self.templates {
+            for (name, &ty) in &rt.host.game.components {
+                let shape = rt
+                    .vm
+                    .obj(ty)
+                    .ok()
+                    .and_then(|o| o.get("#codec"))
+                    .and_then(|codec| hzr_fabric_runtime::Codec::read(&rt.vm, codec).ok())
+                    .and_then(|declaration| wire_shape(&declaration));
+                declared
+                    .entry(name)
+                    .and_modify(|v| *v = None)
+                    .or_insert(shape);
+            }
+        }
+        for (codec, name) in codecs.iter_mut().zip(names) {
+            if let Some(decl) = declared.get(name) {
+                // An ambiguous or unsupported active registration must never
+                // inherit a guessed primitive from a different import.
+                *codec = decl.clone();
+            }
+        }
+    }
+    pub fn connect(&self, tables: &[(String, Vec<String>)]) -> Session {
+        self.connect_with_config(tables, &[])
+    }
+    pub fn connect_with_config(
+        &self,
+        tables: &[(String, Vec<String>)],
+        configs: &[(String, Vec<u8>)],
+    ) -> Session {
+        let mut session = Session::default();
+        if tables.is_empty() {
+            return session;
+        }
+        let names: BTreeSet<_> = tables
+            .iter()
+            .filter(|(key, _)| key == "minecraft:menu")
+            .flat_map(|(_, values)| values.iter().map(String::as_str))
+            .collect();
+        self.install_codecs(tables, &mut session.codecs);
+        let mut known = BTreeMap::new();
+        for (key, values) in tables {
+            if let Some(name) = key.strip_prefix("minecraft:")
+                && matches!(
+                    name,
+                    "item" | "block" | "fluid" | "entity_type" | "data_component_type"
+                )
+            {
+                known.insert(
+                    name.to_ascii_uppercase(),
+                    values.iter().cloned().collect::<BTreeSet<_>>(),
+                );
+            }
+        }
+        let known = Arc::new(known);
+        for template in &self.templates {
+            let mut rt = template.clone();
+            rt.host.game.registry = known.clone();
+            if let Err(e) = rt.configure(configs, false) {
+                log::warn!(
+                    "Fabric {} configuration not applied: {e}",
+                    rt.host.namespace
+                );
+                rt = template.clone();
+                rt.host.game.registry = known.clone();
+            }
+            rt.host.menus.retain(|k, _| names.contains(k.as_str()));
+            rt.host.screens.retain(|k, _| rt.host.menus.contains_key(k));
+            if !rt.host.screens.is_empty()
+                || !rt.host.receivers.is_empty()
+                || !rt.host.events.is_empty()
+            {
+                session.mods.push(rt);
+            }
+        }
+        session
+    }
+}
+
+fn wire_shape(codec: &hzr_fabric_runtime::Codec) -> Option<FabricCodec> {
+    use hzr_fabric_runtime::Codec;
+    Some(match codec {
+        Codec::Scalar(s) if s.starts_with("STRING_UTF8/") => FabricCodec::Utf8,
+        Codec::Scalar(s) => FabricCodec::from_name(s)?,
+        Codec::Unit => FabricCodec::Unit,
+        Codec::List(t) => FabricCodec::List(Arc::new(wire_shape(t)?)),
+        Codec::Optional(t) => FabricCodec::Optional(Arc::new(wire_shape(t)?)),
+        Codec::Record(v) => {
+            FabricCodec::Record(v.iter().map(wire_shape).collect::<Option<Vec<_>>>()?.into())
+        }
+    })
+}
+#[derive(Default)]
+pub struct Session {
+    blocks: blocks::Blocks,
+    active: Option<Layout>,
+    opening: bool,
+    allowed: BTreeSet<String>,
+    codecs: Vec<Option<FabricCodec>>,
+    mods: Vec<Runtime>,
+}
+impl Session {
+    pub fn menu_ids(&self) -> impl Iterator<Item = &str> {
+        self.mods
+            .iter()
+            .flat_map(|rt| rt.host.screens.keys().map(String::as_str))
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn private_paths_are_exact_and_portable() {
+        assert!(generated_path(&format!("classes/{}.class", "a".repeat(64))));
+        for name in [
+            "../bad.class",
+            "entrypoints.json/info",
+            "classes/info.json",
+            "classes/../info.class",
+        ] {
+            assert!(!generated_path(name));
+        }
+        assert!(!generated_path(&format!(
+            "classes/{}.class",
+            "A".repeat(64)
+        )));
+        assert!(!generated_path(&format!(
+            "classes/{}中.class",
+            "a".repeat(61)
+        )));
+    }
+    #[test]
+    #[ignore = "NCLR_TEST_RUNTIME_JARS points to enabled Fabric JARs"]
+    fn import_register_connect_and_reconnect() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut mods = Vec::new();
+        for path in std::env::split_paths(&std::env::var_os("NCLR_TEST_RUNTIME_JARS").unwrap()) {
+            let (id, bytes) = super::super::convert(&std::fs::read(path).unwrap()).unwrap();
+            let path = dir.path().join(format!("{id}.hmod"));
+            std::fs::write(&path, bytes).unwrap();
+            let package = horizon_mod_package::Package::read(&path).unwrap();
+            let content = horizon_mod_package::Content::read(&path, &package.manifest).unwrap();
+            mods.push(ContentMod {
+                id,
+                content,
+                jars: Vec::new(),
+            });
+        }
+        let images = Programs::read(&mods);
+        let ids: Vec<_> = images
+            .templates
+            .iter()
+            .flat_map(|v| v.host.screens.keys().cloned())
+            .collect();
+        let files = images
+            .templates
+            .iter()
+            .map(|v| v.host.config.files.len())
+            .sum::<usize>();
+        let receivers = images
+            .templates
+            .iter()
+            .map(|v| v.host.receivers.len())
+            .sum::<usize>();
+        eprintln!("Imported {ids:?} with {files} configs, {receivers} receivers");
+        assert!(!ids.is_empty());
+        let tables = [("minecraft:menu".to_owned(), ids.clone())];
+        let mut first = images.connect(&tables);
+        assert_eq!(first.menu_ids().count(), ids.len());
+        first.mods.clear();
+        assert_eq!(images.connect(&tables).menu_ids().count(), ids.len());
+        assert_eq!(images.connect(&[]).menu_ids().count(), 0);
+    }
+}
