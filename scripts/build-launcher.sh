@@ -105,6 +105,7 @@ sources = [
     root / "patches/nclr-animated-cursor.patch",
     root / "patches/nclr-keybinds-preview-render.patch",
     root / "patches/nclr-framegen-performance.patch",
+    root / "patches/nclr-mob-break-block.patch",
     root / "scripts/check-applied-overlays.py", root / "patches/java-multiversion.patch",
     root / "scripts/check-multiversion-engine.py",
     root / "tools/multiversion/MIT-minecraft-data.txt",

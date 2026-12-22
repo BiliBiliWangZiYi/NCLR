@@ -1,0 +1,488 @@
+diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
+index a82bc4f9..6b42fb83 100644
+--- a/abi/nclr-wire-contract.json
++++ b/abi/nclr-wire-contract.json
+@@ -58,7 +58,7 @@
+     "crates/horizon-mod-api-gen/src/surface/wire_forms.rs": "c657e56ec23889c4d1ecdcfd4aa2dbcf7a3319d140cca2b4482787056c062ae6",
+     "crates/horizon-mod-api-gen/src/wire/append.rs": "699b60fbf2231b7a182f0ee27b6a17ac7a1854d07403e321ef5aad1c0423d2d0",
+     "crates/horizon-mod-api-gen/src/wire/borrowed.rs": "886d570ad909aad2e890d4d52c82147e63919aeda2a0e142ac7b29bc0578fcca",
+-    "crates/horizon-mod-api-gen/src/wire/calls.rs": "9e3e8617e84280aeba50956db6bdeb376bd86656839517c31d717974d7862e5a",
++    "crates/horizon-mod-api-gen/src/wire/calls.rs": "ca1055f7b14b75e3492992e982b9196dca634a6d924418d3a5c5e9ab674916cc",
+     "crates/horizon-mod-api-gen/src/wire/host.rs": "ac7c43cd1d43218bf610396c069a7850c2833fca1cf230bb98991192356151fb",
+     "abi/nclr-call-adapters.json": "30c293fb450132417cd35946ce98937b3b9ee9a18603da3611458741df71096e",
+     "crates/horizon-mod-wasm/src/calls.rs": "9cd315c892569e0cd09680169c0b218a558dd53ea77a7fa0795e4b3f641d090a",
+@@ -1480,7 +1480,7 @@
+     "crates/horizon-mod-vocab/src/host/menus.rs": "9d1c59c90cd9d3bb42e633d77367b6419c7408fcc207392d78169df5cdba0fa0",
+     "crates/horizon-mod-vocab/src/host/merchants.rs": "d63769bf0ba36f8e3f8b575b4bc99d219f019eaacb4f6fd88cd9f7116315aa82",
+     "crates/horizon-mod-vocab/src/host/minecarts.rs": "aa83e8c727d3dfb96120ea5919f334f2a64c4327dbb883e4246d31ca8728e24b",
+-    "crates/horizon-mod-vocab/src/host/mobs.rs": "b29e3c544acaa7c6341dae54dc1ae6a95bed85ee77ff736cca75ad3ebd8ffa2a",
++    "crates/horizon-mod-vocab/src/host/mobs.rs": "cf5799bc739e01ecd8f5ebbd4afe5cbceef4de1120185f56732ca34042d9dd69",
+     "crates/horizon-mod-vocab/src/host/mod_enchantments.rs": "dd243a8226bd082acf645b27923040c3ae90925c2f84829214c1bcbff07b9215",
+     "crates/horizon-mod-vocab/src/host/mod_slots.rs": "5238726913c4c42ba934c3f9145e258e435c21a3deed5d20837d533be884b34d",
+     "crates/horizon-mod-vocab/src/host/mod_state.rs": "ca127c02aaef103b07ce242971a92cb9d7472b5d86c5582e06fd5d311982d8eb",
+@@ -1753,7 +1753,7 @@
+     "crates/horizon-mod-vocab/src/hooks/mob_projectile_launch.rs": "db1c787cd36d8de52728c28e4b4f31cff5dc033e4aadcdfe4081fa0a9694ea15",
+     "crates/horizon-mod-vocab/src/hooks/placement_input.rs": "064f21b385718ab146b588cec7354832302c08dd57c15c7979bfa3a77098b977"
+   },
+-  "generated_host_sha256": "7a364ddf6239fade91ec85a10e121aa4fce75d40c5d281c2afdb79454dc10173",
++  "generated_host_sha256": "e6ad767f4260de0fa41f188e0fe98d3d8329d2ed76cedb9854c2141b16c18481",
+   "imports": [
+     {
+       "id": 0,
+@@ -12209,6 +12209,16 @@
+       "id": 2090,
+       "owner": "BackendMut",
+       "method": "entity_set_riding_offset"
++    },
++    {
++      "id": 2091,
++      "owner": "BackendMut",
++      "method": "mob_break_block"
++    },
++    {
++      "id": 2092,
++      "owner": "BackendMut",
++      "method": "mob_stop_breaking_block"
+     }
+   ],
+   "exports": [
+@@ -17369,6 +17379,7 @@
+     "can_eat": "omit can_always_eat and preserve its native value on return",
+     "shared_callbacks_verified": 598,
+     "upstream_87f37a": "source hashes and generated host refreshed for the 87f37a port; legacy imports/exports IDs and the screen_view/can_eat projections are unchanged",
+-    "upstream_2da1c007": "source hashes, generated host and imports refreshed for the 2da1c007 port; the frozen 1472 imports stay pinned first and the new upstream imports follow them; new upstream exports included; the legacy 69ab profile and the screen_view/can_eat projections are unchanged; the frozen 846 exports stay in front and new upstream callbacks follow"
++    "upstream_2da1c007": "source hashes, generated host and imports refreshed for the 2da1c007 port; the frozen 1472 imports stay pinned first and the new upstream imports follow them; new upstream exports included; the legacy 69ab profile and the screen_view/can_eat projections are unchanged; the frozen 846 exports stay in front and new upstream callbacks follow",
++    "mob_break_block": "adds mob_break_block and mob_stop_breaking_block host calls at the end of the import table; legacy ids unchanged"
+   }
+ }
+diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
+index 55042b54..f7824477 100644
+--- a/crates/horizon-client/src/game.rs
++++ b/crates/horizon-client/src/game.rs
+@@ -1262,6 +1262,8 @@ struct Game<'a> {
+     /// The other players' cracks (`LevelRenderer.destroyingBlocks`): breaker id to the block,
+     /// the stage (0..=9) and the game time it last changed.
+     destroying: HashMap<i32, ([i32; 3], u8, i64)>,
++    /// NCLR: mobs breaking blocks with mining progress (`mob_break_block`): mob id to its job.
++    mob_break_jobs: HashMap<u32, horizon_client::mobs::MobBreakJob>,
+     destroy_delay: u32,
+     use_delay: u32,
+     creative: bool,
+@@ -6623,6 +6625,8 @@ impl Game<'_> {
+ 
+     fn finish_open_world(&mut self, prepared: world_loading::PreparedWorld) -> Result<()> {
+         self.reset_tutorial();
++        // NCLR: another world has no mobs breaking blocks from the last one.
++        self.mob_break_jobs.clear();
+         // Another world: its generator, not the last one's Density line.
+         self.debug_density.borrow_mut().clear();
+         let world_loading::PreparedWorld {
+@@ -11886,6 +11890,7 @@ impl<'a> Game<'a> {
+             scratch_slot: None,
+             mining: None,
+             destroying: HashMap::new(),
++            mob_break_jobs: HashMap::new(),
+             destroy_delay: 0,
+             use_delay: 0,
+             creative,
+diff --git a/crates/horizon-client/src/game/mobs/creatures/mob_breaking.rs b/crates/horizon-client/src/game/mobs/creatures/mob_breaking.rs
+new file mode 100644
+index 00000000..186dac6f
+--- /dev/null
++++ b/crates/horizon-client/src/game/mobs/creatures/mob_breaking.rs
+@@ -0,0 +1,187 @@
++//! NCLR: mobs breaking blocks with mining progress (`mob_break_block`).
++//!
++//! A job belongs to one mob and one block. Each server creature tick adds the
++//! block's `BlockBehaviour.getDestroyProgress` from hardness, the mob's
++//! main-hand tool speed and whether it is on the ground, sends the changing
++//! crack stage to players within 32 blocks, and breaks the block through the
++//! game's own `MobEvent::BreakBlock` once the progress reaches 1.
++
++use super::*;
++use horizon_client::mobs::{MobBreakJob, MobEvent};
++use horizon_items::mining::{DestroySpeedModifiers, destroy_progress, destroy_speed};
++
++/// How far the block's centre may be from the mob's feet while it breaks it.
++const MOB_BREAK_REACH: f64 = 6.0;
++
++fn within_reach(mob: &Mob, pos: [i32; 3]) -> bool {
++    let dx = mob.position.x - (f64::from(pos[0]) + 0.5);
++    let dy = mob.position.y - (f64::from(pos[1]) + 0.5);
++    let dz = mob.position.z - (f64::from(pos[2]) + 0.5);
++    dx * dx + dy * dy + dz * dz <= MOB_BREAK_REACH * MOB_BREAK_REACH
++}
++
++impl Game<'_> {
++    /// The block state `mob_id` may start breaking at `pos` now, or None when
++    /// the mob is stale, dead, removed or out of reach, the block is air or
++    /// unbreakable, or griefing / `canEntityDestroy` refuses.
++    fn mob_break_target(&self, mob_id: u32, pos: [i32; 3]) -> Option<horizon_world::registry::BlockStateId> {
++        let mob = self
++            .mobs
++            .iter()
++            .find(|m| m.id == mob_id && !m.removed && m.alive())?;
++        if !within_reach(mob, pos) {
++            return None;
++        }
++        let state = self.world.block(pos[0], pos[1], pos[2]);
++        let (is_air, hardness) = {
++            let facts = self.res.facts();
++            let facts = facts.get(state);
++            (self.res.facts().is_air(state), facts.hardness)
++        };
++        if is_air || !hardness.is_finite() || hardness < 0.0 {
++            return None;
++        }
++        if !self.can_entity_grief(Some(mob_id)) {
++            return None;
++        }
++        if !self.entity_may_destroy(mob_id, pos, true) {
++            return None;
++        }
++        Some(state)
++    }
++
++    /// `ServerLevel.destroyBlockProgress` for a mob's job: `-1` removes its
++    /// crack; stages 0..=9 show it.
++    fn clear_mob_break_crack(&mut self, mob_id: u32, job: &MobBreakJob) {
++        if job.stage >= 0 {
++            self.server_destroy_block_progress(mob_id as i32, job.pos, -1);
++        }
++    }
++
++    /// NCLR host call `mob_break_block`'s game side (mob id already resolved).
++    pub(in crate::game) fn mob_break_block_by_id(
++        &mut self,
++        mob_id: u32,
++        pos: [i32; 3],
++        drop: bool,
++    ) -> bool {
++        if !self.is_logical_server() {
++            return false;
++        }
++        if let Some(job) = self.mob_break_jobs.get(&mob_id) {
++            if job.pos == pos {
++                let still_valid = self.mob_break_target(mob_id, pos) == Some(job.state);
++                if still_valid {
++                    if let Some(job) = self.mob_break_jobs.get_mut(&mob_id) {
++                        job.drop = drop;
++                    }
++                    return true;
++                }
++                self.mob_stop_breaking_by_id(mob_id);
++                return false;
++            }
++            // Another block: the old job is over before the new one starts.
++            self.mob_stop_breaking_by_id(mob_id);
++        }
++        let Some(state) = self.mob_break_target(mob_id, pos) else {
++            return false;
++        };
++        self.mob_break_jobs.insert(
++            mob_id,
++            MobBreakJob {
++                pos,
++                drop,
++                state,
++                progress: 0.0,
++                stage: -1,
++            },
++        );
++        true
++    }
++
++    /// NCLR host call `mob_stop_breaking_block`'s game side (mob id resolved).
++    /// True if a job was stopped and its crack removed.
++    pub(in crate::game) fn mob_stop_breaking_by_id(&mut self, mob_id: u32) -> bool {
++        let Some(job) = self.mob_break_jobs.remove(&mob_id) else {
++            return false;
++        };
++        self.clear_mob_break_crack(mob_id, &job);
++        true
++    }
++
++    /// Advance every mob's block-breaking job one server tick. A job that can
++    /// no longer continue is dropped and its crack removed; one that reached
++    /// progress 1 breaks its block through `MobEvent::BreakBlock`.
++    pub(in crate::game) fn tick_mob_break_jobs(&mut self) -> Result<()> {
++        if self.mob_break_jobs.is_empty() {
++            return Ok(());
++        }
++        let ids: Vec<u32> = self.mob_break_jobs.keys().copied().collect();
++        for mob_id in ids {
++            let Some(job) = self.mob_break_jobs.remove(&mob_id) else {
++                continue;
++            };
++            if self.mob_break_target(mob_id, job.pos) != Some(job.state) {
++                self.clear_mob_break_crack(mob_id, &job);
++                continue;
++            }
++            let Some((held, on_ground)) = self
++                .mobs
++                .iter()
++                .find(|m| m.id == mob_id && !m.removed && m.alive())
++                .map(|m| (m.extra.main_hand_stack().cloned(), m.on_ground))
++            else {
++                self.clear_mob_break_crack(mob_id, &job);
++                continue;
++            };
++            let (name, requires_tool, hardness) = {
++                let facts = self.res.facts();
++                let facts = facts.get(job.state);
++                (facts.name.clone(), facts.requires_tool, facts.hardness)
++            };
++            let per_tick = if hardness <= 0.0 {
++                1.0
++            } else {
++                let harvest = self.items().has_correct_tool_for_drops(
++                    held.as_ref(),
++                    requires_tool,
++                    &name,
++                );
++                let tool_speed = self.items().mining_speed(held.as_ref(), &name);
++                let modifiers = DestroySpeedModifiers {
++                    on_ground,
++                    ..Default::default()
++                };
++                destroy_progress(hardness, harvest, destroy_speed(tool_speed, &modifiers))
++            };
++            if !per_tick.is_finite() || per_tick <= 0.0 {
++                self.clear_mob_break_crack(mob_id, &job);
++                continue;
++            }
++            let progress = job.progress + per_tick;
++            if progress >= 1.0 {
++                self.clear_mob_break_crack(mob_id, &job);
++                self.handle_mob_events(vec![MobEvent::BreakBlock {
++                    pos: job.pos,
++                    drop: job.drop,
++                    by: Some(mob_id),
++                    breaker: None,
++                }])?;
++                continue;
++            }
++            let stage = ((progress * 10.0) as i32).clamp(0, 9);
++            if stage != job.stage {
++                self.server_destroy_block_progress(mob_id as i32, job.pos, stage);
++            }
++            self.mob_break_jobs.insert(
++                mob_id,
++                MobBreakJob {
++                    progress,
++                    stage,
++                    ..job
++                },
++            );
++        }
++        Ok(())
++    }
++}
+\ No newline at end of file
+diff --git a/crates/horizon-client/src/game/mobs/creatures/mod.rs b/crates/horizon-client/src/game/mobs/creatures/mod.rs
+index a7ee9884..6e13afc4 100644
+--- a/crates/horizon-client/src/game/mobs/creatures/mod.rs
++++ b/crates/horizon-client/src/game/mobs/creatures/mod.rs
+@@ -13,6 +13,7 @@ mod conversion_identity;
+ mod death_tail;
+ mod hoglin_target;
+ mod invisible_pass;
++mod mob_breaking;
+ #[path = "../../creatures/mob_conversion.rs"]
+ mod mob_conversion;
+ mod mob_projectile_launch;
+@@ -1489,7 +1490,10 @@ impl Game<'_> {
+         let ticked =
+             horizon_client::spans::time("tick_creature_entities", || self.tick_creature_entities());
+         self.dismount_underwater_mob_riders();
+-        ticked
++        ticked?;
++        // NCLR: advance the mobs breaking blocks (`mob_break_block`) after the
++        // mobs' own ticks, so a job started from an entity tick progresses at once.
++        self.tick_mob_break_jobs()
+     }
+     /// `DistanceManager.inEntityTickingRange` in an entity-ticking chunk
+     /// (block coordinates), from every player's tickets (`update_chunk_tickets`).
+diff --git a/crates/horizon-client/src/game/modding/native_mob_breaking.rs b/crates/horizon-client/src/game/modding/native_mob_breaking.rs
+new file mode 100644
+index 00000000..0d433b8f
+--- /dev/null
++++ b/crates/horizon-client/src/game/modding/native_mob_breaking.rs
+@@ -0,0 +1,101 @@
++//! NCLR: `mob_break_block` and `mob_stop_breaking_block` host calls.
++use super::{Game, commands::Target};
++use mod_api::MobRef;
++
++impl Game<'_> {
++    /// Start or continue `mob` breaking the block at `pos` (`mob_break_block`).
++    pub(super) fn mob_break_block(&mut self, mob: MobRef, pos: [i32; 3], drop: bool) -> bool {
++        let Some(Target::Mob(id)) = self.native_entity_target(mob.entity()) else {
++            return false;
++        };
++        self.mob_break_block_by_id(id, pos, drop)
++    }
++
++    /// Stop `mob`'s block-breaking job and remove its crack (`mob_stop_breaking_block`).
++    pub(super) fn mob_stop_breaking_block(&mut self, mob: MobRef) -> bool {
++        let Some(Target::Mob(id)) = self.native_entity_target(mob.entity()) else {
++            return false;
++        };
++        self.mob_stop_breaking_by_id(id)
++    }
++}
++#[cfg(test)]
++mod tests {
++    use super::super::native_entity_refs::tests::{bind_local_player, with_game};
++    use horizon_client::mobs::Mob;
++    use horizon_client::{chunk::Chunk, motion::PlayerMotion};
++    use horizon_core::geometry::Vec3;
++    use mod_api::MobRef;
++    use std::sync::Arc;
++
++    fn level(game: &mut super::Game<'_>) {
++        game.options.dedicated = Some(Vec::new());
++        for (x, z) in (-1..=1).flat_map(|x| (-1..=1).map(move |z| (x, z))) {
++            let mut chunk = Chunk::empty(x, z);
++            chunk.lit = true;
++            game.world.chunks.insert((x, z), Arc::new(chunk));
++        }
++        let stone = game
++            .pack
++            .assets
++            .registry
++            .default_state("minecraft:stone")
++            .unwrap();
++        for x in 0..16 {
++            for z in 0..16 {
++                game.world.set(x, 64, z, stone).unwrap();
++            }
++        }
++        game.player = Some(PlayerMotion::new(game.motion, Vec3::ZERO).unwrap());
++        bind_local_player(game, 20, 123);
++    }
++
++    fn add(game: &mut super::Game<'_>, id: u32, name: &str, at: Vec3) -> MobRef {
++        let kind = game.res.mob_types().get(name).unwrap().clone();
++        let mut m = Mob::new(id, kind, at, 0.0);
++        m.on_ground = true;
++        game.mobs.push(m);
++        game.mob(game.entity(id).unwrap()).unwrap()
++    }
++
++    #[test]
++    #[ignore = "daily"]
++    fn breaks_with_progress_and_only_removes_when_done() {
++        with_game(|game| {
++            level(game);
++            let dirt = game
++                .pack
++                .assets
++                .registry
++                .default_state("minecraft:dirt")
++                .unwrap();
++            game.world.set(4, 65, 3, dirt).unwrap();
++            let zombie = add(game, 40, "minecraft:zombie", Vec3::new(3.5, 65.0, 3.5));
++            assert!(game.mob_break_block(zombie, [4, 65, 3], true));
++            assert_eq!(game.world.block(4, 65, 3), dirt);
++            game.world.game_time += 1;
++            game.tick_mobs().unwrap();
++            assert_eq!(game.world.block(4, 65, 3), dirt);
++            let job = game.mob_break_jobs.get(&40).unwrap();
++            assert!(job.progress > 0.0 && job.progress < 1.0);
++            assert!((1..=9).contains(&job.stage));
++            let mut ticks = 1;
++            while game.world.block(4, 65, 3) == dirt && ticks < 120 {
++                game.world.game_time += 1;
++                game.tick_mobs().unwrap();
++                ticks += 1;
++            }
++            assert_ne!(game.world.block(4, 65, 3), dirt);
++            assert!(game.mob_break_jobs.get(&40).is_none());
++
++            game.world.set(4, 65, 3, dirt).unwrap();
++            assert!(game.mob_break_block(zombie, [4, 65, 3], false));
++            assert!(game.mob_stop_breaking_block(zombie));
++            for _ in 0..30 {
++                game.world.game_time += 1;
++                game.tick_mobs().unwrap();
++            }
++            assert_eq!(game.world.block(4, 65, 3), dirt);
++        });
++    }
++}
+diff --git a/crates/horizon-client/src/mobs.rs b/crates/horizon-client/src/mobs.rs
+index 90b99124..94206483 100644
+--- a/crates/horizon-client/src/mobs.rs
++++ b/crates/horizon-client/src/mobs.rs
+@@ -2125,6 +2125,18 @@ pub fn after_break(events: &mut Vec<MobEvent>, asks: bool, mob: u32, start: usiz
+     }
+ }
+ 
++/// NCLR: one mob's active block-breaking job (`mob_break_block`), kept on the
++/// server tick state and not saved. `progress` runs from 0 to 1; `stage` is the
++/// last crack stage (0..=9) sent, -1 before the first.
++#[derive(Clone, Debug)]
++pub struct MobBreakJob {
++    pub pos: [i32; 3],
++    pub drop: bool,
++    pub state: horizon_world::registry::BlockStateId,
++    pub progress: f32,
++    pub stage: i32,
++}
++
+ /// Events a mob tick asks the game to act on.
+ #[derive(Clone, Debug)]
+ pub enum MobEvent {
+diff --git a/crates/horizon-mod-api-gen/src/wire/calls.rs b/crates/horizon-mod-api-gen/src/wire/calls.rs
+index 560e89fa..f816ce89 100644
+--- a/crates/horizon-mod-api-gen/src/wire/calls.rs
++++ b/crates/horizon-mod-api-gen/src/wire/calls.rs
+@@ -1642,6 +1642,8 @@ pub(super) const APPENDED_IMPORTS: &[(&str, &str)] = &[
+     ("BackendMut", "mob_set_flight_intent"),
+     ("ClientHost", "preview_placement"),
+     ("BackendMut", "entity_set_riding_offset"),
++    ("BackendMut", "mob_break_block"),
++    ("BackendMut", "mob_stop_breaking_block"),
+ ];
+ 
+ // Upstream appends new host calls into the method list; NCLR's numeric wire contract
+diff --git a/crates/horizon-mod-vocab/src/host/mobs.rs b/crates/horizon-mod-vocab/src/host/mobs.rs
+index bdb551c8..ec545894 100644
+--- a/crates/horizon-mod-vocab/src/host/mobs.rs
++++ b/crates/horizon-mod-vocab/src/host/mobs.rs
+@@ -662,4 +662,35 @@ pub trait MobsBackendMut {
+     /// Set local center and full dimensions for slot 0..8. None removes it.
+     #[access(WorldOnly)]
+     fn mob_set_hit_part(&mut self, mob: MobRef, part: u32, center: Option<[f32; 3]>, size: [f32; 3]) -> bool;
++    /// Side: server.
++    /// Starts (or continues) `mob` breaking the block at `pos` with mining
++    /// progress over the following server ticks. Each tick adds the block's
++    /// `BlockBehaviour.getDestroyProgress` from its hardness, `mob`'s main-hand
++    /// tool speed (1 without a tool) and whether it is on the ground (the
++    /// airborne divisor of 5); the crack stage (0..=9) is sent to players within
++    /// 32 blocks as `ServerLevel.destroyBlockProgress` when it changes. When the
++    /// progress reaches 1 the block breaks through the game's own mob break:
++    /// `LivingDestroyBlockEvent` can still cancel it, and with `drop` true the
++    /// block's loot is rolled with `mob` as the breaking entity; the break
++    /// particles and sound play. The mob is not moved, its AI is not paused, and
++    /// its tool takes no durability damage.
++    /// The job stops without breaking the block when the block leaves `pos`
++    /// (or becomes unbreakable, hardness -1), the mob dies or is removed, the
++    /// mob's feet are more than 6 blocks from the block's centre, or the
++    /// `mob_griefing` rule (`EntityMobGriefingEvent`), `canEntityDestroy` or a
++    /// mod's `mob_griefing` answer refuses. Calling again for the same `pos`
++    /// keeps the progress and updates `drop`; another `pos` cancels the old
++    /// job and starts over there. Returns whether `mob` is now breaking `pos`;
++    /// false for a stale handle, a non-mob, a dead or removed mob, air, an
++    /// unbreakable block, a refusal above, or on a client. If a job was active
++    /// at another position it is cancelled first.
++    #[access(WorldOnly)]
++    fn mob_break_block(&mut self, mob: MobRef, pos: [i32; 3], drop: bool) -> bool;
++    /// Side: server.
++    /// Stops the block-breaking job `mob_break_block` started for `mob`, if
++    /// any, and removes its crack from the players around. True if a job was
++    /// stopped; false for a stale handle, a non-mob or when nothing was
++    /// breaking.
++    #[access(WorldOnly)]
++    fn mob_stop_breaking_block(&mut self, mob: MobRef) -> bool;
+ }

@@ -119,13 +119,14 @@ PREVIEW_RENDER_PATCH="$ROOT/patches/nclr-keybinds-preview-render.patch"
 VISIBILITY_PATCH="$ROOT/patches/nclr-terrain-visibility.patch"
 PASSENGER_API_PATCH="$ROOT/patches/nclr-entity-passenger-api.patch"
 FRAMEGEN_PATCH="$ROOT/patches/nclr-framegen-performance.patch"
+MOB_BREAK_PATCH="$ROOT/patches/nclr-mob-break-block.patch"
 
 # Existing builds may already have any of the independent overlays below.
 # Include them in the scratch reverse check: the preview and passenger
 # overlays change files also touched by earlier patches in the series.
 check_current_overlays() {
     local overlay
-    for overlay in "$PREVIEW_RENDER_PATCH" "$VISIBILITY_PATCH" "$PASSENGER_API_PATCH" "$FRAMEGEN_PATCH"; do
+    for overlay in "$PREVIEW_RENDER_PATCH" "$VISIBILITY_PATCH" "$PASSENGER_API_PATCH" "$FRAMEGEN_PATCH" "$MOB_BREAK_PATCH"; do
         if apply_horizon_patch --reverse --check "$overlay" 2>/dev/null; then
             set -- "$@" "$overlay"
         fi
@@ -374,6 +375,11 @@ fi
 
 if ! apply_horizon_patch --reverse --check "$FRAMEGEN_PATCH" 2>/dev/null; then
     apply_horizon_patch "$FRAMEGEN_PATCH"
+fi
+
+# Mod API: a mob mines a block over time and breaks it when the job finishes.
+if ! apply_horizon_patch --reverse --check "$MOB_BREAK_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$MOB_BREAK_PATCH"
 fi
 
 # The two standalone source directories belong to the new protocol layer.
