@@ -224,7 +224,7 @@ fn registry_accepts_large_packages_up_to_64_mib_and_rejects_over_limit() {
         boundary
             .accept(snapshot(2, vec![entry], vec![]))
             .unwrap_err()
-            .contains("invalid metadata")
+            .contains("file.size=67108865 bytes, expected 1..=67108864")
     );
     assert_eq!(boundary.snapshot.as_ref().unwrap().revision, 1);
 }
