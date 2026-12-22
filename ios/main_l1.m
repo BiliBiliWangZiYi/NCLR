@@ -972,6 +972,7 @@ static BOOL NCLRAuthCanRenewAccount(NSString *accountKey) {
 
 
 extern uint32_t horizon_ios_boot_stage(int reset);
+extern uint32_t horizon_ios_menu_tasks(int reset);
 
 // Keep the launcher and winit windows independent. Never take key status
 // from winit or make this window a candidate for the touch bridge.
@@ -992,6 +993,12 @@ extern uint32_t horizon_ios_boot_stage(int reset);
 @property(nonatomic) CFTimeInterval began;
 @property(nonatomic) NSInteger lastSecond;
 @property(nonatomic) NSInteger stage;
+@property(nonatomic) NSInteger resourceStage;
+@property(nonatomic, strong) UILabel *resourceStatus;
+@property(nonatomic) BOOL completed;
+@property(nonatomic, copy) dispatch_block_t afterPresentation;
+@property(nonatomic) BOOL firstTick;
+- (void)afterFirstFrame:(dispatch_block_t)action;
 - (void)presentInScene:(UIWindowScene *)scene;
 - (void)refresh;
 - (void)dismissLoading;
@@ -1016,16 +1023,30 @@ extern uint32_t horizon_ios_boot_stage(int reset);
     self.view.backgroundColor = NCLRDarkMode ? [UIColor colorWithRed:.045 green:.075 blue:.077 alpha:1]
                                              : [UIColor colorWithRed:.95 green:.98 blue:.97 alpha:1];
     UIImage *image = [UIImage imageNamed:NCLRDarkMode ? @"BrandIconDark" : @"BrandIcon"];
-    self.icon = [[UIImageView alloc] initWithImage:image ?: [UIImage imageNamed:@"BrandIcon"]];
+    if (!image) image = [UIImage imageNamed:@"BrandIcon"];
+    // Crop the actual pixels before scaling. UIImageView may replace its layer
+    // contents during layout, so do not rely on a custom contentsRect.
+    CGImageRef source = image.CGImage;
+    if (source) {
+        CGRect bounds = CGRectMake(0, 0, CGImageGetWidth(source), CGImageGetHeight(source));
+        CGFloat inset = round(MIN(bounds.size.width, bounds.size.height) * .035);
+        CGImageRef crop = CGImageCreateWithImageInRect(source, CGRectInset(bounds, inset, inset));
+        if (crop) {
+            image = [UIImage imageWithCGImage:crop scale:image.scale orientation:image.imageOrientation];
+            CGImageRelease(crop);
+        }
+    }
+    self.icon = [[UIImageView alloc] initWithImage:image];
     self.icon.contentMode = UIViewContentModeScaleAspectFit;
-    self.icon.layer.cornerCurve = kCACornerCurveContinuous;
+    self.icon.layer.cornerCurve = kCACornerCurveCircular;
     self.icon.clipsToBounds = YES;
     UILabel *brand = [self label:13 weight:UIFontWeightBold];
     brand.attributedText = [[NSAttributedString alloc] initWithString:@"NCLR" attributes:@{NSKernAttributeName:@4}];
     self.status = [self label:20 weight:UIFontWeightSemibold];
     self.count = [self label:13 weight:UIFontWeightMedium];
     self.elapsed = [self label:13 weight:UIFontWeightMedium];
-    self.count.textColor = self.elapsed.textColor = NCLRSidebarUnselectedForeground();
+    self.resourceStatus = [self label:13 weight:UIFontWeightRegular];
+    self.resourceStatus.textColor = self.count.textColor = self.elapsed.textColor = NCLRSidebarUnselectedForeground();
     self.elapsed.font = [UIFont monospacedDigitSystemFontOfSize:13 weight:UIFontWeightMedium];
     self.count.textAlignment = NSTextAlignmentLeft;
     self.elapsed.textAlignment = NSTextAlignmentRight;
@@ -1036,7 +1057,7 @@ extern uint32_t horizon_ios_boot_stage(int reset);
     row.distribution = UIStackViewDistributionFillEqually;
     UIView *slot = [UIView new];
     [slot addSubview:self.icon];
-    self.stack = [[UIStackView alloc] initWithArrangedSubviews:@[slot,brand,self.status,self.bar,row]];
+    self.stack = [[UIStackView alloc] initWithArrangedSubviews:@[slot,brand,self.status,self.resourceStatus,self.bar,row]];
     self.stack.axis = UILayoutConstraintAxisVertical;
     self.stack.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:self.stack];
@@ -1047,11 +1068,12 @@ extern uint32_t horizon_ios_boot_stage(int reset);
         width, [self.stack.widthAnchor constraintLessThanOrEqualToAnchor:safe.widthAnchor multiplier:.76],
         [self.stack.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor],
         [self.stack.centerYAnchor constraintEqualToAnchor:safe.centerYAnchor],
-        [slot.heightAnchor constraintEqualToAnchor:self.stack.heightAnchor multiplier:.40],
+        [slot.heightAnchor constraintEqualToAnchor:self.stack.heightAnchor multiplier:.34],
         [self.bar.heightAnchor constraintEqualToConstant:5]
     ]];
-    self.stack.spacing = 13;
-    [self.stack setCustomSpacing:23 afterView:brand];
+    self.stack.spacing = 11;
+    [self.stack setCustomSpacing:17 afterView:brand];
+    [self.stack setCustomSpacing:6 afterView:self.status];
     if (!UIAccessibilityIsReduceMotionEnabled()) {
         CABasicAnimation *floatUp = [CABasicAnimation animationWithKeyPath:@"transform.translation.y"];
         floatUp.fromValue = @0;
@@ -1070,14 +1092,15 @@ extern uint32_t horizon_ios_boot_stage(int reset);
     CGFloat side = MIN(CGRectGetWidth(slot), CGRectGetHeight(slot));
     self.icon.bounds = CGRectMake(0,0,side,side);
     self.icon.center = CGPointMake(CGRectGetMidX(slot),CGRectGetMidY(slot));
-    self.icon.layer.cornerRadius = side * .24;
+    self.icon.layer.cornerRadius = side * .28;
 }
 
 - (void)presentInScene:(UIWindowScene *)scene {
     if (!scene) return;
     horizon_ios_boot_stage(1);
+    horizon_ios_menu_tasks(1);
     self.began = CACurrentMediaTime();
-    self.lastSecond = self.stage = -1;
+    self.lastSecond = self.stage = self.resourceStage = -1;
     self.overlay = [[NCLRLoadingWindow alloc] initWithWindowScene:scene];
     self.overlay.windowLevel = UIWindowLevelNormal + 2;
     self.overlay.overrideUserInterfaceStyle = NCLRThemeOverrideStyle();
@@ -1085,16 +1108,55 @@ extern uint32_t horizon_ios_boot_stage(int reset);
     self.overlay.hidden = NO;
     [self loadViewIfNeeded];
     [self refresh];
+    [self.overlay layoutIfNeeded];
+    [self.view layoutIfNeeded];
+}
+
+// Let UIKit commit the overlay before winit takes the main thread. The first
+// display callback can precede the commit, so wait for the following refresh.
+- (void)afterFirstFrame:(dispatch_block_t)action {
+    self.afterPresentation = action;
+    CADisplayLink *link = [CADisplayLink displayLinkWithTarget:self selector:@selector(presentationTick:)];
+    [link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+}
+
+- (void)presentationTick:(CADisplayLink *)link {
+    if (!self.firstTick) {
+        self.firstTick = YES;
+        return;
+    }
+    [link invalidate];
+    dispatch_block_t action = self.afterPresentation;
+    self.afterPresentation = nil;
+    if (!action) return;
+    // Run outside display delivery and the dispatch queue: winit pumps its own loop.
+    CFRunLoopRef loop = CFRunLoopGetMain();
+    CFRunLoopPerformBlock(loop, kCFRunLoopDefaultMode, action);
+    CFRunLoopWakeUp(loop);
 }
 
 - (void)refresh {
     if (!self.overlay) return;
     NSInteger seconds = (NSInteger)(CACurrentMediaTime() - self.began);
-    NSInteger next = horizon_ios_boot_stage(0);
-    if (next >= 11) {
-        [self dismissLoading];
+    if (self.completed) return;
+    NSInteger resource = horizon_ios_boot_stage(0);
+    if (resource >= 11) {
+        self.completed = YES;
+        // The engine also releases the overlay on errors and synchronous starts.
+        if (!(horizon_ios_menu_tasks(0) & (1u << 9))) {
+            [self dismissLoading];
+            return;
+        }
+        self.status.text = @"主菜单已就绪";
+        self.resourceStatus.text = @"正在进入游戏";
+        self.count.text = @"已完成  10 / 10  ·  100%";
+        [self.bar setProgress:1 animated:NO];
+        [UIView animateWithDuration:UIAccessibilityIsReduceMotionEnabled() ? 0 : .18
+                         animations:^{ self.view.alpha = 0; }
+                         completion:^(BOOL finished) { [self dismissLoading]; }];
         return;
     }
+    uint32_t tasks = horizon_ios_menu_tasks(0) & 0x1ffu;
     if (seconds != self.lastSecond) {
         self.lastSecond = seconds;
         self.elapsed.text = [NSString stringWithFormat:@"已用时  %02ld:%02ld", (long)seconds/60, (long)seconds%60];
@@ -1114,15 +1176,26 @@ extern uint32_t horizon_ios_boot_stage(int reset);
             }
         }
     }
-    if (next == self.stage) return;
-    self.stage = next;
-    NSArray *labels = @[@"正在启动游戏引擎", @"正在加载主菜单", @"正在读取游戏资源",
-                        @"正在加载方块数据", @"正在加载生物群系", @"正在构建资源表",
-                        @"正在加载碰撞数据", @"正在加载物品", @"正在加载合成配方",
-                        @"正在加载世界资源", @"世界资源已就绪"];
-    self.status.text = labels[next];
-    self.count.text = next ? [NSString stringWithFormat:@"加载阶段  %ld / 10", (long)next] : @"准备中";
-    [self.bar setProgress:next ? (next - 1) / 9.0f : 0 animated:!UIAccessibilityIsReduceMotionEnabled()];
+    if (resource != self.resourceStage) {
+        self.resourceStage = resource;
+        NSArray<NSString *> *lines = @[@"正在启动游戏引擎", @"后台 · 准备基础资源",
+            @"后台 · 游戏资源已读取", @"后台 · 方块数据已读取", @"后台 · 核心数据已就绪",
+            @"后台 · 资源表已生成", @"后台 · 正在绑定碰撞数据", @"后台 · 正在加载物品",
+            @"后台 · 正在加载合成配方", @"后台 · 正在整理世界资源", @"后台 · 世界资源已就绪"];
+        self.resourceStatus.text = lines[resource];
+    }
+    if ((NSInteger)tasks == self.stage) return;
+    self.stage = tasks;
+    // The atlas, panorama and graphics device can finish in any order.
+    NSArray<NSString *> *pending = @[@"正在读取启动配置", @"正在加载模组", @"正在初始化游戏组件",
+        @"正在启动资源加载器", @"正在解析资源包", @"正在加载菜单全景图", @"正在构建界面图集",
+        @"正在初始化渲染器", @"正在上传菜单纹理", @"正在绘制主菜单首帧"];
+    NSUInteger index = 0;
+    while (index < 9 && (tasks & (1u << index))) index++;
+    self.status.text = pending[index];
+    unsigned done = __builtin_popcount(tasks);
+    self.count.text = [NSString stringWithFormat:@"已完成  %u / 10  ·  %u%%", done, done * 10];
+    [self.bar setProgress:done / 10.0f animated:!UIAccessibilityIsReduceMotionEnabled()];
     UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, self.status.text);
 }
 
@@ -6523,12 +6596,12 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
 
 @interface NCLRGameLaunchCoordinator : NSObject
 + (int)runFromWindow:(UIWindow *)launcherWindow resources:(NSString *)resources
-            gameHome:(NSString *)game sessionPath:(NSString *)sessionPath;
+            gameHome:(NSString *)game sessionPath:(NSString *)sessionPath loading:(NCLRGameLoading *)loading;
 @end
 
 @implementation NCLRGameLaunchCoordinator
 + (int)runFromWindow:(UIWindow *)launcherWindow resources:(NSString *)resources
-            gameHome:(NSString *)game sessionPath:(NSString *)sessionPath {
+            gameHome:(NSString *)game sessionPath:(NSString *)sessionPath loading:(NCLRGameLoading *)loading {
     NSFileManager *files = NSFileManager.defaultManager;
     NSInteger screenLimit = launcherWindow.screen.maximumFramesPerSecond;
     BOOL highRefresh = screenLimit >= 120 && !NSProcessInfo.processInfo.isLowPowerModeEnabled;
@@ -6542,8 +6615,7 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
     // already-running UIApplication and drives its loop without a second
     // UIApplicationMain.
     NCLRDisplayCadence *cadence = [NCLRDisplayCadence new];
-    cadence.loading = [NCLRGameLoading new];
-    [cadence.loading presentInScene:launcherWindow.windowScene];
+    cadence.loading = loading;
     launcherWindow.userInteractionEnabled = NO;
     [launcherWindow resignKeyWindow];
     launcherWindow.hidden = YES;
@@ -7118,13 +7190,28 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
             setenv("HORIZON_OFFLINE_CAPE", capePath.UTF8String, 1);
         }
     }
-    int result = [NCLRGameLaunchCoordinator runFromWindow:self.view.window resources:resources
-                                                 gameHome:game sessionPath:sessionPath];
-    if (result == 5) {
-        [self showLaunchError:@"无法为游戏主线程预留足够的栈空间。请关闭其他应用后重试，或尝试独立安装 NCLR。"];
-    } else if (result != 0) {
-        [self showLaunchError:@"引擎未接受启动请求，请重新登录或重新启动应用。"];
-    }
+    UIWindow *window = self.view.window;
+    NCLRGameLoading *loading = [NCLRGameLoading new];
+    self.launchScheduled = YES;
+    [loading presentInScene:window.windowScene];
+    [loading afterFirstFrame:^{
+        self.launchScheduled = NO;
+        if (!loading.overlay || !window.windowScene || self.viewIfLoaded.window != window ||
+            window.windowScene.activationState != UISceneActivationStateForegroundActive) {
+            [loading dismissLoading];
+            unsetenv("HORIZON_SESSION_FILE");
+            [files removeItemAtPath:sessionPath error:nil];
+            [self updateLaunchControlsAnimated:NO];
+            return;
+        }
+        int result = [NCLRGameLaunchCoordinator runFromWindow:window resources:resources
+                                                     gameHome:game sessionPath:sessionPath loading:loading];
+        if (result == 5) {
+            [self showLaunchError:@"无法为游戏主线程预留足够的栈空间。请关闭其他应用后重试，或尝试独立安装 NCLR。"];
+        } else if (result != 0) {
+            [self showLaunchError:@"引擎未接受启动请求，请重新登录或重新启动应用。"];
+        }
+    }];
 }
 
 - (void)prepareProgress:(NSNotification *)note {

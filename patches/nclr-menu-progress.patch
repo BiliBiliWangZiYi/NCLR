@@ -1,0 +1,127 @@
+--- a/crates/horizon-client/src/entry.rs
++++ b/crates/horizon-client/src/entry.rs
+@@ -383,6 +383,24 @@
+     IOS_VIRTUAL_MOUSE_MODE.load(Ordering::SeqCst)
+ }
+
++// Startup jobs finish on different threads. Each bit records one completed
++// menu prerequisite, so parallel work and retries cannot double-count.
++#[cfg(target_os = "ios")]
++static IOS_MENU_TASKS: AtomicU32 = AtomicU32::new(0);
++
++#[cfg(target_os = "ios")]
++pub fn ios_menu_tasks(reset: bool) -> u32 {
++    if reset {
++        IOS_MENU_TASKS.store(0, Ordering::Relaxed);
++    }
++    IOS_MENU_TASKS.load(Ordering::Relaxed)
++}
++
++#[cfg(target_os = "ios")]
++pub(crate) fn ios_menu_task(index: u32) {
++    IOS_MENU_TASKS.fetch_or(1 << index, Ordering::Relaxed);
++}
++
+ /// iOS startup: the app has no command line, so the shell supplies the resource
+ /// directory and the writable game directory. The synthetic command line is
+ /// accepted by the same parser the desktop executable uses.
+@@ -402,6 +420,8 @@
+     let options = game::Options::validate(launch.clone())
+         .map_err(|error| error.to_string())?
+         .ok_or_else(|| "iOS startup cannot use --help".to_owned())?;
++    #[cfg(target_os = "ios")]
++    crate::entry::ios_menu_task(0);
+     Ok(Startup {
+         launch,
+         options,
+@@ -539,6 +559,8 @@
+     game::startup_progress::install(side == "server");
+     // Mod loading emits refusals; both client and dedicated logs must exist first.
+     let (packages, _loaded_code) = load(&native, &launch);
++    #[cfg(target_os = "ios")]
++    crate::entry::ios_menu_task(1);
+     log::info!("Horizon: startup: mods and wasm inventory loaded");
+     if !is_convert {
+         crash::install(home.clone(), side);
+@@ -605,6 +627,8 @@
+     // engine's fluid tag check asks here for the ids it may name (#22352).
+     horizon_items::items::install_declared_fluids(mod_api::__private::declared_fluid_ids);
+     install_client_hooks();
++    #[cfg(target_os = "ios")]
++    crate::entry::ios_menu_task(2);
+     raise_open_file_limit();
+     log::info!("Horizon: startup: hooks installed; entering game::run_with");
+     if let Err(error) = game::run_with(options, native, packages) {
+--- a/crates/horizon-client/src/game/runtime/resource_loader.rs
++++ b/crates/horizon-client/src/game/runtime/resource_loader.rs
+@@ -288,6 +288,8 @@
+         &progress,
+     )?;
+     log::info!("Horizon: startup: resource loader spawned; creating the startup menu");
++    #[cfg(target_os = "ios")]
++    crate::entry::ios_menu_task(3);
+     let menu = startup_menu::StartupMenu::new(&options, pack_error.as_deref())?;
+     let loading = Loading {
+         window: None,
+--- a/crates/horizon-client/src/game/runtime/resource_tables.rs
++++ b/crates/horizon-client/src/game/runtime/resource_tables.rs
+@@ -177,18 +177,27 @@
+     /// The resolved resource generation, including the base layer and pack filters.
+     /// Its splash pool is empty until `with_splashes`.
+     pub fn load(root: &horizon_assets::resource_source::ResourceSource) -> Result<Self> {
++        #[cfg(target_os = "ios")]
++        crate::entry::ios_menu_task(4);
+         // The title screen waits for both: the panorama's six faces decode
+         // beside the atlas.
+         std::thread::scope(|scope| {
+             let panorama = named_scope(scope, "panorama", || {
+                 startup::time("ui.panorama", || {
+-                    horizon_client::gfx::panorama::Faces::load(root, root)
++                    let faces = horizon_client::gfx::panorama::Faces::load(root, root);
++                    #[cfg(target_os = "ios")]
++                    crate::entry::ios_menu_task(5);
++                    faces
+                 })
+             });
+             let mod_image = mod_image_slot();
+             let atlas = startup::time("ui.atlas", || {
+                 HudAtlas::build_over_with_image(root, root, mod_image)
+             });
++            #[cfg(target_os = "ios")]
++            if atlas.is_ok() {
++                crate::entry::ios_menu_task(6);
++            }
+             let panorama = panorama
+                 .join()
+                 .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
+--- a/crates/horizon-client/src/game/runtime/loading_screen.rs
++++ b/crates/horizon-client/src/game/runtime/loading_screen.rs
+@@ -230,6 +230,8 @@
+         ) {
+             Ok(r) => {
+                 log::info!("Horizon: startup: boot renderer ready");
++                #[cfg(target_os = "ios")]
++                crate::entry::ios_menu_task(7);
+                 self.renderer = Some(r)
+             },
+             Err(e) => {
+@@ -315,6 +317,8 @@
+                 // renderer reads it at the handoff, as the game does after its first frame.
+                 if let Some(gui) = &mut self.gui {
+                     gui.atlas.pack_pixels();
++                    #[cfg(target_os = "ios")]
++                    crate::entry::ios_menu_task(8);
+                 }
+             }
+             Err(e) => self.error = Some(e),
+@@ -408,6 +412,10 @@
+                 Ok(_) => {}
+                 Err(e) => log::warn!("Horizon: loading screen frame failed: {e}"),
+             }
++        }
++        #[cfg(target_os = "ios")]
++        if self.title_drawn {
++            crate::entry::ios_menu_task(9);
+         }
+         if !self.shown {
+             self.shown = true;

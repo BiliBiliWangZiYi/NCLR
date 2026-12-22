@@ -127,13 +127,14 @@ BRANDING_PATCH="$ROOT/patches/nclr-branding.patch"
 TOAST_PATCH="$ROOT/patches/nclr-advancement-toasts.patch"
 COMMAND_PATCH="$ROOT/patches/nclr-clicked-commands.patch"
 BOOK_PROMPT_PATCH="$ROOT/patches/nclr-book-prompt.patch"
+MENU_PROGRESS_PATCH="$ROOT/patches/nclr-menu-progress.patch"
 
 # Existing builds may already have any of the independent overlays below.
 # Include them in the scratch reverse check: the preview and passenger
 # overlays change files also touched by earlier patches in the series.
 check_current_overlays() {
     local overlay
-    for overlay in "$PREVIEW_RENDER_PATCH" "$VISIBILITY_PATCH" "$TERRAIN_GUARDS_PATCH" "$PASSENGER_API_PATCH" "$FRAMEGEN_PATCH" "$GRAPHICS_PREFS_PATCH" "$IOS_RENDER_RESUME_PATCH" "$GAME_LOADING_PATCH" "$BRANDING_PATCH" "$TOAST_PATCH" "$COMMAND_PATCH" "$BOOK_PROMPT_PATCH"; do
+    for overlay in "$PREVIEW_RENDER_PATCH" "$VISIBILITY_PATCH" "$TERRAIN_GUARDS_PATCH" "$PASSENGER_API_PATCH" "$FRAMEGEN_PATCH" "$GRAPHICS_PREFS_PATCH" "$IOS_RENDER_RESUME_PATCH" "$GAME_LOADING_PATCH" "$BRANDING_PATCH" "$TOAST_PATCH" "$COMMAND_PATCH" "$BOOK_PROMPT_PATCH" "$MENU_PROGRESS_PATCH"; do
         if apply_horizon_patch --reverse --check "$overlay" 2>/dev/null; then
             set -- "$@" "$overlay"
         fi
@@ -411,6 +412,9 @@ if ! apply_horizon_patch --reverse --check "$COMMAND_PATCH" 2>/dev/null; then
 fi
 if ! apply_horizon_patch --reverse --check "$BOOK_PROMPT_PATCH" 2>/dev/null; then
     apply_horizon_patch "$BOOK_PROMPT_PATCH"
+fi
+if ! apply_horizon_patch --reverse --check "$MENU_PROGRESS_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$MENU_PROGRESS_PATCH"
 fi
 python3 "$ROOT/scripts/brand-client.py" "$HORIZON_DIR"
 

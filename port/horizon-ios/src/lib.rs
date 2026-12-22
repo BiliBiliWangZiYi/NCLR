@@ -215,6 +215,16 @@ pub extern "C" fn horizon_ios_boot_stage(reset: i32) -> u32 {
     { let _ = reset; 11 }
 }
 
+/// Independent completion bits for the launcher. World loading may continue
+/// after the title is interactive, so it is not part of the menu denominator.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_menu_tasks(reset: i32) -> u32 {
+    #[cfg(target_os = "ios")]
+    { horizon_client::entry::ios_menu_tasks(reset != 0) }
+    #[cfg(not(target_os = "ios"))]
+    { let _ = reset; 0 }
+}
+
 /// Whether a screen owns the fingers (the title, a menu, a dialog): the only
 /// state in which the shell's virtual mouse sends a right click.
 #[unsafe(no_mangle)]

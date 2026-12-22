@@ -103,7 +103,7 @@ if nclr_uses_swift_sidebar "$MAIN_SOURCE"; then
         grep -Fq -- '-[NCLRHomeController renderLandscape:]' "$OUT/launcher-symbols.txt"
         grep -Fq '_OBJC_CLASS_$_NCLRLauncherPageContent' "$OUT/launcher-symbols.txt"
         grep -Fq '_OBJC_CLASS_$_NCLRLauncherModalToolbar' "$OUT/launcher-symbols.txt"
-        grep -Fq '+[NCLRGameLaunchCoordinator runFromWindow:resources:gameHome:sessionPath:]' "$OUT/launcher-symbols.txt"
+        grep -Fq '+[NCLRGameLaunchCoordinator runFromWindow:resources:gameHome:sessionPath:loading:]' "$OUT/launcher-symbols.txt"
         grep -Fq '_horizon_ios_run' "$OUT/launcher-symbols.txt"
     fi
     if grep -Fq 'moreServerVersionsChanged:' "$MAIN_SOURCE"; then

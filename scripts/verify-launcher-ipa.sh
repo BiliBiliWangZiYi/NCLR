@@ -146,7 +146,7 @@ if nclr_uses_swift_sidebar "$SOURCE"; then
     if nclr_uses_swift_page_content "$SOURCE"; then
         grep -Fq '_OBJC_CLASS_$_NCLRLauncherPageContent' "$UPLOAD/symbols.txt"
         grep -Fq '_OBJC_CLASS_$_NCLRLauncherModalToolbar' "$UPLOAD/symbols.txt"
-        grep -Fq '+[NCLRGameLaunchCoordinator runFromWindow:resources:gameHome:sessionPath:]' "$UPLOAD/symbols.txt"
+        grep -Fq '+[NCLRGameLaunchCoordinator runFromWindow:resources:gameHome:sessionPath:loading:]' "$UPLOAD/symbols.txt"
         grep -Fq '_horizon_ios_run' "$UPLOAD/symbols.txt"
     fi
     grep -Fq 's11NCLRSidebar' "$UPLOAD/symbols.txt"

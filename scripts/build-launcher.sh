@@ -109,7 +109,7 @@ sources = [
     root / "patches/nclr-framegen-performance.patch",
     root / "patches/nclr-ios-graphics-preferences.patch",
     root / "patches/nclr-ios-render-resume.patch",
-    root / "patches/nclr-game-loading.patch",
+    root / "patches/nclr-game-loading.patch", root / "patches/nclr-menu-progress.patch",
     root / "patches/nclr-advancement-toasts.patch",
     root / "patches/nclr-clicked-commands.patch",
     root / "patches/nclr-book-prompt.patch",
