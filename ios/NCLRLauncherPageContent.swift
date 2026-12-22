@@ -286,6 +286,8 @@ private struct LauncherRow: Identifiable {
 private struct LauncherPage: View {
     let page: String
     @ObservedObject var model: LauncherPageModel
+    @State private var selectingMods = false
+    @State private var selectedModIDs: Set<String> = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -309,22 +311,55 @@ private struct LauncherPage: View {
 
     private func toolbarPage(title: String) -> some View {
         content
-            .navigationTitle(title)
+            .navigationTitle(selectingMods ? "已选 \(selectedModIDs.count) 项" : title)
             .navigationBarTitleDisplayMode(.inline)
+            .onChange(of: model.rows.map(\.id)) { _ in
+                if selectingMods { endModSelection() }
+            }
             .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    if selectingMods {
+                        Button("取消", action: endModSelection)
+                            .tint(model.color("toolbarForeground"))
+                    }
+                }
                 ToolbarItemGroup(placement: .primaryAction) {
                     switch page {
                     case "versions":
                         toolbarButton("添加版本", symbol: "plus", action: "add")
                     case "touch":
                         toolbarButton("编辑布局", symbol: "slider.horizontal.3", action: "edit")
+                    case "mods" where selectingMods:
+                        let allSelected = selectedModIDs.count == model.rows.count
+                        Button(allSelected ? "取消全选" : "全选") {
+                            selectedModIDs = allSelected ? [] : Set(model.rows.map(\.id))
+                        }
+                        .tint(model.color("toolbarForeground"))
+                        Button(role: .destructive) {
+                            model.action("deleteSelectedMods", ["ids": Array(selectedModIDs)])
+                        } label: {
+                            Label("删除所选模组", systemImage: "trash")
+                        }
+                        .tint(.red)
+                        .disabled(selectedModIDs.isEmpty)
+                        .accessibilityIdentifier("nclr.mods.deleteSelected")
                     default:
+                        if page == "mods" && !model.rows.isEmpty {
+                            Button("选择") { selectingMods = true }
+                                .tint(model.color("toolbarForeground"))
+                                .accessibilityIdentifier("nclr.mods.select")
+                        }
                         toolbarButton(page == "mods" ? "导入模组" : "导入",
                                       symbol: "square.and.arrow.down", action: "import")
                         toolbarButton("下载", symbol: "arrow.down.circle", action: "download")
                     }
                 }
             }
+    }
+
+    private func endModSelection() {
+        selectedModIDs.removeAll()
+        selectingMods = false
     }
 
     private func toolbarButton(_ title: String, symbol: String, action: String) -> some View {
@@ -542,6 +577,39 @@ private struct LauncherPage: View {
         }
     }
 
+    private func resourceLabel(_ row: LauncherRow) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            text(row.title, 14, .semibold, "rowTitle")
+            text(row.detail, 10, .regular, "detail")
+            if row.warning {
+                text("版本不一致，可能不兼容", 11, .medium, "orange")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func selectableMod(_ row: LauncherRow) -> some View {
+        let selected = selectedModIDs.contains(row.id)
+        return Button {
+            if selected { selectedModIDs.remove(row.id) }
+            else { selectedModIDs.insert(row.id) }
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                    .font(.title2)
+                    .foregroundColor(model.color(selected ? "accent" : "detail"))
+                    .accessibilityHidden(true)
+                resourceLabel(row)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .frame(minHeight: 68)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
     private var resources: some View {
         Group {
             if !model.text("refusals").isEmpty {
@@ -565,48 +633,49 @@ private struct LauncherPage: View {
             }
             ForEach(model.rows) { row in
                 card {
-                    HStack(spacing: 12) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            text(row.title, 14, .semibold, "rowTitle")
-                            text(row.detail, 10, .regular, "detail")
-                            if row.warning {
-                                text("版本不一致，可能不兼容", 11, .medium, "orange")
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        if page == "mods" || page == "pack" {
-                            if page == "mods" {
-                                Toggle(row.title, isOn: Binding(get: { row.enabled }, set: { enabled in
-                                    model.action("toggle", ["index": row.index, "enabled": enabled])
-                                }))
-                                .labelsHidden()
-                                .fixedSize()
-                            }
-                            Menu {
-                                if page == "mods" {
-                                    Button {
-                                        model.action("details", ["index": row.index])
-                                    } label: {
-                                        Label("详情", systemImage: "info.circle")
-                                    }
-                                }
-                                Button(role: .destructive) {
-                                    model.action("delete", ["index": row.index, "id": row.id])
-                                } label: {
-                                    Label("删除", systemImage: "trash")
-                                }
-                            } label: {
-                                Image(systemName: "ellipsis")
-                                    .frame(width: 44, height: 44)
-                            }
-                            .accessibilityLabel("管理 " + row.title)
-                        }
+                    if selectingMods {
+                        selectableMod(row)
+                    } else {
+                        resourceControls(row)
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
                 }
             }
         }
+    }
+
+    private func resourceControls(_ row: LauncherRow) -> some View {
+        HStack(spacing: 12) {
+            resourceLabel(row)
+            if page == "mods" || page == "pack" {
+                if page == "mods" {
+                    Toggle(row.title, isOn: Binding(get: { row.enabled }, set: { enabled in
+                        model.action("toggle", ["index": row.index, "enabled": enabled])
+                    }))
+                    .labelsHidden()
+                    .fixedSize()
+                }
+                Menu {
+                    if page == "mods" {
+                        Button {
+                            model.action("details", ["index": row.index])
+                        } label: {
+                            Label("详情", systemImage: "info.circle")
+                        }
+                    }
+                    Button(role: .destructive) {
+                        model.action("delete", ["index": row.index, "id": row.id])
+                    } label: {
+                        Label("删除", systemImage: "trash")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("管理 " + row.title)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
     }
 
     private func touch(width: CGFloat) -> some View {

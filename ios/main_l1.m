@@ -3662,19 +3662,34 @@ static NSDictionary<NSString *, NSNumber *> *NCLRReadModSwitches(NSString *path)
     return switches;
 }
 
-static void NCLRWriteModSwitch(NSString *identifier, BOOL enabled, BOOL remove) {
-    if (identifier.length == 0) return;
+// A nil value removes the selected switches in one atomic rewrite.
+static BOOL NCLRUpdateModSwitches(NSSet<NSString *> *identifiers, NSNumber *enabled) {
+    if (!identifiers.count) return YES;
     NSString *path = NCLRModSwitchesPath();
-    NSString *text = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil] ?: @"";
+    NSError *error = nil;
+    NSString *text = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:&error];
+    if (!text) {
+        if (![error.domain isEqual:NSCocoaErrorDomain] || error.code != NSFileReadNoSuchFileError) return NO;
+        if (!enabled) return YES;
+        text = @"";
+    }
     NSMutableArray<NSString *> *lines = [NSMutableArray array];
-    NSString *prefix = [NSString stringWithFormat:@"mod.%@:", identifier];
     for (NSString *line in [text componentsSeparatedByString:@"\n"]) {
-        if (line.length == 0 || [line hasPrefix:prefix]) continue;
+        if ([line hasPrefix:@"mod."]) {
+            NSRange colon = [line rangeOfString:@":"];
+            if (colon.location != NSNotFound &&
+                [identifiers containsObject:[line substringWithRange:NSMakeRange(4, colon.location - 4)]]) continue;
+        }
         [lines addObject:line];
     }
-    if (!remove) [lines addObject:[NSString stringWithFormat:@"mod.%@:%@", identifier, enabled ? @"true" : @"false"]];
-    [[lines componentsJoinedByString:@"\n"] writeToFile:path atomically:YES
-        encoding:NSUTF8StringEncoding error:nil];
+    if (enabled) {
+        if (lines.count && lines.lastObject.length == 0) [lines removeLastObject];
+        for (NSString *identifier in identifiers) {
+            [lines addObject:[NSString stringWithFormat:@"mod.%@:%@", identifier, enabled.boolValue ? @"true" : @"false"]];
+        }
+    }
+    NSString *updated = [lines componentsJoinedByString:@"\n"];
+    return [updated isEqual:text] || [updated writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:nil];
 }
 
 @implementation NCLRVirtualMouse
@@ -3815,6 +3830,7 @@ static void NCLRWriteModSwitch(NSString *identifier, BOOL enabled, BOOL remove) 
 @end
 
 @interface NCLRMod : NSObject
+@property (nonatomic, copy) NSNumber *fileNumber;
 @property (nonatomic, copy) NSString *name;
 @property (nonatomic, copy) NSString *path;
 @property (nonatomic, assign) unsigned long long size;
@@ -4747,7 +4763,7 @@ static NSString *NCLRJavaRoot(void) {
 - (void)reloadMods;
 - (void)migrateLegacyMods;
 - (NSString *)importModAtURL:(NSURL *)url error:(NSString **)error;
-- (void)deleteMod:(NCLRMod *)mod;
+- (NSArray<NSString *> *)deleteMods:(NSArray<NCLRMod *> *)selected;
 - (void)setMod:(NCLRMod *)mod enabled:(BOOL)enabled;
 - (NSString *)versionsDirectory;
 - (NSString *)modsDirectory;
@@ -5039,6 +5055,7 @@ static NSString *NCLRJavaRoot(void) {
             mod.name = file;
             mod.path = path;
             NSDictionary *attributes = [NSFileManager.defaultManager attributesOfItemAtPath:path error:nil];
+            mod.fileNumber = attributes[NSFileSystemFileNumber];
             mod.size = [attributes[NSFileSize] unsignedLongLongValue];
             mod.jarProfile = converted;
             mod.identifier = NCLRString(info[@"id"]) ?: file.stringByDeletingPathExtension;
@@ -5154,10 +5171,41 @@ static NSString *NCLRJavaRoot(void) {
     return ok ? destination : nil;
 }
 
-- (void)deleteMod:(NCLRMod *)mod {
-    NCLRWriteModSwitch(mod.identifier, NO, YES);
-    [[NSFileManager defaultManager] removeItemAtPath:mod.path error:nil];
-    [self reloadMods];
+- (NSArray<NSString *> *)deleteMods:(NSArray<NCLRMod *> *)selected {
+    // The sheet holds the exact rows the user confirmed, even if the list is refreshed.
+    NSSet *current = [NSSet setWithArray:self.mods];
+    NSFileManager *files = NSFileManager.defaultManager;
+    NSMutableArray<NSString *> *failures = [NSMutableArray array];
+    NSMutableArray<NCLRMod *> *removed = [NSMutableArray array];
+    NSMutableSet<NSString *> *identifiers = [NSMutableSet set];
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    NSMutableDictionary *legacy = [[defaults dictionaryForKey:@"NCLRModsEnabled"] mutableCopy];
+    for (NCLRMod *mod in selected) {
+        NSError *problem = nil;
+        NSDictionary *attributes = [files attributesOfItemAtPath:mod.path error:&problem];
+        if (![current containsObject:mod] || ![attributes[NSFileType] isEqual:NSFileTypeRegular] ||
+            ![mod.fileNumber isEqual:attributes[NSFileSystemFileNumber]] ||
+            mod.size != [attributes[NSFileSize] unsignedLongLongValue]) {
+            [failures addObject:[NSString stringWithFormat:@"%@ · %@", mod.name,
+                problem.localizedDescription ?: @"文件或列表已变化，请刷新后重试"]];
+            continue;
+        }
+        if (![files removeItemAtPath:mod.path error:&problem]) {
+            [failures addObject:[NSString stringWithFormat:@"%@ · %@", mod.name, problem.localizedDescription]];
+            continue;
+        }
+        [removed addObject:mod];
+        [identifiers addObject:mod.identifier];
+        if (!mod.jarProfile) [legacy removeObjectForKey:mod.name];
+    }
+    if (removed.count) {
+        [self.mods removeObjectsInArray:removed];
+        // An ordinary HMOD and a converted JAR can share an identifier.
+        for (NCLRMod *remaining in self.mods) [identifiers removeObject:remaining.identifier];
+        if (!NCLRUpdateModSwitches(identifiers, nil)) [failures addObject:@"无法更新模组启用配置"];
+        if (legacy) [defaults setObject:legacy forKey:@"NCLRModsEnabled"];
+    }
+    return failures;
 }
 
 - (void)setMod:(NCLRMod *)mod enabled:(BOOL)enabled {
@@ -5168,7 +5216,7 @@ static NSString *NCLRJavaRoot(void) {
         values[mod.name] = @(enabled);
         [defaults setObject:values forKey:@"NCLRModsEnabled"];
     }
-    NCLRWriteModSwitch(mod.identifier, enabled, NO);
+    NCLRUpdateModSwitches([NSSet setWithObject:mod.identifier], @(enabled));
     mod.enabled = enabled;
 }
 @end
@@ -7243,7 +7291,8 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
         if ([action isEqual:@"import"]) [weakSelf importMod];
         else if ([action isEqual:@"download"]) [weakSelf downloadTapped];
         else if ([action isEqual:@"details"]) [weakSelf showModAtIndex:[values[@"index"] integerValue]];
-        else if ([action isEqual:@"delete"]) [weakSelf confirmDeleteAtIndex:[values[@"index"] integerValue]];
+        else if ([action isEqual:@"delete"] && values[@"id"]) [weakSelf confirmDeleteModPaths:@[values[@"id"]]];
+        else if ([action isEqual:@"deleteSelectedMods"]) [weakSelf confirmDeleteModPaths:values[@"ids"]];
         else if ([action isEqual:@"toggle"]) [weakSelf setModAtIndex:[values[@"index"] integerValue]
                                                             enabled:[values[@"enabled"] boolValue]];
     }];
@@ -7378,25 +7427,48 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     [self presentViewController:alert animated:YES completion:nil];
 }
 
-- (void)confirmDeleteAtIndex:(NSInteger)index {
-    if (index < 0 || index >= (NSInteger)NCLRStore.shared.mods.count) return;
-    NCLRMod *mod = NCLRStore.shared.mods[index];
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"删除模组？"
-        message:[NSString stringWithFormat:@"%@\n移除模组可能导致相关存档内容丢失，请先备份存档。", mod.name]
+- (void)confirmDeleteModPaths:(NSArray<NSString *> *)paths {
+    if (!paths.count) return;
+    NCLRStore *store = NCLRStore.shared;
+    NSSet *wanted = [NSSet setWithArray:paths];
+    NSMutableArray<NCLRMod *> *selected = [NSMutableArray array];
+    NSMutableArray<NSString *> *names = [NSMutableArray array];
+    NSUInteger shared = 0;
+    // Only resolve paths against this page's inventory. Never delete a path from the UI directly.
+    for (NCLRMod *mod in store.mods) {
+        if (![wanted containsObject:mod.path]) continue;
+        [selected addObject:mod];
+        if (names.count < 5) [names addObject:mod.name];
+        if (!mod.jarProfile) shared++;
+    }
+    if (selected.count != wanted.count) {
+        [self.pageContent updateValues:@{@"rows": [self modRows]}];
+        return;
+    }
+    NSString *version = store.selectedVersion;
+    NSString *title = selected.count == 1 ? @"删除模组？" :
+        [NSString stringWithFormat:@"删除所选的 %lu 个模组？", (unsigned long)selected.count];
+    NSMutableString *message = [[names componentsJoinedByString:@"\n"] mutableCopy];
+    if (selected.count > names.count) [message appendFormat:@"\n另有 %lu 个模组", (unsigned long)(selected.count - names.count)];
+    if (shared) [message appendFormat:@"\n\n其中 %lu 个为共享模组，删除后其他版本也无法使用。", (unsigned long)shared];
+    [message appendString:@"\n\n移除模组可能导致相关存档内容丢失，请先备份存档。"];
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:title message:message
         preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
     [alert addAction:[UIAlertAction actionWithTitle:@"删除" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
-        NSError *problem = nil;
-        if (![NSFileManager.defaultManager removeItemAtPath:mod.path error:&problem]) {
-            UIAlertController *failure = [UIAlertController alertControllerWithTitle:@"删除失败"
-                message:problem.localizedDescription preferredStyle:UIAlertControllerStyleAlert];
-            [failure addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
-            [self presentViewController:failure animated:YES completion:nil];
-            return;
-        }
-        [NCLRStore.shared deleteMod:mod];
+        if (![version isEqual:store.selectedVersion]) return;
+        NSUInteger before = store.mods.count;
+        NSArray<NSString *> *failures = [store deleteMods:selected];
+        NSUInteger deleted = before - store.mods.count;
+        if (failures.count) [store reloadMods];
         [self.pageContent updateValues:@{@"rows": [self modRows]}];
-        if (self.onDataChanged) self.onDataChanged();
+        if (!failures.count) return;
+        NSString *result = deleted ? [NSString stringWithFormat:@"已删除 %lu 个模组，部分操作失败", (unsigned long)deleted]
+                                   : @"删除失败";
+        UIAlertController *failure = [UIAlertController alertControllerWithTitle:result
+            message:[failures componentsJoinedByString:@"\n"] preferredStyle:UIAlertControllerStyleAlert];
+        [failure addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
+        [self presentViewController:failure animated:YES completion:nil];
     }]];
     [self presentViewController:alert animated:YES completion:nil];
 }
