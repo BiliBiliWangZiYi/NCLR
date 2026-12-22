@@ -1,0 +1,131 @@
+--- a/crates/horizon-client/src/game/interface/advancements/mod.rs
++++ b/crates/horizon-client/src/game/interface/advancements/mod.rs
+@@ -61,6 +61,8 @@
+ }
+
+ pub(super) struct Toast {
++    // Match queued and visible advancements by registry ID, never by translated title.
++    advancement_id: Option<String>,
+     icon: ItemStack,
+     frame: Frame,
+     title: Text,
+@@ -86,6 +88,7 @@
+             description: Some(Text::translate("recipe.toast.description", &[])),
+             slide: Slide::default(),
+             slot: None,
++            advancement_id: None,
+             recipes: items,
+             changed: true,
+             last_changed: 0,
+@@ -1711,6 +1714,7 @@
+                     description: Some(text_of(&d.title)),
+                     slide: Slide::default(),
+                     slot: None,
++                    advancement_id: Some(a.id.clone()),
+                     recipes: Vec::new(),
+                     changed: false,
+                     last_changed: 0,
+@@ -3110,6 +3114,11 @@
+         self.toast_holds.blocked_slots(occupied, Self::TOAST_SLOTS)
+     }
+     pub(super) fn add_advancement_toast(&mut self, mut toast: Toast) {
++        if let Some(id) = &toast.advancement_id
++            && self.adv.toasts.iter().any(|queued| queued.advancement_id.as_ref() == Some(id))
++        {
++            return;
++        }
+         let kind = if toast.is_recipe() {
+             mod_api::ToastKind::Recipe
+         } else {
+@@ -3426,11 +3435,15 @@
+                 .filter(|(_, at)| at.is_some())
+                 .map(|(name, _)| (name, String::new()))
+                 .collect();
++            // Servers may resend completed criteria every time equipment changes.
++            // Always store the snapshot, including silent updates and revocations.
++            let a = &tree.list[i];
++            let was_done = self.adv.progress.done(a);
+             self.adv.progress.criteria.insert(id, obtained);
+             self.adv.progress.memo = None;
+-            let a = &tree.list[i];
+             if !p.reset
+                 && p.show
++                && !was_done
+                 && self.adv.progress.done(a)
+                 && let Some(d) = a.display.as_ref().filter(|d| d.show_toast)
+             {
+@@ -3441,6 +3454,7 @@
+                     description: Some(text_of(&d.title)),
+                     slide: Slide::default(),
+                     slot: None,
++                    advancement_id: Some(a.id.clone()),
+                     recipes: Vec::new(),
+                     changed: false,
+                     last_changed: 0,
+@@ -3586,6 +3600,7 @@
+                     description: Some(Text::literal(name)),
+                     slide: Slide::default(),
+                     slot: None,
++                    advancement_id: Some(name.to_owned()),
+                     recipes: vec![],
+                     changed: false,
+                     last_changed: 0,
+@@ -4061,6 +4076,7 @@
+             description: Some(Text::literal(name)),
+             slide: Slide::default(),
+             slot: None,
++            advancement_id: Some(name.to_owned()),
+             recipes: vec![],
+             changed: false,
+             last_changed: 0,
+--- a/crates/horizon-client/src/game/interface/advancements/icons/tests.rs
++++ b/crates/horizon-client/src/game/interface/advancements/icons/tests.rs
+@@ -123,6 +123,8 @@
+                 .unwrap();
+             let mut packet = UpdateAdvancements::read(&mut Reader::new(&bytes)).unwrap();
+             assert!(packet.reset);
++            // Start incomplete so the next update actually earns both icons.
++            packet.progress.clear();
+             assert_eq!(packet.added.len(), 2);
+             for a in &mut packet.added {
+                 let icon = &mut a.display.as_mut().unwrap().icon;
+@@ -264,6 +266,31 @@
+             show: true,
+         });
+         assert!(game.adv.toasts.is_empty(), "initial reset is quiet");
++        let update = |at, show| UpdateAdvancements {
++            reset: false,
++            added: Vec::new(),
++            removed: Vec::new(),
++            progress: vec![(ROOT.to_owned(), vec![("done".to_owned(), at)])],
++            show,
++        };
++        game.remote_advancements(update(Some(2), true));
++        assert!(game.adv.toasts.is_empty(), "reset completion is not a new award");
++        game.remote_advancements(update(None, true));
++        game.remote_advancements(update(Some(3), false));
++        game.remote_advancements(update(Some(4), true));
++        assert!(game.adv.toasts.is_empty(), "silent completion stays silent");
++        for _ in 0..8 {
++            game.remote_advancements(update(None, true));
++            game.remote_advancements(update(Some(5), true));
++        }
++        assert_eq!(game.adv.toasts.len(), 1, "one active toast per ID");
++        game.adv.toasts.clear();
++        game.remote_advancements(update(Some(6), true));
++        assert!(game.adv.toasts.is_empty(), "resync after expiry");
++        game.remote_advancements(update(None, true));
++        game.remote_advancements(update(Some(7), true));
++        assert_eq!(game.adv.toasts.len(), 1, "a later award can toast again");
++        game.adv.toasts.clear();
+         game.remote_advancements(UpdateAdvancements {
+             reset: false,
+             added: vec![
+@@ -330,6 +357,7 @@
+             progress: vec![done("horizon_test:root_child")],
+             show: true,
+         });
++        assert_eq!(game.adv.toasts.len(), 3, "replacement is not another award");
+         assert_eq!(game.adv.tree.list.len(), 4);
+         assert_eq!(
+             game.adv.positions,
