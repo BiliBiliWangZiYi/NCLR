@@ -109,6 +109,9 @@ sources = [
     root / "patches/nclr-framegen-performance.patch",
     root / "patches/nclr-ios-graphics-preferences.patch",
     root / "patches/nclr-ios-render-resume.patch",
+    root / "patches/nclr-game-loading.patch",
+    root / "patches/nclr-branding.patch", root / "scripts/brand-client.py",
+    root / "ios/icons/NCLRMark.png",
     root / "scripts/check-applied-overlays.py", root / "patches/java-multiversion.patch",
     root / "scripts/check-multiversion-engine.py",
     root / "tools/multiversion/MIT-minecraft-data.txt",
@@ -118,6 +121,7 @@ sources = [
     root / "assets/bedrock-touch/custom_button.png",
     root / "assets/cursor/dot.png", root / "assets/cursor/arrow.png",
     root / "ios/compile-app-icon.sh", root / "ios/icons/BrandIcon.png",
+    root / "ios/icons/BrandIconDark.png", root / "ios/NCLRMint.wav",
     root / "ios/icons/NCLRDefaultSteve.png",
 ]
 with zipfile.ZipFile(ipa) as archive:

@@ -152,7 +152,7 @@ static NSString *Describe(FirstRun *run) {
     self.view.backgroundColor = [UIColor colorWithWhite:0.06 alpha:1];
 
     self.title = [[UILabel alloc] initWithFrame:CGRectMake(24, 70, self.view.bounds.size.width - 48, 34)];
-    self.title.text = @"Preparing Horizon";
+    self.title.text = @"Preparing NCLR";
     self.title.textColor = [UIColor whiteColor];
     self.title.font = [UIFont boldSystemFontOfSize:28];
     [self.view addSubview:self.title];

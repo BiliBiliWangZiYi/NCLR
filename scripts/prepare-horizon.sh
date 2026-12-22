@@ -122,13 +122,15 @@ PASSENGER_API_PATCH="$ROOT/patches/nclr-entity-passenger-api.patch"
 FRAMEGEN_PATCH="$ROOT/patches/nclr-framegen-performance.patch"
 GRAPHICS_PREFS_PATCH="$ROOT/patches/nclr-ios-graphics-preferences.patch"
 IOS_RENDER_RESUME_PATCH="$ROOT/patches/nclr-ios-render-resume.patch"
+GAME_LOADING_PATCH="$ROOT/patches/nclr-game-loading.patch"
+BRANDING_PATCH="$ROOT/patches/nclr-branding.patch"
 
 # Existing builds may already have any of the independent overlays below.
 # Include them in the scratch reverse check: the preview and passenger
 # overlays change files also touched by earlier patches in the series.
 check_current_overlays() {
     local overlay
-    for overlay in "$PREVIEW_RENDER_PATCH" "$VISIBILITY_PATCH" "$TERRAIN_GUARDS_PATCH" "$PASSENGER_API_PATCH" "$FRAMEGEN_PATCH" "$GRAPHICS_PREFS_PATCH" "$IOS_RENDER_RESUME_PATCH"; do
+    for overlay in "$PREVIEW_RENDER_PATCH" "$VISIBILITY_PATCH" "$TERRAIN_GUARDS_PATCH" "$PASSENGER_API_PATCH" "$FRAMEGEN_PATCH" "$GRAPHICS_PREFS_PATCH" "$IOS_RENDER_RESUME_PATCH" "$GAME_LOADING_PATCH" "$BRANDING_PATCH"; do
         if apply_horizon_patch --reverse --check "$overlay" 2>/dev/null; then
             set -- "$@" "$overlay"
         fi
@@ -390,6 +392,15 @@ fi
 if ! apply_horizon_patch --reverse --check "$IOS_RENDER_RESUME_PATCH" 2>/dev/null; then
     apply_horizon_patch "$IOS_RENDER_RESUME_PATCH"
 fi
+
+if ! apply_horizon_patch --reverse --check "$GAME_LOADING_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$GAME_LOADING_PATCH"
+fi
+
+if ! apply_horizon_patch --reverse --check "$BRANDING_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$BRANDING_PATCH"
+fi
+python3 "$ROOT/scripts/brand-client.py" "$HORIZON_DIR"
 
 # The two standalone source directories belong to the new protocol layer.
 for module in protocol:protocol/src/adapter/pre_config client:client/src/multiversion; do

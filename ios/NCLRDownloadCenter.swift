@@ -2879,10 +2879,10 @@ private func modVersionWarning(_ version: NCLRResourceVersion) -> String? {
 
 private func compatibilityDescription(_ version: NCLRResourceVersion, currentGame: String) -> String {
     if version.gameVersions.isEmpty {
-        return "Minecraft 兼容性未知；NCLR/Horizon 兼容性未验证。"
+        return "Minecraft 兼容性未知；NCLR 兼容性未验证。"
     }
     if version.gameVersions.contains(currentGame) {
-        return "来源声明支持 Minecraft \(currentGame)；NCLR/Horizon 兼容性仍以实际运行结果为准。"
+        return "来源声明支持 Minecraft \(currentGame)；NCLR 兼容性仍以实际运行结果为准。"
     }
     return "来源未声明支持当前 Minecraft \(currentGame)；仍可查看并自行确认安装。"
 }

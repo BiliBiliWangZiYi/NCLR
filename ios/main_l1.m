@@ -964,12 +964,180 @@ static BOOL NCLRAuthCanRenewAccount(NSString *accountKey) {
 @end
 
 
+extern uint32_t horizon_ios_boot_stage(int reset);
+
+// Keep the launcher and winit windows independent. Never take key status
+// from winit or make this window a candidate for the touch bridge.
+@interface NCLRLoadingWindow : UIWindow
+@end
+@implementation NCLRLoadingWindow
+- (BOOL)canBecomeKeyWindow { return NO; }
+@end
+
+@interface NCLRGameLoading : UIViewController
+@property(nonatomic, strong) NCLRLoadingWindow *overlay;
+@property(nonatomic, strong) UILabel *status;
+@property(nonatomic, strong) UILabel *count;
+@property(nonatomic, strong) UILabel *elapsed;
+@property(nonatomic, strong) UIProgressView *bar;
+@property(nonatomic, strong) UIImageView *icon;
+@property(nonatomic, strong) UIStackView *stack;
+@property(nonatomic) CFTimeInterval began;
+@property(nonatomic) NSInteger lastSecond;
+@property(nonatomic) NSInteger stage;
+- (void)presentInScene:(UIWindowScene *)scene;
+- (void)refresh;
+- (void)dismissLoading;
+@end
+
+@implementation NCLRGameLoading
+- (BOOL)prefersStatusBarHidden { return YES; }
+- (UIInterfaceOrientationMask)supportedInterfaceOrientations { return UIInterfaceOrientationMaskLandscape; }
+
+- (UILabel *)label:(CGFloat)size weight:(UIFontWeight)weight {
+    UILabel *label = [UILabel new];
+    label.font = [UIFont systemFontOfSize:size weight:weight];
+    label.textColor = NCLRSidebarSelectedForeground();
+    label.textAlignment = NSTextAlignmentCenter;
+    label.adjustsFontSizeToFitWidth = YES;
+    label.minimumScaleFactor = .72;
+    return label;
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.view.backgroundColor = NCLRDarkMode ? [UIColor colorWithRed:.045 green:.075 blue:.077 alpha:1]
+                                             : [UIColor colorWithRed:.95 green:.98 blue:.97 alpha:1];
+    UIImage *image = [UIImage imageNamed:NCLRDarkMode ? @"BrandIconDark" : @"BrandIcon"];
+    self.icon = [[UIImageView alloc] initWithImage:image ?: [UIImage imageNamed:@"BrandIcon"]];
+    self.icon.contentMode = UIViewContentModeScaleAspectFit;
+    self.icon.layer.cornerCurve = kCACornerCurveContinuous;
+    self.icon.clipsToBounds = YES;
+    UILabel *brand = [self label:13 weight:UIFontWeightBold];
+    brand.attributedText = [[NSAttributedString alloc] initWithString:@"NCLR" attributes:@{NSKernAttributeName:@4}];
+    self.status = [self label:20 weight:UIFontWeightSemibold];
+    self.count = [self label:13 weight:UIFontWeightMedium];
+    self.elapsed = [self label:13 weight:UIFontWeightMedium];
+    self.count.textColor = self.elapsed.textColor = NCLRSidebarUnselectedForeground();
+    self.elapsed.font = [UIFont monospacedDigitSystemFontOfSize:13 weight:UIFontWeightMedium];
+    self.count.textAlignment = NSTextAlignmentLeft;
+    self.elapsed.textAlignment = NSTextAlignmentRight;
+    self.bar = [[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleDefault];
+    self.bar.progressTintColor = NCLRAccent();
+    self.bar.trackTintColor = [NCLRAccent() colorWithAlphaComponent:.16];
+    UIStackView *row = [[UIStackView alloc] initWithArrangedSubviews:@[self.count,self.elapsed]];
+    row.distribution = UIStackViewDistributionFillEqually;
+    UIView *slot = [UIView new];
+    [slot addSubview:self.icon];
+    self.stack = [[UIStackView alloc] initWithArrangedSubviews:@[slot,brand,self.status,self.bar,row]];
+    self.stack.axis = UILayoutConstraintAxisVertical;
+    self.stack.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:self.stack];
+    UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
+    NSLayoutConstraint *width = [self.stack.widthAnchor constraintEqualToConstant:380];
+    width.priority = UILayoutPriorityDefaultHigh;
+    [NSLayoutConstraint activateConstraints:@[
+        width, [self.stack.widthAnchor constraintLessThanOrEqualToAnchor:safe.widthAnchor multiplier:.76],
+        [self.stack.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor],
+        [self.stack.centerYAnchor constraintEqualToAnchor:safe.centerYAnchor],
+        [slot.heightAnchor constraintEqualToAnchor:self.stack.heightAnchor multiplier:.40],
+        [self.bar.heightAnchor constraintEqualToConstant:5]
+    ]];
+    self.stack.spacing = 13;
+    [self.stack setCustomSpacing:23 afterView:brand];
+    if (!UIAccessibilityIsReduceMotionEnabled()) {
+        CABasicAnimation *floatUp = [CABasicAnimation animationWithKeyPath:@"transform.translation.y"];
+        floatUp.fromValue = @0;
+        floatUp.toValue = @(-6);
+        floatUp.duration = 1.1;
+        floatUp.autoreverses = YES;
+        floatUp.repeatCount = HUGE_VALF;
+        floatUp.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+        [self.icon.layer addAnimation:floatUp forKey:@"float"];
+    }
+}
+
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    CGRect slot = self.icon.superview.bounds;
+    CGFloat side = MIN(CGRectGetWidth(slot), CGRectGetHeight(slot));
+    self.icon.bounds = CGRectMake(0,0,side,side);
+    self.icon.center = CGPointMake(CGRectGetMidX(slot),CGRectGetMidY(slot));
+    self.icon.layer.cornerRadius = side * .24;
+}
+
+- (void)presentInScene:(UIWindowScene *)scene {
+    if (!scene) return;
+    horizon_ios_boot_stage(1);
+    self.began = CACurrentMediaTime();
+    self.lastSecond = self.stage = -1;
+    self.overlay = [[NCLRLoadingWindow alloc] initWithWindowScene:scene];
+    self.overlay.windowLevel = UIWindowLevelNormal + 2;
+    self.overlay.overrideUserInterfaceStyle = NCLRThemeOverrideStyle();
+    self.overlay.rootViewController = self;
+    self.overlay.hidden = NO;
+    [self loadViewIfNeeded];
+    [self refresh];
+}
+
+- (void)refresh {
+    if (!self.overlay) return;
+    NSInteger seconds = (NSInteger)(CACurrentMediaTime() - self.began);
+    NSInteger next = horizon_ios_boot_stage(0);
+    if (next >= 11) {
+        [self dismissLoading];
+        return;
+    }
+    if (seconds != self.lastSecond) {
+        self.lastSecond = seconds;
+        self.elapsed.text = [NSString stringWithFormat:@"已用时  %02ld:%02ld", (long)seconds/60, (long)seconds%60];
+        if (seconds >= 15) {
+            if (![self.view viewWithTag:6001]) {
+                UIButton *skip = [UIButton buttonWithType:UIButtonTypeSystem];
+                skip.tag = 6001;
+                skip.tintColor = NCLRAccent();
+                [skip setTitle:@"查看游戏画面" forState:UIControlStateNormal];
+                [skip addTarget:self action:@selector(dismissLoading) forControlEvents:UIControlEventTouchUpInside];
+                skip.translatesAutoresizingMaskIntoConstraints = NO;
+                [self.view addSubview:skip];
+                [NSLayoutConstraint activateConstraints:@[
+                    [skip.trailingAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.trailingAnchor constant:-16],
+                    [skip.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:6]
+                ]];
+            }
+        }
+    }
+    if (next == self.stage) return;
+    self.stage = next;
+    NSArray *labels = @[@"正在启动游戏引擎", @"正在加载主菜单", @"正在读取游戏资源",
+                        @"正在加载方块数据", @"正在加载生物群系", @"正在构建资源表",
+                        @"正在加载碰撞数据", @"正在加载物品", @"正在加载合成配方",
+                        @"正在加载世界资源", @"世界资源已就绪"];
+    self.status.text = labels[next];
+    self.count.text = next ? [NSString stringWithFormat:@"加载阶段  %ld / 10", (long)next] : @"准备中";
+    [self.bar setProgress:next ? (next - 1) / 9.0f : 0 animated:!UIAccessibilityIsReduceMotionEnabled()];
+    UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, self.status.text);
+}
+
+- (void)dismissLoading {
+    NCLRLoadingWindow *window = self.overlay;
+    self.overlay = nil;
+    window.hidden = YES;
+    window.rootViewController = nil;
+}
+@end
+
 @interface NCLRDisplayCadence : NSObject
+@property(nonatomic, strong) NCLRGameLoading *loading;
 - (void)displayTick:(CADisplayLink *)link;
 @end
 
 @implementation NCLRDisplayCadence
 - (void)displayTick:(CADisplayLink *)link {
+    if (self.loading) {
+        [self.loading refresh];
+        if (!self.loading.overlay) self.loading = nil;
+    }
     // Keep the iOS display cadence request active. Metal presents via VSync.
     (void)link;
 }
@@ -4951,7 +5119,7 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
 - (BOOL)importModAtURL:(NSURL *)url error:(NSString **)error {
     if (![url.pathExtension.lowercaseString isEqualToString:@"hmod"]) {
         if (error) {
-            *error = @"Horizon 只加载 .hmod 模组；Java .jar 需要先用 horizon-port-pack 移植。";
+            *error = @"NCLR 只加载 .hmod 模组；Java .jar 需要先用 horizon-port-pack 移植。";
         }
         return NO;
     }
@@ -6366,10 +6534,12 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
     // This call starts winit only now. The patched winit attaches to the
     // already-running UIApplication and drives its loop without a second
     // UIApplicationMain.
+    NCLRDisplayCadence *cadence = [NCLRDisplayCadence new];
+    cadence.loading = [NCLRGameLoading new];
+    [cadence.loading presentInScene:launcherWindow.windowScene];
     launcherWindow.userInteractionEnabled = NO;
     [launcherWindow resignKeyWindow];
     launcherWindow.hidden = YES;
-    NCLRDisplayCadence *cadence = [NCLRDisplayCadence new];
     CADisplayLink *display = [CADisplayLink displayLinkWithTarget:cadence selector:@selector(displayTick:)];
     display.preferredFrameRateRange = highRefresh ? CAFrameRateRangeMake(80, 120, 120)
                                                  : CAFrameRateRangeMake(30, 60, 60);
@@ -6488,6 +6658,8 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
     setenv("NCLR_PHYSICAL_MIB", physicalMiB, 1);
     setenv("NCLR_LIMIT_MIB", limitMiB, 1);
     int result = horizon_ios_run(resources.UTF8String, game.UTF8String);
+    [cadence.loading dismissLoading];
+    cadence.loading = nil;
     unsetenv("NCLR_PHYSICAL_MIB");
     NCLRSetPressureForeground(false);
     atomic_store(&NCLRGameRunning, false);
@@ -7072,7 +7244,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     __weak typeof(self) weakSelf = self;
     [self hostPage:@"mods" values:@{
         @"title": @"模组",
-        @"empty": @"还没有模组。点击右上角导入 .hmod 文件；Java .jar 不会被 Horizon 加载。",
+        @"empty": @"还没有模组。点击右上角导入 .hmod 文件；Java .jar 不会被 NCLR 加载。",
         @"refusals": NCLRWasmRefusalText() ?: @"",
         @"rows": [self modRows],
     } action:^(NSString *action, NSDictionary *values) {
@@ -11735,9 +11907,184 @@ static CIContext *NCLRTransitionCIContext(void) {
 }
 @end
 
+@interface NCLRLaunchIntro : UIView
+@property(nonatomic, weak) NCLRRootController *host;
+@property(nonatomic, weak) UIImageView *destination;
+@property(nonatomic, strong) UIView *canvas;
+@property(nonatomic, strong) CAGradientLayer *glow;
+@property(nonatomic, strong) UIImageView *logo;
+@property(nonatomic, strong) UILabel *word;
+@property(nonatomic, strong) UIViewPropertyAnimator *focus;
+@property(nonatomic, strong) AVAudioPlayer *chime;
+@property(nonatomic, copy) void (^onFinish)(void);
+@property(nonatomic, strong) CADisplayLink *clock;
+@property(nonatomic) CFTimeInterval startTime;
+- (void)begin;
+- (void)finish;
+@end
+
+static CGFloat NCLRIntroEase(CGFloat x) {
+    x = MIN(1, MAX(0, x));
+    return x * x * x * (10 + x * (6 * x - 15));
+}
+
+@implementation NCLRLaunchIntro
+- (instancetype)initWithHost:(NCLRRootController *)host {
+    self = [super initWithFrame:host.view.bounds];
+    if (!self) return nil;
+    self.host = host;
+    self.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    self.accessibilityElementsHidden = YES;
+    UIVisualEffectView *blur = [[UIVisualEffectView alloc] initWithEffect:nil];
+    blur.frame = self.bounds;
+    blur.autoresizingMask = self.autoresizingMask;
+    [self addSubview:blur];
+    self.focus = [[UIViewPropertyAnimator alloc] initWithDuration:1 curve:UIViewAnimationCurveLinear animations:^{
+        blur.effect = [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemUltraThinMaterial];
+    }];
+    self.focus.scrubsLinearly = YES;
+    self.canvas = [[UIView alloc] initWithFrame:self.bounds];
+    self.canvas.autoresizingMask = self.autoresizingMask;
+    [self addSubview:self.canvas];
+    self.glow = [CAGradientLayer layer];
+    self.glow.type = kCAGradientLayerRadial;
+    self.glow.startPoint = CGPointMake(0.5, 0.45);
+    self.glow.endPoint = CGPointMake(1, 1);
+    UIColor *inner = NCLRDarkMode ? [UIColor colorWithRed:.063 green:.114 blue:.118 alpha:1]
+                                  : [UIColor colorWithRed:.914 green:.973 blue:.957 alpha:1];
+    UIColor *outer = NCLRDarkMode ? [UIColor colorWithWhite:.04 alpha:1]
+                                  : [UIColor colorWithWhite:.98 alpha:1];
+    self.glow.colors = @[(id)inner.CGColor, (id)outer.CGColor];
+    [self.canvas.layer addSublayer:self.glow];
+    UIImage *image = [UIImage imageNamed:NCLRDarkMode ? @"BrandIconDark" : @"BrandIcon"];
+    self.logo = [[UIImageView alloc] initWithImage:image ?: [UIImage imageNamed:@"BrandIcon"]];
+    self.logo.contentMode = UIViewContentModeScaleAspectFit;
+    self.logo.layer.cornerCurve = kCACornerCurveContinuous;
+    self.logo.clipsToBounds = YES;
+    self.logo.alpha = 0;
+    [self addSubview:self.logo];
+    self.word = [[UILabel alloc] init];
+    self.word.textAlignment = NSTextAlignmentCenter;
+    self.word.alpha = 0;
+    [self addSubview:self.word];
+    [self addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(skip:)]];
+    return self;
+}
+
+- (void)skip:(UITapGestureRecognizer *)tap { [self finish]; }
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    self.glow.frame = self.bounds;
+    [CATransaction commit];
+    CGFloat unit = MIN(200, MIN(self.bounds.size.width, self.bounds.size.height) * .282);
+    self.word.attributedText = [[NSAttributedString alloc] initWithString:@"NCLR" attributes:@{
+        NSFontAttributeName: [UIFont systemFontOfSize:unit * .153 weight:UIFontWeightSemibold],
+        NSKernAttributeName: @(unit * .042),
+        NSForegroundColorAttributeName: NCLRDarkMode ? [UIColor colorWithRed:.80 green:.91 blue:.88 alpha:1]
+                                                    : [UIColor colorWithRed:.12 green:.22 blue:.21 alpha:1]
+    }];
+}
+
+- (void)begin {
+    if (!self.superview || self.clock || self.startTime > 0) return;
+    if (UIAccessibilityIsReduceMotionEnabled() || !self.logo.image || self.host.page != 0) {
+        [self finish];
+        return;
+    }
+    NSURL *url = [NSBundle.mainBundle URLForResource:@"NCLRMint" withExtension:@"wav"];
+    AVAudioSession *session = AVAudioSession.sharedInstance;
+    if (url && !session.secondaryAudioShouldBeSilencedHint && ![session isOtherAudioPlaying]) {
+        self.chime = [[AVAudioPlayer alloc] initWithContentsOfURL:url error:nil];
+        [self.chime play];
+    }
+    self.startTime = CACurrentMediaTime();
+    self.clock = [CADisplayLink displayLinkWithTarget:self selector:@selector(step:)];
+    [self.clock addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+}
+
+- (void)step:(CADisplayLink *)clock {
+    CGFloat t = CACurrentMediaTime() - self.startTime;
+    NCLRRootController *root = self.host;
+    if (t >= 3.46 || !self.window || self.window.rootViewController != root ||
+        root.page != 0 || UIAccessibilityIsReduceMotionEnabled()) {
+        [self finish];
+        return;
+    }
+    UIImageView *target = root.sidebarController.brandImageView;
+    if (target != self.destination) {
+        self.destination.hidden = NO;
+        self.destination = target;
+        target.hidden = YES;
+    }
+    CGRect bounds = self.bounds;
+    CGFloat unit = MIN(200, MIN(bounds.size.width, bounds.size.height) * .282);
+    CGFloat enter = NCLRIntroEase(t / .64);
+    CGFloat lift = NCLRIntroEase((t - .46) / .59);
+    CGFloat u = NCLRIntroEase((t - 2.5) / .84);
+    CGFloat reveal = NCLRIntroEase((t - 2.58) / .88);
+    CGFloat side = unit * (.776 + .277 * enter - .053 * NCLRIntroEase((t - .54) / .41));
+    CGPoint center = CGPointMake(CGRectGetMidX(bounds), CGRectGetMidY(bounds) + unit * (.082 * (1-enter) - .214 * lift));
+    CGRect end = target.window == self.window ? [target convertRect:target.bounds toView:self] : CGRectZero;
+    BOOL valid = !CGRectIsEmpty(end) && CGRectContainsRect(bounds, end);
+    if (valid) {
+        center.x += (CGRectGetMidX(end) - center.x) * u;
+        center.y += (CGRectGetMidY(end) - center.y) * u - unit * .178 * sin(M_PI*u);
+        side += (MIN(end.size.width, end.size.height) - side) * u;
+    }
+    self.logo.bounds = CGRectMake(0, 0, side, side);
+    self.logo.center = center;
+    self.logo.layer.cornerRadius = side * 10 / 34;
+    self.logo.alpha = NCLRIntroEase(t/.43) * (valid ? 1 : 1-u);
+    CGFloat fadeIn = NCLRIntroEase((t-.62)/.54);
+    self.word.bounds = CGRectMake(0, 0, unit*1.6, unit*.3);
+    self.word.center = CGPointMake(CGRectGetMidX(bounds), CGRectGetMidY(bounds) + unit * (.54 + .056 * (1-fadeIn)));
+    self.word.alpha = fadeIn * (1-NCLRIntroEase((t-2.45)/.29));
+    if (t > 2.5) {
+        if (!UIAccessibilityIsReduceTransparencyEnabled()) self.focus.fractionComplete = .96 * (1-reveal);
+        self.canvas.alpha = 1-reveal;
+        root.sidebar.alpha = NCLRIntroEase((t-2.58)/.77);
+        root.content.alpha = NCLRIntroEase((t-2.69)/.77);
+    }
+}
+
+- (void)tearDown {
+    [self.clock invalidate];
+    self.clock = nil;
+    [self.chime stop];
+    self.chime = nil;
+    if (self.focus.state == UIViewAnimatingStateActive) [self.focus stopAnimation:YES];
+    self.destination.hidden = NO;
+    self.host.sidebar.alpha = 1;
+    self.host.content.alpha = 1;
+    if (self.onFinish) {
+        dispatch_async(dispatch_get_main_queue(), self.onFinish);
+        self.onFinish = nil;
+    }
+}
+
+- (void)finish {
+    [self tearDown];
+    [self removeFromSuperview];
+}
+
+- (void)didMoveToWindow {
+    [super didMoveToWindow];
+    if (!self.window && self.clock) {
+        // Already being detached by a root replacement.
+        [self tearDown];
+    }
+}
+@end
+
 @interface NCLRSceneDelegate : UIResponder <UIWindowSceneDelegate>
 @property (nonatomic, strong) UIWindow *window;
 @property (nonatomic) BOOL homeIndicatorRefreshPending;
+@property (nonatomic) BOOL networkPromptPending;
+- (void)warmUpWhenActive;
+@property (nonatomic, weak) NCLRLaunchIntro *intro;
 - (void)scheduleHomeIndicatorRefresh;
 @end
 
@@ -11764,6 +12111,14 @@ static void NCLRWarmUpNetwork(void) {
 }
 
 @implementation NCLRSceneDelegate
+- (void)warmUpWhenActive {
+    if (!self.networkPromptPending || self.intro.superview ||
+        self.window.windowScene.activationState != UISceneActivationStateForegroundActive) return;
+    self.networkPromptPending = NO;
+    NCLRWarmUpNetwork();
+    [[NCLRLocalNetworkPermission shared] askOnFirstLaunch];
+}
+
 // A system overlay can leave the home indicator visible without recreating
 // the game window. Resolve the key window after the transition: winit owns
 // a separate window, and the transparent touch overlay never becomes key.
@@ -11798,7 +12153,14 @@ static void NCLRWarmUpNetwork(void) {
     }
 }
 
+- (void)sceneWillResignActive:(UIScene *)scene {
+    [self.intro finish];
+    self.intro = nil;
+}
+
 - (void)sceneDidDisconnect:(UIScene *)scene {
+    [self.intro finish];
+    self.intro = nil;
     [NSNotificationCenter.defaultCenter removeObserver:self name:UIWindowDidBecomeKeyNotification object:nil];
     [NSNotificationCenter.defaultCenter removeObserver:self name:UIKeyboardDidHideNotification object:nil];
 }
@@ -11806,6 +12168,8 @@ static void NCLRWarmUpNetwork(void) {
 - (void)openCommunityURL:(NSURL *)url {
     NSDictionary *route = NCLRCommunityLink(url);
     if (!route) return;
+    [self.intro finish];
+    self.intro = nil;
     UIViewController *root = self.window.rootViewController;
     if ([root isKindOfClass:NCLRRootController.class]) {
         [(NCLRRootController *)root showDownloadCenterForCategory:0 route:route];
@@ -11829,7 +12193,19 @@ static void NCLRWarmUpNetwork(void) {
     self.window = [[UIWindow alloc] initWithWindowScene:windowScene];
     self.window.overrideUserInterfaceStyle = NCLRThemeOverrideStyle();
     NCLRThemeResolveFromTraitCollection(self.window.traitCollection);
-    self.window.rootViewController = [[NCLRRootController alloc] init];
+    NCLRRootController *launcher = [[NCLRRootController alloc] init];
+    self.window.rootViewController = launcher;
+    // Scene connections run on the main thread. Consume the process launch
+    // even for direct links, so a later iPad window cannot replay it.
+    static BOOL didConnectLauncher = NO;
+    BOOL cold = !didConnectLauncher;
+    didConnectLauncher = YES;
+    if (cold && !connectionOptions.URLContexts.count && !connectionOptions.userActivities.count &&
+        !UIAccessibilityIsReduceMotionEnabled()) {
+        NCLRLaunchIntro *intro = [[NCLRLaunchIntro alloc] initWithHost:launcher];
+        [launcher.view addSubview:intro];
+        self.intro = intro;
+    }
     self.window.windowLevel = UIWindowLevelNormal;
     NSNotificationCenter *notifications = NSNotificationCenter.defaultCenter;
     [notifications addObserver:self selector:@selector(windowBecameKey:) name:UIWindowDidBecomeKeyNotification object:nil];
@@ -11839,10 +12215,13 @@ static void NCLRWarmUpNetwork(void) {
         [self openCommunityURL:context.URL];
     }
     [[NCLRHardwareInput shared] start];
-    dispatch_async(dispatch_get_main_queue(), ^{
-        NCLRWarmUpNetwork();
-        [[NCLRLocalNetworkPermission shared] askOnFirstLaunch];
-    });
+    // A permission alert deactivates the scene. Ask after the intro, or
+    // on the next activation if a background transition interrupted it.
+    self.networkPromptPending = YES;
+    __weak typeof(self) weakOwner = self;
+    dispatch_block_t warmUp = ^{ [weakOwner warmUpWhenActive]; };
+    if (self.intro) self.intro.onFinish = warmUp;
+    else dispatch_async(dispatch_get_main_queue(), warmUp);
 }
 
 - (void)scene:(UIScene *)scene openURLContexts:(NSSet<UIOpenURLContext *> *)URLContexts {
@@ -11856,6 +12235,8 @@ static void NCLRWarmUpNetwork(void) {
 // again and the engine reopens its stream. Activating the mixable category here does not
 // take the output from another player.
 - (void)sceneDidBecomeActive:(UIScene *)scene {
+    [self.intro begin];
+    [self warmUpWhenActive];
     NCLRRecoverGameAudio(@"returning to the foreground");
     [self scheduleHomeIndicatorRefresh];
 }
@@ -11884,6 +12265,11 @@ static void NCLRObserveHomeIndicatorTouches(UIEvent *event) {
 
 @implementation NCLRApplication
 - (void)sendEvent:(UIEvent *)event {
+    if (event.type == UIEventTypeTouches &&
+        [event.allTouches.anyObject.window isKindOfClass:NCLRLoadingWindow.class]) {
+        [super sendEvent:event];
+        return;
+    }
     NCLRObserveHomeIndicatorTouches(event);
     NCLRObserveGameTouches(event);
     NCLRHardwareInput *input = NCLRHardwareInput.shared;
