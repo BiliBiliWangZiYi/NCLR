@@ -1443,6 +1443,15 @@ private struct LauncherPage: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     control("motion", intrinsic: true)
                 }
+                Divider().padding(.vertical, 12)
+                HStack(spacing: 14) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        eyebrow("启动器开场动画")
+                        text("关闭后，下次从桌面冷启动时直接进入主页，跳过开场动画和音效。", 12, .regular, "body")
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    control("launchIntro", intrinsic: true)
+                }
             }
             settingsCard(spacing: 5, horizontal: 14, vertical: 10) {
                 inputHeader(model.flag("gyroAvailable") ? "陀螺仪视角" : "此设备不支持陀螺仪", icon: "gyroscope") {

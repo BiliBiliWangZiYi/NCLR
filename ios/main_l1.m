@@ -308,6 +308,13 @@ static BOOL NCLRMoreServerVersionsEnabled(void) {
     return saved == nil || saved.boolValue;
 }
 
+static NSString *const kNCLRLaunchIntroKey = @"NCLRLaunchIntroEnabled";
+
+static BOOL NCLRLaunchIntroEnabled(void) {
+    NSNumber *saved = [NSUserDefaults.standardUserDefaults objectForKey:kNCLRLaunchIntroKey];
+    return saved == nil || saved.boolValue;
+}
+
 static NSString *const kNCLRPageTransitionBlurKey = @"NCLRPageTransitionBlurEnabled";
 static NSString *const NCLRPageTransitionBlurPreferenceChangedNotification =
     @"NCLRPageTransitionBlurPreferenceChanged";
@@ -8526,6 +8533,13 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     callBudget.accessibilityLabel = @"WASM 模组单次调用时限";
     callBudget.accessibilityIdentifier = @"nclr.settings.callBudget";
 
+    UISwitch *launchIntro = [[UISwitch alloc] init];
+    launchIntro.on = NCLRLaunchIntroEnabled();
+    launchIntro.onTintColor = NCLRAccent();
+    launchIntro.accessibilityLabel = @"启动器开场动画";
+    launchIntro.accessibilityIdentifier = @"nclr.settings.launchIntro";
+    [launchIntro addTarget:self action:@selector(launchIntroChanged:) forControlEvents:UIControlEventValueChanged];
+
     UISwitch *motion = [[UISwitch alloc] init];
     motion.on = NCLRPageTransitionBlurEnabled();
     motion.onTintColor = NCLRAccent();
@@ -8560,7 +8574,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     __weak typeof(self) weakSelf = self;
     [self hostPage:@"settings" values:@{
         @"theme": theme, @"source": source, @"downloadConcurrency": downloadConcurrency, @"wasm": wasm, @"motion": motion,
-        @"moreServerVersions": moreVersions,
+        @"launchIntro": launchIntro, @"moreServerVersions": moreVersions,
         @"gyroEnabled": gyroEnabled, @"gyro": self.gyroSlider,
         @"gyroAxes": @[self.gyroInvertXSwitch, self.gyroInvertYSwitch], @"gyroAvailable": @(gyroAvailable),
         @"mouseLookSensitivity": self.mouseLookSensitivitySlider,
@@ -8649,6 +8663,10 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 
 - (void)moreServerVersionsChanged:(UISwitch *)sender {
     [NSUserDefaults.standardUserDefaults setBool:sender.isOn forKey:kNCLRMoreServerVersionsKey];
+}
+
+- (void)launchIntroChanged:(UISwitch *)sender {
+    [NSUserDefaults.standardUserDefaults setBool:sender.isOn forKey:kNCLRLaunchIntroKey];
 }
 
 - (void)pageBlurChanged:(UISwitch *)sender {
@@ -12200,7 +12218,7 @@ static void NCLRWarmUpNetwork(void) {
     static BOOL didConnectLauncher = NO;
     BOOL cold = !didConnectLauncher;
     didConnectLauncher = YES;
-    if (cold && !connectionOptions.URLContexts.count && !connectionOptions.userActivities.count &&
+    if (cold && NCLRLaunchIntroEnabled() && !connectionOptions.URLContexts.count && !connectionOptions.userActivities.count &&
         !UIAccessibilityIsReduceMotionEnabled()) {
         NCLRLaunchIntro *intro = [[NCLRLaunchIntro alloc] initWithHost:launcher];
         [launcher.view addSubview:intro];
