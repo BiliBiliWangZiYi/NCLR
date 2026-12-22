@@ -111,6 +111,7 @@ sources = [
     root / "patches/nclr-ios-render-resume.patch",
     root / "patches/nclr-game-loading.patch",
     root / "patches/nclr-advancement-toasts.patch",
+    root / "patches/nclr-clicked-commands.patch",
     root / "patches/nclr-branding.patch", root / "scripts/brand-client.py",
     root / "ios/icons/NCLRMark.png",
     root / "scripts/check-applied-overlays.py", root / "patches/java-multiversion.patch",
