@@ -118,13 +118,14 @@ ANIMATED_CURSOR_PATCH="$ROOT/patches/nclr-animated-cursor.patch"
 PREVIEW_RENDER_PATCH="$ROOT/patches/nclr-keybinds-preview-render.patch"
 VISIBILITY_PATCH="$ROOT/patches/nclr-terrain-visibility.patch"
 PASSENGER_API_PATCH="$ROOT/patches/nclr-entity-passenger-api.patch"
+FRAMEGEN_PATCH="$ROOT/patches/nclr-framegen-performance.patch"
 
 # Existing builds may already have any of the independent overlays below.
 # Include them in the scratch reverse check: the preview and passenger
 # overlays change files also touched by earlier patches in the series.
 check_current_overlays() {
     local overlay
-    for overlay in "$PREVIEW_RENDER_PATCH" "$VISIBILITY_PATCH" "$PASSENGER_API_PATCH"; do
+    for overlay in "$PREVIEW_RENDER_PATCH" "$VISIBILITY_PATCH" "$PASSENGER_API_PATCH" "$FRAMEGEN_PATCH"; do
         if apply_horizon_patch --reverse --check "$overlay" 2>/dev/null; then
             set -- "$@" "$overlay"
         fi
@@ -369,6 +370,10 @@ fi
 # Mod API: a mob may ride a player, with a mod-chosen seat offset for carrying.
 if ! apply_horizon_patch --reverse --check "$PASSENGER_API_PATCH" 2>/dev/null; then
     apply_horizon_patch "$PASSENGER_API_PATCH"
+fi
+
+if ! apply_horizon_patch --reverse --check "$FRAMEGEN_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$FRAMEGEN_PATCH"
 fi
 
 # The two standalone source directories belong to the new protocol layer.
