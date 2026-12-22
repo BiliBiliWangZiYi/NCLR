@@ -171,7 +171,9 @@ expected = {
     # runtime lambda path still retains this diagnostic marker, so use it for
     # the artifact check instead of depending on an optimizer-sensitive string.
     b"lambda target", b"invalid player inventory",
-    b"jar client assets with block state mappings v3", b"fabric_screens.json", b"static container screens",
+    b"jar client assets with block state mappings v4", b"Fabric state layouts:",
+    b"/nclr/state_report.json", b"Nested JAR entry limit exceeded",
+    b"fabric_screens.json", b"static container screens",
     b"polymer:sync/creative_tab/contents/add", b"duckmod:duck_variant", b"duck_spawn_egg",
     b"data/duckmod/horizon_entity_model/duck.json", b"duckmod:entity/duck/duck_cold_baby",
     b"netherite_nugget", b"Netherite Nuggets",
