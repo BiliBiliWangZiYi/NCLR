@@ -91,6 +91,7 @@ sources = [
     root / "patches/nclr-ios-terrain-memory.patch",
     root / "patches/nclr-custom-mob-controls.patch",
     root / "patches/nclr-placement-input.patch",
+    root / "patches/nclr-flexible-placement-api.patch",
     root / "patches/nclr-block-tags.patch",
     root / "patches/nclr-startup-recovery.patch",
     root / "patches/nclr-legacy-waterlogging.patch",
