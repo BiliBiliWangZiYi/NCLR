@@ -1,5 +1,5 @@
 diff --git a/crates/horizon-client-render/src/hud.rs b/crates/horizon-client-render/src/hud.rs
-index ef2e98e..10b28db 100644
+index ef2e98e..b59481a 100644
 --- a/crates/horizon-client-render/src/hud.rs
 +++ b/crates/horizon-client-render/src/hud.rs
 @@ -108,7 +108,79 @@ pub(crate) fn missing_image() -> Vec<u8> {
@@ -82,7 +82,16 @@ index ef2e98e..10b28db 100644
      pictures: std::sync::Mutex<pictures::Cache>,
      /// Identity of this packed atlas, used to invalidate cached model UV data
      /// even when a resource reload places sprites at the same coordinates.
-@@ -1373,6 +1445,8 @@ impl HudAtlas {
+@@ -1295,6 +1367,8 @@ impl HudAtlas {
+             width: 1,
+             height: 1,
+             sprites: HashMap::new(),
++            #[cfg(target_os = "ios")]
++            cursor_animation: None,
+             gui_sprites: HashMap::new(),
+             at_scale_one: HashMap::new(),
+             object_skins: HashMap::new(),
+@@ -1373,6 +1447,8 @@ impl HudAtlas {
              width,
              height,
              sprites,
@@ -91,7 +100,7 @@ index ef2e98e..10b28db 100644
              gui_sprites: HashMap::new(),
              at_scale_one: HashMap::new(),
              translucent: HashSet::new(),
-@@ -1884,12 +1958,16 @@ impl HudAtlas {
+@@ -1884,12 +1960,16 @@ impl HudAtlas {
          images.extend(crate::touch::touchpad::atlas_images());
          // Keep virtual and hardware pointers separate for mouse hot-plugging.
          #[cfg(target_os = "ios")]
@@ -114,7 +123,7 @@ index ef2e98e..10b28db 100644
          #[cfg(target_os = "ios")]
          if let Some(path) = std::env::var_os("NCLR_MENU_CURSOR_PNG") {
              match crate::touch::touchpad::uploaded_png(std::path::Path::new(&path), 256 * 256) {
-@@ -1926,7 +2004,9 @@ impl HudAtlas {
+@@ -1926,7 +2006,9 @@ impl HudAtlas {
                  .or_else(|error| {
                      // Only drop the cursor if removing optional button art did not suffice.
                      let before = images.len();
@@ -125,7 +134,7 @@ index ef2e98e..10b28db 100644
                      if images.len() == before {
                          return Err(error);
                      }
-@@ -2137,6 +2217,8 @@ impl HudAtlas {
+@@ -2137,6 +2219,8 @@ impl HudAtlas {
              width,
              height,
              sprites,
@@ -134,7 +143,7 @@ index ef2e98e..10b28db 100644
              gui_sprites,
              at_scale_one,
              object_skins: HashMap::new(),
-@@ -2975,13 +3057,16 @@ impl HudBatch {
+@@ -2975,13 +3059,16 @@ impl HudBatch {
      pub fn draw_menu_cursor(
          &mut self,
          atlas: &HudAtlas,
@@ -153,7 +162,7 @@ index ef2e98e..10b28db 100644
          } else {
              ("nclr/menu_cursor", "NCLR_MENU_CURSOR_SIZE_POINTS", 9.0)
          };
-@@ -3000,7 +3085,9 @@ impl HudBatch {
+@@ -3000,7 +3087,9 @@ impl HudBatch {
          if let Some(r) = rect.filter(|r| virtual_mouse || r.w > 8 || r.h > 8) {
              let scale = side / r.w.max(r.h) as f32;
              let (w, h) = (r.w as f32 * scale, r.h as f32 * scale);
@@ -164,7 +173,7 @@ index ef2e98e..10b28db 100644
              return;
          }
          // If the image could not be loaded, keep a visible arrow.
-@@ -3019,8 +3106,8 @@ impl HudBatch {
+@@ -3019,8 +3108,8 @@ impl HudBatch {
              let at = |i: usize| {
                  let (x, y) = outline[i];
                  [

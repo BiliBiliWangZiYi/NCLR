@@ -154,7 +154,7 @@ index 46ac331..996e101 100644
              | Target::Other(id)
              | Target::General(id) => id,
 +            Target::Player => self.native_acting_entity(),
-+            Target::Guest(conn) => self.command_guest(conn)?.entity_id,
++            Target::Guest(conn) => self.command_guest(conn)?.entity_id as u32,
              _ => return None,
          };
          if self.entity(vehicle_id).is_none()

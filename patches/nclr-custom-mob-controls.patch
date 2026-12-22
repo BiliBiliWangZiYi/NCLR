@@ -16,7 +16,7 @@ index 2634a721c74326b5745a00cb481b211aabce9db9..638e993f188c1012df6a38fcf4e0fb9e
      "crates/horizon-mod-vocab/src/host/merchants.rs": "d63769bf0ba36f8e3f8b575b4bc99d219f019eaacb4f6fd88cd9f7116315aa82",
      "crates/horizon-mod-vocab/src/host/minecarts.rs": "aa83e8c727d3dfb96120ea5919f334f2a64c4327dbb883e4246d31ca8728e24b",
 -    "crates/horizon-mod-vocab/src/host/mobs.rs": "84fadc7da673a9d54d37f2f96263f870c87eeaaf20bc42b6c4200a9ff46a6df6",
-+    "crates/horizon-mod-vocab/src/host/mobs.rs": "4e0d132904a80462061f0ae8f73f4711770d4b9bd4bcd7fad751e0345e81bfe4",
++    "crates/horizon-mod-vocab/src/host/mobs.rs": "b29e3c544acaa7c6341dae54dc1ae6a95bed85ee77ff736cca75ad3ebd8ffa2a",
      "crates/horizon-mod-vocab/src/host/mod_enchantments.rs": "dd243a8226bd082acf645b27923040c3ae90925c2f84829214c1bcbff07b9215",
      "crates/horizon-mod-vocab/src/host/mod_slots.rs": "5238726913c4c42ba934c3f9145e258e435c21a3deed5d20837d533be884b34d",
      "crates/horizon-mod-vocab/src/host/mod_state.rs": "ca127c02aaef103b07ce242971a92cb9d7472b5d86c5582e06fd5d311982d8eb",
