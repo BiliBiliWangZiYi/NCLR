@@ -141,7 +141,22 @@ fn decode_tables(data: &[u8], direct: bool) -> Result<BTreeMap<String, Table>> {
         }
     }
     if r.remaining() != 0 {
-        return Err(invalid("多余同步数据"));
+        if !direct {
+            return Err(invalid("多余同步数据"));
+        }
+        // Fabric 1.21.1 DirectRegistryPacketHandler sends slice.array(): each
+        // slice can expose the same entire zero-padded Netty allocation. A
+        // nonempty registry count makes the first byte of each copy nonzero.
+        let used = data.len() - r.remaining();
+        let padding = data[used..].iter().take_while(|&&b| b == 0).count();
+        let (buffer, copies) = data.split_at(used + padding);
+        if copies.chunks(buffer.len()).any(|chunk| chunk != buffer) {
+            return Err(invalid("多余同步数据"));
+        }
+        log::info!(
+            "Fabric direct registry buffer: {used} bytes, {padding} padding, {} copies",
+            data.len() / buffer.len()
+        );
     }
     Ok(tables)
 }
@@ -703,7 +718,9 @@ mod tests {
             receive(),
             cfg::Serverbound::CustomPayload(payload("minecraft:register", DIRECT.as_bytes()))
         );
-        for chunk in direct_items(true).chunks(4096) {
+        let mut data = direct_items(true);
+        data.resize(data.len().next_power_of_two(), 0);
+        for chunk in data.chunks(4096) {
             tx.send(&custom(DIRECT, chunk)).unwrap();
         }
         tx.send(&custom(DIRECT, &[])).unwrap();
@@ -829,6 +846,31 @@ mod tests {
         assert!(h.direct_counts().is_some());
         assert!(h.fragment(b"again").is_err());
         assert!(Handshake::default().direct_counts().is_none());
+    }
+
+    #[test]
+    fn direct_sync_accepts_only_padding_and_complete_backing_buffer_copies() {
+        let data = direct_items(false);
+        let expected = &decode_tables(&data, true).unwrap()[ITEMS].names;
+        let mut padded = data.clone();
+        padded.resize(data.len().next_power_of_two(), 0);
+        assert!(padded.len() > data.len());
+        for wire in [padded.clone(), data.repeat(2), padded.repeat(3)] {
+            assert_eq!(&decode_tables(&wire, true).unwrap()[ITEMS].names, expected);
+        }
+        assert!(decode_tables(&data[..data.len() - 1], true).is_err());
+        let mut repeated = padded.repeat(2);
+        repeated.pop();
+        assert!(decode_tables(&repeated, true).is_err());
+        repeated.push(1);
+        assert!(decode_tables(&repeated, true).is_err());
+        padded.push(1);
+        assert!(decode_tables(&padded, true).is_err());
+
+        let (mut legacy, _, _) = fixture(false);
+        assert!(decode(&legacy).is_ok());
+        legacy.push(0);
+        assert!(decode(&legacy).is_err());
     }
 
     fn table(w: &mut Writer, key: &str, entries: &[(&str, &[(i32, &str)])]) {
