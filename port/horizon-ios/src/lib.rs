@@ -94,19 +94,14 @@ pub unsafe extern "C" fn horizon_ios_convert_fabric_item(
     output: *const c_char,
     duck: *mut u8,
 ) -> *mut c_char {
-    use std::io::{Read, Write};
+    use std::io::Write;
     let convert = || -> Result<(), String> {
         if !horizon_mod_package::mod_list::java_native_server() {
             return Err("请先在版本页选择 Java Native Server".into());
         }
         let input = text(input).ok_or("无效的 JAR 路径")?;
         let output = text(output).ok_or("无效的模组路径")?;
-        let mut bytes = Vec::new();
-        let limit = horizon_client_lib::fabric_items::MAX_JAR as u64 + 1;
-        std::fs::File::open(input)
-            .and_then(|file| file.take(limit).read_to_end(&mut bytes))
-            .map_err(|e| e.to_string())?;
-        let (id, package) = horizon_client_lib::fabric_items::convert(&bytes)?;
+        let (id, package) = horizon_client_lib::fabric_items::convert_file(input.as_ref())?;
         unsafe { *duck = u8::from(id == "duckmod") };
         std::fs::File::create_new(output)
             .and_then(|mut file| file.write_all(&package))

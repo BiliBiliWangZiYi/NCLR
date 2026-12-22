@@ -27,7 +27,7 @@ pub fn duck_appearance(variant: u8, baby: bool) -> (&'static str, &'static str) 
     }
 }
 
-pub const MAX_JAR: usize = 64 * 1024 * 1024;
+pub const MAX_JAR: usize = 256 * 1024 * 1024;
 // Registration order observed on the unmodified 5.0.1 Fabric server.
 pub const DUCK_ITEMS: [(&str, &str); 6] = [
     ("duck_spawn_egg", "chicken_spawn_egg"),
@@ -76,14 +76,43 @@ pub(crate) fn order_registries(registries: &mut Vec<(&'static str, Vec<String>)>
     }
 }
 
-/// Only exact audited archives use dedicated profiles. The caller bounds the read
-/// to MAX_JAR + 1, so an oversized file cannot masquerade as a valid prefix.
+#[cfg(not(target_arch = "wasm32"))]
+fn check_jar_size(size: u64) -> std::result::Result<(), String> {
+    if size > MAX_JAR as u64 {
+        return Err("单个 JAR 文件不能超过 256 MiB。".into());
+    }
+    Ok(())
+}
+
+/// Check the open file before allocation. Reserve one extra byte to detect
+/// growth during import without doubling a large input buffer.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn convert_file(path: &std::path::Path) -> std::result::Result<(String, Vec<u8>), String> {
+    use std::io::Read;
+    let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+    let size = file.metadata().map_err(|e| e.to_string())?.len();
+    check_jar_size(size)?;
+    let mut bytes = Vec::new();
+    bytes
+        .try_reserve_exact(size as usize + 1)
+        .map_err(|e| e.to_string())?;
+    file.take(size + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|e| e.to_string())?;
+    if bytes.len() as u64 != size {
+        return Err("导入期间 JAR 文件大小发生变化，请重试。".into());
+    }
+    convert(&bytes)
+}
+
+/// Only exact audited archives use dedicated profiles.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn convert(bytes: &[u8]) -> std::result::Result<(String, Vec<u8>), String> {
     use serde_json::{Map, Value};
     use sha2::{Digest, Sha256};
     use std::io::{Cursor, Write};
     use zip::{ZipArchive, ZipWriter, write::SimpleFileOptions};
+    check_jar_size(bytes.len() as u64)?;
     let digest = format!("{:x}", Sha256::digest(bytes));
     let (id, name, version, items, languages): (_, _, _, &[(&str, &str)], &[&str]) =
         match (bytes.len(), digest.as_str()) {
@@ -228,7 +257,8 @@ fn convert_generic(
 
     const MAX_ENTRIES: usize = 131_072;
     const MAX_FILE: u64 = 16 * 1024 * 1024;
-    const MAX_EXPANDED: u64 = 192 * 1024 * 1024;
+    const MAX_EXPANDED: u64 = 256 * 1024 * 1024;
+    const EXPANDED_LIMIT_ERROR: &str = "JAR 解压后的模组资源总量不能超过 256 MiB。";
     const MAX_NAMESPACES: usize = 1024;
 
     struct Resource {
@@ -376,7 +406,7 @@ fn convert_generic(
             .checked_add(size)
             .ok_or("JAR resource size overflow")?;
         if planned > MAX_EXPANDED {
-            return Err("expanded Fabric resources exceed 192 MiB".into());
+            return Err(EXPANDED_LIMIT_ERROR.into());
         }
         candidates.push(Resource { index, name, size });
     }
@@ -496,7 +526,7 @@ fn convert_generic(
             .checked_add(data.len() as u64)
             .ok_or("JAR resource size overflow")?;
         if expanded > MAX_EXPANDED {
-            return Err("expanded Fabric resources exceed 192 MiB".into());
+            return Err(EXPANDED_LIMIT_ERROR.into());
         }
         out.start_file(
             format!("assets/{id}/nclr/fabric_runtime/entrypoints.json"),
@@ -527,7 +557,7 @@ fn convert_generic(
             .checked_add(output.len() as u64)
             .ok_or("JAR resource size overflow")?;
         if expanded > MAX_EXPANDED {
-            return Err("expanded Fabric resources exceed 192 MiB".into());
+            return Err(EXPANDED_LIMIT_ERROR.into());
         }
         out.start_file(&resource.name, opts)
             .map_err(|e| e.to_string())?;
@@ -573,7 +603,7 @@ fn convert_generic(
             .checked_add(data.len() as u64)
             .ok_or("JAR resource size overflow")?;
         if expanded > MAX_EXPANDED {
-            return Err("expanded Fabric resources exceed 192 MiB".into());
+            return Err(EXPANDED_LIMIT_ERROR.into());
         }
         let file_name = format!("{:x}.class", Sha256::digest(resource.name.as_bytes()));
         class_index.insert(
@@ -594,7 +624,7 @@ fn convert_generic(
             .checked_add(data.len() as u64)
             .ok_or("JAR resource size overflow")?;
         if expanded > MAX_EXPANDED {
-            return Err("expanded Fabric resources exceed 192 MiB".into());
+            return Err(EXPANDED_LIMIT_ERROR.into());
         }
         out.start_file(
             format!("assets/{id}/nclr/fabric_runtime/classes.json"),
@@ -1264,7 +1294,16 @@ mod tests {
     fn unrelated_archives_are_not_converted() {
         assert!(convert(b"PK").is_err());
         assert!(convert(&[0; 32705]).is_err());
-        assert!(convert(&vec![0; MAX_JAR]).is_err());
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn jar_import_limit_is_inclusive_and_checked_before_parsing() {
+        let limit = 256u64 << 20;
+        assert!(check_jar_size(limit).is_ok());
+        let file = tempfile::NamedTempFile::new().unwrap();
+        file.as_file().set_len(limit + 1).unwrap();
+        assert!(convert_file(file.path()).unwrap_err().contains("256 MiB"));
     }
 
     #[cfg(not(target_arch = "wasm32"))]
