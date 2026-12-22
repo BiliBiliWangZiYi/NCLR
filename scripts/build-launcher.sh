@@ -103,6 +103,7 @@ sources = [
     root / "patches/nclr-direct-touch-cursor.patch",
     root / "patches/nclr-keybinds-touch-preview.patch",
     root / "patches/nclr-animated-cursor.patch",
+    root / "patches/nclr-keybinds-preview-render.patch",
     root / "scripts/check-applied-overlays.py", root / "patches/java-multiversion.patch",
     root / "scripts/check-multiversion-engine.py",
     root / "tools/multiversion/MIT-minecraft-data.txt",

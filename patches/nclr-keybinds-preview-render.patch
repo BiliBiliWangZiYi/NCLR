@@ -1,0 +1,427 @@
+diff --git a/crates/horizon-client-render/src/options_ui.rs b/crates/horizon-client-render/src/options_ui.rs
+index 6b3521c..82bae63 100644
+--- a/crates/horizon-client-render/src/options_ui.rs
++++ b/crates/horizon-client-render/src/options_ui.rs
+@@ -2432,17 +2432,46 @@ impl OptionsUi {
+     }
+     /// Whether Key Binds is open and showing the full in-game touch layout.
+     pub fn keybinds_touch_preview(&self) -> bool {
+-        self.page() == Page::KeyBinds && self.keybinds_touch_preview
++        self.page() == Page::KeyBinds && self.resource_error.is_none() && self.keybinds_touch_preview
++    }
++    /// The toggle must remain clickable even when the next mouse press
++    /// would otherwise be assigned to the selected binding.
++    pub fn keybinds_preview_hit(&self, cursor: (f32, f32)) -> bool {
++        let [x, y, w, h] = self.keybinds_touch_preview_rect();
++        self.page() == Page::KeyBinds && self.resource_error.is_none()
++            && ui::hovered(cursor, x, y, w, h)
+     }
+     /// The toggle beside Key Binds' search field, in GUI pixels.
+     fn keybinds_touch_preview_rect(&self) -> [f32; 4] {
+         let search = &self.settings_search;
+         [search.x - 70.0, search.y - 2.0, 64.0, 20.0]
+     }
+-    /// The Key Binds toggle uses the same button material and label handling as
+-    /// the page's Done button. The game draws it once more over an active
+-    /// preview so the full-size touch controls cannot hide the way back out.
+-    pub fn draw_keybinds_touch_preview_button(
++    /// Paint the world layout above the settings page, without activating
++    /// its input handlers. Both the startup menu and Game use this path.
++    pub fn draw_keybinds_touch_preview(
++        &self,
++        batch: &mut HudBatch,
++        atlas: &HudAtlas,
++        cursor: (f32, f32),
++        touch: &mut crate::touch::TouchControls,
++        safe_origin: [f32; 2],
++    ) {
++        if !self.keybinds_touch_preview() {
++            return;
++        }
++        let (w, h) = (batch.width.max(1.0), batch.height.max(1.0));
++        touch.viewport(w as u32, h as u32);
++        touch.draw_preview(batch, atlas);
++        if touch.has_touchpad() {
++            touch.draw_touchpad_preview(batch, atlas, crate::touch::touchpad::Context::World, w / h);
++        }
++        let bounds = touch.keyboard_rect(w, h, Some(safe_origin));
++        touch.draw_keyboard_preview(batch, atlas, bounds);
++        // Keep the toggle clickable even if a world button overlaps it.
++        self.draw_keybinds_touch_preview_button(batch, atlas, cursor);
++    }
++    /// Share Done's atlas, nine-slice and hover treatment.
++    fn draw_keybinds_touch_preview_button(
+         &self,
+         batch: &mut HudBatch,
+         atlas: &HudAtlas,
+@@ -3556,17 +3585,14 @@ impl OptionsUi {
+         self.size = size;
+         self.framebuffer = framebuffer;
+         let mut events = Vec::new();
+-        if !drag && !right && self.page() == Page::KeyBinds {
+-            let rect = self.keybinds_touch_preview_rect();
+-            if ui::hovered((x, y), rect[0], rect[1], rect[2], rect[3]) {
+-                self.settings_search.focused = false;
+-                self.focus = None;
+-                self.focus_from_keyboard = false;
+-                self.can_change_value = false;
+-                self.keybinds_touch_preview = !self.keybinds_touch_preview;
+-                events.push(Event::ButtonClick);
+-                return events;
+-            }
++        if !drag && !right && self.keybinds_preview_hit((x, y)) {
++            self.settings_search.focused = false;
++            self.focus = None;
++            self.focus_from_keyboard = false;
++            self.can_change_value = false;
++            self.keybinds_touch_preview = !self.keybinds_touch_preview;
++            events.push(Event::ButtonClick);
++            return events;
+         }
+         if !drag
+             && matches!(
+@@ -9709,6 +9735,88 @@ mod tests {
+         ui.shift = false;
+     }
+
++    #[test]
++    fn keybinds_preview_frame_paints_the_layout_once_then_restores_the_editor() {
++        let atlas = atlas();
++        let cursor = (-1.0, -1.0);
++        for (size, mode) in [([960, 540], "keypad"), ([320, 240], "touchpad")] {
++            let mut ui = OptionsUi::default();
++            let mut settings = Settings::default();
++            ui.open_at(true, Page::KeyBinds);
++            let home = tempfile::tempdir().unwrap();
++            std::fs::write(
++                home.path().join("touchpad.json"),
++                br#"{"version":1,"layouts":{"world":[{
++                    "id":"custom-98c5dd43-cbd0-46c8-b927-d963b8b7eb13",
++                    "key":"Space","label":"Jump","x":0.8,"y":0.7,
++                    "width":0.12,"height":0.12,"opacity":0.6
++                }]}}"#,
++            ).unwrap();
++            let mut controls = crate::touch::TouchControls::load_ios_controller(
++                Some(home.path()), Some(mode),
++            );
++            assert_eq!(controls.has_touchpad(), mode == "touchpad");
++            let mut paint = |ui: &mut OptionsUi, settings: &Settings| {
++                let _ = crate::widgets::take();
++                let mut batch = HudBatch::scratch(size);
++                ui.draw_test_frame(settings, NONE, &mut batch, &atlas, cursor, &mut |_, _| {});
++                let page_end = batch.vertices.len();
++                ui.draw_keybinds_touch_preview(&mut batch, &atlas, cursor, &mut controls, [0.0; 2]);
++                crate::widgets::end_frame(1);
++                let buttons = crate::widgets::last();
++                let toggle = Some("keybinds-touch-preview");
++                assert_eq!(buttons.iter().filter(|b| b.id == toggle).count(), 1, "{mode}");
++                if ui.keybinds_touch_preview() {
++                    assert_eq!(buttons.last().unwrap().id, toggle);
++                }
++                (batch, page_end)
++            };
++            let (off, off_end) = paint(&mut ui, &settings);
++            assert_eq!(off.vertices.len(), off_end);
++            let [x, y, w, h] = ui.keybinds_touch_preview_rect();
++            let hit = (x + w / 2.0, y + h / 2.0);
++            assert!(ui.keybinds_preview_hit(hit));
++            assert!(!ui.keybinds_preview_hit((x + w + 7.0, hit.1)));
++            let toggle = |ui: &mut OptionsUi, s: &mut Settings| {
++                let events = ui.click(
++                    s, &atlas, hit.0, hit.1, (off.width, off.height),
++                    size.map(|v| v as i32), false, false,
++                );
++                assert_eq!(events, vec![Event::ButtonClick]);
++                ui.release();
++            };
++            toggle(&mut ui, &mut settings);
++            assert!(ui.keybinds_touch_preview());
++            let (on, page_end) = paint(&mut ui, &settings);
++            ui.selected_key = Some("key.forward");
++            toggle(&mut ui, &mut settings);
++            assert_eq!(ui.selected_key, Some("key.forward"));
++            ui.selected_key = None;
++            assert!(!ui.keybinds_touch_preview());
++            let (closed, closed_end) = paint(&mut ui, &settings);
++            assert_eq!(closed.vertices.len(), closed_end);
++
++            // Other labels scroll and can change their clipped glyphs between
++            // frames. Compare only the preview appended in this frame.
++            let mut layout = HudBatch::scratch(size);
++            let (w, h) = (layout.width, layout.height);
++            controls.draw_preview(&mut layout, &atlas);
++            if controls.has_touchpad() {
++                controls.draw_touchpad_preview(
++                    &mut layout, &atlas, crate::touch::touchpad::Context::World, w / h,
++                );
++            }
++            let bounds = controls.keyboard_rect(w, h, Some([0.0; 2]));
++            controls.draw_keyboard_preview(&mut layout, &atlas, bounds);
++            assert!(!layout.vertices.is_empty(), "{mode}");
++            let overlay = &on.vertices[page_end..];
++            assert!(overlay.len() > layout.vertices.len(), "missing toggle: {mode}");
++            for (a, b) in overlay.iter().zip(&layout.vertices) {
++                assert_eq!((a.pos, a.uv, a.color), (b.pos, b.uv, b.color), "{mode}");
++            }
++        }
++    }
++
+     #[test]
+     fn keybinds_touch_preview_toggle_uses_done_button_material_and_controls_only_its_page() {
+         let atlas = atlas();
+diff --git a/crates/horizon-client-render/src/options_ui/draw.rs b/crates/horizon-client-render/src/options_ui/draw.rs
+index 23984ae..af2f6d3 100644
+--- a/crates/horizon-client-render/src/options_ui/draw.rs
++++ b/crates/horizon-client-render/src/options_ui/draw.rs
+@@ -600,7 +600,7 @@ impl OptionsUi {
+                 );
+             }
+             self.settings_search = search;
+-            if self.page() == Page::KeyBinds {
++            if self.page() == Page::KeyBinds && !self.keybinds_touch_preview() {
+                 self.draw_keybinds_touch_preview_button(batch, atlas, cursor);
+             }
+         }
+diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
+index d405917..55042b5 100644
+--- a/crates/horizon-client/src/game.rs
++++ b/crates/horizon-client/src/game.rs
+@@ -10738,7 +10738,10 @@ impl Game<'_> {
+                 }
+                 WindowEvent::MouseInput { .. } if self.screen == Screen::Win => {}
+                 WindowEvent::MouseInput { state, button, .. } if self.screen == Screen::Options => {
+-                    if self.options_waiting_for_key() && state == ElementState::Pressed {
++                    if self.options_waiting_for_key() && state == ElementState::Pressed
++                        && !(button == MouseButton::Left
++                            && self.ui.options.keybinds_preview_hit(self.cursor.input()))
++                    {
+                         self.options_bind_mouse(button)?;
+                     } else if matches!(button, MouseButton::Left | MouseButton::Right) {
+                         self.options_mouse(
+@@ -11974,15 +11977,7 @@ impl<'a> Game<'a> {
+             last_input: now,
+             pad: Default::default(),
+             input_source: play_input::input_source(role),
+-            touch: {
+-                use horizon_client_render::touch::touchpad::CONTROLLER_ENV;
+-                let home = std::env::var_os("HORIZON_HOME").map(std::path::PathBuf::from);
+-                let selection = std::env::var(CONTROLLER_ENV).ok();
+-                horizon_client_render::touch::TouchControls::load_ios_controller(
+-                    home.as_deref(),
+-                    selection.as_deref(),
+-                )
+-            },
++            touch: Self::load_touch_controls(),
+             touch_attack_down: false,
+             pixel_touch: Default::default(),
+             pixel_inventory: None,
+diff --git a/crates/horizon-client/src/game/interface/hud.rs b/crates/horizon-client/src/game/interface/hud.rs
+index 808d796..abce2ba 100644
+--- a/crates/horizon-client/src/game/interface/hud.rs
++++ b/crates/horizon-client/src/game/interface/hud.rs
+@@ -114,9 +114,7 @@ impl Game<'_> {
+         // The touch controls' keyboard button and the iOS shell's pointer are
+         // drawn over every screen, the prompts and the debug overlay included.
+         self.touch.viewport(size[0], size[1]);
+-        if !self.ui.options.keybinds_touch_preview()
+-            && let Some(bounds) = self.keyboard_button_rect(batch.width, batch.height)
+-        {
++        if let Some(bounds) = self.keyboard_button_rect(batch.width, batch.height) {
+             self.touch.draw_keyboard_overlay(batch, &self.gui.atlas, bounds);
+         }
+         #[cfg(target_os = "ios")]
+@@ -241,6 +239,13 @@ impl Game<'_> {
+                 self.ui.options.discard_draw();
+             }
+             self.draw_screen_with_post_hook(batch);
++            // Options finishes its HUD here, before the normal gameplay layers.
++            if drawn && self.ui.options.keybinds_touch_preview() {
++                let origin = self.world_keyboard_safe_origin();
++                self.ui.options.draw_keybinds_touch_preview(
++                    batch, &self.gui.atlas, self.cursor.pixel(), &mut self.touch, origin,
++                );
++            }
+             self.draw_split_hud(batch, true);
+             return;
+         }
+@@ -873,38 +878,47 @@ impl Game<'_> {
+                 }
+             }
+         }
+-        if self.screen == Screen::Options && self.ui.options.keybinds_touch_preview() {
+-            self.draw_keybinds_touch_preview(batch);
+-        }
+     }
++}
+
+-    /// Key Binds: draw the current world touch layout over the editor at rest.
+-    /// This is drawing only; touch routing never sees these rectangles, so the
+-    /// preview cannot press a game control or change a key binding.
+-    fn draw_keybinds_touch_preview(&mut self, batch: &mut HudBatch) {
+-        let (width, height) = (batch.width.max(1.0), batch.height.max(1.0));
+-        self.touch.viewport(width as u32, height as u32);
+-        self.touch.draw_preview(batch, &self.gui.atlas);
+-        if self.touch.has_touchpad() {
+-            self.touch.draw_touchpad_preview(
+-                batch,
+-                &self.gui.atlas,
+-                horizon_client_render::touch::touchpad::Context::World,
+-                width / height,
+-            );
+-        }
+-        // The keyboard is a persistent overlay in play (and therefore omitted
+-        // from TouchControls::draw). Show it at its world position as well.
+-        let bounds = self.touch.keyboard_rect(
+-            batch.width,
+-            batch.height,
+-            Some(self.world_keyboard_safe_origin()),
++#[cfg(test)]
++#[test]
++#[ignore = "daily"]
++fn keybinds_preview_survives_the_options_hud_early_return() {
++    use horizon_client::options_ui::Page;
++    crate::game::native_entity_refs::tests::with_client_game(|game| {
++        let size = [1280, 720];
++        game.touch = horizon_client_render::touch::TouchControls::load_ios_controller(
++            None,
++            Some("keypad"),
+         );
+-        self.touch
+-            .draw_keyboard_preview(batch, &self.gui.atlas, bounds);
+-        // Keep the toggle above the preview even if a world control covers it.
+-        self.ui
+-            .options
+-            .draw_keybinds_touch_preview_button(batch, &self.gui.atlas, self.cursor.pixel());
+-    }
++        game.open_options_at(false, Page::KeyBinds);
++        let paint = |game: &mut Game<'_>| {
++            let _ = crate::widgets::take();
++            let frame = game.hud(size);
++            crate::widgets::end_frame(1);
++            let toggle = crate::widgets::last()
++                .into_iter()
++                .find(|button| button.id == Some("keybinds-touch-preview"))
++                .expect("Key Binds should draw its toggle with or without the preview");
++            (frame, toggle)
++        };
++        let (before, button) = paint(game);
++        game.cursor = (button.x + button.w / 2.0, button.y + button.h / 2.0).into();
++        let keyboard = game.keyboard_button_rect(before.width, before.height);
++        let click = |game: &mut Game<'_>| {
++            game.options_mouse(true, false).unwrap();
++            game.options_mouse(false, false).unwrap();
++        };
++        click(game);
++        assert!(game.ui.options.keybinds_touch_preview());
++        let (preview, _) = paint(game);
++        assert!(preview.vertices.len() > before.vertices.len());
++        assert!(game.keyboard_button_rect(preview.width, preview.height).is_none());
++        click(game);
++        assert!(!game.ui.options.keybinds_touch_preview());
++        let (after, _) = paint(game);
++        assert!(after.vertices.len() < preview.vertices.len());
++        assert_eq!(game.keyboard_button_rect(after.width, after.height), keyboard);
++    });
+ }
+diff --git a/crates/horizon-client/src/game/interface/pointer_capture.rs b/crates/horizon-client/src/game/interface/pointer_capture.rs
+index 8bb4674..59c0eab 100644
+--- a/crates/horizon-client/src/game/interface/pointer_capture.rs
++++ b/crates/horizon-client/src/game/interface/pointer_capture.rs
+@@ -170,6 +170,10 @@ impl Game<'_> {
+     /// Its saved `keyboard` placement comes from the launcher's touch editor.
+     pub(crate) fn keyboard_button_rect(&self, width: f32, height: f32) -> Option<[f32; 4]> {
+         use horizon_client_render::touch::Control;
++        // Hide the live keyboard and its hit target together during the preview.
++        if self.screen == Screen::Options && self.ui.options.keybinds_touch_preview() {
++            return None;
++        }
+         // The title's keyboard button must remain reachable regardless of a
+         // saved world layout. Legacy keymaps can place it over the menu itself.
+         if self.gamepad_hides_touch() {
+@@ -195,9 +199,20 @@ impl Game<'_> {
+         Some(self.touch.keyboard_rect(width, height, safe_origin))
+     }
+
++    pub(super) fn load_touch_controls() -> horizon_client_render::touch::TouchControls {
++        use horizon_client_render::touch::{TouchControls, touchpad::CONTROLLER_ENV};
++        let home = std::env::var_os("HORIZON_HOME").map(std::path::PathBuf::from);
++        let selection = std::env::var(CONTROLLER_ENV).ok();
++        TouchControls::load_ios_controller(home.as_deref(), selection.as_deref())
++    }
++
+     pub(super) fn world_keyboard_safe_origin(&self) -> [f32; 2] {
++        Self::keyboard_safe_origin(self.window.as_deref())
++    }
++
++    pub(super) fn keyboard_safe_origin(_window: Option<&winit::window::Window>) -> [f32; 2] {
+         #[cfg(target_os = "ios")]
+-        if let Some(window) = &self.window
++        if let Some(window) = _window
+             && let (Ok(inner), Ok(outer)) = (window.inner_position(), window.outer_position())
+         {
+             // The iOS winit port reports the safe origin and the full drawable
+diff --git a/crates/horizon-client/src/game/interface/startup_menu.rs b/crates/horizon-client/src/game/interface/startup_menu.rs
+index 8c4978a..ca257ae 100644
+--- a/crates/horizon-client/src/game/interface/startup_menu.rs
++++ b/crates/horizon-client/src/game/interface/startup_menu.rs
+@@ -15,6 +15,8 @@ pub(super) struct StartupMenu {
+     title: Option<Title>,
+     options: OptionsUi,
+     options_open: bool,
++    // No Game yet. Load the same layout lazily if the preview is requested.
++    preview_touch: Option<Box<horizon_client_render::touch::TouchControls>>,
+     /// The credits from Credits & Attribution, and their last frame.
+     win: Option<(horizon_client::win_screen::WinScreen, Instant)>,
+     root: PathBuf,
+@@ -1329,7 +1331,10 @@ impl Loading {
+                 }
+             }
+             WindowEvent::MouseInput { state, button, .. } if self.menu.options_open => {
+-                if state == ElementState::Pressed && self.menu.options.selected_key.is_some() {
++                if state == ElementState::Pressed && self.menu.options.selected_key.is_some()
++                    && !(button == MouseButton::Left
++                        && self.menu.options.keybinds_preview_hit(self.menu.cursor.input()))
++                {
+                     self.menu.options.modifiers = glfw_modifiers(self.menu.modifiers);
+                     let events = self.menu.options.bind_mouse(&mut self.settings, button);
+                     self.menu_option_events(events);
+@@ -1534,6 +1539,15 @@ impl Loading {
+             self.menu
+                 .options
+                 .draw_overlays(batch, &gui.atlas, self.menu.cursor.pixel());
++            if self.menu.options.keybinds_touch_preview() {
++                let touch = self.menu.preview_touch.get_or_insert_with(|| {
++                    Box::new(Game::load_touch_controls())
++                });
++                self.menu.options.draw_keybinds_touch_preview(
++                    batch, &gui.atlas, self.menu.cursor.pixel(), touch,
++                    Game::keyboard_safe_origin(self.window.as_deref()),
++                );
++            }
+         } else if let Some(title) = &mut self.menu.title {
+             title.mods = self.settings.mods.installed.len();
+             title.poll_backup();
+diff --git a/crates/horizon-client/src/game/runtime/loading_screen.rs b/crates/horizon-client/src/game/runtime/loading_screen.rs
+index 481e860..00ebda3 100644
+--- a/crates/horizon-client/src/game/runtime/loading_screen.rs
++++ b/crates/horizon-client/src/game/runtime/loading_screen.rs
+@@ -876,7 +876,10 @@ impl ApplicationHandler for App {
+                         }
+                     }
+                 }
+-                if !handled && !host.default_touch_ui_hidden() {
++                // Give the Key Binds toggle priority over saved menu hitboxes.
++                let preview_toggle = host.screen == Screen::Options
++                    && host.ui.options.keybinds_preview_hit((x, y));
++                if !handled && !preview_toggle && !host.default_touch_ui_hidden() {
+                     if let Some([kx, ky, kw, kh]) =
+                         host.keyboard_button_rect(gui.width, gui.height)
+                     {
+@@ -890,6 +893,7 @@ impl ApplicationHandler for App {
+                 // World keymap overlays are drawn only on an open game screen.
+                 // Their saved hitboxes must not intercept the title menu.
+                 if !handled
++                    && !preview_toggle
+                     && host.title.is_none()
+                     && host.screen != Screen::Playing
+                     && !host.default_touch_ui_hidden()

@@ -115,6 +115,23 @@ CURSOR_PATCH="$ROOT/patches/nclr-virtual-cursor.patch"
 DIRECT_CURSOR_PATCH="$ROOT/patches/nclr-direct-touch-cursor.patch"
 KEYBINDS_PREVIEW_PATCH="$ROOT/patches/nclr-keybinds-touch-preview.patch"
 ANIMATED_CURSOR_PATCH="$ROOT/patches/nclr-animated-cursor.patch"
+PREVIEW_RENDER_PATCH="$ROOT/patches/nclr-keybinds-preview-render.patch"
+VISIBILITY_PATCH="$ROOT/patches/nclr-terrain-visibility.patch"
+PASSENGER_API_PATCH="$ROOT/patches/nclr-entity-passenger-api.patch"
+
+# Existing builds may already have any of the independent overlays below.
+# Include them in the scratch reverse check: the preview and passenger
+# overlays change files also touched by earlier patches in the series.
+check_current_overlays() {
+    local overlay
+    for overlay in "$PREVIEW_RENDER_PATCH" "$VISIBILITY_PATCH" "$PASSENGER_API_PATCH"; do
+        if apply_horizon_patch --reverse --check "$overlay" 2>/dev/null; then
+            set -- "$@" "$overlay"
+        fi
+    done
+    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$@"
+}
+
 animated_cursor_applied=false
 keybinds_preview_applied=false
 direct_cursor_applied=false
@@ -125,7 +142,7 @@ switcher_applied=false
 stack_applied=false
 chat_applied=false
 pointer_applied=false
-if [ "$fresh" = false ] && python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH" "$CONTROLS_PATCH" "$PLACEMENT_PATCH" "$TAG_PATCH" "$RECOVERY_PATCH" "$COMPAT_PATCH" "$POINTER_PATCH" "$CHAT_PATCH" "$STACK_PATCH" "$SWITCHER_PATCH" "$BUDGET_PATCH" "$MAIN_STACK_PATCH" "$CURSOR_PATCH" "$DIRECT_CURSOR_PATCH" "$KEYBINDS_PREVIEW_PATCH" "$ANIMATED_CURSOR_PATCH"; then
+if [ "$fresh" = false ] && check_current_overlays "$ENGINE_PATCH" "$PROTOCOL_PATCH" "$LAUNCH_PATCH" "$NAV_PATCH" "$TERRAIN_PATCH" "$CONTROLS_PATCH" "$PLACEMENT_PATCH" "$TAG_PATCH" "$RECOVERY_PATCH" "$COMPAT_PATCH" "$POINTER_PATCH" "$CHAT_PATCH" "$STACK_PATCH" "$SWITCHER_PATCH" "$BUDGET_PATCH" "$MAIN_STACK_PATCH" "$CURSOR_PATCH" "$DIRECT_CURSOR_PATCH" "$KEYBINDS_PREVIEW_PATCH" "$ANIMATED_CURSOR_PATCH"; then
     animated_cursor_applied=true
     keybinds_preview_applied=true
     direct_cursor_applied=true
@@ -340,14 +357,16 @@ if [ "$animated_cursor_applied" = false ]; then
     apply_horizon_patch "$ANIMATED_CURSOR_PATCH"
 fi
 
+if ! apply_horizon_patch --reverse --check "$PREVIEW_RENDER_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$PREVIEW_RENDER_PATCH"
+fi
+
 # This overlay touches separate renderer files and can update an existing engine tree.
-VISIBILITY_PATCH="$ROOT/patches/nclr-terrain-visibility.patch"
 if ! apply_horizon_patch --reverse --check "$VISIBILITY_PATCH" 2>/dev/null; then
     apply_horizon_patch "$VISIBILITY_PATCH"
 fi
 
 # Mod API: a mob may ride a player, with a mod-chosen seat offset for carrying.
-PASSENGER_API_PATCH="$ROOT/patches/nclr-entity-passenger-api.patch"
 if ! apply_horizon_patch --reverse --check "$PASSENGER_API_PATCH" 2>/dev/null; then
     apply_horizon_patch "$PASSENGER_API_PATCH"
 fi
