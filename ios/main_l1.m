@@ -6881,11 +6881,8 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
         [self showLaunchError:touchError.localizedDescription ?: @"无法保存触控布局。"];
         return;
     }
-    // Do not create options.txt here. The engine tells a first launch from a
-    // missing options.txt and gives it the phone-safe render defaults; writing
-    // the file first made every install look like an upgrade. The iOS engine
-    // already forces the display frame cap, VSync and battery mode while it
-    // loads the settings.
+    // The engine owns options.txt and horizon-graphics.txt. Display cadence
+    // is a hint for frame generation, independent of the player's FPS limit.
     NSString *game = NCLRDocuments();
     NCLRCreateDirectory(game);
     // The engine reads the wasm memory limit from horizon-mods.txt when it loads mods.

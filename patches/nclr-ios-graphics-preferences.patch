@@ -1,0 +1,345 @@
+diff --git a/crates/horizon-client-render/src/graphics_ui.rs b/crates/horizon-client-render/src/graphics_ui.rs
+index 30b2ea734b1be7c31b1eab2304776d1fc02bdfd3..571e697ec138eb7faa1244cbaf92f7aa40411736 100644
+--- a/crates/horizon-client-render/src/graphics_ui.rs
++++ b/crates/horizon-client-render/src/graphics_ui.rs
+@@ -1046,7 +1046,17 @@ impl H {
+             H::ScreenshotQuality => {
+                 labelled("Screenshot Quality", format!("{}x", g.screenshot_quality))
+             }
+-            H::FrameGeneration => labelled("Frame Generation", g.frame_generation.label()),
++            H::FrameGeneration => {
++                let label = g.frame_generation.label();
++                let value = match label.strip_prefix("FSR 3.1 ") {
++                    Some(mode) => format!("FSR 3.1 {}", lang::get(mode)),
++                    None => lang::get(label),
++                };
++                Text::option_name_value(
++                    Text::literal(lang::get("Frame Generation")),
++                    Text::literal(value),
++                )
++            }
+             // Off where the device can't draw HDR's frame (`Item::blocked`), as HDR is there,
+             // while the saved mode waits for a device that can.
+             H::Hdr if !out.hdr_frame_supported => labelled("HDR", HdrMode::Off.label()),
+diff --git a/crates/horizon-client-render/src/settings.rs b/crates/horizon-client-render/src/settings.rs
+index 1ff1109ca28f16620fa6bfc170fb9756d5e046c7..001980988f587031ec807f1d25590bd0b66cf679 100644
+--- a/crates/horizon-client-render/src/settings.rs
++++ b/crates/horizon-client-render/src/settings.rs
+@@ -515,37 +515,6 @@ impl Settings {
+             },
+         };
+         settings.better_grass = settings.extras.better_grass;
+-        #[cfg(target_os = "ios")]
+-        {
+-            // Cap iOS rendering to the display target and use paced presentation.
+-            settings.max_fps = match std::env::var("HORIZON_IOS_FPS").as_deref() {
+-                Ok("60") => 60,
+-                _ => 120,
+-            };
+-            settings.vsync = true;
+-            settings.horizon.battery = false;
+-            settings.horizon.target_fps = settings.max_fps;
+-            // Reduce first-launch workload without changing the render distance.
+-            if !path.exists() {
+-                settings.simulation_distance = settings.simulation_distance.min(8);
+-                settings.entity_distance = settings.entity_distance.min(0.75);
+-                settings.horizon.far_detail = crate::graphics::FarDetail::Reduced;
+-                settings.horizon.entity_culling =
+-                    crate::graphics::EntityCullingMode::Asynchronous;
+-                settings.horizon.particle_culling =
+-                    crate::graphics::ParticleCullingMode::Asynchronous;
+-                settings.horizon.cache_shulker_boxes = true;
+-                settings.horizon.cache_decorated_pots = true;
+-                settings.horizon.cache_bells = true;
+-                settings.horizon.cache_chests = true;
+-                settings.horizon.cache_banners = true;
+-                settings.horizon.cache_copper_golem_statues = true;
+-                // Start the world below the panel's native 3x so the first
+-                // frames fit; Dynamic Resolution climbs back while it can.
+-                settings.horizon.resolution_scale = settings.horizon.resolution_scale.min(75);
+-                settings.horizon.dynamic_resolution = true;
+-            }
+-        }
+         // Horizon's own key bindings live in horizon-extras.txt, not in options.txt.
+         let emote = settings.extras.emote_key.clone();
+         settings.keys.set("key.emote", &emote);
+@@ -1644,6 +1613,39 @@ mod tests {
+         }
+         assert_eq!(Settings::default().client_information(10).main_hand, 1);
+     }
++    #[test]
++    fn graphics_defaults_and_explicit_preferences_survive_loading() {
++        let dir = scratch("graphics-preferences");
++        let path = dir.join("options.txt");
++        let mut chosen = Settings::load(&path);
++        let defaults = Settings::default();
++        assert_eq!(chosen.horizon, defaults.horizon);
++        assert_eq!(chosen.render_distance, defaults.render_distance);
++        assert_eq!(chosen.simulation_distance, defaults.simulation_distance);
++        assert_eq!(chosen.entity_distance, defaults.entity_distance);
++        assert_eq!(chosen.max_fps, defaults.max_fps);
++        assert_eq!(chosen.vsync, defaults.vsync);
++
++        chosen.render_distance = 18;
++        chosen.simulation_distance = 11;
++        chosen.max_fps = 90;
++        chosen.vsync = false;
++        chosen.horizon.battery = true;
++        chosen.horizon.target_fps = 45;
++        chosen.horizon.resolution_scale = 85;
++        chosen.horizon.dynamic_resolution = false;
++        chosen.horizon.shadow_cache = false;
++        chosen.horizon.lod_distance = 64;
++        chosen.save(&path);
++        let loaded = Settings::load(&path);
++        assert_eq!(loaded.terrain_view(), 18);
++        assert_eq!(loaded.terrain_simulation(), 11);
++        assert_eq!(loaded.max_fps, 90);
++        assert!(!loaded.vsync);
++        assert_eq!(loaded.horizon, chosen.horizon);
++        let _ = fs::remove_dir_all(dir);
++    }
++
+     #[test]
+     fn no_options_txt_paces_frames_like_an_empty_one() {
+         let (fresh, empty) = (Settings::default(), Settings::parse(""));
+@@ -1794,9 +1796,6 @@ impl Settings {
+     }
+
+     pub fn terrain_simulation(&self) -> i32 {
+-        let distance = self.simulation_distance;
+-        #[cfg(target_os = "ios")]
+-        let distance = distance.min(horizon_threads::ios_memory::budget().simulation);
+-        distance
++        self.simulation_distance
+     }
+ }
+diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
+index 55042b549f5cc3016268792673031e2db983335e..1c9dd923d8ddad350eb63738821d403c881ff52a 100644
+--- a/crates/horizon-client/src/game.rs
++++ b/crates/horizon-client/src/game.rs
+@@ -12770,7 +12770,8 @@ pub(crate) fn run_with(
+         if !Game::options_path().exists() {
+             FIRST_LAUNCH.store(true, std::sync::atomic::Ordering::Relaxed);
+         }
+-        if unclean_start_recovery(&mut early_settings) {
++        // An interrupted iOS launch can be a memory kill. Preserve the display preferences.
++        if !cfg!(target_os = "ios") && unclean_start_recovery(&mut early_settings) {
+             log::warn!(
+                 "Detected unexpected shutdown during last game startup: resetting fullscreen mode and MSAA"
+             );
+diff --git a/crates/horizon-client/src/game/interface/options.rs b/crates/horizon-client/src/game/interface/options.rs
+index 20c51532fd1759623dbd8dadfa68eae6c26fa42d..c34df0c3705cc15017a26fd8fc8aa38de80c2ab7 100644
+--- a/crates/horizon-client/src/game/interface/options.rs
++++ b/crates/horizon-client/src/game/interface/options.rs
+@@ -913,6 +913,10 @@ impl Game<'_> {
+     /// `Window.updateFullscreenState`: a fullscreen change made by the window
+     /// system is adopted by the option (`Minecraft.fullscreenStateChanged`).
+     pub(super) fn observe_fullscreen(&mut self) {
++        // UIKit reports a screen-sized window as fullscreen regardless of the saved option.
++        if cfg!(target_os = "ios") {
++            return;
++        }
+         // HDR calibration's own fullscreen is not the player's option: it
+         // goes back to what it was when the calibration ends.
+         if self.ui.options.calibration_window.is_some() {
+@@ -1110,8 +1114,8 @@ fn detected_controller_style(
+ /// monitor's size) is a window again: its border back and, still covering the monitor, the game's
+ /// first size (854 x 480) in the middle of it, to be moved and sized.
+ fn windowed_again(w: &winit::window::Window) {
+-    // Only those: an ordinary window has its border, and its own size comes back by itself.
+-    if w.is_decorated() {
++    // UIKit owns the window size. Only restore a borderless desktop window here.
++    if cfg!(target_os = "ios") || w.is_decorated() {
+         return;
+     }
+     w.set_decorations(true);
+diff --git a/crates/horizon-client/src/game/interface/render_settings.rs b/crates/horizon-client/src/game/interface/render_settings.rs
+index 82d5dc1a3e856d3536b1502bed7777985a45e43d..52e8996db9f5520d28cbdaf0a4bdbbf222c4b111 100644
+--- a/crates/horizon-client/src/game/interface/render_settings.rs
++++ b/crates/horizon-client/src/game/interface/render_settings.rs
+@@ -339,22 +339,18 @@ impl Game<'_> {
+     /// renderer rebuild would overwrite choices the player already made. The
+     /// pending flag is consumed here every time, override or not.
+     pub(super) fn apply_first_launch_preset(&mut self) {
+-        if !crate::game::take_first_launch() || self.options.distance_override.is_some() {
++        // iOS starts from the same defaults as an empty options file.
++        if !crate::game::take_first_launch()
++            || cfg!(target_os = "ios")
++            || self.options.distance_override.is_some()
++        {
+             return;
+         }
+         if let Some(r) = self.renderer.as_ref() {
+-            // Keep both distances while applying the other first-launch optimizations.
+-            #[cfg(target_os = "ios")]
+-            let (view, lod) = (self.settings.render_distance, self.settings.horizon.lod_distance);
+             horizon_client::graphics::apply_first_launch_tier(
+                 r.hardware_tier(),
+                 &mut self.settings,
+             );
+-            #[cfg(target_os = "ios")]
+-            {
+-                self.settings.render_distance = view;
+-                self.settings.horizon.lod_distance = lod;
+-            }
+             self.settings.save(&Self::options_path());
+         }
+     }
+diff --git a/crates/horizon-client/src/game/runtime/loading_screen.rs b/crates/horizon-client/src/game/runtime/loading_screen.rs
+index 8cc32ed13e893b2d099ad8e49395a0612f6a1526..ea28a880cfb7f5aa1f0b47c4227fe975fcfe8828 100644
+--- a/crates/horizon-client/src/game/runtime/loading_screen.rs
++++ b/crates/horizon-client/src/game/runtime/loading_screen.rs
+@@ -17,7 +17,10 @@ pub(super) fn leave_fullscreen_after(
+     result: &std::result::Result<(), EventLoopError>,
+     settings: &mut Settings,
+ ) {
+-    if matches!(result, Err(EventLoopError::ExitFailure(_))) && settings.fullscreen {
++    if !cfg!(target_os = "ios")
++        && matches!(result, Err(EventLoopError::ExitFailure(_)))
++        && settings.fullscreen
++    {
+         settings.fullscreen = false;
+         settings.save(&Game::options_path());
+         log::warn!(
+@@ -1006,9 +1009,7 @@ impl ApplicationHandler for App {
+         let step = match self {
+             App::Ready(game) => {
+                 #[cfg(target_os = "ios")]
+-                if horizon_threads::ios_memory::poll(false) {
+-                    game.game().apply_settings();
+-                }
++                horizon_threads::ios_memory::poll(false);
+                 game.about_to_wait(event_loop);
+                 return;
+             }
+@@ -1065,11 +1066,7 @@ impl ApplicationHandler for App {
+         // bring the footprint back below the limit without touching live
+         // data; log it so a report that ends here says a warning arrived.
+         #[cfg(target_os = "ios")]
+-        if horizon_threads::ios_memory::poll(true)
+-            && let App::Ready(game) = self
+-        {
+-            game.game().apply_settings();
+-        }
++        horizon_threads::ios_memory::poll(true);
+         log::warn!("Horizon: memory warning; releasing free heap pages");
+         horizon_threads::release_everywhere();
+     }
+diff --git a/crates/horizon-client/src/game/runtime/loading_window.rs b/crates/horizon-client/src/game/runtime/loading_window.rs
+index bcda3d84964e4c2b526cb4c82be95c8ee893e1a0..99da0d57734b2b148728aca2cc098dbafd51f061 100644
+--- a/crates/horizon-client/src/game/runtime/loading_window.rs
++++ b/crates/horizon-client/src/game/runtime/loading_window.rs
+@@ -312,40 +312,6 @@ pub(super) fn start_game<'a>(
+         None => Settings::load(&Game::options_path()),
+     };
+     settings.packs_override_leaves = Some(pack.packs_override_leaves);
+-    #[cfg(target_os = "ios")]
+-    {
+-        // Cap iOS rendering to the display target and use paced presentation.
+-        settings.max_fps = match std::env::var("HORIZON_IOS_FPS").as_deref() {
+-                Ok("60") => 60,
+-                _ => 120,
+-            };
+-        settings.vsync = true;
+-        settings.horizon.battery = false;
+-        settings.horizon.target_fps = settings.max_fps;
+-        // Vanilla's AFK limit drops to 30 FPS after a minute without an input
+-        // event, and a touch player moving the joystick generates none: the
+-        // game looked like it "slid down to 30 FPS" until opening a screen
+-        // counted as input again. On iOS the limit only applies when the app
+-        // is minimised, not while someone is playing.
+-        settings.inactivity_fps_limit = "minimized".into();
+-        // Tap-to-toggle attack and use latched mining on the first click: the
+-        // release does nothing in a ToggleKeyMapping, so a click kept breaking
+-        // blocks until the next click. An options.txt from an older run can
+-        // still carry them on. On iOS both are hold-to-act for good.
+-        settings.toggle_attack = false;
+-        settings.toggle_use = false;
+-        if !settings.horizon.shader_pack.is_empty() {
+-            // A `shaders/` pack runs a dozen full-screen passes over the panel's
+-            // pixels, and the iPad's native panel is several times a phone's:
+-            // start the resolution at a 50% floor and let Dynamic Resolution
+-            // climb toward 100% only while the frame time has room. A pack is
+-            // off, or has no option, this leaves the player's own setting.
+-            settings.horizon.resolution_scale = settings.horizon.resolution_scale.min(30);
+-            settings.horizon.dynamic_resolution = true;
+-            // Reuse the shadow map while nothing that changes it has moved.
+-            settings.horizon.shadow_cache = true;
+-        }
+-    }
+     if let Some(d) = options.distance_override {
+         settings.render_distance = d;
+     }
+diff --git a/crates/horizon-threads/src/ios_memory.rs b/crates/horizon-threads/src/ios_memory.rs
+index 2120aaa23fdea97669c78e64310288da6dffce81..561bd766475cecd692b6be7e77ee4c0eea73af92 100644
+--- a/crates/horizon-threads/src/ios_memory.rs
++++ b/crates/horizon-threads/src/ios_memory.rs
+@@ -1,28 +1,26 @@
+-//! Session-only terrain budgets. Do not change options.txt or mod memory limits.
++//! Bound pending terrain work only. The player controls both distances and graphics settings.
+ use std::sync::atomic::{AtomicU8, Ordering};
+ use std::time::{Duration, Instant};
+ use std::cell::Cell;
+
+ #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+ pub struct Budget {
+-    pub simulation: i32,
+     pub workers: usize,
+     pub scale: usize,
+     pub meshes: usize,
+ }
+
+ const NORMAL: Budget = Budget {
+-    simulation: i32::MAX,
+     workers: usize::MAX, scale: usize::MAX, meshes: 32,
+ };
+ const SMALL: Budget = Budget {
+-    simulation: 5, workers: 3, scale: 2, meshes: 16,
++    workers: 3, scale: 2, meshes: 16,
+ };
+ const TIGHT: Budget = Budget {
+-    simulation: 5, workers: 2, scale: 1, meshes: 8,
++    workers: 2, scale: 1, meshes: 8,
+ };
+ const CRITICAL: Budget = Budget {
+-    simulation: 3, workers: 1, scale: 1, meshes: 4,
++    workers: 1, scale: 1, meshes: 4,
+ };
+ const LEVELS: [Budget; 4] = [NORMAL, SMALL, TIGHT, CRITICAL];
+ static LEVEL: AtomicU8 = AtomicU8::new(0);
+@@ -81,22 +79,21 @@ pub fn start() {
+     eprintln!("Horizon: iOS terrain: physical={physical} limit={limit} available={available} MiB {:?}", budget());
+ }
+
+-/// Called only by the event loop. Reapply simulation and terrain work limits on change.
+-pub fn poll(warning: bool) -> bool {
++/// Streaming reads the new queue budget directly on its next scheduling pass.
++pub fn poll(warning: bool) {
+     let now = Instant::now();
+     if !warning && LAST.get().is_some_and(|t| now.duration_since(t) < Duration::from_millis(500)) {
+-        return false;
++        return;
+     }
+     LAST.set(Some(now));
+     let available = available_mib();
+     let old = LEVEL.load(Ordering::Relaxed);
+     let new = next(old, available, warning);
+     if old == new {
+-        return false;
++        return;
+     }
+     LEVEL.store(new, Ordering::Relaxed);
+     eprintln!("Horizon: iOS terrain: available={available} MiB warning={warning} {:?}", budget());
+-    true
+ }
+
+ #[cfg(test)]
+@@ -129,7 +126,6 @@ mod tests {
+     #[test]
+     fn smaller_preferences_and_idle_queues_are_preserved() {
+         for b in LEVELS {
+-            assert_eq!(2.min(b.simulation), 2);
+             assert_eq!(1.min(b.workers), 1);
+             assert_eq!(1.min(b.scale), 1);
+         }

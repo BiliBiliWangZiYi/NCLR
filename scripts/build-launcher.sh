@@ -107,6 +107,7 @@ sources = [
     root / "patches/nclr-terrain-visibility.patch",
     root / "patches/nclr-terrain-guards.patch",
     root / "patches/nclr-framegen-performance.patch",
+    root / "patches/nclr-ios-graphics-preferences.patch",
     root / "scripts/check-applied-overlays.py", root / "patches/java-multiversion.patch",
     root / "scripts/check-multiversion-engine.py",
     root / "tools/multiversion/MIT-minecraft-data.txt",
