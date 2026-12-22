@@ -761,10 +761,10 @@ index 8012a6442340d05a25a36f1ecef757f85991dace..a7e0748255fcbff32983acb4bce91aa8
          m.velocity = Vec3::ZERO;
 diff --git a/crates/horizon-client/src/mobs/custom_controls.rs b/crates/horizon-client/src/mobs/custom_controls.rs
 new file mode 100644
-index 0000000000000000000000000000000000000000..769978577985e6e909e7ed5e52ce57210f2a4ff7
+index 0000000000000000000000000000000000000000..a6ac3956469ace61cc1c90e70af0b073a00a3a0b
 --- /dev/null
 +++ b/crates/horizon-client/src/mobs/custom_controls.rs
-@@ -0,0 +1,189 @@
+@@ -0,0 +1,207 @@
 +//! Optional, transient controls. Only geometry crosses the tracking boundary.
 +use super::{Mob, riders};
 +use horizon_core::geometry::{Aabb, Vec3};
@@ -775,6 +775,8 @@ index 0000000000000000000000000000000000000000..769978577985e6e909e7ed5e52ce5721
 +    center: [f32; 3],
 +    size: [f32; 3],
 +}
++
++const MAX_SEAT_OFFSET: f32 = 16.0;
 +
 +fn bounded(values: [f32; 3], max: f32) -> bool {
 +    values.into_iter().all(|x| x.abs() <= max)
@@ -824,7 +826,7 @@ index 0000000000000000000000000000000000000000..769978577985e6e909e7ed5e52ce5721
 +    pub fn set_seat(&mut self, seat: u32, offset: Option<[f32; 3]>) -> bool {
 +        let i = seat as usize;
 +        if !self.custom_live() || i >= self.kind.passenger_attachments.len().clamp(1, 8)
-+            || offset.is_some_and(|d| !bounded(d, 2.0))
++            || offset.is_some_and(|d| !bounded(d, MAX_SEAT_OFFSET))
 +        {
 +            return false;
 +        }
@@ -853,7 +855,7 @@ index 0000000000000000000000000000000000000000..769978577985e6e909e7ed5e52ce5721
 +            self.custom_controls = None;
 +        } else if let Ok(g) = serde_json::from_str::<Geometry>(data)
 +            && g.parts.iter().flatten().all(Part::valid)
-+            && g.seats.iter().flatten().all(|&d| bounded(d, 2.0))
++            && g.seats.iter().flatten().all(|&d| bounded(d, MAX_SEAT_OFFSET))
 +        {
 +            self.custom_controls.get_or_insert_default().geometry = g;
 +        }
@@ -906,8 +908,24 @@ index 0000000000000000000000000000000000000000..769978577985e6e909e7ed5e52ce5721
 +        let seat = |m: &Mob| riders::passenger_attachment_at(m, 1);
 +        let base = seat(&host);
 +        assert!(!host.set_seat(2, Some([0.0; 3])));
-+        assert!(!host.set_seat(0, Some([f32::NAN; 3])));
-+        assert!(!host.set_seat(1, Some([2.1; 3])));
++        for axis in 0..3 {
++            for limit in [-16.0, 16.0] {
++                let mut d = [0.0; 3];
++                d[axis] = limit;
++                assert!(host.set_seat(1, Some(d)));
++                peer.receive_controls(&host.control_metadata().unwrap());
++                assert_eq!(peer.seat_offset(1), d.map(f64::from));
++                d[axis] = limit * 1.001;
++                assert!(!host.set_seat(1, Some(d)));
++                let mut bad = host.custom_controls.as_ref().unwrap().geometry.clone();
++                bad.seats[1] = Some(d);
++                peer.receive_controls(&serde_json::to_string(&bad).unwrap());
++                assert_eq!(peer.seat_offset(1)[axis], f64::from(limit));
++            }
++        }
++        for invalid in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
++            assert!(!host.set_seat(1, Some([0.0, invalid, 0.0])));
++        }
 +        assert!(host.set_seat(1, Some([2.0, 0.25, -0.5])));
 +        host.custom_controls.as_mut().unwrap().pilot = Some(300);
 +        peer.receive_controls(&host.control_metadata().unwrap());
@@ -1045,7 +1063,7 @@ index b270c94509648184578ac6da72e57b4eb98cd763..75124268baf2f3a51d66f0fc33cbce2c
 +    #[access(WorldOnly)]
 +    fn mob_set_flight_rider(&mut self, mob: MobRef, rider: Option<EntityRef>) -> bool;
 +    /// Side: server.
-+    /// Local block offset per passenger seat, +/-2 per axis. None resets.
++    /// Local block offset per passenger seat, +/-16 per axis. None resets.
 +    #[access(WorldOnly)]
 +    fn mob_set_seat_offset(&mut self, mob: MobRef, seat: u32, offset: Option<[f32; 3]>) -> bool;
 +    /// Side: server.

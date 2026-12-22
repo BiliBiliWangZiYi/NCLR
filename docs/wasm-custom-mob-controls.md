@@ -11,7 +11,7 @@
 
 ## 骑乘动态座位 #63
 
-- `mob_set_seat_offset(mob, seat, offset) -> bool`（2086）：`seat` 是现有 `passenger_attachments` 的座位下标，0..座位数-1（类型未声明座位时为 0）。`offset` 为有限局部块坐标，每轴 ±2 格，按模型比例与身体朝向随车转动。`None` 清除并恢复声明的默认座位。越界、非有限值及原生 `minecraft:` 实体被拒绝。
+- `mob_set_seat_offset(mob, seat, offset) -> bool`（2086）：`seat` 是现有 `passenger_attachments` 的座位下标，0..座位数-1（类型未声明座位时为 0）。`offset` 为有限局部块坐标，每轴 ±16 格（含边界），按模型比例与身体朝向随车转动。`None` 清除并恢复声明的默认座位。越界、非有限值及原生 `minecraft:` 实体被拒绝。
 - 服务端 `passenger_attachment_at`、玩家定位和普通生物乘客定位共用该覆盖。几何通过 synched data 的 NCLR 专用字段 0xfb 同步给骑手和旁观客户端，原版客户端不接收该字段。
 
 ## 骑乘接管与飞行输入 #71
