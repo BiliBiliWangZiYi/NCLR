@@ -118,6 +118,7 @@ overlays=(
     nclr-wasm-call-budget
     nclr-ios-main-stack
     java-native-profiles
+    fabric-passive-namespaces
 )
 patches=()
 for overlay in "${overlays[@]}"; do
@@ -156,7 +157,7 @@ cp "$ROOT/tools/multiversion/game.rs" \
 
 cp "$ROOT/port/hzr-fabric/mod.rs" "$HORIZON_DIR/crates/horizon-client/src/fabric_items.rs"
 mkdir -p "$HORIZON_DIR/crates/horizon-client/src/fabric_items"
-cp "$ROOT/port/hzr-fabric/registry.rs" "$ROOT/port/hzr-fabric/assets.rs" \
+cp "$ROOT/port/hzr-fabric/wire-1.21.1.txt" "$ROOT/port/hzr-fabric/registry.rs" "$ROOT/port/hzr-fabric/assets.rs" \
     "$ROOT/port/hzr-fabric/states.rs" "$ROOT/port/hzr-fabric/screens.rs" \
     "$HORIZON_DIR/crates/horizon-client/src/fabric_items/"
 cp "$ROOT/port/hzr-fabric/mod_protocol.rs" "$ROOT/port/hzr-fabric/mod_protocol_tests.rs" \

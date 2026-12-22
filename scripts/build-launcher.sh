@@ -108,6 +108,8 @@ sources = [
     root / "patches/fabric-screens.patch", root / "port/hzr-fabric/screens.rs",
     root / "port/hzr-export-models/src/screens.rs",
     root / "patches/fabric-block-states.patch", root / "port/hzr-fabric/states.rs",
+    root / "patches/fabric-passive-namespaces.patch", root / "port/hzr-fabric/wire-1.21.1.txt",
+    root / "scripts/generate-fabric-wire-names.py",
     root / "patches/fabric-registry.patch", root / "port/hzr-fabric/registry.rs", root / "port/hzr-fabric/assets.rs",
     root / "patches/polymer-tabs.patch", root / "port/hzr-fabric/polymer.rs",
     root / "patches/fabric-items.patch", root / "port/hzr-fabric/mod.rs",
