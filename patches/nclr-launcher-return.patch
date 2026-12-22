@@ -1,0 +1,396 @@
+--- a/crates/horizon-client/src/entry.rs
++++ b/crates/horizon-client/src/entry.rs
+@@ -7,4 +7,125 @@
+ pub(crate) mod dedicated_arguments;
+ pub(crate) mod runtime_environment;
++
++// UIKit owns the launcher, winit owns the only game event loop. A request
++// becomes visible to UIKit only after the event handler has finished parking.
++#[cfg(any(target_os = "ios", test))]
++pub mod ios_launcher {
++    use std::sync::atomic::{AtomicU8, Ordering};
++
++    const PLAYING: u8 = 0;
++    const RETURNING: u8 = 1;
++    const PARKED: u8 = 2;
++    const RESUMING: u8 = 3;
++    // Engine-only shells do not have a launcher window to restore.
++    const DETACHED: u8 = 4;
++    static STATE: AtomicU8 = AtomicU8::new(DETACHED);
++
++    pub fn attach() {
++        transition(DETACHED, PLAYING);
++    }
++
++    pub(crate) fn attached() -> bool {
++        STATE.load(Ordering::Acquire) != DETACHED
++    }
++
++    pub(crate) fn sleeping() -> bool {
++        matches!(STATE.load(Ordering::Acquire), PARKED | RESUMING)
++    }
++
++    fn transition(from: u8, to: u8) -> bool {
++        STATE
++            .compare_exchange(from, to, Ordering::AcqRel, Ordering::Acquire)
++            .is_ok()
++    }
++
++    pub(crate) fn request_return() {
++        transition(PLAYING, RETURNING);
++    }
++
++    pub fn parked() -> bool {
++        STATE.load(Ordering::Acquire) == PARKED
++    }
++
++    pub fn resume() -> bool {
++        transition(PARKED, RESUMING)
++    }
++
++    pub(crate) fn playing() -> bool {
++        matches!(STATE.load(Ordering::Acquire), DETACHED | PLAYING)
++    }
++
++    pub(crate) trait Host {
++        fn park(&mut self) -> bool;
++        fn wake(&mut self);
++    }
++
++    // Called only by the active event loop, outside input callbacks. Never
++    // retain a failed request that could fire later in a different world.
++    pub(crate) fn wait_in_launcher(host: &mut impl Host) -> bool {
++        match STATE.load(Ordering::Acquire) {
++            RETURNING => {
++                if host.park() {
++                    transition(RETURNING, PARKED);
++                    true
++                } else {
++                    transition(RETURNING, PLAYING);
++                    false
++                }
++            }
++            PARKED => true,
++            RESUMING => {
++                host.wake();
++                transition(RESUMING, PLAYING);
++                false
++            }
++            _ => false,
++        }
++    }
++
++    #[test]
++    fn repeated_returns_are_acknowledged_once_and_never_replayed() {
++        #[derive(Default)]
++        struct Title {
++            ready: bool,
++            parks: usize,
++            wakes: usize,
++        }
++        impl Host for Title {
++            fn park(&mut self) -> bool {
++                assert!(!parked() && !resume());
++                self.parks += 1;
++                self.ready
++            }
++            fn wake(&mut self) {
++                assert!(!playing());
++                self.wakes += 1;
++            }
++        }
++        assert!(!attached() && playing());
++        request_return();
++        assert!(!parked() && !resume());
++        attach();
++        let mut title = Title::default();
++        for cycle in 1..=100 {
++            title.ready = false;
++            request_return();
++            assert!(!wait_in_launcher(&mut title));
++            assert!(playing() && !resume());
++            title.ready = true;
++            assert!(!wait_in_launcher(&mut title));
++            request_return();
++            request_return();
++            assert!(wait_in_launcher(&mut title));
++            request_return();
++            attach();
++            assert!(parked() && sleeping() && wait_in_launcher(&mut title));
++            assert!(resume() && !resume());
++            assert!(!wait_in_launcher(&mut title));
++            assert_eq!((title.parks, title.wakes), (2 * cycle, cycle));
++            assert!(playing());
++        }
++    }
++}
+
+ /// Validated startup state. No native hooks or workers may run before prepare returns.
+--- a/crates/horizon-client/src/title/preset_buttons.rs
++++ b/crates/horizon-client/src/title/preset_buttons.rs
+@@ -147,5 +147,13 @@
+                         y + 96.0 + shift,
+                         98.0,
+-                        &lang::get_or("menu.quit", "Quit Game"),
++                        &if cfg!(target_os = "ios") {
++                            if lang::code().starts_with("zh") {
++                                "返回启动器".to_owned()
++                            } else {
++                                "Back to NCLR".to_owned()
++                            }
++                        } else {
++                            lang::get_or("menu.quit", "Quit Game")
++                        },
+                         true,
+                         2,
+--- a/crates/horizon-client/src/game/interface/startup_menu.rs
++++ b/crates/horizon-client/src/game/interface/startup_menu.rs
+@@ -953,4 +953,13 @@
+     fn menu_action(&mut self, event_loop: &dyn EventLoopCtl, action: Action) {
+         match action {
++            #[cfg(target_os = "ios")]
++            Action::Quit => {
++                if !crate::entry::ios_launcher::attached() {
++                    event_loop.exit();
++                } else if self.menu.title.is_some() && self.menu.pending.is_none() {
++                    crate::entry::ios_launcher::request_return();
++                }
++            }
++            #[cfg(not(target_os = "ios"))]
+             Action::Quit => event_loop.exit(),
+             Action::Options => self.open_menu_options(Page::Main),
+--- a/crates/horizon-client/src/game/world/world_session.rs
++++ b/crates/horizon-client/src/game/world/world_session.rs
+@@ -45,4 +45,11 @@
+             // A splitscreen player's title never ends the process (P1's does).
+             Action::Quit if self.options.split_guest => {}
++            #[cfg(target_os = "ios")]
++            Action::Quit if self.title.is_some() && crate::entry::ios_launcher::attached() => {
++                // Do not mark the process as shutting down. The event loop
++                // checks ownership again before publishing a parked title.
++                crate::entry::ios_launcher::request_return();
++                event_loop.set_control_flow(ControlFlow::Poll);
++            }
+             Action::Quit => {
+                 self.begin_closing_save(true)?;
+@@ -370,4 +377,47 @@
+
+     #[test]
++    fn reopening_a_session_preserves_chest_contents_and_releases_the_lock() {
++        use horizon_core::{nbt::{Limits, NamedTag, Tag}, position::ChunkPos};
++        use horizon_world::{
++            compression::Compression,
++            region::{ChunkRecord, RegionFile},
++            session_lock::SessionLock,
++        };
++
++        let dir = tempfile::tempdir().unwrap();
++        let root = dir.path();
++        let path = root.join("r.0.0.mca");
++        let pos = ChunkPos::new(0, 0);
++        for count in [1, 37, 64] {
++            let item = Tag::compound([
++                ("id", Tag::String("minecraft:diamond".into())),
++                ("Slot", Tag::Byte(13)),
++                ("count", Tag::Int(count)),
++            ]);
++            let chest = Tag::compound([
++                ("id", Tag::String("minecraft:chest".into())),
++                ("Items", Tag::List(vec![item])),
++            ]);
++            let data = NamedTag {
++                name: "".into(),
++                tag: Tag::compound([("block_entities", Tag::List(vec![chest]))]),
++            };
++            {
++                let _lock = SessionLock::acquire(root).unwrap();
++                assert!(SessionLock::acquire(root).is_err());
++                let mut file = RegionFile::open_writable(&path, true).unwrap();
++                let chunk = ChunkRecord::from_nbt(
++                    &data, Compression::Zlib, count as u32, Limits::saved(),
++                ).unwrap();
++                file.write(pos, &chunk).unwrap();
++                file.sync().unwrap();
++            }
++            let _lock = SessionLock::acquire(root).unwrap();
++            let mut file = RegionFile::open_strict(&path).unwrap();
++            assert_eq!(file.read_nbt(pos).unwrap(), Some(data));
++        }
++    }
++
++    #[test]
+     fn a_save_that_is_gone_is_refused_and_the_saves_folder_is_left_as_it_was() {
+         let root = std::env::temp_dir().join(format!("existing-save-gate-{}", std::process::id()));
+--- a/crates/horizon-client/src/game/runtime/loading_screen.rs
++++ b/crates/horizon-client/src/game/runtime/loading_screen.rs
+@@ -711,5 +711,63 @@
+     use super::*;
+
++    use crate::entry::ios_launcher;
++
++    // A title click can race a queued world entry or a save. Do not close
++    // storage here. Only the existing save/disconnect path may do that.
++    fn park_title(game: &mut Game<'_>, event_loop: &ActiveEventLoop) -> bool {
++        if game.title.is_none()
++            || game.options.split_guest
++            || game.error.is_some()
++            || game.client_quit.get() != ClientQuit::Running
++            || game.pending_save.is_some()
++            || game.session_lock.is_some()
++            || game.world_adopted
++            || game.player.is_some()
++            || game.pending_entry.is_some()
++            || game.creation_job.is_some()
++            || game.integrated_starting.is_some()
++            || game.integrated.is_some()
++            || game.remote.is_some()
++            || game.serving.is_some()
++            || game.lan.is_some()
++            || game.pack_reload.is_some()
++            || game.pending_pack_reload
++            || game.pending_mod_export()
++            || game.screenshot_outstanding()
++        {
++            return false;
++        }
++        game.clear_native_touch_panel_input(event_loop);
++        game.stop_audio_for_close();
++        game.audio.ios_release_output();
++        true
++    }
++
++    struct Session<'a, A>(&'a mut A, &'a ActiveEventLoop);
++
++    impl<A: Host> ios_launcher::Host for Session<'_, A> {
++        fn park(&mut self) -> bool {
++            if !self.0.park_title(self.1) {
++                return false;
++            }
++            if let Some(renderer) = self.0.renderer_mut() {
++                renderer.ios_pause_rendering();
++                renderer.release_settled_memory();
++            }
++            horizon_threads::release_everywhere();
++            true
++        }
++
++        fn wake(&mut self) {
++            if let Some(renderer) = self.0.renderer_mut() {
++                renderer.ios_resume_rendering();
++            }
++            self.0.reset_frame_clock();
++            self.1.set_control_flow(ControlFlow::Poll);
++        }
++    }
++
+     trait Host: ApplicationHandler {
++        fn park_title(&mut self, event_loop: &ActiveEventLoop) -> bool;
+         fn renderer_mut(&mut self) -> Option<&mut Renderer>;
+         fn reset_frame_clock(&mut self);
+@@ -717,4 +775,14 @@
+
+     impl Host for App {
++        fn park_title(&mut self, event_loop: &ActiveEventLoop) -> bool {
++            match self {
++                App::Loading(loading) => {
++                    loading.error.is_none() && loading.menu.pending.is_none()
++                        && !loading.menu.reload_packs
++                }
++                App::Ready(game) => park_title(game.game(), event_loop),
++            }
++        }
++
+         fn renderer_mut(&mut self) -> Option<&mut Renderer> {
+             match self {
+@@ -726,5 +794,7 @@
+         fn reset_frame_clock(&mut self) {
+             if let App::Ready(game) = self {
+-                game.game().previous = Instant::now();
++                let game = game.game();
++                game.clock.reset();
++                game.previous = Instant::now();
+             }
+         }
+@@ -732,4 +802,8 @@
+
+     impl<'a> Host for Box<dyn GameApp<'a> + 'a> {
++        fn park_title(&mut self, event_loop: &ActiveEventLoop) -> bool {
++            park_title(self.game(), event_loop)
++        }
++
+         fn renderer_mut(&mut self) -> Option<&mut Renderer> {
+             self.game().renderer.as_mut()
+@@ -737,5 +811,7 @@
+
+         fn reset_frame_clock(&mut self) {
+-            self.game().previous = Instant::now();
++            let game = self.game();
++            game.clock.reset();
++            game.previous = Instant::now();
+         }
+     }
+@@ -754,5 +830,5 @@
+     impl<A: Host> ApplicationHandler for Guard<'_, A> {
+         fn suspended(&mut self, event_loop: &ActiveEventLoop) {
+-            if !self.pause.enter() {
++            if !self.pause.enter() || ios_launcher::sleeping() {
+                 return;
+             }
+@@ -766,5 +842,10 @@
+
+         fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+-            if self.pause.leave() {
++            let was_inactive = self.pause.leave();
++            if ios_launcher::sleeping() {
++                event_loop.set_control_flow(ControlFlow::Wait);
++                return;
++            }
++            if was_inactive {
+                 if let Some(renderer) = self.app.renderer_mut() {
+                     renderer.ios_resume_rendering();
+@@ -782,4 +863,9 @@
+                 self.suspended(event_loop);
+             }
++            // Winit sends focus loss/gain when UIKit swaps key windows.
++            // Preserve those to release held keys and reset touch ownership.
++            if !ios_launcher::playing() && !matches!(event, WindowEvent::Focused(_)) {
++                return;
++            }
+             if !self.pause.blocks(&event) {
+                 self.app.window_event(event_loop, id, event);
+@@ -788,5 +874,7 @@
+
+         fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+-            if self.pause.inactive {
++            if self.pause.inactive
++                || ios_launcher::wait_in_launcher(&mut Session(self.app, event_loop))
++            {
+                 event_loop.set_control_flow(ControlFlow::Wait);
+             } else {
+@@ -796,5 +884,7 @@
+
+         fn device_event(&mut self, event_loop: &ActiveEventLoop, id: DeviceId, event: DeviceEvent) {
+-            self.app.device_event(event_loop, id, event);
++            if ios_launcher::playing() {
++                self.app.device_event(event_loop, id, event);
++            }
+         }
+
+--- a/crates/horizon-client-render/src/audio.rs
++++ b/crates/horizon-client-render/src/audio.rs
+@@ -3669,4 +3669,15 @@
+         self.engine.set_all_paused(paused, &mut self.backend);
+     }
++    /// Stop the real-time output callback before UIKit deactivates the
++    /// session. The shell requests a reopen on the first tick back.
++    #[cfg(target_os = "ios")]
++    pub fn ios_release_output(&mut self) {
++        #[cfg(feature = "audio")]
++        if self.backend.owner == 0 {
++            self.detach_capture(Some("returning to launcher"));
++            self.retire_stream_and_take_lost_device();
++        }
++    }
++
+     /// `SoundManager.stop()`: every sound.
+     pub fn stop_all(&mut self) {

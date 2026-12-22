@@ -1,0 +1,71 @@
+diff --git a/crates/horizon-client/src/entry.rs b/crates/horizon-client/src/entry.rs
+--- a/crates/horizon-client/src/entry.rs
++++ b/crates/horizon-client/src/entry.rs
+@@ -312,4 +312,22 @@
+ pub fn ios_menu_open() -> bool {
+     IOS_MENU_OPEN.load(Ordering::SeqCst)
++}
++
++// Single atomic snapshot for the UIKit launch overlay. 0 is pre-loader,
++// 1..=10 are STAGE_LINES, 11 releases the overlay until the next launch.
++#[cfg(target_os = "ios")]
++static IOS_BOOT_STAGE: AtomicU32 = AtomicU32::new(0);
++
++#[cfg(target_os = "ios")]
++pub fn ios_boot_stage(reset: bool) -> u32 {
++    if reset {
++        IOS_BOOT_STAGE.store(0, Ordering::Relaxed);
++    }
++    IOS_BOOT_STAGE.load(Ordering::Relaxed)
++}
++
++#[cfg(target_os = "ios")]
++pub(crate) fn ios_report_boot_stage(stage: u32) {
++    IOS_BOOT_STAGE.fetch_max(stage.min(11), Ordering::Relaxed);
+ }
+
+diff --git a/crates/horizon-client/src/game/runtime/loading_screen.rs b/crates/horizon-client/src/game/runtime/loading_screen.rs
+--- a/crates/horizon-client/src/game/runtime/loading_screen.rs
++++ b/crates/horizon-client/src/game/runtime/loading_screen.rs
+@@ -31,4 +31,7 @@
+
+ pub(super) fn run_event_loop(mut game: Game<'_>) -> Result<()> {
++    // Synchronous launches have no Loading window or progress stream.
++    #[cfg(target_os = "ios")]
++    crate::entry::ios_report_boot_stage(11);
+     if game.options.headless {
+         // No display to open winit's loop on: the game's own loop.
+@@ -332,4 +335,6 @@
+             return;
+         }
++        #[cfg(target_os = "ios")]
++        crate::entry::ios_report_boot_stage(self.progress.checkpoint().0.min(9) + 1);
+         let beat = LOADING_HEARTBEAT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+         if beat % 120 == 0 {
+@@ -398,4 +403,6 @@
+                 Ok(true) if self.gui.is_some() && self.menu.pending.is_none() => {
+                     self.title_drawn = true;
++                    #[cfg(target_os = "ios")]
++                    crate::entry::ios_report_boot_stage(11);
+                 }
+                 Ok(_) => {}
+@@ -1168,4 +1175,8 @@
+             App::Loading(loading) => {
+                 loading.about_to_wait(event_loop);
++                #[cfg(target_os = "ios")]
++                if loading.error.is_some() || matches!(loading.loaded, Some(Err(_))) {
++                    crate::entry::ios_report_boot_stage(11);
++                }
+                 if loading.error.is_some() {
+                     event_loop.exit();
+@@ -1198,5 +1209,9 @@
+         match step {
+             Step::Waiting => {}
+-            Step::Ready(game) => *self = App::Ready(game),
++            Step::Ready(game) => {
++                #[cfg(target_os = "ios")]
++                crate::entry::ios_report_boot_stage(11);
++                *self = App::Ready(game);
++            }
+             Step::Done => event_loop.exit(),
+             Step::Failed(e) => {

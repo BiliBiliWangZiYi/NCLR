@@ -1,5 +1,7 @@
 import SwiftUI
+import Combine
 import UIKit
+import ImageIO
 import PhotosUI
 import UniformTypeIdentifiers
 
@@ -21,6 +23,7 @@ final class NCLRLauncherPageContent: NSObject {
         let host = UIHostingController(rootView: LauncherPage(page: page, model: model))
         host.view.backgroundColor = page == "home" ? .clear : colors["canvas"]
         controller = host
+        model.presenter = host
         super.init()
     }
 
@@ -29,6 +32,9 @@ final class NCLRLauncherPageContent: NSObject {
         host.view.backgroundColor = .clear
         return host
     }
+
+    @objc static func virtualCursorURL() -> URL? { VirtualCursor.gameURL() }
+    @objc static func virtualCursorPoints() -> Int { VirtualCursor.points }
 
     @objc static func resetHomeAppearance() {
         UserDefaults.standard.removeObject(forKey: HomePlacement.key)
@@ -41,7 +47,67 @@ final class NCLRLauncherPageContent: NSObject {
 }
 
 @MainActor
-private final class LauncherPageModel: ObservableObject {
+private final class LauncherPageModel: NSObject, ObservableObject, UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate {
+    weak var presenter: UIViewController?
+    private weak var cursorPicker: UIDocumentPickerViewController?
+    @Published var pendingCursorCopy: URL?
+
+    func cursorLog(_ stage: String) {
+        action("cursorLog", ["stage": stage])
+    }
+
+    func pickCursor() -> Bool {
+        guard let presenter, presenter.viewIfLoaded?.window != nil,
+              presenter.presentedViewController == nil, cursorPicker == nil else {
+            cursorLog("presentation unavailable")
+            return false
+        }
+        // Some providers identify Windows ANI files only as generic data.
+        // Request a local copy and validate its bytes in VirtualCursor.read.
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.data], asCopy: true)
+        picker.allowsMultipleSelection = false
+        picker.delegate = self
+        picker.presentationController?.delegate = self
+        cursorPicker = picker
+        cursorLog("presenting copy picker")
+        presenter.present(picker, animated: true) { [weak self] in
+            self?.cursorLog("picker visible")
+        }
+        return true
+    }
+
+    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        finishCursorPicker(controller, url: urls.first)
+    }
+
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+        finishCursorPicker(controller, url: nil)
+    }
+
+    func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+        guard let picker = cursorPicker, presentationController.presentedViewController === picker else { return }
+        finishCursorPicker(picker, url: nil)
+    }
+
+    private func finishCursorPicker(_ picker: UIDocumentPickerViewController, url: URL?) {
+        guard cursorPicker === picker else { return }
+        cursorPicker = nil
+        cursorLog(url == nil ? "cancelled" : "received local copy")
+        let finish = { [weak self] in
+            self?.cursorLog("picker closed")
+            if let url { self?.pendingCursorCopy = url }
+        }
+        if picker.isBeingDismissed, let transition = picker.transitionCoordinator,
+           transition.animate(alongsideTransition: nil, completion: { _ in finish() }) {
+            return
+        }
+        if picker.presentingViewController != nil && !picker.isBeingDismissed {
+            picker.dismiss(animated: true, completion: finish)
+        } else {
+            finish()
+        }
+    }
+
     @Published var previewSize: CGSize = .zero
     @Published var placement = HomePlacement() {
         didSet {
@@ -59,6 +125,7 @@ private final class LauncherPageModel: ObservableObject {
         self.values = values
         self.colors = colors
         self.action = action
+        super.init()
     }
 
     func text(_ key: String) -> String { values[key] as? String ?? "" }
@@ -283,6 +350,583 @@ private struct LauncherRow: Identifiable {
     }
 }
 
+/// Virtual cursor images keep their original pixels. UIKit and the HUD both fit
+/// the long edge to the same number of points, independent of device scale.
+private enum VirtualCursor {
+    static let sizeKey = "NCLRVirtualCursorPoints"
+    static let styleKey = "NCLRVirtualCursorStyle"
+    static let customKey = "NCLRLastCustomCursor"
+    static let limit = 8 * 1024 * 1024
+    static let sizes = 8...48
+    static let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("cursor-styles", isDirectory: true)
+
+    static var points: Int {
+        let value = UserDefaults.standard.integer(forKey: sizeKey)
+        return sizes.contains(value) ? value : 22
+    }
+
+    private static func customFiles() throws -> [URL] {
+        let files = try FileManager.default.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey],
+            options: [.skipsHiddenFiles])
+        return files.filter { file in
+            guard ["png", "ani"].contains(file.pathExtension.lowercased()),
+                  let info = try? file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+            else { return false }
+            return info.isRegularFile == true && info.isSymbolicLink != true
+        }.sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }
+
+    static var styles: [String] {
+        ["dot", "arrow"] + ((try? customFiles()) ?? []).map(\.lastPathComponent)
+    }
+
+    static func remove(_ style: String) throws {
+        guard let file = try customFiles().first(where: { $0.lastPathComponent == style }) else {
+            throw CursorError("找不到该指针文件，请重新打开触控设置。")
+        }
+        try FileManager.default.removeItem(at: file)
+    }
+
+    static func title(_ style: String) -> String {
+        switch style {
+        case "dot": return "小圆点"
+        case "arrow": return "箭头"
+        default: return String(style.dropLast(4))
+        }
+    }
+
+    static func url(_ style: String) -> URL? {
+        switch style {
+        case "dot": return Bundle.main.url(forResource: "NCLRMenuCursorDot", withExtension: "png")
+        case "arrow": return Bundle.main.url(forResource: "NCLRMenuCursor", withExtension: "png")
+        default: return directory.appendingPathComponent(style)
+        }
+    }
+
+    struct CursorError: LocalizedError {
+        let message: String
+        init(_ message: String) { self.message = message }
+        var errorDescription: String? { message }
+    }
+
+    final class Artwork: Sendable {
+        let data: Data
+        let frames: [CGImage]
+        let steps: [NCLRAniStep]
+        let started = ProcessInfo.processInfo.systemUptime
+
+        init(data: Data, frames: [CGImage], steps: [NCLRAniStep]) {
+            self.data = data
+            self.frames = frames
+            self.steps = steps
+        }
+
+        func currentFrame() -> CGImage {
+            let total = steps.reduce(UInt64(0)) { $0 + UInt64($1.ticks) }
+            guard total > 0 else { return frames[0] }
+            var tick = UInt64(max(0, ProcessInfo.processInfo.systemUptime - started) * 60) % total
+            for step in steps {
+                if tick < UInt64(step.ticks) { return frames[Int(step.index)] }
+                tick -= UInt64(step.ticks)
+            }
+            return frames[0]
+        }
+    }
+
+    // Retain at most one decoded cursor. Compare bytes so an externally
+    // replaced file cannot reuse stale frames, even with the same filename.
+    private static let cache: NSCache<NSString, Artwork> = {
+        let cache = NSCache<NSString, Artwork>()
+        cache.countLimit = 1
+        return cache
+    }()
+
+    static func read(_ url: URL) throws -> Artwork {
+        let ext = url.pathExtension.lowercased()
+        guard ext == "png" || ext == "ani" else {
+            throw CursorError("请选择静态 PNG 图片或 ANI 动态指针。")
+        }
+        let info = try url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey])
+        guard info.isRegularFile == true, info.isSymbolicLink != true else {
+            throw CursorError("请选择普通文件，不能导入文件夹或链接。")
+        }
+        guard (info.fileSize ?? 0) <= limit else { throw CursorError("指针文件不能超过 8 MB。") }
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        var data = Data()
+        while let block = try handle.read(upToCount: min(256 * 1024, limit + 1 - data.count)), !block.isEmpty {
+            data.append(block)
+            guard data.count <= limit else { throw CursorError("指针文件不能超过 8 MB。") }
+        }
+        guard !data.isEmpty else { throw CursorError("所选文件为空。") }
+        if let cached = cache.object(forKey: ext as NSString), cached.data == data { return cached }
+        let art = try parse(data, animated: ext == "ani")
+        cache.setObject(art, forKey: ext as NSString)
+        return art
+    }
+
+    private static func parse(_ data: Data, animated: Bool) throws -> Artwork {
+        if animated {
+            var ani = NCLRAni()
+            let valid = data.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) in
+                NCLRAniParse(bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count, &ani)
+            }
+            guard valid else {
+                throw CursorError("ANI 数据无效或超出限制。最多支持 128 帧、1024 个播放步骤，所有帧合计不超过 4194304 像素。")
+            }
+            var frames: [CGImage] = []
+            for index in 0..<ani.frameCount {
+                let entry = NCLRAniGetFrame(&ani, index)
+                let start = Int(entry.offset)
+                let bytes = data.subdata(in: start..<(start + Int(entry.length)))
+                guard let image = icon(bytes, entry) else {
+                    throw CursorError("无法解码 ANI 的第 \(index + 1) 帧，请检查图片格式。")
+                }
+                frames.append(image)
+            }
+            var steps: [NCLRAniStep] = []
+            for index in 0..<ani.stepCount { steps.append(NCLRAniGetStep(&ani, index)) }
+            return Artwork(data: data, frames: frames, steps: steps)
+        }
+        let image = try decode(data, png: true, maxSide: 1024)
+        return Artwork(data: data, frames: [image], steps: [])
+    }
+
+    private static func decode(_ data: Data, png: Bool, maxSide: Int) throws -> CGImage {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              !png || CGImageSourceGetType(source) as String? == UTType.png.identifier else {
+            throw CursorError("文件内容与图片格式不符，请检查文件是否损坏。")
+        }
+        guard CGImageSourceGetCount(source) == 1 else {
+            throw CursorError("请选择单帧静态 PNG，动态指针请使用 ANI。")
+        }
+        guard let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = props[kCGImagePropertyPixelWidth] as? Int,
+              let height = props[kCGImagePropertyPixelHeight] as? Int else {
+            throw CursorError("无法读取图片尺寸。")
+        }
+        guard (1...maxSide).contains(width), (1...maxSide).contains(height) else {
+            throw CursorError("PNG 尺寸不能超过 1024 × 1024 像素。")
+        }
+        guard let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
+              CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete else {
+            throw CursorError("图片数据不完整或已损坏。")
+        }
+        return image
+    }
+
+    private static func icon(_ data: Data, _ frame: NCLRAniFrame) -> CGImage? {
+        let png = data.starts(with: [137, 80, 78, 71, 13, 10, 26, 10])
+        var encoded = data
+        if !png {
+            // ImageIO accepts Windows DIB frames in a single-entry ICO container.
+            guard data.count >= 40 else { return nil }
+            func word(_ i: Int) -> UInt32 {
+                data.withUnsafeBytes { (buf: UnsafeRawBufferPointer) in
+                    NCLRAniU32(buf.bindMemory(to: UInt8.self).baseAddress!.advanced(by: i))
+                }
+            }
+            guard word(0) >= 40, word(0) <= frame.length, word(4) == frame.width,
+                  word(8) == 2 * frame.height else { return nil }
+            encoded = Data([0, 0, 1, 0, 1, 0, UInt8(truncatingIfNeeded: frame.width),
+                            UInt8(truncatingIfNeeded: frame.height), 0, 0, 1, 0, data[14], data[15]])
+            encoded.appendWord(frame.length)
+            encoded.appendWord(22)
+            encoded.append(data)
+        }
+        guard let image = try? decode(encoded, png: png, maxSide: 256),
+              image.width == Int(frame.width), image.height == Int(frame.height) else { return nil }
+        return image
+    }
+
+    // The original ANI stays in Documents. The HUD gets one atomic snapshot
+    // of the step table and lossless PNGs, so it never decodes in the draw loop.
+    static func gameURL() -> URL? {
+        guard let saved = UserDefaults.standard.string(forKey: styleKey), styles.contains(saved),
+              let file = url(saved), let art = try? read(file) else { return url("arrow") }
+        if art.steps.isEmpty { return file }
+        var cache = Data("NCA1".utf8)
+        cache.appendWord(UInt32(art.frames.count))
+        cache.appendWord(UInt32(art.steps.count))
+        for step in art.steps {
+            cache.appendWord(step.index)
+            cache.appendWord(step.ticks)
+        }
+        for frame in art.frames {
+            guard let png = UIImage(cgImage: frame).pngData() else { return url("arrow") }
+            cache.appendWord(UInt32(png.count))
+            cache.append(png)
+        }
+        let temp = FileManager.default.temporaryDirectory.appendingPathComponent("NCLR-cursor.nclra")
+        do {
+            try cache.write(to: temp, options: .atomic)
+            return temp
+        } catch { return url("arrow") }
+    }
+
+    static func importCursor(_ url: URL) throws -> (name: String, artwork: Artwork, duplicate: Bool) {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        let artwork = try read(url)
+        let files = FileManager.default
+        try files.createDirectory(at: directory, withIntermediateDirectories: true)
+        let ext = "." + url.pathExtension.lowercased()
+        for file in try customFiles() where file.lastPathComponent.lowercased().hasSuffix(ext) {
+            guard let info = try? file.resourceValues(forKeys: [.fileSizeKey]),
+                  info.fileSize == artwork.data.count else { continue }
+            if let bytes = try? Data(contentsOf: file, options: .mappedIfSafe), bytes == artwork.data {
+                return (file.lastPathComponent, artwork, true)
+            }
+        }
+        let stem = url.deletingPathExtension().lastPathComponent
+        let base = stem.hasPrefix(".") ? "指针" : stem
+        var name = base + ext
+        var suffix = 2
+        while files.fileExists(atPath: directory.appendingPathComponent(name).path) {
+            name = "\(base) (\(suffix))" + ext
+            suffix += 1
+        }
+        try artwork.data.write(to: directory.appendingPathComponent(name), options: .atomic)
+        return (name, artwork, false)
+    }
+}
+
+private extension Data {
+    mutating func appendWord(_ value: UInt32) {
+        Swift.withUnsafeBytes(of: value.littleEndian) { append(contentsOf: $0) }
+    }
+}
+
+private struct VirtualCursorPreview: View {
+    let art: VirtualCursor.Artwork
+    let points: Int
+
+    private func picture(_ frame: CGImage) -> some View {
+        Image(decorative: frame, scale: 1)
+            .resizable().interpolation(.none).scaledToFit()
+            .frame(width: CGFloat(points), height: CGFloat(points))
+    }
+
+    var body: some View {
+        if art.frames.count == 1 {
+            picture(art.frames[0])
+        } else {
+            TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { _ in
+                picture(art.currentFrame())
+            }
+        }
+    }
+}
+
+// Use the layout editor's native trigger-mode control and 44 pt height.
+private struct CursorStyleSegments: UIViewRepresentable {
+    let selection: Int
+    let select: (Int) -> Void
+
+    final class Coordinator: NSObject {
+        var parent: CursorStyleSegments
+        init(_ parent: CursorStyleSegments) { self.parent = parent }
+
+        @objc func changed(_ control: UISegmentedControl) {
+            let next = control.selectedSegmentIndex
+            // Keep the current style if the importer is cancelled or loading fails.
+            control.selectedSegmentIndex = parent.selection
+            parent.select(next)
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIView(context: Context) -> UISegmentedControl {
+        let control = UISegmentedControl(items: ["小圆点", "箭头", "自定义"])
+        control.accessibilityLabel = "鼠标样式"
+        control.accessibilityIdentifier = "nclr.touch.cursorStyle"
+        control.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        control.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .valueChanged)
+        return control
+    }
+
+    func updateUIView(_ control: UISegmentedControl, context: Context) {
+        context.coordinator.parent = self
+        control.selectedSegmentIndex = selection
+        control.isEnabled = context.environment.isEnabled
+    }
+}
+
+private struct VirtualCursorOptions: View {
+    @ObservedObject var model: LauncherPageModel
+    @State private var styles: [String] = []
+    @State private var selectedSegment = 1
+    @State private var lastCustom: String?
+    @State private var points = VirtualCursor.points
+    @State private var preview: VirtualCursor.Artwork?
+    @State private var busy = false
+    @State private var failure: String?
+    @State private var pendingRemoval: String?
+    @State private var duplicate = false
+
+    private var title: String {
+        lastCustom.map(VirtualCursor.title) ?? "已导入"
+    }
+
+    private func apply(_ style: String, artwork: VirtualCursor.Artwork) {
+        duplicate = false
+        switch style {
+        case "dot": selectedSegment = 0
+        case "arrow": selectedSegment = 1
+        default:
+            selectedSegment = 2
+            lastCustom = style
+            UserDefaults.standard.set(style, forKey: VirtualCursor.customKey)
+        }
+        preview = artwork
+        UserDefaults.standard.set(style, forKey: VirtualCursor.styleKey)
+    }
+
+    private func select(_ style: String) {
+        guard styles.contains(style), let url = VirtualCursor.url(style) else { return }
+        do {
+            apply(style, artwork: try VirtualCursor.read(url))
+        } catch {
+            failure = error.localizedDescription
+        }
+    }
+
+    private func restoreStyle() {
+        points = VirtualCursor.points
+        styles = VirtualCursor.styles
+        let defaults = UserDefaults.standard
+        lastCustom = defaults.string(forKey: VirtualCursor.customKey).flatMap {
+            styles.dropFirst(2).contains($0) ? $0 : nil
+        }
+        if let saved = defaults.string(forKey: VirtualCursor.styleKey), styles.contains(saved),
+           let url = VirtualCursor.url(saved), let art = try? VirtualCursor.read(url) {
+            apply(saved, artwork: art)
+        } else {
+            select("arrow")
+        }
+    }
+
+    private func remove(_ name: String) {
+        do {
+            try VirtualCursor.remove(name)
+            styles = VirtualCursor.styles
+            if lastCustom == name {
+                lastCustom = nil
+                UserDefaults.standard.removeObject(forKey: VirtualCursor.customKey)
+            }
+            if UserDefaults.standard.string(forKey: VirtualCursor.styleKey) == name {
+                select("arrow")
+            }
+            duplicate = false
+        } catch {
+            failure = "删除失败。" + error.localizedDescription
+        }
+    }
+
+    private func refreshCursorFolder() {
+        do {
+            try FileManager.default.createDirectory(at: VirtualCursor.directory, withIntermediateDirectories: true)
+            let old = styles
+            styles = VirtualCursor.styles
+            if let lastCustom, !styles.contains(lastCustom) {
+                self.lastCustom = nil
+                UserDefaults.standard.removeObject(forKey: VirtualCursor.customKey)
+                if UserDefaults.standard.string(forKey: VirtualCursor.styleKey) == lastCustom {
+                    select("arrow")
+                    selectedSegment = 2
+                }
+            }
+            if old != styles { duplicate = false }
+        } catch {
+            failure = error.localizedDescription
+        }
+    }
+
+    private func importPendingCopy() {
+        guard let url = model.pendingCursorCopy else { return }
+        model.pendingCursorCopy = nil
+        busy = true
+        model.cursorLog("reading and validating")
+        Task {
+            defer { busy = false }
+            do {
+                let imported = try await Task.detached(priority: .userInitiated) {
+                    try VirtualCursor.importCursor(url)
+                }.value
+                model.cursorLog(imported.duplicate ? "reused existing file" : "saved new file")
+                styles = VirtualCursor.styles
+                apply(imported.name, artwork: imported.artwork)
+                duplicate = imported.duplicate
+                model.cursorLog("preview updated")
+            } catch {
+                let reason = error as NSError
+                model.cursorLog("import failed \(reason.domain) \(reason.code)")
+                if (error as? CocoaError)?.code == .fileWriteOutOfSpace {
+                    failure = "存储空间不足，无法保存指针文件。"
+                } else {
+                    failure = error.localizedDescription
+                }
+            }
+        }
+    }
+
+    private func selectSegment(_ segment: Int) {
+        switch segment {
+        case 0: select("dot")
+        case 1: select("arrow")
+        case 2:
+            selectedSegment = 2
+            refreshCursorFolder()
+            duplicate = false
+            if let lastCustom, styles.contains(lastCustom) {
+                select(lastCustom)
+            } else if let first = styles.dropFirst(2).first {
+                select(first)
+            }
+        default: break
+        }
+    }
+
+    private var importedStyles: some View {
+        Menu {
+            ForEach(styles.dropFirst(2), id: \.self) { style in
+                Button { select(style) } label: {
+                    if lastCustom == style {
+                        Label(style, systemImage: "checkmark")
+                    } else {
+                        Text(verbatim: style)
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text(title).lineLimit(1).truncationMode(.middle)
+                Image(systemName: "chevron.down").font(.caption)
+            }
+            .foregroundColor(model.color("current"))
+        }
+        .disabled(busy)
+        .accessibilityIdentifier("nclr.touch.importedCursors")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Text("虚拟鼠标").foregroundColor(model.color("ink")).accessibilityHidden(true)
+                Spacer(minLength: 0)
+                ZStack {
+                    RoundedRectangle(cornerRadius: 10).fill(Color(white: 0.45))
+                    if let art = preview {
+                        VirtualCursorPreview(art: art, points: points)
+                    }
+                }
+                .frame(width: 60, height: 60)
+                .accessibilityHidden(true)
+                if let toggle = model.values["virtualMouse"] as? UISwitch {
+                    ExistingPageView(view: toggle).frame(width: toggle.intrinsicContentSize.width, height: 44)
+                }
+            }
+            Text("打开后，拖动屏幕移动指针。关闭后，拖动屏幕转动视角。")
+                .font(.system(size: 11)).foregroundColor(model.color("subdued"))
+            if !model.flag("virtualMouseEnabled"), let toggle = model.values["showTouchCursor"] as? UISwitch {
+                HStack(spacing: 8) {
+                    Text("显示指针").accessibilityHidden(true)
+                    Spacer(minLength: 0)
+                    ExistingPageView(view: toggle).frame(width: toggle.intrinsicContentSize.width, height: 44)
+                }
+                Text("在菜单和背包中显示触点位置，松手后指针留在原处。")
+                    .font(.system(size: 11)).foregroundColor(model.color("subdued"))
+            }
+            HStack {
+                Text("鼠标样式").fixedSize()
+                Spacer(minLength: 4)
+                if selectedSegment == 2 && styles.count > 2 { importedStyles }
+            }.padding(.top, 8)
+            CursorStyleSegments(selection: selectedSegment, select: selectSegment)
+                .frame(maxWidth: .infinity).frame(height: 44)
+                .disabled(busy || styles.isEmpty)
+            if selectedSegment == 2 {
+                HStack(spacing: 4) {
+                    Button {
+                        duplicate = false
+                        if !model.pickCursor() {
+                            failure = "暂时无法打开文件选择器，请关闭其他窗口后重试。"
+                        }
+                    } label: {
+                        Label("添加新样式（PNG / ANI）", systemImage: "plus.circle")
+                            .font(.system(size: 13, weight: .semibold))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(minHeight: 44)
+                    }
+                    .buttonStyle(.plain).foregroundColor(model.color("accent"))
+                    .accessibilityIdentifier("nclr.touch.addCursor")
+                    Spacer(minLength: 0)
+                    if busy {
+                        ProgressView()
+                    } else if styles.count > 2 {
+                        Menu {
+                            ForEach(styles.dropFirst(2), id: \.self) { name in
+                                Button(name, role: .destructive) { pendingRemoval = name }
+                            }
+                        } label: {
+                            Image(systemName: "trash").frame(width: 44, height: 44)
+                        }
+                        .accessibilityLabel("删除已导入的指针")
+                        .accessibilityIdentifier("nclr.touch.deleteCursor")
+                    }
+                }
+                .disabled(busy)
+                Text("也可在“文件”中将 PNG 或 ANI 复制到“我的 iPhone/iPad → NCLR → cursor-styles”，返回后从上方菜单选择。")
+                    .font(.caption).foregroundColor(model.color("subdued"))
+                    .fixedSize(horizontal: false, vertical: true)
+                if duplicate {
+                    Text("该指针已导入，已选中现有样式。")
+                        .font(.caption).foregroundColor(model.color("subdued"))
+                }
+            }
+            HStack {
+                Text("指针大小")
+                Spacer()
+                Text("\(points) pt").monospacedDigit().foregroundColor(model.color("current"))
+            }
+            Slider(value: Binding(get: { Double(points) }, set: { value in
+                points = Int(value.rounded())
+                UserDefaults.standard.set(points, forKey: VirtualCursor.sizeKey)
+            }), in: Double(VirtualCursor.sizes.lowerBound)...Double(VirtualCursor.sizes.upperBound), step: 1)
+            .frame(height: 44)
+            .accessibilityLabel("指针大小").accessibilityValue("\(points) pt")
+            .accessibilityIdentifier("nclr.touch.cursorSize")
+        }
+        .font(.system(size: 14, weight: .semibold))
+        .foregroundColor(model.color("ink"))
+        .tint(model.color("accent"))
+        .onAppear {
+            if styles.isEmpty { restoreStyle() }
+            if selectedSegment == 2 { refreshCursorFolder() }
+            importPendingCopy()
+        }
+        .onChange(of: model.pendingCursorCopy) { _ in importPendingCopy() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            if selectedSegment == 2 && !busy { refreshCursorFolder() }
+        }
+        .alert("删除指针样式？", isPresented: Binding(
+            get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } }
+        ), presenting: pendingRemoval) { name in
+            Button("取消", role: .cancel) {}
+            Button("删除", role: .destructive) { remove(name) }
+        } message: { name in
+            Text("将删除启动器中的「\(name)」。如果正在使用该样式，将切换到箭头。")
+        }
+        .alert("无法使用鼠标贴图", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+            Button("好") { failure = nil }
+        } message: { Text(failure ?? "") }
+    }
+}
+
+
 private struct LauncherPage: View {
     let page: String
     @ObservedObject var model: LauncherPageModel
@@ -429,6 +1073,17 @@ private struct LauncherPage: View {
                         Spacer(minLength: 0)
                         launchButton(height: barHeight)
                             .frame(width: min(size.width * 0.32, 244))
+                    }
+                    if model.flag("memoryExit") {
+                        Label("上次游戏疑似因可用内存不足而闪退，建议调低渲染距离。", systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.yellow)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, 10).padding(.vertical, 5)
+                            .frame(maxWidth: 320, alignment: .trailing)
+                            .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 9))
+                            .accessibilityIdentifier("nclr.home.memoryExit")
                     }
                 }
                 .padding(.leading, edge)
@@ -741,11 +1396,7 @@ private struct LauncherPage: View {
                 }
                 text("快速拖动时增强视角转速，可调 0～2；0 为关闭加速。", 11, .regular, "subdued")
             }
-            VStack(alignment: .leading, spacing: 4) {
-                text("虚拟鼠标", 14, .semibold, "ink").accessibilityHidden(true)
-                control("virtualMouse", height: 44)
-                text("打开：由触屏拖动驱动屏幕上的指针；关闭：直接触屏转动视角。", 11, .regular, "subdued")
-            }
+            VirtualCursorOptions(model: model)
             VStack(alignment: .leading, spacing: 4) {
                 text("虚拟鼠标速度", 14, .semibold, "ink").accessibilityHidden(true)
                 HStack(spacing: 10) {
@@ -860,6 +1511,15 @@ private struct LauncherPage: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     control("motion", intrinsic: true)
+                }
+                Divider().padding(.vertical, 12)
+                HStack(spacing: 14) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        eyebrow("启动器开场动画")
+                        text("关闭后，下次从桌面冷启动时直接进入主页，跳过开场动画和音效。", 12, .regular, "body")
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    control("launchIntro", intrinsic: true)
                 }
             }
             settingsCard(spacing: 5, horizontal: 14, vertical: 10) {

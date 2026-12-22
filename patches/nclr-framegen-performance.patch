@@ -1,0 +1,1094 @@
+diff --git a/crates/horizon-client-render/src/gfx.rs b/crates/horizon-client-render/src/gfx.rs
+index d1729fb..e3ae784 100644
+--- a/crates/horizon-client-render/src/gfx.rs
++++ b/crates/horizon-client-render/src/gfx.rs
+@@ -8123,6 +8123,30 @@ impl Renderer {
+     pub fn frame_generation_share(&self) -> Option<f32> {
+         self.frame_gen.made_share
+     }
++    pub fn set_frame_generation_mode(&mut self, mode: crate::graphics::FrameGeneration) {
++        if mode != self.frame_gen.tuning.mode {
++            self.frame_gen.tuning.set(mode);
++            self.set_frame_generation(mode != crate::graphics::FrameGeneration::Off);
++        }
++    }
++
++    pub fn frame_generation_limit(&self, hz: u32) -> u32 {
++        frame_gen::pacing::real_limit(hz, self.frame_gen.made_share)
++    }
++
++    pub fn tune_frame_generation(&mut self, hz: u32, cpu_ms: f32, frame_ms: f32) {
++        let active = self.frame_gen.on;
++        if active && self.frame_gen.made_share.is_none() {
++            return;
++        }
++        let next = self.frame_gen.tuning.observe(
++            active, hz, self.gpu_times.last().copied(), cpu_ms, frame_ms,
++        );
++        if next != active {
++            self.set_frame_generation(next);
++        }
++    }
++
+     /// Frame generation on or off (FSR 3.1's frame interpolation).
+     pub fn set_frame_generation(&mut self, on: bool) {
+         if !on {
+diff --git a/crates/horizon-client-render/src/gfx/frame_gen.rs b/crates/horizon-client-render/src/gfx/frame_gen.rs
+index a8900ae..881f6f7 100644
+--- a/crates/horizon-client-render/src/gfx/frame_gen.rs
++++ b/crates/horizon-client-render/src/gfx/frame_gen.rs
+@@ -17,6 +17,7 @@ mod hdr_tests;
+ mod interpolation;
+ pub(in crate::gfx) mod motion;
+ mod optical_flow;
++pub(super) mod pacing;
+
+ use super::external;
+ use glam::{DMat4, DVec3, Mat4};
+@@ -63,6 +64,7 @@ pub(super) fn native_pack_allowed() -> bool {
+
+ pub struct FrameGen {
+     pub on: bool,
++    pub tuning: pacing::Tuning,
+     pub supported: bool,
+     /// The refusal reason last logged, so a standing one logs once, not per frame.
+     pub logged_refusal: Option<String>,
+@@ -165,6 +167,7 @@ impl FrameGen {
+     pub fn new(supported: bool) -> Self {
+         Self {
+             on: false,
++            tuning: Default::default(),
+             supported,
+             logged_refusal: None,
+             paused: false,
+@@ -343,6 +346,7 @@ impl FrameGen {
+         format: wgpu::TextureFormat,
+     ) -> wgpu::TextureView {
+         let size = [config.width, config.height];
++        let extent = self.tuning.extent(size);
+         if self
+             .gpu
+             .as_ref()
+@@ -374,7 +378,7 @@ impl FrameGen {
+             self.gpu = Some(Gpu {
+                 size,
+                 format,
+-                flow: optical_flow::OpticalFlow::new(device, size),
++                flow: optical_flow::OpticalFlow::new(device, extent),
+                 present,
+                 present_world,
+                 present_output,
+@@ -383,7 +387,12 @@ impl FrameGen {
+                 reset: true,
+             });
+         }
+-        self.gpu.as_ref().expect("made above").world.clone()
++        let gpu = self.gpu.as_mut().expect("made above");
++        if gpu.flow.display != extent {
++            gpu.flow = optical_flow::OpticalFlow::new(device, extent);
++            gpu.reset = true;
++        }
++        gpu.world.clone()
+     }
+
+     /// Copy this frame's world onto `screen` for the real frame, or the made frame's
+@@ -455,6 +464,7 @@ impl FrameGen {
+                 fov_y: camera.fov_y,
+                 reset,
+                 flow_vectors: gpu.flow.vectors(),
++                flow_extent: gpu.flow.display,
+                 scene_change: gpu.flow.scene_change(),
+             },
+         );
+@@ -487,8 +497,7 @@ impl FrameGen {
+         let now = Instant::now();
+         if let Some(last) = self.last {
+             // A real frame's time, smoothed: the made frame shows for half of it.
+-            let dt = (now - last).min(Duration::from_millis(250));
+-            self.interval = self.interval.mul_f32(0.9) + dt.mul_f32(0.1);
++            self.interval = pacing::smooth_interval(self.interval, now - last);
+         }
+         self.last = Some(now);
+         self.real += 1;
+@@ -505,21 +514,21 @@ impl FrameGen {
+                 first: None,
+                 second: generated,
+                 spare: Some(real),
+-                interval: self.interval,
++                due: now + self.interval / 2,
+             }
+         } else if made {
+             Pair {
+                 first: Some(generated),
+                 second: real,
+                 spare: None,
+-                interval: self.interval,
++                due: now + self.interval / 2,
+             }
+         } else {
+             Pair {
+                 first: None,
+                 second: real,
+                 spare: Some(generated),
+-                interval: self.interval,
++                due: now + self.interval / 2,
+             }
+         };
+         let _ = send.send(pair);
+@@ -695,7 +704,7 @@ struct Pair {
+     first: Option<wgpu::Texture>,
+     second: wgpu::Texture,
+     spare: Option<wgpu::Texture>,
+-    interval: Duration,
++    due: Instant,
+ }
+
+ /// Whether the present thread may call `Window::pre_present_notify`.
+@@ -781,13 +790,11 @@ impl Presenter {
+                 };
+                 while let Ok(pair) = receive.recv() {
+                     if let Some(first) = pair.first {
+-                        let shown = Instant::now();
+                         show(&first);
+                         let _ = give.send(first);
+-                        // ponytail: sleep pacing; a spin for the last half millisecond
+-                        // if it shows uneven on some systems.
+-                        let due = shown + pair.interval / 2;
+-                        if let Some(wait) = due.checked_duration_since(Instant::now()) {
++                        // Queueing and acquiring the surface already consumed
++                        // part of the interval. Never add that delay twice.
++                        if let Some(wait) = pair.due.checked_duration_since(Instant::now()) {
+                             thread::sleep(wait);
+                         }
+                     }
+diff --git a/crates/horizon-client-render/src/gfx/frame_gen/interpolation.rs b/crates/horizon-client-render/src/gfx/frame_gen/interpolation.rs
+index ff19907..21e8c8e 100644
+--- a/crates/horizon-client-render/src/gfx/frame_gen/interpolation.rs
++++ b/crates/horizon-client-render/src/gfx/frame_gen/interpolation.rs
+@@ -72,6 +72,8 @@ pub struct Inputs<'a> {
+     /// The optical flow from the previous frame's `color` to this one's
+     /// (`OpticalFlow::vectors`, `scene_change`).
+     pub flow_vectors: &'a wgpu::TextureView,
++    /// The optical-flow luma extent, in whose pixels the vectors are measured.
++    pub flow_extent: [u32; 2],
+     pub scene_change: &'a wgpu::Buffer,
+ }
+
+@@ -88,8 +90,6 @@ struct Params {
+     optical_flow_size: [i32; 2],
+     reset: u32,
+     tan_half_fov: f32,
+-    level_size: [i32; 2],
+-    _pad: [u32; 2],
+     motion: WarpedMotion,
+ }
+
+@@ -119,6 +119,8 @@ struct Pyramid {
+     all: wgpu::TextureView,
+     levels: Vec<wgpu::TextureView>,
+     sizes: Vec<[u32; 2]>,
++    // A resize replaces the pyramid and all of its dependent bindings together.
++    groups: std::sync::OnceLock<Vec<wgpu::BindGroup>>,
+ }
+
+ /// What is sized like the world's render.
+@@ -140,16 +142,14 @@ pub struct Interpolation {
+     display: [u32; 2],
+     pipelines: Pipelines,
+     sampler: wgpu::Sampler,
+-    /// The passes' constants, and each pyramid level's.
++    /// Frame constants shared by all passes.
+     params: wgpu::Buffer,
+-    game_level_params: Vec<wgpu::Buffer>,
+-    inpainting_level_params: Vec<wgpu::Buffer>,
+     counters: wgpu::Buffer,
+     interpolated: wgpu::TextureView,
+     output: wgpu::TextureView,
+     inpainting_pyramid: Pyramid,
+     /// The last dispatch's colour (`PREVIOUS_INTERPOLATION_SOURCE`), made on the first.
+-    previous: Option<wgpu::Texture>,
++    previous: Option<wgpu::TextureView>,
+     render: Option<RenderTargets>,
+ }
+
+@@ -222,6 +222,34 @@ fn pyramid(device: &wgpu::Device, label: &str, base: [u32; 2], max: u32) -> Pyra
+             })
+             .collect(),
+         sizes,
++        groups: Default::default(),
++    }
++}
++
++impl Pyramid {
++    // Each output view exposes exactly one mip. Its dimensions supply the
++    // dispatch bounds in WGSL, avoiding one uniform upload per level per frame.
++    fn bindings(
++        &self,
++        device: &wgpu::Device,
++        first: &wgpu::ComputePipeline,
++        rest: &wgpu::ComputePipeline,
++        inputs: &[(u32, wgpu::BindingResource<'_>)],
++    ) -> &[wgpu::BindGroup] {
++        self.groups.get_or_init(|| {
++            (0..self.sizes.len())
++                .map(|i| {
++                    let output = (26, view(&self.levels[i]));
++                    if i == 0 {
++                        let mut entries = inputs.to_vec();
++                        entries.push(output);
++                        bind(device, first, &entries)
++                    } else {
++                        bind(device, rest, &[(25, view(&self.levels[i - 1])), output])
++                    }
++                })
++                .collect()
++        })
+     }
+ }
+
+@@ -351,8 +379,6 @@ impl Interpolation {
+                 ..Default::default()
+             }),
+             params: uniform(device),
+-            game_level_params: (0..GAME_LEVELS).map(|_| uniform(device)).collect(),
+-            inpainting_level_params: (0..INPAINTING_LEVELS).map(|_| uniform(device)).collect(),
+             counters: storage(device, "Frame interpolation counters", 8),
+             interpolated: view(texture(
+                 device,
+@@ -393,9 +419,11 @@ impl Interpolation {
+         if self
+             .previous
+             .as_ref()
+-            .is_none_or(|p| p.size() != color.size() || p.format() != color.format())
++            .is_none_or(|p| {
++                p.texture().size() != color.size() || p.texture().format() != color.format()
++            })
+         {
+-            self.previous = Some(device.create_texture(&wgpu::TextureDescriptor {
++            let history = device.create_texture(&wgpu::TextureDescriptor {
+                 label: Some("Frame interpolation previous frame"),
+                 size: color.size(),
+                 mip_level_count: 1,
+@@ -404,7 +432,8 @@ impl Interpolation {
+                 format: color.format(),
+                 usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+                 view_formats: &[],
+-            }));
++            });
++            self.previous = Some(history.create_view(&Default::default()));
+             reset = true;
+         }
+         if self
+@@ -416,12 +445,11 @@ impl Interpolation {
+             reset = true;
+         }
+         let r = self.render.as_ref().expect("made above");
+-        let previous_texture = self.previous.as_ref().expect("made above");
+-        let previous = previous_texture.create_view(&Default::default());
++        let previous = self.previous.as_ref().expect("made above");
+         let display = self.display.map(|v| v as i32);
+         let render = inputs.render_size.map(|v| v as i32);
+-        let flow_size = self
+-            .display
++        let flow_size = inputs
++            .flow_extent
+             .map(|v| v.div_ceil(super::optical_flow::BLOCK_SIZE) as i32);
+         let base = Params {
+             reproject: inputs.reproject.to_cols_array_2d(),
+@@ -434,29 +462,13 @@ impl Interpolation {
+             render_size: render,
+             display_size: display,
+             jitter: inputs.jitter,
+-            optical_flow_scale: self.display.map(|v| 1.0 / v as f32),
++            optical_flow_scale: inputs.flow_extent.map(|v| 1.0 / v as f32),
+             optical_flow_size: flow_size,
+             reset: u32::from(reset),
+             tan_half_fov: (0.5 * inputs.fov_y).tan() * render[0] as f32 / render[1].max(1) as f32,
+-            level_size: [0; 2],
+-            _pad: [0; 2],
+             motion: inputs.motion,
+         };
+         queue.write_buffer(&self.params, 0, bytemuck::bytes_of(&base));
+-        let level_params = |buffers: &[wgpu::Buffer], sizes: &[[u32; 2]]| {
+-            for (buffer, size) in buffers.iter().zip(sizes) {
+-                let params = Params {
+-                    level_size: size.map(|v| v as i32),
+-                    ..base
+-                };
+-                queue.write_buffer(buffer, 0, bytemuck::bytes_of(&params));
+-            }
+-        };
+-        level_params(&self.game_level_params, &r.game_pyramid.sizes);
+-        level_params(
+-            &self.inpainting_level_params,
+-            &self.inpainting_pyramid.sizes,
+-        );
+         for b in [
+             &r.rec_prev_depth,
+             &r.rec_interp_depth,
+@@ -497,7 +509,7 @@ impl Interpolation {
+         let colors = || {
+             [
+                 (3, view(inputs.color)),
+-                (4, view(&previous)),
++                (4, view(previous)),
+                 (1, sampler()),
+             ]
+         };
+@@ -519,21 +531,12 @@ impl Interpolation {
+         ];
+         entries.extend(colors());
+         let game_field = groups(&p.game_motion_vector_field, &entries);
+-        let game_pyramid: Vec<_> = (0..r.game_pyramid.sizes.len())
+-            .map(|i| {
+-                let mut entries = vec![
+-                    (0, whole(&self.game_level_params[i])),
+-                    (26, view(&r.game_pyramid.levels[i])),
+-                ];
+-                if i == 0 {
+-                    entries.extend([(15, whole(&r.game_x)), (16, whole(&r.game_y))]);
+-                    groups(&p.game_field_pyramid_first, &entries)
+-                } else {
+-                    entries.push((25, view(&r.game_pyramid.levels[i - 1])));
+-                    groups(&p.game_field_pyramid, &entries)
+-                }
+-            })
+-            .collect();
++        let game_pyramid = r.game_pyramid.bindings(
++            device,
++            &p.game_field_pyramid_first,
++            &p.game_field_pyramid,
++            &[(0, params()), (15, whole(&r.game_x)), (16, whole(&r.game_y))],
++        );
+         let mut entries = vec![
+             (0, params()),
+             (21, view(inputs.flow_vectors)),
+@@ -569,21 +572,12 @@ impl Interpolation {
+         entries.extend(game_mv());
+         entries.extend(colors());
+         let interpolate = groups(&p.interpolate, &entries);
+-        let inpainting_pyramid: Vec<_> = (0..self.inpainting_pyramid.sizes.len())
+-            .map(|i| {
+-                let mut entries = vec![
+-                    (0, whole(&self.inpainting_level_params[i])),
+-                    (26, view(&self.inpainting_pyramid.levels[i])),
+-                ];
+-                if i == 0 {
+-                    entries.push((32, view(&self.interpolated)));
+-                    groups(&p.inpainting_pyramid_first, &entries)
+-                } else {
+-                    entries.push((25, view(&self.inpainting_pyramid.levels[i - 1])));
+-                    groups(&p.inpainting_pyramid, &entries)
+-                }
+-            })
+-            .collect();
++        let inpainting_pyramid = self.inpainting_pyramid.bindings(
++            device,
++            &p.inpainting_pyramid_first,
++            &p.inpainting_pyramid,
++            &[(0, params()), (32, view(&self.interpolated))],
++        );
+         let inpainting = groups(
+             &p.inpainting,
+             &[
+@@ -642,7 +636,7 @@ impl Interpolation {
+         drop(pass);
+         encoder.copy_texture_to_texture(
+             color.as_image_copy(),
+-            previous_texture.as_image_copy(),
++            previous.texture().as_image_copy(),
+             color.size(),
+         );
+     }
+@@ -690,6 +684,7 @@ mod tests {
+         reproject: Mat4,
+         object: Option<[f32; 2]>,
+         expected: [i32; 2],
++        flow_extent: [u32; 2],
+     ) -> Option<[f32; 3]> {
+         let (device, queue) = of::device()?;
+         let size = [512, 288];
+@@ -752,7 +747,7 @@ mod tests {
+             );
+         }
+         let object_motion = object_motion.create_view(&Default::default());
+-        let mut flow = OpticalFlow::new(&device, size);
++        let mut flow = OpticalFlow::new(&device, flow_extent);
+         let mut interpolation = Interpolation::new(&device, size);
+         let frames: Vec<_> = shifts
+             .iter()
+@@ -808,6 +803,7 @@ mod tests {
+                     fov_y: 1.2,
+                     reset: i == 0,
+                     flow_vectors: flow.vectors(),
++                    flow_extent: flow.display,
+                     scene_change: flow.scene_change(),
+                 },
+             );
+@@ -850,7 +846,7 @@ mod tests {
+         let mut shifts = vec![[0, 0]; 20];
+         shifts.push([16, 8]);
+         let Some([made, previous, current]) =
+-            interpolate(100, &shifts, Mat4::IDENTITY, None, [8, 4])
++            interpolate(100, &shifts, Mat4::IDENTITY, None, [8, 4], [512, 288])
+         else {
+             return;
+         };
+@@ -870,7 +866,7 @@ mod tests {
+         // What is at a pixel now was 16 pixels to its right last frame.
+         let reproject = Mat4::from_translation(glam::Vec3::new(32.0 / size[0], 0.0, 0.0));
+         let shifts = [[0, 0], [-16, 0], [-32, 0], [-48, 0]];
+-        let Some([made, previous, current]) = interpolate(1, &shifts, reproject, None, [-40, 0])
++        let Some([made, previous, current]) = interpolate(1, &shifts, reproject, None, [-40, 0], [512, 288])
+         else {
+             return;
+         };
+@@ -889,7 +885,7 @@ mod tests {
+         let shifts = [[0, 0], [16, 8], [32, 16], [48, 24]];
+         let mv = [-16.0 / size[0], -8.0 / size[1]];
+         let Some([made, previous, current]) =
+-            interpolate(1, &shifts, Mat4::IDENTITY, Some(mv), [40, 20])
++            interpolate(1, &shifts, Mat4::IDENTITY, Some(mv), [40, 20], [512, 288])
+         else {
+             return;
+         };
+@@ -898,4 +894,19 @@ mod tests {
+             "{made} against {previous} and {current}"
+         );
+     }
++
++    #[test]
++    fn reduced_flow_still_moves_the_full_size_picture_halfway() {
++        let _gpu = crate::gfx::test_gpu::lock();
++        let mut shifts = vec![[0, 0]; 20];
++        shifts.push([24, 12]);
++        for extent in [[256, 144], [384, 216]] {
++            let Some([made, previous, current]) =
++                interpolate(100, &shifts, Mat4::IDENTITY, None, [12, 6], extent)
++            else {
++                return;
++            };
++            assert!(made < previous.min(current), "{extent:?}: {made} vs {previous}, {current}");
++        }
++    }
+ }
+diff --git a/crates/horizon-client-render/src/gfx/frame_gen/interpolation.wgsl b/crates/horizon-client-render/src/gfx/frame_gen/interpolation.wgsl
+index 76c3ed1..c2ca0bb 100644
+--- a/crates/horizon-client-render/src/gfx/frame_gen/interpolation.wgsl
++++ b/crates/horizon-client-render/src/gfx/frame_gen/interpolation.wgsl
+@@ -45,9 +45,6 @@ struct Params {
+     optical_flow_size: vec2<i32>,
+     reset: u32,
+     tan_half_fov: f32,
+-    // A mip level's size, for the pyramid passes.
+-    level_size: vec2<i32>,
+-    _pad: vec2<u32>,
+     // The camera motion through a world warp (gfx/world_warp.rs `WarpedMotion`), when either
+     // frame is bent: `reproject` is a flat world's.
+     unproject: mat4x4<f32>,
+@@ -510,7 +507,7 @@ fn reduce_game_field(v: array<vec4<f32>, 4>) -> vec4<f32> {
+ @compute @workgroup_size(8, 8)
+ fn game_field_pyramid_first_pass(@builtin(global_invocation_id) gid: vec3<u32>) {
+     let p = vec2<i32>(gid.xy);
+-    if !is_on_screen(p, params.level_size) {
++    if any(gid.xy >= textureDimensions(pyramid_out)) {
+         return;
+     }
+     var v: array<vec4<f32>, 4>;
+@@ -524,7 +521,7 @@ fn game_field_pyramid_first_pass(@builtin(global_invocation_id) gid: vec3<u32>)
+ @compute @workgroup_size(8, 8)
+ fn game_field_pyramid_pass(@builtin(global_invocation_id) gid: vec3<u32>) {
+     let p = vec2<i32>(gid.xy);
+-    if !is_on_screen(p, params.level_size) {
++    if any(gid.xy >= textureDimensions(pyramid_out)) {
+         return;
+     }
+     var v: array<vec4<f32>, 4>;
+@@ -754,7 +751,7 @@ fn reduce_inpainting(v: array<vec4<f32>, 4>) -> vec4<f32> {
+ @compute @workgroup_size(8, 8)
+ fn inpainting_pyramid_first_pass(@builtin(global_invocation_id) gid: vec3<u32>) {
+     let p = vec2<i32>(gid.xy);
+-    if !is_on_screen(p, params.level_size) {
++    if any(gid.xy >= textureDimensions(pyramid_out)) {
+         return;
+     }
+     var v: array<vec4<f32>, 4>;
+@@ -773,7 +770,7 @@ fn inpainting_pyramid_first_pass(@builtin(global_invocation_id) gid: vec3<u32>)
+ @compute @workgroup_size(8, 8)
+ fn inpainting_pyramid_pass(@builtin(global_invocation_id) gid: vec3<u32>) {
+     let p = vec2<i32>(gid.xy);
+-    if !is_on_screen(p, params.level_size) {
++    if any(gid.xy >= textureDimensions(pyramid_out)) {
+         return;
+     }
+     var v: array<vec4<f32>, 4>;
+diff --git a/crates/horizon-client-render/src/gfx/frame_gen/optical_flow.rs b/crates/horizon-client-render/src/gfx/frame_gen/optical_flow.rs
+index f0e4d78..a4678cd 100644
+--- a/crates/horizon-client-render/src/gfx/frame_gen/optical_flow.rs
++++ b/crates/horizon-client-render/src/gfx/frame_gen/optical_flow.rs
+@@ -77,7 +77,7 @@ struct Frame {
+ }
+
+ pub struct OpticalFlow {
+-    display: [u32; 2],
++    pub(super) display: [u32; 2],
+     pipelines: Pipelines,
+     /// One per level, the level's constants (the passes outside the search use level 0's).
+     params: Vec<wgpu::Buffer>,
+@@ -406,15 +406,19 @@ impl OpticalFlow {
+             (h.div_ceil(2)).div_ceil(16),
+             1,
+         );
+-        for (k, group) in frame.luma_pyramid.iter().enumerate() {
+-            let size = self.display.map(|v| (v >> (k + 1)).max(1));
+-            run(
+-                &p.luma_pyramid,
+-                group,
+-                size[0].div_ceil(8),
+-                size[1].div_ceil(8),
+-                1,
+-            );
++        // Search reports zero through index 5. Build the first complete
++        // pyramid at index 5 so index 6 has valid history at every level.
++        if self.frame_index >= 5 {
++            for (k, group) in frame.luma_pyramid.iter().enumerate() {
++                let size = self.display.map(|v| (v >> (k + 1)).max(1));
++                run(
++                    &p.luma_pyramid,
++                    group,
++                    size[0].div_ceil(8),
++                    size[1].div_ceil(8),
++                    1,
++                );
++            }
+         }
+         run(
+             &p.scd_histogram,
+@@ -425,16 +429,20 @@ impl OpticalFlow {
+         );
+         run(&p.scd_divergence, &self.scd_divergence, 9, 3, 1);
+         run(&p.scd_finalize, &self.scd_finalize, 9, 1, 1);
+-        for level in (0..LEVELS).rev() {
+-            let luma = self.display.map(|v| (v >> level).max(1));
++        // Keep scene detection and the final zero-vector write on reset.
++        let levels = if self.frame_index <= 5 { 1 } else { LEVELS };
++        for level in (0..levels).rev() {
++            let size = self.flow_sizes[level];
++            // Preserve the original 16x16 tile footprint at odd mip edges.
++            // The flow texture rounds up while the luma pyramid rounds down.
++            let blocks = self.display.map(|v| (v >> level).max(1).div_ceil(16) * 2);
+             run(
+                 &p.search,
+                 &frame.search[level],
+-                (luma[0].div_ceil(4) * 16).div_ceil(64),
+-                luma[1].div_ceil(16),
++                size[0].min(blocks[0]),
++                size[1].min(blocks[1]),
+                 1,
+             );
+-            let size = self.flow_sizes[level];
+             run(
+                 &p.filter,
+                 &self.filter[level],
+@@ -722,4 +730,28 @@ pub(super) mod tests {
+             assert_eq!(scd(&device, &queue, &flow) & 1, 0, "stable frame {frame}");
+         }
+     }
++
++    #[test]
++    fn odd_edges_and_reset_do_not_keep_stale_motion() {
++        let _gpu = crate::gfx::test_gpu::lock();
++        let Some((device, queue)) = device() else {
++            return;
++        };
++        let size = [513, 289];
++        let a = upload(&device, &queue, size, &pattern(size, 1, [0, 0]));
++        let b = upload(&device, &queue, size, &pattern(size, 1, [16, 8]));
++        let mut flow = OpticalFlow::new(&device, size);
++        for (first, second) in [(&a, &b), (&b, &a)] {
++            for index in 0..6 {
++                run(&device, &queue, &mut flow, first, index == 0);
++                assert!(vectors(&device, &queue, &flow).iter().all(|v| *v == [0, 0]));
++            }
++            // The first search needs the last warmup frame's complete pyramid.
++            run(&device, &queue, &mut flow, second, false);
++            let moving = vectors(&device, &queue, &flow);
++            assert!(moving.iter().filter(|v| **v != [0, 0]).count() > moving.len() / 2);
++            run(&device, &queue, &mut flow, second, false);
++            assert!(vectors(&device, &queue, &flow).iter().all(|v| *v == [0, 0]));
++        }
++    }
+ }
+diff --git a/crates/horizon-client-render/src/gfx/frame_gen/optical_flow.wgsl b/crates/horizon-client-render/src/gfx/frame_gen/optical_flow.wgsl
+index 59b74b8..4d2822f 100644
+--- a/crates/horizon-client-render/src/gfx/frame_gen/optical_flow.wgsl
++++ b/crates/horizon-client-render/src/gfx/frame_gen/optical_flow.wgsl
+@@ -178,7 +178,21 @@ fn prepare_luma(@builtin(global_invocation_id) gid: vec3<u32>) {
+             if any(pos >= params.display) {
+                 continue;
+             }
+-            let c = textureLoad(input_color, pos, 0).rgb;
++            // Average in source space before quantizing luma. Keep the full
++            // resolution path at one fetch and clamp the last odd row/column.
++            let size = vec2<i32>(textureDimensions(input_color));
++            var c: vec3<f32>;
++            if all(size == params.display) {
++                c = textureLoad(input_color, pos, 0).rgb;
++            } else {
++                let center = (vec2<f32>(pos) + 0.5) * vec2<f32>(size) / vec2<f32>(params.display);
++                let q = vec2<i32>(floor(center - 0.5));
++                let hi = min(q + 1, size - 1);
++                c = 0.25 * (textureLoad(input_color, q, 0).rgb
++                    + textureLoad(input_color, vec2(hi.x, q.y), 0).rgb
++                    + textureLoad(input_color, vec2(q.x, hi.y), 0).rgb
++                    + textureLoad(input_color, hi, 0).rgb);
++            }
+             var y_lum = 0.0;
+             if params.transfer_function == 0u {
+                 y_lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+@@ -362,11 +376,11 @@ fn scd_finalize_pass(@builtin(global_invocation_id) gid: vec3<u32>) {
+ }
+
+ // ffx_opticalflow_compute_optical_flow_v5.h: block matching of 8x8 blocks over +-8 pixels,
+-// 2x2 blocks per workgroup of 64.
++// One 8x8 block per workgroup. Each lane evaluates four adjacent offsets.
+ var<workgroup> pixels: array<array<u32, 2>, 8>;
+ // SearchBufferSizeY (24) rows of SearchBufferSizeX (6) packed lumas.
+ var<workgroup> search_buffer: array<u32, 144>;
+-var<workgroup> sad_map: array<array<array<u32, 5>, 16>, 4>;
++var<workgroup> block_cost: u32;
+ var<workgroup> wave_min: atomic<u32>;
+ var<workgroup> wave_sum: atomic<u32>;
+ var<workgroup> scene_changed: u32;
+@@ -406,95 +420,98 @@ fn search_pass(
+ ) {
+     let li = i32(local_index);
+     let search_id = vec2(li & 3, (li >> 2u) & 15);
+-    let lane_block = ((li >> 1u) & 1) | (((li >> 5u) & 1) << 1u);
+-    let group = vec2<i32>(group_id.xy);
+-    let px = (group << vec2(4u)) + search_id * vec2(4, 1);
++    let block = vec2<i32>(group_id.xy);
+     if local_index == 0u {
+         scene_changed = u32(is_scene_changed());
++        atomicStore(&wave_min, 0xffffffffu);
+     }
+     if workgroupUniformLoad(&scene_changed) != 0u {
+-        if (search_id.y & 7) == 0 && (search_id.x & 1) == 0 {
+-            store_flow(px >> vec2(3u), vec2(0));
++        if local_index == 0u {
++            store_flow(block, vec2(0));
+         }
+         return;
+     }
+-    let use_prediction = params.level != params.level_count - 1u;
+-    let packed = load_packed(luma_in, px);
+-    let sad_4blocks = sad(packed, load_packed(luma_previous, px));
+-    let of_group = group << vec2(1u);
+-    let pixel_group = group << vec2(4u);
+-    for (var by = 0; by < 2; by++) {
+-        for (var bx = 0; bx < 2; bx++) {
+-            let block = vec2(bx, by);
+-            var current = vec2(0);
+-            if use_prediction {
+-                current = load_flow(of_group + block);
+-            }
+-            if lane_block == by * 2 + bx {
+-                pixels[search_id.y & 7][search_id.x & 1] = packed;
+-            }
+-            // LoadSearchBuffer
+-            let base = pixel_group + block * 8 + current - vec2(8, 8);
+-            for (var id = li; id < 144; id += 64) {
+-                search_buffer[id] = load_packed(luma_previous, vec2(base.x + (id % 6) * 4, base.y + id / 6));
+-            }
+-            if local_index == 0u {
+-                atomicStore(&wave_min, 0xffffffffu);
+-                atomicStore(&wave_sum, 0u);
+-            }
+-            workgroupBarrier();
+-            let q = calculate_qsads2(search_id);
+-            // PrepareSadMap
+-            let sx = search_id.x;
+-            let sy = search_id.y;
+-            sad_map[0][sy][sx] = (q.x << 16u) | encode_search_coord(vec2(sx * 4 + 0, sy));
+-            sad_map[1][sy][sx] = (q.y << 16u) | encode_search_coord(vec2(sx * 4 + 1, sy));
+-            sad_map[2][sy][sx] = (q.z << 16u) | encode_search_coord(vec2(sx * 4 + 2, sy));
+-            sad_map[3][sy][sx] = (q.w << 16u) | encode_search_coord(vec2(sx * 4 + 3, sy));
+-            workgroupBarrier();
+-            // SadMapMinReduction256 and BlockSad64 (FFX_LOCAL_SEARCH_FALLBACK)
+-            let min01 = min(sad_map[0][sy][sx], sad_map[1][sy][sx]);
+-            let min23 = min(sad_map[2][sy][sx], sad_map[3][sy][sx]);
+-            atomicMin(&wave_min, min(min01, min23));
+-            atomicAdd(&wave_sum, select(0u, sad_4blocks, lane_block == bx + by * 2));
+-            workgroupBarrier();
+-            let min_sad = atomicLoad(&wave_min);
+-            let block_sad_sum = atomicLoad(&wave_sum);
+-            var v = current + decode_search_coord(min_sad);
+-            if params.level == 0u && block_sad_sum <= (min_sad >> 16u) {
+-                v = vec2(0);
+-            }
++
++    let origin = block * 8;
++    if li < 16 {
++        let px = origin + vec2((li & 1) * 4, li >> 1u);
++        let packed = load_packed(luma_in, px);
++        pixels[li >> 1u][li & 1] = packed;
++        if params.level == 0u {
++            // Workgroup atomics start at zero. Only level zero compares against rest.
++            atomicAdd(&wave_sum, sad(packed, load_packed(luma_previous, px)));
++        }
++    }
++    if params.level == 0u {
++        workgroupBarrier();
++        if local_index == 0u {
++            block_cost = atomicLoad(&wave_sum);
++        }
++        // At level zero a tie always selects rest. No candidate can beat zero.
++        if workgroupUniformLoad(&block_cost) == 0u {
+             if local_index == 0u {
+-                store_flow(of_group + block, v);
++                store_flow(block, vec2(0));
+             }
+-            // The next block reuses the shared buffers and counters.
+-            workgroupBarrier();
++            return;
+         }
+     }
++    var current = vec2(0);
++    if params.level != params.level_count - 1u {
++        current = load_flow(block);
++    }
++    let base = origin + current - vec2(8, 8);
++    for (var id = li; id < 144; id += 64) {
++        search_buffer[id] = load_packed(luma_previous, vec2(base.x + (id % 6) * 4, base.y + id / 6));
++    }
++    workgroupBarrier();
++    let q = calculate_qsads2(search_id);
++    // The four scores belong to this lane. Keep the original coordinate tie-break.
++    let xy = search_id * vec2(4, 1);
++    let a = (q.x << 16u) | encode_search_coord(xy);
++    let b = (q.y << 16u) | encode_search_coord(xy + vec2(1, 0));
++    let c = (q.z << 16u) | encode_search_coord(xy + vec2(2, 0));
++    let d = (q.w << 16u) | encode_search_coord(xy + vec2(3, 0));
++    atomicMin(&wave_min, min(min(a, b), min(c, d)));
++    workgroupBarrier();
++    if local_index == 0u {
++        let best = atomicLoad(&wave_min);
++        let rest = params.level == 0u && block_cost <= (best >> 16u);
++        store_flow(block, select(current + decode_search_coord(best), vec2(0), rest));
++    }
+ }
+
+ // ffx_opticalflow_filter_optical_flow_v5.h: the vector of the 3x3 nearest to all the others.
+ @compute @workgroup_size(16, 4)
+ fn filter_flow(@builtin(global_invocation_id) gid: vec3<u32>) {
+     let p = vec2<i32>(gid.xy);
++    if any(gid.xy >= textureDimensions(flow_out)) {
++        return;
++    }
+     var mv: array<vec2<i32>, 9>;
++    var sum = vec2(0);
+     var idx = 0;
+     for (var xx = -1; xx < 2; xx++) {
+         for (var yy = -1; yy < 2; yy++) {
+-            mv[idx] = load_flow(p + vec2(xx, yy));
++            let v = load_flow(p + vec2(xx, yy));
++            mv[idx] = v;
++            sum += v;
+             idx++;
+         }
+     }
+-    var ret = 0xffffffffu;
++    // Sum of squared distances differs from 9*|v|^2 - 2*v.sum only by a
++    // constant. Seven search levels bound each component by 1016, so the
++    // signed scores fit i32. Strict comparison preserves the first tie.
++    var best = 0x7fffffff;
++    var winner = vec2(0);
+     for (var i = 0; i < 9; i++) {
+-        var tmp = 0u;
+-        for (var j = 0; j < 9; j++) {
+-            let delta = mv[i] - mv[j];
+-            tmp = u32(delta.x * delta.x) + (u32(delta.y * delta.y) + tmp);
++        let v = mv[i];
++        let score = dot(v, 9 * v - 2 * sum);
++        if score < best {
++            best = score;
++            winner = v;
+         }
+-        ret = min((tmp << 4u) | u32(i), ret);
+     }
+-    store_flow(p, mv[ret & 0xfu]);
++    store_flow(p, winner);
+ }
+
+ // ffx_opticalflow_scale_optical_flow_advanced_v5.h: the next level's vectors, each the
+diff --git a/crates/horizon-client-render/src/gfx/frame_gen/pacing.rs b/crates/horizon-client-render/src/gfx/frame_gen/pacing.rs
+new file mode 100644
+index 0000000..ed90e62
+--- /dev/null
++++ b/crates/horizon-client-render/src/gfx/frame_gen/pacing.rs
+@@ -0,0 +1,154 @@
++use std::time::Duration;
++use crate::graphics::FrameGeneration as Mode;
++
++/// Real frames plus the fraction that actually produce an intermediate frame.
++pub fn real_limit(hz: u32, share: Option<f32>) -> u32 {
++    let ratio = share.filter(|v| v.is_finite()).unwrap_or(0.0).clamp(0.0, 1.0);
++    (hz as f32 / (1.0 + ratio)).floor() as u32
++}
++
++pub fn smooth_interval(previous: Duration, sample: Duration) -> Duration {
++    // A loading stall must not make the presenter sleep through later refreshes.
++    if sample > Duration::from_millis(100) {
++        return previous;
++    }
++    let sample = sample.clamp(previous / 2, previous * 2);
++    previous.mul_f32(0.8) + sample.mul_f32(0.2)
++}
++
++#[derive(Default)]
++pub struct Tuning {
++    pub mode: Mode,
++    level: u8,
++    trend: Trend,
++    streak: u32,
++}
++
++#[derive(Default, Clone, Copy, PartialEq)]
++enum Trend {
++    #[default]
++    Hold,
++    Reduce,
++    Improve,
++    Native,
++}
++
++impl Tuning {
++    pub fn set(&mut self, mode: Mode) {
++        if self.mode != mode {
++            self.mode = mode;
++            self.level = match mode {
++                Mode::Performance => 2,
++                Mode::Balanced | Mode::Auto => 1,
++                _ => 0,
++            };
++            self.trend = Trend::Hold;
++            self.streak = 0;
++        }
++    }
++
++    pub fn extent(&self, display: [u32; 2]) -> [u32; 2] {
++        display.map(|n| (n * (4 - u32::from(self.level))).div_ceil(4).max(128).min(n))
++    }
++
++    // Use sustained pressure, not one slow chunk upload. Recover quality more
++    // slowly than we shed work. Native presentation needs reliable GPU timing.
++    pub fn observe(&mut self, active: bool, hz: u32, gpu: Option<f32>, cpu: f32, frame: f32) -> bool {
++        if self.mode != Mode::Auto || hz == 0 {
++            return active;
++        }
++        let budget = 1000.0 / hz as f32;
++        let gpu = gpu.filter(|v| v.is_finite() && *v > 0.0);
++        let work = cpu.max(gpu.unwrap_or(0.0));
++        let trend = if !active {
++            if work > budget * 1.12 || (gpu.is_none() && frame > budget * 1.25) {
++                Trend::Reduce
++            } else {
++                Trend::Hold
++            }
++        } else if work > budget * 1.75 || frame > budget * 2.25 {
++            Trend::Reduce
++        } else if gpu.is_some() && work < budget * 0.80 && frame < budget * 2.15 {
++            Trend::Native
++        } else if self.level > 0 && work < budget * 1.35 && frame < budget * 2.10 {
++            Trend::Improve
++        } else {
++            Trend::Hold
++        };
++        if self.trend != trend {
++            self.trend = trend;
++            self.streak = 0;
++        }
++        self.streak = self.streak.saturating_add(1);
++        match trend {
++            Trend::Reduce if self.streak >= 30 => {
++                self.streak = 0;
++                if active {
++                    self.level = (self.level + 1).min(2);
++                }
++                true
++            }
++            Trend::Native if self.streak >= 120 => {
++                self.streak = 0;
++                false
++            }
++            Trend::Improve if self.streak >= 180 => {
++                self.streak = 0;
++                self.level = self.level.saturating_sub(1);
++                active
++            }
++            _ => active,
++        }
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn display_budget_counts_the_generated_fraction() {
++        assert_eq!(real_limit(60, None), 60);
++        assert_eq!(real_limit(60, Some(1.0)), 30);
++        assert_eq!(real_limit(120, Some(0.5)), 80);
++        assert_eq!(real_limit(120, Some(1.0)), 60);
++        assert_eq!(real_limit(120, Some(f32::NAN)), 120);
++    }
++
++    #[test]
++    fn sustained_load_changes_flow_quality_and_restores_generation() {
++        let mut t = Tuning::default();
++        t.set(Mode::Auto);
++        let screen = [1921, 1081];
++        for _ in 0..29 {
++            assert!(t.observe(true, 120, Some(19.0), 4.0, 21.0));
++        }
++        assert_eq!(t.extent(screen), [1441, 811]);
++        assert!(t.observe(true, 120, Some(19.0), 4.0, 21.0));
++        assert_eq!(t.extent(screen), [961, 541]);
++        for _ in 0..180 {
++            assert!(t.observe(true, 120, Some(9.0), 4.0, 16.7));
++        }
++        assert_eq!(t.extent(screen), [1441, 811]);
++        let mut active = true;
++        for _ in 0..120 {
++            active = t.observe(active, 120, Some(5.0), 4.0, 16.7);
++        }
++        assert!(!active);
++        for _ in 0..30 {
++            active = t.observe(active, 120, Some(11.0), 4.0, 12.0);
++        }
++        assert!(active);
++        t.set(Mode::Fsr31);
++        assert_eq!(t.extent(screen), screen);
++        t.set(Mode::Performance);
++        assert_eq!(t.extent(screen), [961, 541]);
++    }
++
++    #[test]
++    fn long_pause_does_not_delay_future_pairs() {
++        let dt = Duration::from_millis(16);
++        assert_eq!(smooth_interval(dt, Duration::from_secs(1)), dt);
++        assert!(smooth_interval(dt, dt * 5) < Duration::from_millis(20));
++    }
++}
+diff --git a/crates/horizon-client-render/src/graphics.rs b/crates/horizon-client-render/src/graphics.rs
+index f115d44..7d6330c 100644
+--- a/crates/horizon-client-render/src/graphics.rs
++++ b/crates/horizon-client-render/src/graphics.rs
+@@ -393,19 +393,30 @@ pub enum FrameGeneration {
+     Off,
+     /// AMD FidelityFX Super Resolution 3.1's frame interpolation, ported to WGSL.
+     Fsr31,
++    Balanced,
++    Performance,
++    Auto,
+ }
+ impl FrameGeneration {
+-    pub const ALL: [FrameGeneration; 2] = [FrameGeneration::Off, FrameGeneration::Fsr31];
++    pub const ALL: [Self; 5] = [
++        Self::Off, Self::Fsr31, Self::Balanced, Self::Performance, Self::Auto,
++    ];
+     pub fn name(self) -> &'static str {
+         match self {
+             FrameGeneration::Off => "off",
+             FrameGeneration::Fsr31 => "fsr3.1",
++            Self::Balanced => "fsr3.1-balanced",
++            Self::Performance => "fsr3.1-performance",
++            Self::Auto => "fsr3.1-auto",
+         }
+     }
+     pub fn label(self) -> &'static str {
+         match self {
+             FrameGeneration::Off => "Off",
+             FrameGeneration::Fsr31 => "FSR 3.1",
++            Self::Balanced => "FSR 3.1 Balanced",
++            Self::Performance => "FSR 3.1 Performance",
++            Self::Auto => "FSR 3.1 Auto",
+         }
+     }
+     fn parse(s: &str) -> Self {
+diff --git a/crates/horizon-client/src/game/interface/options.rs b/crates/horizon-client/src/game/interface/options.rs
+index 8962dbb..20c5153 100644
+--- a/crates/horizon-client/src/game/interface/options.rs
++++ b/crates/horizon-client/src/game/interface/options.rs
+@@ -814,9 +814,7 @@ impl Game<'_> {
+             }
+             let scale = super::frame_autotune::world_scale(&s.horizon, &self.dynamic_resolution);
+             super::frame_autotune::apply_world_post(r, &s.horizon, scale);
+-            r.set_frame_generation(
+-                s.horizon.frame_generation != horizon_client::graphics::FrameGeneration::Off,
+-            );
++            r.set_frame_generation_mode(s.horizon.frame_generation);
+             r.set_hdr_lighting(s.horizon.hdr_look == horizon_client::graphics::HdrLook::Horizon);
+             // Where it is offered (`Renderer::gpu_culling_offer`); unchanged, it does nothing.
+             // Auto has it on while its measurements say so (`GpuCullingAuto`), and starts over
+@@ -992,20 +990,12 @@ impl Game<'_> {
+                 );
+                 #[cfg(target_os = "ios")]
+                 let limit = {
+-                    let generating = self.settings.horizon.frame_generation
+-                        != horizon_client::graphics::FrameGeneration::Off
+-                        && self
+-                            .renderer
+-                            .as_ref()
+-                            .and_then(|r| r.frame_generation_share())
+-                            .is_some_and(|share| share > 0.0);
+-                    if generating {
+-                        let display_fps = match std::env::var("HORIZON_IOS_FPS").as_deref() {
+-                            Ok("60") => 60,
+-                            _ => 120,
+-                        };
+-                        // Each real frame also presents an interpolated frame.
+-                        limit.min(display_fps / 2)
++                    if let Some(r) = self.renderer.as_ref()
++                        && self.settings.horizon.frame_generation != horizon_client::graphics::FrameGeneration::Off
++                        && r.frame_generation_share().is_some_and(|share| share > 0.0)
++                    {
++                        let hz = super::frame_autotune::display_fps();
++                        limit.min(r.frame_generation_limit(hz) as i32)
+                     } else {
+                         limit
+                     }
+diff --git a/crates/horizon-client/src/game/runtime/frame_autotune.rs b/crates/horizon-client/src/game/runtime/frame_autotune.rs
+index 3f2c576..18d4468 100644
+--- a/crates/horizon-client/src/game/runtime/frame_autotune.rs
++++ b/crates/horizon-client/src/game/runtime/frame_autotune.rs
+@@ -8,7 +8,7 @@ use horizon_client::graphics::{GpuCullingMode, Graphics};
+ use horizon_client::perf_overlay::FrameGraph;
+
+ #[cfg(target_os = "ios")]
+-fn display_fps() -> u32 {
++pub(super) fn display_fps() -> u32 {
+     static FPS: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+     *FPS.get_or_init(|| match std::env::var("HORIZON_IOS_FPS").as_deref() {
+         Ok("60") => 60,
+@@ -34,6 +34,10 @@ pub(super) fn observe(
+     if !settled {
+         return;
+     }
++    #[cfg(target_os = "ios")]
++    if g.frame_generation == horizon_client::graphics::FrameGeneration::Auto {
++        r.tune_frame_generation(display_fps(), cpu_ms, frame_ms);
++    }
+     let gpu_ms = r.gpu_times.last().copied();
+     // GPU Culling's Auto, only where it can be switched.
+     if g.gpu_culling == GpuCullingMode::Auto
+@@ -92,7 +96,7 @@ pub(super) fn observe(
+             != horizon_client::graphics::FrameGeneration::Off
+             && r.frame_generation_share().is_some_and(|share| share > 0.0)
+         {
+-            g.target_fps.min(display_fps() / 2)
++            g.target_fps.min(r.frame_generation_limit(display_fps()))
+         } else {
+             g.target_fps
+         };

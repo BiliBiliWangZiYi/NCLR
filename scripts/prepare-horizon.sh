@@ -120,6 +120,24 @@ overlays=(
     java-native-profiles
     fabric-passive-namespaces
     fabric-state-layouts
+    nclr-virtual-cursor
+    nclr-direct-touch-cursor
+    nclr-keybinds-touch-preview
+    nclr-animated-cursor
+    nclr-keybinds-preview-render
+    nclr-terrain-visibility
+    nclr-terrain-guards
+    nclr-entity-passenger-api
+    nclr-framegen-performance
+    nclr-ios-graphics-preferences
+    nclr-ios-render-resume
+    nclr-game-loading
+    nclr-branding
+    nclr-advancement-toasts
+    nclr-clicked-commands
+    nclr-book-prompt
+    nclr-menu-progress
+    nclr-launcher-return
 )
 patches=()
 for overlay in "${overlays[@]}"; do
@@ -144,6 +162,8 @@ fi
 for ((i=applied; i<${#patches[@]}; i++)); do
     apply_horizon_patch "${patches[i]}"
 done
+
+python3 "$ROOT/scripts/brand-client.py" "$HORIZON_DIR"
 
 # The two standalone source directories belong to the new protocol layer.
 for module in protocol:protocol/src/adapter/pre_config client:client/src/multiversion; do

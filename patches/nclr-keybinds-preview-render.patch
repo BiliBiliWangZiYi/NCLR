@@ -1,0 +1,789 @@
+diff --git a/crates/horizon-client-render/src/options_ui.rs b/crates/horizon-client-render/src/options_ui.rs
+index 6b3521c..6be4d57 100644
+--- a/crates/horizon-client-render/src/options_ui.rs
++++ b/crates/horizon-client-render/src/options_ui.rs
+@@ -1890,9 +1890,9 @@ pub struct OptionsUi {
+     slider_value: Option<(Opt, f32, Instant)>,
+     /// The pointer's last y while a scrollbar is held.
+     pub(crate) scrollbar_drag_y: Option<f32>,
+-    /// Key Binds: show the world's touch controls over the editor, for checking
+-    /// the layout without sending input. Reset whenever the page is entered or left.
++    /// The world layout is interactive only while a mapping is waiting for input.
+     keybinds_touch_preview: bool,
++    preview_finger: Option<u64>,
+     /// Key Binds: the mapping waiting for a key (`MOD_KEY` for a registered mod key).
+     pub selected_key: Option<&'static str>,
+     /// The registered key waiting: (mod, mapping) in `mods.installed`.
+@@ -2035,6 +2035,7 @@ impl Default for OptionsUi {
+             slider_value: None,
+             scrollbar_drag_y: None,
+             keybinds_touch_preview: false,
++            preview_finger: None,
+             selected_key: None,
+             selected_mod_key: None,
+             selected_page_key: None,
+@@ -2432,17 +2433,135 @@ impl OptionsUi {
+     }
+     /// Whether Key Binds is open and showing the full in-game touch layout.
+     pub fn keybinds_touch_preview(&self) -> bool {
+-        self.page() == Page::KeyBinds && self.keybinds_touch_preview
++        self.page() == Page::KeyBinds && self.resource_error.is_none() && self.keybinds_touch_preview
++    }
++    /// The toggle must remain clickable even when the next mouse press
++    /// would otherwise be assigned to the selected binding.
++    pub fn keybinds_preview_hit(&self, cursor: (f32, f32)) -> bool {
++        let [x, y, w, h] = self.keybinds_touch_preview_rect();
++        self.page() == Page::KeyBinds && self.resource_error.is_none()
++            && ui::hovered(cursor, x, y, w, h)
+     }
+     /// The toggle beside Key Binds' search field, in GUI pixels.
+     fn keybinds_touch_preview_rect(&self) -> [f32; 4] {
+         let search = &self.settings_search;
+         [search.x - 70.0, search.y - 2.0, 64.0, 20.0]
+     }
+-    /// The Key Binds toggle uses the same button material and label handling as
+-    /// the page's Done button. The game draws it once more over an active
+-    /// preview so the full-size touch controls cannot hide the way back out.
+-    pub fn draw_keybinds_touch_preview_button(
++    /// Consume the entire matching finger before menu mouse emulation. Other
++    /// touches, including the preview toggle, keep their normal menu behavior.
++    pub fn preview_contact(
++        &mut self,
++        settings: &mut Settings,
++        controls: &crate::touch::TouchControls,
++        touch: &winit::event::Touch,
++        window: Option<&winit::window::Window>,
++        size: [u32; 2],
++        safe_origin: [f32; 2],
++    ) -> Option<Vec<Event>> {
++        use winit::event::TouchPhase;
++        let id = touch.id as u64;
++        if touch.phase != TouchPhase::Started {
++            if self.preview_finger != Some(id) {
++                return None;
++            }
++            if touch.phase != TouchPhase::Moved {
++                self.preview_finger = None;
++            }
++            return Some(Vec::new());
++        }
++        if self.preview_finger == Some(id) {
++            self.preview_finger = None;
++        }
++        if self.selected_key.is_none() || !self.keybinds_touch_preview() {
++            return None;
++        }
++        let outer = window.map(|w| w.outer_size());
++        let axis = |v: f64, surface: u32, screen: u32| {
++            ((v - f64::from(screen.saturating_sub(surface)) / 2.0) / f64::from(surface.max(1))) as f32
++        };
++        let point = [
++            axis(touch.location.x, size[0], outer.map_or(0, |s| s.width)),
++            axis(touch.location.y, size[1], outer.map_or(0, |s| s.height)),
++        ];
++        let events = self.bind_preview_at(settings, controls, point, safe_origin)?;
++        self.preview_finger = Some(id);
++        Some(events)
++    }
++
++    fn bind_preview_at(
++        &mut self,
++        settings: &mut Settings,
++        controls: &crate::touch::TouchControls,
++        point: [f32; 2],
++        safe_origin: [f32; 2],
++    ) -> Option<Vec<Event>> {
++        use crate::touch::touchpad::Input;
++        use winit::keyboard::KeyCode as K;
++        let (w, h) = self.size;
++        let cursor = (point[0] * w, point[1] * h);
++        if self.keybinds_preview_hit(cursor) {
++            return None;
++        }
++        let [x, y, bw, bh] = controls.keyboard_rect(w, h, Some(safe_origin));
++        if ui::hovered(cursor, x, y, bw, bh) {
++            return Some(Vec::new());
++        }
++        let inputs = controls.preview_inputs(point, &settings.keys)?;
++        let mut mods = 0;
++        let mut primary = None;
++        for input in inputs {
++            match input {
++                Input::Key(K::ShiftLeft | K::ShiftRight) => mods |= crate::mod_list::SHIFT,
++                Input::Key(K::ControlLeft | K::ControlRight) => mods |= crate::mod_list::CONTROL,
++                Input::Key(K::AltLeft | K::AltRight) => mods |= crate::mod_list::ALT,
++                Input::Key(_) | Input::Mouse(_) => {
++                    primary = Some(input);
++                    continue;
++                }
++                _ => continue,
++            }
++            primary.get_or_insert(input);
++        }
++        // A vanilla mapping stores one key. Mod mappings also accept modifiers.
++        let value = match primary {
++            Some(Input::Key(k)) => keybinds::key_name(k).map(str::to_owned),
++            Some(Input::Mouse(b)) => Some(keybinds::mouse_name(b)),
++            _ => None,
++        };
++        let Some(value) = value else { return Some(Vec::new()) };
++        let previous = self.modifiers;
++        self.modifiers = mods;
++        let events = self.bind_key(settings, value);
++        self.modifiers = previous;
++        Some(events)
++    }
++
++    /// Paint the world layout above the settings page, without activating
++    /// its input handlers. Both the startup menu and Game use this path.
++    pub fn draw_keybinds_touch_preview(
++        &self,
++        batch: &mut HudBatch,
++        atlas: &HudAtlas,
++        cursor: (f32, f32),
++        touch: &mut crate::touch::TouchControls,
++        safe_origin: [f32; 2],
++    ) {
++        if !self.keybinds_touch_preview() {
++            return;
++        }
++        let (w, h) = (batch.width.max(1.0), batch.height.max(1.0));
++        touch.viewport(w as u32, h as u32);
++        touch.draw_preview(batch, atlas);
++        if touch.has_touchpad() {
++            touch.draw_touchpad_preview(batch, atlas, crate::touch::touchpad::Context::World, w / h);
++        }
++        let bounds = touch.keyboard_rect(w, h, Some(safe_origin));
++        touch.draw_keyboard_preview(batch, atlas, bounds);
++        // Keep the toggle clickable even if a world button overlaps it.
++        self.draw_keybinds_touch_preview_button(batch, atlas, cursor);
++    }
++    /// Share Done's atlas, nine-slice and hover treatment.
++    fn draw_keybinds_touch_preview_button(
+         &self,
+         batch: &mut HudBatch,
+         atlas: &HudAtlas,
+@@ -3556,17 +3675,14 @@ impl OptionsUi {
+         self.size = size;
+         self.framebuffer = framebuffer;
+         let mut events = Vec::new();
+-        if !drag && !right && self.page() == Page::KeyBinds {
+-            let rect = self.keybinds_touch_preview_rect();
+-            if ui::hovered((x, y), rect[0], rect[1], rect[2], rect[3]) {
+-                self.settings_search.focused = false;
+-                self.focus = None;
+-                self.focus_from_keyboard = false;
+-                self.can_change_value = false;
+-                self.keybinds_touch_preview = !self.keybinds_touch_preview;
+-                events.push(Event::ButtonClick);
+-                return events;
+-            }
++        if !drag && !right && self.keybinds_preview_hit((x, y)) {
++            self.settings_search.focused = false;
++            self.focus = None;
++            self.focus_from_keyboard = false;
++            self.can_change_value = false;
++            self.keybinds_touch_preview = !self.keybinds_touch_preview;
++            events.push(Event::ButtonClick);
++            return events;
+         }
+         if !drag
+             && matches!(
+@@ -9709,6 +9825,157 @@ mod tests {
+         ui.shift = false;
+     }
+
++    #[test]
++    fn keybinds_preview_captures_saved_inputs_without_clicking_through() {
++        use winit::event::{DeviceId, Touch, TouchPhase};
++        let home = tempfile::tempdir().unwrap();
++        std::fs::write(home.path().join("touchpad.json"), br#"{
++            "version":1,"layouts":{"world":[
++                {"id":"custom-98c5dd43-cbd0-46c8-b927-d963b8b7eb13","key":"F3","label":"R",
++                 "x":0.4,"y":0.5,"width":0.14,"height":0.12,"opacity":0.6},
++                {"id":"custom-98c5dd43-cbd0-46c8-b927-d963b8b7eb14","key":"MouseRight","label":"F4",
++                 "x":0.6,"y":0.5,"width":0.14,"height":0.12,"opacity":0.6},
++                {"id":"custom-98c5dd43-cbd0-46c8-b927-d963b8b7eb15","key":"Ctrl","keys":["Ctrl","R"],
++                 "x":0.5,"y":0.5,"width":0.14,"height":0.12,"opacity":0.6}
++            ]}}"#).unwrap();
++        std::fs::write(home.path().join("keymap.json"), br#"{
++            "layout":{"custom1":{"x":0.4,"y":0.5,"size":0.12}},
++            "bindings":{"custom1":"F4"},"labels":{"custom1":"F3"}
++        }"#).unwrap();
++        let mut s = Settings::default();
++        let mut ui = OptionsUi::default();
++        ui.open_at(true, Page::KeyBinds);
++        ui.size = (500.0, 250.0);
++        let mut finger = Touch {
++            device_id: DeviceId::dummy(), id: 12, phase: TouchPhase::Started,
++            location: (400.0, 250.0).into(), force: None,
++        };
++        for (mode, x, expected) in [
++            ("touchpad", 400.0, "key.keyboard.f3"),
++            ("touchpad", 600.0, "key.mouse.right"),
++            ("keypad", 400.0, "key.keyboard.f4"),
++        ] {
++            let mut controls = crate::touch::TouchControls::load_ios_controller(Some(home.path()), Some(mode));
++            controls.viewport(1000, 500);
++            finger.location.x = x;
++            finger.phase = TouchPhase::Started;
++            let capture = |ui: &mut OptionsUi, s: &mut Settings, finger: &Touch| {
++                ui.preview_contact(s, &controls, finger, None, [1000, 500], [0.0; 2])
++            };
++            ui.keybinds_touch_preview = false;
++            ui.selected_key = Some("key.jump");
++            assert!(capture(&mut ui, &mut s, &finger).is_none());
++            ui.keybinds_touch_preview = true;
++            assert_eq!(capture(&mut ui, &mut s, &finger), Some(vec![Event::Changed]));
++            assert_eq!(s.keys.get("key.jump"), expected);
++            assert!(ui.selected_key.is_none());
++            for phase in [TouchPhase::Moved, TouchPhase::Ended] {
++                finger.phase = phase;
++                assert_eq!(capture(&mut ui, &mut s, &finger), Some(Vec::new()));
++            }
++            finger.phase = TouchPhase::Started;
++            assert!(capture(&mut ui, &mut s, &finger).is_none());
++            assert!(controls.key_events().is_empty());
++        }
++        s.mods.installed.push(crate::mod_list::Installed {
++            id: "sample".into(), title: "Sample".into(), description: String::new(),
++            problem: None, dev: false,
++            native: Some(crate::mod_list::NativePage {
++                mappings: vec![crate::mod_list::KeyMapping { id: "zoom".into(), ..Default::default() }],
++                ..Default::default()
++            }),
++        });
++        ui.selected_key = Some(MOD_KEY);
++        ui.selected_mod_key = Some((0, 0));
++        let mut controls = crate::touch::TouchControls::load_ios_controller(Some(home.path()), Some("touchpad"));
++        controls.viewport(1000, 500);
++        finger.location.x = 500.0;
++        ui.preview_contact(&mut s, &controls, &finger, None, [1000, 500], [0.0; 2]).unwrap();
++        assert_eq!(s.mods.keys["sample"]["zoom"], "ctrl+key.keyboard.r");
++    }
++
++    #[test]
++    fn keybinds_preview_frame_paints_the_layout_once_then_restores_the_editor() {
++        let atlas = atlas();
++        let cursor = (-1.0, -1.0);
++        for (size, mode) in [([960, 540], "keypad"), ([320, 240], "touchpad")] {
++            let mut ui = OptionsUi::default();
++            let mut settings = Settings::default();
++            ui.open_at(true, Page::KeyBinds);
++            let home = tempfile::tempdir().unwrap();
++            std::fs::write(
++                home.path().join("touchpad.json"),
++                br#"{"version":1,"layouts":{"world":[{
++                    "id":"custom-98c5dd43-cbd0-46c8-b927-d963b8b7eb13",
++                    "key":"Space","label":"Jump","x":0.8,"y":0.7,
++                    "width":0.12,"height":0.12,"opacity":0.6
++                }]}}"#,
++            ).unwrap();
++            let mut controls = crate::touch::TouchControls::load_ios_controller(
++                Some(home.path()), Some(mode),
++            );
++            assert_eq!(controls.has_touchpad(), mode == "touchpad");
++            let mut paint = |ui: &mut OptionsUi, settings: &Settings| {
++                let _ = crate::widgets::take();
++                let mut batch = HudBatch::scratch(size);
++                ui.draw_test_frame(settings, NONE, &mut batch, &atlas, cursor, &mut |_, _| {});
++                let page_end = batch.vertices.len();
++                ui.draw_keybinds_touch_preview(&mut batch, &atlas, cursor, &mut controls, [0.0; 2]);
++                crate::widgets::end_frame(1);
++                let buttons = crate::widgets::last();
++                let toggle = Some("keybinds-touch-preview");
++                assert_eq!(buttons.iter().filter(|b| b.id == toggle).count(), 1, "{mode}");
++                if ui.keybinds_touch_preview() {
++                    assert_eq!(buttons.last().unwrap().id, toggle);
++                }
++                (batch, page_end)
++            };
++            let (off, off_end) = paint(&mut ui, &settings);
++            assert_eq!(off.vertices.len(), off_end);
++            let [x, y, w, h] = ui.keybinds_touch_preview_rect();
++            let hit = (x + w / 2.0, y + h / 2.0);
++            assert!(ui.keybinds_preview_hit(hit));
++            assert!(!ui.keybinds_preview_hit((x + w + 7.0, hit.1)));
++            let toggle = |ui: &mut OptionsUi, s: &mut Settings| {
++                let events = ui.click(
++                    s, &atlas, hit.0, hit.1, (off.width, off.height),
++                    size.map(|v| v as i32), false, false,
++                );
++                assert_eq!(events, vec![Event::ButtonClick]);
++                ui.release();
++            };
++            toggle(&mut ui, &mut settings);
++            assert!(ui.keybinds_touch_preview());
++            let (on, page_end) = paint(&mut ui, &settings);
++            ui.selected_key = Some("key.forward");
++            toggle(&mut ui, &mut settings);
++            assert_eq!(ui.selected_key, Some("key.forward"));
++            ui.selected_key = None;
++            assert!(!ui.keybinds_touch_preview());
++            let (closed, closed_end) = paint(&mut ui, &settings);
++            assert_eq!(closed.vertices.len(), closed_end);
++
++            // Other labels scroll and can change their clipped glyphs between
++            // frames. Compare only the preview appended in this frame.
++            let mut layout = HudBatch::scratch(size);
++            let (w, h) = (layout.width, layout.height);
++            controls.draw_preview(&mut layout, &atlas);
++            if controls.has_touchpad() {
++                controls.draw_touchpad_preview(
++                    &mut layout, &atlas, crate::touch::touchpad::Context::World, w / h,
++                );
++            }
++            let bounds = controls.keyboard_rect(w, h, Some([0.0; 2]));
++            controls.draw_keyboard_preview(&mut layout, &atlas, bounds);
++            assert!(!layout.vertices.is_empty(), "{mode}");
++            let overlay = &on.vertices[page_end..];
++            assert!(overlay.len() > layout.vertices.len(), "missing toggle: {mode}");
++            for (a, b) in overlay.iter().zip(&layout.vertices) {
++                assert_eq!((a.pos, a.uv, a.color), (b.pos, b.uv, b.color), "{mode}");
++            }
++        }
++    }
++
+     #[test]
+     fn keybinds_touch_preview_toggle_uses_done_button_material_and_controls_only_its_page() {
+         let atlas = atlas();
+diff --git a/crates/horizon-client-render/src/options_ui/draw.rs b/crates/horizon-client-render/src/options_ui/draw.rs
+index 23984ae..af2f6d3 100644
+--- a/crates/horizon-client-render/src/options_ui/draw.rs
++++ b/crates/horizon-client-render/src/options_ui/draw.rs
+@@ -600,7 +600,7 @@ impl OptionsUi {
+                 );
+             }
+             self.settings_search = search;
+-            if self.page() == Page::KeyBinds {
++            if self.page() == Page::KeyBinds && !self.keybinds_touch_preview() {
+                 self.draw_keybinds_touch_preview_button(batch, atlas, cursor);
+             }
+         }
+diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
+index d405917..55042b5 100644
+--- a/crates/horizon-client/src/game.rs
++++ b/crates/horizon-client/src/game.rs
+@@ -10738,7 +10738,10 @@ impl Game<'_> {
+                 }
+                 WindowEvent::MouseInput { .. } if self.screen == Screen::Win => {}
+                 WindowEvent::MouseInput { state, button, .. } if self.screen == Screen::Options => {
+-                    if self.options_waiting_for_key() && state == ElementState::Pressed {
++                    if self.options_waiting_for_key() && state == ElementState::Pressed
++                        && !(button == MouseButton::Left
++                            && self.ui.options.keybinds_preview_hit(self.cursor.input()))
++                    {
+                         self.options_bind_mouse(button)?;
+                     } else if matches!(button, MouseButton::Left | MouseButton::Right) {
+                         self.options_mouse(
+@@ -11974,15 +11977,7 @@ impl<'a> Game<'a> {
+             last_input: now,
+             pad: Default::default(),
+             input_source: play_input::input_source(role),
+-            touch: {
+-                use horizon_client_render::touch::touchpad::CONTROLLER_ENV;
+-                let home = std::env::var_os("HORIZON_HOME").map(std::path::PathBuf::from);
+-                let selection = std::env::var(CONTROLLER_ENV).ok();
+-                horizon_client_render::touch::TouchControls::load_ios_controller(
+-                    home.as_deref(),
+-                    selection.as_deref(),
+-                )
+-            },
++            touch: Self::load_touch_controls(),
+             touch_attack_down: false,
+             pixel_touch: Default::default(),
+             pixel_inventory: None,
+diff --git a/crates/horizon-client/src/game/interface/hud.rs b/crates/horizon-client/src/game/interface/hud.rs
+index 808d796..abce2ba 100644
+--- a/crates/horizon-client/src/game/interface/hud.rs
++++ b/crates/horizon-client/src/game/interface/hud.rs
+@@ -114,9 +114,7 @@ impl Game<'_> {
+         // The touch controls' keyboard button and the iOS shell's pointer are
+         // drawn over every screen, the prompts and the debug overlay included.
+         self.touch.viewport(size[0], size[1]);
+-        if !self.ui.options.keybinds_touch_preview()
+-            && let Some(bounds) = self.keyboard_button_rect(batch.width, batch.height)
+-        {
++        if let Some(bounds) = self.keyboard_button_rect(batch.width, batch.height) {
+             self.touch.draw_keyboard_overlay(batch, &self.gui.atlas, bounds);
+         }
+         #[cfg(target_os = "ios")]
+@@ -241,6 +239,13 @@ impl Game<'_> {
+                 self.ui.options.discard_draw();
+             }
+             self.draw_screen_with_post_hook(batch);
++            // Options finishes its HUD here, before the normal gameplay layers.
++            if drawn && self.ui.options.keybinds_touch_preview() {
++                let origin = self.world_keyboard_safe_origin();
++                self.ui.options.draw_keybinds_touch_preview(
++                    batch, &self.gui.atlas, self.cursor.pixel(), &mut self.touch, origin,
++                );
++            }
+             self.draw_split_hud(batch, true);
+             return;
+         }
+@@ -873,38 +878,47 @@ impl Game<'_> {
+                 }
+             }
+         }
+-        if self.screen == Screen::Options && self.ui.options.keybinds_touch_preview() {
+-            self.draw_keybinds_touch_preview(batch);
+-        }
+     }
++}
+
+-    /// Key Binds: draw the current world touch layout over the editor at rest.
+-    /// This is drawing only; touch routing never sees these rectangles, so the
+-    /// preview cannot press a game control or change a key binding.
+-    fn draw_keybinds_touch_preview(&mut self, batch: &mut HudBatch) {
+-        let (width, height) = (batch.width.max(1.0), batch.height.max(1.0));
+-        self.touch.viewport(width as u32, height as u32);
+-        self.touch.draw_preview(batch, &self.gui.atlas);
+-        if self.touch.has_touchpad() {
+-            self.touch.draw_touchpad_preview(
+-                batch,
+-                &self.gui.atlas,
+-                horizon_client_render::touch::touchpad::Context::World,
+-                width / height,
+-            );
+-        }
+-        // The keyboard is a persistent overlay in play (and therefore omitted
+-        // from TouchControls::draw). Show it at its world position as well.
+-        let bounds = self.touch.keyboard_rect(
+-            batch.width,
+-            batch.height,
+-            Some(self.world_keyboard_safe_origin()),
++#[cfg(test)]
++#[test]
++#[ignore = "daily"]
++fn keybinds_preview_survives_the_options_hud_early_return() {
++    use horizon_client::options_ui::Page;
++    crate::game::native_entity_refs::tests::with_client_game(|game| {
++        let size = [1280, 720];
++        game.touch = horizon_client_render::touch::TouchControls::load_ios_controller(
++            None,
++            Some("keypad"),
+         );
+-        self.touch
+-            .draw_keyboard_preview(batch, &self.gui.atlas, bounds);
+-        // Keep the toggle above the preview even if a world control covers it.
+-        self.ui
+-            .options
+-            .draw_keybinds_touch_preview_button(batch, &self.gui.atlas, self.cursor.pixel());
+-    }
++        game.open_options_at(false, Page::KeyBinds);
++        let paint = |game: &mut Game<'_>| {
++            let _ = crate::widgets::take();
++            let frame = game.hud(size);
++            crate::widgets::end_frame(1);
++            let toggle = crate::widgets::last()
++                .into_iter()
++                .find(|button| button.id == Some("keybinds-touch-preview"))
++                .expect("Key Binds should draw its toggle with or without the preview");
++            (frame, toggle)
++        };
++        let (before, button) = paint(game);
++        game.cursor = (button.x + button.w / 2.0, button.y + button.h / 2.0).into();
++        let keyboard = game.keyboard_button_rect(before.width, before.height);
++        let click = |game: &mut Game<'_>| {
++            game.options_mouse(true, false).unwrap();
++            game.options_mouse(false, false).unwrap();
++        };
++        click(game);
++        assert!(game.ui.options.keybinds_touch_preview());
++        let (preview, _) = paint(game);
++        assert!(preview.vertices.len() > before.vertices.len());
++        assert!(game.keyboard_button_rect(preview.width, preview.height).is_none());
++        click(game);
++        assert!(!game.ui.options.keybinds_touch_preview());
++        let (after, _) = paint(game);
++        assert!(after.vertices.len() < preview.vertices.len());
++        assert_eq!(game.keyboard_button_rect(after.width, after.height), keyboard);
++    });
+ }
+diff --git a/crates/horizon-client/src/game/interface/pointer_capture.rs b/crates/horizon-client/src/game/interface/pointer_capture.rs
+index 8bb4674..59c0eab 100644
+--- a/crates/horizon-client/src/game/interface/pointer_capture.rs
++++ b/crates/horizon-client/src/game/interface/pointer_capture.rs
+@@ -170,6 +170,10 @@ impl Game<'_> {
+     /// Its saved `keyboard` placement comes from the launcher's touch editor.
+     pub(crate) fn keyboard_button_rect(&self, width: f32, height: f32) -> Option<[f32; 4]> {
+         use horizon_client_render::touch::Control;
++        // Hide the live keyboard and its hit target together during the preview.
++        if self.screen == Screen::Options && self.ui.options.keybinds_touch_preview() {
++            return None;
++        }
+         // The title's keyboard button must remain reachable regardless of a
+         // saved world layout. Legacy keymaps can place it over the menu itself.
+         if self.gamepad_hides_touch() {
+@@ -195,9 +199,20 @@ impl Game<'_> {
+         Some(self.touch.keyboard_rect(width, height, safe_origin))
+     }
+
++    pub(super) fn load_touch_controls() -> horizon_client_render::touch::TouchControls {
++        use horizon_client_render::touch::{TouchControls, touchpad::CONTROLLER_ENV};
++        let home = std::env::var_os("HORIZON_HOME").map(std::path::PathBuf::from);
++        let selection = std::env::var(CONTROLLER_ENV).ok();
++        TouchControls::load_ios_controller(home.as_deref(), selection.as_deref())
++    }
++
+     pub(super) fn world_keyboard_safe_origin(&self) -> [f32; 2] {
++        Self::keyboard_safe_origin(self.window.as_deref())
++    }
++
++    pub(super) fn keyboard_safe_origin(_window: Option<&winit::window::Window>) -> [f32; 2] {
+         #[cfg(target_os = "ios")]
+-        if let Some(window) = &self.window
++        if let Some(window) = _window
+             && let (Ok(inner), Ok(outer)) = (window.inner_position(), window.outer_position())
+         {
+             // The iOS winit port reports the safe origin and the full drawable
+diff --git a/crates/horizon-client/src/game/interface/startup_menu.rs b/crates/horizon-client/src/game/interface/startup_menu.rs
+index 8c4978a..1b930e1 100644
+--- a/crates/horizon-client/src/game/interface/startup_menu.rs
++++ b/crates/horizon-client/src/game/interface/startup_menu.rs
+@@ -15,6 +15,8 @@ pub(super) struct StartupMenu {
+     title: Option<Title>,
+     options: OptionsUi,
+     options_open: bool,
++    // No Game yet. Load the same layout lazily if the preview is requested.
++    preview_touch: Option<Box<horizon_client_render::touch::TouchControls>>,
+     /// The credits from Credits & Attribution, and their last frame.
+     win: Option<(horizon_client::win_screen::WinScreen, Instant)>,
+     root: PathBuf,
+@@ -920,6 +922,20 @@ impl Loading {
+             .status_changed(was_disabled, horizon_narrator::screen::Trigger::Keyboard);
+     }
+
++    pub(super) fn menu_preview_contact(&mut self, touch: &winit::event::Touch) -> bool {
++        if !self.menu.options_open || !self.menu.options.keybinds_touch_preview() {
++            return false;
++        }
++        let size = self.menu_size();
++        let window = self.window.as_deref();
++        let Some(controls) = self.menu.preview_touch.as_deref() else { return false };
++        let Some(events) = self.menu.options.preview_contact(
++            &mut self.settings, controls, touch, window, size, Game::keyboard_safe_origin(window),
++        ) else { return false };
++        self.menu_option_events(events);
++        true
++    }
++
+     fn menu_options_click(&mut self, drag: bool, right: bool) {
+         let size = self.menu_size();
+         let batch = HudBatch::new(size, self.settings.gui_scale_inputs());
+@@ -1329,7 +1345,10 @@ impl Loading {
+                 }
+             }
+             WindowEvent::MouseInput { state, button, .. } if self.menu.options_open => {
+-                if state == ElementState::Pressed && self.menu.options.selected_key.is_some() {
++                if state == ElementState::Pressed && self.menu.options.selected_key.is_some()
++                    && !(button == MouseButton::Left
++                        && self.menu.options.keybinds_preview_hit(self.menu.cursor.input()))
++                {
+                     self.menu.options.modifiers = glfw_modifiers(self.menu.modifiers);
+                     let events = self.menu.options.bind_mouse(&mut self.settings, button);
+                     self.menu_option_events(events);
+@@ -1534,6 +1553,15 @@ impl Loading {
+             self.menu
+                 .options
+                 .draw_overlays(batch, &gui.atlas, self.menu.cursor.pixel());
++            if self.menu.options.keybinds_touch_preview() {
++                let touch = self.menu.preview_touch.get_or_insert_with(|| {
++                    Box::new(Game::load_touch_controls())
++                });
++                self.menu.options.draw_keybinds_touch_preview(
++                    batch, &gui.atlas, self.menu.cursor.pixel(), touch,
++                    Game::keyboard_safe_origin(self.window.as_deref()),
++                );
++            }
+         } else if let Some(title) = &mut self.menu.title {
+             title.mods = self.settings.mods.installed.len();
+             title.poll_backup();
+diff --git a/crates/horizon-client/src/game/runtime/loading_screen.rs b/crates/horizon-client/src/game/runtime/loading_screen.rs
+index 481e860..8cc32ed 100644
+--- a/crates/horizon-client/src/game/runtime/loading_screen.rs
++++ b/crates/horizon-client/src/game/runtime/loading_screen.rs
+@@ -663,6 +663,11 @@ impl ApplicationHandler for App {
+                     touch.location.y
+                 );
+             }
++            if let App::Loading(loading) = self
++                && loading.menu_preview_contact(touch)
++            {
++                return;
++            }
+             if let App::Ready(game) = self {
+                 // Through the app: a registered handler (splitscreen's `Split`) hosts
+                 // P1's game, whose own touch routing is the one below.
+@@ -685,6 +690,22 @@ impl ApplicationHandler for App {
+                 }
+                 #[cfg(target_os = "ios")]
+                 host.track_ios_touch(event_loop, touch);
++                // Resolve a saved world button before virtual cursor gestures,
++                // menu overlays or touch_as_mouse can turn it into a left click.
++                if host.screen == Screen::Options && host.ui.options.keybinds_touch_preview() {
++                    let size = host.renderer.as_ref().map_or([1, 1], |renderer| {
++                        [renderer.config.width, renderer.config.height]
++                    });
++                    let origin = host.world_keyboard_safe_origin();
++                    if let Some(events) = host.ui.options.preview_contact(
++                        &mut host.settings, &host.touch, touch, host.window.as_deref(), size, origin,
++                    ) {
++                        if let Err(error) = host.handle_option_events(events) {
++                            log::error!("Could not apply touch binding: {error}");
++                        }
++                        return;
++                    }
++                }
+                 #[cfg(target_os = "ios")]
+                 if let Some(keys) = host.touch_switcher_keys() {
+                     host.switcher_touch(event_loop, touch, keys);
+@@ -876,7 +897,10 @@ impl ApplicationHandler for App {
+                         }
+                     }
+                 }
+-                if !handled && !host.default_touch_ui_hidden() {
++                // Give the Key Binds toggle priority over saved menu hitboxes.
++                let preview_toggle = host.screen == Screen::Options
++                    && host.ui.options.keybinds_preview_hit((x, y));
++                if !handled && !preview_toggle && !host.default_touch_ui_hidden() {
+                     if let Some([kx, ky, kw, kh]) =
+                         host.keyboard_button_rect(gui.width, gui.height)
+                     {
+@@ -890,6 +914,7 @@ impl ApplicationHandler for App {
+                 // World keymap overlays are drawn only on an open game screen.
+                 // Their saved hitboxes must not intercept the title menu.
+                 if !handled
++                    && !preview_toggle
+                     && host.title.is_none()
+                     && host.screen != Screen::Playing
+                     && !host.default_touch_ui_hidden()
+diff --git a/crates/horizon-client-render/src/touch/touchpad.rs b/crates/horizon-client-render/src/touch/touchpad.rs
+index d8c075f..5a0ac11 100644
+--- a/crates/horizon-client-render/src/touch/touchpad.rs
++++ b/crates/horizon-client-render/src/touch/touchpad.rs
+@@ -1779,6 +1779,84 @@ impl TouchControls {
+         self.draw_touchpad_inner(batch, atlas, context, aspect, false);
+     }
+
++    // Walk the resting world layout topmost first, without starting a live
++    // contact (which would also trigger holds, swipes, toggles or macros).
++    pub(crate) fn preview_inputs(
++        &self,
++        point: [f32; 2],
++        keys: &crate::keybinds::KeyBinds,
++    ) -> Option<Vec<Input>> {
++        let aspect = self.aspect();
++        if let Some(profile) = &self.touchpad {
++            for button in profile.layout(Context::World).custom.iter().rev() {
++                let p = button.geometry.placement(aspect, false);
++                if layout::contains(p.rect(aspect), point) {
++                    return Some(button.binding.inputs().to_vec());
++                }
++            }
++        }
++        for (i, button) in self.settings.custom_buttons.iter().enumerate().rev() {
++            let p = self.custom_placement(i);
++            if p.opacity > 0.0 && layout::contains(p.rect(aspect), point) {
++                let token = button.key.strip_prefix("action:")
++                    .map_or(button.key.as_str(), |action| keys.get(action));
++                let input = crate::keybinds::key_code(token).map(Input::Key)
++                    .or_else(|| crate::keybinds::mouse_button(token).map(Input::Mouse));
++                return Some(input.into_iter().collect());
++            }
++        }
++        for i in (0..self.settings.extra_buttons.len()).rev() {
++            let p = self.extra_placement(i);
++            if self.settings.experimental_pixel_touch && p.center[1] < 0.3 {
++                continue;
++            }
++            if layout::contains(p.rect(aspect), point) {
++                return Some(self.extra_keys(i).iter().filter_map(|k| launcher_input(k)).collect());
++            }
++        }
++        for c in Control::ALL.into_iter().rev() {
++            if c == Control::Keyboard || !self.settings.visible(c) {
++                continue;
++            }
++            let rect = self.placement(c).rect(aspect);
++            if !layout::contains(rect, point) {
++                continue;
++            }
++            use KeyCode as K;
++            let key = match c {
++                Control::Move => {
++                    let [x, y, w, h] = rect;
++                    let dx = (point[0] - x) / w - 0.5;
++                    let dy = (point[1] - y) / h - 0.5;
++                    if self.settings.dpad() && dx.abs() > 1.0 / 6.0 && dy.abs() > 1.0 / 6.0 {
++                        continue; // diagonals are hidden at rest
++                    }
++                    if dx.abs().max(dy.abs()) < 1.0 / 6.0 {
++                        if !self.settings.dpad() { return Some(vec![]); }
++                        K::ShiftLeft
++                    } else if dx.abs() > dy.abs() {
++                        if dx < 0.0 { K::KeyA } else { K::KeyD }
++                    } else if dy < 0.0 { K::KeyW } else { K::KeyS }
++                }
++                Control::Jump => K::Space,
++                Control::Sprint => K::ControlLeft,
++                Control::Sneak => K::ShiftLeft,
++                Control::Chat => K::KeyT,
++                Control::Inventory => K::KeyE,
++                Control::Debug => K::F3,
++                Control::Perspective => K::F5,
++                Control::Offhand => K::KeyF,
++                Control::Settings => K::F1,
++                Control::Pause => K::Escape,
++                Control::Attack => return Some(vec![Input::Mouse(MouseButton::Left)]),
++                Control::Use | Control::Shield => return Some(vec![Input::Mouse(MouseButton::Right)]),
++                Control::Keyboard => unreachable!(),
++            };
++            return Some(vec![Input::Key(key)]);
++        }
++        None
++    }
++
+     /// Draw every configured world button at rest, including buttons normally
+     /// hidden while a hardware keyboard is attached. Used only by the editor preview.
+     pub fn draw_touchpad_preview(
+@@ -2574,6 +2652,38 @@ mod tests {
+         touch.touchpad_contact(2, TouchPhase::Ended, [x, y + movement.size * 0.45], now);
+     }
+
++    #[test]
++    fn keybinds_preview_resolves_world_controls_and_layer_order() {
++        let mut controls = TouchControls::load_ios_controller(None, Some("touchpad"));
++        controls.viewport(844, 390);
++        let keys = crate::keybinds::KeyBinds::default();
++        let [x, y, w, h] = controls.placement(Control::Move).rect(controls.aspect());
++        for (col, row, key) in [
++            (1, 0, KeyCode::KeyW), (1, 2, KeyCode::KeyS),
++            (0, 1, KeyCode::KeyA), (2, 1, KeyCode::KeyD), (1, 1, KeyCode::ShiftLeft),
++        ] {
++            let point = [x + w * (col as f32 + 0.5) / 3.0, y + h * (row as f32 + 0.5) / 3.0];
++            assert_eq!(controls.preview_inputs(point, &keys), Some(vec![Input::Key(key)]));
++        }
++        // The default tap-to-interact layout hides the two mouse buttons.
++        controls.settings.bedrock_crosshair = true;
++        for (control, input) in [
++            (Control::Jump, Input::Key(KeyCode::Space)),
++            (Control::Attack, Input::Mouse(MouseButton::Left)),
++            (Control::Use, Input::Mouse(MouseButton::Right)),
++        ] {
++            let point = controls.placement(control).center;
++            assert_eq!(controls.preview_inputs(point, &keys), Some(vec![input]));
++        }
++        controls.touchpad = Profile::parse(br#"{"version":1,"layouts":{"world":[
++            {"id":"custom-98c5dd43-cbd0-46c8-b927-d963b8b7eb13","key":"F4",
++             "x":0.45,"y":0.5,"width":0.12,"height":0.12,"opacity":0.6},
++            {"id":"custom-98c5dd43-cbd0-46c8-b927-d963b8b7eb14","key":"R","label":"Skill",
++             "x":0.45,"y":0.5,"width":0.12,"height":0.12,"opacity":0.6}
++        ]}}"#);
++        assert_eq!(controls.preview_inputs([0.45, 0.5], &keys), Some(vec![Input::Key(KeyCode::KeyR)]));
++    }
++
+     #[test]
+     fn keybinds_preview_shows_the_world_layout_at_rest_even_in_hardware_mode() {
+         let profile = Profile::parse(br#"{

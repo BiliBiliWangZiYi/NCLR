@@ -296,6 +296,49 @@ pub extern "C" fn horizon_ios_pointer_hidden() -> i32 {
     }
 }
 
+/// Only the full launcher has a window to return to.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_attach_launcher() {
+    #[cfg(target_os = "ios")]
+    horizon_client::entry::ios_launcher::attach();
+}
+
+/// Acknowledge only after the event loop has checked the title and drained rendering.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_launcher_parked() -> i32 {
+    #[cfg(target_os = "ios")]
+    { i32::from(horizon_client::entry::ios_launcher::parked()) }
+    #[cfg(not(target_os = "ios"))]
+    { 0 }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_resume_title() -> i32 {
+    #[cfg(target_os = "ios")]
+    { i32::from(horizon_client::entry::ios_launcher::resume()) }
+    #[cfg(not(target_os = "ios"))]
+    { 0 }
+}
+
+/// Read the startup checkpoint, or reset it before starting another session.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_boot_stage(reset: i32) -> u32 {
+    #[cfg(target_os = "ios")]
+    { horizon_client::entry::ios_boot_stage(reset != 0) }
+    #[cfg(not(target_os = "ios"))]
+    { let _ = reset; 11 }
+}
+
+/// Independent completion bits for the launcher. World loading may continue
+/// after the title is interactive, so it is not part of the menu denominator.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_menu_tasks(reset: i32) -> u32 {
+    #[cfg(target_os = "ios")]
+    { horizon_client::entry::ios_menu_tasks(reset != 0) }
+    #[cfg(not(target_os = "ios"))]
+    { let _ = reset; 0 }
+}
+
 /// Whether a screen owns the fingers (the title, a menu, a dialog): the only
 /// state in which the shell's virtual mouse sends a right click.
 #[unsafe(no_mangle)]
@@ -606,7 +649,7 @@ pub extern "C" fn horizon_ios_diagnostics() -> *const c_char {
         .get_or_init(|| {
             let mappings = horizon_client_lib::keybinds::all_mappings().count();
             let text = format!(
-                "Horizon iOS development shell\n\
+                "NCLR iOS development shell\n\
                  Rust core: {}\n\
                  Minecraft target: {}\n\
                  Build arch: {}\n\

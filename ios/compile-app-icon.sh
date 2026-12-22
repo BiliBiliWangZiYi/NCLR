@@ -23,6 +23,8 @@ else
     cp "$ROOT/ios/icons/BrandIcon.png" "$APP/"
 fi
 
+cp "$ROOT/ios/icons/BrandIconDark.png" "$ROOT/ios/NCLRMint.wav" "$APP/"
+
 if ! xcrun --sdk "$SDK_NAME" actool "$ICON_SOURCE" \
     --compile "$APP" \
     --platform "$SDK_NAME" \

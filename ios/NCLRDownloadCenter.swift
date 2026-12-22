@@ -703,6 +703,7 @@ private struct NCLRDownloadJob: Codable, Identifiable, Hashable {
     var bytesPerSecond: Double
     var error: String?
     var resumeDataPath: String?
+    var foregroundRetry: Bool? = nil
     var automaticRetries: Int? = nil
     var taskNumber: Int? = nil
     var retryStaged: Bool? = nil
@@ -748,6 +749,12 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
     private let stateFile: URL
     private let stagingRoot: URL
     private let communityStagingRoot: URL
+    private lazy var foregroundSession: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpMaximumConnectionsPerHost = 3
+        configuration.timeoutIntervalForRequest = 60
+        return URLSession(configuration: configuration, delegate: self, delegateQueue: session.delegateQueue)
+    }()
     private lazy var session: URLSession = {
         let configuration = URLSessionConfiguration.background(withIdentifier: Self.sessionIdentifier)
         configuration.sessionSendsLaunchEvents = true
@@ -772,6 +779,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
         super.init()
         loadJobs()
         _ = session
+        _ = foregroundSession
         session.getAllTasks { [weak self] tasks in
             guard let self else { return }
             let active = Set(tasks.compactMap(\.taskDescription))
@@ -839,6 +847,11 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
             lock.unlock(); return
         }
         job.automaticRetries = 0
+        if job.foregroundRetry == true {
+            if let path = job.resumeDataPath { try? fileManager.removeItem(atPath: path) }
+            job.resumeDataPath = nil
+            job.foregroundRetry = nil
+        }
         let staged = job.retryStaged == true && fileManager.fileExists(atPath: job.stagePath)
         job.state = staged ? .verifying : .queued
         job.error = nil
@@ -864,7 +877,8 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
         persistLocked()
         lock.unlock()
         guard wasDownloading else { publish(); return }
-        session.getAllTasks { [weak self] tasks in
+        let owner = job.foregroundRetry == true ? foregroundSession : session
+        owner.getAllTasks { [weak self] tasks in
             guard let self,
                   let task = tasks.first(where: { $0.taskDescription == id && (number == nil || $0.taskIdentifier == number) }) as? URLSessionDownloadTask else {
                 self?.publish(); return
@@ -907,6 +921,19 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
         guard var job = jobs[id], job.state == .queued, previous == nil || job.taskNumber == previous else {
             lock.unlock(); return
         }
+        do {
+            let directory = URL(fileURLWithPath: job.stagePath).deletingLastPathComponent()
+            try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+        } catch {
+            let ns = error as NSError
+            job.state = .failed
+            job.error = "无法创建下载目录（\(ns.domain) \(ns.code)）：\(ns.localizedDescription)"
+            jobs[id] = job
+            persistLocked()
+            lock.unlock()
+            publish()
+            return
+        }
         job.state = .downloading
         job.error = nil
         job.totalBytes = max(job.fileSize, job.totalBytes)
@@ -922,8 +949,9 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
         var request = URLRequest(url: job.downloadURL, cachePolicy: .reloadIgnoringLocalCacheData,
                                  timeoutInterval: 60)
         request.setValue(NCLRHTTPClient.userAgent, forHTTPHeaderField: "User-Agent")
-        let task = resumeData.map { session.downloadTask(withResumeData: $0) }
-            ?? session.downloadTask(with: request)
+        let owner = job.foregroundRetry == true ? foregroundSession : session
+        let task = resumeData.map { owner.downloadTask(withResumeData: $0) }
+            ?? owner.downloadTask(with: request)
         task.taskDescription = id
         job.taskNumber = task.taskIdentifier
         jobs[id] = job
@@ -981,6 +1009,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
         let now = Date()
         lock.lock()
         guard let active = jobs[id], active.state == .downloading,
+              (active.foregroundRetry == true) == (session === foregroundSession),
               active.taskNumber == nil || active.taskNumber == downloadTask.taskIdentifier else {
             lock.unlock(); return
         }
@@ -1033,6 +1062,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
         guard let id = downloadTask.taskDescription else { return }
         lock.lock()
         guard var job = jobs[id], job.state == .downloading,
+              (job.foregroundRetry == true) == (session === foregroundSession),
               job.taskNumber == nil || job.taskNumber == downloadTask.taskIdentifier else { lock.unlock(); return }
         if job.source == .community, let response = downloadTask.response as? HTTPURLResponse {
             let code = response.statusCode
@@ -1072,7 +1102,8 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
             if let resume = job.resumeDataPath { try? fileManager.removeItem(atPath: resume) }
             processInBackground(id)
         } catch {
-            fail(id, error: error.localizedDescription)
+            let ns = error as NSError
+            fail(id, error: "下载暂存失败（\(ns.domain) \(ns.code)）：\(ns.localizedDescription)")
         }
     }
 
@@ -1080,6 +1111,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
         guard let id = task.taskDescription, let error else { return }
         lock.lock()
         guard var job = jobs[id], job.state == .downloading,
+              (job.foregroundRetry == true) == (session === foregroundSession),
               job.taskNumber == nil || job.taskNumber == task.taskIdentifier else {
             lock.unlock(); return
         }
@@ -1091,6 +1123,25 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
         let resumed = job.resumeDataPath != nil
         if let path = job.resumeDataPath { try? fileManager.removeItem(atPath: path) }
         job.resumeDataPath = nil
+        let createFailed = ns.domain == NSURLErrorDomain && ns.code == NSURLErrorCannotCreateFile
+        if job.source == .community && createFailed {
+            // A background daemon failure can persist across retries with resume data.
+            if job.foregroundRetry != true {
+                job.foregroundRetry = true
+                job.bytesReceived = 0
+                job.automaticRetries = 0
+                retryLocked(job, reason: "后台无法创建文件，改用前台重新下载。")
+                return
+            }
+            job.state = .failed
+            job.bytesPerSecond = 0
+            job.error = "前台下载无法创建文件（\(ns.domain) \(ns.code)），请检查可用空间后重试。"
+            jobs[id] = job
+            persistLocked()
+            lock.unlock()
+            publish()
+            return
+        }
         if !resumed, let data = ns.userInfo[NSURLSessionDownloadTaskResumeData] as? Data {
             let url = resumeURL(id)
             do {
@@ -1125,7 +1176,7 @@ private final class NCLRBackgroundDownloader: NSObject, URLSessionDownloadDelega
         lock.unlock()
         publish()
         guard retry else { return }
-        let delay = max(retryAfter, [2, 5, 10][count])
+        let delay = max(retryAfter, [2, 5, 10][count]) + (retryAfter > 0 ? Int.random(in: 0...4) : 0)
         let id = job.id
         let number = job.taskNumber
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + .seconds(delay)) { [weak self] in
@@ -2828,10 +2879,10 @@ private func modVersionWarning(_ version: NCLRResourceVersion) -> String? {
 
 private func compatibilityDescription(_ version: NCLRResourceVersion, currentGame: String) -> String {
     if version.gameVersions.isEmpty {
-        return "Minecraft 兼容性未知；NCLR/Horizon 兼容性未验证。"
+        return "Minecraft 兼容性未知；NCLR 兼容性未验证。"
     }
     if version.gameVersions.contains(currentGame) {
-        return "来源声明支持 Minecraft \(currentGame)；NCLR/Horizon 兼容性仍以实际运行结果为准。"
+        return "来源声明支持 Minecraft \(currentGame)；NCLR 兼容性仍以实际运行结果为准。"
     }
     return "来源未声明支持当前 Minecraft \(currentGame)；仍可查看并自行确认安装。"
 }

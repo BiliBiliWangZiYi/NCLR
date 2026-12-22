@@ -106,8 +106,13 @@ if nclr_uses_swift_sidebar "$MAIN_SOURCE"; then
         grep -Fq -- '-[NCLRHomeController renderLandscape:]' "$OUT/launcher-symbols.txt"
         grep -Fq '_OBJC_CLASS_$_NCLRLauncherPageContent' "$OUT/launcher-symbols.txt"
         grep -Fq '_OBJC_CLASS_$_NCLRLauncherModalToolbar' "$OUT/launcher-symbols.txt"
-        grep -Fq '+[NCLRGameLaunchCoordinator runFromWindow:resources:gameHome:sessionPath:]' "$OUT/launcher-symbols.txt"
+        grep -Fq '+[NCLRGameLaunchCoordinator runFromWindow:resources:gameHome:sessionPath:loading:]' "$OUT/launcher-symbols.txt"
         grep -Fq '_horizon_ios_run' "$OUT/launcher-symbols.txt"
+        if grep -Fq horizon_ios_resume_title "$MAIN_SOURCE"; then
+            grep -Fq '_horizon_ios_attach_launcher' "$OUT/launcher-symbols.txt"
+            grep -Fq '_horizon_ios_launcher_parked' "$OUT/launcher-symbols.txt"
+            grep -Fq '_horizon_ios_resume_title' "$OUT/launcher-symbols.txt"
+        fi
     fi
     if grep -Fq 'moreServerVersionsChanged:' "$MAIN_SOURCE"; then
         grep -Fq 'moreServerVersionsChanged:' "$OUT/launcher-symbols.txt"
@@ -143,6 +148,13 @@ if nclr_uses_swift_sidebar "$MAIN_SOURCE"; then
     if grep -Fq 'NCLR_MENU_CURSOR_SIZE_POINTS' "$MAIN_SOURCE"; then
         strings "$STATIC_LIB" > "$OUT/menu-cursor-engine-strings.txt"
         grep -Fq 'NCLR_MENU_CURSOR_SIZE_POINTS' "$OUT/menu-cursor-engine-strings.txt"
+        if grep -Fq 'NCLR_VIRTUAL_CURSOR_PNG' "$MAIN_SOURCE"; then
+            grep -Fq 'NCLR_VIRTUAL_CURSOR_PNG' "$OUT/menu-cursor-engine-strings.txt"
+            grep -Fq 'NCLR_VIRTUAL_CURSOR_POINTS' "$OUT/menu-cursor-engine-strings.txt"
+            if grep -Fq 'NCLR_SHOW_TOUCH_CURSOR' "$MAIN_SOURCE"; then
+                grep -Fq 'NCLR_SHOW_TOUCH_CURSOR' "$OUT/menu-cursor-engine-strings.txt"
+            fi
+        fi
     fi
     if grep -Eq '^[[:space:]]*#[[:space:]]*import[[:space:]]*[<"]NCLRDownloadCenter[.]h[>"]' "$MAIN_SOURCE"; then
         grep -Fq '_OBJC_CLASS_$_NCLRDownloadCenterController' "$OUT/launcher-symbols.txt"
@@ -184,6 +196,7 @@ if grep -Fq 'horizon_ios_gamepad_state' "$MAIN_SOURCE"; then
 fi
 if grep -q 'NCLRMenuCursor' "$MAIN_SOURCE"; then
     cp -X "$ROOT/assets/cursor/arrow.png" "$APP/NCLRMenuCursor.png"
+    cp -X "$ROOT/assets/cursor/dot.png" "$APP/NCLRMenuCursorDot.png"
 fi
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" "$APP/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $BUNDLE_ID" "$APP/Info.plist"

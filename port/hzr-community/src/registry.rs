@@ -499,30 +499,49 @@ fn validate_catalog(
         let mut versions = HashSet::new();
         for release in &project.versions {
             let asset = &release.file;
-            if !valid_version(&release.version)
-                || !versions.insert(&release.version)
-                || !files.insert(&asset.id)
-                || !(1..=MAX_PACKAGE).contains(&asset.size)
-                || !hex(&asset.sha256, 64)
-                || !safe_file_name(&asset.name)
-                || !trusted_asset_url(&asset.url, &asset.id, schema_version, root_url)
-                || asset.mirrors.len() > 8
-                || asset
-                    .mirrors
-                    .iter()
-                    .any(|m| m.sha256 != asset.sha256 || https(&m.url).is_none())
-                || release.wasm.as_ref().is_some_and(|wasm| {
-                    !hex(&wasm.sha512, 128)
-                        || wasm.toolchain.is_empty()
-                        || !matches!(wasm.side.as_str(), "client" | "server" | "both")
-                        || wasm
-                            .linked
-                            .iter()
-                            .any(|(id, hash)| !internal_id(id) || !hex(hash, 128))
-                })
+            let invalid = if !valid_version(&release.version) {
+                Some("version")
+            } else if !versions.insert(&release.version) {
+                Some("duplicate version")
+            } else if !files.insert(&asset.id) {
+                Some("duplicate file.id")
+            } else if !(1..=MAX_PACKAGE).contains(&asset.size) {
+                Some("file.size")
+            } else if !hex(&asset.sha256, 64) {
+                Some("file.sha256")
+            } else if !safe_file_name(&asset.name) {
+                Some("file.name")
+            } else if !trusted_asset_url(&asset.url, &asset.id, schema_version, root_url) {
+                Some("file.url")
+            } else if asset.mirrors.len() > 8 {
+                Some("file.mirrors count")
+            } else if asset
+                .mirrors
+                .iter()
+                .any(|m| m.sha256 != asset.sha256 || https(&m.url).is_none())
             {
+                Some("file.mirrors")
+            } else if release.wasm.as_ref().is_some_and(|wasm| {
+                !hex(&wasm.sha512, 128)
+                    || wasm.toolchain.is_empty()
+                    || !matches!(wasm.side.as_str(), "client" | "server" | "both")
+                    || wasm
+                        .linked
+                        .iter()
+                        .any(|(id, hash)| !internal_id(id) || !hex(hash, 128))
+            }) {
+                Some("wasm")
+            } else {
+                None
+            };
+            if let Some(field) = invalid {
+                let detail = if field == "file.size" {
+                    format!("file.size={} bytes, expected 1..={MAX_PACKAGE}", asset.size)
+                } else {
+                    field.to_owned()
+                };
                 return Err(format!(
-                    "The Registry has invalid metadata for {} {}.",
+                    "The Registry has invalid metadata for {} {}: {detail}.",
                     project.id, release.version
                 ));
             }

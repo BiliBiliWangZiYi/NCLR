@@ -1,0 +1,137 @@
+diff --git a/crates/horizon-client-render/src/hud.rs b/crates/horizon-client-render/src/hud.rs
+index 8f316ae..ef2e98e 100644
+--- a/crates/horizon-client-render/src/hud.rs
++++ b/crates/horizon-client-render/src/hud.rs
+@@ -1882,6 +1882,14 @@ impl HudAtlas {
+             images.push(((*name).to_owned(), width, height, rgba));
+         }
+         images.extend(crate::touch::touchpad::atlas_images());
++        // Keep virtual and hardware pointers separate for mouse hot-plugging.
++        #[cfg(target_os = "ios")]
++        if let Some(path) = std::env::var_os("NCLR_VIRTUAL_CURSOR_PNG")
++            && let Some((w, h, rgba)) =
++                crate::touch::touchpad::uploaded_png(std::path::Path::new(&path), 1024 * 1024)
++        {
++            images.push(("nclr/virtual_cursor".to_owned(), w, h, rgba));
++        }
+         #[cfg(target_os = "ios")]
+         if let Some(path) = std::env::var_os("NCLR_MENU_CURSOR_PNG") {
+             match crate::touch::touchpad::uploaded_png(std::path::Path::new(&path), 256 * 256) {
+@@ -1915,6 +1923,16 @@ impl HudAtlas {
+                     log::warn!("HUD atlas has no room for uploaded touchpad art: {error}");
+                     Self::layout_leaving_out(&mut images, &mut animated, &cit_names, atlas_limit)
+                 })
++                .or_else(|error| {
++                    // Only drop the cursor if removing optional button art did not suffice.
++                    let before = images.len();
++                    images.retain(|(name, ..)| name != "nclr/virtual_cursor");
++                    if images.len() == before {
++                        return Err(error);
++                    }
++                    log::warn!("HUD atlas has no room for the virtual cursor: {error}");
++                    Self::layout_leaving_out(&mut images, &mut animated, &cit_names, atlas_limit)
++                })
+                 .or_else(|error| -> Result<_> {
+                     let models = reducible_model_sprites(root, &images, &bordered);
+                     let reduced = Self::layout_reducing_models(
+@@ -2954,45 +2972,39 @@ impl HudBatch {
+         );
+     }
+     #[cfg(target_os = "ios")]
+-    pub fn draw_menu_cursor(&mut self, atlas: &HudAtlas, center: (f32, f32), pixels_per_point: f32) {
+-        // One line the shell keeps in engine.log: whether the pointer got a
+-        // sprite at all, and at what size it is drawn.
++    pub fn draw_menu_cursor(
++        &mut self,
++        atlas: &HudAtlas,
++        center: (f32, f32),
++        pixels_per_point: f32,
++        virtual_mouse: bool,
++    ) {
++        let (sprite, size_key, default_size) = if virtual_mouse {
++            // The bundled dot really is 5x5. Keep tiny custom PNGs too.
++            ("nclr/virtual_cursor", "NCLR_VIRTUAL_CURSOR_POINTS", 22.0)
++        } else {
++            ("nclr/menu_cursor", "NCLR_MENU_CURSOR_SIZE_POINTS", 9.0)
++        };
++        let cursor_points = std::env::var(size_key)
++            .ok()
++            .and_then(|value| value.parse::<f32>().ok())
++            .filter(|value| value.is_finite() && *value > 0.0 && *value <= 256.0)
++            .unwrap_or(default_size);
++        let side = cursor_points * pixels_per_point / self.scale;
++        let rect = atlas.sprites.get(sprite).copied();
+         static LOGGED: std::sync::Once = std::sync::Once::new();
+         LOGGED.call_once(|| {
+-            let sprite = atlas.sprites.get("nclr/menu_cursor").map(|r| (r.w, r.h));
+-            eprintln!(
+-                "Horizon: menu cursor sprite={:?} points={:?} ppp={pixels_per_point}",
+-                sprite,
+-                std::env::var("NCLR_MENU_CURSOR_SIZE_POINTS").ok(),
+-            );
++            let size = rect.map(|r| (r.w, r.h));
++            eprintln!("Horizon: {sprite} sprite={size:?} points={cursor_points} ppp={pixels_per_point}");
+         });
+-        // A sprite this small is the old 5x5 dot, not a pointer: treat it as
+-        // missing so the drawn arrow below is used instead.
+-        let sprite = atlas
+-            .sprites
+-            .get("nclr/menu_cursor")
+-            .copied()
+-            .filter(|r| r.w > 8 || r.h > 8);
+-        if let Some(r) = sprite {
+-            let cursor_points = std::env::var("NCLR_MENU_CURSOR_SIZE_POINTS")
+-                .ok()
+-                .and_then(|value| value.parse::<f32>().ok())
+-                .filter(|value| value.is_finite() && *value > 0.0 && *value <= 256.0)
+-                .unwrap_or(9.0);
+-            let scale = cursor_points * pixels_per_point / (self.scale * r.w.max(r.h) as f32);
++        if let Some(r) = rect.filter(|r| virtual_mouse || r.w > 8 || r.h > 8) {
++            let scale = side / r.w.max(r.h) as f32;
+             let (w, h) = (r.w as f32 * scale, r.h as f32 * scale);
+             self.rect_uv(center.0 - w / 2.0, center.1 - h / 2.0, w, h, r, u32::MAX);
+             return;
+         }
+-        // No pointer image in the atlas (a package without one, or a failed
+-        // load): draw the pointer itself, so the player still gets a pointer.
+-        // Windows' outline, one unit tall, black edge behind a white fill.
+-        let cursor_points = std::env::var("NCLR_MENU_CURSOR_SIZE_POINTS")
+-            .ok()
+-            .and_then(|value| value.parse::<f32>().ok())
+-            .filter(|value| value.is_finite() && *value > 0.0 && *value <= 256.0)
+-            .unwrap_or(9.0);
+-        let side = (cursor_points * pixels_per_point / self.scale.max(0.5)).max(8.0);
++        // If the image could not be loaded, keep a visible arrow.
++        let side = if virtual_mouse { side } else { side.max(8.0) };
+         let outline = [
+             (0.10f32, 0.04f32),
+             (0.10, 0.78),
+diff --git a/crates/horizon-client/src/game/interface/hud.rs b/crates/horizon-client/src/game/interface/hud.rs
+index a4ea518..816cc95 100644
+--- a/crates/horizon-client/src/game/interface/hud.rs
++++ b/crates/horizon-client/src/game/interface/hud.rs
+@@ -119,11 +119,22 @@ impl Game<'_> {
+         }
+         #[cfg(target_os = "ios")]
+         if self.ios_menu_pointer_enabled() {
+-            let pixels_per_point = self.window.as_ref().map_or(1.0, |w| w.scale_factor()) as f32;
++            let virtual_mouse = self.ios_virtual_mouse_active();
++            let mut pixels_per_point = self.window.as_ref().map_or(1.0, |w| w.scale_factor()) as f32;
++            if virtual_mouse {
++                // The HUD may be rendered below the window's native resolution.
++                // The launcher already supplied an absolute size in points.
++                if let Some(metrics) = self.pointer_metrics() {
++                    pixels_per_point *= size[0] as f32 / metrics.screen[0].max(1) as f32;
++                }
++            } else {
++                pixels_per_point *= self.touch.settings.cursor_scale;
++            }
+             batch.draw_menu_cursor(
+                 &self.gui.atlas,
+                 self.cursor.pixel(),
+-                pixels_per_point * self.touch.settings.cursor_scale,
++                pixels_per_point,
++                virtual_mouse,
+             );
+         }
+     }

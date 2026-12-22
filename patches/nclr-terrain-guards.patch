@@ -1,0 +1,248 @@
+diff --git a/crates/horizon-client-render/src/gfx/arena.rs b/crates/horizon-client-render/src/gfx/arena.rs
+--- a/crates/horizon-client-render/src/gfx/arena.rs
++++ b/crates/horizon-client-render/src/gfx/arena.rs
+@@ -365,6 +365,12 @@
+     pub fn span(vertices: u64) -> u64 {
+         vertices.max(1).next_multiple_of(GRAIN)
+     }
++    // Uploads and copies use the full requested length. A truncated range
++    // would let them touch slots that do not belong to this mesh.
++    fn allocation_span(&self, vertices: u64) -> Option<u64> {
++        let len = vertices.max(1).checked_next_multiple_of(GRAIN)?;
++        (len <= self.page_limit).then_some(len)
++    }
+     /// Bytes of every page's buffer.
+     pub fn bytes(&self) -> u64 {
+         self.pages
+@@ -634,7 +640,7 @@
+         encoder: &mut wgpu::CommandEncoder,
+         vertices: u64,
+     ) -> Option<(u32, u64)> {
+-        let len = Self::span(vertices).min(self.page_limit);
++        let len = self.allocation_span(vertices)?;
+         if let Some(found) = self.alloc_existing(len) {
+             return Some(found);
+         }
+@@ -679,7 +685,7 @@
+     /// A range of `vertices` in a page that exists already and is not being
+     /// emptied: never grows the arena.
+     pub fn alloc_existing(&mut self, vertices: u64) -> Option<(u32, u64)> {
+-        let len = Self::span(vertices).min(self.page_limit);
++        let len = self.allocation_span(vertices)?;
+         let closing = self.closing;
+         self.pages
+             .iter_mut()
+@@ -697,7 +703,7 @@
+     /// (`sparsest_from`); this is the move a started compaction makes in a
+     /// spilled arena.
+     pub fn alloc_moved(&mut self, vertices: u64) -> Option<(u32, u64)> {
+-        let len = Self::span(vertices).min(self.page_limit);
++        let len = self.allocation_span(vertices)?;
+         let closing = self.closing;
+         let local = self
+             .pages
+@@ -932,7 +938,7 @@
+         }
+     }
+     pub fn release(&mut self, page: u32, start: u64, vertices: u64) {
+-        let len = Self::span(vertices).min(self.page_limit);
++        let len = Self::span(vertices);
+         self.pages[page as usize]
+             .as_mut()
+             .expect("live arena page")
+@@ -947,7 +953,7 @@
+             if by_page.len() <= page {
+                 by_page.resize_with(page + 1, Vec::new);
+             }
+-            by_page[page].push((start, Self::span(vertices).min(self.page_limit)));
++            by_page[page].push((start, Self::span(vertices)));
+         }
+         for (page, ranges) in by_page.into_iter().enumerate() {
+             if ranges.is_empty() {
+@@ -1264,4 +1270,23 @@
+         queue.submit([encoder.finish()]);
+         assert_eq!(read(&device, &queue, arena.buffer(page), start * 4), 7);
+         assert_eq!(read(&device, &queue, arena.buffer(page), next * 4), 9);
++    }
++
++    #[test]
++    fn oversized_mesh_does_not_consume_a_partial_range() {
++        let _gpu = crate::gfx::test_gpu::lock();
++        let Some((device, queue)) = device() else {
++            crate::gfx::test_gpu::skip_or_fail("no GPU adapter");
++            return;
++        };
++        let mut arena = Arena::indices(&device, GRAIN, false);
++        arena.page_limit = GRAIN;
++        assert_eq!(alloc(&mut arena, &device, &queue, GRAIN + 1), None);
++        assert!(arena.pages.is_empty());
++        let (page, start) = alloc(&mut arena, &device, &queue, GRAIN).unwrap();
++        arena.release(page, start, GRAIN);
++        assert_eq!(arena.alloc_existing(GRAIN + 1), None);
++        assert_eq!(arena.alloc_moved(GRAIN + 1), None);
++        assert_eq!(arena.alloc_existing(u64::MAX), None);
++        assert_eq!(arena.alloc_existing(GRAIN), Some((page, start)));
+     }
+diff --git a/crates/horizon-client-render/src/gfx/flat.rs b/crates/horizon-client-render/src/gfx/flat.rs
+--- a/crates/horizon-client-render/src/gfx/flat.rs
++++ b/crates/horizon-client-render/src/gfx/flat.rs
+@@ -2051,16 +2051,20 @@
+         use wgpu::util::DeviceExt;
+         let (draws, pages, solid) = sample();
+         let align = (u64::from(device.limits().min_storage_buffer_offset_alignment) / 16).max(1);
++        // First page starts at index 6. Sorter emits whole quads, with the
++        // second quad before the first here. Corrupt a corner in the first
++        // page and the base on the second page. Both must stay local.
+         let sorted: [Vec<u32>; 2] = [
+-            (0..32).map(|i| (i * 7) % 32).collect(),
+-            (0..8).rev().collect(),
++            vec![0, 0, 0, 0, 0, 0, 4, 5, 6, 6, 7, 4, 0, 1, 0x1000, 2, 3, 0],
++            vec![0x1000, 1, 0x1000, 2, 3, 0],
+         ];
+         let indices = |d: &[u32; 5], sorted_page: Option<u32>| -> Vec<u32> {
+             (0..d[0])
+                 .map(|k| {
+                     d[3] + match sorted_page {
+                         None => (k / 6) * 4 + [0, 1, 2, 0, 2, 3][(k % 6) as usize],
+-                        Some(p) => sorted[p as usize][(d[2] + k) as usize],
++                        Some(1) => [0, 1, 2, 2, 3, 0][k as usize],
++                        Some(_) => [4, 5, 6, 6, 7, 4, 0, 1, 2, 2, 3, 0][k as usize],
+                     }
+                 })
+                 .collect()
+diff --git a/crates/horizon-client-render/src/gfx/flatten.wgsl b/crates/horizon-client-render/src/gfx/flatten.wgsl
+--- a/crates/horizon-client-render/src/gfx/flatten.wgsl
++++ b/crates/horizon-client-render/src/gfx/flatten.wgsl
+@@ -36,7 +36,21 @@
+         if d.first == QUADS {
+             i = quad(k);
+         } else {
+-            i = sorted[d.first + k];
++            // SortState always emits v,v+1,v+2,v+2,v+3,v. Read one
++            // aligned local base per quad so a bad entry cannot stretch a
++            // triangle into another section. Fall back to mesh order if
++            // the base is outside this draw, never the rest of the page.
++            let q = k / 6u;
++            let at = d.first + q * 6u;
++            var v = q * 4u;
++            if at < arrayLength(&sorted) {
++                let first = sorted[at];
++                if (first & 3u) == 0u && first < (d.count / 6u) * 4u {
++                    v = first;
++                }
++            }
++            let c = k % 6u;
++            i = v + select(select(c - 1u, 0u, c == 5u), c, c < 3u);
+         }
+         out[d.dst + k] = d.base + i;
+     }
+diff --git a/crates/horizon-client-render/src/gfx/occlusion.rs b/crates/horizon-client-render/src/gfx/occlusion.rs
+--- a/crates/horizon-client-render/src/gfx/occlusion.rs
++++ b/crates/horizon-client-render/src/gfx/occlusion.rs
+@@ -904,7 +904,27 @@
+                     });
+                     grew = true;
+                 } else {
+-                    self.entered[n] |= 1 << (d ^ 1);
++                    let face = 1 << (d ^ 1);
++                    // A partial update can reach a new entrance after this
++                    // section was processed. Revisit only restricted sections:
++                    // fully open ones already explored all exits, sealed ones none.
++                    if !full && self.entered[n] & face == 0 {
++                        let next = QueueNode {
++                            index: n as u32,
++                            ux: nux,
++                            uy: nuy,
++                            uz: nuz,
++                        };
++                        let next_key = (
++                            self.origin_x + i32::from(nux),
++                            self.y0 + i32::from(nuy),
++                            self.origin_z + i32::from(nuz),
++                        );
++                        if !matches!(vis(next, next_key), 0 | ALL_VISIBLE) {
++                            queue.push_back(next);
++                        }
++                    }
++                    self.entered[n] |= face;
+                 }
+             }
+         }
+@@ -1185,6 +1205,13 @@
+         self.dirty = true;
+         if self.edits.len() >= EDIT_CAP || self.changed.len() >= EDIT_CAP {
+             // nobody drains these with cave culling off
++            // The lost edits cannot open sightlines in either snapshot.
++            // Resume culling only after a search on the complete columns.
++            if let Some(graph) = self.graph.take() {
++                self.spare = graph;
++                self.generation = next_generation();
++            }
++            self.discard = self.running.is_some();
+             self.resync = true;
+             self.edits.clear();
+             self.changed.clear();
+diff --git a/crates/horizon-client-render/src/gfx/occlusion/tests.rs b/crates/horizon-client-render/src/gfx/occlusion/tests.rs
+--- a/crates/horizon-client-render/src/gfx/occlusion/tests.rs
++++ b/crates/horizon-client-render/src/gfx/occlusion/tests.rs
+@@ -153,4 +153,60 @@
+         "entered from north and west"
+     );
+     assert!(o.contains((2, 1, 1)), "seen through the north face");
++}
++
++#[test]
++fn a_new_entry_into_a_reached_section_opens_its_exits_before_the_worker_returns() {
++    let mut o = Occlusion::new(0, 4);
++    let camera = at((0, 1, 0));
++    let target = (2, 1, 1);
++    // West has reached the junction. Only north leads to the target.
++    o.set((1, 1, 1), connects(2, 5));
++    o.set((2, 1, 0), 0);
++    o.set((1, 1, 0), 0);
++    o.settle(camera, 3);
++    assert!(!o.contains(target));
++    o.set((1, 1, 0), ALL_VISIBLE);
++    o.propagate_changes(camera);
++    assert!(o.contains(target));
++    assert!(o.reach().unwrap().contains(target));
++    o.settle(camera, 3);
++    assert!(o.contains(target));
++}
++
++#[test]
++fn edit_overflow_invalidates_resident_and_in_flight_graphs() {
++    let mut o = Occlusion::new(0, 4);
++    let camera = at((0, 1, 0));
++    let wall = (1, 1, 0);
++    let target = (2, 1, 0);
++    o.set(wall, 0);
++    o.settle(camera, 3);
++    assert!(!o.contains(target));
++    let (jobs, pending) = mpsc::channel();
++    let (complete, done) = mpsc::channel();
++    o.worker = Some(Worker { jobs, done });
++    o.start(camera, 3);
++    let mut job = pending.try_recv().unwrap();
++    job.graph.search(&o.columns, camera, 3, &mut SearchScratch::default());
++    for i in 0..EDIT_CAP {
++        o.set((9, 1, 0), 1 + (i as u64 & 1));
++    }
++    o.set(wall, ALL_VISIBLE);
++    assert!(o.resync);
++    o.update(camera, 3);
++    assert!(o.contains(target) && o.reach().is_none());
++    complete.send((job.graph, Vec::new())).unwrap();
++    o.update(camera, 3);
++    assert!(o.contains(target) && o.reach().is_none());
++    let mut fresh = pending.try_recv().unwrap();
++    let mut columns = Columns::new(0, 4);
++    columns.set(wall, 0);
++    for edit in fresh.edits.drain(..) {
++        columns.apply(edit);
++    }
++    fresh.graph.search(&columns, camera, 3, &mut SearchScratch::default());
++    complete.send((fresh.graph, fresh.edits)).unwrap();
++    o.update(camera, 3);
++    assert!(o.reach().unwrap().contains(target));
+ }

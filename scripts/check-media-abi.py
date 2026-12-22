@@ -45,6 +45,8 @@ def check(engine):
         (2076, "BackendMut", "mob_set_bat_target"),
         # issue #56: wasm custom Goal registration, appended after the host calls above.
         (2077, "Registrar", "attach_wasm_goal"),
+        # mod API: player as a carrier for one mob and a custom riding seat.
+        (2090, "BackendMut", "entity_set_riding_offset"),
     ):
         if len(contract["imports"]) > i:
             checks.append((f"appended call {i}", contract["imports"][i], dict(id=i, owner=owner, method=method)))

@@ -32,6 +32,8 @@
 #include <execinfo.h>
 #include <signal.h>
 #include <stdatomic.h>
+#include <pthread.h>
+#include <errno.h>
 #import <mach/mach.h>
 #include <os/proc.h>
 
@@ -308,6 +310,13 @@ static NSString *const kNCLRMoreServerVersionsKey = @"NCLRMoreServerVersions";
 
 static BOOL NCLRMoreServerVersionsEnabled(void) {
     NSNumber *saved = [NSUserDefaults.standardUserDefaults objectForKey:kNCLRMoreServerVersionsKey];
+    return saved == nil || saved.boolValue;
+}
+
+static NSString *const kNCLRLaunchIntroKey = @"NCLRLaunchIntroEnabled";
+
+static BOOL NCLRLaunchIntroEnabled(void) {
+    NSNumber *saved = [NSUserDefaults.standardUserDefaults objectForKey:kNCLRLaunchIntroKey];
     return saved == nil || saved.boolValue;
 }
 
@@ -589,9 +598,20 @@ static void NCLRRecoverGameAudio(NSString *why) {
 
 static char NCLRCrashLogPath[PATH_MAX];
 
+// A foreground jetsam kill gives us no exit callback. Leave a marker only
+// while memory is critical, and exclude known fatal signals and clean exits.
+static char NCLRPressurePath[PATH_MAX];
+static atomic_bool NCLRGameRunning;
+static BOOL NCLRPreviousMemoryExit;
+
+static void NCLRClearPressureOnExit(void) {
+    if (atomic_load(&NCLRGameRunning)) unlink(NCLRPressurePath);
+}
+
 /// Async-signal-safe enough for a last word: the path was copied at install
 /// time, and only open/write/backtrace are used before re-raising.
 static void NCLRWriteCrashAndReraise(int signalNumber) {
+    NCLRClearPressureOnExit();
     int descriptor = open(NCLRCrashLogPath, O_WRONLY | O_APPEND | O_CREAT, 0644);
     if (descriptor >= 0) {
         char header[128];
@@ -686,6 +706,46 @@ static NCLRLaunchMemory NCLRLaunchMemoryNow(void) {
     return memory;
 }
 
+static pthread_mutex_t NCLRPressureLock = PTHREAD_MUTEX_INITIALIZER;
+static bool NCLRPressureForeground;
+static bool NCLRPressureMarked;
+static uint64_t NCLRWarningUntilMs;
+
+// Serialize the launch probe with UIKit lifecycle and warning callbacks.
+// Only transitions touch disk. Zero available memory can mean unknown.
+static void NCLRUpdatePressure(bool foreground, bool warning, uint64_t now, size_t available) {
+    if (!foreground) NCLRWarningUntilMs = 0;
+    else if (warning) NCLRWarningUntilMs = now + 5000;
+    size_t threshold = (NCLRPressureMarked ? 192u : 128u) * 1024u * 1024u;
+    bool critical = foreground && (now < NCLRWarningUntilMs ||
+                                   (available > 0 && available <= threshold));
+    if (critical == NCLRPressureMarked) return;
+    if (critical) {
+        int fd = open(NCLRPressurePath, O_WRONLY | O_CREAT, 0600);
+        if (fd < 0) return;
+        close(fd);
+    } else if (unlink(NCLRPressurePath) != 0 && errno != ENOENT) {
+        return;
+    }
+    NCLRPressureMarked = critical;
+}
+
+static void NCLRSetPressureForeground(bool foreground) {
+    pthread_mutex_lock(&NCLRPressureLock);
+    NCLRPressureForeground = foreground;
+    NCLRUpdatePressure(foreground, false, NCLRMonotonicMs(),
+                       foreground ? os_proc_available_memory() : 0);
+    pthread_mutex_unlock(&NCLRPressureLock);
+}
+
+static void NCLRSamplePressure(bool warning) {
+    pthread_mutex_lock(&NCLRPressureLock);
+    if (NCLRPressureForeground) {
+        NCLRUpdatePressure(true, warning, NCLRMonotonicMs(), os_proc_available_memory());
+    }
+    pthread_mutex_unlock(&NCLRPressureLock);
+}
+
 static void NCLRLaunchProbeSample(void) {
     if (!atomic_load_explicit(&NCLRLaunchProbeRunning, memory_order_relaxed)) return;
     uint64_t now = NCLRMonotonicMs();
@@ -754,7 +814,11 @@ static void NCLRLaunchProbeStart(void) {
     dispatch_source_set_timer(timer,
                               dispatch_time(DISPATCH_TIME_NOW, 250ull * NSEC_PER_MSEC),
                               250ull * NSEC_PER_MSEC, 50ull * NSEC_PER_MSEC);
-    dispatch_source_set_event_handler(timer, ^{ NCLRLaunchProbeSample(); });
+    dispatch_source_set_event_handler(timer, ^{
+        NCLRLaunchProbeSample();
+        // Keep checking after the startup diagnostics window ends.
+        NCLRSamplePressure(false);
+    });
     NCLRLaunchProbeTimer = timer;
     dispatch_resume(timer);
 
@@ -912,14 +976,267 @@ static BOOL NCLRAuthCanRenewAccount(NSString *accountKey) {
 @end
 
 
+extern uint32_t horizon_ios_boot_stage(int reset);
+extern uint32_t horizon_ios_menu_tasks(int reset);
+extern void horizon_ios_attach_launcher(void);
+extern int horizon_ios_launcher_parked(void);
+extern int horizon_ios_resume_title(void);
+
+// Keep the launcher and winit windows independent. Never take key status
+// from winit or make this window a candidate for the touch bridge.
+@interface NCLRLoadingWindow : UIWindow
+@end
+@implementation NCLRLoadingWindow
+- (BOOL)canBecomeKeyWindow { return NO; }
+@end
+
+@interface NCLRGameLoading : UIViewController
+@property(nonatomic, copy) NSData *gameIdentity;
+@property(nonatomic, copy) dispatch_block_t didReturn;
+@property(nonatomic, strong) NCLRLoadingWindow *overlay;
+@property(nonatomic, strong) UILabel *status;
+@property(nonatomic, strong) UILabel *count;
+@property(nonatomic, strong) UILabel *elapsed;
+@property(nonatomic, strong) UIProgressView *bar;
+@property(nonatomic, strong) UIImageView *icon;
+@property(nonatomic, strong) UIStackView *stack;
+@property(nonatomic) CFTimeInterval began;
+@property(nonatomic) NSInteger lastSecond;
+@property(nonatomic) NSInteger stage;
+@property(nonatomic) NSInteger resourceStage;
+@property(nonatomic, strong) UILabel *resourceStatus;
+@property(nonatomic) BOOL completed;
+@property(nonatomic, copy) dispatch_block_t afterPresentation;
+@property(nonatomic) BOOL firstTick;
+- (void)afterFirstFrame:(dispatch_block_t)action;
+- (void)presentInScene:(UIWindowScene *)scene;
+- (void)refresh;
+- (void)dismissLoading;
+@end
+
+@implementation NCLRGameLoading
+- (BOOL)prefersStatusBarHidden { return YES; }
+- (UIInterfaceOrientationMask)supportedInterfaceOrientations { return UIInterfaceOrientationMaskLandscape; }
+
+- (UILabel *)label:(CGFloat)size weight:(UIFontWeight)weight {
+    UILabel *label = [UILabel new];
+    label.font = [UIFont systemFontOfSize:size weight:weight];
+    label.textColor = NCLRSidebarSelectedForeground();
+    label.textAlignment = NSTextAlignmentCenter;
+    label.adjustsFontSizeToFitWidth = YES;
+    label.minimumScaleFactor = .72;
+    return label;
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.view.backgroundColor = NCLRDarkMode ? [UIColor colorWithRed:.045 green:.075 blue:.077 alpha:1]
+                                             : [UIColor colorWithRed:.95 green:.98 blue:.97 alpha:1];
+    UIImage *image = [UIImage imageNamed:NCLRDarkMode ? @"BrandIconDark" : @"BrandIcon"];
+    if (!image) image = [UIImage imageNamed:@"BrandIcon"];
+    // Crop the actual pixels before scaling. UIImageView may replace its layer
+    // contents during layout, so do not rely on a custom contentsRect.
+    CGImageRef source = image.CGImage;
+    if (source) {
+        CGRect bounds = CGRectMake(0, 0, CGImageGetWidth(source), CGImageGetHeight(source));
+        CGFloat inset = round(MIN(bounds.size.width, bounds.size.height) * .035);
+        CGImageRef crop = CGImageCreateWithImageInRect(source, CGRectInset(bounds, inset, inset));
+        if (crop) {
+            image = [UIImage imageWithCGImage:crop scale:image.scale orientation:image.imageOrientation];
+            CGImageRelease(crop);
+        }
+    }
+    self.icon = [[UIImageView alloc] initWithImage:image];
+    self.icon.contentMode = UIViewContentModeScaleAspectFit;
+    self.icon.layer.cornerCurve = kCACornerCurveCircular;
+    self.icon.clipsToBounds = YES;
+    UILabel *brand = [self label:13 weight:UIFontWeightBold];
+    brand.attributedText = [[NSAttributedString alloc] initWithString:@"NCLR" attributes:@{NSKernAttributeName:@4}];
+    self.status = [self label:20 weight:UIFontWeightSemibold];
+    self.count = [self label:13 weight:UIFontWeightMedium];
+    self.elapsed = [self label:13 weight:UIFontWeightMedium];
+    self.resourceStatus = [self label:13 weight:UIFontWeightRegular];
+    self.resourceStatus.textColor = self.count.textColor = self.elapsed.textColor = NCLRSidebarUnselectedForeground();
+    self.elapsed.font = [UIFont monospacedDigitSystemFontOfSize:13 weight:UIFontWeightMedium];
+    self.count.textAlignment = NSTextAlignmentLeft;
+    self.elapsed.textAlignment = NSTextAlignmentRight;
+    self.bar = [[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleDefault];
+    self.bar.progressTintColor = NCLRAccent();
+    self.bar.trackTintColor = [NCLRAccent() colorWithAlphaComponent:.16];
+    UIStackView *row = [[UIStackView alloc] initWithArrangedSubviews:@[self.count,self.elapsed]];
+    row.distribution = UIStackViewDistributionFillEqually;
+    UIView *slot = [UIView new];
+    [slot addSubview:self.icon];
+    self.stack = [[UIStackView alloc] initWithArrangedSubviews:@[slot,brand,self.status,self.resourceStatus,self.bar,row]];
+    self.stack.axis = UILayoutConstraintAxisVertical;
+    self.stack.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:self.stack];
+    UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
+    NSLayoutConstraint *width = [self.stack.widthAnchor constraintEqualToConstant:380];
+    width.priority = UILayoutPriorityDefaultHigh;
+    [NSLayoutConstraint activateConstraints:@[
+        width, [self.stack.widthAnchor constraintLessThanOrEqualToAnchor:safe.widthAnchor multiplier:.76],
+        [self.stack.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor],
+        [self.stack.centerYAnchor constraintEqualToAnchor:safe.centerYAnchor],
+        [slot.heightAnchor constraintEqualToAnchor:self.stack.heightAnchor multiplier:.34],
+        [self.bar.heightAnchor constraintEqualToConstant:5]
+    ]];
+    self.stack.spacing = 11;
+    [self.stack setCustomSpacing:17 afterView:brand];
+    [self.stack setCustomSpacing:6 afterView:self.status];
+    if (!UIAccessibilityIsReduceMotionEnabled()) {
+        CABasicAnimation *floatUp = [CABasicAnimation animationWithKeyPath:@"transform.translation.y"];
+        floatUp.fromValue = @0;
+        floatUp.toValue = @(-6);
+        floatUp.duration = 1.1;
+        floatUp.autoreverses = YES;
+        floatUp.repeatCount = HUGE_VALF;
+        floatUp.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+        [self.icon.layer addAnimation:floatUp forKey:@"float"];
+    }
+}
+
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    CGRect slot = self.icon.superview.bounds;
+    CGFloat side = MIN(CGRectGetWidth(slot), CGRectGetHeight(slot));
+    self.icon.bounds = CGRectMake(0,0,side,side);
+    self.icon.center = CGPointMake(CGRectGetMidX(slot),CGRectGetMidY(slot));
+    self.icon.layer.cornerRadius = side * .28;
+}
+
+- (void)presentInScene:(UIWindowScene *)scene {
+    if (!scene) return;
+    horizon_ios_boot_stage(1);
+    horizon_ios_menu_tasks(1);
+    self.began = CACurrentMediaTime();
+    self.lastSecond = self.stage = self.resourceStage = -1;
+    self.overlay = [[NCLRLoadingWindow alloc] initWithWindowScene:scene];
+    self.overlay.windowLevel = UIWindowLevelNormal + 2;
+    self.overlay.overrideUserInterfaceStyle = NCLRThemeOverrideStyle();
+    self.overlay.rootViewController = self;
+    self.overlay.hidden = NO;
+    [self loadViewIfNeeded];
+    [self refresh];
+    [self.overlay layoutIfNeeded];
+    [self.view layoutIfNeeded];
+}
+
+// Let UIKit commit the overlay before winit takes the main thread. The first
+// display callback can precede the commit, so wait for the following refresh.
+- (void)afterFirstFrame:(dispatch_block_t)action {
+    self.afterPresentation = action;
+    CADisplayLink *link = [CADisplayLink displayLinkWithTarget:self selector:@selector(presentationTick:)];
+    [link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+}
+
+- (void)presentationTick:(CADisplayLink *)link {
+    if (!self.firstTick) {
+        self.firstTick = YES;
+        return;
+    }
+    [link invalidate];
+    dispatch_block_t action = self.afterPresentation;
+    self.afterPresentation = nil;
+    if (!action) return;
+    // Run outside display delivery and the dispatch queue: winit pumps its own loop.
+    CFRunLoopRef loop = CFRunLoopGetMain();
+    CFRunLoopPerformBlock(loop, kCFRunLoopDefaultMode, action);
+    CFRunLoopWakeUp(loop);
+}
+
+- (void)refresh {
+    if (!self.overlay) return;
+    NSInteger seconds = (NSInteger)(CACurrentMediaTime() - self.began);
+    if (self.completed) return;
+    NSInteger resource = horizon_ios_boot_stage(0);
+    if (resource >= 11) {
+        self.completed = YES;
+        // The engine also releases the overlay on errors and synchronous starts.
+        if (!(horizon_ios_menu_tasks(0) & (1u << 9))) {
+            [self dismissLoading];
+            return;
+        }
+        self.status.text = @"主菜单已就绪";
+        self.resourceStatus.text = @"正在进入游戏";
+        self.count.text = @"已完成  10 / 10  ·  100%";
+        [self.bar setProgress:1 animated:NO];
+        [UIView animateWithDuration:UIAccessibilityIsReduceMotionEnabled() ? 0 : .18
+                         animations:^{ self.view.alpha = 0; }
+                         completion:^(BOOL finished) { [self dismissLoading]; }];
+        return;
+    }
+    uint32_t tasks = horizon_ios_menu_tasks(0) & 0x1ffu;
+    if (seconds != self.lastSecond) {
+        self.lastSecond = seconds;
+        self.elapsed.text = [NSString stringWithFormat:@"已用时  %02ld:%02ld", (long)seconds/60, (long)seconds%60];
+        if (seconds >= 15) {
+            if (![self.view viewWithTag:6001]) {
+                UIButton *skip = [UIButton buttonWithType:UIButtonTypeSystem];
+                skip.tag = 6001;
+                skip.tintColor = NCLRAccent();
+                [skip setTitle:@"查看游戏画面" forState:UIControlStateNormal];
+                [skip addTarget:self action:@selector(dismissLoading) forControlEvents:UIControlEventTouchUpInside];
+                skip.translatesAutoresizingMaskIntoConstraints = NO;
+                [self.view addSubview:skip];
+                [NSLayoutConstraint activateConstraints:@[
+                    [skip.trailingAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.trailingAnchor constant:-16],
+                    [skip.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:6]
+                ]];
+            }
+        }
+    }
+    if (resource != self.resourceStage) {
+        self.resourceStage = resource;
+        NSArray<NSString *> *lines = @[@"正在启动游戏引擎", @"后台 · 准备基础资源",
+            @"后台 · 游戏资源已读取", @"后台 · 方块数据已读取", @"后台 · 核心数据已就绪",
+            @"后台 · 资源表已生成", @"后台 · 正在绑定碰撞数据", @"后台 · 正在加载物品",
+            @"后台 · 正在加载合成配方", @"后台 · 正在整理世界资源", @"后台 · 世界资源已就绪"];
+        self.resourceStatus.text = lines[resource];
+    }
+    if ((NSInteger)tasks == self.stage) return;
+    self.stage = tasks;
+    // The atlas, panorama and graphics device can finish in any order.
+    NSArray<NSString *> *pending = @[@"正在读取启动配置", @"正在加载模组", @"正在初始化游戏组件",
+        @"正在启动资源加载器", @"正在解析资源包", @"正在加载菜单全景图", @"正在构建界面图集",
+        @"正在初始化渲染器", @"正在上传菜单纹理", @"正在绘制主菜单首帧"];
+    NSUInteger index = 0;
+    while (index < 9 && (tasks & (1u << index))) index++;
+    self.status.text = pending[index];
+    unsigned done = __builtin_popcount(tasks);
+    self.count.text = [NSString stringWithFormat:@"已完成  %u / 10  ·  %u%%", done, done * 10];
+    [self.bar setProgress:done / 10.0f animated:!UIAccessibilityIsReduceMotionEnabled()];
+    UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, self.status.text);
+}
+
+- (void)dismissLoading {
+    NCLRLoadingWindow *window = self.overlay;
+    self.overlay = nil;
+    window.hidden = YES;
+    window.rootViewController = nil;
+}
+@end
+
+@class NCLRDisplayCadence;
+static void NCLRShowLauncher(NCLRDisplayCadence *cadence, CADisplayLink *link);
+
 @interface NCLRDisplayCadence : NSObject
+@property(nonatomic, weak) CADisplayLink *display;
+@property(nonatomic, weak) UIWindow *launcher;
+@property(nonatomic, weak) UIWindow *game;
+@property(nonatomic, copy) NSData *gameIdentity;
+@property(nonatomic, copy) dispatch_block_t didReturn;
+@property(nonatomic, strong) NCLRGameLoading *loading;
 - (void)displayTick:(CADisplayLink *)link;
 @end
 
 @implementation NCLRDisplayCadence
 - (void)displayTick:(CADisplayLink *)link {
-    // Keep the iOS display cadence request active. Metal presents via VSync.
-    (void)link;
+    if (self.loading) {
+        [self.loading refresh];
+        if (!self.loading.overlay) self.loading = nil;
+    }
+    if (!link.paused && horizon_ios_launcher_parked()) NCLRShowLauncher(self, link);
 }
 @end
 
@@ -4034,6 +4351,7 @@ static NSData *NCLRReadMouseCursorPNG(NSURL *url) {
 @property (nonatomic, assign) CGFloat mouseLookSensitivity;
 @property (nonatomic, assign) NCLRMouseCursorStyle mouseCursorStyle;
 @property (nonatomic, assign) BOOL virtualMouse;
+@property (nonatomic, assign) BOOL showTouchCursor;
 + (instancetype)shared;
 - (void)save;
 @end
@@ -4064,6 +4382,7 @@ static NSData *NCLRReadMouseCursorPNG(NSURL *url) {
             && cursorStyle.integerValue <= NCLRMouseCursorCustom) {
             preferences.mouseCursorStyle = cursorStyle.integerValue;
         }
+        preferences.showTouchCursor = NCLRInputFlag(json, @"showTouchCursor");
         preferences.virtualMouse = NCLRInputFlag(json, @"virtualMouse") ||
             NCLRFlagFile(@"virtual-mouse.txt");
         [preferences updateMouseMirrors];
@@ -4096,6 +4415,7 @@ static NSData *NCLRReadMouseCursorPNG(NSURL *url) {
         @"mouseLookSensitivity": @(self.mouseLookSensitivity),
         @"mouseCursorStyle": @(self.mouseCursorStyle),
         @"virtualMouse": @(self.virtualMouse),
+        @"showTouchCursor": @(self.showTouchCursor),
     } forKey:NCLRHardwareInputPreference];
 }
 @end
@@ -6573,14 +6893,126 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
 }
 @end
 
+// The engine holds its login in memory after consuming the one-shot file.
+// Compare the exact login used at cold launch without retaining a second token.
+static NSData *NCLRGameIdentity(NSDictionary *account, NSString *token) {
+    // Reopening a save under a different set of loaded mods can lose its
+    // custom blocks. Compare the launch selection and installed file metadata.
+    NSFileManager *files = NSFileManager.defaultManager;
+    NSString *directory = NCLRStore.shared.modsDirectory;
+    NSArray *names = [files contentsOfDirectoryAtPath:directory error:nil];
+    if (!names) return nil;
+    NSMutableArray *mods = [NSMutableArray array];
+    for (NSString *name in [names sortedArrayUsingSelector:@selector(compare:)]) {
+        if (![name.pathExtension.lowercaseString isEqualToString:@"hmod"]) continue;
+        NSString *path = [directory stringByAppendingPathComponent:name];
+        NSDictionary *attrs = [files attributesOfItemAtPath:path error:nil];
+        if (!attrs) return nil;
+        [mods addObject:@[name, attrs[NSFileSize] ?: @0, attrs[NSFileSystemFileNumber] ?: @0,
+                          @([attrs[NSFileModificationDate] timeIntervalSince1970])]];
+    }
+    NSArray *values = @[NCLRStore.shared.selectedVersion ?: @"", mods, NCLRReadModSwitches(),
+                        @(NCLRGuestStackMiB()), @(NCLRWasmMemoryMib()), @(NCLRReadCallBudget()),
+                        NCLRActiveTouchController(), @(NCLRMoreServerVersionsEnabled()),
+                        account[@"key"] ?: @"", account[@"type"] ?: @"",
+                        account[@"uuid"] ?: @"", account[@"name"] ?: @"",
+                        account[@"api"] ?: @"", token ?: @""];
+    NSData *data = [NSJSONSerialization dataWithJSONObject:values options:NSJSONWritingSortedKeys error:nil];
+    if (!data) return nil;
+    unsigned char digest[CC_SHA256_DIGEST_LENGTH];
+    CC_SHA256(data.bytes, (CC_LONG)data.length, digest);
+    return [NSData dataWithBytes:digest length:sizeof digest];
+}
+
+// Retained by the one display link until winit actually returns. Pausing the
+// link stops polling on the launcher without installing a second run loop.
+static __weak NCLRDisplayCadence *NCLRActiveGame;
+
+static void NCLRStartGameGyro(UIWindowScene *scene) {
+    NCLRInputPreferences *input = NCLRInputPreferences.shared;
+    if (input.gyroEnabled) {
+        [NCLRGyro.shared startWithScene:scene sensitivity:input.gyroSensitivity
+                                invertX:input.gyroInvertX invertY:input.gyroInvertY];
+    }
+}
+
+static void NCLRPauseGameServices(void) {
+    NCLRSetPressureForeground(false);
+    atomic_store(&NCLRGameRunning, false);
+    NCLRFinishGameBackground(NO);
+    NCLRHardwareGameActive = NO;
+    [NCLRHardwareInput.shared refreshPointerLock];
+    [NCLRHardwareInput.shared stop];
+    [NCLRGyro.shared stop];
+    NCLRGameAudioActive = NO;
+    [[AVAudioSession sharedInstance] setActive:NO
+                                   withOptions:AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation
+                                         error:nil];
+}
+
+static void NCLRShowLauncher(NCLRDisplayCadence *cadence, CADisplayLink *link) {
+    UIWindow *launcher = cadence.launcher;
+    UIWindowScene *scene = launcher.windowScene;
+    if (scene && scene.activationState != UISceneActivationStateForegroundActive) return;
+    UIWindow *game = nil;
+    for (UIWindow *window in scene.windows) {
+        if (!window.hidden && [NSStringFromClass(window.class) isEqualToString:@"WinitUIWindow"]) {
+            game = window;
+            if (window.isKeyWindow) break;
+        }
+    }
+    if (!game) {
+        // Do not leave a frozen title on screen if a host replaces our window.
+        if (horizon_ios_resume_title()) horizon_ios_audio_output_changed();
+        return;
+    }
+    cadence.game = game;
+    link.paused = YES;
+    [cadence.loading dismissLoading];
+    cadence.loading = nil;
+    NCLRPauseGameServices();
+    if (NCLRLaunchProbeTimer) NCLRLaunchProbeStop();
+    launcher.userInteractionEnabled = YES;
+    [launcher makeKeyAndVisible];
+    game.hidden = YES;
+    if (cadence.didReturn) cadence.didReturn();
+    NCLRLog(@"title parked: footprint=%.1fMB", NCLRLaunchMemoryNow().footprint_mb);
+}
+
+static BOOL NCLRResumeTitle(UIWindow *launcher) {
+    NCLRDisplayCadence *cadence = NCLRActiveGame;
+    UIWindow *game = cadence.game;
+    if (!game || cadence.launcher != launcher || !cadence.display.paused ||
+        game.windowScene != launcher.windowScene ||
+        launcher.windowScene.activationState != UISceneActivationStateForegroundActive ||
+        !horizon_ios_resume_title()) return NO;
+    NCLRHardwareGameActive = YES;
+    NCLRGameAudioActive = YES;
+    NCLRConfigureAudioSessionForMixing();
+    horizon_ios_audio_output_changed();
+    atomic_store(&NCLRGameRunning, true);
+    NCLRSetPressureForeground(true);
+    launcher.userInteractionEnabled = NO;
+    [game makeKeyAndVisible];
+    launcher.hidden = YES;
+    horizon_ios_set_mouse_look_sensitivity(NCLRInputPreferences.shared.mouseLookSensitivity);
+    [NCLRHardwareInput.shared start];
+    [NCLRHardwareInput.shared startTouchHaptics];
+    NCLRStartGameGyro(game.windowScene);
+    cadence.display.paused = NO;
+    CFRunLoopWakeUp(CFRunLoopGetMain());
+    NCLRLog(@"title resumed: footprint=%.1fMB", NCLRLaunchMemoryNow().footprint_mb);
+    return YES;
+}
+
 @interface NCLRGameLaunchCoordinator : NSObject
 + (int)runFromWindow:(UIWindow *)launcherWindow resources:(NSString *)resources
-            gameHome:(NSString *)game sessionPath:(NSString *)sessionPath;
+            gameHome:(NSString *)game sessionPath:(NSString *)sessionPath loading:(NCLRGameLoading *)loading;
 @end
 
 @implementation NCLRGameLaunchCoordinator
 + (int)runFromWindow:(UIWindow *)launcherWindow resources:(NSString *)resources
-            gameHome:(NSString *)game sessionPath:(NSString *)sessionPath {
+            gameHome:(NSString *)game sessionPath:(NSString *)sessionPath loading:(NCLRGameLoading *)loading {
     NSFileManager *files = NSFileManager.defaultManager;
     NSInteger screenLimit = launcherWindow.screen.maximumFramesPerSecond;
     BOOL highRefresh = screenLimit >= 120 && !NSProcessInfo.processInfo.isLowPowerModeEnabled;
@@ -6594,21 +7026,23 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
     // This call starts winit only now. The patched winit attaches to the
     // already-running UIApplication and drives its loop without a second
     // UIApplicationMain.
+    NCLRDisplayCadence *cadence = [NCLRDisplayCadence new];
+    cadence.loading = loading;
+    cadence.launcher = launcherWindow;
+    cadence.gameIdentity = loading.gameIdentity;
+    cadence.didReturn = loading.didReturn;
     launcherWindow.userInteractionEnabled = NO;
     [launcherWindow resignKeyWindow];
     launcherWindow.hidden = YES;
-    NCLRDisplayCadence *cadence = [NCLRDisplayCadence new];
     CADisplayLink *display = [CADisplayLink displayLinkWithTarget:cadence selector:@selector(displayTick:)];
     display.preferredFrameRateRange = highRefresh ? CAFrameRateRangeMake(80, 120, 120)
                                                  : CAFrameRateRangeMake(30, 60, 60);
     [display addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
     NCLRInputPreferences *input = NCLRInputPreferences.shared;
-    if (input.gyroEnabled) {
-        [NCLRGyro.shared startWithScene:launcherWindow.windowScene
-                            sensitivity:input.gyroSensitivity
-                                invertX:input.gyroInvertX
-                                invertY:input.gyroInvertY];
-    }
+    cadence.display = display;
+    NCLRActiveGame = cadence;
+    horizon_ios_attach_launcher();
+    NCLRStartGameGyro(launcherWindow.windowScene);
     // The engine reports load failures on stderr; on a phone that goes to the
     // system log, which the person cannot read. Keep a copy beside the game
     // files so a failing world can be diagnosed from the device.
@@ -6628,8 +7062,20 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
         fprintf(stderr, "NCLR engine start %s\n", NSDate.date.description.UTF8String);
         fflush(stderr);
     }
+    unsetenv("NCLR_SHOW_TOUCH_CURSOR");
+    unsetenv("NCLR_VIRTUAL_CURSOR_PNG");
+    unsetenv("NCLR_VIRTUAL_CURSOR_POINTS");
     unsetenv("NCLR_MENU_CURSOR_PNG");
     unsetenv("NCLR_MENU_CURSOR_SIZE_POINTS");
+    // The engine can switch back to a hardware pointer while a game is running.
+    BOOL directCursor = !input.virtualMouse && input.showTouchCursor;
+    if (directCursor) setenv("NCLR_SHOW_TOUCH_CURSOR", "1", 1);
+    NSURL *virtualCursor = (input.virtualMouse || directCursor) ? [NCLRLauncherPageContent virtualCursorURL] : nil;
+    if (virtualCursor) {
+        setenv("NCLR_VIRTUAL_CURSOR_PNG", virtualCursor.fileSystemRepresentation, 1);
+        NSString *points = @([NCLRLauncherPageContent virtualCursorPoints]).stringValue;
+        setenv("NCLR_VIRTUAL_CURSOR_POINTS", points.UTF8String, 1);
+    }
     BOOL padCursor = NCLRCurrentInputRoute() == NCLRInputRoutePad;
     if (padCursor) {
         // iPad draws the packaged menu pointer image at 22 points.
@@ -6680,13 +7126,20 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
     id background = [NSNotificationCenter.defaultCenter
         addObserverForName:UIApplicationDidEnterBackgroundNotification
         object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
+            if (!atomic_load(&NCLRGameRunning)) return;
+            NCLRSetPressureForeground(false);
             NCLRBeginGameBackground();
         }];
     id foreground = [NSNotificationCenter.defaultCenter
         addObserverForName:UIApplicationWillEnterForegroundNotification
         object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
+            if (!atomic_load(&NCLRGameRunning)) return;
             NCLRFinishGameBackground(NO);
+            NCLRSetPressureForeground(true);
         }];
+    NCLRPreviousMemoryExit = NO;
+    atomic_store(&NCLRGameRunning, true);
+    NCLRSetPressureForeground(true);
     NCLRLaunchProbeStart();
     // Pass the device size and estimated process limit before terrain workers start.
     // A zero estimate is unknown, as in the launch probe.
@@ -6699,29 +7152,25 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
     setenv("NCLR_PHYSICAL_MIB", physicalMiB, 1);
     setenv("NCLR_LIMIT_MIB", limitMiB, 1);
     int result = horizon_ios_run(resources.UTF8String, game.UTF8String);
+    [cadence.loading dismissLoading];
+    cadence.loading = nil;
     unsetenv("NCLR_PHYSICAL_MIB");
+    NCLRActiveGame = nil;
+    NCLRPauseGameServices();
     unsetenv("NCLR_LIMIT_MIB");
     NCLRLaunchProbeStop();
     [NSNotificationCenter.defaultCenter removeObserver:background];
     [NSNotificationCenter.defaultCenter removeObserver:foreground];
-    NCLRFinishGameBackground(NO);
+    unsetenv("NCLR_SHOW_TOUCH_CURSOR");
+    unsetenv("NCLR_VIRTUAL_CURSOR_PNG");
+    unsetenv("NCLR_VIRTUAL_CURSOR_POINTS");
     unsetenv("NCLR_MENU_CURSOR_PNG");
     unsetenv("NCLR_MENU_CURSOR_SIZE_POINTS");
     unsetenv("HORIZON_IOS_TOUCH_CONTROLLER");
     NCLRLog(@"engine returned %d", result);
-    NCLRHardwareGameActive = NO;
-    [NCLRHardwareInput.shared refreshPointerLock];
-    [NCLRHardwareInput.shared stop];
-    [NCLRGyro.shared stop];
     [display invalidate];
     unsetenv("HORIZON_SESSION_FILE");
     [files removeItemAtPath:sessionPath error:nil];
-    NCLRGameAudioActive = NO;
-    // Hand the output back so a player that was paused by the game (Apple
-    // Music, a picture-in-picture video) can resume the moment it closes.
-    [[AVAudioSession sharedInstance] setActive:NO
-                                   withOptions:AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation
-                                         error:nil];
     launcherWindow.userInteractionEnabled = YES;
     [launcherWindow makeKeyAndVisible];
     return result;
@@ -6938,7 +7387,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     [center addObserver:self selector:@selector(prepareProgress:) name:NCLRPrepareProgressNotification object:nil];
     [center addObserver:self selector:@selector(prepareFinished:) name:NCLRPrepareFinishedNotification object:nil];
     [self updateLaunchControlsAnimated:NO];
-    if ([NSProcessInfo.processInfo.arguments containsObject:@"--nclr-autostart"]) {
+    if (!NCLRActiveGame && [NSProcessInfo.processInfo.arguments containsObject:@"--nclr-autostart"]) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             [weakSelf launchTapped];
         });
@@ -6948,13 +7397,15 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
 - (void)updateLaunchControlsAnimated:(BOOL)animated {
     NCLRResourcePreparer *preparer = NCLRResourcePreparer.shared;
     BOOL preparing = preparer.preparing;
-    NSString *title = self.checkingAccount ? @"正在验证账号…" : @"启动游戏";
+    NSString *title = self.checkingAccount ? @"正在验证账号…"
+        : NCLRActiveGame ? @"重新启动游戏" : @"启动游戏";
     if (preparing) {
         title = preparer.cancelRequested ? @"正在取消…"
             : preparer.cancellable ? @"正在下载游戏资源…" : @"正在组装游戏资源…";
     }
     BOOL showProgress = preparing && !preparer.cancelRequested;
     [self.pageContent updateValues:@{
+        @"memoryExit": @(NCLRPreviousMemoryExit),
         @"launchTitle": title, @"launchDisabled": @(preparing || self.checkingAccount || self.launchScheduled),
         @"progressVisible": @(showProgress), @"cancelVisible": @(showProgress && preparer.cancellable),
         @"progress": @(preparer.progressValue), @"status": self.prepareStatus ?: @"", @"animate": @(animated),
@@ -7075,6 +7526,17 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
         return;
     }
 
+    NSData *identity = NCLRGameIdentity(account, token);
+    if (NCLRActiveGame) {
+        // Never enter horizon_ios_run twice, even if a second tap was queued.
+        if (![NCLRActiveGame.gameIdentity isEqual:identity]) {
+            [self showLaunchError:@"账号、模组或启动配置已变更，或无法核对。请完全关闭并重新打开 NCLR 后再启动游戏。"];
+        } else if (!NCLRResumeTitle(self.view.window)) {
+            [self showLaunchError:@"游戏窗口暂时无法恢复，请回到前台后重试。"];
+        }
+        return;
+    }
+
     NSString *touchController = NCLRActiveTouchController();
     NSError *touchError = nil;
     BOOL touchReady = YES;
@@ -7087,11 +7549,8 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
         [self showLaunchError:touchError.localizedDescription ?: @"无法保存触控布局。"];
         return;
     }
-    // Do not create options.txt here. The engine tells a first launch from a
-    // missing options.txt and gives it the phone-safe render defaults; writing
-    // the file first made every install look like an upgrade. The iOS engine
-    // already forces the display frame cap, VSync and battery mode while it
-    // loads the settings.
+    // The engine owns options.txt and horizon-graphics.txt. Display cadence
+    // is a hint for frame generation, independent of the player's FPS limit.
     NSString *game = NCLRDocuments();
     NCLRCreateDirectory(game);
     // The engine reads the wasm memory limit from horizon-mods.txt when it loads mods.
@@ -7148,13 +7607,36 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
             setenv("HORIZON_OFFLINE_CAPE", capePath.UTF8String, 1);
         }
     }
-    int result = [NCLRGameLaunchCoordinator runFromWindow:self.view.window resources:resources
-                                                 gameHome:game sessionPath:sessionPath];
-    if (result == 5) {
-        [self showLaunchError:@"无法为游戏主线程预留足够的栈空间。请关闭其他应用后重试，或尝试独立安装 NCLR。"];
-    } else if (result != 0) {
-        [self showLaunchError:@"引擎未接受启动请求，请重新登录或重新启动应用。"];
-    }
+    UIWindow *window = self.view.window;
+    NCLRGameLoading *loading = [NCLRGameLoading new];
+    loading.gameIdentity = identity;
+    __weak typeof(self) weakHome = self;
+    loading.didReturn = ^{
+        NCLRHomeController *home = weakHome;
+        home.prepareStatus = @"已返回启动器。更换账号、模组或启动配置后需重新打开 NCLR。";
+        [home refreshCounts];
+        [home updateLaunchControlsAnimated:NO];
+    };
+    self.launchScheduled = YES;
+    [loading presentInScene:window.windowScene];
+    [loading afterFirstFrame:^{
+        self.launchScheduled = NO;
+        if (!loading.overlay || !window.windowScene || self.viewIfLoaded.window != window ||
+            window.windowScene.activationState != UISceneActivationStateForegroundActive) {
+            [loading dismissLoading];
+            unsetenv("HORIZON_SESSION_FILE");
+            [files removeItemAtPath:sessionPath error:nil];
+            [self updateLaunchControlsAnimated:NO];
+            return;
+        }
+        int result = [NCLRGameLaunchCoordinator runFromWindow:window resources:resources
+                                                     gameHome:game sessionPath:sessionPath loading:loading];
+        if (result == 5) {
+            [self showLaunchError:@"无法为游戏主线程预留足够的栈空间。请关闭其他应用后重试，或尝试独立安装 NCLR。"];
+        } else if (result != 0) {
+            [self showLaunchError:@"引擎未接受启动请求，请重新登录或重新启动应用。"];
+        }
+    }];
 }
 
 - (void)prepareProgress:(NSNotification *)note {
@@ -8657,6 +9139,13 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     callBudget.accessibilityLabel = @"WASM 模组单次调用时限";
     callBudget.accessibilityIdentifier = @"nclr.settings.callBudget";
 
+    UISwitch *launchIntro = [[UISwitch alloc] init];
+    launchIntro.on = NCLRLaunchIntroEnabled();
+    launchIntro.onTintColor = NCLRAccent();
+    launchIntro.accessibilityLabel = @"启动器开场动画";
+    launchIntro.accessibilityIdentifier = @"nclr.settings.launchIntro";
+    [launchIntro addTarget:self action:@selector(launchIntroChanged:) forControlEvents:UIControlEventValueChanged];
+
     UISwitch *motion = [[UISwitch alloc] init];
     motion.on = NCLRPageTransitionBlurEnabled();
     motion.onTintColor = NCLRAccent();
@@ -8687,11 +9176,11 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     self.mouseLookSensitivitySlider = [self sliderWithMinimum:0.5 maximum:10 value:preferences.mouseLookSensitivity
         label:@"外接鼠标视角灵敏度倍率" action:@selector(mouseLookSensitivityChanged:)];
 
-    NSString *bundleVersion = [NSBundle mainBundle].infoDictionary[@"NCLRVersionName"] ?: @"V2.0.5";
+    NSString *bundleVersion = [NSBundle mainBundle].infoDictionary[@"NCLRVersionName"] ?: @"V2.0.7";
     __weak typeof(self) weakSelf = self;
     [self hostPage:@"settings" values:@{
         @"theme": theme, @"source": source, @"downloadConcurrency": downloadConcurrency, @"wasm": wasm, @"motion": motion,
-        @"moreServerVersions": moreVersions,
+        @"launchIntro": launchIntro, @"moreServerVersions": moreVersions,
         @"gyroEnabled": gyroEnabled, @"gyro": self.gyroSlider,
         @"gyroAxes": @[self.gyroInvertXSwitch, self.gyroInvertYSwitch], @"gyroAvailable": @(gyroAvailable),
         @"mouseLookSensitivity": self.mouseLookSensitivitySlider,
@@ -8780,6 +9269,10 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 
 - (void)moreServerVersionsChanged:(UISwitch *)sender {
     [NSUserDefaults.standardUserDefaults setBool:sender.isOn forKey:kNCLRMoreServerVersionsKey];
+}
+
+- (void)launchIntroChanged:(UISwitch *)sender {
+    [NSUserDefaults.standardUserDefaults setBool:sender.isOn forKey:kNCLRLaunchIntroKey];
 }
 
 - (void)pageBlurChanged:(UISwitch *)sender {
@@ -10589,6 +11082,13 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     [virtualMouseSwitch addTarget:self action:@selector(virtualMouseChanged:)
                  forControlEvents:UIControlEventValueChanged];
 
+    UISwitch *touchCursorSwitch = [[UISwitch alloc] init];
+    touchCursorSwitch.on = NCLRInputPreferences.shared.showTouchCursor;
+    touchCursorSwitch.accessibilityLabel = @"直接触控时显示指针";
+    touchCursorSwitch.accessibilityIdentifier = @"nclr.touch.showTouchCursor";
+    [touchCursorSwitch addTarget:self action:@selector(showTouchCursorChanged:)
+                forControlEvents:UIControlEventValueChanged];
+
     __weak typeof(self) weakSelf = self;
     [self hostPage:@"touch" values:@{
         @"controller": self.controllerControl, @"movement": self.movementControl,
@@ -10597,19 +11097,28 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
         @"sensitivity": self.touchSensitivitySlider, @"opacityControls": controls,
         @"accelerationSensitivity": self.accelerationSensitivitySlider,
         @"virtualMouse": virtualMouseSwitch,
+        @"virtualMouseEnabled": @(virtualMouseSwitch.isOn),
+        @"showTouchCursor": touchCursorSwitch,
         @"virtualMouseSpeed": self.virtualMouseSpeedSlider,
         @"virtualMouseSpeedValue": [NSString stringWithFormat:@"%.2f×", self.virtualMouseSpeedSlider.value],
         @"accelerationSensitivityValue": [NSString stringWithFormat:@"%.2f", self.accelerationSensitivitySlider.value],
-    } action:^(NSString *action, NSDictionary *unused) {
+    } action:^(NSString *action, NSDictionary *payload) {
         if ([action isEqual:@"edit"]) [weakSelf openLayoutEditor];
+        if ([action isEqual:@"cursorLog"]) NCLRLog(@"cursor import: %@", payload[@"stage"]);
     }];
     [self loadController:NCLRActiveTouchController()];
 }
 
 - (void)virtualMouseChanged:(UISwitch *)sender {
     NCLRInputPreferences.shared.virtualMouse = sender.isOn;
+    [self.pageContent updateValues:@{@"virtualMouseEnabled": @(sender.isOn)}];
     [NCLRInputPreferences.shared save];
     [NCLRVirtualMouse.shared refresh];
+}
+
+- (void)showTouchCursorChanged:(UISwitch *)sender {
+    NCLRInputPreferences.shared.showTouchCursor = sender.isOn;
+    [NCLRInputPreferences.shared save];
 }
 
 - (void)virtualMouseSpeedChanged:(UISlider *)sender {
@@ -12025,8 +12534,185 @@ static CIContext *NCLRTransitionCIContext(void) {
 }
 @end
 
+@interface NCLRLaunchIntro : UIView
+@property(nonatomic, weak) NCLRRootController *host;
+@property(nonatomic, weak) UIImageView *destination;
+@property(nonatomic, strong) UIView *canvas;
+@property(nonatomic, strong) CAGradientLayer *glow;
+@property(nonatomic, strong) UIImageView *logo;
+@property(nonatomic, strong) UILabel *word;
+@property(nonatomic, strong) UIViewPropertyAnimator *focus;
+@property(nonatomic, strong) AVAudioPlayer *chime;
+@property(nonatomic, copy) void (^onFinish)(void);
+@property(nonatomic, strong) CADisplayLink *clock;
+@property(nonatomic) CFTimeInterval startTime;
+- (void)begin;
+- (void)finish;
+@end
+
+static CGFloat NCLRIntroEase(CGFloat x) {
+    x = MIN(1, MAX(0, x));
+    return x * x * x * (10 + x * (6 * x - 15));
+}
+
+@implementation NCLRLaunchIntro
+- (instancetype)initWithHost:(NCLRRootController *)host {
+    self = [super initWithFrame:host.view.bounds];
+    if (!self) return nil;
+    self.host = host;
+    self.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    self.accessibilityElementsHidden = YES;
+    UIVisualEffectView *blur = [[UIVisualEffectView alloc] initWithEffect:nil];
+    blur.frame = self.bounds;
+    blur.autoresizingMask = self.autoresizingMask;
+    [self addSubview:blur];
+    self.focus = [[UIViewPropertyAnimator alloc] initWithDuration:1 curve:UIViewAnimationCurveLinear animations:^{
+        blur.effect = [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemUltraThinMaterial];
+    }];
+    self.focus.scrubsLinearly = YES;
+    self.canvas = [[UIView alloc] initWithFrame:self.bounds];
+    self.canvas.autoresizingMask = self.autoresizingMask;
+    [self addSubview:self.canvas];
+    self.glow = [CAGradientLayer layer];
+    self.glow.type = kCAGradientLayerRadial;
+    self.glow.startPoint = CGPointMake(0.5, 0.45);
+    self.glow.endPoint = CGPointMake(1, 1);
+    UIColor *inner = NCLRDarkMode ? [UIColor colorWithRed:.063 green:.114 blue:.118 alpha:1]
+                                  : [UIColor colorWithRed:.914 green:.973 blue:.957 alpha:1];
+    UIColor *outer = NCLRDarkMode ? [UIColor colorWithWhite:.04 alpha:1]
+                                  : [UIColor colorWithWhite:.98 alpha:1];
+    self.glow.colors = @[(id)inner.CGColor, (id)outer.CGColor];
+    [self.canvas.layer addSublayer:self.glow];
+    UIImage *image = [UIImage imageNamed:NCLRDarkMode ? @"BrandIconDark" : @"BrandIcon"];
+    self.logo = [[UIImageView alloc] initWithImage:image ?: [UIImage imageNamed:@"BrandIcon"]];
+    self.logo.contentMode = UIViewContentModeScaleAspectFit;
+    self.logo.layer.cornerCurve = kCACornerCurveContinuous;
+    self.logo.clipsToBounds = YES;
+    self.logo.alpha = 0;
+    [self addSubview:self.logo];
+    self.word = [[UILabel alloc] init];
+    self.word.textAlignment = NSTextAlignmentCenter;
+    self.word.alpha = 0;
+    [self addSubview:self.word];
+    [self addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(skip:)]];
+    return self;
+}
+
+- (void)skip:(UITapGestureRecognizer *)tap { [self finish]; }
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    self.glow.frame = self.bounds;
+    [CATransaction commit];
+    CGFloat unit = MIN(200, MIN(self.bounds.size.width, self.bounds.size.height) * .282);
+    self.word.attributedText = [[NSAttributedString alloc] initWithString:@"NCLR" attributes:@{
+        NSFontAttributeName: [UIFont systemFontOfSize:unit * .153 weight:UIFontWeightSemibold],
+        NSKernAttributeName: @(unit * .042),
+        NSForegroundColorAttributeName: NCLRDarkMode ? [UIColor colorWithRed:.80 green:.91 blue:.88 alpha:1]
+                                                    : [UIColor colorWithRed:.12 green:.22 blue:.21 alpha:1]
+    }];
+}
+
+- (void)begin {
+    if (!self.superview || self.clock || self.startTime > 0) return;
+    if (UIAccessibilityIsReduceMotionEnabled() || !self.logo.image || self.host.page != 0) {
+        [self finish];
+        return;
+    }
+    NSURL *url = [NSBundle.mainBundle URLForResource:@"NCLRMint" withExtension:@"wav"];
+    AVAudioSession *session = AVAudioSession.sharedInstance;
+    if (url && !session.secondaryAudioShouldBeSilencedHint && ![session isOtherAudioPlaying]) {
+        self.chime = [[AVAudioPlayer alloc] initWithContentsOfURL:url error:nil];
+        [self.chime play];
+    }
+    self.startTime = CACurrentMediaTime();
+    self.clock = [CADisplayLink displayLinkWithTarget:self selector:@selector(step:)];
+    [self.clock addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+}
+
+- (void)step:(CADisplayLink *)clock {
+    CGFloat t = CACurrentMediaTime() - self.startTime;
+    NCLRRootController *root = self.host;
+    if (t >= 3.46 || !self.window || self.window.rootViewController != root ||
+        root.page != 0 || UIAccessibilityIsReduceMotionEnabled()) {
+        [self finish];
+        return;
+    }
+    UIImageView *target = root.sidebarController.brandImageView;
+    if (target != self.destination) {
+        self.destination.hidden = NO;
+        self.destination = target;
+        target.hidden = YES;
+    }
+    CGRect bounds = self.bounds;
+    CGFloat unit = MIN(200, MIN(bounds.size.width, bounds.size.height) * .282);
+    CGFloat enter = NCLRIntroEase(t / .64);
+    CGFloat lift = NCLRIntroEase((t - .46) / .59);
+    CGFloat u = NCLRIntroEase((t - 2.5) / .84);
+    CGFloat reveal = NCLRIntroEase((t - 2.58) / .88);
+    CGFloat side = unit * (.776 + .277 * enter - .053 * NCLRIntroEase((t - .54) / .41));
+    CGPoint center = CGPointMake(CGRectGetMidX(bounds), CGRectGetMidY(bounds) + unit * (.082 * (1-enter) - .214 * lift));
+    CGRect end = target.window == self.window ? [target convertRect:target.bounds toView:self] : CGRectZero;
+    BOOL valid = !CGRectIsEmpty(end) && CGRectContainsRect(bounds, end);
+    if (valid) {
+        center.x += (CGRectGetMidX(end) - center.x) * u;
+        center.y += (CGRectGetMidY(end) - center.y) * u - unit * .178 * sin(M_PI*u);
+        side += (MIN(end.size.width, end.size.height) - side) * u;
+    }
+    self.logo.bounds = CGRectMake(0, 0, side, side);
+    self.logo.center = center;
+    self.logo.layer.cornerRadius = side * 10 / 34;
+    self.logo.alpha = NCLRIntroEase(t/.43) * (valid ? 1 : 1-u);
+    CGFloat fadeIn = NCLRIntroEase((t-.62)/.54);
+    self.word.bounds = CGRectMake(0, 0, unit*1.6, unit*.3);
+    self.word.center = CGPointMake(CGRectGetMidX(bounds), CGRectGetMidY(bounds) + unit * (.54 + .056 * (1-fadeIn)));
+    self.word.alpha = fadeIn * (1-NCLRIntroEase((t-2.45)/.29));
+    if (t > 2.5) {
+        if (!UIAccessibilityIsReduceTransparencyEnabled()) self.focus.fractionComplete = .96 * (1-reveal);
+        self.canvas.alpha = 1-reveal;
+        root.sidebar.alpha = NCLRIntroEase((t-2.58)/.77);
+        root.content.alpha = NCLRIntroEase((t-2.69)/.77);
+    }
+}
+
+- (void)tearDown {
+    [self.clock invalidate];
+    self.clock = nil;
+    [self.chime stop];
+    self.chime = nil;
+    if (self.focus.state == UIViewAnimatingStateActive) [self.focus stopAnimation:YES];
+    self.destination.hidden = NO;
+    self.host.sidebar.alpha = 1;
+    self.host.content.alpha = 1;
+    if (self.onFinish) {
+        dispatch_async(dispatch_get_main_queue(), self.onFinish);
+        self.onFinish = nil;
+    }
+}
+
+- (void)finish {
+    [self tearDown];
+    [self removeFromSuperview];
+}
+
+- (void)didMoveToWindow {
+    [super didMoveToWindow];
+    if (!self.window && self.clock) {
+        // Already being detached by a root replacement.
+        [self tearDown];
+    }
+}
+@end
+
 @interface NCLRSceneDelegate : UIResponder <UIWindowSceneDelegate>
 @property (nonatomic, strong) UIWindow *window;
+@property (nonatomic) BOOL homeIndicatorRefreshPending;
+@property (nonatomic) BOOL networkPromptPending;
+- (void)warmUpWhenActive;
+@property (nonatomic, weak) NCLRLaunchIntro *intro;
+- (void)scheduleHomeIndicatorRefresh;
 @end
 
 // The first launch asks for local-network access with a Bonjour browse. A
@@ -12052,9 +12738,65 @@ static void NCLRWarmUpNetwork(void) {
 }
 
 @implementation NCLRSceneDelegate
+- (void)warmUpWhenActive {
+    if (!self.networkPromptPending || self.intro.superview ||
+        self.window.windowScene.activationState != UISceneActivationStateForegroundActive) return;
+    self.networkPromptPending = NO;
+    NCLRWarmUpNetwork();
+    [[NCLRLocalNetworkPermission shared] askOnFirstLaunch];
+}
+
+// A system overlay can leave the home indicator visible without recreating
+// the game window. Resolve the key window after the transition: winit owns
+// a separate window, and the transparent touch overlay never becomes key.
+- (void)scheduleHomeIndicatorRefresh {
+    if (self.homeIndicatorRefreshPending) return;
+    self.homeIndicatorRefreshPending = YES;
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 350 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+        NCLRSceneDelegate *owner = weakSelf;
+        owner.homeIndicatorRefreshPending = NO;
+        UIWindowScene *scene = owner.window.windowScene;
+        if (!scene || scene.activationState != UISceneActivationStateForegroundActive) return;
+        UIWindow *window = scene.keyWindow;
+        if (!window || window.hidden || window.alpha < 0.01) return;
+        UIViewController *controller = window.rootViewController;
+        while (controller) {
+            [controller setNeedsUpdateOfHomeIndicatorAutoHidden];
+            [controller setNeedsUpdateOfScreenEdgesDeferringSystemGestures];
+            controller = controller.presentedViewController;
+        }
+    });
+}
+
+- (void)windowBecameKey:(NSNotification *)note {
+    UIWindow *window = note.object;
+    if (window.windowScene == self.window.windowScene) [self scheduleHomeIndicatorRefresh];
+}
+
+- (void)keyboardDidHide:(NSNotification *)note {
+    if (self.window.windowScene.activationState == UISceneActivationStateForegroundActive) {
+        [self scheduleHomeIndicatorRefresh];
+    }
+}
+
+- (void)sceneWillResignActive:(UIScene *)scene {
+    [self.intro finish];
+    self.intro = nil;
+}
+
+- (void)sceneDidDisconnect:(UIScene *)scene {
+    [self.intro finish];
+    self.intro = nil;
+    [NSNotificationCenter.defaultCenter removeObserver:self name:UIWindowDidBecomeKeyNotification object:nil];
+    [NSNotificationCenter.defaultCenter removeObserver:self name:UIKeyboardDidHideNotification object:nil];
+}
+
 - (void)openCommunityURL:(NSURL *)url {
     NSDictionary *route = NCLRCommunityLink(url);
     if (!route) return;
+    [self.intro finish];
+    self.intro = nil;
     UIViewController *root = self.window.rootViewController;
     if ([root isKindOfClass:NCLRRootController.class]) {
         [(NCLRRootController *)root showDownloadCenterForCategory:0 route:route];
@@ -12078,17 +12820,35 @@ static void NCLRWarmUpNetwork(void) {
     self.window = [[UIWindow alloc] initWithWindowScene:windowScene];
     self.window.overrideUserInterfaceStyle = NCLRThemeOverrideStyle();
     NCLRThemeResolveFromTraitCollection(self.window.traitCollection);
-    self.window.rootViewController = [[NCLRRootController alloc] init];
+    NCLRRootController *launcher = [[NCLRRootController alloc] init];
+    self.window.rootViewController = launcher;
+    // Scene connections run on the main thread. Consume the process launch
+    // even for direct links, so a later iPad window cannot replay it.
+    static BOOL didConnectLauncher = NO;
+    BOOL cold = !didConnectLauncher;
+    didConnectLauncher = YES;
+    if (cold && NCLRLaunchIntroEnabled() && !connectionOptions.URLContexts.count && !connectionOptions.userActivities.count &&
+        !UIAccessibilityIsReduceMotionEnabled()) {
+        NCLRLaunchIntro *intro = [[NCLRLaunchIntro alloc] initWithHost:launcher];
+        [launcher.view addSubview:intro];
+        self.intro = intro;
+    }
     self.window.windowLevel = UIWindowLevelNormal;
+    NSNotificationCenter *notifications = NSNotificationCenter.defaultCenter;
+    [notifications addObserver:self selector:@selector(windowBecameKey:) name:UIWindowDidBecomeKeyNotification object:nil];
+    [notifications addObserver:self selector:@selector(keyboardDidHide:) name:UIKeyboardDidHideNotification object:nil];
     [self.window makeKeyAndVisible];
     for (UIOpenURLContext *context in connectionOptions.URLContexts) {
         [self openCommunityURL:context.URL];
     }
     [[NCLRHardwareInput shared] start];
-    dispatch_async(dispatch_get_main_queue(), ^{
-        NCLRWarmUpNetwork();
-        [[NCLRLocalNetworkPermission shared] askOnFirstLaunch];
-    });
+    // A permission alert deactivates the scene. Ask after the intro, or
+    // on the next activation if a background transition interrupted it.
+    self.networkPromptPending = YES;
+    __weak typeof(self) weakOwner = self;
+    dispatch_block_t warmUp = ^{ [weakOwner warmUpWhenActive]; };
+    if (self.intro) self.intro.onFinish = warmUp;
+    else dispatch_async(dispatch_get_main_queue(), warmUp);
 }
 
 - (void)scene:(UIScene *)scene openURLContexts:(NSSet<UIOpenURLContext *> *)URLContexts {
@@ -12102,15 +12862,42 @@ static void NCLRWarmUpNetwork(void) {
 // again and the engine reopens its stream. Activating the mixable category here does not
 // take the output from another player.
 - (void)sceneDidBecomeActive:(UIScene *)scene {
+    [self.intro begin];
+    [self warmUpWhenActive];
     NCLRRecoverGameAudio(@"returning to the foreground");
+    [self scheduleHomeIndicatorRefresh];
 }
 @end
+
+// Type to Siri can take a bottom-edge tap without deactivating the scene.
+// Observe only; never consume the event or install a gesture recognizer.
+static void NCLRObserveHomeIndicatorTouches(UIEvent *event) {
+    if (event.type != UIEventTypeTouches) return;
+    for (UITouch *touch in event.allTouches) {
+        if (touch.type != UITouchTypeDirect) continue;
+        if (touch.phase != UITouchPhaseEnded && touch.phase != UITouchPhaseCancelled) continue;
+        UIWindow *window = touch.window;
+        if (!window) continue;
+        CGFloat bottom = CGRectGetMaxY(window.bounds) - MAX(window.safeAreaInsets.bottom, 24.0);
+        if (touch.phase != UITouchPhaseCancelled && [touch locationInView:window].y < bottom) continue;
+        id delegate = window.windowScene.delegate;
+        if ([delegate isKindOfClass:NCLRSceneDelegate.class]) {
+            [(NCLRSceneDelegate *)delegate scheduleHomeIndicatorRefresh];
+        }
+    }
+}
 
 @interface NCLRApplication : UIApplication
 @end
 
 @implementation NCLRApplication
 - (void)sendEvent:(UIEvent *)event {
+    if (event.type == UIEventTypeTouches &&
+        [event.allTouches.anyObject.window isKindOfClass:NCLRLoadingWindow.class]) {
+        [super sendEvent:event];
+        return;
+    }
+    NCLRObserveHomeIndicatorTouches(event);
     NCLRObserveGameTouches(event);
     NCLRHardwareInput *input = NCLRHardwareInput.shared;
     BOOL legacyTouch = NCLRLegacyTouchDispatch();
@@ -12606,6 +13393,16 @@ static void NCLRFilePickerHook(uint64_t request, const char *destination, const 
 
 - (BOOL)application:(UIApplication *)application
     didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
+    NSString *cache = NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject;
+    NSString *marker = [cache stringByAppendingPathComponent:@"nclr-game-pressure"];
+    if (marker.length && strlcpy(NCLRPressurePath, marker.fileSystemRepresentation,
+                                 sizeof NCLRPressurePath) < sizeof NCLRPressurePath) {
+        NCLRPressureMarked = access(NCLRPressurePath, F_OK) == 0;
+        NCLRPreviousMemoryExit = NCLRPressureMarked;
+    } else {
+        NCLRPressurePath[0] = 0;
+    }
+    atexit(NCLRClearPressureOnExit);
     NCLRInstallCrashHandlers();
     // Build marker: proves which build is installed (the touch-bridge test
     // builds print this; older builds do not).
@@ -12656,6 +13453,7 @@ static void NCLRFilePickerHook(uint64_t request, const char *destination, const 
 
 - (void)applicationDidReceiveMemoryWarning:(UIApplication *)application {
     (void)application;
+    NCLRSamplePressure(true);
     atomic_fetch_add_explicit(&NCLRLaunchProbeWarnings, 1u, memory_order_relaxed);
     NCLRLaunchMemory memory = NCLRLaunchMemoryNow();
     NCLRLog(@"memory warning: footprint=%.1fMB resident=%.1fMB available=%.1fMB",
