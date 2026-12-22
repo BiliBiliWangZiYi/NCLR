@@ -122,6 +122,7 @@ TERRAIN_GUARDS_PATCH="$ROOT/patches/nclr-terrain-guards.patch"
 PASSENGER_API_PATCH="$ROOT/patches/nclr-entity-passenger-api.patch"
 FRAMEGEN_PATCH="$ROOT/patches/nclr-framegen-performance.patch"
 GRAPHICS_PREFS_PATCH="$ROOT/patches/nclr-ios-graphics-preferences.patch"
+FLEXIBLE_PLACEMENT_PATCH="$ROOT/patches/nclr-flexible-placement-api.patch"
 IOS_RENDER_RESUME_PATCH="$ROOT/patches/nclr-ios-render-resume.patch"
 GAME_LOADING_PATCH="$ROOT/patches/nclr-game-loading.patch"
 BRANDING_PATCH="$ROOT/patches/nclr-branding.patch"
@@ -144,7 +145,7 @@ fi
 # overlays change files also touched by earlier patches in the series.
 check_current_overlays() {
     local overlay
-    for overlay in "$PREVIEW_RENDER_PATCH" "$VISIBILITY_PATCH" "$TERRAIN_GUARDS_PATCH" "$PASSENGER_API_PATCH" "$FRAMEGEN_PATCH" "$GRAPHICS_PREFS_PATCH" "$IOS_RENDER_RESUME_PATCH" "$GAME_LOADING_PATCH" "$BRANDING_PATCH" "$TOAST_PATCH" "$COMMAND_PATCH" "$BOOK_PROMPT_PATCH" "$MENU_PROGRESS_PATCH" "$WORLD_COMPAT_PATCH" "$CHAT_SAFE_PATCH"; do
+    for overlay in "$PREVIEW_RENDER_PATCH" "$VISIBILITY_PATCH" "$TERRAIN_GUARDS_PATCH" "$PASSENGER_API_PATCH" "$FRAMEGEN_PATCH" "$GRAPHICS_PREFS_PATCH" "$IOS_RENDER_RESUME_PATCH" "$GAME_LOADING_PATCH" "$BRANDING_PATCH" "$TOAST_PATCH" "$COMMAND_PATCH" "$BOOK_PROMPT_PATCH" "$MENU_PROGRESS_PATCH" "$WORLD_COMPAT_PATCH" "$CHAT_SAFE_PATCH" "$FLEXIBLE_PLACEMENT_PATCH"; do
         if { [ "$overlay" = "$IOS_RENDER_RESUME_PATCH" ] && [ "$return_applied" = true ]; } ||
            apply_horizon_patch --reverse --check "$overlay" 2>/dev/null; then
             set -- "$@" "$overlay"
@@ -438,6 +439,10 @@ if ! apply_horizon_patch --reverse --check "$CHAT_SAFE_PATCH" 2>/dev/null; then
 fi
 if [ "$return_applied" = false ]; then
     apply_horizon_patch "$RETURN_PATCH"
+fi
+# Mod API: flexible placement target and explicit-target placement preview.
+if ! apply_horizon_patch --reverse --check "$FLEXIBLE_PLACEMENT_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$FLEXIBLE_PLACEMENT_PATCH"
 fi
 python3 "$ROOT/scripts/brand-client.py" "$HORIZON_DIR"
 
