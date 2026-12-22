@@ -128,6 +128,7 @@ TOAST_PATCH="$ROOT/patches/nclr-advancement-toasts.patch"
 COMMAND_PATCH="$ROOT/patches/nclr-clicked-commands.patch"
 BOOK_PROMPT_PATCH="$ROOT/patches/nclr-book-prompt.patch"
 MENU_PROGRESS_PATCH="$ROOT/patches/nclr-menu-progress.patch"
+WORLD_COMPAT_PATCH="$ROOT/patches/nclr-world-compat.patch"
 RETURN_PATCH="$ROOT/patches/nclr-launcher-return.patch"
 # RETURN_PATCH extends the resume guard. Verify the pair in reverse order
 # in scratch so repeated preparations also recognize the original overlay.
@@ -142,7 +143,7 @@ fi
 # overlays change files also touched by earlier patches in the series.
 check_current_overlays() {
     local overlay
-    for overlay in "$PREVIEW_RENDER_PATCH" "$VISIBILITY_PATCH" "$TERRAIN_GUARDS_PATCH" "$PASSENGER_API_PATCH" "$FRAMEGEN_PATCH" "$GRAPHICS_PREFS_PATCH" "$IOS_RENDER_RESUME_PATCH" "$GAME_LOADING_PATCH" "$BRANDING_PATCH" "$TOAST_PATCH" "$COMMAND_PATCH" "$BOOK_PROMPT_PATCH" "$MENU_PROGRESS_PATCH"; do
+    for overlay in "$PREVIEW_RENDER_PATCH" "$VISIBILITY_PATCH" "$TERRAIN_GUARDS_PATCH" "$PASSENGER_API_PATCH" "$FRAMEGEN_PATCH" "$GRAPHICS_PREFS_PATCH" "$IOS_RENDER_RESUME_PATCH" "$GAME_LOADING_PATCH" "$BRANDING_PATCH" "$TOAST_PATCH" "$COMMAND_PATCH" "$BOOK_PROMPT_PATCH" "$MENU_PROGRESS_PATCH" "$WORLD_COMPAT_PATCH"; do
         if { [ "$overlay" = "$IOS_RENDER_RESUME_PATCH" ] && [ "$return_applied" = true ]; } ||
            apply_horizon_patch --reverse --check "$overlay" 2>/dev/null; then
             set -- "$@" "$overlay"
@@ -427,6 +428,9 @@ if ! apply_horizon_patch --reverse --check "$BOOK_PROMPT_PATCH" 2>/dev/null; the
 fi
 if ! apply_horizon_patch --reverse --check "$MENU_PROGRESS_PATCH" 2>/dev/null; then
     apply_horizon_patch "$MENU_PROGRESS_PATCH"
+fi
+if ! apply_horizon_patch --reverse --check "$WORLD_COMPAT_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$WORLD_COMPAT_PATCH"
 fi
 if [ "$return_applied" = false ]; then
     apply_horizon_patch "$RETURN_PATCH"
