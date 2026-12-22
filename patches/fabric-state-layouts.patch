@@ -1,0 +1,322 @@
+diff --git a/crates/horizon-client/src/mod_content.rs b/crates/horizon-client/src/mod_content.rs
+index eb4c315..316c104 100644
+--- a/crates/horizon-client/src/mod_content.rs
++++ b/crates/horizon-client/src/mod_content.rs
+@@ -1439,14 +1439,18 @@ use entity_sounds::mod_entity_row;
+ impl<'a> Plan<'a> {
+     #[cfg(test)]
+     fn new(base: &Path, mods: &'a [ContentMod]) -> Result<Self> {
+-        Self::new_owned(base, mods, &mut None)
++        Self::new_owned(base, mods, &mut None, None)
+     }
+
+     /// [`Plan::new`], with an error in one mod's declarations wrapped in a
+     /// [`ContentModRefused`] naming that mod.
+-    fn of_mods(base: &Path, mods: &'a [ContentMod]) -> Result<Self> {
++    fn of_mods(
++        base: &Path,
++        mods: &'a [ContentMod],
++        layouts: &'a crate::fabric_items::Layouts,
++    ) -> Result<Self> {
+         let mut owner = None;
+-        Self::new_owned(base, mods, &mut owner).map_err(|error| match owner {
++        Self::new_owned(base, mods, &mut owner, Some(layouts)).map_err(|error| match owner {
+             Some(id) => ContentModRefused {
+                 id: id.to_owned(),
+                 error,
+@@ -1457,7 +1461,12 @@ impl<'a> Plan<'a> {
+     }
+
+     /// `owner` is the mod whose declarations are being read when an error returns.
+-    fn new_owned(base: &Path, mods: &'a [ContentMod], owner: &mut Option<&'a str>) -> Result<Self> {
++    fn new_owned(
++        base: &Path,
++        mods: &'a [ContentMod],
++        owner: &mut Option<&'a str>,
++        layouts: Option<&'a crate::fabric_items::Layouts>,
++    ) -> Result<Self> {
+         let vanilla_items = match base.join("items.json").exists() {
+             true => match read_json(&base.join("items.json"))? {
+                 J::Obj(entries) => entries.into_iter().map(|(id, _)| id).collect(),
+@@ -1568,7 +1577,9 @@ impl<'a> Plan<'a> {
+         let mut wanted_sounds = Vec::new();
+         for m in &sorted {
+             *owner = Some(&m.id);
+-            let mut declared: Vec<&Block> = m.content.blocks.iter().collect();
++            let mut declared: Vec<&Block> = m.content.blocks.iter()
++                .map(|b| layouts.and_then(|l| l.block(&b.id)).unwrap_or(b))
++                .collect();
+             declared.sort_by(|a, b| a.id.cmp(&b.id));
+             for decl in declared {
+                 let base_block = match decl.base_block.as_deref() {
+@@ -1955,6 +1966,9 @@ impl<'a> Plan<'a> {
+         // Blockstate JSON describes model selectors, not the wire order of
+         // enum values. Read that order from the pinned vanilla state rows.
+         let mut orders = crate::fabric_items::StateOrders::default();
++        if let Some(layouts) = layouts {
++            layouts.apply(&mut fabric, &mut orders);
++        }
+         if blocks
+             .iter()
+             .any(|b| !b.decl.state_properties.is_empty() && fabric.blocks.contains_key(&b.decl.id))
+@@ -1985,7 +1999,8 @@ impl<'a> Plan<'a> {
+         for block in &blocks {
+             if let Some(ids) = fabric.blocks.get_mut(&block.decl.id) {
+                 *ids = orders
+-                    .wire_ids(
++                    .wire_ids_for(
++                        &block.decl.id,
+                         &block.decl.state_properties,
+                         block.rename.first,
+                         block.state_combinations().map(|(_, combo)| combo),
+@@ -4153,7 +4168,7 @@ fn stamp(
+             parts.push("fabric mod protocol v1".to_owned());
+         }
+         if m.content.jar_assets_only {
+-            parts.push("jar client assets with block state mappings v3".to_owned());
++            parts.push("jar client assets with block state mappings v4".to_owned());
+             parts.push("static container screens v1".to_owned());
+             parts.push("fabric model templates v1".to_owned());
+         }
+diff --git a/crates/horizon-client/src/mod_content/load_conditions.rs b/crates/horizon-client/src/mod_content/load_conditions.rs
+index 2d9b6d2..c82122d 100644
+--- a/crates/horizon-client/src/mod_content/load_conditions.rs
++++ b/crates/horizon-client/src/mod_content/load_conditions.rs
+@@ -183,7 +183,8 @@ pub fn build_with_conditions(
+     // The overlay links to the base: a relative base would leave them dangling.
+     let base = &std::path::absolute(base)?;
+     let loaded = load_layers(jar_store, mods)?;
+-    let plan = Plan::of_mods(base, mods)?;
++    let layouts = crate::fabric_items::Layouts::read(mods)?;
++    let plan = Plan::of_mods(base, mods, &layouts)?;
+     // Publish the completed tables as one generation. Passive asset layers
+     // retain their original sources instead of being written into this tree.
+     let tables_root = out.with_file_name(format!(
+diff --git a/crates/horizon-protocol/src/adapter.rs b/crates/horizon-protocol/src/adapter.rs
+index 0859d2c..201ef1c 100644
+--- a/crates/horizon-protocol/src/adapter.rs
++++ b/crates/horizon-protocol/src/adapter.rs
+@@ -363,6 +363,12 @@ impl ServerVersion {
+             sound_event: ids::Remap::Fabric(&v1_21_1_ids::IDS.sound_event, ids::FabricRegistry::Sound),
+             particle_type: ids::Remap::Fabric(&v1_21_1_ids::IDS.particle_type, ids::FabricRegistry::Particle),
+             attribute: ids::Remap::Fabric(&v1_21_1_ids::IDS.attribute, ids::FabricRegistry::Attribute),
++            command_argument_type: ids::Remap::Fabric(&v1_21_1_ids::IDS.command_argument_type, ids::FabricRegistry::Argument),
++            mob_effect: ids::Remap::Fabric(&v1_21_1_ids::IDS.mob_effect, ids::FabricRegistry::Effect),
++            game_event: ids::Remap::Fabric(&v1_21_1_ids::IDS.game_event, ids::FabricRegistry::GameEvent),
++            recipe_serializer: ids::Remap::Fabric(&v1_21_1_ids::IDS.recipe_serializer, ids::FabricRegistry::Recipe),
++            menu: ids::Remap::Fabric(&v1_21_1_ids::IDS.menu, ids::FabricRegistry::Menu),
++            villager_profession: ids::Remap::Fabric(&v1_21_1_ids::IDS.villager_profession, ids::FabricRegistry::Profession),
+             ..v1_21_1_ids::IDS
+         };
+         static V1_20_6: ids::Ids = ids::Ids {
+diff --git a/crates/horizon-protocol/src/adapter/ids.rs b/crates/horizon-protocol/src/adapter/ids.rs
+index 80b5625..80f0cc6 100644
+--- a/crates/horizon-protocol/src/adapter/ids.rs
++++ b/crates/horizon-protocol/src/adapter/ids.rs
+@@ -13,6 +13,7 @@ use std::{
+ #[derive(Clone, Copy, Debug)]
+ pub enum FabricRegistry {
+     Item, Block, State, Component, Entity, BlockEntity, Sound, Particle, Attribute,
++    Argument, Effect, GameEvent, Recipe, Menu, Profession,
+ }
+
+ impl FabricRegistry {
+@@ -26,6 +27,12 @@ impl FabricRegistry {
+             "minecraft:sound_event" => Self::Sound,
+             "minecraft:particle_type" => Self::Particle,
+             "minecraft:attribute" => Self::Attribute,
++            "minecraft:command_argument_type" => Self::Argument,
++            "minecraft:mob_effect" => Self::Effect,
++            "minecraft:game_event" => Self::GameEvent,
++            "minecraft:recipe_serializer" => Self::Recipe,
++            "minecraft:menu" => Self::Menu,
++            "minecraft:villager_profession" => Self::Profession,
+             _ => return None,
+         })
+     }
+@@ -41,24 +48,74 @@ impl FabricRegistry {
+             Self::Sound => (1611, 1991),
+             Self::Particle => (109, 128),
+             Self::Attribute => (31, 40),
++            Self::Argument => (54, 62),
++            Self::Effect => (39, 40),
++            Self::GameEvent => (60, 61),
++            Self::Recipe => (23, 22),
++            Self::Menu => (25, 25),
++            Self::Profession => (15, 15),
+         }
+     }
+
+-    fn appended(self, id: i32, up: bool) -> Option<i32> {
++    fn map(self, base: &Remap, id: i32, up: bool) -> Option<i32> {
+         let (wire, pinned) = self.bases();
+-        let (from, to) = if up { (wire, pinned) } else { (pinned, wire) };
+-        let offset = id.checked_sub(from)?;
+-        let count = FABRIC.with_borrow(|ctx| ctx.as_ref().map_or(0, |c| c.counts.0[self as usize]));
+-        (0..count).contains(&offset).then(|| to + offset)
++        let convert = |v| if up { base.up(v) } else { base.down(v) };
++        FABRIC.with_borrow(|ctx| {
++            let counts = ctx.as_ref().map(|c| &c.counts);
++            let prefix = counts.and_then(|c| c.prefix.as_ref()).filter(|_| matches!(self, Self::State));
++            let remote = prefix.map_or(wire, |p| p.up.len() as i32);
++            let (from, to) = if up { (remote, pinned) } else { (pinned, remote) };
++            if id < 0 {
++                return None;
++            }
++            if id < from {
++                return match prefix {
++                    Some(p) if up => convert(*p.up.get(id as usize)?),
++                    Some(p) => p.down.get(convert(id)? as usize).copied().filter(|v| *v >= 0),
++                    None => convert(id),
++                };
++            }
++            let offset = id - from;
++            (offset < counts?.extra[self as usize]).then(|| to + offset)
++        })
+     }
+ }
+
+-#[derive(Clone, Copy, Debug, Default)]
+-pub struct FabricCounts([i32; 9]);
++#[derive(Debug)]
++struct StatePrefix {
++    up: Vec<i32>,
++    down: Vec<i32>,
++}
++
++#[derive(Clone, Debug, Default)]
++pub struct FabricCounts {
++    extra: [i32; FabricRegistry::Profession as usize + 1],
++    prefix: Option<Arc<StatePrefix>>,
++}
+
+ impl FabricCounts {
+     pub fn set(&mut self, registry: FabricRegistry, count: usize) {
+-        self.0[registry as usize] = i32::try_from(count).unwrap_or(0);
++        self.extra[registry as usize] = i32::try_from(count).unwrap_or(0);
++    }
++
++    /// A local Fabric export can describe extra states on vanilla blocks.
++    /// Reduce those to the old vanilla IDs before the version adapter runs.
++    pub fn state_prefix(&mut self, up: &[i32]) -> bool {
++        let mut down = vec![-1; FabricRegistry::State.bases().0 as usize];
++        if up.len() > 1 << 20 {
++            return false;
++        }
++        for (raw, &old) in up.iter().enumerate() {
++            let Some(slot) = down.get_mut(old as usize) else { return false };
++            if *slot < 0 {
++                *slot = raw as i32;
++            }
++        }
++        if down.contains(&-1) {
++            return false;
++        }
++        self.prefix = Some(Arc::new(StatePrefix { up: up.to_vec(), down }));
++        true
+     }
+ }
+
+@@ -120,7 +177,7 @@ impl Remap {
+         match self {
+             Self::Same => Some(id),
+             Self::Runs { up, .. } => lookup(up, id),
+-            Self::Fabric(base, registry) => base.up(id).or_else(|| registry.appended(id, true)),
++            Self::Fabric(base, registry) => registry.map(base, id, true),
+         }
+     }
+     /// The older version's id of the pinned `id`; `None` when the older version has no such entry.
+@@ -128,7 +185,7 @@ impl Remap {
+         match self {
+             Self::Same => Some(id),
+             Self::Runs { down, .. } => lookup(down, id),
+-            Self::Fabric(base, registry) => base.down(id).or_else(|| registry.appended(id, false)),
++            Self::Fabric(base, registry) => registry.map(base, id, false),
+         }
+     }
+ }
+@@ -326,6 +383,14 @@ impl Ids {
+     /// (`Mth.ceillog2` of the state count).
+     pub fn state_bits(&self) -> (u8, u8) {
+         let bits = |n: u32| (u32::BITS - n.saturating_sub(1).leading_zeros()) as u8;
++        if matches!(self.block_state, Remap::Fabric(_, FabricRegistry::State)) {
++            return FABRIC.with_borrow(|ctx| {
++                let counts = ctx.as_ref().map(|c| &c.counts);
++                let appended = counts.map_or(0, |c| c.extra[FabricRegistry::State as usize] as u32);
++                let wire = counts.and_then(|c| c.prefix.as_ref()).map_or(self.states.0, |p| p.up.len() as u32);
++                (bits(wire + appended), bits(self.states.1 + appended))
++            });
++        }
+         (bits(self.states.0), bits(self.states.1))
+     }
+ }
+@@ -994,3 +1059,26 @@ fn fabric_767_ids_are_bounded_bidirectional_and_scoped() {
+     }
+     assert_eq!(ids.item.up(1333), None);
+ }
++
++#[test]
++fn fabric_state_prefix_and_global_palette_share_the_session() {
++    let ids = super::ServerVersion::V1_21_1.ids().unwrap();
++    let mut counts = FabricCounts::default();
++    counts.set(FabricRegistry::State, 40000);
++    assert!(!counts.state_prefix(&[0, -1]));
++    let mut prefix: Vec<_> = (0..26684).collect();
++    prefix.insert(1, 0);
++    assert!(counts.state_prefix(&prefix));
++    {
++        let _guard = FabricContext { counts, ..Default::default() }.enter();
++        assert_eq!(ids.state_bits(), (17, 17));
++        assert_eq!(ids.block_state.up(1), Some(0));
++        assert_eq!(ids.block_state.up(2), Some(1));
++        assert_eq!(ids.block_state.down(1), Some(2));
++        assert_eq!(ids.block_state.up(26685), Some(35723));
++        assert_eq!(ids.block_state.down(75722), Some(66684));
++        assert_eq!(ids.block_state.up(66685), None);
++    }
++    assert_eq!(ids.state_bits(), (15, 16));
++    assert_eq!(ids.block_state.up(1), Some(1));
++}
+diff --git a/crates/horizon-protocol/src/adapter/translate.rs b/crates/horizon-protocol/src/adapter/translate.rs
+index 0a32295..c66ac75 100644
+--- a/crates/horizon-protocol/src/adapter/translate.rs
++++ b/crates/horizon-protocol/src/adapter/translate.rs
+@@ -38,6 +38,8 @@ impl Ids {
+         match registry {
+             "minecraft:block" => self.block,
+             "minecraft:item" => self.item,
++            "minecraft:command_argument_type" => self.command_argument_type,
++            "minecraft:recipe_serializer" => self.recipe_serializer,
+             "minecraft:entity_type" => self.entity_type,
+             "minecraft:fluid" => self.fluid,
+             "minecraft:game_event" => self.game_event,
+@@ -3064,6 +3066,29 @@ mod tests {
+         super::super::ServerVersion::V26_2.ids().unwrap()
+     }
+
++    #[test]
++    fn fabric_direct_palette_roundtrip_above_u16() {
++        use crate::adapter::ids::{FabricContext, FabricRegistry};
++        let ids = super::super::ServerVersion::V1_21_1.ids().unwrap();
++        let mut context = FabricContext::default();
++        context.counts.set(FabricRegistry::State, 41000);
++        let _guard = context.enter();
++        let (old_bits, new_bits) = ids.state_bits();
++        let values: Vec<i32> = (0..4096).map(|i| 63000 + i).collect();
++        let old = Paletted::from_values(&values, Strategy::Blocks, old_bits);
++        assert_eq!(old.bits, 17);
++        let new = renumber_states(ids, &old, new_bits);
++        assert_eq!(new.bits, 17);
++        let mut w = Writer::new();
++        new.write(&mut w);
++        let mut r = Reader::new(&w.data);
++        let decoded = Paletted::read(&mut r, Strategy::Blocks, new_bits).unwrap();
++        assert_eq!(r.remaining(), 0);
++        for (i, &raw) in values.iter().enumerate() {
++            assert_eq!(ids.block_state.down(decoded.get(i)), Some(raw));
++        }
++    }
++
+     #[test]
+     fn a_26_2_chunk_section_on_the_global_palette_is_repacked_wider() {
+         let ids = ids();

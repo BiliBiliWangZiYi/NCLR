@@ -7,13 +7,13 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub(super) const MAX_STATES_PER_JAR: usize = 16_384;
 pub(super) const MAX_STATES_PER_BLOCK: usize = 4096;
-const MAX_PROPERTIES: usize = 12;
-const MAX_VALUES: usize = 256;
+pub(super) const MAX_PROPERTIES: usize = 12;
+pub(super) const MAX_VALUES: usize = 256;
 type Domains = BTreeMap<String, BTreeSet<String>>;
-type Properties = BTreeMap<String, StateProperty>;
+pub(super) type Properties = BTreeMap<String, StateProperty>;
 type Selector = BTreeMap<String, String>;
 
-fn token(s: &str) -> bool {
+pub(super) fn token(s: &str) -> bool {
     (1..=64).contains(&s.len())
         && s.bytes()
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
@@ -116,6 +116,13 @@ fn covers(rows: &BTreeSet<Selector>, properties: &Properties, count: usize) -> b
 }
 
 pub(super) fn infer(bytes: &[u8]) -> Option<(Properties, usize)> {
+    infer_declared(bytes, None)
+}
+
+pub(super) fn infer_declared(
+    bytes: &[u8],
+    declared: Option<&super::layouts::Domains>,
+) -> Option<(Properties, usize)> {
     // Enforce the JSON depth limit before the recursive multipart decoder.
     if bytes.len() > 512 * 1024 {
         return None;
@@ -164,6 +171,21 @@ pub(super) fn infer(bytes: &[u8]) -> Option<(Properties, usize)> {
         }
         _ => return None,
     }
+    if let Some(declared) = declared {
+        // An unmentioned value in multipart selects none of the matching
+        // parts. An unmentioned property in a variant is a wildcard.
+        for (key, values) in &domains {
+            let full = declared.get(key)?;
+            if !values.iter().all(|v| full.contains(v)) {
+                return None;
+            }
+        }
+        for (key, values) in declared {
+            for value in values {
+                note(&mut domains, key, value)?;
+            }
+        }
+    }
     let mut properties = Properties::new();
     let mut count = 1usize;
     for (key, values) in domains {
@@ -186,6 +208,7 @@ pub(super) fn infer(bytes: &[u8]) -> Option<(Properties, usize)> {
 #[derive(Default)]
 pub(crate) struct StateOrders {
     enums: BTreeMap<Vec<String>, Vec<String>>,
+    pub(super) declared: BTreeMap<String, super::layouts::Domains>,
 }
 
 impl StateOrders {
@@ -218,26 +241,55 @@ impl StateOrders {
     /// Index the actual local rows by Java StateDefinition ordinal. The
     /// alphabetically first property varies slowest. Local defaults and
     /// template order are independent of that ordinal (notably booleans).
+    #[cfg(test)]
     pub(crate) fn wire_ids<'a>(
         &self,
         properties: &Properties,
         first: u32,
         rows: impl Iterator<Item = &'a [(String, String)]>,
     ) -> Option<Vec<u32>> {
+        self.wire_ids_for("", properties, first, rows)
+    }
+
+    pub(crate) fn wire_ids_for<'a>(
+        &self,
+        block: &str,
+        properties: &Properties,
+        first: u32,
+        rows: impl Iterator<Item = &'a [(String, String)]>,
+    ) -> Option<Vec<u32>> {
+        if self
+            .declared
+            .get(block)
+            .is_some_and(|d| d.len() != properties.len())
+        {
+            return None;
+        }
         let mut order = Vec::new();
         let mut count = 1usize;
         for (key, property) in properties {
-            let values = match property {
-                StateProperty::Boolean => vec!["true", "false"],
-                StateProperty::Enum { values } if values.first()?.parse::<i32>().is_ok() => {
-                    property.values()
+            let values = if let Some(declared) = self.declared.get(block) {
+                let values = declared.get(key)?;
+                let local = property.values();
+                if local.len() != values.len()
+                    || !values.iter().all(|s| local.contains(&s.as_str()))
+                {
+                    return None;
                 }
-                StateProperty::Enum { values } => {
-                    let domain = self.enums.get(values)?;
-                    if domain.is_empty() {
-                        return None;
+                values.iter().map(String::as_str).collect()
+            } else {
+                match property {
+                    StateProperty::Boolean => vec!["true", "false"],
+                    StateProperty::Enum { values } if values.first()?.parse::<i32>().is_ok() => {
+                        property.values()
                     }
-                    domain.iter().map(String::as_str).collect()
+                    StateProperty::Enum { values } => {
+                        let domain = self.enums.get(values)?;
+                        if domain.is_empty() {
+                            return None;
+                        }
+                        domain.iter().map(String::as_str).collect()
+                    }
                 }
             };
             count = count.checked_mul(values.len())?;
@@ -295,6 +347,38 @@ mod tests {
                 .collect();
         }
         rows
+    }
+
+    #[test]
+    fn hidden_properties_and_block_specific_order_survive_partial_selectors() {
+        let data = br#"{"variants":{"mode=a":{"model":"x"},"mode=b":{"model":"y"}}}"#;
+        let mut layout = BTreeMap::from([
+            (
+                "hidden".to_owned(),
+                vec!["true".to_owned(), "false".to_owned()],
+            ),
+            ("mode".to_owned(), vec!["b".to_owned(), "a".to_owned()]),
+        ]);
+        let (props, n) = infer_declared(data, Some(&layout)).unwrap();
+        assert_eq!(n, 4);
+        let mut orders = StateOrders::default();
+        orders
+            .declared
+            .insert("example:left".into(), layout.clone());
+        layout.get_mut("mode").unwrap().reverse();
+        orders
+            .declared
+            .insert("example:right".into(), layout.clone());
+        let rows = rows(&props);
+        let wire = |name| orders.wire_ids_for(name, &props, 10, rows.iter().map(Vec::as_slice));
+        assert_eq!(wire("example:left"), Some(vec![13, 12, 11, 10]));
+        assert_eq!(wire("example:right"), Some(vec![12, 13, 10, 11]));
+        assert!(wire("unrelated:block").is_none());
+        layout.remove("mode");
+        assert!(infer_declared(data, Some(&layout)).is_none());
+        let partial = br#"{"multipart":[{"when":{"level":"1"},"apply":{"model":"a"}}]}"#;
+        let layout = BTreeMap::from([("level".to_owned(), vec!["0".into(), "1".into()])]);
+        assert_eq!(infer_declared(partial, Some(&layout)).unwrap().1, 2);
     }
 
     #[test]

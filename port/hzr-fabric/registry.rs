@@ -180,7 +180,7 @@ fn resolve(data: &[u8], local: &Builtin, catalog: &Catalog) -> Result<Mapping> {
 // authenticating the server's pre-translation registry order.
 const DIRECT_NAMES: &str = include_str!("wire-1.21.1.txt");
 
-fn wire_paths(key: &str) -> Option<impl Iterator<Item = &'static str>> {
+pub(super) fn wire_paths(key: &str) -> Option<impl Iterator<Item = &'static str>> {
     DIRECT_NAMES.split("\n\n").find_map(|section| {
         let (registry, paths) = section.split_once('\n')?;
         (registry == key).then(|| paths.split_ascii_whitespace())
@@ -221,9 +221,9 @@ fn normalize_direct(
             let expected = paths
                 .next()
                 .ok_or_else(|| invalid(format!("{key} 1.21.1 原版表不完整")))?;
-            if name.strip_prefix("minecraft:") != Some(expected) {
+            if name.strip_prefix("minecraft:").unwrap_or(name) != expected {
                 return Err(invalid(format!(
-                    "{key} 1.21.1 原版 ID {id} 应为 minecraft:{expected}，收到 {name}"
+                    "{key} 1.21.1 原版 ID {id} 应为 {expected}，收到 {name}"
                 )));
             }
             // Also reject inconsistent local IDs for entries that kept their names.
@@ -256,6 +256,10 @@ fn resolve_tables(
     let mut map = Mapping::default();
     if direct {
         normalize_direct(&mut tables, local, &mut map.counts)?;
+        if let Some(blocks) = tables.get(BLOCKS) {
+            let start = FabricRegistry::Block.bases().1 as usize;
+            catalog.layout.verify(&blocks.names[start..], &mut map.counts).map_err(invalid)?;
+        }
     }
     let mut seen_states = HashSet::new();
     for (key, table) in &tables {
@@ -276,6 +280,11 @@ fn resolve_tables(
             let Some((ns, _)) = entry.split_once(':') else {
                 return Err(invalid("无效条目"));
             };
+            // Pinned entries with other namespaces (e.g. command parsers)
+            // were checked against the same versioned table above.
+            if direct && FabricRegistry::for_key(key).is_some_and(|r| id < r.bases().1 as usize) {
+                continue;
+            }
             if ns == "minecraft" {
                 if ids.is_some_and(|i| i.name(id as i32) != Some(entry)) {
                     return Err(invalid(format!("{key} 未知原版条目 {entry}")));
@@ -306,10 +315,9 @@ fn resolve_tables(
                 {
                     return Err(invalid(format!("方块 {entry} 的本地状态映射无效")));
                 }
-                map.states
-                    .get_or_insert_with(|| (catalog.vanilla_states, Vec::new()))
-                    .1
-                    .extend_from_slice(states);
+                let target = &mut map.states
+                    .get_or_insert_with(|| (catalog.vanilla_states, Vec::new())).1;
+                catalog.layout.append(entry, states, target).map_err(invalid)?;
             } else if key == ITEMS {
                 if !catalog.items.contains(entry) && ids.and_then(|i| i.id(entry)).is_none() {
                     return Err(invalid(format!(
@@ -412,7 +420,7 @@ impl Handshake {
 
     pub(crate) fn direct_counts(&self) -> Option<FabricCounts> {
         match &self.registry {
-            RegistrySync::Verified(mapping) if self.direct.is_some() => Some(mapping.counts),
+            RegistrySync::Verified(mapping) if self.direct.is_some() => Some(mapping.counts.clone()),
             _ => None,
         }
     }
@@ -881,7 +889,7 @@ mod tests {
             let (wire, pinned) = FabricRegistry::for_key(key).unwrap().bases();
             let mut names: Vec<_> = wire_paths(key)
                 .unwrap()
-                .map(|p| format!("minecraft:{p}"))
+                .map(|p| if p.contains(':') { p.to_owned() } else { format!("minecraft:{p}") })
                 .collect();
             assert_eq!(names.len(), wire as usize);
             names.extend(["demo:second".to_owned(), "demo:first".to_owned()]);

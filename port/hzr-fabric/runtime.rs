@@ -17,7 +17,7 @@ use std::sync::Arc;
 const PREFIX: &str = "nclr/fabric_runtime/";
 const INDEX_LIMIT: usize = 1024 * 1024;
 const CLASS_LIMIT: usize = 256 * 1024;
-const TOTAL_LIMIT: usize = 32 * 1024 * 1024;
+pub(super) const TOTAL_LIMIT: usize = 32 * 1024 * 1024;
 
 pub(super) fn generated_path(path: &str) -> bool {
     matches!(path, "entrypoints.json" | "classes.json")
@@ -31,12 +31,12 @@ pub(super) fn generated_path(path: &str) -> bool {
             })
 }
 
-fn read_program(
+pub(super) fn visit_classes(
     m: &ContentMod,
     owner: &str,
-    enabled: &BTreeSet<String>,
     left: &mut usize,
-) -> Result<Runtime, String> {
+    mut visit: impl FnMut(&str, &[u8]) -> Result<(), String>,
+) -> Result<Entrypoints, String> {
     let mut reader = m.content.reader()?;
     let prefix = format!("assets/{}/{PREFIX}", m.id);
     let mut load = |name: &str, limit: usize| {
@@ -66,7 +66,6 @@ fn read_program(
     if !(1..=4096).contains(&index.len()) {
         return Err("class count".into());
     }
-    let mut classes = Classes::default();
     for (binary, resource) in index {
         let name = binary.replace('.', "/");
         if binary.contains('/')
@@ -83,10 +82,24 @@ fn read_program(
         *left = left
             .checked_sub(image.len())
             .ok_or("session class budget")?;
-        if classes.insert(&image).map_err(|e| e.to_string())? != name {
+        visit(&name, &image)?;
+    }
+    Ok(entries)
+}
+
+fn read_program(
+    m: &ContentMod,
+    owner: &str,
+    enabled: &BTreeSet<String>,
+    left: &mut usize,
+) -> Result<Runtime, String> {
+    let mut classes = Classes::default();
+    let entries = visit_classes(m, owner, left, |name, image| {
+        if classes.insert(image).map_err(|e| e.to_string())? != name {
             return Err("class index name mismatch".into());
         }
-    }
+        Ok(())
+    })?;
     if !entries
         .main
         .iter()

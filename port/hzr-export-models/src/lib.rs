@@ -6,6 +6,7 @@ use std::path::Path;
 #[allow(dead_code)]
 mod classfile;
 
+pub mod block_states;
 mod components;
 pub mod screens;
 pub use components::component_codecs;

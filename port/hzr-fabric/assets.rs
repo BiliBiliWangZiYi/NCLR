@@ -14,6 +14,8 @@ pub(crate) struct Catalog {
     pub blocks: BTreeMap<String, Vec<u32>>,
     pub vanilla_states: u32,
     #[serde(default)]
+    pub(super) layout: super::layouts::Mapping,
+    #[serde(default)]
     pub codecs: BTreeMap<String, String>,
     #[serde(default)]
     pub screens: super::screens::Screens,

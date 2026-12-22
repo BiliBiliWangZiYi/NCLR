@@ -262,6 +262,7 @@ fn convert_generic(
     const MAX_NAMESPACES: usize = 1024;
 
     struct Resource {
+        source: usize,
         index: usize,
         name: String,
         size: u64,
@@ -315,100 +316,114 @@ fn convert_generic(
     let mut namespace_counts: BTreeMap<String, usize> = BTreeMap::new();
     let mut paths = HashSet::new();
     let mut planned = 0u64;
-    for index in 0..jar.len() {
-        let entry = jar.by_index_raw(index).map_err(|e| e.to_string())?;
-        if entry.is_dir() {
-            continue;
-        }
-        let name = entry.name().map_err(|e| e.to_string())?.into_owned();
-        if name.contains("/nclr/fabric_runtime/") {
-            continue;
-        }
-        if name.ends_with(".class")
-            && entry.size() <= class_budget.min(256 * 1024)
-            && class_count < 4096
-        {
-            let size = entry.size();
-            drop(entry);
-            class_count += 1;
-            class_budget = class_budget.saturating_sub(size + 1);
-            let mut class = Vec::new();
-            if let Ok(file) = jar.by_index(index)
-                && file.take(size + 1).read_to_end(&mut class).is_ok()
-                && class.len() as u64 == size
+    let mut children = Vec::new();
+    let protocol = if let Some((_, descriptor)) = &meta {
+        mod_protocol::export_nested(descriptor, &mut jar, &mut |bytes| {
+            if profile == JavaProfile::V1_21_1 { children.push(bytes); }
+        })?
+    } else {
+        None
+    };
+    let mut sources = nested::archives(jar, &children, MAX_ENTRIES)?;
+    for (source, jar) in sources.iter_mut().enumerate() {
+        for index in 0..jar.len() {
+            let entry = jar.by_index_raw(index).map_err(|e| e.to_string())?;
+            if entry.is_dir() {
+                continue;
+            }
+            let name = entry.name().map_err(|e| e.to_string())?.into_owned();
+            if name.contains("/nclr/fabric_runtime/") || name.ends_with(layouts::REPORT)
+                || (source != 0 && !nested::model_asset(&name))
             {
-                ui.scan(&class);
-                for (key, codec) in hzr_export_models::component_codecs(&class) {
-                    if hints.len() >= 1024 {
-                        break;
-                    }
-                    hints.entry(key).and_modify(|v| v.clear()).or_insert(codec);
-                }
-                if entries.is_some()
-                    && !name.starts_with("META-INF/")
-                    && !name.starts_with("assets/")
-                    && !name.starts_with("data/")
-                    && name != "module-info.class"
-                    && class
-                        .get(4..8)
-                        .is_some_and(|v| matches!(v, [0, 0, 0, 45..=70]))
-                    && let Ok(binary) = hzr_java_runtime::Classes::default().insert(&class)
-                    && name.strip_suffix(".class") == Some(&binary)
-                    && class_names.insert(binary)
+                continue;
+            }
+            if name.ends_with(".class")
+                && entry.size() <= class_budget.min(256 * 1024)
+                && class_count < 4096
+            {
+                let size = entry.size();
+                drop(entry);
+                class_count += 1;
+                class_budget = class_budget.saturating_sub(size + 1);
+                let mut class = Vec::new();
+                if let Ok(file) = jar.by_index(index)
+                    && file.take(size + 1).read_to_end(&mut class).is_ok()
+                    && class.len() as u64 == size
                 {
-                    runtime_classes.push(Resource {
-                        index,
-                        name: name.clone(),
-                        size,
-                    });
+                    ui.scan(&class);
+                    for (key, codec) in hzr_export_models::component_codecs(&class) {
+                        if hints.len() >= 1024 {
+                            break;
+                        }
+                        hints.entry(key).and_modify(|v| v.clear()).or_insert(codec);
+                    }
+                    if entries.is_some()
+                        && !name.starts_with("META-INF/")
+                        && !name.starts_with("assets/")
+                        && !name.starts_with("data/")
+                        && name != "module-info.class"
+                        && class
+                            .get(4..8)
+                            .is_some_and(|v| matches!(v, [0, 0, 0, 45..=70]))
+                        && let Ok(binary) = hzr_java_runtime::Classes::default().insert(&class)
+                        && name.strip_suffix(".class") == Some(&binary)
+                        && class_names.insert(binary)
+                    {
+                        runtime_classes.push(Resource {
+                            source,
+                            index,
+                            name: name.clone(),
+                            size,
+                        });
+                    }
                 }
-            }
-            continue;
-        }
-        if name.ends_with(".class")
-            || name.ends_with(mod_protocol::SUFFIX)
-            || name.ends_with("/nclr/fabric_component_codecs.json")
-            || name.ends_with("/nclr/fabric_screens.json")
-        {
-            continue;
-        }
-        if !(name.starts_with("assets/") || name.starts_with("data/")) {
-            continue;
-        }
-        if horizon_mod_package::content::check_path(&name).is_err() {
-            continue;
-        }
-        let mut parts = name.splitn(3, '/');
-        let top = parts.next().unwrap_or("");
-        let ns = parts.next().unwrap_or("");
-        let rest = parts.next().unwrap_or("");
-        if is_shared_namespace(ns) {
-            if !shared_path_allowed(top, ns, rest) {
                 continue;
             }
-        } else if !valid_generic_namespace(ns) {
-            continue;
-        } else {
-            if !namespaces.contains(ns) && namespaces.len() >= MAX_NAMESPACES {
+            if name.ends_with(".class")
+                || name.ends_with(mod_protocol::SUFFIX)
+                || name.ends_with("/nclr/fabric_component_codecs.json")
+                || name.ends_with("/nclr/fabric_screens.json")
+            {
                 continue;
             }
-            namespaces.insert(ns.to_owned());
-            *namespace_counts.entry(ns.to_owned()).or_default() += 1;
+            if !(name.starts_with("assets/") || name.starts_with("data/")) {
+                continue;
+            }
+            if horizon_mod_package::content::check_path(&name).is_err() {
+                continue;
+            }
+            let mut parts = name.splitn(3, '/');
+            let top = parts.next().unwrap_or("");
+            let ns = parts.next().unwrap_or("");
+            let rest = parts.next().unwrap_or("");
+            if is_shared_namespace(ns) {
+                if !shared_path_allowed(top, ns, rest) {
+                    continue;
+                }
+            } else if !valid_generic_namespace(ns) {
+                continue;
+            } else {
+                if !namespaces.contains(ns) && namespaces.len() >= MAX_NAMESPACES {
+                    continue;
+                }
+                namespaces.insert(ns.to_owned());
+                *namespace_counts.entry(ns.to_owned()).or_default() += 1;
+            }
+            if !paths.insert(name.to_ascii_lowercase()) {
+                continue;
+            }
+            let size = entry.size();
+            if size > MAX_FILE {
+                continue;
+            }
+            planned = planned
+                .checked_add(size)
+                .ok_or("JAR resource size overflow")?;
+            if planned > MAX_EXPANDED {
+                return Err(EXPANDED_LIMIT_ERROR.into());
+            }
+            candidates.push(Resource { source, index, name, size });
         }
-        if !paths.insert(name.to_ascii_lowercase()) {
-            continue;
-        }
-        let size = entry.size();
-        if size > MAX_FILE {
-            continue;
-        }
-        planned = planned
-            .checked_add(size)
-            .ok_or("JAR resource size overflow")?;
-        if planned > MAX_EXPANDED {
-            return Err(EXPANDED_LIMIT_ERROR.into());
-        }
-        candidates.push(Resource { index, name, size });
     }
     if meta.is_none() && candidates.is_empty() {
         return Err("JAR does not contain Fabric metadata or usable assets/data".into());
@@ -466,9 +481,7 @@ fn convert_generic(
         .map_err(|e| e.to_string())?;
     out.write_all(manifest.as_bytes())
         .map_err(|e| e.to_string())?;
-    if let Some((_, meta)) = &meta
-        && let Some(data) = mod_protocol::export(meta, &mut jar)?
-    {
+    if let Some(data) = protocol {
         expanded += data.len() as u64;
         out.start_file(mod_protocol::path(&id), opts)
             .map_err(|e| e.to_string())?;
@@ -539,7 +552,7 @@ fn convert_generic(
     }
     let mut copied = 0;
     for resource in candidates {
-        let mut entry = jar.by_index(resource.index).map_err(|e| e.to_string())?;
+        let mut entry = sources[resource.source].by_index(resource.index).map_err(|e| e.to_string())?;
         let mut data = Vec::with_capacity(resource.size as usize);
         entry
             .by_ref()
@@ -587,6 +600,7 @@ fn convert_generic(
         }
         copied += 1;
     }
+    let jar = &mut sources[0];
     let mut class_index = BTreeMap::new();
     for resource in runtime_classes {
         let mut entry = jar.by_index(resource.index).map_err(|e| e.to_string())?;
@@ -1004,6 +1018,9 @@ fn shared_path_allowed(top: &str, namespace: &str, rest: &str) -> bool {
 }
 
 mod assets;
+mod layouts;
+#[cfg(not(target_arch = "wasm32"))]
+mod nested;
 mod registry;
 pub mod runtime;
 pub mod screens;
@@ -1013,6 +1030,7 @@ pub use assets::apply_armor_tags;
 pub(crate) use assets::{Catalog, prepare_assets};
 pub(crate) use registry::Handshake;
 pub(crate) use states::StateOrders;
+pub(crate) use layouts::Layouts;
 
 #[cfg(test)]
 mod tests {
@@ -1334,6 +1352,44 @@ mod tests {
         let (_, bytes) = convert_generic(&current, V26_3).unwrap();
         let m = horizon_mod_package::Package::read_stream(std::io::Cursor::new(bytes)).unwrap().manifest;
         assert_eq!(jar_version(&m), Some(V26_3));
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn nested_assets_require_a_declared_child_and_cannot_override_the_owner() {
+        use horizon_mod_package::mod_list::JavaProfile::*;
+        let child = make_jar(&[
+            ("fabric.mod.json", br#"{"id":"art","version":"1"}"#),
+            ("assets/art/models/item/gear.json", b"{}"),
+            ("assets/art/blockstates/gear.json", br#"{"variants":{"":{"model":"art:block/gear"}}}"#),
+            ("assets/art/models/block/gear.json", br#"{"child":true}"#),
+            ("assets/art/nclr/state_report.json", b"{}"),
+            ("assets/art/nclr/fabric_runtime/entrypoints.json", b"{}"),
+            ("data/art/recipes/gear.json", b"{}"),
+        ]);
+        let extra = make_jar(&[
+            ("fabric.mod.json", br#"{"id":"extra","version":"1"}"#),
+            ("assets/extra/models/item/skipped.json", b"{}"),
+        ]);
+        let jar = make_jar(&[
+            ("fabric.mod.json", br#"{"id":"bundle","version":"1","jars":[{"file":"nested/art.jar"}]}"#),
+            ("assets/bundle/nclr/state_report.json", b"{}"),
+            ("assets/art/models/block/gear.json", b"{}"),
+            ("nested/art.jar", &child),
+            ("nested/extra.jar", &extra),
+        ]);
+        let (_, package) = convert_generic(&jar, V1_21_1).unwrap();
+        let names = package_names(&package);
+        assert!(names.iter().any(|p| p == "assets/art/items/gear.json"));
+        assert!(names.iter().any(|p| p == "assets/art/blockstates/gear.json"));
+        assert!(!names.iter().any(|p| p.contains("skipped") || p.contains("state_report")
+            || p.contains("fabric_runtime") || p.starts_with("data/")));
+        let mut zip = zip::ZipArchive::new(std::io::Cursor::new(package)).unwrap();
+        let mut bytes = Vec::new();
+        std::io::Read::read_to_end(&mut zip.by_name("assets/art/models/block/gear.json").unwrap(), &mut bytes).unwrap();
+        assert_eq!(bytes, b"{}");
+        let (_, other) = convert_generic(&jar, V26_3).unwrap();
+        assert!(!package_names(&other).iter().any(|p| p.contains("/blockstates/")));
     }
 
     #[test]

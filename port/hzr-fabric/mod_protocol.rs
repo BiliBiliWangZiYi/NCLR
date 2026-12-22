@@ -250,6 +250,15 @@ pub(super) fn export(
     meta: &Value,
     jar: &mut Archive<'_>,
 ) -> std::result::Result<Option<Vec<u8>>, String> {
+    export_nested(meta, jar, &mut |_| {})
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn export_nested(
+    meta: &Value,
+    jar: &mut Archive<'_>,
+    visit: &mut dyn FnMut(Vec<u8>),
+) -> std::result::Result<Option<Vec<u8>>, String> {
     fn collect(
         meta: &Value,
         jar: &mut Archive<'_>,
@@ -257,6 +266,7 @@ pub(super) fn export(
         budget: &mut u64,
         entries: &mut usize,
         mods: &mut Vec<Metadata>,
+        visit: &mut dyn FnMut(Vec<u8>),
     ) {
         use std::io::Read;
         let Some(metadata) = Metadata::parse(meta, depth != 0) else {
@@ -289,14 +299,20 @@ pub(super) fn export(
             if let Ok(mut child) = Archive::new(std::io::Cursor::new(bytes.as_slice()))
                 && let Ok(Some((_, descriptor))) = read_manifest(&mut child)
             {
-                collect(&descriptor, &mut child, depth + 1, budget, entries, mods);
+                collect(&descriptor, &mut child, depth + 1, budget, entries, mods, visit);
+                if Metadata::parse(&descriptor, true).is_some()
+                    && child.file_names().flatten().any(|name| super::nested::model_asset(&name))
+                {
+                    drop(child);
+                    visit(bytes);
+                }
             }
         }
     }
     let mut mods = Vec::new();
     let mut budget = 32 * 1024 * 1024;
     let mut entries = 128;
-    collect(meta, jar, 0, &mut budget, &mut entries, &mut mods);
+    collect(meta, jar, 0, &mut budget, &mut entries, &mut mods, visit);
     if mods.is_empty() {
         return Ok(None);
     }
