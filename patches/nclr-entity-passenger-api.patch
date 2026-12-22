@@ -110,7 +110,7 @@ index 4b06125..56c70b8 100644
              // Boats, minecarts, primed TNT and cushions seated their
              // riders above, each in its own seat and from the
 diff --git a/crates/horizon-client/src/game/modding/native_entity_riding.rs b/crates/horizon-client/src/game/modding/native_entity_riding.rs
-index 46ac331..ea2736a 100644
+index 46ac331..996e101 100644
 --- a/crates/horizon-client/src/game/modding/native_entity_riding.rs
 +++ b/crates/horizon-client/src/game/modding/native_entity_riding.rs
 @@ -74,6 +74,24 @@ impl Game<'_> {
@@ -149,7 +149,16 @@ index 46ac331..ea2736a 100644
          }
          None
      }
-@@ -672,9 +688,7 @@ impl Game<'_> {
+@@ -651,6 +667,8 @@ impl Game<'_> {
+             | Target::Stand(id)
+             | Target::Other(id)
+             | Target::General(id) => id,
++            Target::Player => self.native_acting_entity(),
++            Target::Guest(conn) => self.command_guest(conn)?.entity_id,
+             _ => return None,
+         };
+         if self.entity(vehicle_id).is_none()
+@@ -672,9 +690,7 @@ impl Game<'_> {
              if rider == Target::Mob(id) {
                  return None;
              }
@@ -160,7 +169,7 @@ index 46ac331..ea2736a 100644
          }
          if current.is_some() {
              return None;
-@@ -735,6 +749,16 @@ impl Game<'_> {
+@@ -735,6 +751,16 @@ impl Game<'_> {
                      return None;
                  }
              }
@@ -177,7 +186,7 @@ index 46ac331..ea2736a 100644
              _ => return None,
          }
          Some(vehicle_id)
-@@ -821,6 +845,26 @@ impl Game<'_> {
+@@ -821,6 +847,26 @@ impl Game<'_> {
          }
          any
      }
