@@ -973,6 +973,9 @@ static BOOL NCLRAuthCanRenewAccount(NSString *accountKey) {
 
 extern uint32_t horizon_ios_boot_stage(int reset);
 extern uint32_t horizon_ios_menu_tasks(int reset);
+extern void horizon_ios_attach_launcher(void);
+extern int horizon_ios_launcher_parked(void);
+extern int horizon_ios_resume_title(void);
 
 // Keep the launcher and winit windows independent. Never take key status
 // from winit or make this window a candidate for the touch bridge.
@@ -983,6 +986,8 @@ extern uint32_t horizon_ios_menu_tasks(int reset);
 @end
 
 @interface NCLRGameLoading : UIViewController
+@property(nonatomic, copy) NSData *gameIdentity;
+@property(nonatomic, copy) dispatch_block_t didReturn;
 @property(nonatomic, strong) NCLRLoadingWindow *overlay;
 @property(nonatomic, strong) UILabel *status;
 @property(nonatomic, strong) UILabel *count;
@@ -1207,7 +1212,15 @@ extern uint32_t horizon_ios_menu_tasks(int reset);
 }
 @end
 
+@class NCLRDisplayCadence;
+static void NCLRShowLauncher(NCLRDisplayCadence *cadence, CADisplayLink *link);
+
 @interface NCLRDisplayCadence : NSObject
+@property(nonatomic, weak) CADisplayLink *display;
+@property(nonatomic, weak) UIWindow *launcher;
+@property(nonatomic, weak) UIWindow *game;
+@property(nonatomic, copy) NSData *gameIdentity;
+@property(nonatomic, copy) dispatch_block_t didReturn;
 @property(nonatomic, strong) NCLRGameLoading *loading;
 - (void)displayTick:(CADisplayLink *)link;
 @end
@@ -1218,8 +1231,7 @@ extern uint32_t horizon_ios_menu_tasks(int reset);
         [self.loading refresh];
         if (!self.loading.overlay) self.loading = nil;
     }
-    // Keep the iOS display cadence request active. Metal presents via VSync.
-    (void)link;
+    if (!link.paused && horizon_ios_launcher_parked()) NCLRShowLauncher(self, link);
 }
 @end
 
@@ -6594,6 +6606,118 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
 }
 @end
 
+// The engine holds its login in memory after consuming the one-shot file.
+// Compare the exact login used at cold launch without retaining a second token.
+static NSData *NCLRGameIdentity(NSDictionary *account, NSString *token) {
+    // Reopening a save under a different set of loaded mods can lose its
+    // custom blocks. Compare the launch selection and installed file metadata.
+    NSFileManager *files = NSFileManager.defaultManager;
+    NSString *directory = NCLRStore.shared.modsDirectory;
+    NSArray *names = [files contentsOfDirectoryAtPath:directory error:nil];
+    if (!names) return nil;
+    NSMutableArray *mods = [NSMutableArray array];
+    for (NSString *name in [names sortedArrayUsingSelector:@selector(compare:)]) {
+        if (![name.pathExtension.lowercaseString isEqualToString:@"hmod"]) continue;
+        NSString *path = [directory stringByAppendingPathComponent:name];
+        NSDictionary *attrs = [files attributesOfItemAtPath:path error:nil];
+        if (!attrs) return nil;
+        [mods addObject:@[name, attrs[NSFileSize] ?: @0, attrs[NSFileSystemFileNumber] ?: @0,
+                          @([attrs[NSFileModificationDate] timeIntervalSince1970])]];
+    }
+    NSArray *values = @[NCLRStore.shared.selectedVersion ?: @"", mods, NCLRReadModSwitches(),
+                        @(NCLRGuestStackMiB()), @(NCLRWasmMemoryMib()), @(NCLRReadCallBudget()),
+                        NCLRActiveTouchController(), @(NCLRMoreServerVersionsEnabled()),
+                        account[@"key"] ?: @"", account[@"type"] ?: @"",
+                        account[@"uuid"] ?: @"", account[@"name"] ?: @"",
+                        account[@"api"] ?: @"", token ?: @""];
+    NSData *data = [NSJSONSerialization dataWithJSONObject:values options:NSJSONWritingSortedKeys error:nil];
+    if (!data) return nil;
+    unsigned char digest[CC_SHA256_DIGEST_LENGTH];
+    CC_SHA256(data.bytes, (CC_LONG)data.length, digest);
+    return [NSData dataWithBytes:digest length:sizeof digest];
+}
+
+// Retained by the one display link until winit actually returns. Pausing the
+// link stops polling on the launcher without installing a second run loop.
+static __weak NCLRDisplayCadence *NCLRActiveGame;
+
+static void NCLRStartGameGyro(UIWindowScene *scene) {
+    NCLRInputPreferences *input = NCLRInputPreferences.shared;
+    if (input.gyroEnabled) {
+        [NCLRGyro.shared startWithScene:scene sensitivity:input.gyroSensitivity
+                                invertX:input.gyroInvertX invertY:input.gyroInvertY];
+    }
+}
+
+static void NCLRPauseGameServices(void) {
+    NCLRSetPressureForeground(false);
+    atomic_store(&NCLRGameRunning, false);
+    NCLRFinishGameBackground(NO);
+    NCLRHardwareGameActive = NO;
+    [NCLRHardwareInput.shared refreshPointerLock];
+    [NCLRHardwareInput.shared stop];
+    [NCLRGyro.shared stop];
+    NCLRGameAudioActive = NO;
+    [[AVAudioSession sharedInstance] setActive:NO
+                                   withOptions:AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation
+                                         error:nil];
+}
+
+static void NCLRShowLauncher(NCLRDisplayCadence *cadence, CADisplayLink *link) {
+    UIWindow *launcher = cadence.launcher;
+    UIWindowScene *scene = launcher.windowScene;
+    if (scene && scene.activationState != UISceneActivationStateForegroundActive) return;
+    UIWindow *game = nil;
+    for (UIWindow *window in scene.windows) {
+        if (!window.hidden && [NSStringFromClass(window.class) isEqualToString:@"WinitUIWindow"]) {
+            game = window;
+            if (window.isKeyWindow) break;
+        }
+    }
+    if (!game) {
+        // Do not leave a frozen title on screen if a host replaces our window.
+        if (horizon_ios_resume_title()) horizon_ios_audio_output_changed();
+        return;
+    }
+    cadence.game = game;
+    link.paused = YES;
+    [cadence.loading dismissLoading];
+    cadence.loading = nil;
+    NCLRPauseGameServices();
+    if (NCLRLaunchProbeTimer) NCLRLaunchProbeStop();
+    launcher.userInteractionEnabled = YES;
+    [launcher makeKeyAndVisible];
+    game.hidden = YES;
+    if (cadence.didReturn) cadence.didReturn();
+    NCLRLog(@"title parked: footprint=%.1fMB", NCLRLaunchMemoryNow().footprint_mb);
+}
+
+static BOOL NCLRResumeTitle(UIWindow *launcher) {
+    NCLRDisplayCadence *cadence = NCLRActiveGame;
+    UIWindow *game = cadence.game;
+    if (!game || cadence.launcher != launcher || !cadence.display.paused ||
+        game.windowScene != launcher.windowScene ||
+        launcher.windowScene.activationState != UISceneActivationStateForegroundActive ||
+        !horizon_ios_resume_title()) return NO;
+    NCLRHardwareGameActive = YES;
+    NCLRGameAudioActive = YES;
+    NCLRConfigureAudioSessionForMixing();
+    horizon_ios_audio_output_changed();
+    atomic_store(&NCLRGameRunning, true);
+    NCLRSetPressureForeground(true);
+    launcher.userInteractionEnabled = NO;
+    [game makeKeyAndVisible];
+    launcher.hidden = YES;
+    horizon_ios_set_mouse_look_sensitivity(NCLRInputPreferences.shared.mouseLookSensitivity);
+    [NCLRHardwareInput.shared start];
+    [NCLRHardwareInput.shared startTouchHaptics];
+    NCLRStartGameGyro(game.windowScene);
+    cadence.display.paused = NO;
+    CFRunLoopWakeUp(CFRunLoopGetMain());
+    NCLRLog(@"title resumed: footprint=%.1fMB", NCLRLaunchMemoryNow().footprint_mb);
+    return YES;
+}
+
 @interface NCLRGameLaunchCoordinator : NSObject
 + (int)runFromWindow:(UIWindow *)launcherWindow resources:(NSString *)resources
             gameHome:(NSString *)game sessionPath:(NSString *)sessionPath loading:(NCLRGameLoading *)loading;
@@ -6616,6 +6740,9 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
     // UIApplicationMain.
     NCLRDisplayCadence *cadence = [NCLRDisplayCadence new];
     cadence.loading = loading;
+    cadence.launcher = launcherWindow;
+    cadence.gameIdentity = loading.gameIdentity;
+    cadence.didReturn = loading.didReturn;
     launcherWindow.userInteractionEnabled = NO;
     [launcherWindow resignKeyWindow];
     launcherWindow.hidden = YES;
@@ -6624,12 +6751,10 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
                                                  : CAFrameRateRangeMake(30, 60, 60);
     [display addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
     NCLRInputPreferences *input = NCLRInputPreferences.shared;
-    if (input.gyroEnabled) {
-        [NCLRGyro.shared startWithScene:launcherWindow.windowScene
-                            sensitivity:input.gyroSensitivity
-                                invertX:input.gyroInvertX
-                                invertY:input.gyroInvertY];
-    }
+    cadence.display = display;
+    NCLRActiveGame = cadence;
+    horizon_ios_attach_launcher();
+    NCLRStartGameGyro(launcherWindow.windowScene);
     // The engine reports load failures on stderr; on a phone that goes to the
     // system log, which the person cannot read. Keep a copy beside the game
     // files so a failing world can be diagnosed from the device.
@@ -6713,12 +6838,14 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
     id background = [NSNotificationCenter.defaultCenter
         addObserverForName:UIApplicationDidEnterBackgroundNotification
         object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
+            if (!atomic_load(&NCLRGameRunning)) return;
             NCLRSetPressureForeground(false);
             NCLRBeginGameBackground();
         }];
     id foreground = [NSNotificationCenter.defaultCenter
         addObserverForName:UIApplicationWillEnterForegroundNotification
         object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
+            if (!atomic_load(&NCLRGameRunning)) return;
             NCLRFinishGameBackground(NO);
             NCLRSetPressureForeground(true);
         }];
@@ -6740,13 +6867,12 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
     [cadence.loading dismissLoading];
     cadence.loading = nil;
     unsetenv("NCLR_PHYSICAL_MIB");
-    NCLRSetPressureForeground(false);
-    atomic_store(&NCLRGameRunning, false);
+    NCLRActiveGame = nil;
+    NCLRPauseGameServices();
     unsetenv("NCLR_LIMIT_MIB");
     NCLRLaunchProbeStop();
     [NSNotificationCenter.defaultCenter removeObserver:background];
     [NSNotificationCenter.defaultCenter removeObserver:foreground];
-    NCLRFinishGameBackground(NO);
     unsetenv("NCLR_SHOW_TOUCH_CURSOR");
     unsetenv("NCLR_VIRTUAL_CURSOR_PNG");
     unsetenv("NCLR_VIRTUAL_CURSOR_POINTS");
@@ -6754,19 +6880,9 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
     unsetenv("NCLR_MENU_CURSOR_SIZE_POINTS");
     unsetenv("HORIZON_IOS_TOUCH_CONTROLLER");
     NCLRLog(@"engine returned %d", result);
-    NCLRHardwareGameActive = NO;
-    [NCLRHardwareInput.shared refreshPointerLock];
-    [NCLRHardwareInput.shared stop];
-    [NCLRGyro.shared stop];
     [display invalidate];
     unsetenv("HORIZON_SESSION_FILE");
     [files removeItemAtPath:sessionPath error:nil];
-    NCLRGameAudioActive = NO;
-    // Hand the output back so a player that was paused by the game (Apple
-    // Music, a picture-in-picture video) can resume the moment it closes.
-    [[AVAudioSession sharedInstance] setActive:NO
-                                   withOptions:AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation
-                                         error:nil];
     launcherWindow.userInteractionEnabled = YES;
     [launcherWindow makeKeyAndVisible];
     return result;
@@ -6982,7 +7098,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     [center addObserver:self selector:@selector(prepareProgress:) name:NCLRPrepareProgressNotification object:nil];
     [center addObserver:self selector:@selector(prepareFinished:) name:NCLRPrepareFinishedNotification object:nil];
     [self updateLaunchControlsAnimated:NO];
-    if ([NSProcessInfo.processInfo.arguments containsObject:@"--nclr-autostart"]) {
+    if (!NCLRActiveGame && [NSProcessInfo.processInfo.arguments containsObject:@"--nclr-autostart"]) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             [weakSelf launchTapped];
         });
@@ -6992,7 +7108,8 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
 - (void)updateLaunchControlsAnimated:(BOOL)animated {
     NCLRResourcePreparer *preparer = NCLRResourcePreparer.shared;
     BOOL preparing = preparer.preparing;
-    NSString *title = self.checkingAccount ? @"正在验证账号…" : @"启动游戏";
+    NSString *title = self.checkingAccount ? @"正在验证账号…"
+        : NCLRActiveGame ? @"重新启动游戏" : @"启动游戏";
     if (preparing) {
         title = preparer.cancelRequested ? @"正在取消…"
             : preparer.cancellable ? @"正在下载游戏资源…" : @"正在组装游戏资源…";
@@ -7120,6 +7237,17 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
         return;
     }
 
+    NSData *identity = NCLRGameIdentity(account, token);
+    if (NCLRActiveGame) {
+        // Never enter horizon_ios_run twice, even if a second tap was queued.
+        if (![NCLRActiveGame.gameIdentity isEqual:identity]) {
+            [self showLaunchError:@"账号、模组或启动配置已变更，或无法核对。请完全关闭并重新打开 NCLR 后再启动游戏。"];
+        } else if (!NCLRResumeTitle(self.view.window)) {
+            [self showLaunchError:@"游戏窗口暂时无法恢复，请回到前台后重试。"];
+        }
+        return;
+    }
+
     NSString *touchController = NCLRActiveTouchController();
     NSError *touchError = nil;
     BOOL touchReady = YES;
@@ -7192,6 +7320,14 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     }
     UIWindow *window = self.view.window;
     NCLRGameLoading *loading = [NCLRGameLoading new];
+    loading.gameIdentity = identity;
+    __weak typeof(self) weakHome = self;
+    loading.didReturn = ^{
+        NCLRHomeController *home = weakHome;
+        home.prepareStatus = @"已返回启动器。更换账号、模组或启动配置后需重新打开 NCLR。";
+        [home refreshCounts];
+        [home updateLaunchControlsAnimated:NO];
+    };
     self.launchScheduled = YES;
     [loading presentInScene:window.windowScene];
     [loading afterFirstFrame:^{

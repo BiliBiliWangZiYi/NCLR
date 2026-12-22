@@ -148,6 +148,11 @@ if nclr_uses_swift_sidebar "$SOURCE"; then
         grep -Fq '_OBJC_CLASS_$_NCLRLauncherModalToolbar' "$UPLOAD/symbols.txt"
         grep -Fq '+[NCLRGameLaunchCoordinator runFromWindow:resources:gameHome:sessionPath:loading:]' "$UPLOAD/symbols.txt"
         grep -Fq '_horizon_ios_run' "$UPLOAD/symbols.txt"
+        if grep -Fq horizon_ios_resume_title "$SOURCE"; then
+            grep -Fq '_horizon_ios_attach_launcher' "$UPLOAD/symbols.txt"
+            grep -Fq '_horizon_ios_launcher_parked' "$UPLOAD/symbols.txt"
+            grep -Fq '_horizon_ios_resume_title' "$UPLOAD/symbols.txt"
+        fi
     fi
     grep -Fq 's11NCLRSidebar' "$UPLOAD/symbols.txt"
     grep -Fq '/SwiftUI.framework/SwiftUI' "$UPLOAD/libraries.txt"

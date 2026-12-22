@@ -128,6 +128,14 @@ TOAST_PATCH="$ROOT/patches/nclr-advancement-toasts.patch"
 COMMAND_PATCH="$ROOT/patches/nclr-clicked-commands.patch"
 BOOK_PROMPT_PATCH="$ROOT/patches/nclr-book-prompt.patch"
 MENU_PROGRESS_PATCH="$ROOT/patches/nclr-menu-progress.patch"
+RETURN_PATCH="$ROOT/patches/nclr-launcher-return.patch"
+# RETURN_PATCH extends the resume guard. Verify the pair in reverse order
+# in scratch so repeated preparations also recognize the original overlay.
+return_applied=false
+if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$RETURN_PATCH" 2>/dev/null; then
+    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$IOS_RENDER_RESUME_PATCH" "$RETURN_PATCH"
+    return_applied=true
+fi
 
 # Existing builds may already have any of the independent overlays below.
 # Include them in the scratch reverse check: the preview and passenger
@@ -135,10 +143,14 @@ MENU_PROGRESS_PATCH="$ROOT/patches/nclr-menu-progress.patch"
 check_current_overlays() {
     local overlay
     for overlay in "$PREVIEW_RENDER_PATCH" "$VISIBILITY_PATCH" "$TERRAIN_GUARDS_PATCH" "$PASSENGER_API_PATCH" "$FRAMEGEN_PATCH" "$GRAPHICS_PREFS_PATCH" "$IOS_RENDER_RESUME_PATCH" "$GAME_LOADING_PATCH" "$BRANDING_PATCH" "$TOAST_PATCH" "$COMMAND_PATCH" "$BOOK_PROMPT_PATCH" "$MENU_PROGRESS_PATCH"; do
-        if apply_horizon_patch --reverse --check "$overlay" 2>/dev/null; then
+        if { [ "$overlay" = "$IOS_RENDER_RESUME_PATCH" ] && [ "$return_applied" = true ]; } ||
+           apply_horizon_patch --reverse --check "$overlay" 2>/dev/null; then
             set -- "$@" "$overlay"
         fi
     done
+    if [ "$return_applied" = true ]; then
+        set -- "$@" "$RETURN_PATCH"
+    fi
     python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$@"
 }
 
@@ -393,7 +405,7 @@ if ! apply_horizon_patch --reverse --check "$GRAPHICS_PREFS_PATCH" 2>/dev/null; 
     apply_horizon_patch "$GRAPHICS_PREFS_PATCH"
 fi
 
-if ! apply_horizon_patch --reverse --check "$IOS_RENDER_RESUME_PATCH" 2>/dev/null; then
+if [ "$return_applied" = false ] && ! apply_horizon_patch --reverse --check "$IOS_RENDER_RESUME_PATCH" 2>/dev/null; then
     apply_horizon_patch "$IOS_RENDER_RESUME_PATCH"
 fi
 
@@ -415,6 +427,9 @@ if ! apply_horizon_patch --reverse --check "$BOOK_PROMPT_PATCH" 2>/dev/null; the
 fi
 if ! apply_horizon_patch --reverse --check "$MENU_PROGRESS_PATCH" 2>/dev/null; then
     apply_horizon_patch "$MENU_PROGRESS_PATCH"
+fi
+if [ "$return_applied" = false ]; then
+    apply_horizon_patch "$RETURN_PATCH"
 fi
 python3 "$ROOT/scripts/brand-client.py" "$HORIZON_DIR"
 

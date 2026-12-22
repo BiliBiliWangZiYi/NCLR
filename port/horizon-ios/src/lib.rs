@@ -206,6 +206,30 @@ pub extern "C" fn horizon_ios_pointer_hidden() -> i32 {
     }
 }
 
+/// Only the full launcher has a window to return to.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_attach_launcher() {
+    #[cfg(target_os = "ios")]
+    horizon_client::entry::ios_launcher::attach();
+}
+
+/// Acknowledge only after the event loop has checked the title and drained rendering.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_launcher_parked() -> i32 {
+    #[cfg(target_os = "ios")]
+    { i32::from(horizon_client::entry::ios_launcher::parked()) }
+    #[cfg(not(target_os = "ios"))]
+    { 0 }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_resume_title() -> i32 {
+    #[cfg(target_os = "ios")]
+    { i32::from(horizon_client::entry::ios_launcher::resume()) }
+    #[cfg(not(target_os = "ios"))]
+    { 0 }
+}
+
 /// Read the startup checkpoint, or reset it before starting another session.
 #[unsafe(no_mangle)]
 pub extern "C" fn horizon_ios_boot_stage(reset: i32) -> u32 {
