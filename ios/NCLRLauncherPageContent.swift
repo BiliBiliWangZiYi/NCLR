@@ -729,6 +729,17 @@ private struct LauncherPage: View {
                         launchButton(height: barHeight)
                             .frame(width: min(size.width * 0.32, 244))
                     }
+                    if model.flag("memoryExit") {
+                        Label("上次游戏疑似因可用内存不足而闪退，建议调低渲染距离。", systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.yellow)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, 10).padding(.vertical, 5)
+                            .frame(maxWidth: 320, alignment: .trailing)
+                            .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 9))
+                            .accessibilityIdentifier("nclr.home.memoryExit")
+                    }
                 }
                 .padding(.leading, edge)
                 .padding(.trailing, trailing)

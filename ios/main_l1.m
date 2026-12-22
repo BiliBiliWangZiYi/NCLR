@@ -32,6 +32,8 @@
 #include <execinfo.h>
 #include <signal.h>
 #include <stdatomic.h>
+#include <pthread.h>
+#include <errno.h>
 #import <mach/mach.h>
 #include <os/proc.h>
 
@@ -584,9 +586,20 @@ static void NCLRRecoverGameAudio(NSString *why) {
 
 static char NCLRCrashLogPath[PATH_MAX];
 
+// A foreground jetsam kill gives us no exit callback. Leave a marker only
+// while memory is critical, and exclude known fatal signals and clean exits.
+static char NCLRPressurePath[PATH_MAX];
+static atomic_bool NCLRGameRunning;
+static BOOL NCLRPreviousMemoryExit;
+
+static void NCLRClearPressureOnExit(void) {
+    if (atomic_load(&NCLRGameRunning)) unlink(NCLRPressurePath);
+}
+
 /// Async-signal-safe enough for a last word: the path was copied at install
 /// time, and only open/write/backtrace are used before re-raising.
 static void NCLRWriteCrashAndReraise(int signalNumber) {
+    NCLRClearPressureOnExit();
     int descriptor = open(NCLRCrashLogPath, O_WRONLY | O_APPEND | O_CREAT, 0644);
     if (descriptor >= 0) {
         char header[128];
@@ -681,6 +694,46 @@ static NCLRLaunchMemory NCLRLaunchMemoryNow(void) {
     return memory;
 }
 
+static pthread_mutex_t NCLRPressureLock = PTHREAD_MUTEX_INITIALIZER;
+static bool NCLRPressureForeground;
+static bool NCLRPressureMarked;
+static uint64_t NCLRWarningUntilMs;
+
+// Serialize the launch probe with UIKit lifecycle and warning callbacks.
+// Only transitions touch disk. Zero available memory can mean unknown.
+static void NCLRUpdatePressure(bool foreground, bool warning, uint64_t now, size_t available) {
+    if (!foreground) NCLRWarningUntilMs = 0;
+    else if (warning) NCLRWarningUntilMs = now + 5000;
+    size_t threshold = (NCLRPressureMarked ? 192u : 128u) * 1024u * 1024u;
+    bool critical = foreground && (now < NCLRWarningUntilMs ||
+                                   (available > 0 && available <= threshold));
+    if (critical == NCLRPressureMarked) return;
+    if (critical) {
+        int fd = open(NCLRPressurePath, O_WRONLY | O_CREAT, 0600);
+        if (fd < 0) return;
+        close(fd);
+    } else if (unlink(NCLRPressurePath) != 0 && errno != ENOENT) {
+        return;
+    }
+    NCLRPressureMarked = critical;
+}
+
+static void NCLRSetPressureForeground(bool foreground) {
+    pthread_mutex_lock(&NCLRPressureLock);
+    NCLRPressureForeground = foreground;
+    NCLRUpdatePressure(foreground, false, NCLRMonotonicMs(),
+                       foreground ? os_proc_available_memory() : 0);
+    pthread_mutex_unlock(&NCLRPressureLock);
+}
+
+static void NCLRSamplePressure(bool warning) {
+    pthread_mutex_lock(&NCLRPressureLock);
+    if (NCLRPressureForeground) {
+        NCLRUpdatePressure(true, warning, NCLRMonotonicMs(), os_proc_available_memory());
+    }
+    pthread_mutex_unlock(&NCLRPressureLock);
+}
+
 static void NCLRLaunchProbeSample(void) {
     if (!atomic_load_explicit(&NCLRLaunchProbeRunning, memory_order_relaxed)) return;
     uint64_t now = NCLRMonotonicMs();
@@ -749,7 +802,11 @@ static void NCLRLaunchProbeStart(void) {
     dispatch_source_set_timer(timer,
                               dispatch_time(DISPATCH_TIME_NOW, 250ull * NSEC_PER_MSEC),
                               250ull * NSEC_PER_MSEC, 50ull * NSEC_PER_MSEC);
-    dispatch_source_set_event_handler(timer, ^{ NCLRLaunchProbeSample(); });
+    dispatch_source_set_event_handler(timer, ^{
+        NCLRLaunchProbeSample();
+        // Keep checking after the startup diagnostics window ends.
+        NCLRSamplePressure(false);
+    });
     NCLRLaunchProbeTimer = timer;
     dispatch_resume(timer);
 
@@ -6407,13 +6464,18 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
     id background = [NSNotificationCenter.defaultCenter
         addObserverForName:UIApplicationDidEnterBackgroundNotification
         object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
+            NCLRSetPressureForeground(false);
             NCLRBeginGameBackground();
         }];
     id foreground = [NSNotificationCenter.defaultCenter
         addObserverForName:UIApplicationWillEnterForegroundNotification
         object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
             NCLRFinishGameBackground(NO);
+            NCLRSetPressureForeground(true);
         }];
+    NCLRPreviousMemoryExit = NO;
+    atomic_store(&NCLRGameRunning, true);
+    NCLRSetPressureForeground(true);
     NCLRLaunchProbeStart();
     // Pass the device size and estimated process limit before terrain workers start.
     // A zero estimate is unknown, as in the launch probe.
@@ -6427,6 +6489,8 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
     setenv("NCLR_LIMIT_MIB", limitMiB, 1);
     int result = horizon_ios_run(resources.UTF8String, game.UTF8String);
     unsetenv("NCLR_PHYSICAL_MIB");
+    NCLRSetPressureForeground(false);
+    atomic_store(&NCLRGameRunning, false);
     unsetenv("NCLR_LIMIT_MIB");
     NCLRLaunchProbeStop();
     [NSNotificationCenter.defaultCenter removeObserver:background];
@@ -6684,6 +6748,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     }
     BOOL showProgress = preparing && !preparer.cancelRequested;
     [self.pageContent updateValues:@{
+        @"memoryExit": @(NCLRPreviousMemoryExit),
         @"launchTitle": title, @"launchDisabled": @(preparing || self.checkingAccount || self.launchScheduled),
         @"progressVisible": @(showProgress), @"cancelVisible": @(showProgress && preparer.cancellable),
         @"progress": @(preparer.progressValue), @"status": self.prepareStatus ?: @"", @"animate": @(animated),
@@ -12317,6 +12382,16 @@ static void NCLRFilePickerHook(uint64_t request, const char *destination, const 
 
 - (BOOL)application:(UIApplication *)application
     didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
+    NSString *cache = NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject;
+    NSString *marker = [cache stringByAppendingPathComponent:@"nclr-game-pressure"];
+    if (marker.length && strlcpy(NCLRPressurePath, marker.fileSystemRepresentation,
+                                 sizeof NCLRPressurePath) < sizeof NCLRPressurePath) {
+        NCLRPressureMarked = access(NCLRPressurePath, F_OK) == 0;
+        NCLRPreviousMemoryExit = NCLRPressureMarked;
+    } else {
+        NCLRPressurePath[0] = 0;
+    }
+    atexit(NCLRClearPressureOnExit);
     NCLRInstallCrashHandlers();
     // Build marker: proves which build is installed (the touch-bridge test
     // builds print this; older builds do not).
@@ -12367,6 +12442,7 @@ static void NCLRFilePickerHook(uint64_t request, const char *destination, const 
 
 - (void)applicationDidReceiveMemoryWarning:(UIApplication *)application {
     (void)application;
+    NCLRSamplePressure(true);
     atomic_fetch_add_explicit(&NCLRLaunchProbeWarnings, 1u, memory_order_relaxed);
     NCLRLaunchMemory memory = NCLRLaunchMemoryNow();
     NCLRLog(@"memory warning: footprint=%.1fMB resident=%.1fMB available=%.1fMB",
