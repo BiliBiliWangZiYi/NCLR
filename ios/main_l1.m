@@ -10306,8 +10306,9 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
         @"virtualMouseSpeed": self.virtualMouseSpeedSlider,
         @"virtualMouseSpeedValue": [NSString stringWithFormat:@"%.2f×", self.virtualMouseSpeedSlider.value],
         @"accelerationSensitivityValue": [NSString stringWithFormat:@"%.2f", self.accelerationSensitivitySlider.value],
-    } action:^(NSString *action, NSDictionary *unused) {
+    } action:^(NSString *action, NSDictionary *payload) {
         if ([action isEqual:@"edit"]) [weakSelf openLayoutEditor];
+        if ([action isEqual:@"cursorLog"]) NCLRLog(@"cursor import: %@", payload[@"stage"]);
     }];
     [self loadController:NCLRActiveTouchController()];
 }

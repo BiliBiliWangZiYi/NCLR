@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 import UIKit
 import ImageIO
 import PhotosUI
@@ -22,6 +23,7 @@ final class NCLRLauncherPageContent: NSObject {
         let host = UIHostingController(rootView: LauncherPage(page: page, model: model))
         host.view.backgroundColor = page == "home" ? .clear : colors["canvas"]
         controller = host
+        model.presenter = host
         super.init()
     }
 
@@ -45,7 +47,67 @@ final class NCLRLauncherPageContent: NSObject {
 }
 
 @MainActor
-private final class LauncherPageModel: ObservableObject {
+private final class LauncherPageModel: NSObject, ObservableObject, UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate {
+    weak var presenter: UIViewController?
+    private weak var cursorPicker: UIDocumentPickerViewController?
+    @Published var pendingCursorCopy: URL?
+
+    func cursorLog(_ stage: String) {
+        action("cursorLog", ["stage": stage])
+    }
+
+    func pickCursor() -> Bool {
+        guard let presenter, presenter.viewIfLoaded?.window != nil,
+              presenter.presentedViewController == nil, cursorPicker == nil else {
+            cursorLog("presentation unavailable")
+            return false
+        }
+        // Some providers identify Windows ANI files only as generic data.
+        // Request a local copy and validate its bytes in VirtualCursor.read.
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.data], asCopy: true)
+        picker.allowsMultipleSelection = false
+        picker.delegate = self
+        picker.presentationController?.delegate = self
+        cursorPicker = picker
+        cursorLog("presenting copy picker")
+        presenter.present(picker, animated: true) { [weak self] in
+            self?.cursorLog("picker visible")
+        }
+        return true
+    }
+
+    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        finishCursorPicker(controller, url: urls.first)
+    }
+
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+        finishCursorPicker(controller, url: nil)
+    }
+
+    func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+        guard let picker = cursorPicker, presentationController.presentedViewController === picker else { return }
+        finishCursorPicker(picker, url: nil)
+    }
+
+    private func finishCursorPicker(_ picker: UIDocumentPickerViewController, url: URL?) {
+        guard cursorPicker === picker else { return }
+        cursorPicker = nil
+        cursorLog(url == nil ? "cancelled" : "received local copy")
+        let finish = { [weak self] in
+            self?.cursorLog("picker closed")
+            if let url { self?.pendingCursorCopy = url }
+        }
+        if picker.isBeingDismissed, let transition = picker.transitionCoordinator,
+           transition.animate(alongsideTransition: nil, completion: { _ in finish() }) {
+            return
+        }
+        if picker.presentingViewController != nil && !picker.isBeingDismissed {
+            picker.dismiss(animated: true, completion: finish)
+        } else {
+            finish()
+        }
+    }
+
     @Published var previewSize: CGSize = .zero
     @Published var placement = HomePlacement() {
         didSet {
@@ -63,6 +125,7 @@ private final class LauncherPageModel: ObservableObject {
         self.values = values
         self.colors = colors
         self.action = action
+        super.init()
     }
 
     func text(_ key: String) -> String { values[key] as? String ?? "" }
@@ -599,7 +662,6 @@ private struct VirtualCursorOptions: View {
     @State private var lastCustom: String?
     @State private var points = VirtualCursor.points
     @State private var preview: VirtualCursor.Artwork?
-    @State private var importing = false
     @State private var busy = false
     @State private var failure: String?
     @State private var pendingRemoval: String?
@@ -664,12 +726,60 @@ private struct VirtualCursorOptions: View {
         }
     }
 
+    private func refreshCursorFolder() {
+        do {
+            try FileManager.default.createDirectory(at: VirtualCursor.directory, withIntermediateDirectories: true)
+            let old = styles
+            styles = VirtualCursor.styles
+            if let lastCustom, !styles.contains(lastCustom) {
+                self.lastCustom = nil
+                UserDefaults.standard.removeObject(forKey: VirtualCursor.customKey)
+                if UserDefaults.standard.string(forKey: VirtualCursor.styleKey) == lastCustom {
+                    select("arrow")
+                    selectedSegment = 2
+                }
+            }
+            if old != styles { duplicate = false }
+        } catch {
+            failure = error.localizedDescription
+        }
+    }
+
+    private func importPendingCopy() {
+        guard let url = model.pendingCursorCopy else { return }
+        model.pendingCursorCopy = nil
+        busy = true
+        model.cursorLog("reading and validating")
+        Task {
+            defer { busy = false }
+            do {
+                let imported = try await Task.detached(priority: .userInitiated) {
+                    try VirtualCursor.importCursor(url)
+                }.value
+                model.cursorLog(imported.duplicate ? "reused existing file" : "saved new file")
+                styles = VirtualCursor.styles
+                apply(imported.name, artwork: imported.artwork)
+                duplicate = imported.duplicate
+                model.cursorLog("preview updated")
+            } catch {
+                let reason = error as NSError
+                model.cursorLog("import failed \(reason.domain) \(reason.code)")
+                if (error as? CocoaError)?.code == .fileWriteOutOfSpace {
+                    failure = "存储空间不足，无法保存指针文件。"
+                } else {
+                    failure = error.localizedDescription
+                }
+            }
+        }
+    }
+
     private func selectSegment(_ segment: Int) {
         switch segment {
         case 0: select("dot")
         case 1: select("arrow")
         case 2:
             selectedSegment = 2
+            refreshCursorFolder()
             duplicate = false
             if let lastCustom, styles.contains(lastCustom) {
                 select(lastCustom)
@@ -740,7 +850,12 @@ private struct VirtualCursorOptions: View {
                 .disabled(busy || styles.isEmpty)
             if selectedSegment == 2 {
                 HStack(spacing: 4) {
-                    Button { importing = true } label: {
+                    Button {
+                        duplicate = false
+                        if !model.pickCursor() {
+                            failure = "暂时无法打开文件选择器，请关闭其他窗口后重试。"
+                        }
+                    } label: {
                         Label("添加新样式（PNG / ANI）", systemImage: "plus.circle")
                             .font(.system(size: 13, weight: .semibold))
                             .fixedSize(horizontal: false, vertical: true)
@@ -764,6 +879,9 @@ private struct VirtualCursorOptions: View {
                     }
                 }
                 .disabled(busy)
+                Text("也可在“文件”中将 PNG 或 ANI 复制到“我的 iPhone/iPad → NCLR → cursor-styles”，返回后从上方菜单选择。")
+                    .font(.caption).foregroundColor(model.color("subdued"))
+                    .fixedSize(horizontal: false, vertical: true)
                 if duplicate {
                     Text("该指针已导入，已选中现有样式。")
                         .font(.caption).foregroundColor(model.color("subdued"))
@@ -785,34 +903,14 @@ private struct VirtualCursorOptions: View {
         .font(.system(size: 14, weight: .semibold))
         .foregroundColor(model.color("ink"))
         .tint(model.color("accent"))
-        .onAppear { restoreStyle() }
-        // File providers may report ANI as generic data. Validate the selected
-        // file's extension and payload in read() before copying any bytes.
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.data]) { result in
-            switch result {
-            case .failure(let error):
-                if (error as? CocoaError)?.code != .userCancelled {
-                    failure = "无法打开所选文件。" + error.localizedDescription
-                }
-            case .success(let url):
-                duplicate = false
-                busy = true
-                Task {
-                    defer { busy = false }
-                    do {
-                        let imported = try await Task.detached(priority: .userInitiated) {
-                            try VirtualCursor.importCursor(url)
-                        }.value
-                        styles = VirtualCursor.styles
-                        apply(imported.name, artwork: imported.artwork)
-                        duplicate = imported.duplicate
-                    } catch let error as CocoaError where error.code == .fileWriteOutOfSpace {
-                        failure = "存储空间不足，无法保存指针文件。"
-                    } catch {
-                        failure = error.localizedDescription
-                    }
-                }
-            }
+        .onAppear {
+            if styles.isEmpty { restoreStyle() }
+            if selectedSegment == 2 { refreshCursorFolder() }
+            importPendingCopy()
+        }
+        .onChange(of: model.pendingCursorCopy) { _ in importPendingCopy() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            if selectedSegment == 2 && !busy { refreshCursorFolder() }
         }
         .alert("删除指针样式？", isPresented: Binding(
             get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } }
