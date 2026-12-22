@@ -431,19 +431,24 @@ pub extern "C" fn horizon_ios_text_commit(value: *const c_char) {
     let _ = value;
 }
 
-/// Keyboard edges and safe insets as fractions of the game view height.
+/// Vertical edges are fractions of view height, horizontal insets of view width.
 /// Equal edges clear the keyboard when it leaves the window.
 #[unsafe(no_mangle)]
-pub extern "C" fn horizon_ios_set_keyboard_frame(
+pub extern "C" fn horizon_ios_set_keyboard_layout(
     top: f64,
     bottom: f64,
     safe_top: f64,
     safe_bottom: f64,
+    safe_left: f64,
+    safe_right: f64,
 ) {
     #[cfg(target_os = "ios")]
-    horizon_client::chat::set_ios_keyboard_frame([top, bottom, safe_top, safe_bottom]);
+    horizon_client::chat::set_ios_keyboard_frame(
+        [top, bottom, safe_top, safe_bottom],
+        [safe_left, safe_right],
+    );
     #[cfg(not(target_os = "ios"))]
-    let _ = (top, bottom, safe_top, safe_bottom);
+    let _ = (top, bottom, safe_top, safe_bottom, safe_left, safe_right);
 }
 
 /// Hands the text-input view to the UIKit shell. While these hooks are

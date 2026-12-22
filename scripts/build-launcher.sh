@@ -96,6 +96,7 @@ sources = [
     root / "patches/nclr-legacy-waterlogging.patch",
     root / "patches/nclr-menu-pointer.patch",
     root / "patches/nclr-chat-keyboard.patch",
+    root / "patches/nclr-chat-safe-area.patch",
     root / "patches/nclr-mobile-guest-stack.patch",
     root / "patches/nclr-switcher-cycle.patch",
     root / "patches/nclr-wasm-call-budget.patch",

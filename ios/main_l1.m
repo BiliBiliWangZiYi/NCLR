@@ -95,7 +95,8 @@ extern void horizon_ios_set_virtual_mouse_speed(double speed);
 extern uint32_t horizon_ios_take_touch_haptic(void);
 extern void horizon_ios_audio_output_changed(void);
 extern void horizon_ios_text_commit(const char *text);
-extern void horizon_ios_set_keyboard_frame(double top, double bottom, double safeTop, double safeBottom);
+extern void horizon_ios_set_keyboard_layout(double top, double bottom, double safeTop, double safeBottom,
+                                            double safeLeft, double safeRight);
 extern void horizon_ios_set_text_input_hooks(void (*begin)(void), void (*end)(void));
 extern void horizon_ios_set_file_picker_hook(void (*hook)(uint64_t request, const char *destination, const char *extensions));
 extern void horizon_ios_file_picker_done(uint64_t request, int32_t copied);
@@ -12652,7 +12653,7 @@ static CGRect NCLRKeyboardInView(CGRect bounds, UIEdgeInsets safe, CGRect keyboa
     self.keyboardScreenFrame = CGRectNull;
     self.keyboardHidden = NO;
     self.followingFloatingGuide = NO;
-    horizon_ios_set_keyboard_frame(0, 0, 0, 0);
+    horizon_ios_set_keyboard_layout(0, 0, 0, 0, 0, 0);
 }
 
 - (void)keyboardFrameChanged:(NSNotification *)note {
@@ -12664,7 +12665,7 @@ static CGRect NCLRKeyboardInView(CGRect bounds, UIEdgeInsets safe, CGRect keyboa
     // A will-change notification contains the destination, not the current
     // animation frame. Let the next display tick sample it after layout.
     self.followingFloatingGuide = NO;
-    if (self.keyboardHidden) horizon_ios_set_keyboard_frame(0, 0, 0, 0);
+    if (self.keyboardHidden) [self trackKeyboard:self.keyboardLink];
 }
 
 - (void)trackKeyboard:(CADisplayLink *)link {
@@ -12678,6 +12679,10 @@ static CGRect NCLRKeyboardInView(CGRect bounds, UIEdgeInsets safe, CGRect keyboa
     CGRect bounds = view.bounds;
     if (CGRectIsEmpty(bounds)) return;
     UIEdgeInsets safe = view.safeAreaInsets;
+    // Convert UIKit points to fractions of the drawable, independent of GUI scale.
+    CGFloat width = CGRectGetWidth(bounds);
+    CGFloat left = safe.left / width;
+    CGFloat right = safe.right / width;
     CGRect visible = CGRectNull;
     if (!self.keyboardHidden) {
         // Reconvert on each tick: the window can move under a stationary
@@ -12710,12 +12715,12 @@ static CGRect NCLRKeyboardInView(CGRect bounds, UIEdgeInsets safe, CGRect keyboa
     CGFloat height = CGRectGetHeight(bounds);
     if (CGRectIsEmpty(visible) || CGRectGetMinY(visible) >= CGRectGetMaxY(bounds) - safe.bottom) {
         if (!self.textView.window) [self stopKeyboardTracking];
-        else horizon_ios_set_keyboard_frame(0, 0, 0, 0);
+        else horizon_ios_set_keyboard_layout(0, 0, 0, 0, left, right);
         return;
     }
-    horizon_ios_set_keyboard_frame((CGRectGetMinY(visible) - origin) / height,
-                                   (CGRectGetMaxY(visible) - origin) / height,
-                                   safe.top / height, safe.bottom / height);
+    horizon_ios_set_keyboard_layout((CGRectGetMinY(visible) - origin) / height,
+                                    (CGRectGetMaxY(visible) - origin) / height,
+                                    safe.top / height, safe.bottom / height, left, right);
 }
 
 - (void)startKeyboardTracking:(UIWindow *)window {
@@ -12741,6 +12746,7 @@ static CGRect NCLRKeyboardInView(CGRect bounds, UIEdgeInsets safe, CGRect keyboa
     }
     self.keyboardLink = [CADisplayLink displayLinkWithTarget:self selector:@selector(trackKeyboard:)];
     [self.keyboardLink addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+    [self trackKeyboard:self.keyboardLink];
 }
 
 + (instancetype)shared {

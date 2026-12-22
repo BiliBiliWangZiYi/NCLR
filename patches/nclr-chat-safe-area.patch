@@ -1,0 +1,186 @@
+--- a/crates/horizon-client-render/src/chat.rs
++++ b/crates/horizon-client-render/src/chat.rs
+@@ -1775,14 +1775,47 @@
+ // Publish the two keyboard edges and safe insets as one snapshot. Mixing
+ // values from successive frames can put chat on the wrong side of the keyboard.
+ #[cfg(target_os = "ios")]
+-static IOS_KEYBOARD_FRAME: std::sync::Mutex<[f64; 4]> = std::sync::Mutex::new([0.0; 4]);
++static IOS_KEYBOARD_FRAME: std::sync::Mutex<([f64; 4], [f64; 2])> =
++    std::sync::Mutex::new(([0.0; 4], [0.0; 2]));
+
+ #[cfg(target_os = "ios")]
+-pub fn set_ios_keyboard_frame(frame: [f64; 4]) {
+-    *IOS_KEYBOARD_FRAME.lock().unwrap_or_else(|e| e.into_inner()) = frame;
++pub fn set_ios_keyboard_frame(frame: [f64; 4], sides: [f64; 2]) {
++    *IOS_KEYBOARD_FRAME.lock().unwrap_or_else(|e| e.into_inner()) = (frame, sides);
+ }
+
+ impl ChatScreen {
++    // Insets arrive in fractions of view width. Move the editor itself so
++    // selection, pointer hits and rendering use the same GUI coordinates.
++    fn position_chat_content(&mut self, m: &Measure, sides: [f64; 2]) {
++        if self.layout != SuggestLayout::CHAT
++            || !sides.iter().all(|v| (0.0..=1.0).contains(v))
++        {
++            return;
++        }
++        let [left, right] = sides.map(|v| (v * f64::from(self.width)).ceil() as i32);
++        let x = 4 + left;
++        let width = self.width - x - right - if right > 0 { 6 } else { 0 };
++        if width < 12 {
++            return;
++        }
++        let dx = x - self.input.x;
++        let changed = dx != 0 || width != self.input.width;
++        if changed {
++            self.input.x = x;
++            self.input.width = width;
++            let prefix: String = self.input.value.chars().take(self.input.cursor).collect();
++            self.input.display = self.input.cursor.saturating_sub(m.plain(&prefix, width, true));
++        }
++        if !changed && left == 0 && right == 0 {
++            return;
++        }
++        let fit = |old: i32, size: i32| (old + dx).clamp(x, x + (width - size).max(0));
++        self.usage_position = fit(self.usage_position, self.usage_width);
++        if let Some(list) = &mut self.suggestions {
++            list.rect[0] = fit(list.rect[0] + 1, list.rect[2] - 1) - 1;
++        }
++    }
++
+     // Move the live field and its hit targets without replacing the editor.
+     // Return the visible background edges. The caret rounds away from the
+     // keyboard, but the background covers the last fractional GUI unit.
+@@ -2580,10 +2613,10 @@
+         background: i32,
+     ) -> Vec<Draw> {
+         #[cfg(target_os = "ios")]
+-        let frame = *IOS_KEYBOARD_FRAME.lock().unwrap_or_else(|e| e.into_inner());
++        let (frame, sides) = *IOS_KEYBOARD_FRAME.lock().unwrap_or_else(|e| e.into_inner());
+         #[cfg(not(target_os = "ios"))]
+-        let frame = [0.0; 4];
+-        self.draw_with_keyboard(m, mouse, blink_ms, background, frame)
++        let (frame, sides) = ([0.0; 4], [0.0; 2]);
++        self.draw_with_keyboard(m, mouse, blink_ms, background, frame, sides)
+     }
+
+     fn draw_with_keyboard(
+@@ -2593,12 +2626,26 @@
+         blink_ms: u64,
+         background: i32,
+         frame: [f64; 4],
++        sides: [f64; 2],
+     ) -> Vec<Draw> {
++        self.position_chat_content(m, sides);
+         let [top, bottom] = self.position_above_keyboard(frame);
+         let (w, h) = (self.width, self.input.y + self.input.height);
+         let mut out = Vec::new();
++        let inset = self.layout == SuggestLayout::CHAT
++            && (self.input.x > 4 || self.input.x + self.input.width < w);
+         if self.layout.anchor_to_bottom {
+-            d::fill(&mut out, 2, top, w - 2, bottom, background);
++            let margin = if inset { 0 } else { 2 };
++            d::fill(&mut out, margin, top, w - margin, bottom, background);
++        }
++        if inset {
++            // Clip ghost completions and long usage lines, never the background.
++            out.push(Draw::Scissor {
++                x0: self.input.x - 2,
++                y0: 0,
++                x1: (self.input.x + self.input.width + 6).min(w),
++                y1: self.height,
++            });
+         }
+         let format = |s: &str, o: usize| self.format(s, o);
+         let hovered = self.input.contains(f64::from(mouse.0), f64::from(mouse.1));
+@@ -2625,6 +2672,9 @@
+                 d::text(&mut out, line.clone(), self.usage_position, y + 2, -1, true);
+             }
+         }
++        if inset {
++            out.push(Draw::NoScissor);
++        }
+         out
+     }
+     fn draw_list(
+--- a/crates/horizon-client-render/src/chat_tests.rs
++++ b/crates/horizon-client-render/src/chat_tests.rs
+@@ -88,7 +88,7 @@
+     ] {
+         screen.resize(&m, &c, 524, gui);
+         let frame = [top / height, bottom / height, safe / height, 0.0];
+-        let draws = screen.draw_with_keyboard(&m, (0, 0), 0, -1, frame);
++        let draws = screen.draw_with_keyboard(&m, (0, 0), 0, -1, frame, [0.0; 2]);
+         let Draw::Fill { y0, y1, .. } = draws[0] else {
+             panic!("expected chat background");
+         };
+@@ -111,7 +111,69 @@
+             assert_eq!(screen.input.y, y);
+         }
+         assert_eq!(screen.value(), "hh");
++    }
++}
++
++#[test]
++fn landscape_chat_keeps_full_background_and_moves_hits_with_the_cutout() {
++    use winit::keyboard::KeyCode as K;
++    let font = font();
++    let m = Measure(&font);
++    let registries = Registries {
++        players: vec!["Steve".into()],
++        ..Registries::default()
++    };
++    let c = Commands {
++        dispatcher: crate::command::vanilla::game_dispatcher(),
++        registries: &registries,
++    };
++    let mut screen = ChatScreen::new(&m, &c, "", false, 0, 640, 360, full());
++    screen.type_text(&m, &c, "hi st");
++    screen.key(&m, &c, &VecDeque::new(), K::Tab, false, false);
++    let original = screen.suggestions.as_ref().unwrap().rect[0];
++    let frame = [0.5, 1.0, 0.0, 0.0];
++    for sides in [[0.1, 0.1], [0.1, 0.1], [0.0, 0.1], [0.1, 0.0]] {
++        let draws = screen.draw_with_keyboard(&m, (0, 0), 0, -1, frame, sides);
++        assert!(matches!(draws[0], Draw::Fill { x0: 0, x1: 640, .. }));
++        assert!(matches!(draws.last(), Some(Draw::NoScissor)));
++        let left = if sides[0] > 0.0 { 64 } else { 0 };
++        assert_eq!(screen.input.x, 4 + left);
++        assert_eq!(screen.takes_click(10.0, 171.0), left == 0);
++        assert_eq!(screen.takes_click(636.0, 171.0), sides[1] == 0.0);
++        let [x, y, _, _] = screen.suggestions.as_ref().unwrap().rect;
++        assert_eq!(x, original + left);
++        assert!(screen.takes_click(f64::from(x + 1), f64::from(y + 1)));
++    }
++    screen.position_chat_content(&m, [0.0; 2]);
++    assert_eq!((screen.input.x, screen.input.width), (4, 636));
++    let mut block = ChatScreen::command_block(&m, &c, "", 640, 360);
++    let before = (block.input.x, block.input.width);
++    block.position_chat_content(&m, [0.1; 2]);
++    assert_eq!((block.input.x, block.input.width), before);
++}
++
++#[test]
++fn landscape_chat_preserves_selection_and_scrolls_long_text() {
++    let font = font();
++    let m = Measure(&font);
++    let registries = Registries::default();
++    let c = Commands {
++        dispatcher: crate::command::vanilla::game_dispatcher(),
++        registries: &registries,
++    };
++    let text = "h".repeat(200);
++    let mut screen = ChatScreen::new(&m, &c, &text, false, 0, 320, 160, full());
++    screen.input.highlight = 12;
++    screen.position_chat_content(&m, [0.101, 0.1]);
++    assert_eq!(screen.input.x, 37);
++    assert_eq!(screen.input.highlight, 12);
++    assert_eq!(screen.input.cursor, 200);
++    assert!(screen.input.display > 0);
++    assert_eq!(screen.value(), text);
++    for invalid in [[f64::NAN, 0.0], [0.6, 0.6]] {
++        screen.position_chat_content(&m, invalid);
++        assert_eq!(screen.input.x, 37);
+     }
+ }
+
+ #[test]
