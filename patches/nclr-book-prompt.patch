@@ -1,0 +1,90 @@
+--- a/crates/horizon-client/src/game/network/remote_chat.rs
++++ b/crates/horizon-client/src/game/network/remote_chat.rs
+@@ -107,6 +107,12 @@
+     behind: Option<Behind>,
+     /// The button Tab or an arrow key moved to.
+     focus: Option<usize>,
++}
++
++impl CommandPrompt {
++    pub(super) fn returns_to_book(&self) -> bool {
++        matches!(self.behind.as_ref(), Some(Behind::Book(_)))
++    }
+ }
+
+ /// `FriendlyByteBuf.readUtf(256)` counts UTF-16 code units, not Unicode scalar
+@@ -604,6 +610,46 @@
+     use super::truncate_utf16;
+
+     #[test]
++    #[ignore = "daily"]
++    fn repeated_open_book_does_not_replace_the_command_prompt() {
++        use super::{Behind, BookScreen, CommandAccept, CommandPrompt, Text};
++        use crate::game::game_tests::tests::server_game;
++        use horizon_client::items::ItemStack;
++
++        let mut resources = None;
++        let mut game = server_game(&mut resources);
++        *game.held_mut() = Some(ItemStack::new("minecraft:written_book", 1));
++        for yes in [true, false] {
++            game.command_prompt = Some(CommandPrompt {
++                command: "example:accept".into(),
++                message: "multiplayer.confirm_command.parse_errors",
++                accept: CommandAccept::Run,
++                over_screen: true,
++                behind: Some(Behind::Book(Box::new(BookScreen::View {
++                    pages: vec![Text::literal("one"), Text::literal("two")],
++                    page: 1,
++                    lectern: None,
++                }))),
++                focus: None,
++            });
++            for _ in 0..8 {
++                game.remote_open_book(0);
++                assert!(game.book.is_none());
++                assert!(game.command_prompt.is_some());
++            }
++            game.answer_command_prompt(yes);
++            assert!(game.command_prompt.is_none());
++            if yes {
++                assert!(game.book.is_none());
++            } else {
++                assert!(matches!(game.book.as_ref(), Some(BookScreen::View { page: 1, .. })));
++            }
++        }
++        game.remote_open_book(0);
++        assert!(matches!(game.book.as_ref(), Some(BookScreen::View { page: 0, .. })));
++    }
++
++    #[test]
+     fn chat_limit_counts_utf16_units() {
+         let emojis = "😀".repeat(256);
+         assert_eq!(truncate_utf16(&emojis, 256).encode_utf16().count(), 256);
+--- a/crates/horizon-client/src/game/interface/books.rs
++++ b/crates/horizon-client/src/game/interface/books.rs
+@@ -498,6 +498,11 @@
+     }
+     /// `ClientPacketListener.handleOpenBook`: the written book in that hand.
+     pub(super) fn remote_open_book(&mut self, hand: i32) {
++        // Lobby plugins may repeat OpenBook until they receive the command.
++        // Back already owns the original page. Do not reopen it under the prompt.
++        if self.command_prompt.as_ref().is_some_and(|p| p.returns_to_book()) {
++            return;
++        }
+         let hand = if hand == 1 { Hand::Off } else { Hand::Main };
+         let screen = self.with_hand(hand, |g| {
+             let stack = g.held().filter(|s| &*s.item == "minecraft:written_book")?;
+--- a/crates/horizon-client/src/game/interface/editor_overlay.rs
++++ b/crates/horizon-client/src/game/interface/editor_overlay.rs
+@@ -83,6 +83,11 @@
+     }
+
+     pub(super) fn draw_editor_overlays(&mut self, batch: &mut HudBatch) {
++        // A missing render hook view alone does not suppress native editor draws.
++        // Keep book text, hover tooltips and sign editors out of the modal layer.
++        if self.command_prompt.is_some() {
++            return;
++        }
+         let editor = self.active_editor_overlay();
+         let view = editor
+             .filter(|_| self.screen_render_listened())
