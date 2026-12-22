@@ -104,6 +104,8 @@ sources = [
     root / "patches/nclr-keybinds-touch-preview.patch",
     root / "patches/nclr-animated-cursor.patch",
     root / "patches/nclr-keybinds-preview-render.patch",
+    root / "patches/nclr-terrain-visibility.patch",
+    root / "patches/nclr-terrain-guards.patch",
     root / "patches/nclr-framegen-performance.patch",
     root / "scripts/check-applied-overlays.py", root / "patches/java-multiversion.patch",
     root / "scripts/check-multiversion-engine.py",

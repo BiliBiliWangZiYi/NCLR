@@ -117,6 +117,7 @@ KEYBINDS_PREVIEW_PATCH="$ROOT/patches/nclr-keybinds-touch-preview.patch"
 ANIMATED_CURSOR_PATCH="$ROOT/patches/nclr-animated-cursor.patch"
 PREVIEW_RENDER_PATCH="$ROOT/patches/nclr-keybinds-preview-render.patch"
 VISIBILITY_PATCH="$ROOT/patches/nclr-terrain-visibility.patch"
+TERRAIN_GUARDS_PATCH="$ROOT/patches/nclr-terrain-guards.patch"
 PASSENGER_API_PATCH="$ROOT/patches/nclr-entity-passenger-api.patch"
 FRAMEGEN_PATCH="$ROOT/patches/nclr-framegen-performance.patch"
 
@@ -125,7 +126,7 @@ FRAMEGEN_PATCH="$ROOT/patches/nclr-framegen-performance.patch"
 # overlays change files also touched by earlier patches in the series.
 check_current_overlays() {
     local overlay
-    for overlay in "$PREVIEW_RENDER_PATCH" "$VISIBILITY_PATCH" "$PASSENGER_API_PATCH" "$FRAMEGEN_PATCH"; do
+    for overlay in "$PREVIEW_RENDER_PATCH" "$VISIBILITY_PATCH" "$TERRAIN_GUARDS_PATCH" "$PASSENGER_API_PATCH" "$FRAMEGEN_PATCH"; do
         if apply_horizon_patch --reverse --check "$overlay" 2>/dev/null; then
             set -- "$@" "$overlay"
         fi
@@ -365,6 +366,10 @@ fi
 # This overlay touches separate renderer files and can update an existing engine tree.
 if ! apply_horizon_patch --reverse --check "$VISIBILITY_PATCH" 2>/dev/null; then
     apply_horizon_patch "$VISIBILITY_PATCH"
+fi
+
+if ! apply_horizon_patch --reverse --check "$TERRAIN_GUARDS_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$TERRAIN_GUARDS_PATCH"
 fi
 
 # Mod API: a mob may ride a player, with a mod-chosen seat offset for carrying.
