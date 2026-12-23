@@ -289,7 +289,7 @@ fn play_frame(
 
 ## 开放模型目录与两只狐狸的换肤示例
 
-把完整目录放到模组数据目录的 `models/fox/` 下。iOS 单文件选择器不会自动复制目录结构。这里读取开放的 `ysm.json` 和相对路径引用的资源，不支持加密的单文件模型。
+把完整目录放到模组数据目录的 `models/fox/` 下。在模型列表点击「导入目录」可保留文件夹结构。这里读取开放的 `ysm.json` 和相对路径引用的资源，不支持加密的单文件模型。
 
 用 `local_pack::discover(host.data_files(), "models")` 扫描当前目录和下一层目录。示例使用 `files.player.model.main` 指向含骨骼和方块的 Bedrock 几何文件，`texture` 数组依次放红狐与雪狐的 PNG 路径。动画文件在 `animation` 映射中，控制器文件在 `animation_controllers` 列表中。把示例里的 `main` 换成实际根控制器名。静态模型传 `&[]`。
 
@@ -330,11 +330,15 @@ pub fn choose_pair(host: &dyn ClientHost, skins: &mut EntitySkins,
 
 ## 游戏内模型选择器
 
+完整接入见 [YSM Lab](../examples/ysm_lab/README.md)。目录选择请求用 `host.pick_data_files(mod_id, &["ysmfolder".into()])`，目的目录固定为模组数据目录下的 `models`。仅在 `Picker::open` 的目录为 `models` 时启用导入。选择器关闭时继续调用 tick 直到返回 true，世界卸载时提前调用 dispose 释放预览贴图。
+
+单独加载可用 `Pack::load_auto(files, dir, texture)`。给 `tick` 和 `reload_selected` 同时传 `&["@auto"]` 开启自动绑定，空列表仍是静态模式。模组注册阶段将 `Registrar::particle_key` 返回的键交给 `EntitySkins::bind_particle`，安装后用 `resources(uuid)` 取得自动解析的映射。事件仍由模组在可写回调调用 emit。
+
 支持同一骨骼混合使用 `cubes` 和 `poly_mesh`。网格使用 `positions`、`normals`、`uvs` 和 `polys`。每个角的索引顺序为位置、法线、UV，支持三角形、四边形及等长数组的 `tri_list`、`quad_list`。超过四个角的面请先三角化。默认按贴图像素换算 UV，`normalized_uvs: true` 直接使用归一化 UV。渲染器每面只接收一条法线，使用角法线的归一化平均值。三角形复用末顶点。方块与网格共享 8192 面预算。
 
 下面的 HMOD 示例在主手空手与 `maid:fox` 交互时打开列表。把这些钩子合并到模组现有的 Hooks 实现。用实际模组 ID、实体类型、渲染器的身份键替换示例值。模组应在进入世界时调用 `enter` 并提供稳定的独立世界键，离开时关闭界面、清空世界键并调用 `skins.clear(host)`。渲染器需使用同一个 EntitySkins。示例以静态模式加载，启用动画时给 `reload_selected` 和 `tick` 传相同的根控制器列表。
 
-将模型放在 `horizon-mod-data/maid/models/<目录名>/ysm.json` 及其相对资源路径下。刷新会重新扫描列表，已安装的同 ID 模型继续复用缓存。替换资源后重进世界或调用 `reload_selected`。保留 `local/p` 开头的模型路径给选择器使用。保存键取决于目录和贴图序号，避免重命名目录或调整贴图顺序。扫描最多读取 4 MiB 清单，每包最多 256 张贴图，合计最多 1024 个选项。取消不改变选择，恢复默认只重置当前实体。
+将模型放在 `horizon-mod-data/maid/models/<目录名>/ysm.json` 及其相对资源路径下。刷新会重新扫描列表，点击某项进入可旋转和缩放的 3D 预览，点击「应用」才安装本次预览的资源。替换资源后重进世界或调用 `reload_selected`。保留 `local/p` 开头的模型路径给选择器使用。保存键取决于目录和贴图序号，避免重命名目录或调整贴图顺序。扫描最多读取 4 MiB 清单，每包最多 256 张贴图，合计最多 1024 个选项。取消不改变选择，恢复默认只重置当前实体。
 
 ```rust
 use mod_api::{

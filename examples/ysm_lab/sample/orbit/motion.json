@@ -1,0 +1,66 @@
+{
+  "animations": {
+    "animation.orbit.idle": {
+      "loop": true,
+      "animation_length": 4,
+      "bones": {
+        "core": {
+          "rotation": {
+            "0": [
+              0,
+              0,
+              0
+            ],
+            "2": [
+              0,
+              180,
+              0
+            ],
+            "4": [
+              0,
+              360,
+              0
+            ]
+          }
+        }
+      },
+      "particle_effects": {
+        "1": {
+          "effect": "spark",
+          "locator": "tip"
+        }
+      }
+    },
+    "animation.orbit.walk": {
+      "loop": true,
+      "animation_length": 1,
+      "bones": {
+        "core": {
+          "rotation": {
+            "0": [
+              0,
+              0,
+              -20
+            ],
+            "0.5": [
+              0,
+              90,
+              20
+            ],
+            "1": [
+              0,
+              180,
+              -20
+            ]
+          }
+        }
+      },
+      "sound_effects": {
+        "0.5": {
+          "effect": "chime",
+          "volume": 0.15
+        }
+      }
+    }
+  }
+}

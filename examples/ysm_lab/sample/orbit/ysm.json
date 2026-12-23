@@ -1,0 +1,24 @@
+{
+  "files": {
+    "player": {
+      "model": {
+        "main": "geometry/orbit.json"
+      },
+      "texture": [
+        "skins/amber.png",
+        "skins/ice.png"
+      ],
+      "animation": {
+        "main": "motion.json"
+      }
+    }
+  },
+  "resources": {
+    "sound_effects": {
+      "chime": "block.amethyst_block.chime"
+    },
+    "particle_effects": {
+      "spark": "end_rod"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+id = "ysm_lab"
+name = "YSM Lab"
+version = "0.1.0"
+description = "Preview local models and test independent fox skins"
+authors = ["NCLR"]
+license = "MIT"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

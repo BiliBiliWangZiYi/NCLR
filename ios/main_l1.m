@@ -12877,6 +12877,72 @@ static const unsigned long long NCLRDataFileMaxBytes = 128ULL << 20;
 
 /// Presents the system file picker for a client mod's `ClientHost::pick_data_files` request
 /// and copies the chosen files into the mod's `data_files()` directory.
+// A folder import publishes one complete package, never a partially copied tree.
+static BOOL NCLRImportModelFolder(NSURL *url, NSString *destination) {
+    NSFileManager *fm = NSFileManager.defaultManager;
+    NSString *root = url.path;
+    NSString *name = url.lastPathComponent;
+    if (!url.isFileURL || !name.length || [name hasPrefix:@"."] ||
+        ![[fm attributesOfItemAtPath:root error:nil].fileType isEqual:NSFileTypeDirectory]) return NO;
+    NSString *sourcePrefix = [root.stringByResolvingSymlinksInPath stringByAppendingString:@"/"];
+    NSString *destPrefix = [destination.stringByResolvingSymlinksInPath stringByAppendingString:@"/"];
+    if ([destPrefix hasPrefix:sourcePrefix] ||
+        ![[fm attributesOfItemAtPath:destination error:nil].fileType isEqual:NSFileTypeDirectory]) return NO;
+    NSString *manifest = [root stringByAppendingPathComponent:@"ysm.json"];
+    NSDictionary *info = [fm attributesOfItemAtPath:manifest error:nil];
+    if (![info.fileType isEqual:NSFileTypeRegular] || info.fileSize > 262144) return NO;
+    NSDictionary *json = [NSJSONSerialization JSONObjectWithData:
+        ([NSData dataWithContentsOfFile:manifest] ?: NSData.data) options:0 error:nil];
+    if (![json isKindOfClass:NSDictionary.class] || ![json[@"files"] isKindOfClass:NSDictionary.class]) return NO;
+    NSString *models = [destination stringByAppendingPathComponent:@"models"];
+    if (![fm createDirectoryAtPath:models withIntermediateDirectories:YES attributes:nil error:nil] ||
+        ![[fm attributesOfItemAtPath:models error:nil].fileType isEqual:NSFileTypeDirectory]) return NO;
+    NSString *stage = [destination stringByAppendingPathComponent:
+        [@".nclr-pack-" stringByAppendingString:NSUUID.UUID.UUIDString]];
+    if (![fm createDirectoryAtPath:stage withIntermediateDirectories:NO attributes:nil error:nil]) return NO;
+    BOOL published = NO;
+    @try {
+        NSMutableArray<NSString *> *dirs = [NSMutableArray arrayWithObject:@""];
+        NSUInteger count = 0;
+        unsigned long long bytes = 0;
+        while (dirs.count) {
+            NSString *dir = dirs.lastObject;
+            [dirs removeLastObject];
+            NSArray *entries = [fm contentsOfDirectoryAtPath:[root stringByAppendingPathComponent:dir] error:nil];
+            if (!entries || entries.count > 4096 - count) return NO;
+            for (NSString *leaf in entries) {
+                count++;
+                NSString *relative = [dir stringByAppendingPathComponent:leaf];
+                if (relative.pathComponents.count > 32 || [leaf containsString:@"\\"] ||
+                    [leaf containsString:@":"] || [leaf isEqual:@"."] || [leaf isEqual:@".."]) return NO;
+                NSString *src = [root stringByAppendingPathComponent:relative];
+                NSString *dst = [stage stringByAppendingPathComponent:relative];
+                NSDictionary *attr = [fm attributesOfItemAtPath:src error:nil];
+                if ([attr.fileType isEqual:NSFileTypeDirectory]) {
+                    if (![fm createDirectoryAtPath:dst withIntermediateDirectories:NO attributes:nil error:nil]) return NO;
+                    [dirs addObject:relative];
+                } else {
+                    if (![attr.fileType isEqual:NSFileTypeRegular] ||
+                        attr.fileSize > NCLRDataFileMaxBytes - bytes) return NO;
+                    bytes += attr.fileSize;
+                    if (![fm copyItemAtPath:src toPath:dst error:nil]) return NO;
+                    NSDictionary *copy = [fm attributesOfItemAtPath:dst error:nil];
+                    if (![copy.fileType isEqual:NSFileTypeRegular] || copy.fileSize != attr.fileSize) return NO;
+                }
+            }
+        }
+        NSString *target = [models stringByAppendingPathComponent:name];
+        if ([fm fileExistsAtPath:target]) {
+            target = [target stringByAppendingFormat:@"-%@", NSUUID.UUID.UUIDString];
+        }
+        published = [fm moveItemAtPath:stage toPath:target error:nil];
+    } @finally {
+        if (!published) [fm removeItemAtPath:stage error:nil];
+    }
+    return published;
+}
+
+
 @interface NCLRDataFilePicker : NSObject <UIDocumentPickerDelegate>
 @property (nonatomic, assign) uint64_t request;
 @property (nonatomic, copy) NSString *destination;
@@ -12920,7 +12986,10 @@ static const unsigned long long NCLRDataFileMaxBytes = 128ULL << 20;
         return;
     }
     NSMutableArray<UTType *> *types = [NSMutableArray array];
+    BOOL folder = [extensions isEqualToArray:@[@"ysmfolder"]];
+    if (folder) [types addObject:UTTypeFolder];
     for (NSString *extension in extensions) {
+        if (folder) break;
         UTType *type = [UTType typeWithFilenameExtension:extension];
         if (type) [types addObject:type];
     }
@@ -12929,9 +12998,9 @@ static const unsigned long long NCLRDataFileMaxBytes = 128ULL << 20;
     self.destination = destination;
     self.extensions = extensions;
     UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
-        initForOpeningContentTypes:types asCopy:YES];
+        initForOpeningContentTypes:types asCopy:!folder];
     picker.delegate = self;
-    picker.allowsMultipleSelection = YES;
+    picker.allowsMultipleSelection = !folder;
     // The touch overlay sits above the game window and would take the picker's taps.
     [NCLRHardwareInput.shared setTouchOverlayEnabled:NO];
     NCLRLog(@"file picker: request %llu types=%lu destination=%@",
@@ -12943,6 +13012,23 @@ static const unsigned long long NCLRDataFileMaxBytes = 128ULL << 20;
     uint64_t request = self.request;
     NSString *destination = self.destination;
     NSArray<NSString *> *extensions = self.extensions ?: @[];
+    if ([extensions isEqualToArray:@[@"ysmfolder"]] && urls.count && destination.length) {
+        NSURL *folder = urls.firstObject;
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            BOOL scope = [folder startAccessingSecurityScopedResource];
+            __block BOOL ok = NO;
+            NSFileCoordinator *coordinator = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
+            [coordinator coordinateReadingItemAtURL:folder options:0 error:nil byAccessor:^(NSURL *local) {
+                ok = NCLRImportModelFolder(local, destination);
+            }];
+            if (scope) [folder stopAccessingSecurityScopedResource];
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [NCLRHardwareInput.shared setTouchOverlayEnabled:YES];
+                horizon_ios_file_picker_done(request, ok ? 1 : -1);
+            });
+        });
+        return;
+    }
     int32_t copied = 0;
     if (urls.count > 0 && destination.length > 0) {
         NSFileManager *files = NSFileManager.defaultManager;
