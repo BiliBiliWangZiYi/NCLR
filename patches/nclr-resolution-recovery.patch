@@ -1,6 +1,6 @@
 --- a/crates/horizon-client-render/src/gfx.rs
 +++ b/crates/horizon-client-render/src/gfx.rs
-@@ -802,6 +802,159 @@
+@@ -802,6 +802,191 @@
  mod wgsl_prefix;
  mod world_handover;
  mod world_post;
@@ -32,18 +32,29 @@
 +            }
 +        }
 +
-+        pub(super) fn poll(&mut self, scale: &mut f32, now: Instant, enough: impl FnOnce() -> bool) {
++        pub(super) fn poll(
++            &mut self,
++            scale: &mut f32,
++            now: Instant,
++            available: impl FnOnce() -> Option<u64>,
++        ) {
 +            let Some(next) = self.next else { return };
 +            if self.previous.is_some() || now < next {
 +                return;
 +            }
 +            self.next = Some(now + Duration::from_secs(1));
-+            if !enough() {
-+                self.good = 0;
-+                return;
-+            }
++            // Unknown headroom is not an all-clear. Probe slowly and never
++            // probe during tight/critical pressure or after a UIKit warning.
++            let required = match available() {
++                None | Some(1..=512) => {
++                    self.good = 0;
++                    return;
++                }
++                Some(0 | 513..=768) => 30,
++                _ => 5,
++            };
 +            self.good += 1;
-+            if self.good < 5 {
++            if self.good < required {
 +                return;
 +            }
 +            self.good = 0;
@@ -91,10 +102,12 @@
 +            r.finish(1.0, s, t);
 +            r.request(&mut s, 0.8);
 +            for i in 0..19 {
-+                r.poll(&mut s, t + Duration::from_secs(i), || i != 14);
++                r.poll(&mut s, t + Duration::from_secs(i), || {
++                    if i == 14 { None } else { Some(1024) }
++                });
 +            }
 +            assert_eq!(s, 0.75);
-+            r.poll(&mut s, t + Duration::from_secs(19), || true);
++            r.poll(&mut s, t + Duration::from_secs(19), || Some(1024));
 +            assert_eq!(s, 0.8);
 +            assert_eq!(r.fallback(), Some(0.75));
 +            r.finish(s, s, t);
@@ -108,7 +121,7 @@
 +            let t = Instant::now();
 +            r.finish(1.0, s, t);
 +            for i in 10..15 {
-+                r.poll(&mut s, t + Duration::from_secs(i), || true);
++                r.poll(&mut s, t + Duration::from_secs(i), || Some(1024));
 +            }
 +            assert_eq!(s, 0.85);
 +            r.finish(s, 0.75, t + Duration::from_secs(14));
@@ -129,7 +142,7 @@
 +                let now = t + Duration::from_secs(i);
 +                r.request(&mut s, 1.17);
 +                let old = s;
-+                r.poll(&mut s, now, || true);
++                r.poll(&mut s, now, || Some(1024));
 +                assert!(s >= old && s <= old + 0.10 && s <= 1.17);
 +                r.finish(s, s, now);
 +            }
@@ -148,11 +161,30 @@
 +                if i < 14 {
 +                    assert_eq!(s, 1.0);
 +                }
-+                r.poll(&mut s, t + Duration::from_secs(i), || true);
++                r.poll(&mut s, t + Duration::from_secs(i), || Some(1024));
 +            }
 +            assert_eq!(s, 0.65);
 +            r.finish(s, s, t + Duration::from_secs(14));
 +            assert!(r.next.is_none());
++        }
++
++        #[test]
++        fn unknown_and_marginal_memory_probe_slowly_after_pressure() {
++            for mib in [0, 513, 768] {
++                let mut r = Recovery::default();
++                let mut s = 0.75;
++                let t = Instant::now();
++                r.finish(1.0, s, t);
++                for i in 10..70 {
++                    r.poll(&mut s, t + Duration::from_secs(i), || {
++                        Some(if i == 39 { 512 } else { mib })
++                    });
++                    if i < 69 {
++                        assert_eq!(s, 0.75);
++                    }
++                }
++                assert_eq!(s, 0.85);
++            }
 +        }
 +    }
 +}
@@ -160,7 +192,7 @@
  pub mod world_primitives;
  mod world_views;
  pub mod world_warp;
-@@ -2328,6 +2481,7 @@
+@@ -2328,6 +2513,7 @@
      /// level's (`clear_sections`).
      layout: crate::chunk::ColumnLayout,
      /// Resolution scale, FXAA and TAA (Horizon settings).
@@ -168,7 +200,7 @@
      world_post: world_post::Post,
      /// Frame generation (Horizon setting).
      frame_gen: frame_gen::FrameGen,
-@@ -5754,6 +5908,7 @@
+@@ -5754,6 +5940,7 @@
              light_revision: 0,
              occlusion: occlusion::Occlusion::new(crate::chunk::MIN_Y, crate::chunk::HEIGHT / 16),
              layout: crate::chunk::ColumnLayout::VANILLA,
@@ -176,7 +208,7 @@
              world_post,
              frame_gen: frame_gen::FrameGen::new(frame_gen_supported),
              entity_atlas: atlas_view.clone(),
-@@ -8212,7 +8367,7 @@
+@@ -8212,7 +8399,7 @@
      ) {
          self.world_post.set_sharpness(&self.device, sharpness);
          let taa = taa && self.world_post.supports_taa();
@@ -185,7 +217,7 @@
          self.world_post.antialias = antialias && !taa;
          self.world_post.taa = taa;
          self.world_post.upscale = if taa { upscale.clamp(1.0, 4.0) } else { 1.0 };
-@@ -9852,9 +10007,18 @@
+@@ -9852,9 +10039,21 @@
          // Its steps as spans (HORIZON_SPIKES): each lap names the step that just ended.
          let mut laps = crate::spans::laps();
          let landing = Instant::now();
@@ -196,15 +228,18 @@
 +        if normal_frame {
 +            self.recovery.poll(&mut self.world_post.scale, landing, || {
 +                #[cfg(target_os = "ios")]
-+                { horizon_threads::ios_memory::available_mib() > 768 }
++                {
++                    use horizon_threads::ios_memory;
++                    (!ios_memory::recent_warning()).then(ios_memory::available_mib)
++                }
 +                #[cfg(not(target_os = "ios"))]
-+                { true }
++                { Some(u64::MAX) }
 +            });
 +        }
          self.queue.take_waited();
          // The last frame, landed now, given up on the submit thread or not (#13624).
          if self.queue.copies_lost() {
-@@ -11841,9 +12005,21 @@
+@@ -11841,9 +12040,21 @@
          {
              cull.forget_depth();
          }
@@ -287,3 +322,71 @@
      unsafe extern "C" {
          fn os_proc_available_memory() -> usize;
      }
+--- a/crates/horizon-client-render/src/dynamic_resolution.rs
++++ b/crates/horizon-client-render/src/dynamic_resolution.rs
+@@ -64,6 +64,7 @@
+     gpu: Vec<f32>,
+     /// Whole-frame durations used only when the adapter provides no GPU timestamps.
+     frame_times: Vec<f32>,
++    stable_windows: u8,
+     window_ms: f64,
+     since_change_ms: f64,
+     /// The scale in use, in percent; `None` until the first change (the floor).
+@@ -111,7 +112,7 @@
+         // A window lasts its time and holds enough timed frames: a slow scene (or timestamps that
+         // arrive with gaps) keeps gathering past the time rather than starting over with too few,
+         // which would never judge the scenes that most need a lower scale. Without GPU timestamps,
+-        // whole-frame times act as a gentle downward-only fallback.
++        // use long windows and conservative probes even on a vsync-capped display.
+         if self.window_ms < active_pace.window_ms() || (!has_gpu && !has_frame_fallback) {
+             return None;
+         }
+@@ -130,8 +131,18 @@
+         let sample = median(timed);
+         let target = 1000.0 / target_fps.max(1) as f32;
+         let now = self.scale(floor);
++        // Whole-frame times include display waits. A capped device can
++        // sustain the target without ever measuring faster than the target.
++        if !has_gpu && sample <= target * 1.02 && now < 100 {
++            self.stable_windows += 1;
++        } else {
++            self.stable_windows = 0;
++        }
+         let next = if sample > target * DOWN_ABOVE && now > floor {
+             now.saturating_sub(active_pace.step()).max(floor)
++        } else if self.stable_windows >= 3 {
++            self.stable_windows = 0;
++            (now + Pace::Quick.step()).min(100)
+         } else if has_gpu && now < 100 {
+             let up = (now + pace.step()).min(100);
+             let grown = (up as f32 / now as f32).powi(2);
+@@ -234,7 +245,7 @@
+     }
+
+     #[test]
+-    fn nothing_changes_at_or_above_100_or_without_gpu_times() {
++    fn no_change_above_native_or_during_fallback_settling() {
+         let mut d = DynamicResolution::new();
+         assert_eq!(run(&mut d, 30_000.0, 30.0, 30.0, 100, Pace::Quick), None);
+         assert_eq!(d.scale(120), 120);
+@@ -270,6 +281,20 @@
+     }
+
+     #[test]
++    fn frame_times_recover_after_slow_frames_even_at_vsync() {
++        let mut d = DynamicResolution::new();
++        run(&mut d, 30_000.0, 8.0, 8.0, 70, Pace::Quick);
++        for _ in 0..1600 {
++            d.observe(None, 25.0, 70, 60, Pace::Quick);
++        }
++        assert_eq!(d.scale(70), 70);
++        for _ in 0..7200 {
++            d.observe(None, 1000.0 / 60.0, 70, 60, Pace::Quick);
++        }
++        assert_eq!(d.scale(70), 100);
++    }
++
++    #[test]
+     fn a_stalled_partial_gpu_buffer_does_not_block_the_frame_fallback() {
+         let mut d = DynamicResolution::new();
+         // Climb to 100% while timestamps are available.
