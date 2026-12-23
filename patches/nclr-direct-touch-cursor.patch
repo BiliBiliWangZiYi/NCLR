@@ -2,7 +2,7 @@ diff --git a/crates/horizon-client/src/game/interface/hud.rs b/crates/horizon-cl
 index 816cc95..36d2675 100644
 --- a/crates/horizon-client/src/game/interface/hud.rs
 +++ b/crates/horizon-client/src/game/interface/hud.rs
-@@ -118,8 +118,17 @@ impl Game<'_> {
+@@ -118,8 +118,21 @@ impl Game<'_> {
              self.touch.draw_keyboard_overlay(batch, &self.gui.atlas, bounds);
          }
          #[cfg(target_os = "ios")]
@@ -18,7 +18,11 @@ index 816cc95..36d2675 100644
 +            && std::env::var_os("NCLR_SHOW_TOUCH_CURSOR").is_some();
 +        #[cfg(target_os = "ios")]
 +        if direct_cursor || self.ios_menu_pointer_enabled() {
-+            let virtual_mouse = direct_cursor || self.ios_virtual_mouse_active();
++            // Share only artwork and point scaling. Hardware input still owns
++            // motion, buttons and the pointer-lock visibility decision.
++            let virtual_mouse = direct_cursor || self.ios_virtual_mouse_active()
++                || (crate::entry::ios_hardware_mouse()
++                    && std::env::var_os("NCLR_SHARED_CUSTOM_CURSOR").is_some());
              let mut pixels_per_point = self.window.as_ref().map_or(1.0, |w| w.scale_factor()) as f32;
              if virtual_mouse {
                  // The HUD may be rendered below the window's native resolution.

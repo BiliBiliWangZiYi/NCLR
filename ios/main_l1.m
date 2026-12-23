@@ -6780,6 +6780,7 @@ static BOOL NCLRResumeTitle(UIWindow *launcher) {
         fflush(stderr);
     }
     unsetenv("NCLR_SHOW_TOUCH_CURSOR");
+    unsetenv("NCLR_SHARED_CUSTOM_CURSOR");
     unsetenv("NCLR_VIRTUAL_CURSOR_PNG");
     unsetenv("NCLR_VIRTUAL_CURSOR_POINTS");
     unsetenv("NCLR_MENU_CURSOR_PNG");
@@ -6787,7 +6788,13 @@ static BOOL NCLRResumeTitle(UIWindow *launcher) {
     // The engine can switch back to a hardware pointer while a game is running.
     BOOL directCursor = !input.virtualMouse && input.showTouchCursor;
     if (directCursor) setenv("NCLR_SHOW_TOUCH_CURSOR", "1", 1);
-    NSURL *virtualCursor = (input.virtualMouse || directCursor) ? [NCLRLauncherPageContent virtualCursorURL] : nil;
+    // Prepare custom artwork before atlas creation, even for mice connected later.
+    NSURL *virtualCursor = [NCLRLauncherPageContent customVirtualCursorURL];
+    if (virtualCursor) {
+        setenv("NCLR_SHARED_CUSTOM_CURSOR", "1", 1);
+    } else if (input.virtualMouse || directCursor) {
+        virtualCursor = [NCLRLauncherPageContent builtinVirtualCursorURL];
+    }
     if (virtualCursor) {
         setenv("NCLR_VIRTUAL_CURSOR_PNG", virtualCursor.fileSystemRepresentation, 1);
         NSString *points = @([NCLRLauncherPageContent virtualCursorPoints]).stringValue;
@@ -6879,6 +6886,7 @@ static BOOL NCLRResumeTitle(UIWindow *launcher) {
     [NSNotificationCenter.defaultCenter removeObserver:background];
     [NSNotificationCenter.defaultCenter removeObserver:foreground];
     unsetenv("NCLR_SHOW_TOUCH_CURSOR");
+    unsetenv("NCLR_SHARED_CUSTOM_CURSOR");
     unsetenv("NCLR_VIRTUAL_CURSOR_PNG");
     unsetenv("NCLR_VIRTUAL_CURSOR_POINTS");
     unsetenv("NCLR_MENU_CURSOR_PNG");

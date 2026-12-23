@@ -1,6 +1,6 @@
 --- a/crates/horizon-client/src/game.rs
 +++ b/crates/horizon-client/src/game.rs
-@@ -5447,18 +5447,11 @@
+@@ -5450,18 +5450,11 @@
          for action in actions {
              let event = match action {
                  Action::Cursor(point) => {
@@ -22,18 +22,59 @@
                      }
                  }
                  Action::Button(button, down) => WindowEvent::MouseInput {
+@@ -5505,6 +5498,14 @@
+
+     #[cfg(target_os = "ios")]
+     pub(super) fn tick_ios_menu_pointer(&mut self, event_loop: &dyn EventLoopCtl) {
++        if self.sync_ios_pointer_context(event_loop) {
++            let actions = self.ios_menu_pointer.tick(Instant::now());
++            self.apply_ios_menu_pointer(event_loop, actions);
++        }
++    }
++
++    #[cfg(target_os = "ios")]
++    fn sync_ios_pointer_context(&mut self, event_loop: &dyn EventLoopCtl) -> bool {
+         let context = self
+             .ios_virtual_mouse_menu_active()
+             .then_some((self.screen, self.title.is_some()));
+@@ -5512,10 +5513,7 @@
+             self.reset_ios_menu_pointer(event_loop);
+         }
+         self.ios_menu_pointer_context = context;
+-        if context.is_some() {
+-            let actions = self.ios_menu_pointer.tick(Instant::now());
+-            self.apply_ios_menu_pointer(event_loop, actions);
+-        }
++        context.is_some()
+     }
+
+     #[cfg(target_os = "ios")]
+@@ -5530,8 +5528,8 @@
+         touch: &winit::event::Touch,
+         offset: (f64, f64),
+     ) -> bool {
+-        self.tick_ios_menu_pointer(event_loop);
+-        if !self.ios_virtual_mouse_menu_active() {
++        // Handle the contact before a frame timer can turn a cancel or swipe into a right click.
++        if !self.sync_ios_pointer_context(event_loop) {
+             return false;
+         }
+         let size = self
 --- a/crates/horizon-client/src/ios_menu_pointer.rs
 +++ b/crates/horizon-client/src/ios_menu_pointer.rs
-@@ -66,6 +66,8 @@
+@@ -66,6 +66,11 @@
      owner: Option<u64>,
      secondary: Option<u64>,
      scrolling: bool,
++    // Lock to the first deliberate vertical motion, so two moving fingers
++    // produce one wheel stream regardless of touch delivery order.
++    wheel_owner: Option<u64>,
 +    last_tap: Option<(Instant, [f32; 2])>,
 +    drag_owner: Option<u64>,
      /// At most one finger grips the pair: another finger on the grip is swallowed.
      grip: Option<Grip>,
      /// Where the player left the pair: fractions of the screen, `None` for the default place.
-@@ -181,6 +183,7 @@
+@@ -181,6 +186,7 @@
              .contacts
              .values()
              .filter_map(|c| c.button)
@@ -41,7 +82,7 @@
              .map(|b| Action::Button(b, false))
              .collect();
          // A screen change drops the contact state, never the place the player put the pair.
-@@ -308,6 +311,7 @@
+@@ -308,6 +314,7 @@
              if self.owns(id) {
                  return output;
              }
@@ -49,7 +90,7 @@
              let geometry = self.geometry(size);
              if Self::contains(geometry.grip, point) {
                  if self.grip.is_some() {
-@@ -330,7 +334,15 @@
+@@ -330,7 +337,15 @@
                  .iter()
                  .position(|rect| Self::contains(*rect, point))
                  .map(|b| b as u8);
@@ -65,7 +106,7 @@
                  if self
                      .contacts
                      .values()
-@@ -342,7 +354,20 @@
+@@ -342,11 +357,25 @@
                  output.push(Action::Button(button, true));
              } else if self.owner.is_none() && !self.scrolling {
                  self.owner = Some(id);
@@ -87,7 +128,12 @@
                  self.secondary = Some(id);
                  self.scrolling = true;
                  if let Some(owner) = self.owner.and_then(|key| self.contacts.get_mut(&key)) {
-@@ -355,7 +380,7 @@
+                     owner.dragged = true;
++                    owner.origin = owner.point;
+                 }
+             }
+             self.contacts.insert(
+@@ -355,7 +384,7 @@
                      point,
                      origin: point,
                      since: now,
@@ -96,32 +142,52 @@
                      button,
                      right_sent: false,
                  },
-@@ -366,6 +391,13 @@
+@@ -365,17 +394,29 @@
+         let Some(contact) = self.contacts.get_mut(&id) else {
              return output;
          };
-         if matches!(phase, Phase::Move) {
-+            // Keep the initial anchor until movement is deliberate. Once moving,
-+            // deliver every sample without smoothing or frame-dependent inertia.
-+            if self.owner == Some(id) && !contact.dragged
-+                && (point[0] - contact.origin[0]).hypot(point[1] - contact.origin[1]) <= 1.5
-+            {
-+                return output;
-+            }
+-        if matches!(phase, Phase::Move) {
++        // UIKit may coalesce a short swipe into just Start and End. Deliver
++        // the last position before releasing a drag, but never on cancellation.
++        if matches!(phase, Phase::Move | Phase::End) && contact.button.is_none() {
              let delta = [point[0] - contact.point[0], point[1] - contact.point[1]];
-             contact.point = point;
-             if contact.button.is_some() {
-@@ -374,8 +406,7 @@
-             if self.secondary == Some(id) {
-                 output.push(Action::Wheel(-delta[1] / 9.0));
-             } else if self.owner == Some(id) && !self.scrolling {
+-            contact.point = point;
+-            if contact.button.is_some() {
+-                return output;
+-            }
+-            if self.secondary == Some(id) {
+-                output.push(Action::Wheel(-delta[1] / 9.0));
+-            } else if self.owner == Some(id) && !self.scrolling {
 -                contact.dragged |=
 -                    (point[0] - contact.origin[0]).hypot(point[1] - contact.origin[1]) > 3.0;
++            if self.scrolling && (self.owner == Some(id) || self.secondary == Some(id)) {
++                contact.point = point;
++                let travel = point[1] - contact.origin[1];
++                let dy = match self.wheel_owner {
++                    None if travel.abs() > 1.5 => {
++                        self.wheel_owner = Some(id);
++                        travel
++                    }
++                    Some(owner) if owner == id => delta[1],
++                    _ => 0.0,
++                };
++                if dy != 0.0 {
++                    output.push(Action::Wheel(-dy / 9.0));
++                }
++            } else if self.owner == Some(id) && delta != [0.0, 0.0]
++                && (contact.dragged || delta[0].hypot(delta[1]) > 1.5)
++            {
++                contact.point = point;
 +                contact.dragged = true;
                  let speed = if speed.is_finite() {
                      speed.clamp(0.5, 10.0)
                  } else {
-@@ -388,7 +419,10 @@
+@@ -386,9 +427,14 @@
+                     (cursor[1] + delta[1] * speed).clamp(0.0, (size[1] - 1.0).max(0.0)),
+                 ]));
              }
++        }
++        if matches!(phase, Phase::Move) {
              return output;
          }
 -        if let Some(button) = contact.button {
@@ -132,7 +198,7 @@
              output.push(Action::Button(button, false));
          } else if matches!(phase, Phase::End)
              && self.owner == Some(id)
-@@ -397,19 +431,22 @@
+@@ -397,19 +443,23 @@
              && !contact.right_sent
          {
              let button = u8::from(now.duration_since(contact.since) >= Duration::from_millis(500));
@@ -156,13 +222,14 @@
 -            self.offset = offset;
 +        if self.scrolling && self.secondary.is_none() {
 +            self.scrolling = false;
++            self.wheel_owner = None;
 +            if let Some(c) = self.owner.and_then(|k| self.contacts.get_mut(&k)) {
 +                c.dragged = true;
 +            }
          }
          output
      }
-@@ -635,3 +672,47 @@
+@@ -635,3 +685,87 @@
          assert!(geometry.grip[1] >= 0.0);
      }
  }
@@ -208,5 +275,45 @@
 +        send(&mut p,2,Phase::End,10.,later);
 +        send(&mut p,3,Phase::Start,10.,later);
 +        assert_eq!(p.reset(),[Action::Button(0,false)]);
++    }
++
++    #[test]
++    fn final_swipe_is_motion_not_a_click() {
++        let n = Instant::now();
++        let mut p = Pointer::default();
++        send(&mut p, 1, Phase::Start, 10., n);
++        assert_eq!(send(&mut p, 1, Phase::End, 18., n), [Action::Cursor([58., 50.])]);
++        send(&mut p, 2, Phase::Start, 10., n);
++        assert!(send(&mut p, 2, Phase::Cancel, 40., n + Duration::from_secs(1)).is_empty());
++        assert!(!p.active());
++    }
++
++    #[test]
++    fn last_drag_sample_precedes_release() {
++        let n = Instant::now();
++        let mut p = Pointer::default();
++        send(&mut p, 1, Phase::Start, 10., n);
++        send(&mut p, 1, Phase::End, 10., n);
++        send(&mut p, 2, Phase::Start, 10., n);
++        assert_eq!(send(&mut p, 2, Phase::End, 13., n),
++            [Action::Cursor([53., 50.]), Action::Button(0, false)]);
++    }
++
++    #[test]
++    fn either_finger_can_scroll_without_double_counting() {
++        let mut p = Pointer::default();
++        for leader in [1, 2] {
++            let mut touch = |id, phase, y| {
++                p.event(id, phase, [10., y], [50., 50.], [300., 200.], 1., Instant::now())
++            };
++            for id in [1, 2] {
++                touch(id, Phase::Start, 10.);
++            }
++            assert!(touch(3 - leader, Phase::Move, 11.).is_empty());
++            assert_eq!(touch(leader, Phase::Move, 19.), [Action::Wheel(-1.)]);
++            assert!(touch(3 - leader, Phase::Move, 19.).is_empty());
++            assert!(touch(leader, Phase::End, 19.).is_empty());
++            assert!(touch(3 - leader, Phase::End, 19.).is_empty());
++        }
 +    }
 +}
