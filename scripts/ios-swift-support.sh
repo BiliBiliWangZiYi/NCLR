@@ -174,7 +174,7 @@ expected = {
     # runtime lambda path still retains this diagnostic marker, so use it for
     # the artifact check instead of depending on an optimizer-sensitive string.
     b"lambda target", b"invalid player inventory",
-    b"jar client assets with block state mappings v5", b"Fabric state layouts:",
+    b"jar client assets with block behavior v6", b"Fabric state layouts:",
     b"/nclr/state_report.json", b"Nested JAR entry limit exceeded",
     b"fabric_screens.json", b"static container screens v2",
     b"fabric-screen-handler-api-v1:open_screen", b"fabric_source.json", b"choices.json",
