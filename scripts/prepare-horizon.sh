@@ -110,6 +110,7 @@ CHAT_PATCH="$ROOT/patches/nclr-chat-keyboard.patch"
 YSM_PATCH="$ROOT/patches/nclr-ysm-animation.patch"
 ENTITY_SKINS_PATCH="$ROOT/patches/nclr-entity-skins.patch"
 MOD_ACTIONS_PATCH="$ROOT/patches/nclr-mob-break-and-placement.patch"
+PERFORMANCE_PATCH="$ROOT/patches/nclr-engine-performance.patch"
 REMOTE_MESH_PATCH="$ROOT/patches/nclr-remote-mesh.patch"
 CHAT_SAFE_PATCH="$ROOT/patches/nclr-chat-safe-area.patch"
 STACK_PATCH="$ROOT/patches/nclr-mobile-guest-stack.patch"
@@ -142,6 +143,13 @@ if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$YSM_PATCH" 2>
     ysm_applied=true
 fi
 
+# The performance overlay edits terrain guards and remote mesh context.
+performance_applied=false
+if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$PERFORMANCE_PATCH" 2>/dev/null; then
+    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$TERRAIN_GUARDS_PATCH" "$REMOTE_MESH_PATCH" "$PERFORMANCE_PATCH"
+    performance_applied=true
+fi
+
 # The combined API patch extends the passenger wire contract.
 actions_applied=false
 if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$MOD_ACTIONS_PATCH" 2>/dev/null; then
@@ -163,13 +171,17 @@ fi
 check_current_overlays() {
     local overlay
     for overlay in "$PREVIEW_RENDER_PATCH" "$VISIBILITY_PATCH" "$TERRAIN_GUARDS_PATCH" "$PASSENGER_API_PATCH" "$FRAMEGEN_PATCH" "$GRAPHICS_PREFS_PATCH" "$IOS_RENDER_RESUME_PATCH" "$GAME_LOADING_PATCH" "$BRANDING_PATCH" "$TOAST_PATCH" "$COMMAND_PATCH" "$BOOK_PROMPT_PATCH" "$MENU_PROGRESS_PATCH" "$WORLD_COMPAT_PATCH" "$CHAT_SAFE_PATCH" "$REMOTE_MESH_PATCH" "$ENTITY_SKINS_PATCH"; do
-        if { [ "$overlay" = "$IOS_RENDER_RESUME_PATCH" ] && [ "$return_applied" = true ]; } ||
+        if { [ "$performance_applied" = true ] && { [ "$overlay" = "$TERRAIN_GUARDS_PATCH" ] || [ "$overlay" = "$REMOTE_MESH_PATCH" ]; }; } ||
+           { [ "$overlay" = "$IOS_RENDER_RESUME_PATCH" ] && [ "$return_applied" = true ]; } ||
            { [ "$overlay" = "$PASSENGER_API_PATCH" ] && [ "$actions_applied" = true ]; } ||
            { [ "$overlay" = "$ENTITY_SKINS_PATCH" ] && [ "$ysm_applied" = true ]; } ||
            apply_horizon_patch --reverse --check "$overlay" 2>/dev/null; then
             set -- "$@" "$overlay"
         fi
     done
+    if [ "$performance_applied" = true ]; then
+        set -- "$@" "$PERFORMANCE_PATCH"
+    fi
     if [ "$return_applied" = true ]; then
         set -- "$@" "$RETURN_PATCH"
     fi
@@ -416,7 +428,7 @@ if ! apply_horizon_patch --reverse --check "$VISIBILITY_PATCH" 2>/dev/null; then
     apply_horizon_patch "$VISIBILITY_PATCH"
 fi
 
-if ! apply_horizon_patch --reverse --check "$TERRAIN_GUARDS_PATCH" 2>/dev/null; then
+if [ "$performance_applied" = false ] && ! apply_horizon_patch --reverse --check "$TERRAIN_GUARDS_PATCH" 2>/dev/null; then
     apply_horizon_patch "$TERRAIN_GUARDS_PATCH"
 fi
 
@@ -462,7 +474,7 @@ fi
 if ! apply_horizon_patch --reverse --check "$CHAT_SAFE_PATCH" 2>/dev/null; then
     apply_horizon_patch "$CHAT_SAFE_PATCH"
 fi
-if ! apply_horizon_patch --reverse --check "$REMOTE_MESH_PATCH" 2>/dev/null; then
+if [ "$performance_applied" = false ] && ! apply_horizon_patch --reverse --check "$REMOTE_MESH_PATCH" 2>/dev/null; then
     apply_horizon_patch "$REMOTE_MESH_PATCH"
 fi
 if [ "$return_applied" = false ]; then
@@ -476,6 +488,10 @@ if [ "$ysm_applied" = false ]; then
         apply_horizon_patch "$ENTITY_SKINS_PATCH"
     fi
     apply_horizon_patch "$YSM_PATCH"
+fi
+
+if [ "$performance_applied" = false ]; then
+    apply_horizon_patch "$PERFORMANCE_PATCH"
 fi
 python3 "$ROOT/scripts/brand-client.py" "$HORIZON_DIR"
 

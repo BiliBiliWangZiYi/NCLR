@@ -1,0 +1,222 @@
+--- a/crates/horizon-client-render/src/streaming.rs
++++ b/crates/horizon-client-render/src/streaming.rs
+@@ -2138,6 +2138,10 @@
+         // `submit`; merge them into the rebuilt heap before waking the workers again.
+         let mut queue = {
+             let mut guard = self.shared.queue.lock().unwrap();
++            // No jobs to reprioritize. A later submit uses the new basis.
++            if guard.is_empty() {
++                return;
++            }
+             std::mem::take(&mut *guard)
+         };
+         rank_again(&mut queue, |x, z| self.distance(x, z));
+@@ -5034,7 +5038,8 @@
+     if (!crate::mesher::has_section_geometry() && !crate::mesher::has_custom_block_tint_sources())
+         || !world.block_entities.has_mods()
+     {
+-        return Arc::from([]);
++        static EMPTY: std::sync::OnceLock<Arc<ModelData>> = std::sync::OnceLock::new();
++        return Arc::clone(EMPTY.get_or_init(|| Arc::from([])));
+     }
+     let mut out = Vec::new();
+     for dz in -1..=1 {
+@@ -5108,7 +5113,7 @@
+         let Some(region) = Streaming::mesh_region(world, x, z, partial) else {
+             continue;
+         };
+-        let model_data = model_data_snapshot(world, x, z);
++        let mut model_data = None;
+         world.dirty_sections.take_column(x, z);
+         let count = order_column_sections(sections, region[1][1].as_deref(), air, &mut order_buf);
+         if count == 0 {
+@@ -5161,7 +5166,7 @@
+                     sy,
+                     z,
+                     region.clone(),
+-                    model_data.clone(),
++                    Arc::clone(model_data.get_or_insert_with(|| model_data_snapshot(world, x, z))),
+                     *sequence,
+                     settings.clone(),
+                 ),
+--- a/crates/horizon-client-render/src/streaming/immediate_mesh.rs
++++ b/crates/horizon-client-render/src/streaming/immediate_mesh.rs
+@@ -308,17 +308,15 @@
+                 // `Done::Meshed` is discarded when it finishes.
+                 self.meshing.remove(&(x, sy, z));
+                 let recycled = self.shared.meshes.lock().unwrap().take();
++                let (region, model_data) = region_for(&regions, x, z)
++                    .expect("region built for every meshed column");
+                 let mesh = mesh_section(
+                     &context,
+                     &settings,
+                     &mut self.immediate_faces,
+                     &mut self.immediate_scratch,
+-                    region_for(&regions, x, z)
+-                        .expect("region built for every meshed column")
+-                        .0,
+-                    region_for(&regions, x, z)
+-                        .expect("region built for every meshed column")
+-                        .1,
++                    region,
++                    model_data,
+                     sy,
+                     recycled,
+                 );
+--- a/crates/horizon-client-render/src/gfx/occlusion.rs
++++ b/crates/horizon-client-render/src/gfx/occlusion.rs
+@@ -792,6 +792,7 @@
+         let top_uy = self.height_u.saturating_sub(1) as u16;
+         let reuse = eye == self.from;
+
++        const PENDING: u8 = 1 << 6;
+         while let Some(node) = queue.pop_front() {
+             let i = node.index as usize;
+             let (ux, uy, uz) = (node.ux, node.uy, node.uz);
+@@ -803,6 +804,9 @@
+                 self.y0 + i32::from(uy),
+                 self.origin_z + i32::from(uz),
+             );
++            // While queued, incoming faces accumulate in the low six bits.
++            // Clear the pending bit on pop so a later entrance can revisit.
++            self.entered[i] &= !PENDING;
+             let entered = self.entered[i];
+             let exits = if entered == 0 {
+                 0x3f
+@@ -895,7 +899,7 @@
+                 }
+                 if !self.is_reached(n) {
+                     self.set_reached(n, directions | 1 << d);
+-                    self.entered[n] = 1 << (d ^ 1);
++                    self.entered[n] = PENDING | (1 << (d ^ 1));
+                     queue.push_back(QueueNode {
+                         index: n as u32,
+                         ux: nux,
+@@ -908,7 +912,7 @@
+                     // A partial update can reach a new entrance after this
+                     // section was processed. Revisit only restricted sections:
+                     // fully open ones already explored all exits, sealed ones none.
+-                    if !full && self.entered[n] & face == 0 {
++                    if !full && self.entered[n] & (PENDING | face) == 0 {
+                         let next = QueueNode {
+                             index: n as u32,
+                             ux: nux,
+@@ -921,6 +925,7 @@
+                             self.origin_z + i32::from(nuz),
+                         );
+                         if !matches!(vis(next, next_key), 0 | ALL_VISIBLE) {
++                            self.entered[n] |= PENDING;
+                             queue.push_back(next);
+                         }
+                     }
+--- a/crates/horizon-client-render/src/gfx.rs
++++ b/crates/horizon-client-render/src/gfx.rs
+@@ -13177,7 +13177,7 @@
+                     group: &self.static_entity_group,
+                     indices: &self.static_entity_indices,
+                     sections: (self.static_entity_sections.values())
+-                        .filter(|gpu| gpu.vertices / 4 <= self.static_entity_index_quads)
++                        .filter(|gpu| gpu.vertices >= 4 && gpu.vertices / 4 <= self.static_entity_index_quads)
+                         .map(|gpu| external::StaticEntitySection {
+                             vertices: &gpu.buffer,
+                             origin: &gpu.origin_buffer,
+--- a/crates/horizon-client-render/src/gfx/native_shadow.rs
++++ b/crates/horizon-client-render/src/gfx/native_shadow.rs
+@@ -956,8 +956,8 @@
+         map.cached = key;
+         let (quads, shadow_only) = (lists.entity_quads, lists.shadow_only_quads);
+         let retained = &lists.static_entities;
+-        let retained_quads = retained.sections.iter().map(|s| s.quads).sum::<u32>();
+-        if shadow.entities && (quads > 0 || shadow_only > 0 || retained_quads > 0) {
++        let has_retained = shadow.entities && retained.sections.iter().any(|s| s.quads > 0);
++        if shadow.entities && (quads > 0 || shadow_only > 0 || has_retained) {
+             let mut pass = map.begin_entities(encoder, "Native shader pack entity shadow");
+             pass.set_bind_group(0, lists.entity_group, &[]);
+             pass.set_bind_group(GROUP, &shadow.group, &[]);
+@@ -972,7 +972,7 @@
+             }
+             // The retained block entities (the block-entity GPU cache's sections), each at its
+             // section's origin, as the renderer draws them for the camera.
+-            if retained_quads > 0 {
++            if has_retained {
+                 pass.set_pipeline(&shadow.static_entity);
+                 pass.set_bind_group(1, retained.group, &[]);
+                 pass.set_index_buffer(retained.indices.slice(..), wgpu::IndexFormat::Uint32);
+--- a/crates/horizon-client/src/game/modding/native_ticks.rs
++++ b/crates/horizon-client/src/game/modding/native_ticks.rs
+@@ -13,6 +13,31 @@
+ use super::Game;
+ use horizon_client::mobs::MobType;
+ use std::sync::Arc;
++
++/// Snapshot in order before callbacks can change the entity list. Small
++/// populations fit on the stack. Large ones use one exact-sized allocation.
++pub(super) fn tick_ids(ids: impl ExactSizeIterator<Item = u32>) -> std::iter::Chain<std::iter::Take<std::array::IntoIter<u32, 32>>, std::vec::IntoIter<u32>> {
++    let mut inline = [0; 32];
++    let n = ids.len();
++    let mut heap = Vec::new();
++    if n <= inline.len() {
++        for (slot, id) in inline.iter_mut().zip(ids) {
++            *slot = id;
++        }
++    } else {
++        heap.extend(ids);
++    }
++    let used = if heap.is_empty() { n } else { 0 };
++    inline.into_iter().take(used).chain(heap)
++}
++
++#[test]
++fn tick_snapshot_preserves_order_and_duplicates() {
++    for n in [0usize, 1, 31, 32, 33, 1024] {
++        let ids = (0..n).map(|i| (i % 17) as u32);
++        assert!(tick_ids(ids.clone()).eq(ids));
++    }
++}
+
+ /// The type of an entity in a round, as the hooks name it.
+ #[derive(Clone)]
+--- a/crates/horizon-client/src/game/entities/armor_stands.rs
++++ b/crates/horizon-client/src/game/entities/armor_stands.rs
+@@ -1310,7 +1310,7 @@
+             moved: Vec::new(),
+             powder_snow_walkable,
+         };
+-        let ids: Vec<u32> = self.armor_stands.iter().map(|a| a.id).collect();
++        let ids = crate::game::native_ticks::tick_ids(self.armor_stands.iter().map(|a| a.id));
+         let mut hint = 0;
+         for id in ids {
+             let Some(i) = (if self.armor_stands.get(hint).is_some_and(|a| a.id == id) {
+--- a/crates/horizon-client/src/game/entities/frames.rs
++++ b/crates/horizon-client/src/game/entities/frames.rs
+@@ -902,7 +902,7 @@
+         // ServerLevel.tick: only entities in entity-ticking chunks tick.
+         let ticking = self.entity_ticking_area();
+         let mut round = self.native_tick_round();
+-        let ids: Vec<u32> = self.item_frames.iter().map(|f| f.id).collect();
++        let ids = crate::game::native_ticks::tick_ids(self.item_frames.iter().map(|f| f.id));
+         let mut hint = 0;
+         for id in ids {
+             let Some(i) = (if self.item_frames.get(hint).is_some_and(|f| f.id == id) {
+--- a/crates/horizon-client/src/game/entities/paintings.rs
++++ b/crates/horizon-client/src/game/entities/paintings.rs
+@@ -608,7 +608,7 @@
+         // ServerLevel.tick: only entities in entity-ticking chunks tick.
+         let ticking = self.entity_ticking_area();
+         let mut round = self.native_tick_round();
+-        let ids: Vec<u32> = self.paintings.iter().map(|p| p.id).collect();
++        let ids = crate::game::native_ticks::tick_ids(self.paintings.iter().map(|p| p.id));
+         let mut hint = 0;
+         for id in ids {
+             let Some(i) = (if self.paintings.get(hint).is_some_and(|p| p.id == id) {
+--- a/crates/horizon-client/src/game/items/trident.rs
++++ b/crates/horizon-client/src/game/items/trident.rs
+@@ -625,7 +625,7 @@
+         let mut round = self.native_tick_round();
+         let mut targets = self.projectile_targets();
+         targets.extend(self.lan_projectile_targets());
+-        let ids: Vec<u32> = self.tridents.iter().map(|t| t.id).collect();
++        let ids = crate::game::native_ticks::tick_ids(self.tridents.iter().map(|t| t.id));
+         let mut hint = 0;
+         for id in ids {
+             let Some(i) = (if self.tridents.get(hint).is_some_and(|t| t.id == id) {

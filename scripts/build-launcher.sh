@@ -98,6 +98,7 @@ sources = [
     root / "patches/nclr-chat-keyboard.patch",
     root / "patches/nclr-chat-safe-area.patch",
     root / "patches/nclr-remote-mesh.patch",
+    root / "patches/nclr-engine-performance.patch",
     root / "patches/nclr-mob-break-and-placement.patch",
     root / "patches/nclr-entity-skins.patch",
     root / "patches/nclr-ysm-animation.patch",
