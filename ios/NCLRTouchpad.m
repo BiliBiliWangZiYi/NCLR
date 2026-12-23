@@ -46,6 +46,64 @@ static const CGFloat NCLRTouchpadMinimumOpacity = 0.15;
 static const CGFloat NCLRTouchpadMinimumSensitivity = 0.5;
 const CGFloat NCLRTouchpadMaximumSensitivity = 10.0;
 
+@interface NCLRJoystickZoneEditor ()
+@property (nonatomic, strong) UISwitch *toggle;
+@property (nonatomic, strong) UISlider *rangeSlider;
+@property (nonatomic, strong) UILabel *percentage;
+@property (nonatomic, strong) UIStackView *rangeRow;
+@end
+
+@implementation NCLRJoystickZoneEditor
+- (instancetype)initWithFrame:(CGRect)frame {
+    if (!(self = [super initWithFrame:frame])) return nil;
+    self.axis = UILayoutConstraintAxisVertical;
+    self.spacing = 4;
+    UILabel *title = [[UILabel alloc] init];
+    title.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
+    title.text = @"摇杆安全区";
+    self.toggle = [[UISwitch alloc] init];
+    self.toggle.accessibilityLabel = title.text;
+    [self.toggle addTarget:self action:@selector(zoneChanged:) forControlEvents:UIControlEventValueChanged];
+    UIStackView *header = [[UIStackView alloc] initWithArrangedSubviews:@[title, self.toggle]];
+    header.alignment = UIStackViewAlignmentCenter;
+    [self addArrangedSubview:header];
+    self.rangeSlider = [[UISlider alloc] init];
+    self.rangeSlider.minimumValue = 1;
+    self.rangeSlider.maximumValue = 2.5;
+    self.rangeSlider.accessibilityLabel = @"安全区范围";
+    [self.rangeSlider addTarget:self action:@selector(zoneChanged:) forControlEvents:UIControlEventValueChanged];
+    [self.rangeSlider addTarget:self action:@selector(zoneEnded)
+              forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel];
+    self.percentage = [[UILabel alloc] init];
+    self.percentage.font = [UIFont monospacedDigitSystemFontOfSize:13 weight:UIFontWeightMedium];
+    [self.percentage setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    self.rangeRow = [[UIStackView alloc] initWithArrangedSubviews:@[self.rangeSlider, self.percentage]];
+    self.rangeRow.spacing = 8;
+    self.rangeRow.alignment = UIStackViewAlignmentCenter;
+    [self addArrangedSubview:self.rangeRow];
+    return self;
+}
+- (void)configureEnabled:(BOOL)enabled scale:(CGFloat)scale {
+    self.toggle.on = enabled;
+    self.rangeSlider.value = scale;
+    self.rangeRow.hidden = !enabled;
+    self.percentage.text = [NSString stringWithFormat:@"%.0f%%", self.rangeSlider.value * 100];
+    self.rangeSlider.accessibilityValue = self.percentage.text;
+}
+- (void)zoneChanged:(UIControl *)sender {
+    CGFloat scale = round(self.rangeSlider.value * 100) / 100;
+    [self configureEnabled:self.toggle.on scale:scale];
+    if (self.changed) self.changed(self.toggle.on, scale, !sender.isTracking);
+}
+- (void)zoneEnded {
+    if (self.changed) self.changed(self.toggle.on, self.rangeSlider.value, YES);
+}
++ (UIBezierPath *)outline:(CGRect)stick scale:(CGFloat)scale {
+    return [UIBezierPath bezierPathWithOvalInRect:CGRectInset(stick,
+        (1 - scale) * stick.size.width / 2, (1 - scale) * stick.size.height / 2)];
+}
+@end
+
 static NSArray<NSString *> *NCLRTouchpadScenes(void) {
     return @[NCLRTouchpadWorld, @"inventory", @"pause", NCLRTouchpadChat];
 }
@@ -247,6 +305,10 @@ static NCLRTouchpadRecord *NCLRTouchpadNormalizeRecord(NSString *scene, id value
     }
     NSString *trigger = NCLRTouchpadString(input[@"trigger"]);
     if ([NCLRTouchpadTriggers() containsObject:trigger ?: @""]) record[@"trigger"] = trigger;
+    if ([identifier isEqualToString:@"move"]) {
+        record[@"joystickSafeZone"] = @([input[@"joystickSafeZone"] isEqual:@YES]);
+        record[@"joystickSafeScale"] = @(NCLRTouchpadClamp(NCLRTouchpadNumber(input[@"joystickSafeScale"], 1.5), 1, 2.5));
+    }
     id swipe = input[@"swipe"];
     if (swipe && CFGetTypeID((__bridge CFTypeRef)swipe) == CFBooleanGetTypeID()) {
         record[@"swipe"] = swipe;
@@ -913,6 +975,17 @@ static void NCLRTouchpadDrawLabel(NSString *label, CGRect bounds, BOOL overArt, 
     CGContextSetInterpolationQuality(context, kCGInterpolationNone);
     CGRect selected = CGRectNull;
     NSArray<NCLRTouchpadRecord *> *records = self.records;
+    if ([self.selectedIdentifier isEqualToString:@"move"] && [self.profile.movement isEqual:@"joystick"]) {
+        NSDictionary *stick = NCLRTouchpadRecordNamed(records, @"move");
+        if ([stick[@"joystickSafeZone"] boolValue]) {
+            UIBezierPath *zone = [NCLRJoystickZoneEditor outline:NCLRTouchpadRect(stick, self.bounds.size)
+                scale:NCLRTouchpadNumber(stick[@"joystickSafeScale"], 1.5)];
+            [[UIColor.systemTealColor colorWithAlphaComponent:0.22] setFill];
+            [zone fill];
+            [UIColor.systemTealColor setStroke];
+            [zone stroke];
+        }
+    }
     for (NCLRTouchpadRecord *record in records) {
         NSString *identifier = record[@"id"];
         CGRect rect = NCLRTouchpadRect(record, self.bounds.size);
@@ -1944,6 +2017,22 @@ static NSString *NCLRTouchpadKeysTitle(NSArray<NSString *> *keys) {
     }
     [self addSwitch:@"在键鼠模式下仍然显示" on:[record[NCLRShowInKeyboardMouseMode] boolValue]
              action:@selector(keyboardMouseVisibilityChanged:)];
+    if ([record[@"id"] isEqual:@"move"] && [self.profile.movement isEqual:@"joystick"]) {
+        NCLRJoystickZoneEditor *zone = [[NCLRJoystickZoneEditor alloc] initWithFrame:CGRectZero];
+        [zone configureEnabled:[record[@"joystickSafeZone"] boolValue]
+                         scale:NCLRTouchpadNumber(record[@"joystickSafeScale"], 1.5)];
+        __weak typeof(self) weakEditor = self;
+        zone.changed = ^(BOOL enabled, CGFloat scale, BOOL finished) {
+            NSMutableDictionary *move = [[weakEditor selectedRecord] mutableCopy];
+            if (![move[@"id"] isEqual:@"move"]) return;
+            BOOL changedMode = [move[@"joystickSafeZone"] boolValue] != enabled;
+            move[@"joystickSafeZone"] = @(enabled);
+            move[@"joystickSafeScale"] = @(scale);
+            [weakEditor updateRecord:move];
+            if (changedMode) [weakEditor rebuildInspector];
+        };
+        [self.inspector addArrangedSubview:zone];
+    }
     [self addButtonTriggerProperties:record];
     if (record[@"key"]) {
         NSString *keyTitle = NCLRTouchpadKeysTitle(record[@"keys"] ?: @[record[@"key"]]);
@@ -2112,7 +2201,13 @@ static NSString *NCLRTouchpadKeysTitle(NSArray<NSString *> *keys) {
         [self showRepeatRate:rate];
         [self.inspector addArrangedSubview:[self column:@[self.repeatRateLabel, rate] spacing:3]];
     }
-    [self addSwitch:@"按住时可滑动屏幕" on:[record[@"swipe"] boolValue] action:@selector(swipeChanged:)];
+    if ([record[@"id"] isEqual:@"move"] && [self.profile.movement isEqual:@"joystick"] &&
+        [record[@"joystickSafeZone"] boolValue]) {
+        [self.inspector addArrangedSubview:[self label:@"安全区开启时，拖动摇杆不会转动视角。"
+                                                   style:UIFontTextStyleFootnote]];
+    } else {
+        [self addSwitch:@"按住时可滑动屏幕" on:[record[@"swipe"] boolValue] action:@selector(swipeChanged:)];
+    }
     [self.inspector addArrangedSubview:[self button:@"配置指南" action:@selector(showTriggerGuide) primary:NO]];
 }
 

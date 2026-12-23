@@ -118,6 +118,7 @@ sources = [
     root / "patches/nclr-animated-cursor.patch",
     root / "patches/nclr-keybinds-preview-render.patch",
     root / "patches/nclr-touch-coordinates.patch",
+    root / "patches/nclr-joystick-safe-zone.patch",
     root / "patches/nclr-terrain-visibility.patch",
     root / "patches/nclr-terrain-guards.patch",
     root / "patches/nclr-framegen-performance.patch",

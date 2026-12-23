@@ -4423,6 +4423,8 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
 @property (nonatomic, copy) NSString *touchMode;
 @property (nonatomic, assign) BOOL splitControls;
 @property (nonatomic, assign) BOOL dynamicJoystick;
+@property (nonatomic, assign) BOOL joystickSafeZone;
+@property (nonatomic, assign) CGFloat joystickSafeScale;
 @property (nonatomic, assign) NSInteger layoutVersion;
 @property (nonatomic, assign) BOOL leftHanded;
 @property (nonatomic, assign) BOOL joystickSprint;
@@ -4534,6 +4536,7 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
     self.touchMode = @"crosshair";
     self.splitControls = NO;
     self.dynamicJoystick = NO;
+    self.joystickSafeScale = 1.5;
     self.positions = [@{
         NCLRInventoryEscape : @{@"x": @0.057, @"y": @0.066, @"size": @0.092},
         NCLRPauseEscape : @{@"x": @0.057, @"y": @0.066, @"size": @0.092},
@@ -4570,6 +4573,11 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
     }
     NSNumber *splitControls = json[@"splitControls"];
     if ([splitControls isKindOfClass:NSNumber.class]) self.splitControls = splitControls.boolValue;
+    self.joystickSafeZone = [json[@"joystickSafeZone"] isEqual:@YES];
+    NSNumber *safeScale = json[@"joystickSafeScale"];
+    if ([safeScale isKindOfClass:NSNumber.class] && isfinite(safeScale.doubleValue)) {
+        self.joystickSafeScale = MAX(1.0, MIN(2.5, safeScale.doubleValue));
+    }
     NSNumber *dynamic = json[@"dynamicJoystick"];
     if ([dynamic isKindOfClass:[NSNumber class]]) {
         self.dynamicJoystick = dynamic.boolValue;
@@ -4911,6 +4919,8 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
     json[@"touchMode"] = self.touchMode ?: @"crosshair";
     json[@"splitControls"] = @(self.splitControls);
     json[@"dynamicJoystick"] = @(self.dynamicJoystick);
+    json[@"joystickSafeZone"] = @(self.joystickSafeZone);
+    json[@"joystickSafeScale"] = @(self.joystickSafeScale);
     json[@"leftHanded"] = @(self.leftHanded);
     json[@"joystickSprint"] = @(self.joystickSprint);
     json[@"sensitivity"] = @(self.sensitivity);
@@ -8611,6 +8621,9 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
 @property (nonatomic, strong) UIStackView *sizeRow;
 @property (nonatomic, strong) UISegmentedControl *sizePresetControl;
 @property (nonatomic, strong) UISlider *keyOpacitySlider;
+@property (nonatomic, strong) NCLRJoystickZoneEditor *zoneEditor;
+@property (nonatomic, strong) CAShapeLayer *zonePreview;
+@property (nonatomic, copy) NSDictionary *zoneUndo;
 @property (nonatomic, strong) UILabel *keyOpacityValue;
 @property (nonatomic, strong) UISegmentedControl *modeControl;
 @property (nonatomic, strong) UISwitch *dynamicSwitch;
@@ -9334,6 +9347,11 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     self.grid.userInteractionEnabled = NO;
     self.grid.backgroundColor = UIColor.clearColor;
     [self.preview addSubview:self.grid];
+    self.zonePreview = [CAShapeLayer layer];
+    self.zonePreview.fillColor = [UIColor.systemTealColor colorWithAlphaComponent:0.22].CGColor;
+    self.zonePreview.strokeColor = UIColor.systemTealColor.CGColor;
+    self.zonePreview.masksToBounds = YES;
+    [self.preview.layer addSublayer:self.zonePreview];
     [self updateCanvasTools];
 
     self.selection = [[UIView alloc] initWithFrame:CGRectZero];
@@ -9517,7 +9535,22 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     keyLabelRow.spacing = 10.0;
     keyLabelRow.alignment = UIStackViewAlignmentCenter;
     [keyLabelRow.heightAnchor constraintGreaterThanOrEqualToConstant:36.0].active = YES;
-    [inspector addObjectsFromArray:@[keyWidthRow, keySizeRow, keyOpacityRow, keyLabelRow,
+    self.zoneEditor = [[NCLRJoystickZoneEditor alloc] initWithFrame:CGRectZero];
+    self.zoneEditor.hidden = YES;
+    self.zoneEditor.changed = ^(BOOL enabled, CGFloat scale, BOOL finished) {
+        typeof(self) editor = weakLayout;
+        if (!editor || ![editor.selectedKey isEqual:@"move"]) return;
+        if (!editor.zoneUndo) editor.zoneUndo = [editor keyLayoutSnapshot];
+        NCLRKeymap.shared.joystickSafeZone = enabled;
+        NCLRKeymap.shared.joystickSafeScale = scale;
+        [editor.preview setNeedsLayout];
+        if (finished) {
+            [editor pushUndo:editor.zoneUndo];
+            editor.zoneUndo = nil;
+            [NCLRKeymap.shared save];
+        }
+    };
+    [inspector addObjectsFromArray:@[keyWidthRow, keySizeRow, self.zoneEditor, keyOpacityRow, keyLabelRow,
                                       self.keyArtButton, keyVisibleRow, self.triggerControl,
                                       swipeThroughRow, self.deleteKeyButton]];
     UIStackView *keyStack = [[UIStackView alloc] initWithArrangedSubviews:inspector];
@@ -9741,6 +9774,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     }
     [self layoutMenuPairButtons];
     self.grid.frame = self.preview.bounds;
+    self.zonePreview.hidden = YES;
     for (NSString *key in self.previewButtons) {
         UIButton *button = self.previewButtons[key];
         // A menu key added here lives in `menuKeys`, not `bindings`; requiring a
@@ -9788,6 +9822,16 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
         UIView *knob = [button viewWithTag:991];
         UILabel *moveCaption = (UILabel *)[button viewWithTag:992];
         if (move) {
+            if (selected && !hidden && !self.zoneEditor.hidden && NCLRKeymap.shared.joystickSafeZone) {
+                [CATransaction begin];
+                [CATransaction setDisableActions:YES];
+                self.zonePreview.frame = area;
+                CGRect stick = CGRectOffset(button.frame, -area.origin.x, -area.origin.y);
+                self.zonePreview.path = [NCLRJoystickZoneEditor outline:stick
+                    scale:NCLRKeymap.shared.joystickSafeScale].CGPath;
+                self.zonePreview.hidden = NO;
+                [CATransaction commit];
+            }
             CGFloat knobSize = MAX(18.0, size * 0.42);
             knob.frame = CGRectMake((size - knobSize) / 2.0, (size - knobSize) / 2.0 - 4.0, knobSize, knobSize);
             knob.layer.cornerRadius = knobSize / 2.0;
@@ -9841,6 +9885,8 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     if (key && ([NCLRKeymap.shared.deletedKeys containsObject:key] ||
                 (!NCLRKeymap.shared.bindings[key] && !menuCanvasKey))) key = nil;
     self.selectedKey = key;
+    self.zoneEditor.hidden = ![key isEqual:@"move"] || self.modeControl.selectedSegmentIndex >= 2;
+    [self.zoneEditor configureEnabled:NCLRKeymap.shared.joystickSafeZone scale:NCLRKeymap.shared.joystickSafeScale];
     self.deleteKeyButton.enabled = key.length > 0 && (!NCLRIsMenuKey(key));
     self.triggerControl.enabled = key.length > 0 && !NCLRIsMenuKey(key) && !menuCanvasKey && ![key isEqualToString:@"move"];
     self.triggerControl.selectedSegmentIndex = key.length > 0 &&
@@ -9889,6 +9935,8 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
              @"bindings": [keymap.bindings copy], @"deletedKeys": [keymap.deletedKeys copy],
              @"combinations": [keymap.combinations copy] ?: @{}, @"labels": [keymap.labels copy] ?: @{},
              @"keyOpacities": [keymap.keyOpacities copy] ?: @{},
+             @"joystickSafeZone": @(keymap.joystickSafeZone),
+             @"joystickSafeScale": @(keymap.joystickSafeScale),
              @"menuKeys": [keymap.menuKeys mutableCopy],
              @"triggerModes": [keymap.triggerModes copy] ?: @{},
              @"swipeThrough": [keymap.swipeThroughKeys copy] ?: [NSSet set]};
@@ -9916,6 +9964,8 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 
 - (void)restoreKeyLayoutSnapshot:(NSDictionary *)snapshot {
     NCLRKeymap *keys = NCLRKeymap.shared;
+    keys.joystickSafeZone = [snapshot[@"joystickSafeZone"] boolValue];
+    keys.joystickSafeScale = [snapshot[@"joystickSafeScale"] doubleValue];
     keys.positions = [snapshot[@"positions"] mutableCopy];
     keys.hiddenKeys = [snapshot[@"hidden"] mutableCopy];
     keys.bindings = [snapshot[@"bindings"] mutableCopy];
@@ -10379,6 +10429,8 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 }
 
 - (void)modeChanged:(UISegmentedControl *)control {
+    self.zoneEditor.hidden = ![self.selectedKey isEqual:@"move"] || control.selectedSegmentIndex >= 2;
+    [self.preview setNeedsLayout];
 }
 
 - (void)dynamicChanged:(UISwitch *)sender {

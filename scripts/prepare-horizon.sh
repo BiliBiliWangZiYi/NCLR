@@ -129,6 +129,7 @@ DIRECT_CURSOR_PATCH="$ROOT/patches/nclr-direct-touch-cursor.patch"
 KEYBINDS_PREVIEW_PATCH="$ROOT/patches/nclr-keybinds-touch-preview.patch"
 ANIMATED_CURSOR_PATCH="$ROOT/patches/nclr-animated-cursor.patch"
 TOUCH_COORDS_PATCH="$ROOT/patches/nclr-touch-coordinates.patch"
+JOYSTICK_ZONE_PATCH="$ROOT/patches/nclr-joystick-safe-zone.patch"
 PREVIEW_RENDER_PATCH="$ROOT/patches/nclr-keybinds-preview-render.patch"
 VISIBILITY_PATCH="$ROOT/patches/nclr-terrain-visibility.patch"
 TERRAIN_GUARDS_PATCH="$ROOT/patches/nclr-terrain-guards.patch"
@@ -254,6 +255,9 @@ check_current_overlays() {
     fi
     if apply_horizon_patch --reverse --check "$TOUCH_COORDS_PATCH" 2>/dev/null; then
         set -- "$@" "$TOUCH_COORDS_PATCH"
+    fi
+    if apply_horizon_patch --reverse --check "$JOYSTICK_ZONE_PATCH" 2>/dev/null; then
+        set -- "$@" "$JOYSTICK_ZONE_PATCH"
     fi
     if apply_horizon_patch --reverse --check "$ACTIVE_PACING_PATCH" 2>/dev/null; then
         set -- "$@" "$ACTIVE_PACING_PATCH"
@@ -565,6 +569,9 @@ if ! apply_horizon_patch --reverse --check "$RESOLUTION_RECOVERY_PATCH" 2>/dev/n
 fi
 if ! apply_horizon_patch --reverse --check "$TOUCH_COORDS_PATCH" 2>/dev/null; then
     apply_horizon_patch "$TOUCH_COORDS_PATCH"
+fi
+if ! apply_horizon_patch --reverse --check "$JOYSTICK_ZONE_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$JOYSTICK_ZONE_PATCH"
 fi
 if [ "$effects_applied" = false ]; then
     apply_horizon_patch "$YSM_EFFECTS_PATCH"
