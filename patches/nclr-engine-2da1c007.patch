@@ -90736,3 +90736,185 @@ index fbfaf50..2a35d40 100644
          // Its idle swing holds with the world under `HORIZON_STILL`.
          if self.clock.runs_normally() || !self.clock.still() {
              m.age = m.age.wrapping_add(1);
+--- a/crates/horizon-mod-vocab/src/host/recipes.rs
++++ b/crates/horizon-mod-vocab/src/host/recipes.rs
+@@ -111,6 +111,25 @@
+     #[access(WorldOnly)]
+     fn panel_search(&mut self, mod_id: &str, text: &str);
+     /// Side: client.
++    /// The search box rectangle `[x, y, width, height]` of the panel this mod
++    /// last showed, in GUI pixels, or None while no panel is showing. A recipe
++    /// viewer can draw syntax highlighting and completion popups over its own
++    /// search box on every screen, not only on screens it draws itself.
++    #[access(WorldOnly)]
++    fn panel_search_rect(&self) -> Option<[f32; 4]>;
++    /// Side: client.
++    /// The workstation block ids that can run recipes of `kind` (the
++    /// catalyst), in the game's own order; empty when the engine has no such
++    /// mapping. A viewer uses these to show and switch between catalysts.
++    #[access(WorldOnly)]
++    fn recipe_catalysts(&self, kind: &str) -> Vec<String>;
++    /// Side: client.
++    /// Fluid candidate ids per input slot of a recipe file (`recipe_json`), in
++    /// slot order; empty for item slots. The engine resolves fluid tags so a
++    /// viewer can draw the stack directly with `DrawContext::fluid`.
++    #[access(WorldOnly)]
++    fn recipe_fluids(&self, recipe_json: &str) -> Vec<Vec<String>>;
++    /// Side: client.
+     /// Places a recipe in the open screen's grid as a click in the recipe
+     /// book does (`ServerboundPlaceRecipePacket`): the inventory's grid or a
+     /// crafting table's. `all` places as many as the items allow, as with
+--- a/crates/horizon-client/src/game/modding/native_panel.rs
++++ b/crates/horizon-client/src/game/modding/native_panel.rs
+@@ -76,6 +76,8 @@
+     stacks: Vec<Option<ItemStack>>,
+     page: usize,
+     pub(super) search: Option<EditBox>,
++    /// Search box rectangle of the last drawn panel, for `panel_search_rect`.
++    pub(super) search_rect: Option<[f32; 4]>,
+     /// The search text the mod last heard.
+     sent: String,
+     /// Only while dispatching Search: an empty reply still needs an editable field.
+@@ -364,6 +366,85 @@
+     /// current owner may set it; the owning mod hears `panel_event Search(text)` on the next draw.
+     pub(in crate::game) fn panel_search(&mut self, mod_id: &str, text: &str) {
+         self.panel.set_search(mod_id, text);
++    }
++    /// `RecipesClientHost::panel_search_rect`: the search box of the panel
++    /// last drawn this frame, so a mod can decorate its own search field.
++    pub(in crate::game) fn panel_search_rect(&self) -> Option<[f32; 4]> {
++        self.panel.search_rect
++    }
++    /// `RecipesClientHost::recipe_catalysts`: the workstation blocks that run
++    /// recipes of `kind`.
++    pub(in crate::game) fn recipe_catalysts(&self, kind: &str) -> Vec<String> {
++        let mut result: Vec<String> = Vec::new();
++        for block in match kind {
++            "minecraft:crafting" => &["minecraft:crafting_table"][..],
++            "minecraft:smelting" => &["minecraft:furnace"][..],
++            "minecraft:blasting" => &["minecraft:blast_furnace"][..],
++            "minecraft:smoking" => &["minecraft:smoker"][..],
++            "minecraft:campfire_cooking" => &["minecraft:campfire", "minecraft:soul_campfire"][..],
++            "minecraft:stonecutting" => &["minecraft:stonecutter"][..],
++            "minecraft:smithing" => &["minecraft:smithing_table"][..],
++            "minecraft:brewing" => &["minecraft:brewing_stand"][..],
++            "farmersdelight:cooking" => &["farmersdelight:cooking_pot"][..],
++            "farmersdelight:cutting" => &["farmersdelight:cutting_board"][..],
++            _ => &[][..],
++        } {
++            result.push((*block).to_owned());
++        }
++        result
++    }
++    /// `RecipesClientHost::recipe_fluids`: fluid candidates per input slot.
++    pub(in crate::game) fn recipe_fluids(&self, recipe_json: &str) -> Vec<Vec<String>> {
++        let Ok(json) = serde_json::from_str::<serde_json::Value>(recipe_json) else {
++            return Vec::new();
++        };
++        let fields = [
++            "ingredients", "inputs", "itemInputs", "inputItems", "inputFluids",
++            "fluidInputs", "fluid", "ingredient", "input",
++        ];
++        let mut slots: Vec<Vec<String>> = Vec::new();
++        for field in fields {
++            let values: Vec<&serde_json::Value> = match json.get(field) {
++                Some(serde_json::Value::Array(items)) => items.iter().collect(),
++                Some(value) => vec![value],
++                None => continue,
++            };
++            for value in values {
++                let mut fluids = Vec::new();
++                match value {
++                    serde_json::Value::String(text) => {
++                        let id = text.trim_start_matches('#').trim_start_matches("fluid:");
++                        if self.fluid_bucket(id).is_some() {
++                            fluids.push(id.to_owned());
++                        }
++                    }
++                    serde_json::Value::Object(map) => {
++                        if let Some(text) = map.get("fluid").or_else(|| map.get("tag")).and_then(|v| v.as_str()) {
++                            let id = text.trim_start_matches('#');
++                            if self.fluid_bucket(id).is_some() {
++                                fluids.push(id.to_owned());
++                            }
++                        }
++                        if let Some(array) = map.get("value").and_then(|v| v.as_array()) {
++                            for item in array {
++                                if let Some(text) = item.as_str() {
++                                    let id = text.trim_start_matches('#');
++                                    if self.fluid_bucket(id).is_some() && !fluids.contains(&id.to_owned()) {
++                                        fluids.push(id.to_owned());
++                                    }
++                                }
++                            }
++                        }
++                    }
++                    _ => {}
++                }
++                slots.push(fluids);
++            }
++            if !slots.is_empty() {
++                break;
++            }
++        }
++        slots
+     }
+     /// Shows these recipes in mod `mod_id`'s panel instead of its items
+     /// (`RecipesClientHost::panel_recipes`), as `native_panel_recipes` does
+@@ -704,6 +785,7 @@
+         self.browser_searched();
+         self.browser_sync()?;
+         let layout = self.browser_layout(batch)?;
++        self.panel.search_rect = Some(layout.search);
+         let cursor = self.cursor.pixel();
+         if self.panel.recipes.is_some() {
+             self.draw_browser_recipes(batch, &layout);
+--- a/abi/nclr-wire-contract.json
++++ b/abi/nclr-wire-contract.json
+@@ -1491,7 +1491,7 @@
+     "crates/horizon-mod-vocab/src/host/projectiles.rs": "aaff884413ea780be343ce34ecf0b91a27db04a12b69c66c7961394cea9b1055",
+     "crates/horizon-mod-vocab/src/host/raids.rs": "90740fb77da2601b13bd0ad1d6ced2e0e06fa95333b69340a00b07c323a4ecf2",
+     "crates/horizon-mod-vocab/src/host/recipe_properties.rs": "e4489fa0c9176767ef2ee2be97831f3a06d80e9e0b5e1056be2cb3faf7802f3f",
+-    "crates/horizon-mod-vocab/src/host/recipes.rs": "0c907b72f87aaf8b115bd5966dc14d7518ca954f577a8375e5fab85ee64a41b9",
++    "crates/horizon-mod-vocab/src/host/recipes.rs": "272acbeff43bae2028f663e181ed9728403706626558b48c555d4e89c7f9483a",
+     "crates/horizon-mod-vocab/src/host/recording.rs": "0edc81274dc3aa94bbc2e29d23861cc521c082efcbf84bdc1e1b11bbdcb27a2b",
+     "crates/horizon-mod-vocab/src/host/recordings.rs": "8af9e5766a5127590bf1dbe6a3f96b8a499047f143a089735f8c8bc3d899468b",
+     "crates/horizon-mod-vocab/src/host/replay.rs": "041d359f93416214f6b1b815413b3f7004c2c462149c64ccb35d3adf9969ef66",
+@@ -1753,7 +1753,7 @@
+     "crates/horizon-mod-vocab/src/hooks/mob_projectile_launch.rs": "db1c787cd36d8de52728c28e4b4f31cff5dc033e4aadcdfe4081fa0a9694ea15",
+     "crates/horizon-mod-vocab/src/hooks/placement_input.rs": "064f21b385718ab146b588cec7354832302c08dd57c15c7979bfa3a77098b977"
+   },
+-  "generated_host_sha256": "7a364ddf6239fade91ec85a10e121aa4fce75d40c5d281c2afdb79454dc10173",
++  "generated_host_sha256": "92f031c0455c08d162e560924a0c584a4328e05c919c6662dd2f9cc4c0743e5d",
+   "imports": [
+     {
+       "id": 0,
+@@ -12209,6 +12209,21 @@
+       "id": 2090,
+       "owner": "BackendMut",
+       "method": "entity_set_riding_offset"
++    },
++    {
++      "id": 2091,
++      "owner": "ClientHost",
++      "method": "panel_search_rect"
++    },
++    {
++      "id": 2092,
++      "owner": "ClientHost",
++      "method": "recipe_catalysts"
++    },
++    {
++      "id": 2093,
++      "owner": "ClientHost",
++      "method": "recipe_fluids"
+     }
+   ],
+   "exports": [
+@@ -17371,4 +17386,4 @@
+     "upstream_87f37a": "source hashes and generated host refreshed for the 87f37a port; legacy imports/exports IDs and the screen_view/can_eat projections are unchanged",
+     "upstream_2da1c007": "source hashes, generated host and imports refreshed for the 2da1c007 port; the frozen 1472 imports stay pinned first and the new upstream imports follow them; new upstream exports included; the legacy 69ab profile and the screen_view/can_eat projections are unchanged; the frozen 846 exports stay in front and new upstream callbacks follow"
+   }
+-}
++}
+\ No newline at end of file
