@@ -117,6 +117,7 @@ YSM_LANGUAGE_PATCH="$ROOT/patches/nclr-ysm-language.patch"
 YSM_EFFECTS_PATCH="$ROOT/patches/nclr-ysm-effects.patch"
 YSM_PATCH="$ROOT/patches/nclr-ysm-animation.patch"
 ENTITY_SKINS_PATCH="$ROOT/patches/nclr-entity-skins.patch"
+RECIPE_VIEWER_PATCH="$ROOT/patches/nclr-recipe-viewer.patch"
 MOD_ACTIONS_PATCH="$ROOT/patches/nclr-mob-break-and-placement.patch"
 PERFORMANCE_PATCH="$ROOT/patches/nclr-engine-performance.patch"
 RESOLUTION_RECOVERY_PATCH="$ROOT/patches/nclr-resolution-recovery.patch"
@@ -198,7 +199,12 @@ fi
 
 # The combined API patch extends the passenger wire contract.
 actions_applied=false
-if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$MOD_ACTIONS_PATCH" 2>/dev/null; then
+recipe_viewer_applied=false
+if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$RECIPE_VIEWER_PATCH" 2>/dev/null; then
+    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$PASSENGER_API_PATCH" "$MOD_ACTIONS_PATCH" "$RECIPE_VIEWER_PATCH"
+    actions_applied=true
+    recipe_viewer_applied=true
+elif [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$MOD_ACTIONS_PATCH" 2>/dev/null; then
     python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$PASSENGER_API_PATCH" "$MOD_ACTIONS_PATCH"
     actions_applied=true
 fi
@@ -247,6 +253,9 @@ check_current_overlays() {
     fi
     if [ "$actions_applied" = true ]; then
         set -- "$@" "$MOD_ACTIONS_PATCH"
+        if [ "$recipe_viewer_applied" = true ]; then
+            set -- "$@" "$RECIPE_VIEWER_PATCH"
+        fi
     fi
     if [ "$ysm_applied" = true ]; then
         set -- "$@" "$YSM_PATCH"
@@ -572,6 +581,9 @@ if [ "$return_applied" = false ]; then
 fi
 if [ "$actions_applied" = false ]; then
     apply_horizon_patch "$MOD_ACTIONS_PATCH"
+fi
+if [ "$recipe_viewer_applied" = false ]; then
+    apply_horizon_patch "$RECIPE_VIEWER_PATCH"
 fi
 if [ "$ysm_applied" = false ]; then
     if ! apply_horizon_patch --reverse --check "$ENTITY_SKINS_PATCH" 2>/dev/null; then

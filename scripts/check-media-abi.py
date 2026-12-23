@@ -50,6 +50,10 @@ def check(engine):
     ):
         if len(contract["imports"]) > i:
             checks.append((f"appended call {i}", contract["imports"][i], dict(id=i, owner=owner, method=method)))
+    # These imports are required on current builds, including reused SDK trees.
+    for i, method in enumerate(("panel_search_rect", "recipe_catalysts", "recipe_fluids"), 2094):
+        checks.append((f"recipe viewer call {i}", contract["imports"][i:i+1],
+                       [dict(id=i, owner="ClientHost", method=method)]))
     # The numeric SDK shipped the first 1,468 import IDs and 843 callbacks.
     # Validate every slot, including held-object calls formerly left null.
     media_path = engine / "crates/horizon-mod-wasm/src/legacy_nclr_media.json"
