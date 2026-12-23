@@ -35298,7 +35298,7 @@ new file mode 100644
 index 0000000000000000000000000000000000000000..2347bfdc2aef41dacfb9594de59e1a9c813caf2c
 --- /dev/null
 +++ b/crates/horizon-client/src/game/interface/map_screen.rs
-@@ -0,0 +1,184 @@
+@@ -0,0 +1,173 @@
 +//! Full-screen map viewer and optional overlay for non-magic maps.
 +use super::Game;
 +use horizon_client::hud::{HudBatch, rgba};
@@ -35436,33 +35436,22 @@ index 0000000000000000000000000000000000000000..2347bfdc2aef41dacfb9594de59e1a9c
 +        }
 +    }
 +
-+    /// The map item in the player's hands (`ItemInfo::map_id` for a content
-+    /// map, whose components do not materialize on the stack).
++    /// Only content maps need the extra HUD panel. Vanilla maps and the
++    /// Twilight Forest magic map already render in the first-person hands.
 +    fn hand_map(&self) -> Option<(i32, String)> {
-+        for stack in self
-+            .held()
-+            .into_iter()
-+            .chain(self.offhand.as_ref())
-+        {
-+            let id = stack
-+                .data()
-+                .and_then(|data| data.map_id)
-+                .or_else(|| self.items().get(&stack.item).and_then(|info| info.map_id))?;
-+            return Some((id, stack.item.to_string()));
-+        }
-+        None
++        self.held().into_iter().chain(self.offhand.as_ref()).find_map(|stack| {
++            match stack.item.as_str() {
++                "minecraft:filled_map" | "minecraft:map"
++                | "twilightforest:magic_map" | "twilightforest:filled_magic_map" => None,
++                _ => self.map_id_of(stack).map(|id| (id, stack.item.to_string())),
++            }
++        })
 +    }
-+    /// The magic map held in the hand: the map's picture and decorations
-+    /// drawn through the same path as the screen map (the GUI-atlas texture
-+    /// upload the engine already does), placed as a held item in the view.
++
 +    pub(super) fn draw_held_map(&mut self, batch: &mut HudBatch) {
 +        let Some((id, item)) = self.hand_map() else {
 +            return;
 +        };
-+        // The hand mesh already draws the magic map. Never draw a second panel.
-+        if matches!(item.as_str(), "twilightforest:magic_map" | "twilightforest:filled_magic_map") {
-+            return;
-+        }
 +        self.tick_held_map_texture(id);
 +        self.draw_map_picture_at(batch, id, &item, 0.52, 0.72, false);
 +    }
