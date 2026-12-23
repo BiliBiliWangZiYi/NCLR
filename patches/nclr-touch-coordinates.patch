@@ -45,6 +45,32 @@
  }
 
  /// A control's touch area, with a little slop so a finger near the rim
+@@ -510,12 +548,6 @@
+             return [0.0; 2];
+         }
+         let aspect = self.aspect();
+-        // Upstream's attack button look (`attack_button_look`) and NCLR's
+-        // per-key `swipeThrough` toggle: the attack button turns the camera
+-        // only where the swipe toggle includes it, and the upstream option
+-        // can still switch that drag off in the crosshair schemes.
+-        let attack_look =
+-            self.settings.attack_button_look && self.crosshair() && !self.inventory_mode;
+         let sneak_rect = self.placement(Control::Sneak).rect(aspect);
+         let swipe = self.swipe_fingers.contains(&id);
+         let Some((role, previous)) = self.fingers.get_mut(&id) else {
+@@ -542,9 +574,9 @@
+                     && layout::contains(sneak_rect, point);
+                 false
+             }
+-            // The attack button steers only through the per-key swipe toggle
+-            // below, gated by upstream's `attack_button_look`.
+-            Role::Button(Button::RightTrigger) => attack_look && swipe,
++            // Keypad owns the per-button setting even in tap and D-pad modes.
++            // Never turn the camera while using inventory controls.
++            Role::Button(Button::RightTrigger) => swipe && !self.inventory_mode,
+             Role::Extra(_) => false,
+             _ => false,
+         } || (swipe && !attack_finger);
 --- a/crates/horizon-client/src/game/interface/pointer_capture.rs
 +++ b/crates/horizon-client/src/game/interface/pointer_capture.rs
 @@ -322,10 +322,11 @@
@@ -127,3 +153,41 @@
              if !self.gamepad_hides_touch()
                  && (!self.default_touch_ui_hidden() || self.touch.has_touchpad())
              {
+--- a/crates/horizon-client-render/src/touch/tests/gestures.rs
++++ b/crates/horizon-client-render/src/touch/tests/gestures.rs
+@@ -207,6 +207,35 @@
+ }
+
+ #[test]
++fn keypad_attack_swipe_in_non_crosshair_modes() {
++    for mode in Mode::ALL {
++        for enabled in [true, false] {
++            let mut t = TouchControls::default();
++            t.viewport(2732, 2048);
++            t.settings.mode = mode;
++            t.settings.split_controls = false;
++            t.settings.attack_button_look = false;
++            t.settings.button_visibility[Control::Attack as usize] = layout::SHOWN;
++            if enabled {
++                t.settings.swipe_buttons.push(Control::Attack as usize);
++            }
++            let start = t.placement(Control::Attack).center;
++            let end = [start[0] - 0.1, start[1] - 0.1];
++            t.update(1, start, true, false);
++            assert_eq!(t.poll_state().triggers[1], 1.0);
++            assert_eq!(t.update(1, end, false, false) != [0.0; 2], enabled);
++            assert_eq!(t.poll_state().triggers[1], 1.0);
++            t.inventory_mode = true;
++            assert_eq!(t.update(1, start, false, false), [0.0; 2]);
++            t.inventory_mode = false;
++            t.update(1, end, false, true);
++            assert_eq!(t.poll_state().triggers[1], 0.0);
++            assert!(!t.swipe_fingers.contains(&1));
++        }
++    }
++}
++
++#[test]
+ fn a_long_hold_keeps_mining_while_the_camera_turns() {
+     let mut t = TouchControls::default();
+     t.settings.mode = Mode::Tap;
