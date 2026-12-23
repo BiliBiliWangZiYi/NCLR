@@ -771,3 +771,98 @@ new file mode 100644
 +        assert_ne!(a, raster(&pack, &[], 0., 0.65).unwrap());
 +    }
 +}
+diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
+index 2bf6ec7..b8e97f0 100644
+--- a/abi/nclr-wire-contract.json
++++ b/abi/nclr-wire-contract.json
+@@ -29,7 +29,7 @@
+     "crates/horizon-mod-api-gen/src/host/state_write_tests.rs": "4b7a83d1a5d1a26eb9c33c8c9b172bae5975153c42605aaea4fcb3161d417e75",
+     "crates/horizon-mod-api-gen/src/host_boundary.rs": "37f9fa3daee0e9eeb986aae3c2b6394ee8052a2ac8a78a85fd761169a64f3027",
+     "crates/horizon-mod-api-gen/src/host_param.rs": "89499773372a70340d3f6832291fbac1935e8fbd7581c0cdfb43e4bffb316ddb",
+-    "crates/horizon-mod-api-gen/src/index.rs": "b69af961399b7ba7bfe9102cfa53faf4b1436f839f0a2d7054909059296eadfb",
++    "crates/horizon-mod-api-gen/src/index.rs": "fa6d9876578a351cc6d551eaee614e02b2466fc7eb9288acd447b0bff068987b",
+     "crates/horizon-mod-api-gen/src/interface_cache_tests.rs": "26fe61fe21a3e1a59728155b28799c64fab6ee6b6f093c23ca6d47aa31cbf3d0",
+     "crates/horizon-mod-api-gen/src/internals.rs": "728f125c35def5b92af24980d939919ff915682e680704a122f493ae5a70619e",
+     "crates/horizon-mod-api-gen/src/internals_view.rs": "09c07bbf927df8c4b5a3e84e543ae39e31b58121555b70593dc1e9d8fd9b84f7",
+diff --git a/crates/horizon-mod-api-gen/src/index.rs b/crates/horizon-mod-api-gen/src/index.rs
+index c1c10ad..3ecce53 100644
+--- a/crates/horizon-mod-api-gen/src/index.rs
++++ b/crates/horizon-mod-api-gen/src/index.rs
+@@ -1,6 +1,10 @@
+ //! The Rust items the mod API's signatures name, found as rustc finds them: through each
+ //! module's items, `use`s and glob imports, into the crates `horizon-mod-api` builds on.
+-use std::{collections::HashMap, fs, path::Path};
++use std::{
++    collections::HashMap,
++    fs,
++    path::{Path, PathBuf},
++};
+ use syn::{Item, UseTree};
+ 
+ /// The crates whose items mod API signatures name: crate name and source directory.
+@@ -19,6 +23,9 @@ const CRATES: &[(&str, &str)] = &[
+ pub(super) struct Module {
+     pub(super) krate: &'static str,
+     pub(super) path: Vec<String>,
++    /// Directory to resolve a `#[path]` child against when this module itself
++    /// came from a `#[path]` source, whose file name no longer says that directory.
++    source_dir: Option<PathBuf>,
+     pub(super) items: Vec<Item>,
+ }
+ 
+@@ -141,10 +148,12 @@ impl<'a> Index<'a> {
+         if let Some(&id) = self.by_path.get(&(krate, path.to_vec())) {
+             return Ok(id);
+         }
++        let mut source_dir = None;
+         let items = match path.split_last() {
+             None => self.parse(krate, "lib.rs")?,
+             Some((last, parent)) => {
+                 let parent = self.module(krate, parent)?;
++                let parent_source_dir = self.modules[parent].source_dir.clone();
+                 let declared = self.modules[parent]
+                     .items
+                     .iter()
+@@ -158,15 +167,32 @@ impl<'a> Index<'a> {
+                     Some((Some((_, items)), _)) => self.expand_includes(items)?,
+                     // A generated `#[path]` is absolute.
+                     Some((None, Some(file))) if Path::new(&file).is_absolute() => {
++                        source_dir = Path::new(&file).parent().map(Path::to_path_buf);
+                         self.parse(krate, &file)?
+                     }
+                     // `#[path]` is relative to the declaring file's directory: `parent.rs`
+                     // sits beside it, `parent/mod.rs` below.
+                     Some((None, Some(file))) => {
++                        let mut candidates = Vec::new();
++                        if let Some(dir) = &parent_source_dir {
++                            candidates.push(dir.join(&file).to_string_lossy().into_owned());
++                        }
+                         let beside = parent_dir(&path[..path.len() - 1]);
+                         let below = parent_dir(path);
+-                        self.parse(krate, &format!("{beside}{file}"))
+-                            .or_else(|_| self.parse(krate, &format!("{below}{file}")))?
++                        candidates.push(format!("{beside}{file}"));
++                        candidates.push(format!("{below}{file}"));
++                        let (found, items) = candidates
++                            .into_iter()
++                            .find_map(|candidate| {
++                                self.parse(krate, &candidate)
++                                    .ok()
++                                    .map(|items| (candidate, items))
++                            })
++                            .ok_or_else(|| {
++                                format!("{}: module file not found", path.join("::"))
++                            })?;
++                        source_dir = Path::new(&found).parent().map(Path::to_path_buf);
++                        items
+                     }
+                     _ => {
+                         let dir = path.join("/");
+@@ -180,6 +206,7 @@ impl<'a> Index<'a> {
+         self.modules.push(Module {
+             krate,
+             path: path.to_vec(),
++            source_dir,
+             items,
+         });
+         self.by_path.insert((krate, path.to_vec()), id);
