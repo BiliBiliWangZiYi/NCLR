@@ -312,8 +312,7 @@ static BOOL NCLRMoreServerVersionsEnabled(void) {
 static NSString *const kNCLRLaunchIntroKey = @"NCLRLaunchIntroEnabled";
 
 static BOOL NCLRLaunchIntroEnabled(void) {
-    NSNumber *saved = [NSUserDefaults.standardUserDefaults objectForKey:kNCLRLaunchIntroKey];
-    return saved == nil || saved.boolValue;
+    return [NSUserDefaults.standardUserDefaults boolForKey:kNCLRLaunchIntroKey];
 }
 
 static NSString *const kNCLRPageTransitionBlurKey = @"NCLRPageTransitionBlurEnabled";
@@ -4131,6 +4130,11 @@ static void NCLRWriteModSwitch(NSString *identifier, BOOL enabled, BOOL remove) 
 static NSString *const NCLRTouchControllerPreference = @"NCLRTouchController";
 static NSString *const NCLRHardwareInputPreference = @"NCLRHardwareInputPreferences";
 
+// Keep transparent keys visible and selectable only on the editing canvas.
+static CGFloat NCLRKeypadEditorAlpha(CGFloat opacity) {
+    return MAX(0.15, opacity);
+}
+
 static NSString *NCLRKeypadPath(void) {
     return [NCLRDocuments() stringByAppendingPathComponent:@"keymap.json"];
 }
@@ -4412,7 +4416,7 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
 @property (nonatomic, strong) NSMutableDictionary<NSString *, NSString *> *triggerModes;
 @property (nonatomic, strong) NSMutableSet<NSString *> *swipeThroughKeys;
 @property (nonatomic, assign) CGFloat buttonSize;
-/// Per-key opacity (`keyOpacities` in keymap.json), 0.15-1.0; missing is 100%.
+/// Per-key opacity (`keyOpacities` in keymap.json), 0.0-1.0; missing is 100%.
 @property (nonatomic, strong) NSMutableDictionary<NSString *, NSNumber *> *keyOpacities;
 @property (nonatomic, copy) NSString *touchMode;
 @property (nonatomic, assign) BOOL splitControls;
@@ -4626,7 +4630,7 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
             NSNumber *value = json[@"keyOpacities"][key];
             if (key.length == 0 || ![value isKindOfClass:NSNumber.class] ||
                 !isfinite(value.doubleValue)) continue;
-            self.keyOpacities[key] = @(MAX(0.15, MIN(1.0, value.doubleValue)));
+            self.keyOpacities[key] = @(MAX(0.0, MIN(1.0, value.doubleValue)));
         }
     }
     NSMutableDictionary *pairs = [json[@"menuButtons"] isKindOfClass:NSDictionary.class]
@@ -4944,12 +4948,12 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
 - (CGFloat)opacityForKey:(NSString *)key {
     NSNumber *value = key.length ? self.keyOpacities[key] : nil;
     if (![value isKindOfClass:NSNumber.class] || !isfinite(value.doubleValue)) return 1.0;
-    return MAX(0.15, MIN(1.0, value.doubleValue));
+    return MAX(0.0, MIN(1.0, value.doubleValue));
 }
 
 - (void)setOpacity:(CGFloat)opacity forKey:(NSString *)key {
     if (key.length == 0) return;
-    CGFloat value = MAX(0.15, MIN(1.0, opacity));
+    CGFloat value = MAX(0.0, MIN(1.0, opacity));
     if (value >= 0.9995) [self.keyOpacities removeObjectForKey:key];
     else self.keyOpacities[key] = @(value);
 }
@@ -9399,7 +9403,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     UILabel *keyOpacityLabel = [self label:@"按键不透明度" size:12.0 weight:UIFontWeightSemibold
                                        color:NCLRColor(0.94, 0.94, 0.94, 1.0)];
     self.keyOpacitySlider = [[UISlider alloc] init];
-    self.keyOpacitySlider.minimumValue = 0.15f;
+    self.keyOpacitySlider.minimumValue = 0.0f;
     self.keyOpacitySlider.maximumValue = 1.0f;
     self.keyOpacitySlider.value = 1.0f;
     self.keyOpacitySlider.enabled = NO;
@@ -9597,8 +9601,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
         self.previewButtons[key] = button;
     }
     for (NSString *key in self.previewButtons) {
-        UIButton *button = self.previewButtons[key];
-        button.alpha = [NCLRKeymap.shared opacityForKey:key];
+        self.previewButtons[key].alpha = NCLRKeypadEditorAlpha([NCLRKeymap.shared opacityForKey:key]);
     }
     [self.preview bringSubviewToFront:self.selection];
     [self.preview bringSubviewToFront:self.resizeHandle];
@@ -9763,7 +9766,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
         BOOL move = [key isEqualToString:@"move"];
         BOOL hidden = [NCLRKeymap.shared isHidden:key];
         BOOL selected = [key isEqualToString:self.selectedKey];
-        button.alpha = 1.0;
+        button.alpha = NCLRKeypadEditorAlpha([NCLRKeymap.shared opacityForKey:key]);
         UIColor *keyInk = hidden || move ? NCLRColor(0.95, 0.95, 0.95, 1.0)
             : NCLRDarkMode ? UIColor.blackColor : UIColor.whiteColor;
         button.backgroundColor = hidden || move ? NCLRSurface() : NCLRAccent();
@@ -9984,7 +9987,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     self.keyOpacityValue.text = [NSString stringWithFormat:@"%.0f%%", sender.value * 100.0];
     sender.accessibilityValue = self.keyOpacityValue.text;
     UIButton *button = self.previewButtons[self.selectedKey];
-    button.alpha = sender.value;
+    button.alpha = NCLRKeypadEditorAlpha(sender.value);
     if (before) {
         [self pushUndo:before];
         [NCLRKeymap.shared save];
