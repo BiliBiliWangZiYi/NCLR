@@ -35440,7 +35440,7 @@ index 0000000000000000000000000000000000000000..2347bfdc2aef41dacfb9594de59e1a9c
 +    /// Twilight Forest magic map already render in the first-person hands.
 +    fn hand_map(&self) -> Option<(i32, String)> {
 +        self.held().into_iter().chain(self.offhand.as_ref()).find_map(|stack| {
-+            match stack.item.as_str() {
++            match &*stack.item {
 +                "minecraft:filled_map" | "minecraft:map"
 +                | "twilightforest:magic_map" | "twilightforest:filled_magic_map" => None,
 +                _ => self.map_id_of(stack).map(|id| (id, stack.item.to_string())),
