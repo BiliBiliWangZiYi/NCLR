@@ -1,0 +1,289 @@
+--- a/crates/horizon-client-render/src/gfx.rs
++++ b/crates/horizon-client-render/src/gfx.rs
+@@ -802,6 +802,159 @@
+ mod wgsl_prefix;
+ mod world_handover;
+ mod world_post;
++mod recovery {
++    use std::time::{Duration, Instant};
++
++    /// Runtime cap only. The normal settings / dynamic resolution controller owns the goal.
++    #[derive(Default)]
++    pub(super) struct Recovery {
++        goal: Option<f32>,
++        next: Option<Instant>,
++        good: u8,
++        delay: u64,
++        previous: Option<f32>,
++    }
++
++    impl Recovery {
++        pub(super) fn request(&mut self, scale: &mut f32, goal: f32) {
++            if self.next.is_some() && self.goal == Some(goal) {
++                return;
++            }
++            self.goal = Some(goal);
++            if self.next.is_none() || goal <= *scale {
++                *scale = goal;
++                *self = Self {
++                    goal: Some(goal),
++                    ..Self::default()
++                };
++            }
++        }
++
++        pub(super) fn poll(&mut self, scale: &mut f32, now: Instant, enough: impl FnOnce() -> bool) {
++            let Some(next) = self.next else { return };
++            if self.previous.is_some() || now < next {
++                return;
++            }
++            self.next = Some(now + Duration::from_secs(1));
++            if !enough() {
++                self.good = 0;
++                return;
++            }
++            self.good += 1;
++            if self.good < 5 {
++                return;
++            }
++            self.good = 0;
++            self.previous = Some(*scale);
++            *scale = (*scale + 0.10).min(self.goal.unwrap_or(1.0));
++        }
++
++        pub(super) fn finish(&mut self, before: f32, actual: f32, now: Instant) {
++            let probing = self.previous.take().is_some();
++            // At the minimum, allocation failure can also force direct window rendering.
++            if actual < before || (actual == 1.0 && before < 1.0) {
++                self.goal.get_or_insert(before);
++                self.delay = if probing {
++                    (self.delay * 2).clamp(20, 120)
++                } else {
++                    10
++                };
++                self.good = 0;
++                self.next = Some(now + Duration::from_secs(self.delay));
++            } else if probing {
++                if actual >= self.goal.unwrap_or(1.0) {
++                    self.next = None;
++                    self.delay = 0;
++                } else {
++                    self.next = Some(now + Duration::from_secs(2));
++                }
++            }
++        }
++
++        pub(super) fn fallback(&self) -> Option<f32> {
++            self.previous
++        }
++    }
++
++    #[cfg(test)]
++    mod tests {
++        use super::*;
++        #[test]
++        fn pressure_resets_streak_and_goal_is_live() {
++            let mut r = Recovery::default();
++            let mut s = 1.0;
++            let t = Instant::now();
++            r.request(&mut s, 1.0);
++            s = 0.75;
++            r.finish(1.0, s, t);
++            r.request(&mut s, 0.8);
++            for i in 0..19 {
++                r.poll(&mut s, t + Duration::from_secs(i), || i != 14);
++            }
++            assert_eq!(s, 0.75);
++            r.poll(&mut s, t + Duration::from_secs(19), || true);
++            assert_eq!(s, 0.8);
++            assert_eq!(r.fallback(), Some(0.75));
++            r.finish(s, s, t);
++            assert!(r.next.is_none());
++        }
++
++        #[test]
++        fn failed_probe_backs_off_and_lower_setting_wins() {
++            let mut r = Recovery::default();
++            let mut s = 0.75;
++            let t = Instant::now();
++            r.finish(1.0, s, t);
++            for i in 10..15 {
++                r.poll(&mut s, t + Duration::from_secs(i), || true);
++            }
++            assert_eq!(s, 0.85);
++            r.finish(s, 0.75, t + Duration::from_secs(14));
++            s = 0.75;
++            r.poll(&mut s, t + Duration::from_secs(30), || panic!());
++            r.request(&mut s, 0.6);
++            assert_eq!(s, 0.6);
++            assert!(r.next.is_none());
++        }
++
++        #[test]
++        fn restores_latest_target_then_stops_polling() {
++            let mut r = Recovery::default();
++            let mut s = 0.75;
++            let t = Instant::now();
++            r.finish(1.0, s, t);
++            for i in 0..60 {
++                let now = t + Duration::from_secs(i);
++                r.request(&mut s, 1.17);
++                let old = s;
++                r.poll(&mut s, now, || true);
++                assert!(s >= old && s <= old + 0.10 && s <= 1.17);
++                r.finish(s, s, now);
++            }
++            assert_eq!(s, 1.17);
++            r.poll(&mut s, t + Duration::from_secs(100), || panic!());
++        }
++
++        #[test]
++        fn direct_window_fallback_restores_subnative_goal() {
++            let mut r = Recovery::default();
++            let t = Instant::now();
++            let mut s = 1.0;
++            r.finish(0.65, s, t);
++            for i in 0..15 {
++                r.request(&mut s, 0.65);
++                if i < 14 {
++                    assert_eq!(s, 1.0);
++                }
++                r.poll(&mut s, t + Duration::from_secs(i), || true);
++            }
++            assert_eq!(s, 0.65);
++            r.finish(s, s, t + Duration::from_secs(14));
++            assert!(r.next.is_none());
++        }
++    }
++}
++
+ pub mod world_primitives;
+ mod world_views;
+ pub mod world_warp;
+@@ -2328,6 +2481,7 @@
+     /// level's (`clear_sections`).
+     layout: crate::chunk::ColumnLayout,
+     /// Resolution scale, FXAA and TAA (Horizon settings).
++    recovery: recovery::Recovery,
+     world_post: world_post::Post,
+     /// Frame generation (Horizon setting).
+     frame_gen: frame_gen::FrameGen,
+@@ -5754,6 +5908,7 @@
+             light_revision: 0,
+             occlusion: occlusion::Occlusion::new(crate::chunk::MIN_Y, crate::chunk::HEIGHT / 16),
+             layout: crate::chunk::ColumnLayout::VANILLA,
++            recovery: Default::default(),
+             world_post,
+             frame_gen: frame_gen::FrameGen::new(frame_gen_supported),
+             entity_atlas: atlas_view.clone(),
+@@ -8212,7 +8367,7 @@
+     ) {
+         self.world_post.set_sharpness(&self.device, sharpness);
+         let taa = taa && self.world_post.supports_taa();
+-        self.world_post.scale = scale.clamp(0.25, 2.0);
++        self.recovery.request(&mut self.world_post.scale, scale.clamp(0.25, 2.0));
+         self.world_post.antialias = antialias && !taa;
+         self.world_post.taa = taa;
+         self.world_post.upscale = if taa { upscale.clamp(1.0, 4.0) } else { 1.0 };
+@@ -9852,9 +10007,18 @@
+         // Its steps as spans (HORIZON_SPIKES): each lap names the step that just ended.
+         let mut laps = crate::spans::laps();
+         let landing = Instant::now();
++        let normal_frame = checks.is_none() && !frame.title && !frame.gui_only;
+         self.land_frame();
+         // Waiting for the previous frame (offscreen: at most two on the GPU), not work.
+         let landed = landing.elapsed();
++        if normal_frame {
++            self.recovery.poll(&mut self.world_post.scale, landing, || {
++                #[cfg(target_os = "ios")]
++                { horizon_threads::ios_memory::available_mib() > 768 }
++                #[cfg(not(target_os = "ios"))]
++                { true }
++            });
++        }
+         self.queue.take_waited();
+         // The last frame, landed now, given up on the submit thread or not (#13624).
+         if self.queue.copies_lost() {
+@@ -11841,9 +12005,21 @@
+         {
+             cull.forget_depth();
+         }
+-        let scaled = self
+-            .world_post
+-            .prepare(&self.device, world_window, world_always, pack_post);
++        let before = self.world_post.scale;
++        let scaled = self.world_post.prepare_reclaim(
++            &self.device, world_window, world_always, pack_post,
++            if checks.is_none() { self.recovery.fallback() } else { None }, || {
++                // Only trim unused capacity. Active meshes and in-flight buffers stay live.
++                self.water_tops_scratch.shrink_to_fit();
++                self.upload_retries.shrink_to_fit();
++                self.lod_cull_free.shrink_to_fit();
++                self.debug_lines_scratch.shrink_to_fit();
++                horizon_threads::release_everywhere();
++            },
++        );
++        if checks.is_none() {
++            self.recovery.finish(before, self.world_post.scale, landing);
++        }
+         // A Java shader pack rebuilds the picture from its own buffers, over whatever the world
+         // pass drew: mods' primitives draw over its output instead, every stage in order. A pack
+         // that draws no geometry and reads no depth keeps the world pass's picture, and leaves
+--- a/crates/horizon-client-render/src/gfx/world_post.rs
++++ b/crates/horizon-client-render/src/gfx/world_post.rs
+@@ -667,6 +667,7 @@
+     /// which would divide for the same reason, never runs under it. Frame generation and a
+     /// native (API 0.2) pack also read the world but stretch nothing themselves: `false` keeps
+     /// them, and a frame without a pack, at TAA's sizes.
++    #[cfg(test)]
+     pub fn prepare(
+         &mut self,
+         device: &wgpu::Device,
+@@ -674,6 +675,19 @@
+         always: bool,
+         pack: bool,
+     ) -> Option<(wgpu::TextureView, wgpu::TextureView)> {
++        self.prepare_reclaim(device, window, always, pack, None, || {})
++    }
++
++    pub(super) fn prepare_reclaim(
++        &mut self,
++        device: &wgpu::Device,
++        window: [u32; 2],
++        always: bool,
++        pack: bool,
++        mut fallback: Option<f32>,
++        reclaim: impl FnOnce(),
++    ) -> Option<(wgpu::TextureView, wgpu::TextureView)> {
++        let mut reclaim = Some(reclaim);
+         if self.scale == 1.0 && !self.antialias && !self.taa_on && !always {
+             self.target = None;
+             return None;
+@@ -704,6 +718,16 @@
+                 break;
+             }
+             drop(target);
++            if let Some(release) = reclaim.take() {
++                release();
++                log::warn!("World target {size:?} failed, retrying after cache release");
++                continue;
++            }
++            if let Some(old) = fallback.take() {
++                self.scale = old;
++                if old == 1.0 && !self.antialias && !self.taa_on && !always { return None; }
++                continue;
++            }
+             if self.scale <= MIN_SCALE {
+                 log::warn!(
+                     "Horizon renderer: no video memory for the scaled world at {size:?} ({}); drawing at the window's size",
+--- a/crates/horizon-threads/src/ios_memory.rs
++++ b/crates/horizon-threads/src/ios_memory.rs
+@@ -57,7 +57,7 @@
+ }
+
+ #[cfg(target_os = "ios")]
+-fn available_mib() -> u64 {
++pub fn available_mib() -> u64 {
+     unsafe extern "C" {
+         fn os_proc_available_memory() -> usize;
+     }

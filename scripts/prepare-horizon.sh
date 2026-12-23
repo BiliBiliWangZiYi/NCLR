@@ -114,6 +114,7 @@ YSM_PATCH="$ROOT/patches/nclr-ysm-animation.patch"
 ENTITY_SKINS_PATCH="$ROOT/patches/nclr-entity-skins.patch"
 MOD_ACTIONS_PATCH="$ROOT/patches/nclr-mob-break-and-placement.patch"
 PERFORMANCE_PATCH="$ROOT/patches/nclr-engine-performance.patch"
+RESOLUTION_RECOVERY_PATCH="$ROOT/patches/nclr-resolution-recovery.patch"
 REMOTE_MESH_PATCH="$ROOT/patches/nclr-remote-mesh.patch"
 CHAT_SAFE_PATCH="$ROOT/patches/nclr-chat-safe-area.patch"
 STACK_PATCH="$ROOT/patches/nclr-mobile-guest-stack.patch"
@@ -202,6 +203,9 @@ check_current_overlays() {
     done
     if [ "$performance_applied" = true ]; then
         set -- "$@" "$PERFORMANCE_PATCH"
+    fi
+    if apply_horizon_patch --reverse --check "$RESOLUTION_RECOVERY_PATCH" 2>/dev/null; then
+        set -- "$@" "$RESOLUTION_RECOVERY_PATCH"
     fi
     if [ "$return_applied" = true ]; then
         set -- "$@" "$RETURN_PATCH"
@@ -522,6 +526,9 @@ fi
 
 if [ "$performance_applied" = false ]; then
     apply_horizon_patch "$PERFORMANCE_PATCH"
+fi
+if ! apply_horizon_patch --reverse --check "$RESOLUTION_RECOVERY_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$RESOLUTION_RECOVERY_PATCH"
 fi
 if [ "$effects_applied" = false ]; then
     apply_horizon_patch "$YSM_EFFECTS_PATCH"
