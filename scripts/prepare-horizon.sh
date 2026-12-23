@@ -107,6 +107,7 @@ COMPAT_PATCH="$ROOT/patches/nclr-legacy-waterlogging.patch"
 compat_applied=false
 POINTER_PATCH="$ROOT/patches/nclr-menu-pointer.patch"
 CHAT_PATCH="$ROOT/patches/nclr-chat-keyboard.patch"
+DELIVERY_PATCH="$ROOT/patches/nclr-frame-delivery.patch"
 ACTIVE_PACING_PATCH="$ROOT/patches/nclr-ios-active-pacing.patch"
 MODEL_PREVIEW_PATCH="$ROOT/patches/nclr-model-preview.patch"
 MODEL_PICKER_PATCH="$ROOT/patches/nclr-model-picker.patch"
@@ -209,6 +210,12 @@ if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$RETURN_PATCH"
     return_applied=true
 fi
 
+# Delivery updates the present thread and the iOS cap calculation.
+delivery_applied=false
+if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$DELIVERY_PATCH" 2>/dev/null; then
+    delivery_applied=true
+fi
+
 # Existing builds may already have any of the independent overlays below.
 # Include them in the scratch reverse check: the preview and passenger
 # overlays change files also touched by earlier patches in the series.
@@ -219,6 +226,7 @@ check_current_overlays() {
            { [ "$overlay" = "$IOS_RENDER_RESUME_PATCH" ] && [ "$return_applied" = true ]; } ||
            { [ "$overlay" = "$PASSENGER_API_PATCH" ] && [ "$actions_applied" = true ]; } ||
            { [ "$overlay" = "$ENTITY_SKINS_PATCH" ] && [ "$ysm_applied" = true ]; } ||
+           { [ "$delivery_applied" = true ] && [ "$overlay" = "$FRAMEGEN_PATCH" ]; } ||
            apply_horizon_patch --reverse --check "$overlay" 2>/dev/null; then
             set -- "$@" "$overlay"
         fi
@@ -259,8 +267,11 @@ check_current_overlays() {
     if apply_horizon_patch --reverse --check "$JOYSTICK_ZONE_PATCH" 2>/dev/null; then
         set -- "$@" "$JOYSTICK_ZONE_PATCH"
     fi
-    if apply_horizon_patch --reverse --check "$ACTIVE_PACING_PATCH" 2>/dev/null; then
+    if [ "$delivery_applied" = true ] || apply_horizon_patch --reverse --check "$ACTIVE_PACING_PATCH" 2>/dev/null; then
         set -- "$@" "$ACTIVE_PACING_PATCH"
+    fi
+    if [ "$delivery_applied" = true ]; then
+        set -- "$@" "$DELIVERY_PATCH"
     fi
     python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$@"
 }
@@ -508,7 +519,7 @@ if [ "$actions_applied" = false ] && ! apply_horizon_patch --reverse --check "$P
     apply_horizon_patch "$PASSENGER_API_PATCH"
 fi
 
-if ! apply_horizon_patch --reverse --check "$FRAMEGEN_PATCH" 2>/dev/null; then
+if [ "$delivery_applied" = false ] && ! apply_horizon_patch --reverse --check "$FRAMEGEN_PATCH" 2>/dev/null; then
     apply_horizon_patch "$FRAMEGEN_PATCH"
 fi
 
@@ -588,8 +599,11 @@ fi
 if [ "$preview_applied" = false ]; then
     apply_horizon_patch "$MODEL_PREVIEW_PATCH"
 fi
-if ! apply_horizon_patch --reverse --check "$ACTIVE_PACING_PATCH" 2>/dev/null; then
+if [ "$delivery_applied" = false ] && ! apply_horizon_patch --reverse --check "$ACTIVE_PACING_PATCH" 2>/dev/null; then
     apply_horizon_patch "$ACTIVE_PACING_PATCH"
+fi
+if [ "$delivery_applied" = false ]; then
+    apply_horizon_patch "$DELIVERY_PATCH"
 fi
 python3 "$ROOT/scripts/brand-client.py" "$HORIZON_DIR"
 

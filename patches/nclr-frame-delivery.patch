@@ -1,0 +1,544 @@
+diff --git a/crates/horizon-client/src/game/interface/debug_keys.rs b/crates/horizon-client/src/game/interface/debug_keys.rs
+--- a/crates/horizon-client/src/game/interface/debug_keys.rs
++++ b/crates/horizon-client/src/game/interface/debug_keys.rs
+@@ -424,20 +424,11 @@
+         let refresh = self.debug_refresh_rate().map_or("0".into(), |mhz| {
+             debug_overlay::refresh_rate_label(f64::from(mhz) / 1000.0)
+         });
+-        // Horizon: with frame generation running, the frames reaching the screen too.
+-        let generated = self
+-            .renderer
+-            .as_ref()
+-            .and_then(|r| r.frame_generation_share())
+-            .map_or(String::new(), |share| {
+-                format!(
+-                    " ({} fps FSR 3.1)",
+-                    (self.fps * (1.0 + share)).round() as i32
+-                )
+-            });
++        let (real, output) = self.renderer.as_ref()
++            .and_then(|r| r.presentation_rates()).unwrap_or((self.fps, self.fps));
+         d.priority(format!(
+-            "{} fps{generated} T: {limit}{present} @{refresh}Hz",
+-            self.fps.round() as i32,
++            "Real {real:.0} Output {output:.0} fps T: {} ({}){present} @{refresh}Hz",
++            limit.value, limit.reason,
+         ));
+     }
+     /// `DebugEntrySimplePerformanceImpactors`.
+diff --git a/crates/horizon-client/src/game/interface/hud.rs b/crates/horizon-client/src/game/interface/hud.rs
+--- a/crates/horizon-client/src/game/interface/hud.rs
++++ b/crates/horizon-client/src/game/interface/hud.rs
+@@ -80,8 +80,13 @@
+         // Gui.extractRenderState: the debug overlay comes after the screen
+         // and the toasts, so it is over everything, menus included.
+         self.draw_debug_overlay(batch, size);
+-        self.frame_graph
+-            .draw(self.settings.horizon.overlay, batch, &self.gui.atlas);
++        if self.settings.horizon.overlay != horizon_client::graphics::Overlay::Off {
++            // Reuse the render decision; querying a mod hook again can change the answer.
++            let cap = self.framerate_limit_answer.map(|a| (a.value, a.reason));
++            let rates = self.renderer.as_ref().and_then(|r| r.presentation_rates());
++            self.frame_graph.draw_monitor(self.settings.horizon.overlay, batch, &self.gui.atlas,
++                rates, cap, self.settings.vsync);
++        }
+         self.draw_pad_over_hud(batch);
+         #[cfg(target_os = "ios")]
+         if self.ios_menu_pointer_buttons_shown() {
+diff --git a/crates/horizon-client/src/game/interface/options.rs b/crates/horizon-client/src/game/interface/options.rs
+--- a/crates/horizon-client/src/game/interface/options.rs
++++ b/crates/horizon-client/src/game/interface/options.rs
+@@ -23,6 +23,7 @@
+ #[derive(Clone, Copy)]
+ pub(in crate::game) struct FrameLimit {
+     pub(super) value: i32,
++    pub(super) reason: &'static str,
+     #[cfg(feature = "horizon-extras")]
+     cap: Option<frame_cap::Source>,
+ }
+@@ -33,6 +34,7 @@
+     pub(in crate::game) const fn plain(value: i32) -> Self {
+         Self {
+             value,
++            reason: if value >= 260 { "Unlimited" } else { "Max FPS" },
+             #[cfg(feature = "horizon-extras")]
+             cap: None,
+         }
+@@ -103,6 +105,17 @@
+     apply_mod(&mut hooked);
+     let value = if hooked >= 0 { hooked.min(260) } else { tuned };
+     FrameLimit {
++        reason: if value != tuned {
++            "Mod"
++        } else if tuned != battery {
++            "Graphics tuning"
++        } else if battery < vanilla {
++            "Battery"
++        } else if value >= 260 {
++            "Unlimited"
++        } else {
++            "Max FPS"
++        },
+         value,
+         #[cfg(feature = "horizon-extras")]
+         cap: frame_cap::source(vanilla, battery, tuned, value),
+@@ -983,28 +996,21 @@
+         #[cfg(target_os = "ios")]
+         let context = horizon_client::window::ios_pacing(context, crate::entry::ios_game_foreground());
+         let base = framerate_limit(self.settings.max_fps as i32, context);
+-        let answer = resolve_framerate_limit(
++        let battery = self.settings.horizon.battery_limit(base, context.has_level, context.focused);
++        #[cfg(target_os = "ios")]
++        let paced = if let Some(r) = self.renderer.as_ref()
++            && self.settings.horizon.frame_generation != horizon_client::graphics::FrameGeneration::Off
++            && r.frame_generation_share().is_some_and(|share| share > 0.0)
++        {
++            battery.min(r.frame_generation_limit(super::frame_autotune::display_fps()) as i32)
++        } else {
++            battery
++        };
++        #[cfg(not(target_os = "ios"))]
++        let paced = battery;
++        let mut answer = resolve_framerate_limit(
+             base,
+-            |limit| {
+-                let limit = self.settings.horizon.battery_limit(
+-                    limit,
+-                    context.has_level,
+-                    context.focused,
+-                );
+-                #[cfg(target_os = "ios")]
+-                let limit = {
+-                    if let Some(r) = self.renderer.as_ref()
+-                        && self.settings.horizon.frame_generation != horizon_client::graphics::FrameGeneration::Off
+-                        && r.frame_generation_share().is_some_and(|share| share > 0.0)
+-                    {
+-                        let hz = super::frame_autotune::display_fps();
+-                        limit.min(r.frame_generation_limit(hz) as i32)
+-                    } else {
+-                        limit
+-                    }
+-                };
+-                limit
+-            },
++            |_| paced,
+             self.title.is_some() && super::graphics_tuning::running(),
+             |hooked| {
+                 self.native_framerate_limit(
+@@ -1015,13 +1021,28 @@
+                 );
+             },
+         );
++        if answer.value == paced {
++            use horizon_client::window::{ThrottleReason, throttle_reason};
++            if paced < battery {
++                answer.reason = "Frame generation";
++                #[cfg(feature = "horizon-extras")]
++                { answer.cap = None; }
++            } else if battery == base {
++                answer.reason = match throttle_reason(context) {
++                    ThrottleReason::WindowIconified => "Background",
++                    ThrottleReason::ShortAfk | ThrottleReason::LongAfk => "Idle",
++                    ThrottleReason::OutOfLevelMenu => "Menu",
++                    ThrottleReason::None => answer.reason,
++                };
++            }
++        }
+         #[cfg(target_os = "ios")]
+         {
+             use std::sync::atomic::{AtomicI32, Ordering};
+             static LAST: AtomicI32 = AtomicI32::new(-1);
+             if LAST.swap(answer.value, Ordering::Relaxed) != answer.value {
+-                log::info!("iOS pacing: requested={} base={} effective={} focus={} minimized={} battery={} framegen={}",
+-                    self.settings.max_fps, base, answer.value, self.focused, context.iconified,
++                log::info!("iOS pacing: requested={} base={} effective={} reason={} focus={} minimized={} battery={} framegen={}",
++                    self.settings.max_fps, base, answer.value, answer.reason, self.focused, context.iconified,
+                     self.settings.horizon.battery,
+                     self.renderer.as_ref().and_then(|r| r.frame_generation_share()).unwrap_or(0.0));
+             }
+@@ -1372,6 +1393,14 @@
+     }
+
+     #[test]
++    fn cap_labels_follow_last_override() {
++        assert_eq!(resolve_framerate_limit(60, |n| n, false, |_| {}).reason, "Max FPS");
++        assert_eq!(resolve_framerate_limit(120, |_| 60, false, |_| {}).reason, "Battery");
++        assert_eq!(resolve_framerate_limit(120, |_| 60, true, |_| {}).reason, "Graphics tuning");
++        assert_eq!(resolve_framerate_limit(120, |_| 60, true, |n| *n=30).reason, "Mod");
++    }
++
++    #[test]
+     fn frame_cap_tracks_only_strict_reductions() {
+         let graphics = Graphics {
+             battery: true,
+diff --git a/crates/horizon-client/src/perf_overlay.rs b/crates/horizon-client/src/perf_overlay.rs
+--- a/crates/horizon-client/src/perf_overlay.rs
++++ b/crates/horizon-client/src/perf_overlay.rs
+@@ -125,6 +125,13 @@
+         self.frames.push_back((frame_ms, cpu_ms, gpu, wait_ms));
+     }
+     pub fn draw(&self, mode: Overlay, batch: &mut HudBatch, atlas: &HudAtlas) {
++        self.draw_monitor(mode, batch, atlas, None, None, false);
++    }
++
++    pub fn draw_monitor(
++        &self, mode: Overlay, batch: &mut HudBatch, atlas: &HudAtlas,
++        rates: Option<(f32, f32)>, cap: Option<(i32, &str)>, vsync: bool,
++    ) {
+         if mode == Overlay::Off || self.frames.is_empty() {
+             return;
+         }
+@@ -148,17 +155,24 @@
+             sum_wait * inv_n,
+         );
+         let mut line0 = StackStr::<64>::new();
+-        match self.dynamic_scale {
+-            Some(scale) => {
+-                let _ = write!(line0, "{:.0} fps  res {scale}%", 1000.0 / frame.max(0.001));
+-            }
+-            None => {
+-                let _ = write!(line0, "{:.0} fps", 1000.0 / frame.max(0.001));
+-            }
++        let measured = 1000.0 / frame.max(0.001);
++        let (real, output) = rates.unwrap_or((measured, measured));
++        let _ = write!(line0, "Real {real:.0}  Output {output:.0} FPS");
++        let mut limit = StackStr::<96>::new();
++        match cap {
++            Some((260, _)) => { let _ = write!(limit, "Cap: Unlimited"); }
++            Some((n, why)) => { let _ = write!(limit, "Cap: {n} ({why})"); }
++            None => { let _ = write!(limit, "Cap: --"); }
++        }
++        if vsync {
++            let _ = write!(limit, "  VSync");
+         }
+         let mut line1 = StackStr::<64>::new();
+         let _ = write!(line1, "frame {frame:.1} ms  max {worst:.1}");
+-        let lines = [line0.as_str(), line1.as_str()];
++        if let Some(scale) = self.dynamic_scale {
++            let _ = write!(line1, "  res {scale}%");
++        }
++        let lines = [line0.as_str(), limit.as_str(), line1.as_str()];
+         // The times on a line of their own, each right-aligned in a slot as wide as the widest
+         // two-digit time, so neither they nor the box move as they change.
+         let mut cpu_s = StackStr::<16>::new();
+diff --git a/crates/horizon-client-render/src/gfx/frame_gen/delivery.rs b/crates/horizon-client-render/src/gfx/frame_gen/delivery.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/horizon-client-render/src/gfx/frame_gen/delivery.rs
+@@ -0,0 +1,120 @@
++//! Track completed presentations, not frames merely queued for interpolation.
++use std::time::{Duration, Instant};
++
++const STALE: Duration = Duration::from_millis(150);
++const SAMPLE: Duration = Duration::from_millis(500);
++
++#[derive(Default)]
++pub(super) struct Delivery {
++    last: Option<Instant>,
++    missed: Option<Instant>,
++    streak: u8,
++    start: Option<Instant>,
++    real: u32,
++    extra: u32,
++    rates: Option<(f32, f32)>,
++}
++
++impl Delivery {
++    pub fn missed(&mut self, submitted: Instant) {
++        self.missed = Some(submitted);
++        self.streak = 0;
++    }
++
++    pub fn presented(&mut self, submitted: Instant, now: Instant, generated: bool) {
++        if self
++            .last
++            .is_none_or(|t| now.saturating_duration_since(t) >= STALE)
++        {
++            self.start = Some(now);
++            self.real = 0;
++            self.extra = 0;
++            self.rates = None;
++            self.streak = 0;
++        } else {
++            self.real += 1;
++            self.extra += u32::from(generated);
++            let elapsed = now.saturating_duration_since(self.start.unwrap());
++            if elapsed >= SAMPLE {
++                let dt = elapsed.as_secs_f32();
++                self.rates = Some((self.real as f32 / dt, (self.real + self.extra) as f32 / dt));
++                self.start = Some(now);
++                self.real = 0;
++                self.extra = 0;
++            }
++        }
++        self.last = Some(now);
++        // A pair already in the queue before a miss cannot re-arm the limiter.
++        if generated
++            && self.missed.is_none_or(|t| submitted > t)
++            && now.saturating_duration_since(submitted) < STALE
++        {
++            self.streak = self.streak.saturating_add(1);
++        } else {
++            self.streak = 0;
++        }
++    }
++
++    pub fn rates(&self, now: Instant) -> Option<(f32, f32)> {
++        self.last
++            .filter(|t| now.saturating_duration_since(*t) < STALE)?;
++        self.rates
++    }
++
++    pub fn share(&self, now: Instant) -> Option<f32> {
++        self.last?;
++        if self.streak < 3 || self.rates(now).is_none() {
++            return Some(0.0);
++        }
++        let (real, output) = self.rates?;
++        Some((output / real - 1.0).clamp(0.0, 1.0))
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    #[test]
++    fn miss_releases_cap_before_the_next_sample_and_ignores_queued_pairs() {
++        let mut d = Delivery::default();
++        let start = Instant::now();
++        let at = |n| start + Duration::from_millis(n);
++        for n in 0..=25 {
++            d.presented(at(n * 20), at(n * 20), true);
++        }
++        assert_eq!(d.rates(at(500)), Some((50., 100.)));
++        assert_eq!(d.share(at(500)), Some(1.));
++        d.missed(at(510));
++        assert_eq!(d.share(at(510)), Some(0.));
++        for t in [511, 512, 513] {
++            d.presented(at(509), at(t), true);
++        }
++        assert_eq!(d.share(at(513)), Some(0.));
++        d.presented(at(510), at(514), false);
++        for t in [540, 560] {
++            d.presented(at(t), at(t), true);
++        }
++        assert_eq!(d.share(at(560)), Some(0.));
++        d.presented(at(580), at(580), true);
++        assert_eq!(d.share(at(580)), Some(1.));
++        assert_eq!(d.share(at(730)), Some(0.));
++        assert!(d.rates(at(730)).is_none());
++        d.presented(at(750), at(750), true);
++        assert_eq!(d.share(at(750)), Some(0.));
++    }
++
++    #[test]
++    fn no_extra_presentations_count_as_native() {
++        let mut d = Delivery::default();
++        let start = Instant::now();
++        assert_eq!(d.share(start), None);
++        for n in 0..=30 {
++            let t = start + Duration::from_millis(n * 17);
++            d.presented(t, t, false);
++        }
++        let now = start + Duration::from_millis(510);
++        assert_eq!(d.share(now), Some(0.));
++        let (real, out) = d.rates(now).unwrap();
++        assert_eq!(real, out);
++    }
++}
+diff --git a/crates/horizon-client-render/src/gfx/frame_gen.rs b/crates/horizon-client-render/src/gfx/frame_gen.rs
+--- a/crates/horizon-client-render/src/gfx/frame_gen.rs
++++ b/crates/horizon-client-render/src/gfx/frame_gen.rs
+@@ -14,6 +14,7 @@
+
+ #[cfg(test)]
+ mod hdr_tests;
++mod delivery;
+ mod interpolation;
+ pub(in crate::gfx) mod motion;
+ mod optical_flow;
+@@ -93,13 +94,6 @@
+     offscreen_generated: Option<wgpu::Texture>,
+     /// Motion vectors for what moves on its own, made on the first frame.
+     motion: Option<motion::ObjectMotion>,
+-    /// Real frames and made ones handed to the screen since `shown_since`, and the share
+-    /// of real frames that had a made frame over the last half second (the F3 screen's),
+-    /// `None` while off.
+-    real: u32,
+-    made: u32,
+-    shown_since: Instant,
+-    pub made_share: Option<f32>,
+ }
+
+ /// What runs on the GPU for one screen size.
+@@ -182,10 +176,6 @@
+             hand_view: Mat4::IDENTITY,
+             offscreen_generated: None,
+             motion: None,
+-            real: 0,
+-            made: 0,
+-            shown_since: Instant::now(),
+-            made_share: None,
+         }
+     }
+
+@@ -210,8 +200,6 @@
+     /// reconfigured or the renderer acquires from it itself.
+     pub fn stop(&mut self) {
+         self.presenter = None;
+-        self.made_share = None;
+-        (self.real, self.made) = (0, 0);
+         self.last = None;
+         self.previous = None;
+         self.hand.clear();
+@@ -491,6 +479,16 @@
+             .is_some_and(|p| p.shown.load(Ordering::Relaxed))
+     }
+
++    pub(super) fn share(&self) -> Option<f32> {
++        let p = self.presenter.as_ref().filter(|p| !p.failed())?;
++        p.delivery.lock().unwrap().share(Instant::now())
++    }
++
++    pub(super) fn rates(&self) -> Option<(f32, f32)> {
++        let p = self.presenter.as_ref().filter(|p| !p.failed())?;
++        p.delivery.lock().unwrap().rates(Instant::now())
++    }
++
+     /// Hand this frame's pair to the present thread, after the frame's submission: the
+     /// made frame (when `made`) goes first.
+     pub fn present(&mut self, real: wgpu::Texture, generated: wgpu::Texture, made: bool) {
+@@ -500,20 +498,17 @@
+             self.interval = pacing::smooth_interval(self.interval, now - last);
+         }
+         self.last = Some(now);
+-        self.real += 1;
+-        self.made += u32::from(made && !generated_only());
+-        if now - self.shown_since >= Duration::from_millis(500) {
+-            self.made_share = Some(self.made as f32 / self.real as f32);
+-            (self.real, self.made, self.shown_since) = (0, 0, now);
+-        }
+-        let Some(send) = self.presenter.as_ref().and_then(|p| p.send.as_ref()) else {
+-            return;
+-        };
++        let Some(presenter) = self.presenter.as_ref() else { return };
++        let Some(send) = presenter.send.as_ref() else { return };
++        if !made || generated_only() {
++            presenter.delivery.lock().unwrap().missed(now);
++        }
+         let pair = if generated_only() {
+             Pair {
+                 first: None,
+                 second: generated,
+                 spare: Some(real),
++                submitted: now,
+                 due: now + self.interval / 2,
+             }
+         } else if made {
+@@ -521,6 +516,7 @@
+                 first: Some(generated),
+                 second: real,
+                 spare: None,
++                submitted: now,
+                 due: now + self.interval / 2,
+             }
+         } else {
+@@ -528,10 +524,13 @@
+                 first: None,
+                 second: real,
+                 spare: Some(generated),
++                submitted: now,
+                 due: now + self.interval / 2,
+             }
+         };
+-        let _ = send.send(pair);
++        if send.send(pair).is_err() {
++            presenter.failed.store(true, Ordering::Relaxed);
++        }
+     }
+ }
+
+@@ -704,6 +703,7 @@
+     first: Option<wgpu::Texture>,
+     second: wgpu::Texture,
+     spare: Option<wgpu::Texture>,
++    submitted: Instant,
+     due: Instant,
+ }
+
+@@ -721,6 +721,7 @@
+
+ /// The thread that copies frames to the swapchain and presents them on time.
+ struct Presenter {
++    delivery: Arc<std::sync::Mutex<delivery::Delivery>>,
+     config: wgpu::SurfaceConfiguration,
+     send: Option<mpsc::SyncSender<Pair>>,
+     free: mpsc::Receiver<wgpu::Texture>,
+@@ -751,6 +752,8 @@
+         let failed_here = failed.clone();
+         let shown = Arc::new(AtomicBool::new(false));
+         let shown_here = shown.clone();
++        let delivery = Arc::new(std::sync::Mutex::new(delivery::Delivery::default()));
++        let completed = delivery.clone();
+         let thread = thread::Builder::new()
+             .name("Frame generation present".into())
+             .spawn(move || {
+@@ -789,6 +792,7 @@
+                     shown_here.store(true, Ordering::Relaxed);
+                 };
+                 while let Ok(pair) = receive.recv() {
++                    let generated = pair.first.is_some();
+                     if let Some(first) = pair.first {
+                         show(&first);
+                         let _ = give.send(first);
+@@ -799,6 +803,9 @@
+                         }
+                     }
+                     show(&pair.second);
++                    if !failed_here.load(Ordering::Relaxed) {
++                        completed.lock().unwrap().presented(pair.submitted, Instant::now(), generated);
++                    }
+                     let _ = give.send(pair.second);
+                     if let Some(spare) = pair.spare {
+                         let _ = give.send(spare);
+@@ -812,6 +819,7 @@
+             free,
+             failed,
+             shown,
++            delivery,
+             thread: Some(thread),
+         }
+     }
+diff --git a/crates/horizon-client-render/src/gfx.rs b/crates/horizon-client-render/src/gfx.rs
+--- a/crates/horizon-client-render/src/gfx.rs
++++ b/crates/horizon-client-render/src/gfx.rs
+@@ -8128,8 +8128,13 @@
+         self.skins_entities() && !self.improved_transparency && self.pack_post.is_none()
+     }
+
++    /// Real and combined presentation rates over the same completed sample.
++    pub fn presentation_rates(&self) -> Option<(f32, f32)> {
++        self.frame_gen.rates()
++    }
++
+     pub fn frame_generation_share(&self) -> Option<f32> {
+-        self.frame_gen.made_share
++        self.frame_gen.share()
+     }
+     pub fn set_frame_generation_mode(&mut self, mode: crate::graphics::FrameGeneration) {
+         if mode != self.frame_gen.tuning.mode {
+@@ -8139,12 +8144,12 @@
+     }
+
+     pub fn frame_generation_limit(&self, hz: u32) -> u32 {
+-        frame_gen::pacing::real_limit(hz, self.frame_gen.made_share)
++        frame_gen::pacing::real_limit(hz, self.frame_gen.share())
+     }
+
+     pub fn tune_frame_generation(&mut self, hz: u32, cpu_ms: f32, frame_ms: f32) {
+         let active = self.frame_gen.on;
+-        if active && self.frame_gen.made_share.is_none() {
++        if active && self.frame_gen.share().is_none() {
+             return;
+         }
+         let next = self.frame_gen.tuning.observe(

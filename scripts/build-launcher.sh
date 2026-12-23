@@ -109,6 +109,7 @@ sources = [
     root / "patches/nclr-model-picker.patch",
     root / "patches/nclr-model-preview.patch",
     root / "patches/nclr-ios-active-pacing.patch",
+    root / "patches/nclr-frame-delivery.patch",
     root / "patches/nclr-mobile-guest-stack.patch",
     root / "patches/nclr-switcher-cycle.patch",
     root / "patches/nclr-wasm-call-budget.patch",
