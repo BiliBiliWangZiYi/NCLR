@@ -1,0 +1,401 @@
+--- a/crates/horizon-client-render/src/streaming.rs
++++ b/crates/horizon-client-render/src/streaming.rs
+@@ -294,6 +294,7 @@
+ /// Per-job mesher inputs that change with the dimension or the options.
+ #[derive(Clone)]
+ struct MeshSettings {
++    remote_center: Option<(i32, i32)>,
+     nether: bool,
+     shader_pack_lighting: bool,
+     separate_ao: bool,
+@@ -2405,6 +2406,25 @@
+             z,
+         )
+     }
++    // Servers can omit empty columns indefinitely. Near the player use the
++    // mesher's missing-neighbour boundary until insert_remote dirties the
++    // surrounding columns again. Never substitute a missing centre column.
++    fn remote_edge(center: Option<(i32, i32)>, x: i32, z: i32) -> bool {
++        center.is_some_and(|(cx, cz)| cx.abs_diff(x) <= 1 && cz.abs_diff(z) <= 1)
++    }
++
++    fn mesh_region(world: &World, x: i32, z: i32, partial: bool) -> Option<Arc<Region>> {
++        if !partial {
++            return Self::region(world, x, z);
++        }
++        world.chunks.get(&(x, z))?;
++        Some(Arc::new(std::array::from_fn(|dz| {
++            std::array::from_fn(|dx| {
++                world.chunks.get(&(x + dx as i32 - 1, z + dz as i32 - 1)).cloned()
++            })
++        })))
++    }
++
+     fn region(world: &World, x: i32, z: i32) -> Option<Arc<Region>> {
+         let mut region: Region = Default::default();
+         for dz in 0..3 {
+@@ -3230,12 +3250,11 @@
+                 // in `dirty_light` here can't be lit yet (a neighbour of theirs is
+                 // missing): waiting for them could last until the player comes
+                 // back.
+-                let ready = (-1..=1).all(|dz| {
+-                    (-1..=1).all(|dx| {
+-                        let n = (x + dx, z + dz);
+-                        self.lit.contains(&n) && !self.lighting.contains_key(&n)
+-                    })
+-                });
++                let partial = Self::remote_edge(self.remote.then_some(self.center), x, z);
++                let ready = immediate_mesh::neighbours_lit(
++                    &self.lit, &self.lighting, x, z,
++                    |a, b| partial && !world.chunks.contains_key(&(a, b)),
++                );
+                 if !ready {
+                     continue;
+                 }
+@@ -5085,7 +5104,8 @@
+         if remaining == 0 {
+             break;
+         }
+-        let Some(region) = Streaming::region(world, x, z) else {
++        let partial = Streaming::remote_edge(settings.remote_center, x, z);
++        let Some(region) = Streaming::mesh_region(world, x, z, partial) else {
+             continue;
+         };
+         let model_data = model_data_snapshot(world, x, z);
+@@ -6343,6 +6363,15 @@
+     }
+
+     #[test]
++    fn partial_mesh_requires_remote_proximity_and_a_loaded_centre() {
++        let world = World::new(horizon_world::registry::BlockStateId(0), 0);
++        assert!(!Streaming::remote_edge(None, 0, 0));
++        assert!(!Streaming::remote_edge(Some((0, 0)), 2, 0));
++        assert!(Streaming::remote_edge(Some((0, 0)), 1, -1));
++        assert!(Streaming::mesh_region(&world, 0, 0, true).is_none());
++    }
++
++    #[test]
+     fn submit_mesh_candidates_respects_section_budget_and_keeps_unsubmitted_dirty() {
+         let mut world = World::new(horizon_world::registry::BlockStateId(0), 0);
+         for z in -1..=1 {
+@@ -6363,6 +6392,7 @@
+             .insert_column_mask((1, 0), SectionMask::below(4));
+
+         let settings = MeshSettings {
++            remote_center: None,
+             nether: false,
+             shader_pack_lighting: false,
+             separate_ao: false,
+@@ -6520,6 +6550,7 @@
+
+     fn air_mesh_settings() -> MeshSettings {
+         MeshSettings {
++            remote_center: None,
+             nether: false,
+             shader_pack_lighting: false,
+             separate_ao: false,
+--- a/crates/horizon-client-render/src/streaming/mesh_job.rs
++++ b/crates/horizon-client-render/src/streaming/mesh_job.rs
+@@ -61,6 +61,7 @@
+     /// The settings the player's sections mesh with now.
+     pub(super) fn mesh_settings(&self) -> MeshSettings {
+         MeshSettings {
++            remote_center: self.remote.then_some(self.center),
+             nether: self.nether_shading,
+             shader_pack_lighting: self.shader_pack_lighting,
+             separate_ao: self.separate_ao,
+--- a/crates/horizon-client-render/src/streaming/immediate_mesh.rs
++++ b/crates/horizon-client-render/src/streaming/immediate_mesh.rs
+@@ -67,11 +67,12 @@
+
+ /// Whether column `(x, z)` and its eight neighbours are lit and not being relit, so a mesh
+ /// built now carries final light.
+-fn neighbours_lit(
++pub(super) fn neighbours_lit(
+     lit: &FxHashSet<(i32, i32)>,
+     lighting: &FxHashMap<(i32, i32), u64>,
+     x: i32,
+     z: i32,
++    missing_allowed: impl Fn(i32, i32) -> bool,
+ ) -> bool {
+     // With no light job in flight (the common case) the second lookup per
+     // neighbour can only pass, so skip all nine.
+@@ -83,7 +84,8 @@
+     (-1..=1).all(|dz| {
+         (-1..=1).all(|dx| {
+             let n = (x + dx, z + dz);
+-            lit.contains(&n) && lighting.is_none_or(|lighting| !lighting.contains_key(&n))
++            (lit.contains(&n) || ((dx != 0 || dz != 0) && missing_allowed(n.0, n.1)))
++                && lighting.is_none_or(|lighting| !lighting.contains_key(&n))
+         })
+     })
+ }
+@@ -113,6 +115,7 @@
+     lighting: &FxHashMap<(i32, i32), u64>,
+     in_view: impl Fn(i32, i32) -> bool,
+     has_chunk: impl Fn(i32, i32) -> bool,
++    remote_center: Option<(i32, i32)>,
+ ) -> Vec<((i32, i32), SectionMask)> {
+     let total = immediate.len();
+     if prioritize_chunk_updates == 0 || total == 0 || total > IMMEDIATE_MESH_LIMIT {
+@@ -123,7 +126,10 @@
+     // At most one ready column per accepted section.
+     let mut ready_columns = Vec::with_capacity(total);
+     for ((x, z), sections) in taken.columns() {
+-        if !has_chunk(x, z) || !in_view(x, z) || !neighbours_lit(lit, lighting, x, z) {
++        let partial = Streaming::remote_edge(remote_center, x, z);
++        if !has_chunk(x, z) || !in_view(x, z)
++            || !neighbours_lit(lit, lighting, x, z, |a, b| partial && !has_chunk(a, b))
++        {
+             continue;
+         }
+         // Take the column's dirty mask in one lookup and put back whatever was
+@@ -217,6 +223,7 @@
+             }
+             self.relight_edits(world);
+         }
++        let remote_center = self.remote.then_some(self.center);
+         let ready_columns = {
+             let ranges = self.ranges();
+             let chunks = &world.chunks;
+@@ -228,6 +235,7 @@
+                 &self.lighting,
+                 |x, z| ranges.in_view(x, z),
+                 |x, z| chunks.contains_key(&(x, z)),
++                remote_center,
+             )
+         };
+         let mut regions: Vec<((i32, i32), Arc<Region>, Arc<crate::mesher::ModelData>)> = Vec::new();
+@@ -238,7 +246,7 @@
+                 .sum(),
+         );
+         for ((x, z), sections) in ready_columns {
+-            let Some(region) = Self::region(world, x, z) else {
++            let Some(region) = Self::mesh_region(world, x, z, Self::remote_edge(remote_center, x, z)) else {
+                 // Keep sections dirty for workers if a neighbour column disappeared.
+                 for sy in sections.iter().map(|sy| sy as i32) {
+                     world.dirty_sections.insert((x, sy, z));
+@@ -263,7 +271,10 @@
+                     if let Some(&(_, lit)) = lit_cache.iter().find(|&&(c, _)| c == (x, z)) {
+                         return lit;
+                     }
+-                    let lit = neighbours_lit(&self.lit, &self.lighting, x, z);
++                    let partial = Self::remote_edge(remote_center, x, z);
++                    let lit = neighbours_lit(&self.lit, &self.lighting, x, z, |a, b| {
++                        partial && !world.chunks.contains_key(&(a, b))
++                    });
+                     lit_cache.push(((x, z), lit));
+                     lit
+                 })
+@@ -271,7 +282,7 @@
+                     if region_for(&regions, x, z).is_some() {
+                         return true;
+                     }
+-                    let Some(region) = Self::region(world, x, z) else {
++                    let Some(region) = Self::mesh_region(world, x, z, Self::remote_edge(remote_center, x, z)) else {
+                         return false;
+                     };
+                     regions.push(((x, z), region, model_data_snapshot(world, x, z)));
+@@ -394,6 +405,7 @@
+             &lighting,
+             |_, _| true,
+             |_, _| true,
++            None,
+         );
+         assert!(ready.is_empty());
+         assert!(immediate.is_empty());
+@@ -583,6 +595,7 @@
+             &lighting,
+             |_, _| true,
+             |_, _| true,
++            None,
+         );
+         assert_eq!(ready.len(), 1);
+         assert_eq!(ready[0].0, (0, 0));
+@@ -616,6 +629,7 @@
+             &lighting,
+             |_, _| true,
+             |_, _| true,
++            None,
+         );
+         assert!(ready.is_empty());
+         assert!(immediate.is_empty());
+@@ -645,6 +659,7 @@
+             &lighting,
+             |_, _| true,
+             |_, _| true,
++            None,
+         );
+         assert!(ready.is_empty());
+         assert!(immediate.is_empty());
+@@ -673,6 +688,7 @@
+             &lighting,
+             |_, _| true,
+             |_, _| true,
++            None,
+         );
+         assert_eq!(ready.len(), 1);
+         assert_eq!(ready[0].0, (0, 0));
+--- a/crates/horizon-client-render/src/mesher/source_tests.rs
++++ b/crates/horizon-client-render/src/mesher/source_tests.rs
+@@ -13,6 +13,10 @@
+ }
+
+ pub(crate) fn fixture() -> (Scratch, Assets, RenderAssets, MeshTables, Biomes) {
++    fixture_with_cubes(false)
++}
++
++fn fixture_with_cubes(cubes: bool) -> (Scratch, Assets, RenderAssets, MeshTables, Biomes) {
+     let path = std::env::temp_dir().join(format!(
+         "terrain-source-{}-{}",
+         std::process::id(),
+@@ -27,11 +31,18 @@
+         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+         std::fs::write(file, value.to_string()).unwrap();
+     };
+-    let registry = json!({"defaults":{"minecraft:air":0,"fixture:signal":1},"states":[
++    let registry = if cubes {
++        json!({
++            "defaults":{"minecraft:air":0,"minecraft:white_wool":1,"minecraft:sandstone":2},
++            "states":[["air",true,false,"","minecraft:air"],
++                      ["white_wool",false,false,"","minecraft:white_wool"],
++                      ["sandstone",false,false,"","minecraft:sandstone"]]
++        })
++    } else { json!({"defaults":{"minecraft:air":0,"fixture:signal":1},"states":[
+         ["air",true,false,"", "minecraft:air"],
+         ["signal",false,false,"",{"id":"fixture:signal","properties":{"active":"false","waterlogged":"false"}}],
+         ["signal",false,true,"",{"id":"fixture:signal","properties":{"active":"true","waterlogged":"true"}}]
+-    ]});
++    ]}) };
+     let registry = Box::leak(Box::new(
+         BlockRegistry::from_facts_json(registry.to_string().as_bytes()).unwrap(),
+     ));
+@@ -74,11 +85,25 @@
+             "states":[{"active":"false","waterlogged":"false"},{"active":"true","waterlogged":"true"}]
+         }),
+     )]);
++    let names = ["minecraft:white_wool", "minecraft:sandstone"];
++    let facts = if cubes {
++        let faces: BTreeMap<_, _> = ["up","down","north","south","west","east"]
++            .into_iter().map(|d| (d, json!({"texture":"#all","cullface":d}))).collect();
++        write("assets/fixture/models/block/cube.json", json!({
++            "textures":{"all":"fixture:block/shared"},
++            "elements":[{"from":[0,0,0],"to":[16,16,16],"faces":faces}]
++        }));
++        for name in ["white_wool", "sandstone"] {
++            write(&format!("assets/minecraft/blockstates/{name}.json"),
++                json!({"variants":{"":{"model":"fixture:block/cube"}}}));
++        }
++        BTreeMap::from(names.map(|id| (id.into(), json!({"schema":{},"states":[{}]}))))
++    } else { facts };
+     let mut sprites = crate::sprites::Sprites::default();
+     let catalog = crate::models::StateModels::from_facts(
+         &horizon_assets::resource_source::ResourceSource::directory(path.clone()),
+         registry,
+-        &["fixture:signal"],
++        if cubes { &names } else { &["fixture:signal"] },
+         &mut sprites,
+         &facts,
+     )
+@@ -147,7 +172,7 @@
+         face: [0; 6],
+         cover: [0.0; 6],
+     };
+-    let info = vec![
++    let mut info = vec![
+         air,
+         Info { model: true, ..air },
+         Info {
+@@ -157,11 +182,15 @@
+             ..air
+         },
+     ];
++    if cubes {
++        info[1] = Info { model: true, full: true, solid: true, ..air };
++        info[2] = info[1];
++    }
+     let ao_info = lighting::AoInfo::build_table(&info);
+     let state_flags = StateFlags::build_table(&info);
+     let tables = MeshTables {
+         info,
+-        solid: vec![false; 3],
++        solid: vec![false, cubes, cubes],
+         full_faces: vec![0; 3],
+         ao_info,
+         state_flags,
+@@ -192,6 +221,75 @@
+     ))
+     .unwrap();
+     (Scratch(path), assets, render, tables, biomes)
++}
++
++#[test]
++fn remote_placement_survives_a_missing_neighbour_and_remeshes_on_arrival() {
++    use crate::{
++        streaming::{ChunkGenerator, Proto, Streaming, WorkerContext},
++        world::World,
++    };
++    use std::time::Duration;
++    struct Remote;
++    impl ChunkGenerator for Remote {
++        type Worker = ();
++        fn worker(&self) {}
++        fn proto(&self, _: &mut (), _: i32, _: i32) -> Proto { unreachable!() }
++        fn finish(&self, _: Proto) -> Chunk { unreachable!() }
++    }
++    let (_scratch, assets, render, tables, biomes) = fixture_with_cubes(true);
++    let context = Arc::new(WorkerContext {
++        assets: Arc::new(assets),
++        render: Arc::new(render),
++        tables: Arc::new(tables),
++        biomes: Arc::new(biomes),
++        light: Arc::new(crate::light::tests::tables()),
++        hidden_states: Arc::from([]),
++        part_tables: Default::default(),
++    });
++    let mut streaming = Streaming::new(Arc::new(Remote), context, 1);
++    streaming.remote = true;
++    let mut world = World::new(BlockStateId(0), 0);
++    let key = (0, 0, 0);
++    for z in -1..=1 {
++        for x in -1..=1 {
++            if (x, z) != (1, 1) {
++                streaming.insert_remote(&mut world, Chunk::empty(x, z));
++            }
++        }
++    }
++    world.dirty_sections.clear();
++    for id in [1, 2] {
++        world.set(8, -56, 8, BlockStateId(id)).unwrap();
++        assert_eq!(world.block(8, -56, 8), BlockStateId(id));
++        // Outside the near ring the original strict rule still blocks
++        // this exact edit while its diagonal neighbour is absent.
++        streaming.center = (3, 0);
++        streaming.update(&mut world);
++        assert!(!streaming.is_meshing(key));
++        assert!(world.dirty_sections.contains(&key));
++        streaming.center = (0, 0);
++        streaming.update(&mut world);
++        assert!(streaming.is_meshing(key));
++        streaming.wait(Duration::from_secs(5));
++        let (uploads, _) = streaming.update(&mut world);
++        let (_, mesh) = uploads.iter().find(|(k, _)| *k == key).unwrap();
++        assert_eq!(mesh.solid.len(), 24);
++        world.set(8, -56, 8, BlockStateId(0)).unwrap();
++        let (uploads, _) = streaming.update(&mut world);
++        assert!(uploads.iter().any(|(k, m)| *k == key && m.solid.is_empty()));
++    }
++    // A player edit must also work on the synchronous path, without
++    // making up a column or a block in the simulation.
++    world.begin_player_edit();
++    world.set(8, -56, 8, BlockStateId(1)).unwrap();
++    world.end_player_edit();
++    let uploads = streaming.mesh_immediate(&mut world, 1, &[]);
++    assert!(uploads.iter().any(|(k, m)| *k == key && m.solid.len() == 24));
++    assert!(!world.loaded(16, 16));
++    assert!(!world.dirty_sections.contains(&key));
++    streaming.insert_remote(&mut world, Chunk::empty(1, 1));
++    assert!(world.dirty_sections.contains(&key));
+ }
+
+ #[test]
