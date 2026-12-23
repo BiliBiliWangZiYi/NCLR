@@ -32818,7 +32818,7 @@ diff --git a/crates/horizon-client/src/game/blocks/cartography.rs b/crates/horiz
 index a85385853b3e7fe996c1c4f9b6e1d51ed6bc7d66..6955c21f963fde6fae56660fc6068e24f38f8d96 100644
 --- a/crates/horizon-client/src/game/blocks/cartography.rs
 +++ b/crates/horizon-client/src/game/blocks/cartography.rs
-@@ -185,11 +185,48 @@ impl Game<'_> {
+@@ -185,11 +185,50 @@ impl Game<'_> {
      /// `(x, y)` drawn `scale` GUI pixels per map pixel. Only those with
      /// `renderOnFrame` (`MapDecorationType.showOnItemFrame`) are drawn: the
      /// screen's `map` skips the player arrows and the two markers.
@@ -32848,8 +32848,10 @@ index a85385853b3e7fe996c1c4f9b6e1d51ed6bc7d66..6955c21f963fde6fae56660fc6068e24
              return;
          };
 -        for d in map.decorations.iter().filter(|d| shown_on_frame(d.sprite)) {
-+        for d in map
-+            .decorations
++        // Item drawing and mod decorations can read this same map again.
++        let decorations = map.decorations.clone();
++        drop(map);
++        for d in decorations
 +            .iter()
 +            .filter(|d| !show_only_frame || shown_on_frame(d.sprite))
 +        {
@@ -33490,7 +33492,25 @@ index f8e9a4b7a59c054c207134fc5cf7e7006dad7692..cca923aefefc546e9d93fc09367012e0
              if show_only_frame && !shown_on_frame(d.sprite) {
                  continue;
              }
-@@ -2572,3 +2969,71 @@ mod tests {
+@@ -2187,13 +2584,16 @@ impl Game<'_> {
+         let Some(map) = self.maps.data.get(id) else {
+             return Vec::new();
+         };
++        // Mod callbacks may query map state, including the map being drawn.
++        let dimension = map.dimension.clone();
+         let info = mod_api::MapInfo {
+             id,
+             center: map.center,
+             scale: map.scale,
+-            dimension: &map.dimension,
++            dimension: &dimension,
+             locked: map.locked,
+             in_frame: frame,
+         };
++        drop(map);
+         let mut decorations = Vec::new();
+         self.native_map_decorations(&info, &mut decorations);
+@@ -2572,3 +2972,71 @@ mod tests {
  
  #[cfg(test)]
  mod command_exploration_map_test_file;
