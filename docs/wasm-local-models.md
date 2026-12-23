@@ -291,7 +291,7 @@ fn play_frame(
 
 把完整目录放到模组数据目录的 `models/fox/` 下。iOS 单文件选择器不会自动复制目录结构。这里读取开放的 `ysm.json` 和相对路径引用的资源，不支持加密的单文件模型。
 
-用 `local_pack::discover(host.data_files(), "models")` 扫描当前目录和下一层目录。示例使用 `files.player.model.main` 指向含骨骼和方块的 Bedrock 几何文件，`texture` 数组依次放红狐与雪狐的 PNG 路径。动画文件在 `animation` 映射中，控制器文件在 `animation_controllers` 列表中。把示例里的 `main` 换成实际根控制器名。静态模型传 `&[]`。暂不支持多边形网格。
+用 `local_pack::discover(host.data_files(), "models")` 扫描当前目录和下一层目录。示例使用 `files.player.model.main` 指向含骨骼和方块的 Bedrock 几何文件，`texture` 数组依次放红狐与雪狐的 PNG 路径。动画文件在 `animation` 映射中，控制器文件在 `animation_controllers` 列表中。把示例里的 `main` 换成实际根控制器名。静态模型传 `&[]`。
 
 世界键由模组提供，使用稳定、不同且符合文件名规则的标识，最长 96 字节。进入世界调用 `enter_world`，玩家确认时调用 `choose_pair`，重进时只调用前者。存档在 `skin-selections/<世界键>.json`，最多 4096 个 UUID。写入失败时本次选择仍可能在内存中生效，应提示玩家并重试保存。退出时调用 `skins.clear(host)` 释放资源。
 
@@ -325,5 +325,86 @@ pub fn choose_pair(host: &dyn ClientHost, skins: &mut EntitySkins,
         }
     }
     skins.save_world(host.data_files(), world)
+}
+```
+
+## 游戏内模型选择器
+
+支持同一骨骼混合使用 `cubes` 和 `poly_mesh`。网格使用 `positions`、`normals`、`uvs` 和 `polys`。每个角的索引顺序为位置、法线、UV，支持三角形、四边形及等长数组的 `tri_list`、`quad_list`。超过四个角的面请先三角化。默认按贴图像素换算 UV，`normalized_uvs: true` 直接使用归一化 UV。渲染器每面只接收一条法线，使用角法线的归一化平均值。三角形复用末顶点。方块与网格共享 8192 面预算。
+
+下面的 HMOD 示例在主手空手与 `maid:fox` 交互时打开列表。把这些钩子合并到模组现有的 Hooks 实现。用实际模组 ID、实体类型、渲染器的身份键替换示例值。模组应在进入世界时调用 `enter` 并提供稳定的独立世界键，离开时关闭界面、清空世界键并调用 `skins.clear(host)`。渲染器需使用同一个 EntitySkins。示例以静态模式加载，启用动画时给 `reload_selected` 和 `tick` 传相同的根控制器列表。
+
+将模型放在 `horizon-mod-data/maid/models/<目录名>/ysm.json` 及其相对资源路径下。刷新会重新扫描列表，已安装的同 ID 模型继续复用缓存。替换资源后重进世界或调用 `reload_selected`。保留 `local/p` 开头的模型路径给选择器使用。保存键取决于目录和贴图序号，避免重命名目录或调整贴图顺序。扫描最多读取 4 MiB 清单，每包最多 256 张贴图，合计最多 1024 个选项。取消不改变选择，恢复默认只重置当前实体。
+
+```rust
+use mod_api::{
+    ClientHost, ClientTickPreEvent, EntityInteractEvent, Flow, Hand, Hooks, HostSide,
+    InteractionResult, ScreenMouseButtonPressedPreEvent, ScreenRenderPostEvent,
+    entity_skins::{EntitySkins, local_pack::picker::Picker},
+};
+use std::sync::Mutex;
+
+pub struct FoxUi {
+    pub world: Mutex<String>,
+    pub skins: Mutex<EntitySkins>,
+    pub screen: Mutex<Option<Picker>>,
+}
+
+impl Default for FoxUi {
+    fn default() -> Self {
+        let key = mod_api::Identifier::from_parts("maid", "fox").unwrap();
+        Self { world: Mutex::new(String::new()), skins: Mutex::new(EntitySkins::new(&key)),
+               screen: Mutex::new(None) }
+    }
+}
+
+impl FoxUi {
+    pub fn enter(&self, host: &mut dyn ClientHost, world: &str) -> Result<Vec<String>, String> {
+        let mut skins = self.skins.lock().unwrap();
+        let mut key = self.world.lock().unwrap();
+        key.clear();
+        skins.clear(host);
+        skins.restore_world(host.data_files(), world)?;
+        *key = world.to_owned();
+        mod_api::entity_skins::local_pack::picker::reload_selected(
+            host, &mut skins, "maid", "models", &[])
+    }
+}
+
+#[mod_api::horizon_mod]
+impl Hooks for FoxUi {
+    fn entity_interact(&self, side: HostSide<'_>, e: &mut EntityInteractEvent<'_>)
+        -> Option<InteractionResult>
+    {
+        let HostSide::Client(host) = side else { return None };
+        if e.kind != "maid:fox" || e.hand != Hand::Main || e.stack.is_some() {
+            return None;
+        }
+        let uuid = host.entity(e.entity as u32)?.known_uuid(host)?;
+        let picker = Picker::open(host, &self.skins.lock().unwrap(),
+            "maid", "models", &self.world.lock().unwrap(), uuid).ok()?;
+        *self.screen.lock().unwrap() = Some(picker);
+        Some(InteractionResult::Consume)
+    }
+
+    fn screen_render_post(&self, host: &dyn ClientHost, e: &mut ScreenRenderPostEvent<'_>) {
+        if let Some(p) = self.screen.lock().unwrap().as_mut() {
+            p.render(host, e);
+        }
+    }
+
+    fn screen_mouse_button_pressed_pre(&self, host: &dyn ClientHost,
+        e: &mut ScreenMouseButtonPressedPreEvent<'_>) -> Flow {
+        self.screen.lock().unwrap().as_mut().map_or(Flow::Continue, |p| p.press(host, e))
+    }
+
+    fn client_tick_pre(&self, host: &mut dyn ClientHost, _: &mut ClientTickPreEvent) {
+        let mut screen = self.screen.lock().unwrap();
+        if let Some(p) = screen.as_mut() {
+            if p.tick(host, &mut self.skins.lock().unwrap(), &self.world.lock().unwrap(), &[]) {
+                *screen = None;
+            }
+        }
+    }
 }
 ```

@@ -107,6 +107,7 @@ COMPAT_PATCH="$ROOT/patches/nclr-legacy-waterlogging.patch"
 compat_applied=false
 POINTER_PATCH="$ROOT/patches/nclr-menu-pointer.patch"
 CHAT_PATCH="$ROOT/patches/nclr-chat-keyboard.patch"
+MODEL_PICKER_PATCH="$ROOT/patches/nclr-model-picker.patch"
 OPEN_MODELS_PATCH="$ROOT/patches/nclr-open-models.patch"
 YSM_LANGUAGE_PATCH="$ROOT/patches/nclr-ysm-language.patch"
 YSM_EFFECTS_PATCH="$ROOT/patches/nclr-ysm-effects.patch"
@@ -145,7 +146,15 @@ ysm_applied=false
 effects_applied=false
 language_applied=false
 models_applied=false
-if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$OPEN_MODELS_PATCH" 2>/dev/null; then
+picker_applied=false
+if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$MODEL_PICKER_PATCH" 2>/dev/null; then
+    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENTITY_SKINS_PATCH" "$YSM_PATCH" "$YSM_EFFECTS_PATCH" "$YSM_LANGUAGE_PATCH" "$OPEN_MODELS_PATCH" "$MODEL_PICKER_PATCH"
+    ysm_applied=true
+    effects_applied=true
+    language_applied=true
+    models_applied=true
+    picker_applied=true
+elif [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$OPEN_MODELS_PATCH" 2>/dev/null; then
     python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENTITY_SKINS_PATCH" "$YSM_PATCH" "$YSM_EFFECTS_PATCH" "$YSM_LANGUAGE_PATCH" "$OPEN_MODELS_PATCH"
     ysm_applied=true
     effects_applied=true
@@ -224,6 +233,9 @@ check_current_overlays() {
     fi
     if [ "$models_applied" = true ]; then
         set -- "$@" "$OPEN_MODELS_PATCH"
+    fi
+    if [ "$picker_applied" = true ]; then
+        set -- "$@" "$MODEL_PICKER_PATCH"
     fi
     python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$@"
 }
@@ -538,6 +550,9 @@ if [ "$language_applied" = false ]; then
 fi
 if [ "$models_applied" = false ]; then
     apply_horizon_patch "$OPEN_MODELS_PATCH"
+fi
+if [ "$picker_applied" = false ]; then
+    apply_horizon_patch "$MODEL_PICKER_PATCH"
 fi
 python3 "$ROOT/scripts/brand-client.py" "$HORIZON_DIR"
 
