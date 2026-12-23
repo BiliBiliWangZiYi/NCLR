@@ -62,7 +62,15 @@
          let size = self
 --- a/crates/horizon-client/src/ios_menu_pointer.rs
 +++ b/crates/horizon-client/src/ios_menu_pointer.rs
-@@ -66,6 +66,11 @@
+@@ -29,6 +29,7 @@
+     dragged: bool,
+     button: Option<u8>,
+     right_sent: bool,
++    second_tap: bool,
+ }
+ /// A finger resting on the grip above the pair: it moves the pair only after resting for
+ /// [`GRIP_HOLD`]; a tap, or a finger sweeping across it, moves nothing.
+@@ -66,6 +67,11 @@
      owner: Option<u64>,
      secondary: Option<u64>,
      scrolling: bool,
@@ -74,7 +82,7 @@
      /// At most one finger grips the pair: another finger on the grip is swallowed.
      grip: Option<Grip>,
      /// Where the player left the pair: fractions of the screen, `None` for the default place.
-@@ -181,6 +186,7 @@
+@@ -181,6 +187,7 @@
              .contacts
              .values()
              .filter_map(|c| c.button)
@@ -82,7 +90,15 @@
              .map(|b| Action::Button(b, false))
              .collect();
          // A screen change drops the contact state, never the place the player put the pair.
-@@ -308,6 +314,7 @@
+@@ -217,6 +224,7 @@
+                 dragged: true,
+                 button: None,
+                 right_sent: true,
++                second_tap: false,
+             },
+         );
+     }
+@@ -308,6 +316,7 @@
              if self.owns(id) {
                  return output;
              }
@@ -90,11 +106,12 @@
              let geometry = self.geometry(size);
              if Self::contains(geometry.grip, point) {
                  if self.grip.is_some() {
-@@ -330,7 +337,15 @@
+@@ -330,7 +339,16 @@
                  .iter()
                  .position(|rect| Self::contains(*rect, point))
                  .map(|b| b as u8);
 +            let mut dragged = false;
++            let mut second_tap = false;
              if let Some(button) = button {
 +                if self.drag_owner.is_some() {
 +                    self.swallow(id, point, now);
@@ -106,21 +123,18 @@
                  if self
                      .contacts
                      .values()
-@@ -342,11 +357,25 @@
+@@ -342,11 +360,22 @@
                  output.push(Action::Button(button, true));
              } else if self.owner.is_none() && !self.scrolling {
                  self.owner = Some(id);
 -            } else if self.secondary.is_none() {
 +                dragged = self.contacts.values().any(|c| c.button.is_some());
-+                // A nearby second touch holds left until lift. Do not delay single taps.
-+                if !dragged && previous.is_some_and(|(at, p)| {
++                // A tap followed by a swipe is ordinary motion. Only commit
++                // the second press after a stationary hold, or on tap release.
++                second_tap = !dragged && previous.is_some_and(|(at, p)| {
 +                    now.duration_since(at) <= Duration::from_millis(280)
 +                        && (p[0] - point[0]).hypot(p[1] - point[1]) <= 12.0
-+                }) {
-+                    self.drag_owner = Some(id);
-+                    dragged = true;
-+                    output.push(Action::Button(0, true));
-+                }
++                });
 +            } else if self.drag_owner.is_some() || self.secondary.is_some() {
 +                self.swallow(id, point, now);
 +                return output;
@@ -133,7 +147,7 @@
                  }
              }
              self.contacts.insert(
-@@ -355,7 +384,7 @@
+@@ -355,9 +384,10 @@
                      point,
                      origin: point,
                      since: now,
@@ -141,8 +155,11 @@
 +                    dragged,
                      button,
                      right_sent: false,
++                    second_tap,
                  },
-@@ -365,17 +394,29 @@
+             );
+             return output;
+@@ -365,17 +395,29 @@
          let Some(contact) = self.contacts.get_mut(&id) else {
              return output;
          };
@@ -175,14 +192,14 @@
 +                    output.push(Action::Wheel(-dy / 9.0));
 +                }
 +            } else if self.owner == Some(id) && delta != [0.0, 0.0]
-+                && (contact.dragged || delta[0].hypot(delta[1]) > 1.5)
++                && (contact.dragged || delta[0].hypot(delta[1]) > 1.0)
 +            {
 +                contact.point = point;
 +                contact.dragged = true;
                  let speed = if speed.is_finite() {
                      speed.clamp(0.5, 10.0)
                  } else {
-@@ -386,9 +427,14 @@
+@@ -386,9 +428,14 @@
                      (cursor[1] + delta[1] * speed).clamp(0.0, (size[1] - 1.0).max(0.0)),
                  ]));
              }
@@ -198,11 +215,13 @@
              output.push(Action::Button(button, false));
          } else if matches!(phase, Phase::End)
              && self.owner == Some(id)
-@@ -397,19 +443,23 @@
+@@ -396,20 +443,24 @@
+             && !contact.dragged
              && !contact.right_sent
          {
-             let button = u8::from(now.duration_since(contact.since) >= Duration::from_millis(500));
-+            if button == 0 {
+-            let button = u8::from(now.duration_since(contact.since) >= Duration::from_millis(500));
++            let button = u8::from(!contact.second_tap && now.duration_since(contact.since) >= Duration::from_millis(500));
++            if button == 0 && !contact.second_tap {
 +                self.last_tap = Some((now, point));
 +            }
              output.extend([Action::Button(button, true), Action::Button(button, false)]);
@@ -229,7 +248,21 @@
          }
          output
      }
-@@ -635,3 +685,87 @@
+@@ -420,6 +471,13 @@
+         let Some(contact) = self.owner.and_then(|key| self.contacts.get_mut(&key)) else {
+             return Vec::new();
+         };
++        if contact.second_tap && !contact.dragged
++            && now.duration_since(contact.since) >= Duration::from_millis(120)
++        {
++            self.drag_owner = self.owner;
++            contact.dragged = true;
++            return vec![Action::Button(0, true)];
++        }
+         if contact.button.is_none()
+             && !contact.dragged
+             && !contact.right_sent
+@@ -635,3 +693,121 @@
          assert!(geometry.grip[1] >= 0.0);
      }
  }
@@ -247,7 +280,9 @@
 +        send(&mut p, 1, Phase::Start, 10., n);
 +        assert!(send(&mut p, 1, Phase::Move, 11., n).is_empty());
 +        assert_eq!(send(&mut p, 1, Phase::End, 11., n), [Action::Button(0,true),Action::Button(0,false)]);
-+        assert_eq!(send(&mut p, 2, Phase::Start, 10., n), [Action::Button(0,true)]);
++        assert!(send(&mut p, 2, Phase::Start, 10., n).is_empty());
++        assert!(p.tick(n + Duration::from_millis(119)).is_empty());
++        assert_eq!(p.tick(n + Duration::from_millis(120)), [Action::Button(0, true)]);
 +        assert_eq!(send(&mut p, 2, Phase::Move, 11., n), [Action::Cursor([51.,50.])]);
 +        assert!(p.tick(n + Duration::from_secs(1)).is_empty());
 +        assert_eq!(send(&mut p, 2, Phase::Cancel, 11., n), [Action::Button(0,false)]);
@@ -274,6 +309,7 @@
 +        assert!(send(&mut p,2,Phase::Start,10.,later).is_empty());
 +        send(&mut p,2,Phase::End,10.,later);
 +        send(&mut p,3,Phase::Start,10.,later);
++        assert_eq!(p.tick(later + Duration::from_millis(150)), [Action::Button(0, true)]);
 +        assert_eq!(p.reset(),[Action::Button(0,false)]);
 +    }
 +
@@ -295,7 +331,8 @@
 +        send(&mut p, 1, Phase::Start, 10., n);
 +        send(&mut p, 1, Phase::End, 10., n);
 +        send(&mut p, 2, Phase::Start, 10., n);
-+        assert_eq!(send(&mut p, 2, Phase::End, 13., n),
++        assert_eq!(p.tick(n + Duration::from_millis(150)), [Action::Button(0, true)]);
++        assert_eq!(send(&mut p, 2, Phase::End, 13., n + Duration::from_millis(160)),
 +            [Action::Cursor([53., 50.]), Action::Button(0, false)]);
 +    }
 +
@@ -315,5 +352,35 @@
 +            assert!(touch(leader, Phase::End, 19.).is_empty());
 +            assert!(touch(3 - leader, Phase::End, 19.).is_empty());
 +        }
++    }
++
++    #[test]
++    fn tap_then_swipe_never_presses_left() {
++        for end_only in [false, true] {
++            let n = Instant::now();
++            let mut p = Pointer::default();
++            send(&mut p, 1, Phase::Start, 10., n);
++            send(&mut p, 1, Phase::End, 10., n);
++            assert!(send(&mut p, 2, Phase::Start, 10., n).is_empty());
++            let phase = if end_only { Phase::End } else { Phase::Move };
++            assert_eq!(send(&mut p, 2, phase, 11.25, n), [Action::Cursor([51.25, 50.])]);
++            assert!(p.tick(n + Duration::from_secs(1)).is_empty());
++            assert!(send(&mut p, 2, Phase::End, 11.25, n).is_empty());
++            assert!(p.reset().is_empty());
++        }
++    }
++
++    #[test]
++    fn quick_double_tap_clicks_twice_but_cancel_does_not_click() {
++        let n = Instant::now();
++        let mut p = Pointer::default();
++        for id in 1..=3 {
++            assert!(send(&mut p, id, Phase::Start, 10., n).is_empty());
++            assert_eq!(send(&mut p, id, Phase::End, 10., n),
++                [Action::Button(0, true), Action::Button(0, false)]);
++        }
++        assert!(send(&mut p, 4, Phase::Start, 10., n).is_empty());
++        assert!(send(&mut p, 4, Phase::Cancel, 10., n).is_empty());
++        assert!(p.reset().is_empty());
 +    }
 +}

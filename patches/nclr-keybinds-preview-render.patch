@@ -22,7 +22,7 @@ index 6b3521c..6be4d57 100644
              selected_key: None,
              selected_mod_key: None,
              selected_page_key: None,
-@@ -2432,17 +2433,135 @@ impl OptionsUi {
+@@ -2432,17 +2433,141 @@ impl OptionsUi {
      }
      /// Whether Key Binds is open and showing the full in-game touch layout.
      pub fn keybinds_touch_preview(&self) -> bool {
@@ -73,14 +73,20 @@ index 6b3521c..6be4d57 100644
 +        if self.selected_key.is_none() || !self.keybinds_touch_preview() {
 +            return None;
 +        }
-+        let outer = window.map(|w| w.outer_size());
-+        let axis = |v: f64, surface: u32, screen: u32| {
-+            ((v - f64::from(screen.saturating_sub(surface)) / 2.0) / f64::from(surface.max(1))) as f32
++        #[cfg(target_os = "ios")]
++        let point = crate::touch::ios_button_point(touch, window, size);
++        #[cfg(not(target_os = "ios"))]
++        let point = {
++            let outer = window.map(|w| w.outer_size());
++            let axis = |v: f64, surface: u32, screen: u32| {
++                ((v - f64::from(screen.saturating_sub(surface)) / 2.0) / f64::from(surface.max(1))) as f32
++            };
++            let point = [
++                axis(touch.location.x, size[0], outer.map_or(0, |s| s.width)),
++                axis(touch.location.y, size[1], outer.map_or(0, |s| s.height)),
++            ];
++            point
 +        };
-+        let point = [
-+            axis(touch.location.x, size[0], outer.map_or(0, |s| s.width)),
-+            axis(touch.location.y, size[1], outer.map_or(0, |s| s.height)),
-+        ];
 +        let events = self.bind_preview_at(settings, controls, point, safe_origin)?;
 +        self.preview_finger = Some(id);
 +        Some(events)
@@ -163,7 +169,7 @@ index 6b3521c..6be4d57 100644
          &self,
          batch: &mut HudBatch,
          atlas: &HudAtlas,
-@@ -3556,17 +3675,14 @@ impl OptionsUi {
+@@ -3556,17 +3681,14 @@ impl OptionsUi {
          self.size = size;
          self.framebuffer = framebuffer;
          let mut events = Vec::new();
@@ -189,7 +195,7 @@ index 6b3521c..6be4d57 100644
          }
          if !drag
              && matches!(
-@@ -9709,6 +9825,157 @@ mod tests {
+@@ -9709,6 +9831,157 @@ mod tests {
          ui.shift = false;
      }
 

@@ -245,17 +245,10 @@ impl Inner {
     }
 
     pub fn inner_size(&self) -> PhysicalSize<u32> {
-        // The engine's surface, HUD and touch hit-testing all use this size.
-        // Returning the safe area here while the CAMetalLayer covers the whole
-        // screen made the swapchain a different aspect ratio from the layer
-        // (the picture was stretched) and put every touch on the wrong pixel.
-        let scale_factor = self.scale_factor();
-        let screen_frame = self.screen_frame();
-        let size = LogicalSize {
-            width: screen_frame.size.width as f64,
-            height: screen_frame.size.height as f64,
-        };
-        size.to_physical(scale_factor)
+        // UITouch.location(in:) and the Metal drawable share view-local axes.
+        // Screen-space conversion can include iPad window transforms.
+        let size = self.view.bounds().size;
+        LogicalSize::new(size.width as f64, size.height as f64).to_physical(self.scale_factor())
     }
 
     pub fn outer_size(&self) -> PhysicalSize<u32> {
