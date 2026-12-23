@@ -1,0 +1,775 @@
+diff --git a/crates/horizon-mod-api/src/entity_skins.rs b/crates/horizon-mod-api/src/entity_skins.rs
+--- a/crates/horizon-mod-api/src/entity_skins.rs
++++ b/crates/horizon-mod-api/src/entity_skins.rs
+@@ -147,6 +147,11 @@
+     /// Check after sampling whether the mod should supply its built-in movement.
+     pub fn uses_builtin(&self, uuid: u128) -> bool {
+         self.players.get(&uuid).is_some_and(ysm::Player::uses_builtin)
++    }
++
++    /// Consume sound and particle events for this UUID before calling the client host.
++    pub fn take_effects(&mut self, uuid: u128) -> Vec<ysm::Effect> {
++        self.players.get_mut(&uuid).map(ysm::Player::take_effects).unwrap_or_default()
+     }
+
+     /// Discard transient playback when an entity leaves tracking, retaining its selection.
+diff --git a/crates/horizon-mod-api/src/ysm.rs b/crates/horizon-mod-api/src/ysm.rs
+--- a/crates/horizon-mod-api/src/ysm.rs
++++ b/crates/horizon-mod-api/src/ysm.rs
+@@ -5,6 +5,9 @@
+ use std::collections::{BTreeMap as Map, BTreeSet as Set};
+
+ type Result<T> = std::result::Result<T, String>;
++#[path = "effects.rs"]
++mod effects;
++pub use effects::Effect;
+ type Vars = Map<String, f32>;
+
+ /// Inputs for a single render sample. Times are in seconds.
+@@ -67,6 +70,10 @@
+     let s = s.to_ascii_lowercase();
+     if let Some(k) = s.strip_prefix("q.") {
+         format!("query.{k}")
++    } else if let Some(k) = s.strip_prefix("t.") {
++        format!("temp.{k}")
++    } else if let Some(k) = s.strip_prefix("c.") {
++        format!("context.{k}")
+     } else if let Some(k) = s.strip_prefix("v.") {
+         format!("variable.{k}")
+     } else {
+@@ -88,6 +95,9 @@
+ }
+ enum Expr {
+     Num(f32),
++    Call(String, Vec<Expr>),
++    Default(String, Box<Expr>),
++    Block(Scripts, Box<Expr>),
+     Read(String),
+     Unary(String, Box<Self>),
+     Binary(&'static str, Box<Self>, Box<Self>),
+@@ -99,6 +109,63 @@
+         let flag = |b: bool| b as u8 as f32;
+         finite(match self {
+             Self::Num(x) => *x,
++            Self::Default(key, other) => v
++                .get(key)
++                .or_else(|| f.input.0.get(key))
++                .copied()
++                .unwrap_or_else(|| ev(other)),
++            Self::Block(code, ret) => {
++                let mut local = v.clone();
++                for (k, e) in code {
++                    local.insert(k.clone(), e.eval(f, &local));
++                }
++                ret.eval(f, &local)
++            }
++            Self::Call(name, args) => {
++                let mut a = [0.; 3];
++                for (i, arg) in args.iter().enumerate() {
++                    a[i] = ev(arg)
++                }
++                let [x, y, z] = a;
++                let wrap = |n: f32| (n + 180.).rem_euclid(360.) - 180.;
++                match name.as_str() {
++                    "math.min" => x.min(y),
++                    "math.max" => x.max(y),
++                    "math.pow" => x.powf(y),
++                    "math.sqrt" => x.sqrt(),
++                    "math.exp" => x.exp(),
++                    "math.ln" => x.ln(),
++                    "math.asin" => x.asin().to_degrees(),
++                    "math.acos" => x.acos().to_degrees(),
++                    "math.atan" => x.atan().to_degrees(),
++                    "math.round" => x.round(),
++                    "math.trunc" => x.trunc(),
++                    "math.mod" => x % y,
++                    "math.sin" => x.to_radians().sin(),
++                    "math.cos" => x.to_radians().cos(),
++                    "math.abs" => x.abs(),
++                    "math.floor" => x.floor(),
++                    "math.ceil" => x.ceil(),
++                    "math.atan2" => x.atan2(y).to_degrees(),
++                    "math.clamp" => x.max(y).min(z),
++                    "math.lerp" => x + (y - x) * z,
++                    "math.lerprotate" => wrap(x + wrap(y - x) * z),
++                    "math.min_angle" => wrap(x),
++                    "math.hermite_blend" => x * x * (3. - 2. * x),
++                    "math.to_deg" => x.to_degrees(),
++                    "math.to_rad" => x.to_radians(),
++                    "math.sign" => {
++                        if x == 0. {
++                            0.
++                        } else {
++                            x.signum()
++                        }
++                    }
++                    "math.is_in_range" | "query.in_range" => flag(y <= x && x <= z),
++                    "query.approx_eq" => flag((x - y).abs() < 0.000001),
++                    _ => 0.,
++                }
++            }
+             Self::Read(s) => match s.as_str() {
+                 "query.anim_time" | "query.state_time" => f.time,
+                 "query.any_animation_finished" => flag(f.any),
+@@ -117,11 +184,7 @@
+                 match op.as_str() {
+                     "!" => flag(a == 0.),
+                     "-" => -a,
+-                    "math.abs" => a.abs(),
+-                    "math.sin" => a.to_radians().sin(),
+-                    "math.cos" => a.to_radians().cos(),
+-                    "math.floor" => a.floor(),
+-                    _ => a.ceil(),
++                    _ => unreachable!(),
+                 }
+             }
+             Self::Binary(op, a, b) => {
+@@ -194,17 +257,37 @@
+             let token = canonical(&self.s[..n]);
+             self.s = &self.s[n..];
+             match token.as_str() {
++                "math.pi" => Expr::Num(std::f32::consts::PI),
+                 "true" => Expr::Num(1.),
+                 "false" => Expr::Num(0.),
+-                "math.sin" | "math.cos" | "math.abs" | "math.floor" | "math.ceil" => {
++                k if k.starts_with("math.")
++                    || matches!(k, "query.in_range" | "query.approx_eq") =>
++                {
++                    let count = match k {
++                        "math.sin" | "math.cos" | "math.abs" | "math.floor" | "math.ceil"
++                        | "math.sqrt" | "math.exp" | "math.ln" | "math.asin" | "math.acos"
++                        | "math.atan" | "math.round" | "math.trunc" | "math.min_angle"
++                        | "math.hermite_blend" | "math.to_deg" | "math.to_rad" | "math.sign" => 1,
++                        "math.min" | "math.max" | "math.pow" | "math.atan2" | "math.mod"
++                        | "query.approx_eq" => 2,
++                        "math.clamp" | "math.lerp" | "math.lerprotate" | "math.is_in_range"
++                        | "query.in_range" => 3,
++                        _ => return Err(format!("unknown function {k}")),
++                    };
+                     if !self.take("(") {
+                         return Err("missing (".into());
+                     }
+-                    let x = self.parse(0, depth + 1)?;
++                    let mut args = vec![];
++                    for i in 0..count {
++                        if i > 0 && !self.take(",") {
++                            return Err("missing argument".into());
++                        }
++                        args.push(self.parse(0, depth + 1)?);
++                    }
+                     if !self.take(")") {
+                         return Err("missing )".into());
+                     }
+-                    Expr::Unary(token, Box::new(x))
++                    Expr::Call(token, args)
+                 }
+                 "ctrl.hold" | "ctrl.use" | "ctrl.swing" | "ctrl.armor" | "ctrl.ride" => {
+                     if !self.take("(") {
+@@ -220,7 +303,7 @@
+                     }
+                     Expr::Read(canonical(&format!("{token}({slot},{selector})")))
+                 }
+-                _ if ["query.", "ctrl.", "variable."]
++                _ if ["query.", "ctrl.", "variable.", "temp.", "context."]
+                     .iter()
+                     .any(|p| token.starts_with(p)) =>
+                 {
+@@ -257,6 +340,12 @@
+             };
+             a = Expr::Binary(op, Box::new(a), Box::new(self.parse(prec + 1, depth + 1)?));
+         }
++        if min == 0 && self.take("??") {
++            let Expr::Read(key) = a else {
++                return Err("expected variable before ??".into());
++            };
++            a = Expr::Default(key, Box::new(self.parse(0, depth + 1)?));
++        }
+         if min == 0 && self.take("?") {
+             let yes = self.parse(0, depth + 1)?;
+             if !self.take(":") {
+@@ -275,8 +364,23 @@
+     if s.len() > 512 {
+         return Err("expression too long".into());
+     }
++    let s = s.trim().trim_end_matches(';').trim();
++    if let Some((prefix, result)) = s.rsplit_once(';') {
++        let ret = result
++            .trim()
++            .strip_prefix("return ")
++            .ok_or("missing return")?;
++        let code = scripts(&Value::Array(vec![Value::String(prefix.into())]))?;
++        if code.iter().any(|(k, _)| !k.starts_with("temp.")) {
++            return Err("expressions allow local assignments only".into());
++        }
++        return Ok(Expr::Block(code, Box::new(expression(ret)?)));
++    }
+     let mut p = Parser {
+-        s: s.trim().trim_end_matches(';'),
++        s: s.trim()
++            .strip_prefix("return ")
++            .unwrap_or(s.trim())
++            .trim_end_matches(';'),
+         left: 64,
+     };
+     let e = p.parse(0, 0)?;
+@@ -429,6 +533,7 @@
+     }
+ }
+ struct Clip {
++    cues: Vec<effects::Cue>,
+     tracks: Vec<Track>,
+     length: f32,
+     repeat: bool,
+@@ -437,7 +542,12 @@
+ type Scripts = Vec<(String, Expr)>;
+ fn scripts(v: &Value) -> Result<Scripts> {
+     let mut result = vec![];
+-    for line in list(v)? {
++    let lines = if v.is_string() {
++        std::slice::from_ref(v)
++    } else {
++        list(v)?
++    };
++    for line in lines {
+         for s in line
+             .as_str()
+             .ok_or("expected assignment")?
+@@ -446,8 +556,15 @@
+             .filter(|s| !s.is_empty())
+         {
+             let (name, value) = s.split_once('=').ok_or("expected variable assignment")?;
+-            let name = canonical(name.trim());
+-            if !name.starts_with("variable.")
++            let name = name.trim();
++            let (name, value) =
++                if let Some(op) = name.chars().last().filter(|c| "+-*/".contains(*c)) {
++                    let key = name[..name.len() - 1].trim();
++                    (canonical(key), format!("{key}{op}({value})"))
++                } else {
++                    (canonical(name), value.to_owned())
++                };
++            if !(name.starts_with("variable.") || name.starts_with("temp."))
+                 || name.len() > 128
+                 || !name
+                     .bytes()
+@@ -458,12 +575,13 @@
+             if result.len() >= 64 {
+                 return Err("script limit".into());
+             }
+-            result.push((name, expression(value)?));
++            result.push((name, expression(&value)?));
+         }
+     }
+     Ok(result)
+ }
+ struct State {
++    cues: Vec<effects::Cue>,
+     clips: Vec<(usize, Expr)>,
+     next: Vec<(String, Expr)>,
+     blend: f32,
+@@ -567,8 +685,12 @@
+                         return Err(format!("duplicate or excess clip {id}"));
+                     }
+                     let mut tracks = vec![];
+-                    let mut length = seconds(&c["animation_length"])?;
+-                    for (name, channels) in obj(&c["bones"])? {
++                    obj(c)?;
++                    let cues = effects::cues(c, true)?;
++                    budget = budget.checked_sub(cues.len()).ok_or("too many events")?;
++                    let mut length = seconds(&c["animation_length"])?.max(effects::end(&cues));
++                    let empty = Value::Object(Default::default());
++                    for (name, channels) in obj(c.get("bones").unwrap_or(&empty))? {
+                         let bone = *names
+                             .get(name)
+                             .filter(|i| **i != usize::MAX)
+@@ -595,6 +717,7 @@
+                         _ => return Err("unsupported loop".into()),
+                     };
+                     clips.push(Clip {
++                        cues,
+                         tracks,
+                         length,
+                         repeat,
+@@ -674,9 +797,12 @@
+                 if enter.len() + exit.len() > 64 || name.len() > 256 {
+                     return Err("state limit".into());
+                 }
++                let cues = effects::cues(s, false)?;
++                budget = budget.checked_sub(cues.len()).ok_or("too many events")?;
+                 states.insert(
+                     name.clone(),
+                     State {
++                        cues,
+                         clips: active,
+                         next,
+                         blend: seconds(&s["blend_transition"])?,
+@@ -727,6 +853,7 @@
+             layers: self.roots.iter().map(|_| Layer::default()).collect(),
+             vars: Vars::new(),
+             last: None,
++            pending: vec![],
+         }
+     }
+ }
+@@ -753,6 +880,13 @@
+ fn run(code: &Scripts, f: &Frame, v: &mut Vars) {
+     for (key, e) in code {
+         v.insert(key.clone(), e.eval(f, v));
++    }
++    if code.iter().any(|(k, _)| k.starts_with("temp.")) {
++        for (key, _) in code {
++            if key.starts_with("temp.") {
++                v.remove(key);
++            }
++        }
+     }
+ }
+ impl Active {
+@@ -777,6 +911,7 @@
+ impl Layer {
+     fn enter(
+         &mut self,
++        out: &mut Vec<Effect>,
+         p: &Program,
+         id: &str,
+         state: &str,
+@@ -790,14 +925,27 @@
+             start: now,
+         };
+         run(&a.state(p).enter, &a.frame(p, now, input), v);
++        effects::entered(&a, p, input, v, out);
+         self.stack.push(a)
+     }
+-    fn sample(&mut self, p: &Program, root: &str, now: f32, input: &Inputs, v: &mut Vars) {
++    fn sample(
++        &mut self,
++        out: &mut Vec<Effect>,
++        last: Option<f32>,
++        p: &Program,
++        root: &str,
++        now: f32,
++        input: &Inputs,
++        v: &mut Vars,
++    ) {
+         let mut depth = 0;
+         let mut visited = Vec::new();
+         let mut blend = None;
++        if let (Some(last), Some(a)) = (last, self.stack.last()) {
++            effects::crossed(a, p, &a.frame(p, now, input), last - a.start, v, out);
++        }
+         if self.stack.is_empty() {
+-            self.enter(p, root, &p.controllers[root].initial, now, input, v);
++            self.enter(out, p, root, &p.controllers[root].initial, now, input, v);
+         }
+         loop {
+             let a = &self.stack[depth];
+@@ -822,7 +970,7 @@
+                     let old = self.stack.pop().unwrap();
+                     run(&old.state(p).exit, &old.frame(p, now, input), v);
+                 }
+-                self.enter(p, &id, target, now, input, v);
++                self.enter(out, p, &id, target, now, input, v);
+                 if !self.stack[depth].state(p).clips.is_empty() {
+                     break;
+                 }
+@@ -831,7 +979,7 @@
+             let Some(child) = &state.child else { break };
+             depth += 1;
+             if self.stack.len() == depth {
+-                self.enter(p, child, &p.controllers[child].initial, now, input, v);
++                self.enter(out, p, child, &p.controllers[child].initial, now, input, v);
+             }
+         }
+         if let Some(duration) = blend {
+@@ -892,8 +1040,14 @@
+     layers: Vec<Layer>,
+     vars: Vars,
+     last: Option<f32>,
++    pending: Vec<Effect>,
+ }
+ impl Player {
++    /// Consume queued effects once. A maximum of 128 are retained until drained.
++    pub fn take_effects(&mut self) -> Vec<Effect> {
++        std::mem::take(&mut self.pending)
++    }
++
+     /// True when any layer requests a mod-supplied base animation.
+     pub fn uses_builtin(&self) -> bool {
+         self.layers
+@@ -921,12 +1075,25 @@
+         if self.last.is_some_and(|last| last > now) {
+             *self = self.program.player()
+         }
+-        let advance = self.last != Some(now);
++        let last = self.last;
++        let advance = last != Some(now);
+         self.last = Some(now);
++        if advance {
++            self.vars
++                .insert("query.delta_time".into(), last.map_or(0., |t| now - t));
++        }
+         let mut out = PoseMap::new();
+         for (layer, id) in self.layers.iter_mut().zip(&self.program.roots) {
+             if advance {
+-                layer.sample(&self.program, id, now, input, &mut self.vars);
++                layer.sample(
++                    &mut self.pending,
++                    last,
++                    &self.program,
++                    id,
++                    now,
++                    input,
++                    &mut self.vars,
++                );
+             }
+             add(&mut out, &layer.previous, 1.);
+         }
+diff --git a/crates/horizon-mod-api/src/effects.rs b/crates/horizon-mod-api/src/effects.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/horizon-mod-api/src/effects.rs
+@@ -0,0 +1,344 @@
++use super::*;
++use mod_api::{ClientHost, ParticleOptions, SoundPlay, SoundSource};
++
++/// An event is queued during sampling, then consumed once in a writable client hook.
++#[derive(Clone, Debug, PartialEq)]
++pub enum Effect {
++    /// A logical sound name, gain and playback rate.
++    Sound {
++        name: String,
++        volume: f32,
++        pitch: f32,
++    },
++    /// A logical particle name and optional model locator.
++    Particle {
++        name: String,
++        locator: Option<String>,
++        bind_to_actor: bool,
++    },
++}
++impl Effect {
++    /// Resolve aliases using the owning mod's registered resources. Supply the
++    /// locator's world position (or the entity origin) and initial velocity.
++    pub fn emit(
++        &self,
++        host: &mut dyn ClientHost,
++        at: [f64; 3],
++        velocity: [f64; 3],
++        sound: impl FnOnce(&str) -> Option<String>,
++        particle: impl FnOnce(&str) -> Option<ParticleOptions>,
++    ) -> bool {
++        if !at.iter().chain(&velocity).all(|x| x.is_finite()) {
++            return false;
++        }
++        match self {
++            Self::Sound {
++                name,
++                volume,
++                pitch,
++            } => sound(name).is_some_and(|id| {
++                let play = SoundPlay::at(&id, SoundSource::Neutral, at)
++                    .with_volume(*volume)
++                    .with_pitch(*pitch);
++                host.play_local_sound(&play, 0).is_some()
++            }),
++            Self::Particle { name, .. } => {
++                particle(name).is_some_and(|options| host.add_particle(&options, at, velocity))
++            }
++        }
++    }
++}
++pub(super) struct Cue {
++    at: f32,
++    kind: Kind,
++}
++enum Kind {
++    Sound(String, Expr, Expr),
++    Particle(String, Option<String>, bool, Scripts),
++    Script(Scripts),
++}
++fn entries(value: &Value) -> &[Value] {
++    value
++        .as_array()
++        .map(Vec::as_slice)
++        .unwrap_or_else(|| std::slice::from_ref(value))
++}
++fn code(value: &Value) -> Result<Scripts> {
++    if value.is_null() {
++        return Ok(vec![]);
++    }
++    if value.is_string() {
++        scripts(&Value::Array(vec![value.clone()]))
++    } else {
++        scripts(value)
++    }
++}
++pub(super) fn cues(data: &Value, clip: bool) -> Result<Vec<Cue>> {
++    let mut out = vec![];
++    for field in ["timeline", "sound_effects", "particle_effects"] {
++        let Some(values) = data.get(field) else {
++            continue;
++        };
++        let mut insert = |at: f32, value: &Value| -> Result<()> {
++            if !at.is_finite() || !(0.0..=1e6).contains(&at) {
++                return Err("invalid event time".into());
++            }
++            for item in entries(value) {
++                if out.len() >= 256 {
++                    return Err("event limit".into());
++                }
++                let kind = if field == "timeline" {
++                    Kind::Script(code(item)?)
++                } else {
++                    let name = item
++                        .as_str()
++                        .or_else(|| item["effect"].as_str())
++                        .filter(|n| !n.is_empty() && n.len() <= 256)
++                        .ok_or("missing effect name")?
++                        .to_owned();
++                    if field == "sound_effects" {
++                        let param = |k: &str| item.get(k).map(expr).unwrap_or(Ok(Expr::Num(1.)));
++                        Kind::Sound(name, param("volume")?, param("pitch")?)
++                    } else {
++                        let loc = item
++                            .get("locator")
++                            .map(|x| {
++                                x.as_str()
++                                    .filter(|s| s.len() <= 256)
++                                    .map(str::to_owned)
++                                    .ok_or("bad locator")
++                            })
++                            .transpose()?;
++                        let bind = item
++                            .get("bind_to_actor")
++                            .map(|x| x.as_bool().ok_or("bad binding"))
++                            .transpose()?
++                            .unwrap_or(true);
++                        Kind::Particle(name, loc, bind, code(&item["pre_effect_script"])?)
++                    }
++                };
++                out.push(Cue { at, kind });
++            }
++            Ok(())
++        };
++        if clip {
++            for (key, val) in obj(values)? {
++                insert(key.parse().map_err(|_| "invalid event time")?, val)?
++            }
++        } else {
++            insert(0., values)?
++        }
++    }
++    out.sort_by(|a, b| a.at.total_cmp(&b.at));
++    Ok(out)
++}
++pub(super) fn end(cues: &[Cue]) -> f32 {
++    cues.last().map_or(0., |c| c.at)
++}
++fn fire(cue: &Cue, f: &Frame, v: &mut Vars, out: &mut Vec<Effect>) {
++    let frame = Frame { time: cue.at, ..*f };
++    match &cue.kind {
++        Kind::Script(s) => run(s, &frame, v),
++        Kind::Sound(name, volume, pitch) => {
++            if out.len() < 128 {
++                out.push(Effect::Sound {
++                    name: name.clone(),
++                    volume: volume.eval(&frame, v).clamp(0., 4.),
++                    pitch: pitch.eval(&frame, v).clamp(0.01, 4.),
++                });
++            }
++        }
++        Kind::Particle(name, locator, bind_to_actor, s) => {
++            run(s, &frame, v);
++            if out.len() < 128 {
++                out.push(Effect::Particle {
++                    name: name.clone(),
++                    locator: locator.clone(),
++                    bind_to_actor: *bind_to_actor,
++                })
++            }
++        }
++    }
++}
++pub(super) fn entered(
++    a: &Active,
++    p: &Program,
++    input: &Inputs,
++    v: &mut Vars,
++    out: &mut Vec<Effect>,
++) {
++    let f = a.frame(p, a.start, input);
++    for cue in &a.state(p).cues {
++        fire(cue, &f, v, out)
++    }
++    crossed(a, p, &f, -1., v, out);
++}
++// Merge clip timelines in chronological order. Keep at most the most recent
++// eight cycles after a long absence. Never iterate over elapsed wall-clock ticks.
++pub(super) fn crossed(
++    a: &Active,
++    p: &Program,
++    f: &Frame,
++    prev: f32,
++    v: &mut Vars,
++    out: &mut Vec<Effect>,
++) {
++    if f.time <= prev {
++        return;
++    }
++    let mut due = Vec::new();
++    for (i, weight) in &a.state(p).clips {
++        let c = &p.clips[*i];
++        if c.cues.is_empty() || weight.eval(f, v) <= 0. {
++            continue;
++        }
++        let looping = c.repeat && c.length > 0.;
++        let cycle = |t: f32| {
++            if looping {
++                (t.max(0.) / c.length).floor() as u64
++            } else {
++                0
++            }
++        };
++        let last = cycle(f.time);
++        // Check one preceding cycle too: a decimal boundary may round up
++        // in division but down when the period is multiplied back.
++        for n in cycle(prev).saturating_sub(1).max(last.saturating_sub(7))
++            ..=last
++                .saturating_add(1)
++                .min(if looping { u64::MAX } else { 0 })
++        {
++            let start = n as f32 * c.length;
++            for cue in &c.cues {
++                let t = if looping && cue.at == c.length {
++                    (n.saturating_add(1) as f32) * c.length
++                } else {
++                    start + cue.at
++                };
++                if t > prev && t <= f.time && due.len() < 256 {
++                    due.push((t, cue))
++                }
++            }
++        }
++    }
++    due.sort_by(|a, b| a.0.total_cmp(&b.0));
++    for (_, cue) in due {
++        fire(cue, f, v, out)
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use std::sync::Arc;
++    fn make(json: &[u8]) -> Result<Player> {
++        let root = ModelPart::new(vec![], vec![], PartPose::ZERO);
++        Ok(Arc::new(Program::compile(&root, &[json], &["main"])?).player())
++    }
++    #[test]
++    fn looping_crossings_and_one_shot_delivery() {
++        let mut p=make(br#"{
++      "animations":{"step":{"loop":true,"animation_length":1,
++        "sound_effects":{"0":{"effect":"left"},"0.5":{"effect":"right","pitch":"math.clamp(v.pitch,0.1,2)"}},
++        "timeline":{"0.25":"v.pitch += 0.5;"},
++        "particle_effects":{"0.25":{"effect":"dust","locator":"foot","bind_to_actor":false,"pre_effect_script":"v.pitch+=0.25;"}}}},
++      "animation_controllers":{"main":{"states":{"default":{"animations":["step"],"on_entry":"v.pitch=0.5;"}}}}
++    }"#).unwrap();
++        let input = Inputs::default();
++        p.sample(0., &input);
++        assert_eq!(p.take_effects().len(), 1);
++        p.sample(0., &input);
++        assert!(p.take_effects().is_empty());
++        p.sample(1.5, &input);
++        let e = p.take_effects();
++        assert_eq!(e.len(), 5);
++        assert_eq!(
++            e[0],
++            Effect::Particle {
++                name: "dust".into(),
++                locator: Some("foot".into()),
++                bind_to_actor: false
++            }
++        );
++        assert_eq!(
++            e[1],
++            Effect::Sound {
++                name: "right".into(),
++                volume: 1.,
++                pitch: 1.25
++            }
++        );
++        assert_eq!(
++            e[4],
++            Effect::Sound {
++                name: "right".into(),
++                volume: 1.,
++                pitch: 2.
++            }
++        );
++        p.sample(1.6, &input);
++        assert!(p.take_effects().is_empty());
++        p.sample(1e5, &input);
++        assert!(p.take_effects().len() <= 24);
++    }
++    #[test]
++    fn terminal_cue_precedes_new_state_and_isolated_instances() {
++        let json=br#"{"animations":{"a":{"animation_length":1,"sound_effects":{"1":{"effect":"end"}}}},
++    "animation_controllers":{"main":{"states":{"default":{"animations":["a"],"transitions":[{"next":"q.all_animations_finished"}]},
++    "next":{"particle_effects":[{"effect":"flash"}],"sound_effects":[{"effect":"bell"}]}}}}}"#;
++        let mut a = make(json).unwrap();
++        let mut b = a.program.player();
++        let input = Inputs::default();
++        a.sample(0., &input);
++        b.sample(0., &input);
++        a.sample(2., &input);
++        let e = a.take_effects();
++        assert_eq!(e.len(), 3);
++        assert!(matches!(&e[0],Effect::Sound{name,..} if name=="end"));
++        assert!(b.take_effects().is_empty());
++        a.sample(3., &input);
++        assert!(a.take_effects().is_empty());
++        b.sample(1., &input);
++        assert_eq!(b.take_effects(), e);
++    }
++    #[test]
++    fn expression_blocks_and_arities() {
++        let input = Inputs::default();
++        let f = Frame {
++            input: &input,
++            time: 0.,
++            any: false,
++            all: false,
++        };
++        let check = |s| expression(s).unwrap().eval(&f, &Vars::new());
++        assert_eq!(
++            check("t.a=v.missing ?? 3; t.a*=2; return math.lerp(t.a, 10, 0.5);"),
++            8.
++        );
++        assert_eq!(check("math.min(math.max(1,4),math.pow(2,3))"), 4.);
++        assert_eq!(check("math.atan2(1,0)"), 90.);
++        assert_eq!(check("math.lerprotate(170,-170,0.5)"), -180.);
++        assert_eq!(check("math.sqrt(-1)"), 0.);
++        assert_eq!(check("q.in_range(2,1,3) && math.round(math.pi)==3"), 1.);
++        for bad in [
++            "math.pow(2)",
++            "math.clamp(1,2,3,4)",
++            "t.a=1;",
++            "math.exec(3)",
++        ] {
++            assert!(expression(bad).is_err(), "{bad}")
++        }
++    }
++    #[test]
++    fn rejects_invalid_events_and_caps_backlog() {
++        let mut doc = serde_json::json!({"animation_controllers":{"main":{"states":{"default":{"particle_effects":[{"effect":""}]}}}}});
++        assert!(make(doc.to_string().as_bytes()).is_err());
++        doc["animation_controllers"]["main"]["states"]["default"]["particle_effects"] =
++            serde_json::json!(vec!["spark"; 150]);
++        let mut p = make(doc.to_string().as_bytes()).unwrap();
++        p.sample(0., &Inputs::default());
++        assert_eq!(p.take_effects().len(), 128);
++        doc["animations"] = serde_json::json!({"bad":{"sound_effects":{"NaN":"boom"}}});
++        assert!(make(doc.to_string().as_bytes()).is_err());
++    }
++}

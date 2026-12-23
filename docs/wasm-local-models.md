@@ -177,8 +177,53 @@ fn draw_fox(
 | 关键帧 | 常量、线性、阶梯、Catmull-Rom、`pre` 和 `post`，支持循环、单次、末帧保持。 |
 | 数值表达式 | 支持四则、取余、比较、逻辑、三元、括号、角度制正余弦、绝对值、向上和向下取整。支持 `on_entry` 和 `on_exit` 中的变量赋值。可查询时间、任一或全部动画完成情况。 |
 | 输入 | 从实体帧读取移动、潜行、睡眠、游泳、受伤、死亡、头部角度等。用 `Inputs::set` 补充或覆盖数值。物品和骑乘条件需由模组逐帧传入匹配结果，例如 `input.predicate("hold", "mainhand", "$minecraft:apple", true)`。未提供的变量按零处理。 |
-| 限制 | 最多 64 份文件共 4 MiB，32 个根层、128 个控制器、1024 个状态、1024 段动画、32768 个关键帧。每层单次采样最多访问 64 个连续跳转状态，表达式最多 512 字节。 |
+| 限制 | 最多 64 份文件共 4 MiB，32 个根层、128 个控制器、1024 个状态、1024 段动画、关键帧与事件合计 32768 个。每层单次采样最多访问 64 个连续跳转状态，表达式最多 512 字节。 |
 
-这是公开 JSON 格式的子集。没有完整 MoLang 脚本运行时、粒子与音效事件、自动插槽排序或特定第三方模组的内置动作。其他未识别的扩展字段可能被忽略。文件选择器可复制 `.ysm`，SDK 不包含加密容器解析器。
+### MoLang 与动画事件
+
+在上面的移动动画对象内加入以下字段。时间以秒计。相同时间点先执行变量赋值，再生成声音与粒子。状态中的 `sound_effects` 和 `particle_effects` 使用事件数组，在进入状态时触发一次。动画片段使用时间表，支持同一时间多个事件。
+
+```json
+{
+  "timeline": { "0.25": "v.gain = math.clamp(q.modified_move_speed, 0.2, 1);" },
+  "sound_effects": {
+    "0.25": { "effect": "step", "volume": "v.gain", "pitch": 1.1 },
+    "0.75": { "effect": "step", "volume": "v.gain" }
+  },
+  "particle_effects": {
+    "0.25": { "effect": "dust", "locator": "foot", "bind_to_actor": false,
+              "pre_effect_script": "v.steps += 1;" }
+  }
+}
+```
+
+渲染采样只入队。下一次可写的客户端回调中调用 `cache.take_effects(uuid)`，或对独立播放器调用 `player.take_effects()`。取出后释放缓存锁，再把结果传给下面的函数。示例中的 `dust` 是模组已注册的简单粒子键，坐标由模组换算成世界坐标。只有示例映射的别名会播放。未知别名、无效坐标或宿主拒绝时 `emit` 返回 `false`。声音仅在本客户端播放。`bind_to_actor` 保留在事件中供模组处理，单次发射不会自动跟随骨骼。
+
+```rust
+use mod_api::{ClientHost, ParticleKey, ParticleOptions, entity_skins::ysm::Effect};
+
+fn play(
+    host: &mut dyn ClientHost, events: Vec<Effect>, origin: [f64; 3],
+    foot: [f64; 3], dust: ParticleKey,
+) {
+    for event in events {
+        let at = match &event {
+            Effect::Particle { locator: Some(bone), .. } if bone == "foot" => foot,
+            _ => origin,
+        };
+        let _ = event.emit(
+            host, at, [0.0, 0.02, 0.0],
+            |name| (name == "step").then(|| "minecraft:block.grass.step".to_owned()),
+            |name| (name == "dust").then(|| ParticleOptions::simple(dust)),
+        );
+    }
+}
+```
+
+- 每个 UUID 独立排队，取出后清空。重复采样不会重放。换肤、重载、停止跟踪或时间回退会丢弃积压事件。每个状态或片段最多 256 条事件，每个播放器最多缓存 128 条。长时间跳帧只补最近 8 个循环，每个活动层一次最多处理 256 条时间表记录。不同层按根控制器顺序处理。
+- `q.delta_time` 是本次采样距上次采样的秒数。支持 `v.` 持久变量、`t.` 临时变量、`c.` 上下文输入、`??` 缺省值、复合赋值和带局部计算的返回表达式，例如 `t.a = v.gain ?? 1; return math.lerp(0.5, 1, t.a);`。状态和时间表脚本可以写持久变量，数值返回表达式只允许写临时变量。
+- 新增最值、限幅、幂、开方、指数、自然对数、反三角、四舍五入、截断、取模、角度归一、线性及最短角插值、Hermite 平滑等函数。例子包括 `math.atan2(1,0)`、`math.lerprotate(170,-170,0.5)` 和 `q.in_range(q.life_time,1,3)`。表达式拒绝未知函数或错误参数数量。未实现任意循环、数组、随机函数和通用字符串运算。
+
+这是公开 JSON 格式的子集。尚未实现任意 MoLang 脚本、自动插槽排序或特定第三方模组的内置动作。其他未识别的扩展字段可能被忽略。文件选择器可复制 `.ysm`，SDK 不包含加密容器解析器。
 
 格式参考 [YSM 动画控制器](https://github.com/YesSteveModel/YSM-Wiki-Issues/blob/main/docs/notes/wiki/模型包制作/动画控制器.md) 和 [基岩版控制器文档](https://learn.microsoft.com/en-us/minecraft/creator/reference/content/animationsreference/examples/animationcontroller)。跟踪进度见 [#79](https://github.com/NativeCraftLauncherRust/NCLR/issues/79)。
