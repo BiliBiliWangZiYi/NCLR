@@ -8806,7 +8806,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     self.mouseLookSensitivitySlider = [self sliderWithMinimum:0.5 maximum:10 value:preferences.mouseLookSensitivity
         label:@"外接鼠标视角灵敏度倍率" action:@selector(mouseLookSensitivityChanged:)];
 
-    NSString *bundleVersion = [NSBundle mainBundle].infoDictionary[@"NCLRVersionName"] ?: @"V2.0.7";
+    NSString *bundleVersion = [NSBundle mainBundle].infoDictionary[@"NCLRVersionName"] ?: @"V2.1.0";
     __weak typeof(self) weakSelf = self;
     [self hostPage:@"settings" values:@{
         @"theme": theme, @"source": source, @"downloadConcurrency": downloadConcurrency, @"wasm": wasm, @"motion": motion,
