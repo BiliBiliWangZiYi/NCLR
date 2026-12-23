@@ -107,6 +107,7 @@ COMPAT_PATCH="$ROOT/patches/nclr-legacy-waterlogging.patch"
 compat_applied=false
 POINTER_PATCH="$ROOT/patches/nclr-menu-pointer.patch"
 CHAT_PATCH="$ROOT/patches/nclr-chat-keyboard.patch"
+YSM_PATCH="$ROOT/patches/nclr-ysm-animation.patch"
 ENTITY_SKINS_PATCH="$ROOT/patches/nclr-entity-skins.patch"
 MOD_ACTIONS_PATCH="$ROOT/patches/nclr-mob-break-and-placement.patch"
 REMOTE_MESH_PATCH="$ROOT/patches/nclr-remote-mesh.patch"
@@ -134,6 +135,13 @@ BOOK_PROMPT_PATCH="$ROOT/patches/nclr-book-prompt.patch"
 MENU_PROGRESS_PATCH="$ROOT/patches/nclr-menu-progress.patch"
 WORLD_COMPAT_PATCH="$ROOT/patches/nclr-world-compat.patch"
 RETURN_PATCH="$ROOT/patches/nclr-launcher-return.patch"
+# The animation module extends the skin registry added by ENTITY_SKINS_PATCH.
+ysm_applied=false
+if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$YSM_PATCH" 2>/dev/null; then
+    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENTITY_SKINS_PATCH" "$YSM_PATCH"
+    ysm_applied=true
+fi
+
 # The combined API patch extends the passenger wire contract.
 actions_applied=false
 if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$MOD_ACTIONS_PATCH" 2>/dev/null; then
@@ -157,6 +165,7 @@ check_current_overlays() {
     for overlay in "$PREVIEW_RENDER_PATCH" "$VISIBILITY_PATCH" "$TERRAIN_GUARDS_PATCH" "$PASSENGER_API_PATCH" "$FRAMEGEN_PATCH" "$GRAPHICS_PREFS_PATCH" "$IOS_RENDER_RESUME_PATCH" "$GAME_LOADING_PATCH" "$BRANDING_PATCH" "$TOAST_PATCH" "$COMMAND_PATCH" "$BOOK_PROMPT_PATCH" "$MENU_PROGRESS_PATCH" "$WORLD_COMPAT_PATCH" "$CHAT_SAFE_PATCH" "$REMOTE_MESH_PATCH" "$ENTITY_SKINS_PATCH"; do
         if { [ "$overlay" = "$IOS_RENDER_RESUME_PATCH" ] && [ "$return_applied" = true ]; } ||
            { [ "$overlay" = "$PASSENGER_API_PATCH" ] && [ "$actions_applied" = true ]; } ||
+           { [ "$overlay" = "$ENTITY_SKINS_PATCH" ] && [ "$ysm_applied" = true ]; } ||
            apply_horizon_patch --reverse --check "$overlay" 2>/dev/null; then
             set -- "$@" "$overlay"
         fi
@@ -166,6 +175,9 @@ check_current_overlays() {
     fi
     if [ "$actions_applied" = true ]; then
         set -- "$@" "$MOD_ACTIONS_PATCH"
+    fi
+    if [ "$ysm_applied" = true ]; then
+        set -- "$@" "$YSM_PATCH"
     fi
     python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$@"
 }
@@ -459,8 +471,11 @@ fi
 if [ "$actions_applied" = false ]; then
     apply_horizon_patch "$MOD_ACTIONS_PATCH"
 fi
-if ! apply_horizon_patch --reverse --check "$ENTITY_SKINS_PATCH" 2>/dev/null; then
-    apply_horizon_patch "$ENTITY_SKINS_PATCH"
+if [ "$ysm_applied" = false ]; then
+    if ! apply_horizon_patch --reverse --check "$ENTITY_SKINS_PATCH" 2>/dev/null; then
+        apply_horizon_patch "$ENTITY_SKINS_PATCH"
+    fi
+    apply_horizon_patch "$YSM_PATCH"
 fi
 python3 "$ROOT/scripts/brand-client.py" "$HORIZON_DIR"
 

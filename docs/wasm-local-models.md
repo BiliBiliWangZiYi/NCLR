@@ -83,6 +83,102 @@ fn render(
 
 `reset(uuid)` 只重置一只。实体永久删除时清除对应选择。暂时离开视野不需要重置。`unload(host, &id)` 释放一套资源并清除引用它的选择。切换维度或离开世界时，在 `client_level_unload` 调用 `clear(host)`，重新进入后再加载。
 
-## 支持边界
+## YSM 动画控制器
 
-文件选择器可复制 `.ysm`。SDK 接受模组已经能读取的模型树和 RGBA8 像素，没有内置加密 `.ysm` 解析器或 YSM 动画控制器。文件复制成功不代表模型可以显示。参见 [#79](https://github.com/NativeCraftLauncherRust/NCLR/issues/79)。
+示例让酒狐在待机时轻摆尾巴，移动时加快摆动。模型树中需要一个名为 `tail` 的子部件。下面是可以直接传入的完整 JSON。模型和贴图仍由模组提供。
+
+```json
+{
+  "animations": {
+    "animation.fox.rest": {
+      "loop": true,
+      "animation_length": 2,
+      "bones": {
+        "tail": { "rotation": [0, "math.sin(q.anim_time * 180) * 8", 0] }
+      }
+    },
+    "animation.fox.move": {
+      "loop": true,
+      "animation_length": 1,
+      "bones": {
+        "tail": {
+          "rotation": { "0": [0, -25, 0], "0.5": [0, 25, 0], "1": [0, -25, 0] }
+        }
+      }
+    }
+  },
+  "animation_controllers": {
+    "player.main": {
+      "initial_state": "rest",
+      "states": {
+        "rest": {
+          "animations": ["fox.rest"],
+          "blend_transition": 0.15,
+          "transitions": [{ "move": "ctrl.walk || ctrl.run" }]
+        },
+        "move": {
+          "animations": ["fox.move"],
+          "blend_transition": 0.2,
+          "transitions": [{ "rest": "!ctrl.walk && !ctrl.run" }]
+        }
+      }
+    }
+  }
+}
+```
+
+把静态安装函数替换为下方的 `install`，保留前面的 UUID 注册、选择和回退逻辑。用 `draw_fox` 替代手工传姿势的绘制函数，返回 `false` 时调用原渲染器。如果共享缓存使用互斥锁，请只在取得 `animated_frame` 快照时持锁，绘制前释放。
+
+```rust
+use mod_api::{
+    BlockEntityDrawContext, ClientHost, EntityRenderState, Identifier, ModelPart,
+    entity_skins::{EntitySkins, SkinError, ysm::Inputs},
+};
+
+fn install(
+    cache: &mut EntitySkins, host: &mut dyn ClientHost, id: Identifier,
+    model: &ModelPart, size: [u32; 2], rgba: &[u8], json: &[u8],
+) -> Result<(), SkinError> {
+    cache.install_animated(host, id, model, size, rgba, &[json], &["player.main"])
+}
+
+fn draw_fox(
+    cache: &mut EntitySkins, entity: &EntityRenderState,
+    draw: &mut dyn BlockEntityDrawContext, running: bool,
+) -> bool {
+    let mut input = Inputs::from_entity(entity);
+    input.set("ctrl.run", u8::from(running) as f32);
+    let Some((skin, pose)) = cache.animated_frame(entity, &input) else {
+        return false;
+    };
+    let yaw = entity.living.as_ref().map_or(entity.yaw, |living| living.body_rot);
+    draw.push();
+    draw.rotate_about([0.0, 1.0, 0.0], -yaw, [0.0; 3]);
+    let ok = skin.draw(draw, &pose, 0xffffffff);
+    draw.pop();
+    ok
+}
+```
+
+### 数据与生命周期
+
+- 模组按 `ysm.json` 清单读取普通 JSON 文件。可把动画与控制器分开放入 `files`，传入所有需要的文件字节。根控制器使用文件中的完整 ID，按调用方指定的顺序叠加。动画名先精确匹配，再尝试添加 `animation.` 前缀。
+- `install_animated` 先编译再上传。引用缺失、语法错误或资源超限会返回 `SkinError::Animation`。贴图或模型上传失败也会保留旧资源。静态安装会清除该皮肤的动画。
+- 模型共享编译结果，UUID 各自保存时钟、变量及混合状态。每秒按 20 tick 计算。重复渲染同一时刻只推进一次，时间倒退时重置。换肤或重载后重新计时。实体离开跟踪范围时调用 `stop_animation(uuid)` 释放播放状态，选择仍保留。
+- 不使用皮肤缓存时，可将 `ysm::Program::compile` 的结果放入 `Arc`，每只实体调用一次 `program.player()`。逐帧传入 `player.sample(秒数, &inputs)`，通过 `player.state(控制器名)` 查询活动状态。
+
+### 当前支持范围
+
+| 项目 | 行为 |
+| --- | --- |
+| 状态 | 默认从 `default` 或指定的 `initial_state` 开始。条件按数组顺序取首个命中。空状态同帧继续，遇到重复状态停止。离开状态时按 `blend_transition` 秒从前一帧姿势淡出。 |
+| 子控制器 | `ysm-entry-x` 调用父名称加 `.x`，最多五层。优先检查父级，退出时从深到浅执行退出赋值。`ysm-builtin` 用 `uses_builtin` 通知模组自行提供默认动作。 |
+| 骨骼 | 按唯一名称或 `body/tail` 路径绑定。平移使用模型局部像素，旋转从度转为弧度，缩放按基准姿势计算。按权重叠加各通道，保留部件可见性。 |
+| 关键帧 | 常量、线性、阶梯、Catmull-Rom、`pre` 和 `post`，支持循环、单次、末帧保持。 |
+| 数值表达式 | 支持四则、取余、比较、逻辑、三元、括号、角度制正余弦、绝对值、向上和向下取整。支持 `on_entry` 和 `on_exit` 中的变量赋值。可查询时间、任一或全部动画完成情况。 |
+| 输入 | 从实体帧读取移动、潜行、睡眠、游泳、受伤、死亡、头部角度等。用 `Inputs::set` 补充或覆盖数值。物品和骑乘条件需由模组逐帧传入匹配结果，例如 `input.predicate("hold", "mainhand", "$minecraft:apple", true)`。未提供的变量按零处理。 |
+| 限制 | 最多 64 份文件共 4 MiB，32 个根层、128 个控制器、1024 个状态、1024 段动画、32768 个关键帧。每层单次采样最多访问 64 个连续跳转状态，表达式最多 512 字节。 |
+
+这是公开 JSON 格式的子集。没有完整 MoLang 脚本运行时、粒子与音效事件、自动插槽排序或特定第三方模组的内置动作。其他未识别的扩展字段可能被忽略。文件选择器可复制 `.ysm`，SDK 不包含加密容器解析器。
+
+格式参考 [YSM 动画控制器](https://github.com/YesSteveModel/YSM-Wiki-Issues/blob/main/docs/notes/wiki/模型包制作/动画控制器.md) 和 [基岩版控制器文档](https://learn.microsoft.com/en-us/minecraft/creator/reference/content/animationsreference/examples/animationcontroller)。跟踪进度见 [#79](https://github.com/NativeCraftLauncherRust/NCLR/issues/79)。

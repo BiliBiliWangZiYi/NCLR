@@ -1,0 +1,1320 @@
+diff --git a/crates/horizon-mod-api/src/entity_skins.rs b/crates/horizon-mod-api/src/entity_skins.rs
+--- a/crates/horizon-mod-api/src/entity_skins.rs
++++ b/crates/horizon-mod-api/src/entity_skins.rs
+@@ -6,6 +6,9 @@
+     ModelPart, PartOverride, Tag,
+ };
+ use std::collections::BTreeMap;
++
++#[path = "ysm.rs"]
++pub mod ysm;
+
+ /// Attach a stable identity during extraction. Register for the same type as the renderer.
+ pub struct SkinIdentity(pub Identifier);
+@@ -52,6 +55,8 @@
+ /// Failure to install a local model. The previous skin remains selected.
+ #[derive(Debug)]
+ pub enum SkinError {
++    /// Invalid animation or controller data. No resources were changed.
++    Animation(String),
+     /// Invalid resource name.
+     Name,
+     /// Texture registration failed.
+@@ -81,6 +86,7 @@
+ struct Entry {
+     texture: Identifier,
+     skin: Skin,
++    program: Option<std::sync::Arc<ysm::Program>>,
+ }
+
+ /// Per-world client cache. Store logical skin IDs in save data, never runtime handles.
+@@ -88,12 +94,13 @@
+     key: String,
+     entries: BTreeMap<Identifier, Entry>,
+     choices: BTreeMap<u128, Identifier>,
++    players: BTreeMap<u128, ysm::Player>,
+ }
+
+ impl EntitySkins {
+     /// The key must match SkinIdentity's mod-owned key.
+     pub fn new(key: &Identifier) -> Self {
+-        Self { key: key.to_string(), entries: BTreeMap::new(), choices: BTreeMap::new() }
++        Self { key: key.to_string(), entries: BTreeMap::new(), choices: BTreeMap::new(), players: BTreeMap::new() }
+     }
+
+     /// Install or reload one model and RGBA8 image. Call from a writable client hook.
+@@ -104,6 +111,47 @@
+         size: [u32; 2], rgba: &[u8],
+     ) -> Result<(), SkinError> {
+         self.upload(host, id, part, size, rgba)
++    }
++
++    /// Compile the controller against this exact tree before changing live resources.
++    /// The files contain ordinary animation and animation_controllers JSON objects.
++    pub fn install_animated(
++        &mut self, host: &mut dyn ClientHost, id: Identifier, part: &ModelPart,
++        size: [u32; 2], rgba: &[u8], files: &[&[u8]], roots: &[&str],
++    ) -> Result<(), SkinError> {
++        let program = ysm::Program::compile(part, files, roots).map_err(SkinError::Animation)?;
++        self.upload(host, id.clone(), part, size, rgba)?;
++        self.entries.get_mut(&id).unwrap().program = Some(std::sync::Arc::new(program));
++        Ok(())
++    }
++
++    /// Return a snapshot ready for Skin::draw. Static skins get no overrides.
++    /// Release the mod's cache lock before calling any draw methods.
++    pub fn animated_frame(
++        &mut self, entity: &EntityRenderState, inputs: &ysm::Inputs,
++    ) -> Option<(Skin, Vec<PartOverride>)> {
++        let uuid = decode(entity.values.get(&self.key)?)?;
++        self.frame_at(uuid, entity.age / 20., inputs)
++    }
++
++    fn frame_at(&mut self, uuid: u128, now: f32, inputs: &ysm::Inputs) -> Option<(Skin, Vec<PartOverride>)> {
++        let entry = self.entries.get(self.choices.get(&uuid)?)?;
++        let poses = if let Some(program) = &entry.program {
++            self.players.entry(uuid).or_insert_with(|| program.player()).sample(now, inputs)
++        } else {
++            Vec::new()
++        };
++        Some((entry.skin.clone(), poses))
++    }
++
++    /// Check after sampling whether the mod should supply its built-in movement.
++    pub fn uses_builtin(&self, uuid: u128) -> bool {
++        self.players.get(&uuid).is_some_and(ysm::Player::uses_builtin)
++    }
++
++    /// Discard transient playback when an entity leaves tracking, retaining its selection.
++    pub fn stop_animation(&mut self, uuid: u128) {
++        self.players.remove(&uuid);
+     }
+
+     fn upload<H: Upload + ?Sized>(
+@@ -133,7 +181,8 @@
+
+     fn publish(&mut self, id: Identifier, texture: Identifier, model: KeptModel) -> Option<Entry> {
+         let skin = Skin { model, sprite: texture.to_string() };
+-        self.entries.insert(id, Entry { texture, skin })
++        self.players.retain(|uuid, _| self.choices.get(uuid) != Some(&id));
++        self.entries.insert(id, Entry { texture, skin, program: None })
+     }
+
+     /// Choose a registered skin. An unknown ID leaves the selection unchanged.
+@@ -141,7 +190,10 @@
+         if !self.entries.contains_key(id) {
+             return false;
+         }
+-        self.choices.insert(uuid, id.clone());
++        if self.choices.get(&uuid) != Some(id) {
++            self.players.remove(&uuid);
++            self.choices.insert(uuid, id.clone());
++        }
+         true
+     }
+
+@@ -152,6 +204,7 @@
+
+     /// Return to the mod's usual appearance.
+     pub fn reset(&mut self, uuid: u128) {
++        self.players.remove(&uuid);
+         self.choices.remove(&uuid);
+     }
+
+@@ -172,6 +225,7 @@
+
+     fn forget(&mut self, id: &Identifier) -> Option<Entry> {
+         let entry = self.entries.remove(id)?;
++        self.players.retain(|uuid, _| self.choices.get(uuid) != Some(id));
+         self.choices.retain(|_, choice| choice != id);
+         Some(entry)
+     }
+@@ -186,6 +240,7 @@
+
+     /// Release resources and choices before changing worlds while the client host is writable.
+     pub fn clear(&mut self, host: &mut dyn ClientHost) {
++        self.players.clear();
+         self.choices.clear();
+         for (id, entry) in std::mem::take(&mut self.entries) {
+             let _ = host.free_model(&id);
+@@ -313,4 +368,27 @@
+         assert_eq!(mock.freed[1], "maid:entity_skins/fox/0");
+         assert_eq!(cache.lookup(&frame(8)).unwrap().sprite, "maid:entity_skins/fox/1");
+     }
+-}
++
++    #[test]
++    fn playback_is_per_uuid_and_reset_on_replacement() {
++        let root = ModelPart::new(vec![], vec![], mod_api::PartPose::ZERO);
++        let json = br#"{"animations":{"walk":{"loop":true,"bones":{"root":{"position":["q.anim_time",0,0]}}}},
++            "animation_controllers":{"main":{"states":{"default":{"animations":["walk"]}}}}}"#;
++        let mut cache = EntitySkins::new(&id("identity"));
++        add(&mut cache, "fox", 17, 1);
++        add(&mut cache, "static", 18, 1);
++        let program = ysm::Program::compile(&root, &[json], &["main"]).unwrap();
++        cache.entries.get_mut(&id("fox")).unwrap().program = Some(std::sync::Arc::new(program));
++        let input = ysm::Inputs::default();
++        for uuid in [7, 9] { assert!(cache.select(uuid, &id("fox"))); }
++        cache.frame_at(7, 1., &input).unwrap();
++        assert_eq!(cache.frame_at(9, 2., &input).unwrap().1[0].pose.x, 0.);
++        assert_eq!(cache.frame_at(7, 2., &input).unwrap().1[0].pose.x, 1.);
++        cache.select(9, &id("static"));
++        assert!(!cache.players.contains_key(&9));
++        assert!(cache.frame_at(9, 3., &input).unwrap().1.is_empty());
++        add(&mut cache, "fox", 17, 1);
++        assert!(cache.players.is_empty());
++        assert!(cache.frame_at(7, 3., &input).unwrap().1.is_empty());
++    }
++}
+diff --git a/crates/horizon-mod-api/src/ysm.rs b/crates/horizon-mod-api/src/ysm.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/horizon-mod-api/src/ysm.rs
+@@ -0,0 +1,1147 @@
++//! Bounded playback of public YSM/Bedrock animation and controller JSON.
++//! Compile once per model. Each Player owns its own clocks, variables and blends.
++use mod_api::{EntityRenderState, ModelPart, PartOverride, PartPose, Pose};
++use serde_json::Value;
++use std::collections::{BTreeMap as Map, BTreeSet as Set};
++
++type Result<T> = std::result::Result<T, String>;
++type Vars = Map<String, f32>;
++
++/// Inputs for a single render sample. Times are in seconds.
++#[derive(Default)]
++pub struct Inputs(Vars);
++impl Inputs {
++    /// Seed common controls from the client's interpolated frame.
++    pub fn from_entity(e: &EntityRenderState) -> Self {
++        let mut v = Self::default();
++        v.set("query.life_time", e.age / 20.);
++        if let Some(l) = &e.living {
++            let moving = l.walk_animation_speed > 0.001;
++            let sneak = l.pose == Pose::Crouching;
++            let dead = l.death_time > 0. || l.pose == Pose::Dying;
++            let swim = l.pose == Pose::Swimming;
++            let sleep = l.pose == Pose::Sleeping;
++            let walk = moving && !sneak && !dead && !swim && !sleep;
++            for (key, b) in [
++                ("ctrl.death", dead),
++                ("ctrl.sleep", sleep),
++                ("ctrl.swim", swim),
++                ("ctrl.elytra_fly", l.pose == Pose::FallFlying),
++                ("ctrl.riptide", l.pose == Pose::SpinAttack),
++                ("ctrl.attacked", l.has_red_overlay && !dead),
++                ("ctrl.jump", l.pose == Pose::LongJumping),
++                ("ctrl.sneak", sneak && moving),
++                ("ctrl.sneaking", sneak && !moving),
++                ("ctrl.walk", walk),
++                ("ctrl.idle", !moving && !dead && l.pose == Pose::Standing),
++                ("query.is_moving", moving),
++                ("query.is_sneaking", sneak),
++                ("query.is_alive", !dead),
++                ("query.is_in_water", l.is_in_water),
++                ("query.is_baby", l.is_baby),
++                ("query.is_swimming", swim),
++                ("query.is_sleeping", sleep),
++            ] {
++                v.set(key, b as u8 as f32);
++            }
++            v.set("query.head_x_rotation", l.x_rot);
++            v.set("query.head_y_rotation", l.y_rot);
++            v.set("query.modified_move_speed", l.walk_animation_speed);
++        }
++        v
++    }
++    /// Populate a two-argument YSM equipment/action predicate from the mod's own state.
++    pub fn predicate(&mut self, action: &str, slot: &str, selector: &str, active: bool) {
++        self.set(
++            &format!("ctrl.{action}({slot},{selector})"),
++            active as u8 as f32,
++        );
++    }
++    /// Supply additional numeric queries and controls (for example ctrl.run).
++    pub fn set(&mut self, name: &str, value: f32) {
++        self.0.insert(canonical(name), finite(value));
++    }
++}
++
++fn canonical(s: &str) -> String {
++    let s = s.to_ascii_lowercase();
++    if let Some(k) = s.strip_prefix("q.") {
++        format!("query.{k}")
++    } else if let Some(k) = s.strip_prefix("v.") {
++        format!("variable.{k}")
++    } else {
++        s
++    }
++}
++fn finite(v: f32) -> f32 {
++    if v.is_finite() {
++        v.clamp(-1e6, 1e6)
++    } else {
++        0.
++    }
++}
++struct Frame<'a> {
++    input: &'a Inputs,
++    time: f32,
++    any: bool,
++    all: bool,
++}
++enum Expr {
++    Num(f32),
++    Read(String),
++    Unary(String, Box<Self>),
++    Binary(&'static str, Box<Self>, Box<Self>),
++    If(Box<Self>, Box<Self>, Box<Self>),
++}
++impl Expr {
++    fn eval(&self, f: &Frame, v: &Vars) -> f32 {
++        let ev = |e: &Expr| e.eval(f, v);
++        let flag = |b: bool| b as u8 as f32;
++        finite(match self {
++            Self::Num(x) => *x,
++            Self::Read(s) => match s.as_str() {
++                "query.anim_time" | "query.state_time" => f.time,
++                "query.any_animation_finished" => flag(f.any),
++                "query.all_animations_finished" => flag(f.all),
++                _ => *v.get(s).or_else(|| f.input.0.get(s)).unwrap_or(&0.),
++            },
++            Self::If(c, a, b) => {
++                if ev(c) != 0. {
++                    ev(a)
++                } else {
++                    ev(b)
++                }
++            }
++            Self::Unary(op, a) => {
++                let a = ev(a);
++                match op.as_str() {
++                    "!" => flag(a == 0.),
++                    "-" => -a,
++                    "math.abs" => a.abs(),
++                    "math.sin" => a.to_radians().sin(),
++                    "math.cos" => a.to_radians().cos(),
++                    "math.floor" => a.floor(),
++                    _ => a.ceil(),
++                }
++            }
++            Self::Binary(op, a, b) => {
++                let a = ev(a);
++                match *op {
++                    "&&" => flag(a != 0. && ev(b) != 0.),
++                    "||" => flag(a != 0. || ev(b) != 0.),
++                    "==" => flag(a == ev(b)),
++                    "!=" => flag(a != ev(b)),
++                    ">" => flag(a > ev(b)),
++                    "<" => flag(a < ev(b)),
++                    ">=" => flag(a >= ev(b)),
++                    "<=" => flag(a <= ev(b)),
++                    "+" => a + ev(b),
++                    "-" => a - ev(b),
++                    "*" => a * ev(b),
++                    "/" => a / ev(b),
++                    _ => a % ev(b),
++                }
++            }
++        })
++    }
++}
++struct Parser<'a> {
++    s: &'a str,
++    left: u32,
++}
++impl Parser<'_> {
++    fn take(&mut self, t: &str) -> bool {
++        self.s = self.s.trim_start();
++        if let Some(s) = self.s.strip_prefix(t) {
++            self.s = s;
++            true
++        } else {
++            false
++        }
++    }
++    fn quoted(&mut self) -> Result<String> {
++        if !self.take("'") {
++            return Err("expected single quoted string".into());
++        }
++        let (text, tail) = self.s.split_once('\'').ok_or("unterminated argument")?;
++        if text.is_empty() || text.contains([',', '(', ')']) {
++            return Err("invalid argument".into());
++        }
++        self.s = tail;
++        Ok(text.into())
++    }
++    fn parse(&mut self, min: u8, depth: u8) -> Result<Expr> {
++        if depth > 24 || self.left == 0 {
++            return Err("expression limit".into());
++        }
++        self.left -= 1;
++        let mut a = if self.take("(") {
++            let x = self.parse(0, depth + 1)?;
++            if !self.take(")") {
++                return Err("missing )".into());
++            }
++            x
++        } else if self.take("!") {
++            Expr::Unary("!".into(), Box::new(self.parse(7, depth + 1)?))
++        } else if self.take("-") {
++            Expr::Unary("-".into(), Box::new(self.parse(7, depth + 1)?))
++        } else {
++            let n = self
++                .s
++                .bytes()
++                .take_while(|b| b.is_ascii_alphanumeric() || b"._".contains(b))
++                .count();
++            let token = canonical(&self.s[..n]);
++            self.s = &self.s[n..];
++            match token.as_str() {
++                "true" => Expr::Num(1.),
++                "false" => Expr::Num(0.),
++                "math.sin" | "math.cos" | "math.abs" | "math.floor" | "math.ceil" => {
++                    if !self.take("(") {
++                        return Err("missing (".into());
++                    }
++                    let x = self.parse(0, depth + 1)?;
++                    if !self.take(")") {
++                        return Err("missing )".into());
++                    }
++                    Expr::Unary(token, Box::new(x))
++                }
++                "ctrl.hold" | "ctrl.use" | "ctrl.swing" | "ctrl.armor" | "ctrl.ride" => {
++                    if !self.take("(") {
++                        return Err("expected predicate arguments".into());
++                    }
++                    let slot = self.quoted()?;
++                    if !self.take(",") {
++                        return Err("missing predicate comma".into());
++                    }
++                    let selector = self.quoted()?;
++                    if !self.take(")") {
++                        return Err("missing predicate )".into());
++                    }
++                    Expr::Read(canonical(&format!("{token}({slot},{selector})")))
++                }
++                _ if ["query.", "ctrl.", "variable."]
++                    .iter()
++                    .any(|p| token.starts_with(p)) =>
++                {
++                    Expr::Read(token)
++                }
++                _ => Expr::Num(
++                    token
++                        .parse::<f32>()
++                        .ok()
++                        .filter(|n| n.is_finite())
++                        .ok_or_else(|| format!("invalid token {token}"))?,
++                ),
++            }
++        };
++        loop {
++            let Some((op, prec)) = [
++                ("||", 1),
++                ("&&", 2),
++                ("==", 3),
++                ("!=", 3),
++                (">=", 4),
++                ("<=", 4),
++                (">", 4),
++                ("<", 4),
++                ("+", 5),
++                ("-", 5),
++                ("*", 6),
++                ("/", 6),
++                ("%", 6),
++            ]
++            .into_iter()
++            .find(|(op, p)| *p >= min && self.take(op)) else {
++                break;
++            };
++            a = Expr::Binary(op, Box::new(a), Box::new(self.parse(prec + 1, depth + 1)?));
++        }
++        if min == 0 && self.take("?") {
++            let yes = self.parse(0, depth + 1)?;
++            if !self.take(":") {
++                return Err("missing :".into());
++            }
++            a = Expr::If(
++                Box::new(a),
++                Box::new(yes),
++                Box::new(self.parse(0, depth + 1)?),
++            );
++        }
++        Ok(a)
++    }
++}
++fn expression(s: &str) -> Result<Expr> {
++    if s.len() > 512 {
++        return Err("expression too long".into());
++    }
++    let mut p = Parser {
++        s: s.trim().trim_end_matches(';'),
++        left: 64,
++    };
++    let e = p.parse(0, 0)?;
++    if !p.s.trim().is_empty() {
++        return Err(format!("unsupported expression {s}"));
++    }
++    Ok(e)
++}
++fn expr(v: &Value) -> Result<Expr> {
++    match v {
++        Value::String(s) => expression(s),
++        Value::Bool(b) => Ok(Expr::Num(*b as u8 as f32)),
++        _ => Ok(Expr::Num(number(v)?)),
++    }
++}
++fn number(v: &Value) -> Result<f32> {
++    v.as_f64()
++        .map(|n| n as f32)
++        .filter(|n| n.abs() <= 1e6)
++        .ok_or("invalid number".into())
++}
++fn seconds(v: &Value) -> Result<f32> {
++    if v.is_null() {
++        return Ok(0.);
++    }
++    let t = number(v)?;
++    if t < 0. {
++        return Err("negative duration".into());
++    }
++    Ok(t)
++}
++fn obj(v: &Value) -> Result<&serde_json::Map<String, Value>> {
++    v.as_object().ok_or("expected object".into())
++}
++fn list(v: &Value) -> Result<&[Value]> {
++    if v.is_null() {
++        return Ok(&[]);
++    }
++    v.as_array()
++        .map(Vec::as_slice)
++        .ok_or("expected array".into())
++}
++fn pair(v: &Value) -> Result<(&str, &Value)> {
++    let m = obj(v)?;
++    if m.len() != 1 {
++        return Err("expected one named entry".into());
++    }
++    let (k, v) = m.iter().next().unwrap();
++    Ok((k, v))
++}
++
++type Vector = [Expr; 3];
++fn vector(v: &Value) -> Result<Vector> {
++    if !v.is_array() {
++        return Ok([expr(v)?, expr(v)?, expr(v)?]);
++    }
++    let [x, y, z] = list(v)? else {
++        return Err("expected three axes".into());
++    };
++    Ok([expr(x)?, expr(y)?, expr(z)?])
++}
++struct Key {
++    t: f32,
++    pre: Option<Vector>,
++    post: Vector,
++    step: bool,
++    smooth: bool,
++}
++struct Track {
++    bone: usize,
++    offset: usize,
++    keys: Vec<Key>,
++}
++impl Track {
++    fn parse(bone: usize, offset: usize, v: &Value) -> Result<Self> {
++        let mut keys = vec![];
++        let mut add = |t: f32, v: &Value| -> Result<()> {
++            if keys.len() >= 4096 {
++                return Err("keyframe channel limit".into());
++            }
++            if !t.is_finite() || !(0.0..=1e6).contains(&t) {
++                return Err("invalid key time".into());
++            }
++            let mode = v
++                .get("lerp_mode")
++                .and_then(Value::as_str)
++                .unwrap_or("linear");
++            if !matches!(mode, "linear" | "step" | "catmullrom") {
++                return Err(format!("unsupported interpolation {mode}"));
++            }
++            let post = v
++                .get("post")
++                .or_else(|| v.get("vector"))
++                .or_else(|| v.get("pre"))
++                .unwrap_or(v);
++            keys.push(Key {
++                t,
++                pre: v.get("pre").map(vector).transpose()?,
++                post: vector(post)?,
++                step: mode == "step",
++                smooth: mode == "catmullrom",
++            });
++            Ok(())
++        };
++        if v.is_object()
++            && v.get("vector").is_none()
++            && v.get("post").is_none()
++            && v.get("pre").is_none()
++        {
++            for (time, key) in obj(v)? {
++                add(time.parse().map_err(|_| "bad timestamp")?, key)?
++            }
++        } else {
++            add(0., v)?
++        }
++        keys.sort_by(|a, b| a.t.total_cmp(&b.t));
++        if keys.is_empty() || keys.windows(2).any(|w| w[0].t == w[1].t) {
++            return Err("empty or duplicate keys".into());
++        }
++        Ok(Self { bone, offset, keys })
++    }
++    fn sample(&self, f: &Frame, vars: &Vars) -> [f32; 3] {
++        let i = self.keys.partition_point(|k| k.t <= f.time);
++        let left = &self.keys[i.saturating_sub(1)];
++        let eval = |v: &Vector| std::array::from_fn(|j| v[j].eval(f, vars));
++        if i == 0 {
++            return eval(left.pre.as_ref().unwrap_or(&left.post));
++        }
++        let a: [f32; 3] = eval(&left.post);
++        let Some(right) = self.keys.get(i).filter(|_| !left.step) else {
++            return a;
++        };
++        let b = eval(right.pre.as_ref().unwrap_or(&right.post));
++        let w = (f.time - left.t) / (right.t - left.t);
++        if left.smooth || right.smooth {
++            let prev = eval(&self.keys[i.saturating_sub(2)].post);
++            let next = self
++                .keys
++                .get(i + 1)
++                .map(|k| eval(k.pre.as_ref().unwrap_or(&k.post)))
++                .unwrap_or(b);
++            return std::array::from_fn(|j| {
++                let (p, a, b, n) = (prev[j], a[j], b[j], next[j]);
++                a + 0.5
++                    * w
++                    * ((b - p) + w * ((2. * p - 5. * a + 4. * b - n) + w * (3. * (a - b) + n - p)))
++            });
++        }
++        std::array::from_fn(|j| a[j] + (b[j] - a[j]) * w)
++    }
++}
++struct Clip {
++    tracks: Vec<Track>,
++    length: f32,
++    repeat: bool,
++    hold: bool,
++}
++type Scripts = Vec<(String, Expr)>;
++fn scripts(v: &Value) -> Result<Scripts> {
++    let mut result = vec![];
++    for line in list(v)? {
++        for s in line
++            .as_str()
++            .ok_or("expected assignment")?
++            .split(';')
++            .map(str::trim)
++            .filter(|s| !s.is_empty())
++        {
++            let (name, value) = s.split_once('=').ok_or("expected variable assignment")?;
++            let name = canonical(name.trim());
++            if !name.starts_with("variable.")
++                || name.len() > 128
++                || !name
++                    .bytes()
++                    .all(|c| c.is_ascii_alphanumeric() || b"._".contains(&c))
++            {
++                return Err("invalid assignment".into());
++            }
++            if result.len() >= 64 {
++                return Err("script limit".into());
++            }
++            result.push((name, expression(value)?));
++        }
++    }
++    Ok(result)
++}
++struct State {
++    clips: Vec<(usize, Expr)>,
++    next: Vec<(String, Expr)>,
++    blend: f32,
++    enter: Scripts,
++    exit: Scripts,
++    child: Option<String>,
++}
++struct Controller {
++    initial: String,
++    states: Map<String, State>,
++}
++struct Bone {
++    base: PartPose,
++    visible: bool,
++}
++fn bind(root: &ModelPart) -> Result<(Vec<Bone>, Map<String, usize>)> {
++    let mut bones = vec![];
++    let mut names = Map::new();
++    let mut stack = vec![(String::new(), root)];
++    while let Some((path, part)) = stack.pop() {
++        let i = bones.len();
++        if i >= 256 {
++            return Err("too many bones".into());
++        }
++        bones.push(Bone {
++            base: part.store_pose(),
++            visible: part.visible,
++        });
++        if !path.is_empty() {
++            let name = path.rsplit('/').next().unwrap().to_owned();
++            names
++                .entry(name)
++                .and_modify(|n| *n = usize::MAX)
++                .or_insert(i);
++            if path.contains('/') {
++                if names.insert(path.clone(), i).is_some() {
++                    return Err("duplicate bone path".into());
++                }
++            }
++        }
++        let start = stack.len();
++        for (name, child) in part.children() {
++            if name.is_empty()
++                || name.contains('/')
++                || name.len() > 128
++                || stack.len() + bones.len() >= 256
++            {
++                return Err("invalid bone tree".into());
++            }
++            stack.push((
++                if path.is_empty() {
++                    name.to_owned()
++                } else {
++                    format!("{path}/{name}")
++                },
++                child,
++            ));
++        }
++        stack[start..].reverse();
++    }
++    if !names.contains_key("root") {
++        names.insert("root".into(), 0);
++    }
++    Ok((bones, names))
++}
++
++/// An immutable animation set. Roots are evaluated in caller-supplied layer order.
++pub struct Program {
++    bones: Vec<Bone>,
++    clips: Vec<Clip>,
++    controllers: Map<String, Controller>,
++    roots: Vec<String>,
++}
++impl Program {
++    /// Parse JSON documents containing animations and/or animation_controllers.
++    /// Use exact controller IDs as roots. Multiple files may be supplied.
++    pub fn compile(model: &ModelPart, documents: &[&[u8]], roots: &[&str]) -> Result<Self> {
++        if roots.is_empty()
++            || roots.len() > 32
++            || documents.len() > 64
++            || documents
++                .iter()
++                .try_fold(0usize, |n, s| n.checked_add(s.len()))
++                .is_none_or(|n| n > 4 * 1024 * 1024)
++        {
++            return Err("animation input limit".into());
++        }
++        let (bones, names) = bind(model)?;
++        let mut clips = vec![];
++        let mut ids = Map::new();
++        let mut raw = Map::new();
++        let mut budget = 32768usize;
++        for doc in documents {
++            let json: Value = serde_json::from_slice(doc).map_err(|e| e.to_string())?;
++            if let Some(data) = json.get("animations") {
++                for (id, c) in obj(data)? {
++                    if id.len() > 256
++                        || ids.insert(id.clone(), clips.len()).is_some()
++                        || clips.len() >= 1024
++                    {
++                        return Err(format!("duplicate or excess clip {id}"));
++                    }
++                    let mut tracks = vec![];
++                    let mut length = seconds(&c["animation_length"])?;
++                    for (name, channels) in obj(&c["bones"])? {
++                        let bone = *names
++                            .get(name)
++                            .filter(|i| **i != usize::MAX)
++                            .ok_or_else(|| format!("missing or ambiguous bone {name}"))?;
++                        for (channel, v) in obj(channels)? {
++                            let offset = match channel.as_str() {
++                                "position" => 0,
++                                "rotation" => 3,
++                                "scale" => 6,
++                                _ => return Err(format!("unknown channel {channel}")),
++                            };
++                            let track = Track::parse(bone, offset, v)?;
++                            budget = budget
++                                .checked_sub(track.keys.len())
++                                .ok_or("too many keys")?;
++                            length = length.max(track.keys.last().unwrap().t);
++                            tracks.push(track);
++                        }
++                    }
++                    let (repeat, hold) = match &c["loop"] {
++                        Value::Bool(v) => (*v, false),
++                        Value::Null => (false, false),
++                        Value::String(s) if s == "hold_on_last_frame" => (false, true),
++                        _ => return Err("unsupported loop".into()),
++                    };
++                    clips.push(Clip {
++                        tracks,
++                        length,
++                        repeat,
++                        hold,
++                    });
++                }
++            }
++            if let Some(data) = json.get("animation_controllers") {
++                for (id, c) in obj(data)? {
++                    if raw.len() >= 128
++                        || id.len() > 256
++                        || raw.insert(id.clone(), c.clone()).is_some()
++                    {
++                        return Err(format!("duplicate or excess controller {id}"));
++                    }
++                }
++            }
++        }
++        if roots.iter().collect::<Set<_>>().len() != roots.len() {
++            return Err("duplicate controller layer".into());
++        }
++        let mut controllers = Map::new();
++        let mut states_left = 1024usize;
++        for (id, c) in &raw {
++            let mut states = Map::new();
++            let definitions = obj(&c["states"])?;
++            let initial = c
++                .get("initial_state")
++                .map(|v| v.as_str().ok_or("bad initial state"))
++                .transpose()?
++                .unwrap_or("default");
++            if !definitions.contains_key(initial) {
++                return Err(format!("{id}: missing initial state {initial}"));
++            }
++            for (name, s) in definitions {
++                states_left = states_left.checked_sub(1).ok_or("too many states")?;
++                obj(s)?;
++                let child = name
++                    .strip_prefix("ysm-entry-")
++                    .map(|suffix| format!("{id}.{suffix}"));
++                if let Some(sub) = &child {
++                    if !raw.contains_key(sub) {
++                        return Err(format!("missing child {sub}"));
++                    }
++                }
++                let mut active = vec![];
++                let mut next = vec![];
++                if child.is_none() && name != "ysm-builtin" {
++                    let mut cost = 0;
++                    for item in list(&s["animations"])? {
++                        let (key, w) = if let Some(k) = item.as_str() {
++                            (k, Expr::Num(1.))
++                        } else {
++                            let (k, v) = pair(item)?;
++                            (k, expr(v)?)
++                        };
++                        let i = *ids
++                            .get(key)
++                            .or_else(|| ids.get(&format!("animation.{key}")))
++                            .ok_or_else(|| format!("missing clip {key}"))?;
++                        cost += clips[i].tracks.len();
++                        if cost > 2048 || active.len() >= 64 {
++                            return Err("state playback limit".into());
++                        }
++                        active.push((i, w));
++                    }
++                }
++                for t in list(&s["transitions"])? {
++                    let (target, condition) = pair(t)?;
++                    if !definitions.contains_key(target) || next.len() >= 64 {
++                        return Err(format!("invalid or excess transition {target}"));
++                    }
++                    next.push((target.to_owned(), expr(condition)?));
++                }
++                let enter = scripts(&s["on_entry"])?;
++                let exit = scripts(&s["on_exit"])?;
++                if enter.len() + exit.len() > 64 || name.len() > 256 {
++                    return Err("state limit".into());
++                }
++                states.insert(
++                    name.clone(),
++                    State {
++                        clips: active,
++                        next,
++                        blend: seconds(&s["blend_transition"])?,
++                        enter,
++                        exit,
++                        child,
++                    },
++                );
++            }
++            controllers.insert(
++                id.clone(),
++                Controller {
++                    initial: initial.to_owned(),
++                    states,
++                },
++            );
++        }
++        for root in roots {
++            if !controllers.contains_key(*root) {
++                return Err(format!("missing controller {root}"));
++            }
++        }
++        for root in controllers.keys() {
++            let mut pending = vec![(root, 0)];
++            while let Some((id, depth)) = pending.pop() {
++                if depth > 5 {
++                    return Err("child depth exceeds five".into());
++                }
++                for state in controllers[id].states.values() {
++                    if let Some(child) = &state.child {
++                        pending.push((child, depth + 1))
++                    }
++                }
++            }
++        }
++        Ok(Self {
++            bones,
++            clips,
++            controllers,
++            roots: roots.iter().map(|s| s.to_string()).collect(),
++        })
++    }
++
++    /// Create independent playback, including state-local clocks and script variables.
++    pub fn player(self: &std::sync::Arc<Self>) -> Player {
++        Player {
++            program: self.clone(),
++            layers: self.roots.iter().map(|_| Layer::default()).collect(),
++            vars: Vars::new(),
++            last: None,
++        }
++    }
++}
++type PoseMap = Map<usize, [f32; 9]>;
++fn add(out: &mut PoseMap, src: &PoseMap, weight: f32) {
++    for (&i, delta) in src {
++        let d = out.entry(i).or_default();
++        for j in 0..9 {
++            d[j] += delta[j] * weight
++        }
++    }
++}
++struct Active {
++    id: String,
++    state: String,
++    start: f32,
++}
++#[derive(Default)]
++struct Layer {
++    stack: Vec<Active>,
++    previous: PoseMap,
++    fade: Option<(f32, f32, PoseMap)>,
++}
++fn run(code: &Scripts, f: &Frame, v: &mut Vars) {
++    for (key, e) in code {
++        v.insert(key.clone(), e.eval(f, v));
++    }
++}
++impl Active {
++    fn state<'a>(&self, p: &'a Program) -> &'a State {
++        &p.controllers[&self.id].states[&self.state]
++    }
++    fn frame<'a>(&self, p: &Program, now: f32, input: &'a Inputs) -> Frame<'a> {
++        let time = now - self.start;
++        let clips = &self.state(p).clips;
++        let finished = |(i, _): &(usize, Expr)| {
++            let c = &p.clips[*i];
++            !c.repeat && time >= c.length
++        };
++        Frame {
++            input,
++            time,
++            any: clips.iter().any(finished),
++            all: clips.iter().all(finished),
++        }
++    }
++}
++impl Layer {
++    fn enter(
++        &mut self,
++        p: &Program,
++        id: &str,
++        state: &str,
++        now: f32,
++        input: &Inputs,
++        v: &mut Vars,
++    ) {
++        let a = Active {
++            id: id.into(),
++            state: state.into(),
++            start: now,
++        };
++        run(&a.state(p).enter, &a.frame(p, now, input), v);
++        self.stack.push(a)
++    }
++    fn sample(&mut self, p: &Program, root: &str, now: f32, input: &Inputs, v: &mut Vars) {
++        let mut depth = 0;
++        let mut visited = Vec::new();
++        let mut blend = None;
++        if self.stack.is_empty() {
++            self.enter(p, root, &p.controllers[root].initial, now, input, v);
++        }
++        loop {
++            let a = &self.stack[depth];
++            let state = a.state(p);
++            let f = a.frame(p, now, input);
++            visited.push(std::ptr::from_ref(state));
++            let target = state.next.iter().find(|(_, e)| e.eval(&f, v) != 0.);
++            if let Some((target, _)) = target.filter(|(t, _)| {
++                !visited.contains(&std::ptr::from_ref(&p.controllers[&a.id].states[t]))
++                    && visited.len() < 64
++            }) {
++                let id = a.id.clone();
++                if blend.is_none() {
++                    let leaving = self.stack.last().unwrap().state(p);
++                    blend = Some(if leaving.child.is_some() {
++                        0.
++                    } else {
++                        leaving.blend
++                    })
++                }
++                while self.stack.len() > depth {
++                    let old = self.stack.pop().unwrap();
++                    run(&old.state(p).exit, &old.frame(p, now, input), v);
++                }
++                self.enter(p, &id, target, now, input, v);
++                if !self.stack[depth].state(p).clips.is_empty() {
++                    break;
++                }
++                continue;
++            }
++            let Some(child) = &state.child else { break };
++            depth += 1;
++            if self.stack.len() == depth {
++                self.enter(p, child, &p.controllers[child].initial, now, input, v);
++            }
++        }
++        if let Some(duration) = blend {
++            self.fade = if duration > 0. && !self.previous.is_empty() {
++                Some((now, duration, std::mem::take(&mut self.previous)))
++            } else {
++                None
++            };
++        }
++        self.previous.clear();
++        let a = self.stack.last().unwrap();
++        let f = a.frame(p, now, input);
++        for (i, weight) in &a.state(p).clips {
++            let c = &p.clips[*i];
++            if !c.repeat && !c.hold && c.length > 0. && f.time > c.length {
++                continue;
++            }
++            let w = weight.eval(&f, v).clamp(0., 1.);
++            if w == 0. {
++                continue;
++            }
++            let time = if c.repeat && c.length > 0. {
++                f.time % c.length
++            } else if c.length > 0. {
++                f.time.min(c.length)
++            } else {
++                f.time
++            };
++            let clip_frame = Frame { time, ..f };
++            for track in &c.tracks {
++                let values = track.sample(&clip_frame, v);
++                let delta = self.previous.entry(track.bone).or_default();
++                for j in 0..3 {
++                    delta[track.offset + j] +=
++                        (values[j] - if track.offset == 6 { 1. } else { 0. }) * w
++                }
++            }
++        }
++        if let Some((start, length, old)) = &self.fade {
++            let t = (now - start) / length;
++            if t >= 1. {
++                self.fade = None
++            } else {
++                for delta in self.previous.values_mut() {
++                    for x in delta {
++                        *x *= t
++                    }
++                }
++                add(&mut self.previous, old, 1. - t)
++            }
++        }
++    }
++}
++
++/// Playback state for exactly one entity. Drop on unload, skin change or program reload.
++pub struct Player {
++    program: std::sync::Arc<Program>,
++    layers: Vec<Layer>,
++    vars: Vars,
++    last: Option<f32>,
++}
++impl Player {
++    /// True when any layer requests a mod-supplied base animation.
++    pub fn uses_builtin(&self) -> bool {
++        self.layers
++            .iter()
++            .any(|l| l.stack.last().is_some_and(|a| a.state == "ysm-builtin"))
++    }
++
++    /// Currently active state of a root or child controller.
++    pub fn state(&self, id: &str) -> Option<&str> {
++        self.layers
++            .iter()
++            .flat_map(|l| &l.stack)
++            .find(|a| a.id == id)
++            .map(|a| a.state.as_str())
++    }
++    /// Sample using entity age in ticks (already interpolated by the host).
++    pub fn pose(&mut self, entity: &EntityRenderState) -> Vec<PartOverride> {
++        self.sample(entity.age / 20., &Inputs::from_entity(entity))
++    }
++    /// Sample absolute game time in seconds. Repeated passes at the same time do not retrigger transitions.
++    pub fn sample(&mut self, now: f32, input: &Inputs) -> Vec<PartOverride> {
++        if !now.is_finite() {
++            return vec![];
++        }
++        if self.last.is_some_and(|last| last > now) {
++            *self = self.program.player()
++        }
++        let advance = self.last != Some(now);
++        self.last = Some(now);
++        let mut out = PoseMap::new();
++        for (layer, id) in self.layers.iter_mut().zip(&self.program.roots) {
++            if advance {
++                layer.sample(&self.program, id, now, input, &mut self.vars);
++            }
++            add(&mut out, &layer.previous, 1.);
++        }
++        out.into_iter()
++            .map(|(index, d)| {
++                let b = &self.program.bones[index];
++                let mut pose = b.base;
++                pose.x += d[0];
++                pose.y += d[1];
++                pose.z += d[2];
++                pose.x_rot += d[3].to_radians();
++                pose.y_rot += d[4].to_radians();
++                pose.z_rot += d[5].to_radians();
++                pose.x_scale *= 1. + d[6];
++                pose.y_scale *= 1. + d[7];
++                pose.z_scale *= 1. + d[8];
++                PartOverride::new(index as u32, pose, b.visible)
++            })
++            .collect()
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use std::sync::Arc;
++    const CLIPS:&[u8]=br#"{"animations":{
++ "animation.walk":{"loop":true,"animation_length":2,"bones":{"arm":{"rotation":{"0":[0,0,0],"1":[90,0,0],"2":[0,0,0]}}}},
++ "idle":{"loop":true,"bones":{"arm":{"position":[0,2,0]}}},
++ "wave":{"loop":"hold_on_last_frame","animation_length":1,"bones":{"arm":{"scale":{"0":1,"1":2}}}},
++ "aim":{"bones":{"arm":{"rotation":[0,"math.sin(q.head_y_rotation)*90","v.turn"]}}}
++ }}"#;
++    fn model() -> ModelPart {
++        let mut arm = ModelPart::new(vec![], vec![], PartPose::ZERO);
++        arm.x = 4.;
++        arm.visible = false;
++        ModelPart::new(vec![], vec![("arm".into(), arm)], PartPose::ZERO)
++    }
++    fn compile(s: &str) -> Result<Program> {
++        let text = format!(r#"{{"animation_controllers":{{{s}}}}}"#);
++        Program::compile(&model(), &[CLIPS, text.as_bytes()], &["main"])
++    }
++    fn player(s: &str) -> Player {
++        Arc::new(compile(s).unwrap()).player()
++    }
++    #[test]
++    fn loop_blend_and_duplicate_render_pass() {
++        let mut p = player(
++            r#""main":{"initial_state":"idle","states":{
++        "idle":{"animations":["idle"],"blend_transition":1,"transitions":[{"walk":"ctrl.walk && !ctrl.sleep"},{"other":true}]},
++        "walk":{"animations":["walk"]},"other":{"animations":["idle"],"transitions":[{"idle":true}]}
++    }}"#,
++        );
++        let mut input = Inputs::default();
++        p.sample(0., &input);
++        assert_eq!(p.state("main"), Some("other"));
++        p.sample(0., &input);
++        assert_eq!(p.state("main"), Some("other"));
++        p.sample(1., &input);
++        assert_eq!(p.state("main"), Some("idle"));
++        input.set("ctrl.walk", 1.);
++        assert_eq!(p.sample(2., &input)[0].pose.y, 2.);
++        assert_eq!(p.state("main"), Some("walk"));
++        let arm = p.sample(2.5, &input)[0];
++        assert_eq!(arm.index, 1);
++        assert!(!arm.visible);
++        assert_eq!(arm.pose.x, 4.);
++        assert_eq!(arm.pose.y, 1.);
++        assert!((arm.pose.x_rot - 22.5f32.to_radians()).abs() < 0.0001);
++        assert_eq!(p.sample(3., &input)[0].pose.x_rot, 90f32.to_radians());
++        assert_eq!(p.sample(4., &input)[0].pose.x_rot, 0.);
++        input.set("ctrl.sleep", 1.);
++        p.sample(0., &input);
++        assert_eq!(p.state("main"), Some("other"));
++    }
++    #[test]
++    fn children_reset_and_exit_before_parent() {
++        let mut p = player(
++            r#""main":{"states":{
++        "default":{"transitions":[{"ysm-entry-pet":"!ctrl.sleep"}]},
++        "ysm-entry-pet":{"transitions":[{"rest":"ctrl.sleep"}],"on_exit":["v.turn = v.turn + 1;"]},
++        "rest":{"animations":["aim"],"transitions":[{"ysm-entry-pet":"!ctrl.sleep"}]}
++    }},"main.pet":{"states":{"default":{"animations":["wave"],"on_exit":["variable.turn=29"]}}}"#,
++        );
++        let mut input = Inputs::default();
++        p.sample(0., &input);
++        assert_eq!(p.sample(2., &input)[0].pose.x_scale, 2.);
++        input.set("ctrl.sleep", 1.);
++        input.set("q.head_y_rotation", 90.);
++        let pose = p.sample(3., &input)[0].pose;
++        assert_eq!(p.state("main.pet"), None);
++        assert_eq!(pose.y_rot, 90f32.to_radians());
++        assert_eq!(pose.z_rot, 30f32.to_radians());
++        input.set("ctrl.sleep", 0.);
++        assert_eq!(p.sample(4., &input)[0].pose.x_scale, 1.);
++    }
++    #[test]
++    fn empty_cycle_stops_before_repeat() {
++        let mut p = player(
++            r#""main":{"states":{"default":{"transitions":[{"a":true}]},"a":{"transitions":[{"b":true}]},"b":{"transitions":[{"default":true}]}}}"#,
++        );
++        assert!(p.sample(0., &Inputs::default()).is_empty());
++        assert_eq!(p.state("main"), Some("b"));
++    }
++    #[test]
++    fn completion_and_parallel_weights() {
++        let c=br#"{"animation_controllers":{"main":{"states":{
++        "default":{"animations":["wave","walk"],"transitions":[{"bad":"q.all_animations_finished"},{"end":"query.any_animation_finished"}]},
++        "bad":{},"end":{"animations":["idle"]}}},
++        "overlay":{"states":{"default":{"animations":[{"idle":"ctrl.walk ? 0.5 : 0"}]}}}}}"#;
++        let mut p =
++            Arc::new(Program::compile(&model(), &[c, CLIPS], &["main", "overlay"]).unwrap())
++                .player();
++        let mut input = Inputs::default();
++        input.set("ctrl.walk", 1.);
++        p.sample(0., &input);
++        let arm = p.sample(0.5, &input)[0].pose;
++        assert_eq!(arm.y, 1.);
++        assert_eq!(arm.x_scale, 1.5);
++        assert_eq!(p.sample(1., &input)[0].pose.y, 3.);
++        assert_eq!(p.state("main"), Some("end"));
++    }
++    #[test]
++    fn malformed_data_and_limits() {
++        for s in [
++            r#""main":{"states":{"default":{"animations":["missing"]}}}"#,
++            r#""main":{"states":{"default":{"transitions":[{"bad":1}]}}}"#,
++            r#""main":{"states":{"default":{"transitions":[{"default":"what()"}]}}}"#,
++            r#""main":{"states":{"default":{},"ysm-entry-lost":{}}}"#,
++            r#""main":{"states":{"default":{"blend_transition":-1}}}"#,
++        ] {
++            assert!(compile(s).is_err(), "{s}")
++        }
++        assert!(Program::compile(&model(), &[b"{"], &["main"]).is_err());
++        assert!(Program::compile(&model(), &[CLIPS, CLIPS], &["main"]).is_err());
++        assert!(expression(&"!".repeat(80)).is_err());
++        assert!(Track::parse(0, 0, &serde_json::json!({"NaN":[1,2,3]})).is_err());
++        assert!(Track::parse(0, 0, &serde_json::json!({"0":1,"0.0":2})).is_err());
++        let mut controllers = serde_json::Map::new();
++        for i in 0..7 {
++            let mut states = serde_json::json!({"default":{}});
++            if i < 6 {
++                states["ysm-entry-x"] = serde_json::json!({});
++            }
++            controllers.insert(
++                format!("main{}", ".x".repeat(i)),
++                serde_json::json!({"states":states}),
++            );
++        }
++        let data = serde_json::json!({"animation_controllers":controllers}).to_string();
++        assert!(
++            Program::compile(&model(), &[data.as_bytes()], &["main"])
++                .err()
++                .unwrap()
++                .contains("depth")
++        );
++    }
++    #[test]
++    fn math_precedence_and_discontinuous_keys() {
++        let input = Inputs::default();
++        let vars = Vars::new();
++        let mut f = Frame {
++            input: &input,
++            time: 0.5,
++            any: false,
++            all: false,
++        };
++        assert_eq!(
++            expression("1+2*3 == 7 && (3 > 2 || 0) ? math.abs(-5) : 0")
++                .unwrap()
++                .eval(&f, &vars),
++            5.
++        );
++        assert_eq!(expression("1/0").unwrap().eval(&f, &vars), 0.);
++        let track = Track::parse(
++            0,
++            0,
++            &serde_json::json!({"0":0,"1":{"pre":2,"post":4},"2":6}),
++        )
++        .unwrap();
++        assert_eq!(track.sample(&f, &vars), [1.; 3]);
++        f.time = 1.;
++        assert_eq!(track.sample(&f, &vars), [4.; 3]);
++    }
++
++    #[test]
++    fn equipment_builtin_and_smooth_tracks() {
++        let mut p = player(
++            r#""main":{"states":{"default":{"transitions":[{"ysm-builtin":"ctrl.hold('mainhand', '$minecraft:apple')"}]},"ysm-builtin":{"animations":["missing"]}}}"#,
++        );
++        let mut input = Inputs::default();
++        p.sample(0., &input);
++        assert!(!p.uses_builtin());
++        input.predicate("hold", "mainhand", "$minecraft:apple", true);
++        assert!(p.sample(1., &input).is_empty());
++        assert!(p.uses_builtin());
++        let f = Frame {
++            input: &input,
++            time: 0.5,
++            any: false,
++            all: false,
++        };
++        let track = Track::parse(
++            0,
++            0,
++            &serde_json::json!({"0":{"post":0,"lerp_mode":"catmullrom"},"1":2,"2":2}),
++        )
++        .unwrap();
++        assert_eq!(track.sample(&f, &Vars::new()), [1.; 3]);
++        let track = Track::parse(
++            0,
++            0,
++            &serde_json::json!({"0":{"post":0,"lerp_mode":"step"},"1":2}),
++        )
++        .unwrap();
++        assert_eq!(track.sample(&f, &Vars::new()), [0.; 3]);
++    }
++}
