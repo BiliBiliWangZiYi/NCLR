@@ -9,14 +9,29 @@ private final class FixtureProtocol: URLProtocol, @unchecked Sendable {
     override func startLoading() {
         let url = request.url!
         precondition(url.host == "fixture.invalid")
-        precondition(request.httpMethod == "POST")
+        let listing = url.path.hasSuffix("/models")
+        precondition(request.httpMethod == (listing ? "GET" : "POST"))
+        if listing { precondition(request.httpBody == nil && request.httpBodyStream == nil) }
         precondition(request.value(forHTTPHeaderField: "Authorization") == "Bearer demo-test")
         precondition(request.value(forHTTPHeaderField: "Cookie") == nil)
-        let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil,
+        let status = ["/denied/models": 401, "/unknown/models": 404, "/redirect/models": 307][url.path] ?? 200
+        let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil,
                                        headerFields: ["Content-Type": "application/json"])!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         if url.path.contains("/wait/") { return }
-        let data = url.path.contains("/excess/") ? Data(repeating: 32, count: 65537) : Checks.answer
+        let data: Data
+        if listing {
+            switch url.path {
+            case "/v1/models", "/custom/api/v2/models":
+                data = Data(#"{"data":[{"id":"z"},{"id":"a/b"},{"id":"z"},{"id":""},{"id":"bad id"},{}]}"#.utf8)
+            case "/empty/models": data = Data(#"{"data":[]}"#.utf8)
+            case "/excess/models": data = Data(repeating: 32, count: 2 * 1024 * 1024 + 1)
+            case "/bad/models", "/denied/models", "/unknown/models", "/redirect/models": data = Data("{}".utf8)
+            default: fatalError("unexpected model list path")
+            }
+        } else {
+            data = url.path.contains("/excess/") ? Data(repeating: 32, count: 65537) : Checks.answer
+        }
         client?.urlProtocol(self, didLoad: data)
         client?.urlProtocolDidFinishLoading(self)
     }
@@ -40,6 +55,46 @@ struct Checks {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [FixtureProtocol.self]
         return try await model.convert(input, configuration: config)
+    }
+
+    private static func catalog(_ path: String) async throws -> [String] {
+        let endpoint = try FabricModel.endpoint("https://fixture.invalid/" + path)
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [FixtureProtocol.self]
+        return try await FabricModel.listModels(at: endpoint, token: "demo-test", configuration: configuration)
+    }
+
+    private static func checkSettings(_ defaults: UserDefaults) throws {
+        let old = "https://fixture.invalid/custom/api/v2/chat/completions"
+        defaults.set(old, forKey: "fabric.model.endpoint")
+        defaults.set("old", forKey: "fabric.model.name")
+        var draft = FabricModelSettings(defaults: defaults)
+        precondition(draft.endpoint == old && draft.model == "old")
+        precondition(!draft.remote && draft.structured && !draft.direct)
+        draft.remote = true
+        draft.direct = true
+        draft.structured = false
+        draft.endpoint = "  https://fixture.invalid/v1/ "
+        draft.model = "  a/b  "
+        try draft.save(defaults: defaults)
+        let saved = FabricModelSettings(defaults: defaults)
+        guard case let .remote(url, name, key, structured, direct) = try saved.resolve(temporaryKey: "demo-test")
+        else { fatalError("lost online mode") }
+        precondition(url.absoluteString == "https://fixture.invalid/v1/chat/completions")
+        precondition(name == "a/b" && key == "demo-test" && !structured && direct)
+        precondition(!defaults.dictionaryRepresentation().values.contains { ($0 as? String) == "demo-test" })
+        draft.model = "bad name"
+        expectError { try draft.save(defaults: defaults) }
+        draft.model = "ok"
+        draft.endpoint = "http://fixture.invalid"
+        expectError { try draft.save(defaults: defaults) }
+        precondition(FabricModelSettings(defaults: defaults) == saved)
+        draft.remote = false
+        try draft.save(defaults: defaults)
+        var device = FabricModelSettings(defaults: defaults)
+        guard case .device = try device.resolve(temporaryKey: "") else { fatalError("lost device mode") }
+        device.remote = true
+        precondition(device == saved)
     }
 
     @MainActor
@@ -90,6 +145,18 @@ struct Checks {
                     #"{"choices":[{"message":{"content":"text"}}]}"#] {
             expectError { try FabricModel.content(Data(raw.utf8), status: 200) }
         }
+        for path in ["", "v1/", "custom/api/v2/chat/completions/"] {
+            let names = try await catalog(path)
+            precondition(names == ["a/b", "z"])
+        }
+        for path in ["empty", "bad", "denied", "unknown", "redirect", "excess"] {
+            do { _ = try await catalog(path); fatalError("accepted invalid model list") }
+            catch { precondition(error is FabricIssue) }
+        }
+        let listing = Task { try await catalog("wait") }
+        try await Task.sleep(nanoseconds: 100_000_000)
+        listing.cancel()
+        do { _ = try await listing.value; fatalError("expected list cancellation") } catch {}
         let response = try await simulate("demo")
         let result = try JSONDecoder().decode(FabricAnalysis.Choice.self, from: Data(response.utf8))
         precondition(response == valid && result.primary == 1 && result.secondary == -1)
@@ -109,6 +176,7 @@ struct Checks {
         let suite = "nclr.tests." + UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
+        try checkSettings(defaults)
         let selected = Set(report.jobs.map(\.id))
         let batch = FabricBatch(report: report, selection: selected.union(["protocol"]))
         precondition(batch.ids == selected && batch.groups.count == 1)
@@ -170,7 +238,7 @@ struct Checks {
             }
             print("ABI \(real.mods.count) mods, \(real.jobs.count) offers, \(all.groups.count) requests")
         }
-        print("Model transport, cancellation, consent boundary, checkpoint and partial acceptance passed")
+        print("Model settings, catalog, transport, cancellation, consent boundary, checkpoint and partial acceptance passed")
         print("On-device availability:", FabricModel.localStatus ?? "available")
     }
 }

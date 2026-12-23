@@ -459,24 +459,22 @@ private struct FabricConfirmPage: View {
     let batch: FabricBatch
     let confirm: (FabricBatch, FabricModel) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var remote = false
-    @State private var endpoint = UserDefaults.standard.string(forKey: "fabric.model.endpoint") ?? "https://api.openai.com/v1"
-    @State private var model = UserDefaults.standard.string(forKey: "fabric.model.name") ?? ""
+    @State private var settings = FabricModelSettings()
+    @State private var editing = false
     @State private var token = ""
-    @State private var structured = true
-    @State private var direct = false
-    @State private var remember = false
     @State private var stored = false
     @State private var error = ""
     @State private var asking = false
 
-    private var address: URL? { try? FabricModel.endpoint(endpoint) }
+    private var remote: Bool { settings.remote }
+    private var address: URL? { settings.address }
+    private var temporaryKey: String { token.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var issue: String? {
         if !remote { return FabricModel.localStatus }
-        if address == nil { return "请填写有效的 HTTPS 地址。" }
+        if address == nil { return "请在模型设置中检查服务地址。" }
         do {
-            try FabricModel.validateModel(model)
-            if !token.isEmpty || !stored { try FabricModel.validateToken(token) }
+            try FabricModel.validateModel(settings.model)
+            if !token.isEmpty || !stored { try FabricModel.validateToken(temporaryKey) }
         } catch { return error.localizedDescription }
         return nil
     }
@@ -485,17 +483,26 @@ private struct FabricConfirmPage: View {
         NavigationView {
             Form {
                 Section {
-                    Picker("执行方式", selection: $remote) {
-                        Text("设备模型").tag(false)
-                        Text("自备 API").tag(true)
-                    }.pickerStyle(.segmented)
-                    if remote { cloudSettings }
-                    else {
-                        Text("使用 Apple 智能的设备语言模型。分析片段留在本机。如不可用，可返回继续使用静态结果。")
-                            .font(.footnote).foregroundStyle(.secondary)
+                    Button { editing = true } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: remote ? "cloud" : "iphone").font(.title2)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(verbatim: settings.title).font(.headline).foregroundStyle(.primary)
+                                Text(verbatim: remote ? (address?.host ?? "检查服务地址") : "仅在本机处理")
+                                    .font(.subheadline).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Text("设置").fixedSize()
+                            Image(systemName: "chevron.right").font(.caption.bold())
+                        }.frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("fabric.semantic.settings")
+                    if remote && (!stored || !token.isEmpty) {
+                        SecureField("本次转换的 API 密钥", text: $token)
+                            .textInputAutocapitalization(.never).disableAutocorrection(true)
                     }
                     if let issue { Text(issue).font(.footnote).foregroundColor(.orange) }
-                } header: { Text("选择模型") }
+                } header: { Text("使用模型") }
                 Section {
                     Text("\(batch.ids.count) 项功能 · 合并为 \(batch.groups.count) 次推理")
                     let n = batch.groups.count
@@ -506,13 +513,13 @@ private struct FabricConfirmPage: View {
                          : "相同的证据只处理一次，每项结果都要通过本地验证。可以随时停止。")
                         .font(.footnote)
                     DisclosureGroup("共同提示词") { snippet(FabricModel.prompt) }
-                    if remote && direct { snippet(#"{"reasoning_effort":"none"}"#) }
+                    if remote && settings.direct { snippet(#"{"reasoning_effort":"none"}"#) }
                     ForEach(batch.groups.indices, id: \.self) { i in
                         let group = batch.groups[i]
                         DisclosureGroup("片段 \(i + 1) · \(group.jobs.count) 项") {
                             ForEach(group.jobs) { job in Text(verbatim: job.title).font(.caption) }
                             snippet(group.input)
-                            if remote && structured, let proposal = try? FabricProposal(group.input) {
+                            if remote && settings.structured, let proposal = try? FabricProposal(group.input) {
                                 Text("响应格式").font(.caption)
                                 snippet(String(decoding: proposal.schemaBytes, as: UTF8.self))
                             }
@@ -541,41 +548,17 @@ private struct FabricConfirmPage: View {
                                 isPresented: $asking, titleVisibility: .visible) {
                 Button(remote ? "发送 \(batch.groups.count) 次请求" : "仅在本机运行") { start() }
             } message: {
-                Text(remote ? "\(model)\n\(address?.absoluteString ?? "")\n仅发送预览中的片段。可能产生费用。" :
+                Text(remote ? "\(settings.model)\n\(address?.absoluteString ?? "")\n仅发送预览中的片段。可能产生费用。" :
                         "未通过验证的功能将保留静态结果。")
             }
-            .onChange(of: endpoint) { _ in token = ""; remember = false; direct = false; checkVault() }
-            .onChange(of: remote) { _ in token = ""; remember = false; checkVault() }
-        }.navigationViewStyle(.stack)
-    }
-
-    @ViewBuilder
-    private var cloudSettings: some View {
-        Text("兼容 OpenAI Chat Completions 的 HTTPS 接口")
-            .font(.footnote).foregroundStyle(.secondary)
-        TextField("服务地址", text: $endpoint)
-            .keyboardType(.URL).textInputAutocapitalization(.never).disableAutocorrection(true)
-        if let url = address { Text(verbatim: url.absoluteString).font(.caption).foregroundStyle(.secondary) }
-        TextField("模型名称", text: $model)
-            .textInputAutocapitalization(.never).disableAutocorrection(true)
-        Toggle("使用严格结构化输出", isOn: $structured)
-        Text("仅在接口不支持 JSON Schema 时关闭。两种方式都只接受本机提供的候选编号，失败不会自动重发。")
-            .font(.caption).foregroundStyle(.secondary)
-        Toggle("请求关闭额外推理", isOn: $direct)
-        Text("仅在模型支持 reasoning_effort = none 时开启，可减少等待和推理用量。")
-            .font(.caption).foregroundStyle(.secondary)
-        SecureField(stored ? "留空使用该接口已存密钥" : "API 密钥", text: $token)
-            .textInputAutocapitalization(.never).disableAutocorrection(true)
-        if !token.isEmpty { Toggle("密钥保存在本机钥匙串", isOn: $remember) }
-        if stored, let address {
-            Button("删除此接口的已存密钥", role: .destructive) {
-                do {
-                    try FabricVault.set(nil, for: address)
-                    token = ""
-                    checkVault()
-                } catch { self.error = error.localizedDescription }
+            .onAppear { checkVault() }
+            .sheet(isPresented: $editing, onDismiss: { checkVault() }) {
+                FabricModelSettingsPage(settings: settings, temporaryKey: token) { temporaryKey in
+                    settings = FabricModelSettings()
+                    token = temporaryKey
+                }
             }
-        }
+        }.navigationViewStyle(.stack)
     }
 
     private func snippet(_ value: String) -> some View {
@@ -594,21 +577,10 @@ private struct FabricConfirmPage: View {
 
     private func start() {
         guard issue == nil else { return }
-        if !remote {
-            confirm(batch, .device)
-            return
-        }
         do {
-            let url = try FabricModel.endpoint(endpoint)
-            let value = token.isEmpty ? (try FabricVault.read(url) ?? "") : token
-            try FabricModel.validateModel(model)
-            try FabricModel.validateToken(value)
-            if remember, !token.isEmpty { try FabricVault.set(value, for: url) }
-            UserDefaults.standard.set(url.absoluteString, forKey: "fabric.model.endpoint")
-            UserDefaults.standard.set(model, forKey: "fabric.model.name")
+            let model = try settings.resolve(temporaryKey: temporaryKey)
             token = ""
-            confirm(batch, .remote(url: url, model: model, token: value, structured: structured, direct: direct))
+            confirm(batch, model)
         } catch { self.error = error.localizedDescription }
     }
 }
-

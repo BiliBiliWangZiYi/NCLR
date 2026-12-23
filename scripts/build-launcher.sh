@@ -72,7 +72,7 @@ sources = [
     root / "ios/NCLRHomeAppearance.swift",
     root / "ios/NCLRLauncherPageContent.swift", root / "ios/NCLRLauncherPageContent.h",
     root / "ios/NCLRSemanticCore.swift", root / "ios/NCLRSemanticProgress.swift",
-    root / "ios/NCLRSemanticReview.swift", root / "ios/NCLRConversionActivity.swift",
+    root / "ios/NCLRModelSettings.swift", root / "ios/NCLRSemanticReview.swift", root / "ios/NCLRConversionActivity.swift",
     root / "scripts/build-launcher.sh", root / "scripts/check-launcher-source.sh",
     root / "scripts/test-wasm-std.py", root / "tools/fabric/SemanticChecks.swift",
     root / "ios/NCLRDownloadCenter.swift", root / "ios/NCLRDownloadCenter.h",

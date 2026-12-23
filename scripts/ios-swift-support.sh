@@ -59,7 +59,7 @@ nclr_compile_ios_sources() {
         local swift_sources=("$ROOT/ios/NCLRSidebar.swift")
         if nclr_uses_swift_page_content "$source"; then
             swift_sources+=("$ROOT/ios/NCLRLauncherPageContent.swift" "$ROOT/ios/NCLRHomeAppearance.swift")
-            swift_sources+=("$ROOT/ios/NCLRSemanticCore.swift" "$ROOT/ios/NCLRSemanticReview.swift"
+            swift_sources+=("$ROOT/ios/NCLRSemanticCore.swift" "$ROOT/ios/NCLRModelSettings.swift" "$ROOT/ios/NCLRSemanticReview.swift"
                 "$ROOT/ios/NCLRSemanticProgress.swift" "$ROOT/ios/NCLRConversionActivity.swift")
         fi
         if grep -Fq '#import "NCLRAccountSheets.h"' "$source"; then
@@ -179,6 +179,7 @@ expected = {
     b"fabric_screens.json", b"static container screens v2",
     b"fabric-screen-handler-api-v1:open_screen", b"fabric_source.json", b"choices.json",
     b"max_completion_tokens", b"/chat/completions", b"fabric.semantic.report",
+    b"nclr.settings.model", b"fabric.model.fetch", b"fabric.model.structured",
     b"polymer:sync/creative_tab/contents/add", b"duckmod:duck_variant", b"duck_spawn_egg",
     b"data/duckmod/horizon_entity_model/duck.json", b"duckmod:entity/duck/duck_cold_baby",
     b"netherite_nugget", b"Netherite Nuggets",

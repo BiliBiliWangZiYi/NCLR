@@ -930,6 +930,8 @@ private struct VirtualCursorOptions: View {
 private struct LauncherPage: View {
     let page: String
     @ObservedObject var model: LauncherPageModel
+    @State private var showingModelSettings = false
+    @State private var modelTitle = FabricModelSettings().title
     @State private var selectingMods = false
     @State private var selectedModIDs: Set<String> = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -1492,6 +1494,23 @@ private struct LauncherPage: View {
                 .buttonStyle(.plain)
                 .foregroundColor(model.color("accent"))
                 .accessibilityIdentifier("nclr.settings.background")
+            }
+            settingsCard(spacing: 0, vertical: 10) {
+                Button { showingModelSettings = true } label: {
+                    inputHeader("AI 模型（LLM）", icon: "sparkles") {
+                        Text(verbatim: modelTitle).font(.subheadline).lineLimit(1).truncationMode(.middle)
+                        Image(systemName: "chevron.right").font(.caption.bold())
+                    }
+                    .frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundColor(model.color("accent"))
+                .accessibilityIdentifier("nclr.settings.model")
+                text("为模组辅助转换选择本机模型，或连接在线服务。", 12, .regular, "body")
+            }
+            .onAppear { modelTitle = FabricModelSettings().title }
+            .sheet(isPresented: $showingModelSettings, onDismiss: { modelTitle = FabricModelSettings().title }) {
+                FabricModelSettingsPage()
             }
             settingsCard(spacing: 7) {
                 eyebrow("资源下载")

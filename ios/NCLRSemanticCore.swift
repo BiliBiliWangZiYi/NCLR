@@ -194,6 +194,50 @@ struct FabricCheckpoint: Codable {
     }
 }
 
+// Shared by the launcher and conversion preview. Credentials never enter defaults.
+struct FabricModelSettings: Equatable {
+    var remote: Bool
+    var endpoint: String
+    var model: String
+    var structured: Bool
+    var direct: Bool
+
+    init(defaults: UserDefaults = .standard) {
+        remote = defaults.bool(forKey: "fabric.model.remote")
+        endpoint = defaults.string(forKey: "fabric.model.endpoint") ?? "https://api.openai.com/v1"
+        model = defaults.string(forKey: "fabric.model.name") ?? ""
+        structured = defaults.object(forKey: "fabric.model.structured") as? Bool ?? true
+        direct = defaults.bool(forKey: "fabric.model.direct")
+    }
+
+    var address: URL? { try? FabricModel.endpoint(endpoint) }
+    var title: String { remote ? model : "Apple 设备模型" }
+
+    func save(key: String? = nil, defaults: UserDefaults = .standard) throws {
+        // Switching back to the device keeps the last saved online configuration.
+        if remote {
+            let url = try FabricModel.endpoint(endpoint)
+            let name = model.trimmingCharacters(in: .whitespacesAndNewlines)
+            try FabricModel.validateModel(name)
+            if let key, !key.isEmpty { try FabricVault.set(key, for: url) }
+            defaults.set(endpoint.trimmingCharacters(in: .whitespacesAndNewlines), forKey: "fabric.model.endpoint")
+            defaults.set(name, forKey: "fabric.model.name")
+            defaults.set(structured, forKey: "fabric.model.structured")
+            defaults.set(direct, forKey: "fabric.model.direct")
+        }
+        defaults.set(remote, forKey: "fabric.model.remote")
+    }
+
+    func resolve(temporaryKey: String) throws -> FabricModel {
+        guard remote else { return .device }
+        let url = try FabricModel.endpoint(endpoint)
+        try FabricModel.validateModel(model)
+        let key = temporaryKey.isEmpty ? try FabricVault.read(url) ?? "" : temporaryKey
+        try FabricModel.validateToken(key)
+        return .remote(url: url, model: model, token: key, structured: structured, direct: direct)
+    }
+}
+
 enum FabricVault {
     private static func query(_ address: URL) -> [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,
@@ -337,7 +381,7 @@ enum FabricModel {
     static func validateModel(_ name: String) throws {
         guard (1...192).contains(name.utf8.count),
               name.utf8.allSatisfy({ $0 > 32 && $0 < 127 }) else {
-            throw FabricIssue("请填写服务商提供的模型名称。")
+            throw FabricIssue("请从列表中选择模型，或填写服务商提供的模型 ID。")
         }
     }
 
@@ -359,7 +403,7 @@ enum FabricModel {
         }
         return try JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys, .withoutEscapingSlashes])
     }
-    static func content(_ data: Data, status: Int) throws -> String {
+    private static func checkStatus(_ status: Int) throws {
         switch status {
         case 200..<300: break
         case 300..<400: throw FabricIssue("已阻止接口重定向，请填写最终地址。")
@@ -368,6 +412,14 @@ enum FabricModel {
         case 429: throw FabricIssue("服务商限流或余额不足，稍后可重试。")
         default: throw FabricIssue("模型接口返回 HTTP \(status)，已保留原结果。")
         }
+    }
+
+    static func content(_ data: Data, status: Int) throws -> String {
+        try checkStatus(status)
+        return try decodeContent(data)
+    }
+
+    private static func decodeContent(_ data: Data) throws -> String {
         struct Answer: Decodable {
             struct Completion: Decodable {
                 struct Message: Decodable { let content: String? }
@@ -395,6 +447,64 @@ enum FabricModel {
         return s
     }
 
+    static func listModels(at address: URL, token: String,
+                           configuration: URLSessionConfiguration = .ephemeral) async throws -> [String] {
+        guard try endpoint(address.absoluteString) == address,
+              let url = URL(string: String(address.absoluteString.dropLast("/chat/completions".count)) + "/models")
+        else { throw FabricIssue("请检查服务地址。") }
+        let request = URLRequest(url: url)
+        let data = try await send(request, token: token, configuration: configuration, listing: true)
+        struct Catalog: Decodable {
+            struct Model: Decodable { let id: String? }
+            let data: [Model]
+        }
+        guard let catalog = try? JSONDecoder().decode(Catalog.self, from: data) else {
+            throw FabricIssue("无法识别模型列表，请手动填写模型 ID。")
+        }
+        let names = Set(catalog.data.compactMap(\.id).filter { (try? validateModel($0)) != nil })
+        guard !names.isEmpty else { throw FabricIssue("未找到可用模型，请检查权限或手动填写模型 ID。") }
+        return names.sorted()
+    }
+
+    private static func send(_ request: URLRequest, token: String,
+                             configuration: URLSessionConfiguration, listing: Bool) async throws -> Data {
+        try Task.checkCancellation()
+        try validateToken(token)
+        var request = request
+        request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        configuration.httpCookieStorage = nil
+        configuration.urlCredentialStorage = nil
+        configuration.urlCache = nil
+        configuration.httpShouldSetCookies = false
+        configuration.timeoutIntervalForRequest = listing ? 15 : 45
+        configuration.timeoutIntervalForResource = listing ? 30 : 90
+        let session = URLSession(configuration: configuration, delegate: FabricRequestPolicy(), delegateQueue: nil)
+        defer { session.invalidateAndCancel() }
+        do {
+            let (stream, response) = try await session.bytes(for: request)
+            guard let response = response as? HTTPURLResponse else { throw FabricIssue("无法读取模型接口响应。") }
+            let status = response.statusCode
+            if !(200..<300).contains(status) {
+                if listing && status >= 400 && ![401, 403, 429].contains(status) {
+                    throw FabricIssue("拉取失败（HTTP \(status)），请检查地址或手动填写模型 ID。")
+                }
+                try checkStatus(status)
+            }
+            let limit = listing ? 2 * 1024 * 1024 : 65536
+            var bytes = Data()
+            for try await byte in stream {
+                if bytes.count >= limit { throw FabricIssue(listing ? "模型列表过大，请手动填写模型 ID。" : "模型响应过大。") }
+                bytes.append(byte)
+            }
+            try Task.checkCancellation()
+            return bytes
+        } catch let error as URLError where error.code == .timedOut {
+            throw FabricIssue(listing ? "拉取超时，请重试或手动填写模型 ID。" :
+                              "模型请求超时，已保留进度。可检查网络或在接口支持时关闭额外推理。")
+        }
+    }
+
     func convert(_ input: String, configuration: URLSessionConfiguration = .ephemeral) async throws -> String {
         try Task.checkCancellation()
         let proposal = try FabricProposal(input)
@@ -416,36 +526,12 @@ enum FabricModel {
             throw FabricIssue("无法使用设备模型。")
         case let .remote(url, model, token, structured, direct):
             guard try Self.endpoint(url.absoluteString) == url else { throw FabricIssue("接口地址未通过校验。") }
-            try Self.validateToken(token)
             var request = URLRequest(url: url)
             request.httpMethod = "POST"
             request.httpBody = try Self.body(model: model, input: input, structured: structured, direct: direct)
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
-            configuration.httpCookieStorage = nil
-            configuration.urlCredentialStorage = nil
-            configuration.urlCache = nil
-            configuration.httpShouldSetCookies = false
-            configuration.timeoutIntervalForRequest = 45
-            configuration.timeoutIntervalForResource = 90
-            let session = URLSession(configuration: configuration, delegate: FabricRequestPolicy(), delegateQueue: nil)
-            defer { session.invalidateAndCancel() }
-            let stream: URLSession.AsyncBytes
-            let response: URLResponse
-            do {
-                (stream, response) = try await session.bytes(for: request)
-            } catch let error as URLError where error.code == .timedOut {
-                throw FabricIssue("模型请求超时，已保留进度。可检查网络或在接口支持时关闭额外推理。")
-            }
-            guard let response = response as? HTTPURLResponse else { throw FabricIssue("无法读取模型接口响应。") }
-            guard (200..<300).contains(response.statusCode) else { return try Self.content(Data(), status: response.statusCode) }
-            var bytes = Data()
-            for try await byte in stream {
-                if bytes.count >= 65536 { throw FabricIssue("模型响应过大。") }
-                bytes.append(byte)
-            }
-            try Task.checkCancellation()
-            return try proposal.resolve(Self.content(bytes, status: response.statusCode))
+            let bytes = try await Self.send(request, token: token, configuration: configuration, listing: false)
+            return try proposal.resolve(Self.decodeContent(bytes))
         }
     }
 }
