@@ -1,0 +1,160 @@
+diff --git a/crates/horizon-client-input/src/window.rs b/crates/horizon-client-input/src/window.rs
+--- a/crates/horizon-client-input/src/window.rs
++++ b/crates/horizon-client-input/src/window.rs
+@@ -82,4 +82,57 @@
+     pub has_screen: bool,
+     pub has_overlay: bool,
++}
++
++/// UIKit overlays can take key-window focus while the game is still visible.
++/// Only change the pacing context, never keyboard capture or pause state.
++pub fn ios_pacing(mut c: FrameContext, foreground: bool) -> FrameContext {
++    c.inactivity = InactivityFpsLimit::Minimized;
++    c.iconified |= !foreground;
++    c.focused = foreground && !c.iconified;
++    c
++}
++
++#[cfg(test)]
++mod ios_pacing_tests {
++    use super::*;
++
++    fn playing(ms: i64) -> FrameContext {
++        FrameContext {
++            inactivity: InactivityFpsLimit::Afk, iconified: false, focused: true,
++            exclusive_fullscreen: false, now_ms: ms, latest_input_ms: 0,
++            has_level: true, has_screen: false, has_overlay: false,
++        }
++    }
++
++    #[test]
++    fn held_touch_and_inventory_never_halve_foreground_fps() {
++        assert_eq!(framerate_limit(60, playing(60_001)), 30);
++        assert_eq!(framerate_limit(60, playing(600_001)), 10);
++        for ms in [0, 60_000, 60_001, 600_001, 3_600_000] {
++            for cap in [30, 60, 90, 120] {
++                for screen in [false, true, false] {
++                    let mut c = playing(ms);
++                    c.has_screen = screen;
++                    c.focused = !screen;
++                    c.exclusive_fullscreen = true;
++                    assert_eq!(framerate_limit(cap, ios_pacing(c, true)), cap);
++                }
++            }
++        }
++    }
++
++    #[test]
++    fn ios_background_minimize_resume_and_menu() {
++        let mut c = playing(700_000);
++        c.focused = false;
++        assert_eq!(framerate_limit(60, ios_pacing(c, false)), 10);
++        assert_eq!(framerate_limit(60, ios_pacing(c, true)), 60);
++        c.iconified = true;
++        assert_eq!(framerate_limit(120, ios_pacing(c, true)), 10);
++        c.iconified = false;
++        c.has_level = false;
++        c.has_screen = true;
++        assert_eq!(framerate_limit(120, ios_pacing(c, true)), 60);
++    }
+ }
+
+diff --git a/crates/horizon-client/src/entry.rs b/crates/horizon-client/src/entry.rs
+--- a/crates/horizon-client/src/entry.rs
++++ b/crates/horizon-client/src/entry.rs
+@@ -70,4 +70,19 @@
+ #[cfg(target_os = "ios")]
+ static IOS_TOUCHES_IDLE: AtomicBool = AtomicBool::new(false);
++
++#[cfg(target_os = "ios")]
++static IOS_GAME_FOREGROUND: AtomicBool = AtomicBool::new(true);
++
++#[cfg(target_os = "ios")]
++pub fn set_ios_game_foreground(active: bool) {
++    IOS_GAME_FOREGROUND.store(active, Ordering::Relaxed);
++}
++
++pub(crate) fn ios_game_foreground() -> bool {
++    #[cfg(target_os = "ios")]
++    return IOS_GAME_FOREGROUND.load(Ordering::Relaxed);
++    #[cfg(not(target_os = "ios"))]
++    false
++}
+
+ #[cfg(target_os = "ios")]
+diff --git a/crates/horizon-client/src/game/runtime/window_handler.rs b/crates/horizon-client/src/game/runtime/window_handler.rs
+--- a/crates/horizon-client/src/game/runtime/window_handler.rs
++++ b/crates/horizon-client/src/game/runtime/window_handler.rs
+@@ -456,4 +456,9 @@
+         // `frame_limit_answer`) only for a frame that never draws.
+         self.framerate_limit_answer = None;
++        #[cfg(target_os = "ios")]
++        if crate::entry::ios_game_foreground() && !crate::entry::ios_touches_idle() {
++            // Held sticks and buttons need not produce a new window event.
++            self.last_input = Instant::now();
++        }
+         // The shell's floating touch-settings panel is modal: it owns the touches.
+         #[cfg(target_os = "ios")]
+@@ -676,5 +681,5 @@
+             // waiting 16 ms: iOS presents at the display's refresh rate, and
+             // the old 60 Hz wait capped 120 Hz ProMotion devices too.
+-            event_loop.set_control_flow(if self.focused {
++            event_loop.set_control_flow(if crate::entry::ios_game_foreground() {
+                 ControlFlow::Poll
+             } else {
+@@ -767,4 +772,8 @@
+     fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
+         let this_window = self.window.as_ref().is_some_and(|window| window.id() == id);
++        #[cfg(target_os = "ios")]
++        if this_window && matches!(&event, WindowEvent::Touch(_)) {
++            self.last_input = Instant::now();
++        }
+         // The floating panel is modal on every page, including the title page.
+         #[cfg(target_os = "ios")]
+diff --git a/crates/horizon-client/src/game/interface/options.rs b/crates/horizon-client/src/game/interface/options.rs
+--- a/crates/horizon-client/src/game/interface/options.rs
++++ b/crates/horizon-client/src/game/interface/options.rs
+@@ -983,11 +983,14 @@
+             has_overlay: false,
+         };
+-        resolve_framerate_limit(
+-            framerate_limit(self.settings.max_fps as i32, context),
++        #[cfg(target_os = "ios")]
++        let context = horizon_client::window::ios_pacing(context, crate::entry::ios_game_foreground());
++        let base = framerate_limit(self.settings.max_fps as i32, context);
++        let answer = resolve_framerate_limit(
++            base,
+             |limit| {
+                 let limit = self.settings.horizon.battery_limit(
+                     limit,
+                     context.has_level,
+-                    self.focused,
++                    context.focused,
+                 );
+                 #[cfg(target_os = "ios")]
+@@ -1016,5 +1019,5 @@
+             |hooked| {
+                 self.native_framerate_limit(
+-                    self.focused,
++                    context.focused,
+                     context.iconified,
+                     self.title.is_none(),
+@@ -1022,5 +1025,17 @@
+                 );
+             },
+-        )
++        );
++        #[cfg(target_os = "ios")]
++        {
++            use std::sync::atomic::{AtomicI32, Ordering};
++            static LAST: AtomicI32 = AtomicI32::new(-1);
++            if LAST.swap(answer.value, Ordering::Relaxed) != answer.value {
++                log::info!("iOS pacing: requested={} base={} effective={} focus={} minimized={} battery={} framegen={}",
++                    self.settings.max_fps, base, answer.value, self.focused, context.iconified,
++                    self.settings.horizon.battery,
++                    self.renderer.as_ref().and_then(|r| r.frame_generation_share()).unwrap_or(0.0));
++            }
++        }
++        answer
+     }
+     /// `FramerateLimitTracker.getFramerateLimit`: the Max Framerate option,

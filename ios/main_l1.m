@@ -88,6 +88,7 @@ extern void horizon_ios_gamepad_state(uint32_t buttons, float left_x, float left
                                       float right_x, float right_y, float left_trigger,
                                       float right_trigger);
 extern void horizon_ios_set_touches_idle(int idle);
+extern void horizon_ios_set_game_foreground(int active);
 extern void horizon_ios_gamepad_device(int family);
 extern unsigned long long horizon_ios_take_rumble(void);
 extern void horizon_ios_set_touch_option(int option, double value);
@@ -726,6 +727,7 @@ static void NCLRUpdatePressure(bool foreground, bool warning, uint64_t now, size
 }
 
 static void NCLRSetPressureForeground(bool foreground) {
+    horizon_ios_set_game_foreground(foreground ? 1 : 0);
     pthread_mutex_lock(&NCLRPressureLock);
     NCLRPressureForeground = foreground;
     NCLRUpdatePressure(foreground, false, NCLRMonotonicMs(),

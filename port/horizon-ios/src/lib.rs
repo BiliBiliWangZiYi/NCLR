@@ -381,6 +381,15 @@ pub extern "C" fn horizon_ios_text_key(usage: u16, pressed: i32) {
     let _ = (usage, pressed);
 }
 
+/// Lifecycle state for pacing, independent of the key window and input capture.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_set_game_foreground(active: i32) {
+    #[cfg(target_os = "ios")]
+    horizon_client::entry::set_ios_game_foreground(active != 0);
+    #[cfg(not(target_os = "ios"))]
+    let _ = active;
+}
+
 /// UIKit knows when the last finger or pencil has left the display.
 #[unsafe(no_mangle)]
 pub extern "C" fn horizon_ios_set_touches_idle(idle: i32) {

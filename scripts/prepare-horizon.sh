@@ -107,6 +107,7 @@ COMPAT_PATCH="$ROOT/patches/nclr-legacy-waterlogging.patch"
 compat_applied=false
 POINTER_PATCH="$ROOT/patches/nclr-menu-pointer.patch"
 CHAT_PATCH="$ROOT/patches/nclr-chat-keyboard.patch"
+ACTIVE_PACING_PATCH="$ROOT/patches/nclr-ios-active-pacing.patch"
 MODEL_PREVIEW_PATCH="$ROOT/patches/nclr-model-preview.patch"
 MODEL_PICKER_PATCH="$ROOT/patches/nclr-model-picker.patch"
 OPEN_MODELS_PATCH="$ROOT/patches/nclr-open-models.patch"
@@ -249,6 +250,9 @@ check_current_overlays() {
     fi
     if [ "$preview_applied" = true ]; then
         set -- "$@" "$MODEL_PREVIEW_PATCH"
+    fi
+    if apply_horizon_patch --reverse --check "$ACTIVE_PACING_PATCH" 2>/dev/null; then
+        set -- "$@" "$ACTIVE_PACING_PATCH"
     fi
     python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$@"
 }
@@ -569,6 +573,9 @@ if [ "$picker_applied" = false ]; then
 fi
 if [ "$preview_applied" = false ]; then
     apply_horizon_patch "$MODEL_PREVIEW_PATCH"
+fi
+if ! apply_horizon_patch --reverse --check "$ACTIVE_PACING_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$ACTIVE_PACING_PATCH"
 fi
 python3 "$ROOT/scripts/brand-client.py" "$HORIZON_DIR"
 
