@@ -103,6 +103,7 @@ sources = [
     root / "patches/nclr-entity-skins.patch",
     root / "patches/nclr-ysm-animation.patch",
     root / "patches/nclr-ysm-effects.patch",
+    root / "patches/nclr-ysm-language.patch",
     root / "patches/nclr-mobile-guest-stack.patch",
     root / "patches/nclr-switcher-cycle.patch",
     root / "patches/nclr-wasm-call-budget.patch",

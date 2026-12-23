@@ -197,7 +197,7 @@ fn draw_fox(
 }
 ```
 
-渲染采样只入队。下一次可写的客户端回调中调用 `cache.take_effects(uuid)`，或对独立播放器调用 `player.take_effects()`。取出后释放缓存锁，再把结果传给下面的函数。示例中的 `dust` 是模组已注册的简单粒子键，坐标由模组换算成世界坐标。只有示例映射的别名会播放。未知别名、无效坐标或宿主拒绝时 `emit` 返回 `false`。声音仅在本客户端播放。`bind_to_actor` 保留在事件中供模组处理，单次发射不会自动跟随骨骼。
+渲染采样只入队。下一次可写的客户端回调中调用 `cache.take_effects(uuid)`，或对独立播放器调用 `player.take_effects()`。取出后释放缓存锁，再把结果传给下面的函数。示例中的 `dust` 是模组已注册的简单粒子键，此处演示直接传入世界坐标。下方的资源映射接口也能自动计算骨骼挂点。只有示例映射的别名会播放。未知别名、无效坐标或宿主拒绝时 `emit` 返回 `false`。声音仅在本客户端播放。`bind_to_actor` 保留在事件中供模组处理，单次发射不会自动跟随骨骼。
 
 ```rust
 use mod_api::{ClientHost, ParticleKey, ParticleOptions, entity_skins::ysm::Effect};
@@ -222,7 +222,67 @@ fn play(
 
 - 每个 UUID 独立排队，取出后清空。重复采样不会重放。换肤、重载、停止跟踪或时间回退会丢弃积压事件。每个状态或片段最多 256 条事件，每个播放器最多缓存 128 条。长时间跳帧只补最近 8 个循环，每个活动层一次最多处理 256 条时间表记录。不同层按根控制器顺序处理。
 - `q.delta_time` 是本次采样距上次采样的秒数。支持 `v.` 持久变量、`t.` 临时变量、`c.` 上下文输入、`??` 缺省值、复合赋值和带局部计算的返回表达式，例如 `t.a = v.gain ?? 1; return math.lerp(0.5, 1, t.a);`。状态和时间表脚本可以写持久变量，数值返回表达式只允许写临时变量。
-- 新增最值、限幅、幂、开方、指数、自然对数、反三角、四舍五入、截断、取模、角度归一、线性及最短角插值、Hermite 平滑等函数。例子包括 `math.atan2(1,0)`、`math.lerprotate(170,-170,0.5)` 和 `q.in_range(q.life_time,1,3)`。表达式拒绝未知函数或错误参数数量。未实现任意循环、数组、随机函数和通用字符串运算。
+- 新增最值、限幅、幂、开方、指数、自然对数、反三角、四舍五入、截断、取模、角度归一、线性及最短角插值、Hermite 平滑等函数。例子包括 `math.atan2(1,0)`、`math.lerprotate(170,-170,0.5)` 和 `q.in_range(q.life_time,1,3)`。表达式拒绝未知函数或错误参数数量。
+
+### 字符串、数组、循环与随机数
+
+以下字段演示在控制器文件顶层声明数组，在进入状态时选择动作并累加数值。用 `input.set_string("context.prefix", "fox_")?` 提供前缀，也可用 `Inputs::set_array` 覆盖文件内的数组。
+
+```json
+{
+  "arrays": {
+    "array.actions": ["idle", "wave"],
+    "array.weights": [1, 2, 3]
+  },
+  "animation_controllers": {
+    "maid.misc": {
+      "states": {
+        "default": {
+          "on_entry": [
+            "v.action = c.prefix + array.actions[math.random_integer(0,1)];",
+            "v.sum = 0; for_each(t.w, array.weights, { v.sum += t.w; });",
+            "loop(3, { v.sum += 1; v.sum >= 8 ? break; });"
+          ],
+          "transitions": [{"wave": "v.action == 'fox_wave'"}]
+        },
+        "wave": {"animations": ["wave"]}
+      }
+    }
+  }
+}
+```
+
+示例需要同时提供 `wave` 动画，并把 `maid.misc` 放进根控制器列表。用 `Player::string`、`Player::number` 查看变量。
+
+- 单引号字符串支持拼接、相等和不等比较，比较区分大小写。字符串上限为 512 字节，拼接超限保留左值。数值运算中的字符串作零处理。
+- 数组只读，元素支持数字、布尔值和字符串。每个数组 1 到 1024 项。下标截断为整数，负值取第一项，过大则按长度循环。未知数组读取为零。
+- `loop` 与 `for_each` 支持嵌套、`break`、`continue` 和条件跳出。单次循环上限 1024，每个实体每次采样共享 8192 步语句及迭代预算，耗尽后停止执行剩余脚本语句。
+- `math.random(min,max)` 为浮点随机数，`math.random_integer(min,max)` 包含两端。`math.die_roll(count,min,max)` 和 `math.die_roll_integer` 累加最多 128 次投掷。皮肤缓存用 UUID 初始化独立序列。独立播放器可调用 `seed`。重复绘制同一采样时刻不重新投掷。
+
+### 粒子挂点与资源映射
+
+使用 SDK 映射表把事件别名关联到游戏资源。先在注册阶段申请粒子键，下面的 `particle` 对应 `minecraft:cloud`。根据实际模型修改骨骼名或路径。每个模型编译一次映射并缓存，重载时同步重建。
+
+```rust
+use mod_api::{ClientHost, ModelPart, ParticleKey, PartOverride, entity_skins::ysm::{Effect, Resources}};
+
+fn prepare(model: &ModelPart, particle: ParticleKey) -> Result<Resources, String> {
+    Resources::compile(model, br#"{
+      "sound_effects": {"step": "minecraft:block.grass.step"},
+      "particle_effects": {"dust": "minecraft:cloud"},
+      "locators": {"foot": {"bone": "body/leg", "offset": [0, 6, 0]}}
+    }"#, |id| (id == "minecraft:cloud").then_some(particle))
+}
+
+fn play_frame(
+    resources: &Resources, host: &mut dyn ClientHost, events: Vec<Effect>,
+    pose: &[PartOverride], origin: [f64; 3], body_yaw: f32, scale: f32,
+) -> usize {
+    resources.emit(host, events, pose, origin, body_yaw, scale, [0.0, 0.02, 0.0])
+}
+```
+
+将 `animated_frame` 返回的姿势和对应实体的事件一起传入。挂点偏移使用骨骼局部像素。SDK 逐级计算缩放、ZYX 旋转和平移，再应用传入的整体缩放、身体朝向和世界原点。传入参数应与绘制时一致。可用 `Resources::position` 单独求坐标。没有指定挂点的粒子从实体原点发射，指定了不存在的挂点则跳过。映射表支持简单粒子，复杂粒子参数仍使用前面的自定义回调。跳帧积压事件按传入的姿势发射，不重建历史姿势。
 
 这是公开 JSON 格式的子集。尚未实现任意 MoLang 脚本、自动插槽排序或特定第三方模组的内置动作。其他未识别的扩展字段可能被忽略。文件选择器可复制 `.ysm`，SDK 不包含加密容器解析器。
 
