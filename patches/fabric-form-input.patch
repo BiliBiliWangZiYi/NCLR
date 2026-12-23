@@ -117,7 +117,7 @@ diff --git a/crates/horizon-client/src/game/runtime/control.rs b/crates/horizon-
                      self.mod_browser_text(None, true);
                      return Ok(());
                  }
-+                Screen::Inventory if self.fabric_form_typing() {
++                Screen::Inventory if self.fabric_form_typing() => {
 +                    self.fabric_form_text(None, true);
 +                    return Ok(());
 +                }

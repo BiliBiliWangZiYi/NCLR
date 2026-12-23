@@ -489,7 +489,7 @@ pub(super) fn scan_jar(
                 || name.starts_with("assets/")
                 || name.starts_with("data/")
                 || seen.contains(&name)
-                || !runtime::binary_name(&name.replace('/', '.'))
+                || !runtime::binary_name(&name.replace('/', "."))
                 || size == 0
                 || size > (*supplement).min(256 * 1024)
             {
