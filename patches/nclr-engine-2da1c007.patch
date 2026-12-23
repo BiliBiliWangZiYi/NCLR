@@ -90918,3 +90918,69 @@ index fbfaf50..2a35d40 100644
 -}
 +}
 \ No newline at end of file
+--- a/crates/horizon-mod-vocab/src/host/players.rs
++++ b/crates/horizon-mod-vocab/src/host/players.rs
+@@ -520,6 +520,12 @@
+     /// there is no logged-in client world or the chest armor slot is empty.
+     #[access(ClientSetup)]
+     fn local_chest_armor(&self) -> Option<ItemStack>;
++    /// Side: client.
++    /// The local player's offhand stack, `None` when there is no logged-in
++    /// client world or the offhand slot is empty. Lets a recipe viewer or HUD
++    /// mod preview offhand food without a server round trip.
++    #[access(ClientSetup)]
++    fn local_offhand(&self) -> Option<ItemStack>;
+     /// Side: client.
+     /// Swap the local player's chest armor (container slot 501) with an inventory slot
+     /// `slot` (0..36) using pickup clicks, as a player dragging the chest armor would. True
+--- a/crates/horizon-client/src/game/modding/native_client_session.rs
++++ b/crates/horizon-client/src/game/modding/native_client_session.rs
+@@ -354,6 +354,12 @@
+     pub(in crate::game) fn local_chest_armor(&self) -> Option<horizon_client::items::ItemStack> {
+         self.native_session()?;
+         self.armor[1].clone()
++    }
++
++    /// `PlayersClientHost::local_offhand`: the local player's offhand stack.
++    pub(in crate::game) fn local_offhand(&self) -> Option<horizon_client::items::ItemStack> {
++        self.native_session()?;
++        self.offhand.clone()
+     }
+ 
+     /// Returns true when the open screen's menu maps the given inventory slot `s`
+--- a/abi/nclr-wire-contract.json
++++ b/abi/nclr-wire-contract.json
+@@ -1487,7 +1487,7 @@
+     "crates/horizon-mod-vocab/src/host/network.rs": "dd39b19f145060ddd23b783d6631f450b8cd7427bffd1cfa5d8118be04fe3300",
+     "crates/horizon-mod-vocab/src/host/payload_tokens.rs": "f946ba346c929584768b207b181860168b425ab13e0ec19928f3e77832340d5e",
+     "crates/horizon-mod-vocab/src/host/payloads.rs": "b5630a0b177cbf6dd9911ea78b3ec73e89e7b1596fe8fbe7af096f944c67bcfc",
+-    "crates/horizon-mod-vocab/src/host/players.rs": "0cfc8118e1261147fc6367f83dc7e1ccb573e7976852bd808e3b8f5a5b1a8785",
++    "crates/horizon-mod-vocab/src/host/players.rs": "6ddedebad825bea651ec82f27943724c17b4792852972bda1e6fa4e6de904c87",
+     "crates/horizon-mod-vocab/src/host/projectiles.rs": "aaff884413ea780be343ce34ecf0b91a27db04a12b69c66c7961394cea9b1055",
+     "crates/horizon-mod-vocab/src/host/raids.rs": "90740fb77da2601b13bd0ad1d6ced2e0e06fa95333b69340a00b07c323a4ecf2",
+     "crates/horizon-mod-vocab/src/host/recipe_properties.rs": "e4489fa0c9176767ef2ee2be97831f3a06d80e9e0b5e1056be2cb3faf7802f3f",
+@@ -1751,9 +1751,10 @@
+     "crates/horizon-mod-vocab/src/client/mob_projectile.rs": "91233a7b68ca1b7f9c28b9a996955390705c39927f7f2a562deb4f646848f3df",
+     "crates/horizon-mod-vocab/src/exports/mob_projectile.rs": "9687dbe1880471ee09b0a6158893b7e4b0a22a46684b4f38009d74b3fe5d40cf",
+     "crates/horizon-mod-vocab/src/hooks/mob_projectile_launch.rs": "db1c787cd36d8de52728c28e4b4f31cff5dc033e4aadcdfe4081fa0a9694ea15",
+-    "crates/horizon-mod-vocab/src/hooks/placement_input.rs": "064f21b385718ab146b588cec7354832302c08dd57c15c7979bfa3a77098b977"
++    "crates/horizon-mod-vocab/src/hooks/placement_input.rs": "064f21b385718ab146b588cec7354832302c08dd57c15c7979bfa3a77098b977",
++    "crates/horizon-client/src/game/modding/native_client_session.rs": "58613006a7c00e0cf10d2e510bd5b4c30d4f44d55307be44bed2e27f1069fc6c"
+   },
+-  "generated_host_sha256": "92f031c0455c08d162e560924a0c584a4328e05c919c6662dd2f9cc4c0743e5d",
++  "generated_host_sha256": "68fb4b6c4dc11f5ca162f00e00e07c6f5b3adba470e8b1b8e6e264b22a0f38e3",
+   "imports": [
+     {
+       "id": 0,
+@@ -12224,6 +12225,11 @@
+       "id": 2093,
+       "owner": "ClientHost",
+       "method": "recipe_fluids"
++    },
++    {
++      "id": 2094,
++      "owner": "ClientHost",
++      "method": "local_offhand"
+     }
+   ],
+   "exports": [
