@@ -1,0 +1,200 @@
+diff --git a/crates/horizon-client-render/src/gfx/pack_post.wgsl b/crates/horizon-client-render/src/gfx/pack_post.wgsl
+index 0f7d422..552ab90 100644
+--- a/crates/horizon-client-render/src/gfx/pack_post.wgsl
++++ b/crates/horizon-client-render/src/gfx/pack_post.wgsl
+@@ -60,7 +60,20 @@ fn vs_screen(@builtin(vertex_index) i: u32) -> Full {
+
+ @fragment
+ fn fs_copy(v: Full) -> @location(0) vec4<f32> {
+-    return textureSample(source, linear, v.uv);
++    // Both final and colortex0 reach this pass. Contract the interpolation
++    // ramp only on enlarged axes. Preserve the original gradients for mips.
++    let size = vec2<f32>(textureDimensions(source));
++    let dx = dpdx(v.uv);
++    let dy = dpdy(v.uv);
++    let footprint = (abs(dx) + abs(dy)) * size;
++    let texel = v.uv * size;
++    let delta = texel - floor(texel) - 0.5;
++    // Keep at least half a texel of transition to avoid shimmering in motion.
++    let gain = 1.0 / clamp(footprint, vec2(0.5), vec2(1.0));
++    let center = floor(texel) + 0.5;
++    let at = center + sign(delta) * max(vec2(0.0), 0.5 - (0.5 - abs(delta)) * gain);
++    let uv = select(v.uv, at / size, footprint < vec2(0.999));
++    return textureSampleGrad(source, linear, uv, dx, dy);
+ }
+
+ // One level of a buffer's mip chain from the level above (6.1.7): a box filter, the average
+diff --git a/crates/horizon-shaders/src/translate/mod.rs b/crates/horizon-shaders/src/translate/mod.rs
+index ff8d1c9..7519c3e 100644
+--- a/crates/horizon-shaders/src/translate/mod.rs
++++ b/crates/horizon-shaders/src/translate/mod.rs
+@@ -420,6 +420,11 @@ fn translate(
+     f.gbuffers = gbuffers.is_some();
+     v.paged_maps = gbuffers.is_some_and(|g| g.paged_maps);
+     f.paged_maps = v.paged_maps;
++    // Only Horizon terrain inputs expose this attribute. Entity textures,
++    // shadow passes and full-screen programs retain their original sampling.
++    f.terrain_atlas = !shadow && gbuffers.is_some_and(|g| {
++        g.attributes.iter().any(|a| a.0 == "at_midBlock")
++    });
+     let mut errors: Vec<Error> = v
+         .errors
+         .drain(..)
+@@ -2506,6 +2511,53 @@ in VertexData {{ {member} }} vIn;
+         }
+     }
+
++    #[test]
++    fn nclr_terrain_clarity_preserves_explicit_lod_and_non_terrain_reads() {
++        let vertex = "#version 120\nvarying vec2 uv;\nvoid main() { gl_Position = ftransform(); uv = gl_MultiTexCoord0.st; }\n";
++        let fragment = r#"#version 120
++uniform sampler2D gtexture;
++uniform sampler2D texture;
++uniform sampler2D tex;
++uniform sampler2D lightmap;
++varying vec2 uv;
++void main() {
++    gl_FragData[0] = texture2D(gtexture, uv) + texture2D(texture, uv)
++        + texture2D(tex, uv, -0.5) + texture2DLod(gtexture, uv, 1.0)
++        + textureGrad(gtexture, uv, dFdx(uv), dFdy(uv)) + texture2D(lightmap, uv);
++}
++"#;
++        let files = [
++            ("shaders/gbuffers_terrain.vsh", vertex),
++            ("shaders/gbuffers_terrain.fsh", fragment),
++        ];
++        let pack = Pack::from_zip_bytes("clarity.zip", zip(&files)).unwrap();
++        let m = Macros::standard();
++        let v = preprocess(&pack, "gbuffers_terrain.vsh", &m);
++        let f = preprocess(&pack, "gbuffers_terrain.fsh", &m);
++        for (attr, shadow, expected) in [
++            ("at_midBlock", false, 3),
++            ("horizonTier", false, 0),
++            ("at_midBlock", true, 0),
++        ] {
++            let inputs = GbuffersInputs {
++                body: "    hz_Vertex = vec4(0.0, 0.0, 0.0, 1.0);\n".into(),
++                attributes: vec![(attr, "vec4", "vec4(0.0)")],
++                ..Default::default()
++            };
++            let p = super::translate(&v, &f, Target::Buffers, Some(&inputs), shadow)
++                .unwrap_or_else(|e| panic!("{e:?}"));
++            let bodies: String = p.fragment.functions.iter()
++                .map(|(_, f)| format!("{:?}", f.body))
++                .chain([format!("{:?}", p.fragment.entry_points[0].function.body)])
++                .collect();
++            let count: usize = p.fragment.functions.iter()
++                .filter(|(_, f)| f.name.as_deref() == Some("hz_terrainRead"))
++                .map(|(h, _)| bodies.matches(&format!("function: {h:?}")).count())
++                .sum();
++            assert_eq!(count, expected);
++        }
++    }
++
+     #[test]
+     fn paged_maps_read_through_their_page_table() {
+         let vsh = "#version 120\nvarying vec2 uv;\nvoid main() { gl_Position = ftransform(); uv = gl_MultiTexCoord0.st; }\n";
+diff --git a/crates/horizon-shaders/src/translate/rewrite.rs b/crates/horizon-shaders/src/translate/rewrite.rs
+index d34824e..82e351a 100644
+--- a/crates/horizon-shaders/src/translate/rewrite.rs
++++ b/crates/horizon-shaders/src/translate/rewrite.rs
+@@ -56,6 +56,9 @@ impl Stage<'_> {
+         if self.paged_maps && self.tokens.iter().any(|t| PAGED_NAMES.contains(t)) {
+             p.push_str(PAGED_READ);
+         }
++        if self.terrain_atlas {
++            p.push_str(TERRAIN_READ);
++        }
+         // Helpers for the integer samplers declared, where a texture call could read one.
+         if self.tokens.iter().any(|t| integer_call(t).is_some()) {
+             let mut types: Vec<_> = self
+@@ -169,6 +172,14 @@ impl Stage<'_> {
+             (sampler_ty.get(name) == Some(&"sampler2D") && !params.contains_key(name))
+                 .then(|| format!("hz_depth_linear.{}", ['x', 'y', 'z', 'w'][k]))
+         };
++        let terrain = |j: usize, params: &HashMap<String, String>, hidden: &[(&str, usize, i32)]| {
++            let name = self.tokens[j];
++            self.terrain_atlas
++                && matches!(name, "gtexture" | "texture" | "tex")
++                && sampler_ty.get(name) == Some(&"sampler2D")
++                && !params.contains_key(name)
++                && !hidden.iter().any(|&(h, from, _)| h == name && j >= from)
++        };
+         // `normals` or `specular` as declared, when they are paged maps (`PAGED_READ`).
+         let paged = |j: usize, params: &HashMap<String, String>, hidden: &[(&str, usize, i32)]| {
+             let name = self.tokens[j];
+@@ -529,6 +540,17 @@ impl Stage<'_> {
+                 write!(out, "{t}, hz_s_{t}").unwrap();
+                 continue;
+             }
++            if sampler.is_some()
++                && calls.last().is_some_and(|&(callee, _, arg)| {
++                    arg == 0 && matches!(callee, "texture" | "texture2D")
++                })
++                && prev(i).is_some_and(|j| self.tokens[j] == "(")
++                && next(i).is_some_and(|j| self.tokens[j] == ",")
++                && terrain(i, &params, &hidden)
++            {
++                write!(out, "{t}, hz_s_{t}").unwrap();
++                continue;
++            }
+             // An integer sampler sampled as a float one is (`integer_call`): our helper takes its
+             // texture and sampler.
+             if let Some(ty) = sampler
+@@ -608,6 +630,15 @@ impl Stage<'_> {
+                 out.push_str(helper);
+                 continue;
+             }
++            if called
++                && matches!(t, "texture" | "texture2D")
++                && let Some(a) = next(i).and_then(next)
++                && next(a).is_some_and(|j| self.tokens[j] == ",")
++                && terrain(a, &params, &hidden)
++            {
++                out.push_str("hz_terrainRead");
++                continue;
++            }
+             if called
+                 && let Some(helper) = paged_call(t)
+                 && (t != "textureSize2D" || legacy_size_call)
+@@ -1287,3 +1318,20 @@ pub(super) fn attribute_value(name: &str, ty: &str) -> String {
+         _ => format!("{ty}(0)"),
+     }
+ }
++
++// Match terrain.wgsl's magnification rule while preserving the original
++// derivatives for mip choice and grazing-angle anisotropic filtering.
++const TERRAIN_READ: &str = r#"
++vec4 hz_terrainRead(texture2D t, sampler s, vec2 uv) {
++    vec2 size = vec2(textureSize(sampler2D(t, s), 0));
++    vec2 dx = dFdx(uv), dy = dFdy(uv);
++    vec2 span = clamp((abs(dx) + abs(dy)) * size, vec2(0.001), vec2(1.0));
++    vec2 p = uv * size;
++    vec2 edge = floor(p + 0.5);
++    vec2 at = edge + clamp((p - edge) / span, vec2(-0.5), vec2(0.5));
++    return textureGrad(sampler2D(t, s), at / size, dx, dy);
++}
++vec4 hz_terrainRead(texture2D t, sampler s, vec2 uv, float bias) {
++    return texture(sampler2D(t, s), uv, bias);
++}
++"#;
+diff --git a/crates/horizon-shaders/src/translate/scan.rs b/crates/horizon-shaders/src/translate/scan.rs
+index 88565f1..c96789e 100644
+--- a/crates/horizon-shaders/src/translate/scan.rs
++++ b/crates/horizon-shaders/src/translate/scan.rs
+@@ -55,6 +55,7 @@ pub(super) struct Stage<'p> {
+     pub(super) gbuffers: bool,
+     /// `normals` and `specular` are paged maps (`GbuffersInputs::paged_maps`).
+     pub(super) paged_maps: bool,
++    pub(super) terrain_atlas: bool,
+     /// The pack's fragment outputs, declared again with their locations.
+     pub(super) frag_outs: Vec<(u32, String)>,
+     /// Narrow outputs copied into their vec4 after the pack's `main`.
+@@ -406,6 +407,7 @@ impl<'p> Stage<'p> {
+             frag_coord: false,
+             gbuffers: false,
+             paged_maps: false,
++            terrain_atlas: false,
+             replaced: HashMap::new(),
+             inits: Vec::new(),
+             literal_globals: Vec::new(),

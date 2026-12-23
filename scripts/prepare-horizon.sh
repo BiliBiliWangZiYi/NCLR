@@ -107,6 +107,7 @@ COMPAT_PATCH="$ROOT/patches/nclr-legacy-waterlogging.patch"
 compat_applied=false
 POINTER_PATCH="$ROOT/patches/nclr-menu-pointer.patch"
 CHAT_PATCH="$ROOT/patches/nclr-chat-keyboard.patch"
+SHADER_CLARITY_PATCH="$ROOT/patches/nclr-shader-clarity.patch"
 REGLASS_PATCH="$ROOT/patches/nclr-reglass.patch"
 DELIVERY_PATCH="$ROOT/patches/nclr-frame-delivery.patch"
 ACTIVE_PACING_PATCH="$ROOT/patches/nclr-ios-active-pacing.patch"
@@ -217,7 +218,11 @@ if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$RETURN_PATCH"
     return_applied=true
 fi
 
-# Delivery updates the present thread and the iOS cap calculation.
+# Independent shader and GUI overlays are checked on existing engine trees too.
+clarity_applied=false
+if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$SHADER_CLARITY_PATCH" 2>/dev/null; then
+    clarity_applied=true
+fi
 reglass_applied=false
 if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$REGLASS_PATCH" 2>/dev/null; then
     reglass_applied=true
@@ -289,6 +294,9 @@ check_current_overlays() {
     fi
     if [ "$reglass_applied" = true ]; then
         set -- "$@" "$REGLASS_PATCH"
+    fi
+    if [ "$clarity_applied" = true ]; then
+        set -- "$@" "$SHADER_CLARITY_PATCH"
     fi
     python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$@"
 }
@@ -627,6 +635,9 @@ if [ "$delivery_applied" = false ]; then
 fi
 if [ "$reglass_applied" = false ]; then
     apply_horizon_patch "$REGLASS_PATCH"
+fi
+if [ "$clarity_applied" = false ]; then
+    apply_horizon_patch "$SHADER_CLARITY_PATCH"
 fi
 python3 "$ROOT/scripts/brand-client.py" "$HORIZON_DIR"
 
