@@ -107,6 +107,7 @@ COMPAT_PATCH="$ROOT/patches/nclr-legacy-waterlogging.patch"
 compat_applied=false
 POINTER_PATCH="$ROOT/patches/nclr-menu-pointer.patch"
 CHAT_PATCH="$ROOT/patches/nclr-chat-keyboard.patch"
+OPEN_MODELS_PATCH="$ROOT/patches/nclr-open-models.patch"
 YSM_LANGUAGE_PATCH="$ROOT/patches/nclr-ysm-language.patch"
 YSM_EFFECTS_PATCH="$ROOT/patches/nclr-ysm-effects.patch"
 YSM_PATCH="$ROOT/patches/nclr-ysm-animation.patch"
@@ -142,7 +143,14 @@ RETURN_PATCH="$ROOT/patches/nclr-launcher-return.patch"
 ysm_applied=false
 effects_applied=false
 language_applied=false
-if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$YSM_LANGUAGE_PATCH" 2>/dev/null; then
+models_applied=false
+if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$OPEN_MODELS_PATCH" 2>/dev/null; then
+    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENTITY_SKINS_PATCH" "$YSM_PATCH" "$YSM_EFFECTS_PATCH" "$YSM_LANGUAGE_PATCH" "$OPEN_MODELS_PATCH"
+    ysm_applied=true
+    effects_applied=true
+    language_applied=true
+    models_applied=true
+elif [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$YSM_LANGUAGE_PATCH" 2>/dev/null; then
     python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$ENTITY_SKINS_PATCH" "$YSM_PATCH" "$YSM_EFFECTS_PATCH" "$YSM_LANGUAGE_PATCH"
     ysm_applied=true
     effects_applied=true
@@ -209,6 +217,9 @@ check_current_overlays() {
     fi
     if [ "$language_applied" = true ]; then
         set -- "$@" "$YSM_LANGUAGE_PATCH"
+    fi
+    if [ "$models_applied" = true ]; then
+        set -- "$@" "$OPEN_MODELS_PATCH"
     fi
     python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$@"
 }
@@ -517,6 +528,9 @@ if [ "$effects_applied" = false ]; then
 fi
 if [ "$language_applied" = false ]; then
     apply_horizon_patch "$YSM_LANGUAGE_PATCH"
+fi
+if [ "$models_applied" = false ]; then
+    apply_horizon_patch "$OPEN_MODELS_PATCH"
 fi
 python3 "$ROOT/scripts/brand-client.py" "$HORIZON_DIR"
 

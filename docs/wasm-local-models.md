@@ -79,7 +79,6 @@ fn render(
 
 ## 存档与释放
 
-`selected(uuid)` 返回可持久化的皮肤 ID。需要重进恢复时，将 UUID 和皮肤 ID 按世界保存到模组数据，在下次加载相应模型后用 `select(uuid, &id)` 恢复。不要持久化渲染句柄。模组自行决定存档时机。
 
 `reset(uuid)` 只重置一只。实体永久删除时清除对应选择。暂时离开视野不需要重置。`unload(host, &id)` 释放一套资源并清除引用它的选择。切换维度或离开世界时，在 `client_level_unload` 调用 `clear(host)`，重新进入后再加载。
 
@@ -287,3 +286,44 @@ fn play_frame(
 这是公开 JSON 格式的子集。尚未实现任意 MoLang 脚本、自动插槽排序或特定第三方模组的内置动作。其他未识别的扩展字段可能被忽略。文件选择器可复制 `.ysm`，SDK 不包含加密容器解析器。
 
 格式参考 [YSM 动画控制器](https://github.com/YesSteveModel/YSM-Wiki-Issues/blob/main/docs/notes/wiki/模型包制作/动画控制器.md) 和 [基岩版控制器文档](https://learn.microsoft.com/en-us/minecraft/creator/reference/content/animationsreference/examples/animationcontroller)。跟踪进度见 [#79](https://github.com/NativeCraftLauncherRust/NCLR/issues/79)。
+
+## 开放模型目录与两只狐狸的换肤示例
+
+把完整目录放到模组数据目录的 `models/fox/` 下。iOS 单文件选择器不会自动复制目录结构。这里读取开放的 `ysm.json` 和相对路径引用的资源，不支持加密的单文件模型。
+
+用 `local_pack::discover(host.data_files(), "models")` 扫描当前目录和下一层目录。示例使用 `files.player.model.main` 指向含骨骼和方块的 Bedrock 几何文件，`texture` 数组依次放红狐与雪狐的 PNG 路径。动画文件在 `animation` 映射中，控制器文件在 `animation_controllers` 列表中。把示例里的 `main` 换成实际根控制器名。静态模型传 `&[]`。暂不支持多边形网格。
+
+世界键由模组提供，使用稳定、不同且符合文件名规则的标识，最长 96 字节。进入世界调用 `enter_world`，玩家确认时调用 `choose_pair`，重进时只调用前者。存档在 `skin-selections/<世界键>.json`，最多 4096 个 UUID。写入失败时本次选择仍可能在内存中生效，应提示玩家并重试保存。退出时调用 `skins.clear(host)` 释放资源。
+
+```rust
+use mod_api::{ClientHost, Identifier, entity_skins::{EntitySkins, local_pack::Pack}};
+
+pub fn enter_world(host: &mut dyn ClientHost, world: &str) -> Result<EntitySkins, String> {
+    let files = host.data_files();
+    let mut skins = EntitySkins::new(&Identifier::from_parts("maid", "fox").unwrap());
+    skins.restore_world(files, world)?;
+    for (index, name) in ["red", "snow"].into_iter().enumerate() {
+        let id = Identifier::from_parts("maid", name).unwrap();
+        if let Err(e) = Pack::load(files, "models/fox", index, &["main"])
+            .and_then(|pack| pack.install(&mut skins, host, id))
+        {
+            skins.clear(host);
+            return Err(e);
+        }
+    }
+    Ok(skins)
+}
+
+pub fn choose_pair(host: &dyn ClientHost, skins: &mut EntitySkins,
+                   world: &str, first: u128, second: u128) -> Result<(), String> {
+    if first == second || first == 0 || second == 0 {
+        return Err("expected two distinct UUIDs".into());
+    }
+    for (uuid, name) in [(first, "red"), (second, "snow")] {
+        if !skins.select(uuid, &Identifier::from_parts("maid", name).unwrap()) {
+            return Err(format!("missing skin {name}"));
+        }
+    }
+    skins.save_world(host.data_files(), world)
+}
+```
