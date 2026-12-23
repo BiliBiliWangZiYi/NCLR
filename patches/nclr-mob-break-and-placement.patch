@@ -1,0 +1,783 @@
+diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
+--- a/abi/nclr-wire-contract.json
++++ b/abi/nclr-wire-contract.json
+@@ -58,7 +58,7 @@
+     "crates/horizon-mod-api-gen/src/surface/wire_forms.rs": "c657e56ec23889c4d1ecdcfd4aa2dbcf7a3319d140cca2b4482787056c062ae6",
+     "crates/horizon-mod-api-gen/src/wire/append.rs": "699b60fbf2231b7a182f0ee27b6a17ac7a1854d07403e321ef5aad1c0423d2d0",
+     "crates/horizon-mod-api-gen/src/wire/borrowed.rs": "886d570ad909aad2e890d4d52c82147e63919aeda2a0e142ac7b29bc0578fcca",
+-    "crates/horizon-mod-api-gen/src/wire/calls.rs": "9e3e8617e84280aeba50956db6bdeb376bd86656839517c31d717974d7862e5a",
++    "crates/horizon-mod-api-gen/src/wire/calls.rs": "cd1b636bac6c4076f074ce235ea2ef68b60ade01afaf94c6485223e1b82e3b2c",
+     "crates/horizon-mod-api-gen/src/wire/host.rs": "ac7c43cd1d43218bf610396c069a7850c2833fca1cf230bb98991192356151fb",
+     "abi/nclr-call-adapters.json": "30c293fb450132417cd35946ce98937b3b9ee9a18603da3611458741df71096e",
+     "crates/horizon-mod-wasm/src/calls.rs": "9cd315c892569e0cd09680169c0b218a558dd53ea77a7fa0795e4b3f641d090a",
+@@ -1456,7 +1456,7 @@
+     "crates/horizon-mod-vocab/src/host/client_render.rs": "4e7a1f273394ef142589b3286ef94700095528c4d8c56e291d9088975da67c21",
+     "crates/horizon-mod-vocab/src/host/client_text.rs": "aeca454244499160e58aa8ae02a2f23178ac490c71063b9446e36c2d94739ad2",
+     "crates/horizon-mod-vocab/src/host/client_view.rs": "cc5e618eb66508be7b68f98dd0bc10ff3aa34e233fb5e83adecb55143034bee4",
+-    "crates/horizon-mod-vocab/src/host/config.rs": "68df0ffe48d7e622d966e4fb044cfcc139a6d61354fac5325957fb99d5f3755c",
++    "crates/horizon-mod-vocab/src/host/config.rs": "f49bfb5a9867b7afa9f1e7d18f15339c3bc1816a6a86bd5f40af94de67ac008a",
+     "crates/horizon-mod-vocab/src/host/data_maps.rs": "c201c051b1e7fac305248a461b6600b0d061e24d9714fdf40aa7e9450e502afa",
+     "crates/horizon-mod-vocab/src/host/diagnostics.rs": "87ffa5d9bc175e62bb9f7852c046f13e07342a62613ea8a8a5b228c15a28987f",
+     "crates/horizon-mod-vocab/src/host/displays.rs": "bee84c3189a807ee5a630517d6a5254cd5d1b2a373640ad1a92bfd360c1f12c7",
+@@ -1480,7 +1480,7 @@
+     "crates/horizon-mod-vocab/src/host/menus.rs": "9d1c59c90cd9d3bb42e633d77367b6419c7408fcc207392d78169df5cdba0fa0",
+     "crates/horizon-mod-vocab/src/host/merchants.rs": "d63769bf0ba36f8e3f8b575b4bc99d219f019eaacb4f6fd88cd9f7116315aa82",
+     "crates/horizon-mod-vocab/src/host/minecarts.rs": "aa83e8c727d3dfb96120ea5919f334f2a64c4327dbb883e4246d31ca8728e24b",
+-    "crates/horizon-mod-vocab/src/host/mobs.rs": "4e0d132904a80462061f0ae8f73f4711770d4b9bd4bcd7fad751e0345e81bfe4",
++    "crates/horizon-mod-vocab/src/host/mobs.rs": "dba3c0a00c7f85b0bcb94f614b668459e18e00160b331980898de442709d2eab",
+     "crates/horizon-mod-vocab/src/host/mod_enchantments.rs": "dd243a8226bd082acf645b27923040c3ae90925c2f84829214c1bcbff07b9215",
+     "crates/horizon-mod-vocab/src/host/mod_slots.rs": "5238726913c4c42ba934c3f9145e258e435c21a3deed5d20837d533be884b34d",
+     "crates/horizon-mod-vocab/src/host/mod_state.rs": "ca127c02aaef103b07ce242971a92cb9d7472b5d86c5582e06fd5d311982d8eb",
+@@ -1751,9 +1751,10 @@
+     "crates/horizon-mod-vocab/src/client/mob_projectile.rs": "91233a7b68ca1b7f9c28b9a996955390705c39927f7f2a562deb4f646848f3df",
+     "crates/horizon-mod-vocab/src/exports/mob_projectile.rs": "9687dbe1880471ee09b0a6158893b7e4b0a22a46684b4f38009d74b3fe5d40cf",
+     "crates/horizon-mod-vocab/src/hooks/mob_projectile_launch.rs": "db1c787cd36d8de52728c28e4b4f31cff5dc033e4aadcdfe4081fa0a9694ea15",
+-    "crates/horizon-mod-vocab/src/hooks/placement_input.rs": "064f21b385718ab146b588cec7354832302c08dd57c15c7979bfa3a77098b977"
++    "crates/horizon-mod-vocab/src/hooks/placement_input.rs": "064f21b385718ab146b588cec7354832302c08dd57c15c7979bfa3a77098b977",
++    "crates/horizon-mod-vocab/src/hooks/placement_target_input.rs": "7cc28ecabd237eba52fbabbdfeccabda9f8b0abb15755f9c599106215a5c60bb"
+   },
+-  "generated_host_sha256": "7a364ddf6239fade91ec85a10e121aa4fce75d40c5d281c2afdb79454dc10173",
++  "generated_host_sha256": "e69bfacf88b9009494bf05226088886695a061c8066c215103901a2eb5ff539e",
+   "imports": [
+     {
+       "id": 0,
+@@ -12209,6 +12210,21 @@
+       "id": 2090,
+       "owner": "BackendMut",
+       "method": "entity_set_riding_offset"
++    },
++    {
++      "id": 2091,
++      "owner": "BackendMut",
++      "method": "mob_break_block"
++    },
++    {
++      "id": 2092,
++      "owner": "BackendMut",
++      "method": "mob_stop_breaking_block"
++    },
++    {
++      "id": 2093,
++      "owner": "ClientHost",
++      "method": "preview_placement_at"
+     }
+   ],
+   "exports": [
+@@ -17361,6 +17377,11 @@
+       "id": 299241672,
+       "owner": "Hooks",
+       "method": "wasm_mob_goal"
++    },
++    {
++      "id": 701446605,
++      "owner": "Hooks",
++      "method": "placement_target_input"
+     }
+   ],
+   "legacy_payload_projection": {
+diff --git a/crates/horizon-client/src/data_import.rs b/crates/horizon-client/src/data_import.rs
+--- a/crates/horizon-client/src/data_import.rs
++++ b/crates/horizon-client/src/data_import.rs
+@@ -175,7 +175,7 @@
+         assert_eq!(seen.len(), 1);
+         assert_eq!(seen[0].2, ["ysm", "zip"]);
+         assert!(
+-            seen[0].1.ends_with("horizon-mod-data/ysm"),
++            std::path::Path::new(&seen[0].1).ends_with("horizon-mod-data/ysm"),
+             "destination is the mod's data root: {}",
+             seen[0].1
+         );
+diff --git a/crates/horizon-client/src/game/mobs/creatures/mob_breaking.rs b/crates/horizon-client/src/game/mobs/creatures/mob_breaking.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/horizon-client/src/game/mobs/creatures/mob_breaking.rs
+@@ -0,0 +1,187 @@
++//! NCLR: mobs breaking blocks with mining progress (`mob_break_block`).
++//!
++//! A job belongs to one mob and one block. Each server creature tick adds the
++//! block's `BlockBehaviour.getDestroyProgress` from hardness, the mob's
++//! main-hand tool speed and whether it is on the ground, sends the changing
++//! crack stage to players within 32 blocks, and breaks the block through the
++//! game's own `MobEvent::BreakBlock` once the progress reaches 1.
++
++use super::*;
++use horizon_client::mobs::{MobBreakJob, MobEvent};
++use horizon_items::mining::{DestroySpeedModifiers, destroy_progress, destroy_speed};
++
++/// How far the block's centre may be from the mob's feet while it breaks it.
++const MOB_BREAK_REACH: f64 = 6.0;
++
++fn within_reach(mob: &Mob, pos: [i32; 3]) -> bool {
++    let dx = mob.position.x - (f64::from(pos[0]) + 0.5);
++    let dy = mob.position.y - (f64::from(pos[1]) + 0.5);
++    let dz = mob.position.z - (f64::from(pos[2]) + 0.5);
++    dx * dx + dy * dy + dz * dz <= MOB_BREAK_REACH * MOB_BREAK_REACH
++}
++
++impl Game<'_> {
++    /// The block state `mob_id` may start breaking at `pos` now, or None when
++    /// the mob is stale, dead, removed or out of reach, the block is air or
++    /// unbreakable, or griefing / `canEntityDestroy` refuses.
++    fn mob_break_target(&self, mob_id: u32, pos: [i32; 3]) -> Option<horizon_world::registry::BlockStateId> {
++        let mob = self
++            .mobs
++            .iter()
++            .find(|m| m.id == mob_id && !m.removed && m.alive())?;
++        if !within_reach(mob, pos) {
++            return None;
++        }
++        let state = self.world.block(pos[0], pos[1], pos[2]);
++        let (is_air, hardness) = {
++            let facts = self.res.facts();
++            let facts = facts.get(state);
++            (self.res.facts().is_air(state), facts.hardness)
++        };
++        if is_air || !hardness.is_finite() || hardness < 0.0 {
++            return None;
++        }
++        if !self.can_entity_grief(Some(mob_id)) {
++            return None;
++        }
++        if !self.entity_may_destroy(mob_id, pos, true) {
++            return None;
++        }
++        Some(state)
++    }
++
++    /// `ServerLevel.destroyBlockProgress` for a mob's job: `-1` removes its
++    /// crack; stages 0..=9 show it.
++    fn clear_mob_break_crack(&mut self, mob_id: u32, job: &MobBreakJob) {
++        if job.stage >= 0 {
++            self.server_destroy_block_progress(mob_id as i32, job.pos, -1);
++        }
++    }
++
++    /// NCLR host call `mob_break_block`'s game side (mob id already resolved).
++    pub(in crate::game) fn mob_break_block_by_id(
++        &mut self,
++        mob_id: u32,
++        pos: [i32; 3],
++        drop: bool,
++    ) -> bool {
++        if !self.is_logical_server() {
++            return false;
++        }
++        if let Some(job) = self.mob_break_jobs.get(&mob_id) {
++            if job.pos == pos {
++                let still_valid = self.mob_break_target(mob_id, pos) == Some(job.state);
++                if still_valid {
++                    if let Some(job) = self.mob_break_jobs.get_mut(&mob_id) {
++                        job.drop = drop;
++                    }
++                    return true;
++                }
++                self.mob_stop_breaking_by_id(mob_id);
++                return false;
++            }
++            // Another block: the old job is over before the new one starts.
++            self.mob_stop_breaking_by_id(mob_id);
++        }
++        let Some(state) = self.mob_break_target(mob_id, pos) else {
++            return false;
++        };
++        self.mob_break_jobs.insert(
++            mob_id,
++            MobBreakJob {
++                pos,
++                drop,
++                state,
++                progress: 0.0,
++                stage: -1,
++            },
++        );
++        true
++    }
++
++    /// NCLR host call `mob_stop_breaking_block`'s game side (mob id resolved).
++    /// True if a job was stopped and its crack removed.
++    pub(in crate::game) fn mob_stop_breaking_by_id(&mut self, mob_id: u32) -> bool {
++        let Some(job) = self.mob_break_jobs.remove(&mob_id) else {
++            return false;
++        };
++        self.clear_mob_break_crack(mob_id, &job);
++        true
++    }
++
++    /// Advance every mob's block-breaking job one server tick. A job that can
++    /// no longer continue is dropped and its crack removed; one that reached
++    /// progress 1 breaks its block through `MobEvent::BreakBlock`.
++    pub(in crate::game) fn tick_mob_break_jobs(&mut self) -> Result<()> {
++        if self.mob_break_jobs.is_empty() {
++            return Ok(());
++        }
++        let ids: Vec<u32> = self.mob_break_jobs.keys().copied().collect();
++        for mob_id in ids {
++            let Some(job) = self.mob_break_jobs.remove(&mob_id) else {
++                continue;
++            };
++            if self.mob_break_target(mob_id, job.pos) != Some(job.state) {
++                self.clear_mob_break_crack(mob_id, &job);
++                continue;
++            }
++            let Some((held, on_ground)) = self
++                .mobs
++                .iter()
++                .find(|m| m.id == mob_id && !m.removed && m.alive())
++                .map(|m| (m.extra.main_hand_stack().cloned(), m.on_ground))
++            else {
++                self.clear_mob_break_crack(mob_id, &job);
++                continue;
++            };
++            let (name, requires_tool, hardness) = {
++                let facts = self.res.facts();
++                let facts = facts.get(job.state);
++                (facts.name.clone(), facts.requires_tool, facts.hardness)
++            };
++            let per_tick = if hardness <= 0.0 {
++                1.0
++            } else {
++                let harvest = self.items().has_correct_tool_for_drops(
++                    held.as_ref(),
++                    requires_tool,
++                    &name,
++                );
++                let tool_speed = self.items().mining_speed(held.as_ref(), &name);
++                let modifiers = DestroySpeedModifiers {
++                    on_ground,
++                    ..Default::default()
++                };
++                destroy_progress(hardness, harvest, destroy_speed(tool_speed, &modifiers))
++            };
++            if !per_tick.is_finite() || per_tick <= 0.0 {
++                self.clear_mob_break_crack(mob_id, &job);
++                continue;
++            }
++            let progress = job.progress + per_tick;
++            if progress >= 1.0 {
++                self.clear_mob_break_crack(mob_id, &job);
++                self.handle_mob_events(vec![MobEvent::BreakBlock {
++                    pos: job.pos,
++                    drop: job.drop,
++                    by: Some(mob_id),
++                    breaker: None,
++                }])?;
++                continue;
++            }
++            let stage = ((progress * 10.0) as i32).clamp(0, 9);
++            if stage != job.stage {
++                self.server_destroy_block_progress(mob_id as i32, job.pos, stage);
++            }
++            self.mob_break_jobs.insert(
++                mob_id,
++                MobBreakJob {
++                    progress,
++                    stage,
++                    ..job
++                },
++            );
++        }
++        Ok(())
++    }
++}
+\ No newline at end of file
+diff --git a/crates/horizon-client/src/game/mobs/creatures/mod.rs b/crates/horizon-client/src/game/mobs/creatures/mod.rs
+--- a/crates/horizon-client/src/game/mobs/creatures/mod.rs
++++ b/crates/horizon-client/src/game/mobs/creatures/mod.rs
+@@ -13,6 +13,7 @@
+ mod death_tail;
+ mod hoglin_target;
+ mod invisible_pass;
++mod mob_breaking;
+ #[path = "../../creatures/mob_conversion.rs"]
+ mod mob_conversion;
+ mod mob_projectile_launch;
+@@ -1489,7 +1490,10 @@
+         let ticked =
+             horizon_client::spans::time("tick_creature_entities", || self.tick_creature_entities());
+         self.dismount_underwater_mob_riders();
+-        ticked
++        ticked?;
++        // NCLR: advance the mobs breaking blocks (`mob_break_block`) after the
++        // mobs' own ticks, so a job started from an entity tick progresses at once.
++        self.tick_mob_break_jobs()
+     }
+     /// `DistanceManager.inEntityTickingRange` in an entity-ticking chunk
+     /// (block coordinates), from every player's tickets (`update_chunk_tickets`).
+diff --git a/crates/horizon-client/src/game/modding/native_mob_breaking.rs b/crates/horizon-client/src/game/modding/native_mob_breaking.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/horizon-client/src/game/modding/native_mob_breaking.rs
+@@ -0,0 +1,102 @@
++//! NCLR: `mob_break_block` and `mob_stop_breaking_block` host calls.
++use super::{Game, commands::Target};
++use mod_api::MobRef;
++
++impl Game<'_> {
++    /// Start or continue `mob` breaking the block at `pos` (`mob_break_block`).
++    pub(super) fn mob_break_block(&mut self, mob: MobRef, pos: [i32; 3], drop: bool) -> bool {
++        let Some(Target::Mob(id)) = self.native_entity_target(mob.entity()) else {
++            return false;
++        };
++        self.mob_break_block_by_id(id, pos, drop)
++    }
++
++    /// Stop `mob`'s block-breaking job and remove its crack (`mob_stop_breaking_block`).
++    pub(super) fn mob_stop_breaking_block(&mut self, mob: MobRef) -> bool {
++        let Some(Target::Mob(id)) = self.native_entity_target(mob.entity()) else {
++            return false;
++        };
++        self.mob_stop_breaking_by_id(id)
++    }
++}
++#[cfg(test)]
++mod tests {
++    use super::super::native_entity_refs::tests::{bind_local_player, with_game};
++    use horizon_client::mobs::Mob;
++    use horizon_client::{chunk::Chunk, motion::PlayerMotion};
++    use horizon_core::geometry::Vec3;
++    use mod_api::MobRef;
++    use std::sync::Arc;
++
++    fn level(game: &mut super::Game<'_>) {
++        game.options.dedicated = Some(Vec::new());
++        for (x, z) in (-1..=1).flat_map(|x| (-1..=1).map(move |z| (x, z))) {
++            let mut chunk = Chunk::empty(x, z);
++            chunk.lit = true;
++            game.world.chunks.insert((x, z), Arc::new(chunk));
++        }
++        let stone = game
++            .pack
++            .assets
++            .registry
++            .default_state("minecraft:stone")
++            .unwrap();
++        for x in 0..16 {
++            for z in 0..16 {
++                game.world.set(x, 64, z, stone).unwrap();
++            }
++        }
++        game.player = Some(PlayerMotion::new(game.motion, Vec3::ZERO).unwrap());
++        bind_local_player(game, 20, 123);
++    }
++
++    fn add(game: &mut super::Game<'_>, id: u32, name: &str, at: Vec3) -> MobRef {
++        let kind = game.res.mob_types().get(name).unwrap().clone();
++        let mut m = Mob::new(id, kind, at, 0.0);
++        m.on_ground = true;
++        game.mobs.push(m);
++        game.mob(game.entity(id).unwrap()).unwrap()
++    }
++
++    #[test]
++    #[ignore = "daily"]
++    fn breaks_with_progress_and_only_removes_when_done() {
++        with_game(|game| {
++            level(game);
++            let dirt = game
++                .pack
++                .assets
++                .registry
++                .default_state("minecraft:dirt")
++                .unwrap();
++            game.world.set(4, 65, 3, dirt).unwrap();
++            let zombie = add(game, 40, "minecraft:zombie", Vec3::new(3.5, 65.0, 3.5));
++            assert!(game.mob_break_block(zombie, [4, 65, 3], true));
++            assert_eq!(game.world.block(4, 65, 3), dirt);
++            game.world.game_time += 1;
++            game.tick_mobs().unwrap();
++            assert_eq!(game.world.block(4, 65, 3), dirt);
++            let job = game.mob_break_jobs.get(&40).unwrap();
++            assert!(job.progress > 0.0 && job.progress < 1.0);
++            assert!((0..=9).contains(&job.stage));
++            assert_eq!(job.stage, (job.progress * 10.0) as i32);
++            let mut ticks = 1;
++            while game.world.block(4, 65, 3) == dirt && ticks < 120 {
++                game.world.game_time += 1;
++                game.tick_mobs().unwrap();
++                ticks += 1;
++            }
++            assert_ne!(game.world.block(4, 65, 3), dirt);
++            assert!(game.mob_break_jobs.get(&40).is_none());
++
++            game.world.set(4, 65, 3, dirt).unwrap();
++            assert!(game.mob_break_block(zombie, [4, 65, 3], false));
++            assert!(game.mob_stop_breaking_block(zombie));
++            for _ in 0..30 {
++                game.world.game_time += 1;
++                game.tick_mobs().unwrap();
++            }
++            assert_eq!(game.world.block(4, 65, 3), dirt);
++        });
++    }
++}
+diff --git a/crates/horizon-client/src/game/native_hooks/shared.rs b/crates/horizon-client/src/game/native_hooks/shared.rs
+--- a/crates/horizon-client/src/game/native_hooks/shared.rs
++++ b/crates/horizon-client/src/game/native_hooks/shared.rs
+@@ -2994,6 +2994,40 @@
+     ) {
+         self.fire_placement_input(call);
+     }
++    pub(in crate::game) fn native_placement_target_input(
++        &mut self,
++        call: mod_api::__private::PlacementTargetInputCall<'_>,
++    ) {
++        self.fire_placement_target_input(call);
++    }
++
++    fn placement_hit_at(
++        &self,
++        pos: [i32; 3],
++        hit: mod_api::BlockHit,
++    ) -> Option<super::Hit> {
++        let (eye, _) = self.aim()?;
++        if !matches!(hit.face, [1 | -1, 0, 0] | [0, 1 | -1, 0] | [0, 0, 1 | -1]) {
++            return None;
++        }
++        let mut distance = 0.0;
++        for (i, coordinate) in hit.point.iter().enumerate() {
++            if !(0.0..=1.0).contains(&(coordinate - f64::from(pos[i]))) {
++                return None;
++            }
++            distance += (coordinate - eye[i]).powi(2);
++        }
++        if distance > self.block_reach.powi(2) {
++            return None;
++        }
++        Some(super::Hit { pos, face: hit.face, point: hit.point, inside: hit.inside })
++    }
++
++    fn placement_target_allowed(&self, pos: [i32; 3]) -> bool {
++        (self.world.shape.min_y..self.world.shape.max_y()).contains(&pos[1])
++            && self.border.contains(f64::from(pos[0]), f64::from(pos[2]))
++            && self.world.is_loaded_at(pos[0], pos[1], pos[2])
++    }
+
+     fn checked_placement_hit(
+         &self,
+@@ -3003,20 +3037,22 @@
+         if hit.face == original.face && hit.point == original.point && hit.inside == original.inside {
+             return Some(original);
+         }
+-        let (eye, _) = self.aim()?;
+-        let mut distance = 0.0;
+-        for (i, coordinate) in hit.point.iter().enumerate() {
+-            if !(0.0..=1.0).contains(&(coordinate - f64::from(original.pos[i]))) {
+-                return None;
+-            }
+-            distance += (coordinate - eye[i]).powi(2);
+-        }
+-        if distance > self.block_reach.powi(2)
+-            || !matches!(hit.face, [1 | -1, 0, 0] | [0, 1 | -1, 0] | [0, 0, 1 | -1])
+-        {
++        self.placement_hit_at(original.pos, hit)
++    }
++
++    fn checked_placement_target(
++        &self,
++        original: super::Hit,
++        target: [i32; 3],
++        hit: mod_api::BlockHit,
++    ) -> Option<super::Hit> {
++        if target == original.pos {
++            return self.checked_placement_hit(original, hit);
++        }
++        if !self.placement_target_allowed(target) {
+             return None;
+         }
+-        Some(super::Hit { pos: original.pos, face: hit.face, point: hit.point, inside: hit.inside })
++        self.placement_hit_at(target, hit)
+     }
+
+     pub(in crate::game) fn prepare_placement(
+@@ -3026,7 +3062,9 @@
+         stack: Option<&ItemStack>,
+     ) -> Option<(super::Hit, Option<[f32; 2]>)> {
+         let unchanged = Some((original, None));
+-        if !mod_api::__private::listened(mod_api::HookId::PlacementInput)
++        let legacy = mod_api::__private::listened(mod_api::HookId::PlacementInput);
++        let target_hook = mod_api::__private::listened(mod_api::HookId::PlacementTargetInput);
++        if (!legacy && !target_hook)
+             || self.lan_acting.is_some() || self.spectator()
+             || !stack.and_then(|s| self.items().get(&s.item)).is_some_and(|i| i.block.is_some())
+         {
+@@ -3037,19 +3075,53 @@
+         let mut hit = original.native();
+         let mut rotation = None;
+         let mut cancel = false;
+-        self.native_placement_input(mod_api::__private::PlacementInputCall {
+-            click: &click, hit: &mut hit, rotation: &mut rotation, cancel: &mut cancel,
+-        });
+-        if cancel {
+-            return None;
++        let mut checked_hit = None;
++        if legacy {
++            self.native_placement_input(mod_api::__private::PlacementInputCall {
++                click: &click, hit: &mut hit, rotation: &mut rotation, cancel: &mut cancel,
++            });
++            if cancel {
++                return None;
++            }
++            let Some(checked) = self.checked_placement_hit(original, hit) else {
++                return unchanged;
++            };
++            checked_hit = Some(checked);
++            hit = checked.native();
++        }
++        if target_hook {
++            let mut target =
++                mod_api::BlockPos::new(original.pos[0], original.pos[1], original.pos[2]);
++            self.native_placement_target_input(mod_api::__private::PlacementTargetInputCall {
++                click: &click,
++                target: &mut target,
++                hit: &mut hit,
++                rotation: &mut rotation,
++                cancel: &mut cancel,
++            });
++            if cancel {
++                return None;
++            }
++            let target = [target.x, target.y, target.z];
++            let Some(checked) = self.checked_placement_target(original, target, hit) else {
++                return unchanged;
++            };
++            checked_hit = Some(checked);
+         }
+         let rotation = rotation.filter(|[yaw, pitch]| {
+             self.integrated.is_some() && yaw.is_finite() && (-90.0..=90.0).contains(pitch)
+         });
+-        let Some(hit) = self.checked_placement_hit(original, hit) else {
+-            return unchanged;
+-        };
+-        Some((hit, rotation))
++        Some((checked_hit.unwrap_or(original), rotation))
++    }
++
++    fn preview_placement_hit(&mut self, hand: Hand, hit: super::Hit) -> Option<BlockStateId> {
++        let stack = self.with_hand(hand, |g| g.held().cloned())?;
++        if !stack.item.starts_with("minecraft:") || self.items().get(&stack.item)?.block.is_none() {
++            return None;
++        }
++        let (pos, changes) = self.remote_can_place(&hit, &stack)?;
++        let (_, state) = changes.into_iter().rev().find(|(at, _)| *at == pos)?;
++        Some(state)
+     }
+
+     pub(in crate::game) fn preview_placement(
+@@ -3061,13 +3133,21 @@
+         if self.spectator() || !self.border.contains(f64::from(hit.pos[0]), f64::from(hit.pos[2])) {
+             return None;
+         }
+-        let stack = self.with_hand(hand, |g| g.held().cloned())?;
+-        if !stack.item.starts_with("minecraft:") || self.items().get(&stack.item)?.block.is_none() {
++        self.preview_placement_hit(hand, hit)
++    }
++
++    pub(in crate::game) fn preview_placement_at(
++        &mut self,
++        hand: Hand,
++        target: mod_api::BlockPos,
++        hit: mod_api::BlockHit,
++    ) -> Option<BlockStateId> {
++        let target = [target.x, target.y, target.z];
++        if self.spectator() || !self.placement_target_allowed(target) {
+             return None;
+         }
+-        let (pos, changes) = self.remote_can_place(&hit, &stack)?;
+-        let (_, state) = changes.into_iter().rev().find(|(at, _)| *at == pos)?;
+-        Some(state)
++        let hit = self.placement_hit_at(target, hit)?;
++        self.preview_placement_hit(hand, hit)
+     }
+
+     /// `PlayerInteractEvent.RightClickBlock` for a click on `hit` with
+diff --git a/crates/horizon-client/src/game/network/remote/interaction_event_tests.rs b/crates/horizon-client/src/game/network/remote/interaction_event_tests.rs
+--- a/crates/horizon-client/src/game/network/remote/interaction_event_tests.rs
++++ b/crates/horizon-client/src/game/network/remote/interaction_event_tests.rs
+@@ -2292,3 +2292,44 @@
+         });
+     });
+ }
++
++#[test]
++#[ignore = "daily"]
++fn placement_target_input_moves_the_place_to_another_loaded_block_in_reach() {
++    struct Shift;
++    #[mod_api::__subscriptions]
++    impl Hooks for Shift {
++        fn placement_target_input(
++            &self,
++            host: &mut dyn mod_api::ClientHost,
++            event: &mut mod_api::PlacementTargetInputEvent<'_>,
++        ) -> Flow {
++            assert_eq!([event.target.x, event.target.y, event.target.z], [0, 64, 0]);
++            assert_eq!(event.click.pos, [0, 64, 0]);
++            event.target.x = 1;
++            event.hit.point[0] += 1.0;
++            assert!(host.preview_placement_at(event.click.hand, *event.target, *event.hit).is_some());
++            let far = mod_api::BlockPos::new(100, 64, 0);
++            assert!(host.preview_placement_at(event.click.hand, far, *event.hit).is_none());
++            Flow::Continue
++        }
++    }
++    let mods: mod_api::Mods = vec![mod_api::ModEntry::new("placement_shift", Box::new(Shift))].into();
++    crate::game::api_values::install_parts(&mods).unwrap();
++    mod_platform::testing::with_mods(mods, || {
++        with_interaction_game(true, |game| {
++            let stone = game.pack.assets.registry.default_state("minecraft:stone").unwrap();
++            game.world.set(0, 64, 0, stone).unwrap();
++            game.world.set(1, 64, 0, stone).unwrap();
++            game.forced_hit = Some(hit());
++            let camera = (game.yaw, game.pitch);
++            let original = game.world.block(0, 65, 0);
++            let moved = game.world.block(1, 65, 0);
++            game.inventory[game.selected] = Some(ItemStack::new("minecraft:piston", 3));
++            assert!(game.remote_use_item_on(Hand::Main));
++            assert_eq!(game.world.block(0, 65, 0), original);
++            assert_ne!(game.world.block(1, 65, 0), moved);
++            assert_eq!((game.yaw, game.pitch), camera);
++        });
++    });
++}
+diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
+--- a/crates/horizon-client/src/game.rs
++++ b/crates/horizon-client/src/game.rs
+@@ -1262,6 +1262,8 @@
+     /// The other players' cracks (`LevelRenderer.destroyingBlocks`): breaker id to the block,
+     /// the stage (0..=9) and the game time it last changed.
+     destroying: HashMap<i32, ([i32; 3], u8, i64)>,
++    /// NCLR: mobs breaking blocks with mining progress (`mob_break_block`): mob id to its job.
++    mob_break_jobs: HashMap<u32, horizon_client::mobs::MobBreakJob>,
+     destroy_delay: u32,
+     use_delay: u32,
+     creative: bool,
+@@ -6623,6 +6625,8 @@
+
+     fn finish_open_world(&mut self, prepared: world_loading::PreparedWorld) -> Result<()> {
+         self.reset_tutorial();
++        // NCLR: another world has no mobs breaking blocks from the last one.
++        self.mob_break_jobs.clear();
+         // Another world: its generator, not the last one's Density line.
+         self.debug_density.borrow_mut().clear();
+         let world_loading::PreparedWorld {
+@@ -11883,6 +11887,7 @@
+             scratch_slot: None,
+             mining: None,
+             destroying: HashMap::new(),
++            mob_break_jobs: HashMap::new(),
+             destroy_delay: 0,
+             use_delay: 0,
+             creative,
+diff --git a/crates/horizon-client/src/mobs.rs b/crates/horizon-client/src/mobs.rs
+--- a/crates/horizon-client/src/mobs.rs
++++ b/crates/horizon-client/src/mobs.rs
+@@ -2125,6 +2125,18 @@
+     }
+ }
+
++/// NCLR: one mob's active block-breaking job (`mob_break_block`), kept on the
++/// server tick state and not saved. `progress` runs from 0 to 1; `stage` is the
++/// last crack stage (0..=9) sent, -1 before the first.
++#[derive(Clone, Debug)]
++pub struct MobBreakJob {
++    pub pos: [i32; 3],
++    pub drop: bool,
++    pub state: horizon_world::registry::BlockStateId,
++    pub progress: f32,
++    pub stage: i32,
++}
++
+ /// Events a mob tick asks the game to act on.
+ #[derive(Clone, Debug)]
+ pub enum MobEvent {
+diff --git a/crates/horizon-mod-api-gen/src/wire/calls.rs b/crates/horizon-mod-api-gen/src/wire/calls.rs
+--- a/crates/horizon-mod-api-gen/src/wire/calls.rs
++++ b/crates/horizon-mod-api-gen/src/wire/calls.rs
+@@ -1642,6 +1642,9 @@
+     ("BackendMut", "mob_set_flight_intent"),
+     ("ClientHost", "preview_placement"),
+     ("BackendMut", "entity_set_riding_offset"),
++    ("BackendMut", "mob_break_block"),
++    ("BackendMut", "mob_stop_breaking_block"),
++    ("ClientHost", "preview_placement_at"),
+ ];
+
+ // Upstream appends new host calls into the method list; NCLR's numeric wire contract
+diff --git a/crates/horizon-mod-vocab/src/hooks/placement_target_input.rs b/crates/horizon-mod-vocab/src/hooks/placement_target_input.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/horizon-mod-vocab/src/hooks/placement_target_input.rs
+@@ -0,0 +1,16 @@
++//! Local BlockItem target, after `placement_input`: editable clicked block and hit.
++pub trait Hooks {
++    /// Original click plus editable target block, hit and placement context.
++    /// `target` starts at `click.pos`. Change it together with `hit` to place
++    /// against another loaded block in reach. Invalid targets or hits fall back
++    /// to the original click. A finite [yaw, pitch] in degrees affects only the
++    /// integrated server owner; remote servers always use real rotation.
++    #[hook(side = "client", contract = "cancel", out = "cancel", cancellable = true)]
++    fn placement_target_input(
++        click: &BlockClick<'_>,
++        target: &mut BlockPos,
++        hit: &mut BlockHit,
++        rotation: &mut Option<[f32; 2]>,
++        cancel: &mut bool,
++    );
++}
+\ No newline at end of file
+diff --git a/crates/horizon-mod-vocab/src/host/config.rs b/crates/horizon-mod-vocab/src/host/config.rs
+--- a/crates/horizon-mod-vocab/src/host/config.rs
++++ b/crates/horizon-mod-vocab/src/host/config.rs
+@@ -347,4 +347,14 @@
+     /// hit and real player rotation. No world writes or inventory consumption.
+     #[access(WorldOnly)]
+     fn preview_placement(&mut self, hand: Hand, hit: BlockHit) -> Option<BlockState>;
++    /// Preview the held vanilla block against `pos` using the supplied hit and
++    /// real player rotation. `pos` must be a loaded block in reach. No world
++    /// writes or inventory consumption.
++    #[access(WorldOnly)]
++    fn preview_placement_at(
++        &mut self,
++        hand: Hand,
++        pos: BlockPos,
++        hit: BlockHit,
++    ) -> Option<BlockState>;
+ }
+diff --git a/crates/horizon-mod-vocab/src/host/mobs.rs b/crates/horizon-mod-vocab/src/host/mobs.rs
+--- a/crates/horizon-mod-vocab/src/host/mobs.rs
++++ b/crates/horizon-mod-vocab/src/host/mobs.rs
+@@ -662,4 +662,35 @@
+     /// Set local center and full dimensions for slot 0..8. None removes it.
+     #[access(WorldOnly)]
+     fn mob_set_hit_part(&mut self, mob: MobRef, part: u32, center: Option<[f32; 3]>, size: [f32; 3]) -> bool;
++    /// Side: server.
++    /// Starts (or continues) `mob` breaking the block at `pos` with mining
++    /// progress over the following server ticks. Each tick adds the block's
++    /// `BlockBehaviour.getDestroyProgress` from its hardness, `mob`'s main-hand
++    /// tool speed (1 without a tool) and whether it is on the ground (the
++    /// airborne divisor of 5); the crack stage (0..=9) is sent to players within
++    /// 32 blocks as `ServerLevel.destroyBlockProgress` when it changes. When the
++    /// progress reaches 1 the block breaks through the game's own mob break:
++    /// `LivingDestroyBlockEvent` can still cancel it, and with `drop` true the
++    /// block's loot is rolled with `mob` as the breaking entity; the break
++    /// particles and sound play. The mob is not moved, its AI is not paused, and
++    /// its tool takes no durability damage.
++    /// The job stops without breaking the block when the block leaves `pos`
++    /// (or becomes unbreakable, hardness -1), the mob dies or is removed, the
++    /// mob's feet are more than 6 blocks from the block's centre, or the
++    /// `mob_griefing` rule (`EntityMobGriefingEvent`), `canEntityDestroy` or a
++    /// mod's `mob_griefing` answer refuses. Calling again for the same `pos`
++    /// keeps the progress and updates `drop`; another `pos` cancels the old
++    /// job and starts over there. Returns whether `mob` is now breaking `pos`;
++    /// false for a stale handle, a non-mob, a dead or removed mob, air, an
++    /// unbreakable block, a refusal above, or on a client. If a job was active
++    /// at another position it is cancelled first.
++    #[access(WorldOnly)]
++    fn mob_break_block(&mut self, mob: MobRef, pos: [i32; 3], drop: bool) -> bool;
++    /// Side: server.
++    /// Stops the block-breaking job `mob_break_block` started for `mob`, if
++    /// any, and removes its crack from the players around. True if a job was
++    /// stopped; false for a stale handle, a non-mob or when nothing was
++    /// breaking.
++    #[access(WorldOnly)]
++    fn mob_stop_breaking_block(&mut self, mob: MobRef) -> bool;
+ }

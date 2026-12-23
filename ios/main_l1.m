@@ -12954,16 +12954,26 @@ static const unsigned long long NCLRDataFileMaxBytes = 128ULL << 20;
             BOOL allowed = name.length > 0 && ![name containsString:@"/"] &&
                 (extensions.count == 0 || [extensions containsObject:extension]);
             if (allowed) {
-                NSNumber *size = nil;
-                [url getResourceValue:&size forKey:NSURLFileSizeKey error:nil];
-                if (size && size.unsignedLongLongValue > NCLRDataFileMaxBytes) {
-                    NCLRLog(@"file picker: skipping %@, over %llu bytes", name, NCLRDataFileMaxBytes);
+                NSDictionary *source = [files attributesOfItemAtPath:url.path error:nil];
+                if (![source.fileType isEqualToString:NSFileTypeRegular] ||
+                    source.fileSize > NCLRDataFileMaxBytes) {
+                    NCLRLog(@"file picker: skipping unreadable, non-regular or oversized file %@", name);
                 } else {
+                    // Stage on the same volume so failed imports leave the previous model intact.
                     NSString *target = [destination stringByAppendingPathComponent:name];
-                    [files removeItemAtPath:target error:nil];
+                    NSString *temp = [destination stringByAppendingPathComponent:
+                        [@".nclr-import-" stringByAppendingString:NSUUID.UUID.UUIDString]];
                     NSError *error = nil;
-                    if ([files copyItemAtPath:url.path toPath:target error:&error]) {
-                        copied += 1;
+                    if ([files copyItemAtPath:url.path toPath:temp error:&error]) {
+                        NSDictionary *staged = [files attributesOfItemAtPath:temp error:&error];
+                        if ([staged.fileType isEqualToString:NSFileTypeRegular] &&
+                            staged.fileSize == source.fileSize &&
+                            rename(temp.fileSystemRepresentation, target.fileSystemRepresentation) == 0) {
+                            copied += 1;
+                        } else {
+                            NCLRLog(@"file picker: could not validate or replace %@", name);
+                            [files removeItemAtPath:temp error:nil];
+                        }
                     } else {
                         NCLRLog(@"file picker: copying %@ failed: %@", name, error.localizedDescription);
                     }

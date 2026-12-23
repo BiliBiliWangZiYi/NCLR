@@ -107,6 +107,7 @@ COMPAT_PATCH="$ROOT/patches/nclr-legacy-waterlogging.patch"
 compat_applied=false
 POINTER_PATCH="$ROOT/patches/nclr-menu-pointer.patch"
 CHAT_PATCH="$ROOT/patches/nclr-chat-keyboard.patch"
+MOD_ACTIONS_PATCH="$ROOT/patches/nclr-mob-break-and-placement.patch"
 REMOTE_MESH_PATCH="$ROOT/patches/nclr-remote-mesh.patch"
 CHAT_SAFE_PATCH="$ROOT/patches/nclr-chat-safe-area.patch"
 STACK_PATCH="$ROOT/patches/nclr-mobile-guest-stack.patch"
@@ -132,6 +133,13 @@ BOOK_PROMPT_PATCH="$ROOT/patches/nclr-book-prompt.patch"
 MENU_PROGRESS_PATCH="$ROOT/patches/nclr-menu-progress.patch"
 WORLD_COMPAT_PATCH="$ROOT/patches/nclr-world-compat.patch"
 RETURN_PATCH="$ROOT/patches/nclr-launcher-return.patch"
+# The combined API patch extends the passenger wire contract.
+actions_applied=false
+if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$MOD_ACTIONS_PATCH" 2>/dev/null; then
+    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$PASSENGER_API_PATCH" "$MOD_ACTIONS_PATCH"
+    actions_applied=true
+fi
+
 # RETURN_PATCH extends the resume guard. Verify the pair in reverse order
 # in scratch so repeated preparations also recognize the original overlay.
 return_applied=false
@@ -147,12 +155,16 @@ check_current_overlays() {
     local overlay
     for overlay in "$PREVIEW_RENDER_PATCH" "$VISIBILITY_PATCH" "$TERRAIN_GUARDS_PATCH" "$PASSENGER_API_PATCH" "$FRAMEGEN_PATCH" "$GRAPHICS_PREFS_PATCH" "$IOS_RENDER_RESUME_PATCH" "$GAME_LOADING_PATCH" "$BRANDING_PATCH" "$TOAST_PATCH" "$COMMAND_PATCH" "$BOOK_PROMPT_PATCH" "$MENU_PROGRESS_PATCH" "$WORLD_COMPAT_PATCH" "$CHAT_SAFE_PATCH" "$REMOTE_MESH_PATCH"; do
         if { [ "$overlay" = "$IOS_RENDER_RESUME_PATCH" ] && [ "$return_applied" = true ]; } ||
+           { [ "$overlay" = "$PASSENGER_API_PATCH" ] && [ "$actions_applied" = true ]; } ||
            apply_horizon_patch --reverse --check "$overlay" 2>/dev/null; then
             set -- "$@" "$overlay"
         fi
     done
     if [ "$return_applied" = true ]; then
         set -- "$@" "$RETURN_PATCH"
+    fi
+    if [ "$actions_applied" = true ]; then
+        set -- "$@" "$MOD_ACTIONS_PATCH"
     fi
     python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$@"
 }
@@ -396,7 +408,7 @@ if ! apply_horizon_patch --reverse --check "$TERRAIN_GUARDS_PATCH" 2>/dev/null; 
 fi
 
 # Mod API: a mob may ride a player, with a mod-chosen seat offset for carrying.
-if ! apply_horizon_patch --reverse --check "$PASSENGER_API_PATCH" 2>/dev/null; then
+if [ "$actions_applied" = false ] && ! apply_horizon_patch --reverse --check "$PASSENGER_API_PATCH" 2>/dev/null; then
     apply_horizon_patch "$PASSENGER_API_PATCH"
 fi
 
@@ -442,6 +454,9 @@ if ! apply_horizon_patch --reverse --check "$REMOTE_MESH_PATCH" 2>/dev/null; the
 fi
 if [ "$return_applied" = false ]; then
     apply_horizon_patch "$RETURN_PATCH"
+fi
+if [ "$actions_applied" = false ]; then
+    apply_horizon_patch "$MOD_ACTIONS_PATCH"
 fi
 python3 "$ROOT/scripts/brand-client.py" "$HORIZON_DIR"
 
