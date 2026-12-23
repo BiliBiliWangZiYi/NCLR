@@ -1,10 +1,12 @@
-//! Extract closed, straight-line 1.21.1 state declarations from locally
+//! Extract and resolve 1.21.1 state declarations from locally
 //! indexed intermediary classes. No bytecode is executed. Model selectors
 //! can omit a property entirely, and their order has no wire significance.
 use crate::classfile::{self, ClassFile, Constant};
 use crate::components::instructions;
 use std::collections::{BTreeMap, BTreeSet};
 
+#[path = "block_states/bind.rs"]
+mod bind;
 type Op = (u8, usize);
 type Field = (String, String, String);
 type Domain = (String, Vec<String>);
@@ -21,6 +23,10 @@ pub struct Scan {
     vanilla: BTreeMap<String, Domain>,
     registrations: BTreeMap<(String, String), Option<String>>,
     definitions: BTreeMap<String, Option<Vec<Field>>>,
+    parents: BTreeMap<String, Option<String>>,
+    inherits: BTreeSet<String>,
+    overrides: BTreeSet<(String, String)>,
+    binders: BTreeMap<String, bind::Index>,
     properties: BTreeMap<Field, Option<Declaration>>,
     enums: BTreeMap<String, Option<Vec<String>>>,
 }
@@ -126,136 +132,274 @@ fn declaration(c: &ClassFile, before: &[Op]) -> Option<Declaration> {
     }
 }
 
-// Match the serialized value returned by StringIdentifiable, not the Java
-// constant's source name. Only accept a direct constructor-argument store.
-fn enum_values(c: &ClassFile, init: &[Op]) -> Option<Vec<String>> {
+// Enum order comes from the verified name + ordinal constructor pairs.
+// Additional constructor data (colours, directions, sound references, etc.)
+// is immaterial when the serializer is proven to read one literal field.
+fn enum_values(c: &ClassFile, mut init: &[Op]) -> Option<Vec<String>> {
     let fields: Vec<_> = c.fields.iter().filter(|f| f.access & 0x4000 != 0).collect();
     if !(2..=256).contains(&fields.len()) {
         return None;
     }
     let getter = method(c, "method_15434")?;
-    let [(0x2a, _), (0xb4, field), (0xb0, _)] = getter[..] else {
-        return None;
+    let wanted = match getter.as_slice() {
+        [(0x2a, _), (0xb6, name), (0xb2, locale), (0xb6, lower), (0xb0, _)] => {
+            let name = classfile::method_ref(&c.constants, *name)?;
+            let locale = classfile::field_ref(&c.constants, *locale)?;
+            let lower = classfile::method_ref(&c.constants, *lower)?;
+            if (name.0 != c.name && name.0 != "java/lang/Enum")
+                || name.1 != "name"
+                || name.2 != "()Ljava/lang/String;"
+                || locale.0 != "java/util/Locale"
+                || locale.1 != "ROOT"
+                || locale.2 != "Ljava/util/Locale;"
+                || lower.0 != "java/lang/String"
+                || lower.1 != "toLowerCase"
+                || lower.2 != "(Ljava/util/Locale;)Ljava/lang/String;"
+            {
+                return None;
+            }
+            None
+        }
+        [(0x2a, _), (0xb4, field), (0xb0, _)] => Some(classfile::field_ref(&c.constants, *field)?),
+        _ => return None,
     };
-    let ctor = method(c, "<init>")?;
-    let [(0x2a, _), (0x2b, _), (0x1c, _), (0xb7, base), (0x2a, _), (0x2d, _), (0xb5, store), (0xb1, _)] =
-        ctor[..]
+    let mut ctors = c.methods.iter().filter(|m| m.name == "<init>");
+    let ctor = ctors.next()?;
+    if ctors.next().is_some() || !ctor.descriptor.starts_with("(Ljava/lang/String;I") {
+        return None;
+    }
+    let types = classfile::descriptor_types(&ctor.descriptor);
+    let args = types.len().checked_sub(1)?;
+    let ops = method(c, "<init>")?;
+    let [(0x2a, _), (0x2b, _), (0x1c, _), (0xb7, base), body @ .., (0xb1, _)] = ops.as_slice()
     else {
         return None;
     };
-    if field != store || classfile::method_ref(&c.constants, base)?.0 != "java/lang/Enum" {
+    let base = classfile::method_ref(&c.constants, *base)?;
+    if base.0 != "java/lang/Enum" || base.1 != "<init>" || base.2 != "(Ljava/lang/String;I)V" {
         return None;
     }
-    let mut values = Vec::new();
-    for (i, f) in fields.iter().enumerate() {
-        let [(0xbb, ty), (0x59, _), nm, ord, value, (0xb7, call), (0xb3, dest)] =
-            init[i * 7..].get(..7)?
-        else {
+    let arg = if let Some(ref field) = wanted {
+        if field.0 != c.name || field.2 != "Ljava/lang/String;" {
+            return None;
+        }
+        let mut stores = Vec::new();
+        for (i, &(op, n)) in body.iter().enumerate() {
+            if op == 0xb5 && classfile::field_ref(&c.constants, n)? == *field {
+                let [(0x2a, _), load] = body.get(i.checked_sub(2)?..i)? else {
+                    return None;
+                };
+                let slot = match *load {
+                    (0x2b..=0x2d, _) => usize::from(load.0 - 0x2a),
+                    (0x19, n) => n,
+                    _ => return None,
+                };
+                if body[..i - 2]
+                    .iter()
+                    .any(|(op, _)| matches!(*op, 0x36..=0x4e | 0x84 | 0xc4))
+                {
+                    return None;
+                }
+                let mut at = 1;
+                for (idx, ty) in types.iter().take(args).enumerate() {
+                    if at == slot && ty == "Ljava/lang/String;" {
+                        stores.push(idx);
+                    }
+                    at += if matches!(ty.as_str(), "D" | "J") {
+                        2
+                    } else {
+                        1
+                    };
+                }
+            }
+        }
+        let [idx] = stores.as_slice() else {
             return None;
         };
-        let (owner, name, desc) = classfile::method_ref(&c.constants, *call)?;
-        let (target, constant, _) = classfile::field_ref(&c.constants, *dest)?;
+        *idx
+    } else {
+        0
+    };
+    let mut values = Vec::new();
+    for (i, f) in fields.iter().enumerate() {
+        let [(0xbb, ty), (0x59, _), nm, ord, rest @ ..] = init else {
+            return None;
+        };
         if classfile::class_name(&c.constants, *ty) != c.name
-            || owner != c.name
-            || name != "<init>"
-            || desc != "(Ljava/lang/String;ILjava/lang/String;)V"
-            || target != c.name
-            || constant != f.name
             || literal(c, *nm)? != f.name
             || integer(c, *ord)? != i as i32
+            || !f.name.is_ascii()
         {
             return None;
         }
-        values.push(literal(c, *value)?);
+        let mut stack = vec![Some(f.name.clone()), None];
+        init = rest;
+        loop {
+            let [op, tail @ ..] = init else { return None };
+            init = tail;
+            match *op {
+                (0x01..=0x11 | 0x14 | 0xb2, _) => stack.push(None),
+                (0x12 | 0x13, _) => stack.push(literal(c, *op)),
+                (0xb8, call) => {
+                    let (_, _, desc) = classfile::method_ref(&c.constants, call)?;
+                    let mut signature = classfile::descriptor_types(&desc);
+                    let ret = signature.pop()?;
+                    let keep = stack.len().checked_sub(signature.len())?;
+                    if keep < 2 || ret == "V" {
+                        return None;
+                    }
+                    stack.truncate(keep);
+                    stack.push(None);
+                }
+                (0xb7, call) => {
+                    let (owner, name, desc) = classfile::method_ref(&c.constants, call)?;
+                    if owner != c.name
+                        || name != "<init>"
+                        || desc != ctor.descriptor
+                        || stack.len() != args
+                    {
+                        return None;
+                    }
+                    break;
+                }
+                _ => return None,
+            }
+            if stack.len() > 128 {
+                return None;
+            }
+        }
+        let [(0xb3, dest), tail @ ..] = init else {
+            return None;
+        };
+        let (owner, name, desc) = classfile::field_ref(&c.constants, *dest)?;
+        if owner != c.name || name != f.name || desc != f.descriptor {
+            return None;
+        }
+        init = tail;
+        let value = stack.get(arg)?.as_ref()?;
+        values.push(if wanted.is_some() {
+            value.clone()
+        } else {
+            value.to_ascii_lowercase()
+        });
     }
     (values.iter().collect::<BTreeSet<_>>().len() == fields.len()).then_some(values)
 }
 
-fn definition(c: &ClassFile) -> Option<Vec<Field>> {
-    let ops = method(c, "method_9515")?;
-    // The base Block implementation is empty. Unresolved inherited
-    // properties and extra calls require an exported effective definition.
-    let mut ops = ops.as_slice();
-    if let [(0x2a, _), (0x2b, _), (0xb7, parent), tail @ ..] = ops {
-        let (class, name, _) = classfile::method_ref(&c.constants, *parent)?;
-        if class != "net/minecraft/class_2248" || name != "method_9515" {
-            return None;
+// The only class-specific data is the unmodified game's ABI. Abstract
+// classes without their own builder inherit the nearest concrete definition.
+#[derive(Default)]
+struct Vanilla {
+    fields: BTreeMap<String, Domain>,
+    factories: BTreeMap<Field, String>,
+    classes: BTreeMap<String, (String, bool, Option<Vec<Domain>>)>,
+    enums: BTreeMap<String, Vec<String>>,
+    guarded: BTreeMap<String, (String, String)>,
+}
+fn vanilla() -> &'static Vanilla {
+    static ABI: std::sync::OnceLock<Vanilla> = std::sync::OnceLock::new();
+    ABI.get_or_init(|| {
+        let mut abi = Vanilla::default();
+        fn domain(raw: &str) -> Domain {
+            let (k, v) = raw.split_once('=').unwrap();
+            (k.into(), v.split(',').map(str::to_owned).collect())
         }
-        ops = tail;
-    }
-    let [(0x2b, _), length, (0xbd, ty), items @ .., (0xb6, call), (0x57, _), (0xb1, _)] = ops
-    else {
-        return None;
-    };
-    let (owner, name, desc) = classfile::method_ref(&c.constants, *call)?;
-    if owner != "net/minecraft/class_2689$class_2690"
-        || name != "method_11667"
-        || desc != "([Lnet/minecraft/class_2769;)Lnet/minecraft/class_2689$class_2690;"
-        || classfile::class_name(&c.constants, *ty) != "net/minecraft/class_2769"
-        || !(1..=12).contains(&integer(c, *length)?)
-        || integer(c, *length)? * 4 != items.len() as i32
-    {
-        return None;
-    }
-    let mut fields = Vec::new();
-    for row in items.chunks_exact(4) {
-        let [(0x59, _), ord, (0xb2, field), (0x53, _)] = row else {
-            return None;
-        };
-        if integer(c, *ord)? != fields.len() as i32 {
-            return None;
+        for line in include_str!("vanilla-classes-1.21.1.txt").lines() {
+            let words = line.split_ascii_whitespace().collect::<Vec<_>>();
+            match words.as_slice() {
+                ["class", name, parent, defines, values @ ..] => {
+                    let domains =
+                        (values != ["?"]).then(|| values.iter().map(|v| domain(v)).collect());
+                    abi.classes
+                        .insert((*name).into(), ((*parent).into(), *defines == "+", domains));
+                }
+                ["guard", class, method, desc] => {
+                    abi.guarded
+                        .insert((*class).into(), ((*method).into(), (*desc).into()));
+                }
+                ["field", name, value] => {
+                    abi.fields.insert((*name).into(), domain(value));
+                }
+                ["factory", owner, name, desc, class] => {
+                    abi.factories.insert(
+                        ((*owner).into(), (*name).into(), (*desc).into()),
+                        (*class).into(),
+                    );
+                }
+                ["enum", name, _, value] => abi
+                    .enums
+                    .entry((*name).into())
+                    .or_default()
+                    .push((*value).into()),
+                _ => unreachable!("invalid vanilla class report"),
+            }
         }
-        fields.push(classfile::field_ref(&c.constants, *field)?);
-    }
-    Some(fields)
+        abi
+    })
 }
 
-fn supplier(
-    c: &ClassFile,
-    index: usize,
-    factories: &BTreeMap<(&str, &str), String>,
-) -> Option<String> {
-    let Constant::InvokeDynamic {
-        bootstrap,
-        kind,
-        name,
-    } = c.constants.get(index)?
-    else {
-        return None;
-    };
-    let reference = |s: &str| s.strip_prefix('#')?.parse::<usize>().ok();
-    let Constant::NameAndType { kind: desc, .. } = c.constants.get(reference(name)?)? else {
-        return None;
-    };
-    if kind != "I"
-        || classfile::utf8(&c.constants, reference(desc)?) != "()Ljava/util/function/Supplier;"
-    {
-        return None;
+fn definition(c: &ClassFile) -> Option<(bool, Vec<Field>)> {
+    let ops = method(c, "method_9515")?;
+    let mut ops = ops.as_slice();
+    let mut fields = vec![];
+    let mut inherits = false;
+    while !matches!(ops, [(0xb1, _)]) {
+        if let [(0x2a, _), (0x2b, _), (0xb7, parent), tail @ ..] = ops {
+            let (class, name, desc) = classfile::method_ref(&c.constants, *parent)?;
+            if inherits
+                || class != c.super_name
+                || name != "method_9515"
+                || desc != "(Lnet/minecraft/class_2689$class_2690;)V"
+            {
+                return None;
+            }
+            inherits = true;
+            ops = tail;
+            continue;
+        }
+        let [(0x2b, _), tail @ ..] = ops else {
+            return None;
+        };
+        ops = tail;
+        loop {
+            let [length, (0xbd, ty), rest @ ..] = ops else {
+                return None;
+            };
+            let n = usize::try_from(integer(c, *length)?).ok()?;
+            if n == 0
+                || n + fields.len() > 12
+                || classfile::class_name(&c.constants, *ty) != "net/minecraft/class_2769"
+            {
+                return None;
+            }
+            let (items, rest) = rest.split_at_checked(4 * n)?;
+            for (i, row) in items.chunks_exact(4).enumerate() {
+                let [(0x59, _), ord, (0xb2, field), (0x53, _)] = row else {
+                    return None;
+                };
+                if integer(c, *ord)? != i as i32 {
+                    return None;
+                }
+                fields.push(classfile::field_ref(&c.constants, *field)?);
+            }
+            let [(0xb6, call), rest @ ..] = rest else {
+                return None;
+            };
+            let (owner, name, desc) = classfile::method_ref(&c.constants, *call)?;
+            if owner != "net/minecraft/class_2689$class_2690"
+                || name != "method_11667"
+                || desc != "([Lnet/minecraft/class_2769;)Lnet/minecraft/class_2689$class_2690;"
+            {
+                return None;
+            }
+            if let [(0x57, _), tail @ ..] = rest {
+                ops = tail;
+                break;
+            }
+            ops = rest;
+        }
     }
-    let b = c.bootstraps.get(*bootstrap)?;
-    // An item factory and a block factory can use the same registry path.
-    // Check the instantiated Supplier's type before deduplicating by path.
-    if classfile::method_type(&c.constants, *b.arguments.get(2)?)? != "()Lnet/minecraft/class_2248;"
-    {
-        return None;
-    }
-    let Constant::MethodHandle { reference } = c.constants.get(b.method)? else {
-        return None;
-    };
-    if classfile::method_ref(&c.constants, *reference)?.0 != "java/lang/invoke/LambdaMetafactory" {
-        return None;
-    }
-    let Constant::MethodHandle { reference } = c.constants.get(*b.arguments.get(1)?)? else {
-        return None;
-    };
-    let (class, name, desc) = classfile::method_ref(&c.constants, *reference)?;
-    if name == "<init>" && desc == "()V" {
-        return Some(class);
-    }
-    if class != c.name {
-        return None;
-    }
-    factories.get(&(name.as_str(), desc.as_str())).cloned()
+    Some((inherits, fields))
 }
 
 impl Scan {
@@ -267,6 +411,14 @@ impl Scan {
     }
 
     pub fn merge(&mut self, other: Self) {
+        self.inherits.extend(other.inherits);
+        self.overrides.extend(other.overrides);
+        for (owner, index) in other.binders {
+            self.binders.entry(owner).or_default().merge(index);
+        }
+        for (k, v) in other.parents {
+            insert(&mut self.parents, k, v);
+        }
         for (k, v) in other.registrations {
             insert(&mut self.registrations, k, v)
         }
@@ -282,6 +434,51 @@ impl Scan {
     }
 
     pub fn scan(&mut self, owner: &str, binary: &str, bytes: &[u8]) -> Result<(), String> {
+        self.scan_class(Some(owner), binary, bytes)
+    }
+
+    pub fn scan_dependency(&mut self, binary: &str, bytes: &[u8]) -> Result<(), String> {
+        self.scan_class(None, binary, bytes)
+    }
+
+    /// Class names needed to complete registration, property and inheritance
+    /// graphs. Newly loaded parents can themselves introduce more references.
+    pub fn dependencies(&self) -> BTreeSet<String> {
+        let mut names = BTreeSet::new();
+        let mut add = |name: &str| {
+            if !self.parents.contains_key(name)
+                && !name.starts_with("java/")
+                && !name.starts_with("net/minecraft/class_")
+                && !name.is_empty()
+            {
+                names.insert(name.to_owned());
+            }
+        };
+        for binder in self.binders.values() {
+            binder.candidates().for_each(&mut add);
+        }
+        for parent in self.parents.values().flatten() {
+            add(parent);
+        }
+        for (owner, _, _) in self.definitions.values().flatten().flatten() {
+            add(owner);
+        }
+        for property in self.properties.values().flatten() {
+            match property {
+                Declaration::Alias((owner, _, _)) => add(owner),
+                Declaration::Enum(_, name) => add(name),
+                Declaration::Values(_) => {}
+            }
+        }
+        names
+    }
+
+    fn scan_class(
+        &mut self,
+        owner: Option<&str>,
+        binary: &str,
+        bytes: &[u8],
+    ) -> Result<(), String> {
         if bytes.len() > 256 * 1024 || binary.len() > 512 {
             return Err("oversized class".into());
         }
@@ -289,8 +486,38 @@ impl Scan {
         if c.name != binary {
             return Err("class index name mismatch".into());
         }
+        insert(
+            &mut self.parents,
+            c.name.clone(),
+            Some(c.super_name.clone()),
+        );
+        for (base, (name, desc)) in &vanilla().guarded {
+            if c.methods
+                .iter()
+                .any(|m| &m.name == name && &m.descriptor == desc)
+            {
+                self.overrides.insert((c.name.clone(), base.clone()));
+            }
+        }
         if c.method("method_9515").is_some() {
-            insert(&mut self.definitions, c.name.clone(), definition(&c));
+            let result = definition(&c);
+            if result.as_ref().is_some_and(|(inherit, _)| *inherit) {
+                self.inherits.insert(c.name.clone());
+            }
+            insert(
+                &mut self.definitions,
+                c.name.clone(),
+                result.map(|(_, f)| f),
+            );
+        } else {
+            self.inherits.insert(c.name.clone());
+            insert(&mut self.definitions, c.name.clone(), Some(vec![]));
+        }
+        if let Some(owner) = owner {
+            self.binders
+                .entry(owner.into())
+                .or_default()
+                .scan(owner, &c);
         }
         let Some(init) = method(&c, "<clinit>") else {
             return Ok(());
@@ -317,52 +544,59 @@ impl Scan {
                 }
             }
         }
-        let mut factories = BTreeMap::new();
-        for m in &c.methods {
-            if !m.descriptor.starts_with("()L") || m.access & 8 == 0 {
-                continue;
-            }
-            let Some(body) = m.code.as_ref().and_then(|b| instructions(&b.bytes)) else {
-                continue;
-            };
-            let [(0xbb, ty), (0x59, _), args @ .., (0xb7, call), (0xb0, _)] = body.as_slice()
-            else {
-                continue;
-            };
-            if args
-                .iter()
-                .any(|(op, _)| matches!(op,0x99..=0xb1|0xbb|0xbf|0xc6..=0xc9))
-            {
-                continue;
-            }
-            let class = classfile::class_name(&c.constants, *ty);
-            if classfile::method_ref(&c.constants, *call)
-                .is_some_and(|(o, n, _)| o == class && n == "<init>")
-            {
-                factories.insert((m.name.as_str(), m.descriptor.as_str()), class);
-            }
-        }
-        for ops in init.windows(4) {
-            let [key, (0xba, indy), (0xb8, call), (0xb3, _)] = ops else {
-                continue;
-            };
-            let Some(path) = literal(&c, *key) else {
-                continue;
-            };
-            if !classfile::method_ref(&c.constants, *call).is_some_and(|(_, _, d)| {
-                d.starts_with("(Ljava/lang/String;Ljava/util/function/Supplier;)")
-            }) {
-                continue;
-            }
-            if let Some(class) = supplier(&c, *indy, &factories) {
-                insert(
-                    &mut self.registrations,
-                    (owner.to_owned(), path),
-                    Some(class),
-                );
-            }
-        }
         Ok(())
+    }
+
+    pub fn resolve(&mut self) {
+        // Keep registration budgets separate. Parent and enum definitions
+        // remain shared, but an unrelated oversized factory cannot erase them.
+        for index in std::mem::take(&mut self.binders).into_values() {
+            index.resolve(self);
+        }
+    }
+
+    fn parent<'a>(&'a self, class: &str) -> Option<&'a str> {
+        if let Some((parent, _, _)) = vanilla().classes.get(class) {
+            return Some(parent);
+        }
+        self.parents.get(class)?.as_deref()
+    }
+
+    fn block_class<'a>(&'a self, mut class: &'a str) -> bool {
+        for _ in 0..32 {
+            if vanilla().classes.contains_key(class) {
+                return true;
+            }
+            let Some(parent) = self.parent(class) else {
+                return false;
+            };
+            class = parent;
+        }
+        false
+    }
+
+    fn property(&self, root: &Field) -> Option<Domain> {
+        let mut field = root.clone();
+        for _ in 0..32 {
+            if field.0 == "net/minecraft/class_2741" {
+                return self.vanilla.get(&field.1).cloned();
+            }
+            if let Some(pair) = vanilla().fields.get(&format!("{}.{}", field.0, field.1)) {
+                return Some(pair.clone());
+            }
+            let Some(value) = self.properties.get(&field) else {
+                field.0 = self.parent(&field.0)?.to_owned();
+                continue;
+            };
+            match value.as_ref()? {
+                Declaration::Alias(next) => field = next.clone(),
+                Declaration::Values(pair) => return Some(pair.clone()),
+                Declaration::Enum(key, name) => {
+                    return Some((key.clone(), self.enums.get(name)?.clone()?));
+                }
+            }
+        }
+        None
     }
 
     pub fn layout(&self, owner: &str, id: &str) -> Option<BTreeMap<String, Vec<String>>> {
@@ -377,30 +611,44 @@ impl Scan {
             })?
             .as_ref()?;
         let mut layout = BTreeMap::new();
-        for root in self.definitions.get(class)?.as_ref()? {
-            let mut field = root;
-            let mut hops = 0;
-            let (key, values) = loop {
-                if field.0 == "net/minecraft/class_2741" {
-                    break self.vanilla.get(&field.1)?.clone();
+        let mut current = class.as_str();
+        let mut guarded = BTreeSet::new();
+        for _ in 0..32 {
+            if let Some((parent, defines, domains)) = vanilla().classes.get(current) {
+                if guarded.contains(current) {
+                    return None;
                 }
-                match self.properties.get(field)?.as_ref()? {
-                    Declaration::Alias(next) if hops < 16 => {
-                        field = next;
-                        hops += 1;
+                if let Some(domains) = domains {
+                    for (key, values) in domains {
+                        if layout.insert(key.clone(), values.clone()).is_some() {
+                            return None;
+                        }
                     }
-                    Declaration::Alias(_) => return None,
-                    Declaration::Values(pair) => break pair.clone(),
-                    Declaration::Enum(key, name) => {
-                        break (key.clone(), self.enums.get(name)?.clone()?)
-                    }
+                    return Some(layout);
                 }
-            };
-            if layout.insert(key, values).is_some() {
-                return None;
+                if *defines {
+                    return None;
+                }
+                current = parent;
+                continue;
             }
+            for base in vanilla().guarded.keys() {
+                if self.overrides.contains(&(current.to_owned(), base.clone())) {
+                    guarded.insert(base.as_str());
+                }
+            }
+            for root in self.definitions.get(current)?.as_ref()? {
+                let (key, values) = self.property(root)?;
+                if layout.insert(key, values).is_some() {
+                    return None;
+                }
+            }
+            if !self.inherits.contains(current) {
+                return Some(layout);
+            }
+            current = self.parent(current)?;
         }
-        Some(layout)
+        None
     }
 }
 

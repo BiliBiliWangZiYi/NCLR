@@ -1,4 +1,8 @@
-use super::super::screens::StaticScreen;
+use super::super::{
+    screens::{StaticScreen, screen_slot},
+    semantic::Plan,
+};
+use super::translated::{Label, Selection};
 use super::{
     Session,
     wire::{self, Wire},
@@ -14,6 +18,10 @@ use hzr_java_runtime::{Error, Result};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const OPEN: &str = "fabric-menu-api-v1:open_screen";
+const EXTENDED: &str = "fabric-screen-handler-api-v1:open_screen";
+pub fn is_open(channel: &str) -> bool {
+    matches!(channel, OPEN | EXTENDED)
+}
 const REGISTER: &str = "minecraft:register";
 const UNREGISTER: &str = "minecraft:unregister";
 const CONFIG: &str = super::super::registry::CONFIG_FILE;
@@ -23,7 +31,10 @@ pub fn needs_player(channel: &str) -> bool {
 }
 
 pub struct Layout {
-    owner: usize,
+    owner: Option<usize>,
+    pub(super) plan: Option<Plan>,
+    pub(super) selection: Option<Selection>,
+    pub labels: Vec<Label>,
     pub window: i32,
     pub name: String,
     pub panel: StaticScreen,
@@ -40,6 +51,47 @@ impl Layout {
     }
     pub fn wire(&self, internal: usize) -> Option<usize> {
         self.inverse.get(&internal).copied()
+    }
+    fn translated(
+        plan: &Plan,
+        window: i32,
+        name: String,
+        extra: &[u8],
+        session: &Session,
+    ) -> Result<Self> {
+        let panel = plan.menu.panel.clone();
+        let selection = if plan.menu.list.is_some() {
+            Some(Selection::decode(plan, extra, session)?)
+        } else {
+            if !panel.valid_geometry() || extra.len() > 1024 * 1024 {
+                return Err("invalid translated layout".into());
+            }
+            None
+        };
+        let slots = (0..panel.wire_len())
+            .map(|wire| screen_slot(panel.slots.len(), wire).ok_or("unknown slot"))
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        let inverse = slots
+            .iter()
+            .copied()
+            .enumerate()
+            .map(|(a, b)| (b, a))
+            .collect();
+        let mut out = Self {
+            owner: None,
+            plan: Some(plan.clone()),
+            selection,
+            labels: vec![],
+            window,
+            name,
+            panel,
+            slots,
+            inverse,
+            offset: [0, 0],
+            draws: vec![],
+        };
+        out.refresh_list(&session.allowed);
+        Ok(out)
     }
     fn new(
         owner: usize,
@@ -78,7 +130,10 @@ impl Layout {
             return Err("incomplete player inventory".into());
         }
         let mut layout = Self {
-            owner,
+            owner: Some(owner),
+            plan: None,
+            selection: None,
+            labels: vec![],
             window,
             name,
             slots: order,
@@ -322,9 +377,14 @@ impl<'a> Request<'a> {
 impl Session {
     pub fn registration(&self) -> Option<CustomPayload> {
         let mut keys = BTreeSet::new();
+        if self.plans.values().any(|p| p.menu.extended) {
+            keys.insert(OPEN);
+            keys.insert(EXTENDED);
+        }
         for rt in &self.mods {
             if !rt.host.screens.is_empty() {
                 keys.insert(OPEN);
+                keys.insert(EXTENDED);
             }
             if rt.host.config.files.keys().any(|s| rt.accepts_config(s)) {
                 keys.insert(CONFIG);
@@ -348,10 +408,10 @@ impl Session {
         })
     }
     pub fn listens(&self, channel: &str) -> bool {
-        if self.mods.is_empty() {
+        if self.mods.is_empty() && self.plans.is_empty() {
             return false;
         }
-        matches!(channel, OPEN | REGISTER | UNREGISTER | CONFIG)
+        matches!(channel, OPEN | EXTENDED | REGISTER | UNREGISTER | CONFIG)
             || self
                 .mods
                 .iter()
@@ -363,12 +423,44 @@ impl Session {
     pub fn layout(&self, menu: &str) -> Option<&Layout> {
         self.active.as_ref().filter(|l| l.name == menu)
     }
+    pub fn needs_snapshot(&self, name: &str) -> bool {
+        !self.plans.contains_key(name)
+            || self
+                .mods
+                .iter()
+                .any(|rt| rt.host.screens.contains_key(name))
+    }
+    pub fn update_menu_data(&mut self, window: i32, values: &[i32]) {
+        if let Some(layout) = self.active.as_mut().filter(|l| l.window == window) {
+            layout.update_data(values)
+        }
+    }
+    /// Nonextended menu packets do not contain a data buffer.
+    pub fn stage_standard(&mut self, name: &str, window: i32) -> bool {
+        if self.opening || window <= 0 {
+            return false;
+        }
+        let Some(plan) = self
+            .plans
+            .get(name)
+            .filter(|p| !p.menu.extended && p.menu.list.is_none())
+        else {
+            return false;
+        };
+        let Ok(layout) = Layout::translated(plan, window, name.to_owned(), &[], self) else {
+            return false;
+        };
+        self.close();
+        self.active = Some(layout);
+        self.opening = true;
+        true
+    }
     pub fn close(&mut self) {
         if self.opening {
             return;
         }
-        if let Some(active) = self.active.take() {
-            let _ = self.mods[active.owner].close_menu();
+        if let Some(owner) = self.active.take().and_then(|l| l.owner) {
+            let _ = self.mods[owner].close_menu();
         }
     }
     pub fn finish_open(&mut self, shown: bool) {
@@ -395,6 +487,17 @@ impl Session {
             .get("minecraft:menu")
             .and_then(|i| i.id(&name))
             .ok_or("unknown menu id")?;
+        let fallback = self.plans.get(&name).filter(|p| p.menu.extended);
+        if !self.needs_snapshot(&name) {
+            let plan = fallback.ok_or("menu does not accept extended payload")?;
+            self.active = Some(Layout::translated(plan, window, name, extra, self)?);
+            self.opening = true;
+            return Ok(play::OpenScreen {
+                container: window,
+                menu: index,
+                title: tag,
+            });
+        }
         let owner = unique(
             self.mods
                 .iter()
@@ -429,7 +532,7 @@ impl Session {
             } else {
                 base
             };
-            Layout::new(owner, window, name, &slots, screen)
+            Layout::new(owner, window, name.clone(), &slots, screen)
         })();
         rt.discard_outgoing();
         match result {
@@ -439,7 +542,9 @@ impl Session {
             }
             Err(e) => {
                 let _ = rt.close_menu();
-                return Err(e);
+                let Some(plan) = fallback else { return Err(e) };
+                self.active = Some(Layout::translated(plan, window, name, extra, self)?);
+                self.opening = true;
             }
         }
         Ok(play::OpenScreen {
@@ -466,10 +571,17 @@ impl Session {
                 if channel == UNREGISTER {
                     self.allowed.remove(id);
                 } else if self.allowed.len() < 2048
-                    && self.mods.iter().any(|rt| rt.host.outgoing.contains_key(id))
+                    && (self.mods.iter().any(|rt| rt.host.outgoing.contains_key(id))
+                        || self
+                            .plans
+                            .values()
+                            .any(|p| p.menu.list.as_ref().is_some_and(|l| l.channel == id)))
                 {
                     self.allowed.insert(id.to_owned());
                 }
+            }
+            if let Some(layout) = self.active.as_mut() {
+                layout.refresh_list(&self.allowed);
             }
             return Ok(());
         }
@@ -508,7 +620,7 @@ impl Session {
         if let Some(panel) = self
             .active
             .as_mut()
-            .filter(|panel| panel.owner == owner && !panel.draws.is_empty())
+            .filter(|panel| panel.owner == Some(owner) && !panel.draws.is_empty())
         {
             panel.redraw(rt);
         }
@@ -535,7 +647,20 @@ impl Session {
         {
             return Ok((false, vec![]));
         }
-        let rt = &mut self.mods[panel.owner];
+        if let Some(list) = panel.selection.as_mut() {
+            let packet = list.press(
+                at[0] as i32,
+                at[1] as i32,
+                right,
+                self.allowed.contains(list.channel()),
+            );
+            panel.refresh_list(&self.allowed);
+            return Ok((true, packet.into_iter().collect()));
+        }
+        let Some(owner) = panel.owner else {
+            return Ok((false, vec![]));
+        };
+        let rt = &mut self.mods[owner];
         let (x, y) = (
             f64::from(at[0]) + f64::from(panel.offset[0]),
             f64::from(at[1]) + f64::from(panel.offset[1]),

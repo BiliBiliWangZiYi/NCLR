@@ -1,0 +1,176 @@
+// Run with the launcher's NCLRSemanticCore.swift. No provider or Keychain I/O.
+// An optional report path also exercises the Rust-to-Swift ABI on real data.
+import Foundation
+
+private final class FixtureProtocol: URLProtocol, @unchecked Sendable {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        let url = request.url!
+        precondition(url.host == "fixture.invalid")
+        precondition(request.httpMethod == "POST")
+        precondition(request.value(forHTTPHeaderField: "Authorization") == "Bearer demo-test")
+        precondition(request.value(forHTTPHeaderField: "Cookie") == nil)
+        let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil,
+                                       headerFields: ["Content-Type": "application/json"])!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        if url.path.contains("/wait/") { return }
+        let data = url.path.contains("/excess/") ? Data(repeating: 32, count: 65537) : Checks.answer
+        client?.urlProtocol(self, didLoad: data)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
+}
+
+@main
+struct Checks {
+    static let output = #"{"kind":"list","primary":1,"secondary":-1,"alphabetical":false}"#
+    static let input = #"{"kind":"list","choices":{"C00":{"kind":"list","primary":1,"secondary":-1,"alphabetical":false}}}"#
+    static let selection = #"{"choice":"C00"}"#
+    static let answer = try! JSONSerialization.data(withJSONObject: [
+        "choices": [["finish_reason": "stop", "message": ["content": selection]]]
+    ])
+    private static func expectError<T>(_ f: () throws -> T) {
+        do { _ = try f(); fatalError("expected rejection") } catch {}
+    }
+    private static func simulate(_ path: String) async throws -> String {
+        let url = try FabricModel.endpoint("https://fixture.invalid/" + path)
+        let model = FabricModel.remote(url: url, model: "test-1", token: "demo-test")
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [FixtureProtocol.self]
+        return try await model.convert(input, configuration: config)
+    }
+
+    @MainActor
+    static func main() async throws {
+        let target = "https://example.org/v1/chat/completions"
+        for item in ["https://EXAMPLE.org", "https://example.org/v1/", target, target + "/"] {
+            let url = try FabricModel.endpoint(item)
+            precondition(url.absoluteString == target)
+        }
+        for invalid in ["file:///foo", "http://example.org", "https://x:a@example.org", "https://a#b",
+                        "https://a?x=b", "https://a/a/../b", "https://a:88888", "https://a/%2e%2e",
+                        "https://a\\example.org", "https://a \nb", "https://"] {
+            expectError { try FabricModel.endpoint(invalid) }
+        }
+        for invalid in ["", "a\r\nb", "a b", String(repeating: "x", count: 4097)] {
+            expectError { try FabricModel.validateModel(invalid) }
+            expectError { try FabricModel.validateToken(invalid) }
+        }
+        expectError { try FabricModel.body(model: "x", input: String(repeating: "x", count: 8193)) }
+        let body = try FabricModel.body(model: "test-1", input: input)
+        let payload = try JSONSerialization.jsonObject(with: body) as! [String: Any]
+        precondition(Set(payload.keys) == ["model", "messages", "max_completion_tokens", "stream", "response_format"])
+        let messages = payload["messages"] as! [[String: String]]
+        precondition(messages == [["role":"system","content":FabricModel.prompt], ["role":"user","content":input]])
+        let format = payload["response_format"] as! [String: Any]
+        let schema = format["json_schema"] as! [String: Any]
+        precondition(schema["strict"] as? Bool == true)
+        let old = try FabricModel.body(model: "test-1", input: input, structured: false)
+        let legacy = try JSONSerialization.jsonObject(with: old) as! [String: Any]
+        precondition(legacy["response_format"] == nil)
+        let direct = try FabricModel.body(model: "test-1", input: input, direct: true)
+        let controls = try JSONSerialization.jsonObject(with: direct) as! [String: Any]
+        precondition(controls["reasoning_effort"] as? String == "none")
+        precondition(controls["response_format"] != nil && controls["max_completion_tokens"] as? Int == 384)
+        let proposal = try FabricProposal(input)
+        precondition(proposal.keys == ["C00", "skip"])
+        for raw in ["{}", #"{"choice":"C01"}"#, #"{"choice":"skip"}"#, output,
+                    #"{"choice":"C00","channel":"inject"}"#, #"{"choice":"C00","choice":"C00"}"#,
+                    #"{"choice":" C00"}"#, "plain", selection + "x", selection + selection] {
+            expectError { try proposal.resolve(raw) }
+        }
+        let valid = try proposal.resolve(" \n" + selection + " \t")
+        for status in [301, 307, 400, 401, 403, 429, 503] {
+            expectError { try FabricModel.content(answer, status: status) }
+        }
+        for raw in ["{}", #"{"choices":[]}"#,
+                    #"{"choices":[{"finish_reason":"length","message":{"content":"{}"}}]}"#,
+                    #"{"choices":[{"message":{"content":"text"}}]}"#] {
+            expectError { try FabricModel.content(Data(raw.utf8), status: 200) }
+        }
+        let response = try await simulate("demo")
+        let result = try JSONDecoder().decode(FabricAnalysis.Choice.self, from: Data(response.utf8))
+        precondition(response == valid && result.primary == 1 && result.secondary == -1)
+        do { _ = try await simulate("excess"); fatalError("oversized response") }
+        catch { precondition(error is FabricIssue) }
+        let slow = Task { try await simulate("wait") }
+        try await Task.sleep(nanoseconds: 100_000_000)
+        slow.cancel()
+        do { _ = try await slow.value; fatalError("expected cancellation") } catch {}
+        var report = try JSONDecoder().decode(FabricAnalysis.self, from: Data(#"""
+        {"generation":"abc","profile":"1.21.1","analyzer":"example","mods":[
+          {"id":"example","version":"1","sha256":"abc","features":[
+            {"id":"example:left#list","name":"left","status":"AMBIGUOUS","evidence":"test","affects_join":false,"input":"typed"},
+            {"id":"example:right#list","name":"right","status":"AMBIGUOUS","evidence":"test","affects_join":false,"input":"typed"},
+            {"id":"protocol","name":"wire","status":"MISSING","evidence":"missing","affects_join":true}]}]}
+        """#.utf8))
+        let suite = "nclr.tests." + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let selected = Set(report.jobs.map(\.id))
+        let batch = FabricBatch(report: report, selection: selected.union(["protocol"]))
+        precondition(batch.ids == selected && batch.groups.count == 1)
+        FabricCheckpoint.save(report, selected, defaults: defaults)
+        precondition(FabricCheckpoint.load(report, defaults: defaults) == selected)
+        var calls = 0, checks = 0, applied = 0, failed = 0
+        try await batch.run(preflight: { checks += 1 }, convert: { input in
+            precondition(input == "typed")
+            calls += 1
+            return output
+        }, apply: { id, text in
+            precondition(text == output)
+            if id.contains("right") { throw FabricRejection(message: "not offered") }
+        }, advance: { job, choice, reason in
+            if let choice {
+                report.record(id: job.id, choice: choice)
+                applied += 1
+            } else { precondition(reason != nil); failed += 1 }
+        })
+        precondition(calls == 1 && checks == 1 && applied == 1 && failed == 1)
+        let summary = report.textReport(importFailures: 2)
+        precondition(summary.contains("本次导入失败 2 个文件"))
+        precondition(summary.contains("可能影响进服 1 个包"))
+        precondition(summary.contains("可选 AI 辅助 1 项 · 已应用 1 项"))
+        precondition(summary.contains("wire · 缺少信息") && summary.contains("标题列 1"))
+        precondition(!summary.contains("typed") && !summary.contains("not offered"))
+        precondition(FabricCheckpoint.load(report, defaults: defaults) == ["example:right#list"])
+        do {
+            try await batch.run(preflight: { throw FabricIssue("changed") },
+                                convert: { _ in fatalError("changed profile") },
+                                apply: { _,_ in fatalError() }, advance: { _,_,_ in fatalError() })
+            fatalError()
+        } catch {}
+        var skipped = 0
+        try await batch.run(preflight: {}, convert: { _ in try proposal.resolve(#"{"choice":"skip"}"#) },
+                            apply: { _,_ in fatalError() }, advance: { _,c,e in
+            precondition(c == nil && e != nil)
+            skipped += 1
+        })
+        precondition(skipped == 2)
+        FabricCheckpoint.save(report, [], defaults: defaults)
+        precondition(FabricCheckpoint.load(report, defaults: defaults).isEmpty)
+        if let file = CommandLine.arguments.dropFirst().first {
+            let data = try Data(contentsOf: URL(fileURLWithPath: file))
+            let real = try JSONDecoder().decode(FabricAnalysis.self, from: data)
+            let exported = real.textReport(importFailures: 0)
+            precondition(real.mods.allSatisfy { exported.contains("[\($0.id)]") })
+            precondition(real.jobs.allSatisfy { !exported.contains($0.input) })
+            let all = FabricBatch(report: real, selection: Set(real.jobs.map(\.id)))
+            precondition(real.jobs.count == all.ids.count)
+            for group in all.groups {
+                let input = try JSONSerialization.jsonObject(with: Data(group.input.utf8)) as! [String: Any]
+                precondition(input["choices"] != nil && input["kind"] != nil)
+                let proposal = try FabricProposal(group.input)
+                for key in proposal.keys.dropLast() {
+                    let approved = try proposal.resolve("{\"choice\":\"\(key)\"}")
+                    _ = try JSONDecoder().decode(FabricAnalysis.Choice.self, from: Data(approved.utf8))
+                }
+            }
+            print("ABI \(real.mods.count) mods, \(real.jobs.count) offers, \(all.groups.count) requests")
+        }
+        print("Model transport, cancellation, consent boundary, checkpoint and partial acceptance passed")
+        print("On-device availability:", FabricModel.localStatus ?? "available")
+    }
+}

@@ -13,7 +13,39 @@
 
 每个目录各有一份 `horizon-mods.txt`，记录开关、按键和运行预算。相同 ID 的 JAR 可分别导入、启停和删除。JAR 声明的 Minecraft 依赖与所选版本不符时会拒绝导入。普通 `.hmod` 文件仍存放在共享的 `horizon-mods/`，普通版本沿用根目录的配置，且不会加载 JAR 转换包。
 
+通过启动器成功导入 JAR 后，原文件保存在 `mods-java/<游戏版本>/originals/`，转换包仍为上一级目录中的 `<模组 ID>.hmod`。同名且内容相同的原件只保留一份。通过转换包冲突检查后，遇到同名但内容不同的原件会加上 ` (2)`、` (3)` 等编号。直接导入 `.hmod` 不会生成原件。旧安装可通过重新导入原始 JAR 补存。
+
+启动器和引擎不会自动加载 `originals/` 中的文件。在模组列表删除转换包会保留原件，仍可从该目录重新导入。需要释放空间时可在「文件」中单独删除原件。「清除本地数据」会同时删除转换包和原件。
+
 升级时，旧的 Java Native Server 选择和未分版本的转换包归入 26.3。启动器从 `mods/`、`horizon-mods/` 和 `mods-java/` 根目录按清单识别旧包，首次初始化时为 26.3 复制一份旧配置。1.21.1 从空清单开始。同名同 ID 的包如果内容不同，会保留目标包并将旧包移为 `.bak` 备份。迁移失败时保留原文件，下次启动重试。
+
+## 模组转换报告和可选 AI 辅助
+
+1. 在「Java Native Server」选择目标版本，在「模组」中导入原始 JAR 并启用。导入结束后查看报告，也可从「模组 → 模组转换报告」重新分析。老转换包缺少类索引或原始文件摘要时，请重新导入相同版本的 JAR。
+2. 先看影响进服的项目，再展开每个模组的功能和证据。报告按已启用的包分析，包含导入失败、依赖冲突、类文件未保留、状态声明不全和仅运行时可验证的部分。提取成功只说明本地证据符合该功能的规则。请在目标服核对交互结果。点「保存完整报告到文件」可保存所有已分析包的功能依据、版本指纹和已应用结果，便于对照两次导入。导入失败的文件仅统计数量，报告不含模型请求、密钥或原始文件。
+3. 可直接保留静态界面。要调整布局，在可辅助项中勾选，点「预览 AI 辅助」。相同输入会合并，预览显示请求数、提示和各组片段。可选 iOS 26 上可用的 Apple 设备模型，或「自备 API」。远程模式需要 HTTPS 地址、模型名和密钥。支持兼容 OpenAI Chat Completions 的接口，允许填完整路径或以 `/v1` 结尾的基址。默认要求 JSON Schema，服务商不支持时可手动关闭，客户端仍会严格验证返回值。如果模型常在输出选择前超时或耗尽额度，且接口支持 `reasoning_effort=none`，可打开「请求关闭额外推理」。默认关闭，开启后会在预览中显示该参数。
+4. 只有最后一次确认后才会启动所选任务。远程请求只发送界面候选、字段类型和部分符号或资源名称，不发送 JAR、账号、服务器信息、游戏数据或日志。密钥默认仅本次使用，可选择保存到此设备钥匙串，按完整接口地址隔离。更换地址需重新确认。网络失败不会自动重试或改用其他服务。
+5. 每项通过后单独保存。系统暂停、手动停止、模型跳过或请求失败后，在报告内选中未完成项，重新预览并确认。可逐项撤销或恢复全部静态界面。重新启动游戏后生效。断点仅记录版本指纹与功能 ID。已验证的选择在 `Documents/mods-java/<版本>/semantic/choices.json`，更换游戏版本、已启用包的内容、原件摘要或分析器版本时会复核有效性。
+
+### 静态提取的边界
+
+- 先从资源、JAR 内声明和受限的字节码分析恢复注册名、槽位顺序、布局、纹理和数据字段。只在能证明列表编解码、行键、注册方向和点击回调一致时启用选择操作。服务器仍需同步对应菜单、完整窗口和允许发送的通道。未知分支、歧义、超限、无法识别的组件或冲突会限制相应功能。
+- AI 只能从本机给出的有限选项中选择列表主副列、排序、计量器文案与显示格式、候选背景，也可以跳过。模型返回编号，本机恢复相应声明并再次验证。方块 ID、属性顺序、物品组件、未知协议、任意 Java 逻辑和 Mixin 注入都不交给模型猜测。未入选、验证失败和界面撤销均保留原有静态路径。
+- iOS 26 优先使用系统持续处理任务和系统实时活动。提交失败时使用限时后台任务，iOS 16.1 及以上在启用实时活动且保留已签名扩展时还可显示进度。后台执行时间由系统决定。重签时应保留主应用及其 `.conversion` 扩展并匹配各自的标识符，主应用的后台任务匹配项为 `<主应用 ID>.conversion.*`。系统不允许任务时仍可在前台完成。
+
+### 本地复测
+
+在仓库根目录用 JDK 21、Rust 和 Xcode 运行以下命令。将 `HORIZON_DIR` 设为全新准备的 Horizon 目录。Swift 测试通过本机模拟传输验证请求、响应、取消、断点和部分成功，无需密钥。
+
+```sh
+WORK="$(mktemp -d)"
+python3 tools/fabric/static_states.py
+python3 tools/fabric/static_screens.py --horizon "$HORIZON_DIR"
+xcrun swiftc -parse-as-library -swift-version 5 ios/NCLRSemanticCore.swift tools/fabric/SemanticChecks.swift -o "$WORK/semantic-checks"
+"$WORK/semantic-checks"
+```
+
+在新准备的 Horizon 目录执行 `cargo test -p horizon-client-lib --lib -- fabric_items::`。提供以冒号分隔的本机测试 JAR 路径 `NCLR_SEMANTIC_JARS` 和空的输出目录 `NCLR_REPORT_DIR`，可单独运行 `cargo test -p horizon-client-lib --lib local_import_report_and_game -- --ignored --nocapture`。只看整包报告时设 `NCLR_STATIC_ONLY=1`，需要对比外部表时设 `NCLR_TSV` 指向同一份客户端导出。可将生成的 `report.json` 路径传给 Swift 测试。仅在有对应录制数据时运行 `replay_direct_state_capture`，设置 `NCLR_CAPTURE_HOME` 为导入后的输出目录，`NCLR_REGISTRIES` 为本地原版 registries.json，`NCLR_CAPTURE` 目录包含同步包 mod.bin 和逐状态导出 van-rows.tsv、mod-rows.tsv。请勿将这些文件放进应用资源。
 
 ## 1.21.1 联机
 
@@ -71,7 +103,7 @@ javac -proc:none -cp "$CP" -d "$WORK/classes" tools/fabric/StateReport.java
 python3 tools/fabric/state_report.py exporter "$WORK/classes" "$WORK/state-exporter.jar"
 ```
 
-将 `state-exporter.jar` 放入该 Java 客户端的 `mods/`，启动一次，在游戏目录找到 `nclr-states.tsv`，导出完成后移走工具。将 `GAME` 指向该游戏目录，运行以下命令。
+将 `state-exporter.jar` 放入该 Java 客户端的 `mods/`，启动一次，在游戏目录找到 `nclr-states.tsv`，导出完成后移走工具。选择「Java Native Server · 1.21.1」后可直接在模组页导入该 TSV，原件留在 `mods-java/1.21.1/reports/`。需要手工生成转换包时，将 `GAME` 指向该游戏目录，再运行以下命令。
 
 ```sh
 python3 tools/fabric/state_report.py pack "$GAME/nclr-states.tsv" "$WORK/Fabric-1.21.1-states.hmod"
@@ -85,6 +117,7 @@ python3 tools/fabric/state_report.py pack "$GAME/nclr-states.tsv" "$WORK/Fabric-
 (cd "$WORK" && java -cp "$WORK/classes:$CP" nclr.StateReport)
 python3 tools/fabric/state_report.py vanilla "$WORK/vanilla.tsv" "$WORK/vanilla-states-1.21.1.txt"
 cmp "$WORK/vanilla-states-1.21.1.txt" port/hzr-fabric/vanilla-states-1.21.1.txt
+cmp "$WORK/vanilla-classes-1.21.1.txt" port/hzr-export-models/src/vanilla-classes-1.21.1.txt
 ```
 
 运行 `python3 tools/fabric/static_states.py` 可用 JDK 21 和 Rust 单独验证静态提取。测试只编译合成的类，按正序和逆序读取，覆盖同名物品与方块、枚举序列化、原版属性别名和条件声明拒绝。
@@ -95,7 +128,7 @@ cmp "$WORK/vanilla-states-1.21.1.txt" port/hzr-fabric/vanilla-states-1.21.1.txt
 
 - 导入时只读 class 文件。提取器用 `MenuType` 字段和屏幕构造函数的菜单参数关联注册名、`AbstractContainerMenu` 与 `AbstractContainerScreen`，按 `addSlot` 的调用顺序记录槽位。支持固定坐标、末尾的 `addStandardInventorySlots`、面板尺寸和从原点裁切的背景贴图。没有可用背景时使用原生槽框。
 - 进入服务器后仅启用当前 Fabric 菜单注册表中的布局。原有原版界面和原生模组界面优先。客户端等待完整的容器内容包，校验自定义槽位和后续 36 个背包槽位的总数。数量不符会关窗，不写入背包。点击和关闭走游戏协议，由服务端判定物品是否可放入、能否取出和产物内容。
-- 仅覆盖可静态确定的容器。动态槽位、任意 Java 绘制逻辑、条件进度条、自定义按键和私有网络消息需要额外适配。独立配置页和地图搜索页也不属于这类容器。
+- 1.21.1 的补充分析会追踪常量循环、父类槽位和有限的工厂调用，也可识别同步整型字段的比例、裁切进度图、零槽列表窗口及已证明的单 UUID 选择消息。只有当前窗口收到对应数量的槽位才允许点击。任意脚本绘制、动态改变槽位、复杂表单、地图搜索、客户端预测和无法还原的私有消息仍需额外实现。
 - 用 `tools/fabric/loopback.py` 的 `--registry` 测试时，可另加 `--menu 菜单ID 槽位序号 物品ID`。例如，将测试方块设为祛魔台，再加 `--menu disenchanting_table:disenchanting_table 1 minecraft:book`。测试在重连后打开方块，检查绘制、槽位命中、放书、取书、关闭与重新打开。测试客户端还会模拟未完成同步、背景缺失和槽位数量不符，依次检查点击拦截、原生槽框和安全关窗。
 
 ### 动态容器与 Traveler’s Backpack

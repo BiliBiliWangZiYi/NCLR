@@ -26,6 +26,19 @@ pub struct StaticScreen {
 }
 
 impl StaticScreen {
+    /// Empty slot lists are reserved for a proven non-inventory view.
+    /// Passive screen assets are never allowed to claim this capability.
+    pub fn selection() -> Self {
+        Self {
+            size: [230, 196], inventory: [0, 0], slots: vec![],
+            texture: None, sheet: [256, 256], hide_labels: true,
+        }
+    }
+
+    pub fn wire_len(&self) -> usize {
+        if self.slots.is_empty() { 0 } else { self.slots.len() + 36 }
+    }
+
     pub fn valid_geometry(&self) -> bool {
         let [w, h] = self.size;
         let [x, y] = self.inventory;

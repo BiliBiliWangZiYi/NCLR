@@ -13,6 +13,10 @@ bash "$ROOT/scripts/check-launcher-source.sh" "$SOURCE"
 source "$ROOT/scripts/ios-swift-support.sh"
 nclr_configure_ios_toolchain
 unzip -tq "$IPA"
+if unzip -Z1 "$IPA" | grep -E '(^|/)(\.DS_Store$|\._[^/]*$|__MACOSX/)' >&2; then
+    echo "unexpected macOS metadata in launcher archive" >&2
+    exit 1
+fi
 
 UPLOAD="$(mktemp -d "${TMPDIR:-/tmp}/nclr-ipa-check.XXXXXX")"
 trap 'rm -rf "$UPLOAD"' EXIT
@@ -58,6 +62,9 @@ xcrun otool -L "$EXECUTABLE" > "$UPLOAD/libraries.txt"
 xcrun nm -m -U "$EXECUTABLE" > "$UPLOAD/symbols.txt"
 if grep -Fq 'horizon_ios_convert_fabric_item' "$SOURCE"; then
     nclr_verify_fabric_binary "$EXECUTABLE" "$UPLOAD/symbols.txt"
+fi
+if grep -Fq 'NCLRSemanticReview' "$SOURCE"; then
+    nclr_verify_conversion_widget "$APP" "$UPLOAD"
 fi
 if grep -Fq '#import "NCLRSkyIsland.h"' "$SOURCE"; then
     grep -Fq '_NCLRCreateSkyIsland' "$UPLOAD/symbols.txt"

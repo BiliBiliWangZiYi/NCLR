@@ -3,16 +3,19 @@
 //! images, never statics, live menus, decoded payloads or player handles.
 mod blocks;
 mod menu;
+mod translated;
 mod wire;
 use crate::mod_content::ContentMod;
+use horizon_protocol::adapter::ids::{FabricCounts, FabricRegistry};
 use horizon_protocol::item::{FabricCodec, component};
 pub use hzr_fabric_runtime::INVENTORY_BYTES;
 use hzr_fabric_runtime::{Entrypoints, Runtime};
 use hzr_java_runtime::Classes;
-pub use menu::{Draw, Layout, OPEN, Player, Request, Stack, needs_player};
+pub use menu::{Draw, Layout, OPEN, Player, Request, Stack, is_open, needs_player};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
+pub use translated::Label;
 
 const PREFIX: &str = "nclr/fabric_runtime/";
 const INDEX_LIMIT: usize = 1024 * 1024;
@@ -20,7 +23,7 @@ const CLASS_LIMIT: usize = 256 * 1024;
 pub(super) const TOTAL_LIMIT: usize = 32 * 1024 * 1024;
 
 pub(super) fn generated_path(path: &str) -> bool {
-    matches!(path, "entrypoints.json" | "classes.json")
+    matches!(path, "entrypoints.json" | "classes.json" | "analysis.json")
         || path
             .strip_prefix("classes/")
             .and_then(|p| p.strip_suffix(".class"))
@@ -31,10 +34,42 @@ pub(super) fn generated_path(path: &str) -> bool {
             })
 }
 
-pub(super) fn visit_classes(
+pub(super) fn visit_analysis(
     m: &ContentMod,
     owner: &str,
     left: &mut usize,
+    selected: Option<&BTreeSet<String>>,
+    mut visit: impl FnMut(&str, &[u8]) -> Result<(), String>,
+) -> Result<(), String> {
+    let prefix = format!("assets/{}/{PREFIX}", m.id);
+    let main = m
+        .content
+        .files
+        .binary_search(&format!("{prefix}classes.json"))
+        .is_ok();
+    let extra = m
+        .content
+        .files
+        .binary_search(&format!("{prefix}analysis.json"))
+        .is_ok();
+    if main {
+        visit_classes(m, owner, left, false, selected, &mut visit)?;
+    }
+    if extra {
+        visit_classes(m, owner, left, true, selected, &mut visit)?;
+    }
+    if !main && !extra {
+        return Err("missing class index".into());
+    }
+    Ok(())
+}
+
+fn visit_classes(
+    m: &ContentMod,
+    owner: &str,
+    left: &mut usize,
+    analysis: bool,
+    selected: Option<&BTreeSet<String>>,
     mut visit: impl FnMut(&str, &[u8]) -> Result<(), String>,
 ) -> Result<Entrypoints, String> {
     let mut reader = m.content.reader()?;
@@ -50,8 +85,15 @@ pub(super) fn visit_classes(
         }
         Ok(bytes)
     };
-    let entries: Entrypoints = serde_json::from_slice(&load("entrypoints.json", INDEX_LIMIT)?)
-        .map_err(|_| "malformed entrypoints")?;
+    let entries: Entrypoints = if analysis {
+        Entrypoints {
+            namespace: owner.into(),
+            ..Default::default()
+        }
+    } else {
+        serde_json::from_slice(&load("entrypoints.json", INDEX_LIMIT)?)
+            .map_err(|_| "malformed entrypoints")?
+    };
     if entries.namespace != owner
         || !entries
             .namespaces
@@ -60,14 +102,23 @@ pub(super) fn visit_classes(
     {
         return Err("unowned namespace".into());
     }
-    let index: BTreeMap<String, String> =
-        serde_json::from_slice(&load("classes.json", INDEX_LIMIT)?)
-            .map_err(|_| "malformed class index")?;
+    let index: BTreeMap<String, String> = serde_json::from_slice(&load(
+        if analysis {
+            "analysis.json"
+        } else {
+            "classes.json"
+        },
+        INDEX_LIMIT,
+    )?)
+    .map_err(|_| "malformed class index")?;
     if !(1..=4096).contains(&index.len()) {
         return Err("class count".into());
     }
     for (binary, resource) in index {
         let name = binary.replace('.', "/");
+        if selected.is_some_and(|names| !names.contains(&name)) {
+            continue;
+        }
         if binary.contains('/')
             || binary.len() > 512
             || resource
@@ -94,7 +145,7 @@ fn read_program(
     left: &mut usize,
 ) -> Result<Runtime, String> {
     let mut classes = Classes::default();
-    let entries = visit_classes(m, owner, left, |name, image| {
+    let entries = visit_classes(m, owner, left, false, None, |name, image| {
         if classes.insert(image).map_err(|e| e.to_string())? != name {
             return Err("class index name mismatch".into());
         }
@@ -118,13 +169,19 @@ fn read_program(
 /// on a render or tick callback.
 #[derive(Default)]
 pub struct Programs {
+    passive: BTreeMap<String, String>,
+    plans: BTreeMap<String, super::semantic::Plan>,
     templates: Vec<Runtime>,
     stack_limits: BTreeMap<String, Option<u32>>,
 }
 
 impl Programs {
     pub fn read(mods: &[ContentMod]) -> Self {
-        let mut result = Self::default();
+        let mut result = Self {
+            plans: super::semantic::plans(mods),
+            passive: super::Catalog::passive_codecs(mods),
+            ..Self::default()
+        };
         let mut metadata = Vec::new();
         let mut imports = Vec::new();
         for m in mods.iter().filter(|m| m.content.jar_profile) {
@@ -262,6 +319,33 @@ impl Programs {
             .filter(|(key, _)| key == "minecraft:menu")
             .flat_map(|(_, values)| values.iter().map(String::as_str))
             .collect();
+        session.plans = self
+            .plans
+            .iter()
+            .filter(|(k, _)| names.contains(k.as_str()))
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
+        // These tables have already been normalized to the pinned prefix by
+        // registry sync. Do not inherit extension counts from another session.
+        for (key, values) in tables {
+            if let Some(registry) = FabricRegistry::for_key(key) {
+                let base = registry.bases().1 as usize;
+                session
+                    .counts
+                    .set(registry, values.len().saturating_sub(base));
+                if key == "minecraft:data_component_type" {
+                    session.codecs = values
+                        .iter()
+                        .skip(base)
+                        .map(|name| {
+                            self.passive
+                                .get(name)
+                                .and_then(|v| FabricCodec::from_name(v))
+                        })
+                        .collect();
+                }
+            }
+        }
         self.install_codecs(tables, &mut session.codecs);
         let mut known = BTreeMap::new();
         for (key, values) in tables {
@@ -317,6 +401,8 @@ fn wire_shape(codec: &hzr_fabric_runtime::Codec) -> Option<FabricCodec> {
 }
 #[derive(Default)]
 pub struct Session {
+    counts: FabricCounts,
+    plans: BTreeMap<String, super::semantic::Plan>,
     blocks: blocks::Blocks,
     active: Option<Layout>,
     opening: bool,
@@ -329,6 +415,12 @@ impl Session {
         self.mods
             .iter()
             .flat_map(|rt| rt.host.screens.keys().map(String::as_str))
+            .chain(
+                self.plans
+                    .keys()
+                    .map(String::as_str)
+                    .filter(|k| !self.mods.iter().any(|rt| rt.host.screens.contains_key(*k))),
+            )
     }
 }
 #[cfg(test)]

@@ -4,6 +4,13 @@ NS_ASSUME_NONNULL_BEGIN
 
 @class NCLRAccountPalette;
 
+@interface NCLRSemanticReview : NSObject
++ (UIViewController *)controllerWithHome:(NSString *)home
+                                profile:(NSString *)profile
+                               failures:(NSArray<NSString *> *)failures;
++ (void)clearAbandonedActivities;
+@end
+
 @interface NCLRLauncherPageContent : NSObject
 @property (nonatomic, readonly) UIViewController *controller;
 - (instancetype)initWithPage:(NSString *)page

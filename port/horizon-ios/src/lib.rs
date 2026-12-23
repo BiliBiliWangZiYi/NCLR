@@ -82,6 +82,29 @@ pub extern "C" fn horizon_ios_java_mod_directory() -> *mut c_char {
     CString::new(path.to_string_lossy().as_bytes()).unwrap().into_raw()
 }
 
+/// Profile-scoped inspection and validated UI choices. No global profile
+/// mutation even when the user switches versions while a request is in flight.
+///
+/// # Safety
+/// All pointers reference NUL-terminated UTF-8 for this call. The caller
+/// releases the returned JSON string with horizon_ios_free_string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn horizon_ios_fabric_semantic(
+    home: *const c_char,
+    profile: *const c_char,
+    request: *const c_char,
+) -> *mut c_char {
+    let result = (|| -> Result<String, String> {
+        let home = text(home).ok_or("无效的游戏目录")?;
+        let profile = text(profile).ok_or("无效的版本")?;
+        let request = text(request).ok_or("无效的请求")?;
+        horizon_client_lib::fabric_items::semantic::request(home.as_ref(), &profile, &request)
+    })();
+    CString::new(result.unwrap_or_else(|e| serde_json::json!({"error":e}).to_string()))
+        .expect("JSON escapes NUL")
+        .into_raw()
+}
+
 /// Convert a user-selected Fabric archive to a content-only package.
 /// The shell publishes the temporary output atomically after success.
 ///

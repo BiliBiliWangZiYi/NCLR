@@ -30,9 +30,33 @@ impl Catalog {
         !self.mods.is_empty()
     }
 
+    pub(super) fn passive_codecs(mods: &[ContentMod]) -> BTreeMap<String, String> {
+        let mut result = BTreeMap::new();
+        for m in mods.iter().filter(|m| m.content.jar_profile && m.content.jar_assets_only) {
+            let key = format!("assets/{}/nclr/fabric_component_codecs.json", m.id);
+            if m.content.files.binary_search(&key).is_ok()
+                && let Ok(data) = m.content.file(&key)
+                && data.len() <= 512 * 1024
+                && let Ok(codecs) = serde_json::from_slice::<BTreeMap<String, String>>(&data)
+            {
+                for (id, codec) in codecs.into_iter().take(1024) {
+                    if id.split_once(':').is_some_and(|(ns, path)| {
+                        ns != "minecraft"
+                            && m.content.namespaces.iter().any(|s| s == ns)
+                            && super::registry::valid_part(path, true)
+                    }) {
+                        result.insert(id, codec);
+                    }
+                }
+            }
+        }
+        result
+    }
+
     pub fn new(mods: &[ContentMod], vanilla_states: u32) -> Self {
         let mut c = Self {
             vanilla_states,
+            codecs: Self::passive_codecs(mods),
             ..Self::default()
         };
         let mut seen_screens = BTreeSet::new();
@@ -51,22 +75,6 @@ impl Catalog {
                 }
             }
             c.namespaces.extend(m.content.namespaces.iter().cloned());
-            let key = format!("assets/{}/nclr/fabric_component_codecs.json", m.id);
-            if m.content.files.binary_search(&key).is_ok()
-                && let Ok(data) = m.content.file(&key)
-                && data.len() <= 512 * 1024
-                && let Ok(codecs) = serde_json::from_slice::<BTreeMap<String, String>>(&data)
-            {
-                for (id, codec) in codecs.into_iter().take(1024) {
-                    if id.split_once(':').is_some_and(|(ns, path)| {
-                        ns != "minecraft"
-                            && m.content.namespaces.iter().any(|s| s == ns)
-                            && super::registry::valid_part(path, true)
-                    }) {
-                        c.codecs.insert(id, codec);
-                    }
-                }
-            }
             c.items.extend(m.content.items.iter().map(|i| i.id.clone()));
             for b in &m.content.blocks {
                 c.blocks.insert(b.id.clone(), Vec::new());

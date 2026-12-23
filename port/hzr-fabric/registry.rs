@@ -607,6 +607,104 @@ mod tests {
     use super::*;
     use horizon_protocol::{buf::Writer, registry::Ids};
 
+    /// Optional local integration fixture. The registry bytes and JVM state
+    /// dumps stay outside the project and are never part of the application.
+    #[test]
+    #[ignore = "requires NCLR_CAPTURE_HOME, NCLR_CAPTURE and NCLR_REGISTRIES"]
+    fn replay_direct_state_capture() {
+        use super::super::{Layouts, StateOrders, runtime, semantic};
+        use horizon_mod_package::mod_list::JavaProfile;
+        use std::{env, fs, path::PathBuf};
+
+        let file = |name| PathBuf::from(env::var_os(name).unwrap());
+        let home = file("NCLR_CAPTURE_HOME");
+        let capture = file("NCLR_CAPTURE");
+        let local = Builtin::load(&file("NCLR_REGISTRIES")).unwrap();
+        let profile = JavaProfile::V1_21_1;
+        let mods = semantic::load_fixture(&profile.directory(&home), profile);
+        let layouts = Layouts::read_for(&mods, profile).unwrap();
+        assert!(layouts.has_report());
+        let vanilla = fs::read_to_string(capture.join("van-rows.tsv")).unwrap();
+        let vanilla: Vec<_> = vanilla.lines().collect();
+        let (wire_prefix, pinned_prefix) = FabricRegistry::State.bases();
+        assert_eq!(vanilla.len(), wire_prefix as usize);
+        let mut catalog = Catalog::new(&mods, pinned_prefix as u32);
+        let mut orders = StateOrders::default();
+        layouts.apply(&mut catalog, &mut orders);
+        let mut models = Vec::new();
+        for block in mods.iter().flat_map(|m| &m.content.blocks) {
+            let block = layouts.block(&block.id).unwrap_or(block);
+            let mut rows = vec![vec![]];
+            for (k, property) in &block.state_properties {
+                rows = rows
+                    .into_iter()
+                    .flat_map(|row| {
+                        property.values().into_iter().map(move |v| {
+                            let mut next = row.clone();
+                            next.push((k.clone(), v.to_owned()));
+                            next
+                        })
+                    })
+                    .collect();
+            }
+            let start = catalog.vanilla_states + models.len() as u32;
+            let ids = orders.wire_ids_for(
+                &block.id,
+                &block.state_properties,
+                start,
+                rows.iter().map(Vec::as_slice),
+            );
+            catalog
+                .blocks
+                .insert(block.id.clone(), ids.unwrap_or_default());
+            models.extend(rows.into_iter().map(|r| (&block.id, r)));
+        }
+        let catalog: Catalog = serde_json::from_slice(&serde_json::to_vec(&catalog).unwrap()).unwrap();
+        let bytes = fs::read(capture.join("mod.bin")).unwrap();
+        let mapping = resolve_tables(&bytes, &local, &catalog, true).unwrap();
+        let (start, ids) = mapping.states.unwrap();
+        let layout = serde_json::to_value(&catalog.layout).unwrap();
+        let prefix = layout["vanilla"].as_array().unwrap();
+        let wire = fs::read_to_string(capture.join("mod-rows.tsv")).unwrap();
+        assert_eq!(wire.lines().count(), prefix.len() + ids.len());
+        for (i, row) in wire.lines().enumerate() {
+            let (block, props) = row.split_once('\t').unwrap();
+            if let Some(v) = prefix.get(i) {
+                let (id, values) = vanilla[v.as_u64().unwrap() as usize]
+                    .split_once('\t')
+                    .unwrap();
+                assert_eq!(block, id);
+                for pair in values.split(',').filter(|p| !p.is_empty()) {
+                    if !props.split(',').any(|p| p == pair) {
+                        let (k, v) = pair.split_once('=').unwrap();
+                        let value = props
+                            .split(',')
+                            .find_map(|p| p.strip_prefix(&format!("{k}=")))
+                            .unwrap();
+                        assert!(value.parse::<u32>().unwrap() > v.parse::<u32>().unwrap());
+                    }
+                }
+            } else {
+                let (id, values) = &models[(ids[i - prefix.len()] - start) as usize];
+                assert_eq!(block, *id);
+                for (k, v) in values {
+                    assert!(
+                        props.split(',').any(|p| p == format!("{k}={v}")),
+                        "{i} {block} {k}={v}"
+                    );
+                }
+            }
+        }
+        let session = runtime::Programs::read(&mods).connect(&mapping.tables);
+        let menus = session.menu_ids().count();
+        eprintln!(
+            "{} tables, {} vanilla and {} mod states, {menus} negotiated menus",
+            mapping.tables.len(),
+            prefix.len(),
+            ids.len()
+        );
+    }
+
     fn direct_items(with_component: bool) -> Vec<u8> {
         let mut w = Writer::new();
         w.varint(1);

@@ -38,7 +38,9 @@ for crate in hzr-p2p hzr-pack hzr-fetch hzr-device hzr-download hzr-community hz
     hzr-export-models hzr-export-registries hzr-export-render hzr-export-shapes \
     hzr-export-structure hzr-export-world; do
     rm -rf "$HORIZON_DIR/crates/$crate"
-    cp -R "$ROOT/port/$crate" "$HORIZON_DIR/crates/$crate"
+    # Do not embed a developer's Cargo build cache in a prepared source tree.
+    mkdir -p "$HORIZON_DIR/crates/$crate"
+    (cd "$ROOT/port/$crate" && tar --exclude='./target' -cf - .) | tar -xf - -C "$HORIZON_DIR/crates/$crate"
 done
 
 # The patched winit carries the UIScene adoption and the late-start path that
@@ -138,6 +140,7 @@ overlays=(
     nclr-book-prompt
     nclr-menu-progress
     nclr-launcher-return
+    fabric-semantic
 )
 patches=()
 for overlay in "${overlays[@]}"; do
@@ -184,7 +187,7 @@ cp "$ROOT/port/hzr-fabric/wire-1.21.1.txt" "$ROOT/port/hzr-fabric/registry.rs" "
     "$HORIZON_DIR/crates/horizon-client/src/fabric_items/"
 cp "$ROOT/port/hzr-fabric/mod_protocol.rs" "$ROOT/port/hzr-fabric/mod_protocol_tests.rs" \
     "$HORIZON_DIR/crates/horizon-client/src/fabric_items/"
-cp "$ROOT/port/hzr-fabric/runtime.rs" "$HORIZON_DIR/crates/horizon-client/src/fabric_items/"
+cp "$ROOT/port/hzr-fabric/runtime.rs" "$ROOT/port/hzr-fabric/semantic.rs" "$HORIZON_DIR/crates/horizon-client/src/fabric_items/"
 rm -rf "$HORIZON_DIR/crates/horizon-client/src/fabric_items/runtime"
 cp -R "$ROOT/port/hzr-fabric/runtime" "$HORIZON_DIR/crates/horizon-client/src/fabric_items/runtime"
 cp "$ROOT/port/hzr-fabric/polymer.rs" "$HORIZON_DIR/crates/horizon-client/src/polymer.rs"

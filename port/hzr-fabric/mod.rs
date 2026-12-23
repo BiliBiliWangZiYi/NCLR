@@ -91,6 +91,14 @@ pub fn convert_file(path: &std::path::Path) -> std::result::Result<(String, Vec<
     use std::io::Read;
     let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
     let size = file.metadata().map_err(|e| e.to_string())?.len();
+    let report = path.extension().and_then(|s| s.to_str()).is_some_and(|s| s.eq_ignore_ascii_case("tsv"));
+    if report {
+        use horizon_mod_package::mod_list::{JavaProfile, java_native_profile};
+        if java_native_profile() != Some(JavaProfile::V1_21_1) {
+            return Err("方块状态表需要 Java Native Server · 1.21.1。".into());
+        }
+        if size > 2 << 20 { return Err("状态表文件不能超过 2 MiB。".into()); }
+    }
     check_jar_size(size)?;
     let mut bytes = Vec::new();
     bytes
@@ -102,7 +110,7 @@ pub fn convert_file(path: &std::path::Path) -> std::result::Result<(String, Vec<
     if bytes.len() as u64 != size {
         return Err("导入期间 JAR 文件大小发生变化，请重试。".into());
     }
-    convert(&bytes)
+    if report { layouts::package_report(&bytes) } else { convert(&bytes) }
 }
 
 /// Only exact audited archives use dedicated profiles.
@@ -333,35 +341,38 @@ fn convert_generic(
             }
             let name = entry.name().map_err(|e| e.to_string())?.into_owned();
             if name.contains("/nclr/fabric_runtime/") || name.ends_with(layouts::REPORT)
-                || (source != 0 && !nested::model_asset(&name))
+                || name.ends_with(semantic::ORIGIN)
+                || (source != 0 && !name.ends_with(".class") && !nested::model_asset(&name))
             {
                 continue;
             }
-            if name.ends_with(".class")
-                && entry.size() <= class_budget.min(256 * 1024)
-                && class_count < 4096
-            {
+            if name.ends_with(".class") {
+                if name.starts_with("META-INF/") || name.starts_with("assets/")
+                    || name.starts_with("data/") || name == "module-info.class" {
+                    continue;
+                }
+                class_count += 1;
+                if entry.size() > class_budget.min(256 * 1024) || class_count > 4096 {
+                    continue;
+                }
                 let size = entry.size();
                 drop(entry);
-                class_count += 1;
                 class_budget = class_budget.saturating_sub(size + 1);
                 let mut class = Vec::new();
                 if let Ok(file) = jar.by_index(index)
                     && file.take(size + 1).read_to_end(&mut class).is_ok()
                     && class.len() as u64 == size
                 {
-                    ui.scan(&class);
-                    for (key, codec) in hzr_export_models::component_codecs(&class) {
-                        if hints.len() >= 1024 {
-                            break;
+                    if source == 0 {
+                        ui.scan(&class);
+                        for (key, codec) in hzr_export_models::component_codecs(&class) {
+                            if hints.len() >= 1024 {
+                                break;
+                            }
+                            hints.entry(key).and_modify(|v| v.clear()).or_insert(codec);
                         }
-                        hints.entry(key).and_modify(|v| v.clear()).or_insert(codec);
                     }
-                    if entries.is_some()
-                        && !name.starts_with("META-INF/")
-                        && !name.starts_with("assets/")
-                        && !name.starts_with("data/")
-                        && name != "module-info.class"
+                    if (entries.is_some() || (profile == JavaProfile::V1_21_1 && protocol.is_some()))
                         && class
                             .get(4..8)
                             .is_some_and(|v| matches!(v, [0, 0, 0, 45..=70]))
@@ -482,6 +493,12 @@ fn convert_generic(
     out.write_all(manifest.as_bytes())
         .map_err(|e| e.to_string())?;
     if let Some(data) = protocol {
+        let source = serde_json::to_vec(&serde_json::json!({
+            "sha256": digest, "class_files": class_count, "retained": runtime_classes.len()
+        })).map_err(|e| e.to_string())?;
+        expanded += source.len() as u64;
+        out.start_file(format!("assets/{id}{}", semantic::ORIGIN), opts).map_err(|e| e.to_string())?;
+        out.write_all(&source).map_err(|e| e.to_string())?;
         expanded += data.len() as u64;
         out.start_file(mod_protocol::path(&id), opts)
             .map_err(|e| e.to_string())?;
@@ -520,11 +537,14 @@ fn convert_generic(
             out.write_all(&json).map_err(|e| e.to_string())?;
         }
     }
+    let mut runtime_enabled = false;
     if let Some(mut entrypoints) = entries.filter(|e| {
         e.main
             .iter()
             .chain(&e.client)
-            .any(|s| class_names.contains(s))
+            .any(|s| runtime_classes.iter().any(|r| {
+                r.source == 0 && r.name.strip_suffix(".class") == Some(s.as_str())
+            }))
     }) {
         // Keep the loader id even if the HMOD filename was normalized.
         entrypoints.namespaces.extend(
@@ -547,7 +567,8 @@ fn convert_generic(
         )
         .map_err(|e| e.to_string())?;
         out.write_all(&data).map_err(|e| e.to_string())?;
-    } else {
+        runtime_enabled = true;
+    } else if profile != JavaProfile::V1_21_1 {
         runtime_classes.clear();
     }
     let mut copied = 0;
@@ -600,10 +621,10 @@ fn convert_generic(
         }
         copied += 1;
     }
-    let jar = &mut sources[0];
     let mut class_index = BTreeMap::new();
+    let mut readonly = BTreeMap::new();
     for resource in runtime_classes {
-        let mut entry = jar.by_index(resource.index).map_err(|e| e.to_string())?;
+        let mut entry = sources[resource.source].by_index(resource.index).map_err(|e| e.to_string())?;
         let mut data = Vec::with_capacity(resource.size as usize);
         entry
             .by_ref()
@@ -620,7 +641,14 @@ fn convert_generic(
             return Err(EXPANDED_LIMIT_ERROR.into());
         }
         let file_name = format!("{:x}.class", Sha256::digest(resource.name.as_bytes()));
-        class_index.insert(
+        // Declared children and libraries without an entrypoint supply
+        // evidence only. The Java loader reads classes.json exclusively.
+        let index = if runtime_enabled && resource.source == 0 {
+            &mut class_index
+        } else {
+            &mut readonly
+        };
+        index.insert(
             resource.name.trim_end_matches(".class").replace('/', "."),
             file_name.clone(),
         );
@@ -632,7 +660,10 @@ fn convert_generic(
         out.write_all(&data).map_err(|e| e.to_string())?;
         copied += 1;
     }
-    if !class_index.is_empty() {
+    for (file, class_index) in [("classes.json", class_index), ("analysis.json", readonly)] {
+        if class_index.is_empty() {
+            continue;
+        }
         let data = serde_json::to_vec(&class_index).map_err(|e| e.to_string())?;
         expanded = expanded
             .checked_add(data.len() as u64)
@@ -641,7 +672,7 @@ fn convert_generic(
             return Err(EXPANDED_LIMIT_ERROR.into());
         }
         out.start_file(
-            format!("assets/{id}/nclr/fabric_runtime/classes.json"),
+            format!("assets/{id}/nclr/fabric_runtime/{file}"),
             opts,
         )
         .map_err(|e| e.to_string())?;
@@ -818,6 +849,7 @@ pub fn is_codec_upgrade(old: &std::path::Path, new: &std::path::Path) -> bool {
     fn compare(old: &Path, new: &Path) -> Option<bool> {
         let id = old.file_stem()?.to_str()?;
         let protocol = mod_protocol::path(id);
+        let origin = format!("assets/{id}{}", semantic::ORIGIN);
         let codec = format!("assets/{id}/nclr/fabric_component_codecs.json");
         let screen = format!("assets/{id}/nclr/fabric_screens.json");
         let runtime = format!("assets/{id}/nclr/fabric_runtime/");
@@ -833,7 +865,7 @@ pub fn is_codec_upgrade(old: &std::path::Path, new: &std::path::Path) -> bool {
             || before.has_duplicate_names()
             || after.has_duplicate_names()
             || before.len() > 131072
-            || !(1..=4101).contains(&after.len().checked_sub(before.len())?)
+            || !(1..=4103).contains(&after.len().checked_sub(before.len())?)
             || after.by_index_raw(0).ok()?.name_raw() != b"horizon-mod.toml"
         {
             return None;
@@ -856,6 +888,7 @@ pub fn is_codec_upgrade(old: &std::path::Path, new: &std::path::Path) -> bool {
             {
                 if j == 0
                     || !(name == protocol
+                        || name == origin
                         || name == codec
                         || name == screen
                         || name
@@ -1022,6 +1055,7 @@ mod layouts;
 #[cfg(not(target_arch = "wasm32"))]
 mod nested;
 mod registry;
+pub mod semantic;
 pub mod runtime;
 pub mod screens;
 mod states;
@@ -1356,6 +1390,46 @@ mod tests {
 
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
+    fn nested_libraries_supply_evidence_without_creating_guest_entrypoints() {
+        use horizon_mod_package::mod_list::JavaProfile::V1_21_1;
+        use std::io::Read;
+        use sha2::Digest;
+        // Minimal class with no methods, extends java.lang.Object.
+        let class = b"\xca\xfe\xba\xbe\x00\x00\x00\x3d\x00\x05\x01\x00\x06demo/A\x07\x00\x01\x01\x00\x10java/lang/Object\x07\x00\x03\x00\x21\x00\x02\x00\x04\x00\x00\x00\x00\x00\x00\x00\x00";
+        let child = make_jar(&[
+            ("fabric.mod.json", br#"{"id":"shared","version":"1","entrypoints":{"main":["demo.A"]}}"#),
+            ("demo/A.class", class),
+            ("assets/lib/nclr/fabric_source.json", b"bad"),
+        ]);
+        let jar = make_jar(&[
+            ("fabric.mod.json", br#"{"id":"lib","description":"a \"quoted\"
+line","version":"1","jars":[{"file":"c.jar"}]}"#),
+            ("c.jar", &child),
+            ("demo/B.class", class),
+            ("assets/lib/nclr/fabric_runtime/classes.json", b"bad"),
+            ("assets/lib/nclr/fabric_source.json", b"bad"),
+        ]);
+        let (id, package) = convert_generic(&jar, V1_21_1).unwrap();
+        assert_eq!(id, "lib");
+        let names = package_names(&package);
+        assert!(!names.iter().any(|n| n.ends_with("/entrypoints.json") || n.ends_with("/classes.json")));
+        let mut zip = zip::ZipArchive::new(std::io::Cursor::new(package)).unwrap();
+        let mut read = |file: &str| {
+            let mut data = Vec::new();
+            zip.by_name(file).unwrap().read_to_end(&mut data).unwrap();
+            serde_json::from_slice::<serde_json::Value>(&data).unwrap()
+        };
+        let index = read("assets/lib/nclr/fabric_runtime/analysis.json");
+        assert_eq!(index.as_object().unwrap().len(), 1);
+        assert!(index["demo.A"].is_string());
+        let origin = read("assets/lib/nclr/fabric_source.json");
+        assert_eq!(origin["class_files"], 2);
+        assert_eq!(origin["retained"], 1);
+        assert_eq!(origin["sha256"], format!("{:x}", sha2::Sha256::digest(&jar)));
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
     fn nested_assets_require_a_declared_child_and_cannot_override_the_owner() {
         use horizon_mod_package::mod_list::JavaProfile::*;
         let child = make_jar(&[
@@ -1438,6 +1512,7 @@ mod tests {
                 "assets/demo-mod/lang/en_us.json",
                 "assets/demo-mod/textures/item/widget.png",
                 "assets/demo_mod/nclr/fabric_mod_protocol.json",
+                "assets/demo_mod/nclr/fabric_source.json",
                 "assets/minecraft/atlases/blocks.json",
                 "assets/shared-lib/models/item/x.json",
                 "data/c/tags/item/demo.json",
@@ -1466,6 +1541,7 @@ mod tests {
             package_names(&package),
             [
                 "assets/jar_con/nclr/fabric_mod_protocol.json",
+                "assets/jar_con/nclr/fabric_source.json",
                 "horizon-mod.toml"
             ]
         );

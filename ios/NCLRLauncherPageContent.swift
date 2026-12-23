@@ -1267,6 +1267,29 @@ private struct LauncherPage: View {
 
     private var resources: some View {
         Group {
+            if page == "mods", !selectingMods, !model.text("javaProfile").isEmpty {
+                card {
+                    Button {
+                        model.action("semantic", [:])
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "doc.text.magnifyingglass")
+                                .font(.title2)
+                                .foregroundColor(model.color("accent"))
+                            VStack(alignment: .leading, spacing: 4) {
+                                text("模组转换报告", 15, .semibold, "title")
+                                text("Fabric " + model.text("javaProfile") + " · 本机分析与可选 AI 辅助", 12, .regular, "detail")
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").foregroundColor(model.color("detail"))
+                        }
+                        .contentShape(Rectangle())
+                        .padding(16)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("fabric.semantic.report")
+                }
+            }
             if !model.text("refusals").isEmpty {
                 card {
                     VStack(alignment: .leading, spacing: 5) {

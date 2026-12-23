@@ -10,6 +10,16 @@
 	<string>NCLR</string>
 	<key>CFBundleIdentifier</key>
 	<string>dev.zrxmaxlnx.nclr</string>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>dev.zrxmaxlnx.nclr.conversion.*</string>
+	</array>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>processing</string>
+	</array>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
     <key>NCLRCommunityRegistryPublicKey</key>

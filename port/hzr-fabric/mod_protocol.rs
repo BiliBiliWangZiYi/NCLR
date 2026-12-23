@@ -20,9 +20,11 @@ const MAX_METADATA: usize = 1024 * 1024;
 
 // Dependency checks only, never reported as installed protocols. An explicit
 // API import, even an incompatible one, takes precedence.
-fn platform() -> [(&'static str, &'static str); 4] {
-    use horizon_mod_package::mod_list::{JavaProfile, java_native_profile};
-    if java_native_profile() == Some(JavaProfile::V1_21_1) {
+fn platform(
+    profile: Option<horizon_mod_package::mod_list::JavaProfile>,
+) -> [(&'static str, &'static str); 4] {
+    use horizon_mod_package::mod_list::JavaProfile;
+    if profile == Some(JavaProfile::V1_21_1) {
         [
             ("minecraft", "1.21.1"),
             ("java", "21"),
@@ -66,7 +68,7 @@ struct Protocol {
 #[derive(Debug, Deserialize, Serialize)]
 pub(super) struct Metadata {
     pub(super) id: String,
-    version: String,
+    pub(super) version: String,
     provides: Vec<String>,
     dependencies: Vec<Dependency>,
     protocols: Vec<Protocol>,
@@ -214,6 +216,43 @@ impl Metadata {
     }
 }
 
+// Some loader manifests contain literal newlines in the description. Escape
+// only JSON whitespace inside strings, leaving structural syntax untouched.
+// Reparse the whole document and still apply every normal metadata check.
+#[cfg(not(target_arch = "wasm32"))]
+fn loader_json(data: &[u8]) -> Option<Value> {
+    let data = data.strip_prefix(b"\xef\xbb\xbf").unwrap_or(data);
+    if let Ok(value) = serde_json::from_slice(data) {
+        return Some(value);
+    }
+    let mut clean = Vec::with_capacity(data.len());
+    let (mut string, mut escaped) = (false, false);
+    for &b in data {
+        match b {
+            _ if escaped => {
+                escaped = false;
+                clean.push(b);
+            }
+            b'\\' if string => {
+                escaped = true;
+                clean.push(b);
+            }
+            b'"' => {
+                string = !string;
+                clean.push(b);
+            }
+            b'\n' if string => clean.extend_from_slice(b"\\n"),
+            b'\r' if string => clean.extend_from_slice(b"\\r"),
+            b'\t' if string => clean.extend_from_slice(b"\\t"),
+            _ => clean.push(b),
+        }
+        if clean.len() > MAX_METADATA {
+            return None;
+        }
+    }
+    serde_json::from_slice(&clean).ok()
+}
+
 // Read only loader descriptors. Never scan arbitrary embedded ZIPs or run
 // JVM code. Bound both decompression and nesting across the entire import.
 #[cfg(not(target_arch = "wasm32"))]
@@ -237,7 +276,7 @@ pub(super) fn read_manifest(
             .read_to_end(&mut data)
             .map_err(|e| e.to_string())?;
         if data.len() <= MAX_METADATA
-            && let Ok(value) = serde_json::from_slice(&data)
+            && let Some(value) = loader_json(&data)
         {
             return Ok(Some((name, value)));
         }
@@ -299,9 +338,20 @@ pub(super) fn export_nested(
             if let Ok(mut child) = Archive::new(std::io::Cursor::new(bytes.as_slice()))
                 && let Ok(Some((_, descriptor))) = read_manifest(&mut child)
             {
-                collect(&descriptor, &mut child, depth + 1, budget, entries, mods, visit);
+                collect(
+                    &descriptor,
+                    &mut child,
+                    depth + 1,
+                    budget,
+                    entries,
+                    mods,
+                    visit,
+                );
                 if Metadata::parse(&descriptor, true).is_some()
-                    && child.file_names().flatten().any(|name| super::nested::model_asset(&name))
+                    && child
+                        .file_names()
+                        .flatten()
+                        .any(|name| super::nested::model_asset(&name) || name.ends_with(".class"))
                 {
                     drop(child);
                     visit(bytes);
@@ -414,7 +464,9 @@ pub(super) fn check_game(meta: &Value, game: &str) -> std::result::Result<(), St
         let allowed = alternatives(requirement)
             .is_some_and(|values| values.iter().any(|v| matches_version(v, game)));
         if !allowed {
-            return Err(format!("此 JAR 要求 Minecraft {requirement}，当前选择的是 {game}。"));
+            return Err(format!(
+                "此 JAR 要求 Minecraft {requirement}，当前选择的是 {game}。"
+            ));
         }
     }
     Ok(())
@@ -498,6 +550,20 @@ pub(super) fn enabled(mods: Vec<Metadata>) -> BTreeSet<String> {
 }
 
 fn resolve(mods: Vec<Metadata>) -> Inventory {
+    resolve_for(mods, horizon_mod_package::mod_list::java_native_profile())
+}
+
+pub(super) fn exclusions(
+    mods: Vec<Metadata>,
+    profile: horizon_mod_package::mod_list::JavaProfile,
+) -> BTreeMap<String, String> {
+    resolve_for(mods, Some(profile)).excluded
+}
+
+fn resolve_for(
+    mods: Vec<Metadata>,
+    profile: Option<horizon_mod_package::mod_list::JavaProfile>,
+) -> Inventory {
     let mut inventory = Inventory::default();
     let mut selected = BTreeMap::<String, Metadata>::new();
     let mut duplicates = BTreeSet::new();
@@ -524,7 +590,7 @@ fn resolve(mods: Vec<Metadata>) -> Inventory {
     // satisfy transitive dependencies, regardless of import order.
     loop {
         let mut versions = BTreeMap::<&str, Vec<&str>>::new();
-        for (id, version) in platform() {
+        for (id, version) in platform(profile) {
             if !selected.contains_key(id) {
                 versions.insert(id, vec![version]);
             }

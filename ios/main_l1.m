@@ -5392,64 +5392,114 @@ static NSString *NCLRJavaRoot(void) {
     }];
 }
 
-- (NSString *)importModAtURL:(NSURL *)url error:(NSString **)error {
-    if ([url.pathExtension.lowercaseString isEqualToString:@"jar"]) {
-        if (!self.javaNativeServer) {
-            if (error) *error = @"请先在版本页选择 Java Native Server。";
+- (NSString *)importFabricJar:(NSURL *)url error:(NSString **)error {
+    NSFileManager *files = NSFileManager.defaultManager;
+    NSString *folder = NCLRModListDirectory();
+    BOOL report = [url.pathExtension.lowercaseString isEqualToString:@"tsv"];
+    NSString *originals = [folder stringByAppendingPathComponent:report ? @"reports" : @"originals"];
+    for (NSString *directory in @[NCLRJavaRoot(), folder, originals]) {
+        if ([files destinationOfSymbolicLinkAtPath:directory error:NULL]) {
+            if (error) *error = @"无法将 JAR 保存到符号链接目录。";
+            return nil;
+        }
+    }
+    // Convert the very copy we keep. Neither staging file is visible to mod discovery.
+    NSString *temporaryName = [NSUUID.UUID.UUIDString stringByAppendingPathExtension:@"hmod"];
+    NSString *temporary = [NSTemporaryDirectory() stringByAppendingPathComponent:temporaryName];
+    NSString *jar = [temporary.stringByDeletingPathExtension stringByAppendingPathExtension:report ? @"tsv" : @"jar"];
+    NSError *problem = nil;
+    @try {
+        BOOL scoped = [url startAccessingSecurityScopedResource];
+        NSDictionary *attributes = [files attributesOfItemAtPath:url.path error:&problem];
+        BOOL regular = [attributes[NSFileType] isEqual:NSFileTypeRegular];
+        // Mirror the converter's limit before allocating space for the copy.
+        BOOL oversized = [attributes[NSFileSize] unsignedLongLongValue] > (report ? 2ULL : 256ULL) * 1024 * 1024;
+        BOOL copied = regular && !oversized && [files copyItemAtURL:url
+            toURL:[NSURL fileURLWithPath:jar] error:&problem];
+        if (scoped) [url stopAccessingSecurityScopedResource];
+        if (!copied) {
+            if (error) *error = oversized ? (report ? @"状态表文件不能超过 2 MiB。" : @"单个 JAR 文件不能超过 256 MiB。")
+                                          : (problem.localizedDescription ?: @"无法复制原始 JAR。");
             return nil;
         }
         uint8_t duck = 0;
-        NSString *temporaryName = [NSUUID.UUID.UUIDString stringByAppendingPathExtension:@"hmod"];
-        NSString *temporary = [NCLRModListDirectory() stringByAppendingPathComponent:temporaryName];
-        BOOL scoped = [url startAccessingSecurityScopedResource];
-        char *failure = horizon_ios_convert_fabric_item(url.fileSystemRepresentation,
+        char *failure = horizon_ios_convert_fabric_item(jar.fileSystemRepresentation,
                                                        temporary.fileSystemRepresentation, &duck);
-        if (scoped) [url stopAccessingSecurityScopedResource];
-        NSFileManager *files = NSFileManager.defaultManager;
-        NSError *problem = nil;
         if (failure) {
             if (error) *error = [NSString stringWithUTF8String:failure];
             nclr_community_free(failure);
-            [files removeItemAtPath:temporary error:nil];
             return nil;
         }
         NSDictionary *converted = NCLRLocalModInfo(temporary);
         NSString *identifier = NCLRString(converted[@"id"]);
         if (identifier.length == 0) {
-            [files removeItemAtPath:temporary error:nil];
             if (error) *error = @"JAR 未提供有效的 Fabric 模组 ID。";
             return nil;
         }
         NSString *name = [identifier stringByAppendingString:@".hmod"];
-        NSString *destination = [NCLRModListDirectory() stringByAppendingPathComponent:name];
-        // Never replace an unrelated package sharing the generated filename.
-        if ([files fileExistsAtPath:destination]) {
-            if ([files contentsEqualAtPath:temporary andPath:destination]) {
-                [files removeItemAtPath:temporary error:nil];
-            } else if (horizon_ios_fabric_codec_upgrade(destination.fileSystemRepresentation,
-                                                        temporary.fileSystemRepresentation)) {
-                // The original archive remains available, outside the .hmod scan.
-                NSString *backup = [NSString stringWithFormat:@"%@.%@.bak", name, NSUUID.UUID.UUIDString];
-                if (![files replaceItemAtURL:[NSURL fileURLWithPath:destination]
-                               withItemAtURL:[NSURL fileURLWithPath:temporary]
-                              backupItemName:backup
-                                     options:NSFileManagerItemReplacementWithoutDeletingBackupItem
-                            resultingItemURL:nil error:&problem]) {
-                    [files removeItemAtPath:temporary error:nil];
-                    if (error) *error = problem.localizedDescription;
-                    return nil;
-                }
-            } else {
-                [files removeItemAtPath:temporary error:nil];
-                if (error) *error = @"已有同名模组且内容不同，请备份并移走后再导入。";
-                return nil;
-            }
-        } else if (![files moveItemAtPath:temporary toPath:destination error:&problem]) {
-            [files removeItemAtPath:temporary error:nil];
+        NSString *destination = [folder stringByAppendingPathComponent:name];
+        BOOL exists = [files fileExistsAtPath:destination];
+        BOOL identical = exists && [files contentsEqualAtPath:temporary andPath:destination];
+        if (exists && !identical && !horizon_ios_fabric_codec_upgrade(
+                destination.fileSystemRepresentation, temporary.fileSystemRepresentation)) {
+            if (error) *error = @"已有同名模组且内容不同，请备份并移走后再导入。";
+            return nil;
+        }
+
+        // A reimport also fills in missing originals for older installations.
+        if (![files createDirectoryAtPath:originals withIntermediateDirectories:YES attributes:nil error:&problem]) {
             if (error) *error = problem.localizedDescription;
             return nil;
         }
-        return destination;
+        NSString *filename = url.lastPathComponent;
+        NSString *archive = [originals stringByAppendingPathComponent:filename];
+        NSUInteger suffix = 2;
+        while ([files fileExistsAtPath:archive]) {
+            if ([[files attributesOfItemAtPath:archive error:nil][NSFileType] isEqual:NSFileTypeRegular] &&
+                [files contentsEqualAtPath:jar andPath:archive]) {
+                archive = nil; // Already saved. Never remove this file on rollback.
+                break;
+            }
+            archive = [originals stringByAppendingPathComponent:[NSString stringWithFormat:@"%@ (%lu).%@",
+                filename.stringByDeletingPathExtension, (unsigned long)suffix++, filename.pathExtension]];
+        }
+        if (archive && ![files moveItemAtPath:jar toPath:archive error:&problem]) {
+            if (error) *error = problem.localizedDescription;
+            return nil;
+        }
+        if (identical) return destination;
+        BOOL installed;
+        if (exists) {
+            NSString *backup = [NSString stringWithFormat:@"%@.%@.bak", name, NSUUID.UUID.UUIDString];
+            installed = [files replaceItemAtURL:[NSURL fileURLWithPath:destination]
+                                  withItemAtURL:[NSURL fileURLWithPath:temporary]
+                                 backupItemName:backup
+                                        options:NSFileManagerItemReplacementWithoutDeletingBackupItem
+                               resultingItemURL:nil error:&problem];
+        } else {
+            installed = [files moveItemAtPath:temporary toPath:destination error:&problem];
+        }
+        if (installed) return destination;
+        if (archive) [files removeItemAtPath:archive error:nil];
+        if (error) *error = problem.localizedDescription;
+        return nil;
+    } @finally {
+        [files removeItemAtPath:jar error:nil];
+        [files removeItemAtPath:temporary error:nil];
+    }
+}
+
+- (NSString *)importModAtURL:(NSURL *)url error:(NSString **)error {
+    if ([url.pathExtension.lowercaseString isEqualToString:@"tsv"] && ![self.javaNativeProfile isEqual:@"1.21.1"]) {
+        if (error) *error = @"方块状态表需要 Java Native Server · 1.21.1。";
+        return nil;
+    }
+    if ([@[@"jar", @"tsv"] containsObject:url.pathExtension.lowercaseString]) {
+        if (!self.javaNativeServer) {
+            if (error) *error = @"请先在版本页选择 Java Native Server。";
+            return nil;
+        }
+        return [self importFabricJar:url error:error];
     }
     if (![url.pathExtension.lowercaseString isEqualToString:@"hmod"]) {
         if (error) *error = self.javaNativeServer
@@ -6899,19 +6949,36 @@ static NSData *NCLRGameIdentity(NSDictionary *account, NSString *token) {
     // Reopening a save under a different set of loaded mods can lose its
     // custom blocks. Compare the launch selection and installed file metadata.
     NSFileManager *files = NSFileManager.defaultManager;
-    NSString *directory = NCLRStore.shared.modsDirectory;
-    NSArray *names = [files contentsOfDirectoryAtPath:directory error:nil];
-    if (!names) return nil;
     NSMutableArray *mods = [NSMutableArray array];
-    for (NSString *name in [names sortedArrayUsingSelector:@selector(compare:)]) {
-        if (![name.pathExtension.lowercaseString isEqualToString:@"hmod"]) continue;
-        NSString *path = [directory stringByAppendingPathComponent:name];
-        NSDictionary *attrs = [files attributesOfItemAtPath:path error:nil];
-        if (!attrs) return nil;
-        [mods addObject:@[name, attrs[NSFileSize] ?: @0, attrs[NSFileSystemFileNumber] ?: @0,
-                          @([attrs[NSFileModificationDate] timeIntervalSince1970])]];
+    NSMutableArray *directories = [NSMutableArray arrayWithObject:NCLRStore.shared.modsDirectory];
+    if (NCLRStore.shared.javaNativeServer) {
+        NSString *directory = NCLRModListDirectory();
+        [directories addObject:directory];
+        NSString *choices = [directory stringByAppendingPathComponent:@"semantic/choices.json"];
+        NSDictionary *attrs = [files attributesOfItemAtPath:choices error:nil];
+        if (attrs) {
+            if (![attrs[NSFileType] isEqual:NSFileTypeRegular] ||
+                [attrs[NSFileSize] unsignedLongLongValue] > 1024 * 1024) return nil;
+            NSData *data = [NSData dataWithContentsOfFile:choices];
+            if (!data) return nil;
+            unsigned char hash[CC_SHA256_DIGEST_LENGTH];
+            CC_SHA256(data.bytes, (CC_LONG)data.length, hash);
+            [mods addObject:@[choices, [[NSData dataWithBytes:hash length:sizeof hash] base64EncodedStringWithOptions:0]]];
+        }
     }
-    NSArray *values = @[NCLRStore.shared.selectedVersion ?: @"", mods, NCLRReadModSwitches(),
+    for (NSString *directory in directories) {
+        NSArray *names = [files contentsOfDirectoryAtPath:directory error:nil];
+        if (!names) return nil;
+        for (NSString *name in [names sortedArrayUsingSelector:@selector(compare:)]) {
+            if (![name.pathExtension.lowercaseString isEqualToString:@"hmod"]) continue;
+            NSString *path = [directory stringByAppendingPathComponent:name];
+            NSDictionary *attrs = [files attributesOfItemAtPath:path error:nil];
+            if (!attrs) return nil;
+            [mods addObject:@[directory, name, attrs[NSFileSize] ?: @0, attrs[NSFileSystemFileNumber] ?: @0,
+                              @([attrs[NSFileModificationDate] timeIntervalSince1970])]];
+        }
+    }
+    NSArray *values = @[NCLRStore.shared.selectedVersion ?: @"", mods, NCLRReadModSwitches(NCLRModSwitchesPath()),
                         @(NCLRGuestStackMiB()), @(NCLRWasmMemoryMib()), @(NCLRReadCallBudget()),
                         NCLRActiveTouchController(), @(NCLRMoreServerVersionsEnabled()),
                         account[@"key"] ?: @"", account[@"type"] ?: @"",
@@ -7763,14 +7830,16 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     __weak typeof(self) weakSelf = self;
     [self hostPage:@"mods" values:@{
         @"title": @"模组",
+        @"javaProfile": NCLRStore.shared.javaNativeProfile ?: @"",
         @"empty": NCLRStore.shared.javaNativeServer
-            ? [NSString stringWithFormat:@"点击右上角导入 .hmod 或支持的 Fabric %@ JAR。JAR 仅提取资源，玩法由服务器处理。",
+            ? [NSString stringWithFormat:@"点击右上角导入 .hmod 或 Fabric %@ JAR。导入后会在本机分析兼容性，玩法由服务器处理。",
                 NCLRStore.shared.javaNativeProfile]
             : @"点击右上角导入 .hmod 模组。",
         @"refusals": NCLRWasmRefusalText() ?: @"",
         @"rows": [self modRows],
     } action:^(NSString *action, NSDictionary *values) {
         if ([action isEqual:@"import"]) [weakSelf importMod];
+        else if ([action isEqual:@"semantic"]) [weakSelf showConversionReport:@[]];
         else if ([action isEqual:@"download"]) [weakSelf downloadTapped];
         else if ([action isEqual:@"details"]) [weakSelf showModAtIndex:[values[@"index"] integerValue]];
         else if ([action isEqual:@"delete"] && values[@"id"]) [weakSelf confirmDeleteModPaths:@[values[@"id"]]];
@@ -7790,6 +7859,14 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     }
 }
 
+- (void)showConversionReport:(NSArray<NSString *> *)failures {
+    NSString *profile = NCLRStore.shared.javaNativeProfile;
+    if (!profile.length || self.presentedViewController) return;
+    UIViewController *controller = [NCLRSemanticReview controllerWithHome:NCLRDocuments()
+        profile:profile failures:failures];
+    [self presentViewController:controller animated:YES completion:nil];
+}
+
 - (NSArray *)modRows {
     NSMutableArray *rows = [NSMutableArray array];
     [NCLRStore.shared.mods enumerateObjectsUsingBlock:^(NCLRMod *mod, NSUInteger index, BOOL *stop) {
@@ -7807,7 +7884,9 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     UTType *hmod = [UTType typeWithFilenameExtension:@"hmod"];
     if (!hmod) return;
     UTType *jar = NCLRStore.shared.javaNativeServer ? [UTType typeWithFilenameExtension:@"jar"] : nil;
-    NSArray<UTType *> *types = jar ? @[hmod, jar] : @[hmod];
+    UTType *table = [NCLRStore.shared.javaNativeProfile isEqual:@"1.21.1"]
+        ? [UTType typeWithFilenameExtension:@"tsv"] : nil;
+    NSArray<UTType *> *types = jar ? (table ? @[hmod, jar, table] : @[hmod, jar]) : @[hmod];
     UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
         initForOpeningContentTypes:types asCopy:YES];
     picker.delegate = self;
@@ -7836,6 +7915,10 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
 
 - (void)importModFiles:(NSArray<NSURL *> *)urls {
     // Keep the selected version fixed while the batch is being converted.
+    BOOL analyze = NCLRStore.shared.javaNativeServer && [urls indexOfObjectPassingTest:
+        ^BOOL(NSURL *url, NSUInteger idx, BOOL *stop) {
+            return [@[@"jar", @"tsv"] containsObject:url.pathExtension.lowercaseString];
+        }] != NSNotFound;
     UIAlertController *progress = [UIAlertController alertControllerWithTitle:@"正在导入模组"
         message:nil preferredStyle:UIAlertControllerStyleAlert];
     [self presentViewController:progress animated:YES completion:^{
@@ -7859,7 +7942,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
                 }
             }
             dispatch_async(dispatch_get_main_queue(), ^{
-                [self finishModImport:installed failures:failures progress:progress];
+                [self finishModImport:installed failures:failures progress:progress analyze:analyze];
             });
         });
     }];
@@ -7867,7 +7950,8 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
 
 - (void)finishModImport:(NSMutableDictionary<NSString *, NSString *> *)installed
                failures:(NSMutableArray<NSString *> *)failures
-               progress:(UIAlertController *)progress {
+               progress:(UIAlertController *)progress
+                analyze:(BOOL)analyze {
     // Scan the directory once for the whole batch. Repeated files enable one mod.
     NSUInteger imported = 0;
     if (installed.count) {
@@ -7884,6 +7968,10 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
         [self.pageContent updateValues:@{@"rows": [self modRows]}];
     }
     [progress dismissViewControllerAnimated:YES completion:^{
+        if (analyze) {
+            [self showConversionReport:failures];
+            return;
+        }
         if (!failures.count) return;
         NSString *title = imported ? [NSString stringWithFormat:@"已导入 %lu 个模组，%lu 个文件失败",
             (unsigned long)imported, (unsigned long)failures.count] : @"导入失败";
@@ -9344,7 +9432,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 
 - (void)clearData {
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"清除本地数据"
-                                                                   message:@"会删除启动器配置、版本配置和模组文件，且不可恢复。"
+                                                                   message:@"会删除启动器配置、版本配置、模组文件和保存的原始 JAR，且不可恢复。"
                                                             preferredStyle:UIAlertControllerStyleActionSheet];
     [alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
     [alert addAction:[UIAlertAction actionWithTitle:@"清除" style:UIAlertActionStyleDestructive
@@ -13393,6 +13481,7 @@ static void NCLRFilePickerHook(uint64_t request, const char *destination, const 
 
 - (BOOL)application:(UIApplication *)application
     didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
+    [NCLRSemanticReview clearAbandonedActivities];
     NSString *cache = NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject;
     NSString *marker = [cache stringByAppendingPathComponent:@"nclr-game-pressure"];
     if (marker.length && strlcpy(NCLRPressurePath, marker.fileSystemRepresentation,

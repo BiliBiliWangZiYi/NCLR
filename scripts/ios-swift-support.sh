@@ -59,6 +59,8 @@ nclr_compile_ios_sources() {
         local swift_sources=("$ROOT/ios/NCLRSidebar.swift")
         if nclr_uses_swift_page_content "$source"; then
             swift_sources+=("$ROOT/ios/NCLRLauncherPageContent.swift" "$ROOT/ios/NCLRHomeAppearance.swift")
+            swift_sources+=("$ROOT/ios/NCLRSemanticCore.swift" "$ROOT/ios/NCLRSemanticReview.swift"
+                "$ROOT/ios/NCLRSemanticProgress.swift" "$ROOT/ios/NCLRConversionActivity.swift")
         fi
         if grep -Fq '#import "NCLRAccountSheets.h"' "$source"; then
             swift_sources+=("$ROOT/ios/NCLRAccountSheets.swift")
@@ -155,7 +157,8 @@ nclr_verify_fabric_binary() {
     local symbols="$2"
     local symbol
     for symbol in _horizon_ios_convert_fabric_item _horizon_ios_set_java_native_profile \
-        _horizon_ios_fabric_codec_upgrade _horizon_ios_java_mod_directory; do
+        _horizon_ios_fabric_codec_upgrade _horizon_ios_java_mod_directory \
+        _horizon_ios_fabric_semantic '_OBJC_CLASS_$_NCLRSemanticReview'; do
         grep -Fq "$symbol" "$symbols" || { echo "Missing Fabric symbol $symbol" >&2; return 1; }
     done
     LC_ALL=C strings -a "$executable" | python3 -c '
@@ -171,9 +174,11 @@ expected = {
     # runtime lambda path still retains this diagnostic marker, so use it for
     # the artifact check instead of depending on an optimizer-sensitive string.
     b"lambda target", b"invalid player inventory",
-    b"jar client assets with block state mappings v4", b"Fabric state layouts:",
+    b"jar client assets with block state mappings v5", b"Fabric state layouts:",
     b"/nclr/state_report.json", b"Nested JAR entry limit exceeded",
-    b"fabric_screens.json", b"static container screens",
+    b"fabric_screens.json", b"static container screens v2",
+    b"fabric-screen-handler-api-v1:open_screen", b"fabric_source.json", b"choices.json",
+    b"max_completion_tokens", b"/chat/completions", b"fabric.semantic.report",
     b"polymer:sync/creative_tab/contents/add", b"duckmod:duck_variant", b"duck_spawn_egg",
     b"data/duckmod/horizon_entity_model/duck.json", b"duckmod:entity/duck/duck_cold_baby",
     b"netherite_nugget", b"Netherite Nuggets",
@@ -184,4 +189,75 @@ for line in sys.stdin.buffer:
 if expected:
     raise SystemExit("Missing Fabric markers: " + ", ".join(sorted(s.decode() for s in expected)))
 '
+}
+
+# iOS 26 owns the continued-processing live activity. This WidgetKit extension
+# renders the ActivityKit fallback, without linking the engine or the launcher.
+nclr_compile_conversion_widget() {
+    local target="$ARCH-apple-ios16.1"
+    if [ "$SDK_NAME" = iphonesimulator ]; then target="$target-simulator"; fi
+    xcrun --sdk "$SDK_NAME" swiftc -sdk "$SDK" -target "$target" \
+        -swift-version 5 -O -parse-as-library -application-extension \
+        -module-name NCLRConversion -D NCLR_ACTIVITY_EXTENSION \
+        -Xlinker -rpath -Xlinker @executable_path/../../Frameworks \
+        "$ROOT/ios/NCLRConversionActivity.swift" -o "$1"
+}
+
+nclr_stage_conversion_widget() {
+    local app="$1"
+    local widget="$app/PlugIns/NCLRConversion.appex"
+    mkdir -p "$widget"
+    nclr_compile_conversion_widget "$widget/NCLRConversion"
+    python3 - "$app/Info.plist" "$widget/Info.plist" <<'PY'
+from pathlib import Path
+import plistlib, sys
+app = plistlib.loads(Path(sys.argv[1]).read_bytes())
+info = {key: app[key] for key in ("CFBundleVersion", "CFBundleShortVersionString",
+        "CFBundleSupportedPlatforms", "UIDeviceFamily", "CFBundleInfoDictionaryVersion",
+        "CFBundleDevelopmentRegion")}
+info.update(CFBundlePackageType="XPC!", CFBundleDisplayName="NCLR 模组转换",
+            CFBundleExecutable="NCLRConversion", CFBundleName="NCLRConversion",
+            CFBundleIdentifier=app["CFBundleIdentifier"] + ".conversion",
+            MinimumOSVersion="16.1",
+            NSExtension={"NSExtensionPointIdentifier": "com.apple.widgetkit-extension"})
+Path(sys.argv[2]).write_bytes(plistlib.dumps(info))
+PY
+}
+
+nclr_verify_conversion_widget() {
+    local app="$1"
+    local widget="$app/PlugIns/NCLRConversion.appex"
+    local scratch="$2"
+    python3 - "$app" "$widget" <<'PY'
+from pathlib import Path
+import plistlib, sys
+root, plug = map(Path, sys.argv[1:])
+app = plistlib.loads((root / "Info.plist").read_bytes())
+prefix = app["CFBundleIdentifier"] + ".conversion"
+assert app["BGTaskSchedulerPermittedIdentifiers"] == [prefix + ".*"]
+assert "processing" in app["UIBackgroundModes"]
+assert app["NSSupportsLiveActivities"] is True
+if not plug.exists():
+    assert (root / "embedded.mobileprovision").is_file(), "missing live activity widget"
+else:
+    info = plistlib.loads((plug / "Info.plist").read_bytes())
+    assert info["CFBundleIdentifier"] == prefix
+    assert info["NSExtension"]["NSExtensionPointIdentifier"] == "com.apple.widgetkit-extension"
+    assert info["CFBundleExecutable"] == "NCLRConversion" and info["MinimumOSVersion"] == "16.1"
+    for key in ("CFBundleVersion","CFBundleShortVersionString","CFBundleSupportedPlatforms","UIDeviceFamily"):
+        assert info[key] == app[key], key
+    assert (root / "embedded.mobileprovision").exists() == (plug / "embedded.mobileprovision").exists()
+PY
+    if [ -d "$widget" ]; then
+        codesign --verify --strict "$widget"
+        xcrun lipo -verify_arch "$ARCH" "$widget/NCLRConversion"
+        # The module and widget share a prefix that Swift substitutes in
+        # mangled symbols. Verify the actual widget body and its attributes.
+        xcrun nm -m -U "$widget/NCLRConversion" | xcrun swift-demangle > "$scratch/widget-symbols.txt"
+        grep -Fq 'NCLRConversion.NCLRConversionActivity.body' "$scratch/widget-symbols.txt"
+        grep -Fq 'NCLRConversion.NCLRConversionAttributes' "$scratch/widget-symbols.txt"
+        xcrun otool -L "$widget/NCLRConversion" > "$scratch/widget-libs.txt"
+        grep -Fq '/WidgetKit.framework/WidgetKit' "$scratch/widget-libs.txt"
+        grep -Fq '/ActivityKit.framework/ActivityKit' "$scratch/widget-libs.txt"
+    fi
 }

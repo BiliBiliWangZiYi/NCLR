@@ -13,11 +13,94 @@ const VANILLA: &str = include_str!("vanilla-states-1.21.1.txt");
 pub(super) const REPORT: &str = "/nclr/state_report.json";
 pub(super) type Domains = BTreeMap<String, Vec<String>>;
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Report {
-    protocol: u32,
     blocks: BTreeMap<String, Domains>,
+    protocol: u32,
+}
+
+// A user may supply the trusted Java client's StateReport TSV directly.
+// Preserve only its validated identifiers and ordered domains in the HMOD.
+// Never load code, class paths, or file names from this input.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn package_report(bytes: &[u8]) -> Result<(String, Vec<u8>), String> {
+    use std::io::{Cursor, Write};
+    use zip::{ZipWriter, write::SimpleFileOptions};
+    if bytes.len() > 2 << 20 {
+        return Err("状态表文件不能超过 2 MiB".into());
+    }
+    let text = std::str::from_utf8(bytes).map_err(|_| "状态表需要 UTF-8 编码")?;
+    let mut blocks = BTreeMap::new();
+    for (n, line) in text.trim_start_matches('\u{feff}').lines().enumerate() {
+        let bad = || format!("第 {} 行的状态声明无效，请检查客户端导出文件", n + 1);
+        let mut parts = line.split('\t');
+        let id = parts.next().ok_or_else(bad)?;
+        let _class = parts.next().ok_or_else(bad)?;
+        let count: usize = parts.next().ok_or_else(bad)?.parse().map_err(|_| bad())?;
+        let fields = parts.next().ok_or_else(bad)?;
+        if n >= 65536 || id.len() > 321 || fields.len() > 32768 || parts.next().is_some() {
+            return Err(bad());
+        }
+        let mut props = Domains::new();
+        for item in fields.split_ascii_whitespace() {
+            let (key, values) = item.split_once('=').ok_or_else(bad)?;
+            if props.len() >= states::MAX_PROPERTIES
+                || props
+                    .last_key_value()
+                    .is_some_and(|(k, _)| k.as_str() >= key)
+            {
+                return Err(bad());
+            }
+            props.insert(
+                key.to_owned(),
+                values
+                    .split(',')
+                    .take(states::MAX_VALUES + 1)
+                    .map(str::to_owned)
+                    .collect(),
+            );
+        }
+        if size(&props) != Some(count) || blocks.insert(id.to_owned(), props).is_some() {
+            return Err(bad());
+        }
+    }
+    let report = Report {
+        blocks,
+        protocol: 767,
+    };
+    report.mapping()?;
+    let data = serde_json::to_vec(&report).map_err(|e| e.to_string())?;
+    if data.len() > 1 << 20 {
+        return Err("状态声明超过 1 MiB".into());
+    }
+    let hash = format!("{:x}", Sha256::digest(&data));
+    let id = format!("state_report_{}", &hash[..12]);
+    let mut package = ZipWriter::new(Cursor::new(Vec::new()));
+    let opts = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    let manifest = format!(
+        r#"id = "{id}"
+name = "Block state report (Fabric JAR)"
+version = "1.0.0"
+description = "Imported from a Fabric JAR state report (1.21.1)"
+api = "0.2"
+side = "both"
+capabilities = ["registries"]
+"#
+    );
+    package
+        .start_file("horizon-mod.toml", opts)
+        .map_err(|e| e.to_string())?;
+    package
+        .write_all(manifest.as_bytes())
+        .map_err(|e| e.to_string())?;
+    package
+        .start_file(format!("assets/{id}{REPORT}"), opts)
+        .map_err(|e| e.to_string())?;
+    package.write_all(&data).map_err(|e| e.to_string())?;
+    let output = package.finish().map_err(|e| e.to_string())?.into_inner();
+    horizon_mod_package::Package::read_stream(Cursor::new(&output))?;
+    Ok((id, output))
 }
 
 #[derive(Clone, Default, Deserialize, Serialize)]
@@ -207,6 +290,10 @@ pub(crate) struct Layouts {
 }
 
 impl Layouts {
+    pub(super) fn has_report(&self) -> bool {
+        !self.mapping.vanilla.is_empty()
+    }
+
     pub(crate) fn block(&self, id: &str) -> Option<&Block> {
         self.blocks.get(id)
     }
@@ -217,9 +304,19 @@ impl Layouts {
     }
 
     pub(crate) fn read(mods: &[ContentMod]) -> Result<Self, String> {
-        use horizon_mod_package::mod_list::{JavaProfile, java_native_profile};
+        let Some(profile) = horizon_mod_package::mod_list::java_native_profile() else {
+            return Ok(Self::default());
+        };
+        Self::read_for(mods, profile)
+    }
+
+    pub(super) fn read_for(
+        mods: &[ContentMod],
+        profile: horizon_mod_package::mod_list::JavaProfile,
+    ) -> Result<Self, String> {
+        use horizon_mod_package::mod_list::JavaProfile;
         let mut result = Self::default();
-        if java_native_profile() != Some(JavaProfile::V1_21_1) {
+        if profile != JavaProfile::V1_21_1 {
             return Ok(result);
         }
         let jars = || mods.iter().filter(|m| m.content.jar_assets_only);
@@ -261,21 +358,57 @@ impl Layouts {
         let mut scan = Scan::new(fields);
         if report.is_none() {
             let mut left = super::runtime::TOTAL_LIMIT;
+            let mut libraries = Vec::new();
             for m in jars() {
-                let metadata = super::mod_protocol::read_import(m);
-                let Some(root) = metadata.first() else {
+                let Some(root) = super::mod_protocol::read_import(m).into_iter().next() else {
                     continue;
                 };
+                if m.content.blocks.is_empty() {
+                    libraries.push((m, root.id));
+                    continue;
+                }
                 let mut part = Scan::default();
-                let read = super::runtime::visit_classes(m, &root.id, &mut left, |name, bytes| {
-                    part.scan(&m.id, name, bytes)
-                });
+                let read =
+                    super::runtime::visit_analysis(m, &root.id, &mut left, None, |name, bytes| {
+                        // Keep independent declarations when one class is unsupported.
+                        let _ = part.scan(&root.id, name, bytes);
+                        Ok(())
+                    });
                 if read.is_ok() {
                     scan.merge(part);
                 }
             }
+            // Do not spend the class budget on unrelated code from libraries
+            // that sort earlier in the directory. Follow only referenced types.
+            let mut tried = BTreeSet::new();
+            for _ in 0..8 {
+                let mut need = scan.dependencies();
+                need.retain(|name| tried.insert(name.clone()));
+                if need.is_empty() || left == 0 || libraries.is_empty() {
+                    break;
+                }
+                for (m, owner) in &libraries {
+                    let mut part = Scan::default();
+                    let read = super::runtime::visit_analysis(
+                        m,
+                        owner,
+                        &mut left,
+                        Some(&need),
+                        |name, bytes| {
+                            let _ = part.scan_dependency(name, bytes);
+                            Ok(())
+                        },
+                    );
+                    if read.is_ok() {
+                        scan.merge(part);
+                    }
+                }
+            }
         }
+        scan.resolve();
         for m in jars().filter(|m| !m.content.blocks.is_empty()) {
+            let metadata = super::mod_protocol::read_import(m);
+            let namespace = metadata.first().map_or(&m.id, |entry| &entry.id);
             let mut reader = m.content.reader()?;
             let mut domains = BTreeMap::new();
             let mut full = 0;
@@ -283,7 +416,7 @@ impl Layouts {
                 let layout = if let Some(report) = &report {
                     report.blocks.get(&b.id).cloned()
                 } else {
-                    scan.layout(&m.id, &b.id)
+                    scan.layout(namespace, &b.id)
                 };
                 if let Some(layout) = layout {
                     full += size(&layout)
@@ -310,7 +443,7 @@ impl Layouts {
                         .ok_or("Fabric JAR exceeds the block state limit")?;
                     continue;
                 };
-                if full > states::MAX_STATES_PER_JAR && report.is_some() {
+                if full > states::MAX_STATES_PER_JAR {
                     // Keep the fluid flag and every tested selector. Collapse
                     // only unobserved axes, with an explicit ordinal per state.
                     let wire = layout.clone();
@@ -372,6 +505,35 @@ mod tests {
             project(&domains(&["n=0,1,2,3"]), &domains(&["n=1,2"])).unwrap(),
             [0, 0, 1, 1]
         );
+    }
+
+    #[test]
+    fn table_import_checks_structure_order_sizes_and_version_before_packaging() {
+        let mut input = String::new();
+        for line in VANILLA.split_once("\n\n").unwrap().1.lines() {
+            let mut fields = line.split_ascii_whitespace();
+            let id = fields.next().unwrap();
+            let count = size(&fields.clone().map(vanilla_property).collect()).unwrap();
+            input.push_str(&format!(
+                "{id}\tX\t{count}\t{}\r\n",
+                fields.collect::<Vec<_>>().join(" ")
+            ));
+        }
+        let (id, package) = package_report(input.as_bytes()).unwrap();
+        assert!(id.starts_with("state_report_"));
+        assert!(package.len() < input.len());
+        for row in [
+            "demo:ok\tX\t4\tb=true,false a=x,y",
+            "demo:ok\tX\t2\tflag=on,on",
+            "demo:ok\tX\t1\tflag=true,false",
+            "minecraft:air\tX\t1\t",
+            "test:../x\tX\t1\t",
+            "other:x\tX\t1\t\toverflow",
+        ] {
+            assert!(package_report(format!("{input}{row}").as_bytes()).is_err());
+        }
+        assert!(package_report(b"demo:t\tX\t1\t").is_err());
+        assert!(package_report(&vec![0; (2 << 20) + 1]).is_err());
     }
 
     #[test]

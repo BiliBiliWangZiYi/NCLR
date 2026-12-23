@@ -29,12 +29,11 @@ class class_2689 {
         native class_2690 method_11667(class_2769... properties);
     }
 }
-class class_2248 {}
 class Item {}
 enum Display {
-    A("zig"), B("arc"), C("bar");
+    A("discard", "zig", 7), B("discard", "arc", 22), C("discard", "bar", 1);
     private final String label;
-    Display(String label) { this.label = label; }
+    Display(String other, String label, int weight) { this.label = label; }
     public String method_15434() { return label; }
 }
 class Gauge extends class_2248 {
@@ -60,16 +59,62 @@ class Register {
 }
 """
 
+HELPERS = """
+package fixture;
+import net.minecraft.class_2248;
+import java.util.function.Supplier;
+class Helpers {
+    enum Kind { FLAT, LIT }
+    static class Flat extends class_2248 {}
+    static class Borrowed extends class_2248 {}
+    static class Unresolved extends class_2248 {
+        void method_9515(Object builder) { throw new IllegalStateException(); }
+    }
+    static native Object block(String id, Supplier<class_2248> factory);
+    static Object variant(String id, Kind kind) {
+        Object value;
+        if (kind == Kind.FLAT) value = block(id, Flat::new);
+        else value = block(id, Unresolved::new);
+        return value;
+    }
+    static Object pair(String first, String second, boolean enabled) {
+        Object value;
+        if (enabled) value = block(first, Flat::new);
+        else value = block(first, Unresolved::new);
+        return block(second, Unresolved::new);
+    }
+    static Object forward(String a, String b, boolean enabled) {
+        return pair(a, b, enabled);
+    }
+    static final Object A = variant("alpha", Kind.FLAT);
+    static final Object B = variant("beta", Kind.LIT);
+    static final Object C = forward("one", "other", true);
+    static final Object D = forward("two", "last", false);
+    static final Object E = pair("ambiguous", "extra", Boolean.getBoolean("input"));
+    static final Object F = block("borrowed", Borrowed::new);
+}
+"""
+
 RUST = r"""
 fn main() {
     let mut scan = block_states::Scan::new(std::collections::BTreeMap::from([
         ("field_12484".into(), ("powered".into(), vec!["true".into(), "false".into()]))
     ]));
+    let mut borrowed = vec![];
     for arg in std::env::args().skip(1) {
         let bytes = std::fs::read(arg).unwrap();
         let name = classfile::parse_limited(&bytes).unwrap().name;
-        scan.scan("meter", &name, &bytes).unwrap();
+        if matches!(name.as_str(), "net/minecraft/Display" | "fixture/Helpers$Borrowed") {
+            borrowed.push((name, bytes));
+        }
+        else { scan.scan("meter", &name, &bytes).unwrap(); }
     }
+    let needed = scan.dependencies();
+    for (name, data) in borrowed {
+        assert!(needed.contains(&name));
+        scan.scan_dependency(&name, &data).unwrap();
+    }
+    scan.resolve();
     let p = scan.layout("meter", "meter:dial").unwrap();
     assert_eq!(p.len(), 4);
     assert_eq!(p["style"], ["zig", "arc", "bar"]);
@@ -78,6 +123,12 @@ fn main() {
     assert_eq!(p["aux"], ["true", "false"]);
     assert!(scan.layout("meter", "meter:conditional").is_none());
     assert!(scan.layout("meter", "different:dial").is_none());
+    for id in ["alpha", "one", "borrowed"] {
+        assert!(scan.layout("meter", &format!("meter:{id}")).unwrap().is_empty(), "{id}");
+    }
+    for id in ["beta", "two", "other", "last", "ambiguous", "extra"] {
+        assert!(scan.layout("meter", &format!("meter:{id}")).is_none(), "{id}");
+    }
 }
 """
 
@@ -85,9 +136,14 @@ fn main() {
 def check(work):
     java = work / "Register.java"
     java.write_text(JAVA)
-    subprocess.run(["javac", "-proc:none", "--release", "21", "-d", work, java], check=True)
+    base = work / "class_2248.java"
+    base.write_text("package net.minecraft; public class class_2248 {}")
+    helpers = work / "Helpers.java"
+    helpers.write_text(HELPERS)
+    subprocess.run(["javac", "-proc:none", "--release", "21", "-d", work, java, base, helpers], check=True)
     modules = [
         ROOT / "port/hzr-bytecode/src/classfile.rs",
+        ROOT / "port/hzr-bytecode/src/flow.rs",
         ROOT / "port/hzr-export-models/src/components.rs",
         ROOT / "port/hzr-export-models/src/block_states.rs",
     ]
@@ -96,10 +152,10 @@ def check(work):
                             for p in modules) + RUST)
     binary = work / "test"
     subprocess.run(["rustc", "--edition=2024", "-Adead_code", rust, "-o", binary], check=True)
-    classes = sorted((work / "net/minecraft").glob("*.class"))
+    classes = sorted(work.rglob("*.class"))
     for order in (classes, reversed(classes)):
         subprocess.run([binary, *order], check=True)
-    print("PASS enum serialization, property aliases, item/block separation and conditional rejection")
+    print("PASS enum serialization, dependency selection, property aliases, guarded factories and conditional rejection")
 
 
 if __name__ == "__main__":

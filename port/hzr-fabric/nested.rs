@@ -1,5 +1,5 @@
-//! Resource-only access to child archives declared through Fabric's jars list.
-//! Never pass a nested class, data pack or generated control file to the host.
+//! Static analysis and resource access to child archives declared through Fabric's jars list.
+//! Child classes remain outside the executable entrypoint and VM indexes.
 use super::valid_generic_namespace;
 use std::io::Cursor;
 use zip::ZipArchive;

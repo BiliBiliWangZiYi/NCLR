@@ -36,7 +36,7 @@ impl Game<'_> {
     }
     pub(super) fn fabric_play_payload(&mut self, p: &CustomPayload) {
         let channel = p.channel.as_str();
-        if channel != runtime::OPEN {
+        if !runtime::is_open(channel) {
             let player = if runtime::needs_player(channel) {
                 let Some(p) = self.fabric_player() else {
                     log::warn!("Fabric payload {channel}: inventory snapshot unavailable");
@@ -64,7 +64,15 @@ impl Game<'_> {
         };
         let window = request.window;
         let name = request.name.clone();
-        let Some(player) = self.fabric_player() else {
+        let needs_snapshot = self
+            .remote
+            .as_ref()
+            .is_some_and(|r| r.fabric_runtime.needs_snapshot(&name));
+        let Some(player) = (if needs_snapshot {
+            self.fabric_player()
+        } else {
+            Some(Player::default())
+        }) else {
             log::warn!("Fabric could not open {name}: inventory snapshot unavailable");
             self.remote_reject_container(window);
             return;

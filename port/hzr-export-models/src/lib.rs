@@ -6,6 +6,9 @@ use std::path::Path;
 #[allow(dead_code)]
 mod classfile;
 
+#[path = "../../hzr-bytecode/src/flow.rs"]
+mod flow;
+pub mod semantic;
 pub mod block_states;
 mod components;
 pub mod screens;

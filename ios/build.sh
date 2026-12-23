@@ -19,6 +19,7 @@
 #   ARCH              arm64 (default), or x86_64 for the simulator
 #   IPHONEOS_DEPLOYMENT_TARGET  minimum OS version (default: 15.0)
 #   NCLR_SIGNING_PROFILE       optional Apple provisioning profile for BUNDLE_ID
+#   NCLR_ACTIVITY_SIGNING_PROFILE optional matching profile for BUNDLE_ID.conversion
 #   NCLR_SIGNING_IDENTITY      SHA-1 fingerprint of a signing certificate in the profile
 #   SHIP_BUNDLE       ship.hzr3 to place in the app for first-run assembly
 #                     (default: $ROOT/ship.hzr3 when present)
@@ -205,6 +206,14 @@ fi
 /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName $DISPLAY_NAME" "$APP/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :MinimumOSVersion $IPHONEOS_DEPLOYMENT_TARGET" "$APP/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleSupportedPlatforms:0 $BUNDLE_PLATFORM" "$APP/Info.plist"
+if grep -Fq 'NCLRSemanticReview' "$MAIN_SOURCE"; then
+    /usr/libexec/PlistBuddy -c "Set :BGTaskSchedulerPermittedIdentifiers:0 $BUNDLE_ID.conversion.*" "$APP/Info.plist"
+    if [ -z "${NCLR_SIGNING_PROFILE:-}" ] || [ -n "${NCLR_ACTIVITY_SIGNING_PROFILE:-}" ]; then
+        nclr_stage_conversion_widget "$APP"
+    else
+        echo "Signed build without widget profile: using system continued processing and in-app progress." >&2
+    fi
+fi
 
 # The engine app looks for a prepared resource tree in its bundle. It stays
 # empty in the development package: Mojang assets are never bundled.
@@ -237,12 +246,13 @@ python3 "$ROOT/scripts/wasm-std.py" "$WASM_STD_DIR" ${STD_ARGS[@]+"${STD_ARGS[@]
 if nclr_uses_swift_sidebar "$MAIN_SOURCE"; then
     nclr_embed_swift_runtime "$APP" "$APP_NAME"
 fi
-if [ -n "${NCLR_SIGNING_PROFILE:-}" ] || [ -n "${NCLR_SIGNING_IDENTITY:-}" ]; then
-    test "$SDK_NAME" = iphoneos
-    test -n "${NCLR_SIGNING_PROFILE:?Provide the provisioning profile}"
-    test -n "${NCLR_SIGNING_IDENTITY:?Provide a certificate fingerprint}"
-    security cms -D -i "$NCLR_SIGNING_PROFILE" > "$OUT/signing-profile.plist"
-    python3 - "$OUT/signing-profile.plist" "$OUT/signing-entitlements.plist" "$BUNDLE_ID" "$NCLR_SIGNING_IDENTITY" <<'PY_SIGN'
+# Recursive resource copies may include Finder metadata. Strip it only from
+# the staged bundle, before signing the extension or its parent.
+find "$APP" -type f \( -name '.DS_Store' -o -name '._*' \) -delete
+nclr_provision_bundle() {
+    local bundle="$1" profile="$2" identifier="$3" output="$4"
+    security cms -D -i "$profile" > "$output-profile.plist"
+    python3 - "$output-profile.plist" "$output-entitlements.plist" "$identifier" "$NCLR_SIGNING_IDENTITY" <<'PY_SIGN'
 import datetime
 import hashlib
 import plistlib
@@ -268,7 +278,19 @@ requested = {
 }
 Path(entitlements_path).write_bytes(plistlib.dumps(requested))
 PY_SIGN
-    cp "$NCLR_SIGNING_PROFILE" "$APP/embedded.mobileprovision"
+    cp "$profile" "$bundle/embedded.mobileprovision"
+}
+WIDGET="$APP/PlugIns/NCLRConversion.appex"
+if [ -n "${NCLR_SIGNING_PROFILE:-}" ] || [ -n "${NCLR_SIGNING_IDENTITY:-}" ]; then
+    test "$SDK_NAME" = iphoneos
+    test -n "${NCLR_SIGNING_PROFILE:?Provide the provisioning profile}"
+    test -n "${NCLR_SIGNING_IDENTITY:?Provide a certificate fingerprint}"
+    nclr_provision_bundle "$APP" "$NCLR_SIGNING_PROFILE" "$BUNDLE_ID" "$OUT/signing"
+    if [ -d "$WIDGET" ]; then
+        nclr_provision_bundle "$WIDGET" "$NCLR_ACTIVITY_SIGNING_PROFILE" "$BUNDLE_ID.conversion" "$OUT/widget"
+        codesign --force --sign "$NCLR_SIGNING_IDENTITY" --timestamp=none \
+            --entitlements "$OUT/widget-entitlements.plist" "$WIDGET"
+    fi
     if [ -d "$APP/Frameworks" ]; then
         while IFS= read -r -d '' library; do
             codesign --force --sign "$NCLR_SIGNING_IDENTITY" --timestamp=none "$library"
@@ -277,10 +299,14 @@ PY_SIGN
     codesign --force --sign "$NCLR_SIGNING_IDENTITY" --timestamp=none \
         --entitlements "$OUT/signing-entitlements.plist" "$APP"
 else
+    if [ -d "$WIDGET" ]; then codesign --force --sign - --timestamp=none "$WIDGET"; fi
     codesign --force --sign - --timestamp=none "$APP/$APP_NAME"
     codesign --force --sign - --timestamp=none "$APP"
 fi
 
+if grep -Fq 'NCLRSemanticReview' "$MAIN_SOURCE"; then
+    nclr_verify_conversion_widget "$APP" "$OUT"
+fi
 mkdir -p "$OUT/Payload"
 cp -R "$APP" "$OUT/Payload/"
 IPA_CANDIDATE="$DIST/.${IPA_NAME%.ipa}.unverified.ipa"
