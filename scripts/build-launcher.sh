@@ -99,6 +99,7 @@ sources = [
     root / "patches/nclr-chat-safe-area.patch",
     root / "patches/nclr-remote-mesh.patch",
     root / "patches/nclr-mob-break-and-placement.patch",
+    root / "patches/nclr-entity-skins.patch",
     root / "patches/nclr-mobile-guest-stack.patch",
     root / "patches/nclr-switcher-cycle.patch",
     root / "patches/nclr-wasm-call-budget.patch",
