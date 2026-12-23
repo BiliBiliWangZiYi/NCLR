@@ -107,6 +107,7 @@ COMPAT_PATCH="$ROOT/patches/nclr-legacy-waterlogging.patch"
 compat_applied=false
 POINTER_PATCH="$ROOT/patches/nclr-menu-pointer.patch"
 CHAT_PATCH="$ROOT/patches/nclr-chat-keyboard.patch"
+REGLASS_PATCH="$ROOT/patches/nclr-reglass.patch"
 DELIVERY_PATCH="$ROOT/patches/nclr-frame-delivery.patch"
 ACTIVE_PACING_PATCH="$ROOT/patches/nclr-ios-active-pacing.patch"
 MODEL_PREVIEW_PATCH="$ROOT/patches/nclr-model-preview.patch"
@@ -211,6 +212,10 @@ if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$RETURN_PATCH"
 fi
 
 # Delivery updates the present thread and the iOS cap calculation.
+reglass_applied=false
+if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$REGLASS_PATCH" 2>/dev/null; then
+    reglass_applied=true
+fi
 delivery_applied=false
 if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$DELIVERY_PATCH" 2>/dev/null; then
     delivery_applied=true
@@ -272,6 +277,9 @@ check_current_overlays() {
     fi
     if [ "$delivery_applied" = true ]; then
         set -- "$@" "$DELIVERY_PATCH"
+    fi
+    if [ "$reglass_applied" = true ]; then
+        set -- "$@" "$REGLASS_PATCH"
     fi
     python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$@"
 }
@@ -604,6 +612,9 @@ if [ "$delivery_applied" = false ] && ! apply_horizon_patch --reverse --check "$
 fi
 if [ "$delivery_applied" = false ]; then
     apply_horizon_patch "$DELIVERY_PATCH"
+fi
+if [ "$reglass_applied" = false ]; then
+    apply_horizon_patch "$REGLASS_PATCH"
 fi
 python3 "$ROOT/scripts/brand-client.py" "$HORIZON_DIR"
 
