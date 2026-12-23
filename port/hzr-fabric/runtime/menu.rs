@@ -34,6 +34,7 @@ pub struct Layout {
     owner: Option<usize>,
     pub(super) plan: Option<Plan>,
     pub(super) selection: Option<Selection>,
+    pub(super) form: Option<super::form::Form>,
     pub labels: Vec<Label>,
     pub window: i32,
     pub name: String,
@@ -60,10 +61,16 @@ impl Layout {
         session: &Session,
     ) -> Result<Self> {
         let panel = plan.menu.panel.clone();
+        let form = plan
+            .menu
+            .form
+            .as_ref()
+            .map(|spec| super::form::Form::decode(spec, plan, extra, session))
+            .transpose()?;
         let selection = if plan.menu.list.is_some() {
             Some(Selection::decode(plan, extra, session)?)
         } else {
-            if !panel.valid_geometry() || extra.len() > 1024 * 1024 {
+            if (form.is_none() && !panel.valid_geometry()) || extra.len() > 1024 * 1024 {
                 return Err("invalid translated layout".into());
             }
             None
@@ -81,6 +88,7 @@ impl Layout {
             owner: None,
             plan: Some(plan.clone()),
             selection,
+            form,
             labels: vec![],
             window,
             name,
@@ -90,7 +98,7 @@ impl Layout {
             offset: [0, 0],
             draws: vec![],
         };
-        out.refresh_list(&session.allowed);
+        out.refresh_controls(&session.allowed);
         Ok(out)
     }
     fn new(
@@ -133,6 +141,7 @@ impl Layout {
             owner: Some(owner),
             plan: None,
             selection: None,
+            form: None,
             labels: vec![],
             window,
             name,
@@ -443,7 +452,7 @@ impl Session {
         let Some(plan) = self
             .plans
             .get(name)
-            .filter(|p| !p.menu.extended && p.menu.list.is_none())
+            .filter(|p| !p.menu.extended && p.menu.list.is_none() && p.menu.form.is_none())
         else {
             return false;
         };
@@ -572,16 +581,16 @@ impl Session {
                     self.allowed.remove(id);
                 } else if self.allowed.len() < 2048
                     && (self.mods.iter().any(|rt| rt.host.outgoing.contains_key(id))
-                        || self
-                            .plans
-                            .values()
-                            .any(|p| p.menu.list.as_ref().is_some_and(|l| l.channel == id)))
+                        || self.plans.values().any(|p| {
+                            p.menu.list.as_ref().is_some_and(|l| l.channel == id)
+                                || p.menu.form.as_ref().is_some_and(|f| f.channel == id)
+                        }))
                 {
                     self.allowed.insert(id.to_owned());
                 }
             }
             if let Some(layout) = self.active.as_mut() {
-                layout.refresh_list(&self.allowed);
+                layout.refresh_controls(&self.allowed);
             }
             return Ok(());
         }
@@ -647,6 +656,16 @@ impl Session {
         {
             return Ok((false, vec![]));
         }
+        if let Some(form) = panel.form.as_mut() {
+            let packet = form.press(
+                at[0] as i32,
+                at[1] as i32,
+                right,
+                self.allowed.contains(&form.channel),
+            );
+            panel.refresh_controls(&self.allowed);
+            return Ok((true, packet.into_iter().collect()));
+        }
         if let Some(list) = panel.selection.as_mut() {
             let packet = list.press(
                 at[0] as i32,
@@ -654,7 +673,7 @@ impl Session {
                 right,
                 self.allowed.contains(list.channel()),
             );
-            panel.refresh_list(&self.allowed);
+            panel.refresh_controls(&self.allowed);
             return Ok((true, packet.into_iter().collect()));
         }
         let Some(owner) = panel.owner else {

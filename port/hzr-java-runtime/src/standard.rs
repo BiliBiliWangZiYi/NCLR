@@ -18,9 +18,16 @@ pub fn is_a(name: &str, parent: &str) -> bool {
         ),
         "java/lang/CharSequence" => matches!(name, "java/lang/String" | "java/lang/StringBuilder"),
         "java/lang/Throwable" | "java/lang/Exception" | "java/lang/RuntimeException" => {
-            name.starts_with("java/lang/") && name.ends_with("Exception")
+            (name.starts_with("java/lang/") && name.ends_with("Exception"))
+                || matches!(
+                    name,
+                    "java/util/NoSuchElementException"
+                        | "java/util/ConcurrentModificationException"
+                )
         }
         "java/lang/IndexOutOfBoundsException" => name == "java/lang/ArrayIndexOutOfBoundsException",
+        "java/lang/Iterable" if name == "java/util/ServiceLoader" => true,
+        "java/util/function/Supplier" if name == "java/util/ServiceLoader$Provider" => true,
         "java/lang/Iterable" | "java/util/Collection" => {
             is_a(name, "java/util/List") || is_a(name, "java/util/Set")
         }
@@ -83,6 +90,146 @@ pub fn call(
     let (c, n, d) = (m.owner.as_str(), m.name.as_str(), m.desc.as_str());
     let o = receiver.unwrap_or(Null);
     let result = match (c, n, d, a) {
+        // Service filters inspect the guest type without loading a host class
+        // or running the provider's initializer.
+        ("java/lang/Class", "getName", "()Ljava/lang/String;", []) => {
+            vm.string(&vm.text(o)?.replace('/', "."))?
+        }
+        ("java/lang/Class", "isInstance", "(Ljava/lang/Object;)Z", [value]) => {
+            I(vm.is_instance(h, *value, vm.text(o)?) as i32)
+        }
+        ("java/lang/Class", "isAssignableFrom", "(Ljava/lang/Class;)Z", [other]) => {
+            if *other == Null {
+                return Err(vm.exception("java/lang/NullPointerException"));
+            }
+            if vm.kind(*other)? != "java/lang/Class" {
+                return Err("invalid guest class".into());
+            }
+            I(vm.classes
+                .is_a_with(vm.text(*other)?, vm.text(o)?, |name, parent| {
+                    h.is_a(name, parent) || is_a(name, parent)
+                }) as i32)
+        }
+        ("java/lang/Class", "cast", "(Ljava/lang/Object;)Ljava/lang/Object;", [value]) => {
+            if *value != Null && !vm.is_instance(h, *value, vm.text(o)?) {
+                return Err(vm.exception("java/lang/ClassCastException"));
+            }
+            *value
+        }
+        ("java/lang/Class", "getClassLoader", "()Ljava/lang/ClassLoader;", [])
+        | ("java/lang/ClassLoader", "getSystemClassLoader", "()Ljava/lang/ClassLoader;", [])
+        | ("java/lang/Thread", "getContextClassLoader", "()Ljava/lang/ClassLoader;", []) => {
+            vm.intern("java/lang/ClassLoader", "guest")?
+        }
+        ("java/lang/Thread", "currentThread", "()Ljava/lang/Thread;", []) => {
+            vm.intern("java/lang/Thread", "guest")?
+        }
+        (
+            "java/util/ServiceLoader",
+            "load",
+            "(Ljava/lang/Class;)Ljava/util/ServiceLoader;",
+            [class],
+        )
+        | (
+            "java/util/ServiceLoader",
+            "load",
+            "(Ljava/lang/Class;Ljava/lang/ClassLoader;)Ljava/util/ServiceLoader;",
+            [class, _],
+        ) => {
+            if *class == Null {
+                return Err(vm.exception("java/lang/NullPointerException"));
+            }
+            if vm.kind(*class)? != "java/lang/Class" {
+                return Err("invalid service type".into());
+            }
+            if let Some(&loader) = a.get(1)
+                && loader != Null
+                && loader != vm.intern("java/lang/ClassLoader", "guest")?
+            {
+                return Err("foreign service loader".into());
+            }
+            let service = vm.text(*class)?.to_owned();
+            let loader = vm.named(c, &service)?;
+            reload_services(vm, loader)?;
+            loader
+        }
+        ("java/util/ServiceLoader", "reload", "()V", []) => {
+            reload_services(vm, o)?;
+            Void
+        }
+        ("java/util/ServiceLoader", "findFirst", "()Ljava/util/Optional;", []) => {
+            let result = vm.alloc("java/util/Optional")?;
+            if !vm.obj(o)?.elements.is_empty() {
+                let first = service_instance(vm, h, o, 0)?;
+                vm.set(result, "#some", first)?;
+            }
+            result
+        }
+        (
+            "java/util/ServiceLoader" | "java/lang/Iterable",
+            "iterator",
+            "()Ljava/util/Iterator;",
+            [],
+        ) if vm.kind(o)? == "java/util/ServiceLoader" => {
+            let it = vm.alloc("java/util/Iterator")?;
+            vm.set(it, "#list", o)?;
+            let token = vm.obj(o)?.get("#epoch").ok_or("missing service epoch")?;
+            vm.set(it, "#epoch", token)?;
+            it
+        }
+        (
+            "java/util/ServiceLoader" | "java/lang/Iterable",
+            "forEach",
+            "(Ljava/util/function/Consumer;)V",
+            [callback],
+        ) if vm.kind(o)? == "java/util/ServiceLoader" => {
+            let epoch = vm.obj(o)?.get("#epoch");
+            for idx in 0..vm.obj(o)?.elements.len() {
+                let value = service_instance(vm, h, o, idx)?;
+                vm.apply(h, *callback, &[value])?;
+                if epoch != vm.obj(o)?.get("#epoch") {
+                    return Err(vm.exception("java/util/ConcurrentModificationException"));
+                }
+            }
+            Void
+        }
+        ("java/util/ServiceLoader", "stream", "()Ljava/util/stream/Stream;", []) => {
+            // Provider handles describe classes without running constructors.
+            let service = vm.text(o)?.to_owned();
+            let mut providers = Vec::new();
+            for idx in 0..vm.obj(o)?.elements.len() {
+                let provider = vm.named("java/util/ServiceLoader$Provider", &service)?;
+                vm.set(provider, "#provider", I(idx as i32))?;
+                providers.push(provider);
+            }
+            vm.sequence("java/util/stream/Stream", &providers)?
+        }
+        ("java/util/ServiceLoader$Provider", "type", "()Ljava/lang/Class;", []) => {
+            let class = provider_class(vm, o)?;
+            vm.intern("java/lang/Class", &class)?
+        }
+        (
+            "java/util/ServiceLoader$Provider" | "java/util/function/Supplier",
+            "get",
+            "()Ljava/lang/Object;",
+            [],
+        ) if vm.kind(o)? == "java/util/ServiceLoader$Provider" => {
+            let class = provider_class(vm, o)?;
+            vm.construct(h, &class, "()V", &[])?
+        }
+        (
+            "java/util/Optional",
+            "orElseThrow",
+            "(Ljava/util/function/Supplier;)Ljava/lang/Object;",
+            [supplier],
+        ) => {
+            if let Some(v) = vm.obj(o)?.get("#some") {
+                v
+            } else {
+                let err = vm.apply(h, *supplier, &[])?;
+                return Err(super::Error::thrown(err, vm.kind(err)?));
+            }
+        }
         (
             "java/util/concurrent/atomic/AtomicBoolean"
             | "java/util/concurrent/atomic/AtomicInteger",
@@ -299,9 +446,10 @@ pub fn call(
         ("java/util/Optional", "isPresent" | "isEmpty", _, []) => {
             I((vm.obj(o)?.get("#some").is_some() == (n == "isPresent")) as i32)
         }
-        ("java/util/Optional", "get" | "orElseThrow", _, []) => {
-            vm.obj(o)?.get("#some").ok_or("optional empty")?
-        }
+        ("java/util/Optional", "get" | "orElseThrow", _, []) => match vm.obj(o)?.get("#some") {
+            Some(value) => value,
+            None => return Err(vm.exception("java/util/NoSuchElementException")),
+        },
         ("java/util/Optional", "orElse", _, [x]) => vm.obj(o)?.get("#some").unwrap_or(*x),
         ("java/util/Optional", "ifPresent", _, [fun]) => {
             if let Some(x) = vm.obj(o)?.get("#some") {
@@ -436,7 +584,11 @@ pub fn call(
         }
         ("java/util/Iterator", "next", _, []) => {
             let (list, idx) = iterator(vm, o)?;
-            let v = *vm.obj(list)?.elements.get(idx).ok_or("iterator end")?;
+            let v = if vm.kind(list)? == "java/util/ServiceLoader" {
+                service_instance(vm, h, list, idx)?
+            } else {
+                *vm.obj(list)?.elements.get(idx).ok_or("iterator end")?
+            };
             vm.set(o, "#index", I(idx as i32 + 1))?;
             v
         }
@@ -451,8 +603,71 @@ pub fn call(
     };
     Ok(Some(result))
 }
-fn iterator(vm: &Vm, o: Value) -> Result<(Value, usize)> {
+// The cache is an ordinary guest object so VM cloning and GC preserve its lifetime.
+fn reload_services(vm: &mut Vm, loader: Value) -> Result<()> {
+    let len = vm
+        .classes
+        .services
+        .get(vm.text(loader)?)
+        .map_or(0, Vec::len);
+    let token = vm.alloc("java/lang/Object")?;
+    vm.set(loader, "#epoch", token)?;
+    let old = vm.obj(loader)?.elements.len();
+    vm.reserve(len.saturating_sub(old) * size_of::<Value>())?;
+    let entries = &mut vm.obj_mut(loader)?.elements;
+    entries.clear();
+    entries.resize(len, Null);
+    Ok(())
+}
+
+fn provider_class(vm: &Vm, provider: Value) -> Result<String> {
+    let idx = vm
+        .obj(provider)?
+        .get("#provider")
+        .ok_or("invalid provider")?
+        .int()? as usize;
+    Ok(vm
+        .classes
+        .services
+        .get(vm.text(provider)?)
+        .and_then(|names| names.get(idx))
+        .ok_or("unknown service provider")?
+        .clone())
+}
+
+fn service_instance(vm: &mut Vm, h: &mut dyn Bindings, loader: Value, idx: usize) -> Result<Value> {
+    let Some(&cached) = vm.obj(loader)?.elements.get(idx) else {
+        return Err(vm.exception("java/util/NoSuchElementException"));
+    };
+    if cached != Null {
+        return Ok(cached);
+    }
+    let class = vm
+        .classes
+        .services
+        .get(vm.text(loader)?)
+        .and_then(|names| names.get(idx))
+        .ok_or("unknown service provider")?
+        .clone();
+    let epoch = vm.obj(loader)?.get("#epoch");
+    let provider = vm.construct(h, &class, "()V", &[])?;
+    if vm.obj(loader)?.get("#epoch") != epoch {
+        return Err("service reloaded during initialization".into());
+    }
+    vm.obj_mut(loader)?.elements[idx] = provider;
+    Ok(provider)
+}
+
+fn iterator(vm: &mut Vm, o: Value) -> Result<(Value, usize)> {
     let obj = vm.obj(o)?;
+    if let Some(epoch) = obj.get("#epoch")
+        && vm
+            .obj(obj.get("#list").ok_or("invalid iterator")?)?
+            .get("#epoch")
+            != Some(epoch)
+    {
+        return Err(vm.exception("java/util/ConcurrentModificationException"));
+    }
     Ok((
         obj.get("#list").ok_or("invalid iterator")?,
         obj.get("#index").unwrap_or(I(0)).int()? as usize,

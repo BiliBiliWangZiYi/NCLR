@@ -114,7 +114,7 @@ private final class FabricReviewState: ObservableObject {
                     }
                     self.report = updated
                 }
-                status = "已恢复静态界面。重新启动游戏后生效。"
+                status = "已恢复静态结果。重新启动游戏后生效。"
             } catch { status = error.localizedDescription }
         }
     }
@@ -157,8 +157,8 @@ private final class FabricReviewState: ObservableObject {
                 self.status = "正在复核模组版本…"
                 _ = try await self.bridge.request("check", generation: version)
             }, convert: { input in
-                self.status = "正在分析所选界面…"
-                self.progress?.update(checked: self.checked, stage: "正在分析界面")
+                self.status = "正在分析所选功能…"
+                self.progress?.update(checked: self.checked, stage: "正在分析功能")
                 return try await model.convert(input)
             }, apply: { id, answer in
                 self.status = "正在本机验证结果…"
@@ -320,7 +320,7 @@ private struct FabricReportPage: View {
         .alert("无法保存报告，请检查目标文件夹和可用空间。", isPresented: $exportError) {
             Button("好", role: .cancel) {}
         }
-        .confirmationDialog("恢复全部静态界面？", isPresented: $reset) {
+        .confirmationDialog("恢复全部静态结果？", isPresented: $reset) {
             Button("移除本版本的辅助结果", role: .destructive) { state.reset(id: nil) }
         } message: { Text("保留原始 JAR 和静态转换结果。") }
     }
@@ -355,7 +355,7 @@ private struct FabricReportPage: View {
             Section {
                 if !jobs.isEmpty {
                     Text("可辅助 \(jobs.count) 项 · 已应用 \(applied) 项").font(.headline)
-                    Text("AI 只能选择已有证据支持的界面方案。缺失依赖、方块编号和未知网络协议无法用 AI 补齐。可直接使用静态结果。")
+                    Text("AI 可选择界面方案，或采用本机确认各分支结果一致的方块行为。AI 无法指定碰撞箱或亮度。缺失依赖、方块编号和未知网络协议无法用 AI 补齐。可直接使用静态结果。")
                         .font(.footnote).foregroundStyle(.secondary)
                     if !state.pending.isEmpty {
                         Button("选中上次未完成的 \(state.pending.count) 项") {
@@ -374,7 +374,7 @@ private struct FabricReportPage: View {
                         }
                     }
                 }
-                if applied > 0 { Button("恢复全部静态界面", role: .destructive) { reset = true } }
+                if applied > 0 { Button("恢复全部静态结果", role: .destructive) { reset = true } }
             } header: { Text("可选辅助") }
             .disabled(state.busy)
         }
@@ -502,7 +502,7 @@ private struct FabricConfirmPage: View {
                     Text("预计输入约 \(batch.tokens) tokens，每次生成上限 384 tokens（含推理）。按每次 5–30 秒估算，约需 \(n * 5)–\(n * 30) 秒。")
                         .font(.footnote).foregroundStyle(.secondary)
                     Text(remote
-                         ? "所选服务商将收到下方的提示与提取片段，可能包含类名、方法名和资源名。费用和留存规则由服务商决定。不会上传 JAR、账号、服务器地址或存档。"
+                         ? "所选服务商将收到下方的提示与提取片段，可能包含类名、方法名、枚举常量名、资源名和方块行为统计。费用和留存规则由服务商决定。不会上传 JAR、账号、服务器数据、表单输入或存档。"
                          : "相同的证据只处理一次，每项结果都要通过本地验证。可以随时停止。")
                         .font(.footnote)
                     DisclosureGroup("共同提示词") { snippet(FabricModel.prompt) }

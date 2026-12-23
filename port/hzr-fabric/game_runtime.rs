@@ -115,18 +115,89 @@ impl Game<'_> {
             .layout(name)
             .filter(|p| p.window == *window)
     }
-    pub(in crate::game) fn fabric_press(&mut self, at: [f32; 2], right: bool) -> bool {
+    fn fabric_form_window(&self) -> Option<i32> {
+        if self.screen != Screen::Inventory || self.mod_screen.is_none() {
+            return None;
+        }
+        let panel = self.fabric_panel()?;
+        let field = panel.form_field()?;
+        (field.focused
+            && field.editable
+            && self.remote.as_ref()?.fabric_window == Some(panel.window))
+        .then_some(panel.window)
+    }
+    pub(in crate::game) fn fabric_form_typing(&self) -> bool {
+        self.fabric_form_window().is_some()
+    }
+    pub(in crate::game) fn fabric_form_text(&mut self, text: Option<&str>, backspace: bool) {
+        let Some(window) = self.fabric_form_window() else {
+            return;
+        };
+        if let Some(r) = self.remote.as_mut() {
+            r.fabric_runtime.edit_form(window, |field| {
+                if backspace {
+                    field.delete_chars(-1);
+                } else if let Some(text) = text {
+                    field.insert_text(text);
+                } else {
+                    field.focused = false;
+                }
+            });
+        }
+    }
+    pub(in crate::game) fn fabric_form_key(&mut self, event: &winit::event::KeyEvent) {
+        use winit::keyboard::{KeyCode, PhysicalKey};
+        let Some(window) = self.fabric_form_window() else {
+            return;
+        };
+        let shortcut = self.edit_shortcut(event);
+        let (ctrl, shift) = (self.has_control_down_with_quirk(), self.has_shift_down());
+        let types_text = self.types_text();
         let Some(r) = self.remote.as_mut() else {
+            return;
+        };
+        let clipboard = &mut self.clipboard;
+        r.fabric_runtime.edit_form(window, |field| {
+            if let Some(shortcut) = shortcut {
+                field.shortcut(shortcut, clipboard);
+            } else if matches!(event.physical_key, PhysicalKey::Code(KeyCode::Enter | KeyCode::NumpadEnter)) {
+                // Finishing text input must never submit the form.
+                field.focused = false;
+            } else if !matches!(event.physical_key, PhysicalKey::Code(k) if field.key(k, ctrl, shift))
+                && types_text && let Some(text) = &event.text
+            {
+                field.insert_text(text);
+            }
+        });
+    }
+    pub(in crate::game) fn fabric_press(&mut self, at: [f32; 2], right: bool) -> bool {
+        let Some(window) = self.fabric_panel().map(|p| p.window) else {
             return false;
         };
-        let Some(window) = r.fabric_window else {
+        let shift = self.has_shift_down();
+        let Some(r) = self
+            .remote
+            .as_mut()
+            .filter(|r| r.fabric_window == Some(window))
+        else {
             return false;
         };
-        let result = r.fabric_runtime.click(window, at, right, &r.builtin);
-        match result {
+        match r.fabric_runtime.click(window, at, right, &r.builtin) {
             Ok((handled, packets)) => {
+                let close = r
+                    .fabric_runtime
+                    .active()
+                    .is_some_and(|l| l.form_should_close());
+                if handled && !right {
+                    let atlas = &self.gui.atlas;
+                    r.fabric_runtime
+                        .edit_form(window, |field| field.click(atlas, at[0], shift, false));
+                }
                 for p in packets {
                     self.send(S::CustomPayload(p));
+                }
+                if close {
+                    self.close_screen();
                 }
                 handled
             }

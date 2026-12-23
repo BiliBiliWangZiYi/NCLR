@@ -1,6 +1,6 @@
 //! Reconcile a local Java state definition with a model's selectors. A server
 //! only numbers blocks. State IDs are the concatenation of their state spaces.
-use super::{Catalog, StateOrders, registry, states};
+use super::{Catalog, StateOrders, behavior, registry, states};
 use crate::mod_content::ContentMod;
 use horizon_mod_package::content::Block;
 use horizon_protocol::adapter::ids::FabricCounts;
@@ -287,11 +287,22 @@ pub(crate) struct Layouts {
     blocks: BTreeMap<String, Block>,
     orders: BTreeMap<String, Domains>,
     mapping: Mapping,
+    pub(super) behavior: behavior::Tables,
 }
 
 impl Layouts {
     pub(super) fn has_report(&self) -> bool {
         !self.mapping.vanilla.is_empty()
+    }
+
+    pub(super) fn declared(&self, id: &str) -> bool {
+        self.orders.contains_key(id)
+    }
+    pub(crate) fn extra(&self, id: &str) -> Option<&behavior::Extra> {
+        self.behavior.extras.get(id)
+    }
+    pub(crate) fn lights(&self) -> &BTreeMap<String, Option<(u8, bool)>> {
+        &self.behavior.lights
     }
 
     pub(crate) fn block(&self, id: &str) -> Option<&Block> {
@@ -317,6 +328,7 @@ impl Layouts {
         use horizon_mod_package::mod_list::JavaProfile;
         let mut result = Self::default();
         if profile != JavaProfile::V1_21_1 {
+            result.behavior.items(mods, &BTreeMap::new());
             return Ok(result);
         }
         let jars = || mods.iter().filter(|m| m.content.jar_assets_only);
@@ -356,26 +368,34 @@ impl Layouts {
             })
             .collect();
         let mut scan = Scan::new(fields);
-        if report.is_none() {
+        // An exported state report contains no geometry or light values.
+        // Always analyze local code, but never replace its wire order.
+        {
             let mut left = super::runtime::TOTAL_LIMIT;
+            let mut supplement = 8 * 1024 * 1024;
+            let mut originals = super::runtime::Originals::default();
             let mut libraries = Vec::new();
-            for m in jars() {
+            for m in jars()
+                .filter(|m| !m.content.blocks.is_empty())
+                .chain(jars().filter(|m| m.content.blocks.is_empty()))
+            {
                 let Some(root) = super::mod_protocol::read_import(m).into_iter().next() else {
                     continue;
                 };
-                if m.content.blocks.is_empty() {
+                if m.content.blocks.is_empty() && m.content.items.is_empty() {
                     libraries.push((m, root.id));
                     continue;
                 }
-                let mut part = Scan::default();
-                let read =
-                    super::runtime::visit_analysis(m, &root.id, &mut left, None, |name, bytes| {
-                        // Keep independent declarations when one class is unsupported.
-                        let _ = part.scan(&root.id, name, bytes);
-                        Ok(())
-                    });
-                if read.is_ok() {
-                    scan.merge(part);
+                let n = behavior::scan_jar(
+                    m,
+                    &root.id,
+                    &mut scan,
+                    &mut left,
+                    &mut originals,
+                    &mut supplement,
+                );
+                if n > 0 {
+                    result.behavior.recovered.insert(m.id.clone(), n);
                 }
             }
             // Do not spend the class budget on unrelated code from libraries
@@ -406,6 +426,10 @@ impl Layouts {
             }
         }
         scan.resolve();
+        let choices = super::semantic::behavior_choices(mods, profile);
+        let mut fuel = 12_000_000;
+        let mut refinement = 4_000_000;
+        let mut state_budget = crate::mod_content::MAX_STATES as usize;
         for m in jars().filter(|m| !m.content.blocks.is_empty()) {
             let metadata = super::mod_protocol::read_import(m);
             let namespace = metadata.first().map_or(&m.id, |entry| &entry.id);
@@ -430,45 +454,71 @@ impl Layouts {
                         .product::<usize>();
                 }
             }
-            let mut budget = states::MAX_STATES_PER_JAR;
+            // Source models still have the original per-JAR limit. A confirmed
+            // Java domain may include many additional behavior-only states.
+            let mut budget = states::MAX_STATES_PER_JAR * 4;
             for b in &m.content.blocks {
-                let Some(mut layout) = domains.remove(&b.id) else {
-                    let count = b
-                        .state_properties
-                        .values()
-                        .map(|p| p.values().len())
-                        .product::<usize>();
-                    budget = budget
-                        .checked_sub(count)
-                        .ok_or("Fabric JAR exceeds the block state limit")?;
-                    continue;
+                let declared = domains.remove(&b.id);
+                let exact = declared.is_some();
+                let wire = declared.unwrap_or_else(|| {
+                    b.state_properties
+                        .iter()
+                        .map(|(k, p)| {
+                            (
+                                k.clone(),
+                                p.values().into_iter().map(str::to_owned).collect(),
+                            )
+                        })
+                        .collect()
+                });
+                let data = scan.behavior(&b.id, &wire, &mut fuel).unwrap_or_default();
+                let refined = if data.ambiguous && !data.incomplete && refinement > 0 {
+                    scan.refine_behavior(&b.id, &wire, &mut refinement)
+                } else {
+                    None
                 };
-                if full > states::MAX_STATES_PER_JAR {
-                    // Keep the fluid flag and every tested selector. Collapse
-                    // only unobserved axes, with an explicit ordinal per state.
-                    let wire = layout.clone();
-                    layout.retain(|k, _| k == "waterlogged" || b.state_properties.contains_key(k));
-                    if wire.len() != layout.len() {
-                        let indices = project(&wire, &layout).ok_or("Invalid state projection")?;
-                        result.mapping.projection.insert(b.id.clone(), indices);
-                    }
-                }
-                let (ns, path) = b.id.split_once(':').ok_or("Invalid Fabric block name")?;
-                let data = reader.read(&format!("assets/{ns}/blockstates/{path}.json"))?;
-                let (props, n) = states::infer_declared(&data, Some(&layout))
-                    .ok_or_else(|| format!("方块 {} 的模型与状态声明不符", b.id))?;
-                budget = budget
-                    .checked_sub(n)
-                    .ok_or("Fabric JAR exceeds the block state limit")?;
+                let mut layout = wire.clone();
                 let mut block = b.clone();
-                block.state_properties = props;
+                if exact {
+                    if full > states::MAX_STATES_PER_JAR {
+                        layout.retain(|k, _| {
+                            k == "waterlogged"
+                                || b.state_properties.contains_key(k)
+                                || !behavior::invariant(&data, &wire, k)
+                        });
+                        if wire.len() != layout.len() {
+                            let indices =
+                                project(&wire, &layout).ok_or("Invalid state projection")?;
+                            result.mapping.projection.insert(b.id.clone(), indices);
+                        }
+                    }
+                    let (ns, path) = b.id.split_once(':').ok_or("Invalid Fabric block name")?;
+                    let bytes = reader.read(&format!("assets/{ns}/blockstates/{path}.json"))?;
+                    block.state_properties = states::infer_declared(&bytes, Some(&layout))
+                        .ok_or_else(|| format!("方块 {} 的模型与状态声明不符", b.id))?
+                        .0;
+                    result.orders.insert(b.id.clone(), layout.clone());
+                }
+                let n = layout.values().map(Vec::len).product::<usize>();
+                state_budget = state_budget
+                    .checked_sub(n)
+                    .ok_or("Fabric 方块状态总数超限")?;
+                budget = budget.checked_sub(n).ok_or_else(|| {
+                    format!(
+                        "方块 {} 的状态数量超限，无法安全合并行为不同或未知的状态",
+                        b.id
+                    )
+                })?;
+                result
+                    .behavior
+                    .install(&mut block, &wire, &layout, exact, data, refined, &choices);
                 result.blocks.insert(b.id.clone(), block);
-                result.orders.insert(b.id.clone(), layout);
             }
         }
+        result.behavior.items(mods, &scan.item_bindings());
         log::info!(
             "Fabric state layouts: {} blocks, {} vanilla states, {} projections",
-            result.blocks.len(),
+            result.orders.len(),
             result.mapping.vanilla.len(),
             result.mapping.projection.len()
         );

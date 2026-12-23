@@ -2,6 +2,8 @@
 //! An outgoing action additionally needs the same record getter at a screen
 //! callback, the payload constructor, encoder, decoder and C2S registration.
 use super::*;
+mod forms;
+pub use forms::{EditForm, FormPart, FormValue};
 const UUID: &str = "Ljava/util/UUID;";
 const TYPE: &str = "net/minecraft/class_8710$class_9154";
 fn load(op: Op, n: i32) -> bool {
@@ -45,6 +47,34 @@ pub(super) fn factory(
 ) -> Option<(Field, String, Field)> {
     if !m.descriptor.starts_with("(ILnet/minecraft/class_1661;") || !no_branch(body) {
         return None;
+    }
+    // Some factories pass the window ID and decoded record directly. Their
+    // menu type is resolved by the menu constructor (including delegation).
+    if let [new, dup, window, .., init, ret] = body {
+        if new.code == 0xbb
+            && dup.code == 0x59
+            && window.code == 0x15
+            && window.arg == 1
+            && ret.code == 0xb0
+            && init.code == 0xb7
+        {
+            let class = cf::class_name(&c.constants, new.arg as usize);
+            let ctor = method(c, *init)?;
+            if ctor.0 != class
+                || ctor.1 != "<init>"
+                || !extends(classes, &class, MENU)
+                || !m.descriptor.ends_with(&format!(")L{class};"))
+            {
+                return None;
+            }
+            let mut codecs = c.methods.iter().filter_map(|m| direct_codec(c, m));
+            let codec = codecs.next()?;
+            if codecs.next().is_some() {
+                return None;
+            }
+            let key = forms::constructor_key(classes, ctor)?;
+            return Some((key, class, codec));
+        }
     }
     let [new, dup, src, get, cast, ..] = body else {
         return None;
@@ -128,7 +158,12 @@ fn write_format(owner: &str, name: &str) -> Option<Scalar> {
         _ => return None,
     })
 }
-fn columns(classes: &Index, record: &Field) -> Option<(String, Vec<Column>)> {
+struct Columns {
+    record: String,
+    fields: Vec<Column>,
+    enum_types: BTreeMap<usize, String>,
+}
+fn columns(classes: &Index, record: &Field) -> Option<Columns> {
     let (c, code) = assignment(classes, record)?;
     let [write, read, bind] = code.as_slice() else {
         return None;
@@ -145,6 +180,7 @@ fn columns(classes: &Index, record: &Field) -> Option<(String, Vec<Column>)> {
         return None;
     }
     let mut cols = vec![];
+    let mut enum_types = BTreeMap::new();
     let mut record_type = None;
     let mut remaining = &w[..];
     while let [first, rest @ ..] = remaining {
@@ -192,6 +228,12 @@ fn columns(classes: &Index, record: &Field) -> Option<(String, Vec<Column>)> {
             Scalar::Text
         } else {
             let ty = write_format(&owner, &name)?;
+            if matches!(name.as_str(), "method_10817" | "writeEnum") {
+                enum_types.insert(
+                    cols.len(),
+                    desc.strip_prefix("()L")?.strip_suffix(';')?.to_owned(),
+                );
+            }
             if remaining.first().is_some_and(|o| o.code == 0x57) {
                 remaining = &remaining[1..];
             }
@@ -206,6 +248,15 @@ fn columns(classes: &Index, record: &Field) -> Option<(String, Vec<Column>)> {
         };
         let format = if buffer(&owner) {
             let mut f = read_format(&owner, &name)?;
+            if let Some(ty) = enum_types.get(&index) {
+                let class = r.get(i.checked_sub(1)?)?;
+                if !matches!(name.as_str(), "method_10818" | "readEnum")
+                    || !matches!(class.code, 0x12 | 0x13)
+                    || &cf::class_name(&reader.constants, class.arg as usize) != ty
+                {
+                    return None;
+                }
+            }
             if matches!(f, Scalar::String(_)) && desc.starts_with("(I)") {
                 let limit = u16::try_from(integer(reader, *r.get(i.checked_sub(1)?)?)?).ok()?;
                 if !(1..=32767).contains(&limit) {
@@ -245,7 +296,11 @@ fn columns(classes: &Index, record: &Field) -> Option<(String, Vec<Column>)> {
         }
         index += 1;
     }
-    (index == cols.len()).then_some((record_type?, cols))
+    (index == cols.len()).then_some(Columns {
+        record: record_type?,
+        fields: cols,
+        enum_types,
+    })
 }
 
 fn list_schema(classes: &Index, root: &Field) -> Option<(String, Vec<Column>, bool, bool)> {
@@ -280,8 +335,8 @@ fn list_schema(classes: &Index, root: &Field) -> Option<(String, Vec<Column>, bo
     if prefix.as_ref().is_some_and(|p| *p != record) {
         return None;
     }
-    let (ty, cols) = columns(classes, &record)?;
-    Some((ty, cols, prefix.is_some(), suffix))
+    let cols = columns(classes, &record)?;
+    Some((cols.record, cols.fields, prefix.is_some(), suffix))
 }
 
 #[derive(Default)]

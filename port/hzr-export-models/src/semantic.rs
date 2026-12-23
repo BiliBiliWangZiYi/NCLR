@@ -10,6 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 mod displays;
 mod messages;
+pub use messages::{EditForm, FormPart, FormValue};
 mod slots;
 
 type Field = (String, String, String);
@@ -86,6 +87,8 @@ pub struct Menu {
     pub meters: Vec<Meter>,
     pub textures: Vec<String>,
     pub list: Option<ChoiceList>,
+    #[serde(default)]
+    pub form: Option<EditForm>,
     pub steps: usize,
     pub extended: bool,
 }
@@ -97,6 +100,8 @@ pub struct Analysis {
     pub channels: BTreeSet<String>,
     pub classes: usize,
     pub mixins: usize,
+    #[serde(default)]
+    pub uses_service_loader: bool,
     pub state_mixins: BTreeSet<String>,
     pub failed: usize,
 }
@@ -228,6 +233,10 @@ impl Scan {
             self.result.failed += 1;
             return;
         };
+        self.result.uses_service_loader |= c
+            .constants
+            .iter()
+            .any(|v| matches!(v, Constant::Utf8(s) if s=="java/util/ServiceLoader"));
         if c.constants
             .iter()
             .any(|v| matches!(v, Constant::Utf8(s) if s=="Lorg/spongepowered/asm/mixin/Mixin;"))
@@ -313,7 +322,8 @@ impl Scan {
                     }
                 }
                 if let Some((key, class, codec)) = messages::factory(c, m, &body, classes) {
-                    unique(&mut factories, key, (class, codec));
+                    let factory = (c.name.clone(), m.name.clone(), m.descriptor.clone());
+                    unique(&mut factories, key, (class, codec, factory));
                 }
             }
         }
@@ -353,6 +363,7 @@ impl Scan {
                                 meters,
                                 textures,
                                 list: None,
+                                form: None,
                                 steps: layout.steps,
                                 extended: reg.extended,
                             },
@@ -363,7 +374,7 @@ impl Scan {
             }
             let mut identified = false;
             for (key, entry) in &factories {
-                let Some((class, codec)) = entry else {
+                let Some((class, codec, factory)) = entry else {
                     continue;
                 };
                 if class != &c.name {
@@ -373,10 +384,35 @@ impl Scan {
                     continue;
                 };
                 identified = true;
+                let form = panels
+                    .get(class)
+                    .filter(|p| p.len() == 1 && reg.factory.as_ref() == Some(&factory.0))
+                    .and_then(|p| classes.get(p.first()?))
+                    .ok_or("无法唯一关联菜单工厂和客户端界面")
+                    .and_then(|panel| messages.form(classes, c, panel, factory, codec, &reg.id));
+                let reason = match form {
+                    Err(reason) => reason,
+                    Ok(form) => {
+                        insert(
+                            reg.id.clone(),
+                            Menu {
+                                class: class.clone(),
+                                panel: StaticScreen::selection(),
+                                meters: vec![],
+                                textures: vec![],
+                                list: None,
+                                form: Some(form),
+                                steps: 0,
+                                extended: true,
+                            },
+                        );
+                        continue;
+                    }
+                };
                 let Some(list) = messages.choices(classes, c, codec, &reg.id) else {
                     errors.insert(
                         reg.id.clone(),
-                        "无法证明列表、字段编解码和操作回调的完整对应关系".into(),
+                        format!("列表转换条件不足。编辑表单{reason}。"),
                     );
                     continue;
                 };
@@ -388,6 +424,7 @@ impl Scan {
                         meters: vec![],
                         textures: vec![],
                         list: Some(list),
+                        form: None,
                         steps: 0,
                         extended: true,
                     },
@@ -407,6 +444,7 @@ impl Scan {
 
 #[derive(PartialEq)]
 struct Registration {
+    factory: Option<String>,
     id: String,
     extended: bool,
 }
@@ -474,7 +512,24 @@ fn registration(c: &ClassFile, body: &[Op], ns: &str) -> Option<(Field, Registra
     if id.split_once(':')?.0 != ns {
         return None;
     }
-    Some((key, Registration { id, extended }))
+    let factory = match args {
+        [.., new, dup, init] if new.code == 0xbb && dup.code == 0x59 => {
+            let name = cf::class_name(&c.constants, new.arg as usize);
+            if method(c, *init)?.0 != name {
+                return None;
+            }
+            Some(name)
+        }
+        _ => None,
+    };
+    Some((
+        key,
+        Registration {
+            id,
+            extended,
+            factory,
+        },
+    ))
 }
 
 #[cfg(test)]

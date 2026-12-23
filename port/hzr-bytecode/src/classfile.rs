@@ -148,6 +148,7 @@ pub fn parse_limited(bytes: &[u8]) -> Result<ClassFile, Error> {
 /// scans don't allocate these tables or change their permissive decoding.
 #[derive(Debug, Default)]
 pub struct Execution {
+    pub access: u16,
     pub handles: HashMap<usize, u8>,
     pub interfaces: Vec<usize>,
     pub initializers: HashMap<usize, usize>,
@@ -315,7 +316,10 @@ fn parse_inner(
         index += 1;
     }
 
-    let _access = reader.u2()?;
+    let access = reader.u2()?;
+    if let Some(info) = &mut exec {
+        info.access = access;
+    }
     let this_class = reader.u2()? as usize;
     let super_class = reader.u2()? as usize;
     let name = class_name(&constants, this_class);

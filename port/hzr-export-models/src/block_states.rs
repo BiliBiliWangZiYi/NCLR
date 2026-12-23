@@ -7,6 +7,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 #[path = "block_states/bind.rs"]
 mod bind;
+#[path = "block_states/behavior.rs"]
+pub mod behavior;
 type Op = (u8, usize);
 type Field = (String, String, String);
 type Domain = (String, Vec<String>);
@@ -20,6 +22,7 @@ enum Declaration {
 
 #[derive(Default)]
 pub struct Scan {
+    behavior: behavior::Index,
     vanilla: BTreeMap<String, Domain>,
     registrations: BTreeMap<(String, String), Option<String>>,
     definitions: BTreeMap<String, Option<Vec<Field>>>,
@@ -411,6 +414,7 @@ impl Scan {
     }
 
     pub fn merge(&mut self, other: Self) {
+        self.behavior.merge(other.behavior);
         self.inherits.extend(other.inherits);
         self.overrides.extend(other.overrides);
         for (owner, index) in other.binders {
@@ -519,6 +523,7 @@ impl Scan {
                 .or_default()
                 .scan(owner, &c);
         }
+        self.behavior.index(&c);
         let Some(init) = method(&c, "<clinit>") else {
             return Ok(());
         };

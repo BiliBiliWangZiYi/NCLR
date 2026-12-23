@@ -221,7 +221,13 @@ pub(crate) fn prepare_assets(content: &mut Content) -> crate::Result<()> {
             item: items.remove(&id),
             id,
             state_properties,
+            // One stateless registry row. Geometry, light and visibility are
+            // resolved independently in Layouts, never inferred from the model.
             template: "minecraft:stone".into(),
+            properties: horizon_mod_package::content::BlockProperties {
+                occludes: Some(false),
+                ..Default::default()
+            },
             ..Default::default()
         });
     }

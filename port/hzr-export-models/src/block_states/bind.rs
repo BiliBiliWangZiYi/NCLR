@@ -30,6 +30,7 @@ enum Value {
     // Single-argument StringConcatFactory recipe, prefix and suffix.
     Format(String, Box<Value>, String),
     Registry,
+    Items,
 }
 
 impl Value {
@@ -105,6 +106,9 @@ struct Site {
     method: Field,
     id: Value,
     blocks: Vec<Value>,
+    positions: Vec<usize>,
+    pc: usize,
+    stored: Option<Field>,
     guards: Vec<Guard>,
 }
 
@@ -331,6 +335,8 @@ impl Index {
                         };
                         let v = if f.0 == "net/minecraft/class_7923" && f.1 == "field_41175" {
                             Value::Registry
+                        } else if f.0 == "net/minecraft/class_7923" && f.1 == "field_41178" {
+                            Value::Items
                         } else if op.code == 0xb2 {
                             Value::Field(f)
                         } else {
@@ -426,7 +432,7 @@ impl Index {
                             }
                         }
                         let direct = class == "net/minecraft/class_2378"
-                            && matches!(args.as_slice(), [Value::Registry, _, _])
+                            && matches!(args.as_slice(), [Value::Registry | Value::Items, _, _])
                             && name.starts_with("method_102");
                         let mut positions = types
                             .iter()
@@ -439,9 +445,12 @@ impl Index {
                         if let Some(pos) = key_pos
                             .filter(|&n| args[n].plausible_name() && positions.next().is_none())
                         {
-                            let typed = types
-                                .iter()
-                                .any(|v| v == BLOCK || v == FUNCTION || v == SUPPLIER);
+                            let typed = types.iter().any(|v| {
+                                v == BLOCK
+                                    || v == "Lnet/minecraft/class_1792;"
+                                    || v == FUNCTION
+                                    || v == SUPPLIER
+                            });
                             let registration = typed
                                 && (name.to_ascii_lowercase().contains("register")
                                     || name == "block"
@@ -450,7 +459,7 @@ impl Index {
                                         && types[0] == STRING
                                         && types[1] == SUPPLIER));
                             if direct || registration {
-                                let values: Vec<_> = args
+                                let positions: Vec<_> = args
                                     .iter()
                                     .zip(&types)
                                     .enumerate()
@@ -458,11 +467,16 @@ impl Index {
                                         if direct {
                                             *n == 2
                                         } else {
-                                            *ty == BLOCK || *ty == FUNCTION || *ty == SUPPLIER
+                                            *ty == BLOCK
+                                                || *ty == "Lnet/minecraft/class_1792;"
+                                                || *ty == FUNCTION
+                                                || *ty == SUPPLIER
                                         }
                                     })
-                                    .map(|(_, (v, _))| v.clone())
+                                    .map(|(n, _)| n)
                                     .collect();
+                                let values: Vec<_> =
+                                    positions.iter().map(|&n| args[n].clone()).collect();
                                 if !values.is_empty() && values.len() <= 8 {
                                     if values.len() == 1 {
                                         returned = values[0].clone()
@@ -471,6 +485,15 @@ impl Index {
                                         owner: owner.into(),
                                         method: key.clone(),
                                         id: args[pos].clone(),
+                                        pc,
+                                        positions,
+                                        stored: body.ops[pc + 1..]
+                                            .iter()
+                                            .find(|op| op.code != 0xc0)
+                                            .filter(|op| op.code == 0xb3)
+                                            .and_then(|op| {
+                                                cf::field_ref(&c.constants, op.arg as usize)
+                                            }),
                                         blocks: values,
                                         guards: ranges
                                             .iter()
@@ -598,12 +621,16 @@ impl Index {
             return;
         }
         let mut found = BTreeMap::new();
-        let mut fuel = 200_000;
+        let mut block_fuel = 200_000;
+        let mut item_fuel = 100_000;
         for Site {
             owner,
             method: key,
             id: name,
             blocks: values,
+            positions,
+            pc,
+            stored,
             guards,
         } in &self.sites
         {
@@ -612,12 +639,48 @@ impl Index {
                 .filter_map(|v| self.class(v))
                 .filter(|c| s.block_class(c))
                 .collect();
-            if classes.is_empty() {
+            let seeds: Vec<_> = values
+                .iter()
+                .zip(positions)
+                .filter_map(|(v, &pos)| {
+                    let class = self.class(v)?;
+                    let item = s.item_class(class);
+                    if !item && !s.block_class(class) {
+                        return None;
+                    }
+                    Some((
+                        item,
+                        super::behavior::Seed {
+                            class: class.to_owned(),
+                            method: key.clone(),
+                            pc: *pc,
+                            pos,
+                            factory: match v {
+                                Value::Factory(f) => Some(f.clone()),
+                                _ => None,
+                            },
+                        },
+                    ))
+                })
+                .collect();
+            if seeds.is_empty() {
                 continue;
             }
             let mut names = BTreeSet::new();
-            self.names(key, name, guards, &mut fuel, 0, &mut names);
-            if fuel == 0 || names.len() > 512 || found.len() + names.len() > LIMIT {
+            let item_only = classes.is_empty();
+            let fuel = if item_only {
+                &mut item_fuel
+            } else {
+                &mut block_fuel
+            };
+            self.names(key, name, guards, fuel, 0, &mut names);
+            if *fuel == 0 || names.len() > 512 {
+                if item_only {
+                    continue;
+                }
+                return;
+            }
+            if !item_only && found.len() + names.len() > LIMIT {
                 return;
             }
             for name in names {
@@ -627,6 +690,22 @@ impl Index {
                         b.is_ascii_lowercase() || b.is_ascii_digit() || b"_./-".contains(&b)
                     })
                 {
+                    continue;
+                }
+                for (item, seed) in &seeds {
+                    let id = format!("{owner}:{name}");
+                    if *item {
+                        if s.behavior.items.len() < LIMIT || s.behavior.items.contains_key(&id) {
+                            insert(&mut s.behavior.items, id, Some(seed.clone()));
+                        }
+                    } else {
+                        insert(&mut s.behavior.blocks, id.clone(), Some(seed.clone()));
+                        if let Some(f) = stored {
+                            insert(&mut s.behavior.bindings, f.clone(), Some(id));
+                        }
+                    }
+                }
+                if classes.is_empty() {
                     continue;
                 }
                 let class = (classes.len() == 1).then(|| classes.first().unwrap().to_string());

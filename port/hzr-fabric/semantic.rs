@@ -1,5 +1,5 @@
 //! The report and the game use the same local proof. Model output is a
-//! presentation choice from this proof. It can never specify a channel, slot,
+//! choice among local proofs. It can never specify a channel, slot,
 //! packet, registry ordinal, class, arbitrary text, asset path or program.
 use super::{mod_protocol, runtime};
 use crate::mod_content::{self, ContentMod};
@@ -20,7 +20,7 @@ use std::{
 };
 
 pub(super) const ORIGIN: &str = "/nclr/fabric_source.json";
-const ABI: &str = "nclr-static-4/ui-ir-2";
+const ABI: &str = "nclr-static-6/ui-ir-3/block-ir-1";
 const STORE: &str = "semantic";
 const DECISIONS: &str = "choices.json";
 const MAX_CHOICES: usize = 2048;
@@ -52,6 +52,17 @@ pub enum Style {
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize, Clone)]
 #[serde(deny_unknown_fields, tag = "kind", rename_all = "snake_case")]
 enum Choice {
+    Behavior {
+        index: usize,
+    },
+    Options {
+        role: OptionRole,
+    },
+    Form {
+        role: FieldRole,
+        style: OptionStyle,
+        secondary: i16,
+    },
     List {
         primary: usize,
         secondary: i16,
@@ -67,8 +78,68 @@ enum Choice {
     },
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum FieldRole {
+    #[default]
+    Text,
+    Name,
+    Title,
+    Description,
+}
+impl FieldRole {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Text => "文本",
+            Self::Name => "名称",
+            Self::Title => "标题",
+            Self::Description => "描述",
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum OptionStyle {
+    #[default]
+    Cycle,
+    Buttons,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum OptionRole {
+    #[default]
+    Options,
+    Visibility,
+    Mode,
+    Category,
+    Color,
+    Priority,
+}
+impl OptionRole {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Options => "选项",
+            Self::Visibility => "可见范围",
+            Self::Mode => "模式",
+            Self::Category => "类别",
+            Self::Color => "颜色",
+            Self::Priority => "优先级",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct FormStyle {
+    pub role: FieldRole,
+    pub style: OptionStyle,
+    pub secondary: Option<usize>,
+    pub option_role: OptionRole,
+}
+
 #[derive(Clone, Debug)]
 pub(super) struct Plan {
+    pub form_style: FormStyle,
     pub menu: Menu,
     pub columns: Option<(usize, Option<usize>, bool)>,
     pub meter: Option<(usize, Role, Style)>,
@@ -110,6 +181,7 @@ impl Plan {
     fn new(menu: Menu) -> Self {
         Self {
             menu,
+            form_style: Default::default(),
             columns: None,
             meter: None,
         }
@@ -119,11 +191,70 @@ impl Plan {
     fn alternatives(&self) -> Vec<(&'static str, &'static str, Value)> {
         let m = &self.menu;
         let mut out = Vec::new();
+        if let Some(form) = &m.form {
+            let details: Vec<_> = form
+                .fields
+                .iter()
+                .enumerate()
+                .filter(|(i, f)| {
+                    *i != form.text && matches!(f.format, Scalar::Identifier | Scalar::Position)
+                })
+                .take(6)
+                .map(|(i, f)| json!({"index":i,"getter":symbol(&f.getter),"type":f.format}))
+                .collect();
+            let mut choices = Vec::new();
+            for role in [
+                FieldRole::Text,
+                FieldRole::Name,
+                FieldRole::Title,
+                FieldRole::Description,
+            ] {
+                for style in [OptionStyle::Cycle, OptionStyle::Buttons] {
+                    if style == OptionStyle::Buttons && form.option.is_none() {
+                        continue;
+                    }
+                    for secondary in std::iter::once(-1)
+                        .chain(details.iter().map(|v| v["index"].as_i64().unwrap() as i16))
+                    {
+                        choices.push(Choice::Form {
+                            role,
+                            style,
+                            secondary,
+                        });
+                    }
+                }
+            }
+            if let Some(i) = form.option {
+                let options = [
+                    OptionRole::Options,
+                    OptionRole::Visibility,
+                    OptionRole::Mode,
+                    OptionRole::Category,
+                    OptionRole::Color,
+                    OptionRole::Priority,
+                ];
+                out.push(("options","枚举控件含义",json!({
+                    "kind":"options","screen":symbol(&m.class),
+                    "getter":symbol(&form.fields[i].getter),
+                    "symbols":form.variants.iter().take(12).map(|s|symbol(s)).collect::<Vec<_>>(),
+                    "choices":numbered(options.into_iter().map(|role|Choice::Options{role}).collect()),
+                    "rule":"Choose the option group label from static enum symbols. Use options if ambiguous. No values or permissions can be changed."
+                })));
+            }
+            out.push(("form","输入框含义、辅助信息和选项布局",json!({
+                "kind":"form","screen":symbol(&m.class),"inputGetter":symbol(&form.fields[form.text].getter),
+                "optionGetter":form.option.map(|i|symbol(&form.fields[i].getter)),
+                "enumSize":form.variants.len(), "callback":symbol(&form.callback),
+                "context":details,"choices":numbered(choices),
+                "rule":"Infer the editable label from its getter. Choose one useful read-only context index or -1. Prefer buttons for short alternatives, cycle for long enumerations. Never change the value."
+            })));
+        }
         if let Some(list) = &m.list {
             let mut labels = Vec::new();
             let mut details = Vec::new();
             for (i, f) in list.fields.iter().enumerate() {
-                let field = json!({"index":i,"getter":symbol(&f.getter),"type":f.format});
+                let getter = symbol(&f.getter).chars().take(32).collect::<String>();
+                let field = json!({"index":i,"getter":getter,"type":f.format});
                 if matches!(f.format, Scalar::String(_) | Scalar::Text) {
                     labels.push(field.clone());
                 }
@@ -134,13 +265,18 @@ impl Plan {
                     details.push(field);
                 }
             }
-            if !labels.is_empty() && details.len() > 1 {
+            if !labels.is_empty() {
+                // Keep both sort orders for every primary before allocating
+                // remaining prompt space to optional secondary columns.
                 let mut choices = Vec::new();
-                for label in &labels {
-                    let primary = label["index"].as_u64().unwrap() as usize;
-                    for secondary in std::iter::once(-1)
-                        .chain(details.iter().map(|d| d["index"].as_i64().unwrap() as i16))
-                    {
+                'details: for secondary in std::iter::once(-1)
+                    .chain(details.iter().map(|d| d["index"].as_i64().unwrap() as i16))
+                {
+                    for label in &labels {
+                        let primary = label["index"].as_u64().unwrap() as usize;
+                        if choices.len() >= 96 {
+                            break 'details;
+                        }
                         if secondary as usize == primary {
                             continue;
                         }
@@ -153,11 +289,25 @@ impl Plan {
                         }
                     }
                 }
-                out.push(("list", "列表标题、副标题和排序", json!({
+                let mut evidence = json!({
                     "kind":"list","primaryCandidates":labels,"secondaryCandidates":details,
-                    "choices":numbered(choices),
                     "rule":"Pick a display name and a distinct useful detail, or -1 for no detail. Use alphabetical only for an unordered name directory."
-                })));
+                });
+                let mut room = 8192usize.saturating_sub(evidence.to_string().len() + 16);
+                let mut kept = Vec::new();
+                for pair in choices.chunks_exact(2) {
+                    let size = pair
+                        .iter()
+                        .map(|choice| json!(choice).to_string().len() + 7)
+                        .sum();
+                    let Some(left) = room.checked_sub(size) else {
+                        break;
+                    };
+                    kept.extend_from_slice(pair);
+                    room = left;
+                }
+                evidence["choices"] = json!(numbered(kept));
+                out.push(("list", "列表标题、副标题和排序", evidence));
             }
         }
         if !m.meters.is_empty() {
@@ -198,6 +348,42 @@ impl Plan {
     }
     fn accept(&mut self, kind: &str, choice: &Choice) -> bool {
         match *choice {
+            Choice::Options { role }
+                if kind == "options"
+                    && self.menu.form.as_ref().is_some_and(|f| f.option.is_some()) =>
+            {
+                self.form_style.option_role = role;
+            }
+            Choice::Form {
+                role,
+                style,
+                secondary,
+            } if kind == "form" => {
+                let Some(form) = &self.menu.form else {
+                    return false;
+                };
+                if style == OptionStyle::Buttons && form.option.is_none() {
+                    return false;
+                }
+                let context =
+                    if secondary == -1 {
+                        None
+                    } else {
+                        let i = secondary as usize;
+                        if !form.fields.get(i).is_some_and(|f| {
+                            matches!(f.format, Scalar::Identifier | Scalar::Position)
+                        }) {
+                            return false;
+                        }
+                        Some(i)
+                    };
+                self.form_style = FormStyle {
+                    role,
+                    style,
+                    secondary: context,
+                    ..self.form_style
+                };
+            }
             Choice::List {
                 primary,
                 secondary,
@@ -267,7 +453,7 @@ fn read_limited(path: &Path, max: u64) -> Option<Vec<u8>> {
     (bytes.len() as u64 <= max).then_some(bytes)
 }
 
-fn digest(path: &Path) -> Result<String, String> {
+pub(super) fn digest(path: &Path) -> Result<String, String> {
     const LIMIT: u64 = 256 * 1024 * 1024;
     let meta = path.symlink_metadata().map_err(|e| e.to_string())?;
     if !meta.is_file() || meta.len() > LIMIT {
@@ -288,6 +474,13 @@ struct Origin {
     sha256: String,
     class_files: usize,
     retained: usize,
+}
+pub(super) fn source_hash(m: &ContentMod) -> String {
+    origin(m).sha256
+}
+pub(super) fn incomplete_import(m: &ContentMod) -> bool {
+    let o = origin(m);
+    o.class_files > o.retained
 }
 fn origin(m: &ContentMod) -> Origin {
     let name = format!("assets/{}{ORIGIN}", m.id);
@@ -429,6 +622,94 @@ fn feature_id(id: &str, kind: &str) -> String {
     format!("{id}#{kind}")
 }
 
+// Choices store only a local candidate index. The key includes a digest of
+// the actual state tuples and both analyses, checked again during generation.
+pub(super) fn behavior_choices(mods: &[ContentMod], profile: JavaProfile) -> BTreeSet<String> {
+    let Some(folder) = mods
+        .iter()
+        .find(|m| m.content.jar_assets_only)
+        .and_then(|m| m.content.source().parent())
+    else {
+        return BTreeSet::new();
+    };
+    if !folder.join(STORE).join(DECISIONS).is_file() {
+        return BTreeSet::new();
+    }
+    let Ok((generation, _)) = identity(mods, profile) else {
+        return BTreeSet::new();
+    };
+    Store::read(folder, &generation)
+        .entries
+        .into_iter()
+        .filter_map(|(key, v)| {
+            (key.ends_with("#behavior") && matches!(v, Choice::Behavior { index: 0 }))
+                .then_some(key)
+        })
+        .collect()
+}
+
+fn originals(folder: &Path) -> Vec<PathBuf> {
+    let dir = folder.join("originals");
+    if !dir.symlink_metadata().is_ok_and(|m| m.is_dir()) {
+        return vec![];
+    }
+    let Ok(list) = fs::read_dir(dir) else {
+        return vec![];
+    };
+    let mut files = list
+        .take(2048)
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| {
+            p.extension()
+                .and_then(|x| x.to_str())
+                .is_some_and(|x| x.eq_ignore_ascii_case("jar"))
+                && p.symlink_metadata().is_ok_and(|m| m.is_file())
+        })
+        .collect::<Vec<_>>();
+    files.sort();
+    files
+}
+
+pub(crate) fn behavior_stamp(mods: &[ContentMod]) -> String {
+    let mut hash = Sha256::new();
+    hash.update(ABI);
+    if let Some(profile) = mod_list::java_native_profile() {
+        hash.update(profile.version());
+        for key in behavior_choices(mods, profile) {
+            hash.update(key);
+            hash.update([0]);
+        }
+    }
+    let folders = mods
+        .iter()
+        .filter(|m| m.content.jar_assets_only)
+        .filter_map(|m| m.content.source().parent())
+        .collect::<BTreeSet<_>>();
+    for folder in folders {
+        for path in originals(folder) {
+            if let Ok(meta) = path.symlink_metadata() {
+                hash.update(format!(
+                    "{path:?} {} {:?}",
+                    meta.len(),
+                    meta.modified().ok()
+                ));
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::MetadataExt;
+                    hash.update(format!(
+                        "{} {} {}",
+                        meta.ino(),
+                        meta.ctime(),
+                        meta.ctime_nsec()
+                    ));
+                }
+            }
+        }
+    }
+    format!("{:x}", hash.finalize())
+}
+
 pub(super) fn plans(mods: &[ContentMod]) -> BTreeMap<String, Plan> {
     let jars = || mods.iter().filter(|m| m.content.jar_assets_only);
     let Some(folder) = jars().next().and_then(|m| m.content.source().parent()) else {
@@ -450,14 +731,34 @@ pub(super) fn plans(mods: &[ContentMod]) -> BTreeMap<String, Plan> {
         let Some(root) = mod_protocol::read_import(m).into_iter().next() else {
             continue;
         };
-        let Ok(found) = analyze(m, &root.id, hashes.get(&m.id).map_or("", String::as_str)) else {
-            continue;
+        let found = match analyze(m, &root.id, hashes.get(&m.id).map_or("", String::as_str)) {
+            Ok(found) => found,
+            Err(e) => {
+                log::warn!("Fabric {}: local UI analysis unavailable: {e}", root.id);
+                continue;
+            }
         };
+        // Include only resolved registry names. Never record form values or packet contents.
+        for (id, reason) in found
+            .unresolved
+            .iter()
+            .filter(|(k, _)| k.contains(':'))
+            .take(16)
+        {
+            log::info!("Fabric: no translated layout for {id}: {reason}");
+        }
         for (id, menu) in &found.menus {
             if candidates.len() >= MAX_CHOICES || conflicts.contains(id) {
                 continue;
             }
             let mut plan = Plan::new(menu.clone());
+            if let Some(form) = &menu.form {
+                log::info!(
+                    "Fabric: reconstructed editor {id}, limit={}, enum={}",
+                    form.limit,
+                    form.option.is_some()
+                );
+            }
             for (kind, _, evidence) in plan.alternatives() {
                 if let Some(c) = store.entries.get(&feature_id(id, kind)) {
                     if offered(&evidence, c) {
@@ -653,6 +954,8 @@ fn inventory(folder: &Path) -> Result<Vec<Stamp>, String> {
         return Ok(Vec::new());
     }
     let mut files = Vec::new();
+    let mut paths = originals(folder);
+    let limit = paths.len() + 1025;
     for entry in fs::read_dir(folder).map_err(|e| e.to_string())? {
         let path = entry.map_err(|e| e.to_string())?.path();
         if !path.extension().is_some_and(|e| e == "hmod")
@@ -660,9 +963,12 @@ fn inventory(folder: &Path) -> Result<Vec<Stamp>, String> {
         {
             continue;
         }
-        if files.len() >= 1025 {
+        if paths.len() >= limit {
             return Err("一次最多检查 1024 个模组包".into());
         }
+        paths.push(path);
+    }
+    for path in paths {
         let meta = path.symlink_metadata().map_err(|e| e.to_string())?;
         files.push(Stamp {
             path,
@@ -684,6 +990,139 @@ struct Inspection {
     generation: String,
     rows: Vec<Row>,
     menus: BTreeMap<String, Menu>,
+}
+
+fn behavior_features(
+    features: &mut Vec<Feature>,
+    m: &ContentMod,
+    t: &super::behavior::Tables,
+    remaining: &mut usize,
+) {
+    let mut counts = [0usize; 6];
+    let (mut states, mut conditional, mut limited) = (0usize, 0usize, 0usize);
+    let mut samples = vec![];
+    let labels = ["轮廓", "碰撞", "遮挡", "交互", "发光", "支撑"];
+    for b in &m.content.blocks {
+        let Some(summary) = t.summaries.get(&b.id) else {
+            continue;
+        };
+        states += summary.states;
+        conditional += summary.dynamic;
+        limited += usize::from(summary.limited);
+        for (n, known) in counts.iter_mut().zip(summary.known) {
+            *n += known;
+        }
+        if samples.len() < 4 && summary.known.iter().any(|n| *n != summary.states) {
+            let missing = labels
+                .iter()
+                .zip(summary.known)
+                .filter_map(|(label, n)| (n != summary.states).then_some(*label))
+                .collect::<Vec<_>>();
+            samples.push(format!("{}（{}）", b.id, missing.join("、")));
+        }
+        let Some(c) = &summary.candidate else {
+            continue;
+        };
+        if *remaining == 0 {
+            continue;
+        }
+        let improvements = labels
+            .iter()
+            .zip(c.gained)
+            .filter_map(|(label, n)| (n > 0).then(|| format!("{label} {n}")))
+            .collect::<Vec<_>>()
+            .join("、");
+        let mut f = Feature::new(
+            &c.key,
+            format!("{} · 方块行为", b.id),
+            "AMBIGUOUS",
+            format!(
+                "静态首轮存在未知分支。额外枚举后，各路径返回值一致，可补充以下状态数。{improvements}。可跳过，保留首轮结果。"
+            ),
+            false,
+        );
+        let input=json!({
+            "kind":"behavior","source":symbol(&c.source),"state_count":summary.states,
+            "channels":["outline","collision","occlusion","interaction","emission","support"],
+            "confirmed":summary.known,"additional_path_invariant":c.gained,
+            "rule":"Only select the local path-invariant result for pure state queries. Both arms of up to two unknown guards were evaluated. No known result may change. Abstain for uncertain external dependencies.",
+            "choices":numbered(vec![Choice::Behavior{index:0}])
+        }).to_string();
+        if input.len() <= 8192 {
+            f.input = Some(input);
+            features.push(f);
+            *remaining -= 1;
+        }
+    }
+    if states > 0 {
+        let recovered = t.recovered.get(&m.id).copied().unwrap_or_default();
+        let status = if counts == [states; 6] {
+            "EXACT"
+        } else {
+            "MISSING"
+        };
+        let coverage = labels
+            .iter()
+            .zip(counts)
+            .map(|(label, n)| format!("{label} {n}/{states}"))
+            .collect::<Vec<_>>()
+            .join("，");
+        let mut proof = format!(
+            "静态首轮按状态统计，{coverage}。邻格条件碰撞 {conditional} 项，分析受限 {limited} 个方块。从校验一致的原始 JAR 补读 {recovered} 个类。"
+        );
+        if !samples.is_empty() {
+            proof.push_str(&format!(
+                "未确认的遮挡保留相邻面，未知碰撞按整格处理，未知亮度不标注。示例有 {}。",
+                samples.join("、")
+            ));
+        }
+        features.push(Feature::new(
+            "block_facts",
+            "方块形状与光照",
+            status,
+            proof,
+            false,
+        ));
+    }
+    let items = m
+        .content
+        .blocks
+        .iter()
+        .filter(|b| b.item)
+        .map(|b| &b.id)
+        .chain(m.content.items.iter().map(|i| &i.id))
+        .collect::<BTreeSet<_>>();
+    let (mut count, mut emitting, mut unresolved, mut conflicts) = (0usize, 0usize, 0usize, 0usize);
+    let mut samples = Vec::new();
+    for id in items {
+        if let Some(Some((value, _))) = t.lights.get(id) {
+            count += 1;
+            emitting += usize::from(*value > 0);
+        } else if t.unresolved_items.contains(id) || t.conflicts.contains(id) {
+            unresolved += usize::from(t.unresolved_items.contains(id));
+            conflicts += usize::from(t.conflicts.contains(id));
+            if samples.len() < 4 {
+                samples.push(id.as_str());
+            }
+        }
+    }
+    let skipped = t.unsupported_lights.get(&m.id).copied().unwrap_or_default();
+    let missing = skipped + unresolved + conflicts;
+    if count + missing > 0 {
+        let mut detail = format!(
+            "已确认 {count} 个物品的亮度，其中 {emitting} 个会发光。{unresolved} 个方块物品的默认亮度未知，{conflicts} 个物品的声明冲突，跳过 {skipped} 份不支持的光源配置。手持和掉落照明遵循动态光源开关。"
+        );
+        if !samples.is_empty() {
+            detail.push_str(&format!("未标注的物品包括 {}。", samples.join("、")));
+        }
+        features.push(Feature::new(
+            "item_lights",
+            "物品发光强度",
+            if missing == 0 { "EXACT" } else { "MISSING" },
+            detail,
+            false,
+        ));
+    }
 }
 
 fn inspect(folder: &Path, profile: JavaProfile, files: Vec<Stamp>) -> Result<Inspection, String> {
@@ -708,6 +1147,7 @@ fn inspect(folder: &Path, profile: JavaProfile, files: Vec<Stamp>) -> Result<Ins
     }
     let mut menus = BTreeMap::new();
     let layouts = super::Layouts::read_for(&mods, profile);
+    let mut behavior_slots = MAX_CHOICES / 2;
     let has_report = layouts.as_ref().is_ok_and(|l| l.has_report());
     let changes_states = !has_report
         && inspected
@@ -810,7 +1250,7 @@ fn inspect(folder: &Path, profile: JavaProfile, files: Vec<Stamp>) -> Result<Ins
                         .content
                         .blocks
                         .iter()
-                        .filter(|b| layouts.block(&b.id).is_some())
+                        .filter(|b| layouts.declared(&b.id))
                         .count();
                     let count = m.content.blocks.len();
                     let status = if count < declared {
@@ -824,7 +1264,7 @@ fn inspect(folder: &Path, profile: JavaProfile, files: Vec<Stamp>) -> Result<Ins
                         .content
                         .blocks
                         .iter()
-                        .filter(|b| layouts.block(&b.id).is_none())
+                        .filter(|b| !layouts.declared(&b.id))
                         .take(4)
                         .map(|b| b.id.as_str())
                         .collect::<Vec<_>>()
@@ -849,6 +1289,9 @@ fn inspect(folder: &Path, profile: JavaProfile, files: Vec<Stamp>) -> Result<Ins
                 }
             }
         }
+        if let Ok(layouts) = &layouts {
+            behavior_features(&mut features, m, &layouts.behavior, &mut behavior_slots);
+        }
         if source.class_files > source.retained {
             features.push(Feature::new(
                 "incomplete",
@@ -865,6 +1308,23 @@ fn inspect(folder: &Path, profile: JavaProfile, files: Vec<Stamp>) -> Result<Ins
             Some(Ok(a)) => {
                 features.push(Feature::new("program","客户端逻辑","RUNTIME",
                     format!("扫描 {} 个类，发现 {} 个通道声明，{} 个类未能分析。回调和配置需在运行时验证。",a.classes,a.channels.len(),a.failed),false));
+                if a.uses_service_loader {
+                    let (status,note) = match runtime::service_declarations(m) {
+                        Ok(Some(index)) if !index.is_empty() => ("RUNTIME", format!(
+                            "已提取 {} 个服务接口和 {} 个提供者声明。启动时检查同包实现、类型和构造函数。",
+                            index.len(), index.values().map(Vec::len).sum::<usize>())),
+                        Ok(Some(_)) => ("MISSING","包内未发现可用的服务声明。跨包实现暂不支持。".to_owned()),
+                        Ok(None) => ("RUNTIME","转换包缺少服务索引。启动时仅从同版本目录中摘要一致的原始 JAR 恢复声明，缺少原件时请重新导入。".to_owned()),
+                        Err(_) => ("MISSING","服务索引无效，请重新导入原始 JAR。".to_owned()),
+                    };
+                    features.push(Feature::new(
+                        "services",
+                        "Java 服务发现",
+                        status,
+                        note,
+                        false,
+                    ));
+                }
                 if a.mixins > 0 {
                     features.push(Feature::new("mixins","注入逻辑","UNSUPPORTED",
                     format!("检测到 {} 个 Mixin 类，通用客户端只读取能证明的声明，未执行任意注入逻辑。",a.mixins),false));
@@ -909,7 +1369,21 @@ fn inspect(folder: &Path, profile: JavaProfile, files: Vec<Stamp>) -> Result<Ins
                         ));
                         continue;
                     }
-                    let (status, proof) = if let Some(l) = &menu.list {
+                    let (status, proof) = if let Some(form) = &menu.form {
+                        (
+                            "PARAMETRIC",
+                            format!(
+                                "已识别编辑表单，文本上限 {} 个 UTF-16 单元，{}。提交需服务端确认窗口并声明 {}。",
+                                form.limit,
+                                if form.option.is_some() {
+                                    "选项由服务端提供"
+                                } else {
+                                    "单行输入"
+                                },
+                                form.channel
+                            ),
+                        )
+                    } else if let Some(l) = &menu.list {
                         (
                             "PARAMETRIC",
                             format!(
@@ -999,6 +1473,16 @@ impl Inspection {
         let Some((name, kind)) = id.rsplit_once('#') else {
             return false;
         };
+        if kind == "behavior" {
+            return matches!(choice, Choice::Behavior { index: 0 })
+                && self.rows.iter().flat_map(|r| &r.features).any(|f| {
+                    f.id == id
+                        && f.input
+                            .as_ref()
+                            .and_then(|s| serde_json::from_str::<Value>(s).ok())
+                            .is_some_and(|e| offered(&e, choice))
+                });
+        }
         let Some(menu) = self.menus.get(name) else {
             return false;
         };
@@ -1045,10 +1529,11 @@ impl Inspection {
                             .as_ref()
                             .and_then(|s| serde_json::from_str::<Value>(s).ok())
                             .is_some_and(|e| offered(&e, choice))
-                            && self
-                                .menus
-                                .get(name)
-                                .is_some_and(|menu| Plan::new(menu.clone()).accept(kind, choice))
+                            && ((kind == "behavior"
+                                && matches!(choice, Choice::Behavior { index: 0 }))
+                                || self.menus.get(name).is_some_and(|menu| {
+                                    Plan::new(menu.clone()).accept(kind, choice)
+                                }))
                         {
                             feature.applied = Some(choice.clone());
                         }
@@ -1063,7 +1548,7 @@ impl Inspection {
                     return Err("模型输出超过限制".into());
                 }
                 let choice: Choice = serde_json::from_str(&output)
-                    .map_err(|_| "未通过界面描述格式验证，已保留静态结果")?;
+                    .map_err(|_| "未通过候选格式验证，已保留静态结果")?;
                 if !self.verifies(&id, &choice) {
                     return Err("模型选择超出本地候选范围，已保留静态结果".into());
                 }
@@ -1132,6 +1617,7 @@ mod tests {
             panel: StaticScreen::selection(),
             meters: vec![],
             textures: vec![],
+            form: None,
             list: Some(ChoiceList {
                 fields: vec![
                     Column {
@@ -1256,6 +1742,7 @@ mod tests {
             packets::configuration::CustomPayload,
             registry::{Builtin, Ids},
         };
+        use hzr_export_models::semantic::{FormPart, FormValue};
         let temp = tempfile::tempdir().unwrap();
         let home = std::env::var_os("NCLR_REPORT_DIR")
             .map(std::path::PathBuf::from)
@@ -1325,6 +1812,7 @@ mod tests {
                     "list" => {
                         json!({"kind":"list","primary":prompt["primaryCandidates"][0]["index"],"secondary":-1,"alphabetical":true})
                     }
+                    "form" | "options" => prompt["choices"]["C00"].clone(),
                     "meter" => json!({"kind":"meter","index":0,"role":"time","style":"percent"}),
                     _ => json!({"kind":"background","index":0}),
                 };
@@ -1396,29 +1884,42 @@ mod tests {
             wire.string(id);
             wire.i8(1);
             wire.nbt(&Tag::String("Test".into()));
-            if let Some(l) = &plan.menu.list {
-                let row = |w: &mut Writer, key: u128, label: &str| {
-                    for column in &l.fields {
-                        match column.format {
-                            Scalar::Uuid => w.uuid(key),
-                            Scalar::Text => w.nbt(&Tag::String(label.into())),
-                            Scalar::Identifier => w.string("demo:test"),
-                            Scalar::Position => w.i64(0),
-                            Scalar::String(_) => w.string(label),
-                            Scalar::VarInt => w.varint(0),
-                            Scalar::Int => w.i32(0),
-                            Scalar::Boolean => w.bool(false),
-                            Scalar::Byte => w.i8(0),
-                            Scalar::Long => w.i64(0),
+            let row = |w: &mut Writer, fields: &[Column], key: u128, label: &str| {
+                for column in fields {
+                    match column.format {
+                        Scalar::Uuid => w.uuid(key),
+                        Scalar::Text => w.nbt(&Tag::String(label.into())),
+                        Scalar::Identifier => w.string("demo:test"),
+                        Scalar::Position => w.i64(0),
+                        Scalar::String(_) => w.string(label),
+                        Scalar::VarInt => w.varint(0),
+                        Scalar::Int => w.i32(0),
+                        Scalar::Boolean => w.bool(false),
+                        Scalar::Byte => w.i8(0),
+                        Scalar::Long => w.i64(0),
+                    }
+                }
+            };
+            if let Some(form) = &plan.menu.form {
+                for part in &form.parts {
+                    match part {
+                        FormPart::Position => wire.i64(0),
+                        FormPart::Int => wire.i32(1),
+                        FormPart::Record => row(&mut wire, &form.fields, 91, "X"),
+                        FormPart::OptionalText => wire.bool(false),
+                        FormPart::Options => {
+                            wire.varint(1);
+                            wire.varint(0);
                         }
                     }
-                };
+                }
+            } else if let Some(l) = &plan.menu.list {
                 if l.prefix_record {
-                    row(&mut wire, 77, "Home");
+                    row(&mut wire, &l.fields, 77, "Home");
                 }
                 wire.varint(2);
-                row(&mut wire, 19, "Zulu");
-                row(&mut wire, 23, "Alpha");
+                row(&mut wire, &l.fields, 19, "Zulu");
+                row(&mut wire, &l.fields, 23, "Alpha");
                 if l.suffix_item {
                     wire.data.extend([1, 1, 0, 0]);
                 }
@@ -1431,7 +1932,7 @@ mod tests {
                 s.finish_open(true);
                 Ok::<_, hzr_java_runtime::Error>(open)
             };
-            if plan.menu.list.is_some() {
+            if plan.menu.list.is_some() || plan.menu.form.is_some() {
                 assert!(open(&mut s, &wire.data[..wire.data.len() - 1]).is_err());
                 let mut bad = wire.data.clone();
                 bad.push(5);
@@ -1439,7 +1940,55 @@ mod tests {
             }
             open(&mut s, &wire.data).unwrap();
             let active = s.active().unwrap();
-            if let Some(l) = &plan.menu.list {
+            if let Some(form) = &plan.menu.form {
+                assert_eq!(active.form_field().unwrap().value, "X");
+                assert!(active.wire(0).is_none());
+                let submit = |s: &mut runtime::Session, window, right| {
+                    s.click(window, [150., 174.], right, &builtin).unwrap().1
+                };
+                assert!(submit(&mut s, 1, false).is_empty());
+                s.receive(
+                    "minecraft:register",
+                    form.channel.as_bytes(),
+                    &Default::default(),
+                    &builtin,
+                )
+                .unwrap();
+                assert!(submit(&mut s, 2, false).is_empty());
+                assert!(submit(&mut s, 1, true).is_empty());
+                s.click(1, [18., 48.], false, &builtin).unwrap();
+                s.edit_form(1, |field| field.set_value("A"));
+                let sent_form = submit(&mut s, 1, false);
+                assert_eq!(sent_form.len(), 1);
+                assert_eq!(sent_form[0].channel, form.channel);
+                let mut expected = Writer::new();
+                for value in &form.output {
+                    match value {
+                        FormValue::Key => expected.uuid(91),
+                        FormValue::Text => expected.string("A"),
+                        FormValue::Option => expected.varint(0),
+                    }
+                }
+                assert_eq!(sent_form[0].data, expected.data);
+                assert!(submit(&mut s, 1, false).is_empty());
+                sent += 1;
+                open(&mut s, &wire.data).unwrap();
+                assert!(
+                    s.click(1, [30., 174.], false, &builtin)
+                        .unwrap()
+                        .1
+                        .is_empty()
+                );
+                assert!(s.active().unwrap().form_should_close());
+                assert!(submit(&mut s, 1, false).is_empty());
+                s.receive(
+                    "minecraft:unregister",
+                    form.channel.as_bytes(),
+                    &Default::default(),
+                    &builtin,
+                )
+                .unwrap();
+            } else if let Some(l) = &plan.menu.list {
                 assert!(active.is_selection());
                 assert!(active.labels.iter().any(|v| v.text == "Alpha"));
                 assert!(active.wire(0).is_none());
@@ -1496,7 +2045,7 @@ mod tests {
             s.close();
             assert!(s.active().is_none());
         }
-        eprintln!("WIRE {} server-gated selection flows verified", sent);
+        eprintln!("WIRE {} server-gated menu flows verified", sent);
         invoke(json!({"op":"reset","generation":generation})).unwrap();
         assert!(plans_are_static(&mods));
         fs::write(dir.join(mod_list::FILE), "").unwrap();
@@ -1507,8 +2056,8 @@ mod tests {
         fs::write(dir.join(mod_list::FILE), switches).unwrap();
     }
     fn plans_are_static(mods: &[ContentMod]) -> bool {
-        plans(mods)
-            .values()
-            .all(|p| p.columns.is_none() && p.meter.is_none())
+        plans(mods).values().all(|p| {
+            p.columns.is_none() && p.meter.is_none() && p.form_style == FormStyle::default()
+        })
     }
 }

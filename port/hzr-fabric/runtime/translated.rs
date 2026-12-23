@@ -24,7 +24,7 @@ const MAX_FIELD_BYTES: usize = 256 * 1024;
 fn error(e: impl std::fmt::Display) -> Error {
     Error::new(e.to_string())
 }
-fn clean(s: &str, limit: usize) -> String {
+pub(super) fn clean(s: &str, limit: usize) -> String {
     s.chars()
         .filter(|c| {
             !c.is_control() && !matches!(c,'§'|'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}')
@@ -39,6 +39,65 @@ struct Row {
     detail: String,
 }
 
+pub(super) fn read_display(r: &mut Reader<'_>, format: &Scalar) -> Result<String> {
+    Ok(match *format {
+        Scalar::Uuid => {
+            r.uuid().map_err(error)?;
+            String::new()
+        }
+        Scalar::Identifier => {
+            let s = r.string(256).map_err(error)?;
+            if !s.split_once(':').is_some_and(|(ns, path)| {
+                super::super::registry::valid_part(ns, false)
+                    && super::super::registry::valid_part(path, true)
+            }) {
+                return Err("invalid row identifier".into());
+            }
+            clean(&s, 64)
+        }
+        Scalar::Text => {
+            let tag = r
+                .nbt_accounted(
+                    Limits {
+                        max_depth: 12,
+                        max_nodes: 128,
+                        max_bytes: 4096,
+                    },
+                    16384,
+                )
+                .map_err(error)?;
+            if !matches!(tag, Tag::String(_) | Tag::Compound(_) | Tag::List(_)) {
+                return Err("invalid row label".into());
+            }
+            text::plain(&tag, &Default::default())
+        }
+        Scalar::Position => {
+            let [x, y, z] = unpack_block_pos(r.i64().map_err(error)?);
+            format!("{x}, {y}, {z}")
+        }
+        Scalar::String(limit) => r.string(usize::from(limit.min(2048))).map_err(error)?,
+        Scalar::Boolean => {
+            r.bool().map_err(error)?;
+            String::new()
+        }
+        Scalar::VarInt => {
+            r.varint().map_err(error)?;
+            String::new()
+        }
+        Scalar::Byte => {
+            r.i8().map_err(error)?;
+            String::new()
+        }
+        Scalar::Int => {
+            r.i32().map_err(error)?;
+            String::new()
+        }
+        Scalar::Long => {
+            r.i64().map_err(error)?;
+            String::new()
+        }
+    })
+}
 fn read_row(
     r: &mut Reader<'_>,
     spec: &ChoiceList,
@@ -50,67 +109,11 @@ fn read_row(
     let mut title = String::new();
     let mut detail = String::new();
     for (i, f) in spec.fields.iter().enumerate() {
-        let value = match f.format {
-            Scalar::Uuid => {
-                let uuid = r.uuid().map_err(error)?;
-                if spec.key == i {
-                    key = Some(uuid)
-                }
-                String::new()
-            }
-            Scalar::Identifier => {
-                let s = r.string(256).map_err(error)?;
-                if !s.split_once(':').is_some_and(|(ns, path)| {
-                    super::super::registry::valid_part(ns, false)
-                        && super::super::registry::valid_part(path, true)
-                }) {
-                    return Err("invalid row identifier".into());
-                }
-                clean(&s, 64)
-            }
-            Scalar::Text => {
-                let tag = r
-                    .nbt_accounted(
-                        Limits {
-                            max_depth: 12,
-                            max_nodes: 128,
-                            max_bytes: 4096,
-                        },
-                        16384,
-                    )
-                    .map_err(error)?;
-                if !matches!(tag, Tag::String(_) | Tag::Compound(_) | Tag::List(_)) {
-                    return Err("invalid row label".into());
-                }
-                clean(&text::plain(&tag, &Default::default()), 96)
-            }
-            Scalar::Position => {
-                let [x, y, z] = unpack_block_pos(r.i64().map_err(error)?);
-                format!("{x}, {y}, {z}")
-            }
-            Scalar::String(limit) => {
-                clean(&r.string(usize::from(limit.min(2048))).map_err(error)?, 96)
-            }
-            Scalar::Boolean => {
-                r.bool().map_err(error)?;
-                String::new()
-            }
-            Scalar::VarInt => {
-                r.varint().map_err(error)?;
-                String::new()
-            }
-            Scalar::Byte => {
-                r.i8().map_err(error)?;
-                String::new()
-            }
-            Scalar::Int => {
-                r.i32().map_err(error)?;
-                String::new()
-            }
-            Scalar::Long => {
-                r.i64().map_err(error)?;
-                String::new()
-            }
+        let value = if spec.key == i && f.format == Scalar::Uuid {
+            key = Some(r.uuid().map_err(error)?);
+            String::new()
+        } else {
+            clean(&read_display(r, &f.format)?, 96)
         };
         *left = left
             .checked_sub(value.len())
@@ -336,7 +339,7 @@ pub struct Label {
     pub color: u32,
 }
 impl Label {
-    fn new(x: i32, y: i32, width: i32, text: String, color: u32) -> Self {
+    pub(super) fn new(x: i32, y: i32, width: i32, text: String, color: u32) -> Self {
         Self {
             x,
             y,
@@ -347,7 +350,14 @@ impl Label {
     }
 }
 impl Layout {
-    pub(super) fn refresh_list(&mut self, allowed: &BTreeSet<String>) {
+    pub(super) fn refresh_controls(&mut self, allowed: &BTreeSet<String>) {
+        if let Some(form) = &self.form {
+            form.render(
+                allowed.contains(&form.channel),
+                &mut self.draws,
+                &mut self.labels,
+            );
+        }
         if let Some(list) = &self.selection {
             list.render(
                 allowed.contains(list.channel()),
@@ -357,11 +367,11 @@ impl Layout {
         }
     }
     pub fn is_selection(&self) -> bool {
-        self.selection.is_some()
+        self.selection.is_some() || self.form.is_some()
     }
     pub fn update_data(&mut self, values: &[i32]) {
         let Some(plan) = &self.plan else { return };
-        if self.selection.is_some() {
+        if self.is_selection() {
             return;
         }
         self.draws.clear();
@@ -438,6 +448,7 @@ mod tests {
                 panel: StaticScreen::selection(),
                 meters: vec![],
                 textures: vec![],
+                form: None,
                 list: Some(ChoiceList {
                     fields: vec![
                         Column {
@@ -458,6 +469,7 @@ mod tests {
                 extended: true,
                 steps: 1,
             },
+            form_style: Default::default(),
             columns: None,
             meter: None,
         }

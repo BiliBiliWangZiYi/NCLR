@@ -660,6 +660,19 @@ fn convert_generic(
         out.write_all(&data).map_err(|e| e.to_string())?;
         copied += 1;
     }
+    if runtime_enabled {
+        let services = runtime::service_index(&mut sources[0]);
+        let data = serde_json::to_vec(&services).map_err(|e| e.to_string())?;
+        expanded = expanded
+            .checked_add(data.len() as u64)
+            .ok_or("JAR resource size overflow")?;
+        if expanded > MAX_EXPANDED {
+            return Err(EXPANDED_LIMIT_ERROR.into());
+        }
+        out.start_file(format!("assets/{id}/nclr/fabric_runtime/services.json"), opts)
+            .map_err(|e| e.to_string())?;
+        out.write_all(&data).map_err(|e| e.to_string())?;
+    }
     for (file, class_index) in [("classes.json", class_index), ("analysis.json", readonly)] {
         if class_index.is_empty() {
             continue;
@@ -865,7 +878,7 @@ pub fn is_codec_upgrade(old: &std::path::Path, new: &std::path::Path) -> bool {
             || before.has_duplicate_names()
             || after.has_duplicate_names()
             || before.len() > 131072
-            || !(1..=4103).contains(&after.len().checked_sub(before.len())?)
+            || !(1..=4104).contains(&after.len().checked_sub(before.len())?)
             || after.by_index_raw(0).ok()?.name_raw() != b"horizon-mod.toml"
         {
             return None;
@@ -1051,6 +1064,7 @@ fn shared_path_allowed(top: &str, namespace: &str, rest: &str) -> bool {
 }
 
 mod assets;
+pub(crate) mod behavior;
 mod layouts;
 #[cfg(not(target_arch = "wasm32"))]
 mod nested;
@@ -1061,6 +1075,7 @@ pub mod screens;
 mod states;
 
 pub use assets::apply_armor_tags;
+pub use behavior::item_lights;
 pub(crate) use assets::{Catalog, prepare_assets};
 pub(crate) use registry::Handshake;
 pub(crate) use states::StateOrders;

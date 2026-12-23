@@ -30,6 +30,7 @@ pub(super) fn model_asset(name: &str) -> bool {
     };
     valid_generic_namespace(ns)
         && (path.starts_with("blockstates/")
+            || path.starts_with("dynamiclights/item/")
             || path.starts_with("models/")
             || path.starts_with("textures/")
             || path.starts_with("items/")

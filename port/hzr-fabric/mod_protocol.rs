@@ -24,18 +24,20 @@ fn platform(
     profile: Option<horizon_mod_package::mod_list::JavaProfile>,
 ) -> [(&'static str, &'static str); 4] {
     use horizon_mod_package::mod_list::JavaProfile;
+    // Highest stable Loader listed by Fabric Meta for both 1.21.1 and 26.3.
+    const LOADER: &str = "0.20.1";
     if profile == Some(JavaProfile::V1_21_1) {
         [
             ("minecraft", "1.21.1"),
             ("java", "21"),
-            ("fabricloader", "0.16.5"),
+            ("fabricloader", LOADER),
             ("fabric-api", "0.107.0+1.21.1"),
         ]
     } else {
         [
             ("minecraft", horizon_protocol::GAME_VERSION),
             ("java", "25"),
-            ("fabricloader", "0.20.1"),
+            ("fabricloader", LOADER),
             ("fabric-api", "0.170.0+26.3"),
         ]
     }

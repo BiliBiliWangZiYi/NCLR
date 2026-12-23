@@ -200,6 +200,8 @@ def check_preparation():
             paths.extend(p for p in (horizon / relative).rglob('*') if p.is_file())
         # Compare every patched integration point as well as the copied modules.
         reverse_patches = (
+            'fabric-block-behavior',
+            'fabric-form-input',
             'fabric-semantic',
             'nclr-launcher-return',
             'nclr-menu-progress',
@@ -251,7 +253,7 @@ def check_preparation():
                  for line in (ROOT / f'patches/{patch}.patch').read_text().splitlines()]
         fabric_files = [horizon / 'crates/horizon-client/src' / name for name in
                         ('fabric_items.rs', 'fabric_items/mod_protocol.rs', 'fabric_items/mod_protocol_tests.rs',
-                         'fabric_items/layouts.rs', 'fabric_items/nested.rs', 'fabric_items/semantic.rs', 'fabric_items/vanilla-states-1.21.1.txt',
+                         'fabric_items/behavior.rs', 'fabric_items/layouts.rs', 'fabric_items/nested.rs', 'fabric_items/semantic.rs', 'fabric_items/vanilla-states-1.21.1.txt',
                          'fabric_items/wire-1.21.1.txt', 'fabric_items/registry.rs', 'fabric_items/assets.rs', 'fabric_items/states.rs', 'fabric_items/screens.rs', 'fabric_items/runtime.rs', 'polymer.rs', 'game/network/remote/fabric_runtime.rs', 'game/network/remote/fabric_item_tests.rs')]
         fabric_files.extend(sorted((horizon / 'crates/horizon-client/src/fabric_items/runtime').rglob('*.rs')))
         paths.extend(fabric_files)
@@ -259,6 +261,7 @@ def check_preparation():
             'hzr-export/src/models.rs', 'hzr-export/src/mod_layers.rs',
             'hzr-bytecode/src/classfile.rs', 'hzr-bytecode/src/lib.rs', 'hzr-bytecode/src/flow.rs',
             'hzr-export-models/src/components.rs', 'hzr-export-models/src/semantic.rs',
+            'hzr-export-models/src/vanilla-behavior-1.21.1.txt',
             'hzr-export-models/src/vanilla-classes-1.21.1.txt', 'hzr-java-runtime/src/ir.rs',
             'hzr-export-models/src/block_states.rs', 'hzr-export-models/src/screens.rs', 'hzr-export-models/src/lib.rs', 'hzr-export-models/Cargo.toml'))
         for module in ('semantic', 'block_states'):

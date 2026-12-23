@@ -210,6 +210,7 @@ impl Class {
 /// live in the Vm and never leak across connections.
 #[derive(Default, Clone)]
 pub struct Classes {
+    pub(crate) services: BTreeMap<String, Vec<String>>,
     pub(crate) loaded: BTreeMap<String, Arc<Class>>,
     size: usize,
 }
@@ -226,6 +227,44 @@ impl Classes {
         self.loaded.insert(name.clone(), Arc::new(cl));
         self.size += bytes.len();
         Ok(name)
+    }
+    pub fn uses_service_loader(&self) -> bool {
+        self.loaded.values().any(|c| {
+            c.file
+                .constants
+                .iter()
+                .any(|k| matches!(k, Constant::Utf8(s) if s == "java/util/ServiceLoader"))
+        })
+    }
+    /// Provider names are internal names, scoped to this admitted class pool.
+    pub fn register_service(&mut self, service: &str, provider: &str) -> Result<()> {
+        let cl = self
+            .loaded
+            .get(provider)
+            .ok_or("unavailable service provider")?;
+        if service.len() > 512
+            || provider.len() > 512
+            || service == provider
+            || !self.contains(service)
+            || !self.is_a(provider, service)
+            || cl.info.access & 0x601 != 1
+            || !cl.file.methods.iter().any(|m| {
+                m.name == "<init>" && m.descriptor == "()V" && m.access & 9 == 1 && m.code.is_some()
+            })
+        {
+            return Err("invalid service provider".into());
+        }
+        if self.services.len() >= 256 && !self.services.contains_key(service) {
+            return Err("service limit".into());
+        }
+        let providers = self.services.entry(service.to_owned()).or_default();
+        if !providers.iter().any(|v| v == provider) {
+            if providers.len() >= 64 {
+                return Err("provider limit".into());
+            }
+            providers.push(provider.to_owned());
+        }
+        Ok(())
     }
     pub fn len(&self) -> usize {
         self.loaded.len()

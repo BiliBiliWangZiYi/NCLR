@@ -2,8 +2,11 @@
 //! resource packs supply no class bytes. Connections share immutable class
 //! images, never statics, live menus, decoded payloads or player handles.
 mod blocks;
+mod form;
 mod menu;
+mod services;
 mod translated;
+pub(super) use services::{Originals, service_index};
 mod wire;
 use crate::mod_content::ContentMod;
 use horizon_protocol::adapter::ids::{FabricCounts, FabricRegistry};
@@ -22,16 +25,29 @@ const INDEX_LIMIT: usize = 1024 * 1024;
 const CLASS_LIMIT: usize = 256 * 1024;
 pub(super) const TOTAL_LIMIT: usize = 32 * 1024 * 1024;
 
+pub(super) fn binary_name(name: &str) -> bool {
+    name.len() <= 512
+        && name.split('.').all(|s| {
+            let mut chars = s.chars();
+            chars
+                .next()
+                .is_some_and(|c| c.is_alphabetic() || matches!(c, '$' | '_'))
+                && chars.all(|c| c.is_alphanumeric() || matches!(c, '$' | '_'))
+        })
+}
+
 pub(super) fn generated_path(path: &str) -> bool {
-    matches!(path, "entrypoints.json" | "classes.json" | "analysis.json")
-        || path
-            .strip_prefix("classes/")
-            .and_then(|p| p.strip_suffix(".class"))
-            .is_some_and(|s| {
-                s.len() == 64
-                    && s.bytes()
-                        .all(|b| b.is_ascii_digit() || matches!(b, b'a'..=b'f'))
-            })
+    matches!(
+        path,
+        "entrypoints.json" | "classes.json" | "analysis.json" | "services.json"
+    ) || path
+        .strip_prefix("classes/")
+        .and_then(|p| p.strip_suffix(".class"))
+        .is_some_and(|s| {
+            s.len() == 64
+                && s.bytes()
+                    .all(|b| b.is_ascii_digit() || matches!(b, b'a'..=b'f'))
+        })
 }
 
 pub(super) fn visit_analysis(
@@ -138,11 +154,35 @@ fn visit_classes(
     Ok(entries)
 }
 
+pub(super) fn service_declarations(
+    m: &ContentMod,
+) -> Result<Option<BTreeMap<String, Vec<String>>>, String> {
+    let path = format!("assets/{}/{PREFIX}services.json", m.id);
+    if m.content.files.binary_search(&path).is_err() {
+        return Ok(None);
+    }
+    let bytes = m.content.reader()?.read(&path)?;
+    if bytes.len() > 256 * 1024 {
+        return Err("oversized service index".into());
+    }
+    let index = serde_json::from_slice::<BTreeMap<String, Vec<String>>>(&bytes)
+        .map_err(|_| "malformed service index")?;
+    if index.len() > 256
+        || index.iter().any(|(key, names)| {
+            !binary_name(key) || names.len() > 64 || names.iter().any(|name| !binary_name(name))
+        })
+    {
+        return Err("invalid service descriptor".into());
+    }
+    Ok(Some(index))
+}
+
 fn read_program(
     m: &ContentMod,
     owner: &str,
     enabled: &BTreeSet<String>,
     left: &mut usize,
+    archives: &mut services::Originals,
 ) -> Result<Runtime, String> {
     let mut classes = Classes::default();
     let entries = visit_classes(m, owner, left, false, None, |name, image| {
@@ -158,6 +198,15 @@ fn read_program(
         .any(|name| classes.contains(name))
     {
         return Err("missing entrypoint class".into());
+    }
+    let services = service_declarations(m)?.unwrap_or_else(|| archives.recover(m, &classes));
+    for (service, providers) in services {
+        let name = service.replace('.', "/");
+        for provider in providers {
+            if let Err(e) = classes.register_service(&name, &provider.replace('.', "/")) {
+                log::warn!("Fabric runtime {owner}: skipped {service} provider {provider}: {e}");
+            }
+        }
     }
     Runtime::load(classes, &entries, enabled.clone(), |warning| {
         log::warn!("Fabric runtime {owner}: {warning}");
@@ -202,6 +251,7 @@ impl Programs {
         }
         let enabled = super::mod_protocol::enabled(metadata);
         let mut left = TOTAL_LIMIT;
+        let mut archives = services::Originals::default();
         for (m, owner) in imports {
             if !enabled.contains(&owner) {
                 continue;
@@ -210,7 +260,7 @@ impl Programs {
                 log::warn!("Fabric runtime generation limit");
                 break;
             }
-            match read_program(m, &owner, &enabled, &mut left) {
+            match read_program(m, &owner, &enabled, &mut left, &mut archives) {
                 Ok(rt) => {
                     log::info!(
                         "Fabric runtime {owner}: {} menus, {} receivers, {} configs",
