@@ -1,0 +1,9 @@
+id = "reglass"
+name = "ReGlass"
+version = "2.1.1-nclr.1"
+description = "Liquid glass controls, inventory panels and hotbar. Requires the NCLR GUI backdrop renderer."
+authors = ["RedxAx", "NCLR contributors"]
+license = "MIT"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

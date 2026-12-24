@@ -1,0 +1,217 @@
+--- a/crates/horizon-client-render/src/touch/layout.rs
++++ b/crates/horizon-client-render/src/touch/layout.rs
+@@ -328,6 +328,9 @@
+     pub contextual_interact: bool,
+     /// The joystick appears where the finger lands, within the dynamic area.
+     pub dynamic_joystick: bool,
++    /// Relative diameter of the launcher joystick guard. Zero disables it.
++    #[serde(skip)]
++    pub joystick_guard: f32,
+     /// The dynamic area's width: a fraction of the surface, from the
+     /// joystick's edge inwards.
+     pub dynamic_area_x: f32,
+@@ -407,6 +410,7 @@
+             attack_button_look: true,
+             contextual_interact: false,
+             dynamic_joystick: false,
++            joystick_guard: 0.0,
+             dynamic_area_x: 0.25,
+             dynamic_area_y: 1.0,
+             button_scale: 1.0,
+@@ -467,6 +471,7 @@
+         let Ok(json) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+             return;
+         };
++        self.joystick_guard = joystick_guard(&json);
+         if let Some(enabled) = json.get("experimentalPixelTouch").and_then(|v| v.as_bool()) {
+             self.experimental_pixel_touch = enabled;
+         }
+@@ -912,6 +917,13 @@
+     (x..=x + w).contains(&p[0]) && (y..=y + h).contains(&p[1])
+ }
+
++pub(super) fn joystick_guard(json: &serde_json::Value) -> f32 {
++    if json.get("joystickSafeZone").and_then(|v| v.as_bool()) != Some(true) {
++        return 0.0;
++    }
++    json.get("joystickSafeScale").and_then(|v| v.as_f64()).unwrap_or(1.5).clamp(1.0, 2.5) as f32
++}
++
+ /// `menuButtons` from `keymap.json`: `{"l": [x, y], "r": [x, y], "scale": 1.0}`.
+ fn menu_pair_from_json(value: &serde_json::Value) -> [Option<[f32; 2]>; 2] {
+     let read = |key: &str| {
+--- a/crates/horizon-client-render/src/touch.rs
++++ b/crates/horizon-client-render/src/touch.rs
+@@ -679,6 +679,29 @@
+         self.fit(self.settings.extra_buttons[index].placement)
+     }
+
++    // Test only unclaimed starts. Moving fingers keep their original roles.
++    fn guarded_joystick(&self, point: [f32; 2]) -> bool {
++        let scale = self.settings.joystick_guard;
++        if scale <= 0.0 || self.settings.dpad() || self.inventory_mode
++            || self.uses_boat_paddles() || !self.visible(Control::Move)
++        {
++            return false;
++        }
++        let p = self.placement(Control::Move);
++        let center = if self.dynamic_joystick() {
++            let Some(anchor) = self.fingers.values().find_map(|(role, _)| match role {
++                Role::Move(anchor) => Some(*anchor),
++                _ => None,
++            }) else { return false };
++            anchor
++        } else {
++            p.center
++        };
++        let dx = (point[0] - center[0]) * self.aspect() / p.effective_width().max(0.001);
++        let dy = (point[1] - center[1]) / p.size.max(0.001);
++        dx * dx + dy * dy <= scale * scale * 0.25
++    }
++
+     fn land(&mut self, id: u64, point: [f32; 2]) {
+         self.swipe_fingers.remove(&id);
+         if !self.auxiliary_only && !(self.settings.experimental_pixel_touch && self.hud_hidden)
+@@ -838,6 +861,7 @@
+                 Role::Ignore
+             }
+             Some(c) => Self::button(c).map_or(Role::Ignore, Role::Button),
++            None if self.guarded_joystick(point) => Role::Ignore,
+             None => Role::Look {
+                 start: point,
+                 since: Instant::now(),
+--- a/crates/horizon-client-render/src/touch/touchpad.rs
++++ b/crates/horizon-client-render/src/touch/touchpad.rs
+@@ -424,6 +424,7 @@
+ pub(super) struct Profile {
+     movement: Movement,
+     joystick_sprint: bool,
++    joystick_guard: f32,
+     interaction: Interaction,
+     sensitivity: f32,
+     opacities: [f32; 4],
+@@ -435,6 +436,7 @@
+         Self {
+             movement: Movement::default(),
+             joystick_sprint: false,
++            joystick_guard: 0.0,
+             interaction: Interaction::default(),
+             sensitivity: default_touch_sensitivity(),
+             opacities: [1.0; 4],
+@@ -531,6 +533,9 @@
+         (file.version == 1).then(|| Self {
+             movement: file.movement,
+             joystick_sprint: file.joystick_sprint,
++            joystick_guard: file.layouts.world.iter()
++                .find(|row| row["id"] == "move")
++                .map_or(0.0, layout::joystick_guard),
+             interaction: file.interaction,
+             sensitivity: touch_sensitivity(file.sensitivity),
+             opacities,
+@@ -1033,6 +1038,7 @@
+             });
+             controls.settings.experimental_pixel_touch = true;
+             controls.settings.sensitivity = profile.sensitivity();
++            controls.settings.joystick_guard = profile.joystick_guard;
+             controls.settings.bedrock_joystick = matches!(profile.movement, Movement::Joystick);
+             controls.settings.bedrock_crosshair =
+                 matches!(profile.interaction, Interaction::Crosshair);
+@@ -1452,6 +1458,9 @@
+         let mut options = button
+             .map(|button| button.options)
+             .unwrap_or_else(|| ButtonOptions::new(builtin_default_trigger(control, profile.movement), false, None));
++        if control == Control::Move && !self.settings.dpad() && self.settings.joystick_guard > 0.0 {
++            options.swipe = false;
++        }
+         if control == Control::Sneak
+             && (self.vertical_movement || self.swimming
+                 || (!self.dpad_sneak_cell(control)
+@@ -2073,6 +2082,88 @@
+     const MOVE_ID: &str = "custom-98c5dd43-cbd0-46c8-b927-d963b8b7eb13";
+
+     #[test]
++    fn joystick_guard_follows_dynamic_anchor_until_release() {
++        let mut t = TouchControls::default();
++        t.settings.dynamic_joystick = true;
++        t.settings.joystick_guard = 1.5;
++        let anchor = [0.12, 0.6];
++        assert!(!t.guarded_joystick(anchor));
++        t.update(1, anchor, true, false);
++        assert!(t.guarded_joystick(anchor));
++        assert_eq!(t.update(1, [0.6, 0.2], false, false), [0.0; 2]);
++        assert!(t.guarded_joystick(anchor));
++        t.update(1, [0.6, 0.2], false, true);
++        assert!(!t.guarded_joystick(anchor));
++    }
++
++    #[test]
++    fn joystick_guard_moves_scales_and_preserves_nearby_buttons() {
++        let mut t = TouchControls::default();
++        t.viewport(2048, 1536);
++        t.settings.joystick_guard = 2.0;
++        let old = t.placement(Control::Move).center;
++        let row = t.settings.mode.index();
++        let stick = &mut t.settings.layouts[row][Control::Move as usize];
++        stick.center = [0.55, 0.5];
++        stick.size = 0.12;
++        stick.width = 0.12;
++        let jump = [0.55, 0.32];
++        t.settings.layouts[row][Control::Jump as usize].center = jump;
++        assert!(!t.guarded_joystick(old));
++        assert!(!t.guarded_joystick(jump));
++        t.settings.button_scale = 1.8;
++        assert!(t.guarded_joystick(jump));
++        assert_eq!(t.control_at(jump), Some(Control::Jump));
++        t.settings.mode = layout::Mode::Dpad;
++        assert!(!t.guarded_joystick(t.placement(Control::Move).center));
++    }
++
++    #[test]
++    fn joystick_guard_tracks_both_layouts_and_owns_only_new_empty_contacts() {
++        let home = tempfile::tempdir().unwrap();
++        std::fs::write(home.path().join("keymap.json"), br#"{
++            "touchMode":"crosshair","joystickSafeZone":true,
++            "layout":{"move":{"x":0.35,"y":0.5,"size":0.2}}
++        }"#).unwrap();
++        std::fs::write(home.path().join("touchpad.json"), br#"{
++            "version":1,"movement":"joystick","layouts":{"world":[
++                {"id":"move","x":0.65,"y":0.5,"width":0.2,"height":0.2,
++                 "joystickSafeZone":true,"joystickSafeScale":2.0,"swipe":true}
++            ]}
++        }"#).unwrap();
++        for (mode, scale) in [("keypad", 1.5), ("touchpad", 2.0)] {
++            let mut t = TouchControls::load_ios_controller(Some(home.path()), Some(mode));
++            t.viewport(2048, 1536);
++            assert_eq!(t.settings.joystick_guard, scale);
++            let p = t.placement(Control::Move);
++            let edge = [p.center[0], p.center[1] - p.size * 0.62];
++            assert!(t.guarded_joystick(edge));
++            assert!(!t.guarded_joystick([0.05, 0.05]));
++            t.update(1, edge, true, false);
++            assert_eq!(t.update(1, [0.5, 0.1], false, false), [0.0; 2]);
++            assert!(matches!(t.fingers[&1].0, super::super::Role::Ignore));
++            let outside = [0.50, 0.28];
++            assert!(!t.guarded_joystick(outside), "{mode} {p:?}");
++            assert_eq!(t.control_at(outside), None, "{mode}");
++            t.update(2, outside, true, false);
++            assert_ne!(t.update(2, edge, false, false), [0.0; 2]);
++            t.update(1, edge, false, true);
++            assert!(!t.owns_pointer(1));
++            if mode == "touchpad" {
++                assert!(!t.touchpad_builtin_options(Control::Move).swipe);
++                t.reset_touchpad(Some(Context::World));
++                let now = Instant::now();
++                assert!(t.touchpad_contact(3, TouchPhase::Started, p.center, now).consumed);
++                let moved = t.touchpad_contact(3, TouchPhase::Moved, [0.3, 0.3], now);
++                assert!(moved.consumed);
++                assert_eq!(moved.swipe, [0.0; 2]);
++            }
++            t.settings.joystick_guard = 0.0;
++            assert!(!t.guarded_joystick(edge));
++        }
++    }
++
++    #[test]
+     fn controllers_keep_their_files_and_movement_independent() {
+         let home = tempfile::tempdir().unwrap();
+         std::fs::write(

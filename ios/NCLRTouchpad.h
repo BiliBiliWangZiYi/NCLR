@@ -4,6 +4,13 @@ NS_ASSUME_NONNULL_BEGIN
 
 FOUNDATION_EXPORT const CGFloat NCLRTouchpadMaximumSensitivity;
 
+// Shared by both layout editors. Only the multiplier is stored, never screen coordinates.
+@interface NCLRJoystickZoneEditor : UIStackView
+@property (nonatomic, copy) void (^changed)(BOOL enabled, CGFloat scale, BOOL finished);
+- (void)configureEnabled:(BOOL)enabled scale:(CGFloat)scale;
++ (UIBezierPath *)outline:(CGRect)stick scale:(CGFloat)scale;
+@end
+
 @interface NCLRTouchpadProfile : NSObject
 
 @property (nonatomic, copy) NSString *movement;

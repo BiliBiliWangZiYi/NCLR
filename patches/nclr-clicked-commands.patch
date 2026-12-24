@@ -1,0 +1,139 @@
+--- a/crates/horizon-client/src/game/network/remote_chat.rs
++++ b/crates/horizon-client/src/game/network/remote_chat.rs
+@@ -368,6 +368,18 @@
+         }));
+     }
+
++    // Clicked commands must never be reparsed for signing, even if the server
++    // replaced its command tree while the confirmation was visible.
++    fn send_clicked_command(&mut self, command: &str) {
++        let Some(r) = self.remote.as_mut() else {
++            return;
++        };
++        let packet = r.session.server_version().clicked_command(command, || {
++            (auth::now_millis(), salt(), r.secure_chat.tracker.update().update)
++        });
++        self.send(packet);
++    }
++
+     /// ClientPacketListener.sendUnattendedCommand: a command the player
+     /// didn't type (a clicked chat line, a dialog's button, a mod's command)
+     /// goes unsigned when `verify_command` has no issue with it. Any other
+@@ -393,9 +405,7 @@
+         let over_screen = self.screen != Screen::Playing || self.dialog_open();
+         let (message, accept) = match check {
+             CommandCheck::NoIssues => {
+-                // Verification above excludes message arguments. Use the ordinary sender so
+-                // releases without an unsigned command packet still acknowledge seen chat.
+-                self.send_command(command);
++                self.send_clicked_command(command);
+                 return;
+             }
+             CommandCheck::ParseErrors => (
+@@ -502,11 +512,7 @@
+         };
+         match (yes, prompt.accept, prompt.behind) {
+             (true, CommandAccept::Run, _) => {
+-                if self.remote.is_some() {
+-                    self.send(S::ChatCommand(play::ChatCommand {
+-                        command: prompt.command,
+-                    }));
+-                }
++                self.send_clicked_command(&prompt.command);
+             }
+             // Gui.openChatAndAddText.
+             (true, CommandAccept::Suggest, _) => {
+--- a/crates/horizon-protocol/src/adapter.rs
++++ b/crates/horizon-protocol/src/adapter.rs
+@@ -87,6 +87,29 @@
+         self.ids().is_none_or(|ids| ids.item.down(item).is_some())
+     }
+
++    /// Build an already approved click action without signing any arguments.
++    /// Older adapters require the full command envelope even for zero signatures.
++    /// Consume pending chat acknowledgements only when the packet carries them.
++    pub fn clicked_command(
++        self,
++        command: &str,
++        metadata: impl FnOnce() -> (i64, i64, crate::packets::play::LastSeenUpdate),
++    ) -> crate::packets::play::Serverbound {
++        use crate::packets::play::{self, Serverbound as S};
++        let command = command.to_owned();
++        if self.serverbound_id(State::Play, crate::ids::play::serverbound::CHAT_COMMAND).is_some() {
++            return S::ChatCommand(play::ChatCommand { command });
++        }
++        let (timestamp, salt, last_seen) = metadata();
++        S::ChatCommandSigned(play::ChatCommandSigned {
++            command,
++            timestamp,
++            salt,
++            arguments: Vec::new(),
++            last_seen,
++        })
++    }
++
+     /// Newest first.
+     pub const ALL: [Self; 14] = [
+         Self::Current,
+--- a/crates/horizon-protocol/src/adapter/session.rs
++++ b/crates/horizon-protocol/src/adapter/session.rs
+@@ -708,6 +708,59 @@
+     }
+
+     #[test]
++    fn clicked_commands_reach_every_supported_wire_protocol() {
++        use crate::packets::play::{self, Serverbound as S};
++        let command = "example:policies accept";
++        for (p, name) in crate::adapter::pre_config::versions() {
++            let s = Session::for_protocol(p).unwrap();
++            s.set_writing(State::Play);
++            let mut consumed = false;
++            let packet = s.version.clicked_command(command, || {
++                consumed = true;
++                (123, 456, play::LastSeenUpdate {
++                    offset: 2,
++                    acknowledged: [1, 0, 0],
++                    checksum: 1,
++                })
++            });
++            assert_eq!(consumed, p < 766, "{name}");
++            let bytes = s.serverbound(&packet.encode()).unwrap()
++                .unwrap_or_else(|| panic!("command dropped on {name}"));
++            assert!(s.take_outgoing().is_empty(), "{name}");
++            let mut reader = Reader::new(&bytes);
++            let id = reader.varint().unwrap();
++            if p < 759 {
++                if p == 47 {
++                    assert_eq!(id, 1);
++                }
++                assert_eq!(reader.string(256).unwrap(), format!("/{command}"), "{name}");
++            } else {
++                assert_eq!(reader.string(256).unwrap(), command, "{name}");
++                if p < 766 {
++                    assert_eq!(reader.i64().unwrap(), 123);
++                    assert_eq!(reader.i64().unwrap(), 456);
++                    assert_eq!(reader.varint().unwrap(), 0, "no signatures on {name}");
++                    if p < 761 {
++                        assert!(!reader.bool().unwrap());
++                        if p == 760 {
++                            assert_eq!(reader.varint().unwrap(), 0);
++                            assert!(!reader.bool().unwrap());
++                        }
++                    } else {
++                        assert_eq!(reader.varint().unwrap(), 2);
++                        assert_eq!(reader.bytes(3).unwrap(), &[1, 0, 0]);
++                    }
++                }
++            }
++            assert!(reader.rest().is_empty(), "{name}");
++            if p < 766 {
++                let old = S::ChatCommand(play::ChatCommand { command: command.into() });
++                assert!(s.serverbound(&old.encode()).unwrap().is_none(), "{name}");
++            }
++        }
++    }
++
++    #[test]
+     fn packets_are_renumbered_and_unknown_ones_dropped() {
+         let s = Session::new(ServerVersion::V26_2);
+         s.set_reading(State::Play);

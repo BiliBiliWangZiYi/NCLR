@@ -245,17 +245,10 @@ impl Inner {
     }
 
     pub fn inner_size(&self) -> PhysicalSize<u32> {
-        // The engine's surface, HUD and touch hit-testing all use this size.
-        // Returning the safe area here while the CAMetalLayer covers the whole
-        // screen made the swapchain a different aspect ratio from the layer
-        // (the picture was stretched) and put every touch on the wrong pixel.
-        let scale_factor = self.scale_factor();
-        let screen_frame = self.screen_frame();
-        let size = LogicalSize {
-            width: screen_frame.size.width as f64,
-            height: screen_frame.size.height as f64,
-        };
-        size.to_physical(scale_factor)
+        // UITouch.location(in:) and the Metal drawable share view-local axes.
+        // Screen-space conversion can include iPad window transforms.
+        let size = self.view.bounds().size;
+        LogicalSize::new(size.width as f64, size.height as f64).to_physical(self.scale_factor())
     }
 
     pub fn outer_size(&self) -> PhysicalSize<u32> {
@@ -615,19 +608,21 @@ impl Window {
 
         let view = WinitView::new(mtm, &window_attributes, frame);
 
-        // A 3x phone panel is not the cheapest place to draw the game at:
-        // render at 2x and let Core Animation make up the difference. The
-        // engine, its HUD and its touch/pointer coordinates all read the
-        // view's scale factor, so they follow this cap together. `NCLR_IOS_RENDER_SCALE`
-        // is for a test build that wants the full panel back.
-        let panel_scale = screen.scale();
-        let render_scale = std::env::var("NCLR_IOS_RENDER_SCALE")
-            .ok()
-            .and_then(|value| value.parse::<f64>().ok())
-            .filter(|value| value.is_finite() && *value >= 1.0)
-            .unwrap_or(2.0);
-        if panel_scale > render_scale {
-            view.setContentScaleFactor(render_scale as CGFloat);
+        // Keep the drawable and touch coordinates in the same pixel space.
+        // An explicit window scale takes precedence over the optional test cap.
+        if window_attributes.platform_specific.scale_factor.is_none() {
+            let native = screen.nativeScale() as f64;
+            let panel = if native.is_finite() && native > 0.0 {
+                native
+            } else {
+                screen.scale() as f64
+            };
+            let scale = std::env::var("NCLR_IOS_RENDER_SCALE")
+                .ok()
+                .and_then(|value| value.parse::<f64>().ok())
+                .filter(|value| value.is_finite() && *value >= 1.0)
+                .map_or(panel, |cap| panel.min(cap));
+            view.setContentScaleFactor(scale as CGFloat);
         }
 
         let gl_or_metal_backed =

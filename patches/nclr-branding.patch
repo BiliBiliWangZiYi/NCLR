@@ -1,0 +1,594 @@
+--- a/crates/horizon-client/src/title/draw.rs
++++ b/crates/horizon-client/src/title/draw.rs
+@@ -395,5 +395,5 @@
+                     }
+                 }
+-                let version = format!("Horizon {} (Rust)", horizon_core::VANILLA_VERSION);
++                let version = format!("NCLR {} (Rust)", horizon_core::VANILLA_VERSION);
+                 batch.text(atlas, &version, 2.0, h - 10.0, u32::MAX, true);
+                 // A nightly names its build in the top-left corner, the one spot no button reaches at any GUI
+--- a/crates/horizon-client/src/net.rs
++++ b/crates/horizon-client/src/net.rs
+@@ -1043,5 +1043,5 @@
+
+ /// Shown when an online-mode server asks a client without an account to authenticate.
+-pub const NOT_SIGNED_IN: &str = "This server is in online mode. Sign in with your Microsoft account in the Horizon launcher to join it.";
++pub const NOT_SIGNED_IN: &str = "This server is in online mode. Sign in with your Microsoft account in the NCLR launcher to join it.";
+
+ /// A translation, or the key itself (Language.getOrDefault).
+--- a/crates/horizon-client/src/no_resources.rs
++++ b/crates/horizon-client/src/no_resources.rs
+@@ -319,5 +319,5 @@
+     fn a_hook_gives_the_text_and_the_page() {
+         let screen = screen(Some(GET));
+-        assert_eq!(screen.title, "Start Horizon from the launcher");
++        assert_eq!(screen.title, "Start NCLR from the launcher");
+         assert_eq!(
+             screen.paragraphs[2],
+--- a/crates/horizon-client/src/game/network/remote/menus.rs
++++ b/crates/horizon-client/src/game/network/remote/menus.rs
+@@ -687,5 +687,5 @@
+                 self.add_chat_line(
+                     horizon_client::text::Text::literal(format!(
+-                        "(Horizon cannot show {menu} screens yet)"
++                        "(NCLR cannot show {menu} screens yet)"
+                     )),
+                     horizon_client::chat::ChatSource::Client,
+--- a/crates/horizon-client/src/game/runtime/graphics_tuning.rs
++++ b/crates/horizon-client/src/game/runtime/graphics_tuning.rs
+@@ -427,5 +427,5 @@
+             "Could not access the local benchmark. Try again."
+         } else if self.running {
+-            "Benchmark running. Close Horizon to pause it."
++            "Benchmark running. Close NCLR to pause it."
+         } else if self.session.as_ref().is_some_and(|s| !s.is_complete()) {
+             "Benchmark interrupted. It resumes at the next trial."
+--- a/crates/horizon-client/src/game/runtime/window_handler.rs
++++ b/crates/horizon-client/src/game/runtime/window_handler.rs
+@@ -698,5 +698,5 @@
+         self.fullscreen = horizon_client::window::FullscreenState::new(fullscreen);
+         let attributes =
+-            horizon_client::window::with_icon(Window::default_attributes().with_title("Horizon"));
++            horizon_client::window::with_icon(Window::default_attributes().with_title("NCLR"));
+         // NCLR: the home bar auto-hides; both system edges stay deferred, so a
+         // thumb at the bottom (or the top) reaches the game before the
+--- a/crates/horizon-client/src/game/runtime/no_resources.rs
++++ b/crates/horizon-client/src/game/runtime/no_resources.rs
+@@ -106,5 +106,5 @@
+         }
+         let attributes =
+-            horizon_client::window::with_icon(Window::default_attributes().with_title("Horizon"))
++            horizon_client::window::with_icon(Window::default_attributes().with_title("NCLR"))
+                 .with_inner_size(winit::dpi::LogicalSize::new(1040.0, 700.0));
+         // NCLR: the home bar auto-hides; both system edges stay deferred, so a
+--- a/crates/horizon-client/src/game/runtime/split/windows.rs
++++ b/crates/horizon-client/src/game/runtime/split/windows.rs
+@@ -474,7 +474,7 @@
+         };
+         if self.players() > 1 && !who.is_empty() {
+-            format!("Horizon{name} · {}", who.join(", "))
++            format!("NCLR{name} · {}", who.join(", "))
+         } else {
+-            format!("Horizon{name}")
++            format!("NCLR{name}")
+         }
+     }
+@@ -541,5 +541,5 @@
+                 Some((at, size)) => {
+                     let attributes = attributes
+-                        .with_title(format!("Horizon {key}"))
++                        .with_title(format!("NCLR {key}"))
+                         .with_decorations(false)
+                         .with_position(at)
+@@ -569,5 +569,5 @@
+                         }
+                     }
+-                    .with_title("Horizon")
++                    .with_title("NCLR")
+                 }
+             };
+@@ -589,5 +589,5 @@
+                 window.set_outer_position(at);
+                 #[cfg(target_os = "macos")]
+-                above_menu_bar(&format!("Horizon {key}"));
++                above_menu_bar(&format!("NCLR {key}"));
+             }
+             match made {
+@@ -607,5 +607,5 @@
+                 // drawn meanwhile) and the window is forgotten.
+                 Err(e) => {
+-                    log::warn!("Horizon: splitscreen: no Window {key}: {e}");
++                    log::warn!("NCLR: splitscreen: no Window {key}: {e}");
+                     failed.push(*key);
+                 }
+@@ -667,5 +667,5 @@
+                 // One failing to leave doesn't keep the others in.
+                 if let Err(e) = guest.game.leave_server(None) {
+-                    log::warn!("Horizon: splitscreen: P{} could not leave: {e}", guest.seat);
++                    log::warn!("NCLR: splitscreen: P{} could not leave: {e}", guest.seat);
+                 }
+             } else {
+--- a/crates/horizon-client-render/src/settings_shell.rs
++++ b/crates/horizon-client-render/src/settings_shell.rs
+@@ -240,5 +240,5 @@
+     let (x, y) = (cols.side_x, cols.side_y);
+     style::fill(batch, atlas, [x, y + 2.0, 6.0, 6.0], style::accent());
+-    let horizon = Text::literal("Horizon");
++    let horizon = Text::literal("NCLR");
+     batch.text_styled(atlas, &horizon, x + 10.0, y, style::WHITE, true);
+     let title = Text::literal(title);
+--- a/crates/horizon-client-render/src/options_ui_graphics_tests.rs
++++ b/crates/horizon-client-render/src/options_ui_graphics_tests.rs
+@@ -79,5 +79,5 @@
+             &mut |_, _| {},
+         );
+-        assert_eq!(look.label(&s, &ui.output).plain(), "Look: Horizon");
++        assert_eq!(look.label(&s, &ui.output).plain(), "Look: NCLR");
+         assert_eq!(look.blocked(&s, &ui.output), None, "{reason}");
+     }
+--- a/crates/horizon-client-render/src/graphics_ui.rs
++++ b/crates/horizon-client-render/src/graphics_ui.rs
+@@ -2165,5 +2165,5 @@
+         assert!(found.contains(&general(Item::Horizon(H::Preset))));
+         assert!(found.contains(&general(Item::Vanilla(Opt::Preset))));
+-        ui.set_search("horizon preset");
++        ui.set_search("nclr preset");
+         assert_eq!(ui.listed(&s, SIZE), [general(Item::Horizon(H::Preset))]);
+         ui.set_search("fov");
+--- a/crates/horizon-client-render/src/assets.rs
++++ b/crates/horizon-client-render/src/assets.rs
+@@ -247,5 +247,5 @@
+             horizon_world::json_file::read(&root.join("horizon-resources.json"))?;
+         if manifest.data_version != i64::from(DATA_VERSION) {
+-            return Err(invalid("resources do not match Horizon's pinned data version").into());
++            return Err(invalid("resources do not match NCLR's pinned data version").into());
+         }
+         let (registry, flags) = horizon_world::level::data::load_registry_with_flags(root)?;
+--- a/crates/horizon-client-render/src/crash.rs
++++ b/crates/horizon-client-render/src/crash.rs
+@@ -654,5 +654,5 @@
+         log::Level::Error,
+         &format!(
+-            "Horizon crashed: {}\n{}",
++            "NCLR crashed: {}\n{}",
+             report.error,
+             report
+--- a/crates/horizon-client/src/reconnect.rs
++++ b/crates/horizon-client/src/reconnect.rs
+@@ -281,5 +281,5 @@
+         );
+         assert!(!allowed(
+-            "This server is in online mode. Horizon only joins offline-mode servers.",
++            "This server is in online mode. NCLR only joins offline-mode servers.",
+             Some("horizon.multiplayer.not_signed_in"),
+             true
+@@ -370,5 +370,5 @@
+         assert_eq!(
+             zh("horizon.multiplayer.not_signed_in"),
+-            "该服务器为在线模式服务器。请先在 Horizon 启动器中登录 Microsoft 账户再加入。"
++            "该服务器为在线模式服务器。请先在 NCLR 启动器中登录 Microsoft 账户再加入。"
+         );
+         // Shutdowns, a full server and a slow login are retried, kicks and
+--- a/crates/horizon-client/src/debug_overlay.rs
++++ b/crates/horizon-client/src/debug_overlay.rs
+@@ -714,5 +714,5 @@
+             lines,
+             [
+-                "Horizon pass detail (timestamps inside passes)",
++                "NCLR pass detail (timestamps inside passes)",
+                 "GPU culling › cull: 0.31 ms",
+                 "P3: 1.00M fragments, 4000.00 per pixel, 1.00k vertices, 300 of 400 triangles kept",
+@@ -742,5 +742,5 @@
+             lines,
+             [
+-                "Horizon pass detail (separate passes, adds GPU time)",
++                "NCLR pass detail (separate passes, adds GPU time)",
+                 "GPU counters: Vulkan only"
+             ]
+--- a/crates/horizon-client/src/game/interface/debug_lines.rs
++++ b/crates/horizon-client/src/game/interface/debug_lines.rs
+@@ -177,8 +177,8 @@
+                     // Horizon's own passes, in a group of their own.
+                     let own_lines = self.renderer.as_ref().map_or_else(Vec::new, |r| {
+-                        overlay::labelled_pass_lines("Horizon GPU", &r.own_pass_times())
++                        overlay::labelled_pass_lines("NCLR GPU", &r.own_pass_times())
+                     });
+                     if self.debug && !own_lines.is_empty() {
+-                        d.group("Horizon passes", own_lines);
++                        d.group("NCLR passes", own_lines);
+                     }
+                     let detail_lines = self.renderer.as_ref().map_or_else(Vec::new, |r| {
+@@ -193,5 +193,5 @@
+                     });
+                     if self.debug && !detail_lines.is_empty() {
+-                        d.group("Horizon pass detail", detail_lines);
++                        d.group("NCLR pass detail", detail_lines);
+                     }
+                 }
+--- a/crates/horizon-client/src/game/runtime/loading_screen.rs
++++ b/crates/horizon-client/src/game/runtime/loading_screen.rs
+@@ -149,5 +149,5 @@
+         self.fullscreen = horizon_client::window::FullscreenState::new(fullscreen);
+         let attributes =
+-            horizon_client::window::with_icon(Window::default_attributes().with_title("Horizon"));
++            horizon_client::window::with_icon(Window::default_attributes().with_title("NCLR"));
+         // NCLR: the home bar auto-hides; both system edges stay deferred, so a
+         // thumb at the bottom (or the top) reaches the game before the
+@@ -1252,5 +1252,5 @@
+         let launcher = get.map_or(String::new(), |get| {
+             format!(
+-                "Horizon is started from its launcher: download it at {} (Download). It needs \
++                "NCLR is started from its launcher: download it at {} (Download). It needs \
+                  your own Minecraft: Java Edition; the launcher signs you in and prepares the \
+                  game files.\nDevelopers: ",
+@@ -1259,5 +1259,5 @@
+         });
+         return Some(format!(
+-            "Horizon's prepared game files are missing: no horizon-resources.json in {}\n\
++            "NCLR's prepared game files are missing: no horizon-resources.json in {}\n\
+              {launcher}horizon-prepare --prepare, or pass --resources <folder>",
+             shown.display(),
+@@ -1266,5 +1266,5 @@
+     damaged_prepared(root).map(|problem| {
+         format!(
+-            "Horizon's prepared game files are damaged: {problem} in {}\n\
++            "NCLR's prepared game files are damaged: {problem} in {}\n\
+              Prepare them again with the launcher, or: horizon-prepare --prepare",
+             shown.display()
+--- a/crates/horizon-client/src/ui_theme.rs
++++ b/crates/horizon-client/src/ui_theme.rs
+@@ -774,5 +774,5 @@
+     let block = size * 1.45 + small * 0.6 + small * 1.5;
+     let top = (ui.h - block) / 2.0;
+-    ui.text_centered(Face::SemiBold, size, ui.w / 2.0, top, BOOT_TEXT, "Horizon");
++    ui.text_centered(Face::SemiBold, size, ui.w / 2.0, top, BOOT_TEXT, "NCLR");
+     ui.text_centered(
+         Face::Mono,
+@@ -781,5 +781,5 @@
+         top + size * 1.45 + small * 0.6,
+         BOOT_LOG,
+-        "Rust based minecraft client",
++        "NativeCraft Launcher",
+     );
+     ui.finish();
+@@ -799,5 +799,6 @@
+     let mut drawn = 0;
+     'lines: for text in logs.iter().rev() {
+-        let chunks = wrapping_lines(&ui, Face::Mono, size, text, max_w);
++        let display = text.replace("Horizon:", "NCLR:").replace("Horizon ", "NCLR ");
++        let chunks = wrapping_lines(&ui, Face::Mono, size, &display, max_w);
+         for chunk in chunks.iter().rev() {
+             if drawn == max_rows {
+--- a/crates/horizon-client/src/game/interface/profile_lines.rs
++++ b/crates/horizon-client/src/game/interface/profile_lines.rs
+@@ -22,5 +22,5 @@
+             atlas: "minecraft:gui".into(),
+             sprite: MARK_SPRITE.into(),
+-            fallback: "H".into(),
++            fallback: "NCLR".into(),
+         }),
+         ..Style::default()
+@@ -313,5 +313,5 @@
+     fn every_chat_line_starts_with_the_dim_tag_and_the_mark_sprite() {
+         let line = chat(english(|| started(None)));
+-        assert_eq!(line.plain(), "[H] Profiling the client and server. [Stop]");
++        assert_eq!(line.plain(), "[NCLR] Profiling the client and server. [Stop]");
+         assert_eq!(span(&line, "[").style.color, Some(DARK_GRAY));
+         assert_eq!(span(&line, "] ").style.color, Some(DARK_GRAY));
+@@ -332,7 +332,7 @@
+             )
+         });
+-        assert_eq!(both.plain(), "[H] Profiling the client and server. [Stop]");
+-        assert_eq!(client.plain(), "[H] Profiling the client. [Stop]");
+-        assert_eq!(server.plain(), "[H] Profiling the server. [Stop]");
++        assert_eq!(both.plain(), "[NCLR] Profiling the client and server. [Stop]");
++        assert_eq!(client.plain(), "[NCLR] Profiling the client. [Stop]");
++        assert_eq!(server.plain(), "[NCLR] Profiling the server. [Stop]");
+         let stop = span(&both, "[Stop]");
+         assert_eq!(stop.style.color, Some(GOLD));
+@@ -355,16 +355,16 @@
+         assert_eq!(
+             line(&[Server, Client], Some(41.6)).plain(),
+-            "[H] Profiling the client and server for 42 s. [Stop]"
++            "[NCLR] Profiling the client and server for 42 s. [Stop]"
+         );
+         assert_eq!(
+             line(&[Client], Some(3.0)).plain(),
+-            "[H] Profiling the client for 3 s. [Stop]"
++            "[NCLR] Profiling the client for 3 s. [Stop]"
+         );
+         assert_eq!(
+             line(&[Server], Some(3.0)).plain(),
+-            "[H] Profiling the server for 3 s. [Stop]"
++            "[NCLR] Profiling the server for 3 s. [Stop]"
+         );
+         let idle = line(&[], None);
+-        assert_eq!(idle.plain(), "[H] Not profiling. [Start]");
++        assert_eq!(idle.plain(), "[NCLR] Not profiling. [Start]");
+         assert_eq!(click(&idle, "[Start]"), &run("/profiler start"));
+     }
+@@ -382,5 +382,5 @@
+         assert_eq!(
+             line.plain(),
+-            "[H] Profile saved (42 s). [Open] [Share] [Folder]"
++            "[NCLR] Profile saved (42 s). [Open] [Share] [Folder]"
+         );
+         assert_eq!(
+@@ -407,5 +407,5 @@
+         assert!(line.spans.iter().all(|s| s.style.underlined.is_none()));
+         let bare = chat(english(|| saved(42.0, &file(), "x", false)));
+-        assert_eq!(bare.plain(), "[H] Profile saved (42 s). [Folder]");
++        assert_eq!(bare.plain(), "[NCLR] Profile saved (42 s). [Folder]");
+     }
+
+@@ -416,5 +416,5 @@
+         assert_eq!(
+             line.plain(),
+-            "[H] Shared: playhorizon.dev/perf/c/55bwef5st6 [Copy]"
++            "[NCLR] Shared: playhorizon.dev/perf/c/55bwef5st6 [Copy]"
+         );
+         let link = span(&line, "playhorizon.dev/perf/c/55bwef5st6");
+@@ -440,5 +440,5 @@
+         assert_eq!(
+             line.plain(),
+-            "[H] Could not share the profile: no network. [Retry]"
++            "[NCLR] Could not share the profile: no network. [Retry]"
+         );
+         assert_eq!(
+@@ -456,13 +456,13 @@
+         let reds = english(|| {
+             [
+-                (error("boom"), "[H] Profiler: boom"),
+-                (not_found("old"), "[H] No saved profile named old."),
++                (error("boom"), "[NCLR] Profiler: boom"),
++                (not_found("old"), "[NCLR] No saved profile named old."),
+                 (
+                     unavailable(),
+-                    "[H] Opening and sharing profiles is not available in this build.",
++                    "[NCLR] Opening and sharing profiles is not available in this build.",
+                 ),
+                 (
+                     open_failed("no browser", &file(), "p"),
+-                    "[H] Could not open the profile: no browser. [Folder]",
++                    "[NCLR] Could not open the profile: no browser. [Folder]",
+                 ),
+             ]
+@@ -483,5 +483,5 @@
+         assert_eq!(
+             line.plain(),
+-            "[H] Profiling the client only: a server profile needs operator level 4"
++            "[NCLR] Profiling the client only: a server profile needs operator level 4"
+         );
+         assert_eq!(line.spans[3].style.color, Some(YELLOW));
+@@ -493,5 +493,5 @@
+         assert_eq!(
+             line.plain(),
+-            "[H] No profile saved in this session yet. [Start]"
++            "[NCLR] No profile saved in this session yet. [Start]"
+         );
+         assert_eq!(click(&line, "[Start]"), &run("/profiler start"));
+--- a/crates/horizon-client/src/game/interface/pad_menu/mods_list_keyboard_tests.rs
++++ b/crates/horizon-client/src/game/interface/pad_menu/mods_list_keyboard_tests.rs
+@@ -44,9 +44,9 @@
+         assert!(game.key_focus_key(&NoEventLoop, KeyCode::ArrowDown));
+         assert_eq!(game.pad.menu.focus.map(|f| f.rect), Some(rows[1].rect));
+-        assert_eq!(shown(game).as_deref(), Some("Minecraft"));
++        assert_eq!(shown(game).as_deref(), Some("NCLR"));
+
+         draw(game, 2);
+         assert!(game.key_focus_key(&NoEventLoop, KeyCode::ArrowUp));
+-        assert_eq!(shown(game).as_deref(), Some("Horizon"));
++        assert_eq!(shown(game).as_deref(), Some("Minecraft"));
+     });
+ }
+--- a/crates/horizon-client-render/src/mods_screen.rs
++++ b/crates/horizon-client-render/src/mods_screen.rs
+@@ -99,5 +99,5 @@
+         Self {
+             id: "horizon".into(),
+-            name: "Horizon".into(),
++            name: "NCLR".into(),
+             version: horizon_core::release::VERSION.into(),
+             authors: "Ludovic Marie and the Horizon contributors".into(),
+@@ -1295,10 +1295,10 @@
+         let mut screen =
+             ModsScreen::new(427, 240, false, &mods(&[installed("zoom", "Zoom", None)]));
+-        assert_eq!(names(&screen), ["Horizon", "Minecraft", "Zoom"]);
++        assert_eq!(names(&screen), ["Minecraft", "NCLR", "Zoom"]);
+         // The sort button reverses the order.
+         let (action, sound) =
+             screen.click(&m, centre(screen.geo().sort).0, centre(screen.geo().sort).1);
+         assert_eq!((action, sound), (Action::None, true));
+-        assert_eq!(names(&screen), ["Zoom", "Minecraft", "Horizon"]);
++        assert_eq!(names(&screen), ["Zoom", "NCLR", "Minecraft"]);
+         // The search keeps the names that contain it, in any case.
+         let (x, y) = centre(screen.geo().search);
+@@ -1554,18 +1554,18 @@
+     fn the_arrow_keys_walk_the_list_and_scroll_it() {
+         let list: Vec<_> = (0..20)
+-            .map(|i| installed(&format!("m{i:02}"), &format!("Mod {i:02}"), None))
++            .map(|i| installed(&format!("m{i:02}"), &format!("Test Mod {i:02}"), None))
+             .collect();
+         let mut screen = ModsScreen::new(427, 240, false, &mods(&list));
+         screen.step(1);
+-        assert_eq!(screen.current().map(|e| e.name.as_str()), Some("Horizon"));
++        assert_eq!(screen.current().map(|e| e.name.as_str()), Some("Minecraft"));
+         for _ in 0..21 {
+             screen.step(1);
+         }
+-        assert_eq!(screen.current().map(|e| e.name.as_str()), Some("Mod 19"));
++        assert_eq!(screen.current().map(|e| e.name.as_str()), Some("Test Mod 19"));
+         assert!(screen.list.amount > 0.0);
+         screen.step(1);
+-        assert_eq!(screen.current().map(|e| e.name.as_str()), Some("Mod 19"));
++        assert_eq!(screen.current().map(|e| e.name.as_str()), Some("Test Mod 19"));
+         screen.step(-30);
+-        assert_eq!(screen.current().map(|e| e.name.as_str()), Some("Horizon"));
++        assert_eq!(screen.current().map(|e| e.name.as_str()), Some("Minecraft"));
+         assert_eq!(screen.list.amount, 0.0);
+     }
+@@ -1598,5 +1598,5 @@
+         let m = Measure(&atlas.font);
+         let list: Vec<_> = (0..20)
+-            .map(|i| installed(&format!("m{i:02}"), &format!("Mod {i:02}"), None))
++            .map(|i| installed(&format!("m{i:02}"), &format!("Test Mod {i:02}"), None))
+             .collect();
+         let mut screen = ModsScreen::new(427, 240, false, &mods(&list));
+@@ -1604,10 +1604,10 @@
+         let rows = drawn_rows(&screen, &m, 1);
+         let first_six = [
+-            "Horizon",
+             "Minecraft",
+-            "Mod 00",
+-            "Mod 01",
+-            "Mod 02",
+-            "Mod 03",
++            "NCLR",
++            "Test Mod 00",
++            "Test Mod 01",
++            "Test Mod 02",
++            "Test Mod 03",
+         ];
+         assert_eq!(row_names(&rows), first_six);
+@@ -1623,10 +1623,10 @@
+         let middle = (f64::from(x + w / 2.0), f64::from(y + h / 2.0));
+         assert!(screen.focus_row(middle.0, middle.1, 0.0));
+-        assert_eq!(screen.current().map(|e| e.name.as_str()), Some("Mod 00"));
++        assert_eq!(screen.current().map(|e| e.name.as_str()), Some("Test Mod 00"));
+         assert!(screen.list_focused && !screen.search_focused());
+         // The search box above the list is no row.
+         let search = centre(screen.geo().search);
+         assert!(!screen.focus_row(search.0, search.1, 0.0));
+-        assert_eq!(screen.current().map(|e| e.name.as_str()), Some("Mod 00"));
++        assert_eq!(screen.current().map(|e| e.name.as_str()), Some("Test Mod 00"));
+
+         // Scrolled two rows and a half on, the six in view start at the third, half hidden, and
+@@ -1634,18 +1634,18 @@
+         screen.scroll(middle.0, middle.1, -f64::from(ROW_H) * 2.5 / WHEEL_STEP);
+         let rows = drawn_rows(&screen, &m, 2);
+-        assert_eq!(rows.first().map(|(name, _)| name.as_str()), Some("Mod 00"));
++        assert_eq!(rows.first().map(|(name, _)| name.as_str()), Some("Test Mod 00"));
+         assert_eq!(rows.len(), 6);
+         let [x, y, w, h] = rows[0].1;
+         let drawn = screen.list.amount;
+         assert!(screen.focus_row((x + w / 2.0).into(), (y + h / 2.0).into(), drawn));
+-        assert_eq!(screen.current().map(|e| e.name.as_str()), Some("Mod 00"));
++        assert_eq!(screen.current().map(|e| e.name.as_str()), Some("Test Mod 00"));
+         let [x, y, w, h] = rows[5].1;
+         let at = (f64::from(x + w / 2.0), f64::from(y + h / 2.0));
+         assert!(screen.focus_row(at.0, at.1, drawn));
+-        assert_eq!(screen.current().map(|e| e.name.as_str()), Some("Mod 05"));
++        assert_eq!(screen.current().map(|e| e.name.as_str()), Some("Test Mod 05"));
+         // A scroll not drawn yet doesn't change which mod the drawn row is.
+         screen.scroll(at.0, at.1, -f64::from(ROW_H) * 2.0 / WHEEL_STEP);
+         assert!(screen.focus_row(at.0, at.1, drawn));
+-        assert_eq!(screen.current().map(|e| e.name.as_str()), Some("Mod 05"));
++        assert_eq!(screen.current().map(|e| e.name.as_str()), Some("Test Mod 05"));
+         assert!(crate::widgets::last_scroll_areas()[0].up);
+     }
+@@ -1657,5 +1657,5 @@
+         let screen = ModsScreen::new(427, 240, false, &ModList::default());
+         let rows = drawn_rows(&screen, &m, 1);
+-        assert_eq!(row_names(&rows), ["Horizon", "Minecraft"]);
++        assert_eq!(row_names(&rows), ["Minecraft", "NCLR"]);
+         assert!(crate::widgets::last_scroll_areas().is_empty());
+     }
+@@ -1664,5 +1664,5 @@
+     fn the_stick_scrolls_the_list_or_the_panel_of_the_focused_column() {
+         let list: Vec<_> = (0..20)
+-            .map(|i| installed(&format!("m{i:02}"), &format!("Mod {i:02}"), None))
++            .map(|i| installed(&format!("m{i:02}"), &format!("Test Mod {i:02}"), None))
+             .collect();
+         let mut screen = ModsScreen::new(427, 240, false, &mods(&list));
+--- a/crates/horizon-cosmetics/src/mark.rs
++++ b/crates/horizon-cosmetics/src/mark.rs
+@@ -1,12 +1,9 @@
+-//! Horizon's mark as the game draws it before a Horizon player's name (and the launcher before
+-//! yours): two white bars over a violet line, their reflection fainter under it, 8×8.
+-
+-/// The mark's rectangles in its 8×8 square: `(x, y, width, height, ARGB)`.
++/// Mint N for eight-pixel player names (x, y, width, height, ARGB).
+ pub const MARK: [(u8, u8, u8, u8, u32); 5] = [
+-    (2, 1, 1, 3, 0xFFFF_FFFF),
+-    (5, 1, 1, 3, 0xFFFF_FFFF),
+-    (0, 4, 8, 1, 0xFFA9_8FFF),
+-    (2, 5, 1, 2, 0x66FF_FFFF),
+-    (5, 5, 1, 2, 0x66FF_FFFF),
++    (0, 1, 2, 6, 0xFF61_C9B0),
++    (6, 1, 2, 6, 0xFF39_A78F),
++    (2, 1, 1, 3, 0xFF8E_E6D1),
++    (3, 3, 2, 2, 0xFF61_C9B0),
++    (5, 4, 1, 3, 0xFF39_A78F),
+ ];
+
+--- a/crates/horizon-client/src/game/interface/loading_mark.rs
++++ b/crates/horizon-client/src/game/interface/loading_mark.rs
+@@ -1,21 +1,7 @@
+ // game-module-cfg: feature = "horizon-extras"
+-//! Horizon's mark on the branded loading overlay, where vanilla draws Mojang's logo.
+-
++//! NCLR uses its atlas icon by default. Keep five fills for mod blend modes.
+ use horizon_client::level_loading::{LogoFill, logo_layout};
+ use mod_api::LoadingOverlayStyle;
+
+-/// Horizon's tile color (`docs/media/brand/icon.svg`), as ARGB.
+-const TILE: u32 = 0xFF16_181F;
+-/// The mark (`docs/media/brand/mark-dark.svg`) as ARGB: the stems above the line.
+-const STEM: u32 = 0xFFEC_EDF3;
+-/// The stems' reflection below the line, at 36 % strength.
+-const REFLECTION: u32 = 0x5CEC_EDF3;
+-/// The horizon line in Horizon's violet.
+-const LINE: u32 = 0xFF9A_86FF;
+-
+-/// Put Horizon's tile color behind the overlay (black stays when the Monochrome Logo option
+-/// is on), and return the mark for a GUI `w` x `h`: on the brand's 16 grid, scaled from the
+-/// logo's height, two stems four units tall above a one-unit line that runs edge to edge,
+-/// and their reflection below it.
+ pub(in crate::game) fn brand(
+     style: &mut LoadingOverlayStyle,
+@@ -25,17 +11,12 @@
+ ) -> [LogoFill; 5] {
+     if !dark {
+-        style.background = TILE;
++        style.background = 0xFF10_1818;
+     }
+-    let (_, _, _, logo_height) = logo_layout(w, h);
+-    let (cx, cy) = ((w as i32) / 2, (h as i32) / 2);
+-    let unit = (logo_height / 6).max(1);
+-    let line_top = cy - unit / 2;
+-    let stem = |dx: i32, top: i32, color| ([cx + dx * unit, top, 2 * unit, 4 * unit], color);
+-    [
+-        stem(-4, line_top - 4 * unit, STEM),
+-        stem(2, line_top - 4 * unit, STEM),
+-        stem(-4, line_top + unit, REFLECTION),
+-        stem(2, line_top + unit, REFLECTION),
+-        ([0, line_top, w as i32, unit], LINE),
+-    ]
++    let unit = (logo_layout(w, h).3 / 8).max(1);
++    let (cx, cy) = (w as i32 / 2, h as i32 / 2);
++    horizon_cosmetics::mark::MARK.map(|(x, y, width, height, color)| {
++        let left = cx + (i32::from(x) - 4) * unit;
++        let top = cy + (i32::from(y) - 4) * unit;
++        ([left, top, i32::from(width) * unit, i32::from(height) * unit], color)
++    })
+ }
+--- a/crates/horizon-client-render/src/level_loading.rs
++++ b/crates/horizon-client-render/src/level_loading.rs
+@@ -596,4 +596,17 @@
+     );
+     let (_, _, half_width, _) = logo_layout(w, h);
++    if logo_alpha != 0
++        && matches!(&style.logo, LoadingOverlayLogo::Original)
++        && logo.len() == 5
++        && logo[0].1 == 0xFF61_C9B0
++        && atlas.sprites.contains_key(crate::mark_sprite::SPRITE)
++    {
++        let side = logo_layout(w, h).3 as f32;
++        batch.sprite_scaled(
++            atlas, crate::mark_sprite::SPRITE, (w - side) * 0.5, (h - side) * 0.5,
++            side, side, faded(u32::MAX, logo_alpha),
++        );
++        return half_width;
++    }
+     if logo_alpha != 0 {
+         // Native fills record one run under `blend`; a pack's `core/gui` would add a second.

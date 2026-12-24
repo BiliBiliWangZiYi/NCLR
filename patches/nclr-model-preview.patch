@@ -1,0 +1,868 @@
+diff --git a/crates/horizon-mod-api/src/entity_skins.rs b/crates/horizon-mod-api/src/entity_skins.rs
+--- a/crates/horizon-mod-api/src/entity_skins.rs
++++ b/crates/horizon-mod-api/src/entity_skins.rs
+@@ -84,6 +84,7 @@
+ }
+
+ struct Entry {
++    resources: Option<ysm::Resources>,
+     texture: Identifier,
+     skin: Skin,
+     program: Option<std::sync::Arc<ysm::Program>>,
+@@ -91,6 +92,7 @@
+
+ /// Per-world client cache. Store logical skin IDs in save data, never runtime handles.
+ pub struct EntitySkins {
++    particles: BTreeMap<String, mod_api::ParticleKey>,
+     key: String,
+     entries: BTreeMap<Identifier, Entry>,
+     choices: BTreeMap<u128, Identifier>,
+@@ -100,8 +102,19 @@
+ #[path="local_pack.rs"]
+ pub mod local_pack;
+ impl EntitySkins {
+-    fn attach_program(&mut self, id: &Identifier, program: ysm::Program) {
+-        self.entries.get_mut(id).unwrap().program = Some(std::sync::Arc::new(program));
++    /// Register the host-issued particle key once before loading packs.
++    pub fn bind_particle(&mut self, id: &str, key: mod_api::ParticleKey) {
++        self.particles.insert(id.to_owned(), key);
++    }
++    /// Compiled mappings for the selected skin, including geometry locators.
++    pub fn resources(&self, uuid: u128) -> Option<&ysm::Resources> {
++        self.entries.get(self.selected(uuid)?)?.resources.as_ref()
++    }
++    pub fn render_uuid(&self, entity: &EntityRenderState) -> Option<u128> {
++        decode(entity.values.get(&self.key)?)
++    }
++    fn attach_program(&mut self, id: &Identifier, program: std::sync::Arc<ysm::Program>) {
++        self.entries.get_mut(id).unwrap().program = Some(program);
+     }
+     fn world_choices(&self) -> &BTreeMap<u128, Identifier> { &self.choices }
+     fn replace_choices(&mut self, choices: BTreeMap<u128, Identifier>) {
+@@ -111,7 +124,7 @@
+
+     /// The key must match SkinIdentity's mod-owned key.
+     pub fn new(key: &Identifier) -> Self {
+-        Self { key: key.to_string(), entries: BTreeMap::new(), choices: BTreeMap::new(), players: BTreeMap::new() }
++        Self { particles: BTreeMap::new(), key: key.to_string(), entries: BTreeMap::new(), choices: BTreeMap::new(), players: BTreeMap::new() }
+     }
+
+     /// Install or reload one model and RGBA8 image. Call from a writable client hook.
+@@ -198,7 +211,7 @@
+     fn publish(&mut self, id: Identifier, texture: Identifier, model: KeptModel) -> Option<Entry> {
+         let skin = Skin { model, sprite: texture.to_string() };
+         self.players.retain(|uuid, _| self.choices.get(uuid) != Some(&id));
+-        self.entries.insert(id, Entry { texture, skin, program: None })
++        self.entries.insert(id, Entry { texture, skin, program: None, resources: None })
+     }
+
+     /// Choose a registered skin. An unknown ID leaves the selection unchanged.
+diff --git a/crates/horizon-mod-api/src/local_pack.rs b/crates/horizon-mod-api/src/local_pack.rs
+--- a/crates/horizon-mod-api/src/local_pack.rs
++++ b/crates/horizon-mod-api/src/local_pack.rs
+@@ -459,14 +459,20 @@
+     Ok(([frame.width, frame.height], out))
+ }
+
++#[path = "model_binding.rs"]
++mod binding;
+ /// A validated pack ready for client upload.
+ pub struct Pack {
++    mappings: Value,
+     model: ModelPart,
+     size: [u32; 2],
+     pixels: Vec<u8>,
+-    program: Option<Program>,
++    program: Option<std::sync::Arc<Program>>,
+ }
+ impl Pack {
++    pub fn load_auto(files: &dyn ConfigFiles, dir: &str, texture: usize) -> Result<Self> {
++        Self::load(files, dir, texture, &["@auto"])
++    }
+     /// Read files.player.model.main and the selected texture. Empty roots select static mode.
+     pub fn load(
+         files: &dyn ConfigFiles,
+@@ -489,18 +495,28 @@
+         let player = &manifest["files"]["player"];
+         let main = player["model"]["main"].as_str().ok_or("model.main")?;
+         let tex = player["texture"][texture].as_str().ok_or("texture index")?;
+-        let model = geometry(&get(main, 4 << 20)?)?;
++        let geo = get(main, 4 << 20)?;
++        let model = geometry(&geo)?;
++        let mappings = binding::mappings(&manifest, &geo)?;
+         let program = if roots.is_empty() {
+             None
+         } else {
+             let mut docs = vec![];
+             let mut left = 4 << 20;
+-            let animations = player["animation"].as_object().ok_or("animation map")?;
+-            let controllers = player["animation_controllers"]
+-                .as_array()
+-                .ok_or("controller list")?;
+             let mut seen = BTreeSet::new();
+-            for file in animations.values().chain(controllers) {
++            let animations = player
++                .get("animation")
++                .map(|a| a.as_object().ok_or("animation map"))
++                .transpose()?;
++            let controllers = player
++                .get("animation_controllers")
++                .map(|a| a.as_array().ok_or("controller list"))
++                .transpose()?;
++            for file in animations
++                .into_iter()
++                .flat_map(|a| a.values())
++                .chain(controllers.into_iter().flatten())
++            {
+                 let key = file.as_str().ok_or("animation filename")?;
+                 if !seen.insert(key) {
+                     continue;
+@@ -512,18 +528,15 @@
+                 left = left.checked_sub(bytes.len()).ok_or("animation size")?;
+                 docs.push(bytes);
+             }
+-            Some(Program::compile(
+-                &model,
+-                &docs.iter().map(Vec::as_slice).collect::<Vec<_>>(),
+-                roots,
+-            )?)
++            binding::compile(&model, docs, roots)?
+         };
+         let (size, pixels) = image(&get(tex, 16 << 20)?)?;
+         Ok(Self {
++            mappings,
+             model,
+             size,
+             pixels,
+-            program,
++            program: program.map(std::sync::Arc::new),
+         })
+     }
+     /// Use this exact tree to prepare resource and locator mappings.
+@@ -537,9 +550,26 @@
+         host: &mut dyn ClientHost,
+         id: Identifier,
+     ) -> Result<()> {
++        let mut mappings = self.mappings;
++        if let Some(map) = mappings["particle_effects"].as_object_mut() {
++            map.retain(|_, v| {
++                v.as_str()
++                    .is_some_and(|id| cache.particles.contains_key(id))
++            });
++            for id in cache.particles.keys() {
++                map.entry(id.clone())
++                    .or_insert_with(|| Value::String(id.clone()));
++            }
++        }
++        let res = super::ysm::Resources::compile(
++            &self.model,
++            &serde_json::to_vec(&mappings).map_err(err)?,
++            |id| cache.particles.get(id).copied(),
++        )?;
+         cache
+             .install(host, id.clone(), &self.model, self.size, &self.pixels)
+             .map_err(|e| format!("{e:?}"))?;
++        cache.entries.get_mut(&id).unwrap().resources = Some(res);
+         if let Some(program) = self.program {
+             cache.attach_program(&id, program)
+         }
+@@ -679,6 +709,7 @@
+             "c.json",
+             br#"{"animation_controllers":{"main":{"states":{"default":{"animations":["wave"]}}}}}"#,
+         );
++        assert!(Pack::load_auto(&d, "fox", 0).unwrap().program.is_some());
+         let pack = Pack::load(&d, "fox", 0, &["main"]).unwrap();
+         assert_eq!(pack.pixels, [12, 34, 56, 78]);
+         let body = pack.model.get_child("body").unwrap();
+@@ -687,7 +718,9 @@
+         assert_eq!(tail.y, 2.);
+         assert_eq!(tail.polygons.len(), 1);
+         assert_eq!(tail.polygons[0].vertices[0].u, 2. / 16.);
+-        let pose = std::sync::Arc::new(pack.program.unwrap())
++        let pose = pack
++            .program
++            .unwrap()
+             .player()
+             .sample(0., &Default::default());
+         assert_eq!(pose[0].index, 2);
+diff --git a/crates/horizon-mod-api/src/skin_picker.rs b/crates/horizon-mod-api/src/skin_picker.rs
+--- a/crates/horizon-mod-api/src/skin_picker.rs
++++ b/crates/horizon-mod-api/src/skin_picker.rs
+@@ -1,9 +1,12 @@
+ //! In-game picker for local packs. Keep one instance per mod screen.
+ use super::*;
++#[path = "model_preview.rs"]
++mod preview;
+ use mod_api::{
+     Flow, ScreenMouseButtonPressedPreEvent, ScreenRenderPostEvent, Text,
+     client::widgets::{Button, Outcome, WidgetId, Widgets},
+ };
++use preview::Preview;
+
+ #[derive(Clone)]
+ struct Row {
+@@ -85,6 +88,13 @@
+ }
+ #[derive(Clone, Copy, Debug, PartialEq)]
+ enum Action {
++    Import,
++    Apply,
++    Back,
++    Left,
++    Right,
++    In,
++    Out,
+     Prev,
+     Next,
+     Choose(usize),
+@@ -105,6 +115,9 @@
+     pending: Option<Action>,
+     message: String,
+     selected: Option<Identifier>,
++    preview: Option<Preview>,
++    uploaded: bool,
++    importing: bool,
+     closed: bool,
+ }
+ impl Picker {
+@@ -128,6 +141,9 @@
+             pending: None,
+             message: String::new(),
+             selected,
++            preview: None,
++            uploaded: false,
++            importing: false,
+             closed: false,
+         }
+     }
+@@ -214,6 +230,22 @@
+             ),
+             None,
+         );
++        if self.preview.is_some() {
++            for (i, (label, a)) in [
++                ("左转", Action::Left),
++                ("右转", Action::Right),
++                ("缩小", Action::Out),
++                ("放大", Action::In),
++            ]
++            .into_iter()
++            .enumerate()
++            {
++                add(count + 1, i, 4, label.into(), Some(a));
++            }
++            add(count + 2, 0, 2, "返回".into(), Some(Action::Back));
++            add(count + 2, 1, 2, "应用".into(), Some(Action::Apply));
++            return;
++        }
+         for (i, r) in self.rows.iter().enumerate().skip(self.offset).take(count) {
+             let label = if self.selected.as_ref() == Some(&r.id) {
+                 format!("✓ {}", r.label)
+@@ -237,8 +269,15 @@
+             "下一页".into(),
+             (self.offset + count < n).then_some(Action::Next),
+         );
+-        add(count + 2, 0, 2, "恢复默认".into(), Some(Action::Default));
+-        add(count + 2, 1, 2, "取消".into(), Some(Action::Close));
++        add(count + 2, 0, 3, "恢复默认".into(), Some(Action::Default));
++        add(
++            count + 2,
++            1,
++            3,
++            "导入目录".into(),
++            (self.dir == "models" && !self.importing).then_some(Action::Import),
++        );
++        add(count + 2, 2, 3, "取消".into(), Some(Action::Close));
+     }
+     pub fn render(&mut self, host: &dyn ClientHost, e: &mut ScreenRenderPostEvent<'_>) {
+         if self.closed || host.mod_screen() != Some(self.namespace.as_str()) {
+@@ -247,6 +286,21 @@
+         let size = e.draw.size();
+         self.layout(size);
+         e.draw.fill([0., 0., size[0], size[1]], 0x99000000);
++        if self.preview.is_some() && self.uploaded {
++            let step = 24f32.min(size[1] / (self.page_size + 3) as f32);
++            let side = (step * self.page_size as f32).min(size[0]).min(168.);
++            let _ = e.draw.sprite(
++                &format!("{}:local/preview", self.namespace),
++                [0., 0., 128., 128.],
++                [
++                    (size[0] - side) * 0.5,
++                    (size[1] - side) * 0.5 - step * 0.5,
++                    side,
++                    side,
++                ],
++                None,
++            );
++        }
+         let _ = self.widgets.draw(&mut *e.draw, host, e.screen.mouse);
+     }
+     pub fn press(
+@@ -272,19 +326,27 @@
+         host: &mut dyn ClientHost,
+         cache: &mut EntitySkins,
+         index: usize,
+-        roots: &[&str],
++        pack: Pack,
+     ) -> Result<()> {
+         let r = self.rows.get(index).ok_or("选项已失效")?;
+         let files = host.data_files();
+         let fresh = !cache.entries.contains_key(&r.id);
+-        if fresh {
+-            Pack::load(files, &r.dir, r.texture, roots)?.install(cache, host, r.id.clone())?;
+-        }
++        pack.install(cache, host, r.id.clone())?;
+         let result = persist(cache, files, &self.world, self.uuid, Some(&r.id));
+         if result.is_err() && fresh && !cache.world_choices().values().any(|id| id == &r.id) {
+             cache.unload(host, &r.id);
+         }
+         result
++    }
++    fn texture(&self) -> Identifier {
++        Identifier::from_parts(&self.namespace, "local/preview").unwrap()
++    }
++    pub fn dispose(&mut self, host: &mut dyn ClientHost) {
++        if self.uploaded {
++            let _ = host.free_dynamic_texture(&self.texture());
++            self.uploaded = false;
++        }
++        self.preview = None;
+     }
+     /// Returns true when closed. Pass the active world key every tick.
+     pub fn tick(
+@@ -295,11 +357,43 @@
+         roots: &[&str],
+     ) -> bool {
+         if self.closed || host.mod_screen() != Some(self.namespace.as_str()) {
++            self.dispose(host);
+             self.closed = true;
+             return true;
+         }
+         if self.world != world {
++            self.dispose(host);
+             self.pending = Some(Action::Close)
++        }
++        if self.importing && self.world == world {
++            match host.data_file_import(&self.namespace) {
++                mod_api::DataFileImport::Done { copied } => {
++                    self.importing = false;
++                    self.refresh(host.data_files());
++                    if copied == 0 {
++                        self.message = "已取消导入".into()
++                    }
++                }
++                mod_api::DataFileImport::Picking => return false,
++                _ => {
++                    self.importing = false;
++                    self.message = "导入失败 · 检查目录与大小".into()
++                }
++            }
++            self.pending = None;
++            self.actions.clear();
++            return false;
++        }
++        let id = self.texture();
++        if let Some(p) = self.preview.as_mut() {
++            if let Err(e) = p.update(host, &id, self.uploaded) {
++                self.message = e;
++                self.dispose(host);
++                self.pending = None;
++                self.actions.clear();
++                return false;
++            }
++            self.uploaded = true;
+         }
+         let Some(a) = self.pending.take() else {
+             return false;
+@@ -320,11 +414,56 @@
+                 return false;
+             }
+             Action::Default => persist(cache, host.data_files(), world, self.uuid, None),
+-            Action::Choose(i) => self.choose(host, cache, i, roots),
++            Action::Import => {
++                self.importing = host.pick_data_files(&self.namespace, &["ysmfolder".into()]);
++                self.message = if self.importing {
++                    "请选择含 ysm.json 的目录"
++                } else {
++                    "目录选择器不可用"
++                }
++                .into();
++                return false;
++            }
++            Action::Choose(i) => {
++                if let Some(r) = self.rows.get(i) {
++                    match Pack::load(host.data_files(), &r.dir, r.texture, roots) {
++                        Ok(pack) => {
++                            self.message = r.label.clone();
++                            self.preview = Some(Preview::new(i, pack, host.millis()))
++                        }
++                        Err(e) => self.message = format!("无法预览 · {e}"),
++                    }
++                }
++                return false;
++            }
++            Action::Back => {
++                self.dispose(host);
++                self.message = "选择模型".into();
++                return false;
++            }
++            Action::Left | Action::Right | Action::In | Action::Out => {
++                if let Some(p) = self.preview.as_mut() {
++                    match a {
++                        Action::Left => p.angle -= 0.45,
++                        Action::Right => p.angle += 0.45,
++                        Action::In => p.zoom = (p.zoom + 0.2).min(2.),
++                        _ => p.zoom = (p.zoom - 0.2).max(0.4),
++                    }
++                    p.dirty = true;
++                }
++                return false;
++            }
++            Action::Apply => {
++                let Some((i, pack)) = self.preview.take().map(|p| (p.index, p.pack)) else {
++                    return false;
++                };
++                self.dispose(host);
++                self.choose(host, cache, i, pack)
++            }
+         };
+         match result {
+             Ok(()) => {
+-                if matches!(a, Action::Default | Action::Choose(_)) {
++                if matches!(a, Action::Default | Action::Apply) {
+                     if let Some(old) = self.selected.as_ref() {
+                         if old.namespace() == self.namespace
+                             && old.path().starts_with("local/p")
+@@ -335,6 +474,7 @@
+                     }
+                 }
+                 self.closed = true;
++                self.dispose(host);
+                 host.mod_screen_close(&self.namespace);
+                 true
+             }
+diff --git a/crates/horizon-mod-api/src/model_binding.rs b/crates/horizon-mod-api/src/model_binding.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/horizon-mod-api/src/model_binding.rs
+@@ -0,0 +1,141 @@
++use super::*;
++use serde_json::json;
++
++pub(super) fn compile(
++    model: &ModelPart,
++    mut docs: Vec<Vec<u8>>,
++    roots: &[&str],
++) -> Result<Option<Program>> {
++    let auto = roots == ["@auto"];
++    let mut top = BTreeSet::new();
++    let mut children = BTreeSet::new();
++    let mut clips = BTreeSet::new();
++    if auto {
++        for data in &docs {
++            let doc: Value = serde_json::from_slice(data).map_err(err)?;
++            if let Some(a) = doc.get("animations") {
++                clips.extend(a.as_object().ok_or("animation object")?.keys().cloned());
++            }
++            if let Some(c) = doc.get("animation_controllers") {
++                for (id, controller) in c.as_object().ok_or("controller object")? {
++                    top.insert(id.clone());
++                    for name in controller["states"]
++                        .as_object()
++                        .ok_or("controller states")?
++                        .keys()
++                    {
++                        if let Some(s) = name.strip_prefix("ysm-entry-") {
++                            children.insert(format!("{id}.{s}"));
++                        }
++                    }
++                }
++            }
++        }
++        top.retain(|name| !children.contains(name));
++        if top.is_empty() {
++            if clips.is_empty() {
++                return if docs.is_empty() {
++                    Ok(None)
++                } else {
++                    Err("no supported animations".into())
++                };
++            }
++            let pick = |names: &[&str]| {
++                names.iter().find_map(|name| {
++                    clips
++                        .iter()
++                        .find(|k| k.rsplit('.').next().unwrap_or(k).eq_ignore_ascii_case(name))
++                })
++            };
++            let idle = pick(&["idle", "stand", "default"])
++                .or_else(|| (clips.len() == 1).then(|| clips.first().unwrap()))
++                .ok_or("no idle clip or controller")?;
++            let mut states = json!({"default":{"animations":[idle]}});
++            if let Some(walk) = pick(&["walk", "move", "run"]).filter(|x| *x != idle) {
++                states["default"]["transitions"] =
++                    json!([{"moving":"query.modified_move_speed > 0.01"}]);
++                states["moving"] = json!({"animations":[walk],"transitions":[{"default":"query.modified_move_speed <= 0.01"}]});
++            }
++            top.insert("nclr.auto".to_owned());
++            docs.push(
++                serde_json::to_vec(
++                    &json!({"animation_controllers":{"nclr.auto":{"states":states}}}),
++                )
++                .map_err(err)?,
++            );
++        }
++    }
++    let detected = top.iter().map(String::as_str).collect::<Vec<_>>();
++    Program::compile(
++        model,
++        &docs.iter().map(Vec::as_slice).collect::<Vec<_>>(),
++        if auto { &detected } else { roots },
++    )
++    .map(Some)
++}
++
++pub(super) fn mappings(manifest: &Value, geo: &[u8]) -> Result<Value> {
++    let mut map = json!({"locators":{},"sound_effects":{},"particle_effects":{}});
++    let geometry: Value = serde_json::from_slice(geo).map_err(err)?;
++    for bone in geometry["minecraft:geometry"][0]["bones"]
++        .as_array()
++        .ok_or("bones")?
++    {
++        if let Some(locators) = bone["locators"].as_object() {
++            let pivot = opt(bone, "pivot")?;
++            for (name, v) in locators {
++                let offset = xyz(v.get("offset").unwrap_or(v))? - pivot;
++                if map["locators"].get(name).is_some() {
++                    return Err(format!("duplicate locator {name}"));
++                }
++                map["locators"][name] = json!({"bone":bone["name"],"offset":offset.to_array()});
++            }
++        }
++    }
++    for src in [
++        manifest,
++        &manifest["files"]["player"],
++        &manifest["resources"],
++    ] {
++        for field in ["locators", "sound_effects", "particle_effects"] {
++            if let Some(entries) = src[field].as_object() {
++                for (key, v) in entries {
++                    map[field][key] = if field != "locators"
++                        && v.is_string()
++                        && !v.as_str().unwrap().contains(':')
++                    {
++                        Value::String(format!("minecraft:{}", v.as_str().unwrap()))
++                    } else {
++                        v.clone()
++                    };
++                }
++            }
++        }
++    }
++    Ok(map)
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    #[test]
++    fn inferred_idle_and_walk() {
++        let model = geometry(super::super::tests::GEO).unwrap();
++        let docs=vec![br#"{"animations":{"animation.fox.idle":{"bones":{"tail":{"rotation":[1,0,0]}}},"animation.fox.walk":{"bones":{"tail":{"rotation":[2,0,0]}}}}}"#.to_vec()];
++        let p = compile(&model, docs, &["@auto"]).unwrap().unwrap();
++        let mut player = std::sync::Arc::new(p).player();
++        let mut input = super::super::super::ysm::Inputs::default();
++        player.sample(0., &input);
++        input.set("query.modified_move_speed", 1.);
++        player.sample(0.1, &input);
++        assert_eq!(player.state("nclr.auto"), Some("moving"));
++    }
++    #[test]
++    fn aliases_and_locator() {
++        let mut geo: Value = serde_json::from_slice(super::super::tests::GEO).unwrap();
++        geo["minecraft:geometry"][0]["bones"][1]["locators"] = json!({"nose":[1,4,2]});
++        let m=mappings(&json!({"resources":{"sound_effects":{"step":"block.grass.step"},"particle_effects":{"p":"minecraft:cloud"}}}),&serde_json::to_vec(&geo).unwrap()).unwrap();
++        assert_eq!(m["sound_effects"]["step"], "minecraft:block.grass.step");
++        assert_eq!(m["locators"]["nose"]["offset"], json!([1.0, 1.0, 2.0]));
++    }
++}
+diff --git a/crates/horizon-mod-api/src/model_preview.rs b/crates/horizon-mod-api/src/model_preview.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/horizon-mod-api/src/model_preview.rs
+@@ -0,0 +1,179 @@
++use super::*;
++use glam::{Mat4, Vec2};
++use mod_api::PartOverride;
++const N: usize = 128;
++pub(super) struct Preview {
++    pub index: usize,
++    pub angle: f32,
++    pub zoom: f32,
++    pub dirty: bool,
++    pub pack: Pack,
++    player: Option<super::super::super::ysm::Player>,
++    start: u64,
++    last: Option<u64>,
++}
++impl Preview {
++    pub fn new(index: usize, pack: Pack, start: u64) -> Self {
++        let player = pack.program.as_ref().map(|p| p.player());
++        Self {
++            index,
++            angle: -0.45,
++            zoom: 1.,
++            dirty: true,
++            pack,
++            player,
++            start,
++            last: None,
++        }
++    }
++    pub fn update(
++        &mut self,
++        host: &mut dyn ClientHost,
++        id: &Identifier,
++        created: bool,
++    ) -> Result<()> {
++        let now = host.millis();
++        if !self.dirty
++            && (self.player.is_none() || self.last.is_some_and(|t| now.saturating_sub(t) < 90))
++        {
++            return Ok(());
++        }
++        let pose = self
++            .player
++            .as_mut()
++            .map(|p| {
++                let pose = p.sample(
++                    now.saturating_sub(self.start) as f32 / 1000.,
++                    &Default::default(),
++                );
++                p.take_effects();
++                pose
++            })
++            .unwrap_or_default();
++        let pixels = raster(&self.pack, &pose, self.angle, self.zoom)?;
++        if created {
++            host.update_dynamic_texture(id, N as u32, N as u32, &pixels)
++        } else {
++            host.create_dynamic_texture(id, N as u32, N as u32, &pixels)
++        }
++        .map_err(|e| format!("{e:?}"))?;
++        self.last = Some(now);
++        self.dirty = false;
++        Ok(())
++    }
++}
++fn raster(pack: &Pack, pose: &[PartOverride], angle: f32, zoom: f32) -> Result<Vec<u8>> {
++    let mut nodes = vec![(
++        &pack.model,
++        Mat4::from_rotation_x(0.16) * Mat4::from_rotation_y(angle),
++        true,
++    )];
++    let mut faces = vec![];
++    let mut lo = Vec3::splat(f32::INFINITY);
++    let mut hi = -lo;
++    let mut idx = 0;
++    while let Some((part, parent, visible)) = nodes.pop() {
++        let over = pose.iter().find(|p| p.index == idx);
++        idx += 1;
++        let p = over.map_or(part.store_pose(), |o| o.pose);
++        let visible = visible && over.map_or(part.visible, |o| o.visible);
++        let transform = parent
++            * Mat4::from_scale_rotation_translation(
++                Vec3::new(p.x_scale, p.y_scale, p.z_scale),
++                Quat::from_euler(EulerRot::ZYX, p.z_rot, p.y_rot, p.x_rot),
++                Vec3::new(p.x, p.y, p.z),
++            );
++        let start = nodes.len();
++        nodes.extend(part.children().map(|(_, c)| (c, transform, visible)));
++        nodes[start..].reverse();
++        if !visible || part.skip_draw {
++            continue;
++        }
++        for f in &part.polygons {
++            let pts = f.vertices.map(|v| {
++                let a = transform.transform_point3(Vec3::from_array(v.pos));
++                lo = lo.min(a);
++                hi = hi.max(a);
++                (a, Vec2::new(v.u, v.v))
++            });
++            faces.push(pts);
++        }
++    }
++    if faces.is_empty() || !lo.is_finite() || !hi.is_finite() {
++        return Err("没有可见网格".into());
++    }
++    let center = (hi + lo) * 0.5;
++    let scale = 112. * zoom / (hi - lo).truncate().max_element().max(0.001);
++    let mut z = vec![f32::NEG_INFINITY; N * N];
++    let mut out = vec![0; N * N * 4];
++    let mut budget = 2_000_000usize;
++    let [w, h] = pack.size;
++    for face in faces {
++        let v = face.map(|(p, uv)| {
++            (
++                (p - center) * Vec3::new(scale, -scale, 1.) + Vec3::new(64., 64., 0.),
++                uv,
++            )
++        });
++        for [a, b, c] in [[0, 1, 2], [0, 2, 3]] {
++            let [(p, u), (q, t), (r, s)] = [v[a], v[b], v[c]];
++            let e = (q - p).truncate();
++            let f = (r - p).truncate();
++            let area = e.perp_dot(f);
++            if area.abs() < 0.0001 {
++                continue;
++            }
++            let min = p.min(q).min(r).floor().max(Vec3::ZERO);
++            let max = p.max(q).max(r).ceil().min(Vec3::splat(N as f32));
++            let shade = 0.65 + 0.35 * (q - p).cross(r - p).normalize_or_zero().z.abs();
++            for y in min.y as usize..max.y as usize {
++                for x in min.x as usize..max.x as usize {
++                    budget = budget.checked_sub(1).ok_or("预览面重叠过多")?;
++                    let d = Vec2::new(x as f32 + 0.5, y as f32 + 0.5) - p.truncate();
++                    let i = d.perp_dot(f) / area;
++                    let j = e.perp_dot(d) / area;
++                    if i < 0. || j < 0. || i + j > 1.00001 {
++                        continue;
++                    }
++                    let depth = p.z + i * (q.z - p.z) + j * (r.z - p.z);
++                    let k = y * N + x;
++                    if depth <= z[k] {
++                        continue;
++                    }
++                    let uv = (u + (t - u) * i + (s - u) * j).clamp(Vec2::ZERO, Vec2::ONE);
++                    let at = (((uv.y * h as f32) as u32).min(h - 1) * w
++                        + ((uv.x * w as f32) as u32).min(w - 1))
++                        as usize
++                        * 4;
++                    if pack.pixels[at + 3] == 0 {
++                        continue;
++                    }
++                    z[k] = depth;
++                    for ch in 0..3 {
++                        out[4 * k + ch] = (pack.pixels[at + ch] as f32 * shade) as u8
++                    }
++                    out[4 * k + 3] = pack.pixels[at + 3];
++                }
++            }
++        }
++    }
++    Ok(out)
++}
++#[cfg(test)]
++mod tests {
++    use super::*;
++    #[test]
++    fn texture_rotation_and_zoom() {
++        let pack = Pack {
++            model: geometry(super::super::super::tests::GEO).unwrap(),
++            size: [1, 1],
++            pixels: vec![255, 0, 0, 255],
++            mappings: Value::Null,
++            program: None,
++        };
++        let a = raster(&pack, &[], 0., 1.).unwrap();
++        assert!(a.chunks_exact(4).any(|p| p[0] > 0 && p[3] == 255));
++        assert_ne!(a, raster(&pack, &[], 1., 1.).unwrap());
++        assert_ne!(a, raster(&pack, &[], 0., 0.65).unwrap());
++    }
++}
+diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
+index 2bf6ec7..b8e97f0 100644
+--- a/abi/nclr-wire-contract.json
++++ b/abi/nclr-wire-contract.json
+@@ -29,7 +29,7 @@
+     "crates/horizon-mod-api-gen/src/host/state_write_tests.rs": "4b7a83d1a5d1a26eb9c33c8c9b172bae5975153c42605aaea4fcb3161d417e75",
+     "crates/horizon-mod-api-gen/src/host_boundary.rs": "37f9fa3daee0e9eeb986aae3c2b6394ee8052a2ac8a78a85fd761169a64f3027",
+     "crates/horizon-mod-api-gen/src/host_param.rs": "89499773372a70340d3f6832291fbac1935e8fbd7581c0cdfb43e4bffb316ddb",
+-    "crates/horizon-mod-api-gen/src/index.rs": "b69af961399b7ba7bfe9102cfa53faf4b1436f839f0a2d7054909059296eadfb",
++    "crates/horizon-mod-api-gen/src/index.rs": "fa6d9876578a351cc6d551eaee614e02b2466fc7eb9288acd447b0bff068987b",
+     "crates/horizon-mod-api-gen/src/interface_cache_tests.rs": "26fe61fe21a3e1a59728155b28799c64fab6ee6b6f093c23ca6d47aa31cbf3d0",
+     "crates/horizon-mod-api-gen/src/internals.rs": "728f125c35def5b92af24980d939919ff915682e680704a122f493ae5a70619e",
+     "crates/horizon-mod-api-gen/src/internals_view.rs": "09c07bbf927df8c4b5a3e84e543ae39e31b58121555b70593dc1e9d8fd9b84f7",
+diff --git a/crates/horizon-mod-api-gen/src/index.rs b/crates/horizon-mod-api-gen/src/index.rs
+index c1c10ad..3ecce53 100644
+--- a/crates/horizon-mod-api-gen/src/index.rs
++++ b/crates/horizon-mod-api-gen/src/index.rs
+@@ -1,6 +1,10 @@
+ //! The Rust items the mod API's signatures name, found as rustc finds them: through each
+ //! module's items, `use`s and glob imports, into the crates `horizon-mod-api` builds on.
+-use std::{collections::HashMap, fs, path::Path};
++use std::{
++    collections::HashMap,
++    fs,
++    path::{Path, PathBuf},
++};
+ use syn::{Item, UseTree};
+ 
+ /// The crates whose items mod API signatures name: crate name and source directory.
+@@ -19,6 +23,9 @@ const CRATES: &[(&str, &str)] = &[
+ pub(super) struct Module {
+     pub(super) krate: &'static str,
+     pub(super) path: Vec<String>,
++    /// Directory to resolve a `#[path]` child against when this module itself
++    /// came from a `#[path]` source, whose file name no longer says that directory.
++    source_dir: Option<PathBuf>,
+     pub(super) items: Vec<Item>,
+ }
+ 
+@@ -141,10 +148,12 @@ impl<'a> Index<'a> {
+         if let Some(&id) = self.by_path.get(&(krate, path.to_vec())) {
+             return Ok(id);
+         }
++        let mut source_dir = None;
+         let items = match path.split_last() {
+             None => self.parse(krate, "lib.rs")?,
+             Some((last, parent)) => {
+                 let parent = self.module(krate, parent)?;
++                let parent_source_dir = self.modules[parent].source_dir.clone();
+                 let declared = self.modules[parent]
+                     .items
+                     .iter()
+@@ -158,15 +167,32 @@ impl<'a> Index<'a> {
+                     Some((Some((_, items)), _)) => self.expand_includes(items)?,
+                     // A generated `#[path]` is absolute.
+                     Some((None, Some(file))) if Path::new(&file).is_absolute() => {
++                        source_dir = Path::new(&file).parent().map(Path::to_path_buf);
+                         self.parse(krate, &file)?
+                     }
+                     // `#[path]` is relative to the declaring file's directory: `parent.rs`
+                     // sits beside it, `parent/mod.rs` below.
+                     Some((None, Some(file))) => {
++                        let mut candidates = Vec::new();
++                        if let Some(dir) = &parent_source_dir {
++                            candidates.push(dir.join(&file).to_string_lossy().into_owned());
++                        }
+                         let beside = parent_dir(&path[..path.len() - 1]);
+                         let below = parent_dir(path);
+-                        self.parse(krate, &format!("{beside}{file}"))
+-                            .or_else(|_| self.parse(krate, &format!("{below}{file}")))?
++                        candidates.push(format!("{beside}{file}"));
++                        candidates.push(format!("{below}{file}"));
++                        let (found, items) = candidates
++                            .into_iter()
++                            .find_map(|candidate| {
++                                self.parse(krate, &candidate)
++                                    .ok()
++                                    .map(|items| (candidate, items))
++                            })
++                            .ok_or_else(|| {
++                                format!("{}: module file not found", path.join("::"))
++                            })?;
++                        source_dir = Path::new(&found).parent().map(Path::to_path_buf);
++                        items
+                     }
+                     _ => {
+                         let dir = path.join("/");
+@@ -180,6 +206,7 @@ impl<'a> Index<'a> {
+         self.modules.push(Module {
+             krate,
+             path: path.to_vec(),
++            source_dir,
+             items,
+         });
+         self.by_path.insert((krate, path.to_vec()), id);

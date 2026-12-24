@@ -33,7 +33,11 @@ final class NCLRLauncherPageContent: NSObject {
         return host
     }
 
-    @objc static func virtualCursorURL() -> URL? { VirtualCursor.gameURL() }
+    @objc static func customVirtualCursorURL() -> URL? { VirtualCursor.customGameURL() }
+    @objc static func builtinVirtualCursorURL() -> URL? {
+        let style = UserDefaults.standard.string(forKey: VirtualCursor.styleKey)
+        return VirtualCursor.url(style == "dot" ? "dot" : "arrow")
+    }
     @objc static func virtualCursorPoints() -> Int { VirtualCursor.points }
 
     @objc static func resetHomeAppearance() {
@@ -543,9 +547,11 @@ private enum VirtualCursor {
 
     // The original ANI stays in Documents. The HUD gets one atomic snapshot
     // of the step table and lossless PNGs, so it never decodes in the draw loop.
-    static func gameURL() -> URL? {
-        guard let saved = UserDefaults.standard.string(forKey: styleKey), styles.contains(saved),
-              let file = url(saved), let art = try? read(file) else { return url("arrow") }
+    static func customGameURL() -> URL? {
+        guard let saved = UserDefaults.standard.string(forKey: styleKey),
+              saved != "arrow", saved != "dot",
+              let file = try? customFiles().first(where: { $0.lastPathComponent == saved }),
+              let art = try? read(file) else { return nil }
         if art.steps.isEmpty { return file }
         var cache = Data("NCA1".utf8)
         cache.appendWord(UInt32(art.frames.count))
@@ -555,7 +561,7 @@ private enum VirtualCursor {
             cache.appendWord(step.ticks)
         }
         for frame in art.frames {
-            guard let png = UIImage(cgImage: frame).pngData() else { return url("arrow") }
+            guard let png = UIImage(cgImage: frame).pngData() else { return nil }
             cache.appendWord(UInt32(png.count))
             cache.append(png)
         }
@@ -563,7 +569,7 @@ private enum VirtualCursor {
         do {
             try cache.write(to: temp, options: .atomic)
             return temp
-        } catch { return url("arrow") }
+        } catch { return nil }
     }
 
     static func importCursor(_ url: URL) throws -> (name: String, artwork: Artwork, duplicate: Bool) {
@@ -1442,6 +1448,15 @@ private struct LauncherPage: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     control("motion", intrinsic: true)
+                }
+                Divider().padding(.vertical, 12)
+                HStack(spacing: 14) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        eyebrow("启动器开场动画")
+                        text("关闭后，下次从桌面冷启动时直接进入主页，跳过开场动画和音效。", 12, .regular, "body")
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    control("launchIntro", intrinsic: true)
                 }
             }
             settingsCard(spacing: 5, horizontal: 14, vertical: 10) {

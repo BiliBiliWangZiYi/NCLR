@@ -1,0 +1,137 @@
+diff --git a/crates/horizon-client-render/src/gfx/pack_post.rs b/crates/horizon-client-render/src/gfx/pack_post.rs
+index 18de8a7..36eca37 100644
+--- a/crates/horizon-client-render/src/gfx/pack_post.rs
++++ b/crates/horizon-client-render/src/gfx/pack_post.rs
+@@ -536,6 +536,7 @@ struct Pass {
+     /// What `texture` reads instead of the block atlas.
+     atlas: Option<wgpu::TextureView>,
+     material_maps: bool,
++    terrain_edges: bool,
+     /// Draws the shared atlas's geometry: `normals` and `specular` are its paged maps
+     /// (`PackPost::set_paged_maps`), as its programs were translated to read them.
+     paged: bool,
+@@ -856,6 +857,7 @@ pub struct PackPost {
+     repeat: wgpu::Sampler,
+     nearest_repeat: wgpu::Sampler,
+     atlas_sampler: wgpu::Sampler,
++    terrain_sampler: wgpu::Sampler,
+     /// The anisotropy `atlas_sampler` was made with: 1 unless anisotropic filtering is on.
+     atlas_anisotropy: u16,
+     /// colortex buffers' (`SamplerKind::Buffer`).
+@@ -2065,6 +2067,7 @@ fn build_pass(
+     let mask = |flips: &[(u32, bool)]| flips.iter().filter(|f| f.1).fold(0u16, |m, f| m | 1 << f.0);
+     let mut p = p;
+     let program = p.program.take()?;
++    let terrain_edges = program.uses_terrain_edges();
+     let interface = &program.interface;
+     let draw = interface.draw;
+     let storage = !interface.images.is_empty() || !interface.buffers.is_empty();
+@@ -2407,6 +2410,7 @@ fn build_pass(
+         mipmaps: p.mipmaps,
+         draw,
+         atlas: geometry.and_then(|g| g.atlas.clone()),
++        terrain_edges,
+         material_maps: geometry.is_some_and(|g| g.material_maps) || atlas_maps,
+         paged: false,
+         ids: geometry.is_some_and(|g| g.ids.is_some()),
+@@ -2560,6 +2564,7 @@ fn build_compute(
+         mipmaps: 0,
+         draw: false,
+         atlas: None,
++        terrain_edges: false,
+         material_maps: atlas_maps,
+         paged: false,
+         ids: false,
+@@ -3794,6 +3799,13 @@ impl PackPost {
+             repeat: sampler(device, wgpu::FilterMode::Linear, wgpu::AddressMode::Repeat),
+             nearest_repeat: sampler(device, wgpu::FilterMode::Nearest, wgpu::AddressMode::Repeat),
+             atlas_sampler: device.create_sampler(&atlas_sampler_descriptor(1)),
++            // Only the subpixel transition needs interpolation. Minification
++            // and mip blending stay identical to the ordinary block atlas.
++            terrain_sampler: device.create_sampler(&wgpu::SamplerDescriptor {
++                label: Some("Terrain edge coverage"),
++                mag_filter: wgpu::FilterMode::Linear,
++                ..atlas_sampler_descriptor(1)
++            }),
+             atlas_anisotropy: 1,
+             buffer_sampler: device.create_sampler(&wgpu::SamplerDescriptor {
+                 label: Some("Shader pack buffers"),
+@@ -4122,6 +4134,9 @@ impl PackPost {
+                     SamplerKind::Nearest => &self.nearest,
+                     SamplerKind::Repeat => &self.repeat,
+                     SamplerKind::NearestRepeat => &self.nearest_repeat,
++                    SamplerKind::Atlas if pass.terrain_edges && self.atlas_anisotropy == 1 => {
++                        &self.terrain_sampler
++                    }
+                     SamplerKind::Atlas => &self.atlas_sampler,
+                     SamplerKind::Buffer => &self.buffer_sampler,
+                     SamplerKind::Comparison => shadow.map_or(&self.shadow.1, |t| &t.comparison),
+diff --git a/crates/horizon-client-render/src/gfx/pack_post.wgsl b/crates/horizon-client-render/src/gfx/pack_post.wgsl
+index 552ab90..af4de59 100644
+--- a/crates/horizon-client-render/src/gfx/pack_post.wgsl
++++ b/crates/horizon-client-render/src/gfx/pack_post.wgsl
+@@ -68,10 +68,13 @@ fn fs_copy(v: Full) -> @location(0) vec4<f32> {
+     let footprint = (abs(dx) + abs(dy)) * size;
+     let texel = v.uv * size;
+     let delta = texel - floor(texel) - 0.5;
+-    // Keep at least half a texel of transition to avoid shimmering in motion.
++    // Keep the transition width capped at 2x. Ease the shoulders of the
++    // ramp towards texel centers without overshoot or extra texture reads.
+     let gain = 1.0 / clamp(footprint, vec2(0.5), vec2(1.0));
+-    let center = floor(texel) + 0.5;
+-    let at = center + sign(delta) * max(vec2(0.0), 0.5 - (0.5 - abs(delta)) * gain);
++    let ramp = max(vec2(0.0), 0.5 - (0.5 - abs(delta)) * gain);
++    let ease = (gain - 1.0) * 0.45;
++    let weight = ramp - ease * ramp * (1.0 - ramp) * (1.0 - 2.0 * ramp);
++    let at = floor(texel) + 0.5 + sign(delta) * weight;
+     let uv = select(v.uv, at / size, footprint < vec2(0.999));
+     return textureSampleGrad(source, linear, uv, dx, dy);
+ }
+diff --git a/crates/horizon-shaders/src/translate/mod.rs b/crates/horizon-shaders/src/translate/mod.rs
+index 7519c3e..db578f3 100644
+--- a/crates/horizon-shaders/src/translate/mod.rs
++++ b/crates/horizon-shaders/src/translate/mod.rs
+@@ -147,6 +147,21 @@ pub struct Program {
+     pub notes: Vec<Error>,
+ }
+
++impl Program {
++    /// Use magnification filtering only for programs that actually call
++    /// the terrain coverage helper. Ignore its explicit-bias overload.
++    pub fn uses_terrain_edges(&self) -> bool {
++        let fragment = &self.fragment;
++        fragment.functions.iter().map(|(_, f)| f)
++            .chain(fragment.entry_points.iter().map(|e| &e.function))
++            .any(|f| f.expressions.iter().any(|(_, expr)| {
++                let naga::Expression::CallResult(handle) = expr else { return false };
++                let called = &fragment.functions[*handle];
++                called.name.as_deref() == Some("hz_terrainRead") && called.arguments.len() == 3
++            }))
++    }
++}
++
+ /// Where the program draws, which decides the conventions of 5.5.
+ #[derive(Clone, Copy, Debug, PartialEq)]
+ pub enum Target {
+@@ -2546,6 +2561,7 @@ void main() {
+             };
+             let p = super::translate(&v, &f, Target::Buffers, Some(&inputs), shadow)
+                 .unwrap_or_else(|e| panic!("{e:?}"));
++            assert_eq!(p.uses_terrain_edges(), expected != 0);
+             let bodies: String = p.fragment.functions.iter()
+                 .map(|(_, f)| format!("{:?}", f.body))
+                 .chain([format!("{:?}", p.fragment.entry_points[0].function.body)])
+diff --git a/crates/horizon-shaders/src/translate/rewrite.rs b/crates/horizon-shaders/src/translate/rewrite.rs
+index 82e351a..08542bb 100644
+--- a/crates/horizon-shaders/src/translate/rewrite.rs
++++ b/crates/horizon-shaders/src/translate/rewrite.rs
+@@ -1326,6 +1326,9 @@ vec4 hz_terrainRead(texture2D t, sampler s, vec2 uv) {
+     vec2 size = vec2(textureSize(sampler2D(t, s), 0));
+     vec2 dx = dFdx(uv), dy = dFdy(uv);
+     vec2 span = clamp((abs(dx) + abs(dy)) * size, vec2(0.001), vec2(1.0));
++    // Cover up to 1.6 screen pixels along a moving edge. The ramp
++    // converges to one texel at 1:1 without softening minified axes.
++    span *= 1.0 + 0.6 * (1.0 - span);
+     vec2 p = uv * size;
+     vec2 edge = floor(p + 0.5);
+     vec2 at = edge + clamp((p - edge) / span, vec2(-0.5), vec2(0.5));

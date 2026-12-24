@@ -1,0 +1,222 @@
+diff --git a/crates/horizon-client-render/src/gfx.rs b/crates/horizon-client-render/src/gfx.rs
+--- a/crates/horizon-client-render/src/gfx.rs
++++ b/crates/horizon-client-render/src/gfx.rs
+@@ -6278,4 +6278,42 @@
+         }
+     }
++    /// UIKit has deactivated this app. Stop the independent presenter before
++    /// draining work. Never submit a new frame just to wait for old work.
++    #[cfg(target_os = "ios")]
++    pub fn ios_pause_rendering(&mut self) {
++        self.frame_gen.stop();
++        self.queue.wait();
++        if let Err(error) = self.device.poll(wgpu::PollType::Wait {
++            submission_index: None,
++            timeout: Some(std::time::Duration::from_millis(150)),
++        }) {
++            log::warn!("NCLR: iOS GPU drain incomplete on suspension: {error}");
++        }
++    }
++
++    /// Run once on reactivation, even when UIKit kept the same drawable size.
++    /// Retain the section arenas and rebuild just the frame-dependent uploads.
++    #[cfg(target_os = "ios")]
++    pub fn ios_resume_rendering(&mut self) {
++        if !self.device_lost() {
++            self.reset_shader_pack_history();
++            self.frame_lost = true; // draw_frame calls upload_again before any world passes.
++            if self.surface.is_some() && self.frame_export.is_none() {
++                let size = self.window.inner_size();
++                // Invalidate the depth binding even for a zero-size transition.
++                // resize retries at the next drawable size if this one is invalid.
++                if let Some(cull) = &mut self.cull {
++                    cull.forget_depth();
++                }
++                self.depth = None;
++                self.resize(size.width, size.height);
++                if !self.suspended {
++                    self.surface_unconfigured = self.configure_failed;
++                }
++            }
++        }
++        self.window.request_redraw();
++    }
++
+     /// Follows the window to `width` x `height`. A size the swapchain can't take
+     /// ([`drawable_size`]) keeps the last one and draws nothing until the next.
+diff --git a/crates/horizon-client/src/game/runtime/loading_screen.rs b/crates/horizon-client/src/game/runtime/loading_screen.rs
+--- a/crates/horizon-client/src/game/runtime/loading_screen.rs
++++ b/crates/horizon-client/src/game/runtime/loading_screen.rs
+@@ -45,4 +45,7 @@
+     }
+     let mut app = app_hook::app_for(game);
++    #[cfg(target_os = "ios")]
++    let result = EventLoop::new()?.run_app(&mut ios_lifecycle::Guard::new(&mut app));
++    #[cfg(not(target_os = "ios"))]
+     let result = EventLoop::new()?.run_app(&mut app);
+     game = app.into_game();
+@@ -642,4 +645,153 @@
+ }
+
++/// An app may be inactive while the shell keeps its network session alive.
++/// WillEnterForeground only unoccludes the window. Wait for DidBecomeActive
++/// (winit Resumed) before allowing the next frame.
++#[cfg(any(target_os = "ios", test))]
++#[derive(Default)]
++struct IosPause {
++    inactive: bool,
++}
++
++#[cfg(any(target_os = "ios", test))]
++impl IosPause {
++    fn enter(&mut self) -> bool {
++        !std::mem::replace(&mut self.inactive, true)
++    }
++
++    fn leave(&mut self) -> bool {
++        std::mem::take(&mut self.inactive)
++    }
++
++    fn blocks(&self, event: &WindowEvent) -> bool {
++        self.inactive && matches!(event, WindowEvent::RedrawRequested | WindowEvent::Resized(_)
++            | WindowEvent::ScaleFactorChanged { .. })
++    }
++}
++
++#[cfg(test)]
++#[test]
++fn ios_activation_is_the_only_way_to_restart_drawing() {
++    let mut pause = IosPause::default();
++    let redraw = WindowEvent::RedrawRequested;
++    let resize = WindowEvent::Resized(winit::dpi::PhysicalSize::new(960, 448));
++    assert!(!pause.leave()); // initial launch
++    for _ in 0..3 {
++        assert!(pause.enter());
++        assert!(!pause.enter()); // Suspended followed by Occluded(true)
++        assert!(pause.blocks(&redraw));
++        assert!(pause.blocks(&resize));
++        assert!(!pause.blocks(&WindowEvent::CloseRequested));
++        assert!(!pause.blocks(&WindowEvent::Occluded(false)));
++        assert!(pause.blocks(&redraw));
++        assert!(pause.leave());
++        assert!(!pause.leave());
++        assert!(!pause.blocks(&redraw));
++        assert!(!pause.blocks(&resize));
++    }
++}
++
++#[cfg(target_os = "ios")]
++pub(super) mod ios_lifecycle {
++    use super::*;
++
++    trait Host: ApplicationHandler {
++        fn renderer_mut(&mut self) -> Option<&mut Renderer>;
++        fn reset_frame_clock(&mut self);
++    }
++
++    impl Host for App {
++        fn renderer_mut(&mut self) -> Option<&mut Renderer> {
++            match self {
++                App::Loading(loading) => loading.renderer.as_mut(),
++                App::Ready(game) => game.game().renderer.as_mut(),
++            }
++        }
++
++        fn reset_frame_clock(&mut self) {
++            if let App::Ready(game) = self {
++                game.game().previous = Instant::now();
++            }
++        }
++    }
++
++    impl<'a> Host for Box<dyn GameApp<'a> + 'a> {
++        fn renderer_mut(&mut self) -> Option<&mut Renderer> {
++            self.game().renderer.as_mut()
++        }
++
++        fn reset_frame_clock(&mut self) {
++            self.game().previous = Instant::now();
++        }
++    }
++
++    pub(in crate::game) struct Guard<'a, A> {
++        app: &'a mut A,
++        pause: IosPause,
++    }
++
++    impl<'a, A> Guard<'a, A> {
++        pub(in crate::game) fn new(app: &'a mut A) -> Self {
++            Self { app, pause: IosPause::default() }
++        }
++    }
++
++    impl<A: Host> ApplicationHandler for Guard<'_, A> {
++        fn suspended(&mut self, event_loop: &ActiveEventLoop) {
++            if !self.pause.enter() {
++                return;
++            }
++            event_loop.set_control_flow(ControlFlow::Wait);
++            if let Some(renderer) = self.app.renderer_mut() {
++                renderer.ios_pause_rendering();
++            }
++            self.app.suspended(event_loop);
++            log::info!("NCLR: iOS drawing paused");
++        }
++
++        fn resumed(&mut self, event_loop: &ActiveEventLoop) {
++            if self.pause.leave() {
++                if let Some(renderer) = self.app.renderer_mut() {
++                    renderer.ios_resume_rendering();
++                }
++                // Time spent inactive is not a camera or upload-pacing step.
++                self.app.reset_frame_clock();
++                event_loop.set_control_flow(ControlFlow::Poll);
++                log::info!("NCLR: iOS drawing resumed, refreshing frame resources");
++            }
++            self.app.resumed(event_loop);
++        }
++
++        fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
++            if matches!(event, WindowEvent::Occluded(true)) {
++                self.suspended(event_loop);
++            }
++            if !self.pause.blocks(&event) {
++                self.app.window_event(event_loop, id, event);
++            }
++        }
++
++        fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
++            if self.pause.inactive {
++                event_loop.set_control_flow(ControlFlow::Wait);
++            } else {
++                self.app.about_to_wait(event_loop);
++            }
++        }
++
++        fn device_event(&mut self, event_loop: &ActiveEventLoop, id: DeviceId, event: DeviceEvent) {
++            self.app.device_event(event_loop, id, event);
++        }
++
++        fn memory_warning(&mut self, event_loop: &ActiveEventLoop) {
++            self.app.memory_warning(event_loop);
++        }
++
++        fn exiting(&mut self, event_loop: &ActiveEventLoop) {
++            self.app.exiting(event_loop);
++        }
++    }
++}
++
+ impl ApplicationHandler for App {
+     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+diff --git a/crates/horizon-client/src/game/runtime/resource_loader.rs b/crates/horizon-client/src/game/runtime/resource_loader.rs
+--- a/crates/horizon-client/src/game/runtime/resource_loader.rs
++++ b/crates/horizon-client/src/game/runtime/resource_loader.rs
+@@ -317,4 +317,7 @@
+     let event_loop = EventLoop::new()?;
+     log::info!("Horizon: startup: event loop created; running the app");
++    #[cfg(target_os = "ios")]
++    let result = event_loop.run_app(&mut super::loading_screen::ios_lifecycle::Guard::new(&mut app));
++    #[cfg(not(target_os = "ios"))]
+     let result = event_loop.run_app(&mut app);
+     log::info!("Horizon: startup: event loop returned");

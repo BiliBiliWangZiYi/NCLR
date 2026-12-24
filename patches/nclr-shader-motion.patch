@@ -1,0 +1,208 @@
+diff --git a/crates/horizon-client-render/src/dynamic_resolution.rs b/crates/horizon-client-render/src/dynamic_resolution.rs
+index e11357f..95e33a7 100644
+--- a/crates/horizon-client-render/src/dynamic_resolution.rs
++++ b/crates/horizon-client-render/src/dynamic_resolution.rs
+@@ -140,13 +140,15 @@ impl DynamicResolution {
+         }
+         let next = if sample > target * DOWN_ABOVE && now > floor {
+             now.saturating_sub(active_pace.step()).max(floor)
+-        } else if self.stable_windows >= 3 {
++        } else if self.stable_windows >= (if pace == Pace::Gentle { 5 } else { 3 }) {
+             self.stable_windows = 0;
+             (now + Pace::Quick.step()).min(100)
+         } else if has_gpu && now < 100 {
+             let up = (now + pace.step()).min(100);
+             let grown = (up as f32 / now as f32).powi(2);
+-            if sample * grown < target * UP_BELOW {
++            // Leave room for history rebuilds and workload changes after a pack resize.
++            let ceiling = if pace == Pace::Gentle { 0.85 } else { UP_BELOW };
++            if sample * grown < target * ceiling {
+                 up
+             } else {
+                 now
+@@ -232,6 +234,13 @@ mod tests {
+         assert_eq!(d.scale(75), 75);
+     }
+ 
++    #[test]
++    fn pack_avoids_marginal_upshift_but_still_recovers() {
++        let mut d = DynamicResolution::new();
++        assert_eq!(run(&mut d, 12_000.0, 12.0, 12.0, 70, Pace::Gentle), None);
++        assert_eq!(run(&mut d, 4_000.0, 9.0, 9.0, 70, Pace::Gentle), Some(80));
++    }
++
+     #[test]
+     fn the_gentle_pace_takes_big_steps_and_long_rests() {
+         let mut d = DynamicResolution::new();
+diff --git a/crates/horizon-client-render/src/gfx/pack_post.rs b/crates/horizon-client-render/src/gfx/pack_post.rs
+index 36eca37..a5779a9 100644
+--- a/crates/horizon-client-render/src/gfx/pack_post.rs
++++ b/crates/horizon-client-render/src/gfx/pack_post.rs
+@@ -3799,10 +3799,11 @@ impl PackPost {
+             repeat: sampler(device, wgpu::FilterMode::Linear, wgpu::AddressMode::Repeat),
+             nearest_repeat: sampler(device, wgpu::FilterMode::Nearest, wgpu::AddressMode::Repeat),
+             atlas_sampler: device.create_sampler(&atlas_sampler_descriptor(1)),
+-            // Only the subpixel transition needs interpolation. Minification
+-            // and mip blending stay identical to the ordinary block atlas.
++            // Match both sides of LOD zero: on a slope the minor axis can
++            // still be magnified when the major axis starts minifying.
+             terrain_sampler: device.create_sampler(&wgpu::SamplerDescriptor {
+                 label: Some("Terrain edge coverage"),
++                min_filter: wgpu::FilterMode::Linear,
+                 mag_filter: wgpu::FilterMode::Linear,
+                 ..atlas_sampler_descriptor(1)
+             }),
+diff --git a/crates/horizon-client-render/src/gfx/pack_post.wgsl b/crates/horizon-client-render/src/gfx/pack_post.wgsl
+index af4de59..934fd58 100644
+--- a/crates/horizon-client-render/src/gfx/pack_post.wgsl
++++ b/crates/horizon-client-render/src/gfx/pack_post.wgsl
+@@ -66,6 +66,10 @@ fn fs_copy(v: Full) -> @location(0) vec4<f32> {
+     let dx = dpdx(v.uv);
+     let dy = dpdy(v.uv);
+     let footprint = (abs(dx) + abs(dy)) * size;
++    // Fullscreen affine UVs have the same footprint across the draw.
++    if all(footprint >= vec2(0.999)) {
++        return textureSampleGrad(source, linear, v.uv, dx, dy);
++    }
+     let texel = v.uv * size;
+     let delta = texel - floor(texel) - 0.5;
+     // Keep the transition width capped at 2x. Ease the shoulders of the
+diff --git a/crates/horizon-client-render/src/gfx/world_post.rs b/crates/horizon-client-render/src/gfx/world_post.rs
+index 9360050..064f990 100644
+--- a/crates/horizon-client-render/src/gfx/world_post.rs
++++ b/crates/horizon-client-render/src/gfx/world_post.rs
+@@ -511,12 +511,9 @@ impl Post {
+         self.taa_resources.is_some()
+     }
+ 
+-    /// The world's rendered size and the size it is shown at (TAA's history), smaller by the
+-    /// upscaling ratio `pack` renders it for (`prepare`).
++    /// Java packs bypass engine TAA. Only reduce resolution for an active resolve.
+     fn sizes(&self, window: [u32; 2], pack: bool) -> ([u32; 2], [u32; 2]) {
+-        let upscale = if pack {
+-            self.upscale
+-        } else if self.taa_on {
++        let upscale = if !pack && self.taa_on {
+             self.taa_upscale()
+         } else {
+             1.0
+@@ -662,11 +659,7 @@ impl Post {
+     /// The world's colour and depth targets this frame, or `None` to draw
+     /// it straight to the screen.
+     /// `always`: a target even at scale 1 without anti-aliasing (a shader pack reads it).
+-    /// `pack`: a `shaders/` pack reads the world, so it renders at the Upscaling ratio's share
+-    /// of the window — the pack's own copy of it stretches the smaller picture back, and TAA,
+-    /// which would divide for the same reason, never runs under it. Frame generation and a
+-    /// native (API 0.2) pack also read the world but stretch nothing themselves: `false` keeps
+-    /// them, and a frame without a pack, at TAA's sizes.
++    /// `pack`: Java packs use the selected world scale without TAA reconstruction.
+     #[cfg(test)]
+     pub fn prepare(
+         &mut self,
+@@ -1294,11 +1287,8 @@ mod tests {
+         }
+     }
+ 
+-    /// A `shaders/` pack's own copy of the world stretches the smaller picture back to the
+-    /// window, so the world renders at the Upscaling ratio's share of it: 1280×720 at
+-    /// Performance's 2 is 640×360 (#16757). Without the pack the sizes stay what they were.
+     #[test]
+-    fn a_shaders_pack_s_world_renders_at_the_upscaling_ratio() {
++    fn java_pack_uses_world_scale_without_taa_downsampling() {
+         let _gpu = crate::gfx::test_gpu::lock();
+         let Some((device, _)) = test_device() else {
+             eprintln!("Upscaling pack GPU skipped: no test device");
+@@ -1307,7 +1297,11 @@ mod tests {
+         let mut post = Post::new(&device, wgpu::TextureFormat::Rgba8Unorm);
+         post.upscale = 2.0;
+         let _ = post.prepare(&device, [1280, 720], true, true);
+-        assert_eq!(post.size(), Some([640, 360]));
++        assert_eq!(post.size(), Some([1280, 720]));
++        post.scale = 0.75;
++        let _ = post.prepare(&device, [1280, 720], true, true);
++        assert_eq!(post.size(), Some([960, 540]));
++        post.scale = 1.0;
+         let _ = post.prepare(&device, [1280, 720], true, false);
+         assert_eq!(post.size(), Some([1280, 720]));
+     }
+diff --git a/crates/horizon-shaders/src/translate/mod.rs b/crates/horizon-shaders/src/translate/mod.rs
+index db578f3..a0374de 100644
+--- a/crates/horizon-shaders/src/translate/mod.rs
++++ b/crates/horizon-shaders/src/translate/mod.rs
+@@ -149,7 +149,7 @@ pub struct Program {
+ 
+ impl Program {
+     /// Use magnification filtering only for programs that actually call
+-    /// the terrain coverage helper. Ignore its explicit-bias overload.
++    /// the terrain coverage helper. All overloads share the same filter.
+     pub fn uses_terrain_edges(&self) -> bool {
+         let fragment = &self.fragment;
+         fragment.functions.iter().map(|(_, f)| f)
+@@ -157,7 +157,7 @@ impl Program {
+             .any(|f| f.expressions.iter().any(|(_, expr)| {
+                 let naga::Expression::CallResult(handle) = expr else { return false };
+                 let called = &fragment.functions[*handle];
+-                called.name.as_deref() == Some("hz_terrainRead") && called.arguments.len() == 3
++                called.name.as_deref() == Some("hz_terrainRead")
+             }))
+     }
+ }
+@@ -2550,7 +2550,7 @@ void main() {
+         let v = preprocess(&pack, "gbuffers_terrain.vsh", &m);
+         let f = preprocess(&pack, "gbuffers_terrain.fsh", &m);
+         for (attr, shadow, expected) in [
+-            ("at_midBlock", false, 3),
++            ("at_midBlock", false, 4),
+             ("horizonTier", false, 0),
+             ("at_midBlock", true, 0),
+         ] {
+diff --git a/crates/horizon-shaders/src/translate/rewrite.rs b/crates/horizon-shaders/src/translate/rewrite.rs
+index 08542bb..9d42f07 100644
+--- a/crates/horizon-shaders/src/translate/rewrite.rs
++++ b/crates/horizon-shaders/src/translate/rewrite.rs
+@@ -542,7 +542,7 @@ impl Stage<'_> {
+             }
+             if sampler.is_some()
+                 && calls.last().is_some_and(|&(callee, _, arg)| {
+-                    arg == 0 && matches!(callee, "texture" | "texture2D")
++                    arg == 0 && matches!(callee, "texture" | "texture2D" | "textureGrad" | "texture2DGrad" | "texture2DGradARB")
+                 })
+                 && prev(i).is_some_and(|j| self.tokens[j] == "(")
+                 && next(i).is_some_and(|j| self.tokens[j] == ",")
+@@ -631,7 +631,7 @@ impl Stage<'_> {
+                 continue;
+             }
+             if called
+-                && matches!(t, "texture" | "texture2D")
++                && matches!(t, "texture" | "texture2D" | "textureGrad" | "texture2DGrad" | "texture2DGradARB")
+                 && let Some(a) = next(i).and_then(next)
+                 && next(a).is_some_and(|j| self.tokens[j] == ",")
+                 && terrain(a, &params, &hidden)
+@@ -1322,9 +1322,8 @@ pub(super) fn attribute_value(name: &str, ty: &str) -> String {
+ // Match terrain.wgsl's magnification rule while preserving the original
+ // derivatives for mip choice and grazing-angle anisotropic filtering.
+ const TERRAIN_READ: &str = r#"
+-vec4 hz_terrainRead(texture2D t, sampler s, vec2 uv) {
++vec4 hz_terrainSample(texture2D t, sampler s, vec2 uv, vec2 dx, vec2 dy) {
+     vec2 size = vec2(textureSize(sampler2D(t, s), 0));
+-    vec2 dx = dFdx(uv), dy = dFdy(uv);
+     vec2 span = clamp((abs(dx) + abs(dy)) * size, vec2(0.001), vec2(1.0));
+     // Cover up to 1.6 screen pixels along a moving edge. The ramp
+     // converges to one texel at 1:1 without softening minified axes.
+@@ -1334,7 +1333,15 @@ vec4 hz_terrainRead(texture2D t, sampler s, vec2 uv) {
+     vec2 at = edge + clamp((p - edge) / span, vec2(-0.5), vec2(0.5));
+     return textureGrad(sampler2D(t, s), at / size, dx, dy);
+ }
++vec4 hz_terrainRead(texture2D t, sampler s, vec2 uv) {
++    return hz_terrainSample(t, s, uv, dFdx(uv), dFdy(uv));
++}
++vec4 hz_terrainRead(texture2D t, sampler s, vec2 uv, vec2 dx, vec2 dy) {
++    return hz_terrainSample(t, s, uv, dx, dy);
++}
+ vec4 hz_terrainRead(texture2D t, sampler s, vec2 uv, float bias) {
+-    return texture(sampler2D(t, s), uv, bias);
++    // Scaling both derivatives shifts LOD without changing anisotropy.
++    float scale = exp2(clamp(bias, -16.0, 16.0));
++    return hz_terrainSample(t, s, uv, dFdx(uv) * scale, dFdy(uv) * scale);
+ }
+ "#;

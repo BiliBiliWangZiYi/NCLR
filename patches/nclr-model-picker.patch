@@ -1,0 +1,653 @@
+diff --git a/crates/horizon-mod-api/src/local_pack.rs b/crates/horizon-mod-api/src/local_pack.rs
+--- a/crates/horizon-mod-api/src/local_pack.rs
++++ b/crates/horizon-mod-api/src/local_pack.rs
+@@ -95,6 +95,156 @@
+     let a = v.as_array().filter(|x| x.len() == 2).ok_or("expected uv")?;
+     Ok([num(&a[0])?, num(&a[1])?])
+ }
++fn mesh(
++    m: &Value,
++    pivot: Vec3,
++    tex: [f32; 2],
++    left: usize,
++    out: &mut Vec<ModelPolygon>,
++) -> Result<()> {
++    let ps = m["positions"].as_array().ok_or("positions")?;
++    let ns = m["normals"].as_array().ok_or("normals")?;
++    let us = m["uvs"].as_array().ok_or("uvs")?;
++    let scale = match m.get("normalized_uvs") {
++        None => tex,
++        Some(Value::Bool(true)) => [1., 1.],
++        Some(Value::Bool(false)) => tex,
++        _ => return Err("normalized_uvs".into()),
++    };
++    let mut emit = |corners: &[[usize; 3]]| -> Result<()> {
++        if out.len() >= left || !(3..=4).contains(&corners.len()) {
++            return Err("mesh face count or arity".into());
++        }
++        let mut vertices = [ModelVertex::new([0.; 3], 0., 0.); 4];
++        let mut normal = Vec3::ZERO;
++        for (i, &[p, n, u]) in corners.iter().enumerate() {
++            let pos = xyz(ps.get(p).ok_or("position index")?)? - pivot;
++            let uv = uv(us.get(u).ok_or("uv index")?)?;
++            normal += xyz(ns.get(n).ok_or("normal index")?)?
++                .try_normalize()
++                .ok_or("zero normal")?;
++            vertices[i] = ModelVertex::new(pos.to_array(), uv[0] / scale[0], uv[1] / scale[1]);
++        }
++        if corners.len() == 3 {
++            vertices[3] = vertices[2]
++        }
++        out.push(ModelPolygon::new(
++            vertices,
++            normal
++                .try_normalize()
++                .ok_or("invalid face normal")?
++                .to_array(),
++        ));
++        Ok(())
++    };
++    match &m["polys"] {
++        Value::String(kind) => {
++            let width = match kind.as_str() {
++                "tri_list" => 3,
++                "quad_list" => 4,
++                _ => return Err("mesh list type".into()),
++            };
++            if ps.len() != ns.len()
++                || ps.len() != us.len()
++                || ps.is_empty()
++                || ps.len() % width != 0
++            {
++                return Err("mesh list lengths".into());
++            }
++            for start in (0..ps.len()).step_by(width) {
++                let indices: [[usize; 3]; 4] = std::array::from_fn(|i| [start + i; 3]);
++                emit(&indices[..width])?;
++            }
++        }
++        Value::Array(polys) if !polys.is_empty() && polys.len() <= left => {
++            for poly in polys {
++                let a = poly
++                    .as_array()
++                    .filter(|a| (3..=4).contains(&a.len()))
++                    .ok_or("mesh polygon")?;
++                let mut indices = [[0; 3]; 4];
++                for (dst, corner) in indices.iter_mut().zip(a) {
++                    let triple = corner
++                        .as_array()
++                        .filter(|v| v.len() == 3)
++                        .ok_or("mesh corner")?;
++                    for (index, value) in dst.iter_mut().zip(triple) {
++                        *index = value
++                            .as_u64()
++                            .and_then(|n| usize::try_from(n).ok())
++                            .ok_or("mesh index")?;
++                    }
++                }
++                emit(&indices[..a.len()])?;
++            }
++        }
++        _ => return Err("mesh polygons".into()),
++    }
++    Ok(())
++}
++
++#[path = "skin_picker.rs"]
++pub mod picker;
++
++#[cfg(test)]
++mod mesh_tests {
++    use super::*;
++    use serde_json::json;
++    fn triangle() -> Value {
++        json!({"positions":[[1,0,0],[2,0,0],[1,1,0]],"normals":[[0,0,1],[0,0,1],[0,0,1]],"uvs":[[0,0],[8,0],[0,8]],"polys":"tri_list"})
++    }
++    #[test]
++    fn mixed_geometry() {
++        let mut doc: Value = serde_json::from_slice(super::tests::GEO).unwrap();
++        doc["minecraft:geometry"][0]["bones"][1]["poly_mesh"] = triangle();
++        let model = geometry(&serde_json::to_vec(&doc).unwrap()).unwrap();
++        let polys = &model.get_child("body").unwrap().polygons;
++        assert_eq!(polys.len(), 7);
++        let v = &polys[0].vertices;
++        assert_eq!(v[0].pos, [1., -3., 0.]);
++        assert_eq!(v[1].u, 0.5);
++        assert_eq!(v[2].pos, v[3].pos);
++    }
++    #[test]
++    fn indexed_and_flat_quads() {
++        let mut m = triangle();
++        m["positions"][2] = json!([2, 1, 0]);
++        for k in ["positions", "normals", "uvs"] {
++            let last = m[k][2].clone();
++            m[k].as_array_mut().unwrap().push(last);
++        }
++        m["positions"][3] = json!([1, 1, 0]);
++        m["uvs"][3] = json!([0.25, 1]);
++        m["normalized_uvs"] = json!(true);
++        for p in [
++            json!("quad_list"),
++            json!([[[0, 0, 3], [1, 0, 1], [2, 0, 2], [3, 0, 0]]]),
++        ] {
++            m["polys"] = p;
++            let mut out = vec![];
++            mesh(&m, Vec3::ZERO, [16.; 2], 1, &mut out).unwrap();
++            assert_eq!(
++                out[0].vertices[if m["polys"].is_string() { 3 } else { 0 }].u,
++                0.25
++            );
++            assert_eq!(out[0].normal, [0., 0., 1.]);
++        }
++    }
++    #[test]
++    fn invalid_indices_and_budget() {
++        let mut m = triangle();
++        assert!(mesh(&m, Vec3::ZERO, [1.; 2], 0, &mut vec![]).is_err());
++        for bad in [
++            json!("quad_list"),
++            json!([[[0, 0, 0], [1, 0, 0], [2, 0, 4294967296u64]]]),
++            json!([[[0, 0, 0], [1, -1, 0], [2, 0, 0]]]),
++        ] {
++            m["polys"] = bad;
++            assert!(mesh(&m, Vec3::ZERO, [1.; 2], 1, &mut vec![]).is_err());
++        }
++    }
++}
++
+ fn cube(
+     c: &Value,
+     b: &Value,
+@@ -220,9 +370,6 @@
+             .as_str()
+             .filter(|n| !n.is_empty() && n.len() <= 128 && !n.contains('/'))
+             .ok_or("bone name")?;
+-        if b.get("poly_mesh").is_some() {
+-            return Err("poly_mesh is unsupported".into());
+-        }
+         let pivot = opt(b, "pivot")?;
+         let r = opt(b, "rotation")? * std::f32::consts::PI / 180.;
+         let parent = b
+@@ -231,6 +378,10 @@
+             .transpose()?
+             .unwrap_or("");
+         let mut polys = vec![];
++        if let Some(m) = b.get("poly_mesh") {
++            mesh(m, pivot, tex, 8192 - faces, &mut polys)?;
++            faces += polys.len();
++        }
+         if let Some(cubes) = b.get("cubes") {
+             for c in cubes.as_array().ok_or("cube list")? {
+                 let before = polys.len();
+@@ -457,7 +608,7 @@
+     use mod_api::{ConfigEntry, ConfigFileError, ConfigStat, KeptModel};
+     use std::cell::RefCell;
+     #[derive(Default)]
+-    struct Disk(RefCell<Map<String, Vec<u8>>>);
++    pub(super) struct Disk(RefCell<Map<String, Vec<u8>>>);
+     type Io<T> = std::result::Result<T, ConfigFileError>;
+     impl ConfigFiles for Disk {
+         fn read(&self, p: &ConfigPath) -> Io<Vec<u8>> {
+@@ -481,8 +632,18 @@
+                 .into()
+             }))
+         }
+-        fn list(&self, _: &ConfigPath, _: Option<&str>, _: u32) -> Io<Vec<ConfigEntry>> {
+-            unreachable!()
++        fn list(&self, p: &ConfigPath, after: Option<&str>, _: u32) -> Io<Vec<ConfigEntry>> {
++            if after.is_some() {
++                return Ok(vec![]);
++            }
++            let file = path(p.as_str(), "ysm.json").unwrap();
++            Ok(vec![
++                mod_api::__private::built::ConfigEntry {
++                    name: "ysm.json".into(),
++                    stat: self.stat(&file)?.unwrap(),
++                }
++                .into(),
++            ])
+         }
+         fn delete(&self, _: &ConfigPath) -> Io<()> {
+             unreachable!()
+@@ -491,7 +652,7 @@
+     fn id(name: &str) -> Identifier {
+         Identifier::from_parts("maid", name).unwrap()
+     }
+-    const GEO:&[u8]=br#"{"minecraft:geometry":[{"description":{"texture_width":16,"texture_height":16},"bones":[{"name":"tail","parent":"body","pivot":[0,5,0],"cubes":[{"origin":[0,5,0],"size":[1,2,3],"uv":{"north":{"uv":[1,2],"uv_size":[1,2]}}}]},{"name":"body","pivot":[0,3,0],"cubes":[{"origin":[0,0,0],"size":[2,3,2],"uv":[0,0]}]}]}]}"#;
++    pub(super) const GEO:&[u8]=br#"{"minecraft:geometry":[{"description":{"texture_width":16,"texture_height":16},"bones":[{"name":"tail","parent":"body","pivot":[0,5,0],"cubes":[{"origin":[0,5,0],"size":[1,2,3],"uv":{"north":{"uv":[1,2],"uv_size":[1,2]}}}]},{"name":"body","pivot":[0,3,0],"cubes":[{"origin":[0,0,0],"size":[2,3,2],"uv":[0,0]}]}]}]}"#;
+     #[test]
+     fn load_open_animated_pack() {
+         let d = Disk::default();
+diff --git a/crates/horizon-mod-api/src/skin_picker.rs b/crates/horizon-mod-api/src/skin_picker.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/horizon-mod-api/src/skin_picker.rs
+@@ -0,0 +1,428 @@
++//! In-game picker for local packs. Keep one instance per mod screen.
++use super::*;
++use mod_api::{
++    Flow, ScreenMouseButtonPressedPreEvent, ScreenRenderPostEvent, Text,
++    client::widgets::{Button, Outcome, WidgetId, Widgets},
++};
++
++#[derive(Clone)]
++struct Row {
++    dir: String,
++    texture: usize,
++    label: String,
++    id: Identifier,
++}
++fn row(namespace: &str, dir: &str, texture: usize, file: &str) -> Result<Row> {
++    let key: String = dir.bytes().map(|b| format!("{b:02x}")).collect();
++    let id = Identifier::from_parts(namespace, &format!("local/p{key}/{texture}")).map_err(err)?;
++    Ok(Row {
++        dir: dir.into(),
++        texture,
++        label: format!("{} / {file}", dir.rsplit('/').next().unwrap_or(dir)),
++        id,
++    })
++}
++fn scan(files: &dyn ConfigFiles, namespace: &str, dir: &str) -> Result<(Vec<Row>, usize)> {
++    let mut rows = vec![];
++    let mut skipped = 0;
++    let mut remaining = 4 << 20;
++    for pack in discover(files, dir)? {
++        let mut load = || -> Result<Vec<Row>> {
++            let bytes = read(files, &path(&pack, "ysm.json")?, 262144.min(remaining))?;
++            remaining -= bytes.len();
++            let doc: Value = serde_json::from_slice(&bytes).map_err(err)?;
++            let textures = doc["files"]["player"]["texture"]
++                .as_array()
++                .filter(|v| !v.is_empty() && v.len() <= 256)
++                .ok_or("texture list")?;
++            textures
++                .iter()
++                .enumerate()
++                .map(|(i, f)| {
++                    let name = f.as_str().ok_or("texture path")?;
++                    path(&pack, name)?;
++                    row(namespace, &pack, i, name)
++                })
++                .collect()
++        };
++        match load() {
++            Ok(v) => {
++                if rows.len() + v.len() > 1024 {
++                    return Err("模型选项超过 1024".into());
++                }
++                rows.extend(v)
++            }
++            Err(_) => skipped += 1,
++        }
++    }
++    Ok((rows, skipped))
++}
++fn persist(
++    cache: &mut EntitySkins,
++    files: &dyn ConfigFiles,
++    world: &str,
++    uuid: u128,
++    id: Option<&Identifier>,
++) -> Result<()> {
++    let mut choices = cache.world_choices().clone();
++    if let Some(id) = id {
++        if !cache.entries.contains_key(id) {
++            return Err("模型未载入".into());
++        }
++        choices.insert(uuid, id.clone());
++    } else {
++        choices.remove(&uuid);
++    }
++    files
++        .write(&record(world)?, &encode(&choices)?)
++        .map_err(err)?;
++    if let Some(id) = id {
++        cache.select(uuid, id);
++    } else {
++        cache.reset(uuid);
++    }
++    Ok(())
++}
++#[derive(Clone, Copy, Debug, PartialEq)]
++enum Action {
++    Prev,
++    Next,
++    Choose(usize),
++    Default,
++    Refresh,
++    Close,
++}
++pub struct Picker {
++    namespace: String,
++    dir: String,
++    world: String,
++    uuid: u128,
++    rows: Vec<Row>,
++    offset: usize,
++    page_size: usize,
++    widgets: Widgets,
++    actions: Vec<(WidgetId, Action)>,
++    pending: Option<Action>,
++    message: String,
++    selected: Option<Identifier>,
++    closed: bool,
++}
++impl Picker {
++    fn new(
++        namespace: &str,
++        dir: &str,
++        world: &str,
++        uuid: u128,
++        selected: Option<Identifier>,
++    ) -> Self {
++        Self {
++            namespace: namespace.into(),
++            dir: dir.into(),
++            world: world.into(),
++            uuid,
++            rows: vec![],
++            offset: 0,
++            page_size: 1,
++            widgets: Widgets::new(),
++            actions: vec![],
++            pending: None,
++            message: String::new(),
++            selected,
++            closed: false,
++        }
++    }
++
++    /// Call in a writable hook with a stable UUID. Drop the picker when tick returns true.
++    pub fn open(
++        host: &mut dyn ClientHost,
++        cache: &EntitySkins,
++        namespace: &str,
++        dir: &str,
++        world: &str,
++        uuid: u128,
++    ) -> Result<Self> {
++        record(world)?;
++        if uuid == 0 {
++            return Err("缺少实体 UUID".into());
++        }
++        Identifier::from_parts(namespace, "local").map_err(err)?;
++        let mut picker = Self::new(namespace, dir, world, uuid, cache.selected(uuid).cloned());
++        picker.refresh(host.data_files());
++        if !host.mod_screen_open(namespace) {
++            return Err("无法打开模型选择".into());
++        }
++        Ok(picker)
++    }
++    fn refresh(&mut self, files: &dyn ConfigFiles) {
++        self.offset = 0;
++        self.rows.clear();
++        self.message = match scan(files, &self.namespace, &self.dir) {
++            Ok((rows, n)) => {
++                self.rows = rows;
++                if self.rows.is_empty() {
++                    format!("无可用模型 · 跳过 {n} 个包")
++                } else if n > 0 {
++                    format!("选择模型 · 跳过 {n} 个包")
++                } else {
++                    "选择模型".into()
++                }
++            }
++            Err(e) => format!("扫描失败 · {e}"),
++        };
++    }
++    fn layout(&mut self, [w, h]: [f32; 2]) {
++        self.widgets = Widgets::new();
++        self.actions.clear();
++        let width = (w - 16.).clamp(1., 320.);
++        let count = (((h - 12.) / 24.).floor() as usize)
++            .saturating_sub(3)
++            .clamp(1, 7);
++        self.page_size = count;
++        let step = 24f32.min(h / (count + 3) as f32);
++        let x = (w - width) * 0.5;
++        let y = (h - step * (count + 3) as f32) * 0.5;
++        let n = self.rows.len();
++        let page = self.offset.min(n.saturating_sub(1)) / count;
++        self.offset = page * count;
++        let mut add =
++            |line: usize, col: usize, total: usize, label: String, action: Option<Action>| {
++                let cw = width / total as f32;
++                let mut b = Button::new(
++                    [
++                        x + cw * col as f32,
++                        y + step * line as f32,
++                        (cw - 2.).max(1.),
++                        (step - 2.).max(1.),
++                    ],
++                    Text::literal(label),
++                );
++                b.active = action.is_some();
++                let id = self.widgets.add_button(b);
++                if let Some(a) = action {
++                    self.actions.push((id, a))
++                }
++            };
++        add(
++            0,
++            0,
++            1,
++            format!(
++                "{}  {}/{}",
++                self.message,
++                page + 1,
++                n.max(1).div_ceil(count)
++            ),
++            None,
++        );
++        for (i, r) in self.rows.iter().enumerate().skip(self.offset).take(count) {
++            let label = if self.selected.as_ref() == Some(&r.id) {
++                format!("✓ {}", r.label)
++            } else {
++                r.label.clone()
++            };
++            add(i - self.offset + 1, 0, 1, label, Some(Action::Choose(i)));
++        }
++        add(
++            count + 1,
++            0,
++            3,
++            "上一页".into(),
++            (page > 0).then_some(Action::Prev),
++        );
++        add(count + 1, 1, 3, "刷新".into(), Some(Action::Refresh));
++        add(
++            count + 1,
++            2,
++            3,
++            "下一页".into(),
++            (self.offset + count < n).then_some(Action::Next),
++        );
++        add(count + 2, 0, 2, "恢复默认".into(), Some(Action::Default));
++        add(count + 2, 1, 2, "取消".into(), Some(Action::Close));
++    }
++    pub fn render(&mut self, host: &dyn ClientHost, e: &mut ScreenRenderPostEvent<'_>) {
++        if self.closed || host.mod_screen() != Some(self.namespace.as_str()) {
++            return;
++        }
++        let size = e.draw.size();
++        self.layout(size);
++        e.draw.fill([0., 0., size[0], size[1]], 0x99000000);
++        let _ = self.widgets.draw(&mut *e.draw, host, e.screen.mouse);
++    }
++    pub fn press(
++        &mut self,
++        host: &dyn ClientHost,
++        e: &mut ScreenMouseButtonPressedPreEvent<'_>,
++    ) -> Flow {
++        if self.closed || host.mod_screen() != Some(self.namespace.as_str()) {
++            return Flow::Continue;
++        }
++        if self.pending.is_none() {
++            if let Outcome::Pressed(id) =
++                self.widgets
++                    .mouse_pressed(host, e.screen.mouse, e.button, e.modifiers)
++            {
++                self.pending = self.actions.iter().find(|(k, _)| *k == id).map(|(_, a)| *a);
++            }
++        }
++        Flow::Cancel
++    }
++    fn choose(
++        &self,
++        host: &mut dyn ClientHost,
++        cache: &mut EntitySkins,
++        index: usize,
++        roots: &[&str],
++    ) -> Result<()> {
++        let r = self.rows.get(index).ok_or("选项已失效")?;
++        let files = host.data_files();
++        let fresh = !cache.entries.contains_key(&r.id);
++        if fresh {
++            Pack::load(files, &r.dir, r.texture, roots)?.install(cache, host, r.id.clone())?;
++        }
++        let result = persist(cache, files, &self.world, self.uuid, Some(&r.id));
++        if result.is_err() && fresh && !cache.world_choices().values().any(|id| id == &r.id) {
++            cache.unload(host, &r.id);
++        }
++        result
++    }
++    /// Returns true when closed. Pass the active world key every tick.
++    pub fn tick(
++        &mut self,
++        host: &mut dyn ClientHost,
++        cache: &mut EntitySkins,
++        world: &str,
++        roots: &[&str],
++    ) -> bool {
++        if self.closed || host.mod_screen() != Some(self.namespace.as_str()) {
++            self.closed = true;
++            return true;
++        }
++        if self.world != world {
++            self.pending = Some(Action::Close)
++        }
++        let Some(a) = self.pending.take() else {
++            return false;
++        };
++        self.actions.clear();
++        let result = match a {
++            Action::Close => Ok(()),
++            Action::Refresh => {
++                self.refresh(host.data_files());
++                return false;
++            }
++            Action::Prev => {
++                self.offset = self.offset.saturating_sub(1);
++                return false;
++            }
++            Action::Next => {
++                self.offset += self.page_size;
++                return false;
++            }
++            Action::Default => persist(cache, host.data_files(), world, self.uuid, None),
++            Action::Choose(i) => self.choose(host, cache, i, roots),
++        };
++        match result {
++            Ok(()) => {
++                if matches!(a, Action::Default | Action::Choose(_)) {
++                    if let Some(old) = self.selected.as_ref() {
++                        if old.namespace() == self.namespace
++                            && old.path().starts_with("local/p")
++                            && !cache.world_choices().values().any(|id| id == old)
++                        {
++                            cache.unload(host, old);
++                        }
++                    }
++                }
++                self.closed = true;
++                host.mod_screen_close(&self.namespace);
++                true
++            }
++            Err(e) => {
++                self.message = format!("未应用 · {e}");
++                false
++            }
++        }
++    }
++}
++/// Load only the selected resources after restore_world. Missing packs retain their saved IDs.
++pub fn reload_selected(
++    host: &mut dyn ClientHost,
++    cache: &mut EntitySkins,
++    namespace: &str,
++    dir: &str,
++    roots: &[&str],
++) -> Result<Vec<String>> {
++    let files = host.data_files();
++    let (rows, skipped) = scan(files, namespace, dir)?;
++    let mut errors = vec![];
++    if skipped > 0 {
++        errors.push(format!("跳过 {skipped} 个包"))
++    }
++    let mut needed: BTreeSet<_> = cache
++        .world_choices()
++        .values()
++        .filter(|id| id.namespace() == namespace && id.path().starts_with("local/p"))
++        .cloned()
++        .collect();
++    for r in rows {
++        if needed.remove(&r.id) {
++            if let Err(e) = Pack::load(files, &r.dir, r.texture, roots)
++                .and_then(|p| p.install(cache, host, r.id))
++            {
++                errors.push(format!("{}: {e}", r.label))
++            }
++        }
++    }
++    errors.extend(needed.iter().map(|id| format!("未找到 {id}")));
++    Ok(errors)
++}
++
++#[cfg(test)]
++mod tests {
++    use super::super::tests::Disk;
++    use super::*;
++    use mod_api::KeptModel;
++    #[test]
++    fn scan_and_save_independent_choices() {
++        let d = Disk::default();
++        d.write(
++            &path("fox", "ysm.json").unwrap(),
++            br#"{"files":{"player":{"texture":["red.png","snow.png"]}}}"#,
++        )
++        .unwrap();
++        let (rows, n) = scan(&d, "maid", "fox").unwrap();
++        assert_eq!((rows.len(), n), (2, 0));
++        assert_ne!(rows[0].id, rows[1].id);
++        let mut c = EntitySkins::new(&rows[0].id);
++        for (i, r) in rows.iter().enumerate() {
++            c.publish(r.id.clone(), r.id.clone(), KeptModel::new(1, 1));
++            persist(&mut c, &d, "w", i as u128 + 1, Some(&r.id)).unwrap();
++        }
++        assert!(persist(&mut c, &d, "../bad", 1, None).is_err());
++        assert_eq!(c.selected(1), Some(&rows[0].id));
++        persist(&mut c, &d, "w", 1, None).unwrap();
++        let mut reloaded = EntitySkins::new(&rows[0].id);
++        assert_eq!(reloaded.restore_world(&d, "w").unwrap(), 1);
++        assert_eq!(reloaded.selected(2), Some(&rows[1].id));
++        assert_eq!(reloaded.selected(1), None);
++        d.write(&path("fox", "ysm.json").unwrap(), b"{").unwrap();
++        assert_eq!(scan(&d, "maid", "fox").unwrap().1, 1);
++    }
++    #[test]
++    fn page_actions_follow_resize() {
++        let mut p = Picker::new("maid", "models", "world", 1, None);
++        p.rows = (0..14)
++            .map(|i| row("maid", "fox", i, "a.png").unwrap())
++            .collect();
++        p.layout([320., 144.]);
++        assert_eq!(p.page_size, 2);
++        assert!(p.actions.iter().any(|(_, a)| *a == Action::Next));
++        assert!(!p.actions.iter().any(|(_, a)| *a == Action::Prev));
++        p.offset = 13;
++        p.layout([480., 300.]);
++        assert!(p.actions.iter().any(|(_, a)| *a == Action::Choose(13)));
++        assert!(!p.actions.iter().any(|(_, a)| *a == Action::Next));
++        assert!(p.actions.iter().any(|(_, a)| *a == Action::Prev));
++    }
++}

@@ -51,6 +51,8 @@ final class NCLRSidebarController: UIViewController {
         hosting.didMove(toParent: self)
     }
 
+    @objc var brandImageView: UIImageView? { state.brandView }
+
     @objc(setSelectedPage:animated:)
     func setSelectedPage(_ page: Int, animated: Bool) {
         state.animateSelection = animated && !UIAccessibility.isReduceMotionEnabled
@@ -81,6 +83,7 @@ private struct NCLRSidebarAccount: Equatable {
 }
 
 private final class NCLRSidebarState: ObservableObject {
+    weak var brandView: UIImageView?
     @Published var selectedPage = 0
     @Published var account = NCLRSidebarAccount()
     var animateSelection = false
@@ -95,7 +98,28 @@ private struct NCLRSidebarRowBounds: PreferenceKey {
     }
 }
 
+// UIKit can convert the live SwiftUI logo bounds into the launch overlay,
+// including safe area, compact layout and iPad window changes.
+private struct NCLRBrandImage: UIViewRepresentable {
+    let state: NCLRSidebarState
+    let image: UIImage
+
+    func makeUIView(context: Context) -> UIImageView {
+        let view = UIImageView()
+        view.contentMode = .scaleAspectFit
+        view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        view.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
+        state.brandView = view
+        return view
+    }
+
+    func updateUIView(_ view: UIImageView, context: Context) {
+        view.image = image
+    }
+}
+
 private struct NCLRSidebarView: View {
+    @Environment(\.colorScheme) private var scheme
     @ObservedObject var state: NCLRSidebarState
     let palette: NCLRSidebarPalette
     let selectionHandler: (Int) -> Void
@@ -210,10 +234,9 @@ private struct NCLRSidebarView: View {
     private var brand: some View {
         HStack(alignment: .top, spacing: 10) {
             Group {
-                if let logo = UIImage(named: "BrandIcon") {
-                    Image(uiImage: logo)
-                        .resizable()
-                        .scaledToFit()
+                if let logo = UIImage(named: scheme == .dark ? "BrandIconDark" : "BrandIcon")
+                    ?? UIImage(named: "BrandIcon") {
+                    NCLRBrandImage(state: state, image: logo)
                 } else {
                     Text("N")
                         .font(.title2.bold())

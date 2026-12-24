@@ -1,0 +1,340 @@
+diff --git a/crates/horizon-client-render/src/gfx/pack_post.rs b/crates/horizon-client-render/src/gfx/pack_post.rs
+index c53ee8f..083f804 100644
+--- a/crates/horizon-client-render/src/gfx/pack_post.rs
++++ b/crates/horizon-client-render/src/gfx/pack_post.rs
+@@ -5116,6 +5116,12 @@ impl PackPost {
+         self.weather_draw = weather;
+     }
+ 
++    // Only inputs that are stable before fit and entity submission.
++    pub(super) fn shadow_cache_candidate(&self, frame: &super::Frame) -> bool {
++        frame.shadow_cache && self.shadow_cache_eligible && self.shadow_targets.is_some()
++            && self.images.is_empty()
++    }
++
+     /// This frame's far-tile shadow casters (`shadow_lods_hash` on the cache key).
+     pub(super) fn set_shadow_lods_hash(&mut self, hash: u64) {
+         self.shadow_lods_hash = hash;
+@@ -5315,8 +5321,7 @@ impl PackPost {
+     // Ineligible frames must invalidate the old key: an entity can leave
+     // the scene after overwriting a previously cacheable static map.
+     fn shadow_plan(&self, frame: &super::Frame) -> (Option<ShadowCacheKey>, bool) {
+-        if !frame.shadow_cache || !self.shadow_cache_eligible || self.shadow_targets.is_none()
+-            || !self.images.is_empty()
++        if !self.shadow_cache_candidate(frame)
+             || self.entities.as_ref().is_some_and(|e| e.geometry.draws.iter().any(|d| d.shadow))
+         {
+             return (None, false);
+diff --git a/crates/horizon-client-render/src/gfx/world_post.rs b/crates/horizon-client-render/src/gfx/world_post.rs
+index 5692ce6..1374cc7 100644
+--- a/crates/horizon-client-render/src/gfx/world_post.rs
++++ b/crates/horizon-client-render/src/gfx/world_post.rs
+@@ -232,6 +232,7 @@ pub struct Post {
+     sampler: wgpu::Sampler,
+     copy: wgpu::RenderPipeline,
+     fxaa: wgpu::RenderPipeline,
++    pack_filter: wgpu::RenderPipeline,
+     /// Contrast-adaptive sharpening of TAA's upscaled picture: the jittered frames are
+     /// spread over more output pixels, and the blend softens edges.
+     sharpen: wgpu::RenderPipeline,
+@@ -453,6 +454,7 @@ impl Post {
+             pipeline_layout: pipeline_layout.clone(),
+             copy: pipeline("fs_copy", &pipeline_layout, format),
+             fxaa: pipeline("fs_fxaa", &pipeline_layout, format),
++            pack_filter: pipeline("fs_pack_fxaa", &pipeline_layout, format),
+             sharpen: sharpen_pipeline(device, &shader, &pipeline_layout, format, 0.85),
+             sharpness: 0.85,
+             layout,
+@@ -903,13 +905,16 @@ impl Post {
+     }
+ 
+     /// Reuse the resolved texture and binding for the life of the world target.
+-    /// A scaled pack already has its own final reconstruction filter.
++    /// Fade FXAA out near the dynamic-resolution floor. Keep supersampling separate.
+     pub(super) fn pack_fxaa_target(
+         &mut self,
+         device: &wgpu::Device,
+         window: [u32; 2],
+     ) -> Option<(wgpu::TextureView, wgpu::BindGroup)> {
+-        if !self.antialias || self.taa_on || self.size() != Some(window) {
++        let size = self.size()?;
++        if !self.antialias || self.taa_on || (0..2).any(|i| {
++            size[i] > window[i] || size[i] * 5 <= window[i] * 4
++        }) {
+             return None;
+         }
+         let view = self.resolved(device)?;
+@@ -1155,6 +1160,15 @@ impl Post {
+         self.draw_onto(encoder, screen, group, pipeline, timing);
+     }
+ 
++    pub(super) fn finish_pack_fxaa(
++        &self,
++        encoder: &mut wgpu::CommandEncoder,
++        screen: &wgpu::TextureView,
++        group: &wgpu::BindGroup,
++    ) {
++        self.draw_onto(encoder, screen, group, &self.pack_filter, None);
++    }
++
+     /// Draw what `group` binds onto `screen` through `pipeline`.
+     fn draw_onto(
+         &self,
+@@ -1300,6 +1314,9 @@ mod tests {
+         assert!(post.pack_fxaa_target(&device, size).is_none());
+         post.antialias = true;
+         assert!(post.pack_fxaa_target(&device, [32, 32]).is_none());
++        assert!(post.pack_fxaa_target(&device, [20, 20]).is_none());
++        assert!(post.pack_fxaa_target(&device, [15, 15]).is_none());
++        assert!(post.pack_fxaa_target(&device, [17, 17]).is_some());
+         let (view, group) = post.pack_fxaa_target(&device, size).unwrap();
+         let (again, binding) = post.pack_fxaa_target(&device, size).unwrap();
+         assert_eq!(view, again);
+diff --git a/crates/horizon-client-render/src/gfx.rs b/crates/horizon-client-render/src/gfx.rs
+index 0074268..dc6f87d 100644
+--- a/crates/horizon-client-render/src/gfx.rs
++++ b/crates/horizon-client-render/src/gfx.rs
+@@ -15020,7 +15020,7 @@ impl Renderer {
+             // A far tile joining or leaving the shadow casters changes the
+             // shadow map without any cache-key input moving: hash this
+             // frame's casters (sorted by key above) into the key.
+-            {
++            if post.shadow_cache_candidate(frame) && !shadow_lods.is_empty() {
+                 use std::hash::{Hash, Hasher};
+                 let mut hasher = std::collections::hash_map::DefaultHasher::new();
+                 for v in &shadow_lods {
+@@ -15031,6 +15031,9 @@ impl Renderer {
+                     v.old.hash(&mut hasher);
+                 }
+                 post.set_shadow_lods_hash(hasher.finish());
++            } else {
++                // Clear the previous frame's hash when the last caster leaves.
++                post.set_shadow_lods_hash(0);
+             }
+             let size = self.world_post.size().unwrap_or([1, 1]);
+             let weather = match &self.hud.atlas_texture {
+@@ -15197,7 +15200,8 @@ impl Renderer {
+                 frame,
+                 &frame.pack,
+                 size,
+-                [self.config.width, self.config.height],
++                // FXAA reconstructs directly to the window. Avoid an intermediate blit.
++                if pack_fxaa.is_some() { size } else { [self.config.width, self.config.height] },
+                 pages,
+                 &mut terrain,
+             );
+@@ -15217,7 +15221,7 @@ impl Renderer {
+                 ));
+             }
+             if let Some((_, group)) = pack_fxaa {
+-                self.world_post.finish_with(&mut encoder, &view_target, &group, None);
++                self.world_post.finish_pack_fxaa(&mut encoder, &view_target, &group);
+             }
+             // Native mods' primitives over the pack's picture, depth tested against the pack's
+             // depth, before the hand (RenderLevelStageEvent.AfterLevel).
+diff --git a/crates/horizon-client-render/src/world_post.wgsl b/crates/horizon-client-render/src/world_post.wgsl
+index 318f09c..0253f70 100644
+--- a/crates/horizon-client-render/src/world_post.wgsl
++++ b/crates/horizon-client-render/src/world_post.wgsl
+@@ -26,14 +26,14 @@ fn luma(c: vec3<f32>) -> f32 {
+ }
+ 
+ // FXAA 3.11 (console quality): blend along the local edge direction.
+-@fragment fn fs_fxaa(in: PostOut) -> @location(0) vec4<f32> {
++fn filter_edges(uv: vec2<f32>, strength: f32) -> vec4<f32> {
+     let texel = 1.0 / vec2<f32>(textureDimensions(world));
+-    let centre = textureSampleLevel(world, world_sampler, in.uv, 0.0);
++    let centre = textureSampleLevel(world, world_sampler, uv, 0.0);
+     let rgb_m = centre.rgb;
+-    let nw = luma(textureSampleLevel(world, world_sampler, in.uv + vec2(-0.5, -0.5) * texel, 0.0).rgb);
+-    let ne = luma(textureSampleLevel(world, world_sampler, in.uv + vec2(0.5, -0.5) * texel, 0.0).rgb);
+-    let sw = luma(textureSampleLevel(world, world_sampler, in.uv + vec2(-0.5, 0.5) * texel, 0.0).rgb);
+-    let se = luma(textureSampleLevel(world, world_sampler, in.uv + vec2(0.5, 0.5) * texel, 0.0).rgb);
++    let nw = luma(textureSampleLevel(world, world_sampler, uv + vec2(-0.5, -0.5) * texel, 0.0).rgb);
++    let ne = luma(textureSampleLevel(world, world_sampler, uv + vec2(0.5, -0.5) * texel, 0.0).rgb);
++    let sw = luma(textureSampleLevel(world, world_sampler, uv + vec2(-0.5, 0.5) * texel, 0.0).rgb);
++    let se = luma(textureSampleLevel(world, world_sampler, uv + vec2(0.5, 0.5) * texel, 0.0).rgb);
+     let m = luma(rgb_m);
+     let lo = min(m, min(min(nw, ne), min(sw, se)));
+     let hi = max(m, max(max(nw, ne), max(sw, se)));
+@@ -44,15 +44,35 @@ fn luma(c: vec3<f32>) -> f32 {
+     let reduce = max((nw + ne + sw + se) * 0.25 * 0.125, 1.0 / 128.0);
+     let scale = 1.0 / (min(abs(dir.x), abs(dir.y)) + reduce);
+     dir = clamp(dir * scale, vec2(-8.0), vec2(8.0)) * texel;
+-    let a = 0.5 * (textureSampleLevel(world, world_sampler, in.uv + dir * (1.0 / 3.0 - 0.5), 0.0).rgb
+-        + textureSampleLevel(world, world_sampler, in.uv + dir * (2.0 / 3.0 - 0.5), 0.0).rgb);
+-    let b = a * 0.5 + 0.25 * (textureSampleLevel(world, world_sampler, in.uv - dir * 0.5, 0.0).rgb
+-        + textureSampleLevel(world, world_sampler, in.uv + dir * 0.5, 0.0).rgb);
++    let a = 0.5 * (textureSampleLevel(world, world_sampler, uv + dir * (1.0 / 3.0 - 0.5), 0.0).rgb
++        + textureSampleLevel(world, world_sampler, uv + dir * (2.0 / 3.0 - 0.5), 0.0).rgb);
++    let b = a * 0.5 + 0.25 * (textureSampleLevel(world, world_sampler, uv - dir * 0.5, 0.0).rgb
++        + textureSampleLevel(world, world_sampler, uv + dir * 0.5, 0.0).rgb);
+     let lb = luma(b);
+-    if lb < lo || lb > hi {
+-        return vec4(a, centre.a);
++    let filtered = select(b, a, lb < lo || lb > hi);
++    return vec4(mix(rgb_m, filtered, strength), centre.a);
++}
++
++@fragment fn fs_fxaa(in: PostOut) -> @location(0) vec4<f32> {
++    return filter_edges(in.uv, 1.0);
++}
++
++@fragment fn fs_pack_fxaa(in: PostOut) -> @location(0) vec4<f32> {
++    let size = vec2<f32>(textureDimensions(world));
++    let footprint = (abs(dpdx(in.uv)) + abs(dpdy(in.uv))) * size;
++    let scale = min(footprint.x, footprint.y);
++    var uv = in.uv;
++    if scale < 0.999 {
++        // Match fs_copy's enlarged-texel ramp as the FXAA weight reaches zero.
++        let p = uv * size;
++        let delta = fract(p) - 0.5;
++        let gain = 1.0 / clamp(footprint, vec2(0.5), vec2(1.0));
++        let ramp = max(vec2(0.0), 0.5 - (0.5 - abs(delta)) * gain);
++        let weight = ramp - (gain - 1.0) * 0.45 * ramp * (1.0 - ramp) * (1.0 - 2.0 * ramp);
++        uv = (floor(p) + 0.5 + sign(delta) * weight) / size;
+     }
+-    return vec4(b, centre.a);
++    // Preserve fine texture detail even when an edge spans several pixels.
++    return filter_edges(uv, 0.55 * smoothstep(0.8, 1.0, scale));
+ }
+ 
+ // Contrast-adaptive sharpening (after AMD's CAS) of TAA's upscaled picture: each
+diff --git a/crates/horizon-shaders/src/translate/mod.rs b/crates/horizon-shaders/src/translate/mod.rs
+index a0374de..04dcba8 100644
+--- a/crates/horizon-shaders/src/translate/mod.rs
++++ b/crates/horizon-shaders/src/translate/mod.rs
+@@ -2533,12 +2533,15 @@ in VertexData {{ {member} }} vIn;
+ uniform sampler2D gtexture;
+ uniform sampler2D texture;
+ uniform sampler2D tex;
++uniform sampler2D normals;
++uniform sampler2D specular;
+ uniform sampler2D lightmap;
+ varying vec2 uv;
+ void main() {
+     gl_FragData[0] = texture2D(gtexture, uv) + texture2D(texture, uv)
+         + texture2D(tex, uv, -0.5) + texture2DLod(gtexture, uv, 1.0)
+-        + textureGrad(gtexture, uv, dFdx(uv), dFdy(uv)) + texture2D(lightmap, uv);
++        + textureGrad(gtexture, uv, dFdx(uv), dFdy(uv)) + texture2D(lightmap, uv)
++        + texture2D(normals, uv) + texture2D(specular, uv, -1.0) + texture2DLod(normals, uv, 1.0);
+ }
+ "#;
+         let files = [
+@@ -2556,6 +2559,7 @@ void main() {
+         ] {
+             let inputs = GbuffersInputs {
+                 body: "    hz_Vertex = vec4(0.0, 0.0, 0.0, 1.0);\n".into(),
++                paged_maps: true,
+                 attributes: vec![(attr, "vec4", "vec4(0.0)")],
+                 ..Default::default()
+             };
+diff --git a/crates/horizon-shaders/src/translate/rewrite.rs b/crates/horizon-shaders/src/translate/rewrite.rs
+index cc331a5..31cac31 100644
+--- a/crates/horizon-shaders/src/translate/rewrite.rs
++++ b/crates/horizon-shaders/src/translate/rewrite.rs
+@@ -55,6 +55,9 @@ impl Stage<'_> {
+         }
+         if self.paged_maps && self.tokens.iter().any(|t| PAGED_NAMES.contains(t)) {
+             p.push_str(PAGED_READ);
++            if self.terrain_atlas {
++                p.push_str(TERRAIN_MATERIAL);
++            }
+         }
+         if self.terrain_atlas {
+             p.push_str(TERRAIN_READ);
+@@ -646,7 +649,15 @@ impl Stage<'_> {
+                 && next(a).is_some_and(|j| self.tokens[j] == ",")
+                 && paged(a, &params, &hidden)
+             {
+-                out.push_str(helper);
++                if self.terrain_atlas && matches!(t, "texture" | "texture2D") {
++                    out.push_str(if self.tokens[a] == "normals" {
++                        "hz_terrainNormal"
++                    } else {
++                        "hz_terrainSpecular"
++                    });
++                } else {
++                    out.push_str(helper);
++                }
+                 continue;
+             }
+             if called
+@@ -1122,19 +1133,22 @@ const PAGED_READ: &str = "ivec2 hz_pagedSize(texture2D t, sampler s, int level)
+     \x20   ivec4 h = ivec4(round(texelFetch(sampler2D(t, s), ivec2(0), 0) * 255.0));\n\
+     \x20   return max(ivec2(h.x | h.y << 8, h.z | h.w << 8), ivec2(1));\n\
+ }\n\
+-vec4 hz_pagedTexel(texture2D t, sampler s, ivec2 p, ivec2 size) {\n\
++ivec2 hz_pageAddress(texture2D t, sampler s, ivec2 p, ivec2 size) {\n\
+     \x20   int w = textureSize(sampler2D(t, s), 0).x;\n\
+-    \x20   if (w < 16) return texelFetch(sampler2D(t, s), ivec2(0), 0);\n\
++    \x20   if (w < 16) return ivec2(0);\n\
+     \x20   ivec2 texel = clamp(p, ivec2(0), size - 1);\n\
+     \x20   ivec2 pages = (size + 15) >> 4;\n\
+     \x20   int entry = 2 + (texel.y >> 4) * pages.x + (texel.x >> 4);\n\
+     \x20   ivec4 e = ivec4(round(texelFetch(sampler2D(t, s), ivec2(entry % w, entry / w), 0) * 255.0));\n\
+     \x20   int k = e.x | e.y << 8 | e.z << 16;\n\
+-    \x20   if (k == 0) return texelFetch(sampler2D(t, s), ivec2(1, 0), 0);\n\
++    \x20   if (k == 0) return ivec2(1, 0);\n\
+     \x20   int rows = ((2 + pages.x * pages.y + w - 1) / w + 15) & ~15;\n\
+     \x20   int perRow = w >> 4;\n\
+     \x20   ivec2 at = ivec2((k - 1) % perRow, (k - 1) / perRow) * 16 + ivec2(0, rows) + (texel & 15);\n\
+-    \x20   return texelFetch(sampler2D(t, s), at, 0);\n\
++    \x20   return at;\n\
++}\n\
++vec4 hz_pagedTexel(texture2D t, sampler s, ivec2 p, ivec2 size) {\n\
++    \x20   return texelFetch(sampler2D(t, s), hz_pageAddress(t, s, p, size), 0);\n\
+ }\n\
+ vec4 hz_pagedFetch(texture2D t, sampler s, ivec2 p, int level) {\n\
+     \x20   return hz_pagedTexel(t, s, p, hz_pagedSize(t, s, level));\n\
+@@ -1331,7 +1345,16 @@ vec4 hz_terrainSample(texture2D t, sampler s, vec2 uv, vec2 dx, vec2 dy, float l
+     vec2 p = uv * size;
+     vec2 edge = floor(p + 0.5);
+     vec2 at = edge + clamp((p - edge) / span, vec2(-0.5), vec2(0.5));
+-    return textureGrad(sampler2D(t, s), at / size, dx * lodScale, dy * lodScale);
++    // A negative bias can select detail finer than the compressed axis
++    // can resolve. Fade it out from 0.5 to 1.5 texels per pixel. The
++    // unbiased and explicit-gradient overloads pass a constant 1.0.
++    float mipScale = lodScale;
++    if (lodScale < 1.0) {
++        vec2 tx = dx * size, ty = dy * size;
++        float major2 = max(dot(tx, tx), dot(ty, ty));
++        mipScale = mix(lodScale, 1.0, smoothstep(0.25, 2.25, major2));
++    }
++    return textureGrad(sampler2D(t, s), at / size, dx * mipScale, dy * mipScale);
+ }
+ vec4 hz_terrainRead(texture2D t, sampler s, vec2 uv) {
+     return hz_terrainSample(t, s, uv, dFdx(uv), dFdy(uv), 1.0);
+@@ -1345,3 +1368,32 @@ vec4 hz_terrainRead(texture2D t, sampler s, vec2 uv, float bias) {
+     return hz_terrainSample(t, s, uv, dFdx(uv), dFdy(uv), scale);
+ }
+ "#;
++
++
++// Filter only LabPBR direction and smoothness on minified terrain. An
++// aligned pair stays in its 16x16 page. Row zero contains fallback data.
++const TERRAIN_MATERIAL: &str = r#"
++vec4 hz_materialPair(texture2D t, sampler s, vec2 uv, bool normalMap) {
++    ivec2 size = hz_pagedSize(t, s, 0);
++    vec2 p = uv * vec2(size);
++    vec2 span = max(abs(dFdx(p)), abs(dFdy(p)));
++    ivec2 at = hz_pageAddress(t, s, ivec2(floor(p)), size);
++    vec4 value = texelFetch(sampler2D(t, s), at, 0);
++    float width = max(span.x, span.y);
++    if (at.y >= 16 && width > 1.0) {
++        ivec2 axis = span.x >= span.y ? ivec2(1, 0) : ivec2(0, 1);
++        vec4 other = texelFetch(sampler2D(t, s), at ^ axis, 0);
++        float weight = 0.5 * smoothstep(1.0, 2.0, width);
++        if (normalMap) {
++            value.xy = mix(value.xy, other.xy, weight);
++        } else if (value.g == other.g) {
++            value.r = mix(value.r, other.r, weight);
++        }
++    }
++    return value;
++}
++vec4 hz_terrainNormal(texture2D t, sampler s, vec2 p) { return hz_materialPair(t, s, p, true); }
++vec4 hz_terrainSpecular(texture2D t, sampler s, vec2 p) { return hz_materialPair(t, s, p, false); }
++vec4 hz_terrainNormal(texture2D t, sampler s, vec2 p, float b) { return hz_terrainNormal(t, s, p); }
++vec4 hz_terrainSpecular(texture2D t, sampler s, vec2 p, float b) { return hz_terrainSpecular(t, s, p); }
++"#;

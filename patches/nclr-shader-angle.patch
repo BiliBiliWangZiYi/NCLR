@@ -1,0 +1,353 @@
+diff --git a/crates/horizon-client-render/src/gfx/pack_post.rs b/crates/horizon-client-render/src/gfx/pack_post.rs
+index 083f804..485ccec 100644
+--- a/crates/horizon-client-render/src/gfx/pack_post.rs
++++ b/crates/horizon-client-render/src/gfx/pack_post.rs
+@@ -715,9 +715,6 @@ pub struct PackPost {
+     shadow_cache: ShadowCache,
+     /// Immutable eligibility of the finalized shadow programs for temporal reuse.
+     shadow_cache_eligible: bool,
+-    /// Hash of this frame's far-tile shadow casters, set by the renderer
+-    /// before the frame draws (see `ShadowCacheKey::shadow_lods_hash`).
+-    shadow_lods_hash: u64,
+     /// What draws terrain (`gbuffers_terrain` or its fallback), between `prepare` and `deferred`;
+     /// when the pack draws terrain in two parts, solid terrain only (`gbuffers_terrain_solid` or
+     /// its fallback).
+@@ -3837,7 +3834,6 @@ impl PackPost {
+             },
+             shadow_cache: Default::default(),
+             shadow_cache_eligible,
+-            shadow_lods_hash: 0,
+         };
+         Ok((built, jobs))
+     }
+@@ -5116,17 +5112,6 @@ impl PackPost {
+         self.weather_draw = weather;
+     }
+ 
+-    // Only inputs that are stable before fit and entity submission.
+-    pub(super) fn shadow_cache_candidate(&self, frame: &super::Frame) -> bool {
+-        frame.shadow_cache && self.shadow_cache_eligible && self.shadow_targets.is_some()
+-            && self.images.is_empty()
+-    }
+-
+-    /// This frame's far-tile shadow casters (`shadow_lods_hash` on the cache key).
+-    pub(super) fn set_shadow_lods_hash(&mut self, hash: u64) {
+-        self.shadow_lods_hash = hash;
+-    }
+-
+     /// Regenerates the mip chain of buffer `b`'s side that programs read.
+     fn mipmap(&mut self, encoder: &mut wgpu::CommandEncoder, b: usize) {
+         let (Some(targets), Some((pipeline, _))) = (&self.targets, self.down.get(&self.formats[b]))
+@@ -5320,13 +5305,30 @@ impl PackPost {
+     // Decide before clearing targets and reuse that decision at draw time.
+     // Ineligible frames must invalidate the old key: an entity can leave
+     // the scene after overwriting a previously cacheable static map.
+-    fn shadow_plan(&self, frame: &super::Frame) -> (Option<ShadowCacheKey>, bool) {
+-        if !self.shadow_cache_candidate(frame)
++    fn shadow_plan(&self, frame: &super::Frame, lods: &[super::lod::Visible]) -> (Option<ShadowCacheKey>, bool) {
++        if !frame.shadow_cache || !self.shadow_cache_eligible || self.shadow_targets.is_none()
++            || !self.images.is_empty()
+             || self.entities.as_ref().is_some_and(|e| e.geometry.draws.iter().any(|d| d.shadow))
+         {
+             return (None, false);
+         }
+-        let key = self.compute_shadow_cache_key(frame);
++        // Hash only after entity submission and every eligibility check.
++        // Sorted LOD tiles influence the map even when the camera is still.
++        let hash = if lods.is_empty() {
++            0
++        } else {
++            use std::hash::{Hash, Hasher};
++            let mut hasher = std::collections::hash_map::DefaultHasher::new();
++            for v in lods {
++                v.key.x.hash(&mut hasher);
++                v.key.z.hash(&mut hasher);
++                v.key.level.hash(&mut hasher);
++                v.fade.hash(&mut hasher);
++                v.old.hash(&mut hasher);
++            }
++            hasher.finish()
++        };
++        let key = self.compute_shadow_cache_key(frame, hash);
+         (Some(key), self.shadow_cache.key == Some(key))
+     }
+ 
+@@ -5339,7 +5341,7 @@ impl PackPost {
+         terrain: &mut TerrainDraw<'_>,
+         frame: &super::Frame,
+     ) {
+-        let plan = self.shadow_plan(frame);
++        let plan = self.shadow_plan(frame, &[]);
+         self.apply_shadow_plan(device, queue, encoder, terrain, plan);
+     }
+ 
+@@ -5448,7 +5450,7 @@ impl PackPost {
+     }
+ 
+     /// Computes the cache key for the current frame.
+-    fn compute_shadow_cache_key(&self, frame: &super::Frame) -> ShadowCacheKey {
++    fn compute_shadow_cache_key(&self, frame: &super::Frame, shadow_lods_hash: u64) -> ShadowCacheKey {
+         let shadow = &self.uniforms.shadow;
+         // Use the same logic as shadow_camera to compute the light direction and snapped camera.
+         // Use the public shadow_light function which returns the normalized light direction.
+@@ -5504,7 +5506,7 @@ impl PackPost {
+             ticks: frame.ticks,
+             day_time: frame.pack.day_time,
+             shadow_uniforms_hash,
+-            shadow_lods_hash: self.shadow_lods_hash,
++            shadow_lods_hash,
+         }
+     }
+ 
+@@ -5548,6 +5550,7 @@ impl PackPost {
+         hasher.finish()
+     }
+ 
++    #[cfg(test)]
+     /// Runs the pack over the world drawn into `world` (colour) and `world_depth`, then draws
+     /// the result onto `screen`. `false` where video memory had no room for what the frame
+     /// draws into (`targets.rs`): nothing reached `screen`, and the frame is given up.
+@@ -5566,6 +5569,30 @@ impl PackPost {
+         window: [u32; 2],
+         pages: &[TerrainPage],
+         terrain: &mut TerrainDraw<'_>,
++    ) -> bool {
++        self.run_with_lods(device, queue, encoder, world, world_depth, screen, frame,
++                           inputs, size, window, pages, &[], terrain)
++    }
++
++    /// Runs the pack over the world drawn into `world` (colour) and `world_depth`, then draws
++    /// the result onto `screen`. `false` where video memory had no room for what the frame
++    /// draws into (`targets.rs`): nothing reached `screen`, and the frame is given up.
++    #[allow(clippy::too_many_arguments)]
++    pub(super) fn run_with_lods(
++        &mut self,
++        device: &wgpu::Device,
++        queue: &wgpu::Queue,
++        encoder: &mut wgpu::CommandEncoder,
++        world: &wgpu::TextureView,
++        world_depth: &wgpu::TextureView,
++        screen: &wgpu::TextureView,
++        frame: &super::Frame,
++        inputs: &PackInputs,
++        size: [u32; 2],
++        window: [u32; 2],
++        pages: &[TerrainPage],
++        shadow_lods: &[super::lod::Visible],
++        terrain: &mut TerrainDraw<'_>,
+     ) -> bool {
+         if !self.fit(device, queue, size, window) {
+             return false;
+@@ -5836,7 +5863,7 @@ impl PackPost {
+         self.mips_valid = 0;
+         // Initialize storage-backed shadow buffers before setup/begin can access them.
+         // A cache hit keeps both the contents and the main/alt mapping from the last draw.
+-        let shadow_plan = self.shadow_plan(frame);
++        let shadow_plan = self.shadow_plan(frame, shadow_lods);
+         if !shadow_plan.1 && let Some(shadow) = &mut self.shadow_targets {
+             shadow.begin_frame(encoder);
+         }
+diff --git a/crates/horizon-client-render/src/gfx/pack_post.wgsl b/crates/horizon-client-render/src/gfx/pack_post.wgsl
+index 3a3849e..8d23229 100644
+--- a/crates/horizon-client-render/src/gfx/pack_post.wgsl
++++ b/crates/horizon-client-render/src/gfx/pack_post.wgsl
+@@ -84,7 +84,9 @@ fn fs_copy(v: Full) -> @location(0) vec4<f32> {
+     let delta = texel - floor(texel) - 0.5;
+     // Keep the transition width capped at 2x. Ease the shoulders of the
+     // ramp towards texel centers without overshoot or extra texture reads.
+-    let gain = 1.0 / clamp(footprint, vec2(0.5), vec2(1.0));
++    let ratio = clamp(footprint, vec2(0.5), vec2(1.0));
++        let gain = 1.0 / ratio + 0.22 * smoothstep(vec2(0.7), vec2(0.92), ratio)
++            * (1.0 - smoothstep(vec2(0.98), vec2(1.0), ratio));
+     let ramp = max(vec2(0.0), 0.5 - (0.5 - abs(delta)) * gain);
+     let ease = (gain - 1.0) * 0.45;
+     let weight = ramp - ease * ramp * (1.0 - ramp) * (1.0 - 2.0 * ramp);
+diff --git a/crates/horizon-client-render/src/gfx/world_post.rs b/crates/horizon-client-render/src/gfx/world_post.rs
+index 1374cc7..2850a90 100644
+--- a/crates/horizon-client-render/src/gfx/world_post.rs
++++ b/crates/horizon-client-render/src/gfx/world_post.rs
+@@ -913,7 +913,7 @@ impl Post {
+     ) -> Option<(wgpu::TextureView, wgpu::BindGroup)> {
+         let size = self.size()?;
+         if !self.antialias || self.taa_on || (0..2).any(|i| {
+-            size[i] > window[i] || size[i] * 5 <= window[i] * 4
++            size[i] > window[i] || size[i] * 20 <= window[i] * 17
+         }) {
+             return None;
+         }
+@@ -1315,6 +1315,8 @@ mod tests {
+         post.antialias = true;
+         assert!(post.pack_fxaa_target(&device, [32, 32]).is_none());
+         assert!(post.pack_fxaa_target(&device, [20, 20]).is_none());
++        assert!(post.pack_fxaa_target(&device, [19, 19]).is_none());
++        assert!(post.pack_fxaa_target(&device, [18, 18]).is_some());
+         assert!(post.pack_fxaa_target(&device, [15, 15]).is_none());
+         assert!(post.pack_fxaa_target(&device, [17, 17]).is_some());
+         let (view, group) = post.pack_fxaa_target(&device, size).unwrap();
+diff --git a/crates/horizon-client-render/src/gfx.rs b/crates/horizon-client-render/src/gfx.rs
+index dc6f87d..68a18dd 100644
+--- a/crates/horizon-client-render/src/gfx.rs
++++ b/crates/horizon-client-render/src/gfx.rs
+@@ -15017,24 +15017,6 @@ impl Renderer {
+             && pack_post
+             && let Some((dimension, Some(mut post))) = self.pack_post.take()
+         {
+-            // A far tile joining or leaving the shadow casters changes the
+-            // shadow map without any cache-key input moving: hash this
+-            // frame's casters (sorted by key above) into the key.
+-            if post.shadow_cache_candidate(frame) && !shadow_lods.is_empty() {
+-                use std::hash::{Hash, Hasher};
+-                let mut hasher = std::collections::hash_map::DefaultHasher::new();
+-                for v in &shadow_lods {
+-                    v.key.x.hash(&mut hasher);
+-                    v.key.z.hash(&mut hasher);
+-                    v.key.level.hash(&mut hasher);
+-                    v.fade.hash(&mut hasher);
+-                    v.old.hash(&mut hasher);
+-                }
+-                post.set_shadow_lods_hash(hasher.finish());
+-            } else {
+-                // Clear the previous frame's hash when the last caster leaves.
+-                post.set_shadow_lods_hash(0);
+-            }
+             let size = self.world_post.size().unwrap_or([1, 1]);
+             let weather = match &self.hud.atlas_texture {
+                 Some(atlas) if pack_draws_weather => self
+@@ -15190,7 +15172,7 @@ impl Renderer {
+                 &self.device,
+                 [self.config.width, self.config.height],
+             );
+-            let drawn = post.run(
++            let drawn = post.run_with_lods(
+                 &self.device,
+                 &self.queue,
+                 &mut encoder,
+@@ -15203,6 +15185,7 @@ impl Renderer {
+                 // FXAA reconstructs directly to the window. Avoid an intermediate blit.
+                 if pack_fxaa.is_some() { size } else { [self.config.width, self.config.height] },
+                 pages,
++                &shadow_lods,
+                 &mut terrain,
+             );
+             // Keep the capacity, not the buffers: a page the arena frees must not stay alive
+diff --git a/crates/horizon-client-render/src/world_post.wgsl b/crates/horizon-client-render/src/world_post.wgsl
+index 0253f70..dd2c194 100644
+--- a/crates/horizon-client-render/src/world_post.wgsl
++++ b/crates/horizon-client-render/src/world_post.wgsl
+@@ -50,7 +50,12 @@ fn filter_edges(uv: vec2<f32>, strength: f32) -> vec4<f32> {
+         + textureSampleLevel(world, world_sampler, uv + dir * 0.5, 0.0).rgb);
+     let lb = luma(b);
+     let filtered = select(b, a, lb < lo || lb > hi);
+-    return vec4(mix(rgb_m, filtered, strength), centre.a);
++    // A weak directional response at high contrast often indicates
++    // repeating detail. Preserve the original non-pack FXAA path.
++    let coherence = max(abs(nw + ne - sw - se), abs(nw + sw - ne - se));
++    let blend = select(strength * (0.6 + 0.4 * smoothstep(0.0, hi - lo, coherence)),
++                       strength, strength >= 1.0);
++    return vec4(mix(rgb_m, filtered, blend), centre.a);
+ }
+ 
+ @fragment fn fs_fxaa(in: PostOut) -> @location(0) vec4<f32> {
+@@ -66,13 +71,18 @@ fn filter_edges(uv: vec2<f32>, strength: f32) -> vec4<f32> {
+         // Match fs_copy's enlarged-texel ramp as the FXAA weight reaches zero.
+         let p = uv * size;
+         let delta = fract(p) - 0.5;
+-        let gain = 1.0 / clamp(footprint, vec2(0.5), vec2(1.0));
++        let ratio = clamp(footprint, vec2(0.5), vec2(1.0));
++        let gain = 1.0 / ratio + 0.22 * smoothstep(vec2(0.7), vec2(0.92), ratio)
++            * (1.0 - smoothstep(vec2(0.98), vec2(1.0), ratio));
+         let ramp = max(vec2(0.0), 0.5 - (0.5 - abs(delta)) * gain);
+         let weight = ramp - (gain - 1.0) * 0.45 * ramp * (1.0 - ramp) * (1.0 - 2.0 * ramp);
+         uv = (floor(p) + 0.5 + sign(delta) * weight) / size;
+     }
+-    // Preserve fine texture detail even when an edge spans several pixels.
+-    return filter_edges(uv, 0.55 * smoothstep(0.8, 1.0, scale));
++    // Mirror the CPU cutoff even at fractional viewport sizes.
++    if scale <= 0.85 {
++        return textureSampleLevel(world, world_sampler, uv, 0.0);
++    }
++    return filter_edges(uv, 0.55 * smoothstep(0.85, 1.0, scale));
+ }
+ 
+ // Contrast-adaptive sharpening (after AMD's CAS) of TAA's upscaled picture: each
+diff --git a/crates/horizon-shaders/src/translate/rewrite.rs b/crates/horizon-shaders/src/translate/rewrite.rs
+index 31cac31..45236c9 100644
+--- a/crates/horizon-shaders/src/translate/rewrite.rs
++++ b/crates/horizon-shaders/src/translate/rewrite.rs
+@@ -1346,13 +1346,16 @@ vec4 hz_terrainSample(texture2D t, sampler s, vec2 uv, vec2 dx, vec2 dy, float l
+     vec2 edge = floor(p + 0.5);
+     vec2 at = edge + clamp((p - edge) / span, vec2(-0.5), vec2(0.5));
+     // A negative bias can select detail finer than the compressed axis
+-    // can resolve. Fade it out from 0.5 to 1.5 texels per pixel. The
++    // can resolve. Fade it out from 0.5 to 1.0 texels per pixel. The
+     // unbiased and explicit-gradient overloads pass a constant 1.0.
+     float mipScale = lodScale;
+     if (lodScale < 1.0) {
+         vec2 tx = dx * size, ty = dy * size;
+-        float major2 = max(dot(tx, tx), dot(ty, ty));
+-        mipScale = mix(lodScale, 1.0, smoothstep(0.25, 2.25, major2));
++        // Largest eigenvalue of J^T J. Unlike max(column lengths),
++        // this is invariant under screen rotation.
++        float a = dot(tx, tx), b = dot(tx, ty), c = dot(ty, ty);
++        float major2 = 0.5 * (a + c + sqrt((a-c)*(a-c) + 4.0*b*b));
++        mipScale = mix(lodScale, 1.0, smoothstep(0.25, 1.0, major2));
+     }
+     return textureGrad(sampler2D(t, s), at / size, dx * mipScale, dy * mipScale);
+ }
+@@ -1373,23 +1376,45 @@ vec4 hz_terrainRead(texture2D t, sampler s, vec2 uv, float bias) {
+ // Filter only LabPBR direction and smoothness on minified terrain. An
+ // aligned pair stays in its 16x16 page. Row zero contains fallback data.
+ const TERRAIN_MATERIAL: &str = r#"
++vec2 hz_detailTap(texture2D t, sampler s, ivec2 at, vec4 base, bool normalMap) {
++    vec4 tap = texelFetch(sampler2D(t, s), at, 0);
++    if (normalMap) return tap.xy;
++    return vec2(tap.g == base.g ? tap.r : base.r, base.g);
++}
+ vec4 hz_materialPair(texture2D t, sampler s, vec2 uv, bool normalMap) {
+     ivec2 size = hz_pagedSize(t, s, 0);
+     vec2 p = uv * vec2(size);
+-    vec2 span = max(abs(dFdx(p)), abs(dFdy(p)));
++    vec2 dx = dFdx(p), dy = dFdy(p);
++    vec2 span2 = dx*dx + dy*dy;
+     ivec2 at = hz_pageAddress(t, s, ivec2(floor(p)), size);
+     vec4 value = texelFetch(sampler2D(t, s), at, 0);
+-    float width = max(span.x, span.y);
+-    if (at.y >= 16 && width > 1.0) {
+-        ivec2 axis = span.x >= span.y ? ivec2(1, 0) : ivec2(0, 1);
+-        vec4 other = texelFetch(sampler2D(t, s), at ^ axis, 0);
+-        float weight = 0.5 * smoothstep(1.0, 2.0, width);
+-        if (normalMap) {
+-            value.xy = mix(value.xy, other.xy, weight);
+-        } else if (value.g == other.g) {
+-            value.r = mix(value.r, other.r, weight);
+-        }
++    if (at.y < 16 || max(span2.x, span2.y) <= 1.0) return value;
++
++    // Independent weights remove the X/Y switch. At grazing angles
++    // spend the second axis on a wider pair rather than a narrow row.
++    vec2 weights = 0.5 * smoothstep(vec2(1.0), vec2(4.0), span2);
++    ivec2 a = ivec2(1, 0), b = ivec2(0, 1);
++    if (weights.y > weights.x) {
++        weights = weights.yx;
++        a = ivec2(0, 1);
++        b = ivec2(1, 0);
++    }
++    vec2 first = mix(value.xy, hz_detailTap(t, s, at ^ a, value, normalMap), weights.x);
++    if (weights.y > 0.0) {
++        vec2 other = mix(hz_detailTap(t, s, at ^ b, value, normalMap),
++                         hz_detailTap(t, s, at ^ a ^ b, value, normalMap), weights.x);
++        first = mix(first, other, weights.y);
++    }
++    // Only widen on a truly thin footprint. Fade out before the
++    // other axis starts filtering. XOR keeps every tap on this page.
++    if (max(span2.x, span2.y) > 4.0 && min(span2.x, span2.y) < 1.0) {
++        ivec2 farAt = at ^ (a * 2);
++        vec2 farPair = 0.5 * (hz_detailTap(t, s, farAt, value, normalMap)
++                            + hz_detailTap(t, s, farAt ^ a, value, normalMap));
++        float wide = smoothstep(4.0, 16.0, max(span2.x, span2.y));
++        first = mix(first, farPair, 0.5 * wide * (1.0 - smoothstep(0.25, 1.0, min(span2.x, span2.y))));
+     }
++    value.xy = first;
+     return value;
+ }
+ vec4 hz_terrainNormal(texture2D t, sampler s, vec2 p) { return hz_materialPair(t, s, p, true); }

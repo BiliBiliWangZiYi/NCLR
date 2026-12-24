@@ -26,6 +26,18 @@ def applied(source, patches):
                 if (source / path).is_file() and not (scratch / path).exists():
                     (scratch / path).parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy2(source / path, scratch / path)
+        # brand-client.py changes these exact lines after patching. Restore
+        # their pre-branding spelling only in the disposable reverse-check copy.
+        languages = scratch / "crates/horizon-client/assets/horizon/lang"
+        for locale, key, label in (
+            ("en_us", "horizon.multiplayer.build_mismatch.build", "%s"),
+            ("en_us", "horizon.pages.open.horizon_graphics", "Graphics..."),
+            ("zh_cn", "horizon.pages.open.horizon_graphics", "图形…"),
+        ):
+            file = languages / f"{locale}.json"
+            if file.is_file():
+                branded = f'"{key}": "NCLR {label}"'.encode()
+                file.write_bytes(file.read_bytes().replace(branded, branded.replace(b"NCLR", b"Horizon")))
         for patch in reversed(patches):
             if subprocess.run(['git', 'apply', '--reverse', '--whitespace=nowarn', patch],
                               cwd=scratch, env=env, stderr=subprocess.DEVNULL).returncode:

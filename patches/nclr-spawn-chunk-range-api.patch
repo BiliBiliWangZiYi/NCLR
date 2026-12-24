@@ -1,0 +1,213 @@
+diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
+index 7b74d5af..eeafe5b7 100644
+--- a/abi/nclr-wire-contract.json
++++ b/abi/nclr-wire-contract.json
+@@ -58,7 +58,7 @@
+     "crates/horizon-mod-api-gen/src/surface/wire_forms.rs": "c657e56ec23889c4d1ecdcfd4aa2dbcf7a3319d140cca2b4482787056c062ae6",
+     "crates/horizon-mod-api-gen/src/wire/append.rs": "699b60fbf2231b7a182f0ee27b6a17ac7a1854d07403e321ef5aad1c0423d2d0",
+     "crates/horizon-mod-api-gen/src/wire/borrowed.rs": "886d570ad909aad2e890d4d52c82147e63919aeda2a0e142ac7b29bc0578fcca",
+-    "crates/horizon-mod-api-gen/src/wire/calls.rs": "ea3f04e70a9fcc033b59e789978bb60566a50893c4a7f511d2b4c44e47506868",
++    "crates/horizon-mod-api-gen/src/wire/calls.rs": "0c423d2625886d3b74460e2e62e37f21d61caf723f6da80ff84e06f466d404ac",
+     "crates/horizon-mod-api-gen/src/wire/host.rs": "ac7c43cd1d43218bf610396c069a7850c2833fca1cf230bb98991192356151fb",
+     "abi/nclr-call-adapters.json": "30c293fb450132417cd35946ce98937b3b9ee9a18603da3611458741df71096e",
+     "crates/horizon-mod-wasm/src/calls.rs": "9cd315c892569e0cd09680169c0b218a558dd53ea77a7fa0795e4b3f641d090a",
+@@ -1473,7 +1473,7 @@
+     "crates/horizon-mod-vocab/src/host/items.rs": "6ca994b498357fb5463b5777d4d854a7a3bcac29292818b64080c93f032fc626",
+     "crates/horizon-mod-vocab/src/host/keys.rs": "e64e6d07b21c88a76fce9c634a630f959a9d24e29b2bde19952eac95d2b95b51",
+     "crates/horizon-mod-vocab/src/host/level_features.rs": "6030913bb1998725c84213778a5ae06b870e6b7cc51217c7966a77de07393ca4",
+-    "crates/horizon-mod-vocab/src/host/levels.rs": "ded9578df7654c42b2d2aaa09b1c6f5d98c80494f85968e46dd652cdb30e6f55",
++    "crates/horizon-mod-vocab/src/host/levels.rs": "34a35c02301753f76b7e55790c713dd25121aff383af6745ec6c8c11af93791e",
+     "crates/horizon-mod-vocab/src/host/living.rs": "1176153dba4f9bea7923a470ede65979669f0e5c4d3d7d7806efd4786d88c1db",
+     "crates/horizon-mod-vocab/src/host/math.rs": "08234b4cd61d1c418454d91c530d1f5e0acda00e750f6edc806048d8df2e3a5d",
+     "crates/horizon-mod-vocab/src/host/media.rs": "64d7c6a0b07f0d6f85d3c0a353926d9d884ce18773815a034f84e10096292c64",
+@@ -1744,7 +1744,7 @@
+     "crates/horizon-mod-vocab/src/world/tags.rs": "620a998d0d9459b052bf5d414a7fa415cb18a45a70340dc6a0d0884b3c4f3dfa",
+     "crates/horizon-mod-vocab/src/world/terrain_view.rs": "25928b95b6b4dfdbbe68cbbf9c6f6697edc0a3349f1bfcd263c0af377fdd7aee",
+     "crates/horizon-mod-vocab/src/world/ticket_controller.rs": "b3680f6c064714d16875d03a8665a605cda7a97a48b934d08c5f47a93e433d10",
+-    "crates/horizon-mod-vocab/src/world/types.rs": "c75cae2e654a37d85f04a7aab7f0629d3ab4afb7d9a4313c4be6ac3cc2ea387c",
++    "crates/horizon-mod-vocab/src/world/types.rs": "ebded94125a8244b221be70416c5345fcb775254685417a2f65f36ecb7990c98",
+     "crates/horizon-mod-vocab/src/world/world_fluid.rs": "45982d5584d0a35a5fe82b1be9efd3e41a107acd40a743d46f7a21e16c506e78",
+     "crates/horizon-mod-vocab/src/exports/trade_cycling.rs": "3eeead9a20c7753529c2e5d0b6d300537976ac912c9573568c6a951e780eb8f7",
+     "crates/horizon-mod-vocab/src/trade_cycling.rs": "3a4ebabbe2b5abd79d2f920d86356f79cdafac5f11065a6bdbe289d842693657",
+@@ -1754,7 +1754,7 @@
+     "crates/horizon-mod-vocab/src/hooks/placement_input.rs": "064f21b385718ab146b588cec7354832302c08dd57c15c7979bfa3a77098b977",
+     "crates/horizon-mod-vocab/src/hooks/placement_target_input.rs": "7cc28ecabd237eba52fbabbdfeccabda9f8b0abb15755f9c599106215a5c60bb"
+   },
+-  "generated_host_sha256": "d89ac1b2386a2f580222eb2184dcce31e0d55a9381925f939c6aa2caceb1d195",
++  "generated_host_sha256": "bf2bd86931525d8fc1dfe155ff17f1f0a8c0467dab1cc0edf5136a9be105d11b",
+   "imports": [
+     {
+       "id": 0,
+@@ -12245,6 +12245,11 @@
+       "id": 2097,
+       "owner": "Backend",
+       "method": "level_loaded_structure_bounds"
++    },
++    {
++      "id": 2098,
++      "owner": "Backend",
++      "method": "level_spawn_chunk_range"
+     }
+   ],
+   "exports": [
+diff --git a/crates/horizon-client/src/game/modding/native_level_refs.rs b/crates/horizon-client/src/game/modding/native_level_refs.rs
+index b16932f3..1a8b1e95 100644
+--- a/crates/horizon-client/src/game/modding/native_level_refs.rs
++++ b/crates/horizon-client/src/game/modding/native_level_refs.rs
+@@ -31,6 +31,12 @@ fn structure_bounds_array(bb: horizon_core::bounding_box::BoundingBox) -> [i32;
+     [bb.min[0], bb.min[1], bb.min[2], bb.max[0], bb.max[1], bb.max[2]]
+ }
+ 
++/// A spawn chunk area from its world spawn block and radius.
++fn spawn_chunk_range(spawn: [i32; 3], radius: i32) -> mod_api::SpawnChunkRange {
++    let center = [spawn[0].div_euclid(16), spawn[2].div_euclid(16)];
++    mod_api::SpawnChunkRange::new(spawn, center, radius)
++}
++
+ /// Whether chunk `pos` lies inside the world (`/forceload`'s 30 million block bound).
+ pub(super) fn chunk_in_world(pos: [i32; 2]) -> bool {
+     const LIMIT: i32 = 30_000_000 >> 4;
+@@ -1455,6 +1461,33 @@ impl Game<'_> {
+             pitch,
+         })
+     }
++    /// The Overworld's spawn chunk area: the server's world spawn, or on a client the spawn
++    /// its server sent; the chunk holding it and the spawn chunk radius.
++    pub(super) fn level_spawn_chunk_range(
++        &self,
++        level: LevelRef,
++    ) -> Option<mod_api::SpawnChunkRange> {
++        if level.dimension() != DimensionKey::OVERWORLD {
++            return None;
++        }
++        let spawn = if self.is_logical_server() {
++            self.native_level_world(level)?;
++            self.level.world_spawn?
++        } else {
++            self.native_level_read_world(level)?;
++            let spawn = self.spawn?;
++            [
++                spawn.x.floor() as i32,
++                spawn.y.floor() as i32,
++                spawn.z.floor() as i32,
++            ]
++        };
++        let radius = match self.ui.rules.get("spawn_chunk_radius") {
++            Some(horizon_client_core::gamerules::Value::Int(radius)) => radius,
++            _ => 2,
++        };
++        Some(spawn_chunk_range(spawn, radius))
++    }
+     /// `/setworldspawn`'s write (`set_world_spawn`), for the Overworld's handle. False for
+     /// another level, a stale handle, a client, a non-finite angle and a position outside the
+     /// spawnable bounds.
+@@ -5057,6 +5090,38 @@ mod environment_read_tests {
+         );
+     }
+ 
++    #[test]
++    fn spawn_chunk_range_centres_negative_coordinates_euclideanly() {
++        let range = super::spawn_chunk_range([-1, 64, -17], 2);
++        assert_eq!(range.center, [-1, -2]);
++        assert_eq!(range.spawn, [-1, 64, -17]);
++        assert_eq!(range.radius, 2);
++        let range = super::spawn_chunk_range([16, 70, 15], 0);
++        assert_eq!(range.center, [1, 0]);
++    }
++
++    #[test]
++    #[ignore = "daily"]
++    fn spawn_chunk_range_reads_the_overworld_spawn_on_a_server_level_only() {
++        with_game(|game| {
++            let level = game.level("minecraft:overworld").unwrap();
++            if let Some(range) = game.level_spawn_chunk_range(level) {
++                assert_eq!(
++                    range.center,
++                    [
++                        range.spawn[0].div_euclid(16),
++                        range.spawn[2].div_euclid(16)
++                    ]
++                );
++                assert!(range.radius >= 0);
++            }
++            let stale = LevelRef::new(WorldEpoch::new(level.epoch().get() + 1), level.dimension());
++            assert_eq!(game.level_spawn_chunk_range(stale), None);
++            game.options.execution_role = crate::game::execution_role::ExecutionRole::Client;
++            assert_eq!(game.level_spawn_chunk_range(level), None);
++        });
++    }
++
+     #[test]
+     fn structure_bounds_array_is_the_save_bb_order() {
+         use horizon_core::bounding_box::BoundingBox;
+diff --git a/crates/horizon-mod-api-gen/src/wire/calls.rs b/crates/horizon-mod-api-gen/src/wire/calls.rs
+index 633a63bc..5798947f 100644
+--- a/crates/horizon-mod-api-gen/src/wire/calls.rs
++++ b/crates/horizon-mod-api-gen/src/wire/calls.rs
+@@ -1649,6 +1649,7 @@ pub(super) const APPENDED_IMPORTS: &[(&str, &str)] = &[
+     ("ClientHost", "recipe_catalysts"),
+     ("ClientHost", "recipe_fluids"),
+     ("Backend", "level_loaded_structure_bounds"),
++    ("Backend", "level_spawn_chunk_range"),
+ ];
+ 
+ // Upstream appends new host calls into the method list; NCLR's numeric wire contract
+diff --git a/crates/horizon-mod-vocab/src/host/levels.rs b/crates/horizon-mod-vocab/src/host/levels.rs
+index 1229be86..03910343 100644
+--- a/crates/horizon-mod-vocab/src/host/levels.rs
++++ b/crates/horizon-mod-vocab/src/host/levels.rs
+@@ -907,6 +907,16 @@ pub trait LevelsBackend {
+     /// for a stale handle, and before the world has chosen its spawn.
+     #[access(WorldOnly)]
+     fn level_respawn_data(&self, level: LevelRef) -> Option<RespawnData>;
++    /// Side: both.
++    /// The Overworld's spawn chunk area (see [`SpawnChunkRange`]): the world spawn, the chunk
++    /// holding it and its radius. A server reads the loaded Overworld's world spawn; a client
++    /// reads the spawn its server sent, so a single-player client and a client on a remote
++    /// server both answer once the spawn packet has arrived. The radius is the
++    /// `spawn_chunk_radius` rule when the game knows it, otherwise the vanilla default 2. None
++    /// for another dimension, a stale or unavailable level, and on a client before the spawn
++    /// is known.
++    #[access(WorldOnly)]
++    fn level_spawn_chunk_range(&self, level: LevelRef) -> Option<SpawnChunkRange>;
+     /// Side: server.
+     /// Map `id`'s saved data (`ServerLevel.getMapData(new MapId(id))`): read from memory, or
+     /// from `data/minecraft/maps/<id>.dat` when nothing has loaded it yet, without keeping it.
+diff --git a/crates/horizon-mod-vocab/src/world/types.rs b/crates/horizon-mod-vocab/src/world/types.rs
+index a6e108b8..fe2c1b83 100644
+--- a/crates/horizon-mod-vocab/src/world/types.rs
++++ b/crates/horizon-mod-vocab/src/world/types.rs
+@@ -1324,6 +1324,33 @@ pub struct RespawnData {
+     pub pitch: f32,
+ }
+ 
++/// The Overworld's spawn chunk area, from `LevelRef::spawn_chunk_range`: where the world spawn
++/// is, the chunk holding it, and the radius around that chunk the game keeps loaded.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++#[non_exhaustive]
++#[derive(horizon_mod_api_macros::Wire)]
++pub struct SpawnChunkRange {
++    /// The world spawn block, as `LevelRef::respawn_data` reports its position.
++    pub spawn: [i32; 3],
++    /// The chunk holding `spawn`: `[floor(spawn.x / 16), floor(spawn.z / 16)]`.
++    pub center: [i32; 2],
++    /// The spawn chunk radius: the `spawn_chunk_radius` game rule when the game knows it,
++    /// otherwise the vanilla default 2. Chunks within this many chunks of `center` along each
++    /// horizontal axis are spawn chunks.
++    pub radius: i32,
++}
++
++impl SpawnChunkRange {
++    /// A spawn chunk area at `spawn`, centred on its chunk, with radius `radius`.
++    pub fn new(spawn: [i32; 3], center: [i32; 2], radius: i32) -> Self {
++        Self {
++            spawn,
++            center,
++            radius,
++        }
++    }
++}
++
+ /// A map's saved data (`MapItemSavedData`) as it stands: where it is, how far it reaches and
+ /// its pixels. The markers (players, banners, frames) are not part of it.
+ #[derive(Clone, Debug, PartialEq, Eq)]

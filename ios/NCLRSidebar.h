@@ -9,6 +9,7 @@ NS_ASSUME_NONNULL_BEGIN
                     foregroundColor:(UIColor *)foregroundColor
                         accentColor:(UIColor *)accentColor
                    selectionHandler:(void (^)(NSInteger page))selectionHandler;
+@property (nonatomic, readonly, nullable) UIImageView *brandImageView;
 - (void)setSelectedPage:(NSInteger)page animated:(BOOL)animated;
 - (void)updateAccountWithName:(NSString *)name
                        detail:(NSString *)detail

@@ -32818,7 +32818,7 @@ diff --git a/crates/horizon-client/src/game/blocks/cartography.rs b/crates/horiz
 index a85385853b3e7fe996c1c4f9b6e1d51ed6bc7d66..6955c21f963fde6fae56660fc6068e24f38f8d96 100644
 --- a/crates/horizon-client/src/game/blocks/cartography.rs
 +++ b/crates/horizon-client/src/game/blocks/cartography.rs
-@@ -185,11 +185,48 @@ impl Game<'_> {
+@@ -185,11 +185,50 @@ impl Game<'_> {
      /// `(x, y)` drawn `scale` GUI pixels per map pixel. Only those with
      /// `renderOnFrame` (`MapDecorationType.showOnItemFrame`) are drawn: the
      /// screen's `map` skips the player arrows and the two markers.
@@ -32848,8 +32848,10 @@ index a85385853b3e7fe996c1c4f9b6e1d51ed6bc7d66..6955c21f963fde6fae56660fc6068e24
              return;
          };
 -        for d in map.decorations.iter().filter(|d| shown_on_frame(d.sprite)) {
-+        for d in map
-+            .decorations
++        // Item drawing and mod decorations can read this same map again.
++        let decorations = map.decorations.clone();
++        drop(map);
++        for d in decorations
 +            .iter()
 +            .filter(|d| !show_only_frame || shown_on_frame(d.sprite))
 +        {
@@ -33490,7 +33492,25 @@ index f8e9a4b7a59c054c207134fc5cf7e7006dad7692..cca923aefefc546e9d93fc09367012e0
              if show_only_frame && !shown_on_frame(d.sprite) {
                  continue;
              }
-@@ -2572,3 +2969,71 @@ mod tests {
+@@ -2187,13 +2584,16 @@ impl Game<'_> {
+         let Some(map) = self.maps.data.get(id) else {
+             return Vec::new();
+         };
++        // Mod callbacks may query map state, including the map being drawn.
++        let dimension = map.dimension.clone();
+         let info = mod_api::MapInfo {
+             id,
+             center: map.center,
+             scale: map.scale,
+-            dimension: &map.dimension,
++            dimension: &dimension,
+             locked: map.locked,
+             in_frame: frame,
+         };
++        drop(map);
+         let mut decorations = Vec::new();
+         self.native_map_decorations(&info, &mut decorations);
+@@ -2572,3 +2972,71 @@ mod tests {
  
  #[cfg(test)]
  mod command_exploration_map_test_file;
@@ -35278,7 +35298,7 @@ new file mode 100644
 index 0000000000000000000000000000000000000000..2347bfdc2aef41dacfb9594de59e1a9c813caf2c
 --- /dev/null
 +++ b/crates/horizon-client/src/game/interface/map_screen.rs
-@@ -0,0 +1,184 @@
+@@ -0,0 +1,173 @@
 +//! Full-screen map viewer and optional overlay for non-magic maps.
 +use super::Game;
 +use horizon_client::hud::{HudBatch, rgba};
@@ -35416,33 +35436,22 @@ index 0000000000000000000000000000000000000000..2347bfdc2aef41dacfb9594de59e1a9c
 +        }
 +    }
 +
-+    /// The map item in the player's hands (`ItemInfo::map_id` for a content
-+    /// map, whose components do not materialize on the stack).
++    /// Only content maps need the extra HUD panel. Vanilla maps and the
++    /// Twilight Forest magic map already render in the first-person hands.
 +    fn hand_map(&self) -> Option<(i32, String)> {
-+        for stack in self
-+            .held()
-+            .into_iter()
-+            .chain(self.offhand.as_ref())
-+        {
-+            let id = stack
-+                .data()
-+                .and_then(|data| data.map_id)
-+                .or_else(|| self.items().get(&stack.item).and_then(|info| info.map_id))?;
-+            return Some((id, stack.item.to_string()));
-+        }
-+        None
++        self.held().into_iter().chain(self.offhand.as_ref()).find_map(|stack| {
++            match &*stack.item {
++                "minecraft:filled_map" | "minecraft:map"
++                | "twilightforest:magic_map" | "twilightforest:filled_magic_map" => None,
++                _ => self.map_id_of(stack).map(|id| (id, stack.item.to_string())),
++            }
++        })
 +    }
-+    /// The magic map held in the hand: the map's picture and decorations
-+    /// drawn through the same path as the screen map (the GUI-atlas texture
-+    /// upload the engine already does), placed as a held item in the view.
++
 +    pub(super) fn draw_held_map(&mut self, batch: &mut HudBatch) {
 +        let Some((id, item)) = self.hand_map() else {
 +            return;
 +        };
-+        // The hand mesh already draws the magic map. Never draw a second panel.
-+        if matches!(item.as_str(), "twilightforest:magic_map" | "twilightforest:filled_magic_map") {
-+            return;
-+        }
 +        self.tick_held_map_texture(id);
 +        self.draw_map_picture_at(batch, id, &item, 0.52, 0.72, false);
 +    }
@@ -89915,10 +89924,26 @@ index 51c2435..bafe1ea 100644
          _ => Err(PipelineTextureError::NoSuchTextureFile),
      }
 diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
-index a78b111..adf83e7 100644
+index a78b111..9164a9d 100644
 --- a/crates/horizon-client/src/game.rs
 +++ b/crates/horizon-client/src/game.rs
-@@ -9571,6 +9571,11 @@ impl Game<'_> {
+@@ -9541,6 +9541,15 @@ impl Game<'_> {
+         pr.lap("pr_shader_inputs");
+         // Fog hooks may clear particles too. They must run before the final clear
+         // boundary, not while constructing Frame after geometry has been extracted.
++        if !title {
++            // Sky colour is sampled per frame before fog and clouds: a client mod may tint it
++            // for this player only, after the dimension, biome, weather and time are applied.
++            let mut sky_color = sky.sky_color;
++            self.native_compute_sky_color(alpha as f32, camera.to_array(), &mut sky_color);
++            if sky_color.iter().all(|v| v.is_finite() && (0.0..=1.0).contains(v)) {
++                sky.sky_color = sky_color;
++            }
++        }
+         let fog = self.frame_fog(camera, &sky, biome, water_fog);
+         if !title {
+             // Cloud colour follows the frame's sky, as fog does: a client mod may tint it
+@@ -9571,6 +9580,11 @@ impl Game<'_> {
          // Client mods' dynamic textures created, updated or lost by a rebuilt atlas texture.
          self.dynamic_textures
              .patches(&mut self.gui.atlas, &mut hud.patches);
@@ -89930,7 +89955,7 @@ index a78b111..adf83e7 100644
          hud.patches.append(self.text_patches.get_mut());
          let entity_spans = std::mem::take(self.entity_spans.get_mut());
          let entity_motion = std::mem::take(self.entity_motion.get_mut());
-@@ -9682,7 +9687,8 @@ impl Game<'_> {
+@@ -9682,7 +9696,8 @@ impl Game<'_> {
              },
              additive: &additive,
              see_through: &see_through,
@@ -90736,188 +90761,115 @@ index fbfaf50..2a35d40 100644
          // Its idle swing holds with the world under `HORIZON_STILL`.
          if self.clock.runs_normally() || !self.clock.still() {
              m.age = m.age.wrapping_add(1);
---- a/crates/horizon-mod-vocab/src/host/recipes.rs
-+++ b/crates/horizon-mod-vocab/src/host/recipes.rs
-@@ -111,6 +111,25 @@
-     #[access(WorldOnly)]
-     fn panel_search(&mut self, mod_id: &str, text: &str);
-     /// Side: client.
-+    /// The search box rectangle `[x, y, width, height]` of the panel this mod
-+    /// last showed, in GUI pixels, or None while no panel is showing. A recipe
-+    /// viewer can draw syntax highlighting and completion popups over its own
-+    /// search box on every screen, not only on screens it draws itself.
-+    #[access(WorldOnly)]
-+    fn panel_search_rect(&self) -> Option<[f32; 4]>;
-+    /// Side: client.
-+    /// The workstation block ids that can run recipes of `kind` (the
-+    /// catalyst), in the game's own order; empty when the engine has no such
-+    /// mapping. A viewer uses these to show and switch between catalysts.
-+    #[access(WorldOnly)]
-+    fn recipe_catalysts(&self, kind: &str) -> Vec<String>;
-+    /// Side: client.
-+    /// Fluid candidate ids per input slot of a recipe file (`recipe_json`), in
-+    /// slot order; empty for item slots. The engine resolves fluid tags so a
-+    /// viewer can draw the stack directly with `DrawContext::fluid`.
-+    #[access(WorldOnly)]
-+    fn recipe_fluids(&self, recipe_json: &str) -> Vec<Vec<String>>;
-+    /// Side: client.
-     /// Places a recipe in the open screen's grid as a click in the recipe
-     /// book does (`ServerboundPlaceRecipePacket`): the inventory's grid or a
-     /// crafting table's. `all` places as many as the items allow, as with
---- a/crates/horizon-client/src/game/modding/native_panel.rs
-+++ b/crates/horizon-client/src/game/modding/native_panel.rs
-@@ -76,6 +76,8 @@
-     stacks: Vec<Option<ItemStack>>,
-     page: usize,
-     pub(super) search: Option<EditBox>,
-+    /// Search box rectangle of the last drawn panel, for `panel_search_rect`.
-+    pub(super) search_rect: Option<[f32; 4]>,
-     /// The search text the mod last heard.
-     sent: String,
-     /// Only while dispatching Search: an empty reply still needs an editable field.
-@@ -364,6 +366,85 @@
-     /// current owner may set it; the owning mod hears `panel_event Search(text)` on the next draw.
-     pub(in crate::game) fn panel_search(&mut self, mod_id: &str, text: &str) {
-         self.panel.set_search(mod_id, text);
+diff --git a/crates/horizon-client/src/game/native_hooks/compute_sky_color.rs b/crates/horizon-client/src/game/native_hooks/compute_sky_color.rs
+new file mode 100644
+index 0000000..4d7cb04
+--- /dev/null
++++ b/crates/horizon-client/src/game/native_hooks/compute_sky_color.rs
+@@ -0,0 +1,45 @@
++use super::*;
++
++impl Game<'_> {
++    /// The RGB colour of the sky this frame, `partial` ticks past the last tick: the dimension
++    /// and biome sky colour as it comes in. A client mod may tint it; only finite components in
++    /// 0..=1 are accepted and any other write keeps the game's whole colour.
++    pub(in crate::game) fn native_compute_sky_color(
++        &self,
++        partial: f32,
++        camera: [f64; 3],
++        rgb: &mut [f32; 3],
++    ) {
++        self.fire_compute_sky_color(partial, camera, rgb);
 +    }
-+    /// `RecipesClientHost::panel_search_rect`: the search box of the panel
-+    /// last drawn this frame, so a mod can decorate its own search field.
-+    pub(in crate::game) fn panel_search_rect(&self) -> Option<[f32; 4]> {
-+        self.panel.search_rect
-+    }
-+    /// `RecipesClientHost::recipe_catalysts`: the workstation blocks that run
-+    /// recipes of `kind`.
-+    pub(in crate::game) fn recipe_catalysts(&self, kind: &str) -> Vec<String> {
-+        let mut result: Vec<String> = Vec::new();
-+        for block in match kind {
-+            "minecraft:crafting" => &["minecraft:crafting_table"][..],
-+            "minecraft:smelting" => &["minecraft:furnace"][..],
-+            "minecraft:blasting" => &["minecraft:blast_furnace"][..],
-+            "minecraft:smoking" => &["minecraft:smoker"][..],
-+            "minecraft:campfire_cooking" => &["minecraft:campfire", "minecraft:soul_campfire"][..],
-+            "minecraft:stonecutting" => &["minecraft:stonecutter"][..],
-+            "minecraft:smithing" => &["minecraft:smithing_table"][..],
-+            "minecraft:brewing" => &["minecraft:brewing_stand"][..],
-+            "farmersdelight:cooking" => &["farmersdelight:cooking_pot"][..],
-+            "farmersdelight:cutting" => &["farmersdelight:cutting_board"][..],
-+            _ => &[][..],
-+        } {
-+            result.push((*block).to_owned());
-+        }
-+        result
-+    }
-+    /// `RecipesClientHost::recipe_fluids`: fluid candidates per input slot.
-+    pub(in crate::game) fn recipe_fluids(&self, recipe_json: &str) -> Vec<Vec<String>> {
-+        let Ok(json) = serde_json::from_str::<serde_json::Value>(recipe_json) else {
-+            return Vec::new();
-+        };
-+        let fields = [
-+            "ingredients", "inputs", "itemInputs", "inputItems", "inputFluids",
-+            "fluidInputs", "fluid", "ingredient", "input",
-+        ];
-+        let mut slots: Vec<Vec<String>> = Vec::new();
-+        for field in fields {
-+            let values: Vec<&serde_json::Value> = match json.get(field) {
-+                Some(serde_json::Value::Array(items)) => items.iter().collect(),
-+                Some(value) => vec![value],
-+                None => continue,
-+            };
-+            for value in values {
-+                let mut fluids = Vec::new();
-+                match value {
-+                    serde_json::Value::String(text) => {
-+                        let id = text.trim_start_matches('#').trim_start_matches("fluid:");
-+                        if self.fluid_bucket(id).is_some() {
-+                            fluids.push(id.to_owned());
-+                        }
-+                    }
-+                    serde_json::Value::Object(map) => {
-+                        if let Some(text) = map.get("fluid").or_else(|| map.get("tag")).and_then(|v| v.as_str()) {
-+                            let id = text.trim_start_matches('#');
-+                            if self.fluid_bucket(id).is_some() {
-+                                fluids.push(id.to_owned());
-+                            }
-+                        }
-+                        if let Some(array) = map.get("value").and_then(|v| v.as_array()) {
-+                            for item in array {
-+                                if let Some(text) = item.as_str() {
-+                                    let id = text.trim_start_matches('#');
-+                                    if self.fluid_bucket(id).is_some() && !fluids.contains(&id.to_owned()) {
-+                                        fluids.push(id.to_owned());
-+                                    }
-+                                }
-+                            }
-+                        }
-+                    }
-+                    _ => {}
-+                }
-+                slots.push(fluids);
-+            }
-+            if !slots.is_empty() {
-+                break;
-+            }
-+        }
-+        slots
-     }
-     /// Shows these recipes in mod `mod_id`'s panel instead of its items
-     /// (`RecipesClientHost::panel_recipes`), as `native_panel_recipes` does
-@@ -704,6 +785,7 @@
-         self.browser_searched();
-         self.browser_sync()?;
-         let layout = self.browser_layout(batch)?;
-+        self.panel.search_rect = Some(layout.search);
-         let cursor = self.cursor.pixel();
-         if self.panel.recipes.is_some() {
-             self.draw_browser_recipes(batch, &layout);
---- a/abi/nclr-wire-contract.json
-+++ b/abi/nclr-wire-contract.json
-@@ -1491,7 +1491,7 @@
-     "crates/horizon-mod-vocab/src/host/projectiles.rs": "aaff884413ea780be343ce34ecf0b91a27db04a12b69c66c7961394cea9b1055",
-     "crates/horizon-mod-vocab/src/host/raids.rs": "90740fb77da2601b13bd0ad1d6ced2e0e06fa95333b69340a00b07c323a4ecf2",
-     "crates/horizon-mod-vocab/src/host/recipe_properties.rs": "e4489fa0c9176767ef2ee2be97831f3a06d80e9e0b5e1056be2cb3faf7802f3f",
--    "crates/horizon-mod-vocab/src/host/recipes.rs": "0c907b72f87aaf8b115bd5966dc14d7518ca954f577a8375e5fab85ee64a41b9",
-+    "crates/horizon-mod-vocab/src/host/recipes.rs": "272acbeff43bae2028f663e181ed9728403706626558b48c555d4e89c7f9483a",
-     "crates/horizon-mod-vocab/src/host/recording.rs": "0edc81274dc3aa94bbc2e29d23861cc521c082efcbf84bdc1e1b11bbdcb27a2b",
-     "crates/horizon-mod-vocab/src/host/recordings.rs": "8af9e5766a5127590bf1dbe6a3f96b8a499047f143a089735f8c8bc3d899468b",
-     "crates/horizon-mod-vocab/src/host/replay.rs": "041d359f93416214f6b1b815413b3f7004c2c462149c64ccb35d3adf9969ef66",
-@@ -1753,7 +1753,7 @@
-     "crates/horizon-mod-vocab/src/hooks/mob_projectile_launch.rs": "db1c787cd36d8de52728c28e4b4f31cff5dc033e4aadcdfe4081fa0a9694ea15",
-     "crates/horizon-mod-vocab/src/hooks/placement_input.rs": "064f21b385718ab146b588cec7354832302c08dd57c15c7979bfa3a77098b977"
-   },
--  "generated_host_sha256": "7a364ddf6239fade91ec85a10e121aa4fce75d40c5d281c2afdb79454dc10173",
-+  "generated_host_sha256": "92f031c0455c08d162e560924a0c584a4328e05c919c6662dd2f9cc4c0743e5d",
-   "imports": [
-     {
-       "id": 0,
-@@ -12209,6 +12209,21 @@
-       "id": 2090,
-       "owner": "BackendMut",
-       "method": "entity_set_riding_offset"
-+    },
-+    {
-+      "id": 2091,
-+      "owner": "ClientHost",
-+      "method": "panel_search_rect"
-+    },
-+    {
-+      "id": 2092,
-+      "owner": "ClientHost",
-+      "method": "recipe_catalysts"
-+    },
-+    {
-+      "id": 2093,
-+      "owner": "ClientHost",
-+      "method": "recipe_fluids"
-     }
-   ],
-   "exports": [
-@@ -17371,4 +17386,4 @@
-     "upstream_87f37a": "source hashes and generated host refreshed for the 87f37a port; legacy imports/exports IDs and the screen_view/can_eat projections are unchanged",
-     "upstream_2da1c007": "source hashes, generated host and imports refreshed for the 2da1c007 port; the frozen 1472 imports stay pinned first and the new upstream imports follow them; new upstream exports included; the legacy 69ab profile and the screen_view/can_eat projections are unchanged; the frozen 846 exports stay in front and new upstream callbacks follow"
-   }
--}
 +}
-\ No newline at end of file
++
++#[cfg(test)]
++mod tests {
++    use mod_api::{ClientHost, ComputeSkyColorEvent, Hooks, ModEntry};
++    use mod_platform::testing::with_mods;
++
++    /// Tints the sky dark purple.
++    struct Tint;
++    #[mod_api::__subscriptions]
++    impl Hooks for Tint {
++        fn compute_sky_color(&self, _: &dyn ClientHost, event: &mut ComputeSkyColorEvent<'_>) {
++            *event.rgb = [0.3, 0.1, 0.35];
++        }
++    }
++
++    /// A client mod's write reaches the frame's sky colour, and the hook is asked in a client
++    /// of a world.
++    #[test]
++    #[ignore = "daily"]
++    fn a_client_mod_tints_the_sky() {
++        let mods: mod_api::Mods = vec![ModEntry::new("tint", Box::new(Tint))].into();
++        with_mods(mods, || {
++            crate::game::native_entity_refs::tests::with_client_game(|game| {
++                let mut rgb = [0.5, 0.6, 0.9];
++                game.native_compute_sky_color(0.0, [0.0; 3], &mut rgb);
++                assert_eq!(rgb, [0.3, 0.1, 0.35]);
++            });
++        });
++    }
++}
+diff --git a/crates/horizon-mod-vocab/changes/compute-sky-color.toml b/crates/horizon-mod-vocab/changes/compute-sky-color.toml
+new file mode 100644
+index 0000000..1360241
+--- /dev/null
++++ b/crates/horizon-mod-vocab/changes/compute-sky-color.toml
+@@ -0,0 +1,3 @@
++ids = ["hook:compute_sky_color", "type:ComputeSkyColorEvent"]
++why = "Adds a client hook where the frame's sky RGB is read: mods may tint the sky after the dimension, biome, weather and time of day are sampled and before fog and the sky draw use it. Only finite components in 0..=1 are accepted; any other write keeps the game's whole colour. It fires once a frame in a world, not on title panoramas, and changes the picture only."
++migrate = "Additive. Listen on the client and write event.rgb; later listeners see earlier listeners' writes."
+diff --git a/crates/horizon-mod-vocab/src/hooks/compute_sky_color.rs b/crates/horizon-mod-vocab/src/hooks/compute_sky_color.rs
+new file mode 100644
+index 0000000..853a914
+--- /dev/null
++++ b/crates/horizon-mod-vocab/src/hooks/compute_sky_color.rs
+@@ -0,0 +1,17 @@
++//! The `compute_sky_color` hook: declarations the mod API generator reads (see `hooks/mod.rs`).
++
++pub trait Hooks {
++    /// The RGB colour of the sky this frame, `partial` ticks past the last tick, after the
++    /// dimension, biome, weather and time of day have been sampled and before fog and the sky
++    /// draw use it. Write `rgb` to tint the sky for this player only, as an ambience mod does.
++    /// Only finite components in 0..=1 are accepted; any other write keeps the game's whole
++    /// colour. Later listeners see earlier listeners' writes. Asked once a frame while a world
++    /// is drawn; title panoramas skip it. It changes the picture only: the dimension, gameplay,
++    /// time of day and the server keep their sky. Client-side.
++    #[hook(
++        side = "client",
++        contract = "listen",
++        neoforge = "none (Horizon-only; NeoForge has no sky colour event)"
++    )]
++    fn compute_sky_color();
++}
+diff --git a/docs/modding/src/how-to/client/sky-fog-and-clouds.md b/docs/modding/src/how-to/client/sky-fog-and-clouds.md
+index 46ad417..cbb0983 100644
+--- a/docs/modding/src/how-to/client/sky-fog-and-clouds.md
++++ b/docs/modding/src/how-to/client/sky-fog-and-clouds.md
+@@ -26,6 +26,21 @@ fn sky_environment(&self, _: &dyn ClientHost, event: &mut SkyEnvironmentEvent) {
+ Rain and thunder count only where the dimension has weather, and values that are not
+ finite keep the level's.
+ 
++## Sky colour
++
++`compute_sky_color` is asked with the RGB colour of the sky the frame is about to draw,
++after the dimension, biome, weather and time of day have been applied and before fog and
++the sky draw sample it. Write `rgb` to tint the sky for this player only, as an ambience
++mod does. Only finite components in 0..=1 are accepted; any other write keeps the game's
++whole colour.
++
++```rust,ignore
++fn compute_sky_color(&self, _: &dyn ClientHost, event: &mut ComputeSkyColorEvent<'_>) {
++    // A dark storm sky; fog and clouds follow the tinted sky.
++    *event.rgb = [0.08, 0.06, 0.12];
++}
++```
++
+ ## Fog
+ 
+ Two hooks split vanilla's fog work:
 --- a/crates/horizon-mod-vocab/src/host/players.rs
 +++ b/crates/horizon-mod-vocab/src/host/players.rs
 @@ -520,6 +520,12 @@

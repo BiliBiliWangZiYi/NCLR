@@ -1,0 +1,491 @@
+diff --git a/crates/horizon-world/src/fluid_definitions.rs b/crates/horizon-world/src/fluid_definitions.rs
+--- a/crates/horizon-world/src/fluid_definitions.rs
++++ b/crates/horizon-world/src/fluid_definitions.rs
+@@ -1,5 +1,5 @@
+ //! Fluid definitions exported from the pinned game's registry, validated at load.
+-use crate::fluid::FluidState;
++use crate::fluid::{FluidKind, FluidState};
+ use std::{
+     collections::{BTreeMap, HashMap},
+     fmt, io,
+@@ -32,7 +32,6 @@
+     pub default: FluidState,
+ }
+
+-/// Decode the full export against the same registry; never publish a partial table.
+ /// The pinned version's five built-in fluids, for a resource tree whose
+ /// exporter predates the `fluid_state_definitions` export.
+ fn vanilla_fluid_definitions() -> serde_json::Value {
+@@ -80,6 +79,29 @@
+     })
+ }
+
++/// Only old prepared resources with the exact vanilla registry can use the
++/// built-in definitions. Registry order fixes the fluid tick type IDs.
++pub(crate) fn load_prepared(
++    behaviour: &serde_json::Value,
++) -> io::Result<HashMap<String, FluidDefinition>> {
++    let registry = behaviour["fluids"].as_array().ok_or_else(|| {
++        io::Error::new(io::ErrorKind::InvalidData, "missing fluid registry")
++    })?;
++    let fluids = FluidKind::ALL.map(FluidKind::name);
++    if registry.iter().map(serde_json::Value::as_str).ne(fluids.map(Some)) {
++        return Err(io::Error::new(
++            io::ErrorKind::InvalidData,
++            "fluid registry order differs from Horizon's",
++        ));
++    }
++    if behaviour.get("fluid_state_definitions").is_none() {
++        log::warn!("NCLR: using built-in fluid definitions for legacy prepared resources");
++        return load(&vanilla_fluid_definitions(), &fluids);
++    }
++    load(behaviour, &fluids)
++}
++
++/// Decode the full export against the same registry; never publish a partial table.
+ pub fn load(
+     value: &serde_json::Value,
+     fluids: &[&str],
+@@ -95,19 +117,6 @@
+             io::ErrorKind::InvalidData,
+             FluidDefinitionLoadError::Invalid,
+         )
+-    };
+-    // A resource tree prepared before the fluid export has no table. The five
+-    // vanilla fluids are fixed registry data; folding them in lets an older
+-    // (already transferred) resource tree run without re-preparing 250 MB.
+-    let synthesized;
+-    let value = if value.get("fluid_state_definitions").is_some() {
+-        value
+-    } else {
+-        log::warn!(
+-            "Horizon: fluid_state_definitions missing; using the built-in vanilla fluids"
+-        );
+-        synthesized = vanilla_fluid_definitions();
+-        &synthesized
+     };
+     let entries = value
+         .get("fluid_state_definitions")
+@@ -179,6 +188,51 @@
+ #[cfg(test)]
+ mod tests {
+     use super::*;
++    #[test]
++    fn only_prepared_vanilla_resources_can_use_legacy_defaults() {
++        let fluids = FluidKind::ALL.map(FluidKind::name);
++        let legacy = serde_json::json!({"fluids": fluids});
++        let err = load(&legacy, &fluids).unwrap_err();
++        assert!(matches!(
++            err.get_ref().and_then(|e| e.downcast_ref::<FluidDefinitionLoadError>()),
++            Some(FluidDefinitionLoadError::Missing)
++        ));
++        let defs = load_prepared(&legacy).unwrap();
++        assert_eq!(defs.len(), fluids.len());
++        for kind in FluidKind::ALL {
++            assert_eq!(defs[kind.name()].default.kind(), kind);
++        }
++        assert!(defs["minecraft:water"].default.is_source());
++        assert_eq!(defs["minecraft:flowing_lava"].default.amount(), 1);
++        for registry in [
++            serde_json::json!([]),
++            serde_json::json!(&fluids[..4]),
++            serde_json::json!([fluids[0], fluids[2], fluids[1], fluids[3], fluids[4]]),
++            serde_json::json!([fluids[0], fluids[1], null, fluids[2], fluids[3], fluids[4]]),
++        ] {
++            assert!(load_prepared(&serde_json::json!({"fluids": registry})).is_err());
++        }
++    }
++
++    #[test]
++    fn explicit_fluid_tables_are_never_replaced() {
++        let mut data = vanilla_fluid_definitions();
++        data["fluids"] = serde_json::json!(FluidKind::ALL.map(FluidKind::name));
++        let table = "fluid_state_definitions";
++        data[table]["minecraft:water"]["default"]["properties"]["falling"] = "false".into();
++        assert!(!load_prepared(&data).unwrap()["minecraft:water"].default.falling());
++        data[table]["minecraft:water"]["default"] = serde_json::Value::Null;
++        assert!(load_prepared(&data).is_err());
++        for bad in [serde_json::Value::Null, serde_json::json!({})] {
++            data[table] = bad;
++            let err = load_prepared(&data).unwrap_err();
++            assert!(matches!(
++                err.get_ref().and_then(|e| e.downcast_ref::<FluidDefinitionLoadError>()),
++                Some(FluidDefinitionLoadError::Invalid)
++            ));
++        }
++    }
++
+     #[test]
+     fn defaults_are_exact_and_errors_are_typed() {
+         let mut value = serde_json::json!({"fluid_state_definitions":{"minecraft:water":{"properties":{"falling":["true","false"]},"default":{"id":"minecraft:water","properties":{"falling":"true"}}}}});
+diff --git a/crates/horizon-world/src/level/data.rs b/crates/horizon-world/src/level/data.rs
+--- a/crates/horizon-world/src/level/data.rs
++++ b/crates/horizon-world/src/level/data.rs
+@@ -766,22 +766,7 @@
+     {
+         return Err(fail("behaviour exports do not match the block registry"));
+     }
+-    // Fluid registry order fixes the fluid tick type IDs.
+-    let fluids: Vec<&str> = behaviour["fluids"]
+-        .as_array()
+-        .ok_or_else(|| fail("missing fluid registry"))?
+-        .iter()
+-        .filter_map(Value::as_str)
+-        .collect();
+-    if fluids
+-        .iter()
+-        .copied()
+-        .ne(FluidKind::ALL.iter().map(|k| k.name()))
+-    {
+-        return Err(fail("fluid registry order differs from Horizon's"));
+-    }
+-
+-    let fluid_state_definitions = crate::fluid_definitions::load(behaviour, &fluids)?;
++    let fluid_state_definitions = crate::fluid_definitions::load_prepared(behaviour)?;
+
+     // Tags.
+     let bundle: Value = crate::json_file::read(&root.join("block-tags.json"))?;
+diff --git a/crates/horizon-world/src/worldgen/overrides.rs b/crates/horizon-world/src/worldgen/overrides.rs
+--- a/crates/horizon-world/src/worldgen/overrides.rs
++++ b/crates/horizon-world/src/worldgen/overrides.rs
+@@ -346,20 +346,15 @@
+             .or_else(|| bundled.first_key_value())?;
+         Some((id, json, true))
+     }
+-    /// After the last pack: leaves out the packs' new biomes (`known` says
+-    /// which the game has), and what names them names the rest without
+-    /// them: their biome tags' other biomes, and the climate points of the
+-    /// other biomes in a level stem's multi-noise list (the left-out
+-    /// biome's climate goes to its nearest neighbours). Returns what it
+-    /// left out, for the log.
++    /// Keep biomes registered by the game or enabled packs. During discovery
++    /// the caller accepts every id so new pack biomes can be registered first.
++    /// Remove references to rejected entries from tags and climate points.
+     pub fn finish(&mut self, known: impl Fn(&str) -> bool) -> Vec<String> {
+-        // NclRf private train: a content mod's biomes are added to the client's
+-        // `Biomes` table (`Biomes::with_packs` appends them), so they do not
+-        // have to be left out here. Keeping them lets a mod's level use its
+-        // own biome source and colours instead of falling back to plains.
+-        let _ = known;
+-        let left_out: Vec<String> = Vec::new();
+-        let mut warnings: Vec<String> = Vec::new();
++        let left_out = self.retain("biomes", known);
++        let mut warnings: Vec<_> = left_out
++            .iter()
++            .map(|id| format!("biome {id} is absent from the active registry and was skipped"))
++            .collect();
+         if left_out.is_empty() {
+             return warnings;
+         }
+@@ -370,11 +365,12 @@
+             } else {
+                 format!("minecraft:{id}")
+             };
+-            left_out.contains(&id)
++            // retain returns the keys in BTreeMap order.
++            left_out.binary_search(&id).is_ok()
+         };
+         for (_, _, json) in self.tags.get_mut("biome_tags").into_iter().flatten() {
+             if let Ok(mut v) = serde_json::from_str::<Value>(json)
+-                && let Some(values) = v["values"].as_array_mut()
++                && let Some(values) = v.get_mut("values").and_then(Value::as_array_mut)
+             {
+                 let before = values.len();
+                 values.retain(|e| !gone(e));
+@@ -387,7 +383,10 @@
+             let Ok(mut v) = serde_json::from_str::<Value>(json) else {
+                 continue;
+             };
+-            let Some(points) = v["generator"]["biome_source"]["biomes"].as_array_mut() else {
++            let Some(points) = v
++                .pointer_mut("/generator/biome_source/biomes")
++                .and_then(Value::as_array_mut)
++            else {
+                 continue;
+             };
+             let before = points.len();
+@@ -808,6 +807,36 @@
+         );
+         let open = o.level_height("minecraft:overworld").unwrap();
+         assert!((open.height, open.has_skylight, open.has_ceiling) == (384, true, false));
++    }
++
++    #[test]
++    fn registered_pack_biomes_survive_discovery_and_filtering() {
++        let mut o = WorldgenOverrides::default();
++        o.set("biomes", "mod:forest", "{}".into());
++        o.set("biomes", "mod:missing", "{}".into());
++        o.add_tag(
++            "biome_tags",
++            "mod:wooded",
++            "file/p",
++            r##"{"values":["mod:forest","#mod:other",{"id":"mod:missing","required":false}]}"##.into(),
++        );
++        o.set(
++            DIMENSIONS,
++            "mod:world",
++            r#"{"generator":{"biome_source":{"biomes":[{"biome":"mod:forest"},{"biome":"mod:missing"}]}}}"#.into(),
++        );
++        assert!(o.finish(|_| true).is_empty());
++        assert_eq!(o.entries("biomes").count(), 2);
++        let warnings = o.finish(|id| id == "mod:forest");
++        assert_eq!(warnings.len(), 2);
++        assert!(warnings[0].contains("mod:missing"));
++        assert!(warnings[1].contains("mod:world"));
++        assert_eq!(o.entries("biomes").collect::<Vec<_>>(), [("mod:forest", "{}")]);
++        let (_, _, tag) = o.tags("biome_tags").next().unwrap();
++        assert_eq!(tag, r##"{"values":["mod:forest","#mod:other"]}"##);
++        let (_, stem) = o.entries(DIMENSIONS).next().unwrap();
++        assert!(stem.contains("mod:forest") && !stem.contains("mod:missing"));
++        assert!(o.finish(|id| id == "mod:forest").is_empty());
+     }
+
+     #[test]
+diff --git a/crates/horizon-client/src/game/world/world_loading.rs b/crates/horizon-client/src/game/world/world_loading.rs
+--- a/crates/horizon-client/src/game/world/world_loading.rs
++++ b/crates/horizon-client/src/game/world/world_loading.rs
+@@ -328,24 +328,26 @@
+         if !horizon_client::save::level_dat_path(&save_root).exists() {
+             level.write(&save_root)?;
+         }
+-        // Bone meal's and saplings' features, over the world's data packs like its generator:
+-        // a pack's tree is a feature here too. The same entries, so the bundle loads once.
+-        growth::install_live_features(
+-            res,
+-            pack,
+-            options,
+-            &live_feature_overrides(
+-                &save_root,
+-                &options.resources,
+-                res.biomes(),
+-                &level.enabled_features,
+-                &pack.additional_data,
+-            ),
++        let biomes = packed_biomes(
++            &save_root,
++            &options.resources,
++            res.biomes(),
++            &level.enabled_features,
++            &pack.additional_data,
+         );
++        // Register pack biomes before filtering any worldgen references.
++        let (overrides, _) = worldgen_overrides_of(
++            &save_root,
++            &options.resources,
++            &biomes,
++            &level.enabled_features,
++            &pack.additional_data,
++        );
++        growth::install_live_features(res, pack, options, &overrides);
+         let shapes = level_shapes(
+             &save_root,
+             &options.resources,
+-            res.biomes(),
++            &biomes,
+             &level.enabled_features,
+             &pack.additional_data,
+             level.world_gen_settings.as_ref(),
+@@ -353,25 +355,11 @@
+         Dim::set_extra(shapes.extra.iter().map(|level| level.id));
+         // The bounded registry-loader leaf slice: fail world preparation before streaming,
+         // rather than letting the flat-generator fallback swallow a selected pack's codec error.
+-        let (overrides, _) = worldgen_overrides_of(
+-            &save_root,
+-            &options.resources,
+-            res.biomes(),
+-            &level.enabled_features,
+-            &pack.additional_data,
+-        );
+         overrides.validate_fill_layers(pack.assets.registry)?;
+         let dim = Dim::from_id(&level.dimension);
+         let shape = shapes.get(dim.id());
+         let streaming_step = startup::step("world.make_streaming");
+         let loot = horizon_client::structure_blocks::LootSnapshot::default();
+-        let biomes = packed_biomes(
+-            &save_root,
+-            &options.resources,
+-            res.biomes(),
+-            &level.enabled_features,
+-            &pack.additional_data,
+-        );
+         let (mut streaming, save, locator, generator_type) = make_streaming(
+             res,
+             pack,
+@@ -688,7 +676,7 @@
+             let enabled_features = horizon_client::save::Level::read(&world_root)
+                 .map(|l| l.enabled_features)
+                 .unwrap_or_default();
+-            let (overrides, _) = worldgen_overrides_of(
++            let overrides = live_feature_overrides(
+                 &world_root,
+                 &resources,
+                 &biomes,
+@@ -772,6 +760,22 @@
+     }
+ }
+
++/// A mod level can capture its pack list before the content root is ready.
++/// Discover the same content pack for biome registration and generation.
++pub(super) fn worldgen_packs(
++    world_root: &std::path::Path,
++    resources: &std::path::Path,
++    additional: &[Arc<horizon_client::datapack::DataPack>],
++) -> Vec<horizon_client::datapack::DataPack> {
++    let mut packs = super::pack_finders::data_repository(world_root, resources, additional);
++    if let Some(content) = CONTENT_PACK.get()
++        && !packs.iter().any(|p| p.id == content.id)
++    {
++        packs.push((**content).clone());
++    }
++    packs
++}
++
+ /// The game's biomes with the world's enabled packs over them, from the same
+ /// pack list its worldgen is built from (`WorldgenOverrides` keeps only the
+ /// biomes this table knows).
+@@ -782,7 +786,7 @@
+     enabled_features: &[String],
+     additional: &[Arc<horizon_client::datapack::DataPack>],
+ ) -> Arc<horizon_client::biome::Biomes> {
+-    let packs = super::pack_finders::data_repository(world_root, resources, additional);
++    let packs = worldgen_packs(world_root, resources, additional);
+     let saved = horizon_client::save::data_pack_selection(world_root);
+     let enabled = horizon_client::datapack::enabled_ids(saved.as_ref(), &packs, enabled_features);
+     let enabled: Vec<_> = enabled
+@@ -846,16 +850,16 @@
+     pack_dir: Option<&std::path::Path>,
+     resources: &std::path::Path,
+     data_packs: &[String],
+-    biomes: &horizon_client::biome::Biomes,
++    base: &Arc<horizon_client::biome::Biomes>,
+     additional: &[Arc<horizon_client::datapack::DataPack>],
+ ) -> horizon_world::worldgen::overrides::WorldgenOverrides {
+     let empty = std::path::PathBuf::new();
+-    let packs =
+-        super::pack_finders::data_repository(pack_dir.unwrap_or(&empty), resources, additional);
++    let packs = worldgen_packs(pack_dir.unwrap_or(&empty), resources, additional);
+     let enabled: Vec<_> = data_packs
+         .iter()
+         .filter_map(|id| packs.iter().find(|p| &p.id == id))
+         .collect();
++    let biomes = biomes_for_packs(resources, base, &enabled);
+     let (overrides, _) =
+         horizon_client::datapack::worldgen_overrides(&enabled, |b| biomes.contains(b));
+     overrides
+@@ -890,7 +894,7 @@
+     additional: &[Arc<horizon_client::datapack::DataPack>],
+     gen_settings: Option<&horizon_core::nbt::Tag>,
+ ) -> horizon_client::chunk::LevelShapes {
+-    let packs = super::pack_finders::data_repository(world_root, resources, additional);
++    let packs = worldgen_packs(world_root, resources, additional);
+     let saved = horizon_client::save::data_pack_selection(world_root);
+     let enabled = horizon_client::datapack::enabled_ids(saved.as_ref(), &packs, enabled_features);
+     let enabled: Vec<_> = enabled
+@@ -1576,23 +1580,12 @@
+         // WorldOptions.generateStructures, from the world's settings.
+         let structures = automatic_structures;
+         let preset = horizon_client::save::WorldGen::preset_from_settings(gen_settings);
+-        // The content mods' data pack, installed once by the resource load: a level a
+-        // mod registered at startup opens through a `PackResources` whose
+-        // `additional_data` was captured before the content root existed, so the
+-        // pack must be reachable here as well (its noise settings/biomes/dimensions
+-        // are what make the registered level open at all).
+-        let mut additional = pack.additional_data.to_vec();
+-        if let Some(content) = CONTENT_PACK.get()
+-            && !additional.iter().any(|p| p.id == content.id)
+-        {
+-            additional.push(content.clone());
+-        }
+         let overrides = world_worldgen_overrides(
+             world_root,
+             &options.resources,
+             &biomes,
+             enabled_features,
+-            &additional,
++            &pack.additional_data,
+         );
+         let saved_stem = gen_settings
+             .and_then(|s| s.get("dimensions")?.get(dim.id()))
+diff --git a/crates/horizon-client/src/game/world/world_gen_snapshot.rs b/crates/horizon-client/src/game/world/world_gen_snapshot.rs
+--- a/crates/horizon-client/src/game/world/world_gen_snapshot.rs
++++ b/crates/horizon-client/src/game/world/world_gen_snapshot.rs
+@@ -27,7 +27,7 @@
+                 .data_packs
+                 .clone()
+                 .or_else(|| horizon_client::save::data_pack_selection(save_root));
+-            let packs = super::pack_finders::data_repository(
++            let packs = super::world_loading::worldgen_packs(
+                 save_root,
+                 &options.resources,
+                 &pack.additional_data,
+@@ -63,7 +63,7 @@
+     horizon_world::worldgen::overrides::WorldgenOverrides,
+     Vec<String>,
+ ) {
+-    let packs = super::pack_finders::data_repository(world_root, resources, additional);
++    let packs = super::world_loading::worldgen_packs(world_root, resources, additional);
+     let enabled = horizon_client::datapack::enabled_ids(saved, &packs, enabled_features);
+     let enabled: Vec<_> = enabled
+         .iter()
+diff --git a/crates/horizon-client-render/src/datapack.rs b/crates/horizon-client-render/src/datapack.rs
+--- a/crates/horizon-client-render/src/datapack.rs
++++ b/crates/horizon-client-render/src/datapack.rs
+@@ -1792,8 +1792,8 @@
+
+ /// The worldgen entries of `packs` (lowest priority first, the built-in pack
+ /// left out: the prepared bundles are it) for the chunk generator, and what
+-/// it leaves out, for the log. `biomes` says which biomes the game has: a
+-/// pack's new biome is left out (the game has no colours, sounds or id for it).
++/// it leaves out, for the log. Accept all biomes during discovery, then check
++/// the completed registry (including enabled packs) during generation.
+ pub fn worldgen_overrides(
+     packs: &[&DataPack],
+     biomes: impl Fn(&str) -> bool,
+diff --git a/crates/horizon-client-render/src/biome.rs b/crates/horizon-client-render/src/biome.rs
+--- a/crates/horizon-client-render/src/biome.rs
++++ b/crates/horizon-client-render/src/biome.rs
+@@ -791,6 +791,44 @@
+     }
+
+     #[test]
++    fn registered_pack_biomes_are_filtered_only_after_discovery() {
++        let world = tempfile::tempdir().unwrap();
++        let pack = world.path().join("datapacks").join("forest");
++        let write = |path: &str, text: &str| {
++            let file = pack.join(path);
++            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
++            std::fs::write(file, text).unwrap();
++        };
++        write("pack.mcmeta", r#"{"pack":{"description":"fixture"}}"#);
++        write("data/example/worldgen/biome/forest.json", "{}");
++        write("data/example/worldgen/biome/invalid.json", "{");
++        write(
++            "data/example/tags/worldgen/biome/trees.json",
++            r#"{"values":["example:forest","example:invalid"]}"#,
++        );
++        let packs = crate::datapack::discover(world.path());
++        let pack = packs.iter().find(|p| p.id == "file/forest").unwrap();
++        let read = |accept: &dyn Fn(&str) -> bool| {
++            crate::datapack::worldgen_overrides_over(&[], &[pack], accept)
++        };
++        let (all, warnings) = read(&|_| true);
++        assert!(warnings.is_empty());
++        assert_eq!(all.entries("biomes").count(), 2);
++        let files: Vec<_> = all
++            .entries("biomes")
++            .filter_map(|(id, text)| Some((id, serde_json::from_str::<Value>(text).ok()?)))
++            .collect();
++        let registry = builtin(&["minecraft:plains"])
++            .with_packs(files.iter().map(|(id, value)| (*id, value)));
++        let (accepted, warnings) = read(&|id| registry.contains(id));
++        assert_eq!(warnings.len(), 1);
++        assert!(warnings[0].contains("example:invalid"));
++        assert_eq!(accepted.entries("biomes").collect::<Vec<_>>(), [("example:forest", "{}")]);
++        let (_, _, tag) = accepted.tags("biome_tags").next().unwrap();
++        assert_eq!(tag, r#"{"values":["example:forest"]}"#);
++    }
++
++    #[test]
+     fn registry_order_is_path_then_namespace() {
+         use std::cmp::Ordering::*;
+         assert_eq!(identifier_order("minecraft:a", "minecraft:b"), Less);

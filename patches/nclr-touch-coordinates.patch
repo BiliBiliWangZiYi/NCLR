@@ -1,0 +1,193 @@
+--- a/crates/horizon-client-render/src/touch.rs
++++ b/crates/horizon-client-render/src/touch.rs
+@@ -75,6 +75,44 @@
+     Button(Button),
+     Extra(usize),
+     Debug,
++}
++
++// UIKit delivers points local to the view. A resized or scaled drawable
++// fills the view, so a size difference is a ratio, not a centred inset.
++#[cfg(any(target_os = "ios", test))]
++fn view_fraction(location: [f64; 2], view: [u32; 2], surface: [u32; 2]) -> [f32; 2] {
++    let extent = if view.contains(&0) { surface } else { view };
++    std::array::from_fn(|i| (location[i] / f64::from(extent[i].max(1))) as f32)
++}
++
++#[cfg(target_os = "ios")]
++pub fn ios_button_point(
++    touch: &winit::event::Touch,
++    window: Option<&winit::window::Window>,
++    surface: [u32; 2],
++) -> [f32; 2] {
++    let view = window.map_or(surface, |w| {
++        let size = w.inner_size();
++        [size.width, size.height]
++    });
++    view_fraction([touch.location.x, touch.location.y], view, surface)
++}
++
++#[cfg(test)]
++#[test]
++fn button_positions_follow_the_local_view() {
++    for (view, surface) in [
++        ([2732, 2048], [2049, 1536]),
++        ([1194, 1668], [2388, 1668]),
++        ([2048, 2732], [2732, 2048]),
++        ([2622, 1206], [2622, 1206]),
++    ] {
++        for expected in [[0.0, 0.0], [0.125, 0.75], [0.875, 0.25], [1.0, 1.0]] {
++            let location = std::array::from_fn(|i| f64::from(expected[i]) * f64::from(view[i]));
++            assert_eq!(view_fraction(location, view, surface), expected);
++        }
++    }
++    assert_eq!(view_fraction([50., 25.], [0, 0], [100, 100]), [0.5, 0.25]);
+ }
+
+ /// A control's touch area, with a little slop so a finger near the rim
+@@ -510,12 +548,6 @@
+             return [0.0; 2];
+         }
+         let aspect = self.aspect();
+-        // Upstream's attack button look (`attack_button_look`) and NCLR's
+-        // per-key `swipeThrough` toggle: the attack button turns the camera
+-        // only where the swipe toggle includes it, and the upstream option
+-        // can still switch that drag off in the crosshair schemes.
+-        let attack_look =
+-            self.settings.attack_button_look && self.crosshair() && !self.inventory_mode;
+         let sneak_rect = self.placement(Control::Sneak).rect(aspect);
+         let swipe = self.swipe_fingers.contains(&id);
+         let Some((role, previous)) = self.fingers.get_mut(&id) else {
+@@ -542,9 +574,9 @@
+                     && layout::contains(sneak_rect, point);
+                 false
+             }
+-            // The attack button steers only through the per-key swipe toggle
+-            // below, gated by upstream's `attack_button_look`.
+-            Role::Button(Button::RightTrigger) => attack_look && swipe,
++            // Keypad owns the per-button setting even in tap and D-pad modes.
++            // Never turn the camera while using inventory controls.
++            Role::Button(Button::RightTrigger) => swipe && !self.inventory_mode,
+             Role::Extra(_) => false,
+             _ => false,
+         } || (swipe && !attack_finger);
+--- a/crates/horizon-client/src/game/interface/pointer_capture.rs
++++ b/crates/horizon-client/src/game/interface/pointer_capture.rs
+@@ -322,10 +322,11 @@
+             |r| [r.config.width.max(1), r.config.height.max(1)],
+         );
+         self.touch.viewport(width, height);
+-        // winit reports touches in the full-screen drawable pixels and the
+-        // surface is now configured at that same size, so the mapping is a
+-        // plain division. The old safe-area offset mixed points and drawable
+-        // pixels and shifted every control toward the top-left.
++        #[cfg(target_os = "ios")]
++        let point = horizon_client_render::touch::ios_button_point(
++            touch, self.window.as_deref(), [width, height],
++        ).map(|v| v.clamp(0.0, 1.0));
++        #[cfg(not(target_os = "ios"))]
+         let point = [
+             (touch.location.x as f32 / width as f32).clamp(0.0, 1.0),
+             (touch.location.y as f32 / height as f32).clamp(0.0, 1.0),
+@@ -1388,6 +1389,9 @@
+         let Some(renderer) = &self.renderer else { return };
+         let (w, h) = (renderer.config.width.max(1), renderer.config.height.max(1));
+         self.touch.viewport(w, h);
++        #[cfg(target_os = "ios")]
++        let point = horizon_client_render::touch::ios_button_point(touch, self.window.as_deref(), [w, h]);
++        #[cfg(not(target_os = "ios"))]
+         let point = [touch.location.x as f32 / w as f32, touch.location.y as f32 / h as f32];
+         let id = touch.id as u64;
+         let start = touch.phase == TouchPhase::Started;
+@@ -1510,6 +1514,11 @@
+             return false;
+         };
+         self.touch.viewport(width, height);
++        #[cfg(target_os = "ios")]
++        let point = horizon_client_render::touch::ios_button_point(
++            touch, self.window.as_deref(), [width, height],
++        ).map(|v| v.clamp(0.0, 1.0));
++        #[cfg(not(target_os = "ios"))]
+         let point = [
+             (touch.location.x as f32 / width as f32).clamp(0.0, 1.0),
+             (touch.location.y as f32 / height as f32).clamp(0.0, 1.0),
+--- a/crates/horizon-client/src/game/runtime/loading_screen.rs
++++ b/crates/horizon-client/src/game/runtime/loading_screen.rs
+@@ -1021,7 +1021,13 @@
+                         size,
+                         host.settings.gui_scale_inputs(),
+                     );
++                    #[cfg(target_os = "ios")]
++                    let [u, v] = horizon_client_render::touch::ios_button_point(touch, host.window.as_deref(), size);
++                    #[cfg(target_os = "ios")]
++                    let (x, y) = (u * gui.width, v * gui.height);
++                    #[cfg(not(target_os = "ios"))]
+                     let x = (touch.location.x / f64::from(size[0].max(1))) as f32 * gui.width;
++                    #[cfg(not(target_os = "ios"))]
+                     let y = (touch.location.y / f64::from(size[1].max(1))) as f32 * gui.height;
+                     if let Some([kx, ky, kw, kh]) = host.keyboard_button_rect(gui.width, gui.height)
+                         && x >= kx
+@@ -1111,8 +1117,14 @@
+                     size,
+                     host.settings.gui_scale_inputs(),
+                 );
++                #[cfg(target_os = "ios")]
++                let [u, v] = horizon_client_render::touch::ios_button_point(touch, host.window.as_deref(), size);
++                #[cfg(target_os = "ios")]
++                let (x, y) = (u * gui.width, v * gui.height);
++                #[cfg(not(target_os = "ios"))]
+                 let x =
+                     ((touch.location.x - offset.0) / f64::from(size[0].max(1))) as f32 * gui.width;
++                #[cfg(not(target_os = "ios"))]
+                 let y =
+                     ((touch.location.y - offset.1) / f64::from(size[1].max(1))) as f32 * gui.height;
+                 let menu_screen = match host.screen {
+--- a/crates/horizon-client/src/game/interface/hud.rs
++++ b/crates/horizon-client/src/game/interface/hud.rs
+@@ -829,7 +829,7 @@
+         if self.screen == Screen::Playing
+             && (show_hud || self.ui.hide_gui && self.touch.settings.experimental_pixel_touch)
+         {
+-            self.touch.viewport(batch.width as u32, batch.height as u32);
++            self.touch.viewport(size[0], size[1]);
+             if !self.gamepad_hides_touch()
+                 && (!self.default_touch_ui_hidden() || self.touch.has_touchpad())
+             {
+--- a/crates/horizon-client-render/src/touch/tests/gestures.rs
++++ b/crates/horizon-client-render/src/touch/tests/gestures.rs
+@@ -207,6 +207,35 @@
+ }
+
+ #[test]
++fn keypad_attack_swipe_in_non_crosshair_modes() {
++    for mode in Mode::ALL {
++        for enabled in [true, false] {
++            let mut t = TouchControls::default();
++            t.viewport(2732, 2048);
++            t.settings.mode = mode;
++            t.settings.split_controls = false;
++            t.settings.attack_button_look = false;
++            t.settings.button_visibility[Control::Attack as usize] = layout::SHOWN;
++            if enabled {
++                t.settings.swipe_buttons.push(Control::Attack as usize);
++            }
++            let start = t.placement(Control::Attack).center;
++            let end = [start[0] - 0.1, start[1] - 0.1];
++            t.update(1, start, true, false);
++            assert_eq!(t.poll_state().triggers[1], 1.0);
++            assert_eq!(t.update(1, end, false, false) != [0.0; 2], enabled);
++            assert_eq!(t.poll_state().triggers[1], 1.0);
++            t.inventory_mode = true;
++            assert_eq!(t.update(1, start, false, false), [0.0; 2]);
++            t.inventory_mode = false;
++            t.update(1, end, false, true);
++            assert_eq!(t.poll_state().triggers[1], 0.0);
++            assert!(!t.swipe_fingers.contains(&1));
++        }
++    }
++}
++
++#[test]
+ fn a_long_hold_keeps_mining_while_the_camera_turns() {
+     let mut t = TouchControls::default();
+     t.settings.mode = Mode::Tap;

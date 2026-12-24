@@ -1,0 +1,730 @@
+diff --git a/crates/horizon-client/Cargo.toml b/crates/horizon-client/Cargo.toml
+--- a/crates/horizon-client/Cargo.toml
++++ b/crates/horizon-client/Cargo.toml
+@@ -16,6 +16,7 @@
+ winresource = "0.1"
+
+ [dependencies]
++self_cell = "=1.2.2"
+ getrandom = "0.3.4"
+ nclrf-engine-api = { path = "../../nclrf/engine-api" }
+ horizon-guest-stack = { path = "../horizon-guest-stack" }
+diff --git a/crates/horizon-client/src/entry.rs b/crates/horizon-client/src/entry.rs
+--- a/crates/horizon-client/src/entry.rs
++++ b/crates/horizon-client/src/entry.rs
+@@ -43,6 +43,10 @@
+         transition(PLAYING, RETURNING);
+     }
+
++    pub(crate) fn returning() -> bool {
++        STATE.load(Ordering::Acquire) == RETURNING
++    }
++
+     pub fn parked() -> bool {
+         STATE.load(Ordering::Acquire) == PARKED
+     }
+@@ -57,7 +61,7 @@
+
+     pub(crate) trait Host {
+         fn park(&mut self) -> bool;
+-        fn wake(&mut self);
++        fn wake(&mut self) -> bool;
+     }
+
+     // Called only by the active event loop, outside input callbacks. Never
+@@ -75,7 +79,10 @@
+             }
+             PARKED => true,
+             RESUMING => {
+-                host.wake();
++                if !host.wake() {
++                    transition(RESUMING, PARKED);
++                    return true;
++                }
+                 transition(RESUMING, PLAYING);
+                 false
+             }
+@@ -97,9 +104,10 @@
+                 self.parks += 1;
+                 self.ready
+             }
+-            fn wake(&mut self) {
++            fn wake(&mut self) -> bool {
+                 assert!(!playing());
+                 self.wakes += 1;
++                self.ready
+             }
+         }
+         assert!(!attached() && playing());
+@@ -125,6 +133,14 @@
+             assert_eq!((title.parks, title.wakes), (2 * cycle, cycle));
+             assert!(playing());
+         }
++        request_return();
++        assert!(wait_in_launcher(&mut title));
++        title.ready = false;
++        assert!(resume() && wait_in_launcher(&mut title));
++        assert!(parked() && !playing());
++        title.ready = true;
++        assert!(resume() && !wait_in_launcher(&mut title));
++        assert!(playing());
+     }
+ }
+
+diff --git a/crates/horizon-client/src/game/runtime/resource_loader.rs b/crates/horizon-client/src/game/runtime/resource_loader.rs
+--- a/crates/horizon-client/src/game/runtime/resource_loader.rs
++++ b/crates/horizon-client/src/game/runtime/resource_loader.rs
+@@ -273,6 +273,44 @@
+     pack_error: Option<String>,
+     started: Instant,
+ ) -> Result<()> {
++    let mut app = App::Loading(new_loading(options, settings, vanilla_root, pack_error, started)?);
++    let event_loop = EventLoop::new()?;
++    log::info!("Horizon: startup: event loop created; running the app");
++    #[cfg(target_os = "ios")]
++    let result = event_loop.run_app(&mut super::loading_screen::ios_lifecycle::Guard::new(&mut app));
++    #[cfg(not(target_os = "ios"))]
++    let result = event_loop.run_app(&mut app);
++    log::info!("Horizon: startup: event loop returned");
++    narrator::stop();
++    match &mut app {
++        // Ready: splitscreen around P1's game.
++        App::Ready(split) => split.with_dependent_mut(|_, app| leave_fullscreen_after(&result, &mut app.game().settings)),
++        App::Dormant(_) => {}
++        App::Loading(loading) => leave_fullscreen_after(&result, &mut loading.settings),
++    }
++    result?;
++    match app {
++        App::Dormant(_) => {}
++        App::Ready(mut split) => split.with_dependent_mut(|_, app| -> Result<()> {
++            write_report(app.game())?;
++            app.game().error.take().map_or(Ok(()), |e| Err(e.boxed()))
++        })?,
++        App::Loading(loading) => {
++            if let Some(e) = loading.error {
++                return Err(e);
++            }
++        }
++    }
++    Ok(())
++}
++
++pub(super) fn new_loading(
++    options: Options,
++    settings: Settings,
++    vanilla_root: PathBuf,
++    pack_error: Option<String>,
++    started: Instant,
++) -> Result<Box<Loading>> {
+     let progress = Progress::new();
+     log::info!("Horizon: startup: run_loading entered");
+     // The loading screen's renderer opens beside the loader: its block textures are planned
+@@ -315,33 +353,5 @@
+         menu,
+         error: None,
+     };
+-    let mut app = App::Loading(Box::new(loading));
+-    let event_loop = EventLoop::new()?;
+-    log::info!("Horizon: startup: event loop created; running the app");
+-    #[cfg(target_os = "ios")]
+-    let result = event_loop.run_app(&mut super::loading_screen::ios_lifecycle::Guard::new(&mut app));
+-    #[cfg(not(target_os = "ios"))]
+-    let result = event_loop.run_app(&mut app);
+-    log::info!("Horizon: startup: event loop returned");
+-    narrator::stop();
+-    match &mut app {
+-        // Ready: splitscreen around P1's game.
+-        App::Ready(split) => leave_fullscreen_after(&result, &mut split.game().settings),
+-        App::Loading(loading) => leave_fullscreen_after(&result, &mut loading.settings),
+-    }
+-    result?;
+-    match app {
+-        App::Ready(mut split) => {
+-            write_report(split.game())?;
+-            if let Some(e) = split.game().error.take() {
+-                return Err(e.boxed());
+-            }
+-        }
+-        App::Loading(loading) => {
+-            if let Some(e) = loading.error {
+-                return Err(e);
+-            }
+-        }
+-    }
+-    Ok(())
+-}
++    Ok(Box::new(loading))
++}
+diff --git a/crates/horizon-client/src/game/runtime/loading_screen.rs b/crates/horizon-client/src/game/runtime/loading_screen.rs
+--- a/crates/horizon-client/src/game/runtime/loading_screen.rs
++++ b/crates/horizon-client/src/game/runtime/loading_screen.rs
+@@ -215,6 +215,17 @@
+                 });
+                 stop
+             });
++        self.boot_renderer(window, #[cfg(target_os = "windows")] boot_paint_stop);
++        if self.error.is_some() {
++            event_loop.exit();
++        }
++    }
++
++    fn boot_renderer(
++        &mut self,
++        window: Arc<Window>,
++        #[cfg(target_os = "windows")] boot_paint_stop: Option<Arc<std::sync::atomic::AtomicBool>>,
++    ) {
+         let offscreen = self.options.as_ref().is_some_and(|o| o.offscreen);
+         let boot_step = startup::step("renderer.boot");
+         log::info!("Horizon: startup: building the boot renderer");
+@@ -240,7 +251,6 @@
+                     stop.store(true, std::sync::atomic::Ordering::Relaxed);
+                 }
+                 self.error = Some(e);
+-                event_loop.exit();
+                 return;
+             }
+         }
+@@ -426,10 +436,11 @@
+             );
+         }
+     }
+-    pub(super) fn finish(
++    fn finish<'session>(
+         &mut self,
++        res: &'session Arc<Resources>,
+         mut loaded: Loaded,
+-    ) -> Result<Option<Box<dyn GameApp<'static>>>> {
++    ) -> Result<Option<Running<'session>>> {
+         let handoff_at = Instant::now();
+         let mut options = self.options.take().ok_or("loading already finished")?;
+         options.resources = loaded.root.clone();
+@@ -495,9 +506,6 @@
+             &horizon_client::lang::code(),
+         ));
+         let pack_error = loaded.pack_error.or_else(|| self.pack_error.take());
+-        // The game borrows its shared resources for the process's lifetime,
+-        // like the single copy an integrated server would share.
+-        let res: &'static Arc<Resources> = Box::leak(Box::new(loaded.resources));
+         let game_at = Instant::now();
+         let game_step = startup::step("handoff.start_game");
+         let Some(mut game) = start_game(
+@@ -549,11 +557,35 @@
+     }
+ }
+
++type Running<'a> = Box<dyn GameApp<'a> + 'a>;
++
++// The game borrows collision and motion tables. Drop it before the last Arc,
++// instead of leaking the entire resources bundle for every restart.
++self_cell::self_cell! {
++    pub(super) struct OwnedGame {
++        owner: Arc<Resources>,
++        #[not_covariant]
++        dependent: Running,
++    }
++}
++
++pub(super) struct Restart {
++    window: Arc<Window>,
++    options: Options,
++    root: PathBuf,
++}
++
++enum WindowTarget<'s, 'a> {
++    Loading(&'s mut Loading),
++    Ready(&'s mut Running<'a>),
++}
++
+ /// The application: the loading screen until the resources are ready, then
+ /// the game itself, on the same event loop and window.
+ pub(super) enum App {
++    Dormant(Box<Restart>),
+     Loading(Box<Loading>),
+-    Ready(Box<dyn GameApp<'static>>),
++    Ready(OwnedGame),
+ }
+ #[cfg(target_os = "ios")]
+ fn touch_as_mouse(event: &WindowEvent, offset: (f64, f64)) -> Option<Vec<WindowEvent>> {
+@@ -750,63 +782,142 @@
+             if !self.0.park_title(self.1) {
+                 return false;
+             }
+-            if let Some(renderer) = self.0.renderer_mut() {
+-                renderer.ios_pause_rendering();
+-                renderer.release_settled_memory();
+-            }
+             horizon_threads::release_everywhere();
+             true
+         }
+
+-        fn wake(&mut self) {
+-            if let Some(renderer) = self.0.renderer_mut() {
+-                renderer.ios_resume_rendering();
+-            }
+-            self.0.reset_frame_clock();
++        fn wake(&mut self) -> bool {
++            if !self.0.restart(self.1) {
++                return false;
++            }
+             self.1.set_control_flow(ControlFlow::Poll);
++            true
+         }
+     }
+
+     trait Host: ApplicationHandler {
++        fn draining_loader(&mut self) -> bool { false }
+         fn park_title(&mut self, event_loop: &ActiveEventLoop) -> bool;
+-        fn renderer_mut(&mut self) -> Option<&mut Renderer>;
++        fn restart(&mut self, event_loop: &ActiveEventLoop) -> bool;
++        fn with_renderer(&mut self, f: impl FnOnce(&mut Renderer));
+         fn reset_frame_clock(&mut self);
+     }
+
+     impl Host for App {
++        fn draining_loader(&mut self) -> bool {
++            let App::Loading(l) = self else { return false };
++            if l.menu.pending.is_some() || l.menu.reload_packs || l.error.is_some() {
++                return false;
++            }
++            if let Err(e) = l.poll_menu_resources() {
++                l.error = Some(e);
++                return false;
++            }
++            !l.delivered || !l.world_resources_done()
++        }
++
+         fn park_title(&mut self, event_loop: &ActiveEventLoop) -> bool {
++            let next = match self {
++                App::Dormant(_) => return false,
++                App::Loading(l) => {
++                    if l.menu.pending.is_some() || l.menu.reload_packs || !l.delivered
++                        || !l.world_resources_done() || l.error.is_some() {
++                        return false;
++                    }
++                    let (Some(window), Some(options)) = (l.window.clone(), l.options.clone()) else {
++                        return false;
++                    };
++                    if let Some(handle) = l.handle.take() {
++                        let _ = handle.join();
++                    }
++                    Some(Restart { window, options, root: l.vanilla_root.clone() })
++                }
++                App::Ready(cell) => cell.with_dependent_mut(|_, app| {
++                    let game = app.game();
++                    let window = game.window.clone()?;
++                    if !park_title(game, event_loop) {
++                        return None;
++                    }
++                    let root = game.ui.vanilla_root.clone();
++                    let mut options = game.options.clone();
++                    options.resources = root.clone();
++                    options.quick_play = None;
++                    app.exiting(event_loop);
++                    app.game().native_client_stopped();
++                    app.game().native_game_shutting_down();
++                    Some(Restart { window, options, root })
++                }),
++            };
++            let Some(next) = next else { return false };
++            self.with_renderer(|r| {
++                r.ios_pause_rendering();
++                r.release_surface();
++                r.release_settled_memory();
++            });
++            *self = App::Dormant(Box::new(next));
++            narrator::stop();
++            log::info!("NCLR: game session dropped");
++            true
++        }
++
++        fn restart(&mut self, _: &ActiveEventLoop) -> bool {
++            let App::Dormant(next) = self else { return false };
++            let settings = Settings::load(&Game::options_path());
++            crate::entry::ios_menu_tasks(true);
++            crate::entry::ios_menu_task(0);
++            let mut loading = match resource_loader::new_loading(
++                next.options.clone(), settings, next.root.clone(), None, Instant::now(),
++            ) {
++                Ok(l) => l,
++                Err(e) => {
++                    log::error!("NCLR: session restart failed: {e}");
++                    return false;
++                }
++            };
++            loading.boot_renderer(next.window.clone());
++            if let Some(e) = loading.error.take() {
++                log::error!("NCLR: renderer restart failed: {e}");
++                return false;
++            }
++            narrator::start(&loading.settings);
++            next.window.request_redraw();
++            *self = App::Loading(loading);
++            log::info!("NCLR: fresh game session started");
++            true
++        }
++
++        fn with_renderer(&mut self, f: impl FnOnce(&mut Renderer)) {
+             match self {
+-                App::Loading(loading) => {
+-                    loading.error.is_none() && loading.menu.pending.is_none()
+-                        && !loading.menu.reload_packs
+-                }
+-                App::Ready(game) => park_title(game.game(), event_loop),
+-            }
+-        }
+-
+-        fn renderer_mut(&mut self) -> Option<&mut Renderer> {
+-            match self {
+-                App::Loading(loading) => loading.renderer.as_mut(),
+-                App::Ready(game) => game.game().renderer.as_mut(),
++                App::Dormant(_) => {}
++                App::Loading(l) => { if let Some(r) = l.renderer.as_mut() { f(r); } }
++                App::Ready(cell) => cell.with_dependent_mut(|_, app| {
++                    if let Some(r) = app.game().renderer.as_mut() { f(r); }
++                }),
+             }
+         }
+
+         fn reset_frame_clock(&mut self) {
+-            if let App::Ready(game) = self {
+-                let game = game.game();
+-                game.clock.reset();
+-                game.previous = Instant::now();
++            if let App::Ready(cell) = self {
++                cell.with_dependent_mut(|_, app| {
++                    let game = app.game();
++                    game.clock.reset();
++                    game.previous = Instant::now();
++                });
+             }
+         }
+     }
+
+     impl<'a> Host for Box<dyn GameApp<'a> + 'a> {
+         fn park_title(&mut self, event_loop: &ActiveEventLoop) -> bool {
+-            park_title(self.game(), event_loop)
+-        }
+-
+-        fn renderer_mut(&mut self) -> Option<&mut Renderer> {
+-            self.game().renderer.as_mut()
++            // Synchronous harnesses have no loader to construct a replacement.
++            let _ = event_loop;
++            false
++        }
++
++        fn restart(&mut self, _: &ActiveEventLoop) -> bool { false }
++
++        fn with_renderer(&mut self, f: impl FnOnce(&mut Renderer)) {
++            if let Some(r) = self.game().renderer.as_mut() { f(r); }
+         }
+
+         fn reset_frame_clock(&mut self) {
+@@ -829,13 +940,11 @@
+
+     impl<A: Host> ApplicationHandler for Guard<'_, A> {
+         fn suspended(&mut self, event_loop: &ActiveEventLoop) {
+-            if !self.pause.enter() || ios_launcher::sleeping() {
++            if ios_launcher::sleeping() || !self.pause.enter() {
+                 return;
+             }
+             event_loop.set_control_flow(ControlFlow::Wait);
+-            if let Some(renderer) = self.app.renderer_mut() {
+-                renderer.ios_pause_rendering();
+-            }
++            self.app.with_renderer(|renderer| renderer.ios_pause_rendering());
+             self.app.suspended(event_loop);
+             log::info!("NCLR: iOS drawing paused");
+         }
+@@ -847,9 +956,7 @@
+                 return;
+             }
+             if was_inactive {
+-                if let Some(renderer) = self.app.renderer_mut() {
+-                    renderer.ios_resume_rendering();
+-                }
++                self.app.with_renderer(|renderer| renderer.ios_resume_rendering());
+                 // Time spent inactive is not a camera or upload-pacing step.
+                 self.app.reset_frame_clock();
+                 event_loop.set_control_flow(ControlFlow::Poll);
+@@ -873,6 +980,13 @@
+         }
+
+         fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
++            // Finish the current loader without handing off to a new world.
++            if !self.pause.inactive && ios_launcher::returning() && self.app.draining_loader() {
++                event_loop.set_control_flow(ControlFlow::WaitUntil(
++                    Instant::now() + std::time::Duration::from_millis(16),
++                ));
++                return;
++            }
+             if self.pause.inactive
+                 || ios_launcher::wait_in_launcher(&mut Session(self.app, event_loop))
+             {
+@@ -898,13 +1012,7 @@
+     }
+ }
+
+-impl ApplicationHandler for App {
+-    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+-        match self {
+-            App::Loading(loading) => loading.resumed(event_loop),
+-            App::Ready(game) => game.resumed(event_loop),
+-        }
+-    }
++impl WindowTarget<'_, '_> {
+     fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
+         // In play the on-screen joystick, buttons and look area own the
+         // fingers. Everywhere else a finger is a click for the menus.
+@@ -923,12 +1031,12 @@
+                     touch.location.y
+                 );
+             }
+-            if let App::Loading(loading) = self
++            if let WindowTarget::Loading(loading) = self
+                 && loading.menu_preview_contact(touch)
+             {
+                 return;
+             }
+-            if let App::Ready(game) = self {
++            if let WindowTarget::Ready(game) = self {
+                 // Through the app: a registered handler (splitscreen's `Split`) hosts
+                 // P1's game, whose own touch routing is the one below.
+                 let host = game.game();
+@@ -1054,7 +1162,7 @@
+         // Menus hit-test in the renderer surface. The touch is in the full
+         // screen, so remove the safe-area inset before handing it over.
+         let offset = match self {
+-            App::Ready(game) => {
++            WindowTarget::Ready(game) => {
+                 let host = game.game();
+                 let size = host
+                     .renderer
+@@ -1068,7 +1176,7 @@
+                     )
+                 })
+             }
+-            App::Loading(loading) => {
++            WindowTarget::Loading(loading) => {
+                 let size = loading
+                     .renderer
+                     .as_ref()
+@@ -1083,14 +1191,14 @@
+             }
+         };
+         #[cfg(target_os = "ios")]
+-        if let App::Ready(game) = self
++        if let WindowTarget::Ready(game) = self
+             && game.game().touch_hub_event_raw(&event, offset)
+         {
+             return;
+         }
+         // The shell's floating touch panel is iOS-only; elsewhere no panel takes touches.
+         #[cfg(target_os = "ios")]
+-        let touch_hub_open = if let App::Ready(game) = self {
++        let touch_hub_open = if let WindowTarget::Ready(game) = self {
+             game.game().ios_touch_hub_open()
+         } else {
+             false
+@@ -1101,7 +1209,7 @@
+         // old `Split` handler call did; its events are sent once the host borrow ends.
+         let mut synthetic: Vec<WindowEvent> = Vec::new();
+         let mut handled = false;
+-        if let App::Ready(game) = self {
++        if let WindowTarget::Ready(game) = self {
+             let host = game.game();
+             if let WindowEvent::Touch(touch) = &event
+                 && !touch_hub_open
+@@ -1209,7 +1317,7 @@
+             }
+         }
+         if !synthetic.is_empty() {
+-            if let App::Ready(game) = self {
++            if let WindowTarget::Ready(game) = self {
+                 for event in synthetic {
+                     game.window_event(event_loop, id, event);
+                 }
+@@ -1221,13 +1329,13 @@
+         }
+         #[cfg(target_os = "ios")]
+         if let WindowEvent::Touch(touch) = &event
+-            && let App::Ready(game) = self
++            && let WindowTarget::Ready(game) = self
+             && game.game().route_ios_menu_pointer(event_loop, touch, offset)
+         {
+             return;
+         }
+         if matches!(&event, WindowEvent::Touch(_))
+-            && let App::Ready(game) = self
++            && let WindowTarget::Ready(game) = self
+         {
+             let host = game.game();
+             if host.default_touch_ui_hidden() && host.menu_mouse_touch.is_none() {
+@@ -1236,7 +1344,7 @@
+         }
+         #[cfg(target_os = "ios")]
+         if let WindowEvent::Touch(touch) = &event
+-            && let App::Ready(game) = self
++            && let WindowTarget::Ready(game) = self
+         {
+             let host = game.game();
+             let menu = host.gui_takes_touch();
+@@ -1259,27 +1367,47 @@
+             return;
+         }
+         match self {
+-            App::Loading(loading) => loading.window_event(event_loop, id, event),
+-            App::Ready(game) => game.window_event(event_loop, id, event),
++            WindowTarget::Loading(loading) => loading.window_event(event_loop, id, event),
++            WindowTarget::Ready(game) => game.window_event(event_loop, id, event),
++        }
++    }
++}
++
++impl ApplicationHandler for App {
++    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
++        match self {
++            App::Loading(loading) => loading.resumed(event_loop),
++            App::Ready(game) => game.with_dependent_mut(|_, app| app.resumed(event_loop)),
++            App::Dormant(_) => {}
++        }
++    }
++    fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
++        match self {
++            App::Dormant(_) => {}
++            App::Loading(l) => WindowTarget::Loading(l).window_event(event_loop, id, event),
++            App::Ready(g) => g.with_dependent_mut(|_, app| {
++                WindowTarget::Ready(app).window_event(event_loop, id, event);
++            }),
+         }
+     }
+     fn device_event(&mut self, event_loop: &ActiveEventLoop, id: DeviceId, event: DeviceEvent) {
+         if let App::Ready(game) = self {
+-            game.device_event(event_loop, id, event);
++            game.with_dependent_mut(|_, app| app.device_event(event_loop, id, event));
+         }
+     }
+     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+         enum Step {
+             Waiting,
+-            Ready(Box<dyn GameApp<'static>>),
++            Ready(OwnedGame),
+             Done,
+             Failed(Box<dyn std::error::Error>),
+         }
+         let step = match self {
++            App::Dormant(_) => return,
+             App::Ready(game) => {
+                 #[cfg(target_os = "ios")]
+                 horizon_threads::ios_memory::poll(false);
+-                game.about_to_wait(event_loop);
++                game.with_dependent_mut(|_, app| app.about_to_wait(event_loop));
+                 return;
+             }
+             App::Loading(loading) => {
+@@ -1308,10 +1436,12 @@
+                 } {
+                     None => Step::Waiting,
+                     Some(Err(e)) => Step::Failed(e.into()),
+-                    Some(Ok(loaded)) => match loading.finish(loaded) {
+-                        Ok(Some(game)) => Step::Ready(game),
+-                        Ok(None) => Step::Done,
+-                        Err(e) => Step::Failed(e),
++                    Some(Ok(loaded)) => match OwnedGame::try_new(loaded.resources.clone(), |res| {
++                        loading.finish(res, loaded).map_err(Some)?.ok_or(None)
++                    }) {
++                        Ok(game) => Step::Ready(game),
++                        Err(None) => Step::Done,
++                        Err(Some(e)) => Step::Failed(e),
+                     },
+                 }
+             }
+@@ -1334,7 +1464,7 @@
+     }
+     fn exiting(&mut self, event_loop: &ActiveEventLoop) {
+         if let App::Ready(game) = self {
+-            game.exiting(event_loop);
++            game.with_dependent_mut(|_, app| app.exiting(event_loop));
+         }
+     }
+     fn memory_warning(&mut self, _event_loop: &ActiveEventLoop) {
+diff --git a/Cargo.lock b/Cargo.lock
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -75,7 +75,6 @@
+ checksum = "ee2b2e91eb5db869ce567ad25f44ac14e1e3d1017d9866214b4314c108909860"
+ dependencies = [
+  "cfg-if",
+- "getrandom 0.3.4",
+  "getrandom 0.4.3",
+  "once_cell",
+  "serde",
+@@ -2778,6 +2777,7 @@
+  "png",
+  "pollster",
+  "rustix 1.1.6",
++ "self_cell",
+  "serde",
+  "serde_json",
+  "sha1 0.10.7",
+@@ -3160,6 +3160,7 @@
+  "horizon-client-lib",
+  "horizon-core",
+  "horizon-engine-slots",
++ "horizon-guest-stack",
+  "horizon-mod-api",
+  "horizon-mod-package",
+  "horizon-mod-points",
+@@ -4092,9 +4093,13 @@
+  "futures-util",
+  "getrandom 0.3.4",
+  "libc",
++ "quinn",
++ "rcgen 0.13.2",
++ "ring",
+  "serde",
+  "serde_json",
+  "tokio",
++ "tokio-rustls",
+  "tokio-tungstenite",
+  "webrtc",
+ ]
+@@ -6519,7 +6524,7 @@
+  "quinn-udp",
+  "rustc-hash 2.1.4",
+  "rustls",
+- "socket2 0.5.10",
++ "socket2 0.6.5",
+  "thiserror 2.0.21",
+  "tokio",
+  "tracing",
+@@ -6557,7 +6562,7 @@
+  "cfg_aliases",
+  "libc",
+  "once_cell",
+- "socket2 0.5.10",
++ "socket2 0.6.5",
+  "tracing",
+  "windows-sys 0.61.2",
+ ]
+@@ -7224,6 +7229,12 @@
+  "subtle",
+  "zeroize",
+ ]
++
++[[package]]
++name = "self_cell"
++version = "1.2.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "b12e76d157a900eb52e81bc6e9f3069344290341720e9178cde2407113ac8d89"
+
+ [[package]]
+ name = "semver"
+@@ -7843,7 +7854,7 @@
+ checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
+ dependencies = [
+  "fastrand",
+- "getrandom 0.3.4",
++ "getrandom 0.4.3",
+  "once_cell",
+  "rustix 1.1.6",
+  "windows-sys 0.61.2",
