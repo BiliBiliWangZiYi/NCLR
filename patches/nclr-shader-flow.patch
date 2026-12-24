@@ -1,0 +1,319 @@
+diff --git a/crates/horizon-client-render/src/gfx/pack_post.wgsl b/crates/horizon-client-render/src/gfx/pack_post.wgsl
+index 8d23229..f917eee 100644
+--- a/crates/horizon-client-render/src/gfx/pack_post.wgsl
++++ b/crates/horizon-client-render/src/gfx/pack_post.wgsl
+@@ -85,8 +85,7 @@ fn fs_copy(v: Full) -> @location(0) vec4<f32> {
+     // Keep the transition width capped at 2x. Ease the shoulders of the
+     // ramp towards texel centers without overshoot or extra texture reads.
+     let ratio = clamp(footprint, vec2(0.5), vec2(1.0));
+-        let gain = 1.0 / ratio + 0.22 * smoothstep(vec2(0.7), vec2(0.92), ratio)
+-            * (1.0 - smoothstep(vec2(0.98), vec2(1.0), ratio));
++    let gain = 1.0 / ratio;
+     let ramp = max(vec2(0.0), 0.5 - (0.5 - abs(delta)) * gain);
+     let ease = (gain - 1.0) * 0.45;
+     let weight = ramp - ease * ramp * (1.0 - ramp) * (1.0 - 2.0 * ramp);
+diff --git a/crates/horizon-client-render/src/gfx.rs b/crates/horizon-client-render/src/gfx.rs
+index 68a18dd..e5f4cbf 100644
+--- a/crates/horizon-client-render/src/gfx.rs
++++ b/crates/horizon-client-render/src/gfx.rs
+@@ -10730,8 +10730,12 @@ impl Renderer {
+                     &mut boxed,
+                 );
+                 seen.clear();
+-                seen.extend(shadow_visible.iter().map(|s| s.key));
+-                shadow_visible.extend(boxed.drain(..).filter(|s| !seen.contains(&s.key)));
++                if shadow_visible.is_empty() {
++                    std::mem::swap(&mut shadow_visible, &mut boxed);
++                } else if !boxed.is_empty() {
++                    seen.extend(shadow_visible.iter().map(|s| s.key));
++                    shadow_visible.extend(boxed.drain(..).filter(|s| !seen.contains(&s.key)));
++                }
+             });
+             self.shadow_boxed_scratch = boxed;
+             self.shadow_seen_scratch = seen;
+diff --git a/crates/horizon-client-render/src/paged_maps.rs b/crates/horizon-client-render/src/paged_maps.rs
+index 8b658d1..9dcd5da 100644
+--- a/crates/horizon-client-render/src/paged_maps.rs
++++ b/crates/horizon-client-render/src/paged_maps.rs
+@@ -120,9 +120,16 @@ fn build_one<'a>(
+     ];
+     pixels[..4].copy_from_slice(&header);
+     pixels[4..8].copy_from_slice(&default);
++    // RGB holds the 24-bit index. Mark uniform pages once per unique
++    // page so distant material reads need no neighbour taps. Legacy
++    // tables use 255 and continue to take the ordinary filtering path.
++    let uniform: Vec<_> = pool.iter().map(|page| {
++        page.chunks_exact(4).all(|px| px == &page[..4])
++    }).collect();
+     for (i, &k) in table.iter().enumerate() {
+         let at = (HEADER as usize + i) * 4;
+-        pixels[at..at + 4].copy_from_slice(&[k as u8, (k >> 8) as u8, (k >> 16) as u8, 255]);
++        let flag = if k != 0 && uniform[k as usize - 1] { 254 } else { 255 };
++        pixels[at..at + 4].copy_from_slice(&[k as u8, (k >> 8) as u8, (k >> 16) as u8, flag]);
+     }
+     let per_row = side / PAGE;
+     for (k, page) in pool.iter().enumerate() {
+@@ -398,6 +405,15 @@ mod tests {
+         }
+     }
+ 
++    #[test]
++    fn page_flags_distinguish_constant_and_varying_data() {
++        let mut pixels = vec![7; 32 * 16 * 4];
++        pixels[16 * 4] = 8;
++        let map = build_one((32, 16), std::iter::once(([0, 0, 32, 16], pixels.as_slice())), [0; 4], 1024).unwrap();
++        assert_eq!(map.pixels[11], 254);
++        assert_eq!(map.pixels[15], 255);
++    }
++
+     #[test]
+     fn nothing_mapped_makes_no_map() {
+         let sprites = [SpriteMaps {
+diff --git a/crates/horizon-client-render/src/world_post.wgsl b/crates/horizon-client-render/src/world_post.wgsl
+index dd2c194..be1e912 100644
+--- a/crates/horizon-client-render/src/world_post.wgsl
++++ b/crates/horizon-client-render/src/world_post.wgsl
+@@ -42,6 +42,11 @@ fn filter_edges(uv: vec2<f32>, strength: f32) -> vec4<f32> {
+     }
+     var dir = vec2(-((nw + ne) - (sw + se)), (nw + sw) - (ne + se));
+     let reduce = max((nw + ne + sw + se) * 0.25 * 0.125, 1.0 / 128.0);
++    // Symmetric high-frequency detail has no reliable edge direction.
++    // Keep the original non-pack resolve unchanged.
++    if strength < 1.0 && max(abs(dir.x), abs(dir.y)) < 0.2 * (hi - lo) {
++        return centre;
++    }
+     let scale = 1.0 / (min(abs(dir.x), abs(dir.y)) + reduce);
+     dir = clamp(dir * scale, vec2(-8.0), vec2(8.0)) * texel;
+     let a = 0.5 * (textureSampleLevel(world, world_sampler, uv + dir * (1.0 / 3.0 - 0.5), 0.0).rgb
+@@ -72,8 +77,7 @@ fn filter_edges(uv: vec2<f32>, strength: f32) -> vec4<f32> {
+         let p = uv * size;
+         let delta = fract(p) - 0.5;
+         let ratio = clamp(footprint, vec2(0.5), vec2(1.0));
+-        let gain = 1.0 / ratio + 0.22 * smoothstep(vec2(0.7), vec2(0.92), ratio)
+-            * (1.0 - smoothstep(vec2(0.98), vec2(1.0), ratio));
++        let gain = 1.0 / ratio;
+         let ramp = max(vec2(0.0), 0.5 - (0.5 - abs(delta)) * gain);
+         let weight = ramp - (gain - 1.0) * 0.45 * ramp * (1.0 - ramp) * (1.0 - 2.0 * ramp);
+         uv = (floor(p) + 0.5 + sign(delta) * weight) / size;
+diff --git a/crates/horizon-shaders/src/translate/mod.rs b/crates/horizon-shaders/src/translate/mod.rs
+index 04dcba8..70760bc 100644
+--- a/crates/horizon-shaders/src/translate/mod.rs
++++ b/crates/horizon-shaders/src/translate/mod.rs
+@@ -2552,14 +2552,15 @@ void main() {
+         let m = Macros::standard();
+         let v = preprocess(&pack, "gbuffers_terrain.vsh", &m);
+         let f = preprocess(&pack, "gbuffers_terrain.fsh", &m);
+-        for (attr, shadow, expected) in [
+-            ("at_midBlock", false, 4),
+-            ("horizonTier", false, 0),
+-            ("at_midBlock", true, 0),
++        for (attr, shadow, expected, paged_maps) in [
++            ("at_midBlock", false, 4, false),
++            ("at_midBlock", false, 4, true),
++            ("horizonTier", false, 0, true),
++            ("at_midBlock", true, 0, true),
+         ] {
+             let inputs = GbuffersInputs {
+                 body: "    hz_Vertex = vec4(0.0, 0.0, 0.0, 1.0);\n".into(),
+-                paged_maps: true,
++                paged_maps,
+                 attributes: vec![(attr, "vec4", "vec4(0.0)")],
+                 ..Default::default()
+             };
+diff --git a/crates/horizon-shaders/src/translate/rewrite.rs b/crates/horizon-shaders/src/translate/rewrite.rs
+index 45236c9..8f78b12 100644
+--- a/crates/horizon-shaders/src/translate/rewrite.rs
++++ b/crates/horizon-shaders/src/translate/rewrite.rs
+@@ -55,9 +55,10 @@ impl Stage<'_> {
+         }
+         if self.paged_maps && self.tokens.iter().any(|t| PAGED_NAMES.contains(t)) {
+             p.push_str(PAGED_READ);
+-            if self.terrain_atlas {
+-                p.push_str(TERRAIN_MATERIAL);
+-            }
++        }
++        if self.terrain_atlas && self.tokens.iter().any(|t| PAGED_NAMES.contains(t)) {
++            p.push_str(if self.paged_maps { PAGED_ADDRESS } else { ATLAS_ADDRESS });
++            p.push_str(TERRAIN_MATERIAL);
+         }
+         if self.terrain_atlas {
+             p.push_str(TERRAIN_READ);
+@@ -186,7 +187,7 @@ impl Stage<'_> {
+         // `normals` or `specular` as declared, when they are paged maps (`PAGED_READ`).
+         let paged = |j: usize, params: &HashMap<String, String>, hidden: &[(&str, usize, i32)]| {
+             let name = self.tokens[j];
+-            self.paged_maps
++            (self.paged_maps || self.terrain_atlas)
+                 && PAGED_NAMES.contains(&name)
+                 && sampler_ty.get(name) == Some(&"sampler2D")
+                 && !params.contains_key(name)
+@@ -533,6 +534,7 @@ impl Stage<'_> {
+             if sampler.is_some()
+                 && calls.last().is_some_and(|&(callee, _, arg)| {
+                     arg == 0
++                        && (self.paged_maps || matches!(callee, "texture" | "texture2D"))
+                         && paged_call(callee).is_some()
+                         && (callee != "textureSize2D" || !own_size.contains(&callee))
+                 })
+@@ -643,6 +645,7 @@ impl Stage<'_> {
+                 continue;
+             }
+             if called
++                && (self.paged_maps || matches!(t, "texture" | "texture2D"))
+                 && let Some(helper) = paged_call(t)
+                 && (t != "textureSize2D" || legacy_size_call)
+                 && let Some(a) = next(i).and_then(next)
+@@ -1133,7 +1136,8 @@ const PAGED_READ: &str = "ivec2 hz_pagedSize(texture2D t, sampler s, int level)
+     \x20   ivec4 h = ivec4(round(texelFetch(sampler2D(t, s), ivec2(0), 0) * 255.0));\n\
+     \x20   return max(ivec2(h.x | h.y << 8, h.z | h.w << 8), ivec2(1));\n\
+ }\n\
+-ivec2 hz_pageAddress(texture2D t, sampler s, ivec2 p, ivec2 size) {\n\
++ivec2 hz_lookupPage(texture2D t, sampler s, ivec2 p, ivec2 size, out bool flatPage) {\n\
++    flatPage = true;\n\
+     \x20   int w = textureSize(sampler2D(t, s), 0).x;\n\
+     \x20   if (w < 16) return ivec2(0);\n\
+     \x20   ivec2 texel = clamp(p, ivec2(0), size - 1);\n\
+@@ -1142,11 +1146,15 @@ ivec2 hz_pageAddress(texture2D t, sampler s, ivec2 p, ivec2 size) {\n\
+     \x20   ivec4 e = ivec4(round(texelFetch(sampler2D(t, s), ivec2(entry % w, entry / w), 0) * 255.0));\n\
+     \x20   int k = e.x | e.y << 8 | e.z << 16;\n\
+     \x20   if (k == 0) return ivec2(1, 0);\n\
++    flatPage = e.w == 254;\n\
+     \x20   int rows = ((2 + pages.x * pages.y + w - 1) / w + 15) & ~15;\n\
+     \x20   int perRow = w >> 4;\n\
+     \x20   ivec2 at = ivec2((k - 1) % perRow, (k - 1) / perRow) * 16 + ivec2(0, rows) + (texel & 15);\n\
+     \x20   return at;\n\
+ }\n\
++ivec2 hz_pageAddress(texture2D t, sampler s, ivec2 p, ivec2 size) {\n\
++    bool unused; return hz_lookupPage(t, s, p, size, unused);\n\
++}\n\
+ vec4 hz_pagedTexel(texture2D t, sampler s, ivec2 p, ivec2 size) {\n\
+     \x20   return texelFetch(sampler2D(t, s), hz_pageAddress(t, s, p, size), 0);\n\
+ }\n\
+@@ -1357,7 +1365,15 @@ vec4 hz_terrainSample(texture2D t, sampler s, vec2 uv, vec2 dx, vec2 dy, float l
+         float major2 = 0.5 * (a + c + sqrt((a-c)*(a-c) + 4.0*b*b));
+         mipScale = mix(lodScale, 1.0, smoothstep(0.25, 1.0, major2));
+     }
+-    return textureGrad(sampler2D(t, s), at / size, dx * mipScale, dy * mipScale);
++    // Under oblique minification the two screen derivatives share a
++    // texture direction. Restore part of the lost footprint on that axis.
++    vec2 tx = dx * size, ty = dy * size;
++    vec2 projected = tx*tx + ty*ty;
++    vec2 oblique = abs(tx*ty);
++    vec2 widen = 1.0 + 0.35 * smoothstep(vec2(1.0), vec2(1.8), projected)
++        * smoothstep(vec2(0.0), vec2(0.7), oblique)
++        * (1.0 - smoothstep(vec2(2.25), vec2(4.0), projected));
++    return textureGrad(sampler2D(t, s), at / size, dx * mipScale * widen, dy * mipScale * widen);
+ }
+ vec4 hz_terrainRead(texture2D t, sampler s, vec2 uv) {
+     return hz_terrainSample(t, s, uv, dFdx(uv), dFdy(uv), 1.0);
+@@ -1373,8 +1389,23 @@ vec4 hz_terrainRead(texture2D t, sampler s, vec2 uv, float bias) {
+ "#;
+ 
+ 
+-// Filter only LabPBR direction and smoothness on minified terrain. An
+-// aligned pair stays in its 16x16 page. Row zero contains fallback data.
++// The ordinary block atlas has no page table. Explicit LOD/gradient
++// calls and non-terrain shaders retain the original sampler semantics.
++const ATLAS_ADDRESS: &str = r#"
++ivec2 hz_materialAddress(texture2D t, sampler s, vec2 uv, out vec2 p, out bool flatPage) {
++    ivec2 size = textureSize(sampler2D(t, s), 0);
++    flatPage = ((size.x | size.y) & 15) != 0;
++    p = uv * vec2(size);
++    return ivec2(floor(fract(uv) * vec2(size)));
++}
++"#;
++const PAGED_ADDRESS: &str = r#"
++ivec2 hz_materialAddress(texture2D t, sampler s, vec2 uv, out vec2 p, out bool flatPage) {
++    ivec2 size = hz_pagedSize(t, s, 0);
++    p = uv * vec2(size);
++    return hz_lookupPage(t, s, ivec2(floor(p)), size, flatPage);
++}
++"#;
+ const TERRAIN_MATERIAL: &str = r#"
+ vec2 hz_detailTap(texture2D t, sampler s, ivec2 at, vec4 base, bool normalMap) {
+     vec4 tap = texelFetch(sampler2D(t, s), at, 0);
+@@ -1382,37 +1413,63 @@ vec2 hz_detailTap(texture2D t, sampler s, ivec2 at, vec4 base, bool normalMap) {
+     return vec2(tap.g == base.g ? tap.r : base.r, base.g);
+ }
+ vec4 hz_materialPair(texture2D t, sampler s, vec2 uv, bool normalMap) {
+-    ivec2 size = hz_pagedSize(t, s, 0);
+-    vec2 p = uv * vec2(size);
++    vec2 p;
++    bool flatPage;
++    ivec2 at = hz_materialAddress(t, s, uv, p, flatPage);
+     vec2 dx = dFdx(p), dy = dFdy(p);
+     vec2 span2 = dx*dx + dy*dy;
+-    ivec2 at = hz_pageAddress(t, s, ivec2(floor(p)), size);
+     vec4 value = texelFetch(sampler2D(t, s), at, 0);
+-    if (at.y < 16 || max(span2.x, span2.y) <= 1.0) return value;
++    if (flatPage || max(span2.x, span2.y) <= 1.0) return value;
+ 
+-    // Independent weights remove the X/Y switch. At grazing angles
+-    // spend the second axis on a wider pair rather than a narrow row.
++    // Slide by one texel instead of snapping the whole window to a pair.
++    // Reverse at the last texel to stay within the same 16x16 tile.
++    ivec2 local = at & 15;
++    ivec2 stepDir = ivec2(1) - 2 * ivec2(equal(local, ivec2(15)));
++    ivec2 a = ivec2(stepDir.x, 0), b = ivec2(0, stepDir.y);
+     vec2 weights = 0.5 * smoothstep(vec2(1.0), vec2(4.0), span2);
+-    ivec2 a = ivec2(1, 0), b = ivec2(0, 1);
+-    if (weights.y > weights.x) {
++    if (span2.y > span2.x) {
+         weights = weights.yx;
+-        a = ivec2(0, 1);
+-        b = ivec2(1, 0);
++        ivec2 tmp = a;
++        a = b;
++        b = tmp;
++    }
++    // Do not cross a LabPBR material-ID boundary. When the adjacent
++    // texel is a different material, use the inward side of the pair.
++    vec4 adjacent = texelFetch(sampler2D(t, s), at+a, 0);
++    if (!normalMap && adjacent.g != value.g && dot(vec2(local), vec2(a)) > 0.0) {
++        a = -a;
++        adjacent = texelFetch(sampler2D(t, s), at+a, 0);
+     }
+-    vec2 first = mix(value.xy, hz_detailTap(t, s, at ^ a, value, normalMap), weights.x);
++    if (!normalMap && adjacent.g != value.g) return value;
++    vec2 nextValue = normalMap ? adjacent.xy : vec2(adjacent.r, value.g);
++    vec2 first = mix(value.xy, nextValue, weights.x);
+     if (weights.y > 0.0) {
+-        vec2 other = mix(hz_detailTap(t, s, at ^ b, value, normalMap),
+-                         hz_detailTap(t, s, at ^ a ^ b, value, normalMap), weights.x);
++        vec2 other = mix(hz_detailTap(t, s, at+b, value, normalMap),
++                         hz_detailTap(t, s, at+a+b, value, normalMap), weights.x);
+         first = mix(first, other, weights.y);
+-    }
+-    // Only widen on a truly thin footprint. Fade out before the
+-    // other axis starts filtering. XOR keeps every tap on this page.
+-    if (max(span2.x, span2.y) > 4.0 && min(span2.x, span2.y) < 1.0) {
+-        ivec2 farAt = at ^ (a * 2);
+-        vec2 farPair = 0.5 * (hz_detailTap(t, s, farAt, value, normalMap)
+-                            + hz_detailTap(t, s, farAt ^ a, value, normalMap));
++    } else if (max(span2.x, span2.y) > 4.0 && min(span2.x, span2.y) < 1.0) {
++        // Four contiguous texels centred on the moving pair. Shift the
++        // window inward at either boundary without crossing into another page.
++        int pos = local.x * abs(a.x) + local.y * abs(a.y);
++        if (a.x + a.y < 0) pos = 15 - pos;
++        ivec2 left = at + a * (pos == 0 ? 2 : -1);
++        ivec2 right = at + a * (pos == 14 ? -2 : (pos == 0 ? 3 : 2));
++        vec4 l = texelFetch(sampler2D(t, s), left, 0);
++        vec4 r = texelFetch(sampler2D(t, s), right, 0);
++        if (!normalMap && pos >= 2 && pos < 14 && r.g != value.g && l.g == value.g) {
++            r = texelFetch(sampler2D(t, s), at - 2*a, 0);
++        }
++        if (!normalMap && pos > 0 && pos <= 12 && l.g != value.g && r.g == value.g) {
++            l = texelFetch(sampler2D(t, s), at + 3*a, 0);
++        }
++        // If only the outside pair straddles an ID boundary, keep the
++        // valid pair instead of substituting a different material.
++        vec2 other = normalMap ? 0.5 * (l.xy + r.xy) : first;
++        if (!normalMap && l.g == value.g && r.g == value.g) {
++            other.r = 0.5 * (l.r + r.r);
++        }
+         float wide = smoothstep(4.0, 16.0, max(span2.x, span2.y));
+-        first = mix(first, farPair, 0.5 * wide * (1.0 - smoothstep(0.25, 1.0, min(span2.x, span2.y))));
++        first = mix(first, other, 0.5 * wide * (1.0 - smoothstep(0.25, 1.0, min(span2.x, span2.y))));
+     }
+     value.xy = first;
+     return value;

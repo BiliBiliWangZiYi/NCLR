@@ -227,7 +227,12 @@ assert max(abs(a-b) for a,b in zip(plain, faded)) <= 2
 # near reads and explicit LOD must remain exact. Never blend material IDs.
 source = (Path(sys.argv[1]) / "crates/horizon-shaders/src/translate/rewrite.rs").read_text()
 paged = source.split('const PAGED_READ: &str = ', 1)[1].split('";', 1)[0]
-material = ast.literal_eval(paged + '"') + source.split('const TERRAIN_MATERIAL: &str = r#"', 1)[1].split('"#;', 1)[0]
+def raw_glsl(name):
+    return source.split(f'const {name}: &str = r#"', 1)[1].split('"#;', 1)[0]
+
+
+material = ast.literal_eval(paged + '"') + raw_glsl("PAGED_ADDRESS") + raw_glsl("TERRAIN_MATERIAL")
+ordinary = raw_glsl("ATLAS_ADDRESS") + raw_glsl("TERRAIN_MATERIAL")
 page = bytearray(128*64*4)
 page[:12] = bytes([32, 0, 16, 0, 11, 22, 33, 44, 1, 0, 0, 0])
 for y in range(16, 32):
@@ -278,7 +283,7 @@ wide = [material_centre("hz_terrainSpecular", 4.0, 0.5, x+0.5)[0] for x in range
 print("wide PBR", wide)
 assert all(126 <= v <= 129 for v in wide)
 
-# Rotate the footprint in screen space, preserving its singular values.
+# Preserve the original sheared UV cases as regression tests.
 for degrees in (0, 30, 45, 60):
     c, s = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
     for major in (1.25, 1.5, 2.0):
@@ -292,7 +297,7 @@ for degrees in (0, 30, 45, 60):
                 call = f"hz_terrainRead(atlas, filt, {coord}, {bias}.0)"
                 row.append(terrain(call, "linear", 256, af=2, levels=7)[64*1024+513])
             values.append(row)
-        print("rotated", degrees, major, [max(r)-min(r) for r in values])
+        print("sheared", degrees, major, [max(r)-min(r) for r in values])
         assert max(abs(a-b) for a,b in zip(*values)) <= 2
 
 # Below the cutoff, pack FXAA must agree with the regular copy.
@@ -300,3 +305,65 @@ for width in (152, 158):
     plain = draw_quad(pipeline, src, texture(width), sampler)
     faded = fxaa("fs_pack_fxaa", width)
     assert max(abs(a-b) for a,b in zip(plain, faded)) <= 2
+
+
+# Identical 16x16 ramps in a regular atlas and the first resident page.
+# Move one texel per frame across the old 4-texel boundaries.
+for is_paged in (False, True):
+    functions = material if is_paged else ordinary
+    data = bytearray(page) if is_paged else bytearray([255] * (128*64*4))
+    offset = 16 if is_paged else 0
+    for y in range(16):
+        for x in range(16):
+            at = ((offset+y)*128+x)*4
+            data[at:at+4] = bytes([16*x, 7, 23+x, 201])
+    size = "vec2(32.0,16.0)" if is_paged else "vec2(128.0,64.0)"
+
+    def tap(fn, x, scale):
+        coord = (f"((uv-vec2(64.5/128.0,32.5/64.0))*vec2({scale}*128.0,32.0)"
+                 f"+vec2({x+0.5},2.5))/{size}")
+        image = terrain(f"{fn}(atlas, filt, {coord})", "nearest", 128,
+                        atlas_data=data, functions=functions)
+        return image[16640:16644]
+
+    for fn in ("hz_terrainNormal", "hz_terrainSpecular"):
+        ramp = [tap(fn, x, 4.0) for x in range(16)]
+        assert all(v[1:] == bytes([7, 23+x, 201]) for x,v in enumerate(ramp))
+        assert max(abs(a[0]-b[0]) for a,b in zip(ramp,ramp[1:])) <= 17
+        assert tap(fn, 7, 0.5) == bytes([112, 7, 30, 201])
+        print("PBR ramp", is_paged, fn, [v[0] for v in ramp])
+    if is_paged:
+        # Force the constant-page flag to verify the single-read path.
+        data[11] = 254
+        assert tap("hz_terrainNormal", 5, 4.0)[0] == 80
+
+# Pan the full-screen UV by 1/8 texel and bound the maximum edge jump.
+for width, limit in ((130, 35), (132, 35), (144, 39), (152, 42)):
+    frames = []
+    for step in range(9):
+        shader = code.replace("1.0), uv);", f"1.0), uv + vec2({step}.0/1024.0, 0.0));")
+        assert shader != code
+        frames.append(render(shader, "vs_screen", width)[8:4*width-8:4])
+    peak = max(abs(a-b) for f,g in zip(frames,frames[1:]) for a,b in zip(f,g))
+    print("scaled pan", width, peak)
+    assert 0 < peak <= limit
+
+
+# In pixel coordinates the UV transform is Dsrc * M * inverse(Ddst).
+# Compensate for the 2:1 aspect ratio on both sides of the rotation.
+for degrees in (30, 45, 60):
+    c, s = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+    for major in (1.25, 1.5, 2.0):
+        transform = f"mat2({c},{-s*major*4},{s*0.5},{c*major*2})"
+        rows = []
+        for bias in (0, -2):
+            row = []
+            for step in range(9):
+                coord = (f"{transform} * (uv-vec2(128.5/256.0,64.5/128.0))"
+                         f" + vec2(0.5, 0.5+{step}.0/256.0)")
+                call = f"hz_terrainRead(atlas, filt, {coord}, {bias}.0)"
+                image = terrain(call, "linear", 256, af=2, levels=7)
+                row.append(image[64*1024+513])
+            rows.append(row)
+        print("rotated", degrees, major, [max(r)-min(r) for r in rows])
+        assert max(abs(a-b) for a,b in zip(*rows)) <= 2

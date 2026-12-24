@@ -107,6 +107,7 @@ COMPAT_PATCH="$ROOT/patches/nclr-legacy-waterlogging.patch"
 compat_applied=false
 POINTER_PATCH="$ROOT/patches/nclr-menu-pointer.patch"
 CHAT_PATCH="$ROOT/patches/nclr-chat-keyboard.patch"
+SHADER_FLOW_PATCH="$ROOT/patches/nclr-shader-flow.patch"
 SHADER_ANGLE_PATCH="$ROOT/patches/nclr-shader-angle.patch"
 SHADER_DETAIL_PATCH="$ROOT/patches/nclr-shader-detail.patch"
 SHADER_STEADY_PATCH="$ROOT/patches/nclr-shader-steady.patch"
@@ -236,7 +237,17 @@ motion_applied=false
 steady_applied=false
 detail_applied=false
 angle_applied=false
-if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$SHADER_ANGLE_PATCH" 2>/dev/null; then
+flow_applied=false
+if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$SHADER_FLOW_PATCH" 2>/dev/null; then
+    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$SHADER_CLARITY_PATCH" "$SHADER_STABILITY_PATCH" "$SHADER_MOTION_PATCH" "$SHADER_STEADY_PATCH" "$SHADER_DETAIL_PATCH" "$SHADER_ANGLE_PATCH" "$SHADER_FLOW_PATCH"
+    flow_applied=true
+    angle_applied=true
+    detail_applied=true
+    steady_applied=true
+    motion_applied=true
+    stability_applied=true
+    clarity_applied=true
+elif [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$SHADER_ANGLE_PATCH" 2>/dev/null; then
     python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$SHADER_CLARITY_PATCH" "$SHADER_STABILITY_PATCH" "$SHADER_MOTION_PATCH" "$SHADER_STEADY_PATCH" "$SHADER_DETAIL_PATCH" "$SHADER_ANGLE_PATCH"
     angle_applied=true
     detail_applied=true
@@ -359,6 +370,9 @@ check_current_overlays() {
     fi
     if [ "$angle_applied" = true ]; then
         set -- "$@" "$SHADER_ANGLE_PATCH"
+    fi
+    if [ "$flow_applied" = true ]; then
+        set -- "$@" "$SHADER_FLOW_PATCH"
     fi
     if [ "$restart_applied" = true ]; then
         set -- "$@" "$RESTART_PATCH"
@@ -718,6 +732,9 @@ if [ "$detail_applied" = false ]; then
 fi
 if [ "$angle_applied" = false ]; then
     apply_horizon_patch "$SHADER_ANGLE_PATCH"
+fi
+if [ "$flow_applied" = false ]; then
+    apply_horizon_patch "$SHADER_FLOW_PATCH"
 fi
 if [ "$restart_applied" = false ]; then
     apply_horizon_patch "$RESTART_PATCH"
