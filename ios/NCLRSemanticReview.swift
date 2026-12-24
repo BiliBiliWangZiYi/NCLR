@@ -70,6 +70,7 @@ private final class FabricReviewState: ObservableObject {
     @Published var failures = [String: String]()
     private var worker: Task<Void, Never>?
     private var progress: FabricProgress?
+    private var audit: FabricLLMAuditLog?
     private var interrupted = false
     var busy: Bool { loading || running }
 
@@ -135,6 +136,8 @@ private final class FabricReviewState: ObservableObject {
         interrupted = false
         checked = 0
         total = batch.ids.count
+        audit = FabricLLMAuditLog(home: bridge.home, profile: bridge.profile,
+                                  generation: batch.report.generation, model: model.auditLabel)
         pending.formUnion(batch.ids)
         FabricCheckpoint.save(batch.report, pending)
         failures = failures.filter { !batch.ids.contains($0.key) }
@@ -157,13 +160,20 @@ private final class FabricReviewState: ObservableObject {
             try await batch.run(preflight: {
                 self.status = "正在复核模组版本…"
                 _ = try await self.bridge.request("check", generation: version)
-            }, convert: { input in
+            }, convert: { input, jobIDs in
                 self.status = "正在分析所选功能…"
                 self.progress?.update(checked: self.checked, stage: "正在分析功能")
-                return try await model.convert(input)
+                return try await model.convert(input, audit: self.audit, jobIDs: jobIDs)
             }, apply: { id, answer in
                 self.status = "正在本机验证结果…"
-                _ = try await self.bridge.request("apply", generation: version, id: id, output: answer)
+                do {
+                    _ = try await self.bridge.request("apply", generation: version, id: id, output: answer)
+                    self.audit?.recordNativeVerification(jobID: id, success: true)
+                } catch {
+                    self.audit?.recordNativeVerification(jobID: id, success: false,
+                                                          message: error.localizedDescription)
+                    throw error
+                }
             }, advance: { job, choice, error in
                 self.checked += 1
                 if let choice {
@@ -176,8 +186,15 @@ private final class FabricReviewState: ObservableObject {
                 self.progress?.update(checked: self.checked, stage: "已验证 \(accepted) 项")
             })
         } catch {
-            if !Task.isCancelled { message = error.localizedDescription }
+            if !Task.isCancelled {
+                let detail = error.localizedDescription
+                message = detail
+                audit?.recordFailure(stage: "batch", jobIDs: Array(batch.ids), message: detail)
+            }
         }
+        audit?.finish(accepted: accepted, total: total, cancelled: Task.isCancelled,
+                      error: message)
+        audit = nil
         let remaining = total - accepted
         let detail = remaining == 0 ? "重新启动游戏后生效。" : "其余 \(remaining) 项保留静态结果，可重新选择。"
         let prefix = Task.isCancelled ? (interrupted ? "后台处理已结束。" : "已停止。") : (message ?? "")
@@ -193,6 +210,8 @@ private final class FabricReviewState: ObservableObject {
             status = "正在停止，已完成的结果会保留。"
         } else {
             status = "任务已停止，未发送模型请求。"
+            audit?.finish(accepted: 0, total: total, cancelled: true, error: status)
+            audit = nil
             end(success: false)
         }
     }

@@ -195,7 +195,7 @@ struct Checks {
         FabricCheckpoint.save(report, selected, defaults: defaults)
         precondition(FabricCheckpoint.load(report, defaults: defaults) == selected)
         var calls = 0, checks = 0, applied = 0, failed = 0
-        try await batch.run(preflight: { checks += 1 }, convert: { input in
+        try await batch.run(preflight: { checks += 1 }, convert: { input, _ in
             precondition(input == "typed")
             calls += 1
             return output
@@ -218,12 +218,12 @@ struct Checks {
         precondition(FabricCheckpoint.load(report, defaults: defaults) == ["example:right#list"])
         do {
             try await batch.run(preflight: { throw FabricIssue("changed") },
-                                convert: { _ in fatalError("changed profile") },
+                                convert: { _, _ in fatalError("changed profile") },
                                 apply: { _,_ in fatalError() }, advance: { _,_,_ in fatalError() })
             fatalError()
         } catch {}
         var skipped = 0
-        try await batch.run(preflight: {}, convert: { _ in try proposal.resolve(#"{"choice":"skip"}"#) },
+        try await batch.run(preflight: {}, convert: { _, _ in try proposal.resolve(#"{"choice":"skip"}"#) },
                             apply: { _,_ in fatalError() }, advance: { _,c,e in
             precondition(c == nil && e != nil)
             skipped += 1
@@ -231,6 +231,30 @@ struct Checks {
         precondition(skipped == 2)
         FabricCheckpoint.save(report, [], defaults: defaults)
         precondition(FabricCheckpoint.load(report, defaults: defaults).isEmpty)
+        let auditHome = FileManager.default.temporaryDirectory
+            .appendingPathComponent("nclr-audit-" + UUID().uuidString, isDirectory: true)
+        let audit = FabricLLMAuditLog(home: auditHome.path, profile: "1.21.1",
+                                      generation: "generation-test", model: "test-1")
+        let auditRequest = audit.recordRequest(provider: "remote", endpoint: "https://fixture.invalid/v1/chat/completions",
+                                               model: "test-1", jobIDs: ["example:left#list"],
+                                               body: Data(#"{"input":"typed"}"#.utf8))
+        audit.recordResponse(requestID: auditRequest, status: 200, body: Data(#"{"choice":"C00"}"#.utf8))
+        audit.recordResult(requestID: auditRequest, jobIDs: ["example:left#list"], result: #"{"choice":"C00"}"#)
+        audit.recordNativeVerification(jobID: "example:left#list", success: false, message: "not offered")
+        audit.recordFailure(stage: "native", requestID: auditRequest, jobIDs: ["example:left#list"], message: "not offered")
+        audit.finish(accepted: 0, total: 1, cancelled: false)
+        let auditRoot = auditHome.appendingPathComponent("mods-java/1.21.1/semantic/llm-logs")
+        let runs = try FileManager.default.contentsOfDirectory(at: auditRoot, includingPropertiesForKeys: nil)
+        precondition(runs.count == 1)
+        let eventText = try String(contentsOf: runs[0].appendingPathComponent("events.jsonl"), encoding: .utf8)
+        for event in ["run_started", "request", "response", "conversion_result", "native_verification", "failure", "run_finished"] {
+            precondition(eventText.contains("\"event\":\"") && eventText.contains(event))
+        }
+        precondition(!eventText.contains("demo-test"))
+        let auditFiles = try FileManager.default.contentsOfDirectory(at: runs[0], includingPropertiesForKeys: nil)
+        precondition(auditFiles.contains { $0.lastPathComponent.contains("request") })
+        precondition(auditFiles.contains { $0.lastPathComponent.contains("response") })
+        try? FileManager.default.removeItem(at: auditHome)
         if let file = CommandLine.arguments.dropFirst().first {
             let data = try Data(contentsOf: URL(fileURLWithPath: file))
             let real = try JSONDecoder().decode(FabricAnalysis.self, from: data)
