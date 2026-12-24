@@ -1,0 +1,103 @@
+diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
+--- a/abi/nclr-wire-contract.json
++++ b/abi/nclr-wire-contract.json
+@@ -58,7 +58,7 @@
+     "crates/horizon-mod-api-gen/src/surface/wire_forms.rs": "c657e56ec23889c4d1ecdcfd4aa2dbcf7a3319d140cca2b4482787056c062ae6",
+     "crates/horizon-mod-api-gen/src/wire/append.rs": "699b60fbf2231b7a182f0ee27b6a17ac7a1854d07403e321ef5aad1c0423d2d0",
+     "crates/horizon-mod-api-gen/src/wire/borrowed.rs": "886d570ad909aad2e890d4d52c82147e63919aeda2a0e142ac7b29bc0578fcca",
+-    "crates/horizon-mod-api-gen/src/wire/calls.rs": "ff7ec23df45691f17820ac21540bff7da0871e47beee4759c747804924d5bf2c",
++    "crates/horizon-mod-api-gen/src/wire/calls.rs": "cf2b26ece15c389ee2f4ca475a1733c75be00c9c118914381b31f2cd740e71b9",
+     "crates/horizon-mod-api-gen/src/wire/host.rs": "ac7c43cd1d43218bf610396c069a7850c2833fca1cf230bb98991192356151fb",
+     "abi/nclr-call-adapters.json": "30c293fb450132417cd35946ce98937b3b9ee9a18603da3611458741df71096e",
+     "crates/horizon-mod-wasm/src/calls.rs": "9cd315c892569e0cd09680169c0b218a558dd53ea77a7fa0795e4b3f641d090a",
+@@ -1456,7 +1456,7 @@
+     "crates/horizon-mod-vocab/src/host/client_render.rs": "4e7a1f273394ef142589b3286ef94700095528c4d8c56e291d9088975da67c21",
+     "crates/horizon-mod-vocab/src/host/client_text.rs": "aeca454244499160e58aa8ae02a2f23178ac490c71063b9446e36c2d94739ad2",
+     "crates/horizon-mod-vocab/src/host/client_view.rs": "cc5e618eb66508be7b68f98dd0bc10ff3aa34e233fb5e83adecb55143034bee4",
+-    "crates/horizon-mod-vocab/src/host/config.rs": "f49bfb5a9867b7afa9f1e7d18f15339c3bc1816a6a86bd5f40af94de67ac008a",
++    "crates/horizon-mod-vocab/src/host/config.rs": "39ed6ab4767ebe00fb52387bc0c6542861856c76aa68b9220aad61d12ac17d73",
+     "crates/horizon-mod-vocab/src/host/data_maps.rs": "c201c051b1e7fac305248a461b6600b0d061e24d9714fdf40aa7e9450e502afa",
+     "crates/horizon-mod-vocab/src/host/diagnostics.rs": "87ffa5d9bc175e62bb9f7852c046f13e07342a62613ea8a8a5b228c15a28987f",
+     "crates/horizon-mod-vocab/src/host/displays.rs": "bee84c3189a807ee5a630517d6a5254cd5d1b2a373640ad1a92bfd360c1f12c7",
+@@ -1754,7 +1754,7 @@
+     "crates/horizon-mod-vocab/src/hooks/placement_input.rs": "064f21b385718ab146b588cec7354832302c08dd57c15c7979bfa3a77098b977",
+     "crates/horizon-mod-vocab/src/hooks/placement_target_input.rs": "7cc28ecabd237eba52fbabbdfeccabda9f8b0abb15755f9c599106215a5c60bb"
+   },
+-  "generated_host_sha256": "4748abf53d3ba1dfadfdcb64de10e1fafcd9beb0ba9bd8363f8f8ee6371f97ba",
++  "generated_host_sha256": "2b9214dae72f8f6f7b25c4c5117787a49211e90dc5929f19d509eeb266488818",
+   "imports": [
+     {
+       "id": 0,
+@@ -12240,6 +12240,11 @@
+       "id": 2096,
+       "owner": "ClientHost",
+       "method": "recipe_fluids"
++    },
++    {
++      "id": 2097,
++      "owner": "ClientHost",
++      "method": "present_mod_panel"
+     }
+   ],
+   "exports": [
+diff --git a/crates/horizon-client/src/game/modding/native_data_import.rs b/crates/horizon-client/src/game/modding/native_data_import.rs
+--- a/crates/horizon-client/src/game/modding/native_data_import.rs
++++ b/crates/horizon-client/src/game/modding/native_data_import.rs
+@@ -3,6 +3,32 @@
+ use mod_api::DataFileImport;
+ 
+ impl Game<'_> {
++    pub(super) fn present_mod_panel(&self, mod_id: &str, frame: &str) -> i32 {
++        let Some(owner) = mod_api::content::crash::current_native_mod() else {
++            return 0;
++        };
++        if owner != mod_id
++            || !mod_api::__private::mod_index(owner).is_some_and(mod_api::__private::mod_index_on)
++            || self.mod_screen() != Some(owner)
++            || frame.len() > 16384
++            || frame.is_empty()
++        {
++            return 0;
++        }
++        #[cfg(target_os = "ios")]
++        {
++            unsafe extern "C" {
++                fn nclr_present_mod_panel(owner: *const u8, owner_len: usize, bytes: *const u8, len: usize) -> i32;
++            }
++            // The iOS entry point copies the frame synchronously and never retains this pointer.
++            unsafe { nclr_present_mod_panel(mod_id.as_ptr(), mod_id.len(), frame.as_ptr(), frame.len()) }
++        }
++        #[cfg(not(target_os = "ios"))]
++        {
++            0
++        }
++    }
++
+     /// Asks the platform's file picker for files ending in `extensions` and copies the chosen
+     /// ones into mod `mod_id`'s `data_files()` root. See
+     /// [`mod_api::ClientHost::pick_data_files`].
+diff --git a/crates/horizon-mod-api-gen/src/wire/calls.rs b/crates/horizon-mod-api-gen/src/wire/calls.rs
+--- a/crates/horizon-mod-api-gen/src/wire/calls.rs
++++ b/crates/horizon-mod-api-gen/src/wire/calls.rs
+@@ -1648,6 +1648,7 @@
+     ("ClientHost", "panel_search_rect"),
+     ("ClientHost", "recipe_catalysts"),
+     ("ClientHost", "recipe_fluids"),
++    ("ClientHost", "present_mod_panel"),
+ ];
+ 
+ // Upstream appends new host calls into the method list; NCLR's numeric wire contract
+diff --git a/crates/horizon-mod-vocab/src/host/config.rs b/crates/horizon-mod-vocab/src/host/config.rs
+--- a/crates/horizon-mod-vocab/src/host/config.rs
++++ b/crates/horizon-mod-vocab/src/host/config.rs
+@@ -343,6 +343,10 @@
+     /// `Unavailable` clears it back to `Idle`.
+     #[access(ClientSetup)]
+     fn data_file_import(&self, mod_id: &str) -> DataFileImport;
++    /// Side: client. Present a launcher-managed semantic panel on the open mod screen.
++    /// Pass a v1 JSON document or {} to clear. 0: fallback, 1: accepted, 2..=5: action.
++    #[access(WorldOnly)]
++    fn present_mod_panel(&self, mod_id: &str, frame: &str) -> i32;
+     /// Preview the held vanilla block on the current target using the supplied
+     /// hit and real player rotation. No world writes or inventory consumption.
+     #[access(WorldOnly)]
