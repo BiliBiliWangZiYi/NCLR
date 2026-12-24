@@ -89924,10 +89924,26 @@ index 51c2435..bafe1ea 100644
          _ => Err(PipelineTextureError::NoSuchTextureFile),
      }
 diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
-index a78b111..adf83e7 100644
+index a78b111..9164a9d 100644
 --- a/crates/horizon-client/src/game.rs
 +++ b/crates/horizon-client/src/game.rs
-@@ -9571,6 +9571,11 @@ impl Game<'_> {
+@@ -9541,6 +9541,15 @@ impl Game<'_> {
+         pr.lap("pr_shader_inputs");
+         // Fog hooks may clear particles too. They must run before the final clear
+         // boundary, not while constructing Frame after geometry has been extracted.
++        if !title {
++            // Sky colour is sampled per frame before fog and clouds: a client mod may tint it
++            // for this player only, after the dimension, biome, weather and time are applied.
++            let mut sky_color = sky.sky_color;
++            self.native_compute_sky_color(alpha as f32, camera.to_array(), &mut sky_color);
++            if sky_color.iter().all(|v| v.is_finite() && (0.0..=1.0).contains(v)) {
++                sky.sky_color = sky_color;
++            }
++        }
+         let fog = self.frame_fog(camera, &sky, biome, water_fog);
+         if !title {
+             // Cloud colour follows the frame's sky, as fog does: a client mod may tint it
+@@ -9571,6 +9580,11 @@ impl Game<'_> {
          // Client mods' dynamic textures created, updated or lost by a rebuilt atlas texture.
          self.dynamic_textures
              .patches(&mut self.gui.atlas, &mut hud.patches);
@@ -89939,7 +89955,7 @@ index a78b111..adf83e7 100644
          hud.patches.append(self.text_patches.get_mut());
          let entity_spans = std::mem::take(self.entity_spans.get_mut());
          let entity_motion = std::mem::take(self.entity_motion.get_mut());
-@@ -9682,7 +9687,8 @@ impl Game<'_> {
+@@ -9682,7 +9696,8 @@ impl Game<'_> {
              },
              additive: &additive,
              see_through: &see_through,
@@ -90745,3 +90761,112 @@ index fbfaf50..2a35d40 100644
          // Its idle swing holds with the world under `HORIZON_STILL`.
          if self.clock.runs_normally() || !self.clock.still() {
              m.age = m.age.wrapping_add(1);
+diff --git a/crates/horizon-client/src/game/native_hooks/compute_sky_color.rs b/crates/horizon-client/src/game/native_hooks/compute_sky_color.rs
+new file mode 100644
+index 0000000..4d7cb04
+--- /dev/null
++++ b/crates/horizon-client/src/game/native_hooks/compute_sky_color.rs
+@@ -0,0 +1,45 @@
++use super::*;
++
++impl Game<'_> {
++    /// The RGB colour of the sky this frame, `partial` ticks past the last tick: the dimension
++    /// and biome sky colour as it comes in. A client mod may tint it; only finite components in
++    /// 0..=1 are accepted and any other write keeps the game's whole colour.
++    pub(in crate::game) fn native_compute_sky_color(
++        &self,
++        partial: f32,
++        camera: [f64; 3],
++        rgb: &mut [f32; 3],
++    ) {
++        self.fire_compute_sky_color(partial, camera, rgb);
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use mod_api::{ClientHost, ComputeSkyColorEvent, Hooks, ModEntry};
++    use mod_platform::testing::with_mods;
++
++    /// Tints the sky dark purple.
++    struct Tint;
++    #[mod_api::__subscriptions]
++    impl Hooks for Tint {
++        fn compute_sky_color(&self, _: &dyn ClientHost, event: &mut ComputeSkyColorEvent<'_>) {
++            *event.rgb = [0.3, 0.1, 0.35];
++        }
++    }
++
++    /// A client mod's write reaches the frame's sky colour, and the hook is asked in a client
++    /// of a world.
++    #[test]
++    #[ignore = "daily"]
++    fn a_client_mod_tints_the_sky() {
++        let mods: mod_api::Mods = vec![ModEntry::new("tint", Box::new(Tint))].into();
++        with_mods(mods, || {
++            crate::game::native_entity_refs::tests::with_client_game(|game| {
++                let mut rgb = [0.5, 0.6, 0.9];
++                game.native_compute_sky_color(0.0, [0.0; 3], &mut rgb);
++                assert_eq!(rgb, [0.3, 0.1, 0.35]);
++            });
++        });
++    }
++}
+diff --git a/crates/horizon-mod-vocab/changes/compute-sky-color.toml b/crates/horizon-mod-vocab/changes/compute-sky-color.toml
+new file mode 100644
+index 0000000..1360241
+--- /dev/null
++++ b/crates/horizon-mod-vocab/changes/compute-sky-color.toml
+@@ -0,0 +1,3 @@
++ids = ["hook:compute_sky_color", "type:ComputeSkyColorEvent"]
++why = "Adds a client hook where the frame's sky RGB is read: mods may tint the sky after the dimension, biome, weather and time of day are sampled and before fog and the sky draw use it. Only finite components in 0..=1 are accepted; any other write keeps the game's whole colour. It fires once a frame in a world, not on title panoramas, and changes the picture only."
++migrate = "Additive. Listen on the client and write event.rgb; later listeners see earlier listeners' writes."
+diff --git a/crates/horizon-mod-vocab/src/hooks/compute_sky_color.rs b/crates/horizon-mod-vocab/src/hooks/compute_sky_color.rs
+new file mode 100644
+index 0000000..853a914
+--- /dev/null
++++ b/crates/horizon-mod-vocab/src/hooks/compute_sky_color.rs
+@@ -0,0 +1,17 @@
++//! The `compute_sky_color` hook: declarations the mod API generator reads (see `hooks/mod.rs`).
++
++pub trait Hooks {
++    /// The RGB colour of the sky this frame, `partial` ticks past the last tick, after the
++    /// dimension, biome, weather and time of day have been sampled and before fog and the sky
++    /// draw use it. Write `rgb` to tint the sky for this player only, as an ambience mod does.
++    /// Only finite components in 0..=1 are accepted; any other write keeps the game's whole
++    /// colour. Later listeners see earlier listeners' writes. Asked once a frame while a world
++    /// is drawn; title panoramas skip it. It changes the picture only: the dimension, gameplay,
++    /// time of day and the server keep their sky. Client-side.
++    #[hook(
++        side = "client",
++        contract = "listen",
++        neoforge = "none (Horizon-only; NeoForge has no sky colour event)"
++    )]
++    fn compute_sky_color();
++}
+diff --git a/docs/modding/src/how-to/client/sky-fog-and-clouds.md b/docs/modding/src/how-to/client/sky-fog-and-clouds.md
+index 46ad417..cbb0983 100644
+--- a/docs/modding/src/how-to/client/sky-fog-and-clouds.md
++++ b/docs/modding/src/how-to/client/sky-fog-and-clouds.md
+@@ -26,6 +26,21 @@ fn sky_environment(&self, _: &dyn ClientHost, event: &mut SkyEnvironmentEvent) {
+ Rain and thunder count only where the dimension has weather, and values that are not
+ finite keep the level's.
+ 
++## Sky colour
++
++`compute_sky_color` is asked with the RGB colour of the sky the frame is about to draw,
++after the dimension, biome, weather and time of day have been applied and before fog and
++the sky draw sample it. Write `rgb` to tint the sky for this player only, as an ambience
++mod does. Only finite components in 0..=1 are accepted; any other write keeps the game's
++whole colour.
++
++```rust,ignore
++fn compute_sky_color(&self, _: &dyn ClientHost, event: &mut ComputeSkyColorEvent<'_>) {
++    // A dark storm sky; fog and clouds follow the tinted sky.
++    *event.rgb = [0.08, 0.06, 0.12];
++}
++```
++
+ ## Fog
+ 
+ Two hooks split vanilla's fog work:
