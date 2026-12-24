@@ -14,12 +14,14 @@ diff --git a/crates/horizon-client-render/src/hud.rs b/crates/horizon-client-ren
 index b59481a..f1c3b22 100644
 --- a/crates/horizon-client-render/src/hud.rs
 +++ b/crates/horizon-client-render/src/hud.rs
-@@ -3129,6 +3129,35 @@ impl HudBatch {
+@@ -3129,6 +3129,37 @@ impl HudBatch {
              self.rect_uv(x, y, r.w as f32, r.h as f32, r, u32::MAX);
          }
      }
 +    pub(crate) fn glass_widget(&mut self, atlas: &HudAtlas, key: &str, rect: [f32; 4], color: u32) -> bool {
 +        let (marker, kind) = match key {
++            // Explicit opt-in for HUD overlays. No global widget replacement.
++            "reglass:gui/capsule" => ("reglass:gui/capsule", 7.0),
 +            "gui/sprites/widget/button" | "gui/sprites/widget/slider" => ("reglass:gui/controls", 0.0),
 +            "gui/sprites/widget/button_highlighted" | "gui/sprites/widget/slider_highlighted"
 +            | "gui/sprites/widget/slider_handle_highlighted" => ("reglass:gui/controls", 1.0),
@@ -50,7 +52,7 @@ index b59481a..f1c3b22 100644
      pub fn sprite_scaled(
          &mut self,
          atlas: &HudAtlas,
-@@ -4218,6 +4247,8 @@ pub struct HudRenderer {
+@@ -4218,6 +4249,8 @@ pub struct HudRenderer {
      end_portal_pipeline: Pipeline,
      /// The layout of `group`, which the CIT glint pipelines share.
      layout: wgpu::BindGroupLayout,
@@ -59,7 +61,7 @@ index b59481a..f1c3b22 100644
      group: wgpu::BindGroup,
      /// The pack's CIT enchantment glints, when it has any.
      cit_glint: Option<cit_glint::CitGlintPass>,
-@@ -4245,6 +4276,73 @@ pub struct HudRenderer {
+@@ -4245,6 +4278,73 @@ pub struct HudRenderer {
      pub zoom: f32,
  }
  impl HudRenderer {
@@ -133,7 +135,7 @@ index b59481a..f1c3b22 100644
      pub fn new(
          device: &wgpu::Device,
          format: wgpu::TextureFormat,
-@@ -4335,6 +4433,16 @@ impl HudRenderer {
+@@ -4335,6 +4435,16 @@ impl HudRenderer {
                      },
                      count: None,
                  },
@@ -150,7 +152,7 @@ index b59481a..f1c3b22 100644
              ],
          });
          let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-@@ -4369,6 +4477,10 @@ impl HudRenderer {
+@@ -4369,6 +4479,10 @@ impl HudRenderer {
                      binding: 6,
                      resource: wgpu::BindingResource::TextureView(glint_armor_view),
                  },
@@ -161,7 +163,7 @@ index b59481a..f1c3b22 100644
              ],
          });
          let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-@@ -4529,6 +4641,9 @@ impl HudRenderer {
+@@ -4529,6 +4643,9 @@ impl HudRenderer {
              vignette_pipeline,
              end_portal_pipeline,
              layout,
@@ -171,7 +173,7 @@ index b59481a..f1c3b22 100644
              group,
              cit_glint: None,
              uniform,
-@@ -4827,7 +4942,7 @@ impl HudRenderer {
+@@ -4827,7 +4944,7 @@ impl HudRenderer {
                  }),
                  ..Default::default()
              });
@@ -180,7 +182,7 @@ index b59481a..f1c3b22 100644
              pass.set_vertex_buffer(0, self.buffer.slice(..));
              let mut scissor = None;
              if let Some(clip) = clip {
-@@ -4884,7 +4999,7 @@ impl HudRenderer {
+@@ -4884,7 +5001,7 @@ impl HudRenderer {
                      Blend::ItemModel(block_light) => {
                          if let Some(item) = &self.pack_item {
                              item.draw(&mut pass, range.clone(), *block_light, coverage.is_some());
@@ -189,7 +191,7 @@ index b59481a..f1c3b22 100644
                              continue;
                          }
                          &self.pipeline
-@@ -4898,7 +5013,7 @@ impl HudRenderer {
+@@ -4898,7 +5015,7 @@ impl HudRenderer {
                      Blend::GuiFill(mode, _) => {
                          if let Some(pack) = &self.pack_gui {
                              pack.draw_fill(&mut pass, *mode, range.clone(), coverage.is_some());
@@ -198,7 +200,7 @@ index b59481a..f1c3b22 100644
                              continue;
                          }
                          match mode {
-@@ -4912,7 +5027,7 @@ impl HudRenderer {
+@@ -4912,7 +5029,7 @@ impl HudRenderer {
                              (&self.pack_blit, self.pack_blit_groups.get(id))
                          {
                              pack.draw_with(&mut pass, group, range.clone(), coverage.is_some());
@@ -207,7 +209,7 @@ index b59481a..f1c3b22 100644
                          }
                          continue;
                      }
-@@ -4940,7 +5055,7 @@ impl HudRenderer {
+@@ -4940,7 +5057,7 @@ impl HudRenderer {
                          });
                          if let Some((pack, group)) = text {
                              pack.draw_with(&mut pass, group, part, coverage.is_some());
@@ -220,7 +222,7 @@ diff --git a/crates/horizon-client-render/src/hud.wgsl b/crates/horizon-client-r
 index 39b53fb..adaba48 100644
 --- a/crates/horizon-client-render/src/hud.wgsl
 +++ b/crates/horizon-client-render/src/hud.wgsl
-@@ -36,7 +36,53 @@ struct Out {
+@@ -36,7 +36,55 @@ struct Out {
      out.cit_tint = cit_tint;
      return out;
  }
@@ -233,7 +235,9 @@ index 39b53fb..adaba48 100644
 +    let bend = f32((profile >> 3u) & 31u);
 +    let ext = vec2<f32>(f32(in.cit_tint & 65535u), f32(in.cit_tint >> 16u)) * 0.5;
 +    let p = in.glint_uv;
-+    let radius = min(f32(profile >> 8u), min(ext.x, ext.y));
++    let capsule = kind == 7.0;
++    let limit = min(ext.x, ext.y);
++    let radius = select(min(f32(profile >> 8u), limit), limit, capsule);
 +    let q = abs(p) - ext + radius;
 +    let d = length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0) - radius;
 +    if d > 0.5 { discard; }
@@ -260,12 +264,12 @@ index 39b53fb..adaba48 100644
 +        bg = mix(soft, sharp, 0.32) + max(soft - vec3(0.68), vec3(0.0)) * 0.17;
 +    }
 +    let tint = select(vec3(0.06,0.09,0.14), vec3(0.7,0.83,0.94), kind > 5.5);
-+    var rgb = mix(bg, tint, 0.42) + vec3(0.06 - 0.04 * p.y / ext.y);
++    var rgb = mix(bg, tint, select(0.42, 0.09, capsule)) + vec3(0.06 - 0.04 * p.y / ext.y);
 +    rgb += vec3(rim * (0.24 + spec * 0.62) + edge * 0.035);
 +    if focus { rgb += vec3(0.08,0.16,0.22) + vec3(rim * 0.4); }
 +    if abs(kind - 2.0) < 0.25 { rgb *= 0.52; }
 +    if abs(kind - 3.0) < 0.25 { rgb = mix(rgb, vec3(1.0), 0.72); }
-+    var opacity = 0.9;
++    var opacity = select(0.9, 0.78, capsule);
 +    if abs(kind - 5.0) < 0.25 { opacity = smoothstep(-2.0, -0.8, d); }
 +    return vec4(rgb * in.color.rgb, opacity * in.color.a * (1.0 - smoothstep(-0.5,0.5,d)));
 +}
