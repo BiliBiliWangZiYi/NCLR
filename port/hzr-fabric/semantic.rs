@@ -703,6 +703,7 @@ pub(super) fn visual_choices(mods: &[ContentMod], profile: JavaProfile) -> BTree
 pub(crate) fn behavior_stamp(mods: &[ContentMod]) -> String {
     let mut hash = Sha256::new();
     hash.update(ABI);
+    hash.update(b"shared-property-domains-v1");
     if let Some(profile) = mod_list::java_native_profile() {
         hash.update(profile.version());
         for (key, index) in visual_choices(mods, profile) {
@@ -956,7 +957,7 @@ fn enabled(folder: &Path, profile: JavaProfile) -> Result<(Vec<ContentMod>, Vec<
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, tag = "op", rename_all = "snake_case")]
 enum Command {
-    Inspect,
+    Inspect { resources: Option<PathBuf> },
     Check {
         generation: String,
     },
@@ -983,12 +984,15 @@ struct Stamp {
     changed: (u64, u64, i64, i64),
 }
 
-fn inventory(folder: &Path) -> Result<Vec<Stamp>, String> {
+fn inventory(folder: &Path, resources: Option<&Path>) -> Result<Vec<Stamp>, String> {
     if !folder.exists() {
         return Ok(Vec::new());
     }
     let mut files = Vec::new();
     let mut paths = originals(folder);
+    if let Some(facts) = resources.map(|dir| dir.join("facts.json")).filter(|path| path.is_file()) {
+        paths.push(facts);
+    }
     let limit = paths.len() + 1025;
     for entry in fs::read_dir(folder).map_err(|e| e.to_string())? {
         let path = entry.map_err(|e| e.to_string())?.path();
@@ -1020,6 +1024,7 @@ fn inventory(folder: &Path) -> Result<Vec<Stamp>, String> {
 }
 
 struct Inspection {
+    resources: Option<PathBuf>,
     files: Vec<Stamp>,
     generation: String,
     rows: Vec<Row>,
@@ -1260,7 +1265,7 @@ fn derived_features(features: &mut Vec<Feature>, m: &ContentMod) {
     }
 }
 
-fn inspect(folder: &Path, profile: JavaProfile, files: Vec<Stamp>) -> Result<Inspection, String> {
+fn inspect(folder: &Path, profile: JavaProfile, files: Vec<Stamp>, resources: Option<PathBuf>) -> Result<Inspection, String> {
     let (mods, mut rows) = enabled(folder, profile)?;
     let (generation, hashes) = identity(&mods, profile)?;
     let excluded = mod_protocol::exclusions(
@@ -1281,7 +1286,10 @@ fn inspect(folder: &Path, profile: JavaProfile, files: Vec<Stamp>) -> Result<Ins
         inspected.insert(m.id.clone(), result);
     }
     let mut menus = BTreeMap::new();
-    let layouts = super::Layouts::read_for(&mods, profile);
+    let layouts = match resources.as_deref().filter(|dir| dir.join("facts.json").is_file()) {
+        Some(base) => super::Layouts::read_for_base(&mods, profile, base),
+        None => super::Layouts::read_for(&mods, profile),
+    };
     let mut behavior_slots = MAX_CHOICES / 2;
     let has_report = layouts.as_ref().is_ok_and(|l| l.has_report());
     let changes_states = !has_report
@@ -1303,7 +1311,7 @@ fn inspect(folder: &Path, profile: JavaProfile, files: Vec<Stamp>) -> Result<Ins
                     "state_report",
                     "客户端导出状态表",
                     "EXACT",
-                    "已验证原版前缀与属性顺序。进服时还会核对服务端方块集合，请确保导出客户端使用相同配置。",
+                    "已核对导出表格式。启动时核对版本与原版状态顺序，进服时核对服务器方块集合。请确保导出环境使用相同配置。",
                     false,
                 ),
                 other => Feature::new(
@@ -1593,10 +1601,11 @@ fn inspect(folder: &Path, profile: JavaProfile, files: Vec<Stamp>) -> Result<Ins
         });
     }
     rows.sort_by(|a, b| a.id.cmp(&b.id));
-    if inventory(folder)? != files {
+    if inventory(folder, resources.as_deref())? != files {
         return Err("分析中模组已变化，请重新分析".into());
     }
     Ok(Inspection {
+        resources,
         files,
         generation,
         rows,
@@ -1640,7 +1649,7 @@ impl Inspection {
         action: Command,
     ) -> Result<Value, String> {
         match &action {
-            Command::Inspect => (),
+            Command::Inspect { .. } => (),
             Command::Check { generation }
             | Command::Apply { generation, .. }
             | Command::Reset { generation, .. } => {
@@ -1654,7 +1663,7 @@ impl Inspection {
         }
         let mut store = Store::read(folder, &self.generation);
         match action {
-            Command::Inspect => {
+            Command::Inspect { .. } => {
                 for row in &mut self.rows {
                     for feature in &mut row.features {
                         feature.applied = None;
@@ -1726,16 +1735,20 @@ pub fn request(home: &Path, version: &str, command: &str) -> Result<String, Stri
     storage(&folder)?;
     let action = serde_json::from_str(command).map_err(|_| "无效的转换请求")?;
     let mut cache = PROOFS.lock().map_err(|_| "分析器不可用")?;
-    let files = inventory(&folder)?;
+    let resources = match &action {
+        Command::Inspect { resources } => resources.clone(),
+        _ => cache.get(&folder).and_then(|entry| entry.resources.clone()),
+    };
+    let files = inventory(&folder, resources.as_deref())?;
     if cache.get(&folder).is_none_or(|proof| proof.files != files) {
         cache.remove(&folder);
-        if !matches!(action, Command::Inspect) {
+        if !matches!(action, Command::Inspect { .. }) {
             return Err("模组或版本已变化，请重新分析".into());
         }
         if cache.len() >= 2 {
             cache.clear();
         }
-        cache.insert(folder.clone(), inspect(&folder, profile, files)?);
+        cache.insert(folder.clone(), inspect(&folder, profile, files, resources)?);
     }
     let response = cache
         .get_mut(&folder)
@@ -1929,7 +1942,7 @@ mod tests {
             request(&home, profile.version(), &j.to_string())
                 .and_then(|s| serde_json::from_str::<Value>(&s).map_err(|e| e.to_string()))
         };
-        let report = invoke(json!({"op":"inspect"})).unwrap();
+        let report = invoke(json!({"op":"inspect", "resources":std::env::var_os("NCLR_CAPTURE_BASE").map(PathBuf::from)})).unwrap();
         fs::write(home.join("report.json"), report.to_string()).unwrap();
         if std::env::var_os("NCLR_TSV").is_some() {
             assert!(

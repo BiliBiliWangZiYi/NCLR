@@ -1,5 +1,5 @@
 diff --git a/crates/horizon-client-render/src/gfx/pack_post.rs b/crates/horizon-client-render/src/gfx/pack_post.rs
-index 083f804..485ccec 100644
+index 083f804..aaf6f63 100644
 --- a/crates/horizon-client-render/src/gfx/pack_post.rs
 +++ b/crates/horizon-client-render/src/gfx/pack_post.rs
 @@ -715,9 +715,6 @@ pub struct PackPost {
@@ -103,7 +103,7 @@ index 083f804..485ccec 100644
          hasher.finish()
      }
  
-+    #[cfg(test)]
++    #[cfg(any(test, feature = "test-support"))]
      /// Runs the pack over the world drawn into `world` (colour) and `world_depth`, then draws
      /// the result onto `screen`. `false` where video memory had no room for what the frame
      /// draws into (`targets.rs`): nothing reached `screen`, and the frame is given up.

@@ -13,7 +13,10 @@ private struct FabricBridge {
 
     func request(_ op: String, generation: String? = nil, id: String? = nil,
                  output: String? = nil) async throws -> FabricAnalysis? {
-        let fields = ["op": op, "generation": generation, "id": id, "output": output].compactMapValues { $0 }
+        var fields = ["op": op, "generation": generation, "id": id, "output": output].compactMapValues { $0 }
+        if op == "inspect", let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
+            fields["resources"] = documents.appendingPathComponent("horizon-client/26.3", isDirectory: true).path
+        }
         let json = try JSONSerialization.data(withJSONObject: fields, options: [.withoutEscapingSlashes])
         let command = String(decoding: json, as: UTF8.self)
         return try await withCheckedThrowingContinuation { continuation in
@@ -73,6 +76,7 @@ private final class FabricReviewState: ObservableObject {
     @Published var status = ""
     @Published var activityStatus = ""
     @Published var failures = [String: String]()
+    @Published var advice = [String: FabricAnalysis.JoinAction]()
     private var worker: Task<Void, Never>?
     private var progress: FabricProgress?
     private var audit: FabricLLMAuditLog?
@@ -91,10 +95,11 @@ private final class FabricReviewState: ObservableObject {
                 let next = try await bridge.request("inspect")
                 if report?.generation != next?.generation {
                     failures.removeAll()
+                    advice.removeAll()
                     selected.removeAll()
                     status = ""
                 }
-                selected.formIntersection(next?.jobs.map(\.id) ?? [])
+                selected.formIntersection(next?.available.map(\.id) ?? [])
                 report = next
                 pending = next.map { FabricCheckpoint.load($0, scope: self.scope) } ?? []
             } catch {
@@ -166,6 +171,7 @@ private final class FabricReviewState: ObservableObject {
 
     private func process(_ batch: FabricBatch, model: FabricModel) async {
         var accepted = 0
+        var diagnosed = 0
         var message: String?
         let version = batch.report.generation
         do {
@@ -189,7 +195,12 @@ private final class FabricReviewState: ObservableObject {
             }, advance: { job, choice, failure in
                 self.checked += 1
                 if let choice {
-                    self.report?.record(id: job.id, choice: choice)
+                    if job.diagnosis, let role = choice.role, let action = FabricAnalysis.JoinAction(rawValue: role) {
+                        self.advice[job.id] = action
+                        diagnosed += 1
+                    } else {
+                        self.report?.record(id: job.id, choice: choice)
+                    }
                     self.pending.remove(job.id)
                     self.selected.remove(job.id)
                     FabricCheckpoint.save(batch.report, self.pending, scope: self.scope)
@@ -217,9 +228,11 @@ private final class FabricReviewState: ObservableObject {
                       error: message)
         audit = nil
         let remaining = total - accepted
-        let detail = remaining == 0 ? "重新启动游戏后生效。" : "其余 \(remaining) 项保留静态结果，可重新选择。"
+        var detail = accepted > diagnosed ? "转换结果重启后生效。" : ""
+        if diagnosed > 0 { detail += "诊断建议见模组详情，仍需核对进服结果。" }
+        if remaining > 0 { detail += "其余 \(remaining) 项保留原方案，可重新选择。" }
         let prefix = Task.isCancelled ? (interrupted ? "后台处理已结束。" : "已停止。") : (message ?? "")
-        status = "\(prefix)已应用 \(accepted) / \(total) 项。\(detail)"
+        status = "\(prefix)完成 \(accepted) / \(total) 项，已应用 \(accepted - diagnosed) 项，诊断 \(diagnosed) 项。\(detail)"
         end(success: remaining == 0)
     }
 
@@ -347,7 +360,7 @@ private struct FabricReportPage: View {
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                if let report = state.report, !state.busy, !report.jobs.isEmpty {
+                if let report = state.report, !state.busy, !report.available.isEmpty {
                     actionBar(report)
                 }
             }
@@ -412,14 +425,27 @@ private struct FabricReportPage: View {
                 if report.mods.isEmpty {
                     Text("导入 JAR 或启用模组后，点右上角重新分析。").font(.callout)
                 } else {
-                    Text(risk > 0 ? "先查看进服风险。缺失依赖和网络协议需要单独处理。" :
+                    Text(risk > 0 ? "AI 可根据本机证据建议排查顺序。方块编号和协议必须由本机与服务器核对。" :
                          "本地方案已自动使用。服务器注册表和实际交互仍需进服核对。")
                         .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     Divider()
                     HStack(spacing: 6) {
                         metric("需关注 · 模组", value: issues, target: 1)
-                        metric("AI 可选项", value: report.jobs.count, target: 2)
+                        metric("可用 AI", value: report.available.count, target: 2)
                         metric("已应用项", value: applied, target: 3)
+                    }
+                    if !report.diagnoses.isEmpty {
+                        Button {
+                            state.selected = Set(report.diagnoses.map(\.id))
+                            preview = true
+                        } label: {
+                            Label("AI 诊断进服风险 · \(report.diagnoses.count) 个模组", systemImage: "stethoscope")
+                        }.buttonStyle(.borderless).disabled(state.busy)
+                    }
+                    if report.jobs.isEmpty {
+                        Text(report.retries.isEmpty ? "本次没有可验证的转换候选。可在模组详情查看缺少的依据。" :
+                             "当前转换候选均已应用。可重新转换，失败或跳过会保留原方案。")
+                            .font(.footnote).foregroundStyle(.secondary)
                     }
                 }
             }.padding(.vertical, 6)
@@ -451,7 +477,7 @@ private struct FabricReportPage: View {
             if !match { return false }
             switch filter {
             case 1: return mod.unresolved
-            case 2: return !mod.offers.isEmpty
+            case 2: return mod.features.contains(where: \.canConvert) || mod.diagnosis(profile: report.profile) != nil
             case 3: return mod.features.contains { $0.applied != nil }
             default: return true
             }
@@ -464,7 +490,7 @@ private struct FabricReportPage: View {
                 Text("已应用").tag(3)
             }.pickerStyle(.segmented).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
             if filter == 2 && !rows.isEmpty {
-                let visible = Set(rows.flatMap { $0.offers.map(\.id) })
+                let visible = Set(rows.flatMap { $0.features.filter(\.canConvert).map(\.id) } + rows.compactMap { $0.diagnosis(profile: report.profile)?.id })
                 let all = visible.isSubset(of: state.selected)
                 Button(all ? "取消选择当前结果" : "选择当前结果 · \(visible.count) 项") {
                     if all { state.selected.subtract(visible) } else { state.selected.formUnion(visible) }
@@ -481,7 +507,7 @@ private struct FabricReportPage: View {
                 NavigationLink {
                     FabricModDetail(state: state, modID: mod.id)
                 } label: {
-                    FabricModRow(mod: mod, selected: state.selected)
+                    FabricModRow(mod: mod, selected: state.selected, diagnosis: mod.diagnosis(profile: report.profile), advice: state.advice)
                 }
             }
         } footer: {
@@ -492,24 +518,34 @@ private struct FabricReportPage: View {
     private func actionBar(_ report: FabricAnalysis) -> some View {
         let hasSelection = !state.selected.isEmpty
         let resume = !hasSelection && !state.pending.isEmpty
-        let count = hasSelection ? state.selected.count : (resume ? state.pending.count : report.jobs.count)
+        let retry = !report.retries.isEmpty && report.jobs.isEmpty
+        let initial = retry ? report.retries : (report.jobs.isEmpty ? report.diagnoses : report.jobs)
+        let count = hasSelection ? state.selected.count : (resume ? state.pending.count : initial.count)
         return HStack(spacing: 14) {
             Menu {
-                Button("选择全部可辅助项") { state.selected = Set(report.jobs.map(\.id)) }
+                if !report.jobs.isEmpty {
+                    Button("选择未应用的转换项") { state.selected = Set(report.jobs.map(\.id)) }
+                }
+                if !report.diagnoses.isEmpty {
+                    Button("选择进服诊断") { state.selected = Set(report.diagnoses.map(\.id)) }
+                }
+                if !report.retries.isEmpty {
+                    Button("重新转换已应用项") { state.selected = Set(report.retries.map(\.id)) }
+                }
                 Button("按模组挑选") { search = ""; filter = 2 }
                 if !state.pending.isEmpty {
                     Button("只选未完成项") { state.selected = state.pending }
                 }
                 if !state.failures.isEmpty {
-                    Button("只选失败项") { state.selected = Set(state.failures.keys).intersection(report.jobs.map(\.id)) }
+                    Button("只选失败项") { state.selected = Set(state.failures.keys).intersection(report.available.map(\.id)) }
                 }
                 if hasSelection { Button("清空选择") { state.selected = [] } }
             } label: { Label("选择", systemImage: "checklist") }
             Button {
-                if !hasSelection { state.selected = resume ? state.pending : Set(report.jobs.map(\.id)) }
+                if !hasSelection { state.selected = resume ? state.pending : Set(initial.map(\.id)) }
                 preview = true
             } label: {
-                Label(resume ? "继续处理 · \(count) 项" : (hasSelection ? "预览所选 · \(count) 项" : "预览 AI 辅助 · 全部 \(count) 项"),
+                Label(resume ? "继续处理 · \(count) 项" : (hasSelection ? "预览所选 · \(count) 项" : (retry ? "重新转换 · \(count) 项" : "预览 AI 辅助 · \(count) 项")),
                       systemImage: "wand.and.stars").frame(maxWidth: .infinity, minHeight: 30)
             }
             .buttonStyle(.borderedProminent)
@@ -521,9 +557,12 @@ private struct FabricReportPage: View {
 private struct FabricModRow: View {
     let mod: FabricAnalysis.Mod
     let selected: Set<String>
+    let diagnosis: FabricAnalysis.Job?
+    let advice: [String: FabricAnalysis.JoinAction]
 
     var body: some View {
-        let n = mod.offers.filter { selected.contains($0.id) }.count
+        let n = mod.features.filter { $0.canConvert && selected.contains($0.id) }.count + (diagnosis.map { selected.contains($0.id) ? 1 : 0 } ?? 0)
+        let available = mod.features.filter(\.canConvert).count + (diagnosis == nil ? 0 : 1)
         let lead = mod.features.first { $0.affects_join } ?? mod.features.first { $0.unresolved }
         let icon = mod.joinRisk ? "exclamationmark.triangle.fill" : (mod.unresolved ? "info.circle.fill" : "checkmark.circle.fill")
         let color: Color = mod.joinRisk ? .orange : (mod.unresolved ? .secondary : .green)
@@ -535,8 +574,8 @@ private struct FabricModRow: View {
                     .font(.caption).foregroundStyle(.secondary).lineLimit(2)
             }
             Spacer(minLength: 4)
-            if !mod.offers.isEmpty {
-                Text(n > 0 ? "已选 \(n)" : "AI \(mod.offers.count)")
+            if available > 0 || n > 0 {
+                Text(n > 0 ? "已选 \(n)" : (diagnosis.flatMap { advice[$0.id] } == nil ? "AI \(available)" : "查看建议"))
                     .font(.caption.weight(.semibold)).foregroundColor(.accentColor)
                     .padding(.horizontal, 8).padding(.vertical, 4)
                     .background(Color.accentColor.opacity(0.09), in: Capsule())
@@ -553,6 +592,15 @@ private struct FabricModDetail: View {
         List {
             if let mod = state.report?.mods.first(where: { $0.id == modID }) {
                 if !mod.version.isEmpty { Text(verbatim: "版本 " + mod.version).foregroundStyle(.secondary) }
+                if let job = mod.diagnosis(profile: state.profile) {
+                    Section("AI 进服诊断") {
+                        if let action = state.advice[job.id] {
+                            Text(action.guidance).font(.callout)
+                        }
+                        Toggle("选中诊断，返回报告预览", isOn: selection(job.id)).disabled(state.busy)
+                        if let failure = state.failures[job.id] { Text(failure).foregroundColor(.orange) }
+                    }
+                }
                 group("可能影响进服", mod.features.filter(\.affects_join))
                 group("兼容性说明", mod.features.filter { !$0.affects_join && $0.unresolved })
                 if !mod.offers.isEmpty {
@@ -588,6 +636,12 @@ private struct FabricModDetail: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
+    private func selection(_ id: String) -> Binding<Bool> {
+        Binding(get: { state.selected.contains(id) }, set: { on in
+            if on { state.selected.insert(id) } else { state.selected.remove(id) }
+        })
+    }
+
     @ViewBuilder private func group(_ title: String, _ features: [Feature]) -> some View {
         if !features.isEmpty {
             Section {
@@ -597,6 +651,10 @@ private struct FabricModDetail: View {
                         Text(verbatim: feature.name).font(.subheadline.weight(.semibold))
                         if let result = feature.resultText {
                             Text(verbatim: result).font(.callout).foregroundStyle(.secondary)
+                            if feature.canConvert {
+                                Toggle("重新转换此项", isOn: selection(feature.id)).disabled(state.busy)
+                                if let failure = state.failures[feature.id] { Text(failure).foregroundColor(.orange) }
+                            }
                             Button("恢复默认方案") { state.reset(id: feature.id) }
                                 .buttonStyle(.borderless).disabled(state.busy)
                         } else {
@@ -663,10 +721,14 @@ private struct FabricConfirmPage: View {
                 } header: { Text("使用模型") }
                 Section {
                     Text("\(batch.ids.count) 项功能 · 合并为 \(batch.groups.count) 次推理")
+                    if batch.diagnosisCount > 0 {
+                        Text("含 \(batch.diagnosisCount) 项进服诊断。只提供排查建议，不会更改注册表、依赖或网络协议。")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
                     Text("预计输入约 \(batch.tokens) tokens。推理时间和输出长度由模型决定。")
                         .font(.footnote).foregroundStyle(.secondary)
                     Text(remote
-                         ? "所选服务商将收到下方的提示与提取片段，可能包含类名、方法名、枚举常量名、资源名、模型部件、外观候选和方块行为统计。费用和留存规则由服务商决定。不会上传 JAR、账号、服务器数据、表单输入或存档。"
+                         ? "所选服务商将收到下方的提示与提取片段，可能包含模组名称与版本、进服风险摘要、类名、方法名、枚举常量名、资源名、模型部件、外观候选和方块行为统计。费用和留存规则由服务商决定。不会上传 JAR、账号、服务器数据、表单输入或存档。"
                          : "相同的证据只处理一次，每项结果都要通过本地验证。可以随时停止。")
                         .font(.footnote)
                     DisclosureGroup("共同提示词") { snippet(FabricModel.prompt) }

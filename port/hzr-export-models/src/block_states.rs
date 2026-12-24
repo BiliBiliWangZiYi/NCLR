@@ -24,6 +24,8 @@ enum Declaration {
 pub struct Scan {
     behavior: behavior::Index,
     vanilla: BTreeMap<String, Domain>,
+    domains: BTreeMap<String, BTreeSet<Vec<String>>>,
+    observed: BTreeMap<Field, Option<Domain>>,
     registrations: BTreeMap<(String, String), Option<String>>,
     definitions: BTreeMap<String, Option<Vec<Field>>>,
     parents: BTreeMap<String, Option<String>>,
@@ -580,6 +582,95 @@ impl Scan {
         false
     }
 
+    /// Collected from the installed game resources in protocol order.
+    pub fn observe_domains(&mut self, domains: &BTreeMap<String, Vec<String>>) {
+        for (key, values) in domains {
+            self.domains
+                .entry(key.clone())
+                .or_default()
+                .insert(values.clone());
+        }
+    }
+
+    // Intermediary singleton IDs carry no property name. Combine the local
+    // alias and JVM descriptor with selector evidence. Only accept an enum
+    // order attested by the current version's state rows, never JSON iteration.
+    fn resource_alias(
+        &self,
+        root: &Field,
+        field: &Field,
+        hints: &BTreeMap<String, Vec<String>>,
+        used: &BTreeSet<String>,
+    ) -> Option<Domain> {
+        let alias = root.1.to_ascii_lowercase();
+        let kind = field.2.as_str();
+        let named = |key: &str| {
+            alias == key
+                || alias.strip_suffix(key).is_some_and(|s| s.ends_with('_'))
+                || key.strip_suffix(&alias).is_some_and(|s| s.ends_with('_'))
+        };
+        let mut candidates = BTreeSet::new();
+        for (key, values) in hints {
+            if used.contains(key) || values.is_empty() {
+                continue;
+            }
+            match kind {
+                "Lnet/minecraft/class_2746;"
+                    if values
+                        .iter()
+                        .all(|v| matches!(v.as_str(), "true" | "false")) =>
+                {
+                    candidates.insert((key.clone(), vec!["true".into(), "false".into()]));
+                }
+                "Lnet/minecraft/class_2758;" => {
+                    if let Some(mut ints) = values
+                        .iter()
+                        .map(|s| s.parse::<u32>().ok())
+                        .collect::<Option<Vec<_>>>()
+                    {
+                        ints.sort_unstable();
+                        if ints.len() > 1
+                            && ints.windows(2).all(|w| w[1].checked_sub(w[0]) == Some(1))
+                        {
+                            candidates
+                                .insert((key.clone(), ints.iter().map(u32::to_string).collect()));
+                        }
+                    }
+                }
+                "Lnet/minecraft/class_2753;" | "Lnet/minecraft/class_2754;" if named(key) => {
+                    for order in self.domains.get(key).into_iter().flatten() {
+                        if order.len() == values.len()
+                            && order.iter().all(|v| values.contains(v))
+                            && !order.iter().any(|v| {
+                                matches!(v.as_str(), "true" | "false") || v.parse::<i32>().is_ok()
+                            })
+                        {
+                            candidates.insert((key.clone(), order.clone()));
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        // Model selectors commonly omit properties that do not change the
+        // rendered mesh. Require an exact alias and a unique typed domain.
+        if !hints.contains_key(&alias) && !used.contains(&alias) {
+            for order in self.domains.get(&alias).into_iter().flatten() {
+                if match kind {
+                    "Lnet/minecraft/class_2746;" => order == &["true", "false"],
+                    "Lnet/minecraft/class_2758;" => order.iter().all(|v| v.parse::<u32>().is_ok()),
+                    _ => false,
+                } {
+                    candidates.insert((alias.clone(), order.clone()));
+                }
+            }
+        }
+        if candidates.iter().any(|(k, _)| named(k)) {
+            candidates.retain(|(k, _)| named(k));
+        }
+        (candidates.len() == 1).then(|| candidates.pop_first().unwrap())
+    }
+
     fn property_with_hints(
         &self,
         root: &Field,
@@ -592,33 +683,17 @@ impl Scan {
                 if let Some(domain) = self.vanilla.get(&field.1) {
                     return Some(domain.clone());
                 }
-                // A mod may refer to a vanilla Property singleton through
-                // BlockStateProperties. The JAR does not contain that class,
-                // while its blockstate resource still exposes the property
-                // names and domains. Match an unused resource domain by the
-                // Java property kind. Equal domains are interchangeable for
-                // StateDefinition's sorted-name enumeration.
-                let kind = root.2.as_str();
-                return hints?.iter().find_map(|(key, values)| {
-                    if used.contains(key) || values.is_empty() {
+                if let Some(observation) = self.observed.get(&field) {
+                    let domain = observation.as_ref()?;
+                    if hints
+                        .and_then(|h| h.get(&domain.0))
+                        .is_some_and(|vs| vs.iter().any(|v| !domain.1.contains(v)))
+                    {
                         return None;
                     }
-                    let boolean = values
-                        .iter()
-                        .all(|v| matches!(v.as_str(), "true" | "false"));
-                    let integer = values.iter().all(|v| v.parse::<i32>().is_ok());
-                    let matches = match kind {
-                        "Lnet/minecraft/class_2746;" => boolean,
-                        "Lnet/minecraft/class_2758;" => integer,
-                        // A blockstate JSON exposes the set of enum values, but
-                        // its selector order does not prove the Java enum
-                        // ordinal. Keep enum aliases unresolved unless the
-                        // bytecode scanner recovered the enum itself.
-                        "Lnet/minecraft/class_2754;" => false,
-                        _ => false,
-                    };
-                    matches.then(|| (key.clone(), values.clone()))
-                });
+                    return Some(domain.clone());
+                }
+                return self.resource_alias(root, &field, hints?, used);
             }
             if let Some(pair) = vanilla().fields.get(&format!("{}.{}", field.0, field.1)) {
                 return Some(pair.clone());
@@ -658,24 +733,66 @@ impl Scan {
         self.layout_inner(owner, id, Some(hints))
     }
 
-    fn layout_inner(
-        &self,
-        owner: &str,
-        id: &str,
-        hints: Option<&BTreeMap<String, Vec<String>>>,
-    ) -> Option<BTreeMap<String, Vec<String>>> {
+    fn registered_class(&self, owner: &str, id: &str) -> Option<&str> {
         let (ns, path) = id.split_once(':')?;
-        let class = self
-            .registrations
+        self.registrations
             .get(&(owner.to_owned(), id.to_owned()))
             .or_else(|| {
                 (ns == owner)
                     .then(|| self.registrations.get(&(owner.to_owned(), path.to_owned())))
                     .flatten()
             })?
-            .as_ref()?;
+            .as_deref()
+    }
+
+    /// Learn shared Property singletons before resolving any layouts. Two
+    /// different blocks may render different subsets of the same properties.
+    /// Conflicting observations permanently invalidate the shared evidence.
+    pub fn observe_layout(&mut self, owner: &str, id: &str, hints: &BTreeMap<String, Vec<String>>) {
+        let Some(class) = self.registered_class(owner, id) else {
+            return;
+        };
+        let mut current = class.to_owned();
+        for _ in 0..32 {
+            let Some(Some(fields)) = self.definitions.get(&current) else {
+                break;
+            };
+            for root in fields {
+                let Some(Some(Declaration::Alias(target))) = self.properties.get(root) else {
+                    continue;
+                };
+                if target.0 != "net/minecraft/class_2741" || root.2 != target.2 {
+                    continue;
+                }
+                let alias = root.1.to_ascii_lowercase();
+                if !hints.contains_key(&alias) {
+                    continue;
+                }
+                if let Some(domain) = self.resource_alias(root, target, hints, &BTreeSet::new()) {
+                    if domain.0 == alias {
+                        insert(&mut self.observed, target.clone(), Some(domain));
+                    }
+                }
+            }
+            if !self.inherits.contains(&current) {
+                break;
+            }
+            let Some(parent) = self.parent(&current) else {
+                break;
+            };
+            current = parent.to_owned();
+        }
+    }
+
+    fn layout_inner(
+        &self,
+        owner: &str,
+        id: &str,
+        hints: Option<&BTreeMap<String, Vec<String>>>,
+    ) -> Option<BTreeMap<String, Vec<String>>> {
+        let class = self.registered_class(owner, id)?;
         let mut layout = BTreeMap::new();
-        let mut current = class.as_str();
+        let mut current = class;
         let mut guarded = BTreeSet::new();
         for _ in 0..32 {
             if let Some((parent, defines, domains)) = vanilla().classes.get(current) {
@@ -720,6 +837,41 @@ impl Scan {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shared_aliases_follow_runtime_order_and_reject_conflicting_evidence() {
+        let mut scan = Scan::default();
+        let descriptor = "Lnet/minecraft/class_2754;";
+        let root = ("Fixture".into(), "MODE".into(), descriptor.into());
+        let field = (
+            "net/minecraft/class_2741".into(),
+            "unknown".into(),
+            descriptor.into(),
+        );
+        scan.properties
+            .insert(root.clone(), Some(Declaration::Alias(field)));
+        scan.definitions.insert("Fixture".into(), Some(vec![root]));
+        for name in ["a", "b"] {
+            scan.registrations
+                .insert(("demo".into(), name.into()), Some("Fixture".into()));
+        }
+        let hint = |a: &str, b: &str| BTreeMap::from([("mode".into(), vec![a.into(), b.into()])]);
+        let selector = hint("first", "second");
+        assert!(scan
+            .layout_with_hints("demo", "demo:a", &selector)
+            .is_none());
+        scan.observe_domains(&hint("second", "first"));
+        scan.observe_layout("demo", "demo:a", &selector);
+        assert_eq!(
+            scan.layout("demo", "demo:b").unwrap()["mode"],
+            ["second", "first"]
+        );
+        scan.observe_domains(&hint("one", "two"));
+        scan.observe_layout("demo", "demo:b", &hint("one", "two"));
+        assert!(scan
+            .layout_with_hints("demo", "demo:a", &selector)
+            .is_none());
+    }
 
     #[test]
     fn same_path_is_scoped_and_conflicting_class_definitions_fail_closed() {

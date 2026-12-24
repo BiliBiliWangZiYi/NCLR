@@ -622,7 +622,9 @@ mod tests {
         let local = Builtin::load(&file("NCLR_REGISTRIES")).unwrap();
         let profile = JavaProfile::V1_21_1;
         let mods = semantic::load_fixture(&profile.directory(&home), profile);
-        let layouts = Layouts::read_for(&mods, profile).unwrap();
+        let resources = env::var_os("NCLR_CAPTURE_BASE").map(PathBuf::from)
+            .unwrap_or_else(|| file("NCLR_REGISTRIES").parent().unwrap().to_owned());
+        let layouts = Layouts::read_for_base(&mods, profile, &resources).unwrap();
         assert!(layouts.has_report());
         let vanilla = fs::read_to_string(capture.join("van-rows.tsv")).unwrap();
         let vanilla: Vec<_> = vanilla.lines().collect();

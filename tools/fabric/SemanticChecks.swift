@@ -190,10 +190,44 @@ struct Checks {
             {"id":"example:right#list","name":"right","status":"AMBIGUOUS","evidence":"test","affects_join":false,"input":"typed"},
             {"id":"protocol","name":"wire","status":"MISSING","evidence":"missing","affects_join":true}]}]}
         """#.utf8))
+        // Reopening a report with no new offers must still allow both diagnosis
+        // and an explicit retry. Neither selection may clear the old choice.
+        let previous = try JSONDecoder().decode(FabricAnalysis.self, from: Data(#"""
+        {"generation":"same","profile":"1.21.1","analyzer":"example","mods":[
+          {"id":"demo","version":"1","sha256":"abc","features":[
+            {"id":"demo:mob#motion","name":"motion","status":"AMBIGUOUS","evidence":"ok","affects_join":false,"input":"prior","applied":{"kind":"motion","index":2}},
+            {"id":"states","name":"states","status":"AMBIGUOUS","evidence":"unresolved layout","affects_join":true}]},
+          {"id":"lib","version":"1","sha256":"def","features":[
+            {"id":"dependencies","name":"dependency","status":"MISSING","evidence":"requires newer version","affects_join":true}]}]}
+        """#.utf8))
+        precondition(previous.jobs.isEmpty && previous.retries.count == 1 && previous.diagnoses.count == 2)
+        let retry = FabricBatch(report: previous, selection: Set(previous.retries.map(\.id)))
+        precondition(retry.groups.count == 1 && retry.diagnosisCount == 0)
+        try await retry.run(preflight: {}, convert: { _, _ in throw FabricIssue("offline") },
+                            apply: { _,_ in fatalError() }, advance: { _, choice, failure in
+            precondition(choice == nil && failure != nil)
+        })
+        precondition(previous.mods[0].features[0].applied?.index == 2)
+        let diagnostics = FabricBatch(report: previous, selection: Set(previous.diagnoses.map(\.id)))
+        var recommendations = 0
+        try await diagnostics.run(preflight: {}, convert: { input, _ in
+            try FabricProposal(input).resolve(#"{"choice":"C00"}"#)
+        }, apply: { _,_ in fatalError("diagnosis entered native apply") }, advance: { job, choice, failure in
+            precondition(job.diagnosis && choice?.kind == "join_advice" && failure == nil)
+            recommendations += 1
+        })
+        precondition(recommendations == 2 && previous.mods.allSatisfy(\.joinRisk))
+        try await diagnostics.run(preflight: {}, convert: { _,_ in
+            #"{"kind":"join_advice","role":"reimport_original_jar"}"#
+        }, apply: { _,_ in fatalError() }, advance: { _, choice, failure in
+            precondition(choice == nil && failure != nil)
+        })
         let suite = "nclr.tests." + UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         try checkSettings(defaults)
+        FabricCheckpoint.save(previous, retry.ids.union(diagnostics.ids), defaults: defaults)
+        precondition(FabricCheckpoint.load(previous, defaults: defaults) == retry.ids.union(diagnostics.ids))
         let selected = Set(report.jobs.map(\.id))
         let batch = FabricBatch(report: report, selection: selected.union(["protocol"]))
         precondition(batch.ids == selected && batch.groups.count == 1)
@@ -302,6 +336,11 @@ struct Checks {
                     _ = try JSONDecoder().decode(FabricAnalysis.Choice.self, from: Data(approved.utf8))
                 }
             }
+            for job in real.diagnoses {
+                _ = try FabricProposal(job.input)
+                precondition(!exported.contains(job.input))
+            }
+            print("Join diagnoses: \(real.diagnoses.count)")
             print("ABI \(real.mods.count) mods, \(real.jobs.count) offers, \(all.groups.count) requests")
         }
         print("Model settings, catalog, transport, cancellation, consent boundary, checkpoint and partial acceptance passed")

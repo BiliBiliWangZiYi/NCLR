@@ -3,7 +3,10 @@
 use super::{behavior, registry, states, Catalog, StateOrders};
 use crate::mod_content::ContentMod;
 use horizon_mod_package::content::Block;
-use horizon_protocol::adapter::ids::FabricCounts;
+use horizon_protocol::adapter::{
+    ids::{FabricCounts, Remap},
+    ServerVersion,
+};
 use hzr_export_models::block_states::Scan;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -71,14 +74,19 @@ impl VanillaStates {
                 }
             }
         }
-        for (name, domains) in &mut result.blocks {
+        result.check_order()?;
+        Ok(result)
+    }
+
+    fn check_order(&self) -> Result<(), String> {
+        for (name, domains) in &self.blocks {
             if size(domains).is_none() {
                 return Err(format!("facts.json 的原版状态声明无效 {name}"));
             }
         }
-        for group in result.rows.chunk_by(|a, b| a.0 == b.0) {
+        for group in self.rows.chunk_by(|a, b| a.0 == b.0) {
             let name = group.first().map(|(name, _)| name.as_str()).unwrap();
-            let expected = result
+            let expected = self
                 .blocks
                 .get(name)
                 .ok_or("facts.json 的状态行缺少方块声明")?;
@@ -90,24 +98,77 @@ impl VanillaStates {
                 let mut expected_row = Domains::new();
                 for (key, values) in expected {
                     stride /= values.len();
-                    expected_row
-                        .insert(
-                            key.clone(),
-                            vec![values[(index / stride) % values.len()].clone()],
-                        );
+                    expected_row.insert(
+                        key.clone(),
+                        vec![values[(index / stride) % values.len()].clone()],
+                    );
                 }
                 if actual != &expected_row {
                     return Err(format!("facts.json 的 {name} 状态行顺序不是属性笛卡尔积"));
                 }
             }
         }
-        Ok(result)
+        Ok(())
     }
 
     fn from_base(base: &Path) -> Result<Self, String> {
         let bytes = std::fs::read(base.join("facts.json"))
             .map_err(|e| format!("无法读取原版 facts.json: {e}"))?;
-        Self::from_facts(&bytes)
+        Self::from_facts(&bytes)?.protocol_baseline()
+    }
+
+    // Both launch profiles share the pinned engine's facts. State reports use
+    // Java protocol order, including blocks renamed or reordered since then.
+    // Resolve both registries independently and require them to agree.
+    fn protocol_baseline(self) -> Result<Self, String> {
+        let ids = ServerVersion::V1_21_1.ids().ok_or("缺少 Java 版本适配表")?;
+        let (wire, pinned) = ids.states;
+        if self.rows.len() != pinned as usize {
+            return Err("基础资源与版本适配表的状态总数不一致".into());
+        }
+        let unscoped = |m| match m {
+            Remap::Fabric(base, _) => *base,
+            other => other,
+        };
+        let blocks = unscoped(ids.block);
+        let states = unscoped(ids.block_state);
+        let pinned_names: Vec<_> = self
+            .rows
+            .chunk_by(|a, b| a.0 == b.0)
+            .map(|g| g[0].0.as_str())
+            .collect();
+        let mut names = registry::wire_paths("minecraft:block")
+            .ok_or("缺少协议方块名")?
+            .enumerate();
+        let mut result = Self::default();
+        let mut previous = None;
+        let mut name = String::new();
+        for old in 0..wire {
+            let index = states.up(old as i32).ok_or("原版状态缺少版本映射")?;
+            let (source, props) = self.rows.get(index as usize).ok_or("原版状态映射越界")?;
+            if previous != Some(source) {
+                let (id, path) = names.next().ok_or("原版方块分组过多")?;
+                let block = blocks.up(id as i32).ok_or("原版方块缺少版本映射")?;
+                if pinned_names.get(block as usize).copied() != Some(source.as_str()) {
+                    return Err(format!("原版方块与状态映射不一致 {source}"));
+                }
+                name = format!("minecraft:{path}");
+                previous = Some(source);
+            }
+            let domains = result.blocks.entry(name.clone()).or_default();
+            for (key, values) in props {
+                let order = domains.entry(key.clone()).or_default();
+                if !order.contains(&values[0]) {
+                    order.push(values[0].clone());
+                }
+            }
+            result.rows.push((name.clone(), props.clone()));
+        }
+        if names.next().is_some() {
+            return Err("原版方块分组不完整".into());
+        }
+        result.check_order()?;
+        Ok(result)
     }
 
     #[cfg(test)]
@@ -443,17 +504,26 @@ impl Layouts {
         catalog.layout = self.mapping.clone();
     }
 
-    pub(crate) fn read(mods: &[ContentMod]) -> Result<Self, String> {
-        let Some(profile) = horizon_mod_package::mod_list::java_native_profile() else {
-            return Ok(Self::default());
-        };
-        Self::read_for(mods, profile)
-    }
-
     pub(crate) fn read_with_base(base: &Path, mods: &[ContentMod]) -> Result<Self, String> {
         let Some(profile) = horizon_mod_package::mod_list::java_native_profile() else {
             return Ok(Self::default());
         };
+        Self::read_for_base(mods, profile, base)
+    }
+
+    pub(super) fn read_for_base(
+        mods: &[ContentMod],
+        profile: horizon_mod_package::mod_list::JavaProfile,
+        base: &Path,
+    ) -> Result<Self, String> {
+        if profile != horizon_mod_package::mod_list::JavaProfile::V1_21_1
+            || !mods.iter().any(|m| {
+                !m.content.blocks.is_empty()
+                    || m.content.files.iter().any(|path| path.ends_with(REPORT))
+            })
+        {
+            return Self::read_for(mods, profile);
+        }
         let vanilla = VanillaStates::from_base(base)?;
         Self::read_for_with_vanilla(mods, profile, Some(&vanilla))
     }
@@ -510,7 +580,12 @@ impl Layouts {
         // class index. BlockStateProperties aliases are completed from each
         // block's resource domains below, so no compiled vanilla state table
         // is needed here.
-        let mut scan = Scan::new(BTreeMap::new());
+        let mut scan = Scan::default();
+        if let Some(vanilla) = vanilla {
+            for domains in vanilla.blocks.values() {
+                scan.observe_domains(domains);
+            }
+        }
         // An exported state report contains no geometry or light values.
         // Always analyze local code, but never replace its wire order.
         {
@@ -569,6 +644,26 @@ impl Layouts {
             }
         }
         scan.resolve();
+        let resource_domains = |b: &Block| -> Domains {
+            b.state_properties
+                .iter()
+                .map(|(key, property)| {
+                    (
+                        key.clone(),
+                        property.values().into_iter().map(str::to_owned).collect(),
+                    )
+                })
+                .collect()
+        };
+        if report.is_none() {
+            for m in jars().filter(|m| !m.content.blocks.is_empty()) {
+                let metadata = super::mod_protocol::read_import(m);
+                let namespace = metadata.first().map_or(&m.id, |entry| &entry.id);
+                for block in &m.content.blocks {
+                    scan.observe_layout(namespace, &block.id, &resource_domains(block));
+                }
+            }
+        }
         let choices = super::semantic::behavior_choices(mods, profile);
         let mut fuel = 12_000_000;
         let mut refinement = 4_000_000;
@@ -584,16 +679,7 @@ impl Layouts {
                     report.blocks.get(&b.id).cloned()
                 } else {
                     scan.layout(namespace, &b.id).or_else(|| {
-                        let hints = b
-                            .state_properties
-                            .iter()
-                            .map(|(key, property)| {
-                                (
-                                    key.clone(),
-                                    property.values().into_iter().map(str::to_owned).collect(),
-                                )
-                            })
-                            .collect();
+                        let hints = resource_domains(b);
                         scan.layout_with_hints(namespace, &b.id, &hints)
                     })
                 };
@@ -615,17 +701,7 @@ impl Layouts {
             for b in &m.content.blocks {
                 let declared = domains.remove(&b.id);
                 let exact = declared.is_some();
-                let wire = declared.unwrap_or_else(|| {
-                    b.state_properties
-                        .iter()
-                        .map(|(k, p)| {
-                            (
-                                k.clone(),
-                                p.values().into_iter().map(str::to_owned).collect(),
-                            )
-                        })
-                        .collect()
-                });
+                let wire = declared.unwrap_or_else(|| resource_domains(b));
                 let data = scan.behavior(&b.id, &wire, &mut fuel).unwrap_or_default();
                 let refined = if data.ambiguous && !data.incomplete && refinement > 0 {
                     scan.refine_behavior(&b.id, &wire, &mut refinement)
