@@ -91669,3 +91669,251 @@ index fbfaf50..2a35d40 100644
              ("horizon:menu_extra", [true, true, false, true]),
              ("horizon:anvil_cost", [false, false, false, true]),
              ("horizon:map_custom_data", [false, false, false, true]),
+--- a/crates/horizon-mod-vocab/src/host/config.rs
++++ b/crates/horizon-mod-vocab/src/host/config.rs
+@@ -343,6 +343,25 @@
+     /// `Unavailable` clears it back to `Idle`.
+     #[access(ClientSetup)]
+     fn data_file_import(&self, mod_id: &str) -> DataFileImport;
++    /// Side: client. Read-only, paged listing of the platform's global model
++    /// directory (`<YSM_HOME>/model`, else the OS data directory's `ysm/model`),
++    /// where a model port keeps shared models across game instances. `folder`
++    /// is a checked `/`-separated path relative to that root (empty for root);
++    /// `after` is the last name of the previous page. Symlinks are refused and
++    /// the platform may be without such a directory (empty result).
++    #[access(ClientSetup)]
++    fn global_model_files(
++        &self,
++        folder: &str,
++        after: Option<&str>,
++        limit: u32,
++    ) -> Result<Vec<ConfigEntry>, ConfigFileError>;
++    /// Side: client. Reads a single file, at most `DATA_FILE_MAX` bytes, from
++    /// the platform's global model directory. `file` is a checked relative
++    /// path; symlinks are refused. Read-only: a mod cannot write outside its
++    /// own `data_files()` root.
++    #[access(ClientSetup)]
++    fn read_global_model_file(&self, file: &str) -> Result<Vec<u8>, ConfigFileError>;
+     /// Preview the held vanilla block on the current target using the supplied
+     /// hit and real player rotation. No world writes or inventory consumption.
+     #[access(WorldOnly)]
+--- a/crates/horizon-client/src/game/modding/native_config_files.rs
++++ b/crates/horizon-client/src/game/modding/native_config_files.rs
+@@ -141,6 +141,88 @@
+     pub(super) fn data_files() -> &'static dyn ConfigFiles {
+         &DATA_FILES
+     }
++
++    /// The platform's global model directory, shared across game instances.
++    /// `YSM_HOME` overrides the OS data directory; nothing is created here.
++    pub(in crate::game) fn global_model_files(
++        &self,
++        folder: &str,
++        after: Option<&str>,
++        limit: u32,
++    ) -> Result<Vec<ConfigEntry>, ConfigFileError> {
++        if limit == 0
++            || limit as usize > CONFIG_LIST_MAX
++            || after.is_some_and(|name| !ConfigPath::is_valid_name(name))
++        {
++            return Err(ConfigFileError::InvalidPage);
++        }
++        let path = if folder.is_empty() {
++            ConfigPath::root()
++        } else {
++            ConfigPath::new(folder)?
++        };
++        let directory = resolve_global_folder(&path)?;
++        let mut entries = BTreeMap::new();
++        for entry in directory.entries().map_err(io)? {
++            let entry = entry.map_err(io)?;
++            let Ok(name) = entry.file_name().into_string() else {
++                continue;
++            };
++            if after.is_some_and(|cursor| name.as_str() <= cursor)
++                || !ConfigPath::is_valid_name(&name)
++                || (entries.len() == limit as usize
++                    && entries
++                        .last_key_value()
++                        .is_some_and(|(last, _)| &name >= last))
++            {
++                continue;
++            }
++            let meta = directory.symlink_metadata(&name).map_err(io)?;
++            if !meta.is_file() && !meta.is_dir() {
++                continue;
++            }
++            entries.insert(name, stat_of(&meta));
++            if entries.len() > limit as usize {
++                entries.pop_last();
++            }
++        }
++        Ok(entries
++            .into_iter()
++            .map(|(name, stat)| {
++                ConfigEntry::from(mod_api::__private::built::ConfigEntry { name, stat })
++            })
++            .collect())
++    }
++
++    pub(in crate::game) fn read_global_model_file(
++        &self,
++        file: &str,
++    ) -> Result<Vec<u8>, ConfigFileError> {
++        let path = ConfigPath::new(file)?;
++        let (directory, name, meta) = resolve_global_file(&path)?;
++        if !meta.is_file() {
++            return Err(ConfigFileError::NotAFile);
++        }
++        if meta.len() > DATA_FILE_MAX {
++            return Err(ConfigFileError::TooLarge);
++        }
++        let mut options = OpenOptions::new();
++        options.read(true).follow(FollowSymlinks::No);
++        let opened = directory.open_with(name, &options).map_err(io)?;
++        if !opened.metadata().map_err(io)?.is_file() {
++            return Err(ConfigFileError::NotAFile);
++        }
++        let mut bytes = Vec::new();
++        opened
++            .take(DATA_FILE_MAX + 1)
++            .read_to_end(&mut bytes)
++            .map_err(io)?;
++        if bytes.len() as u64 > DATA_FILE_MAX {
++            return Err(ConfigFileError::TooLarge);
++        }
++        Ok(bytes)
++    }
++
+     pub(super) fn world_data_files(&self) -> &dyn ConfigFiles {
+         self
+     }
+@@ -528,6 +610,88 @@
+         let _ = directory.remove_file(&temp);
+     }
+     written.map_err(io)
++}
++
++/// The platform's shared model directory: `<YSM_HOME>/model`, else the OS
++/// user data directory's `ysm/model`. Read-only and never created here.
++fn global_model_dir() -> Option<PathBuf> {
++    if let Ok(home) = std::env::var("YSM_HOME") {
++        let home = home.trim();
++        if !home.is_empty() {
++            return Some(PathBuf::from(home).join("model"));
++        }
++    }
++    #[cfg(target_os = "macos")]
++    if let Ok(home) = std::env::var("HOME") {
++        return Some(
++            PathBuf::from(home)
++                .join("Library")
++                .join("Application Support")
++                .join("ysm")
++                .join("model"),
++        );
++    }
++    #[cfg(target_os = "windows")]
++    for key in ["LOCALAPPDATA", "APPDATA"] {
++        if let Ok(base) = std::env::var(key) {
++            return Some(PathBuf::from(base).join("ysm").join("model"));
++        }
++    }
++    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
++    {
++        if let Ok(xdg) = std::env::var("XDG_DATA_HOME") {
++            let xdg = xdg.trim();
++            if !xdg.is_empty() {
++                return Some(PathBuf::from(xdg).join("ysm").join("model"));
++            }
++        }
++        if let Ok(home) = std::env::var("HOME") {
++            #[cfg(target_os = "android")]
++            return Some(PathBuf::from(home).join("ysm").join("model"));
++            #[cfg(not(target_os = "android"))]
++            return Some(
++                PathBuf::from(home)
++                    .join(".local")
++                    .join("share")
++                    .join("ysm")
++                    .join("model"),
++            );
++        }
++    }
++    None
++}
++
++fn open_global_root() -> Result<Dir, ConfigFileError> {
++    let path = global_model_dir().ok_or(ConfigFileError::NotFound)?;
++    Dir::open_ambient_dir(path, cap_std::ambient_authority()).map_err(|e| match e.kind() {
++        ErrorKind::NotFound => ConfigFileError::NotFound,
++        _ => io(e),
++    })
++}
++
++fn resolve_global_folder(path: &ConfigPath) -> Result<Dir, ConfigFileError> {
++    let mut dir = open_global_root()?;
++    for part in path.as_str().split('/').filter(|part| !part.is_empty()) {
++        dir = open_child(&dir, part)?.ok_or(ConfigFileError::NotFound)?;
++    }
++    Ok(dir)
++}
++
++fn resolve_global_file(path: &ConfigPath) -> Result<(Dir, String, Metadata), ConfigFileError> {
++    let mut parts: Vec<&str> = path
++        .as_str()
++        .split('/')
++        .filter(|part| !part.is_empty())
++        .collect();
++    let name = parts.pop().ok_or(ConfigFileError::NotAFile)?.to_owned();
++    let folder = if parts.is_empty() {
++        ConfigPath::root()
++    } else {
++        ConfigPath::new(&parts.join("/"))?
++    };
++    let dir = resolve_global_folder(&folder)?;
++    let meta = checked_metadata(&dir, &name)?.ok_or(ConfigFileError::NotFound)?;
++    Ok((dir, name, meta))
+ }
+ 
+ fn list(
+--- a/abi/nclr-wire-contract.json
++++ b/abi/nclr-wire-contract.json
+@@ -1456,6 +1456,7 @@
+     "crates/horizon-mod-vocab/src/host/client_render.rs": "4e7a1f273394ef142589b3286ef94700095528c4d8c56e291d9088975da67c21",
+     "crates/horizon-mod-vocab/src/host/client_text.rs": "aeca454244499160e58aa8ae02a2f23178ac490c71063b9446e36c2d94739ad2",
+     "crates/horizon-mod-vocab/src/host/client_view.rs": "cc5e618eb66508be7b68f98dd0bc10ff3aa34e233fb5e83adecb55143034bee4",
++    "crates/horizon-mod-vocab/src/host/config.rs": "024d8548b9ea204b90982c5ea53d39fa4d0037863f7adc1ea579f3e84d6b8dd4",
+     "crates/horizon-mod-vocab/src/host/data_maps.rs": "c201c051b1e7fac305248a461b6600b0d061e24d9714fdf40aa7e9450e502afa",
+     "crates/horizon-mod-vocab/src/host/diagnostics.rs": "87ffa5d9bc175e62bb9f7852c046f13e07342a62613ea8a8a5b228c15a28987f",
+     "crates/horizon-mod-vocab/src/host/displays.rs": "bee84c3189a807ee5a630517d6a5254cd5d1b2a373640ad1a92bfd360c1f12c7",
+@@ -1754,9 +1755,10 @@
+     "crates/horizon-client/src/game/modding/native_client_session.rs": "6c8dcafac6278b41ddc9d38a8e2c0317b94acbe403f1c79829d608e0cdb70fa4",
+     "crates/horizon-mod-vocab/src/hooks/mod_event.rs": "a025c07fca4c8aaef0860b9a5dbe86e550d2043309bf26c781e0c001ada94863",
+     "crates/horizon-client/src/game/native_hooks/mod_event.rs": "5a4271eb7212d69987672dad5e602c2cd7d9ced286c68a1f0af83ba8523d0243",
+-    "crates/horizon-client/src/game/modding/native_mod_events.rs": "1949d6ac28ff67b4f32186a7bf20dbe0afc56429abcfa9ea07bff4a46cdb819d"
++    "crates/horizon-client/src/game/modding/native_mod_events.rs": "1949d6ac28ff67b4f32186a7bf20dbe0afc56429abcfa9ea07bff4a46cdb819d",
++    "crates/horizon-client/src/game/modding/native_config_files.rs": "eae101fbc07d6456f9d3c58d7d56bf1d594fe575016cdf60f482fac42bc6a0e7"
+   },
+-  "generated_host_sha256": "0fce475b827b04ac46cdedac296cb20016123b2321f5493269d166ae543484e0",
++  "generated_host_sha256": "ffb0ff628c72effa814e1b934b6f58f31813d54db5d6acce393aec95c26843a5",
+   "imports": [
+     {
+       "id": 0,
+@@ -12242,6 +12244,16 @@
+       "id": 2096,
+       "owner": "ClientHost",
+       "method": "local_food_env"
++    },
++    {
++      "id": 2097,
++      "owner": "ClientHost",
++      "method": "global_model_files"
++    },
++    {
++      "id": 2098,
++      "owner": "ClientHost",
++      "method": "read_global_model_file"
+     }
+   ],
+   "exports": [
