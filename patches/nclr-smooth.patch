@@ -1,0 +1,435 @@
+--- a/crates/horizon-threads/src/ios_memory.rs
++++ b/crates/horizon-threads/src/ios_memory.rs
+@@ -79,13 +79,13 @@
+         let pressure = next(current, available, warning);
+         // Hysteresis above the entry thresholds. Never count suspended time,
+         // missing samples, or the gap after a UIKit warning as free headroom.
+-        if warning || current <= self.floor || available < [0, 1152, 896, 640][current as usize] {
++        if warning || current <= self.floor || available < [0, 960, 704, 448][current as usize] {
+             self.stable = None;
+             return pressure;
+         }
+         let since = self.stable.filter(|&(_, last)| now.saturating_duration_since(last) <= Duration::from_secs(2))
+             .map_or(now, |(start, _)| start);
+-        if now.saturating_duration_since(since) >= Duration::from_secs(15) {
++        if now.saturating_duration_since(since) >= Duration::from_secs(8) {
+             self.stable = None;
+             return current - 1;
+         }
+@@ -103,8 +103,8 @@
+     let start = Instant::now();
+     let mut level = 3;
+     for i in 0..=40 {
+-        level = r.sample(level, if i == 10 { 0 } else { 1400 }, false, start + Duration::from_secs(i));
+-        assert_eq!(level, if i < 26 { 3 } else { 2 });
++        level = r.sample(level, if i == 5 { 0 } else { 1400 }, false, start + Duration::from_secs(i));
++        assert_eq!(level, if i < 14 { 3 } else { 2 });
+     }
+     assert_eq!(r.sample(level, 1500, true, start + Duration::from_secs(41)), 3);
+     assert_eq!(r.sample(3, 1500, false, start + Duration::from_secs(90)), 3);
+--- a/crates/horizon-client-render/src/streaming.rs
++++ b/crates/horizon-client-render/src/streaming.rs
+@@ -628,6 +628,15 @@
+             spent.extend(self.meshes.extract_if(|k, _| !loaded(k)));
+         }
+         if origin_changed {
++            if uploads.is_empty() && self.heap.len() == self.meshes.len() {
++                self.origin = Some(origin);
++                let mut entries = std::mem::take(&mut self.heap).into_vec();
++                for std::cmp::Reverse((distance, key)) in &mut entries {
++                    *distance = section_distance_sq(origin, *key);
++                }
++                self.heap = BinaryHeap::from(entries);
++                return;
++            }
+             for (key, mesh) in uploads {
+                 if loaded(&key) {
+                     if let Some(old) = self.meshes.insert(key, mesh) {
+--- a/crates/horizon-client-render/src/streaming/immediate_mesh.rs
++++ b/crates/horizon-client-render/src/streaming/immediate_mesh.rs
+@@ -146,7 +146,7 @@
+     ready_columns
+ }
+ 
+-/// Mesh every `player` section, then `nearby` sections in order while `elapsed()` is under
++/// Mesh player edits first (on iOS defer excess edits to workers), then `nearby` sections in order while `elapsed()` is under
+ /// `budget`. A nearby section leaves `dirty` only when it is meshed, so the rest stay queued
+ /// for the worker pool; one already gone from `dirty` (taken as a player edit, or dispatched
+ /// to a worker) is skipped so an in-flight job for it is not superseded. Player work counts
+@@ -160,7 +160,11 @@
+     elapsed: impl Fn() -> Duration,
+     mut mesh: impl FnMut((i32, i32, i32)),
+ ) {
+-    for &key in player {
++    for (i, &key) in player.iter().enumerate() {
++        if cfg!(target_os = "ios") && i > 0 && elapsed() >= budget {
++            dirty.insert(key);
++            continue;
++        }
+         mesh(key);
+     }
+     let mut meshed_nearby = false;
+@@ -279,6 +283,9 @@
+                     lit
+                 })
+                 .filter(|&(x, _, z)| {
++                    if cfg!(target_os = "ios") && start.elapsed() >= NEARBY_MESH_BUDGET {
++                        return false;
++                    }
+                     if region_for(&regions, x, z).is_some() {
+                         return true;
+                     }
+--- a/crates/horizon-client/src/game/world/world_update.rs
++++ b/crates/horizon-client/src/game/world/world_update.rs
+@@ -881,7 +881,7 @@
+         }
+         self.observe_light_edits();
+         self.ask_edited_light_emission();
+-        let uploads = self
++        let mut uploads = self
+             .streaming
+             .mesh_immediate(&mut self.world, mode, &nearby);
+         if uploads.is_empty() {
+@@ -895,8 +895,23 @@
+         }
+         self.lod_observe_later(uploads.iter().map(|(key, _)| (key.0, key.2)));
+         if let Some(renderer) = self.renderer.as_mut() {
++            let start = std::time::Instant::now();
++            let mut sent = 0;
+             for (key, mesh) in &uploads {
+                 renderer.upload(*key, mesh);
++                sent += 1;
++                if cfg!(target_os = "ios") && start.elapsed() >= std::time::Duration::from_millis(1) {
++                    break;
++                }
++            }
++            if sent < uploads.len() {
++                let bottom = f64::from(self.world.bottom_y());
++                let y = self.player.as_ref().map_or(4, |p| ((p.position.y - bottom) / 16.0).floor() as i32);
++                let mut spent = Vec::new();
++                self.pending_uploads.push_batch_for_chunks(
++                    uploads.split_off(sent), &self.world.chunks, (self.streaming.center, y), &mut spent,
++                );
++                uploads.extend(spent);
+             }
+         }
+         self.streaming.free(uploads);
+--- a/crates/horizon-client-render/src/hud.rs
++++ b/crates/horizon-client-render/src/hud.rs
+@@ -4307,7 +4307,17 @@
+                 i += 1;
+             }
+         }
+-        if n == regions.len() { return ([full; 8], 1); }
++        if n == regions.len() {
++            // Merge into the rectangle requiring the fewest extra copied pixels.
++            let mut best = (u64::MAX, 0, a);
++            for (i, &b) in regions.iter().enumerate() {
++                let union = [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])];
++                let area = |r: [u32; 4]| u64::from(r[2]-r[0]) * u64::from(r[3]-r[1]);
++                best = best.min((area(union) - area(b), i, union));
++            }
++            regions[best.1] = best.2;
++            continue;
++        }
+         regions[n] = a;
+         n += 1;
+     }
+@@ -4324,6 +4334,16 @@
+     let (areas, n) = glass_regions(&vs, 2.0, 210, 210);
+     assert_eq!(&areas[..n], &[[0,0,64,44], [176,176,210,210]]);
+     assert_eq!(glass_regions(&[], 1.0, 210, 210).1, 0);
++    let mut many = [v; 27];
++    for (i, tri) in many.chunks_mut(3).enumerate() {
++        for vertex in tri { vertex.pos = [50.0 + 100.0 * i as f32, 100.0]; }
++    }
++    let (areas, n) = glass_regions(&many, 1.0, 1000, 500);
++    assert_eq!(n, 8);
++    for vertex in many {
++        let x = vertex.pos[0] as u32;
++        assert!(areas.iter().any(|b| b[0] <= x - 24 && b[2] >= x + 24 && b[1] == 76 && b[3] == 124));
++    }
+ }
+ 
+ impl HudRenderer {
+@@ -4349,6 +4369,10 @@
+         if self.glass_viewport == [size.width, size.height] {
+             let height = (size.height - top).next_multiple_of(128).min(size.height);
+             if size.height - height >= 128 {
++                // Reuse one spare bucket while the HUD animates across a boundary.
++                let height = self.glass.as_ref().map(|(t, _)| t.height())
++                    .filter(|&h| h >= height && h <= size.height && h - height <= 128)
++                    .unwrap_or(height);
+                 offset = size.height - height;
+                 size.height = height;
+             }
+--- a/crates/horizon-client-render/src/gfx/pack_post.rs
++++ b/crates/horizon-client-render/src/gfx/pack_post.rs
+@@ -312,6 +312,7 @@
+     late: [bool; PROGRAMS],
+     /// What draws entities and block entities into the shadow map (2.4).
+     shadow: [Option<Pass>; 2],
++    shadow_indices: [Vec<usize>; 2],
+     /// Only the player, only block entities that emit light (3.2).
+     only: (bool, bool),
+ }
+@@ -3174,6 +3175,7 @@
+                 passes: entity_passes,
+                 late,
+                 shadow: shadow_entities,
++                shadow_indices: Default::default(),
+                 only: shadow_only,
+             });
+         let cloud_geometry = world.clouds.map(|layout| Geometry {
+@@ -4613,23 +4615,22 @@
+             return;
+         }
+         let geometry = &entities.geometry;
+-        // Bound each program's draw range and detect portal use in a single pass.
+-        let mut spans = [(usize::MAX, 0usize, false); 2];
++        let mut portals = [false; 2];
++        let indices = &mut entities.shadow_indices;
++        for list in indices.iter_mut() { list.clear(); }
+         for (i, d) in geometry.draws.iter().enumerate() {
+-            if d.shadow && let Some(span) = spans.get_mut(super::pack_entities::shadow_program(d.program)) {
+-                span.0 = span.0.min(i);
+-                span.1 = i + 1;
+-                span.2 |= d.portal;
++            if !d.shadow { continue; }
++            let program = super::pack_entities::shadow_program(d.program);
++            if let Some(list) = indices.get_mut(program) {
++                list.push(i);
++                portals[program] |= d.portal;
+             }
+         }
+         for (program, pass) in entities.shadow.iter_mut().enumerate() {
+-            let Some(pass) = pass else {
+-                continue;
+-            };
+-            let (start, end, portal) = spans[program];
+-            if start >= end { continue; }
+-            let draws = geometry.draws[start..end].iter()
+-                .filter(|d| d.shadow && super::pack_entities::shadow_program(d.program) == program);
++            let Some(pass) = pass else { continue; };
++            if indices[program].is_empty() { continue; }
++            let portal = portals[program];
++            let draws = indices[program].iter().map(|&i| &geometry.draws[i]);
+             let group = self.bind(device, queue, encoder, pass, size);
+             let portal_group = self.portal_group(device, queue, encoder, pass, size, portal);
+             let mut on_portal = false;
+--- a/crates/horizon-mod-wasm/src/legacy_abi1.rs
++++ b/crates/horizon-mod-wasm/src/legacy_abi1.rs
+@@ -195,6 +195,28 @@
+ }
+ 
+ pub(crate) fn import(profile: LegacyProfile, id: u32) -> Result<u32, String> {
++    #[cfg(not(feature = "release-verifier"))]
++    {
++        type Table = Vec<std::sync::OnceLock<Result<u32, String>>>;
++        static TABLES: [std::sync::OnceLock<Table>; 4] = [const { std::sync::OnceLock::new() }; 4];
++        let index = match profile {
++            LegacyProfile::Frozen69ab => 0,
++            LegacyProfile::NclrMedia => 1,
++            LegacyProfile::NclrFood => 2,
++            LegacyProfile::PreMedia => 3,
++        };
++        let table = TABLES[index].get_or_init(|| {
++            let n = profile.data()["imports"].as_array().map_or(0, Vec::len);
++            (0..n).map(|_| std::sync::OnceLock::new()).collect()
++        });
++        if let Some(slot) = table.get(id as usize) {
++            return slot.get_or_init(|| resolve_import(profile, id)).clone();
++        }
++    }
++    resolve_import(profile, id)
++}
++
++fn resolve_import(profile: LegacyProfile, id: u32) -> Result<u32, String> {
+     let profile_data = profile.data();
+     let row = profile_data["imports"].get(id as usize).and_then(|row| row.as_array())
+         .ok_or_else(|| format!("legacy ABI1: unknown host call {id}"))?;
+--- a/crates/horizon-mod-wasm/src/runtime.rs
++++ b/crates/horizon-mod-wasm/src/runtime.rs
+@@ -222,6 +222,39 @@
+     config
+ }
+ 
++// Group engines can share the wake signal. Each still advances its own clock.
++static ACTIVE_GUESTS: AtomicUsize = AtomicUsize::new(0);
++static SLEEPERS: AtomicUsize = AtomicUsize::new(0);
++static CLOCK_LOCK: Mutex<()> = Mutex::new(());
++static CLOCK_WAKE: std::sync::Condvar = std::sync::Condvar::new();
++
++struct GuestActivity;
++impl GuestActivity {
++    fn begin() -> Self {
++        if ACTIVE_GUESTS.fetch_add(1, Ordering::SeqCst) == 0
++            && SLEEPERS.load(Ordering::SeqCst) != 0
++        {
++            let _lock = CLOCK_LOCK.lock().unwrap_or_else(|e| e.into_inner());
++            CLOCK_WAKE.notify_all();
++        }
++        Self
++    }
++}
++impl Drop for GuestActivity {
++    fn drop(&mut self) {
++        ACTIVE_GUESTS.fetch_sub(1, Ordering::SeqCst);
++    }
++}
++
++fn wait_for_guest() {
++    let lock = CLOCK_LOCK.lock().unwrap_or_else(|e| e.into_inner());
++    SLEEPERS.fetch_add(1, Ordering::SeqCst);
++    drop(CLOCK_WAKE.wait_timeout_while(lock, Duration::from_secs(1), |_| {
++        ACTIVE_GUESTS.load(Ordering::SeqCst) == 0
++    }).unwrap_or_else(|e| e.into_inner()));
++    SLEEPERS.fetch_sub(1, Ordering::SeqCst);
++}
++
+ pub(crate) fn engine() -> wasmtime::Result<Engine> {
+     let config = engine_config();
+     let engine = Engine::new(&config)?;
+@@ -229,7 +262,18 @@
+     std::thread::Builder::new()
+         .name("wasm epoch".into())
+         .spawn(move || {
++            let mut idle = 0u8;
+             loop {
++                if cfg!(target_os = "ios") && ACTIVE_GUESTS.load(Ordering::SeqCst) == 0 {
++                    idle = idle.saturating_add(1);
++                    if idle >= 8 {
++                        wait_for_guest();
++                        if weak.upgrade().is_none() { break; }
++                        if ACTIVE_GUESTS.load(Ordering::SeqCst) == 0 { continue; }
++                    }
++                } else {
++                    idle = 0;
++                }
+                 std::thread::sleep(Duration::from_millis(1));
+                 let Some(engine) = weak.upgrade() else { break };
+                 engine.increment_epoch();
+@@ -300,6 +344,7 @@
+     /// The last top-level call to take `group`: who a refused caller waited on.
+     holder: Mutex<Option<Holder>>,
+     available: std::sync::Condvar,
++    waiters: AtomicUsize,
+ }
+ 
+ /// A top-level call holding a group: its mod, export, thread and when it took the lock.
+@@ -1141,6 +1186,7 @@
+         let limits = Limits::with_call_budget(group.join("+").into(), memory_mib, call_budget_ms);
+         let mut store = Store::new(engine, State::new(limits));
+         store.limiter(|state| &mut state.limits);
++        let _activity = cfg!(target_os = "ios").then(GuestActivity::begin);
+         store.set_epoch_deadline(horizon_mod_runtime::MAX_GUEST_CALL_BUDGET_MILLIS);
+         let mut armed = false;
+         // Historical pre-87f37a stds lack horizon_group_words; link.rs accepts exactly
+@@ -1342,6 +1388,7 @@
+             poisoned: AtomicBool::new(false),
+             holder: Mutex::new(None),
+             available: std::sync::Condvar::new(),
++            waiters: AtomicUsize::new(0),
+         });
+         running
+             .group
+@@ -1456,9 +1503,15 @@
+         let mut resumed = Resumed::take(key);
+         // Declare before the group guard so every exit unlocks before signalling.
+         // Nested loans do not release the outer lock.
+-        struct Wake<'a>(&'a std::sync::Condvar);
++        struct Wake<'a>(&'a Running);
+         impl Drop for Wake<'_> {
+-            fn drop(&mut self) { self.0.notify_one(); }
++            fn drop(&mut self) {
++                if self.0.waiters.load(Ordering::SeqCst) != 0 {
++                    // Pair with the waiter's atomic unlock-and-wait after dropping group.
++                    let _guard = self.0.holder.lock().unwrap_or_else(|e| e.into_inner());
++                    self.0.available.notify_one();
++                }
++            }
+         }
+         let _wake;
+         let mut locked = None;
+@@ -1509,7 +1562,7 @@
+                     }
+                 }
+                 if locked.is_some() {
+-                    _wake = Wake(&self.running.available);
++                    _wake = Wake(&self.running);
+                     *holder = Some(Holder {
+                         module: self.id.clone(),
+                         export: id,
+@@ -1524,13 +1577,19 @@
+                 }
+                 // A release racing waiter registration can miss the signal.
+                 // Keep the old retry interval as a bound and recheck lending.
+-                drop(self.running.available.wait_timeout(holder, Duration::from_millis(1))
+-                    .unwrap_or_else(|e| e.into_inner()));
++                self.running.waiters.fetch_add(1, Ordering::SeqCst);
++                // Recheck after registration in case the owner already released.
++                if matches!(self.running.group.try_lock(), Err(std::sync::TryLockError::WouldBlock)) {
++                    drop(self.running.available.wait_timeout(holder, Duration::from_millis(1))
++                        .unwrap_or_else(|e| e.into_inner()));
++                }
++                self.running.waiters.fetch_sub(1, Ordering::SeqCst);
+             }
+         }
+         // Deferred releases run only on a top-level call: a resumed nested call is still
+         // inside another export of the guest.
+         let top = resumed.is_none();
++        let _activity = (cfg!(target_os = "ios") && top).then(GuestActivity::begin);
+         let mut store = match resumed.as_mut() {
+             Some(resumed) => resumed.context(),
+             None => {
+--- a/crates/horizon-client-render/src/gfx/frame_gen.rs
++++ b/crates/horizon-client-render/src/gfx/frame_gen.rs
+@@ -488,7 +488,14 @@
+         let p = self.presenter.as_ref().filter(|p| !p.failed())?;
+         // HUD telemetry must never hold up rendering behind a presentation.
+         // Keep the pacing decision on the synchronized share() path.
+-        p.delivery.try_lock().ok()?.rates(Instant::now())
++        match p.delivery.try_lock() {
++            Ok(d) => {
++                let result = d.rates(Instant::now());
++                if let Ok(mut cache) = p.last_rates.try_lock() { *cache = d.last.zip(result); }
++                result
++            },
++            Err(_) => (*p.last_rates.try_lock().ok()?).and_then(|(at, rates)| (at.elapsed() < delivery::STALE).then_some(rates)),
++        }
+     }
+ 
+     /// Hand this frame's pair to the present thread, after the frame's submission: the
+@@ -724,6 +731,7 @@
+ /// The thread that copies frames to the swapchain and presents them on time.
+ struct Presenter {
+     delivery: Arc<std::sync::Mutex<delivery::Delivery>>,
++    last_rates: std::sync::Mutex<Option<(Instant, (f32, f32))>>,
+     config: wgpu::SurfaceConfiguration,
+     send: Option<mpsc::SyncSender<Pair>>,
+     free: mpsc::Receiver<wgpu::Texture>,
+@@ -822,6 +830,7 @@
+             failed,
+             shown,
+             delivery,
++            last_rates: std::sync::Mutex::new(None),
+             thread: Some(thread),
+         }
+     }
+--- a/crates/horizon-client-render/src/gfx/frame_gen/delivery.rs
++++ b/crates/horizon-client-render/src/gfx/frame_gen/delivery.rs
+@@ -1,12 +1,12 @@
+ //! Track completed presentations, not frames merely queued for interpolation.
+ use std::time::{Duration, Instant};
+ 
+-const STALE: Duration = Duration::from_millis(150);
++pub(super) const STALE: Duration = Duration::from_millis(150);
+ const SAMPLE: Duration = Duration::from_millis(500);
+ 
+ #[derive(Default)]
+ pub(super) struct Delivery {
+-    last: Option<Instant>,
++    pub(super) last: Option<Instant>,
+     missed: Option<Instant>,
+     streak: u8,
+     start: Option<Instant>,

@@ -131,6 +131,7 @@ sources = [
     root / "patches/nclr-mobile-performance.patch",
     root / "patches/nclr-frame-work.patch",
     root / "patches/nclr-relief.patch",
+    root / "patches/nclr-smooth.patch",
     root / "patches/nclr-ios-main-stack.patch", root / "patches/nclr-virtual-cursor.patch",
     root / "patches/nclr-direct-touch-cursor.patch",
     root / "patches/nclr-keybinds-touch-preview.patch",
