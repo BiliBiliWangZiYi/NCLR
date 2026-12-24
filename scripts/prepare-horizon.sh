@@ -208,42 +208,23 @@ if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$PERFORMANCE_P
     performance_applied=true
 fi
 
-# The combined API patch extends the passenger wire contract.
+# Each API overlay extends the same contract. Only the last one can be
+# reverse-checked independently. Verify its full prefix in scratch.
+UI_PATCH="$ROOT/patches/nclr-mod-ui.patch"
+api_chain=("$PASSENGER_API_PATCH" "$MOD_ACTIONS_PATCH" "$RECIPE_VIEWER_PATCH"
+           "$STRUCTURE_BOUNDS_PATCH" "$CLIENT_SEED_PATCH" "$SPAWN_CHUNK_RANGE_PATCH" "$UI_PATCH")
+api_count=0
+if [ "$fresh" = false ]; then
+    for ((i=${#api_chain[@]}-1; i>=1; i--)); do
+        if apply_horizon_patch --reverse --check "${api_chain[i]}" 2>/dev/null; then
+            api_count=$((i+1))
+            python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "${api_chain[@]:0:api_count}"
+            break
+        fi
+    done
+fi
 actions_applied=false
-recipe_viewer_applied=false
-GLASS_PATCH="$ROOT/patches/nclr-native-glass.patch"
-glass_applied=false
-if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$GLASS_PATCH" 2>/dev/null; then
-    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$PASSENGER_API_PATCH" "$MOD_ACTIONS_PATCH" "$RECIPE_VIEWER_PATCH" "$GLASS_PATCH"
-    actions_applied=true
-    recipe_viewer_applied=true
-    glass_applied=true
-elif [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$RECIPE_VIEWER_PATCH" 2>/dev/null; then
-    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$PASSENGER_API_PATCH" "$MOD_ACTIONS_PATCH" "$RECIPE_VIEWER_PATCH"
-    actions_applied=true
-    recipe_viewer_applied=true
-elif [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$MOD_ACTIONS_PATCH" 2>/dev/null; then
-    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$PASSENGER_API_PATCH" "$MOD_ACTIONS_PATCH"
-    actions_applied=true
-fi
-
-# Structure bounds, client seed and spawn chunk range extend the frozen mod API and wire contract after RECIPE_VIEWER_PATCH.
-structure_bounds_applied=false
-client_seed_applied=false
-spawn_chunk_range_applied=false
-if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$SPAWN_CHUNK_RANGE_PATCH" 2>/dev/null; then
-    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$PASSENGER_API_PATCH" "$MOD_ACTIONS_PATCH" "$RECIPE_VIEWER_PATCH" "$STRUCTURE_BOUNDS_PATCH" "$CLIENT_SEED_PATCH" "$SPAWN_CHUNK_RANGE_PATCH"
-    structure_bounds_applied=true
-    client_seed_applied=true
-    spawn_chunk_range_applied=true
-elif [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$CLIENT_SEED_PATCH" 2>/dev/null; then
-    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$PASSENGER_API_PATCH" "$MOD_ACTIONS_PATCH" "$RECIPE_VIEWER_PATCH" "$STRUCTURE_BOUNDS_PATCH" "$CLIENT_SEED_PATCH"
-    structure_bounds_applied=true
-    client_seed_applied=true
-elif [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$STRUCTURE_BOUNDS_PATCH" 2>/dev/null; then
-    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$PASSENGER_API_PATCH" "$MOD_ACTIONS_PATCH" "$RECIPE_VIEWER_PATCH" "$STRUCTURE_BOUNDS_PATCH"
-    structure_bounds_applied=true
-fi
+if (( api_count >= 2 )); then actions_applied=true; fi
 
 # RETURN_PATCH extends the resume guard. Verify the pair in reverse order
 # in scratch so repeated preparations also recognize the original overlay.
@@ -342,14 +323,8 @@ check_current_overlays() {
     if [ "$return_applied" = true ]; then
         set -- "$@" "$RETURN_PATCH"
     fi
-    if [ "$actions_applied" = true ]; then
-        set -- "$@" "$MOD_ACTIONS_PATCH"
-        if [ "$recipe_viewer_applied" = true ]; then
-            set -- "$@" "$RECIPE_VIEWER_PATCH"
-            if [ "$glass_applied" = true ]; then
-                set -- "$@" "$GLASS_PATCH"
-            fi
-        fi
+    if (( api_count >= 2 )); then
+        set -- "$@" "${api_chain[@]:1:api_count-1}"
     fi
     if [ "$ysm_applied" = true ]; then
         set -- "$@" "$YSM_PATCH"
@@ -407,15 +382,6 @@ check_current_overlays() {
     fi
     if [ "$restart_applied" = true ]; then
         set -- "$@" "$RESTART_PATCH"
-    fi
-    if [ "$structure_bounds_applied" = true ]; then
-        set -- "$@" "$STRUCTURE_BOUNDS_PATCH"
-        if [ "$client_seed_applied" = true ]; then
-            set -- "$@" "$CLIENT_SEED_PATCH"
-        fi
-        if [ "$spawn_chunk_range_applied" = true ]; then
-            set -- "$@" "$SPAWN_CHUNK_RANGE_PATCH"
-        fi
     fi
     python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$@"
 }
@@ -709,11 +675,8 @@ fi
 if [ "$actions_applied" = false ]; then
     apply_horizon_patch "$MOD_ACTIONS_PATCH"
 fi
-if [ "$recipe_viewer_applied" = false ]; then
+if (( api_count < 3 )); then
     apply_horizon_patch "$RECIPE_VIEWER_PATCH"
-fi
-if [ "$glass_applied" = false ]; then
-    apply_horizon_patch "$GLASS_PATCH"
 fi
 if [ "$ysm_applied" = false ]; then
     if ! apply_horizon_patch --reverse --check "$ENTITY_SKINS_PATCH" 2>/dev/null; then
@@ -782,15 +745,11 @@ fi
 if [ "$restart_applied" = false ]; then
     apply_horizon_patch "$RESTART_PATCH"
 fi
-if [ "$structure_bounds_applied" = false ]; then
-    apply_horizon_patch "$STRUCTURE_BOUNDS_PATCH"
-fi
-if [ "$client_seed_applied" = false ]; then
-    apply_horizon_patch "$CLIENT_SEED_PATCH"
-fi
-if [ "$spawn_chunk_range_applied" = false ]; then
-    apply_horizon_patch "$SPAWN_CHUNK_RANGE_PATCH"
-fi
+for ((i=3; i<${#api_chain[@]}; i++)); do
+    if (( i >= api_count )); then
+        apply_horizon_patch "${api_chain[i]}"
+    fi
+done
 python3 "$ROOT/scripts/brand-client.py" "$HORIZON_DIR"
 
 # The two standalone source directories belong to the new protocol layer.

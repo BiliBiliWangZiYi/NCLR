@@ -53,7 +53,9 @@ nclr_compile_ios_sources() {
 
     xcrun --sdk "$SDK_NAME" clang -target "$IOS_TARGET" -isysroot "$SDK" \
         -fobjc-arc -O2 -c "$ROOT/ios/NCLRGlassFrame.m" -o "$objects/NCLRGlassFrame.o"
-    IOS_OBJECTS=("$objects/main.o" "$objects/NCLRGlassFrame.o")
+    xcrun --sdk "$SDK_NAME" clang -target "$IOS_TARGET" -isysroot "$SDK" \
+        -fobjc-arc -O2 -c "$ROOT/ios/NCLRModPanel.m" -o "$objects/NCLRModPanel.o"
+    IOS_OBJECTS=("$objects/main.o" "$objects/NCLRGlassFrame.o" "$objects/NCLRModPanel.o")
     IOS_LINKER=(xcrun --sdk "$SDK_NAME" clang -target "$IOS_TARGET" -isysroot "$SDK")
 
     if nclr_uses_swift_sidebar "$source"; then
