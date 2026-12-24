@@ -977,6 +977,7 @@ extern uint32_t horizon_ios_boot_stage(int reset);
 extern uint32_t horizon_ios_menu_tasks(int reset);
 extern void horizon_ios_attach_launcher(void);
 extern int horizon_ios_launcher_parked(void);
+extern void horizon_ios_display_hint(uint32_t hz);
 extern int horizon_ios_resume_title(void);
 
 // Keep the launcher and winit windows independent. Never take key status
@@ -1228,6 +1229,18 @@ static void NCLRShowLauncher(NCLRDisplayCadence *cadence, CADisplayLink *link);
 @end
 
 @implementation NCLRDisplayCadence
+- (void)refreshDisplay:(NSNotification *)note {
+    if (!NSThread.isMainThread) {
+        dispatch_async(dispatch_get_main_queue(), ^{ [self refreshDisplay:nil]; });
+        return;
+    }
+    if (!self.display) return;
+    BOOL high = self.launcher.screen.maximumFramesPerSecond >= 120 &&
+                !NSProcessInfo.processInfo.isLowPowerModeEnabled;
+    self.display.preferredFrameRateRange = high ? CAFrameRateRangeMake(80, 120, 120)
+                                                : CAFrameRateRangeMake(30, 60, 60);
+    horizon_ios_display_hint(high ? 120 : 60);
+}
 - (void)displayTick:(CADisplayLink *)link {
     if (self.loading) {
         [self.loading refresh];
@@ -6787,11 +6800,15 @@ static BOOL NCLRResumeTitle(UIWindow *launcher) {
     [launcherWindow resignKeyWindow];
     launcherWindow.hidden = YES;
     CADisplayLink *display = [CADisplayLink displayLinkWithTarget:cadence selector:@selector(displayTick:)];
-    display.preferredFrameRateRange = highRefresh ? CAFrameRateRangeMake(80, 120, 120)
-                                                 : CAFrameRateRangeMake(30, 60, 60);
+    cadence.display = display;
+    [cadence refreshDisplay:nil];
+    for (NSNotificationName name in @[NSProcessInfoPowerStateDidChangeNotification,
+                                      UIApplicationDidBecomeActiveNotification]) {
+        [NSNotificationCenter.defaultCenter addObserver:cadence selector:@selector(refreshDisplay:)
+                                                  name:name object:nil];
+    }
     [display addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
     NCLRInputPreferences *input = NCLRInputPreferences.shared;
-    cadence.display = display;
     NCLRActiveGame = cadence;
     horizon_ios_attach_launcher();
     NCLRStartGameGyro(launcherWindow.windowScene);
@@ -6928,6 +6945,8 @@ static BOOL NCLRResumeTitle(UIWindow *launcher) {
     unsetenv("NCLR_MENU_CURSOR_SIZE_POINTS");
     unsetenv("HORIZON_IOS_TOUCH_CONTROLLER");
     NCLRLog(@"engine returned %d", result);
+    [NSNotificationCenter.defaultCenter removeObserver:cadence];
+    cadence.display = nil;
     [display invalidate];
     unsetenv("HORIZON_SESSION_FILE");
     [files removeItemAtPath:sessionPath error:nil];

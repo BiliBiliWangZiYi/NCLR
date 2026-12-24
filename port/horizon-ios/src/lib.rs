@@ -206,6 +206,17 @@ pub extern "C" fn horizon_ios_pointer_hidden() -> i32 {
     }
 }
 
+/// Update display timing without changing the player's frame cap.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_display_hint(hz: u32) {
+    #[cfg(target_os = "ios")]
+    if matches!(hz, 60 | 120) {
+        horizon_client::entry::DISPLAY_HINT.store(hz, std::sync::atomic::Ordering::Relaxed);
+    }
+    #[cfg(not(target_os = "ios"))]
+    let _ = hz;
+}
+
 /// Only the full launcher has a window to return to.
 #[unsafe(no_mangle)]
 pub extern "C" fn horizon_ios_attach_launcher() {

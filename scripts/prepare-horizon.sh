@@ -148,6 +148,7 @@ VISIBILITY_PATCH="$ROOT/patches/nclr-terrain-visibility.patch"
 TERRAIN_GUARDS_PATCH="$ROOT/patches/nclr-terrain-guards.patch"
 PASSENGER_API_PATCH="$ROOT/patches/nclr-entity-passenger-api.patch"
 FRAMEGEN_PATCH="$ROOT/patches/nclr-framegen-performance.patch"
+FRAME_WORK_PATCH="$ROOT/patches/nclr-frame-work.patch"
 MOBILE_PERF_PATCH="$ROOT/patches/nclr-mobile-performance.patch"
 GRAPHICS_PREFS_PATCH="$ROOT/patches/nclr-ios-graphics-preferences.patch"
 IOS_RENDER_RESUME_PATCH="$ROOT/patches/nclr-ios-render-resume.patch"
@@ -290,12 +291,18 @@ elif [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$SHADER_STAB
 elif [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$SHADER_CLARITY_PATCH" 2>/dev/null; then
     clarity_applied=true
 fi
+frame_work_applied=false
+if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$FRAME_WORK_PATCH" 2>/dev/null; then
+    # This last overlay extends both ReGlass and delivery. Verify their full
+    # chain in scratch below, where it can be unwound in reverse order.
+    frame_work_applied=true
+fi
 reglass_applied=false
-if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$REGLASS_PATCH" 2>/dev/null; then
+if [ "$frame_work_applied" = true ] || { [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$REGLASS_PATCH" 2>/dev/null; }; then
     reglass_applied=true
 fi
 delivery_applied=false
-if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$DELIVERY_PATCH" 2>/dev/null; then
+if [ "$frame_work_applied" = true ] || { [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$DELIVERY_PATCH" 2>/dev/null; }; then
     delivery_applied=true
 fi
 
@@ -386,6 +393,9 @@ check_current_overlays() {
     fi
     if apply_horizon_patch --reverse --check "$MOBILE_PERF_PATCH" 2>/dev/null; then
         set -- "$@" "$MOBILE_PERF_PATCH"
+    fi
+    if [ "$frame_work_applied" = true ]; then
+        set -- "$@" "$FRAME_WORK_PATCH"
     fi
     python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$@"
 }
@@ -756,6 +766,9 @@ for ((i=3; i<${#api_chain[@]}; i++)); do
 done
 if ! apply_horizon_patch --reverse --check "$MOBILE_PERF_PATCH" 2>/dev/null; then
     apply_horizon_patch "$MOBILE_PERF_PATCH"
+fi
+if [ "$frame_work_applied" = false ]; then
+    apply_horizon_patch "$FRAME_WORK_PATCH"
 fi
 python3 "$ROOT/scripts/brand-client.py" "$HORIZON_DIR"
 
