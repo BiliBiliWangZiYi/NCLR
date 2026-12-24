@@ -107,6 +107,7 @@ COMPAT_PATCH="$ROOT/patches/nclr-legacy-waterlogging.patch"
 compat_applied=false
 POINTER_PATCH="$ROOT/patches/nclr-menu-pointer.patch"
 CHAT_PATCH="$ROOT/patches/nclr-chat-keyboard.patch"
+SHADER_MOTION_PATCH="$ROOT/patches/nclr-shader-motion.patch"
 SHADER_STABILITY_PATCH="$ROOT/patches/nclr-shader-stability.patch"
 SHADER_CLARITY_PATCH="$ROOT/patches/nclr-shader-clarity.patch"
 REGLASS_PATCH="$ROOT/patches/nclr-reglass.patch"
@@ -222,7 +223,13 @@ fi
 # Independent shader and GUI overlays are checked on existing engine trees too.
 clarity_applied=false
 stability_applied=false
-if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$SHADER_STABILITY_PATCH" 2>/dev/null; then
+motion_applied=false
+if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$SHADER_MOTION_PATCH" 2>/dev/null; then
+    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$SHADER_CLARITY_PATCH" "$SHADER_STABILITY_PATCH" "$SHADER_MOTION_PATCH"
+    motion_applied=true
+    stability_applied=true
+    clarity_applied=true
+elif [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$SHADER_STABILITY_PATCH" 2>/dev/null; then
     python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$SHADER_CLARITY_PATCH" "$SHADER_STABILITY_PATCH"
     stability_applied=true
     clarity_applied=true
@@ -256,7 +263,7 @@ check_current_overlays() {
     if [ "$performance_applied" = true ]; then
         set -- "$@" "$PERFORMANCE_PATCH"
     fi
-    if apply_horizon_patch --reverse --check "$RESOLUTION_RECOVERY_PATCH" 2>/dev/null; then
+    if [ "$motion_applied" = true ] || apply_horizon_patch --reverse --check "$RESOLUTION_RECOVERY_PATCH" 2>/dev/null; then
         set -- "$@" "$RESOLUTION_RECOVERY_PATCH"
     fi
     if [ "$return_applied" = true ]; then
@@ -306,6 +313,9 @@ check_current_overlays() {
     fi
     if [ "$stability_applied" = true ]; then
         set -- "$@" "$SHADER_STABILITY_PATCH"
+    fi
+    if [ "$motion_applied" = true ]; then
+        set -- "$@" "$SHADER_MOTION_PATCH"
     fi
     python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$@"
 }
@@ -612,7 +622,7 @@ fi
 if [ "$performance_applied" = false ]; then
     apply_horizon_patch "$PERFORMANCE_PATCH"
 fi
-if ! apply_horizon_patch --reverse --check "$RESOLUTION_RECOVERY_PATCH" 2>/dev/null; then
+if [ "$motion_applied" = false ] && ! apply_horizon_patch --reverse --check "$RESOLUTION_RECOVERY_PATCH" 2>/dev/null; then
     apply_horizon_patch "$RESOLUTION_RECOVERY_PATCH"
 fi
 if ! apply_horizon_patch --reverse --check "$TOUCH_COORDS_PATCH" 2>/dev/null; then
@@ -650,6 +660,9 @@ if [ "$clarity_applied" = false ]; then
 fi
 if [ "$stability_applied" = false ]; then
     apply_horizon_patch "$SHADER_STABILITY_PATCH"
+fi
+if [ "$motion_applied" = false ]; then
+    apply_horizon_patch "$SHADER_MOTION_PATCH"
 fi
 python3 "$ROOT/scripts/brand-client.py" "$HORIZON_DIR"
 

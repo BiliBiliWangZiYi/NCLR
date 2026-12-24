@@ -6,13 +6,13 @@ import wgpu as w
 device = w.gpu.request_adapter_sync().request_device_sync()
 code = (Path(sys.argv[1]) / "crates/horizon-client-render/src/gfx/pack_post.wgsl").read_text()
 start = code.index("{", code.index("fn fs_copy("))
-end = code.index("}", start)
+end = code.index("\n}", start) + 1
 reference = code[:start+1] + "return textureSample(source, linear, v.uv);" + code[end:]
 sampler = device.create_sampler(min_filter="linear", mag_filter="linear")
 
 
-def texture(width):
-    return device.create_texture(size=(width, width // 2, 1), format="rgba8unorm",
+def texture(width, levels=1):
+    return device.create_texture(mip_level_count=levels, size=(width, width // 2, 1), format="rgba8unorm",
         usage=w.TextureUsage.COPY_SRC | w.TextureUsage.COPY_DST |
               w.TextureUsage.TEXTURE_BINDING | w.TextureUsage.RENDER_ATTACHMENT)
 
@@ -73,7 +73,7 @@ void main() {
 """)
 
 
-def terrain(read, mode, width, *, mag=None, af=1):
+def terrain(read, mode, width, *, mag=None, af=1, levels=1):
     frag = device.create_shader_module(label="fragment", code="""#version 450
 layout(set=0,binding=0) uniform texture2D atlas;
 layout(set=0,binding=2) uniform sampler filt;
@@ -83,10 +83,14 @@ layout(location=0) out vec4 color;
     pipeline = device.create_render_pipeline(layout="auto",
         vertex=dict(module=vertex_module, entry_point="main"),
         fragment=dict(module=frag, entry_point="main", targets=[dict(format="rgba8unorm")]))
-    src, dst = texture(128), texture(width)
+    src, dst = texture(128, levels), texture(width)
     pixels = bytes(c for y in range(64) for x in range(128)
                    for c in (255*(x%2), 255*(y%2), 97, 255))
     device.queue.write_texture(dict(texture=src), pixels, dict(bytes_per_row=512), src.size)
+    for i in range(1, levels):
+        x, y = 128 >> i, 64 >> i
+        device.queue.write_texture(dict(texture=src, mip_level=i), bytes([128, 128, 97, 255]) * (x*y),
+                                   dict(bytes_per_row=x*4), (x, y, 1))
     return draw_quad(pipeline, src, dst, device.create_sampler(
         mag_filter=mag or mode, min_filter=mode, mipmap_filter="linear", max_anisotropy=af))
 
@@ -106,11 +110,11 @@ for mode in ("linear", "nearest"):
 # against the new coverage ramp using the actual magnification filter.
 legacy = helper.replace("    span *= 1.0 + 0.6 * (1.0 - span);", "")
 assert legacy != helper
-helper += legacy.replace("hz_terrainRead", "previousRead")
+helper += legacy.replace("hz_terrainRead", "previousRead").replace("hz_terrainSample", "previousSample")
 for mode, af in (("nearest", 1), ("linear", 4)):
     for width in (64, 128, 192, 256, 384):
-        original = terrain("texture(sampler2D(atlas, filt), uv)", mode, width, af=af)
-        active = terrain("hz_terrainRead(atlas, filt, uv)", mode, width, mag="linear", af=af)
+        original = terrain("texture(sampler2D(atlas, filt), uv)", "linear", width, af=af)
+        active = terrain("hz_terrainRead(atlas, filt, uv)", "linear", width, mag="linear", af=af)
         if width <= 128:
             assert original == active
             continue
@@ -120,10 +124,28 @@ for mode, af in (("nearest", 1), ("linear", 4)):
             frames = []
             for step in range(9):
                 call = f"{fn}(atlas, filt, uv + vec2({step}.0/1024.0, 0.0))"
-                image = terrain(call, mode, width, mag=mag, af=af)
+                image = terrain(call, "linear" if fn == "hz_terrainRead" else mode, width, mag=mag, af=af)
                 frames.append(image[8:width*4-8:4])
             return max(abs(a-b) for x,y in zip(frames,frames[1:]) for a,b in zip(x,y))
         before = sweep("previousRead", mode)
         after = sweep("hz_terrainRead", "linear")
         print("pan", mode, width / 128, before, after)
         assert after < before
+
+
+# Cross LOD zero along Y without moving X. Track only the X stripe channel.
+rust = (Path(sys.argv[1]) / "crates/horizon-client-render/src/gfx/pack_post.rs").read_text()
+desc = rust.split('label: Some("Terrain edge coverage"),')[1].split('..atlas_sampler_descriptor')[0]
+for name in ("mag_filter", "min_filter"):
+    assert f"{name}: wgpu::FilterMode::Linear" in desc
+for extra in ("", ", 0.0", ", dFdx(coord), dFdy(coord)"):
+    def jump(mode):
+        frames = []
+        for scale in (1.99, 2.01):
+            coord = f"(uv * vec2(1.0, {scale}) + vec2(0.0015625, 0.0))"
+            call = f"hz_terrainRead(atlas, filt, coord{extra})".replace("coord", coord)
+            frames.append(terrain(call, mode, 256, mag="linear", levels=7)[8:1016:4])
+        return max(abs(a-b) for a, b in zip(*frames))
+    before, after = jump("nearest"), jump("linear")
+    print("LOD crossing", extra, before, after)
+    assert after <= 3
