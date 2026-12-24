@@ -176,6 +176,13 @@ overlays=(
     fabric-form-input
     fabric-block-behavior
     fabric-content
+    nclr-mobile-performance
+    nclr-frame-work
+    nclr-relief
+    nclr-smooth
+    nclr-play
+    nclr-metal-render
+    nclr-render-reuse
 )
 patches=()
 for overlay in "${overlays[@]}"; do

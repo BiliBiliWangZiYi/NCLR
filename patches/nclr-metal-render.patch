@@ -1,0 +1,512 @@
+--- a/crates/horizon-client-render/src/gfx/pack_post.rs
++++ b/crates/horizon-client-render/src/gfx/pack_post.rs
+@@ -303,11 +303,103 @@
+     TranslucentStep::LateEntities,
+ ];
+ 
++#[derive(Default)]
++struct EntityLists {
++    solid: Vec<usize>,
++    glow: Vec<usize>,
++    mask: Vec<usize>,
++    portal: bool,
++}
++
++impl EntityLists {
++    fn reset(&mut self, total: usize) {
++        self.portal = false;
++        for list in [&mut self.solid, &mut self.glow, &mut self.mask] {
++            list.clear();
++            if list.capacity() > 4096 && total < list.capacity() / 8 {
++                list.shrink_to(total.max(256));
++            }
++        }
++    }
++}
++
++type EntityDraw = super::pack_entities::Draw;
++
++fn classify_entities(lists: &mut [EntityLists; PROGRAMS], draws: &[EntityDraw]) {
++    for list in lists.iter_mut() { list.reset(draws.len()); }
++    for (i, d) in draws.iter().enumerate() {
++        if !d.pack { continue; }
++        let Some(list) = lists.get_mut(d.program) else { continue; };
++        list.portal |= d.portal;
++        if !d.no_depth_write && !d.water_mask { list.solid.push(i); }
++        // These two filters are independent, including for modded material layers.
++        if d.no_depth_write { list.glow.push(i); }
++        if d.water_mask { list.mask.push(i); }
++    }
++}
++
++// Each list already belongs to one pipeline. Preserve order and base-adjusted
++// vertex IDs. Never extend past the repeated-quad index buffer or cross an atlas.
++fn entity_runs<'a>(
++    draws: &'a [EntityDraw],
++    list: &'a [usize],
++    limit: u32,
++) -> impl Iterator<Item = (&'a EntityDraw, u32)> {
++    let mut pending = list;
++    std::iter::from_fn(move || {
++        let (&i, rest) = pending.split_first()?;
++        pending = rest;
++        let first = &draws[i];
++        let mut count = first.quads;
++        while count < limit {
++            let Some((&next, rest)) = pending.split_first() else { break; };
++            let d = &draws[next];
++            if d.portal != first.portal || d.quads > limit - count
++                || u64::from(first.base) + u64::from(count) * 4 != u64::from(d.base)
++            {
++                break;
++            }
++            count += d.quads;
++            pending = rest;
++        }
++        Some((first, count))
++    })
++}
++
++#[test]
++fn entity_bins_keep_order_portals_and_per_draw_boundaries() {
++    let draw = |base| EntityDraw {
++        base, quads: 1, slot: base / 4, program: 0, pack: true, shadow: false,
++        portal: false, water_mask: false, no_depth_write: false,
++    };
++    let mut draws: Vec<_> = (0..9).map(|i| draw(i * 4)).collect();
++    draws[3].portal = true;
++    draws[4].no_depth_write = true;
++    draws[5].water_mask = true;
++    draws[6].pack = false;
++    draws[7].program = 1;
++    let mut bins = <[EntityLists; PROGRAMS]>::default();
++    classify_entities(&mut bins, &draws);
++    assert_eq!(bins[0].solid, [0, 1, 2, 3, 8]);
++    assert_eq!(bins[0].glow, [4]);
++    assert_eq!(bins[0].mask, [5]);
++    assert_eq!(bins[1].solid, [7]);
++    assert!(bins[0].portal);
++    let runs = |limit| entity_runs(&draws, &bins[0].solid, limit)
++        .map(|(d, n)| (d.base, n)).collect::<Vec<_>>();
++    assert_eq!(runs(8), [(0, 3), (12, 1), (32, 1)]);
++    assert_eq!(runs(2), [(0, 2), (8, 1), (12, 1), (32, 1)]);
++    assert_eq!(runs(0).len(), 5);
++    classify_entities(&mut bins, &[]);
++    assert!(bins[0].solid.is_empty() && !bins[0].portal);
++}
++
+ /// Entities, block entities, translucent entity parts and particles a pack draws
+ /// (`pack_entities::ENTITY`... order), after terrain or, `late`, after deferred; Horizon draws
+ /// the others.
+ struct Entities {
+     geometry: PackEntities,
++    lists: Box<[EntityLists; PROGRAMS]>,
+     passes: [Option<Pass>; PROGRAMS],
+     late: [bool; PROGRAMS],
+     /// What draws entities and block entities into the shadow map (2.4).
+@@ -315,6 +407,29 @@
+     shadow_indices: [Vec<usize>; 2],
+     /// Only the player, only block entities that emit light (3.2).
+     only: (bool, bool),
++}
++
++// Merging changes primitive numbering and base vertex, but not the
++// absolute vertex index. Check translated entry inputs, including structs.
++fn uses_draw_boundary(module: &naga::Module) -> bool {
++    let sensitive = |binding: &Option<naga::Binding>| matches!(binding,
++        Some(naga::Binding::BuiltIn(naga::BuiltIn::PrimitiveIndex
++            | naga::BuiltIn::BaseVertex | naga::BuiltIn::DrawIndex)));
++    module.entry_points.iter().any(|entry| {
++        entry.function.arguments.iter().any(|arg| {
++            sensitive(&arg.binding) || matches!(&module.types[arg.ty].inner,
++                naga::TypeInner::Struct { members, .. } if members.iter().any(|m| sensitive(&m.binding)))
++        })
++    })
++}
++
++#[test]
++fn primitive_index_blocks_coalescing() {
++    let module = naga::front::wgsl::parse_str(
++        "enable primitive_index; struct Input { @builtin(primitive_index) index: u32 }
++         @fragment fn main(i: Input) -> @location(0) u32 { return i.index; }",
++    ).unwrap();
++    assert!(uses_draw_boundary(&module));
+ }
+ 
+ impl Entities {
+@@ -534,6 +649,8 @@
+     mipmaps: u16,
+     /// Reads the per-draw block (`DrawUniforms`).
+     draw: bool,
++    merge_indexed: bool,
++    samples_depth2: bool,
+     /// What `texture` reads instead of the block atlas.
+     atlas: Option<wgpu::TextureView>,
+     material_maps: bool,
+@@ -765,6 +882,8 @@
+     depth1: bool,
+     /// A program after the hand reads `depthtex2`: it is copied before the hand.
+     depth2: bool,
++    // True only after the opaque pass has captured a common hand-free snapshot.
++    shared_hand_depth: bool,
+     /// Translucent terrain reads the boats' water patches (`Targets::water_mask`).
+     water_mask: bool,
+     /// The water patches' depth holds patches (or was never cleared): cleared before the next
+@@ -2071,6 +2190,9 @@
+     let interface = &program.interface;
+     let draw = interface.draw;
+     let storage = !interface.images.is_empty() || !interface.buffers.is_empty();
++    let merge_indexed = !draw && !storage
++        && !uses_draw_boundary(&program.vertex)
++        && !uses_draw_boundary(&program.fragment);
+     if storage && !pack.gpu.fragment_storage {
+         notes.push(format!(
+             "{}: this GPU can't write images from a fragment shader; skipped",
+@@ -2401,6 +2523,7 @@
+         water_mask,
+         no_depth_write,
+         layout,
++        samples_depth2: samplers.iter().any(|s| s.source == Source::Depth2),
+         samplers,
+         writes,
+         flip,
+@@ -2409,6 +2532,7 @@
+         written,
+         mipmaps: p.mipmaps,
+         draw,
++        merge_indexed,
+         atlas: geometry.and_then(|g| g.atlas.clone()),
+         terrain_edges,
+         material_maps: geometry.is_some_and(|g| g.material_maps) || atlas_maps,
+@@ -2553,6 +2677,7 @@
+         water_mask: None,
+         no_depth_write: None,
+         layout,
++        samples_depth2: samplers.iter().any(|s| s.source == Source::Depth2),
+         samplers,
+         writes: Vec::new(),
+         flip: 0,
+@@ -2563,6 +2688,7 @@
+         written,
+         mipmaps: 0,
+         draw: false,
++        merge_indexed: false,
+         atlas: None,
+         terrain_edges: false,
+         material_maps: atlas_maps,
+@@ -3172,6 +3298,7 @@
+             .filter(|_| (entity_passes.iter().chain(&shadow_entities)).any(Option::is_some))
+             .map(|geometry| Entities {
+                 geometry,
++                lists: Box::default(),
+                 passes: entity_passes,
+                 late,
+                 shadow: shadow_entities,
+@@ -3676,6 +3803,7 @@
+             hand_water,
+             depth1,
+             depth2,
++            shared_hand_depth: false,
+             water_mask,
+             water_mask_dirty: true,
+             shadow_targets,
+@@ -3862,6 +3990,7 @@
+         self.export_depth_since = None;
+         self.targets = None;
+         self.main = 0;
++        self.shared_hand_depth = false;
+         self.mips_valid = 0;
+         self.rgb_unset = true;
+         self.final_target = None;
+@@ -3944,6 +4073,18 @@
+                 }
+             }
+         }
++        self.bind_snapshot(device, queue, pass, out)
++    }
++
++    // Portal and normal groups are bound consecutively before either draws.
++    // Only the atlas and uniforms differ; their input snapshots are identical.
++    fn bind_snapshot(
++        &self,
++        device: &wgpu::Device,
++        queue: &wgpu::Queue,
++        pass: &mut Pass,
++        out: [u32; 2],
++    ) -> wgpu::BindGroup {
+         let fog = self.uniforms.fog();
+         // Our block members first (`hz_target`, `hz_fog_color`, `hz_fog`, `hz_depth_linear`),
+         // then the pack's.
+@@ -4002,7 +4143,8 @@
+         };
+         let key = u64::from(main & pass.reads)
+             | u64::from(current) << 16
+-            | u64::from(shadow_main & pass.shadow_reads) << 32;
++            | u64::from(shadow_main & pass.shadow_reads) << 32
++            | u64::from(self.shared_hand_depth && pass.samples_depth2) << 48;
+         let shadow_copied = shadow_copies(pass);
+         let group = pass.groups.entry(key).or_insert_with(|| {
+             let mut entries = vec![wgpu::BindGroupEntry {
+@@ -4068,7 +4210,11 @@
+                         }
+                         _ => &targets.depth,
+                     },
+-                    Source::Depth2 => match &targets.depth2 {
++                    Source::Depth2 => match if self.shared_hand_depth {
++                        &targets.depth1
++                    } else {
++                        &targets.depth2
++                    } {
+                         Some(d)
+                             if matches!(
+                                 pass.group,
+@@ -4424,7 +4570,7 @@
+     /// Entities, block entities, translucent entity parts and particles with the pack's
+     /// programs, those drawn before deferred (`Early`), between deferred and translucent terrain
+     /// (`PreWater`), or after translucent terrain (`Late`): each run `prepare_entities` kept
+-    /// is one draw with its own `entityId` or `blockEntityId` and `entityColor`.
++    /// keeps its own draw whenever the program reads IDs or entity colour.
+     fn draw_entities(
+         &mut self,
+         device: &wgpu::Device,
+@@ -4444,35 +4590,15 @@
+             else {
+                 continue;
+             };
+-            let mut draws = geometry
+-                .draws
+-                .iter()
+-                .filter(|d| d.pack && d.program == program && !d.water_mask && !d.no_depth_write)
+-                .peekable();
+-            // The beams' glow after their cores, without depth writes: what lies behind it
+-            // still draws later, and the core keeps its depth (`RenderTypes.beaconBeam`). Banner
+-            // patterns likewise after the flags (`RenderTypes.bannerPattern`).
+-            let glows: Vec<_> = (geometry.draws.iter())
+-                .filter(|d| d.pack && d.program == program && d.no_depth_write)
+-                .collect();
+-            let masks: Vec<_> = (geometry.draws.iter())
+-                .filter(|d| d.pack && d.program == program && d.water_mask)
+-                .collect();
+-            if draws.peek().is_none() && glows.is_empty() {
+-                continue;
+-            }
++            let list = &entities.lists[program];
++            if list.solid.is_empty() && list.glow.is_empty() { continue; }
++            let limit = if !pass.merge_indexed || pass.geometry != 0 {
++                0
++            } else {
++                (geometry.indices.size() / 24).min(u64::from(u32::MAX / 6)) as u32
++            };
+             let group = self.bind(device, queue, encoder, pass, size);
+-            let portal_group = self.portal_group(
+-                device,
+-                queue,
+-                encoder,
+-                pass,
+-                size,
+-                geometry
+-                    .draws
+-                    .iter()
+-                    .any(|d| d.pack && d.program == program && d.portal),
+-            );
++            let portal_group = self.portal_group(device, queue, encoder, pass, size, list.portal);
+             {
+                 let mut rp = self.begin(encoder, pass);
+                 rp.set_pipeline(pass.render());
+@@ -4486,7 +4612,7 @@
+                 rp.set_vertex_buffer(0, geometry.vertices());
+                 rp.set_index_buffer(geometry.indices.slice(..), wgpu::IndexFormat::Uint32);
+                 let mut on_portal = false;
+-                for d in draws {
++                for (d, quads) in entity_runs(&geometry.draws, &list.solid, limit) {
+                     if let Some(portal) = &portal_group
+                         && d.portal != on_portal
+                     {
+@@ -4496,26 +4622,26 @@
+                     if pass.draw {
+                         rp.set_bind_group(2, &geometry.group, &[geometry.offset(d.slot)]);
+                     }
+-                    rp.draw_indexed(0..d.quads * 6, d.base as i32, 0..1);
++                    rp.draw_indexed(0..quads * 6, d.base as i32, 0..1);
+                 }
+-                if !glows.is_empty() {
++                if !list.glow.is_empty() {
+                     if on_portal {
+                         rp.set_bind_group(0, &group, &[]);
+                     }
+                     let glow = pass.no_depth_write.as_ref().and_then(|p| p.get());
+                     rp.set_pipeline(glow.unwrap_or_else(|| pass.render()));
+-                    for d in &glows {
++                    for (d, quads) in entity_runs(&geometry.draws, &list.glow, limit) {
+                         if pass.draw {
+                             rp.set_bind_group(2, &geometry.group, &[geometry.offset(d.slot)]);
+                         }
+-                        rp.draw_indexed(0..d.quads * 6, d.base as i32, 0..1);
++                        rp.draw_indexed(0..quads * 6, d.base as i32, 0..1);
+                     }
+                 }
+             }
+             // The boats' water patches, depth only, into their own depth: translucent terrain
+             // discards what lies behind them, and the frame's depth stays the pack's.
+             if let Some(mask) = pass.water_mask.as_ref().and_then(|m| m.get())
+-                && !masks.is_empty()
++                && !list.mask.is_empty()
+                 && self
+                     .targets
+                     .as_ref()
+@@ -4532,11 +4658,11 @@
+                 rp.set_bind_group(1, &geometry.table_group, &[]);
+                 rp.set_vertex_buffer(0, geometry.vertices());
+                 rp.set_index_buffer(geometry.indices.slice(..), wgpu::IndexFormat::Uint32);
+-                for d in &masks {
++                for (d, quads) in entity_runs(&geometry.draws, &list.mask, limit) {
+                     if pass.draw {
+                         rp.set_bind_group(2, &geometry.group, &[geometry.offset(d.slot)]);
+                     }
+-                    rp.draw_indexed(0..d.quads * 6, d.base as i32, 0..1);
++                    rp.draw_indexed(0..quads * 6, d.base as i32, 0..1);
+                 }
+                 drop(rp);
+                 self.water_mask_dirty = true;
+@@ -4558,10 +4684,10 @@
+         size: [u32; 2],
+         wanted: bool,
+     ) -> Option<wgpu::BindGroup> {
+-        let atlas = pass.atlas.clone().or_else(|| self.atlas.clone())?;
+         if !wanted || self.portal_rect[2] <= 0.0 {
+             return None;
+         }
++        let atlas = pass.atlas.as_ref().or(self.atlas.as_ref())?;
+         if self
+             .portal_texture
+             .as_ref()
+@@ -4591,7 +4717,7 @@
+         });
+         let saved_ubo = std::mem::replace(&mut pass.ubo, portal_ubo);
+         let groups = std::mem::replace(&mut pass.groups, std::mem::take(&mut pass.portal_groups));
+-        let group = self.bind(device, queue, encoder, pass, size);
++        let group = self.bind_snapshot(device, queue, pass, size);
+         pass.portal_groups = std::mem::replace(&mut pass.groups, groups);
+         pass.portal_ubo = Some(std::mem::replace(&mut pass.ubo, saved_ubo));
+         pass.atlas = saved_atlas;
+@@ -4639,7 +4765,12 @@
+             let Some(pass) = pass else { continue; };
+             if indices[program].is_empty() { continue; }
+             let portal = portals[program];
+-            let draws = indices[program].iter().map(|&i| &geometry.draws[i]);
++            let limit = if !pass.merge_indexed || pass.geometry != 0 {
++                0
++            } else {
++                (geometry.indices.size() / 24).min(u64::from(u32::MAX / 6)) as u32
++            };
++            let draws = entity_runs(&geometry.draws, &indices[program], limit);
+             let group = self.bind(device, queue, encoder, pass, size);
+             let portal_group = self.portal_group(device, queue, encoder, pass, size, portal);
+             let mut on_portal = false;
+@@ -4654,7 +4785,7 @@
+             rp.set_bind_group(1, &geometry.table_group, &[]);
+             rp.set_vertex_buffer(0, geometry.vertices());
+             rp.set_index_buffer(geometry.indices.slice(..), wgpu::IndexFormat::Uint32);
+-            for d in draws {
++            for (d, quads) in draws {
+                 if let Some(portal) = &portal_group
+                     && d.portal != on_portal
+                 {
+@@ -4669,9 +4800,9 @@
+                     // vertex `c` past the run's first quad's six (`geometry_inputs`), one
+                     // instance per triangle the stage can emit.
+                     let first = d.base / 4 * 6;
+-                    rp.draw(first..first + d.quads * 6, 0..pass.geometry);
++                    rp.draw(first..first + quads * 6, 0..pass.geometry);
+                 } else {
+-                    rp.draw_indexed(0..d.quads * 6, d.base as i32, 0..1);
++                    rp.draw_indexed(0..quads * 6, d.base as i32, 0..1);
+                 }
+             }
+         }
+@@ -4713,6 +4844,7 @@
+             skin,
+             motion,
+         );
++        classify_entities(&mut e.lists, &e.geometry.draws);
+     }
+ 
+     /// Every stage a posable subject can use must have a compiled fallback.
+@@ -4797,8 +4929,10 @@
+         self.draw_entities(device, queue, encoder, size, EntityPhase::Early);
+         self.draw_lines(device, queue, encoder, size);
+         self.draw_clouds(device, queue, encoder, size);
+-        // Only depth2 excludes the opaque first-person hand.
+-        if let Some(t) = &self.targets
++        // PackHand::prepare emits no geometry for an empty hand. Keep depth1
++        // as the only snapshot in that case, including for attached compute.
++        let share = self.depth1 && self.depth2 && frame.hand.is_empty();
++        if !share && let Some(t) = &self.targets
+             && let Some((copy, _)) = &t.depth2
+         {
+             encoder.copy_texture_to_texture(
+@@ -4808,6 +4942,7 @@
+             );
+         }
+         self.draw_hand(device, queue, encoder, size, frame);
++        self.shared_hand_depth = share;
+         // Depth1 includes that hand, but still precedes translucent terrain.
+         if let Some(t) = &self.targets
+             && let Some((copy, _)) = &t.depth1
+@@ -5686,6 +5821,7 @@
+         let Some(targets) = &self.targets else {
+             return false;
+         };
++        self.shared_hand_depth = false;
+         // Every frame starts on A. A buffer that isn't cleared and ended the last frame on B has B
+         // copied back to A, and B keeps what was last written into it: a model that fits Iris 1.11.7's
+         // values in probe packs of our own (#9009), not a documented Iris rule. colortex0's A is
+--- a/crates/horizon-client-render/src/gfx/pack_post/depth_test.rs
++++ b/crates/horizon-client-render/src/gfx/pack_post/depth_test.rs
+@@ -416,11 +416,11 @@
+     if hand {
+         frame.hand = &quad;
+     }
+-    let actual = gpu.render(
++    let mut render = |frame: &Frame<'_>| gpu.render(
+         &mut post,
+         &color,
+         &depth,
+-        &frame,
++        frame,
+         &mut |rp, list, _, _, _| {
+             if list == TerrainList::Solid || (water && list == TerrainList::Translucent) {
+                 rp.set_vertex_buffer(0, vertices.slice(..));
+@@ -428,7 +428,14 @@
+             }
+         },
+     );
++    let actual = render(&frame);
+     all_pixels(&actual, expected, &format!("{sampler} {stage:?} {scene:?}"));
++    if hand && water && sampler == "all" && stage == Stage::Fragment {
++        frame.hand = &[];
++        all_pixels(&render(&frame), [102, 179, 179, 255], "no hand, shared depth");
++        frame.hand = &quad;
++        all_pixels(&render(&frame), expected, "hand restored, separate depth");
++    }
+ }
+ 
+ #[test]
+--- a/crates/horizon-client-render/src/gfx.rs
++++ b/crates/horizon-client-render/src/gfx.rs
+@@ -13479,7 +13479,14 @@
+                             depth: target(
+                                 "Water mirror depth",
+                                 wgpu::TextureFormat::Depth32Float,
+-                                wgpu::TextureUsages::RENDER_ATTACHMENT,
++                                // Only cleared and discarded in this pass. The sampled
++                                // mirror colour and the world's depth stay persistent.
++                                if cfg!(target_os = "ios") {
++                                    wgpu::TextureUsages::RENDER_ATTACHMENT
++                                        | wgpu::TextureUsages::TRANSIENT_ATTACHMENT
++                                } else {
++                                    wgpu::TextureUsages::RENDER_ATTACHMENT
++                                },
+                             ),
+                         }
+                     });

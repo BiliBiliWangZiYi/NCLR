@@ -1,0 +1,313 @@
+--- a/crates/horizon-client/src/game.rs
++++ b/crates/horizon-client/src/game.rs
+@@ -266,7 +266,7 @@
+ };
+ 
+ /// A frame's finished meshes up to this many upload at once, unqueued.
+-const AUTO_UPLOADS_AT_ONCE: usize = 8;
++const AUTO_UPLOADS_AT_ONCE: usize = 1;
+ #[cfg(test)]
+ thread_local! {
+     /// A test sets this to run `Game::with_level_at_class` as plain `with_level`, the reference its
+@@ -9120,7 +9120,7 @@
+         lines.extend(g.lines);
+         let on_top = g.on_top;
+         pr.lap("pr_debug");
+-        let visuals = if self.title.is_none() {
++        let mut visuals = if self.title.is_none() {
+             self.native_frame_visuals(alpha, &mut lines)
+         } else {
+             native_visuals::FrameVisuals::default()
+@@ -9539,7 +9539,7 @@
+         if title {
+             self.dynamic_lights.clear();
+         } else {
+-            self.gather_dynamic_lights(camera, alpha);
++            self.gather_dynamic_lights(camera, alpha, &mut visuals.item_lights);
+         }
+         pr.lap("pr_lights");
+         pack_inputs.frame_timing = self.frame_timing();
+--- a/crates/horizon-client-render/src/hud.rs
++++ b/crates/horizon-client-render/src/hud.rs
+@@ -4277,16 +4277,69 @@
+     /// window (`Renderer::screenshot_quality`).
+     pub zoom: f32,
+ }
++// Keep native coordinates. Pad for 16px refraction, RGB split, blur and filtering.
++fn glass_regions(vertices: &[HudVertex], scale: f32, w: u32, h: u32) -> ([[u32; 4]; 8], usize) {
++    let full = [0, 0, w, h];
++    let mut regions = [full; 8];
++    let mut n = 0usize;
++    for tri in vertices.chunks(3) {
++        if !tri.iter().any(|v| v.uv[0] == -64.0) { continue; }
++        let mut a = [w, h, 0, 0];
++        for v in tri {
++            for i in 0..2 {
++                let x = v.pos[i] * scale;
++                if !x.is_finite() || scale <= 0.0 { return ([full; 8], 1); }
++                a[i] = a[i].min((x - 24.0).floor() as u32);
++                a[i+2] = a[i+2].max(((x + 24.0).ceil() as u32).min(full[i+2]));
++            }
++        }
++        if a[0] >= a[2] || a[1] >= a[3] { continue; }
++        let mut i = 0;
++        while i < n {
++            let b = regions[i];
++            if a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3] {
++                a = [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])];
++                n -= 1;
++                regions[i] = regions[n];
++                i = 0;
++            } else {
++                i += 1;
++            }
++        }
++        if n == regions.len() { return ([full; 8], 1); }
++        regions[n] = a;
++        n += 1;
++    }
++    (regions, n)
++}
++
++#[test]
++fn glass_bounds_keep_zoom_and_filter_padding() {
++    let mut v = <HudVertex as bytemuck::Zeroable>::zeroed();
++    v.uv[0] = -64.0;
++    let mut vs = [v; 6];
++    vs[2].pos = [20.0, 10.0];
++    for v in &mut vs[3..] { v.pos = [100.0, 100.0]; }
++    let (areas, n) = glass_regions(&vs, 2.0, 210, 210);
++    assert_eq!(&areas[..n], &[[0,0,64,44], [176,176,210,210]]);
++    assert_eq!(glass_regions(&[], 1.0, 210, 210).1, 0);
++}
++
+ impl HudRenderer {
+     // Capture once before HUD submission, never sample an active render attachment.
+     pub(crate) fn capture_glass(&mut self, device: &wgpu::Device, encoder: &mut wgpu::CommandEncoder,
+         frame: &wgpu::Texture, batch: &HudBatch, layered: bool) {
+         if layered || !frame.usage().contains(wgpu::TextureUsages::COPY_SRC)
+-            || !batch.vertices.iter().any(|v| v.uv[0] == -64.0) {
++        {
+             self.glass = None;
+             return;
+         }
+         let size = frame.size();
++        let (regions, count) = glass_regions(&batch.vertices, batch.scale * self.zoom, size.width, size.height);
++        if count == 0 {
++            self.glass = None;
++            return;
++        }
+         let format = frame.format().remove_srgb_suffix();
+         if self.glass.as_ref().is_none_or(|(t, _)| t.size() != size || t.format() != format) {
+             let copy = device.create_texture(&wgpu::TextureDescriptor {
+@@ -4338,7 +4391,15 @@
+             self.glass = Some((copy, group));
+         }
+         let copy = &self.glass.as_ref().unwrap().0;
+-        encoder.copy_texture_to_texture(frame.as_image_copy(), copy.as_image_copy(), size);
++        for &[x, y, right, bottom] in &regions[..count] {
++            let mut src = frame.as_image_copy();
++            let mut dst = copy.as_image_copy();
++            src.origin = wgpu::Origin3d { x, y, z: 0 };
++            dst.origin = src.origin;
++            encoder.copy_texture_to_texture(src, dst, wgpu::Extent3d {
++                width: right - x, height: bottom - y, depth_or_array_layers: 1,
++            });
++        }
+     }
+ 
+     fn hud_group(&self) -> &wgpu::BindGroup {
+--- a/crates/horizon-client/src/game/modding/native_visuals.rs
++++ b/crates/horizon-client/src/game/modding/native_visuals.rs
+@@ -5,7 +5,7 @@
+ /// lights only after particle extraction, so removed particles cannot displace them.
+ #[derive(Default)]
+ pub(super) struct FrameVisuals {
+-    item_lights: Vec<mod_api::ColoredLight>,
++    pub(super) item_lights: Vec<mod_api::ColoredLight>,
+     mod_lights: Vec<mod_api::ColoredLight>,
+ }
+ 
+@@ -54,26 +54,6 @@
+         lines: &mut Vec<gizmos::Line>,
+     ) -> FrameVisuals {
+         let mut visuals = FrameVisuals::default();
+-        // Held and dropped items whose block the pack's `[[lights]]` colour shine in that colour,
+-        // as far as their dynamic light reaches.
+-        if let Some(renderer) = self.renderer.as_ref().filter(|r| r.has_light_colors()) {
+-            for (source, item) in self.dynamic_light_sources(alpha) {
+-                let Some(color) = item.and_then(|i| renderer.light_color(i)) else {
+-                    continue;
+-                };
+-                let top = color[0].max(color[1]).max(color[2]);
+-                if source.level == 0 || top <= 0.0 {
+-                    continue;
+-                }
+-                let [r, g, b] = color.map(|c| (c / top * 255.0).round() as u32);
+-                visuals.item_lights.push(mod_api::ColoredLight::new(
+-                    source.at.to_array(),
+-                    r << 16 | g << 8 | b,
+-                    f32::from(source.level),
+-                    1.0,
+-                ));
+-            }
+-        }
+         let Some(player) = self.native_player() else {
+             return visuals;
+         };
+--- a/crates/horizon-client/src/game/interface/dynamic_lights.rs
++++ b/crates/horizon-client/src/game/interface/dynamic_lights.rs
+@@ -106,15 +106,32 @@
+         })
+     }
+     /// The nearest MAX sources, without building an intermediate list or owning item names.
+-    pub(super) fn gather_dynamic_lights(&mut self, camera: DVec3, alpha: f64) {
++    pub(super) fn gather_dynamic_lights(&mut self, camera: DVec3, alpha: f64, colors: &mut Vec<mod_api::ColoredLight>) {
+         if !self.settings.extras.dynamic_lights {
+             self.dynamic_lights.clear();
+             return;
+         }
+         let _span = horizon_client::spans::guard("pr_light_gather");
+         let mut out = std::mem::take(&mut self.dynamic_lights);
++        let renderer = self.renderer.as_ref().filter(|r| r.has_light_colors());
+         dynamic_light::select_iter(
+-            self.dynamic_light_sources(alpha).map(|(s, _)| s),
++            self.dynamic_light_sources(alpha).map(|(source, item)| {
++                let Some(color) = renderer.and_then(|renderer| item.and_then(|i| renderer.light_color(i))) else {
++                    return source;
++                };
++                let top = color[0].max(color[1]).max(color[2]);
++                if source.level == 0 || top <= 0.0 {
++                    return source;
++                }
++                let [r, g, b] = color.map(|c| (c / top * 255.0).round() as u32);
++                colors.push(mod_api::ColoredLight::new(
++                    source.at.to_array(),
++                    r << 16 | g << 8 | b,
++                    f32::from(source.level),
++                    1.0,
++                ));
++                source
++            }),
+             camera,
+             &mut out,
+         );
+--- a/crates/horizon-client-render/src/gfx/pack_post.rs
++++ b/crates/horizon-client-render/src/gfx/pack_post.rs
+@@ -4609,29 +4609,25 @@
+             return;
+         };
+         let geometry = &entities.geometry;
++        // Bound each program's draw range and detect portal use in a single pass.
++        let mut spans = [(usize::MAX, 0usize, false); 2];
++        for (i, d) in geometry.draws.iter().enumerate() {
++            if d.shadow && let Some(span) = spans.get_mut(super::pack_entities::shadow_program(d.program)) {
++                span.0 = span.0.min(i);
++                span.1 = i + 1;
++                span.2 |= d.portal;
++            }
++        }
+         for (program, pass) in entities.shadow.iter_mut().enumerate() {
+             let Some(pass) = pass else {
+                 continue;
+             };
+-            let mut draws = (geometry.draws.iter())
+-                .filter(|d| d.shadow && super::pack_entities::shadow_program(d.program) == program)
+-                .peekable();
+-            if draws.peek().is_none() {
+-                continue;
+-            }
++            let (start, end, portal) = spans[program];
++            if start >= end { continue; }
++            let draws = geometry.draws[start..end].iter()
++                .filter(|d| d.shadow && super::pack_entities::shadow_program(d.program) == program);
+             let group = self.bind(device, queue, encoder, pass, size);
+-            let portal_group = self.portal_group(
+-                device,
+-                queue,
+-                encoder,
+-                pass,
+-                size,
+-                (geometry.draws.iter()).any(|d| {
+-                    d.shadow
+-                        && super::pack_entities::shadow_program(d.program) == program
+-                        && d.portal
+-                }),
+-            );
++            let portal_group = self.portal_group(device, queue, encoder, pass, size, portal);
+             let mut on_portal = false;
+             let mut rp = self.begin(encoder, pass);
+             rp.set_pipeline(pass.render());
+--- a/crates/horizon-client-render/src/gfx.rs
++++ b/crates/horizon-client-render/src/gfx.rs
+@@ -8372,6 +8372,11 @@
+         frame_gen::pacing::real_limit(hz, self.frame_gen.share())
+     }
+ 
++    pub fn active_generation_limit(&self, hz: u32) -> Option<u32> {
++        let share = self.frame_generation_share().filter(|v| *v > 0.0)?;
++        Some(frame_gen::pacing::real_limit(hz, Some(share)))
++    }
++
+     pub fn tune_frame_generation(&mut self, hz: u32, cpu_ms: f32, frame_ms: f32) {
+         let active = self.frame_gen.on;
+         if active && self.frame_gen.share().is_none() {
+--- a/crates/horizon-client/src/game/interface/options.rs
++++ b/crates/horizon-client/src/game/interface/options.rs
+@@ -1004,9 +1004,9 @@
+         #[cfg(target_os = "ios")]
+         let paced = if let Some(r) = self.renderer.as_ref()
+             && self.settings.horizon.frame_generation != horizon_client::graphics::FrameGeneration::Off
+-            && r.frame_generation_share().is_some_and(|share| share > 0.0)
++            && let Some(limit) = r.active_generation_limit(super::frame_autotune::display_fps())
+         {
+-            battery.min(r.frame_generation_limit(super::frame_autotune::display_fps()) as i32)
++            battery.min(limit as i32)
+         } else {
+             battery
+         };
+--- a/crates/horizon-client/src/game/runtime/frame_autotune.rs
++++ b/crates/horizon-client/src/game/runtime/frame_autotune.rs
+@@ -9,6 +9,8 @@
+ 
+ #[cfg(target_os = "ios")]
+ pub(super) fn display_fps() -> u32 {
++    let hint = crate::entry::DISPLAY_HINT.load(std::sync::atomic::Ordering::Relaxed);
++    if hint != 0 { return hint; }
+     static FPS: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+     *FPS.get_or_init(|| match std::env::var("HORIZON_IOS_FPS").as_deref() {
+         Ok("60") => 60,
+@@ -94,9 +96,9 @@
+         #[cfg(target_os = "ios")]
+         let target_fps = if g.frame_generation
+             != horizon_client::graphics::FrameGeneration::Off
+-            && r.frame_generation_share().is_some_and(|share| share > 0.0)
++            && let Some(limit) = r.active_generation_limit(display_fps())
+         {
+-            g.target_fps.min(r.frame_generation_limit(display_fps()))
++            g.target_fps.min(limit)
+         } else {
+             g.target_fps
+         };
+--- a/crates/horizon-mod-wasm/src/legacy_abi1.rs
++++ b/crates/horizon-mod-wasm/src/legacy_abi1.rs
+@@ -260,7 +260,9 @@
+     mapped_id: u32,
+     input: &[u8],
+ ) -> Option<Vec<u8>> {
+-    if crate::boundary::import_id("Registrar", "add_dimension") == Some(mapped_id) {
++    static DIMENSION: LazyLock<Option<u32>> =
++        LazyLock::new(|| crate::boundary::import_id("Registrar", "add_dimension"));
++    if *DIMENSION == Some(mapped_id) {
+         return transcode_pre_87_dimension_settings(input);
+     }
+     None
+--- a/crates/horizon-client/src/entry.rs
++++ b/crates/horizon-client/src/entry.rs
+@@ -1178,3 +1178,6 @@
+         assert!(super::installation_refusals(&[]).is_empty());
+     }
+ }
++
++#[cfg(target_os = "ios")]
++pub static DISPLAY_HINT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
