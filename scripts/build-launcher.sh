@@ -118,6 +118,7 @@ sources = [
     root / "patches/nclr-shader-motion.patch",
     root / "patches/nclr-shader-steady.patch",
     root / "patches/nclr-shader-detail.patch",
+    root / "patches/nclr-shader-angle.patch",
     root / "patches/nclr-mobile-guest-stack.patch",
     root / "patches/nclr-switcher-cycle.patch",
     root / "patches/nclr-wasm-call-budget.patch",

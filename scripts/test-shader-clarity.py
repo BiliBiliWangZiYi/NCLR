@@ -1,5 +1,6 @@
 """Offscreen check of both Java pack output orientations. Python wgpu 0.33."""
 import ast
+import math
 import sys
 from pathlib import Path
 import wgpu as w
@@ -51,7 +52,7 @@ def contrast(data, width):
 
 
 for vertex in ("vs_screen", "vs_uv"):
-    for width in (64, 80, 96, 112, 128, 192, 256, 384):
+    for width in (64, 80, 96, 112, 128, 130, 132, 144, 192, 256, 384):
         old, new = (render(shader, vertex, width) for shader in (reference, code))
         assert old[2::4] == new[2::4] and old[3::4] == new[3::4]
         assert (new[1] < new[-3]) == (vertex == "vs_screen")
@@ -212,7 +213,7 @@ def fxaa(entry, width):
 old, new = (contrast(fxaa(entry, 128)[512*30:], 128) for entry in ("fs_fxaa", "fs_pack_fxaa"))
 print("FXAA diagonal contrast", old, new)
 assert old < new < 127.5
-# At the 80% boundary, reconstruction must agree with the ordinary pack output.
+# At 80%, below the FXAA cutoff, reconstruction must agree with the ordinary pack output.
 copy_module = device.create_shader_module(code=code)
 pipeline = device.create_render_pipeline(layout="auto",
     vertex=dict(module=copy_module, entry_point="vs_screen"),
@@ -251,3 +252,51 @@ for fn in ("hz_terrainNormal", "hz_terrainSpecular"):
     if fn == "hz_terrainSpecular":
         assert far[16:32] == exact[16:32]
 print("LabPBR page, fallback and material channels OK")
+
+
+# Keep the sampled texel fixed while crossing the X/Y footprint boundary.
+def material_centre(fn, sx, sy, x=2.5):
+    coord = (f"(uv - vec2(64.5/128.0, 32.5/64.0)) * vec2({sx}, {sy}) * 4.0"
+             f" + vec2({x}/32.0, 2.5/16.0)")
+    image = terrain(f"{fn}(atlas, filt, {coord})", "nearest", 128,
+                    atlas_data=page, functions=material)
+    offset = (32*128+64)*4
+    return image[offset:offset+4]
+
+
+for fn in ("hz_terrainNormal", "hz_terrainSpecular"):
+    samples = [material_centre(fn, 2.0, y) for y in (1.999, 2.0, 2.001)]
+    print("PBR axis", fn, [p[0] for p in samples])
+    assert all(abs(a-b) <= 1 for a, b in zip(samples[0], samples[-1]))
+    assert 126 <= samples[1][0] <= 129
+
+# A two-texel-wide stripe survives a single pair. Check the wider grazing filter.
+for y in range(16, 32):
+    for x in range(16):
+        page[(128*y+x)*4] = 255*((x//2) % 2)
+wide = [material_centre("hz_terrainSpecular", 4.0, 0.5, x+0.5)[0] for x in range(8)]
+print("wide PBR", wide)
+assert all(126 <= v <= 129 for v in wide)
+
+# Rotate the footprint in screen space, preserving its singular values.
+for degrees in (0, 30, 45, 60):
+    c, s = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+    for major in (1.25, 1.5, 2.0):
+        transform = f"mat2({c},{-s*major*2},{s},{c*major*2})"
+        values = []
+        for bias in (0, -2):
+            row = []
+            for step in range(9):
+                coord = (f"{transform} * (uv-vec2(128.5/256.0,64.5/128.0))"
+                         f" + vec2(0.5, 0.5+{step}.0/256.0)")
+                call = f"hz_terrainRead(atlas, filt, {coord}, {bias}.0)"
+                row.append(terrain(call, "linear", 256, af=2, levels=7)[64*1024+513])
+            values.append(row)
+        print("rotated", degrees, major, [max(r)-min(r) for r in values])
+        assert max(abs(a-b) for a,b in zip(*values)) <= 2
+
+# Below the cutoff, pack FXAA must agree with the regular copy.
+for width in (152, 158):
+    plain = draw_quad(pipeline, src, texture(width), sampler)
+    faded = fxaa("fs_pack_fxaa", width)
+    assert max(abs(a-b) for a,b in zip(plain, faded)) <= 2
