@@ -107,6 +107,7 @@ COMPAT_PATCH="$ROOT/patches/nclr-legacy-waterlogging.patch"
 compat_applied=false
 POINTER_PATCH="$ROOT/patches/nclr-menu-pointer.patch"
 CHAT_PATCH="$ROOT/patches/nclr-chat-keyboard.patch"
+SHADER_STABILITY_PATCH="$ROOT/patches/nclr-shader-stability.patch"
 SHADER_CLARITY_PATCH="$ROOT/patches/nclr-shader-clarity.patch"
 REGLASS_PATCH="$ROOT/patches/nclr-reglass.patch"
 DELIVERY_PATCH="$ROOT/patches/nclr-frame-delivery.patch"
@@ -220,7 +221,12 @@ fi
 
 # Independent shader and GUI overlays are checked on existing engine trees too.
 clarity_applied=false
-if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$SHADER_CLARITY_PATCH" 2>/dev/null; then
+stability_applied=false
+if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$SHADER_STABILITY_PATCH" 2>/dev/null; then
+    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$SHADER_CLARITY_PATCH" "$SHADER_STABILITY_PATCH"
+    stability_applied=true
+    clarity_applied=true
+elif [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$SHADER_CLARITY_PATCH" 2>/dev/null; then
     clarity_applied=true
 fi
 reglass_applied=false
@@ -297,6 +303,9 @@ check_current_overlays() {
     fi
     if [ "$clarity_applied" = true ]; then
         set -- "$@" "$SHADER_CLARITY_PATCH"
+    fi
+    if [ "$stability_applied" = true ]; then
+        set -- "$@" "$SHADER_STABILITY_PATCH"
     fi
     python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$@"
 }
@@ -638,6 +647,9 @@ if [ "$reglass_applied" = false ]; then
 fi
 if [ "$clarity_applied" = false ]; then
     apply_horizon_patch "$SHADER_CLARITY_PATCH"
+fi
+if [ "$stability_applied" = false ]; then
+    apply_horizon_patch "$SHADER_STABILITY_PATCH"
 fi
 python3 "$ROOT/scripts/brand-client.py" "$HORIZON_DIR"
 

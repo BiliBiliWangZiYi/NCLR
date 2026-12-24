@@ -73,7 +73,7 @@ void main() {
 """)
 
 
-def terrain(read, mode, width):
+def terrain(read, mode, width, *, mag=None, af=1):
     frag = device.create_shader_module(label="fragment", code="""#version 450
 layout(set=0,binding=0) uniform texture2D atlas;
 layout(set=0,binding=2) uniform sampler filt;
@@ -87,7 +87,8 @@ layout(location=0) out vec4 color;
     pixels = bytes(c for y in range(64) for x in range(128)
                    for c in (255*(x%2), 255*(y%2), 97, 255))
     device.queue.write_texture(dict(texture=src), pixels, dict(bytes_per_row=512), src.size)
-    return draw_quad(pipeline, src, dst, device.create_sampler(mag_filter=mode, min_filter=mode))
+    return draw_quad(pipeline, src, dst, device.create_sampler(
+        mag_filter=mag or mode, min_filter=mode, mipmap_filter="linear", max_anisotropy=af))
 
 
 for mode in ("linear", "nearest"):
@@ -99,3 +100,30 @@ for mode in ("linear", "nearest"):
         else:
             assert old == new
         print("terrain", mode, width, "OK")
+
+
+# Pan 1/8 texel each frame. Compare the previous one-pixel transition
+# against the new coverage ramp using the actual magnification filter.
+legacy = helper.replace("    span *= 1.0 + 0.6 * (1.0 - span);", "")
+assert legacy != helper
+helper += legacy.replace("hz_terrainRead", "previousRead")
+for mode, af in (("nearest", 1), ("linear", 4)):
+    for width in (64, 128, 192, 256, 384):
+        original = terrain("texture(sampler2D(atlas, filt), uv)", mode, width, af=af)
+        active = terrain("hz_terrainRead(atlas, filt, uv)", mode, width, mag="linear", af=af)
+        if width <= 128:
+            assert original == active
+            continue
+        baseline = terrain("texture(sampler2D(atlas, filt), uv)", "linear", width)
+        assert contrast(active, width) > contrast(baseline, width)
+        def sweep(fn, mag):
+            frames = []
+            for step in range(9):
+                call = f"{fn}(atlas, filt, uv + vec2({step}.0/1024.0, 0.0))"
+                image = terrain(call, mode, width, mag=mag, af=af)
+                frames.append(image[8:width*4-8:4])
+            return max(abs(a-b) for x,y in zip(frames,frames[1:]) for a,b in zip(x,y))
+        before = sweep("previousRead", mode)
+        after = sweep("hz_terrainRead", "linear")
+        print("pan", mode, width / 128, before, after)
+        assert after < before
