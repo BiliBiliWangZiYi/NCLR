@@ -127,6 +127,7 @@ ENTITY_SKINS_PATCH="$ROOT/patches/nclr-entity-skins.patch"
 RECIPE_VIEWER_PATCH="$ROOT/patches/nclr-recipe-viewer.patch"
 MOD_ACTIONS_PATCH="$ROOT/patches/nclr-mob-break-and-placement.patch"
 STRUCTURE_BOUNDS_PATCH="$ROOT/patches/nclr-structure-bounds-api.patch"
+CLIENT_SEED_PATCH="$ROOT/patches/nclr-client-seed-api.patch"
 PERFORMANCE_PATCH="$ROOT/patches/nclr-engine-performance.patch"
 RESOLUTION_RECOVERY_PATCH="$ROOT/patches/nclr-resolution-recovery.patch"
 REMOTE_MESH_PATCH="$ROOT/patches/nclr-remote-mesh.patch"
@@ -218,9 +219,14 @@ elif [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$MOD_ACTIONS
     actions_applied=true
 fi
 
-# Structure bounds extends the frozen mod API and wire contract after RECIPE_VIEWER_PATCH.
+# Structure bounds and client seed extend the frozen mod API and wire contract after RECIPE_VIEWER_PATCH.
 structure_bounds_applied=false
-if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$STRUCTURE_BOUNDS_PATCH" 2>/dev/null; then
+client_seed_applied=false
+if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$CLIENT_SEED_PATCH" 2>/dev/null; then
+    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$PASSENGER_API_PATCH" "$MOD_ACTIONS_PATCH" "$RECIPE_VIEWER_PATCH" "$STRUCTURE_BOUNDS_PATCH" "$CLIENT_SEED_PATCH"
+    structure_bounds_applied=true
+    client_seed_applied=true
+elif [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$STRUCTURE_BOUNDS_PATCH" 2>/dev/null; then
     python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$PASSENGER_API_PATCH" "$MOD_ACTIONS_PATCH" "$RECIPE_VIEWER_PATCH" "$STRUCTURE_BOUNDS_PATCH"
     structure_bounds_applied=true
 fi
@@ -387,6 +393,9 @@ check_current_overlays() {
     fi
     if [ "$structure_bounds_applied" = true ]; then
         set -- "$@" "$STRUCTURE_BOUNDS_PATCH"
+        if [ "$client_seed_applied" = true ]; then
+            set -- "$@" "$CLIENT_SEED_PATCH"
+        fi
     fi
     python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$@"
 }
@@ -752,6 +761,9 @@ if [ "$restart_applied" = false ]; then
 fi
 if [ "$structure_bounds_applied" = false ]; then
     apply_horizon_patch "$STRUCTURE_BOUNDS_PATCH"
+fi
+if [ "$client_seed_applied" = false ]; then
+    apply_horizon_patch "$CLIENT_SEED_PATCH"
 fi
 python3 "$ROOT/scripts/brand-client.py" "$HORIZON_DIR"
 

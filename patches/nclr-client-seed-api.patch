@@ -1,0 +1,128 @@
+diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
+index 6dba6cd6..7b74d5af 100644
+--- a/abi/nclr-wire-contract.json
++++ b/abi/nclr-wire-contract.json
+@@ -1473,7 +1473,7 @@
+     "crates/horizon-mod-vocab/src/host/items.rs": "6ca994b498357fb5463b5777d4d854a7a3bcac29292818b64080c93f032fc626",
+     "crates/horizon-mod-vocab/src/host/keys.rs": "e64e6d07b21c88a76fce9c634a630f959a9d24e29b2bde19952eac95d2b95b51",
+     "crates/horizon-mod-vocab/src/host/level_features.rs": "6030913bb1998725c84213778a5ae06b870e6b7cc51217c7966a77de07393ca4",
+-    "crates/horizon-mod-vocab/src/host/levels.rs": "1c66b63d0051daefe9ae984d4fa268db325207974b283719871c2d991f5d137c",
++    "crates/horizon-mod-vocab/src/host/levels.rs": "ded9578df7654c42b2d2aaa09b1c6f5d98c80494f85968e46dd652cdb30e6f55",
+     "crates/horizon-mod-vocab/src/host/living.rs": "1176153dba4f9bea7923a470ede65979669f0e5c4d3d7d7806efd4786d88c1db",
+     "crates/horizon-mod-vocab/src/host/math.rs": "08234b4cd61d1c418454d91c530d1f5e0acda00e750f6edc806048d8df2e3a5d",
+     "crates/horizon-mod-vocab/src/host/media.rs": "64d7c6a0b07f0d6f85d3c0a353926d9d884ce18773815a034f84e10096292c64",
+diff --git a/crates/horizon-client/src/game/modding/native_level_world.rs b/crates/horizon-client/src/game/modding/native_level_world.rs
+index 83dbc3f7..c7ef2ee3 100644
+--- a/crates/horizon-client/src/game/modding/native_level_world.rs
++++ b/crates/horizon-client/src/game/modding/native_level_world.rs
+@@ -282,10 +282,15 @@ impl Game<'_> {
+         Some(Dim::sea_level_of_id(level.dimension_id()))
+     }
+ 
+-    /// The world's seed (`WorldOptions.seed`), as `/seed` shows it.
++    /// The world's seed (`WorldOptions.seed`), as `/seed` shows it. A client reads the seed
++    /// of the single-player world its integrated server runs; a remote server sends none.
+     pub(super) fn level_seed(&self, level: LevelRef) -> Option<i64> {
+-        self.native_level_world(level)?;
+-        Some(self.level.seed)
++        if self.is_logical_server() {
++            self.native_level_world(level)?;
++            return Some(self.level.seed);
++        }
++        self.native_level_read_world(level)?;
++        self.integrated.as_ref()?.seed()
+     }
+     /// The chunk generator that built this server level (`BuiltInRegistries.CHUNK_GENERATOR`).
+     pub(super) fn level_generator_type(&self, level: LevelRef) -> Option<mod_api::Identifier> {
+diff --git a/crates/horizon-client/src/game/world/integrated.rs b/crates/horizon-client/src/game/world/integrated.rs
+index 141dcf3d..995d7384 100644
+--- a/crates/horizon-client/src/game/world/integrated.rs
++++ b/crates/horizon-client/src/game/world/integrated.rs
+@@ -32,7 +32,7 @@ use std::{
+     net::TcpListener,
+     sync::{
+         Arc, Mutex,
+-        atomic::{AtomicBool, AtomicI32, AtomicU16, AtomicU32, Ordering},
++        atomic::{AtomicBool, AtomicI32, AtomicI64, AtomicU16, AtomicU32, Ordering},
+         mpsc::{Receiver, RecvTimeoutError, Sender, channel, sync_channel},
+     },
+     thread::JoinHandle,
+@@ -136,6 +136,10 @@ struct Flags {
+     /// included: the window lists its station menus by them, as the server
+     /// takes the owner's buttons by them (`stonecutter_table`).
+     stations: Mutex<Option<Arc<horizon_client::stations::StationData>>>,
++    /// The seed of the world the server opened, for the window's client reads
++    /// (`LevelRef::seed`); `seed_known` is false until the world is open.
++    seed: AtomicI64,
++    seed_known: AtomicBool,
+ }
+ 
+ impl Flags {
+@@ -198,6 +202,14 @@ pub(super) struct Integrated {
+     pub rule_registry: Arc<horizon_client::gamerules::RuleRegistry>,
+ }
+ impl Integrated {
++    /// The seed of the world this server opened, once `integrated_open` has it.
++    pub(super) fn seed(&self) -> Option<i64> {
++        self.flags
++            .seed_known
++            .load(Ordering::Acquire)
++            .then(|| self.flags.seed.load(Ordering::Acquire))
++    }
++
+     pub(super) fn clear_placements(&self) {
+         if let Ok(mut queue) = self.flags.placements.lock() {
+             queue.clear();
+@@ -1106,6 +1118,8 @@ impl Game<'_> {
+         self.perf.world_opening();
+         let open_step = startup::step("server.open_world");
+         self.finish_open_world(prepared)?;
++        flags.seed.store(self.level.seed, Ordering::Release);
++        flags.seed_known.store(true, Ordering::Release);
+         drop(open_step);
+         if let Some(sync) = opening.sync {
+             startup::time("server.sync_adopt", || sync.adopt(&self.pack_files()));
+@@ -2444,3 +2458,23 @@ fn placement_requests_are_owner_bound_and_single_use() {
+     assert_eq!(server.take_placement(42, 8, pos, 1), None);
+     assert_eq!(server.take_placement(42, 8, pos, 0), None);
+ }
++
++#[cfg(test)]
++#[test]
++fn the_integrated_handle_shares_the_seed_only_once_the_world_is_open() {
++    let flags = Arc::new(Flags::default());
++    let (tasks, _rx) = channel::<Task>();
++    let server = Integrated {
++        flags: flags.clone(),
++        thread: None,
++        emergency_save: None,
++        tasks,
++        world_name: String::new(),
++        save_folder: String::new(),
++        rule_registry: Arc::new(horizon_client::gamerules::RuleRegistry::vanilla()),
++    };
++    assert_eq!(server.seed(), None);
++    flags.seed.store(-4172144997902289642, Ordering::Release);
++    flags.seed_known.store(true, Ordering::Release);
++    assert_eq!(server.seed(), Some(-4172144997902289642));
++}
+diff --git a/crates/horizon-mod-vocab/src/host/levels.rs b/crates/horizon-mod-vocab/src/host/levels.rs
+index 80f9f98f..1229be86 100644
+--- a/crates/horizon-mod-vocab/src/host/levels.rs
++++ b/crates/horizon-mod-vocab/src/host/levels.rs
+@@ -751,8 +751,13 @@ pub trait LevelsBackend {
+     /// and snow, and maps. None for a stale handle and on a client.
+     #[access(WorldOnly)]
+     fn level_sea_level(&self, level: LevelRef) -> Option<i32>;
+-    /// Side: server.
+-    /// The world's seed (`WorldOptions.seed`), as `/seed` shows it.
++    /// Side: both.
++    /// The world's seed (`WorldOptions.seed`), as `/seed` shows it. On a logical server (or
++    /// the integrated server thread) any loaded level answers its own seed. On a client it
++    /// answers the seed of the single-player world whose integrated server this client runs
++    /// (slime chunks and structure placement can be computed from it); a client on a remote
++    /// server answers None, since the protocol does not send the raw seed. None for a stale
++    /// handle or an unavailable level.
+     #[access(WorldOnly)]
+     fn level_seed(&self, level: LevelRef) -> Option<i64>;
+     /// Side: server.
