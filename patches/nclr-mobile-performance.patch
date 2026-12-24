@@ -1,0 +1,196 @@
+--- a/crates/horizon-mod-wasm/src/lib.rs
++++ b/crates/horizon-mod-wasm/src/lib.rs
+@@ -573,6 +573,8 @@
+             }
+         })
+         .collect();
++    // Release the duplicate native package list before compiling the first group.
++    drop(native);
+     drop(packages_timer);
+     let mut loaded = match budget {
+         Err(why) => Loaded {
+@@ -803,6 +805,21 @@
+         refused,
+         ..Loaded::default()
+     };
++    if groups.is_empty() {
++        return loaded;
++    }
++    let mut packages = packages;
++    if !loaded.refused.is_empty() {
++        let mut needed = vec![false; packages.len()];
++        for &i in groups.iter().flatten() {
++            needed[i] = true;
++        }
++        for (package, keep) in packages.iter_mut().zip(needed) {
++            if !keep {
++                package.module = Vec::new();
++            }
++        }
++    }
+     let engine = match runtime::engine() {
+         Ok(engine) => engine,
+         Err(error) => {
+@@ -884,6 +901,11 @@
+                     last_error = Some(why);
+                 }
+             }
++        }
++        // Groups partition the packages. Keep input bytes through all std retries,
++        // then release them before compiling the next group, even on failure.
++        for &i in &indices {
++            packages[i].module = Vec::new();
+         }
+         match chosen {
+             Some(mods) => {
+--- a/crates/horizon-mod-wasm/src/legacy_abi1.rs
++++ b/crates/horizon-mod-wasm/src/legacy_abi1.rs
+@@ -210,15 +210,38 @@
+     resolved.ok_or_else(|| format!("legacy ABI1: unavailable host call {owner}::{name}"))
+ }
+ 
++// Resolve the frozen callback names once per distinct export table. A missing
++// current ID is a reserved entry point; a missing legacy callback is an error.
++type ExportMap = std::collections::HashMap<u32, (&'static str, Option<u32>)>;
++
++fn export_map(profile: LegacyProfile) -> ExportMap {
++    let mut ids = std::collections::HashMap::new();
++    for row in profile.data()["exports"].as_array().unwrap() {
++        let key = (row[1].as_str().unwrap(), row[2].as_str().unwrap());
++        ids.entry(key).or_insert(row[0].as_u64().unwrap() as u32);
++    }
++    let mut map = ExportMap::new();
++    for &(id, name) in crate::boundary::EXPORT_NAMES {
++        let mapped = name.split_once("::").and_then(|key| ids.get(&key).copied());
++        // Aliases may share an ID (e.g. ItemPart::can_equip). Preserve first match.
++        map.entry(id).or_insert((name, mapped));
++    }
++    map
++}
++
+ pub(crate) fn export(profile: LegacyProfile, id: u32) -> Result<u32, String> {
+-    let profile_data = profile.data();
+-    let Some((_, name)) = crate::boundary::EXPORT_NAMES.iter().find(|(current, _)| *current == id) else {
+-        // INIT, RELEASE, points, and prepared entry IDs occupy reserved ranges.
+-        return Ok(id);
++    static FROZEN: LazyLock<ExportMap> = LazyLock::new(|| export_map(LegacyProfile::Frozen69ab));
++    static MEDIA: LazyLock<ExportMap> = LazyLock::new(|| export_map(LegacyProfile::NclrMedia));
++    let table = match profile {
++        LegacyProfile::Frozen69ab | LegacyProfile::PreMedia => &*FROZEN,
++        // Food only appended imports to the media SDK.
++        LegacyProfile::NclrMedia | LegacyProfile::NclrFood => &*MEDIA,
+     };
+-    profile_data["exports"].as_array().unwrap().iter().find(|row| {
+-        format!("{}::{}", row[1].as_str().unwrap(), row[2].as_str().unwrap()) == *name
+-    }).map(|row| row[0].as_u64().unwrap() as u32).ok_or_else(|| format!("legacy ABI1: callback {name} was not declared by this SDK"))
++    match table.get(&id) {
++        None => Ok(id),
++        Some((_, Some(mapped))) => Ok(*mapped),
++        Some((name, None)) => Err(format!("legacy ABI1: callback {name} was not declared by this SDK")),
++    }
+ }
+ 
+ /// Payload projections for numeric-ID profiles that predate the frozen 87f37a→2da1c007
+@@ -314,6 +337,25 @@
+     }
+ 
+     #[test]
++    fn cached_callbacks_preserve_first_declared_alias() {
++        for profile in [LegacyProfile::Frozen69ab, LegacyProfile::PreMedia,
++                        LegacyProfile::NclrMedia, LegacyProfile::NclrFood] {
++            let mut expected = std::collections::HashMap::new();
++            for row in profile.data()["exports"].as_array().unwrap() {
++                let name = format!("{}::{}", row[1].as_str().unwrap(), row[2].as_str().unwrap());
++                expected.entry(name).or_insert(row[0].as_u64().unwrap() as u32);
++            }
++            let mut seen = std::collections::HashSet::new();
++            for &(id, name) in crate::boundary::EXPORT_NAMES {
++                if seen.insert(id) {
++                    assert_eq!(export(profile, id).ok(), expected.get(name).copied(), "{name}");
++                }
++            }
++            assert_eq!(export(profile, u32::MAX).unwrap(), u32::MAX);
++        }
++    }
++
++    #[test]
+     fn every_profile_import_and_export_is_known_to_the_current_boundary() {
+         for profile in [LegacyProfile::Frozen69ab, LegacyProfile::NclrMedia, LegacyProfile::NclrFood, LegacyProfile::PreMedia] {
+             for (id, row) in profile.data()["imports"].as_array().unwrap().iter().enumerate() {
+--- a/crates/horizon-client-render/src/settings.rs
++++ b/crates/horizon-client-render/src/settings.rs
+@@ -455,6 +455,23 @@
+         // The controller's lines end their load: the settings made from P1's already hold them.
+         crate::gamepad::store::loaded();
+     }
++    #[cfg(any(target_os = "ios", test))]
++    fn mobile_defaults(&mut self, path: &Path) {
++        // A partial settings directory still belongs to the player. Treat IO
++        // errors conservatively and never infer a preset from hardware or FPS.
++        let Some(dir) = path.parent() else { return };
++        if !matches!(path.try_exists(), Ok(false))
++            || !matches!(dir.join(crate::graphics::FILE).try_exists(), Ok(false))
++        {
++            return;
++        }
++        let mipmaps = self.mipmap_levels;
++        let dither = self.horizon.dither_cutout_mips;
++        crate::graphics::apply_preset(crate::graphics::Preset::Performance, self);
++        self.mipmap_levels = mipmaps;
++        self.horizon.dither_cutout_mips = dither;
++    }
++
+     pub fn load(path: &Path) -> Self {
+         let mut horizon = path
+             .parent()
+@@ -526,6 +543,8 @@
+         crate::social::set_share_presence(crate::social::SharePresence::of(
+             settings.file.int("sharePresence").clamp(0, 2) as u8,
+         ));
++        #[cfg(target_os = "ios")]
++        settings.mobile_defaults(path);
+         settings.describe_for_crashes();
+         // Options.load: the backend asked for at startup, what a restart is measured from.
+         Self {
+@@ -1614,11 +1633,41 @@
+         assert_eq!(Settings::default().client_information(10).main_hand, 1);
+     }
+     #[test]
++    fn mobile_defaults_preserve_sampling_and_existing_files() {
++        let dir = scratch("mobile-defaults");
++        let path = dir.join("options.txt");
++        let mut s = Settings::default();
++        let mips = s.mipmap_levels;
++        let dither = s.horizon.dither_cutout_mips;
++        s.mobile_defaults(&path);
++        assert_eq!((s.render_distance, s.simulation_distance), (8, 6));
++        assert_eq!(s.horizon.resolution_scale, 100);
++        assert!(!s.horizon.dynamic_resolution);
++        assert_eq!((s.mipmap_levels, s.horizon.dither_cutout_mips), (mips, dither));
++        for file in [path.clone(), dir.join(crate::graphics::FILE)] {
++            std::fs::write(&file, "").unwrap();
++            s.render_distance = 20;
++            s.horizon.resolution_scale = 90;
++            s.horizon.dynamic_resolution = true;
++            s.mobile_defaults(&path);
++            assert_eq!((s.render_distance, s.horizon.resolution_scale), (20, 90));
++            assert!(s.horizon.dynamic_resolution);
++            std::fs::remove_file(file).unwrap();
++        }
++    }
++
++    #[test]
+     fn graphics_defaults_and_explicit_preferences_survive_loading() {
+         let dir = scratch("graphics-preferences");
+         let path = dir.join("options.txt");
+         let mut chosen = Settings::load(&path);
+         let defaults = Settings::default();
++        #[cfg(target_os = "ios")]
++        let defaults = {
++            let mut s = defaults;
++            s.mobile_defaults(&path);
++            s
++        };
+         assert_eq!(chosen.horizon, defaults.horizon);
+         assert_eq!(chosen.render_distance, defaults.render_distance);
+         assert_eq!(chosen.simulation_distance, defaults.simulation_distance);

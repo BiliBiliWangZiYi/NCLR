@@ -3871,9 +3871,29 @@ static NSInteger const kNCLRWasmMemoryStepMib = 256;
 static NSInteger const kNCLRWasmMemoryMinimumMib = 256;
 static NSInteger const kNCLRWasmMemoryMaximumMib = 4096;
 
-/// The wasm memory limit this device runs with, in MiB. The engine reserves a group's linear
-/// memory up to this limit, so a lower value leaves the iOS process more address space.
+// Match ModList: the last valid per-group limit in the game directory wins.
+static NSInteger NCLRStoredWasmCap(void) {
+    NSString *text = [NSString stringWithContentsOfFile:NCLRModSwitchesPath()
+                                              encoding:NSUTF8StringEncoding error:nil];
+    NSCharacterSet *ws = NSCharacterSet.whitespaceAndNewlineCharacterSet;
+    NSInteger cap = 0;
+    for (NSString *line in [text componentsSeparatedByString:@"\n"]) {
+        NSRange colon = [line rangeOfString:@":"];
+        if (colon.location == NSNotFound) continue;
+        NSString *key = [[line substringToIndex:colon.location] stringByTrimmingCharactersInSet:ws];
+        if (![key isEqualToString:@"wasm.memory_cap_mib"]) continue;
+        NSString *raw = [[line substringFromIndex:colon.location + 1] stringByTrimmingCharactersInSet:ws];
+        NSScanner *scanner = [NSScanner scannerWithString:raw];
+        NSInteger value;
+        if ([scanner scanInteger:&value] && scanner.isAtEnd && value >= 1 && value <= kNCLRWasmMemoryMaximumMib)
+            cap = value;
+    }
+    return cap;
+}
+
 static NSInteger NCLRWasmMemoryMib(void) {
+    NSInteger stored = NCLRStoredWasmCap();
+    if (stored) return stored;
     NSInteger value = [[NSUserDefaults standardUserDefaults] integerForKey:kNCLRWasmMemoryMibKey];
     if (value < kNCLRWasmMemoryMinimumMib || value > kNCLRWasmMemoryMaximumMib) {
         return kNCLRWasmMemoryDefaultMib;
@@ -3885,10 +3905,13 @@ static NSInteger NCLRWasmMemoryMib(void) {
 /// kept beside the mod switches and key bindings the launcher and the game store there.
 static void NCLRWriteWasmMemoryCap(NSInteger mib) {
     NSString *path = NCLRModSwitchesPath();
-    NSString *text = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil] ?: @"";
+    NSString *text = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil];
+    if (!text && [NSFileManager.defaultManager fileExistsAtPath:path]) return;
     NSMutableArray<NSString *> *lines = [NSMutableArray array];
     for (NSString *line in [text componentsSeparatedByString:@"\n"]) {
-        if (line.length == 0 || [line hasPrefix:@"wasm.memory_cap_mib:"]) continue;
+        NSString *key = [[line componentsSeparatedByString:@":"].firstObject
+            stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+        if (line.length == 0 || [key isEqualToString:@"wasm.memory_cap_mib"]) continue;
         [lines addObject:line];
     }
     [lines addObject:[NSString stringWithFormat:@"wasm.memory_cap_mib:%ld", (long)mib]];
@@ -7290,7 +7313,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     NSString *game = NCLRDocuments();
     NCLRCreateDirectory(game);
     // The engine reads the wasm memory limit from horizon-mods.txt when it loads mods.
-    NCLRWriteWasmMemoryCap(NCLRWasmMemoryMib());
+    if (!NCLRStoredWasmCap()) NCLRWriteWasmMemoryCap(NCLRWasmMemoryMib());
     NSInteger guestStack = NCLRGuestStackMiB();
     setenv("NCLR_GUEST_STACK_MIB", guestStack == 32 ? "32" : guestStack == 128 ? "128" : "64", 1);
     NCLRLog(@"WASM guest stack=%ld MiB, worker stack=%ld MiB", (long)guestStack, (long)guestStack + 8);

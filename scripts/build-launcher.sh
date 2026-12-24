@@ -128,6 +128,7 @@ sources = [
     root / "patches/nclr-mobile-guest-stack.patch",
     root / "patches/nclr-switcher-cycle.patch",
     root / "patches/nclr-wasm-call-budget.patch",
+    root / "patches/nclr-mobile-performance.patch",
     root / "patches/nclr-ios-main-stack.patch", root / "patches/nclr-virtual-cursor.patch",
     root / "patches/nclr-direct-touch-cursor.patch",
     root / "patches/nclr-keybinds-touch-preview.patch",

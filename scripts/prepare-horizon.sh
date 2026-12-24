@@ -148,6 +148,7 @@ VISIBILITY_PATCH="$ROOT/patches/nclr-terrain-visibility.patch"
 TERRAIN_GUARDS_PATCH="$ROOT/patches/nclr-terrain-guards.patch"
 PASSENGER_API_PATCH="$ROOT/patches/nclr-entity-passenger-api.patch"
 FRAMEGEN_PATCH="$ROOT/patches/nclr-framegen-performance.patch"
+MOBILE_PERF_PATCH="$ROOT/patches/nclr-mobile-performance.patch"
 GRAPHICS_PREFS_PATCH="$ROOT/patches/nclr-ios-graphics-preferences.patch"
 IOS_RENDER_RESUME_PATCH="$ROOT/patches/nclr-ios-render-resume.patch"
 GAME_LOADING_PATCH="$ROOT/patches/nclr-game-loading.patch"
@@ -382,6 +383,9 @@ check_current_overlays() {
     fi
     if [ "$restart_applied" = true ]; then
         set -- "$@" "$RESTART_PATCH"
+    fi
+    if apply_horizon_patch --reverse --check "$MOBILE_PERF_PATCH" 2>/dev/null; then
+        set -- "$@" "$MOBILE_PERF_PATCH"
     fi
     python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$@"
 }
@@ -750,6 +754,9 @@ for ((i=3; i<${#api_chain[@]}; i++)); do
         apply_horizon_patch "${api_chain[i]}"
     fi
 done
+if ! apply_horizon_patch --reverse --check "$MOBILE_PERF_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$MOBILE_PERF_PATCH"
+fi
 python3 "$ROOT/scripts/brand-client.py" "$HORIZON_DIR"
 
 # The two standalone source directories belong to the new protocol layer.
