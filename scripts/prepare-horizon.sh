@@ -148,6 +148,7 @@ VISIBILITY_PATCH="$ROOT/patches/nclr-terrain-visibility.patch"
 TERRAIN_GUARDS_PATCH="$ROOT/patches/nclr-terrain-guards.patch"
 PASSENGER_API_PATCH="$ROOT/patches/nclr-entity-passenger-api.patch"
 FRAMEGEN_PATCH="$ROOT/patches/nclr-framegen-performance.patch"
+RELIEF_PATCH="$ROOT/patches/nclr-relief.patch"
 FRAME_WORK_PATCH="$ROOT/patches/nclr-frame-work.patch"
 MOBILE_PERF_PATCH="$ROOT/patches/nclr-mobile-performance.patch"
 GRAPHICS_PREFS_PATCH="$ROOT/patches/nclr-ios-graphics-preferences.patch"
@@ -291,8 +292,12 @@ elif [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$SHADER_STAB
 elif [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$SHADER_CLARITY_PATCH" 2>/dev/null; then
     clarity_applied=true
 fi
+relief_applied=false
 frame_work_applied=false
-if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$FRAME_WORK_PATCH" 2>/dev/null; then
+if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$RELIEF_PATCH" 2>/dev/null; then
+    relief_applied=true
+    frame_work_applied=true
+elif [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$FRAME_WORK_PATCH" 2>/dev/null; then
     # This last overlay extends both ReGlass and delivery. Verify their full
     # chain in scratch below, where it can be unwound in reverse order.
     frame_work_applied=true
@@ -396,6 +401,9 @@ check_current_overlays() {
     fi
     if [ "$frame_work_applied" = true ]; then
         set -- "$@" "$FRAME_WORK_PATCH"
+    fi
+    if [ "$relief_applied" = true ]; then
+        set -- "$@" "$RELIEF_PATCH"
     fi
     python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$@"
 }
@@ -769,6 +777,9 @@ if ! apply_horizon_patch --reverse --check "$MOBILE_PERF_PATCH" 2>/dev/null; the
 fi
 if [ "$frame_work_applied" = false ]; then
     apply_horizon_patch "$FRAME_WORK_PATCH"
+fi
+if [ "$relief_applied" = false ]; then
+    apply_horizon_patch "$RELIEF_PATCH"
 fi
 python3 "$ROOT/scripts/brand-client.py" "$HORIZON_DIR"
 
