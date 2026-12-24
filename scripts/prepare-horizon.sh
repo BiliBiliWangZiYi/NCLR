@@ -107,6 +107,7 @@ COMPAT_PATCH="$ROOT/patches/nclr-legacy-waterlogging.patch"
 compat_applied=false
 POINTER_PATCH="$ROOT/patches/nclr-menu-pointer.patch"
 CHAT_PATCH="$ROOT/patches/nclr-chat-keyboard.patch"
+SHADER_STEADY_PATCH="$ROOT/patches/nclr-shader-steady.patch"
 SHADER_MOTION_PATCH="$ROOT/patches/nclr-shader-motion.patch"
 SHADER_STABILITY_PATCH="$ROOT/patches/nclr-shader-stability.patch"
 SHADER_CLARITY_PATCH="$ROOT/patches/nclr-shader-clarity.patch"
@@ -230,7 +231,14 @@ fi
 clarity_applied=false
 stability_applied=false
 motion_applied=false
-if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$SHADER_MOTION_PATCH" 2>/dev/null; then
+steady_applied=false
+if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$SHADER_STEADY_PATCH" 2>/dev/null; then
+    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$SHADER_CLARITY_PATCH" "$SHADER_STABILITY_PATCH" "$SHADER_MOTION_PATCH" "$SHADER_STEADY_PATCH"
+    steady_applied=true
+    motion_applied=true
+    stability_applied=true
+    clarity_applied=true
+elif [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$SHADER_MOTION_PATCH" 2>/dev/null; then
     python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$SHADER_CLARITY_PATCH" "$SHADER_STABILITY_PATCH" "$SHADER_MOTION_PATCH"
     motion_applied=true
     stability_applied=true
@@ -323,6 +331,9 @@ check_current_overlays() {
     fi
     if [ "$motion_applied" = true ]; then
         set -- "$@" "$SHADER_MOTION_PATCH"
+    fi
+    if [ "$steady_applied" = true ]; then
+        set -- "$@" "$SHADER_STEADY_PATCH"
     fi
     if [ "$restart_applied" = true ]; then
         set -- "$@" "$RESTART_PATCH"
@@ -673,6 +684,9 @@ if [ "$stability_applied" = false ]; then
 fi
 if [ "$motion_applied" = false ]; then
     apply_horizon_patch "$SHADER_MOTION_PATCH"
+fi
+if [ "$steady_applied" = false ]; then
+    apply_horizon_patch "$SHADER_STEADY_PATCH"
 fi
 if [ "$restart_applied" = false ]; then
     apply_horizon_patch "$RESTART_PATCH"

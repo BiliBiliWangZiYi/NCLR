@@ -50,11 +50,13 @@ def contrast(data, width):
 
 
 for vertex in ("vs_screen", "vs_uv"):
-    for width in (64, 128, 192, 256, 384):
+    for width in (64, 80, 96, 112, 128, 192, 256, 384):
         old, new = (render(shader, vertex, width) for shader in (reference, code))
         assert old[2::4] == new[2::4] and old[3::4] == new[3::4]
         assert (new[1] < new[-3]) == (vertex == "vs_screen")
-        if width <= 128:
+        if 64 < width < 128:
+            assert contrast(new, width) < contrast(old, width)
+        elif width <= 128:
             assert old == new
         else:
             assert contrast(new, width) > contrast(old, width)
@@ -149,3 +151,23 @@ for extra in ("", ", 0.0", ", dFdx(coord), dFdy(coord)"):
     before, after = jump("nearest"), jump("linear")
     print("LOD crossing", extra, before, after)
     assert after <= 3
+
+
+# Keep physical texel coverage constant when a pack biases the mip level.
+assert "anisotropy_clamp: 2" in desc
+for af in (1, 2, 4):
+    jumps = []
+    for bias in (0, -1, -2):
+        frames = []
+        for step in range(9):
+            call = f"hz_terrainRead(atlas, filt, uv + vec2({step}.0/1024.0, 0.0), {bias}.0)"
+            frames.append(terrain(call, "linear", 256, af=af, levels=7)[8:1016:4])
+        jumps.append(max(abs(a-b) for x, y in zip(frames, frames[1:]) for a, b in zip(x, y)))
+    print("bias pan", af, jumps)
+    assert max(jumps) <= jumps[0] + 2 and jumps[0] < 64
+
+# Only Y minifies. The mip chain averages the one-texel X stripes to grey.
+slope = "hz_terrainRead(atlas, filt, uv * vec2(1.0, 3.0))"
+scores = [contrast(terrain(slope, "linear", 256, af=af, levels=7), 256) for af in (1, 2)]
+print("slope contrast", scores)
+assert scores[1] > scores[0]

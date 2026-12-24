@@ -1,0 +1,467 @@
+diff --git a/crates/horizon-client-render/src/gfx/pack_post/atlas_filter_tests.rs b/crates/horizon-client-render/src/gfx/pack_post/atlas_filter_tests.rs
+index 92affb5..84ba8c3 100644
+--- a/crates/horizon-client-render/src/gfx/pack_post/atlas_filter_tests.rs
++++ b/crates/horizon-client-render/src/gfx/pack_post/atlas_filter_tests.rs
+@@ -275,4 +275,38 @@ fn changing_the_atlas_sampler_redraws_cached_shadows() {
+         left_anisotropic,
+         "None and RGSS share the nearest sampler, so the cache stays"
+     );
++    // An ineligible draw overwrites the map, even if all uniforms match.
++    post.shadow_cache_eligible = false;
++    assert_eq!(draw(&mut post), left_anisotropic + 1);
++    assert!(post.shadow_cache.key.is_none());
++    post.shadow_cache_eligible = true;
++    assert_eq!(draw(&mut post), left_anisotropic + 2);
++    assert_eq!(draw(&mut post), left_anisotropic + 2);
++}
++
++#[test]
++fn output_bindings_follow_their_views() {
++    let _gpu = crate::gfx::test_gpu::lock();
++    let Some(gpu) = Fixture::new() else { return };
++    let mut plain = post(&gpu);
++    let first = gpu.render(&mut plain, [8, 8]);
++    let side = usize::from(plain.main & 1 != 0);
++    let old = plain.output_groups[side].clone().unwrap();
++    for _ in 0..2 {
++        assert_eq!(first, gpu.render(&mut plain, [8, 8]));
++    }
++    assert_eq!(plain.output_groups[side].as_ref(), Some(&old));
++    gpu.render(&mut plain, [16, 16]);
++    assert!(plain.output_groups.iter().flatten().all(|(v, _)| v != &old.0));
++
++    let mut scaled = gpu.build(shadow_pack());
++    let draw = |p: &mut PackPost| {
++        gpu.frame(p, [8, 8], [16, 16], &mut |_, _, _, _, _| {}).unwrap();
++    };
++    draw(&mut scaled);
++    let binding = scaled.output_groups[2].clone().unwrap();
++    draw(&mut scaled);
++    assert_eq!(scaled.output_groups[2].as_ref(), Some(&binding));
++    gpu.render(&mut scaled, [8, 8]);
++    assert!(scaled.output_groups[2].is_none());
+ }
+diff --git a/crates/horizon-client-render/src/gfx/pack_post.rs b/crates/horizon-client-render/src/gfx/pack_post.rs
+index a5779a9..c53ee8f 100644
+--- a/crates/horizon-client-render/src/gfx/pack_post.rs
++++ b/crates/horizon-client-render/src/gfx/pack_post.rs
+@@ -870,6 +870,8 @@ pub struct PackPost {
+     blit_clears: Vec<usize>,
+     /// Buffers cleared in passes of their own (more than the blit's eight attachments).
+     other_clears: Vec<usize>,
++    // Two alternating colortex0 views and one scaled final view.
++    output_groups: [Option<(wgpu::TextureView, wgpu::BindGroup)>; 3],
+     /// Source views identify the world target, including replacements at the same size.
+     blit_group: Option<([wgpu::TextureView; 2], wgpu::BindGroup)>,
+     /// Shows colortex0 when the pack has no `final` (OQ-5).
+@@ -3713,6 +3715,7 @@ impl PackPost {
+             blit_depth,
+             blit_clears: cleared,
+             other_clears,
++            output_groups: [None, None, None],
+             blit_group: None,
+             main: 0,
+             targets: None,
+@@ -3803,6 +3806,9 @@ impl PackPost {
+             // still be magnified when the major axis starts minifying.
+             terrain_sampler: device.create_sampler(&wgpu::SamplerDescriptor {
+                 label: Some("Terrain edge coverage"),
++                // 2x uses the existing atlas padding. Higher user settings
++                // use atlas_sampler instead. Leave non-terrain reads alone.
++                anisotropy_clamp: 2,
+                 min_filter: wgpu::FilterMode::Linear,
+                 mag_filter: wgpu::FilterMode::Linear,
+                 ..atlas_sampler_descriptor(1)
+@@ -3862,6 +3868,7 @@ impl PackPost {
+         self.rgb_unset = true;
+         self.final_target = None;
+         self.blit_group = None;
++        self.output_groups.fill_with(|| None);
+         self.page_groups.clear();
+         for image in &mut self.images {
+             image.reset_history();
+@@ -5269,6 +5276,7 @@ impl PackPost {
+     /// Drops every pass's cached bind groups, compute stages included: they name views that
+     /// were made again.
+     fn forget_groups(&mut self) {
++        self.output_groups.fill_with(|| None);
+         let sky = self
+             .sky
+             .iter_mut()
+@@ -5303,23 +5311,21 @@ impl PackPost {
+         }
+     }
+ 
+-    /// The accepted shadow-cache eligibility conditions, shared with frame initialization.
+-    fn shadow_cache_hit(&self, key: &ShadowCacheKey) -> bool {
+-        // Entity vertices are interpolated each frame, so their shadows cannot be reused.
+-        let has_shadow_entities = self
+-            .entities
+-            .as_ref()
+-            .is_some_and(|entities| entities.geometry.draws.iter().any(|draw| draw.shadow));
+-        // Custom images are cleared each frame before the shadow pass writes them.
+-        self.shadow_cache_eligible
+-            && !has_shadow_entities
+-            && self.images.is_empty()
+-            && self.shadow_cache.key.as_ref() == Some(key)
+-            && self.shadow_targets.is_some()
++    // Decide before clearing targets and reuse that decision at draw time.
++    // Ineligible frames must invalidate the old key: an entity can leave
++    // the scene after overwriting a previously cacheable static map.
++    fn shadow_plan(&self, frame: &super::Frame) -> (Option<ShadowCacheKey>, bool) {
++        if !frame.shadow_cache || !self.shadow_cache_eligible || self.shadow_targets.is_none()
++            || !self.images.is_empty()
++            || self.entities.as_ref().is_some_and(|e| e.geometry.draws.iter().any(|d| d.shadow))
++        {
++            return (None, false);
++        }
++        let key = self.compute_shadow_cache_key(frame);
++        (Some(key), self.shadow_cache.key == Some(key))
+     }
+ 
+-    /// The shadow pass (2.1, passes 2 and 3): the shadow buffers cleared, then the `shadowcomp`
+-    /// programs, each drawing into the "alt" side of what it writes and flipping it after.
++    #[cfg(test)]
+     fn run_shadow(
+         &mut self,
+         device: &wgpu::Device,
+@@ -5328,24 +5334,22 @@ impl PackPost {
+         terrain: &mut TerrainDraw<'_>,
+         frame: &super::Frame,
+     ) {
+-        // Opt-in only (`horizon-graphics.txt` shadowCache). Off: always redraw, drop any cache.
+-        if !frame.shadow_cache {
+-            self.shadow_cache = ShadowCache::default();
+-            self.draw_shadow_pass(device, queue, encoder, terrain);
+-            return;
+-        }
+-
+-        // Compute the current frame's cache key before borrowing shadow_targets mutably.
+-        let cache_key = self.compute_shadow_cache_key(frame);
++        let plan = self.shadow_plan(frame);
++        self.apply_shadow_plan(device, queue, encoder, terrain, plan);
++    }
+ 
+-        let cache_hit = self.shadow_cache_hit(&cache_key);
+-        if cache_hit {
+-            // The targets still hold this map (and `main`, the A/B side
+-            // `shadowcomp` left current).
+-            return;
++    fn apply_shadow_plan(
++        &mut self,
++        device: &wgpu::Device,
++        queue: &wgpu::Queue,
++        encoder: &mut wgpu::CommandEncoder,
++        terrain: &mut TerrainDraw<'_>,
++        (key, hit): (Option<ShadowCacheKey>, bool),
++    ) {
++        if !hit {
++            self.draw_shadow_pass(device, queue, encoder, terrain);
++            self.shadow_cache.key = key;
+         }
+-        self.draw_shadow_pass(device, queue, encoder, terrain);
+-        self.shadow_cache.key = self.shadow_targets.is_some().then_some(cache_key);
+     }
+ 
+     /// The shadow pass body: terrain, entities, clears, and `shadowcomp`.
+@@ -5580,6 +5584,9 @@ impl PackPost {
+             self.water_mask_dirty = false;
+         }
+         let final_view = self.final_target.as_ref().map(|t| t.view.clone());
++        if final_view.is_none() {
++            self.output_groups[2] = None;
++        }
+         if let Some((layout, ids, rects)) = &self.block_ids {
+             // A page that grew has a new buffer.
+             self.page_groups
+@@ -5824,9 +5831,8 @@ impl PackPost {
+         self.mips_valid = 0;
+         // Initialize storage-backed shadow buffers before setup/begin can access them.
+         // A cache hit keeps both the contents and the main/alt mapping from the last draw.
+-        let shadow_hit =
+-            frame.shadow_cache && self.shadow_cache_hit(&self.compute_shadow_cache_key(frame));
+-        if !shadow_hit && let Some(shadow) = &mut self.shadow_targets {
++        let shadow_plan = self.shadow_plan(frame);
++        if !shadow_plan.1 && let Some(shadow) = &mut self.shadow_targets {
+             shadow.begin_frame(encoder);
+         }
+         let mut passes = std::mem::take(&mut self.passes);
+@@ -5856,7 +5862,7 @@ impl PackPost {
+             }
+             let early = matches!(pass.group, Group::Setup | Group::Begin);
+             if !early && !shadow_drawn {
+-                self.run_shadow(device, queue, encoder, terrain, frame);
++                self.apply_shadow_plan(device, queue, encoder, terrain, shadow_plan);
+                 shadow_drawn = true;
+             }
+             if !terrain_drawn && !early && pass.group != Group::Prepare {
+@@ -5959,7 +5965,7 @@ impl PackPost {
+         self.passes = passes;
+         self.setup_pending = false;
+         if !shadow_drawn {
+-            self.run_shadow(device, queue, encoder, terrain, frame);
++            self.apply_shadow_plan(device, queue, encoder, terrain, shadow_plan);
+         }
+         if !terrain_drawn {
+             self.draw_opaque(device, queue, encoder, size, frame, terrain);
+@@ -5979,46 +5985,24 @@ impl PackPost {
+         };
+         // Without `final`, colortex0 holds floats (`new` refuses an integer one).
+         if !shown {
+-            let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+-                label: Some("Shader pack colortex0"),
+-                layout: &self.copy.1,
+-                entries: &[
+-                    wgpu::BindGroupEntry {
+-                        binding: 0,
+-                        resource: wgpu::BindingResource::TextureView(
+-                            view(self.main, 0, false).expect("colortex0"),
+-                        ),
+-                    },
+-                    wgpu::BindGroupEntry {
+-                        binding: 2,
+-                        resource: wgpu::BindingResource::Sampler(&self.linear),
+-                    },
+-                ],
+-            });
++            let group = output_group(
++                &mut self.output_groups[main(self.main, 0)], device, &self.copy.1,
++                view(self.main, 0, false).expect("colortex0"), &self.linear, "Shader pack colortex0",
++            );
+             let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                 label: Some("Shader pack colortex0"),
+                 color_attachments: &[attach(screen, overwrite)],
+                 ..Default::default()
+             });
+             rp.set_pipeline(&self.copy.0);
+-            rp.set_bind_group(0, &group, &[]);
++            rp.set_bind_group(0, group, &[]);
+             rp.draw(0..3, 0..1);
+         } else if let Some(picture) = &final_view {
+             // The picture at the world's size onto the window: one upscale, smoothly.
+-            let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+-                label: Some("Shader pack final"),
+-                layout: &self.upscale.1,
+-                entries: &[
+-                    wgpu::BindGroupEntry {
+-                        binding: 0,
+-                        resource: wgpu::BindingResource::TextureView(picture),
+-                    },
+-                    wgpu::BindGroupEntry {
+-                        binding: 2,
+-                        resource: wgpu::BindingResource::Sampler(&self.linear),
+-                    },
+-                ],
+-            });
++            let group = output_group(
++                &mut self.output_groups[2], device, &self.upscale.1,
++                picture, &self.linear, "Shader pack final",
++            );
+             let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                 label: Some("Shader pack final"),
+                 color_attachments: &[attach(screen, overwrite)],
+@@ -6026,13 +6010,42 @@ impl PackPost {
+                 ..Default::default()
+             });
+             rp.set_pipeline(&self.upscale.0);
+-            rp.set_bind_group(0, &group, &[]);
++            rp.set_bind_group(0, group, &[]);
+             rp.draw(0..3, 0..1);
+         }
+         true
+     }
+ }
+ 
++fn output_group<'a>(
++    slot: &'a mut Option<(wgpu::TextureView, wgpu::BindGroup)>,
++    device: &wgpu::Device,
++    layout: &wgpu::BindGroupLayout,
++    source: &wgpu::TextureView,
++    sampler: &wgpu::Sampler,
++    label: &str,
++) -> &'a wgpu::BindGroup {
++    // Layout and sampler are fixed for this slot for the lifetime of the pack.
++    if slot.as_ref().is_none_or(|(view, _)| view != source) {
++        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
++            label: Some(label),
++            layout,
++            entries: &[
++                wgpu::BindGroupEntry {
++                    binding: 0,
++                    resource: wgpu::BindingResource::TextureView(source),
++                },
++                wgpu::BindGroupEntry {
++                    binding: 2,
++                    resource: wgpu::BindingResource::Sampler(sampler),
++                },
++            ],
++        });
++        *slot = Some((source.clone(), group));
++    }
++    &slot.as_ref().expect("output binding").1
++}
++
+ #[cfg(test)]
+ mod snorm_tests;
+ 
+diff --git a/crates/horizon-client-render/src/gfx/pack_post.wgsl b/crates/horizon-client-render/src/gfx/pack_post.wgsl
+index 934fd58..3a3849e 100644
+--- a/crates/horizon-client-render/src/gfx/pack_post.wgsl
++++ b/crates/horizon-client-render/src/gfx/pack_post.wgsl
+@@ -67,6 +67,16 @@ fn fs_copy(v: Full) -> @location(0) vec4<f32> {
+     let dy = dpdy(v.uv);
+     let footprint = (abs(dx) + abs(dy)) * size;
+     // Fullscreen affine UVs have the same footprint across the draw.
++    // Only supersampled frames need a wider reconstruction filter.
++    // Integrate four quadrants; at exactly 2x bilinear already covers 2x2.
++    if any(footprint > vec2(1.001)) && any(footprint < vec2(1.999)) {
++        let shift = sqrt(clamp(footprint - 1.0, vec2(0.0), vec2(1.0))) * 0.5 / size;
++        let other = vec2(shift.x, -shift.y);
++        return 0.25 * (textureSampleLevel(source, linear, v.uv + shift, 0.0)
++                     + textureSampleLevel(source, linear, v.uv - shift, 0.0)
++                     + textureSampleLevel(source, linear, v.uv + other, 0.0)
++                     + textureSampleLevel(source, linear, v.uv - other, 0.0));
++    }
+     if all(footprint >= vec2(0.999)) {
+         return textureSampleGrad(source, linear, v.uv, dx, dy);
+     }
+diff --git a/crates/horizon-client-render/src/gfx/world_post.rs b/crates/horizon-client-render/src/gfx/world_post.rs
+index 064f990..93bd708 100644
+--- a/crates/horizon-client-render/src/gfx/world_post.rs
++++ b/crates/horizon-client-render/src/gfx/world_post.rs
+@@ -29,6 +29,7 @@ struct WorldTarget {
+     /// The world resolved, at `resolved_size`, made on first use (`resolved`); `Some(None)`
+     /// where there was no video memory for it, until the target is made again.
+     resolved: Option<Option<wgpu::TextureView>>,
++    pack_fxaa: Option<wgpu::BindGroup>,
+ }
+ 
+ /// Dedicated output target for an external native upscaler (`render_slots::upscale`).
+@@ -855,6 +856,7 @@ impl Post {
+                 group,
+                 taa,
+                 resolved: None,
++                pack_fxaa: None,
+             }
+         }
+     }
+@@ -917,6 +919,24 @@ impl Post {
+         view.clone()
+     }
+ 
++    /// Reuse the resolved texture and binding for the life of the world target.
++    /// A scaled pack already has its own final reconstruction filter.
++    pub(super) fn pack_fxaa_target(
++        &mut self,
++        device: &wgpu::Device,
++        window: [u32; 2],
++    ) -> Option<(wgpu::TextureView, wgpu::BindGroup)> {
++        if !self.antialias || self.taa_on || self.size() != Some(window) {
++            return None;
++        }
++        let view = self.resolved(device)?;
++        if self.target.as_ref()?.pack_fxaa.is_none() {
++            let group = self.bind(device, &view);
++            self.target.as_mut()?.pack_fxaa = Some(group);
++        }
++        Some((view, self.target.as_ref()?.pack_fxaa.clone()?))
++    }
++
+     /// The size of the world's own target, when it has one.
+     pub fn size(&self) -> Option<[u32; 2]> {
+         self.target.as_ref().map(|t| t.size)
+@@ -1287,6 +1307,24 @@ mod tests {
+         }
+     }
+ 
++    #[test]
++    fn pack_fxaa_is_opt_in_and_reuses_the_native_target() {
++        let _gpu = crate::gfx::test_gpu::lock();
++        let Some((device, _)) = test_device() else { return };
++        let mut post = Post::new(&device, wgpu::TextureFormat::Rgba8Unorm);
++        let size = [16, 16];
++        post.prepare(&device, size, true, true).unwrap();
++        assert!(post.pack_fxaa_target(&device, size).is_none());
++        post.antialias = true;
++        assert!(post.pack_fxaa_target(&device, [32, 32]).is_none());
++        let (view, group) = post.pack_fxaa_target(&device, size).unwrap();
++        let (again, binding) = post.pack_fxaa_target(&device, size).unwrap();
++        assert_eq!(view, again);
++        assert_eq!(group, binding);
++        post.taa_on = true;
++        assert!(post.pack_fxaa_target(&device, size).is_none());
++    }
++
+     #[test]
+     fn java_pack_uses_world_scale_without_taa_downsampling() {
+         let _gpu = crate::gfx::test_gpu::lock();
+diff --git a/crates/horizon-client-render/src/gfx.rs b/crates/horizon-client-render/src/gfx.rs
+index d1729fb..0074268 100644
+--- a/crates/horizon-client-render/src/gfx.rs
++++ b/crates/horizon-client-render/src/gfx.rs
+@@ -15182,13 +15182,18 @@ impl Renderer {
+                 indices: self.indices.clone(),
+                 quads: cloud_quads,
+             }));
++            // FXAA is opt-in. Filter the completed Java pack before drawing overlays.
++            let pack_fxaa = self.world_post.pack_fxaa_target(
++                &self.device,
++                [self.config.width, self.config.height],
++            );
+             let drawn = post.run(
+                 &self.device,
+                 &self.queue,
+                 &mut encoder,
+                 color,
+                 depth,
+-                &view_target,
++                pack_fxaa.as_ref().map_or(&view_target, |(view, _)| view),
+                 frame,
+                 &frame.pack,
+                 size,
+@@ -15211,6 +15216,9 @@ impl Renderer {
+                     backstop,
+                 ));
+             }
++            if let Some((_, group)) = pack_fxaa {
++                self.world_post.finish_with(&mut encoder, &view_target, &group, None);
++            }
+             // Native mods' primitives over the pack's picture, depth tested against the pack's
+             // depth, before the hand (RenderLevelStageEvent.AfterLevel).
+             let pack_depth = (self.pack_post.as_ref())
+diff --git a/crates/horizon-shaders/src/translate/rewrite.rs b/crates/horizon-shaders/src/translate/rewrite.rs
+index 9d42f07..cc331a5 100644
+--- a/crates/horizon-shaders/src/translate/rewrite.rs
++++ b/crates/horizon-shaders/src/translate/rewrite.rs
+@@ -1322,7 +1322,7 @@ pub(super) fn attribute_value(name: &str, ty: &str) -> String {
+ // Match terrain.wgsl's magnification rule while preserving the original
+ // derivatives for mip choice and grazing-angle anisotropic filtering.
+ const TERRAIN_READ: &str = r#"
+-vec4 hz_terrainSample(texture2D t, sampler s, vec2 uv, vec2 dx, vec2 dy) {
++vec4 hz_terrainSample(texture2D t, sampler s, vec2 uv, vec2 dx, vec2 dy, float lodScale) {
+     vec2 size = vec2(textureSize(sampler2D(t, s), 0));
+     vec2 span = clamp((abs(dx) + abs(dy)) * size, vec2(0.001), vec2(1.0));
+     // Cover up to 1.6 screen pixels along a moving edge. The ramp
+@@ -1331,17 +1331,17 @@ vec4 hz_terrainSample(texture2D t, sampler s, vec2 uv, vec2 dx, vec2 dy) {
+     vec2 p = uv * size;
+     vec2 edge = floor(p + 0.5);
+     vec2 at = edge + clamp((p - edge) / span, vec2(-0.5), vec2(0.5));
+-    return textureGrad(sampler2D(t, s), at / size, dx, dy);
++    return textureGrad(sampler2D(t, s), at / size, dx * lodScale, dy * lodScale);
+ }
+ vec4 hz_terrainRead(texture2D t, sampler s, vec2 uv) {
+-    return hz_terrainSample(t, s, uv, dFdx(uv), dFdy(uv));
++    return hz_terrainSample(t, s, uv, dFdx(uv), dFdy(uv), 1.0);
+ }
+ vec4 hz_terrainRead(texture2D t, sampler s, vec2 uv, vec2 dx, vec2 dy) {
+-    return hz_terrainSample(t, s, uv, dx, dy);
++    return hz_terrainSample(t, s, uv, dx, dy, 1.0);
+ }
+ vec4 hz_terrainRead(texture2D t, sampler s, vec2 uv, float bias) {
+-    // Scaling both derivatives shifts LOD without changing anisotropy.
++    // Bias changes mip selection, never the screen-space width of a texel edge.
+     float scale = exp2(clamp(bias, -16.0, 16.0));
+-    return hz_terrainSample(t, s, uv, dFdx(uv) * scale, dFdy(uv) * scale);
++    return hz_terrainSample(t, s, uv, dFdx(uv), dFdy(uv), scale);
+ }
+ "#;
