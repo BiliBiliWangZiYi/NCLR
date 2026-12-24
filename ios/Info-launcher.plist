@@ -10,6 +10,16 @@
 	<string>NCLR</string>
 	<key>CFBundleIdentifier</key>
 	<string>dev.zrxmaxlnx.nclr</string>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>dev.zrxmaxlnx.nclr.conversion.*</string>
+	</array>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>processing</string>
+	</array>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
     <key>NCLRCommunityRegistryPublicKey</key>
@@ -37,6 +47,22 @@
 		<dict>
 			<key>ProfileName</key>
 			<string>ExtendedGamepad</string>
+		</dict>
+	</array>
+	<key>UTImportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>dev.horizon.hmod</string>
+			<key>UTTypeDescription</key>
+			<string>Horizon Mod</string>
+			<key>UTTypeConformsTo</key>
+			<array><string>public.data</string></array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array><string>hmod</string></array>
+			</dict>
 		</dict>
 	</array>
 	<key>CFBundleURLTypes</key>

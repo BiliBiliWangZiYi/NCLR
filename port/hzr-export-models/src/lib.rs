@@ -6,11 +6,22 @@ use std::path::Path;
 #[allow(dead_code)]
 mod classfile;
 
+#[path = "../../hzr-bytecode/src/flow.rs"]
+mod flow;
+pub mod semantic;
+pub mod content;
+pub mod block_states;
+mod components;
+pub mod screens;
+pub use components::component_codecs;
+
 #[path = "../../hzr-export/src/model_states.rs"]
 mod model_states;
 
 #[path = "../../hzr-export/src/models.rs"]
 mod models;
+
+pub use models::mod_layers::{scan_static_layers, static_layers, LayerScan};
 
 /// Run one of this group's commands; `args` are the CLI arguments.
 pub fn run(args: &[String]) -> Result<(), String> {

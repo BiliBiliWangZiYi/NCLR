@@ -19,7 +19,7 @@ if [ "${NCLR_USE_PREBUILT_WASM_VERIFIER:-0}" = 1 ]; then
     fi
     printf 'Using prebuilt WASM verifier (%s)\n' "$(shasum -a 256 "$VERIFIER" | awk '{print $1}')" >&2
 else
-    cargo +1.100.0 build --manifest-path "$HORIZON_DIR/Cargo.toml" \
+    cargo +1.100.1 build --manifest-path "$HORIZON_DIR/Cargo.toml" \
         --target-dir "$TARGET_DIR" --profile fast -p horizon-mod-wasm --features release-verifier --bin nclr-wasm-verify
 fi
 if "$CHECK_LAUNCHER"; then

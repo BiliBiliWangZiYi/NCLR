@@ -63,7 +63,7 @@
 +const WASM_CALL_BUDGET: &str = "wasm.call_budget_ms";
  /// The folder holding `.hmod` files, beside `options.txt`.
  pub const DIR: &str = "horizon-mods";
- /// Where the launcher installs native mods (`<id>.hmod`), beside [`DIR`]. They run only in a
+ /// Converted Fabric packages, beside the ordinary mods directory.
 @@ -34,6 +36,8 @@
      /// (`wasm.memory_cap_mib:<1 to 4096>`); unset, wasm32's whole 4 GiB. A group whose mods
      /// declare more (`wasm_memory_mib`) is refused at load, naming both numbers.

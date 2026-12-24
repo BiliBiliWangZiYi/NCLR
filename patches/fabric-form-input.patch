@@ -1,0 +1,134 @@
+diff --git a/crates/horizon-client/src/game/native_hooks/shared.rs b/crates/horizon-client/src/game/native_hooks/shared.rs
+--- a/crates/horizon-client/src/game/native_hooks/shared.rs
++++ b/crates/horizon-client/src/game/native_hooks/shared.rs
+@@ -3820,6 +3820,11 @@
+                 batch.text(atlas, &text, ox + label.x as f32, oy + label.y as f32,
+                     rgba(red, green, blue, 255), false);
+             }
++            if let Some(mut field) = panel.form_field().cloned() {
++                field.x += ox;
++                field.y += oy;
++                field.draw(batch, atlas, None);
++            }
+             if panel.is_selection() {
+                 if let Some(title) = self.remote_menu_title() {
+                     let text = title.plain();
+diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
+--- a/crates/horizon-client/src/game.rs
++++ b/crates/horizon-client/src/game.rs
+@@ -11135,6 +11135,13 @@
+                     self.mod_browser_key(&event);
+                 }
+                 WindowEvent::KeyboardInput { event, .. }
++                    if self.fabric_form_typing()
++                        && event.state == ElementState::Pressed
++                        && !matches!(event.physical_key, PhysicalKey::Code(KeyCode::Escape)) =>
++                {
++                    self.fabric_form_key(&event);
++                }
++                WindowEvent::KeyboardInput { event, .. }
+                     if self.station_typing()
+                         && event.state == ElementState::Pressed
+                         && !matches!(event.physical_key, PhysicalKey::Code(KeyCode::Escape)) =>
+diff --git a/crates/horizon-client/src/game/interface/ime.rs b/crates/horizon-client/src/game/interface/ime.rs
+--- a/crates/horizon-client/src/game/interface/ime.rs
++++ b/crates/horizon-client/src/game/interface/ime.rs
+@@ -40,6 +40,7 @@
+             Screen::BlockEditor => self.block_editor.as_ref().is_some_and(|s| s.text_focused()),
+             Screen::Inventory => {
+                 self.mod_browser_typing() || self.recipe_search_focused() || self.station_typing()
++                || self.fabric_form_typing()
+             }
+             _ => false,
+         }
+@@ -205,6 +206,9 @@
+                 Screen::Inventory if self.recipe_search_focused() => {
+                     self.recipe_text(Some(text), false)
+                 }
++                Screen::Inventory if self.fabric_form_typing() => {
++                    self.fabric_form_text(Some(text), false)
++                }
+                 Screen::Inventory => self.station_text(Some(text), false),
+                 _ => {}
+             }
+diff --git a/crates/horizon-client/src/game/interface/pad_menu.rs b/crates/horizon-client/src/game/interface/pad_menu.rs
+--- a/crates/horizon-client/src/game/interface/pad_menu.rs
++++ b/crates/horizon-client/src/game/interface/pad_menu.rs
+@@ -2021,6 +2021,7 @@
+             || (self.screen == Screen::Creative && self.creative_screen.tab().search)
+             || self.recipe_search_focused()
+             || self.station_typing()
++            || self.fabric_form_typing()
+             || self.dialog_typing()
+             || self.mod_browser_typing()
+             || matches!(
+diff --git a/crates/horizon-client/src/game/interface/pad_menu/keys.rs b/crates/horizon-client/src/game/interface/pad_menu/keys.rs
+--- a/crates/horizon-client/src/game/interface/pad_menu/keys.rs
++++ b/crates/horizon-client/src/game/interface/pad_menu/keys.rs
+@@ -45,6 +45,7 @@
+             || self.recipe_search_focused()
+             || self.mod_browser_typing()
+             || self.station_typing()
++            || self.fabric_form_typing()
+             || self.screen == Screen::CommandBlock
+             || self.screen == Screen::Win
+             || self.dialog_open()
+diff --git a/crates/horizon-client/src/game/interface/debug_keys.rs b/crates/horizon-client/src/game/interface/debug_keys.rs
+--- a/crates/horizon-client/src/game/interface/debug_keys.rs
++++ b/crates/horizon-client/src/game/interface/debug_keys.rs
+@@ -133,6 +133,7 @@
+             || (self.screen == Screen::Creative && self.creative_screen.tab().search)
+             || self.recipe_search_focused()
+             || self.station_typing()
++            || self.fabric_form_typing()
+             || (self.title_input_active()
+                 && self
+                     .title
+diff --git a/crates/horizon-client/src/game/interface/narrator.rs b/crates/horizon-client/src/game/interface/narrator.rs
+--- a/crates/horizon-client/src/game/interface/narrator.rs
++++ b/crates/horizon-client/src/game/interface/narrator.rs
+@@ -270,7 +270,9 @@
+             Screen::Options => self.ui.options.typing(),
+             Screen::WorldOptions => self.world_options_typing(),
+             Screen::CommandBlock | Screen::Social => true,
+-            Screen::Inventory => self.station_typing() || self.mod_browser_typing(),
++            Screen::Inventory => {
++                self.station_typing() || self.mod_browser_typing() || self.fabric_form_typing()
++            }
+             _ => self
+                 .title
+                 .as_mut()
+diff --git a/crates/horizon-client/src/game/interface/text_entry.rs b/crates/horizon-client/src/game/interface/text_entry.rs
+--- a/crates/horizon-client/src/game/interface/text_entry.rs
++++ b/crates/horizon-client/src/game/interface/text_entry.rs
+@@ -108,6 +108,8 @@
+             if key != Some(KeyCode::Enter) {
+                 self.recipe_text(text, backspace);
+             }
++        } else if self.fabric_form_typing() {
++            self.fabric_form_text(text, backspace);
+         } else if self.station_typing() {
+             if key != Some(KeyCode::Enter) {
+                 self.station_text(text, backspace);
+diff --git a/crates/horizon-client/src/game/runtime/control.rs b/crates/horizon-client/src/game/runtime/control.rs
+--- a/crates/horizon-client/src/game/runtime/control.rs
++++ b/crates/horizon-client/src/game/runtime/control.rs
+@@ -452,6 +452,10 @@
+                     self.mod_browser_text(None, true);
+                     return Ok(());
+                 }
++                Screen::Inventory if self.fabric_form_typing() => {
++                    self.fabric_form_text(None, true);
++                    return Ok(());
++                }
+                 Screen::Social => {
+                     self.social_backspace();
+                     return Ok(());
+@@ -497,6 +501,7 @@
+             Screen::Inventory if self.recipe_search_focused() => {
+                 self.recipe_text(Some(text), false)
+             }
++            Screen::Inventory if self.fabric_form_typing() => self.fabric_form_text(Some(text), false),
+             // The anvil's rename box, while it has an input to name.
+             Screen::Inventory if self.station_typing() => self.station_text(Some(text), false),
+             Screen::Creative if self.creative_screen.tab().search => {

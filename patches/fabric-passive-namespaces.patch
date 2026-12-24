@@ -1,0 +1,137 @@
+diff --git a/crates/horizon-client/src/mod_content.rs b/crates/horizon-client/src/mod_content.rs
+index 59cf7f2..eb4c315 100644
+--- a/crates/horizon-client/src/mod_content.rs
++++ b/crates/horizon-client/src/mod_content.rs
+@@ -1229,6 +1229,88 @@ pub fn accept_vanilla_shapes(
+     errors
+ }
+
++// Passive imports only contribute filtered asset layers. A compatibility
++// texture in another mod's namespace doesn't claim that mod's registry.
++// Native content, attached jars and duplicate registrations stay exclusive.
++fn content_clash(a: &ContentMod, b: &ContentMod) -> Option<String> {
++    let exclusive = || {
++        horizon_mod_package::content::clash(
++            (&a.id, &a.content.namespaces),
++            (&b.id, &b.content.namespaces),
++        )
++    };
++    if a.id == b.id
++        || !a.content.jar_assets_only
++        || !b.content.jar_assets_only
++        || !a.jars.is_empty()
++        || !b.jars.is_empty()
++    {
++        return exclusive();
++    }
++    if !a
++        .content
++        .namespaces
++        .iter()
++        .any(|ns| b.content.namespaces.contains(ns))
++    {
++        return None;
++    }
++    fn items(c: &Content) -> impl Iterator<Item = &str> {
++        c.items
++            .iter()
++            .map(|i| i.id.as_str())
++            .chain(c.blocks.iter().filter(|b| b.item).map(|b| b.id.as_str()))
++    }
++    let blocks: BTreeSet<_> = a.content.blocks.iter().map(|b| b.id.as_str()).collect();
++    let registered: BTreeSet<_> = items(&a.content).collect();
++    let duplicate = b
++        .content
++        .blocks
++        .iter()
++        .map(|b| b.id.as_str())
++        .find(|id| blocks.contains(id))
++        .or_else(|| items(&b.content).find(|id| registered.contains(id)));
++    duplicate.map(|id| format!("Fabric imports {} and {} both register {id}", a.id, b.id))
++}
++
++#[test]
++fn passive_asset_namespaces_can_overlap_but_registrations_cannot() {
++    let passive = |id: &str| {
++        let mut content = Content::declared(id);
++        content.jar_assets_only = true;
++        content.jar_profile = true;
++        content.namespaces.push("shared".into());
++        ContentMod {
++            id: id.into(),
++            content,
++            jars: vec![],
++        }
++    };
++    let mut a = passive("base");
++    let mut b = passive("addon");
++    b.content.namespaces.push(a.id.clone());
++    assert!(content_clash(&a, &b).is_none());
++    assert!(content_clash(&b, &a).is_none());
++    assert!(content_clash(&a, &passive("base")).is_some());
++    b.content.jar_assets_only = false;
++    assert!(content_clash(&a, &b).is_some());
++    b.content.jar_assets_only = true;
++    let block = || Block {
++        id: "shared:tile".into(),
++        item: true,
++        ..Default::default()
++    };
++    a.content.blocks.push(block());
++    b.content.blocks.push(block());
++    assert!(content_clash(&a, &b).is_some());
++    b.content.blocks.clear();
++    b.content.items.push(horizon_mod_package::content::Item {
++        id: "shared:tile".into(),
++        ..Default::default()
++    });
++    assert!(content_clash(&a, &b).is_some());
++}
++
+ /// Check and accept one mod without disturbing previously accepted mods.
+ pub fn accept_mod(
+     mods: &mut Vec<ContentMod>,
+@@ -1236,19 +1318,12 @@ pub fn accept_mod(
+     known: &BTreeSet<String>,
+ ) -> Result<()> {
+     validate_components(&candidate.content, known)?;
+-    let own = (
+-        candidate.id.as_str(),
+-        candidate.content.namespaces.as_slice(),
+-    );
+-    if let Some(error) = mods
+-        .iter()
+-        .find_map(|c| horizon_mod_package::content::clash((&c.id, &c.content.namespaces), own))
+-    {
+-        return Err(error.into());
+-    }
+     if candidate.content.jar_assets_only {
+         crate::fabric_items::prepare_assets(&mut candidate.content)?;
+     }
++    if let Some(error) = mods.iter().find_map(|c| content_clash(c, &candidate)) {
++        return Err(error.into());
++    }
+     mods.push(candidate);
+     Ok(())
+ }
+diff --git a/crates/horizon-client/src/mod_content/load_conditions.rs b/crates/horizon-client/src/mod_content/load_conditions.rs
+index 87b4bf1..2d9b6d2 100644
+--- a/crates/horizon-client/src/mod_content/load_conditions.rs
++++ b/crates/horizon-client/src/mod_content/load_conditions.rs
+@@ -172,14 +172,10 @@ pub fn build_with_conditions(
+     inventory: &horizon_mod_package::enabled::EnabledMods,
+     conditions: &horizon_world::conditions::LoadConditions,
+ ) -> Result<Vec<String>> {
+-    // Two mods owning one namespace would mix their files.
++    // Recheck the same ownership and registration rules for direct callers.
+     for (i, a) in mods.iter().enumerate() {
+         for b in &mods[..i] {
+-            let (b, a) = (
+-                (b.id.as_str(), b.content.namespaces.as_slice()),
+-                (a.id.as_str(), a.content.namespaces.as_slice()),
+-            );
+-            if let Some(e) = horizon_mod_package::content::clash(b, a) {
++            if let Some(e) = content_clash(b, a) {
+                 return Err(e.into());
+             }
+         }

@@ -1,0 +1,721 @@
+diff --git a/crates/horizon-client-render/src/collisions.rs b/crates/horizon-client-render/src/collisions.rs
+index 1e962ce..8b2ecb8 100644
+--- a/crates/horizon-client-render/src/collisions.rs
++++ b/crates/horizon-client-render/src/collisions.rs
+@@ -615,6 +615,9 @@ impl PistonCollisionWorld for SceneCollisions<'_, '_> {
+     }
+ }
+ impl DynamicCollisionWorld for SceneCollisions<'_, '_> {
++    fn neighbor_state(&mut self, [x, y, z]: [i32; 3]) -> Option<BlockStateId> {
++        Some(self.world.block(x, y, z))
++    }
+     /// `ShulkerBoxBlockEntity.getBoundingBox`: the box's collision shape
+     /// (`getShape`) is the free shape grown by the lid's progress, which is
+     /// what lets an entity sink into an opening box. None: no such box here.
+@@ -758,6 +761,9 @@ impl DynamicSupportWorld for LookupCollisions<'_, '_> {
+     }
+ }
+ impl DynamicCollisionWorld for LookupCollisions<'_, '_> {
++    fn neighbor_state(&mut self, [x, y, z]: [i32; 3]) -> Option<BlockStateId> {
++        Some((self.block)(x, y, z))
++    }
+     /// No block-entity data: the block table's own shape stands in for the lid
+     /// (`ShulkerBoxBlockEntity.getBoundingBox` needs a block entity).
+     fn shulker_collision_state(
+diff --git a/crates/horizon-client-render/src/dynamic_light.rs b/crates/horizon-client-render/src/dynamic_light.rs
+index 840c029..e1f2b32 100644
+--- a/crates/horizon-client-render/src/dynamic_light.rs
++++ b/crates/horizon-client-render/src/dynamic_light.rs
+@@ -52,7 +52,10 @@ const REACH: f64 = 96.0;
+ 
+ /// How brightly each item glows when held or dropped.
+ #[derive(Debug, Default)]
+-pub struct Luminance(HashMap<String, u8>);
++pub struct Luminance {
++    vanilla: HashMap<String, u8>,
++    imported: HashMap<String, (u8, bool)>,
++}
+ 
+ impl Luminance {
+     /// A block item glows like its block's default state (`getLightEmission`): torches 14,
+@@ -69,11 +72,54 @@ impl Luminance {
+         }
+         // A bucket of lava glows as lava does.
+         map.insert("minecraft:lava_bucket".into(), 15);
+-        Self(map)
++        Self {
++            vanilla: map,
++            imported: HashMap::new(),
++        }
++    }
++
++    pub fn with_imports(
++        mut self,
++        entries: impl IntoIterator<Item = (String, Option<(u8, bool)>)>,
++    ) -> Self {
++        for (id, value) in entries {
++            if !id.contains(':') || id.starts_with("minecraft:") {
++                continue;
++            }
++            // The local registry may have picked an arbitrary first state
++            // when a Java constructor did not disclose its default.
++            self.vanilla.remove(&id);
++            if let Some((n, water)) = value
++                && n <= 15
++            {
++                self.imported.insert(id, (n, water));
++            }
++        }
++        self
++    }
++
++    /// Zero is a confirmed unlit item. Unknown items have no tooltip line.
++    pub fn reported(&self, item: &str) -> Option<u8> {
++        self.imported.get(item).map(|v| v.0)
+     }
+ 
+     pub fn of(&self, item: &str) -> u8 {
+-        self.0.get(item).copied().unwrap_or(0)
++        self.reported(item)
++            .or_else(|| self.vanilla.get(item).copied())
++            .unwrap_or(0)
++    }
++
++    pub fn at(&self, item: &str, in_water: impl FnOnce() -> bool) -> u8 {
++        match self.imported.get(item) {
++            Some(&(level, water)) => {
++                if water && in_water() {
++                    0
++                } else {
++                    level
++                }
++            }
++            None => self.vanilla.get(item).copied().unwrap_or(0),
++        }
+     }
+ 
+     /// The HDR tier of an item that glows, as its block's (`mesher::hdr_tier`), 0 for the rest.
+@@ -84,7 +130,10 @@ impl Luminance {
+ 
+     #[cfg(test)]
+     fn from_pairs(pairs: &[(&str, u8)]) -> Self {
+-        Self(pairs.iter().map(|(k, v)| (k.to_string(), *v)).collect())
++        Self {
++            vanilla: pairs.iter().map(|(k, v)| (k.to_string(), *v)).collect(),
++            ..Self::default()
++        }
+     }
+ }
+ 
+diff --git a/crates/horizon-client/src/game/blocks/stations.rs b/crates/horizon-client/src/game/blocks/stations.rs
+index 08fcdbd..d977d0f 100644
+--- a/crates/horizon-client/src/game/blocks/stations.rs
++++ b/crates/horizon-client/src/game/blocks/stations.rs
+@@ -1742,6 +1742,11 @@ impl Game<'_> {
+             let mut own = Vec::new();
+             self.native_tooltip(stack, &mut own);
+             lines.extend(own);
++            if !stack.item.starts_with("minecraft:")
++                && let Some(level) = self.luminance().reported(&stack.item)
++            {
++                push(&mut lines, format!("发光强度 {level}/15"), gray);
++            }
+         }
+         // The component details, marked for the placements of the registered appenders.
+         let appenders = if mod_callbacks {
+diff --git a/crates/horizon-client/src/game/interface/dynamic_lights.rs b/crates/horizon-client/src/game/interface/dynamic_lights.rs
+index 09d9b39..d5529ab 100644
+--- a/crates/horizon-client/src/game/interface/dynamic_lights.rs
++++ b/crates/horizon-client/src/game/interface/dynamic_lights.rs
+@@ -10,11 +10,12 @@ fn brighter<'a>(
+     lum: &Luminance,
+     items: [Option<&'a str>; 2],
+     on_fire: bool,
++    in_water: impl Fn() -> bool,
+ ) -> (u8, Option<&'a str>) {
+     let (level, item) = items
+         .into_iter()
+         .flatten()
+-        .map(|i| (lum.of(i), Some(i)))
++        .map(|i| (lum.at(i, &in_water), Some(i)))
+         .max_by_key(|(level, _)| *level)
+         .unwrap_or((0, None));
+     if on_fire && BURNING > level {
+@@ -26,9 +27,12 @@ fn brighter<'a>(
+ 
+ impl Game<'_> {
+     /// How brightly each item glows, built on first use.
+-    pub(super) fn luminance(&self) -> &Luminance {
+-        self.luminance
+-            .get_or_init(|| Luminance::new(self.res.facts(), self.pack.assets.registry))
++    pub(in crate::game) fn luminance(&self) -> &Luminance {
++        self.luminance.get_or_init(|| {
++            Luminance::new(self.res.facts(), self.pack.assets.registry).with_imports(
++                horizon_client::fabric_items::item_lights(&self.options.resources),
++            )
++        })
+     }
+     /// The player's, mobs' and dropped items' sources in their original order, with borrowed
+     /// item names (none for fire). Nothing, including luminance, is visited while disabled.
+@@ -53,6 +57,7 @@ impl Game<'_> {
+                         self.stack_in(shield::OFFHAND_SLOT).map(|s| &*s.item),
+                     ],
+                     p.fire_ticks > 0,
++                    || self.eye_in_water(feet.x, feet.y + 1.2, feet.z),
+                 );
+                 (
+                     Source {
+@@ -67,15 +72,16 @@ impl Game<'_> {
+                 .iter()
+                 .filter(|m| !m.removed)
+                 .filter_map(move |m| {
++                    let at = m.previous.lerp(m.position, alpha);
+                     let (level, item) = brighter(
+                         lum,
+                         [m.extra.main_hand_id(), m.extra.off_hand_id()],
+                         m.fire_ticks > 0,
++                        || self.eye_in_water(at.x, at.y + f64::from(m.height()) * 0.6, at.z),
+                     );
+                     if level == 0 {
+                         return None;
+                     }
+-                    let at = m.previous.lerp(m.position, alpha);
+                     Some((
+                         Source {
+                             at: DVec3::new(at.x, at.y + f64::from(m.height()) * 0.6, at.z),
+@@ -85,15 +91,16 @@ impl Game<'_> {
+                     ))
+                 });
+             let dropped = self.dropped.iter().filter_map(move |dropped| {
++                let at = dropped.previous.lerp(dropped.position, alpha);
+                 let (level, item) = brighter(
+                     lum,
+                     [Some(&*dropped.stack.item), None],
+                     dropped.fire_ticks > 0,
++                    || self.eye_in_water(at.x, at.y + 0.25, at.z),
+                 );
+                 if level == 0 {
+                     return None;
+                 }
+-                let at = dropped.previous.lerp(dropped.position, alpha);
+                 Some((
+                     Source {
+                         at: DVec3::new(at.x, at.y + 0.25, at.z),
+diff --git a/crates/horizon-client/src/mod_content.rs b/crates/horizon-client/src/mod_content.rs
+index 475de22..6dc53a3 100644
+--- a/crates/horizon-client/src/mod_content.rs
++++ b/crates/horizon-client/src/mod_content.rs
+@@ -712,20 +712,22 @@ fn resolve_shapes<'a>(
+ ) -> Result<Vec<VoxelShape>> {
+     resolve_state_values(spec, block, states, order, combos, properties)?
+         .into_iter()
+-        .map(|boxes| {
+-            let mut shape = VoxelShape::empty();
+-            for bounds in boxes {
+-                let part = VoxelShape::from_box(Aabb::new(
+-                    Vec3::new(bounds[0], bounds[1], bounds[2]),
+-                    Vec3::new(bounds[3], bounds[4], bounds[5]),
+-                ))?;
+-                shape = shape.join_unoptimized(&part, ShapeOp::OR)?;
+-            }
+-            Ok(shape)
+-        })
++        .map(|boxes| boxes_shape(boxes))
+         .collect()
+ }
+ 
++fn boxes_shape(boxes: &[[f64; 6]]) -> Result<VoxelShape> {
++    let mut shape = VoxelShape::empty();
++    for bounds in boxes {
++        let part = VoxelShape::from_box(Aabb::new(
++            Vec3::new(bounds[0], bounds[1], bounds[2]),
++            Vec3::new(bounds[3], bounds[4], bounds[5]),
++        ))?;
++        shape = shape.join_unoptimized(&part, ShapeOp::OR)?;
++    }
++    Ok(shape)
++}
++
+ /// Each vanilla state's entity-context shapes from the mods, by `<channel>_<kind>` key
+ /// (`collision_player`), as the collision table's context rows name them.
+ type VanillaContexts = BTreeMap<u32, BTreeMap<String, VoxelShape>>;
+@@ -968,6 +970,13 @@ impl std::error::Error for ReservedBlockEntityNamespace {}
+ /// A block ID resolved against the complete content and vanilla registry.
+ struct KnownBlock<'a>(&'a str);
+ 
++#[derive(Clone, Copy, PartialEq, Eq)]
++enum ShapeTable {
++    Collision,
++    Occlusion,
++    Support,
++}
++
+ /// The template class's rule for downward skylight through a declared outline.
+ #[derive(Clone, Copy)]
+ enum SkylightRule {
+@@ -985,6 +994,9 @@ struct NewBlock<'a> {
+     item: Option<String>,
+     shapes: Option<Vec<VoxelShape>>,
+     collision_shapes: Option<Vec<VoxelShape>>,
++    occlusion_shapes: Option<Vec<VoxelShape>>,
++    support_shapes: Option<Vec<VoxelShape>>,
++    fabric_rules: Vec<crate::fabric_items::behavior::Rule>,
+     /// Whether each shaped state contains fluid, including intrinsic template fluids.
+     has_fluid: Vec<bool>,
+     skylight: SkylightRule,
+@@ -1724,6 +1736,24 @@ impl<'a> Plan<'a> {
+                     })
+                 };
+                 let collision_shapes = decl.collision_shapes.as_ref().map(resolve).transpose()?;
++                let extra = layouts.and_then(|l| l.extra(&decl.id));
++                let occlusion_shapes = extra.map(|e| resolve(&e.occlusion)).transpose()?;
++                let support_shapes = extra.map(|e| resolve(&e.support)).transpose()?;
++                let fabric_rules = if let Some(extra) = extra {
++                    resolve_state_values(
++                        &extra.rules,
++                        &decl.id,
++                        &states,
++                        &order,
++                        &combos,
++                        properties,
++                    )?
++                    .into_iter()
++                    .cloned()
++                    .collect()
++                } else {
++                    Vec::new()
++                };
+                 let mut has_fluid = Vec::new();
+                 if shapes.is_some() {
+                     for &(state, combo) in &order {
+@@ -1794,6 +1824,9 @@ impl<'a> Plan<'a> {
+                     item: None,
+                     shapes,
+                     collision_shapes,
++                    occlusion_shapes,
++                    support_shapes,
++                    fabric_rules,
+                     has_fluid,
+                     skylight: rules
+                         .skylight_rules
+@@ -2095,19 +2128,27 @@ impl<'a> Plan<'a> {
+                                 )
+                             })
+                             .collect();
+-                        // BlockState.initCache and BlockBehaviour.getLightDampening:
+-                        // the declared outline is the block's occlusion shape.
+-                        let full = !shape.join_is_not_empty(&VoxelShape::block(), ShapeOp::XOR)?;
++                        // Java can have four distinct shapes on the same state.
++                        let rule = b.fabric_rules.get(state_index);
++                        let outline_full =
++                            !shape.join_is_not_empty(&VoxelShape::block(), ShapeOp::XOR)?;
++                        let full = if let Some(occlusion) = &b.occlusion_shapes {
++                            !occlusion[state_index]
++                                .join_is_not_empty(&VoxelShape::block(), ShapeOp::XOR)?
++                        } else {
++                            outline_full
++                        };
+                         let can_occlude = matches!(row.get("can_occlude"), Some(J::Bool(true)));
+                         let solid = can_occlude && full;
+                         let down = match b.skylight {
+-                            SkylightRule::Shape => !full && !b.has_fluid[state_index],
++                            SkylightRule::Shape => !outline_full && !b.has_fluid[state_index],
+                             SkylightRule::Fluid => !b.has_fluid[state_index],
+                             SkylightRule::Template => {
+                                 matches!(row.get("skylight_down"), Some(J::Bool(true)))
+                             }
+                         };
+-                        // A partial outline needs directional light occlusion even
++                        let down = rule.and_then(|r| r.sky).unwrap_or(down);
++                        // A partial occluder needs directional light occlusion even
+                         // when its full-cube template bypasses shape checks. Keep
+                         // the template's participation for special full shapes.
+                         let shape_occlusion = can_occlude
+@@ -2115,7 +2156,9 @@ impl<'a> Plan<'a> {
+                         row.set("shape_occlusion", J::Bool(shape_occlusion));
+                         row.set("solid_render", J::Bool(solid));
+                         row.set("skylight_down", J::Bool(down));
+-                        if !b.custom_dampening {
++                        if let Some(damp) = rule.and_then(|r| r.damp) {
++                            row.set("dampening", J::Num(damp.into()));
++                        } else if !b.custom_dampening {
+                             row.set(
+                                 "dampening",
+                                 J::Num(
+@@ -2133,7 +2176,11 @@ impl<'a> Plan<'a> {
+                         row.set("outline", J::Arr(boxes));
+                         row.set("outline_edges", J::Arr(shape_edges(shape)));
+                     }
+-                    if b.decl.scaffolding_collision {
++                    if b.decl.scaffolding_collision
++                        || b.fabric_rules
++                            .get(state_index)
++                            .is_some_and(|r| r.conditional.is_some())
++                    {
+                         row.set("full_collision", J::Bool(false));
+                     } else if let Some(shapes) = b.collision_shapes.as_ref().or(b.shapes.as_ref()) {
+                         let shape = &shapes[state_index];
+@@ -2738,6 +2785,20 @@ impl<'a> Plan<'a> {
+     }
+ 
+     fn declared_shapes(&self, tag: &mut Tag, collision: bool) -> Result<()> {
++        self.write_shape_table(
++            tag,
++            if collision {
++                ShapeTable::Collision
++            } else {
++                ShapeTable::Occlusion
++            },
++        )
++    }
++
++    // Support tables only contain the selected shape. Entity and neighbour
++    // rules belong to collision and must not leak into support flags.
++    fn write_shape_table(&self, tag: &mut Tag, channel: ShapeTable) -> Result<()> {
++        let collision = channel == ShapeTable::Collision;
+         let Tag::Compound(root) = tag else {
+             return Err("collision table is not a compound".into());
+         };
+@@ -2746,10 +2807,10 @@ impl<'a> Plan<'a> {
+             return Err("collision table has no shapes".into());
+         };
+         for block in &self.blocks {
+-            let shapes = if collision {
+-                block.collision_shapes.as_ref().or(block.shapes.as_ref())
+-            } else {
+-                block.shapes.as_ref()
++            let shapes = match channel {
++                ShapeTable::Collision => block.collision_shapes.as_ref().or(block.shapes.as_ref()),
++                ShapeTable::Occlusion => block.occlusion_shapes.as_ref().or(block.shapes.as_ref()),
++                ShapeTable::Support => block.support_shapes.as_ref(),
+             };
+             if let Some(shapes) = shapes {
+                 let mut encoded = BTreeMap::new();
+@@ -2766,7 +2827,7 @@ impl<'a> Plan<'a> {
+         // No runtime content scan, callback, or world-dependent registration is needed.
+         let mut contexts = Vec::new();
+         for block in &self.blocks {
+-            if block.context_shapes.is_empty() {
++            if channel == ShapeTable::Support || block.context_shapes.is_empty() {
+                 continue;
+             }
+             let mut encoded = BTreeMap::new();
+@@ -2790,6 +2851,9 @@ impl<'a> Plan<'a> {
+         // Vanilla states the mods give entity-context shapes (`vanilla_block_shapes`).
+         let mut encoded = BTreeMap::new();
+         for (state, channels) in &self.vanilla_contexts {
++            if channel == ShapeTable::Support {
++                break;
++            }
+             let mut row = Compound::new();
+             row.insert("state".into(), Tag::Int(*state as i32));
+             for (channel, shape) in channels {
+@@ -2801,6 +2865,35 @@ impl<'a> Plan<'a> {
+             }
+             contexts.push(Tag::Compound(row));
+         }
++        if collision {
++            let mut neighbors = Vec::new();
++            let mut variants = BTreeMap::new();
++            for block in &self.blocks {
++                for (offset, rule) in block.fabric_rules.iter().enumerate() {
++                    let Some((test, boxes)) = &rule.conditional else {
++                        continue;
++                    };
++                    let shape = boxes_shape(boxes)?;
++                    let id = *variants.entry(shape_key(&shape)).or_insert_with(|| {
++                        entries.push(encode_shape(&shape));
++                        entries.len() as i32 - 1
++                    });
++                    let [x, y, z] = test.offset;
++                    let state = (block.rename.first as usize + offset) as i32;
++                    neighbors.push(Tag::IntArray(vec![
++                        state,
++                        x,
++                        y,
++                        z,
++                        i32::from(test.same_block),
++                        id,
++                    ]));
++                }
++            }
++            if !neighbors.is_empty() {
++                root.insert("neighbor_shapes".into(), Tag::List(neighbors));
++            }
++        }
+         if !contexts.is_empty() {
+             root.insert("context_shapes".into(), Tag::List(contexts));
+         }
+@@ -3747,6 +3840,8 @@ fn tables(base: &Path, plan: &Plan, overlay: &Overlay<'_>, jobs: &[(&str, u64)])
+             plan.nbt(&mut named.tag);
+             if name == "cached-collision.nbt" || name == "worldgen/blocks/cached-collision.nbt" {
+                 plan.declared_shapes(&mut named.tag, true)?;
++            } else if name == "worldgen/blocks/cached-support.nbt" {
++                plan.write_shape_table(&mut named.tag, ShapeTable::Support)?;
+             } else if name == "occlusion.nbt" {
+                 plan.declared_shapes(&mut named.tag, false)?;
+             } else if name == "worldgen/blocks/block-properties.nbt" {
+@@ -4153,6 +4248,9 @@ fn stamp(
+         serde_json::to_string(inventory)?,
+     ];
+     parts.push(meta(&std::env::current_exe()?)?);
++    if mods.iter().any(|m| m.content.jar_assets_only) {
++        parts.push(crate::fabric_items::semantic::behavior_stamp(mods));
++    }
+     let base = std::path::absolute(base)?;
+     parts.push(
+         String::from_utf8_lossy(&fs::read(base.join("horizon-resources.json"))?).into_owned(),
+@@ -4168,7 +4266,7 @@ fn stamp(
+             parts.push("fabric mod protocol v1".to_owned());
+         }
+         if m.content.jar_assets_only {
+-            parts.push("jar client assets with block state mappings v5".to_owned());
++            parts.push("jar client assets with block behavior v6".to_owned());
+             parts.push("static container screens v2".to_owned());
+             parts.push("fabric model templates v1".to_owned());
+         }
+diff --git a/crates/horizon-client/src/mod_content/load_conditions.rs b/crates/horizon-client/src/mod_content/load_conditions.rs
+index c82122d..3422058 100644
+--- a/crates/horizon-client/src/mod_content/load_conditions.rs
++++ b/crates/horizon-client/src/mod_content/load_conditions.rs
+@@ -501,6 +501,12 @@ pub fn build_with_conditions(
+     // listed again it read each vanilla recipe twice, once as `minecraft:<name>`.
+     namespaces.remove("minecraft");
+     overlay.write(MARKER, &serde_json::to_vec(&namespaces)?)?;
++    if !layouts.lights().is_empty() {
++        overlay.write(
++            crate::fabric_items::behavior::LIGHTS,
++            &serde_json::to_vec(layouts.lights())?,
++        )?;
++    }
+     if !plan.fabric.namespaces.is_empty() || plan.fabric.has_mods() {
+         overlay.write(
+             crate::fabric_items::Catalog::FILE,
+diff --git a/crates/horizon-world/src/block_collision.rs b/crates/horizon-world/src/block_collision.rs
+index 2530d74..cd31787 100644
+--- a/crates/horizon-world/src/block_collision.rs
++++ b/crates/horizon-world/src/block_collision.rs
+@@ -49,6 +49,10 @@ impl ShulkerCollisionState {
+ }
+ 
+ pub trait DynamicCollisionWorld: DynamicSupportWorld {
++    /// For state queries without a world the ordinary collision stays in effect.
++    fn neighbor_state(&mut self, _position: [i32; 3]) -> Option<BlockStateId> {
++        None
++    }
+     /// One block-entity lookup. None denotes absence or another entity type.
+     fn shulker_collision_state(
+         &mut self,
+@@ -193,6 +197,9 @@ impl<'r> BlockCollisionRegistry<'r> {
+     /// depends on position or a block entity (bamboo, pointed dripstone, shulker boxes, moving
+     /// pistons).
+     pub fn empty_context_shape(&self, state: BlockStateId) -> io::Result<Option<VoxelShape>> {
++        if self.cached.neighbors.contains_key(&state) {
++            return Ok(None);
++        }
+         if let Some(rule) = self.contextual.get(&state) {
+             match rule {
+                 ContextualRule::Scaffolding(_) => {
+@@ -218,6 +225,34 @@ impl<'r> BlockCollisionRegistry<'r> {
+         state: BlockStateId,
+         position: [i32; 3],
+     ) -> Result<VoxelShape, CollisionQueryError<W::Error>> {
++        if self.has_context_rule(state)
++            && let Some(&(delta, same, shape)) = self.cached.neighbors.get(&state)
++        {
++            let [x, y, z] = position;
++            let at = [
++                x.checked_add(delta[0]),
++                y.checked_add(delta[1]),
++                z.checked_add(delta[2]),
++            ];
++            if let [Some(x), Some(y), Some(z)] = at
++                && let Some(id) = world.neighbor_state([x, y, z])
++                && let Some(other) = self.registry().state(id)
++            {
++                let matches = if same {
++                    self.registry()
++                        .state(state)
++                        .is_some_and(|s| s.name == other.name)
++                } else {
++                    matches!(
++                        other.name.as_str(),
++                        "minecraft:air" | "minecraft:cave_air" | "minecraft:void_air"
++                    )
++                };
++                if matches {
++                    return Ok(self.cached.shapes[shape].clone());
++                }
++            }
++        }
+         if let Some(shape) = self
+             .cached
+             .cached_shape(state)
+diff --git a/crates/horizon-world/src/collision.rs b/crates/horizon-world/src/collision.rs
+index 89a5d25..6bbdb31 100644
+--- a/crates/horizon-world/src/collision.rs
++++ b/crates/horizon-world/src/collision.rs
+@@ -58,7 +58,34 @@ struct GridKey {
+     max: [i32; 3],
+ }
+ 
++// Relative cardinal offset, test (same block / air), true-arm shape index.
++// The state's ordinary cached shape is the false arm.
++pub(crate) type NeighborShapes = HashMap<BlockStateId, ([i32; 3], bool, usize)>;
++
++pub(crate) fn neighbor_shapes(
++    rows: impl IntoIterator<Item = [i32; 6]>,
++    states: &[i32],
++    shape_count: usize,
++) -> io::Result<NeighborShapes> {
++    let mut result = HashMap::new();
++    for [state, x, y, z, same, id] in rows {
++        let offset = [x, y, z];
++        if !matches!(same, 0 | 1)
++            || states.get(state as usize).is_none_or(|shape| *shape < 0)
++            || id as usize >= shape_count
++            || !matches!(offset, [1 | -1, 0, 0] | [0, 1 | -1, 0] | [0, 0, 1 | -1])
++            || result
++                .insert(BlockStateId(state as u32), (offset, same == 1, id as usize))
++                .is_some()
++        {
++            return Err(invalid("invalid or duplicate neighbor collision rule"));
++        }
++    }
++    Ok(result)
++}
++
+ pub struct CachedCollisionRegistry<'r> {
++    pub(crate) neighbors: NeighborShapes,
+     pub(crate) registry: &'r BlockRegistry,
+     pub(crate) shapes: Vec<VoxelShape>,
+     pub(crate) state_shapes: Vec<i32>,
+@@ -223,6 +250,24 @@ impl<'r> CachedCollisionRegistry<'r> {
+         {
+             return Err(invalid("invalid cached shape mapping"));
+         }
++        let neighbors = match tag.get("neighbor_shapes") {
++            None => HashMap::new(),
++            Some(Tag::List(rows)) if rows.len() <= registry.len() => {
++                let mut rules = Vec::with_capacity(rows.len());
++                for row in rows {
++                    let Tag::IntArray(v) = row else {
++                        return Err(invalid("invalid neighbor collision row"));
++                    };
++                    rules.push(
++                        v.as_slice()
++                            .try_into()
++                            .map_err(|_| invalid("invalid neighbor collision row width"))?,
++                    );
++                }
++                neighbor_shapes(rules, state_shapes, shapes.len())?
++            }
++            _ => return Err(invalid("invalid neighbor collision table")),
++        };
+         let mut contexts = HashMap::new();
+         let mut outline_edges = HashMap::new();
+         if let Some(rows) = tag.get("context_shapes") {
+@@ -303,6 +348,7 @@ impl<'r> CachedCollisionRegistry<'r> {
+             grid_count: grids.len(),
+             canonical_identities,
+             contexts,
++            neighbors,
+             outline_edges,
+             scaffolding_collision,
+         })
+@@ -312,7 +358,7 @@ impl<'r> CachedCollisionRegistry<'r> {
+         self.scaffolding_collision.contains(&state)
+     }
+     pub fn has_context_shapes(&self, state: BlockStateId) -> bool {
+-        self.contexts.contains_key(&state)
++        self.contexts.contains_key(&state) || self.neighbors.contains_key(&state)
+     }
+     fn context_shape_id(
+         &self,
+@@ -359,6 +405,11 @@ impl<'r> CachedCollisionRegistry<'r> {
+             .into_iter()
+             .flat_map(|ids| ids[4..8].iter())
+             .filter_map(|id| id.map(|id| &self.shapes[id]))
++            .chain(
++                self.neighbors
++                    .get(&state)
++                    .map(|(_, _, id)| &self.shapes[*id]),
++            )
+     }
+     /// Older exports omit native canonical identities. Such imports retain their
+     /// local alias graph but cannot support identity-dependent world iteration.
+diff --git a/crates/horizon-world/src/worldgen/generator_blocks/snapshot.rs b/crates/horizon-world/src/worldgen/generator_blocks/snapshot.rs
+index 719ce22..333766c 100644
+--- a/crates/horizon-world/src/worldgen/generator_blocks/snapshot.rs
++++ b/crates/horizon-world/src/worldgen/generator_blocks/snapshot.rs
+@@ -25,7 +25,7 @@ use std::{
+ };
+ 
+ const MAGIC: &[u8; 8] = b"HZWGBLK\0";
+-const VERSION: u32 = 3;
++const VERSION: u32 = 4;
+ const FILE_NAME: &str = "worldgen-blocks-v2.bin";
+ /// The files the tables are read from, under the bundle's `blocks/`.
+ const SOURCES: [&str; 3] = [
+@@ -61,6 +61,7 @@ struct Collision {
+     contexts: Vec<(u32, [Option<u32>; 9])>,
+     outline_edges: Vec<(u32, Vec<[f64; 6]>)>,
+     scaffolding_collision: Vec<u32>,
++    neighbors: Vec<[i32; 6]>,
+ }
+ 
+ /// A table's shape, with the identity `CachedCollisionRegistry::from_table` gave
+@@ -187,6 +188,14 @@ impl Collision {
+             .map(|state| state.0)
+             .collect();
+         scaffolding_collision.sort_unstable();
++        let mut neighbors: Vec<_> = table
++            .neighbors
++            .iter()
++            .map(|(state, &([x, y, z], same, shape))| {
++                [state.0 as i32, x, y, z, i32::from(same), shape as i32]
++            })
++            .collect();
++        neighbors.sort_unstable();
+         Self {
+             shapes,
+             state_shapes: table.state_shapes.clone(),
+@@ -195,6 +204,7 @@ impl Collision {
+             contexts,
+             outline_edges,
+             scaffolding_collision,
++            neighbors,
+         }
+     }
+ 
+@@ -246,6 +256,8 @@ impl Collision {
+             }
+             scaffolding_collision.insert(BlockStateId(state));
+         }
++        let neighbors =
++            crate::collision::neighbor_shapes(self.neighbors, &self.state_shapes, shapes.len())?;
+         Ok(CachedCollisionRegistry {
+             registry,
+             shapes,
+@@ -255,6 +267,7 @@ impl Collision {
+             contexts,
+             outline_edges,
+             scaffolding_collision,
++            neighbors,
+         })
+     }
+ }
+diff --git a/crates/horizon-world/src/worldgen/generator_decoration.rs b/crates/horizon-world/src/worldgen/generator_decoration.rs
+index 0436570..e726f10 100644
+--- a/crates/horizon-world/src/worldgen/generator_decoration.rs
++++ b/crates/horizon-world/src/worldgen/generator_decoration.rs
+@@ -1245,6 +1245,9 @@ impl DynamicSupportWorld for World<'_> {
+     }
+ }
+ impl DynamicCollisionWorld for World<'_> {
++    fn neighbor_state(&mut self, position: [i32; 3]) -> Option<BlockStateId> {
++        self.region.block_state(position).ok()
++    }
+     fn shulker_collision_state(
+         &mut self,
+         _: [i32; 3],

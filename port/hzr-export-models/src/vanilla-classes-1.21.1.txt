@@ -1,0 +1,552 @@
+guard net/minecraft/class_5778 method_33369 (Lnet/minecraft/class_2350;)Z
+class net/minecraft/class_2185 net/minecraft/class_2237 - ?
+class net/minecraft/class_2189 net/minecraft/class_2248 -
+class net/minecraft/class_2190 net/minecraft/class_2237 + ?
+class net/minecraft/class_2195 net/minecraft/class_2261 + facing=north,south,west,east
+class net/minecraft/class_2199 net/minecraft/class_2346 + facing=north,south,west,east
+class net/minecraft/class_2202 net/minecraft/class_2248 -
+class net/minecraft/class_2211 net/minecraft/class_2248 + age=0,1 leaves=none,small,large stage=0,1
+class net/minecraft/class_2213 net/minecraft/class_2248 + waterlogged=true,false
+class net/minecraft/class_2215 net/minecraft/class_2185 + rotation=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+class net/minecraft/class_2217 net/minecraft/class_2230 - waterlogged=true,false
+class net/minecraft/class_2221 net/minecraft/class_2230 - waterlogged=true,false
+class net/minecraft/class_2222 net/minecraft/class_2221 + facing=north,south,west,east waterlogged=true,false
+class net/minecraft/class_2230 net/minecraft/class_2248 + ?
+class net/minecraft/class_2231 net/minecraft/class_2248 - ?
+class net/minecraft/class_2237 net/minecraft/class_2248 - ?
+class net/minecraft/class_2238 net/minecraft/class_2237 -
+class net/minecraft/class_2241 net/minecraft/class_2248 - ?
+class net/minecraft/class_2242 net/minecraft/class_2302 + age=0,1,2,3
+class net/minecraft/class_2244 net/minecraft/class_2383 + facing=north,south,west,east occupied=true,false part=head,foot
+class net/minecraft/class_2248 net/minecraft/class_4970 +
+class net/minecraft/class_2258 net/minecraft/class_2248 + drag=true,false
+class net/minecraft/class_2260 net/minecraft/class_2237 + has_bottle_0=true,false has_bottle_1=true,false has_bottle_2=true,false
+class net/minecraft/class_2261 net/minecraft/class_2248 - ?
+class net/minecraft/class_2266 net/minecraft/class_2248 + age=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+class net/minecraft/class_2269 net/minecraft/class_2341 + face=floor,wall,ceiling facing=north,south,west,east powered=true,false
+class net/minecraft/class_2271 net/minecraft/class_2302 - age=0,1,2,3,4,5,6,7
+class net/minecraft/class_2272 net/minecraft/class_2248 + bites=0,1,2,3,4,5,6
+class net/minecraft/class_2275 net/minecraft/class_2248 - ?
+class net/minecraft/class_2276 net/minecraft/class_2383 + facing=north,south,west,east
+class net/minecraft/class_2279 net/minecraft/class_2248 + age=0,1,2,3,4,5
+class net/minecraft/class_2281 net/minecraft/class_4739 + facing=north,south,west,east type=single,left,right waterlogged=true,false
+class net/minecraft/class_2282 net/minecraft/class_2383 + age=0,1,2 facing=north,south,west,east
+class net/minecraft/class_2283 net/minecraft/class_2429 + down=true,false east=true,false north=true,false south=true,false up=true,false west=true,false
+class net/minecraft/class_2286 net/minecraft/class_2312 + facing=north,south,west,east mode=compare,subtract powered=true,false
+class net/minecraft/class_2288 net/minecraft/class_2237 + conditional=true,false facing=north,east,south,west,up,down
+class net/minecraft/class_2289 net/minecraft/class_2237 + waterlogged=true,false
+class net/minecraft/class_2292 net/minecraft/class_2346 -
+class net/minecraft/class_2297 net/minecraft/class_2221 - waterlogged=true,false
+class net/minecraft/class_2298 net/minecraft/class_2248 -
+class net/minecraft/class_2299 net/minecraft/class_2222 - facing=north,south,west,east waterlogged=true,false
+class net/minecraft/class_2301 net/minecraft/class_2230 - waterlogged=true,false
+class net/minecraft/class_2302 net/minecraft/class_2261 + age=0,1,2,3,4,5,6,7
+class net/minecraft/class_2304 net/minecraft/class_2248 -
+class net/minecraft/class_2309 net/minecraft/class_2237 + inverted=true,false power=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+class net/minecraft/class_2310 net/minecraft/class_2248 - ?
+class net/minecraft/class_2311 net/minecraft/class_2261 -
+class net/minecraft/class_2312 net/minecraft/class_2383 - ?
+class net/minecraft/class_2313 net/minecraft/class_2241 + powered=true,false shape=north_south,east_west,ascending_east,ascending_west,ascending_north,ascending_south waterlogged=true,false
+class net/minecraft/class_2315 net/minecraft/class_2237 + facing=north,east,south,west,up,down triggered=true,false
+class net/minecraft/class_2318 net/minecraft/class_2248 - ?
+class net/minecraft/class_2320 net/minecraft/class_2261 + half=upper,lower
+class net/minecraft/class_2323 net/minecraft/class_2248 + facing=north,south,west,east half=upper,lower hinge=left,right open=true,false powered=true,false
+class net/minecraft/class_2325 net/minecraft/class_2315 - facing=north,east,south,west,up,down triggered=true,false
+class net/minecraft/class_2328 net/minecraft/class_2346 -
+class net/minecraft/class_2329 net/minecraft/class_2237 -
+class net/minecraft/class_2331 net/minecraft/class_2237 -
+class net/minecraft/class_2333 net/minecraft/class_2248 + eye=true,false facing=north,south,west,east
+class net/minecraft/class_2334 net/minecraft/class_2237 -
+class net/minecraft/class_2336 net/minecraft/class_4739 + facing=north,south,west,east waterlogged=true,false
+class net/minecraft/class_2337 net/minecraft/class_2318 - ?
+class net/minecraft/class_2341 net/minecraft/class_2383 - ?
+class net/minecraft/class_2344 net/minecraft/class_2248 + moisture=0,1,2,3,4,5,6,7
+class net/minecraft/class_2346 net/minecraft/class_2248 - ?
+class net/minecraft/class_2349 net/minecraft/class_2383 + facing=north,south,west,east in_wall=true,false open=true,false powered=true,false
+class net/minecraft/class_2354 net/minecraft/class_2310 + east=true,false north=true,false south=true,false waterlogged=true,false west=true,false
+class net/minecraft/class_2356 net/minecraft/class_2261 -
+class net/minecraft/class_2358 net/minecraft/class_4770 + age=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15 east=true,false north=true,false south=true,false up=true,false west=true,false
+class net/minecraft/class_2360 net/minecraft/class_2386 + age=0,1,2,3
+class net/minecraft/class_2362 net/minecraft/class_2248 -
+class net/minecraft/class_2363 net/minecraft/class_2237 + ?
+class net/minecraft/class_2366 net/minecraft/class_2383 + facing=north,south,west,east
+class net/minecraft/class_2369 net/minecraft/class_2248 -
+class net/minecraft/class_2372 net/minecraft/class_2500 - snowy=true,false
+class net/minecraft/class_2373 net/minecraft/class_2248 -
+class net/minecraft/class_2377 net/minecraft/class_2237 + enabled=true,false facing=down,north,south,west,east
+class net/minecraft/class_2380 net/minecraft/class_2465 - axis=x,y,z
+class net/minecraft/class_2381 net/minecraft/class_2248 + down=true,false east=true,false north=true,false south=true,false up=true,false west=true,false
+class net/minecraft/class_2383 net/minecraft/class_2248 - ?
+class net/minecraft/class_2384 net/minecraft/class_2248 -
+class net/minecraft/class_2386 net/minecraft/class_2373 -
+class net/minecraft/class_2387 net/minecraft/class_2237 + has_record=true,false
+class net/minecraft/class_2389 net/minecraft/class_2310 + east=true,false north=true,false south=true,false waterlogged=true,false west=true,false
+class net/minecraft/class_2391 net/minecraft/class_4864 -
+class net/minecraft/class_2393 net/minecraft/class_4865 - age=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25
+class net/minecraft/class_2397 net/minecraft/class_2248 + distance=1,2,3,4,5,6,7 persistent=true,false waterlogged=true,false
+class net/minecraft/class_2399 net/minecraft/class_2248 + facing=north,south,west,east waterlogged=true,false
+class net/minecraft/class_2401 net/minecraft/class_2341 + face=floor,wall,ceiling facing=north,south,west,east powered=true,false
+class net/minecraft/class_2404 net/minecraft/class_2248 + level=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+class net/minecraft/class_2406 net/minecraft/class_2383 + facing=north,south,west,east
+class net/minecraft/class_2413 net/minecraft/class_2248 -
+class net/minecraft/class_2418 net/minecraft/class_2500 - snowy=true,false
+class net/minecraft/class_2420 net/minecraft/class_2261 -
+class net/minecraft/class_2421 net/minecraft/class_2261 + age=0,1,2,3
+class net/minecraft/class_2423 net/minecraft/class_2248 + axis=x,z
+class net/minecraft/class_2426 net/minecraft/class_2318 + facing=north,east,south,west,up,down powered=true,false
+class net/minecraft/class_2428 net/minecraft/class_2248 + instrument=harp,basedrum,snare,hat,bass,flute,bell,guitar,chime,xylophone,iron_xylophone,cow_bell,didgeridoo,bit,banjo,pling,zombie,skeleton,creeper,dragon,wither_skeleton,piglin,custom_head note=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24 powered=true,false
+class net/minecraft/class_2429 net/minecraft/class_2248 - ?
+class net/minecraft/class_2431 net/minecraft/class_2248 -
+class net/minecraft/class_2433 net/minecraft/class_2549 - facing=north,south,west,east powered=true,false
+class net/minecraft/class_2435 net/minecraft/class_2484 - powered=true,false rotation=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+class net/minecraft/class_2436 net/minecraft/class_2248 -
+class net/minecraft/class_2439 net/minecraft/class_2302 - age=0,1,2,3,4,5,6,7
+class net/minecraft/class_2440 net/minecraft/class_2231 + powered=true,false
+class net/minecraft/class_2442 net/minecraft/class_2241 + powered=true,false shape=north_south,east_west,ascending_east,ascending_west,ascending_north,ascending_south waterlogged=true,false
+class net/minecraft/class_2443 net/minecraft/class_2241 + shape=north_south,east_west,ascending_east,ascending_west,ascending_north,ascending_south,south_east,south_west,north_west,north_east waterlogged=true,false
+class net/minecraft/class_2445 net/minecraft/class_2248 -
+class net/minecraft/class_2449 net/minecraft/class_2248 + lit=true,false
+class net/minecraft/class_2453 net/minecraft/class_2248 + lit=true,false
+class net/minecraft/class_2457 net/minecraft/class_2248 + east=up,side,none north=up,side,none power=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15 south=up,side,none west=up,side,none
+class net/minecraft/class_2458 net/minecraft/class_2459 + facing=north,south,west,east lit=true,false
+class net/minecraft/class_2459 net/minecraft/class_8810 + lit=true,false
+class net/minecraft/class_2462 net/minecraft/class_2312 + delay=1,2,3,4 facing=north,south,west,east locked=true,false powered=true,false
+class net/minecraft/class_2465 net/minecraft/class_2248 + axis=x,y,z
+class net/minecraft/class_2472 net/minecraft/class_2261 + pickles=1,2,3,4 waterlogged=true,false
+class net/minecraft/class_2473 net/minecraft/class_2261 + stage=0,1
+class net/minecraft/class_2476 net/minecraft/class_2261 -
+class net/minecraft/class_2478 net/minecraft/class_2237 - ?
+class net/minecraft/class_2480 net/minecraft/class_2237 + facing=north,east,south,west,up,down
+class net/minecraft/class_2482 net/minecraft/class_2248 + type=top,bottom,double waterlogged=true,false
+class net/minecraft/class_2484 net/minecraft/class_2190 + powered=true,false rotation=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+class net/minecraft/class_2488 net/minecraft/class_2248 + layers=1,2,3,4,5,6,7,8
+class net/minecraft/class_2490 net/minecraft/class_2373 -
+class net/minecraft/class_2492 net/minecraft/class_2248 -
+class net/minecraft/class_2493 net/minecraft/class_2248 + snowy=true,false
+class net/minecraft/class_2496 net/minecraft/class_2237 -
+class net/minecraft/class_2500 net/minecraft/class_2493 - ?
+class net/minecraft/class_2502 net/minecraft/class_2248 -
+class net/minecraft/class_2504 net/minecraft/class_2389 - east=true,false north=true,false south=true,false waterlogged=true,false west=true,false
+class net/minecraft/class_2506 net/minecraft/class_8923 -
+class net/minecraft/class_2508 net/minecraft/class_2478 + rotation=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15 waterlogged=true,false
+class net/minecraft/class_2510 net/minecraft/class_2248 + facing=north,south,west,east half=top,bottom shape=straight,inner_left,inner_right,outer_left,outer_right waterlogged=true,false
+class net/minecraft/class_2513 net/minecraft/class_2261 + age=0,1,2,3,4,5,6,7
+class net/minecraft/class_2515 net/minecraft/class_2237 + mode=save,load,corner,data
+class net/minecraft/class_2518 net/minecraft/class_2248 -
+class net/minecraft/class_2521 net/minecraft/class_2320 - half=upper,lower
+class net/minecraft/class_2523 net/minecraft/class_2248 + age=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+class net/minecraft/class_2525 net/minecraft/class_2320 - half=upper,lower
+class net/minecraft/class_2526 net/minecraft/class_2261 -
+class net/minecraft/class_2527 net/minecraft/class_8810 -
+class net/minecraft/class_2530 net/minecraft/class_2248 + unstable=true,false
+class net/minecraft/class_2531 net/minecraft/class_2281 - facing=north,south,west,east type=single,left,right waterlogged=true,false
+class net/minecraft/class_2533 net/minecraft/class_2383 + facing=north,south,west,east half=top,bottom open=true,false powered=true,false waterlogged=true,false
+class net/minecraft/class_2537 net/minecraft/class_2248 + attached=true,false facing=north,south,west,east powered=true,false
+class net/minecraft/class_2538 net/minecraft/class_2248 + attached=true,false disarmed=true,false east=true,false north=true,false powered=true,false south=true,false west=true,false
+class net/minecraft/class_2541 net/minecraft/class_2248 + east=true,false north=true,false south=true,false up=true,false west=true,false
+class net/minecraft/class_2542 net/minecraft/class_2248 + eggs=1,2,3,4 hatch=0,1,2
+class net/minecraft/class_2544 net/minecraft/class_2248 + east=none,low,tall north=none,low,tall south=none,low,tall up=true,false waterlogged=true,false west=none,low,tall
+class net/minecraft/class_2546 net/minecraft/class_2185 + facing=north,south,west,east
+class net/minecraft/class_2549 net/minecraft/class_2190 + facing=north,south,west,east powered=true,false
+class net/minecraft/class_2551 net/minecraft/class_2478 + facing=north,south,west,east waterlogged=true,false
+class net/minecraft/class_2553 net/minecraft/class_2261 -
+class net/minecraft/class_2555 net/minecraft/class_2527 + facing=north,south,west,east
+class net/minecraft/class_2557 net/minecraft/class_2231 + power=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+class net/minecraft/class_2560 net/minecraft/class_2248 -
+class net/minecraft/class_2563 net/minecraft/class_2356 -
+class net/minecraft/class_2565 net/minecraft/class_2248 -
+class net/minecraft/class_2567 net/minecraft/class_2549 - facing=north,south,west,east powered=true,false
+class net/minecraft/class_2570 net/minecraft/class_2484 - powered=true,false rotation=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+class net/minecraft/class_2577 net/minecraft/class_2248 -
+class net/minecraft/class_2665 net/minecraft/class_2318 + extended=true,false facing=north,east,south,west,up,down
+class net/minecraft/class_2667 net/minecraft/class_2237 + facing=north,east,south,west,up,down type=normal,sticky
+class net/minecraft/class_2671 net/minecraft/class_2318 + facing=north,east,south,west,up,down short=true,false type=normal,sticky
+class net/minecraft/class_3708 net/minecraft/class_2237 + facing=north,east,south,west,up,down open=true,false
+class net/minecraft/class_3709 net/minecraft/class_2237 + attachment=floor,ceiling,single_wall,double_wall facing=north,south,west,east powered=true,false
+class net/minecraft/class_3710 net/minecraft/class_2363 - facing=north,south,west,east lit=true,false
+class net/minecraft/class_3711 net/minecraft/class_2248 -
+class net/minecraft/class_3712 net/minecraft/class_2304 -
+class net/minecraft/class_3713 net/minecraft/class_2341 + face=floor,wall,ceiling facing=north,south,west,east
+class net/minecraft/class_3715 net/minecraft/class_2237 + facing=north,south,west,east has_book=true,false powered=true,false
+class net/minecraft/class_3716 net/minecraft/class_2363 - facing=north,south,west,east lit=true,false
+class net/minecraft/class_3717 net/minecraft/class_2304 -
+class net/minecraft/class_3718 net/minecraft/class_2248 + facing=north,south,west,east
+class net/minecraft/class_3736 net/minecraft/class_2248 + bottom=true,false distance=0,1,2,3,4,5,6,7 waterlogged=true,false
+class net/minecraft/class_3748 net/minecraft/class_2248 + orientation=down_east,down_north,down_south,down_west,up_east,up_north,up_south,up_west,west_up,east_up,north_up,south_up
+class net/minecraft/class_3749 net/minecraft/class_2248 + hanging=true,false waterlogged=true,false
+class net/minecraft/class_3830 net/minecraft/class_2261 + age=0,1,2,3
+class net/minecraft/class_3865 net/minecraft/class_2363 - facing=north,south,west,east lit=true,false
+class net/minecraft/class_3922 net/minecraft/class_2237 + facing=north,south,west,east lit=true,false signal_fire=true,false waterlogged=true,false
+class net/minecraft/class_3962 net/minecraft/class_2248 + level=0,1,2,3,4,5,6,7,8
+class net/minecraft/class_4481 net/minecraft/class_2237 + facing=north,south,west,east honey_level=0,1,2,3,4,5
+class net/minecraft/class_4622 net/minecraft/class_2373 -
+class net/minecraft/class_4739 net/minecraft/class_2237 - ?
+class net/minecraft/class_4770 net/minecraft/class_2248 - ?
+class net/minecraft/class_4771 net/minecraft/class_2261 -
+class net/minecraft/class_4772 net/minecraft/class_2261 -
+class net/minecraft/class_4773 net/minecraft/class_2248 -
+class net/minecraft/class_4774 net/minecraft/class_2261 -
+class net/minecraft/class_4775 net/minecraft/class_4770 -
+class net/minecraft/class_4776 net/minecraft/class_4865 - age=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25
+class net/minecraft/class_4777 net/minecraft/class_4865 - age=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25
+class net/minecraft/class_4848 net/minecraft/class_2248 -
+class net/minecraft/class_4849 net/minecraft/class_2248 -
+class net/minecraft/class_4850 net/minecraft/class_2248 + power=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+class net/minecraft/class_4863 net/minecraft/class_2248 - ?
+class net/minecraft/class_4864 net/minecraft/class_4863 - ?
+class net/minecraft/class_4865 net/minecraft/class_4863 + age=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25
+class net/minecraft/class_4950 net/minecraft/class_4864 -
+class net/minecraft/class_4951 net/minecraft/class_4864 -
+class net/minecraft/class_4969 net/minecraft/class_2248 + charges=0,1,2,3,4
+class net/minecraft/class_5172 net/minecraft/class_2465 + axis=x,y,z waterlogged=true,false
+class net/minecraft/class_5540 net/minecraft/class_2248 - ?
+class net/minecraft/class_5541 net/minecraft/class_2248 -
+class net/minecraft/class_5542 net/minecraft/class_5541 + facing=north,east,south,west,up,down waterlogged=true,false
+class net/minecraft/class_5543 net/minecraft/class_5541 -
+class net/minecraft/class_5544 net/minecraft/class_5540 + candles=1,2,3,4 lit=true,false waterlogged=true,false
+class net/minecraft/class_5545 net/minecraft/class_5540 + lit=true,false
+class net/minecraft/class_5546 net/minecraft/class_2275 -
+class net/minecraft/class_5551 net/minecraft/class_2337 + facing=north,east,south,west,up,down
+class net/minecraft/class_5553 net/minecraft/class_2275 -
+class net/minecraft/class_5554 net/minecraft/class_2337 + facing=north,east,south,west,up,down powered=true,false waterlogged=true,false
+class net/minecraft/class_5555 net/minecraft/class_8923 -
+class net/minecraft/class_5556 net/minecraft/class_2275 + level=1,2,3
+class net/minecraft/class_5635 net/minecraft/class_2248 -
+class net/minecraft/class_5689 net/minecraft/class_2248 + thickness=tip_merge,tip,frustum,middle,base vertical_direction=up,down waterlogged=true,false
+class net/minecraft/class_5703 net/minecraft/class_2237 + power=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15 sculk_sensor_phase=inactive,active,cooldown waterlogged=true,false
+class net/minecraft/class_5777 net/minecraft/class_5778 + down=true,false east=true,false north=true,false south=true,false up=true,false waterlogged=true,false west=true,false
+class net/minecraft/class_5778 net/minecraft/class_2248 + down=true,false east=true,false north=true,false south=true,false up=true,false west=true,false
+class net/minecraft/class_5800 net/minecraft/class_2261 -
+class net/minecraft/class_5801 net/minecraft/class_2383 + facing=north,south,west,east tilt=none,unstable,partial,full waterlogged=true,false
+class net/minecraft/class_5802 net/minecraft/class_2383 + facing=north,south,west,east waterlogged=true,false
+class net/minecraft/class_5804 net/minecraft/class_4864 + berries=true,false
+class net/minecraft/class_5805 net/minecraft/class_4865 + age=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25 berries=true,false
+class net/minecraft/class_5806 net/minecraft/class_2248 + waterlogged=true,false
+class net/minecraft/class_5807 net/minecraft/class_2248 -
+class net/minecraft/class_5808 net/minecraft/class_2320 + facing=north,south,west,east half=upper,lower waterlogged=true,false
+class net/minecraft/class_5809 net/minecraft/class_2248 -
+class net/minecraft/class_5812 net/minecraft/class_2248 -
+class net/minecraft/class_5813 net/minecraft/class_2482 - type=top,bottom,double waterlogged=true,false
+class net/minecraft/class_5814 net/minecraft/class_2510 - facing=north,south,west,east half=top,bottom shape=straight,inner_left,inner_right,outer_left,outer_right waterlogged=true,false
+class net/minecraft/class_5815 net/minecraft/class_2577 -
+class net/minecraft/class_5954 net/minecraft/class_2248 -
+class net/minecraft/class_6089 net/minecraft/class_2248 + level=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15 waterlogged=true,false
+class net/minecraft/class_6348 net/minecraft/class_2384 + axis=x,y,z
+class net/minecraft/class_7113 net/minecraft/class_2248 -
+class net/minecraft/class_7114 net/minecraft/class_2397 - distance=1,2,3,4,5,6,7 persistent=true,false waterlogged=true,false
+class net/minecraft/class_7115 net/minecraft/class_2473 + age=0,1,2,3,4 hanging=true,false stage=0,1 waterlogged=true,false
+class net/minecraft/class_7116 net/minecraft/class_2248 + waterlogged=true,false
+class net/minecraft/class_7117 net/minecraft/class_2248 -
+class net/minecraft/class_7125 net/minecraft/class_2431 -
+class net/minecraft/class_7126 net/minecraft/class_2237 + bloom=true,false
+class net/minecraft/class_7130 net/minecraft/class_5778 + down=true,false east=true,false north=true,false south=true,false up=true,false waterlogged=true,false west=true,false
+class net/minecraft/class_7268 net/minecraft/class_2237 + can_summon=true,false shrieking=true,false waterlogged=true,false
+class net/minecraft/class_7713 net/minecraft/class_2478 + attached=true,false rotation=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15 waterlogged=true,false
+class net/minecraft/class_7714 net/minecraft/class_2237 + facing=north,south,west,east slot_0_occupied=true,false slot_1_occupied=true,false slot_2_occupied=true,false slot_3_occupied=true,false slot_4_occupied=true,false slot_5_occupied=true,false
+class net/minecraft/class_7715 net/minecraft/class_2478 + facing=north,south,west,east waterlogged=true,false
+class net/minecraft/class_7938 net/minecraft/class_2549 - facing=north,south,west,east powered=true,false
+class net/minecraft/class_8167 net/minecraft/class_2397 - distance=1,2,3,4,5,6,7 persistent=true,false waterlogged=true,false
+class net/minecraft/class_8168 net/minecraft/class_2237 + cracked=true,false facing=north,south,west,east waterlogged=true,false
+class net/minecraft/class_8169 net/minecraft/class_2261 + facing=north,south,west,east flower_amount=1,2,3,4
+class net/minecraft/class_8170 net/minecraft/class_2237 + dusted=0,1,2,3
+class net/minecraft/class_8171 net/minecraft/class_2302 + age=0,1
+class net/minecraft/class_8236 net/minecraft/class_5703 + facing=north,south,west,east power=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15 sculk_sensor_phase=inactive,active,cooldown waterlogged=true,false
+class net/minecraft/class_8237 net/minecraft/class_2320 + age=0,1,2,3,4 half=upper,lower
+class net/minecraft/class_8238 net/minecraft/class_2248 + hatch=0,1,2
+class net/minecraft/class_8574 net/minecraft/class_2276 - facing=north,south,west,east
+class net/minecraft/class_8810 net/minecraft/class_2248 - ?
+class net/minecraft/class_8812 net/minecraft/class_2346 -
+class net/minecraft/class_8886 net/minecraft/class_2237 + crafting=true,false orientation=down_east,down_north,down_south,down_west,up_east,up_north,up_south,up_west,west_up,east_up,north_up,south_up triggered=true,false
+class net/minecraft/class_8922 net/minecraft/class_2248 + lit=true,false powered=true,false
+class net/minecraft/class_8923 net/minecraft/class_2373 -
+class net/minecraft/class_8924 net/minecraft/class_8922 - lit=true,false powered=true,false
+class net/minecraft/class_8925 net/minecraft/class_2323 - facing=north,south,west,east half=upper,lower hinge=left,right open=true,false powered=true,false
+class net/minecraft/class_8926 net/minecraft/class_9009 - waterlogged=true,false
+class net/minecraft/class_8927 net/minecraft/class_2533 - facing=north,south,west,east half=top,bottom open=true,false powered=true,false waterlogged=true,false
+class net/minecraft/class_8960 net/minecraft/class_2237 + ominous=true,false trial_spawner_state=inactive,waiting_for_players,active,waiting_for_reward_ejection,ejecting_reward,cooldown
+class net/minecraft/class_9009 net/minecraft/class_8923 + waterlogged=true,false
+class net/minecraft/class_9197 net/minecraft/class_2237 + facing=north,south,west,east ominous=true,false vault_state=inactive,active,unlocking,ejecting
+class net/minecraft/class_9366 net/minecraft/class_2248 + waterlogged=true,false
+field net/minecraft/class_2190.field_46110 powered=true,false
+field net/minecraft/class_2195.field_9873 facing=north,south,west,east
+field net/minecraft/class_2199.field_9883 facing=north,south,west,east
+field net/minecraft/class_2211.field_9914 age=0,1
+field net/minecraft/class_2211.field_9916 stage=0,1
+field net/minecraft/class_2211.field_9917 leaves=none,small,large
+field net/minecraft/class_2213.field_45144 waterlogged=true,false
+field net/minecraft/class_2215.field_9924 rotation=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+field net/minecraft/class_2222.field_9933 facing=north,south,west,east
+field net/minecraft/class_2230.field_9940 waterlogged=true,false
+field net/minecraft/class_2241.field_27096 waterlogged=true,false
+field net/minecraft/class_2242.field_9962 age=0,1,2,3
+field net/minecraft/class_2244.field_9967 part=head,foot
+field net/minecraft/class_2244.field_9968 occupied=true,false
+field net/minecraft/class_2258.field_10680 drag=true,false
+field net/minecraft/class_2266.field_10709 age=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+field net/minecraft/class_2269.field_10729 powered=true,false
+field net/minecraft/class_2272.field_10739 bites=0,1,2,3,4,5,6
+field net/minecraft/class_2276.field_10748 facing=north,south,west,east
+field net/minecraft/class_2279.field_10762 age=0,1,2,3,4,5
+field net/minecraft/class_2281.field_10768 facing=north,south,west,east
+field net/minecraft/class_2281.field_10770 type=single,left,right
+field net/minecraft/class_2281.field_10772 waterlogged=true,false
+field net/minecraft/class_2282.field_10779 age=0,1,2
+field net/minecraft/class_2286.field_10789 mode=compare,subtract
+field net/minecraft/class_2288.field_10791 facing=north,east,south,west,up,down
+field net/minecraft/class_2288.field_10793 conditional=true,false
+field net/minecraft/class_2289.field_10794 waterlogged=true,false
+field net/minecraft/class_2302.field_10835 age=0,1,2,3,4,5,6,7
+field net/minecraft/class_2309.field_10897 power=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+field net/minecraft/class_2309.field_10899 inverted=true,false
+field net/minecraft/class_2310.field_10900 waterlogged=true,false
+field net/minecraft/class_2310.field_10903 west=true,false
+field net/minecraft/class_2310.field_10904 south=true,false
+field net/minecraft/class_2310.field_10905 north=true,false
+field net/minecraft/class_2310.field_10907 east=true,false
+field net/minecraft/class_2312.field_10911 powered=true,false
+field net/minecraft/class_2313.field_10913 powered=true,false
+field net/minecraft/class_2313.field_10914 shape=north_south,east_west,ascending_east,ascending_west,ascending_north,ascending_south
+field net/minecraft/class_2315.field_10918 facing=north,east,south,west,up,down
+field net/minecraft/class_2315.field_10920 triggered=true,false
+field net/minecraft/class_2318.field_10927 facing=north,east,south,west,up,down
+field net/minecraft/class_2320.field_10929 half=upper,lower
+field net/minecraft/class_2323.field_10938 facing=north,south,west,east
+field net/minecraft/class_2323.field_10940 powered=true,false
+field net/minecraft/class_2323.field_10941 hinge=left,right
+field net/minecraft/class_2323.field_10945 open=true,false
+field net/minecraft/class_2323.field_10946 half=upper,lower
+field net/minecraft/class_2333.field_10954 facing=north,south,west,east
+field net/minecraft/class_2333.field_10958 eye=true,false
+field net/minecraft/class_2336.field_10966 facing=north,south,west,east
+field net/minecraft/class_2336.field_10968 waterlogged=true,false
+field net/minecraft/class_2341.field_11007 face=floor,wall,ceiling
+field net/minecraft/class_2344.field_11009 moisture=0,1,2,3,4,5,6,7
+field net/minecraft/class_2349.field_11021 powered=true,false
+field net/minecraft/class_2349.field_11024 in_wall=true,false
+field net/minecraft/class_2349.field_11026 open=true,false
+field net/minecraft/class_2358.field_11088 west=true,false
+field net/minecraft/class_2358.field_11089 south=true,false
+field net/minecraft/class_2358.field_11092 age=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+field net/minecraft/class_2358.field_11093 up=true,false
+field net/minecraft/class_2358.field_11094 east=true,false
+field net/minecraft/class_2358.field_11096 north=true,false
+field net/minecraft/class_2360.field_11097 age=0,1,2,3
+field net/minecraft/class_2363.field_11104 facing=north,south,west,east
+field net/minecraft/class_2363.field_11105 lit=true,false
+field net/minecraft/class_2377.field_11126 enabled=true,false
+field net/minecraft/class_2377.field_11129 facing=down,north,south,west,east
+field net/minecraft/class_2381.field_11166 up=true,false
+field net/minecraft/class_2381.field_11167 west=true,false
+field net/minecraft/class_2381.field_11169 down=true,false
+field net/minecraft/class_2381.field_11170 south=true,false
+field net/minecraft/class_2381.field_11171 north=true,false
+field net/minecraft/class_2381.field_11172 east=true,false
+field net/minecraft/class_2383.field_11177 facing=north,south,west,east
+field net/minecraft/class_2387.field_11180 has_record=true,false
+field net/minecraft/class_2397.field_11199 distance=1,2,3,4,5,6,7
+field net/minecraft/class_2397.field_11200 persistent=true,false
+field net/minecraft/class_2397.field_38227 waterlogged=true,false
+field net/minecraft/class_2399.field_11253 facing=north,south,west,east
+field net/minecraft/class_2399.field_11257 waterlogged=true,false
+field net/minecraft/class_2401.field_11265 powered=true,false
+field net/minecraft/class_2404.field_11278 level=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+field net/minecraft/class_2421.field_11306 age=0,1,2,3
+field net/minecraft/class_2423.field_11310 axis=x,z
+field net/minecraft/class_2426.field_11322 powered=true,false
+field net/minecraft/class_2428.field_11324 note=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24
+field net/minecraft/class_2428.field_11325 instrument=harp,basedrum,snare,hat,bass,flute,bell,guitar,chime,xylophone,iron_xylophone,cow_bell,didgeridoo,bit,banjo,pling,zombie,skeleton,creeper,dragon,wither_skeleton,piglin,custom_head
+field net/minecraft/class_2428.field_11326 powered=true,false
+field net/minecraft/class_2429.field_11327 up=true,false
+field net/minecraft/class_2429.field_11328 west=true,false
+field net/minecraft/class_2429.field_11330 down=true,false
+field net/minecraft/class_2429.field_11331 south=true,false
+field net/minecraft/class_2429.field_11332 north=true,false
+field net/minecraft/class_2429.field_11335 east=true,false
+field net/minecraft/class_2440.field_11358 powered=true,false
+field net/minecraft/class_2442.field_11364 powered=true,false
+field net/minecraft/class_2442.field_11365 shape=north_south,east_west,ascending_east,ascending_west,ascending_north,ascending_south
+field net/minecraft/class_2443.field_11369 shape=north_south,east_west,ascending_east,ascending_west,ascending_north,ascending_south,south_east,south_west,north_west,north_east
+field net/minecraft/class_2449.field_11392 lit=true,false
+field net/minecraft/class_2453.field_11413 lit=true,false
+field net/minecraft/class_2457.field_11432 power=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+field net/minecraft/class_2457.field_11436 east=up,side,none
+field net/minecraft/class_2457.field_11437 south=up,side,none
+field net/minecraft/class_2457.field_11439 west=up,side,none
+field net/minecraft/class_2457.field_11440 north=up,side,none
+field net/minecraft/class_2458.field_11443 facing=north,south,west,east
+field net/minecraft/class_2458.field_11444 lit=true,false
+field net/minecraft/class_2459.field_11446 lit=true,false
+field net/minecraft/class_2462.field_11451 delay=1,2,3,4
+field net/minecraft/class_2462.field_11452 locked=true,false
+field net/minecraft/class_2465.field_11459 axis=x,y,z
+field net/minecraft/class_2472.field_11472 pickles=1,2,3,4
+field net/minecraft/class_2472.field_11475 waterlogged=true,false
+field net/minecraft/class_2473.field_11476 stage=0,1
+field net/minecraft/class_2478.field_11491 waterlogged=true,false
+field net/minecraft/class_2480.field_11496 facing=north,east,south,west,up,down
+field net/minecraft/class_2482.field_11501 type=top,bottom,double
+field net/minecraft/class_2482.field_11502 waterlogged=true,false
+field net/minecraft/class_2484.field_11505 rotation=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+field net/minecraft/class_2488.field_11518 layers=1,2,3,4,5,6,7,8
+field net/minecraft/class_2493.field_11522 snowy=true,false
+field net/minecraft/class_2508.field_11559 rotation=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+field net/minecraft/class_2510.field_11565 shape=straight,inner_left,inner_right,outer_left,outer_right
+field net/minecraft/class_2510.field_11571 facing=north,south,west,east
+field net/minecraft/class_2510.field_11572 half=top,bottom
+field net/minecraft/class_2510.field_11573 waterlogged=true,false
+field net/minecraft/class_2513.field_11584 age=0,1,2,3,4,5,6,7
+field net/minecraft/class_2515.field_11586 mode=save,load,corner,data
+field net/minecraft/class_2523.field_11610 age=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+field net/minecraft/class_2525.field_11616 half=upper,lower
+field net/minecraft/class_2530.field_11621 unstable=true,false
+field net/minecraft/class_2533.field_11625 half=top,bottom
+field net/minecraft/class_2533.field_11626 waterlogged=true,false
+field net/minecraft/class_2533.field_11629 powered=true,false
+field net/minecraft/class_2533.field_11631 open=true,false
+field net/minecraft/class_2537.field_11666 facing=north,south,west,east
+field net/minecraft/class_2537.field_11669 attached=true,false
+field net/minecraft/class_2537.field_11671 powered=true,false
+field net/minecraft/class_2538.field_11673 east=true,false
+field net/minecraft/class_2538.field_11674 west=true,false
+field net/minecraft/class_2538.field_11675 north=true,false
+field net/minecraft/class_2538.field_11678 south=true,false
+field net/minecraft/class_2538.field_11679 disarmed=true,false
+field net/minecraft/class_2538.field_11680 powered=true,false
+field net/minecraft/class_2538.field_11683 attached=true,false
+field net/minecraft/class_2541.field_11696 west=true,false
+field net/minecraft/class_2541.field_11699 south=true,false
+field net/minecraft/class_2541.field_11702 east=true,false
+field net/minecraft/class_2541.field_11703 up=true,false
+field net/minecraft/class_2541.field_11706 north=true,false
+field net/minecraft/class_2542.field_11710 eggs=1,2,3,4
+field net/minecraft/class_2542.field_11711 hatch=0,1,2
+field net/minecraft/class_2544.field_11717 up=true,false
+field net/minecraft/class_2544.field_22156 east=none,low,tall
+field net/minecraft/class_2544.field_22157 north=none,low,tall
+field net/minecraft/class_2544.field_22158 south=none,low,tall
+field net/minecraft/class_2544.field_22159 west=none,low,tall
+field net/minecraft/class_2544.field_22160 waterlogged=true,false
+field net/minecraft/class_2546.field_11722 facing=north,south,west,east
+field net/minecraft/class_2549.field_11724 facing=north,south,west,east
+field net/minecraft/class_2551.field_11726 facing=north,south,west,east
+field net/minecraft/class_2555.field_11731 facing=north,south,west,east
+field net/minecraft/class_2557.field_11739 power=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+field net/minecraft/class_2665.field_12191 extended=true,false
+field net/minecraft/class_2667.field_12196 facing=north,east,south,west,up,down
+field net/minecraft/class_2667.field_12197 type=normal,sticky
+field net/minecraft/class_2671.field_12224 type=normal,sticky
+field net/minecraft/class_2671.field_12227 short=true,false
+field net/minecraft/class_3708.field_16320 facing=north,east,south,west,up,down
+field net/minecraft/class_3708.field_18006 open=true,false
+field net/minecraft/class_3709.field_16324 facing=north,south,west,east
+field net/minecraft/class_3709.field_16326 attachment=floor,ceiling,single_wall,double_wall
+field net/minecraft/class_3709.field_20648 powered=true,false
+field net/minecraft/class_3715.field_16404 facing=north,south,west,east
+field net/minecraft/class_3715.field_17365 powered=true,false
+field net/minecraft/class_3715.field_17366 has_book=true,false
+field net/minecraft/class_3718.field_17649 facing=north,south,west,east
+field net/minecraft/class_3736.field_16495 distance=0,1,2,3,4,5,6,7
+field net/minecraft/class_3736.field_16496 waterlogged=true,false
+field net/minecraft/class_3736.field_16547 bottom=true,false
+field net/minecraft/class_3748.field_23262 orientation=down_east,down_north,down_south,down_west,up_east,up_north,up_south,up_west,west_up,east_up,north_up,south_up
+field net/minecraft/class_3749.field_16545 hanging=true,false
+field net/minecraft/class_3749.field_26441 waterlogged=true,false
+field net/minecraft/class_3830.field_17000 age=0,1,2,3
+field net/minecraft/class_3922.field_17352 lit=true,false
+field net/minecraft/class_3922.field_17353 signal_fire=true,false
+field net/minecraft/class_3922.field_17354 waterlogged=true,false
+field net/minecraft/class_3922.field_17564 facing=north,south,west,east
+field net/minecraft/class_3962.field_17565 level=0,1,2,3,4,5,6,7,8
+field net/minecraft/class_4481.field_20419 facing=north,south,west,east
+field net/minecraft/class_4481.field_20420 honey_level=0,1,2,3,4,5
+field net/minecraft/class_4850.field_22428 power=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+field net/minecraft/class_4865.field_22509 age=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25
+field net/minecraft/class_4969.field_23153 charges=0,1,2,3,4
+field net/minecraft/class_5172.field_24411 waterlogged=true,false
+field net/minecraft/class_5540.field_27083 lit=true,false
+field net/minecraft/class_5542.field_27086 waterlogged=true,false
+field net/minecraft/class_5542.field_27087 facing=north,east,south,west,up,down
+field net/minecraft/class_5544.field_27174 candles=1,2,3,4
+field net/minecraft/class_5544.field_27175 lit=true,false
+field net/minecraft/class_5544.field_27176 waterlogged=true,false
+field net/minecraft/class_5545.field_27183 lit=true,false
+field net/minecraft/class_5554.field_27193 powered=true,false
+field net/minecraft/class_5554.field_29562 waterlogged=true,false
+field net/minecraft/class_5556.field_27206 level=1,2,3
+field net/minecraft/class_5689.field_28050 vertical_direction=up,down
+field net/minecraft/class_5689.field_28051 thickness=tip_merge,tip,frustum,middle,base
+field net/minecraft/class_5689.field_28052 waterlogged=true,false
+field net/minecraft/class_5703.field_28111 sculk_sensor_phase=inactive,active,cooldown
+field net/minecraft/class_5703.field_28112 power=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+field net/minecraft/class_5703.field_28113 waterlogged=true,false
+field net/minecraft/class_5777.field_28412 waterlogged=true,false
+field net/minecraft/class_5801.field_28660 waterlogged=true,false
+field net/minecraft/class_5801.field_28661 tilt=none,unstable,partial,full
+field net/minecraft/class_5802.field_28667 waterlogged=true,false
+field net/minecraft/class_5806.field_33642 waterlogged=true,false
+field net/minecraft/class_5808.field_28691 waterlogged=true,false
+field net/minecraft/class_5808.field_29563 facing=north,south,west,east
+field net/minecraft/class_6089.field_31187 level=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+field net/minecraft/class_6089.field_31188 waterlogged=true,false
+field net/minecraft/class_7115.field_37588 age=0,1,2,3,4
+field net/minecraft/class_7115.field_37590 waterlogged=true,false
+field net/minecraft/class_7115.field_37591 hanging=true,false
+field net/minecraft/class_7116.field_37593 waterlogged=true,false
+field net/minecraft/class_7126.field_37604 bloom=true,false
+field net/minecraft/class_7130.field_37631 waterlogged=true,false
+field net/minecraft/class_7268.field_38229 shrieking=true,false
+field net/minecraft/class_7268.field_38230 waterlogged=true,false
+field net/minecraft/class_7268.field_38422 can_summon=true,false
+field net/minecraft/class_7713.field_40300 rotation=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+field net/minecraft/class_7713.field_40301 attached=true,false
+field net/minecraft/class_7715.field_40319 facing=north,south,west,east
+field net/minecraft/class_8168.field_42755 facing=north,south,west,east
+field net/minecraft/class_8168.field_42756 waterlogged=true,false
+field net/minecraft/class_8168.field_43237 cracked=true,false
+field net/minecraft/class_8169.field_42764 facing=north,south,west,east
+field net/minecraft/class_8169.field_42765 flower_amount=1,2,3,4
+field net/minecraft/class_8170.field_42774 dusted=0,1,2,3
+field net/minecraft/class_8171.field_42776 age=0,1
+field net/minecraft/class_8236.field_43235 facing=north,south,west,east
+field net/minecraft/class_8237.field_43239 age=0,1,2,3,4
+field net/minecraft/class_8238.field_43250 hatch=0,1,2
+field net/minecraft/class_8886.field_46799 crafting=true,false
+field net/minecraft/class_8886.field_46800 triggered=true,false
+field net/minecraft/class_8886.field_46801 orientation=down_east,down_north,down_south,down_west,up_east,up_north,up_south,up_west,west_up,east_up,north_up,south_up
+field net/minecraft/class_8922.field_47081 powered=true,false
+field net/minecraft/class_8922.field_47082 lit=true,false
+field net/minecraft/class_8960.field_47349 trial_spawner_state=inactive,waiting_for_players,active,waiting_for_reward_ejection,ejecting_reward,cooldown
+field net/minecraft/class_8960.field_50170 ominous=true,false
+field net/minecraft/class_9009.field_47523 waterlogged=true,false
+field net/minecraft/class_9197.field_48857 vault_state=inactive,active,unlocking,ejecting
+field net/minecraft/class_9197.field_48858 facing=north,south,west,east
+field net/minecraft/class_9197.field_50171 ominous=true,false
+enum net/minecraft/class_1767 WHITE white
+enum net/minecraft/class_1767 ORANGE orange
+enum net/minecraft/class_1767 MAGENTA magenta
+enum net/minecraft/class_1767 LIGHT_BLUE light_blue
+enum net/minecraft/class_1767 YELLOW yellow
+enum net/minecraft/class_1767 LIME lime
+enum net/minecraft/class_1767 PINK pink
+enum net/minecraft/class_1767 GRAY gray
+enum net/minecraft/class_1767 LIGHT_GRAY light_gray
+enum net/minecraft/class_1767 CYAN cyan
+enum net/minecraft/class_1767 PURPLE purple
+enum net/minecraft/class_1767 BLUE blue
+enum net/minecraft/class_1767 BROWN brown
+enum net/minecraft/class_1767 GREEN green
+enum net/minecraft/class_1767 RED red
+enum net/minecraft/class_1767 BLACK black
+factory net/minecraft/class_2246 method_26109 (Lnet/minecraft/class_1767;)Lnet/minecraft/class_2248; net/minecraft/class_2244
+factory net/minecraft/class_2246 method_26117 (Lnet/minecraft/class_3620;Lnet/minecraft/class_3620;)Lnet/minecraft/class_2248; net/minecraft/class_2465
+factory net/minecraft/class_2246 method_47375 (Lnet/minecraft/class_3620;Lnet/minecraft/class_3620;Lnet/minecraft/class_2498;)Lnet/minecraft/class_2248; net/minecraft/class_2465
+factory net/minecraft/class_2246 method_26115 (Lnet/minecraft/class_3620;)Lnet/minecraft/class_2248; net/minecraft/class_2465
+factory net/minecraft/class_2246 method_26120 (Lnet/minecraft/class_1767;)Lnet/minecraft/class_2248; net/minecraft/class_2506
+factory net/minecraft/class_2246 method_26106 (Lnet/minecraft/class_2498;)Lnet/minecraft/class_2248; net/minecraft/class_2397
+factory net/minecraft/class_2246 method_26110 (Lnet/minecraft/class_1767;Lnet/minecraft/class_3620;)Lnet/minecraft/class_2248; net/minecraft/class_2480
+factory net/minecraft/class_2246 method_45451 (Lnet/minecraft/class_8177;)Lnet/minecraft/class_2248; net/minecraft/class_2269
+factory net/minecraft/class_2246 method_45453 ()Lnet/minecraft/class_2248; net/minecraft/class_2269
+factory net/minecraft/class_2246 method_50000 (Lnet/minecraft/class_2248;)Lnet/minecraft/class_2248; net/minecraft/class_2362
+factory net/minecraft/class_2246 method_50001 (Lnet/minecraft/class_3620;)Lnet/minecraft/class_2248; net/minecraft/class_5544
+factory net/minecraft/class_2246 method_55133 (Lnet/minecraft/class_2248;)Lnet/minecraft/class_2248; net/minecraft/class_2510
+factory net/minecraft/class_2246 method_53980 (Lnet/minecraft/class_2248;)Lnet/minecraft/class_2248; net/minecraft/class_2510

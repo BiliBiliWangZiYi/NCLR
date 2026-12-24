@@ -12,7 +12,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE_CRATE_OVERLAYS = (
-    "hzr-p2p", "hzr-pack", "hzr-fetch", "hzr-device", "hzr-download", "hzr-community", "hzr-bytecode",
+    "hzr-p2p", "hzr-pack", "hzr-fetch", "hzr-device", "hzr-download", "hzr-community", "hzr-bytecode", "hzr-java-runtime", "hzr-fabric-runtime",
     "hzr-export", "hzr-export-behaviour", "hzr-export-blocks", "hzr-export-commands",
     "hzr-export-creative", "hzr-export-entity", "hzr-export-gameplay", "hzr-export-items",
     "hzr-export-mob", "hzr-export-models", "hzr-export-registries", "hzr-export-render",
@@ -199,26 +199,134 @@ def check_preparation():
                          'crates/horizon-protocol/src/adapter/pre_config'):
             paths.extend(p for p in (horizon / relative).rglob('*') if p.is_file())
         # Compare every patched integration point as well as the copied modules.
-        delta = (ROOT / 'patches/java-multiversion.patch').read_text().splitlines()
-        paths.extend(horizon / line[6:] for line in delta if line.startswith('+++ b/'))
+        reverse_patches = (
+            'fabric-content',
+            'fabric-block-behavior',
+            'fabric-form-input',
+            'fabric-semantic',
+            'nclr-native-ui-hooks',
+            'nclr-mod-ui',
+            'nclr-spawn-chunk-range-api',
+            'nclr-client-seed-api',
+            'nclr-structure-bounds-api',
+            'nclr-engine-restart',
+            'nclr-shader-flow',
+            'nclr-shader-angle',
+            'nclr-shader-detail',
+            'nclr-shader-steady',
+            'nclr-shader-motion',
+            'nclr-shader-stability',
+            'nclr-shader-clarity',
+            'nclr-reglass',
+            'nclr-frame-delivery',
+            'nclr-ios-active-pacing',
+            'nclr-model-preview',
+            'nclr-model-picker',
+            'nclr-open-models',
+            'nclr-ysm-language',
+            'nclr-ysm-effects',
+            'nclr-joystick-safe-zone',
+            'nclr-touch-coordinates',
+            'nclr-resolution-recovery',
+            'nclr-engine-performance',
+            'nclr-ysm-animation',
+            'nclr-entity-skins',
+            'nclr-recipe-viewer',
+            'nclr-mob-break-and-placement',
+            'nclr-launcher-return',
+            'nclr-remote-mesh',
+            'nclr-chat-safe-area',
+            'nclr-world-compat',
+            'nclr-menu-progress',
+            'nclr-book-prompt',
+            'nclr-clicked-commands',
+            'nclr-advancement-toasts',
+            'nclr-branding',
+            'nclr-game-loading',
+            'nclr-ios-render-resume',
+            'nclr-ios-graphics-preferences',
+            'nclr-framegen-performance',
+            'nclr-entity-passenger-api',
+            'nclr-terrain-guards',
+            'nclr-terrain-visibility',
+            'nclr-keybinds-preview-render',
+            'nclr-animated-cursor',
+            'nclr-keybinds-touch-preview',
+            'nclr-direct-touch-cursor',
+            'nclr-virtual-cursor',
+            'fabric-state-layouts',
+            'fabric-passive-namespaces',
+            'java-native-profiles',
+            'nclr-ios-main-stack',
+            'nclr-wasm-call-budget',
+            'nclr-switcher-cycle',
+            'nclr-mobile-guest-stack',
+            'nclr-chat-keyboard',
+            'nclr-menu-pointer',
+            'nclr-legacy-waterlogging',
+            'nclr-startup-recovery',
+            'nclr-block-tags',
+            'nclr-placement-input',
+            'nclr-custom-mob-controls',
+            'nclr-ios-terrain-memory',
+            'fabric-runtime-content',
+            'fabric-mod-protocol',
+            'fabric-screens',
+            'fabric-block-states',
+            'java-mod-storage',
+            'fabric-registry',
+            'polymer-tabs',
+            'fabric-items',
+            'nclr-mob-navigation-mode',
+            'nclr-ios-launch-diagnostics',
+            'java-multiversion',
+            'nclr-engine-2da1c007',
+        )
+        delta = [line for patch in reverse_patches
+                 for line in (ROOT / f'patches/{patch}.patch').read_text().splitlines()]
+        fabric_files = [horizon / 'crates/horizon-client/src' / name for name in
+                        ('fabric_items.rs', 'fabric_items/mod_protocol.rs', 'fabric_items/mod_protocol_tests.rs',
+                         'fabric_items/adapt.rs', 'fabric_items/behavior.rs', 'fabric_items/layouts.rs', 'fabric_items/nested.rs', 'fabric_items/semantic.rs', 'fabric_items/vanilla-states-1.21.1.txt',
+                         'fabric_items/wire-1.21.1.txt', 'fabric_items/registry.rs', 'fabric_items/assets.rs', 'fabric_items/states.rs', 'fabric_items/screens.rs', 'fabric_items/runtime.rs', 'polymer.rs', 'game/network/remote/fabric_runtime.rs', 'game/network/remote/fabric_item_tests.rs')]
+        fabric_files.extend(sorted((horizon / 'crates/horizon-client/src/fabric_items/runtime').rglob('*.rs')))
+        paths.extend(fabric_files)
+        paths.extend(horizon / 'crates' / name for name in (
+            'hzr-export/src/models.rs', 'hzr-export/src/mod_layers.rs',
+            'hzr-bytecode/src/classfile.rs', 'hzr-bytecode/src/lib.rs', 'hzr-bytecode/src/flow.rs',
+            'hzr-export-models/src/content.rs', 'hzr-export-models/src/components.rs', 'hzr-export-models/src/semantic.rs',
+            'hzr-export-models/src/vanilla-behavior-1.21.1.txt',
+            'hzr-export-models/src/vanilla-classes-1.21.1.txt', 'hzr-java-runtime/src/ir.rs',
+            'hzr-export-models/src/block_states.rs', 'hzr-export-models/src/screens.rs', 'hzr-export-models/src/lib.rs', 'hzr-export-models/Cargo.toml'))
+        for module in ('semantic', 'block_states'):
+            paths.extend((horizon / 'crates/hzr-export-models/src' / module).rglob('*.rs'))
+        paths.extend(horizon / line[6:] for line in delta if line.startswith('+++ b/')
+                     and (horizon / line[6:]).is_file())
         before = {path: path.read_bytes() for path in paths}
         run(['bash', 'scripts/prepare-horizon.sh'], env=env)
         assert before == {path: path.read_bytes() for path in paths}
         shutil.rmtree(horizon / 'crates/horizon-client-render/src/controlify_assets')
         env['GIT_CEILING_DIRECTORIES'] = str(horizon.parent)
+        for path in reversed(fabric_files):
+            path.unlink()
         (horizon / 'crates/horizon-client/src/game/network/remote/nclr_live_tests.rs').unlink()
         (horizon / 'crates/horizon-protocol/examples/nclr_acceptance.rs').unlink()
         shutil.rmtree(horizon / 'crates/horizon-client/src/multiversion')
         shutil.rmtree(horizon / 'crates/horizon-protocol/src/adapter/pre_config')
-        for patch in ('java-multiversion', 'nclr-engine-2da1c007'):
+        for patch in reverse_patches:
             patch_path = ROOT / f'patches/{patch}.patch'
             # Dispose of the check tree before doing any work on the fixture.
             with tempfile.TemporaryDirectory(dir=temporary) as check:
                 root = Path(check) / 'scratch'
-                shutil.copytree(horizon, root)
-                run(['git', '-C', root, 'apply', '--reverse', '--check', patch_path],
+                root.mkdir()
+                for line in patch_path.read_text().splitlines():
+                    if line.startswith('+++ b/'):
+                        file = Path(line[6:])
+                        if (horizon / file).is_file():
+                            (root / file).parent.mkdir(parents=True, exist_ok=True)
+                            shutil.copy2(horizon / file, root / file)
+                run(['git', '-C', root, 'apply', '--reverse', '--check', '--unidiff-zero', patch_path],
                     env={**env, 'GIT_CEILING_DIRECTORIES': str(root.parent.resolve())})
-            run(['git', '-C', horizon, 'apply', '--reverse', patch_path], env=env)
+            run(['git', '-C', horizon, 'apply', '--reverse', '--unidiff-zero', patch_path], env=env)
         # Source overlays are copied before patches are applied. Remove them in
         # the exact reverse of the preparation sequence for the disposable fixture.
         shutil.rmtree(horizon / 'third_party/winit')

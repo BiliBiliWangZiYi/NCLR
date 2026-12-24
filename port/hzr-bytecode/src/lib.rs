@@ -4,5 +4,6 @@
 //! already has on their device.
 
 pub mod classfile;
+pub mod flow;
 pub mod disasm;
 pub mod interp;

@@ -1,0 +1,334 @@
+diff --git a/crates/horizon-mod-package/src/content.rs b/crates/horizon-mod-package/src/content.rs
+--- a/crates/horizon-mod-package/src/content.rs
++++ b/crates/horizon-mod-package/src/content.rs
+@@ -1509,0 +1510,3 @@
++    /// Ephemeral derived resources and evidence. Never accepted from a manifest.
++    pub fabric_assets: std::collections::BTreeMap<String, Vec<u8>>,
++    pub fabric_evidence: serde_json::Value,
+@@ -1664,0 +1668,2 @@
++            fabric_assets: Default::default(),
++            fabric_evidence: Default::default(),
+@@ -1689,0 +1695,2 @@
++            fabric_assets: Default::default(),
++            fabric_evidence: Default::default(),
+diff --git a/crates/horizon-client/src/mod_content.rs b/crates/horizon-client/src/mod_content.rs
+--- a/crates/horizon-client/src/mod_content.rs
++++ b/crates/horizon-client/src/mod_content.rs
+@@ -3893 +3893 @@
+-        jar_assets: Option<&[String]>,
++        jar_assets: Option<&horizon_mod_package::Content>,
+@@ -3900 +3900 @@
+-            let mut selected = files.iter()
++            let mut selected = files.files.iter()
+@@ -3904,0 +3905,3 @@
++            for (path, bytes) in &files.fabric_assets {
++                selected.insert(path.clone(), Resource::bytes(bytes.clone()));
++            }
+@@ -3985 +3988 @@
+-                m.content.jar_assets_only.then_some(&m.content.files),
++                m.content.jar_assets_only.then_some(&m.content),
+@@ -4269 +4272 @@
+-            parts.push("jar client assets with block behavior v6".to_owned());
++            parts.push("jar content with derived assets v8".to_owned());
+diff --git a/crates/horizon-client/src/game/modding/mods/mod.rs b/crates/horizon-client/src/game/modding/mods/mod.rs
+--- a/crates/horizon-client/src/game/modding/mods/mod.rs
++++ b/crates/horizon-client/src/game/modding/mods/mod.rs
+@@ -1032,0 +1033,4 @@
++    #[cfg(not(target_arch = "wasm32"))]
++    if let Some(profile) = horizon_mod_package::mod_list::java_native_profile() {
++        horizon_client::fabric_items::adapt(&mut mods, profile);
++    }
+diff --git a/crates/horizon-client/src/game/blocks/stations.rs b/crates/horizon-client/src/game/blocks/stations.rs
+--- a/crates/horizon-client/src/game/blocks/stations.rs
++++ b/crates/horizon-client/src/game/blocks/stations.rs
+@@ -1745,5 +1744,0 @@
+-            if !stack.item.starts_with("minecraft:")
+-                && let Some(level) = self.luminance().reported(&stack.item)
+-            {
+-                push(&mut lines, format!("发光强度 {level}/15"), gray);
+-            }
+diff --git a/crates/horizon-client/src/game/blocks/campfire.rs b/crates/horizon-client/src/game/blocks/campfire.rs
+--- a/crates/horizon-client/src/game/blocks/campfire.rs
++++ b/crates/horizon-client/src/game/blocks/campfire.rs
+@@ -193,0 +194,18 @@
++        if let Some(remote) = &self.remote {
++            for ([x, y, z], name, height, stack) in remote.fabric_runtime.surface_items() {
++                let at = glam::DVec3::new(f64::from(x), f64::from(y), f64::from(z));
++                if at.distance_squared(camera) >= 64.0 * 64.0 { continue; }
++                let Some(state) = self.pack.assets.registry.state(self.world.block(x, y, z)) else { continue };
++                if state.name != name { continue; }
++                let facing = match state.properties.get("facing").map(String::as_str) {
++                    Some("west") => 1, Some("north") => 2, Some("east") => 3, _ => 0,
++                };
++                let item = self.resolve_item(stack, DisplayContext::Fixed, None, 0);
++                let center = (at - camera).as_vec3() + glam::Vec3::new(0.5, height + 0.025, 0.5);
++                let pose = glam::Mat4::from_translation(center)
++                    * glam::Mat4::from_rotation_y(-(facing as f32) * std::f32::consts::FRAC_PI_2)
++                    * glam::Mat4::from_rotation_x(std::f32::consts::FRAC_PI_2)
++                    * glam::Mat4::from_scale(glam::Vec3::splat(0.55));
++                self.submit_item_world(&item, pose, vertex_light(self.world.light(x, y, z)), out);
++            }
++        }
+diff --git a/crates/horizon-client/src/game/network/remote/interaction_prediction.rs b/crates/horizon-client/src/game/network/remote/interaction_prediction.rs
+--- a/crates/horizon-client/src/game/network/remote/interaction_prediction.rs
++++ b/crates/horizon-client/src/game/network/remote/interaction_prediction.rs
+@@ -4,0 +5,58 @@
++    /// Route a proven main-hand-only surface through the server's hand swap.
++    /// The local inventory is never predicted. All packets are checked before
++    /// any of the sequence is sent, so a cancelled hook cannot leave a half
++    /// swap behind.
++    fn remote_surface_bridge(
++        &mut self,
++        pos: [i32; 3],
++        face: i32,
++        cursor: [f32; 3],
++        inside: bool,
++        sequence: i32,
++    ) -> bool {
++        let Some(r) = self.remote.as_ref() else {
++            return false;
++        };
++        let carried = r.carried.get() != Some(self.selected);
++        let mut packets = Vec::with_capacity(4 + usize::from(carried));
++        if carried {
++            packets.push(S::SetCarriedItem(play::SetCarriedItem {
++                slot: self.selected as i16,
++            }));
++        }
++        let swap = || S::PlayerAction(play::PlayerAction {
++            action: 7,
++            pos: [0; 3],
++            direction: 0,
++            sequence: 0,
++        });
++        packets.push(swap());
++        packets.push(S::UseItemOn(play::UseItemOn {
++            hand: 0,
++            pos,
++            face,
++            cursor,
++            inside,
++            world_border: false,
++            sequence,
++        }));
++        packets.push(swap());
++        if packets
++            .iter()
++            .any(|packet| self.client_packet_send_canceled(packet))
++        {
++            return false;
++        }
++        let Some(r) = self.remote.as_mut() else {
++            return false;
++        };
++        if carried {
++            r.carried.set(Some(self.selected));
++        }
++        for packet in packets {
++            r.session.send(packet);
++        }
++        r.fabric_runtime
++            .begin_surface_bridge(pos, u64::from(self.ticks));
++        true
++    }
+@@ -322,0 +381,20 @@
++            let surface_name = self.block_name(hit.pos);
++            let surface_bridge = hand == Hand::Main
++                && !spectator
++                && !sneaking
++                && self.may_build()
++                && !self.remote_single_hand()
++                && use_block == TriState::Default
++                && use_item == TriState::Default
++                && canceled.is_none()
++                && vanilla_block
++                && self.remote.as_ref().is_some_and(|r| {
++                    r.fabric_runtime.surface_bridge_ready(
++                        hit.pos,
++                        &surface_name,
++                        held.as_ref(),
++                        self.offhand.as_ref(),
++                        self.items(),
++                        u64::from(self.ticks),
++                    )
++                });
+@@ -330 +408,3 @@
+-            let (result, changes) = if let Some(answer) = block_answer {
++            let (result, changes) = if surface_bridge {
++                (InteractionResult::Consume, DryUse::default())
++            } else if let Some(answer) = block_answer {
+@@ -452,9 +532,28 @@
+-            self.send(S::UseItemOn(play::UseItemOn {
+-                hand: hand_id(hand),
+-                pos: hit.pos,
+-                face: i32::from(face_direction(hit.face)),
+-                cursor,
+-                inside: hit.inside,
+-                world_border: false,
+-                sequence: seq,
+-            }));
++            let surface_sent = if surface_bridge {
++                self.remote_surface_bridge(
++                    hit.pos,
++                    i32::from(face_direction(hit.face)),
++                    cursor,
++                    hit.inside,
++                    seq,
++                )
++            } else {
++                self.send(S::UseItemOn(play::UseItemOn {
++                    hand: hand_id(hand),
++                    pos: hit.pos,
++                    face: i32::from(face_direction(hit.face)),
++                    cursor,
++                    inside: hit.inside,
++                    world_border: false,
++                    sequence: seq,
++                }));
++                true
++            };
++            if surface_bridge {
++                if surface_sent {
++                    if let Some(r) = self.remote.as_mut() {
++                        r.use_target = Some(hit.pos);
++                    }
++                }
++                return true;
++            }
+diff --git a/crates/horizon-client/src/mobs.rs b/crates/horizon-client/src/mobs.rs
+--- a/crates/horizon-client/src/mobs.rs
++++ b/crates/horizon-client/src/mobs.rs
+@@ -242,0 +243,3 @@
++    /// Content animation values are added to the model's authored rest pose.
++    #[serde(default)]
++    pub relative_to_rest: bool,
+diff --git a/crates/horizon-client/src/mobs/anim.rs b/crates/horizon-client/src/mobs/anim.rs
+--- a/crates/horizon-client/src/mobs/anim.rs
++++ b/crates/horizon-client/src/mobs/anim.rs
+@@ -1164,0 +1165,4 @@
++    let content = crate::mobs::content_animation(&m.kind.id);
++    let relative = content.as_ref().is_some_and(|anim| {
++        anim.relative_to_rest && crate::mobs::is_content_model(&m.kind.id)
++    });
+@@ -1168 +1172,3 @@
+-            vanilla_setup(m, s, p, w_anims);
++            if !relative {
++                vanilla_setup(m, s, p, w_anims);
++            }
+@@ -1171,3 +1177,4 @@
+-        None => vanilla_setup(m, s, p, w_anims),
+-    }
+-    if let Some(anim) = crate::mobs::content_animation(&m.kind.id) {
++        None if !relative => vanilla_setup(m, s, p, w_anims),
++        None => {}
++    }
++    if let Some(anim) = content {
+@@ -1200 +1207,7 @@
+-    fn walk_legs(part: &Part, pos: f32, speed: f32, p: &mut Poses) {
++    fn walk_legs(
++        part: &Part,
++        pos: f32,
++        speed: f32,
++        relative: bool,
++        p: &mut Poses,
++    ) {
+@@ -1210 +1223,5 @@
+-            p.get(&part.name)[3] = (pos * 0.6662 + phase).cos() * 1.4 * speed.min(1.0);
++            let value = (pos * 0.6662 + phase).cos() * 1.4 * speed.clamp(0.0, 1.0);
++            let base = relative
++                .then(|| p.pose_of(&part.name).map_or(0.0, |pose| pose[3]))
++                .unwrap_or(0.0);
++            p.get(&part.name)[3] = base + value;
+@@ -1213 +1230 @@
+-            walk_legs(child, pos, speed, p);
++            walk_legs(child, pos, speed, relative, p);
+@@ -1221,0 +1239 @@
++        relative: bool,
+@@ -1256 +1274,4 @@
+-            p.get(&part.name)[3 + axis] = value;
++            let base = relative
++                .then(|| p.pose_of(&part.name).map_or(0.0, |pose| pose[3 + axis]))
++                .unwrap_or(0.0);
++            p.get(&part.name)[3 + axis] = base + value;
+@@ -1259 +1280 @@
+-            walk(child, anim, age, walk_pos, swing_in, p);
++            walk(child, anim, age, walk_pos, swing_in, relative, p);
+@@ -1263,3 +1284,11 @@
+-        walk_legs(&m.kind.model, s.pos, s.speed, p);
+-    }
+-    walk(&m.kind.model, anim, s.age, m.limb_position, s.swing, p);
++        walk_legs(&m.kind.model, s.pos, s.speed, anim.relative_to_rest, p);
++    }
++    walk(
++        &m.kind.model,
++        anim,
++        s.age,
++        m.limb_position,
++        s.swing,
++        anim.relative_to_rest,
++        p,
++    );
+diff --git a/crates/horizon-protocol/src/adapter/translate.rs b/crates/horizon-protocol/src/adapter/translate.rs
+--- a/crates/horizon-protocol/src/adapter/translate.rs
++++ b/crates/horizon-protocol/src/adapter/translate.rs
+@@ -294,0 +295,17 @@
++        // Before 1.21.2 a single absolute entity update did both jobs.
++        // The vanilla listener resets VecDeltaCodec before interpolation,
++        // even when the entity is locally controlled. A modern teleport
++        // leaves that base unchanged, so the next delta drifts after steps.
++        (State::Play, cb::TELEPORT_ENTITY) if session.version.at_most(ServerVersion::V1_21_1) => {
++            let old = play::TeleportEntity::read(&mut Reader::new(payload))?;
++            let sync = play::EntityPositionSync {
++                id: old.id,
++                path: play::PositionPath::Linear(old.position),
++                yaw: old.yaw,
++                pitch: old.pitch,
++                on_ground: old.on_ground,
++            };
++            let mut w = Writer::new();
++            play::EntityPositionSync::write(&sync, &mut w);
++            return Ok(Some((cb::ENTITY_POSITION_SYNC, Some(w.data))));
++        }
+@@ -3103,0 +3121,42 @@
++    }
++
++    #[test]
++    fn legacy_movement_rebases_on_every_absolute_update() {
++        use packet_ids::play::clientbound as cb;
++        for version in [ServerVersion::V1_20_2, ServerVersion::V1_21_1] {
++            let session = Session::new(version);
++            let read = |id, w: Writer| {
++                let (id, bytes) = clientbound(&session, State::Play, id, &w.data).unwrap().unwrap();
++                play::Clientbound::decode(id, &bytes.unwrap()).unwrap()
++            };
++            // A periodic resync or a change of on-ground state can interrupt
++            // an ascent or descent before the interpolation finishes.
++            let mut base = [0., 64., 0.];
++            for step in 0..96 {
++                let mut w = Writer::new();
++                w.varint(72);
++                if step % 4 == 1 {
++                    let at = [step as f64 + 0.5, 70. - (step % 5) as f64, -3.25];
++                    for axis in at { w.f64(axis); }
++                    w.i8(64);
++                    w.i8(-32);
++                    w.bool(true);
++                    let play::Clientbound::EntityPositionSync(p) = read(cb::TELEPORT_ENTITY, w)
++                        else { panic!("legacy teleport left a stale base") };
++                    assert_eq!((p.id, p.yaw, p.pitch, p.on_ground), (72, 90., -45., true));
++                    base = p.path.end();
++                    assert_eq!(base, at);
++                } else {
++                    let delta = [256, if step % 2 == 0 { 1024 } else { -2048 }, -128];
++                    for axis in delta { w.i16(axis); }
++                    w.bool(false);
++                    let play::Clientbound::MoveEntityPos(p) = read(cb::MOVE_ENTITY_POS, w)
++                        else { panic!("relative movement dropped") };
++                    base = p.0.delta.unwrap().end(base);
++                    if step % 4 == 2 {
++                        assert_eq!(base, [(step-1) as f64 + 0.5625,
++                            70.25 - ((step-1) % 5) as f64, -3.28125]);
++                    }
++                }
++            }
++        }

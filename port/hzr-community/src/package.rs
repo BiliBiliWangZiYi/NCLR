@@ -18,6 +18,7 @@ use tempfile::NamedTempFile;
 const MAX_ENTRIES: usize = 8192;
 const MAX_EXPANDED: u64 = 256 << 20;
 const MAX_MANIFEST: u64 = 1 << 20;
+const MAX_LOCAL_PACKAGE: u64 = 256 << 20;
 const MAX_INSTALLED: usize = 256;
 const MAX_RESOURCE_ARCHIVE: u64 = 1 << 30;
 const MAX_RESOURCE_ENTRIES: usize = 65_536;
@@ -36,24 +37,41 @@ pub struct Inventory {
 
 impl Inventory {
     pub fn scan(home: &Path) -> Result<Self, String> {
-        let dir = home.join(mod_list::DIR);
-        let entries = match fs::read_dir(&dir) {
-            Ok(entries) => entries,
-            Err(err) if err.kind() == io::ErrorKind::NotFound => {
-                return Ok(Self {
-                    items: Vec::new(),
-                    enabled: ModList::load(home).enabled,
-                });
-            }
-            Err(err) => return Err(message(err)),
-        };
+        let profile = mod_list::java_native_profile();
         let mut items = Vec::new();
-        for (index, entry) in entries.enumerate() {
-            if index >= MAX_ENTRIES {
-                return Err("The local mods directory exceeds the browse limit.".into());
+        let mut remaining = MAX_ENTRIES;
+        let normal = home.join(mod_list::DIR);
+        let mut folders = vec![normal.clone()];
+        if let Some(profile) = profile {
+            folders.push(profile.directory(home));
+            if profile == mod_list::JavaProfile::V26_3 {
+                folders.push(home.join(mod_list::JAVA_DIR));
             }
-            let path = entry.map_err(message)?.path();
-            if let Some(manifest) = read_manifest(&path) {
+        }
+        for folder in folders {
+            let entries = match fs::read_dir(&folder) {
+                Ok(entries) => entries,
+                Err(err) if err.kind() == io::ErrorKind::NotFound => continue,
+                Err(err) => return Err(message(err)),
+            };
+            for entry in entries {
+                if remaining == 0 {
+                    return Err("The local mods directory exceeds the browse limit.".into());
+                }
+                remaining -= 1;
+                let path = entry.map_err(message)?.path();
+                let Some(manifest) = read_manifest(&path) else {
+                    continue;
+                };
+                if let Some(target) = mod_list::jar_version(&manifest) {
+                    if Some(target) != profile
+                        || (target != mod_list::JavaProfile::V26_3 && folder != target.directory(home))
+                    {
+                        continue;
+                    }
+                } else if folder != normal {
+                    continue;
+                }
                 if items.len() >= MAX_INSTALLED {
                     return Err("The local mods directory exceeds the installed-mod limit.".into());
                 }
@@ -86,7 +104,7 @@ pub fn read_manifest(path: &Path) -> Option<Manifest> {
         file.take(MAX_MANIFEST + 1).read_to_string(&mut text).ok()?;
         text
     } else if metadata.is_file()
-        && metadata.len() <= MAX_PACKAGE
+        && metadata.len() <= MAX_LOCAL_PACKAGE
         && path.extension().is_some_and(|ext| ext == "hmod")
     {
         String::from_utf8(Package::entry(path, MANIFEST, MAX_MANIFEST).ok()??).ok()?

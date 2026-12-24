@@ -1,0 +1,1535 @@
+override class_2189 method_9530
+shape class_2189 method_9530 empty
+override class_2195 method_9530
+override class_2199 method_9530
+field class_2199 field_9882 2.0,0,2.0,14.0,4.0,14.0
+field class_2199 field_9884 0,10.0,3.0,16.0,16.0,13.0
+field class_2199 field_9885 3.0,4.0,4.0,13.0,5.0,12.0
+field class_2199 field_9886 3.0,10.0,0,13.0,16.0,16.0
+field class_2199 field_9888 4.0,5.0,6.0,12.0,10.0,10.0
+field class_2199 field_9889 6.0,5.0,4.0,10.0,10.0,12.0
+field class_2199 field_9891 4.0,4.0,3.0,12.0,5.0,13.0
+override class_2202 method_9530
+field class_2202 field_9897 4.0,0,4.0,12.0,12.0,12.0
+override class_2211 method_9530 method_9549 method_9579
+field class_2211 field_9912 5.0,0,5.0,11.0,16.0,11.0
+field class_2211 field_9913 6.5,0,6.5,9.5,16.0,9.5
+field class_2211 field_9915 3.0,0,3.0,13.0,16.0,13.0
+override class_2213 method_9579
+override class_2215 method_9530
+field class_2215 field_9923 4.0,0,4.0,12.0,16.0,12.0
+shape class_2215 method_9530 4.0,0,4.0,12.0,16.0,12.0
+override class_2217 method_9530
+field class_2217 field_9928 2.0,0,2.0,14.0,15.0,14.0
+shape class_2217 method_9530 2.0,0,2.0,14.0,15.0,14.0
+override class_2221 method_9530
+field class_2221 field_9932 2.0,0,2.0,14.0,4.0,14.0
+shape class_2221 method_9530 2.0,0,2.0,14.0,4.0,14.0
+override class_2222 method_9530
+override class_2230 method_9530
+field class_2230 field_9939 2.0,0,2.0,14.0,4.0,14.0
+shape class_2230 method_9530 2.0,0,2.0,14.0,4.0,14.0
+override class_2231 method_9530
+field class_2231 field_9942 1,0,1,15.0,0.5,15.0
+field class_2231 field_9943 1,0,1,15.0,1,15.0
+override class_2241 method_9530
+field class_2241 field_9958 0,0,0,16.0,2.0,16.0
+field class_2241 field_9960 0,0,0,16.0,8.0,16.0
+override class_2242 method_9530
+override class_2244 method_9530
+field class_2244 field_16782 0,0,0,3.0,3.0,3.0
+field class_2244 field_16784 0,0,13.0,3.0,3.0,16.0
+field class_2244 field_16786 13.0,0,0,16.0,3.0,3.0
+field class_2244 field_16788 0,3.0,0,16.0,9.0,16.0
+field class_2244 field_16789 13.0,0,13.0,16.0,3.0,16.0
+override class_2258 method_9530
+shape class_2258 method_9530 empty
+override class_2260 method_9530
+override class_2261 method_9579
+override class_2266 method_9530 method_9549
+field class_2266 field_10710 1,0,1,15.0,16.0,15.0
+field class_2266 field_10711 1,0,1,15.0,15.0,15.0
+shape class_2266 method_9549 1,0,1,15.0,15.0,15.0
+shape class_2266 method_9530 1,0,1,15.0,16.0,15.0
+override class_2269 method_9530
+field class_2269 field_10715 5.0,6.0,0,11.0,10.0,2.0
+field class_2269 field_10716 5.0,0,6.0,11.0,2.0,10.0
+field class_2269 field_10717 6.0,15.0,5.0,10.0,16.0,11.0
+field class_2269 field_10718 0,6.0,5.0,1,10.0,11.0
+field class_2269 field_10719 5.0,6.0,15.0,11.0,10.0,16.0
+field class_2269 field_10720 0,6.0,5.0,2.0,10.0,11.0
+field class_2269 field_10721 6.0,14.0,5.0,10.0,16.0,11.0
+field class_2269 field_10722 6.0,0,5.0,10.0,1,11.0
+field class_2269 field_10723 6.0,0,5.0,10.0,2.0,11.0
+field class_2269 field_10724 5.0,6.0,0,11.0,10.0,1
+field class_2269 field_10726 5.0,15.0,6.0,11.0,16.0,10.0
+field class_2269 field_10727 5.0,14.0,6.0,11.0,16.0,10.0
+field class_2269 field_10728 5.0,6.0,14.0,11.0,10.0,16.0
+field class_2269 field_10730 5.0,0,6.0,11.0,1,10.0
+field class_2269 field_10731 14.0,6.0,5.0,16.0,10.0,11.0
+field class_2269 field_10732 15.0,6.0,5.0,16.0,10.0,11.0
+override class_2271 method_9530
+override class_2272 method_9530
+override class_2275 method_9530 method_9584
+field class_2275 field_10747 2.0,4.0,2.0,14.0,16.0,14.0
+shape class_2275 method_9584 2.0,4.0,2.0,14.0,16.0,14.0
+override class_2279 method_25959
+field class_2279 field_45145 1,0,1,15.0,15.0,15.0
+shape class_2279 method_25959 1,0,1,15.0,15.0,15.0
+override class_2281 method_9530
+field class_2281 field_10767 1,0,0,15.0,14.0,15.0
+field class_2281 field_10769 1,0,1,16.0,14.0,15.0
+field class_2281 field_10771 1,0,1,15.0,14.0,16.0
+field class_2281 field_10773 0,0,1,15.0,14.0,15.0
+field class_2281 field_10774 1,0,1,15.0,14.0,15.0
+override class_2282 method_9530
+override class_2289 method_9530
+field class_2289 field_10795 5.0,5.0,5.0,11.0,11.0,11.0
+shape class_2289 method_9530 5.0,5.0,5.0,11.0,11.0,11.0
+override class_2301 method_9530
+field class_2301 field_10834 2.0,0,2.0,14.0,15.0,14.0
+shape class_2301 method_9530 2.0,0,2.0,14.0,15.0,14.0
+override class_2302 method_9530
+override class_2309 method_9530
+field class_2309 field_10898 0,0,0,16.0,6.0,16.0
+shape class_2309 method_9530 0,0,0,16.0,6.0,16.0
+override class_2310 method_9530 method_9549 method_9579
+override class_2311 method_9530
+field class_2311 field_10910 2.0,0,2.0,14.0,13.0,14.0
+shape class_2311 method_9530 2.0,0,2.0,14.0,13.0,14.0
+override class_2312 method_9530
+field class_2312 field_10912 0,0,0,16.0,2.0,16.0
+shape class_2312 method_9530 0,0,0,16.0,2.0,16.0
+override class_2323 method_9530
+field class_2323 field_10939 0,0,13.0,16.0,16.0,16.0
+field class_2323 field_10942 0,0,0,16.0,16.0,3.0
+field class_2323 field_10943 0,0,0,3.0,16.0,16.0
+field class_2323 field_10944 13.0,0,0,16.0,16.0,16.0
+override class_2328 method_9530
+field class_2328 field_10950 1,0,1,15.0,16.0,15.0
+shape class_2328 method_9530 1,0,1,15.0,16.0,15.0
+override class_2331 method_9530
+field class_2331 field_10951 0,0,0,16.0,12.0,16.0
+shape class_2331 method_9530 0,0,0,16.0,12.0,16.0
+override class_2333 method_9530
+field class_2333 field_10953 4.0,13.0,4.0,12.0,16.0,12.0
+field class_2333 field_10956 0,0,0,16.0,13.0,16.0
+override class_2334 method_9530
+field class_2334 field_10959 0,6.0,0,16.0,12.0,16.0
+shape class_2334 method_9530 0,6.0,0,16.0,12.0,16.0
+override class_2336 method_9530
+field class_2336 field_10967 1,0,1,15.0,14.0,15.0
+shape class_2336 method_9530 1,0,1,15.0,14.0,15.0
+override class_2337 method_9530
+field class_2337 field_10969 0,6.0,6.0,16.0,10.0,10.0
+field class_2337 field_10970 6.0,6.0,0,10.0,10.0,16.0
+field class_2337 field_10971 6.0,0,6.0,10.0,16.0,10.0
+override class_2344 method_9530
+field class_2344 field_11010 0,0,0,16.0,15.0,16.0
+shape class_2344 method_9530 0,0,0,16.0,15.0,16.0
+override class_2349 method_25959 method_9530 method_9549 method_9571
+field class_2349 field_11016 6.0,0,0,10.0,13.0,16.0
+field class_2349 field_11017 6.0,0,0,10.0,16.0,16.0
+field class_2349 field_11019 6.0,0,0,10.0,24.0,16.0
+field class_2349 field_11022 0,0,6.0,16.0,16.0,10.0
+field class_2349 field_11025 0,0,6.0,16.0,13.0,10.0
+field class_2349 field_11028 0,0,6.0,16.0,24.0,10.0
+field class_2349 field_40744 0,5.0,6.0,16.0,24.0,10.0
+field class_2349 field_40745 6.0,5.0,0,10.0,24.0,16.0
+override class_2354 method_9571
+override class_2356 method_9530
+field class_2356 field_11085 5.0,0,5.0,11.0,10.0,11.0
+override class_2358 method_9530
+field class_2358 field_26653 0,15.0,0,16.0,16.0,16.0
+field class_2358 field_26654 0,0,0,1,16.0,16.0
+field class_2358 field_26655 15.0,0,0,16.0,16.0,16.0
+field class_2358 field_26656 0,0,0,16.0,16.0,1
+field class_2358 field_26657 0,0,15.0,16.0,16.0,16.0
+override class_2362 method_9530
+field class_2362 field_11102 5.0,0,5.0,11.0,6.0,11.0
+shape class_2362 method_9530 5.0,0,5.0,11.0,6.0,11.0
+override class_2369 method_9530
+override class_2377 method_9530 method_9584
+field class_2377 field_11127 4.0,4.0,4.0,12.0,10.0,12.0
+field class_2377 field_11131 0,10.0,0,16.0,16.0,16.0
+field class_2377 field_49154 2.0,11.0,2.0,14.0,16.0,14.0
+field class_2393 field_11195 0,0,0,16.0,9.0,16.0
+override class_2397 method_25959 method_9505
+shape class_2397 method_25959 empty
+override class_2399 method_9530
+field class_2399 field_11252 13.0,0,0,16.0,16.0,16.0
+field class_2399 field_11254 0,0,0,16.0,16.0,3.0
+field class_2399 field_11255 0,0,0,3.0,16.0,16.0
+field class_2399 field_11256 0,0,13.0,16.0,16.0,16.0
+override class_2401 method_9530
+field class_2401 field_11260 10.0,4.0,5.0,16.0,12.0,11.0
+field class_2401 field_11261 4.0,0,5.0,12.0,6.0,11.0
+field class_2401 field_11262 0,4.0,5.0,6.0,12.0,11.0
+field class_2401 field_11263 5.0,4.0,0,11.0,12.0,6.0
+field class_2401 field_11264 5.0,0,4.0,11.0,6.0,12.0
+field class_2401 field_11266 4.0,10.0,5.0,12.0,16.0,11.0
+field class_2401 field_11267 5.0,4.0,10.0,11.0,12.0,16.0
+field class_2401 field_11268 5.0,10.0,4.0,11.0,16.0,12.0
+override class_2404 method_9530 method_9549 method_9579
+field class_2404 field_24412 0,0,0,16.0,8.0,16.0
+shape class_2404 method_9530 empty
+override class_2420 method_9530
+field class_2420 field_11304 5.0,0,5.0,11.0,6.0,11.0
+shape class_2420 method_9530 5.0,0,5.0,11.0,6.0,11.0
+override class_2421 method_9530
+override class_2423 method_9530
+field class_2423 field_11308 6.0,0,0,10.0,16.0,16.0
+field class_2423 field_11309 0,0,6.0,16.0,16.0,10.0
+override class_2429 method_9530 method_9579
+override class_2439 method_9530
+override class_2457 method_9530
+field class_2457 field_24413 3.0,0,3.0,13.0,1,13.0
+override class_2458 method_9530
+override class_2472 method_9530
+field class_2472 field_11470 3.0,0,3.0,13.0,6.0,13.0
+field class_2472 field_11471 2.0,0,2.0,14.0,6.0,14.0
+field class_2472 field_11473 6.0,0,6.0,10.0,6.0,10.0
+field class_2472 field_11474 2.0,0,2.0,14.0,7.0,14.0
+override class_2473 method_9530
+field class_2473 field_11478 2.0,0,2.0,14.0,12.0,14.0
+shape class_2473 method_9530 2.0,0,2.0,14.0,12.0,14.0
+override class_2476 method_9530
+field class_2476 field_11485 2.0,0,2.0,14.0,12.0,14.0
+shape class_2476 method_9530 2.0,0,2.0,14.0,12.0,14.0
+override class_2478 method_9530
+field class_2478 field_11492 4.0,0,4.0,12.0,16.0,12.0
+shape class_2478 method_9530 4.0,0,4.0,12.0,16.0,12.0
+override class_2480 method_25959 method_9530 method_9579
+field class_2480 field_41076 0,15.0,0,16.0,16.0,16.0
+field class_2480 field_41077 0,0,0,16.0,1,16.0
+field class_2480 field_41078 0,0,0,1,16.0,16.0
+field class_2480 field_41079 15.0,0,0,16.0,16.0,16.0
+field class_2480 field_41080 0,0,0,16.0,16.0,1
+field class_2480 field_41081 0,0,15.0,16.0,16.0,16.0
+override class_2482 method_9530
+field class_2482 field_11499 0,8.0,0,16.0,16.0,16.0
+field class_2482 field_11500 0,0,0,16.0,8.0,16.0
+override class_2484 method_9530 method_9571
+field class_2484 field_11506 4.0,0,4.0,12.0,8.0,12.0
+field class_2484 field_41312 3.0,0,3.0,13.0,8.0,13.0
+shape class_2484 method_9571 empty
+override class_2488 method_25959 method_9530 method_9549
+override class_2492 method_25959 method_9549
+field class_2492 field_11521 0,0,0,16.0,14.0,16.0
+shape class_2492 method_9549 0,0,0,16.0,14.0,16.0
+shape class_2492 method_25959 full
+override class_2510 method_9530
+field class_2510 field_11561 0,0,0,8.0,8.0,8.0
+field class_2510 field_11563 0,8.0,8.0,8.0,16.0,16.0
+field class_2510 field_11567 8.0,8.0,8.0,16.0,16.0,16.0
+field class_2510 field_11568 0,8.0,0,8.0,16.0,8.0
+field class_2510 field_11569 8.0,0,8.0,16.0,8.0,16.0
+field class_2510 field_11575 8.0,0,0,16.0,8.0,8.0
+field class_2510 field_11577 8.0,8.0,0,16.0,16.0,8.0
+field class_2510 field_11578 0,0,8.0,8.0,8.0,16.0
+override class_2513 method_9530
+override class_2518 method_9530
+field class_2518 field_11589 5.0,5.0,5.0,11.0,11.0,11.0
+shape class_2518 method_9530 5.0,5.0,5.0,11.0,11.0,11.0
+override class_2523 method_9530
+field class_2523 field_11611 2.0,0,2.0,14.0,16.0,14.0
+shape class_2523 method_9530 2.0,0,2.0,14.0,16.0,14.0
+override class_2525 method_9530
+field class_2525 field_11615 2.0,0,2.0,14.0,16.0,14.0
+shape class_2525 method_9530 2.0,0,2.0,14.0,16.0,14.0
+override class_2526 method_9530
+field class_2526 field_11617 2.0,0,2.0,14.0,13.0,14.0
+shape class_2526 method_9530 2.0,0,2.0,14.0,13.0,14.0
+override class_2533 method_9530
+field class_2533 field_11624 0,0,0,16.0,16.0,3.0
+field class_2533 field_11627 0,0,0,3.0,16.0,16.0
+field class_2533 field_11628 0,13.0,0,16.0,16.0,16.0
+field class_2533 field_11630 13.0,0,0,16.0,16.0,16.0
+field class_2533 field_11632 0,0,0,16.0,3.0,16.0
+field class_2533 field_11633 0,0,13.0,16.0,16.0,16.0
+override class_2537 method_9530
+field class_2537 field_11665 5.0,0,10.0,11.0,10.0,16.0
+field class_2537 field_11667 0,0,5.0,6.0,10.0,11.0
+field class_2537 field_11668 5.0,0,0,11.0,10.0,6.0
+field class_2537 field_11670 10.0,0,5.0,16.0,10.0,11.0
+override class_2538 method_9530
+field class_2538 field_11681 0,0,0,16.0,8.0,16.0
+field class_2538 field_11682 0,1,0,16.0,2.5,16.0
+override class_2541 method_9530 method_9579
+field class_2541 field_11698 0,15.0,0,16.0,16.0,16.0
+field class_2541 field_11700 0,0,15.0,16.0,16.0,16.0
+field class_2541 field_11701 0,0,0,16.0,16.0,1
+field class_2541 field_11704 0,0,0,1,16.0,16.0
+field class_2541 field_11705 15.0,0,0,16.0,16.0,16.0
+override class_2542 method_9530
+field class_2542 field_11709 1,0,1,15.0,7.0,15.0
+field class_2542 field_11712 3.0,0,3.0,12.0,7.0,12.0
+override class_2544 method_9530 method_9549 method_9579
+field class_2544 field_22163 7.0,0,7.0,9.0,16.0,9.0
+field class_2544 field_22164 7.0,0,0,9.0,16.0,9.0
+field class_2544 field_22165 7.0,0,7.0,9.0,16.0,16.0
+field class_2544 field_22166 0,0,7.0,9.0,16.0,9.0
+field class_2544 field_22167 7.0,0,7.0,16.0,16.0,9.0
+override class_2546 method_9530
+override class_2549 method_9530
+override class_2551 method_9530
+override class_2553 method_9530
+field class_2553 field_11728 1,0,1,15.0,1.5,15.0
+shape class_2553 method_9530 1,0,1,15.0,1.5,15.0
+override class_2555 method_9530
+override class_2577 method_9530
+field class_2577 field_11783 0,0,0,16.0,1,16.0
+shape class_2577 method_9530 0,0,0,16.0,1,16.0
+override class_2665 method_9530
+field class_2665 field_12184 4.0,0,0,16.0,16.0,16.0
+field class_2665 field_12185 0,0,0,16.0,12.0,16.0
+field class_2665 field_12186 0,0,0,16.0,16.0,12.0
+field class_2665 field_12188 0,0,0,12.0,16.0,16.0
+field class_2665 field_12189 0,0,4.0,16.0,16.0,16.0
+field class_2665 field_12190 0,4.0,0,16.0,16.0,16.0
+override class_2667 method_9530 method_9549
+shape class_2667 method_9530 empty
+override class_2671 method_9530
+field class_2671 field_12212 4.0,6.0,6.0,16.0,10.0,10.0
+field class_2671 field_12213 0,0,0,16.0,16.0,4.0
+field class_2671 field_12214 0,0,0,4.0,16.0,16.0
+field class_2671 field_12215 6.0,-4.0,6.0,10.0,12.0,10.0
+field class_2671 field_12216 6.0,6.0,0,10.0,10.0,12.0
+field class_2671 field_12217 6.0,4.0,6.0,10.0,16.0,10.0
+field class_2671 field_12218 -4.0,6.0,6.0,12.0,10.0,10.0
+field class_2671 field_12219 0,6.0,6.0,12.0,10.0,10.0
+field class_2671 field_12220 0,0,0,16.0,4.0,16.0
+field class_2671 field_12221 6.0,6.0,-4.0,10.0,10.0,12.0
+field class_2671 field_12222 12.0,0,0,16.0,16.0,16.0
+field class_2671 field_12223 4.0,6.0,6.0,20.0,10.0,10.0
+field class_2671 field_12225 6.0,6.0,4.0,10.0,10.0,16.0
+field class_2671 field_12226 6.0,4.0,6.0,10.0,20.0,10.0
+field class_2671 field_12228 0,0,12.0,16.0,16.0,16.0
+field class_2671 field_12229 6.0,6.0,4.0,10.0,10.0,20.0
+field class_2671 field_12230 0,12.0,0,16.0,16.0,16.0
+field class_2671 field_12231 6.0,0,6.0,10.0,12.0,10.0
+override class_3709 method_9530 method_9549
+field class_3709 field_16322 4.0,0,0,12.0,16.0,16.0
+field class_3709 field_16325 0,0,4.0,16.0,16.0,12.0
+field class_3709 field_17087 5.0,6.0,5.0,11.0,13.0,11.0
+field class_3709 field_17088 4.0,4.0,4.0,12.0,6.0,12.0
+override class_3713 method_9530 method_9549
+field class_3713 field_16339 12.0,7.0,5.0,14.0,13.0,11.0
+field class_3713 field_16341 2.0,9.0,6.0,4.0,16.0,10.0
+field class_3713 field_16342 7.0,6.0,2.0,16.0,10.0,4.0
+field class_3713 field_16343 5.0,7.0,2.0,11.0,13.0,4.0
+field class_3713 field_16345 7.0,5.0,2.0,13.0,11.0,4.0
+field class_3713 field_16346 6.0,0,12.0,10.0,7.0,14.0
+field class_3713 field_16347 12.0,6.0,7.0,14.0,10.0,16.0
+field class_3713 field_16350 7.0,5.0,12.0,13.0,11.0,14.0
+field class_3713 field_16352 2.0,6.0,0,4.0,10.0,7.0
+field class_3713 field_16353 5.0,3.0,12.0,11.0,9.0,14.0
+field class_3713 field_16355 12.0,9.0,6.0,14.0,16.0,10.0
+field class_3713 field_16357 5.0,3.0,2.0,11.0,9.0,4.0
+field class_3713 field_16358 7.0,6.0,12.0,16.0,10.0,14.0
+field class_3713 field_16363 2.0,6.0,7.0,4.0,10.0,16.0
+field class_3713 field_16366 2.0,7.0,5.0,4.0,13.0,11.0
+field class_3713 field_16367 12.0,5.0,3.0,14.0,11.0,9.0
+field class_3713 field_16371 12.0,5.0,7.0,14.0,11.0,13.0
+field class_3713 field_16373 6.0,0,2.0,10.0,7.0,4.0
+field class_3713 field_16374 5.0,7.0,12.0,11.0,13.0,14.0
+field class_3713 field_16375 0,6.0,12.0,9.0,10.0,14.0
+field class_3713 field_16377 12.0,6.0,0,14.0,10.0,7.0
+field class_3713 field_16379 2.0,0,6.0,4.0,7.0,10.0
+field class_3713 field_16382 3.0,5.0,12.0,9.0,11.0,14.0
+field class_3713 field_16384 2.0,3.0,5.0,4.0,9.0,11.0
+field class_3713 field_16387 6.0,9.0,2.0,10.0,16.0,4.0
+field class_3713 field_16390 3.0,5.0,2.0,9.0,11.0,4.0
+field class_3713 field_16392 12.0,0,6.0,14.0,7.0,10.0
+field class_3713 field_16393 2.0,5.0,7.0,4.0,11.0,13.0
+field class_3713 field_16394 0,6.0,2.0,9.0,10.0,4.0
+field class_3713 field_16398 6.0,9.0,12.0,10.0,16.0,14.0
+field class_3713 field_16400 12.0,3.0,5.0,14.0,9.0,11.0
+field class_3713 field_16401 2.0,5.0,3.0,4.0,11.0,9.0
+override class_3715 method_9530 method_9549 method_9571
+field class_3715 field_16405 4.0,2.0,4.0,12.0,14.0,12.0
+field class_3715 field_16406 0,0,0,16.0,2.0,16.0
+field class_3715 field_17367 0,15.0,0,16.0,15.0,16.0
+override class_3718 method_9530
+field class_3718 field_16407 0,0,0,16.0,9.0,16.0
+shape class_3718 method_9530 0,0,0,16.0,9.0,16.0
+override class_3736 method_9530 method_9549 method_9584
+field class_3736 field_17577 0,0,0,16.0,2.0,16.0
+shape class_3736 method_9584 full
+override class_3749 method_9530
+override class_3830 method_9530
+field class_3830 field_17001 3.0,0,3.0,13.0,8.0,13.0
+field class_3830 field_17002 1,0,1,15.0,16.0,15.0
+override class_3922 method_9530
+field class_3922 field_17351 0,0,0,16.0,7.0,16.0
+field class_3922 field_21580 6.0,0,6.0,10.0,16.0,10.0
+shape class_3922 method_9530 0,0,0,16.0,7.0,16.0
+override class_3962 method_9530 method_9549 method_9584
+field class_3962 field_17567 full
+shape class_3962 method_9584 full
+override class_4622 method_9549
+field class_4622 field_21213 1,0,1,15.0,15.0,15.0
+shape class_4622 method_9549 1,0,1,15.0,15.0,15.0
+override class_4770 method_9530
+field class_4770 field_22498 0,0,0,16.0,1,16.0
+shape class_4770 method_9530 0,0,0,16.0,1,16.0
+override class_4771 method_9530
+field class_4771 field_22134 4.0,0,4.0,12.0,9.0,12.0
+shape class_4771 method_9530 4.0,0,4.0,12.0,9.0,12.0
+override class_4772 method_9530
+field class_4772 field_22136 2.0,0,2.0,14.0,3.0,14.0
+shape class_4772 method_9530 2.0,0,2.0,14.0,3.0,14.0
+override class_4774 method_9530
+field class_4774 field_22137 2.0,0,2.0,14.0,13.0,14.0
+shape class_4774 method_9530 2.0,0,2.0,14.0,13.0,14.0
+field class_4776 field_22171 4.0,9.0,4.0,12.0,16.0,12.0
+field class_4777 field_22172 4.0,0,4.0,12.0,15.0,12.0
+override class_4863 method_9530
+field class_4950 field_23325 4.0,0,4.0,12.0,16.0,12.0
+field class_4951 field_23326 1,0,1,15.0,16.0,15.0
+override class_5172 method_9530
+field class_5172 field_23986 6.5,0,6.5,9.5,16.0,9.5
+field class_5172 field_26650 6.5,6.5,0,9.5,9.5,16.0
+field class_5172 field_26651 0,6.5,6.5,16.0,9.5,9.5
+override class_5542 method_9530
+override class_5544 method_9530
+field class_5544 field_27179 7.0,0,7.0,9.0,6.0,9.0
+field class_5544 field_27180 5.0,0,6.0,11.0,6.0,9.0
+field class_5544 field_27181 5.0,0,6.0,10.0,6.0,11.0
+field class_5544 field_27182 5.0,0,5.0,11.0,6.0,10.0
+override class_5545 method_9530
+field class_5545 field_27184 1,0,1,15.0,8.0,15.0
+field class_5545 field_27185 7.0,8.0,7.0,9.0,14.0,9.0
+override class_5555 method_9505 method_9579
+override class_5635 method_9549 method_9571
+shape class_5635 method_9571 empty
+override class_5689 method_9530 method_9571
+field class_5689 field_28053 5.0,0,5.0,11.0,16.0,11.0
+field class_5689 field_28054 5.0,0,5.0,11.0,11.0,11.0
+field class_5689 field_28055 5.0,5.0,5.0,11.0,16.0,11.0
+field class_5689 field_28056 3.0,0,3.0,13.0,16.0,13.0
+field class_5689 field_28057 2.0,0,2.0,14.0,16.0,14.0
+field class_5689 field_28058 4.0,0,4.0,12.0,16.0,12.0
+field class_5689 field_36340 6.0,0,6.0,10.0,16.0,10.0
+shape class_5689 method_9571 empty
+override class_5703 method_9530
+field class_5703 field_28114 0,0,0,16.0,8.0,16.0
+shape class_5703 method_9530 0,0,0,16.0,8.0,16.0
+override class_5777 method_9579
+override class_5778 method_9530
+field class_5778 field_28413 0,15.0,0,16.0,16.0,16.0
+field class_5778 field_28414 0,0,0,16.0,1,16.0
+field class_5778 field_28415 0,0,0,1,16.0,16.0
+field class_5778 field_28416 15.0,0,0,16.0,16.0,16.0
+field class_5778 field_28417 0,0,0,16.0,16.0,1
+field class_5778 field_28418 0,0,15.0,16.0,16.0,16.0
+override class_5800 method_9530
+override class_5801 method_9530 method_9549
+field class_5801 field_31020 0,13.0,0,16.0,16.0,16.0
+override class_5802 method_9530
+field class_5802 field_28668 5.0,0,9.0,11.0,16.0,15.0
+field class_5802 field_28669 5.0,0,1,11.0,16.0,7.0
+field class_5802 field_28670 1,0,5.0,7.0,16.0,11.0
+field class_5802 field_28671 9.0,0,5.0,15.0,16.0,11.0
+override class_5806 method_9530
+field class_5806 field_28689 2.0,10.0,2.0,14.0,16.0,14.0
+shape class_5806 method_9530 2.0,10.0,2.0,14.0,16.0,14.0
+override class_5808 method_9530
+field class_5808 field_28690 2.0,0,2.0,14.0,13.0,14.0
+shape class_5808 method_9530 2.0,0,2.0,14.0,13.0,14.0
+override class_5809 method_9530
+field class_5809 field_28703 2.0,13.0,2.0,14.0,16.0,14.0
+shape class_5809 method_9530 2.0,13.0,2.0,14.0,16.0,14.0
+override class_6089 method_9530 method_9579
+override class_7113 method_9530
+field class_7113 field_37578 0,0,0,16.0,1.5,16.0
+shape class_7113 method_9530 0,0,0,16.0,1.5,16.0
+override class_7115 method_9530
+override class_7117 method_25959 method_9549
+field class_7117 field_37594 0,0,0,16.0,14.0,16.0
+shape class_7117 method_9549 0,0,0,16.0,14.0,16.0
+shape class_7117 method_25959 full
+override class_7268 method_9549 method_9571
+field class_7268 field_38231 0,0,0,16.0,8.0,16.0
+shape class_7268 method_9549 0,0,0,16.0,8.0,16.0
+shape class_7268 method_9571 0,0,0,16.0,8.0,16.0
+override class_7713 method_25959 method_9530
+field class_7713 field_40303 3.0,0,3.0,13.0,16.0,13.0
+override class_7715 method_25959 method_9530 method_9549
+field class_7715 field_40320 0,14.0,6.0,16.0,16.0,10.0
+field class_7715 field_40321 6.0,14.0,0,10.0,16.0,16.0
+override class_7938 method_9530
+override class_8168 method_9530
+field class_8168 field_42754 1,0,1,15.0,16.0,15.0
+shape class_8168 method_9530 1,0,1,15.0,16.0,15.0
+override class_8169 method_9530
+override class_8171 method_9530
+override class_8237 method_9530 method_9549
+field class_8237 field_43244 3.0,0,3.0,13.0,15.0,13.0
+field class_8237 field_43245 3.0,-1.0,3.0,13.0,16.0,13.0
+field class_8237 field_43246 5.0,-1.0,5.0,11.0,3.0,11.0
+field class_8237 field_43247 3.0,-1.0,3.0,13.0,5.0,13.0
+override class_8238 method_9530
+field class_8238 field_43254 1,0,2.0,15.0,16.0,14.0
+shape class_8238 method_9530 1,0,2.0,15.0,16.0,14.0
+override class_8810 method_9530
+field class_8810 field_46271 6.0,0,6.0,10.0,10.0,10.0
+shape class_8810 method_9530 6.0,0,6.0,10.0,10.0,10.0
+override class_8923 method_9579
+override class_9366 method_9530
+field class_9366 field_49833 4.0,0,4.0,12.0,8.0,12.0
+shape class_9366 method_9530 4.0,0,4.0,12.0,8.0,12.0
+base field_10124 air empty 0
+base field_10340 stone solid 0
+base field_10474 granite solid 0
+base field_10289 polished_granite solid 0
+base field_10508 diorite solid 0
+base field_10346 polished_diorite solid 0
+base field_10115 andesite solid 0
+base field_10093 polished_andesite solid 0
+base field_10219 grass_block solid 0
+base field_10566 dirt solid 0
+base field_10253 coarse_dirt solid 0
+base field_10520 podzol solid 0
+base field_10445 cobblestone solid 0
+base field_10161 oak_planks solid 0
+base field_9975 spruce_planks solid 0
+base field_10148 birch_planks solid 0
+base field_10334 jungle_planks solid 0
+base field_10218 acacia_planks solid 0
+base field_42751 cherry_planks solid 0
+base field_10075 dark_oak_planks solid 0
+base field_37577 mangrove_planks solid 0
+base field_40294 bamboo_planks solid 0
+base field_40295 bamboo_mosaic solid 0
+base field_10394 oak_sapling empty 0
+base field_10217 spruce_sapling empty 0
+base field_10575 birch_sapling empty 0
+base field_10276 jungle_sapling empty 0
+base field_10385 acacia_sapling empty 0
+base field_42727 cherry_sapling empty 0
+base field_10160 dark_oak_sapling empty 0
+base field_37544 mangrove_propagule empty 0
+base field_9987 bedrock solid 0
+base field_10382 water empty 0
+base field_10164 lava empty 15
+base field_10102 sand solid 0
+base field_42728 suspicious_sand solid 0
+base field_10534 red_sand solid 0
+base field_10255 gravel solid 0
+base field_43227 suspicious_gravel solid 0
+base field_10571 gold_ore solid 0
+base field_29026 deepslate_gold_ore ? ?
+base field_10212 iron_ore solid 0
+base field_29027 deepslate_iron_ore ? ?
+base field_10418 coal_ore solid 0
+base field_29219 deepslate_coal_ore ? ?
+base field_23077 nether_gold_ore solid 0
+base field_10431 oak_log ? ?
+base field_10037 spruce_log ? ?
+base field_10511 birch_log ? ?
+base field_10306 jungle_log ? ?
+base field_10533 acacia_log ? ?
+base field_42729 cherry_log ? ?
+base field_10010 dark_oak_log ? ?
+base field_37545 mangrove_log ? ?
+base field_37546 mangrove_roots clear 0
+base field_37547 muddy_mangrove_roots solid 0
+base field_41072 bamboo_block ? ?
+base field_10436 stripped_spruce_log ? ?
+base field_10366 stripped_birch_log ? ?
+base field_10254 stripped_jungle_log ? ?
+base field_10622 stripped_acacia_log ? ?
+base field_42732 stripped_cherry_log ? ?
+base field_10244 stripped_dark_oak_log ? ?
+base field_10519 stripped_oak_log ? ?
+base field_37548 stripped_mangrove_log ? ?
+base field_41073 stripped_bamboo_block ? ?
+base field_10126 oak_wood solid 0
+base field_10155 spruce_wood solid 0
+base field_10307 birch_wood solid 0
+base field_10303 jungle_wood solid 0
+base field_9999 acacia_wood solid 0
+base field_42733 cherry_wood solid 0
+base field_10178 dark_oak_wood solid 0
+base field_37549 mangrove_wood solid 0
+base field_10250 stripped_oak_wood solid 0
+base field_10558 stripped_spruce_wood solid 0
+base field_10204 stripped_birch_wood solid 0
+base field_10084 stripped_jungle_wood solid 0
+base field_10103 stripped_acacia_wood solid 0
+base field_42730 stripped_cherry_wood solid 0
+base field_10374 stripped_dark_oak_wood solid 0
+base field_37550 stripped_mangrove_wood ? ?
+base field_10503 oak_leaves ? ?
+base field_9988 spruce_leaves ? ?
+base field_10539 birch_leaves ? ?
+base field_10335 jungle_leaves ? ?
+base field_10098 acacia_leaves ? ?
+base field_42731 cherry_leaves clear 0
+base field_10035 dark_oak_leaves ? ?
+base field_37551 mangrove_leaves clear 0
+base field_28673 azalea_leaves ? ?
+base field_28674 flowering_azalea_leaves ? ?
+base field_10258 sponge solid 0
+base field_10562 wet_sponge solid 0
+base field_10033 glass clear 0
+base field_10090 lapis_ore solid 0
+base field_29028 deepslate_lapis_ore ? ?
+base field_10441 lapis_block solid 0
+base field_10200 dispenser solid 0
+base field_9979 sandstone solid 0
+base field_10292 chiseled_sandstone solid 0
+base field_10361 cut_sandstone solid 0
+base field_10179 note_block solid 0
+base field_10120 white_bed ? ?
+base field_10410 orange_bed ? ?
+base field_10230 magenta_bed ? ?
+base field_10621 light_blue_bed ? ?
+base field_10356 yellow_bed ? ?
+base field_10180 lime_bed ? ?
+base field_10610 pink_bed ? ?
+base field_10141 gray_bed ? ?
+base field_10326 light_gray_bed ? ?
+base field_10109 cyan_bed ? ?
+base field_10019 purple_bed ? ?
+base field_10527 blue_bed ? ?
+base field_10288 brown_bed ? ?
+base field_10561 green_bed ? ?
+base field_10069 red_bed ? ?
+base field_10461 black_bed ? ?
+base field_10425 powered_rail empty 0
+base field_10025 detector_rail empty 0
+base field_10615 sticky_piston ? ?
+base field_10343 cobweb empty 0
+base field_10479 short_grass empty 0
+base field_10112 fern empty 0
+base field_10428 dead_bush empty 0
+base field_10376 seagrass empty 0
+base field_10238 tall_seagrass empty 0
+base field_10560 piston ? ?
+base field_10379 piston_head solid 0
+base field_10446 white_wool solid 0
+base field_10095 orange_wool solid 0
+base field_10215 magenta_wool solid 0
+base field_10294 light_blue_wool solid 0
+base field_10490 yellow_wool solid 0
+base field_10028 lime_wool solid 0
+base field_10459 pink_wool solid 0
+base field_10423 gray_wool solid 0
+base field_10222 light_gray_wool solid 0
+base field_10619 cyan_wool solid 0
+base field_10259 purple_wool solid 0
+base field_10514 blue_wool solid 0
+base field_10113 brown_wool solid 0
+base field_10170 green_wool solid 0
+base field_10314 red_wool solid 0
+base field_10146 black_wool solid 0
+base field_10008 moving_piston clear 0
+base field_10182 dandelion empty 0
+base field_42734 torchflower empty 0
+base field_10449 poppy empty 0
+base field_10086 blue_orchid empty 0
+base field_10226 allium empty 0
+base field_10573 azure_bluet empty 0
+base field_10270 red_tulip empty 0
+base field_10048 orange_tulip empty 0
+base field_10156 white_tulip empty 0
+base field_10315 pink_tulip empty 0
+base field_10554 oxeye_daisy empty 0
+base field_9995 cornflower empty 0
+base field_10606 wither_rose empty 0
+base field_10548 lily_of_the_valley empty 0
+base field_10251 brown_mushroom empty 1
+base field_10559 red_mushroom empty 0
+base field_10205 gold_block solid 0
+base field_10085 iron_block solid 0
+base field_10104 bricks solid 0
+base field_10375 tnt solid 0
+base field_10504 bookshelf solid 0
+base field_40276 chiseled_bookshelf solid 0
+base field_9989 mossy_cobblestone solid 0
+base field_10540 obsidian solid 0
+base field_10336 torch empty 14
+base field_10099 wall_torch empty 14
+base field_10036 fire empty 15
+base field_22089 soul_fire empty 10
+base field_10260 spawner clear 0
+base field_10563 oak_stairs ? ?
+base field_10034 chest solid 0
+base field_10091 redstone_wire empty 0
+base field_10442 diamond_ore solid 0
+base field_29029 deepslate_diamond_ore ? ?
+base field_10201 diamond_block solid 0
+base field_9980 crafting_table solid 0
+base field_10293 wheat empty 0
+base field_10362 farmland solid 0
+base field_10181 furnace solid lit=13
+base field_10121 oak_sign empty 0
+base field_10411 spruce_sign empty 0
+base field_10231 birch_sign empty 0
+base field_10284 acacia_sign empty 0
+base field_42735 cherry_sign empty 0
+base field_10544 jungle_sign empty 0
+base field_10330 dark_oak_sign empty 0
+base field_37554 mangrove_sign empty 0
+base field_40277 bamboo_sign empty 0
+base field_10149 oak_door clear 0
+base field_9983 ladder clear 0
+base field_10167 rail empty 0
+base field_10596 cobblestone_stairs ? ?
+base field_10187 oak_wall_sign empty 0
+base field_10088 spruce_wall_sign empty 0
+base field_10391 birch_wall_sign empty 0
+base field_10401 acacia_wall_sign empty 0
+base field_42736 cherry_wall_sign empty 0
+base field_10587 jungle_wall_sign empty 0
+base field_10265 dark_oak_wall_sign empty 0
+base field_37552 mangrove_wall_sign empty 0
+base field_40261 bamboo_wall_sign empty 0
+base field_40262 oak_hanging_sign empty 0
+base field_40263 spruce_hanging_sign empty 0
+base field_40264 birch_hanging_sign empty 0
+base field_40265 acacia_hanging_sign empty 0
+base field_42738 cherry_hanging_sign empty 0
+base field_40266 jungle_hanging_sign empty 0
+base field_40267 dark_oak_hanging_sign empty 0
+base field_40268 crimson_hanging_sign empty 0
+base field_40269 warped_hanging_sign empty 0
+base field_40270 mangrove_hanging_sign empty 0
+base field_40271 bamboo_hanging_sign empty 0
+base field_40272 oak_wall_hanging_sign empty 0
+base field_40273 spruce_wall_hanging_sign empty 0
+base field_40274 birch_wall_hanging_sign empty 0
+base field_40275 acacia_wall_hanging_sign empty 0
+base field_42739 cherry_wall_hanging_sign empty 0
+base field_40278 jungle_wall_hanging_sign empty 0
+base field_40279 dark_oak_wall_hanging_sign empty 0
+base field_40280 mangrove_wall_hanging_sign empty 0
+base field_40281 crimson_wall_hanging_sign empty 0
+base field_40282 warped_wall_hanging_sign empty 0
+base field_40283 bamboo_wall_hanging_sign empty 0
+base field_10363 lever empty 0
+base field_10158 stone_pressure_plate empty 0
+base field_9973 iron_door clear 0
+base field_10484 oak_pressure_plate empty 0
+base field_10332 spruce_pressure_plate empty 0
+base field_10592 birch_pressure_plate empty 0
+base field_10026 jungle_pressure_plate empty 0
+base field_10397 acacia_pressure_plate empty 0
+base field_42737 cherry_pressure_plate empty 0
+base field_10470 dark_oak_pressure_plate empty 0
+base field_37553 mangrove_pressure_plate empty 0
+base field_40284 bamboo_pressure_plate empty 0
+base field_10080 redstone_ore solid lit=9
+base field_29030 deepslate_redstone_ore ? ?
+base field_10523 redstone_torch empty lit=7
+base field_10301 redstone_wall_torch empty lit=7
+base field_10494 stone_button ? ?
+base field_10477 snow solid 0
+base field_10295 ice clear 0
+base field_10491 snow_block solid 0
+base field_10029 cactus solid 0
+base field_10460 clay solid 0
+base field_10424 sugar_cane empty 0
+base field_10223 jukebox solid 0
+base field_10620 oak_fence solid 0
+base field_10515 netherrack solid 0
+base field_10114 soul_sand solid 0
+base field_22090 soul_soil solid 0
+base field_22091 basalt solid 0
+base field_23151 polished_basalt solid 0
+base field_22092 soul_torch empty 10
+base field_22093 soul_wall_torch empty 10
+base field_10171 glowstone solid 15
+base field_10316 nether_portal empty 11
+base field_10147 carved_pumpkin solid 0
+base field_10009 jack_o_lantern solid 15
+base field_10183 cake solid 0
+base field_10450 repeater solid 0
+base field_10087 white_stained_glass ? ?
+base field_10227 orange_stained_glass ? ?
+base field_10574 magenta_stained_glass ? ?
+base field_10271 light_blue_stained_glass ? ?
+base field_10049 yellow_stained_glass ? ?
+base field_10157 lime_stained_glass ? ?
+base field_10317 pink_stained_glass ? ?
+base field_10555 gray_stained_glass ? ?
+base field_9996 light_gray_stained_glass ? ?
+base field_10248 cyan_stained_glass ? ?
+base field_10399 purple_stained_glass ? ?
+base field_10060 blue_stained_glass ? ?
+base field_10073 brown_stained_glass ? ?
+base field_10357 green_stained_glass ? ?
+base field_10272 red_stained_glass ? ?
+base field_9997 black_stained_glass ? ?
+base field_10137 oak_trapdoor clear 0
+base field_10323 spruce_trapdoor clear 0
+base field_10486 birch_trapdoor clear 0
+base field_10017 jungle_trapdoor clear 0
+base field_10608 acacia_trapdoor clear 0
+base field_42740 cherry_trapdoor clear 0
+base field_10246 dark_oak_trapdoor clear 0
+base field_37555 mangrove_trapdoor clear 0
+base field_40285 bamboo_trapdoor clear 0
+base field_10056 stone_bricks solid 0
+base field_10065 mossy_stone_bricks solid 0
+base field_10416 cracked_stone_bricks solid 0
+base field_10552 chiseled_stone_bricks solid 0
+base field_37556 packed_mud ? ?
+base field_37557 mud_bricks solid 0
+base field_10277 infested_stone solid 0
+base field_10492 infested_cobblestone solid 0
+base field_10387 infested_stone_bricks solid 0
+base field_10480 infested_mossy_stone_bricks solid 0
+base field_10100 infested_cracked_stone_bricks solid 0
+base field_10176 infested_chiseled_stone_bricks solid 0
+base field_10580 brown_mushroom_block solid 0
+base field_10240 red_mushroom_block solid 0
+base field_10556 mushroom_stem solid 0
+base field_10576 iron_bars clear 0
+base field_23985 chain clear 0
+base field_10285 glass_pane clear 0
+base field_10597 vine empty 0
+base field_28411 glow_lichen empty ?
+base field_10188 oak_fence_gate solid 0
+base field_10089 brick_stairs ? ?
+base field_10392 stone_brick_stairs ? ?
+base field_37558 mud_brick_stairs ? ?
+base field_10402 mycelium solid 0
+base field_10588 lily_pad clear 0
+base field_10266 nether_bricks solid 0
+base field_10364 nether_brick_fence solid 0
+base field_10159 nether_brick_stairs ? ?
+base field_9974 nether_wart empty 0
+base field_10485 enchanting_table solid 7
+base field_10333 brewing_stand clear 1
+base field_10593 cauldron clear 0
+base field_27097 water_cauldron ? ?
+base field_27098 lava_cauldron ? ?
+base field_27878 powder_snow_cauldron ? ?
+base field_10027 end_portal empty 15
+base field_10398 end_portal_frame solid 1
+base field_10471 end_stone solid 0
+base field_10081 dragon_egg clear 1
+base field_10524 redstone_lamp solid lit=15
+base field_10302 cocoa clear 0
+base field_10142 sandstone_stairs ? ?
+base field_10013 emerald_ore solid 0
+base field_29220 deepslate_emerald_ore ? ?
+base field_10443 ender_chest solid 7
+base field_10348 tripwire_hook empty 0
+base field_10589 tripwire empty 0
+base field_10234 emerald_block solid 0
+base field_10569 spruce_stairs ? ?
+base field_10408 birch_stairs ? ?
+base field_10122 jungle_stairs ? ?
+base field_10525 command_block solid 0
+base field_10327 beacon clear 15
+base field_10625 cobblestone_wall ? ?
+base field_9990 mossy_cobblestone_wall ? ?
+base field_10495 flower_pot ? ?
+base field_42741 potted_torchflower ? ?
+base field_10468 potted_oak_sapling ? ?
+base field_10192 potted_spruce_sapling ? ?
+base field_10577 potted_birch_sapling ? ?
+base field_10304 potted_jungle_sapling ? ?
+base field_10564 potted_acacia_sapling ? ?
+base field_42742 potted_cherry_sapling ? ?
+base field_10076 potted_dark_oak_sapling ? ?
+base field_37560 potted_mangrove_propagule ? ?
+base field_10128 potted_fern ? ?
+base field_10354 potted_dandelion ? ?
+base field_10151 potted_poppy ? ?
+base field_9981 potted_blue_orchid ? ?
+base field_10162 potted_allium ? ?
+base field_10365 potted_azure_bluet ? ?
+base field_10598 potted_red_tulip ? ?
+base field_10249 potted_orange_tulip ? ?
+base field_10400 potted_white_tulip ? ?
+base field_10061 potted_pink_tulip ? ?
+base field_10074 potted_oxeye_daisy ? ?
+base field_10358 potted_cornflower ? ?
+base field_10273 potted_lily_of_the_valley ? ?
+base field_9998 potted_wither_rose ? ?
+base field_10138 potted_red_mushroom ? ?
+base field_10324 potted_brown_mushroom ? ?
+base field_10487 potted_dead_bush ? ?
+base field_10018 potted_cactus ? ?
+base field_10609 carrots empty 0
+base field_10247 potatoes empty 0
+base field_10057 oak_button ? ?
+base field_10066 spruce_button ? ?
+base field_10417 birch_button ? ?
+base field_10553 jungle_button ? ?
+base field_10278 acacia_button ? ?
+base field_42743 cherry_button ? ?
+base field_10493 dark_oak_button ? ?
+base field_37559 mangrove_button ? ?
+base field_40286 bamboo_button ? ?
+base field_10481 skeleton_skull solid 0
+base field_10388 skeleton_wall_skull solid 0
+base field_10177 wither_skeleton_skull solid 0
+base field_10101 wither_skeleton_wall_skull solid 0
+base field_10241 zombie_head solid 0
+base field_10581 zombie_wall_head solid 0
+base field_10432 player_head solid 0
+base field_10208 player_wall_head solid 0
+base field_10042 creeper_head solid 0
+base field_10509 creeper_wall_head solid 0
+base field_10337 dragon_head solid 0
+base field_10472 dragon_wall_head solid 0
+base field_41305 piglin_head solid 0
+base field_41306 piglin_wall_head solid 0
+base field_10535 anvil solid 0
+base field_10105 chipped_anvil solid 0
+base field_10414 damaged_anvil solid 0
+base field_10380 trapped_chest solid 0
+base field_10224 light_weighted_pressure_plate empty 0
+base field_10582 heavy_weighted_pressure_plate empty 0
+base field_10377 comparator solid 0
+base field_10429 daylight_detector solid 0
+base field_10002 redstone_block solid 0
+base field_10213 nether_quartz_ore solid 0
+base field_10312 hopper clear 0
+base field_10153 quartz_block solid 0
+base field_10044 chiseled_quartz_block solid 0
+base field_10437 quartz_pillar solid 0
+base field_10451 quartz_stairs ? ?
+base field_10546 activator_rail empty 0
+base field_10228 dropper solid 0
+base field_10611 white_terracotta solid 0
+base field_10184 orange_terracotta solid 0
+base field_10015 magenta_terracotta solid 0
+base field_10325 light_blue_terracotta solid 0
+base field_10143 yellow_terracotta solid 0
+base field_10014 lime_terracotta solid 0
+base field_10444 pink_terracotta solid 0
+base field_10349 gray_terracotta solid 0
+base field_10590 light_gray_terracotta solid 0
+base field_10235 cyan_terracotta solid 0
+base field_10570 purple_terracotta solid 0
+base field_10409 blue_terracotta solid 0
+base field_10123 brown_terracotta solid 0
+base field_10526 green_terracotta solid 0
+base field_10328 red_terracotta solid 0
+base field_10626 black_terracotta solid 0
+base field_9991 white_stained_glass_pane clear 0
+base field_10496 orange_stained_glass_pane clear 0
+base field_10469 magenta_stained_glass_pane clear 0
+base field_10193 light_blue_stained_glass_pane clear 0
+base field_10578 yellow_stained_glass_pane clear 0
+base field_10305 lime_stained_glass_pane clear 0
+base field_10565 pink_stained_glass_pane clear 0
+base field_10077 gray_stained_glass_pane clear 0
+base field_10129 light_gray_stained_glass_pane clear 0
+base field_10355 cyan_stained_glass_pane clear 0
+base field_10152 purple_stained_glass_pane clear 0
+base field_9982 blue_stained_glass_pane clear 0
+base field_10163 brown_stained_glass_pane clear 0
+base field_10419 green_stained_glass_pane clear 0
+base field_10118 red_stained_glass_pane clear 0
+base field_10070 black_stained_glass_pane clear 0
+base field_10256 acacia_stairs ? ?
+base field_42744 cherry_stairs ? ?
+base field_10616 dark_oak_stairs ? ?
+base field_37561 mangrove_stairs ? ?
+base field_40287 bamboo_stairs ? ?
+base field_40288 bamboo_mosaic_stairs ? ?
+base field_10030 slime_block clear 0
+base field_10499 barrier clear 0
+base field_31037 light clear ?
+base field_10453 iron_trapdoor clear 0
+base field_10135 prismarine solid 0
+base field_10006 prismarine_bricks solid 0
+base field_10297 dark_prismarine solid 0
+base field_10350 prismarine_stairs ? ?
+base field_10190 prismarine_brick_stairs ? ?
+base field_10130 dark_prismarine_stairs ? ?
+base field_10389 prismarine_slab solid 0
+base field_10236 prismarine_brick_slab solid 0
+base field_10623 dark_prismarine_slab solid 0
+base field_10174 sea_lantern solid 15
+base field_10359 hay_block solid 0
+base field_10466 white_carpet solid 0
+base field_9977 orange_carpet solid 0
+base field_10482 magenta_carpet solid 0
+base field_10290 light_blue_carpet solid 0
+base field_10512 yellow_carpet solid 0
+base field_10040 lime_carpet solid 0
+base field_10393 pink_carpet solid 0
+base field_10591 gray_carpet solid 0
+base field_10209 light_gray_carpet solid 0
+base field_10433 cyan_carpet solid 0
+base field_10510 purple_carpet solid 0
+base field_10043 blue_carpet solid 0
+base field_10473 brown_carpet solid 0
+base field_10338 green_carpet solid 0
+base field_10536 red_carpet solid 0
+base field_10106 black_carpet solid 0
+base field_10415 terracotta solid 0
+base field_10381 coal_block solid 0
+base field_10225 packed_ice solid 0
+base field_10583 sunflower empty 0
+base field_10378 lilac empty 0
+base field_10430 rose_bush empty 0
+base field_10003 peony empty 0
+base field_10214 tall_grass empty 0
+base field_10313 large_fern empty 0
+base field_10154 white_banner empty 0
+base field_10045 orange_banner empty 0
+base field_10438 magenta_banner empty 0
+base field_10452 light_blue_banner empty 0
+base field_10547 yellow_banner empty 0
+base field_10229 lime_banner empty 0
+base field_10612 pink_banner empty 0
+base field_10185 gray_banner empty 0
+base field_9985 light_gray_banner empty 0
+base field_10165 cyan_banner empty 0
+base field_10368 purple_banner empty 0
+base field_10281 blue_banner empty 0
+base field_10602 brown_banner empty 0
+base field_10198 green_banner empty 0
+base field_10406 red_banner empty 0
+base field_10062 black_banner empty 0
+base field_10202 white_wall_banner empty 0
+base field_10599 orange_wall_banner empty 0
+base field_10274 magenta_wall_banner empty 0
+base field_10050 light_blue_wall_banner empty 0
+base field_10139 yellow_wall_banner empty 0
+base field_10318 lime_wall_banner empty 0
+base field_10531 pink_wall_banner empty 0
+base field_10267 gray_wall_banner empty 0
+base field_10604 light_gray_wall_banner empty 0
+base field_10372 cyan_wall_banner empty 0
+base field_10054 purple_wall_banner empty 0
+base field_10067 blue_wall_banner empty 0
+base field_10370 brown_wall_banner empty 0
+base field_10594 green_wall_banner empty 0
+base field_10279 red_wall_banner empty 0
+base field_10537 black_wall_banner empty 0
+base field_10344 red_sandstone solid 0
+base field_10117 chiseled_red_sandstone solid 0
+base field_10518 cut_red_sandstone solid 0
+base field_10420 red_sandstone_stairs ? ?
+base field_10119 oak_slab solid 0
+base field_10071 spruce_slab solid 0
+base field_10257 birch_slab solid 0
+base field_10617 jungle_slab solid 0
+base field_10031 acacia_slab solid 0
+base field_42746 cherry_slab solid 0
+base field_10500 dark_oak_slab solid 0
+base field_37564 mangrove_slab solid 0
+base field_40292 bamboo_slab solid 0
+base field_40293 bamboo_mosaic_slab solid 0
+base field_10454 stone_slab solid 0
+base field_10136 smooth_stone_slab solid 0
+base field_10007 sandstone_slab solid 0
+base field_18890 cut_sandstone_slab solid 0
+base field_10298 petrified_oak_slab solid 0
+base field_10351 cobblestone_slab solid 0
+base field_10191 brick_slab solid 0
+base field_10131 stone_brick_slab solid 0
+base field_37562 mud_brick_slab solid 0
+base field_10390 nether_brick_slab solid 0
+base field_10237 quartz_slab solid 0
+base field_10624 red_sandstone_slab solid 0
+base field_18891 cut_red_sandstone_slab solid 0
+base field_10175 purpur_slab solid 0
+base field_10360 smooth_stone solid 0
+base field_10467 smooth_sandstone solid 0
+base field_9978 smooth_quartz solid 0
+base field_10483 smooth_red_sandstone solid 0
+base field_10291 spruce_fence_gate solid 0
+base field_10513 birch_fence_gate solid 0
+base field_10041 jungle_fence_gate solid 0
+base field_10457 acacia_fence_gate solid 0
+base field_42745 cherry_fence_gate solid 0
+base field_10196 dark_oak_fence_gate solid 0
+base field_37563 mangrove_fence_gate solid 0
+base field_40289 bamboo_fence_gate solid 0
+base field_10020 spruce_fence solid 0
+base field_10299 birch_fence solid 0
+base field_10319 jungle_fence solid 0
+base field_10144 acacia_fence solid 0
+base field_42747 cherry_fence solid 0
+base field_10132 dark_oak_fence solid 0
+base field_37565 mangrove_fence solid 0
+base field_40290 bamboo_fence solid 0
+base field_10521 spruce_door clear 0
+base field_10352 birch_door clear 0
+base field_10627 jungle_door clear 0
+base field_10232 acacia_door clear 0
+base field_42748 cherry_door clear 0
+base field_10403 dark_oak_door clear 0
+base field_37566 mangrove_door clear 0
+base field_40291 bamboo_door clear 0
+base field_10455 end_rod clear 14
+base field_10021 chorus_plant clear 0
+base field_10528 chorus_flower clear 0
+base field_10286 purpur_block solid 0
+base field_10505 purpur_pillar solid 0
+base field_9992 purpur_stairs ? ?
+base field_10462 end_stone_bricks solid 0
+base field_42749 torchflower_crop empty 0
+base field_43228 pitcher_crop empty 0
+base field_43229 pitcher_plant empty 0
+base field_10341 beetroots empty 0
+base field_10194 dirt_path solid 0
+base field_10613 end_gateway empty 15
+base field_10263 repeating_command_block solid 0
+base field_10395 chain_command_block solid 0
+base field_10110 frosted_ice clear 0
+base field_10092 magma_block solid 3
+base field_10541 nether_wart_block solid 0
+base field_9986 red_nether_bricks solid 0
+base field_10166 bone_block solid 0
+base field_10369 structure_void empty 0
+base field_10282 observer solid 0
+base field_10603 shulker_box ? ?
+base field_10199 white_shulker_box ? ?
+base field_10407 orange_shulker_box ? ?
+base field_10063 magenta_shulker_box ? ?
+base field_10203 light_blue_shulker_box ? ?
+base field_10600 yellow_shulker_box ? ?
+base field_10275 lime_shulker_box ? ?
+base field_10051 pink_shulker_box ? ?
+base field_10140 gray_shulker_box ? ?
+base field_10320 light_gray_shulker_box ? ?
+base field_10532 cyan_shulker_box ? ?
+base field_10268 purple_shulker_box ? ?
+base field_10605 blue_shulker_box ? ?
+base field_10373 brown_shulker_box ? ?
+base field_10055 green_shulker_box ? ?
+base field_10068 red_shulker_box ? ?
+base field_10371 black_shulker_box ? ?
+base field_10595 white_glazed_terracotta solid 0
+base field_10280 orange_glazed_terracotta solid 0
+base field_10538 magenta_glazed_terracotta solid 0
+base field_10345 light_blue_glazed_terracotta solid 0
+base field_10096 yellow_glazed_terracotta solid 0
+base field_10046 lime_glazed_terracotta solid 0
+base field_10567 pink_glazed_terracotta solid 0
+base field_10220 gray_glazed_terracotta solid 0
+base field_10052 light_gray_glazed_terracotta solid 0
+base field_10078 cyan_glazed_terracotta solid 0
+base field_10426 purple_glazed_terracotta solid 0
+base field_10550 blue_glazed_terracotta solid 0
+base field_10004 brown_glazed_terracotta solid 0
+base field_10475 green_glazed_terracotta solid 0
+base field_10383 red_glazed_terracotta solid 0
+base field_10501 black_glazed_terracotta solid 0
+base field_10107 white_concrete solid 0
+base field_10210 orange_concrete solid 0
+base field_10585 magenta_concrete solid 0
+base field_10242 light_blue_concrete solid 0
+base field_10542 yellow_concrete solid 0
+base field_10421 lime_concrete solid 0
+base field_10434 pink_concrete solid 0
+base field_10038 gray_concrete solid 0
+base field_10172 light_gray_concrete solid 0
+base field_10308 cyan_concrete solid 0
+base field_10206 purple_concrete solid 0
+base field_10011 blue_concrete solid 0
+base field_10439 brown_concrete solid 0
+base field_10367 green_concrete solid 0
+base field_10058 red_concrete solid 0
+base field_10458 black_concrete solid 0
+base field_10197 white_concrete_powder solid 0
+base field_10022 orange_concrete_powder solid 0
+base field_10300 magenta_concrete_powder solid 0
+base field_10321 light_blue_concrete_powder solid 0
+base field_10145 yellow_concrete_powder solid 0
+base field_10133 lime_concrete_powder solid 0
+base field_10522 pink_concrete_powder solid 0
+base field_10353 gray_concrete_powder solid 0
+base field_10628 light_gray_concrete_powder solid 0
+base field_10233 cyan_concrete_powder solid 0
+base field_10404 purple_concrete_powder solid 0
+base field_10456 blue_concrete_powder solid 0
+base field_10023 brown_concrete_powder solid 0
+base field_10529 green_concrete_powder solid 0
+base field_10287 red_concrete_powder solid 0
+base field_10506 black_concrete_powder solid 0
+base field_9993 kelp empty 0
+base field_10463 kelp_plant empty 0
+base field_10342 dried_kelp_block solid 0
+base field_10195 turtle_egg clear 0
+base field_43230 sniffer_egg clear 0
+base field_10614 dead_tube_coral_block solid 0
+base field_10264 dead_brain_coral_block solid 0
+base field_10396 dead_bubble_coral_block solid 0
+base field_10111 dead_fire_coral_block solid 0
+base field_10488 dead_horn_coral_block solid 0
+base field_10309 tube_coral_block solid 0
+base field_10629 brain_coral_block solid 0
+base field_10000 bubble_coral_block solid 0
+base field_10516 fire_coral_block solid 0
+base field_10464 horn_coral_block solid 0
+base field_10082 dead_tube_coral empty 0
+base field_10572 dead_brain_coral empty 0
+base field_10296 dead_bubble_coral empty 0
+base field_10579 dead_fire_coral empty 0
+base field_10032 dead_horn_coral empty 0
+base field_10125 tube_coral empty 0
+base field_10339 brain_coral empty 0
+base field_10134 bubble_coral empty 0
+base field_10618 fire_coral empty 0
+base field_10169 horn_coral empty 0
+base field_10448 dead_tube_coral_fan empty 0
+base field_10097 dead_brain_coral_fan empty 0
+base field_10047 dead_bubble_coral_fan empty 0
+base field_10568 dead_fire_coral_fan empty 0
+base field_10221 dead_horn_coral_fan empty 0
+base field_10053 tube_coral_fan empty 0
+base field_10079 brain_coral_fan empty 0
+base field_10427 bubble_coral_fan empty 0
+base field_10551 fire_coral_fan empty 0
+base field_10005 horn_coral_fan empty 0
+base field_10347 dead_tube_coral_wall_fan empty 0
+base field_10116 dead_brain_coral_wall_fan empty 0
+base field_10094 dead_bubble_coral_wall_fan empty 0
+base field_10557 dead_fire_coral_wall_fan empty 0
+base field_10239 dead_horn_coral_wall_fan empty 0
+base field_10584 tube_coral_wall_fan empty 0
+base field_10186 brain_coral_wall_fan empty 0
+base field_10447 bubble_coral_wall_fan empty 0
+base field_10498 fire_coral_wall_fan empty 0
+base field_9976 horn_coral_wall_fan empty 0
+base field_10476 sea_pickle clear ?
+base field_10384 blue_ice solid 0
+base field_10502 conduit clear 15
+base field_10108 bamboo_sapling empty 0
+base field_10211 bamboo clear 0
+base field_10586 potted_bamboo ? ?
+base field_10243 void_air empty 0
+base field_10543 cave_air empty 0
+base field_10422 bubble_column empty 0
+base field_10435 polished_granite_stairs ? ?
+base field_10039 smooth_red_sandstone_stairs ? ?
+base field_10173 mossy_stone_brick_stairs ? ?
+base field_10310 polished_diorite_stairs ? ?
+base field_10207 mossy_cobblestone_stairs ? ?
+base field_10012 end_stone_brick_stairs ? ?
+base field_10440 stone_stairs ? ?
+base field_10549 smooth_sandstone_stairs ? ?
+base field_10245 smooth_quartz_stairs ? ?
+base field_10607 granite_stairs ? ?
+base field_10386 andesite_stairs ? ?
+base field_10497 red_nether_brick_stairs ? ?
+base field_9994 polished_andesite_stairs ? ?
+base field_10216 diorite_stairs ? ?
+base field_10329 polished_granite_slab ? ?
+base field_10283 smooth_red_sandstone_slab ? ?
+base field_10024 mossy_stone_brick_slab ? ?
+base field_10412 polished_diorite_slab ? ?
+base field_10405 mossy_cobblestone_slab ? ?
+base field_10064 end_stone_brick_slab ? ?
+base field_10262 smooth_sandstone_slab ? ?
+base field_10601 smooth_quartz_slab ? ?
+base field_10189 granite_slab ? ?
+base field_10016 andesite_slab ? ?
+base field_10478 red_nether_brick_slab ? ?
+base field_10322 polished_andesite_slab ? ?
+base field_10507 diorite_slab ? ?
+base field_10269 brick_wall ? ?
+base field_10530 prismarine_wall ? ?
+base field_10413 red_sandstone_wall ? ?
+base field_10059 mossy_stone_brick_wall ? ?
+base field_10072 granite_wall ? ?
+base field_10252 stone_brick_wall ? ?
+base field_37567 mud_brick_wall ? ?
+base field_10127 nether_brick_wall ? ?
+base field_10489 andesite_wall ? ?
+base field_10311 red_nether_brick_wall ? ?
+base field_10630 sandstone_wall ? ?
+base field_10001 end_stone_brick_wall ? ?
+base field_10517 diorite_wall ? ?
+base field_16492 scaffolding empty 0
+base field_10083 loom solid 0
+base field_16328 barrel solid 0
+base field_16334 smoker solid lit=13
+base field_16333 blast_furnace solid lit=13
+base field_16336 cartography_table solid 0
+base field_16331 fletching_table solid 0
+base field_16337 grindstone solid 0
+base field_16330 lectern solid 0
+base field_16329 smithing_table solid 0
+base field_16335 stonecutter solid 0
+base field_16332 bell solid 0
+base field_16541 lantern clear 15
+base field_22110 soul_lantern clear 10
+base field_17350 campfire clear lit=15
+base field_23860 soul_campfire clear lit=10
+base field_16999 sweet_berry_bush empty 0
+base field_22111 warped_stem ? ?
+base field_22112 stripped_warped_stem ? ?
+base field_22503 warped_hyphae solid 0
+base field_22504 stripped_warped_hyphae solid 0
+base field_22113 warped_nylium solid 0
+base field_22114 warped_fungus empty 0
+base field_22115 warped_wart_block solid 0
+base field_22116 warped_roots empty 0
+base field_22117 nether_sprouts empty 0
+base field_22118 crimson_stem ? ?
+base field_22119 stripped_crimson_stem ? ?
+base field_22505 crimson_hyphae solid 0
+base field_22506 stripped_crimson_hyphae solid 0
+base field_22120 crimson_nylium solid 0
+base field_22121 crimson_fungus empty 0
+base field_22122 shroomlight solid 15
+base field_22123 weeping_vines empty 0
+base field_22124 weeping_vines_plant empty 0
+base field_23078 twisting_vines empty 0
+base field_23079 twisting_vines_plant empty 0
+base field_22125 crimson_roots empty 0
+base field_22126 crimson_planks solid 0
+base field_22127 warped_planks solid 0
+base field_22128 crimson_slab solid 0
+base field_22129 warped_slab solid 0
+base field_22130 crimson_pressure_plate empty 0
+base field_22131 warped_pressure_plate empty 0
+base field_22132 crimson_fence solid 0
+base field_22133 warped_fence solid 0
+base field_22094 crimson_trapdoor clear 0
+base field_22095 warped_trapdoor clear 0
+base field_22096 crimson_fence_gate solid 0
+base field_22097 warped_fence_gate solid 0
+base field_22098 crimson_stairs ? ?
+base field_22099 warped_stairs ? ?
+base field_22100 crimson_button ? ?
+base field_22101 warped_button ? ?
+base field_22102 crimson_door clear 0
+base field_22103 warped_door clear 0
+base field_22104 crimson_sign empty 0
+base field_22105 warped_sign empty 0
+base field_22106 crimson_wall_sign empty 0
+base field_22107 warped_wall_sign empty 0
+base field_10465 structure_block solid 0
+base field_16540 jigsaw solid 0
+base field_17563 composter solid 0
+base field_22422 target solid 0
+base field_20421 bee_nest solid 0
+base field_20422 beehive solid 0
+base field_21211 honey_block clear 0
+base field_21212 honeycomb_block solid 0
+base field_22108 netherite_block solid 0
+base field_22109 ancient_debris solid 0
+base field_22423 crying_obsidian solid 10
+base field_23152 respawn_anchor solid ?
+base field_22424 potted_crimson_fungus ? ?
+base field_22425 potted_warped_fungus ? ?
+base field_22426 potted_crimson_roots ? ?
+base field_22427 potted_warped_roots ? ?
+base field_23261 lodestone solid 0
+base field_23869 blackstone solid 0
+base field_23870 blackstone_stairs ? ?
+base field_23871 blackstone_wall ? ?
+base field_23872 blackstone_slab ? ?
+base field_23873 polished_blackstone ? ?
+base field_23874 polished_blackstone_bricks ? ?
+base field_23875 cracked_polished_blackstone_bricks ? ?
+base field_23876 chiseled_polished_blackstone ? ?
+base field_23877 polished_blackstone_brick_slab ? ?
+base field_23878 polished_blackstone_brick_stairs ? ?
+base field_23879 polished_blackstone_brick_wall ? ?
+base field_23880 gilded_blackstone ? ?
+base field_23861 polished_blackstone_stairs ? ?
+base field_23862 polished_blackstone_slab ? ?
+base field_23863 polished_blackstone_pressure_plate empty 0
+base field_23864 polished_blackstone_button ? ?
+base field_23865 polished_blackstone_wall ? ?
+base field_23866 chiseled_nether_bricks solid 0
+base field_23867 cracked_nether_bricks solid 0
+base field_23868 quartz_bricks ? ?
+base field_27099 candle ? ?
+base field_27100 white_candle ? ?
+base field_27101 orange_candle ? ?
+base field_27102 magenta_candle ? ?
+base field_27103 light_blue_candle ? ?
+base field_27104 yellow_candle ? ?
+base field_27105 lime_candle ? ?
+base field_27106 pink_candle ? ?
+base field_27107 gray_candle ? ?
+base field_27108 light_gray_candle ? ?
+base field_27109 cyan_candle ? ?
+base field_27110 purple_candle ? ?
+base field_27111 blue_candle ? ?
+base field_27112 brown_candle ? ?
+base field_27113 green_candle ? ?
+base field_27140 red_candle ? ?
+base field_27141 black_candle ? ?
+base field_27142 candle_cake ? ?
+base field_27143 white_candle_cake ? ?
+base field_27144 orange_candle_cake ? ?
+base field_27145 magenta_candle_cake ? ?
+base field_27146 light_blue_candle_cake ? ?
+base field_27147 yellow_candle_cake ? ?
+base field_27148 lime_candle_cake ? ?
+base field_27149 pink_candle_cake ? ?
+base field_27150 gray_candle_cake ? ?
+base field_27151 light_gray_candle_cake ? ?
+base field_27152 cyan_candle_cake ? ?
+base field_27153 purple_candle_cake ? ?
+base field_27154 blue_candle_cake ? ?
+base field_27155 brown_candle_cake ? ?
+base field_27156 green_candle_cake ? ?
+base field_27157 red_candle_cake ? ?
+base field_27158 black_candle_cake ? ?
+base field_27159 amethyst_block solid 0
+base field_27160 budding_amethyst solid 0
+base field_27161 amethyst_cluster clear 5
+base field_27162 large_amethyst_bud ? ?
+base field_27163 medium_amethyst_bud ? ?
+base field_27164 small_amethyst_bud ? ?
+base field_27165 tuff solid 0
+base field_47027 tuff_slab ? ?
+base field_47028 tuff_stairs ? ?
+base field_47029 tuff_wall ? ?
+base field_47030 polished_tuff ? ?
+base field_47031 polished_tuff_slab ? ?
+base field_47032 polished_tuff_stairs ? ?
+base field_47033 polished_tuff_wall ? ?
+base field_47034 chiseled_tuff ? ?
+base field_47035 tuff_bricks ? ?
+base field_47036 tuff_brick_slab ? ?
+base field_47037 tuff_brick_stairs ? ?
+base field_47038 tuff_brick_wall ? ?
+base field_47039 chiseled_tuff_bricks ? ?
+base field_27114 calcite solid 0
+base field_27115 tinted_glass ? ?
+base field_27879 powder_snow solid 0
+base field_28108 sculk_sensor solid 1
+base field_43231 calibrated_sculk_sensor ? ?
+base field_37568 sculk solid 0
+base field_37569 sculk_vein empty 0
+base field_37570 sculk_catalyst solid 6
+base field_37571 sculk_shrieker solid 0
+base field_27119 copper_block solid 0
+base field_27118 exposed_copper ? ?
+base field_27117 weathered_copper ? ?
+base field_27116 oxidized_copper ? ?
+base field_27120 copper_ore ? ?
+base field_29221 deepslate_copper_ore ? ?
+base field_27121 oxidized_cut_copper ? ?
+base field_27122 weathered_cut_copper ? ?
+base field_27123 exposed_cut_copper ? ?
+base field_27124 cut_copper ? ?
+base field_47054 oxidized_chiseled_copper ? ?
+base field_47055 weathered_chiseled_copper ? ?
+base field_47056 exposed_chiseled_copper ? ?
+base field_47057 chiseled_copper ? ?
+base field_47058 waxed_oxidized_chiseled_copper ? ?
+base field_47059 waxed_weathered_chiseled_copper ? ?
+base field_47060 waxed_exposed_chiseled_copper ? ?
+base field_47061 waxed_chiseled_copper ? ?
+base field_27125 oxidized_cut_copper_stairs ? ?
+base field_27126 weathered_cut_copper_stairs ? ?
+base field_27127 exposed_cut_copper_stairs ? ?
+base field_27128 cut_copper_stairs ? ?
+base field_27129 oxidized_cut_copper_slab ? ?
+base field_27130 weathered_cut_copper_slab ? ?
+base field_27131 exposed_cut_copper_slab ? ?
+base field_27132 cut_copper_slab ? ?
+base field_27133 waxed_copper_block ? ?
+base field_27134 waxed_weathered_copper ? ?
+base field_27135 waxed_exposed_copper ? ?
+base field_33407 waxed_oxidized_copper ? ?
+base field_33408 waxed_oxidized_cut_copper ? ?
+base field_27136 waxed_weathered_cut_copper ? ?
+base field_27137 waxed_exposed_cut_copper ? ?
+base field_27138 waxed_cut_copper ? ?
+base field_33409 waxed_oxidized_cut_copper_stairs ? ?
+base field_27139 waxed_weathered_cut_copper_stairs ? ?
+base field_27166 waxed_exposed_cut_copper_stairs ? ?
+base field_27167 waxed_cut_copper_stairs ? ?
+base field_33410 waxed_oxidized_cut_copper_slab ? ?
+base field_27168 waxed_weathered_cut_copper_slab ? ?
+base field_27169 waxed_exposed_cut_copper_slab ? ?
+base field_27170 waxed_cut_copper_slab ? ?
+base field_47040 copper_door clear 0
+base field_47041 exposed_copper_door ? ?
+base field_47042 oxidized_copper_door ? ?
+base field_47043 weathered_copper_door ? ?
+base field_47044 waxed_copper_door ? ?
+base field_47045 waxed_exposed_copper_door ? ?
+base field_47046 waxed_oxidized_copper_door ? ?
+base field_47047 waxed_weathered_copper_door ? ?
+base field_47048 copper_trapdoor clear 0
+base field_47049 exposed_copper_trapdoor ? ?
+base field_47050 oxidized_copper_trapdoor ? ?
+base field_47051 weathered_copper_trapdoor ? ?
+base field_47052 waxed_copper_trapdoor ? ?
+base field_47053 waxed_exposed_copper_trapdoor ? ?
+base field_47062 waxed_oxidized_copper_trapdoor ? ?
+base field_47063 waxed_weathered_copper_trapdoor ? ?
+base field_47064 copper_grate clear 0
+base field_47065 exposed_copper_grate ? ?
+base field_47066 weathered_copper_grate ? ?
+base field_47067 oxidized_copper_grate ? ?
+base field_47068 waxed_copper_grate ? ?
+base field_47069 waxed_exposed_copper_grate ? ?
+base field_47070 waxed_weathered_copper_grate ? ?
+base field_47071 waxed_oxidized_copper_grate ? ?
+base field_47072 copper_bulb solid lit=15
+base field_47073 exposed_copper_bulb ? ?
+base field_47074 weathered_copper_bulb ? ?
+base field_47075 oxidized_copper_bulb ? ?
+base field_47076 waxed_copper_bulb ? ?
+base field_47077 waxed_exposed_copper_bulb ? ?
+base field_47078 waxed_weathered_copper_bulb ? ?
+base field_47079 waxed_oxidized_copper_bulb ? ?
+base field_27171 lightning_rod clear 0
+base field_28048 pointed_dripstone clear 0
+base field_28049 dripstone_block solid 0
+base field_28675 cave_vines empty ?
+base field_28676 cave_vines_plant empty ?
+base field_28677 spore_blossom empty 0
+base field_28678 azalea clear 0
+base field_28679 flowering_azalea clear 0
+base field_28680 moss_carpet solid 0
+base field_42750 pink_petals empty 0
+base field_28681 moss_block solid 0
+base field_28682 big_dripleaf solid 0
+base field_28683 big_dripleaf_stem empty 0
+base field_28684 small_dripleaf empty 0
+base field_28686 hanging_roots empty 0
+base field_28685 rooted_dirt solid 0
+base field_37576 mud ? ?
+base field_28888 deepslate solid 0
+base field_29031 cobbled_deepslate ? ?
+base field_28889 cobbled_deepslate_stairs ? ?
+base field_28890 cobbled_deepslate_slab ? ?
+base field_28891 cobbled_deepslate_wall ? ?
+base field_28892 polished_deepslate ? ?
+base field_28893 polished_deepslate_stairs ? ?
+base field_28894 polished_deepslate_slab ? ?
+base field_28895 polished_deepslate_wall ? ?
+base field_28896 deepslate_tiles ? ?
+base field_28897 deepslate_tile_stairs ? ?
+base field_28898 deepslate_tile_slab ? ?
+base field_28899 deepslate_tile_wall ? ?
+base field_28900 deepslate_bricks ? ?
+base field_28901 deepslate_brick_stairs ? ?
+base field_28902 deepslate_brick_slab ? ?
+base field_28903 deepslate_brick_wall ? ?
+base field_28904 chiseled_deepslate ? ?
+base field_29222 cracked_deepslate_bricks ? ?
+base field_29223 cracked_deepslate_tiles ? ?
+base field_29224 infested_deepslate solid 0
+base field_29032 smooth_basalt ? ?
+base field_33508 raw_iron_block solid 0
+base field_33509 raw_copper_block solid 0
+base field_33510 raw_gold_block solid 0
+base field_33918 potted_azalea_bush ? ?
+base field_33919 potted_flowering_azalea_bush ? ?
+base field_37572 ochre_froglight solid 15
+base field_37573 verdant_froglight solid 15
+base field_37574 pearlescent_froglight solid 15
+base field_37575 frogspawn empty 0
+base field_38420 reinforced_deepslate solid 0
+base field_42752 decorated_pot clear 0
+base field_46797 crafter solid 0
+base field_47336 trial_spawner clear ?
+base field_48851 vault clear ?
+base field_49830 heavy_core solid 0

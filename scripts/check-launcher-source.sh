@@ -64,10 +64,23 @@ if grep -Eq '^[[:space:]]*#[[:space:]]*import[[:space:]]*[<"]NCLRModCommunity[.]
     grep -Fq 'preferredScreenEdgesDeferringSystemGestures' "$ROOT/ios/NCLRModCommunity.m"
 fi
 
+if grep -Fq 'horizon_ios_convert_fabric_item' "$MAIN_SOURCE"; then
+    # Temporary conversions must keep the .hmod suffix so NCLRLocalModInfo can read the manifest.
+    grep -Fq 'NSUUID.UUID.UUIDString stringByAppendingPathExtension:@"hmod"' "$MAIN_SOURCE"
+fi
+
 if nclr_uses_swift_page_content "$MAIN_SOURCE"; then
     test -s "$ROOT/ios/NCLRLauncherPageContent.h"
     test -s "$ROOT/ios/NCLRLauncherPageContent.swift"
     test -s "$ROOT/ios/NCLRHomeAppearance.swift"
+    for unit in NCLRSemanticCore NCLRModelSettings NCLRSemanticProgress NCLRConversionActivity NCLRSemanticReview; do
+        test -s "$ROOT/ios/$unit.swift"
+    done
+    grep -Fq 'nclr.settings.model' "$ROOT/ios/NCLRLauncherPageContent.swift"
+    grep -Fq 'fabric.model.fetch' "$ROOT/ios/NCLRModelSettings.swift"
+    grep -Fq 'model.action("semantic"' "$ROOT/ios/NCLRLauncherPageContent.swift"
+    grep -Fq 'horizon_ios_fabric_semantic' "$ROOT/ios/NCLRResourceCenter-Bridging.h"
+    plutil -lint "$ROOT/ios/Info-launcher.plist" >/dev/null
     grep -Fq 'if page == "mods" || page == "pack"' "$ROOT/ios/NCLRLauncherPageContent.swift"
     grep -Fq 'model.action("delete", ["index": row.index, "id": row.id])' "$ROOT/ios/NCLRLauncherPageContent.swift"
     grep -Fq -- '- (void)confirmDeleteOfFile:(NSString *)identifier atIndex:(NSInteger)index' "$MAIN_SOURCE"
@@ -102,6 +115,13 @@ if [ "$COMPILE" = 1 ]; then
         if nclr_uses_swift_page_content "$MAIN_SOURCE"; then
             grep -Fq '_OBJC_CLASS_$_NCLRLauncherPageContent' "$OBJECT_DIR/swift-symbols.txt"
             grep -Fq '_OBJC_CLASS_$_NCLRLauncherModalToolbar' "$OBJECT_DIR/swift-symbols.txt"
+            grep -Fq '_OBJC_CLASS_$_NCLRSemanticReview' "$OBJECT_DIR/swift-symbols.txt"
+            LC_ALL=C strings -a "$OBJECT_DIR/NCLRSidebar.o" > "$OBJECT_DIR/swift-strings.txt"
+            for marker in nclr.settings.model fabric.model.fetch fabric.model.structured; do
+                grep -Fq "$marker" "$OBJECT_DIR/swift-strings.txt"
+            done
+            nclr_compile_conversion_widget "$OBJECT_DIR/NCLRConversion"
+            xcrun lipo -verify_arch "$ARCH" "$OBJECT_DIR/NCLRConversion"
         fi
         if grep -Eq '^[[:space:]]*#[[:space:]]*import[[:space:]]*[<"]NCLRDownloadCenter[.]h[>"]' "$MAIN_SOURCE"; then
             grep -Eq '[[:space:]]_OBJC_CLASS_\$_NCLRDownloadCenterController$' "$OBJECT_DIR/swift-symbols.txt"

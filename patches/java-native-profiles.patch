@@ -1,0 +1,549 @@
+diff --git a/crates/horizon-mod-package/src/mod_list.rs b/crates/horizon-mod-package/src/mod_list.rs
+--- a/crates/horizon-mod-package/src/mod_list.rs
++++ b/crates/horizon-mod-package/src/mod_list.rs
+@@ -19,17 +19,78 @@
+ /// Converted Fabric packages, beside the ordinary mods directory.
+ pub const JAVA_DIR: &str = "mods-java";
+
+-// The iOS launcher sets this at profile selection, before the engine scans
+-// installed packages. A normal launch (including a missing setting) is off.
+-static JAVA_NATIVE_SERVER: std::sync::atomic::AtomicBool =
+-    std::sync::atomic::AtomicBool::new(false);
++/// The launcher selects one built-in profile before scanning packages.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++#[repr(u8)]
++pub enum JavaProfile {
++    V26_3 = 1,
++    V1_21_1 = 2,
++}
++
++impl JavaProfile {
++    pub fn from_version(version: &str) -> Option<Self> {
++        match version {
++            "26.3" => Some(Self::V26_3),
++            "1.21.1" => Some(Self::V1_21_1),
++            _ => None,
++        }
++    }
++
++    pub fn version(self) -> &'static str {
++        match self {
++            Self::V26_3 => "26.3",
++            Self::V1_21_1 => "1.21.1",
++        }
++    }
++
++    pub fn protocol(self) -> i32 {
++        match self {
++            Self::V26_3 => 777,
++            Self::V1_21_1 => 767,
++        }
++    }
++
++    pub fn directory(self, home: &Path) -> std::path::PathBuf {
++        home.join(JAVA_DIR).join(self.version())
++    }
++}
++
++use std::sync::atomic::{AtomicU8, Ordering};
++static JAVA_PROFILE: AtomicU8 = AtomicU8::new(0);
++
++pub fn set_java_native_profile(profile: Option<JavaProfile>) {
++    JAVA_PROFILE.store(profile.map_or(0, |p| p as u8), Ordering::Release);
++}
++
++pub fn java_native_profile() -> Option<JavaProfile> {
++    match JAVA_PROFILE.load(Ordering::Acquire) {
++        1 => Some(JavaProfile::V26_3),
++        2 => Some(JavaProfile::V1_21_1),
++        _ => None,
++    }
++}
+
+ pub fn set_java_native_server(enabled: bool) {
+-    JAVA_NATIVE_SERVER.store(enabled, std::sync::atomic::Ordering::Release);
++    set_java_native_profile(enabled.then_some(JavaProfile::V26_3));
+ }
+
+ pub fn java_native_server() -> bool {
+-    JAVA_NATIVE_SERVER.load(std::sync::atomic::Ordering::Acquire)
++    java_native_profile().is_some()
++}
++
++pub fn mod_list_directory(home: &Path) -> std::path::PathBuf {
++    java_native_profile().map_or_else(|| home.to_owned(), |p| p.directory(home))
++}
++
++/// Unversioned conversions predate profile selection and belong to 26.3.
++pub fn jar_version(m: &crate::Manifest) -> Option<JavaProfile> {
++    jar_profile(m).then(|| {
++        if m.description.ends_with(" (1.21.1)") {
++            JavaProfile::V1_21_1
++        } else {
++            JavaProfile::V26_3
++        }
++    })
+ }
+
+ /// Match the original converter's manifest, including already installed and
+@@ -420,7 +481,7 @@
+     }
+
+     pub fn load(dir: &Path) -> Self {
+-        fs::read_to_string(dir.join(FILE))
++        fs::read_to_string(mod_list_directory(dir).join(FILE))
+             .map(|t| Self::parse(&t))
+             .unwrap_or_default()
+     }
+@@ -520,6 +581,7 @@
+         }
+     }
+     pub fn save(&self, dir: &Path) {
++        let dir = mod_list_directory(dir);
+         let path = dir.join(FILE);
+         if self.enabled.is_empty()
+             && self.disabled.is_empty()
+@@ -530,6 +592,7 @@
+         {
+             return;
+         }
++        let _ = fs::create_dir_all(dir);
+         let _ = fs::write(path, self.serialize());
+     }
+     pub fn is_on(&self, i: usize) -> bool {
+@@ -923,3 +986,34 @@
+         assert_eq!(page.visible_settings(), vec![true, true, false]);
+     }
+ }
++
++#[cfg(test)]
++#[test]
++#[ignore = "changes process-wide launcher profile, run separately"]
++fn java_profile_switches_round_trip() {
++    let home = tempfile::tempdir().unwrap();
++    let profiles = [None, Some(JavaProfile::V26_3), Some(JavaProfile::V1_21_1)];
++    assert_eq!(JavaProfile::from_version("../26.3"), None);
++    for (i, profile) in profiles.into_iter().enumerate() {
++        set_java_native_profile(profile);
++        assert_eq!(java_native_profile(), profile);
++        assert_eq!(ModList::load(home.path()), ModList::default());
++        let mut list = ModList::default();
++        if i == 1 {
++            list.enabled.insert("same".into());
++        } else {
++            list.disabled.insert("same".into());
++        }
++        list.set_binding("same", "toggle", &format!("key.keyboard.{i}"), 0);
++        list.wasm_call_budget_ms = Some(100 + i as u64);
++        list.save(home.path());
++    }
++    for (i, profile) in profiles.into_iter().enumerate().rev() {
++        set_java_native_profile(profile);
++        let list = ModList::load(home.path());
++        assert_eq!(list.enabled.contains("same"), i == 1);
++        assert_eq!(list.disabled.contains("same"), i != 1);
++        assert_eq!(list.wasm_call_budget(), 100 + i as u64);
++        assert_eq!(list.binding("same", "toggle", ("", 0)).0, format!("key.keyboard.{i}"));
++    }
++}
+diff --git a/crates/horizon-mod-package/src/manifest.rs b/crates/horizon-mod-package/src/manifest.rs
+--- a/crates/horizon-mod-package/src/manifest.rs
++++ b/crates/horizon-mod-package/src/manifest.rs
+@@ -1545,12 +1545,19 @@
+     let mut found = candidates(dir);
+     #[cfg(not(target_arch = "wasm32"))]
+     if dir.ends_with(crate::mod_list::DIR) {
+-        if crate::mod_list::java_native_server() {
+-            // Keep legacy imports usable if the launcher couldn't move them.
+-            let java = dir.with_file_name(crate::mod_list::JAVA_DIR);
+-            found.extend(candidates(&java).into_iter().filter(|p| is_jar_profile(p)));
+-        } else {
+-            found.retain(|p| !is_jar_profile(p));
++        use crate::mod_list::{JavaProfile, java_native_profile};
++        let profile = java_native_profile();
++        // Only the original profile may fall back to unmigrated packages.
++        found.retain(|p| match jar_version(p) {
++            None => true,
++            Some(target) => target == JavaProfile::V26_3 && profile == Some(target),
++        });
++        if let Some(profile) = profile {
++            let root = dir.with_file_name(crate::mod_list::JAVA_DIR);
++            if profile == JavaProfile::V26_3 {
++                found.extend(candidates(&root).into_iter().filter(|p| jar_version(p) == Some(profile)));
++            }
++            found.extend(candidates(&root.join(profile.version())).into_iter().filter(|p| jar_version(p) == Some(profile)));
+         }
+     }
+     found.sort();
+@@ -1568,7 +1575,7 @@
+ }
+
+ #[cfg(not(target_arch = "wasm32"))]
+-fn is_jar_profile(path: &Path) -> bool {
++fn jar_version(path: &Path) -> Option<crate::mod_list::JavaProfile> {
+     let bytes = if path.is_dir() {
+         let mut data = Vec::new();
+         std::fs::File::open(path.join(MANIFEST))
+@@ -1581,7 +1588,7 @@
+     bytes.as_deref()
+         .and_then(|b| std::str::from_utf8(b).ok())
+         .and_then(|s| Manifest::parse(s).ok())
+-        .is_some_and(|m| crate::mod_list::jar_profile(&m))
++        .and_then(|m| crate::mod_list::jar_version(&m))
+ }
+
+ #[cfg(test)]
+diff --git a/crates/horizon-client/src/net.rs b/crates/horizon-client/src/net.rs
+--- a/crates/horizon-client/src/net.rs
++++ b/crates/horizon-client/src/net.rs
+@@ -1239,7 +1239,8 @@
+ /// Whether joining servers of older releases is on (roadmap `older-servers`): on by default;
+ /// `HORIZON_OLDER_SERVERS=0` turns it off.
+ pub fn older_servers_enabled() -> bool {
+-    older_servers_setting(std::env::var_os("HORIZON_OLDER_SERVERS").as_deref())
++    !horizon_mod_package::mod_list::java_native_server()
++        && older_servers_setting(std::env::var_os("HORIZON_OLDER_SERVERS").as_deref())
+ }
+
+ /// [`older_servers_enabled`] for a given `HORIZON_OLDER_SERVERS` value: only `0` turns it off.
+@@ -2331,9 +2332,13 @@
+     let mut fabric = crate::fabric_items::Handshake::default();
+     fabric.bind(payloads.fabric.clone());
+     let mut polymer = crate::polymer::Handshake::default();
+-    let current_wire = horizon_mod_package::mod_list::java_native_server()
+-        && writer.lock().unwrap().as_ref()
+-        .is_some_and(|w| w.wire_protocol() == PROTOCOL_VERSION);
++    let profile = horizon_mod_package::mod_list::java_native_profile();
++    let fabric_wire = profile.is_some_and(|profile| {
++        writer.lock().unwrap().as_ref().is_some_and(|w| w.wire_protocol() == profile.protocol())
++    });
++    let polymer_wire = fabric_wire && profile == Some(horizon_mod_package::mod_list::JavaProfile::V26_3);
++    fabric.use_direct_sync(fabric_wire && !polymer_wire);
++    reader.set_fabric_mapping(Default::default(), Vec::new());
+     payloads.begin_configuration();
+     let mut negotiation =
+         horizon_protocol::payload_negotiation::Negotiation::new(payloads.local.manifest.clone());
+@@ -2431,19 +2436,25 @@
+                 }
+             }
+             cfg::Clientbound::CustomPayload(p) => {
+-                if current_wire && let Some(response) = polymer.receive(&p) {
++                if polymer_wire && let Some(response) = polymer.receive(&p) {
+                     reply(cfg::Serverbound::CustomPayload(response))?;
+                     registries.polymer_tabs = true;
+                     continue;
+                 }
+-                if current_wire && let Some(response) = fabric
++                if fabric_wire && let Some(response) = fabric
+                     .receive(&p.channel, &p.data, resources)
+                     .map_err(|e| Reason::plain(e.to_string()))?
+                 {
++                    if let Some(counts) = fabric.direct_counts() {
++                        reader.set_fabric_mapping(counts, Vec::new());
++                    }
+                     reply(cfg::Serverbound::CustomPayload(response))?;
+                     if p.channel != "minecraft:register" {
+                         continue;
+                     }
++                }
++                if fabric_wire && fabric.is_direct_fragment(&p.channel) {
++                    continue;
+                 }
+                 let endpoint = crate::raw_payloads::Endpoint::client(
+                     writer.clone(),
+@@ -2498,7 +2509,7 @@
+             }
+             cfg::Clientbound::Ping(p) => reply(cfg::Serverbound::Pong(p))?,
+             cfg::Clientbound::SelectKnownPacks(p) => {
+-                if current_wire {
++                if fabric_wire {
+                     fabric.check_server(resources.root()).map_err(|e| Reason::plain(e.to_string()))?;
+                 }
+                 reply(cfg::Serverbound::SelectKnownPacks(cfg::SelectKnownPacks {
+@@ -2555,7 +2566,7 @@
+             }
+             cfg::Clientbound::Disconnect(d) => return Err(Reason::tag(&d.reason, lang)),
+             cfg::Clientbound::FinishConfiguration(_) => {
+-                if current_wire {
++                if fabric_wire {
+                     fabric.check_server(resources.root()).map_err(|e| Reason::plain(e.to_string()))?;
+                 }
+                 // A Horizon server that never sent on horizon:payloads predates the
+@@ -2587,8 +2598,9 @@
+                 crate::datapack_net::finish_transfer().map_err(Reason::plain)?;
+                 data_maps.finish().map_err(Reason::plain)?;
+                 registries.custom_components = content_verified;
++                let counts = fabric.direct_counts().unwrap_or_default();
+                 let (duck, codecs) = fabric.finish(&mut registries);
+-                reader.fabric_codecs = codecs;
++                reader.set_fabric_mapping(counts, codecs);
+                 reader.extra_entity_id_field = (duck
+                     && registries
+                         .name(crate::fabric_items::DUCK_VARIANT, 0)
+diff --git a/crates/horizon-client/src/multiplayer.rs b/crates/horizon-client/src/multiplayer.rs
+--- a/crates/horizon-client/src/multiplayer.rs
++++ b/crates/horizon-client/src/multiplayer.rs
+@@ -495,11 +495,15 @@
+                             }
+                         }
+                         // OnlineServerEntry: SUCCESSFUL only for this game's protocol.
+-                        let joinable = protocol == i64::from(horizon_protocol::PROTOCOL_VERSION)
+-                            || (crate::net::older_servers_enabled()
+-                                && i32::try_from(protocol)
+-                                    .ok()
+-                                    .is_some_and(horizon_protocol::adapter::pre_config::supported));
++                        let joinable = if let Some(profile) = horizon_mod_package::mod_list::java_native_profile() {
++                            protocol == i64::from(profile.protocol())
++                        } else {
++                            protocol == i64::from(horizon_protocol::PROTOCOL_VERSION)
++                                || (crate::net::older_servers_enabled()
++                                    && i32::try_from(protocol)
++                                        .ok()
++                                        .is_some_and(horizon_protocol::adapter::pre_config::supported))
++                        };
+                         if joinable {
+                             Ping::Ok {
+                                 motd,
+diff --git a/crates/horizon-protocol/src/adapter/ids.rs b/crates/horizon-protocol/src/adapter/ids.rs
+--- a/crates/horizon-protocol/src/adapter/ids.rs
++++ b/crates/horizon-protocol/src/adapter/ids.rs
+@@ -8,9 +8,93 @@
+     sync::{Arc, Mutex},
+ };
+
++/// Appended entries negotiated by Fabric's 1.21.1 direct sync. The vanilla
++/// prefixes match the reports used to generate v1_21_1_ids.rs.
++#[derive(Clone, Copy, Debug)]
++pub enum FabricRegistry {
++    Item, Block, State, Component, Entity, BlockEntity, Sound, Particle, Attribute,
++}
++
++impl FabricRegistry {
++    pub fn for_key(key: &str) -> Option<Self> {
++        Some(match key {
++            "minecraft:item" => Self::Item,
++            "minecraft:block" => Self::Block,
++            "minecraft:data_component_type" => Self::Component,
++            "minecraft:entity_type" => Self::Entity,
++            "minecraft:block_entity_type" => Self::BlockEntity,
++            "minecraft:sound_event" => Self::Sound,
++            "minecraft:particle_type" => Self::Particle,
++            "minecraft:attribute" => Self::Attribute,
++            _ => return None,
++        })
++    }
++
++    pub const fn bases(self) -> (i32, i32) {
++        match self {
++            Self::Item => (1333, 1658),
++            Self::Block => (1060, 1286),
++            Self::State => (super::v1_21_1_ids::OLD_STATES as i32, super::v1_21_1_ids::PINNED_STATES as i32),
++            Self::Component => (57, 122),
++            Self::Entity => (130, 161),
++            Self::BlockEntity => (44, 49),
++            Self::Sound => (1611, 1991),
++            Self::Particle => (109, 128),
++            Self::Attribute => (31, 40),
++        }
++    }
++
++    fn appended(self, id: i32, up: bool) -> Option<i32> {
++        let (wire, pinned) = self.bases();
++        let (from, to) = if up { (wire, pinned) } else { (pinned, wire) };
++        let offset = id.checked_sub(from)?;
++        let count = FABRIC.with_borrow(|ctx| ctx.as_ref().map_or(0, |c| c.counts.0[self as usize]));
++        (0..count).contains(&offset).then(|| to + offset)
++    }
++}
++
++#[derive(Clone, Copy, Debug, Default)]
++pub struct FabricCounts([i32; 9]);
++
++impl FabricCounts {
++    pub fn set(&mut self, registry: FabricRegistry, count: usize) {
++        self.0[registry as usize] = i32::try_from(count).unwrap_or(0);
++    }
++}
++
++/// The 767 adapter decodes stacks before the game parses the pinned packet.
++/// Carry the same verified codecs through any nested packet readers.
++#[derive(Clone, Debug, Default)]
++pub(crate) struct FabricContext {
++    pub(crate) counts: FabricCounts,
++    pub(crate) codecs: Arc<[Option<crate::item::FabricCodec>]>,
++}
++
++impl FabricContext {
++    pub(super) fn enter(&self) -> impl Drop + use<> {
++        struct Restore(Option<FabricContext>);
++        impl Drop for Restore {
++            fn drop(&mut self) {
++                FABRIC.replace(self.0.take());
++            }
++        }
++        Restore(FABRIC.replace(Some(self.clone())))
++    }
++}
++
++thread_local! {
++    static FABRIC: RefCell<Option<FabricContext>> = const { RefCell::new(None) };
++}
++
++pub(crate) fn fabric_codec(index: usize) -> Option<crate::item::FabricCodec> {
++    FABRIC.with_borrow(|ctx| ctx.as_ref()?.codecs.get(index)?.clone())
++}
++
+ /// How one registry's ids differ between an older version and the pinned one.
+ #[derive(Clone, Copy, Debug)]
+ pub enum Remap {
++    /// Extend only the verified suffix of this connection's registry.
++    Fabric(&'static Remap, FabricRegistry),
+     /// Numbered alike.
+     Same,
+     /// Runs `(from, to, length)`: ids `from..from + length` map to `to..to + length`. `up` goes from the older
+@@ -36,6 +120,7 @@
+         match self {
+             Self::Same => Some(id),
+             Self::Runs { up, .. } => lookup(up, id),
++            Self::Fabric(base, registry) => base.up(id).or_else(|| registry.appended(id, true)),
+         }
+     }
+     /// The older version's id of the pinned `id`; `None` when the older version has no such entry.
+@@ -43,6 +128,7 @@
+         match self {
+             Self::Same => Some(id),
+             Self::Runs { down, .. } => lookup(down, id),
++            Self::Fabric(base, registry) => base.down(id).or_else(|| registry.appended(id, false)),
+         }
+     }
+ }
+@@ -884,3 +970,27 @@
+         assert_eq!(w.data, sent);
+     }
+ }
++
++#[test]
++fn fabric_767_ids_are_bounded_bidirectional_and_scoped() {
++    let ids = super::ServerVersion::V1_21_1.ids().unwrap();
++    assert_eq!(ids.item.up(1333), None);
++    let mut counts = FabricCounts::default();
++    counts.set(FabricRegistry::Item, 2);
++    counts.set(FabricRegistry::State, 1);
++    {
++        let _guard = FabricContext { counts, codecs: Arc::from([Some(crate::item::FabricCodec::Bool)]) }.enter();
++        assert_eq!(fabric_codec(0), Some(crate::item::FabricCodec::Bool));
++        assert_eq!(ids.item.up(1334), Some(1659));
++        assert_eq!(ids.item.down(1658), Some(1333));
++        assert_eq!(ids.item.up(1335), None);
++        assert_eq!(ids.item.down(1660), None);
++        assert_eq!(ids.block_state.up(26684), Some(35723));
++        assert_eq!(ids.block.up(1060), None);
++        assert_eq!(ids.item.up(1), Some(1));
++        let _other = FabricContext::default().enter();
++        assert_eq!(fabric_codec(0), None);
++        assert_eq!(ids.item.up(1333), None);
++    }
++    assert_eq!(ids.item.up(1333), None);
++}
+diff --git a/crates/horizon-protocol/src/adapter.rs b/crates/horizon-protocol/src/adapter.rs
+--- a/crates/horizon-protocol/src/adapter.rs
++++ b/crates/horizon-protocol/src/adapter.rs
+@@ -29,6 +29,7 @@
+ pub mod v1_21_11;
+ mod v1_21_11_ids;
+ mod v1_21_1_ids;
++pub use v1_21_1_ids::ITEM_NAMES as V1_21_1_ITEMS;
+ pub mod v1_21_3;
+ mod v1_21_3_ids;
+ pub mod v1_21_4;
+@@ -353,6 +354,15 @@
+                 ..V1_21_3.quirks
+             },
+             entity_data_serializer: V1_21_3.entity_data_serializer,
++            item: ids::Remap::Fabric(&v1_21_1_ids::IDS.item, ids::FabricRegistry::Item),
++            block: ids::Remap::Fabric(&v1_21_1_ids::IDS.block, ids::FabricRegistry::Block),
++            block_state: ids::Remap::Fabric(&v1_21_1_ids::IDS.block_state, ids::FabricRegistry::State),
++            data_component_type: ids::Remap::Fabric(&v1_21_1_ids::IDS.data_component_type, ids::FabricRegistry::Component),
++            entity_type: ids::Remap::Fabric(&v1_21_1_ids::IDS.entity_type, ids::FabricRegistry::Entity),
++            block_entity_type: ids::Remap::Fabric(&v1_21_1_ids::IDS.block_entity_type, ids::FabricRegistry::BlockEntity),
++            sound_event: ids::Remap::Fabric(&v1_21_1_ids::IDS.sound_event, ids::FabricRegistry::Sound),
++            particle_type: ids::Remap::Fabric(&v1_21_1_ids::IDS.particle_type, ids::FabricRegistry::Particle),
++            attribute: ids::Remap::Fabric(&v1_21_1_ids::IDS.attribute, ids::FabricRegistry::Attribute),
+             ..v1_21_1_ids::IDS
+         };
+         static V1_20_6: ids::Ids = ids::Ids {
+diff --git a/crates/horizon-protocol/src/adapter/session.rs b/crates/horizon-protocol/src/adapter/session.rs
+--- a/crates/horizon-protocol/src/adapter/session.rs
++++ b/crates/horizon-protocol/src/adapter/session.rs
+@@ -44,6 +44,7 @@
+ pub struct Session {
+     pub version: ServerVersion,
+     wire_protocol: i32,
++    pub(crate) fabric: Mutex<super::ids::FabricContext>,
+     bridge: Option<Mutex<super::pre_config::Bridge>>,
+     pub(super) chunk_shape: Mutex<translate::v1_21_5::ChunkShape>,
+     /// Dimension of the last play login or respawn, for older packets with only a local block position.
+@@ -79,6 +80,7 @@
+         Self {
+             version,
+             wire_protocol: version.protocol(),
++            fabric: Mutex::default(),
+             bridge: None,
+             chunk_shape: Mutex::new(Default::default()),
+             dimension: Mutex::new("minecraft:overworld".into()),
+@@ -208,6 +210,8 @@
+     }
+
+     fn clientbound_inner(&self, id: i32, payload: Vec<u8>) -> Result<Option<(i32, Vec<u8>)>> {
++        let _fabric = (self.version == ServerVersion::V1_21_1)
++            .then(|| self.fabric.lock().unwrap().enter());
+         let state = self.reading();
+         let recipe_book = if self.version.at_most(ServerVersion::V1_20_3) {
+             63
+@@ -321,6 +325,8 @@
+     }
+
+     fn serverbound_inner(&self, body: &[u8]) -> Result<Option<Vec<u8>>> {
++        let _fabric = (self.version == ServerVersion::V1_21_1)
++            .then(|| self.fabric.lock().unwrap().enter());
+         let state = self.writing();
+         let mut r = Reader::new(body);
+         let id = r.varint()?;
+diff --git a/crates/horizon-protocol/src/connection.rs b/crates/horizon-protocol/src/connection.rs
+--- a/crates/horizon-protocol/src/connection.rs
++++ b/crates/horizon-protocol/src/connection.rs
+@@ -472,6 +472,23 @@
+     Partial(usize),
+ }
+ impl ConnReader {
++    /// A new configuration clears both the reader and the shared adapter.
++    pub fn set_fabric_mapping(
++        &mut self,
++        counts: crate::adapter::ids::FabricCounts,
++        codecs: Vec<Option<crate::item::FabricCodec>>,
++    ) {
++        if let Some(adapter) = &self.adapter
++            && adapter.version == crate::adapter::ServerVersion::V1_21_1
++        {
++            *adapter.fabric.lock().unwrap() = crate::adapter::ids::FabricContext {
++                counts,
++                codecs: codecs.as_slice().into(),
++            };
++        }
++        self.fabric_codecs = codecs;
++    }
++
+     fn header(&self) -> Result<Option<(usize, usize)>> {
+         let bytes = &self.buffer[self.start..self.end];
+         if !self.memory {
+diff --git a/crates/horizon-protocol/src/buf.rs b/crates/horizon-protocol/src/buf.rs
+--- a/crates/horizon-protocol/src/buf.rs
++++ b/crates/horizon-protocol/src/buf.rs
+@@ -128,6 +128,7 @@
+     pub(crate) fn fabric_codec(&self, id: i32) -> Option<crate::item::FabricCodec> {
+         let i = (id as usize).checked_sub(crate::item::component::NAMES.len())?;
+         self.fabric.get(i).cloned().flatten()
++            .or_else(|| crate::adapter::ids::fabric_codec(i))
+     }
+     pub(crate) fn payload_codecs(&self) -> Option<&crate::packets::custom_payload::PayloadCodecs> {
+         self.payload_codecs

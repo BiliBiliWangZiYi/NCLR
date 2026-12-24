@@ -67,6 +67,11 @@ static void NCLRInviteAction(uint32_t number, bool share) {
     });
 }
 
+extern char *horizon_ios_java_mod_directory(void);
+extern void horizon_ios_set_java_native_profile(const char *profile);
+extern char *horizon_ios_convert_fabric_item(const char *input, const char *output, uint8_t *duck);
+extern uint8_t horizon_ios_fabric_codec_upgrade(const char *installed, const char *converted);
+extern void nclr_community_free(char *result);
 extern int horizon_ios_run(const char *resources, const char *game_dir);
 extern void horizon_ios_add_motion(double dx, double dy);
 extern void horizon_ios_set_hardware_input(int attached, int mouse, int ownPointer);
@@ -199,6 +204,19 @@ static BOOL NCLRIsValidPlayerName(NSString *name) {
 
 static NSString *NCLRString(id value);
 static NSString *NCLRDocuments(void);
+
+// The selected instance home is shared by the UIKit editors and the Rust
+// launch bridge. It is assigned after the instance catalog loads.
+static NSString *NCLRActiveInstanceHome = nil;
+static NSString *NCLRActiveInstanceConfigHome = nil;
+
+static NSString *NCLRInstanceHome(void) {
+    return NCLRActiveInstanceHome.length ? NCLRActiveInstanceHome : NCLRDocuments();
+}
+
+static NSString *NCLRInstanceConfigHome(void) {
+    return NCLRActiveInstanceConfigHome.length ? NCLRActiveInstanceConfigHome : NCLRInstanceHome();
+}
 
 static BOOL NCLRRequiresMicrosoftAccount(BOOL offline) {
     NSString *path = [NCLRDocuments() stringByAppendingPathComponent:@"account-settings.json"];
@@ -862,7 +880,7 @@ static BOOL NCLRDisplayOffersHDR(void) {
 }
 
 static NSString *NCLRWasmRefusalText(void) {
-    NSString *path = [NCLRDocuments() stringByAppendingPathComponent:@"nclr-wasm-refusals.txt"];
+    NSString *path = [NCLRInstanceHome() stringByAppendingPathComponent:@"nclr-wasm-refusals.txt"];
     NSString *text = [NSString stringWithContentsOfFile:path
                                               encoding:NSUTF8StringEncoding
                                                  error:nil];
@@ -947,6 +965,11 @@ static BOOL NCLRAuthCanRenewAccount(NSString *accountKey) {
 @property (nonatomic, copy) NSString *gameVersion;
 @property (nonatomic, copy) NSString *loader;
 @property (nonatomic, assign) BOOL installed;
+@property (nonatomic, copy) NSString *storageID;
+@property (nonatomic, assign) BOOL useSharedResources;
+@property (nonatomic, assign) BOOL useSharedKeymap;
+@property (nonatomic, assign) BOOL useSharedGameSettings;
+- (NSString *)javaProfile;
 - (NSDictionary *)dictionary;
 + (instancetype)fromDictionary:(NSDictionary *)dictionary;
 @end
@@ -957,17 +980,33 @@ static BOOL NCLRAuthCanRenewAccount(NSString *accountKey) {
         @"identifier" : self.identifier ?: @"",
         @"name" : self.name ?: @"",
         @"gameVersion" : self.gameVersion ?: @"",
-        @"loader" : self.loader ?: @"Vanilla",
+        @"loader" : self.loader ?: @"Native",
         @"installed" : @(self.installed),
+        @"storageID" : self.storageID,
+        @"useSharedResources" : @(self.useSharedResources),
+        @"useSharedKeymap" : @(self.useSharedKeymap),
+        @"useSharedGameSettings" : @(self.useSharedGameSettings),
     };
+}
+- (NSString *)javaProfile {
+    return [self.loader caseInsensitiveCompare:@"Fabric"] == NSOrderedSame
+        ? self.gameVersion : nil;
 }
 + (instancetype)fromDictionary:(NSDictionary *)dictionary {
     NCLRVersion *version = [[NCLRVersion alloc] init];
     version.identifier = NCLRString(dictionary[@"identifier"]) ?: @"";
     version.name = NCLRString(dictionary[@"name"]) ?: version.identifier;
-    version.gameVersion = NCLRString(dictionary[@"gameVersion"]) ?: version.identifier;
-    version.loader = NCLRString(dictionary[@"loader"]) ?: @"Vanilla";
+    version.gameVersion = NCLRString(dictionary[@"gameVersion"]) ?: @"26.3";
+    version.loader = NCLRString(dictionary[@"loader"]) ?: @"Native";
     version.installed = [dictionary[@"installed"] boolValue];
+    NSString *storageID = NCLRString(dictionary[@"storageID"]);
+    version.storageID = (storageID.length && [[NSUUID alloc] initWithUUIDString:storageID])
+        ? storageID : NSUUID.UUID.UUIDString;
+    version.useSharedResources = dictionary[@"useSharedResources"] == nil
+        ? YES : [dictionary[@"useSharedResources"] boolValue];
+    version.useSharedGameSettings = [dictionary[@"useSharedGameSettings"] boolValue];
+    version.useSharedKeymap = dictionary[@"useSharedKeymap"] == nil
+        ? YES : [dictionary[@"useSharedKeymap"] boolValue];
     return version;
 }
 @end
@@ -1444,7 +1483,7 @@ static BOOL NCLRVirtualMouseMode = NO;
 /// says `touchHaptics: false`. Read once per game start, like the touch layout.
 static BOOL NCLRTouchHapticsPreference(void) {
     NSData *data = [NSData dataWithContentsOfFile:
-        [NCLRDocuments() stringByAppendingPathComponent:@"keymap.json"]];
+        [NCLRInstanceConfigHome() stringByAppendingPathComponent:@"keymap.json"]];
     id json = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
     if (![json isKindOfClass:NSDictionary.class]) return YES;
     NSNumber *enabled = json[@"touchHaptics"];
@@ -3853,8 +3892,20 @@ static BOOL NCLRVirtualMouseActive(void) {
 }
 @end
 
+// The Rust selection is also used by ModList and the community inventory.
+// Resolve without calling NCLRStore.shared during its own initial reload.
+static NSString *NCLRModListDirectory(void) {
+    char *name = horizon_ios_java_mod_directory();
+    NSString *relative = [NSString stringWithUTF8String:name];
+    nclr_community_free(name);
+    if (!relative.length) return NCLRInstanceHome();
+    NSString *directory = [NCLRInstanceHome() stringByAppendingPathComponent:relative];
+    NCLRCreateDirectory(directory);
+    return directory;
+}
+
 static NSString *NCLRModSwitchesPath(void) {
-    return [NCLRDocuments() stringByAppendingPathComponent:@"horizon-mods.txt"];
+    return [NCLRModListDirectory() stringByAppendingPathComponent:@"horizon-mods.txt"];
 }
 
 #pragma mark - WASM memory
@@ -3947,15 +3998,16 @@ static BOOL NCLRSaveCallBudget(NSInteger ms) {
         encoding:NSUTF8StringEncoding error:nil];
 }
 
-static NSDictionary<NSString *, NSNumber *> *NCLRReadModSwitches(void) {
-    NSString *text = [NSString stringWithContentsOfFile:NCLRModSwitchesPath()
+static NSDictionary<NSString *, NSNumber *> *NCLRReadModSwitches(NSString *path) {
+    NSString *text = [NSString stringWithContentsOfFile:path
                                                encoding:NSUTF8StringEncoding error:nil];
     NSMutableDictionary *switches = [NSMutableDictionary dictionary];
+    NSString *prefix = @"mod.";
     for (NSString *line in [text componentsSeparatedByString:@"\n"]) {
-        if (![line hasPrefix:@"mod."]) continue;
+        if (![line hasPrefix:prefix]) continue;
         NSRange colon = [line rangeOfString:@":"];
         if (colon.location == NSNotFound) continue;
-        NSString *key = [line substringWithRange:NSMakeRange(3, colon.location - 3)];
+        NSString *key = [line substringWithRange:NSMakeRange(prefix.length, colon.location - prefix.length)];
         NSString *value = [[line substringFromIndex:colon.location + 1]
             stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
         switches[key] = @([value isEqualToString:@"true"]);
@@ -3963,19 +4015,34 @@ static NSDictionary<NSString *, NSNumber *> *NCLRReadModSwitches(void) {
     return switches;
 }
 
-static void NCLRWriteModSwitch(NSString *identifier, BOOL enabled, BOOL remove) {
-    if (identifier.length == 0) return;
+// A nil value removes the selected switches in one atomic rewrite.
+static BOOL NCLRUpdateModSwitches(NSSet<NSString *> *identifiers, NSNumber *enabled) {
+    if (!identifiers.count) return YES;
     NSString *path = NCLRModSwitchesPath();
-    NSString *text = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil] ?: @"";
+    NSError *error = nil;
+    NSString *text = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:&error];
+    if (!text) {
+        if (![error.domain isEqual:NSCocoaErrorDomain] || error.code != NSFileReadNoSuchFileError) return NO;
+        if (!enabled) return YES;
+        text = @"";
+    }
     NSMutableArray<NSString *> *lines = [NSMutableArray array];
-    NSString *prefix = [NSString stringWithFormat:@"mod.%@:", identifier];
     for (NSString *line in [text componentsSeparatedByString:@"\n"]) {
-        if (line.length == 0 || [line hasPrefix:prefix]) continue;
+        if ([line hasPrefix:@"mod."]) {
+            NSRange colon = [line rangeOfString:@":"];
+            if (colon.location != NSNotFound &&
+                [identifiers containsObject:[line substringWithRange:NSMakeRange(4, colon.location - 4)]]) continue;
+        }
         [lines addObject:line];
     }
-    if (!remove) [lines addObject:[NSString stringWithFormat:@"mod.%@:%@", identifier, enabled ? @"true" : @"false"]];
-    [[lines componentsJoinedByString:@"\n"] writeToFile:path atomically:YES
-        encoding:NSUTF8StringEncoding error:nil];
+    if (enabled) {
+        if (lines.count && lines.lastObject.length == 0) [lines removeLastObject];
+        for (NSString *identifier in identifiers) {
+            [lines addObject:[NSString stringWithFormat:@"mod.%@:%@", identifier, enabled.boolValue ? @"true" : @"false"]];
+        }
+    }
+    NSString *updated = [lines componentsJoinedByString:@"\n"];
+    return [updated isEqual:text] || [updated writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:nil];
 }
 
 @implementation NCLRVirtualMouse
@@ -4116,11 +4183,13 @@ static void NCLRWriteModSwitch(NSString *identifier, BOOL enabled, BOOL remove) 
 @end
 
 @interface NCLRMod : NSObject
+@property (nonatomic, copy) NSNumber *fileNumber;
 @property (nonatomic, copy) NSString *name;
 @property (nonatomic, copy) NSString *path;
 @property (nonatomic, assign) unsigned long long size;
 @property (nonatomic, assign) BOOL enabled;
 @property (nonatomic, assign) BOOL versionMismatch;
+@property (nonatomic, assign) BOOL jarProfile;
 @property (nonatomic, copy) NSString *identifier;
 @end
 
@@ -4138,7 +4207,7 @@ static CGFloat NCLRKeypadEditorAlpha(CGFloat opacity) {
 }
 
 static NSString *NCLRKeypadPath(void) {
-    return [NCLRDocuments() stringByAppendingPathComponent:@"keymap.json"];
+    return [NCLRInstanceConfigHome() stringByAppendingPathComponent:@"keymap.json"];
 }
 
 static NSDictionary *NCLRKeypadConfiguration(NSData *data) {
@@ -4195,11 +4264,11 @@ static CGFloat NCLRInputSensitivity(NSDictionary *json, NSString *key, CGFloat f
 }
 
 static NSString *NCLRTouchpadPath(void) {
-    return [NCLRDocuments() stringByAppendingPathComponent:@"touchpad.json"];
+    return [NCLRInstanceConfigHome() stringByAppendingPathComponent:@"touchpad.json"];
 }
 
 static NCLRTouchpadProfile *NCLRReadTouchpadProfile(void) {
-    NCLRTouchpadProfile *profile = [[NCLRTouchpadProfile alloc] initWithDocumentsDirectory:NCLRDocuments()];
+    NCLRTouchpadProfile *profile = [[NCLRTouchpadProfile alloc] initWithDocumentsDirectory:NCLRInstanceConfigHome()];
     if (![NSFileManager.defaultManager fileExistsAtPath:NCLRTouchpadPath()]) {
         NSDictionary *legacy = NCLRReadKeypadConfiguration();
         if (NCLRInputFlag(legacy, @"experimentalPixelTouch")) {
@@ -4211,9 +4280,18 @@ static NCLRTouchpadProfile *NCLRReadTouchpadProfile(void) {
 }
 
 static NSString *NCLRActiveTouchController(void) {
-    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
-    NSString *selected = [defaults stringForKey:NCLRTouchControllerPreference];
+    NSString *controllerPath = [NCLRInstanceConfigHome() stringByAppendingPathComponent:@"touch-controller.txt"];
+    NSString *selected = [NSString stringWithContentsOfFile:controllerPath
+                                                   encoding:NSUTF8StringEncoding error:nil];
+    selected = [selected stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
     if ([selected isEqualToString:@"touchpad"] || [selected isEqualToString:@"keypad"]) return selected;
+    if ([NCLRInstanceConfigHome() isEqualToString:NCLRDocuments()]) {
+        selected = [NSUserDefaults.standardUserDefaults stringForKey:NCLRTouchControllerPreference];
+        if ([selected isEqualToString:@"touchpad"] || [selected isEqualToString:@"keypad"]) {
+            [selected writeToFile:controllerPath atomically:YES encoding:NSUTF8StringEncoding error:nil];
+            return selected;
+        }
+    }
 
     NSDictionary *legacy = NCLRReadKeypadConfiguration();
     BOOL experimental = NCLRInputFlag(legacy, @"experimentalPixelTouch");
@@ -4226,7 +4304,7 @@ static NSString *NCLRActiveTouchController(void) {
             return selected;
         }
     }
-    [defaults setObject:selected forKey:NCLRTouchControllerPreference];
+    [selected writeToFile:controllerPath atomically:YES encoding:NSUTF8StringEncoding error:nil];
     return selected;
 }
 
@@ -5032,7 +5110,33 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
 
 #pragma mark - Store
 
+static NSString *const kNCLRJavaNativeServerID = @"nclr.java-native-server";
+static NSString *const kNCLRJava26 = @"nclr.java-native-server.26.3";
+static NSString *const kNCLRJava1211 = @"nclr.java-native-server.1.21.1";
+
+static NSString *NCLRLegacyJavaProfileForIdentifier(NSString *identifier) {
+    if ([identifier isEqualToString:kNCLRJava26]) return @"26.3";
+    if ([identifier isEqualToString:kNCLRJava1211]) return @"1.21.1";
+    return nil;
+}
+
+static NSString *NCLRJavaRoot(void) {
+    return [NCLRInstanceHome() stringByAppendingPathComponent:@"mods-java"];
+}
+
+// A catalog entry must name exactly one ordinary child of Documents/version.
+static BOOL NCLRValidInstanceFolder(NSString *name) {
+    return name.length && ![name hasPrefix:@"."] && ![name containsString:@"/"] &&
+        ![name containsString:@":"] && [name rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location == NSNotFound &&
+        [name lengthOfBytesUsingEncoding:NSUTF8StringEncoding] <= 240;
+}
+
+static BOOL NCLRRealDirectory(NSString *path) {
+    return [[NSFileManager.defaultManager attributesOfItemAtPath:path error:nil][NSFileType] isEqual:NSFileTypeDirectory];
+}
+
 @interface NCLRStore : NSObject
+@property (nonatomic, strong) NSMutableSet<NSString *> *importedProfiles;
 @property (nonatomic, strong) NSMutableArray<NCLRVersion *> *versions;
 @property (nonatomic, strong) NSMutableArray<NCLRMod *> *mods;
 @property (nonatomic, copy) NSString *selectedVersion;
@@ -5040,16 +5144,36 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
 + (instancetype)shared;
 - (void)save;
 - (NCLRVersion *)selected;
+- (NSString *)javaNativeProfile;
+- (BOOL)javaNativeServer;
+- (void)installBuiltInVersions;
 - (void)selectVersion:(NCLRVersion *)version;
-- (NCLRVersion *)addVersionNamed:(NSString *)name game:(NSString *)game loader:(NSString *)loader;
-- (void)deleteVersion:(NCLRVersion *)version;
+- (NCLRVersion *)addVersionNamed:(NSString *)name profile:(NSString *)profile
+            sharedResources:(BOOL)sharedResources sharedKeymap:(BOOL)sharedKeymap sharedGameSettings:(BOOL)sharedGameSettings icon:(UIImage *)icon;
+- (BOOL)updateVersion:(NCLRVersion *)version name:(NSString *)name profile:(NSString *)profile
+     sharedResources:(BOOL)sharedResources sharedKeymap:(BOOL)sharedKeymap sharedGameSettings:(BOOL)sharedGameSettings icon:(UIImage *)icon;
+- (BOOL)ownsInstanceDirectory:(NCLRVersion *)version;
+- (BOOL)deleteVersion:(NCLRVersion *)version;
+- (void)moveVersionFrom:(NSUInteger)from to:(NSUInteger)to;
 - (void)reloadMods;
 - (void)migrateLegacyMods;
-- (BOOL)importModAtURL:(NSURL *)url error:(NSString **)error;
-- (void)deleteMod:(NCLRMod *)mod;
+- (NSString *)importModAtURL:(NSURL *)url error:(NSString **)error;
+- (NSArray<NSString *> *)deleteMods:(NSArray<NCLRMod *> *)selected;
 - (void)setMod:(NCLRMod *)mod enabled:(BOOL)enabled;
 - (NSString *)versionsDirectory;
+- (NSString *)instanceDirectory;
+- (NSString *)resourceDirectoryNamed:(NSString *)name;
+- (NSString *)resourceHome;
 - (NSString *)modsDirectory;
+- (void)syncActiveInstanceHome;
+- (BOOL)prepareRuntimeLinks;
+- (BOOL)prepareGameSettings;
+- (BOOL)prepareDirectoryForVersion:(NCLRVersion *)version;
+- (BOOL)captureSharedSettings;
+- (BOOL)finishSharedGameSettings;
+- (NSString *)safeInstanceIdentifier:(NSString *)name;
+- (void)migrateFabricIfNeeded:(NCLRVersion *)version;
+- (void)syncJavaNativeProfile;
 - (NSString *)configPath;
 @end
 
@@ -5072,15 +5196,31 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
 }
 
 - (NSString *)versionsDirectory {
-    NSString *path = [NCLRDocuments() stringByAppendingPathComponent:@"versions"];
+    NSString *path = [NCLRDocuments() stringByAppendingPathComponent:@"version"];
+    NCLRCreateDirectory(path);
+    return path;
+}
+
+- (NSString *)instanceDirectory {
+    NSString *path = [self.versionsDirectory stringByAppendingPathComponent:self.selected.identifier ?: @"Native26.3"];
+    NCLRCreateDirectory(path);
+    return path;
+}
+
+- (NSString *)resourceHome {
+    return self.selected.useSharedResources ? NCLRDocuments() : [self instanceDirectory];
+}
+
+- (NSString *)resourceDirectoryNamed:(NSString *)name {
+    NSString *path = [[self resourceHome] stringByAppendingPathComponent:name ?: @""];
     NCLRCreateDirectory(path);
     return path;
 }
 
 - (NSString *)modsDirectory {
-    // Horizon reads content mods from `horizon-mods`, not the old `mods`
-    // folder. Keep the launcher's import destination in sync with the engine.
-    NSString *path = [NCLRDocuments() stringByAppendingPathComponent:@"horizon-mods"];
+    // Mods are always scoped to the selected instance. The engine reads this
+    // directory as its normal `horizon-mods` folder.
+    NSString *path = [[self instanceDirectory] stringByAppendingPathComponent:@"horizon-mods"];
     NCLRCreateDirectory(path);
     return path;
 }
@@ -5097,38 +5237,82 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
     if (data.length > 0) {
         json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
     }
-    if ([json isKindOfClass:[NSDictionary class]]) {
-        for (NSDictionary *item in json[@"versions"] ?: @[]) {
-            if ([item isKindOfClass:[NSDictionary class]]) {
-                [self.versions addObject:[NCLRVersion fromDictionary:item]];
+    if (![json isKindOfClass:NSDictionary.class]) json = @{};
+    BOOL oldCatalog = ![json[@"instanceSchema"] boolValue];
+    NSArray *entries = [json[@"versions"] isKindOfClass:NSArray.class] ? json[@"versions"] : @[];
+    self.importedProfiles = [NSMutableSet setWithArray:[json[@"importedProfiles"] isKindOfClass:NSArray.class]
+        ? json[@"importedProfiles"] : @[]];
+    NSString *selected = NCLRString(json[@"selectedVersion"]);
+    NSFileManager *files = NSFileManager.defaultManager;
+    NSString *previous = [NCLRDocuments() stringByAppendingPathComponent:@"versions"];
+    for (NSDictionary *item in entries) {
+        if (![item isKindOfClass:NSDictionary.class]) continue;
+        NCLRVersion *saved = [NCLRVersion fromDictionary:item];
+        NSString *old = saved.identifier;
+        if (!NCLRValidInstanceFolder(old) || (oldCatalog && [old isEqual:kNCLRJavaNativeServerID])) continue;
+        NSString *profile = oldCatalog ? NCLRLegacyJavaProfileForIdentifier(old) : nil;
+        if (profile) {
+            saved.name = [@"Fabric" stringByAppendingString:profile];
+            saved.gameVersion = profile;
+            saved.loader = @"Fabric";
+        } else if (oldCatalog && [old isEqual:@"26.3"]) {
+            saved.name = @"Native26.3";
+            saved.loader = @"Native";
+            saved.gameVersion = @"26.3";
+        }
+        if (oldCatalog) {
+            BOOL fabric = [saved.loader.lowercaseString hasPrefix:@"fabric"];
+            saved.loader = fabric ? @"Fabric" : @"Native";
+            if (!fabric || ![saved.gameVersion isEqual:@"1.21.1"]) saved.gameVersion = @"26.3";
+            saved.installed = YES;
+            saved.identifier = [self safeInstanceIdentifier:NCLRValidInstanceFolder(saved.name) ? saved.name : old];
+            NSString *prior = [previous stringByAppendingPathComponent:old];
+            if (NCLRRealDirectory(previous) && NCLRRealDirectory(prior)) {
+                [files copyItemAtPath:prior toPath:[self.versionsDirectory stringByAppendingPathComponent:saved.identifier] error:nil];
             }
         }
-        self.selectedVersion = NCLRString(json[@"selectedVersion"]) ?: @"";
+        NSString *path = [self.versionsDirectory stringByAppendingPathComponent:saved.identifier];
+        if ([files destinationOfSymbolicLinkAtPath:path error:nil] ||
+            [self.versions indexOfObjectPassingTest:^BOOL(NCLRVersion *other, NSUInteger idx, BOOL *stop) {
+                return [other.identifier caseInsensitiveCompare:saved.identifier] == NSOrderedSame;
+            }] != NSNotFound) continue;
+        [self.versions addObject:saved];
+        if ([selected isEqual:old]) self.selectedVersion = saved.identifier;
     }
-    if (self.versions.count == 0) {
-        NCLRVersion *version = [[NCLRVersion alloc] init];
-        version.identifier = @"26.3";
-        version.name = @"Minecraft 26.3";
-        version.gameVersion = @"26.3";
-        version.loader = @"Vanilla";
-        version.installed = NO;
-        [self.versions addObject:version];
-        self.selectedVersion = version.identifier;
-        [self save];
+    if (oldCatalog || !self.versions.count) [self installBuiltInVersions];
+    if (oldCatalog) {
+        for (NCLRVersion *v in self.versions) [self prepareDirectoryForVersion:v];
+        [self migrateLegacyMods];
     }
-    if (self.selectedVersion.length == 0) {
-        self.selectedVersion = self.versions.firstObject.identifier;
-    }
-    [self migrateLegacyMods];
+    self.selectedVersion = self.selected.identifier;
+    [self syncActiveInstanceHome];
+    [self syncJavaNativeProfile];
+    [self captureSharedSettings];
+    [self migrateFabricIfNeeded:self.selected];
+    [self save];
     [self reloadMods];
+}
+
+- (void)installBuiltInVersions {
+    NCLRVersion *native = nil;
+    for (NCLRVersion *item in self.versions) {
+        if ([item.name isEqual:@"Native26.3"] && !item.javaProfile) { native = item; break; }
+    }
+    if (!native) {
+        native = [NCLRVersion fromDictionary:@{@"identifier":[self safeInstanceIdentifier:@"Native26.3"],
+            @"name":@"Native26.3", @"gameVersion":@"26.3", @"loader":@"Native", @"installed":@YES}];
+        [self.versions insertObject:native atIndex:0];
+    }
+    if (!self.selectedVersion.length) self.selectedVersion = native.identifier;
+    [self syncActiveInstanceHome];
+    [self syncJavaNativeProfile];
 }
 
 - (void)save {
     NSMutableArray *items = [NSMutableArray array];
-    for (NCLRVersion *version in self.versions) {
-        [items addObject:[version dictionary]];
-    }
+    for (NCLRVersion *version in self.versions) [items addObject:[version dictionary]];
     NSDictionary *json = @{
+        @"instanceSchema": @1, @"importedProfiles": self.importedProfiles.allObjects ?: @[],
         @"versions" : items,
         @"selectedVersion" : self.selectedVersion ?: @"",
     };
@@ -5146,129 +5330,688 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
     return self.versions.firstObject;
 }
 
+- (NSString *)javaNativeProfile {
+    return self.selected.javaProfile;
+}
+
+- (BOOL)javaNativeServer {
+    return self.javaNativeProfile != nil;
+}
+
+- (void)syncJavaNativeProfile {
+    horizon_ios_set_java_native_profile(self.javaNativeProfile.UTF8String);
+}
+
+- (void)syncActiveInstanceHome {
+    NCLRVersion *version = self.selected;
+    if (!version) return;
+    NCLRActiveInstanceHome = self.instanceDirectory;
+    NCLRActiveInstanceConfigHome = version.useSharedKeymap ? NCLRDocuments() : NCLRActiveInstanceHome;
+    if (![self prepareRuntimeLinks]) return;
+    [NCLRKeymap.shared load];
+    if (!version.useSharedKeymap) {
+        // Determine the initial input mode before materialising a factory keypad.
+        (void)NCLRActiveTouchController();
+        if (![NSFileManager.defaultManager fileExistsAtPath:NCLRKeypadPath()]) [NCLRKeymap.shared save];
+        if (![NSFileManager.defaultManager fileExistsAtPath:NCLRTouchpadPath()]) {
+            [NCLRReadTouchpadProfile() saveWithError:nil];
+        }
+    }
+}
+
+// Only link known entries inside our container. A private copy is never promoted
+// into Documents. Relative links survive an iOS container UUID change.
+- (BOOL)prepareDirectoryForVersion:(NCLRVersion *)version {
+    NSFileManager *files = NSFileManager.defaultManager;
+    NSString *base = self.versionsDirectory;
+    if (!NCLRValidInstanceFolder(version.identifier) || !NCLRRealDirectory(base)) return NO;
+    NSString *home = [base stringByAppendingPathComponent:version.identifier];
+    if (![files createDirectoryAtPath:home withIntermediateDirectories:YES attributes:nil error:nil] ||
+        !NCLRRealDirectory(home)) return NO;
+    NSString *marker = [home stringByAppendingPathComponent:@".nclr-instance-id"];
+    if ([files destinationOfSymbolicLinkAtPath:marker error:nil]) return NO;
+    NSString *owner = [NSString stringWithContentsOfFile:marker encoding:NSUTF8StringEncoding error:nil];
+    if (owner ? ![owner isEqual:version.storageID] : [files fileExistsAtPath:marker] ||
+        ![version.storageID writeToFile:marker atomically:YES encoding:NSUTF8StringEncoding error:nil]) return NO;
+    NSMutableArray *folders = [NSMutableArray arrayWithObject:@"horizon-mods"];
+    if (version.javaProfile) {
+        [folders addObject:@"mods-java"];
+        [folders addObject:[@"mods-java" stringByAppendingPathComponent:version.javaProfile]];
+    }
+    for (NSString *name in folders) {
+        NSString *path = [home stringByAppendingPathComponent:name];
+        NCLRCreateDirectory(path);
+        if (!NCLRRealDirectory(path)) return NO;
+    }
+    NSArray *packs = @[@"resourcepacks", @"shaderpacks"];
+    NSArray *controls = @[@"keymap.json", @"touchpad.json", @"touch-controller.txt",
+                          @"touchpad-backgrounds", @"touch-overrides.json", @"touch-preset.json"];
+    for (NSString *name in [packs arrayByAddingObjectsFromArray:controls]) {
+        BOOL pack = [packs containsObject:name];
+        BOOL share = pack ? version.useSharedResources : version.useSharedKeymap;
+        BOOL folder = pack || [name isEqual:@"touchpad-backgrounds"];
+        NSString *entry = [home stringByAppendingPathComponent:name];
+        NSString *saved = [entry stringByAppendingString:@".instance-private"];
+        NSString *shared = [NCLRDocuments() stringByAppendingPathComponent:name];
+        NSString *relative = [@"../.." stringByAppendingPathComponent:name];
+        NSString *link = [files destinationOfSymbolicLinkAtPath:entry error:nil];
+        if (link && (!share || ![link isEqual:relative])) {
+            if (![files removeItemAtPath:entry error:nil]) return NO;
+            link = nil;
+        }
+        if ([files destinationOfSymbolicLinkAtPath:saved error:nil]) return NO;
+        if (share) {
+            if ([files destinationOfSymbolicLinkAtPath:shared error:nil]) return NO;
+            if (folder) {
+                NCLRCreateDirectory(shared);
+                if (!NCLRRealDirectory(shared)) return NO;
+            }
+            if (link) continue;
+            if ([files fileExistsAtPath:entry] && ![files moveItemAtPath:entry toPath:saved error:nil]) return NO;
+            if (![files createSymbolicLinkAtPath:entry withDestinationPath:relative error:nil]) return NO;
+        } else {
+            if (![files fileExistsAtPath:entry] && [files fileExistsAtPath:saved] &&
+                ![files moveItemAtPath:saved toPath:entry error:nil]) return NO;
+            if (folder) {
+                NCLRCreateDirectory(entry);
+                if (!NCLRRealDirectory(entry)) return NO;
+            }
+        }
+    }
+    return YES;
+}
+
+- (BOOL)prepareRuntimeLinks {
+    return [self prepareDirectoryForVersion:self.selected];
+}
+
+// Settings::save also writes the mod inventory. Keep that, worlds, credentials,
+// downloads and the launcher's touch profiles outside this explicit file list.
+// servers.dat is replaced by rename, so a symbolic link would stop sharing it.
+static NSArray<NSString *> *NCLRGameSettingsFiles(void) {
+    return @[@"options.txt", @"horizon-graphics.txt", @"horizon-extras.txt", @"horizon-controller.txt",
+             @"horizon-touch.json", @"servers.dat", @"horizon_official_server.txt", @"horizon_partner_servers.txt"];
+}
+
+static NSDictionary *NCLRReadGameSettings(NSString *directory) {
+    NSFileManager *files = NSFileManager.defaultManager;
+    NSMutableDictionary *snapshot = [NSMutableDictionary dictionary];
+    for (NSString *name in NCLRGameSettingsFiles()) {
+        NSString *path = [directory stringByAppendingPathComponent:name];
+        NSError *error = nil;
+        NSDictionary *attributes = [files attributesOfItemAtPath:path error:&error];
+        if (!attributes && [error.domain isEqual:NSCocoaErrorDomain] &&
+            (error.code == NSFileReadNoSuchFileError || error.code == NSFileNoSuchFileError)) continue;
+        if (![attributes[NSFileType] isEqual:NSFileTypeRegular]) return nil;
+        NSData *data = [NSData dataWithContentsOfFile:path];
+        if (!data) return nil;
+        snapshot[name] = data;
+    }
+    return snapshot;
+}
+
+static BOOL NCLRApplyGameSettings(NSDictionary *snapshot, NSString *directory) {
+    if (![snapshot isKindOfClass:NSDictionary.class]) return NO;
+    NSDictionary *before = NCLRReadGameSettings(directory);
+    if (!before) return NO;
+    for (NSString *name in NCLRGameSettingsFiles()) {
+        if (snapshot[name] && ![snapshot[name] isKindOfClass:NSData.class]) return NO;
+    }
+    for (NSString *name in NCLRGameSettingsFiles()) {
+        NSData *data = snapshot[name];
+        if (data == before[name] || [data isEqual:before[name]]) continue;
+        NSString *path = [directory stringByAppendingPathComponent:name];
+        if (data ? ![data writeToFile:path options:NSDataWritingAtomic error:nil]
+                 : ![NSFileManager.defaultManager removeItemAtPath:path error:nil]) return NO;
+    }
+    return YES;
+}
+
+static NSString *NCLRGameSettingsJournal(void) {
+    return [NCLRDocuments() stringByAppendingPathComponent:@".nclr-game-settings-session.plist"];
+}
+
+// Keep the exact private files, including absent files. Record the outgoing
+// data before restoring private files, so an interrupted return is retryable.
+- (BOOL)finishSharedGameSettings {
+    NSFileManager *files = NSFileManager.defaultManager;
+    NSString *path = NCLRGameSettingsJournal();
+    if ([files destinationOfSymbolicLinkAtPath:path error:nil]) return NO;
+    if (![files fileExistsAtPath:path]) return YES;
+    NSMutableDictionary *session = [NSMutableDictionary dictionaryWithContentsOfFile:path];
+    if (![session[@"owner"] isKindOfClass:NSString.class] ||
+        ![session[@"active"] isKindOfClass:NSNumber.class]) return NO;
+    for (NCLRVersion *version in self.versions) {
+        if (![version.storageID isEqual:session[@"owner"]]) continue;
+        if (![self ownsInstanceDirectory:version] || ![session[@"private"] isKindOfClass:NSDictionary.class]) return NO;
+        NSString *home = [self.versionsDirectory stringByAppendingPathComponent:version.identifier];
+        if ([session[@"active"] boolValue]) {
+            if (!session[@"outgoing"]) {
+                NSDictionary *outgoing = NCLRReadGameSettings(home);
+                if (!outgoing) return NO;
+                session[@"outgoing"] = outgoing;
+                if (![session writeToFile:path atomically:YES]) return NO;
+            }
+            if (!NCLRApplyGameSettings(session[@"outgoing"], NCLRDocuments())) return NO;
+            [NSUserDefaults.standardUserDefaults setBool:YES forKey:@"NCLRSharedGameSettingsInitialized"];
+        }
+        if (!NCLRApplyGameSettings(session[@"private"], home)) return NO;
+        return [files removeItemAtPath:path error:nil];
+    }
+    return NO;
+}
+
+- (BOOL)beginSharedGameSettings {
+    NSString *home = self.instanceDirectory;
+    NSDictionary *local = NCLRReadGameSettings(home);
+    NSDictionary *shared = NCLRReadGameSettings(NCLRDocuments());
+    if (!local || !shared || ![self ownsInstanceDirectory:self.selected]) return NO;
+    NSMutableDictionary *initial = [shared mutableCopy];
+    if (![NSUserDefaults.standardUserDefaults boolForKey:@"NCLRSharedGameSettingsInitialized"]) {
+        // On upgrade, the shared files may contain only the former pack fields.
+        // Fill missing settings from the first participating instance once.
+        for (NSString *name in local) {
+            if (!shared[name]) {
+                initial[name] = local[name];
+            } else if ([name isEqual:@"options.txt"] || [name isEqual:@"horizon-graphics.txt"]) {
+                NSString *text = [[NSString alloc] initWithData:shared[name] encoding:NSUTF8StringEncoding];
+                if (!text) return NO;
+                NSArray *packKeys = @[@"resourcePacks", @"incompatibleResourcePacks", @"pickedShaderPack"];
+                BOOL onlyPacks = YES;
+                for (NSString *line in [text componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet]) {
+                    if (line.length && ![packKeys containsObject:[line componentsSeparatedByString:@":"].firstObject]) {
+                        onlyPacks = NO;
+                        break;
+                    }
+                }
+                if (onlyPacks) {
+                    NSString *own = [[NSString alloc] initWithData:local[name] encoding:NSUTF8StringEncoding];
+                    if (!own) return NO;
+                    NSMutableString *merged = [NSMutableString string];
+                    for (NSString *line in [own componentsSeparatedByString:@"\n"]) {
+                        if (line.length && ![packKeys containsObject:[line componentsSeparatedByString:@":"].firstObject])
+                            [merged appendFormat:@"%@\n", line];
+                    }
+                    [merged appendString:text];
+                    initial[name] = [merged dataUsingEncoding:NSUTF8StringEncoding];
+                }
+            }
+        }
+    }
+    NSString *path = NCLRGameSettingsJournal();
+    NSMutableDictionary *session = [@{@"owner": self.selected.storageID, @"private": local, @"active": @NO} mutableCopy];
+    if (![session writeToFile:path atomically:YES]) return NO;
+    session[@"active"] = @YES;
+    if (!NCLRApplyGameSettings(initial, home) || ![session writeToFile:path atomically:YES]) {
+        [self finishSharedGameSettings];
+        return NO;
+    }
+    return YES;
+}
+
+// The engine serializes pack selections alongside unrelated controls and video
+// options. Merge only the pack lines, including an empty selection.
+static BOOL NCLRMergePackLines(NSString *from, NSString *to, NSArray<NSString *> *keys) {
+    NSFileManager *files = NSFileManager.defaultManager;
+    if ([files destinationOfSymbolicLinkAtPath:from error:nil] ||
+        [files destinationOfSymbolicLinkAtPath:to error:nil]) return NO;
+    NSString *input = [NSString stringWithContentsOfFile:from encoding:NSUTF8StringEncoding error:nil];
+    NSString *output = [NSString stringWithContentsOfFile:to encoding:NSUTF8StringEncoding error:nil];
+    if ((!input && [files fileExistsAtPath:from]) || (!output && [files fileExistsAtPath:to])) return NO;
+    NSMutableArray *result = [NSMutableArray array];
+    for (NSString *line in [output componentsSeparatedByString:@"\n"]) {
+        if (![keys containsObject:[line componentsSeparatedByString:@":"].firstObject]) [result addObject:line];
+    }
+    if ([result.lastObject isEqual:@""]) [result removeLastObject];
+    for (NSString *line in [input componentsSeparatedByString:@"\n"]) {
+        if ([keys containsObject:[line componentsSeparatedByString:@":"].firstObject]) [result addObject:line];
+    }
+    NSString *text = result.count ? [[result componentsJoinedByString:@"\n"] stringByAppendingString:@"\n"] : @"";
+    return [text isEqual:(output ?: @"")] || [text writeToFile:to atomically:YES encoding:NSUTF8StringEncoding error:nil];
+}
+
+- (BOOL)syncPackSettings:(NCLRVersion *)version launching:(BOOL)launching {
+    if (!version.useSharedResources) return YES;
+    NSString *home = [self.versionsDirectory stringByAppendingPathComponent:version.identifier];
+    if (!NCLRRealDirectory(home)) return NO;
+    NSDictionary *fields = @{@"options.txt": @[@"resourcePacks", @"incompatibleResourcePacks"],
+                             @"horizon-graphics.txt": @[@"pickedShaderPack"]};
+    for (NSString *name in fields) {
+        NSString *local = [home stringByAppendingPathComponent:name];
+        NSString *shared = [NCLRDocuments() stringByAppendingPathComponent:name];
+        NSString *saved = [local stringByAppendingString:@".pack-settings"];
+        if (launching) {
+            if (!NCLRMergePackLines(local, saved, fields[name]) ||
+                !NCLRMergePackLines(shared, local, fields[name])) return NO;
+        } else if (!NCLRMergePackLines(local, shared, fields[name]) ||
+                   !NCLRMergePackLines(saved, local, fields[name])) return NO;
+    }
+    return YES;
+}
+
+- (BOOL)captureSharedSettings {
+    if (![self finishSharedGameSettings]) return NO;
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    NSString *owner = [defaults stringForKey:@"NCLRRunningSharedPacks"];
+    if (!owner) return YES;
+    for (NCLRVersion *version in self.versions) {
+        if ([version.storageID isEqual:owner] && ![self syncPackSettings:version launching:NO]) return NO;
+    }
+    [defaults removeObjectForKey:@"NCLRRunningSharedPacks"];
+    return YES;
+}
+
+- (BOOL)prepareGameSettings {
+    if (![self captureSharedSettings] || ![self prepareRuntimeLinks]) return NO;
+    // A full session already carries the enabled pack list and shader pick.
+    // Resource folders and launcher input profiles still follow their own switches.
+    if (self.selected.useSharedGameSettings) return [self beginSharedGameSettings];
+    if (!self.selected.useSharedResources) return YES;
+    if (![self syncPackSettings:self.selected launching:YES]) return NO;
+    [NSUserDefaults.standardUserDefaults setObject:self.selected.storageID forKey:@"NCLRRunningSharedPacks"];
+    return YES;
+}
+
 - (void)selectVersion:(NCLRVersion *)version {
+    if (![self.versions containsObject:version]) return;
     self.selectedVersion = version.identifier;
+    [self syncActiveInstanceHome];
+    [self syncJavaNativeProfile];
+    [self migrateFabricIfNeeded:version];
+    [self reloadMods];
     [self save];
 }
 
-- (NCLRVersion *)addVersionNamed:(NSString *)name game:(NSString *)game loader:(NSString *)loader {
-    NSString *base = name.length > 0 ? name : game;
-    NSString *identifier = [[base lowercaseString]
-        stringByReplacingOccurrencesOfString:@" " withString:@"-"];
-    identifier = [[identifier componentsSeparatedByCharactersInSet:
-        [[NSCharacterSet alphanumericCharacterSet] invertedSet]] componentsJoinedByString:@"-"];
-    if (identifier.length == 0) {
-        identifier = [NSString stringWithFormat:@"version-%lu", (unsigned long)self.versions.count + 1];
+- (NSString *)safeInstanceIdentifier:(NSString *)name {
+    if (!NCLRValidInstanceFolder(name)) return nil;
+    NSString *candidate = name;
+    for (NSUInteger suffix = 2; ; suffix++) {
+        NSString *path = [self.versionsDirectory stringByAppendingPathComponent:candidate];
+        if (![NSFileManager.defaultManager attributesOfItemAtPath:path error:nil] &&
+            [self.versions indexOfObjectPassingTest:^BOOL(NCLRVersion *item, NSUInteger idx, BOOL *stop) {
+                return [item.identifier caseInsensitiveCompare:candidate] == NSOrderedSame;
+            }] == NSNotFound) return candidate;
+        candidate = [NSString stringWithFormat:@"%@ (%lu)", name, (unsigned long)suffix];
+        if (!NCLRValidInstanceFolder(candidate)) return nil;
     }
-    NCLRVersion *version = [[NCLRVersion alloc] init];
-    version.identifier = identifier;
-    version.name = name.length > 0 ? name : [NSString stringWithFormat:@"Minecraft %@", game];
-    version.gameVersion = game.length > 0 ? game : @"26.3";
-    version.loader = loader.length > 0 ? loader : @"Vanilla";
-    version.installed = NO;
+}
+
+- (NCLRVersion *)addVersionNamed:(NSString *)name profile:(NSString *)profile
+                 sharedResources:(BOOL)sharedResources sharedKeymap:(BOOL)sharedKeymap sharedGameSettings:(BOOL)sharedGameSettings icon:(UIImage *)icon {
+    NCLRVersion *version = [NCLRVersion new];
+    version.storageID = NSUUID.UUID.UUIDString;
+    if (![self updateVersion:version name:name profile:profile sharedResources:sharedResources
+                sharedKeymap:sharedKeymap sharedGameSettings:sharedGameSettings icon:icon]) return nil;
     [self.versions addObject:version];
-    NCLRCreateDirectory([[self versionsDirectory] stringByAppendingPathComponent:identifier]);
-    [self save];
+    [self selectVersion:version];
     return version;
 }
 
-- (void)deleteVersion:(NCLRVersion *)version {
-    [self.versions removeObject:version];
-    if ([self.selectedVersion isEqualToString:version.identifier]) {
-        self.selectedVersion = self.versions.firstObject.identifier ?: @"";
+- (BOOL)updateVersion:(NCLRVersion *)version name:(NSString *)name profile:(NSString *)profile
+     sharedResources:(BOOL)sharedResources sharedKeymap:(BOOL)sharedKeymap sharedGameSettings:(BOOL)sharedGameSettings icon:(UIImage *)icon {
+    if (!version || !NCLRValidInstanceFolder(name) ||
+        ![@[@"native26.3", @"fabric26.3", @"fabric1.21.1"] containsObject:profile]) return NO;
+    BOOL editing = [self.versions containsObject:version];
+    NCLRVersion *draft = [NCLRVersion new];
+    draft.identifier = [name isEqual:version.name] ? version.identifier : [self safeInstanceIdentifier:name];
+    if (!draft.identifier) return NO;
+    draft.storageID = version.storageID;
+    draft.name = draft.identifier;
+    draft.gameVersion = [profile isEqual:@"fabric1.21.1"] ? @"1.21.1" : @"26.3";
+    draft.loader = [profile hasPrefix:@"fabric"] ? @"Fabric" : @"Native";
+    draft.installed = YES;
+    draft.useSharedResources = sharedResources;
+    draft.useSharedKeymap = sharedKeymap;
+    draft.useSharedGameSettings = sharedGameSettings;
+    NSFileManager *files = NSFileManager.defaultManager;
+    NSString *home = [self.versionsDirectory stringByAppendingPathComponent:draft.identifier];
+    NSString *old = editing ? [self.versionsDirectory stringByAppendingPathComponent:version.identifier] : nil;
+    BOOL moved = editing && ![old isEqual:home] && [files fileExistsAtPath:old];
+    if (moved && (![self ownsInstanceDirectory:version] || ![files moveItemAtPath:old toPath:home error:nil])) return NO;
+    if (![self prepareDirectoryForVersion:draft] ||
+        (icon && ![UIImagePNGRepresentation(icon) writeToFile:[home stringByAppendingPathComponent:@"icon.png"] atomically:YES])) {
+        if (moved) [files moveItemAtPath:home toPath:old error:nil];
+        if (editing) [self prepareDirectoryForVersion:version];
+        return NO;
     }
+    BOOL current = editing && [version.identifier isEqual:self.selectedVersion];
+    version.identifier = draft.identifier;
+    version.name = draft.name;
+    version.gameVersion = draft.gameVersion;
+    version.loader = draft.loader;
+    version.installed = YES;
+    version.useSharedResources = sharedResources;
+    version.useSharedKeymap = sharedKeymap;
+    version.useSharedGameSettings = sharedGameSettings;
+    if (current) [self selectVersion:version];
+    else if (editing) [self save];
+    return YES;
+}
+
+- (BOOL)ownsInstanceDirectory:(NCLRVersion *)version {
+    if (!NCLRValidInstanceFolder(version.identifier) || !NCLRRealDirectory(self.versionsDirectory)) return NO;
+    NSString *path = [self.versionsDirectory stringByAppendingPathComponent:version.identifier];
+    NSString *marker = [path stringByAppendingPathComponent:@".nclr-instance-id"];
+    return NCLRRealDirectory(path) &&
+        ![NSFileManager.defaultManager destinationOfSymbolicLinkAtPath:marker error:nil] &&
+        [[NSString stringWithContentsOfFile:marker encoding:NSUTF8StringEncoding error:nil] isEqual:version.storageID];
+}
+
+- (BOOL)deleteVersion:(NCLRVersion *)version {
+    if ([NSFileManager.defaultManager fileExistsAtPath:NCLRGameSettingsJournal()] ||
+        ![self.versions containsObject:version] || self.versions.count <= 1 ||
+        !NCLRValidInstanceFolder(version.identifier) || !NCLRRealDirectory(self.versionsDirectory)) return NO;
+    NSString *path = [self.versionsDirectory stringByAppendingPathComponent:version.identifier];
+    NSFileManager *files = NSFileManager.defaultManager;
+    if ([files attributesOfItemAtPath:path error:nil] &&
+        (![self ownsInstanceDirectory:version] || ![files removeItemAtPath:path error:nil])) return NO;
+    [self.versions removeObject:version];
+    if ([self.selectedVersion isEqualToString:version.identifier]) [self selectVersion:self.versions.firstObject];
+    else [self save];
+    return YES;
+}
+
+- (void)moveVersionFrom:(NSUInteger)from to:(NSUInteger)to {
+    if (from >= self.versions.count || to >= self.versions.count || from == to) return;
+    NCLRVersion *version = self.versions[from];
+    [self.versions removeObjectAtIndex:from];
+    [self.versions insertObject:version atIndex:to];
     [self save];
 }
 
+// Import pre-instance data once. Never read legacy switches during a normal scan.
 - (void)migrateLegacyMods {
-    NSString *legacy = [NCLRDocuments() stringByAppendingPathComponent:@"mods"];
-    NSArray<NSString *> *files = [[NSFileManager defaultManager]
-        contentsOfDirectoryAtPath:legacy error:nil];
-    for (NSString *file in files) {
-        if (![file.pathExtension.lowercaseString isEqualToString:@"hmod"]) {
-            continue;
-        }
-        NSString *destination = [self.modsDirectory stringByAppendingPathComponent:file];
-        if (![[NSFileManager defaultManager] fileExistsAtPath:destination]) {
-            [[NSFileManager defaultManager] copyItemAtPath:[legacy stringByAppendingPathComponent:file]
-                                                    toPath:destination error:nil];
+    NSFileManager *files = NSFileManager.defaultManager;
+    NCLRVersion *native = nil;
+    for (NCLRVersion *v in self.versions) if (!v.javaProfile && [v.name isEqual:@"Native26.3"]) { native = v; break; }
+    if (!native || ![self prepareDirectoryForVersion:native]) return;
+    NSString *root = NCLRDocuments();
+    NSString *home = [self.versionsDirectory stringByAppendingPathComponent:native.identifier];
+    NSString *mods = [home stringByAppendingPathComponent:@"horizon-mods"];
+    for (NSString *file in [NCLRGameSettingsFiles() arrayByAddingObject:@"horizon-mods.txt"]) {
+        NSString *source = [root stringByAppendingPathComponent:file];
+        if ([files fileExistsAtPath:source]) [files copyItemAtPath:source toPath:[home stringByAppendingPathComponent:file] error:nil];
+    }
+    NSString *saves = [root stringByAppendingPathComponent:@"saves"];
+    if (NCLRRealDirectory(saves)) {
+        [files createSymbolicLinkAtPath:[home stringByAppendingPathComponent:@"saves"] withDestinationPath:@"../../saves" error:nil];
+    }
+    NSString *list = [home stringByAppendingPathComponent:@"horizon-mods.txt"];
+    NSDictionary *switches = NCLRReadModSwitches(list);
+    NSDictionary *defaults = [NSUserDefaults.standardUserDefaults dictionaryForKey:@"NCLRModsEnabled"];
+    NSMutableString *text = [[NSString stringWithContentsOfFile:list encoding:NSUTF8StringEncoding error:nil] mutableCopy]
+        ?: [NSMutableString string];
+    for (NSString *folder in @[@"horizon-mods", @"mods"]) {
+        NSString *source = [root stringByAppendingPathComponent:folder];
+        if (!NCLRRealDirectory(source)) continue;
+        for (NSString *name in [files contentsOfDirectoryAtPath:source error:nil]) {
+            if (![name.pathExtension.lowercaseString isEqual:@"hmod"]) continue;
+            NSString *file = [source stringByAppendingPathComponent:name];
+            NSDictionary *info = NCLRLocalModInfo(file);
+            if ([info[@"jarProfile"] boolValue] || [files destinationOfSymbolicLinkAtPath:file error:nil]) continue;
+            if (![files copyItemAtPath:file toPath:[mods stringByAppendingPathComponent:name] error:nil]) continue;
+            NSString *key = NCLRString(info[@"id"]) ?: name.stringByDeletingPathExtension;
+            if (!switches[key] && defaults[name]) [text appendFormat:@"\nmod.%@:%@\n", key, [defaults[name] boolValue] ? @"true" : @"false"];
         }
     }
+    if (text.length) [text writeToFile:list atomically:YES encoding:NSUTF8StringEncoding error:nil];
+}
+
+- (void)migrateFabricIfNeeded:(NCLRVersion *)version {
+    NSString *profile = version.javaProfile;
+    if (!profile || [self.importedProfiles containsObject:profile]) return;
+    NSFileManager *files = NSFileManager.defaultManager;
+    NSString *root = [NCLRDocuments() stringByAppendingPathComponent:@"mods-java"];
+    NSString *source = [root stringByAppendingPathComponent:profile];
+    NSString *destination = NCLRModListDirectory();
+    if (!NCLRRealDirectory(destination)) return;
+    BOOL complete = YES;
+    // The old profile may include originals, state tables and semantic choices.
+    NSArray *folders = @[source, root, [NCLRDocuments() stringByAppendingPathComponent:@"horizon-mods"],
+                         [NCLRDocuments() stringByAppendingPathComponent:@"mods"]];
+    for (NSString *folder in folders) {
+        if (!NCLRRealDirectory(folder)) continue;
+        for (NSString *name in [files contentsOfDirectoryAtPath:folder error:nil]) {
+            NSString *path = [folder stringByAppendingPathComponent:name];
+            if ([files destinationOfSymbolicLinkAtPath:path error:nil]) continue;
+            if (![folder isEqual:source]) {
+                if (![name.pathExtension.lowercaseString isEqual:@"hmod"] ||
+                    ![NCLRLocalModInfo(path)[@"jarVersion"] isEqual:profile]) continue;
+            }
+            NSString *target = [destination stringByAppendingPathComponent:name];
+            if (![files fileExistsAtPath:target] && ![files copyItemAtPath:path toPath:target error:nil]) complete = NO;
+        }
+    }
+    if (complete) [self.importedProfiles addObject:profile];
 }
 
 - (void)reloadMods {
     [self.mods removeAllObjects];
-    NSArray<NSString *> *files = [[NSFileManager defaultManager]
-        contentsOfDirectoryAtPath:self.modsDirectory error:nil];
-    NSDictionary *enabled = [[NSUserDefaults standardUserDefaults] dictionaryForKey:@"NCLRModsEnabled"] ?: @{};
-    NSDictionary *switches = NCLRReadModSwitches();
-    for (NSString *file in files) {
-        NSString *extension = file.pathExtension.lowercaseString;
-        if (![extension isEqualToString:@"hmod"]) {
-            continue;
+    NSString *normal = self.modsDirectory;
+    NSString *profile = self.javaNativeProfile;
+    NSDictionary *switches = NCLRReadModSwitches(NCLRModSwitchesPath());
+    NSMutableArray *folders = [NSMutableArray arrayWithObject:normal];
+    if (profile) [folders addObject:NCLRModListDirectory()];
+    BOOL original = [profile isEqualToString:@"26.3"];
+    if (original) [folders addObject:[[self instanceDirectory] stringByAppendingPathComponent:@"mods-java"]];
+    for (NSString *folder in folders) {
+        BOOL ordinary = [folder isEqualToString:normal];
+        for (NSString *file in [NSFileManager.defaultManager contentsOfDirectoryAtPath:folder error:nil]) {
+            if (![file.pathExtension.lowercaseString isEqualToString:@"hmod"]) continue;
+            NSString *path = [folder stringByAppendingPathComponent:file];
+            NSDictionary *info = NCLRLocalModInfo(path);
+            BOOL converted = [info[@"jarProfile"] boolValue];
+            if (converted) {
+                if (![info[@"jarVersion"] isEqual:profile] || (ordinary && !original)) continue;
+            } else if (!ordinary) {
+                continue;
+            }
+            NCLRMod *mod = [[NCLRMod alloc] init];
+            mod.name = file;
+            mod.path = path;
+            NSDictionary *attributes = [NSFileManager.defaultManager attributesOfItemAtPath:path error:nil];
+            mod.fileNumber = attributes[NSFileSystemFileNumber];
+            mod.size = [attributes[NSFileSize] unsignedLongLongValue];
+            mod.jarProfile = converted;
+            mod.identifier = NCLRString(info[@"id"]) ?: file.stringByDeletingPathExtension;
+            mod.versionMismatch = [info[@"versionMismatch"] boolValue];
+            NSNumber *state = switches[mod.identifier];
+            mod.enabled = state.boolValue;
+            [self.mods addObject:mod];
         }
-        NSString *path = [self.modsDirectory stringByAppendingPathComponent:file];
-        NSDictionary *attributes = [[NSFileManager defaultManager] attributesOfItemAtPath:path error:nil];
-        NCLRMod *mod = [[NCLRMod alloc] init];
-        mod.name = file;
-        mod.path = path;
-        mod.size = [attributes[NSFileSize] unsignedLongLongValue];
-        NSDictionary *info = NCLRLocalModInfo(path);
-        mod.identifier = NCLRString(info[@"id"]) ?: file.stringByDeletingPathExtension;
-        mod.versionMismatch = [info[@"versionMismatch"] boolValue];
-        NSNumber *gameSwitch = switches[mod.identifier];
-        mod.enabled = gameSwitch != nil ? gameSwitch.boolValue : [enabled[file] boolValue];
-        [self.mods addObject:mod];
     }
     [self.mods sortUsingComparator:^NSComparisonResult(NCLRMod *a, NCLRMod *b) {
-        return [a.name localizedCaseInsensitiveCompare:b.name];
+        NSComparisonResult order = [a.name localizedCaseInsensitiveCompare:b.name];
+        return order == NSOrderedSame ? [a.path compare:b.path] : order;
     }];
 }
 
-- (BOOL)importModAtURL:(NSURL *)url error:(NSString **)error {
-    if (![url.pathExtension.lowercaseString isEqualToString:@"hmod"]) {
-        if (error) {
-            *error = @"NCLR 只加载 .hmod 模组；Java .jar 需要先用 horizon-port-pack 移植。";
+- (NSString *)importFabricJar:(NSURL *)url error:(NSString **)error {
+    NSFileManager *files = NSFileManager.defaultManager;
+    NSString *folder = NCLRModListDirectory();
+    BOOL report = [url.pathExtension.lowercaseString isEqualToString:@"tsv"];
+    NSString *originals = [folder stringByAppendingPathComponent:report ? @"reports" : @"originals"];
+    for (NSString *directory in @[NCLRJavaRoot(), folder, originals]) {
+        if ([files destinationOfSymbolicLinkAtPath:directory error:NULL]) {
+            if (error) *error = @"无法将 JAR 保存到符号链接目录。";
+            return nil;
         }
-        return NO;
+    }
+    // Convert the very copy we keep. Neither staging file is visible to mod discovery.
+    NSString *temporaryName = [NSUUID.UUID.UUIDString stringByAppendingPathExtension:@"hmod"];
+    NSString *temporary = [NSTemporaryDirectory() stringByAppendingPathComponent:temporaryName];
+    NSString *jar = [temporary.stringByDeletingPathExtension stringByAppendingPathExtension:report ? @"tsv" : @"jar"];
+    NSError *problem = nil;
+    @try {
+        BOOL scoped = [url startAccessingSecurityScopedResource];
+        NSDictionary *attributes = [files attributesOfItemAtPath:url.path error:&problem];
+        BOOL regular = [attributes[NSFileType] isEqual:NSFileTypeRegular];
+        // Mirror the converter's limit before allocating space for the copy.
+        BOOL oversized = [attributes[NSFileSize] unsignedLongLongValue] > (report ? 2ULL : 256ULL) * 1024 * 1024;
+        BOOL copied = regular && !oversized && [files copyItemAtURL:url
+            toURL:[NSURL fileURLWithPath:jar] error:&problem];
+        if (scoped) [url stopAccessingSecurityScopedResource];
+        if (!copied) {
+            if (error) *error = oversized ? (report ? @"状态表文件不能超过 2 MiB。" : @"单个 JAR 文件不能超过 256 MiB。")
+                                          : (problem.localizedDescription ?: @"无法复制原始 JAR。");
+            return nil;
+        }
+        uint8_t duck = 0;
+        char *failure = horizon_ios_convert_fabric_item(jar.fileSystemRepresentation,
+                                                       temporary.fileSystemRepresentation, &duck);
+        if (failure) {
+            if (error) *error = [NSString stringWithUTF8String:failure];
+            nclr_community_free(failure);
+            return nil;
+        }
+        NSDictionary *converted = NCLRLocalModInfo(temporary);
+        NSString *identifier = NCLRString(converted[@"id"]);
+        if (identifier.length == 0) {
+            if (error) *error = @"JAR 未提供有效的 Fabric 模组 ID。";
+            return nil;
+        }
+        NSString *name = [identifier stringByAppendingString:@".hmod"];
+        NSString *destination = [folder stringByAppendingPathComponent:name];
+        BOOL exists = [files fileExistsAtPath:destination];
+        BOOL identical = exists && [files contentsEqualAtPath:temporary andPath:destination];
+        if (exists && !identical && !horizon_ios_fabric_codec_upgrade(
+                destination.fileSystemRepresentation, temporary.fileSystemRepresentation)) {
+            if (error) *error = @"已有同名模组且内容不同，请备份并移走后再导入。";
+            return nil;
+        }
+
+        // A reimport also fills in missing originals for older installations.
+        if (![files createDirectoryAtPath:originals withIntermediateDirectories:YES attributes:nil error:&problem]) {
+            if (error) *error = problem.localizedDescription;
+            return nil;
+        }
+        NSString *filename = url.lastPathComponent;
+        NSString *archive = [originals stringByAppendingPathComponent:filename];
+        NSUInteger suffix = 2;
+        while ([files fileExistsAtPath:archive]) {
+            if ([[files attributesOfItemAtPath:archive error:nil][NSFileType] isEqual:NSFileTypeRegular] &&
+                [files contentsEqualAtPath:jar andPath:archive]) {
+                archive = nil; // Already saved. Never remove this file on rollback.
+                break;
+            }
+            archive = [originals stringByAppendingPathComponent:[NSString stringWithFormat:@"%@ (%lu).%@",
+                filename.stringByDeletingPathExtension, (unsigned long)suffix++, filename.pathExtension]];
+        }
+        if (archive && ![files moveItemAtPath:jar toPath:archive error:&problem]) {
+            if (error) *error = problem.localizedDescription;
+            return nil;
+        }
+        if (identical) return destination;
+        BOOL installed;
+        if (exists) {
+            NSString *backup = [NSString stringWithFormat:@"%@.%@.bak", name, NSUUID.UUID.UUIDString];
+            installed = [files replaceItemAtURL:[NSURL fileURLWithPath:destination]
+                                  withItemAtURL:[NSURL fileURLWithPath:temporary]
+                                 backupItemName:backup
+                                        options:NSFileManagerItemReplacementWithoutDeletingBackupItem
+                               resultingItemURL:nil error:&problem];
+        } else {
+            installed = [files moveItemAtPath:temporary toPath:destination error:&problem];
+        }
+        if (installed) return destination;
+        if (archive) [files removeItemAtPath:archive error:nil];
+        if (error) *error = problem.localizedDescription;
+        return nil;
+    } @finally {
+        [files removeItemAtPath:jar error:nil];
+        [files removeItemAtPath:temporary error:nil];
+    }
+}
+
+- (NSString *)importModAtURL:(NSURL *)url error:(NSString **)error {
+    if ([url.pathExtension.lowercaseString isEqualToString:@"tsv"] && ![self.javaNativeProfile isEqual:@"1.21.1"]) {
+        if (error) *error = @"方块状态表需要 Fabric1.21.1 实例。";
+        return nil;
+    }
+    if ([@[@"jar", @"tsv"] containsObject:url.pathExtension.lowercaseString]) {
+        if (!self.javaNativeServer) {
+            if (error) *error = @"请先在实例页选择 Fabric 实例。";
+            return nil;
+        }
+        return [self importFabricJar:url error:error];
+    }
+    if (![url.pathExtension.lowercaseString isEqualToString:@"hmod"]) {
+        if (error) *error = self.javaNativeServer
+            ? [NSString stringWithFormat:@"请选择 .hmod 或支持的 Fabric %@ JAR。", self.javaNativeProfile]
+            : @"请选择 .hmod 模组。";
+        return nil;
     }
     BOOL scoped = [url startAccessingSecurityScopedResource];
-    NSString *destination = [self.modsDirectory stringByAppendingPathComponent:url.lastPathComponent];
-    [[NSFileManager defaultManager] removeItemAtPath:destination error:nil];
+    NSDictionary *info = NCLRLocalModInfo(url.path);
+    BOOL converted = [info[@"jarProfile"] boolValue];
+    NSString *folder = converted ? NCLRModListDirectory() : self.modsDirectory;
+    NSString *destination = [folder stringByAppendingPathComponent:url.lastPathComponent];
+    if (converted && ![info[@"jarVersion"] isEqual:self.javaNativeProfile]) {
+        if (scoped) [url stopAccessingSecurityScopedResource];
+        if (error) *error = [NSString stringWithFormat:@"请先选择 Fabric%@ 实例。", info[@"jarVersion"]];
+        return nil;
+    }
+    NSFileManager *files = NSFileManager.defaultManager;
     NSError *copyError = nil;
-    BOOL ok = [[NSFileManager defaultManager] copyItemAtURL:url toURL:[NSURL fileURLWithPath:destination]
-                                                       error:&copyError];
+    BOOL ok = [url.path.stringByStandardizingPath isEqualToString:destination.stringByStandardizingPath] ||
+              [files contentsEqualAtPath:url.path andPath:destination];
+    if (!ok && [files fileExistsAtPath:destination]) {
+        if (converted || [NCLRLocalModInfo(destination)[@"jarProfile"] boolValue]) {
+            if (scoped) [url stopAccessingSecurityScopedResource];
+            if (error) *error = @"已有同名模组且内容不同，请备份并移走后再导入。";
+            return nil;
+        }
+        [files removeItemAtPath:destination error:&copyError];
+    }
+    if (!ok && !copyError) {
+        ok = [files copyItemAtURL:url toURL:[NSURL fileURLWithPath:destination] error:&copyError];
+    }
     if (scoped) {
         [url stopAccessingSecurityScopedResource];
     }
     if (!ok && error) {
         *error = copyError.localizedDescription ?: @"无法导入模组";
     }
-    if (ok) {
-        [self reloadMods];
-        for (NCLRMod *mod in self.mods) {
-            if ([mod.name isEqualToString:url.lastPathComponent]) {
-                [self setMod:mod enabled:YES];
-                break;
-            }
-        }
-    }
-    return ok;
+    return ok ? destination : nil;
 }
 
-- (void)deleteMod:(NCLRMod *)mod {
-    NCLRWriteModSwitch(mod.identifier, NO, YES);
-    [[NSFileManager defaultManager] removeItemAtPath:mod.path error:nil];
-    [self reloadMods];
+- (NSArray<NSString *> *)deleteMods:(NSArray<NCLRMod *> *)selected {
+    // The sheet holds the exact rows the user confirmed, even if the list is refreshed.
+    NSSet *current = [NSSet setWithArray:self.mods];
+    NSFileManager *files = NSFileManager.defaultManager;
+    NSMutableArray<NSString *> *failures = [NSMutableArray array];
+    NSMutableArray<NCLRMod *> *removed = [NSMutableArray array];
+    NSMutableSet<NSString *> *identifiers = [NSMutableSet set];
+    for (NCLRMod *mod in selected) {
+        NSError *problem = nil;
+        NSDictionary *attributes = [files attributesOfItemAtPath:mod.path error:&problem];
+        if (![current containsObject:mod] || ![attributes[NSFileType] isEqual:NSFileTypeRegular] ||
+            ![mod.fileNumber isEqual:attributes[NSFileSystemFileNumber]] ||
+            mod.size != [attributes[NSFileSize] unsignedLongLongValue]) {
+            [failures addObject:[NSString stringWithFormat:@"%@ · %@", mod.name,
+                problem.localizedDescription ?: @"文件或列表已变化，请刷新后重试"]];
+            continue;
+        }
+        if (![files removeItemAtPath:mod.path error:&problem]) {
+            [failures addObject:[NSString stringWithFormat:@"%@ · %@", mod.name, problem.localizedDescription]];
+            continue;
+        }
+        [removed addObject:mod];
+        [identifiers addObject:mod.identifier];
+    }
+    if (removed.count) {
+        [self.mods removeObjectsInArray:removed];
+        // An ordinary HMOD and a converted JAR can share an identifier.
+        for (NCLRMod *remaining in self.mods) [identifiers removeObject:remaining.identifier];
+        if (!NCLRUpdateModSwitches(identifiers, nil)) [failures addObject:@"无法更新模组启用配置"];
+    }
+    return failures;
 }
 
 - (void)setMod:(NCLRMod *)mod enabled:(BOOL)enabled {
-    NSMutableDictionary *values = [[[NSUserDefaults standardUserDefaults]
-        dictionaryForKey:@"NCLRModsEnabled"] mutableCopy] ?: [NSMutableDictionary dictionary];
-    values[mod.name] = @(enabled);
-    [[NSUserDefaults standardUserDefaults] setObject:values forKey:@"NCLRModsEnabled"];
-    NCLRWriteModSwitch(mod.identifier, enabled, NO);
-    mod.enabled = enabled;
+    if ([self.mods containsObject:mod] && NCLRUpdateModSwitches([NSSet setWithObject:mod.identifier], @(enabled))) {
+        mod.enabled = enabled;
+    }
 }
 @end
 
@@ -6296,11 +7039,20 @@ static NSArray<NSDictionary *> *NCLRLauncherVersionRows(BOOL home) {
     NSMutableArray *rows = [NSMutableArray arrayWithCapacity:store.versions.count];
     [store.versions enumerateObjectsUsingBlock:^(NCLRVersion *version, NSUInteger index, BOOL *stop) {
         BOOL current = [version.identifier isEqualToString:store.selectedVersion];
-        NSString *detail = [NSString stringWithFormat:@"%@ · %@", version.gameVersion, version.loader];
-        if (!home) detail = [detail stringByAppendingFormat:@" · %@", version.installed ? @"已安装" : @"仅配置"];
-        NSString *badge = current ? @"当前" : version.installed ? @"已安装" : @"配置";
+        NSString *detail = version.javaProfile
+            ? [NSString stringWithFormat:@"Fabric%@ · 仅多人游戏", version.gameVersion] : @"Native26.3";
+        if (!home) detail = [detail stringByAppendingFormat:@"\n%@ · %@ · %@",
+            version.useSharedResources ? @"共享资源" : @"独立资源",
+            version.useSharedKeymap ? @"共享按键" : @"独立按键",
+            version.useSharedGameSettings ? @"共享游戏设置" : @"独立游戏设置"];
+        NSString *badge = current ? @"当前" : version.installed ? @"已创建" : @"配置";
+        NSString *iconPath = [[NCLRStore.shared.versionsDirectory stringByAppendingPathComponent:version.identifier]
+            stringByAppendingPathComponent:@"icon.png"];
+        UIImage *icon = [UIImage imageWithContentsOfFile:iconPath];
         [rows addObject:@{@"id": version.identifier, @"title": version.name, @"detail": detail,
-                          @"index": @(index), @"current": @(current), @"badge": badge}];
+                          @"index": @(index), @"current": @(current), @"badge": badge,
+                          @"icon": icon ?: [NSNull null], @"canEdit": @YES,
+                          @"canDelete": @(store.versions.count > 1)}];
     }];
     return rows;
 }
@@ -6629,19 +7381,38 @@ static NSData *NCLRGameIdentity(NSDictionary *account, NSString *token) {
     // Reopening a save under a different set of loaded mods can lose its
     // custom blocks. Compare the launch selection and installed file metadata.
     NSFileManager *files = NSFileManager.defaultManager;
-    NSString *directory = NCLRStore.shared.modsDirectory;
-    NSArray *names = [files contentsOfDirectoryAtPath:directory error:nil];
-    if (!names) return nil;
     NSMutableArray *mods = [NSMutableArray array];
-    for (NSString *name in [names sortedArrayUsingSelector:@selector(compare:)]) {
-        if (![name.pathExtension.lowercaseString isEqualToString:@"hmod"]) continue;
-        NSString *path = [directory stringByAppendingPathComponent:name];
-        NSDictionary *attrs = [files attributesOfItemAtPath:path error:nil];
-        if (!attrs) return nil;
-        [mods addObject:@[name, attrs[NSFileSize] ?: @0, attrs[NSFileSystemFileNumber] ?: @0,
-                          @([attrs[NSFileModificationDate] timeIntervalSince1970])]];
+    NSMutableArray *directories = [NSMutableArray arrayWithObject:NCLRStore.shared.modsDirectory];
+    if (NCLRStore.shared.javaNativeServer) {
+        NSString *directory = NCLRModListDirectory();
+        [directories addObject:directory];
+        NSString *choices = [directory stringByAppendingPathComponent:@"semantic/choices.json"];
+        NSDictionary *attrs = [files attributesOfItemAtPath:choices error:nil];
+        if (attrs) {
+            if (![attrs[NSFileType] isEqual:NSFileTypeRegular] ||
+                [attrs[NSFileSize] unsignedLongLongValue] > 1024 * 1024) return nil;
+            NSData *data = [NSData dataWithContentsOfFile:choices];
+            if (!data) return nil;
+            unsigned char hash[CC_SHA256_DIGEST_LENGTH];
+            CC_SHA256(data.bytes, (CC_LONG)data.length, hash);
+            [mods addObject:@[choices, [[NSData dataWithBytes:hash length:sizeof hash] base64EncodedStringWithOptions:0]]];
+        }
     }
-    NSArray *values = @[NCLRStore.shared.selectedVersion ?: @"", mods, NCLRReadModSwitches(),
+    for (NSString *directory in directories) {
+        NSArray *names = [files contentsOfDirectoryAtPath:directory error:nil];
+        if (!names) return nil;
+        for (NSString *name in [names sortedArrayUsingSelector:@selector(compare:)]) {
+            if (![name.pathExtension.lowercaseString isEqualToString:@"hmod"]) continue;
+            NSString *path = [directory stringByAppendingPathComponent:name];
+            NSDictionary *attrs = [files attributesOfItemAtPath:path error:nil];
+            if (!attrs) return nil;
+            [mods addObject:@[directory, name, attrs[NSFileSize] ?: @0, attrs[NSFileSystemFileNumber] ?: @0,
+                              @([attrs[NSFileModificationDate] timeIntervalSince1970])]];
+        }
+    }
+    NCLRVersion *instance = NCLRStore.shared.selected;
+    NSArray *values = @[instance.storageID, instance.identifier, instance.loader, instance.gameVersion,
+                        @(instance.useSharedResources), @(instance.useSharedKeymap), @(instance.useSharedGameSettings), mods, NCLRReadModSwitches(NCLRModSwitchesPath()),
                         @(NCLRGuestStackMiB()), @(NCLRWasmMemoryMib()), @(NCLRReadCallBudget()),
                         NCLRActiveTouchController(), @(NCLRMoreServerVersionsEnabled()),
                         account[@"key"] ?: @"", account[@"type"] ?: @"",
@@ -6657,6 +7428,7 @@ static NSData *NCLRGameIdentity(NSDictionary *account, NSString *token) {
 // Retained by the one display link until winit actually returns. Pausing the
 // link stops polling on the launcher without installing a second run loop.
 static __weak NCLRDisplayCadence *NCLRActiveGame;
+static NSString *NCLRRunningInstanceID;
 
 static void NCLRStartGameGyro(UIWindowScene *scene) {
     NCLRInputPreferences *input = NCLRInputPreferences.shared;
@@ -6705,6 +7477,7 @@ static void NCLRShowLauncher(NCLRDisplayCadence *cadence, CADisplayLink *link) {
     launcher.userInteractionEnabled = YES;
     [launcher makeKeyAndVisible];
     game.hidden = YES;
+    [NCLRStore.shared captureSharedSettings];
     if (cadence.didReturn) cadence.didReturn();
     NCLRLog(@"game session dropped: footprint=%.1fMB", NCLRLaunchMemoryNow().footprint_mb);
 }
@@ -6747,6 +7520,7 @@ static BOOL NCLRResumeTitle(UIWindow *launcher) {
     NSInteger screenLimit = launcherWindow.screen.maximumFramesPerSecond;
     BOOL highRefresh = screenLimit >= 120 && !NSProcessInfo.processInfo.isLowPowerModeEnabled;
     setenv("HORIZON_IOS_FPS", highRefresh ? "120" : "60", 1);
+    [NCLRStore.shared syncJavaNativeProfile];
     setenv("HORIZON_OLDER_SERVERS", NCLRMoreServerVersionsEnabled() ? "1" : "0", 1);
     unsetenv("HORIZON_NO_AUDIO");
     NCLRGameAudioActive = YES;
@@ -6770,6 +7544,7 @@ static BOOL NCLRResumeTitle(UIWindow *launcher) {
     NCLRInputPreferences *input = NCLRInputPreferences.shared;
     cadence.display = display;
     NCLRActiveGame = cadence;
+    NCLRRunningInstanceID = NCLRStore.shared.selected.storageID;
     horizon_ios_attach_launcher();
     NCLRStartGameGyro(launcherWindow.windowScene);
     // The engine reports load failures on stderr; on a phone that goes to the
@@ -6892,6 +7667,8 @@ static BOOL NCLRResumeTitle(UIWindow *launcher) {
     cadence.loading = nil;
     unsetenv("NCLR_PHYSICAL_MIB");
     NCLRActiveGame = nil;
+    NCLRRunningInstanceID = nil;
+    [NCLRStore.shared captureSharedSettings];
     NCLRPauseGameServices();
     unsetenv("NCLR_LIMIT_MIB");
     NCLRLaunchProbeStop();
@@ -6915,7 +7692,7 @@ static BOOL NCLRResumeTitle(UIWindow *launcher) {
 @end
 
 static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *extensions) {
-    NSString *directory = [NCLRDocuments() stringByAppendingPathComponent:name];
+    NSString *directory = [NCLRStore.shared resourceDirectoryNamed:name];
     NSFileManager *files = NSFileManager.defaultManager;
     NSMutableArray *matches = [NSMutableArray array];
     for (NSString *file in [files contentsOfDirectoryAtPath:directory error:nil]) {
@@ -7053,9 +7830,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     NCLRAuth *auth = NCLRAuth.shared;
     NSDictionary *account = auth.selectedAccount;
     NCLRPlayerStage *stage = [[NCLRPlayerStage alloc] initWithFrame:CGRectZero skyIsland:YES];
-    NSString *game = selected.gameVersion ?: @"26.3";
-    NSString *loader = selected.loader ?: @"Vanilla";
-    NSString *state = selected.installed ? @"已安装" : @"配置文件";
+
     self.prepareStatus = NCLRResourcePreparer.shared.preparing ? NCLRResourcePreparer.shared.lastLine : nil;
     __weak typeof(self) weakSelf = self;
     self.view.clipsToBounds = NO;
@@ -7065,8 +7840,9 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     self.sceneView.isAccessibilityElement = NO;
     [self.view addSubview:self.sceneView];
     [self hostPage:@"home" values:@{
-        @"title": selected.name ?: @"Minecraft 26.3",
-        @"subtitle": [NSString stringWithFormat:@"%@ · %@ · %@", game, loader, state],
+        @"title": selected.name ?: @"Native26.3",
+        @"subtitle": store.javaNativeServer ? [NSString stringWithFormat:@"Fabric%@ · 仅多人游戏", selected.gameVersion]
+            : @"Native26.3 · 单人及多人游戏",
         @"playerView": stage,
         @"appearancePreview": @(self.appearancePreview),
         @"versionCount": [NSString stringWithFormat:@"%lu", (unsigned long)store.versions.count],
@@ -7267,12 +8043,19 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
         // Never enter horizon_ios_run twice, even if a second tap was queued.
         if (![NCLRActiveGame.gameIdentity isEqual:identity]) {
             [self showLaunchError:@"账号、模组或启动配置已变更，或无法核对。请完全关闭并重新打开 NCLR 后再启动游戏。"];
+        } else if (![NCLRStore.shared prepareGameSettings]) {
+            [self showLaunchError:@"无法同步实例的游戏设置或资源配置，请检查文件权限和可用空间。"];
         } else if (!NCLRResumeTitle(self.view.window)) {
+            [NCLRStore.shared captureSharedSettings];
             [self showLaunchError:@"游戏窗口暂时无法恢复，请回到前台后重试。"];
         }
         return;
     }
 
+    if (![NCLRStore.shared prepareRuntimeLinks]) {
+        [self showLaunchError:@"无法打开实例目录，请检查文件权限和可用空间。"];
+        return;
+    }
     NSString *touchController = NCLRActiveTouchController();
     NSError *touchError = nil;
     BOOL touchReady = YES;
@@ -7287,7 +8070,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     }
     // The engine owns options.txt and horizon-graphics.txt. Display cadence
     // is a hint for frame generation, independent of the player's FPS limit.
-    NSString *game = NCLRDocuments();
+    NSString *game = [NCLRStore.shared instanceDirectory];
     NCLRCreateDirectory(game);
     // The engine reads the wasm memory limit from horizon-mods.txt when it loads mods.
     NCLRWriteWasmMemoryCap(NCLRWasmMemoryMib());
@@ -7343,6 +8126,11 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
             setenv("HORIZON_OFFLINE_CAPE", capePath.UTF8String, 1);
         }
     }
+    if (![NCLRStore.shared prepareGameSettings]) {
+        [files removeItemAtPath:sessionPath error:nil];
+        [self showLaunchError:@"无法同步实例的游戏设置或资源配置，请检查文件权限和可用空间。"];
+        return;
+    }
     UIWindow *window = self.view.window;
     NCLRGameLoading *loading = [NCLRGameLoading new];
     loading.gameIdentity = identity;
@@ -7360,6 +8148,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
         if (!loading.overlay || !window.windowScene || self.viewIfLoaded.window != window ||
             window.windowScene.activationState != UISceneActivationStateForegroundActive) {
             [loading dismissLoading];
+            [NCLRStore.shared captureSharedSettings];
             unsetenv("HORIZON_SESSION_FILE");
             [files removeItemAtPath:sessionPath error:nil];
             [self updateLaunchControlsAnimated:NO];
@@ -7425,6 +8214,10 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     } action:^(NSString *action, NSDictionary *values) {
         if ([action isEqual:@"add"]) [weakSelf addVersion];
         else if ([action isEqual:@"select"]) [weakSelf selectVersionAtIndex:[values[@"index"] integerValue]];
+        else if ([action isEqual:@"edit"]) [weakSelf editVersionAtIndex:[values[@"index"] integerValue]];
+        else if ([action isEqual:@"delete"]) [weakSelf deleteVersionAtIndex:[values[@"index"] integerValue]];
+        else if ([action isEqual:@"move"]) [weakSelf moveVersionFrom:[values[@"from"] integerValue]
+                                                                  to:[values[@"to"] integerValue]];
         else if ([action isEqual:@"cancel"]) [weakSelf cancelPrepareTapped];
     }];
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
@@ -7453,30 +8246,117 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
 }
 
 - (void)addVersion {
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"添加版本"
-                                                                   message:@"创建本地配置。真实文件安装会由游戏端完成。"
-                                                            preferredStyle:UIAlertControllerStyleAlert];
-    [alert addTextFieldWithConfigurationHandler:^(UITextField *field) {
-        field.placeholder = @"名称，例如 Fabric 26.3";
+    [self presentInstanceEditor:nil];
+}
+
+- (void)presentInstanceEditor:(NCLRVersion *)version {
+    UIImage *instanceIcon = nil;
+    if (version) {
+        NSString *iconPath = [[[NCLRStore.shared.versionsDirectory
+            stringByAppendingPathComponent:version.identifier]
+            stringByAppendingPathComponent:@"icon.png"] copy];
+        instanceIcon = [UIImage imageWithContentsOfFile:iconPath];
+    }
+    NSDictionary *values = @{
+        @"editing": @(version != nil),
+        @"name": version.name ?: @"",
+        @"profile": version.javaProfile.length ? [NSString stringWithFormat:@"fabric%@", version.javaProfile]
+                                                : @"native26.3",
+        @"useSharedResources": @(version ? version.useSharedResources : YES),
+        @"useSharedKeymap": @(version ? version.useSharedKeymap : YES),
+        @"useSharedGameSettings": @(version.useSharedGameSettings),
+        @"icon": instanceIcon ?: [NSNull null],
+    };
+    __weak typeof(self) weakSelf = self;
+    UIViewController *editor = [NCLRLauncherPageContent makeInstanceEditorWithValues:values
+        colors:NCLRLauncherPageColors()
+        action:^(NSString *action, NSDictionary *values) {
+            if (![action isEqual:@"saveInstance"]) return;
+            NCLRVersionsController *controller = weakSelf;
+            if (!controller) return;
+            [controller saveInstance:values editing:version];
+        }];
+    editor.modalPresentationStyle = UIModalPresentationPageSheet;
+    [self presentViewController:editor animated:YES completion:nil];
+}
+
+- (void)showInstanceError:(NSString *)message {
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"无法完成操作" message:message
+        preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleCancel handler:nil]];
+    [(self.presentedViewController ?: self) presentViewController:alert animated:YES completion:nil];
+}
+
+- (BOOL)canModifyInstance:(NCLRVersion *)version {
+    if ([version.storageID isEqual:NCLRRunningInstanceID]) {
+        [self showInstanceError:@"该实例仍在运行。请完全关闭并重新打开 NCLR 后再修改。"];
+        return NO;
+    }
+    if (![NCLRStore.shared captureSharedSettings]) {
+        [self showInstanceError:@"上次游戏设置尚未保存，请检查文件和可用空间后重试。"];
+        return NO;
+    }
+    NSString *home = [NCLRStore.shared.versionsDirectory stringByAppendingPathComponent:version.identifier];
+    if ([NCLRDownloadCenterController hasPendingInstallForHome:home] || [NCLRSemanticReview isBusyForHome:home]) {
+        [self showInstanceError:@"该实例还有下载或转换任务。请等待任务完成或取消后重试。"];
+        return NO;
+    }
+    return YES;
+}
+
+- (void)saveInstance:(NSDictionary *)values editing:(NCLRVersion *)editing {
+    if (editing && ![self canModifyInstance:editing]) return;
+    NSString *name = NCLRString(values[@"name"]);
+    NSString *profile = NCLRString(values[@"profile"]) ?: @"native26.3";
+    BOOL sharedResources = [values[@"useSharedResources"] boolValue];
+    BOOL sharedKeymap = [values[@"useSharedKeymap"] boolValue];
+    BOOL sharedGameSettings = [values[@"useSharedGameSettings"] boolValue];
+    UIImage *icon = [values[@"icon"] isKindOfClass:UIImage.class] ? values[@"icon"] : nil;
+    BOOL success = editing
+        ? [NCLRStore.shared updateVersion:editing name:name profile:profile sharedResources:sharedResources
+                              sharedKeymap:sharedKeymap sharedGameSettings:sharedGameSettings icon:icon]
+        : [NCLRStore.shared addVersionNamed:name profile:profile sharedResources:sharedResources
+                              sharedKeymap:sharedKeymap sharedGameSettings:sharedGameSettings icon:icon] != nil;
+    if (!success) {
+        [self showInstanceError:@"实例名称不能以点开头、包含斜杠或冒号。请检查名称、目录和可用空间。"];
+        return;
+    }
+    [self dismissViewControllerAnimated:YES completion:^{
+        [self.pageContent updateValues:@{@"rows": NCLRLauncherVersionRows(NO)}];
     }];
-    [alert addTextFieldWithConfigurationHandler:^(UITextField *field) {
-        field.placeholder = @"游戏版本，例如 26.3";
-        field.text = @"26.3";
-    }];
-    [alert addTextFieldWithConfigurationHandler:^(UITextField *field) {
-        field.placeholder = @"加载器：Vanilla / Fabric / Forge / NeoForge";
-        field.text = @"Vanilla";
-    }];
+}
+
+- (void)editVersionAtIndex:(NSInteger)index {
+    if (index < 0 || index >= (NSInteger)NCLRStore.shared.versions.count) return;
+    NCLRVersion *version = NCLRStore.shared.versions[index];
+    if (![self canModifyInstance:version]) return;
+    [self presentInstanceEditor:version];
+}
+
+- (void)deleteVersionAtIndex:(NSInteger)index {
+    if (index < 0 || index >= (NSInteger)NCLRStore.shared.versions.count) return;
+    NCLRVersion *version = NCLRStore.shared.versions[index];
+    if (![self canModifyInstance:version]) return;
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"删除实例？"
+        message:[NSString stringWithFormat:@"将删除「%@」目录中的存档、模组、原始 JAR、独立资源和按键配置。共享文件会保留。此操作不可恢复。", version.name]
+        preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
-    [alert addAction:[UIAlertAction actionWithTitle:@"创建" style:UIAlertActionStyleDefault
-        handler:^(UIAlertAction *action) {
-            NSString *name = alert.textFields[0].text;
-            NSString *game = alert.textFields[1].text;
-            NSString *loader = alert.textFields[2].text;
-            [NCLRStore.shared addVersionNamed:name game:game loader:loader];
-            if (self.onDataChanged) self.onDataChanged();
-        }]];
+    [alert addAction:[UIAlertAction actionWithTitle:@"删除" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
+        if (![self canModifyInstance:version]) return;
+        if (![NCLRStore.shared deleteVersion:version]) {
+            [self showInstanceError:@"无法安全删除实例目录，已保留实例记录。"];
+            return;
+        }
+        [self.pageContent updateValues:@{@"rows": NCLRLauncherVersionRows(NO)}];
+    }]];
     [self presentViewController:alert animated:YES completion:nil];
+}
+
+- (void)moveVersionFrom:(NSInteger)from to:(NSInteger)to {
+    if (from < 0 || to < 0 || from == to) return;
+    [NCLRStore.shared moveVersionFrom:(NSUInteger)from to:(NSUInteger)to];
+    [self.pageContent updateValues:@{@"rows": NCLRLauncherVersionRows(NO)}];
+
 }
 
 - (void)selectVersionAtIndex:(NSInteger)index {
@@ -7484,7 +8364,8 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
         return;
     }
     [NCLRStore.shared selectVersion:NCLRStore.shared.versions[index]];
-    if (self.onDataChanged) self.onDataChanged();
+    [self.pageContent updateValues:@{@"rows": NCLRLauncherVersionRows(NO)}];
+
 }
 @end
 
@@ -7499,45 +8380,67 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     __weak typeof(self) weakSelf = self;
     [self hostPage:@"mods" values:@{
         @"title": @"模组",
-        @"empty": @"还没有模组。点击右上角导入 .hmod 文件；Java .jar 不会被 NCLR 加载。",
+        @"javaProfile": NCLRStore.shared.javaNativeProfile ?: @"",
+        @"empty": NCLRStore.shared.javaNativeServer
+            ? [NSString stringWithFormat:@"点击右上角导入 .hmod 或 Fabric %@ JAR。导入后会在本机分析兼容性，玩法由服务器处理。",
+                NCLRStore.shared.javaNativeProfile]
+            : @"点击右上角导入 .hmod 模组。",
         @"refusals": NCLRWasmRefusalText() ?: @"",
         @"rows": [self modRows],
     } action:^(NSString *action, NSDictionary *values) {
-        if ([action isEqual:@"import"]) [weakSelf importTapped];
+        if ([action isEqual:@"import"]) [weakSelf importMod];
+        else if ([action isEqual:@"semantic"]) [weakSelf showConversionReport:@[]];
         else if ([action isEqual:@"download"]) [weakSelf downloadTapped];
         else if ([action isEqual:@"details"]) [weakSelf showModAtIndex:[values[@"index"] integerValue]];
-        else if ([action isEqual:@"delete"]) [weakSelf confirmDeleteAtIndex:[values[@"index"] integerValue]];
+        else if ([action isEqual:@"delete"] && values[@"id"]) [weakSelf confirmDeleteModPaths:@[values[@"id"]]];
+        else if ([action isEqual:@"deleteSelectedMods"]) [weakSelf confirmDeleteModPaths:values[@"ids"]];
         else if ([action isEqual:@"toggle"]) [weakSelf setModAtIndex:[values[@"index"] integerValue]
                                                             enabled:[values[@"enabled"] boolValue]];
     }];
 
     if (NCLRStore.shared.mods.count) {
-        NCLRCommunityCoreRequest(NCLRDocuments(), @{@"op": @"inventory"}, ^(NSDictionary *result, __unused NSString *error) {
+        NCLRCommunityCoreRequest(NCLRInstanceHome(), @{@"op": @"inventory"}, ^(NSDictionary *result, __unused NSString *error) {
             NCLRModsController *page = weakSelf;
-            NSArray *names = result[@"versionMismatches"];
-            if (!page || ![names isKindOfClass:NSArray.class]) return;
-            page.versionWarnings = [NSSet setWithArray:names];
+            NSArray *ids = result[@"versionMismatchIds"];
+            if (!page || ![ids isKindOfClass:NSArray.class]) return;
+            page.versionWarnings = [NSSet setWithArray:ids];
             [page.pageContent updateValues:@{@"rows": [page modRows]}];
         });
     }
 }
 
+- (void)showConversionReport:(NSArray<NSString *> *)failures {
+    NSString *profile = NCLRStore.shared.javaNativeProfile;
+    if (!profile.length || self.presentedViewController) return;
+    UIViewController *controller = [NCLRSemanticReview controllerWithHome:NCLRInstanceHome()
+        profile:profile failures:failures];
+    [self presentViewController:controller animated:YES completion:nil];
+}
+
 - (NSArray *)modRows {
     NSMutableArray *rows = [NSMutableArray array];
     [NCLRStore.shared.mods enumerateObjectsUsingBlock:^(NCLRMod *mod, NSUInteger index, BOOL *stop) {
-        NSString *detail = [NSString stringWithFormat:@"horizon-mods/%@ · %llu KB", mod.name, mod.size / 1024];
-        BOOL warning = mod.versionMismatch || [self.versionWarnings containsObject:mod.name];
-        [rows addObject:@{@"id": mod.path, @"title": mod.name, @"detail": detail,
+        NSString *detail = [NSString stringWithFormat:@"%@/%@ · %llu KB",
+                            mod.path.stringByDeletingLastPathComponent.lastPathComponent, mod.name, mod.size / 1024];
+        BOOL warning = mod.versionMismatch || [self.versionWarnings containsObject:mod.identifier];
+        NSString *title = mod.jarProfile ? [mod.name.stringByDeletingPathExtension stringByAppendingString:@" · JAR"] : mod.name;
+        [rows addObject:@{@"id": mod.path, @"title": title, @"detail": detail,
                           @"warning": @(warning), @"index": @(index), @"enabled": @(mod.enabled)}];
     }];
     return rows;
 }
 
-- (void)importTapped {
+- (void)importMod {
+    UTType *hmod = [UTType typeWithFilenameExtension:@"hmod"];
+    if (!hmod) return;
+    UTType *jar = NCLRStore.shared.javaNativeServer ? [UTType typeWithFilenameExtension:@"jar"] : nil;
+    UTType *table = [NCLRStore.shared.javaNativeProfile isEqual:@"1.21.1"]
+        ? [UTType typeWithFilenameExtension:@"tsv"] : nil;
+    NSArray<UTType *> *types = jar ? (table ? @[hmod, jar, table] : @[hmod, jar]) : @[hmod];
     UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
-        initWithDocumentTypes:@[@"public.data"] inMode:UIDocumentPickerModeImport];
+        initForOpeningContentTypes:types asCopy:YES];
     picker.delegate = self;
-    picker.allowsMultipleSelection = NO;
+    picker.allowsMultipleSelection = YES;
     [self presentViewController:picker animated:YES completion:nil];
 }
 
@@ -7547,16 +8450,86 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
 
 - (void)documentPicker:(UIDocumentPickerViewController *)controller
     didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
-    NSString *error = nil;
-    if (![NCLRStore.shared importModAtURL:urls.firstObject error:&error]) {
-        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"导入失败"
-                                                                       message:error ?: @"无法导入"
-                                                                preferredStyle:UIAlertControllerStyleAlert];
+    if (!urls.count) return;
+    // Wait for the document picker to leave before presenting progress.
+    if (controller.isBeingDismissed && [controller.transitionCoordinator
+        animateAlongsideTransition:nil completion:^(__unused id<UIViewControllerTransitionCoordinatorContext> context) {
+            [self importModFiles:urls];
+        }]) return;
+    if (self.presentedViewController == controller) {
+        [controller dismissViewControllerAnimated:YES completion:^{ [self importModFiles:urls]; }];
+    } else {
+        [self importModFiles:urls];
+    }
+}
+
+- (void)importModFiles:(NSArray<NSURL *> *)urls {
+    // Keep the selected version fixed while the batch is being converted.
+    BOOL analyze = NCLRStore.shared.javaNativeServer && [urls indexOfObjectPassingTest:
+        ^BOOL(NSURL *url, NSUInteger idx, BOOL *stop) {
+            return [@[@"jar", @"tsv"] containsObject:url.pathExtension.lowercaseString];
+        }] != NSNotFound;
+    UIAlertController *progress = [UIAlertController alertControllerWithTitle:@"正在导入模组"
+        message:nil preferredStyle:UIAlertControllerStyleAlert];
+    [self presentViewController:progress animated:YES completion:^{
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            NSMutableDictionary<NSString *, NSString *> *installed = [NSMutableDictionary dictionary];
+            NSMutableArray<NSString *> *failures = [NSMutableArray array];
+            NSUInteger index = 0;
+            for (NSURL *url in urls) {
+                @autoreleasepool {
+                    NSString *status = [NSString stringWithFormat:@"%lu / %lu\n%@",
+                        (unsigned long)++index, (unsigned long)urls.count, url.lastPathComponent];
+                    dispatch_async(dispatch_get_main_queue(), ^{ progress.message = status; });
+                    NSString *error = nil;
+                    NSString *path = [NCLRStore.shared importModAtURL:url error:&error];
+                    if (path) {
+                        installed[path] = url.lastPathComponent;
+                    } else {
+                        [failures addObject:[NSString stringWithFormat:@"%@ · %@",
+                            url.lastPathComponent, error ?: @"无法导入"]];
+                    }
+                }
+            }
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [self finishModImport:installed failures:failures progress:progress analyze:analyze];
+            });
+        });
+    }];
+}
+
+- (void)finishModImport:(NSMutableDictionary<NSString *, NSString *> *)installed
+               failures:(NSMutableArray<NSString *> *)failures
+               progress:(UIAlertController *)progress
+                analyze:(BOOL)analyze {
+    // Scan the directory once for the whole batch. Repeated files enable one mod.
+    NSUInteger imported = 0;
+    if (installed.count) {
+        [NCLRStore.shared reloadMods];
+        for (NCLRMod *mod in NCLRStore.shared.mods) {
+            if (!installed[mod.path]) continue;
+            [NCLRStore.shared setMod:mod enabled:YES];
+            [installed removeObjectForKey:mod.path];
+            imported++;
+        }
+        for (NSString *file in installed.allValues) {
+            [failures addObject:[file stringByAppendingString:@" · 无法读取导入的模组"]];
+        }
+        [self.pageContent updateValues:@{@"rows": [self modRows]}];
+    }
+    [progress dismissViewControllerAnimated:YES completion:^{
+        if (analyze) {
+            [self showConversionReport:failures];
+            return;
+        }
+        if (!failures.count) return;
+        NSString *title = imported ? [NSString stringWithFormat:@"已导入 %lu 个模组，%lu 个文件失败",
+            (unsigned long)imported, (unsigned long)failures.count] : @"导入失败";
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:title
+            message:[failures componentsJoinedByString:@"\n"] preferredStyle:UIAlertControllerStyleAlert];
         [alert addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
         [self presentViewController:alert animated:YES completion:nil];
-        return;
-    }
-    if (self.onDataChanged) self.onDataChanged();
+    }];
 }
 
 - (void)showModAtIndex:(NSInteger)index {
@@ -7574,25 +8547,46 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     [self presentViewController:alert animated:YES completion:nil];
 }
 
-- (void)confirmDeleteAtIndex:(NSInteger)index {
-    if (index < 0 || index >= (NSInteger)NCLRStore.shared.mods.count) return;
-    NCLRMod *mod = NCLRStore.shared.mods[index];
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"删除模组？"
-        message:[NSString stringWithFormat:@"%@\n移除模组可能导致相关存档内容丢失，请先备份存档。", mod.name]
+- (void)confirmDeleteModPaths:(NSArray<NSString *> *)paths {
+    if (!paths.count) return;
+    NCLRStore *store = NCLRStore.shared;
+    NSSet *wanted = [NSSet setWithArray:paths];
+    NSMutableArray<NCLRMod *> *selected = [NSMutableArray array];
+    NSMutableArray<NSString *> *names = [NSMutableArray array];
+    // Only resolve paths against this page's inventory. Never delete a path from the UI directly.
+    for (NCLRMod *mod in store.mods) {
+        if (![wanted containsObject:mod.path]) continue;
+        [selected addObject:mod];
+        if (names.count < 5) [names addObject:mod.name];
+    }
+    if (selected.count != wanted.count) {
+        [self.pageContent updateValues:@{@"rows": [self modRows]}];
+        return;
+    }
+    NSString *version = store.selectedVersion;
+    NSString *title = selected.count == 1 ? @"删除模组？" :
+        [NSString stringWithFormat:@"删除所选的 %lu 个模组？", (unsigned long)selected.count];
+    NSMutableString *message = [[names componentsJoinedByString:@"\n"] mutableCopy];
+    if (selected.count > names.count) [message appendFormat:@"\n另有 %lu 个模组", (unsigned long)(selected.count - names.count)];
+    [message appendFormat:@"\n\n仅从实例「%@」移除。", store.selected.name];
+    [message appendString:@"\n\n移除模组可能导致相关存档内容丢失，请先备份存档。"];
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:title message:message
         preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
     [alert addAction:[UIAlertAction actionWithTitle:@"删除" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
-        NSError *problem = nil;
-        if (![NSFileManager.defaultManager removeItemAtPath:mod.path error:&problem]) {
-            UIAlertController *failure = [UIAlertController alertControllerWithTitle:@"删除失败"
-                message:problem.localizedDescription preferredStyle:UIAlertControllerStyleAlert];
-            [failure addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
-            [self presentViewController:failure animated:YES completion:nil];
-            return;
-        }
-        [NCLRStore.shared deleteMod:mod];
+        if (![version isEqual:store.selectedVersion]) return;
+        NSUInteger before = store.mods.count;
+        NSArray<NSString *> *failures = [store deleteMods:selected];
+        NSUInteger deleted = before - store.mods.count;
+        if (failures.count) [store reloadMods];
         [self.pageContent updateValues:@{@"rows": [self modRows]}];
-        if (self.onDataChanged) self.onDataChanged();
+        if (!failures.count) return;
+        NSString *result = deleted ? [NSString stringWithFormat:@"已删除 %lu 个模组，部分操作失败", (unsigned long)deleted]
+                                   : @"删除失败";
+        UIAlertController *failure = [UIAlertController alertControllerWithTitle:result
+            message:[failures componentsJoinedByString:@"\n"] preferredStyle:UIAlertControllerStyleAlert];
+        [failure addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
+        [self presentViewController:failure animated:YES completion:nil];
     }]];
     [self presentViewController:alert animated:YES completion:nil];
 }
@@ -7614,9 +8608,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
 
 @implementation NCLRPackController
 - (NSString *)directoryPath {
-    NSString *path = [NCLRDocuments() stringByAppendingPathComponent:self.directoryName ?: @""];
-    NCLRCreateDirectory(path);
-    return path;
+    return [NCLRStore.shared resourceDirectoryNamed:self.directoryName ?: @""];
 }
 
 - (BOOL)acceptsURL:(NSURL *)url {
@@ -7630,7 +8622,17 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
 }
 
 - (NSArray<NSString *> *)sortedPackFiles {
-    NSArray<NSString *> *files = NCLRPackFiles(self.directoryName, self.extensions);
+    NSString *directory = self.directoryPath;
+    NSMutableArray<NSString *> *files = [NSMutableArray array];
+    for (NSString *file in [NSFileManager.defaultManager contentsOfDirectoryAtPath:directory error:nil]) {
+        BOOL folder = NO;
+        NSString *path = [directory stringByAppendingPathComponent:file];
+        if ([file hasPrefix:@"."]) continue;
+        if ([NSFileManager.defaultManager fileExistsAtPath:path isDirectory:&folder] &&
+            (folder || [self.extensions containsObject:file.pathExtension.lowercaseString])) {
+            [files addObject:file];
+        }
+    }
     return [files sortedArrayUsingSelector:@selector(localizedCaseInsensitiveCompare:)];
 }
 
@@ -8797,6 +9799,13 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     motion.accessibilityLabel = @"页面切换模糊效果";
     [motion addTarget:self action:@selector(pageBlurChanged:) forControlEvents:UIControlEventValueChanged];
 
+    UISwitch *gameSettings = [[UISwitch alloc] init];
+    gameSettings.on = NCLRStore.shared.selected.useSharedGameSettings;
+    gameSettings.onTintColor = NCLRAccent();
+    gameSettings.accessibilityLabel = @"使用共享游戏设置";
+    gameSettings.accessibilityIdentifier = @"nclr.settings.sharedGameSettings";
+    [gameSettings addTarget:self action:@selector(sharedGameSettingsChanged:) forControlEvents:UIControlEventValueChanged];
+
     UISwitch *moreVersions = [[UISwitch alloc] init];
     moreVersions.on = NCLRMoreServerVersionsEnabled();
     moreVersions.onTintColor = NCLRAccent();
@@ -8826,6 +9835,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     [self hostPage:@"settings" values:@{
         @"theme": theme, @"source": source, @"downloadConcurrency": downloadConcurrency, @"wasm": wasm, @"motion": motion,
         @"launchIntro": launchIntro, @"moreServerVersions": moreVersions,
+        @"sharedGameSettings": gameSettings, @"instanceName": NCLRStore.shared.selected.name,
         @"gyroEnabled": gyroEnabled, @"gyro": self.gyroSlider,
         @"gyroAxes": @[self.gyroInvertXSwitch, self.gyroInvertYSwitch], @"gyroAvailable": @(gyroAvailable),
         @"mouseLookSensitivity": self.mouseLookSensitivitySlider,
@@ -8912,6 +9922,12 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     horizon_ios_set_mouse_look_sensitivity(sender.value);
 }
 
+- (void)sharedGameSettingsChanged:(UISwitch *)sender {
+    NCLRStore *store = NCLRStore.shared;
+    store.selected.useSharedGameSettings = sender.isOn;
+    [store save];
+}
+
 - (void)moreServerVersionsChanged:(UISwitch *)sender {
     [NSUserDefaults.standardUserDefaults setBool:sender.isOn forKey:kNCLRMoreServerVersionsKey];
 }
@@ -8987,19 +10003,47 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     }
 }
 
+- (void)showClearError:(NSString *)message {
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"无法清除本地数据"
+        message:message preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
 - (void)clearData {
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"清除本地数据"
-                                                                   message:@"会删除启动器配置、版本配置和模组文件，且不可恢复。"
+                                                                   message:@"会删除启动器配置和全部实例，包括实例内的存档、模组、原始 JAR、独立资源和按键配置。此操作不可恢复。"
                                                             preferredStyle:UIAlertControllerStyleActionSheet];
     [alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
     [alert addAction:[UIAlertAction actionWithTitle:@"清除" style:UIAlertActionStyleDestructive
         handler:^(UIAlertAction *action) {
+            NCLRStore *store = NCLRStore.shared;
+            for (NCLRVersion *version in store.versions) {
+                NSString *home = [store.versionsDirectory stringByAppendingPathComponent:version.identifier];
+                if (NCLRRunningInstanceID || [NCLRDownloadCenterController hasPendingInstallForHome:home] ||
+                    [NCLRSemanticReview isBusyForHome:home] || ![store ownsInstanceDirectory:version]) {
+                    [self showClearError:@"请先结束游戏、下载和转换任务，并确认实例目录完整。"];
+                    return;
+                }
+            }
+            if (![store captureSharedSettings]) {
+                [self showClearError:@"请先完成上次游戏设置的保存。"];
+                return;
+            }
+            for (NCLRVersion *version in store.versions.copy) {
+                NSString *home = [store.versionsDirectory stringByAppendingPathComponent:version.identifier];
+                if (![NSFileManager.defaultManager removeItemAtPath:home error:nil]) {
+                    [store save];
+                    [self showClearError:@"部分实例无法移除，请检查目录权限。"];
+                    return;
+                }
+                [store.versions removeObject:version];
+            }
             [NCLRLauncherPageContent resetHomeAppearance];
-            [[NSFileManager defaultManager] removeItemAtPath:NCLRStore.shared.configPath error:nil];
-            [[NSFileManager defaultManager] removeItemAtPath:NCLRStore.shared.modsDirectory error:nil];
-            [[NSFileManager defaultManager] removeItemAtPath:NCLRStore.shared.versionsDirectory error:nil];
-            [NCLRStore.shared.versions removeAllObjects];
+            [NSFileManager.defaultManager removeItemAtPath:store.configPath error:nil];
             [NCLRStore.shared.mods removeAllObjects];
+            NCLRStore.shared.selectedVersion = @"";
+            [NCLRStore.shared installBuiltInVersions];
             [NCLRStore.shared save];
             if (self.onDataChanged) self.onDataChanged();
         }]];
@@ -10392,7 +11436,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
             [self presentViewController:alert animated:YES completion:nil];
             return;
         }
-        NSString *folder = [NCLRDocuments() stringByAppendingPathComponent:@"touchpad-backgrounds"];
+        NSString *folder = [NCLRInstanceConfigHome() stringByAppendingPathComponent:@"touchpad-backgrounds"];
         [NSFileManager.defaultManager createDirectoryAtPath:folder withIntermediateDirectories:YES
                                                  attributes:nil error:nil];
         NSString *name = [NSString stringWithFormat:@"keypad-%@.png", NSUUID.UUID.UUIDString.lowercaseString];
@@ -11040,7 +12084,11 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
         [self showTouchError:error];
         return;
     }
-    [NSUserDefaults.standardUserDefaults setObject:next forKey:NCLRTouchControllerPreference];
+    NSString *controllerPath = [NCLRInstanceConfigHome() stringByAppendingPathComponent:@"touch-controller.txt"];
+    if (![next writeToFile:controllerPath atomically:YES encoding:NSUTF8StringEncoding error:&error]) {
+        [self loadController:previous];
+        [self showTouchError:error];
+    }
 }
 
 - (void)touchpadModeChanged:(UISegmentedControl *)sender {
@@ -12021,7 +13069,8 @@ static CIContext *NCLRTransitionCIContext(void) {
         case NCLRDownloadPage: {
             NSString *gameVersion = NCLRStore.shared.selected.gameVersion ?: @"26.3";
             NCLRDownloadCenterController *download = [[NCLRDownloadCenterController alloc]
-                initWithGameHome:NCLRDocuments()
+                initWithGameHome:NCLRStore.shared.instanceDirectory
+                      resourceHome:NCLRStore.shared.resourceHome
                       gameVersion:gameVersion
                   initialCategory:self.pendingDownloadCategory
                              route:self.pendingDownloadRoute
@@ -13174,6 +14223,7 @@ static void NCLRFilePickerHook(uint64_t request, const char *destination, const 
 
 - (BOOL)application:(UIApplication *)application
     didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
+    [NCLRSemanticReview clearAbandonedActivities];
     NSString *cache = NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject;
     NSString *marker = [cache stringByAppendingPathComponent:@"nclr-game-pressure"];
     if (marker.length && strlcpy(NCLRPressurePath, marker.fileSystemRepresentation,
@@ -13217,6 +14267,7 @@ static void NCLRFilePickerHook(uint64_t request, const char *destination, const 
                                            selector:@selector(audioMediaServicesReset:)
                                                name:AVAudioSessionMediaServicesWereResetNotification
                                              object:nil];
+    (void)NCLRStore.shared; // Resolve the selected instance before reading any controller preferences.
     if ([NCLRActiveTouchController() isEqualToString:@"touchpad"] &&
         ![NSFileManager.defaultManager fileExistsAtPath:NCLRTouchpadPath()]) {
         NSError *error = nil;

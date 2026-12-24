@@ -1,0 +1,351 @@
+diff --git a/crates/horizon-client-render/src/hud/pictures.rs b/crates/horizon-client-render/src/hud/pictures.rs
+--- a/crates/horizon-client-render/src/hud/pictures.rs
++++ b/crates/horizon-client-render/src/hud/pictures.rs
+@@ -157,6 +157,16 @@
+         self.entries
+             .insert(name.into(), image.as_ref().map(Arc::downgrade));
+         image
++    }
++}
++
++impl HudAtlas {
++    /// Resolve once at open time, so a missing or invalid background can
++    /// fall back to the plain container instead of covering its slots.
++    pub fn has_standalone_texture(&self, id: &mod_api::Identifier) -> bool {
++        let mut cache = self.pictures.lock().unwrap();
++        let picture = cache.get_standalone(id.namespace(), id.path());
++        cache.missing.as_ref().is_none_or(|missing| !Arc::ptr_eq(missing, &picture))
+     }
+ }
+ 
+diff --git a/crates/horizon-client/src/mod_content.rs b/crates/horizon-client/src/mod_content.rs
+--- a/crates/horizon-client/src/mod_content.rs
++++ b/crates/horizon-client/src/mod_content.rs
+@@ -4066,6 +4066,7 @@
+         parts.push(m.id.clone());
+         if m.content.jar_assets_only {
+             parts.push("jar client assets with block state mappings v3".to_owned());
++            parts.push("static container screens v1".to_owned());
+         }
+         parts.push(format!("jars {}", serde_json::to_string(&m.jars)?));
+         for jar in &m.jars {
+diff --git a/crates/horizon-client/src/game/network/remote/mod.rs b/crates/horizon-client/src/game/network/remote/mod.rs
+--- a/crates/horizon-client/src/game/network/remote/mod.rs
++++ b/crates/horizon-client/src/game/network/remote/mod.rs
+@@ -608,6 +608,9 @@
+     pub(super) builtin: Arc<Builtin>,
+     /// Original reports survive proxy reconfiguration without retaining the old server's IDs.
+     local_builtin: Arc<Builtin>,
++    fabric_screens: horizon_client::fabric_items::screens::Screens,
++    /// Only a complete matching ContainerSetContent enables clicks.
++    fabric_window: Option<i32>,
+     lang: Arc<Language>,
+     pub(in crate::game) registries: Arc<Dynamic>,
+     /// The block, item and fluid tags of `registries` by name, as native mods read them
+diff --git a/crates/horizon-client/src/game/network/remote/connection.rs b/crates/horizon-client/src/game/network/remote/connection.rs
+--- a/crates/horizon-client/src/game/network/remote/connection.rs
++++ b/crates/horizon-client/src/game/network/remote/connection.rs
+@@ -393,6 +393,8 @@
+             far_terrain: None,
+             splash_sound: Default::default(),
+             local_builtin: builtin.clone(),
++            fabric_screens: Default::default(),
++            fabric_window: None,
+             builtin,
+             status: if transferred {
+                 lang.get("connect.transferring")
+@@ -672,6 +674,8 @@
+             far_terrain: None,
+             splash_sound: Default::default(),
+             local_builtin: builtin.clone(),
++            fabric_screens: Default::default(),
++            fabric_window: None,
+             builtin: builtin.clone(),
+             status: "Playing Studio Replay".into(),
+             lang,
+diff --git a/crates/horizon-client/src/game/network/remote/level_state.rs b/crates/horizon-client/src/game/network/remote/level_state.rs
+--- a/crates/horizon-client/src/game/network/remote/level_state.rs
++++ b/crates/horizon-client/src/game/network/remote/level_state.rs
+@@ -66,6 +66,11 @@
+             if !registries.fabric_registries.is_empty()
+                 || !r.registries.fabric_registries.is_empty()
+             {
++                r.fabric_window = None;
++                r.fabric_screens = horizon_client::fabric_items::screens::session_screens(
++                    self.res.core.item_data.root(),
++                    &registries.fabric_registries,
++                );
+                 r.builtin = Arc::clone(&r.local_builtin);
+                 for (key, names) in &registries.fabric_registries {
+                     Arc::make_mut(&mut r.builtin).registries.insert(
+diff --git a/crates/horizon-client/src/game/network/remote/menu_slots.rs b/crates/horizon-client/src/game/network/remote/menu_slots.rs
+--- a/crates/horizon-client/src/game/network/remote/menu_slots.rs
++++ b/crates/horizon-client/src/game/network/remote/menu_slots.rs
+@@ -3,6 +3,34 @@
+ use super::*;
+ 
+ impl Game<'_> {
++    pub(in crate::game) fn fabric_screen(
++        &self,
++        menu: &str,
++    ) -> Option<&horizon_client::fabric_items::screens::StaticScreen> {
++        let remote = self.remote.as_ref()?;
++        if remote.fabric_screens.is_empty()
++            || horizon_client::containers::mod_menu_type(menu).is_some()
++        {
++            return None;
++        }
++        remote.fabric_screens.get(menu)
++    }
++
++    pub(in crate::game) fn wire_menu_slot(&self, menu: &str, internal: usize) -> Option<usize> {
++        if let Some(panel) = self.fabric_screen(menu) {
++            let remote = self.remote.as_ref()?;
++            let window = remote.menu.as_ref()?.0;
++            if remote.fabric_window != Some(window) {
++                return None;
++            }
++            let n = panel.slots.len();
++            return (0..n + 36).find(|&wire| {
++                horizon_client::fabric_items::screens::screen_slot(n, wire) == Some(internal)
++            });
++        }
++        Self::menu_slot_index(menu, internal)
++    }
++
+     /// Map a content mod menu's wire slot `s` to Horizon's inventory screen slot id.
+     pub(super) fn mod_menu_screen_slot(
+         t: &horizon_client::containers::ModMenuType,
+@@ -150,7 +178,17 @@
+         if container != 0 && menu == "inventory" {
+             return;
+         }
+-        let Some(internal) = Self::inventory_screen_slot(&menu, slot) else {
++        let mapped = if let Some(panel) = self.fabric_screen(&menu) {
++            if self.remote.as_ref().and_then(|r| r.fabric_window) != Some(container) {
++                return;
++            }
++            usize::try_from(slot).ok().and_then(|wire| {
++                horizon_client::fabric_items::screens::screen_slot(panel.slots.len(), wire)
++            })
++        } else {
++            Self::inventory_screen_slot(&menu, slot)
++        };
++        let Some(internal) = mapped else {
+             return;
+         };
+         if internal == 200 {
+diff --git a/crates/horizon-client/src/game/items/bundles.rs b/crates/horizon-client/src/game/items/bundles.rs
+--- a/crates/horizon-client/src/game/items/bundles.rs
++++ b/crates/horizon-client/src/game/items/bundles.rs
+@@ -74,7 +74,7 @@
+         }
+         if self.remote.is_some() {
+             let (_, menu) = self.remote_menu();
+-            if let Some(menu_slot) = Self::menu_slot_index(&menu, slot) {
++            if let Some(menu_slot) = self.wire_menu_slot(&menu, slot) {
+                 self.send(S::SelectBundleItem(play::SelectBundleItem {
+                     slot: menu_slot as i32,
+                     index,
+diff --git a/crates/horizon-client/src/game/network/remote/menus.rs b/crates/horizon-client/src/game/network/remote/menus.rs
+--- a/crates/horizon-client/src/game/network/remote/menus.rs
++++ b/crates/horizon-client/src/game/network/remote/menus.rs
+@@ -46,11 +46,16 @@
+             self.crafter_slot_clicked(*slot, *button, *input);
+         }
+         let (container, menu) = self.remote_menu();
++        if self.fabric_screen(&menu).is_some()
++            && self.remote.as_ref().and_then(|r| r.fabric_window) != Some(container)
++        {
++            return false;
++        }
+         let mut clicks = Vec::with_capacity(ops.len());
+         for &(slot, button, input) in ops {
+             let slot = match slot {
+                 None => -999,
+-                Some(internal) => match Self::menu_slot_index(&menu, internal) {
++                Some(internal) => match self.wire_menu_slot(&menu, internal) {
+                     Some(s) => s as i16,
+                     None => return false,
+                 },
+@@ -99,7 +104,7 @@
+             return false;
+         }
+         let (container, menu) = self.remote_menu();
+-        let Some(slot) = Self::menu_slot_index(&menu, internal) else {
++        let Some(slot) = self.wire_menu_slot(&menu, internal) else {
+             return false;
+         };
+         let carried = self.carried.clone();
+@@ -479,6 +484,7 @@
+         self.mod_screen_detached_menu = None;
+         if let Some(r) = self.remote.as_mut() {
+             r.menu.set(None);
++            r.fabric_window = None;
+             r.menu_state_id = 0;
+             r.set_menu_title(None);
+             r.craft_result = None;
+@@ -634,6 +640,8 @@
+             return;
+         }
+         let mod_type = horizon_client::containers::mod_menu_type(&menu);
++        let static_slots = self.fabric_screen(&menu).map(|panel| panel.slots.len());
++        let menu_slots = mod_type.map(|t| t.slots).or(static_slots);
+         let entity = match menu.as_str() {
+             "minecraft:crafting" => None,
+             "minecraft:furnace" | "minecraft:blast_furnace" | "minecraft:smoker" => {
+@@ -672,11 +680,11 @@
+             }
+             // A content mod's menu type: its container's slots, which its
+             // mod's screen places.
+-            _ if mod_type.is_some() => Some(BlockEntity::Mod(Box::new(
++            _ if menu_slots.is_some() => Some(BlockEntity::Mod(Box::new(
+                 horizon_client::containers::ModBlockEntity::new(
+                     String::new(),
+                     horizon_client::containers::ModBlockEntityFields {
+-                        items: vec![None; mod_type.map_or(0, |t| t.slots)],
++                        items: vec![None; menu_slots.unwrap_or_default()],
+                         ..Default::default()
+                     },
+                 ),
+@@ -684,10 +692,17 @@
+             _ => {
+                 // Unsupported menu: tell the server we closed it.
+                 self.remote_reject_container(p.container);
++                let fabric = self.remote.as_ref().is_some_and(|r| {
++                    r.registries.fabric_registries.iter().any(|(key, _)| key == "minecraft:menu")
++                });
++                let message = if fabric && !menu.starts_with("minecraft:") {
++                    log::warn!("Fabric: no static layout for {menu}");
++                    format!("无法识别 {menu} 的静态界面。旧版导入包请重新导入原 JAR 并重启。")
++                } else {
++                    format!("(Horizon cannot show {menu} screens yet)")
++                };
+                 self.add_chat_line(
+-                    horizon_client::text::Text::literal(format!(
+-                        "(Horizon cannot show {menu} screens yet)"
+-                    )),
++                    horizon_client::text::Text::literal(message),
+                     horizon_client::chat::ChatSource::Client,
+                 );
+                 return;
+@@ -717,7 +732,11 @@
+                     e.id() == entity.id() && e.slots().len() == entity.slots().len()
+                 })
+             };
+-            let key = target.filter(holds).unwrap_or((i32::MIN, 0, 0));
++            // A Fabric inventory is a window snapshot, never a local block entity.
++            let key = target
++                .filter(|_| static_slots.is_none())
++                .filter(holds)
++                .unwrap_or((i32::MIN, 0, 0));
+             self.world.block_entities.insert(key, entity);
+             self.container = Some(key);
+             // A server that negotiated menu-extra sends the block's position
+@@ -727,7 +746,7 @@
+                 .remote
+                 .as_ref()
+                 .is_some_and(|r| r.registries.menu_extra_revision > 0);
+-            let layout_target = if uses_menu_origins && extra.is_none() {
++            let layout_target = if static_slots.is_some() || (uses_menu_origins && extra.is_none()) {
+                 None
+             } else {
+                 target
+@@ -735,7 +754,7 @@
+             let opened = self.open_native_screen(key, layout_target, p.container, &menu, extra);
+             // A mod menu type shows through its mod's screen only: without one
+             // (`MenuScreens.create` finds no screen) the window closes again.
+-            if opened.is_err() || (self.mod_screen.is_none() && mod_type.is_some()) {
++            if opened.is_err() || (self.mod_screen.is_none() && menu_slots.is_some()) {
+                 self.world.block_entities.remove(&key);
+                 self.container = None;
+                 if let Some(r) = self.remote.as_mut() {
+diff --git a/crates/horizon-client/src/game/network/remote/apply_packet.rs b/crates/horizon-client/src/game/network/remote/apply_packet.rs
+--- a/crates/horizon-client/src/game/network/remote/apply_packet.rs
++++ b/crates/horizon-client/src/game/network/remote/apply_packet.rs
+@@ -1662,6 +1662,25 @@
+                 }
+             }
+             C::ContainerSetContent(p) => {
++                if p.container != 0
++                    && let Some((window, menu)) = self.remote.as_ref().and_then(|r| r.menu.as_ref())
++                    && *window == p.container
++                    && let Some(panel) = self.fabric_screen(menu)
++                {
++                    let expected = panel.slots.len() + 36;
++                    if p.items.len() != expected {
++                        log::warn!("Fabric: rejected {menu}: expected {expected} slots, got {}", p.items.len());
++                        self.mod_screen = None;
++                        self.remote_reject_container(p.container);
++                        return Ok(());
++                    }
++                    if self.remote.as_ref().and_then(|r| r.fabric_window) != Some(p.container) {
++                        log::info!("Fabric: opened static menu {menu} with {expected} slots");
++                        if let Some(r) = self.remote.as_mut() {
++                            r.fabric_window = Some(p.container);
++                        }
++                    }
++                }
+                 self.remote_menu_state(p.container, p.state);
+                 for (slot, item) in p.items.iter().enumerate() {
+                     let stack = self.to_stack(item);
+diff --git a/crates/horizon-client/src/game/native_hooks/shared/book_screen/open.rs b/crates/horizon-client/src/game/native_hooks/shared/book_screen/open.rs
+--- a/crates/horizon-client/src/game/native_hooks/shared/book_screen/open.rs
++++ b/crates/horizon-client/src/game/native_hooks/shared/book_screen/open.rs
+@@ -112,6 +112,30 @@
+     /// container. Every declared slot needs a finite coordinate pair.
+     /// The recipe-book layout's server placement is scoped to a block container.
+     fn blockless_menu_screen(&self, menu: &str) -> Option<mod_api::Screen> {
++        if let Some(panel) = self.fabric_screen(menu) {
++            let textured = panel.texture.as_deref()
++                .and_then(|path| mod_api::Identifier::parse(path).ok())
++                .is_some_and(|id| self.gui.atlas.has_standalone_texture(&id));
++            return Some(mod_api::Screen {
++                width: panel.size[0].into(),
++                height: panel.size[1].into(),
++                inventory_x: panel.inventory[0].into(),
++                inventory_y: panel.inventory[1].into(),
++                slots: panel
++                    .slots
++                    .iter()
++                    .map(|&position| {
++                        Some(mod_api::ScreenSlot {
++                            position: position.map(f32::from),
++                            no_item_icon: None,
++                        })
++                    })
++                    .collect(),
++                own_labels: textured && panel.hide_labels,
++                own_background: textured,
++                ..Default::default()
++            });
++        }
+         let menu_type = horizon_client::containers::mod_menu_type(menu)?;
+         let mut screen = None;
+         self.native_menu_screen(mod_api::__private::MenuScreenCall {
+diff --git a/crates/horizon-client/src/game/native_hooks/shared.rs b/crates/horizon-client/src/game/native_hooks/shared.rs
+--- a/crates/horizon-client/src/game/native_hooks/shared.rs
++++ b/crates/horizon-client/src/game/native_hooks/shared.rs
+@@ -3654,7 +3654,21 @@
+             return false;
+         };
+         let atlas = &self.gui.atlas;
+-        if !s.screen.own_background {
++        if s.screen.own_background
++            && let Some(panel) = self.remote_menu_type().and_then(|name| self.fabric_screen(name))
++            && let Some(path) = &panel.texture
++            && let Ok(texture) = mod_api::Identifier::parse(path)
++        {
++            batch.standalone_texture(
++                atlas,
++                &texture,
++                [ox, oy, s.screen.width, s.screen.height],
++                [0.0; 2],
++                panel.size.map(f32::from),
++                panel.sheet.map(f32::from),
++                u32::MAX,
++            );
++        } else if !s.screen.own_background {
+             let (w, h) = (s.screen.width, s.screen.height);
+             batch.fill(atlas, ox, oy, w, h, rgba(0, 0, 0, 255));
+             batch.fill(
