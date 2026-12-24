@@ -1016,6 +1016,7 @@ extern uint32_t horizon_ios_boot_stage(int reset);
 extern uint32_t horizon_ios_menu_tasks(int reset);
 extern void horizon_ios_attach_launcher(void);
 extern int horizon_ios_launcher_parked(void);
+extern void horizon_ios_display_hint(uint32_t hz);
 extern int horizon_ios_resume_title(void);
 
 // Keep the launcher and winit windows independent. Never take key status
@@ -1267,6 +1268,18 @@ static void NCLRShowLauncher(NCLRDisplayCadence *cadence, CADisplayLink *link);
 @end
 
 @implementation NCLRDisplayCadence
+- (void)refreshDisplay:(NSNotification *)note {
+    if (!NSThread.isMainThread) {
+        dispatch_async(dispatch_get_main_queue(), ^{ [self refreshDisplay:nil]; });
+        return;
+    }
+    if (!self.display) return;
+    BOOL high = self.launcher.screen.maximumFramesPerSecond >= 120 &&
+                !NSProcessInfo.processInfo.isLowPowerModeEnabled;
+    self.display.preferredFrameRateRange = high ? CAFrameRateRangeMake(80, 120, 120)
+                                                : CAFrameRateRangeMake(30, 60, 60);
+    horizon_ios_display_hint(high ? 120 : 60);
+}
 - (void)displayTick:(CADisplayLink *)link {
     if (self.loading) {
         [self.loading refresh];
@@ -3922,9 +3935,29 @@ static NSInteger const kNCLRWasmMemoryStepMib = 256;
 static NSInteger const kNCLRWasmMemoryMinimumMib = 256;
 static NSInteger const kNCLRWasmMemoryMaximumMib = 4096;
 
-/// The wasm memory limit this device runs with, in MiB. The engine reserves a group's linear
-/// memory up to this limit, so a lower value leaves the iOS process more address space.
+// Match ModList: the last valid per-group limit in the game directory wins.
+static NSInteger NCLRStoredWasmCap(void) {
+    NSString *text = [NSString stringWithContentsOfFile:NCLRModSwitchesPath()
+                                              encoding:NSUTF8StringEncoding error:nil];
+    NSCharacterSet *ws = NSCharacterSet.whitespaceAndNewlineCharacterSet;
+    NSInteger cap = 0;
+    for (NSString *line in [text componentsSeparatedByString:@"\n"]) {
+        NSRange colon = [line rangeOfString:@":"];
+        if (colon.location == NSNotFound) continue;
+        NSString *key = [[line substringToIndex:colon.location] stringByTrimmingCharactersInSet:ws];
+        if (![key isEqualToString:@"wasm.memory_cap_mib"]) continue;
+        NSString *raw = [[line substringFromIndex:colon.location + 1] stringByTrimmingCharactersInSet:ws];
+        NSScanner *scanner = [NSScanner scannerWithString:raw];
+        NSInteger value;
+        if ([scanner scanInteger:&value] && scanner.isAtEnd && value >= 1 && value <= kNCLRWasmMemoryMaximumMib)
+            cap = value;
+    }
+    return cap;
+}
+
 static NSInteger NCLRWasmMemoryMib(void) {
+    NSInteger stored = NCLRStoredWasmCap();
+    if (stored) return stored;
     NSInteger value = [[NSUserDefaults standardUserDefaults] integerForKey:kNCLRWasmMemoryMibKey];
     if (value < kNCLRWasmMemoryMinimumMib || value > kNCLRWasmMemoryMaximumMib) {
         return kNCLRWasmMemoryDefaultMib;
@@ -3936,10 +3969,13 @@ static NSInteger NCLRWasmMemoryMib(void) {
 /// kept beside the mod switches and key bindings the launcher and the game store there.
 static void NCLRWriteWasmMemoryCap(NSInteger mib) {
     NSString *path = NCLRModSwitchesPath();
-    NSString *text = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil] ?: @"";
+    NSString *text = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil];
+    if (!text && [NSFileManager.defaultManager fileExistsAtPath:path]) return;
     NSMutableArray<NSString *> *lines = [NSMutableArray array];
     for (NSString *line in [text componentsSeparatedByString:@"\n"]) {
-        if (line.length == 0 || [line hasPrefix:@"wasm.memory_cap_mib:"]) continue;
+        NSString *key = [[line componentsSeparatedByString:@":"].firstObject
+            stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+        if (line.length == 0 || [key isEqualToString:@"wasm.memory_cap_mib"]) continue;
         [lines addObject:line];
     }
     [lines addObject:[NSString stringWithFormat:@"wasm.memory_cap_mib:%ld", (long)mib]];
@@ -7538,11 +7574,15 @@ static BOOL NCLRResumeTitle(UIWindow *launcher) {
     [launcherWindow resignKeyWindow];
     launcherWindow.hidden = YES;
     CADisplayLink *display = [CADisplayLink displayLinkWithTarget:cadence selector:@selector(displayTick:)];
-    display.preferredFrameRateRange = highRefresh ? CAFrameRateRangeMake(80, 120, 120)
-                                                 : CAFrameRateRangeMake(30, 60, 60);
+    cadence.display = display;
+    [cadence refreshDisplay:nil];
+    for (NSNotificationName name in @[NSProcessInfoPowerStateDidChangeNotification,
+                                      UIApplicationDidBecomeActiveNotification]) {
+        [NSNotificationCenter.defaultCenter addObserver:cadence selector:@selector(refreshDisplay:)
+                                                  name:name object:nil];
+    }
     [display addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
     NCLRInputPreferences *input = NCLRInputPreferences.shared;
-    cadence.display = display;
     NCLRActiveGame = cadence;
     NCLRRunningInstanceID = NCLRStore.shared.selected.storageID;
     horizon_ios_attach_launcher();
@@ -7682,6 +7722,8 @@ static BOOL NCLRResumeTitle(UIWindow *launcher) {
     unsetenv("NCLR_MENU_CURSOR_SIZE_POINTS");
     unsetenv("HORIZON_IOS_TOUCH_CONTROLLER");
     NCLRLog(@"engine returned %d", result);
+    [NSNotificationCenter.defaultCenter removeObserver:cadence];
+    cadence.display = nil;
     [display invalidate];
     unsetenv("HORIZON_SESSION_FILE");
     [files removeItemAtPath:sessionPath error:nil];
@@ -8073,7 +8115,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     NSString *game = [NCLRStore.shared instanceDirectory];
     NCLRCreateDirectory(game);
     // The engine reads the wasm memory limit from horizon-mods.txt when it loads mods.
-    NCLRWriteWasmMemoryCap(NCLRWasmMemoryMib());
+    if (!NCLRStoredWasmCap()) NCLRWriteWasmMemoryCap(NCLRWasmMemoryMib());
     NSInteger guestStack = NCLRGuestStackMiB();
     setenv("NCLR_GUEST_STACK_MIB", guestStack == 32 ? "32" : guestStack == 128 ? "128" : "64", 1);
     NCLRLog(@"WASM guest stack=%ld MiB, worker stack=%ld MiB", (long)guestStack, (long)guestStack + 8);

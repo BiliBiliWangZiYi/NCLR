@@ -200,6 +200,13 @@ def check_preparation():
             paths.extend(p for p in (horizon / relative).rglob('*') if p.is_file())
         # Compare every patched integration point as well as the copied modules.
         reverse_patches = (
+            'nclr-render-reuse',
+            'nclr-metal-render',
+            'nclr-play',
+            'nclr-smooth',
+            'nclr-relief',
+            'nclr-frame-work',
+            'nclr-mobile-performance',
             'fabric-content',
             'fabric-block-behavior',
             'fabric-form-input',

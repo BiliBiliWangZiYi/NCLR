@@ -1,0 +1,503 @@
+--- a/crates/horizon-client-render/src/gfx/pack_post.rs
++++ b/crates/horizon-client-render/src/gfx/pack_post.rs
+@@ -630,6 +630,8 @@
+     block: Vec<u8>,
+     /// Shader-declared defaults must survive a reset of the mutable upload block.
+     initial_block: Vec<u8>,
++    uploaded: [Vec<u8>; 2],
++    writable_images: (u16, u64),
+     /// (index into `pack_uniforms::NAMES`, declared type, offset).
+     uniforms: Vec<(Option<usize>, String, u32)>,
+     samplers: Vec<Binding>,
+@@ -691,10 +693,115 @@
+     viewport: Option<[f32; 3]>,
+ }
+ 
++// Local to a single uninterrupted post chain. A scratch texture has one
++// physical slot, even when the source has two alternating sides.
++#[derive(Default)]
++struct PostCopies {
++    colors: u16,
++    side: u16,
++    custom: u64,
++    before: u64,
++}
++
++impl PostCopies {
++    fn colors(&mut self, requested: u16, main: u16, invalid: u16) -> u16 {
++        self.colors &= !(self.side ^ main);
++        self.side = main;
++        let missing = requested & !self.colors;
++        self.colors = (self.colors | requested) & !invalid;
++        missing
++    }
++
++    fn images(&mut self, copy: u64, before: u64, invalid: u64) -> (u64, u64) {
++        let missing = (copy & !self.custom, before & !self.before);
++        self.custom = (self.custom | copy) & !invalid;
++        self.before = (self.before | before) & !invalid;
++        missing
++    }
++}
++
++fn update_block(previous: &mut Vec<u8>, bytes: &[u8]) -> bool {
++    if bytes.is_empty() || previous.as_slice() == bytes { return false; }
++    previous.clear();
++    if bytes.len() <= 4096 { previous.extend_from_slice(bytes); }
++    true
++}
++
++#[test]
++fn uniform_cache_keeps_portal_and_regular_uploads_separate() {
++    let mut buffers: [Vec<u8>; 2] = Default::default();
++    for b in &mut buffers {
++        assert!(update_block(b, &[1, 0, 0, 0]));
++        assert!(!update_block(b, &[1, 0, 0, 0]));
++        assert!(update_block(b, &[1, 0, 0, 1]));
++        assert!(update_block(b, &[1; 4100]));
++        assert!(b.is_empty());
++        assert!(update_block(b, &[1; 4100]));
++    }
++}
++
++// Trust only explicit read-only storage bindings. Unknown access, atomics,
++// and writable aliases invalidate both the original and any snapshots.
++fn writable_images(
++    entries: &[wgpu::BindGroupLayoutEntry],
++    images: &[(u32, Image)],
++) -> (u16, u64) {
++    let mut colors = 0;
++    let mut custom = 0;
++    for &(slot, image) in images {
++        if entries.iter().any(|e| e.binding == slot && matches!(e.ty,
++            wgpu::BindingType::StorageTexture { access: wgpu::StorageTextureAccess::ReadOnly, .. }))
++        {
++            continue;
++        }
++        match image {
++            Image::Color(i) | Image::ColorBefore(i) => colors |= 1u16 << i,
++            Image::Custom(i) | Image::CustomBefore(i) => custom |= 1u64.checked_shl(i as u32).unwrap_or(u64::MAX),
++            _ => {}
++        }
++    }
++    (colors, custom)
++}
++
++#[test]
++fn storage_aliases_invalidate_even_with_a_readonly_binding() {
++    let entry = |binding, access| wgpu::BindGroupLayoutEntry {
++        binding,
++        visibility: wgpu::ShaderStages::COMPUTE,
++        ty: wgpu::BindingType::StorageTexture {
++            access,
++            format: wgpu::TextureFormat::Rgba8Unorm,
++            view_dimension: wgpu::TextureViewDimension::D2,
++        },
++        count: None,
++    };
++    let entries = [entry(1, wgpu::StorageTextureAccess::ReadOnly),
++        entry(2, wgpu::StorageTextureAccess::WriteOnly)];
++    assert_eq!(writable_images(&entries, &[(1, Image::Color(2))]), (0, 0));
++    assert_eq!(writable_images(&entries, &[(1, Image::Color(2)), (2, Image::Color(2))]), (4, 0));
++    assert_eq!(writable_images(&entries, &[(2, Image::Custom(4))]), (0, 16));
++}
++
++#[test]
++fn copies_expire_on_writes_side_changes_and_stage_boundaries() {
++    let mut c = PostCopies::default();
++    assert_eq!(c.colors(3, 0, 0), 3);
++    assert_eq!(c.colors(3, 0, 2), 0);
++    assert_eq!(c.colors(3, 0, 0), 2);
++    assert_eq!(c.colors(3, 1, 0), 1);
++    assert_eq!(c.colors(0, 1, 1), 0);
++    assert_eq!(c.colors(3, 1, 0), 1);
++    assert_eq!(c.images(3, 0, 0), (3, 0));
++    assert_eq!(c.images(3, 3, 2), (0, 3));
++    assert_eq!(c.images(3, 3, 0), (2, 2));
++    assert_eq!(PostCopies::default().colors(3, 1, 0), 3);
++}
++
+ impl Pass {
+     /// Back to the uniform values the pass was made with, and no bind groups.
+     fn reset_history(&mut self) {
+         self.block.clone_from(&self.initial_block);
++        for bytes in &mut self.uploaded { bytes.clear(); }
+         self.groups.clear();
+         self.portal_groups.clear();
+         for compute in &mut self.compute {
+@@ -1456,6 +1563,7 @@
+ /// The cached group 5 binding for a geometry-stage terrain pass.
+ #[derive(Default)]
+ pub(super) struct GeometryIndicesCache {
++    pub(super) merge_terrain: bool,
+     group: Option<((wgpu::Buffer, wgpu::BindGroupLayout), wgpu::BindGroup)>,
+ }
+ 
+@@ -2216,6 +2324,7 @@
+     let (entries, samplers, slots, reads, shadow_reads, images) = bindings(
+         features, interface, &p.name, p.group, &p.buffers, geometry, formats, shadow, notes, pack,
+     )?;
++    let writable_images = writable_images(&entries, &images);
+     let final_pass = p.group == Group::Final;
+     // Outputs into an integer buffer, and its integer kind (`packed::bitcast_outputs`).
+     let mut int_outputs = Vec::new();
+@@ -2511,6 +2620,8 @@
+         }),
+         block: interface.initial_values.clone(),
+         initial_block: interface.initial_values.clone(),
++        uploaded: Default::default(),
++        writable_images,
+         uniforms: interface
+             .uniforms
+             .iter()
+@@ -2607,6 +2718,7 @@
+         notes,
+         pack,
+     )?;
++    let writable_images = writable_images(&entries, &images);
+     let local = c.module.entry_points[0].workgroup_size;
+     let created = checked(device, || {
+         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+@@ -2659,6 +2771,8 @@
+         }),
+         block: interface.initial_values.clone(),
+         initial_block: interface.initial_values.clone(),
++        uploaded: Default::default(),
++        writable_images,
+         uniforms: interface
+             .uniforms
+             .iter()
+@@ -4050,7 +4164,31 @@
+         pass: &mut Pass,
+         out: [u32; 2],
+     ) -> wgpu::BindGroup {
+-        pack_images::copy(encoder, &self.images, pass.image_copies);
++        self.bind_post(device, queue, encoder, pass, out, &mut PostCopies::default())
++    }
++
++    fn bind_post(
++        &self,
++        device: &wgpu::Device,
++        queue: &wgpu::Queue,
++        encoder: &mut wgpu::CommandEncoder,
++        pass: &mut Pass,
++        out: [u32; 2],
++        cache: &mut PostCopies,
++    ) -> wgpu::BindGroup {
++        let (colors, images) = pass.writable_images;
++        let (copies, snapshots) = cache.images(pass.image_copies, pass.snapshots, images);
++        let mut pending = snapshots;
++        while pending != 0 {
++            let image = pending.trailing_zeros() as usize;
++            pending &= pending - 1;
++            pack_images::snapshot(encoder, &self.images[image]);
++        }
++        if copies != 0 { pack_images::copy(encoder, &self.images, copies); }
++        // Compute's written mask includes read-only image bindings. Only
++        // render passes have attachment writes in addition to storage writes.
++        let attachments = if matches!(pass.pipeline, Pipeline::Compute { .. }) { 0 } else { pass.written };
++        let needed = cache.colors(pass.copies, self.main, colors | attachments | pass.flip);
+         if let Some(shadow) = &self.shadow_targets {
+             shadow.copy_colors(encoder, shadow_copies(pass));
+         }
+@@ -4062,7 +4200,7 @@
+             }
+         }
+         if let Some(targets) = &self.targets {
+-            for i in (0..BUFFERS).filter(|i| pass.copies & 1 << i != 0) {
++            for i in (0..BUFFERS).filter(|i| needed & 1 << i != 0) {
+                 if let (Some(t), Some(copy)) = (&targets.color[i], &targets.scratch[i]) {
+                     let side = usize::from(self.main & 1 << i != 0);
+                     encoder.copy_texture_to_texture(
+@@ -4073,7 +4211,7 @@
+                 }
+             }
+         }
+-        self.bind_snapshot(device, queue, pass, out)
++        self.bind_snapshot(device, queue, pass, out, false)
+     }
+ 
+     // Portal and normal groups are bound consecutively before either draws.
+@@ -4084,6 +4222,7 @@
+         queue: &wgpu::Queue,
+         pass: &mut Pass,
+         out: [u32; 2],
++        portal: bool,
+     ) -> wgpu::BindGroup {
+         let fog = self.uniforms.fog();
+         // Our block members first (`hz_target`, `hz_fog_color`, `hz_fog`, `hz_depth_linear`),
+@@ -4127,7 +4266,10 @@
+                 v.write(ty, &mut pass.block, *offset as usize);
+             }
+         }
+-        if !pass.block.is_empty() {
++        // Each atlas has its own persistent buffer. Compare the final packed
++        // bytes, including defaults and custom uniforms. Bound CPU retention.
++        let previous = &mut pass.uploaded[usize::from(portal)];
++        if update_block(previous, &pass.block) {
+             queue.write_buffer(&pass.ubo, 0, &pass.block);
+         }
+         let targets = self.targets.as_ref().expect("resized");
+@@ -4348,6 +4490,18 @@
+         pass: &mut Pass,
+         size: [u32; 2],
+     ) {
++        self.dispatch_post(device, queue, encoder, pass, size, &mut PostCopies::default());
++    }
++
++    fn dispatch_post(
++        &mut self,
++        device: &wgpu::Device,
++        queue: &wgpu::Queue,
++        encoder: &mut wgpu::CommandEncoder,
++        pass: &mut Pass,
++        size: [u32; 2],
++        cache: &mut PostCopies,
++    ) {
+         let Pipeline::Compute {
+             pipeline,
+             groups,
+@@ -4386,10 +4540,7 @@
+             };
+             indirect.prepare(encoder, source);
+         }
+-        for image in (0..self.images.len()).filter(|k| pass.snapshots & 1 << k != 0) {
+-            pack_images::snapshot(encoder, &self.images[image]);
+-        }
+-        let group = self.bind(device, queue, encoder, pass, size);
++        let group = self.bind_post(device, queue, encoder, pass, size, cache);
+         let mut cp = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
+             label: Some(&pass.name),
+             timestamp_writes: self
+@@ -4551,6 +4702,7 @@
+                 .as_ref()
+                 .filter(|_| pass.geometry > 0)
+                 .map(|indices| (pass.geometry, indices));
++            self.geometry_indices.merge_terrain = pass.merge_indexed && pass.geometry == 0;
+             draw(&mut rp, list, &page, geometry, &mut self.geometry_indices);
+         }
+         if !pass.group.shadow() {
+@@ -4717,7 +4869,7 @@
+         });
+         let saved_ubo = std::mem::replace(&mut pass.ubo, portal_ubo);
+         let groups = std::mem::replace(&mut pass.groups, std::mem::take(&mut pass.portal_groups));
+-        let group = self.bind_snapshot(device, queue, pass, size);
++        let group = self.bind_snapshot(device, queue, pass, size, true);
+         pass.portal_groups = std::mem::replace(&mut pass.groups, groups);
+         pass.portal_ubo = Some(std::mem::replace(&mut pass.ubo, saved_ubo));
+         pass.atlas = saved_atlas;
+@@ -6033,6 +6185,7 @@
+                 .any(|(p, late)| p.is_some() && late)
+         });
+         let mut water_drawn = self.water.is_none() && self.weather.is_none() && !late_entities;
++        let mut post_copies = PostCopies::default();
+         let mut shadow_drawn = false;
+         for pass in &mut passes {
+             if pass.group == Group::Setup && !self.setup_pending {
+@@ -6040,11 +6193,13 @@
+             }
+             let early = matches!(pass.group, Group::Setup | Group::Begin);
+             if !early && !shadow_drawn {
++                post_copies = PostCopies::default();
+                 self.apply_shadow_plan(device, queue, encoder, terrain, shadow_plan);
+                 shadow_drawn = true;
+             }
+             if !terrain_drawn && !early && pass.group != Group::Prepare {
+                 terrain_drawn = true;
++                post_copies = PostCopies::default();
+                 self.draw_opaque(device, queue, encoder, size, frame, terrain);
+             }
+             // As if the pack didn't have it: no compute stages, flips or stage changes.
+@@ -6053,6 +6208,7 @@
+             }
+             if !water_drawn && matches!(pass.group, Group::Composite | Group::Final) {
+                 water_drawn = true;
++                post_copies = PostCopies::default();
+                 self.draw_translucent(device, queue, encoder, size, terrain);
+             }
+             if pass.group == Group::Deferred && !seen.0 {
+@@ -6065,11 +6221,11 @@
+             }
+             let mut compute = std::mem::take(&mut pass.compute);
+             for c in &mut compute {
+-                self.dispatch(device, queue, encoder, c, size);
++                self.dispatch_post(device, queue, encoder, c, size, &mut post_copies);
+             }
+             pass.compute = compute;
+             if matches!(pass.pipeline, Pipeline::Compute { .. }) {
+-                self.dispatch(device, queue, encoder, pass, size);
++                self.dispatch_post(device, queue, encoder, pass, size, &mut post_copies);
+                 continue;
+             }
+             let stale = pass.mipmaps & self.mipped & !self.mips_valid;
+@@ -6084,7 +6240,7 @@
+                 Some(&(_, b)) => self.targets.as_ref().map_or(size, |t| t.sizes[b]),
+                 None => size,
+             };
+-            let group = self.bind(device, queue, encoder, pass, out);
++            let group = self.bind_post(device, queue, encoder, pass, out, &mut post_copies);
+             let targets = self.targets.as_ref().expect("resized");
+             let view = |i: usize| {
+                 targets.color[i]
+--- a/crates/horizon-client-render/src/gfx.rs
++++ b/crates/horizon-client-render/src/gfx.rs
+@@ -15415,6 +15415,7 @@
+                                     calls,
+                                     flat_vertices(&self.arena, self.translucent_arena.as_ref()),
+                                     page,
++                                    geometry_indices.merge_terrain,
+                                 ),
+                             }
+                         }
+--- a/crates/horizon-client-render/src/gfx/flat.rs
++++ b/crates/horizon-client-render/src/gfx/flat.rs
+@@ -92,6 +92,38 @@
+     pub page: u32,
+     pub first: u32,
+     pub count: u32,
++}
++
++// Combine only within one invocation (same pipeline, marks and depth state).
++// The caller retains every original boundary for draw-sensitive pack programs.
++fn indexed_runs(mut calls: &[Call], merge: bool) -> impl Iterator<Item = Call> + '_ {
++    std::iter::from_fn(move || {
++        let (&first, rest) = calls.split_first()?;
++        let mut run = first;
++        calls = rest;
++        if merge {
++            while let Some((next, rest)) = calls.split_first() {
++                if run.page != next.page || run.first.checked_add(run.count) != Some(next.first)
++                    || run.count % 3 != 0 || next.first.checked_add(next.count).is_none()
++                {
++                    break;
++                }
++                run.count += next.count;
++                calls = rest;
++            }
++        }
++        Some(run)
++    })
++}
++
++#[test]
++fn indexed_runs_preserve_pages_gaps_and_sensitive_draws() {
++    let call = |page, first, count| Call { page, first, count };
++    let calls = [call(0, 0, 6), call(0, 6, 12), call(1, 18, 6), call(1, 30, 6)];
++    assert_eq!(indexed_runs(&calls, false).collect::<Vec<_>>(), calls);
++    assert_eq!(indexed_runs(&calls, true).collect::<Vec<_>>(),
++        [call(0, 0, 18), calls[2], calls[3]]);
++    assert!(indexed_runs(&[], true).next().is_none());
+ }
+ 
+ struct CachedGroup<const N: usize> {
+@@ -1343,7 +1375,7 @@
+         calls: &[Call],
+         vertices: impl Fn(u32) -> wgpu::BufferSlice<'a>,
+     ) {
+-        self.draw_with(pass, calls, vertices, |_, _| {});
++        self.draw_with(pass, calls, vertices, |_, _| {}, true);
+     }
+     /// `draw`, calling `page` before each run of calls from one arena page (a shader pack binds
+     /// that page's vertices for reading).
+@@ -1353,11 +1385,17 @@
+         calls: &[Call],
+         vertices: impl Fn(u32) -> wgpu::BufferSlice<'a>,
+         page: impl Fn(&mut wgpu::RenderPass<'_>, u32),
++        merge: bool,
+     ) {
++        if calls.is_empty() { return; }
+         pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
+-        for call in calls {
+-            self.bind_page(pass, call.page, &vertices);
+-            page(pass, call.page);
++        let mut bound = None;
++        for call in indexed_runs(calls, merge) {
++            if bound != Some(call.page) {
++                self.bind_page(pass, call.page, &vertices);
++                page(pass, call.page);
++                bound = Some(call.page);
++            }
+             pass.draw_indexed(call.first..call.first + call.count, 0, 0..1);
+         }
+     }
+@@ -1432,11 +1470,15 @@
+     ) {
+         pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
+         let first = self.phase1_calls + calls.start;
++        let mut bound = None;
+         for (k, call) in self.calls[first..self.phase1_calls + calls.end]
+             .iter()
+             .enumerate()
+         {
+-            self.bind_page(pass, call.page, &vertices);
++            if bound != Some(call.page) {
++                self.bind_page(pass, call.page, &vertices);
++                bound = Some(call.page);
++            }
+             pass.draw_indexed_indirect(&self.phase2_calls, (calls.start + k) as u64 * 20);
+         }
+     }
+--- a/crates/horizon-client-render/src/gfx/pack_hand.rs
++++ b/crates/horizon-client-render/src/gfx/pack_hand.rs
+@@ -67,6 +67,9 @@
+     pub runs: Vec<(u32, u32, u32)>,
+     pub translucent_runs: Vec<(u32, u32, u32)>,
+     order: Vec<Vertex>,
++    slot_bytes: Vec<u8>,
++    last_slots: Vec<u8>,
++    last_projection: Option<[[f32; 16]; 2]>,
+ }
+ 
+ impl PackHand {
+@@ -133,6 +136,9 @@
+             runs: Vec::new(),
+             translucent_runs: Vec::new(),
+             order: Vec::new(),
++            slot_bytes: Vec::new(),
++            last_slots: Vec::new(),
++            last_projection: None,
+         }
+     }
+ 
+@@ -184,8 +190,8 @@
+             return;
+         }
+         let split = split(hand, items);
+-        self.order = split.order;
+-        let mut contents = Vec::new();
++        let contents = &mut self.slot_bytes;
++        contents.clear();
+         for (i, &(first, quads, id, translucent)) in split.runs.iter().enumerate() {
+             let slot = (i as u64).min(SLOTS - 1);
+             if slot == i as u64 {
+@@ -199,16 +205,27 @@
+                 self.runs.push(run);
+             }
+         }
+-        queue.write_buffer(&self.slots, 0, &contents);
++        if contents.as_slice() != self.last_slots.as_slice() {
++            queue.write_buffer(&self.slots, 0, contents);
++            std::mem::swap(contents, &mut self.last_slots);
++        }
+         if self.quads > self.capacity {
+             self.capacity = self.quads.next_power_of_two();
+             (self.vertices, self.group) =
+                 Self::vertex_buffer(device, &self.layout, &self.uniform, self.capacity);
+             self.indices = super::pack_entities::quad_indices(device, self.capacity);
+         }
+-        queue.write_buffer(&self.vertices, 0, bytemuck::cast_slice(&self.order));
++        if self.order.len() != split.order.len()
++            || bytemuck::cast_slice::<_, u8>(&self.order) != bytemuck::cast_slice::<_, u8>(&split.order)
++        {
++            self.order = split.order;
++            queue.write_buffer(&self.vertices, 0, bytemuck::cast_slice(&self.order));
++        }
+         let matrices = [projection, projection.inverse()].map(|m| m.to_cols_array());
+-        queue.write_buffer(&self.uniform, 0, bytemuck::cast_slice(&matrices));
++        if self.last_projection.as_ref().is_none_or(|old| bytemuck::bytes_of(old) != bytemuck::bytes_of(&matrices)) {
++            queue.write_buffer(&self.uniform, 0, bytemuck::cast_slice(&matrices));
++            self.last_projection = Some(matrices);
++        }
+     }
+ 
+     pub fn vertices(&self) -> wgpu::BufferSlice<'_> {

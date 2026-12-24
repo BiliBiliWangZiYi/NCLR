@@ -1,0 +1,387 @@
+--- a/crates/horizon-threads/src/ios_memory.rs
++++ b/crates/horizon-threads/src/ios_memory.rs
+@@ -41,7 +41,7 @@
+ 
+ fn next(current: u8, available: u64, warning: bool) -> u8 {
+     // A zero estimate may mean that iOS can't supply one. UIKit warnings
+-    // still take priority. Never re-expand mid-session and reload just-evicted chunks.
++    // still take priority. Recovery is gated separately below.
+     let pressure = match available {
+         _ if warning => 3,
+         1..=256 => 3,
+@@ -68,12 +68,57 @@
+ #[cfg(not(target_os = "ios"))]
+ fn available_mib() -> u64 { 0 }
+ 
++#[derive(Default)]
++struct Recovery {
++    floor: u8,
++    stable: Option<(Instant, Instant)>,
++}
++
++impl Recovery {
++    fn sample(&mut self, current: u8, available: u64, warning: bool, now: Instant) -> u8 {
++        let pressure = next(current, available, warning);
++        // Hysteresis above the entry thresholds. Never count suspended time,
++        // missing samples, or the gap after a UIKit warning as free headroom.
++        if warning || current <= self.floor || available < [0, 1152, 896, 640][current as usize] {
++            self.stable = None;
++            return pressure;
++        }
++        let since = self.stable.filter(|&(_, last)| now.saturating_duration_since(last) <= Duration::from_secs(2))
++            .map_or(now, |(start, _)| start);
++        if now.saturating_duration_since(since) >= Duration::from_secs(15) {
++            self.stable = None;
++            return current - 1;
++        }
++        self.stable = Some((since, now));
++        current
++    }
++}
++
++static RECOVERY: std::sync::Mutex<Recovery> =
++    std::sync::Mutex::new(Recovery { floor: 0, stable: None });
++
++#[test]
++fn relief_requires_continuous_headroom_and_respects_launch_floor() {
++    let mut r = Recovery { floor: 2, stable: None };
++    let start = Instant::now();
++    let mut level = 3;
++    for i in 0..=40 {
++        level = r.sample(level, if i == 10 { 0 } else { 1400 }, false, start + Duration::from_secs(i));
++        assert_eq!(level, if i < 26 { 3 } else { 2 });
++    }
++    assert_eq!(r.sample(level, 1500, true, start + Duration::from_secs(41)), 3);
++    assert_eq!(r.sample(3, 1500, false, start + Duration::from_secs(90)), 3);
++}
++
+ pub fn start() {
+     let read = |name| std::env::var(name).ok().and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
+     let physical = read("NCLR_PHYSICAL_MIB");
+     let limit = read("NCLR_LIMIT_MIB");
+     let available = available_mib();
+-    let level = next(initial(physical, limit), available, false);
++    let floor = initial(physical, limit);
++    let level = next(floor, available, false);
++    let mut recovery = RECOVERY.lock().unwrap_or_else(|e| e.into_inner());
++    *recovery = Recovery { floor, stable: None };
+     LEVEL.store(level, Ordering::Relaxed);
+     LAST.set(None);
+     eprintln!("Horizon: iOS terrain: physical={physical} limit={limit} available={available} MiB {:?}", budget());
+@@ -107,8 +152,9 @@
+     }
+     LAST.set(Some(now));
+     let available = available_mib();
++    let mut recovery = RECOVERY.lock().unwrap_or_else(|e| e.into_inner());
+     let old = LEVEL.load(Ordering::Relaxed);
+-    let new = next(old, available, warning);
++    let new = recovery.sample(old, available, warning, now);
+     if old == new {
+         return;
+     }
+--- a/crates/horizon-mod-wasm/src/runtime.rs
++++ b/crates/horizon-mod-wasm/src/runtime.rs
+@@ -299,6 +299,7 @@
+     lending: Arc<AtomicUsize>,
+     /// The last top-level call to take `group`: who a refused caller waited on.
+     holder: Mutex<Option<Holder>>,
++    available: std::sync::Condvar,
+ }
+ 
+ /// A top-level call holding a group: its mod, export, thread and when it took the lock.
+@@ -1340,6 +1341,7 @@
+             group: Mutex::new(group),
+             poisoned: AtomicBool::new(false),
+             holder: Mutex::new(None),
++            available: std::sync::Condvar::new(),
+         });
+         running
+             .group
+@@ -1452,6 +1454,13 @@
+         // A synchronous import can call any provider/handler, not just a named
+         // callback trait. Such reentry shares the enclosing call's remaining budget.
+         let mut resumed = Resumed::take(key);
++        // Declare before the group guard so every exit unlocks before signalling.
++        // Nested loans do not release the outer lock.
++        struct Wake<'a>(&'a std::sync::Condvar);
++        impl Drop for Wake<'_> {
++            fn drop(&mut self) { self.0.notify_one(); }
++        }
++        let _wake;
+         let mut locked = None;
+         if resumed.is_none() {
+             // Start the busy timeout on contention, not on the uncontended hot path.
+@@ -1500,6 +1509,7 @@
+                     }
+                 }
+                 if locked.is_some() {
++                    _wake = Wake(&self.running.available);
+                     *holder = Some(Holder {
+                         module: self.id.clone(),
+                         export: id,
+@@ -1512,8 +1522,10 @@
+                     });
+                     break;
+                 }
+-                drop(holder);
+-                std::thread::sleep(Duration::from_millis(1));
++                // A release racing waiter registration can miss the signal.
++                // Keep the old retry interval as a bound and recheck lending.
++                drop(self.running.available.wait_timeout(holder, Duration::from_millis(1))
++                    .unwrap_or_else(|e| e.into_inner()));
+             }
+         }
+         // Deferred releases run only on a top-level call: a resumed nested call is still
+@@ -1765,9 +1777,11 @@
+             .data()
+             .memory
+             .ok_or_else(|| CallError::Fault(wasmtime::Error::msg("no memory")))?;
+-        memory
+-            .write(&mut *store, ptr as usize, input.bytes())
+-            .map_err(|e| CallError::Fault(e.into()))?;
++        // Empty callbacks still call the guest allocator and validate its pointer.
++        if len != 0 || ptr as usize > memory.data_size(&*store) {
++            memory.write(&mut *store, ptr as usize, input.bytes())
++                .map_err(|e| CallError::Fault(e.into()))?;
++        }
+         #[cfg(feature = "test-copy-probe")]
+         crate::copy_probe::record(true, input.bytes().len());
+         let result = if let Some(entry) = self.prepared_entries.get(&id) {
+--- a/crates/horizon-client-render/src/streaming.rs
++++ b/crates/horizon-client-render/src/streaming.rs
+@@ -591,13 +591,9 @@
+                     deltas.any(|(_, delta)| matches!(delta, ChunkMembershipDelta::Removed(_)))
+                 });
+         self.chunks_revision = rev;
+-        self.push_batch(
+-            uploads,
+-            |k| chunks.contains_key(&(k.0, k.2)),
+-            origin,
+-            prune_existing,
+-            spent,
+-        );
++        // Membership deltas already tell us whether any queued key can be stale.
++        self.merge_uploads(uploads, |k| chunks.contains_key(&(k.0, k.2)),
++            origin, prune_existing, spent);
+     }
+ 
+     /// Merge incoming `uploads` for `origin = (centre, cam_y)`.
+@@ -611,13 +607,24 @@
+     pub fn push_batch(
+         &mut self,
+         uploads: Vec<((i32, i32, i32), SectionMesh)>,
++        loaded: impl FnMut(&(i32, i32, i32)) -> bool,
++        origin: ((i32, i32), i32),
++        prune_existing: bool,
++        spent: &mut Vec<((i32, i32, i32), SectionMesh)>,
++    ) {
++        self.merge_uploads(uploads, loaded, origin, prune_existing || self.origin != Some(origin), spent);
++    }
++
++    fn merge_uploads(
++        &mut self,
++        uploads: Vec<((i32, i32, i32), SectionMesh)>,
+         mut loaded: impl FnMut(&(i32, i32, i32)) -> bool,
+         origin: ((i32, i32), i32),
+         prune_existing: bool,
+         spent: &mut Vec<((i32, i32, i32), SectionMesh)>,
+     ) {
+         let origin_changed = self.origin != Some(origin);
+-        if (prune_existing || origin_changed) && !self.meshes.is_empty() {
++        if prune_existing && !self.meshes.is_empty() {
+             spent.extend(self.meshes.extract_if(|k, _| !loaded(k)));
+         }
+         if origin_changed {
+@@ -652,8 +659,8 @@
+     /// discarding any stale tombstones at the top of the heap.
+     pub fn peek_nearest(&mut self) -> Option<((i32, i32, i32), &SectionMesh)> {
+         while let Some(&std::cmp::Reverse((_, key))) = self.heap.peek() {
+-            if self.meshes.contains_key(&key) {
+-                return self.meshes.get(&key).map(|mesh| (key, mesh));
++            if let Some(mesh) = self.meshes.get(&key) {
++                return Some((key, mesh));
+             }
+             self.heap.pop();
+         }
+@@ -5942,6 +5949,19 @@
+     }
+ 
+     #[test]
++    fn moving_without_removals_only_reprioritizes_live_uploads() {
++        let mut queue = PendingUploads::new();
++        let mut spent = Vec::new();
++        let items = (0..64).map(|x| ((x, 0, 0), tagged_mesh(x as u64))).collect();
++        queue.merge_uploads(items, |_| true, ((0, 0), 0), false, &mut spent);
++        queue.merge_uploads(Vec::new(), |_| panic!("unnecessary rescan"), ((63, 0), 0), false, &mut spent);
++        assert_eq!(queue.peek_nearest().unwrap().0, (63, 0, 0));
++        queue.merge_uploads(Vec::new(), |k| k.0 < 10, ((62, 0), 0), true, &mut spent);
++        assert_eq!(spent.len(), 54);
++        assert_eq!(queue.pop_nearest().unwrap().0, (9, 0, 0));
++    }
++
++    #[test]
+     fn pending_uploads_heap_entry_is_16_bytes() {
+         assert_eq!(
+             std::mem::size_of::<std::cmp::Reverse<(u32, (i32, i32, i32))>>(),
+--- a/crates/horizon-client/src/game/world/world_update.rs
++++ b/crates/horizon-client/src/game/world/world_update.rs
+@@ -684,6 +684,8 @@
+                 // sections go first, the rest wait for later frames; a newer
+                 // mesh of a waiting section replaces it, and sections of
+                 // chunks no longer loaded are dropped.
++                // Queue maintenance and reprioritization also consume frame time.
++                let started = Instant::now();
+                 let pending = &mut self.pending_uploads;
+                 let chunks = &self.world.chunks;
+                 let mut spent = Vec::new();
+@@ -709,7 +711,6 @@
+                 // time, more with a backlog, at most 2 ms; at least one goes): a burst
+                 // of finished meshes spreads over frames, nearest first.
+                 let auto = (!budgeted).then(|| self.upload_pace.budget(pending.len(), arriving));
+-                let started = Instant::now();
+                 let upload_span = horizon_client::spans::guard("upload_queue");
+                 while !pending.is_empty() {
+                     if (limit > 0 && count >= limit)
+--- a/crates/horizon-client-render/src/dynamic_light.rs
++++ b/crates/horizon-client-render/src/dynamic_light.rs
+@@ -22,15 +22,18 @@
+     sources: impl Iterator<Item = ([f64; 3], u32, f32, f32)>,
+     camera: DVec3,
+ ) -> Vec<Colored> {
+-    let mut nearest: Vec<_> = sources.collect();
+-    nearest.sort_by(|a, b| {
+-        (DVec3::from(a.0) - camera)
+-            .length_squared()
+-            .total_cmp(&(DVec3::from(b.0) - camera).length_squared())
+-    });
+-    nearest
+-        .into_iter()
+-        .take(MAX)
++    // Stable nearest MAX, including ties at the cutoff. Compute each distance once.
++    let mut near = [(0.0_f64, ([0.0; 3], 0u32, 0.0_f32, 0.0_f32)); MAX];
++    let mut len = 0;
++    for light in sources {
++        let distance = (DVec3::from(light.0) - camera).length_squared();
++        if len == MAX && !distance.total_cmp(&near[MAX - 1].0).is_lt() { continue; }
++        let index = near[..len].partition_point(|(d, _)| d.total_cmp(&distance).is_le());
++        len = (len + 1).min(MAX);
++        near.copy_within(index..len - 1, index + 1);
++        near[index] = (distance, light);
++    }
++    near.into_iter().take(len).map(|(_, light)| light)
+         .map(|(at, rgb, radius, intensity)| {
+             let at = (DVec3::from(at) - camera).as_vec3();
+             [
+@@ -168,6 +171,19 @@
+         // Items carry no sprite thresholds: only the tier, not "all over".
+         assert_eq!(lum.hdr_tier("minecraft:campfire"), BRIGHT);
+         assert_eq!(lum.hdr_tier("minecraft:apple"), 0);
++    }
++
++    #[test]
++    fn nearest_colored_keeps_equal_distance_order() {
++        for count in [0, 1, 15, 16, 17, 500] {
++            let mut lights: Vec<_> = (0..count).map(|i| {
++                ([(i % 7) as f64, 0.0, 0.0], 0u32, 1.0, i as f32)
++            }).collect();
++            let picked = select_colored(lights.iter().copied(), DVec3::ZERO);
++            lights.sort_by(|a,b| a.0[0].total_cmp(&b.0[0]));
++            assert_eq!(picked.iter().map(|l| l[1][3]).collect::<Vec<_>>(),
++                       lights.iter().take(MAX).map(|l| l.3).collect::<Vec<_>>());
++        }
+     }
+ 
+     #[test]
+--- a/crates/horizon-client-render/src/hud.rs
++++ b/crates/horizon-client-render/src/hud.rs
+@@ -4250,6 +4250,7 @@
+     /// The layout of `group`, which the CIT glint pipelines share.
+     layout: wgpu::BindGroupLayout,
+     glass: Option<(wgpu::Texture, wgpu::BindGroup)>,
++    glass_viewport: [u32; 2],
+     glass_inputs: (wgpu::Sampler, wgpu::TextureView, wgpu::Sampler, wgpu::Sampler, wgpu::TextureView),
+     group: wgpu::BindGroup,
+     /// The pack's CIT enchantment glints, when it has any.
+@@ -4339,6 +4340,18 @@
+         if count == 0 {
+             self.glass = None;
+             return;
++        }
++        // Anchor the copy to the bottom edge. Keep full resolution and the
++        // padded source regions; bucket heights to avoid churn on small movements.
++        let top = regions[..count].iter().map(|rect| rect[1]).min().unwrap();
++        let mut size = size;
++        let mut offset = 0;
++        if self.glass_viewport == [size.width, size.height] {
++            let height = (size.height - top).next_multiple_of(128).min(size.height);
++            if size.height - height >= 128 {
++                offset = size.height - height;
++                size.height = height;
++            }
+         }
+         let format = frame.format().remove_srgb_suffix();
+         if self.glass.as_ref().is_none_or(|(t, _)| t.size() != size || t.format() != format) {
+@@ -4395,7 +4408,7 @@
+             let mut src = frame.as_image_copy();
+             let mut dst = copy.as_image_copy();
+             src.origin = wgpu::Origin3d { x, y, z: 0 };
+-            dst.origin = src.origin;
++            dst.origin = wgpu::Origin3d { x, y: y - offset, z: 0 };
+             encoder.copy_texture_to_texture(src, dst, wgpu::Extent3d {
+                 width: right - x, height: bottom - y, depth_or_array_layers: 1,
+             });
+@@ -4705,6 +4718,7 @@
+             end_portal_pipeline,
+             layout,
+             glass: None,
++            glass_viewport: [0; 2],
+             glass_inputs: (sampler.clone(), glint_view.clone(), glint_sampler.clone(),
+                 linear_sampler.clone(), glint_armor_view.clone()),
+             group,
+@@ -4886,6 +4900,7 @@
+         if batch.vertices.is_empty() || size.contains(&0) {
+             return;
+         }
++        self.glass_viewport = size;
+         self.prepare_font_groups(device);
+         let count = batch.vertices.len() as u64;
+         if count > self.capacity {
+--- a/crates/horizon-client-render/src/hud.wgsl
++++ b/crates/horizon-client-render/src/hud.wgsl
+@@ -60,7 +60,9 @@
+     var bg = vec3(0.19, 0.24, 0.30);
+     if any(dim != textureDimensions(glint_armor_tex)) {
+         let texel = 1.0 / vec2<f32>(dim);
+-        let uv = (in.clip.xy - normal * edge * bend) * texel;
++        // A cropped backdrop stores the bottom rows in native pixels.
++        let origin = vec2(0.0, max(0.0, hud.size.y - f32(dim.y)));
++        let uv = (in.clip.xy - origin - normal * edge * bend) * texel;
+         let dx = vec2(2.6, 1.3) * texel;
+         let dy = vec2(-1.3, 2.6) * texel;
+         let soft = (textureSampleLevel(backdrop, linear_sampler, uv + dx, 0.0).rgb
+--- a/crates/horizon-client-render/src/gfx/pack_post.rs
++++ b/crates/horizon-client-render/src/gfx/pack_post.rs
+@@ -4608,6 +4608,10 @@
+         let Some(mut entities) = self.entities.take() else {
+             return;
+         };
++        if entities.shadow.iter().all(Option::is_none) || entities.geometry.draws.is_empty() {
++            self.entities = Some(entities);
++            return;
++        }
+         let geometry = &entities.geometry;
+         // Bound each program's draw range and detect portal use in a single pass.
+         let mut spans = [(usize::MAX, 0usize, false); 2];
+--- a/crates/horizon-client-render/src/gfx/frame_gen.rs
++++ b/crates/horizon-client-render/src/gfx/frame_gen.rs
+@@ -486,7 +486,9 @@
+ 
+     pub(super) fn rates(&self) -> Option<(f32, f32)> {
+         let p = self.presenter.as_ref().filter(|p| !p.failed())?;
+-        p.delivery.lock().unwrap().rates(Instant::now())
++        // HUD telemetry must never hold up rendering behind a presentation.
++        // Keep the pacing decision on the synchronized share() path.
++        p.delivery.try_lock().ok()?.rates(Instant::now())
+     }
+ 
+     /// Hand this frame's pair to the present thread, after the frame's submission: the
