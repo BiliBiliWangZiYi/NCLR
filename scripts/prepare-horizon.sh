@@ -185,6 +185,7 @@ overlays=(
     nclr-render-reuse
     nclr-tweakeroo-render-apis
     nclr-tweakeroo-tick-chat-apis
+    nclr-tweakeroo-creative-flat-apis
 )
 patches=()
 for overlay in "${overlays[@]}"; do
