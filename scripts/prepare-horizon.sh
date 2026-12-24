@@ -148,6 +148,7 @@ VISIBILITY_PATCH="$ROOT/patches/nclr-terrain-visibility.patch"
 TERRAIN_GUARDS_PATCH="$ROOT/patches/nclr-terrain-guards.patch"
 PASSENGER_API_PATCH="$ROOT/patches/nclr-entity-passenger-api.patch"
 FRAMEGEN_PATCH="$ROOT/patches/nclr-framegen-performance.patch"
+RENDER_REUSE_PATCH="$ROOT/patches/nclr-render-reuse.patch"
 METAL_RENDER_PATCH="$ROOT/patches/nclr-metal-render.patch"
 PLAY_PATCH="$ROOT/patches/nclr-play.patch"
 SMOOTH_PATCH="$ROOT/patches/nclr-smooth.patch"
@@ -212,6 +213,7 @@ fi
 # overlays cannot be reverse-checked in isolation after the later perf
 # overlays rewrote the same files. A fresh tree still runs every detection.
 if [ "$fresh" = false ] && {
+    apply_horizon_patch --reverse --check "$RENDER_REUSE_PATCH" 2>/dev/null ||
     apply_horizon_patch --reverse --check "$METAL_RENDER_PATCH" 2>/dev/null ||
     apply_horizon_patch --reverse --check "$PLAY_PATCH" 2>/dev/null
 } && \
@@ -827,8 +829,11 @@ if ! apply_horizon_patch --reverse --check "$NATIVE_UI_PATCH" 2>/dev/null; then
 fi
 fi
 # Upgrade already prepared play/native-UI trees as well as fresh builds.
-if ! apply_horizon_patch --reverse --check "$METAL_RENDER_PATCH" 2>/dev/null; then
-    apply_horizon_patch "$METAL_RENDER_PATCH"
+if ! apply_horizon_patch --reverse --check "$RENDER_REUSE_PATCH" 2>/dev/null; then
+    if ! apply_horizon_patch --reverse --check "$METAL_RENDER_PATCH" 2>/dev/null; then
+        apply_horizon_patch "$METAL_RENDER_PATCH"
+    fi
+    apply_horizon_patch "$RENDER_REUSE_PATCH"
 fi
 python3 "$ROOT/scripts/brand-client.py" "$HORIZON_DIR"
 

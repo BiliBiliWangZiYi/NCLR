@@ -135,6 +135,7 @@ sources = [
     root / "patches/nclr-play.patch",
     root / "patches/nclr-native-ui-hooks.patch",
     root / "patches/nclr-metal-render.patch",
+    root / "patches/nclr-render-reuse.patch",
     root / "patches/nclr-ios-main-stack.patch", root / "patches/nclr-virtual-cursor.patch",
     root / "patches/nclr-direct-touch-cursor.patch",
     root / "patches/nclr-keybinds-touch-preview.patch",
