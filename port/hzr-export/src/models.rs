@@ -236,8 +236,7 @@ fn decode(code: &[u8]) -> Result<Vec<Ins>, String> {
     // Resolve branch/switch targets to instruction indices.
     let index_of = |byte_at: i32| -> usize {
         starts
-            .iter()
-            .position(|start| *start == byte_at as usize)
+            .binary_search(&(byte_at as usize))
             .unwrap_or(starts.len())
     };
     for ins in raw.iter_mut() {
@@ -611,6 +610,7 @@ struct Vm {
     inited: BTreeSet<String>,
     depth: usize,
     steps: u64,
+    layer_cost: usize,
     notes: Vec<String>,
 }
 
@@ -625,6 +625,7 @@ impl Vm {
             inited: BTreeSet::new(),
             depth: 0,
             steps: 0,
+            layer_cost: 0,
             notes: Vec::new(),
         }
     }
@@ -761,6 +762,14 @@ impl Vm {
         args: Vec<Val>,
         receiver: Option<Val>,
     ) -> Result<Val, String> {
+        if self.jar.files.is_none() {
+            // Inspect before decode: switch/wide operands and truncated code
+            // must not reach the unrestricted exporter's byte indexing.
+            mod_layers::validate_code(code)?;
+            if method.code.as_ref().is_some_and(|c| c.max_locals > 512) {
+                return Err("model locals limit".into());
+            }
+        }
         let ins =
             decode(code).map_err(|error| format!("{}.{}: {error}", class.name, method.name))?;
         let max_locals = method
@@ -801,7 +810,7 @@ impl Vm {
             if self.jar.files.is_none() {
                 // The model subset has no backward jumps, initialization,
                 // static writes, invokedynamic or engine hooks.
-                if self.steps > 32_768 || !mod_layers::allowed_op(current, at, locals.len()) {
+                if self.steps > 32_768 || stack.len() > 256 || !mod_layers::allowed_op(current, at, locals.len()) {
                     return Err(format!(
                         "unsupported model operation {}",
                         context(current, at)
@@ -1044,10 +1053,18 @@ impl Vm {
                 }
                 0xb1 => return Ok(Val::Null),
                 0xb2 => {
-                    let (owner, name, _) =
+                    let (owner, name, ty) =
                         classfile::field_ref(&class.constants, current.operand as usize)
                             .ok_or_else(|| format!("{}: bad getstatic", context(current, at)))?;
-                    let value = self.get_static(&owner, &name)?;
+                    // A configured part count must never be guessed. Only a separate
+                    // void builder may consume this unknown; arithmetic/poses fail.
+                    let value = if self.jar.files.is_none() && ty == "I" && class.name == owner
+                        && ins.get(at+1).filter(|op|op.op==0xb8)
+                         .and_then(|op|classfile::method_ref(&class.constants, op.operand as usize))
+                         .is_some_and(|(c,_,d)|c==owner && d=="(Lnet/minecraft/client/model/geom/builders/PartDefinition;I)V"){
+                         self.notes.push(format!("omitted optional geometry {owner}.{name}"));
+                         Val::Unknown
+                    }else{self.get_static(&owner, &name)?};
                     poke(&mut stack, value);
                     at += 1;
                 }
@@ -1400,9 +1417,11 @@ impl Vm {
         if self.jar.files.is_none() {
             let helper = op == 0xb8
                 && self.jar.class(owner).is_some()
-                && (desc.ends_with(")Lnet/minecraft/client/model/geom/builders/MeshDefinition;")
+                && ((desc.starts_with("(Lnet/minecraft/client/model/geom/builders/PartDefinition;") && desc.ends_with(")V")) || desc.ends_with(")Lnet/minecraft/client/model/geom/builders/MeshDefinition;")
                     || desc
                         .ends_with(")Lnet/minecraft/client/model/geom/builders/LayerDefinition;"));
+            if helper && desc=="(Lnet/minecraft/client/model/geom/builders/PartDefinition;I)V"
+                && matches!(arguments.as_slice(),[Val::Part(_),Val::Unknown]) {return Ok(None);}
             if !helper && !mod_layers::builder_call(op, owner, name, arguments.len()) {
                 return Err(format!("unsupported model call {owner}.{name}"));
             }
@@ -1460,7 +1479,7 @@ impl Vm {
                     if op == 0xb8 {
                         self.init(&target.name)?;
                         let value = self.call(target, &member, arguments, None)?;
-                        return Ok(Some(value));
+                        return Ok((!desc.ends_with(")V")).then_some(value));
                     }
                     if let Some(receiver) = receiver.clone() {
                         let value = self.call(target, &member, arguments, Some(receiver))?;
@@ -1950,6 +1969,12 @@ impl Vm {
                     let Val::Pose(pose) = &arguments[2] else {
                         return Err("addOrReplaceChild: pose".to_string());
                     };
+                    if self.jar.files.is_none() {
+                        self.layer_cost += 1 + cubes.borrow().cubes.len();
+                        if self.layer_cost > 2048 || name.len() > 128 {
+                            return Err("model allocation limit".into());
+                        }
+                    }
                     Rc::new(RefCell::new(PartState {
                         cubes: cubes.borrow().cubes.clone(),
                         pose: **pose,
@@ -2609,6 +2634,9 @@ impl Vm {
             scale: scale.unwrap_or([1.0, 1.0]),
             visible: visible.unwrap_or_else(|| DIRECTIONS.to_vec()),
         };
+        if self.jar.files.is_none() && builder.cubes.len() >= 2048 {
+            return Err("cube limit".into());
+        }
         builder.cubes.push(cube);
         Ok(())
     }

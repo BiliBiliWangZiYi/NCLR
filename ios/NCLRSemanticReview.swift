@@ -78,15 +78,16 @@ private final class FabricReviewState: ObservableObject {
     func refresh() {
         guard !busy else { return }
         loading = true
-        selected = []
         Task {
             defer { loading = false }
             do {
                 let next = try await bridge.request("inspect")
                 if report?.generation != next?.generation {
                     failures.removeAll()
+                    selected.removeAll()
                     status = ""
                 }
+                selected.formIntersection(next?.jobs.map(\.id) ?? [])
                 report = next
                 pending = next.map { FabricCheckpoint.load($0) } ?? []
             } catch {
@@ -249,69 +250,76 @@ private struct FabricReportPage: View {
     var body: some View {
         NavigationView {
             List {
-                if !imports.isEmpty {
-                    Section("未能导入 · \(imports.count)") {
-                        ForEach(imports.indices, id: \.self) { Text(imports[$0]).font(.footnote) }
-                    }
-                }
                 if state.loading {
                     Section {
-                        HStack {
+                        HStack(spacing: 14) {
                             ProgressView()
-                            Text("正在本机检查已启用模组…").font(.subheadline)
-                        }
+                            Text("正在检查本机模组…").foregroundStyle(.secondary)
+                        }.padding(.vertical, 10)
                     }
-                }
-                if state.running || !state.status.isEmpty {
+                } else if let report = state.report {
+                    if search.isEmpty {
+                        overview(report)
+                        if state.running || !state.status.isEmpty { activity }
+                    }
+                    if !imports.isEmpty {
+                        DisclosureGroup("导入失败的文件 · \(imports.count)") {
+                            ForEach(imports.indices, id: \.self) { Text(imports[$0]).font(.footnote) }
+                        }.foregroundColor(.orange)
+                    }
+                    if !report.mods.isEmpty { results(report) }
+                } else {
                     Section {
-                        if state.running {
-                            ProgressView(value: Double(state.checked), total: Double(max(1, state.total))) {
-                                Text("辅助转换 · \(state.checked) / \(state.total)").monospacedDigit()
-                            }
-                            Text(state.activityStatus).font(.footnote).foregroundStyle(.secondary)
-                            Button("停止转换", role: .cancel) { state.stop() }
-                        }
-                        Text(state.status).font(.callout)
+                        Label("无法读取报告", systemImage: "exclamationmark.triangle")
+                        Text(state.status).font(.callout).foregroundStyle(.secondary)
+                        Button("重试") { state.refresh() }
                     }
-                }
-                if let report = state.report, !state.loading {
-                    summary(report)
-                    if !report.mods.isEmpty { detail(report) }
                 }
             }
             .listStyle(.insetGrouped)
-            .navigationTitle("模组转换报告")
+            .navigationTitle("模组转换")
             .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $search, prompt: "查找模组或功能")
+            .searchable(text: $search, prompt: "搜索模组、功能或物品")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("完成") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button { state.refresh() } label: { Label("重新分析", systemImage: "arrow.clockwise") }
-                        .disabled(state.busy)
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Button { state.refresh() } label: { Label("重新分析", systemImage: "arrow.clockwise") }
+                            .accessibilityIdentifier("fabric.semantic.inspect")
+                        if let report = state.report {
+                            Button {
+                                document = FabricReportDocument(report, importFailures: imports.count)
+                                exporting = true
+                            } label: { Label("导出完整报告", systemImage: "square.and.arrow.up") }
+                            .accessibilityIdentifier("fabric.semantic.export")
+                            if !state.pending.isEmpty {
+                                Button("清除未完成记录", role: .destructive) { state.discardPending() }
+                            }
+                            if report.mods.contains(where: { $0.features.contains(where: { $0.applied != nil }) }) {
+                                Button("恢复全部默认方案", role: .destructive) { reset = true }
+                            }
+                        }
+                    } label: { Label("更多操作", systemImage: "ellipsis.circle") }
+                    .disabled(state.busy)
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                if let report = state.report, !state.busy, !state.selected.isEmpty {
-                    Button {
-                        preview = true
-                    } label: {
-                        Label("预览 AI 辅助 · 已选 \(state.selected.count) 项", systemImage: "wand.and.stars")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .accessibilityIdentifier("fabric.semantic.preview")
-                    .buttonStyle(.borderedProminent)
-                    .padding()
-                    .background(.regularMaterial)
-                    .sheet(isPresented: $preview) {
-                        FabricConfirmPage(batch: FabricBatch(report: report, selection: state.selected)) { batch, model in
-                            preview = false
-                            state.begin(batch, model: model)
-                        }
-                    }
+                if let report = state.report, !state.busy, !report.jobs.isEmpty {
+                    actionBar(report)
                 }
             }
         }
         .navigationViewStyle(.stack)
+        .sheet(isPresented: $preview) {
+            if let report = state.report {
+                FabricConfirmPage(batch: FabricBatch(report: report, selection: state.selected)) { batch, model in
+                    preview = false
+                    search = ""
+                    filter = 0
+                    state.begin(batch, model: model)
+                }
+            }
+        }
         .fileExporter(isPresented: $exporting, document: document, contentType: .plainText,
                       defaultFilename: "NCLR-Fabric-\(state.profile).txt") { result in
             document = nil
@@ -320,140 +328,247 @@ private struct FabricReportPage: View {
         .alert("无法保存报告，请检查目标文件夹和可用空间。", isPresented: $exportError) {
             Button("好", role: .cancel) {}
         }
-        .confirmationDialog("恢复全部静态结果？", isPresented: $reset) {
+        .confirmationDialog("恢复全部默认方案？", isPresented: $reset) {
             Button("移除本版本的辅助结果", role: .destructive) { state.reset(id: nil) }
-        } message: { Text("保留原始 JAR 和静态转换结果。") }
+        } message: { Text("保留原始 JAR 和本机提取结果。") }
+    }
+
+    private var activity: some View {
+        Section {
+            if state.running {
+                ProgressView(value: Double(state.checked), total: Double(max(1, state.total))) {
+                    Text("AI 辅助 · \(state.checked) / \(state.total)").monospacedDigit()
+                }
+                if !state.activityStatus.isEmpty { Text(state.activityStatus).font(.footnote).foregroundStyle(.secondary) }
+                Button("停止并保留进度", role: .cancel) { state.stop() }
+            }
+            if !state.status.isEmpty { Text(state.status).font(.callout) }
+        }
+    }
+
+    private func overview(_ report: FabricAnalysis) -> some View {
+        let risk = report.mods.filter(\.joinRisk).count
+        let issues = report.mods.filter(\.unresolved).count
+        let applied = report.mods.flatMap(\.features).filter { $0.applied != nil }.count
+        let caution = risk > 0 || !imports.isEmpty
+        let title = report.mods.isEmpty ? "没有已启用的模组" :
+            (risk > 0 ? "\(risk) 个模组可能影响进服" : (imports.isEmpty ? "本机分析完成" : "部分文件未导入"))
+        return Section {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 12) {
+                    Image(systemName: caution ? "exclamationmark.triangle.fill" : "shippingbox.fill")
+                        .font(.title2).foregroundColor(caution ? .orange : .accentColor)
+                        .frame(width: 46, height: 46)
+                        .background((caution ? Color.orange : Color.accentColor).opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(title).font(.headline)
+                        Text("Fabric \(state.profile) · 已检查 \(report.mods.count) 个模组")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+                if report.mods.isEmpty {
+                    Text("导入 JAR 或启用模组后，点右上角重新分析。").font(.callout)
+                } else {
+                    Text(risk > 0 ? "先查看进服风险。缺失依赖和网络协议需要单独处理。" :
+                         "本地方案已自动使用。服务器注册表和实际交互仍需进服核对。")
+                        .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Divider()
+                    HStack(spacing: 6) {
+                        metric("需关注 · 模组", value: issues, target: 1)
+                        metric("AI 可选项", value: report.jobs.count, target: 2)
+                        metric("已应用项", value: applied, target: 3)
+                    }
+                }
+            }.padding(.vertical, 6)
+        }
+    }
+
+    private func metric(_ title: String, value: Int, target: Int) -> some View {
+        Button {
+            filter = filter == target ? 0 : target
+        } label: {
+            VStack(spacing: 3) {
+                Text("\(value)").font(.system(.title3, design: .rounded).bold()).monospacedDigit()
+                    .foregroundColor(filter == target ? .accentColor : .primary)
+                Text(title).font(.caption).foregroundStyle(.secondary)
+            }
+            .padding(.vertical, 5).frame(maxWidth: .infinity)
+            .background(filter == target ? Color.accentColor.opacity(0.1) : Color.clear, in: RoundedRectangle(cornerRadius: 9))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(filter == target ? .isSelected : [])
     }
 
     @ViewBuilder
-    private func summary(_ report: FabricAnalysis) -> some View {
-        let risk = report.mods.filter(\.joinRisk).count
-        let issues = report.mods.filter(\.unresolved).count
-        let jobs = report.jobs
-        let applied = report.mods.flatMap(\.features).filter { $0.applied != nil }.count
-        Section {
-            Label("Fabric \(state.profile) · \(report.mods.count) 个模组", systemImage: "shippingbox")
-                .font(.headline)
-            if report.mods.isEmpty {
-                Text("未找到已启用的 Fabric 包。导入 JAR 或打开模组开关后重新分析。").font(.callout)
-            } else {
-                Text("\(issues) 个模组仍有待处理功能，其中 \(risk) 个可能影响进服。")
-                    .font(.callout)
-                Text("本机分析只确认可提取的内容。服务端的注册表、菜单和通道还需在联机时核对。")
-                    .font(.footnote).foregroundStyle(.secondary)
-                Button {
-                    document = FabricReportDocument(report, importFailures: imports.count)
-                    exporting = true
-                } label: {
-                    Label("保存完整报告到文件", systemImage: "square.and.arrow.down")
-                }
-                .disabled(state.busy)
-                .accessibilityIdentifier("fabric.semantic.export")
-            }
-        } footer: { Text(report.analyzer).font(.caption2) }
-        if !jobs.isEmpty || applied > 0 {
-            Section {
-                if !jobs.isEmpty {
-                    Text("可辅助 \(jobs.count) 项 · 已应用 \(applied) 项").font(.headline)
-                    Text("AI 可选择界面方案，或采用本机确认各分支结果一致的方块行为。AI 无法指定碰撞箱或亮度。缺失依赖、方块编号和未知网络协议无法用 AI 补齐。可直接使用静态结果。")
-                        .font(.footnote).foregroundStyle(.secondary)
-                    if !state.pending.isEmpty {
-                        Button("选中上次未完成的 \(state.pending.count) 项") {
-                            state.selected = state.pending
-                            filter = 2
-                            search = ""
-                        }
-                        Button("清除未完成记录", role: .destructive) { state.discardPending() }
-                    }
-                    Button(state.selected.count == jobs.count ? "取消全选" : "选中全部 \(jobs.count) 项并查看") {
-                        if state.selected.count == jobs.count { state.selected = [] }
-                        else {
-                            state.selected = Set(jobs.map(\.id))
-                            filter = 2
-                            search = ""
-                        }
-                    }
-                }
-                if applied > 0 { Button("恢复全部静态结果", role: .destructive) { reset = true } }
-            } header: { Text("可选辅助") }
-            .disabled(state.busy)
-        }
-    }
-
-    private func detail(_ report: FabricAnalysis) -> some View {
+    private func results(_ report: FabricAnalysis) -> some View {
         let rows = report.mods.filter { mod in
-            let match = search.isEmpty || mod.id.localizedCaseInsensitiveContains(search) ||
-                mod.features.contains { $0.name.localizedCaseInsensitiveContains(search) }
-            return match && (filter == 0 || (filter == 1 && mod.unresolved) ||
-                             (filter == 2 && !mod.offers.isEmpty) || (filter == 3 && mod.joinRisk))
+            let match = search.isEmpty || mod.id.localizedCaseInsensitiveContains(search)
+                || mod.features.contains { $0.name.localizedCaseInsensitiveContains(search) || $0.evidence.localizedCaseInsensitiveContains(search) }
+            if !match { return false }
+            switch filter {
+            case 1: return mod.unresolved
+            case 2: return !mod.offers.isEmpty
+            case 3: return mod.features.contains { $0.applied != nil }
+            default: return true
+            }
         }.sorted(by: FabricAnalysis.Mod.reportOrder)
-        return Section {
-            Picker("报告范围", selection: $filter) {
+        Section {
+            Picker("显示范围", selection: $filter) {
                 Text("全部").tag(0)
-                Text("待处理").tag(1)
-                Text("可辅助").tag(2)
-                Text("进服风险").tag(3)
-            }.pickerStyle(.segmented)
+                Text("需关注").tag(1)
+                Text("可用 AI").tag(2)
+                Text("已应用").tag(3)
+            }.pickerStyle(.segmented).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+            if filter == 2 && !rows.isEmpty {
+                let visible = Set(rows.flatMap { $0.offers.map(\.id) })
+                let all = visible.isSubset(of: state.selected)
+                Button(all ? "取消选择当前结果" : "选择当前结果 · \(visible.count) 项") {
+                    if all { state.selected.subtract(visible) } else { state.selected.formUnion(visible) }
+                }.disabled(state.busy)
+            }
             if rows.isEmpty {
-                Text("没有符合条件的模组").foregroundStyle(.secondary)
+                VStack(spacing: 8) {
+                    Text("当前范围内没有匹配项").foregroundStyle(.secondary)
+                    Button("查看全部模组") { filter = 0; search = "" }
+                }.frame(maxWidth: .infinity).padding(.vertical)
             }
             ForEach(rows.indices, id: \.self) { index in
                 let mod = rows[index]
-                if filter == 2 {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text(mod.id).font(.headline)
-                        ForEach(mod.offers, id: \.id) { feature in choice(feature) }
-                    }
-                } else {
-                    DisclosureGroup {
-                        ForEach(mod.features.indices, id: \.self) { i in
-                            featureView(mod.features[i])
-                        }
-                    } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(verbatim: mod.id).font(.headline)
-                            Text(verbatim: mod.version).font(.caption).foregroundStyle(.secondary)
-                            HStack {
-                                if mod.joinRisk { Label("可能影响进服", systemImage: "exclamationmark.triangle").foregroundColor(.orange) }
-                                else if mod.unresolved { Text("部分功能待处理") }
-                                else { Text("待联机验证") }
-                                if !mod.offers.isEmpty { Text("可辅助 \(mod.offers.count) 项").foregroundColor(.accentColor) }
-                            }.font(.caption)
-                        }.padding(.vertical, 2)
-                    }.id(mod.id + mod.sha256 + String(index))
+                NavigationLink {
+                    FabricModDetail(state: state, modID: mod.id)
+                } label: {
+                    FabricModRow(mod: mod, selected: state.selected)
                 }
             }
-        } header: { Text("功能和依据 · \(rows.count)") }
-    }
-
-    private func featureView(_ feature: FabricAnalysis.Feature) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(verbatim: feature.name).font(.subheadline.weight(.medium))
-            Text(feature.title).font(.caption.bold())
-                .foregroundColor(feature.affects_join ? .orange : .secondary)
-            Text(verbatim: feature.evidence).font(.footnote).foregroundStyle(.secondary)
-            if let applied = feature.applied {
-                Text(applied.summary).font(.caption)
-                Button("恢复静态结果") { state.reset(id: feature.id) }
-                    .buttonStyle(.borderless).disabled(state.busy)
-            } else if feature.input != nil { choice(feature) }
-        }.padding(.vertical, 5)
-    }
-
-    private func choice(_ feature: FabricAnalysis.Feature) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Toggle(isOn: Binding(get: { state.selected.contains(feature.id) }, set: { flag in
-                if flag { state.selected.insert(feature.id) } else { state.selected.remove(feature.id) }
-            })) {
-                Text(filter == 2 ? feature.name : "加入辅助转换").font(.subheadline)
-            }.disabled(state.busy)
-            if let reason = state.failures[feature.id] {
-                Text(reason).font(.footnote).foregroundColor(.orange)
-            }
+        } footer: {
+            Text("共 \(rows.count) 个模组 · 点击模组查看依据和单项设置")
         }
+    }
+
+    private func actionBar(_ report: FabricAnalysis) -> some View {
+        let hasSelection = !state.selected.isEmpty
+        let resume = !hasSelection && !state.pending.isEmpty
+        let count = hasSelection ? state.selected.count : (resume ? state.pending.count : report.jobs.count)
+        return HStack(spacing: 14) {
+            Menu {
+                Button("选择全部可辅助项") { state.selected = Set(report.jobs.map(\.id)) }
+                Button("按模组挑选") { search = ""; filter = 2 }
+                if !state.pending.isEmpty {
+                    Button("只选未完成项") { state.selected = state.pending }
+                }
+                if !state.failures.isEmpty {
+                    Button("只选失败项") { state.selected = Set(state.failures.keys).intersection(report.jobs.map(\.id)) }
+                }
+                if hasSelection { Button("清空选择") { state.selected = [] } }
+            } label: { Label("选择", systemImage: "checklist") }
+            Button {
+                if !hasSelection { state.selected = resume ? state.pending : Set(report.jobs.map(\.id)) }
+                preview = true
+            } label: {
+                Label(resume ? "继续处理 · \(count) 项" : (hasSelection ? "预览所选 · \(count) 项" : "预览 AI 辅助 · 全部 \(count) 项"),
+                      systemImage: "wand.and.stars").frame(maxWidth: .infinity, minHeight: 30)
+            }
+            .buttonStyle(.borderedProminent)
+            .accessibilityIdentifier("fabric.semantic.preview")
+        }.padding(.horizontal).padding(.vertical, 10).background(.regularMaterial)
     }
 }
 
+private struct FabricModRow: View {
+    let mod: FabricAnalysis.Mod
+    let selected: Set<String>
+
+    var body: some View {
+        let n = mod.offers.filter { selected.contains($0.id) }.count
+        let lead = mod.features.first { $0.affects_join } ?? mod.features.first { $0.unresolved }
+        let icon = mod.joinRisk ? "exclamationmark.triangle.fill" : (mod.unresolved ? "info.circle.fill" : "checkmark.circle.fill")
+        let color: Color = mod.joinRisk ? .orange : (mod.unresolved ? .secondary : .green)
+        HStack(spacing: 12) {
+            Image(systemName: icon).font(.title3).foregroundColor(color)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: mod.id).font(.body.weight(.medium)).lineLimit(2)
+                Text(lead?.name ?? (mod.offers.isEmpty ? "已分析" : "可优化外观或交互"))
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+            }
+            Spacer(minLength: 4)
+            if !mod.offers.isEmpty {
+                Text(n > 0 ? "已选 \(n)" : "AI \(mod.offers.count)")
+                    .font(.caption.weight(.semibold)).foregroundColor(.accentColor)
+                    .padding(.horizontal, 8).padding(.vertical, 4)
+                    .background(Color.accentColor.opacity(0.09), in: Capsule())
+            }
+        }.padding(.vertical, 5)
+    }
+}
+
+private struct FabricModDetail: View {
+    @ObservedObject var state: FabricReviewState
+    let modID: String
+    private typealias Feature = FabricAnalysis.Feature
+    var body: some View {
+        List {
+            if let mod = state.report?.mods.first(where: { $0.id == modID }) {
+                if !mod.version.isEmpty { Text(verbatim: "版本 " + mod.version).foregroundStyle(.secondary) }
+                group("可能影响进服", mod.features.filter(\.affects_join))
+                group("兼容性说明", mod.features.filter { !$0.affects_join && $0.unresolved })
+                if !mod.offers.isEmpty {
+                    let ids = Set(mod.offers.map(\.id))
+                    let all = ids.isSubset(of: state.selected)
+                    Section {
+                        Button(all ? "取消本模组的选择" : "选中本模组全部 \(ids.count) 项") {
+                            if all { state.selected.subtract(ids) } else { state.selected.formUnion(ids) }
+                        }.disabled(state.busy)
+                        ForEach(mod.offers, id: \.id) { item in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Toggle(isOn: Binding(get: { state.selected.contains(item.id) }, set: { flag in
+                                    if flag { state.selected.insert(item.id) } else { state.selected.remove(item.id) }
+                                })) { Text(verbatim: item.name).font(.subheadline) }.disabled(state.busy)
+                                Text(verbatim: item.evidence).font(.footnote).foregroundStyle(.secondary)
+                                if let reason = state.failures[item.id] {
+                                    Text(reason).font(.footnote).foregroundColor(.orange)
+                                }
+                            }.padding(.vertical, 3)
+                        }
+                    } header: { Text("AI 辅助") } footer: { Text("选好后返回报告预览。确认前不会发送请求。") }
+                }
+                group("已应用的方案", mod.features.filter { $0.applied != nil })
+                group("本机分析", mod.features.filter { !$0.affects_join && !$0.unresolved && $0.input == nil && $0.applied == nil })
+                if !mod.sha256.isEmpty {
+                    DisclosureGroup("JAR 指纹") {
+                        Text(verbatim: mod.sha256).font(.caption.monospaced()).textSelection(.enabled)
+                    }
+                }
+            }
+        }
+        .navigationTitle(modID)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    @ViewBuilder private func group(_ title: String, _ features: [Feature]) -> some View {
+        if !features.isEmpty {
+            Section {
+                ForEach(features.indices, id: \.self) { idx in
+                    let feature = features[idx]
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(verbatim: feature.name).font(.subheadline.weight(.semibold))
+                        if let result = feature.resultText {
+                            Text(verbatim: result).font(.callout).foregroundStyle(.secondary)
+                            Button("恢复默认方案") { state.reset(id: feature.id) }
+                                .buttonStyle(.borderless).disabled(state.busy)
+                        } else {
+                            Text(feature.title).font(.caption).foregroundColor(feature.affects_join ? .orange : .secondary)
+                            Text(verbatim: feature.evidence).font(.footnote).foregroundStyle(.secondary).textSelection(.enabled)
+                            if let hint = feature.guidance {
+                                Label(hint, systemImage: "lightbulb").font(.footnote)
+                            }
+                        }
+                    }.padding(.vertical, 4)
+                }
+            } header: { Text(title) }
+        }
+    }
+}
 
 private struct FabricConfirmPage: View {
     let batch: FabricBatch
@@ -505,39 +620,43 @@ private struct FabricConfirmPage: View {
                 } header: { Text("使用模型") }
                 Section {
                     Text("\(batch.ids.count) 项功能 · 合并为 \(batch.groups.count) 次推理")
-                    let n = batch.groups.count
-                    Text("预计输入约 \(batch.tokens) tokens，每次生成上限 384 tokens（含推理）。按每次 5–30 秒估算，约需 \(n * 5)–\(n * 30) 秒。")
+                    Text("预计输入约 \(batch.tokens) tokens。推理时间和输出长度由模型决定。")
                         .font(.footnote).foregroundStyle(.secondary)
                     Text(remote
-                         ? "所选服务商将收到下方的提示与提取片段，可能包含类名、方法名、枚举常量名、资源名和方块行为统计。费用和留存规则由服务商决定。不会上传 JAR、账号、服务器数据、表单输入或存档。"
+                         ? "所选服务商将收到下方的提示与提取片段，可能包含类名、方法名、枚举常量名、资源名、模型部件、外观候选和方块行为统计。费用和留存规则由服务商决定。不会上传 JAR、账号、服务器数据、表单输入或存档。"
                          : "相同的证据只处理一次，每项结果都要通过本地验证。可以随时停止。")
                         .font(.footnote)
                     DisclosureGroup("共同提示词") { snippet(FabricModel.prompt) }
-                    if remote && settings.direct { snippet(#"{"reasoning_effort":"none"}"#) }
-                    ForEach(batch.groups.indices, id: \.self) { i in
-                        let group = batch.groups[i]
-                        DisclosureGroup("片段 \(i + 1) · \(group.jobs.count) 项") {
-                            ForEach(group.jobs) { job in Text(verbatim: job.title).font(.caption) }
-                            snippet(group.input)
-                            if remote && settings.structured, let proposal = try? FabricProposal(group.input) {
-                                Text("响应格式").font(.caption)
-                                snippet(String(decoding: proposal.schemaBytes, as: UTF8.self))
+                    DisclosureGroup("查看全部输入片段") {
+                        ForEach(batch.groups.indices, id: \.self) { i in
+                            let group = batch.groups[i]
+                            DisclosureGroup(group.jobs.first?.title ?? "片段 \(i + 1)") {
+                                ForEach(group.jobs) { job in Text(verbatim: job.title).font(.caption) }
+                                snippet(group.input)
+                                if remote && settings.structured, let proposal = try? FabricProposal(group.input) {
+                                    Text("响应格式").font(.caption)
+                                    snippet(String(decoding: proposal.schemaBytes, as: UTF8.self))
+                                }
                             }
                         }
                     }
                 } header: { Text(remote ? "发送预览" : "本机输入预览") }
-                Section {
-                    if !error.isEmpty { Text(error).font(.callout).foregroundColor(.red) }
+                if !error.isEmpty { Text(error).font(.callout).foregroundColor(.red) }
+            }
+            .safeAreaInset(edge: .bottom) {
+                VStack(spacing: 8) {
                     Button {
-                        asking = true
+                        if remote { asking = true } else { start() }
                     } label: {
                         Label(remote ? "确认发送并开始" : "开始本机转换", systemImage: "wand.and.stars")
+                            .frame(maxWidth: .infinity, minHeight: 30)
                     }
+                    .buttonStyle(.borderedProminent)
                     .disabled(issue != nil || batch.groups.isEmpty)
                     .accessibilityIdentifier("fabric.semantic.confirm")
-                } footer: {
-                    Text("可在报告中取消。系统允许时会显示实时活动。后台时间由 iOS 管理，未完成的任务可手动继续。")
-                }
+                    Text("可随时停止并续跑，后台运行时间由 iOS 决定。")
+                        .font(.caption).foregroundStyle(.secondary)
+                }.padding().background(.regularMaterial)
             }
             .navigationTitle("辅助转换预览")
             .navigationBarTitleDisplayMode(.inline)

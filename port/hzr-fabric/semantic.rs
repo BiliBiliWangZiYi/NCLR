@@ -20,7 +20,7 @@ use std::{
 };
 
 pub(super) const ORIGIN: &str = "/nclr/fabric_source.json";
-const ABI: &str = "nclr-static-6/ui-ir-3/block-ir-1";
+const ABI: &str = "nclr-static-7/ui-ir-3/block-ir-1/content-ir-1";
 const STORE: &str = "semantic";
 const DECISIONS: &str = "choices.json";
 const MAX_CHOICES: usize = 2048;
@@ -52,6 +52,12 @@ pub enum Style {
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize, Clone)]
 #[serde(deny_unknown_fields, tag = "kind", rename_all = "snake_case")]
 enum Choice {
+    Appearance {
+        index: usize,
+    },
+    Motion {
+        index: usize,
+    },
     Behavior {
         index: usize,
     },
@@ -671,11 +677,38 @@ fn originals(folder: &Path) -> Vec<PathBuf> {
     files
 }
 
+pub(super) fn visual_choices(mods: &[ContentMod], profile: JavaProfile) -> BTreeMap<String, usize> {
+    let Some(folder) = mods
+        .iter()
+        .find(|m| m.content.jar_assets_only)
+        .and_then(|m| m.content.source().parent())
+        .filter(|folder| folder.join(STORE).join(DECISIONS).is_file())
+    else {
+        return BTreeMap::new();
+    };
+    let Ok((generation, _)) = identity(mods, profile) else {
+        return BTreeMap::new();
+    };
+    Store::read(folder, &generation)
+        .entries
+        .into_iter()
+        .filter_map(|(key, choice)| match choice {
+            Choice::Appearance { index } if key.ends_with("#appearance") => Some((key, index)),
+            Choice::Motion { index } if key.ends_with("#motion") => Some((key, index)),
+            _ => None,
+        })
+        .collect()
+}
+
 pub(crate) fn behavior_stamp(mods: &[ContentMod]) -> String {
     let mut hash = Sha256::new();
     hash.update(ABI);
     if let Some(profile) = mod_list::java_native_profile() {
         hash.update(profile.version());
+        for (key, index) in visual_choices(mods, profile) {
+            hash.update(key);
+            hash.update((index as u64).to_le_bytes());
+        }
         for key in behavior_choices(mods, profile) {
             hash.update(key);
             hash.update([0]);
@@ -916,6 +949,7 @@ fn enabled(folder: &Path, profile: JavaProfile) -> Result<(Vec<ContentMod>, Vec<
             rows.push(Row::refused(id.clone(), "已启用但没有找到模组包".into()));
         }
     }
+    super::adapt(&mut mods, profile);
     Ok((mods, rows))
 }
 
@@ -1001,7 +1035,7 @@ fn behavior_features(
     let mut counts = [0usize; 6];
     let (mut states, mut conditional, mut limited) = (0usize, 0usize, 0usize);
     let mut samples = vec![];
-    let labels = ["轮廓", "碰撞", "遮挡", "交互", "发光", "支撑"];
+    let labels = ["轮廓", "碰撞", "遮挡", "交互形状", "发光", "支撑"];
     for b in &m.content.blocks {
         let Some(summary) = t.summaries.get(&b.id) else {
             continue;
@@ -1125,6 +1159,107 @@ fn behavior_features(
     }
 }
 
+fn derived_features(features: &mut Vec<Feature>, m: &ContentMod) {
+    let e = &m.content.fabric_evidence;
+    let count = |k: &str| e[k].as_u64().unwrap_or(0);
+    let foods = count("foods");
+    let eggs = count("icons");
+    if foods > 0 {
+        features.push(Feature::new(
+            "consumables",
+            "食物与饮品",
+            "EXACT",
+            format!("已识别 {foods} 种可食用物品。饱食度、效果与返还物以服务器为准。"),
+            false,
+        ));
+    }
+    if eggs > 0 {
+        features.push(Feature::new(
+            "egg_icons",
+            "刷怪蛋图标",
+            "EXACT",
+            format!("已按原配色生成 {eggs} 个旧版图标。"),
+            false,
+        ));
+    }
+    if let Some(map) = e["surfaces"].as_object().filter(|v| !v.is_empty()) {
+        features.push(Feature::new(
+            "surfaces",
+            "台面物品交互",
+            "EXACT",
+            format!(
+                "{}{}",
+                if map.values().any(|v| v["main_hand_only"] == true) {
+                    "空台面上可用副手放食材，已有食材时用主手工具加工。操作结果以服务器为准。"
+                } else {
+                    "主手点击由服务器处理，按同步槽位显示物品。"
+                },
+                map.keys().cloned().collect::<Vec<_>>().join("、")
+            ),
+            false,
+        ));
+    }
+    let (full, shared, partial, placeholder) = (
+        count("full"),
+        count("shared"),
+        count("partial"),
+        count("placeholder"),
+    );
+    if full + shared + partial + placeholder > 0 {
+        features.push(Feature::new("creatures","生物外观",if partial+placeholder>0{"PARTIAL"}else{"EXACT"},
+            format!("提取模型 {full} 个，复用原版骨架 {shared} 个，部分几何 {partial} 个，替代外观 {placeholder} 个。动态变体与动作需进服验证。"),false));
+    }
+    if e["scan_complete"] == false {
+        features.push(Feature::new(
+            "content_scan",
+            "物品和模型分析",
+            "PARTIAL",
+            "类索引不完整或超出分析预算，已保留可用资源。",
+            false,
+        ));
+    }
+    for (id, candidate) in e["offers"].as_object().into_iter().flatten() {
+        let Some((name, kind)) = id.rsplit_once('#') else {
+            continue;
+        };
+        let Some(options) = candidate["candidates"].as_array() else {
+            continue;
+        };
+        let (label, rule, make): (&str, &str, fn(usize) -> Choice) = match kind {
+            "appearance" => (
+                "生物外观",
+                "Select the default adult base skin and matching geometry, avoiding effects and alternate overlays. When only proxies exist use body size and species.",
+                |index| Choice::Appearance { index },
+            ),
+            "motion" => (
+                "生物动作",
+                "Select movement fitting the species and listed parts. Use still if movement is unsuitable.",
+                |index| Choice::Motion { index },
+            ),
+            _ => continue,
+        };
+        let mut input = candidate.clone();
+        input["choices"] = json!(numbered((0..options.len()).map(make).collect()));
+        input["rule"] = json!(rule);
+        let data = input.to_string();
+        if data.len() > 8192 {
+            continue;
+        }
+        let mut f = Feature::new(
+            id,
+            format!("{name} · {label}"),
+            "AMBIGUOUS",
+            format!(
+                "已使用本地默认方案。模型可从 {} 种方案中选择，跳过则保留默认值。",
+                options.len()
+            ),
+            false,
+        );
+        f.input = Some(data);
+        features.push(f);
+    }
+}
+
 fn inspect(folder: &Path, profile: JavaProfile, files: Vec<Stamp>) -> Result<Inspection, String> {
     let (mods, mut rows) = enabled(folder, profile)?;
     let (generation, hashes) = identity(&mods, profile)?;
@@ -1192,7 +1327,7 @@ fn inspect(folder: &Path, profile: JavaProfile, files: Vec<Stamp>) -> Result<Ins
         }
         let mut features = vec![Feature::new(
             "assets",
-            "本地资源",
+            "资源收录",
             "EXACT",
             format!(
                 "已接纳 {} 个资源文件，{} 个方块及 {} 个独立物品。",
@@ -1202,6 +1337,7 @@ fn inspect(folder: &Path, profile: JavaProfile, files: Vec<Stamp>) -> Result<Ins
             ),
             false,
         )];
+        derived_features(&mut features, m);
         if meta.is_empty() {
             features.push(Feature::new(
                 "metadata",
@@ -1473,15 +1609,19 @@ impl Inspection {
         let Some((name, kind)) = id.rsplit_once('#') else {
             return false;
         };
-        if kind == "behavior" {
-            return matches!(choice, Choice::Behavior { index: 0 })
-                && self.rows.iter().flat_map(|r| &r.features).any(|f| {
-                    f.id == id
-                        && f.input
-                            .as_ref()
-                            .and_then(|s| serde_json::from_str::<Value>(s).ok())
-                            .is_some_and(|e| offered(&e, choice))
-                });
+        if matches!(kind, "behavior" | "appearance" | "motion") {
+            return matches!(
+                (kind, choice),
+                ("behavior", Choice::Behavior { index: 0 })
+                    | ("appearance", Choice::Appearance { .. })
+                    | ("motion", Choice::Motion { .. })
+            ) && self.rows.iter().flat_map(|r| &r.features).any(|f| {
+                f.id == id
+                    && f.input
+                        .as_ref()
+                        .and_then(|s| serde_json::from_str::<Value>(s).ok())
+                        .is_some_and(|e| offered(&e, choice))
+            });
         }
         let Some(menu) = self.menus.get(name) else {
             return false;
@@ -1529,7 +1669,11 @@ impl Inspection {
                             .as_ref()
                             .and_then(|s| serde_json::from_str::<Value>(s).ok())
                             .is_some_and(|e| offered(&e, choice))
-                            && ((kind == "behavior"
+                            && (matches!(
+                                (kind, choice),
+                                ("appearance", Choice::Appearance { .. })
+                                    | ("motion", Choice::Motion { .. })
+                            ) || (kind == "behavior"
                                 && matches!(choice, Choice::Behavior { index: 0 }))
                                 || self.menus.get(name).is_some_and(|menu| {
                                     Plan::new(menu.clone()).accept(kind, choice)
@@ -1799,6 +1943,7 @@ mod tests {
             );
         }
         let mut tested = 0;
+        let mut expected_visual = BTreeMap::new();
         let generation = &report["generation"];
         invoke(json!({"op":"check","generation":generation})).unwrap();
         assert!(invoke(json!({"op":"check","generation":"obsolete"})).is_err());
@@ -1812,7 +1957,8 @@ mod tests {
                     "list" => {
                         json!({"kind":"list","primary":prompt["primaryCandidates"][0]["index"],"secondary":-1,"alphabetical":true})
                     }
-                    "form" | "options" => prompt["choices"]["C00"].clone(),
+                    "appearance" | "motion" => prompt["choices"]["C01"].clone(),
+                    "form" | "options" | "behavior" => prompt["choices"]["C00"].clone(),
                     "meter" => json!({"kind":"meter","index":0,"role":"time","style":"percent"}),
                     _ => json!({"kind":"background","index":0}),
                 };
@@ -1840,6 +1986,13 @@ mod tests {
                     }
                     None => output,
                 };
+                if matches!(prompt["kind"].as_str(), Some("appearance" | "motion")) {
+                    let key = f["id"].as_str().unwrap();
+                    expected_visual
+                        .insert(key.to_string(), output["index"].as_u64().unwrap() as usize);
+                    let invalid = json!({"kind":prompt["kind"],"index":9999});
+                    assert!(invoke(json!({"op":"apply","generation":generation,"id":key,"output":invalid.to_string()})).is_err());
+                }
                 if tested < 2 {
                     assert!(
                         invoke(
@@ -1868,6 +2021,30 @@ mod tests {
             return;
         }
         assert!(tested > 0);
+        assert_eq!(visual_choices(&mods, profile), expected_visual);
+        let applied = invoke(json!({"op":"inspect"})).unwrap();
+        for f in applied["mods"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|r| r["features"].as_array().unwrap())
+        {
+            if let Some(index) = expected_visual.get(f["id"].as_str().unwrap()) {
+                assert_eq!(f["applied"]["index"], *index);
+                if let Some(id) = f["id"].as_str().unwrap().strip_suffix("#appearance") {
+                    let input: Value = serde_json::from_str(f["input"].as_str().unwrap()).unwrap();
+                    let entity = mods
+                        .iter()
+                        .flat_map(|m| &m.content.entity_types)
+                        .find(|t| t.id == id)
+                        .unwrap();
+                    assert_eq!(
+                        entity.texture.as_deref(),
+                        input["candidates"][*index]["texture"].as_str()
+                    );
+                }
+            }
+        }
         let programs = runtime::Programs::read(&mods);
         let names: Vec<_> = plans.keys().cloned().collect();
         let tables = vec![("minecraft:menu".to_owned(), names.clone())];
@@ -2048,6 +2225,7 @@ mod tests {
         eprintln!("WIRE {} server-gated menu flows verified", sent);
         invoke(json!({"op":"reset","generation":generation})).unwrap();
         assert!(plans_are_static(&mods));
+        assert!(visual_choices(&mods, profile).is_empty());
         fs::write(dir.join(mod_list::FILE), "").unwrap();
         assert_ne!(
             invoke(json!({"op":"inspect"})).unwrap()["generation"],

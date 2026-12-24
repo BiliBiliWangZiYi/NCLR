@@ -146,6 +146,7 @@ sources = [
     root / "patches/fabric-registry.patch", root / "port/hzr-fabric/registry.rs", root / "port/hzr-fabric/assets.rs",
     root / "patches/polymer-tabs.patch", root / "port/hzr-fabric/polymer.rs",
     root / "patches/fabric-items.patch", root / "port/hzr-fabric/mod.rs",
+    root / "patches/fabric-content.patch", root / "port/hzr-fabric/adapt.rs", root / "port/hzr-export-models/src/content.rs",
     root / "port/hzr-export/src/models.rs", root / "port/hzr-export/src/mod_layers.rs",
     root / "port/hzr-bytecode/src/classfile.rs", root / "port/hzr-export-models/src/components.rs",
     root / "port/hzr-export-models/src/lib.rs", root / "port/hzr-export-models/Cargo.toml",

@@ -25,6 +25,15 @@ const INDEX_LIMIT: usize = 1024 * 1024;
 const CLASS_LIMIT: usize = 256 * 1024;
 pub(super) const TOTAL_LIMIT: usize = 32 * 1024 * 1024;
 
+/// Client-only evidence for a registered block that renders an item on its
+/// upper surface. `main_hand_only` is extracted from the handler bytecode,
+/// rather than inferred from a mod id.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Surface {
+    height: f32,
+    main_hand_only: bool,
+}
+
 pub(super) fn binary_name(name: &str) -> bool {
     name.len() <= 512
         && name.split('.').all(|s| {
@@ -218,6 +227,8 @@ fn read_program(
 /// on a render or tick callback.
 #[derive(Default)]
 pub struct Programs {
+    surfaces: BTreeMap<String, Surface>,
+    tools: BTreeSet<String>,
     passive: BTreeMap<String, String>,
     plans: BTreeMap<String, super::semantic::Plan>,
     templates: Vec<Runtime>,
@@ -234,6 +245,26 @@ impl Programs {
         let mut metadata = Vec::new();
         let mut imports = Vec::new();
         for m in mods.iter().filter(|m| m.content.jar_profile) {
+            if let Some(surfaces) = m.content.fabric_evidence["surfaces"].as_object() {
+                for (name, evidence) in surfaces {
+                    if let Some(height) = evidence["height"].as_f64()
+                        && (0.0..=1.0).contains(&height)
+                    {
+                        result.surfaces.insert(
+                            name.clone(),
+                            Surface {
+                                height: height as f32,
+                                main_hand_only: evidence["main_hand_only"] == true,
+                            },
+                        );
+                    }
+                }
+            }
+            if let Some(tools) = m.content.fabric_evidence["tools"].as_array() {
+                result
+                    .tools
+                    .extend(tools.iter().filter_map(|v| v.as_str().map(str::to_owned)));
+            }
             let descriptors = super::mod_protocol::read_import(m);
             if m.content.jar_assets_only
                 && let Some(root) = descriptors.first()
@@ -369,6 +400,22 @@ impl Programs {
             .filter(|(key, _)| key == "minecraft:menu")
             .flat_map(|(_, values)| values.iter().map(String::as_str))
             .collect();
+        for name in tables
+            .iter()
+            .filter(|(key, _)| key == "minecraft:block")
+            .flat_map(|(_, v)| v)
+        {
+            if let Some(height) = self.surfaces.get(name) {
+                session.surfaces.insert(name.clone(), *height);
+            }
+        }
+        session.tools = tables
+            .iter()
+            .filter(|(key, _)| key == "minecraft:item")
+            .flat_map(|(_, v)| v)
+            .filter(|name| self.tools.contains(*name))
+            .cloned()
+            .collect();
         session.plans = self
             .plans
             .iter()
@@ -451,6 +498,10 @@ fn wire_shape(codec: &hzr_fabric_runtime::Codec) -> Option<FabricCodec> {
 }
 #[derive(Default)]
 pub struct Session {
+    surfaces: BTreeMap<String, Surface>,
+    tools: BTreeSet<String>,
+    surface_slots: BTreeMap<[i32; 3], blocks::Slot>,
+    pending_surface: BTreeMap<[i32; 3], u64>,
     counts: FabricCounts,
     plans: BTreeMap<String, super::semantic::Plan>,
     blocks: blocks::Blocks,

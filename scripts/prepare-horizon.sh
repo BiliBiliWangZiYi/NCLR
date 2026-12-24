@@ -143,6 +143,7 @@ overlays=(
     fabric-semantic
     fabric-form-input
     fabric-block-behavior
+    fabric-content
 )
 patches=()
 for overlay in "${overlays[@]}"; do
@@ -189,7 +190,7 @@ cp "$ROOT/port/hzr-fabric/wire-1.21.1.txt" "$ROOT/port/hzr-fabric/registry.rs" "
     "$HORIZON_DIR/crates/horizon-client/src/fabric_items/"
 cp "$ROOT/port/hzr-fabric/mod_protocol.rs" "$ROOT/port/hzr-fabric/mod_protocol_tests.rs" \
     "$HORIZON_DIR/crates/horizon-client/src/fabric_items/"
-cp "$ROOT/port/hzr-fabric/runtime.rs" "$ROOT/port/hzr-fabric/semantic.rs" "$HORIZON_DIR/crates/horizon-client/src/fabric_items/"
+cp "$ROOT/port/hzr-fabric/adapt.rs" "$ROOT/port/hzr-fabric/runtime.rs" "$ROOT/port/hzr-fabric/semantic.rs" "$HORIZON_DIR/crates/horizon-client/src/fabric_items/"
 rm -rf "$HORIZON_DIR/crates/horizon-client/src/fabric_items/runtime"
 cp -R "$ROOT/port/hzr-fabric/runtime" "$HORIZON_DIR/crates/horizon-client/src/fabric_items/runtime"
 cp "$ROOT/port/hzr-fabric/polymer.rs" "$HORIZON_DIR/crates/horizon-client/src/polymer.rs"

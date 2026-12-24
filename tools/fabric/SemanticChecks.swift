@@ -30,7 +30,7 @@ private final class FixtureProtocol: URLProtocol, @unchecked Sendable {
             default: fatalError("unexpected model list path")
             }
         } else {
-            data = url.path.contains("/excess/") ? Data(repeating: 32, count: 65537) : Checks.answer
+            data = url.path.contains("/excess/") ? Data(repeating: 32, count: FabricModel.responseByteLimit + 1) : Checks.answer
         }
         client?.urlProtocol(self, didLoad: data)
         client?.urlProtocolDidFinishLoading(self)
@@ -70,18 +70,17 @@ struct Checks {
         defaults.set("old", forKey: "fabric.model.name")
         var draft = FabricModelSettings(defaults: defaults)
         precondition(draft.endpoint == old && draft.model == "old")
-        precondition(!draft.remote && draft.structured && !draft.direct)
+        precondition(!draft.remote && draft.structured)
         draft.remote = true
-        draft.direct = true
         draft.structured = false
         draft.endpoint = "  https://fixture.invalid/v1/ "
         draft.model = "  a/b  "
         try draft.save(defaults: defaults)
         let saved = FabricModelSettings(defaults: defaults)
-        guard case let .remote(url, name, key, structured, direct) = try saved.resolve(temporaryKey: "demo-test")
+        guard case let .remote(url, name, key, structured) = try saved.resolve(temporaryKey: "demo-test")
         else { fatalError("lost online mode") }
         precondition(url.absoluteString == "https://fixture.invalid/v1/chat/completions")
-        precondition(name == "a/b" && key == "demo-test" && !structured && direct)
+        precondition(name == "a/b" && key == "demo-test" && !structured)
         precondition(!defaults.dictionaryRepresentation().values.contains { ($0 as? String) == "demo-test" })
         draft.model = "bad name"
         expectError { try draft.save(defaults: defaults) }
@@ -116,7 +115,7 @@ struct Checks {
         expectError { try FabricModel.body(model: "x", input: String(repeating: "x", count: 8193)) }
         let body = try FabricModel.body(model: "test-1", input: input)
         let payload = try JSONSerialization.jsonObject(with: body) as! [String: Any]
-        precondition(Set(payload.keys) == ["model", "messages", "max_completion_tokens", "stream", "response_format"])
+        precondition(Set(payload.keys) == ["model", "messages", "stream", "response_format"])
         let messages = payload["messages"] as! [[String: String]]
         precondition(messages == [["role":"system","content":FabricModel.prompt], ["role":"user","content":input]])
         let format = payload["response_format"] as! [String: Any]
@@ -125,10 +124,23 @@ struct Checks {
         let old = try FabricModel.body(model: "test-1", input: input, structured: false)
         let legacy = try JSONSerialization.jsonObject(with: old) as! [String: Any]
         precondition(legacy["response_format"] == nil)
-        let direct = try FabricModel.body(model: "test-1", input: input, direct: true)
-        let controls = try JSONSerialization.jsonObject(with: direct) as! [String: Any]
-        precondition(controls["reasoning_effort"] as? String == "none")
-        precondition(controls["response_format"] != nil && controls["max_completion_tokens"] as? Int == 384)
+        for payload in [payload,legacy] {
+            for key in ["reasoning_effort","max_tokens","max_completion_tokens","max_output_tokens"] {
+                precondition(payload[key] == nil)
+            }
+        }
+        for kind in ["appearance","motion"] {
+            let request = #"{"kind":"\#(kind)","choices":{"C00":{"kind":"\#(kind)","index":0}}}"#
+            let answer = try FabricProposal(request).resolve(selection)
+            let choice = try JSONDecoder().decode(FabricAnalysis.Choice.self, from: Data(answer.utf8))
+            precondition(choice.kind == kind && choice.index == 0)
+        }
+        let reasoning = String(repeating: "x", count: 150000)
+        for text in [selection,"<think>" + reasoning + "</think>" + selection] {
+            let answer = try JSONSerialization.data(withJSONObject:["choices":[["message":["reasoning_content":reasoning,"content":text]]]])
+            let final = try FabricModel.content(answer,status:200)
+            precondition(final == selection)
+        }
         let proposal = try FabricProposal(input)
         precondition(proposal.keys == ["C00", "skip"])
         for raw in ["{}", #"{"choice":"C01"}"#, #"{"choice":"skip"}"#, output,

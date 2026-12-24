@@ -90,7 +90,6 @@ struct FabricModelSettingsPage: View {
         .onChange(of: draft.address) { _ in
             // Another service may use different IDs or reject extra reasoning controls.
             draft.model = ""
-            draft.direct = false
         }
         .onChange(of: key) { _ in resetList() }
         .task(id: address) {
@@ -252,8 +251,7 @@ struct FabricModelSettingsPage: View {
                 Toggle("严格限制回答格式", isOn: $draft.structured)
                 Text("建议开启。服务商不支持 JSON Schema 时可关闭，结果仍会在本机验证。")
                     .font(.footnote).foregroundStyle(.secondary)
-                Toggle("请求关闭额外推理", isOn: $draft.direct)
-                Text("可缩短等待时间。仅在模型支持 reasoning_effort = none 时开启。")
+                Text("推理与生成长度由模型和服务商决定。NCLR 只校验最终选择。")
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }

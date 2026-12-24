@@ -1063,6 +1063,8 @@ fn shared_path_allowed(top: &str, namespace: &str, rest: &str) -> bool {
     }
 }
 
+mod adapt;
+pub use adapt::adapt;
 mod assets;
 pub(crate) mod behavior;
 mod layouts;
