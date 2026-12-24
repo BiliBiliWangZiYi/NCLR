@@ -148,6 +148,7 @@ VISIBILITY_PATCH="$ROOT/patches/nclr-terrain-visibility.patch"
 TERRAIN_GUARDS_PATCH="$ROOT/patches/nclr-terrain-guards.patch"
 PASSENGER_API_PATCH="$ROOT/patches/nclr-entity-passenger-api.patch"
 FRAMEGEN_PATCH="$ROOT/patches/nclr-framegen-performance.patch"
+PLAY_PATCH="$ROOT/patches/nclr-play.patch"
 SMOOTH_PATCH="$ROOT/patches/nclr-smooth.patch"
 RELIEF_PATCH="$ROOT/patches/nclr-relief.patch"
 FRAME_WORK_PATCH="$ROOT/patches/nclr-frame-work.patch"
@@ -293,10 +294,16 @@ elif [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$SHADER_STAB
 elif [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$SHADER_CLARITY_PATCH" 2>/dev/null; then
     clarity_applied=true
 fi
+play_applied=false
 smooth_applied=false
 relief_applied=false
 frame_work_applied=false
-if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$SMOOTH_PATCH" 2>/dev/null; then
+if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$PLAY_PATCH" 2>/dev/null; then
+    play_applied=true
+    smooth_applied=true
+    relief_applied=true
+    frame_work_applied=true
+elif [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$SMOOTH_PATCH" 2>/dev/null; then
     smooth_applied=true
     relief_applied=true
     frame_work_applied=true
@@ -411,6 +418,7 @@ check_current_overlays() {
     if [ "$relief_applied" = true ]; then
         set -- "$@" "$RELIEF_PATCH"
         if [ "$smooth_applied" = true ]; then set -- "$@" "$SMOOTH_PATCH"; fi
+        if [ "$play_applied" = true ]; then set -- "$@" "$PLAY_PATCH"; fi
     fi
     python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$@"
 }
@@ -790,6 +798,9 @@ if [ "$relief_applied" = false ]; then
 fi
 if [ "$smooth_applied" = false ]; then
     apply_horizon_patch "$SMOOTH_PATCH"
+fi
+if [ "$play_applied" = false ]; then
+    apply_horizon_patch "$PLAY_PATCH"
 fi
 python3 "$ROOT/scripts/brand-client.py" "$HORIZON_DIR"
 

@@ -1,0 +1,709 @@
+--- a/crates/horizon-client-render/src/world.rs
++++ b/crates/horizon-client-render/src/world.rs
+@@ -141,6 +141,8 @@
+     /// Nesting depth of active local player block-edit scopes; only writes made while `> 0`
+     /// are recorded in `immediate_sections`.
+     player_edit_depth: u32,
++    /// Recent direct writes, newest first. Neighbour invalidations never displace them.
++    pub player_mesh_edits: Vec<(i32, i32, i32)>,
+     /// Chunks whose light must be recomputed.
+     pub dirty_light: crate::fast_hash::FxHashSet<(i32, i32)>,
+     /// Chunks where a block edit was lit while a chunk next to them was not in this world (the edge of a region's
+@@ -414,6 +416,7 @@
+             dirty_sections: Default::default(),
+             immediate_sections: Default::default(),
+             player_edit_depth: 0,
++            player_mesh_edits: Vec::new(),
+             dirty_light: Default::default(),
+             seam_light: Default::default(),
+             light_edits: Vec::new(),
+@@ -917,6 +920,13 @@
+         let sy = (y - min_y) >> 4;
+         let local_y = y & 15;
+         let record_immediate = self.player_edit_depth > 0;
++        if cfg!(target_os = "ios") && record_immediate {
++            let key = (x >> 4, sy, z >> 4);
++            let edits = &mut self.player_mesh_edits;
++            edits.retain(|&k| k != key);
++            edits.truncate(7);
++            edits.insert(0, key);
++        }
+         let mark = |dirty: &mut DirtySections, immediate: &mut DirtySections, bx: i32, bz: i32| {
+             let mut insert = |section: (i32, i32, i32)| {
+                 dirty.insert(section);
+--- a/crates/horizon-client-render/src/streaming/immediate_mesh.rs
++++ b/crates/horizon-client-render/src/streaming/immediate_mesh.rs
+@@ -146,6 +146,21 @@
+     ready_columns
+ }
+ 
++fn order_player_edits(player: &mut [(i32, i32, i32)], edits: &[(i32, i32, i32)]) {
++    if !edits.is_empty() {
++        player.sort_unstable_by_key(|key| edits.iter().position(|k| k == key).unwrap_or(usize::MAX));
++    }
++}
++
++#[test]
++fn corner_edit_precedes_neighbours_and_older_writes() {
++    let direct = (1, 4, 1);
++    let older = (0, 3, 0);
++    let mut player = [older, (1, 3, 1), (0, 4, 1), direct];
++    order_player_edits(&mut player, &[direct, older]);
++    assert_eq!(player[..2], [direct, older]);
++}
++
+ /// Mesh player edits first (on iOS defer excess edits to workers), then `nearby` sections in order while `elapsed()` is under
+ /// `budget`. A nearby section leaves `dirty` only when it is meshed, so the rest stay queued
+ /// for the worker pool; one already gone from `dirty` (taken as a player edit, or dispatched
+@@ -228,7 +243,7 @@
+             self.relight_edits(world);
+         }
+         let remote_center = self.remote.then_some(self.center);
+-        let ready_columns = {
++        let mut ready_columns = {
+             let ranges = self.ranges();
+             let chunks = &world.chunks;
+             take_ready_immediate_sections(
+@@ -249,7 +264,18 @@
+                 .map(|(_, sections)| sections.len())
+                 .sum(),
+         );
++        let edits = &world.player_mesh_edits;
++        if !edits.is_empty() {
++            ready_columns.sort_unstable_by_key(|&((x, z), mask)| {
++                edits.iter().position(|&(a, y, b)| (a, b) == (x, z) && mask.contains(y as usize))
++                    .unwrap_or(usize::MAX)
++            });
++        }
+         for ((x, z), sections) in ready_columns {
++            if cfg!(target_os = "ios") && !player.is_empty() && start.elapsed() >= NEARBY_MESH_BUDGET {
++                world.dirty_sections.insert_column_mask((x, z), sections);
++                continue;
++            }
+             let Some(region) = Self::mesh_region(world, x, z, Self::remote_edge(remote_center, x, z)) else {
+                 // Keep sections dirty for workers if a neighbour column disappeared.
+                 for sy in sections.iter().map(|sy| sy as i32) {
+@@ -260,6 +286,7 @@
+             regions.push(((x, z), region, model_data_snapshot(world, x, z)));
+             player.extend(sections.iter().map(|sy| (x, sy as i32, z)));
+         }
++        order_player_edits(&mut player, edits);
+         let nearby: Vec<_> = {
+             let ranges = self.ranges();
+             // `neighbours_lit` per section would re-hash the same column for
+@@ -384,6 +411,9 @@
+         world.set(0, 64, 0, BlockStateId(3)).unwrap();
+         world.end_player_edit();
+         assert_eq!(world.immediate_sections.len(), 8);
++        if cfg!(target_os = "ios") {
++            assert_eq!(world.player_mesh_edits, vec![(0, sy, 0)]);
++        }
+         assert!(world.immediate_sections.len() <= IMMEDIATE_MESH_LIMIT);
+     }
+ 
+--- a/crates/horizon-client-render/src/streaming.rs
++++ b/crates/horizon-client-render/src/streaming.rs
+@@ -662,6 +662,17 @@
+             }
+             self.maybe_compact_heap();
+         }
++    }
++
++    /// Select an edited section without disturbing normal distance order.
++    pub fn edited(&self, key: (i32, i32, i32)) -> Option<((i32, i32, i32), &SectionMesh)> {
++        self.meshes.get(&key).map(|mesh| (key, mesh))
++    }
++
++    pub fn pop_edited(&mut self, key: (i32, i32, i32)) -> Option<((i32, i32, i32), SectionMesh)> {
++        let mesh = self.meshes.remove(&key)?;
++        self.maybe_compact_heap();
++        Some((key, mesh))
+     }
+ 
+     /// Return the nearest live queued section and its mesh without removing it,
+@@ -2996,9 +3007,9 @@
+         // Don't multiply the queued region snapshots after a slow frame on small phones.
+         // Leave dirty work queued for the normal nearest-first retry.
+         #[cfg(target_os = "ios")]
+-        let budget = horizon_threads::ios_memory::budget();
+-        #[cfg(target_os = "ios")]
+-        let (workers, scale) = (workers.min(budget.workers), scale.min(budget.scale));
++        let (pipeline, mesh_limit) = horizon_threads::ios_memory::queue_limits(workers, scale);
++        #[cfg(not(target_os = "ios"))]
++        let (pipeline, mesh_limit) = (workers * scale, workers * 32);
+         if self.decorates && self.order_area != Some((self.center, self.radius)) {
+             let (decorated, chunks) = (&self.decorated, &world.chunks);
+             // The render distance is the server view distance in singleplayer.
+@@ -3018,7 +3029,7 @@
+             };
+             retain_decoration_order(&mut self.decoration_order, &ranges, &self.protos);
+         }
+-        if self.decorates && self.decorating < workers * 2 * scale && !self.protos.is_empty() {
++        if self.decorates && self.decorating < pipeline * 2 && !self.protos.is_empty() {
+             // A wanted chunk holds back higher-ranked ones only if it can be
+             // decorated: its 3x3 neighbourhood is (or will be) generated as
+             // protos, none of them already final. A failed neighbour is none
+@@ -3077,7 +3088,7 @@
+                 // took most of the thread that runs it while the world loaded.
+                 let waiting: std::cell::RefCell<FxHashMap<(i32, i32), bool>> = Default::default();
+                 while let Some(std::cmp::Reverse((_, x, z))) = wanted.pop() {
+-                    if self.decorating >= workers * 2 * scale {
++                    if self.decorating >= pipeline * 2 {
+                         break;
+                     }
+                     if self.decoration_order.blocked(x, z, |nx, nz| {
+@@ -3135,7 +3146,7 @@
+             }
+         }
+         hz_laps.lap("st_decorate");
+-        self.schedule_generation(world, workers * 3 * scale);
++        self.schedule_generation(world, pipeline * 3);
+         hz_laps.lap("st_generate");
+         // Lighting once all neighbours exist, nearest first and only as
+         // much of it as the workers can chew. Vanilla's light engine also
+@@ -3146,7 +3157,7 @@
+         // were queued for (#3629). What stays in `dirty_light` is asked
+         // for again, from the current centre, as capacity frees.
+         if !world.dirty_light.is_empty() {
+-            let room = (workers * 4 * scale).saturating_sub(self.lighting.len());
++            let room = (pipeline * 4).saturating_sub(self.lighting.len());
+             {
+                 let ranges = self.ranges();
+                 for &(x, z) in world.dirty_light.iter() {
+@@ -3236,15 +3247,26 @@
+         // Meshes waiting for upload count too: when uploads fall behind (a
+         // low frame rate at a wide distance), meshing on held gigabytes of
+         // them until the system swapped.
+-        #[cfg(target_os = "ios")]
+-        let mesh_limit = workers * budget.meshes;
+-        #[cfg(not(target_os = "ios"))]
+-        let mesh_limit = workers * 32;
+-        let room = mesh_limit.saturating_sub(self.meshing.len() + self.upload_backlog);
++        let used = self.meshing.len() + self.upload_backlog;
++        // Keep one slot for direct writes even when uploads lag. Never exceed the cap.
++        let reserve = usize::from(cfg!(target_os = "ios") && mesh_limit > 1 && self.upload_backlog > 0);
++        let normal = mesh_limit.saturating_sub(reserve + used);
++        let edit_only = normal == 0 && used < mesh_limit && !world.player_mesh_edits.is_empty();
++        let room = normal + usize::from(edit_only);
+         // Column by column: skip scanning dirty columns entirely when no mesh
+         // room is available or nothing is dirty.
+         if room > 0 && !world.dirty_sections.is_empty() {
+-            columns.extend(world.dirty_sections.columns());
++            if edit_only {
++                for &(x, y, z) in &world.player_mesh_edits {
++                    if world.dirty_sections.contains(&(x, y, z))
++                        && !columns.iter().any(|&((a, b), _)| (a, b) == (x, z))
++                    {
++                        columns.push(((x, z), world.dirty_sections.column(x, z)));
++                    }
++                }
++            } else {
++                columns.extend(world.dirty_sections.columns());
++            }
+             let ranges = Ranges {
+                 center: self.center,
+                 radius: self.radius,
+@@ -3278,7 +3300,11 @@
+                 if !ready {
+                     continue;
+                 }
+-                candidates.push((ranges.priority(x, z), x, z, sections));
++                let rank = world.player_mesh_edits.iter().position(|&(a, y, b)| {
++                    (a, b) == (x, z) && sections.contains(y as usize)
++                });
++                let dist = rank.map_or_else(|| ranges.priority(x, z), |i| i as i64 - 8);
++                candidates.push((dist, x, z, sections));
+             }
+         }
+         hz_laps.lap("st_candidates");
+@@ -5147,6 +5173,14 @@
+                         .is_some_and(|s| s.is_uniform(air))
+                 })
+         };
++        if dist < 0 && !world.player_mesh_edits.is_empty() {
++            // Keep surface-first order for all untouched sections.
++            for &(a, y, b) in world.player_mesh_edits.iter().rev() {
++                if (a, b) == (x, z) && let Some(i) = order_buf[..count].iter().position(|&s| s == y) {
++                    order_buf[..=i].rotate_right(1);
++                }
++            }
++        }
+         let job_count = order_buf[..count].iter().filter(|&&sy| !is_air(sy)).count();
+         let first = if job_count <= remaining {
+             meshed.insert((x, z))
+@@ -5154,7 +5188,7 @@
+             !meshed.contains(&(x, z))
+         };
+         let bias = if first { 2 } else { 0 };
+-        let priority = dist * 4 + bias;
++        let priority = dist.max(0) * 4 + bias;
+         let mut leftover = SectionMask::EMPTY;
+         for &sy in &order_buf[..count] {
+             if is_air(sy) {
+@@ -5173,7 +5207,9 @@
+             *order += 1;
+             meshing.insert((x, sy, z), *sequence);
+             jobs.push(Queued {
+-                priority,
++                priority: if dist < 0 && world.player_mesh_edits.contains(&(x, sy, z)) {
++                    dist * 4
++                } else { priority },
+                 at: Some((x, z)),
+                 bias,
+                 order: *order,
+@@ -5971,6 +6007,22 @@
+     }
+ 
+     #[test]
++    fn direct_edits_keep_latest_mesh_and_leave_nearest_order_intact() {
++        let mut queue = PendingUploads::new();
++        let mut spent = Vec::new();
++        let near = (0, 0, 0);
++        let edit = (2, 3, 1);
++        let items = vec![(near, tagged_mesh(1)), (edit, tagged_mesh(2)), (edit, tagged_mesh(3))];
++        queue.merge_uploads(items, |_| true, ((0, 0), 0), false, &mut spent);
++        assert!(queue.edited((9, 9, 9)).is_none());
++        assert_eq!(queue.edited(edit).unwrap().0, edit);
++        assert_eq!(queue.pop_edited(edit).unwrap().1.visibility, 3);
++        assert!(queue.edited(edit).is_none());
++        assert_eq!(queue.pop_nearest().unwrap().0, near);
++        assert!(queue.peek_nearest().is_none());
++    }
++
++    #[test]
+     fn pending_uploads_heap_entry_is_16_bytes() {
+         assert_eq!(
+             std::mem::size_of::<std::cmp::Reverse<(u32, (i32, i32, i32))>>(),
+--- a/crates/horizon-client/src/game/world/world_update.rs
++++ b/crates/horizon-client/src/game/world/world_update.rs
+@@ -718,14 +718,24 @@
+                     {
+                         break;
+                     }
+-                    let Some((_, mesh)) = pending.peek_nearest() else {
++                    let direct = self.world.player_mesh_edits.iter().copied().find(|k| {
++                        pending.contains(k) && !self.world.dirty_sections.contains(k)
++                            && !self.streaming.is_meshing(*k)
++                    });
++                    let Some((_, mesh)) = (match direct {
++                        Some(key) => pending.edited(key),
++                        None => pending.peek_nearest(),
++                    }) else {
+                         break;
+                     };
+                     let size = horizon_client::streaming::upload_mesh_bytes(mesh);
+                     if budget > 0 && bytes > 0 && bytes + size > budget {
+                         break;
+                     }
+-                    let (key, mesh) = pending.pop_nearest().expect("checked above");
++                    let (key, mesh) = match direct {
++                        Some(key) => pending.pop_edited(key),
++                        None => pending.pop_nearest(),
++                    }.expect("checked above");
+                     renderer.upload(key, &mesh);
+                     spent.push((key, mesh));
+                     count += 1;
+@@ -734,6 +744,12 @@
+                 drop(upload_span);
+                 self.streaming.free(spent);
+             }
++            let world = &mut self.world;
++            world.player_mesh_edits.retain(|key| {
++                world.chunks.contains_key(&(key.0, key.2))
++                    && (world.dirty_sections.contains(key) || world.immediate_sections.contains(key)
++                        || self.streaming.is_meshing(*key) || self.pending_uploads.contains(key))
++            });
+             renderer.remove_columns(unloaded.iter().map(|c| (c.x, c.z)));
+             // Sections whose mesh the arena refused: meshed again, as an edit's section
+             // is, once their retry comes due. The mesh is dropped with the uploads above,
+--- a/crates/horizon-threads/src/ios_memory.rs
++++ b/crates/horizon-threads/src/ios_memory.rs
+@@ -26,7 +26,53 @@
+ static LEVEL: AtomicU8 = AtomicU8::new(0);
+ 
+ pub fn budget() -> Budget {
+-    LEVELS[LEVEL.load(Ordering::Relaxed) as usize]
++    LEVELS[(LEVEL.load(Ordering::Relaxed) & 3) as usize]
++}
++
++// One atomic snapshot: low two bits are pressure, upper bits are remaining
++// half-second recovery steps. Interpolate actual queue sizes, not multipliers.
++const STEPS: u8 = 16;
++fn limits(state: u8, workers: usize, scale: usize) -> (usize, usize) {
++    let level = (state & 3) as usize;
++    let remaining = usize::from(state >> 2);
++    let capacity = |b: Budget| {
++        let n = workers.min(b.workers);
++        (n * scale.min(b.scale), n * b.meshes)
++    };
++    let (jobs, meshes) = capacity(LEVELS[level]);
++    if remaining == 0 { return (jobs, meshes); }
++    let (old_jobs, old_meshes) = capacity(LEVELS[level + 1]);
++    let blend = |old: usize, new: usize| old + (new - old) * (usize::from(STEPS) - remaining) / usize::from(STEPS);
++    (blend(old_jobs, jobs), blend(old_meshes, meshes))
++}
++
++pub fn queue_limits(workers: usize, scale: usize) -> (usize, usize) {
++    limits(LEVEL.load(Ordering::Relaxed), workers, scale)
++}
++
++fn transition(state: u8, new: u8) -> u8 {
++    let old = state & 3;
++    if new > old { return new; }
++    let remaining = if new < old { STEPS } else { (state >> 2).saturating_sub(1) };
++    new | (remaining << 2)
++}
++
++#[test]
++fn ramp_respects_pressure_and_worker_limits() {
++    for level in 1..=3 {
++        let mut state = transition(level, level - 1);
++        let mut previous = limits(level, 6, 8);
++        assert_eq!(limits(state, 6, 8), previous);
++        for _ in 0..STEPS {
++            assert_eq!(transition(state, 3), 3);
++            state = transition(state, level - 1);
++            let now = limits(state, 6, 8);
++            assert!(now.0 >= previous.0 && now.1 >= previous.1);
++            assert_eq!(limits(state, 1, 1).0, 1);
++            previous = now;
++        }
++        assert_eq!(state, level - 1);
++    }
+ }
+ 
+ fn initial(physical: u64, limit: u64) -> u8 {
+@@ -153,12 +199,21 @@
+     LAST.set(Some(now));
+     let available = available_mib();
+     let mut recovery = RECOVERY.lock().unwrap_or_else(|e| e.into_inner());
+-    let old = LEVEL.load(Ordering::Relaxed);
+-    let new = recovery.sample(old, available, warning, now);
++    let state = LEVEL.load(Ordering::Relaxed);
++    let old = state & 3;
++    let hold = warning || recent_warning();
++    let new = if hold {
++        recovery.stable = None;
++        next(old, available, warning)
++    } else {
++        recovery.sample(old, available, warning, now)
++    };
++    if new != old || (state >> 2 != 0 && available >= [960, 704, 448, 0][old as usize] && !hold) {
++        LEVEL.store(transition(state, new), Ordering::Relaxed);
++    }
+     if old == new {
+         return;
+     }
+-    LEVEL.store(new, Ordering::Relaxed);
+     eprintln!("Horizon: iOS terrain: available={available} MiB warning={warning} {:?}", budget());
+ }
+ 
+--- a/crates/horizon-mod-wasm/src/runtime.rs
++++ b/crates/horizon-mod-wasm/src/runtime.rs
+@@ -222,54 +222,96 @@
+     config
+ }
+ 
+-// Group engines can share the wake signal. Each still advances its own clock.
+-static ACTIVE_GUESTS: AtomicUsize = AtomicUsize::new(0);
+-static SLEEPERS: AtomicUsize = AtomicUsize::new(0);
+-static CLOCK_LOCK: Mutex<()> = Mutex::new(());
+-static CLOCK_WAKE: std::sync::Condvar = std::sync::Condvar::new();
+-
+-struct GuestActivity;
+-impl GuestActivity {
+-    fn begin() -> Self {
+-        if ACTIVE_GUESTS.fetch_add(1, Ordering::SeqCst) == 0
+-            && SLEEPERS.load(Ordering::SeqCst) != 0
++// Register once at engine creation. Only group construction performs a lookup.
++#[derive(Default)]
++struct EpochClock {
++    active: AtomicUsize,
++    parked: AtomicBool,
++    ticker: std::sync::OnceLock<std::thread::Thread>,
++}
++
++type EngineMatch = Box<dyn Fn(&Engine) -> bool + Send + Sync>;
++static CLOCKS: Mutex<Vec<(EngineMatch, Weak<EpochClock>)>> = Mutex::new(Vec::new());
++
++fn clock_for(engine: &Engine) -> Option<Arc<EpochClock>> {
++    if !cfg!(target_os = "ios") { return None; }
++    CLOCKS.lock().unwrap_or_else(|e| e.into_inner()).iter()
++        .find(|(matches, _)| matches(engine))
++        .and_then(|(_, clock)| clock.upgrade())
++}
++
++struct GuestActivity<'a>(&'a EpochClock);
++impl EpochClock {
++    fn begin(&self) -> GuestActivity<'_> {
++        if self.active.fetch_add(1, Ordering::SeqCst) == 0
++            && self.parked.load(Ordering::SeqCst)
++            && let Some(ticker) = self.ticker.get()
+         {
+-            let _lock = CLOCK_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+-            CLOCK_WAKE.notify_all();
+-        }
+-        Self
+-    }
+-}
+-impl Drop for GuestActivity {
++            ticker.unpark();
++        }
++        GuestActivity(self)
++    }
++
++    fn wait(&self) {
++        self.parked.store(true, Ordering::SeqCst);
++        // Registration before this recheck pairs with begin. An early unpark
++        // leaves a token, so a guest cannot sleep through a missed wake.
++        if self.active.load(Ordering::SeqCst) == 0 {
++            std::thread::park_timeout(Duration::from_secs(1));
++        }
++        self.parked.store(false, Ordering::SeqCst);
++    }
++}
++impl Drop for GuestActivity<'_> {
+     fn drop(&mut self) {
+-        ACTIVE_GUESTS.fetch_sub(1, Ordering::SeqCst);
+-    }
+-}
+-
+-fn wait_for_guest() {
+-    let lock = CLOCK_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+-    SLEEPERS.fetch_add(1, Ordering::SeqCst);
+-    drop(CLOCK_WAKE.wait_timeout_while(lock, Duration::from_secs(1), |_| {
+-        ACTIVE_GUESTS.load(Ordering::SeqCst) == 0
+-    }).unwrap_or_else(|e| e.into_inner()));
+-    SLEEPERS.fetch_sub(1, Ordering::SeqCst);
++        self.0.active.fetch_sub(1, Ordering::SeqCst);
++    }
++}
++
++#[test]
++fn epoch_wakes_only_its_owner() {
++    let clock = EpochClock::default();
++    let other = EpochClock::default();
++    std::thread::scope(|s| {
++        let worker = s.spawn(|| {
++            clock.ticker.set(std::thread::current()).unwrap();
++            while clock.active.load(Ordering::SeqCst) == 0 { clock.wait(); }
++        });
++        while !clock.parked.load(Ordering::SeqCst) { std::thread::yield_now(); }
++        let _active = clock.begin();
++        assert_eq!(other.active.load(Ordering::SeqCst), 0);
++        worker.join().unwrap();
++    });
++    assert_eq!(clock.active.load(Ordering::SeqCst), 0);
+ }
+ 
+ pub(crate) fn engine() -> wasmtime::Result<Engine> {
+     let config = engine_config();
+     let engine = Engine::new(&config)?;
++    let clock = Arc::new(EpochClock::default());
++    if cfg!(target_os = "ios") {
++        let weak = engine.weak();
++        let mut clocks = CLOCKS.lock().unwrap_or_else(|e| e.into_inner());
++        clocks.retain(|(_, c)| c.strong_count() != 0);
++        clocks.push((Box::new(move |candidate| {
++            weak.upgrade().is_some_and(|e| Engine::same(&e, candidate))
++        }), Arc::downgrade(&clock)));
++    }
+     let weak = engine.weak();
+     std::thread::Builder::new()
+         .name("wasm epoch".into())
+         .spawn(move || {
++            let _ = clock.ticker.set(std::thread::current());
+             let mut idle = 0u8;
+             loop {
+-                if cfg!(target_os = "ios") && ACTIVE_GUESTS.load(Ordering::SeqCst) == 0 {
++                if cfg!(target_os = "ios") && clock.active.load(Ordering::SeqCst) == 0 {
++                    // Bridge ordinary 20–60 FPS gaps, then park until this engine runs.
+                     idle = idle.saturating_add(1);
+-                    if idle >= 8 {
+-                        wait_for_guest();
++                    if idle >= 64 {
++                        clock.wait();
++                        idle = 0;
+                         if weak.upgrade().is_none() { break; }
+-                        if ACTIVE_GUESTS.load(Ordering::SeqCst) == 0 { continue; }
++                        if clock.active.load(Ordering::SeqCst) == 0 { continue; }
+                     }
+                 } else {
+                     idle = 0;
+@@ -345,6 +387,7 @@
+     holder: Mutex<Option<Holder>>,
+     available: std::sync::Condvar,
+     waiters: AtomicUsize,
++    clock: Option<Arc<EpochClock>>,
+ }
+ 
+ /// A top-level call holding a group: its mod, export, thread and when it took the lock.
+@@ -1186,7 +1229,8 @@
+         let limits = Limits::with_call_budget(group.join("+").into(), memory_mib, call_budget_ms);
+         let mut store = Store::new(engine, State::new(limits));
+         store.limiter(|state| &mut state.limits);
+-        let _activity = cfg!(target_os = "ios").then(GuestActivity::begin);
++        let clock = clock_for(engine);
++        let _activity = clock.as_deref().map(EpochClock::begin);
+         store.set_epoch_deadline(horizon_mod_runtime::MAX_GUEST_CALL_BUDGET_MILLIS);
+         let mut armed = false;
+         // Historical pre-87f37a stds lack horizon_group_words; link.rs accepts exactly
+@@ -1389,6 +1433,7 @@
+             holder: Mutex::new(None),
+             available: std::sync::Condvar::new(),
+             waiters: AtomicUsize::new(0),
++            clock: clock.clone(),
+         });
+         running
+             .group
+@@ -1513,7 +1558,7 @@
+                 }
+             }
+         }
+-        let _wake;
++        let mut wake = None;
+         let mut locked = None;
+         if resumed.is_none() {
+             // Start the busy timeout on contention, not on the uncontended hot path.
+@@ -1554,6 +1599,7 @@
+                                     holder.as_ref(),
+                                     start.map_or(Duration::ZERO, |start| start.elapsed()),
+                                 );
++                                drop(holder);
+                                 log::warn!("wasm mod {} export {id}: {why}", self.id);
+                                 note(why);
+                             }
+@@ -1562,7 +1608,7 @@
+                     }
+                 }
+                 if locked.is_some() {
+-                    _wake = Wake(&self.running);
++                    wake = Some(Wake(&self.running));
+                     *holder = Some(Holder {
+                         module: self.id.clone(),
+                         export: id,
+@@ -1589,7 +1635,7 @@
+         // Deferred releases run only on a top-level call: a resumed nested call is still
+         // inside another export of the guest.
+         let top = resumed.is_none();
+-        let _activity = (cfg!(target_os = "ios") && top).then(GuestActivity::begin);
++        let _activity = self.running.clock.as_deref().filter(|_| top).map(EpochClock::begin);
+         let mut store = match resumed.as_mut() {
+             Some(resumed) => resumed.context(),
+             None => {
+@@ -1753,6 +1799,8 @@
+             drop(panic_stop);
+             drop(resources);
+             drop(scope);
++            drop(locked);
++            drop(wake);
+             let why = format!("{} was built before export {id}", self.id);
+             note(why.clone());
+             return Ok(CallOutcome::Failed(why));
+@@ -1781,6 +1829,9 @@
+         drop(panic_stop);
+         drop(resources);
+         drop(scope);
++        // No further store access: release the group before formatting diagnostics.
++        drop(locked);
++        drop(wake);
+         match result {
+             Ok(value) => Ok(CallOutcome::Answered(value)),
+             Err(CallError::Refused(e)) => {
+--- a/crates/horizon-client-render/src/gfx/pack_post.rs
++++ b/crates/horizon-client-render/src/gfx/pack_post.rs
+@@ -4611,13 +4611,22 @@
+             return;
+         };
+         if entities.shadow.iter().all(Option::is_none) || entities.geometry.draws.is_empty() {
++            for list in &mut entities.shadow_indices {
++                if list.capacity() > 16384 { *list = Vec::new(); }
++            }
+             self.entities = Some(entities);
+             return;
+         }
+         let geometry = &entities.geometry;
+         let mut portals = [false; 2];
+         let indices = &mut entities.shadow_indices;
+-        for list in indices.iter_mut() { list.clear(); }
++        for list in indices.iter_mut() {
++            list.clear();
++            // Release exceptionally large crowds once the scene has settled.
++            if list.capacity() > 16384 && geometry.draws.len() < list.capacity() / 8 {
++                list.shrink_to(geometry.draws.len().max(1024));
++            }
++        }
+         for (i, d) in geometry.draws.iter().enumerate() {
+             if !d.shadow { continue; }
+             let program = super::pack_entities::shadow_program(d.program);
+--- a/crates/horizon-client-render/src/hud.rs
++++ b/crates/horizon-client-render/src/hud.rs
+@@ -4295,28 +4295,35 @@
+             }
+         }
+         if a[0] >= a[2] || a[1] >= a[3] { continue; }
+-        let mut i = 0;
+-        while i < n {
+-            let b = regions[i];
+-            if a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3] {
+-                a = [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])];
++        let area = |r: [u32; 4]| u64::from(r[2]-r[0]) * u64::from(r[3]-r[1]);
++        let union = |a: [u32; 4], b: [u32; 4]| {
++            [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])]
++        };
++        if regions[..n].iter().any(|&b| union(a, b) == b) { continue; }
++        loop {
++            let mut best = (i128::MAX, 0, 0);
++            for i in 0..n {
++                let b = regions[i];
++                // Avoid a large bounding box for two thin, crossing widgets.
++                let extra = |c| i128::from(area(union(b, c))) - i128::from(area(b)) - i128::from(area(c));
++                best = best.min((extra(a), i, n));
++                if n == regions.len() {
++                    for j in i+1..n {
++                        best = best.min((extra(regions[j]), i, j));
++                    }
++                }
++            }
++            if n == 0 || (n < regions.len() && best.0 > 0) { break; }
++            let (_, i, j) = best;
++            if j == n {
++                a = union(a, regions[i]);
+                 n -= 1;
+                 regions[i] = regions[n];
+-                i = 0;
+             } else {
+-                i += 1;
++                regions[i] = union(regions[i], regions[j]);
++                n -= 1;
++                regions[j] = regions[n];
+             }
+-        }
+-        if n == regions.len() {
+-            // Merge into the rectangle requiring the fewest extra copied pixels.
+-            let mut best = (u64::MAX, 0, a);
+-            for (i, &b) in regions.iter().enumerate() {
+-                let union = [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])];
+-                let area = |r: [u32; 4]| u64::from(r[2]-r[0]) * u64::from(r[3]-r[1]);
+-                best = best.min((area(union) - area(b), i, union));
+-            }
+-            regions[best.1] = best.2;
+-            continue;
+         }
+         regions[n] = a;
+         n += 1;
+@@ -4334,6 +4341,14 @@
+     let (areas, n) = glass_regions(&vs, 2.0, 210, 210);
+     assert_eq!(&areas[..n], &[[0,0,64,44], [176,176,210,210]]);
+     assert_eq!(glass_regions(&[], 1.0, 210, 210).1, 0);
++    let mut cross = [v; 6];
++    cross[0].pos = [50.0, 500.0];
++    cross[1].pos = [950.0, 500.0];
++    cross[2].pos = [500.0, 500.0];
++    cross[3].pos = [500.0, 50.0];
++    cross[4].pos = [500.0, 950.0];
++    cross[5].pos = [500.0, 500.0];
++    assert_eq!(glass_regions(&cross, 1.0, 1000, 1000).1, 2);
+     let mut many = [v; 27];
+     for (i, tri) in many.chunks_mut(3).enumerate() {
+         for vertex in tri { vertex.pos = [50.0 + 100.0 * i as f32, 100.0]; }
