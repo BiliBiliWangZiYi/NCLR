@@ -105,6 +105,7 @@ sources = [
     root / "patches/nclr-structure-bounds-api.patch",
     root / "patches/nclr-client-seed-api.patch",
     root / "patches/nclr-spawn-chunk-range-api.patch",
+    root / "patches/nclr-native-glass.patch", root / "ios/NCLRGlassFrame.m",
     root / "patches/nclr-entity-skins.patch",
     root / "patches/nclr-ysm-animation.patch",
     root / "patches/nclr-ysm-effects.patch",
