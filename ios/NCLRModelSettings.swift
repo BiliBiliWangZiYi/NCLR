@@ -30,6 +30,8 @@ struct FabricModelSettingsPage: View {
     private var address: URL? { draft.remote ? draft.address : nil }
     private var stored: Bool { storedAddress != nil && storedAddress == address }
     private var token: String { key.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var sectionTitleColor: Color { Color.primary.opacity(0.78) }
+    private var supportingTextColor: Color { Color.primary.opacity(0.62) }
 
     var body: some View {
         NavigationView {
@@ -175,24 +177,37 @@ struct FabricModelSettingsPage: View {
                 SecureField(stored ? "留空沿用，输入新密钥可替换" : "粘贴服务商提供的密钥", text: $key)
                     .focused($focus, equals: .key).submitLabel(.done).onSubmit { focus = nil }
                     .accessibilityLabel("API 密钥")
-                if let vaultIssue { Text(vaultIssue).font(.footnote).foregroundStyle(.secondary) }
-            }
-            if !token.isEmpty {
-                Toggle("保存密钥到本机钥匙串", isOn: $remember).font(.callout)
-            } else if stored {
-                Button("删除已保存的密钥", role: .destructive) { deleting = true }
-                    .confirmationDialog("立即删除此接口的密钥？", isPresented: $deleting, titleVisibility: .visible) {
-                        Button("删除密钥", role: .destructive) { deleteKey() }
-                    }
+                if let vaultIssue { Text(vaultIssue).font(.footnote).foregroundStyle(supportingTextColor) }
+                if !token.isEmpty {
+                    Toggle("保存密钥到本机钥匙串", isOn: $remember).font(.callout)
+                } else if stored {
+                    Divider()
+                        .overlay(supportingTextColor.opacity(0.28))
+                        .padding(.top, 8)
+                    Button("删除已保存的密钥", role: .destructive) { deleting = true }
+                        .padding(.top, 2)
+                        .confirmationDialog("立即删除此接口的密钥？", isPresented: $deleting, titleVisibility: .visible) {
+                            Button("删除密钥", role: .destructive) { deleteKey() }
+                        }
+                }
             }
         } header: {
             Label("连接服务 · OpenAI 兼容", systemImage: "link")
+                .font(.headline)
+                .foregroundStyle(sectionTitleColor)
+                .padding(.top, 8)
         } footer: {
             if !token.isEmpty && !remember {
                 Text(onSave != nil ? "新密钥仅用于本次预览和转换，不会替换已存密钥。" :
                         "新密钥仅用于拉取列表。转换时使用已存密钥，或在预览中输入。")
+                    .font(.footnote)
+                    .foregroundStyle(supportingTextColor)
+                    .padding(.bottom, -3)
             } else {
                 Text("填写服务商提供的基础地址或完整对话地址。未保存密钥时，可在转换前临时输入。")
+                    .font(.footnote)
+                    .foregroundStyle(supportingTextColor)
+                    .padding(.bottom, -3)
             }
         }
     }
@@ -206,11 +221,15 @@ struct FabricModelSettingsPage: View {
                     ProgressView()
                     Text("取消拉取")
                 } else {
-                    Label(models.isEmpty ? "拉取模型" : "刷新列表", systemImage: "arrow.down.circle")
+                    Label(models.isEmpty ? "拉取模型列表" : "刷新模型列表", systemImage: "arrow.clockwise")
                 }
-            }.font(.callout.weight(.medium)).frame(minHeight: 32)
+            }
+            .font(.callout.weight(.medium))
+            .frame(minHeight: 32)
         }
         .buttonStyle(.bordered)
+        .controlSize(.small)
+        .fixedSize(horizontal: true, vertical: false)
         .accessibilityIdentifier("fabric.model.fetch")
     }
 
@@ -229,7 +248,7 @@ struct FabricModelSettingsPage: View {
                 fetchButton
                 modelField
             } else {
-                HStack(spacing: 12) {
+                HStack(alignment: .center, spacing: 12) {
                     modelField
                     fetchButton.fixedSize()
                 }
@@ -240,8 +259,12 @@ struct FabricModelSettingsPage: View {
             }
         } header: {
             Label("选择模型", systemImage: "square.stack.3d.up")
+                .font(.headline)
+                .foregroundStyle(sectionTitleColor)
         } footer: {
             Text("拉取时只向服务商查询列表。请选择支持对话的模型。")
+                .font(.footnote)
+                .foregroundStyle(supportingTextColor)
         }
     }
 
