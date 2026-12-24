@@ -111,6 +111,7 @@ sources = [
     root / "patches/nclr-model-preview.patch",
     root / "patches/nclr-ios-active-pacing.patch",
     root / "patches/nclr-frame-delivery.patch",
+    root / "patches/nclr-engine-restart.patch",
     root / "patches/nclr-reglass.patch",
     root / "patches/nclr-shader-clarity.patch",
     root / "patches/nclr-shader-stability.patch",

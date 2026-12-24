@@ -6706,7 +6706,7 @@ static void NCLRShowLauncher(NCLRDisplayCadence *cadence, CADisplayLink *link) {
     [launcher makeKeyAndVisible];
     game.hidden = YES;
     if (cadence.didReturn) cadence.didReturn();
-    NCLRLog(@"title parked: footprint=%.1fMB", NCLRLaunchMemoryNow().footprint_mb);
+    NCLRLog(@"game session dropped: footprint=%.1fMB", NCLRLaunchMemoryNow().footprint_mb);
 }
 
 static BOOL NCLRResumeTitle(UIWindow *launcher) {
@@ -6731,7 +6731,7 @@ static BOOL NCLRResumeTitle(UIWindow *launcher) {
     NCLRStartGameGyro(game.windowScene);
     cadence.display.paused = NO;
     CFRunLoopWakeUp(CFRunLoopGetMain());
-    NCLRLog(@"title resumed: footprint=%.1fMB", NCLRLaunchMemoryNow().footprint_mb);
+    NCLRLog(@"game restart requested: footprint=%.1fMB", NCLRLaunchMemoryNow().footprint_mb);
     return YES;
 }
 

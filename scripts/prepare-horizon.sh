@@ -150,6 +150,7 @@ COMMAND_PATCH="$ROOT/patches/nclr-clicked-commands.patch"
 BOOK_PROMPT_PATCH="$ROOT/patches/nclr-book-prompt.patch"
 MENU_PROGRESS_PATCH="$ROOT/patches/nclr-menu-progress.patch"
 WORLD_COMPAT_PATCH="$ROOT/patches/nclr-world-compat.patch"
+RESTART_PATCH="$ROOT/patches/nclr-engine-restart.patch"
 RETURN_PATCH="$ROOT/patches/nclr-launcher-return.patch"
 # The animation module extends the skin registry added by ENTITY_SKINS_PATCH.
 ysm_applied=false
@@ -215,7 +216,12 @@ fi
 # RETURN_PATCH extends the resume guard. Verify the pair in reverse order
 # in scratch so repeated preparations also recognize the original overlay.
 return_applied=false
-if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$RETURN_PATCH" 2>/dev/null; then
+restart_applied=false
+if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$RESTART_PATCH" 2>/dev/null; then
+    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$IOS_RENDER_RESUME_PATCH" "$RETURN_PATCH" "$RESTART_PATCH"
+    return_applied=true
+    restart_applied=true
+elif [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$RETURN_PATCH" 2>/dev/null; then
     python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$IOS_RENDER_RESUME_PATCH" "$RETURN_PATCH"
     return_applied=true
 fi
@@ -251,7 +257,8 @@ fi
 check_current_overlays() {
     local overlay
     for overlay in "$PREVIEW_RENDER_PATCH" "$VISIBILITY_PATCH" "$TERRAIN_GUARDS_PATCH" "$PASSENGER_API_PATCH" "$FRAMEGEN_PATCH" "$GRAPHICS_PREFS_PATCH" "$IOS_RENDER_RESUME_PATCH" "$GAME_LOADING_PATCH" "$BRANDING_PATCH" "$TOAST_PATCH" "$COMMAND_PATCH" "$BOOK_PROMPT_PATCH" "$MENU_PROGRESS_PATCH" "$WORLD_COMPAT_PATCH" "$CHAT_SAFE_PATCH" "$REMOTE_MESH_PATCH" "$ENTITY_SKINS_PATCH"; do
-        if { [ "$performance_applied" = true ] && { [ "$overlay" = "$TERRAIN_GUARDS_PATCH" ] || [ "$overlay" = "$REMOTE_MESH_PATCH" ]; }; } ||
+        if { [ "$restart_applied" = true ] && { [ "$overlay" = "$PREVIEW_RENDER_PATCH" ] || [ "$overlay" = "$GRAPHICS_PREFS_PATCH" ]; }; } ||
+           { [ "$performance_applied" = true ] && { [ "$overlay" = "$TERRAIN_GUARDS_PATCH" ] || [ "$overlay" = "$REMOTE_MESH_PATCH" ]; }; } ||
            { [ "$overlay" = "$IOS_RENDER_RESUME_PATCH" ] && [ "$return_applied" = true ]; } ||
            { [ "$overlay" = "$PASSENGER_API_PATCH" ] && [ "$actions_applied" = true ]; } ||
            { [ "$overlay" = "$ENTITY_SKINS_PATCH" ] && [ "$ysm_applied" = true ]; } ||
@@ -316,6 +323,9 @@ check_current_overlays() {
     fi
     if [ "$motion_applied" = true ]; then
         set -- "$@" "$SHADER_MOTION_PATCH"
+    fi
+    if [ "$restart_applied" = true ]; then
+        set -- "$@" "$RESTART_PATCH"
     fi
     python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$@"
 }
@@ -545,7 +555,7 @@ if [ "$animated_cursor_applied" = false ]; then
     apply_horizon_patch "$ANIMATED_CURSOR_PATCH"
 fi
 
-if ! apply_horizon_patch --reverse --check "$PREVIEW_RENDER_PATCH" 2>/dev/null; then
+if [ "$restart_applied" = false ] && ! apply_horizon_patch --reverse --check "$PREVIEW_RENDER_PATCH" 2>/dev/null; then
     apply_horizon_patch "$PREVIEW_RENDER_PATCH"
 fi
 
@@ -567,7 +577,7 @@ if [ "$delivery_applied" = false ] && ! apply_horizon_patch --reverse --check "$
     apply_horizon_patch "$FRAMEGEN_PATCH"
 fi
 
-if ! apply_horizon_patch --reverse --check "$GRAPHICS_PREFS_PATCH" 2>/dev/null; then
+if [ "$restart_applied" = false ] && ! apply_horizon_patch --reverse --check "$GRAPHICS_PREFS_PATCH" 2>/dev/null; then
     apply_horizon_patch "$GRAPHICS_PREFS_PATCH"
 fi
 
@@ -663,6 +673,9 @@ if [ "$stability_applied" = false ]; then
 fi
 if [ "$motion_applied" = false ]; then
     apply_horizon_patch "$SHADER_MOTION_PATCH"
+fi
+if [ "$restart_applied" = false ]; then
+    apply_horizon_patch "$RESTART_PATCH"
 fi
 python3 "$ROOT/scripts/brand-client.py" "$HORIZON_DIR"
 
