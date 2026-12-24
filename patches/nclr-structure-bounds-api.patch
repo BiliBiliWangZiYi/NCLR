@@ -1,0 +1,228 @@
+diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
+index 20d88631..6dba6cd6 100644
+--- a/abi/nclr-wire-contract.json
++++ b/abi/nclr-wire-contract.json
+@@ -58,7 +58,7 @@
+     "crates/horizon-mod-api-gen/src/surface/wire_forms.rs": "c657e56ec23889c4d1ecdcfd4aa2dbcf7a3319d140cca2b4482787056c062ae6",
+     "crates/horizon-mod-api-gen/src/wire/append.rs": "699b60fbf2231b7a182f0ee27b6a17ac7a1854d07403e321ef5aad1c0423d2d0",
+     "crates/horizon-mod-api-gen/src/wire/borrowed.rs": "886d570ad909aad2e890d4d52c82147e63919aeda2a0e142ac7b29bc0578fcca",
+-    "crates/horizon-mod-api-gen/src/wire/calls.rs": "ff7ec23df45691f17820ac21540bff7da0871e47beee4759c747804924d5bf2c",
++    "crates/horizon-mod-api-gen/src/wire/calls.rs": "ea3f04e70a9fcc033b59e789978bb60566a50893c4a7f511d2b4c44e47506868",
+     "crates/horizon-mod-api-gen/src/wire/host.rs": "ac7c43cd1d43218bf610396c069a7850c2833fca1cf230bb98991192356151fb",
+     "abi/nclr-call-adapters.json": "30c293fb450132417cd35946ce98937b3b9ee9a18603da3611458741df71096e",
+     "crates/horizon-mod-wasm/src/calls.rs": "9cd315c892569e0cd09680169c0b218a558dd53ea77a7fa0795e4b3f641d090a",
+@@ -1473,7 +1473,7 @@
+     "crates/horizon-mod-vocab/src/host/items.rs": "6ca994b498357fb5463b5777d4d854a7a3bcac29292818b64080c93f032fc626",
+     "crates/horizon-mod-vocab/src/host/keys.rs": "e64e6d07b21c88a76fce9c634a630f959a9d24e29b2bde19952eac95d2b95b51",
+     "crates/horizon-mod-vocab/src/host/level_features.rs": "6030913bb1998725c84213778a5ae06b870e6b7cc51217c7966a77de07393ca4",
+-    "crates/horizon-mod-vocab/src/host/levels.rs": "77348a8ac7a0c0f120fa6b95703c7f357a77b886bc7c23207d981181c7a0e766",
++    "crates/horizon-mod-vocab/src/host/levels.rs": "1c66b63d0051daefe9ae984d4fa268db325207974b283719871c2d991f5d137c",
+     "crates/horizon-mod-vocab/src/host/living.rs": "1176153dba4f9bea7923a470ede65979669f0e5c4d3d7d7806efd4786d88c1db",
+     "crates/horizon-mod-vocab/src/host/math.rs": "08234b4cd61d1c418454d91c530d1f5e0acda00e750f6edc806048d8df2e3a5d",
+     "crates/horizon-mod-vocab/src/host/media.rs": "64d7c6a0b07f0d6f85d3c0a353926d9d884ce18773815a034f84e10096292c64",
+@@ -1744,7 +1744,7 @@
+     "crates/horizon-mod-vocab/src/world/tags.rs": "620a998d0d9459b052bf5d414a7fa415cb18a45a70340dc6a0d0884b3c4f3dfa",
+     "crates/horizon-mod-vocab/src/world/terrain_view.rs": "25928b95b6b4dfdbbe68cbbf9c6f6697edc0a3349f1bfcd263c0af377fdd7aee",
+     "crates/horizon-mod-vocab/src/world/ticket_controller.rs": "b3680f6c064714d16875d03a8665a605cda7a97a48b934d08c5f47a93e433d10",
+-    "crates/horizon-mod-vocab/src/world/types.rs": "62e19ddda223c35629f897babb3a5ae2d64e3b4c91e30a125bcf8a7891496538",
++    "crates/horizon-mod-vocab/src/world/types.rs": "c75cae2e654a37d85f04a7aab7f0629d3ab4afb7d9a4313c4be6ac3cc2ea387c",
+     "crates/horizon-mod-vocab/src/world/world_fluid.rs": "45982d5584d0a35a5fe82b1be9efd3e41a107acd40a743d46f7a21e16c506e78",
+     "crates/horizon-mod-vocab/src/exports/trade_cycling.rs": "3eeead9a20c7753529c2e5d0b6d300537976ac912c9573568c6a951e780eb8f7",
+     "crates/horizon-mod-vocab/src/trade_cycling.rs": "3a4ebabbe2b5abd79d2f920d86356f79cdafac5f11065a6bdbe289d842693657",
+@@ -1754,7 +1754,7 @@
+     "crates/horizon-mod-vocab/src/hooks/placement_input.rs": "064f21b385718ab146b588cec7354832302c08dd57c15c7979bfa3a77098b977",
+     "crates/horizon-mod-vocab/src/hooks/placement_target_input.rs": "7cc28ecabd237eba52fbabbdfeccabda9f8b0abb15755f9c599106215a5c60bb"
+   },
+-  "generated_host_sha256": "4748abf53d3ba1dfadfdcb64de10e1fafcd9beb0ba9bd8363f8f8ee6371f97ba",
++  "generated_host_sha256": "d89ac1b2386a2f580222eb2184dcce31e0d55a9381925f939c6aa2caceb1d195",
+   "imports": [
+     {
+       "id": 0,
+@@ -12240,6 +12240,11 @@
+       "id": 2096,
+       "owner": "ClientHost",
+       "method": "recipe_fluids"
++    },
++    {
++      "id": 2097,
++      "owner": "Backend",
++      "method": "level_loaded_structure_bounds"
+     }
+   ],
+   "exports": [
+diff --git a/crates/horizon-client/src/game/modding/native_level_refs.rs b/crates/horizon-client/src/game/modding/native_level_refs.rs
+index 52ec7882..b16932f3 100644
+--- a/crates/horizon-client/src/game/modding/native_level_refs.rs
++++ b/crates/horizon-client/src/game/modding/native_level_refs.rs
+@@ -26,6 +26,11 @@ fn block_pos([x, y, z]: [i32; 3]) -> BlockPos {
+     BlockPos::new(x, y, z)
+ }
+ 
++/// A box as a save's `BB` stores it: `[min_x, min_y, min_z, max_x, max_y, max_z]`.
++fn structure_bounds_array(bb: horizon_core::bounding_box::BoundingBox) -> [i32; 6] {
++    [bb.min[0], bb.min[1], bb.min[2], bb.max[0], bb.max[1], bb.max[2]]
++}
++
+ /// Whether chunk `pos` lies inside the world (`/forceload`'s 30 million block bound).
+ pub(super) fn chunk_in_world(pos: [i32; 2]) -> bool {
+     const LIMIT: i32 = 30_000_000 >> 4;
+@@ -409,6 +414,36 @@ impl Game<'_> {
+         Some(starts)
+     }
+ 
++    /// Every structure start of `structure` in this level's resident chunks, with its
++    /// start's box and every piece's placed box.
++    pub(super) fn level_loaded_structure_bounds(
++        &self,
++        level: LevelRef,
++        structure: &str,
++    ) -> Option<Vec<mod_api::StructureStartBounds>> {
++        let world = self.native_level_world(level)?;
++        let names = self.structure_names(&normalized_selector(structure));
++        let mut starts = Vec::new();
++        for chunk in world.chunks.values() {
++            for start in &chunk.structure_starts {
++                if !names.iter().any(|name| name == &start.name) {
++                    continue;
++                }
++                starts.push(mod_api::StructureStartBounds::new(
++                    start.name.clone(),
++                    [start.chunk.x, start.chunk.z],
++                    structure_bounds_array(start.bounding_box),
++                    start
++                        .pieces
++                        .iter()
++                        .map(|piece| structure_bounds_array(piece.placed_bounding_box()))
++                        .collect(),
++                ));
++            }
++        }
++        Some(starts)
++    }
++
+     /// `LevelReader.getBiome`: the noise cell selected by this level's BiomeManager zoom.
+     /// Unlike a generating server query, an absent selected column returns None.
+     fn native_read_biome(&self, level: LevelRef, pos: [i32; 3]) -> Option<String> {
+@@ -5021,4 +5056,39 @@ mod environment_read_tests {
+             Err(mod_api::LevelReadError::Unavailable)
+         );
+     }
++
++    #[test]
++    fn structure_bounds_array_is_the_save_bb_order() {
++        use horizon_core::bounding_box::BoundingBox;
++        assert_eq!(
++            super::structure_bounds_array(BoundingBox::new([1, 2, 3], [4, 5, 6])),
++            [1, 2, 3, 4, 5, 6],
++        );
++    }
++
++    #[test]
++    #[ignore = "daily"]
++    fn loaded_structure_bounds_reads_resident_starts_on_a_server_level_only() {
++        with_game(|game| {
++            let level = game.level("minecraft:overworld").unwrap();
++            assert_eq!(
++                game.level_loaded_structure_bounds(level, "minecraft:shipwreck")
++                    .map(|starts| starts.len()),
++                Some(0),
++            );
++            assert!(game
++                .level_loaded_structure_bounds(level, "#minecraft:village")
++                .is_some());
++            let stale = LevelRef::new(WorldEpoch::new(level.epoch().get() + 1), level.dimension());
++            assert_eq!(
++                game.level_loaded_structure_bounds(stale, "minecraft:shipwreck"),
++                None,
++            );
++            game.options.execution_role = crate::game::execution_role::ExecutionRole::Client;
++            assert_eq!(
++                game.level_loaded_structure_bounds(level, "minecraft:shipwreck"),
++                None,
++            );
++        });
++    }
+ }
+diff --git a/crates/horizon-mod-api-gen/src/wire/calls.rs b/crates/horizon-mod-api-gen/src/wire/calls.rs
+index 9c2ffa98..633a63bc 100644
+--- a/crates/horizon-mod-api-gen/src/wire/calls.rs
++++ b/crates/horizon-mod-api-gen/src/wire/calls.rs
+@@ -1648,6 +1648,7 @@ pub(super) const APPENDED_IMPORTS: &[(&str, &str)] = &[
+     ("ClientHost", "panel_search_rect"),
+     ("ClientHost", "recipe_catalysts"),
+     ("ClientHost", "recipe_fluids"),
++    ("Backend", "level_loaded_structure_bounds"),
+ ];
+ 
+ // Upstream appends new host calls into the method list; NCLR's numeric wire contract
+diff --git a/crates/horizon-mod-vocab/src/host/levels.rs b/crates/horizon-mod-vocab/src/host/levels.rs
+index 5d1e0bc6..80f9f98f 100644
+--- a/crates/horizon-mod-vocab/src/host/levels.rs
++++ b/crates/horizon-mod-vocab/src/host/levels.rs
+@@ -123,6 +123,17 @@ pub trait LevelsBackend {
+         level: LevelRef,
+         structure: &str,
+     ) -> Option<Vec<[i32; 3]>>;
++    /// Side: server.
++    /// Every structure start of `structure` in this level's resident chunks, with its start's
++    /// box and every piece's placed box (see [`StructureStartBounds`]), in resident chunk order.
++    /// Like [`level_loaded_structure_starts`] it runs no generator search and loads nothing;
++    /// None for a stale level, a client, or a level that is not loaded.
++    #[access(WorldOnly)]
++    fn level_loaded_structure_bounds(
++        &self,
++        level: LevelRef,
++        structure: &str,
++    ) -> Option<Vec<StructureStartBounds>>;
+     /// Side: both.
+     /// `Level.getSkyDarken`: the sky-light reduction from dimension, time and weather.
+     /// Reads any loaded server level, including parked levels, or the current client level.
+diff --git a/crates/horizon-mod-vocab/src/world/types.rs b/crates/horizon-mod-vocab/src/world/types.rs
+index a541473e..a6e108b8 100644
+--- a/crates/horizon-mod-vocab/src/world/types.rs
++++ b/crates/horizon-mod-vocab/src/world/types.rs
+@@ -2143,6 +2143,44 @@ impl StructureAt {
+     }
+ }
+ 
++/// One structure start a level holds, from `LevelRef::loaded_structure_bounds`: its start's box
++/// and every piece's placed box.
++#[derive(Clone, Debug, PartialEq, Eq)]
++#[non_exhaustive]
++#[derive(horizon_mod_api_macros::Wire)]
++pub struct StructureStartBounds {
++    /// Registry id of the structure.
++    pub structure: String,
++    /// The chunk that owns the start.
++    pub chunk: [i32; 2],
++    /// Its start's box (`StructureStart.getBoundingBox`), inclusive as a save's `BB`:
++    /// `[min_x, min_y, min_z, max_x, max_y, max_z]`. Terrain-adapting structures include the
++    /// box's 12-block inflation; a settled piece can reach outside it.
++    pub bounds: [i32; 6],
++    /// Each piece's placed box (`StructurePiece.getBoundingBox` once placed), inclusive, in the
++    /// order the start lists them. A shipwreck piece, for one, can settle below the box it was
++    /// made in.
++    pub piece_bounds: Vec<[i32; 6]>,
++}
++
++impl StructureStartBounds {
++    /// A start of `structure` owned by `chunk`, with its box and its pieces' boxes. Every box is
++    /// inclusive `[min_x, min_y, min_z, max_x, max_y, max_z]`.
++    pub fn new(
++        structure: String,
++        chunk: [i32; 2],
++        bounds: [i32; 6],
++        piece_bounds: Vec<[i32; 6]>,
++    ) -> Self {
++        Self {
++            structure,
++            chunk,
++            bounds,
++            piece_bounds,
++        }
++    }
++}
++
+ /// A loaded block entity from `LevelRef::block_entities`: its block's position and its type.
+ #[derive(Clone, Debug, PartialEq, Eq)]
+ #[non_exhaustive]
