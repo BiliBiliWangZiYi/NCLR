@@ -102,6 +102,7 @@ sources = [
     root / "patches/nclr-resolution-recovery.patch",
     root / "patches/nclr-mob-break-and-placement.patch",
     root / "patches/nclr-recipe-viewer.patch",
+    root / "patches/nclr-managed-panel.patch", root / "ios/NCLRModPanel.m",
     root / "patches/nclr-entity-skins.patch",
     root / "patches/nclr-ysm-animation.patch",
     root / "patches/nclr-ysm-effects.patch",
