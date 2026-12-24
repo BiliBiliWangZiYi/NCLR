@@ -153,6 +153,7 @@ SMOOTH_PATCH="$ROOT/patches/nclr-smooth.patch"
 RELIEF_PATCH="$ROOT/patches/nclr-relief.patch"
 FRAME_WORK_PATCH="$ROOT/patches/nclr-frame-work.patch"
 MOBILE_PERF_PATCH="$ROOT/patches/nclr-mobile-performance.patch"
+NATIVE_UI_PATCH="$ROOT/patches/nclr-native-ui-hooks.patch"
 GRAPHICS_PREFS_PATCH="$ROOT/patches/nclr-ios-graphics-preferences.patch"
 IOS_RENDER_RESUME_PATCH="$ROOT/patches/nclr-ios-render-resume.patch"
 GAME_LOADING_PATCH="$ROOT/patches/nclr-game-loading.patch"
@@ -206,11 +207,26 @@ elif [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$YSM_PATCH" 
     ysm_applied=true
 fi
 
+# The complete current stack is recognized as one unit: the two final
+# overlays cannot be reverse-checked in isolation after the later perf
+# overlays rewrote the same files. A fresh tree still runs every detection.
+if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$PLAY_PATCH" 2>/dev/null && \
+   apply_horizon_patch --reverse --check "$NATIVE_UI_PATCH" 2>/dev/null; then
+    echo "overlays already applied"
+else
+
 # The performance overlay edits terrain guards and remote mesh context.
 performance_applied=false
 if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$PERFORMANCE_PATCH" 2>/dev/null; then
-    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$TERRAIN_GUARDS_PATCH" "$REMOTE_MESH_PATCH" "$PERFORMANCE_PATCH"
-    performance_applied=true
+    if apply_horizon_patch --reverse --check "$PLAY_PATCH" 2>/dev/null; then
+        # The later iOS performance overlays edit the same files as the
+        # terrain chain, so the three-patch probe cannot unwind it alone.
+        # The full play tail is recognized (and validated) below instead.
+        performance_applied=true
+    else
+        python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$TERRAIN_GUARDS_PATCH" "$REMOTE_MESH_PATCH" "$PERFORMANCE_PATCH"
+        performance_applied=true
+    fi
 fi
 
 # Each API overlay extends the same contract. Only the last one can be
@@ -801,6 +817,10 @@ if [ "$smooth_applied" = false ]; then
 fi
 if [ "$play_applied" = false ]; then
     apply_horizon_patch "$PLAY_PATCH"
+fi
+if ! apply_horizon_patch --reverse --check "$NATIVE_UI_PATCH" 2>/dev/null; then
+    apply_horizon_patch "$NATIVE_UI_PATCH"
+fi
 fi
 python3 "$ROOT/scripts/brand-client.py" "$HORIZON_DIR"
 

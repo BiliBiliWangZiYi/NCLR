@@ -1,0 +1,52 @@
+--- a/crates/horizon-client/src/entry.rs
++++ b/crates/horizon-client/src/entry.rs
+@@ -13,6 +13,17 @@
+ pub mod ios_launcher {
+     use std::sync::atomic::{AtomicU8, Ordering};
+ 
++    /// UIKit implementations are supplied by the iOS shell. The client
++    /// validates ownership and frame bounds before calling these safe hooks.
++    #[cfg(target_os = "ios")]
++    pub struct NativeUi {
++        pub glass_frame: fn(&str) -> bool,
++        pub mod_panel: fn(&str, &str) -> i32,
++    }
++
++    #[cfg(target_os = "ios")]
++    pub static NATIVE_UI: std::sync::OnceLock<NativeUi> = std::sync::OnceLock::new();
++
+     const PLAYING: u8 = 0;
+     const RETURNING: u8 = 1;
+     const PARKED: u8 = 2;
+--- a/crates/horizon-client/src/game/modding/native_data_import.rs
++++ b/crates/horizon-client/src/game/modding/native_data_import.rs
+@@ -10,11 +10,9 @@
+         }
+         #[cfg(target_os = "ios")]
+         {
+-            unsafe extern "C" {
+-                fn nclr_glass_frame(bytes: *const u8, len: usize) -> i32;
+-            }
+-            // The iOS entry point copies the frame synchronously and never retains this pointer.
+-            unsafe { nclr_glass_frame(frame.as_ptr(), frame.len()) != 0 }
++            crate::entry::ios_launcher::NATIVE_UI
++                .get()
++                .is_some_and(|ui| (ui.glass_frame)(frame))
+         }
+         #[cfg(not(target_os = "ios"))]
+         {
+@@ -36,11 +34,9 @@
+         }
+         #[cfg(target_os = "ios")]
+         {
+-            unsafe extern "C" {
+-                fn nclr_present_mod_panel(owner: *const u8, owner_len: usize, bytes: *const u8, len: usize) -> i32;
+-            }
+-            // The iOS entry point copies the frame synchronously and never retains this pointer.
+-            unsafe { nclr_present_mod_panel(mod_id.as_ptr(), mod_id.len(), frame.as_ptr(), frame.len()) }
++            crate::entry::ios_launcher::NATIVE_UI
++                .get()
++                .map_or(0, |ui| (ui.mod_panel)(mod_id, frame))
+         }
+         #[cfg(not(target_os = "ios"))]
+         {

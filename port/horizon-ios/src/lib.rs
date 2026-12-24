@@ -217,11 +217,32 @@ pub extern "C" fn horizon_ios_display_hint(hz: u32) {
     let _ = hz;
 }
 
+#[cfg(target_os = "ios")]
+fn install_native_ui() {
+    use horizon_client::entry::ios_launcher::{NATIVE_UI, NativeUi};
+    unsafe extern "C" {
+        fn nclr_glass_frame(bytes: *const u8, len: usize) -> i32;
+        fn nclr_present_mod_panel(owner: *const u8, owner_len: usize, bytes: *const u8, len: usize) -> i32;
+    }
+    // Both UIKit handlers consume or copy the UTF-8 slices synchronously.
+    // SAFETY: pointers and byte lengths come from the same borrowed strings
+    // and remain valid for the entire duration of the native calls.
+    NATIVE_UI.get_or_init(|| NativeUi {
+        glass_frame: |frame| unsafe { nclr_glass_frame(frame.as_ptr(), frame.len()) != 0 },
+        mod_panel: |owner, frame| unsafe {
+            nclr_present_mod_panel(owner.as_ptr(), owner.len(), frame.as_ptr(), frame.len())
+        },
+    });
+}
+
 /// Only the full launcher has a window to return to.
 #[unsafe(no_mangle)]
 pub extern "C" fn horizon_ios_attach_launcher() {
     #[cfg(target_os = "ios")]
-    horizon_client::entry::ios_launcher::attach();
+    {
+        install_native_ui();
+        horizon_client::entry::ios_launcher::attach();
+    }
 }
 
 /// Acknowledge only after the event loop has checked the title and drained rendering.
