@@ -51,7 +51,9 @@ nclr_compile_ios_sources() {
     local objects="$2"
     mkdir -p "$objects"
 
-    IOS_OBJECTS=("$objects/main.o")
+    xcrun --sdk "$SDK_NAME" clang -target "$IOS_TARGET" -isysroot "$SDK" \
+        -fobjc-arc -O2 -c "$ROOT/ios/NCLRModPanel.m" -o "$objects/NCLRModPanel.o"
+    IOS_OBJECTS=("$objects/main.o" "$objects/NCLRModPanel.o")
     IOS_LINKER=(xcrun --sdk "$SDK_NAME" clang -target "$IOS_TARGET" -isysroot "$SDK")
 
     if nclr_uses_swift_sidebar "$source"; then
