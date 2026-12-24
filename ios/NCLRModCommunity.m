@@ -161,15 +161,24 @@ NSDictionary *NCLRCommunityLink(NSURL *url) {
 
 @implementation NCLRCommunityService
 + (instancetype)forHome:(NSString *)home {
-    static NCLRCommunityService *service;
+    static NSMutableDictionary<NSString *, NCLRCommunityService *> *services;
+    static dispatch_queue_t worker;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        service = [self new];
-        service.home = home;
-        service.platform = UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad ? @"ipados" : @"ios";
-        service.worker = dispatch_queue_create("dev.zrxmaxlnx.nclr.mods", DISPATCH_QUEUE_SERIAL);
+        services = [NSMutableDictionary dictionary];
+        worker = dispatch_queue_create("dev.zrxmaxlnx.nclr.mods", DISPATCH_QUEUE_SERIAL);
     });
-    return service;
+    @synchronized (services) {
+        NCLRCommunityService *service = services[home];
+        if (!service) {
+            service = [self new];
+            service.home = home;
+            service.platform = UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad ? @"ipados" : @"ios";
+            service.worker = worker;
+            services[home] = service;
+        }
+        return service;
+    }
 }
 
 - (NSDictionary *)invoke:(NSDictionary *)request {
@@ -198,11 +207,16 @@ NSDictionary *NCLRCommunityLink(NSURL *url) {
         char *failure = NULL;
         self.core = nclr_community_open(CommunityJSON(config).UTF8String, &failure);
         if (!self.core) return CommunityResult(failure) ?: @{@"error": @"注册中心初始化失败。"};
-        NSURL *staging = [self.support URLByAppendingPathComponent:@"staging" isDirectory:YES];
-        for (NSURL *item in [NSFileManager.defaultManager contentsOfDirectoryAtURL:staging
-                    includingPropertiesForKeys:@[] options:NSDirectoryEnumerationSkipsHiddenFiles error:nil]) {
-            if ([item.pathExtension isEqualToString:@"part"]) [NSFileManager.defaultManager removeItemAtURL:item error:nil];
-        }
+        // Staging is shared across instances. Clean up abandoned partials once,
+        // before the first transfer, never while opening another instance.
+        static dispatch_once_t cleanup;
+        dispatch_once(&cleanup, ^{
+            NSURL *staging = [self.support URLByAppendingPathComponent:@"staging" isDirectory:YES];
+            for (NSURL *item in [NSFileManager.defaultManager contentsOfDirectoryAtURL:staging
+                        includingPropertiesForKeys:@[] options:NSDirectoryEnumerationSkipsHiddenFiles error:nil]) {
+                if ([item.pathExtension isEqualToString:@"part"]) [NSFileManager.defaultManager removeItemAtURL:item error:nil];
+            }
+        });
     }
     return CommunityResult(nclr_community_call(self.core, CommunityJSON(request).UTF8String))
         ?: @{@"error": @"注册中心客户端返回了无法读取的结果。"};

@@ -27,7 +27,7 @@ def applied(source, patches):
                     (scratch / path).parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy2(source / path, scratch / path)
         for patch in reversed(patches):
-            if subprocess.run(['git', 'apply', '--reverse', '--whitespace=nowarn', patch],
+            if subprocess.run(['git', 'apply', '--reverse', '--unidiff-zero', '--whitespace=nowarn', patch],
                               cwd=scratch, env=env, stderr=subprocess.DEVNULL).returncode:
                 return False
         return True

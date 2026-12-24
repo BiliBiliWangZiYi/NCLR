@@ -224,7 +224,7 @@ cargo test --manifest-path port/hzr-export-models/Cargo.toml -- --include-ignore
 
 使用独立的 Fabric 26.3 服务器工作目录，准备官方启动器 `fabric.jar`、`server.jar` 和 `mods/`，版本与校验值见[临时资源表](../../docs/fabric-items-test-resources.md)。下界合金粒测试将原始模组的服务器副本命名为 `mods/netherite-nuggets.jar`。不要使用生产服目录。另备一套由本人的游戏生成的完整 26.3 资源树，包含 `facts.json`、`registries.json`、`items.json` 和 `assets/`。
 
-在仓库根目录使用 Rust 1.100.0 和 Java 25 或 26。将 WORK 设为本次专用的空目录，SERVER、ASSETS 分别为上述两处目录。
+在仓库根目录使用 Rust 1.100.1 和 Java 25 或 26。将 WORK 设为本次专用的空目录，SERVER、ASSETS 分别为上述两处目录。
 
 ```bash
 export HORIZON_DIR="$WORK/engine" CARGO_TARGET_DIR="$WORK/target"

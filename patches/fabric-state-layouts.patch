@@ -9,7 +9,7 @@ index eb4c315..316c104 100644
 -        Self::new_owned(base, mods, &mut None)
 +        Self::new_owned(base, mods, &mut None, None)
      }
-
+ 
      /// [`Plan::new`], with an error in one mod's declarations wrapped in a
      /// [`ContentModRefused`] naming that mod.
 -    fn of_mods(base: &Path, mods: &'a [ContentMod]) -> Result<Self> {
@@ -26,7 +26,7 @@ index eb4c315..316c104 100644
                  error,
 @@ -1457,7 +1461,12 @@ impl<'a> Plan<'a> {
      }
-
+ 
      /// `owner` is the mod whose declarations are being read when an error returns.
 -    fn new_owned(base: &Path, mods: &'a [ContentMod], owner: &mut Option<&'a str>) -> Result<Self> {
 +    fn new_owned(
@@ -79,7 +79,7 @@ index eb4c315..316c104 100644
              parts.push("fabric model templates v1".to_owned());
          }
 diff --git a/crates/horizon-client/src/mod_content/load_conditions.rs b/crates/horizon-client/src/mod_content/load_conditions.rs
-index 2d9b6d2..c82122d 100644
+index 2d9b6d2..5900632 100644
 --- a/crates/horizon-client/src/mod_content/load_conditions.rs
 +++ b/crates/horizon-client/src/mod_content/load_conditions.rs
 @@ -183,7 +183,8 @@ pub fn build_with_conditions(
@@ -87,7 +87,7 @@ index 2d9b6d2..c82122d 100644
      let base = &std::path::absolute(base)?;
      let loaded = load_layers(jar_store, mods)?;
 -    let plan = Plan::of_mods(base, mods)?;
-+    let layouts = crate::fabric_items::Layouts::read(mods)?;
++    let layouts = crate::fabric_items::Layouts::read_with_base(base, mods)?;
 +    let plan = Plan::of_mods(base, mods, &layouts)?;
      // Publish the completed tables as one generation. Passive asset layers
      // retain their original sources instead of being written into this tree.
@@ -119,7 +119,7 @@ index 80b5625..80f0cc6 100644
      Item, Block, State, Component, Entity, BlockEntity, Sound, Particle, Attribute,
 +    Argument, Effect, GameEvent, Recipe, Menu, Profession,
  }
-
+ 
  impl FabricRegistry {
 @@ -26,6 +27,12 @@ impl FabricRegistry {
              "minecraft:sound_event" => Self::Sound,
@@ -146,7 +146,7 @@ index 80b5625..80f0cc6 100644
 +            Self::Profession => (15, 15),
          }
      }
-
+ 
 -    fn appended(self, id: i32, up: bool) -> Option<i32> {
 +    fn map(self, base: &Remap, id: i32, up: bool) -> Option<i32> {
          let (wire, pinned) = self.bases();
@@ -175,7 +175,7 @@ index 80b5625..80f0cc6 100644
 +        })
      }
  }
-
+ 
 -#[derive(Clone, Copy, Debug, Default)]
 -pub struct FabricCounts([i32; 9]);
 +#[derive(Debug)]
@@ -189,7 +189,7 @@ index 80b5625..80f0cc6 100644
 +    extra: [i32; FabricRegistry::Profession as usize + 1],
 +    prefix: Option<Arc<StatePrefix>>,
 +}
-
+ 
  impl FabricCounts {
      pub fn set(&mut self, registry: FabricRegistry, count: usize) {
 -        self.0[registry as usize] = i32::try_from(count).unwrap_or(0);
@@ -216,7 +216,7 @@ index 80b5625..80f0cc6 100644
 +        true
      }
  }
-
+ 
 @@ -120,7 +177,7 @@ impl Remap {
          match self {
              Self::Same => Some(id),
@@ -293,7 +293,7 @@ index 0a32295..c66ac75 100644
 @@ -3064,6 +3066,29 @@ mod tests {
          super::super::ServerVersion::V26_2.ids().unwrap()
      }
-
+ 
 +    #[test]
 +    fn fabric_direct_palette_roundtrip_above_u16() {
 +        use crate::adapter::ids::{FabricContext, FabricRegistry};

@@ -10,7 +10,7 @@ workflows:
     scripts:
       - name: Install Rust
         script: |
-          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.100.0
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.100.1
           source "$HOME/.cargo/env"
           rustup target add aarch64-apple-ios
       - name: Prepare Horizon

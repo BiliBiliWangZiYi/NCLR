@@ -41,7 +41,7 @@ jobs:
           bash ios/compile-app-icon.sh "$icon_test/NCLR.app" "$icon_test" "$PWD/ios/icons"
       - uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: 1.100.0
+          toolchain: 1.100.1
           targets: aarch64-apple-ios, wasm32-unknown-unknown
       - name: Prepare Horizon
         env:
@@ -51,7 +51,7 @@ jobs:
         env:
           HORIZON_DIR: ${{ runner.temp }}/horizon
         run: |
-          cargo +1.100.0 test --manifest-path "$HORIZON_DIR/Cargo.toml" \
+          cargo +1.100.1 test --manifest-path "$HORIZON_DIR/Cargo.toml" \
             -p horizon-guest-stack --features mobile-verifier --lib -- tests::
       - name: P1 - frozen imports and ABI surface gate
         env:
@@ -59,7 +59,7 @@ jobs:
         run: |
           set -euxo pipefail
           python3 scripts/gen-frozen-imports.py --engine-root "$HORIZON_DIR"
-          cargo +1.100.0 build --manifest-path "$HORIZON_DIR/Cargo.toml"             --target-dir "$HORIZON_DIR/target" --profile fast -p horizon-mod-api-gen --bin horizon-stage
+          cargo +1.100.1 build --manifest-path "$HORIZON_DIR/Cargo.toml"             --target-dir "$HORIZON_DIR/target" --profile fast -p horizon-mod-api-gen --bin horizon-stage
           python3 scripts/check-abi-diff.py             --stage "$HORIZON_DIR/target/fast/horizon-stage"             --engine-root "$HORIZON_DIR"             --out "$HORIZON_DIR/target/nclr-abi"
       - name: Build iOS static library
         env:
@@ -74,14 +74,14 @@ jobs:
           HORIZON_DIR: ${{ runner.temp }}/horizon
         run: |
           set -euxo pipefail
-          cargo +1.100.0 build --manifest-path "$HORIZON_DIR/Cargo.toml"             --target-dir "$HORIZON_DIR/target" --profile fast -p cargo-horizon-mod
+          cargo +1.100.1 build --manifest-path "$HORIZON_DIR/Cargo.toml"             --target-dir "$HORIZON_DIR/target" --profile fast -p cargo-horizon-mod
           HORIZON_DIR="$HORIZON_DIR" TOOL="$HORIZON_DIR/target/fast/cargo-horizon-mod"             bash scripts/build-wasm-smoke.sh
       - name: P1 - old-mod load and registration regression fixtures
         env:
           HORIZON_DIR: ${{ runner.temp }}/horizon
         run: |
           set -euxo pipefail
-          cargo +1.100.0 build --manifest-path "$HORIZON_DIR/Cargo.toml"             --target-dir "$HORIZON_DIR/target" --profile fast             -p horizon-mod-wasm --features release-verifier --bin nclr-wasm-verify
+          cargo +1.100.1 build --manifest-path "$HORIZON_DIR/Cargo.toml"             --target-dir "$HORIZON_DIR/target" --profile fast             -p horizon-mod-wasm --features release-verifier --bin nclr-wasm-verify
           python3 scripts/check-mod-compat.py             --verifier "$HORIZON_DIR/target/fast/nclr-wasm-verify"             --std ios/wasm-std --verbose
       # Package the manifested compatibility set and verify the final archive
       # with the production Pulley linker, API checks and a smoke package.

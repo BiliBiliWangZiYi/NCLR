@@ -8,6 +8,7 @@ NS_ASSUME_NONNULL_BEGIN
 + (UIViewController *)controllerWithHome:(NSString *)home
                                 profile:(NSString *)profile
                                failures:(NSArray<NSString *> *)failures;
++ (BOOL)isBusyForHome:(NSString *)home;
 + (void)clearAbandonedActivities;
 @end
 
@@ -19,6 +20,9 @@ NS_ASSUME_NONNULL_BEGIN
                      action:(void (^)(NSString *name, NSDictionary<NSString *, id> *values))action;
 - (UIViewController *)makeHomeEditor;
 + (void)resetHomeAppearance;
++ (UIViewController *)makeInstanceEditorWithValues:(NSDictionary<NSString *, id> *)values
+                                             colors:(NSDictionary<NSString *, UIColor *> *)colors
+                                             action:(void (^)(NSString *name, NSDictionary<NSString *, id> *values))action;
 + (nullable NSURL *)virtualCursorURL;
 + (NSInteger)virtualCursorPoints;
 - (void)updateValues:(NSDictionary<NSString *, id> *)values;

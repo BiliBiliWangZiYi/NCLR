@@ -143,7 +143,12 @@ struct Checks {
         }
         let proposal = try FabricProposal(input)
         precondition(proposal.keys == ["C00", "skip"])
-        for raw in ["{}", #"{"choice":"C01"}"#, #"{"choice":"skip"}"#, output,
+        let canonicalCandidate = try proposal.resolve(selection)
+        let directCandidate = try proposal.resolve(output)
+        precondition(directCandidate == canonicalCandidate)
+        let fencedCandidate = try proposal.resolve("```json\n" + output + "\n```")
+        precondition(fencedCandidate == canonicalCandidate)
+        for raw in ["{}", #"{"choice":"C01"}"#, #"{"choice":"skip"}"#,
                     #"{"choice":"C00","channel":"inject"}"#, #"{"choice":"C00","choice":"C00"}"#,
                     #"{"choice":" C00"}"#, "plain", selection + "x", selection + selection] {
             expectError { try proposal.resolve(raw) }
@@ -233,15 +238,15 @@ struct Checks {
         precondition(FabricCheckpoint.load(report, defaults: defaults).isEmpty)
         let auditHome = FileManager.default.temporaryDirectory
             .appendingPathComponent("nclr-audit-" + UUID().uuidString, isDirectory: true)
-        let audit = FabricLLMAuditLog(home: auditHome.path, profile: "1.21.1",
-                                      generation: "generation-test", model: "test-1")
+        let audit = try FabricLLMAuditLog(home: auditHome.path, profile: "1.21.1",
+                                          generation: "generation-test", model: "test-1")
         let auditRequest = audit.recordRequest(provider: "remote", endpoint: "https://fixture.invalid/v1/chat/completions",
                                                model: "test-1", jobIDs: ["example:left#list"],
-                                               body: Data(#"{"input":"typed"}"#.utf8))
+                                               body: Data(#"{"token":"hidden-token","nested":{"api_key":"hidden-key","authorization":"hidden-auth","password":"hidden-password","secret_value":"hidden-secret"},"array":[{"token":"hidden-array-token"}],"input":"typed"}"#.utf8))
         audit.recordResponse(requestID: auditRequest, status: 200, body: Data(#"{"choice":"C00"}"#.utf8))
         audit.recordResult(requestID: auditRequest, jobIDs: ["example:left#list"], result: #"{"choice":"C00"}"#)
         audit.recordNativeVerification(jobID: "example:left#list", success: false, message: "not offered")
-        audit.recordFailure(stage: "native", requestID: auditRequest, jobIDs: ["example:left#list"], message: "not offered")
+        audit.recordFailure(stage: "native_verification", category: "native_verification", requestID: auditRequest, jobIDs: ["example:left#list"], message: "not offered")
         audit.finish(accepted: 0, total: 1, cancelled: false)
         let auditRoot = auditHome.appendingPathComponent("mods-java/1.21.1/semantic/llm-logs")
         let runs = try FileManager.default.contentsOfDirectory(at: auditRoot, includingPropertiesForKeys: nil)
@@ -254,7 +259,32 @@ struct Checks {
         let auditFiles = try FileManager.default.contentsOfDirectory(at: runs[0], includingPropertiesForKeys: nil)
         precondition(auditFiles.contains { $0.lastPathComponent.contains("request") })
         precondition(auditFiles.contains { $0.lastPathComponent.contains("response") })
-        try? FileManager.default.removeItem(at: auditHome)
+        let requestFile = auditFiles.first { $0.lastPathComponent.contains("request") }!
+        let requestText = try String(contentsOf: requestFile, encoding: .utf8)
+        for secret in ["hidden-token", "hidden-key", "hidden-auth", "hidden-password", "hidden-secret", "hidden-array-token"] {
+            precondition(!requestText.contains(secret))
+        }
+        precondition(requestText.contains("[REDACTED]"))
+        let failedEvents = eventText.split(separator: "\n").filter { $0.contains("\"event\":\"failure\"") }
+        precondition(failedEvents.contains { $0.contains("native_verification") && $0.contains("example:left#list") })
+        let blockedHome = FileManager.default.temporaryDirectory.appendingPathComponent("nclr-audit-file-" + UUID().uuidString)
+        try Data().write(to: blockedHome, options: .atomic)
+        expectError { try FabricLLMAuditLog(home: blockedHome.path, profile: "1.21.1", generation: "x", model: "x") }
+        let interruptedHome = FileManager.default.temporaryDirectory.appendingPathComponent("nclr-audit-interrupted-" + UUID().uuidString, isDirectory: true)
+        let interruptedAudit = try FabricLLMAuditLog(home: interruptedHome.path, profile: "1.21.1", generation: "x", model: "test")
+        let interruptedConfiguration = URLSessionConfiguration.ephemeral
+        interruptedConfiguration.protocolClasses = [FixtureProtocol.self]
+        let interruptedTask = Task {
+            try await FabricModel.remote(url: try FabricModel.endpoint("https://fixture.invalid/wait"), model: "test-1", token: "demo-test").convert(input, audit: interruptedAudit, jobIDs: ["example:left#list"], configuration: interruptedConfiguration)
+        }
+        try await Task.sleep(nanoseconds: 100_000_000)
+        interruptedTask.cancel()
+        do { _ = try await interruptedTask.value; fatalError("expected interrupted model request") } catch {}
+        interruptedAudit.finish(accepted: 0, total: 1, cancelled: true)
+        let interruptedRoot = interruptedHome.appendingPathComponent("mods-java/1.21.1/semantic/llm-logs")
+        let interruptedRun = try FileManager.default.contentsOfDirectory(at: interruptedRoot, includingPropertiesForKeys: nil).first!
+        let interruptedEvents = try String(contentsOf: interruptedRun.appendingPathComponent("events.jsonl"), encoding: .utf8)
+        precondition(interruptedEvents.contains("\"event\":\"response\"") && interruptedEvents.contains("\"truncated\":true"))
         if let file = CommandLine.arguments.dropFirst().first {
             let data = try Data(contentsOf: URL(fileURLWithPath: file))
             let real = try JSONDecoder().decode(FabricAnalysis.self, from: data)

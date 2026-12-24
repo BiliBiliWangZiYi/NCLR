@@ -184,6 +184,18 @@ if nclr_uses_swift_sidebar "$MAIN_SOURCE"; then
             grep -Fq '_nclr_direct_background' "$OUT/launcher-symbols.txt"
             grep -Fq 'wss://nclauncher.top/direct/v1' "$OUT/launcher-strings.txt"
         fi
+        if grep -Fq 'prepareDirectoryForVersion:' "$MAIN_SOURCE"; then
+            for symbol in '-[NCLRStore prepareDirectoryForVersion:]' '-[NCLRStore updateVersion:' \
+                          '-[NCLRStore addVersionNamed:' '-[NCLRStore deleteVersion:]' \
+                          '-[NCLRStore moveVersionFrom:to:]' 'makeInstanceEditorWithValues:colors:action:' \
+                          '-[NCLRStore beginSharedGameSettings]' '-[NCLRStore finishSharedGameSettings]' \
+                          '-[NCLRSettingsController sharedGameSettingsChanged:]'; do
+                grep -Fq -- "$symbol" "$OUT/launcher-symbols.txt"
+            done
+            for key in '.nclr-instance-id' 'useSharedKeymap' 'useSharedResources' 'useSharedGameSettings' 'sharedGameSettingsChanged:' 'fabric1.21.1' 'fabric26.3' 'native26.3'; do
+                grep -Fq -- "$key" "$OUT/launcher-strings.txt"
+            done
+        fi
         grep -Fq 'NCLRAuthSessionChanged' "$OUT/launcher-strings.txt"
         grep -Fq 'account-settings.json' "$OUT/launcher-strings.txt"
         grep -Fq '/sessionserver/session/minecraft/join' "$OUT/launcher-strings.txt"

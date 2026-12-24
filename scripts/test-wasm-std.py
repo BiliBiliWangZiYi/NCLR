@@ -292,9 +292,9 @@ def check_preparation():
                         if (horizon / file).is_file():
                             (root / file).parent.mkdir(parents=True, exist_ok=True)
                             shutil.copy2(horizon / file, root / file)
-                run(['git', '-C', root, 'apply', '--reverse', '--check', patch_path],
+                run(['git', '-C', root, 'apply', '--reverse', '--check', '--unidiff-zero', patch_path],
                     env={**env, 'GIT_CEILING_DIRECTORIES': str(root.parent.resolve())})
-            run(['git', '-C', horizon, 'apply', '--reverse', patch_path], env=env)
+            run(['git', '-C', horizon, 'apply', '--reverse', '--unidiff-zero', patch_path], env=env)
         # Source overlays are copied before patches are applied. Remove them in
         # the exact reverse of the preparation sequence for the disposable fixture.
         shutil.rmtree(horizon / 'third_party/winit')

@@ -45,12 +45,17 @@ private struct FabricBridge {
 
 @MainActor
 private final class FabricReviewState: ObservableObject {
-    // One session per profile. Dismissing the sheet leaves the confirmed batch
+    // One session per instance and profile. Dismissing the sheet leaves the confirmed batch
     // running, but the next sheet cannot start it a second time.
     private static var sessions = [String: FabricReviewState]()
+    static func isBusy(home: String) -> Bool {
+        sessions.values.contains { $0.bridge.home == home && $0.busy }
+    }
     static func open(home: String, profile: String) -> FabricReviewState {
-        let key = home + "/" + profile
-        let state = sessions[key] ?? FabricReviewState(bridge: FabricBridge(home: home, profile: profile))
+        let scope = (try? String(contentsOfFile: home + "/.nclr-instance-id", encoding: .utf8)) ?? home
+        let key = scope + "/" + profile
+        if sessions[key]?.bridge.home != home { sessions[key] = nil }
+        let state = sessions[key] ?? FabricReviewState(bridge: FabricBridge(home: home, profile: profile), scope: scope)
         sessions[key] = state
         if !state.busy { state.refresh() }
         return state
@@ -74,7 +79,8 @@ private final class FabricReviewState: ObservableObject {
     private var interrupted = false
     var busy: Bool { loading || running }
 
-    private init(bridge: FabricBridge) { self.bridge = bridge }
+    private let scope: String
+    private init(bridge: FabricBridge, scope: String) { self.bridge = bridge; self.scope = scope }
 
     func refresh() {
         guard !busy else { return }
@@ -90,7 +96,7 @@ private final class FabricReviewState: ObservableObject {
                 }
                 selected.formIntersection(next?.jobs.map(\.id) ?? [])
                 report = next
-                pending = next.map { FabricCheckpoint.load($0) } ?? []
+                pending = next.map { FabricCheckpoint.load($0, scope: self.scope) } ?? []
             } catch {
                 report = nil
                 status = error.localizedDescription
@@ -126,20 +132,26 @@ private final class FabricReviewState: ObservableObject {
         selected.subtract(pending)
         pending = []
         failures.removeAll()
-        FabricCheckpoint.save(report, [])
+        FabricCheckpoint.save(report, [], scope: scope)
         status = ""
     }
 
     func begin(_ batch: FabricBatch, model: FabricModel) {
         guard !busy, !batch.ids.isEmpty, report?.generation == batch.report.generation else { return }
+        let count = batch.ids.count
+        do {
+            audit = try FabricLLMAuditLog(home: bridge.home, profile: bridge.profile,
+                                          generation: batch.report.generation, model: model.auditLabel)
+        } catch {
+            status = error.localizedDescription
+            return
+        }
         running = true
         interrupted = false
         checked = 0
-        total = batch.ids.count
-        audit = FabricLLMAuditLog(home: bridge.home, profile: bridge.profile,
-                                  generation: batch.report.generation, model: model.auditLabel)
+        total = count
         pending.formUnion(batch.ids)
-        FabricCheckpoint.save(batch.report, pending)
+        FabricCheckpoint.save(batch.report, pending, scope: scope)
         failures = failures.filter { !batch.ids.contains($0.key) }
         status = "正在申请后台处理…"
         activityStatus = ""
@@ -174,22 +186,31 @@ private final class FabricReviewState: ObservableObject {
                                                           message: error.localizedDescription)
                     throw error
                 }
-            }, advance: { job, choice, error in
+            }, advance: { job, choice, failure in
                 self.checked += 1
                 if let choice {
                     self.report?.record(id: job.id, choice: choice)
                     self.pending.remove(job.id)
                     self.selected.remove(job.id)
-                    FabricCheckpoint.save(batch.report, self.pending)
+                    FabricCheckpoint.save(batch.report, self.pending, scope: self.scope)
                     accepted += 1
-                } else { self.failures[job.id] = error ?? "未通过验证" }
+                } else {
+                    let failure = failure ?? FabricFailure(error: FabricIssue("未通过验证"), stage: "batch")
+                    self.failures[job.id] = failure.message
+                    self.audit?.recordFailure(stage: failure.stage, category: failure.category,
+                                              jobIDs: [job.id], message: failure.message)
+                }
                 self.progress?.update(checked: self.checked, stage: "已验证 \(accepted) 项")
             })
         } catch {
             if !Task.isCancelled {
                 let detail = error.localizedDescription
                 message = detail
-                audit?.recordFailure(stage: "batch", jobIDs: Array(batch.ids), message: detail)
+                let failure = FabricFailure(error: error, stage: "batch")
+                for id in batch.ids {
+                    audit?.recordFailure(stage: failure.stage, category: failure.category,
+                                         jobIDs: [id], message: failure.message)
+                }
             }
         }
         audit?.finish(accepted: accepted, total: total, cancelled: Task.isCancelled,
@@ -227,6 +248,9 @@ private final class FabricReviewState: ObservableObject {
 @objc(NCLRSemanticReview)
 @MainActor
 final class NCLRSemanticReview: NSObject {
+    @objc(isBusyForHome:)
+    static func isBusy(forHome home: String) -> Bool { FabricReviewState.isBusy(home: home) }
+
     @objc(controllerWithHome:profile:failures:)
     static func controller(home: String, profile: String, failures: [String]) -> UIViewController {
         let state = FabricReviewState.open(home: home, profile: profile)

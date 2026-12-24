@@ -25,7 +25,7 @@ fi
 # patched relative to Horizon even when they do not have their own .git.
 HORIZON_DIR="$(cd "$HORIZON_DIR" && pwd -P)"
 apply_horizon_patch() {
-    (cd "$HORIZON_DIR" && GIT_CEILING_DIRECTORIES="$(dirname "$HORIZON_DIR")" git apply "$@")
+    (cd "$HORIZON_DIR" && GIT_CEILING_DIRECTORIES="$(dirname "$HORIZON_DIR")" git apply --unidiff-zero "$@")
 }
 
 # The port crate plus the four crates it depends on.

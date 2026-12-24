@@ -127,7 +127,7 @@ private struct NCLRSidebarView: View {
 
     private let items = [
         (title: "游戏", symbol: "cube.fill"),
-        (title: "版本", symbol: "square.stack.3d.up.fill"),
+        (title: "实例", symbol: "square.stack.3d.up.fill"),
         (title: "模组", symbol: "shippingbox.fill"),
         (title: "光影", symbol: "sun.max.fill"),
         (title: "资源包", symbol: "square.grid.2x2.fill"),

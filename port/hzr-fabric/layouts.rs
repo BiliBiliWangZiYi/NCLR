@@ -1,6 +1,6 @@
 //! Reconcile a local Java state definition with a model's selectors. A server
 //! only numbers blocks. State IDs are the concatenation of their state spaces.
-use super::{Catalog, StateOrders, behavior, registry, states};
+use super::{behavior, registry, states, Catalog, StateOrders};
 use crate::mod_content::ContentMod;
 use horizon_mod_package::content::Block;
 use horizon_protocol::adapter::ids::FabricCounts;
@@ -8,10 +8,126 @@ use hzr_export_models::block_states::Scan;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 
-const VANILLA: &str = include_str!("vanilla-states-1.21.1.txt");
+#[cfg(test)]
+const TEST_VANILLA: &str = include_str!("vanilla-states-1.21.1.txt");
 pub(super) const REPORT: &str = "/nclr/state_report.json";
 pub(super) type Domains = BTreeMap<String, Vec<String>>;
+
+#[derive(Clone, Default)]
+struct VanillaStates {
+    blocks: BTreeMap<String, Domains>,
+    rows: Vec<(String, Domains)>,
+}
+
+impl VanillaStates {
+    fn from_facts(bytes: &[u8]) -> Result<Self, String> {
+        let root: serde_json::Value =
+            serde_json::from_slice(bytes).map_err(|e| format!("无法读取原版 facts.json: {e}"))?;
+        let rows = root
+            .get("states")
+            .and_then(serde_json::Value::as_array)
+            .ok_or("facts.json 缺少 states")?;
+        if rows.len() > crate::mod_content::MAX_STATES as usize {
+            return Err("facts.json 的方块状态过多".into());
+        }
+        let mut result = Self::default();
+        let mut closed = BTreeSet::new();
+        let mut previous = None;
+        for row in rows {
+            let values = row.as_array().ok_or("facts.json 的状态行无效")?;
+            let name = values
+                .first()
+                .and_then(serde_json::Value::as_str)
+                .ok_or("facts.json 的状态行缺少方块名")?;
+            if previous != Some(name) && !closed.insert(name.to_owned()) {
+                return Err(format!("facts.json 中方块 {name} 的状态行不连续"));
+            }
+            previous = Some(name);
+            let detail = values
+                .get(4)
+                .and_then(serde_json::Value::as_object)
+                .ok_or("facts.json 的状态行缺少 detail")?;
+            let mut properties = Domains::new();
+            if let Some(object) = detail.get("properties") {
+                let object = object
+                    .as_object()
+                    .ok_or("facts.json 的 properties 不是对象")?;
+                for (key, value) in object {
+                    let value = value.as_str().ok_or("facts.json 的状态属性值不是字符串")?;
+                    properties
+                        .entry(key.clone())
+                        .or_default()
+                        .push(value.to_owned());
+                }
+            }
+            result.rows.push((name.to_owned(), properties.clone()));
+            let entry = result.blocks.entry(name.to_owned()).or_default();
+            for (key, value) in properties {
+                let values = entry.entry(key).or_default();
+                if !values.contains(&value[0]) {
+                    values.push(value[0].clone());
+                }
+            }
+        }
+        for (name, domains) in &mut result.blocks {
+            if size(domains).is_none() {
+                return Err(format!("facts.json 的原版状态声明无效 {name}"));
+            }
+        }
+        for group in result.rows.chunk_by(|a, b| a.0 == b.0) {
+            let name = group.first().map(|(name, _)| name.as_str()).unwrap();
+            let expected = result
+                .blocks
+                .get(name)
+                .ok_or("facts.json 的状态行缺少方块声明")?;
+            if group.len() != size(expected).ok_or("facts.json 的状态空间无效")? {
+                return Err(format!("facts.json 的方块 {name} 状态数量不匹配"));
+            }
+            for (index, (_, actual)) in group.iter().enumerate() {
+                let mut stride = group.len();
+                let mut expected_row = Domains::new();
+                for (key, values) in expected {
+                    stride /= values.len();
+                    expected_row
+                        .insert(
+                            key.clone(),
+                            vec![values[(index / stride) % values.len()].clone()],
+                        );
+                }
+                if actual != &expected_row {
+                    return Err(format!("facts.json 的 {name} 状态行顺序不是属性笛卡尔积"));
+                }
+            }
+        }
+        Ok(result)
+    }
+
+    fn from_base(base: &Path) -> Result<Self, String> {
+        let bytes = std::fs::read(base.join("facts.json"))
+            .map_err(|e| format!("无法读取原版 facts.json: {e}"))?;
+        Self::from_facts(&bytes)
+    }
+
+    #[cfg(test)]
+    fn test_embedded() -> Self {
+        let (fields, rows) = TEST_VANILLA.split_once("\n\n").unwrap();
+        let mut result = Self::default();
+        let _ = fields;
+        for line in rows.lines() {
+            let mut parts = line.split_ascii_whitespace();
+            let name = parts.next().unwrap().to_owned();
+            let domains: Domains = parts.map(vanilla_property).collect();
+            result.rows.extend(std::iter::repeat_n(
+                (name.clone(), domains.clone()),
+                size(&domains).unwrap(),
+            ));
+            result.blocks.insert(name, domains);
+        }
+        result
+    }
+}
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -26,7 +142,7 @@ struct Report {
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn package_report(bytes: &[u8]) -> Result<(String, Vec<u8>), String> {
     use std::io::{Cursor, Write};
-    use zip::{ZipWriter, write::SimpleFileOptions};
+    use zip::{write::SimpleFileOptions, ZipWriter};
     if bytes.len() > 2 << 20 {
         return Err("状态表文件不能超过 2 MiB".into());
     }
@@ -69,7 +185,7 @@ pub(super) fn package_report(bytes: &[u8]) -> Result<(String, Vec<u8>), String> 
         blocks,
         protocol: 767,
     };
-    report.mapping()?;
+    report.validate()?;
     let data = serde_json::to_vec(&report).map_err(|e| e.to_string())?;
     if data.len() > 1 << 20 {
         return Err("状态声明超过 1 MiB".into());
@@ -238,8 +354,7 @@ fn vanilla_property(token: &str) -> (String, Vec<String>) {
 }
 
 impl Report {
-    fn mapping(&self) -> Result<Mapping, String> {
-        let mut mapping = Mapping::default();
+    fn validate(&self) -> Result<(), String> {
         if self.protocol != 767 || self.blocks.len() > 65536 {
             return Err("无效的 1.21.1 方块状态报告".into());
         }
@@ -252,31 +367,44 @@ impl Report {
                 return Err("无效的方块标识".into());
             }
             total += size(props).ok_or_else(|| format!("无效的方块状态声明 {id}"))?;
-            if ns != "minecraft" {
-                mapping.expected.insert(id.clone());
-            }
         }
         if total > crate::mod_content::MAX_STATES as usize {
             return Err("方块状态报告过大".into());
         }
+        Ok(())
+    }
+
+    fn mapping(&self, vanilla: &VanillaStates) -> Result<Mapping, String> {
+        let mut mapping = Mapping::default();
+        self.validate()?;
+        for id in self.blocks.keys() {
+            if id.split_once(':').is_some_and(|(ns, _)| ns != "minecraft") {
+                mapping.expected.insert(id.clone());
+            }
+        }
         let mut start = 0;
-        let rows = VANILLA.split_once("\n\n").unwrap().1;
-        if rows.lines().count() + mapping.expected.len() != self.blocks.len() {
+        if vanilla.blocks.len() + mapping.expected.len() != self.blocks.len() {
             return Err("方块状态报告的原版条目数量无效".into());
         }
-        for row in rows.lines() {
-            let mut fields = row.split_ascii_whitespace();
-            let name = fields.next().unwrap();
-            let base: Domains = fields.map(vanilla_property).collect();
+        for group in vanilla.rows.chunk_by(|a, b| a.0 == b.0) {
+            let name = group.first().map(|(name, _)| name.as_str()).unwrap();
+            let base = vanilla
+                .blocks
+                .get(name)
+                .ok_or_else(|| format!("原版状态 facts 缺少 {name}"))?;
+            if group.len() != size(base).ok_or_else(|| format!("原版状态 facts 无效 {name}"))?
+            {
+                return Err(format!("原版状态 facts 的 {name} 数量不匹配"));
+            }
             let map = self
                 .blocks
                 .get(name)
-                .and_then(|wire| project(wire, &base))
+                .and_then(|wire| project(wire, base))
                 .ok_or_else(|| format!("方块状态报告与原版 {name} 不兼容"))?;
             mapping
                 .vanilla
                 .extend(map.into_iter().map(|i| start + i32::from(i)));
-            start += size(&base).unwrap() as i32;
+            start += group.len() as i32;
         }
         Ok(mapping)
     }
@@ -287,12 +415,13 @@ pub(crate) struct Layouts {
     blocks: BTreeMap<String, Block>,
     orders: BTreeMap<String, Domains>,
     mapping: Mapping,
+    report: bool,
     pub(super) behavior: behavior::Tables,
 }
 
 impl Layouts {
     pub(super) fn has_report(&self) -> bool {
-        !self.mapping.vanilla.is_empty()
+        self.report
     }
 
     pub(super) fn declared(&self, id: &str) -> bool {
@@ -321,9 +450,25 @@ impl Layouts {
         Self::read_for(mods, profile)
     }
 
+    pub(crate) fn read_with_base(base: &Path, mods: &[ContentMod]) -> Result<Self, String> {
+        let Some(profile) = horizon_mod_package::mod_list::java_native_profile() else {
+            return Ok(Self::default());
+        };
+        let vanilla = VanillaStates::from_base(base)?;
+        Self::read_for_with_vanilla(mods, profile, Some(&vanilla))
+    }
+
     pub(super) fn read_for(
         mods: &[ContentMod],
         profile: horizon_mod_package::mod_list::JavaProfile,
+    ) -> Result<Self, String> {
+        Self::read_for_with_vanilla(mods, profile, None)
+    }
+
+    fn read_for_with_vanilla(
+        mods: &[ContentMod],
+        profile: horizon_mod_package::mod_list::JavaProfile,
+        vanilla: Option<&VanillaStates>,
     ) -> Result<Self, String> {
         use horizon_mod_package::mod_list::JavaProfile;
         let mut result = Self::default();
@@ -354,20 +499,18 @@ impl Layouts {
                 return Err("方块状态报告的包标识或内容不符".into());
             }
             let parsed: Report = serde_json::from_slice(&data).map_err(|e| e.to_string())?;
-            result.mapping = parsed.mapping()?;
+            parsed.validate()?;
+            if let Some(vanilla) = vanilla {
+                result.mapping = parsed.mapping(vanilla)?;
+            }
+            result.report = true;
             report = Some(parsed);
         }
-        let fields = VANILLA
-            .split_once("\n\n")
-            .unwrap()
-            .0
-            .lines()
-            .map(|line| {
-                let (name, values) = line.split_once(' ').unwrap();
-                (name.to_owned(), vanilla_property(values))
-            })
-            .collect();
-        let mut scan = Scan::new(fields);
+        // The scanner resolves vanilla class ABI facts from its own versioned
+        // class index. BlockStateProperties aliases are completed from each
+        // block's resource domains below, so no compiled vanilla state table
+        // is needed here.
+        let mut scan = Scan::new(BTreeMap::new());
         // An exported state report contains no geometry or light values.
         // Always analyze local code, but never replace its wire order.
         {
@@ -440,7 +583,19 @@ impl Layouts {
                 let layout = if let Some(report) = &report {
                     report.blocks.get(&b.id).cloned()
                 } else {
-                    scan.layout(namespace, &b.id)
+                    scan.layout(namespace, &b.id).or_else(|| {
+                        let hints = b
+                            .state_properties
+                            .iter()
+                            .map(|(key, property)| {
+                                (
+                                    key.clone(),
+                                    property.values().into_iter().map(str::to_owned).collect(),
+                                )
+                            })
+                            .collect();
+                        scan.layout_with_hints(namespace, &b.id, &hints)
+                    })
                 };
                 if let Some(layout) = layout {
                     full += size(&layout)
@@ -530,6 +685,10 @@ impl Layouts {
 mod tests {
     use super::*;
 
+    fn facts(rows: &str) -> Vec<u8> {
+        format!("{{\"states\":[{}],\"defaults\":{{}}}}", rows).into_bytes()
+    }
+
     fn domains(keys: &[&str]) -> Domains {
         keys.iter().map(|key| vanilla_property(key)).collect()
     }
@@ -558,16 +717,62 @@ mod tests {
     }
 
     #[test]
+    fn facts_preserve_runtime_value_order_and_validate_cartesian_rows() {
+        let bytes = facts(
+            r#"["minecraft:air",false,false,"",{"id":"minecraft:air"}],
+            ["minecraft:button",false,false,"",{"properties":{"facing":"north","powered":"true"},"id":"minecraft:button"}],
+            ["minecraft:button",false,false,"",{"properties":{"facing":"north","powered":"false"},"id":"minecraft:button"}],
+            ["minecraft:button",false,false,"",{"properties":{"facing":"south","powered":"true"},"id":"minecraft:button"}],
+            ["minecraft:button",false,false,"",{"properties":{"facing":"south","powered":"false"},"id":"minecraft:button"}]"#,
+        );
+        let vanilla = VanillaStates::from_facts(&bytes).unwrap();
+        assert_eq!(
+            vanilla.blocks["minecraft:button"]["facing"],
+            ["north", "south"]
+        );
+        assert_eq!(
+            vanilla.blocks["minecraft:button"]["powered"],
+            ["true", "false"]
+        );
+        assert_eq!(vanilla.rows.len(), 5);
+    }
+
+    #[test]
+    fn facts_reject_non_contiguous_blocks_count_mismatch_and_wrong_order() {
+        let non_contiguous = facts(
+            r#"["a:a",false,false,"",{"id":"a:a"}],
+            ["b:b",false,false,"",{"id":"b:b"}],
+            ["a:a",false,false,"",{"id":"a:a"}]"#,
+        );
+        assert!(VanillaStates::from_facts(&non_contiguous).is_err());
+
+        let count_mismatch = facts(
+            r#"["a:a",false,false,"",{"properties":{"powered":"true"},"id":"a:a"}],
+            ["a:a",false,false,"",{"properties":{"powered":"false"},"id":"a:a"}],
+            ["a:a",false,false,"",{"properties":{"powered":"false"},"id":"a:a"}]"#,
+        );
+        assert!(VanillaStates::from_facts(&count_mismatch).is_err());
+
+        let wrong_order = facts(
+            r#"["a:a",false,false,"",{"properties":{"facing":"north","powered":"true"},"id":"a:a"}],
+            ["a:a",false,false,"",{"properties":{"facing":"south","powered":"true"},"id":"a:a"}],
+            ["a:a",false,false,"",{"properties":{"facing":"north","powered":"false"},"id":"a:a"}],
+            ["a:a",false,false,"",{"properties":{"facing":"south","powered":"false"},"id":"a:a"}]"#,
+        );
+        assert!(VanillaStates::from_facts(&wrong_order).is_err());
+    }
+
+    #[test]
     fn table_import_checks_structure_order_sizes_and_version_before_packaging() {
+        let vanilla = VanillaStates::test_embedded();
         let mut input = String::new();
-        for line in VANILLA.split_once("\n\n").unwrap().1.lines() {
-            let mut fields = line.split_ascii_whitespace();
-            let id = fields.next().unwrap();
-            let count = size(&fields.clone().map(vanilla_property).collect()).unwrap();
-            input.push_str(&format!(
-                "{id}\tX\t{count}\t{}\r\n",
-                fields.collect::<Vec<_>>().join(" ")
-            ));
+        for (id, domains) in &vanilla.blocks {
+            let count = size(domains).unwrap();
+            let fields = domains
+                .iter()
+                .map(|(key, values)| format!("{key}={}", values.join(",")))
+                .collect::<Vec<_>>();
+            input.push_str(&format!("{id}\tX\t{count}\t{}\r\n", fields.join(" ")));
         }
         let (id, package) = package_report(input.as_bytes()).unwrap();
         assert!(id.starts_with("state_report_"));
@@ -582,52 +787,67 @@ mod tests {
         ] {
             assert!(package_report(format!("{input}{row}").as_bytes()).is_err());
         }
-        assert!(package_report(b"demo:t\tX\t1\t").is_err());
+        assert!(package_report(b"demo:t\tX\t2\t").is_err());
         assert!(package_report(&vec![0; (2 << 20) + 1]).is_err());
     }
 
     #[test]
     fn reported_prefix_is_total_and_server_controls_extension_order() {
-        let mut blocks: BTreeMap<_, _> = VANILLA
-            .split_once("\n\n")
-            .unwrap()
-            .1
-            .lines()
-            .map(|line| {
-                let mut fields = line.split_ascii_whitespace();
-                (
-                    fields.next().unwrap().to_owned(),
-                    fields.map(vanilla_property).collect(),
-                )
-            })
-            .collect();
+        let vanilla = VanillaStates::test_embedded();
+        let mut blocks = vanilla.blocks.clone();
         blocks.insert("minecraft:stone".into(), domains(&["hidden=true,false"]));
         for id in ["demo:x", "sample:y"] {
             blocks.insert(id.into(), Domains::new());
         }
+        let reported_vanilla_states: usize = blocks
+            .iter()
+            .filter(|(id, _)| id.starts_with("minecraft:"))
+            .map(|(_, domains)| size(domains).unwrap())
+            .sum();
         let mut report = Report {
             protocol: 767,
             blocks,
         };
-        let m = report.mapping().unwrap();
-        assert_eq!(m.vanilla.len(), 26685);
+        let m = report.mapping(&vanilla).unwrap();
+        assert_eq!(m.vanilla.len(), reported_vanilla_states);
         assert_eq!(&m.vanilla[..4], &[0, 1, 1, 2]);
         let mut counts = FabricCounts::default();
-        assert!(
-            m.verify(&["sample:y".to_string(), "demo:x".to_string()], &mut counts)
-                .is_ok()
-        );
-        assert!(
-            m.verify(
+        assert!(m
+            .verify(&["sample:y".to_string(), "demo:x".to_string()], &mut counts)
+            .is_ok());
+        assert!(m
+            .verify(
                 &["different:y".to_string(), "demo:x".to_string()],
                 &mut counts
             )
-            .is_err()
-        );
+            .is_err());
         assert!(m.verify(&["demo:x".to_string()], &mut counts).is_err());
         report.blocks.remove("minecraft:air");
-        assert!(report.mapping().is_err());
+        assert!(report.mapping(&vanilla).is_err());
         report.protocol = 0;
-        assert!(report.mapping().is_err());
+        assert!(report.mapping(&vanilla).is_err());
+    }
+
+    #[test]
+    fn report_mapping_uses_facts_rows_without_the_embedded_table() {
+        let vanilla = VanillaStates::from_facts(&facts(
+            r#"["minecraft:air",false,false,"",{"id":"minecraft:air"}],
+            ["minecraft:stone",false,false,"",{"properties":{"powered":"true"},"id":"minecraft:stone"}],
+            ["minecraft:stone",false,false,"",{"properties":{"powered":"false"},"id":"minecraft:stone"}]"#,
+        ))
+        .unwrap();
+        let report = Report {
+            protocol: 767,
+            blocks: [
+                ("minecraft:air".into(), Domains::new()),
+                ("minecraft:stone".into(), domains(&["powered=false,true"])),
+                ("demo:block".into(), Domains::new()),
+            ]
+            .into_iter()
+            .collect(),
+        };
+        let mapping = report.mapping(&vanilla).unwrap();
+        assert_eq!(mapping.vanilla, [0, 2, 1]);
+        assert_eq!(mapping.expected, BTreeSet::from(["demo:block".into()]));
     }
 }

@@ -10,7 +10,7 @@ jobs:
       - run:
           name: Install Rust
           command: |
-            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.100.0
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.100.1
             echo 'export PATH="$HOME/.cargo/bin:$PATH"' >> "$BASH_ENV"
             rustup target add aarch64-apple-ios
       - run:

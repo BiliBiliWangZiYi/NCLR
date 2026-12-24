@@ -5,10 +5,10 @@ use crate::classfile::{self, ClassFile, Constant};
 use crate::components::instructions;
 use std::collections::{BTreeMap, BTreeSet};
 
-#[path = "block_states/bind.rs"]
-mod bind;
 #[path = "block_states/behavior.rs"]
 pub mod behavior;
+#[path = "block_states/bind.rs"]
+mod bind;
 type Op = (u8, usize);
 type Field = (String, String, String);
 type Domain = (String, Vec<String>);
@@ -580,11 +580,45 @@ impl Scan {
         false
     }
 
-    fn property(&self, root: &Field) -> Option<Domain> {
+    fn property_with_hints(
+        &self,
+        root: &Field,
+        hints: Option<&BTreeMap<String, Vec<String>>>,
+        used: &BTreeSet<String>,
+    ) -> Option<Domain> {
         let mut field = root.clone();
         for _ in 0..32 {
             if field.0 == "net/minecraft/class_2741" {
-                return self.vanilla.get(&field.1).cloned();
+                if let Some(domain) = self.vanilla.get(&field.1) {
+                    return Some(domain.clone());
+                }
+                // A mod may refer to a vanilla Property singleton through
+                // BlockStateProperties. The JAR does not contain that class,
+                // while its blockstate resource still exposes the property
+                // names and domains. Match an unused resource domain by the
+                // Java property kind. Equal domains are interchangeable for
+                // StateDefinition's sorted-name enumeration.
+                let kind = root.2.as_str();
+                return hints?.iter().find_map(|(key, values)| {
+                    if used.contains(key) || values.is_empty() {
+                        return None;
+                    }
+                    let boolean = values
+                        .iter()
+                        .all(|v| matches!(v.as_str(), "true" | "false"));
+                    let integer = values.iter().all(|v| v.parse::<i32>().is_ok());
+                    let matches = match kind {
+                        "Lnet/minecraft/class_2746;" => boolean,
+                        "Lnet/minecraft/class_2758;" => integer,
+                        // A blockstate JSON exposes the set of enum values, but
+                        // its selector order does not prove the Java enum
+                        // ordinal. Keep enum aliases unresolved unless the
+                        // bytecode scanner recovered the enum itself.
+                        "Lnet/minecraft/class_2754;" => false,
+                        _ => false,
+                    };
+                    matches.then(|| (key.clone(), values.clone()))
+                });
             }
             if let Some(pair) = vanilla().fields.get(&format!("{}.{}", field.0, field.1)) {
                 return Some(pair.clone());
@@ -604,7 +638,32 @@ impl Scan {
         None
     }
 
+    fn property(&self, root: &Field) -> Option<Domain> {
+        self.property_with_hints(root, None, &BTreeSet::new())
+    }
+
     pub fn layout(&self, owner: &str, id: &str) -> Option<BTreeMap<String, Vec<String>>> {
+        self.layout_inner(owner, id, None)
+    }
+
+    /// Resolve a block layout with property names and domains extracted from
+    /// the blockstate resource. This keeps the Java ABI scanner independent of
+    /// a compiled BlockStateProperties state table.
+    pub fn layout_with_hints(
+        &self,
+        owner: &str,
+        id: &str,
+        hints: &BTreeMap<String, Vec<String>>,
+    ) -> Option<BTreeMap<String, Vec<String>>> {
+        self.layout_inner(owner, id, Some(hints))
+    }
+
+    fn layout_inner(
+        &self,
+        owner: &str,
+        id: &str,
+        hints: Option<&BTreeMap<String, Vec<String>>>,
+    ) -> Option<BTreeMap<String, Vec<String>>> {
         let (ns, path) = id.split_once(':')?;
         let class = self
             .registrations
@@ -643,7 +702,8 @@ impl Scan {
                 }
             }
             for root in self.definitions.get(current)?.as_ref()? {
-                let (key, values) = self.property(root)?;
+                let used = layout.keys().cloned().collect();
+                let (key, values) = self.property_with_hints(root, hints, &used)?;
                 if layout.insert(key, values).is_some() {
                     return None;
                 }
@@ -697,6 +757,49 @@ mod tests {
         assert_eq!(lookup(&scan).unwrap()["mode"], ["z", "a"]);
         assert!(scan.layout("example", "foreign:switch").is_none());
         assert!(scan.layout("other", "example:switch").is_none());
+        let mut boolean = Scan::default();
+        insert(
+            &mut boolean.registrations,
+            ("example".into(), "lamp".into()),
+            Some("Lamp".into()),
+        );
+        let powered = (
+            "net/minecraft/class_2741".into(),
+            "missing_powered".into(),
+            "Lnet/minecraft/class_2746;".into(),
+        );
+        insert(&mut boolean.definitions, "Lamp".into(), Some(vec![powered]));
+        let hints = [("powered".into(), vec!["true".into(), "false".into()])]
+            .into_iter()
+            .collect();
+        assert_eq!(
+            boolean
+                .layout_with_hints("example", "example:lamp", &hints)
+                .unwrap()["powered"],
+            ["true", "false"]
+        );
+        let mut unresolved_enum = Scan::default();
+        insert(
+            &mut unresolved_enum.registrations,
+            ("example".into(), "enum".into()),
+            Some("EnumBlock".into()),
+        );
+        let enum_field = (
+            "net/minecraft/class_2741".into(),
+            "missing_enum".into(),
+            "Lnet/minecraft/class_2754;".into(),
+        );
+        insert(
+            &mut unresolved_enum.definitions,
+            "EnumBlock".into(),
+            Some(vec![enum_field]),
+        );
+        let enum_hints = [("mode".into(), vec!["z".into(), "a".into()])]
+            .into_iter()
+            .collect();
+        assert!(unresolved_enum
+            .layout_with_hints("example", "example:enum", &enum_hints)
+            .is_none());
         insert(
             &mut scan.registrations,
             registration.clone(),

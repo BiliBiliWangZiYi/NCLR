@@ -204,16 +204,16 @@ struct FabricIssue: LocalizedError {
 struct FabricCheckpoint: Codable {
     let generation: String
     let remaining: [String]
-    private static func key(_ profile: String) -> String { "nclr.fabric.pending." + profile }
+    private static func key(_ profile: String, _ scope: String) -> String { "nclr.fabric.pending." + profile + (scope.isEmpty ? "" : "." + scope) }
 
-    static func load(_ report: FabricAnalysis, defaults: UserDefaults = .standard) -> Set<String> {
-        guard let bytes = defaults.data(forKey: key(report.profile)),
+    static func load(_ report: FabricAnalysis, scope: String = "", defaults: UserDefaults = .standard) -> Set<String> {
+        guard let bytes = defaults.data(forKey: key(report.profile, scope)),
               let saved = try? JSONDecoder().decode(Self.self, from: bytes),
               saved.generation == report.generation else { return [] }
         return Set(saved.remaining).intersection(report.jobs.map(\.id))
     }
-    static func save(_ report: FabricAnalysis, _ remaining: Set<String>, defaults: UserDefaults = .standard) {
-        let k = key(report.profile)
+    static func save(_ report: FabricAnalysis, _ remaining: Set<String>, scope: String = "", defaults: UserDefaults = .standard) {
+        let k = key(report.profile, scope)
         if remaining.isEmpty { defaults.removeObject(forKey: k); return }
         let record = Self(generation: report.generation, remaining: remaining.sorted())
         if let data = try? JSONEncoder().encode(record) { defaults.set(data, forKey: k) }
@@ -335,17 +335,34 @@ struct FabricProposal {
 
     func resolve(_ output: String) throws -> String {
         let pattern = #"^\s*\{\s*"choice"\s*:\s*"(C[0-9]{2}|skip)"\s*\}\s*$"#
-        guard output.utf8.count <= 2048,
-              output.range(of: pattern, options: .regularExpression) == output.startIndex..<output.endIndex,
-              let reply = try? JSONDecoder().decode([String: String].self, from: Data(output.utf8)),
-              let key = reply["choice"] else {
+        let normalized = try FabricModel.checked(output)
+        if normalized.range(of: pattern, options: .regularExpression) == normalized.startIndex..<normalized.endIndex,
+           let reply = try? JSONDecoder().decode([String: String].self, from: Data(normalized.utf8)),
+           let key = reply["choice"] {
+            if key == "skip" { throw FabricRejection(message: "模型无法确定，已保留静态结果。") }
+            guard let choice = choices[key] else {
+                throw FabricRejection(message: "候选编号超出范围，已保留静态结果。")
+            }
+            let data = try JSONSerialization.data(withJSONObject: choice, options: [.sortedKeys, .withoutEscapingSlashes])
+            return String(decoding: data, as: UTF8.self)
+        }
+
+        // Compatibility endpoints sometimes return the selected candidate
+        // itself even when the prompt requested an opaque choice key. Accept
+        // it only when it is byte-for-byte equivalent to one local candidate.
+        guard let object = try? JSONSerialization.jsonObject(with: Data(normalized.utf8)),
+              let candidate = object as? [String: Any],
+              let key = choices.first(where: { key, value in
+                  guard let allowed = try? JSONSerialization.data(withJSONObject: value,
+                                                                   options: [.sortedKeys, .withoutEscapingSlashes]),
+                        let proposed = try? JSONSerialization.data(withJSONObject: candidate,
+                                                                   options: [.sortedKeys, .withoutEscapingSlashes])
+                  else { return false }
+                  return allowed == proposed && key.hasPrefix("C")
+              })?.key else {
             throw FabricRejection(message: "模型未返回单个候选编号，已保留静态结果。")
         }
-        if key == "skip" { throw FabricRejection(message: "模型无法确定，已保留静态结果。") }
-        guard let choice = choices[key] else {
-            throw FabricRejection(message: "候选编号超出范围，已保留静态结果。")
-        }
-        let data = try JSONSerialization.data(withJSONObject: choice, options: [.sortedKeys, .withoutEscapingSlashes])
+        let data = try JSONSerialization.data(withJSONObject: choices[key]!, options: [.sortedKeys, .withoutEscapingSlashes])
         return String(decoding: data, as: UTF8.self)
     }
 }
@@ -353,12 +370,13 @@ struct FabricProposal {
 /// Persists one complete LLM conversion run under the selected instance.
 /// Request bodies never contain the API key. File failures are best effort.
 final class FabricLLMAuditLog {
-    private let directoryURL: URL?
-    private let eventsURL: URL?
+    private let directoryURL: URL
+    private let eventsURL: URL
     private let lock = NSLock()
     private var sequence = 0
+    private var writeFailure: String?
 
-    init(home: String, profile: String, generation: String, model: String) {
+    init(home: String, profile: String, generation: String, model: String) throws {
         let safeProfile = profile.replacingOccurrences(of: "/", with: "_")
         let base = URL(fileURLWithPath: home, isDirectory: true)
             .appendingPathComponent("mods-java", isDirectory: true)
@@ -368,15 +386,12 @@ final class FabricLLMAuditLog {
         let runName = ISO8601DateFormatter().string(from: Date())
             .replacingOccurrences(of: ":", with: "-") + "-" + UUID().uuidString.lowercased()
         let directory = base.appendingPathComponent(runName, isDirectory: true)
-        do {
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            directoryURL = directory
-            eventsURL = directory.appendingPathComponent("events.jsonl")
-            append("run_started", fields: ["profile": profile, "generation": generation, "model": model])
-        } catch {
-            directoryURL = nil
-            eventsURL = nil
-        }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        directoryURL = directory
+        eventsURL = directory.appendingPathComponent("events.jsonl")
+        try Data().write(to: eventsURL, options: .atomic)
+        append("run_started", fields: ["profile": profile, "generation": generation, "model": model])
+        if let error = writeFailure { throw FabricIssue("无法创建语义转换日志：\(error)") }
     }
 
     @discardableResult
@@ -385,7 +400,7 @@ final class FabricLLMAuditLog {
         var fields: [String: Any] = ["request_id": requestID, "provider": provider,
                                      "model": model, "job_ids": jobIDs, "bytes": body.count]
         if let endpoint { fields["endpoint"] = endpoint }
-        if let file = writePayload(body, stem: "request", fileExtension: "json") { fields["request_file"] = file }
+        if let file = writePayload(sanitizedJSON(body), stem: "request", fileExtension: "json") { fields["request_file"] = file }
         append("request", fields: fields)
         return requestID
     }
@@ -404,8 +419,8 @@ final class FabricLLMAuditLog {
         append("conversion_result", fields: fields)
     }
 
-    func recordFailure(stage: String, requestID: String? = nil, jobIDs: [String] = [], message: String) {
-        var fields: [String: Any] = ["stage": stage, "job_ids": jobIDs,
+    func recordFailure(stage: String, category: String = "unknown", requestID: String? = nil, jobIDs: [String] = [], message: String) {
+        var fields: [String: Any] = ["stage": stage, "category": category, "job_ids": jobIDs,
                                      "error": String(message.prefix(4096))]
         if let requestID { fields["request_id"] = requestID }
         if let data = try? JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys, .withoutEscapingSlashes]),
@@ -422,37 +437,71 @@ final class FabricLLMAuditLog {
     func finish(accepted: Int, total: Int, cancelled: Bool, error: String? = nil) {
         var fields: [String: Any] = ["accepted": accepted, "total": total, "cancelled": cancelled]
         if let error { fields["error"] = String(error.prefix(4096)) }
+        if let writeFailure { fields["audit_error"] = writeFailure }
         append("run_finished", fields: fields)
+    }
+
+    var failureDescription: String? {
+        lock.lock()
+        defer { lock.unlock() }
+        return writeFailure
     }
 
     private func writePayload(_ data: Data, stem: String, fileExtension: String) -> String? {
         lock.lock()
         defer { lock.unlock() }
-        guard let directoryURL else { return nil }
         sequence += 1
         let name = String(format: "%03d-%@.%@", sequence, stem, fileExtension)
         let url = directoryURL.appendingPathComponent(name)
-        guard (try? data.write(to: url, options: .atomic)) != nil else { return nil }
-        return name
+        do {
+            try data.write(to: url, options: .atomic)
+            return name
+        } catch {
+            if writeFailure == nil { writeFailure = error.localizedDescription }
+            return nil
+        }
+    }
+
+    private func sanitizedJSON(_ data: Data) -> Data {
+        guard let object = try? JSONSerialization.jsonObject(with: data) else { return data }
+        let clean = redact(object)
+        return (try? JSONSerialization.data(withJSONObject: clean, options: [.sortedKeys, .withoutEscapingSlashes])) ?? data
+    }
+
+    private func redact(_ value: Any) -> Any {
+        if let object = value as? [String: Any] {
+            var result = [String: Any]()
+            for (key, value) in object {
+                result[key] = Self.sensitiveField(key) ? "[REDACTED]" : redact(value)
+            }
+            return result
+        }
+        if let array = value as? [Any] { return array.map(redact) }
+        return value
+    }
+
+    private static func sensitiveField(_ key: String) -> Bool {
+        let key = key.lowercased()
+        return key.contains("token") || key.contains("api_key") ||
+            key == "authorization" || key.contains("password") || key.contains("secret")
     }
 
     private func append(_ type: String, fields: [String: Any]) {
         lock.lock()
         defer { lock.unlock() }
-        guard let eventsURL else { return }
         var record = fields
         record["timestamp"] = ISO8601DateFormatter().string(from: Date())
         record["event"] = type
         guard let data = try? JSONSerialization.data(withJSONObject: record, options: [.sortedKeys, .withoutEscapingSlashes]),
               let line = String(data: data, encoding: .utf8)?.appending("\n"),
               let bytes = line.data(using: .utf8) else { return }
-        if FileManager.default.fileExists(atPath: eventsURL.path),
-           let handle = try? FileHandle(forWritingTo: eventsURL) {
-            defer { try? handle.close() }
-            _ = try? handle.seekToEnd()
-            try? handle.write(contentsOf: bytes)
-        } else {
-            try? bytes.write(to: eventsURL, options: .atomic)
+        do {
+            let handle = try FileHandle(forWritingTo: eventsURL)
+            try handle.seekToEnd()
+            try handle.write(contentsOf: bytes)
+            try handle.close()
+        } catch {
+            if writeFailure == nil { writeFailure = error.localizedDescription }
         }
     }
 }
@@ -575,12 +624,21 @@ enum FabricModel {
               let text = one.message.content else { throw FabricIssue("服务商未返回完整的单项结果。") }
         return try checked(text)
     }
-    private static func checked(_ raw: String) throws -> String {
+    static func checked(_ raw: String) throws -> String {
         var s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         // Some compatible endpoints inline a reasoning prefix. Only the
         // complete, independently validated final JSON can reach the engine.
         if s.hasPrefix("<think>"), let end = s.range(of: "</think>") {
             s = String(s[end.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        if s.hasPrefix("```") {
+            let lines = s.split(whereSeparator: \.isNewline)
+            guard lines.count >= 3, lines.first?.hasPrefix("```") == true,
+                  lines.last == "```" else {
+                throw FabricIssue("模型未返回可验证的 JSON。")
+            }
+            s = lines.dropFirst().dropLast().joined(separator: "\n")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
         }
         guard s.utf8.count <= 2048, s.first == "{", s.last == "}" else {
             throw FabricIssue("模型未返回可验证的 JSON。")
@@ -623,22 +681,29 @@ enum FabricModel {
         configuration.timeoutIntervalForResource = listing ? 30 : 600
         let session = URLSession(configuration: configuration, delegate: FabricRequestPolicy(), delegateQueue: nil)
         defer { session.invalidateAndCancel() }
+        var status: Int?
+        var bytes = Data()
+        var recordedResponse = false
         do {
             let (stream, response) = try await session.bytes(for: request)
             guard let response = response as? HTTPURLResponse else { throw FabricIssue("无法读取模型接口响应。") }
-            let status = response.statusCode
+            status = response.statusCode
             let limit = listing ? 2 * 1024 * 1024 : Self.responseByteLimit
-            var bytes = Data()
             for try await byte in stream {
                 if bytes.count >= limit {
-                    if let audit, let requestID {
+                    if let audit, let requestID, let status {
                         audit.recordResponse(requestID: requestID, status: status, body: bytes, truncated: true)
+                        recordedResponse = true
                     }
                     throw FabricIssue(listing ? "模型列表过大，请手动填写模型 ID。" : "模型响应过大。")
                 }
                 bytes.append(byte)
             }
-            if let audit, let requestID { audit.recordResponse(requestID: requestID, status: status, body: bytes) }
+            if let audit, let requestID, let status {
+                audit.recordResponse(requestID: requestID, status: status, body: bytes)
+                recordedResponse = true
+            }
+            guard let status else { throw FabricIssue("无法读取模型接口响应。") }
             if !(200..<300).contains(status) {
                 if listing && status >= 400 && ![401, 403, 429].contains(status) {
                     throw FabricIssue("拉取失败（HTTP \(status)），请检查地址或手动填写模型 ID。")
@@ -647,18 +712,24 @@ enum FabricModel {
             }
             try Task.checkCancellation()
             return bytes
-        } catch let error as URLError where error.code == .timedOut {
-            throw FabricIssue(listing ? "拉取超时，请重试或手动填写模型 ID。" :
-                              "模型请求超时，已保留进度。请检查网络或稍后重试。")
+        } catch {
+            if let audit, let requestID, let status, !recordedResponse {
+                audit.recordResponse(requestID: requestID, status: status, body: bytes, truncated: true)
+            }
+            if let error = error as? URLError, error.code == .timedOut {
+                throw FabricIssue(listing ? "拉取超时，请重试或手动填写模型 ID。" :
+                                  "模型请求超时，已保留进度。请检查网络或稍后重试。")
+            }
+            throw error
         }
     }
 
     func convert(_ input: String, audit: FabricLLMAuditLog? = nil, jobIDs: [String] = [],
                  configuration: URLSessionConfiguration = .ephemeral) async throws -> String {
         try Task.checkCancellation()
-        let proposal = try FabricProposal(input)
         var requestID: String?
         do {
+            let proposal = try FabricProposal(input)
             switch self {
         case .device:
             if let problem = Self.localStatus { throw FabricIssue(problem) }
@@ -701,7 +772,8 @@ enum FabricModel {
             return result
         }
         } catch {
-            audit?.recordFailure(stage: "model", requestID: requestID, jobIDs: jobIDs,
+            audit?.recordFailure(stage: "model", category: FabricFailure.category(for: error),
+                                 requestID: requestID, jobIDs: jobIDs,
                                  message: error.localizedDescription)
             throw error
         }
@@ -726,16 +798,17 @@ struct FabricBatch {
     func run(preflight: () async throws -> Void,
              convert: (String, [String]) async throws -> String,
              apply: (String, String) async throws -> Void,
-             advance: (FabricAnalysis.Job, FabricAnalysis.Choice?, String?) -> Void) async throws {
+             advance: (FabricAnalysis.Job, FabricAnalysis.Choice?, FabricFailure?) -> Void) async throws {
         for group in groups {
             try Task.checkCancellation()
             try await preflight()
             try Task.checkCancellation()
             let answer: String
             do { answer = try await convert(group.input, group.jobs.map(\.id)) }
-            catch let refusal as FabricRejection {
+            catch {
                 try Task.checkCancellation()
-                for job in group.jobs { advance(job, nil, refusal.message) }
+                let failure = FabricFailure(error: error, stage: "model")
+                for job in group.jobs { advance(job, nil, failure) }
                 continue
             }
             for job in group.jobs {
@@ -745,8 +818,8 @@ struct FabricBatch {
                     try await apply(job.id, answer)
                     let choice = try JSONDecoder().decode(FabricAnalysis.Choice.self, from: Data(answer.utf8))
                     advance(job, choice, nil)
-                } catch let error as FabricRejection {
-                    advance(job, nil, error.message)
+                } catch {
+                    advance(job, nil, FabricFailure(error: error, stage: "native_verification"))
                 }
             }
         }
@@ -756,5 +829,34 @@ struct FabricBatch {
 struct FabricRejection: LocalizedError {
     let message: String
     var errorDescription: String? { message }
+}
+
+struct FabricFailure: LocalizedError {
+    let stage: String
+    let category: String
+    let message: String
+
+    init(error: Error, stage: String) {
+        self.stage = stage
+        self.category = stage == "native_verification" ? "native_verification" : Self.category(for: error)
+        self.message = error.localizedDescription
+    }
+
+    var errorDescription: String? { message }
+
+    static func category(for error: Error) -> String {
+        if error is FabricRejection { return "model_rejection" }
+        if error is URLError { return "transport_failure" }
+        if let issue = error as? FabricIssue {
+            let text = issue.message
+            if text.contains("JSON") || text.contains("候选") || text.contains("完整") || text.contains("截断") {
+                return "json_validation"
+            }
+            if text.contains("HTTP") || text.contains("超时") || text.contains("接口") || text.contains("网络") {
+                return "transport_failure"
+            }
+        }
+        return "model_failure"
+    }
 }
 
