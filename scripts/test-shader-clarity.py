@@ -1,4 +1,5 @@
 """Offscreen check of both Java pack output orientations. Python wgpu 0.33."""
+import ast
 import sys
 from pathlib import Path
 import wgpu as w
@@ -75,18 +76,18 @@ void main() {
 """)
 
 
-def terrain(read, mode, width, *, mag=None, af=1, levels=1):
+def terrain(read, mode, width, *, mag=None, af=1, levels=1, atlas_data=None, functions=None):
     frag = device.create_shader_module(label="fragment", code="""#version 450
 layout(set=0,binding=0) uniform texture2D atlas;
 layout(set=0,binding=2) uniform sampler filt;
 layout(location=0) in vec2 uv;
 layout(location=0) out vec4 color;
-""" + helper + "void main() { color = " + read + "; }")
+""" + (functions or helper) + "void main() { color = " + read + "; }")
     pipeline = device.create_render_pipeline(layout="auto",
         vertex=dict(module=vertex_module, entry_point="main"),
         fragment=dict(module=frag, entry_point="main", targets=[dict(format="rgba8unorm")]))
     src, dst = texture(128, levels), texture(width)
-    pixels = bytes(c for y in range(64) for x in range(128)
+    pixels = atlas_data or bytes(c for y in range(64) for x in range(128)
                    for c in (255*(x%2), 255*(y%2), 97, 255))
     device.queue.write_texture(dict(texture=src), pixels, dict(bytes_per_row=512), src.size)
     for i in range(1, levels):
@@ -171,3 +172,82 @@ slope = "hz_terrainRead(atlas, filt, uv * vec2(1.0, 3.0))"
 scores = [contrast(terrain(slope, "linear", 256, af=af, levels=7), 256) for af in (1, 2)]
 print("slope contrast", scores)
 assert scores[1] > scores[0]
+
+# Pan along the *compressed* axis. Measure the full temporal excursion
+# of a fixed screen sample, not just differences between adjacent frames.
+for factor in (3, 4, 6, 8):
+    excursions = []
+    for bias in (0, -1, -2):
+        values = []
+        for step in range(17):
+            coord = (f"(uv - vec2(0.5)) * vec2(1.0, {factor}.0)"
+                     f" + vec2(0.5, 0.5 + {step}.0/512.0)")
+            call = f"hz_terrainRead(atlas, filt, {coord}, {bias}.0)"
+            image = terrain(call, "linear", 256, af=2, levels=7)
+            values.append(image[64*1024+513])
+        excursions.append(max(values) - min(values))
+    print("compressed Y", factor, excursions)
+    assert max(excursions) <= excursions[0] + 2
+
+# Reuse the fixture's sampler slot for the actual engine FXAA entry points.
+fx = (Path(sys.argv[1]) / "crates/horizon-client-render/src/world_post.wgsl").read_text()
+fx = fx.split("// Contrast-adaptive sharpening")[0].replace("@binding(1) var world_sampler",
+                                                           "@binding(2) var world_sampler")
+module = device.create_shader_module(code=fx)
+src = texture(128)
+pixels = bytes(c for y in range(64) for x in range(128)
+               for c in [255*((x + 2*y)//3 % 2)]*3 + [255])
+device.queue.write_texture(dict(texture=src), pixels, dict(bytes_per_row=512), src.size)
+
+
+def fxaa(entry, width):
+    pipeline = device.create_render_pipeline(layout="auto",
+        vertex=dict(module=module, entry_point="vs_post"),
+        fragment=dict(module=module, entry_point=entry, targets=[dict(format="rgba8unorm")]))
+    image = draw_quad(pipeline, src, texture(width), sampler)
+    assert image[3::4] == bytes([255]) * (width * width // 2)
+    return image
+
+
+old, new = (contrast(fxaa(entry, 128)[512*30:], 128) for entry in ("fs_fxaa", "fs_pack_fxaa"))
+print("FXAA diagonal contrast", old, new)
+assert old < new < 127.5
+# At the 80% boundary, reconstruction must agree with the ordinary pack output.
+copy_module = device.create_shader_module(code=code)
+pipeline = device.create_render_pipeline(layout="auto",
+    vertex=dict(module=copy_module, entry_point="vs_screen"),
+    fragment=dict(module=copy_module, entry_point="fs_copy", targets=[dict(format="rgba8unorm")]))
+plain = draw_quad(pipeline, src, texture(160), sampler)
+faded = fxaa("fs_pack_fxaa", 160)
+assert max(abs(a-b) for a,b in zip(plain, faded)) <= 2
+
+
+# Synthetic LabPBR page: only the first 16x16 tile is resident. Implicit
+# near reads and explicit LOD must remain exact. Never blend material IDs.
+source = (Path(sys.argv[1]) / "crates/horizon-shaders/src/translate/rewrite.rs").read_text()
+paged = source.split('const PAGED_READ: &str = ', 1)[1].split('";', 1)[0]
+material = ast.literal_eval(paged + '"') + source.split('const TERRAIN_MATERIAL: &str = r#"', 1)[1].split('"#;', 1)[0]
+page = bytearray(128*64*4)
+page[:12] = bytes([32, 0, 16, 0, 11, 22, 33, 44, 1, 0, 0, 0])
+for y in range(16, 32):
+    for x in range(16):
+        pos = (128*y + x)*4
+        page[pos:pos+4] = bytes([255*(x%2), 7 if x < 8 else 10+x, 45+x, 80+y])
+
+
+def material_read(fn, scale):
+    coord = f"(uv * vec2({scale}.0, 1.0))"
+    call = f"{fn}(atlas, filt, {coord})"
+    return terrain(call, "nearest", 128, atlas_data=page, functions=material)
+
+
+for fn in ("hz_terrainNormal", "hz_terrainSpecular"):
+    assert material_read(fn, 1) == material_read("hz_pagedRead", 1)
+    far = material_read(fn, 8)
+    exact = material_read("hz_pagedRead", 8)
+    assert all(126 <= r <= 129 for r in far[:16:4])
+    assert far[2::4] == exact[2::4] and far[3::4] == exact[3::4]
+    assert far[32:64] == bytes([11, 22, 33, 44])*8
+    if fn == "hz_terrainSpecular":
+        assert far[16:32] == exact[16:32]
+print("LabPBR page, fallback and material channels OK")

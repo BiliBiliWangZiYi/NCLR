@@ -107,6 +107,7 @@ COMPAT_PATCH="$ROOT/patches/nclr-legacy-waterlogging.patch"
 compat_applied=false
 POINTER_PATCH="$ROOT/patches/nclr-menu-pointer.patch"
 CHAT_PATCH="$ROOT/patches/nclr-chat-keyboard.patch"
+SHADER_DETAIL_PATCH="$ROOT/patches/nclr-shader-detail.patch"
 SHADER_STEADY_PATCH="$ROOT/patches/nclr-shader-steady.patch"
 SHADER_MOTION_PATCH="$ROOT/patches/nclr-shader-motion.patch"
 SHADER_STABILITY_PATCH="$ROOT/patches/nclr-shader-stability.patch"
@@ -232,7 +233,15 @@ clarity_applied=false
 stability_applied=false
 motion_applied=false
 steady_applied=false
-if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$SHADER_STEADY_PATCH" 2>/dev/null; then
+detail_applied=false
+if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$SHADER_DETAIL_PATCH" 2>/dev/null; then
+    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$SHADER_CLARITY_PATCH" "$SHADER_STABILITY_PATCH" "$SHADER_MOTION_PATCH" "$SHADER_STEADY_PATCH" "$SHADER_DETAIL_PATCH"
+    detail_applied=true
+    steady_applied=true
+    motion_applied=true
+    stability_applied=true
+    clarity_applied=true
+elif [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$SHADER_STEADY_PATCH" 2>/dev/null; then
     python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$SHADER_CLARITY_PATCH" "$SHADER_STABILITY_PATCH" "$SHADER_MOTION_PATCH" "$SHADER_STEADY_PATCH"
     steady_applied=true
     motion_applied=true
@@ -334,6 +343,9 @@ check_current_overlays() {
     fi
     if [ "$steady_applied" = true ]; then
         set -- "$@" "$SHADER_STEADY_PATCH"
+    fi
+    if [ "$detail_applied" = true ]; then
+        set -- "$@" "$SHADER_DETAIL_PATCH"
     fi
     if [ "$restart_applied" = true ]; then
         set -- "$@" "$RESTART_PATCH"
@@ -687,6 +699,9 @@ if [ "$motion_applied" = false ]; then
 fi
 if [ "$steady_applied" = false ]; then
     apply_horizon_patch "$SHADER_STEADY_PATCH"
+fi
+if [ "$detail_applied" = false ]; then
+    apply_horizon_patch "$SHADER_DETAIL_PATCH"
 fi
 if [ "$restart_applied" = false ]; then
     apply_horizon_patch "$RESTART_PATCH"
