@@ -207,7 +207,14 @@ fi
 # The combined API patch extends the passenger wire contract.
 actions_applied=false
 recipe_viewer_applied=false
-if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$RECIPE_VIEWER_PATCH" 2>/dev/null; then
+GLASS_PATCH="$ROOT/patches/nclr-native-glass.patch"
+glass_applied=false
+if [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$GLASS_PATCH" 2>/dev/null; then
+    python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$PASSENGER_API_PATCH" "$MOD_ACTIONS_PATCH" "$RECIPE_VIEWER_PATCH" "$GLASS_PATCH"
+    actions_applied=true
+    recipe_viewer_applied=true
+    glass_applied=true
+elif [ "$fresh" = false ] && apply_horizon_patch --reverse --check "$RECIPE_VIEWER_PATCH" 2>/dev/null; then
     python3 "$ROOT/scripts/check-applied-overlays.py" "$HORIZON_DIR" "$PASSENGER_API_PATCH" "$MOD_ACTIONS_PATCH" "$RECIPE_VIEWER_PATCH"
     actions_applied=true
     recipe_viewer_applied=true
@@ -307,6 +314,9 @@ check_current_overlays() {
         set -- "$@" "$MOD_ACTIONS_PATCH"
         if [ "$recipe_viewer_applied" = true ]; then
             set -- "$@" "$RECIPE_VIEWER_PATCH"
+            if [ "$glass_applied" = true ]; then
+                set -- "$@" "$GLASS_PATCH"
+            fi
         fi
     fi
     if [ "$ysm_applied" = true ]; then
@@ -657,6 +667,9 @@ if [ "$actions_applied" = false ]; then
 fi
 if [ "$recipe_viewer_applied" = false ]; then
     apply_horizon_patch "$RECIPE_VIEWER_PATCH"
+fi
+if [ "$glass_applied" = false ]; then
+    apply_horizon_patch "$GLASS_PATCH"
 fi
 if [ "$ysm_applied" = false ]; then
     if ! apply_horizon_patch --reverse --check "$ENTITY_SKINS_PATCH" 2>/dev/null; then
