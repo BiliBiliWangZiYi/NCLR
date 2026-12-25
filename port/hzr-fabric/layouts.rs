@@ -646,8 +646,21 @@ impl Layouts {
                         continue;
                     };
                     let patched = patch.apply(id, base)?;
+                    // The pinned vanilla table must stay fully reachable, so a
+                    // declaration may add properties or reorder/extend values
+                    // but never drop a property or a base value.
+                    if base.iter().any(|(key, values)| {
+                        patched
+                            .get(key)
+                            .is_none_or(|next| values.iter().any(|v| !next.contains(v)))
+                    }) {
+                        return Err(format!("状态声明不能删除原版方块 {id} 的属性或取值"));
+                    }
+                    let base_size = size(base).ok_or("原版状态 facts 无效")?;
+                    let patched_size = size(&patched).ok_or("方块状态声明的状态空间无效")?;
                     total = total
-                        .checked_add(size(&patched).ok_or("方块状态声明的状态空间无效")?)
+                        .checked_sub(base_size)
+                        .and_then(|n| n.checked_add(patched_size))
                         .ok_or("方块状态声明过大")?;
                     if total > crate::mod_content::MAX_STATES as usize {
                         return Err("方块状态声明过大".into());
@@ -1095,5 +1108,30 @@ mod tests {
         .err()
         .unwrap();
         assert!(error.contains("未启用的方块"));
+    }
+
+    #[test]
+    fn declaration_rejects_removing_vanilla_properties() {
+        let vanilla = VanillaStates::test_embedded();
+        let input = br#"{"schema":1,"protocol":767,"blocks":{"minecraft:oak_stairs":{"remove":["shape"]}}}"#;
+        let (id, package) = state_decl::package_declaration(input).unwrap();
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join(format!("{id}.hmod"));
+        std::fs::write(&path, package).unwrap();
+        let manifest = horizon_mod_package::Package::read(&path).unwrap().manifest;
+        let content = horizon_mod_package::Content::read(&path, &manifest).unwrap();
+        let mods = [ContentMod {
+            id,
+            content,
+            jars: Vec::new(),
+        }];
+        let error = Layouts::read_for_with_vanilla(
+            &mods,
+            horizon_mod_package::mod_list::JavaProfile::V1_21_1,
+            Some(&vanilla),
+        )
+        .err()
+        .unwrap();
+        assert!(error.contains("不能删除原版方块"));
     }
 }

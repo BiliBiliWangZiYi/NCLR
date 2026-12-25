@@ -1,6 +1,6 @@
 # Fabric 运行时方块状态声明（1.21.1）
 
-Mixin、条件注册和运行时生成的属性可能在 Java 客户端里改变方块状态空间（新增属性、调整枚举顺序、增删取值），
+Mixin、条件注册和运行时生成的属性可能在 Java 客户端里改变方块状态空间（新增属性、调整枚举顺序或取值集合），
 而静态分析只能看到 JAR 里的资源与字节码。此前唯一的办法是在与服务器相同版本、模组和配置的 Java 客户端中
 导出完整 `nclr-states.tsv`（见 [tools/fabric/README.md](../tools/fabric/README.md) 的「1.21.1 状态报告」）。
 
@@ -18,11 +18,11 @@ Mixin、条件注册和运行时生成的属性可能在 Java 客户端里改变
   "blocks": {
     "minecraft:oak_stairs": {
       "add": { "soaked": ["true", "false"] },
-      "replace": { "facing": ["north", "south", "west", "east"] },
-      "remove": ["shape"]
+      "replace": { "facing": ["north", "south", "west", "east"] }
     },
     "mymod:pipe": {
-      "replace": { "fluid": ["empty", "water", "lava"] }
+      "replace": { "fluid": ["empty", "water", "lava"] },
+      "remove": ["legacy"]
     }
   }
 }
@@ -34,6 +34,7 @@ Mixin、条件注册和运行时生成的属性可能在 Java 客户端里改变
   - `add`：新增本地不存在的属性（对应 Mixin 向 `StateDefinition.Builder` 添加属性）。
   - `replace`：覆盖已存在属性的有序取值（枚举顺序或取值集合变化）。
   - `remove`：删除已存在的属性。
+- 原版方块（`minecraft:`）只能新增属性、重排取值或扩展连续数字范围；删除属性、缩小取值集合或引入新的枚举取值会被拒绝，因为原版状态表必须保持完整可映射。
 - 属性名和取值只能是 `[a-z0-9_]`，取值数量 2–256 且不重复；纯数字取值必须是从小到大连续的规范十进制数。
 - 属性按名称排序后展开状态，名称靠前的属性变化最慢；每个属性的取值顺序就是线上状态编号的顺序。
 - 同一个属性不能同时出现在多个操作中；`add` 的属性在本地必须不存在，`replace` 和 `remove` 的属性必须已存在。
