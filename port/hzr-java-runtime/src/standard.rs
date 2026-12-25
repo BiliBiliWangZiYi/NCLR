@@ -29,7 +29,9 @@ pub fn is_a(name: &str, parent: &str) -> bool {
         "java/lang/Iterable" if name == "java/util/ServiceLoader" => true,
         "java/util/function/Supplier" if name == "java/util/ServiceLoader$Provider" => true,
         "java/lang/Iterable" | "java/util/Collection" => {
-            is_a(name, "java/util/List") || is_a(name, "java/util/Set")
+            is_a(name, "java/util/List")
+                || is_a(name, "java/util/Set")
+                || matches!(name, "java/util/ArrayDeque" | "java/util/Deque" | "java/util/Queue")
         }
         "java/util/List" => matches!(
             name,
@@ -44,6 +46,7 @@ pub fn is_a(name: &str, parent: &str) -> bool {
             "com/google/common/collect/ImmutableSet"
                 | "java/util/HashSet"
                 | "java/util/LinkedHashSet"
+                | "java/util/concurrent/ConcurrentHashMap$KeySetView"
                 | "java/util/Set"
         ),
         "java/util/Map" => matches!(
@@ -52,6 +55,10 @@ pub fn is_a(name: &str, parent: &str) -> bool {
                 | "com/google/common/collect/BiMap"
                 | "java/util/HashMap"
                 | "java/util/LinkedHashMap"
+                | "java/util/EnumMap"
+                | "java/util/IdentityHashMap"
+                | "java/util/WeakHashMap"
+                | "java/util/concurrent/ConcurrentHashMap"
                 | "java/util/TreeMap"
                 | "java/util/Map"
         ),
@@ -90,6 +97,46 @@ pub fn call(
     let (c, n, d) = (m.owner.as_str(), m.name.as_str(), m.desc.as_str());
     let o = receiver.unwrap_or(Null);
     let result = match (c, n, d, a) {
+        ("java/lang/ThreadLocal", "withInitial", "(Ljava/util/function/Supplier;)Ljava/lang/ThreadLocal;", [supplier]) => {
+            let tl = vm.alloc("java/lang/ThreadLocal")?;
+            vm.set(tl, "#supplier", *supplier)?;
+            tl
+        }
+        ("java/lang/ThreadLocal", "<init>", "()V", []) => Void,
+        ("java/lang/ThreadLocal", "get", "()Ljava/lang/Object;", []) => {
+            if let Some(v) = vm.obj(o)?.get("#value") {
+                v
+            } else if let Some(supplier) = vm.obj(o)?.get("#supplier") {
+                let v = vm.apply(h, supplier, &[])?;
+                vm.set(o, "#value", v)?;
+                v
+            } else {
+                Null
+            }
+        }
+        ("java/lang/ThreadLocal", "set", "(Ljava/lang/Object;)V", [v]) => {
+            vm.set(o, "#value", *v)?;
+            Void
+        }
+        ("java/lang/ThreadLocal", "remove", "()V", []) => {
+            vm.obj_mut(o)?.fields.remove("#value");
+            Void
+        }
+        ("java/lang/System", "getProperty", "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;", [_, default]) => {
+            if *default == Null {
+                vm.string("")?
+            } else {
+                *default
+            }
+        }
+        ("java/lang/System", "getProperty", "(Ljava/lang/String;)Ljava/lang/String;", [_]) => {
+            vm.string("")?
+        }
+        ("java/lang/System", "getenv", "(Ljava/lang/String;)Ljava/lang/String;", [_]) => Null,
+        ("java/lang/System", "getenv", "()Ljava/util/Map;", []) => vm.alloc("java/util/HashMap")?,
+        ("java/lang/System", "currentTimeMillis", "()J", []) => J(0),
+        ("java/lang/System", "nanoTime", "()J", []) => J(0),
+        ("java/lang/System", "lineSeparator", "()Ljava/lang/String;", []) => vm.string("\n")?,
         // Service filters inspect the guest type without loading a host class
         // or running the provider's initializer.
         ("java/lang/Class", "getName", "()Ljava/lang/String;", []) => {
@@ -320,12 +367,72 @@ pub fn call(
         }
         ("java/lang/StringBuilder", "toString", _, []) => vm.string(&vm.text(o)?.to_owned())?,
         ("java/lang/Math", "abs", _, [I(i)]) => I(i.wrapping_abs()),
+        ("java/lang/Math", "abs", _, [J(i)]) => J(i.wrapping_abs()),
+        ("java/lang/Math", "abs", _, [F(v)]) => F(v.abs()),
+        ("java/lang/Math", "abs", _, [D(v)]) => D(v.abs()),
         ("java/lang/Math", "min", _, [I(x), I(y)]) => I(*x.min(y)),
+        ("java/lang/Math", "min", _, [J(x), J(y)]) => J(*x.min(y)),
+        ("java/lang/Math", "min", _, [F(x), F(y)]) => F(x.min(*y)),
+        ("java/lang/Math", "min", _, [D(x), D(y)]) => D(x.min(*y)),
         ("java/lang/Math", "max", _, [I(x), I(y)]) => I(*x.max(y)),
+        ("java/lang/Math", "max", _, [J(x), J(y)]) => J(*x.max(y)),
+        ("java/lang/Math", "max", _, [F(x), F(y)]) => F(x.max(*y)),
+        ("java/lang/Math", "max", _, [D(x), D(y)]) => D(x.max(*y)),
         ("java/lang/Math", "ceil", _, [D(v)]) => D(v.ceil()),
         ("java/lang/Math", "floor", _, [D(v)]) => D(v.floor()),
         ("java/lang/Math", "round", _, [F(v)]) => I((v + 0.5).floor() as i32),
         ("java/lang/Math", "round", _, [D(v)]) => J((v + 0.5).floor() as i64),
+        ("java/lang/Math", "sqrt", _, [D(v)]) => D(v.sqrt()),
+        ("java/lang/Math", "pow", _, [D(a), D(b)]) => D(a.powf(*b)),
+        ("java/lang/Math", "sin", _, [D(v)]) => D(v.sin()),
+        ("java/lang/Math", "cos", _, [D(v)]) => D(v.cos()),
+        ("java/lang/Math", "tan", _, [D(v)]) => D(v.tan()),
+        ("java/lang/Math", "asin", _, [D(v)]) => D(v.asin()),
+        ("java/lang/Math", "acos", _, [D(v)]) => D(v.acos()),
+        ("java/lang/Math", "atan", _, [D(v)]) => D(v.atan()),
+        ("java/lang/Math", "atan2", _, [D(y), D(x)]) => D(y.atan2(*x)),
+        ("java/lang/Math", "exp", _, [D(v)]) => D(v.exp()),
+        ("java/lang/Math", "log", _, [D(v)]) => D(v.ln()),
+        ("java/lang/Math", "log10", _, [D(v)]) => D(v.log10()),
+        ("java/lang/Math", "toRadians", _, [D(v)]) => D(v.to_radians()),
+        ("java/lang/Math", "toDegrees", _, [D(v)]) => D(v.to_degrees()),
+        ("java/lang/Math", "floorMod", _, [I(x), I(y)]) => I(x.rem_euclid(*y)),
+        ("java/lang/Math", "floorMod", _, [J(x), J(y)]) => J(x.rem_euclid(*y)),
+        ("java/lang/Math", "clamp", _, [I(v), I(lo), I(hi)]) => I((*v).clamp(*lo, *hi)),
+        ("java/lang/Math", "clamp", _, [J(v), J(lo), J(hi)]) => J((*v).clamp(*lo, *hi)),
+        ("java/lang/Math", "clamp", _, [D(v), D(lo), D(hi)]) => D(v.clamp(*lo, *hi)),
+        ("java/lang/Math", "PI", _, []) => D(std::f64::consts::PI),
+        ("java/lang/Math", "E", _, []) => D(std::f64::consts::E),
+        ("java/lang/Integer", "MAX_VALUE", _, []) => I(i32::MAX),
+        ("java/lang/Integer", "MIN_VALUE", _, []) => I(i32::MIN),
+        ("java/lang/Long", "MAX_VALUE", _, []) => J(i64::MAX),
+        ("java/lang/Long", "MIN_VALUE", _, []) => J(i64::MIN),
+        ("java/lang/Double", "MAX_VALUE", _, []) => D(f64::MAX),
+        ("java/lang/Double", "MIN_VALUE", _, []) => D(f64::MIN_POSITIVE),
+        ("java/lang/Double", "POSITIVE_INFINITY", _, []) => D(f64::INFINITY),
+        ("java/lang/Double", "NEGATIVE_INFINITY", _, []) => D(f64::NEG_INFINITY),
+        ("java/lang/Double", "NaN", _, []) => D(f64::NAN),
+        ("java/lang/Float", "MAX_VALUE", _, []) => F(f32::MAX),
+        ("java/lang/Float", "MIN_VALUE", _, []) => F(f32::MIN_POSITIVE),
+        ("java/lang/Float", "POSITIVE_INFINITY", _, []) => F(f32::INFINITY),
+        ("java/lang/Float", "NEGATIVE_INFINITY", _, []) => F(f32::NEG_INFINITY),
+        ("java/lang/Float", "NaN", _, []) => F(f32::NAN),
+        ("java/lang/Integer", "compare", _, [I(a), I(b)]) => I(a.cmp(b) as i32),
+        ("java/lang/Long", "compare", _, [J(a), J(b)]) => I(a.cmp(b) as i32),
+        ("java/lang/Double", "compare", _, [D(a), D(b)]) => I(a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal) as i32),
+        ("java/lang/Float", "compare", _, [F(a), F(b)]) => I(a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal) as i32),
+        ("java/lang/Integer", "toString", _, [I(v)]) => vm.string(&v.to_string())?,
+        ("java/lang/Long", "toString", _, [J(v)]) => vm.string(&v.to_string())?,
+        ("java/lang/Double", "toString", _, [D(v)]) => vm.string(&v.to_string())?,
+        ("java/lang/Float", "toString", _, [F(v)]) => vm.string(&v.to_string())?,
+        ("java/lang/Boolean", "toString", _, [I(v)]) => vm.string(if *v != 0 { "true" } else { "false" })?,
+        ("java/lang/Long", "parseLong", _, [v]) => J(vm.text(*v)?.parse().map_err(|_| vm.exception("java/lang/NumberFormatException"))?),
+        ("java/lang/Double", "parseDouble", _, [v]) => D(vm.text(*v)?.parse().map_err(|_| vm.exception("java/lang/NumberFormatException"))?),
+        ("java/lang/Float", "parseFloat", _, [v]) => F(vm.text(*v)?.parse().map_err(|_| vm.exception("java/lang/NumberFormatException"))?),
+        ("java/lang/Boolean", "parseBoolean", _, [v]) => I(vm.text(*v)?.eq_ignore_ascii_case("true") as i32),
+        ("java/lang/String", "isBlank", _, []) => {
+            I(vm.text(o)?.chars().all(char::is_whitespace) as i32)
+        }
         (
             "java/lang/Integer"
             | "java/lang/Long"
@@ -485,6 +592,31 @@ pub fn call(
         ("java/util/Collections", "emptySet", _, []) => vm.alloc("java/util/Set")?,
         ("java/util/Map", "of", _, _) if a.len() % 2 == 0 => vm.sequence(c, a)?,
         ("java/util/Collections", "emptyMap", _, []) => vm.alloc("java/util/Map")?,
+        ("java/util/Collections", "newSetFromMap", _, [_]) => {
+            vm.sequence("java/util/Set", &[])?
+        }
+        ("java/util/Collections", "synchronizedMap" | "synchronizedSet" | "synchronizedList" | "unmodifiableMap" | "unmodifiableSet" | "unmodifiableList", _, [v]) => *v,
+        ("java/util/concurrent/ConcurrentHashMap", "newKeySet", _, []) => {
+            vm.alloc("java/util/concurrent/ConcurrentHashMap$KeySetView")?
+        }
+        ("java/util/concurrent/Executors", "newSingleThreadExecutor" | "newFixedThreadPool" | "newCachedThreadPool", _, _) => {
+            vm.alloc("java/util/concurrent/ExecutorService")?
+        }
+        ("java/util/concurrent/ExecutorService", "shutdown" | "shutdownNow" | "execute", _, _) => Void,
+        ("java/util/concurrent/ExecutorService", "isShutdown" | "isTerminated", _, []) => I(1),
+        ("java/util/concurrent/ExecutorService", "awaitTermination", _, _) => I(1),
+        ("java/util/concurrent/ExecutorService", "submit", _, _) => {
+            vm.alloc("java/util/concurrent/CompletableFuture")?
+        }
+        ("it/unimi/dsi/fastutil/ints/IntArrayList", "<init>", _, _) => Void,
+        ("it/unimi/dsi/fastutil/ints/IntArrayList", "add", _, _) => I(1),
+        ("it/unimi/dsi/fastutil/ints/IntArrayList", "getInt" | "get", _, _) => I(0),
+        ("it/unimi/dsi/fastutil/ints/IntArrayList", "size", _, []) => I(0),
+        ("it/unimi/dsi/fastutil/ints/IntArrayList", "contains", _, _) => I(0),
+        ("it/unimi/dsi/fastutil/ints/IntArrayList", "clear", _, []) => Void,
+        ("it/unimi/dsi/fastutil/ints/IntArrayList", "toIntArray", _, []) => {
+            vm.sequence("[I", &[])?
+        }
         ("java/lang/String", "replace", _, [from, to])
             if d.starts_with("(Ljava/lang/CharSequence;") =>
         {
@@ -810,4 +942,42 @@ fn collections(
         _ => return Ok(None),
     };
     Ok(Some(v))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Classes, Limits};
+
+    #[test]
+    fn system_properties_and_string_helpers() {
+        let mut vm = Vm::new(Classes::default(), Limits::default());
+        let key = vm.string("the_sift.checkForUpdates").unwrap();
+        let default = vm.string("true").unwrap();
+        let value = call(
+            &mut vm,
+            &mut (),
+            &Method::new(
+                "java/lang/System",
+                "getProperty",
+                "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
+            ),
+            None,
+            &[key, default],
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(vm.text(value).unwrap(), "true");
+        let blank = vm.string(" \t").unwrap();
+        let result = call(
+            &mut vm,
+            &mut (),
+            &Method::new("java/lang/String", "isBlank", "()Z"),
+            Some(blank),
+            &[],
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(result, I(1));
+    }
 }

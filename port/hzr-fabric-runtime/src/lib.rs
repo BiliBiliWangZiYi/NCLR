@@ -1,15 +1,21 @@
 //! Runtime for local Fabric imports. Registration collects data only. No
 //! callback is granted a socket, file system access or a native pointer.
 #![forbid(unsafe_code)]
+mod advancement;
 mod bindings;
 mod block;
 mod codec;
 mod components;
 mod config;
+mod fluid;
 mod game;
 mod input;
+mod misc;
+mod recipe;
 mod registry;
+mod render;
 mod screen;
+mod state;
 pub use components::typed;
 pub use screen::{Draw, Screen};
 pub mod tag;

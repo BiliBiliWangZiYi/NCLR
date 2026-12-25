@@ -80,7 +80,7 @@ The regression suite includes the following checks.
 
 ## Deliberate boundary
 
-The runtime connects to the live Horizon play session for a limited set of Fabric APIs. It does not load Mixin transformers, run arbitrary renderers or execute unrestricted Java. A state declaration is a local claim about injected state changes, not proof that every Mixin is covered. The screen bridge accepts validated draw commands and the resource bridge accepts validated models and textures. Server item and block state remain authoritative. Optional startup paths can still report unbound calls, including fluid transfer, recipe serializers and advancements. The tests above do not cover those features.
+The runtime connects to the live Horizon play session for a limited set of Fabric APIs. It does not load Mixin transformers, run arbitrary renderers or execute unrestricted Java. A state declaration is a local claim about injected state changes, not proof that every Mixin is covered. The screen bridge accepts validated draw commands and the resource bridge accepts validated models and textures. Server item and block state remain authoritative. Fluid transfer, recipe serializers, advancements, block and fluid state definitions, worldgen descriptors and client render pipeline descriptors are represented by bounded data-only bindings, and the Rust tests cover their registration paths. Optional startup paths can still report unbound calls for unsupported external libraries or host services such as filesystem paths, worker threads and GeckoLib.
 
 ## Acceptance evidence
 
