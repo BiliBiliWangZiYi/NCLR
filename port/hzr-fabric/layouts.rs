@@ -479,6 +479,51 @@ fn compute_mapping(
     Ok(mapping)
 }
 
+fn read_declaration<'a>(
+    jars: impl Iterator<Item = &'a ContentMod>,
+    profile: horizon_mod_package::mod_list::JavaProfile,
+) -> Result<Option<state_decl::Declaration>, String> {
+    let mut declaration = None;
+    for m in jars {
+        let file = format!("assets/{}{}", m.id, state_decl::FILE);
+        if m.content.files.binary_search(&file).is_err() {
+            continue;
+        }
+        if declaration.is_some() {
+            return Err("只能启用一份 Fabric 方块状态声明".into());
+        }
+        let data = m.content.file(&file)?;
+        if data.len() > state_decl::MAX_FILE {
+            return Err("方块状态声明过大".into());
+        }
+        let hash = format!("{:x}", Sha256::digest(&data));
+        if m.id != format!("{}{}", state_decl::PREFIX, &hash[..12])
+            || m.content.files.len() != 1
+            || !m.content.blocks.is_empty()
+            || !m.content.items.is_empty()
+        {
+            return Err("方块状态声明的包标识或内容不符".into());
+        }
+        let parsed: state_decl::Declaration =
+            serde_json::from_slice(&data).map_err(|e| e.to_string())?;
+        parsed.validate_for(profile)?;
+        declaration = Some(parsed);
+    }
+    Ok(declaration)
+}
+
+fn resource_domains(b: &Block) -> Domains {
+    b.state_properties
+        .iter()
+        .map(|(key, property)| {
+            (
+                key.clone(),
+                property.values().into_iter().map(str::to_owned).collect(),
+            )
+        })
+        .collect()
+}
+
 #[derive(Default)]
 pub(crate) struct Layouts {
     blocks: BTreeMap<String, Block>,
@@ -515,6 +560,56 @@ impl Layouts {
     pub(crate) fn apply(&self, catalog: &mut Catalog, orders: &mut StateOrders) {
         orders.declared.clone_from(&self.orders);
         catalog.layout = self.mapping.clone();
+    }
+
+    // 26.3 keeps the pinned vanilla state table, so a declaration may only
+    // patch mod blocks. The patched domains feed the same block layout and
+    // state-order path the 1.21.1 declaration uses.
+    fn apply_26_3_declarations(&mut self, mods: &[ContentMod]) -> Result<(), String> {
+        use horizon_mod_package::mod_list::JavaProfile;
+        let jars = || mods.iter().filter(|m| m.content.jar_assets_only);
+        let Some(decl) = read_declaration(jars(), JavaProfile::V26_3)? else {
+            return Ok(());
+        };
+        let local_blocks: BTreeSet<String> = jars()
+            .filter(|m| !m.content.blocks.is_empty())
+            .flat_map(|m| m.content.blocks.iter().map(|b| b.id.clone()))
+            .collect();
+        for id in decl.blocks.keys() {
+            if !local_blocks.contains(id) {
+                return Err(format!("状态声明引用了未启用的方块 {id}"));
+            }
+        }
+        for m in jars().filter(|m| !m.content.blocks.is_empty()) {
+            let mut reader = m.content.reader()?;
+            let mut budget = states::MAX_STATES_PER_JAR * 4;
+            for b in &m.content.blocks {
+                let base = resource_domains(b);
+                let patch = decl.blocks.get(&b.id);
+                let layout = match patch {
+                    Some(patch) => patch.apply(&b.id, &base)?,
+                    None => base,
+                };
+                let n = size(&layout)
+                    .ok_or_else(|| format!("Invalid Fabric state space for {}", b.id))?;
+                budget = budget
+                    .checked_sub(n)
+                    .ok_or_else(|| format!("方块 {} 的状态数量超限", b.id))?;
+                if patch.is_none() {
+                    continue;
+                }
+                let (ns, path) = b.id.split_once(':').ok_or("Invalid Fabric block name")?;
+                let bytes = reader.read(&format!("assets/{ns}/blockstates/{path}.json"))?;
+                let mut block = b.clone();
+                block.state_properties = states::infer_declared(&bytes, Some(&layout))
+                    .ok_or_else(|| format!("方块 {} 的模型与状态声明不符", b.id))?
+                    .0;
+                self.orders.insert(b.id.clone(), layout);
+                self.blocks.insert(b.id.clone(), block);
+            }
+        }
+        self.declaration = true;
+        Ok(())
     }
 
     pub(crate) fn read_with_base(base: &Path, mods: &[ContentMod]) -> Result<Self, String> {
@@ -560,6 +655,9 @@ impl Layouts {
         let mut result = Self::default();
         if profile != JavaProfile::V1_21_1 {
             result.behavior.items(mods, &BTreeMap::new());
+            if profile == JavaProfile::V26_3 {
+                result.apply_26_3_declarations(mods)?;
+            }
             return Ok(result);
         }
         let jars = || mods.iter().filter(|m| m.content.jar_assets_only);
@@ -592,32 +690,7 @@ impl Layouts {
             result.report = true;
             report = Some(parsed);
         }
-        let mut declaration = None;
-        for m in jars() {
-            let file = format!("assets/{}{}", m.id, state_decl::FILE);
-            if m.content.files.binary_search(&file).is_err() {
-                continue;
-            }
-            if declaration.is_some() {
-                return Err("只能启用一份 Fabric 方块状态声明".into());
-            }
-            let data = m.content.file(&file)?;
-            if data.len() > state_decl::MAX_FILE {
-                return Err("方块状态声明过大".into());
-            }
-            let hash = format!("{:x}", Sha256::digest(&data));
-            if m.id != format!("{}{}", state_decl::PREFIX, &hash[..12])
-                || m.content.files.len() != 1
-                || !m.content.blocks.is_empty()
-                || !m.content.items.is_empty()
-            {
-                return Err("方块状态声明的包标识或内容不符".into());
-            }
-            let parsed: state_decl::Declaration =
-                serde_json::from_slice(&data).map_err(|e| e.to_string())?;
-            parsed.validate()?;
-            declaration = Some(parsed);
-        }
+        let declaration = read_declaration(jars(), profile)?;
         if report.is_some() && declaration.is_some() {
             return Err("方块状态声明与客户端导出状态表不能同时启用".into());
         }
@@ -742,17 +815,6 @@ impl Layouts {
             }
         }
         scan.resolve();
-        let resource_domains = |b: &Block| -> Domains {
-            b.state_properties
-                .iter()
-                .map(|(key, property)| {
-                    (
-                        key.clone(),
-                        property.values().into_iter().map(str::to_owned).collect(),
-                    )
-                })
-                .collect()
-        };
         if report.is_none() {
             for m in jars().filter(|m| !m.content.blocks.is_empty()) {
                 let metadata = super::mod_protocol::read_import(m);
@@ -1067,7 +1129,11 @@ mod tests {
     fn declaration_package_is_loaded_and_resolves_vanilla_mapping() {
         let vanilla = VanillaStates::test_embedded();
         let input = br#"{"schema":1,"protocol":767,"blocks":{"minecraft:stone":{"add":{"wet":["true","false"]}}}}"#;
-        let (id, package) = state_decl::package_declaration(input).unwrap();
+        let (id, package) = state_decl::package_declaration(
+            input,
+            horizon_mod_package::mod_list::JavaProfile::V1_21_1,
+        )
+        .unwrap();
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join(format!("{id}.hmod"));
         std::fs::write(&path, package).unwrap();
@@ -1089,6 +1155,7 @@ mod tests {
         assert!(layouts.mapping.verify(&[], &mut counts).is_ok());
         let (id, package) = state_decl::package_declaration(
             br#"{"schema":1,"protocol":767,"blocks":{"demo:ghost":{"remove":["x"]}}}"#,
+            horizon_mod_package::mod_list::JavaProfile::V1_21_1,
         )
         .unwrap();
         let path = temp.path().join(format!("{id}.hmod"));
@@ -1114,7 +1181,11 @@ mod tests {
     fn declaration_rejects_removing_vanilla_properties() {
         let vanilla = VanillaStates::test_embedded();
         let input = br#"{"schema":1,"protocol":767,"blocks":{"minecraft:oak_stairs":{"remove":["shape"]}}}"#;
-        let (id, package) = state_decl::package_declaration(input).unwrap();
+        let (id, package) = state_decl::package_declaration(
+            input,
+            horizon_mod_package::mod_list::JavaProfile::V1_21_1,
+        )
+        .unwrap();
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join(format!("{id}.hmod"));
         std::fs::write(&path, package).unwrap();
@@ -1133,5 +1204,80 @@ mod tests {
         .err()
         .unwrap();
         assert!(error.contains("不能删除原版方块"));
+    }
+
+    #[test]
+    fn declaration_patches_26_3_mod_block_layout() {
+        use horizon_mod_package::mod_list::JavaProfile;
+        use std::io::Write;
+        let temp = tempfile::tempdir().unwrap();
+        let mod_path = temp.path().join("demo.hmod");
+        {
+            let mut zip = zip::ZipWriter::new(std::fs::File::create(&mod_path).unwrap());
+            let opts = zip::write::SimpleFileOptions::default()
+                .compression_method(zip::CompressionMethod::Deflated);
+            zip.start_file("horizon-mod.toml", opts).unwrap();
+            zip.write_all(
+                br#"id = "demo"
+name = "Demo (Fabric JAR)"
+version = "1.0.0"
+description = "Imported from a Fabric JAR for Java Native Server"
+api = "0.2"
+side = "both"
+capabilities = ["registries"]
+"#,
+            )
+            .unwrap();
+            zip.start_file("assets/demo/blockstates/pipe.json", opts).unwrap();
+            zip.write_all(
+                br#"{"variants":{"mode=a":{"model":"demo:block/pipe"},"mode=b":{"model":"demo:block/pipe"}}}"#,
+            )
+            .unwrap();
+            zip.finish().unwrap();
+        }
+        let manifest = horizon_mod_package::Package::read(&mod_path).unwrap().manifest;
+        let mut content = horizon_mod_package::Content::read(&mod_path, &manifest).unwrap();
+        super::super::assets::prepare_assets(&mut content).unwrap();
+        assert_eq!(content.blocks.len(), 1);
+        let input = br#"{"schema":1,"protocol":777,"blocks":{"demo:pipe":{"replace":{"mode":["b","a"]},"add":{"wet":["true","false"]}}}}"#;
+        let (id, package) = state_decl::package_declaration(input, JavaProfile::V26_3).unwrap();
+        let decl_path = temp.path().join(format!("{id}.hmod"));
+        std::fs::write(&decl_path, package).unwrap();
+        let manifest = horizon_mod_package::Package::read(&decl_path).unwrap().manifest;
+        let decl_content = horizon_mod_package::Content::read(&decl_path, &manifest).unwrap();
+        let mods = [
+            ContentMod {
+                id: "demo".into(),
+                content,
+                jars: Vec::new(),
+            },
+            ContentMod {
+                id,
+                content: decl_content,
+                jars: Vec::new(),
+            },
+        ];
+        let layouts = Layouts::read_for_with_vanilla(&mods, JavaProfile::V26_3, None).unwrap();
+        assert!(layouts.has_declaration());
+        assert!(layouts.declared("demo:pipe"));
+        let block = layouts.block("demo:pipe").unwrap();
+        assert_eq!(block.state_properties["mode"].values(), vec!["a", "b"]);
+        assert!(block.state_properties.contains_key("wet"));
+        let mut orders = StateOrders::default();
+        let mut catalog = Catalog::default();
+        layouts.apply(&mut catalog, &mut orders);
+        assert_eq!(
+            orders.declared["demo:pipe"]["mode"],
+            vec!["b".to_string(), "a".to_string()]
+        );
+        assert_eq!(
+            orders.declared["demo:pipe"]["wet"],
+            vec!["true".to_string(), "false".to_string()]
+        );
+        let vanilla = br#"{"schema":1,"protocol":777,"blocks":{"minecraft:stone":{"add":{"wet":["true","false"]}}}}"#;
+        let error = state_decl::package_declaration(vanilla, JavaProfile::V26_3).unwrap_err();
+        assert!(error.contains("只支持模组方块"));
+        let wrong = br#"{"schema":1,"protocol":767,"blocks":{"demo:pipe":{"remove":["mode"]}}}"#;
+        assert!(state_decl::package_declaration(wrong, JavaProfile::V26_3).is_err());
     }
 }

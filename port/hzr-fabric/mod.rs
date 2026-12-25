@@ -94,15 +94,14 @@ pub fn convert_file(path: &std::path::Path) -> std::result::Result<(String, Vec<
     let extension = path.extension().and_then(|s| s.to_str()).unwrap_or("");
     let report = extension.eq_ignore_ascii_case("tsv");
     let declaration = extension.eq_ignore_ascii_case("json");
+    let profile = horizon_mod_package::mod_list::java_native_profile();
     if report || declaration {
-        use horizon_mod_package::mod_list::{JavaProfile, java_native_profile};
-        if java_native_profile() != Some(JavaProfile::V1_21_1) {
-            return Err(if report {
-                "方块状态表需要 Java Native Server · 1.21.1。"
-            } else {
-                "方块状态声明需要 Java Native Server · 1.21.1。"
-            }
-            .into());
+        use horizon_mod_package::mod_list::JavaProfile;
+        if report && profile != Some(JavaProfile::V1_21_1) {
+            return Err("方块状态表需要 Java Native Server · 1.21.1。".into());
+        }
+        if declaration && profile.is_none() {
+            return Err("方块状态声明需要 Java Native Server · 26.3 或 1.21.1。".into());
         }
         if report && size > 2 << 20 {
             return Err("状态表文件不能超过 2 MiB。".into());
@@ -125,7 +124,10 @@ pub fn convert_file(path: &std::path::Path) -> std::result::Result<(String, Vec<
     if report {
         layouts::package_report(&bytes)
     } else if declaration {
-        state_decl::package_declaration(&bytes)
+        state_decl::package_declaration(
+            &bytes,
+            profile.ok_or("方块状态声明需要 Java Native Server。")?,
+        )
     } else {
         convert(&bytes)
     }
@@ -359,6 +361,7 @@ fn convert_generic(
             }
             let name = entry.name().map_err(|e| e.to_string())?.into_owned();
             if name.contains("/nclr/fabric_runtime/") || name.ends_with(layouts::REPORT)
+                || name.ends_with(state_decl::FILE)
                 || name.ends_with(semantic::ORIGIN)
                 || (source != 0 && !name.ends_with(".class") && !nested::model_asset(&name))
             {
@@ -1474,6 +1477,7 @@ line","version":"1","jars":[{"file":"c.jar"}]}"#),
             ("assets/art/blockstates/gear.json", br#"{"variants":{"":{"model":"art:block/gear"}}}"#),
             ("assets/art/models/block/gear.json", br#"{"child":true}"#),
             ("assets/art/nclr/state_report.json", b"{}"),
+            ("assets/art/nclr/state_declaration.json", b"{}"),
             ("assets/art/nclr/fabric_runtime/entrypoints.json", b"{}"),
             ("data/art/recipes/gear.json", b"{}"),
         ]);
@@ -1493,7 +1497,7 @@ line","version":"1","jars":[{"file":"c.jar"}]}"#),
         assert!(names.iter().any(|p| p == "assets/art/items/gear.json"));
         assert!(names.iter().any(|p| p == "assets/art/blockstates/gear.json"));
         assert!(!names.iter().any(|p| p.contains("skipped") || p.contains("state_report")
-            || p.contains("fabric_runtime") || p.starts_with("data/")));
+            || p.contains("state_declaration") || p.contains("fabric_runtime") || p.starts_with("data/")));
         let mut zip = zip::ZipArchive::new(std::io::Cursor::new(package)).unwrap();
         let mut bytes = Vec::new();
         std::io::Read::read_to_end(&mut zip.by_name("assets/art/models/block/gear.json").unwrap(), &mut bytes).unwrap();

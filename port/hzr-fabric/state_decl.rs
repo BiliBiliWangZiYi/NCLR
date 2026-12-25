@@ -6,6 +6,7 @@ use super::{
     layouts::{Domains, size},
     registry, states,
 };
+use horizon_mod_package::mod_list::JavaProfile;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -123,9 +124,12 @@ impl BlockPatch {
 }
 
 impl Declaration {
-    pub(super) fn validate(&self) -> Result<(), String> {
-        if self.schema != 1 || self.protocol != 767 {
-            return Err("无效的 1.21.1 方块状态声明（schema 或协议版本不符）".into());
+    pub(super) fn validate(&self, profile: JavaProfile) -> Result<(), String> {
+        if self.schema != 1 || self.protocol != profile.protocol() as u32 {
+            return Err(format!(
+                "无效的 {} 方块状态声明（schema 或协议版本不符）",
+                profile.version()
+            ));
         }
         if self.blocks.is_empty() || self.blocks.len() > MAX_BLOCKS {
             return Err("方块状态声明为空或包含过多方块".into());
@@ -152,12 +156,25 @@ impl Declaration {
         }
         Ok(())
     }
+
+    pub(super) fn validate_for(&self, profile: JavaProfile) -> Result<(), String> {
+        self.validate(profile)?;
+        if profile == JavaProfile::V26_3
+            && self.blocks.keys().any(|id| id.starts_with("minecraft:"))
+        {
+            return Err("26.3 方块状态声明只支持模组方块，不能修改原版方块".into());
+        }
+        Ok(())
+    }
 }
 
 // A user may import the declaration JSON directly. Store only the canonical
 // validated form; never load code, class paths or file names from this input.
 #[cfg(not(target_arch = "wasm32"))]
-pub(super) fn package_declaration(bytes: &[u8]) -> Result<(String, Vec<u8>), String> {
+pub(super) fn package_declaration(
+    bytes: &[u8],
+    profile: JavaProfile,
+) -> Result<(String, Vec<u8>), String> {
     use sha2::{Digest, Sha256};
     use std::io::{Cursor, Write};
     use zip::{ZipWriter, write::SimpleFileOptions};
@@ -167,7 +184,7 @@ pub(super) fn package_declaration(bytes: &[u8]) -> Result<(String, Vec<u8>), Str
     let text = std::str::from_utf8(bytes).map_err(|_| "方块状态声明需要 UTF-8 编码")?;
     let declaration: Declaration = serde_json::from_str(text.trim_start_matches('\u{feff}'))
         .map_err(|e| format!("无法解析方块状态声明: {e}"))?;
-    declaration.validate()?;
+    declaration.validate_for(profile)?;
     let data = serde_json::to_vec(&declaration).map_err(|e| e.to_string())?;
     if data.len() > MAX_FILE {
         return Err("方块状态声明超过 1 MiB".into());
@@ -180,11 +197,12 @@ pub(super) fn package_declaration(bytes: &[u8]) -> Result<(String, Vec<u8>), Str
         r#"id = "{id}"
 name = "Block state declaration (Fabric JAR)"
 version = "1.0.0"
-description = "Imported from a Fabric JAR state declaration (1.21.1)"
+description = "Imported from a Fabric JAR state declaration ({})"
 api = "0.2"
 side = "both"
 capabilities = ["registries"]
-"#
+"#,
+        profile.version()
     );
     package
         .start_file("horizon-mod.toml", opts)
@@ -205,10 +223,10 @@ capabilities = ["registries"]
 mod tests {
     use super::*;
 
-    fn parse(text: &str) -> Result<Declaration, String> {
+    fn parse(text: &str, profile: JavaProfile) -> Result<Declaration, String> {
         let declaration: Declaration =
             serde_json::from_str(text).map_err(|e| e.to_string())?;
-        declaration.validate()?;
+        declaration.validate_for(profile)?;
         Ok(declaration)
     }
 
@@ -239,6 +257,7 @@ mod tests {
                     "demo:pipe": {"replace": {"level": ["0", "1", "2"]}}
                 }
             }"#,
+            JavaProfile::V1_21_1,
         )
         .unwrap();
         let base = domains(&[
@@ -271,8 +290,30 @@ mod tests {
             r#"{"schema": 1, "protocol": 767, "blocks": {"bad": {"remove": ["x"]}}}"#,
             r#"{"schema": 1, "protocol": 767, "blocks": {"demo:a": {"remove": ["x"]}}, "extra": 1}"#,
         ] {
-            assert!(parse(text).is_err(), "{text}");
+            assert!(parse(text, JavaProfile::V1_21_1).is_err(), "{text}");
         }
+    }
+
+    #[test]
+    fn declaration_26_3_accepts_mod_blocks_and_rejects_vanilla() {
+        let profile = JavaProfile::V26_3;
+        let declaration = parse(
+            r#"{"schema":1,"protocol":777,"blocks":{"demo:pipe":{"replace":{"fluid":["empty","water","lava"]}}}}"#,
+            profile,
+        )
+        .unwrap();
+        assert_eq!(declaration.blocks.len(), 1);
+        assert!(parse(
+            r#"{"schema":1,"protocol":777,"blocks":{"minecraft:stone":{"add":{"wet":["true","false"]}}}}"#,
+            profile,
+        )
+        .unwrap_err()
+        .contains("只支持模组方块"));
+        assert!(parse(
+            r#"{"schema":1,"protocol":767,"blocks":{"demo:pipe":{"remove":["x"]}}}"#,
+            profile,
+        )
+        .is_err());
     }
 
     #[test]
@@ -311,7 +352,7 @@ mod tests {
     #[test]
     fn declaration_package_round_trip_is_canonical_and_hash_named() {
         let input = br#"{ "protocol": 767, "schema": 1, "blocks": { "demo:a": { "add": { "x": ["true","false"] } } } }"#;
-        let (id, package) = package_declaration(input).unwrap();
+        let (id, package) = package_declaration(input, JavaProfile::V1_21_1).unwrap();
         assert!(id.starts_with("state_decl_"));
         let manifest = horizon_mod_package::Package::read_stream(std::io::Cursor::new(&package))
             .unwrap()
@@ -323,8 +364,20 @@ mod tests {
             Some(horizon_mod_package::mod_list::JavaProfile::V1_21_1)
         );
         let reordered = br#"{"blocks":{"demo:a":{"add":{"x":["true","false"]}}},"protocol":767,"schema":1}"#;
-        assert_eq!(package_declaration(reordered).unwrap().0, id);
-        assert!(package_declaration(b"{}").is_err());
-        assert!(package_declaration(&vec![b' '; MAX_FILE + 1]).is_err());
+        assert_eq!(package_declaration(reordered, JavaProfile::V1_21_1).unwrap().0, id);
+        assert!(package_declaration(b"{}", JavaProfile::V1_21_1).is_err());
+        assert!(package_declaration(&vec![b' '; MAX_FILE + 1], JavaProfile::V1_21_1).is_err());
+        let input = br#"{"schema":1,"protocol":777,"blocks":{"demo:a":{"add":{"x":["true","false"]}}}}"#;
+        let (id, package) = package_declaration(input, JavaProfile::V26_3).unwrap();
+        let manifest = horizon_mod_package::Package::read_stream(std::io::Cursor::new(&package))
+            .unwrap()
+            .manifest;
+        assert_eq!(manifest.id, id);
+        assert_eq!(
+            horizon_mod_package::mod_list::jar_version(&manifest),
+            Some(JavaProfile::V26_3)
+        );
+        assert!(manifest.description.contains("26.3"));
+        assert!(package_declaration(input, JavaProfile::V1_21_1).is_err());
     }
 }

@@ -140,9 +140,9 @@ python3 tools/fabric/state_report.py pack "$GAME/nclr-states.tsv" "$WORK/Fabric-
 
 在 NCLR 选择「Java Native Server · 1.21.1」，导入并启用原始模组，再导入并启用这份 `.hmod`，彻底退出后重启。报告只含清单和状态数据，不能替代模组资源。一次只启用一份报告，切换到不同组合前停用旧报告并重启。
 
-### 1.21.1 运行时状态声明（Mixin 替代）
+### 运行时状态声明（Mixin 替代）
 
-Mixin、条件注册或运行时生成的属性改变方块状态时，可以不启动 Java 客户端，直接导入一份局部声明 JSON：在「模组」页导入 `.json`，原件保存在 `mods-java/1.21.1/declarations/`，转换包为 `state_decl_<hash>.hmod`。声明按方块列出 `add` / `replace` / `remove` 三种属性操作，只覆盖受影响的方块与属性；与完整状态表不能同时启用，一次只启用一份。格式、校验、限制和进服核对见 [docs/fabric-state-declarations.md](../../docs/fabric-state-declarations.md)。
+Mixin、条件注册或运行时生成的属性改变方块状态时，可以不启动 Java 客户端，直接导入一份局部声明 JSON：在「模组」页导入 `.json`，原件保存在 `mods-java/<版本>/declarations/`，转换包为 `state_decl_<hash>.hmod`。声明按方块列出 `add` / `replace` / `remove` 三种属性操作，只覆盖受影响的方块与属性；1.21.1 与完整状态表不能同时启用，一次只启用一份。格式、校验、限制和进服核对见 [docs/fabric-state-declarations.md](../../docs/fabric-state-declarations.md)。
 
 ```json
 {
@@ -150,6 +150,18 @@ Mixin、条件注册或运行时生成的属性改变方块状态时，可以不
   "protocol": 767,
   "blocks": {
     "minecraft:oak_stairs": { "add": { "soaked": ["true", "false"] } },
+    "mymod:pipe": { "replace": { "fluid": ["empty", "water", "lava"] } }
+  }
+}
+```
+
+26.3 使用 `"protocol": 777`，只能修改模组方块（原版状态编号由引擎固定）：
+
+```json
+{
+  "schema": 1,
+  "protocol": 777,
+  "blocks": {
     "mymod:pipe": { "replace": { "fluid": ["empty", "water", "lava"] } }
   }
 }

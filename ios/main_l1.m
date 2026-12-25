@@ -5965,8 +5965,8 @@ static BOOL NCLRMergePackLines(NSString *from, NSString *to, NSArray<NSString *>
     NSString *extension = url.pathExtension.lowercaseString;
     BOOL report = [extension isEqualToString:@"tsv"];
     BOOL declaration = [extension isEqualToString:@"json"];
-    if ((report || declaration) && ![self.javaNativeProfile isEqual:@"1.21.1"]) {
-        if (error) *error = report ? @"方块状态表需要 Fabric1.21.1 实例。" : @"方块状态声明需要 Fabric1.21.1 实例。";
+    if (report && ![self.javaNativeProfile isEqual:@"1.21.1"]) {
+        if (error) *error = @"方块状态表需要 Fabric1.21.1 实例。";
         return nil;
     }
     if ([@[@"jar", @"tsv", @"json"] containsObject:extension]) {
@@ -8483,9 +8483,8 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     UTType *jar = NCLRStore.shared.javaNativeServer ? [UTType typeWithFilenameExtension:@"jar"] : nil;
     UTType *table = [NCLRStore.shared.javaNativeProfile isEqual:@"1.21.1"]
         ? [UTType typeWithFilenameExtension:@"tsv"] : nil;
-    UTType *declaration = [NCLRStore.shared.javaNativeProfile isEqual:@"1.21.1"]
-        ? [UTType typeWithFilenameExtension:@"json"] : nil;
-    NSArray<UTType *> *types = jar ? (table ? @[hmod, jar, table, declaration] : @[hmod, jar]) : @[hmod];
+    UTType *declaration = jar ? [UTType typeWithFilenameExtension:@"json"] : nil;
+    NSArray<UTType *> *types = jar ? (table ? @[hmod, jar, table, declaration] : @[hmod, jar, declaration]) : @[hmod];
     UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
         initForOpeningContentTypes:types asCopy:YES];
     picker.delegate = self;
