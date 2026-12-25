@@ -1,6 +1,6 @@
 //! Reconcile a local Java state definition with a model's selectors. A server
 //! only numbers blocks. State IDs are the concatenation of their state spaces.
-use super::{behavior, registry, states, Catalog, StateOrders};
+use super::{behavior, registry, state_decl, states, Catalog, StateOrders};
 use crate::mod_content::ContentMod;
 use horizon_mod_package::content::Block;
 use horizon_protocol::adapter::{
@@ -341,7 +341,7 @@ impl Mapping {
     }
 }
 
-fn size(domains: &Domains) -> Option<usize> {
+pub(super) fn size(domains: &Domains) -> Option<usize> {
     if domains.len() > states::MAX_PROPERTIES {
         return None;
     }
@@ -436,39 +436,47 @@ impl Report {
     }
 
     fn mapping(&self, vanilla: &VanillaStates) -> Result<Mapping, String> {
-        let mut mapping = Mapping::default();
         self.validate()?;
-        for id in self.blocks.keys() {
-            if id.split_once(':').is_some_and(|(ns, _)| ns != "minecraft") {
-                mapping.expected.insert(id.clone());
-            }
-        }
-        let mut start = 0;
-        if vanilla.blocks.len() + mapping.expected.len() != self.blocks.len() {
-            return Err("方块状态报告的原版条目数量无效".into());
-        }
-        for group in vanilla.rows.chunk_by(|a, b| a.0 == b.0) {
-            let name = group.first().map(|(name, _)| name.as_str()).unwrap();
-            let base = vanilla
-                .blocks
-                .get(name)
-                .ok_or_else(|| format!("原版状态 facts 缺少 {name}"))?;
-            if group.len() != size(base).ok_or_else(|| format!("原版状态 facts 无效 {name}"))?
-            {
-                return Err(format!("原版状态 facts 的 {name} 数量不匹配"));
-            }
-            let map = self
-                .blocks
-                .get(name)
-                .and_then(|wire| project(wire, base))
-                .ok_or_else(|| format!("方块状态报告与原版 {name} 不兼容"))?;
-            mapping
-                .vanilla
-                .extend(map.into_iter().map(|i| start + i32::from(i)));
-            start += group.len() as i32;
-        }
-        Ok(mapping)
+        compute_mapping(&self.blocks, vanilla)
     }
+}
+
+// Both a full client export and a local declaration resolve vanilla blocks
+// against the same facts table. A declaration may only patch some vanilla
+// blocks; the untouched ones keep their exact facts domains.
+fn compute_mapping(
+    blocks: &BTreeMap<String, Domains>,
+    vanilla: &VanillaStates,
+) -> Result<Mapping, String> {
+    let mut mapping = Mapping::default();
+    for id in blocks.keys() {
+        if id.split_once(':').is_some_and(|(ns, _)| ns != "minecraft") {
+            mapping.expected.insert(id.clone());
+        }
+    }
+    let mut start = 0;
+    if vanilla.blocks.len() + mapping.expected.len() != blocks.len() {
+        return Err("方块状态映射的原版条目数量无效".into());
+    }
+    for group in vanilla.rows.chunk_by(|a, b| a.0 == b.0) {
+        let name = group.first().map(|(name, _)| name.as_str()).unwrap();
+        let base = vanilla
+            .blocks
+            .get(name)
+            .ok_or_else(|| format!("原版状态 facts 缺少 {name}"))?;
+        if group.len() != size(base).ok_or_else(|| format!("原版状态 facts 无效 {name}"))? {
+            return Err(format!("原版状态 facts 的 {name} 数量不匹配"));
+        }
+        let map = blocks
+            .get(name)
+            .and_then(|wire| project(wire, base))
+            .ok_or_else(|| format!("方块状态映射与原版 {name} 不兼容"))?;
+        mapping
+            .vanilla
+            .extend(map.into_iter().map(|i| start + i32::from(i)));
+        start += group.len() as i32;
+    }
+    Ok(mapping)
 }
 
 #[derive(Default)]
@@ -477,12 +485,17 @@ pub(crate) struct Layouts {
     orders: BTreeMap<String, Domains>,
     mapping: Mapping,
     report: bool,
+    declaration: bool,
     pub(super) behavior: behavior::Tables,
 }
 
 impl Layouts {
     pub(super) fn has_report(&self) -> bool {
         self.report
+    }
+
+    pub(super) fn has_declaration(&self) -> bool {
+        self.declaration
     }
 
     pub(super) fn declared(&self, id: &str) -> bool {
@@ -519,7 +532,10 @@ impl Layouts {
         if profile != horizon_mod_package::mod_list::JavaProfile::V1_21_1
             || !mods.iter().any(|m| {
                 !m.content.blocks.is_empty()
-                    || m.content.files.iter().any(|path| path.ends_with(REPORT))
+                    || m.content
+                        .files
+                        .iter()
+                        .any(|path| path.ends_with(REPORT) || path.ends_with(state_decl::FILE))
             })
         {
             return Self::read_for(mods, profile);
@@ -575,6 +591,75 @@ impl Layouts {
             }
             result.report = true;
             report = Some(parsed);
+        }
+        let mut declaration = None;
+        for m in jars() {
+            let file = format!("assets/{}{}", m.id, state_decl::FILE);
+            if m.content.files.binary_search(&file).is_err() {
+                continue;
+            }
+            if declaration.is_some() {
+                return Err("只能启用一份 Fabric 方块状态声明".into());
+            }
+            let data = m.content.file(&file)?;
+            if data.len() > state_decl::MAX_FILE {
+                return Err("方块状态声明过大".into());
+            }
+            let hash = format!("{:x}", Sha256::digest(&data));
+            if m.id != format!("{}{}", state_decl::PREFIX, &hash[..12])
+                || m.content.files.len() != 1
+                || !m.content.blocks.is_empty()
+                || !m.content.items.is_empty()
+            {
+                return Err("方块状态声明的包标识或内容不符".into());
+            }
+            let parsed: state_decl::Declaration =
+                serde_json::from_slice(&data).map_err(|e| e.to_string())?;
+            parsed.validate()?;
+            declaration = Some(parsed);
+        }
+        if report.is_some() && declaration.is_some() {
+            return Err("方块状态声明与客户端导出状态表不能同时启用".into());
+        }
+        let local_blocks: BTreeSet<String> = jars()
+            .filter(|m| !m.content.blocks.is_empty())
+            .flat_map(|m| m.content.blocks.iter().map(|b| b.id.clone()))
+            .collect();
+        if let Some(decl) = &declaration {
+            for id in decl.blocks.keys() {
+                if id.starts_with("minecraft:") {
+                    let Some(vanilla) = vanilla else {
+                        return Err("方块状态声明修改原版方块，需要完整资源目录".into());
+                    };
+                    if !vanilla.blocks.contains_key(id) {
+                        return Err(format!("状态声明引用了未知的原版方块 {id}"));
+                    }
+                } else if !local_blocks.contains(id) {
+                    return Err(format!("状态声明引用了未启用的方块 {id}"));
+                }
+            }
+            if let Some(vanilla) = vanilla {
+                let mut blocks = vanilla.blocks.clone();
+                let mut total = vanilla.rows.len();
+                for (id, patch) in &decl.blocks {
+                    let Some(base) = blocks.get(id) else {
+                        continue;
+                    };
+                    let patched = patch.apply(id, base)?;
+                    total = total
+                        .checked_add(size(&patched).ok_or("方块状态声明的状态空间无效")?)
+                        .ok_or("方块状态声明过大")?;
+                    if total > crate::mod_content::MAX_STATES as usize {
+                        return Err("方块状态声明过大".into());
+                    }
+                    blocks.insert(id.clone(), patched);
+                }
+                for id in &local_blocks {
+                    blocks.entry(id.clone()).or_default();
+                }
+                result.mapping = compute_mapping(&blocks, vanilla)?;
+            }
+            result.declaration = true;
         }
         // The scanner resolves vanilla class ABI facts from its own versioned
         // class index. BlockStateProperties aliases are completed from each
@@ -678,10 +763,20 @@ impl Layouts {
                 let layout = if let Some(report) = &report {
                     report.blocks.get(&b.id).cloned()
                 } else {
-                    scan.layout(namespace, &b.id).or_else(|| {
+                    let base = scan.layout(namespace, &b.id).or_else(|| {
                         let hints = resource_domains(b);
                         scan.layout_with_hints(namespace, &b.id, &hints)
-                    })
+                    });
+                    match (&declaration, base) {
+                        (Some(decl), base) => match decl.blocks.get(&b.id) {
+                            Some(patch) => {
+                                let base = base.unwrap_or_else(|| resource_domains(b));
+                                Some(patch.apply(&b.id, &base)?)
+                            }
+                            None => base,
+                        },
+                        (None, base) => base,
+                    }
                 };
                 if let Some(layout) = layout {
                     full += size(&layout)
@@ -925,5 +1020,80 @@ mod tests {
         let mapping = report.mapping(&vanilla).unwrap();
         assert_eq!(mapping.vanilla, [0, 2, 1]);
         assert_eq!(mapping.expected, BTreeSet::from(["demo:block".into()]));
+    }
+
+    #[test]
+    fn declaration_patches_vanilla_domains_and_keeps_expected_blocks() {
+        let vanilla = VanillaStates::from_facts(&facts(
+            r#"["minecraft:air",false,false,"",{"id":"minecraft:air"}],
+            ["minecraft:stone",false,false,"",{"properties":{"powered":"true"},"id":"minecraft:stone"}],
+            ["minecraft:stone",false,false,"",{"properties":{"powered":"false"},"id":"minecraft:stone"}]"#,
+        ))
+        .unwrap();
+        let patch: state_decl::BlockPatch =
+            serde_json::from_str(r#"{"add": {"wet": ["true", "false"]}}"#).unwrap();
+        let mut blocks = vanilla.blocks.clone();
+        blocks.insert(
+            "minecraft:stone".into(),
+            patch
+                .apply("minecraft:stone", &vanilla.blocks["minecraft:stone"])
+                .unwrap(),
+        );
+        blocks.insert("demo:block".into(), Domains::new());
+        let mapping = compute_mapping(&blocks, &vanilla).unwrap();
+        // stone keeps its two base ordinals while gaining a `wet` axis.
+        assert_eq!(mapping.vanilla, [0, 1, 1, 2, 2]);
+        assert_eq!(mapping.expected, BTreeSet::from(["demo:block".into()]));
+        let mut counts = FabricCounts::default();
+        assert!(mapping
+            .verify(&["other:block".to_string()], &mut counts)
+            .is_err());
+    }
+
+    #[test]
+    fn declaration_package_is_loaded_and_resolves_vanilla_mapping() {
+        let vanilla = VanillaStates::test_embedded();
+        let input = br#"{"schema":1,"protocol":767,"blocks":{"minecraft:stone":{"add":{"wet":["true","false"]}}}}"#;
+        let (id, package) = state_decl::package_declaration(input).unwrap();
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join(format!("{id}.hmod"));
+        std::fs::write(&path, package).unwrap();
+        let manifest = horizon_mod_package::Package::read(&path).unwrap().manifest;
+        let content = horizon_mod_package::Content::read(&path, &manifest).unwrap();
+        let mods = [ContentMod {
+            id: id.clone(),
+            content,
+            jars: Vec::new(),
+        }];
+        let layouts =
+            Layouts::read_for_with_vanilla(&mods, horizon_mod_package::mod_list::JavaProfile::V1_21_1, Some(&vanilla))
+                .unwrap();
+        assert!(layouts.has_declaration());
+        assert!(!layouts.has_report());
+        // stone gains a two-value axis, adding one wire state to the table.
+        assert_eq!(layouts.mapping.vanilla.len(), vanilla.rows.len() + 1);
+        let mut counts = FabricCounts::default();
+        assert!(layouts.mapping.verify(&[], &mut counts).is_ok());
+        let (id, package) = state_decl::package_declaration(
+            br#"{"schema":1,"protocol":767,"blocks":{"demo:ghost":{"remove":["x"]}}}"#,
+        )
+        .unwrap();
+        let path = temp.path().join(format!("{id}.hmod"));
+        std::fs::write(&path, package).unwrap();
+        let manifest = horizon_mod_package::Package::read(&path).unwrap().manifest;
+        let content = horizon_mod_package::Content::read(&path, &manifest).unwrap();
+        let ghost = [ContentMod {
+            id,
+            content,
+            jars: Vec::new(),
+        }];
+        let error = Layouts::read_for_with_vanilla(
+            &ghost,
+            horizon_mod_package::mod_list::JavaProfile::V1_21_1,
+            Some(&vanilla),
+        )
+        .err()
+        .unwrap();
+        assert!(error.contains("未启用的方块"));
     }
 }
