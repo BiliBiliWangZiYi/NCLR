@@ -1345,11 +1345,7 @@ fn inspect(folder: &Path, profile: JavaProfile, files: Vec<Stamp>, resources: Op
                     "state_declaration",
                     "运行时状态声明",
                     "EXACT",
-                    if profile == JavaProfile::V1_21_1 {
-                        "已核对声明格式并应用方块属性变更。启动时核对原版映射，进服时核对服务器方块集合与状态顺序。声明只覆盖已列出的方块与属性。"
-                    } else {
-                        "已核对声明格式并应用模组方块属性变更。进服时核对服务器方块集合与状态顺序。26.3 声明只覆盖已列出的模组方块与属性。"
-                    },
+                    "已核对声明格式并应用方块属性变更。启动时核对原版映射，进服时核对服务器方块集合与状态顺序。声明只覆盖已列出的方块与属性。",
                     false,
                 ),
                 other => Feature::new(

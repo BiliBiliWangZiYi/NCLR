@@ -4,7 +4,7 @@ use super::{behavior, registry, state_decl, states, Catalog, StateOrders};
 use crate::mod_content::ContentMod;
 use horizon_mod_package::content::Block;
 use horizon_protocol::adapter::{
-    ids::{FabricCounts, Remap},
+    ids::{FabricCounts, FabricRegistry, Remap},
     ServerVersion,
 };
 use hzr_export_models::block_states::Scan;
@@ -19,13 +19,13 @@ pub(super) const REPORT: &str = "/nclr/state_report.json";
 pub(super) type Domains = BTreeMap<String, Vec<String>>;
 
 #[derive(Clone, Default)]
-struct VanillaStates {
+pub(super) struct VanillaStates {
     blocks: BTreeMap<String, Domains>,
     rows: Vec<(String, Domains)>,
 }
 
 impl VanillaStates {
-    fn from_facts(bytes: &[u8]) -> Result<Self, String> {
+    pub(super) fn from_facts(bytes: &[u8]) -> Result<Self, String> {
         let root: serde_json::Value =
             serde_json::from_slice(bytes).map_err(|e| format!("无法读取原版 facts.json: {e}"))?;
         let rows = root
@@ -115,6 +115,21 @@ impl VanillaStates {
         let bytes = std::fs::read(base.join("facts.json"))
             .map_err(|e| format!("无法读取原版 facts.json: {e}"))?;
         Self::from_facts(&bytes)?.protocol_baseline()
+    }
+
+    // 26.3 keeps the pinned state table, so its facts rows already are the
+    // pinned 26.3 state IDs. A declaration patches those domains directly.
+    fn from_base_pinned(base: &Path) -> Result<Self, String> {
+        let bytes = std::fs::read(base.join("facts.json"))
+            .map_err(|e| format!("无法读取原版 facts.json: {e}"))?;
+        let vanilla = Self::from_facts(&bytes)?;
+        if vanilla.rows.len() != FabricRegistry::State.bases().1 as usize {
+            return Err("基础资源与版本适配表的状态总数不一致".into());
+        }
+        if vanilla.blocks.keys().any(|name| !name.starts_with("minecraft:")) {
+            return Err("facts.json 包含非原版方块".into());
+        }
+        Ok(vanilla)
     }
 
     // Both launch profiles share the pinned engine's facts. State reports use
@@ -280,6 +295,10 @@ capabilities = ["registries"]
     Ok((id, output))
 }
 
+fn default_pinned() -> usize {
+    FabricRegistry::State.bases().0 as usize
+}
+
 #[derive(Clone, Default, Deserialize, Serialize)]
 pub(super) struct Mapping {
     // Only the unmodified version adapter knows how to translate a vanilla
@@ -288,10 +307,19 @@ pub(super) struct Mapping {
     expected: BTreeSet<String>,
     // Wire ordinal -> rendered ordinal for model-independent axes.
     projection: BTreeMap<String, Vec<u16>>,
+    // Number of pinned states the vanilla mapping covers: the 1.21.1 wire
+    // table (26684) or the pinned 26.3 table (35723).
+    #[serde(default = "default_pinned")]
+    pinned: usize,
 }
 
 impl Mapping {
     pub(super) fn verify(&self, names: &[String], counts: &mut FabricCounts) -> Result<(), String> {
+        self.verify_names(names)?;
+        self.verify_prefix(counts)
+    }
+
+    pub(super) fn verify_names(&self, names: &[String]) -> Result<(), String> {
         if self.vanilla.is_empty() {
             return Ok(());
         }
@@ -301,14 +329,30 @@ impl Mapping {
                 .find(|b| !self.expected.contains(*b))
                 .or_else(|| self.expected.iter().find(|b| !names.contains(b)));
             return Err(format!(
-                "方块状态报告与服务器不符，请更新或停用报告 ({})",
+                "方块状态映射与服务器不符，请更新或停用状态报告或声明 ({})",
                 detail.map_or("数量不同", String::as_str)
             ));
         }
-        if !counts.state_prefix(&self.vanilla) {
+        Ok(())
+    }
+
+    pub(super) fn verify_prefix(&self, counts: &mut FabricCounts) -> Result<(), String> {
+        if self.vanilla.is_empty() {
+            return Ok(());
+        }
+        if !counts.state_prefix_for(&self.vanilla, self.pinned) {
             return Err("原版方块状态映射无效".into());
         }
         Ok(())
+    }
+
+    // 26.3 maps its wire states directly to the pinned 26.3 table, so the
+    // server's block table starts at zero and covers every vanilla state.
+    // The 1.21.1 mapping targets the old wire table and is applied by the
+    // version adapter instead.
+    pub(super) fn state_table(&self) -> Option<(u32, Vec<u32>)> {
+        (self.pinned != FabricRegistry::State.bases().0 as usize && !self.vanilla.is_empty())
+            .then(|| (0, self.vanilla.iter().map(|&id| id as u32).collect()))
     }
 
     pub(super) fn append(&self, id: &str, local: &[u32], out: &mut Vec<u32>) -> Result<(), String> {
@@ -476,7 +520,43 @@ fn compute_mapping(
             .extend(map.into_iter().map(|i| start + i32::from(i)));
         start += group.len() as i32;
     }
+    mapping.pinned = vanilla.rows.len();
     Ok(mapping)
+}
+
+// The pinned vanilla table must stay fully reachable, so a declaration may
+// add properties or reorder/extend values but never drop a property or a
+// base value.
+fn patch_vanilla(
+    vanilla: &VanillaStates,
+    decl: &state_decl::Declaration,
+) -> Result<BTreeMap<String, Domains>, String> {
+    let mut blocks = vanilla.blocks.clone();
+    let mut total = vanilla.rows.len();
+    for (id, patch) in &decl.blocks {
+        let Some(base) = blocks.get(id) else {
+            continue;
+        };
+        let patched = patch.apply(id, base)?;
+        if base.iter().any(|(key, values)| {
+            patched
+                .get(key)
+                .is_none_or(|next| values.iter().any(|v| !next.contains(v)))
+        }) {
+            return Err(format!("状态声明不能删除原版方块 {id} 的属性或取值"));
+        }
+        let base_size = size(base).ok_or("原版状态 facts 无效")?;
+        let patched_size = size(&patched).ok_or("方块状态声明的状态空间无效")?;
+        total = total
+            .checked_sub(base_size)
+            .and_then(|n| n.checked_add(patched_size))
+            .ok_or("方块状态声明过大")?;
+        if total > crate::mod_content::MAX_STATES as usize {
+            return Err("方块状态声明过大".into());
+        }
+        blocks.insert(id.clone(), patched);
+    }
+    Ok(blocks)
 }
 
 fn read_declaration<'a>(
@@ -506,7 +586,7 @@ fn read_declaration<'a>(
         }
         let parsed: state_decl::Declaration =
             serde_json::from_slice(&data).map_err(|e| e.to_string())?;
-        parsed.validate_for(profile)?;
+        parsed.validate(profile)?;
         declaration = Some(parsed);
     }
     Ok(declaration)
@@ -562,10 +642,14 @@ impl Layouts {
         catalog.layout = self.mapping.clone();
     }
 
-    // 26.3 keeps the pinned vanilla state table, so a declaration may only
-    // patch mod blocks. The patched domains feed the same block layout and
-    // state-order path the 1.21.1 declaration uses.
-    fn apply_26_3_declarations(&mut self, mods: &[ContentMod]) -> Result<(), String> {
+    // 26.3 maps its wire states directly to the pinned 26.3 table. A
+    // declaration may patch vanilla blocks too; the patched domains feed the
+    // same block layout and state-order path the 1.21.1 declaration uses.
+    fn apply_26_3_declarations(
+        &mut self,
+        mods: &[ContentMod],
+        vanilla: Option<&VanillaStates>,
+    ) -> Result<(), String> {
         use horizon_mod_package::mod_list::JavaProfile;
         let jars = || mods.iter().filter(|m| m.content.jar_assets_only);
         let Some(decl) = read_declaration(jars(), JavaProfile::V26_3)? else {
@@ -576,9 +660,23 @@ impl Layouts {
             .flat_map(|m| m.content.blocks.iter().map(|b| b.id.clone()))
             .collect();
         for id in decl.blocks.keys() {
-            if !local_blocks.contains(id) {
+            if id.starts_with("minecraft:") {
+                let Some(vanilla) = vanilla else {
+                    return Err("方块状态声明修改原版方块，需要完整资源目录".into());
+                };
+                if !vanilla.blocks.contains_key(id) {
+                    return Err(format!("状态声明引用了未知的原版方块 {id}"));
+                }
+            } else if !local_blocks.contains(id) {
                 return Err(format!("状态声明引用了未启用的方块 {id}"));
             }
+        }
+        if let Some(vanilla) = vanilla {
+            let mut blocks = patch_vanilla(vanilla, &decl)?;
+            for id in &local_blocks {
+                blocks.entry(id.clone()).or_default();
+            }
+            self.mapping = compute_mapping(&blocks, vanilla)?;
         }
         for m in jars().filter(|m| !m.content.blocks.is_empty()) {
             let mut reader = m.content.reader()?;
@@ -624,19 +722,31 @@ impl Layouts {
         profile: horizon_mod_package::mod_list::JavaProfile,
         base: &Path,
     ) -> Result<Self, String> {
-        if profile != horizon_mod_package::mod_list::JavaProfile::V1_21_1
-            || !mods.iter().any(|m| {
-                !m.content.blocks.is_empty()
-                    || m.content
-                        .files
-                        .iter()
-                        .any(|path| path.ends_with(REPORT) || path.ends_with(state_decl::FILE))
-            })
-        {
-            return Self::read_for(mods, profile);
+        use horizon_mod_package::mod_list::JavaProfile;
+        let has_declaration = mods.iter().any(|m| {
+            m.content
+                .files
+                .iter()
+                .any(|path| path.ends_with(state_decl::FILE))
+        });
+        let has_content = mods.iter().any(|m| {
+            !m.content.blocks.is_empty()
+                || m.content
+                    .files
+                    .iter()
+                    .any(|path| path.ends_with(REPORT) || path.ends_with(state_decl::FILE))
+        });
+        match profile {
+            JavaProfile::V1_21_1 if has_content => {
+                let vanilla = VanillaStates::from_base(base)?;
+                Self::read_for_with_vanilla(mods, profile, Some(&vanilla))
+            }
+            JavaProfile::V26_3 if has_declaration => {
+                let vanilla = VanillaStates::from_base_pinned(base)?;
+                Self::read_for_with_vanilla(mods, profile, Some(&vanilla))
+            }
+            _ => Self::read_for(mods, profile),
         }
-        let vanilla = VanillaStates::from_base(base)?;
-        Self::read_for_with_vanilla(mods, profile, Some(&vanilla))
     }
 
     pub(super) fn read_for(
@@ -646,7 +756,7 @@ impl Layouts {
         Self::read_for_with_vanilla(mods, profile, None)
     }
 
-    fn read_for_with_vanilla(
+    pub(super) fn read_for_with_vanilla(
         mods: &[ContentMod],
         profile: horizon_mod_package::mod_list::JavaProfile,
         vanilla: Option<&VanillaStates>,
@@ -656,7 +766,7 @@ impl Layouts {
         if profile != JavaProfile::V1_21_1 {
             result.behavior.items(mods, &BTreeMap::new());
             if profile == JavaProfile::V26_3 {
-                result.apply_26_3_declarations(mods)?;
+                result.apply_26_3_declarations(mods, vanilla)?;
             }
             return Ok(result);
         }
@@ -712,34 +822,7 @@ impl Layouts {
                 }
             }
             if let Some(vanilla) = vanilla {
-                let mut blocks = vanilla.blocks.clone();
-                let mut total = vanilla.rows.len();
-                for (id, patch) in &decl.blocks {
-                    let Some(base) = blocks.get(id) else {
-                        continue;
-                    };
-                    let patched = patch.apply(id, base)?;
-                    // The pinned vanilla table must stay fully reachable, so a
-                    // declaration may add properties or reorder/extend values
-                    // but never drop a property or a base value.
-                    if base.iter().any(|(key, values)| {
-                        patched
-                            .get(key)
-                            .is_none_or(|next| values.iter().any(|v| !next.contains(v)))
-                    }) {
-                        return Err(format!("状态声明不能删除原版方块 {id} 的属性或取值"));
-                    }
-                    let base_size = size(base).ok_or("原版状态 facts 无效")?;
-                    let patched_size = size(&patched).ok_or("方块状态声明的状态空间无效")?;
-                    total = total
-                        .checked_sub(base_size)
-                        .and_then(|n| n.checked_add(patched_size))
-                        .ok_or("方块状态声明过大")?;
-                    if total > crate::mod_content::MAX_STATES as usize {
-                        return Err("方块状态声明过大".into());
-                    }
-                    blocks.insert(id.clone(), patched);
-                }
+                let mut blocks = patch_vanilla(vanilla, decl)?;
                 for id in &local_blocks {
                     blocks.entry(id.clone()).or_default();
                 }
@@ -981,6 +1064,18 @@ mod tests {
             ["true", "false"]
         );
         assert_eq!(vanilla.rows.len(), 5);
+    }
+
+    #[test]
+    fn pinned_facts_require_the_pinned_state_count() {
+        let temp = tempfile::tempdir().unwrap();
+        std::fs::write(
+            temp.path().join("facts.json"),
+            facts(r#"["minecraft:air",false,false,"",{"id":"minecraft:air"}]"#),
+        )
+        .unwrap();
+        let error = VanillaStates::from_base_pinned(temp.path()).err().unwrap();
+        assert!(error.contains("状态总数不一致"));
     }
 
     #[test]
@@ -1275,9 +1370,62 @@ capabilities = ["registries"]
             vec!["true".to_string(), "false".to_string()]
         );
         let vanilla = br#"{"schema":1,"protocol":777,"blocks":{"minecraft:stone":{"add":{"wet":["true","false"]}}}}"#;
-        let error = state_decl::package_declaration(vanilla, JavaProfile::V26_3).unwrap_err();
-        assert!(error.contains("只支持模组方块"));
+        assert!(state_decl::package_declaration(vanilla, JavaProfile::V26_3).is_ok());
         let wrong = br#"{"schema":1,"protocol":767,"blocks":{"demo:pipe":{"remove":["mode"]}}}"#;
         assert!(state_decl::package_declaration(wrong, JavaProfile::V26_3).is_err());
+    }
+
+    #[test]
+    fn declaration_patches_26_3_vanilla_block_and_maps_the_whole_table() {
+        use horizon_mod_package::mod_list::JavaProfile;
+        let vanilla = VanillaStates::from_facts(&facts(
+            r#"["minecraft:air",false,false,"",{"id":"minecraft:air"}],
+            ["minecraft:stone",false,false,"",{"properties":{"powered":"true"},"id":"minecraft:stone"}],
+            ["minecraft:stone",false,false,"",{"properties":{"powered":"false"},"id":"minecraft:stone"}]"#,
+        ))
+        .unwrap();
+        let input = br#"{"schema":1,"protocol":777,"blocks":{"minecraft:stone":{"add":{"wet":["true","false"]}}}}"#;
+        let (id, package) = state_decl::package_declaration(input, JavaProfile::V26_3).unwrap();
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join(format!("{id}.hmod"));
+        std::fs::write(&path, package).unwrap();
+        let manifest = horizon_mod_package::Package::read(&path).unwrap().manifest;
+        let content = horizon_mod_package::Content::read(&path, &manifest).unwrap();
+        let mods = [ContentMod {
+            id,
+            content,
+            jars: Vec::new(),
+        }];
+        let layouts =
+            Layouts::read_for_with_vanilla(&mods, JavaProfile::V26_3, Some(&vanilla)).unwrap();
+        assert!(layouts.has_declaration());
+        // stone keeps its two base ordinals while gaining a `wet` axis.
+        assert_eq!(layouts.mapping.vanilla, [0, 1, 1, 2, 2]);
+        assert_eq!(layouts.mapping.pinned, vanilla.rows.len());
+        assert_eq!(
+            layouts.mapping.state_table(),
+            Some((0, vec![0, 1, 1, 2, 2]))
+        );
+        let mut counts = FabricCounts::default();
+        assert!(layouts.mapping.verify_prefix(&mut counts).is_ok());
+        let mut orders = StateOrders::default();
+        let mut catalog = Catalog::default();
+        layouts.apply(&mut catalog, &mut orders);
+        assert_eq!(catalog.layout.vanilla, [0, 1, 1, 2, 2]);
+        let missing = br#"{"schema":1,"protocol":777,"blocks":{"minecraft:stone":{"add":{"wet":["true","false"]}}}}"#;
+        let (id, package) = state_decl::package_declaration(missing, JavaProfile::V26_3).unwrap();
+        let path = temp.path().join(format!("{id}.hmod"));
+        std::fs::write(&path, package).unwrap();
+        let manifest = horizon_mod_package::Package::read(&path).unwrap().manifest;
+        let content = horizon_mod_package::Content::read(&path, &manifest).unwrap();
+        let mods = [ContentMod {
+            id,
+            content,
+            jars: Vec::new(),
+        }];
+        let error = Layouts::read_for_with_vanilla(&mods, JavaProfile::V26_3, None)
+            .err()
+            .unwrap();
+        assert!(error.contains("需要完整资源目录"));
     }
 }

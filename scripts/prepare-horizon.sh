@@ -183,6 +183,7 @@ overlays=(
     nclr-play
     nclr-metal-render
     nclr-render-reuse
+    fabric-state-26-3
 )
 patches=()
 for overlay in "${overlays[@]}"; do

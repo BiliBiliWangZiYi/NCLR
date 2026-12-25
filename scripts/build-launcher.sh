@@ -210,6 +210,7 @@ sources = [
     root / "ios/compile-app-icon.sh", root / "ios/icons/BrandIcon.png",
     root / "ios/icons/BrandIconDark.png", root / "ios/NCLRMint.wav",
     root / "ios/icons/NCLRDefaultSteve.png",
+    root / "patches/fabric-state-26-3.patch",
 ]
 with zipfile.ZipFile(ipa) as archive:
     names = [name for name in archive.namelist() if name.startswith("Payload/") and name.endswith(".app/nclr-build.json")]

@@ -155,13 +155,14 @@ Mixin、条件注册或运行时生成的属性改变方块状态时，可以不
 }
 ```
 
-26.3 使用 `"protocol": 777`，只能修改模组方块（原版状态编号由引擎固定）：
+26.3 使用 `"protocol": 777`，同样可以修改原版方块（基于 26.3 资源目录的 `facts.json` 打补丁）：
 
 ```json
 {
   "schema": 1,
   "protocol": 777,
   "blocks": {
+    "minecraft:oak_stairs": { "add": { "soaked": ["true", "false"] } },
     "mymod:pipe": { "replace": { "fluid": ["empty", "water", "lava"] } }
   }
 }

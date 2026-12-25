@@ -156,16 +156,6 @@ impl Declaration {
         }
         Ok(())
     }
-
-    pub(super) fn validate_for(&self, profile: JavaProfile) -> Result<(), String> {
-        self.validate(profile)?;
-        if profile == JavaProfile::V26_3
-            && self.blocks.keys().any(|id| id.starts_with("minecraft:"))
-        {
-            return Err("26.3 方块状态声明只支持模组方块，不能修改原版方块".into());
-        }
-        Ok(())
-    }
 }
 
 // A user may import the declaration JSON directly. Store only the canonical
@@ -184,7 +174,7 @@ pub(super) fn package_declaration(
     let text = std::str::from_utf8(bytes).map_err(|_| "方块状态声明需要 UTF-8 编码")?;
     let declaration: Declaration = serde_json::from_str(text.trim_start_matches('\u{feff}'))
         .map_err(|e| format!("无法解析方块状态声明: {e}"))?;
-    declaration.validate_for(profile)?;
+    declaration.validate(profile)?;
     let data = serde_json::to_vec(&declaration).map_err(|e| e.to_string())?;
     if data.len() > MAX_FILE {
         return Err("方块状态声明超过 1 MiB".into());
@@ -226,7 +216,7 @@ mod tests {
     fn parse(text: &str, profile: JavaProfile) -> Result<Declaration, String> {
         let declaration: Declaration =
             serde_json::from_str(text).map_err(|e| e.to_string())?;
-        declaration.validate_for(profile)?;
+        declaration.validate(profile)?;
         Ok(declaration)
     }
 
@@ -295,7 +285,7 @@ mod tests {
     }
 
     #[test]
-    fn declaration_26_3_accepts_mod_blocks_and_rejects_vanilla() {
+    fn declaration_26_3_accepts_mod_and_vanilla_blocks() {
         let profile = JavaProfile::V26_3;
         let declaration = parse(
             r#"{"schema":1,"protocol":777,"blocks":{"demo:pipe":{"replace":{"fluid":["empty","water","lava"]}}}}"#,
@@ -303,12 +293,12 @@ mod tests {
         )
         .unwrap();
         assert_eq!(declaration.blocks.len(), 1);
-        assert!(parse(
+        let vanilla = parse(
             r#"{"schema":1,"protocol":777,"blocks":{"minecraft:stone":{"add":{"wet":["true","false"]}}}}"#,
             profile,
         )
-        .unwrap_err()
-        .contains("只支持模组方块"));
+        .unwrap();
+        assert_eq!(vanilla.blocks.len(), 1);
         assert!(parse(
             r#"{"schema":1,"protocol":767,"blocks":{"demo:pipe":{"remove":["x"]}}}"#,
             profile,
