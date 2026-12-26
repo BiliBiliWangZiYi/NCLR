@@ -1665,9 +1665,10 @@ fn inspect(
         && resources
             .as_ref()
             .is_some_and(|r| r.join("facts.json").is_file());
-    let changes_states = layouts.as_ref().is_ok_and(|l| l.has_state_hooks());
+    let changes_states = !has_state_override && layouts.as_ref().is_ok_and(|l| l.has_state_hooks());
     let report_status = match &layouts {
         Err(_) => "conflict",
+        Ok(_) if has_declaration => "declared",
         Ok(_) if verified => "verified",
         Ok(_) if has_report => "unverified",
         Ok(_) if changes_states => "local_review",

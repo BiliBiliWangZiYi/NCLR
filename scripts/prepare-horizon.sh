@@ -183,12 +183,13 @@ overlays=(
     nclr-play
     nclr-metal-render
     nclr-render-reuse
-    fabric-state-26-3
     fabric-verified-catalog
     nclr-tweakeroo-render-apis
     nclr-tweakeroo-tick-chat-apis
     nclr-tweakeroo-creative-flat-apis
     nclr-stack-size-past-99-api
+    nclr-mod-parity
+    fabric-state-26-3
 )
 patches=()
 for overlay in "${overlays[@]}"; do

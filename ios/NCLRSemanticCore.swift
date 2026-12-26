@@ -59,7 +59,7 @@ struct FabricAnalysis: Decodable {
                         actions.formUnion([.checkBlockSet, .compareVersions])
                     } else {
                         actions.insert(.compareVersions)
-                        if risk.id == "state_hooks" || risk.report_status == "local_review" {
+                        if risk.id == "state_declaration" || risk.id == "state_hooks" || risk.report_status == "local_review" {
                             actions.insert(.compareConfig)
                         }
                         if !stateLayoutBlocks.isEmpty { actions.insert(.applyLocalStateLayouts) }
