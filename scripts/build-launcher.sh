@@ -177,6 +177,7 @@ sources = [
     root / "tools/fabric/behavior_abi.py",
     root / "patches/fabric-semantic.patch", root / "port/hzr-fabric/semantic.rs",
     root / "port/hzr-bytecode/src/lib.rs", root / "port/hzr-bytecode/src/flow.rs",
+    root / "port/hzr-bytecode/src/mixin.rs",
     root / "port/hzr-export-models/src/vanilla-classes-1.21.1.txt",
     root / "port/hzr-export-models/src/semantic.rs", root / "tools/fabric/static_states.py",
     *sorted((root / "port/hzr-export-models/src/semantic").rglob("*.rs")),

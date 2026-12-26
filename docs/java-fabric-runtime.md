@@ -84,9 +84,22 @@ The regression suite includes the following checks.
 - An unrelated Java fixture returns two different layouts from one factory. The player slots are interleaved with storage slots. The test checks both wire mapping directions, draw commands, retrieval, a server-side item count and rejection of an undersized update after reopening.
 - A JDK differential test for primitive lambda return adaptation. Boolean and integer method references are boxed according to LambdaMetafactory's instantiated method type, constructor handles return their created object, and void method references remain void.
 
+## Bounded Mixin subset
+
+At import time the generic converter reads Fabric mixin configs and applies a bounded subset to classes in the imported class pool. When the importer is given the matching vanilla client JAR, mixin targets from that JAR are added to the pool under a bounded budget (at most 256 targets, 4 MiB total and 512 KiB per class). Transformed vanilla classes are stored as overlays: modified methods execute the transformed bytecode, while unmodified methods fall back to host bindings.
+
+- `@Accessor` and `@Invoker` generate field and method accessors on the target class, including `@Invoker("<init>")` constructor factories.
+- `@Shadow` fields and methods resolve to target members, including inherited members; references in copied mixin methods are rewritten.
+- `@Inject` supports `HEAD`, `RETURN`, `TAIL`, `INVOKE` and `FIELD` points with `CallbackInfo` / `CallbackInfoReturnable`, optional target argument capture and cancellation; a single default `@Slice` with `from`/`to` is supported.
+- `@Redirect` supports `INVOKE` and `FIELD` targets with static or instance handlers matching the target method's staticness.
+- `@Overwrite`, `@Unique`, `@Mutable`, `@ModifyVariable` (`HEAD`/`RETURN`/`TAIL`/`STORE`/`LOAD`), `@ModifyArg`, `@ModifyReturnValue`, `@ModifyExpressionValue`, `@WrapOperation`, `@WrapMethod`, `@Local` and `@Coerce` cover common MixinExtras patterns, including constructors, `<clinit>` merging, field initializers and interface targets.
+- The package records modified vanilla methods in `assets/<id>/nclr/fabric_runtime/vanilla.json`; the runtime uses that index to decide which overlay methods execute transformed code.
+
+Unsupported annotations (`@ModifyArgs`, `@ModifyConstant`, `@ModifyReceiver`, `@WrapWithCondition`, `@Desc` target selectors, named slices, and similar), targets outside the available class pool and unsupported selectors are skipped with diagnostics instead of being guessed. Mixin classes remain in the package; transformed target classes are validated before the package is written. The overlay path is bounded and does not execute arbitrary vanilla static initializers.
+
 ## Deliberate boundary
 
-The runtime connects to the live Horizon play session for a limited set of Fabric APIs. It does not load Mixin transformers, run arbitrary renderers or execute unrestricted Java. A state declaration is a local claim about injected state changes, not proof that every Mixin is covered. The screen bridge accepts validated draw commands and the resource bridge accepts validated models and textures. Server item and block state remain authoritative. Fluid transfer, recipe serializers, advancements, block and fluid state definitions, worldgen descriptors and client render pipeline descriptors are represented by bounded data-only bindings, and the Rust tests cover their registration paths. Optional startup paths can still report unbound calls for unsupported external libraries or host services such as filesystem paths, worker threads and GeckoLib.
+The runtime connects to the live Horizon play session for a limited set of Fabric APIs. It does not load full Mixin transformers, run arbitrary renderers or execute unrestricted Java. A state declaration is a local claim about injected state changes, not proof that every Mixin is covered. The screen bridge accepts validated draw commands and the resource bridge accepts validated models and textures. Server item and block state remain authoritative. Fluid transfer, recipe serializers, advancements, block and fluid state definitions, worldgen descriptors and client render pipeline descriptors are represented by bounded data-only bindings, and the Rust tests cover their registration paths. Optional startup paths can still report unbound calls for unsupported external libraries or host services such as filesystem paths, worker threads and GeckoLib.
 
 ## Acceptance evidence
 

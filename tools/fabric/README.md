@@ -153,6 +153,19 @@ python3 tools/fabric/state_report.py pack "$GAME/nclr-states.tsv" "$WORK/Fabric-
 
 回归测试使用全新的导入目录，设置 `NCLR_CAPTURE_BASE` 指向真实基础资源，清除 `NCLR_TSV` 和 `NCLR_LLM_DIR`。在录制回放阶段设置 `NCLR_EXPECT_LOCAL=1`。测试会断言未加载外部报告，再检查原版前缀和每一行模组状态。录制文件只用于验收。
 
+### 受限 Mixin 子集
+
+通用转换器在导入时读取 `fabric.mod.json` 的 Mixin 配置，对转换包类池中的目标类应用受限子集。提供匹配版本的原版 `client.jar` 时，转换器会把 Mixin 指向的原版类按预算加入类池（最多 256 个目标、总计 4 MiB、单类 512 KiB）。转换后的原版类以 overlay 方式保存：被修改的方法执行转换后的字节码，未修改的方法回退到宿主绑定。
+
+- `@Accessor`、`@Invoker`（含 `@Invoker("<init>")` 构造器工厂）生成字段和方法访问器。
+- `@Shadow` 字段和方法解析到目标成员（包括继承成员），并重写复制方法中的引用。
+- `@Inject` 支持 `HEAD`/`RETURN`/`TAIL`/`INVOKE`/`FIELD` 注入点、`CallbackInfo`/`CallbackInfoReturnable`、目标参数捕获和取消；支持单个默认 `@Slice` 的 `from`/`to`。
+- `@Redirect` 支持 `INVOKE`/`FIELD` 目标，要求处理器静态性与目标方法一致。
+- `@Overwrite`、`@Unique`、`@Mutable`、`@ModifyVariable`（`HEAD`/`RETURN`/`TAIL`/`STORE`/`LOAD`）、`@ModifyArg`、`@ModifyReturnValue`、`@ModifyExpressionValue`、`@WrapOperation`、`@WrapMethod`、`@Local`、`@Coerce` 覆盖常见 MixinExtras 写法，并支持构造器、`<clinit>` 合并、字段初始化器和接口目标。
+- 转换包在 `assets/<模组 ID>/nclr/fabric_runtime/vanilla.json` 记录被修改的原版方法；运行时据此决定哪些 overlay 方法执行转换后的代码。
+
+`@ModifyArgs`、`@ModifyConstant`、`@ModifyReceiver`、`@WrapWithCondition`、`@Desc` 目标选择器、命名切片等未支持注解或选择器，以及类池外的目标会跳过并记录诊断，不会猜测执行。Mixin 类本身仍保留在转换包中；修改后的目标类在写入前会重新校验。原版 overlay 路径保持有界，不会执行任意原版静态初始化。
+
 ### 运行时状态声明（Mixin 替代）
 
 Mixin、条件注册或运行时生成的属性改变方块状态时，可以不启动 Java 客户端，直接导入一份局部声明 JSON：在「模组」页导入 `.json`，原件保存在 `mods-java/<版本>/declarations/`，转换包为 `state_decl_<hash>.hmod`。声明按方块列出 `add` / `replace` / `remove` 三种属性操作，只覆盖受影响的方块与属性；1.21.1 与完整状态表不能同时启用，一次只启用一份。格式、校验、限制和进服核对见 [docs/fabric-state-declarations.md](../../docs/fabric-state-declarations.md)。

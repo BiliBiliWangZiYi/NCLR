@@ -4,8 +4,8 @@ use super::{behavior, registry, state_decl, states, Catalog, StateOrders};
 use crate::mod_content::ContentMod;
 use horizon_mod_package::content::Block;
 use horizon_protocol::adapter::{
-    ServerVersion,
     ids::{FabricCounts, FabricRegistry, Remap},
+    ServerVersion,
 };
 use hzr_export_models::block_states::Scan;
 use serde::{Deserialize, Serialize};
@@ -317,16 +317,16 @@ pub(super) struct Mapping {
     expected: BTreeSet<String>,
     // Wire ordinal -> rendered ordinal for model-independent axes.
     projection: BTreeMap<String, Vec<u16>>,
-    // Number of pinned states the vanilla mapping covers: the 1.21.1 wire
-    // table (26684) or the pinned 26.3 table (35723).
-    #[serde(default = "default_pinned")]
-    pinned: usize,
     #[serde(default)]
     state_hook: Option<String>,
     #[serde(default)]
     generated: bool,
     #[serde(default)]
     unresolved_hooks: BTreeMap<String, String>,
+    // Number of pinned states the vanilla mapping covers: the 1.21.1 wire
+    // table (26684) or the pinned 26.3 table (35723).
+    #[serde(default = "default_pinned")]
+    pinned: usize,
 }
 
 impl Mapping {
@@ -355,6 +355,11 @@ impl Mapping {
     }
 
     pub(super) fn verify(&self, names: &[String], counts: &mut FabricCounts) -> Result<(), String> {
+        self.verify_names(names)?;
+        self.verify_prefix(counts)
+    }
+
+    pub(super) fn verify_names(&self, names: &[String]) -> Result<(), String> {
         if !self.unresolved_hooks.is_empty() {
             let active: BTreeSet<_> = names.iter().collect();
             if let Some((_, reason)) = self
@@ -365,11 +370,6 @@ impl Mapping {
                 return Err(reason.clone());
             }
         }
-        self.verify_names(names)?;
-        self.verify_prefix(counts)
-    }
-
-    pub(super) fn verify_names(&self, names: &[String]) -> Result<(), String> {
         if self.vanilla.is_empty() {
             if let Some(owner) = &self.state_hook {
                 log::warn!(
@@ -589,6 +589,33 @@ impl Report {
     }
 }
 
+pub(super) fn is_report(m: &ContentMod) -> bool {
+    m.content.files.iter().any(|p| p.ends_with(REPORT))
+}
+
+fn read_report(m: &ContentMod) -> Result<Report, String> {
+    let file = format!("assets/{}{REPORT}", m.id);
+    if !m.content.jar_assets_only
+        || m.content.files.as_slice() != [file.as_str()]
+        || !m.content.blocks.is_empty()
+        || !m.content.items.is_empty()
+    {
+        return Err("状态报告只能包含一份本包的状态声明".into());
+    }
+    let data = m.content.file(&file)?;
+    if data.len() > 1 << 20 {
+        return Err("方块状态报告过大".into());
+    }
+    let hash = format!("{:x}", Sha256::digest(&data));
+    if m.id != format!("state_report_{}", &hash[..12]) {
+        return Err("方块状态报告的包标识或内容不符".into());
+    }
+    let report: Report = serde_json::from_slice(&data).map_err(|e| e.to_string())?;
+    report.validate()?;
+    report.check_prefix()?;
+    Ok(report)
+}
+
 // Both a full client export and a local declaration resolve vanilla blocks
 // against the same facts table. A declaration may only patch some vanilla
 // blocks; the untouched ones keep their exact facts domains.
@@ -708,41 +735,14 @@ fn resource_domains(b: &Block) -> Domains {
         .collect()
 }
 
-pub(super) fn is_report(m: &ContentMod) -> bool {
-    m.content.files.iter().any(|p| p.ends_with(REPORT))
-}
-
-fn read_report(m: &ContentMod) -> Result<Report, String> {
-    let file = format!("assets/{}{REPORT}", m.id);
-    if !m.content.jar_assets_only
-        || m.content.files.as_slice() != [file.as_str()]
-        || !m.content.blocks.is_empty()
-        || !m.content.items.is_empty()
-    {
-        return Err("状态报告只能包含一份本包的状态声明".into());
-    }
-    let data = m.content.file(&file)?;
-    if data.len() > 1 << 20 {
-        return Err("方块状态报告过大".into());
-    }
-    let hash = format!("{:x}", Sha256::digest(&data));
-    if m.id != format!("state_report_{}", &hash[..12]) {
-        return Err("方块状态报告的包标识或内容不符".into());
-    }
-    let report: Report = serde_json::from_slice(&data).map_err(|e| e.to_string())?;
-    report.validate()?;
-    report.check_prefix()?;
-    Ok(report)
-}
-
 #[derive(Default)]
 pub(crate) struct Layouts {
     blocks: BTreeMap<String, Block>,
     orders: BTreeMap<String, Domains>,
     mapping: Mapping,
     report: bool,
-    declaration: bool,
     pub(super) local: super::local_states::Local,
+    declaration: bool,
     pub(super) behavior: behavior::Tables,
 }
 
@@ -754,12 +754,12 @@ impl Layouts {
         self.report
     }
 
-    pub(super) fn has_declaration(&self) -> bool {
-        self.declaration
-    }
-
     pub(super) fn has_state_hooks(&self) -> bool {
         self.mapping.state_hook.is_some()
+    }
+
+    pub(super) fn has_declaration(&self) -> bool {
+        self.declaration
     }
 
     pub(super) fn declared(&self, id: &str) -> bool {
@@ -877,9 +877,7 @@ impl Layouts {
                     .any(|path| path.ends_with(REPORT) || path.ends_with(state_decl::FILE))
         });
         match profile {
-            JavaProfile::V1_21_1
-                if has_content || mods.iter().any(|m| m.content.jar_assets_only) =>
-            {
+            JavaProfile::V1_21_1 if has_content || mods.iter().any(|m| m.content.jar_assets_only) => {
                 let vanilla = VanillaStates::from_base(base)?;
                 Self::read_for_with_vanilla(mods, profile, Some(&vanilla))
             }
@@ -1081,8 +1079,7 @@ impl Layouts {
             }
         }
         scan.resolve();
-        if report.is_none()
-            && declaration.is_none()
+        if report.is_none() && declaration.is_none()
             && let Some(vanilla) = vanilla
         {
             let mut local = Report {
@@ -1203,7 +1200,11 @@ impl Layouts {
                     }
                 }
                 if let Some(layout) = layout {
-                    let layout = if report.is_none() && declaration.is_none() {
+                    let layout = if report.is_none()
+                        && !declaration
+                            .as_ref()
+                            .is_some_and(|d| d.blocks.contains_key(&b.id))
+                    {
                         result.local.resolve(
                             &scan,
                             namespace,

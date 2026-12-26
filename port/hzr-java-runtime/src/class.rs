@@ -1,7 +1,7 @@
 use super::{Error, Result, ir};
 use hzr_bytecode::classfile::{self as cf, ClassFile, Constant, Execution};
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, HashMap, HashSet},
     sync::{Arc, OnceLock},
 };
 
@@ -212,6 +212,7 @@ impl Class {
 pub struct Classes {
     pub(crate) services: BTreeMap<String, Vec<String>>,
     pub(crate) loaded: BTreeMap<String, Arc<Class>>,
+    overlays: BTreeMap<String, HashSet<(String, String)>>,
     size: usize,
 }
 impl Classes {
@@ -274,6 +275,15 @@ impl Classes {
     }
     pub fn contains(&self, name: &str) -> bool {
         self.loaded.contains_key(name)
+    }
+    pub fn set_overlay_methods(&mut self, class: &str, methods: Vec<(String, String)>) {
+        self.overlays
+            .insert(class.to_owned(), methods.into_iter().collect());
+    }
+    pub fn is_overlay_unmodified(&self, class: &str, name: &str, desc: &str) -> bool {
+        self.overlays
+            .get(class)
+            .is_some_and(|methods| !methods.contains(&(name.to_owned(), desc.to_owned())))
     }
     pub fn names(&self) -> impl Iterator<Item = &str> {
         self.loaded.keys().map(String::as_str)

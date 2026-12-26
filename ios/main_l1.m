@@ -72,6 +72,8 @@ extern void horizon_ios_set_java_native_profile(const char *profile);
 extern char *horizon_ios_validate_fabric_report(const char *home, const char *profile,
                                               const char *path, const char *resources);
 extern char *horizon_ios_convert_fabric_item(const char *input, const char *output, uint8_t *duck);
+extern char *horizon_ios_convert_fabric_item_with_client(const char *input, const char *output,
+                                                        const char *client_jar, uint8_t *duck);
 extern uint8_t horizon_ios_fabric_codec_upgrade(const char *installed, const char *converted);
 extern void nclr_community_free(char *result);
 extern int horizon_ios_run(const char *resources, const char *game_dir);
@@ -5917,8 +5919,10 @@ static BOOL NCLRMergePackLines(NSString *from, NSString *to, NSArray<NSString *>
             return nil;
         }
         uint8_t duck = 0;
-        char *failure = horizon_ios_convert_fabric_item(jar.fileSystemRepresentation,
-                                                       temporary.fileSystemRepresentation, &duck);
+        NSString *clientJar = [NCLRDocuments() stringByAppendingPathComponent:@".nclr-cache/client.jar"];
+        char *failure = horizon_ios_convert_fabric_item_with_client(
+            jar.fileSystemRepresentation, temporary.fileSystemRepresentation,
+            clientJar.fileSystemRepresentation, &duck);
         if (failure) {
             if (error) *error = [NSString stringWithUTF8String:failure];
             nclr_community_free(failure);
@@ -5993,7 +5997,6 @@ static BOOL NCLRMergePackLines(NSString *from, NSString *to, NSArray<NSString *>
 - (NSString *)importModAtURL:(NSURL *)url error:(NSString **)error {
     NSString *extension = url.pathExtension.lowercaseString;
     BOOL report = [extension isEqualToString:@"tsv"];
-    BOOL declaration = [extension isEqualToString:@"json"];
     if (report && ![self.javaNativeProfile isEqual:@"1.21.1"]) {
         if (error) *error = @"方块状态表需要 Fabric1.21.1 实例。";
         return nil;
@@ -8562,7 +8565,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     UTType *jar = NCLRStore.shared.javaNativeServer ? [UTType typeWithFilenameExtension:@"jar"] : nil;
     UTType *table = [NCLRStore.shared.javaNativeProfile isEqual:@"1.21.1"]
         ? [UTType typeWithFilenameExtension:@"tsv"] : nil;
-    UTType *declaration = jar ? [UTType typeWithFilenameExtension:@"json"] : nil;
+    UTType *declaration = jar ? UTTypeJSON : nil;
     NSArray<UTType *> *types = jar ? (table ? @[hmod, jar, table, declaration] : @[hmod, jar, declaration]) : @[hmod];
     if ([kind isEqual:@"report"] && jar) types = table ? @[hmod, table, declaration] : @[hmod, declaration];
     if ([kind isEqual:@"jar"] && jar) types = @[jar];
@@ -8622,7 +8625,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
                     [failures addObject:[kind isEqual:@"report"] ? @"请选择状态报告 HMOD、nclr-states.tsv 或方块状态声明（.json）。" : @"请选择原始 JAR。"];
                     continue;
                 }
-                analyze |= java && (report || [ext isEqual:@"jar"]);
+                analyze |= java && (report || [ext isEqual:@"json"] || [ext isEqual:@"jar"]);
                 [(report ? reports : ordinary) addObject:url];
             }
             if (reports.count > 1) {

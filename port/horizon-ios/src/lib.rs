@@ -149,6 +149,23 @@ pub unsafe extern "C" fn horizon_ios_convert_fabric_item(
     output: *const c_char,
     duck: *mut u8,
 ) -> *mut c_char {
+    unsafe { horizon_ios_convert_fabric_item_with_client(input, output, std::ptr::null(), duck) }
+}
+
+/// Convert a Fabric archive while using the player's own `client.jar` to
+/// resolve vanilla Mixin targets. A missing client JAR falls back to the
+/// bounded class pool from the archive itself.
+///
+/// # Safety
+/// All paths are NUL-terminated UTF-8; client_jar may be null. duck must point
+/// to a writable byte. Free a non-null error with nclr_community_free.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn horizon_ios_convert_fabric_item_with_client(
+    input: *const c_char,
+    output: *const c_char,
+    client_jar: *const c_char,
+    duck: *mut u8,
+) -> *mut c_char {
     use std::io::Write;
     let convert = || -> Result<(), String> {
         if !horizon_mod_package::mod_list::java_native_server() {
@@ -156,7 +173,11 @@ pub unsafe extern "C" fn horizon_ios_convert_fabric_item(
         }
         let input = text(input).ok_or("无效的 JAR 路径")?;
         let output = text(output).ok_or("无效的模组路径")?;
-        let (id, package) = horizon_client_lib::fabric_items::convert_file(input.as_ref())?;
+        let client_jar = text(client_jar).map(std::path::PathBuf::from);
+        let (id, package) = horizon_client_lib::fabric_items::convert_file_with_client(
+            input.as_ref(),
+            client_jar.as_deref(),
+        )?;
         unsafe { *duck = u8::from(id == "duckmod") };
         std::fs::File::create_new(output)
             .and_then(|mut file| file.write_all(&package))

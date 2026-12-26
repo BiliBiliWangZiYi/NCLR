@@ -306,7 +306,7 @@ def check_preparation():
         paths.extend(fabric_files)
         paths.extend(horizon / 'crates' / name for name in (
             'hzr-export/src/models.rs', 'hzr-export/src/mod_layers.rs',
-            'hzr-bytecode/src/classfile.rs', 'hzr-bytecode/src/lib.rs', 'hzr-bytecode/src/flow.rs',
+            'hzr-bytecode/src/classfile.rs', 'hzr-bytecode/src/lib.rs', 'hzr-bytecode/src/flow.rs', 'hzr-bytecode/src/mixin.rs',
             'hzr-export-models/src/content.rs', 'hzr-export-models/src/components.rs', 'hzr-export-models/src/semantic.rs',
             'hzr-export-models/src/vanilla-behavior-1.21.1.txt',
             'hzr-export-models/src/vanilla-classes-1.21.1.txt', 'hzr-java-runtime/src/ir.rs',
