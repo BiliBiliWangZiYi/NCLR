@@ -6007,7 +6007,8 @@ static BOOL NCLRMergePackLines(NSString *from, NSString *to, NSArray<NSString *>
 
 - (NSString *)importModAtURL:(NSURL *)url error:(NSString **)error {
     NSString *extension = url.pathExtension.lowercaseString;
-    if ([extension isEqualToString:@"tsv"] && ![self.javaNativeProfile isEqual:@"1.21.1"]) {
+    BOOL tsvReport = [extension isEqualToString:@"tsv"];
+    if (tsvReport && ![self.javaNativeProfile isEqual:@"1.21.1"]) {
         if (error) *error = @"方块状态表需要 Fabric1.21.1 实例。";
         return nil;
     }
