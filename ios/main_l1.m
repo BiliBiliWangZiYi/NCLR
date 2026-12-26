@@ -4245,6 +4245,7 @@ static NSString *NCLRReportError(NSString *path, NSString *home, NSString *profi
 @property (nonatomic, assign) BOOL versionMismatch;
 @property (nonatomic, assign) BOOL jarProfile;
 @property (nonatomic, assign) BOOL stateReport;
+@property (nonatomic, assign) BOOL stateDeclaration;
 @property (nonatomic, copy) NSString *identifier;
 @end
 
@@ -5869,6 +5870,7 @@ static BOOL NCLRMergePackLines(NSString *from, NSString *to, NSArray<NSString *>
             mod.size = [attributes[NSFileSize] unsignedLongLongValue];
             mod.jarProfile = converted;
             mod.stateReport = [info[@"stateReport"] boolValue];
+            mod.stateDeclaration = [info[@"stateDeclaration"] boolValue];
             mod.identifier = NCLRString(info[@"id"]) ?: file.stringByDeletingPathExtension;
             mod.versionMismatch = [info[@"versionMismatch"] boolValue];
             NSNumber *state = switches[mod.identifier];
@@ -5991,6 +5993,7 @@ static BOOL NCLRMergePackLines(NSString *from, NSString *to, NSArray<NSString *>
 - (NSString *)importModAtURL:(NSURL *)url error:(NSString **)error {
     NSString *extension = url.pathExtension.lowercaseString;
     BOOL report = [extension isEqualToString:@"tsv"];
+    BOOL declaration = [extension isEqualToString:@"json"];
     if (report && ![self.javaNativeProfile isEqual:@"1.21.1"]) {
         if (error) *error = @"方块状态表需要 Fabric1.21.1 实例。";
         return nil;
@@ -6013,7 +6016,8 @@ static BOOL NCLRMergePackLines(NSString *from, NSString *to, NSArray<NSString *>
     BOOL converted = [info[@"jarProfile"] boolValue];
     NSString *folder = converted ? NCLRModListDirectory() : self.modsDirectory;
     BOOL report = [info[@"stateReport"] boolValue];
-    NSString *filename = report ? [info[@"id"] stringByAppendingPathExtension:@"hmod"] : url.lastPathComponent;
+    BOOL declaration = [info[@"stateDeclaration"] boolValue];
+    NSString *filename = (report || declaration) ? [info[@"id"] stringByAppendingPathExtension:@"hmod"] : url.lastPathComponent;
     NSString *destination = [folder stringByAppendingPathComponent:filename];
     if (report) {
         NSString *issue = NCLRReportError(url.path, NCLRInstanceHome(), self.javaNativeProfile);
@@ -6097,9 +6101,9 @@ static BOOL NCLRMergePackLines(NSString *from, NSString *to, NSArray<NSString *>
 - (void)setMod:(NCLRMod *)mod enabled:(BOOL)enabled {
     if (![self.mods containsObject:mod]) return;
     NSMutableSet *disable = [NSMutableSet set];
-    if (enabled && mod.stateReport) {
+    if (enabled && (mod.stateReport || mod.stateDeclaration)) {
         for (NCLRMod *other in self.mods) {
-            if (other.stateReport && ![other.identifier isEqual:mod.identifier]) [disable addObject:other.identifier];
+            if ((other.stateReport || other.stateDeclaration) && ![other.identifier isEqual:mod.identifier]) [disable addObject:other.identifier];
         }
     }
     if (NCLRUpdateModSwitches([NSSet setWithObject:mod.identifier], @(enabled), disable)) {
@@ -8539,7 +8543,8 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
                             mod.path.stringByDeletingLastPathComponent.lastPathComponent, mod.name, mod.size / 1024];
         BOOL warning = mod.versionMismatch || [self.versionWarnings containsObject:mod.identifier];
         NSString *title = mod.jarProfile ? [mod.name.stringByDeletingPathExtension stringByAppendingString:@" · JAR"] : mod.name;
-        if (mod.stateReport) title = @"Fabric 方块状态报告";
+        if (mod.stateDeclaration) title = @"Fabric 方块状态声明";
+        else if (mod.stateReport) title = @"Fabric 方块状态报告";
         [rows addObject:@{@"id": mod.path, @"title": title, @"detail": detail,
                           @"warning": @(warning), @"index": @(index), @"enabled": @(mod.enabled)}];
     }];
@@ -8557,9 +8562,9 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     UTType *jar = NCLRStore.shared.javaNativeServer ? [UTType typeWithFilenameExtension:@"jar"] : nil;
     UTType *table = [NCLRStore.shared.javaNativeProfile isEqual:@"1.21.1"]
         ? [UTType typeWithFilenameExtension:@"tsv"] : nil;
-    NSArray<UTType *> *types = jar ? (table ? @[hmod, jar, table] : @[hmod, jar]) : @[hmod];
-    if (jar) types = [types arrayByAddingObject:UTTypeJSON];
-    if ([kind isEqual:@"report"] && table) types = @[hmod, table];
+    UTType *declaration = jar ? [UTType typeWithFilenameExtension:@"json"] : nil;
+    NSArray<UTType *> *types = jar ? (table ? @[hmod, jar, table, declaration] : @[hmod, jar, declaration]) : @[hmod];
+    if ([kind isEqual:@"report"] && jar) types = table ? @[hmod, table, declaration] : @[hmod, declaration];
     if ([kind isEqual:@"jar"] && jar) types = @[jar];
     UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
         initForOpeningContentTypes:types asCopy:YES];
@@ -8608,17 +8613,20 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
             BOOL analyze = ![kind isEqual:@"all"];
             for (NSURL *url in urls) {
                 NSString *ext = url.pathExtension.lowercaseString;
-                BOOL report = [ext isEqual:@"tsv"] ||
-                    ([ext isEqual:@"hmod"] && [NCLRLocalModInfo(url.path)[@"stateReport"] boolValue]);
+                BOOL report = [ext isEqual:@"tsv"] || [ext isEqual:@"json"];
+                if ([ext isEqual:@"hmod"]) {
+                    NSDictionary *info = NCLRLocalModInfo(url.path);
+                    report = [info[@"stateReport"] boolValue] || [info[@"stateDeclaration"] boolValue];
+                }
                 if (([kind isEqual:@"report"] && !report) || ([kind isEqual:@"jar"] && ![ext isEqual:@"jar"])) {
-                    [failures addObject:[kind isEqual:@"report"] ? @"请选择状态报告 HMOD 或 nclr-states.tsv。" : @"请选择原始 JAR。"];
+                    [failures addObject:[kind isEqual:@"report"] ? @"请选择状态报告 HMOD、nclr-states.tsv 或方块状态声明（.json）。" : @"请选择原始 JAR。"];
                     continue;
                 }
-                analyze |= java && (report || [ext isEqual:@"json"] || [ext isEqual:@"jar"]);
+                analyze |= java && (report || [ext isEqual:@"jar"]);
                 [(report ? reports : ordinary) addObject:url];
             }
             if (reports.count > 1) {
-                [failures addObject:@"一次只可导入一份状态报告。已保留当前报告。"];
+                [failures addObject:@"一次只可导入一份状态报告或声明。已保留当前状态报告或声明。"];
                 [reports removeAllObjects];
             }
             NSUInteger index = 0;

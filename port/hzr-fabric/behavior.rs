@@ -491,7 +491,7 @@ pub(super) fn scan_jar(
                 || seen.contains(&name)
                 || !runtime::binary_name(&name.replace('/', "."))
                 || size == 0
-                || size > (*supplement).min(256 * 1024)
+                || size > (*supplement).min(512 * 1024)
             {
                 continue;
             }

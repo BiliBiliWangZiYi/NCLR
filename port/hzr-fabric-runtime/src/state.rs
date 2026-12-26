@@ -29,6 +29,7 @@ const ATTRIBUTES: &str = "net/minecraft/world/entity/ai/attributes/Attributes";
 const ATTRIBUTE: &str = "net/minecraft/world/entity/ai/attributes/Attribute";
 const MOB_EFFECTS: &str = "net/minecraft/world/effect/MobEffects";
 const MOB_EFFECT: &str = "net/minecraft/world/effect/MobEffect";
+const MOB_EFFECT_CATEGORY: &str = "net/minecraft/world/effect/MobEffectCategory";
 const POTIONS: &str = "net/minecraft/world/item/alchemy/Potions";
 const POTION: &str = "net/minecraft/world/item/alchemy/Potion";
 const MAP_DECORATION_TYPES: &str = "net/minecraft/world/level/saveddata/maps/MapDecorationTypes";
@@ -437,6 +438,15 @@ pub(super) fn field(vm: &mut Vm, m: &Method) -> Result<Option<Value>> {
         }
         (ATTRIBUTES, _) => holder_field(vm, ATTRIBUTES, n, ATTRIBUTE)?,
         (MOB_EFFECTS, _) => holder_field(vm, MOB_EFFECTS, n, MOB_EFFECT)?,
+        (MOB_EFFECT_CATEGORY, _) => {
+            let ordinal = match n {
+                "BENEFICIAL" => 0,
+                "HARMFUL" => 1,
+                "NEUTRAL" => 2,
+                _ => 0,
+            };
+            enum_field(vm, MOB_EFFECT_CATEGORY, n, ordinal)?
+        }
         (POTIONS, _) => holder_field(vm, POTIONS, n, POTION)?,
         (MAP_DECORATION_TYPES, _) => holder_field(vm, MAP_DECORATION_TYPES, n, MAP_DECORATION_TYPE)?,
         (PARTICLE_TYPES, _) => {
@@ -968,6 +978,53 @@ pub(super) fn binding(
             let block = at(vm, o, "#block")?;
             I((vm.text(block).ok() == Some("minecraft:air")) as i32)
         }
+        ("net/minecraft/world/effect/MobEffectInstance", "<init>", [effect, I(duration), ..]) => {
+            vm.set(o, "#effect", *effect)?;
+            vm.set(o, "#duration", I(*duration))?;
+            if let Some(amplifier) = a.get(2) {
+                vm.set(o, "#amplifier", *amplifier)?;
+            }
+            Void
+        }
+        ("net/minecraft/world/effect/MobEffectInstance", "getEffect", []) => at(vm, o, "#effect")?,
+        ("net/minecraft/world/effect/MobEffectInstance", "getDuration", []) => at(vm, o, "#duration")?,
+        ("net/minecraft/world/effect/MobEffectInstance", "getAmplifier", []) => vm.obj(o)?.get("#amplifier").unwrap_or(I(0)),
+        ("net/minecraft/world/effect/MobEffectInstance", "isAmbient" | "isVisible" | "showIcon", []) => I(0),
+        ("net/minecraft/world/effect/MobEffectInstance", "mapDuration", _) => at(vm, o, "#duration")?,
+        ("net/minecraft/world/effect/MobEffectInstance", "endsWithin", _) => I(0),
+        ("net/minecraft/world/effect/MobEffectInstance", "toString", []) => vm.string("MobEffectInstance")?,
+        (POTION, "<init>", [name, effects]) => {
+            vm.set(o, "#name", *name)?;
+            vm.set(o, "#effects", *effects)?;
+            Void
+        }
+        (POTION, "getName", []) => at(vm, o, "#name")?,
+        (POTION, "getEffects", []) => at(vm, o, "#effects")?,
+        (POTION, "getEffect", _) => Null,
+        (POTION, "hasInstantEffect", []) => I(0),
+        (POTION, "getBaseName", []) => at(vm, o, "#name")?,
+        (POTION, "toString", []) => at(vm, o, "#name")?,
+        (MOB_EFFECT, "<init>", [category, I(color), ..]) => {
+            vm.set(o, "#category", *category)?;
+            vm.set(o, "#color", I(*color))?;
+            Void
+        }
+        (MOB_EFFECT, "getCategory", []) => at(vm, o, "#category")?,
+        (MOB_EFFECT, "getColor", []) => at(vm, o, "#color")?,
+        (MOB_EFFECT, "isBeneficial", []) => {
+            let category = at(vm, o, "#category")?;
+            I((vm.text(category).ok() == Some("BENEFICIAL")) as i32)
+        }
+        (MOB_EFFECT, "isInstantaneous", []) => I(0),
+        (MOB_EFFECT, "getDescriptionId", []) => vm.string("effect.minecraft.unknown")?,
+        (MOB_EFFECT, "getDisplayName", []) => vm.alloc("net/minecraft/network/chat/MutableComponent")?,
+        (MOB_EFFECT, "addAttributeModifier", _) => o,
+        (MOB_EFFECT, "setBlendDuration", _) => o,
+        (MOB_EFFECT, "withSoundOnAdded", _) => o,
+        (MOB_EFFECT, "requiredFeatures", _) => o,
+        (MOB_EFFECT, "createModifiers" | "removeAttributeModifiers" | "addAttributeModifiers" | "onEffectStarted" | "onEffectAdded" | "onMobRemoved" | "onMobHurt", _) => Void,
+        (MOB_EFFECT, "applyEffectTick" | "shouldApplyEffectTickThisTick", _) => I(0),
+        (MOB_EFFECT, "createParticleOptions", _) => Null,
         (MAP_COLOR, "byId", [I(id)]) => {
             if *id == 0 {
                 vm.intern(MAP_COLOR, "NONE")?

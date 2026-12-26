@@ -506,7 +506,7 @@ private struct FabricReportPage: View {
             case 1: return mod.unresolved
             case 2: return mod.features.contains(where: \.canConvert) || mod.diagnosis(profile: report.profile) != nil
             case 3: return mod.features.contains { $0.applied != nil }
-            case 4: return mod.features.contains { $0.id.hasPrefix("state-layout/") || ["states", "state_hooks", "state_report"].contains($0.id) }
+            case 4: return mod.features.contains { $0.id.hasPrefix("state-layout/") || ["states", "state_hooks", "state_report", "state_declaration"].contains($0.id) }
             default: return true
             }
         }.sorted(by: FabricAnalysis.Mod.reportOrder)

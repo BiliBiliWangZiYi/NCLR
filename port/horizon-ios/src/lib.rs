@@ -209,6 +209,9 @@ pub unsafe extern "C" fn horizon_ios_local_mod_info(path: *const c_char) -> *mut
                 "stateReport": horizon_client_lib::fabric_items::semantic::is_state_report(
                     path.as_ref(), &manifest.id
                 ),
+                "stateDeclaration": horizon_client_lib::fabric_items::semantic::is_state_declaration(
+                    path.as_ref(), &manifest.id
+                ),
                 "jarProfile": horizon_mod_package::mod_list::jar_profile(&manifest),
                 "jarVersion": horizon_mod_package::mod_list::jar_version(&manifest).map(|p| p.version()),
             })

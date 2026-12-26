@@ -24,7 +24,7 @@ pub use game::{Game, INVENTORY_BYTES, Player, Slot, Stack, stack};
 pub use wire::NativeWire;
 
 use hzr_java_runtime::{
-    Bindings, Classes, Error, Limits, Method, Result,
+    Bindings, Classes, Error, Limits, Method, Result, VirtualFs,
     Value::{self, *},
     Vm,
 };
@@ -143,6 +143,16 @@ impl Runtime {
         classes: Classes,
         entries: &Entrypoints,
         enabled: BTreeSet<String>,
+        warn: impl FnMut(&str),
+    ) -> Result<Self> {
+        Self::load_with_fs(classes, entries, enabled, VirtualFs::default(), warn)
+    }
+
+    pub fn load_with_fs(
+        classes: Classes,
+        entries: &Entrypoints,
+        enabled: BTreeSet<String>,
+        fs: VirtualFs,
         mut warn: impl FnMut(&str),
     ) -> Result<Self> {
         if !valid_namespace(&entries.namespace)
@@ -154,8 +164,10 @@ impl Runtime {
         {
             return Err("invalid entrypoints".into());
         }
+        let mut vm = Vm::new(classes, Limits::default());
+        vm.fs = fs;
         let mut rt = Self {
-            vm: Vm::new(classes, Limits::default()),
+            vm,
             host: Host {
                 namespace: entries.namespace.clone(),
                 namespaces: entries.namespaces.clone(),

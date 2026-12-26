@@ -13,7 +13,7 @@ use horizon_protocol::adapter::ids::{FabricCounts, FabricRegistry};
 use horizon_protocol::item::{FabricCodec, component};
 pub use hzr_fabric_runtime::INVENTORY_BYTES;
 use hzr_fabric_runtime::{Entrypoints, Runtime};
-use hzr_java_runtime::Classes;
+use hzr_java_runtime::{Classes, VirtualFs};
 pub use menu::{Draw, Layout, OPEN, Player, Request, Stack, is_open, needs_player};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
@@ -22,7 +22,7 @@ pub use translated::Label;
 
 const PREFIX: &str = "nclr/fabric_runtime/";
 const INDEX_LIMIT: usize = 1024 * 1024;
-const CLASS_LIMIT: usize = 256 * 1024;
+const CLASS_LIMIT: usize = 512 * 1024;
 pub(super) const TOTAL_LIMIT: usize = 32 * 1024 * 1024;
 
 /// Client-only evidence for a registered block that renders an item on its
@@ -217,7 +217,16 @@ fn read_program(
             }
         }
     }
-    Runtime::load(classes, &entries, enabled.clone(), |warning| {
+    let fs = m
+        .content
+        .source()
+        .parent()
+        .and_then(|profile| profile.parent())
+        .filter(|mods| mods.file_name().is_some_and(|name| name == "mods-java"))
+        .and_then(|mods| mods.parent())
+        .map(|home| VirtualFs::sandboxed(home.to_path_buf()))
+        .unwrap_or_default();
+    Runtime::load_with_fs(classes, &entries, enabled.clone(), fs, |warning| {
         log::warn!("Fabric runtime {owner}: {warning}");
     })
     .map_err(|e| e.to_string())

@@ -284,6 +284,24 @@ impl Bindings for Host {
             (_, _) if f.desc == "Lorg/slf4j/Logger;" || f.desc == "Lorg/apache/logging/log4j/Logger;" => {
                 vm.intern(class(&f.desc)?, "logger")?
             }
+            ("java/nio/charset/StandardCharsets", _) => {
+                vm.intern("java/nio/charset/Charset", &f.name)?
+            }
+            ("java/nio/file/StandardCopyOption" | "java/nio/file/LinkOption" | "java/nio/file/StandardOpenOption", _) => {
+                vm.intern(class(&f.desc)?, &f.name)?
+            }
+            ("java/util/concurrent/TimeUnit", _) => {
+                vm.intern("java/util/concurrent/TimeUnit", &f.name)?
+            }
+            ("java/util/Locale", _) => {
+                vm.intern("java/util/Locale", &f.name)?
+            }
+            ("net/fabricmc/api/EnvType", _) => {
+                vm.intern("net/fabricmc/api/EnvType", &f.name)?
+            }
+            ("java/util/regex/Pattern", _) => {
+                vm.intern("java/util/regex/Pattern", &f.name)?
+            }
             ("net/minecraft/resources/Identifier", "DEFAULT_NAMESPACE") => vm.string("minecraft")?,
             ("net/minecraft/resources/Identifier", "NAMESPACE_SEPARATOR") => I(':' as i32),
             (owner, _)
@@ -369,10 +387,19 @@ impl Bindings for Host {
                 let (ns, path) = vm.text(o)?.split_once(':').ok_or("identifier")?;
                 vm.string(&if n == "getPath" { path } else { ns }.to_owned())?
             }
+            (ID, "toString", []) => {
+                let text = vm.text(o)?.to_owned();
+                vm.string(&text)?
+            }
+            (ID, "equals", [other]) => I((vm.text(o)? == vm.text(*other)?) as i32),
+            (ID, "hashCode", []) => I(0),
             (LOADER, "getInstance", []) => vm.intern(LOADER, "client")?,
             (LOADER, "isModLoaded", [k]) => I(self.enabled.contains(vm.text(*k)?) as i32),
             (LOADER, "isDevelopmentEnvironment", []) => I(0),
-            ("org/apache/logging/log4j/LogManager" | "org/slf4j/LoggerFactory", "getLogger", _) => {
+            (LOADER, "getEnvironmentType", []) => vm.intern("net/fabricmc/api/EnvType", "CLIENT")?,
+            (LOADER, "getConfigDir", []) => vm.intern("java/nio/file/Path", "config")?,
+            (LOADER, "getGameDir", []) => vm.intern("java/nio/file/Path", "game")?,
+            ("org/apache/logging/log4j/LogManager" | "org/slf4j/LoggerFactory" | "com/mojang/logging/LogUtils", "getLogger", _) => {
                 vm.intern(class(m.signature()?.ret)?, "logger")?
             }
             (_, "info" | "debug" | "warn" | "error" | "trace", _)
@@ -519,6 +546,9 @@ impl Bindings for Host {
                 [_, _],
             ) => I(0),
             (EVENT, "addPhaseOrdering", [_, _]) => Void,
+            ("net/fabricmc/fabric/api/event/EventFactory", "createArrayBacked", _) => {
+                vm.intern(EVENT, "array_backed")?
+            }
             (EVENT, "register", [handler] | [_, handler]) => {
                 let key = vm.text(o)?;
                 if self.events.len() >= 128 {

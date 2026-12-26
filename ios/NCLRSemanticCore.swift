@@ -47,14 +47,19 @@ struct FabricAnalysis: Decodable {
                 var item: [String: Any] = ["category": risk.id, "status": risk.status]
                 switch risk.id {
                 case "states", "state_hooks", "state_report", "state_declaration":
-                    if risk.report_status == "unverified" {
+                    if risk.id == "state_declaration" {
+                        actions.insert(.compareVersions)
+                        if profile == "1.21.1" { actions.insert(.stateReport) }
+                        actions.insert(.compareConfig)
+                        if risk.status == "MISSING" { actions.insert(.reimport) }
+                    } else if risk.report_status == "unverified" {
                         actions.insert(.verifyResources)
                     } else if risk.id == "states" && risk.status == "AMBIGUOUS" && risk.report_status == "verified" {
                         item["state_condition"] = "extra_local_models_outside_report"
                         actions.formUnion([.checkBlockSet, .compareVersions])
                     } else {
                         actions.insert(.compareVersions)
-                        if risk.id == "state_declaration" || risk.id == "state_hooks" || risk.report_status == "local_review" {
+                        if risk.id == "state_hooks" || risk.report_status == "local_review" {
                             actions.insert(.compareConfig)
                         }
                         if !stateLayoutBlocks.isEmpty { actions.insert(.applyLocalStateLayouts) }
@@ -73,6 +78,12 @@ struct FabricAnalysis: Decodable {
                     // Every join-affecting feature gets an AI diagnosis, even
                     // when the analyzer adds a new protocol or runtime risk.
                     actions.insert(.analyzeRuntimeCompatibility)
+                }
+                // Package and report errors can include local paths. Only
+                // forward bounded analyzer summaries for recognised issues.
+                if ["states", "state_hooks", "state_declaration", "dependencies"].contains(risk.id),
+                   risk.status != "CONFLICT" {
+                    item["detail"] = Self.modelEvidence(String(risk.evidence.prefix(360)))
                 }
                 item["evidence"] = Self.modelEvidence(risk.evidence)
                 evidence.append(item)
@@ -286,6 +297,7 @@ struct FabricAnalysis: Decodable {
         case verifyResources = "verify_base_game_resources"
         case compareVersions = "check_client_and_server_mod_versions"
         case dependencies = "resolve_missing_or_incompatible_dependency"
+        case stateReport = "import_matching_java_state_report"
         case applyLocalStateLayouts = "apply_local_state_layouts"
         case compareConfig = "check_state_changing_mixins_and_configuration"
         case reimport = "reimport_original_jar"
@@ -296,6 +308,7 @@ struct FabricAnalysis: Decodable {
             case .verifyResources: return "先在启动器完成基础游戏资源下载，返回这里重新分析状态报告。"
             case .compareVersions: return "先对照服务端核对游戏版本、模组版本和已启用的依赖，再重新分析。"
             case .dependencies: return "先处理下方列出的依赖版本冲突。导入兼容版本并启用，再重新检查握手要求。"
+            case .stateReport: return "在「模组」里导入描述运行时状态变更的 .json 声明（1.21.1 也可用相同环境的 Java 客户端导出 nclr-states.tsv），并只启用其中一份。重启后再连接。"
             case .applyLocalStateLayouts: return "在当前报告的“可用 AI”中选择未确认的方块状态顺序并批量应用。每个提案都必须完整匹配本机属性和值域，通过 Rust 校验后才进入内部状态目录。"
             case .compareConfig: return "检测到可能改变状态的注入。核对该模组在客户端与服务器的配置和版本。能从本机 JAR 提取的方块顺序可在“可用 AI”中生成并校验，运行时仍会核对服务器注册表。"
             case .reimport: return "用对应游戏版本的原始 JAR 重新导入，检查资源和类文件是否完整，再重新分析。"

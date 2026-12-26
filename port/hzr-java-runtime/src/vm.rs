@@ -1,4 +1,4 @@
-use super::{Classes, Error, Method, Result};
+use super::{Classes, Error, Method, Result, VirtualFs};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -160,6 +160,7 @@ impl Bindings for () {}
 #[derive(Clone)]
 pub struct Vm {
     pub classes: Classes,
+    pub fs: VirtualFs,
     pub(crate) statics: HashMap<Method, Value>,
     pub(crate) started: HashSet<String>,
     pub(crate) failed: HashSet<String>,
@@ -175,6 +176,7 @@ impl Vm {
     pub fn new(classes: Classes, limits: Limits) -> Self {
         Self {
             classes,
+            fs: VirtualFs::default(),
             statics: HashMap::new(),
             started: HashSet::new(),
             failed: HashSet::new(),
