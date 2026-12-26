@@ -185,6 +185,10 @@ overlays=(
     nclr-render-reuse
     fabric-state-26-3
     fabric-verified-catalog
+    nclr-tweakeroo-render-apis
+    nclr-tweakeroo-tick-chat-apis
+    nclr-tweakeroo-creative-flat-apis
+    nclr-stack-size-past-99-api
 )
 patches=()
 for overlay in "${overlays[@]}"; do

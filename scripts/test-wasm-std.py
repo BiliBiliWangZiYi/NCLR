@@ -200,8 +200,12 @@ def check_preparation():
             paths.extend(p for p in (horizon / relative).rglob('*') if p.is_file())
         # Compare every patched integration point as well as the copied modules.
         reverse_patches = (
-            'fabric-state-26-3',
+            'nclr-stack-size-past-99-api',
+            'nclr-tweakeroo-creative-flat-apis',
+            'nclr-tweakeroo-tick-chat-apis',
+            'nclr-tweakeroo-render-apis',
             'fabric-verified-catalog',
+            'fabric-state-26-3',
             'nclr-render-reuse',
             'nclr-metal-render',
             'nclr-play',
