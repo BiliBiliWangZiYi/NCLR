@@ -308,17 +308,25 @@ impl Programs {
             return result;
         }
         let enabled = super::mod_protocol::enabled(metadata);
-        let mut left = TOTAL_LIMIT;
+        // Limit retained programs independently of temporary class images.
+        // Failed initializers and data-only mods release their allocations.
+        let mut retained = TOTAL_LIMIT;
+        let mut work = 4 * TOTAL_LIMIT;
         let mut archives = services::Originals::default();
         for (m, owner) in imports {
             if !enabled.contains(&owner) {
                 continue;
             }
-            if result.templates.len() >= 64 || left == 0 {
+            if result.templates.len() >= 64 || work == 0 {
                 log::warn!("Fabric runtime generation limit");
                 break;
             }
-            match read_program(m, &owner, &enabled, &mut left, &mut archives) {
+            let allowance = work.min(16 << 20);
+            let mut left = allowance;
+            let program = read_program(m, &owner, &enabled, &mut left, &mut archives);
+            let used = allowance - left;
+            work -= used;
+            match program {
                 Ok(rt) => {
                     log::info!(
                         "Fabric runtime {owner}: {} menus, {} receivers, {} configs",
@@ -338,7 +346,14 @@ impl Programs {
                         || !rt.host.events.is_empty()
                         || !rt.host.config.files.is_empty()
                     {
-                        result.templates.push(rt);
+                        if used <= retained {
+                            retained -= used;
+                            result.templates.push(rt);
+                        } else {
+                            log::warn!(
+                                "Fabric runtime {owner}: retained class limit, skipping callbacks"
+                            );
+                        }
                     }
                 }
                 Err(e) => log::warn!("Fabric runtime {owner} disabled: {e}"),

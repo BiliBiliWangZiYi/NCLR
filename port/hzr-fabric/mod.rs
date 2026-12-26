@@ -158,14 +158,18 @@ pub fn convert_file_with_client(
             profile.ok_or("方块状态声明需要 Java Native Server。")?,
         )
     } else {
-        let vanilla = match client_jar {
-            Some(client_jar) if client_jar.is_file() => {
-                collect_vanilla_targets(&bytes, client_jar).unwrap_or_default()
-            }
-            _ => std::collections::BTreeMap::new(),
-        };
-        convert_with_vanilla(&bytes, if vanilla.is_empty() { None } else { Some(&vanilla) })
+        convert_with_vanilla(&bytes, vanilla_targets(&bytes, client_jar).as_ref())
     }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn vanilla_targets(
+    bytes: &[u8],
+    client_jar: Option<&std::path::Path>,
+) -> Option<std::collections::BTreeMap<String, Vec<u8>>> {
+    client_jar.filter(|path| path.is_file())
+        .and_then(|path| collect_vanilla_targets(bytes, path).ok())
+        .filter(|targets| !targets.is_empty())
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -695,13 +699,16 @@ fn convert_generic_with_vanilla(
         .map_err(|e| e.to_string())?;
     out.write_all(manifest.as_bytes())
         .map_err(|e| e.to_string())?;
-    if let Some(data) = protocol {
+    // Resource-only archives also need a verifiable source for a full reload.
+    {
         let source = serde_json::to_vec(&serde_json::json!({
             "sha256": digest, "class_files": class_count, "retained": runtime_classes.len()
         })).map_err(|e| e.to_string())?;
         expanded += source.len() as u64;
         out.start_file(format!("assets/{id}{}", semantic::ORIGIN), opts).map_err(|e| e.to_string())?;
         out.write_all(&source).map_err(|e| e.to_string())?;
+    }
+    if let Some(data) = protocol {
         // A complete empty index excludes server-only and undeclared mixins.
         // Asset-only archives have no candidate classes or runtime metadata.
         if complete && class_count > 0 {
@@ -1598,6 +1605,7 @@ mod tests {
     fn generic_conversion_discards_injected_screens_and_invalid_class_files() {
         let jar = make_jar(&[
             ("fabric.mod.json", br#"{"id":"demo"}"#),
+            ("assets/demo/nclr/fabric_source.json", br#"{"sha256":"forged"}"#),
             ("assets/demo/nclr/fabric_screens.json", b"{}"),
             ("assets/demo/nclr/fabric_runtime/classes.json", b"{}"),
             ("assets/demo/nclr/fabric_runtime/entrypoints.json", b"{}"),
@@ -1617,8 +1625,15 @@ mod tests {
         let (_, pkg) = convert(&jar).unwrap();
         assert_eq!(
             package_names(&pkg),
-            ["assets/demo/lang/en_us.json", "horizon-mod.toml"]
+            ["assets/demo/lang/en_us.json", "assets/demo/nclr/fabric_source.json", "horizon-mod.toml"]
         );
+        use sha2::{Digest, Sha256};
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(pkg)).unwrap();
+        let origin: serde_json::Value = serde_json::from_reader(
+            archive.by_name("assets/demo/nclr/fabric_source.json").unwrap()
+        ).unwrap();
+        assert_eq!(origin["sha256"], format!("{:x}", Sha256::digest(jar)));
+        assert_eq!(origin["retained"], 0);
     }
 
     #[test]

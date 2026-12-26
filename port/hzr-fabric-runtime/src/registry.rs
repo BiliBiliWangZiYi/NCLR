@@ -27,6 +27,9 @@ const STREAM: &str = "net/minecraft/network/codec/StreamCodec";
 pub fn field(vm: &mut Vm, m: &Method) -> Result<Option<Value>> {
     let c = m.owner.as_str();
     let v = match (c, m.name.as_str()) {
+        ("net/minecraft/class_2741", _) if m.desc.starts_with("Lnet/minecraft/class_") => {
+            vm.intern(class(&m.desc)?, &m.name)?
+        }
         (CODEC, _) if m.desc.ends_with("/PrimitiveCodec;") => vm.intern(PRIM, &m.name)?,
         (_, "CODEC" | "OPTIONAL_CODEC")
             if c.starts_with("net/minecraft/") && m.desc == "Lcom/mojang/serialization/Codec;" =>
@@ -391,6 +394,20 @@ pub fn binding(h: &mut Host, vm: &mut Vm, m: &Method, o: Value, a: &[Value]) -> 
             }
             val
         }
+        // An intermediary block codec retains the constructor, without
+        // invoking it during class initialization or interpreting network data.
+        (owner, "method_54094" | "simpleCodec", [factory])
+            if owner.starts_with("net/minecraft/")
+                && m.desc
+                    == "(Ljava/util/function/Function;)Lcom/mojang/serialization/MapCodec;" =>
+        {
+            vm.sequence(MAP, &[*factory])?
+        }
+        ("net/minecraft/class_2248", "method_9541", [_, _, _, _, _, _])
+            if m.desc == "(DDDDDD)Lnet/minecraft/class_265;" =>
+        {
+            vm.sequence("net/minecraft/class_265", a)?
+        }
         (RECORD, "create" | "mapCodec", [_])
         | (
             CODEC | MAP | PRIM,
@@ -605,4 +622,48 @@ pub fn binding(h: &mut Host, vm: &mut Vm, m: &Method, o: Value, a: &[Value]) -> 
         _ => return Ok(None),
     };
     Ok(Some(v))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn intermediary_static_block_declarations_are_descriptors() -> Result<()> {
+        let mut vm = Vm::new(Default::default(), Limits::default());
+        let mut host = Host::default();
+        let ns = vm.string("example")?;
+        let path = vm.string("tile")?;
+        let identifier = Method::new(
+            "net/minecraft/class_2960",
+            "method_60655",
+            "(Ljava/lang/String;Ljava/lang/String;)Lnet/minecraft/class_2960;",
+        );
+        let id = host.call(&mut vm, &identifier, None, &[ns, path])?.unwrap();
+        assert_eq!(vm.text(id)?, "example:tile");
+        let factory = vm.alloc("java/util/function/Function")?;
+        let codec = Method::new(
+            "net/minecraft/class_2248",
+            "method_54094",
+            "(Ljava/util/function/Function;)Lcom/mojang/serialization/MapCodec;",
+        );
+        let desc = host.call(&mut vm, &codec, None, &[factory])?.unwrap();
+        assert_eq!(vm.kind(desc)?, MAP);
+        let prop = Method::new(
+            "net/minecraft/class_2741",
+            "field_12508",
+            "Lnet/minecraft/class_2746;",
+        );
+        let value = host.get_static(&mut vm, &prop)?.unwrap();
+        assert_eq!(vm.kind(value)?, "net/minecraft/class_2746");
+        let shape = Method::new(
+            "net/minecraft/class_2248",
+            "method_9541",
+            "(DDDDDD)Lnet/minecraft/class_265;",
+        );
+        let coords = [0., 0., 0., 16., 4., 16.].map(D);
+        let bounds = host.call(&mut vm, &shape, None, &coords)?.unwrap();
+        assert_eq!(vm.kind(bounds)?, "net/minecraft/class_265");
+        Ok(())
+    }
 }

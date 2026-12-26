@@ -645,11 +645,29 @@ mod tests {
         use horizon_mod_package::mod_list::JavaProfile;
         use std::{env, fs, path::PathBuf};
 
+        if env::var_os("NCLR_CHECK_SHAPES").is_some() {
+            struct ReplayLog;
+            impl log::Log for ReplayLog {
+                fn enabled(&self, _: &log::Metadata<'_>) -> bool {
+                    true
+                }
+                fn flush(&self) {}
+                fn log(&self, record: &log::Record<'_>) {
+                    if record.target().contains("fabric_items") {
+                        eprintln!("{} {}", record.level(), record.args());
+                    }
+                }
+            }
+            if log::set_logger(&ReplayLog).is_ok() {
+                log::set_max_level(log::LevelFilter::Info);
+            }
+        }
         let file = |name| PathBuf::from(env::var_os(name).unwrap());
         let home = file("NCLR_CAPTURE_HOME");
         let capture = file("NCLR_CAPTURE");
         let local = Builtin::load(&file("NCLR_REGISTRIES")).unwrap();
         let profile = JavaProfile::V1_21_1;
+        let _selected = semantic::FixtureProfile::select(profile);
         let mods = semantic::load_fixture(&profile.directory(&home), profile);
         let resources = env::var_os("NCLR_CAPTURE_BASE")
             .map(PathBuf::from)
@@ -664,6 +682,29 @@ mod tests {
             models.len()
         );
         assert!(!catalog.blocks.is_empty() && catalog.blocks.values().all(|ids| !ids.is_empty()));
+        if env::var_os("NCLR_CHECK_SHAPES").is_some() {
+            for (name, ids) in &catalog.blocks {
+                let block = layouts
+                    .block(name)
+                    .expect("block missing from production layouts");
+                let shapes = &block.collision_shapes.as_ref().unwrap().0;
+                let distinct = shapes
+                    .values
+                    .values()
+                    .chain(shapes.default.iter().filter(|_| shapes.values.is_empty()))
+                    .map(|boxes| serde_json::to_string(boxes).unwrap())
+                    .collect::<std::collections::BTreeSet<_>>();
+                let summary = &layouts.behavior.summaries[name];
+                assert!(!distinct.is_empty());
+                eprintln!(
+                    "SHAPE {name} {} {} {:?} {}",
+                    ids.len(),
+                    distinct.len(),
+                    summary.known,
+                    distinct.first().unwrap()
+                );
+            }
+        }
         let tmp = env::temp_dir().join(format!("nclr-plan-{}", std::process::id()));
         fs::create_dir(&tmp).unwrap();
         let file = tmp.join(Catalog::FILE);
@@ -969,6 +1010,42 @@ mod tests {
         assert_eq!(r.varint().unwrap(), 1);
         assert_eq!(r.varint().unwrap(), 0);
         assert_eq!(r.varint().unwrap(), 57);
+        assert_eq!(r.varint().unwrap(), 300);
+        assert_eq!(r.remaining(), 0);
+        // After registry sync the held slot and placement must still travel
+        // in order, with the 767 face, cursor and sequence encoding intact.
+        session.send(play::Serverbound::SetCarriedItem(play::SetCarriedItem {
+            slot: 2,
+        }));
+        session.send(play::Serverbound::UseItemOn(play::UseItemOn {
+            hand: 0,
+            pos: [0, 64, 0],
+            face: 1,
+            cursor: [0.25, 1.0, 0.75],
+            inside: false,
+            world_border: false,
+            sequence: 300,
+        }));
+        let (id, packet) = rx.recv().unwrap();
+        assert_eq!(
+            Some(id),
+            version.serverbound_id(State::Play, ids::serverbound::SET_CARRIED_ITEM)
+        );
+        assert_eq!(packet.as_slice(), &[0, 2]);
+        let (id, packet) = rx.recv().unwrap();
+        assert_eq!(
+            Some(id),
+            version.serverbound_id(State::Play, ids::serverbound::USE_ITEM_ON)
+        );
+        let mut r = Reader::new(&packet);
+        assert_eq!(r.varint().unwrap(), 0);
+        assert_eq!(r.i64().unwrap(), 64);
+        assert_eq!(r.varint().unwrap(), 1);
+        assert_eq!(
+            [r.f32().unwrap(), r.f32().unwrap(), r.f32().unwrap()],
+            [0.25, 1.0, 0.75]
+        );
+        assert!(!r.bool().unwrap());
         assert_eq!(r.varint().unwrap(), 300);
         assert_eq!(r.remaining(), 0);
         session.disconnect();

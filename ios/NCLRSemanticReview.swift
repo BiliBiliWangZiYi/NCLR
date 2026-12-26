@@ -18,6 +18,9 @@ private struct FabricBridge {
             fields["model"] = model
             fields["prompt"] = FabricModel.promptVersion
         }
+        if op == "reload_jars", let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
+            fields["client_jar"] = documents.appendingPathComponent(".nclr-cache/client.jar").path
+        }
         if op == "inspect", let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
             fields["resources"] = documents.appendingPathComponent("horizon-client/26.3", isDirectory: true).path
         }
@@ -58,19 +61,22 @@ private final class FabricReviewState: ObservableObject {
     static func isBusy(home: String) -> Bool {
         sessions.values.contains { $0.bridge.home == home && $0.busy }
     }
-    static func open(home: String, profile: String) -> FabricReviewState {
+    static func open(home: String, profile: String, refresh: Bool = true) -> FabricReviewState {
         let scope = (try? String(contentsOfFile: home + "/.nclr-instance-id", encoding: .utf8)) ?? home
         let key = scope + "/" + profile
         if sessions[key]?.bridge.home != home { sessions[key] = nil }
         let state = sessions[key] ?? FabricReviewState(bridge: FabricBridge(home: home, profile: profile), scope: scope)
         sessions[key] = state
-        if !state.busy { state.refresh() }
+        if refresh && !state.busy { state.refresh() }
         return state
     }
 
     private let bridge: FabricBridge
     var profile: String { bridge.profile }
-    @Published var report: FabricAnalysis?
+    @Published private(set) var plan: FabricPlan
+    @Published var report: FabricAnalysis? {
+        didSet { plan = FabricPlan(report, level: plan.level) }
+    }
     @Published var selected = Set<String>()
     @Published var pending = Set<String>()
     @Published var loading = false
@@ -88,7 +94,43 @@ private final class FabricReviewState: ObservableObject {
     var busy: Bool { loading || running }
 
     private let scope: String
-    private init(bridge: FabricBridge, scope: String) { self.bridge = bridge; self.scope = scope }
+    private let levelKey: String
+    private let reviewCache: FabricReviewCache
+    private init(bridge: FabricBridge, scope: String) {
+        self.bridge = bridge
+        self.scope = scope
+        reviewCache = FabricReviewCache(home: bridge.home, profile: bridge.profile)
+        let key = "nclr.fabric.assistance.\(bridge.profile).\(scope)"
+        levelKey = key
+        let saved = UserDefaults.standard.object(forKey: key) as? Int
+        plan = FabricPlan(nil, level: saved.flatMap(FabricAssistanceLevel.init(rawValue:)) ?? .all)
+    }
+
+    func changeLevel(_ level: FabricAssistanceLevel) {
+        guard !busy, plan.level != level else { return }
+        selected.removeAll()
+        plan = FabricPlan(report, level: level)
+        UserDefaults.standard.set(level.rawValue, forKey: levelKey)
+    }
+
+    var proposed: Set<String> {
+        plan.proposed(selected: selected, pending: pending, completed: Set(advice.keys))
+    }
+    var remaining: Set<String> { pending.intersection(plan.ids) }
+    var failed: Set<String> { Set(failures.keys).intersection(plan.ids) }
+
+    func reloadJars() async throws {
+        guard !Self.isBusy(home: bridge.home) else { throw FabricIssue("请等待当前分析完成。") }
+        loading = true
+        defer { loading = false }
+        _ = try await bridge.request("reload_jars")
+        failures.removeAll()
+        advice.removeAll()
+        selected.removeAll()
+        pending.removeAll()
+        report = nil
+        status = ""
+    }
 
     func refresh() {
         guard !busy else { return }
@@ -98,14 +140,19 @@ private final class FabricReviewState: ObservableObject {
             do {
                 let next = try await bridge.request("inspect")
                 if report?.generation != next?.generation ||
-                    report?.diagnoses.map(\.input) != next?.diagnoses.map(\.input) {
+                    report?.diagnoses.map(\.input) != next?.diagnoses.map(\.input) ||
+                    report?.reviews.map(\.input) != next?.reviews.map(\.input) {
                     failures.removeAll()
                     advice.removeAll()
+                    if let next {
+                        let cache = reviewCache
+                        advice = await Task.detached(priority: .userInitiated) { cache.load(next) }.value
+                    }
                     selected.removeAll()
                     status = ""
                 }
-                selected.formIntersection(next?.available.map(\.id) ?? [])
                 report = next
+                selected.formIntersection(plan.ids)
                 pending = next.map { FabricCheckpoint.load($0, scope: self.scope) } ?? []
             } catch {
                 report = nil
@@ -147,7 +194,8 @@ private final class FabricReviewState: ObservableObject {
     }
 
     func begin(_ batch: FabricBatch, model: FabricModel) {
-        guard !busy, !batch.ids.isEmpty, report?.generation == batch.report.generation else { return }
+        guard !busy, !batch.ids.isEmpty, batch.ids.isSubset(of: plan.ids),
+              report?.generation == batch.report.generation else { return }
         let count = batch.ids.count
         do {
             audit = try FabricLLMAuditLog(home: bridge.home, profile: bridge.profile,
@@ -176,15 +224,19 @@ private final class FabricReviewState: ObservableObject {
 
     private func process(_ batch: FabricBatch, model: FabricModel) async {
         var accepted = 0
-        var diagnosed = 0
+        var diagnosed = 0, reviewed = 0, unsaved = 0
         var message: String?
         let version = batch.report.generation
         do {
-            try await batch.run(preflight: {
+            try await batch.run(parallelism: FabricModelSettings().parallelism, retry: { ids, attempt, delay in
+                self.audit?.recordRetry(jobIDs: ids, attempt: attempt, delay: delay)
+                self.status = "接口暂时不可用，等待第 \(attempt)/5 次重试…"
+                try await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+            }, preflight: {
                 self.status = "正在复核模组版本…"
                 _ = try await self.bridge.request("check", generation: version)
             }, convert: { input, jobIDs in
-                self.status = input.contains("\"validation_feedback\"") ? "正在根据本机校验结果修正状态布局…" : "正在分析所选功能…"
+                self.status = input.contains("\"validation_feedback\"") ? "正在根据本机校验结果修正回答…" : "正在分析所选功能…"
                 self.progress?.update(checked: self.checked, stage: "正在分析功能")
                 return try await model.convert(input, audit: self.audit, jobIDs: jobIDs)
             }, apply: { id, answer in
@@ -200,12 +252,16 @@ private final class FabricReviewState: ObservableObject {
             }, advance: { job, choice, failure in
                 self.checked += 1
                 if let choice {
-                    if job.diagnosis, let role = choice.role,
-                       FabricAnalysis.JoinAction(rawValue: role) != nil,
-                       choice.guidance != nil {
+                    if job.kind != .conversion {
                         self.advice[job.id] = choice
-                        self.audit?.recordNativeVerification(jobID: job.id, success: true, message: role)
-                        diagnosed += 1
+                        self.audit?.recordNativeVerification(jobID: job.id, success: true, message: choice.role ?? "")
+                        if job.kind == .review {
+                            reviewed += 1
+                            do { try self.reviewCache.save(choice, job: job, report: batch.report) }
+                            catch { unsaved += 1 }
+                        } else {
+                            diagnosed += 1
+                        }
                     } else {
                         self.report?.record(id: job.id, choice: choice)
                     }
@@ -226,7 +282,7 @@ private final class FabricReviewState: ObservableObject {
                 let detail = error.localizedDescription
                 message = detail
                 let failure = FabricFailure(error: error, stage: "batch")
-                for id in batch.ids {
+                for id in batch.ids.intersection(pending) {
                     audit?.recordFailure(stage: failure.stage, category: failure.category,
                                          jobIDs: [id], message: failure.message)
                 }
@@ -236,11 +292,14 @@ private final class FabricReviewState: ObservableObject {
                       error: message)
         audit = nil
         let remaining = total - accepted
-        var detail = accepted > diagnosed ? "转换结果重启后生效。" : ""
-        if diagnosed > 0 { detail += "诊断建议见模组详情，仍需核对进服结果。" }
+        let applied = accepted - diagnosed - reviewed
+        var detail = applied > 0 ? "转换结果重启后生效。" : ""
+        if reviewed > 0 { detail += "已分析 \(reviewed) 个模组，结果见模组详情。" }
+        if unsaved > 0 { detail += "\(unsaved) 项分析建议未能保存，退出应用前请先查看。" }
+        if diagnosed > 0 { detail += "已诊断 \(diagnosed) 项进服风险，建议见模组详情。" }
         if remaining > 0 { detail += "其余 \(remaining) 项保留原方案，可重新选择。" }
         let prefix = Task.isCancelled ? (interrupted ? "后台处理已结束。" : "已停止。") : (message ?? "")
-        status = "\(prefix)完成 \(accepted) / \(total) 项，已应用 \(accepted - diagnosed) 项，诊断 \(diagnosed) 项。\(detail)"
+        status = "\(prefix)完成 \(accepted) / \(total) 项，已应用 \(applied) 项。\(detail)"
         end(success: remaining == 0)
     }
 
@@ -269,14 +328,24 @@ private final class FabricReviewState: ObservableObject {
 @objc(NCLRSemanticReview)
 @MainActor
 final class NCLRSemanticReview: NSObject {
+    @objc(reloadHome:profile:completion:)
+    static func reload(home: String, profile: String, completion: @escaping (String?) -> Void) {
+        let state = FabricReviewState.open(home: home, profile: profile, refresh: false)
+        Task {
+            do { try await state.reloadJars(); completion(nil) }
+            catch { completion(error.localizedDescription) }
+        }
+    }
+
     @objc(isBusyForHome:)
     static func isBusy(forHome home: String) -> Bool { FabricReviewState.isBusy(home: home) }
 
-    @objc(controllerWithHome:profile:failures:action:)
-    static func controller(home: String, profile: String, failures: [String],
+    @objc(controllerWithHome:profile:failures:accent:action:)
+    static func controller(home: String, profile: String, failures: [String], accent: UIColor,
                            action: @escaping (String) -> Void) -> UIViewController {
         let state = FabricReviewState.open(home: home, profile: profile)
-        return UIHostingController(rootView: FabricReportPage(state: state, imports: failures, action: action))
+        return UIHostingController(rootView: FabricReportPage(state: state, imports: failures, accent: accent, action: action)
+            .tint(Color(uiColor: accent)))
     }
 
     @objc static func clearAbandonedActivities() { FabricProgress.clearAbandonedActivities() }
@@ -303,11 +372,15 @@ private struct FabricReportDocument: FileDocument {
 private struct FabricReportPage: View {
     @ObservedObject var state: FabricReviewState
     let imports: [String]
+    let accent: UIColor
     let action: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var filter = 0
+    @State private var bottomInset: CGFloat = 0
     @State private var search = ""
-    @State private var preview = false
+    @State private var preview: FabricBatch?
+    @State private var searching = false
+    @FocusState private var searchFocused: Bool
     @State private var reset = false
     @State private var document: FabricReportDocument?
     @State private var exporting = false
@@ -345,53 +418,70 @@ private struct FabricReportPage: View {
             .listStyle(.insetGrouped)
             .navigationTitle("模组转换")
             .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $search, prompt: "搜索模组、功能或物品")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("完成") { dismiss() } }
-                ToolbarItem(placement: .primaryAction) {
-                    Menu {
-                        Button { state.refresh() } label: { Label("重新分析", systemImage: "arrow.clockwise") }
-                            .accessibilityIdentifier("fabric.semantic.inspect")
-                        if state.profile == "1.21.1" {
+                ToolbarItemGroup(placement: .navigationBarTrailing) {
+                    if let report = state.report, !state.loading {
+                        if !report.mods.isEmpty {
                             Button {
-                                search = ""
-                                filter = 4
-                                state.refresh()
-                            } label: { Label("分析状态变更", systemImage: "square.stack.3d.up") }
-                            .accessibilityIdentifier("fabric.semantic.states")
-                        }
-                        if let report = state.report {
-                            Button {
-                                document = FabricReportDocument(report, importFailures: imports.count)
-                                exporting = true
-                            } label: { Label("导出完整报告", systemImage: "square.and.arrow.up") }
-                            .accessibilityIdentifier("fabric.semantic.export")
-                            if !state.pending.isEmpty {
-                                Button("清除未完成记录", role: .destructive) { state.discardPending() }
+                                if searching { closeSearch() } else { searching = true }
+                            } label: {
+                                Label(searching ? "结束搜索" : "搜索", systemImage: searching ? "xmark" : "magnifyingglass")
                             }
-                            if report.mods.contains(where: { $0.features.contains(where: { $0.applied != nil }) }) {
-                                Button("恢复全部默认方案", role: .destructive) { reset = true }
+                            if state.running {
+                                Button { state.stop() } label: { Label("停止并保留进度", systemImage: "stop.fill") }
                             }
                         }
-                    } label: { Label("更多操作", systemImage: "ellipsis.circle") }
-                    .disabled(state.busy)
+                        Menu { tools(report) } label: { Label("选择和工具", systemImage: "ellipsis.circle") }
+                            .disabled(state.busy)
+                            .accessibilityIdentifier("fabric.semantic.tools")
+                    }
                 }
             }
-            .safeAreaInset(edge: .bottom) {
-                if let report = state.report, !state.busy, !report.available.isEmpty {
-                    actionBar(report)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if searching {
+                    HStack {
+                        Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                        TextField("搜索模组、功能或物品", text: $search)
+                            .focused($searchFocused).submitLabel(.search)
+                            .textInputAutocapitalization(.never).disableAutocorrection(true)
+                            .onAppear { searchFocused = true }
+                        if !search.isEmpty {
+                            Button { search = "" } label: { Label("清空", systemImage: "xmark.circle.fill").labelStyle(.iconOnly) }
+                        }
+                    }
+                    .padding(.horizontal, 16).frame(minHeight: 44)
+                    .background(.regularMaterial, in: Capsule()).padding(.horizontal).padding(.bottom, 6)
                 }
             }
+            .overlay(alignment: .bottom) {
+                if let report = state.report, !report.mods.isEmpty, !state.busy, !searchFocused {
+                    let proposed = state.proposed
+                    HStack(alignment: .bottom, spacing: 12) {
+                        FabricAssistanceBar(level: state.plan.level, tasks: proposed.count) { level in
+                            state.changeLevel(level)
+                            if filter == 2 && state.plan.ids.isEmpty { filter = 0 }
+                        }
+                        if state.plan.level != .local {
+                            FabricConversionButton(accent: accent, summary: previewTitle) { showPreview(proposed) }
+                                .disabled(proposed.isEmpty)
+                        }
+                    }
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .background(GeometryReader { proxy in
+                        Color.clear.preference(key: FabricBarHeight.self, value: proxy.size.height)
+                    })
+                }
+            }
+            .onPreferenceChange(FabricBarHeight.self) { bottomInset = $0 }
         }
         .navigationViewStyle(.stack)
-        .sheet(isPresented: $preview) {
-            if let report = state.report {
-                FabricConfirmPage(batch: FabricBatch(report: report, selection: state.selected)) { batch, model in
-                    preview = false
-                    search = ""
-                    filter = 0
-                    state.begin(batch, model: model)
-                }
+        .sheet(item: $preview) { batch in
+            FabricConfirmPage(batch: batch) { batch, model in
+                preview = nil
+                closeSearch()
+                filter = 0
+                state.begin(batch, model: model)
             }
         }
         .fileExporter(isPresented: $exporting, document: document, contentType: .plainText,
@@ -443,35 +533,23 @@ private struct FabricReportPage: View {
                 if report.mods.isEmpty {
                     Text("导入 JAR 或启用模组后，点右上角重新分析。").font(.callout)
                 } else {
-                    Text(risk > 0 ? "启动器会从原版状态表和本机 JAR 生成状态目录。AI 可补全属性顺序并诊断进服风险，服务器注册表和运行时注入仍需联机核验。" :
-                         "本地方案已自动使用。服务器注册表和实际交互仍需进服核对。")
+                    Text(state.plan.level == .local ? "本机结果已启用。调整下方档位可开启 AI 辅助。" :
+                         (risk > 0 ? "可在顶栏工具中诊断进服风险。服务器注册表和运行时注入仍需联机核验。" :
+                         "本地方案已自动使用。服务器注册表和实际交互仍需进服核对。"))
                         .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     Divider()
                     HStack(spacing: 6) {
                         metric("需关注 · 模组", value: issues, target: 1)
-                        metric("可用 AI", value: report.available.count, target: 2)
+                        metric("本档可用 AI", value: state.plan.ids.count, target: 2)
                         metric("已应用项", value: applied, target: 3)
                     }
-                    if !report.stateJobs.isEmpty {
-                        Button {
-                            let pending = report.jobs.filter { $0.id.hasPrefix("state-layout/") }
-                            state.selected = Set((pending.isEmpty ? report.stateJobs : pending).map(\.id))
-                            preview = true
-                        } label: {
-                            Label("AI 分析状态变更 · \(report.stateJobs.count) 项", systemImage: "square.stack.3d.up")
-                        }.buttonStyle(.borderless).disabled(state.busy)
-                    }
-                    if !report.diagnoses.isEmpty {
-                        Button {
-                            state.selected = Set(report.diagnoses.map(\.id))
-                            preview = true
-                        } label: {
-                            Label("AI 诊断进服风险 · \(report.diagnoses.count) 个模组", systemImage: "stethoscope")
-                        }.buttonStyle(.borderless).disabled(state.busy)
-                    }
-                    if report.jobs.isEmpty {
-                        Text(report.retries.isEmpty ? "本次没有可验证的转换候选。可在模组详情查看缺少的依据。" :
-                             "当前转换候选均已应用。可重新转换，失败或跳过会保留原方案。")
+                    if state.plan.level == .everyMod {
+                        let reviewed = state.plan.reviews.intersection(state.advice.keys).count
+                        Text("已分析 \(reviewed) / \(report.mods.count) 个模组。点开模组查看建议。")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    } else if state.plan.level != .local && state.plan.jobs.isEmpty {
+                        Text(state.plan.retries.isEmpty ? "本档没有转换候选。调至全模组分析可逐个检查兼容性。" :
+                             "本档的转换候选均已应用。重新转换失败时会保留原方案。")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                 }
@@ -496,20 +574,33 @@ private struct FabricReportPage: View {
         .accessibilityAddTraits(filter == target ? .isSelected : [])
     }
 
-    @ViewBuilder
-    private func results(_ report: FabricAnalysis) -> some View {
-        let rows = report.mods.filter { mod in
+    private func matchingRows(_ report: FabricAnalysis) -> [Int] {
+        report.mods.indices.filter { index in
+            let mod = report.mods[index]
             let match = search.isEmpty || mod.id.localizedCaseInsensitiveContains(search)
                 || mod.features.contains { $0.name.localizedCaseInsensitiveContains(search) || $0.evidence.localizedCaseInsensitiveContains(search) }
             if !match { return false }
             switch filter {
             case 1: return mod.unresolved
-            case 2: return mod.features.contains(where: \.canConvert) || mod.diagnosis(profile: report.profile) != nil
+            case 2: return !availableIDs(report, index).isEmpty
             case 3: return mod.features.contains { $0.applied != nil }
             case 4: return mod.features.contains { $0.id.hasPrefix("state-layout/") || ["states", "state_hooks", "state_report", "state_declaration"].contains($0.id) }
             default: return true
             }
-        }.sorted(by: FabricAnalysis.Mod.reportOrder)
+        }.sorted { FabricAnalysis.Mod.reportOrder(report.mods[$0], report.mods[$1]) }
+    }
+
+    private func availableIDs(_ report: FabricAnalysis, _ index: Int) -> Set<String> {
+        let mod = report.mods[index]
+        var ids = Set(mod.features.filter(\.canConvert).map(\.id))
+        ids.insert(mod.diagnosisID)
+        ids.insert(report.reviews[index].id)
+        return ids.intersection(state.plan.ids)
+    }
+
+    @ViewBuilder
+    private func results(_ report: FabricAnalysis) -> some View {
+        let rows = matchingRows(report)
         Section {
             Picker("显示范围", selection: $filter) {
                 Text("全部").tag(0)
@@ -518,80 +609,236 @@ private struct FabricReportPage: View {
                 Text("已应用").tag(3)
                 Text("状态").tag(4)
             }.pickerStyle(.segmented).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-            if filter == 2 && !rows.isEmpty {
-                let visible = Set(rows.flatMap { $0.features.filter(\.canConvert).map(\.id) } + rows.compactMap { $0.diagnosis(profile: report.profile)?.id })
-                let all = visible.isSubset(of: state.selected)
-                Button(all ? "取消选择当前结果" : "选择当前结果 · \(visible.count) 项") {
-                    if all { state.selected.subtract(visible) } else { state.selected.formUnion(visible) }
-                }.disabled(state.busy)
-            }
             if rows.isEmpty {
                 VStack(spacing: 8) {
                     Text("当前范围内没有匹配项").foregroundStyle(.secondary)
                     Button("查看全部模组") { filter = 0; search = "" }
                 }.frame(maxWidth: .infinity).padding(.vertical)
             }
-            ForEach(rows.indices, id: \.self) { index in
-                let mod = rows[index]
+            ForEach(rows, id: \.self) { index in
+                let mod = report.mods[index]
+                let ids = availableIDs(report, index)
+                let hasAdvice = state.advice[mod.diagnosisID] != nil || state.advice[report.reviews[index].id] != nil
                 NavigationLink {
-                    FabricModDetail(state: state, modID: mod.id, action: action)
+                    FabricModDetail(state: state, index: index, modID: mod.id, action: action)
                 } label: {
-                    FabricModRow(mod: mod, selected: state.selected, diagnosis: mod.diagnosis(profile: report.profile), advice: state.advice)
+                    FabricModRow(mod: mod, available: ids.count, selected: ids.intersection(state.selected).count,
+                                 hasAdvice: hasAdvice)
                 }
             }
         } footer: {
             Text("共 \(rows.count) 个模组 · 点击模组查看依据和单项设置")
+                .padding(.bottom, bottomInset)
         }
     }
 
-    private func actionBar(_ report: FabricAnalysis) -> some View {
-        let hasSelection = !state.selected.isEmpty
-        let resume = !hasSelection && !state.pending.isEmpty
-        let retry = !report.retries.isEmpty && report.jobs.isEmpty
-        let initial = retry ? report.retries : (report.jobs.isEmpty ? report.diagnoses : report.jobs)
-        let count = hasSelection ? state.selected.count : (resume ? state.pending.count : initial.count)
-        return HStack(spacing: 14) {
-            Menu {
-                if !report.jobs.isEmpty {
-                    Button("选择未应用的转换项") { state.selected = Set(report.jobs.map(\.id)) }
+    private func closeSearch() {
+        searchFocused = false
+        searching = false
+        search = ""
+    }
+
+    private var previewTitle: String {
+        let next = state.proposed
+        if state.plan.level == .local { return "AI 已关闭" }
+        if next.isEmpty { return "暂无任务" }
+        if !state.selected.isEmpty { return "已选 \(next.count) 项" }
+        if next == state.remaining { return "继续处理 · \(next.count) 项" }
+        if next.isSubset(of: state.plan.retries) { return "重新转换 · \(next.count) 项" }
+        if next.isSubset(of: state.plan.diagnoses) { return "进服诊断 · \(next.count) 项" }
+        if next == state.plan.reviews {
+            return next.isSubset(of: state.advice.keys) ? "重新分析 · \(next.count) 项" : "分析 \(next.count) 个模组"
+        }
+        return "预览 · \(next.count) 项"
+    }
+
+    private func showPreview(_ ids: Set<String>) {
+        guard !state.busy, let report = state.report else { return }
+        let batch = FabricBatch(report: report, selection: ids, level: state.plan.level)
+        if !batch.groups.isEmpty { preview = batch }
+    }
+
+    @ViewBuilder private func tools(_ report: FabricAnalysis) -> some View {
+        let plan = state.plan
+        if !plan.ids.isEmpty {
+            Section {
+                Menu {
+                    if !plan.jobs.isEmpty { Button("选择未应用的转换项") { state.selected = plan.jobs } }
+                    if !plan.reviews.isEmpty { Button("逐个分析全部模组") { state.selected = plan.reviews } }
+                    if !plan.diagnoses.isEmpty { Button("选择进服诊断") { state.selected = plan.diagnoses } }
+                    if !plan.retries.isEmpty { Button("重新转换已应用项") { state.selected = plan.retries } }
+                    Button("按模组挑选") { closeSearch(); filter = 2 }
+                    let visible = Set(matchingRows(report).flatMap { availableIDs(report, $0) })
+                    if !visible.isEmpty {
+                        let all = visible.isSubset(of: state.selected)
+                        Button(all ? "取消选择当前结果" : "选择当前结果 · \(visible.count) 项") {
+                            if all { state.selected.subtract(visible) } else { state.selected.formUnion(visible) }
+                        }
+                    }
+                    if !state.remaining.isEmpty { Button("只选未完成项") { state.selected = state.remaining } }
+                    if !state.failed.isEmpty { Button("只选失败项") { state.selected = state.failed } }
+                    if !state.selected.isEmpty { Button("清空选择") { state.selected.removeAll() } }
+                } label: { Label("选择", systemImage: "checklist") }
+                if !plan.states.isEmpty {
+                    let fresh = plan.states.intersection(plan.jobs)
+                    let states = fresh.isEmpty ? plan.states : fresh
+                    Button { showPreview(states) } label: {
+                        Label("AI 分析状态变更 · \(states.count) 项", systemImage: "square.stack.3d.up")
+                    }
                 }
-                if !report.diagnoses.isEmpty {
-                    Button("选择进服诊断") { state.selected = Set(report.diagnoses.map(\.id)) }
+                if !plan.diagnoses.isEmpty {
+                    Button { showPreview(plan.diagnoses) } label: {
+                        Label("AI 诊断进服风险 · \(plan.diagnoses.count) 个模组", systemImage: "stethoscope")
+                    }
                 }
-                if !report.retries.isEmpty {
-                    Button("重新转换已应用项") { state.selected = Set(report.retries.map(\.id)) }
-                }
-                Button("按模组挑选") { search = ""; filter = 2 }
-                if !state.pending.isEmpty {
-                    Button("只选未完成项") { state.selected = state.pending }
-                }
-                if !state.failures.isEmpty {
-                    Button("只选失败项") { state.selected = Set(state.failures.keys).intersection(report.available.map(\.id)) }
-                }
-                if hasSelection { Button("清空选择") { state.selected = [] } }
-            } label: { Label("选择", systemImage: "checklist") }
-            Button {
-                if !hasSelection { state.selected = resume ? state.pending : Set(initial.map(\.id)) }
-                preview = true
-            } label: {
-                Label(resume ? "继续处理 · \(count) 项" : (hasSelection ? "预览所选 · \(count) 项" : (retry ? "重新转换 · \(count) 项" : "预览 AI 辅助 · \(count) 项")),
-                      systemImage: "wand.and.stars").frame(maxWidth: .infinity, minHeight: 30)
             }
-            .buttonStyle(.borderedProminent)
-            .accessibilityIdentifier("fabric.semantic.preview")
-        }.padding(.horizontal).padding(.vertical, 10).background(.regularMaterial)
+        }
+        Section {
+            Button { state.refresh() } label: { Label("重新分析", systemImage: "arrow.clockwise") }
+                .accessibilityIdentifier("fabric.semantic.inspect")
+            if state.profile == "1.21.1" {
+                Button {
+                    closeSearch()
+                    filter = 4
+                    state.refresh()
+                } label: { Label("分析状态变更", systemImage: "square.stack.3d.up") }
+                .accessibilityIdentifier("fabric.semantic.states")
+            }
+            Button {
+                document = FabricReportDocument(report, importFailures: imports.count)
+                exporting = true
+            } label: { Label("导出完整报告", systemImage: "square.and.arrow.up") }
+            .accessibilityIdentifier("fabric.semantic.export")
+        }
+        if !state.pending.isEmpty {
+            Button("清除未完成记录", role: .destructive) { state.discardPending() }
+        }
+        if !report.appliedIDs.isEmpty {
+            Button("恢复全部默认方案", role: .destructive) { reset = true }
+        }
+    }
+}
+
+private struct FabricBarHeight: PreferenceKey {
+    static var defaultValue: CGFloat { 0 }
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+private struct FabricAssistanceGlass: ViewModifier {
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+
+    func body(content: Content) -> some View {
+        Group {
+            if opaque {
+                content.background(Color(uiColor: .secondarySystemGroupedBackground), in: Capsule())
+            } else if #available(iOS 26.0, *) {
+                content.glassEffect(.regular, in: Capsule())
+            } else {
+                content.background(.regularMaterial, in: Capsule())
+                    .overlay(Capsule().strokeBorder(.white.opacity(0.3), lineWidth: 0.8))
+            }
+        }
+        .shadow(color: .black.opacity(0.09), radius: 8, y: 3)
+    }
+}
+
+private struct FabricConversionButton: View {
+    let accent: UIColor
+    let summary: String
+    let preview: () -> Void
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+    @Environment(\.colorScheme) private var scheme
+
+    private var ink: Color {
+        guard enabled else { return .secondary }
+        let traits = UITraitCollection(userInterfaceStyle: scheme == .dark ? .dark : .light)
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0
+        accent.resolvedColor(with: traits).getRed(&r, green: &g, blue: &b, alpha: nil)
+        return 0.299 * r + 0.587 * g + 0.114 * b > 0.55 ? .black : .white
+    }
+
+    var body: some View {
+        Button(action: preview) {
+            Image(systemName: "wand.and.stars")
+                .font(.system(size: 22, weight: .medium))
+                .foregroundStyle(ink)
+                .frame(width: 54, height: 54)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .background {
+            let tint = Color(uiColor: accent)
+            if !enabled {
+                Circle().fill(Color(uiColor: .secondarySystemGroupedBackground))
+            } else if opaque {
+                Circle().fill(tint)
+            } else if #available(iOS 26.0, *) {
+                Color.clear.glassEffect(.regular.tint(tint).interactive(), in: Circle())
+            } else {
+                Circle().fill(.regularMaterial).overlay(Circle().fill(tint.opacity(0.9)))
+            }
+        }
+        .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
+        .accessibilityLabel("开始转换")
+        .accessibilityValue(summary)
+        .accessibilityHint("预览所选任务，确认后开始")
+        .accessibilityIdentifier("fabric.semantic.preview")
+    }
+}
+
+private struct FabricAssistanceBar: View {
+    let level: FabricAssistanceLevel
+    let tasks: Int
+    let change: (FabricAssistanceLevel) -> Void
+
+    var body: some View {
+        let count = FabricAssistanceLevel.allCases.count
+        let position = Binding<Double>(get: { Double(level.rawValue) }, set: { value in
+            if let next = FabricAssistanceLevel(rawValue: Int(value.rounded())) { change(next) }
+        })
+        return VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                badge("\(level.rawValue + 1)/\(count) \(level.title)")
+                Spacer(minLength: 0)
+                badge("\(tasks)项")
+            }
+            .accessibilityHidden(true)
+            .allowsHitTesting(false)
+            Group {
+                if #available(iOS 26.0, *) {
+                    Slider(value: position, in: 0...Double(count - 1), step: 1,
+                           label: { Text("AI 辅助程度") }, tick: { SliderTick($0) })
+                        .labelsHidden()
+                } else {
+                    Slider(value: position, in: 0...Double(count - 1), step: 1)
+                }
+            }
+            .padding(.horizontal, 18).frame(minHeight: 54)
+            .modifier(FabricAssistanceGlass())
+            .accessibilityLabel("AI 辅助程度")
+            .accessibilityValue("\(level.rawValue + 1) 档，\(level.title)，\(level.detail)，\(tasks)项")
+            .accessibilityIdentifier("fabric.semantic.level")
+        }
+        .frame(maxWidth: 520)
+    }
+
+    private func badge(_ text: String) -> some View {
+        Text(verbatim: text)
+            .font(.subheadline.weight(.semibold)).monospacedDigit()
+            .lineLimit(1).minimumScaleFactor(0.75)
+            .padding(.horizontal, 14).padding(.vertical, 8)
+            .modifier(FabricAssistanceGlass())
     }
 }
 
 private struct FabricModRow: View {
     let mod: FabricAnalysis.Mod
-    let selected: Set<String>
-    let diagnosis: FabricAnalysis.Job?
-    let advice: [String: FabricAnalysis.Choice]
+    let available: Int
+    let selected: Int
+    let hasAdvice: Bool
 
     var body: some View {
-        let n = mod.features.filter { $0.canConvert && selected.contains($0.id) }.count + (diagnosis.map { selected.contains($0.id) ? 1 : 0 } ?? 0)
-        let available = mod.features.filter(\.canConvert).count + (diagnosis == nil ? 0 : 1)
         let lead = mod.features.first { $0.affects_join } ?? mod.features.first { $0.unresolved }
         let icon = mod.joinRisk ? "exclamationmark.triangle.fill" : (mod.unresolved ? "info.circle.fill" : "checkmark.circle.fill")
         let color: Color = mod.joinRisk ? .orange : (mod.unresolved ? .secondary : .green)
@@ -603,8 +850,8 @@ private struct FabricModRow: View {
                     .font(.caption).foregroundStyle(.secondary).lineLimit(2)
             }
             Spacer(minLength: 4)
-            if available > 0 || n > 0 {
-                Text(n > 0 ? "已选 \(n)" : (diagnosis.flatMap { advice[$0.id] } == nil ? "AI \(available)" : "查看建议"))
+            if available > 0 || hasAdvice {
+                Text(selected > 0 ? "已选 \(selected)" : (hasAdvice ? "查看建议" : "AI \(available)"))
                     .font(.caption.weight(.semibold)).foregroundColor(.accentColor)
                     .padding(.horizontal, 8).padding(.vertical, 4)
                     .background(Color.accentColor.opacity(0.09), in: Capsule())
@@ -615,14 +862,32 @@ private struct FabricModRow: View {
 
 private struct FabricModDetail: View {
     @ObservedObject var state: FabricReviewState
+    let index: Int
     let modID: String
     let action: (String) -> Void
     private typealias Feature = FabricAnalysis.Feature
     var body: some View {
         List {
-            if let mod = state.report?.mods.first(where: { $0.id == modID }) {
+            if let report = state.report, report.mods.indices.contains(index), report.mods[index].id == modID {
+                let mod = report.mods[index]
+                let review = report.reviews[index]
+                let offers = mod.offers.filter { state.plan.jobs.contains($0.id) }
                 if !mod.version.isEmpty { Text(verbatim: "版本 " + mod.version).foregroundStyle(.secondary) }
-                if let job = mod.diagnosis(profile: state.profile) {
+                if state.plan.reviews.contains(review.id) || state.advice[review.id] != nil || state.failures[review.id] != nil {
+                    Section("AI 模组分析") {
+                        if let guidance = state.advice[review.id]?.guidance {
+                            Text(verbatim: guidance).font(.callout).textSelection(.enabled)
+                        } else {
+                            Text("根据本机提取的资源、依赖和运行限制给出核对建议。")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
+                        if state.plan.reviews.contains(review.id) {
+                            Toggle("选中模组分析，返回报告预览", isOn: selection(review.id)).disabled(state.busy)
+                        }
+                        if let failure = state.failures[review.id] { Text(failure).foregroundColor(.orange) }
+                    }
+                }
+                if let job = report.diagnoses.first(where: { $0.id == mod.diagnosisID }) {
                     Section("AI 进服诊断") {
                         if let suggestion = state.advice[job.id] {
                             Text(suggestion.guidance ?? "模型没有给出可用建议。").font(.callout).textSelection(.enabled)
@@ -631,20 +896,22 @@ private struct FabricModDetail: View {
                             $0.role.flatMap { FabricAnalysis.JoinAction(rawValue: $0) }
                         }
                         steps(mod, suggestion: suggestedAction)
-                        Toggle("选中诊断，返回报告预览", isOn: selection(job.id)).disabled(state.busy)
+                        if state.plan.diagnoses.contains(job.id) {
+                            Toggle("选中诊断，返回报告预览", isOn: selection(job.id)).disabled(state.busy)
+                        }
                         if let failure = state.failures[job.id] { Text(failure).foregroundColor(.orange) }
                     }
                 }
                 group("可能影响进服", mod.features.filter(\.affects_join))
                 group("兼容性说明", mod.features.filter { !$0.affects_join && $0.unresolved })
-                if !mod.offers.isEmpty {
-                    let ids = Set(mod.offers.map(\.id))
+                if !offers.isEmpty {
+                    let ids = Set(offers.map(\.id))
                     let all = ids.isSubset(of: state.selected)
                     Section {
                         Button(all ? "取消本模组的选择" : "选中本模组全部 \(ids.count) 项") {
                             if all { state.selected.subtract(ids) } else { state.selected.formUnion(ids) }
                         }.disabled(state.busy)
-                        ForEach(mod.offers, id: \.id) { item in
+                        ForEach(offers, id: \.id) { item in
                             VStack(alignment: .leading, spacing: 4) {
                                 Toggle(isOn: Binding(get: { state.selected.contains(item.id) }, set: { flag in
                                     if flag { state.selected.insert(item.id) } else { state.selected.remove(item.id) }
@@ -679,9 +946,9 @@ private struct FabricModDetail: View {
                 Text("先备份对应模组，再移走冲突的版本。请勿同时启用两个版本。更换 JAR 后请重新分析状态变更。")
                     .font(.footnote).foregroundStyle(.secondary)
             }
-            if dependency.id != mod.id, state.report?.mods.contains(where: { $0.id == dependency.id }) == true {
+            if dependency.id != mod.id, let target = state.report?.mods.firstIndex(where: { $0.id == dependency.id }) {
                 NavigationLink("查看 \(dependency.id) 的版本和风险") {
-                    FabricModDetail(state: state, modID: dependency.id, action: action)
+                    FabricModDetail(state: state, index: target, modID: dependency.id, action: action)
                 }
             }
         }
@@ -690,7 +957,7 @@ private struct FabricModDetail: View {
                 Label(dependency.map { "导入兼容的 \($0.id) JAR" } ?? "导入原始 JAR", systemImage: "square.and.arrow.down")
             }.disabled(state.busy)
         }
-        let localLayouts = mod.offers.filter { $0.id.hasPrefix("state-layout/") }
+        let localLayouts = mod.offers.filter { state.plan.jobs.contains($0.id) && $0.id.hasPrefix("state-layout/") }
         if suggestion == .applyLocalStateLayouts, !localLayouts.isEmpty {
             Button {
                 state.selected.formUnion(localLayouts.map { $0.id })
@@ -724,7 +991,7 @@ private struct FabricModDetail: View {
                                         .font(.caption.monospaced()).textSelection(.enabled)
                                 }
                             }
-                            if feature.canConvert {
+                            if state.plan.retries.contains(feature.id) {
                                 Toggle("重新转换此项", isOn: selection(feature.id)).disabled(state.busy)
                                 if let failure = state.failures[feature.id] { Text(failure).foregroundColor(.orange) }
                             }
@@ -793,9 +1060,14 @@ private struct FabricConfirmPage: View {
                     if let issue { Text(issue).font(.footnote).foregroundColor(.orange) }
                 } header: { Text("使用模型") }
                 Section {
-                    Text("\(batch.ids.count) 项功能 · 合并为 \(batch.groups.count) 次推理")
+                    Text("\(batch.ids.count) 项任务 · 合并为 \(batch.groups.count) 次推理")
                     if batch.groups.contains(where: { $0.jobs.contains { $0.id.hasPrefix("state-layout/") } }) {
-                        Text("状态任务会分析注入方法、调用链、属性和配置条件。每项校验失败最多自动修正 2 次，在线服务可能另计费用。网络错误不会自动重试。")
+                        Text("状态任务会分析注入方法、调用链、属性和配置条件。")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    Text("最多 \(settings.parallelism) 路并行。网络中断、超时或临时限流最多重试 5 次。状态和分析建议格式错误最多修正 2 次，在线服务可能另计费用。")
+                    if batch.reviewCount > 0 {
+                        Text("逐个分析 \(batch.reviewCount) 个模组。模型会收到各模组的版本、资源、依赖和功能摘要。分析建议可在详情查看，不会直接改写转换结果。")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                     if batch.diagnosisCount > 0 {
@@ -808,7 +1080,12 @@ private struct FabricConfirmPage: View {
                          ? "所选服务商将收到下方的提示与提取片段，可能包含模组名称与版本、进服风险摘要、类名、方法名、枚举常量名、资源名、模型部件、外观候选和方块行为统计。费用和留存规则由服务商决定。不会上传 JAR、账号、服务器数据、表单输入或存档。"
                          : "相同的证据只处理一次，每项结果都要通过本地验证。可以随时停止。")
                         .font(.footnote)
-                    DisclosureGroup("共同提示词") { snippet(FabricModel.prompt) }
+                    if batch.reviewCount < batch.ids.count {
+                        DisclosureGroup("转换与诊断提示词") { snippet(FabricModel.prompt) }
+                    }
+                    if batch.reviewCount > 0 {
+                        DisclosureGroup("模组分析提示词") { snippet(FabricModel.reviewPrompt) }
+                    }
                     DisclosureGroup("查看全部输入片段") {
                         ForEach(batch.groups.indices, id: \.self) { i in
                             let group = batch.groups[i]

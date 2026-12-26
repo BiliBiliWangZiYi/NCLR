@@ -491,6 +491,8 @@ private struct LauncherRow: Identifiable {
     let index: Int
     let current: Bool
     let enabled: Bool
+    let converted: Bool
+    let stateReport: Bool
     let warning: Bool
     let icon: UIImage?
     let canEdit: Bool
@@ -506,6 +508,8 @@ private struct LauncherRow: Identifiable {
         index = record["index"] as? Int ?? 0
         current = record["current"] as? Bool ?? false
         enabled = record["enabled"] as? Bool ?? false
+        converted = record["converted"] as? Bool ?? false
+        stateReport = record["stateReport"] as? Bool ?? false
         warning = record["warning"] as? Bool ?? false
         icon = record["icon"] as? UIImage
         canEdit = record["canEdit"] as? Bool ?? false
@@ -1114,6 +1118,8 @@ private struct LauncherPage: View {
     @State private var showingModelSettings = false
     @State private var modelTitle = FabricModelSettings().title
     @State private var selectingMods = false
+    @AppStorage("nclr.mods.native.expanded") private var nativeExpanded = true
+    @AppStorage("nclr.mods.converted.expanded") private var convertedExpanded = true
     @State private var selectedModIDs: Set<String> = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -1542,12 +1548,48 @@ private struct LauncherPage: View {
                         .padding(.vertical, 18)
                 }
             }
-            ForEach(model.rows) { row in
-                card {
-                    if selectingMods {
-                        selectableMod(row)
-                    } else {
-                        resourceControls(row)
+            if page == "mods" {
+                ForEach(model.rows.filter { $0.stateReport }) { row in
+                    card {
+                        if selectingMods { selectableMod(row) } else { resourceControls(row) }
+                    }
+                }
+                modGroup("原生 HMOD", converted: false, expanded: $nativeExpanded)
+                modGroup("JAR 自动转换", converted: true, expanded: $convertedExpanded)
+            } else {
+                ForEach(model.rows) { row in card { resourceControls(row) } }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func modGroup(_ name: String, converted: Bool, expanded: Binding<Bool>) -> some View {
+        let rows = model.rows.filter { !$0.stateReport && $0.converted == converted }
+        if !rows.isEmpty {
+            HStack(spacing: 8) {
+                Button {
+                    withAnimation { expanded.wrappedValue.toggle() }
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: expanded.wrappedValue ? "chevron.down" : "chevron.right")
+                            .frame(width: 16)
+                        text(name, 15, .semibold, "title")
+                        text(String(rows.count), 13, .regular, "detail")
+                        Spacer(minLength: 0)
+                    }.frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .accessibilityValue(expanded.wrappedValue ? "已展开" : "已折叠")
+                .accessibilityIdentifier(converted ? "nclr.mods.jar" : "nclr.mods.native")
+                if converted && !selectingMods {
+                    Button { model.action("reloadJars", [:]) } label: {
+                        Label("重载 JAR", systemImage: "arrow.clockwise").frame(minHeight: 44)
+                    }.accessibilityIdentifier("nclr.mods.reloadJars")
+                }
+            }.buttonStyle(.plain).foregroundColor(model.color("accent")).padding(.horizontal, 8)
+            if expanded.wrappedValue {
+                ForEach(rows) { row in
+                    card {
+                        if selectingMods { selectableMod(row) } else { resourceControls(row) }
                     }
                 }
             }

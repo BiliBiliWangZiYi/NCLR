@@ -22,6 +22,10 @@ struct Symbols {
     settings: BTreeMap<(&'static str, &'static str), &'static str>,
     calls_super: BTreeSet<&'static str>,
 }
+pub fn vanilla_instance_class(block: &str) -> Option<&'static str> {
+    symbols().classes.get(block).copied()
+}
+
 fn symbols() -> &'static Symbols {
     static TABLE: std::sync::OnceLock<Symbols> = std::sync::OnceLock::new();
     TABLE.get_or_init(|| {
