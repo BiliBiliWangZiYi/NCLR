@@ -1686,6 +1686,23 @@ pub(super) fn binding(
             let items = json_array_mut(vm, o)?;
             I(items.contains(&needle) as i32)
         }
+        (JSON_ARRAY, "forEach", [consumer]) => {
+            let items = json_array_mut(vm, o)?;
+            for item in &items {
+                let value = json_vm(vm, item)?;
+                vm.apply(h, *consumer, &[value])?;
+            }
+            Void
+        }
+        (JSON_OBJECT, "forEach", [consumer]) => {
+            let map = json_object_mut(vm, o)?;
+            for (key, item) in map {
+                let key = vm.string(&key)?;
+                let value = json_vm(vm, &item)?;
+                vm.apply(h, *consumer, &[key, value])?;
+            }
+            Void
+        }
         (JSON_ARRAY, "iterator", []) => {
             let items = json_array_mut(vm, o)?;
             let mut values = Vec::new();
