@@ -48,7 +48,7 @@ pub(super) fn binary_name(name: &str) -> bool {
 pub(super) fn generated_path(path: &str) -> bool {
     matches!(
         path,
-        "entrypoints.json" | "classes.json" | "analysis.json" | "services.json" | "mixins.json"
+        "entrypoints.json" | "classes.json" | "analysis.json" | "services.json" | "mixins.json" | "vanilla.json"
     ) || path
         .strip_prefix("classes/")
         .and_then(|p| p.strip_suffix(".class"))
@@ -215,6 +215,24 @@ fn read_program(
             if let Err(e) = classes.register_service(&name, &provider.replace('.', "/")) {
                 log::warn!("Fabric runtime {owner}: skipped {service} provider {provider}: {e}");
             }
+        }
+    }
+    let overlay_path = format!("assets/{owner}/nclr/fabric_runtime/vanilla.json");
+    if m.content.files.binary_search(&overlay_path).is_ok() {
+        let bytes = m.content.reader()?.read(&overlay_path)?;
+        if bytes.len() > 512 * 1024 {
+            return Err("oversized vanilla overlay index".into());
+        }
+        let overlays: BTreeMap<String, Vec<(String, String)>> =
+            serde_json::from_slice(&bytes).map_err(|_| "malformed vanilla overlay index")?;
+        if overlays.len() > 256 {
+            return Err("vanilla overlay limit".into());
+        }
+        for (class, methods) in overlays {
+            if methods.len() > 4096 {
+                return Err("vanilla overlay method limit".into());
+            }
+            classes.set_overlay_methods(&class, methods);
         }
     }
     let fs = m
@@ -539,6 +557,7 @@ mod tests {
     #[test]
     fn private_paths_are_exact_and_portable() {
         assert!(generated_path(&format!("classes/{}.class", "a".repeat(64))));
+        assert!(generated_path("vanilla.json"));
         for name in [
             "../bad.class",
             "entrypoints.json/info",

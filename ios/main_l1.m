@@ -72,6 +72,8 @@ extern void horizon_ios_set_java_native_profile(const char *profile);
 extern char *horizon_ios_validate_fabric_report(const char *home, const char *profile,
                                               const char *path, const char *resources);
 extern char *horizon_ios_convert_fabric_item(const char *input, const char *output, uint8_t *duck);
+extern char *horizon_ios_convert_fabric_item_with_client(const char *input, const char *output,
+                                                        const char *client_jar, uint8_t *duck);
 extern uint8_t horizon_ios_fabric_codec_upgrade(const char *installed, const char *converted);
 extern void nclr_community_free(char *result);
 extern int horizon_ios_run(const char *resources, const char *game_dir);
@@ -5917,8 +5919,10 @@ static BOOL NCLRMergePackLines(NSString *from, NSString *to, NSArray<NSString *>
             return nil;
         }
         uint8_t duck = 0;
-        char *failure = horizon_ios_convert_fabric_item(jar.fileSystemRepresentation,
-                                                       temporary.fileSystemRepresentation, &duck);
+        NSString *clientJar = [NCLRDocuments() stringByAppendingPathComponent:@".nclr-cache/client.jar"];
+        char *failure = horizon_ios_convert_fabric_item_with_client(
+            jar.fileSystemRepresentation, temporary.fileSystemRepresentation,
+            clientJar.fileSystemRepresentation, &duck);
         if (failure) {
             if (error) *error = [NSString stringWithUTF8String:failure];
             nclr_community_free(failure);

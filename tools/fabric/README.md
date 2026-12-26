@@ -155,9 +155,16 @@ python3 tools/fabric/state_report.py pack "$GAME/nclr-states.tsv" "$WORK/Fabric-
 
 ### 受限 Mixin 子集
 
-通用转换器在导入时读取 `fabric.mod.json` 的 Mixin 配置，只对转换包类池中存在的目标类应用受限子集：`@Accessor`、`@Invoker`、`@Shadow`，以及 `HEAD`/`RETURN`/`TAIL`/`INVOKE` 注入点的简单 `@Inject` 和 `INVOKE` 目标的 `@Redirect`。`@Inject` 支持 `CallbackInfo`/`CallbackInfoReturnable`、目标参数捕获和取消；`@Redirect` 要求处理器静态性与目标方法一致。
+通用转换器在导入时读取 `fabric.mod.json` 的 Mixin 配置，对转换包类池中的目标类应用受限子集。提供匹配版本的原版 `client.jar` 时，转换器会把 Mixin 指向的原版类按预算加入类池（最多 256 个目标、总计 4 MiB、单类 512 KiB）。转换后的原版类以 overlay 方式保存：被修改的方法执行转换后的字节码，未修改的方法回退到宿主绑定。
 
-`@Overwrite`、`@ModifyVariable`、MixinExtras 等未支持注解、类池外的目标（包括原版 Minecraft 类）、构造器、静态初始化块、继承成员和复杂选择器会跳过并记录诊断，不会猜测执行。Mixin 类本身仍保留在转换包中；修改后的目标类在写入前会重新校验。
+- `@Accessor`、`@Invoker`（含 `@Invoker("<init>")` 构造器工厂）生成字段和方法访问器。
+- `@Shadow` 字段和方法解析到目标成员（包括继承成员），并重写复制方法中的引用。
+- `@Inject` 支持 `HEAD`/`RETURN`/`TAIL`/`INVOKE`/`FIELD` 注入点、`CallbackInfo`/`CallbackInfoReturnable`、目标参数捕获和取消；支持单个默认 `@Slice` 的 `from`/`to`。
+- `@Redirect` 支持 `INVOKE`/`FIELD` 目标，要求处理器静态性与目标方法一致。
+- `@Overwrite`、`@Unique`、`@Mutable`、`@ModifyVariable`（`HEAD`/`RETURN`/`TAIL`/`STORE`/`LOAD`）、`@ModifyArg`、`@ModifyReturnValue`、`@ModifyExpressionValue`、`@WrapOperation`、`@WrapMethod`、`@Local`、`@Coerce` 覆盖常见 MixinExtras 写法，并支持构造器、`<clinit>` 合并、字段初始化器和接口目标。
+- 转换包在 `assets/<模组 ID>/nclr/fabric_runtime/vanilla.json` 记录被修改的原版方法；运行时据此决定哪些 overlay 方法执行转换后的代码。
+
+`@ModifyArgs`、`@ModifyConstant`、`@ModifyReceiver`、`@WrapWithCondition`、`@Desc` 目标选择器、命名切片等未支持注解或选择器，以及类池外的目标会跳过并记录诊断，不会猜测执行。Mixin 类本身仍保留在转换包中；修改后的目标类在写入前会重新校验。原版 overlay 路径保持有界，不会执行任意原版静态初始化。
 
 ### 运行时状态声明（Mixin 替代）
 

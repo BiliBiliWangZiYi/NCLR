@@ -86,14 +86,16 @@ The regression suite includes the following checks.
 
 ## Bounded Mixin subset
 
-At import time the generic converter reads Fabric mixin configs and applies a bounded subset to classes that are present in the imported class pool:
+At import time the generic converter reads Fabric mixin configs and applies a bounded subset to classes in the imported class pool. When the importer is given the matching vanilla client JAR, mixin targets from that JAR are added to the pool under a bounded budget (at most 256 targets, 4 MiB total and 512 KiB per class). Transformed vanilla classes are stored as overlays: modified methods execute the transformed bytecode, while unmodified methods fall back to host bindings.
 
-- `@Accessor` and `@Invoker` generate field and method accessors on the target class.
-- `@Shadow` fields and methods resolve to target members; references in copied mixin methods are rewritten.
-- `@Inject` supports `HEAD`, `RETURN`, `TAIL` and `INVOKE` points with `CallbackInfo` / `CallbackInfoReturnable`, optional target argument capture and cancellation.
-- `@Redirect` supports `INVOKE` targets with static or instance handlers matching the target method's staticness.
+- `@Accessor` and `@Invoker` generate field and method accessors on the target class, including `@Invoker("<init>")` constructor factories.
+- `@Shadow` fields and methods resolve to target members, including inherited members; references in copied mixin methods are rewritten.
+- `@Inject` supports `HEAD`, `RETURN`, `TAIL`, `INVOKE` and `FIELD` points with `CallbackInfo` / `CallbackInfoReturnable`, optional target argument capture and cancellation; a single default `@Slice` with `from`/`to` is supported.
+- `@Redirect` supports `INVOKE` and `FIELD` targets with static or instance handlers matching the target method's staticness.
+- `@Overwrite`, `@Unique`, `@Mutable`, `@ModifyVariable` (`HEAD`/`RETURN`/`TAIL`/`STORE`/`LOAD`), `@ModifyArg`, `@ModifyReturnValue`, `@ModifyExpressionValue`, `@WrapOperation`, `@WrapMethod`, `@Local` and `@Coerce` cover common MixinExtras patterns, including constructors, `<clinit>` merging, field initializers and interface targets.
+- The package records modified vanilla methods in `assets/<id>/nclr/fabric_runtime/vanilla.json`; the runtime uses that index to decide which overlay methods execute transformed code.
 
-Unsupported annotations (`@Overwrite`, `@ModifyVariable`, MixinExtras, and similar), targets outside the imported class pool (including vanilla Minecraft classes), constructors, static initializers, inherited target members and complex selectors are skipped with diagnostics instead of being guessed. Mixin classes remain in the package; transformed target classes are validated before the package is written.
+Unsupported annotations (`@ModifyArgs`, `@ModifyConstant`, `@ModifyReceiver`, `@WrapWithCondition`, `@Desc` target selectors, named slices, and similar), targets outside the available class pool and unsupported selectors are skipped with diagnostics instead of being guessed. Mixin classes remain in the package; transformed target classes are validated before the package is written. The overlay path is bounded and does not execute arbitrary vanilla static initializers.
 
 ## Deliberate boundary
 

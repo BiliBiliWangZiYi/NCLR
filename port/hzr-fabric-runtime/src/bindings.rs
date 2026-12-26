@@ -382,6 +382,11 @@ impl Bindings for Host {
                 vm.set(o, "returnValue", Null)?;
                 Void
             }
+            (CALLBACK_RETURNABLE, "<init>", [_, _, value]) => {
+                vm.set(o, "cancelled", I(0))?;
+                vm.set(o, "returnValue", *value)?;
+                Void
+            }
             (CALLBACK_INFO | CALLBACK_RETURNABLE, "cancel", []) => {
                 vm.set(o, "cancelled", I(1))?;
                 Void
@@ -391,11 +396,36 @@ impl Bindings for Host {
                 I(cancelled)
             }
             (CALLBACK_RETURNABLE, "setReturnValue", [value]) => {
+                vm.set(o, "cancelled", I(1))?;
                 vm.set(o, "returnValue", *value)?;
                 Void
             }
             (CALLBACK_RETURNABLE, "getReturnValue", []) => {
                 vm.obj(o)?.get("returnValue").unwrap_or(Null)
+            }
+            (CALLBACK_RETURNABLE, "getReturnValueI", []) => {
+                let value = vm.obj(o)?.get("returnValue").unwrap_or(Null);
+                I(if value == Null { 0 } else { value.int().unwrap_or(0) })
+            }
+            (CALLBACK_RETURNABLE, "getReturnValueZ", []) => {
+                let value = vm.obj(o)?.get("returnValue").unwrap_or(Null);
+                I(i32::from(value != Null && value.boolean().unwrap_or(false)))
+            }
+            (CALLBACK_RETURNABLE, "getReturnValueB" | "getReturnValueC" | "getReturnValueS", []) => {
+                let value = vm.obj(o)?.get("returnValue").unwrap_or(Null);
+                I(if value == Null { 0 } else { value.int().unwrap_or(0) })
+            }
+            (CALLBACK_RETURNABLE, "getReturnValueJ", []) => {
+                let value = vm.obj(o)?.get("returnValue").unwrap_or(Null);
+                J(if value == Null { 0 } else { value.long().unwrap_or(0) })
+            }
+            (CALLBACK_RETURNABLE, "getReturnValueF", []) => {
+                let value = vm.obj(o)?.get("returnValue").unwrap_or(Null);
+                F(if value == Null { 0.0 } else { value.float().unwrap_or(0.0) })
+            }
+            (CALLBACK_RETURNABLE, "getReturnValueD", []) => {
+                let value = vm.obj(o)?.get("returnValue").unwrap_or(Null);
+                D(if value == Null { 0.0 } else { value.double().unwrap_or(0.0) })
             }
             (ID, "fromNamespaceAndPath", [ns, path]) => {
                 vm.intern(ID, &format!("{}:{}", vm.text(*ns)?, vm.text(*path)?))?

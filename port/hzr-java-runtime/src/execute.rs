@@ -196,6 +196,14 @@ impl Vm {
             if count > 64 {
                 return Err("inheritance depth".into());
             }
+            if cl.index(&target).is_some()
+                && self
+                    .classes
+                    .is_overlay_unmodified(&target.owner, &target.name, &target.desc)
+            {
+                native_parent = None;
+                break;
+            }
             if let Some(index) = cl.index(&target) {
                 let method = &cl.file.methods[index];
                 if method.access & 0x400 != 0 {
