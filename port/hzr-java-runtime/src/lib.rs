@@ -3,11 +3,13 @@
 #![forbid(unsafe_code)]
 mod class;
 mod execute;
+mod fs;
 mod ir;
 mod math;
 mod standard;
 mod vm;
 pub use class::{Classes, Method, Signature};
+pub use fs::VirtualFs;
 pub use vm::{Bindings, Lambda, Limits, Object, Value, Vm};
 
 pub type Result<T> = std::result::Result<T, Error>;
