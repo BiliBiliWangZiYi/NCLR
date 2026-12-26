@@ -10,6 +10,8 @@ pub const MAX_FILE: usize = 1024 * 1024;
 pub const MAX_FILES: usize = 4096;
 pub const MAX_WATCHES: usize = 64;
 pub const MAX_WATCH_EVENTS: usize = 256;
+pub const MAX_XATTR: usize = MAX_FILE;
+pub const MAX_XATTRS: usize = 64;
 
 #[derive(Clone, Debug)]
 pub struct FsMetadata {
@@ -103,6 +105,10 @@ pub struct OpenOptions {
     pub truncate: bool,
     pub create: bool,
     pub create_new: bool,
+    pub delete_on_close: bool,
+    pub sync: bool,
+    pub dsync: bool,
+    pub sparse: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -120,6 +126,7 @@ pub struct VirtualFs {
     dirs: BTreeSet<String>,
     symlinks: BTreeMap<String, String>,
     meta: BTreeMap<String, FsMetadata>,
+    xattrs: BTreeMap<String, BTreeMap<String, Vec<u8>>>,
     temp_counter: u64,
 }
 
@@ -752,6 +759,31 @@ impl VirtualFs {
         }
     }
 
+    fn clear_xattrs(&mut self, path: &str) {
+        self.xattrs.remove(path);
+        let prefix = format!("{path}/");
+        self.xattrs.retain(|key, _| !key.starts_with(&prefix));
+    }
+
+    fn move_xattrs(&mut self, from: &str, to: &str) {
+        let prefix = format!("{from}/");
+        let moved: Vec<_> = self
+            .xattrs
+            .iter()
+            .filter(|(key, _)| *key == from || key.starts_with(&prefix))
+            .map(|(key, attrs)| (key.clone(), attrs.clone()))
+            .collect();
+        for (key, attrs) in moved {
+            self.xattrs.remove(&key);
+            let new_key = if key == from {
+                to.to_owned()
+            } else {
+                format!("{to}{}", &key[from.len()..])
+            };
+            self.xattrs.insert(new_key, attrs);
+        }
+    }
+
     pub fn remove(&mut self, path: &str) -> Result<bool, String> {
         let Some(path) = Self::normalize(path) else {
             return Err("invalid path".into());
@@ -767,12 +799,14 @@ impl VirtualFs {
             } else {
                 std::fs::remove_file(real).map_err(|e| e.to_string())?;
             }
+            self.clear_xattrs(&path);
             return Ok(true);
         }
         let mut removed = self.files.remove(&path).is_some();
         removed |= self.dirs.remove(&path);
         removed |= self.symlinks.remove(&path).is_some();
         removed |= self.meta.remove(&path).is_some();
+        removed |= self.xattrs.remove(&path).is_some();
         let prefix = format!("{path}/");
         let keys: Vec<_> = self
             .files
@@ -783,6 +817,7 @@ impl VirtualFs {
         for key in keys {
             self.files.remove(&key);
             self.meta.remove(&key);
+            self.xattrs.remove(&key);
             removed = true;
         }
         let dirs: Vec<_> = self
@@ -794,6 +829,7 @@ impl VirtualFs {
         for key in dirs {
             self.dirs.remove(&key);
             self.meta.remove(&key);
+            self.xattrs.remove(&key);
             removed = true;
         }
         let links: Vec<_> = self
@@ -805,6 +841,7 @@ impl VirtualFs {
         for key in links {
             self.symlinks.remove(&key);
             self.meta.remove(&key);
+            self.xattrs.remove(&key);
             removed = true;
         }
         Ok(removed)
@@ -832,10 +869,12 @@ impl VirtualFs {
             } else {
                 std::fs::remove_file(real).map_err(|e| e.to_string())?;
             }
+            self.clear_xattrs(&path);
             return Ok(true);
         }
         if self.files.remove(&path).is_some() || self.symlinks.remove(&path).is_some() {
             self.meta.remove(&path);
+            self.xattrs.remove(&path);
             return Ok(true);
         }
         if self.dirs.contains(&path) {
@@ -848,6 +887,7 @@ impl VirtualFs {
             }
             self.dirs.remove(&path);
             self.meta.remove(&path);
+            self.xattrs.remove(&path);
             return Ok(true);
         }
         if self.memory_metadata(&path).is_some_and(|meta| meta.is_dir) {
@@ -898,14 +938,21 @@ impl VirtualFs {
                 _ => error.to_string(),
             };
             if atomic {
-                return std::fs::rename(source, target).map_err(map_rename);
+                std::fs::rename(source, target).map_err(map_rename)?;
+                self.clear_xattrs(&to);
+                self.move_xattrs(&from, &to);
+                return Ok(());
             }
             if std::fs::rename(source, target).is_ok() {
+                self.clear_xattrs(&to);
+                self.move_xattrs(&from, &to);
                 return Ok(());
             }
             let data = std::fs::read(source).map_err(|e| e.to_string())?;
             std::fs::write(target, data).map_err(|e| e.to_string())?;
             std::fs::remove_file(source).map_err(|e| e.to_string())?;
+            self.clear_xattrs(&to);
+            self.move_xattrs(&from, &to);
             return Ok(());
         }
         if self.exists(&to) || self.is_symlink(&to) {
@@ -917,7 +964,10 @@ impl VirtualFs {
         if let Some(target) = self.symlinks.remove(&from) {
             self.symlinks.insert(to.clone(), target);
             if let Some(meta) = self.meta.remove(&from) {
-                self.meta.insert(to, meta);
+                self.meta.insert(to.clone(), meta);
+            }
+            if let Some(attrs) = self.xattrs.remove(&from) {
+                self.xattrs.insert(to, attrs);
             }
             return Ok(());
         }
@@ -925,7 +975,10 @@ impl VirtualFs {
             let meta = self.meta.remove(&from);
             self.write(&to, &data)?;
             if let Some(meta) = meta {
-                self.meta.insert(to, meta);
+                self.meta.insert(to.clone(), meta);
+            }
+            if let Some(attrs) = self.xattrs.remove(&from) {
+                self.xattrs.insert(to, attrs);
             }
             return Ok(());
         }
@@ -957,9 +1010,22 @@ impl VirtualFs {
                 .iter()
                 .filter_map(|key| self.meta.get(key).cloned().map(|meta| (key.clone(), meta)))
                 .collect();
+            let dir_xattrs: Vec<_> = dirs
+                .iter()
+                .filter_map(|key| self.xattrs.get(key).cloned().map(|attrs| (key.clone(), attrs)))
+                .collect();
+            let file_xattrs: Vec<_> = files
+                .iter()
+                .filter_map(|(key, _)| self.xattrs.get(key).cloned().map(|attrs| (key.clone(), attrs)))
+                .collect();
+            let link_xattrs: Vec<_> = links
+                .iter()
+                .filter_map(|(key, _)| self.xattrs.get(key).cloned().map(|attrs| (key.clone(), attrs)))
+                .collect();
             for key in &dirs {
                 self.dirs.remove(key);
                 self.meta.remove(key);
+                self.xattrs.remove(key);
             }
             for (key, data) in files {
                 self.files.remove(&key);
@@ -987,6 +1053,18 @@ impl VirtualFs {
             for (key, meta) in dir_metas {
                 let new_key = format!("{to}{}", &key[from.len()..]);
                 self.meta.insert(new_key, meta);
+            }
+            for (key, attrs) in dir_xattrs {
+                let new_key = format!("{to}{}", &key[from.len()..]);
+                self.xattrs.insert(new_key, attrs);
+            }
+            for (key, attrs) in file_xattrs {
+                let new_key = format!("{to}{}", &key[from.len()..]);
+                self.xattrs.insert(new_key, attrs);
+            }
+            for (key, attrs) in link_xattrs {
+                let new_key = format!("{to}{}", &key[from.len()..]);
+                self.xattrs.insert(new_key, attrs);
             }
             return Ok(());
         }
@@ -1041,6 +1119,9 @@ impl VirtualFs {
         if copy_attributes && !link_meta.as_ref().is_some_and(|m| m.is_symlink) {
             if let Some(meta) = self.metadata(&from, false)? {
                 self.set_metadata(&to, &meta)?;
+            }
+            if let Some(attrs) = self.xattrs.get(&from).cloned() {
+                self.xattrs.insert(to.clone(), attrs);
             }
         }
         Ok(())
@@ -1227,6 +1308,79 @@ impl VirtualFs {
             entry.created = created;
         }
         Ok(())
+    }
+
+    fn xattr_path(&self, path: &str) -> Result<String, String> {
+        let Some(path) = Self::normalize(path) else {
+            return Err("invalid path".into());
+        };
+        if self.metadata(&path, false)?.is_none() && !self.is_symlink(&path) {
+            return Err("no such file".into());
+        }
+        Ok(path)
+    }
+
+    fn xattr_name(name: &str) -> Result<String, String> {
+        if name.is_empty() || name.len() > 255 || name.contains('\0') || name.contains('/') {
+            return Err("invalid attribute name".into());
+        }
+        Ok(name.to_owned())
+    }
+
+    pub fn user_attr_list(&self, path: &str) -> Result<Vec<String>, String> {
+        let path = self.xattr_path(path)?;
+        Ok(self
+            .xattrs
+            .get(&path)
+            .map(|attrs| attrs.keys().cloned().collect())
+            .unwrap_or_default())
+    }
+
+    pub fn user_attr_size(&self, path: &str, name: &str) -> Result<Option<usize>, String> {
+        let path = self.xattr_path(path)?;
+        let name = Self::xattr_name(name)?;
+        Ok(self
+            .xattrs
+            .get(&path)
+            .and_then(|attrs| attrs.get(&name))
+            .map(Vec::len))
+    }
+
+    pub fn user_attr_read(&self, path: &str, name: &str) -> Result<Option<Vec<u8>>, String> {
+        let path = self.xattr_path(path)?;
+        let name = Self::xattr_name(name)?;
+        Ok(self
+            .xattrs
+            .get(&path)
+            .and_then(|attrs| attrs.get(&name))
+            .cloned())
+    }
+
+    pub fn user_attr_write(&mut self, path: &str, name: &str, data: &[u8]) -> Result<(), String> {
+        let path = self.xattr_path(path)?;
+        let name = Self::xattr_name(name)?;
+        if data.len() > MAX_XATTR {
+            return Err("attribute too large".into());
+        }
+        let attrs = self.xattrs.entry(path).or_default();
+        if !attrs.contains_key(&name) && attrs.len() >= MAX_XATTRS {
+            return Err("attribute limit".into());
+        }
+        attrs.insert(name, data.to_vec());
+        Ok(())
+    }
+
+    pub fn user_attr_delete(&mut self, path: &str, name: &str) -> Result<bool, String> {
+        let path = self.xattr_path(path)?;
+        let name = Self::xattr_name(name)?;
+        let Some(attrs) = self.xattrs.get_mut(&path) else {
+            return Ok(false);
+        };
+        let removed = attrs.remove(&name).is_some();
+        if attrs.is_empty() {
+            self.xattrs.remove(&path);
+        }
+        Ok(removed)
     }
 
     pub fn truncate(&mut self, path: &str, len: u64) -> Result<(), String> {

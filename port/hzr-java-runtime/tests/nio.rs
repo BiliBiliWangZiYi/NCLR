@@ -1,3 +1,4 @@
+use hzr_bytecode::mixin::{ClassFile, Code};
 use hzr_java_runtime::{Bindings, Classes, Limits, Method, Value::*, VirtualFs, Vm};
 
 fn call_static_raw(vm: &mut Vm, owner: &str, name: &str, desc: &str, args: &[hzr_java_runtime::Value]) -> hzr_java_runtime::Value {
@@ -67,6 +68,14 @@ fn class(vm: &mut Vm, name: &str) -> hzr_java_runtime::Value {
 
 fn option(vm: &mut Vm, kind: &str, name: &str) -> hzr_java_runtime::Value {
     vm.intern(kind, name).unwrap()
+}
+
+fn open_options(vm: &mut Vm, names: &[&str]) -> hzr_java_runtime::Value {
+    let values: Vec<_> = names
+        .iter()
+        .map(|name| option(vm, "java/nio/file/StandardOpenOption", name))
+        .collect();
+    vm.sequence("[Ljava/nio/file/OpenOption;", &values).unwrap()
 }
 
 fn bytes(vm: &mut Vm, data: &[u8]) -> hzr_java_runtime::Value {
@@ -1263,10 +1272,18 @@ fn files_permissions_owner_times_dos_attributes_and_stores() {
     assert_eq!(text_of!(&mut vm, call!(&mut vm, user_view, "java/nio/file/attribute/FileAttributeView", "name", "()Ljava/lang/String;", &[])), "user");
     let user_list = call!(&mut vm, user_view, "java/nio/file/attribute/UserDefinedFileAttributeView", "list", "()Ljava/util/List;", &[]);
     assert_eq!(vm.obj(user_list).unwrap().elements.len(), 0);
+    let err = call_err!(&mut vm, user_view, "java/nio/file/attribute/UserDefinedFileAttributeView", "size", "(Ljava/lang/String;)I", &[string(&mut vm, "x")]);
+    assert_eq!(error_class(&vm, err), "java/nio/file/FileSystemException");
+    let err = call_err!(&mut vm, user_view, "java/nio/file/attribute/UserDefinedFileAttributeView", "read", "(Ljava/lang/String;Ljava/nio/ByteBuffer;)I", &[string(&mut vm, "x"), call_static!(&mut vm, "java/nio/ByteBuffer", "allocate", "(I)Ljava/nio/ByteBuffer;", &[I(1)])]);
+    assert_eq!(error_class(&vm, err), "java/nio/file/FileSystemException");
+    assert_eq!(call!(&mut vm, user_view, "java/nio/file/attribute/UserDefinedFileAttributeView", "write", "(Ljava/lang/String;Ljava/nio/ByteBuffer;)I", &[string(&mut vm, "x"), call_static!(&mut vm, "java/nio/ByteBuffer", "allocate", "(I)Ljava/nio/ByteBuffer;", &[I(0)])]), I(0));
+    let user_list = call!(&mut vm, user_view, "java/nio/file/attribute/UserDefinedFileAttributeView", "list", "()Ljava/util/List;", &[]);
+    assert_eq!(vm.obj(user_list).unwrap().elements.len(), 1);
     assert_eq!(call!(&mut vm, user_view, "java/nio/file/attribute/UserDefinedFileAttributeView", "size", "(Ljava/lang/String;)I", &[string(&mut vm, "x")]), I(0));
-    assert_eq!(call!(&mut vm, user_view, "java/nio/file/attribute/UserDefinedFileAttributeView", "read", "(Ljava/lang/String;Ljava/nio/ByteBuffer;)I", &[string(&mut vm, "x"), call_static!(&mut vm, "java/nio/ByteBuffer", "allocate", "(I)Ljava/nio/ByteBuffer;", &[I(1)])]), I(0));
-    assert_eq!(call!(&mut vm, user_view, "java/nio/file/attribute/UserDefinedFileAttributeView", "write", "(Ljava/lang/String;Ljava/nio/ByteBuffer;)I", &[string(&mut vm, "x"), call_static!(&mut vm, "java/nio/ByteBuffer", "allocate", "(I)Ljava/nio/ByteBuffer;", &[I(1)])]), I(0));
+    assert_eq!(call!(&mut vm, user_view, "java/nio/file/attribute/UserDefinedFileAttributeView", "read", "(Ljava/lang/String;Ljava/nio/ByteBuffer;)I", &[string(&mut vm, "x"), call_static!(&mut vm, "java/nio/ByteBuffer", "allocate", "(I)Ljava/nio/ByteBuffer;", &[I(0)])]), I(0));
     call!(&mut vm, user_view, "java/nio/file/attribute/UserDefinedFileAttributeView", "delete", "(Ljava/lang/String;)V", &[string(&mut vm, "x")]);
+    let err = call_err!(&mut vm, user_view, "java/nio/file/attribute/UserDefinedFileAttributeView", "delete", "(Ljava/lang/String;)V", &[string(&mut vm, "x")]);
+    assert_eq!(error_class(&vm, err), "java/nio/file/FileSystemException");
 
     let store = call_static!(&mut vm, "java/nio/file/Files", "getFileStore", "(Ljava/nio/file/Path;)Ljava/nio/file/FileStore;", &[file]);
     assert_eq!(text_of!(&mut vm, call!(&mut vm, store, "java/nio/file/FileStore", "name", "()Ljava/lang/String;", &[])), "memory");
@@ -1691,10 +1708,12 @@ fn interface_owner_dispatch_for_nio_types() {
     let user_view = call_static!(&mut vm, "java/nio/file/Files", "getFileAttributeView", "(Ljava/nio/file/Path;Ljava/lang/Class;[Ljava/nio/file/LinkOption;)Ljava/nio/file/attribute/FileAttributeView;", &[file_path, class(&mut vm, "java/nio/file/attribute/UserDefinedFileAttributeView"), nofollow]);
     let user_list = call!(&mut vm, user_view, "java/nio/file/attribute/UserDefinedFileAttributeView", "list", "()Ljava/util/List;", &[]);
     assert_eq!(vm.obj(user_list).unwrap().elements.len(), 0);
-    assert_eq!(call!(&mut vm, user_view, "java/nio/file/attribute/UserDefinedFileAttributeView", "size", "(Ljava/lang/String;)I", &[string(&mut vm, "x")]), I(0));
+    let err = call_err!(&mut vm, user_view, "java/nio/file/attribute/UserDefinedFileAttributeView", "size", "(Ljava/lang/String;)I", &[string(&mut vm, "x")]);
+    assert_eq!(error_class(&vm, err), "java/nio/file/FileSystemException");
     let user_buffer = call_static!(&mut vm, "java/nio/ByteBuffer", "allocate", "(I)Ljava/nio/ByteBuffer;", &[I(1)]);
-    assert_eq!(call!(&mut vm, user_view, "java/nio/file/attribute/UserDefinedFileAttributeView", "read", "(Ljava/lang/String;Ljava/nio/ByteBuffer;)I", &[string(&mut vm, "x"), user_buffer]), I(0));
-    assert_eq!(call!(&mut vm, user_view, "java/nio/file/attribute/UserDefinedFileAttributeView", "write", "(Ljava/lang/String;Ljava/nio/ByteBuffer;)I", &[string(&mut vm, "x"), user_buffer]), I(0));
+    let err = call_err!(&mut vm, user_view, "java/nio/file/attribute/UserDefinedFileAttributeView", "read", "(Ljava/lang/String;Ljava/nio/ByteBuffer;)I", &[string(&mut vm, "x"), user_buffer]);
+    assert_eq!(error_class(&vm, err), "java/nio/file/FileSystemException");
+    assert_eq!(call!(&mut vm, user_view, "java/nio/file/attribute/UserDefinedFileAttributeView", "write", "(Ljava/lang/String;Ljava/nio/ByteBuffer;)I", &[string(&mut vm, "x"), call_static!(&mut vm, "java/nio/ByteBuffer", "allocate", "(I)Ljava/nio/ByteBuffer;", &[I(0)])]), I(0));
     call!(&mut vm, user_view, "java/nio/file/attribute/UserDefinedFileAttributeView", "delete", "(Ljava/lang/String;)V", &[string(&mut vm, "x")]);
 
     let attr = call_static!(&mut vm, "java/nio/file/attribute/PosixFilePermissions", "asFileAttribute", "(Ljava/util/Set;)Ljava/nio/file/attribute/FileAttribute;", &[perms]);
@@ -1883,6 +1902,37 @@ fn sandboxed_real_filesystem_nio_and_symlink_boundaries() {
     call!(&mut vm, lock, "java/nio/channels/FileLock", "release", "()V", &[]);
     call!(&mut vm, channel, "java/nio/channels/FileChannel", "close", "()V", &[]);
 
+    let delete_real = path(&mut vm, "config/delete-real.txt");
+    let delete_real_options = open_options(&mut vm, &["WRITE", "CREATE", "DELETE_ON_CLOSE"]);
+    let delete_real_channel = call_static!(&mut vm, "java/nio/channels/FileChannel", "open", "(Ljava/nio/file/Path;[Ljava/nio/file/OpenOption;)Ljava/nio/channels/FileChannel;", &[delete_real, delete_real_options]);
+    let delete_payload = call_static!(&mut vm, "java/nio/ByteBuffer", "wrap", "([B)Ljava/nio/ByteBuffer;", &[bytes(&mut vm, b"x")]);
+    assert_eq!(call!(&mut vm, delete_real_channel, "java/nio/channels/FileChannel", "write", "(Ljava/nio/ByteBuffer;)I", &[delete_payload]), I(1));
+    call!(&mut vm, delete_real_channel, "java/nio/channels/FileChannel", "close", "()V", &[]);
+    assert_eq!(call_static!(&mut vm, "java/nio/file/Files", "exists", "(Ljava/nio/file/Path;[Ljava/nio/file/LinkOption;)Z", &[delete_real, nofollow]), I(0));
+    let sync_real = path(&mut vm, "config/sync-real.txt");
+    let sync_real_options = open_options(&mut vm, &["WRITE", "CREATE", "TRUNCATE_EXISTING", "SYNC"]);
+    let sync_real_channel = call_static!(&mut vm, "java/nio/channels/FileChannel", "open", "(Ljava/nio/file/Path;[Ljava/nio/file/OpenOption;)Ljava/nio/channels/FileChannel;", &[sync_real, sync_real_options]);
+    let sync_payload = call_static!(&mut vm, "java/nio/ByteBuffer", "wrap", "([B)Ljava/nio/ByteBuffer;", &[bytes(&mut vm, b"sync")]);
+    assert_eq!(call!(&mut vm, sync_real_channel, "java/nio/channels/FileChannel", "write", "(Ljava/nio/ByteBuffer;)I", &[sync_payload]), I(4));
+    call!(&mut vm, sync_real_channel, "java/nio/channels/FileChannel", "close", "()V", &[]);
+    assert_eq!(text_of!(&mut vm, call_static!(&mut vm, "java/nio/file/Files", "readString", "(Ljava/nio/file/Path;)Ljava/lang/String;", &[sync_real])), "sync");
+
+    let xattr_real = path(&mut vm, "config/xattr-real.txt");
+    call_static!(&mut vm, "java/nio/file/Files", "writeString", "(Ljava/nio/file/Path;Ljava/lang/CharSequence;[Ljava/nio/file/OpenOption;)Ljava/nio/file/Path;", &[xattr_real, string(&mut vm, "real"), empty(&mut vm, "[Ljava/nio/file/OpenOption;")]);
+    call_static!(&mut vm, "java/nio/file/Files", "setAttribute", "(Ljava/nio/file/Path;Ljava/lang/String;Ljava/lang/Object;[Ljava/nio/file/LinkOption;)Ljava/nio/file/Path;", &[xattr_real, string(&mut vm, "user:meta"), bytes(&mut vm, b"rm"), nofollow]);
+    let xattr_real_value = call_static!(&mut vm, "java/nio/file/Files", "getAttribute", "(Ljava/nio/file/Path;Ljava/lang/String;[Ljava/nio/file/LinkOption;)Ljava/lang/Object;", &[xattr_real, string(&mut vm, "user:meta"), nofollow]);
+    assert_eq!(byte_values(&vm, xattr_real_value), b"rm");
+    let xattr_real_moved = path(&mut vm, "config/xattr-real-moved.txt");
+    let atomic_move = option(&mut vm, "java/nio/file/StandardCopyOption", "ATOMIC_MOVE");
+    let atomic_options = vm.sequence("[Ljava/nio/file/CopyOption;", &[atomic_move]).unwrap();
+    call_static!(&mut vm, "java/nio/file/Files", "move", "(Ljava/nio/file/Path;Ljava/nio/file/Path;[Ljava/nio/file/CopyOption;)Ljava/nio/file/Path;", &[xattr_real, xattr_real_moved, atomic_options]);
+    let xattr_moved_value = call_static!(&mut vm, "java/nio/file/Files", "getAttribute", "(Ljava/nio/file/Path;Ljava/lang/String;[Ljava/nio/file/LinkOption;)Ljava/lang/Object;", &[xattr_real_moved, string(&mut vm, "user:meta"), nofollow]);
+    assert_eq!(byte_values(&vm, xattr_moved_value), b"rm");
+    call_static!(&mut vm, "java/nio/file/Files", "delete", "(Ljava/nio/file/Path;)V", &[xattr_real_moved]);
+    call_static!(&mut vm, "java/nio/file/Files", "writeString", "(Ljava/nio/file/Path;Ljava/lang/CharSequence;[Ljava/nio/file/OpenOption;)Ljava/nio/file/Path;", &[xattr_real_moved, string(&mut vm, "fresh"), empty(&mut vm, "[Ljava/nio/file/OpenOption;")]);
+    let xattr_fresh = call_static!(&mut vm, "java/nio/file/Files", "readAttributes", "(Ljava/nio/file/Path;Ljava/lang/String;[Ljava/nio/file/LinkOption;)Ljava/util/Map;", &[xattr_real_moved, string(&mut vm, "user:*"), nofollow]);
+    assert_eq!(vm.obj(xattr_fresh).unwrap().elements.len(), 0);
+
     let link = path(&mut vm, "config/link.txt");
     call_static!(&mut vm, "java/nio/file/Files", "createSymbolicLink", "(Ljava/nio/file/Path;Ljava/nio/file/Path;[Ljava/nio/file/attribute/FileAttribute;)Ljava/nio/file/Path;", &[link, path(&mut vm, "real.txt"), empty(&mut vm, "[Ljava/nio/file/attribute/FileAttribute;")]);
     assert_eq!(call_static!(&mut vm, "java/nio/file/Files", "isSymbolicLink", "(Ljava/nio/file/Path;)Z", &[link]), I(1));
@@ -2024,4 +2074,311 @@ fn sandboxed_real_filesystem_nio_and_symlink_boundaries() {
     assert_eq!(error_class(&vm, err), "java/nio/file/NoSuchFileException");
     let err = call_static_err!(&mut vm, "java/nio/file/Files", "createTempDirectory", "(Ljava/nio/file/Path;Ljava/lang/String;[Ljava/nio/file/attribute/FileAttribute;)Ljava/nio/file/Path;", &[real, string(&mut vm, "p"), empty(&mut vm, "[Ljava/nio/file/attribute/FileAttribute;")]);
     assert_eq!(error_class(&vm, err), "java/nio/file/NotDirectoryException");
+}
+
+#[test]
+fn file_channel_gather_scatter_and_open_options() {
+    let mut vm = Vm::new(Classes::default(), Limits::default());
+    let config = path(&mut vm, "config");
+    call_static!(&mut vm, "java/nio/file/Files", "createDirectories", "(Ljava/nio/file/Path;[Ljava/nio/file/attribute/FileAttribute;)Ljava/nio/file/Path;", &[config, empty(&mut vm, "[Ljava/nio/file/attribute/FileAttribute;")]);
+    let file = path(&mut vm, "config/gather.txt");
+    let options = open_options(&mut vm, &["READ", "WRITE", "CREATE", "TRUNCATE_EXISTING"]);
+    let channel = call_static!(&mut vm, "java/nio/channels/FileChannel", "open", "(Ljava/nio/file/Path;[Ljava/nio/file/OpenOption;)Ljava/nio/channels/FileChannel;", &[file, options]);
+    let first = call_static!(&mut vm, "java/nio/ByteBuffer", "wrap", "([B)Ljava/nio/ByteBuffer;", &[bytes(&mut vm, b"abc")]);
+    let second = call_static!(&mut vm, "java/nio/ByteBuffer", "wrap", "([B)Ljava/nio/ByteBuffer;", &[bytes(&mut vm, b"de")]);
+    let buffers = vm.sequence("[Ljava/nio/ByteBuffer;", &[first, second]).unwrap();
+    assert_eq!(call!(&mut vm, channel, "java/nio/channels/FileChannel", "write", "([Ljava/nio/ByteBuffer;)J", &[buffers]), J(5));
+    let zero_write = call_static!(&mut vm, "java/nio/ByteBuffer", "allocate", "(I)Ljava/nio/ByteBuffer;", &[I(0)]);
+    let third = call_static!(&mut vm, "java/nio/ByteBuffer", "wrap", "([B)Ljava/nio/ByteBuffer;", &[bytes(&mut vm, b"xy")]);
+    let fourth = call_static!(&mut vm, "java/nio/ByteBuffer", "wrap", "([B)Ljava/nio/ByteBuffer;", &[bytes(&mut vm, b"z")]);
+    let ranged = vm.sequence("[Ljava/nio/ByteBuffer;", &[zero_write, third, fourth]).unwrap();
+    assert_eq!(call!(&mut vm, channel, "java/nio/channels/FileChannel", "write", "([Ljava/nio/ByteBuffer;II)J", &[ranged, I(1), I(2)]), J(3));
+    let err = call_err!(&mut vm, channel, "java/nio/channels/FileChannel", "write", "([Ljava/nio/ByteBuffer;II)J", &[ranged, I(-1), I(1)]);
+    assert_eq!(error_class(&vm, err), "java/lang/IndexOutOfBoundsException");
+    let err = call_err!(&mut vm, channel, "java/nio/channels/FileChannel", "write", "([Ljava/nio/ByteBuffer;II)J", &[ranged, I(0), I(4)]);
+    assert_eq!(error_class(&vm, err), "java/lang/IndexOutOfBoundsException");
+    call!(&mut vm, channel, "java/nio/channels/FileChannel", "close", "()V", &[]);
+    assert_eq!(text_of!(&mut vm, call_static!(&mut vm, "java/nio/file/Files", "readString", "(Ljava/nio/file/Path;)Ljava/lang/String;", &[file])), "abcdexyz");
+
+    let read_options = open_options(&mut vm, &["READ"]);
+    let channel = call_static!(&mut vm, "java/nio/channels/FileChannel", "open", "(Ljava/nio/file/Path;[Ljava/nio/file/OpenOption;)Ljava/nio/channels/FileChannel;", &[file, read_options]);
+    let a = call_static!(&mut vm, "java/nio/ByteBuffer", "allocate", "(I)Ljava/nio/ByteBuffer;", &[I(2)]);
+    let b = call_static!(&mut vm, "java/nio/ByteBuffer", "allocate", "(I)Ljava/nio/ByteBuffer;", &[I(4)]);
+    let dsts = vm.sequence("[Ljava/nio/ByteBuffer;", &[a, b]).unwrap();
+    assert_eq!(call!(&mut vm, channel, "java/nio/channels/FileChannel", "read", "([Ljava/nio/ByteBuffer;)J", &[dsts]), J(6));
+    let a_bytes = call!(&mut vm, a, "java/nio/ByteBuffer", "array", "()[B", &[]);
+    let b_bytes = call!(&mut vm, b, "java/nio/ByteBuffer", "array", "()[B", &[]);
+    assert_eq!(byte_values(&vm, a_bytes), b"ab");
+    assert_eq!(byte_values(&vm, b_bytes), b"cdex");
+    call!(&mut vm, channel, "java/nio/channels/FileChannel", "close", "()V", &[]);
+
+    let channel = call_static!(&mut vm, "java/nio/channels/FileChannel", "open", "(Ljava/nio/file/Path;[Ljava/nio/file/OpenOption;)Ljava/nio/channels/FileChannel;", &[file, read_options]);
+    let zero = call_static!(&mut vm, "java/nio/ByteBuffer", "allocate", "(I)Ljava/nio/ByteBuffer;", &[I(0)]);
+    let two = call_static!(&mut vm, "java/nio/ByteBuffer", "allocate", "(I)Ljava/nio/ByteBuffer;", &[I(2)]);
+    let four = call_static!(&mut vm, "java/nio/ByteBuffer", "allocate", "(I)Ljava/nio/ByteBuffer;", &[I(4)]);
+    let ranged = vm.sequence("[Ljava/nio/ByteBuffer;", &[zero, two, four]).unwrap();
+    assert_eq!(call!(&mut vm, channel, "java/nio/channels/FileChannel", "read", "([Ljava/nio/ByteBuffer;II)J", &[ranged, I(1), I(2)]), J(6));
+    let two_bytes = call!(&mut vm, two, "java/nio/ByteBuffer", "array", "()[B", &[]);
+    let four_bytes = call!(&mut vm, four, "java/nio/ByteBuffer", "array", "()[B", &[]);
+    assert_eq!(byte_values(&vm, two_bytes), b"ab");
+    assert_eq!(byte_values(&vm, four_bytes), b"cdex");
+    let err = call_err!(&mut vm, channel, "java/nio/channels/FileChannel", "read", "([Ljava/nio/ByteBuffer;II)J", &[ranged, I(0), I(4)]);
+    assert_eq!(error_class(&vm, err), "java/lang/IndexOutOfBoundsException");
+    call!(&mut vm, channel, "java/nio/channels/FileChannel", "close", "()V", &[]);
+
+    let delete_file = path(&mut vm, "config/delete-on-close.txt");
+    let delete_options = open_options(&mut vm, &["WRITE", "CREATE", "DELETE_ON_CLOSE"]);
+    let channel = call_static!(&mut vm, "java/nio/channels/FileChannel", "open", "(Ljava/nio/file/Path;[Ljava/nio/file/OpenOption;)Ljava/nio/channels/FileChannel;", &[delete_file, delete_options]);
+    let payload = call_static!(&mut vm, "java/nio/ByteBuffer", "wrap", "([B)Ljava/nio/ByteBuffer;", &[bytes(&mut vm, b"bye")]);
+    assert_eq!(call!(&mut vm, channel, "java/nio/channels/FileChannel", "write", "(Ljava/nio/ByteBuffer;)I", &[payload]), I(3));
+    call!(&mut vm, channel, "java/nio/channels/FileChannel", "close", "()V", &[]);
+    assert_eq!(call_static!(&mut vm, "java/nio/file/Files", "exists", "(Ljava/nio/file/Path;[Ljava/nio/file/LinkOption;)Z", &[delete_file, empty(&mut vm, "[Ljava/nio/file/LinkOption;")]), I(0));
+
+    for (name, option_name) in [("sync.txt", "SYNC"), ("dsync.txt", "DSYNC"), ("sparse.txt", "SPARSE")] {
+        let target = path(&mut vm, &format!("config/{name}"));
+        let opts = open_options(&mut vm, &["WRITE", "CREATE", "TRUNCATE_EXISTING", option_name]);
+        let channel = call_static!(&mut vm, "java/nio/channels/FileChannel", "open", "(Ljava/nio/file/Path;[Ljava/nio/file/OpenOption;)Ljava/nio/channels/FileChannel;", &[target, opts]);
+        let payload = call_static!(&mut vm, "java/nio/ByteBuffer", "wrap", "([B)Ljava/nio/ByteBuffer;", &[bytes(&mut vm, option_name.as_bytes())]);
+        assert_eq!(call!(&mut vm, channel, "java/nio/channels/FileChannel", "write", "(Ljava/nio/ByteBuffer;)I", &[payload]), I(option_name.len() as i32));
+        call!(&mut vm, channel, "java/nio/channels/FileChannel", "close", "()V", &[]);
+        assert_eq!(text_of!(&mut vm, call_static!(&mut vm, "java/nio/file/Files", "readString", "(Ljava/nio/file/Path;)Ljava/lang/String;", &[target])), option_name);
+    }
+}
+
+#[test]
+fn watch_service_timed_poll_and_negative_timeout() {
+    let mut vm = Vm::new(Classes::default(), Limits::default());
+    let fs = call_static!(&mut vm, "java/nio/file/FileSystems", "getDefault", "()Ljava/nio/file/FileSystem;", &[]);
+    let service = call!(&mut vm, fs, "java/nio/file/FileSystem", "newWatchService", "()Ljava/nio/file/WatchService;", &[]);
+    let dir = path(&mut vm, "config/watch-timed");
+    call_static!(&mut vm, "java/nio/file/Files", "createDirectories", "(Ljava/nio/file/Path;[Ljava/nio/file/attribute/FileAttribute;)Ljava/nio/file/Path;", &[dir, empty(&mut vm, "[Ljava/nio/file/attribute/FileAttribute;")]);
+    let create_kind = option(&mut vm, "java/nio/file/StandardWatchEventKinds", "ENTRY_CREATE");
+    let kinds = vm.sequence("[Ljava/nio/file/WatchEvent$Kind;", &[create_kind]).unwrap();
+    let modifiers = empty(&mut vm, "[Ljava/nio/file/WatchEvent$Modifier;");
+    let key = call!(&mut vm, dir, "java/nio/file/Path", "register", "(Ljava/nio/file/WatchService;[Ljava/nio/file/WatchEvent$Kind;[Ljava/nio/file/WatchEvent$Modifier;)Ljava/nio/file/WatchKey;", &[service, kinds, modifiers]);
+    let millis = vm.intern("java/util/concurrent/TimeUnit", "MILLISECONDS").unwrap();
+    assert_eq!(call!(&mut vm, service, "java/nio/file/WatchService", "poll", "(JLjava/util/concurrent/TimeUnit;)Ljava/nio/file/WatchKey;", &[J(0), millis]), Null);
+    assert_eq!(call!(&mut vm, service, "java/nio/file/WatchService", "poll", "(JLjava/util/concurrent/TimeUnit;)Ljava/nio/file/WatchKey;", &[J(20), millis]), Null);
+    let file = path(&mut vm, "config/watch-timed/file.txt");
+    call_static!(&mut vm, "java/nio/file/Files", "writeString", "(Ljava/nio/file/Path;Ljava/lang/CharSequence;[Ljava/nio/file/OpenOption;)Ljava/nio/file/Path;", &[file, string(&mut vm, "timed"), empty(&mut vm, "[Ljava/nio/file/OpenOption;")]);
+    let polled = call!(&mut vm, service, "java/nio/file/WatchService", "poll", "(JLjava/util/concurrent/TimeUnit;)Ljava/nio/file/WatchKey;", &[J(100), millis]);
+    assert_eq!(polled, key);
+    let events = call!(&mut vm, key, "java/nio/file/WatchKey", "pollEvents", "()Ljava/util/List;", &[]);
+    assert_eq!(vm.obj(events).unwrap().elements.len(), 1);
+    assert_eq!(call!(&mut vm, key, "java/nio/file/WatchKey", "reset", "()Z", &[]), I(1));
+    assert_eq!(call!(&mut vm, service, "java/nio/file/WatchService", "poll", "(JLjava/util/concurrent/TimeUnit;)Ljava/nio/file/WatchKey;", &[J(0), millis]), Null);
+    let err = call_err!(&mut vm, service, "java/nio/file/WatchService", "poll", "(JLjava/util/concurrent/TimeUnit;)Ljava/nio/file/WatchKey;", &[J(-1), millis]);
+    assert_eq!(error_class(&vm, err), "java/lang/IllegalArgumentException");
+}
+
+#[test]
+fn user_defined_attributes_roundtrip_and_lifecycle() {
+    let mut vm = Vm::new(Classes::default(), Limits::default());
+    let file = path(&mut vm, "config/xattr.txt");
+    call_static!(&mut vm, "java/nio/file/Files", "writeString", "(Ljava/nio/file/Path;Ljava/lang/CharSequence;[Ljava/nio/file/OpenOption;)Ljava/nio/file/Path;", &[file, string(&mut vm, "data"), empty(&mut vm, "[Ljava/nio/file/OpenOption;")]);
+    let nofollow = empty(&mut vm, "[Ljava/nio/file/LinkOption;");
+    let view = call_static!(&mut vm, "java/nio/file/Files", "getFileAttributeView", "(Ljava/nio/file/Path;Ljava/lang/Class;[Ljava/nio/file/LinkOption;)Ljava/nio/file/attribute/FileAttributeView;", &[file, class(&mut vm, "java/nio/file/attribute/UserDefinedFileAttributeView"), nofollow]);
+    let source = call_static!(&mut vm, "java/nio/ByteBuffer", "wrap", "([B)Ljava/nio/ByteBuffer;", &[bytes(&mut vm, &[1, 2, 3])]);
+    assert_eq!(call!(&mut vm, view, "java/nio/file/attribute/UserDefinedFileAttributeView", "write", "(Ljava/lang/String;Ljava/nio/ByteBuffer;)I", &[string(&mut vm, "meta"), source]), I(3));
+    let list = call!(&mut vm, view, "java/nio/file/attribute/UserDefinedFileAttributeView", "list", "()Ljava/util/List;", &[]);
+    assert_eq!(vm.obj(list).unwrap().elements.len(), 1);
+    assert_eq!(text_of!(&mut vm, vm.obj(list).unwrap().elements[0]), "meta");
+    assert_eq!(call!(&mut vm, view, "java/nio/file/attribute/UserDefinedFileAttributeView", "size", "(Ljava/lang/String;)I", &[string(&mut vm, "meta")]), I(3));
+    let target = call_static!(&mut vm, "java/nio/ByteBuffer", "allocate", "(I)Ljava/nio/ByteBuffer;", &[I(10)]);
+    assert_eq!(call!(&mut vm, view, "java/nio/file/attribute/UserDefinedFileAttributeView", "read", "(Ljava/lang/String;Ljava/nio/ByteBuffer;)I", &[string(&mut vm, "meta"), target]), I(3));
+    assert_eq!(call!(&mut vm, target, "java/nio/Buffer", "position", "()I", &[]), I(3));
+    let target_bytes = call!(&mut vm, target, "java/nio/ByteBuffer", "array", "()[B", &[]);
+    assert_eq!(&byte_values(&vm, target_bytes)[..3], &[1, 2, 3]);
+    let small = call_static!(&mut vm, "java/nio/ByteBuffer", "allocate", "(I)Ljava/nio/ByteBuffer;", &[I(2)]);
+    let err = call_err!(&mut vm, view, "java/nio/file/attribute/UserDefinedFileAttributeView", "read", "(Ljava/lang/String;Ljava/nio/ByteBuffer;)I", &[string(&mut vm, "meta"), small]);
+    assert_eq!(error_class(&vm, err), "java/nio/file/FileSystemException");
+
+    let got = call_static!(&mut vm, "java/nio/file/Files", "getAttribute", "(Ljava/nio/file/Path;Ljava/lang/String;[Ljava/nio/file/LinkOption;)Ljava/lang/Object;", &[file, string(&mut vm, "user:meta"), nofollow]);
+    assert_eq!(byte_values(&vm, got), vec![1, 2, 3]);
+    call_static!(&mut vm, "java/nio/file/Files", "setAttribute", "(Ljava/nio/file/Path;Ljava/lang/String;Ljava/lang/Object;[Ljava/nio/file/LinkOption;)Ljava/nio/file/Path;", &[file, string(&mut vm, "user:other"), bytes(&mut vm, b"xy"), nofollow]);
+    let all = call_static!(&mut vm, "java/nio/file/Files", "readAttributes", "(Ljava/nio/file/Path;Ljava/lang/String;[Ljava/nio/file/LinkOption;)Ljava/util/Map;", &[file, string(&mut vm, "user:*"), nofollow]);
+    assert_eq!(byte_values(&vm, map_get(&vm, all, "meta").unwrap()), vec![1, 2, 3]);
+    assert_eq!(byte_values(&vm, map_get(&vm, all, "other").unwrap()), b"xy");
+    let one = call_static!(&mut vm, "java/nio/file/Files", "readAttributes", "(Ljava/nio/file/Path;Ljava/lang/String;[Ljava/nio/file/LinkOption;)Ljava/util/Map;", &[file, string(&mut vm, "user:meta"), nofollow]);
+    assert_eq!(vm.obj(one).unwrap().elements.len(), 2);
+    let err = call_static_err!(&mut vm, "java/nio/file/Files", "getAttribute", "(Ljava/nio/file/Path;Ljava/lang/String;[Ljava/nio/file/LinkOption;)Ljava/lang/Object;", &[file, string(&mut vm, "user:missing"), nofollow]);
+    assert_eq!(error_class(&vm, err), "java/nio/file/FileSystemException");
+    let err = call_static_err!(&mut vm, "java/nio/file/Files", "setAttribute", "(Ljava/nio/file/Path;Ljava/lang/String;Ljava/lang/Object;[Ljava/nio/file/LinkOption;)Ljava/nio/file/Path;", &[file, string(&mut vm, "user:bad/name"), bytes(&mut vm, b"x"), nofollow]);
+    assert_eq!(error_class(&vm, err), "java/nio/file/FileSystemException");
+    let err = call_static_err!(&mut vm, "java/nio/file/Files", "readAttributes", "(Ljava/nio/file/Path;Ljava/lang/String;[Ljava/nio/file/LinkOption;)Ljava/util/Map;", &[file, string(&mut vm, "user:missing"), nofollow]);
+    assert_eq!(error_class(&vm, err), "java/nio/file/FileSystemException");
+
+    let moved = path(&mut vm, "config/xattr-moved.txt");
+    let atomic = option(&mut vm, "java/nio/file/StandardCopyOption", "ATOMIC_MOVE");
+    call_static!(&mut vm, "java/nio/file/Files", "move", "(Ljava/nio/file/Path;Ljava/nio/file/Path;[Ljava/nio/file/CopyOption;)Ljava/nio/file/Path;", &[file, moved, vm.sequence("[Ljava/nio/file/CopyOption;", &[atomic]).unwrap()]);
+    let moved_meta = call_static!(&mut vm, "java/nio/file/Files", "getAttribute", "(Ljava/nio/file/Path;Ljava/lang/String;[Ljava/nio/file/LinkOption;)Ljava/lang/Object;", &[moved, string(&mut vm, "user:meta"), nofollow]);
+    assert_eq!(byte_values(&vm, moved_meta), vec![1, 2, 3]);
+    let copied = path(&mut vm, "config/xattr-copied.txt");
+    let copy_attrs = option(&mut vm, "java/nio/file/StandardCopyOption", "COPY_ATTRIBUTES");
+    call_static!(&mut vm, "java/nio/file/Files", "copy", "(Ljava/nio/file/Path;Ljava/nio/file/Path;[Ljava/nio/file/CopyOption;)Ljava/nio/file/Path;", &[moved, copied, vm.sequence("[Ljava/nio/file/CopyOption;", &[copy_attrs]).unwrap()]);
+    let copied_other = call_static!(&mut vm, "java/nio/file/Files", "getAttribute", "(Ljava/nio/file/Path;Ljava/lang/String;[Ljava/nio/file/LinkOption;)Ljava/lang/Object;", &[copied, string(&mut vm, "user:other"), nofollow]);
+    assert_eq!(byte_values(&vm, copied_other), b"xy");
+    let copied_plain = path(&mut vm, "config/xattr-copied-plain.txt");
+    call_static!(&mut vm, "java/nio/file/Files", "copy", "(Ljava/nio/file/Path;Ljava/nio/file/Path;[Ljava/nio/file/CopyOption;)Ljava/nio/file/Path;", &[moved, copied_plain, empty(&mut vm, "[Ljava/nio/file/CopyOption;")]);
+    let err = call_static_err!(&mut vm, "java/nio/file/Files", "getAttribute", "(Ljava/nio/file/Path;Ljava/lang/String;[Ljava/nio/file/LinkOption;)Ljava/lang/Object;", &[copied_plain, string(&mut vm, "user:meta"), nofollow]);
+    assert_eq!(error_class(&vm, err), "java/nio/file/FileSystemException");
+
+    call_static!(&mut vm, "java/nio/file/Files", "delete", "(Ljava/nio/file/Path;)V", &[moved]);
+    call_static!(&mut vm, "java/nio/file/Files", "writeString", "(Ljava/nio/file/Path;Ljava/lang/CharSequence;[Ljava/nio/file/OpenOption;)Ljava/nio/file/Path;", &[moved, string(&mut vm, "fresh"), empty(&mut vm, "[Ljava/nio/file/OpenOption;")]);
+    let fresh = call_static!(&mut vm, "java/nio/file/Files", "readAttributes", "(Ljava/nio/file/Path;Ljava/lang/String;[Ljava/nio/file/LinkOption;)Ljava/util/Map;", &[moved, string(&mut vm, "user:*"), nofollow]);
+    assert_eq!(vm.obj(fresh).unwrap().elements.len(), 0);
+
+    let dir = path(&mut vm, "config/xdir");
+    call_static!(&mut vm, "java/nio/file/Files", "createDirectories", "(Ljava/nio/file/Path;[Ljava/nio/file/attribute/FileAttribute;)Ljava/nio/file/Path;", &[dir, empty(&mut vm, "[Ljava/nio/file/attribute/FileAttribute;")]);
+    let child = path(&mut vm, "config/xdir/child.txt");
+    call_static!(&mut vm, "java/nio/file/Files", "writeString", "(Ljava/nio/file/Path;Ljava/lang/CharSequence;[Ljava/nio/file/OpenOption;)Ljava/nio/file/Path;", &[child, string(&mut vm, "child"), empty(&mut vm, "[Ljava/nio/file/OpenOption;")]);
+    call_static!(&mut vm, "java/nio/file/Files", "setAttribute", "(Ljava/nio/file/Path;Ljava/lang/String;Ljava/lang/Object;[Ljava/nio/file/LinkOption;)Ljava/nio/file/Path;", &[dir, string(&mut vm, "user:dir"), bytes(&mut vm, b"d"), nofollow]);
+    call_static!(&mut vm, "java/nio/file/Files", "setAttribute", "(Ljava/nio/file/Path;Ljava/lang/String;Ljava/lang/Object;[Ljava/nio/file/LinkOption;)Ljava/nio/file/Path;", &[child, string(&mut vm, "user:child"), bytes(&mut vm, b"c"), nofollow]);
+    let dir2 = path(&mut vm, "config/xdir2");
+    call_static!(&mut vm, "java/nio/file/Files", "move", "(Ljava/nio/file/Path;Ljava/nio/file/Path;[Ljava/nio/file/CopyOption;)Ljava/nio/file/Path;", &[dir, dir2, empty(&mut vm, "[Ljava/nio/file/CopyOption;")]);
+    let dir_attr = call_static!(&mut vm, "java/nio/file/Files", "getAttribute", "(Ljava/nio/file/Path;Ljava/lang/String;[Ljava/nio/file/LinkOption;)Ljava/lang/Object;", &[dir2, string(&mut vm, "user:dir"), nofollow]);
+    assert_eq!(byte_values(&vm, dir_attr), b"d");
+    let child2 = path(&mut vm, "config/xdir2/child.txt");
+    let child_attr = call_static!(&mut vm, "java/nio/file/Files", "getAttribute", "(Ljava/nio/file/Path;Ljava/lang/String;[Ljava/nio/file/LinkOption;)Ljava/lang/Object;", &[child2, string(&mut vm, "user:child"), nofollow]);
+    assert_eq!(byte_values(&vm, child_attr), b"c");
+
+    let limit_file = path(&mut vm, "config/xattr-limit.txt");
+    call_static!(&mut vm, "java/nio/file/Files", "writeString", "(Ljava/nio/file/Path;Ljava/lang/CharSequence;[Ljava/nio/file/OpenOption;)Ljava/nio/file/Path;", &[limit_file, string(&mut vm, "limit"), empty(&mut vm, "[Ljava/nio/file/OpenOption;")]);
+    for index in 0..64 {
+        call_static!(&mut vm, "java/nio/file/Files", "setAttribute", "(Ljava/nio/file/Path;Ljava/lang/String;Ljava/lang/Object;[Ljava/nio/file/LinkOption;)Ljava/nio/file/Path;", &[limit_file, string(&mut vm, &format!("user:a{index}")), bytes(&mut vm, b"x"), nofollow]);
+    }
+    let err = call_static_err!(&mut vm, "java/nio/file/Files", "setAttribute", "(Ljava/nio/file/Path;Ljava/lang/String;Ljava/lang/Object;[Ljava/nio/file/LinkOption;)Ljava/nio/file/Path;", &[limit_file, string(&mut vm, "user:overflow"), bytes(&mut vm, b"x"), nofollow]);
+    assert_eq!(error_class(&vm, err), "java/nio/file/FileSystemException");
+}
+
+#[test]
+fn guest_channel_transfer_uses_guest_methods() {
+    let mut sink = ClassFile::new("test/GuestSink", "java/lang/Object", 0x0021).unwrap();
+    let writable = sink.class("java/nio/channels/WritableByteChannel").unwrap();
+    sink.interfaces.push(writable);
+    let object_init = sink.methodref("java/lang/Object", "<init>", "()V", false).unwrap();
+    sink.add_method(
+        0x0001,
+        "<init>",
+        "()V",
+        Some(Code {
+            max_stack: 1,
+            max_locals: 1,
+            code: vec![0x2a, 0xb7, (object_init >> 8) as u8, object_init as u8, 0xb1],
+            handlers: Vec::new(),
+            attributes: Vec::new(),
+        }),
+    );
+    let remaining = sink.methodref("java/nio/ByteBuffer", "remaining", "()I", false).unwrap();
+    sink.add_method(
+        0x0001,
+        "write",
+        "(Ljava/nio/ByteBuffer;)I",
+        Some(Code {
+            max_stack: 1,
+            max_locals: 2,
+            code: vec![0x2b, 0xb6, (remaining >> 8) as u8, remaining as u8, 0xac],
+            handlers: Vec::new(),
+            attributes: Vec::new(),
+        }),
+    );
+    sink.add_method(
+        0x0001,
+        "close",
+        "()V",
+        Some(Code {
+            max_stack: 0,
+            max_locals: 1,
+            code: vec![0xb1],
+            handlers: Vec::new(),
+            attributes: Vec::new(),
+        }),
+    );
+    sink.add_method(
+        0x0001,
+        "isOpen",
+        "()Z",
+        Some(Code {
+            max_stack: 1,
+            max_locals: 1,
+            code: vec![0x04, 0xac],
+            handlers: Vec::new(),
+            attributes: Vec::new(),
+        }),
+    );
+    let sink_bytes = sink.to_bytes().unwrap();
+
+    let mut source = ClassFile::new("test/GuestSource", "java/lang/Object", 0x0021).unwrap();
+    let readable = source.class("java/nio/channels/ReadableByteChannel").unwrap();
+    source.interfaces.push(readable);
+    let object_init = source.methodref("java/lang/Object", "<init>", "()V", false).unwrap();
+    source.add_method(
+        0x0001,
+        "<init>",
+        "()V",
+        Some(Code {
+            max_stack: 1,
+            max_locals: 1,
+            code: vec![0x2a, 0xb7, (object_init >> 8) as u8, object_init as u8, 0xb1],
+            handlers: Vec::new(),
+            attributes: Vec::new(),
+        }),
+    );
+    let put = source.methodref("java/nio/ByteBuffer", "put", "(B)Ljava/nio/ByteBuffer;", false).unwrap();
+    source.add_method(
+        0x0001,
+        "read",
+        "(Ljava/nio/ByteBuffer;)I",
+        Some(Code {
+            max_stack: 2,
+            max_locals: 2,
+            code: vec![0x2b, 0x10, 0x41, 0xb6, (put >> 8) as u8, put as u8, 0x57, 0x04, 0xac],
+            handlers: Vec::new(),
+            attributes: Vec::new(),
+        }),
+    );
+    source.add_method(
+        0x0001,
+        "close",
+        "()V",
+        Some(Code {
+            max_stack: 0,
+            max_locals: 1,
+            code: vec![0xb1],
+            handlers: Vec::new(),
+            attributes: Vec::new(),
+        }),
+    );
+    source.add_method(
+        0x0001,
+        "isOpen",
+        "()Z",
+        Some(Code {
+            max_stack: 1,
+            max_locals: 1,
+            code: vec![0x04, 0xac],
+            handlers: Vec::new(),
+            attributes: Vec::new(),
+        }),
+    );
+    let source_bytes = source.to_bytes().unwrap();
+
+    let mut pool = Classes::default();
+    pool.insert(&sink_bytes).unwrap();
+    pool.insert(&source_bytes).unwrap();
+    let mut vm = Vm::new(pool, Limits::default());
+    let file = path(&mut vm, "config/guest-transfer.txt");
+    call_static!(&mut vm, "java/nio/file/Files", "writeString", "(Ljava/nio/file/Path;Ljava/lang/CharSequence;[Ljava/nio/file/OpenOption;)Ljava/nio/file/Path;", &[file, string(&mut vm, "hello"), empty(&mut vm, "[Ljava/nio/file/OpenOption;")]);
+    let read_options = open_options(&mut vm, &["READ"]);
+    let channel = call_static!(&mut vm, "java/nio/channels/FileChannel", "open", "(Ljava/nio/file/Path;[Ljava/nio/file/OpenOption;)Ljava/nio/channels/FileChannel;", &[file, read_options]);
+    let sink = vm.alloc("test/GuestSink").unwrap();
+    assert_eq!(call!(&mut vm, channel, "java/nio/channels/FileChannel", "transferTo", "(JJLjava/nio/channels/WritableByteChannel;)J", &[J(0), J(5), sink]), J(5));
+    call!(&mut vm, channel, "java/nio/channels/FileChannel", "close", "()V", &[]);
+
+    let write_options = open_options(&mut vm, &["WRITE", "CREATE", "TRUNCATE_EXISTING"]);
+    let channel = call_static!(&mut vm, "java/nio/channels/FileChannel", "open", "(Ljava/nio/file/Path;[Ljava/nio/file/OpenOption;)Ljava/nio/channels/FileChannel;", &[file, write_options]);
+    let source = vm.alloc("test/GuestSource").unwrap();
+    assert_eq!(call!(&mut vm, channel, "java/nio/channels/FileChannel", "transferFrom", "(Ljava/nio/channels/ReadableByteChannel;JJ)J", &[source, J(0), J(5)]), J(1));
+    call!(&mut vm, channel, "java/nio/channels/FileChannel", "close", "()V", &[]);
+    assert_eq!(text_of!(&mut vm, call_static!(&mut vm, "java/nio/file/Files", "readString", "(Ljava/nio/file/Path;)Ljava/lang/String;", &[file])), "A");
 }

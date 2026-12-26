@@ -4,7 +4,7 @@ use super::fs::{epoch_millis, FsMetadata, OpenOptions, MAX_FILE, MAX_WATCH_EVENT
 use super::{
     Bindings, Error, Method, Result, Value::{self, *}, VirtualFs, Vm,
 };
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const PATH: &str = "java/nio/file/Path";
 const FILES: &str = "java/nio/file/Files";
@@ -194,6 +194,10 @@ fn parse_open_options(names: &[String], default_read: bool) -> OpenOptions {
     options.truncate = has_option(names, "TRUNCATE_EXISTING");
     options.create = has_option(names, "CREATE");
     options.create_new = has_option(names, "CREATE_NEW");
+    options.delete_on_close = has_option(names, "DELETE_ON_CLOSE");
+    options.sync = has_option(names, "SYNC");
+    options.dsync = has_option(names, "DSYNC");
+    options.sparse = has_option(names, "SPARSE");
     if options.append || options.write || options.create || options.create_new || options.truncate {
         options.write = true;
     }
@@ -404,8 +408,26 @@ fn channel_open(vm: &mut Vm, path: &str, options: &OpenOptions) -> Result<Value>
     vm.set(channel, "#readable", I(options.read as i32))?;
     vm.set(channel, "#writable", I(options.write as i32))?;
     vm.set(channel, "#append", I(options.append as i32))?;
+    vm.set(channel, "#deleteOnClose", I(options.delete_on_close as i32))?;
+    vm.set(channel, "#sync", I(options.sync as i32))?;
+    vm.set(channel, "#dsync", I(options.dsync as i32))?;
+    vm.set(channel, "#sparse", I(options.sparse as i32))?;
     vm.set(channel, "#closed", I(0))?;
     Ok(channel)
+}
+
+fn channel_sync(vm: &mut Vm, o: Value) -> Result<()> {
+    let path = channel_path(vm, o)?;
+    if let Some(real) = vm
+        .fs
+        .root()
+        .and_then(|root| VirtualFs::normalize(&path).map(|path| root.join(path)))
+    {
+        if let Ok(file) = std::fs::OpenOptions::new().write(true).open(real) {
+            let _ = file.sync_all();
+        }
+    }
+    Ok(())
 }
 
 fn channel_read(vm: &mut Vm, o: Value, buffer: Value, position: Option<u64>) -> Result<Value> {
@@ -430,6 +452,84 @@ fn channel_read(vm: &mut Vm, o: Value, buffer: Value, position: Option<u64>) -> 
         channel_set_position(vm, o, start + count as u64)?;
     }
     Ok(I(count as i32))
+}
+
+fn channel_buffer_range(
+    vm: &mut Vm,
+    buffers: Value,
+    offset: i32,
+    length: i32,
+) -> Result<Vec<Value>> {
+    let elements = vm.obj(buffers)?.elements.clone();
+    let start = usize::try_from(offset).map_err(|_| vm.exception("java/lang/IndexOutOfBoundsException"))?;
+    let len = usize::try_from(length).map_err(|_| vm.exception("java/lang/IndexOutOfBoundsException"))?;
+    if start > elements.len() || len > elements.len() - start {
+        return Err(vm.exception("java/lang/IndexOutOfBoundsException"));
+    }
+    Ok(elements[start..start + len].to_vec())
+}
+
+fn channel_read_gather(
+    vm: &mut Vm,
+    o: Value,
+    buffers: Value,
+    offset: i32,
+    length: i32,
+) -> Result<Value> {
+    channel_check_open(vm, o)?;
+    if vm.obj(o)?.get("#readable").map_or(0, |v| v.int().unwrap_or(0)) == 0 {
+        return Err(vm.exception("java/nio/channels/NonReadableChannelException"));
+    }
+    let buffers = channel_buffer_range(vm, buffers, offset, length)?;
+    let mut total = 0i64;
+    let mut eof = false;
+    for buffer in buffers {
+        if byte_buffer_remaining(vm, buffer)? == 0 {
+            continue;
+        }
+        let read = channel_read(vm, o, buffer, None)?;
+        let read = read.int().unwrap_or(0);
+        if read < 0 {
+            eof = true;
+            break;
+        }
+        total += i64::from(read);
+        if read == 0 {
+            break;
+        }
+    }
+    if total == 0 && eof {
+        Ok(J(-1))
+    } else {
+        Ok(J(total))
+    }
+}
+
+fn channel_write_gather(
+    vm: &mut Vm,
+    o: Value,
+    buffers: Value,
+    offset: i32,
+    length: i32,
+) -> Result<Value> {
+    channel_check_open(vm, o)?;
+    if vm.obj(o)?.get("#writable").map_or(0, |v| v.int().unwrap_or(0)) == 0 {
+        return Err(vm.exception("java/nio/channels/NonWritableChannelException"));
+    }
+    let buffers = channel_buffer_range(vm, buffers, offset, length)?;
+    let mut total = 0i64;
+    for buffer in buffers {
+        if byte_buffer_remaining(vm, buffer)? == 0 {
+            continue;
+        }
+        let written = channel_write(vm, o, buffer, None)?;
+        let written = written.int().unwrap_or(0);
+        total += i64::from(written);
+        if written == 0 {
+            break;
+        }
+    }
+    Ok(J(total))
 }
 
 fn channel_write(vm: &mut Vm, o: Value, buffer: Value, position: Option<u64>) -> Result<Value> {
@@ -457,6 +557,11 @@ fn channel_write(vm: &mut Vm, o: Value, buffer: Value, position: Option<u64>) ->
             start + count as u64
         };
         channel_set_position(vm, o, next)?;
+    }
+    if vm.obj(o)?.get("#sync").map_or(0, |v| v.int().unwrap_or(0)) != 0
+        || vm.obj(o)?.get("#dsync").map_or(0, |v| v.int().unwrap_or(0)) != 0
+    {
+        channel_sync(vm, o)?;
     }
     Ok(I(count as i32))
 }
@@ -584,6 +689,54 @@ fn watch_scan(vm: &mut Vm, service: Value) -> Result<()> {
     Ok(())
 }
 
+fn watch_ready_key(vm: &mut Vm, service: Value) -> Result<Value> {
+    let keys = vm.obj(service)?.get("#keys").map(|v| vm.obj(v).map(|o| o.elements.clone())).transpose()?.unwrap_or_default();
+    for key in keys {
+        let events = vm.obj(key)?.get("#events").map(|v| vm.obj(v).map(|o| o.elements.len())).transpose()?.unwrap_or(0);
+        if events > 0 {
+            return Ok(key);
+        }
+    }
+    Ok(Null)
+}
+
+fn watch_poll(vm: &mut Vm, service: Value, wait_ms: u64) -> Result<Value> {
+    watch_scan(vm, service)?;
+    let ready = watch_ready_key(vm, service)?;
+    if ready != Null || wait_ms == 0 {
+        return Ok(ready);
+    }
+    let deadline = Instant::now() + Duration::from_millis(wait_ms.min(1000));
+    loop {
+        if Instant::now() >= deadline {
+            return Ok(Null);
+        }
+        std::thread::sleep(Duration::from_millis(5));
+        watch_scan(vm, service)?;
+        let ready = watch_ready_key(vm, service)?;
+        if ready != Null {
+            return Ok(ready);
+        }
+    }
+}
+
+fn time_unit_millis(vm: &mut Vm, unit: Value, timeout: i64) -> Result<u64> {
+    if timeout < 0 {
+        return Err(vm.exception("java/lang/IllegalArgumentException"));
+    }
+    let name = vm.text(unit)?.to_owned();
+    let millis = match name.as_str() {
+        "NANOSECONDS" | "MICROSECONDS" => 0,
+        "MILLISECONDS" => timeout as u64,
+        "SECONDS" => (timeout as u64).saturating_mul(1000),
+        "MINUTES" => (timeout as u64).saturating_mul(60_000),
+        "HOURS" => (timeout as u64).saturating_mul(3_600_000),
+        "DAYS" => (timeout as u64).saturating_mul(86_400_000),
+        _ => timeout as u64,
+    };
+    Ok(millis)
+}
+
 fn watch_key_events(vm: &mut Vm, key: Value) -> Result<Vec<Value>> {
     let events = vm.obj(key)?.get("#events").map(|v| vm.obj(v).map(|o| o.elements.clone())).transpose()?.unwrap_or_default();
     let empty = vm.sequence("java/util/ArrayList", &[])?;
@@ -611,7 +764,7 @@ fn fs_error(vm: &mut Vm, error: String) -> Error {
         "not a directory" => "java/nio/file/NotDirectoryException",
         "directory not empty" => "java/nio/file/DirectoryNotEmptyException",
         "not a symbolic link" => "java/nio/file/NotLinkException",
-        "is a directory" | "file too large" | "file limit" => "java/nio/file/FileSystemException",
+        "is a directory" | "file too large" | "file limit" | "no such attribute" | "attribute too large" | "attribute limit" | "invalid attribute name" => "java/nio/file/FileSystemException",
         _ => "java/io/IOException",
     };
     vm.exception(class)
@@ -624,7 +777,14 @@ fn channel_check_open(vm: &mut Vm, o: Value) -> Result<()> {
     Ok(())
 }
 
-fn channel_transfer_to(vm: &mut Vm, o: Value, position: u64, count: u64, target: Value) -> Result<Value> {
+fn channel_transfer_to(
+    h: &mut dyn Bindings,
+    vm: &mut Vm,
+    o: Value,
+    position: u64,
+    count: u64,
+    target: Value,
+) -> Result<Value> {
     channel_check_open(vm, o)?;
     if vm.obj(o)?.get("#readable").map_or(0, |v| v.int().unwrap_or(0)) == 0 {
         return Err(vm.exception("java/nio/channels/NonReadableChannelException"));
@@ -632,10 +792,17 @@ fn channel_transfer_to(vm: &mut Vm, o: Value, position: u64, count: u64, target:
     if target == o {
         return Err(vm.exception("java/lang/IllegalArgumentException"));
     }
-    if vm.kind(target)? != FILE_CHANNEL {
-        return Err(vm.exception("java/lang/UnsupportedOperationException"));
+    let target_kind = vm.kind(target)?.to_owned();
+    let guest_target = target_kind != FILE_CHANNEL;
+    if guest_target {
+        if !vm.is_assignable(h, &target_kind, "java/nio/channels/WritableByteChannel")
+            || !vm.classes.contains(&target_kind)
+        {
+            return Err(vm.exception("java/lang/UnsupportedOperationException"));
+        }
+    } else {
+        channel_check_open(vm, target)?;
     }
-    channel_check_open(vm, target)?;
     let path = channel_path(vm, o)?;
     let limit = usize::try_from(count.min(MAX_FILE as u64)).map_err(|_| vm.exception("java/lang/IllegalArgumentException"))?;
     let data = vm.fs.read_range(&path, position, limit).map_err(|_| vm.exception("java/io/IOException"))?;
@@ -644,11 +811,27 @@ fn channel_transfer_to(vm: &mut Vm, o: Value, position: u64, count: u64, target:
     }
     let len = data.len();
     let buffer = byte_buffer_new(vm, data, 0, len, false)?;
+    if guest_target {
+        let written = vm.call(
+            h,
+            target,
+            &Method::new(&target_kind, "write", "(Ljava/nio/ByteBuffer;)I"),
+            &[buffer],
+        )?;
+        return Ok(J(written.int().unwrap_or(0) as i64));
+    }
     let written = channel_write(vm, target, buffer, None)?;
     Ok(J(written.int().unwrap_or(0) as i64))
 }
 
-fn channel_transfer_from(vm: &mut Vm, o: Value, source: Value, position: u64, count: u64) -> Result<Value> {
+fn channel_transfer_from(
+    h: &mut dyn Bindings,
+    vm: &mut Vm,
+    o: Value,
+    source: Value,
+    position: u64,
+    count: u64,
+) -> Result<Value> {
     channel_check_open(vm, o)?;
     if vm.obj(o)?.get("#writable").map_or(0, |v| v.int().unwrap_or(0)) == 0 {
         return Err(vm.exception("java/nio/channels/NonWritableChannelException"));
@@ -656,19 +839,35 @@ fn channel_transfer_from(vm: &mut Vm, o: Value, source: Value, position: u64, co
     if source == o {
         return Err(vm.exception("java/lang/IllegalArgumentException"));
     }
-    if vm.kind(source)? != FILE_CHANNEL {
-        return Err(vm.exception("java/lang/UnsupportedOperationException"));
-    }
-    channel_check_open(vm, source)?;
-    if vm.obj(source)?.get("#readable").map_or(0, |v| v.int().unwrap_or(0)) == 0 {
-        return Err(vm.exception("java/nio/channels/NonReadableChannelException"));
+    let source_kind = vm.kind(source)?.to_owned();
+    let guest_source = source_kind != FILE_CHANNEL;
+    if guest_source {
+        if !vm.is_assignable(h, &source_kind, "java/nio/channels/ReadableByteChannel")
+            || !vm.classes.contains(&source_kind)
+        {
+            return Err(vm.exception("java/lang/UnsupportedOperationException"));
+        }
+    } else {
+        channel_check_open(vm, source)?;
+        if vm.obj(source)?.get("#readable").map_or(0, |v| v.int().unwrap_or(0)) == 0 {
+            return Err(vm.exception("java/nio/channels/NonReadableChannelException"));
+        }
     }
     let limit = usize::try_from(count.min(MAX_FILE as u64)).map_err(|_| vm.exception("java/lang/IllegalArgumentException"))?;
     if limit == 0 {
         return Ok(J(0));
     }
     let buffer = byte_buffer_new(vm, vec![0; limit], 0, limit, false)?;
-    let read = channel_read(vm, source, buffer, None)?;
+    let read = if guest_source {
+        vm.call(
+            h,
+            source,
+            &Method::new(&source_kind, "read", "(Ljava/nio/ByteBuffer;)I"),
+            &[buffer],
+        )?
+    } else {
+        channel_read(vm, source, buffer, None)?
+    };
     let read = read.int().unwrap_or(0);
     if read <= 0 {
         return Ok(J(0));
@@ -1364,6 +1563,8 @@ pub fn call(
                     | "java/nio/channels/ByteChannel"
                     | "java/nio/channels/ReadableByteChannel"
                     | "java/nio/channels/WritableByteChannel"
+                    | "java/nio/channels/GatheringByteChannel"
+                    | "java/nio/channels/ScatteringByteChannel"
                     | "java/nio/channels/Channel"
                     | "java/nio/channels/InterruptibleChannel"
                     | "java/io/Closeable"
@@ -1809,12 +2010,26 @@ pub fn call(
             apply_file_attributes(vm, &path, &attrs)?;
             channel
         }
+        (FILE_CHANNEL, "read", [buffers]) if vm.kind(*buffers).ok().is_some_and(|kind| kind.starts_with('[')) => {
+            let len = vm.obj(*buffers)?.elements.len() as i32;
+            channel_read_gather(vm, o, *buffers, 0, len)?
+        }
+        (FILE_CHANNEL, "read", [buffers, I(offset), I(length)]) => {
+            channel_read_gather(vm, o, *buffers, *offset, *length)?
+        }
         (FILE_CHANNEL, "read", [buffer]) => channel_read(vm, o, *buffer, None)?,
         (FILE_CHANNEL, "read", [buffer, J(position)]) => {
             if *position < 0 {
                 return Err(vm.exception("java/lang/IllegalArgumentException"));
             }
             channel_read(vm, o, *buffer, Some(*position as u64))?
+        }
+        (FILE_CHANNEL, "write", [buffers]) if vm.kind(*buffers).ok().is_some_and(|kind| kind.starts_with('[')) => {
+            let len = vm.obj(*buffers)?.elements.len() as i32;
+            channel_write_gather(vm, o, *buffers, 0, len)?
+        }
+        (FILE_CHANNEL, "write", [buffers, I(offset), I(length)]) => {
+            channel_write_gather(vm, o, *buffers, *offset, *length)?
         }
         (FILE_CHANNEL, "write", [buffer]) => channel_write(vm, o, *buffer, None)?,
         (FILE_CHANNEL, "write", [buffer, J(position)]) => {
@@ -1874,13 +2089,13 @@ pub fn call(
             if *position < 0 || *count < 0 {
                 return Err(vm.exception("java/lang/IllegalArgumentException"));
             }
-            channel_transfer_to(vm, o, *position as u64, *count as u64, *target)?
+            channel_transfer_to(h, vm, o, *position as u64, *count as u64, *target)?
         }
         (FILE_CHANNEL, "transferFrom", [source, J(position), J(count)]) => {
             if *position < 0 || *count < 0 {
                 return Err(vm.exception("java/lang/IllegalArgumentException"));
             }
-            channel_transfer_from(vm, o, *source, *position as u64, *count as u64)?
+            channel_transfer_from(h, vm, o, *source, *position as u64, *count as u64)?
         }
         (FILE_CHANNEL, "map", [mode, J(position), J(size)]) => {
             if *position < 0 || *size < 0 {
@@ -1908,7 +2123,14 @@ pub fn call(
             {
                 release_lock(vm, lock)?;
             }
+            let already_closed = vm.obj(o)?.get("#closed").map_or(0, |v| v.int().unwrap_or(0)) != 0;
             vm.set(o, "#closed", I(1))?;
+            if !already_closed
+                && vm.obj(o)?.get("#deleteOnClose").map_or(0, |v| v.int().unwrap_or(0)) != 0
+            {
+                let path = channel_path(vm, o)?;
+                let _ = vm.fs.remove(&path);
+            }
             Void
         }
         (FILE_CHANNEL, "isOpen", []) => I((vm.obj(o)?.get("#closed").map_or(0, |v| v.int().unwrap_or(0)) == 0) as i32),
@@ -1966,29 +2188,11 @@ pub fn call(
         }
         (WATCH_SERVICE, "poll", []) | (WATCH_SERVICE, "take", []) => {
             watch_scan(vm, o)?;
-            let keys = vm.obj(o)?.get("#keys").map(|v| vm.obj(v).map(|o| o.elements.clone())).transpose()?.unwrap_or_default();
-            let mut found = Null;
-            for key in keys {
-                let events = vm.obj(key)?.get("#events").map(|v| vm.obj(v).map(|o| o.elements.len())).transpose()?.unwrap_or(0);
-                if events > 0 {
-                    found = key;
-                    break;
-                }
-            }
-            found
+            watch_ready_key(vm, o)?
         }
-        (WATCH_SERVICE, "poll", [_, _]) => {
-            watch_scan(vm, o)?;
-            let keys = vm.obj(o)?.get("#keys").map(|v| vm.obj(v).map(|o| o.elements.clone())).transpose()?.unwrap_or_default();
-            let mut found = Null;
-            for key in keys {
-                let events = vm.obj(key)?.get("#events").map(|v| vm.obj(v).map(|o| o.elements.len())).transpose()?.unwrap_or(0);
-                if events > 0 {
-                    found = key;
-                    break;
-                }
-            }
-            found
+        (WATCH_SERVICE, "poll", [J(timeout), unit]) => {
+            let wait_ms = time_unit_millis(vm, *unit, *timeout)?;
+            watch_poll(vm, o, wait_ms)?
         }
         (WATCH_SERVICE, "close", []) => {
             vm.set(o, "#closed", I(1))?;
@@ -2483,13 +2687,28 @@ pub fn call(
             let follow = follow_from_options(vm, rest)?;
             let meta = metadata_or_error(vm, &path, follow)?;
             let name = vm.text(*name)?.to_owned();
-            attribute_value(vm, &meta, &name)?
+            if let Some(attr) = name.strip_prefix("user:") {
+                match vm.fs.user_attr_read(&path, attr).map_err(|e| fs_error(vm, e))? {
+                    Some(data) => byte_array(vm, &data)?,
+                    None => return Err(vm.exception("java/nio/file/FileSystemException")),
+                }
+            } else {
+                attribute_value(vm, &meta, &name)?
+            }
         }
         (FILES, "setAttribute", [path, name, value, rest @ ..]) => {
             let path = path_text(vm, *path)?;
             let follow = follow_from_options(vm, rest)?;
             let name = vm.text(*name)?.to_owned();
-            set_attribute_value(vm, &path, &name, *value, follow)?;
+            if let Some(attr) = name.strip_prefix("user:") {
+                metadata_or_error(vm, &path, follow)?;
+                let data = bytes_of(vm, *value)?;
+                vm.fs
+                    .user_attr_write(&path, attr, &data)
+                    .map_err(|e| fs_error(vm, e))?;
+            } else {
+                set_attribute_value(vm, &path, &name, *value, follow)?;
+            }
             path_value(vm, &path)?
         }
         (FILES, "readAttributes", [path, target, rest @ ..]) => {
@@ -2510,7 +2729,31 @@ pub fn call(
                 basic_attributes(vm, &meta, &name)?
             } else {
                 let spec = vm.text(*target)?.to_owned();
-                attributes_map(vm, &meta, &spec)?
+                if let Some(attrs) = spec.strip_prefix("user:") {
+                    let mut pairs = Vec::new();
+                    let names: Vec<String> = if attrs == "*" {
+                        vm.fs.user_attr_list(&path).map_err(|e| fs_error(vm, e))?
+                    } else {
+                        attrs
+                            .split(',')
+                            .map(str::trim)
+                            .filter(|name| !name.is_empty())
+                            .map(str::to_owned)
+                            .collect()
+                    };
+                    for attr in names {
+                        let data = vm
+                            .fs
+                            .user_attr_read(&path, &attr)
+                            .map_err(|e| fs_error(vm, e))?
+                            .ok_or_else(|| vm.exception("java/nio/file/FileSystemException"))?;
+                        pairs.push(vm.string(&attr)?);
+                        pairs.push(byte_array(vm, &data)?);
+                    }
+                    vm.sequence("java/util/HashMap", &pairs)?
+                } else {
+                    attributes_map(vm, &meta, &spec)?
+                }
             }
         }
         (FILES, "getFileAttributeView", [path, class, rest @ ..]) => {
@@ -2968,11 +3211,61 @@ pub fn call(
             let meta = metadata_or_error(vm, &path, follow)?;
             principal(vm, "java/nio/file/attribute/GroupPrincipal", &meta.group)?
         }
-        ("java/nio/file/attribute/UserDefinedFileAttributeView", "list", []) => vm.sequence("java/util/ArrayList", &[])?,
-        ("java/nio/file/attribute/UserDefinedFileAttributeView", "size", [_]) => I(0),
-        ("java/nio/file/attribute/UserDefinedFileAttributeView", "read", [_, _]) => I(0),
-        ("java/nio/file/attribute/UserDefinedFileAttributeView", "write", [_, _]) => I(0),
-        ("java/nio/file/attribute/UserDefinedFileAttributeView", "delete", [_]) => Void,
+        ("java/nio/file/attribute/UserDefinedFileAttributeView", "list", []) => {
+            let path = vm.obj(o)?.get("#path").ok_or("view has no path")?;
+            let path = path_text(vm, path)?;
+            let names = vm.fs.user_attr_list(&path).map_err(|e| fs_error(vm, e))?;
+            let mut values = Vec::new();
+            for name in names {
+                values.push(vm.string(&name)?);
+            }
+            vm.sequence("java/util/ArrayList", &values)?
+        }
+        ("java/nio/file/attribute/UserDefinedFileAttributeView", "size", [name]) => {
+            let path = vm.obj(o)?.get("#path").ok_or("view has no path")?;
+            let path = path_text(vm, path)?;
+            let name = vm.text(*name)?.to_owned();
+            match vm.fs.user_attr_size(&path, &name).map_err(|e| fs_error(vm, e))? {
+                Some(size) => I(size as i32),
+                None => return Err(vm.exception("java/nio/file/FileSystemException")),
+            }
+        }
+        ("java/nio/file/attribute/UserDefinedFileAttributeView", "read", [name, buffer]) => {
+            let path = vm.obj(o)?.get("#path").ok_or("view has no path")?;
+            let path = path_text(vm, path)?;
+            let name = vm.text(*name)?.to_owned();
+            let data = vm
+                .fs
+                .user_attr_read(&path, &name)
+                .map_err(|e| fs_error(vm, e))?
+                .ok_or_else(|| vm.exception("java/nio/file/FileSystemException"))?;
+            if byte_buffer_remaining(vm, *buffer)? < data.len() {
+                return Err(vm.exception("java/nio/file/FileSystemException"));
+            }
+            let written = byte_buffer_write(vm, *buffer, &data)?;
+            I(written as i32)
+        }
+        ("java/nio/file/attribute/UserDefinedFileAttributeView", "write", [name, buffer]) => {
+            let path = vm.obj(o)?.get("#path").ok_or("view has no path")?;
+            let path = path_text(vm, path)?;
+            let name = vm.text(*name)?.to_owned();
+            let remaining = byte_buffer_remaining(vm, *buffer)?;
+            let data = byte_buffer_read(vm, *buffer, remaining)?;
+            let len = data.len();
+            vm.fs
+                .user_attr_write(&path, &name, &data)
+                .map_err(|e| fs_error(vm, e))?;
+            I(len as i32)
+        }
+        ("java/nio/file/attribute/UserDefinedFileAttributeView", "delete", [name]) => {
+            let path = vm.obj(o)?.get("#path").ok_or("view has no path")?;
+            let path = path_text(vm, path)?;
+            let name = vm.text(*name)?.to_owned();
+            if !vm.fs.user_attr_delete(&path, &name).map_err(|e| fs_error(vm, e))? {
+                return Err(vm.exception("java/nio/file/FileSystemException"));
+            }
+            Void
+        }
         ("java/nio/file/FileStore", "name", []) => vm.obj(o)?.get("#name").unwrap_or(Null),
         ("java/nio/file/FileStore", "type", []) => vm.obj(o)?.get("#type").unwrap_or(Null),
         ("java/nio/file/FileStore", "isReadOnly", []) => vm.obj(o)?.get("#readonly").unwrap_or(I(0)),
