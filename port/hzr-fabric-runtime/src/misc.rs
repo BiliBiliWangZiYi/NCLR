@@ -58,8 +58,13 @@ const CONSUMABLE_BUILDER: &str = "net/minecraft/world/item/component/Consumable$
 const FOOD: &str = "net/minecraft/world/food/FoodProperties";
 const SOUND_EVENT: &str = "net/minecraft/sounds/SoundEvent";
 const SOUND_TYPE: &str = "net/minecraft/world/level/block/SoundType";
+const STATS: &str = "net/minecraft/stats/Stats";
+const STAT_TYPE: &str = "net/minecraft/stats/StatType";
+const STAT_FORMATTER: &str = "net/minecraft/stats/StatFormatter";
 const BLOCK_POS: &str = "net/minecraft/core/BlockPos";
 const VEC3I: &str = "net/minecraft/core/Vec3i";
+const VEC3: &str = "net/minecraft/world/phys/Vec3";
+const MTH: &str = "net/minecraft/util/Mth";
 const MAP_DECORATION: &str = "net/minecraft/world/level/saveddata/maps/MapDecorationType";
 const GAME_RULE: &str = "net/minecraft/world/level/gamerules/GameRule";
 const GAME_RULE_CATEGORY: &str = "net/minecraft/world/level/gamerules/GameRuleCategory";
@@ -247,6 +252,20 @@ fn boxed_float(vm: &mut Vm, v: f32) -> Result<Value> {
     vm.set(o, "#value", F(v))?;
     Ok(o)
 }
+fn vec3(vm: &mut Vm, x: f64, y: f64, z: f64) -> Result<Value> {
+    let v = vm.alloc(VEC3)?;
+    vm.set(v, "x", D(x))?;
+    vm.set(v, "y", D(y))?;
+    vm.set(v, "z", D(z))?;
+    Ok(v)
+}
+fn vec3_coords(vm: &Vm, v: Value) -> Result<(f64, f64, f64)> {
+    let obj = vm.obj(v)?;
+    let x = obj.get("x").unwrap_or(D(0.0)).double()?;
+    let y = obj.get("y").unwrap_or(D(0.0)).double()?;
+    let z = obj.get("z").unwrap_or(D(0.0)).double()?;
+    Ok((x, y, z))
+}
 fn block_pos(vm: &mut Vm, x: i32, y: i32, z: i32) -> Result<Value> {
     let v = vm.alloc(BLOCK_POS)?;
     vm.set(v, "x", I(x))?;
@@ -274,9 +293,53 @@ fn direction_delta(vm: &Vm, dir: Value) -> Result<(i32, i32, i32)> {
 }
 pub(super) fn field(vm: &mut Vm, m: &Method) -> Result<Option<Value>> {
     let v = match (m.owner.as_str(), m.name.as_str()) {
+        ("net/minecraft/server/packs/repository/PackSource", _) => {
+            vm.intern("net/minecraft/server/packs/repository/PackSource", m.name.as_str())?
+        }
+        (STAT_FORMATTER, _) => vm.intern(STAT_FORMATTER, m.name.as_str())?,
+        (STATS, _) => {
+            let class = bindings::class(&m.desc)?;
+            if class == "net/minecraft/stats/StatType" {
+                vm.intern(STAT_TYPE, m.name.as_str())?
+            } else if class == "net/minecraft/resources/Identifier" {
+                vm.intern(ID, &format!("minecraft:{}", m.name.to_ascii_lowercase()))?
+            } else {
+                vm.intern(class, m.name.as_str())?
+            }
+        }
+        ("net/minecraft/server/packs/PackType", _) => {
+            let ordinal = match m.name.as_str() {
+                "CLIENT_RESOURCES" => 0,
+                "SERVER_DATA" => 1,
+                "COMMON" => 2,
+                _ => 0,
+            };
+            let v = vm.intern("net/minecraft/server/packs/PackType", m.name.as_str())?;
+            if vm.obj(v)?.get("#name").is_none() {
+                let text = vm.string(m.name.as_str())?;
+                vm.set(v, "#name", text)?;
+                vm.set(v, "#ordinal", I(ordinal))?;
+            }
+            v
+        }
+        ("net/minecraft/server/packs/repository/Pack$Position", _) => {
+            let ordinal = match m.name.as_str() {
+                "TOP" => 0,
+                "BOTTOM" => 1,
+                _ => 0,
+            };
+            let v = vm.intern("net/minecraft/server/packs/repository/Pack$Position", m.name.as_str())?;
+            if vm.obj(v)?.get("#name").is_none() {
+                let text = vm.string(m.name.as_str())?;
+                vm.set(v, "#name", text)?;
+                vm.set(v, "#ordinal", I(ordinal))?;
+            }
+            v
+        }
         ("net/minecraft/network/syncher/EntityDataSerializers", _) => {
             vm.intern("net/minecraft/network/syncher/EntityDataSerializer", m.name.as_str())?
         }
+        (VEC3, "ZERO") => vec3(vm, 0.0, 0.0, 0.0)?,
         (BLOCK_POS, "ZERO") => block_pos(vm, 0, 0, 0)?,
         (BLOCK_POS, "CODEC") => vm.intern(CODEC, "BLOCK_POS")?,
         (BLOCK_POS, "STREAM_CODEC") => vm.intern(STREAM_CODEC, "BLOCK_POS")?,
@@ -457,6 +520,109 @@ pub(super) fn binding(
             let layer = text(vm, __t3)?;
             vm.string(&format!("{model}#{layer}"))?
         }
+        ("net/minecraft/world/item/component/Consumables", "defaultDrink" | "defaultFood", []) => {
+            let b = vm.alloc(CONSUMABLE_BUILDER)?;
+            vm.set(b, "#consumeSeconds", F(1.6))?;
+            let anim = vm.intern(ITEM_USE_ANIMATION, "DRINK")?;
+            vm.set(b, "#animation", anim)?;
+            vm.set(b, "#sound", Null)?;
+            vm.set(b, "#hasConsumeParticles", I(1))?;
+            let effects = vm.sequence(LIST, &[])?;
+            vm.set(b, "#onConsumeEffects", effects)?;
+            b
+        }
+        ("net/minecraft/gizmos/GizmoStyle", "strokeAndFill" | "fill" | "stroke", _) => {
+            vm.alloc("net/minecraft/gizmos/GizmoStyle")?
+        }
+        ("net/fabricmc/fabric/api/resource/v1/ResourceLoader", "get", [pack_type]) => {
+            let loader = vm.intern("net/fabricmc/fabric/api/resource/v1/ResourceLoader", "client")?;
+            vm.set(loader, "#packType", *pack_type)?;
+            loader
+        }
+        ("net/fabricmc/fabric/api/resource/v1/ResourceLoader", "registerReloadListener", _) => Void,
+        ("net/fabricmc/fabric/api/resource/v1/ResourceLoader", "getResource" | "getResourceOrThrow" | "getResourceAsStream", _) => Null,
+        ("net/fabricmc/fabric/api/resource/v1/ResourceLoader", "getResourceStack" | "getAllResources", _) => vm.sequence("java/util/List", &[])?,
+        ("net/fabricmc/fabric/api/resource/v1/ResourceLoader", "listResources", _) => vm.sequence("java/util/stream/Stream", &[])?,
+        ("net/fabricmc/fabric/api/resource/v1/ResourceLoader", "getModContainer", _) => vm.alloc("java/util/Optional")?,
+        ("net/fabricmc/fabric/api/resource/v1/ResourceLoader", "getModId", []) => vm.string("")?,
+        ("net/fabricmc/fabric/api/resource/v1/ResourceLoader", "getPackType", []) => at(vm, o, "#packType")?,
+        (STAT_FORMATTER, "format", [I(v)]) => vm.string(&v.to_string())?,
+        (STAT_TYPE, "get", _) => vm.alloc("net/minecraft/stats/Stat")?,
+        ("net/minecraft/stats/Stat", "format", [I(v)]) => vm.string(&v.to_string())?,
+        ("net/minecraft/server/packs/repository/PackSource", "create", _) => {
+            vm.alloc("net/minecraft/server/packs/repository/PackSource")?
+        }
+        ("net/minecraft/server/packs/PackSelectionConfig", "<init>", _) => Void,
+        ("com/google/gson/Gson", "<init>", _) => Void,
+        ("com/google/gson/Gson", "toJson", _) => {
+            if m.desc.ends_with(")V") {
+                Void
+            } else {
+                vm.string("{}")?
+            }
+        }
+        ("com/google/gson/Gson", "toJsonTree", _) => vm.alloc("com/google/gson/JsonObject")?,
+        ("com/google/gson/Gson", "fromJson", _) => Null,
+        ("com/google/gson/GsonBuilder", "<init>", _) => Void,
+        ("com/google/gson/GsonBuilder", "create" | "build", []) => vm.alloc("com/google/gson/Gson")?,
+        ("com/google/gson/GsonBuilder", _, _)
+            if m.desc.ends_with(")Lcom/google/gson/GsonBuilder;") =>
+        {
+            o
+        }
+        ("com/google/gson/JsonObject", "<init>", _) => Void,
+        ("com/google/gson/JsonObject", "addProperty" | "add", _) => {
+            if m.desc.ends_with(")V") {
+                Void
+            } else {
+                o
+            }
+        }
+        ("com/google/gson/JsonObject", "getAsJsonArray", _) => vm.alloc("com/google/gson/JsonArray")?,
+        ("com/google/gson/JsonObject", "getAsJsonObject", _) => vm.alloc("com/google/gson/JsonObject")?,
+        ("com/google/gson/JsonObject", "getAsJsonPrimitive", _) => vm.alloc("com/google/gson/JsonPrimitive")?,
+        ("com/google/gson/JsonObject", "getAsString", _) => vm.string("")?,
+        ("com/google/gson/JsonObject", "getAsInt", _) => I(0),
+        ("com/google/gson/JsonObject", "getAsLong", _) => J(0),
+        ("com/google/gson/JsonObject", "getAsDouble", _) => D(0.0),
+        ("com/google/gson/JsonObject", "getAsBoolean", _) => I(0),
+        ("com/google/gson/JsonObject", "toString", []) => vm.string("{}")?,
+        ("com/google/gson/JsonObject", "size", []) => I(0),
+        ("com/google/gson/JsonObject", "has" | "isEmpty", _) => I(0),
+        ("com/google/gson/JsonObject", "get" | "remove", _) => Null,
+        ("com/google/gson/JsonObject", "keySet" | "entrySet", []) => vm.sequence("java/util/Set", &[])?,
+        ("com/google/gson/JsonElement", "toString", []) => vm.string("null")?,
+        ("com/google/gson/JsonElement", "getAsString", []) => vm.string("")?,
+        ("com/google/gson/JsonElement", "getAsInt", []) => I(0),
+        ("com/google/gson/JsonElement", "getAsLong", []) => J(0),
+        ("com/google/gson/JsonElement", "getAsDouble", []) => D(0.0),
+        ("com/google/gson/JsonElement", "getAsFloat", []) => F(0.0),
+        ("com/google/gson/JsonElement", "getAsBoolean", []) => I(0),
+        ("com/google/gson/JsonElement", "isJsonObject" | "isJsonArray" | "isJsonPrimitive" | "isJsonNull", []) => I(0),
+        ("com/google/gson/JsonElement", "getAsJsonObject", []) => vm.alloc("com/google/gson/JsonObject")?,
+        ("com/google/gson/JsonElement", "getAsJsonArray", []) => vm.alloc("com/google/gson/JsonArray")?,
+        ("com/google/gson/JsonArray", "<init>", _) => Void,
+        ("com/google/gson/JsonArray", "add", _) => {
+            if m.desc.ends_with(")Z") {
+                I(1)
+            } else if m.desc.ends_with(")V") {
+                Void
+            } else {
+                o
+            }
+        }
+        ("com/google/gson/JsonArray", "iterator", []) => {
+            let it = vm.alloc("java/util/Iterator")?;
+            vm.set(it, "#list", o)?;
+            it
+        }
+        ("com/google/gson/JsonArray", "size", []) => I(0),
+        ("com/google/gson/JsonArray", "toString", []) => vm.string("[]")?,
+        ("com/google/gson/JsonArray", "get", _) => Null,
+        ("com/google/gson/JsonParser", "parseString", _) => vm.alloc("com/google/gson/JsonObject")?,
+        ("com/google/gson/JsonParser", "parseReader", _) => vm.alloc("com/google/gson/JsonObject")?,
+        ("com/google/gson/reflect/TypeToken", "get", _) => vm.alloc("com/google/gson/reflect/TypeToken")?,
+        ("com/google/gson/reflect/TypeToken", "getType", []) => vm.intern("java/lang/Class", "java/lang/Object")?,
         ("com/geckolib/constant/dataticket/DataTicket", "create", [_, _]) => {
             vm.alloc("com/geckolib/constant/dataticket/DataTicket")?
         }
@@ -470,6 +636,127 @@ pub(super) fn binding(
         }
         ("net/minecraft/network/syncher/SynchedEntityData", "defineId", [_, _]) => {
             vm.alloc("net/minecraft/network/syncher/EntityDataAccessor")?
+        }
+        (MTH, "ceil", [D(v)]) => I(v.ceil() as i32),
+        (MTH, "floor", [D(v)]) => I(v.floor() as i32),
+        (MTH, "round", [D(v)]) => I((v + 0.5).floor() as i32),
+        (MTH, "sqrt", [D(v)]) => D(v.sqrt()),
+        (MTH, "sin", [D(v)]) => D(v.sin()),
+        (MTH, "cos", [D(v)]) => D(v.cos()),
+        (MTH, "abs", [F(v)]) => F(v.abs()),
+        (MTH, "abs", [D(v)]) => D(v.abs()),
+        (MTH, "abs", [I(v)]) => I(v.abs()),
+        (MTH, "min", [F(a), F(b)]) => F(a.min(*b)),
+        (MTH, "min", [D(a), D(b)]) => D(a.min(*b)),
+        (MTH, "min", [I(a), I(b)]) => I(*a.min(b)),
+        (MTH, "max", [F(a), F(b)]) => F(a.max(*b)),
+        (MTH, "max", [D(a), D(b)]) => D(a.max(*b)),
+        (MTH, "max", [I(a), I(b)]) => I(*a.max(b)),
+        (MTH, "clamp", [F(v), F(lo), F(hi)]) => F(v.clamp(*lo, *hi)),
+        (MTH, "clamp", [D(v), D(lo), D(hi)]) => D(v.clamp(*lo, *hi)),
+        (MTH, "clamp", [I(v), I(lo), I(hi)]) => I((*v).clamp(*lo, *hi)),
+        (MTH, "lerp", [F(delta), F(a), F(b)]) => F(a + delta * (b - a)),
+        (MTH, "lerp", [D(delta), D(a), D(b)]) => D(a + delta * (b - a)),
+        (MTH, "square", [F(v)]) => F(v * v),
+        (MTH, "square", [D(v)]) => D(v * v),
+        (MTH, "frac", [F(v)]) => F(v - v.floor()),
+        (MTH, "frac", [D(v)]) => D(v - v.floor()),
+        (MTH, "wrapDegrees", [F(v)]) => F(((v + 180.0).rem_euclid(360.0)) - 180.0),
+        (MTH, "wrapDegrees", [D(v)]) => D(((v + 180.0).rem_euclid(360.0)) - 180.0),
+        (MTH, "hsvToRgb", [F(h), F(s), F(v)]) => {
+            let (h, s, v) = (*h, *s, *v);
+            let i = (h * 6.0).floor() as i32;
+            let f = h * 6.0 - i as f32;
+            let p = v * (1.0 - s);
+            let q = v * (1.0 - f * s);
+            let t = v * (1.0 - (1.0 - f) * s);
+            let (r, g, b) = match i.rem_euclid(6) {
+                0 => (v, t, p),
+                1 => (q, v, p),
+                2 => (p, v, t),
+                3 => (p, q, v),
+                4 => (t, p, v),
+                _ => (v, p, q),
+            };
+            I(((r * 255.0) as i32) << 16 | ((g * 255.0) as i32) << 8 | ((b * 255.0) as i32))
+        }
+        (VEC3, "<init>", [D(x), D(y), D(z)]) => {
+            vm.set(o, "x", D(*x))?;
+            vm.set(o, "y", D(*y))?;
+            vm.set(o, "z", D(*z))?;
+            Void
+        }
+        (VEC3, "x" | "y" | "z", []) => {
+            let key = match n {
+                "x" => "x",
+                "y" => "y",
+                _ => "z",
+            };
+            vm.obj(o)?.get(key).unwrap_or(D(0.0))
+        }
+        (VEC3, "add" | "subtract", [other]) => {
+            let (x, y, z) = vec3_coords(vm, o)?;
+            let (ox, oy, oz) = vec3_coords(vm, *other)?;
+            if n == "add" {
+                vec3(vm, x + ox, y + oy, z + oz)?
+            } else {
+                vec3(vm, x - ox, y - oy, z - oz)?
+            }
+        }
+        (VEC3, "add" | "subtract", [D(dx), D(dy), D(dz)]) => {
+            let (x, y, z) = vec3_coords(vm, o)?;
+            if n == "add" {
+                vec3(vm, x + dx, y + dy, z + dz)?
+            } else {
+                vec3(vm, x - dx, y - dy, z - dz)?
+            }
+        }
+        (VEC3, "scale" | "multiply", [D(k)]) => {
+            let (x, y, z) = vec3_coords(vm, o)?;
+            vec3(vm, x * k, y * k, z * k)?
+        }
+        (VEC3, "length", []) => {
+            let (x, y, z) = vec3_coords(vm, o)?;
+            D((x * x + y * y + z * z).sqrt())
+        }
+        (VEC3, "lengthSqr", []) => {
+            let (x, y, z) = vec3_coords(vm, o)?;
+            D(x * x + y * y + z * z)
+        }
+        (VEC3, "distanceTo" | "distanceToSqr", [other]) => {
+            let (x, y, z) = vec3_coords(vm, o)?;
+            let (ox, oy, oz) = vec3_coords(vm, *other)?;
+            let d = (x - ox).powi(2) + (y - oy).powi(2) + (z - oz).powi(2);
+            if n == "distanceTo" { D(d.sqrt()) } else { D(d) }
+        }
+        (VEC3, "normalize", []) => {
+            let (x, y, z) = vec3_coords(vm, o)?;
+            let len = (x * x + y * y + z * z).sqrt();
+            if len < 1.0e-4 { vec3(vm, 0.0, 0.0, 0.0)? } else { vec3(vm, x / len, y / len, z / len)? }
+        }
+        (VEC3, "dot", [other]) => {
+            let (x, y, z) = vec3_coords(vm, o)?;
+            let (ox, oy, oz) = vec3_coords(vm, *other)?;
+            D(x * ox + y * oy + z * oz)
+        }
+        (VEC3, "cross", [other]) => {
+            let (x, y, z) = vec3_coords(vm, o)?;
+            let (ox, oy, oz) = vec3_coords(vm, *other)?;
+            vec3(vm, y * oz - z * oy, z * ox - x * oz, x * oy - y * ox)?
+        }
+        (VEC3, "lerp", [other, D(delta)]) => {
+            let (x, y, z) = vec3_coords(vm, o)?;
+            let (ox, oy, oz) = vec3_coords(vm, *other)?;
+            vec3(vm, x + delta * (ox - x), y + delta * (oy - y), z + delta * (oz - z))?
+        }
+        (VEC3, "equals", [other]) => {
+            let (x, y, z) = vec3_coords(vm, o)?;
+            let (ox, oy, oz) = vec3_coords(vm, *other)?;
+            I((x == ox && y == oy && z == oz) as i32)
+        }
+        (VEC3, "toString", []) => {
+            let (x, y, z) = vec3_coords(vm, o)?;
+            vm.string(&format!("({x}, {y}, {z})"))?
         }
         (BLOCK_POS, "<init>", [I(x), I(y), I(z)]) => {
             vm.set(o, "x", I(*x))?;
@@ -1295,6 +1582,18 @@ pub(super) fn binding(
         (MOD_METADATA, "getId", []) => at(vm, o, "#id")?,
         (MOD_METADATA, "getName", []) => at(vm, o, "#id")?,
         (MOD_METADATA, "getDescription", []) => vm.string("")?,
+        (MOD_METADATA, "getLicense" | "getAuthors" | "getContributors" | "getDepends" | "getRecommends" | "getSuggests" | "getConflicts" | "getBreaks" | "getProvides" | "getJars", []) => {
+            vm.sequence("java/util/List", &[])?
+        }
+        (MOD_METADATA, "getContact" | "getCustom" | "getEntrypoints", []) => vm.alloc("java/util/Map")?,
+        (MOD_METADATA, "getEnvironment", []) => vm.intern("net/fabricmc/loader/api/metadata/EnvironmentType", "ANY")?,
+        (MOD_METADATA, "getIconPath", []) => vm.alloc("java/util/Optional")?,
+        (MOD_METADATA, "getLanguageAdapter", []) => vm.string("")?,
+        (MOD_METADATA, "getMixins" | "getAccessWidener", []) => Null,
+        (MOD_CONTAINER, "getRootPaths", []) => vm.sequence("java/util/List", &[])?,
+        (MOD_CONTAINER, "getOrigin", []) => vm.alloc("net/fabricmc/loader/api/metadata/ModOrigin")?,
+        (MOD_CONTAINER, "getContainingMod", []) => vm.alloc("java/util/Optional")?,
+        (MOD_CONTAINER, "getKind", []) => vm.intern("net/fabricmc/loader/api/ModContainer$Type", "MOD")?,
         (VERSION, "getFriendlyString" | "toString", []) => vm.string(&text(vm, o)?)?,
         (STACK, "<init>", [holder]) => {
             let item = item_of(vm, *holder)?;

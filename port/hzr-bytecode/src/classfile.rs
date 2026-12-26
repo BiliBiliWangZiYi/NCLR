@@ -164,7 +164,7 @@ pub struct Handler {
 }
 
 pub fn parse_executable(bytes: &[u8]) -> Result<(ClassFile, Execution), Error> {
-    if bytes.len() > 256 * 1024 {
+    if bytes.len() > 512 * 1024 {
         return Err(Error("class size limit".into()));
     }
     let mut info = Execution::default();
@@ -228,7 +228,7 @@ fn parse_inner(
         constants[slot] = match tag {
             1 => {
                 let length = reader.u2()? as usize;
-                if limited && length > 1024 {
+                if limited && length > 4096 {
                     return Err(Error("class string limit".into()));
                 }
                 let text = reader.take(length)?;

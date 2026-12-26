@@ -373,7 +373,7 @@ fn convert_generic(
                     continue;
                 }
                 class_count += 1;
-                if entry.size() > class_budget.min(256 * 1024) || class_count > 4096 {
+                if entry.size() > class_budget.min(512 * 1024) || class_count > 4096 {
                     continue;
                 }
                 let size = entry.size();
@@ -652,7 +652,7 @@ fn convert_generic(
             .take(resource.size + 1)
             .read_to_end(&mut data)
             .map_err(|e| e.to_string())?;
-        if data.len() as u64 != resource.size || data.len() > 256 * 1024 {
+        if data.len() as u64 != resource.size || data.len() > 512 * 1024 {
             continue;
         }
         expanded = expanded

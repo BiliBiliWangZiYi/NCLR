@@ -22,7 +22,7 @@ pub use translated::Label;
 
 const PREFIX: &str = "nclr/fabric_runtime/";
 const INDEX_LIMIT: usize = 1024 * 1024;
-const CLASS_LIMIT: usize = 256 * 1024;
+const CLASS_LIMIT: usize = 512 * 1024;
 pub(super) const TOTAL_LIMIT: usize = 32 * 1024 * 1024;
 
 /// Client-only evidence for a registered block that renders an item on its
