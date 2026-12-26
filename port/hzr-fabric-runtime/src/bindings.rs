@@ -7,6 +7,9 @@ const CLIENT: &str = "net/fabricmc/fabric/api/client/networking/v1/ClientPlayNet
 const BUILTINS: &str = "net/minecraft/core/registries/BuiltInRegistries";
 const LOADER: &str = "net/fabricmc/loader/api/FabricLoader";
 const EVENT: &str = "net/fabricmc/fabric/api/event/Event";
+const CALLBACK_INFO: &str = "org/spongepowered/asm/mixin/injection/callback/CallbackInfo";
+const CALLBACK_RETURNABLE: &str =
+    "org/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable";
 
 pub(super) fn class(desc: &str) -> Result<&str> {
     desc.strip_prefix('L')
@@ -41,6 +44,9 @@ impl Bindings for Host {
             return true;
         }
         if parent.contains("/mixin/") && (parent.ends_with("Accessor") || parent.ends_with("Invoker")) {
+            return true;
+        }
+        if name == CALLBACK_RETURNABLE && parent == CALLBACK_INFO {
             return true;
         }
         matches!(
@@ -371,6 +377,26 @@ impl Bindings for Host {
             return Ok(Some(v));
         }
         let result = match (c, n, a) {
+            (CALLBACK_INFO | CALLBACK_RETURNABLE, "<init>", [_, _]) => {
+                vm.set(o, "cancelled", I(0))?;
+                vm.set(o, "returnValue", Null)?;
+                Void
+            }
+            (CALLBACK_INFO | CALLBACK_RETURNABLE, "cancel", []) => {
+                vm.set(o, "cancelled", I(1))?;
+                Void
+            }
+            (CALLBACK_INFO | CALLBACK_RETURNABLE, "isCancelled", []) => {
+                let cancelled = vm.obj(o)?.get("cancelled").map_or(0, |v| v.int().unwrap_or(0));
+                I(cancelled)
+            }
+            (CALLBACK_RETURNABLE, "setReturnValue", [value]) => {
+                vm.set(o, "returnValue", *value)?;
+                Void
+            }
+            (CALLBACK_RETURNABLE, "getReturnValue", []) => {
+                vm.obj(o)?.get("returnValue").unwrap_or(Null)
+            }
             (ID, "fromNamespaceAndPath", [ns, path]) => {
                 vm.intern(ID, &format!("{}:{}", vm.text(*ns)?, vm.text(*path)?))?
             }

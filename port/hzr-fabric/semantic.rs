@@ -1936,7 +1936,7 @@ fn inspect(
                 }
                 if a.mixins > 0 {
                     features.push(Feature::new("mixins","注入逻辑","UNSUPPORTED",
-                    format!("检测到 {} 个 Mixin 类，通用客户端只读取能证明的声明，未执行任意注入逻辑。",a.mixins),false));
+                    format!("检测到 {} 个 Mixin 类；导入时只应用受限子集（@Accessor/@Invoker/@Shadow 和简单 @Inject/@Redirect），其余注入未执行。",a.mixins),false));
                 }
                 if !a.state_mixins.is_empty()
                     && !has_state_override

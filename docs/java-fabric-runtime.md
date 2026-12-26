@@ -84,9 +84,20 @@ The regression suite includes the following checks.
 - An unrelated Java fixture returns two different layouts from one factory. The player slots are interleaved with storage slots. The test checks both wire mapping directions, draw commands, retrieval, a server-side item count and rejection of an undersized update after reopening.
 - A JDK differential test for primitive lambda return adaptation. Boolean and integer method references are boxed according to LambdaMetafactory's instantiated method type, constructor handles return their created object, and void method references remain void.
 
+## Bounded Mixin subset
+
+At import time the generic converter reads Fabric mixin configs and applies a bounded subset to classes that are present in the imported class pool:
+
+- `@Accessor` and `@Invoker` generate field and method accessors on the target class.
+- `@Shadow` fields and methods resolve to target members; references in copied mixin methods are rewritten.
+- `@Inject` supports `HEAD`, `RETURN`, `TAIL` and `INVOKE` points with `CallbackInfo` / `CallbackInfoReturnable`, optional target argument capture and cancellation.
+- `@Redirect` supports `INVOKE` targets with static or instance handlers matching the target method's staticness.
+
+Unsupported annotations (`@Overwrite`, `@ModifyVariable`, MixinExtras, and similar), targets outside the imported class pool (including vanilla Minecraft classes), constructors, static initializers, inherited target members and complex selectors are skipped with diagnostics instead of being guessed. Mixin classes remain in the package; transformed target classes are validated before the package is written.
+
 ## Deliberate boundary
 
-The runtime connects to the live Horizon play session for a limited set of Fabric APIs. It does not load Mixin transformers, run arbitrary renderers or execute unrestricted Java. A state declaration is a local claim about injected state changes, not proof that every Mixin is covered. The screen bridge accepts validated draw commands and the resource bridge accepts validated models and textures. Server item and block state remain authoritative. Fluid transfer, recipe serializers, advancements, block and fluid state definitions, worldgen descriptors and client render pipeline descriptors are represented by bounded data-only bindings, and the Rust tests cover their registration paths. Optional startup paths can still report unbound calls for unsupported external libraries or host services such as filesystem paths, worker threads and GeckoLib.
+The runtime connects to the live Horizon play session for a limited set of Fabric APIs. It does not load full Mixin transformers, run arbitrary renderers or execute unrestricted Java. A state declaration is a local claim about injected state changes, not proof that every Mixin is covered. The screen bridge accepts validated draw commands and the resource bridge accepts validated models and textures. Server item and block state remain authoritative. Fluid transfer, recipe serializers, advancements, block and fluid state definitions, worldgen descriptors and client render pipeline descriptors are represented by bounded data-only bindings, and the Rust tests cover their registration paths. Optional startup paths can still report unbound calls for unsupported external libraries or host services such as filesystem paths, worker threads and GeckoLib.
 
 ## Acceptance evidence
 

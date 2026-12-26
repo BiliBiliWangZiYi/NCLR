@@ -10,6 +10,7 @@ mod standard;
 mod vm;
 pub use class::{Classes, Method, Signature};
 pub use fs::VirtualFs;
+pub use hzr_bytecode::mixin;
 pub use vm::{Bindings, Lambda, Limits, Object, Value, Vm};
 
 pub type Result<T> = std::result::Result<T, Error>;

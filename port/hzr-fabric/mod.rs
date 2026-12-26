@@ -274,6 +274,56 @@ capabilities = ["registries"]
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+fn read_mixin_configs<R: std::io::Read + std::io::Seek>(
+    jar: &mut zip::ZipArchive<R>,
+    manifest: &serde_json::Value,
+) -> Vec<hzr_java_runtime::mixin::MixinConfig> {
+    use std::io::Read;
+    let Some(list) = manifest.get("mixins").and_then(serde_json::Value::as_array) else {
+        return Vec::new();
+    };
+    let mut configs = Vec::new();
+    let mut budget = 2 * 1024 * 1024usize;
+    for entry in list.iter().take(128) {
+        if entry.get("environment").and_then(serde_json::Value::as_str) == Some("server") {
+            continue;
+        }
+        let Some(file) = entry
+            .as_str()
+            .or_else(|| entry.get("config").and_then(serde_json::Value::as_str))
+        else {
+            continue;
+        };
+        if file.len() > 256 || file.starts_with('/') || file.contains("..") {
+            continue;
+        }
+        let Ok(file_entry) = jar.by_name(file) else {
+            continue;
+        };
+        let Ok(size) = usize::try_from(file_entry.size()) else {
+            continue;
+        };
+        if size > 256 * 1024 || size > budget {
+            continue;
+        }
+        budget -= size;
+        let mut data = Vec::with_capacity(size);
+        if file_entry.take((size + 1) as u64).read_to_end(&mut data).is_err()
+            || data.len() != size
+        {
+            continue;
+        }
+        let Some(value) = mod_protocol::loader_json(&data) else {
+            continue;
+        };
+        if let Ok(config) = hzr_java_runtime::mixin::parse_config(file, &value) {
+            configs.push(config);
+        }
+    }
+    configs
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 fn convert_generic(
     bytes: &[u8],
     profile: horizon_mod_package::mod_list::JavaProfile,
@@ -335,6 +385,7 @@ fn convert_generic(
         .as_ref()
         .and_then(|(_, value)| hzr_fabric_runtime::Entrypoints::read(value));
     let mut runtime_classes = Vec::new();
+    let mut class_images = BTreeMap::new();
     let mut class_names = HashSet::new();
     let mut class_budget = 16 * 1024 * 1024u64;
     let mut class_count = 0;
@@ -409,8 +460,11 @@ fn convert_generic(
                             .is_some_and(|v| matches!(v, [0, 0, 0, 45..=70]))
                         && let Ok(binary) = hzr_java_runtime::Classes::default().insert(&class)
                         && name.strip_suffix(".class") == Some(&binary)
-                        && class_names.insert(binary)
+                        && class_names.insert(binary.clone())
                     {
+                        if source == 0 {
+                            class_images.insert(binary, class.clone());
+                        }
                         runtime_classes.push(Resource {
                             source,
                             index,
@@ -612,6 +666,26 @@ fn convert_generic(
     } else if profile != JavaProfile::V1_21_1 {
         runtime_classes.clear();
     }
+    if runtime_enabled
+        && let Some((_, manifest)) = &meta
+    {
+        let configs = read_mixin_configs(&mut sources[0], manifest);
+        if !configs.is_empty() {
+            let report = hzr_java_runtime::mixin::transform(&mut class_images, &configs);
+            for skipped in report.skipped.iter().take(8) {
+                log::warn!("Fabric mixin: {skipped}");
+            }
+            if report.skipped.len() > 8 {
+                log::warn!(
+                    "Fabric mixin: {} more entries skipped",
+                    report.skipped.len() - 8
+                );
+            }
+            if !report.applied.is_empty() {
+                log::info!("Fabric mixin applied: {}", report.applied.join(", "));
+            }
+        }
+    }
     let mut copied = 0;
     for resource in candidates {
         let mut entry = sources[resource.source].by_index(resource.index).map_err(|e| e.to_string())?;
@@ -665,14 +739,29 @@ fn convert_generic(
     let mut class_index = BTreeMap::new();
     let mut readonly = BTreeMap::new();
     for resource in runtime_classes {
-        let mut entry = sources[resource.source].by_index(resource.index).map_err(|e| e.to_string())?;
-        let mut data = Vec::with_capacity(resource.size as usize);
-        entry
-            .by_ref()
-            .take(resource.size + 1)
-            .read_to_end(&mut data)
-            .map_err(|e| e.to_string())?;
-        if data.len() as u64 != resource.size || data.len() > 512 * 1024 {
+        let internal = resource.name.strip_suffix(".class").unwrap_or(&resource.name);
+        let mut data = if resource.source == 0 {
+            class_images.get(internal).cloned()
+        } else {
+            None
+        };
+        if data.is_none() {
+            let mut entry = sources[resource.source]
+                .by_index(resource.index)
+                .map_err(|e| e.to_string())?;
+            let mut raw = Vec::with_capacity(resource.size as usize);
+            entry
+                .by_ref()
+                .take(resource.size + 1)
+                .read_to_end(&mut raw)
+                .map_err(|e| e.to_string())?;
+            if raw.len() as u64 != resource.size {
+                continue;
+            }
+            data = Some(raw);
+        }
+        let data = data.unwrap_or_default();
+        if data.len() > 512 * 1024 {
             continue;
         }
         expanded = expanded
@@ -1726,6 +1815,136 @@ line","version":"1","jars":[{"file":"c.jar"}]}"#),
             resolve_models(&mut bad);
             assert_eq!(bad, original);
         }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn generic_jar_applies_supported_mixin_subset() {
+        use hzr_java_runtime::mixin::{Annotation, AnnotationValue, ClassFile, Code};
+        use std::io::Read;
+
+        fn code(bytes: &[u8], max_stack: u16, max_locals: u16) -> Code {
+            Code {
+                max_stack,
+                max_locals,
+                code: bytes.to_vec(),
+                handlers: Vec::new(),
+                attributes: Vec::new(),
+            }
+        }
+        fn u2(value: u16) -> [u8; 2] {
+            value.to_be_bytes()
+        }
+
+        let mut target = ClassFile::new("test/Target", "java/lang/Object", 0x0021).unwrap();
+        target.add_field(0x0002, "value", "I");
+        let object_init = target
+            .methodref("java/lang/Object", "<init>", "()V", false)
+            .unwrap();
+        target.add_method(
+            0x0001,
+            "<init>",
+            "()V",
+            Some(code(&[0x2a, 0xb7, u2(object_init)[0], u2(object_init)[1], 0xb1], 1, 1)),
+        );
+        let value_field = target.fieldref("test/Target", "value", "I").unwrap();
+        target.add_method(
+            0x0001,
+            "get",
+            "()I",
+            Some(code(&[0x2a, 0xb4, u2(value_field)[0], u2(value_field)[1], 0xac], 1, 1)),
+        );
+        target.add_method(0x0001, "ping", "()V", Some(code(&[0xb1], 0, 1)));
+
+        let mut mixin = ClassFile::new("test/TargetMixin", "java/lang/Object", 0x0421).unwrap();
+        mixin
+            .annotate_class(
+                Annotation::new("org/spongepowered/asm/mixin/Mixin").value(
+                    "value",
+                    AnnotationValue::Array(vec![AnnotationValue::Class("Ltest/Target;".into())]),
+                ),
+            )
+            .unwrap();
+        mixin.add_field(0x0002, "value", "I");
+        mixin
+            .annotate_field(
+                "value",
+                "I",
+                Annotation::new("org/spongepowered/asm/mixin/Shadow"),
+            )
+            .unwrap();
+        mixin.add_method(0x0401, "getValue", "()I", None);
+        mixin
+            .annotate_method(
+                "getValue",
+                "()I",
+                Annotation::new("org/spongepowered/asm/mixin/gen/Accessor")
+                    .value("value", AnnotationValue::String("value".into())),
+            )
+            .unwrap();
+        let mixin_value = mixin.fieldref("test/TargetMixin", "value", "I").unwrap();
+        let on_ping_desc = "(Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;)V";
+        mixin.add_method(
+            0x0002,
+            "onPing",
+            on_ping_desc,
+            Some(code(&[0x2a, 0x04, 0xb5, u2(mixin_value)[0], u2(mixin_value)[1], 0xb1], 2, 2)),
+        );
+        mixin
+            .annotate_method(
+                "onPing",
+                on_ping_desc,
+                Annotation::new("org/spongepowered/asm/mixin/injection/Inject")
+                    .value("method", AnnotationValue::String("ping".into()))
+                    .value(
+                        "at",
+                        AnnotationValue::Annotation(
+                            Annotation::new("org/spongepowered/asm/mixin/injection/At")
+                                .value("value", AnnotationValue::String("HEAD".into())),
+                        ),
+                    ),
+            )
+            .unwrap();
+
+        let jar = make_jar(&[
+            (
+                "fabric.mod.json",
+                br#"{"id":"demo","version":"1","entrypoints":{"client":["test.Target"]},"mixins":["demo.mixins.json"]}"#,
+            ),
+            (
+                "demo.mixins.json",
+                br#"{"package":"test","mixins":["TargetMixin"]}"#,
+            ),
+            ("test/Target.class", &target.to_bytes().unwrap()),
+            ("test/TargetMixin.class", &mixin.to_bytes().unwrap()),
+        ]);
+        let (id, package) =
+            convert_generic(&jar, horizon_mod_package::mod_list::JavaProfile::V26_3).unwrap();
+        assert_eq!(id, "demo");
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(package)).unwrap();
+        let mut index = String::new();
+        archive
+            .by_name(&format!("assets/{id}/nclr/fabric_runtime/classes.json"))
+            .unwrap()
+            .read_to_string(&mut index)
+            .unwrap();
+        let index: std::collections::BTreeMap<String, String> =
+            serde_json::from_str(&index).unwrap();
+        let resource = index.get("test.Target").unwrap();
+        let mut bytes = Vec::new();
+        archive
+            .by_name(&format!("assets/{id}/nclr/fabric_runtime/classes/{resource}"))
+            .unwrap()
+            .read_to_end(&mut bytes)
+            .unwrap();
+        let transformed = ClassFile::parse(&bytes).unwrap();
+        assert!(transformed.methods.iter().any(|m| m.name == "getValue"));
+        assert!(
+            transformed
+                .methods
+                .iter()
+                .any(|m| m.name == "nclr$mixin$TargetMixin$onPing")
+        );
     }
 
     #[cfg(not(target_arch = "wasm32"))]

@@ -153,6 +153,12 @@ python3 tools/fabric/state_report.py pack "$GAME/nclr-states.tsv" "$WORK/Fabric-
 
 回归测试使用全新的导入目录，设置 `NCLR_CAPTURE_BASE` 指向真实基础资源，清除 `NCLR_TSV` 和 `NCLR_LLM_DIR`。在录制回放阶段设置 `NCLR_EXPECT_LOCAL=1`。测试会断言未加载外部报告，再检查原版前缀和每一行模组状态。录制文件只用于验收。
 
+### 受限 Mixin 子集
+
+通用转换器在导入时读取 `fabric.mod.json` 的 Mixin 配置，只对转换包类池中存在的目标类应用受限子集：`@Accessor`、`@Invoker`、`@Shadow`，以及 `HEAD`/`RETURN`/`TAIL`/`INVOKE` 注入点的简单 `@Inject` 和 `INVOKE` 目标的 `@Redirect`。`@Inject` 支持 `CallbackInfo`/`CallbackInfoReturnable`、目标参数捕获和取消；`@Redirect` 要求处理器静态性与目标方法一致。
+
+`@Overwrite`、`@ModifyVariable`、MixinExtras 等未支持注解、类池外的目标（包括原版 Minecraft 类）、构造器、静态初始化块、继承成员和复杂选择器会跳过并记录诊断，不会猜测执行。Mixin 类本身仍保留在转换包中；修改后的目标类在写入前会重新校验。
+
 ### 运行时状态声明（Mixin 替代）
 
 Mixin、条件注册或运行时生成的属性改变方块状态时，可以不启动 Java 客户端，直接导入一份局部声明 JSON：在「模组」页导入 `.json`，原件保存在 `mods-java/<版本>/declarations/`，转换包为 `state_decl_<hash>.hmod`。声明按方块列出 `add` / `replace` / `remove` 三种属性操作，只覆盖受影响的方块与属性；1.21.1 与完整状态表不能同时启用，一次只启用一份。格式、校验、限制和进服核对见 [docs/fabric-state-declarations.md](../../docs/fabric-state-declarations.md)。
