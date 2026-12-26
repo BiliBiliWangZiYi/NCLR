@@ -180,6 +180,18 @@ python3 tools/fabric/state_report.py pack "$GAME/nclr-states.tsv" "$WORK/Fabric-
 
 仍未覆盖：`@Share` 与可变 `@Local` 引用类型（`LocalRef`/`LocalIntRef` 等）、`@Desc(next = ...)` 路径、`@Slice` 的 `CONSTANT`/`JUMP` 点、`@Surrogate`、`@Definition`、`@Expression`、`@Group`、`@Intrinsic`、`@Dynamic`、`@Redirect`/`@WrapOperation`/`@WrapMethod` 的构造器目标、完整的 `@Implements` 接口方法校验与 `@Interface(unique = ...)` 语义、跨 Mixin 的 `@Final` 跟踪，以及 MixinExtras `@WrapOperation` 多注解重写的完整支持。未支持注解、选择器、类池外目标或校验失败的目标会跳过并记录诊断，不会猜测执行。Mixin 类本身仍保留在转换包中；修改后的目标类在写入前会重新校验。原版 overlay 路径保持有界，不会执行任意原版静态初始化。
 
+### 有界 Gson 支持
+
+运行时为模组提供有界、兼容 Gson 2.14 的 JSON 能力，所有入口共用 256 KiB 输入/输出/树/流缓冲、嵌套深度 32 和最多 65,536 个 token 的硬限制；超限时抛出 `JsonSyntaxException`、`JsonIOException` 或 `MalformedJsonException`，不会无限增长内存或递归。
+
+- **树模型**：`JsonElement`、`JsonObject`、`JsonArray`、`JsonPrimitive`、`JsonNull`、`JsonParser`、`JsonStreamParser`。对象保持插入顺序，支持 `add`、`addProperty`、`remove`、`set`、`addAll`、`contains`、`iterator`、`forEach`、`entrySet`、`keySet`、`asMap`、`deepCopy`。加入父树的子元素保持引用，之后修改子元素会反映到父树。构造的 `JsonPrimitive` 保留原始数字类型，解析得到的数字和数字字符串返回 `LazilyParsedNumber`。
+- **流式 API**：`JsonReader`/`JsonWriter` 支持严格/宽松模式、注释、单引号字符串、无引号名称和值、宽松模式下的 `NaN`/`Infinity`、`peek`/`hasNext`/`skipValue`、路径、嵌套上限、缩进/`FormattingStyle`、HTML 转义、`serializeNulls`、`jsonValue` 和关闭状态检查。
+- **Gson/GsonBuilder**：`toJson`/`toJsonTree`/`fromJson` 各重载、`getAdapter`、`getDelegateAdapter`、`newJsonReader`/`newJsonWriter`、`newBuilder`、`serializeNulls`、`htmlSafe`、`fieldNamingStrategy`、`toString`。构建器覆盖字段命名策略、排除策略、`@Expose`、`@Since`/`@Until` 与版本、字段修饰符、日期格式与日期/时间样式、长整型与数字策略、HTML 转义、格式化、特殊浮点值、不可执行 JSON、复杂 Map 键、严格模式、`disableJdkUnsafe`、`disableInnerClassSerialization`、反射访问过滤器、实例创建器、自定义适配器/工厂/层级适配器、序列化器/反序列化器和委托适配器。
+- **反射与泛型**：`TypeToken`（含匿名子类、`getParameterized`、`getArray`、`isAssignableFrom`、相等与哈希）、`ParameterizedType`、`GenericArrayType`、`WildcardType`、`TypeVariable`、`Class` 泛型父类/接口/类型参数、`Field.getGenericType`、`FieldAttributes` 以及运行时注解（`@SerializedName` 及 alternate、`@Expose`、`@Since`、`@Until`、类/字段/工厂上的 `@JsonAdapter`、`nullSafe = false`）。泛型字段类型会沿声明类层级解析后传给适配器。
+- **内置适配器**：基本类型与包装类型、`String`、`BigDecimal`、`BigInteger`、`LazilyParsedNumber`、枚举、数组、集合、Map（含复杂键）、`JsonElement` 子类、`Date`、`Calendar`、`UUID`、`URL`、`URI`、`Locale`、`StringBuilder`、`StringBuffer`、`Class`、`BitSet` 和原子标量/数组类型。
+
+仍未覆盖：`Gson.toString()` 的完整配置转储（运行时返回 `"Gson"`）、完整区域/时区数据库（日期样式使用美国区域和 UTC，`TimeZone` ID 仅保存为字符串且偏移为零）、`ReflectionAccessFilter` 结果的实际执行（仅接受配置）、`JsonObject.entrySet`/`asMap`/`forEach` 的实时视图（返回快照），以及解析数字的 `JsonPrimitive.hashCode` 与 Gson 完全一致。`JsonReader` 会预先切分有界输入，因此嵌套上限错误可能比 Gson 的增量读取更早出现。反射只使用有界类元数据，不执行任意构造器或静态初始化。回归测试用 Gson 2.14.0 编译 `port/hzr-fabric-runtime/tests/GsonGuest.java`，与 `gson_expected.txt` 对比，并单独检查 256 KiB、深度和 token 限制；缺少 `javac` 或本地 Gson JAR 时跳过。
+
 ### 运行时状态声明（Mixin 替代）
 
 Mixin、条件注册或运行时生成的属性改变方块状态时，可以不启动 Java 客户端，直接导入一份局部声明 JSON：在「模组」页导入 `.json`，原件保存在 `mods-java/<版本>/declarations/`，转换包为 `state_decl_<hash>.hmod`。声明按方块列出 `add` / `replace` / `remove` 三种属性操作，只覆盖受影响的方块与属性；1.21.1 与完整状态表不能同时启用，一次只启用一份。格式、校验、限制和进服核对见 [docs/fabric-state-declarations.md](../../docs/fabric-state-declarations.md)。

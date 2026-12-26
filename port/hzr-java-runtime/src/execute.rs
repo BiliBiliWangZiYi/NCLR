@@ -347,8 +347,22 @@ impl Vm {
             }
         } else {
             let value = match (field.owner.as_str(), field.name.as_str()) {
-                ("java/util/Locale", "ENGLISH" | "ROOT" | "US") => {
-                    Some(self.intern("java/util/Locale", &field.name)?)
+                ("java/util/Locale", _) => {
+                    let name = match field.name.as_str() {
+                        "US" => "en_US",
+                        "UK" => "en_GB",
+                        "CANADA" => "en_CA",
+                        "FRANCE" => "fr_FR",
+                        "GERMANY" => "de_DE",
+                        "JAPAN" => "ja_JP",
+                        "CHINA" => "zh_CN",
+                        "TAIWAN" => "zh_TW",
+                        "KOREA" => "ko_KR",
+                        "ITALY" => "it_IT",
+                        "ROOT" => "",
+                        other => other,
+                    };
+                    Some(self.intern("java/util/Locale", name)?)
                 }
                 ("java/lang/Boolean", "TRUE" | "FALSE") => Some(standard::box_primitive(
                     self,
