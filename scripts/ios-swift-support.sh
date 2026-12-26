@@ -179,7 +179,7 @@ expected = {
     # the artifact check instead of depending on an optimizer-sensitive string.
     b"lambda target", b"invalid player inventory",
     b"jar content with verified state catalog v9", b"Fabric catalog bound:", b"Fabric state layouts:",
-    b"/nclr/state_report.json", b"Nested JAR entry limit exceeded",
+    b"/nclr/state_report.json", b"/nclr/state_declaration.json", b"Nested JAR entry limit exceeded",
     b"Fabric local state plan:", b"fabric-state-catalog-v2:", b"state_layout", b"fabric.semantic.states",
     b"layout_feedback", b"validation_feedback", b"optional_properties", b"/nclr/fabric_runtime/mixins.json",
     b"fabric_screens.json", b"static container screens v2",

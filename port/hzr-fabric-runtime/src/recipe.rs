@@ -1,0 +1,229 @@
+//! Recipe serializers, recipe types and the Fabric recipe extension points.
+//! Serializers are descriptors: the codec pair is retained, never executed
+//! against a live registry.
+use super::*;
+use game::at;
+
+const SERIALIZER: &str = "net/minecraft/world/item/crafting/RecipeSerializer";
+const TYPE: &str = "net/minecraft/world/item/crafting/RecipeType";
+const BOOK_CATEGORY: &str = "net/minecraft/world/item/crafting/RecipeBookCategory";
+const BOOK_CATEGORIES: &str = "net/minecraft/world/item/crafting/RecipeBookCategories";
+const CRAFTING_CATEGORY: &str = "net/minecraft/world/item/crafting/CraftingBookCategory";
+const COOKING_CATEGORY: &str = "net/minecraft/world/item/crafting/CookingBookCategory";
+const SYNC: &str = "net/fabricmc/fabric/api/recipe/v1/sync/RecipeSynchronization";
+const CUSTOM_SERIALIZER: &str =
+    "net/fabricmc/fabric/api/recipe/v1/ingredient/CustomIngredientSerializer";
+const CUSTOM_INGREDIENT: &str = "net/fabricmc/fabric/api/recipe/v1/ingredient/CustomIngredient";
+const INGREDIENT: &str = "net/minecraft/world/item/crafting/Ingredient";
+const SLOT_DISPLAY: &str = "net/minecraft/world/item/crafting/display/SlotDisplay";
+const RECIPE: &str = "net/minecraft/world/item/crafting/Recipe";
+const RECIPE_HOLDER: &str = "net/minecraft/world/item/crafting/RecipeHolder";
+const RECIPE_MANAGER: &str = "net/minecraft/world/item/crafting/RecipeManager";
+const RECIPE_ACCESS: &str = "net/fabricmc/fabric/api/recipe/v1/FabricRecipeAccess";
+const FABRIC_MANAGER: &str = "net/fabricmc/fabric/api/recipe/v1/FabricRecipeManager";
+const ID: &str = "net/minecraft/resources/Identifier";
+const CODEC: &str = "com/mojang/serialization/Codec";
+const MAP_CODEC: &str = "com/mojang/serialization/MapCodec";
+const STREAM_CODEC: &str = "net/minecraft/network/codec/StreamCodec";
+const REGISTRY: &str = "net/minecraft/core/Registry";
+
+fn id(vm: &mut Vm, name: &str) -> Result<Value> {
+    let full = if name.contains(':') {
+        name.to_owned()
+    } else {
+        format!("minecraft:{name}")
+    };
+    vm.intern(ID, &full)
+}
+fn named(vm: &mut Vm, class: &str, name: &str) -> Result<Value> {
+    let full = if name.contains(':') {
+        name.to_owned()
+    } else {
+        format!("minecraft:{name}")
+    };
+    let v = vm.intern(class, &full)?;
+    if vm.obj(v)?.get("#id").is_none() {
+        let ident = vm.intern(ID, &full)?;
+        vm.set(v, "#id", ident)?;
+    }
+    Ok(v)
+}
+fn enum_value(vm: &mut Vm, class: &str, name: &str, ordinal: usize) -> Result<Value> {
+    let v = vm.intern(class, name)?;
+    if vm.obj(v)?.get("#name").is_none() {
+        let text = vm.string(name)?;
+        vm.set(v, "#name", text)?;
+        vm.set(v, "#ordinal", I(ordinal as i32))?;
+    }
+    Ok(v)
+}
+pub(super) fn field(vm: &mut Vm, m: &Method) -> Result<Option<Value>> {
+    let v = match (m.owner.as_str(), m.name.as_str()) {
+        (TYPE, _) => named(vm, TYPE, &m.name.to_ascii_lowercase())?,
+        (BOOK_CATEGORIES, _) => named(vm, BOOK_CATEGORY, &m.name.to_ascii_lowercase())?,
+        (CRAFTING_CATEGORY, "CODEC") => vm.intern(CODEC, "CRAFTING_BOOK_CATEGORY")?,
+        (CRAFTING_CATEGORY, "STREAM_CODEC") => vm.intern(STREAM_CODEC, "CRAFTING_BOOK_CATEGORY")?,
+        (CRAFTING_CATEGORY, "BY_ID") => {
+            vm.intern("java/util/function/IntFunction", "CRAFTING_BOOK_CATEGORY")?
+        }
+        (CRAFTING_CATEGORY, _) => {
+            let names = ["BUILDING", "REDSTONE", "EQUIPMENT", "MISC"];
+            let ordinal = names.iter().position(|x| *x == m.name).unwrap_or(0);
+            enum_value(vm, CRAFTING_CATEGORY, &m.name, ordinal)?
+        }
+        (COOKING_CATEGORY, "CODEC") => vm.intern(CODEC, "COOKING_BOOK_CATEGORY")?,
+        (COOKING_CATEGORY, "STREAM_CODEC") => vm.intern(STREAM_CODEC, "COOKING_BOOK_CATEGORY")?,
+        (COOKING_CATEGORY, _) => {
+            let names = ["FOOD", "BLOCKS", "MISC"];
+            let ordinal = names.iter().position(|x| *x == m.name).unwrap_or(0);
+            enum_value(vm, COOKING_CATEGORY, &m.name, ordinal)?
+        }
+        (SYNC, "RECIPE_SYNC_EVENT_PHASE") => vm.intern(ID, "fabric:recipe_sync")?,
+        (SERIALIZER, "CODEC") => vm.intern(CODEC, "RECIPE_SERIALIZER")?,
+        (SERIALIZER, "STREAM_CODEC") => vm.intern(STREAM_CODEC, "RECIPE_SERIALIZER")?,
+        _ => return Ok(None),
+    };
+    Ok(Some(v))
+}
+pub(super) fn binding(
+    h: &mut Host,
+    vm: &mut Vm,
+    m: &Method,
+    o: Value,
+    a: &[Value],
+) -> Result<Option<Value>> {
+    let c = m.owner.as_str();
+    let n = m.name.as_str();
+    let v = match (c, n, a) {
+        (SERIALIZER, "<init>", [codec, stream]) => {
+            vm.set(o, "#codec", *codec)?;
+            vm.set(o, "#streamCodec", *stream)?;
+            Void
+        }
+        (SERIALIZER, "codec", []) => at(vm, o, "#codec")?,
+        (SERIALIZER, "streamCodec", []) => at(vm, o, "#streamCodec")?,
+        (TYPE, "register", [name]) => {
+            let __t1 = vm.text(*name)?.to_owned();
+            named(vm, TYPE, &__t1)?
+        },
+        (TYPE, "toString", []) => {
+            let __t2 = vm.text(o)?.to_owned();
+            vm.string(&__t2)?
+        },
+        (BOOK_CATEGORY, "<init>", []) => Void,
+        (BOOK_CATEGORY, "getSerializedName", []) => {
+            let __t3 = vm.text(o)?.to_owned();
+            vm.string(&__t3)?
+        },
+        (BOOK_CATEGORIES, "bootstrap", [_]) => {
+            named(vm, BOOK_CATEGORY, "crafting_building_blocks")?
+        }
+        (CRAFTING_CATEGORY, "getSerializedName", []) => {
+            vm.string(&vm.text(o)?.to_ascii_lowercase())?
+        }
+        (COOKING_CATEGORY, "getSerializedName", []) => {
+            vm.string(&vm.text(o)?.to_ascii_lowercase())?
+        }
+        (SYNC, "synchronizeRecipeSerializer", [_]) => Void,
+        (CUSTOM_SERIALIZER, "register", [serializer]) => {
+            let ident = vm.call(
+                h,
+                *serializer,
+                &Method::new(
+                    CUSTOM_SERIALIZER,
+                    "getIdentifier",
+                    "()Lnet/minecraft/resources/Identifier;",
+                ),
+                &[],
+            )?;
+            let key = vm.text(ident)?.to_owned();
+            if !h.owns_id(&key) {
+                return Err("foreign ingredient serializer".into());
+            }
+            if h.game.registered.len() >= 4096 {
+                return Err("registry limit".into());
+            }
+            h.game
+                .registered
+                .insert(format!("CUSTOM_INGREDIENT_SERIALIZER/{key}"), *serializer);
+            Void
+        }
+        (CUSTOM_SERIALIZER, "get", [ident]) => {
+            let key = vm.text(*ident)?.to_owned();
+            h.game
+                .registered
+                .get(&format!("CUSTOM_INGREDIENT_SERIALIZER/{key}"))
+                .copied()
+                .unwrap_or(Null)
+        }
+        (CUSTOM_SERIALIZER, "getIdentifier", []) => {
+            if let Some(id) = vm.obj(o)?.get("#id") {
+                id
+            } else {
+                let __t = vm.text(o)?.to_owned();
+                id(vm, &__t)?
+            }
+        }
+        (CUSTOM_SERIALIZER, "getCodec", []) => {
+            if let Some(codec) = vm.obj(o)?.get("#codec") {
+                codec
+            } else {
+                vm.intern(MAP_CODEC, "CUSTOM_INGREDIENT")?
+            }
+        }
+        (CUSTOM_SERIALIZER, "getStreamCodec", []) => {
+            if let Some(codec) = vm.obj(o)?.get("#streamCodec") {
+                codec
+            } else {
+                vm.intern(STREAM_CODEC, "CUSTOM_INGREDIENT")?
+            }
+        }
+        (CUSTOM_INGREDIENT, "toVanilla", []) => vm.intern(INGREDIENT, "custom")?,
+        (CUSTOM_INGREDIENT, "display", []) => vm.alloc(SLOT_DISPLAY)?,
+        (CUSTOM_INGREDIENT, "test", [_]) => I(0),
+        (CUSTOM_INGREDIENT, "items", []) => vm.alloc("java/util/stream/Stream")?,
+        (CUSTOM_INGREDIENT, "requiresTesting", []) => I(1),
+        (CUSTOM_INGREDIENT, "getSerializer", []) => Null,
+        (INGREDIENT, "of", _) => vm.alloc(INGREDIENT)?,
+        (INGREDIENT, "test", [_]) => I(0),
+        (INGREDIENT, "isEmpty", []) => I(1),
+        (INGREDIENT, "getItems", []) => vm.sequence("[Lnet/minecraft/world/item/ItemStack;", &[])?,
+        (INGREDIENT, "display", []) => vm.alloc(SLOT_DISPLAY)?,
+        (RECIPE, "getSerializer", []) => vm.intern(SERIALIZER, "minecraft:crafting_shaped")?,
+        (RECIPE, "getType", []) => named(vm, TYPE, "crafting")?,
+        (RECIPE, "getResultItem", [_]) => vm.alloc("net/minecraft/world/item/ItemStack")?,
+        (RECIPE, "matches", _) => I(0),
+        (RECIPE, "assemble", _) => vm.alloc("net/minecraft/world/item/ItemStack")?,
+        (RECIPE, "display", []) => vm.alloc("net/minecraft/world/item/crafting/display/RecipeDisplay")?,
+        (RECIPE_HOLDER, "<init>", [id, recipe]) => {
+            vm.set(o, "#id", *id)?;
+            vm.set(o, "#value", *recipe)?;
+            Void
+        }
+        (RECIPE_HOLDER, "id", []) => at(vm, o, "#id")?,
+        (RECIPE_HOLDER, "value", []) => at(vm, o, "#value")?,
+        (RECIPE_MANAGER | FABRIC_MANAGER, "getRecipeFor" | "getAllRecipesFor" | "getRecipes" | "byType" | "recipeMap" | "getOrderedRecipes", _) => {
+            vm.alloc("java/util/Optional")?
+        }
+        (RECIPE_ACCESS, "getRecipeManager" | "getRecipeManagerOrThrow", []) => {
+            vm.alloc(RECIPE_MANAGER)?
+        }
+        (REGISTRY, "register", [registry, key, value]) if vm.text(*registry)? == "RECIPE_SERIALIZER" => {
+            let ident = vm.obj(*key)?.get("#id").unwrap_or(*key);
+            let id = vm.text(ident)?.to_owned();
+            if !h.owns_id(&id) {
+                return Err("foreign registration".into());
+            }
+            vm.set(*value, "#id", ident)?;
+            if h.game.registered.len() >= 4096 {
+                return Err("registry limit".into());
+            }
+            h.game
+                .registered
+                .insert(format!("RECIPE_SERIALIZER/{id}"), *value);
+            *value
+        }
+        _ => return Ok(None),
+    };
+    Ok(Some(v))
+}

@@ -5885,8 +5885,10 @@ static BOOL NCLRMergePackLines(NSString *from, NSString *to, NSArray<NSString *>
 - (NSString *)importFabricJar:(NSURL *)url error:(NSString **)error {
     NSFileManager *files = NSFileManager.defaultManager;
     NSString *folder = NCLRModListDirectory();
-    BOOL report = [url.pathExtension.lowercaseString isEqualToString:@"tsv"];
-    NSString *originals = [folder stringByAppendingPathComponent:report ? @"reports" : @"originals"];
+    NSString *extension = url.pathExtension.lowercaseString;
+    BOOL report = [extension isEqualToString:@"tsv"];
+    BOOL declaration = [extension isEqualToString:@"json"];
+    NSString *originals = [folder stringByAppendingPathComponent:report ? @"reports" : declaration ? @"declarations" : @"originals"];
     for (NSString *directory in @[NCLRJavaRoot(), folder, originals]) {
         if ([files destinationOfSymbolicLinkAtPath:directory error:NULL]) {
             if (error) *error = @"无法将 JAR 保存到符号链接目录。";
@@ -5896,19 +5898,19 @@ static BOOL NCLRMergePackLines(NSString *from, NSString *to, NSArray<NSString *>
     // Convert the very copy we keep. Neither staging file is visible to mod discovery.
     NSString *temporaryName = [NSUUID.UUID.UUIDString stringByAppendingPathExtension:@"hmod"];
     NSString *temporary = [NSTemporaryDirectory() stringByAppendingPathComponent:temporaryName];
-    NSString *jar = [temporary.stringByDeletingPathExtension stringByAppendingPathExtension:report ? @"tsv" : @"jar"];
+    NSString *jar = [temporary.stringByDeletingPathExtension stringByAppendingPathExtension:report ? @"tsv" : declaration ? @"json" : @"jar"];
     NSError *problem = nil;
     @try {
         BOOL scoped = [url startAccessingSecurityScopedResource];
         NSDictionary *attributes = [files attributesOfItemAtPath:url.path error:&problem];
         BOOL regular = [attributes[NSFileType] isEqual:NSFileTypeRegular];
         // Mirror the converter's limit before allocating space for the copy.
-        BOOL oversized = [attributes[NSFileSize] unsignedLongLongValue] > (report ? 2ULL : 256ULL) * 1024 * 1024;
+        BOOL oversized = [attributes[NSFileSize] unsignedLongLongValue] > (report ? 2ULL : declaration ? 1ULL : 256ULL) * 1024 * 1024;
         BOOL copied = regular && !oversized && [files copyItemAtURL:url
             toURL:[NSURL fileURLWithPath:jar] error:&problem];
         if (scoped) [url stopAccessingSecurityScopedResource];
         if (!copied) {
-            if (error) *error = oversized ? (report ? @"状态表文件不能超过 2 MiB。" : @"单个 JAR 文件不能超过 256 MiB。")
+            if (error) *error = oversized ? (report ? @"状态表文件不能超过 2 MiB。" : declaration ? @"方块状态声明文件不能超过 1 MiB。" : @"单个 JAR 文件不能超过 256 MiB。")
                                           : (problem.localizedDescription ?: @"无法复制原始 JAR。");
             return nil;
         }
@@ -5987,11 +5989,13 @@ static BOOL NCLRMergePackLines(NSString *from, NSString *to, NSArray<NSString *>
 }
 
 - (NSString *)importModAtURL:(NSURL *)url error:(NSString **)error {
-    if ([url.pathExtension.lowercaseString isEqualToString:@"tsv"] && ![self.javaNativeProfile isEqual:@"1.21.1"]) {
+    NSString *extension = url.pathExtension.lowercaseString;
+    BOOL report = [extension isEqualToString:@"tsv"];
+    if (report && ![self.javaNativeProfile isEqual:@"1.21.1"]) {
         if (error) *error = @"方块状态表需要 Fabric1.21.1 实例。";
         return nil;
     }
-    if ([@[@"jar", @"tsv"] containsObject:url.pathExtension.lowercaseString]) {
+    if ([@[@"jar", @"tsv", @"json"] containsObject:extension]) {
         if (!self.javaNativeServer) {
             if (error) *error = @"请先在实例页选择 Fabric 实例。";
             return nil;
@@ -6000,7 +6004,7 @@ static BOOL NCLRMergePackLines(NSString *from, NSString *to, NSArray<NSString *>
     }
     if (![url.pathExtension.lowercaseString isEqualToString:@"hmod"]) {
         if (error) *error = self.javaNativeServer
-            ? [NSString stringWithFormat:@"请选择 .hmod 或支持的 Fabric %@ JAR。", self.javaNativeProfile]
+            ? [NSString stringWithFormat:@"请选择 .hmod、支持的 Fabric %@ JAR 或方块状态声明（.json）。", self.javaNativeProfile]
             : @"请选择 .hmod 模组。";
         return nil;
     }
@@ -8554,6 +8558,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     UTType *table = [NCLRStore.shared.javaNativeProfile isEqual:@"1.21.1"]
         ? [UTType typeWithFilenameExtension:@"tsv"] : nil;
     NSArray<UTType *> *types = jar ? (table ? @[hmod, jar, table] : @[hmod, jar]) : @[hmod];
+    if (jar) types = [types arrayByAddingObject:UTTypeJSON];
     if ([kind isEqual:@"report"] && table) types = @[hmod, table];
     if ([kind isEqual:@"jar"] && jar) types = @[jar];
     UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
@@ -8609,7 +8614,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
                     [failures addObject:[kind isEqual:@"report"] ? @"请选择状态报告 HMOD 或 nclr-states.tsv。" : @"请选择原始 JAR。"];
                     continue;
                 }
-                analyze |= java && (report || [ext isEqual:@"jar"]);
+                analyze |= java && (report || [ext isEqual:@"json"] || [ext isEqual:@"jar"]);
                 [(report ? reports : ordinary) addObject:url];
             }
             if (reports.count > 1) {

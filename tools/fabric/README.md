@@ -129,6 +129,9 @@ cargo test -p horizon-client-lib --lib fabric_767_tcp_round_trip -- --ignored
 - 单个方块最多 4096 个状态，单个 JAR 最多展开 16384 个源模型状态。已确认的声明可以展开到每个 JAR 65536 个本机状态，仍受引擎总量限制。实际注入和行为效果需要联机复核。
 - `port/hzr-export-models/src/vanilla-symbols-1.21.1.txt` 由下述工具在未加载任何模组的原版客户端上生成，记录原版字段、类、父类调用和设置别名。生成时使用 JDK 21 编译后，在独立目录运行 `java -cp "$WORK/classes:$CP" nclr.StateReport`。不要用加载了模组的输出替换原版符号。移动端不会执行该工具。
 
+- 1.21.1 在没有外部报告时静态读取已导入的类索引，关联方块注册工厂、状态属性、原版字段别名和枚举的序列化值，按 Java 声明补全模型省略的属性。此步骤不运行字节码。已包含类索引的转换包可直接使用。缺少索引时需要重新导入原始 JAR 才能做静态提取。
+- Fabric 同步包只传方块名和编号。Mixin、条件注册和运行时生成的属性可能改变原版或模组状态，模型本身无法证明状态完整。遇到这种组合可导入描述变更的运行时状态声明，或使用下方的完整状态报告。缺失资源、规则重叠、无法确定枚举顺序或报告与服务端方块集合不符时会报错。每个方块最多 4096 个状态，每个 JAR 最多展开 16384 个渲染状态。使用报告时，超过渲染预算的方块组可以合并模型未使用的属性，保留含水属性和每个网络编号的映射。碰撞仍沿用模板，方块实体动画另行适配。
+
 ### 开发者对照测试与旧报告兼容
 
 正常导入和联机都不要求安装状态报告。以下流程仅用于开发时记录 Java 客户端的实际布局并作独立对照。已有报告启用时仍按原有规则严格核对方块集合。
@@ -150,6 +153,34 @@ python3 tools/fabric/state_report.py pack "$GAME/nclr-states.tsv" "$WORK/Fabric-
 使用 `--jars` 前先移走导出工具。此目录应只包含参与导出、在手机上也启用的原始 JAR。打包工具会把这些文件的 SHA-256 指纹按顺序写入报告，导入和启动时都会核对。直接导入 TSV 或省略该参数仍可校验协议、属性、模型和服务器方块集合，但无法核实原始 JAR 版本。更换版本或影响状态的配置后请重新导出。
 
 回归测试使用全新的导入目录，设置 `NCLR_CAPTURE_BASE` 指向真实基础资源，清除 `NCLR_TSV` 和 `NCLR_LLM_DIR`。在录制回放阶段设置 `NCLR_EXPECT_LOCAL=1`。测试会断言未加载外部报告，再检查原版前缀和每一行模组状态。录制文件只用于验收。
+
+### 运行时状态声明（Mixin 替代）
+
+Mixin、条件注册或运行时生成的属性改变方块状态时，可以不启动 Java 客户端，直接导入一份局部声明 JSON：在「模组」页导入 `.json`，原件保存在 `mods-java/<版本>/declarations/`，转换包为 `state_decl_<hash>.hmod`。声明按方块列出 `add` / `replace` / `remove` 三种属性操作，只覆盖受影响的方块与属性；1.21.1 与完整状态表不能同时启用，一次只启用一份。格式、校验、限制和进服核对见 [docs/fabric-state-declarations.md](../../docs/fabric-state-declarations.md)。
+
+```json
+{
+  "schema": 1,
+  "protocol": 767,
+  "blocks": {
+    "minecraft:oak_stairs": { "add": { "soaked": ["true", "false"] } },
+    "mymod:pipe": { "replace": { "fluid": ["empty", "water", "lava"] } }
+  }
+}
+```
+
+26.3 使用 `"protocol": 777`，同样可以修改原版方块（基于 26.3 资源目录的 `facts.json` 打补丁）：
+
+```json
+{
+  "schema": 1,
+  "protocol": 777,
+  "blocks": {
+    "minecraft:oak_stairs": { "add": { "soaked": ["true", "false"] } },
+    "mymod:pipe": { "replace": { "fluid": ["empty", "water", "lava"] } }
+  }
+}
+```
 
 维护内置原版基线时，使用不加载任何模组的同版本 intermediary classpath。下列命令同时生成属性字段表和原版状态域，再校验方块总数及状态总数。
 

@@ -14,7 +14,7 @@ pub(super) fn class(desc: &str) -> Result<&str> {
         .filter(|s| !s.is_empty())
         .ok_or_else(|| "expected class descriptor".into())
 }
-fn put(map: &mut BTreeMap<String, Value>, key: &str, v: Value) -> Result<()> {
+pub(super) fn put(map: &mut BTreeMap<String, Value>, key: &str, v: Value) -> Result<()> {
     if map.len() >= 256 {
         return Err("registration count".into());
     }
@@ -28,6 +28,21 @@ fn put(map: &mut BTreeMap<String, Value>, key: &str, v: Value) -> Result<()> {
 }
 impl Bindings for Host {
     fn is_a(&self, name: &str, parent: &str) -> bool {
+        if parent == "net/minecraft/world/item/Item"
+            && name.starts_with("net/minecraft/world/item/")
+            && name.ends_with("Item")
+        {
+            return true;
+        }
+        if parent == "net/minecraft/world/level/block/Block"
+            && name.starts_with("net/minecraft/world/level/block/")
+            && name.ends_with("Block")
+        {
+            return true;
+        }
+        if parent.contains("/mixin/") && (parent.ends_with("Accessor") || parent.ends_with("Invoker")) {
+            return true;
+        }
         matches!(
             (name, parent),
             (
@@ -54,7 +69,157 @@ impl Bindings for Host {
                     "net/neoforged/neoforge/common/ModConfigSpec",
                     "net/neoforged/fml/config/IConfigSpec"
                 )
+                | (
+                    "net/minecraft/world/level/block/state/BlockState"
+                        | "net/minecraft/world/level/material/FluidState",
+                    "net/minecraft/world/level/block/state/StateHolder"
+                )
+                | (
+                    "net/minecraft/world/level/material/FlowingFluid"
+                        | "net/minecraft/world/level/material/WaterFluid"
+                        | "net/minecraft/world/level/material/LavaFluid"
+                        | "net/minecraft/world/level/material/EmptyFluid",
+                    "net/minecraft/world/level/material/Fluid"
+                )
+                | (
+                    "net/minecraft/world/level/material/WaterFluid"
+                        | "net/minecraft/world/level/material/LavaFluid",
+                    "net/minecraft/world/level/material/FlowingFluid"
+                )
+                | (
+                    "net/minecraft/world/level/block/LiquidBlock"
+                        | "net/minecraft/world/level/block/DropExperienceBlock"
+                        | "net/minecraft/world/level/block/StairBlock"
+                        | "net/minecraft/world/level/block/WallSignBlock"
+                        | "net/minecraft/world/level/block/StandingSignBlock"
+                        | "net/minecraft/world/level/block/CeilingHangingSignBlock"
+                        | "net/minecraft/world/level/block/WallHangingSignBlock"
+                        | "net/minecraft/world/level/block/TrapDoorBlock"
+                        | "net/minecraft/world/level/block/PressurePlateBlock"
+                        | "net/minecraft/world/level/block/FenceGateBlock"
+                        | "net/minecraft/world/level/block/DoorBlock"
+                        | "net/minecraft/world/level/block/ButtonBlock"
+                        | "net/minecraft/world/level/block/SnowLayerBlock"
+                        | "net/minecraft/world/level/block/RotatedPillarBlock"
+                        | "net/minecraft/world/level/block/LayeredCauldronBlock"
+                        | "net/minecraft/world/level/block/CropBlock"
+                        | "net/minecraft/world/level/block/BushBlock"
+                        | "net/minecraft/world/level/block/FlowerBlock"
+                        | "net/minecraft/world/level/block/SaplingBlock"
+                        | "net/minecraft/world/level/block/VineBlock"
+                        | "net/minecraft/world/level/block/ShelfBlock"
+                        | "net/minecraft/world/level/block/WallBlock"
+                        | "net/minecraft/world/level/block/SlabBlock"
+                        | "net/minecraft/world/level/block/FenceBlock"
+                        | "net/minecraft/world/level/block/WallTorchBlock"
+                        | "net/minecraft/world/level/block/TorchBlock"
+                        | "net/minecraft/world/level/block/HorizontalDirectionalBlock"
+                        | "net/minecraft/world/level/block/DirectionalBlock"
+                        | "net/minecraft/world/level/block/BaseEntityBlock",
+                    "net/minecraft/world/level/block/Block"
+                )
+                | (
+                    "net/minecraft/world/level/block/Block"
+                        | "net/minecraft/world/level/block/LiquidBlock"
+                        | "net/minecraft/world/level/block/DropExperienceBlock"
+                        | "net/minecraft/world/level/block/StairBlock"
+                        | "net/minecraft/world/level/block/WallSignBlock"
+                        | "net/minecraft/world/level/block/StandingSignBlock"
+                        | "net/minecraft/world/level/block/CeilingHangingSignBlock"
+                        | "net/minecraft/world/level/block/WallHangingSignBlock"
+                        | "net/minecraft/world/level/block/TrapDoorBlock"
+                        | "net/minecraft/world/level/block/PressurePlateBlock"
+                        | "net/minecraft/world/level/block/FenceGateBlock"
+                        | "net/minecraft/world/level/block/DoorBlock"
+                        | "net/minecraft/world/level/block/ButtonBlock"
+                        | "net/minecraft/world/level/block/SnowLayerBlock"
+                        | "net/minecraft/world/level/block/RotatedPillarBlock"
+                        | "net/minecraft/world/level/block/LayeredCauldronBlock"
+                        | "net/minecraft/world/level/block/CropBlock"
+                        | "net/minecraft/world/level/block/BushBlock"
+                        | "net/minecraft/world/level/block/FlowerBlock"
+                        | "net/minecraft/world/level/block/SaplingBlock"
+                        | "net/minecraft/world/level/block/VineBlock"
+                        | "net/minecraft/world/level/block/ShelfBlock"
+                        | "net/minecraft/world/level/block/WallBlock"
+                        | "net/minecraft/world/level/block/SlabBlock"
+                        | "net/minecraft/world/level/block/FenceBlock"
+                        | "net/minecraft/world/level/block/WallTorchBlock"
+                        | "net/minecraft/world/level/block/TorchBlock"
+                        | "net/minecraft/world/level/block/HorizontalDirectionalBlock"
+                        | "net/minecraft/world/level/block/DirectionalBlock"
+                        | "net/minecraft/world/level/block/BaseEntityBlock",
+                    "net/minecraft/world/level/block/state/BlockBehaviour"
+                )
+                | (
+                    "net/minecraft/world/item/Item"
+                        | "net/minecraft/world/item/BlockItem"
+                        | "net/minecraft/world/item/StandingAndWallBlockItem"
+                        | "net/minecraft/world/item/HangingSignItem"
+                        | "net/minecraft/world/item/BucketItem"
+                        | "net/minecraft/world/item/SpawnEggItem"
+                        | "net/minecraft/world/item/MapItem"
+                        | "net/minecraft/world/item/BoatItem",
+                    "net/minecraft/world/level/ItemLike"
+                )
+                | (
+                    "net/minecraft/core/Holder$Reference",
+                    "net/minecraft/core/Holder"
+                )
+                | (
+                    "net/minecraft/world/level/block/entity/BlockEntityType",
+                    "net/fabricmc/fabric/api/object/builder/v1/block/entity/FabricBlockEntityType"
+                )
+                | (
+                    "net/fabricmc/fabric/api/transfer/v1/fluid/FluidVariant",
+                    "net/fabricmc/fabric/api/transfer/v1/storage/TransferVariant"
+                )
+                | (
+                    "net/fabricmc/fabric/api/transfer/v1/fluid/base/SingleFluidStorage",
+                    "net/fabricmc/fabric/api/transfer/v1/storage/base/SingleVariantStorage"
+                )
+                | (
+                    "net/minecraft/world/item/crafting/RecipeSerializer"
+                        | "net/minecraft/advancements/Advancement"
+                        | "net/minecraft/advancements/AdvancementHolder"
+                        | "net/minecraft/advancements/DisplayInfo"
+                        | "net/minecraft/advancements/AdvancementRewards"
+                        | "net/minecraft/advancements/AdvancementRequirements"
+                        | "net/minecraft/world/item/ItemStackTemplate"
+                        | "net/minecraft/world/level/saveddata/maps/MapDecorationType"
+                        | "net/minecraft/client/model/geom/ModelLayerLocation"
+                        | "net/minecraft/sounds/SoundEvent"
+                        | "net/minecraft/world/item/equipment/ArmorMaterial"
+                        | "net/minecraft/world/item/ToolMaterial"
+                        | "net/minecraft/world/item/alchemy/PotionContents"
+                        | "net/minecraft/world/item/component/BlockItemStateProperties"
+                        | "net/minecraft/world/item/component/ItemAttributeModifiers"
+                        | "net/minecraft/world/item/component/ItemLore"
+                        | "net/minecraft/world/item/component/TooltipDisplay"
+                        | "net/minecraft/world/item/component/Consumable"
+                        | "net/minecraft/world/food/FoodProperties"
+                        | "net/minecraft/tags/TagKey",
+                    "java/lang/Record"
+                )
         )
+    }
+    fn call_guest(
+        &mut self,
+        vm: &mut Vm,
+        m: &Method,
+        _r: Option<Value>,
+        a: &[Value],
+    ) -> Result<Option<Value>> {
+        if m.name.ends_with("$create")
+            && m.desc.ends_with("Lnet/minecraft/world/level/material/MapColor;")
+            && let [I(id), I(col)] = a
+        {
+            let v = vm.alloc("net/minecraft/world/level/material/MapColor")?;
+            vm.set(v, "id", I(*id))?;
+            vm.set(v, "col", I(*col))?;
+            return Ok(Some(v));
+        }
+        Ok(None)
     }
     fn get_static(&mut self, vm: &mut Vm, f: &Method) -> Result<Option<Value>> {
         if let Some(v) = components::field(vm, f)? {
@@ -64,6 +229,24 @@ impl Bindings for Host {
             return Ok(Some(v));
         }
         if let Some(v) = screen::field(vm, f)? {
+            return Ok(Some(v));
+        }
+        if let Some(v) = state::field(vm, f)? {
+            return Ok(Some(v));
+        }
+        if let Some(v) = fluid::field(vm, f)? {
+            return Ok(Some(v));
+        }
+        if let Some(v) = recipe::field(vm, f)? {
+            return Ok(Some(v));
+        }
+        if let Some(v) = advancement::field(vm, f)? {
+            return Ok(Some(v));
+        }
+        if let Some(v) = misc::field(vm, f)? {
+            return Ok(Some(v));
+        }
+        if let Some(v) = render::field(vm, f)? {
             return Ok(Some(v));
         }
         if let Some(v) = registry::field(vm, f)? {
@@ -80,8 +263,32 @@ impl Bindings for Host {
         }
         let v = match (f.owner.as_str(), f.name.as_str()) {
             (BUILTINS, _) => vm.intern(class(&f.desc)?, &f.name)?,
+            ("java/lang/Math", "PI") => D(std::f64::consts::PI),
+            ("java/lang/Math", "E") => D(std::f64::consts::E),
+            ("java/lang/Integer", "MAX_VALUE") => I(i32::MAX),
+            ("java/lang/Integer", "MIN_VALUE") => I(i32::MIN),
+            ("java/lang/Long", "MAX_VALUE") => J(i64::MAX),
+            ("java/lang/Long", "MIN_VALUE") => J(i64::MIN),
+            ("java/lang/Double", "MAX_VALUE") => D(f64::MAX),
+            ("java/lang/Double", "MIN_VALUE") => D(f64::MIN_POSITIVE),
+            ("java/lang/Double", "POSITIVE_INFINITY") => D(f64::INFINITY),
+            ("java/lang/Double", "NEGATIVE_INFINITY") => D(f64::NEG_INFINITY),
+            ("java/lang/Double", "NaN") => D(f64::NAN),
+            ("java/lang/Float", "MAX_VALUE") => F(f32::MAX),
+            ("java/lang/Float", "MIN_VALUE") => F(f32::MIN_POSITIVE),
+            ("java/lang/Float", "POSITIVE_INFINITY") => F(f32::INFINITY),
+            ("java/lang/Float", "NEGATIVE_INFINITY") => F(f32::NEG_INFINITY),
+            ("java/lang/Float", "NaN") => F(f32::NAN),
+            ("java/lang/Boolean", "TRUE") => vm.intern("java/lang/Boolean", "true")?,
+            ("java/lang/Boolean", "FALSE") => vm.intern("java/lang/Boolean", "false")?,
+            (_, _) if f.desc == "Lorg/slf4j/Logger;" || f.desc == "Lorg/apache/logging/log4j/Logger;" => {
+                vm.intern(class(&f.desc)?, "logger")?
+            }
+            ("net/minecraft/resources/Identifier", "DEFAULT_NAMESPACE") => vm.string("minecraft")?,
+            ("net/minecraft/resources/Identifier", "NAMESPACE_SEPARATOR") => I(':' as i32),
             (owner, _)
-                if owner.starts_with("net/fabricmc/fabric/api/")
+                if (owner.starts_with("net/fabricmc/fabric/api/")
+                    || owner.starts_with("com/geckolib/"))
                     && f.desc == "Lnet/fabricmc/fabric/api/event/Event;" =>
             {
                 vm.intern(EVENT, &format!("{owner}.{}", f.name))?
@@ -115,7 +322,25 @@ impl Bindings for Host {
         if let Some(v) = tag::binding(vm, m, o, a)? {
             return Ok(Some(v));
         }
-        if let Some(v) = registry::binding(vm, m, o, a)? {
+        if let Some(v) = state::binding(self, vm, m, o, a)? {
+            return Ok(Some(v));
+        }
+        if let Some(v) = fluid::binding(self, vm, m, o, a)? {
+            return Ok(Some(v));
+        }
+        if let Some(v) = recipe::binding(self, vm, m, o, a)? {
+            return Ok(Some(v));
+        }
+        if let Some(v) = advancement::binding(self, vm, m, o, a)? {
+            return Ok(Some(v));
+        }
+        if let Some(v) = misc::binding(self, vm, m, o, a)? {
+            return Ok(Some(v));
+        }
+        if let Some(v) = render::binding(vm, m, o, a)? {
+            return Ok(Some(v));
+        }
+        if let Some(v) = registry::binding(self, vm, m, o, a)? {
             return Ok(Some(v));
         }
         if let Some(v) = game::binding(self, vm, m, o, a)? {
@@ -149,6 +374,16 @@ impl Bindings for Host {
             (LOADER, "isDevelopmentEnvironment", []) => I(0),
             ("org/apache/logging/log4j/LogManager" | "org/slf4j/LoggerFactory", "getLogger", _) => {
                 vm.intern(class(m.signature()?.ret)?, "logger")?
+            }
+            (_, "info" | "debug" | "warn" | "error" | "trace", _)
+                if c == "org/slf4j/Logger" || c == "org/apache/logging/log4j/Logger" =>
+            {
+                Void
+            }
+            (_, "isDebugEnabled" | "isInfoEnabled" | "isTraceEnabled" | "isWarnEnabled" | "isErrorEnabled", [])
+                if c == "org/slf4j/Logger" || c == "org/apache/logging/log4j/Logger" =>
+            {
+                I(0)
             }
             (MENU, "<init>", [factory, codec]) => {
                 if vm.obj(*factory)?.lambda.is_none() {
@@ -312,5 +547,293 @@ impl Bindings for Host {
             _ => return Ok(None),
         };
         Ok(Some(result))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn host_vm() -> (Host, Vm) {
+        let mut host = Host::default();
+        host.namespace = "test".into();
+        host.namespaces.insert("test".into());
+        host.enabled.insert("test".into());
+        (host, Vm::new(Classes::default(), Limits::default()))
+    }
+
+    #[test]
+    fn registry_register_and_lookup() {
+        let (mut host, mut vm) = host_vm();
+        let registry = host
+            .get_static(
+                &mut vm,
+                &Method::new(
+                    "net/minecraft/core/registries/BuiltInRegistries",
+                    "ITEM",
+                    "Lnet/minecraft/core/Registry;",
+                ),
+            )
+            .unwrap()
+            .unwrap();
+        let id = vm
+            .intern("net/minecraft/resources/Identifier", "test:ruby")
+            .unwrap();
+        let item = vm
+            .intern("net/minecraft/world/item/Item", "test:ruby")
+            .unwrap();
+        let registered = host
+            .call(
+                &mut vm,
+                &Method::new(
+                    "net/minecraft/core/Registry",
+                    "register",
+                    "(Lnet/minecraft/core/Registry;Lnet/minecraft/resources/Identifier;Ljava/lang/Object;)Ljava/lang/Object;",
+                ),
+                None,
+                &[registry, id, item],
+            )
+            .unwrap()
+            .unwrap();
+        assert_eq!(registered, item);
+        assert_eq!(host.game.items.get("test:ruby"), Some(&item));
+        let found = host
+            .call(
+                &mut vm,
+                &Method::new(
+                    "net/minecraft/core/Registry",
+                    "getValue",
+                    "(Lnet/minecraft/resources/Identifier;)Ljava/lang/Object;",
+                ),
+                Some(registry),
+                &[id],
+            )
+            .unwrap()
+            .unwrap();
+        assert_eq!(found, item);
+    }
+
+    #[test]
+    fn fluid_variant_and_single_storage() {
+        let (mut host, mut vm) = host_vm();
+        let fluid = vm
+            .intern("net/minecraft/world/level/material/Fluid", "minecraft:water")
+            .unwrap();
+        let variant = host
+            .call(
+                &mut vm,
+                &Method::new(
+                    "net/fabricmc/fabric/api/transfer/v1/fluid/FluidVariant",
+                    "of",
+                    "(Lnet/minecraft/world/level/material/Fluid;)Lnet/fabricmc/fabric/api/transfer/v1/fluid/FluidVariant;",
+                ),
+                None,
+                &[fluid],
+            )
+            .unwrap()
+            .unwrap();
+        assert_eq!(vm.text(variant).unwrap(), "minecraft:water");
+        let blank = host
+            .call(
+                &mut vm,
+                &Method::new(
+                    "net/fabricmc/fabric/api/transfer/v1/fluid/FluidVariant",
+                    "blank",
+                    "()Lnet/fabricmc/fabric/api/transfer/v1/fluid/FluidVariant;",
+                ),
+                None,
+                &[],
+            )
+            .unwrap()
+            .unwrap();
+        assert_eq!(vm.text(blank).unwrap(), "minecraft:empty");
+        let is_blank = host
+            .call(
+                &mut vm,
+                &Method::new(
+                    "net/fabricmc/fabric/api/transfer/v1/fluid/FluidVariant",
+                    "isBlank",
+                    "()Z",
+                ),
+                Some(blank),
+                &[],
+            )
+            .unwrap()
+            .unwrap();
+        assert_eq!(is_blank, I(1));
+        let storage = host
+            .call(
+                &mut vm,
+                &Method::new(
+                    "net/fabricmc/fabric/api/transfer/v1/fluid/base/SingleFluidStorage",
+                    "withFixedCapacity",
+                    "(JLjava/lang/Runnable;)Lnet/fabricmc/fabric/api/transfer/v1/fluid/base/SingleFluidStorage;",
+                ),
+                None,
+                &[J(1000), Null],
+            )
+            .unwrap()
+            .unwrap();
+        let capacity = host
+            .call(
+                &mut vm,
+                &Method::new(
+                    "net/fabricmc/fabric/api/transfer/v1/storage/base/SingleVariantStorage",
+                    "getCapacity",
+                    "()J",
+                ),
+                Some(storage),
+                &[],
+            )
+            .unwrap()
+            .unwrap();
+        assert_eq!(capacity, J(1000));
+    }
+
+    #[test]
+    fn recipe_serializer_and_categories() {
+        let (mut host, mut vm) = host_vm();
+        let codec = vm
+            .intern("com/mojang/serialization/MapCodec", "test:codec")
+            .unwrap();
+        let stream = vm
+            .intern("net/minecraft/network/codec/StreamCodec", "test:stream")
+            .unwrap();
+        let serializer = vm
+            .alloc("net/minecraft/world/item/crafting/RecipeSerializer")
+            .unwrap();
+        host.call(
+            &mut vm,
+            &Method::new(
+                "net/minecraft/world/item/crafting/RecipeSerializer",
+                "<init>",
+                "(Lcom/mojang/serialization/MapCodec;Lnet/minecraft/network/codec/StreamCodec;)V",
+            ),
+            Some(serializer),
+            &[codec, stream],
+        )
+        .unwrap();
+        let got = host
+            .call(
+                &mut vm,
+                &Method::new(
+                    "net/minecraft/world/item/crafting/RecipeSerializer",
+                    "codec",
+                    "()Lcom/mojang/serialization/MapCodec;",
+                ),
+                Some(serializer),
+                &[],
+            )
+            .unwrap()
+            .unwrap();
+        assert_eq!(got, codec);
+        let category = host
+            .get_static(
+                &mut vm,
+                &Method::new(
+                    "net/minecraft/world/item/crafting/CraftingBookCategory",
+                    "BUILDING",
+                    "Lnet/minecraft/world/item/crafting/CraftingBookCategory;",
+                ),
+            )
+            .unwrap()
+            .unwrap();
+        assert_eq!(vm.text(category).unwrap(), "BUILDING");
+        let name = vm.string("test:crafting").unwrap();
+        let recipe_type = host
+            .call(
+                &mut vm,
+                &Method::new(
+                    "net/minecraft/world/item/crafting/RecipeType",
+                    "register",
+                    "(Ljava/lang/String;)Lnet/minecraft/world/item/crafting/RecipeType;",
+                ),
+                None,
+                &[name],
+            )
+            .unwrap()
+            .unwrap();
+        assert_eq!(vm.text(recipe_type).unwrap(), "test:crafting");
+    }
+
+    #[test]
+    fn advancement_criteria_and_builder() {
+        let (mut host, mut vm) = host_vm();
+        let trigger = host
+            .get_static(
+                &mut vm,
+                &Method::new(
+                    "net/minecraft/advancements/triggers/CriteriaTriggers",
+                    "INVENTORY_CHANGED",
+                    "Lnet/minecraft/advancements/triggers/CriterionTrigger;",
+                ),
+            )
+            .unwrap()
+            .unwrap();
+        assert_eq!(vm.text(trigger).unwrap(), "minecraft:inventory_changed");
+        let instance = vm
+            .alloc("net/minecraft/advancements/CriterionTriggerInstance")
+            .unwrap();
+        let criterion = host
+            .call(
+                &mut vm,
+                &Method::new(
+                    "net/minecraft/advancements/triggers/CriterionTrigger",
+                    "createCriterion",
+                    "(Lnet/minecraft/advancements/CriterionTriggerInstance;)Lnet/minecraft/advancements/triggers/Criterion;",
+                ),
+                Some(trigger),
+                &[instance],
+            )
+            .unwrap()
+            .unwrap();
+        let builder = host
+            .call(
+                &mut vm,
+                &Method::new(
+                    "net/minecraft/advancements/Advancement$Builder",
+                    "advancement",
+                    "()Lnet/minecraft/advancements/Advancement$Builder;",
+                ),
+                None,
+                &[],
+            )
+            .unwrap()
+            .unwrap();
+        let name = vm.string("has_item").unwrap();
+        let added = host
+            .call(
+                &mut vm,
+                &Method::new(
+                    "net/minecraft/advancements/Advancement$Builder",
+                    "addCriterion",
+                    "(Ljava/lang/String;Lnet/minecraft/advancements/triggers/Criterion;)Lnet/minecraft/advancements/Advancement$Builder;",
+                ),
+                Some(builder),
+                &[name, criterion],
+            )
+            .unwrap()
+            .unwrap();
+        assert_eq!(added, builder);
+        let id = vm
+            .intern("net/minecraft/resources/Identifier", "test:root")
+            .unwrap();
+        let holder = host
+            .call(
+                &mut vm,
+                &Method::new(
+                    "net/minecraft/advancements/Advancement$Builder",
+                    "build",
+                    "(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/advancements/AdvancementHolder;",
+                ),
+                Some(builder),
+                &[id],
+            )
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            vm.kind(holder).unwrap(),
+            "net/minecraft/advancements/AdvancementHolder"
+        );
     }
 }

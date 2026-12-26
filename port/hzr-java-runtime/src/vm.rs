@@ -145,6 +145,15 @@ pub trait Bindings {
     fn is_a(&self, _class: &str, _parent: &str) -> bool {
         false
     }
+    fn call_guest(
+        &mut self,
+        _vm: &mut Vm,
+        _m: &Method,
+        _receiver: Option<Value>,
+        _args: &[Value],
+    ) -> Result<Option<Value>> {
+        Ok(None)
+    }
 }
 impl Bindings for () {}
 

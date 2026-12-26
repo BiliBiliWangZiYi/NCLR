@@ -181,6 +181,14 @@ impl Vm {
                 target.owner = actual.to_owned();
             }
         }
+        if kind == 6
+            && let Some(v) = host.call_guest(self, &target, receiver, args)?
+        {
+            if !v.matches(sig.ret) {
+                return Err(Error::new(format!("native return mismatch {target:?}")));
+            }
+            return Ok(v);
+        }
         let mut native_parent = None;
         let mut count = 0;
         while let Some(cl) = self.classes.loaded.get(&target.owner).cloned() {
@@ -190,6 +198,9 @@ impl Vm {
             }
             if let Some(index) = cl.index(&target) {
                 let method = &cl.file.methods[index];
+                if method.access & 0x400 != 0 {
+                    break;
+                }
                 if (method.access & 8 != 0) != (kind == 6) {
                     return Err("bad invocation kind".into());
                 }

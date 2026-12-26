@@ -1659,13 +1659,16 @@ fn inspect(
 
     let mut behavior_slots = MAX_CHOICES / 2;
     let has_report = layouts.as_ref().is_ok_and(|l| l.has_report());
+    let has_declaration = layouts.as_ref().is_ok_and(|l| l.has_declaration());
+    let has_state_override = has_report || has_declaration;
     let verified = has_report
         && resources
             .as_ref()
             .is_some_and(|r| r.join("facts.json").is_file());
-    let changes_states = layouts.as_ref().is_ok_and(|l| l.has_state_hooks());
+    let changes_states = !has_state_override && layouts.as_ref().is_ok_and(|l| l.has_state_hooks());
     let report_status = match &layouts {
         Err(_) => "conflict",
+        Ok(_) if has_declaration => "declared",
         Ok(_) if verified => "verified",
         Ok(_) if has_report => "unverified",
         Ok(_) if changes_states => "local_review",
@@ -1708,6 +1711,38 @@ fn inspect(
                 ),
             };
             feature.report_status = Some(report_status);
+            rows.push(Row {
+                id: id.clone(),
+                version: profile.version().into(),
+                sha256: String::new(),
+                features: vec![feature],
+            });
+            continue;
+        }
+        if m.content
+            .files
+            .iter()
+            .any(|path| path.ends_with(super::state_decl::FILE))
+        {
+            let feature = match &layouts {
+                Ok(l) if l.has_declaration() => Feature::new(
+                    "state_declaration",
+                    "运行时状态声明",
+                    "EXACT",
+                    "已核对声明格式并应用方块属性变更。启动时核对原版映射，进服时核对服务器方块集合与状态顺序。声明只覆盖已列出的方块与属性。",
+                    false,
+                ),
+                other => Feature::new(
+                    "state_declaration",
+                    "运行时状态声明",
+                    "CONFLICT",
+                    other
+                        .as_ref()
+                        .err()
+                        .map_or("当前版本不使用此声明", String::as_str),
+                    true,
+                ),
+            };
             rows.push(Row {
                 id: id.clone(),
                 version: profile.version().into(),
@@ -1804,6 +1839,8 @@ fn inspect(
                         .join("、");
                     let note = if has_report {
                         "已使用本地导出表，仍需核对服务器的方块集合。"
+                    } else if has_declaration {
+                        "已应用运行时状态声明，仍需核对服务器的方块集合与属性顺序。"
                     } else if changes_states {
                         "已从本机原版状态表和模组资源生成基线。检测到可能改变运行时状态的注入，AI 可结合可用属性布局给出版本和配置建议，最终仍需联机核验。"
                     } else {
@@ -1902,7 +1939,7 @@ fn inspect(
                     format!("检测到 {} 个 Mixin 类，通用客户端只读取能证明的声明，未执行任意注入逻辑。",a.mixins),false));
                 }
                 if !a.state_mixins.is_empty()
-                    && !has_report
+                    && !has_state_override
                     && !features.iter().any(|f| f.id == "state_hooks")
                 {
                     let examples = a
@@ -1922,6 +1959,18 @@ fn inspect(
                         "AMBIGUOUS",
                         evidence,
                         true,
+                    ));
+                } else if !a.state_mixins.is_empty() && has_declaration {
+                    let evidence = format!(
+                        "有 {} 处注入可能改变方块状态；已启用运行时状态声明，进服时按声明核对服务器方块集合与状态顺序。若声明未覆盖全部注入，请补充声明或改用客户端导出状态表。",
+                        a.state_mixins.len()
+                    );
+                    features.push(Feature::new(
+                        "state_hooks",
+                        "运行时状态变更",
+                        "PARAMETRIC",
+                        evidence,
+                        false,
                     ));
                 }
                 for (key, reason) in &a.unresolved {

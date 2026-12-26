@@ -46,7 +46,7 @@ struct FabricAnalysis: Decodable {
             for risk in risks {
                 var item: [String: Any] = ["category": risk.id, "status": risk.status]
                 switch risk.id {
-                case "states", "state_hooks", "state_report":
+                case "states", "state_hooks", "state_report", "state_declaration":
                     if risk.report_status == "unverified" {
                         actions.insert(.verifyResources)
                     } else if risk.id == "states" && risk.status == "AMBIGUOUS" && risk.report_status == "verified" {
@@ -54,7 +54,7 @@ struct FabricAnalysis: Decodable {
                         actions.formUnion([.checkBlockSet, .compareVersions])
                     } else {
                         actions.insert(.compareVersions)
-                        if risk.id == "state_hooks" || risk.report_status == "local_review" {
+                        if risk.id == "state_declaration" || risk.id == "state_hooks" || risk.report_status == "local_review" {
                             actions.insert(.compareConfig)
                         }
                         if !stateLayoutBlocks.isEmpty { actions.insert(.applyLocalStateLayouts) }
@@ -207,6 +207,7 @@ struct FabricAnalysis: Decodable {
                 }
                 return id == "state_hooks" || report_status == "local_review" ? JoinAction.compareConfig.guidance :
                     "先在“可用 AI”中处理未确认的方块状态顺序，再重新分析并连接服务器核对。"
+            case "state_declaration": return "核对状态声明是否覆盖全部运行时注入；若方块错位，补充声明或核对模组版本。"
             case "dependencies": return "检查依赖是否已安装并启用，版本是否与服务器一致。"
             default: return "请核对服务器要求。AI 外观和界面选择无法解决连接问题。"
             }
