@@ -114,6 +114,7 @@ sources = [
     root / "patches/nclr-tweakeroo-creative-flat-apis.patch",
     root / "patches/nclr-stack-size-past-99-api.patch",
     root / "patches/nclr-mod-parity.patch",
+    root / "patches/nclr-abi1-observers.patch",
     root / "patches/nclr-native-ui-hooks.patch",
     root / "patches/nclr-mod-ui.patch", root / "ios/NCLRGlassFrame.m",
     root / "ios/NCLRModPanel.m",

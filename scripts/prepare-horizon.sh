@@ -189,6 +189,7 @@ overlays=(
     nclr-tweakeroo-creative-flat-apis
     nclr-stack-size-past-99-api
     nclr-mod-parity
+    nclr-abi1-observers
     fabric-state-26-3
     fabric-placement-models
 )

@@ -7,7 +7,7 @@
 | # | 接口 | 说明 |
 |---|------|------|
 | 12 | 已有接口 | `screen_render_inventory_mob_effects` 已覆盖背包药水效果面板过滤。 |
-| 13 | `build_creative_mode_tab_contents`（扩展） | 新增 `remove: Vec<ItemStack>`，匹配 item+components 的堆栈从创造标签与搜索页移除。 |
+| 13 | `remove_creative_mode_tab_contents` | 原有 `build_creative_mode_tab_contents` 只负责添加。使用独立事件的 `remove` 列表按物品和组件匹配，从创造标签与搜索页移除。 |
 | 14 | `register_flat_presets` | 注册 `FlatWorldPreset`（id、图标物品、群系、层、装饰与结构集），追加到创建超平坦世界的预设列表；世界预设自定义界面继续走已有 `register_preset_editors`。 |
 | 15 | `item_stack_max_stack_size`（扩展） | 改为双端生效，客户端菜单与集成/LAN 服务端权威菜单共用同一最大堆叠数（本 PR 保持 1..=99；超过 99 的上限扩展见 `wasm-stack-size-past-99.md`）。 |
 | 16 | `tab_list_visibility` + 本地玩家列表数据 | 玩家列表常显监听；`client_tab_list` 在本地单机与 LAN 主机也返回本地玩家与已加入访客数据。 |

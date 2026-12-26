@@ -202,6 +202,7 @@ def check_preparation():
         reverse_patches = (
             'fabric-placement-models',
             'fabric-state-26-3',
+            'nclr-abi1-observers',
             'nclr-mod-parity',
             'nclr-stack-size-past-99-api',
             'nclr-tweakeroo-creative-flat-apis',
