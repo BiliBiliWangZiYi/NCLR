@@ -449,9 +449,20 @@ static UIColor *NCLRBorder(void) {
                         : [UIColor colorWithRed:0.92 green:0.95 blue:0.95 alpha:1];
 }
 
-static UIColor *NCLRAccent(void) {
-    return NCLRDarkMode ? [UIColor colorWithRed:0.30 green:0.85 blue:0.68 alpha:1]
+static UIColor *NCLRAccentForMode(BOOL dark) {
+    return dark ? [UIColor colorWithRed:0.30 green:0.85 blue:0.68 alpha:1]
                         : [UIColor colorWithRed:0.05 green:0.39 blue:0.31 alpha:1];
+}
+
+static UIColor *NCLRAccent(void) {
+    return NCLRAccentForMode(NCLRDarkMode);
+}
+
+static UIColor *NCLRConversionAccent(void) {
+    if (NCLRThemeModeValue != NCLRThemeModeSystem) return NCLRAccent();
+    return [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *traits) {
+        return NCLRAccentForMode(traits.userInterfaceStyle != UIUserInterfaceStyleLight);
+    }];
 }
 
 static UIColor *NCLRSidebarSelectionColor(void) {
@@ -8491,6 +8502,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
         @"rows": [self modRows],
     } action:^(NSString *action, NSDictionary *values) {
         if ([action isEqual:@"import"]) [weakSelf importMod];
+        else if ([action isEqual:@"reloadJars"]) [weakSelf reloadJars];
         else if ([action isEqual:@"semantic"]) [weakSelf showConversionReport:@[]];
         else if ([action isEqual:@"download"]) [weakSelf downloadTapped];
         else if ([action isEqual:@"details"]) [weakSelf showModAtIndex:[values[@"index"] integerValue]];
@@ -8511,13 +8523,42 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     }
 }
 
+- (void)reloadJars {
+    NSString *home = NCLRInstanceHome();
+    NSString *profile = NCLRStore.shared.javaNativeProfile;
+    if (!profile.length || self.presentedViewController) return;
+    BOOL busy = [NCLRSemanticReview isBusyForHome:home] || [NCLRDownloadCenterController hasPendingInstallForHome:home];
+    UIAlertController *confirm = [UIAlertController alertControllerWithTitle:busy ? @"模组任务进行中" : @"从原始 JAR 重载？"
+        message:busy ? @"请等待当前转换或安装完成。" : @"重新转换当前版本已安装的全部 JAR，保留启用状态、原始文件和日志。旧的 AI 结果将失效，随后重新分析已启用的模组。"
+        preferredStyle:UIAlertControllerStyleAlert];
+    [confirm addAction:[UIAlertAction actionWithTitle:busy ? @"好" : @"取消" style:UIAlertActionStyleCancel handler:nil]];
+    if (!busy) [confirm addAction:[UIAlertAction actionWithTitle:@"重载" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        if (![home isEqual:NCLRInstanceHome()] || ![profile isEqual:NCLRStore.shared.javaNativeProfile]) return;
+        UIAlertController *progress = [UIAlertController alertControllerWithTitle:@"正在重载 JAR…" message:@"正在核对原件并重新生成转换包" preferredStyle:UIAlertControllerStyleAlert];
+        [self presentViewController:progress animated:YES completion:^{
+            [NCLRSemanticReview reloadHome:home profile:profile completion:^(NSString *problem) {
+                [progress dismissViewControllerAnimated:YES completion:^{
+                    if (![home isEqual:NCLRInstanceHome()] || ![profile isEqual:NCLRStore.shared.javaNativeProfile]) return;
+                    [NCLRStore.shared reloadMods];
+                    [self.pageContent updateValues:@{@"rows":[self modRows]}];
+                    if (!problem) { [self showConversionReport:@[]]; return; }
+                    UIAlertController *error = [UIAlertController alertControllerWithTitle:@"重载失败" message:problem preferredStyle:UIAlertControllerStyleAlert];
+                    [error addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
+                    [self presentViewController:error animated:YES completion:nil];
+                }];
+            }];
+        }];
+    }]];
+    [self presentViewController:confirm animated:YES completion:nil];
+}
+
 - (void)showConversionReport:(NSArray<NSString *> *)failures {
     NSString *profile = NCLRStore.shared.javaNativeProfile;
     if (!profile.length || self.presentedViewController) return;
     NSString *home = NCLRInstanceHome();
     __weak typeof(self) weakSelf = self;
     UIViewController *controller = [NCLRSemanticReview controllerWithHome:home
-        profile:profile failures:failures action:^(NSString *kind) {
+        profile:profile failures:failures accent:NCLRConversionAccent() action:^(NSString *kind) {
             if (![@[@"report", @"jar"] containsObject:kind] || [NCLRSemanticReview isBusyForHome:home]) return;
             [weakSelf dismissViewControllerAnimated:YES completion:^{
                 if ([home isEqual:NCLRInstanceHome()] && [profile isEqual:NCLRStore.shared.javaNativeProfile]) {
@@ -8537,6 +8578,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
         NSString *title = mod.jarProfile ? [mod.name.stringByDeletingPathExtension stringByAppendingString:@" · JAR"] : mod.name;
         if (mod.stateReport) title = @"Fabric 方块状态报告";
         [rows addObject:@{@"id": mod.path, @"title": title, @"detail": detail,
+                          @"converted": @(mod.jarProfile), @"stateReport": @(mod.stateReport),
                           @"warning": @(warning), @"index": @(index), @"enabled": @(mod.enabled)}];
     }];
     return rows;

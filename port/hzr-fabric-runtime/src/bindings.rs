@@ -128,6 +128,9 @@ impl Bindings for Host {
             return Ok(Some(v));
         }
         let result = match (c, n, a) {
+            ("net/minecraft/class_2960", "method_60655", [ns, path]) => {
+                vm.intern(c, &format!("{}:{}", vm.text(*ns)?, vm.text(*path)?))?
+            }
             (ID, "fromNamespaceAndPath", [ns, path]) => {
                 vm.intern(ID, &format!("{}:{}", vm.text(*ns)?, vm.text(*path)?))?
             }

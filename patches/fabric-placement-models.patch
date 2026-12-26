@@ -1,0 +1,288 @@
+--- a/crates/horizon-client/src/game/network/remote/mod.rs
++++ b/crates/horizon-client/src/game/network/remote/mod.rs
+@@ -746,6 +746,8 @@
+     pub(in crate::game) inventory_state_id: i32,
+     pub(in crate::game) menu_state_id: i32,
+     use_target: Option<[i32; 3]>,
++    // Only the last pending placement is traced. Acknowledgement ends its lifetime.
++    fabric_placement: Option<(i32, [i32; 3])>,
+     /// A mod menu's extra data, kept for the `OpenScreen` of its window that
+     /// follows (`horizon:menu_extra`).
+     pub(in crate::game) menu_extra: Option<horizon_protocol::menu_extra::Message>,
+--- a/crates/horizon-client/src/game/network/remote/connection.rs
++++ b/crates/horizon-client/src/game/network/remote/connection.rs
+@@ -434,6 +434,7 @@
+             inventory_state_id: 0,
+             menu_state_id: 0,
+             use_target: None,
++            fabric_placement: None,
+             menu_extra: None,
+             entities: HashMap::new(),
+             tick_fluids: Vec::new(),
+@@ -714,6 +715,7 @@
+             inventory_state_id: 0,
+             menu_state_id: 0,
+             use_target: None,
++            fabric_placement: None,
+             menu_extra: None,
+             entities: HashMap::new(),
+             tick_fluids: Vec::new(),
+--- a/crates/horizon-client/src/game/network/remote/level_state.rs
++++ b/crates/horizon-client/src/game/network/remote/level_state.rs
+@@ -105,6 +105,7 @@
+                     .with_fabric_states(registries.fabric_states.as_ref())
+                     .in_column(column),
+             );
++            r.fabric_placement = None;
+             r.registries = registries;
+             r.resolve_clocks();
+         }
+--- a/crates/horizon-client/src/game/network/remote/interaction_prediction.rs
++++ b/crates/horizon-client/src/game/network/remote/interaction_prediction.rs
+@@ -299,6 +299,15 @@
+             .as_ref()
+             .and_then(|h| self.items().get(&h.item))
+             .is_some_and(|i| i.block.is_some());
++        // Only a block item advertised by the remote Fabric item registry.
++        // Keep the built-in and native mod prediction paths unchanged.
++        let server_block_item = held_block && held.as_ref().is_some_and(|stack| {
++            !stack.item.starts_with("minecraft:") && self.remote.as_ref().is_some_and(|r| {
++                r.registries.fabric_registries.iter().any(|(key, _)| key == "minecraft:item")
++                    && r.builtin.get("minecraft:item").is_some_and(|t| t.id(&stack.item).is_some())
++                    && r.local_builtin.get("minecraft:item").is_none_or(|t| t.id(&stack.item).is_none())
++            })
++        });
+         let debug_stick = held
+             .as_ref()
+             .is_some_and(|stack| &*stack.item == "minecraft:debug_stick");
+@@ -399,6 +408,10 @@
+                     )
+                 });
+             let seq = self.next_sequence();
++            if server_block_item && let Some(stack) = &held {
++                log::info!("Fabric placement request seq={seq} hand={} slot={} item={} item_id={} hit={:?} face={} target={} sneaking={sneaking} item_used={item_used}",
++                    hand_id(hand), self.selected, stack.item, self.item_id(&stack.item), hit.pos, face_direction(hit.face), surface_name);
++            }
+             // ShelfBlock.useItemOn consumes a nonempty main-hand click client-side
+             // without predicting the inventory swap or swinging.
+             let shelf_reacts = hand == Hand::Main
+@@ -538,7 +551,7 @@
+                     seq,
+                 )
+             } else {
+-                self.send(S::UseItemOn(play::UseItemOn {
++                let packet = S::UseItemOn(play::UseItemOn {
+                     hand: hand_id(hand),
+                     pos: hit.pos,
+                     face: i32::from(face_direction(hit.face)),
+@@ -546,7 +559,21 @@
+                     inside: hit.inside,
+                     world_border: false,
+                     sequence: seq,
+-                }));
++                });
++                if server_block_item {
++                    // Match send_body's held-slot ordering and respect packet cancellation.
++                    self.remote_send_carried();
++                    let queued = self.send_play(packet);
++                    log::info!("Fabric placement sent seq={seq} queued={queued}");
++                    if !queued {
++                        return true;
++                    }
++                    if let Some(r) = self.remote.as_mut() {
++                        r.fabric_placement = Some((seq, hit.pos));
++                    }
++                } else {
++                    self.send(packet);
++                }
+                 true
+             };
+             if surface_bridge {
+@@ -586,6 +613,15 @@
+                 return answer.consumes_action() || answer == Answer::Fail;
+             }
+             if shelf_reacts {
++                return true;
++            }
++            // The server places the actual state and syncs the inventory.
++            // Do not predict a generic template or consume the stack twice.
++            if server_block_item && item_used && !reacts {
++                if let Some(r) = self.remote.as_mut() {
++                    r.placing = None;
++                }
++                self.with_hand(hand, Game::swing_arm);
+                 return true;
+             }
+             if reacts {
+@@ -752,6 +788,9 @@
+             }
+             return reacts;
+         }
++        if server_block_item && let Some(stack) = &held {
++            log::info!("Fabric placement miss item={} hand={}", stack.item, hand_id(hand));
++        }
+         false
+     }
+ }
+--- a/crates/horizon-client/src/game/network/remote/blocks.rs
++++ b/crates/horizon-client/src/game/network/remote/blocks.rs
+@@ -75,10 +75,17 @@
+     /// predicted state until the server acknowledges the action; the server's state is
+     /// remembered for then.
+     pub(super) fn server_block_body(&mut self, pos: [i32; 3], state: i32) {
++        let pinned = state;
+         let state = self
+             .remote
+             .as_ref()
+             .map_or(state, |r| r.chunk_format.local_state(state));
++        if let Some((seq, hit)) = self.remote.as_ref().and_then(|r| r.fabric_placement)
++            && pos.iter().zip(hit).all(|(a, b)| a.abs_diff(b) <= 1)
++            && let Some(block) = self.pack.assets.registry.state(BlockStateId(state as u32))
++        {
++            log::info!("Fabric placement update seq={seq} pos={pos:?} pinned={pinned} local={state} block={} properties={:?}", block.name, block.properties);
++        }
+         if let Some(p) = self
+             .remote
+             .as_mut()
+@@ -96,6 +103,12 @@
+         let Some(r) = self.remote.as_mut() else {
+             return;
+         };
++        if let Some((seq, hit)) = r.fabric_placement
++            && seq <= sequence
++        {
++            log::info!("Fabric placement acknowledged seq={seq} through={sequence} hit={hit:?}");
++            r.fabric_placement = None;
++        }
+         let last_teleport = r.last_teleport_sequence;
+         let settled: Vec<_> = r
+             .predictions
+--- a/crates/horizon-client-render/src/model_library.rs
++++ b/crates/horizon-client-render/src/model_library.rs
+@@ -32,6 +32,36 @@
+             .ok()
+     }
+ }
++// Resolve a missing vanilla template only when the installed sibling
++// and this particular child share material slots. Never mutate a shared
++// model: siblings can still override different names for the same material.
++fn legacy_child(models: &BTreeMap<String, Arc<CuboidModel>>, child: &CuboidModel) -> Option<CuboidModel> {
++    use horizon_assets::model::TextureSlot;
++    let name = child.parent.as_deref()?;
++    let stem = name.strip_prefix("minecraft:block/template_")?;
++    let alias = format!("minecraft:block/{stem}");
++    let model = models.get(&alias)?;
++    if child.loader.is_some() || model.loader.is_some() || model.parent.as_deref() == Some(name) {
++        return None;
++    }
++    let mut resolved = child.clone();
++    let mut matched = false;
++    for (key, slot) in &model.textures {
++        if child.textures.contains_key(key) {
++            matched = true;
++        } else if let TextureSlot::Material(material) = slot {
++            let legacy = material.sprite.rsplit('/').next()?;
++            if legacy != key && child.textures.contains_key(legacy) {
++                matched = true;
++                resolved.textures.insert(key.clone(), TextureSlot::Reference(legacy.to_owned()));
++            }
++        }
++    }
++    if !matched { return None; }
++    resolved.parent = Some(alias);
++    Some(resolved)
++}
++
+ impl ParsedModels {
+     /// Every `models/**.json` of a namespace directory, by identifier.
+     pub fn load(source: &ResourceSource) -> Self {
+@@ -112,6 +142,18 @@
+                     }
+                 }
+             };
++            let model = if or_missing
++                && let Some(parent) = model.parent.as_deref()
++                && !self.models.contains_key(parent)
++                && let Some(child) = legacy_child(&self.models, &model)
++                && let Some(path) = parent.strip_prefix("minecraft:")
++                && source.read_to_string(&format!("assets/minecraft/models/{path}.json")).is_err()
++            {
++                log::info!("Horizon: resolved legacy parent {parent} for {name}");
++                Arc::new(child)
++            } else {
++                model
++            };
+             pending.extend(model.referenced_models());
+             models.insert(name, model);
+         }
+@@ -193,6 +235,25 @@
+         fn drop(&mut self) {
+             let _ = fs::remove_dir_all(&self.0);
+         }
++    }
++
++    #[test]
++    fn missing_templates_keep_child_overrides_separate() -> Result<()> {
++        let fixture = Fixture(
++            std::env::temp_dir().join(format!("horizon-legacy-models-{}", std::process::id())),
++        );
++        fixture.write("minecraft:block/panel", r##"{"textures":{"side":"minecraft:block/base","top":"minecraft:block/cap"},"elements":[{"from":[0,0,0],"to":[16,8,16],"faces":{"up":{"texture":"#side"}}}]}"##);
++        fixture.write("demo:a", r#"{"parent":"minecraft:block/template_panel","textures":{"base":"demo:block/a"}}"#);
++        fixture.write("demo:b", r#"{"parent":"minecraft:block/template_panel","textures":{"top":"demo:block/b"}}"#);
++        fixture.write("demo:c", r#"{"parent":"minecraft:block/template_panel","textures":{"unrelated":"demo:block/c"}}"#);
++        let source = ResourceSource::directory(fixture.0.clone());
++        let parsed = ParsedModels::load(&source);
++        assert!(legacy_child(&parsed.models, &parsed.models["demo:c"]).is_none());
++        assert!(parsed.block_library(&source, vec!["demo:a".into()]).is_err());
++        let lib = parsed.block_library_or_missing(&source, vec!["demo:a".into(), "demo:b".into()])?;
++        assert_eq!(lib.resolve("demo:a")?.material("side")?.unwrap().sprite, "demo:block/a");
++        assert_eq!(lib.resolve("demo:b")?.material("side")?.unwrap().sprite, "minecraft:block/base");
++        Ok(())
+     }
+ 
+     #[test]
+--- a/crates/horizon-client/src/mod_content.rs
++++ b/crates/horizon-client/src/mod_content.rs
+@@ -1454,6 +1454,12 @@
+     base: &Path, mods: &[ContentMod], layouts: &crate::fabric_items::Layouts,
+ ) -> Result<(crate::fabric_items::Catalog, Vec<(String, Vec<(String, String)>)>)> {
+     let plan = Plan::of_mods(base, mods, layouts)?;
++    for item in mods.iter().filter(|m| m.content.jar_assets_only).flat_map(|m| &m.content.items) {
++        if let Some(target) = layouts.item_block(&item.id) {
++            let bound = plan.items.iter().find(|i| i.rename.to == item.id).unwrap();
++            assert_eq!(bound.block.as_ref(), item.block.as_ref().or(Some(target)));
++        }
++    }
+     let mut models = Vec::new();
+     for block in &plan.blocks {
+         assert_eq!(block.rename.first as usize, plan.states + models.len());
+@@ -1938,7 +1944,14 @@
+         for m in &sorted {
+             *owner = Some(&m.id);
+             for i in &m.content.items {
+-                if let Some(block) = &i.block
++                let binding = i.block.as_ref().or_else(|| {
++                    if m.content.jar_assets_only {
++                        layouts.and_then(|tables| tables.item_block(&i.id))
++                    } else {
++                        None
++                    }
++                });
++                if let Some(block) = binding
+                     && !defaults.contains_key(block)
+                     && !blocks.iter().any(|b| b.decl.id == *block)
+                 {
+@@ -1951,11 +1964,11 @@
+                     rarity: i.rarity,
+                     components: component_patch(&i.id, &i.components)?,
+                     crafting_remainder: i.crafting_remainder.clone(),
+-                    block: i.block.clone(),
++                    block: binding.cloned(),
+                     arm_pose: i.arm_pose,
+                     wall_pair: None,
+                     generated_block: None,
+-                    template: i.block.is_none().then(|| i.template.clone()),
++                    template: binding.is_none().then(|| i.template.clone()),
+                 });
+             }
+         }

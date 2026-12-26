@@ -604,6 +604,7 @@ fn read_report(m: &ContentMod) -> Result<Report, String> {
 
 #[derive(Default)]
 pub(crate) struct Layouts {
+    item_blocks: BTreeMap<String, String>,
     blocks: BTreeMap<String, Block>,
     orders: BTreeMap<String, Domains>,
     mapping: Mapping,
@@ -635,6 +636,14 @@ impl Layouts {
         &self.behavior.lights
     }
 
+    /// BlockItem constructors can bind an item to a different registered block.
+    /// Keep only declarations that have an installed target in these layouts.
+    pub(crate) fn item_block(&self, id: &str) -> Option<&String> {
+        self.item_blocks
+            .get(id)
+            .filter(|target| self.blocks.contains_key(*target))
+    }
+
     pub(crate) fn block(&self, id: &str) -> Option<&Block> {
         self.blocks.get(id)
     }
@@ -662,20 +671,21 @@ impl Layouts {
             return Self::read_for(mods, profile);
         }
         let vanilla = VanillaStates::from_base(base)?;
-        Self::read_for_with_vanilla(mods, profile, Some(&vanilla))
+        Self::read_for_with_vanilla(mods, profile, Some(&vanilla), Some(base))
     }
 
     pub(super) fn read_for(
         mods: &[ContentMod],
         profile: horizon_mod_package::mod_list::JavaProfile,
     ) -> Result<Self, String> {
-        Self::read_for_with_vanilla(mods, profile, None)
+        Self::read_for_with_vanilla(mods, profile, None, None)
     }
 
     fn read_for_with_vanilla(
         mods: &[ContentMod],
         profile: horizon_mod_package::mod_list::JavaProfile,
         vanilla: Option<&VanillaStates>,
+        base: Option<&Path>,
     ) -> Result<Self, String> {
         use horizon_mod_package::mod_list::JavaProfile;
         let mut result = Self::default();
@@ -868,6 +878,11 @@ impl Layouts {
                 }
             }
         }
+        let templates = base
+            .and_then(behavior::inheritance::Templates::load)
+            .unwrap_or_default();
+        let mut inherited = 0;
+        let mut model_budget = 32usize << 20;
         let choices = super::semantic::behavior_choices(mods, profile);
         let mut fuel = 12_000_000;
         let mut refinement = 4_000_000;
@@ -974,20 +989,45 @@ impl Layouts {
                 let declared = domains.remove(&b.id);
                 let exact = declared.is_some();
                 let wire = declared.unwrap_or_else(|| resource_domains(b));
-                let data = scan.behavior(&b.id, &wire, &mut fuel).unwrap_or_default();
-                let refined = if data.ambiguous && !data.incomplete && refinement > 0 {
+                let mut data = scan.behavior(&b.id, &wire, &mut fuel).unwrap_or_default();
+                let mut refined = if data.ambiguous && !data.incomplete && refinement > 0 {
                     scan.refine_behavior(&b.id, &wire, &mut refinement)
                 } else {
                     None
                 };
+                if let Some(class) = scan.inherited_shapes(namespace, &b.id) {
+                    if templates.apply(class, &wire, &mut data) {
+                        inherited += 1;
+                    }
+                    if let Some(other) = &mut refined {
+                        templates.apply(class, &wire, other);
+                    }
+                }
+                // A second pass that learned nothing must not suppress
+                // independently verified model candidates.
+                if refined
+                    .as_ref()
+                    .is_none_or(|other| behavior::candidate(&b.id, &data, other).is_none())
+                {
+                    refined = behavior::inheritance::propose(
+                        &mut reader,
+                        &b.id,
+                        &wire,
+                        &mut data,
+                        &mut model_budget,
+                    );
+                }
                 let mut layout = wire.clone();
                 let mut block = b.clone();
                 if exact {
-                    if full > states::MAX_STATES_PER_JAR {
+                    if full > states::MAX_STATES_PER_JAR * 4 {
                         layout.retain(|k, _| {
                             k == "waterlogged"
                                 || b.state_properties.contains_key(k)
                                 || !behavior::invariant(&data, &wire, k)
+                                || refined
+                                    .as_ref()
+                                    .is_some_and(|r| !behavior::invariant(r, &wire, k))
                         });
                         if wire.len() != layout.len() {
                             let indices =
@@ -1022,7 +1062,9 @@ impl Layouts {
             .mapping
             .unresolved_hooks
             .clone_from(&result.local.unresolved);
-        result.behavior.items(mods, &scan.item_bindings());
+        log::info!("Fabric matched {inherited} inherited block families");
+        result.item_blocks = scan.item_bindings();
+        result.behavior.items(mods, &result.item_blocks);
         log::info!(
             "Fabric state layouts: {} blocks, {} vanilla states, {} projections",
             result.orders.len(),
@@ -1043,6 +1085,23 @@ mod tests {
 
     fn domains(keys: &[&str]) -> Domains {
         keys.iter().map(|key| vanilla_property(key)).collect()
+    }
+
+    #[test]
+    fn aliases_require_a_real_target() {
+        let mut layouts = Layouts::default();
+        layouts
+            .item_blocks
+            .insert("example:kit".into(), "example:part".into());
+        assert!(layouts.item_block("example:kit").is_none());
+        layouts
+            .blocks
+            .insert("example:part".into(), Block::default());
+        assert_eq!(
+            layouts.item_block("example:kit").map(String::as_str),
+            Some("example:part")
+        );
+        assert!(layouts.item_block("example:part").is_none());
     }
 
     #[test]

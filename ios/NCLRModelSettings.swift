@@ -51,6 +51,21 @@ struct FabricModelSettingsPage: View {
                                 }.pickerStyle(.segmented)
                             }
                         }
+                        Section {
+                            HStack {
+                                Text("并行分析")
+                                Spacer()
+                                Text("\(draft.parallelism) 路").monospacedDigit()
+                            }
+                            Slider(value: Binding(get: { Double(draft.parallelism) },
+                                                  set: { draft.parallelism = Int($0.rounded()) }),
+                                   in: 1...32, step: 1)
+                                .accessibilityLabel("并行分析路数")
+                                .accessibilityValue("\(draft.parallelism) 路")
+                                .accessibilityIdentifier("fabric.model.parallelism")
+                        } footer: {
+                            Text("同时分析 1 至 32 组任务。并行越高，设备负载越高，在线服务也可能限流。临时网络故障最多重试 5 次。")
+                        }
                         if draft.remote {
                             connection
                             modelPicker(compact: geometry.size.width < 430 || typeSize > .xxLarge)
