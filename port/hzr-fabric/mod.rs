@@ -27,6 +27,27 @@ pub fn duck_appearance(variant: u8, baby: bool) -> (&'static str, &'static str) 
     }
 }
 
+fn check_overlay_class(size: usize, indexed: usize) -> std::result::Result<(), String> {
+    if size > 512 * 1024 || indexed >= 4096 {
+        return Err("vanilla overlay class size or count limit exceeded".into());
+    }
+    Ok(())
+}
+
+fn encode_overlay(
+    overlay: &std::collections::BTreeMap<String, Vec<(String, String)>>,
+) -> std::result::Result<Vec<u8>, String> {
+    if overlay.len() > 256 || overlay.values().any(|methods| methods.len() > 4096) {
+        return Err("vanilla overlay class or method limit exceeded".into());
+    }
+    let data = serde_json::to_vec(overlay).map_err(|e| e.to_string())?;
+    if data.len() > 512 * 1024 {
+        return Err("oversized vanilla overlay index".into());
+    }
+    Ok(data)
+}
+
+
 pub const MAX_JAR: usize = 256 * 1024 * 1024;
 // Registration order observed on the unmodified 5.0.1 Fabric server.
 pub const DUCK_ITEMS: [(&str, &str); 6] = [
@@ -990,9 +1011,7 @@ fn convert_generic_with_vanilla(
         copied += 1;
     }
     for (internal, data) in vanilla_runtime {
-        if data.len() > 512 * 1024 || class_index.len() >= 4096 {
-            continue;
-        }
+        check_overlay_class(data.len(), class_index.len())?;
         expanded = expanded
             .checked_add(data.len() as u64)
             .ok_or("JAR resource size overflow")?;
@@ -1010,7 +1029,7 @@ fn convert_generic_with_vanilla(
         copied += 1;
     }
     if !vanilla_overlay.is_empty() {
-        let data = serde_json::to_vec(&vanilla_overlay).map_err(|e| e.to_string())?;
+        let data = encode_overlay(&vanilla_overlay)?;
         expanded = expanded
             .checked_add(data.len() as u64)
             .ok_or("JAR resource size overflow")?;
@@ -1453,6 +1472,28 @@ pub(crate) use layouts::Layouts;
 mod tests {
     use super::registry::verify;
     use super::*;
+
+    #[test]
+    fn overlay_limits_match_runtime_reader() {
+        assert!(check_overlay_class(512 * 1024, 4095).is_ok());
+        assert!(check_overlay_class(512 * 1024 + 1, 0).is_err());
+        assert!(check_overlay_class(1, 4096).is_err());
+        let mut map = std::collections::BTreeMap::new();
+        let method = ("ping".to_owned(), "()V".to_owned());
+        map.insert("A".to_owned(), vec![method.clone(); 4096]);
+        assert!(encode_overlay(&map).is_ok());
+        map.get_mut("A").unwrap().push(method);
+        assert!(encode_overlay(&map).is_err());
+        map.insert("A".to_owned(), vec![("x".repeat(512 * 1024), "()V".into())]);
+        assert!(encode_overlay(&map).is_err());
+        map.clear();
+        for i in 0..256 {
+            map.insert(i.to_string(), vec![]);
+        }
+        assert!(encode_overlay(&map).is_ok());
+        map.insert("extra".into(), vec![]);
+        assert!(encode_overlay(&map).is_err());
+    }
     use horizon_protocol::{buf::Writer, registry::Ids};
 
     #[cfg(not(target_arch = "wasm32"))]
