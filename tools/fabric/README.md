@@ -153,18 +153,20 @@ python3 tools/fabric/state_report.py pack "$GAME/nclr-states.tsv" "$WORK/Fabric-
 
 回归测试使用全新的导入目录，设置 `NCLR_CAPTURE_BASE` 指向真实基础资源，清除 `NCLR_TSV` 和 `NCLR_LLM_DIR`。在录制回放阶段设置 `NCLR_EXPECT_LOCAL=1`。测试会断言未加载外部报告，再检查原版前缀和每一行模组状态。录制文件只用于验收。
 
-### 受限 Mixin 子集
+### 有界 Mixin 子集与 refmap/remap
 
-通用转换器在导入时读取 `fabric.mod.json` 的 Mixin 配置，对转换包类池中的目标类应用受限子集。提供匹配版本的原版 `client.jar` 时，转换器会把 Mixin 指向的原版类按预算加入类池（最多 256 个目标、总计 4 MiB、单类 512 KiB）。转换后的原版类以 overlay 方式保存：被修改的方法执行转换后的字节码，未修改的方法回退到宿主绑定。
+通用转换器在导入时读取 `fabric.mod.json` 的 Mixin 配置，对转换包类池中的目标类应用有界 Mixin 语义。提供匹配版本的原版 `client.jar` 时，转换器会把 Mixin 指向的原版类按预算加入类池（最多 256 个目标、总计 4 MiB、单类 512 KiB）。转换后的原版类以 overlay 方式保存：被修改的方法执行转换后的字节码，未修改的方法回退到宿主绑定。
 
+- **refmap/remap**：从顶层模组 JAR 读取配置指定的 `refmap` 资源（最多 1 MiB），解析 `mappings` 与 `data` 上下文；优先使用 `intermediary`、`named:intermediary`、`searge`、`notch`，否则回退到第一个 `data` 表或 `mappings`。会重映射 `@Mixin` 目标、注入器方法选择器、`@At` 目标与 `@Desc` 的 owner/返回/参数类型、`@Shadow`/`@Accessor`/`@Invoker`/`@Overwrite` 成员名，并支持通配符和完整成员引用键。Mixin 或注解上的 `remap = false` 会关闭对应重映射。嵌套 JAR 内的 refmap 暂不读取。
 - `@Accessor`、`@Invoker`（含 `@Invoker("<init>")` 构造器工厂）生成字段和方法访问器。
-- `@Shadow` 字段和方法解析到目标成员（包括继承成员），并重写复制方法中的引用。
-- `@Inject` 支持 `HEAD`/`RETURN`/`TAIL`/`INVOKE`/`FIELD` 注入点、`CallbackInfo`/`CallbackInfoReturnable`、目标参数捕获和取消；支持单个默认 `@Slice` 的 `from`/`to`。
+- `@Shadow` 字段和方法解析到目标成员（包括继承成员、`prefix` 和 `aliases`），并重写复制方法中的引用。
+- `@Inject` 支持 `HEAD`/`RETURN`/`TAIL`/`INVOKE`/`INVOKE_ASSIGN`/`INVOKE_STRING`/`FIELD`/`NEW` 注入点、`CallbackInfo`/`CallbackInfoReturnable`、目标参数捕获、`cancellable`、`@Local` 捕获、`@Coerce`，以及命名或多个 `@Slice` 的 `from`/`to`。`require` 和 `allow` 会校验注入次数；`expect` 仅解析为诊断元数据，本有界运行时不强制。
 - `@Redirect` 支持 `INVOKE`/`FIELD` 目标，要求处理器静态性与目标方法一致。
-- `@Overwrite`、`@Unique`、`@Mutable`、`@ModifyVariable`（`HEAD`/`RETURN`/`TAIL`/`STORE`/`LOAD`）、`@ModifyArg`、`@ModifyReturnValue`、`@ModifyExpressionValue`、`@WrapOperation`、`@WrapMethod`、`@Local`、`@Coerce` 覆盖常见 MixinExtras 写法，并支持构造器、`<clinit>` 合并、字段初始化器和接口目标。
+- `@Overwrite`（含 `aliases`）、`@Unique`、`@Mutable`、`@ModifyVariable`（`HEAD`/`RETURN`/`TAIL`/`STORE`/`LOAD`）、`@ModifyArg`、`@ModifyArgs`（`Args` 处理器会改写为 `Object[]` 视图）、`@ModifyConstant`（int/float/long/double/string/class/null 常量，支持 ordinal 和 slice）、`@ModifyReceiver`、`@WrapWithCondition`（v1/v2，逻辑 void 操作）、`@ModifyReturnValue`、`@ModifyExpressionValue`、`@WrapOperation`、`@WrapMethod`、`@Local`、`@Coerce` 覆盖常见 Mixin/MixinExtras 写法，并支持构造器、`<clinit>` 合并、字段初始化器和接口目标。
+- `@Desc` 目标选择器按显式 owner/name/返回/参数描述匹配；`@Implements`/`@Interface` 添加接口并合并去掉前缀的方法；`@Pseudo` 在目标缺失时静默跳过；`@Final` 保护目标方法不被覆盖；`@Mixin(priority)` 决定应用顺序；`setSourceFile` 复制 Mixin 的 `SourceFile` 属性。
 - 转换包在 `assets/<模组 ID>/nclr/fabric_runtime/vanilla.json` 记录被修改的原版方法；运行时据此决定哪些 overlay 方法执行转换后的代码。
 
-`@ModifyArgs`、`@ModifyConstant`、`@ModifyReceiver`、`@WrapWithCondition`、`@Desc` 目标选择器、命名切片等未支持注解或选择器，以及类池外的目标会跳过并记录诊断，不会猜测执行。Mixin 类本身仍保留在转换包中；修改后的目标类在写入前会重新校验。原版 overlay 路径保持有界，不会执行任意原版静态初始化。
+仍未覆盖：`@Share` 与可变 `@Local` 引用类型（`LocalRef`/`LocalIntRef` 等）、`@Desc(next = ...)` 路径、`@Slice` 的 `CONSTANT`/`JUMP` 点、`@Surrogate`、`@Definition`、`@Expression`、`@Group`、`@Intrinsic`、`@Dynamic`、`@Redirect`/`@WrapOperation`/`@WrapMethod` 的构造器目标、完整的 `@Implements` 接口方法校验与 `@Interface(unique = ...)` 语义、跨 Mixin 的 `@Final` 跟踪，以及 MixinExtras `@WrapOperation` 多注解重写的完整支持。未支持注解、选择器、类池外目标或校验失败的目标会跳过并记录诊断，不会猜测执行。Mixin 类本身仍保留在转换包中；修改后的目标类在写入前会重新校验。原版 overlay 路径保持有界，不会执行任意原版静态初始化。
 
 ### 运行时状态声明（Mixin 替代）
 
