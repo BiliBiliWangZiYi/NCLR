@@ -5,6 +5,22 @@ use super::{
     Vm,
 };
 
+fn uri_text(vm: &Vm, o: Value) -> String {
+    if let Ok(obj) = vm.obj(o) {
+        if let Some(uri) = obj.get("#uri") {
+            if let Ok(text) = vm.display(uri) {
+                if !text.is_empty() {
+                    return text;
+                }
+            }
+        }
+        if !obj.text.is_empty() {
+            return obj.text.clone();
+        }
+    }
+    String::new()
+}
+
 pub fn is_a(name: &str, parent: &str) -> bool {
     match parent {
         "java/lang/Number" => matches!(
@@ -27,6 +43,78 @@ pub fn is_a(name: &str, parent: &str) -> bool {
         }
         "java/lang/IndexOutOfBoundsException" => name == "java/lang/ArrayIndexOutOfBoundsException",
         "java/lang/Iterable" if name == "java/util/ServiceLoader" => true,
+        "java/lang/Iterable" | "java/lang/Comparable" if name == "java/nio/file/Path" => true,
+        "java/lang/Comparable" => matches!(
+            name,
+            "java/io/File"
+                | "java/nio/ByteBuffer"
+                | "java/nio/MappedByteBuffer"
+                | "java/nio/file/attribute/FileTime"
+                | "java/time/Instant"
+        ),
+        "java/nio/Buffer" => matches!(name, "java/nio/ByteBuffer" | "java/nio/MappedByteBuffer"),
+        "java/nio/ByteBuffer" => name == "java/nio/MappedByteBuffer",
+        "java/nio/file/attribute/UserPrincipal" => name == "java/nio/file/attribute/GroupPrincipal",
+        "java/nio/channels/InterruptibleChannel" => name == "java/nio/channels/FileChannel",
+        "java/util/stream/BaseStream" => name == "java/util/stream/Stream",
+        "java/lang/AutoCloseable" | "java/io/Closeable" => matches!(
+            name,
+            "java/nio/channels/FileChannel"
+                | "java/nio/channels/SeekableByteChannel"
+                | "java/nio/channels/FileLock"
+                | "java/nio/file/WatchService"
+                | "java/nio/file/FileSystem"
+                | "java/io/InputStream"
+                | "java/io/OutputStream"
+                | "java/io/BufferedReader"
+                | "java/io/BufferedWriter"
+                | "java/nio/file/DirectoryStream"
+                | "java/util/stream/Stream"
+        ),
+        "java/nio/channels/Channel" => matches!(
+            name,
+            "java/nio/channels/FileChannel"
+                | "java/nio/channels/SeekableByteChannel"
+                | "java/nio/channels/ByteChannel"
+        ),
+        "java/nio/channels/ReadableByteChannel"
+        | "java/nio/channels/WritableByteChannel"
+        | "java/nio/channels/ByteChannel"
+        | "java/nio/channels/GatheringByteChannel"
+        | "java/nio/channels/ScatteringByteChannel" => {
+            matches!(
+                name,
+                "java/nio/channels/FileChannel"
+                    | "java/nio/channels/SeekableByteChannel"
+                    | "java/nio/channels/ByteChannel"
+            )
+        }
+        "java/nio/channels/SeekableByteChannel" => name == "java/nio/channels/FileChannel",
+        "java/io/Writer" => name == "java/io/BufferedWriter",
+        "java/io/Reader" => name == "java/io/BufferedReader",
+        "java/lang/Appendable" | "java/io/Flushable" => name == "java/io/BufferedWriter",
+        "java/nio/file/Watchable" => name == "java/nio/file/Path",
+        "java/nio/file/attribute/BasicFileAttributes" => matches!(
+            name,
+            "java/nio/file/attribute/PosixFileAttributes"
+                | "java/nio/file/attribute/DosFileAttributes"
+        ),
+        "java/nio/file/attribute/FileAttributeView" => matches!(
+            name,
+            "java/nio/file/attribute/BasicFileAttributeView"
+                | "java/nio/file/attribute/PosixFileAttributeView"
+                | "java/nio/file/attribute/DosFileAttributeView"
+                | "java/nio/file/attribute/FileOwnerAttributeView"
+                | "java/nio/file/attribute/UserDefinedFileAttributeView"
+        ),
+        "java/nio/file/attribute/BasicFileAttributeView" => matches!(
+            name,
+            "java/nio/file/attribute/PosixFileAttributeView"
+                | "java/nio/file/attribute/DosFileAttributeView"
+        ),
+        "java/nio/file/attribute/FileOwnerAttributeView" => {
+            name == "java/nio/file/attribute/PosixFileAttributeView"
+        }
         "java/util/function/Supplier" if name == "java/util/ServiceLoader$Provider" => true,
         "java/lang/Iterable" | "java/util/Collection" => {
             is_a(name, "java/util/List")
@@ -40,6 +128,7 @@ pub fn is_a(name: &str, parent: &str) -> bool {
                         | "java/util/concurrent/LinkedBlockingQueue"
                         | "java/util/concurrent/ConcurrentLinkedQueue"
                         | "java/util/PriorityQueue"
+                        | "java/nio/file/DirectoryStream"
                 )
         }
         "java/util/List" => matches!(
@@ -117,7 +206,20 @@ fn writer_flush(vm: &mut Vm, o: Value) -> Result<()> {
     };
     let path = path_text(vm, path)?;
     let text = vm.obj(o)?.text.clone();
-    vm.fs.write(&path, text.as_bytes()).map_err(|_| "file write failed")?;
+    let append = vm.obj(o)?.get("#append").map_or(0, |v| v.int().unwrap_or(0)) != 0;
+    if append {
+        let mut existing = vm.fs.read(&path).map_err(|_| "file read failed")?.unwrap_or_default();
+        existing.extend_from_slice(text.as_bytes());
+        vm.fs.write(&path, &existing).map_err(|_| "file write failed")?;
+    } else {
+        let position = vm.obj(o)?.get("#position").map_or(0, |v| v.long().unwrap_or(0)).max(0) as u64;
+        vm.fs
+            .write_range(&path, position, text.as_bytes(), false)
+            .map_err(|_| "file write failed")?;
+        let next = position + text.len() as u64;
+        vm.set(o, "#position", J(next as i64))?;
+    }
+    vm.obj_mut(o)?.text.clear();
     Ok(())
 }
 fn reader_text(vm: &Vm, o: Value) -> Result<String> {
@@ -164,8 +266,41 @@ pub fn call(
     receiver: Option<Value>,
     a: &[Value],
 ) -> Result<Option<Value>> {
-    let (c, n, d) = (m.owner.as_str(), m.name.as_str(), m.desc.as_str());
+    if let Some(v) = super::nio::call(vm, h, m, receiver, a)? {
+        return Ok(Some(v));
+    }
     let o = receiver.unwrap_or(Null);
+    let owner = m.owner.as_str();
+    let c = match vm.kind(o).ok() {
+        Some("java/io/BufferedWriter")
+            if matches!(
+                owner,
+                "java/io/Closeable" | "java/lang/AutoCloseable" | "java/io/Writer" | "java/lang/Appendable" | "java/io/Flushable"
+            ) =>
+        {
+            "java/io/BufferedWriter"
+        }
+        Some("java/io/BufferedReader")
+            if matches!(owner, "java/io/Closeable" | "java/lang/AutoCloseable" | "java/io/Reader") =>
+        {
+            "java/io/BufferedReader"
+        }
+        Some("java/nio/file/DirectoryStream")
+            if matches!(owner, "java/lang/Iterable" | "java/io/Closeable" | "java/lang/AutoCloseable") =>
+        {
+            "java/nio/file/DirectoryStream"
+        }
+        Some("java/util/stream/Stream")
+            if matches!(
+                owner,
+                "java/util/stream/BaseStream" | "java/lang/AutoCloseable" | "java/io/Closeable"
+            ) =>
+        {
+            "java/util/stream/Stream"
+        }
+        _ => owner,
+    };
+    let (c, n, d) = (c, m.name.as_str(), m.desc.as_str());
     let result = match (c, n, d, a) {
         ("java/net/URI", "<init>", _, [s]) => {
             let text = vm.display(*s)?;
@@ -174,11 +309,11 @@ pub fn call(
             Void
         }
         ("java/net/URI", "toString" | "toASCIIString", _, []) => {
-            let text = vm.obj(o)?.get("#uri").map(|v| vm.display(v).unwrap_or_default()).unwrap_or_default();
+            let text = uri_text(vm, o);
             vm.string(&text)?
         }
         ("java/net/URI", "getScheme", _, []) => {
-            let text = vm.obj(o)?.get("#uri").map(|v| vm.display(v).unwrap_or_default()).unwrap_or_default();
+            let text = uri_text(vm, o);
             if let Some((scheme, _)) = text.split_once("://") {
                 vm.string(scheme)?
             } else if let Some((scheme, _)) = text.split_once(':') {
@@ -188,7 +323,7 @@ pub fn call(
             }
         }
         ("java/net/URI", "getHost", _, []) => {
-            let text = vm.obj(o)?.get("#uri").map(|v| vm.display(v).unwrap_or_default()).unwrap_or_default();
+            let text = uri_text(vm, o);
             if let Some((_, rest)) = text.split_once("://") {
                 let host = rest.split('/').next().unwrap_or("").split('?').next().unwrap_or("").split(':').next().unwrap_or("");
                 vm.string(host)?
@@ -197,24 +332,24 @@ pub fn call(
             }
         }
         ("java/net/URI", "getPort", _, []) => {
-            let text = vm.obj(o)?.get("#uri").map(|v| vm.display(v).unwrap_or_default()).unwrap_or_default();
+            let text = uri_text(vm, o);
             let port = text.split_once("://").and_then(|(_, rest)| rest.split('/').next()).and_then(|host| host.split(':').nth(1)).and_then(|p| p.parse::<i32>().ok()).unwrap_or(-1);
             I(port)
         }
         ("java/net/URI", "getPath", _, []) => {
-            let text = vm.obj(o)?.get("#uri").map(|v| vm.display(v).unwrap_or_default()).unwrap_or_default();
+            let text = uri_text(vm, o);
             let path = text.split_once("://").and_then(|(_, rest)| rest.find('/').map(|i| &rest[i..])).unwrap_or("").split('?').next().unwrap_or("");
             vm.string(path)?
         }
         ("java/net/URI", "getQuery", _, []) => {
-            let text = vm.obj(o)?.get("#uri").map(|v| vm.display(v).unwrap_or_default()).unwrap_or_default();
+            let text = uri_text(vm, o);
             if let Some((_, q)) = text.split_once('?') { vm.string(q)? } else { Null }
         }
         ("java/net/URI", "getUserInfo", _, []) => Null,
         ("java/net/URI", "isAbsolute", _, []) => I(1),
         ("java/net/URI", "normalize", _, []) => o,
         ("java/net/URI", "resolve", _, [other]) => {
-            let base = vm.obj(o)?.get("#uri").map(|v| vm.display(v).unwrap_or_default()).unwrap_or_default();
+            let base = uri_text(vm, o);
             let tail = vm.display(*other)?;
             let joined = if tail.contains("://") { tail } else { format!("{}/{}", base.trim_end_matches('/'), tail.trim_start_matches('/')) };
             let uri = vm.alloc("java/net/URI")?;
@@ -227,7 +362,7 @@ pub fn call(
             Void
         }
         ("java/net/URL", "toString" | "toExternalForm", _, []) => {
-            let text = vm.obj(o)?.get("#uri").map(|v| vm.display(v).unwrap_or_default()).unwrap_or_default();
+            let text = uri_text(vm, o);
             vm.string(&text)?
         }
         ("java/net/URL", "openStream", _, []) => vm.alloc("java/io/InputStream")?,
@@ -366,7 +501,7 @@ pub fn call(
         }
         ("java/nio/file/Files", "newBufferedReader", _, [path, ..]) => {
             let target = path_text(vm, *path)?;
-            let data = vm.fs.read(&target).map_err(|_| "file read failed")?.unwrap_or_default();
+            let data = vm.fs.read(&target).map_err(|_| vm.exception("java/io/IOException"))?.ok_or_else(|| vm.exception("java/nio/file/NoSuchFileException"))?;
             let text = String::from_utf8_lossy(&data).into_owned();
             let reader = vm.alloc("java/io/BufferedReader")?;
             let content = vm.string(&text)?;
@@ -429,6 +564,15 @@ pub fn call(
             writer_append(vm, o, &text)?;
             o
         }
+        ("java/io/Writer" | "java/io/BufferedWriter", "append", _, [value, I(off), I(len)]) => {
+            let text = vm.display(*value)?;
+            let chars: Vec<char> = text.chars().collect();
+            let start = (*off).max(0) as usize;
+            let end = start.saturating_add((*len).max(0) as usize).min(chars.len());
+            let slice: String = chars.get(start..end).unwrap_or(&[]).iter().collect();
+            writer_append(vm, o, &slice)?;
+            o
+        }
         ("java/io/Reader" | "java/io/BufferedReader", "close", _, []) => Void,
         ("java/io/BufferedReader", "readLine", _, []) => {
             let text = reader_text(vm, o)?;
@@ -458,6 +602,14 @@ pub fn call(
             }
         }
         ("java/io/BufferedReader", "ready", _, []) => I(1),
+        ("java/io/BufferedReader", "lines", _, []) => {
+            let text = reader_text(vm, o)?;
+            let mut lines = Vec::new();
+            for line in text.lines() {
+                lines.push(vm.string(line)?);
+            }
+            vm.sequence("java/util/stream/Stream", &lines)?
+        }
         ("java/nio/file/Files", "exists", _, [path, ..]) => {
             let target = path_text(vm, *path)?;
             I(vm.fs.exists(&target) as i32)
@@ -481,15 +633,23 @@ pub fn call(
         }
         ("java/nio/file/Files", "delete", _, [path, ..]) => {
             let target = path_text(vm, *path)?;
-            vm.fs.remove(&target).map_err(|_| "file delete failed")?;
+            if !vm.fs.remove_entry(&target).map_err(|_| "file delete failed")? {
+                return Err(vm.exception("java/nio/file/NoSuchFileException"));
+            }
             Void
         }
         ("java/nio/file/Files", "deleteIfExists", _, [path, ..]) => {
             let target = path_text(vm, *path)?;
-            I(vm.fs.remove(&target).map_err(|_| "file delete failed")? as i32)
+            I(vm.fs.remove_entry(&target).map_err(|_| "file delete failed")? as i32)
         }
         ("java/nio/file/Files", "list", _, [path, ..]) => {
             let target = path_text(vm, *path)?;
+            match vm.fs.metadata(&target, true) {
+                Ok(Some(meta)) if meta.is_dir => {}
+                Ok(Some(_)) => return Err(vm.exception("java/nio/file/NotDirectoryException")),
+                Ok(None) => return Err(vm.exception("java/nio/file/NoSuchFileException")),
+                Err(_) => return Err(vm.exception("java/io/IOException")),
+            }
             let mut values = Vec::new();
             for entry in vm.fs.list(&target).map_err(|_| "directory list failed")? {
                 values.push(path_value(vm, &entry)?);
@@ -498,12 +658,29 @@ pub fn call(
         }
         ("java/nio/file/Files", "newDirectoryStream", _, [path, ..]) => {
             let target = path_text(vm, *path)?;
+            match vm.fs.metadata(&target, true) {
+                Ok(Some(meta)) if meta.is_dir => {}
+                Ok(Some(_)) => return Err(vm.exception("java/nio/file/NotDirectoryException")),
+                Ok(None) => return Err(vm.exception("java/nio/file/NoSuchFileException")),
+                Err(_) => return Err(vm.exception("java/io/IOException")),
+            }
             let mut values = Vec::new();
             for entry in vm.fs.list(&target).map_err(|_| "directory list failed")? {
                 values.push(path_value(vm, &entry)?);
             }
-            vm.sequence("java/util/List", &values)?
+            let list = vm.sequence("java/util/ArrayList", &values)?;
+            let stream = vm.alloc("java/nio/file/DirectoryStream")?;
+            vm.set(stream, "#list", list)?;
+            stream
         }
+        ("java/nio/file/DirectoryStream", "iterator", _, []) => {
+            let list = vm.obj(o)?.get("#list").unwrap_or(Null);
+            let iterator = vm.alloc("java/util/Iterator")?;
+            vm.set(iterator, "#list", list)?;
+            vm.set(iterator, "#index", I(0))?;
+            iterator
+        }
+        ("java/nio/file/DirectoryStream", "close", _, []) => Void,
         ("java/lang/String", "format", _, [locale, template, args]) => {
             let _ = locale;
             let template = vm.text(*template)?.to_owned();
@@ -1373,6 +1550,54 @@ pub fn call(
         }
         ("java/util/stream/Stream", "of", _, [v]) => vm.sequence(c, &[*v])?,
         ("java/util/stream/Stream", "empty", _, []) => vm.alloc(c)?,
+        ("java/util/stream/Stream", "close", _, []) => Void,
+        ("java/util/stream/Stream", "onClose", _, [_]) => o,
+        ("java/util/stream/Stream", "iterator", _, []) => {
+            let list = vm.sequence("java/util/ArrayList", &vm.obj(o)?.elements.clone())?;
+            let iterator = vm.alloc("java/util/Iterator")?;
+            vm.set(iterator, "#list", list)?;
+            vm.set(iterator, "#index", I(0))?;
+            iterator
+        }
+        ("java/util/stream/Stream", "skip", _, [J(count)]) => {
+            let values: Vec<Value> = vm
+                .obj(o)?
+                .elements
+                .iter()
+                .skip((*count).max(0) as usize)
+                .copied()
+                .collect();
+            vm.sequence(c, &values)?
+        }
+        ("java/util/stream/Stream", "limit", _, [J(count)]) => {
+            let values: Vec<Value> = vm
+                .obj(o)?
+                .elements
+                .iter()
+                .take((*count).max(0) as usize)
+                .copied()
+                .collect();
+            vm.sequence(c, &values)?
+        }
+        ("java/util/stream/Stream", "distinct", _, []) => {
+            let mut values = Vec::new();
+            for x in vm.obj(o)?.elements.clone() {
+                if !values.iter().any(|y| eq(vm, *y, x)) {
+                    values.push(x);
+                }
+            }
+            vm.sequence(c, &values)?
+        }
+        ("java/util/stream/Stream", "peek", _, [cb]) => {
+            for x in vm.obj(o)?.elements.clone() {
+                vm.apply(h, *cb, &[x])?;
+            }
+            o
+        }
+        ("java/util/stream/Stream", "toArray", _, []) => {
+            let values = vm.obj(o)?.elements.clone();
+            vm.sequence("[Ljava/lang/Object;", &values)?
+        }
         (
             "java/util/stream/Stream",
             "filter" | "map" | "forEach" | "anyMatch" | "allMatch" | "noneMatch",

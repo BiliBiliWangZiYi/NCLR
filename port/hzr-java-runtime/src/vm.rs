@@ -101,6 +101,7 @@ pub struct Object {
     pub fields: BTreeMap<String, Value>,
     pub elements: Vec<Value>,
     pub text: String,
+    pub bytes: Vec<u8>,
     pub lambda: Option<Lambda>,
 }
 impl Object {
@@ -347,6 +348,7 @@ impl Vm {
             .map(|o| {
                 160 + o.class.len()
                     + o.text.capacity()
+                    + o.bytes.capacity()
                     + o.elements.capacity() * size_of::<Value>()
                     + o.fields.keys().map(|k| k.len() + 80).sum::<usize>()
                     + o.lambda.as_ref().map_or(0, Lambda::heap_bytes)

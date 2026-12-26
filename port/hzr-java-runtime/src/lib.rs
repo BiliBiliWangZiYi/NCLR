@@ -6,6 +6,7 @@ mod execute;
 mod fs;
 mod ir;
 mod math;
+mod nio;
 mod standard;
 mod vm;
 pub use class::{Classes, Method, Signature};

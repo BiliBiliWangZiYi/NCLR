@@ -70,6 +70,18 @@
 - AI 可从本机候选中选取表单输入框和选项组的标签、只读辅助字段、选项布局、列表主副列与排序、计量器文案与显示格式、候选背景、方块行为、生物外观与动作，也可以跳过。生物候选依据本机资源、尺寸和模型部件构建。具体外观和动作会随选择一起写入派生缓存的指纹。只有一列的列表也可选择排序方式。表单的初始值、提交字段和顺序、可选范围与权限取自本地声明和服务器消息。模型返回编号，本机恢复相应声明并再次验证。方块 ID、属性顺序、物品组件、未知协议、任意 Java 逻辑和 Mixin 注入都不交给模型猜测。未入选、验证失败和界面撤销均保留原有静态路径。
 - iOS 26 优先使用系统持续处理任务和系统实时活动。提交失败时使用限时后台任务，iOS 16.1 及以上在启用实时活动且保留已签名扩展时还可显示进度。后台执行时间由系统决定。重签时应保留主应用及其 `.conversion` 扩展并匹配各自的标识符，主应用的后台任务匹配项为 `<主应用 ID>.conversion.*`。系统不允许任务时仍可在前台完成。
 
+### Java 运行时文件与 NIO 边界
+
+运行时通过 `VirtualFs` 提供有界的 `java.nio` 文件能力。未设置沙箱根时文件只存在于当前运行时的内存中；设置沙箱根后仅允许访问 `config/` 和 `game/`，并拒绝解析到这两个目录之外的路径（包括指向外部的绝对路径和 `..` 穿越）、反斜杠、NUL 和符号链接跟随。单文件上限 1 MiB，最多 4,096 个文件，最多 64 个监视键和 256 条排队事件。
+
+- `Files` 支持存在性与类型检查、大小、时间、所有者/组、POSIX 权限、DOS 标志、basic/posix/dos/owner 属性视图、`readAttributes`、`getAttribute`/`setAttribute`、创建文件/目录/临时文件、硬链接和符号链接、删除、带 `REPLACE_EXISTING`/`COPY_ATTRIBUTES`/`ATOMIC_MOVE` 的复制与移动、读写字节/字符串/行、输入输出流、`newByteChannel`、带选项的 `newBufferedWriter`、`walk`、`walkFileTree`、`find`、`lines`、`list`、`newDirectoryStream`、`getFileStore`、`getFileSystem`、`mismatch` 和 `probeContentType`。`Path`、`Paths`、`FileSystem`、`FileSystems`、`FileStore`、`FileTime`、`Instant` 和常用 `java.io.File` 方法已绑定。
+- `ByteBuffer` 支持分配、包装、切片、复制、只读视图、标记、压缩、相对/绝对基本类型读写、字节数组和字节序。`FileChannel` 支持 `open`、`read`、`write`、`position`、`size`、`truncate`、`force`、`close`、`isOpen`、`transferTo`、`transferFrom`、`map`（`READ_ONLY`/`READ_WRITE`/`PRIVATE`）、`lock` 和 `tryLock`；`MappedByteBuffer` 写入会同步回文件，`force` 刷新；`FileLock` 支持有效性、范围和共享模式，关闭通道会释放锁。
+- `WatchService` 通过目录快照（大小、时间、内容指纹）报告创建、修改和删除事件。`poll`、带超时的 `poll` 和 `take` 都是有界非阻塞实现；没有事件时 `take` 返回 null，不启动线程。关闭服务会使键失效，之后轮询抛出 `ClosedWatchServiceException`；取消键会丢弃排队事件。
+- 内存文件系统保存 POSIX 权限、所有者/组、访问/修改/创建时间和 DOS 只读/隐藏/归档/系统标志。真实沙箱根上的权限和时间使用宿主元数据，所有者和组使用 `uid:`/`gid:` 与 `chown`；出于安全边界，真实沙箱根不跟随符号链接。内存 `FileStore` 报告有界容量，真实沙箱 `FileStore` 的容量值为 0。
+- 文件错误映射为 `FileAlreadyExistsException`、`NoSuchFileException`、`NotDirectoryException`、`DirectoryNotEmptyException`、`FileSystemException` 或 `IOException`；通道错误映射为 `ClosedChannelException`、`NonReadableChannelException`、`NonWritableChannelException` 和 `OverlappingFileLockException`；缓冲区错误映射为 `BufferUnderflowException`、`BufferOverflowException`、`ReadOnlyBufferException` 和 `InvalidMarkException`。
+
+仍不在该有界 NIO 子集内：阻塞式监视线程、跨进程文件锁、`AsynchronousFileChannel`、gather/scatter 通道操作、非 `FileChannel` 的 `transferTo`/`transferFrom` 目标、映射缓冲区的共享内存语义、内存文件系统中真正共享内容的硬链接（共享文件键但复制字节）、跨文件系统移动、`FileSystem.getPathMatcher`、`FileSystem.newFileSystem`、用户自定义文件属性（视图为占位实现）、真实沙箱根上的 DOS 隐藏/归档/系统标志持久化和创建时间更新、真实沙箱根上的符号链接跟随，以及 `DELETE_ON_CLOSE`、`SYNC`、`DSYNC`、`SPARSE` 打开选项的实际行为（仅接受选项，不改变行为）。`ByteBuffer` 的包装/数组/切片/复制/只读视图复制字节而不是共享存储；`Files.write`/`writeString` 会自动创建缺失的父目录；`Files.newDirectoryStream` 忽略 filter/glob 参数；`Files.walk`/`Files.find` 接受 `FOLLOW_LINKS` 但不跟随符号链接；`Files.newInputStream` 和 `Files.newBufferedWriter` 不拒绝不支持的打开选项；`FileChannel.lock` 每个通道只跟踪一个锁而不是重叠区间；`FileTime`/`Instant.toString` 使用毫秒格式而不是 ISO-8601；`File.getCanonicalPath`/`Path.toRealPath` 不解析符号链接；内存权限位只报告而不在读写时强制；`probeContentType` 返回 null；真实沙箱上的 `chown` 和 `FileChannel.force` 为尽力而为。NIO 回归测试覆盖内存和真实沙箱路径，包括符号链接与路径穿越拒绝。
+
 ### 本地复测
 
 在仓库根目录用 JDK 21、Rust 和 Xcode 运行以下命令。将 `HORIZON_DIR` 设为全新准备的 Horizon 目录。Swift 测试通过独立偏好设置和模拟传输验证配置恢复、拉取模型、转换响应、取消、断点和部分成功，无需密钥。
