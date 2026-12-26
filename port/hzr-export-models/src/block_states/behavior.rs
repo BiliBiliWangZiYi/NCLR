@@ -1,6 +1,6 @@
 //! 1.21.1 intermediary block behavior. Resolve a registration site, not a
 //! class name: two instances of the same class may capture different settings.
-use super::{insert, vanilla, Field, Scan};
+use super::{Field, Scan, insert, vanilla};
 use crate::{
     classfile::{self as cf, ClassFile, Constant},
     flow,
@@ -41,7 +41,7 @@ pub struct Row {
     pub conditional: Option<(Neighbor, Boxes)>,
 }
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct Behavior {
     pub defaults: State,
     pub defaults_known: bool,
@@ -336,7 +336,7 @@ impl<'a> Eval<'a> {
             v = self.invoke_function(&f, vec![])?;
         }
         if let Value::Made(m) = v {
-            if m.0 .0 == self.seed.class {
+            if m.0.0 == self.seed.class {
                 return Some(m);
             }
         }
@@ -559,6 +559,36 @@ impl Scan {
         }
         result
     }
+    /// A state-definition override and a shape override are independent.
+    /// Follow the real superclass chain even when appendProperties doesn't
+    /// call super. Never fill an unresolved local override from its parent.
+    pub fn inherited_shapes<'a>(&'a self, owner: &str, id: &str) -> Option<&'a str> {
+        let mut class = self.registered_class(owner, id)?;
+        for depth in 0..32 {
+            if vanilla().classes.contains_key(class) {
+                return (depth == 0 || class != BLOCK).then_some(class);
+            }
+            if let Some(program) = self.behavior.classes.get(class) {
+                let def = &program.as_ref()?.class;
+                if def.methods.iter().any(|m| {
+                    matches!(
+                        m.name.as_str(),
+                        "method_9530"
+                            | "method_9549"
+                            | "method_9571"
+                            | "method_25959"
+                            | "method_9579"
+                            | "method_9505"
+                    ) && m.descriptor.starts_with("(Lnet/minecraft/class_2680;")
+                }) {
+                    return None;
+                }
+            }
+            class = self.parent(class)?;
+        }
+        None
+    }
+
     pub fn behavior(&self, id: &str, domains: &Domains, left: &mut usize) -> Option<Behavior> {
         self.analyze_behavior(id, domains, left, false)
     }

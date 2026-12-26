@@ -14,7 +14,7 @@ private final class FixtureProtocol: URLProtocol, @unchecked Sendable {
         if listing { precondition(request.httpBody == nil && request.httpBodyStream == nil) }
         precondition(request.value(forHTTPHeaderField: "Authorization") == "Bearer demo-test")
         precondition(request.value(forHTTPHeaderField: "Cookie") == nil)
-        let status = ["/denied/models": 401, "/unknown/models": 404, "/redirect/models": 307][url.path] ?? 200
+        let status = ["/quota/chat/completions": 429, "/overload/chat/completions": 503, "/limited/chat/completions":429, "/auth/chat/completions":401, "/denied/models": 401, "/unknown/models": 404, "/redirect/models": 307][url.path] ?? 200
         let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil,
                                        headerFields: ["Content-Type": "application/json"])!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
@@ -29,6 +29,13 @@ private final class FixtureProtocol: URLProtocol, @unchecked Sendable {
             case "/bad/models", "/denied/models", "/unknown/models", "/redirect/models": data = Data("{}".utf8)
             default: fatalError("unexpected model list path")
             }
+        } else if url.path.contains("/quota/") {
+            data = Data(#"{"error":{"code":"insufficient_quota"}}"#.utf8)
+        } else if url.path.contains("/review/") {
+            let answer = #"{"kind":"mod_review","role":"verify_in_game","analysis":"本机可识别资源，运行状态待核实。","steps":["进入游戏核对资源和交互。"]}"#
+            data = try! JSONSerialization.data(withJSONObject: [
+                "choices": [["finish_reason": "stop", "message": ["content": answer]]]
+            ])
         } else if url.path.contains("/broken-layout/") || url.path.contains("/fixed-layout/") {
             let answer = url.path.contains("/broken-layout/") ? "not JSON" :
                 #"{"kind":"state_layout","block":"demo:machine","properties":{"facing":["west","north","south"],"powered":[]},"basis":["field:demo/MachineBlock.FACING"]}"#
@@ -77,6 +84,14 @@ struct Checks {
         var draft = FabricModelSettings(defaults: defaults)
         precondition(draft.endpoint == old && draft.model == "old")
         precondition(!draft.remote && draft.structured)
+        precondition(draft.parallelism == 4)
+        draft.parallelism = 100
+        try draft.save(defaults: defaults)
+        precondition(FabricModelSettings(defaults: defaults).parallelism == 32)
+        draft.parallelism = 0
+        try draft.save(defaults: defaults)
+        precondition(FabricModelSettings(defaults: defaults).parallelism == 1)
+        draft.parallelism = 8
         draft.remote = true
         draft.structured = false
         draft.endpoint = "  https://fixture.invalid/v1/ "
@@ -100,6 +115,103 @@ struct Checks {
         guard case .device = try device.resolve(temporaryKey: "") else { fatalError("lost device mode") }
         device.remote = true
         precondition(device == saved)
+    }
+
+    @MainActor
+    private static func checkLevels(defaults: UserDefaults) async throws {
+        let locked = #"{"kind":"state_layout","properties":{"axis":["x","y"]},"class_evidence":{"fields":[{"property":"axis","values":["y","x"]}]}}"#
+        let conditional = locked.replacingOccurrences(of: #""kind":"state_layout""#, with: #""kind":"state_layout","optional_properties":["axis"]"#)
+        let unknown = locked.replacingOccurrences(of: #"["y","x"]"#, with: #"["y"]"#)
+        let inputs = [("state-layout/a:fixed", locked), ("state-layout/a:conditional", conditional),
+                      ("state-layout/a:unknown", unknown), ("state-layout/a:legacy", "{}"),
+                      ("a:example#behavior", #"{"kind":"behavior"}"#), ("a:example#list", input)]
+        let features = inputs.map { id, text in
+            ["id":id, "name":"demo", "input":text, "affects_join":false,
+             "status":"AMBIGUOUS", "evidence":"local"] as [String: Any]
+        }
+        let fact: [String: Any] = ["id":"assets","name":"资源","status":"EXACT","affects_join":false,
+                                   "evidence":"/private/secret/path.jar " + String(repeating: "资源", count: 2000)]
+        let mods: [[String: Any]] = [
+            ["id":"a","version":"1","sha256":"abc","features":features],
+            ["id":"b","version":"/private/version","sha256":"","features":Array(repeating: fact, count: 80)],
+            ["id":"c","version":"1","sha256":"","features":[]],
+            ["id":"c","version":"1","sha256":"","features":[]]
+        ]
+        let bytes = try JSONSerialization.data(withJSONObject: ["generation":"tiers","profile":"1.21.1","analyzer":"fixture","mods":mods])
+        let report = try JSONDecoder().decode(FabricAnalysis.self, from: bytes)
+        let all = FabricPlan(report, level: .everyMod)
+        var last = Set<String>()
+        for (level, expected) in zip(FabricAssistanceLevel.allCases, [0,3,4,5,6,10]) {
+            let plan = FabricPlan(report, level: level)
+            precondition(plan.ids.count == expected && last.isSubset(of: plan.ids))
+            precondition(plan.proposed(selected: all.ids, pending: all.ids, completed: []) == plan.ids)
+            let batch = FabricBatch(report: report, selection: all.ids, level: level)
+            precondition(batch.ids == plan.ids && batch.diagnosisCount == 0)
+            last = plan.ids
+        }
+        let key = FabricPlan(report, level: .states)
+        precondition(key.ids == ["state-layout/a:conditional","state-layout/a:unknown","state-layout/a:legacy"])
+        precondition(all.proposed(selected: [], pending: key.ids, completed: []) == all.ids)
+        precondition(all.reviews.count == mods.count && report.diagnoses.isEmpty)
+        precondition(report.reviews[1].input.contains("omitted_details") && report.reviews[1].input.contains("资源"))
+        precondition(!report.reviews[1].input.contains("secret") && !report.reviews[1].input.contains("/private"))
+        precondition(report.reviews.allSatisfy { $0.input.utf8.count <= FabricModel.inputLimit - 1024 })
+        let first = report.reviews[0].id
+        let resume = all.proposed(selected: [], pending: [first], completed: all.reviews.subtracting([first]))
+        precondition(resume == all.jobs.union([first]))
+        FabricCheckpoint.save(report, all.ids, scope: "a", defaults: defaults)
+        precondition(FabricCheckpoint.load(report, scope: "a", defaults: defaults) == all.ids)
+        precondition(FabricCheckpoint.load(report, scope: "b", defaults: defaults).isEmpty)
+        let proposal = try FabricProposal(report.reviews[0].input)
+        expectError { try proposal.resolve(#"{"kind":"join_advice","role":"verify_in_game","analysis":"a","steps":["b"]}"#) }
+        expectError { try proposal.resolve(#"{"kind":"mod_review","role":"reimport_original_jar","analysis":"a","steps":["b"]}"#) }
+        try await checkReviews(report)
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let cache = FabricReviewCache(home: home.path, profile: report.profile)
+        let valid = #"{"kind":"mod_review","role":"verify_in_game","analysis":"可本机使用。","steps":["检查显示效果。"]}"#
+        let choice = try JSONDecoder().decode(FabricAnalysis.Choice.self, from: Data(valid.utf8))
+        try cache.save(choice, job: report.reviews[0], report: report)
+        precondition(cache.load(report)[first]?.guidance == choice.guidance)
+        let stale = try JSONDecoder().decode(FabricAnalysis.self, from: JSONSerialization.data(withJSONObject:
+            ["generation":"different","profile":"1.21.1","analyzer":"fixture","mods":mods]))
+        precondition(cache.load(stale).isEmpty)
+        let other = FabricReviewCache(home: home.path, profile: "different")
+        precondition(other.load(report).isEmpty)
+        let invalid = valid.replacingOccurrences(of: "verify_in_game", with: "unsupported")
+        let bad = try JSONDecoder().decode(FabricAnalysis.Choice.self, from: Data(invalid.utf8))
+        try cache.save(bad, job: report.reviews[0], report: report)
+        precondition(cache.load(report).isEmpty)
+    }
+
+    @MainActor
+    private static func checkReviews(_ report: FabricAnalysis) async throws {
+        let plan = FabricPlan(report, level: .everyMod)
+        let batch = FabricBatch(report: report, selection: plan.reviews, level: .everyMod)
+        precondition(batch.reviewCount == report.mods.count && batch.groups.count == batch.reviewCount)
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [FixtureProtocol.self]
+        let model = FabricModel.remote(url: try FabricModel.endpoint("https://fixture.invalid/review"), model:"mock",
+                                       token:"demo-test", structured:true)
+        var success = Set<String>(), corrections = Set<String>()
+        try await batch.run(parallelism: 4, preflight: {}, convert: { text, ids in
+            precondition(ids.count == 1)
+            if !text.contains("invalid_mod_review") {
+                corrections.insert(ids[0])
+                return try FabricProposal(text).resolve("bad JSON")
+            }
+            let body = try FabricModel.body(model: "mock", input: text)
+            let payload = try JSONSerialization.jsonObject(with: body) as! [String: Any]
+            let messages = payload["messages"] as! [[String: String]]
+            precondition(messages[0]["content"] == FabricModel.reviewPrompt)
+            precondition(messages[1]["content"] == text)
+            return try await model.convert(text, jobIDs: ids, configuration: configuration)
+        }, apply: { _,_ in fatalError("review reached native apply") }, advance: { job, choice, failure in
+            precondition(job.kind == .review && failure == nil && choice?.guidance?.contains("进入游戏") == true)
+            success.insert(job.id)
+        })
+        precondition(success == plan.reviews && success == corrections)
+        print("Verified individual review requests for \(success.count) report rows")
     }
 
     @MainActor
@@ -149,6 +261,10 @@ struct Checks {
         precondition(stateRoot["basis"] != nil)
         let stateAnswer = #"{"kind":"state_layout","block":"demo:machine","properties":{"facing":["west","north","south"],"powered":["true","false"]},"basis":["field:demo/MachineBlock.FACING"]}"#
         let stateResult = try stateProposal.resolve(stateAnswer)
+        let echoed = stateAnswer.replacingOccurrences(of: #""kind":"state_layout""#, with: #""kind":"state_layout","additionalProperties":false"#)
+        let clean = try stateProposal.resolve(echoed)
+        precondition(clean == stateResult)
+        expectError { try stateProposal.resolve(echoed.replacingOccurrences(of: "additionalProperties", with: "unsafe")) }
         let stateChoice = try JSONDecoder().decode(FabricAnalysis.Choice.self, from: Data(stateResult.utf8))
         precondition(stateChoice.kind == "state_layout" && stateChoice.basis == ["field:demo/MachineBlock.FACING"])
         let optionalInput = stateInput.replacingOccurrences(of: #""kind":"state_layout""#, with: #""kind":"state_layout","optional_properties":["powered"]"#)
@@ -230,6 +346,16 @@ struct Checks {
             {"id":"dependencies","name":"dependency","status":"MISSING","evidence":"/private/secret.jar","affects_join":true,"dependency":{"id":"example_api","required":[">=2.0"],"installed":["1.5"],"incompatible":false}}]}]}
         """#.utf8))
         precondition(previous.jobs.isEmpty && previous.retries.count == 1 && previous.diagnoses.count == 2)
+        let full = FabricPlan(previous, level: .everyMod)
+        precondition(full.proposed(selected: [], pending: [], completed: []) == Set(previous.reviews.map(\.id)))
+        precondition(full.proposed(selected: [], pending: full.diagnoses, completed: []) == full.reviews)
+        precondition(full.proposed(selected: full.diagnoses, pending: [], completed: []) == full.diagnoses)
+        precondition(FabricPlan(previous, level: .states).proposed(selected: [], pending: full.ids, completed: []).isEmpty)
+        precondition(full.reviews.count == 2 && full.retries.count == 1 && full.diagnoses.count == 2)
+        precondition(FabricPlan(previous, level: .local).proposed(selected: full.ids, pending: full.ids, completed: []).isEmpty)
+        precondition(previous.reviews[1].input.contains("example_api") && !previous.reviews[1].input.contains("secret"))
+        let completedReviews = full.reviews.subtracting([previous.reviews[1].id])
+        precondition(full.proposed(selected: [], pending: [previous.reviews[1].id], completed: completedReviews) == [previous.reviews[1].id])
         for status in ["conflict", "unverified", "verified"] {
             let sample = """
             {"generation":"x","profile":"1.21.1","analyzer":"example","mods":[
@@ -291,11 +417,11 @@ struct Checks {
         })
         precondition(attempts == 3 && saves == 2 && completed == 1)
         attempts = 0
-        try await layoutBatch.run(preflight: {}, convert: { _, _ in
+        try await layoutBatch.run(retry: { _, _, _ in }, preflight: {}, convert: { _, _ in
             attempts += 1
             throw URLError(.timedOut)
         }, apply: { _, _ in fatalError() }, advance: { _, _, failure in precondition(failure?.category == "transport_failure") })
-        precondition(attempts == 1)
+        precondition(attempts == 6)
         attempts = 0
         try await layoutBatch.run(preflight: {}, convert: { _, _ in
             attempts += 1
@@ -348,9 +474,13 @@ struct Checks {
         }, apply: { _,_ in fatalError() }, advance: { _, choice, failure in
             precondition(choice == nil && failure?.stage == "native_verification")
         })
-        var recommendations = 0
-        try await diagnostics.run(preflight: {}, convert: { input, _ in
+        var recommendations = 0, corrections = 0
+        try await diagnostics.run(parallelism: 4, preflight: {}, convert: { input, _ in
             let proposal = try FabricProposal(input)
+            if !input.contains("invalid_join_advice") {
+                corrections += 1
+                return try proposal.resolve("bad JSON")
+            }
             guard let properties = proposal.schema["properties"] as? [String: Any],
                   let roleSchema = properties["role"] as? [String: Any],
                   let roles = roleSchema["enum"] as? [String], let role = roles.first else {
@@ -358,7 +488,7 @@ struct Checks {
             }
             let response = try JSONSerialization.data(withJSONObject: [
                 "kind": "join_advice", "role": role,
-                "analysis": "根据本机证据先核对兼容性。",
+                "analysis": "根据本机证据先核对兼容性。", "additionalProperties": false,
                 "steps": ["核对服务端模组版本和依赖。"]
             ], options: [.sortedKeys])
             return try proposal.resolve(String(decoding: response, as: UTF8.self))
@@ -366,16 +496,74 @@ struct Checks {
             precondition(job.diagnosis && choice?.kind == "join_advice" && failure == nil)
             recommendations += 1
         })
-        precondition(recommendations == 2 && previous.mods.allSatisfy(\.joinRisk))
+        precondition(recommendations == 2 && corrections == diagnostics.groups.count && previous.mods.allSatisfy(\.joinRisk))
         try await diagnostics.run(preflight: {}, convert: { _,_ in
             #"{"kind":"join_advice","role":"reimport_original_jar"}"#
         }, apply: { _,_ in fatalError() }, advance: { _, choice, failure in
             precondition(choice == nil && failure != nil)
         })
+        let tasks = (0..<40).map { i in
+            ["id": "example:\(i)#list", "name":"row", "status":"AMBIGUOUS", "evidence":"local",
+             "input":"evidence-\(i)", "affects_join":false] as [String:Any]
+        }
+        let jobs = try JSONSerialization.data(withJSONObject: [
+            "generation":"load", "profile":"1.21.1", "analyzer":"test",
+            "mods":[["id":"example","version":"1","sha256":"","features":tasks]]
+        ])
+        let parallel = try JSONDecoder().decode(FabricAnalysis.self, from: jobs)
+        let many = FabricBatch(report: parallel, selection: Set(parallel.jobs.map(\.id)))
+        for lanes in [1, 4, 32, 50] {
+            var active = 0, peak = 0
+            var saved = Set<String>()
+            try await many.run(parallelism: lanes, preflight: {}, convert: { _,_ in
+                active += 1
+                peak = max(active,peak)
+                defer { active -= 1 }
+                try await Task.sleep(nanoseconds: 12_000_000)
+                return output
+            }, apply: { id, _ in precondition(saved.insert(id).inserted) }, advance: { _,choice,error in
+                precondition(choice != nil && error == nil)
+            })
+            precondition(peak == min(lanes,32) && active == 0 && saved.count == 40)
+        }
+        for path in ["limited", "overload", "auth", "quota"] {
+            var n = 0
+            try await retry.run(retry: { _, k, delay in
+                precondition(k == n && delay >= 1 && k <= 5)
+            }, preflight: {}, convert: { _,_ in
+                n += 1
+                return try await simulate(path)
+            }, apply: { _,_ in fatalError() }, advance: { _,choice,reason in
+                precondition(choice == nil && reason != nil)
+            })
+            precondition(n == (["auth", "quota"].contains(path) ? 1 : 6))
+        }
+        precondition(FabricTransientError.delay(URLError(.cancelled), attempt: 0) == nil)
+        precondition(FabricTransientError.delay(FabricTransientError(status: 429, retryAfter: 20), attempt: 1) == 20)
+        var validations = 0
+        do {
+            try await retry.run(retry: { _, _, _ in }, preflight: {
+                validations += 1
+                if validations == 2 { throw FabricIssue("changed") }
+            }, convert: { _,_ in throw URLError(.networkConnectionLost) },
+               apply: { _,_ in fatalError() }, advance: { _,_,_ in fatalError() })
+            fatalError("stale batch continued")
+        } catch {
+            precondition(error.localizedDescription == "changed" && validations == 2)
+        }
+        var recovered = 0
+        try await retry.run(retry: { _, _, _ in }, preflight: {}, convert: { _,_ in
+            recovered += 1
+            if recovered < 6 { throw URLError(.cannotConnectToHost) }
+            return output
+        }, apply: { _,_ in }, advance: { _, choice, error in
+            precondition(choice != nil && error == nil && recovered == 6)
+        })
         let suite = "nclr.tests." + UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         try checkSettings(defaults)
+        try await checkLevels(defaults: defaults)
         FabricCheckpoint.save(previous, retry.ids.union(diagnostics.ids), defaults: defaults)
         precondition(FabricCheckpoint.load(previous, defaults: defaults) == retry.ids.union(diagnostics.ids))
         let selected = Set(report.jobs.map(\.id))
@@ -475,6 +663,14 @@ struct Checks {
             let data = try Data(contentsOf: URL(fileURLWithPath: file))
             let real = try JSONDecoder().decode(FabricAnalysis.self, from: data)
             let exported = real.textReport(importFailures: 0)
+            for level in FabricAssistanceLevel.allCases {
+                let plan = FabricPlan(real, level: level)
+                let ids = plan.proposed(selected: [], pending: [], completed: [])
+                let preview = FabricBatch(report: real, selection: ids, level: level)
+                precondition(preview.ids == ids)
+                print("\(level.title) \(plan.jobs.count) fresh + \(plan.retries.count) applied + \(plan.reviews.count) reviews, preview \(preview.groups.count) requests")
+            }
+            try await checkReviews(real)
             precondition(real.mods.allSatisfy { exported.contains("[\($0.id)]") })
             precondition(real.jobs.allSatisfy { !exported.contains($0.input) })
             let all = FabricBatch(report: real, selection: Set(real.jobs.map(\.id)))

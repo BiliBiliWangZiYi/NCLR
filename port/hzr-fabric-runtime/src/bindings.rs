@@ -554,6 +554,9 @@ impl Bindings for Host {
                 let value = vm.obj(o)?.get("returnValue").unwrap_or(Null);
                 D(if value == Null { 0.0 } else { value.double().unwrap_or(0.0) })
             }
+            ("net/minecraft/class_2960", "method_60655", [ns, path]) => {
+                vm.intern(c, &format!("{}:{}", vm.text(*ns)?, vm.text(*path)?))?
+            }
             (ID, "fromNamespaceAndPath", [ns, path]) => {
                 vm.intern(ID, &format!("{}:{}", vm.text(*ns)?, vm.text(*path)?))?
             }

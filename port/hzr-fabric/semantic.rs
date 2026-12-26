@@ -20,7 +20,7 @@ use std::{
 };
 
 pub(super) const ORIGIN: &str = "/nclr/fabric_source.json";
-const ABI: &str = "nclr-static-9/ui-ir-3/block-ir-3/content-ir-1/layout-3";
+const ABI: &str = "nclr-static-10/ui-ir-3/block-ir-4/content-ir-1/layout-3";
 const STORE: &str = "semantic";
 const DECISIONS: &str = "choices.json";
 const MAX_CHOICES: usize = 2048;
@@ -520,6 +520,12 @@ fn identity(
         .find(|m| m.content.jar_profile)
         .and_then(|m| m.content.source().parent())
     {
+        if let Some(marker) = read_limited(&storage(folder)?.join("reload-generation"), 64) {
+            settings.push((
+                "reload-generation".to_owned(),
+                format!("{:x}", Sha256::digest(marker)),
+            ));
+        }
         for path in super::local_states::config_files(folder) {
             settings.push((
                 path.strip_prefix(folder.parent().and_then(Path::parent).unwrap_or(folder))
@@ -538,8 +544,8 @@ fn identity(
 // Only process-local immutable proofs may be reused. Never deserialize a
 // plan from Files or the model. Per-generation decisions are revalidated.
 type Cache = BTreeMap<(String, String), Arc<Analysis>>;
+static CACHE: OnceLock<Mutex<Cache>> = OnceLock::new();
 fn analyze(m: &ContentMod, namespace: &str, fingerprint: &str) -> Result<Arc<Analysis>, String> {
-    static CACHE: OnceLock<Mutex<Cache>> = OnceLock::new();
     let cache = CACHE.get_or_init(Default::default);
     let key = (fingerprint.to_owned(), namespace.to_owned());
     if !fingerprint.is_empty()
@@ -1063,6 +1069,11 @@ pub(crate) fn behavior_stamp(mods: &[ContentMod]) -> String {
         .filter_map(|m| m.content.source().parent())
         .collect::<BTreeSet<_>>();
     for folder in folders {
+        if let Ok(dir) = storage(folder)
+            && let Some(marker) = read_limited(&dir.join("reload-generation"), 64)
+        {
+            hash.update(marker);
+        }
         for path in originals(folder) {
             if let Ok(meta) = path.symlink_metadata() {
                 hash.update(format!(
@@ -1209,6 +1220,26 @@ impl Row {
     }
 }
 
+// These integration fixtures run individually because the game profile is
+// process-wide. Keep the runtime and dependency resolver on the same version
+// as the packet decoder, including when returning early from a static replay.
+#[cfg(test)]
+pub(super) struct FixtureProfile(Option<JavaProfile>);
+#[cfg(test)]
+impl FixtureProfile {
+    pub(super) fn select(profile: JavaProfile) -> Self {
+        let old = Self(mod_list::java_native_profile());
+        mod_list::set_java_native_profile(Some(profile));
+        old
+    }
+}
+#[cfg(test)]
+impl Drop for FixtureProfile {
+    fn drop(&mut self) {
+        mod_list::set_java_native_profile(self.0);
+    }
+}
+
 #[cfg(test)]
 pub(super) fn load_fixture(folder: &Path, profile: JavaProfile) -> Vec<ContentMod> {
     let (mods, refused) = enabled(folder, profile).unwrap();
@@ -1305,6 +1336,7 @@ fn enabled(folder: &Path, profile: JavaProfile) -> Result<(Vec<ContentMod>, Vec<
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, tag = "op", rename_all = "snake_case")]
 enum Command {
+    ReloadJars { client_jar: Option<PathBuf> },
     Inspect {
         resources: Option<PathBuf>,
     },
@@ -1343,11 +1375,25 @@ fn inventory(folder: &Path, resources: Option<&Path>) -> Result<Vec<Stamp>, Stri
     let mut files = Vec::new();
     let mut paths = originals(folder);
     paths.extend(super::local_states::config_files(folder));
-    if let Some(facts) = resources
-        .map(|dir| dir.join("facts.json"))
-        .filter(|path| path.is_file())
-    {
-        paths.push(facts);
+    if let Some(base) = resources {
+        paths.extend(
+            [
+                "facts.json",
+                "gameplay-facts.json",
+                "cached-collision.nbt",
+                "worldgen/blocks/cached-support.nbt",
+                "occlusion.nbt",
+            ]
+            .into_iter()
+            .map(|name| base.join(name))
+            .filter(|path| path.is_file()),
+        );
+    }
+    if let Ok(dir) = storage(folder) {
+        let marker = dir.join("reload-generation");
+        if marker.is_file() {
+            paths.push(marker);
+        }
     }
     let limit = paths.len() + 1025;
     for entry in fs::read_dir(folder).map_err(|e| e.to_string())? {
@@ -1437,11 +1483,18 @@ fn behavior_features(
             ),
             false,
         );
+        let geometry = c.source.starts_with("model:");
+        if geometry {
+            f.evidence = format!(
+                "模型几何可补充以下未知状态。{improvements}。仅当模型形状符合实际交互时采用此近似值。"
+            );
+        }
         let input=json!({
-            "kind":"behavior","source":symbol(&c.source),"state_count":summary.states,
+            "kind":"behavior","block":b.id,"source":symbol(&c.source),"state_count":summary.states,
+            "evidence":c.sample,
             "channels":["outline","collision","occlusion","interaction","emission","support"],
-            "confirmed":summary.known,"additional_path_invariant":c.gained,
-            "rule":"Only select the local path-invariant result for pure state queries. Both arms of up to two unknown guards were evaluated. No known result may change. Abstain for uncertain external dependencies.",
+            "confirmed":summary.known,"candidate_gain":c.gained,
+            "rule":if geometry {"Assess whether the bound local model cuboids represent physical geometry of this block. C00 fills unknown channels only. Skip for passable, decorative, animated or context-dependent models or uncertainty."} else {"Select only invariant results for pure state queries. No known result may change. Abstain for uncertain external dependencies."},
             "choices":numbered(vec![Choice::Behavior{index:0}])
         }).to_string();
         if input.len() <= 8192 {
@@ -2140,7 +2193,7 @@ impl Inspection {
         action: Command,
     ) -> Result<Value, String> {
         match &action {
-            Command::Inspect { .. } => (),
+            Command::Inspect { .. } | Command::ReloadJars { .. } => (),
             Command::Check { generation }
             | Command::Apply { generation, .. }
             | Command::Reset { generation, .. } => {
@@ -2278,7 +2331,7 @@ impl Inspection {
                     store.layouts.clear();
                 }
             }
-            Command::Check { .. } => unreachable!(),
+            Command::Check { .. } | Command::ReloadJars { .. } => unreachable!(),
         }
         store.write(folder)?;
         Ok(json!({"ok":true}))
@@ -2344,6 +2397,172 @@ pub fn is_state_declaration(path: &Path, id: &str) -> bool {
         .is_some_and(|c| c.files.iter().any(|p| p.ends_with(super::state_decl::FILE)))
 }
 
+// Rebuild installed conversions, including disabled ones. Deleted mods can still
+// have archived originals, so only match an installed package by source digest.
+// Publish only after all archives have converted and the inventory is unchanged.
+fn reload_jars(folder: &Path, profile: JavaProfile, client_jar: Option<&Path>) -> Result<usize, String> {
+    let convert = |bytes: &[u8], legacy: bool| {
+        let targets = super::vanilla_targets(bytes, client_jar);
+        if legacy && mod_list::java_native_profile() == Some(profile) {
+            super::convert_with_vanilla(bytes, targets.as_ref())
+        } else {
+            super::convert_generic_with_vanilla(bytes, profile, targets.as_ref())
+        }
+    };
+    let before = inventory(folder, None)?;
+    let mut jars = BTreeMap::new();
+    for jar in originals(folder) {
+        jars.insert(digest(&jar)?, jar);
+    }
+    let dir = storage(folder)?;
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|e| e.to_string())?
+        .as_nanos()
+        .to_string();
+    let staging = dir.join(format!(".reload-{stamp}"));
+    fs::create_dir(&staging).map_err(|e| e.to_string())?;
+    let mut restore_failed = false;
+    let result = (|| {
+        let mut files = Vec::new();
+        let mut legacy = BTreeMap::new();
+        for entry in &before {
+            let target = &entry.path;
+            if target.parent() != Some(folder) || !target.extension().is_some_and(|x| x == "hmod") {
+                continue;
+            }
+            let meta = target.symlink_metadata().map_err(|e| e.to_string())?;
+            if !meta.is_file() {
+                return Err("模组路径已变化".into());
+            }
+            let manifest = Package::read(target).map_err(|e| e.to_string())?.manifest;
+            if !mod_list::jar_profile(&manifest)
+                || mod_list::jar_version(&manifest) != Some(profile)
+            {
+                continue;
+            }
+            let content = Content::read(target, &manifest).map_err(|e| e.to_string())?;
+            let m = ContentMod {
+                id: manifest.id.clone(),
+                content,
+                jars: vec![],
+            };
+            if super::layouts::is_report(&m)
+                || m.content.files.iter().any(|p| p.ends_with(super::state_decl::FILE))
+            {
+                continue;
+            }
+            let hash = source_hash(&m);
+            if hash.is_empty() {
+                if legacy.insert(m.id.clone(), target.clone()).is_some() {
+                    return Err(format!("重复的转换包 ID {}", m.id));
+                }
+                continue;
+            }
+            let jar = jars
+                .get(&hash)
+                .ok_or_else(|| format!("{} 缺少匹配的原始 JAR，请重新导入对应版本。", m.id))?;
+            let bytes = read_limited(jar, super::MAX_JAR as u64).ok_or("原始 JAR 不可用")?;
+            if format!("{:x}", Sha256::digest(&bytes)) != hash {
+                return Err("原始 JAR 在重载期间发生变化".into());
+            }
+            let (id, data) =
+                convert(&bytes, false).map_err(|e| format!("{} · {e}", m.id))?;
+            drop(bytes);
+            let temp = staging.join(format!("{}.hmod", files.len()));
+            fs::write(&temp, data).map_err(|e| e.to_string())?;
+            let new = Package::read(&temp).map_err(|e| e.to_string())?.manifest;
+            if id != m.id || new.id != id || mod_list::jar_version(&new) != Some(profile) {
+                return Err(format!("{} 的模组 ID 或目标版本已变化", m.id));
+            }
+            Content::read(&temp, &new).map_err(|e| e.to_string())?;
+            files.push((temp, target.clone()));
+        }
+        // Older resource-only conversions have no source digest. Accept
+        // exactly one archive reproducing all original members. Never infer
+        // identity from the JAR filename or an ID match alone.
+        if !legacy.is_empty() {
+            let mut matches = BTreeMap::new();
+            for (hash, jar) in &jars {
+                let Some(bytes) = read_limited(jar, super::MAX_JAR as u64) else {
+                    continue;
+                };
+                if format!("{:x}", Sha256::digest(&bytes)) != *hash {
+                    return Err("原始 JAR 在重载期间发生变化".into());
+                }
+                let Ok((id, data)) = convert(&bytes, true) else {
+                    continue;
+                };
+                let Some(target) = legacy.get(&id) else {
+                    continue;
+                };
+                let temp = staging.join(format!("legacy-{hash}.hmod"));
+                fs::write(&temp, data).map_err(|e| e.to_string())?;
+                if !super::is_codec_upgrade(target, &temp) && digest(target)? != digest(&temp)? {
+                    fs::remove_file(temp).map_err(|e| e.to_string())?;
+                    continue;
+                }
+                let new = Package::read(&temp).map_err(|e| e.to_string())?.manifest;
+                if id != new.id || mod_list::jar_version(&new) != Some(profile) {
+                    return Err(format!("{} 的模组 ID 或目标版本已变化", id));
+                }
+                Content::read(&temp, &new).map_err(|e| e.to_string())?;
+                if matches.insert(id.clone(), temp).is_some() {
+                    return Err(format!("{} 匹配多个原始 JAR，请重新导入对应版本。", id));
+                }
+            }
+            for (id, target) in legacy {
+                let temp = matches
+                    .remove(&id)
+                    .ok_or_else(|| format!("{} 缺少匹配的原始 JAR，请重新导入对应版本。", id))?;
+                files.push((temp, target));
+            }
+        }
+        if files.is_empty() {
+            return Err("当前版本没有可重载的 JAR 转换包。".into());
+        }
+        if before != inventory(folder, None)? {
+            return Err("分析期间模组已变化，请重试。".into());
+        }
+        let count = files.len();
+        // A fresh analysis generation invalidates choices, checkpoints and
+        // generated content even for byte-identical deterministic conversions.
+        let token = staging.join("generation");
+        fs::write(&token, &stamp).map_err(|e| e.to_string())?;
+        files.push((token, dir.join("reload-generation")));
+        let mut published: Vec<(PathBuf, PathBuf)> = Vec::new();
+        for (i, (from, to)) in files.into_iter().enumerate() {
+            let backup = staging.join(format!("{i}.bak"));
+            let publish = || -> std::io::Result<()> {
+                if i < count {
+                    fs::hard_link(&to, &backup)?;
+                }
+                fs::rename(&from, &to)
+            };
+            if let Err(e) = publish() {
+                for (old, target) in published.into_iter().rev() {
+                    if fs::rename(old, target).is_err() {
+                        restore_failed = true;
+                    }
+                }
+                if restore_failed {
+                    return Err(format!(
+                        "恢复部分文件失败，已保留备份目录 .reload-{stamp}。"
+                    ));
+                }
+                return Err(e.to_string());
+            }
+            published.push((backup, to));
+        }
+        Ok(count)
+    })();
+    if !restore_failed {
+        let _ = fs::remove_dir_all(staging);
+    }
+    result
+}
+
 pub fn request(home: &Path, version: &str, command: &str) -> Result<String, String> {
     static PROOFS: Mutex<BTreeMap<PathBuf, Inspection>> = Mutex::new(BTreeMap::new());
     if command.len() > 128 * 1024 {
@@ -2358,6 +2577,19 @@ pub fn request(home: &Path, version: &str, command: &str) -> Result<String, Stri
     storage(&folder)?;
     let action = serde_json::from_str(command).map_err(|_| "无效的转换请求")?;
     let mut cache = PROOFS.lock().map_err(|_| "分析器不可用")?;
+    if let Command::ReloadJars { ref client_jar } = action {
+        if mod_list::java_native_profile() != Some(profile) {
+            return Err("当前 Fabric 版本已变化".into());
+        }
+        let count = reload_jars(&folder, profile, client_jar.as_deref())?;
+        cache.remove(&folder);
+        if let Some(cache) = CACHE.get()
+            && let Ok(mut cache) = cache.lock()
+        {
+            cache.clear();
+        }
+        return Ok(json!({"ok":true,"count":count}).to_string());
+    }
     let resources = match &action {
         Command::Inspect { resources } => resources.clone(),
         _ => cache.get(&folder).and_then(|entry| entry.resources.clone()),
@@ -2394,6 +2626,44 @@ mod tests {
         screens::StaticScreen,
         semantic::{ChoiceList, Column, Meter},
     };
+    #[test]
+    fn reload_matches_original_even_when_disabled_and_invalidates_old_choices() {
+        let tmp = tempfile::tempdir().unwrap();
+        let profile = JavaProfile::V1_21_1;
+        let dir = profile.directory(tmp.path());
+        let src = dir.join("originals");
+        fs::create_dir_all(&src).unwrap();
+        let jar = super::super::tests::make_jar(&[
+            (
+                "fabric.mod.json",
+                br#"{"id":"demo","version":"2","depends":{"minecraft":"1.21.1"}}"#,
+            ),
+            (
+                "assets/demo/models/item/widget.json",
+                br#"{"parent":"minecraft:item/generated"}"#,
+            ),
+        ]);
+        let (id, bytes) = super::super::convert_generic(&jar, profile).unwrap();
+        let pkg = dir.join(format!("{id}.hmod"));
+        fs::write(&pkg, &bytes).unwrap();
+        fs::write(dir.join(mod_list::FILE), "mod.demo:false\n").unwrap();
+        fs::write(src.join("unrelated.jar"), b"invalid").unwrap();
+        assert!(reload_jars(&dir, profile, None).is_err());
+        assert_eq!(fs::read(&pkg).unwrap(), bytes);
+        fs::write(src.join("archive (2).JAR"), &jar).unwrap();
+        assert_eq!(reload_jars(&dir, profile, None).unwrap(), 1);
+        let marker = dir.join("semantic/reload-generation");
+        let first = fs::read(&marker).unwrap();
+        assert_eq!(reload_jars(&dir, profile, None).unwrap(), 1);
+        assert_ne!(fs::read(marker).unwrap(), first);
+        assert_eq!(
+            fs::read_to_string(dir.join(mod_list::FILE)).unwrap(),
+            "mod.demo:false\n"
+        );
+        assert_eq!(fs::read(src.join("archive (2).JAR")).unwrap(), jar);
+        assert_eq!(fs::read(&pkg).unwrap(), bytes);
+    }
+
     fn list_plan() -> Plan {
         Plan::new(Menu {
             class: "test/SomeMenu".into(),
@@ -2660,6 +2930,7 @@ mod tests {
             .map(std::path::PathBuf::from)
             .unwrap_or_else(|| temp.path().to_owned());
         let profile = JavaProfile::V1_21_1;
+        let _selected = FixtureProfile::select(profile);
         let dir = profile.directory(&home);
         fs::create_dir_all(&dir).unwrap();
         let mut switches = String::new();
@@ -2672,6 +2943,10 @@ mod tests {
                     continue;
                 }
             };
+            if std::env::var_os("NCLR_TEST_RELOAD").is_some() {
+                fs::create_dir_all(dir.join("originals")).unwrap();
+                fs::write(dir.join("originals").join(format!("{id}.jar")), &jar).unwrap();
+            }
             let path = dir.join(format!("{id}.hmod"));
             fs::write(&path, package).unwrap();
             switches.push_str(&format!("mod.{id}:true\n"));
@@ -2697,7 +2972,24 @@ mod tests {
             request(&home, profile.version(), &j.to_string())
                 .and_then(|s| serde_json::from_str::<Value>(&s).map_err(|e| e.to_string()))
         };
+        let previous = if std::env::var_os("NCLR_TEST_RELOAD").is_some() {
+            let initial = invoke(json!({"op":"inspect","resources":std::env::var_os("NCLR_CAPTURE_BASE").map(PathBuf::from)})).unwrap();
+            let count = invoke(json!({"op":"reload_jars"})).unwrap()["count"]
+                .as_u64()
+                .unwrap();
+            assert_eq!(count as usize, originals(&dir).len());
+            assert!(invoke(json!({"op":"check","generation":initial["generation"]})).is_err());
+            assert_eq!(
+                fs::read_to_string(dir.join(mod_list::FILE)).unwrap(),
+                switches
+            );
+            eprintln!("Verified {count} rebuilt packages");
+            Some(initial["generation"].clone())
+        } else {
+            None
+        };
         let report = invoke(json!({"op":"inspect", "resources":std::env::var_os("NCLR_CAPTURE_BASE").map(PathBuf::from)})).unwrap();
+        assert_ne!(previous.as_ref(), Some(&report["generation"]));
         fs::write(home.join("report.json"), report.to_string()).unwrap();
         if std::env::var_os("NCLR_TSV").is_some() {
             assert!(

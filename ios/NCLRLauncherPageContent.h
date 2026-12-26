@@ -8,7 +8,9 @@ NS_ASSUME_NONNULL_BEGIN
 + (UIViewController *)controllerWithHome:(NSString *)home
                                 profile:(NSString *)profile
                                failures:(NSArray<NSString *> *)failures
+                                 accent:(UIColor *)accent
                                  action:(void (^)(NSString *))action;
++ (void)reloadHome:(NSString *)home profile:(NSString *)profile completion:(void (^)(NSString * _Nullable))completion;
 + (BOOL)isBusyForHome:(NSString *)home;
 + (void)clearAbandonedActivities;
 @end

@@ -114,6 +114,7 @@ sources = [
     root / "patches/nclr-tweakeroo-creative-flat-apis.patch",
     root / "patches/nclr-stack-size-past-99-api.patch",
     root / "patches/nclr-mod-parity.patch",
+    root / "patches/nclr-abi1-observers.patch",
     root / "patches/nclr-native-ui-hooks.patch",
     root / "patches/nclr-mod-ui.patch", root / "ios/NCLRGlassFrame.m",
     root / "ios/NCLRModPanel.m",
@@ -219,6 +220,7 @@ sources = [
     root / "ios/icons/BrandIconDark.png", root / "ios/NCLRMint.wav",
     root / "ios/icons/NCLRDefaultSteve.png",
     root / "patches/fabric-state-26-3.patch",
+    root / "patches/fabric-placement-models.patch", root / "port/hzr-fabric/inheritance.rs",
 ]
 with zipfile.ZipFile(ipa) as archive:
     names = [name for name in archive.namelist() if name.startswith("Payload/") and name.endswith(".app/nclr-build.json")]

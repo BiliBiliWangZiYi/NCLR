@@ -1,0 +1,313 @@
+diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
+index 768ae67..1302824 100644
+--- a/abi/nclr-wire-contract.json
++++ b/abi/nclr-wire-contract.json
+@@ -634,7 +634,7 @@
+     "crates/horizon-mod-vocab/src/hooks/brewing_start.rs": "abfae8b2f0eff4ccaa90fb3a08316e7f1b226dffdd350d50be198d38de658a78",
+     "crates/horizon-mod-vocab/src/hooks/broadcast_message.rs": "bdd6a77f95c632334a13282b350b7a642d9498dc3d62786e18b03f75dd38fdcf",
+     "crates/horizon-mod-vocab/src/hooks/bucket_empty.rs": "4738dca3935a5c18c233d11cf9b086f17005b7c1c6faa035170312e874fdbbff",
+-    "crates/horizon-mod-vocab/src/hooks/build_creative_mode_tab_contents.rs": "10e5df6518bef7941f54b48f5ca5db0990cd1d8969bad79870ad11048070bf12",
++    "crates/horizon-mod-vocab/src/hooks/build_creative_mode_tab_contents.rs": "871f6828aa1651c56f3e015d23d3f344a1ae604d726775ed57d2341f8c042eaa",
+     "crates/horizon-mod-vocab/src/hooks/build_stars.rs": "996bc448bc22c0fe5f75af2c6dd88b5e4ecd60bdfd021bef653390d90d192cbc",
+     "crates/horizon-mod-vocab/src/hooks/calculate_player_turn.rs": "9fa3162ea29a34f95730325c2dd3586fa95fe95bea679a567190e47f0e1aba8f",
+     "crates/horizon-mod-vocab/src/hooks/camera_detached.rs": "4b415fc81f54ad0e60d7e6722afeab8d1e4ae4736edde6e46171a35f9562e21c",
+@@ -690,7 +690,7 @@
+     "crates/horizon-mod-vocab/src/hooks/client_level_unload.rs": "f0df776f0b74a51fd6d4cad4e6ac94cb961e9632fb9f2a74f910ef38e13a264a",
+     "crates/horizon-mod-vocab/src/hooks/client_mining_predict.rs": "5d8cc6940868ad1d65b7cdc38bd4e317fc3e5466aec4fa773ecb2522857f3dbd",
+     "crates/horizon-mod-vocab/src/hooks/client_options.rs": "d20ae626ec2689e624af1c4bc9b374b75b3d521861928feef7c0492c02d75c5a",
+-    "crates/horizon-mod-vocab/src/hooks/client_packet.rs": "31da01527fab5a156164c072b89cc402ab92a101101933a8e784edd5e68e7e6c",
++    "crates/horizon-mod-vocab/src/hooks/client_packet.rs": "064444b1f60fbc4b35047e1a10cf20c9f94973eade79c6065d40b26b3a0d020f",
+     "crates/horizon-mod-vocab/src/hooks/client_packet_body.rs": "1b7ea604c88d094da9b902f8d348f5e32cb1fe28b4602746216937d8f7f88ec3",
+     "crates/horizon-mod-vocab/src/hooks/client_packet_send.rs": "e311403b51fd13ee62fec511ef2364f4321809cd4d55f402d3e7ed38f45b91c2",
+     "crates/horizon-mod-vocab/src/hooks/client_packet_send_body.rs": "a73c230c9451e0ae8d3017f531cea2e0d7e0762e7cd100021f86c1552d9131ae",
+@@ -1757,9 +1757,13 @@
+     "crates/horizon-client/src/game/modding/native_config_files.rs": "7e08c524b51717dc081dd504e89b54e11f3bcb3cdbb1716eb8e3e90d061865e0",
+     "crates/horizon-client/src/game/modding/native_mod_events.rs": "1949d6ac28ff67b4f32186a7bf20dbe0afc56429abcfa9ea07bff4a46cdb819d",
+     "crates/horizon-client/src/game/modding/native_client_session.rs": "0fee8ce765e5cc5713936276f12eb2366041b53b706ef8c426f58fdc4a8ee33c",
+-    "crates/horizon-client/src/game/native_hooks/mod_event.rs": "5a4271eb7212d69987672dad5e602c2cd7d9ced286c68a1f0af83ba8523d0243"
++    "crates/horizon-client/src/game/native_hooks/mod_event.rs": "5a4271eb7212d69987672dad5e602c2cd7d9ced286c68a1f0af83ba8523d0243",
++    "crates/horizon-mod-vocab/src/hooks/remove_creative_mode_tab_contents.rs": "e12b8f275314d1c7f610b426bbcfe7b637c8facf0d788335aa06635ff9b121b3",
++    "crates/horizon-client/src/game/native_hooks/remove_creative_mode_tab_contents.rs": "c7b6aa4378f33e9d40bcc3e117cdb5679e33a41846051668b2408d47bad0f3b9",
++    "crates/horizon-mod-vocab/src/hooks/client_packet_filter.rs": "2b039fea4c77c09291a1490eca26894ba22c7184105241535a0c5fe4c5dc8026",
++    "crates/horizon-client/src/game/native_hooks/client_packet_filter.rs": "13edcb65838c98a9f1afd2b1325f84ed273514d107a27891898bd548839a4a33"
+   },
+-  "generated_host_sha256": "825855ae282bcea9b9bbcf7ca86a00ef92ebe48fcba6b33a91c59f33820c2085",
++  "generated_host_sha256": "6d986552bd641cbdcd5646e3aded2d5b9f7b2ffee25c3a074b0adbcbb77ddba4",
+   "imports": [
+     {
+       "id": 0,
+@@ -17532,6 +17536,16 @@
+       "id": 365152654,
+       "owner": "Hooks",
+       "method": "mod_event"
++    },
++    {
++      "id": 737354052,
++      "owner": "Hooks",
++      "method": "remove_creative_mode_tab_contents"
++    },
++    {
++      "id": 756724248,
++      "owner": "Hooks",
++      "method": "client_packet_filter"
+     }
+   ],
+   "legacy_payload_projection": {
+diff --git a/crates/horizon-client/src/game/interface/creative_screen.rs b/crates/horizon-client/src/game/interface/creative_screen.rs
+index 06a43da..931de97 100644
+--- a/crates/horizon-client/src/game/interface/creative_screen.rs
++++ b/crates/horizon-client/src/game/interface/creative_screen.rs
+@@ -20,12 +20,8 @@ impl Game<'_> {
+         for tab in tabs {
+             let mut items = Vec::new();
+             let mut remove = Vec::new();
+-            self.native_build_creative_mode_tab_contents(
+-                &tab,
+-                permissions,
+-                &mut items,
+-                &mut remove,
+-            );
++            self.native_build_creative_mode_tab_contents(&tab, permissions, &mut items);
++            self.native_remove_creative_mode_tab_contents(&tab, permissions, &mut remove);
+             added.push((tab.clone(), items));
+             if !remove.is_empty() {
+                 removed.push((tab, remove));
+diff --git a/crates/horizon-client/src/game/native_hooks/build_creative_mode_tab_contents.rs b/crates/horizon-client/src/game/native_hooks/build_creative_mode_tab_contents.rs
+index 4438ebe..7fd3eb8 100644
+--- a/crates/horizon-client/src/game/native_hooks/build_creative_mode_tab_contents.rs
++++ b/crates/horizon-client/src/game/native_hooks/build_creative_mode_tab_contents.rs
+@@ -12,8 +12,7 @@ impl Game<'_> {
+         tab: &str,
+         has_permissions: bool,
+         items: &mut Vec<ItemStack>,
+-        remove: &mut Vec<ItemStack>,
+     ) {
+-        self.fire_build_creative_mode_tab_contents(tab, has_permissions, items, remove);
++        self.fire_build_creative_mode_tab_contents(tab, has_permissions, items);
+     }
+ }
+diff --git a/crates/horizon-client/src/game/native_hooks/client_packet.rs b/crates/horizon-client/src/game/native_hooks/client_packet.rs
+index 946979e..5ca18cc 100644
+--- a/crates/horizon-client/src/game/native_hooks/client_packet.rs
++++ b/crates/horizon-client/src/game/native_hooks/client_packet.rs
+@@ -10,15 +10,11 @@ impl Game<'_> {
+     /// delimiters, resource pack pushes and pops, cookies, server links,
+     /// transfers, disconnects, the configuration switch, `minecraft:brand`
+     /// and far terrain tiles; neither is the configuration phase.
+-    /// Cancel to drop the packet and every handling it would have caused.
++    /// Read-only: the game handles the packet as it would without the mod.
+     /// Client-side, on any server, single player's own included.
+     /// Every packet exposes its protocol type id. Custom payloads also expose
+     /// their channel and raw bytes; no other decoded fields cross the API.
+-    pub(in crate::game) fn native_client_packet(
+-        &mut self,
+-        packet: &ClientPacket,
+-        canceled: &mut bool,
+-    ) {
+-        self.fire_client_packet(packet, canceled);
++    pub(in crate::game) fn native_client_packet(&mut self, packet: &ClientPacket) {
++        self.fire_client_packet(packet);
+     }
+ }
+diff --git a/crates/horizon-client/src/game/native_hooks/client_packet_filter.rs b/crates/horizon-client/src/game/native_hooks/client_packet_filter.rs
+new file mode 100644
+index 0000000..19823fb
+--- /dev/null
++++ b/crates/horizon-client/src/game/native_hooks/client_packet_filter.rs
+@@ -0,0 +1,24 @@
++use super::*;
++
++/// The hook points. Each does nothing in Horizon.
++impl Game<'_> {
++    /// A play packet from the server reached the window's game, decoded,
++    /// just before the game handles it (`Connection.genericsFtw` handing it
++    /// to `ClientPacketListener`): every packet of the play phase, custom
++    /// payloads included, in the order the server sent them. Packets the
++    /// network thread handles itself are not heard: keep-alives, bundle
++    /// delimiters, resource pack pushes and pops, cookies, server links,
++    /// transfers, disconnects, the configuration switch, `minecraft:brand`
++    /// and far terrain tiles; neither is the configuration phase.
++    /// Cancel to drop the packet and every handling it would have caused.
++    /// Client-side, on any server, single player's own included.
++    /// Every packet exposes its protocol type id. Custom payloads also expose
++    /// their channel and raw bytes; no other decoded fields cross the API.
++    pub(in crate::game) fn native_client_packet_filter(
++        &mut self,
++        packet: &ClientPacket,
++        canceled: &mut bool,
++    ) {
++        self.fire_client_packet_filter(packet, canceled);
++    }
++}
+diff --git a/crates/horizon-client/src/game/native_hooks/remove_creative_mode_tab_contents.rs b/crates/horizon-client/src/game/native_hooks/remove_creative_mode_tab_contents.rs
+new file mode 100644
+index 0000000..8277948
+--- /dev/null
++++ b/crates/horizon-client/src/game/native_hooks/remove_creative_mode_tab_contents.rs
+@@ -0,0 +1,13 @@
++use super::*;
++
++impl Game<'_> {
++    /// Collect removals independently of the original additions event.
++    pub(in crate::game) fn native_remove_creative_mode_tab_contents(
++        &mut self,
++        tab: &str,
++        has_permissions: bool,
++        remove: &mut Vec<ItemStack>,
++    ) {
++        self.fire_remove_creative_mode_tab_contents(tab, has_permissions, remove);
++    }
++}
+diff --git a/crates/horizon-client/src/game/native_hooks/shared.rs b/crates/horizon-client/src/game/native_hooks/shared.rs
+index ea712a9..40e3638 100644
+--- a/crates/horizon-client/src/game/native_hooks/shared.rs
++++ b/crates/horizon-client/src/game/native_hooks/shared.rs
+@@ -1445,13 +1445,17 @@ impl Game<'_> {
+     ) -> bool {
+         let heard = mod_api::__private::listened(mod_api::HookId::ClientPacket);
+         let body = mod_api::__private::listened(mod_api::HookId::ClientPacketBody);
+-        if !heard && !body {
++        let filter = mod_api::__private::listened(mod_api::HookId::ClientPacketFilter);
++        if !heard && !filter && !body {
+             return false;
+         }
+         let view = client_packet_view(packet);
+         let mut canceled = false;
+         if heard {
+-            self.native_client_packet(&view, &mut canceled);
++            self.native_client_packet(&view);
++        }
++        if filter {
++            self.native_client_packet_filter(&view, &mut canceled);
+         }
+         if body && !canceled {
+             let mut bytes = body_after_id(&packet.encode());
+diff --git a/crates/horizon-mod-vocab/src/hooks/build_creative_mode_tab_contents.rs b/crates/horizon-mod-vocab/src/hooks/build_creative_mode_tab_contents.rs
+index abe059f..8acadaa 100644
+--- a/crates/horizon-mod-vocab/src/hooks/build_creative_mode_tab_contents.rs
++++ b/crates/horizon-mod-vocab/src/hooks/build_creative_mode_tab_contents.rs
+@@ -12,10 +12,7 @@ pub trait Hooks {
+     /// option is on). Asked for every item tab, the operator items tab and the mods' tabs among
+     /// them, not for the search, saved toolbars or survival inventory tabs. Asked when the tabs
+     /// are built: the first time the creative inventory opens after the game's resources load,
+-    /// and again whenever `has_permissions` changes. To remove the tab's own or previously
+-    /// added stacks, push one matching stack (same item and components) per entry to remove;
+-    /// matching stacks are dropped from the tab and the search tab after additions are merged.
+-    /// Client-side.
++    /// and again whenever `has_permissions` changes. Client-side.
+     #[hook(
+         side = "client",
+         contract = "collect",
+diff --git a/crates/horizon-mod-vocab/src/hooks/client_packet.rs b/crates/horizon-mod-vocab/src/hooks/client_packet.rs
+index 0a08b27..f6560d9 100644
+--- a/crates/horizon-mod-vocab/src/hooks/client_packet.rs
++++ b/crates/horizon-mod-vocab/src/hooks/client_packet.rs
+@@ -9,27 +9,23 @@ pub trait Hooks {
+     /// delimiters, resource pack pushes and pops, cookies, server links,
+     /// transfers, disconnects, the configuration switch, `minecraft:brand`
+     /// and far terrain tiles; neither is the configuration phase.
+-    /// Return `Flow::Cancel` (or set `canceled` in a native listener) to drop the
+-    /// packet: the game handles the packet as if it had never arrived, and
+-    /// `client_packet_body` is not fired for a cancelled packet.
++    /// Read-only: the game handles the packet as it would without the mod.
+     /// Client-side, on any server, single player's own included.
+     /// Every packet exposes its protocol type id. Custom payloads also expose
+     /// their channel and raw bytes; no other decoded fields cross the API.
+     /// `client_packet_body` offers each packet's bytes after its id.
+     #[notes = r#"## Decoded client packets
+ 
+-`Hooks::client_packet` receives `&mut dyn ClientHost` and a
++`Hooks::client_packet` receives `&mut dyn ClientHost` and a read-only
+ `ClientPacketEvent` before the window handles a decoded server play packet.
+-Set `canceled` (or return `Flow::Cancel`) to drop the packet entirely; the
+-game then behaves as if it had never arrived. `event.packet` is a
+-`mod_api::ClientPacket`: `id` identifies the
++The read-only `event.packet` is a `mod_api::ClientPacket`: `id` identifies the
+ packet type (for example, `minecraft:custom_payload`); `custom_payload` contains
+ the channel and raw bytes for a custom payload, or `None` otherwise. An id
+ outside the protocol's packet table is reported as `horizon:unknown`.
+ Other decoded fields are not exposed. This one plain-data contract works
+ for native and wasm mods, with a generated codec.
+ 
+-The hook cancels or observes a packet; it cannot rewrite its contents. It also observes chunk packets
++The hook cannot cancel or replace a packet. It also observes chunk packets
+ handled by the batching path, once each. Configuration packets and the network
+ thread's own handling (including keep-alives and resource pack messages) do not fire it.
+ 
+@@ -42,9 +38,8 @@ a dialog's custom click action) and far terrain requests do not fire it. With no
+ send path checks one flag and builds nothing."#]
+     #[hook(
+         side = "client",
+-        contract = "cancel",
+-        out = "canceled",
+-        cancellable = true,
++        contract = "listen",
++        cancellable = false,
+         neoforge = "none (NeoForge has no raw play-packet receive event)"
+     )]
+     fn client_packet();
+diff --git a/crates/horizon-mod-vocab/src/hooks/client_packet_filter.rs b/crates/horizon-mod-vocab/src/hooks/client_packet_filter.rs
+new file mode 100644
+index 0000000..6330488
+--- /dev/null
++++ b/crates/horizon-mod-vocab/src/hooks/client_packet_filter.rs
+@@ -0,0 +1,14 @@
++//! Separate cancellation from the ABI 1 packet observer.
++
++pub trait Hooks {
++    /// Cancel an incoming play packet after observers and before body listeners.
++
++    #[hook(
++        side = "client",
++        contract = "cancel",
++        out = "canceled",
++        cancellable = true,
++        neoforge = "none (NeoForge has no raw play-packet receive event)"
++    )]
++    fn client_packet_filter();
++}
+diff --git a/crates/horizon-mod-vocab/src/hooks/remove_creative_mode_tab_contents.rs b/crates/horizon-mod-vocab/src/hooks/remove_creative_mode_tab_contents.rs
+new file mode 100644
+index 0000000..093495e
+--- /dev/null
++++ b/crates/horizon-mod-vocab/src/hooks/remove_creative_mode_tab_contents.rs
+@@ -0,0 +1,12 @@
++//! Collect creative tab removals separately to preserve the ABI 1 additions event.
++
++pub trait Hooks {
++    /// After additions, push one matching stack per removal from this tab and search.
++    #[hook(
++        side = "client",
++        contract = "collect",
++        out = "remove",
++        neoforge = "none (creative tab removals)"
++    )]
++    fn remove_creative_mode_tab_contents();
++}
+diff --git a/crates/horizon-mod-wasm/src/runtime_tests/calls.rs b/crates/horizon-mod-wasm/src/runtime_tests/calls.rs
+index a5b8e71..84b5224 100644
+--- a/crates/horizon-mod-wasm/src/runtime_tests/calls.rs
++++ b/crates/horizon-mod-wasm/src/runtime_tests/calls.rs
+@@ -65,6 +65,22 @@ fn import(call: (&str, &str)) -> &'static str {
+     crate::calls::import_name(call.0, call.1).unwrap()
+ }
+ 
++#[test]
++fn pre_tweakeroo_abi1_observers_still_load() {
++    crate::test_stack::on_guest_stack(|| {
++        // Frozen from ddc3bce. Never derive these from the host under test.
++        let old = [
++            ("Hooks::build_creative_mode_tab_contents".into(), 10012313478963590167, true),
++            ("Hooks::client_packet".into(), 6964789736317931793, true),
++        ];
++        let bytes = member(&[], &old, "i64.const 0");
++        assert_eq!(load(&[("old_observers", &bytes)]).unwrap().len(), 1);
++        for key in ["Hooks::remove_creative_mode_tab_contents", "Hooks::client_packet_filter"] {
++            assert!(entry(key).2);
++        }
++    })
++}
++
+ #[test]
+ fn a_call_linked_by_name_reaches_the_games_method() {
+     crate::test_stack::on_guest_stack(|| {

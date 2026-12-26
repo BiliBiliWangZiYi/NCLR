@@ -3,7 +3,8 @@
   "comment": "P1 declarations + legacy ABI1 payload projection table. projected_ids is read by scripts/check-abi-diff.py (future upstream changes requiring a legacy payload projection); legacy_abi1_fields and legacy_abi1_callbacks are the single source of truth read at compile time by horizon-mod-api-gen's legacy_abi1_payloads (previous hardcoded text replacements).",
   "projected_ids": [
     "type:RenderPipeline",
-    "type:PipelineTexture"
+    "type:PipelineTexture",
+    "hook:item_stack_max_stack_size"
   ],
   "legacy_abi1_fields": [
     {

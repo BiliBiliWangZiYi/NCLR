@@ -451,9 +451,20 @@ static UIColor *NCLRBorder(void) {
                         : [UIColor colorWithRed:0.92 green:0.95 blue:0.95 alpha:1];
 }
 
-static UIColor *NCLRAccent(void) {
-    return NCLRDarkMode ? [UIColor colorWithRed:0.30 green:0.85 blue:0.68 alpha:1]
+static UIColor *NCLRAccentForMode(BOOL dark) {
+    return dark ? [UIColor colorWithRed:0.30 green:0.85 blue:0.68 alpha:1]
                         : [UIColor colorWithRed:0.05 green:0.39 blue:0.31 alpha:1];
+}
+
+static UIColor *NCLRAccent(void) {
+    return NCLRAccentForMode(NCLRDarkMode);
+}
+
+static UIColor *NCLRConversionAccent(void) {
+    if (NCLRThemeModeValue != NCLRThemeModeSystem) return NCLRAccent();
+    return [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *traits) {
+        return NCLRAccentForMode(traits.userInterfaceStyle != UIUserInterfaceStyleLight);
+    }];
 }
 
 static UIColor *NCLRSidebarSelectionColor(void) {
@@ -5996,8 +6007,8 @@ static BOOL NCLRMergePackLines(NSString *from, NSString *to, NSArray<NSString *>
 
 - (NSString *)importModAtURL:(NSURL *)url error:(NSString **)error {
     NSString *extension = url.pathExtension.lowercaseString;
-    BOOL report = [extension isEqualToString:@"tsv"];
-    if (report && ![self.javaNativeProfile isEqual:@"1.21.1"]) {
+    BOOL tsvReport = [extension isEqualToString:@"tsv"];
+    if (tsvReport && ![self.javaNativeProfile isEqual:@"1.21.1"]) {
         if (error) *error = @"方块状态表需要 Fabric1.21.1 实例。";
         return nil;
     }
@@ -8502,6 +8513,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
         @"rows": [self modRows],
     } action:^(NSString *action, NSDictionary *values) {
         if ([action isEqual:@"import"]) [weakSelf importMod];
+        else if ([action isEqual:@"reloadJars"]) [weakSelf reloadJars];
         else if ([action isEqual:@"semantic"]) [weakSelf showConversionReport:@[]];
         else if ([action isEqual:@"download"]) [weakSelf downloadTapped];
         else if ([action isEqual:@"details"]) [weakSelf showModAtIndex:[values[@"index"] integerValue]];
@@ -8522,13 +8534,42 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     }
 }
 
+- (void)reloadJars {
+    NSString *home = NCLRInstanceHome();
+    NSString *profile = NCLRStore.shared.javaNativeProfile;
+    if (!profile.length || self.presentedViewController) return;
+    BOOL busy = [NCLRSemanticReview isBusyForHome:home] || [NCLRDownloadCenterController hasPendingInstallForHome:home];
+    UIAlertController *confirm = [UIAlertController alertControllerWithTitle:busy ? @"模组任务进行中" : @"从原始 JAR 重载？"
+        message:busy ? @"请等待当前转换或安装完成。" : @"重新转换当前版本已安装的全部 JAR，保留启用状态、原始文件和日志。旧的 AI 结果将失效，随后重新分析已启用的模组。"
+        preferredStyle:UIAlertControllerStyleAlert];
+    [confirm addAction:[UIAlertAction actionWithTitle:busy ? @"好" : @"取消" style:UIAlertActionStyleCancel handler:nil]];
+    if (!busy) [confirm addAction:[UIAlertAction actionWithTitle:@"重载" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        if (![home isEqual:NCLRInstanceHome()] || ![profile isEqual:NCLRStore.shared.javaNativeProfile]) return;
+        UIAlertController *progress = [UIAlertController alertControllerWithTitle:@"正在重载 JAR…" message:@"正在核对原件并重新生成转换包" preferredStyle:UIAlertControllerStyleAlert];
+        [self presentViewController:progress animated:YES completion:^{
+            [NCLRSemanticReview reloadHome:home profile:profile completion:^(NSString *problem) {
+                [progress dismissViewControllerAnimated:YES completion:^{
+                    if (![home isEqual:NCLRInstanceHome()] || ![profile isEqual:NCLRStore.shared.javaNativeProfile]) return;
+                    [NCLRStore.shared reloadMods];
+                    [self.pageContent updateValues:@{@"rows":[self modRows]}];
+                    if (!problem) { [self showConversionReport:@[]]; return; }
+                    UIAlertController *error = [UIAlertController alertControllerWithTitle:@"重载失败" message:problem preferredStyle:UIAlertControllerStyleAlert];
+                    [error addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
+                    [self presentViewController:error animated:YES completion:nil];
+                }];
+            }];
+        }];
+    }]];
+    [self presentViewController:confirm animated:YES completion:nil];
+}
+
 - (void)showConversionReport:(NSArray<NSString *> *)failures {
     NSString *profile = NCLRStore.shared.javaNativeProfile;
     if (!profile.length || self.presentedViewController) return;
     NSString *home = NCLRInstanceHome();
     __weak typeof(self) weakSelf = self;
     UIViewController *controller = [NCLRSemanticReview controllerWithHome:home
-        profile:profile failures:failures action:^(NSString *kind) {
+        profile:profile failures:failures accent:NCLRConversionAccent() action:^(NSString *kind) {
             if (![@[@"report", @"jar"] containsObject:kind] || [NCLRSemanticReview isBusyForHome:home]) return;
             [weakSelf dismissViewControllerAnimated:YES completion:^{
                 if ([home isEqual:NCLRInstanceHome()] && [profile isEqual:NCLRStore.shared.javaNativeProfile]) {
@@ -8549,6 +8590,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
         if (mod.stateDeclaration) title = @"Fabric 方块状态声明";
         else if (mod.stateReport) title = @"Fabric 方块状态报告";
         [rows addObject:@{@"id": mod.path, @"title": title, @"detail": detail,
+                          @"converted": @(mod.jarProfile), @"stateReport": @(mod.stateReport || mod.stateDeclaration),
                           @"warning": @(warning), @"index": @(index), @"enabled": @(mod.enabled)}];
     }];
     return rows;
@@ -10021,7 +10063,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     self.mouseLookSensitivitySlider = [self sliderWithMinimum:0.5 maximum:10 value:preferences.mouseLookSensitivity
         label:@"外接鼠标视角灵敏度倍率" action:@selector(mouseLookSensitivityChanged:)];
 
-    NSString *bundleVersion = [NSBundle mainBundle].infoDictionary[@"NCLRVersionName"] ?: @"V2.1.4";
+    NSString *bundleVersion = [NSBundle mainBundle].infoDictionary[@"NCLRVersionName"] ?: @"V2.2.1";
     __weak typeof(self) weakSelf = self;
     [self hostPage:@"settings" values:@{
         @"theme": theme, @"source": source, @"downloadConcurrency": downloadConcurrency, @"wasm": wasm, @"motion": motion,
@@ -14180,6 +14222,62 @@ static void NCLRTextInputEndHook(void) {
 // One file may hold the mod's whole bulk-data allowance (128 MiB).
 static const unsigned long long NCLRDataFileMaxBytes = 128ULL << 20;
 
+// Opt in with pick_data_files(mod_id, &["nclrimagepng".into()]).
+// Read nclr-image.png only after Done { copied: 1 }. Existing extension
+// lists keep their original byte-for-byte copy semantics.
+static BOOL NCLRImportImagePNG(NSURL *url, NSString *directory) {
+    NSFileManager *fm = NSFileManager.defaultManager;
+    NSDictionary *attrs = [fm attributesOfItemAtPath:url.path error:nil];
+    if (!url.isFileURL || ![attrs.fileType isEqualToString:NSFileTypeRegular] ||
+        !attrs.fileSize || attrs.fileSize > NCLRDataFileMaxBytes) return NO;
+
+    NSDictionary *options = @{(__bridge NSString *)kCGImageSourceShouldCache: @NO};
+    CGImageSourceRef source = CGImageSourceCreateWithURL((__bridge CFURLRef)url,
+                                                         (__bridge CFDictionaryRef)options);
+    if (!source) return NO;
+    NSDictionary *props = CGImageSourceGetCount(source) ?
+        CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(source, 0, NULL)) : nil;
+    uint64_t w = [props[(__bridge NSString *)kCGImagePropertyPixelWidth] unsignedLongLongValue];
+    uint64_t h = [props[(__bridge NSString *)kCGImagePropertyPixelHeight] unsignedLongLongValue];
+    if (!w || !h || w > 32768 || h > 32768 || w * h > 100000000ULL) {
+        CFRelease(source);
+        return NO;
+    }
+    // Decode the first frame at display size, applying EXIF rotation before export.
+    NSDictionary *thumb = @{
+        (__bridge NSString *)kCGImageSourceCreateThumbnailFromImageAlways: @YES,
+        (__bridge NSString *)kCGImageSourceCreateThumbnailWithTransform: @YES,
+        (__bridge NSString *)kCGImageSourceThumbnailMaxPixelSize: @2048,
+        (__bridge NSString *)kCGImageSourceShouldCacheImmediately: @YES
+    };
+    CGImageRef image = CGImageSourceCreateThumbnailAtIndex(source, 0, (__bridge CFDictionaryRef)thumb);
+    BOOL complete = CGImageSourceGetStatusAtIndex(source, 0) == kCGImageStatusComplete;
+    CFRelease(source);
+    if (!image) return NO;
+    if (!complete || CGImageGetWidth(image) > 2048 || CGImageGetHeight(image) > 2048 ||
+        ![fm createDirectoryAtPath:directory withIntermediateDirectories:YES attributes:nil error:nil]) {
+        CGImageRelease(image);
+        return NO;
+    }
+    NSString *path = [directory stringByAppendingPathComponent:@"nclr-image.png"];
+    NSString *tmp = [directory stringByAppendingPathComponent:
+        [@".nclr-image-" stringByAppendingString:NSUUID.UUID.UUIDString]];
+    CGImageDestinationRef sink = CGImageDestinationCreateWithURL(
+        (__bridge CFURLRef)[NSURL fileURLWithPath:tmp], (__bridge CFStringRef)UTTypePNG.identifier, 1, NULL);
+    BOOL ok = NO;
+    if (sink) {
+        CGImageDestinationAddImage(sink, image, NULL);
+        ok = CGImageDestinationFinalize(sink);
+        CFRelease(sink);
+    }
+    CGImageRelease(image);
+    unsigned long long size = [fm attributesOfItemAtPath:tmp error:nil].fileSize;
+    if (ok && size && size <= (24ULL << 20) &&
+        rename(tmp.fileSystemRepresentation, path.fileSystemRepresentation) == 0) return YES;
+    [fm removeItemAtPath:tmp error:nil];
+    return NO;
+}
+
 /// Presents the system file picker for a client mod's `ClientHost::pick_data_files` request
 /// and copies the chosen files into the mod's `data_files()` directory.
 // A folder import publishes one complete package, never a partially copied tree.
@@ -14292,9 +14390,11 @@ static BOOL NCLRImportModelFolder(NSURL *url, NSString *destination) {
     }
     NSMutableArray<UTType *> *types = [NSMutableArray array];
     BOOL folder = [extensions isEqualToArray:@[@"ysmfolder"]];
+    BOOL imagePNG = [extensions isEqualToArray:@[@"nclrimagepng"]];
+    if (imagePNG) [types addObject:UTTypeImage];
     if (folder) [types addObject:UTTypeFolder];
     for (NSString *extension in extensions) {
-        if (folder) break;
+        if (folder || imagePNG) break;
         UTType *type = [UTType typeWithFilenameExtension:extension];
         if (type) [types addObject:type];
     }
@@ -14305,7 +14405,7 @@ static BOOL NCLRImportModelFolder(NSURL *url, NSString *destination) {
     UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
         initForOpeningContentTypes:types asCopy:!folder];
     picker.delegate = self;
-    picker.allowsMultipleSelection = !folder;
+    picker.allowsMultipleSelection = !folder && !imagePNG;
     // The touch overlay sits above the game window and would take the picker's taps.
     [NCLRHardwareInput.shared setTouchOverlayEnabled:NO];
     NCLRLog(@"file picker: request %llu types=%lu destination=%@",
@@ -14317,6 +14417,25 @@ static BOOL NCLRImportModelFolder(NSURL *url, NSString *destination) {
     uint64_t request = self.request;
     NSString *destination = self.destination;
     NSArray<NSString *> *extensions = self.extensions ?: @[];
+    if ([extensions isEqualToArray:@[@"nclrimagepng"]] && urls.count && destination.length) {
+        NSURL *url = urls.firstObject;
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+            @autoreleasepool {
+                BOOL scope = [url startAccessingSecurityScopedResource];
+                __block BOOL ok = NO;
+                NSFileCoordinator *reader = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
+                [reader coordinateReadingItemAtURL:url options:0 error:nil byAccessor:^(NSURL *local) {
+                    ok = NCLRImportImagePNG(local, destination);
+                }];
+                if (scope) [url stopAccessingSecurityScopedResource];
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    [NCLRHardwareInput.shared setTouchOverlayEnabled:YES];
+                    horizon_ios_file_picker_done(request, ok ? 1 : -1);
+                });
+            }
+        });
+        return;
+    }
     if ([extensions isEqualToArray:@[@"ysmfolder"]] && urls.count && destination.length) {
         NSURL *folder = urls.firstObject;
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
