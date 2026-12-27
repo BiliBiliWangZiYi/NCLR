@@ -4,7 +4,7 @@ use super::fs::{epoch_millis, FsMetadata, OpenOptions, MAX_FILE, MAX_WATCH_EVENT
 use super::{
     Bindings, Error, Method, Result, Value::{self, *}, VirtualFs, Vm,
 };
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const PATH: &str = "java/nio/file/Path";
 const FILES: &str = "java/nio/file/Files";
@@ -784,17 +784,25 @@ fn watch_poll(vm: &mut Vm, service: Value, wait_ms: u64) -> Result<Value> {
     if ready != Null || wait_ms == 0 {
         return Ok(ready);
     }
-    let deadline = Instant::now() + Duration::from_millis(wait_ms.min(1000));
-    loop {
-        if Instant::now() >= deadline {
-            return Ok(Null);
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        use std::time::Instant;
+        let deadline = Instant::now() + Duration::from_millis(wait_ms.min(1000));
+        loop {
+            if Instant::now() >= deadline {
+                return Ok(Null);
+            }
+            std::thread::sleep(Duration::from_millis(5));
+            watch_scan(vm, service)?;
+            let ready = watch_ready_key(vm, service)?;
+            if ready != Null {
+                return Ok(ready);
+            }
         }
-        std::thread::sleep(Duration::from_millis(5));
-        watch_scan(vm, service)?;
-        let ready = watch_ready_key(vm, service)?;
-        if ready != Null {
-            return Ok(ready);
-        }
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        Ok(Null)
     }
 }
 
@@ -1081,6 +1089,22 @@ fn output_stream_write(vm: &mut Vm, o: Value, data: &[u8]) -> Result<()> {
 fn input_stream_read(vm: &mut Vm, o: Value, max: usize) -> Result<Vec<u8>> {
     if vm.obj(o)?.get("#closed").map_or(0, |v| v.int().unwrap_or(0)) != 0 {
         return Err(vm.exception("java/io/IOException"));
+    }
+    if let Some(inner) = vm.obj(o)?.get("#in") {
+        return input_stream_read(vm, inner, max);
+    }
+    let kind = vm.kind(o)?.to_owned();
+    if kind == "java/io/ByteArrayInputStream" || vm.obj(o)?.get("#content").is_some() {
+        let data = if let Some(content) = vm.obj(o)?.get("#content") {
+            vm.text(content)?.as_bytes().to_vec()
+        } else {
+            vm.obj(o)?.bytes.clone()
+        };
+        let pos = vm.obj(o)?.get("#pos").map_or(0, |v| v.int().unwrap_or(0)).max(0) as usize;
+        let end = pos.saturating_add(max).min(data.len());
+        let slice = data.get(pos..end).unwrap_or(&[]).to_vec();
+        vm.set(o, "#pos", I(end as i32))?;
+        return Ok(slice);
     }
     let path = vm.obj(o)?.get("#path").ok_or("stream has no path")?;
     let path = path_text(vm, path)?;
@@ -3735,6 +3759,16 @@ pub fn call(
         ("java/io/InputStream", "available", []) => {
             if vm.obj(o)?.get("#closed").map_or(0, |v| v.int().unwrap_or(0)) != 0 {
                 return Err(vm.exception("java/io/IOException"));
+            }
+            let kind = vm.kind(o)?.to_owned();
+            if kind == "java/io/ByteArrayInputStream" || vm.obj(o)?.get("#content").is_some() {
+                let size = if let Some(content) = vm.obj(o)?.get("#content") {
+                    vm.text(content)?.len()
+                } else {
+                    vm.obj(o)?.bytes.len()
+                };
+                let pos = vm.obj(o)?.get("#pos").map_or(0, |v| v.int().unwrap_or(0)).max(0) as usize;
+                return Ok(Some(I(size.saturating_sub(pos) as i32)));
             }
             let path = vm.obj(o)?.get("#path").ok_or("stream has no path")?;
             let path = path_text(vm, path)?;

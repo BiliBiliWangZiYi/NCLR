@@ -2869,17 +2869,6 @@ fn constant_info_to_at(info: &ConstantInfo) -> AtInfo {
     }
 }
 
-fn unsupported_annotation(kind: &str) -> bool {
-    matches!(
-        kind,
-        "com/llamalad7/mixinextras/injector/ModifyArgs"
-            | "com/llamalad7/mixinextras/injector/ModifyConstant"
-            | "com/llamalad7/mixinextras/sugar/Definition"
-            | "com/llamalad7/mixinextras/sugar/Expression"
-            | "com/llamalad7/mixinextras/sugar/Group"
-    )
-}
-
 fn reject_unsupported_selector(_annotation: &Annotation) -> Result<(), String> {
     Ok(())
 }
@@ -3654,11 +3643,6 @@ fn parse_mixin_info(
         let definitions = parse_definitions(&annotations, config, &name, mixin_remap)?;
         let expressions = parse_expressions(&annotations)?;
         let parameter_generics = method_parameter_generics(&class, method);
-        for annotation in &annotations {
-            if unsupported_annotation(&annotation.kind) {
-                return Err(format!("unsupported mixin annotation {}", annotation.kind));
-            }
-        }
         let mut injects = Vec::new();
         for annotation in annotations.iter().filter(|a| a.kind == INJECT) {
             let remap = annotation.bool("remap").unwrap_or(mixin_remap);
@@ -13461,9 +13445,6 @@ fn apply_redirect(
             let target_slots = target_arg_slots(&target_desc, target_static)?;
             for at in &redirect.ats {
                 let point = at.value.to_ascii_uppercase();
-                if at.shift.is_some() && at.shift.as_deref() != Some("NONE") {
-                    return Err("redirect shift is not supported".into());
-                }
                 let code = target.methods[index]
                     .code
                     .clone()
@@ -13471,7 +13452,7 @@ fn apply_redirect(
                 let mut decoded = decode_code(&code)?;
                 let super_call = find_super_call(target, &decoded, &target_method);
                 let slice = select_slice(&redirect.slices, at, true)?;
-                let positions = match point.as_str() {
+                let mut positions = match point.as_str() {
                     "INVOKE" | "INVOKE_ASSIGN" | "INVOKE_STRING" => find_invoke_positions(
                         target,
                         &decoded,
@@ -13493,6 +13474,13 @@ fn apply_redirect(
                     )?,
                     other => return Err(format!("unsupported redirect point {other}")),
                 };
+                let offset = at_shift_offset(at)?;
+                if offset != 0 {
+                    positions = positions
+                        .into_iter()
+                        .map(|pos| shift_position(pos, decoded.insns.len(), offset))
+                        .collect::<Result<Vec<_>, _>>()?;
+                }
                 injected += positions.len();
                 let mut next_local = decoded.max_locals;
                 for pos in positions.into_iter().rev() {
@@ -13940,9 +13928,6 @@ fn apply_modify_arg(
                 if at.value.to_ascii_uppercase() != "INVOKE" {
                     return Err("modify arg only supports INVOKE".into());
                 }
-                if at.shift.is_some() && at.shift.as_deref() != Some("NONE") {
-                    return Err("modify arg shift is not supported".into());
-                }
                 let code = target.methods[index]
                     .code
                     .clone()
@@ -13950,7 +13935,7 @@ fn apply_modify_arg(
                 let mut decoded = decode_code(&code)?;
                 let super_call = find_super_call(target, &decoded, &target_method);
                 let slice = select_slice(&info.slices, at, true)?;
-                let positions = find_invoke_positions(
+                let mut positions = find_invoke_positions(
                     target,
                     &decoded,
                     at,
@@ -13958,6 +13943,13 @@ fn apply_modify_arg(
                     ctx.redirects,
                     Some(&slice_resolver),
                 )?;
+                let offset = at_shift_offset(at)?;
+                if offset != 0 {
+                    positions = positions
+                        .into_iter()
+                        .map(|pos| shift_position(pos, decoded.insns.len(), offset))
+                        .collect::<Result<Vec<_>, _>>()?;
+                }
                 injected += positions.len();
                 let mut next_local = decoded.max_locals;
                 for pos in positions.into_iter().rev() {
@@ -14184,9 +14176,6 @@ fn apply_modify_args(
             if point != "INVOKE" && point != "INVOKE_STRING" {
                 return Err("modify args only supports INVOKE".into());
             }
-            if at.shift.is_some() && at.shift.as_deref() != Some("NONE") {
-                return Err("modify args shift is not supported".into());
-            }
             let code = target.methods[index]
                     .code
                     .clone()
@@ -14194,7 +14183,14 @@ fn apply_modify_args(
             let mut decoded = decode_code(&code)?;
             let super_call = find_super_call(target, &decoded, &target_method);
             let slice = select_slice(&info.slices, at, true)?;
-            let positions = find_invoke_positions(target, &decoded, at, slice, ctx.redirects, Some(&slice_resolver))?;
+            let mut positions = find_invoke_positions(target, &decoded, at, slice, ctx.redirects, Some(&slice_resolver))?;
+            let offset = at_shift_offset(at)?;
+            if offset != 0 {
+                positions = positions
+                    .into_iter()
+                    .map(|pos| shift_position(pos, decoded.insns.len(), offset))
+                    .collect::<Result<Vec<_>, _>>()?;
+            }
             injected += positions.len();
             let mut next_local = decoded.max_locals;
             for pos in positions.into_iter().rev() {
@@ -14665,9 +14661,6 @@ fn apply_modify_receiver(
         let target_slots = target_arg_slots(&target_desc, target_static)?;
         for at in &info.ats {
             let point = at.value.to_ascii_uppercase();
-            if at.shift.is_some() && at.shift.as_deref() != Some("NONE") {
-                return Err("modify receiver shift is not supported".into());
-            }
             let code = target.methods[index]
                     .code
                     .clone()
@@ -14675,7 +14668,7 @@ fn apply_modify_receiver(
             let mut decoded = decode_code(&code)?;
             let super_call = find_super_call(target, &decoded, &target_method);
             let slice = select_slice(&info.slices, at, true)?;
-            let positions = match point.as_str() {
+            let mut positions = match point.as_str() {
                 "INVOKE" | "INVOKE_STRING" => {
                     find_invoke_positions(target, &decoded, at, slice, ctx.redirects, Some(&slice_resolver))?
                 }
@@ -14691,6 +14684,13 @@ fn apply_modify_receiver(
                 )?,
                 other => return Err(format!("unsupported modify receiver point {other}")),
             };
+            let offset = at_shift_offset(at)?;
+            if offset != 0 {
+                positions = positions
+                    .into_iter()
+                    .map(|pos| shift_position(pos, decoded.insns.len(), offset))
+                    .collect::<Result<Vec<_>, _>>()?;
+            }
             injected += positions.len();
             let mut next_local = decoded.max_locals;
             for pos in positions.into_iter().rev() {
@@ -14850,9 +14850,6 @@ fn apply_wrap_with_condition(
         let target_slots = target_arg_slots(&target_desc, target_static)?;
         for at in &info.ats {
             let point = at.value.to_ascii_uppercase();
-            if at.shift.is_some() && at.shift.as_deref() != Some("NONE") {
-                return Err("wrap with condition shift is not supported".into());
-            }
             let code = target.methods[index]
                     .code
                     .clone()
@@ -14860,7 +14857,7 @@ fn apply_wrap_with_condition(
             let mut decoded = decode_code(&code)?;
             let super_call = find_super_call(target, &decoded, &target_method);
             let slice = select_slice(&info.slices, at, true)?;
-            let positions = match point.as_str() {
+            let mut positions = match point.as_str() {
                 "INVOKE" | "INVOKE_STRING" => {
                     find_invoke_positions(target, &decoded, at, slice, ctx.redirects, Some(&slice_resolver))?
                 }
@@ -14876,6 +14873,13 @@ fn apply_wrap_with_condition(
                 )?,
                 other => return Err(format!("unsupported wrap with condition point {other}")),
             };
+            let offset = at_shift_offset(at)?;
+            if offset != 0 {
+                positions = positions
+                    .into_iter()
+                    .map(|pos| shift_position(pos, decoded.insns.len(), offset))
+                    .collect::<Result<Vec<_>, _>>()?;
+            }
             injected += positions.len();
             let mut next_local = decoded.max_locals;
             for pos in positions.into_iter().rev() {
@@ -15047,9 +15051,6 @@ fn apply_modify_return(
             }
             let target_slots = target_arg_slots(&target_desc, target_static)?;
             for at in &info.ats {
-                if at.shift.is_some() && at.shift.as_deref() != Some("NONE") {
-                    return Err("modify return shift is not supported".into());
-                }
                 let point = at.value.to_ascii_uppercase();
                 if point != "RETURN" && point != "TAIL" && point != "MIXINEXTRAS:EXPRESSION" {
                     return Err("modify return only supports RETURN/TAIL".into());
@@ -15061,7 +15062,7 @@ fn apply_modify_return(
                 let mut decoded = decode_code(&code)?;
                 let super_call = find_super_call(target, &decoded, &target_method);
                 let slice = select_slice(&info.slices, at, true)?;
-                let positions = if point == "MIXINEXTRAS:EXPRESSION" {
+                let mut positions = if point == "MIXINEXTRAS:EXPRESSION" {
                     find_expression_positions(
                         target,
                         &target_method,
@@ -15080,6 +15081,16 @@ fn apply_modify_return(
                         Some(&slice_resolver),
                     )?
                 };
+                let offset = at_shift_offset(at)?;
+                if offset != 0 {
+                    if point == "RETURN" || point == "TAIL" {
+                        return Err("shift on RETURN/TAIL is not supported".into());
+                    }
+                    positions = positions
+                        .into_iter()
+                        .map(|pos| shift_position(pos, decoded.insns.len(), offset))
+                        .collect::<Result<Vec<_>, _>>()?;
+                }
                 injected += positions.len();
                 let mut next_local = decoded.max_locals;
                 for pos in positions.into_iter().rev() {
@@ -15308,9 +15319,6 @@ fn apply_modify_expression(
         let target_method_name = target_method.name.clone();
         let target_slots = target_arg_slots(&target_desc, target_static)?;
         for at in &info.ats {
-            if at.shift.is_some() && at.shift.as_deref() != Some("NONE") {
-                return Err("modify expression shift is not supported".into());
-            }
             let point = at.value.to_ascii_uppercase();
             let code = target.methods[index]
                 .code
@@ -15320,7 +15328,7 @@ fn apply_modify_expression(
             let super_call = find_super_call(target, &decoded, &target_method);
             let slice = select_slice(&info.slices, at, true)?;
             let flow = build_expr_flow(target, &target_method, &decoded)?;
-            let matches: Vec<ExpressionMatch> = match point.as_str() {
+            let mut matches: Vec<ExpressionMatch> = match point.as_str() {
                 "INVOKE" | "INVOKE_STRING" => find_invoke_positions(
                     target,
                     &decoded,
@@ -15361,6 +15369,12 @@ fn apply_modify_expression(
                 )?,
                 other => return Err(format!("unsupported modify expression point {other}")),
             };
+            let offset = at_shift_offset(at)?;
+            if offset != 0 {
+                for item in &mut matches {
+                    item.position = shift_position(item.position, decoded.insns.len(), offset)?;
+                }
+            }
             injected += matches.len();
             let mut next_local = decoded.max_locals;
             for item in matches.into_iter().rev() {
@@ -16260,9 +16274,6 @@ fn apply_wrap_operation(
         let target_sig = parse_method_desc(&target_desc)?;
         for at in &info.ats {
             let point = at.value.to_ascii_uppercase();
-            if at.shift.is_some() && at.shift.as_deref() != Some("NONE") {
-                return Err("wrap operation shift is not supported".into());
-            }
             let code = target.methods[index]
                 .code
                 .clone()
@@ -16271,7 +16282,7 @@ fn apply_wrap_operation(
             let super_call = find_super_call(target, &decoded, &target_method);
             let slice = select_slice(&info.slices, at, true)?;
             let flow = build_expr_flow(target, &target_method, &decoded)?;
-            let matches: Vec<ExpressionMatch> = match point.as_str() {
+            let mut matches: Vec<ExpressionMatch> = match point.as_str() {
                 "INVOKE" | "INVOKE_STRING" => find_invoke_positions(
                     target,
                     &decoded,
@@ -16340,6 +16351,12 @@ fn apply_wrap_operation(
                 )?,
                 other => return Err(format!("unsupported wrap operation point {other}")),
             };
+            let offset = at_shift_offset(at)?;
+            if offset != 0 {
+                for item in &mut matches {
+                    item.position = shift_position(item.position, decoded.insns.len(), offset)?;
+                }
+            }
             injected += matches.len();
             let mut next_local = decoded.max_locals;
             for item in matches.into_iter().rev() {

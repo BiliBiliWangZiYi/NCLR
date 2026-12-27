@@ -177,6 +177,9 @@ pub(super) fn field(vm: &mut Vm, m: &Method) -> Result<Option<Value>> {
         (SYNC, "RECIPE_SYNC_EVENT_PHASE") => vm.intern(ID, "fabric:recipe_sync")?,
         (SERIALIZER, "CODEC") => vm.intern(CODEC, "RECIPE_SERIALIZER")?,
         (SERIALIZER, "STREAM_CODEC") => vm.intern(STREAM_CODEC, "RECIPE_SERIALIZER")?,
+        (RECIPE, "CODEC") => vm.intern(CODEC, "RECIPE")?,
+        (RECIPE, "STREAM_CODEC") => vm.intern(STREAM_CODEC, "RECIPE")?,
+        (RECIPE, "CONDITIONAL_CODEC") => vm.intern(CODEC, "RECIPE_CONDITIONAL")?,
         _ => return Ok(None),
     };
     Ok(Some(v))

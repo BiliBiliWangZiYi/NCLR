@@ -106,6 +106,27 @@ fn progress_counts(vm: &Vm, o: Value) -> Result<(i32, i32)> {
 fn component(vm: &mut Vm, text: &str) -> Result<Value> {
     vm.named("net/minecraft/network/chat/MutableComponent", text)
 }
+fn now_instant(vm: &mut Vm, h: &Host) -> Result<Value> {
+    let millis = h.current_time_millis().unwrap_or_else(|| {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_millis() as i64)
+                .unwrap_or(0)
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            0
+        }
+    });
+    let seconds = millis.div_euclid(1000);
+    let nanos = millis.rem_euclid(1000) * 1_000_000;
+    let instant = vm.alloc("java/time/Instant")?;
+    vm.set(instant, "#seconds", J(seconds))?;
+    vm.set(instant, "#nanos", I(nanos as i32))?;
+    Ok(instant)
+}
 fn requirements_from(vm: &mut Vm, names: &[String], strategy: &str) -> Result<Value> {
     let req = vm.alloc(REQUIREMENTS)?;
     let groups = if strategy == "OR" {
@@ -739,7 +760,7 @@ pub(super) fn binding(
             I((vm.obj(o)?.get("#obtained").unwrap_or(Null) != Null) as i32)
         }
         (CRITERION_PROGRESS, "grant", []) => {
-            let instant = vm.alloc("java/time/Instant")?;
+            let instant = now_instant(vm, h)?;
             vm.set(o, "#obtained", instant)?;
             Void
         }
@@ -856,7 +877,35 @@ pub(super) fn binding(
             }
             vm.sequence("java/lang/Iterable", &names)?
         }
-        (PROGRESS, "getFirstProgressDate", []) => Null,
+        (PROGRESS, "getFirstProgressDate", []) => {
+            let mut first: Option<(i64, i32, Value)> = None;
+            let fields = vm.obj(o)?.fields.clone();
+            for (key, cp) in fields {
+                if !key.starts_with("#criterion/") {
+                    continue;
+                }
+                let Some(obtained) = vm.obj(cp)?.get("#obtained") else { continue };
+                if obtained == Null {
+                    continue;
+                }
+                let seconds = vm
+                    .obj(obtained)?
+                    .get("#seconds")
+                    .map_or(0, |v| v.long().unwrap_or(0));
+                let nanos = vm
+                    .obj(obtained)?
+                    .get("#nanos")
+                    .map_or(0, |v| v.int().unwrap_or(0));
+                let better = match &first {
+                    None => true,
+                    Some((s, n, _)) => (seconds, nanos) < (*s, *n),
+                };
+                if better {
+                    first = Some((seconds, nanos, obtained));
+                }
+            }
+            optional(vm, first.map(|(_, _, v)| v))?
+        }
         (PROGRESS, "compareTo", [other]) => {
             let (done, total) = progress_counts(vm, o)?;
             let (odone, ototal) = progress_counts(vm, *other).unwrap_or((0, 0));

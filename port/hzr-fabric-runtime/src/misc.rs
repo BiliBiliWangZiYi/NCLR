@@ -37,6 +37,9 @@ const ENTITY_RENDERERS: &str = "net/minecraft/client/renderer/entity/EntityRende
 const ENTITY_RENDERER_REGISTRY: &str = "net/fabricmc/fabric/api/client/rendering/v1/EntityRendererRegistry";
 const BLOCK_ENTITY_RENDERER_REGISTRY: &str = "net/fabricmc/fabric/api/client/rendering/v1/BlockEntityRendererRegistry";
 const FLAMMABLE: &str = "net/fabricmc/fabric/api/registry/FlammableBlockRegistry";
+const FLAMMABLE_ENTRY: &str = "net/fabricmc/fabric/api/registry/FlammableBlockRegistry$Entry";
+const RESOURCE: &str = "net/minecraft/server/packs/resources/Resource";
+const RESOURCE_METADATA: &str = "net/minecraft/server/packs/resources/ResourceMetadata";
 const TRANSFORMER: &str = "net/fabricmc/fabric/api/item/v1/BlockTransformerHelper";
 const FABRIC_BE_TYPE: &str = "net/fabricmc/fabric/api/object/builder/v1/block/entity/FabricBlockEntityType";
 const FABRIC_ATTRIBUTES: &str = "net/fabricmc/fabric/api/object/builder/v1/entity/FabricDefaultAttributeRegistry";
@@ -112,6 +115,132 @@ fn optional(vm: &mut Vm, value: Option<Value>) -> Result<Value> {
         vm.set(opt, "#some", v)?;
     }
     Ok(opt)
+}
+fn resource_stream(vm: &mut Vm, bytes: &[u8]) -> Result<Value> {
+    let stream = vm.alloc("java/io/ByteArrayInputStream")?;
+    vm.obj_mut(stream)?.bytes = bytes.to_vec();
+    vm.set(stream, "#pos", I(0))?;
+    Ok(stream)
+}
+fn resource_object(vm: &mut Vm, id: &str, bytes: &[u8]) -> Result<Value> {
+    let resource = vm.alloc(RESOURCE)?;
+    let ident = vm.intern(ID, id)?;
+    vm.set(resource, "#id", ident)?;
+    let pack = vm.string("nclr")?;
+    vm.set(resource, "#packId", pack)?;
+    vm.obj_mut(resource)?.bytes = bytes.to_vec();
+    Ok(resource)
+}
+fn resource_pack_type(vm: &Vm, o: Value, a: &[Value]) -> String {
+    if let Some(first) = a.first() {
+        if vm.kind(*first).ok() == Some("net/minecraft/server/packs/PackType") {
+            return vm.text(*first).unwrap_or("CLIENT_RESOURCES").to_owned();
+        }
+    }
+    if let Some(pack) = vm.obj(o).ok().and_then(|x| x.get("#packType")) {
+        if pack != Null {
+            if let Ok(text) = vm.text(pack) {
+                return text.to_owned();
+            }
+        }
+    }
+    "CLIENT_RESOURCES".into()
+}
+fn resource_id_arg(vm: &Vm, a: &[Value]) -> Result<String> {
+    let value = if a.len() >= 2
+        && vm.kind(a[0]).ok() == Some("net/minecraft/server/packs/PackType")
+    {
+        a[1]
+    } else {
+        *a.first().ok_or_else(|| Error::new("missing resource id"))?
+    };
+    Ok(vm.text(value)?.to_owned())
+}
+fn resource_path(pack_type: &str, id: &str) -> String {
+    let (ns, path) = id.split_once(':').unwrap_or(("minecraft", id));
+    let root = if pack_type.contains("SERVER") || pack_type.contains("DATA") {
+        "data"
+    } else {
+        "assets"
+    };
+    format!("{root}/{ns}/{path}")
+}
+fn resource_type_suffix(vm: &Vm, value: Value) -> String {
+    if value == Null {
+        return String::new();
+    }
+    if let Ok(obj) = vm.obj(value) {
+        for key in ["#suffix", "#name"] {
+            if let Some(inner) = obj.get(key) {
+                if let Ok(text) = vm.text(inner) {
+                    let mapped = match text.to_ascii_uppercase().as_str() {
+                        "JSON" => ".json",
+                        "PNG" => ".png",
+                        "TEXT" | "TXT" => ".txt",
+                        "ALL" | "ANY" => "",
+                        _ => text,
+                    };
+                    if mapped.starts_with('.') || mapped.is_empty() {
+                        return mapped.to_owned();
+                    }
+                }
+            }
+        }
+    }
+    let text = vm.text(value).unwrap_or("");
+    match text.to_ascii_uppercase().as_str() {
+        "JSON" => ".json".into(),
+        "PNG" => ".png".into(),
+        "TEXT" | "TXT" => ".txt".into(),
+        "ALL" | "ANY" => String::new(),
+        _ if text.starts_with('.') => text.to_owned(),
+        _ => String::new(),
+    }
+}
+fn flammable_key(vm: &Vm, value: Value) -> Result<String> {
+    if vm.kind(value).ok() == Some(TAG_KEY) {
+        let id = vm
+            .obj(value)?
+            .get("#id")
+            .and_then(|v| vm.text(v).ok())
+            .map(str::to_owned)
+            .unwrap_or_else(|| vm.text(value).unwrap_or("").to_owned());
+        return Ok(format!("#tag:{id}"));
+    }
+    if let Ok(obj) = vm.obj(value) {
+        if let Some(id) = obj.get("#id") {
+            if let Ok(text) = vm.text(id) {
+                return Ok(text.to_owned());
+            }
+        }
+    }
+    Ok(vm.text(value).unwrap_or("").to_owned())
+}
+fn flammable_lookup(vm: &Vm, o: Value, target: Value) -> Result<Option<(i32, i32)>> {
+    let key = flammable_key(vm, target)?;
+    let burn_key = format!("#burn/{key}");
+    let spread_key = format!("#spread/{key}");
+    if let Some(burn) = vm.obj(o)?.get(&burn_key) {
+        let burn = burn.int().unwrap_or(0);
+        let spread = vm.obj(o)?.get(&spread_key).and_then(|v| v.int().ok()).unwrap_or(0);
+        return Ok(Some((burn, spread)));
+    }
+    let tags = vm.obj(target).ok().and_then(|x| x.get("#tags"));
+    if let Some(tags) = tags {
+        let fields = vm.obj(o)?.fields.clone();
+        for (field, burn) in fields {
+            let Some(tag_id) = field.strip_prefix("#burn/#tag:") else { continue };
+            if tag_set_contains(vm, tags, tag_id) {
+                let spread = vm
+                    .obj(o)?
+                    .get(&format!("#spread/#tag:{tag_id}"))
+                    .and_then(|v| v.int().ok())
+                    .unwrap_or(0);
+                return Ok(Some((burn.int().unwrap_or(0), spread)));
+            }
+        }
+    }
+    Ok(None)
 }
 fn holder(vm: &mut Vm, value: Value) -> Result<Value> {
     let h = vm.alloc(HOLDER_REF)?;
@@ -608,17 +737,119 @@ pub(super) fn binding(
             vm.alloc("net/minecraft/gizmos/GizmoStyle")?
         }
         ("net/fabricmc/fabric/api/resource/v1/ResourceLoader", "get", [pack_type]) => {
-            let loader = vm.intern("net/fabricmc/fabric/api/resource/v1/ResourceLoader", "client")?;
+            let loader = vm.alloc("net/fabricmc/fabric/api/resource/v1/ResourceLoader")?;
             vm.set(loader, "#packType", *pack_type)?;
             loader
         }
-        ("net/fabricmc/fabric/api/resource/v1/ResourceLoader", "registerReloadListener", _) => Void,
-        ("net/fabricmc/fabric/api/resource/v1/ResourceLoader", "getResource" | "getResourceOrThrow" | "getResourceAsStream", _) => Null,
-        ("net/fabricmc/fabric/api/resource/v1/ResourceLoader", "getResourceStack" | "getAllResources", _) => vm.sequence("java/util/List", &[])?,
-        ("net/fabricmc/fabric/api/resource/v1/ResourceLoader", "listResources", _) => vm.sequence("java/util/stream/Stream", &[])?,
+        ("net/fabricmc/fabric/api/resource/v1/ResourceLoader", "registerReloadListener" | "addListenerOrdering" | "addReloaderOrdering", _) => Void,
+        ("net/fabricmc/fabric/api/resource/v1/ResourceLoader", "getResource", a) => {
+            let pack_type = resource_pack_type(vm, o, a);
+            let id = resource_id_arg(vm, a)?;
+            let path = resource_path(&pack_type, &id);
+            let found = h.resources.get(&path).cloned();
+            let resource = match found {
+                Some(bytes) => Some(resource_object(vm, &id, &bytes)?),
+                None => None,
+            };
+            optional(vm, resource)?
+        }
+        ("net/fabricmc/fabric/api/resource/v1/ResourceLoader", "getResourceOrThrow", a) => {
+            let pack_type = resource_pack_type(vm, o, a);
+            let id = resource_id_arg(vm, a)?;
+            let path = resource_path(&pack_type, &id);
+            let Some(bytes) = h.resources.get(&path).cloned() else {
+                return Err(vm.exception("java/io/FileNotFoundException"));
+            };
+            resource_object(vm, &id, &bytes)?
+        }
+        ("net/fabricmc/fabric/api/resource/v1/ResourceLoader", "getResourceAsStream", a) => {
+            let pack_type = resource_pack_type(vm, o, a);
+            let id = resource_id_arg(vm, a)?;
+            let path = resource_path(&pack_type, &id);
+            match h.resources.get(&path).cloned() {
+                Some(bytes) => resource_stream(vm, &bytes)?,
+                None => Null,
+            }
+        }
+        ("net/fabricmc/fabric/api/resource/v1/ResourceLoader", "getResourceStack" | "getAllResources", a) => {
+            let pack_type = resource_pack_type(vm, o, a);
+            let id = resource_id_arg(vm, a)?;
+            let path = resource_path(&pack_type, &id);
+            let mut resources = Vec::new();
+            if let Some(bytes) = h.resources.get(&path).cloned() {
+                resources.push(resource_object(vm, &id, &bytes)?);
+            }
+            vm.sequence("java/util/List", &resources)?
+        }
+        ("net/fabricmc/fabric/api/resource/v1/ResourceLoader", "listResources", a) => {
+            let (pack_type, namespace, path, type_arg) = if a.len() >= 4
+                && vm.kind(a[0]).ok() == Some("net/minecraft/server/packs/PackType")
+            {
+                (text(vm, a[0])?, text(vm, a[1])?, text(vm, a[2])?, Some(a[3]))
+            } else if a.len() >= 3 {
+                (resource_pack_type(vm, o, a), text(vm, a[0])?, text(vm, a[1])?, Some(a[2]))
+            } else if a.len() >= 2 {
+                (resource_pack_type(vm, o, a), text(vm, a[0])?, text(vm, a[1])?, None)
+            } else {
+                (resource_pack_type(vm, o, a), String::new(), String::new(), None)
+            };
+            let root = if pack_type.contains("SERVER") || pack_type.contains("DATA") {
+                "data"
+            } else {
+                "assets"
+            };
+            let prefix = if path.is_empty() {
+                format!("{root}/{namespace}/")
+            } else {
+                format!("{root}/{namespace}/{path}/")
+            };
+            let suffix = type_arg.map(|v| resource_type_suffix(vm, v)).unwrap_or_default();
+            let mut ids = Vec::new();
+            for key in h.resources.keys() {
+                let Some(rel) = key.strip_prefix(&prefix) else { continue };
+                let rel = if suffix.is_empty() {
+                    rel
+                } else if let Some(stripped) = rel.strip_suffix(&suffix) {
+                    stripped
+                } else {
+                    continue;
+                };
+                if rel.is_empty() {
+                    continue;
+                }
+                let id_path = if path.is_empty() {
+                    rel.to_owned()
+                } else {
+                    format!("{path}/{rel}")
+                };
+                let id = format!("{namespace}:{id_path}");
+                ids.push(vm.intern(ID, &id)?);
+                if ids.len() >= 4096 {
+                    break;
+                }
+            }
+            vm.sequence("java/util/stream/Stream", &ids)?
+        }
         ("net/fabricmc/fabric/api/resource/v1/ResourceLoader", "getModContainer", _) => vm.alloc("java/util/Optional")?,
         ("net/fabricmc/fabric/api/resource/v1/ResourceLoader", "getModId", []) => vm.string("")?,
         ("net/fabricmc/fabric/api/resource/v1/ResourceLoader", "getPackType", []) => at(vm, o, "#packType")?,
+        (RESOURCE, "open" | "getInputStream", []) => {
+            let bytes = vm.obj(o)?.bytes.clone();
+            resource_stream(vm, &bytes)?
+        }
+        (RESOURCE, "openAsReader", []) => {
+            let bytes = vm.obj(o)?.bytes.clone();
+            let text = String::from_utf8_lossy(&bytes).into_owned();
+            let reader = vm.alloc("java/io/BufferedReader")?;
+            let content = vm.string(&text)?;
+            vm.set(reader, "#content", content)?;
+            vm.set(reader, "#pos", I(0))?;
+            reader
+        }
+        (RESOURCE, "getLocation" | "getResourceLocation", []) => at(vm, o, "#id")?,
+        (RESOURCE, "getPackId", []) => at(vm, o, "#packId")?,
+        (RESOURCE, "metadata", []) => vm.alloc(RESOURCE_METADATA)?,
+        (RESOURCE, "close", []) => Void,
         (STAT_FORMATTER, "format", [I(v)]) => vm.string(&v.to_string())?,
         (STAT_TYPE, "get", _) => vm.alloc("net/minecraft/stats/Stat")?,
         ("net/minecraft/stats/Stat", "format", [I(v)]) => vm.string(&v.to_string())?,
@@ -1076,7 +1307,7 @@ pub(super) fn binding(
         (SPAWN_PLACEMENT_TYPE, "adjustSpawnPosition", [_, pos]) => *pos,
         (HEIGHTMAP_TYPES, "getSerializationKey" | "getSerializedName", []) => vm.string(&text(vm, o)?)?,
         (HEIGHTMAP_TYPES, "sendToClient" | "keepAfterWorldgen", []) => I(1),
-        (HEIGHTMAP_TYPES, "isOpaque", []) => Null,
+        (HEIGHTMAP_TYPES, "isOpaque", []) => I(0),
         (HEIGHTMAP_TYPES, "values", []) => enum_values(vm, HEIGHTMAP_TYPES, &["WORLD_SURFACE_WG", "WORLD_SURFACE", "OCEAN_FLOOR_WG", "OCEAN_FLOOR", "MOTION_BLOCKING", "MOTION_BLOCKING_NO_LEAVES"])?,
         (HEIGHTMAP_TYPES, "valueOf", [name]) => {
             let __t6 = text(vm, *name)?;
@@ -1140,10 +1371,33 @@ pub(super) fn binding(
         (ENTITY_RENDERERS | ENTITY_RENDERER_REGISTRY, "register", _) => Void,
         (BLOCK_ENTITY_RENDERER_REGISTRY, "register", _) => Void,
         (FLAMMABLE, "getDefaultInstance", []) => vm.intern(FLAMMABLE, "default")?,
-        (FLAMMABLE, "getInstance", [_]) => vm.intern(FLAMMABLE, "instance")?,
-        (FLAMMABLE, "add" | "remove", _) => Void,
-        (FLAMMABLE, "get", _) => Null,
-        (FLAMMABLE, "contains", _) => I(0),
+        (FLAMMABLE, "getInstance", [_]) => vm.intern(FLAMMABLE, "default")?,
+        (FLAMMABLE, "add", [target, I(burn), I(spread), ..]) => {
+            let key = flammable_key(vm, *target)?;
+            vm.set(o, &format!("#burn/{key}"), I(*burn))?;
+            vm.set(o, &format!("#spread/{key}"), I(*spread))?;
+            Void
+        }
+        (FLAMMABLE, "remove", [target]) => {
+            let key = flammable_key(vm, *target)?;
+            vm.obj_mut(o)?.fields.remove(&format!("#burn/{key}"));
+            vm.obj_mut(o)?.fields.remove(&format!("#spread/{key}"));
+            Void
+        }
+        (FLAMMABLE, "get", [target]) => match flammable_lookup(vm, o, *target)? {
+            Some((burn, spread)) => {
+                let entry = vm.alloc(FLAMMABLE_ENTRY)?;
+                vm.set(entry, "#burn", I(burn))?;
+                vm.set(entry, "#spread", I(spread))?;
+                entry
+            }
+            None => Null,
+        },
+        (FLAMMABLE, "contains", [target]) => {
+            I(flammable_lookup(vm, o, *target)?.is_some() as i32)
+        }
+        (FLAMMABLE_ENTRY, "getBurnChance", []) => at(vm, o, "#burn")?,
+        (FLAMMABLE_ENTRY, "getSpreadChance", []) => at(vm, o, "#spread")?,
         (TRANSFORMER, "registerStripping", _) => Void,
         (FABRIC_BE_TYPE, "addValidBlock", [block]) => {
             let blocks = if let Some(list) = vm.obj(o)?.get("#blocks") {

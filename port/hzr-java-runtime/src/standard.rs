@@ -2023,6 +2023,47 @@ fn reader_text(vm: &Vm, o: Value) -> Result<String> {
     }
     Ok(vm.obj(o)?.text.clone())
 }
+fn buffered_reader_read(
+    vm: &mut Vm,
+    o: Value,
+    buffer: Option<Value>,
+    off: i32,
+    len: i32,
+) -> Result<i32> {
+    let text = reader_text(vm, o)?;
+    let pos = vm.obj(o)?.get("#pos").unwrap_or(I(0)).int()?.max(0) as usize;
+    let rest = text.get(pos..).unwrap_or("");
+    if rest.is_empty() {
+        return Ok(-1);
+    }
+    if let Some(buffer) = buffer {
+        if off < 0 || len < 0 {
+            return Err(vm.exception("java/lang/IndexOutOfBoundsException"));
+        }
+        let start = off as usize;
+        let mut elements = vm.obj(buffer)?.elements.clone();
+        if start > elements.len() || (len as usize) > elements.len() - start {
+            return Err(vm.exception("java/lang/IndexOutOfBoundsException"));
+        }
+        if len == 0 {
+            return Ok(0);
+        }
+        let mut written = 0usize;
+        let mut bytes = 0usize;
+        for c in rest.chars().take(len as usize) {
+            elements[start + written] = I(c as i32);
+            written += 1;
+            bytes += c.len_utf8();
+        }
+        vm.obj_mut(buffer)?.elements = elements;
+        vm.set(o, "#pos", I((pos + bytes) as i32))?;
+        Ok(written as i32)
+    } else {
+        let c = rest.chars().next().ok_or_else(|| vm.exception("java/io/IOException"))?;
+        vm.set(o, "#pos", I((pos + c.len_utf8()) as i32))?;
+        Ok(c as i32)
+    }
+}
 pub(crate) fn byte_array(vm: &mut Vm, data: &[u8]) -> Result<Value> {
     let values: Vec<Value> = data.iter().map(|b| I(i32::from(*b))).collect();
     vm.sequence("[B", &values)
@@ -3629,6 +3670,12 @@ pub fn call(
         ("java/io/StringReader", "read", _, [buffer, I(off), I(len)]) => {
             let text = reader_content(vm, o)?;
             let pos = vm.obj(o)?.get("#pos").unwrap_or(I(0)).int()?.max(0) as usize;
+            if *len <= 0 {
+                return Ok(Some(I(0)));
+            }
+            if pos >= text.len() {
+                return Ok(Some(I(-1)));
+            }
             let chars: Vec<char> = text[pos..].chars().take((*len).max(0) as usize).collect();
             let start = (*off).max(0) as usize;
             let mut written = 0;
@@ -3644,7 +3691,27 @@ pub fn call(
             vm.set(o, "#pos", I((pos + bytes) as i32))?;
             I(written as i32)
         }
+        ("java/io/StringReader", "read", _, [buffer]) => {
+            let len = vm.obj(*buffer)?.elements.len() as i32;
+            I(buffered_reader_read(vm, o, Some(*buffer), 0, len)?)
+        }
         ("java/io/StringReader", "ready", _, []) => I(1),
+        ("java/io/StringReader", "mark", _, [I(_)]) => {
+            let pos = vm.obj(o)?.get("#pos").unwrap_or(I(0)).int()?.max(0);
+            vm.set(o, "#mark", I(pos))?;
+            Void
+        }
+        ("java/io/StringReader", "reset", _, []) => {
+            let mark = vm.obj(o)?.get("#mark").and_then(|v| v.int().ok());
+            match mark {
+                Some(pos) => {
+                    vm.set(o, "#pos", I(pos))?;
+                    Void
+                }
+                None => return Err(vm.exception("java/io/IOException")),
+            }
+        }
+        ("java/io/StringReader", "markSupported", _, []) => I(1),
         ("java/io/StringReader", "skip", _, [J(n)]) => {
             let text = reader_content(vm, o)?;
             let pos = vm.obj(o)?.get("#pos").unwrap_or(I(0)).int()?.max(0) as usize;
@@ -3768,35 +3835,79 @@ pub fn call(
         ("java/io/BufferedReader", "readLine", _, []) => {
             let text = reader_text(vm, o)?;
             let pos = vm.obj(o)?.get("#pos").unwrap_or(I(0)).int()?.max(0) as usize;
+            let pos = pos.min(text.len());
             if pos >= text.len() {
                 Null
             } else {
                 let rest = &text[pos..];
-                let (line, next) = match rest.find('\n') {
-                    Some(i) => (&rest[..i], pos + i + 1),
-                    None => (rest, text.len()),
-                };
-                let line = line.strip_suffix('\r').unwrap_or(line).to_owned();
+                let mut end = rest.len();
+                let mut next = text.len();
+                for (i, ch) in rest.char_indices() {
+                    if ch == '\n' {
+                        end = i;
+                        next = pos + i + 1;
+                        break;
+                    }
+                    if ch == '\r' {
+                        end = i;
+                        next = pos + i + 1;
+                        if rest.as_bytes().get(i + 1) == Some(&b'\n') {
+                            next += 1;
+                        }
+                        break;
+                    }
+                }
+                let line = rest[..end].to_owned();
                 vm.set(o, "#pos", I(next as i32))?;
                 vm.string(&line)?
             }
         }
         ("java/io/BufferedReader", "read", _, []) => {
+            I(buffered_reader_read(vm, o, None, 0, 0)?)
+        }
+        ("java/io/BufferedReader", "read", _, [buffer]) => {
+            let len = vm.obj(*buffer)?.elements.len() as i32;
+            I(buffered_reader_read(vm, o, Some(*buffer), 0, len)?)
+        }
+        ("java/io/BufferedReader", "read", _, [buffer, I(off), I(len)]) => {
+            I(buffered_reader_read(vm, o, Some(*buffer), *off, *len)?)
+        }
+        ("java/io/BufferedReader", "skip", _, [J(n)]) => {
             let text = reader_text(vm, o)?;
             let pos = vm.obj(o)?.get("#pos").unwrap_or(I(0)).int()?.max(0) as usize;
-            match text[pos..].chars().next() {
-                Some(c) => {
-                    vm.set(o, "#pos", I((pos + c.len_utf8()) as i32))?;
-                    I(c as i32)
+            let pos = pos.min(text.len());
+            let mut skipped = 0usize;
+            let mut bytes = 0usize;
+            for c in text.get(pos..).unwrap_or("").chars().take((*n).max(0) as usize) {
+                skipped += 1;
+                bytes += c.len_utf8();
+            }
+            vm.set(o, "#pos", I((pos + bytes) as i32))?;
+            J(skipped as i64)
+        }
+        ("java/io/BufferedReader", "mark", _, [I(_)]) => {
+            let pos = vm.obj(o)?.get("#pos").unwrap_or(I(0)).int()?.max(0);
+            vm.set(o, "#mark", I(pos))?;
+            Void
+        }
+        ("java/io/BufferedReader", "reset", _, []) => {
+            let mark = vm.obj(o)?.get("#mark").and_then(|v| v.int().ok());
+            match mark {
+                Some(pos) => {
+                    vm.set(o, "#pos", I(pos))?;
+                    Void
                 }
-                None => I(-1),
+                None => return Err(vm.exception("java/io/IOException")),
             }
         }
+        ("java/io/BufferedReader", "markSupported", _, []) => I(1),
         ("java/io/BufferedReader", "ready", _, []) => I(1),
         ("java/io/BufferedReader", "lines", _, []) => {
             let text = reader_text(vm, o)?;
+            let pos = vm.obj(o)?.get("#pos").unwrap_or(I(0)).int()?.max(0) as usize;
+            let pos = pos.min(text.len());
             let mut lines = Vec::new();
-            for line in text.lines() {
+            for line in text[pos..].lines() {
                 lines.push(vm.string(line)?);
             }
             vm.sequence("java/util/stream/Stream", &lines)?
@@ -9043,6 +9154,28 @@ pub fn call(
         ("java/util/Locale", "getDefault", _, []) => {
             let locale = crate::timezone::default_locale();
             vm.intern("java/util/Locale", &locale)?
+        }
+        ("java/util/Locale", "getDefault", _, [_]) => {
+            let locale = crate::timezone::default_locale();
+            vm.intern("java/util/Locale", &locale)?
+        }
+        ("java/util/Locale", "setDefault", _, [locale]) => {
+            let locale = if *locale == Null {
+                "en_US".to_owned()
+            } else {
+                vm.text(*locale)?.to_owned()
+            };
+            crate::timezone::set_default_locale(&locale);
+            Void
+        }
+        ("java/util/Locale", "setDefault", _, [_, locale]) => {
+            let locale = if *locale == Null {
+                "en_US".to_owned()
+            } else {
+                vm.text(*locale)?.to_owned()
+            };
+            crate::timezone::set_default_locale(&locale);
+            Void
         }
         ("java/util/Locale", "equals", _, [other]) => {
             I((*other != Null && vm.kind(*other).ok() == Some("java/util/Locale") && vm.text(o)? == vm.text(*other)?) as i32)

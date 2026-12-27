@@ -207,6 +207,10 @@ pub(super) fn binding(
             vm.set(o, "#emptyItem", *item)?;
             vm.set(o, "#insertableFluid", *fluid)?;
             vm.set(o, "#insertableAmount", J(*amount))?;
+            let empty = variant(vm, "minecraft:empty")?;
+            vm.set(o, "#variant", empty)?;
+            vm.set(o, "#amount", J(0))?;
+            vm.set(o, "#capacity", J(*amount))?;
             Void
         }
         (EMPTY_STORAGE, "<init>", [context, mapping, fluid, J(amount)])
@@ -216,8 +220,43 @@ pub(super) fn binding(
             vm.set(o, "#emptyToFullMapping", *mapping)?;
             vm.set(o, "#insertableFluid", *fluid)?;
             vm.set(o, "#insertableAmount", J(*amount))?;
+            let empty = variant(vm, "minecraft:empty")?;
+            vm.set(o, "#variant", empty)?;
+            vm.set(o, "#amount", J(0))?;
+            vm.set(o, "#capacity", J(*amount))?;
             Void
         }
+        (EMPTY_STORAGE, "getBlankVariant", []) => variant(vm, "minecraft:empty")?,
+        (EMPTY_STORAGE, "getResource", []) => at(vm, o, "#variant")?,
+        (EMPTY_STORAGE, "getAmount", []) => at(vm, o, "#amount")?,
+        (EMPTY_STORAGE, "getCapacity", []) => at(vm, o, "#capacity")?,
+        (EMPTY_STORAGE, "isResourceBlank", []) => {
+            let amount = vm.obj(o)?.get("#amount").unwrap_or(J(0)).long()?;
+            I((amount <= 0) as i32)
+        }
+        (EMPTY_STORAGE, "insert", [v, J(amount), ..]) => {
+            let cur = vm.obj(o)?.get("#amount").unwrap_or(J(0)).long()?;
+            let cap = vm.obj(o)?.get("#capacity").unwrap_or(J(0)).long()?;
+            let insertable = vm.obj(o)?.get("#insertableFluid").unwrap_or(Null);
+            let wanted = fluid_id(vm, *v)?;
+            let allowed = if insertable == Null {
+                String::new()
+            } else {
+                fluid_id(vm, insertable)?
+            };
+            if *amount <= 0 || wanted != allowed {
+                J(0)
+            } else {
+                let space = (cap - cur).max(0);
+                let inserted = (*amount).min(space);
+                if inserted > 0 {
+                    vm.set(o, "#variant", *v)?;
+                    vm.set(o, "#amount", J(cur + inserted))?;
+                }
+                J(inserted)
+            }
+        }
+        (EMPTY_STORAGE, "extract", _) => J(0),
         (FULL_STORAGE, "<init>", [context, item, fluid, J(amount)])
             if m.desc.contains("Lnet/minecraft/world/item/Item;") =>
         {
@@ -225,6 +264,11 @@ pub(super) fn binding(
             vm.set(o, "#fullItem", *item)?;
             vm.set(o, "#containedFluid", *fluid)?;
             vm.set(o, "#containedAmount", J(*amount))?;
+            let id = fluid_id(vm, *fluid)?;
+            let contained = variant(vm, &id)?;
+            vm.set(o, "#variant", contained)?;
+            vm.set(o, "#amount", J(*amount))?;
+            vm.set(o, "#capacity", J(*amount))?;
             Void
         }
         (FULL_STORAGE, "<init>", [context, mapping, fluid, J(amount)])
@@ -234,12 +278,39 @@ pub(super) fn binding(
             vm.set(o, "#fullToEmptyMapping", *mapping)?;
             vm.set(o, "#containedFluid", *fluid)?;
             vm.set(o, "#containedAmount", J(*amount))?;
+            let id = fluid_id(vm, *fluid)?;
+            let contained = variant(vm, &id)?;
+            vm.set(o, "#variant", contained)?;
+            vm.set(o, "#amount", J(*amount))?;
+            vm.set(o, "#capacity", J(*amount))?;
             Void
         }
-        (FULL_STORAGE, "isResourceBlank", []) => I(0),
-        (FULL_STORAGE, "getResource", []) => at(vm, o, "#containedFluid")?,
-        (FULL_STORAGE, "getAmount" | "getCapacity", []) => at(vm, o, "#containedAmount")?,
-        (FULL_STORAGE, "extract", _) => J(0),
+        (FULL_STORAGE, "getBlankVariant", []) => variant(vm, "minecraft:empty")?,
+        (FULL_STORAGE, "isResourceBlank", []) => {
+            let amount = vm.obj(o)?.get("#amount").unwrap_or(J(0)).long()?;
+            I((amount <= 0) as i32)
+        }
+        (FULL_STORAGE, "getResource", []) => at(vm, o, "#variant")?,
+        (FULL_STORAGE, "getAmount", []) => at(vm, o, "#amount")?,
+        (FULL_STORAGE, "getCapacity", []) => at(vm, o, "#capacity")?,
+        (FULL_STORAGE, "insert", _) => J(0),
+        (FULL_STORAGE, "extract", [v, J(amount), ..]) => {
+            let cur = vm.obj(o)?.get("#amount").unwrap_or(J(0)).long()?;
+            let cur_var = vm.obj(o)?.get("#variant").unwrap_or(Null);
+            let blank = cur_var == Null || vm.text(cur_var).ok() == Some("minecraft:empty");
+            if blank || *amount <= 0 || vm.text(cur_var).ok() != vm.text(*v).ok() {
+                J(0)
+            } else {
+                let extracted = (*amount).min(cur).max(0);
+                let left = cur - extracted;
+                vm.set(o, "#amount", J(left))?;
+                if left == 0 {
+                    let empty = variant(vm, "minecraft:empty")?;
+                    vm.set(o, "#variant", empty)?;
+                }
+                J(extracted)
+            }
+        }
         _ => return Ok(None),
     };
     Ok(Some(v))

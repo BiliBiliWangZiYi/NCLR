@@ -269,6 +269,15 @@ fn read_program(
     .map_err(|e| e.to_string())
 }
 
+fn normalize_tag_id(id: &str) -> String {
+    let id = id.trim();
+    if id.contains(':') {
+        id.to_owned()
+    } else {
+        format!("minecraft:{id}")
+    }
+}
+
 fn collect_item_tags(resources: &BTreeMap<String, Vec<u8>>) -> BTreeMap<String, BTreeSet<String>> {
     let mut raw: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for (path, bytes) in resources {
@@ -290,7 +299,11 @@ fn collect_item_tags(resources: &BTreeMap<String, Vec<u8>>) -> BTreeMap<String, 
             };
             if let Some(id) = id {
                 if id.len() <= 256 {
-                    entry.push(id);
+                    if let Some(ref_tag) = id.strip_prefix('#') {
+                        entry.push(format!("#{}", normalize_tag_id(ref_tag)));
+                    } else {
+                        entry.push(normalize_tag_id(&id));
+                    }
                 }
             }
         }
