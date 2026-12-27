@@ -86,7 +86,17 @@
              };
              match &first {
                  Some((other, calls)) if *calls != table => {
-@@ -1875,6 +1927,9 @@
+@@ -1420,7 +1472,8 @@
+                 hook,
+                 Arc::new(prepared_entries),
+                 missing,
+-                layout_mismatch,
++                // This named SDK already uses facing-aware containers and energy buffers.
++                layout_mismatch && !(compat && layout == 10881673345074229327),
+                 layout,
+                 legacy_profile,
+             ));
+@@ -1875,6 +1928,9 @@
          input: &Writer,
          output: &mut Vec<u8>,
      ) -> Result<(), CallError> {
