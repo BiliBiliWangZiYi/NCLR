@@ -261,6 +261,26 @@ fn class_descriptor(value: &str) -> String {
         .to_owned()
 }
 
+fn local_type_descriptor(value: &str) -> String {
+    match value {
+        "boolean" => "Z".into(),
+        "byte" => "B".into(),
+        "char" => "C".into(),
+        "short" => "S".into(),
+        "int" => "I".into(),
+        "long" => "J".into(),
+        "float" => "F".into(),
+        "double" => "D".into(),
+        _ if value.starts_with('[')
+            || value.starts_with('L') && value.ends_with(';')
+            || value.len() == 1 =>
+        {
+            value.to_owned()
+        }
+        _ => format!("L{value};"),
+    }
+}
+
 fn annotation_name(kind: &str) -> &str {
     kind.strip_prefix('L')
         .and_then(|s| s.strip_suffix(';'))
@@ -1985,7 +2005,7 @@ struct PendingShareInit {
     inner: String,
 }
 
-type WrapHandlerMap = HashMap<(String, String, String), (String, String, String, u8)>;
+type WrapHandlerMap = HashMap<(String, String, String), WrapOperation>;
 
 struct MixinContext<'a> {
     redirects: &'a mut RedirectMap,
@@ -3308,7 +3328,7 @@ fn parse_definition(
             .ok_or("@Definition local requires type")?;
         let local_type = remap_class_name(config, mixin, &local_type, remap);
         let mut spec = parse_local_spec(local);
-        spec.local_type = Some(local_type);
+        spec.local_type = Some(local_type_descriptor(&local_type));
         locals.push(spec);
     }
     if methods.len() > 64 || fields.len() > 64 || types.len() > 64 || locals.len() > 64 {
@@ -5696,11 +5716,15 @@ fn param_has_coerce(annotations: &[Vec<Annotation>], index: usize) -> bool {
         .unwrap_or(false)
 }
 
+fn is_int_like(ty: &str) -> bool {
+    matches!(ty, "I" | "B" | "S" | "C" | "Z")
+}
+
 fn can_coerce(from: &str, to: &str) -> bool {
     if from == to {
         return true;
     }
-    if to == "I" && matches!(from, "I" | "B" | "S" | "C" | "Z") {
+    if to == "I" && is_int_like(from) {
         return true;
     }
     (from.starts_with('L') || from.starts_with('['))
@@ -6035,10 +6059,16 @@ fn select_return_positions(decoded: &DecodedCode, at: &AtInfo) -> Result<Vec<usi
     Ok(positions)
 }
 
+struct SliceResolver<'a> {
+    target_method: &'a Method,
+    method: &'a MixinMethod,
+}
+
 fn find_slice_point(
     class: &ClassFile,
     decoded: &DecodedCode,
     at: &AtInfo,
+    resolver: Option<&SliceResolver>,
 ) -> Result<Option<usize>, String> {
     let point = at.value.to_ascii_uppercase();
     match point.as_str() {
@@ -6053,23 +6083,45 @@ fn find_slice_point(
             .iter()
             .position(|insn| matches!(insn, Insn::Op(0xb1)))),
         "INVOKE" | "INVOKE_ASSIGN" | "INVOKE_STRING" => {
-            let positions = find_invoke_positions(class, decoded, at, None, &RedirectMap::new())?;
+            let positions = find_invoke_positions(
+                class,
+                decoded,
+                at,
+                None,
+                &RedirectMap::new(),
+                None,
+            )?;
             Ok(positions.first().copied())
         }
         "FIELD" => {
-            let positions = find_field_positions(class, decoded, at, None)?;
+            let positions = find_field_positions(class, decoded, at, None, None)?;
             Ok(positions.first().copied())
         }
         "NEW" => {
-            let positions = find_new_positions(class, decoded, at, None)?;
+            let positions = find_new_positions(class, decoded, at, None, None)?;
             Ok(positions.first().copied())
         }
         "CONSTANT" => {
-            let positions = find_constant_positions(class, decoded, at, None)?;
+            let positions = find_constant_positions(class, decoded, at, None, None)?;
             Ok(positions.first().copied())
         }
         "JUMP" => {
-            let positions = find_jump_positions(class, decoded, at, None)?;
+            let positions = find_jump_positions(class, decoded, at, None, None)?;
+            Ok(positions.first().copied())
+        }
+        "MIXINEXTRAS:EXPRESSION" => {
+            let Some(resolver) = resolver else {
+                return Err("expression slice requires method context".into());
+            };
+            let positions = find_expression_positions(
+                class,
+                resolver.target_method,
+                decoded,
+                at,
+                resolver.method,
+                None,
+                None,
+            )?;
             Ok(positions.first().copied())
         }
         other => Err(format!("unsupported slice point {other}")),
@@ -6080,14 +6132,15 @@ fn slice_bounds(
     class: &ClassFile,
     decoded: &DecodedCode,
     slice: &SliceInfo,
+    resolver: Option<&SliceResolver>,
 ) -> Result<(usize, usize), String> {
     let max = decoded.insns.len().saturating_sub(1);
     let start = match &slice.from {
-        Some(at) => find_slice_point(class, decoded, at)?.unwrap_or(0),
+        Some(at) => find_slice_point(class, decoded, at, resolver)?.unwrap_or(0),
         None => 0,
     };
     let end = match &slice.to {
-        Some(at) => find_slice_point(class, decoded, at)?.unwrap_or(start),
+        Some(at) => find_slice_point(class, decoded, at, resolver)?.unwrap_or(start),
         None => max,
     };
     if start > end {
@@ -6101,11 +6154,12 @@ fn filter_slice(
     decoded: &DecodedCode,
     slice: Option<&SliceInfo>,
     positions: Vec<usize>,
+    resolver: Option<&SliceResolver>,
 ) -> Result<Vec<usize>, String> {
     let Some(slice) = slice else {
         return Ok(positions);
     };
-    let (start, end) = slice_bounds(class, decoded, slice)?;
+    let (start, end) = slice_bounds(class, decoded, slice, resolver)?;
     Ok(positions
         .into_iter()
         .filter(|position| *position >= start && *position <= end)
@@ -6142,6 +6196,7 @@ fn find_invoke_positions(
     at: &AtInfo,
     slice: Option<&SliceInfo>,
     redirects: &RedirectMap,
+    resolver: Option<&SliceResolver>,
 ) -> Result<Vec<usize>, String> {
     let point = at.value.to_ascii_uppercase();
     let target_name = class.this_name()?;
@@ -6155,7 +6210,7 @@ fn find_invoke_positions(
         (Some(selector), None, min, max)
     };
     let bounds = match slice {
-        Some(slice) => Some(slice_bounds(class, decoded, slice)?),
+        Some(slice) => Some(slice_bounds(class, decoded, slice, resolver)?),
         None => None,
     };
     let mut positions = Vec::new();
@@ -6256,6 +6311,7 @@ fn find_field_positions(
     decoded: &DecodedCode,
     at: &AtInfo,
     slice: Option<&SliceInfo>,
+    resolver: Option<&SliceResolver>,
 ) -> Result<Vec<usize>, String> {
     let target_name = class.this_name()?;
     let (selector, desc, min, max) = if let Some(desc) = &at.desc {
@@ -6268,7 +6324,7 @@ fn find_field_positions(
         (Some(selector), None, min, max)
     };
     let bounds = match slice {
-        Some(slice) => Some(slice_bounds(class, decoded, slice)?),
+        Some(slice) => Some(slice_bounds(class, decoded, slice, resolver)?),
         None => None,
     };
     let mut positions = Vec::new();
@@ -6429,10 +6485,11 @@ fn find_constant_positions(
     decoded: &DecodedCode,
     at: &AtInfo,
     slice: Option<&SliceInfo>,
+    resolver: Option<&SliceResolver>,
 ) -> Result<Vec<usize>, String> {
     let info = parse_at_constant_info(at)?;
     let bounds = match slice {
-        Some(slice) => Some(slice_bounds(class, decoded, slice)?),
+        Some(slice) => Some(slice_bounds(class, decoded, slice, resolver)?),
         None => None,
     };
     let mut positions = Vec::new();
@@ -6467,9 +6524,10 @@ fn find_jump_positions(
     decoded: &DecodedCode,
     at: &AtInfo,
     slice: Option<&SliceInfo>,
+    resolver: Option<&SliceResolver>,
 ) -> Result<Vec<usize>, String> {
     let bounds = match slice {
-        Some(slice) => Some(slice_bounds(class, decoded, slice)?),
+        Some(slice) => Some(slice_bounds(class, decoded, slice, resolver)?),
         None => None,
     };
     let mut positions = Vec::new();
@@ -6680,6 +6738,23 @@ enum Expr {
         left: Box<Expr>,
         right: Box<Expr>,
     },
+    Comparison {
+        op: String,
+        left: Box<Expr>,
+        right: Box<Expr>,
+    },
+    ArrayCreation {
+        type_name: String,
+        dims: Vec<Option<Expr>>,
+        init: Option<Vec<Expr>>,
+    },
+    MethodReference {
+        receiver: Option<Box<Expr>>,
+        name: String,
+    },
+    ConstructorReference {
+        type_name: String,
+    },
     Unary {
         op: String,
         expr: Box<Expr>,
@@ -6805,16 +6880,31 @@ impl ExprParser {
             self.next();
             let next_min = if right_assoc { prec } else { prec + 1 };
             let right = self.parse_binary(next_min)?;
-            left = Expr::Binary {
-                op,
-                left: Box::new(left),
-                right: Box::new(right),
+            left = if matches!(op.as_str(), "==" | "!=" | "<" | "<=" | ">" | ">=") {
+                Expr::Comparison {
+                    op,
+                    left: Box::new(left),
+                    right: Box::new(right),
+                }
+            } else {
+                Expr::Binary {
+                    op,
+                    left: Box::new(left),
+                    right: Box::new(right),
+                }
             };
         }
         Ok(left)
     }
 
     fn parse_unary(&mut self) -> Result<Expr, String> {
+        if self.eat_punct("::") {
+            let name = self.parse_member_identifier()?;
+            return Ok(Expr::MethodReference {
+                receiver: None,
+                name,
+            });
+        }
         if self.eat_punct("-") {
             let expr = self.parse_unary()?;
             return Ok(Expr::Unary {
@@ -6847,15 +6937,48 @@ impl ExprParser {
     }
 
     fn parse_new(&mut self) -> Result<Expr, String> {
-        let type_name = self.parse_type_name()?;
+        let type_name = self.parse_base_type_name()?;
         if self.eat_punct("[") {
-            return Err("array creation expressions are not supported".into());
+            let mut dims = Vec::new();
+            let mut init = None;
+            loop {
+                if self.eat_punct("]") {
+                    dims.push(None);
+                } else {
+                    let dim = self.parse_expr()?;
+                    self.expect_punct("]")?;
+                    dims.push(Some(dim));
+                }
+                if self.eat_punct("[") {
+                    continue;
+                }
+                break;
+            }
+            if self.eat_punct("{") {
+                let mut values = Vec::new();
+                if !self.eat_punct("}") {
+                    loop {
+                        values.push(self.parse_expr()?);
+                        if self.eat_punct(",") {
+                            continue;
+                        }
+                        self.expect_punct("}")?;
+                        break;
+                    }
+                }
+                init = Some(values);
+            }
+            return Ok(Expr::ArrayCreation {
+                type_name,
+                dims,
+                init,
+            });
         }
         let args = self.parse_args()?;
         Ok(Expr::Instantiation { type_name, args })
     }
 
-    fn parse_type_name(&mut self) -> Result<String, String> {
+    fn parse_base_type_name(&mut self) -> Result<String, String> {
         let mut name = match self.next() {
             ExprToken::Ident(value) => value,
             _ => return Err("expected type name in expression".into()),
@@ -6869,11 +6992,24 @@ impl ExprParser {
                 _ => return Err("invalid type name in expression".into()),
             }
         }
+        Ok(name)
+    }
+
+    fn parse_type_name(&mut self) -> Result<String, String> {
+        let mut name = self.parse_base_type_name()?;
         while self.eat_punct("[") {
             self.expect_punct("]")?;
             name.push_str("[]");
         }
         Ok(name)
+    }
+
+    fn parse_member_identifier(&mut self) -> Result<String, String> {
+        match self.next() {
+            ExprToken::Ident(value) => Ok(value),
+            ExprToken::Punct(value) if value == "?" => Ok("?".into()),
+            _ => Err("expected member name in expression".into()),
+        }
     }
 
     fn parse_postfix(&mut self) -> Result<Expr, String> {
@@ -6929,7 +7065,18 @@ impl ExprParser {
                 continue;
             }
             if self.eat_punct("::") {
-                return Err("method references are not supported in expressions".into());
+                if self.eat_ident("new") {
+                    let type_name = expr_type_name(&expr)
+                        .ok_or("invalid constructor reference in expression")?;
+                    expr = Expr::ConstructorReference { type_name };
+                } else {
+                    let name = self.parse_member_identifier()?;
+                    expr = Expr::MethodReference {
+                        receiver: Some(Box::new(expr)),
+                        name,
+                    };
+                }
+                continue;
             }
             break;
         }
@@ -6974,7 +7121,7 @@ impl ExprParser {
             | ExprToken::Str(_) => true,
             ExprToken::Punct(value) => matches!(
                 value.as_str(),
-                "?" | "@" | "(" | "-" | "~"
+                "?" | "@" | "(" | "-" | "~" | "::"
             ),
             ExprToken::Eof => false,
         }
@@ -7037,6 +7184,87 @@ fn looks_like_type_name(name: &str) -> bool {
         .unwrap_or(false)
 }
 
+fn expr_contains_comparison(expr: &Expr) -> bool {
+    match expr {
+        Expr::Comparison { .. } => true,
+        Expr::Capturing(inner) => expr_contains_comparison(inner),
+        Expr::MemberAccess { receiver, .. } => expr_contains_comparison(receiver),
+        Expr::MethodCall { receiver, args, .. } => {
+            expr_contains_comparison(receiver) || args.iter().any(expr_contains_comparison)
+        }
+        Expr::StaticMethodCall { args, .. } | Expr::SuperCall { args, .. } => {
+            args.iter().any(expr_contains_comparison)
+        }
+        Expr::Instantiation { args, .. } => args.iter().any(expr_contains_comparison),
+        Expr::Return(value) | Expr::Throw(value) | Expr::Unary { expr: value, .. } => {
+            expr_contains_comparison(value)
+        }
+        Expr::MemberAssignment { receiver, value, .. } => {
+            expr_contains_comparison(receiver) || expr_contains_comparison(value)
+        }
+        Expr::IdentifierAssignment { value, .. } => expr_contains_comparison(value),
+        Expr::ArrayAccess { array, index } => {
+            expr_contains_comparison(array) || expr_contains_comparison(index)
+        }
+        Expr::ArrayStore { array, index, value } => {
+            expr_contains_comparison(array)
+                || expr_contains_comparison(index)
+                || expr_contains_comparison(value)
+        }
+        Expr::Binary { left, right, .. } => {
+            expr_contains_comparison(left) || expr_contains_comparison(right)
+        }
+        Expr::Cast { expr, .. } | Expr::Instanceof { expr, .. } => expr_contains_comparison(expr),
+        Expr::ArrayCreation { dims, init, .. } => {
+            dims.iter()
+                .flatten()
+                .any(expr_contains_comparison)
+                || init
+                    .as_ref()
+                    .is_some_and(|values| values.iter().any(expr_contains_comparison))
+        }
+        Expr::MethodReference { receiver, .. } => receiver
+            .as_ref()
+            .is_some_and(|receiver| expr_contains_comparison(receiver)),
+        Expr::Wildcard
+        | Expr::This
+        | Expr::Int(_)
+        | Expr::Float(_)
+        | Expr::String(_)
+        | Expr::Bool(_)
+        | Expr::Null
+        | Expr::Identifier(_)
+        | Expr::ClassConstant(_)
+        | Expr::ConstructorReference { .. } => false,
+    }
+}
+
+fn expr_comparison_children(expr: &Expr) -> bool {
+    match expr {
+        Expr::Comparison { left, right, .. } => {
+            expr_contains_comparison(left) || expr_contains_comparison(right)
+        }
+        _ => false,
+    }
+}
+
+fn validate_expression_comparisons(expr: &Expr) -> Result<(), String> {
+    let root = match expr {
+        Expr::Capturing(inner) => inner.as_ref(),
+        other => other,
+    };
+    if matches!(root, Expr::Comparison { .. }) {
+        if expr_comparison_children(root) {
+            return Err("comparisons must be top-level in expression".into());
+        }
+        Ok(())
+    } else if expr_contains_comparison(root) {
+        Err("comparisons must be top-level in expression".into())
+    } else {
+        Ok(())
+    }
+}
+
 fn parse_expression_string(input: &str) -> Result<Expr, String> {
     let tokens = tokenize_expression(input)?;
     let mut parser = ExprParser {
@@ -7048,6 +7276,7 @@ fn parse_expression_string(input: &str) -> Result<Expr, String> {
     if !matches!(parser.peek(), ExprToken::Eof) {
         return Err("trailing tokens in expression".into());
     }
+    validate_expression_comparisons(&expr)?;
     if parser.explicit_capture {
         Ok(expr)
     } else {
@@ -7057,19 +7286,85 @@ fn parse_expression_string(input: &str) -> Result<Expr, String> {
 
 struct ExprFlow {
     inputs: Vec<Vec<Option<usize>>>,
-    pushed: Vec<Vec<Option<usize>>>,
+    input_types: Vec<Vec<Option<String>>>,
+    types: Vec<Option<String>>,
 }
 
-fn pop_expr_stack(stack: &mut Vec<Option<usize>>, count: usize) -> Vec<Option<usize>> {
+fn pop_expr_stack(
+    stack: &mut Vec<(Option<usize>, Option<String>)>,
+    count: usize,
+) -> (Vec<Option<usize>>, Vec<Option<String>>) {
     let take = count.min(stack.len());
     let start = stack.len() - take;
     let popped = stack.split_off(start);
-    let mut out = vec![None; count - take];
-    out.extend(popped);
-    out
+    let mut sources = vec![None; count - take];
+    let mut types = vec![None; count - take];
+    for (source, ty) in popped {
+        sources.push(source);
+        types.push(ty);
+    }
+    (sources, types)
 }
 
-fn build_expr_flow(class: &ClassFile, decoded: &DecodedCode) -> Result<ExprFlow, String> {
+fn constant_pool_type(class: &ClassFile, index: u16) -> Option<String> {
+    Some(match class.constants.get(index as usize)? {
+        CpEntry::Integer(_) => "I".into(),
+        CpEntry::Float(_) => "F".into(),
+        CpEntry::Long(_) => "J".into(),
+        CpEntry::Double(_) => "D".into(),
+        CpEntry::String(_) => "Ljava/lang/String;".into(),
+        CpEntry::Class(_) => "Ljava/lang/Class;".into(),
+        CpEntry::MethodType(_) => "Ljava/lang/invoke/MethodType;".into(),
+        CpEntry::MethodHandle(_, _) => "Ljava/lang/invoke/MethodHandle;".into(),
+        CpEntry::Dynamic(_, nat) => name_and_type(class, *nat).ok()?.1,
+        _ => return None,
+    })
+}
+
+fn invokedynamic_call_desc(class: &ClassFile, constant: u16) -> Result<Option<String>, String> {
+    match class.constants.get(constant as usize) {
+        Some(CpEntry::InvokeDynamic(_, nat)) => Ok(Some(name_and_type(class, *nat)?.1)),
+        _ => Ok(None),
+    }
+}
+
+fn newarray_type(atype: u8) -> Option<&'static str> {
+    Some(match atype {
+        4 => "[Z",
+        5 => "[C",
+        6 => "[F",
+        7 => "[D",
+        8 => "[B",
+        9 => "[S",
+        10 => "[I",
+        11 => "[J",
+        _ => return None,
+    })
+}
+
+fn array_element_type(ty: &str) -> Option<String> {
+    let inner = ty.strip_prefix('[')?;
+    if inner.is_empty() {
+        return None;
+    }
+    Some(inner.to_owned())
+}
+
+fn local_default_type(opcode: u8) -> &'static str {
+    match opcode {
+        0x15 | 0x36 => "I",
+        0x16 | 0x37 => "J",
+        0x17 | 0x38 => "F",
+        0x18 | 0x39 => "D",
+        _ => "Ljava/lang/Object;",
+    }
+}
+
+fn build_expr_flow(
+    class: &ClassFile,
+    target_method: &Method,
+    decoded: &DecodedCode,
+) -> Result<ExprFlow, String> {
     let mut targets = HashSet::new();
     for insn in &decoded.insns {
         match insn {
@@ -7093,205 +7388,500 @@ fn build_expr_flow(class: &ClassFile, decoded: &DecodedCode) -> Result<ExprFlow,
             _ => {}
         }
     }
-    let mut stack: Vec<Option<usize>> = Vec::new();
+    let target_name = class.this_name()?;
+    let target_sig = parse_method_desc(&target_method.descriptor)?;
+    let target_static = target_method.access & 0x0008 != 0;
+    let mut local_types: HashMap<u16, Option<String>> = HashMap::new();
+    let mut slot = if target_static { 0u16 } else { 1u16 };
+    if !target_static {
+        local_types.insert(0, Some(format!("L{target_name};")));
+    }
+    for arg in &target_sig.args {
+        local_types.insert(slot, Some(arg.clone()));
+        slot += type_width(arg) as u16;
+    }
+    let mut stack: Vec<(Option<usize>, Option<String>)> = Vec::new();
     let mut inputs = Vec::with_capacity(decoded.insns.len());
-    let mut pushed = Vec::with_capacity(decoded.insns.len());
+    let mut input_types = Vec::with_capacity(decoded.insns.len());
+    let mut types = Vec::with_capacity(decoded.insns.len());
     for (idx, insn) in decoded.insns.iter().enumerate() {
         if targets.contains(&idx) {
             stack.clear();
         }
-        let before_len = stack.len();
         let mut popped = Vec::new();
-        let mut pushed_values = Vec::new();
-        let push = |stack: &mut Vec<Option<usize>>, value: Option<usize>| {
-            stack.push(value);
-        };
+        let mut popped_types = Vec::new();
+        let mut result_type: Option<String> = None;
+        let mut push_result = false;
         match insn {
             Insn::Op(op) => match *op {
-                0x01..=0x0f => push(&mut stack, Some(idx)),
-                0x1a..=0x2d => push(&mut stack, Some(idx)),
+                0x01 => {
+                    result_type = Some("Ljava/lang/Object;".into());
+                    push_result = true;
+                }
+                0x02..=0x08 => {
+                    result_type = Some("I".into());
+                    push_result = true;
+                }
+                0x09..=0x0a => {
+                    result_type = Some("J".into());
+                    push_result = true;
+                }
+                0x0b..=0x0d => {
+                    result_type = Some("F".into());
+                    push_result = true;
+                }
+                0x0e..=0x0f => {
+                    result_type = Some("D".into());
+                    push_result = true;
+                }
+                0x1a..=0x2d => {
+                    let (local_slot, default_ty) = if *op <= 0x1d {
+                        (*op - 0x1a, "I")
+                    } else if *op <= 0x21 {
+                        (*op - 0x1e, "J")
+                    } else if *op <= 0x25 {
+                        (*op - 0x22, "F")
+                    } else if *op <= 0x29 {
+                        (*op - 0x26, "D")
+                    } else {
+                        (*op - 0x2a, "Ljava/lang/Object;")
+                    };
+                    result_type = local_types
+                        .get(&(local_slot as u16))
+                        .cloned()
+                        .flatten()
+                        .or_else(|| Some(default_ty.to_owned()));
+                    push_result = true;
+                }
                 0x2e..=0x35 => {
-                    popped = pop_expr_stack(&mut stack, 2);
-                    push(&mut stack, Some(idx));
+                    let (sources, tys) = pop_expr_stack(&mut stack, 2);
+                    popped = sources;
+                    popped_types = tys;
+                    let array_ty = popped_types.first().and_then(|ty| ty.as_deref());
+                    result_type = Some(match *op {
+                        0x2e => "I".into(),
+                        0x2f => "J".into(),
+                        0x30 => "F".into(),
+                        0x31 => "D".into(),
+                        0x32 => array_ty
+                            .and_then(array_element_type)
+                            .unwrap_or_else(|| "Ljava/lang/Object;".into()),
+                        0x33 => {
+                            if array_ty == Some("[Z") {
+                                "Z".into()
+                            } else {
+                                "B".into()
+                            }
+                        }
+                        0x34 => "C".into(),
+                        0x35 => "S".into(),
+                        _ => "I".into(),
+                    });
+                    push_result = true;
                 }
                 0x3b..=0x4e => {
-                    popped = pop_expr_stack(&mut stack, 1);
+                    let (sources, tys) = pop_expr_stack(&mut stack, 1);
+                    popped = sources;
+                    popped_types = tys;
+                    let (local_slot, default_ty) = if *op <= 0x3e {
+                        (*op - 0x3b, "I")
+                    } else if *op <= 0x42 {
+                        (*op - 0x3f, "J")
+                    } else if *op <= 0x46 {
+                        (*op - 0x43, "F")
+                    } else if *op <= 0x4a {
+                        (*op - 0x47, "D")
+                    } else {
+                        (*op - 0x4b, "Ljava/lang/Object;")
+                    };
+                    let ty = popped_types
+                        .first()
+                        .cloned()
+                        .flatten()
+                        .unwrap_or_else(|| default_ty.to_owned());
+                    local_types.insert(local_slot as u16, Some(ty));
                 }
                 0x4f..=0x56 => {
-                    popped = pop_expr_stack(&mut stack, 3);
+                    let (sources, tys) = pop_expr_stack(&mut stack, 3);
+                    popped = sources;
+                    popped_types = tys;
                 }
                 0x57 => {
-                    popped = pop_expr_stack(&mut stack, 1);
+                    let (sources, tys) = pop_expr_stack(&mut stack, 1);
+                    popped = sources;
+                    popped_types = tys;
                 }
                 0x58 => {
-                    popped = pop_expr_stack(&mut stack, 2);
+                    let (sources, tys) = pop_expr_stack(&mut stack, 2);
+                    popped = sources;
+                    popped_types = tys;
                 }
                 0x59 => {
-                    let top = stack.last().cloned().unwrap_or(None);
-                    push(&mut stack, top);
+                    if let Some(top) = stack.last().cloned() {
+                        stack.push(top);
+                    }
                 }
                 0x5a => {
-                    let mut values = pop_expr_stack(&mut stack, 2);
-                    if values.len() == 2 {
-                        let a = values.remove(0);
-                        let b = values.remove(0);
-                        push(&mut stack, b);
-                        push(&mut stack, a);
-                        push(&mut stack, b);
+                    let (sources, tys) = pop_expr_stack(&mut stack, 2);
+                    popped = sources;
+                    popped_types = tys;
+                    if popped.len() == 2 {
+                        let a = (popped[0], popped_types[0].clone());
+                        let b = (popped[1], popped_types[1].clone());
+                        stack.push(b.clone());
+                        stack.push(a);
+                        stack.push(b);
                     }
                 }
                 0x5b => {
-                    let mut values = pop_expr_stack(&mut stack, 3);
-                    if values.len() == 3 {
-                        let a = values.remove(0);
-                        let b = values.remove(0);
-                        let c = values.remove(0);
-                        push(&mut stack, c);
-                        push(&mut stack, a);
-                        push(&mut stack, b);
-                        push(&mut stack, c);
+                    let (sources, tys) = pop_expr_stack(&mut stack, 3);
+                    popped = sources;
+                    popped_types = tys;
+                    if popped.len() == 3 {
+                        let a = (popped[0], popped_types[0].clone());
+                        let b = (popped[1], popped_types[1].clone());
+                        let c = (popped[2], popped_types[2].clone());
+                        stack.push(c.clone());
+                        stack.push(a);
+                        stack.push(b);
+                        stack.push(c);
                     }
                 }
                 0x5c => {
-                    let values = pop_expr_stack(&mut stack, 2);
-                    if values.len() == 2 {
-                        push(&mut stack, values[0]);
-                        push(&mut stack, values[1]);
-                        push(&mut stack, values[0]);
-                        push(&mut stack, values[1]);
+                    let (sources, tys) = pop_expr_stack(&mut stack, 2);
+                    popped = sources;
+                    popped_types = tys;
+                    if popped.len() == 2 {
+                        let a = (popped[0], popped_types[0].clone());
+                        let b = (popped[1], popped_types[1].clone());
+                        stack.push(a.clone());
+                        stack.push(b.clone());
+                        stack.push(a);
+                        stack.push(b);
                     }
                 }
                 0x5d => {
-                    let values = pop_expr_stack(&mut stack, 3);
-                    if values.len() == 3 {
-                        push(&mut stack, values[1]);
-                        push(&mut stack, values[2]);
-                        push(&mut stack, values[0]);
-                        push(&mut stack, values[1]);
-                        push(&mut stack, values[2]);
+                    let (sources, tys) = pop_expr_stack(&mut stack, 3);
+                    popped = sources;
+                    popped_types = tys;
+                    if popped.len() == 3 {
+                        let a = (popped[0], popped_types[0].clone());
+                        let b = (popped[1], popped_types[1].clone());
+                        let c = (popped[2], popped_types[2].clone());
+                        stack.push(b.clone());
+                        stack.push(c.clone());
+                        stack.push(a);
+                        stack.push(b);
+                        stack.push(c);
                     }
                 }
                 0x5e => {
-                    let values = pop_expr_stack(&mut stack, 4);
-                    if values.len() == 4 {
-                        push(&mut stack, values[2]);
-                        push(&mut stack, values[3]);
-                        push(&mut stack, values[0]);
-                        push(&mut stack, values[1]);
-                        push(&mut stack, values[2]);
-                        push(&mut stack, values[3]);
+                    let (sources, tys) = pop_expr_stack(&mut stack, 4);
+                    popped = sources;
+                    popped_types = tys;
+                    if popped.len() == 4 {
+                        let a = (popped[0], popped_types[0].clone());
+                        let b = (popped[1], popped_types[1].clone());
+                        let c = (popped[2], popped_types[2].clone());
+                        let d = (popped[3], popped_types[3].clone());
+                        stack.push(c.clone());
+                        stack.push(d.clone());
+                        stack.push(a);
+                        stack.push(b);
+                        stack.push(c);
+                        stack.push(d);
                     }
                 }
                 0x5f => {
-                    let values = pop_expr_stack(&mut stack, 2);
-                    if values.len() == 2 {
-                        push(&mut stack, values[1]);
-                        push(&mut stack, values[0]);
+                    let (sources, tys) = pop_expr_stack(&mut stack, 2);
+                    popped = sources;
+                    popped_types = tys;
+                    if popped.len() == 2 {
+                        let a = (popped[0], popped_types[0].clone());
+                        let b = (popped[1], popped_types[1].clone());
+                        stack.push(b);
+                        stack.push(a);
                     }
                 }
-                0x60..=0x73 | 0x78..=0x83 | 0x94..=0x98 => {
-                    popped = pop_expr_stack(&mut stack, 2);
-                    push(&mut stack, Some(idx));
+                0x60..=0x73 => {
+                    let (sources, tys) = pop_expr_stack(&mut stack, 2);
+                    popped = sources;
+                    popped_types = tys;
+                    result_type = Some(
+                        match (*op - 0x60) % 4 {
+                            0 => "I",
+                            1 => "J",
+                            2 => "F",
+                            _ => "D",
+                        }
+                        .into(),
+                    );
+                    push_result = true;
                 }
-                0x74..=0x77 | 0x85..=0x93 => {
-                    popped = pop_expr_stack(&mut stack, 1);
-                    push(&mut stack, Some(idx));
+                0x74..=0x77 => {
+                    let (sources, tys) = pop_expr_stack(&mut stack, 1);
+                    popped = sources;
+                    popped_types = tys;
+                    result_type = Some(
+                        match *op {
+                            0x74 => "I",
+                            0x75 => "J",
+                            0x76 => "F",
+                            _ => "D",
+                        }
+                        .into(),
+                    );
+                    push_result = true;
+                }
+                0x78..=0x7d => {
+                    let (sources, tys) = pop_expr_stack(&mut stack, 2);
+                    popped = sources;
+                    popped_types = tys;
+                    result_type = Some(if (*op - 0x78) % 2 == 0 { "I" } else { "J" }.into());
+                    push_result = true;
+                }
+                0x7e..=0x83 => {
+                    let (sources, tys) = pop_expr_stack(&mut stack, 2);
+                    popped = sources;
+                    popped_types = tys;
+                    result_type = Some(if (*op - 0x7e) % 2 == 0 { "I" } else { "J" }.into());
+                    push_result = true;
+                }
+                0x85..=0x93 => {
+                    let (sources, tys) = pop_expr_stack(&mut stack, 1);
+                    popped = sources;
+                    popped_types = tys;
+                    result_type = Some(
+                        match *op {
+                            0x85 => "J",
+                            0x86 => "F",
+                            0x87 => "D",
+                            0x88 => "I",
+                            0x89 => "F",
+                            0x8a => "D",
+                            0x8b => "I",
+                            0x8c => "J",
+                            0x8d => "D",
+                            0x8e => "I",
+                            0x8f => "J",
+                            0x90 => "F",
+                            0x91 => "B",
+                            0x92 => "C",
+                            _ => "S",
+                        }
+                        .into(),
+                    );
+                    push_result = true;
+                }
+                0x94..=0x98 => {
+                    let (sources, tys) = pop_expr_stack(&mut stack, 2);
+                    popped = sources;
+                    popped_types = tys;
+                    result_type = Some("I".into());
+                    push_result = true;
                 }
                 0x99..=0x9e => {
-                    popped = pop_expr_stack(&mut stack, 1);
+                    let (sources, tys) = pop_expr_stack(&mut stack, 1);
+                    popped = sources;
+                    popped_types = tys;
                 }
                 0x9f..=0xa6 => {
-                    popped = pop_expr_stack(&mut stack, 2);
+                    let (sources, tys) = pop_expr_stack(&mut stack, 2);
+                    popped = sources;
+                    popped_types = tys;
                 }
                 0xa7..=0xab => {}
                 0xac..=0xb0 => {
-                    popped = pop_expr_stack(&mut stack, 1);
+                    let (sources, tys) = pop_expr_stack(&mut stack, 1);
+                    popped = sources;
+                    popped_types = tys;
                 }
                 0xb1 => {}
                 0xbe => {
-                    popped = pop_expr_stack(&mut stack, 1);
-                    push(&mut stack, Some(idx));
+                    let (sources, tys) = pop_expr_stack(&mut stack, 1);
+                    popped = sources;
+                    popped_types = tys;
+                    result_type = Some("I".into());
+                    push_result = true;
                 }
                 0xbf | 0xc2 | 0xc3 => {
-                    popped = pop_expr_stack(&mut stack, 1);
+                    let (sources, tys) = pop_expr_stack(&mut stack, 1);
+                    popped = sources;
+                    popped_types = tys;
                 }
                 _ => {}
             },
-            Insn::Byte(0x10, _) | Insn::Short(0x11, _) | Insn::Ldc(_) | Insn::Ldc2W(_) => {
-                push(&mut stack, Some(idx));
+            Insn::Byte(0x10, _) | Insn::Short(0x11, _) => {
+                result_type = Some("I".into());
+                push_result = true;
             }
-            Insn::Byte(0xbc, _) => {
-                popped = pop_expr_stack(&mut stack, 1);
-                push(&mut stack, Some(idx));
+            Insn::Ldc(index) | Insn::Ldc2W(index) => {
+                result_type = constant_pool_type(class, *index);
+                push_result = true;
             }
-            Insn::Local(op, _) => {
+            Insn::Byte(0xbc, atype) => {
+                let (sources, tys) = pop_expr_stack(&mut stack, 1);
+                popped = sources;
+                popped_types = tys;
+                result_type = newarray_type(*atype).map(str::to_owned);
+                push_result = true;
+            }
+            Insn::Local(op, local_slot) => {
                 if (0x15..=0x19).contains(op) {
-                    push(&mut stack, Some(idx));
+                    result_type = local_types
+                        .get(local_slot)
+                        .cloned()
+                        .flatten()
+                        .or_else(|| Some(local_default_type(*op).to_owned()));
+                    push_result = true;
                 } else if (0x36..=0x3a).contains(op) {
-                    popped = pop_expr_stack(&mut stack, 1);
+                    let (sources, tys) = pop_expr_stack(&mut stack, 1);
+                    popped = sources;
+                    popped_types = tys;
+                    let ty = popped_types
+                        .first()
+                        .cloned()
+                        .flatten()
+                        .unwrap_or_else(|| local_default_type(*op).to_owned());
+                    local_types.insert(*local_slot, Some(ty));
                 }
             }
             Insn::Iinc(_, _) => {}
             Insn::Branch(op, _) => {
                 if (0x99..=0x9e).contains(op) || matches!(op, 0xc6 | 0xc7) {
-                    popped = pop_expr_stack(&mut stack, 1);
+                    let (sources, tys) = pop_expr_stack(&mut stack, 1);
+                    popped = sources;
+                    popped_types = tys;
                 } else if (0x9f..=0xa6).contains(op) {
-                    popped = pop_expr_stack(&mut stack, 2);
+                    let (sources, tys) = pop_expr_stack(&mut stack, 2);
+                    popped = sources;
+                    popped_types = tys;
                 }
             }
             Insn::TableSwitch { .. } | Insn::LookupSwitch { .. } => {
-                popped = pop_expr_stack(&mut stack, 1);
+                let (sources, tys) = pop_expr_stack(&mut stack, 1);
+                popped = sources;
+                popped_types = tys;
             }
             Insn::Invoke(op, constant, _) => {
                 if *op == 0xba {
-                    push(&mut stack, Some(idx));
+                    if let Some(desc) = invokedynamic_call_desc(class, *constant)? {
+                        let sig = parse_method_desc(&desc)?;
+                        let (sources, tys) = pop_expr_stack(&mut stack, sig.args.len());
+                        popped = sources;
+                        popped_types = tys;
+                        if sig.ret != "V" {
+                            result_type = Some(sig.ret);
+                            push_result = true;
+                        }
+                    } else {
+                        result_type = Some("Ljava/lang/Object;".into());
+                        push_result = true;
+                    }
                 } else {
                     let (_, _, desc) = resolve_method_ref(class, *constant)?;
                     let sig = parse_method_desc(&desc)?;
                     let count = sig.args.len() + usize::from(*op != 0xb8);
-                    popped = pop_expr_stack(&mut stack, count);
+                    let (sources, tys) = pop_expr_stack(&mut stack, count);
+                    popped = sources;
+                    popped_types = tys;
                     if sig.ret != "V" {
-                        push(&mut stack, Some(idx));
+                        result_type = Some(sig.ret);
+                        push_result = true;
                     }
                 }
             }
             Insn::Cp(op, constant) => match *op {
-                0xb2 => push(&mut stack, Some(idx)),
-                0xb3 => popped = pop_expr_stack(&mut stack, 1),
+                0xb2 => {
+                    let (_, _, desc) = resolve_field_ref(class, *constant)?;
+                    result_type = Some(desc);
+                    push_result = true;
+                }
+                0xb3 => {
+                    let (sources, tys) = pop_expr_stack(&mut stack, 1);
+                    popped = sources;
+                    popped_types = tys;
+                }
                 0xb4 => {
-                    popped = pop_expr_stack(&mut stack, 1);
-                    push(&mut stack, Some(idx));
+                    let (sources, tys) = pop_expr_stack(&mut stack, 1);
+                    popped = sources;
+                    popped_types = tys;
+                    let (_, _, desc) = resolve_field_ref(class, *constant)?;
+                    result_type = Some(desc);
+                    push_result = true;
                 }
-                0xb5 => popped = pop_expr_stack(&mut stack, 2),
-                0xbb => push(&mut stack, Some(idx)),
-                0xbd | 0xc0 | 0xc1 => {
-                    popped = pop_expr_stack(&mut stack, 1);
-                    push(&mut stack, Some(idx));
+                0xb5 => {
+                    let (sources, tys) = pop_expr_stack(&mut stack, 2);
+                    popped = sources;
+                    popped_types = tys;
                 }
-                _ => {
-                    let _ = constant;
+                0xbb => {
+                    let owner = class.class_name(*constant as usize)?;
+                    result_type = Some(format!("L{owner};"));
+                    push_result = true;
                 }
+                0xbd => {
+                    let (sources, tys) = pop_expr_stack(&mut stack, 1);
+                    popped = sources;
+                    popped_types = tys;
+                    let owner = class.class_name(*constant as usize)?;
+                    result_type = Some(if owner.starts_with('[') {
+                        format!("[{owner}")
+                    } else {
+                        format!("[L{owner};")
+                    });
+                    push_result = true;
+                }
+                0xc0 => {
+                    let (sources, tys) = pop_expr_stack(&mut stack, 1);
+                    popped = sources;
+                    popped_types = tys;
+                    let owner = class.class_name(*constant as usize)?;
+                    result_type = Some(if owner.starts_with('[') {
+                        owner
+                    } else {
+                        format!("L{owner};")
+                    });
+                    push_result = true;
+                }
+                0xc1 => {
+                    let (sources, tys) = pop_expr_stack(&mut stack, 1);
+                    popped = sources;
+                    popped_types = tys;
+                    result_type = Some("Z".into());
+                    push_result = true;
+                }
+                _ => {}
             },
-            Insn::MultiANewArray(_, dims) => {
-                popped = pop_expr_stack(&mut stack, *dims as usize);
-                push(&mut stack, Some(idx));
+            Insn::MultiANewArray(constant, dims) => {
+                let (sources, tys) = pop_expr_stack(&mut stack, *dims as usize);
+                popped = sources;
+                popped_types = tys;
+                result_type = Some(class.class_name(*constant as usize)?);
+                push_result = true;
             }
             _ => {}
         }
-        if popped.is_empty() && before_len > 0 {
-            // no inputs consumed
+        if push_result {
+            stack.push((Some(idx), result_type.clone()));
         }
         inputs.push(popped);
-        pushed.push(pushed_values.drain(..).collect());
+        input_types.push(popped_types);
+        types.push(result_type);
         if matches!(
             insn,
             Insn::Op(0xa7 | 0xaa | 0xab | 0xac | 0xad | 0xae | 0xaf | 0xb0 | 0xb1 | 0xbf)
         ) || matches!(insn, Insn::Branch(0xa7 | 0xc8, _))
+            || matches!(insn, Insn::TableSwitch { .. } | Insn::LookupSwitch { .. })
         {
             stack.clear();
         }
     }
-    Ok(ExprFlow { inputs, pushed })
+    Ok(ExprFlow {
+        inputs,
+        input_types,
+        types,
+    })
 }
 
 fn normalize_expr_type(name: &str) -> String {
@@ -7325,6 +7915,246 @@ fn expr_type_eq(left: &str, right: &str) -> bool {
     let right_simple = right.rsplit('/').next().unwrap_or(&right);
     (!left.contains('/') && left_simple == right_simple)
         || (!right.contains('/') && left_simple == right_simple)
+}
+
+#[derive(Clone, Debug)]
+struct InvokeDynamicInfo {
+    impl_tag: u8,
+    impl_owner: String,
+    impl_name: String,
+    impl_desc: String,
+}
+
+fn invokedynamic_info(class: &ClassFile, constant: u16) -> Result<Option<InvokeDynamicInfo>, String> {
+    let (bootstrap, nat) = match class.constants.get(constant as usize) {
+        Some(CpEntry::InvokeDynamic(bootstrap, nat)) => (*bootstrap, *nat),
+        _ => return Ok(None),
+    };
+    let _ = name_and_type(class, nat)?;
+    let table = BootstrapTable::read(class)?;
+    let Some((method_index, arguments)) = table.entries.get(bootstrap as usize) else {
+        return Ok(None);
+    };
+    let Some(CpEntry::MethodHandle(_, reference)) = class.constants.get(*method_index as usize) else {
+        return Ok(None);
+    };
+    let (bsm_owner, bsm_name, _) = match class.constants.get(*reference as usize) {
+        Some(CpEntry::Methodref(_, _)) | Some(CpEntry::InterfaceMethodref(_, _)) => {
+            resolve_method_ref(class, *reference)?
+        }
+        _ => return Ok(None),
+    };
+    if bsm_owner != "java/lang/invoke/LambdaMetafactory"
+        || !matches!(bsm_name.as_str(), "metafactory" | "altMetafactory")
+    {
+        return Ok(None);
+    }
+    let Some(handle_index) = arguments.get(1).copied() else {
+        return Ok(None);
+    };
+    let Some(CpEntry::MethodHandle(tag, reference)) = class.constants.get(handle_index as usize) else {
+        return Ok(None);
+    };
+    let (impl_owner, impl_name, impl_desc) = match class.constants.get(*reference as usize) {
+        Some(CpEntry::Methodref(_, _)) | Some(CpEntry::InterfaceMethodref(_, _)) => {
+            resolve_method_ref(class, *reference)?
+        }
+        _ => return Ok(None),
+    };
+    Ok(Some(InvokeDynamicInfo {
+        impl_tag: *tag,
+        impl_owner,
+        impl_name,
+        impl_desc,
+    }))
+}
+
+fn comparison_branch_arity(opcode: u8) -> Option<usize> {
+    match opcode {
+        0x9f..=0xa6 => Some(2),
+        0x99..=0x9e | 0xc6 | 0xc7 => Some(1),
+        _ => None,
+    }
+}
+
+fn comparison_operator_matches(opcode: u8, expr_op: &str) -> Option<bool> {
+    let (direct_op, direct_jump) = match opcode {
+        0x9f | 0xa5 | 0x99 | 0xc6 => ("==", true),
+        0xa0 | 0xa6 | 0x9a | 0xc7 => ("!=", true),
+        0xa1 | 0x9b => ("<", true),
+        0xa2 | 0x9c => (">=", true),
+        0xa3 | 0x9d => (">", true),
+        0xa4 | 0x9e => ("<=", true),
+        _ => return None,
+    };
+    let inverse = match direct_op {
+        "==" => "!=",
+        "!=" => "==",
+        "<" => ">=",
+        ">=" => "<",
+        ">" => "<=",
+        "<=" => ">",
+        _ => return None,
+    };
+    if expr_op == direct_op {
+        Some(direct_jump)
+    } else if expr_op == inverse {
+        Some(!direct_jump)
+    } else {
+        None
+    }
+}
+
+fn expanded_branch_opcode(opcode: u8) -> Option<u8> {
+    match opcode {
+        0x99..=0x9e => Some(opcode + 6),
+        0xc6 => Some(0xa5),
+        0xc7 => Some(0xa6),
+        0x9f..=0xa6 => Some(opcode),
+        _ => None,
+    }
+}
+
+fn comparison_cmp_compatible(cmp_opcode: u8, expr_op: &str) -> bool {
+    match cmp_opcode {
+        0x94 => true,
+        0x95 | 0x97 => matches!(expr_op, "==" | "!=" | ">" | ">="),
+        0x96 | 0x98 => matches!(expr_op, "==" | "!=" | "<" | "<="),
+        _ => false,
+    }
+}
+
+fn comparison_operand_types(
+    flow: &ExprFlow,
+    pos: usize,
+    opcode: u8,
+) -> (String, String) {
+    let input_types = flow.input_types.get(pos);
+    let first = input_types
+        .and_then(|types| types.first())
+        .cloned()
+        .flatten();
+    let second = input_types
+        .and_then(|types| types.get(1))
+        .cloned()
+        .flatten();
+    match opcode {
+        0x9f..=0xa4 => {
+            let left = first.unwrap_or_else(|| "I".into());
+            let right = second.unwrap_or_else(|| left.clone());
+            (left, right)
+        }
+        0xa5 | 0xa6 | 0xc6 | 0xc7 => (
+            "Ljava/lang/Object;".into(),
+            "Ljava/lang/Object;".into(),
+        ),
+        0x99..=0x9e => (first.unwrap_or_else(|| "I".into()), "I".into()),
+        0x94 => ("J".into(), "J".into()),
+        0x95 | 0x96 => ("F".into(), "F".into()),
+        0x97 | 0x98 => ("D".into(), "D".into()),
+        _ => ("Ljava/lang/Object;".into(), "Ljava/lang/Object;".into()),
+    }
+}
+
+#[derive(Clone, Debug)]
+struct ComparisonSite {
+    position: usize,
+    branch_pos: usize,
+    cmp_opcode: Option<u8>,
+    branch_opcode: u8,
+    eval_branch_opcode: u8,
+    jump_on_true: bool,
+    left_type: String,
+    right_type: String,
+    stack_arity: usize,
+    missing_constant: Option<ConstantKind>,
+}
+
+fn comparison_site_at(
+    class: &ClassFile,
+    decoded: &DecodedCode,
+    flow: &ExprFlow,
+    pos: usize,
+    expr_op: &str,
+) -> Result<Option<ComparisonSite>, String> {
+    match decoded.insns.get(pos) {
+        Some(Insn::Branch(opcode, _)) => {
+            let Some(arity) = comparison_branch_arity(*opcode) else {
+                return Ok(None);
+            };
+            let Some(jump_on_true) = comparison_operator_matches(*opcode, expr_op) else {
+                return Ok(None);
+            };
+            let (left_type, right_type) = comparison_operand_types(flow, pos, *opcode);
+            let missing_constant = if arity == 1 {
+                if matches!(opcode, 0xc6 | 0xc7) {
+                    Some(ConstantKind::Null)
+                } else {
+                    Some(ConstantKind::Int(0))
+                }
+            } else {
+                None
+            };
+            Ok(Some(ComparisonSite {
+                position: pos,
+                branch_pos: pos,
+                cmp_opcode: None,
+                branch_opcode: *opcode,
+                eval_branch_opcode: expanded_branch_opcode(*opcode).unwrap_or(*opcode),
+                jump_on_true,
+                left_type,
+                right_type,
+                stack_arity: arity,
+                missing_constant,
+            }))
+        }
+        Some(Insn::Op(cmp_opcode)) if (0x94..=0x98).contains(cmp_opcode) => {
+            let Some(branch_pos) = (pos + 1..decoded.insns.len()).find(|index| {
+                matches!(decoded.insns.get(*index), Some(Insn::Branch(op, _)) if (0x99..=0x9e).contains(op))
+                    && (flow
+                        .inputs
+                        .get(*index)
+                        .is_some_and(|inputs| inputs.iter().any(|input| *input == Some(pos)))
+                        || *index == pos + 1)
+            }) else {
+                return Ok(None);
+            };
+            let Some(Insn::Branch(branch_opcode, _)) = decoded.insns.get(branch_pos) else {
+                return Ok(None);
+            };
+            if !comparison_cmp_compatible(*cmp_opcode, expr_op) {
+                return Ok(None);
+            }
+            let Some(jump_on_true) = comparison_operator_matches(*branch_opcode, expr_op) else {
+                return Ok(None);
+            };
+            let (left_type, right_type) = comparison_operand_types(flow, pos, *cmp_opcode);
+            Ok(Some(ComparisonSite {
+                position: pos,
+                branch_pos,
+                cmp_opcode: Some(*cmp_opcode),
+                branch_opcode: *branch_opcode,
+                eval_branch_opcode: *branch_opcode,
+                jump_on_true,
+                left_type,
+                right_type,
+                stack_arity: 2,
+                missing_constant: None,
+            }))
+        }
+        _ => {
+            let _ = class;
+            Ok(None)
+        }
+    }
+}
+
+fn expr_is_zero(expr: &Expr) -> bool {
+    matches!(expr, Expr::Int(0) | Expr::Bool(false))
+}
+
+fn expr_is_null(expr: &Expr) -> bool {
+    matches!(expr, Expr::Null)
 }
 
 struct ExprMatcher<'a> {
@@ -7457,6 +8287,337 @@ impl<'a> ExprMatcher<'a> {
                 .iter()
                 .any(|expected| expr_type_eq(expected, ty))
         })
+    }
+
+    fn invokedynamic_member_matches(&self, id: &str, idx: usize) -> Result<bool, String> {
+        let Some(Insn::Invoke(0xba, constant, _)) = self.decoded.insns.get(idx) else {
+            return Ok(false);
+        };
+        let Some(info) = invokedynamic_info(self.target, *constant)? else {
+            return Ok(false);
+        };
+        if id == "?" {
+            return Ok(true);
+        }
+        let defs: Vec<&DefinitionInfo> = self
+            .definitions
+            .iter()
+            .filter(|definition| definition.id == id)
+            .collect();
+        if defs.is_empty() {
+            return Ok(info.impl_name == id);
+        }
+        for definition in defs {
+            for selector in &definition.methods {
+                let parsed = parse_selector(selector, Quantifier::single())?;
+                if selector_matches_ref(&parsed, &info.impl_owner, &info.impl_name, &info.impl_desc) {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
+    }
+
+    fn match_comparison(
+        &self,
+        op: &str,
+        left: &Expr,
+        right: &Expr,
+        idx: usize,
+        captures: &mut Vec<usize>,
+    ) -> Result<bool, String> {
+        match self.decoded.insns.get(idx) {
+            Some(Insn::Branch(opcode, _)) => {
+                let Some(arity) = comparison_branch_arity(*opcode) else {
+                    return Ok(false);
+                };
+                if comparison_operator_matches(*opcode, op).is_none() {
+                    return Ok(false);
+                }
+                let inputs = &self.flow.inputs[idx];
+                if inputs.len() != arity {
+                    return Ok(false);
+                }
+                if arity == 2 {
+                    let mut temp = Vec::new();
+                    if !self.match_input(left, inputs[0], &mut temp)?
+                        || !self.match_input(right, inputs[1], &mut temp)?
+                    {
+                        return Ok(false);
+                    }
+                    captures.extend(temp);
+                    Ok(true)
+                } else {
+                    let input = inputs[0];
+                    let mut temp = Vec::new();
+                    let matched = if matches!(opcode, 0xc6 | 0xc7) {
+                        if expr_is_null(right) {
+                            self.match_input(left, input, &mut temp)?
+                        } else if expr_is_null(left) {
+                            self.match_input(right, input, &mut temp)?
+                        } else {
+                            false
+                        }
+                    } else if expr_is_zero(right) {
+                        self.match_input(left, input, &mut temp)?
+                    } else if expr_is_zero(left) {
+                        self.match_input(right, input, &mut temp)?
+                    } else {
+                        false
+                    };
+                    if matched {
+                        captures.extend(temp);
+                        Ok(true)
+                    } else {
+                        Ok(false)
+                    }
+                }
+            }
+            Some(Insn::Op(cmp_opcode)) if (0x94..=0x98).contains(cmp_opcode) => {
+                let Some(branch_pos) = (idx + 1..self.decoded.insns.len()).find(|index| {
+                    matches!(self.decoded.insns.get(*index), Some(Insn::Branch(op, _)) if (0x99..=0x9e).contains(op))
+                        && (self
+                            .flow
+                            .inputs
+                            .get(*index)
+                            .is_some_and(|inputs| inputs.iter().any(|input| *input == Some(idx)))
+                            || *index == idx + 1)
+                }) else {
+                    return Ok(false);
+                };
+                let Some(Insn::Branch(branch_opcode, _)) = self.decoded.insns.get(branch_pos) else {
+                    return Ok(false);
+                };
+                if !comparison_cmp_compatible(*cmp_opcode, op)
+                    || comparison_operator_matches(*branch_opcode, op).is_none()
+                {
+                    return Ok(false);
+                }
+                let inputs = &self.flow.inputs[idx];
+                if inputs.len() != 2 {
+                    return Ok(false);
+                }
+                let mut temp = Vec::new();
+                if !self.match_input(left, inputs[0], &mut temp)?
+                    || !self.match_input(right, inputs[1], &mut temp)?
+                {
+                    return Ok(false);
+                }
+                captures.extend(temp);
+                Ok(true)
+            }
+            _ => Ok(false),
+        }
+    }
+
+    fn match_array_creation(
+        &self,
+        type_name: &str,
+        dims: &[Option<Expr>],
+        init: &Option<Vec<Expr>>,
+        idx: usize,
+        captures: &mut Vec<usize>,
+    ) -> Result<bool, String> {
+        let (element_type, creation_dims, input_count, is_multi) = match self.decoded.insns.get(idx) {
+            Some(Insn::Byte(0xbc, atype)) => {
+                let Some(desc) = newarray_type(*atype) else {
+                    return Ok(false);
+                };
+                (desc.trim_start_matches('[').to_owned(), 1usize, 1usize, false)
+            }
+            Some(Insn::Cp(0xbd, constant)) => {
+                let owner = self.target.class_name(*constant as usize)?;
+                let base = owner.trim_start_matches('[');
+                let element = if base.starts_with('L') || base.starts_with('[') || base.len() == 1 {
+                    base.to_owned()
+                } else {
+                    format!("L{base};")
+                };
+                let creation_dims = self
+                    .flow
+                    .types
+                    .get(idx)
+                    .and_then(|ty| ty.as_deref())
+                    .map(|ty| ty.matches('[').count())
+                    .unwrap_or(1);
+                (element, creation_dims, 1usize, false)
+            }
+            Some(Insn::MultiANewArray(constant, dims_count)) => {
+                let desc = self.target.class_name(*constant as usize)?;
+                let element = desc.trim_start_matches('[').to_owned();
+                (
+                    element,
+                    desc.matches('[').count(),
+                    *dims_count as usize,
+                    true,
+                )
+            }
+            _ => return Ok(false),
+        };
+        if !self.type_matches(type_name, &element_type) {
+            return Ok(false);
+        }
+        let inputs = &self.flow.inputs[idx];
+        if let Some(values) = init {
+            if is_multi || inputs.len() != 1 {
+                return Ok(false);
+            }
+            let Some(ConstantKind::Int(length)) = self.constant_at(inputs[0].unwrap_or(usize::MAX))? else {
+                return Ok(false);
+            };
+            if length < 0 || length as usize != values.len() {
+                return Ok(false);
+            }
+            if values.is_empty() {
+                return Ok(true);
+            }
+            let mut stores: Vec<(i32, usize)> = Vec::new();
+            for j in idx + 1..self.decoded.insns.len() {
+                let Some(Insn::Op(op)) = self.decoded.insns.get(j) else {
+                    continue;
+                };
+                if !(0x4f..=0x56).contains(op) {
+                    continue;
+                }
+                let store_inputs = &self.flow.inputs[j];
+                if store_inputs.len() != 3 || store_inputs[0] != Some(idx) {
+                    continue;
+                }
+                let Some(index_input) = store_inputs[1] else {
+                    continue;
+                };
+                let Some(ConstantKind::Int(index)) = self.constant_at(index_input)? else {
+                    continue;
+                };
+                let Some(value_input) = store_inputs[2] else {
+                    continue;
+                };
+                stores.push((index, value_input));
+            }
+            stores.sort_by_key(|(index, _)| *index);
+            if stores.len() != values.len() {
+                return Ok(false);
+            }
+            let mut temp = Vec::new();
+            for (expected_index, (index, value_input)) in stores.iter().enumerate() {
+                if *index != expected_index as i32 {
+                    return Ok(false);
+                }
+                if !self.match_input(&values[expected_index], Some(*value_input), &mut temp)? {
+                    return Ok(false);
+                }
+            }
+            captures.extend(temp);
+            Ok(true)
+        } else {
+            if dims.is_empty() {
+                return Ok(false);
+            }
+            if is_multi {
+                if dims.len() < input_count || inputs.len() != input_count {
+                    return Ok(false);
+                }
+                let mut temp = Vec::new();
+                for (i, dim) in dims.iter().enumerate() {
+                    if i < input_count {
+                        let Some(expr) = dim else {
+                            return Ok(false);
+                        };
+                        if !self.match_input(expr, inputs[i], &mut temp)? {
+                            return Ok(false);
+                        }
+                    } else if dim.is_some() {
+                        return Ok(false);
+                    }
+                }
+                captures.extend(temp);
+                Ok(true)
+            } else {
+                if inputs.len() != 1 || creation_dims != dims.len() {
+                    return Ok(false);
+                }
+                let Some(Some(expr)) = dims.first() else {
+                    return Ok(false);
+                };
+                if dims.iter().skip(1).any(|dim| dim.is_some()) {
+                    return Ok(false);
+                }
+                let mut temp = Vec::new();
+                if !self.match_input(expr, inputs[0], &mut temp)? {
+                    return Ok(false);
+                }
+                captures.extend(temp);
+                Ok(true)
+            }
+        }
+    }
+
+    fn match_method_reference(
+        &self,
+        receiver: &Option<Box<Expr>>,
+        name: &str,
+        idx: usize,
+        captures: &mut Vec<usize>,
+    ) -> Result<bool, String> {
+        let Some(Insn::Invoke(0xba, constant, _)) = self.decoded.insns.get(idx) else {
+            return Ok(false);
+        };
+        let Some(info) = invokedynamic_info(self.target, *constant)? else {
+            return Ok(false);
+        };
+        let captured = self.flow.inputs[idx].len();
+        let is_current = info.impl_owner == self.target_name;
+        let free = match info.impl_tag {
+            0x06 => true,
+            0x05 | 0x09 => captured == 0,
+            0x07 => is_current && captured == 0,
+            _ => false,
+        };
+        let bound = match info.impl_tag {
+            0x05 | 0x09 => captured > 0,
+            0x07 => is_current && captured > 0,
+            _ => false,
+        };
+        match receiver {
+            None => {
+                if !free || !self.invokedynamic_member_matches(name, idx)? {
+                    return Ok(false);
+                }
+                Ok(true)
+            }
+            Some(receiver) => {
+                if !bound || !self.invokedynamic_member_matches(name, idx)? {
+                    return Ok(false);
+                }
+                let inputs = &self.flow.inputs[idx];
+                if inputs.len() != 1 {
+                    return Ok(false);
+                }
+                let mut temp = Vec::new();
+                if !self.match_input(receiver, inputs[0], &mut temp)? {
+                    return Ok(false);
+                }
+                captures.extend(temp);
+                Ok(true)
+            }
+        }
+    }
+
+    fn match_constructor_reference(
+        &self,
+        type_name: &str,
+        idx: usize,
+    ) -> Result<bool, String> {
+        let Some(Insn::Invoke(0xba, constant, _)) = self.decoded.insns.get(idx) else {
+            return Ok(false);
+        };
+        let Some(info) = invokedynamic_info(self.target, *constant)? else {
+            return Ok(false);
+        };
+        if info.impl_tag != 0x08 || !self.flow.inputs[idx].is_empty() {
+            return Ok(false);
+        }
+        Ok(self.type_matches(type_name, &info.impl_owner))
     }
 
     fn match_input(
@@ -7758,6 +8919,20 @@ impl<'a> ExprMatcher<'a> {
                 captures.extend(temp);
                 Ok(true)
             }
+            Expr::Comparison { op, left, right } => {
+                self.match_comparison(op, left, right, idx, captures)
+            }
+            Expr::ArrayCreation {
+                type_name,
+                dims,
+                init,
+            } => self.match_array_creation(type_name, dims, init, idx, captures),
+            Expr::MethodReference { receiver, name } => {
+                self.match_method_reference(receiver, name, idx, captures)
+            }
+            Expr::ConstructorReference { type_name } => {
+                self.match_constructor_reference(type_name, idx)
+            }
             Expr::Binary { op, left, right } => {
                 let Some(Insn::Op(opcode)) = self.decoded.insns.get(idx) else {
                     return Ok(false);
@@ -7796,20 +8971,55 @@ impl<'a> ExprMatcher<'a> {
                 let Some(Insn::Op(opcode)) = self.decoded.insns.get(idx) else {
                     return Ok(false);
                 };
-                let matches_op = op == "-" && (0x74..=0x77).contains(opcode);
-                if !matches_op {
-                    return Ok(false);
+                if op == "-" {
+                    if !(0x74..=0x77).contains(opcode) {
+                        return Ok(false);
+                    }
+                    let inputs = &self.flow.inputs[idx];
+                    if inputs.len() != 1 {
+                        return Ok(false);
+                    }
+                    let mut temp = Vec::new();
+                    if !self.match_input(expr, inputs[0], &mut temp)? {
+                        return Ok(false);
+                    }
+                    captures.extend(temp);
+                    return Ok(true);
                 }
-                let inputs = &self.flow.inputs[idx];
-                if inputs.len() != 1 {
-                    return Ok(false);
+                if op == "~" {
+                    if !matches!(opcode, 0x82 | 0x83) {
+                        return Ok(false);
+                    }
+                    let inputs = &self.flow.inputs[idx];
+                    if inputs.len() != 2 {
+                        return Ok(false);
+                    }
+                    let is_minus_one = |input: Option<usize>| -> Result<bool, String> {
+                        let Some(input) = input else {
+                            return Ok(false);
+                        };
+                        Ok(matches!(
+                            self.constant_at(input)?,
+                            Some(ConstantKind::Int(-1)) | Some(ConstantKind::Long(-1))
+                        ))
+                    };
+                    let mut temp = Vec::new();
+                    let matched = if is_minus_one(inputs[1])? {
+                        self.match_input(expr, inputs[0], &mut temp)?
+                    } else if is_minus_one(inputs[0])? {
+                        self.match_input(expr, inputs[1], &mut temp)?
+                    } else {
+                        false
+                    };
+                    if matched {
+                        captures.extend(temp);
+                        Ok(true)
+                    } else {
+                        Ok(false)
+                    }
+                } else {
+                    Ok(false)
                 }
-                let mut temp = Vec::new();
-                if !self.match_input(expr, inputs[0], &mut temp)? {
-                    return Ok(false);
-                }
-                captures.extend(temp);
-                Ok(true)
             }
             Expr::Cast { type_name, expr } => {
                 let Some(Insn::Cp(0xc0, constant)) = self.decoded.insns.get(idx) else {
@@ -7853,27 +9063,44 @@ impl<'a> ExprMatcher<'a> {
     }
 }
 
-fn find_expression_positions(
+#[derive(Clone, Debug)]
+struct ExpressionMatch {
+    position: usize,
+    comparison_op: Option<String>,
+}
+
+fn expression_comparison_op(expr: &Expr) -> Option<String> {
+    match expr {
+        Expr::Capturing(inner) => expression_comparison_op(inner),
+        Expr::Comparison { op, .. } => Some(op.clone()),
+        _ => None,
+    }
+}
+
+fn find_expression_matches(
     class: &ClassFile,
     target_method: &Method,
     decoded: &DecodedCode,
     at: &AtInfo,
     method: &MixinMethod,
     slice: Option<&SliceInfo>,
-) -> Result<Vec<usize>, String> {
+    resolver: Option<&SliceResolver>,
+) -> Result<Vec<ExpressionMatch>, String> {
     let id = at.id.as_str();
     let mut expressions = Vec::new();
     for expression in &method.expressions {
         if expression.id == id {
             for value in &expression.values {
-                expressions.push(parse_expression_string(value)?);
+                let parsed = parse_expression_string(value)?;
+                let comparison_op = expression_comparison_op(&parsed);
+                expressions.push((parsed, comparison_op));
             }
         }
     }
     if expressions.is_empty() {
         return Err(format!("no @Expression with id '{id}'"));
     }
-    let flow = build_expr_flow(class, decoded)?;
+    let flow = build_expr_flow(class, target_method, decoded)?;
     let matcher = ExprMatcher {
         target: class,
         target_method,
@@ -7882,29 +9109,54 @@ fn find_expression_positions(
         definitions: &method.definitions,
         target_name: class.this_name()?,
     };
-    let mut positions = Vec::new();
+    let mut matches: BTreeMap<usize, Option<String>> = BTreeMap::new();
     for idx in 0..decoded.insns.len() {
-        for expression in &expressions {
+        for (expression, comparison_op) in &expressions {
             let mut captures = Vec::new();
             if matcher.match_expr(expression, idx, &mut captures)? {
-                positions.extend(captures);
+                for position in captures {
+                    let entry = matches.entry(position).or_insert_with(|| comparison_op.clone());
+                    if entry.is_none() && comparison_op.is_some() {
+                        *entry = comparison_op.clone();
+                    }
+                }
             }
         }
     }
-    positions.sort_unstable();
-    positions.dedup();
+    let mut matches: Vec<ExpressionMatch> = matches
+        .into_iter()
+        .map(|(position, comparison_op)| ExpressionMatch {
+            position,
+            comparison_op,
+        })
+        .collect();
     if let Some(slice) = slice {
-        let (start, end) = slice_bounds(class, decoded, slice)?;
-        positions.retain(|position| *position >= start && *position <= end);
+        let (start, end) = slice_bounds(class, decoded, slice, resolver)?;
+        matches.retain(|item| item.position >= start && item.position <= end);
     }
     if at.ordinal >= 0 {
         let ordinal = at.ordinal as usize;
-        if ordinal >= positions.len() {
+        if ordinal >= matches.len() {
             return Err(format!("expression ordinal {ordinal} not found"));
         }
-        positions = vec![positions[ordinal]];
+        matches = vec![matches[ordinal].clone()];
     }
-    Ok(positions)
+    Ok(matches)
+}
+
+fn find_expression_positions(
+    class: &ClassFile,
+    target_method: &Method,
+    decoded: &DecodedCode,
+    at: &AtInfo,
+    method: &MixinMethod,
+    slice: Option<&SliceInfo>,
+    resolver: Option<&SliceResolver>,
+) -> Result<Vec<usize>, String> {
+    Ok(find_expression_matches(class, target_method, decoded, at, method, slice, resolver)?
+        .into_iter()
+        .map(|item| item.position)
+        .collect())
 }
 
 fn find_init_for_new(
@@ -7953,10 +9205,11 @@ fn find_new_positions(
     decoded: &DecodedCode,
     at: &AtInfo,
     slice: Option<&SliceInfo>,
+    resolver: Option<&SliceResolver>,
 ) -> Result<Vec<usize>, String> {
     let target_name = class.this_name()?;
     let bounds = match slice {
-        Some(slice) => Some(slice_bounds(class, decoded, slice)?),
+        Some(slice) => Some(slice_bounds(class, decoded, slice, resolver)?),
         None => None,
     };
     let mut class_arg = None;
@@ -8435,6 +9688,16 @@ fn rewrite_calls_to_method(
     }
 }
 
+fn mark_method_final(target: &mut ClassFile, index: usize) -> Result<(), String> {
+    let name = target.methods[index].name.clone();
+    let descriptor = target.methods[index].descriptor.clone();
+    let annotations = target.parse_annotations(&target.methods[index].attributes)?;
+    if annotations.iter().any(|annotation| annotation.kind == FINAL) {
+        return Ok(());
+    }
+    target.annotate_method(&name, &descriptor, Annotation::new(FINAL))
+}
+
 fn apply_mixin(
     target: &mut ClassFile,
     mixin: &MixinInfo,
@@ -8612,6 +9875,17 @@ fn apply_mixin(
             }
         }
         let unique = method.unique || iface_unique;
+        if method.intrinsic.is_some() {
+            if method.overwrite {
+                return Err("@Intrinsic is not compatible with @Overwrite".into());
+            }
+            if method.access & 0x0008 != 0 {
+                return Err("@Intrinsic method cannot be static".into());
+            }
+            if !soft_interface {
+                return Err("@Intrinsic method must be a prefixed interface method".into());
+            }
+        }
         if let Some(shadow_name) = &method.shadow {
             let found = find_method_with_aliases(
                 target,
@@ -9343,6 +10617,67 @@ fn apply_mixin(
             *group_counts.entry(name).or_default() += count;
         }
     }
+    let mut final_targets: HashSet<usize> = HashSet::new();
+    for (method, handler_name) in &injector_methods {
+        if !method.final_ {
+            continue;
+        }
+        let handler_desc = args_handler_descs
+            .get(&(method.name.clone(), method.descriptor.clone()))
+            .cloned()
+            .unwrap_or_else(|| method.descriptor.clone());
+        let mut selectors: Vec<(&[String], &[DescInfo])> = Vec::new();
+        for info in &method.injects {
+            selectors.push((&info.methods, &info.desc_targets));
+        }
+        for info in &method.redirects {
+            selectors.push((&info.methods, &info.desc_targets));
+        }
+        for info in &method.modify_variables {
+            selectors.push((&info.methods, &info.desc_targets));
+        }
+        for info in &method.modify_args {
+            selectors.push((&info.methods, &info.desc_targets));
+        }
+        for info in &method.modify_args_all {
+            selectors.push((&info.methods, &info.desc_targets));
+        }
+        for info in &method.modify_constants {
+            selectors.push((&info.methods, &info.desc_targets));
+        }
+        for info in &method.modify_receivers {
+            selectors.push((&info.methods, &info.desc_targets));
+        }
+        for info in &method.wrap_conditions {
+            selectors.push((&info.methods, &info.desc_targets));
+        }
+        for info in &method.modify_returns {
+            selectors.push((&info.methods, &info.desc_targets));
+        }
+        for info in &method.modify_expressions {
+            selectors.push((&info.methods, &info.desc_targets));
+        }
+        for info in &method.wrap_operations {
+            selectors.push((&info.methods, &info.desc_targets));
+        }
+        for info in &method.wrap_methods {
+            selectors.push((&info.methods, &info.desc_targets));
+        }
+        for (methods, desc_targets) in selectors {
+            let indices = select_methods_for(
+                target,
+                &class_names,
+                methods,
+                desc_targets,
+                handler_name,
+                &handler_desc,
+            )?;
+            final_targets.extend(indices);
+        }
+    }
+    for index in final_targets {
+        mark_method_final(target, index)?;
+    }
     for (name, count) in &group_counts {
         let mut min = 1usize;
         let mut max = usize::MAX;
@@ -9727,6 +11062,7 @@ fn apply_inject(
         for index in indices {
             ensure_share_slots_for_handler(target, index, mixin, method, ctx)?;
     let target_method = target.methods[index].clone();
+    let slice_resolver = SliceResolver { target_method: &target_method, method };
             let target_desc = target_method.descriptor.clone();
             let target_static = target_method.access & 0x0008 != 0;
             let target_method_name = target_method.name.clone();
@@ -9764,11 +11100,12 @@ fn apply_inject(
                         at,
                         slice,
                         ctx.redirects,
+                        Some(&slice_resolver),
                     )?,
-                    "FIELD" => find_field_positions(target, &decoded, at, slice)?,
-                    "CONSTANT" => find_constant_positions(target, &decoded, at, slice)?,
-                    "JUMP" => find_jump_positions(target, &decoded, at, slice)?,
-                    "NEW" => find_new_positions(target, &decoded, at, slice)?,
+                    "FIELD" => find_field_positions(target, &decoded, at, slice, Some(&slice_resolver))?,
+                    "CONSTANT" => find_constant_positions(target, &decoded, at, slice, Some(&slice_resolver))?,
+                    "JUMP" => find_jump_positions(target, &decoded, at, slice, Some(&slice_resolver))?,
+                    "NEW" => find_new_positions(target, &decoded, at, slice, Some(&slice_resolver))?,
                     "MIXINEXTRAS:EXPRESSION" => find_expression_positions(
                         target,
                         &target_method,
@@ -9776,10 +11113,11 @@ fn apply_inject(
                         at,
                         method,
                         slice,
+                        Some(&slice_resolver),
                     )?,
                     other => return Err(format!("unsupported inject point {other}")),
                 };
-                positions = filter_slice(target, &decoded, slice, positions)?;
+                positions = filter_slice(target, &decoded, slice, positions, Some(&slice_resolver))?;
                 let offset = at_shift_offset(at)?;
                 if offset != 0 {
                     if point == "RETURN" || point == "TAIL" {
@@ -9961,6 +11299,7 @@ fn apply_redirect(
         for index in indices {
             ensure_share_slots_for_handler(target, index, mixin, method, ctx)?;
     let target_method = target.methods[index].clone();
+    let slice_resolver = SliceResolver { target_method: &target_method, method };
             let target_desc = target_method.descriptor.clone();
             let target_static = target_method.access & 0x0008 != 0;
             let target_method_name = target_method.name.clone();
@@ -9984,9 +11323,10 @@ fn apply_redirect(
                         at,
                         slice,
                         ctx.redirects,
+                        Some(&slice_resolver),
                     )?,
-                    "FIELD" => find_field_positions(target, &decoded, at, slice)?,
-                    "NEW" => find_new_positions(target, &decoded, at, slice)?,
+                    "FIELD" => find_field_positions(target, &decoded, at, slice, Some(&slice_resolver))?,
+                    "NEW" => find_new_positions(target, &decoded, at, slice, Some(&slice_resolver))?,
                     "MIXINEXTRAS:EXPRESSION" => find_expression_positions(
                         target,
                         &target_method,
@@ -9994,6 +11334,7 @@ fn apply_redirect(
                         at,
                         method,
                         slice,
+                        Some(&slice_resolver),
                     )?,
                     other => return Err(format!("unsupported redirect point {other}")),
                 };
@@ -10251,6 +11592,7 @@ fn apply_modify_variable(
         for index in indices {
             ensure_share_slots_for_handler(target, index, mixin, method, ctx)?;
     let target_method = target.methods[index].clone();
+    let slice_resolver = SliceResolver { target_method: &target_method, method };
             let target_desc = target_method.descriptor.clone();
             let target_static = target_method.access & 0x0008 != 0;
             let target_method_name = target_method.name.clone();
@@ -10321,7 +11663,7 @@ fn apply_modify_variable(
                     other => return Err(format!("unsupported modify variable point {other}")),
                 };
                 let slice = select_slice(&info.slices, at, true)?;
-                positions = filter_slice(target, &decoded, slice, positions)?;
+                positions = filter_slice(target, &decoded, slice, positions, Some(&slice_resolver))?;
                 if offset != 0 {
                     if point == "RETURN" || point == "TAIL" {
                         return Err("shift on RETURN/TAIL is not supported".into());
@@ -10434,6 +11776,7 @@ fn apply_modify_arg(
         for index in indices {
             ensure_share_slots_for_handler(target, index, mixin, method, ctx)?;
     let target_method = target.methods[index].clone();
+    let slice_resolver = SliceResolver { target_method: &target_method, method };
             let target_desc = target_method.descriptor.clone();
             let target_static = target_method.access & 0x0008 != 0;
             let target_method_name = target_method.name.clone();
@@ -10458,6 +11801,7 @@ fn apply_modify_arg(
                     at,
                     slice,
                     ctx.redirects,
+                    Some(&slice_resolver),
                 )?;
                 injected += positions.len();
                 let mut next_local = decoded.max_locals;
@@ -10675,6 +12019,7 @@ fn apply_modify_args(
     for index in indices {
         ensure_share_slots_for_handler(target, index, mixin, method, ctx)?;
     let target_method = target.methods[index].clone();
+    let slice_resolver = SliceResolver { target_method: &target_method, method };
         let target_desc = target_method.descriptor.clone();
         let target_static = target_method.access & 0x0008 != 0;
         let target_method_name = target_method.name.clone();
@@ -10694,7 +12039,7 @@ fn apply_modify_args(
             let mut decoded = decode_code(&code)?;
             let super_call = find_super_call(target, &decoded, &target_method);
             let slice = select_slice(&info.slices, at, true)?;
-            let positions = find_invoke_positions(target, &decoded, at, slice, ctx.redirects)?;
+            let positions = find_invoke_positions(target, &decoded, at, slice, ctx.redirects, Some(&slice_resolver))?;
             injected += positions.len();
             let mut next_local = decoded.max_locals;
             for pos in positions.into_iter().rev() {
@@ -11000,6 +12345,7 @@ fn apply_modify_constant(
     for index in indices {
         ensure_share_slots_for_handler(target, index, mixin, method, ctx)?;
     let target_method = target.methods[index].clone();
+    let slice_resolver = SliceResolver { target_method: &target_method, method };
         let target_desc = target_method.descriptor.clone();
         let target_static = target_method.access & 0x0008 != 0;
         let target_method_name = target_method.name.clone();
@@ -11024,7 +12370,7 @@ fn apply_modify_constant(
                     continue;
                 }
                 if let Some(slice) = slice {
-                    let (start, end) = slice_bounds(target, &decoded, slice)?;
+                    let (start, end) = slice_bounds(target, &decoded, slice, Some(&slice_resolver))?;
                     if pos < start || pos > end {
                         continue;
                     }
@@ -11043,7 +12389,7 @@ fn apply_modify_constant(
                         continue;
                     }
                     if let Some(slice) = slice {
-                        let (start, end) = slice_bounds(target, &decoded, slice)?;
+                        let (start, end) = slice_bounds(target, &decoded, slice, Some(&slice_resolver))?;
                         if pos < start || pos > end {
                             continue;
                         }
@@ -11157,6 +12503,7 @@ fn apply_modify_receiver(
     for index in indices {
         ensure_share_slots_for_handler(target, index, mixin, method, ctx)?;
     let target_method = target.methods[index].clone();
+    let slice_resolver = SliceResolver { target_method: &target_method, method };
         let target_desc = target_method.descriptor.clone();
         let target_static = target_method.access & 0x0008 != 0;
         let target_method_name = target_method.name.clone();
@@ -11175,9 +12522,9 @@ fn apply_modify_receiver(
             let slice = select_slice(&info.slices, at, true)?;
             let positions = match point.as_str() {
                 "INVOKE" | "INVOKE_STRING" => {
-                    find_invoke_positions(target, &decoded, at, slice, ctx.redirects)?
+                    find_invoke_positions(target, &decoded, at, slice, ctx.redirects, Some(&slice_resolver))?
                 }
-                "FIELD" => find_field_positions(target, &decoded, at, slice)?,
+                "FIELD" => find_field_positions(target, &decoded, at, slice, Some(&slice_resolver))?,
                 "MIXINEXTRAS:EXPRESSION" => find_expression_positions(
                     target,
                     &target_method,
@@ -11185,6 +12532,7 @@ fn apply_modify_receiver(
                     at,
                     method,
                     slice,
+                    Some(&slice_resolver),
                 )?,
                 other => return Err(format!("unsupported modify receiver point {other}")),
             };
@@ -11340,6 +12688,7 @@ fn apply_wrap_with_condition(
     for index in indices {
         ensure_share_slots_for_handler(target, index, mixin, method, ctx)?;
     let target_method = target.methods[index].clone();
+    let slice_resolver = SliceResolver { target_method: &target_method, method };
         let target_desc = target_method.descriptor.clone();
         let target_static = target_method.access & 0x0008 != 0;
         let target_method_name = target_method.name.clone();
@@ -11358,9 +12707,9 @@ fn apply_wrap_with_condition(
             let slice = select_slice(&info.slices, at, true)?;
             let positions = match point.as_str() {
                 "INVOKE" | "INVOKE_STRING" => {
-                    find_invoke_positions(target, &decoded, at, slice, ctx.redirects)?
+                    find_invoke_positions(target, &decoded, at, slice, ctx.redirects, Some(&slice_resolver))?
                 }
-                "FIELD" => find_field_positions(target, &decoded, at, slice)?,
+                "FIELD" => find_field_positions(target, &decoded, at, slice, Some(&slice_resolver))?,
                 "MIXINEXTRAS:EXPRESSION" => find_expression_positions(
                     target,
                     &target_method,
@@ -11368,6 +12717,7 @@ fn apply_wrap_with_condition(
                     at,
                     method,
                     slice,
+                    Some(&slice_resolver),
                 )?,
                 other => return Err(format!("unsupported wrap with condition point {other}")),
             };
@@ -11529,6 +12879,7 @@ fn apply_modify_return(
         for index in indices {
             ensure_share_slots_for_handler(target, index, mixin, method, ctx)?;
     let target_method = target.methods[index].clone();
+    let slice_resolver = SliceResolver { target_method: &target_method, method };
             let target_desc = target_method.descriptor.clone();
             let target_static = target_method.access & 0x0008 != 0;
             let target_method_name = target_method.name.clone();
@@ -11563,6 +12914,7 @@ fn apply_modify_return(
                         at,
                         method,
                         slice,
+                        Some(&slice_resolver),
                     )?
                 } else {
                     filter_slice(
@@ -11570,6 +12922,7 @@ fn apply_modify_return(
                         &decoded,
                         slice,
                         select_return_positions(&decoded, at)?,
+                        Some(&slice_resolver),
                     )?
                 };
                 injected += positions.len();
@@ -11633,6 +12986,129 @@ fn apply_modify_return(
     Ok(injected)
 }
 
+fn replace_range(
+    insns: &mut Vec<Insn>,
+    handlers: &mut [DecodedHandler],
+    start: usize,
+    end: usize,
+    fragment: Vec<Insn>,
+) {
+    if start >= end || end > insns.len() {
+        return;
+    }
+    let old_len = end - start;
+    let new_len = fragment.len();
+    let adjust = |target: usize| -> usize {
+        if target <= start {
+            target
+        } else if target >= end {
+            target - old_len + new_len
+        } else {
+            start
+        }
+    };
+    for insn in insns.iter_mut() {
+        map_targets(insn, adjust);
+    }
+    for handler in handlers.iter_mut() {
+        handler.start = adjust(handler.start);
+        handler.end = if handler.end >= end {
+            handler.end - old_len + new_len
+        } else if handler.end > start {
+            start
+        } else {
+            handler.end
+        };
+        handler.target = adjust(handler.target);
+    }
+    let mut fragment = fragment;
+    for insn in &mut fragment {
+        map_targets(insn, |target| start + target);
+    }
+    let mut next = Vec::with_capacity(insns.len() - old_len + new_len);
+    next.extend_from_slice(&insns[..start]);
+    next.extend(fragment);
+    next.extend_from_slice(&insns[end..]);
+    *insns = next;
+}
+
+fn replace_range_with_branch_target(
+    insns: &mut Vec<Insn>,
+    handlers: &mut [DecodedHandler],
+    start: usize,
+    end: usize,
+    fragment: Vec<Insn>,
+    branch_offset: usize,
+    target: usize,
+) -> Result<(), String> {
+    let old_len = end - start;
+    let new_len = fragment.len();
+    let adjusted_target = if target >= end {
+        target - old_len + new_len
+    } else if target > start {
+        start
+    } else {
+        target
+    };
+    replace_range(insns, handlers, start, end, fragment);
+    let branch_index = start + branch_offset;
+    match insns.get_mut(branch_index) {
+        Some(Insn::Branch(_, slot)) => {
+            *slot = adjusted_target;
+            Ok(())
+        }
+        _ => Err("internal branch patch failed".into()),
+    }
+}
+
+fn emit_comparison_boolean_parts(
+    asm: &mut Asm,
+    cmp_opcode: Option<u8>,
+    branch_opcode: u8,
+    jump_on_true: bool,
+) {
+    if let Some(cmp) = cmp_opcode {
+        asm.emit(Insn::Op(cmp));
+    }
+    let branch_label = asm.label();
+    let done_label = asm.label();
+    asm.branch(branch_opcode, branch_label);
+    asm.emit(Insn::Op(if jump_on_true { 0x03 } else { 0x04 }));
+    asm.branch(0xa7, done_label);
+    asm.bind(branch_label);
+    asm.emit(Insn::Op(if jump_on_true { 0x04 } else { 0x03 }));
+    asm.bind(done_label);
+}
+
+fn emit_comparison_boolean(asm: &mut Asm, site: &ComparisonSite, use_eval_branch: bool) {
+    let branch_op = if use_eval_branch {
+        site.eval_branch_opcode
+    } else {
+        site.branch_opcode
+    };
+    emit_comparison_boolean_parts(asm, site.cmp_opcode, branch_op, site.jump_on_true);
+}
+
+fn array_creation_last_store(decoded: &DecodedCode, flow: &ExprFlow, pos: usize) -> Option<usize> {
+    let mut last = None;
+    for j in pos + 1..decoded.insns.len() {
+        if let Some(Insn::Op(op)) = decoded.insns.get(j) {
+            if (0x4f..=0x56).contains(op)
+                && flow
+                    .inputs
+                    .get(j)
+                    .and_then(|inputs| inputs.first())
+                    .copied()
+                    .flatten()
+                    == Some(pos)
+            {
+                last = Some(j);
+            }
+        }
+    }
+    last
+}
+
 fn apply_modify_expression(
     target: &mut ClassFile,
     mixin: &MixinInfo,
@@ -11665,97 +13141,122 @@ fn apply_modify_expression(
         handler_name,
         handler_desc,
     )?;
-    {
-        for index in indices {
-            ensure_share_slots_for_handler(target, index, mixin, method, ctx)?;
-    let target_method = target.methods[index].clone();
-            let target_desc = target_method.descriptor.clone();
-            let target_static = target_method.access & 0x0008 != 0;
-            let target_method_name = target_method.name.clone();
-            let target_slots = target_arg_slots(&target_desc, target_static)?;
-            for at in &info.ats {
-                if at.shift.is_some() && at.shift.as_deref() != Some("NONE") {
-                    return Err("modify expression shift is not supported".into());
-                }
-                let point = at.value.to_ascii_uppercase();
-                let code = target.methods[index]
-                    .code
-                    .clone()
-                    .ok_or("target method has no code")?;
-                let mut decoded = decode_code(&code)?;
-                let super_call = find_super_call(target, &decoded, &target_method);
-                let slice = select_slice(&info.slices, at, true)?;
-                let positions = match point.as_str() {
-                    "INVOKE" | "INVOKE_STRING" => find_invoke_positions(
-                        target,
-                        &decoded,
-                        at,
-                        slice,
-                        ctx.redirects,
-                    )?,
-                    "FIELD" => find_field_positions(target, &decoded, at, slice)?,
-                    "MIXINEXTRAS:EXPRESSION" => find_expression_positions(
-                        target,
-                        &target_method,
-                        &decoded,
-                        at,
-                        method,
-                        slice,
-                    )?,
-                    other => return Err(format!("unsupported modify expression point {other}")),
-                };
-                injected += positions.len();
-                let mut next_local = decoded.max_locals;
-                for pos in positions.into_iter().rev() {
-                    let pc = position_pc(&decoded, pos);
-                    let extra_sources = parse_extra_args(
-                        target,
-                        &target_method,
-                        &target_desc,
-                        extra_handler_args,
-                        &method.parameter_annotations,
-                        &method.parameter_generics,
-                        &mixin.name,
-                        1,
-                        pc,
-                        ctx,
-                    )?;
-                    check_handler_staticness(
-                        target_static,
-                        handler_static,
-                        &target_method_name,
-                        pos,
-                        super_call,
-                    )?;
-                    let (expr_type, original) = match &decoded.insns[pos] {
-                        Insn::Invoke(op, constant, count) => {
-                            let (_, _, desc) = resolve_method_ref(target, *constant)?;
-                            let sig = parse_method_desc(&desc)?;
-                            if sig.ret == "V" {
-                                return Err("modify expression on void invoke".into());
-                            }
-                            (sig.ret, Insn::Invoke(*op, *constant, *count))
-                        }
-                        Insn::Cp(op, constant) if matches!(op, 0xb2 | 0xb4) => {
-                            let (_, _, desc) = resolve_field_ref(target, *constant)?;
-                            (desc, Insn::Cp(*op, *constant))
-                        }
-                        _ => {
-                            return Err(
-                                "modify expression target is not a supported expression".into()
-                            )
-                        }
+    for index in indices {
+        ensure_share_slots_for_handler(target, index, mixin, method, ctx)?;
+        let target_method = target.methods[index].clone();
+        let slice_resolver = SliceResolver {
+            target_method: &target_method,
+            method,
+        };
+        let target_desc = target_method.descriptor.clone();
+        let target_static = target_method.access & 0x0008 != 0;
+        let target_method_name = target_method.name.clone();
+        let target_slots = target_arg_slots(&target_desc, target_static)?;
+        for at in &info.ats {
+            if at.shift.is_some() && at.shift.as_deref() != Some("NONE") {
+                return Err("modify expression shift is not supported".into());
+            }
+            let point = at.value.to_ascii_uppercase();
+            let code = target.methods[index]
+                .code
+                .clone()
+                .ok_or("target method has no code")?;
+            let mut decoded = decode_code(&code)?;
+            let super_call = find_super_call(target, &decoded, &target_method);
+            let slice = select_slice(&info.slices, at, true)?;
+            let flow = build_expr_flow(target, &target_method, &decoded)?;
+            let matches: Vec<ExpressionMatch> = match point.as_str() {
+                "INVOKE" | "INVOKE_STRING" => find_invoke_positions(
+                    target,
+                    &decoded,
+                    at,
+                    slice,
+                    ctx.redirects,
+                    Some(&slice_resolver),
+                )?
+                .into_iter()
+                .map(|position| ExpressionMatch {
+                    position,
+                    comparison_op: None,
+                })
+                .collect(),
+                "FIELD" => find_field_positions(
+                    target,
+                    &decoded,
+                    at,
+                    slice,
+                    Some(&slice_resolver),
+                )?
+                .into_iter()
+                .map(|position| ExpressionMatch {
+                    position,
+                    comparison_op: None,
+                })
+                .collect(),
+                "MIXINEXTRAS:EXPRESSION" => find_expression_matches(
+                    target,
+                    &target_method,
+                    &decoded,
+                    at,
+                    method,
+                    slice,
+                    Some(&slice_resolver),
+                )?,
+                other => return Err(format!("unsupported modify expression point {other}")),
+            };
+            injected += matches.len();
+            let mut next_local = decoded.max_locals;
+            for item in matches.into_iter().rev() {
+                let pos = item.position;
+                let mut match_pos = pos;
+                let mut comparison_site = None;
+                if let Some(op) = &item.comparison_op {
+                    let Some(site) = comparison_site_at(target, &decoded, &flow, pos, op)? else {
+                        return Err("expression comparison target is not a comparison".into());
                     };
-                    if expr_type != value_type {
+                    match_pos = site.position;
+                    comparison_site = Some(site);
+                }
+                let pc = position_pc(&decoded, match_pos);
+                let extra_sources = parse_extra_args(
+                    target,
+                    &target_method,
+                    &target_desc,
+                    extra_handler_args,
+                    &method.parameter_annotations,
+                    &method.parameter_generics,
+                    &mixin.name,
+                    1,
+                    pc,
+                    ctx,
+                )?;
+                check_handler_staticness(
+                    target_static,
+                    handler_static,
+                    &target_method_name,
+                    match_pos,
+                    super_call,
+                )?;
+                if let Some(site) = comparison_site {
+                    if value_type != "Z" {
                         return Err("modify expression handler type mismatch".into());
                     }
+                    if site.cmp_opcode.is_some() && site.branch_pos != site.position + 1 {
+                        return Err(
+                            "complex comparison branch must immediately follow comparison".into(),
+                        );
+                    }
+                    let target_branch = match decoded.insns.get(site.branch_pos) {
+                        Some(Insn::Branch(_, target)) => *target,
+                        _ => return Err("comparison branch target missing".into()),
+                    };
                     let temp_slot = next_local;
-                    next_local += type_width(&value_type) as u16;
+                    next_local += 1;
                     let mut asm = Asm::new();
-                    asm.emit(original);
-                    asm.emit(Insn::Local(store_op(&value_type), temp_slot));
+                    emit_comparison_boolean(&mut asm, &site, false);
+                    asm.emit(Insn::Local(store_op("Z"), temp_slot));
                     let mut sources = Vec::with_capacity(1 + extra_sources.len());
-                    sources.push(ArgSource::Local(temp_slot, value_type.clone()));
+                    sources.push(ArgSource::Local(temp_slot, "Z".into()));
                     sources.extend(extra_sources);
                     emit_handler_invoke(
                         target,
@@ -11771,13 +13272,162 @@ fn apply_modify_expression(
                         false,
                         &mut next_local,
                     )?;
+                    let branch_offset = asm.insns.len();
+                    asm.emit(Insn::Branch(if site.jump_on_true { 0x9a } else { 0x99 }, 0));
                     let fragment = asm.finish()?;
-                    replace(&mut decoded.insns, &mut decoded.handlers, pos, fragment);
+                    replace_range_with_branch_target(
+                        &mut decoded.insns,
+                        &mut decoded.handlers,
+                        site.position,
+                        site.branch_pos + 1,
+                        fragment,
+                        branch_offset,
+                        target_branch,
+                    )?;
+                    continue;
                 }
-                decoded.max_locals = next_local;
-                decoded.max_stack = decoded.max_stack.max(16);
-                target.methods[index].code = Some(encode_code(&decoded)?);
+                if matches!(decoded.insns.get(pos), Some(Insn::Cp(0xbb, _))) {
+                    let Some((init_pos, owner, _)) = find_init_for_new(target, &decoded, pos, None)?
+                    else {
+                        return Err("modify expression NEW constructor not found".into());
+                    };
+                    let object_type = format!("L{owner};");
+                    if object_type != value_type {
+                        return Err("modify expression handler type mismatch".into());
+                    }
+                    let is_dup = matches!(decoded.insns.get(pos + 1), Some(Insn::Op(0x59)));
+                    let mut init_pos = init_pos;
+                    if !is_dup {
+                        splice(
+                            &mut decoded.insns,
+                            &mut decoded.handlers,
+                            pos + 1,
+                            vec![Insn::Op(0x59)],
+                        );
+                        init_pos += 1;
+                    }
+                    let original = match decoded.insns.get(init_pos) {
+                        Some(Insn::Invoke(op, constant, count)) => {
+                            Insn::Invoke(*op, *constant, *count)
+                        }
+                        _ => return Err("modify expression NEW constructor missing".into()),
+                    };
+                    let temp_slot = next_local;
+                    next_local += type_width(&object_type) as u16;
+                    let mut asm = Asm::new();
+                    asm.emit(original);
+                    asm.emit(Insn::Local(store_op(&object_type), temp_slot));
+                    let mut sources = Vec::with_capacity(1 + extra_sources.len());
+                    sources.push(ArgSource::Local(temp_slot, object_type.clone()));
+                    sources.extend(extra_sources);
+                    emit_handler_invoke(
+                        target,
+                        &mut asm,
+                        &target_name,
+                        handler_name,
+                        handler_desc,
+                        handler_static,
+                        handler_private,
+                        &sources,
+                        &target_slots,
+                        &[],
+                        false,
+                        &mut next_local,
+                    )?;
+                    if !is_dup {
+                        asm.emit(Insn::Op(0x57));
+                    }
+                    let fragment = asm.finish()?;
+                    replace(&mut decoded.insns, &mut decoded.handlers, init_pos, fragment);
+                    continue;
+                }
+                if matches!(
+                    decoded.insns.get(pos),
+                    Some(Insn::Byte(0xbc, _)) | Some(Insn::Cp(0xbd, _))
+                ) {
+                    if let Some(last_store) = array_creation_last_store(&decoded, &flow, pos) {
+                        let array_type = flow
+                            .types
+                            .get(pos)
+                            .cloned()
+                            .flatten()
+                            .ok_or("array creation type missing")?;
+                        if array_type != value_type {
+                            return Err("modify expression handler type mismatch".into());
+                        }
+                        let temp_slot = next_local;
+                        next_local += type_width(&array_type) as u16;
+                        let mut asm = Asm::new();
+                        asm.emit(Insn::Local(store_op(&array_type), temp_slot));
+                        let mut sources = Vec::with_capacity(1 + extra_sources.len());
+                        sources.push(ArgSource::Local(temp_slot, array_type.clone()));
+                        sources.extend(extra_sources);
+                        emit_handler_invoke(
+                            target,
+                            &mut asm,
+                            &target_name,
+                            handler_name,
+                            handler_desc,
+                            handler_static,
+                            handler_private,
+                            &sources,
+                            &target_slots,
+                            &[],
+                            false,
+                            &mut next_local,
+                        )?;
+                        let fragment = asm.finish()?;
+                        splice(
+                            &mut decoded.insns,
+                            &mut decoded.handlers,
+                            last_store + 1,
+                            fragment,
+                        );
+                        continue;
+                    }
+                }
+                let expr_type = flow
+                    .types
+                    .get(pos)
+                    .cloned()
+                    .flatten()
+                    .ok_or("modify expression target is not a supported expression")?;
+                if expr_type != value_type {
+                    return Err("modify expression handler type mismatch".into());
+                }
+                let original = decoded
+                    .insns
+                    .get(pos)
+                    .cloned()
+                    .ok_or("modify expression target missing")?;
+                let temp_slot = next_local;
+                next_local += type_width(&value_type) as u16;
+                let mut asm = Asm::new();
+                asm.emit(original);
+                asm.emit(Insn::Local(store_op(&value_type), temp_slot));
+                let mut sources = Vec::with_capacity(1 + extra_sources.len());
+                sources.push(ArgSource::Local(temp_slot, value_type.clone()));
+                sources.extend(extra_sources);
+                emit_handler_invoke(
+                    target,
+                    &mut asm,
+                    &target_name,
+                    handler_name,
+                    handler_desc,
+                    handler_static,
+                    handler_private,
+                    &sources,
+                    &target_slots,
+                    &[],
+                    false,
+                    &mut next_local,
+                )?;
+                let fragment = asm.finish()?;
+                replace(&mut decoded.insns, &mut decoded.handlers, pos, fragment);
             }
+            decoded.max_locals = next_local;
+            decoded.max_stack = decoded.max_stack.max(16);
+            target.methods[index].code = Some(encode_code(&decoded)?);
         }
     }
     check_injection_count(
@@ -11789,7 +13439,7 @@ fn apply_modify_expression(
 }
 
 #[derive(Clone, Debug)]
-enum WrapCallee {
+enum WrapOperation {
     Method {
         owner: String,
         name: String,
@@ -11810,43 +13460,70 @@ enum WrapCallee {
     Constant {
         kind: ConstantKind,
     },
+    Comparison {
+        cmp_opcode: Option<u8>,
+        branch_opcode: u8,
+        eval_branch_opcode: u8,
+        jump_on_true: bool,
+        left_type: String,
+        right_type: String,
+    },
+    Simple {
+        opcode: u8,
+        operand: Option<u16>,
+        dims: Option<u8>,
+        args: Vec<String>,
+        ret: String,
+    },
+    InvokeDynamic {
+        constant: u16,
+        desc: String,
+    },
     WrapMethod {
         original_name: String,
         original_desc: String,
         original_static: bool,
         original_private: bool,
     },
-    WrapChain {
-        handler_name: String,
-        handler_desc: String,
-        handler_static: bool,
-        expected: Vec<String>,
-        original_owner: String,
-        original_name: String,
-        original_desc: String,
-        original_opcode: u8,
-    },
 }
 
-impl WrapCallee {
+impl WrapOperation {
     fn key(&self) -> String {
         match self {
-            WrapCallee::Method {
+            WrapOperation::Method {
                 owner,
                 name,
                 desc,
                 opcode,
                 redirect_handler,
             } => format!("m:{owner}:{name}:{desc}:{opcode}:{redirect_handler}"),
-            WrapCallee::Field {
+            WrapOperation::Field {
                 owner,
                 name,
                 desc,
                 opcode,
             } => format!("f:{owner}:{name}:{desc}:{opcode}"),
-            WrapCallee::Constructor { owner, desc } => format!("n:{owner}:{desc}"),
-            WrapCallee::Constant { kind } => format!("c:{kind:?}"),
-            WrapCallee::WrapMethod {
+            WrapOperation::Constructor { owner, desc } => format!("n:{owner}:{desc}"),
+            WrapOperation::Constant { kind } => format!("c:{kind:?}"),
+            WrapOperation::Comparison {
+                cmp_opcode,
+                branch_opcode,
+                eval_branch_opcode,
+                jump_on_true,
+                left_type,
+                right_type,
+            } => format!(
+                "cmp:{cmp_opcode:?}:{branch_opcode}:{eval_branch_opcode}:{jump_on_true}:{left_type}:{right_type}"
+            ),
+            WrapOperation::Simple {
+                opcode,
+                operand,
+                dims,
+                args,
+                ret,
+            } => format!("s:{opcode}:{operand:?}:{dims:?}:{args:?}:{ret}"),
+            WrapOperation::InvokeDynamic { constant, desc } => format!("id:{constant}:{desc}"),
+            WrapOperation::WrapMethod {
                 original_name,
                 original_desc,
                 original_static,
@@ -11854,6 +13531,90 @@ impl WrapCallee {
             } => format!(
                 "wm:{original_name}:{original_desc}:{original_static}:{original_private}"
             ),
+        }
+    }
+
+    fn expected_args(&self) -> Result<Vec<String>, String> {
+        Ok(match self {
+            WrapOperation::Method {
+                owner,
+                desc,
+                opcode,
+                redirect_handler,
+                ..
+            } => {
+                let sig = parse_method_desc(desc)?;
+                let mut expected = Vec::new();
+                if *opcode != 0xb8 && !*redirect_handler {
+                    expected.push(format!("L{owner};"));
+                }
+                expected.extend(sig.args);
+                expected
+            }
+            WrapOperation::Field {
+                owner,
+                desc,
+                opcode,
+                ..
+            } => match *opcode {
+                0xb2 => Vec::new(),
+                0xb3 => vec![desc.clone()],
+                0xb4 => vec![format!("L{owner};")],
+                0xb5 => vec![format!("L{owner};"), desc.clone()],
+                _ => return Err("unsupported field opcode".into()),
+            },
+            WrapOperation::Constructor { desc, .. } => parse_method_desc(desc)?.args,
+            WrapOperation::Constant { .. } => Vec::new(),
+            WrapOperation::Comparison {
+                left_type,
+                right_type,
+                ..
+            } => vec![left_type.clone(), right_type.clone()],
+            WrapOperation::Simple { args, .. } => args.clone(),
+            WrapOperation::InvokeDynamic { desc, .. } => parse_method_desc(desc)?.args,
+            WrapOperation::WrapMethod { original_desc, .. } => {
+                parse_method_desc(original_desc)?.args
+            }
+        })
+    }
+
+    fn return_type(&self) -> Result<String, String> {
+        Ok(match self {
+            WrapOperation::Method { desc, .. } => parse_method_desc(desc)?.ret,
+            WrapOperation::Field { desc, opcode, .. } => match *opcode {
+                0xb2 | 0xb4 => desc.clone(),
+                _ => "V".into(),
+            },
+            WrapOperation::Constructor { owner, .. } => format!("L{owner};"),
+            WrapOperation::Constant { kind } => kind.descriptor().to_owned(),
+            WrapOperation::Comparison { .. } => "Z".into(),
+            WrapOperation::Simple { ret, .. } => ret.clone(),
+            WrapOperation::InvokeDynamic { desc, .. } => parse_method_desc(desc)?.ret,
+            WrapOperation::WrapMethod { original_desc, .. } => {
+                parse_method_desc(original_desc)?.ret
+            }
+        })
+    }
+}
+
+#[derive(Clone, Debug)]
+enum WrapCallee {
+    Operation(WrapOperation),
+    WrapChain {
+        handler_name: String,
+        handler_desc: String,
+        handler_static: bool,
+        handler_opcode: u8,
+        expected: Vec<String>,
+        trailing: Vec<String>,
+        original: Box<WrapOperation>,
+    },
+}
+
+impl WrapCallee {
+    fn key(&self) -> String {
+        match self {
+            WrapCallee::Operation(operation) => operation.key(),
             WrapCallee::WrapChain {
                 handler_name,
                 handler_desc,
@@ -11861,6 +13622,278 @@ impl WrapCallee {
             } => format!("wc:{handler_name}:{handler_desc}"),
         }
     }
+}
+
+fn simple_binary_type(opcode: u8) -> &'static str {
+    match (opcode - 0x60) % 4 {
+        0 => "I",
+        1 => "J",
+        2 => "F",
+        _ => "D",
+    }
+}
+
+fn simple_unary_type(opcode: u8) -> &'static str {
+    match opcode {
+        0x74 => "I",
+        0x75 => "J",
+        0x76 => "F",
+        _ => "D",
+    }
+}
+
+fn simple_conversion_input(opcode: u8) -> &'static str {
+    match opcode {
+        0x85..=0x87 | 0x91..=0x93 => "I",
+        0x88..=0x8a => "J",
+        0x8b..=0x8d => "F",
+        _ => "D",
+    }
+}
+
+fn simple_conversion_output(opcode: u8) -> &'static str {
+    match opcode {
+        0x85 => "J",
+        0x86 => "F",
+        0x87 => "D",
+        0x88 => "I",
+        0x89 => "F",
+        0x8a => "D",
+        0x8b => "I",
+        0x8c => "J",
+        0x8d => "D",
+        0x8e => "I",
+        0x8f => "J",
+        0x90 => "F",
+        0x91 => "B",
+        0x92 => "C",
+        _ => "S",
+    }
+}
+
+fn simple_array_load_array_type(opcode: u8) -> &'static str {
+    match opcode {
+        0x2e => "[I",
+        0x2f => "[J",
+        0x30 => "[F",
+        0x31 => "[D",
+        0x32 => "[Ljava/lang/Object;",
+        0x33 => "[B",
+        0x34 => "[C",
+        _ => "[S",
+    }
+}
+
+fn simple_array_load_element_type(opcode: u8) -> &'static str {
+    match opcode {
+        0x2e => "I",
+        0x2f => "J",
+        0x30 => "F",
+        0x31 => "D",
+        0x32 => "Ljava/lang/Object;",
+        0x33 => "B",
+        0x34 => "C",
+        _ => "S",
+    }
+}
+
+fn simple_array_store_array_type(opcode: u8) -> &'static str {
+    match opcode {
+        0x4f => "[I",
+        0x50 => "[J",
+        0x51 => "[F",
+        0x52 => "[D",
+        0x53 => "[Ljava/lang/Object;",
+        0x54 => "[B",
+        0x55 => "[C",
+        _ => "[S",
+    }
+}
+
+fn simple_array_store_element_type(opcode: u8) -> &'static str {
+    match opcode {
+        0x4f => "I",
+        0x50 => "J",
+        0x51 => "F",
+        0x52 => "D",
+        0x53 => "Ljava/lang/Object;",
+        0x54 => "B",
+        0x55 => "C",
+        _ => "S",
+    }
+}
+
+fn simple_wrap_info(
+    target: &ClassFile,
+    decoded: &DecodedCode,
+    flow: &ExprFlow,
+    pos: usize,
+) -> Result<(WrapOperation, Vec<String>, String), String> {
+    let input_types = flow.input_types.get(pos).cloned().unwrap_or_default();
+    let input = |index: usize, default: &str| -> String {
+        input_types
+            .get(index)
+            .cloned()
+            .flatten()
+            .unwrap_or_else(|| default.to_owned())
+    };
+    let result = flow.types.get(pos).cloned().flatten();
+    let insn = decoded
+        .insns
+        .get(pos)
+        .ok_or("wrap operation target missing")?;
+    let (opcode, operand, dims, args, ret) = match insn {
+        Insn::Op(op) if (0x60..=0x73).contains(op) => {
+            let ty = simple_binary_type(*op);
+            (
+                *op,
+                None,
+                None,
+                vec![input(0, ty), input(1, ty)],
+                result.unwrap_or_else(|| ty.to_owned()),
+            )
+        }
+        Insn::Op(op) if (0x74..=0x77).contains(op) => {
+            let ty = simple_unary_type(*op);
+            (
+                *op,
+                None,
+                None,
+                vec![input(0, ty)],
+                result.unwrap_or_else(|| ty.to_owned()),
+            )
+        }
+        Insn::Op(op) if (0x78..=0x7d).contains(op) => {
+            let ty = if (*op - 0x78) % 2 == 0 { "I" } else { "J" };
+            (
+                *op,
+                None,
+                None,
+                vec![input(0, ty), input(1, "I")],
+                result.unwrap_or_else(|| ty.to_owned()),
+            )
+        }
+        Insn::Op(op) if (0x7e..=0x83).contains(op) => {
+            let ty = if (*op - 0x7e) % 2 == 0 { "I" } else { "J" };
+            (
+                *op,
+                None,
+                None,
+                vec![input(0, ty), input(1, ty)],
+                result.unwrap_or_else(|| ty.to_owned()),
+            )
+        }
+        Insn::Op(op) if (0x85..=0x93).contains(op) => {
+            let input_ty = simple_conversion_input(*op);
+            let output_ty = simple_conversion_output(*op);
+            (
+                *op,
+                None,
+                None,
+                vec![input(0, input_ty)],
+                result.unwrap_or_else(|| output_ty.to_owned()),
+            )
+        }
+        Insn::Op(op) if (0x94..=0x98).contains(op) => {
+            let ty = match *op {
+                0x94 => "J",
+                0x95 | 0x96 => "F",
+                _ => "D",
+            };
+            (
+                *op,
+                None,
+                None,
+                vec![input(0, ty), input(1, ty)],
+                "I".into(),
+            )
+        }
+        Insn::Op(op) if (0x2e..=0x35).contains(op) => {
+            let array_ty = simple_array_load_array_type(*op);
+            let element_ty = simple_array_load_element_type(*op);
+            (
+                *op,
+                None,
+                None,
+                vec![input(0, array_ty), "I".into()],
+                result.unwrap_or_else(|| element_ty.to_owned()),
+            )
+        }
+        Insn::Op(op) if (0x4f..=0x56).contains(op) => {
+            let array_ty = simple_array_store_array_type(*op);
+            let element_ty = simple_array_store_element_type(*op);
+            (
+                *op,
+                None,
+                None,
+                vec![
+                    input(0, array_ty),
+                    "I".into(),
+                    input(2, element_ty),
+                ],
+                "V".into(),
+            )
+        }
+        Insn::Op(0xbe) => (
+            0xbe,
+            None,
+            None,
+            vec![input(0, "[Ljava/lang/Object;")],
+            "I".into(),
+        ),
+        Insn::Byte(0xbc, atype) => (
+            0xbc,
+            Some(*atype as u16),
+            None,
+            vec!["I".into()],
+            result
+                .or_else(|| newarray_type(*atype).map(str::to_owned))
+                .ok_or("invalid newarray type")?,
+        ),
+        Insn::Cp(op, constant) if matches!(op, 0xbd | 0xc0 | 0xc1) => {
+            let owner = target.class_name(*constant as usize)?;
+            let (args, ret) = match *op {
+                0xbd => (
+                    vec!["I".into()],
+                    result.unwrap_or_else(|| {
+                        if owner.starts_with('[') {
+                            format!("[{owner}")
+                        } else {
+                            format!("[L{owner};")
+                        }
+                    }),
+                ),
+                0xc0 => (
+                    vec!["Ljava/lang/Object;".into()],
+                    result.unwrap_or_else(|| {
+                        if owner.starts_with('[') {
+                            owner
+                        } else {
+                            format!("L{owner};")
+                        }
+                    }),
+                ),
+                _ => (vec!["Ljava/lang/Object;".into()], "Z".into()),
+            };
+            (*op, Some(*constant), None, args, ret)
+        }
+        Insn::MultiANewArray(constant, dims) => (
+            0xc5,
+            Some(*constant),
+            Some(*dims),
+            vec!["I".into(); *dims as usize],
+            result.unwrap_or_else(|| target.class_name(*constant as usize).unwrap_or_default()),
+        ),
+        _ => return Err("unsupported wrap operation expression target".into()),
+    };
+    let operation = WrapOperation::Simple {
+        opcode,
+        operand,
+        dims,
+        args: args.clone(),
+        ret: ret.clone(),
+    };
+    Ok((operation, args, ret))
 }
 
 fn clone_wrap_handler(
@@ -11921,6 +13954,10 @@ fn apply_wrap_operation(
     for index in indices {
         ensure_share_slots_for_handler(target, index, mixin, method, ctx)?;
         let target_method = target.methods[index].clone();
+        let slice_resolver = SliceResolver {
+            target_method: &target_method,
+            method,
+        };
         let target_desc = target_method.descriptor.clone();
         let target_static = target_method.access & 0x0008 != 0;
         let target_method_name = target_method.name.clone();
@@ -11932,44 +13969,147 @@ fn apply_wrap_operation(
                 return Err("wrap operation shift is not supported".into());
             }
             let code = target.methods[index]
-                    .code
-                    .clone()
-                    .ok_or("target method has no code")?;
+                .code
+                .clone()
+                .ok_or("target method has no code")?;
             let mut decoded = decode_code(&code)?;
             let super_call = find_super_call(target, &decoded, &target_method);
             let slice = select_slice(&info.slices, at, true)?;
-            let positions = match point.as_str() {
-                "INVOKE" | "INVOKE_STRING" => {
-                    find_invoke_positions(target, &decoded, at, slice, ctx.redirects)?
-                }
-                "FIELD" => find_field_positions(target, &decoded, at, slice)?,
-                "NEW" => find_new_positions(target, &decoded, at, slice)?,
-                "CONSTANT" => find_constant_positions(target, &decoded, at, slice)?,
-                "MIXINEXTRAS:EXPRESSION" => find_expression_positions(
+            let flow = build_expr_flow(target, &target_method, &decoded)?;
+            let matches: Vec<ExpressionMatch> = match point.as_str() {
+                "INVOKE" | "INVOKE_STRING" => find_invoke_positions(
+                    target,
+                    &decoded,
+                    at,
+                    slice,
+                    ctx.redirects,
+                    Some(&slice_resolver),
+                )?
+                .into_iter()
+                .map(|position| ExpressionMatch {
+                    position,
+                    comparison_op: None,
+                })
+                .collect(),
+                "FIELD" => find_field_positions(
+                    target,
+                    &decoded,
+                    at,
+                    slice,
+                    Some(&slice_resolver),
+                )?
+                .into_iter()
+                .map(|position| ExpressionMatch {
+                    position,
+                    comparison_op: None,
+                })
+                .collect(),
+                "NEW" => find_new_positions(
+                    target,
+                    &decoded,
+                    at,
+                    slice,
+                    Some(&slice_resolver),
+                )?
+                .into_iter()
+                .map(|position| ExpressionMatch {
+                    position,
+                    comparison_op: None,
+                })
+                .collect(),
+                "CONSTANT" => find_constant_positions(
+                    target,
+                    &decoded,
+                    at,
+                    slice,
+                    Some(&slice_resolver),
+                )?
+                .into_iter()
+                .map(|position| ExpressionMatch {
+                    position,
+                    comparison_op: None,
+                })
+                .collect(),
+                "MIXINEXTRAS:EXPRESSION" => find_expression_matches(
                     target,
                     &target_method,
                     &decoded,
                     at,
                     method,
                     slice,
+                    Some(&slice_resolver),
                 )?,
                 other => return Err(format!("unsupported wrap operation point {other}")),
             };
-            injected += positions.len();
+            injected += matches.len();
             let mut next_local = decoded.max_locals;
-            for pos in positions.into_iter().rev() {
+            for item in matches.into_iter().rev() {
+                let pos = item.position;
                 let effective_point = if point == "MIXINEXTRAS:EXPRESSION" {
-                    match &decoded.insns[pos] {
-                        Insn::Invoke(..) => "INVOKE",
-                        Insn::Cp(op, _) if matches!(op, 0xb2..=0xb5) => "FIELD",
-                        Insn::Cp(0xbb, _) => "NEW",
-                        _ if constant_insn(target, &decoded.insns[pos])?.is_some() => "CONSTANT",
-                        _ => return Err("unsupported wrap operation expression target".into()),
+                    if item.comparison_op.is_some() {
+                        "COMPARISON"
+                    } else {
+                        match &decoded.insns[pos] {
+                            Insn::Invoke(0xba, _, _) => "INVOKEDYNAMIC",
+                            Insn::Invoke(..) => "INVOKE",
+                            Insn::Cp(op, _) if matches!(op, 0xb2..=0xb5) => "FIELD",
+                            Insn::Cp(0xbb, _) => "NEW",
+                            Insn::Branch(..) => "COMPARISON",
+                            _ if constant_insn(target, &decoded.insns[pos])?.is_some() => {
+                                "CONSTANT"
+                            }
+                            Insn::Op(op)
+                                if matches!(
+                                    op,
+                                    0x2e..=0x35
+                                        | 0x4f..=0x56
+                                        | 0x60..=0x73
+                                        | 0x74..=0x77
+                                        | 0x78..=0x83
+                                        | 0x85..=0x93
+                                        | 0x94..=0x98
+                                        | 0xbe
+                                ) =>
+                            {
+                                "SIMPLE"
+                            }
+                            Insn::Byte(0xbc, _)
+                            | Insn::Cp(0xbd | 0xc0 | 0xc1, _)
+                            | Insn::MultiANewArray(..) => "SIMPLE",
+                            _ => return Err("unsupported wrap operation expression target".into()),
+                        }
                     }
                 } else {
                     point.as_str()
                 };
-                let (callee, expected, return_type, new_info) = match effective_point {
+                let mut comparison_site = None;
+                let (callee, mut expected, return_type, new_info) = match effective_point {
+                    "COMPARISON" => {
+                        let op = item
+                            .comparison_op
+                            .as_deref()
+                            .ok_or("wrap operation comparison expression missing operator")?;
+                        let Some(site) = comparison_site_at(target, &decoded, &flow, pos, op)?
+                        else {
+                            return Err("wrap operation comparison target is not a comparison".into());
+                        };
+                        let expected = vec![site.left_type.clone(), site.right_type.clone()];
+                        let operation = WrapOperation::Comparison {
+                            cmp_opcode: site.cmp_opcode,
+                            branch_opcode: site.branch_opcode,
+                            eval_branch_opcode: site.eval_branch_opcode,
+                            jump_on_true: site.jump_on_true,
+                            left_type: site.left_type.clone(),
+                            right_type: site.right_type.clone(),
+                        };
+                        comparison_site = Some(site);
+                        (
+                            WrapCallee::Operation(operation),
+                            expected,
+                            "Z".to_owned(),
+                            None,
+                        )
+                    }
                     "INVOKE" | "INVOKE_STRING" => {
                         let (callee_op, callee_const) = match &decoded.insns[pos] {
                             Insn::Invoke(op, constant, _) => (*op, *constant),
@@ -11981,50 +14121,54 @@ fn apply_wrap_operation(
                             return Err("wrap operation of constructor is not supported".into());
                         }
                         let callee_sig = parse_method_desc(&callee_desc)?;
-                        if let Some((
-                            original_owner,
-                            original_name,
-                            original_desc,
-                            original_opcode,
-                        )) = ctx.wrap_handlers.get(&(
-                            target_name.clone(),
-                            callee_name.clone(),
-                            callee_desc.clone(),
-                        )).cloned()
+                        if let Some(original_op) = ctx
+                            .wrap_handlers
+                            .get(&(
+                                target_name.clone(),
+                                callee_name.clone(),
+                                callee_desc.clone(),
+                            ))
+                            .cloned()
                         {
-                            let original_sig = parse_method_desc(&original_desc)?;
-                            let mut expected = Vec::new();
-                            if original_opcode != 0xb8 {
-                                expected.push(format!("L{original_owner};"));
-                            }
-                            expected.extend(original_sig.args.clone());
+                            let expected = original_op.expected_args()?;
+                            let return_type = original_op.return_type()?;
                             let previous_sig = parse_method_desc(&callee_desc)?;
-                            if callee_op != 0xb8 {
-                                return Err(
-                                    "wrap operation chaining requires static wrap handler".into(),
-                                );
-                            }
-                            if previous_sig.args.len() != expected.len() + 1
-                                || previous_sig.args.last().map(String::as_str)
-                                    != Some(operation_desc.as_str())
+                            if previous_sig.args.len() < expected.len() + 1
+                                || previous_sig.args[..expected.len()] != expected[..]
+                                || previous_sig.args[expected.len()].as_str()
+                                    != operation_desc.as_str()
                             {
                                 return Err(
-                                    "wrap operation chaining requires the previous handler to take only the wrapped arguments and Operation".into(),
+                                    "wrap operation chaining requires the previous handler to take the wrapped arguments and Operation".into(),
+                                );
+                            }
+                            let trailing = previous_sig.args[expected.len() + 1..].to_vec();
+                            let previous_static = callee_op == 0xb8;
+                            if !previous_static && handler_static {
+                                return Err(
+                                    "wrap operation chaining requires a non-static handler for a non-static previous handler".into(),
+                                );
+                            }
+                            let current_trailing = &handler.args[operation_index + 1..];
+                            if current_trailing.len() < trailing.len()
+                                || current_trailing[..trailing.len()] != trailing[..]
+                            {
+                                return Err(
+                                    "wrap operation chaining requires matching trailing target arguments".into(),
                                 );
                             }
                             (
                                 WrapCallee::WrapChain {
                                     handler_name: callee_name,
                                     handler_desc: callee_desc,
-                                    handler_static: true,
+                                    handler_static: previous_static,
+                                    handler_opcode: callee_op,
                                     expected: expected.clone(),
-                                    original_owner,
-                                    original_name,
-                                    original_desc,
-                                    original_opcode,
+                                    trailing,
+                                    original: Box::new(original_op),
                                 },
                                 expected,
-                                original_sig.ret.clone(),
+                                return_type,
                                 None,
                             )
                         } else {
@@ -12039,19 +14183,36 @@ fn apply_wrap_operation(
                                 expected.push(format!("L{callee_owner};"));
                             }
                             expected.extend(callee_sig.args.clone());
+                            let operation = WrapOperation::Method {
+                                owner: callee_owner,
+                                name: callee_name,
+                                desc: callee_desc,
+                                opcode: callee_op,
+                                redirect_handler,
+                            };
                             (
-                                WrapCallee::Method {
-                                    owner: callee_owner,
-                                    name: callee_name,
-                                    desc: callee_desc,
-                                    opcode: callee_op,
-                                    redirect_handler,
-                                },
+                                WrapCallee::Operation(operation),
                                 expected,
                                 callee_sig.ret.clone(),
                                 None,
                             )
                         }
+                    }
+                    "INVOKEDYNAMIC" => {
+                        let constant = match &decoded.insns[pos] {
+                            Insn::Invoke(0xba, constant, _) => *constant,
+                            _ => return Err("wrap operation target is not invokedynamic".into()),
+                        };
+                        let desc = invokedynamic_call_desc(target, constant)?
+                            .ok_or("wrap operation invokedynamic descriptor missing")?;
+                        let sig = parse_method_desc(&desc)?;
+                        let operation = WrapOperation::InvokeDynamic { constant, desc };
+                        (
+                            WrapCallee::Operation(operation),
+                            sig.args.clone(),
+                            sig.ret.clone(),
+                            None,
+                        )
                     }
                     "FIELD" => {
                         let (field_op, field_const) = match &decoded.insns[pos] {
@@ -12061,24 +14222,15 @@ fn apply_wrap_operation(
                             _ => return Err("wrap operation target is not a field access".into()),
                         };
                         let (owner, name, desc) = resolve_field_ref(target, field_const)?;
-                        let (expected, ret) = match field_op {
-                            0xb2 => (Vec::new(), desc.clone()),
-                            0xb3 => (vec![desc.clone()], "V".to_owned()),
-                            0xb4 => (vec![format!("L{owner};")], desc.clone()),
-                            0xb5 => (vec![format!("L{owner};"), desc.clone()], "V".to_owned()),
-                            _ => return Err("unsupported field opcode".into()),
+                        let operation = WrapOperation::Field {
+                            owner,
+                            name,
+                            desc,
+                            opcode: field_op,
                         };
-                        (
-                            WrapCallee::Field {
-                                owner,
-                                name,
-                                desc,
-                                opcode: field_op,
-                            },
-                            expected,
-                            ret,
-                            None,
-                        )
+                        let expected = operation.expected_args()?;
+                        let ret = operation.return_type()?;
+                        (WrapCallee::Operation(operation), expected, ret, None)
                     }
                     "NEW" => {
                         let Some((init_pos, owner, ctor_desc)) =
@@ -12086,26 +14238,45 @@ fn apply_wrap_operation(
                         else {
                             return Err("wrap operation NEW constructor not found".into());
                         };
-                        let ctor_sig = parse_method_desc(&ctor_desc)?;
                         let is_dup = matches!(decoded.insns.get(pos + 1), Some(Insn::Op(0x59)));
+                        let operation = WrapOperation::Constructor {
+                            owner: owner.clone(),
+                            desc: ctor_desc,
+                        };
+                        let expected = operation.expected_args()?;
+                        let ret = operation.return_type()?;
                         (
-                            WrapCallee::Constructor {
-                                owner: owner.clone(),
-                                desc: ctor_desc,
-                            },
-                            ctor_sig.args.clone(),
-                            format!("L{owner};"),
+                            WrapCallee::Operation(operation),
+                            expected,
+                            ret,
                             Some((init_pos, is_dup)),
                         )
                     }
                     "CONSTANT" => {
                         let kind = constant_insn(target, &decoded.insns[pos])?
                             .ok_or("wrap operation target is not a constant")?;
-                        let ret = kind.descriptor().to_owned();
-                        (WrapCallee::Constant { kind }, Vec::new(), ret, None)
+                        let operation = WrapOperation::Constant { kind };
+                        let ret = operation.return_type()?;
+                        (WrapCallee::Operation(operation), Vec::new(), ret, None)
+                    }
+                    "SIMPLE" => {
+                        let (operation, expected, ret) =
+                            simple_wrap_info(target, &decoded, &flow, pos)?;
+                        (WrapCallee::Operation(operation), expected, ret, None)
                     }
                     _ => return Err("unsupported wrap operation point".into()),
                 };
+                if effective_point == "COMPARISON" {
+                    for (index, ty) in expected.iter_mut().enumerate() {
+                        if is_int_like(ty) {
+                            if let Some(handler_ty) = handler.args.get(index) {
+                                if is_int_like(handler_ty) {
+                                    *ty = handler_ty.clone();
+                                }
+                            }
+                        }
+                    }
+                }
                 let pc = position_pc(&decoded, pos);
                 let mut sources = Vec::new();
                 let mut expected_index = 0usize;
@@ -12188,20 +14359,28 @@ fn apply_wrap_operation(
                         handler_desc,
                         clones.len(),
                     )?;
-                    rewrite_operation_calls_with(
-                        target,
-                        &clone_name,
-                        handler_desc,
-                        &callee,
-                    )?;
-                    match &callee {
-                        WrapCallee::Method {
+                    rewrite_operation_calls_with(target, &clone_name, handler_desc, &callee)?;
+                    let original_operation = match &callee {
+                        WrapCallee::Operation(operation) => Some(operation.clone()),
+                        WrapCallee::WrapChain { original, .. } => Some((**original).clone()),
+                    };
+                    if let Some(operation) = original_operation {
+                        ctx.wrap_handlers.insert(
+                            (
+                                target_name.clone(),
+                                clone_name.clone(),
+                                handler_desc.to_owned(),
+                            ),
+                            operation.clone(),
+                        );
+                        if let WrapOperation::Method {
                             owner,
                             name,
                             desc,
-                            opcode,
                             redirect_handler,
-                        } => {
+                            ..
+                        } = &operation
+                        {
                             let original = if *redirect_handler {
                                 ctx.redirects
                                     .get(&(target_name.clone(), name.clone(), desc.clone()))
@@ -12216,61 +14395,98 @@ fn apply_wrap_operation(
                                     clone_name.clone(),
                                     handler_desc.to_owned(),
                                 ),
-                                original.clone(),
-                            );
-                            if !*redirect_handler {
-                                ctx.wrap_handlers.insert(
-                                    (
-                                        target_name.clone(),
-                                        clone_name.clone(),
-                                        handler_desc.to_owned(),
-                                    ),
-                                    (owner.clone(), name.clone(), desc.clone(), *opcode),
-                                );
-                            }
-                        }
-                        WrapCallee::WrapChain {
-                            original_owner,
-                            original_name,
-                            original_desc,
-                            original_opcode,
-                            ..
-                        } => {
-                            ctx.redirects.insert(
-                                (
-                                    target_name.clone(),
-                                    clone_name.clone(),
-                                    handler_desc.to_owned(),
-                                ),
-                                (
-                                    original_owner.clone(),
-                                    original_name.clone(),
-                                    original_desc.clone(),
-                                ),
-                            );
-                            ctx.wrap_handlers.insert(
-                                (
-                                    target_name.clone(),
-                                    clone_name.clone(),
-                                    handler_desc.to_owned(),
-                                ),
-                                (
-                                    original_owner.clone(),
-                                    original_name.clone(),
-                                    original_desc.clone(),
-                                    *original_opcode,
-                                ),
+                                original,
                             );
                         }
-                        _ => {}
                     }
                     clones.insert(key, clone_name.clone());
                     clone_name
                 };
                 let expected_slots = allocate_expected_slots(&mut next_local, &expected);
+                if let Some(site) = comparison_site {
+                    if site.cmp_opcode.is_some() && site.branch_pos != site.position + 1 {
+                        return Err(
+                            "complex comparison branch must immediately follow comparison".into(),
+                        );
+                    }
+                    let target_branch = match decoded.insns.get(site.branch_pos) {
+                        Some(Insn::Branch(_, target)) => *target,
+                        _ => return Err("comparison branch target missing".into()),
+                    };
+                    let mut asm = Asm::new();
+                    if site.stack_arity == 2 {
+                        asm.emit(Insn::Local(
+                            store_op(&expected[1]),
+                            expected_slots[1].0,
+                        ));
+                        asm.emit(Insn::Local(
+                            store_op(&expected[0]),
+                            expected_slots[0].0,
+                        ));
+                    } else {
+                        asm.emit(Insn::Local(
+                            store_op(&expected[0]),
+                            expected_slots[0].0,
+                        ));
+                        match site.missing_constant {
+                            Some(ConstantKind::Null) => asm.emit(Insn::Op(0x01)),
+                            Some(ConstantKind::Int(value)) => emit_int(&mut asm, value)?,
+                            _ => return Err("comparison missing operand constant".into()),
+                        }
+                        asm.emit(Insn::Local(
+                            store_op(&expected[1]),
+                            expected_slots[1].0,
+                        ));
+                    }
+                    emit_handler_invoke(
+                        target,
+                        &mut asm,
+                        &target_name,
+                        &clone_name,
+                        handler_desc,
+                        handler_static,
+                        handler_private,
+                        &sources,
+                        &target_slots,
+                        &expected_slots,
+                        false,
+                        &mut next_local,
+                    )?;
+                    let branch_offset = asm.insns.len();
+                    asm.emit(Insn::Branch(if site.jump_on_true { 0x9a } else { 0x99 }, 0));
+                    let fragment = asm.finish()?;
+                    replace_range_with_branch_target(
+                        &mut decoded.insns,
+                        &mut decoded.handlers,
+                        site.position,
+                        site.branch_pos + 1,
+                        fragment,
+                        branch_offset,
+                        target_branch,
+                    )?;
+                    continue;
+                }
                 let mut asm = Asm::new();
-                for i in (0..expected.len()).rev() {
-                    asm.emit(Insn::Local(store_op(&expected[i]), expected_slots[i].0));
+                if let WrapCallee::WrapChain {
+                    handler_static: previous_static,
+                    trailing,
+                    ..
+                } = &callee
+                {
+                    for ty in trailing.iter().rev() {
+                        asm.emit(Insn::Op(if type_width(ty) == 2 { 0x58 } else { 0x57 }));
+                    }
+                    asm.emit(Insn::Op(0x57));
+                    for i in (0..expected.len()).rev() {
+                        asm.emit(Insn::Local(store_op(&expected[i]), expected_slots[i].0));
+                    }
+                    if !*previous_static {
+                        asm.emit(Insn::Op(0x57));
+                    }
+                } else {
+                    for i in (0..expected.len()).rev() {
+                        asm.emit(Insn::Local(store_op(&expected[i]), expected_slots[i].0));
+                    }
                 }
                 emit_handler_invoke(
                     target,
@@ -12378,7 +14594,7 @@ fn apply_wrap_method(
     ensure_share_slots_for_handler(target, index, mixin, method, ctx)?;
     let target_method = target.methods[index].clone();
     if target_method.name == "<init>" || target_method.name == "<clinit>" {
-        return Err("wrap method cannot target constructors".into());
+        return Err("wrap method cannot target constructors or initializers (<init>/<clinit>)".into());
     }
     let target_desc = target_method.descriptor.clone();
     let target_static = target_method.access & 0x0008 != 0;
@@ -12499,12 +14715,12 @@ fn apply_wrap_method(
         target,
         handler_name,
         handler_desc,
-        &WrapCallee::WrapMethod {
+        &WrapCallee::Operation(WrapOperation::WrapMethod {
             original_name: original_name.clone(),
             original_desc: target_desc.clone(),
             original_static: target_static,
             original_private: target_private,
-        },
+        }),
     )?;
     Ok(matched.len())
 }
@@ -12586,6 +14802,199 @@ fn emit_box_array_result(
     Ok(())
 }
 
+fn emit_simple_operation_instruction(
+    asm: &mut Asm,
+    opcode: u8,
+    operand: Option<u16>,
+    dims: Option<u8>,
+) -> Result<(), String> {
+    match opcode {
+        0xbc => asm.emit(Insn::Byte(0xbc, operand.ok_or("simple operation missing operand")? as u8)),
+        0xc5 => asm.emit(Insn::MultiANewArray(
+            operand.ok_or("simple operation missing operand")?,
+            dims.ok_or("simple operation missing dimensions")?,
+        )),
+        0xbd | 0xc0 | 0xc1 => asm.emit(Insn::Cp(
+            opcode,
+            operand.ok_or("simple operation missing operand")?,
+        )),
+        _ => asm.emit(Insn::Op(opcode)),
+    }
+    Ok(())
+}
+
+fn emit_operation_call(
+    target: &mut ClassFile,
+    asm: &mut Asm,
+    array_slot: u16,
+    operation: &WrapOperation,
+) -> Result<(), String> {
+    match operation {
+        WrapOperation::Method {
+            owner,
+            name,
+            desc,
+            opcode,
+            redirect_handler,
+        } => {
+            let callee_sig = parse_method_desc(desc)?;
+            if *redirect_handler {
+                if *opcode == 0xb8 {
+                    for (arg_index, ty) in callee_sig.args.iter().enumerate() {
+                        emit_unbox_array_element(target, asm, array_slot, arg_index, ty)?;
+                    }
+                    let reference = target.methodref(owner, name, desc, false)?;
+                    asm.emit(Insn::Invoke(0xb8, reference, 0));
+                } else {
+                    asm.emit(Insn::Local(0x19, 0));
+                    for (arg_index, ty) in callee_sig.args.iter().enumerate() {
+                        emit_unbox_array_element(target, asm, array_slot, arg_index, ty)?;
+                    }
+                    let interface = *opcode == 0xb9;
+                    let reference = target.methodref(owner, name, desc, interface)?;
+                    let count = if interface {
+                        1 + callee_sig
+                            .args
+                            .iter()
+                            .map(|ty| type_width(ty) as u8)
+                            .sum::<u8>()
+                    } else {
+                        0
+                    };
+                    asm.emit(Insn::Invoke(*opcode, reference, count));
+                }
+            } else {
+                let callee_static = *opcode == 0xb8;
+                let mut expected = Vec::new();
+                if !callee_static {
+                    expected.push(format!("L{owner};"));
+                }
+                expected.extend(callee_sig.args.clone());
+                for (arg_index, ty) in expected.iter().enumerate() {
+                    emit_unbox_array_element(target, asm, array_slot, arg_index, ty)?;
+                }
+                let interface = *opcode == 0xb9;
+                let reference = target.methodref(owner, name, desc, interface)?;
+                let count = if interface {
+                    1 + callee_sig
+                        .args
+                        .iter()
+                        .map(|ty| type_width(ty) as u8)
+                        .sum::<u8>()
+                } else {
+                    0
+                };
+                asm.emit(Insn::Invoke(*opcode, reference, count));
+            }
+            emit_box_array_result(target, asm, &callee_sig.ret)?;
+        }
+        WrapOperation::Field {
+            owner,
+            name,
+            desc,
+            opcode,
+        } => {
+            let expected: Vec<String> = match *opcode {
+                0xb2 => Vec::new(),
+                0xb3 => vec![desc.clone()],
+                0xb4 => vec![format!("L{owner};")],
+                0xb5 => vec![format!("L{owner};"), desc.clone()],
+                _ => return Err("unsupported field opcode".into()),
+            };
+            for (arg_index, ty) in expected.iter().enumerate() {
+                emit_unbox_array_element(target, asm, array_slot, arg_index, ty)?;
+            }
+            let reference = target.fieldref(owner, name, desc)?;
+            asm.emit(Insn::Cp(*opcode, reference));
+            let ret = match *opcode {
+                0xb2 | 0xb4 => desc.clone(),
+                _ => "V".to_owned(),
+            };
+            emit_box_array_result(target, asm, &ret)?;
+        }
+        WrapOperation::Constructor { owner, desc } => {
+            let ctor_sig = parse_method_desc(desc)?;
+            let class = target.class(owner)?;
+            asm.emit(Insn::Cp(0xbb, class));
+            asm.emit(Insn::Op(0x59));
+            for (arg_index, ty) in ctor_sig.args.iter().enumerate() {
+                emit_unbox_array_element(target, asm, array_slot, arg_index, ty)?;
+            }
+            let reference = target.methodref(owner, "<init>", desc, false)?;
+            asm.emit(Insn::Invoke(0xb7, reference, 0));
+        }
+        WrapOperation::Constant { kind } => {
+            emit_constant_kind(target, asm, kind)?;
+            emit_box_array_result(target, asm, kind.descriptor())?;
+        }
+        WrapOperation::Comparison {
+            cmp_opcode,
+            eval_branch_opcode,
+            jump_on_true,
+            left_type,
+            right_type,
+            ..
+        } => {
+            emit_unbox_array_element(target, asm, array_slot, 0, left_type)?;
+            emit_unbox_array_element(target, asm, array_slot, 1, right_type)?;
+            emit_comparison_boolean_parts(
+                asm,
+                *cmp_opcode,
+                *eval_branch_opcode,
+                *jump_on_true,
+            );
+            emit_box_array_result(target, asm, "Z")?;
+        }
+        WrapOperation::Simple {
+            opcode,
+            operand,
+            dims,
+            args,
+            ret,
+        } => {
+            for (arg_index, ty) in args.iter().enumerate() {
+                emit_unbox_array_element(target, asm, array_slot, arg_index, ty)?;
+            }
+            emit_simple_operation_instruction(asm, *opcode, *operand, *dims)?;
+            emit_box_array_result(target, asm, ret)?;
+        }
+        WrapOperation::InvokeDynamic { constant, desc } => {
+            let sig = parse_method_desc(desc)?;
+            for (arg_index, ty) in sig.args.iter().enumerate() {
+                emit_unbox_array_element(target, asm, array_slot, arg_index, ty)?;
+            }
+            asm.emit(Insn::Invoke(0xba, *constant, 0));
+            emit_box_array_result(target, asm, &sig.ret)?;
+        }
+        WrapOperation::WrapMethod {
+            original_name,
+            original_desc,
+            original_static,
+            original_private,
+        } => {
+            let original_sig = parse_method_desc(original_desc)?;
+            if !*original_static {
+                asm.emit(Insn::Local(0x19, 0));
+            }
+            for (arg_index, ty) in original_sig.args.iter().enumerate() {
+                emit_unbox_array_element(target, asm, array_slot, arg_index, ty)?;
+            }
+            let reference =
+                target.methodref(&target.this_name()?, original_name, original_desc, false)?;
+            let opcode = if *original_static {
+                0xb8
+            } else if *original_private {
+                0xb7
+            } else {
+                0xb6
+            };
+            asm.emit(Insn::Invoke(opcode, reference, 0));
+            emit_box_array_result(target, asm, &original_sig.ret)?;
+        }
+    }
+    Ok(())
+}
+
 fn rewrite_operation_calls_with(
     target: &mut ClassFile,
     handler_name: &str,
@@ -12595,6 +15004,14 @@ fn rewrite_operation_calls_with(
     let target_name = target.this_name()?;
     let index = find_method_index(target, handler_name, handler_desc)
         .ok_or("missing wrap handler method")?;
+    let current_static = target.methods[index].access & 0x0008 != 0;
+    let current_sig = parse_method_desc(handler_desc)?;
+    let mut current_slots = Vec::new();
+    let mut current_slot = if current_static { 0u16 } else { 1u16 };
+    for ty in &current_sig.args {
+        current_slots.push((current_slot, ty.clone()));
+        current_slot += type_width(ty) as u16;
+    }
     let code = target.methods[index]
         .code
         .clone()
@@ -12623,147 +15040,52 @@ fn rewrite_operation_calls_with(
         asm.emit(Insn::Local(0x3a, array_slot));
         asm.emit(Insn::Op(0x57));
         match callee {
-            WrapCallee::Method {
-                owner,
-                name,
-                desc,
-                opcode,
-                redirect_handler,
-            } => {
-                let callee_sig = parse_method_desc(desc)?;
-                if *redirect_handler {
-                    if *opcode == 0xb8 {
-                        for (arg_index, ty) in callee_sig.args.iter().enumerate() {
-                            emit_unbox_array_element(target, &mut asm, array_slot, arg_index, ty)?;
-                        }
-                        let reference = target.methodref(owner, name, desc, false)?;
-                        asm.emit(Insn::Invoke(0xb8, reference, 0));
-                    } else {
-                        asm.emit(Insn::Local(0x19, 0));
-                        for (arg_index, ty) in callee_sig.args.iter().enumerate() {
-                            emit_unbox_array_element(target, &mut asm, array_slot, arg_index, ty)?;
-                        }
-                        let interface = *opcode == 0xb9;
-                        let reference = target.methodref(owner, name, desc, interface)?;
-                        let count = if interface {
-                            1 + callee_sig
-                                .args
-                                .iter()
-                                .map(|ty| type_width(ty) as u8)
-                                .sum::<u8>()
-                        } else {
-                            0
-                        };
-                        asm.emit(Insn::Invoke(*opcode, reference, count));
-                    }
-                } else {
-                    let callee_static = *opcode == 0xb8;
-                    let mut expected = Vec::new();
-                    if !callee_static {
-                        expected.push(format!("L{owner};"));
-                    }
-                    expected.extend(callee_sig.args.clone());
-                    for (arg_index, ty) in expected.iter().enumerate() {
-                        emit_unbox_array_element(target, &mut asm, array_slot, arg_index, ty)?;
-                    }
-                    let interface = *opcode == 0xb9;
-                    let reference = target.methodref(owner, name, desc, interface)?;
-                    let count = if interface {
-                        1 + callee_sig
-                            .args
-                            .iter()
-                            .map(|ty| type_width(ty) as u8)
-                            .sum::<u8>()
-                    } else {
-                        0
-                    };
-                    asm.emit(Insn::Invoke(*opcode, reference, count));
-                }
-                emit_box_array_result(target, &mut asm, &callee_sig.ret)?;
-            }
-            WrapCallee::Field {
-                owner,
-                name,
-                desc,
-                opcode,
-            } => {
-                let expected: Vec<String> = match *opcode {
-                    0xb2 => Vec::new(),
-                    0xb3 => vec![desc.clone()],
-                    0xb4 => vec![format!("L{owner};")],
-                    0xb5 => vec![format!("L{owner};"), desc.clone()],
-                    _ => return Err("unsupported field opcode".into()),
-                };
-                for (arg_index, ty) in expected.iter().enumerate() {
-                    emit_unbox_array_element(target, &mut asm, array_slot, arg_index, ty)?;
-                }
-                let reference = target.fieldref(owner, name, desc)?;
-                asm.emit(Insn::Cp(*opcode, reference));
-                let ret = match *opcode {
-                    0xb2 | 0xb4 => desc.clone(),
-                    _ => "V".to_owned(),
-                };
-                emit_box_array_result(target, &mut asm, &ret)?;
-            }
-            WrapCallee::Constructor { owner, desc } => {
-                let ctor_sig = parse_method_desc(desc)?;
-                let class = target.class(owner)?;
-                asm.emit(Insn::Cp(0xbb, class));
-                asm.emit(Insn::Op(0x59));
-                for (arg_index, ty) in ctor_sig.args.iter().enumerate() {
-                    emit_unbox_array_element(target, &mut asm, array_slot, arg_index, ty)?;
-                }
-                let reference = target.methodref(owner, "<init>", desc, false)?;
-                asm.emit(Insn::Invoke(0xb7, reference, 0));
-            }
-            WrapCallee::Constant { kind } => {
-                emit_constant_kind(target, &mut asm, kind)?;
-                emit_box_array_result(target, &mut asm, kind.descriptor())?;
+            WrapCallee::Operation(operation) => {
+                emit_operation_call(target, &mut asm, array_slot, operation)?;
             }
             WrapCallee::WrapChain {
                 handler_name,
                 handler_desc,
                 handler_static,
+                handler_opcode,
                 expected,
+                trailing,
                 ..
             } => {
-                if !*handler_static {
-                    return Err("wrap operation chaining requires static wrap handler".into());
-                }
                 let handler_sig = parse_method_desc(handler_desc)?;
+                if !*handler_static {
+                    asm.emit(Insn::Local(0x19, 0));
+                }
                 for (arg_index, ty) in expected.iter().enumerate() {
                     emit_unbox_array_element(target, &mut asm, array_slot, arg_index, ty)?;
                 }
                 asm.emit(Insn::Op(0x01));
-                let reference =
-                    target.methodref(&target_name, handler_name, handler_desc, false)?;
-                asm.emit(Insn::Invoke(0xb8, reference, 0));
-                emit_box_array_result(target, &mut asm, &handler_sig.ret)?;
-            }
-            WrapCallee::WrapMethod {
-                original_name,
-                original_desc,
-                original_static,
-                original_private,
-            } => {
-                let original_sig = parse_method_desc(original_desc)?;
-                if !*original_static {
-                    asm.emit(Insn::Local(0x19, 0));
+                for (trailing_index, ty) in trailing.iter().enumerate() {
+                    let (slot, slot_ty) = current_slots
+                        .get(expected.len() + 1 + trailing_index)
+                        .ok_or("wrap operation chaining missing trailing handler argument")?;
+                    if slot_ty != ty {
+                        return Err(
+                            "wrap operation chaining trailing handler argument type mismatch"
+                                .into(),
+                        );
+                    }
+                    asm.emit(Insn::Local(load_op(ty), *slot));
                 }
-                for (arg_index, ty) in original_sig.args.iter().enumerate() {
-                    emit_unbox_array_element(target, &mut asm, array_slot, arg_index, ty)?;
-                }
+                let interface = *handler_opcode == 0xb9;
                 let reference =
-                    target.methodref(&target_name, original_name, original_desc, false)?;
-                let opcode = if *original_static {
-                    0xb8
-                } else if *original_private {
-                    0xb7
+                    target.methodref(&target_name, handler_name, handler_desc, interface)?;
+                let count = if interface {
+                    1 + handler_sig
+                        .args
+                        .iter()
+                        .map(|ty| type_width(ty) as u8)
+                        .sum::<u8>()
                 } else {
-                    0xb6
+                    0
                 };
-                asm.emit(Insn::Invoke(opcode, reference, 0));
-                emit_box_array_result(target, &mut asm, &original_sig.ret)?;
+                asm.emit(Insn::Invoke(*handler_opcode, reference, count));
+                emit_box_array_result(target, &mut asm, &handler_sig.ret)?;
             }
         }
         let fragment = asm.finish()?;
@@ -13139,4 +15461,1717 @@ mod tests {
         assert!(transformed.methods.iter().any(|m| m.name == "setValue" && m.code.is_some()));
         assert!(transformed.methods.iter().any(|m| m.name == "callHelper" && m.code.is_some()));
     }
+
+    fn mixin_class(name: &str, target: &str) -> ClassFile {
+        let mut mixin = ClassFile::new(name, "java/lang/Object", 0x0421).unwrap();
+        mixin
+            .annotate_class(
+                Annotation::new(MIXIN).value(
+                    "value",
+                    AnnotationValue::Array(vec![AnnotationValue::Class(format!("L{target};"))]),
+                ),
+            )
+            .unwrap();
+        mixin
+    }
+
+    fn at(value: &str) -> Annotation {
+        Annotation::new(AT).value("value", AnnotationValue::String(value.into()))
+    }
+
+    fn at_expr(id: &str) -> Annotation {
+        at("MIXINEXTRAS:EXPRESSION").value("id", AnnotationValue::String(id.into()))
+    }
+
+    fn expression(id: &str, value: &str) -> Annotation {
+        Annotation::new(EXPRESSION)
+            .value("id", AnnotationValue::String(id.into()))
+            .value("value", AnnotationValue::String(value.into()))
+    }
+
+    fn definition_local_typed(id: &str, ty: &str, index: i32) -> Annotation {
+        Annotation::new(DEFINITION)
+            .value("id", AnnotationValue::String(id.into()))
+            .value(
+                "local",
+                AnnotationValue::Annotation(
+                    Annotation::new(LOCAL)
+                        .value("type", AnnotationValue::Class(ty.into()))
+                        .value("index", AnnotationValue::Int(index)),
+                ),
+            )
+    }
+
+    fn definition_local(id: &str, index: i32) -> Annotation {
+        definition_local_typed(id, "I", index)
+    }
+
+    fn definition_type(id: &str, class: &str) -> Annotation {
+        Annotation::new(DEFINITION)
+            .value("id", AnnotationValue::String(id.into()))
+            .value("type", AnnotationValue::Class(format!("L{class};")))
+    }
+
+    fn definition_method(id: &str, selector: &str) -> Annotation {
+        Annotation::new(DEFINITION)
+            .value("id", AnnotationValue::String(id.into()))
+            .value("method", AnnotationValue::String(selector.into()))
+    }
+
+    fn config(name: &str, mixins: Vec<&str>, priority: i32) -> MixinConfig {
+        MixinConfig {
+            name: name.into(),
+            priority,
+            package: "test".into(),
+            mixins: mixins.into_iter().map(str::to_owned).collect(),
+            client: Vec::new(),
+            server: Vec::new(),
+            ..Default::default()
+        }
+    }
+
+    fn transform_mixins(
+        target_name: &str,
+        mut target: ClassFile,
+        mut mixins: Vec<(&str, ClassFile)>,
+        configs: Vec<MixinConfig>,
+    ) -> (ClassFile, TransformReport) {
+        let mut classes = BTreeMap::new();
+        classes.insert(target_name.to_owned(), target.to_bytes().unwrap());
+        for (name, mixin) in &mut mixins {
+            classes.insert((*name).to_owned(), mixin.to_bytes().unwrap());
+        }
+        let report = transform(&mut classes, &configs);
+        let transformed = ClassFile::parse(classes.get(target_name).unwrap()).unwrap();
+        (transformed, report)
+    }
+
+    fn transform_one(target: ClassFile, mixin: ClassFile) -> (ClassFile, TransformReport) {
+        transform_mixins(
+            "test/ExprTarget",
+            target,
+            vec![("test/ExprMixin", mixin)],
+            vec![config("test.mixins.json", vec!["test/ExprMixin"], 1000)],
+        )
+    }
+
+    fn operation_call_zero_args(mixin: &mut ClassFile, operation_slot: u16, ret: &str) -> Vec<u8> {
+        let object_class = mixin.class("java/lang/Object").unwrap();
+        let call = mixin
+            .methodref(
+                OPERATION,
+                "call",
+                "([Ljava/lang/Object;)Ljava/lang/Object;",
+                true,
+            )
+            .unwrap();
+        let mut bytes = vec![0x19, operation_slot as u8, 0x03, 0xbd];
+        bytes.extend_from_slice(&u2(object_class));
+        bytes.push(0xb9);
+        bytes.extend_from_slice(&u2(call));
+        bytes.push(2);
+        bytes.push(0);
+        if ret == "V" {
+            bytes.push(0x57);
+            bytes.push(0xb1);
+            return bytes;
+        }
+        if let Some((wrapper, _, value_method)) = wrapper_for(ret) {
+            let class = mixin.class(wrapper).unwrap();
+            bytes.push(0xc0);
+            bytes.extend_from_slice(&u2(class));
+            let desc = format!("(){ret}");
+            let method = mixin.methodref(wrapper, value_method, &desc, false).unwrap();
+            bytes.push(0xb6);
+            bytes.extend_from_slice(&u2(method));
+            bytes.push(return_op(ret));
+        } else {
+            let class = mixin.class(class_operand(ret)).unwrap();
+            bytes.push(0xc0);
+            bytes.extend_from_slice(&u2(class));
+            bytes.push(0xb0);
+        }
+        bytes
+    }
+
+    fn decoded_method(class: &ClassFile, name: &str) -> DecodedCode {
+        let method = class
+            .methods
+            .iter()
+            .find(|method| method.name == name)
+            .unwrap_or_else(|| panic!("missing method {name}"));
+        decode_code(method.code.as_ref().expect("method code")).unwrap()
+    }
+
+    fn has_invoke_to(class: &ClassFile, decoded: &DecodedCode, needle: &str) -> bool {
+        decoded.insns.iter().any(|insn| {
+            if let Insn::Invoke(op, constant, _) = insn {
+                if *op == 0xba {
+                    return false;
+                }
+                if let Ok((_, name, _)) = resolve_method_ref(class, *constant) {
+                    return name.contains(needle);
+                }
+            }
+            false
+        })
+    }
+
+    fn ldc_bytes(index: u16) -> Vec<u8> {
+        if index <= 255 {
+            vec![0x12, index as u8]
+        } else {
+            vec![0x13, u2(index)[0], u2(index)[1]]
+        }
+    }
+
+    fn build_expression_target() -> ClassFile {
+        let mut target = ClassFile::new("test/ExprTarget", "java/lang/Object", 0x0021).unwrap();
+        let object_init = target
+            .methodref("java/lang/Object", "<init>", "()V", false)
+            .unwrap();
+        target.add_method(
+            0x0001,
+            "<init>",
+            "()V",
+            Some(code(&[0x2a, 0xb7, u2(object_init)[0], u2(object_init)[1], 0xb1], 1, 1)),
+        );
+        target.add_method(
+            0x0001,
+            "greater",
+            "(II)Z",
+            Some(code(&[0x1b, 0x1c, 0xa4, 0x00, 0x05, 0x04, 0xac, 0x03, 0xac], 2, 3)),
+        );
+        target.add_method(
+            0x0001,
+            "not",
+            "(I)I",
+            Some(code(&[0x1b, 0x02, 0x82, 0xac], 2, 2)),
+        );
+        target.add_method(
+            0x0001,
+            "make",
+            "()[I",
+            Some(code(
+                &[0x05, 0xbc, 0x0a, 0x59, 0x03, 0x04, 0x4f, 0x59, 0x04, 0x05, 0x4f, 0xb0],
+                3,
+                1,
+            )),
+        );
+        target.add_method(
+            0x0001,
+            "makeEmpty",
+            "()[I",
+            Some(code(&[0x06, 0xbc, 0x0a, 0xb0], 1, 1)),
+        );
+        let lambda_impl = target
+            .methodref("test/ExprTarget", "lambdaImpl", "()Ljava/lang/String;", false)
+            .unwrap();
+        let impl_handle = target.method_handle(0x06, lambda_impl).unwrap();
+        let sam_type = target.method_type("()Ljava/lang/Object;").unwrap();
+        let inst_type = target.method_type("()Ljava/lang/String;").unwrap();
+        let bsm_ref = target
+            .methodref(
+                "java/lang/invoke/LambdaMetafactory",
+                "metafactory",
+                "(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodHandle;Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/CallSite;",
+                false,
+            )
+            .unwrap();
+        let bsm_handle = target.method_handle(0x06, bsm_ref).unwrap();
+        let bootstrap = target
+            .add_bootstrap_method(bsm_handle, &[sam_type, impl_handle, inst_type])
+            .unwrap();
+        let indy = target
+            .invoke_dynamic(bootstrap, "get", "()Ljava/util/function/Supplier;")
+            .unwrap();
+        let mut lambda_code = vec![0xba, u2(indy)[0], u2(indy)[1], 0, 0, 0xb0];
+        target.add_method(
+            0x0001,
+            "lambda",
+            "()Ljava/util/function/Supplier;",
+            Some(code(&lambda_code, 1, 1)),
+        );
+        let text = target.string("ok").unwrap();
+        lambda_code = ldc_bytes(text);
+        lambda_code.push(0xb0);
+        target.add_method(
+            0x000a,
+            "lambdaImpl",
+            "()Ljava/lang/String;",
+            Some(code(&lambda_code, 1, 0)),
+        );
+        target
+    }
+
+    #[test]
+    fn expression_parser_supports_comparisons_arrays_and_references() {
+        let cmp = parse_expression_string("a > b").unwrap();
+        match cmp {
+            Expr::Capturing(inner) => match *inner {
+                Expr::Comparison { op, .. } => assert_eq!(op, ">"),
+                other => panic!("unexpected comparison parse: {other:?}"),
+            },
+            other => panic!("unexpected parse: {other:?}"),
+        }
+        let not = parse_expression_string("~x").unwrap();
+        match not {
+            Expr::Capturing(inner) => match *inner {
+                Expr::Unary { op, .. } => assert_eq!(op, "~"),
+                other => panic!("unexpected unary parse: {other:?}"),
+            },
+            other => panic!("unexpected parse: {other:?}"),
+        }
+        let array = parse_expression_string("new int[]{1, 2}").unwrap();
+        match array {
+            Expr::Capturing(inner) => match *inner {
+                Expr::ArrayCreation {
+                    type_name,
+                    dims,
+                    init,
+                } => {
+                    assert_eq!(type_name, "int");
+                    assert_eq!(dims.len(), 1);
+                    assert!(dims[0].is_none());
+                    assert_eq!(init.unwrap().len(), 2);
+                }
+                other => panic!("unexpected array parse: {other:?}"),
+            },
+            other => panic!("unexpected parse: {other:?}"),
+        }
+        let sized = parse_expression_string("new String[3]").unwrap();
+        match sized {
+            Expr::Capturing(inner) => match *inner {
+                Expr::ArrayCreation {
+                    type_name,
+                    dims,
+                    init,
+                } => {
+                    assert_eq!(type_name, "String");
+                    assert_eq!(dims.len(), 1);
+                    assert!(dims[0].is_some());
+                    assert!(init.is_none());
+                }
+                other => panic!("unexpected sized array parse: {other:?}"),
+            },
+            other => panic!("unexpected parse: {other:?}"),
+        }
+        let free = parse_expression_string("::foo").unwrap();
+        match free {
+            Expr::Capturing(inner) => match *inner {
+                Expr::MethodReference { receiver, name } => {
+                    assert!(receiver.is_none());
+                    assert_eq!(name, "foo");
+                }
+                other => panic!("unexpected free reference parse: {other:?}"),
+            },
+            other => panic!("unexpected parse: {other:?}"),
+        }
+        let bound = parse_expression_string("this::foo").unwrap();
+        match bound {
+            Expr::Capturing(inner) => match *inner {
+                Expr::MethodReference { receiver, name } => {
+                    assert!(matches!(receiver.as_deref(), Some(Expr::This)));
+                    assert_eq!(name, "foo");
+                }
+                other => panic!("unexpected bound reference parse: {other:?}"),
+            },
+            other => panic!("unexpected parse: {other:?}"),
+        }
+        let ctor = parse_expression_string("String::new").unwrap();
+        match ctor {
+            Expr::Capturing(inner) => match *inner {
+                Expr::ConstructorReference { type_name } => assert_eq!(type_name, "String"),
+                other => panic!("unexpected constructor reference parse: {other:?}"),
+            },
+            other => panic!("unexpected parse: {other:?}"),
+        }
+        assert!(parse_expression_string("foo(a == b)").is_err());
+    }
+
+    #[test]
+    fn modify_expression_handles_comparisons_arrays_and_method_references() {
+        let mut mixin = mixin_class("test/ExprMixin", "test/ExprTarget");
+        mixin.add_method(0x0002, "modifyCmp", "(Z)Z", Some(code(&[0x1b, 0xac], 1, 2)));
+        mixin
+            .annotate_method(
+                "modifyCmp",
+                "(Z)Z",
+                definition_local("a", 1),
+            )
+            .unwrap();
+        mixin
+            .annotate_method(
+                "modifyCmp",
+                "(Z)Z",
+                definition_local("b", 2),
+            )
+            .unwrap();
+        mixin
+            .annotate_method("modifyCmp", "(Z)Z", expression("cmp", "a > b"))
+            .unwrap();
+        mixin
+            .annotate_method(
+                "modifyCmp",
+                "(Z)Z",
+                Annotation::new(MODIFY_EXPRESSION_VALUE)
+                    .value("method", AnnotationValue::String("greater".into()))
+                    .value("at", AnnotationValue::Annotation(at_expr("cmp"))),
+            )
+            .unwrap();
+        mixin.add_method(0x0002, "modifyNot", "(I)I", Some(code(&[0x1b, 0xac], 1, 2)));
+        mixin
+            .annotate_method("modifyNot", "(I)I", definition_local("x", 1))
+            .unwrap();
+        mixin
+            .annotate_method("modifyNot", "(I)I", expression("not", "~x"))
+            .unwrap();
+        mixin
+            .annotate_method(
+                "modifyNot",
+                "(I)I",
+                Annotation::new(MODIFY_EXPRESSION_VALUE)
+                    .value("method", AnnotationValue::String("not".into()))
+                    .value("at", AnnotationValue::Annotation(at_expr("not"))),
+            )
+            .unwrap();
+        mixin.add_method(
+            0x0002,
+            "modifyMake",
+            "([I)[I",
+            Some(code(&[0x2b, 0xb0], 1, 2)),
+        );
+        mixin
+            .annotate_method(
+                "modifyMake",
+                "([I)[I",
+                expression("make", "new int[]{1, 2}"),
+            )
+            .unwrap();
+        mixin
+            .annotate_method(
+                "modifyMake",
+                "([I)[I",
+                Annotation::new(MODIFY_EXPRESSION_VALUE)
+                    .value("method", AnnotationValue::String("make".into()))
+                    .value("at", AnnotationValue::Annotation(at_expr("make"))),
+            )
+            .unwrap();
+        mixin.add_method(
+            0x0002,
+            "modifyEmpty",
+            "([I)[I",
+            Some(code(&[0x2b, 0xb0], 1, 2)),
+        );
+        mixin
+            .annotate_method(
+                "modifyEmpty",
+                "([I)[I",
+                expression("empty", "new int[3]"),
+            )
+            .unwrap();
+        mixin
+            .annotate_method(
+                "modifyEmpty",
+                "([I)[I",
+                Annotation::new(MODIFY_EXPRESSION_VALUE)
+                    .value("method", AnnotationValue::String("makeEmpty".into()))
+                    .value("at", AnnotationValue::Annotation(at_expr("empty"))),
+            )
+            .unwrap();
+        mixin.add_method(
+            0x0002,
+            "modifyLambda",
+            "(Ljava/util/function/Supplier;)Ljava/util/function/Supplier;",
+            Some(code(&[0x2b, 0xb0], 1, 2)),
+        );
+        mixin
+            .annotate_method(
+                "modifyLambda",
+                "(Ljava/util/function/Supplier;)Ljava/util/function/Supplier;",
+                definition_method(
+                    "lambdaImpl",
+                    "Ltest/ExprTarget;lambdaImpl()Ljava/lang/String;",
+                ),
+            )
+            .unwrap();
+        mixin
+            .annotate_method(
+                "modifyLambda",
+                "(Ljava/util/function/Supplier;)Ljava/util/function/Supplier;",
+                expression("lambda", "::lambdaImpl"),
+            )
+            .unwrap();
+        mixin
+            .annotate_method(
+                "modifyLambda",
+                "(Ljava/util/function/Supplier;)Ljava/util/function/Supplier;",
+                Annotation::new(MODIFY_EXPRESSION_VALUE)
+                    .value("method", AnnotationValue::String("lambda".into()))
+                    .value("at", AnnotationValue::Annotation(at_expr("lambda"))),
+            )
+            .unwrap();
+        let (transformed, report) = transform_one(build_expression_target(), mixin);
+        assert!(report.skipped.is_empty(), "{:?}", report.skipped);
+        let greater = decoded_method(&transformed, "greater");
+        assert!(has_invoke_to(&transformed, &greater, "modifyCmp"));
+        let not = decoded_method(&transformed, "not");
+        assert!(has_invoke_to(&transformed, &not, "modifyNot"));
+        assert!(not.insns.iter().any(|insn| matches!(insn, Insn::Op(0x82))));
+        let make = decoded_method(&transformed, "make");
+        assert!(has_invoke_to(&transformed, &make, "modifyMake"));
+        let empty = decoded_method(&transformed, "makeEmpty");
+        assert!(has_invoke_to(&transformed, &empty, "modifyEmpty"));
+        assert!(empty.insns.iter().any(|insn| matches!(insn, Insn::Byte(0xbc, _))));
+        let lambda = decoded_method(&transformed, "lambda");
+        assert!(has_invoke_to(&transformed, &lambda, "modifyLambda"));
+        assert!(lambda.insns.iter().any(|insn| matches!(insn, Insn::Invoke(0xba, _, _))));
+    }
+
+
+    fn build_wrap_target() -> ClassFile {
+        let mut target = ClassFile::new("test/WrapTarget", "java/lang/Object", 0x0021).unwrap();
+        let object_init = target
+            .methodref("java/lang/Object", "<init>", "()V", false)
+            .unwrap();
+        target.add_method(
+            0x0001,
+            "<init>",
+            "()V",
+            Some(code(&[0x2a, 0xb7, u2(object_init)[0], u2(object_init)[1], 0xb1], 1, 1)),
+        );
+        target.add_method(
+            0x0001,
+            "greater",
+            "(II)Z",
+            Some(code(&[0x1b, 0x1c, 0xa4, 0x00, 0x05, 0x04, 0xac, 0x03, 0xac], 2, 3)),
+        );
+        target.add_method(
+            0x0001,
+            "arrayGet",
+            "([II)I",
+            Some(code(&[0x2b, 0x1c, 0x2e, 0xac], 2, 3)),
+        );
+        target.add_method(
+            0x0001,
+            "arraySet",
+            "([III)V",
+            Some(code(&[0x2b, 0x1c, 0x1d, 0x4f, 0xb1], 3, 4)),
+        );
+        let string_class = target.class("java/lang/String").unwrap();
+        target.add_method(
+            0x0001,
+            "isString",
+            "(Ljava/lang/Object;)Z",
+            Some(code(&[0x2b, 0xc1, u2(string_class)[0], u2(string_class)[1], 0xac], 1, 2)),
+        );
+        target.add_method(
+            0x0001,
+            "cast",
+            "(Ljava/lang/Object;)Ljava/lang/String;",
+            Some(code(&[0x2b, 0xc0, u2(string_class)[0], u2(string_class)[1], 0xb0], 1, 2)),
+        );
+        target.add_method(
+            0x0001,
+            "add",
+            "(II)I",
+            Some(code(&[0x1b, 0x1c, 0x60, 0xac], 2, 3)),
+        );
+        let lambda_impl = target
+            .methodref("test/WrapTarget", "lambdaImpl", "()Ljava/lang/String;", false)
+            .unwrap();
+        let impl_handle = target.method_handle(0x06, lambda_impl).unwrap();
+        let sam_type = target.method_type("()Ljava/lang/Object;").unwrap();
+        let inst_type = target.method_type("()Ljava/lang/String;").unwrap();
+        let bsm_ref = target
+            .methodref(
+                "java/lang/invoke/LambdaMetafactory",
+                "metafactory",
+                "(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodHandle;Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/CallSite;",
+                false,
+            )
+            .unwrap();
+        let bsm_handle = target.method_handle(0x06, bsm_ref).unwrap();
+        let bootstrap = target
+            .add_bootstrap_method(bsm_handle, &[sam_type, impl_handle, inst_type])
+            .unwrap();
+        let indy = target
+            .invoke_dynamic(bootstrap, "get", "()Ljava/util/function/Supplier;")
+            .unwrap();
+        target.add_method(
+            0x0001,
+            "lambda",
+            "()Ljava/util/function/Supplier;",
+            Some(code(&[0xba, u2(indy)[0], u2(indy)[1], 0, 0, 0xb0], 1, 1)),
+        );
+        let text = target.string("ok").unwrap();
+        let mut lambda_code = ldc_bytes(text);
+        lambda_code.push(0xb0);
+        target.add_method(
+            0x000a,
+            "lambdaImpl",
+            "()Ljava/lang/String;",
+            Some(code(&lambda_code, 1, 0)),
+        );
+        target.add_method(0x0001, "helper", "()I", Some(code(&[0x10, 7, 0xac], 1, 1)));
+        target.add_method(0x0001, "helperArg", "(I)I", Some(code(&[0x1b, 0xac], 1, 2)));
+        let helper = target
+            .methodref("test/WrapTarget", "helper", "()I", false)
+            .unwrap();
+        target.add_method(
+            0x0001,
+            "caller",
+            "()I",
+            Some(code(&[0x2a, 0xb6, u2(helper)[0], u2(helper)[1], 0xac], 1, 1)),
+        );
+        let helper_arg = target
+            .methodref("test/WrapTarget", "helperArg", "(I)I", false)
+            .unwrap();
+        target.add_method(
+            0x0001,
+            "callerArg",
+            "(I)I",
+            Some(code(&[0x2a, 0x1b, 0xb6, u2(helper_arg)[0], u2(helper_arg)[1], 0xac], 2, 2)),
+        );
+        target
+    }
+
+    fn wrap_operation_annotation(method: &str, at: Annotation) -> Annotation {
+        Annotation::new(WRAP_OPERATION)
+            .value("method", AnnotationValue::String(method.into()))
+            .value("at", AnnotationValue::Annotation(at))
+    }
+
+    fn find_wrap_clone<'a>(class: &'a ClassFile, handler: &str) -> &'a Method {
+        class
+            .methods
+            .iter()
+            .find(|method| method.name.contains(handler) && method.name.contains("$wrap$0"))
+            .unwrap_or_else(|| panic!("missing wrap clone for {handler}"))
+    }
+
+    #[test]
+    fn wrap_operation_expression_points_cover_comparisons_arrays_and_simple_ops() {
+        let mut mixin = mixin_class("test/WrapMixin", "test/WrapTarget");
+        let operation = format!("L{OPERATION};");
+        let cmp_desc = format!("(II{operation})Z");
+        let cmp_code = operation_call_zero_args(&mut mixin, 2, "Z");
+        mixin.add_method(0x000a, "wrapCmp", &cmp_desc, Some(code(&cmp_code, 3, 3)));
+        mixin
+            .annotate_method("wrapCmp", &cmp_desc, definition_local("a", 1))
+            .unwrap();
+        mixin
+            .annotate_method("wrapCmp", &cmp_desc, definition_local("b", 2))
+            .unwrap();
+        mixin
+            .annotate_method("wrapCmp", &cmp_desc, expression("cmp", "a > b"))
+            .unwrap();
+        mixin
+            .annotate_method(
+                "wrapCmp",
+                &cmp_desc,
+                wrap_operation_annotation("greater", at_expr("cmp")),
+            )
+            .unwrap();
+        let get_desc = format!("([II{operation})I");
+        let get_code = operation_call_zero_args(&mut mixin, 2, "I");
+        mixin.add_method(0x000a, "wrapGet", &get_desc, Some(code(&get_code, 3, 3)));
+        mixin
+            .annotate_method("wrapGet", &get_desc, definition_local_typed("arr", "[I", 1))
+            .unwrap();
+        mixin
+            .annotate_method("wrapGet", &get_desc, definition_local("idx", 2))
+            .unwrap();
+        mixin
+            .annotate_method("wrapGet", &get_desc, expression("get", "arr[idx]"))
+            .unwrap();
+        mixin
+            .annotate_method(
+                "wrapGet",
+                &get_desc,
+                wrap_operation_annotation("arrayGet", at_expr("get")),
+            )
+            .unwrap();
+        let set_desc = format!("([III{operation})V");
+        let set_code = operation_call_zero_args(&mut mixin, 3, "V");
+        mixin.add_method(0x000a, "wrapSet", &set_desc, Some(code(&set_code, 4, 4)));
+        mixin
+            .annotate_method("wrapSet", &set_desc, definition_local_typed("arr", "[I", 1))
+            .unwrap();
+        mixin
+            .annotate_method("wrapSet", &set_desc, definition_local("idx", 2))
+            .unwrap();
+        mixin
+            .annotate_method("wrapSet", &set_desc, definition_local("value", 3))
+            .unwrap();
+        mixin
+            .annotate_method("wrapSet", &set_desc, expression("set", "arr[idx] = value"))
+            .unwrap();
+        mixin
+            .annotate_method(
+                "wrapSet",
+                &set_desc,
+                wrap_operation_annotation("arraySet", at_expr("set")),
+            )
+            .unwrap();
+        let inst_desc = format!("(Ljava/lang/Object;{operation})Z");
+        let inst_code = operation_call_zero_args(&mut mixin, 1, "Z");
+        mixin.add_method(0x000a, "wrapInstanceof", &inst_desc, Some(code(&inst_code, 2, 2)));
+        mixin
+            .annotate_method(
+                "wrapInstanceof",
+                &inst_desc,
+                definition_type("String", "java/lang/String"),
+            )
+            .unwrap();
+        mixin
+            .annotate_method(
+                "wrapInstanceof",
+                &inst_desc,
+                expression("inst", "? instanceof String"),
+            )
+            .unwrap();
+        mixin
+            .annotate_method(
+                "wrapInstanceof",
+                &inst_desc,
+                wrap_operation_annotation("isString", at_expr("inst")),
+            )
+            .unwrap();
+        let cast_desc = format!("(Ljava/lang/Object;{operation})Ljava/lang/String;");
+        let cast_code = operation_call_zero_args(&mut mixin, 1, "Ljava/lang/String;");
+        mixin.add_method(0x000a, "wrapCast", &cast_desc, Some(code(&cast_code, 2, 2)));
+        mixin
+            .annotate_method(
+                "wrapCast",
+                &cast_desc,
+                definition_type("String", "java/lang/String"),
+            )
+            .unwrap();
+        mixin
+            .annotate_method("wrapCast", &cast_desc, expression("cast", "(String) ?"))
+            .unwrap();
+        mixin
+            .annotate_method(
+                "wrapCast",
+                &cast_desc,
+                wrap_operation_annotation("cast", at_expr("cast")),
+            )
+            .unwrap();
+        let add_desc = format!("(II{operation})I");
+        let add_code = operation_call_zero_args(&mut mixin, 2, "I");
+        mixin.add_method(0x000a, "wrapAdd", &add_desc, Some(code(&add_code, 3, 3)));
+        mixin
+            .annotate_method("wrapAdd", &add_desc, definition_local("a", 1))
+            .unwrap();
+        mixin
+            .annotate_method("wrapAdd", &add_desc, definition_local("b", 2))
+            .unwrap();
+        mixin
+            .annotate_method("wrapAdd", &add_desc, expression("add", "a + b"))
+            .unwrap();
+        mixin
+            .annotate_method(
+                "wrapAdd",
+                &add_desc,
+                wrap_operation_annotation("add", at_expr("add")),
+            )
+            .unwrap();
+        let lambda_desc = format!("({operation})Ljava/util/function/Supplier;");
+        let lambda_code = operation_call_zero_args(&mut mixin, 0, "Ljava/util/function/Supplier;");
+        mixin.add_method(0x000a, "wrapLambda", &lambda_desc, Some(code(&lambda_code, 2, 1)));
+        mixin
+            .annotate_method(
+                "wrapLambda",
+                &lambda_desc,
+                definition_method(
+                    "lambdaImpl",
+                    "Ltest/WrapTarget;lambdaImpl()Ljava/lang/String;",
+                ),
+            )
+            .unwrap();
+        mixin
+            .annotate_method(
+                "wrapLambda",
+                &lambda_desc,
+                expression("lambda", "::lambdaImpl"),
+            )
+            .unwrap();
+        mixin
+            .annotate_method(
+                "wrapLambda",
+                &lambda_desc,
+                wrap_operation_annotation("lambda", at_expr("lambda")),
+            )
+            .unwrap();
+        let (transformed, report) = transform_mixins(
+            "test/WrapTarget",
+            build_wrap_target(),
+            vec![("test/WrapMixin", mixin)],
+            vec![config("test.mixins.json", vec!["test/WrapMixin"], 1000)],
+        );
+        assert!(report.skipped.is_empty(), "{:?}", report.skipped);
+        for (method, handler, check) in [
+            ("greater", "wrapCmp", "branch"),
+            ("arrayGet", "wrapGet", "iaload"),
+            ("arraySet", "wrapSet", "iastore"),
+            ("isString", "wrapInstanceof", "instanceof"),
+            ("cast", "wrapCast", "checkcast"),
+            ("add", "wrapAdd", "iadd"),
+            ("lambda", "wrapLambda", "invokedynamic"),
+        ] {
+            let decoded = decoded_method(&transformed, method);
+            assert!(
+                has_invoke_to(&transformed, &decoded, handler),
+                "missing handler call for {method}"
+            );
+            let clone = find_wrap_clone(&transformed, handler);
+            let clone_decoded = decode_code(clone.code.as_ref().unwrap()).unwrap();
+            let ok = match check {
+                "branch" => clone_decoded
+                    .insns
+                    .iter()
+                    .any(|insn| matches!(insn, Insn::Branch(op, _) if (0x99..=0xa6).contains(op))),
+                "iaload" => clone_decoded.insns.iter().any(|insn| matches!(insn, Insn::Op(0x2e))),
+                "iastore" => clone_decoded.insns.iter().any(|insn| matches!(insn, Insn::Op(0x4f))),
+                "instanceof" => clone_decoded.insns.iter().any(|insn| matches!(insn, Insn::Cp(0xc1, _))),
+                "checkcast" => clone_decoded.insns.iter().any(|insn| matches!(insn, Insn::Cp(0xc0, _))),
+                "iadd" => clone_decoded.insns.iter().any(|insn| matches!(insn, Insn::Op(0x60))),
+                "invokedynamic" => clone_decoded
+                    .insns
+                    .iter()
+                    .any(|insn| matches!(insn, Insn::Invoke(0xba, _, _))),
+                other => panic!("unknown check {other}"),
+            };
+            assert!(ok, "missing {check} in clone for {handler}");
+        }
+    }
+
+    #[test]
+    fn wrap_operation_chaining_supports_non_static_handlers_and_trailing_args() {
+        let operation = format!("L{OPERATION};");
+        let mut mixin_a = mixin_class("test/WrapMixinA", "test/WrapTarget");
+        let desc = format!("(Ltest/WrapTarget;{operation})I");
+        let code_a = operation_call_zero_args(&mut mixin_a, 2, "I");
+        mixin_a.add_method(0x0002, "wrapA", &desc, Some(code(&code_a, 3, 3)));
+        mixin_a
+            .annotate_method(
+                "wrapA",
+                &desc,
+                wrap_operation_annotation(
+                    "caller",
+                    at("INVOKE").value(
+                        "target",
+                        AnnotationValue::String("Ltest/WrapTarget;helper()I".into()),
+                    ),
+                ),
+            )
+            .unwrap();
+        let mut mixin_b = mixin_class("test/WrapMixinB", "test/WrapTarget");
+        let code_b = operation_call_zero_args(&mut mixin_b, 2, "I");
+        mixin_b.add_method(0x0002, "wrapB", &desc, Some(code(&code_b, 3, 3)));
+        mixin_b
+            .annotate_method(
+                "wrapB",
+                &desc,
+                wrap_operation_annotation(
+                    "caller",
+                    at("INVOKE").value(
+                        "target",
+                        AnnotationValue::String("Ltest/WrapTarget;helper()I".into()),
+                    ),
+                ),
+            )
+            .unwrap();
+        let (transformed, report) = transform_mixins(
+            "test/WrapTarget",
+            build_wrap_target(),
+            vec![("test/WrapMixinA", mixin_a), ("test/WrapMixinB", mixin_b)],
+            vec![
+                config("a.mixins.json", vec!["test/WrapMixinA"], 1000),
+                config("b.mixins.json", vec!["test/WrapMixinB"], 2000),
+            ],
+        );
+        assert!(report.skipped.is_empty(), "{:?}", report.skipped);
+        let caller = decoded_method(&transformed, "caller");
+        assert!(has_invoke_to(&transformed, &caller, "WrapMixinB$wrapB$wrap$0"));
+        let clone_b = find_wrap_clone(&transformed, "wrapB");
+        let clone_b_decoded = decode_code(clone_b.code.as_ref().unwrap()).unwrap();
+        assert!(has_invoke_to(
+            &transformed,
+            &clone_b_decoded,
+            "WrapMixinA$wrapA$wrap$0"
+        ));
+
+        let mut mixin_c = mixin_class("test/WrapMixinC", "test/WrapTarget");
+        let trailing_desc = format!("(Ltest/WrapTarget;I{operation}I)I");
+        let code_c = operation_call_zero_args(&mut mixin_c, 3, "I");
+        mixin_c.add_method(0x0002, "wrapC", &trailing_desc, Some(code(&code_c, 5, 5)));
+        mixin_c
+            .annotate_method(
+                "wrapC",
+                &trailing_desc,
+                wrap_operation_annotation(
+                    "callerArg",
+                    at("INVOKE").value(
+                        "target",
+                        AnnotationValue::String("Ltest/WrapTarget;helperArg(I)I".into()),
+                    ),
+                ),
+            )
+            .unwrap();
+        let mut mixin_d = mixin_class("test/WrapMixinD", "test/WrapTarget");
+        let code_d = operation_call_zero_args(&mut mixin_d, 3, "I");
+        mixin_d.add_method(0x0002, "wrapD", &trailing_desc, Some(code(&code_d, 5, 5)));
+        mixin_d
+            .annotate_method(
+                "wrapD",
+                &trailing_desc,
+                wrap_operation_annotation(
+                    "callerArg",
+                    at("INVOKE").value(
+                        "target",
+                        AnnotationValue::String("Ltest/WrapTarget;helperArg(I)I".into()),
+                    ),
+                ),
+            )
+            .unwrap();
+        let (transformed, report) = transform_mixins(
+            "test/WrapTarget",
+            build_wrap_target(),
+            vec![("test/WrapMixinC", mixin_c), ("test/WrapMixinD", mixin_d)],
+            vec![
+                config("c.mixins.json", vec!["test/WrapMixinC"], 1000),
+                config("d.mixins.json", vec!["test/WrapMixinD"], 2000),
+            ],
+        );
+        assert!(report.skipped.is_empty(), "{:?}", report.skipped);
+        let caller_arg = decoded_method(&transformed, "callerArg");
+        assert!(has_invoke_to(&transformed, &caller_arg, "WrapMixinD$wrapD$wrap$0"));
+        let clone_d = find_wrap_clone(&transformed, "wrapD");
+        let clone_d_decoded = decode_code(clone_d.code.as_ref().unwrap()).unwrap();
+        assert!(has_invoke_to(
+            &transformed,
+            &clone_d_decoded,
+            "WrapMixinC$wrapC$wrap$0"
+        ));
+    }
+
+
+    #[test]
+    fn expression_slice_boundary_limits_injection() {
+        let mut target = ClassFile::new("test/SliceTarget", "java/lang/Object", 0x0021).unwrap();
+        let object_init = target
+            .methodref("java/lang/Object", "<init>", "()V", false)
+            .unwrap();
+        target.add_method(
+            0x0001,
+            "<init>",
+            "()V",
+            Some(code(&[0x2a, 0xb7, u2(object_init)[0], u2(object_init)[1], 0xb1], 1, 1)),
+        );
+        target.add_method(0x000a, "helper", "(I)I", Some(code(&[0x1b, 0xac], 1, 1)));
+        let helper = target
+            .methodref("test/SliceTarget", "helper", "(I)I", false)
+            .unwrap();
+        target.add_method(
+            0x000a,
+            "run",
+            "()I",
+            Some(code(
+                &[
+                    0x04,
+                    0xb8,
+                    u2(helper)[0],
+                    u2(helper)[1],
+                    0x05,
+                    0xb8,
+                    u2(helper)[0],
+                    u2(helper)[1],
+                    0x60,
+                    0xac,
+                ],
+                2,
+                0,
+            )),
+        );
+        let mut mixin = mixin_class("test/SliceMixin", "test/SliceTarget");
+        let callback_desc =
+            "(Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;)V";
+        mixin.add_method(0x000a, "onCall", callback_desc, Some(code(&[0xb1], 0, 1)));
+        mixin
+            .annotate_method("onCall", callback_desc, expression("marker", "2"))
+            .unwrap();
+        let slice = Annotation::new(SLICE)
+            .value("from", AnnotationValue::Annotation(at_expr("marker")));
+        let inject = Annotation::new(INJECT)
+            .value("method", AnnotationValue::String("run".into()))
+            .value(
+                "at",
+                AnnotationValue::Annotation(at("INVOKE").value(
+                    "target",
+                    AnnotationValue::String("Ltest/SliceTarget;helper(I)I".into()),
+                )),
+            )
+            .value("slice", AnnotationValue::Array(vec![AnnotationValue::Annotation(slice)]));
+        mixin.annotate_method("onCall", callback_desc, inject).unwrap();
+        let (transformed, report) = transform_mixins(
+            "test/SliceTarget",
+            target,
+            vec![("test/SliceMixin", mixin)],
+            vec![config("slice.mixins.json", vec!["test/SliceMixin"], 1000)],
+        );
+        assert!(report.skipped.is_empty(), "{:?}", report.skipped);
+        let run = decoded_method(&transformed, "run");
+        let handler_positions: Vec<usize> = run
+            .insns
+            .iter()
+            .enumerate()
+            .filter_map(|(index, insn)| {
+                if let Insn::Invoke(op, constant, _) = insn {
+                    if *op != 0xba
+                        && resolve_method_ref(&transformed, *constant)
+                            .map(|(_, name, _)| name.contains("onCall"))
+                            .unwrap_or(false)
+                    {
+                        return Some(index);
+                    }
+                }
+                None
+            })
+            .collect();
+        assert_eq!(handler_positions.len(), 1, "{:?}", run.insns);
+        let marker = run
+            .insns
+            .iter()
+            .position(|insn| matches!(insn, Insn::Op(0x05)))
+            .unwrap();
+        assert!(handler_positions[0] > marker, "{:?}", run.insns);
+    }
+
+    #[test]
+    fn final_injector_marks_target_and_blocks_later_mixin() {
+        let mut target = ClassFile::new("test/FinalTarget", "java/lang/Object", 0x0021).unwrap();
+        let object_init = target
+            .methodref("java/lang/Object", "<init>", "()V", false)
+            .unwrap();
+        target.add_method(
+            0x0001,
+            "<init>",
+            "()V",
+            Some(code(&[0x2a, 0xb7, u2(object_init)[0], u2(object_init)[1], 0xb1], 1, 1)),
+        );
+        target.add_method(0x0001, "work", "()I", Some(code(&[0x04, 0xac], 1, 1)));
+        let callback_desc =
+            "(Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;)V";
+        let mut mixin_a = mixin_class("test/FinalMixinA", "test/FinalTarget");
+        mixin_a.add_method(0x0002, "onWork", callback_desc, Some(code(&[0xb1], 0, 2)));
+        mixin_a
+            .annotate_method("onWork", callback_desc, Annotation::new(FINAL))
+            .unwrap();
+        mixin_a
+            .annotate_method(
+                "onWork",
+                callback_desc,
+                Annotation::new(INJECT)
+                    .value("method", AnnotationValue::String("work".into()))
+                    .value("at", AnnotationValue::Annotation(at("HEAD"))),
+            )
+            .unwrap();
+        let (mut transformed, report) = transform_mixins(
+            "test/FinalTarget",
+            target,
+            vec![("test/FinalMixinA", mixin_a)],
+            vec![config("final-a.mixins.json", vec!["test/FinalMixinA"], 1000)],
+        );
+        assert!(report.skipped.is_empty(), "{:?}", report.skipped);
+        let work = transformed
+            .methods
+            .iter()
+            .find(|method| method.name == "work")
+            .unwrap();
+        let annotations = transformed.parse_annotations(&work.attributes).unwrap();
+        assert!(annotations.iter().any(|annotation| annotation.kind == FINAL));
+
+        let mut mixin_b = mixin_class("test/FinalMixinB", "test/FinalTarget");
+        mixin_b.add_method(0x0002, "onWork", callback_desc, Some(code(&[0xb1], 0, 2)));
+        mixin_b
+            .annotate_method(
+                "onWork",
+                callback_desc,
+                Annotation::new(INJECT)
+                    .value("method", AnnotationValue::String("work".into()))
+                    .value("at", AnnotationValue::Annotation(at("HEAD"))),
+            )
+            .unwrap();
+        let mut classes = BTreeMap::new();
+        classes.insert("test/FinalTarget".into(), transformed.to_bytes().unwrap());
+        classes.insert("test/FinalMixinB".into(), mixin_b.to_bytes().unwrap());
+        let report = transform(
+            &mut classes,
+            &[config("final-b.mixins.json", vec!["test/FinalMixinB"], 1000)],
+        );
+        assert!(
+            report
+                .skipped
+                .iter()
+                .any(|message| message.contains("cannot inject into @Final method test/FinalTarget::work")),
+            "{:?}",
+            report.skipped
+        );
+    }
+
+    #[test]
+    fn final_wrap_method_marks_stub_final() {
+        let mut target = ClassFile::new("test/FinalWrapTarget", "java/lang/Object", 0x0021).unwrap();
+        let object_init = target
+            .methodref("java/lang/Object", "<init>", "()V", false)
+            .unwrap();
+        target.add_method(
+            0x0001,
+            "<init>",
+            "()V",
+            Some(code(&[0x2a, 0xb7, u2(object_init)[0], u2(object_init)[1], 0xb1], 1, 1)),
+        );
+        target.add_method(0x0001, "work", "()I", Some(code(&[0x04, 0xac], 1, 1)));
+        let operation = format!("L{OPERATION};");
+        let handler_desc = format!("({operation})I");
+        let mut mixin = mixin_class("test/FinalWrapMixin", "test/FinalWrapTarget");
+        let handler_code = operation_call_zero_args(&mut mixin, 1, "I");
+        mixin.add_method(
+            0x0002,
+            "wrapWork",
+            &handler_desc,
+            Some(code(&handler_code, 3, 2)),
+        );
+        mixin
+            .annotate_method("wrapWork", &handler_desc, Annotation::new(FINAL))
+            .unwrap();
+        mixin
+            .annotate_method(
+                "wrapWork",
+                &handler_desc,
+                Annotation::new(WRAP_METHOD)
+                    .value("method", AnnotationValue::String("work".into())),
+            )
+            .unwrap();
+        let (mut transformed, report) = transform_mixins(
+            "test/FinalWrapTarget",
+            target,
+            vec![("test/FinalWrapMixin", mixin)],
+            vec![config("final-wrap.mixins.json", vec!["test/FinalWrapMixin"], 1000)],
+        );
+        assert!(report.skipped.is_empty(), "{:?}", report.skipped);
+        let work = transformed
+            .methods
+            .iter()
+            .find(|method| method.name == "work")
+            .unwrap();
+        let annotations = transformed.parse_annotations(&work.attributes).unwrap();
+        assert!(annotations.iter().any(|annotation| annotation.kind == FINAL));
+        assert!(transformed
+            .methods
+            .iter()
+            .any(|method| method.name.contains("nclr$original$work")));
+
+        let callback_desc =
+            "(Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;)V";
+        let mut mixin_b = mixin_class("test/FinalWrapMixinB", "test/FinalWrapTarget");
+        mixin_b.add_method(0x0002, "onWork", callback_desc, Some(code(&[0xb1], 0, 2)));
+        mixin_b
+            .annotate_method(
+                "onWork",
+                callback_desc,
+                Annotation::new(INJECT)
+                    .value("method", AnnotationValue::String("work".into()))
+                    .value("at", AnnotationValue::Annotation(at("HEAD"))),
+            )
+            .unwrap();
+        let mut classes = BTreeMap::new();
+        classes.insert(
+            "test/FinalWrapTarget".into(),
+            transformed.to_bytes().unwrap(),
+        );
+        classes.insert("test/FinalWrapMixinB".into(), mixin_b.to_bytes().unwrap());
+        let report = transform(
+            &mut classes,
+            &[config(
+                "final-wrap-b.mixins.json",
+                vec!["test/FinalWrapMixinB"],
+                1000,
+            )],
+        );
+        assert!(
+            report
+                .skipped
+                .iter()
+                .any(|message| message.contains("cannot inject into @Final method test/FinalWrapTarget::work")),
+            "{:?}",
+            report.skipped
+        );
+    }
+
+    #[test]
+    fn intrinsic_validation_and_displace() {
+        let build_target = || {
+            let mut target =
+                ClassFile::new("test/IntrinsicTarget", "java/lang/Object", 0x0021).unwrap();
+            let object_init = target
+                .methodref("java/lang/Object", "<init>", "()V", false)
+                .unwrap();
+            target.add_method(
+                0x0001,
+                "<init>",
+                "()V",
+                Some(code(&[0x2a, 0xb7, u2(object_init)[0], u2(object_init)[1], 0xb1], 1, 1)),
+            );
+            target.add_method(0x0001, "foo", "()I", Some(code(&[0x04, 0xac], 1, 1)));
+            target
+        };
+        let mut overwrite = mixin_class("test/IntrinsicOverwrite", "test/IntrinsicTarget");
+        overwrite.add_method(0x0001, "foo", "()I", Some(code(&[0x05, 0xac], 1, 1)));
+        overwrite
+            .annotate_method("foo", "()I", Annotation::new(OVERWRITE))
+            .unwrap();
+        overwrite
+            .annotate_method("foo", "()I", Annotation::new(INTRINSIC))
+            .unwrap();
+        let (_, report) = transform_mixins(
+            "test/IntrinsicTarget",
+            build_target(),
+            vec![("test/IntrinsicOverwrite", overwrite)],
+            vec![config(
+                "intrinsic-overwrite.mixins.json",
+                vec!["test/IntrinsicOverwrite"],
+                1000,
+            )],
+        );
+        assert!(
+            report
+                .skipped
+                .iter()
+                .any(|message| message.contains("@Intrinsic is not compatible with @Overwrite")),
+            "{:?}",
+            report.skipped
+        );
+
+        let mut static_mixin = mixin_class("test/IntrinsicStatic", "test/IntrinsicTarget");
+        static_mixin.add_method(0x0009, "foo", "()I", Some(code(&[0x05, 0xac], 1, 0)));
+        static_mixin
+            .annotate_method("foo", "()I", Annotation::new(INTRINSIC))
+            .unwrap();
+        let (_, report) = transform_mixins(
+            "test/IntrinsicTarget",
+            build_target(),
+            vec![("test/IntrinsicStatic", static_mixin)],
+            vec![config(
+                "intrinsic-static.mixins.json",
+                vec!["test/IntrinsicStatic"],
+                1000,
+            )],
+        );
+        assert!(
+            report
+                .skipped
+                .iter()
+                .any(|message| message.contains("@Intrinsic method cannot be static")),
+            "{:?}",
+            report.skipped
+        );
+
+        let mut plain = mixin_class("test/IntrinsicPlain", "test/IntrinsicTarget");
+        plain.add_method(0x0001, "foo", "()I", Some(code(&[0x05, 0xac], 1, 1)));
+        plain
+            .annotate_method("foo", "()I", Annotation::new(INTRINSIC))
+            .unwrap();
+        let (_, report) = transform_mixins(
+            "test/IntrinsicTarget",
+            build_target(),
+            vec![("test/IntrinsicPlain", plain)],
+            vec![config(
+                "intrinsic-plain.mixins.json",
+                vec!["test/IntrinsicPlain"],
+                1000,
+            )],
+        );
+        assert!(
+            report
+                .skipped
+                .iter()
+                .any(|message| message.contains("@Intrinsic method must be a prefixed interface method")),
+            "{:?}",
+            report.skipped
+        );
+
+        let mut iface = ClassFile::new("test/SoftIface", "java/lang/Object", 0x0601).unwrap();
+        iface.add_method(0x0401, "foo", "()I", None);
+        let build_soft = |name: &str, displace: bool| {
+            let mut mixin = mixin_class(name, "test/IntrinsicTarget");
+            let iface_ann = Annotation::new(INTERFACE)
+                .value("iface", AnnotationValue::Class("Ltest/SoftIface;".into()))
+                .value("prefix", AnnotationValue::String("soft$".into()));
+            mixin
+                .annotate_class(
+                    Annotation::new(IMPLEMENTS)
+                        .value("value", AnnotationValue::Array(vec![AnnotationValue::Annotation(iface_ann)])),
+                )
+                .unwrap();
+            mixin.add_method(0x0001, "soft$foo", "()I", Some(code(&[0x10, 7, 0xac], 1, 1)));
+            let intrinsic = if displace {
+                Annotation::new(INTRINSIC)
+                    .value("displace", AnnotationValue::Boolean(true))
+            } else {
+                Annotation::new(INTRINSIC)
+            };
+            mixin.annotate_method("soft$foo", "()I", intrinsic).unwrap();
+            mixin
+        };
+        let mut classes = BTreeMap::new();
+        classes.insert("test/IntrinsicTarget".into(), build_target().to_bytes().unwrap());
+        classes.insert("test/SoftIface".into(), iface.to_bytes().unwrap());
+        classes.insert(
+            "test/IntrinsicSoft".into(),
+            build_soft("test/IntrinsicSoft", true).to_bytes().unwrap(),
+        );
+        let report = transform(
+            &mut classes,
+            &[config(
+                "intrinsic-soft.mixins.json",
+                vec!["test/IntrinsicSoft"],
+                1000,
+            )],
+        );
+        assert!(report.skipped.is_empty(), "{:?}", report.skipped);
+        let transformed = ClassFile::parse(classes.get("test/IntrinsicTarget").unwrap()).unwrap();
+        let foo = transformed
+            .methods
+            .iter()
+            .find(|method| method.name == "foo")
+            .unwrap();
+        let foo_decoded = decode_code(foo.code.as_ref().unwrap()).unwrap();
+        assert!(foo_decoded.insns.iter().any(|insn| matches!(insn, Insn::Byte(0x10, 7))));
+        assert!(transformed
+            .methods
+            .iter()
+            .any(|method| method.name.contains("nclr$displaced$foo")));
+
+        let mut classes = BTreeMap::new();
+        classes.insert("test/IntrinsicTarget".into(), build_target().to_bytes().unwrap());
+        classes.insert("test/SoftIface".into(), iface.to_bytes().unwrap());
+        classes.insert(
+            "test/IntrinsicSoftKeep".into(),
+            build_soft("test/IntrinsicSoftKeep", false).to_bytes().unwrap(),
+        );
+        let report = transform(
+            &mut classes,
+            &[config(
+                "intrinsic-soft-keep.mixins.json",
+                vec!["test/IntrinsicSoftKeep"],
+                1000,
+            )],
+        );
+        assert!(report.skipped.is_empty(), "{:?}", report.skipped);
+        let transformed = ClassFile::parse(classes.get("test/IntrinsicTarget").unwrap()).unwrap();
+        let foo = transformed
+            .methods
+            .iter()
+            .find(|method| method.name == "foo")
+            .unwrap();
+        let foo_decoded = decode_code(foo.code.as_ref().unwrap()).unwrap();
+        assert!(foo_decoded.insns.iter().any(|insn| matches!(insn, Insn::Op(0x04))));
+        assert!(!transformed
+            .methods
+            .iter()
+            .any(|method| method.name.contains("nclr$displaced$foo")));
+    }
+
+    #[test]
+    fn wrap_method_rejects_initializers() {
+        let mut target = ClassFile::new("test/InitTarget", "java/lang/Object", 0x0021).unwrap();
+        let object_init = target
+            .methodref("java/lang/Object", "<init>", "()V", false)
+            .unwrap();
+        target.add_method(
+            0x0001,
+            "<init>",
+            "()V",
+            Some(code(&[0x2a, 0xb7, u2(object_init)[0], u2(object_init)[1], 0xb1], 1, 1)),
+        );
+        let operation = format!("L{OPERATION};");
+        let handler_desc = format!("({operation})V");
+        let mut mixin = mixin_class("test/InitMixin", "test/InitTarget");
+        let handler_code = operation_call_zero_args(&mut mixin, 1, "V");
+        mixin.add_method(
+            0x0002,
+            "wrapInit",
+            &handler_desc,
+            Some(code(&handler_code, 3, 2)),
+        );
+        mixin
+            .annotate_method(
+                "wrapInit",
+                &handler_desc,
+                Annotation::new(WRAP_METHOD)
+                    .value("method", AnnotationValue::String("<init>".into())),
+            )
+            .unwrap();
+        let (_, report) = transform_mixins(
+            "test/InitTarget",
+            target,
+            vec![("test/InitMixin", mixin)],
+            vec![config("init.mixins.json", vec!["test/InitMixin"], 1000)],
+        );
+        assert!(
+            report
+                .skipped
+                .iter()
+                .any(|message| message.contains("wrap method cannot target constructors or initializers (<init>/<clinit>)")),
+            "{:?}",
+            report.skipped
+        );
+    }
+
+    #[test]
+    fn surrogate_and_dynamic_annotations() {
+        let mut target = ClassFile::new("test/SurrogateTarget", "java/lang/Object", 0x0021).unwrap();
+        let object_init = target
+            .methodref("java/lang/Object", "<init>", "()V", false)
+            .unwrap();
+        target.add_method(
+            0x0001,
+            "<init>",
+            "()V",
+            Some(code(&[0x2a, 0xb7, u2(object_init)[0], u2(object_init)[1], 0xb1], 1, 1)),
+        );
+        target.add_method(0x0001, "run", "()I", Some(code(&[0x10, 1, 0xac], 1, 1)));
+        let mut mixin = mixin_class("test/SurrogateMixin", "test/SurrogateTarget");
+        let callback_desc =
+            "(Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;)V";
+        let primary_desc = format!("(I{callback_desc})V");
+        mixin.add_method(0x000a, "onRun", &primary_desc, Some(code(&[0xb1], 0, 2)));
+        mixin
+            .annotate_method(
+                "onRun",
+                &primary_desc,
+                Annotation::new(INJECT)
+                    .value("method", AnnotationValue::String("run".into()))
+                    .value("at", AnnotationValue::Annotation(at("HEAD"))),
+            )
+            .unwrap();
+        mixin.add_method(0x000a, "onRun", callback_desc, Some(code(&[0xb1], 0, 1)));
+        mixin
+            .annotate_method("onRun", callback_desc, Annotation::new(SURROGATE))
+            .unwrap();
+        mixin
+            .annotate_method("onRun", callback_desc, Annotation::new(DYNAMIC))
+            .unwrap();
+        let (transformed, report) = transform_mixins(
+            "test/SurrogateTarget",
+            target,
+            vec![("test/SurrogateMixin", mixin)],
+            vec![config("surrogate.mixins.json", vec!["test/SurrogateMixin"], 1000)],
+        );
+        assert!(report.skipped.is_empty(), "{:?}", report.skipped);
+        let run = decoded_method(&transformed, "run");
+        assert!(has_invoke_to(&transformed, &run, "onRun$surrogate"));
+    }
+
+    #[test]
+    fn complex_and_object_comparisons() {
+        let mut target = ClassFile::new("test/CmpTarget", "java/lang/Object", 0x0021).unwrap();
+        let object_init = target
+            .methodref("java/lang/Object", "<init>", "()V", false)
+            .unwrap();
+        target.add_method(
+            0x0001,
+            "<init>",
+            "()V",
+            Some(code(&[0x2a, 0xb7, u2(object_init)[0], u2(object_init)[1], 0xb1], 1, 1)),
+        );
+        target.add_method(
+            0x0001,
+            "longGreater",
+            "(JJ)Z",
+            Some(code(
+                &[0x1f, 0x21, 0x94, 0x9e, 0x00, 0x05, 0x04, 0xac, 0x03, 0xac],
+                4,
+                5,
+            )),
+        );
+        target.add_method(
+            0x0001,
+            "floatGreater",
+            "(FF)Z",
+            Some(code(
+                &[0x23, 0x24, 0x95, 0x9e, 0x00, 0x05, 0x04, 0xac, 0x03, 0xac],
+                2,
+                3,
+            )),
+        );
+        target.add_method(
+            0x0001,
+            "objectEq",
+            "(Ljava/lang/String;Ljava/lang/String;)Z",
+            Some(code(
+                &[0x2b, 0x2c, 0xa6, 0x00, 0x05, 0x04, 0xac, 0x03, 0xac],
+                2,
+                3,
+            )),
+        );
+        let mut mixin = mixin_class("test/CmpMixin", "test/CmpTarget");
+        mixin.add_method(0x000a, "modifyLong", "(Z)Z", Some(code(&[0x1b, 0xac], 1, 1)));
+        mixin
+            .annotate_method(
+                "modifyLong",
+                "(Z)Z",
+                definition_local_typed("a", "J", 1),
+            )
+            .unwrap();
+        mixin
+            .annotate_method(
+                "modifyLong",
+                "(Z)Z",
+                definition_local_typed("b", "J", 3),
+            )
+            .unwrap();
+        mixin
+            .annotate_method("modifyLong", "(Z)Z", expression("cmp", "a > b"))
+            .unwrap();
+        mixin
+            .annotate_method(
+                "modifyLong",
+                "(Z)Z",
+                Annotation::new(MODIFY_EXPRESSION_VALUE)
+                    .value("method", AnnotationValue::String("longGreater".into()))
+                    .value("at", AnnotationValue::Annotation(at_expr("cmp"))),
+            )
+            .unwrap();
+        mixin.add_method(0x000a, "modifyFloat", "(Z)Z", Some(code(&[0x1b, 0xac], 1, 1)));
+        mixin
+            .annotate_method(
+                "modifyFloat",
+                "(Z)Z",
+                definition_local_typed("a", "F", 1),
+            )
+            .unwrap();
+        mixin
+            .annotate_method(
+                "modifyFloat",
+                "(Z)Z",
+                definition_local_typed("b", "F", 2),
+            )
+            .unwrap();
+        mixin
+            .annotate_method("modifyFloat", "(Z)Z", expression("cmp", "a > b"))
+            .unwrap();
+        mixin
+            .annotate_method(
+                "modifyFloat",
+                "(Z)Z",
+                Annotation::new(MODIFY_EXPRESSION_VALUE)
+                    .value("method", AnnotationValue::String("floatGreater".into()))
+                    .value("at", AnnotationValue::Annotation(at_expr("cmp"))),
+            )
+            .unwrap();
+        let operation = format!("L{OPERATION};");
+        let wrap_desc = format!("(Ljava/lang/Object;Ljava/lang/Object;{operation})Z");
+        let wrap_code = operation_call_zero_args(&mut mixin, 2, "Z");
+        mixin.add_method(
+            0x000a,
+            "wrapObjectEq",
+            &wrap_desc,
+            Some(code(&wrap_code, 3, 3)),
+        );
+        mixin
+            .annotate_method(
+                "wrapObjectEq",
+                &wrap_desc,
+                definition_local_typed("a", "Ljava/lang/String;", 1),
+            )
+            .unwrap();
+        mixin
+            .annotate_method(
+                "wrapObjectEq",
+                &wrap_desc,
+                definition_local_typed("b", "Ljava/lang/String;", 2),
+            )
+            .unwrap();
+        mixin
+            .annotate_method("wrapObjectEq", &wrap_desc, expression("cmp", "a == b"))
+            .unwrap();
+        mixin
+            .annotate_method(
+                "wrapObjectEq",
+                &wrap_desc,
+                wrap_operation_annotation("objectEq", at_expr("cmp")),
+            )
+            .unwrap();
+        let (transformed, report) = transform_mixins(
+            "test/CmpTarget",
+            target,
+            vec![("test/CmpMixin", mixin)],
+            vec![config("cmp.mixins.json", vec!["test/CmpMixin"], 1000)],
+        );
+        assert!(report.skipped.is_empty(), "{:?}", report.skipped);
+        let long_greater = decoded_method(&transformed, "longGreater");
+        assert!(has_invoke_to(&transformed, &long_greater, "modifyLong"));
+        assert!(long_greater.insns.iter().any(|insn| matches!(insn, Insn::Op(0x94))));
+        let float_greater = decoded_method(&transformed, "floatGreater");
+        assert!(has_invoke_to(&transformed, &float_greater, "modifyFloat"));
+        assert!(float_greater.insns.iter().any(|insn| matches!(insn, Insn::Op(0x95))));
+        let object_eq = decoded_method(&transformed, "objectEq");
+        assert!(has_invoke_to(&transformed, &object_eq, "wrapObjectEq"));
+        let clone = find_wrap_clone(&transformed, "wrapObjectEq");
+        let clone_decoded = decode_code(clone.code.as_ref().unwrap()).unwrap();
+        assert!(clone_decoded
+            .insns
+            .iter()
+            .any(|insn| matches!(insn, Insn::Branch(0xa6, _))));
+    }
+
+    #[test]
+    fn method_references_bound_and_constructor() {
+        let mut target = ClassFile::new("test/RefTarget", "java/lang/Object", 0x0021).unwrap();
+        let object_init = target
+            .methodref("java/lang/Object", "<init>", "()V", false)
+            .unwrap();
+        target.add_method(
+            0x0001,
+            "<init>",
+            "()V",
+            Some(code(&[0x2a, 0xb7, u2(object_init)[0], u2(object_init)[1], 0xb1], 1, 1)),
+        );
+        let text = target.string("ok").unwrap();
+        let mut impl_code = ldc_bytes(text);
+        impl_code.push(0xb0);
+        target.add_method(
+            0x0001,
+            "instanceImpl",
+            "()Ljava/lang/String;",
+            Some(code(&impl_code, 1, 1)),
+        );
+        let bsm_ref = target
+            .methodref(
+                "java/lang/invoke/LambdaMetafactory",
+                "metafactory",
+                "(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodHandle;Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/CallSite;",
+                false,
+            )
+            .unwrap();
+        let bsm_handle = target.method_handle(0x06, bsm_ref).unwrap();
+        let sam_type = target.method_type("()Ljava/lang/Object;").unwrap();
+        let inst_type = target.method_type("()Ljava/lang/String;").unwrap();
+        let instance_impl = target
+            .methodref("test/RefTarget", "instanceImpl", "()Ljava/lang/String;", false)
+            .unwrap();
+        let instance_handle = target.method_handle(0x05, instance_impl).unwrap();
+        let instance_bsm = target
+            .add_bootstrap_method(bsm_handle, &[sam_type, instance_handle, inst_type])
+            .unwrap();
+        let instance_indy = target
+            .invoke_dynamic(
+                instance_bsm,
+                "get",
+                "(Ltest/RefTarget;)Ljava/util/function/Supplier;",
+            )
+            .unwrap();
+        target.add_method(
+            0x0001,
+            "instanceLambda",
+            "()Ljava/util/function/Supplier;",
+            Some(code(
+                &[0x2a, 0xba, u2(instance_indy)[0], u2(instance_indy)[1], 0, 0, 0xb0],
+                1,
+                1,
+            )),
+        );
+        let ctor_ref = target
+            .methodref("test/RefTarget", "<init>", "()V", false)
+            .unwrap();
+        let ctor_handle = target.method_handle(0x08, ctor_ref).unwrap();
+        let ctor_inst_type = target.method_type("()Ltest/RefTarget;").unwrap();
+        let ctor_bsm = target
+            .add_bootstrap_method(bsm_handle, &[sam_type, ctor_handle, ctor_inst_type])
+            .unwrap();
+        let ctor_indy = target
+            .invoke_dynamic(ctor_bsm, "get", "()Ljava/util/function/Supplier;")
+            .unwrap();
+        target.add_method(
+            0x0001,
+            "constructorRef",
+            "()Ljava/util/function/Supplier;",
+            Some(code(
+                &[0xba, u2(ctor_indy)[0], u2(ctor_indy)[1], 0, 0, 0xb0],
+                1,
+                1,
+            )),
+        );
+        let mut mixin = mixin_class("test/RefMixin", "test/RefTarget");
+        let supplier = "Ljava/util/function/Supplier;";
+        let handler_desc = format!("({supplier}){supplier}");
+        mixin.add_method(
+            0x000a,
+            "modifyInstance",
+            &handler_desc,
+            Some(code(&[0x2b, 0xb0], 1, 1)),
+        );
+        mixin
+            .annotate_method(
+                "modifyInstance",
+                &handler_desc,
+                expression("ref", "this::instanceImpl"),
+            )
+            .unwrap();
+        mixin
+            .annotate_method(
+                "modifyInstance",
+                &handler_desc,
+                Annotation::new(MODIFY_EXPRESSION_VALUE)
+                    .value("method", AnnotationValue::String("instanceLambda".into()))
+                    .value("at", AnnotationValue::Annotation(at_expr("ref"))),
+            )
+            .unwrap();
+        mixin.add_method(
+            0x000a,
+            "modifyCtor",
+            &handler_desc,
+            Some(code(&[0x2b, 0xb0], 1, 1)),
+        );
+        mixin
+            .annotate_method(
+                "modifyCtor",
+                &handler_desc,
+                expression("ctor", "RefTarget::new"),
+            )
+            .unwrap();
+        mixin
+            .annotate_method(
+                "modifyCtor",
+                &handler_desc,
+                Annotation::new(MODIFY_EXPRESSION_VALUE)
+                    .value("method", AnnotationValue::String("constructorRef".into()))
+                    .value("at", AnnotationValue::Annotation(at_expr("ctor"))),
+            )
+            .unwrap();
+        let (transformed, report) = transform_mixins(
+            "test/RefTarget",
+            target,
+            vec![("test/RefMixin", mixin)],
+            vec![config("ref.mixins.json", vec!["test/RefMixin"], 1000)],
+        );
+        assert!(report.skipped.is_empty(), "{:?}", report.skipped);
+        let instance_lambda = decoded_method(&transformed, "instanceLambda");
+        assert!(has_invoke_to(&transformed, &instance_lambda, "modifyInstance"));
+        assert!(instance_lambda
+            .insns
+            .iter()
+            .any(|insn| matches!(insn, Insn::Invoke(0xba, _, _))));
+        let constructor_ref = decoded_method(&transformed, "constructorRef");
+        assert!(has_invoke_to(&transformed, &constructor_ref, "modifyCtor"));
+        assert!(constructor_ref
+            .insns
+            .iter()
+            .any(|insn| matches!(insn, Insn::Invoke(0xba, _, _))));
+    }
+
 }

@@ -5199,4 +5199,574 @@ fn desc_next_lambda_execute() {
             .unwrap(),
         I(1)
     );
+
+}
+
+fn build_expr_run_target() -> ClassFile {
+    let mut target = ClassFile::new("test/ExprRunTarget", "java/lang/Object", 0x0021).unwrap();
+    target.add_field(0x0002, "hits", "I");
+    let object_init = target
+        .methodref("java/lang/Object", "<init>", "()V", false)
+        .unwrap();
+    target.add_method(
+        0x0001,
+        "<init>",
+        "()V",
+        Some(code(&[0x2a, 0xb7, u2(object_init)[0], u2(object_init)[1], 0xb1], 1, 1)),
+    );
+    let hits_field = target.fieldref("test/ExprRunTarget", "hits", "I").unwrap();
+    target.add_method(0x000a, "helper", "(I)I", Some(code(&[0x1a, 0xac], 1, 1)));
+    let helper = target
+        .methodref("test/ExprRunTarget", "helper", "(I)I", false)
+        .unwrap();
+    target.add_method(
+        0x0001,
+        "sliceRun",
+        "()I",
+        Some(code(
+            &[
+                0x04,
+                0xb8,
+                u2(helper)[0],
+                u2(helper)[1],
+                0x05,
+                0xb8,
+                u2(helper)[0],
+                u2(helper)[1],
+                0x60,
+                0xac,
+            ],
+            2,
+            1,
+        )),
+    );
+    target.add_method(
+        0x0001,
+        "getHits",
+        "()I",
+        Some(code(
+            &[0x2a, 0xb4, u2(hits_field)[0], u2(hits_field)[1], 0xac],
+            1,
+            1,
+        )),
+    );
+    target.add_method(
+        0x0001,
+        "cmpRun",
+        "(II)Z",
+        Some(code(
+            &[0x1b, 0x1c, 0xa4, 0x00, 0x05, 0x04, 0xac, 0x03, 0xac],
+            2,
+            3,
+        )),
+    );
+    target.add_method(
+        0x0001,
+        "notRun",
+        "(I)I",
+        Some(code(&[0x1b, 0x02, 0x82, 0xac], 2, 2)),
+    );
+    target.add_method(
+        0x0001,
+        "makeRun",
+        "()I",
+        Some(code(
+            &[
+                0x05, 0xbc, 0x0a, 0x59, 0x03, 0x04, 0x4f, 0x59, 0x04, 0x05, 0x4f, 0x03, 0x2e,
+                0xac,
+            ],
+            4,
+            1,
+        )),
+    );
+    let text = target.string("ok").unwrap();
+    let mut lambda_impl = vec![0x12, text as u8];
+    lambda_impl.push(0xb0);
+    target.add_method(
+        0x000a,
+        "lambdaImpl",
+        "()Ljava/lang/String;",
+        Some(code(&lambda_impl, 1, 0)),
+    );
+    let lambda_ref = target
+        .methodref("test/ExprRunTarget", "lambdaImpl", "()Ljava/lang/String;", false)
+        .unwrap();
+    let impl_handle = target.method_handle(0x06, lambda_ref).unwrap();
+    let sam_type = target.method_type("()Ljava/lang/Object;").unwrap();
+    let inst_type = target.method_type("()Ljava/lang/String;").unwrap();
+    let bsm_ref = target
+        .methodref(
+            "java/lang/invoke/LambdaMetafactory",
+            "metafactory",
+            "(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodHandle;Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/CallSite;",
+            false,
+        )
+        .unwrap();
+    let bsm_handle = target.method_handle(0x06, bsm_ref).unwrap();
+    let bootstrap = target
+        .add_bootstrap_method(bsm_handle, &[sam_type, impl_handle, inst_type])
+        .unwrap();
+    let indy = target
+        .invoke_dynamic(bootstrap, "get", "()Ljava/util/function/Supplier;")
+        .unwrap();
+    target.add_method(
+        0x0001,
+        "lambdaRun",
+        "()Ljava/util/function/Supplier;",
+        Some(code(&[0xba, u2(indy)[0], u2(indy)[1], 0, 0, 0xb0], 1, 1)),
+    );
+    target.add_method(
+        0x0001,
+        "arrayGetRun",
+        "([II)I",
+        Some(code(&[0x2b, 0x1c, 0x2e, 0xac], 2, 3)),
+    );
+    target.add_method(
+        0x0001,
+        "arraySetRun",
+        "([III)V",
+        Some(code(&[0x2b, 0x1c, 0x1d, 0x4f, 0xb1], 3, 4)),
+    );
+    target.add_method(
+        0x0001,
+        "objectEqRun",
+        "(Ljava/lang/String;Ljava/lang/String;)Z",
+        Some(code(
+            &[0x2b, 0x2c, 0xa6, 0x00, 0x05, 0x04, 0xac, 0x03, 0xac],
+            2,
+            3,
+        )),
+    );
+    target
+}
+
+fn build_expr_run_mixin() -> ClassFile {
+    let mut mixin = ClassFile::new("test/ExprRunMixin", "java/lang/Object", 0x0421).unwrap();
+    mixin
+        .annotate_class(
+            Annotation::new(MIXIN).value(
+                "value",
+                AnnotationValue::Array(vec![AnnotationValue::Class(
+                    "Ltest/ExprRunTarget;".into(),
+                )]),
+            ),
+        )
+        .unwrap();
+    mixin.add_field(0x0002, "hits", "I");
+    mixin.annotate_field("hits", "I", Annotation::new(SHADOW)).unwrap();
+    let hits_field = mixin.fieldref("test/ExprRunMixin", "hits", "I").unwrap();
+    let definition = |id: &str, ty: &str, index: i32| {
+        Annotation::new("com/llamalad7/mixinextras/expression/Definition")
+            .value("id", AnnotationValue::String(id.into()))
+            .value(
+                "local",
+                AnnotationValue::Annotation(
+                    Annotation::new("com/llamalad7/mixinextras/sugar/Local")
+                        .value("type", AnnotationValue::Class(ty.into()))
+                        .value("index", AnnotationValue::Int(index)),
+                ),
+            )
+    };
+    let expression = |id: &str, value: &str| {
+        Annotation::new("com/llamalad7/mixinextras/expression/Expression")
+            .value("id", AnnotationValue::String(id.into()))
+            .value("value", AnnotationValue::String(value.into()))
+    };
+    let at_expr = |id: &str| {
+        Annotation::new(AT)
+            .value("value", AnnotationValue::String("MIXINEXTRAS:EXPRESSION".into()))
+            .value("id", AnnotationValue::String(id.into()))
+    };
+    let modify_expr = |method: &str, id: &str| {
+        Annotation::new("com/llamalad7/mixinextras/injector/ModifyExpressionValue")
+            .value("method", AnnotationValue::String(method.into()))
+            .value("at", AnnotationValue::Annotation(at_expr(id)))
+    };
+    let wrap_op = |method: &str, id: &str| {
+        Annotation::new("com/llamalad7/mixinextras/injector/wrapoperation/WrapOperation")
+            .value("method", AnnotationValue::String(method.into()))
+            .value("at", AnnotationValue::Annotation(at_expr(id)))
+    };
+
+    mixin.add_method(0x000a, "modifyCmp", "(Z)Z", Some(code(&[0x1a, 0x04, 0x82, 0xac], 2, 1)));
+    mixin
+        .annotate_method("modifyCmp", "(Z)Z", definition("a", "I", 1))
+        .unwrap();
+    mixin
+        .annotate_method("modifyCmp", "(Z)Z", definition("b", "I", 2))
+        .unwrap();
+    mixin
+        .annotate_method("modifyCmp", "(Z)Z", expression("cmp", "a > b"))
+        .unwrap();
+    mixin
+        .annotate_method("modifyCmp", "(Z)Z", modify_expr("cmpRun", "cmp"))
+        .unwrap();
+
+    mixin.add_method(0x000a, "modifyNot", "(I)I", Some(code(&[0x1a, 0x04, 0x60, 0xac], 2, 1)));
+    mixin
+        .annotate_method("modifyNot", "(I)I", definition("x", "I", 1))
+        .unwrap();
+    mixin
+        .annotate_method("modifyNot", "(I)I", expression("not", "~x"))
+        .unwrap();
+    mixin
+        .annotate_method("modifyNot", "(I)I", modify_expr("notRun", "not"))
+        .unwrap();
+
+    mixin.add_method(
+        0x000a,
+        "modifyMake",
+        "([I)[I",
+        Some(code(
+            &[0x04, 0xbc, 0x0a, 0x59, 0x03, 0x10, 0x09, 0x4f, 0xb0],
+            4,
+            1,
+        )),
+    );
+    mixin
+        .annotate_method(
+            "modifyMake",
+            "([I)[I",
+            expression("make", "new int[]{1, 2}"),
+        )
+        .unwrap();
+    mixin
+        .annotate_method("modifyMake", "([I)[I", modify_expr("makeRun", "make"))
+        .unwrap();
+
+    let supplier = "Ljava/util/function/Supplier;";
+    let lambda_desc = format!("({supplier}){supplier}");
+    mixin.add_method(
+        0x000a,
+        "modifyLambda",
+        &lambda_desc,
+        Some(code(&[0x01, 0xb0], 1, 1)),
+    );
+    mixin
+        .annotate_method(
+            "modifyLambda",
+            &lambda_desc,
+            Annotation::new("com/llamalad7/mixinextras/expression/Definition")
+                .value("id", AnnotationValue::String("lambdaImpl".into()))
+                .value(
+                    "method",
+                    AnnotationValue::String(
+                        "Ltest/ExprRunTarget;lambdaImpl()Ljava/lang/String;".into(),
+                    ),
+                ),
+        )
+        .unwrap();
+    mixin
+        .annotate_method(
+            "modifyLambda",
+            &lambda_desc,
+            expression("lambda", "::lambdaImpl"),
+        )
+        .unwrap();
+    mixin
+        .annotate_method(
+            "modifyLambda",
+            &lambda_desc,
+            modify_expr("lambdaRun", "lambda"),
+        )
+        .unwrap();
+
+    let operation = "Lcom/llamalad7/mixinextras/injector/wrapoperation/Operation;";
+    let operation_call = mixin
+        .methodref(
+            "com/llamalad7/mixinextras/injector/wrapoperation/Operation",
+            "call",
+            "([Ljava/lang/Object;)Ljava/lang/Object;",
+            true,
+        )
+        .unwrap();
+    let object_class = mixin.class("java/lang/Object").unwrap();
+    let integer_class = mixin.class("java/lang/Integer").unwrap();
+    let integer_box = mixin
+        .methodref("java/lang/Integer", "valueOf", "(I)Ljava/lang/Integer;", false)
+        .unwrap();
+    let integer_value = mixin
+        .methodref("java/lang/Integer", "intValue", "()I", false)
+        .unwrap();
+    let boolean_class = mixin.class("java/lang/Boolean").unwrap();
+    let boolean_value = mixin
+        .methodref("java/lang/Boolean", "booleanValue", "()Z", false)
+        .unwrap();
+
+    let get_desc = format!("([II{operation})I");
+    let mut get_code = vec![0x2c, 0x05, 0xbd];
+    get_code.extend_from_slice(&u2(object_class));
+    get_code.extend_from_slice(&[0x59, 0x03, 0x2a, 0x53, 0x59, 0x04, 0x1b, 0xb8]);
+    get_code.extend_from_slice(&u2(integer_box));
+    get_code.extend_from_slice(&[0x53, 0xb9]);
+    get_code.extend_from_slice(&u2(operation_call));
+    get_code.extend_from_slice(&[0x02, 0x00, 0xc0]);
+    get_code.extend_from_slice(&u2(integer_class));
+    get_code.push(0xb6);
+    get_code.extend_from_slice(&u2(integer_value));
+    get_code.extend_from_slice(&[0x10, 100, 0x60, 0xac]);
+    mixin.add_method(0x000a, "wrapArrayGet", &get_desc, Some(code(&get_code, 6, 3)));
+    mixin
+        .annotate_method("wrapArrayGet", &get_desc, definition("arr", "[I", 1))
+        .unwrap();
+    mixin
+        .annotate_method("wrapArrayGet", &get_desc, definition("idx", "I", 2))
+        .unwrap();
+    mixin
+        .annotate_method("wrapArrayGet", &get_desc, expression("get", "arr[idx]"))
+        .unwrap();
+    mixin
+        .annotate_method("wrapArrayGet", &get_desc, wrap_op("arrayGetRun", "get"))
+        .unwrap();
+
+    let set_desc = format!("([III{operation})V");
+    let mut set_code = vec![0x2d, 0x06, 0xbd];
+    set_code.extend_from_slice(&u2(object_class));
+    set_code.extend_from_slice(&[0x59, 0x03, 0x2a, 0x53, 0x59, 0x04, 0x1b, 0xb8]);
+    set_code.extend_from_slice(&u2(integer_box));
+    set_code.extend_from_slice(&[0x53, 0x59, 0x05, 0x1c, 0x04, 0x60, 0xb8]);
+    set_code.extend_from_slice(&u2(integer_box));
+    set_code.extend_from_slice(&[0x53, 0xb9]);
+    set_code.extend_from_slice(&u2(operation_call));
+    set_code.extend_from_slice(&[0x02, 0x00, 0x57, 0xb1]);
+    mixin.add_method(0x000a, "wrapArraySet", &set_desc, Some(code(&set_code, 7, 4)));
+    mixin
+        .annotate_method("wrapArraySet", &set_desc, definition("arr", "[I", 1))
+        .unwrap();
+    mixin
+        .annotate_method("wrapArraySet", &set_desc, definition("idx", "I", 2))
+        .unwrap();
+    mixin
+        .annotate_method("wrapArraySet", &set_desc, definition("value", "I", 3))
+        .unwrap();
+    mixin
+        .annotate_method(
+            "wrapArraySet",
+            &set_desc,
+            expression("set", "arr[idx] = value"),
+        )
+        .unwrap();
+    mixin
+        .annotate_method("wrapArraySet", &set_desc, wrap_op("arraySetRun", "set"))
+        .unwrap();
+
+    let eq_desc = format!("(Ljava/lang/Object;Ljava/lang/Object;{operation})Z");
+    let mut eq_code = vec![0x2c, 0x05, 0xbd];
+    eq_code.extend_from_slice(&u2(object_class));
+    eq_code.extend_from_slice(&[0x59, 0x03, 0x2a, 0x53, 0x59, 0x04, 0x2b, 0x53, 0xb9]);
+    eq_code.extend_from_slice(&u2(operation_call));
+    eq_code.extend_from_slice(&[0x02, 0x00, 0xc0]);
+    eq_code.extend_from_slice(&u2(boolean_class));
+    eq_code.push(0xb6);
+    eq_code.extend_from_slice(&u2(boolean_value));
+    eq_code.push(0xac);
+    mixin.add_method(0x000a, "wrapObjectEq", &eq_desc, Some(code(&eq_code, 6, 3)));
+    mixin
+        .annotate_method(
+            "wrapObjectEq",
+            &eq_desc,
+            definition("a", "Ljava/lang/String;", 1),
+        )
+        .unwrap();
+    mixin
+        .annotate_method(
+            "wrapObjectEq",
+            &eq_desc,
+            definition("b", "Ljava/lang/String;", 2),
+        )
+        .unwrap();
+    mixin
+        .annotate_method("wrapObjectEq", &eq_desc, expression("eq", "a == b"))
+        .unwrap();
+    mixin
+        .annotate_method("wrapObjectEq", &eq_desc, wrap_op("objectEqRun", "eq"))
+        .unwrap();
+
+    let cir_desc =
+        "(Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;)V";
+    let mut slice_code = vec![0x2a, 0x59, 0xb4];
+    slice_code.extend_from_slice(&u2(hits_field));
+    slice_code.extend_from_slice(&[0x04, 0x60, 0xb5]);
+    slice_code.extend_from_slice(&u2(hits_field));
+    slice_code.push(0xb1);
+    mixin.add_method(0x0002, "onSlice", cir_desc, Some(code(&slice_code, 3, 2)));
+    mixin
+        .annotate_method("onSlice", cir_desc, expression("marker", "2"))
+        .unwrap();
+    let slice = Annotation::new("org/spongepowered/asm/mixin/injection/Slice")
+        .value("from", AnnotationValue::Annotation(at_expr("marker")));
+    let inject = Annotation::new(INJECT)
+        .value("method", AnnotationValue::String("sliceRun".into()))
+        .value(
+            "at",
+            AnnotationValue::Annotation(
+                Annotation::new(AT)
+                    .value("value", AnnotationValue::String("INVOKE".into()))
+                    .value(
+                        "target",
+                        AnnotationValue::String("Ltest/ExprRunTarget;helper(I)I".into()),
+                    ),
+            ),
+        )
+        .value(
+            "slice",
+            AnnotationValue::Array(vec![AnnotationValue::Annotation(slice)]),
+        );
+    mixin.annotate_method("onSlice", cir_desc, inject).unwrap();
+    mixin
+}
+
+#[test]
+fn expression_comparisons_arrays_references_and_slice_execute() {
+    let mut classes = BTreeMap::new();
+    classes.insert(
+        "test/ExprRunTarget".into(),
+        build_expr_run_target().to_bytes().unwrap(),
+    );
+    classes.insert(
+        "test/ExprRunMixin".into(),
+        build_expr_run_mixin().to_bytes().unwrap(),
+    );
+    let config = MixinConfig {
+        name: "test.exprrun.mixins.json".into(),
+        priority: 1000,
+        package: "test".into(),
+        mixins: vec!["test/ExprRunMixin".into()],
+        client: Vec::new(),
+        server: Vec::new(),
+        ..Default::default()
+    };
+    let report = transform(&mut classes, &[config]);
+    assert!(report.skipped.is_empty(), "{:?}", report.skipped);
+    let mut pool = Classes::default();
+    for bytes in classes.values() {
+        pool.insert(bytes).unwrap();
+    }
+    let mut vm = Vm::new(pool, Limits::default());
+    let mut host = Host;
+    let obj = vm.construct(&mut host, "test/ExprRunTarget", "()V", &[]).unwrap();
+    assert_eq!(
+        vm.call(
+            &mut host,
+            obj,
+            &Method::new("test/ExprRunTarget", "cmpRun", "(II)Z"),
+            &[I(1), I(2)],
+        )
+        .unwrap(),
+        I(1)
+    );
+    assert_eq!(
+        vm.call(
+            &mut host,
+            obj,
+            &Method::new("test/ExprRunTarget", "cmpRun", "(II)Z"),
+            &[I(2), I(1)],
+        )
+        .unwrap(),
+        I(0)
+    );
+    assert_eq!(
+        vm.call(
+            &mut host,
+            obj,
+            &Method::new("test/ExprRunTarget", "notRun", "(I)I"),
+            &[I(5)],
+        )
+        .unwrap(),
+        I(-5)
+    );
+    assert_eq!(
+        vm.call(
+            &mut host,
+            obj,
+            &Method::new("test/ExprRunTarget", "makeRun", "()I"),
+            &[],
+        )
+        .unwrap(),
+        I(9)
+    );
+    assert_eq!(
+        vm.call(
+            &mut host,
+            obj,
+            &Method::new(
+                "test/ExprRunTarget",
+                "lambdaRun",
+                "()Ljava/util/function/Supplier;",
+            ),
+            &[],
+        )
+        .unwrap(),
+        Null
+    );
+    let array = vm.alloc("[I").unwrap();
+    vm.obj_mut(array).unwrap().elements = vec![I(10), I(20), I(30)];
+    assert_eq!(
+        vm.call(
+            &mut host,
+            obj,
+            &Method::new("test/ExprRunTarget", "arrayGetRun", "([II)I"),
+            &[array, I(1)],
+        )
+        .unwrap(),
+        I(120)
+    );
+    vm.call(
+        &mut host,
+        obj,
+        &Method::new("test/ExprRunTarget", "arraySetRun", "([III)V"),
+        &[array, I(0), I(5)],
+    )
+    .unwrap();
+    assert_eq!(vm.obj(array).unwrap().elements[0], I(6));
+    let first = vm.string("first").unwrap();
+    let second = vm.string("second").unwrap();
+    assert_eq!(
+        vm.call(
+            &mut host,
+            obj,
+            &Method::new(
+                "test/ExprRunTarget",
+                "objectEqRun",
+                "(Ljava/lang/String;Ljava/lang/String;)Z",
+            ),
+            &[first, first],
+        )
+        .unwrap(),
+        I(1)
+    );
+    assert_eq!(
+        vm.call(
+            &mut host,
+            obj,
+            &Method::new(
+                "test/ExprRunTarget",
+                "objectEqRun",
+                "(Ljava/lang/String;Ljava/lang/String;)Z",
+            ),
+            &[first, second],
+        )
+        .unwrap(),
+        I(0)
+    );
+    assert_eq!(
+        vm.call(
+            &mut host,
+            obj,
+            &Method::new("test/ExprRunTarget", "sliceRun", "()I"),
+            &[],
+        )
+        .unwrap(),
+        I(3)
+    );
+    assert_eq!(
+        vm.call(
+            &mut host,
+            obj,
+            &Method::new("test/ExprRunTarget", "getHits", "()I"),
+            &[],
+        )
+        .unwrap(),
+        I(1)
+    );
 }
