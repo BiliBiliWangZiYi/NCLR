@@ -1,0 +1,229 @@
+diff --git a/crates/horizon-client/src/lan/mod.rs b/crates/horizon-client/src/lan/mod.rs
+--- a/crates/horizon-client/src/lan/mod.rs
++++ b/crates/horizon-client/src/lan/mod.rs
+@@ -497,6 +497,9 @@
+     max_players: AtomicUsize,
+     /// Whether logins must authenticate with a Microsoft account right now.
+     online_enabled: AtomicBool,
++    /// The room's online-mode policy captured when each login began, by connection id.
++    /// Hub admission takes it so the play Login marker agrees with that login's auth path.
++    login_online_modes: Mutex<HashMap<u32, bool>>,
+     hide_online_players: AtomicBool,
+     enable_status: AtomicBool,
+     /// `DedicatedServer.setAcceptsTransfers`: whether a login by transfer from another server
+@@ -749,6 +752,28 @@
+         self.online_enabled.store(online, Ordering::Relaxed);
+         true
+     }
++    /// Keeps the room policy read at the start of a login with that login until the
++    /// hub admits it. Switching the room later affects only logins that start afterwards.
++    fn pin_login_online_mode(&self, conn: u32, online: bool) {
++        self.login_online_modes
++            .lock()
++            .unwrap_or_else(|e| e.into_inner())
++            .insert(conn, online);
++    }
++    /// The policy pinned for this admitted connection. Absent for connectionless players
++    /// and test fixtures, which keep using the room's current setting.
++    pub(super) fn take_login_online_mode(&self, conn: u32) -> Option<bool> {
++        self.login_online_modes
++            .lock()
++            .unwrap_or_else(|e| e.into_inner())
++            .remove(&conn)
++    }
++    fn release_login_online_mode(&self, conn: u32) {
++        self.login_online_modes
++            .lock()
++            .unwrap_or_else(|e| e.into_inner())
++            .remove(&conn);
++    }
+     /// `DedicatedServer.setRepliesToStatus`: change whether status pings are answered.
+     pub fn enable_status(&self) -> bool {
+         self.enable_status.load(Ordering::Relaxed)
+@@ -1326,6 +1351,7 @@
+             motd: Mutex::new(config.motd.clone()),
+             max_players: AtomicUsize::new(config.max_players),
+             online_enabled: AtomicBool::new(config.online.is_some()),
++            login_online_modes: Mutex::new(HashMap::new()),
+             hide_online_players: AtomicBool::new(hide_online_players),
+             enable_status: AtomicBool::new(enable_status),
+             accepts_transfers: AtomicBool::new(config.accepts_transfers),
+@@ -2125,6 +2151,24 @@
+         assert_eq!(lan.shared.next_id(), Some(u32::MAX - 1));
+         assert_eq!(lan.shared.next_id(), None);
+         assert_eq!(lan.shared.next_id(), None);
++    }
++
++    #[test]
++    fn a_pinned_lan_online_mode_survives_a_room_switch() {
++        let config = NetConfig {
++            online: Some(Arc::new(OnlineMode::generate(false).unwrap())),
++            ..NetConfig::loopback(0, "Pinned login".into(), 1)
++        };
++        let lan = Lan::start_with(Arc::new(data::SyncData::empty()), config).unwrap();
++        let shared = &lan.shared;
++        let started_with = shared.online_mode();
++        assert!(started_with);
++        shared.pin_login_online_mode(17, started_with);
++        assert!(shared.set_online_mode(false));
++        assert!(!shared.online_mode(), "later logins see the new policy");
++        assert_eq!(shared.take_login_online_mode(17), Some(true));
++        assert_eq!(shared.take_login_online_mode(17), None, "claimed once");
++        assert!(!shared.online_mode(), "taking the pin preserves the room policy");
+     }
+ 
+     /// Sockets that never say a word each hold a connection thread until their read times out: past
+diff --git a/crates/horizon-client/src/lan/conn.rs b/crates/horizon-client/src/lan/conn.rs
+--- a/crates/horizon-client/src/lan/conn.rs
++++ b/crates/horizon-client/src/lan/conn.rs
+@@ -1863,11 +1863,15 @@
+     // integrated server's own player through memory, derive the profile
+     // from the name. Behind a Velocity proxy (forwarding.secret) the proxy has
+     // authenticated the player and the profile is the one it forwards.
++    // One room setting governs both authentication and the play-state marker of
++    // this login. Snapshot it before authentication so a later toggle applies to
++    // logins that start afterwards, never halfway through this one.
++    let login_online_mode = shared.online_mode();
+     let online = shared
+         .config
+         .online
+         .as_ref()
+-        .filter(|_| shared.online_mode() && !c.is_memory());
++        .filter(|_| login_online_mode && !c.is_memory());
+     let forwarding = shared
+         .config
+         .forwarding_secret
+@@ -2009,6 +2013,7 @@
+                 typed,
+                 counted,
+                 expected.is_some(),
++                login_online_mode,
+             );
+             Ok(())
+         }
+@@ -2982,6 +2987,7 @@
+     typed: Option<(Arc<str>, u16)>,
+     counted: Option<super::Counted>,
+     expected: bool,
++    login_online: bool,
+ ) {
+     let Some(conn) = shared.next_id() else {
+         shared.release(parts.uuid);
+@@ -3076,6 +3082,7 @@
+         expected,
+     };
+     let mut session = Box::new(session);
++    shared.pin_login_online_mode(conn, login_online);
+     if shared
+         .events
+         .send(NetEvent::Joined(Box::new(joined)))
+@@ -3083,6 +3090,7 @@
+     {
+         session.left("server closed".to_owned());
+         session.closed();
++        shared.release_login_online_mode(conn);
+         return;
+     }
+     // From here a duplicate login may kick this session (see `Shared::playing`): marking it
+diff --git a/crates/horizon-client/src/lan/guest.rs b/crates/horizon-client/src/lan/guest.rs
+--- a/crates/horizon-client/src/lan/guest.rs
++++ b/crates/horizon-client/src/lan/guest.rs
+@@ -187,6 +187,8 @@
+     latency: Arc<AtomicI32>,
+     address: std::net::SocketAddr,
+     expected: bool,
++    /// Online-mode policy pinned when this connection's login began.
++    online_mode: Option<bool>,
+ }
+ 
+ /// One physical connection's ordered main-thread input. Provider credit follows
+@@ -716,6 +718,9 @@
+     /// Its login started while a proxy said it would arrive from another
+     /// server, and used that expectation up (`player-expect`).
+     pub expected: bool,
++    /// The online-mode policy captured at the start of this guest's login. The play
++    /// Login packet uses it so toggling the room never changes an in-flight login.
++    pub(super) login_online_mode: Option<bool>,
+     /// A player arriving from another server (`arrivals`): connected and
+     /// receiving the world, but not placed, so no one else sees, hears or
+     /// hurts it until the hand-over finishes.
+@@ -821,6 +826,17 @@
+     }
+ 
+     pub fn new(j: Joined, entity_id: i32, position: [f64; 3], view_distance: i32) -> Self {
++        Self::new_with_online_mode(j, entity_id, position, view_distance, None)
++    }
++
++    /// A network guest whose login snapshot is carried through admission and placement.
++    pub(crate) fn new_with_online_mode(
++        j: Joined,
++        entity_id: i32,
++        position: [f64; 3],
++        view_distance: i32,
++        online_mode: Option<bool>,
++    ) -> Self {
+         let Joined {
+             conn,
+             uuid,
+@@ -846,6 +862,7 @@
+                 latency,
+                 address,
+                 expected,
++                online_mode,
+             },
+             entity_id,
+             position,
+@@ -872,6 +889,7 @@
+             latency: Arc::default(),
+             address: ([0, 0, 0, 0], 0).into(),
+             expected: false,
++            online_mode: None,
+         };
+         let mut guest = Self::with_defaults(GuestKind::Fake, init, entity_id, position, 2);
+         guest.placed = true;
+@@ -1175,6 +1193,7 @@
+             placed: false,
+             handover: None,
+             expected: j.expected,
++            login_online_mode: j.online_mode,
+             held: false,
+             viewed: Default::default(),
+             held_since: 0,
+diff --git a/crates/horizon-client/src/lan/hub.rs b/crates/horizon-client/src/lan/hub.rs
+--- a/crates/horizon-client/src/lan/hub.rs
++++ b/crates/horizon-client/src/lan/hub.rs
+@@ -2595,7 +2595,14 @@
+         *ctx.next_entity += 1;
+         let entity_id = *ctx.next_entity as i32;
+         let conn = j.conn;
+-        let mut guest = Guest::new(j, entity_id, ctx.spawn, self.config.view_distance);
++        let login_online_mode = self.lan.shared.take_login_online_mode(conn);
++        let mut guest = Guest::new_with_online_mode(
++            j,
++            entity_id,
++            ctx.spawn,
++            self.config.view_distance,
++            login_online_mode,
++        );
+         self.bind_raw_player(&guest, entity_id);
+         guest.last_action_tick = self.ticks;
+         guest.game_mode = self.config.default_game_mode;
+@@ -2658,6 +2665,9 @@
+         self.guests
+             .update(i, |g| g.viewed.logged_in_with(levels.clone()));
+         let held = self.guests[i].held;
++        let login_online_mode = self.guests[i]
++            .login_online_mode
++            .unwrap_or_else(|| self.lan.shared.online_mode());
+         let g = &self.guests[i];
+         g.send(&C::Login(play::Login {
+             player_id: entity_id,
+@@ -2671,7 +2681,7 @@
+             limited_crafting: self.limited_crafting,
+             spawn: self.spawn_info(i, 0, ctx.sea_level),
+             // MinecraftServer.usesAuthentication, enforceSecureProfile.
+-            online_mode: self.lan.shared.online_mode(),
++            online_mode: login_online_mode,
+             enforces_secure_chat: self.enforces_secure_chat(),
+         }));
+         g.send(&C::ChangeDifficulty(play::ChangeDifficulty {

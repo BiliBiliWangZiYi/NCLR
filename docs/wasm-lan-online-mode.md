@@ -27,8 +27,9 @@ Horizon 的集成服务端（单人世界点「对局域网开放」）在房主
   客户端登录后的 `online_mode` 标记也同步为 `false`。
 - **重新开启**：只有房间打开时带有账号密钥（即初始 `online=true`）才允许切回 `true`。
   离线打开的房没有密钥，`nclr_lan_set_online_mode(true)` 返回 `None` 且不改变状态。
-- **在途登录 / 在线玩家**：已经完成验证进入世界的玩家不受影响；已经读到旧设置、
-  正在握手中的登录按原设置完成，新设置从下一次登录开始生效。
+- **在途登录 / 在线玩家**：已经完成验证进入世界的玩家不受影响。每次登录在开始时
+  固定当时的房间策略，后续的账号验证与下发给该访客的 `online_mode` 标记都使用这份
+  快照。切换期间正在验证或配置的访客仍按原策略完成登录，新设置从之后开始的登录生效。
 - **不持久化**：不写入世界存档、`server.properties` 或启动器设置；关闭房间后恢复
   默认行为。
 - **线程安全**：开关保存在 `lan::Shared` 的原子变量中，登录线程每次读取最新值，
@@ -51,6 +52,8 @@ Horizon 的集成服务端（单人世界点「对局域网开放」）在房主
 - `switching_lan_online_mode_off_lets_a_tcp_guest_log_in_offline`：在线配置启动的
   服务端切到离线后，TCP 访客直接收到 `LoginFinished` 和离线 UUID，不再收到加密请求。
 - `changing_lan_online_mode_requires_the_rooms_key`：离线房间拒绝重新开启正版验证。
+- `a_pinned_lan_online_mode_survives_a_room_switch`：在线登录固定策略后关闭验证，
+  这份登录快照保持在线且只被领取一次，房间的新策略继续关闭。
 
 在准备好的引擎目录中运行：
 
