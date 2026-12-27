@@ -90,6 +90,44 @@ fn intern_id(vm: &mut Vm, class: &str, id: &str) -> Result<Value> {
     }
     Ok(v)
 }
+fn tag_matches(vm: &Vm, v: Value, tag_id: &str) -> bool {
+    if let Ok(s) = vm.text(v) {
+        if s == tag_id {
+            return true;
+        }
+    }
+    if let Ok(o) = vm.obj(v) {
+        for key in ["#id", "#location"] {
+            if let Some(inner) = o.get(key) {
+                if let Ok(s) = vm.text(inner) {
+                    if s == tag_id {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    false
+}
+fn tag_set_contains(vm: &Vm, tags: Value, tag_id: &str) -> bool {
+    let Ok(o) = vm.obj(tags) else { return false };
+    if o.class.contains("Map") {
+        for pair in o.elements.chunks(2) {
+            if let Some(k) = pair.first() {
+                if tag_matches(vm, *k, tag_id) {
+                    return true;
+                }
+            }
+        }
+    } else {
+        for e in &o.elements {
+            if tag_matches(vm, *e, tag_id) {
+                return true;
+            }
+        }
+    }
+    false
+}
 fn property(vm: &mut Vm, class: &str, name: &str, default: Option<Value>) -> Result<Value> {
     let prop = vm.intern(class, name)?;
     if vm.obj(prop)?.get("#name").is_none() {
@@ -988,6 +1026,54 @@ pub(super) fn binding(
             I(has as i32)
         }
         (BLOCK_STATE, "getBlock", []) => at(vm, o, "#block")?,
+        (BLOCK_STATE, "is", [tag]) if vm.kind(*tag)? == TAG_KEY => {
+            let block = at(vm, o, "#block")?;
+            let block_id = vm
+                .obj(block)?
+                .get("#id")
+                .and_then(|v| vm.text(v).ok())
+                .map(str::to_owned)
+                .unwrap_or_else(|| vm.text(block).unwrap_or("").to_owned());
+            let tag_id = vm
+                .obj(*tag)?
+                .get("#id")
+                .and_then(|v| vm.text(v).ok())
+                .map(str::to_owned)
+                .unwrap_or_else(|| vm.text(*tag).unwrap_or("").to_owned());
+            let mut found = h.block_tags.get(&tag_id).is_some_and(|set| set.contains(&block_id));
+            if !found {
+                if let Some(tags) = vm.obj(block)?.get("#tags") {
+                    found = tag_set_contains(vm, tags, &tag_id);
+                }
+            }
+            I(found as i32)
+        }
+        (BLOCK_STATE, "is", [block, tag]) if vm.kind(*tag)? == TAG_KEY => {
+            let actual = at(vm, o, "#block")?;
+            if actual != *block {
+                I(0)
+            } else {
+                let block_id = vm
+                    .obj(actual)?
+                    .get("#id")
+                    .and_then(|v| vm.text(v).ok())
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| vm.text(actual).unwrap_or("").to_owned());
+                let tag_id = vm
+                    .obj(*tag)?
+                    .get("#id")
+                    .and_then(|v| vm.text(v).ok())
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| vm.text(*tag).unwrap_or("").to_owned());
+                let mut found = h.block_tags.get(&tag_id).is_some_and(|set| set.contains(&block_id));
+                if !found {
+                    if let Some(tags) = vm.obj(actual)?.get("#tags") {
+                        found = tag_set_contains(vm, tags, &tag_id);
+                    }
+                }
+                I(found as i32)
+            }
+        }
         (BLOCK_STATE, "is", [block]) => I((at(vm, o, "#block")? == *block) as i32),
         (BLOCK_STATE, "isAir", []) => {
             let block = at(vm, o, "#block")?;

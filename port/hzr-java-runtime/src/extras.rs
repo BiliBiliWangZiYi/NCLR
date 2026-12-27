@@ -1432,44 +1432,252 @@ pub fn call(
             vm.obj(o)?.get("#lenient").unwrap_or(I(1))
         }
         ("java/text/SimpleDateFormat", "format", _, [date]) => {
-            let millis = date_millis(vm, *date)?;
-            let pattern = vm.obj(o)?.get("#pattern").map(|v| vm.text(v).unwrap_or("").to_owned()).unwrap_or_default();
-            let tz_value = vm.obj(o)?.get("#timezone").unwrap_or(Null);
-            let tz = if tz_value == Null { vm.timezone() } else { standard::timezone_for_object(vm, tz_value) };
-            let locale = vm.obj(o)?.get("#locale").and_then(|v| vm.text(v).ok()).map(str::to_owned).unwrap_or_else(crate::timezone::default_locale);
-            let text = format_simple_date(vm, &pattern, millis, &tz, &locale)?;
+            let text = simple_date_format_text(vm, o, *date)?;
             vm.string(&text)?
+        }
+        ("java/text/SimpleDateFormat", "format", _, [date, buffer, position]) => {
+            let (text, ranges) = simple_date_format_parts(vm, o, *date)?;
+            let start = vm.obj(*buffer)?.text.chars().count() as i32;
+            vm.obj_mut(*buffer)?.text.push_str(&text);
+            if vm.kind(*position).ok() == Some("java/text/FieldPosition") {
+                let attribute = vm.obj(*position)?.get("#attribute").unwrap_or(Null);
+                let attribute_name = date_field_attribute_name(vm, attribute);
+                let field = vm.obj(*position)?.get("#field").and_then(|v| v.int().ok()).unwrap_or(0);
+                let matched = if let Some(name) = attribute_name {
+                    ranges.iter().find(|range| range.attribute == name)
+                } else if field >= 0 {
+                    ranges.iter().find(|range| range.field == field)
+                } else {
+                    None
+                };
+                if let Some(range) = matched {
+                    vm.set(*position, "#begin", I(start + range.start))?;
+                    vm.set(*position, "#end", I(start + range.end))?;
+                }
+            }
+            *buffer
         }
         ("java/text/SimpleDateFormat", "parse", _, [input]) => {
             let input = text(vm, *input)?;
-            let pattern = vm.obj(o)?.get("#pattern").map(|v| vm.text(v).unwrap_or("").to_owned()).unwrap_or_default();
-            let tz_value = vm.obj(o)?.get("#timezone").unwrap_or(Null);
-            let tz = if tz_value == Null { vm.timezone() } else { standard::timezone_for_object(vm, tz_value) };
-            let locale = vm.obj(o)?.get("#locale").and_then(|v| vm.text(v).ok()).map(str::to_owned).unwrap_or_else(crate::timezone::default_locale);
-            let millis = parse_simple_date(vm, &pattern, &input, &tz, &locale)?;
+            let millis = simple_date_parse_millis(vm, o, &input)?;
             let date = vm.alloc("java/util/Date")?;
             vm.set(date, "#millis", J(millis))?;
             date
         }
+        ("java/text/SimpleDateFormat", "parse", _, [input, position]) => {
+            let input = text(vm, *input)?;
+            match simple_date_parse_parts(vm, o, &input) {
+                Ok((millis, consumed)) => {
+                    vm.set(*position, "#index", I(consumed as i32))?;
+                    vm.set(*position, "#errorIndex", I(-1))?;
+                    let date = vm.alloc("java/util/Date")?;
+                    vm.set(date, "#millis", J(millis))?;
+                    date
+                }
+                Err(_) => {
+                    vm.set(*position, "#errorIndex", I(0))?;
+                    Null
+                }
+            }
+        }
+        ("java/text/SimpleDateFormat", "getDateFormatSymbols", _, []) => {
+            let symbols = match vm.obj(o)?.get("#symbols") {
+                Some(symbols) if symbols != Null => symbols,
+                _ => {
+                    let locale = vm.obj(o)?.get("#locale").and_then(|v| vm.text(v).ok()).map(str::to_owned).unwrap_or_else(crate::timezone::default_locale);
+                    let symbols = vm.alloc("java/text/DateFormatSymbols")?;
+                    date_symbols_init(vm, symbols, &locale)?;
+                    vm.set(o, "#symbols", symbols)?;
+                    symbols
+                }
+            };
+            clone_date_symbols(vm, symbols)?
+        }
+        ("java/text/SimpleDateFormat", "setDateFormatSymbols", _, [symbols]) => {
+            let copy = clone_date_symbols(vm, *symbols)?;
+            vm.set(o, "#symbols", copy)?;
+            Void
+        }
         ("java/text/SimpleDateFormat", "clone", _, []) => {
             let copy = vm.alloc("java/text/SimpleDateFormat")?;
-            vm.obj_mut(copy)?.fields = vm.obj(o)?.fields.clone();
+            for (key, value) in vm.obj(o)?.fields.clone() {
+                let value = if key == "#symbols" && value != Null {
+                    clone_date_symbols(vm, value)?
+                } else {
+                    value
+                };
+                vm.set(copy, &key, value)?;
+            }
             copy
         }
         ("java/text/DateFormat", "getDateInstance", _, a) => {
             let locale = locale_from_args(vm, a);
-            let pattern = if locale_is_chinese(&locale) { "y年M月d日" } else { "M/d/yy" };
+            let style = style_from_args(a, 0);
+            let pattern = date_pattern_for_style(&locale, style);
             date_format_object(vm, pattern, &locale)?
         }
         ("java/text/DateFormat", "getDateTimeInstance", _, a) => {
             let locale = locale_from_args(vm, a);
-            let pattern = if locale_is_chinese(&locale) { "y年M月d日 HH:mm:ss" } else { "M/d/yy, h:mm a" };
-            date_format_object(vm, pattern, &locale)?
+            let date_style = style_from_args(a, 0);
+            let time_style = style_from_args(a, 1);
+            let pattern = date_time_pattern_for_style(&locale, date_style, time_style);
+            date_format_object(vm, &pattern, &locale)?
         }
         ("java/text/DateFormat", "getTimeInstance", _, a) => {
             let locale = locale_from_args(vm, a);
-            let pattern = if locale_is_chinese(&locale) { "HH:mm:ss" } else { "h:mm a" };
+            let style = style_from_args(a, 0);
+            let pattern = time_pattern_for_style(&locale, style);
             date_format_object(vm, pattern, &locale)?
+        }
+        ("java/text/DateFormat", "getInstance", _, a) => {
+            let locale = locale_from_args(vm, a);
+            let pattern = date_time_pattern_for_style(&locale, 3, 3);
+            date_format_object(vm, &pattern, &locale)?
+        }
+        ("java/text/DateFormatSymbols", "<init>", _, a) => {
+            let locale = locale_from_args(vm, a);
+            date_symbols_init(vm, o, &locale)?;
+            Void
+        }
+        ("java/text/DateFormatSymbols", "getInstance", _, a) => {
+            let locale = locale_from_args(vm, a);
+            let symbols = vm.alloc("java/text/DateFormatSymbols")?;
+            date_symbols_init(vm, symbols, &locale)?;
+            symbols
+        }
+        ("java/text/DateFormatSymbols", "getAvailableLocales", _, []) => {
+            let en = vm.intern("java/util/Locale", "en_US")?;
+            let zh = vm.intern("java/util/Locale", "zh_CN")?;
+            vm.sequence("[Ljava/util/Locale;", &[en, zh])?
+        }
+        ("java/text/DateFormatSymbols", "getMonths", _, []) => {
+            let value = vm.obj(o)?.get("#months").unwrap_or(Null);
+            if value == Null { Null } else { clone_string_array(vm, value)? }
+        }
+        ("java/text/DateFormatSymbols", "setMonths", _, [value]) => {
+            let copy = clone_string_array(vm, *value)?;
+            vm.set(o, "#months", copy)?;
+            Void
+        }
+        ("java/text/DateFormatSymbols", "getShortMonths", _, []) => {
+            let value = vm.obj(o)?.get("#shortMonths").unwrap_or(Null);
+            if value == Null { Null } else { clone_string_array(vm, value)? }
+        }
+        ("java/text/DateFormatSymbols", "setShortMonths", _, [value]) => {
+            let copy = clone_string_array(vm, *value)?;
+            vm.set(o, "#shortMonths", copy)?;
+            Void
+        }
+        ("java/text/DateFormatSymbols", "getWeekdays", _, []) => {
+            let value = vm.obj(o)?.get("#weekdays").unwrap_or(Null);
+            if value == Null { Null } else { clone_string_array(vm, value)? }
+        }
+        ("java/text/DateFormatSymbols", "setWeekdays", _, [value]) => {
+            let copy = clone_string_array(vm, *value)?;
+            vm.set(o, "#weekdays", copy)?;
+            Void
+        }
+        ("java/text/DateFormatSymbols", "getShortWeekdays", _, []) => {
+            let value = vm.obj(o)?.get("#shortWeekdays").unwrap_or(Null);
+            if value == Null { Null } else { clone_string_array(vm, value)? }
+        }
+        ("java/text/DateFormatSymbols", "setShortWeekdays", _, [value]) => {
+            let copy = clone_string_array(vm, *value)?;
+            vm.set(o, "#shortWeekdays", copy)?;
+            Void
+        }
+        ("java/text/DateFormatSymbols", "getAmPmStrings", _, []) => {
+            let value = vm.obj(o)?.get("#amPm").unwrap_or(Null);
+            if value == Null { Null } else { clone_string_array(vm, value)? }
+        }
+        ("java/text/DateFormatSymbols", "setAmPmStrings", _, [value]) => {
+            let copy = clone_string_array(vm, *value)?;
+            vm.set(o, "#amPm", copy)?;
+            Void
+        }
+        ("java/text/DateFormatSymbols", "getEras", _, []) => {
+            let value = vm.obj(o)?.get("#eras").unwrap_or(Null);
+            if value == Null { Null } else { clone_string_array(vm, value)? }
+        }
+        ("java/text/DateFormatSymbols", "setEras", _, [value]) => {
+            let copy = clone_string_array(vm, *value)?;
+            vm.set(o, "#eras", copy)?;
+            Void
+        }
+        ("java/text/DateFormatSymbols", "getLocalPatternChars", _, []) => vm.obj(o)?.get("#localPatternChars").unwrap_or(Null),
+        ("java/text/DateFormatSymbols", "setLocalPatternChars", _, [value]) => { vm.set(o, "#localPatternChars", *value)?; Void }
+        ("java/text/DateFormatSymbols", "getZoneStrings", _, []) => vm.obj(o)?.get("#zoneStrings").unwrap_or(Null),
+        ("java/text/DateFormatSymbols", "setZoneStrings", _, [value]) => { vm.set(o, "#zoneStrings", *value)?; Void }
+        ("java/text/DateFormatSymbols", "getLocale", _, []) => {
+            let locale = vm.obj(o)?.get("#locale").and_then(|v| vm.text(v).ok()).map(str::to_owned).unwrap_or_else(crate::timezone::default_locale);
+            vm.intern("java/util/Locale", &locale)?
+        }
+        ("java/text/DateFormatSymbols", "clone", _, []) => clone_date_symbols(vm, o)?,
+        ("java/text/ParsePosition", "<init>", _, [I(index)]) => {
+            vm.set(o, "#index", I(*index))?;
+            vm.set(o, "#errorIndex", I(-1))?;
+            Void
+        }
+        ("java/text/ParsePosition", "getIndex", _, []) => vm.obj(o)?.get("#index").unwrap_or(I(0)),
+        ("java/text/ParsePosition", "setIndex", _, [I(index)]) => { vm.set(o, "#index", I(*index))?; Void }
+        ("java/text/ParsePosition", "getErrorIndex", _, []) => vm.obj(o)?.get("#errorIndex").unwrap_or(I(-1)),
+        ("java/text/ParsePosition", "setErrorIndex", _, [I(index)]) => { vm.set(o, "#errorIndex", I(*index))?; Void }
+        ("java/text/ParsePosition", "toString", _, []) => {
+            let index = vm.obj(o)?.get("#index").and_then(|v| v.int().ok()).unwrap_or(0);
+            let error = vm.obj(o)?.get("#errorIndex").and_then(|v| v.int().ok()).unwrap_or(-1);
+            vm.string(&format!("java.text.ParsePosition[index={index},errorIndex={error}]"))?
+        }
+        ("java/text/FieldPosition", "<init>", _, a) => {
+            let (field, attribute) = match a.first().copied() {
+                Some(value) if vm.kind(value).ok() == Some("java/text/DateFormat$Field") => (-1, value),
+                Some(value) => (value.int().unwrap_or(0), Null),
+                None => (0, Null),
+            };
+            vm.set(o, "#field", I(field))?;
+            vm.set(o, "#attribute", attribute)?;
+            vm.set(o, "#begin", I(0))?;
+            vm.set(o, "#end", I(0))?;
+            Void
+        }
+        ("java/text/FieldPosition", "getField", _, []) => vm.obj(o)?.get("#field").unwrap_or(I(0)),
+        ("java/text/FieldPosition", "getFieldAttribute", _, []) => vm.obj(o)?.get("#attribute").unwrap_or(Null),
+        ("java/text/FieldPosition", "getBeginIndex", _, []) => vm.obj(o)?.get("#begin").unwrap_or(I(-1)),
+        ("java/text/FieldPosition", "getEndIndex", _, []) => vm.obj(o)?.get("#end").unwrap_or(I(-1)),
+        ("java/text/FieldPosition", "setBeginIndex", _, [I(value)]) => { vm.set(o, "#begin", I(*value))?; Void }
+        ("java/text/FieldPosition", "setEndIndex", _, [I(value)]) => { vm.set(o, "#end", I(*value))?; Void }
+        ("java/text/FieldPosition", "toString", _, []) => {
+            let field = vm.obj(o)?.get("#field").and_then(|v| v.int().ok()).unwrap_or(0);
+            let begin = vm.obj(o)?.get("#begin").and_then(|v| v.int().ok()).unwrap_or(-1);
+            let end = vm.obj(o)?.get("#end").and_then(|v| v.int().ok()).unwrap_or(-1);
+            let attribute = vm.obj(o)?.get("#attribute").unwrap_or(Null);
+            let attribute_text = if attribute == Null { "null".to_owned() } else { vm.display(attribute)? };
+            vm.string(&format!("java.text.FieldPosition[field={field},attribute={attribute_text},beginIndex={begin},endIndex={end}]"))?
+        }
+        ("java/text/FieldPosition", "equals", _, [other]) => {
+            let same_attribute = if *other == Null || vm.kind(*other).ok() != Some("java/text/FieldPosition") {
+                false
+            } else {
+                let left = vm.obj(o)?.get("#attribute").unwrap_or(Null);
+                let right = vm.obj(*other)?.get("#attribute").unwrap_or(Null);
+                if left == Null || right == Null {
+                    left == right
+                } else {
+                    date_field_attribute_name(vm, left) == date_field_attribute_name(vm, right)
+                }
+            };
+            let equal = *other != Null
+                && vm.kind(*other).ok() == Some("java/text/FieldPosition")
+                && vm.obj(o)?.get("#field") == vm.obj(*other)?.get("#field")
+                && vm.obj(o)?.get("#begin") == vm.obj(*other)?.get("#begin")
+                && vm.obj(o)?.get("#end") == vm.obj(*other)?.get("#end")
+                && same_attribute;
+            I(equal as i32)
+        }
+        ("java/text/FieldPosition", "hashCode", _, []) => {
+            let field = vm.obj(o)?.get("#field").and_then(|v| v.int().ok()).unwrap_or(0);
+            let begin = vm.obj(o)?.get("#begin").and_then(|v| v.int().ok()).unwrap_or(-1);
+            let end = vm.obj(o)?.get("#end").and_then(|v| v.int().ok()).unwrap_or(-1);
+            I(field.wrapping_shl(24).wrapping_add(begin.wrapping_shl(16)).wrapping_add(end))
         }
         ("java/text/DecimalFormatSymbols", "<init>", _, a) => {
             let locale = locale_from_args(vm, a);
@@ -2187,6 +2395,7 @@ fn digest_length(name: &str) -> Option<usize> {
     match name {
         "MD5" => Some(16),
         "SHA1" => Some(20),
+        "SHA224" => Some(28),
         "SHA256" => Some(32),
         "SHA384" => Some(48),
         "SHA512" => Some(64),
@@ -2205,6 +2414,7 @@ fn digest_bytes(name: &str, data: &[u8]) -> Option<Vec<u8>> {
     match name {
         "MD5" => Some(md5(data)),
         "SHA1" => Some(sha1(data)),
+        "SHA224" => Some(sha224(data)),
         "SHA256" => Some(sha256(data)),
         "SHA384" => Some(sha512(data, true)),
         "SHA512" => Some(sha512(data, false)),
@@ -2315,7 +2525,41 @@ fn sha1(data: &[u8]) -> Vec<u8> {
     out
 }
 
+fn sha224(data: &[u8]) -> Vec<u8> {
+    sha256_with_iv(
+        data,
+        [
+            0xc105_9ed8u32,
+            0x367c_d507,
+            0x3070_dd17,
+            0xf70e_5939,
+            0xffc0_0b31,
+            0x6858_1511,
+            0x64f9_8fa7,
+            0xbefa_4fa4,
+        ],
+        28,
+    )
+}
+
 fn sha256(data: &[u8]) -> Vec<u8> {
+    sha256_with_iv(
+        data,
+        [
+            0x6a09_e667u32,
+            0xbb67_ae85,
+            0x3c6e_f372,
+            0xa54f_f53a,
+            0x510e_527f,
+            0x9b05_688c,
+            0x1f83_d9ab,
+            0x5be0_cd19,
+        ],
+        32,
+    )
+}
+
+fn sha256_with_iv(data: &[u8], mut h: [u32; 8], out_len: usize) -> Vec<u8> {
     const K: [u32; 64] = [
         0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4,
         0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe,
@@ -2335,10 +2579,6 @@ fn sha256(data: &[u8]) -> Vec<u8> {
         message.push(0);
     }
     message.extend_from_slice(&bit_len.to_be_bytes());
-    let mut h = [
-        0x6a09e667u32, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
-        0x5be0cd19,
-    ];
     for chunk in message.chunks_exact(64) {
         let mut w = [0u32; 64];
         for i in 0..16 {
@@ -2384,6 +2624,7 @@ fn sha256(data: &[u8]) -> Vec<u8> {
     for word in h {
         out.extend_from_slice(&word.to_be_bytes());
     }
+    out.truncate(out_len);
     out
 }
 
@@ -3222,6 +3463,143 @@ fn format_offset(offset_seconds: i32, style: char, width: usize) -> String {
     format!("{sign}{hours:02}{minutes:02}")
 }
 
+fn date_symbols_init(vm: &mut Vm, o: Value, locale: &str) -> Result<()> {
+    let locale_value = vm.string(locale)?;
+    vm.set(o, "#locale", locale_value)?;
+    let mut months = Vec::new();
+    for name in month_names_for(locale) {
+        months.push(vm.string(name)?);
+    }
+    let months = vm.sequence("[Ljava/lang/String;", &months)?;
+    vm.set(o, "#months", months)?;
+    let mut short_months = Vec::new();
+    for name in month_short_names_for(locale) {
+        short_months.push(vm.string(name)?);
+    }
+    let short_months = vm.sequence("[Ljava/lang/String;", &short_months)?;
+    vm.set(o, "#shortMonths", short_months)?;
+    let mut weekdays = vec![vm.string("")?];
+    for name in weekday_names_for(locale) {
+        weekdays.push(vm.string(name)?);
+    }
+    let weekdays = vm.sequence("[Ljava/lang/String;", &weekdays)?;
+    vm.set(o, "#weekdays", weekdays)?;
+    let mut short_weekdays = vec![vm.string("")?];
+    for name in weekday_short_names_for(locale) {
+        short_weekdays.push(vm.string(name)?);
+    }
+    let short_weekdays = vm.sequence("[Ljava/lang/String;", &short_weekdays)?;
+    vm.set(o, "#shortWeekdays", short_weekdays)?;
+    let am = vm.string(am_pm_name(locale, false))?;
+    let pm = vm.string(am_pm_name(locale, true))?;
+    let am_pm = vm.sequence("[Ljava/lang/String;", &[am, pm])?;
+    vm.set(o, "#amPm", am_pm)?;
+    let bc = vm.string(era_name(locale, false))?;
+    let ad = vm.string(era_name(locale, true))?;
+    let eras = vm.sequence("[Ljava/lang/String;", &[bc, ad])?;
+    vm.set(o, "#eras", eras)?;
+    let pattern_chars = vm.string("GyMdkHmsSEDFwWahKzZ")?;
+    vm.set(o, "#localPatternChars", pattern_chars)?;
+    let zones = vm.sequence("[[Ljava/lang/String;", &[])?;
+    vm.set(o, "#zoneStrings", zones)?;
+    Ok(())
+}
+
+fn date_symbols_array(vm: &Vm, symbols: Option<Value>, key: &str) -> Option<Vec<String>> {
+    let symbols = symbols?;
+    let array = vm.obj(symbols).ok()?.get(key)?;
+    let elements = vm.obj(array).ok()?.elements.clone();
+    let mut out = Vec::with_capacity(elements.len());
+    for element in elements {
+        out.push(vm.text(element).ok()?.to_owned());
+    }
+    Some(out)
+}
+
+fn date_symbols_name(
+    vm: &Vm,
+    symbols: Option<Value>,
+    key: &str,
+    index: usize,
+    fallback: &str,
+) -> String {
+    date_symbols_array(vm, symbols, key)
+        .and_then(|values| values.get(index).cloned())
+        .unwrap_or_else(|| fallback.to_owned())
+}
+fn clone_string_array(vm: &mut Vm, value: Value) -> Result<Value> {
+    let kind = vm.kind(value).unwrap_or("").to_owned();
+    if kind.starts_with('[') {
+        let elements = vm.obj(value)?.elements.clone();
+        vm.sequence(&kind, &elements)
+    } else {
+        Ok(value)
+    }
+}
+
+fn clone_date_symbols(vm: &mut Vm, symbols: Value) -> Result<Value> {
+    let copy = vm.alloc("java/text/DateFormatSymbols")?;
+    for (key, value) in vm.obj(symbols)?.fields.clone() {
+        let value = match key.as_str() {
+            "#months" | "#shortMonths" | "#weekdays" | "#shortWeekdays" | "#amPm" | "#eras" | "#zoneStrings" => {
+                clone_string_array(vm, value)?
+            }
+            _ => value,
+        };
+        vm.set(copy, &key, value)?;
+    }
+    Ok(copy)
+}
+
+fn date_field_attribute_name(vm: &Vm, value: Value) -> Option<String> {
+    if value == Null {
+        return None;
+    }
+    if let Ok(obj) = vm.obj(value) {
+        if let Some(name) = obj.get("#name") {
+            if let Ok(text) = vm.text(name) {
+                return Some(text.to_owned());
+            }
+        }
+    }
+    let text = vm.text(value).ok()?;
+    text.strip_prefix("java.text.DateFormat$Field(")
+        .and_then(|rest| rest.strip_suffix(')'))
+        .map(str::to_owned)
+}
+
+fn date_field_for_token(c: char) -> Option<(i32, &'static str)> {
+    Some(match c {
+        'G' => (0, "era"),
+        'y' | 'Y' => (1, "year"),
+        'M' => (2, "month"),
+        'w' => (3, "week of year"),
+        'W' => (4, "week of month"),
+        'd' => (5, "day of month"),
+        'D' => (6, "day of year"),
+        'E' | 'u' | 'e' => (7, "day of week"),
+        'F' => (8, "day of week in month"),
+        'a' => (9, "am pm"),
+        'K' => (10, "hour"),
+        'H' => (11, "hour of day"),
+        'k' => (-1, "hour of day 1"),
+        'h' => (-1, "hour 1"),
+        'm' => (12, "minute"),
+        's' => (13, "second"),
+        'S' => (14, "millisecond"),
+        'z' | 'Z' | 'X' => (-1, "time zone"),
+        _ => return None,
+    })
+}
+
+#[derive(Clone, Copy)]
+struct DateFieldRange {
+    field: i32,
+    attribute: &'static str,
+    start: i32,
+    end: i32,
+}
+
 fn date_format_object(vm: &mut Vm, pattern: &str, locale: &str) -> Result<Value> {
     let value = vm.alloc("java/text/SimpleDateFormat")?;
     let pattern = vm.string(pattern)?;
@@ -3229,15 +3607,118 @@ fn date_format_object(vm: &mut Vm, pattern: &str, locale: &str) -> Result<Value>
     let tz = standard::default_timezone_object(vm)?;
     vm.set(value, "#timezone", tz)?;
     vm.set(value, "#lenient", I(1))?;
-    let locale = vm.string(locale)?;
-    vm.set(value, "#locale", locale)?;
+    let locale_value = vm.string(locale)?;
+    vm.set(value, "#locale", locale_value)?;
+    let symbols = vm.alloc("java/text/DateFormatSymbols")?;
+    date_symbols_init(vm, symbols, locale)?;
+    vm.set(value, "#symbols", symbols)?;
     Ok(value)
 }
 
-fn format_simple_date(vm: &mut Vm, pattern: &str, millis: i64, tz: &crate::timezone::TimeZoneData, locale: &str) -> Result<String> {
+fn simple_date_format_parts(vm: &mut Vm, o: Value, date: Value) -> Result<(String, Vec<DateFieldRange>)> {
+    let millis = date_millis(vm, date)?;
+    let pattern = vm.obj(o)?.get("#pattern").map(|v| vm.text(v).unwrap_or("").to_owned()).unwrap_or_default();
+    let tz_value = vm.obj(o)?.get("#timezone").unwrap_or(Null);
+    let tz = if tz_value == Null { vm.timezone() } else { standard::timezone_for_object(vm, tz_value) };
+    let locale = vm.obj(o)?.get("#locale").and_then(|v| vm.text(v).ok()).map(str::to_owned).unwrap_or_else(crate::timezone::default_locale);
+    let symbols = vm.obj(o)?.get("#symbols").filter(|v| *v != Null);
+    format_simple_date(vm, &pattern, millis, &tz, &locale, symbols)
+}
+
+fn simple_date_format_text(vm: &mut Vm, o: Value, date: Value) -> Result<String> {
+    Ok(simple_date_format_parts(vm, o, date)?.0)
+}
+
+fn simple_date_parse_parts(vm: &mut Vm, o: Value, input: &str) -> Result<(i64, usize)> {
+    let pattern = vm.obj(o)?.get("#pattern").map(|v| vm.text(v).unwrap_or("").to_owned()).unwrap_or_default();
+    let tz_value = vm.obj(o)?.get("#timezone").unwrap_or(Null);
+    let tz = if tz_value == Null { vm.timezone() } else { standard::timezone_for_object(vm, tz_value) };
+    let locale = vm.obj(o)?.get("#locale").and_then(|v| vm.text(v).ok()).map(str::to_owned).unwrap_or_else(crate::timezone::default_locale);
+    let symbols = vm.obj(o)?.get("#symbols").filter(|v| *v != Null);
+    parse_simple_date(vm, &pattern, input, &tz, &locale, symbols)
+}
+
+fn simple_date_parse_millis(vm: &mut Vm, o: Value, input: &str) -> Result<i64> {
+    Ok(simple_date_parse_parts(vm, o, input)?.0)
+}
+
+fn date_pattern_for_style(locale: &str, style: i32) -> &'static str {
+    let chinese = locale_is_chinese(locale);
+    match (style, chinese) {
+        (0, true) => "y年M月d日EEEE",
+        (0, false) => "EEEE, MMMM d, y",
+        (1, true) => "y年M月d日",
+        (1, false) => "MMMM d, y",
+        (2, true) => "y年M月d日",
+        (2, false) => "MMM d, y",
+        (_, true) => "y/M/d",
+        (_, false) => "M/d/yy",
+    }
+}
+
+fn time_pattern_for_style(locale: &str, style: i32) -> &'static str {
+    let chinese = locale_is_chinese(locale);
+    match (style, chinese) {
+        (0, true) => "zzzz HH:mm:ss",
+        (1, true) => "z HH:mm:ss",
+        (2, true) => "HH:mm:ss",
+        (_, true) => "HH:mm",
+        (0, false) => "h:mm:ss\u{202f}a zzzz",
+        (1, false) => "h:mm:ss\u{202f}a z",
+        (2, false) => "h:mm:ss\u{202f}a",
+        (_, false) => "h:mm\u{202f}a",
+    }
+}
+
+fn date_time_pattern_for_style(locale: &str, date_style: i32, time_style: i32) -> String {
+    let separator = if locale_is_chinese(locale) { " " } else { ", " };
+    format!(
+        "{}{}{}",
+        date_pattern_for_style(locale, date_style),
+        separator,
+        time_pattern_for_style(locale, time_style)
+    )
+}
+
+fn style_from_args(args: &[Value], index: usize) -> i32 {
+    args.iter()
+        .filter_map(|value| value.int().ok())
+        .nth(index)
+        .unwrap_or(2)
+}
+
+fn format_simple_date(
+    vm: &mut Vm,
+    pattern: &str,
+    millis: i64,
+    tz: &crate::timezone::TimeZoneData,
+    locale: &str,
+    symbols: Option<Value>,
+) -> Result<(String, Vec<DateFieldRange>)> {
     let fields = standard::calendar_fields(millis, tz);
+    let month_names = date_symbols_array(vm, symbols, "#months")
+        .unwrap_or_else(|| month_names_for(locale).iter().map(|s| (*s).to_owned()).collect());
+    let short_month_names = date_symbols_array(vm, symbols, "#shortMonths")
+        .unwrap_or_else(|| month_short_names_for(locale).iter().map(|s| (*s).to_owned()).collect());
+    let weekday_names = date_symbols_array(vm, symbols, "#weekdays")
+        .unwrap_or_else(|| weekday_names_for(locale).iter().map(|s| (*s).to_owned()).collect());
+    let short_weekday_names = date_symbols_array(vm, symbols, "#shortWeekdays")
+        .unwrap_or_else(|| weekday_short_names_for(locale).iter().map(|s| (*s).to_owned()).collect());
+    let am_pm_names = date_symbols_array(vm, symbols, "#amPm").unwrap_or_else(|| {
+        vec![
+            am_pm_name(locale, false).to_owned(),
+            am_pm_name(locale, true).to_owned(),
+        ]
+    });
+    let era_names = date_symbols_array(vm, symbols, "#eras").unwrap_or_else(|| {
+        vec![
+            era_name(locale, false).to_owned(),
+            era_name(locale, true).to_owned(),
+        ]
+    });
     let chars: Vec<char> = pattern.chars().collect();
     let mut out = String::new();
+    let mut ranges = Vec::new();
     let mut index = 0;
     while index < chars.len() {
         let c = chars[index];
@@ -3268,7 +3749,10 @@ fn format_simple_date(vm: &mut Vm, pattern: &str, millis: i64, tz: &crate::timez
         }
         let width = index - start;
         let token = match c {
-            'G' => era_name(locale, fields.year > 0).to_owned(),
+            'G' => era_names
+                .get(if fields.year > 0 { 1 } else { 0 })
+                .cloned()
+                .unwrap_or_else(|| era_name(locale, fields.year > 0).to_owned()),
             'y' => {
                 let year = fields.year;
                 if width == 2 {
@@ -3279,10 +3763,11 @@ fn format_simple_date(vm: &mut Vm, pattern: &str, millis: i64, tz: &crate::timez
             }
             'Y' => format!("{:0width$}", fields.year, width = width.max(1)),
             'M' => {
+                let index = (fields.month - 1).clamp(0, 11) as usize;
                 if width >= 4 {
-                    month_names_for(locale)[(fields.month - 1).clamp(0, 11) as usize].to_owned()
+                    month_names.get(index).cloned().unwrap_or_default()
                 } else if width == 3 {
-                    month_short_names_for(locale)[(fields.month - 1).clamp(0, 11) as usize].to_owned()
+                    short_month_names.get(index).cloned().unwrap_or_default()
                 } else {
                     format!("{:0width$}", fields.month, width = width)
                 }
@@ -3290,14 +3775,18 @@ fn format_simple_date(vm: &mut Vm, pattern: &str, millis: i64, tz: &crate::timez
             'd' => format!("{:0width$}", fields.day, width = width),
             'D' => format!("{:0width$}", fields.day_of_year, width = width),
             'E' => {
-                if width >= 4 {
-                    weekday_names_for(locale)[fields.weekday.clamp(0, 6) as usize].to_owned()
-                } else {
-                    weekday_short_names_for(locale)[fields.weekday.clamp(0, 6) as usize].to_owned()
-                }
+                let index = fields.weekday.clamp(0, 6) as usize;
+                let names = if width >= 4 { &weekday_names } else { &short_weekday_names };
+                names
+                    .get(if names.len() == 8 { index + 1 } else { index })
+                    .cloned()
+                    .unwrap_or_default()
             }
             'u' => ((fields.weekday + 6).rem_euclid(7) + 1).to_string(),
-            'a' => am_pm_name(locale, fields.hour >= 12).to_owned(),
+            'a' => am_pm_names
+                .get(if fields.hour >= 12 { 1 } else { 0 })
+                .cloned()
+                .unwrap_or_else(|| am_pm_name(locale, fields.hour >= 12).to_owned()),
             'H' => format!("{:0width$}", fields.hour, width = width),
             'k' => format!("{:0width$}", if fields.hour == 0 { 24 } else { fields.hour }, width = width),
             'K' => format!("{:0width$}", fields.hour % 12, width = width),
@@ -3324,12 +3813,49 @@ fn format_simple_date(vm: &mut Vm, pattern: &str, millis: i64, tz: &crate::timez
             'e' => ((fields.weekday + 6).rem_euclid(7) + 1).to_string(),
             _ => c.to_string(),
         };
+        let out_start = out.chars().count() as i32;
         out.push_str(&token);
+        let out_end = out_start + token.chars().count() as i32;
+        if let Some((field, attribute)) = date_field_for_token(c) {
+            ranges.push(DateFieldRange {
+                field,
+                attribute,
+                start: out_start,
+                end: out_end,
+            });
+        }
     }
-    Ok(out)
+    Ok((out, ranges))
 }
 
-fn parse_simple_date(vm: &mut Vm, pattern: &str, input: &str, tz: &crate::timezone::TimeZoneData, locale: &str) -> Result<i64> {
+fn parse_simple_date(
+    vm: &mut Vm,
+    pattern: &str,
+    input: &str,
+    tz: &crate::timezone::TimeZoneData,
+    locale: &str,
+    symbols: Option<Value>,
+) -> Result<(i64, usize)> {
+    let month_names = date_symbols_array(vm, symbols, "#months")
+        .unwrap_or_else(|| month_names_for(locale).iter().map(|s| (*s).to_owned()).collect());
+    let short_month_names = date_symbols_array(vm, symbols, "#shortMonths")
+        .unwrap_or_else(|| month_short_names_for(locale).iter().map(|s| (*s).to_owned()).collect());
+    let weekday_names = date_symbols_array(vm, symbols, "#weekdays")
+        .unwrap_or_else(|| weekday_names_for(locale).iter().map(|s| (*s).to_owned()).collect());
+    let short_weekday_names = date_symbols_array(vm, symbols, "#shortWeekdays")
+        .unwrap_or_else(|| weekday_short_names_for(locale).iter().map(|s| (*s).to_owned()).collect());
+    let am_pm_names = date_symbols_array(vm, symbols, "#amPm").unwrap_or_else(|| {
+        vec![
+            am_pm_name(locale, false).to_owned(),
+            am_pm_name(locale, true).to_owned(),
+        ]
+    });
+    let era_names = date_symbols_array(vm, symbols, "#eras").unwrap_or_else(|| {
+        vec![
+            era_name(locale, false).to_owned(),
+            era_name(locale, true).to_owned(),
+        ]
+    });
     let pattern_chars: Vec<char> = pattern.chars().collect();
     let input_chars: Vec<char> = input.chars().collect();
     let mut pi = 0usize;
@@ -3405,14 +3931,14 @@ fn parse_simple_date(vm: &mut Vm, pattern: &str, input: &str, tz: &crate::timezo
                     let rest: String = input_chars[ii..].iter().collect();
                     let lower = rest.to_lowercase();
                     let mut found = None;
-                    for (index, name) in month_names_for(locale).iter().enumerate() {
+                    for (index, name) in month_names.iter().enumerate() {
                         if lower.starts_with(&name.to_lowercase()) {
                             found = Some((index + 1, name.chars().count()));
                             break;
                         }
                     }
                     if found.is_none() {
-                        for (index, name) in month_short_names_for(locale).iter().enumerate() {
+                        for (index, name) in short_month_names.iter().enumerate() {
                             if lower.starts_with(&name.to_lowercase()) {
                                 found = Some((index + 1, name.chars().count()));
                                 break;
@@ -3467,10 +3993,10 @@ fn parse_simple_date(vm: &mut Vm, pattern: &str, input: &str, tz: &crate::timezo
                 let rest: String = input_chars[ii..].iter().collect();
                 let lower = rest.to_lowercase();
                 let candidates = [
-                    (false, am_pm_name(locale, false)),
-                    (true, am_pm_name(locale, true)),
-                    (false, "AM"),
-                    (true, "PM"),
+                    (false, am_pm_names.first().cloned().unwrap_or_else(|| am_pm_name(locale, false).to_owned())),
+                    (true, am_pm_names.get(1).cloned().unwrap_or_else(|| am_pm_name(locale, true).to_owned())),
+                    (false, "AM".to_owned()),
+                    (true, "PM".to_owned()),
                 ];
                 let mut matched = None;
                 for (pm, name) in candidates {
@@ -3489,9 +4015,10 @@ fn parse_simple_date(vm: &mut Vm, pattern: &str, input: &str, tz: &crate::timezo
                 let rest: String = input_chars[ii..].iter().collect();
                 let lower = rest.to_lowercase();
                 let mut consumed = 0usize;
-                for name in weekday_names_for(locale)
+                for name in weekday_names
                     .iter()
-                    .chain(weekday_short_names_for(locale).iter())
+                    .chain(short_weekday_names.iter())
+                    .filter(|name| !name.is_empty())
                 {
                     if lower.starts_with(&name.to_lowercase()) {
                         consumed = name.chars().count();
@@ -3562,10 +4089,10 @@ fn parse_simple_date(vm: &mut Vm, pattern: &str, input: &str, tz: &crate::timezo
                 let rest: String = input_chars[ii..].iter().collect();
                 let lower = rest.to_lowercase();
                 let candidates = [
-                    era_name(locale, true),
-                    era_name(locale, false),
-                    "AD",
-                    "BC",
+                    era_names.get(1).cloned().unwrap_or_else(|| era_name(locale, true).to_owned()),
+                    era_names.first().cloned().unwrap_or_else(|| era_name(locale, false).to_owned()),
+                    "AD".to_owned(),
+                    "BC".to_owned(),
                 ];
                 let mut consumed = 0usize;
                 for name in candidates {
@@ -3598,7 +4125,7 @@ fn parse_simple_date(vm: &mut Vm, pattern: &str, input: &str, tz: &crate::timezo
     }
     if let Some(offset) = offset {
         let days = standard::days_from_civil(year, month, day);
-        return Ok(days * 86_400_000 + hour * 3_600_000 + minute * 60_000 + second * 1000 + millis - offset * 1000);
+        return Ok((days * 86_400_000 + hour * 3_600_000 + minute * 60_000 + second * 1000 + millis - offset * 1000, ii));
     }
     let fields = standard::CalendarFields {
         year,
@@ -3613,7 +4140,7 @@ fn parse_simple_date(vm: &mut Vm, pattern: &str, input: &str, tz: &crate::timezo
         zone_offset: 0,
         dst_offset: 0,
     };
-    Ok(standard::calendar_to_millis(&fields, tz))
+    Ok((standard::calendar_to_millis(&fields, tz), ii))
 }
 
 fn parse_offset_text(text: &str) -> Option<(i64, usize)> {

@@ -7,9 +7,22 @@ use std::collections::BTreeMap;
 fn runtime() -> Runtime {
     let mut resources = BTreeMap::new();
     resources.insert("assets/test/data.txt".into(), b"hello".to_vec());
+    resources.insert("assets/test/dir/nested.dat".into(), b"nested".to_vec());
+    resources.insert(
+        "pack.mcmeta".into(),
+        br#"{"pack":{"description":"Test Pack","pack_format":15}}"#.to_vec(),
+    );
     resources.insert(
         "data/test/tags/item/ruby.json".into(),
         br#"{"values":["test:gem"]}"#.to_vec(),
+    );
+    resources.insert(
+        "data/test/tags/block/ruby.json".into(),
+        br##"{"values":["test:gem_block","#test:nested"]}"##.to_vec(),
+    );
+    resources.insert(
+        "data/test/tags/block/nested.json".into(),
+        br#"{"values":["test:deep_block"]}"#.to_vec(),
     );
     let mut item_tags = BTreeMap::new();
     item_tags.insert(
@@ -1009,4 +1022,1049 @@ fn advancement_progress_first_date_and_recipe_codecs() {
         .unwrap()
         .unwrap();
     assert_ne!(conditional, Null);
+}
+
+fn call_static(
+    rt: &mut Runtime,
+    owner: &str,
+    name: &str,
+    desc: &str,
+    args: &[Value],
+) -> Value {
+    rt.vm
+        .call_static(&mut rt.host, &Method::new(owner, name, desc), args)
+        .unwrap()
+}
+
+fn call_method(
+    rt: &mut Runtime,
+    receiver: Value,
+    owner: &str,
+    name: &str,
+    desc: &str,
+    args: &[Value],
+) -> Value {
+    rt.vm
+        .call(&mut rt.host, receiver, &Method::new(owner, name, desc), args)
+        .unwrap()
+}
+
+fn static_field(rt: &mut Runtime, owner: &str, name: &str, desc: &str) -> Value {
+    rt.host
+        .get_static(&mut rt.vm, &Method::new(owner, name, desc))
+        .unwrap()
+        .unwrap()
+}
+
+fn ident(rt: &mut Runtime, name: &str) -> Value {
+    rt.vm
+        .intern("net/minecraft/resources/Identifier", name)
+        .unwrap()
+}
+
+fn text_value(rt: &mut Runtime, text: &str) -> Value {
+    rt.vm.string(text).unwrap()
+}
+
+fn byte_stream(rt: &mut Runtime, bytes: &[u8]) -> Value {
+    let stream = rt.vm.alloc("java/io/ByteArrayInputStream").unwrap();
+    rt.vm.obj_mut(stream).unwrap().bytes = bytes.to_vec();
+    rt.vm.set(stream, "#pos", I(0)).unwrap();
+    stream
+}
+
+fn tag_key(rt: &mut Runtime, name: &str) -> Value {
+    let tag = rt.vm.alloc("net/minecraft/tags/TagKey").unwrap();
+    let id = ident(rt, name);
+    rt.vm.set(tag, "#id", id).unwrap();
+    rt.vm.set(tag, "#registry", Null).unwrap();
+    tag
+}
+
+#[test]
+fn block_state_checks_host_block_tags() {
+    let mut rt = runtime();
+    let block = rt
+        .vm
+        .intern("net/minecraft/world/level/block/Block", "test:gem_block")
+        .unwrap();
+    let state = rt
+        .vm
+        .alloc("net/minecraft/world/level/block/state/BlockState")
+        .unwrap();
+    rt.vm.set(state, "#block", block).unwrap();
+    let ruby = tag_key(&mut rt, "test:ruby");
+    let matched = call_method(
+        &mut rt,
+        state,
+        "net/minecraft/world/level/block/state/BlockState",
+        "is",
+        "(Lnet/minecraft/tags/TagKey;)Z",
+        &[ruby],
+    );
+    assert_eq!(matched, I(1));
+    let matched_block = call_method(
+        &mut rt,
+        state,
+        "net/minecraft/world/level/block/state/BlockState",
+        "is",
+        "(Lnet/minecraft/world/level/block/Block;Lnet/minecraft/tags/TagKey;)Z",
+        &[block, ruby],
+    );
+    assert_eq!(matched_block, I(1));
+    let deep = rt
+        .vm
+        .intern("net/minecraft/world/level/block/Block", "test:deep_block")
+        .unwrap();
+    let deep_state = rt
+        .vm
+        .alloc("net/minecraft/world/level/block/state/BlockState")
+        .unwrap();
+    rt.vm.set(deep_state, "#block", deep).unwrap();
+    let nested = tag_key(&mut rt, "test:nested");
+    let nested_match = call_method(
+        &mut rt,
+        deep_state,
+        "net/minecraft/world/level/block/state/BlockState",
+        "is",
+        "(Lnet/minecraft/tags/TagKey;)Z",
+        &[nested],
+    );
+    assert_eq!(nested_match, I(1));
+    let other = tag_key(&mut rt, "test:other");
+    let unmatched = call_method(
+        &mut rt,
+        state,
+        "net/minecraft/world/level/block/state/BlockState",
+        "is",
+        "(Lnet/minecraft/tags/TagKey;)Z",
+        &[other],
+    );
+    assert_eq!(unmatched, I(0));
+}
+
+#[test]
+fn resource_metadata_and_manager_bindings() {
+    let mut rt = runtime();
+    let json = br#"{"pack":{"description":"Test","pack_format":15},"custom":{"x":1}}"#;
+    let stream = byte_stream(&mut rt, json);
+    let metadata = call_static(
+        &mut rt,
+        "net/minecraft/server/packs/resources/ResourceMetadata",
+        "fromJsonStream",
+        "(Ljava/io/InputStream;)Lnet/minecraft/server/packs/resources/ResourceMetadata;",
+        &[stream],
+    );
+    let pack_type = static_field(
+        &mut rt,
+        "net/minecraft/server/packs/metadata/MetadataSectionType",
+        "PACK",
+        "Lnet/minecraft/server/packs/metadata/MetadataSectionType;",
+    );
+    let name = call_method(
+        &mut rt,
+        pack_type,
+        "net/minecraft/server/packs/metadata/MetadataSectionType",
+        "name",
+        "()Ljava/lang/String;",
+        &[],
+    );
+    assert_eq!(rt.vm.text(name).unwrap(), "pack");
+    let section = call_method(
+        &mut rt,
+        metadata,
+        "net/minecraft/server/packs/resources/ResourceMetadata",
+        "getSection",
+        "(Lnet/minecraft/server/packs/metadata/MetadataSectionType;)Ljava/util/Optional;",
+        &[pack_type],
+    );
+    let some = rt.vm.obj(section).unwrap().get("#some").unwrap();
+    let pack_format = call_method(
+        &mut rt,
+        some,
+        "net/minecraft/server/packs/metadata/pack/PackMetadataSection",
+        "packFormat",
+        "()I",
+        &[],
+    );
+    assert_eq!(pack_format, I(15));
+    let description = call_method(
+        &mut rt,
+        some,
+        "net/minecraft/server/packs/metadata/pack/PackMetadataSection",
+        "description",
+        "()Lnet/minecraft/network/chat/Component;",
+        &[],
+    );
+    let description_text = call_method(
+        &mut rt,
+        description,
+        "net/minecraft/network/chat/Component",
+        "getString",
+        "()Ljava/lang/String;",
+        &[],
+    );
+    assert_eq!(rt.vm.text(description_text).unwrap(), "Test");
+
+    let empty = static_field(
+        &mut rt,
+        "net/minecraft/server/packs/resources/ResourceMetadata",
+        "EMPTY",
+        "Lnet/minecraft/server/packs/resources/ResourceMetadata;",
+    );
+    let empty_section = call_method(
+        &mut rt,
+        empty,
+        "net/minecraft/server/packs/resources/ResourceMetadata",
+        "getSection",
+        "(Lnet/minecraft/server/packs/metadata/MetadataSectionType;)Ljava/util/Optional;",
+        &[pack_type],
+    );
+    assert!(rt.vm.obj(empty_section).unwrap().get("#some").is_none());
+
+    let builder = rt
+        .vm
+        .alloc("net/minecraft/server/packs/resources/ResourceMetadata$Builder")
+        .unwrap();
+    call_method(
+        &mut rt,
+        builder,
+        "net/minecraft/server/packs/resources/ResourceMetadata$Builder",
+        "<init>",
+        "()V",
+        &[],
+    );
+    let custom = text_value(&mut rt, "custom-value");
+    call_method(
+        &mut rt,
+        builder,
+        "net/minecraft/server/packs/resources/ResourceMetadata$Builder",
+        "put",
+        "(Lnet/minecraft/server/packs/metadata/MetadataSectionType;Ljava/lang/Object;)Lnet/minecraft/server/packs/resources/ResourceMetadata$Builder;",
+        &[pack_type, custom],
+    );
+    let built = call_method(
+        &mut rt,
+        builder,
+        "net/minecraft/server/packs/resources/ResourceMetadata$Builder",
+        "build",
+        "()Lnet/minecraft/server/packs/resources/ResourceMetadata;",
+        &[],
+    );
+    let built_section = call_method(
+        &mut rt,
+        built,
+        "net/minecraft/server/packs/resources/ResourceMetadata",
+        "getSection",
+        "(Lnet/minecraft/server/packs/metadata/MetadataSectionType;)Ljava/util/Optional;",
+        &[pack_type],
+    );
+    assert_eq!(
+        rt.vm
+            .text(rt.vm.obj(built_section).unwrap().get("#some").unwrap())
+            .unwrap(),
+        "custom-value"
+    );
+
+    let list = rt.vm.sequence("java/util/List", &[pack_type]).unwrap();
+    let copied = call_method(
+        &mut rt,
+        metadata,
+        "net/minecraft/server/packs/resources/ResourceMetadata",
+        "copySections",
+        "(Ljava/util/List;)Lnet/minecraft/server/packs/resources/ResourceMetadata;",
+        &[list],
+    );
+    let copied_section = call_method(
+        &mut rt,
+        copied,
+        "net/minecraft/server/packs/resources/ResourceMetadata",
+        "getSection",
+        "(Lnet/minecraft/server/packs/metadata/MetadataSectionType;)Ljava/util/Optional;",
+        &[pack_type],
+    );
+    assert!(rt.vm.obj(copied_section).unwrap().get("#some").is_some());
+
+    let map = rt.vm.sequence("java/util/HashMap", &[]).unwrap();
+    let manager = call_static(
+        &mut rt,
+        "net/minecraft/server/packs/resources/ResourceManager",
+        "fromMap",
+        "(Ljava/util/Map;)Lnet/minecraft/server/packs/resources/ResourceManager;",
+        &[map],
+    );
+    let data_id = ident(&mut rt, "test:data.txt");
+    let opt = call_method(
+        &mut rt,
+        manager,
+        "net/minecraft/server/packs/resources/ResourceManager",
+        "getResource",
+        "(Lnet/minecraft/resources/Identifier;)Ljava/util/Optional;",
+        &[data_id],
+    );
+    let resource = rt.vm.obj(opt).unwrap().get("#some").unwrap();
+    let resource_stream = call_method(
+        &mut rt,
+        resource,
+        "net/minecraft/server/packs/resources/Resource",
+        "open",
+        "()Ljava/io/InputStream;",
+        &[],
+    );
+    assert_eq!(read_all(&mut rt, resource_stream), b"hello");
+    let reader = call_method(
+        &mut rt,
+        resource,
+        "net/minecraft/server/packs/resources/Resource",
+        "openAsReader",
+        "()Ljava/io/BufferedReader;",
+        &[],
+    );
+    let line = call_method(
+        &mut rt,
+        reader,
+        "java/io/BufferedReader",
+        "readLine",
+        "()Ljava/lang/String;",
+        &[],
+    );
+    assert_eq!(rt.vm.text(line).unwrap(), "hello");
+    let location = call_method(
+        &mut rt,
+        resource,
+        "net/minecraft/server/packs/resources/Resource",
+        "getLocation",
+        "()Lnet/minecraft/resources/Identifier;",
+        &[],
+    );
+    assert_eq!(rt.vm.text(location).unwrap(), "test:data.txt");
+    let pack_id = call_method(
+        &mut rt,
+        resource,
+        "net/minecraft/server/packs/resources/Resource",
+        "getPackId",
+        "()Ljava/lang/String;",
+        &[],
+    );
+    assert_eq!(rt.vm.text(pack_id).unwrap(), "nclr");
+    let resource_metadata = call_method(
+        &mut rt,
+        resource,
+        "net/minecraft/server/packs/resources/Resource",
+        "metadata",
+        "()Lnet/minecraft/server/packs/resources/ResourceMetadata;",
+        &[],
+    );
+    assert!(rt.vm.obj(resource_metadata).unwrap().get("#empty").is_some());
+    let pack = call_method(
+        &mut rt,
+        resource,
+        "net/minecraft/server/packs/resources/Resource",
+        "getPack",
+        "()Lnet/minecraft/server/packs/PackResources;",
+        &[],
+    );
+    let pack_name = call_method(
+        &mut rt,
+        pack,
+        "net/minecraft/server/packs/PackResources",
+        "getId",
+        "()Ljava/lang/String;",
+        &[],
+    );
+    assert_eq!(rt.vm.text(pack_name).unwrap(), "nclr");
+    let client_pack_type = static_field(
+        &mut rt,
+        "net/minecraft/server/packs/PackType",
+        "CLIENT_RESOURCES",
+        "Lnet/minecraft/server/packs/PackType;",
+    );
+    let pack_namespace = text_value(&mut rt, "test");
+    let pack_path = text_value(&mut rt, "");
+    let pack_suffix = text_value(&mut rt, ".txt");
+    let pack_list = call_method(
+        &mut rt,
+        pack,
+        "net/minecraft/server/packs/PackResources",
+        "listResources",
+        "(Lnet/minecraft/server/packs/PackType;Ljava/lang/String;Ljava/lang/String;Lnet/fabricmc/fabric/api/resource/v1/ResourceType;)Ljava/util/stream/Stream;",
+        &[client_pack_type, pack_namespace, pack_path, pack_suffix],
+    );
+    let pack_ids = rt.vm.obj(pack_list).unwrap().elements.clone();
+    assert!(pack_ids.iter().any(|v| rt.vm.text(*v).unwrap() == "test:data"));
+    let pack_resource = call_method(
+        &mut rt,
+        pack,
+        "net/minecraft/server/packs/PackResources",
+        "getResource",
+        "(Lnet/minecraft/server/packs/PackType;Lnet/minecraft/resources/Identifier;)Ljava/util/Optional;",
+        &[client_pack_type, data_id],
+    );
+    assert!(rt.vm.obj(pack_resource).unwrap().get("#some").is_some());
+    let pack_meta = call_method(
+        &mut rt,
+        pack,
+        "net/minecraft/server/packs/PackResources",
+        "getMetadataSection",
+        "(Lnet/minecraft/server/packs/metadata/MetadataSectionType;)Ljava/util/Optional;",
+        &[pack_type],
+    );
+    let pack_meta_section = rt.vm.obj(pack_meta).unwrap().get("#some").unwrap();
+    let pack_meta_format = call_method(
+        &mut rt,
+        pack_meta_section,
+        "net/minecraft/server/packs/metadata/pack/PackMetadataSection",
+        "packFormat",
+        "()I",
+        &[],
+    );
+    assert_eq!(pack_meta_format, I(15));
+    let pack_meta_description = call_method(
+        &mut rt,
+        pack_meta_section,
+        "net/minecraft/server/packs/metadata/pack/PackMetadataSection",
+        "description",
+        "()Lnet/minecraft/network/chat/Component;",
+        &[],
+    );
+    let pack_meta_text = call_method(
+        &mut rt,
+        pack_meta_description,
+        "net/minecraft/network/chat/Component",
+        "getString",
+        "()Ljava/lang/String;",
+        &[],
+    );
+    assert_eq!(rt.vm.text(pack_meta_text).unwrap(), "Test Pack");
+    let namespaces = call_method(
+        &mut rt,
+        pack,
+        "net/minecraft/server/packs/PackResources",
+        "getNamespaces",
+        "()Ljava/util/Set;",
+        &[],
+    );
+    assert!(rt
+        .vm
+        .obj(namespaces)
+        .unwrap()
+        .elements
+        .iter()
+        .any(|v| rt.vm.text(*v).unwrap() == "test"));
+    let known = call_method(
+        &mut rt,
+        resource,
+        "net/minecraft/server/packs/resources/Resource",
+        "getKnownPackInfo",
+        "()Ljava/util/Optional;",
+        &[],
+    );
+    assert!(rt.vm.obj(known).unwrap().get("#some").is_none());
+
+    let manager_namespaces = call_method(
+        &mut rt,
+        manager,
+        "net/minecraft/server/packs/resources/ResourceManager",
+        "getAllNamespaces",
+        "()Ljava/util/Set;",
+        &[],
+    );
+    assert!(rt
+        .vm
+        .obj(manager_namespaces)
+        .unwrap()
+        .elements
+        .iter()
+        .any(|v| rt.vm.text(*v).unwrap() == "test"));
+    let all = call_method(
+        &mut rt,
+        manager,
+        "net/minecraft/server/packs/resources/ResourceManager",
+        "getAllResources",
+        "(Lnet/minecraft/resources/Identifier;)Ljava/util/List;",
+        &[data_id],
+    );
+    assert_eq!(rt.vm.obj(all).unwrap().elements.len(), 1);
+    let starting = text_value(&mut rt, "dir");
+    let found = call_method(
+        &mut rt,
+        manager,
+        "net/minecraft/server/packs/resources/ResourceManager",
+        "findResources",
+        "(Ljava/lang/String;Ljava/util/function/Predicate;)Ljava/util/Map;",
+        &[starting, Null],
+    );
+    let pairs = rt.vm.obj(found).unwrap().elements.clone();
+    assert_eq!(pairs.len(), 2);
+    assert_eq!(rt.vm.text(pairs[0]).unwrap(), "test:dir/nested.dat");
+    let found_stacks = call_method(
+        &mut rt,
+        manager,
+        "net/minecraft/server/packs/resources/ResourceManager",
+        "findAllResources",
+        "(Ljava/lang/String;Ljava/util/function/Predicate;)Ljava/util/Map;",
+        &[starting, Null],
+    );
+    let stack_pairs = rt.vm.obj(found_stacks).unwrap().elements.clone();
+    assert_eq!(stack_pairs.len(), 2);
+    assert_eq!(rt.vm.obj(stack_pairs[1]).unwrap().elements.len(), 1);
+    let packs = call_method(
+        &mut rt,
+        manager,
+        "net/minecraft/server/packs/resources/ResourceManager",
+        "streamResourcePacks",
+        "()Ljava/util/stream/Stream;",
+        &[],
+    );
+    assert_eq!(rt.vm.obj(packs).unwrap().elements.len(), 1);
+
+    let empty_manager = static_field(
+        &mut rt,
+        "net/minecraft/server/packs/resources/ResourceManager$Empty",
+        "INSTANCE",
+        "Lnet/minecraft/server/packs/resources/ResourceManager$Empty;",
+    );
+    let empty_opt = call_method(
+        &mut rt,
+        empty_manager,
+        "net/minecraft/server/packs/resources/ResourceManager$Empty",
+        "getResource",
+        "(Lnet/minecraft/resources/Identifier;)Ljava/util/Optional;",
+        &[data_id],
+    );
+    assert!(rt.vm.obj(empty_opt).unwrap().get("#some").is_none());
+    let empty_namespaces = call_method(
+        &mut rt,
+        empty_manager,
+        "net/minecraft/server/packs/resources/ResourceManager$Empty",
+        "getAllNamespaces",
+        "()Ljava/util/Set;",
+        &[],
+    );
+    assert!(rt.vm.obj(empty_namespaces).unwrap().elements.is_empty());
+
+    let provider = static_field(
+        &mut rt,
+        "net/minecraft/server/packs/resources/ResourceProvider",
+        "EMPTY",
+        "Lnet/minecraft/server/packs/resources/ResourceProvider;",
+    );
+    let provider_opt = call_method(
+        &mut rt,
+        provider,
+        "net/minecraft/server/packs/resources/ResourceProvider",
+        "getResource",
+        "(Lnet/minecraft/resources/Identifier;)Ljava/util/Optional;",
+        &[data_id],
+    );
+    assert!(rt.vm.obj(provider_opt).unwrap().get("#some").is_none());
+    let factory = static_field(
+        &mut rt,
+        "net/minecraft/server/packs/resources/ResourceFactory",
+        "MISSING",
+        "Lnet/minecraft/server/packs/resources/ResourceFactory;",
+    );
+    assert!(rt
+        .vm
+        .call(
+            &mut rt.host,
+            factory,
+            &Method::new(
+                "net/minecraft/server/packs/resources/ResourceFactory",
+                "open",
+                "(Lnet/minecraft/resources/Identifier;)Ljava/io/InputStream;",
+            ),
+            &[data_id],
+        )
+        .is_err());
+}
+
+#[test]
+fn fluid_storage_util_and_lookup_bindings() {
+    let mut rt = runtime();
+    let water = rt
+        .vm
+        .intern("net/minecraft/world/level/material/Fluid", "minecraft:water")
+        .unwrap();
+    let water_variant = call_static(
+        &mut rt,
+        "net/fabricmc/fabric/api/transfer/v1/fluid/FluidVariant",
+        "of",
+        "(Lnet/minecraft/world/level/material/Fluid;)Lnet/fabricmc/fabric/api/transfer/v1/fluid/FluidVariant;",
+        &[water],
+    );
+    let blank = call_static(
+        &mut rt,
+        "net/fabricmc/fabric/api/transfer/v1/fluid/FluidVariant",
+        "blank",
+        "()Lnet/fabricmc/fabric/api/transfer/v1/fluid/FluidVariant;",
+        &[],
+    );
+    let storage = call_static(
+        &mut rt,
+        "net/fabricmc/fabric/api/transfer/v1/fluid/base/SingleFluidStorage",
+        "withFixedCapacity",
+        "(JLjava/lang/Runnable;)Lnet/fabricmc/fabric/api/transfer/v1/fluid/base/SingleFluidStorage;",
+        &[J(1000), Null],
+    );
+    let inserted = call_method(
+        &mut rt,
+        storage,
+        "net/fabricmc/fabric/api/transfer/v1/fluid/base/SingleFluidStorage",
+        "insert",
+        "(Lnet/fabricmc/fabric/api/transfer/v1/fluid/FluidVariant;JLnet/fabricmc/fabric/api/transfer/v1/transaction/TransactionContext;)J",
+        &[water_variant, J(300), Null],
+    );
+    assert_eq!(inserted, J(300));
+    let amount = call_method(
+        &mut rt,
+        storage,
+        "net/fabricmc/fabric/api/transfer/v1/fluid/base/SingleFluidStorage",
+        "getAmount",
+        "()J",
+        &[],
+    );
+    assert_eq!(amount, J(300));
+    let resource = call_method(
+        &mut rt,
+        storage,
+        "net/fabricmc/fabric/api/transfer/v1/fluid/base/SingleFluidStorage",
+        "getResource",
+        "()Lnet/fabricmc/fabric/api/transfer/v1/fluid/FluidVariant;",
+        &[],
+    );
+    assert_eq!(rt.vm.text(resource).unwrap(), "minecraft:water");
+
+    let saved = rt.vm.alloc("java/util/HashMap").unwrap();
+    call_method(
+        &mut rt,
+        storage,
+        "net/fabricmc/fabric/api/transfer/v1/fluid/base/SingleFluidStorage",
+        "writeValue",
+        "(Ljava/lang/Object;)V",
+        &[saved],
+    );
+    assert_eq!(
+        rt.vm.obj(saved).unwrap().get("#amount").unwrap(),
+        J(300)
+    );
+    let loaded = call_static(
+        &mut rt,
+        "net/fabricmc/fabric/api/transfer/v1/fluid/base/SingleFluidStorage",
+        "withFixedCapacity",
+        "(JLjava/lang/Runnable;)Lnet/fabricmc/fabric/api/transfer/v1/fluid/base/SingleFluidStorage;",
+        &[J(1000), Null],
+    );
+    call_method(
+        &mut rt,
+        loaded,
+        "net/fabricmc/fabric/api/transfer/v1/fluid/base/SingleFluidStorage",
+        "readValue",
+        "(Ljava/lang/Object;)V",
+        &[saved],
+    );
+    let loaded_amount = call_method(
+        &mut rt,
+        loaded,
+        "net/fabricmc/fabric/api/transfer/v1/fluid/base/SingleFluidStorage",
+        "getAmount",
+        "()J",
+        &[],
+    );
+    assert_eq!(loaded_amount, J(300));
+
+    let block_storage = call_static(
+        &mut rt,
+        "net/fabricmc/fabric/api/transfer/v1/fluid/base/SingleFluidStorage",
+        "withFixedCapacity",
+        "(JLjava/lang/Runnable;)Lnet/fabricmc/fabric/api/transfer/v1/fluid/base/SingleFluidStorage;",
+        &[J(1000), Null],
+    );
+    call_method(
+        &mut rt,
+        block_storage,
+        "net/fabricmc/fabric/api/transfer/v1/fluid/base/SingleFluidStorage",
+        "insert",
+        "(Lnet/fabricmc/fabric/api/transfer/v1/fluid/FluidVariant;JLnet/fabricmc/fabric/api/transfer/v1/transaction/TransactionContext;)J",
+        &[water_variant, J(300), Null],
+    );
+    let stack = rt.vm.alloc("net/minecraft/world/item/ItemStack").unwrap();
+    rt.vm.set(stack, "#variant", blank).unwrap();
+    rt.vm.set(stack, "#amount", J(0)).unwrap();
+    rt.vm.set(stack, "#capacity", J(1000)).unwrap();
+    let inventory = rt.vm.alloc("net/minecraft/world/entity/player/Inventory").unwrap();
+    rt.vm.set(inventory, "selected", I(0)).unwrap();
+    let items = rt.vm.sequence("java/util/List", &[stack]).unwrap();
+    rt.vm.set(inventory, "#items", items).unwrap();
+    let player = rt.vm.alloc("net/minecraft/world/entity/player/Player").unwrap();
+    rt.vm.set(player, "inventory", inventory).unwrap();
+    let hand = rt
+        .vm
+        .intern("net/minecraft/world/InteractionHand", "MAIN_HAND")
+        .unwrap();
+    let moved = call_static(
+        &mut rt,
+        "net/fabricmc/fabric/api/transfer/v1/fluid/FluidStorageUtil",
+        "interactWithFluidStorage",
+        "(Lnet/fabricmc/fabric/api/transfer/v1/fluid/FluidStorage;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;)Z",
+        &[block_storage, player, hand],
+    );
+    assert_eq!(moved, I(1));
+    assert_eq!(rt.vm.obj(block_storage).unwrap().get("#amount").unwrap(), J(0));
+    assert_eq!(rt.vm.obj(stack).unwrap().get("#amount").unwrap(), J(300));
+    assert_eq!(rt.vm.text(rt.vm.obj(stack).unwrap().get("#variant").unwrap()).unwrap(), "minecraft:water");
+    let moved_back = call_static(
+        &mut rt,
+        "net/fabricmc/fabric/api/transfer/v1/fluid/FluidStorageUtil",
+        "interactWithFluidStorage",
+        "(Lnet/fabricmc/fabric/api/transfer/v1/fluid/FluidStorage;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;)Z",
+        &[block_storage, player, hand],
+    );
+    assert_eq!(moved_back, I(1));
+    assert_eq!(rt.vm.obj(block_storage).unwrap().get("#amount").unwrap(), J(300));
+    assert_eq!(rt.vm.obj(stack).unwrap().get("#amount").unwrap(), J(0));
+
+    let block_lookup_id = ident(&mut rt, "fabric:fluid_storage/sided");
+    let lookup = call_static(
+        &mut rt,
+        "net/fabricmc/fabric/api/lookup/v1/block/BlockApiLookup",
+        "get",
+        "(Lnet/minecraft/resources/Identifier;Ljava/lang/Class;Ljava/lang/Class;)Lnet/fabricmc/fabric/api/lookup/v1/block/BlockApiLookup;",
+        &[block_lookup_id, Null, Null],
+    );
+    let block = rt
+        .vm
+        .intern("net/minecraft/world/level/block/Block", "test:tank")
+        .unwrap();
+    let blocks = rt
+        .vm
+        .sequence("[Lnet/minecraft/world/level/block/Block;", &[block])
+        .unwrap();
+    call_method(
+        &mut rt,
+        lookup,
+        "net/fabricmc/fabric/api/lookup/v1/block/BlockApiLookup",
+        "registerSelf",
+        "([Lnet/minecraft/world/level/block/Block;)V",
+        &[blocks],
+    );
+    let state = rt
+        .vm
+        .alloc("net/minecraft/world/level/block/state/BlockState")
+        .unwrap();
+    rt.vm.set(state, "#block", block).unwrap();
+    let level = rt.vm.alloc("net/minecraft/world/level/Level").unwrap();
+    rt.vm.set(level, "#state", state).unwrap();
+    let pos = rt.vm.alloc("net/minecraft/core/BlockPos").unwrap();
+    let found = call_method(
+        &mut rt,
+        lookup,
+        "net/fabricmc/fabric/api/lookup/v1/block/BlockApiLookup",
+        "find",
+        "(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Ljava/lang/Object;)Ljava/lang/Object;",
+        &[level, pos, Null],
+    );
+    assert_eq!(found, block);
+
+    let item_lookup_id = ident(&mut rt, "fabric:fluid_storage/item");
+    let item_lookup = call_static(
+        &mut rt,
+        "net/fabricmc/fabric/api/lookup/v1/item/ItemApiLookup",
+        "get",
+        "(Lnet/minecraft/resources/Identifier;Ljava/lang/Class;Ljava/lang/Class;)Lnet/fabricmc/fabric/api/lookup/v1/item/ItemApiLookup;",
+        &[item_lookup_id, Null, Null],
+    );
+    let item = rt
+        .vm
+        .intern("net/minecraft/world/item/Item", "test:gem")
+        .unwrap();
+    let item_array = rt
+        .vm
+        .sequence("[Lnet/minecraft/world/item/Item;", &[item])
+        .unwrap();
+    call_method(
+        &mut rt,
+        item_lookup,
+        "net/fabricmc/fabric/api/lookup/v1/item/ItemApiLookup",
+        "registerSelf",
+        "([Lnet/minecraft/world/item/Item;)V",
+        &[item_array],
+    );
+    let item_stack = rt.vm.alloc("net/minecraft/world/item/ItemStack").unwrap();
+    rt.vm.set(item_stack, "#item", item).unwrap();
+    let found_item = call_method(
+        &mut rt,
+        item_lookup,
+        "net/fabricmc/fabric/api/lookup/v1/item/ItemApiLookup",
+        "find",
+        "(Lnet/minecraft/world/item/ItemStack;Ljava/lang/Object;)Ljava/lang/Object;",
+        &[item_stack, Null],
+    );
+    assert_eq!(found_item, item);
+}
+
+#[test]
+fn recipe_and_custom_ingredient_bindings() {
+    let mut rt = runtime();
+    let gem = rt
+        .vm
+        .intern("net/minecraft/world/item/Item", "test:gem")
+        .unwrap();
+    let gem_stack = rt.vm.alloc("net/minecraft/world/item/ItemStack").unwrap();
+    rt.vm.set(gem_stack, "#item", gem).unwrap();
+    rt.vm.set(gem_stack, "#count", I(1)).unwrap();
+    let ingredient = call_static(
+        &mut rt,
+        "net/minecraft/world/item/crafting/Ingredient",
+        "of",
+        "(Lnet/minecraft/world/item/Item;)Lnet/minecraft/world/item/crafting/Ingredient;",
+        &[gem],
+    );
+    let matched = call_method(
+        &mut rt,
+        ingredient,
+        "net/minecraft/world/item/crafting/Ingredient",
+        "test",
+        "(Lnet/minecraft/world/item/ItemStack;)Z",
+        &[gem_stack],
+    );
+    assert_eq!(matched, I(1));
+    let empty = call_method(
+        &mut rt,
+        ingredient,
+        "net/minecraft/world/item/crafting/Ingredient",
+        "isEmpty",
+        "()Z",
+        &[],
+    );
+    assert_eq!(empty, I(0));
+
+    let custom = rt
+        .vm
+        .alloc("net/fabricmc/fabric/api/recipe/v1/ingredient/CustomIngredient")
+        .unwrap();
+    let stacks = rt
+        .vm
+        .sequence("[Lnet/minecraft/world/item/ItemStack;", &[gem_stack])
+        .unwrap();
+    rt.vm.set(custom, "#stacks", stacks).unwrap();
+    let custom_match = call_method(
+        &mut rt,
+        custom,
+        "net/fabricmc/fabric/api/recipe/v1/ingredient/CustomIngredient",
+        "test",
+        "(Lnet/minecraft/world/item/ItemStack;)Z",
+        &[gem_stack],
+    );
+    assert_eq!(custom_match, I(1));
+    let custom_items = call_method(
+        &mut rt,
+        custom,
+        "net/fabricmc/fabric/api/recipe/v1/ingredient/CustomIngredient",
+        "items",
+        "()Ljava/util/stream/Stream;",
+        &[],
+    );
+    assert_eq!(rt.vm.obj(custom_items).unwrap().elements.len(), 1);
+    let requires = call_method(
+        &mut rt,
+        custom,
+        "net/fabricmc/fabric/api/recipe/v1/ingredient/CustomIngredient",
+        "requiresTesting",
+        "()Z",
+        &[],
+    );
+    assert_eq!(requires, I(1));
+    let vanilla = call_method(
+        &mut rt,
+        custom,
+        "net/fabricmc/fabric/api/recipe/v1/ingredient/CustomIngredient",
+        "toVanilla",
+        "()Lnet/minecraft/world/item/crafting/Ingredient;",
+        &[],
+    );
+    assert_eq!(rt.vm.text(vanilla).unwrap(), "custom");
+
+    let tag_custom = rt
+        .vm
+        .alloc("net/fabricmc/fabric/api/recipe/v1/ingredient/CustomIngredient")
+        .unwrap();
+    let ruby = tag_key(&mut rt, "test:ruby");
+    rt.vm.set(tag_custom, "#tag", ruby).unwrap();
+    let tag_match = call_method(
+        &mut rt,
+        tag_custom,
+        "net/fabricmc/fabric/api/recipe/v1/ingredient/CustomIngredient",
+        "test",
+        "(Lnet/minecraft/world/item/ItemStack;)Z",
+        &[gem_stack],
+    );
+    assert_eq!(tag_match, I(1));
+
+    let recipe = rt
+        .vm
+        .alloc("net/minecraft/world/item/crafting/Recipe")
+        .unwrap();
+    let ingredients = rt.vm.sequence("java/util/List", &[ingredient]).unwrap();
+    rt.vm.set(recipe, "#ingredients", ingredients).unwrap();
+    rt.vm.set(recipe, "#result", gem_stack).unwrap();
+    let serializer = rt
+        .vm
+        .intern("net/minecraft/world/item/crafting/RecipeSerializer", "test:serializer")
+        .unwrap();
+    rt.vm.set(recipe, "#serializer", serializer).unwrap();
+    let recipe_type = rt
+        .vm
+        .intern("net/minecraft/world/item/crafting/RecipeType", "test:type")
+        .unwrap();
+    rt.vm.set(recipe, "#type", recipe_type).unwrap();
+    let display = rt
+        .vm
+        .alloc("net/minecraft/world/item/crafting/display/RecipeDisplay")
+        .unwrap();
+    rt.vm.set(recipe, "#display", display).unwrap();
+    let got_serializer = call_method(
+        &mut rt,
+        recipe,
+        "net/minecraft/world/item/crafting/Recipe",
+        "getSerializer",
+        "()Lnet/minecraft/world/item/crafting/RecipeSerializer;",
+        &[],
+    );
+    assert_eq!(got_serializer, serializer);
+    let got_type = call_method(
+        &mut rt,
+        recipe,
+        "net/minecraft/world/item/crafting/Recipe",
+        "getType",
+        "()Lnet/minecraft/world/item/crafting/RecipeType;",
+        &[],
+    );
+    assert_eq!(got_type, recipe_type);
+    let got_result = call_method(
+        &mut rt,
+        recipe,
+        "net/minecraft/world/item/crafting/Recipe",
+        "getResultItem",
+        "(Lnet/minecraft/core/RegistryAccess;)Lnet/minecraft/world/item/ItemStack;",
+        &[Null],
+    );
+    assert_eq!(got_result, gem_stack);
+    let input = rt
+        .vm
+        .alloc("net/minecraft/world/item/crafting/CraftingInput")
+        .unwrap();
+    let input_items = rt.vm.sequence("java/util/List", &[gem_stack]).unwrap();
+    rt.vm.set(input, "#items", input_items).unwrap();
+    let matches = call_method(
+        &mut rt,
+        recipe,
+        "net/minecraft/world/item/crafting/Recipe",
+        "matches",
+        "(Lnet/minecraft/world/item/crafting/CraftingInput;Lnet/minecraft/world/level/Level;)Z",
+        &[input, Null],
+    );
+    assert_eq!(matches, I(1));
+    let assembled = call_method(
+        &mut rt,
+        recipe,
+        "net/minecraft/world/item/crafting/Recipe",
+        "assemble",
+        "(Lnet/minecraft/world/item/crafting/CraftingInput;Lnet/minecraft/core/RegistryAccess;)Lnet/minecraft/world/item/ItemStack;",
+        &[input, Null],
+    );
+    assert_eq!(assembled, gem_stack);
+    let got_display = call_method(
+        &mut rt,
+        recipe,
+        "net/minecraft/world/item/crafting/Recipe",
+        "display",
+        "()Lnet/minecraft/world/item/crafting/display/RecipeDisplay;",
+        &[],
+    );
+    assert_eq!(got_display, display);
+
+    let manager = rt
+        .vm
+        .alloc("net/minecraft/world/item/crafting/RecipeManager")
+        .unwrap();
+    let recipe_for = call_method(
+        &mut rt,
+        manager,
+        "net/minecraft/world/item/crafting/RecipeManager",
+        "getRecipeFor",
+        "(Lnet/minecraft/world/item/crafting/RecipeType;Lnet/minecraft/world/item/crafting/RecipeInput;Lnet/minecraft/world/level/Level;)Ljava/util/Optional;",
+        &[Null, Null, Null],
+    );
+    assert!(rt.vm.obj(recipe_for).unwrap().get("#some").is_none());
+    let all = call_method(
+        &mut rt,
+        manager,
+        "net/minecraft/world/item/crafting/RecipeManager",
+        "getAllRecipesFor",
+        "(Lnet/minecraft/world/item/crafting/RecipeType;)Ljava/util/List;",
+        &[Null],
+    );
+    assert!(rt.vm.obj(all).unwrap().elements.is_empty());
+    let fabric_manager = rt
+        .vm
+        .alloc("net/fabricmc/fabric/api/recipe/v1/FabricRecipeManager")
+        .unwrap();
+    let recipes = call_method(
+        &mut rt,
+        fabric_manager,
+        "net/fabricmc/fabric/api/recipe/v1/FabricRecipeManager",
+        "getRecipes",
+        "()Ljava/util/stream/Stream;",
+        &[],
+    );
+    assert!(rt.vm.obj(recipes).unwrap().elements.is_empty());
+    let by_type = call_method(
+        &mut rt,
+        fabric_manager,
+        "net/fabricmc/fabric/api/recipe/v1/FabricRecipeManager",
+        "byType",
+        "(Lnet/minecraft/world/item/crafting/RecipeType;)Ljava/util/Map;",
+        &[Null],
+    );
+    assert!(rt.vm.obj(by_type).unwrap().elements.is_empty());
+    let access_manager = call_static(
+        &mut rt,
+        "net/fabricmc/fabric/api/recipe/v1/FabricRecipeAccess",
+        "getRecipeManager",
+        "()Lnet/minecraft/world/item/crafting/RecipeManager;",
+        &[],
+    );
+    assert_eq!(rt.vm.kind(access_manager).unwrap(), "net/minecraft/world/item/crafting/RecipeManager");
+    let holder = rt
+        .vm
+        .alloc("net/minecraft/world/item/crafting/RecipeHolder")
+        .unwrap();
+    let recipe_id = ident(&mut rt, "test:recipe");
+    call_method(
+        &mut rt,
+        holder,
+        "net/minecraft/world/item/crafting/RecipeHolder",
+        "<init>",
+        "(Lnet/minecraft/resources/Identifier;Lnet/minecraft/world/item/crafting/Recipe;)V",
+        &[recipe_id, recipe],
+    );
+    let holder_id = call_method(
+        &mut rt,
+        holder,
+        "net/minecraft/world/item/crafting/RecipeHolder",
+        "id",
+        "()Lnet/minecraft/resources/Identifier;",
+        &[],
+    );
+    assert_eq!(holder_id, recipe_id);
+    let holder_value = call_method(
+        &mut rt,
+        holder,
+        "net/minecraft/world/item/crafting/RecipeHolder",
+        "value",
+        "()Lnet/minecraft/world/item/crafting/Recipe;",
+        &[],
+    );
+    assert_eq!(holder_value, recipe);
 }

@@ -694,6 +694,14 @@ impl ClassFile {
         let descriptor = self.utf8_index(descriptor)?;
         self.add_constant(CpEntry::MethodType(descriptor))
     }
+    pub fn module(&mut self, name: &str) -> Result<u16, String> {
+        let name = self.utf8_index(name)?;
+        self.add_constant(CpEntry::Module(name))
+    }
+    pub fn package(&mut self, name: &str) -> Result<u16, String> {
+        let name = self.utf8_index(name)?;
+        self.add_constant(CpEntry::Package(name))
+    }
     pub fn invoke_dynamic(
         &mut self,
         bootstrap: u16,
@@ -4579,8 +4587,13 @@ impl<'a> ConstantMapper<'a> {
                 };
                 self.target.add_constant(entry)?
             }
-            CpEntry::Module(_) | CpEntry::Package(_) => {
-                return Err("module constant in mixin method is not supported".into());
+            CpEntry::Module(index) => {
+                let name = self.source.utf8(index as usize)?;
+                self.target.module(&name)?
+            }
+            CpEntry::Package(index) => {
+                let name = self.source.utf8(index as usize)?;
+                self.target.package(&name)?
             }
         };
         if let Some(slot) = self.mapped.get_mut(index as usize) {
@@ -5090,6 +5103,7 @@ struct Selector {
     desc: Option<String>,
     quantifier: Quantifier,
     field: bool,
+    tail: Option<String>,
 }
 
 fn parse_quantifier_braces(inner: &str) -> Result<Quantifier, String> {
@@ -5117,8 +5131,14 @@ fn parse_selector(input: &str, default_quantifier: Quantifier) -> Result<Selecto
     if text.is_empty() {
         return Err("empty selector".into());
     }
-    if text.contains("->") {
-        return Err("selector tails are not supported".into());
+    let mut tail = None;
+    if let Some(arrow) = text.find("->") {
+        let tail_text = text[arrow + 2..].to_owned();
+        if tail_text.is_empty() {
+            return Err("empty selector tail".into());
+        }
+        tail = Some(tail_text);
+        text.truncate(arrow);
     }
     let mut owner = None;
     let mut desc = None;
@@ -5174,6 +5194,7 @@ fn parse_selector(input: &str, default_quantifier: Quantifier) -> Result<Selecto
         desc,
         quantifier,
         field,
+        tail,
     })
 }
 
@@ -11094,6 +11115,30 @@ fn find_init_for_new(
     Ok(None)
 }
 
+fn find_new_for_init(
+    class: &ClassFile,
+    decoded: &DecodedCode,
+    init_pos: usize,
+    owner: &str,
+    desc: &str,
+) -> Result<Option<(usize, bool)>, String> {
+    for new_pos in (0..init_pos).rev() {
+        if let Some(Insn::Cp(0xbb, constant)) = decoded.insns.get(new_pos) {
+            let new_owner = class.class_name(*constant as usize)?;
+            if new_owner != owner {
+                continue;
+            }
+            if let Some((found_init, _, _)) = find_init_for_new(class, decoded, new_pos, Some(desc))? {
+                if found_init == init_pos {
+                    let is_dup = matches!(decoded.insns.get(new_pos + 1), Some(Insn::Op(0x59)));
+                    return Ok(Some((new_pos, is_dup)));
+                }
+            }
+        }
+    }
+    Ok(None)
+}
+
 fn find_new_positions(
     class: &ClassFile,
     decoded: &DecodedCode,
@@ -13583,7 +13628,76 @@ fn apply_redirect(
                         Insn::Invoke(op, constant, count) => {
                             let (owner, name, desc) = resolve_method_ref(target, *constant)?;
                             if name == "<init>" {
-                                return Err("redirect of constructor is not supported".into());
+                                let Some((new_pos, is_dup)) =
+                                    find_new_for_init(target, &decoded, pos, &owner, &desc)?
+                                else {
+                                    return Err("redirect constructor NEW not found".into());
+                                };
+                                let sig = parse_method_desc(&desc)?;
+                                let expected = sig.args.clone();
+                                let expected_ret = format!("L{owner};");
+                                let sources = validate_redirect_handler(
+                                    target,
+                                    &target_method,
+                                    &target_desc,
+                                    handler_desc,
+                                    &method.parameter_annotations,
+                                    &method.parameter_generics,
+                                    &mixin.name,
+                                    pc,
+                                    &expected,
+                                    &expected_ret,
+                                    ctx,
+                                )?;
+                                check_handler_staticness(
+                                    target_static,
+                                    handler_static,
+                                    &target_method_name,
+                                    pos,
+                                    super_call,
+                                )?;
+                                let expected_slots = allocate_expected_slots(&mut next_local, &expected);
+                                let mut asm = Asm::new();
+                                for i in (0..expected.len()).rev() {
+                                    asm.emit(Insn::Local(store_op(&expected[i]), expected_slots[i].0));
+                                }
+                                emit_handler_invoke(
+                                    target,
+                                    &mut asm,
+                                    &target_name,
+                                    handler_name,
+                                    handler_desc,
+                                    handler_static,
+                                    handler_private,
+                                    &sources,
+                                    &target_slots,
+                                    &expected_slots,
+                                    false,
+                                    &mut next_local,
+                                )?;
+                                if !is_dup {
+                                    asm.emit(Insn::Op(0x57));
+                                }
+                                let fragment = asm.finish()?;
+                                if is_dup {
+                                    remove_insn(&mut decoded.insns, &mut decoded.handlers, new_pos + 1);
+                                }
+                                remove_insn(&mut decoded.insns, &mut decoded.handlers, new_pos);
+                                let init_pos = pos - 1 - usize::from(is_dup);
+                                replace(
+                                    &mut decoded.insns,
+                                    &mut decoded.handlers,
+                                    init_pos,
+                                    fragment,
+                                );
+                                ctx.redirects
+                                    .entry((
+                                        target_name.clone(),
+                                        handler_name.to_owned(),
+                                        handler_desc.to_owned(),
+                                    ))
+                                    .or_insert((owner, name, desc));
+                                continue;
                             }
                             let sig = parse_method_desc(&desc)?;
                             let mut expected = Vec::new();
@@ -16453,8 +16567,24 @@ fn apply_wrap_operation(
                         let (callee_owner, callee_name, callee_desc) =
                             resolve_method_ref(target, callee_const)?;
                         if callee_name == "<init>" {
-                            return Err("wrap operation of constructor is not supported".into());
-                        }
+                            let Some((new_pos, is_dup)) =
+                                find_new_for_init(target, &decoded, pos, &callee_owner, &callee_desc)?
+                            else {
+                                return Err("wrap operation constructor NEW not found".into());
+                            };
+                            let operation = WrapOperation::Constructor {
+                                owner: callee_owner.clone(),
+                                desc: callee_desc.clone(),
+                            };
+                            let expected = operation.expected_args()?;
+                            let ret = operation.return_type()?;
+                            (
+                                WrapCallee::Operation(operation),
+                                expected,
+                                ret,
+                                Some((new_pos, pos, is_dup)),
+                            )
+                        } else {
                         let callee_sig = parse_method_desc(&callee_desc)?;
                         if let Some(previous) = ctx
                             .wrap_handlers
@@ -16513,6 +16643,7 @@ fn apply_wrap_operation(
                                 None,
                             )
                         }
+                        }
                     }
                     "INVOKEDYNAMIC" => {
                         let constant = match &decoded.insns[pos] {
@@ -16565,7 +16696,7 @@ fn apply_wrap_operation(
                             WrapCallee::Operation(operation),
                             expected,
                             ret,
-                            Some((init_pos, is_dup)),
+                            Some((pos, init_pos, is_dup)),
                         )
                     }
                     "CONSTANT" => {
@@ -16972,15 +17103,15 @@ fn apply_wrap_operation(
                     false,
                     &mut next_local,
                 )?;
-                if let Some((init_pos, is_dup)) = new_info {
+                if let Some((new_pos, init_pos, is_dup)) = new_info {
                     if !is_dup {
                         asm.emit(Insn::Op(0x57));
                     }
                     let fragment = asm.finish()?;
                     if is_dup {
-                        remove_insn(&mut decoded.insns, &mut decoded.handlers, pos + 1);
+                        remove_insn(&mut decoded.insns, &mut decoded.handlers, new_pos + 1);
                     }
-                    remove_insn(&mut decoded.insns, &mut decoded.handlers, pos);
+                    remove_insn(&mut decoded.insns, &mut decoded.handlers, new_pos);
                     let init_pos = init_pos - 1 - usize::from(is_dup);
                     replace(
                         &mut decoded.insns,
@@ -21238,6 +21369,47 @@ mod tests {
             .insns
             .iter()
             .any(|insn| matches!(insn, Insn::Invoke(0xba, _, _))));
+    }
+
+    #[test]
+    fn selector_tail_and_module_package_constants_are_supported() {
+        let selector = parse_selector("Ltest/Target;run()I->foo", Quantifier::single()).unwrap();
+        assert_eq!(selector.owner.as_deref(), Some("test/Target"));
+        assert_eq!(selector.name.as_deref(), Some("run"));
+        assert_eq!(selector.desc.as_deref(), Some("()I"));
+        assert_eq!(selector.tail.as_deref(), Some("foo"));
+        let mut source = ClassFile::new("test/Source", "java/lang/Object", 0x0021).unwrap();
+        let module = source.module("test.module").unwrap();
+        let package = source.package("test/pkg").unwrap();
+        let mut target = ClassFile::new("test/Target", "java/lang/Object", 0x0021).unwrap();
+        let field_map = HashMap::new();
+        let method_map = HashMap::new();
+        let source_bootstrap = BootstrapTable::read(&source).unwrap();
+        let mut target_bootstrap = BootstrapTable::read(&target).unwrap();
+        let (mapped_module, mapped_package) = {
+            let mut mapper = ConstantMapper::new(
+                &source,
+                &mut target,
+                "test/Source",
+                "test/Target",
+                &field_map,
+                &method_map,
+                &source_bootstrap,
+                &mut target_bootstrap,
+            );
+            (
+                mapper.map_index(module).unwrap(),
+                mapper.map_index(package).unwrap(),
+            )
+        };
+        assert!(matches!(
+            target.constants.get(mapped_module as usize),
+            Some(CpEntry::Module(_))
+        ));
+        assert!(matches!(
+            target.constants.get(mapped_package as usize),
+            Some(CpEntry::Package(_))
+        ));
     }
 
 }

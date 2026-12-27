@@ -40,6 +40,14 @@ const FLAMMABLE: &str = "net/fabricmc/fabric/api/registry/FlammableBlockRegistry
 const FLAMMABLE_ENTRY: &str = "net/fabricmc/fabric/api/registry/FlammableBlockRegistry$Entry";
 const RESOURCE: &str = "net/minecraft/server/packs/resources/Resource";
 const RESOURCE_METADATA: &str = "net/minecraft/server/packs/resources/ResourceMetadata";
+const RESOURCE_METADATA_BUILDER: &str = "net/minecraft/server/packs/resources/ResourceMetadata$Builder";
+const RESOURCE_MANAGER: &str = "net/minecraft/server/packs/resources/ResourceManager";
+const RESOURCE_MANAGER_EMPTY: &str = "net/minecraft/server/packs/resources/ResourceManager$Empty";
+const RESOURCE_PROVIDER: &str = "net/minecraft/server/packs/resources/ResourceProvider";
+const RESOURCE_FACTORY: &str = "net/minecraft/server/packs/resources/ResourceFactory";
+const RESOURCE_PACK: &str = "net/minecraft/server/packs/PackResources";
+const METADATA_SECTION_TYPE: &str = "net/minecraft/server/packs/metadata/MetadataSectionType";
+const PACK_METADATA_SECTION: &str = "net/minecraft/server/packs/metadata/pack/PackMetadataSection";
 const TRANSFORMER: &str = "net/fabricmc/fabric/api/item/v1/BlockTransformerHelper";
 const FABRIC_BE_TYPE: &str = "net/fabricmc/fabric/api/object/builder/v1/block/entity/FabricBlockEntityType";
 const FABRIC_ATTRIBUTES: &str = "net/fabricmc/fabric/api/object/builder/v1/entity/FabricDefaultAttributeRegistry";
@@ -196,6 +204,232 @@ fn resource_type_suffix(vm: &Vm, value: Value) -> String {
         _ if text.starts_with('.') => text.to_owned(),
         _ => String::new(),
     }
+}
+fn resource_list_stream(
+    h: &Host,
+    vm: &mut Vm,
+    pack_type: &str,
+    namespace: &str,
+    path: &str,
+    type_arg: Option<Value>,
+) -> Result<Value> {
+    let root = if pack_type.contains("SERVER") || pack_type.contains("DATA") {
+        "data"
+    } else {
+        "assets"
+    };
+    let prefix = if path.is_empty() {
+        format!("{root}/{namespace}/")
+    } else {
+        format!("{root}/{namespace}/{path}/")
+    };
+    let suffix = type_arg.map(|v| resource_type_suffix(vm, v)).unwrap_or_default();
+    let mut ids = Vec::new();
+    for key in h.resources.keys() {
+        let Some(rel) = key.strip_prefix(&prefix) else { continue };
+        let rel = if suffix.is_empty() {
+            rel
+        } else if let Some(stripped) = rel.strip_suffix(&suffix) {
+            stripped
+        } else {
+            continue;
+        };
+        if rel.is_empty() {
+            continue;
+        }
+        let id_path = if path.is_empty() {
+            rel.to_owned()
+        } else {
+            format!("{path}/{rel}")
+        };
+        let id = format!("{namespace}:{id_path}");
+        ids.push(vm.intern(ID, &id)?);
+        if ids.len() >= 4096 {
+            break;
+        }
+    }
+    vm.sequence("java/util/stream/Stream", &ids)
+}
+fn resource_bytes_for(h: &Host, id: &str) -> Option<Vec<u8>> {
+    let (ns, path) = id.split_once(':').unwrap_or(("minecraft", id));
+    for root in ["assets", "data"] {
+        let key = format!("{root}/{ns}/{path}");
+        if let Some(bytes) = h.resources.get(&key) {
+            return Some(bytes.clone());
+        }
+    }
+    None
+}
+fn resource_metadata_empty(vm: &mut Vm) -> Result<Value> {
+    let metadata = vm.intern(RESOURCE_METADATA, "EMPTY")?;
+    if vm.obj(metadata)?.get("#empty").is_none() {
+        vm.set(metadata, "#empty", I(1))?;
+    }
+    Ok(metadata)
+}
+fn pack_metadata_section(vm: &mut Vm, value: &serde_json::Value) -> Result<Value> {
+    let section = vm.alloc(PACK_METADATA_SECTION)?;
+    let description = value
+        .get("description")
+        .map(|value| match value {
+            serde_json::Value::String(text) => text.clone(),
+            other => other.to_string(),
+        })
+        .unwrap_or_default();
+    let description = vm.named("net/minecraft/network/chat/MutableComponent", &description)?;
+    vm.set(section, "#description", description)?;
+    let format = value
+        .get("pack_format")
+        .and_then(|value| value.as_i64())
+        .unwrap_or(0) as i32;
+    vm.set(section, "#packFormat", I(format))?;
+    Ok(section)
+}
+fn metadata_section_name(vm: &Vm, section_type: Value) -> String {
+    if let Ok(obj) = vm.obj(section_type) {
+        if let Some(name) = obj.get("#name") {
+            if let Ok(text) = vm.text(name) {
+                return text.to_owned();
+            }
+        }
+    }
+    vm.text(section_type).unwrap_or("").to_owned()
+}
+fn metadata_copy_sections(vm: &mut Vm, source: Value, sections: Value) -> Result<Value> {
+    let mut copied = Vec::new();
+    if sections != Null {
+        let kind = vm.kind(sections).unwrap_or("").to_owned();
+        let items = if kind.starts_with('[') || kind == "java/util/List" || kind == "java/util/Collection" {
+            vm.obj(sections)?.elements.clone()
+        } else {
+            vec![sections]
+        };
+        for item in items {
+            let name = metadata_section_name(vm, item);
+            if name.is_empty() {
+                continue;
+            }
+            if let Some(value) = vm.obj(source)?.get(&format!("#section/{name}")) {
+                copied.push((name, value));
+            }
+        }
+    }
+    if copied.is_empty() {
+        return resource_metadata_empty(vm);
+    }
+    let metadata = vm.alloc(RESOURCE_METADATA)?;
+    for (name, value) in copied {
+        vm.set(metadata, &format!("#section/{name}"), value)?;
+    }
+    Ok(metadata)
+}
+fn resource_pack_object(vm: &mut Vm, id: &str) -> Result<Value> {
+    let pack = vm.intern(RESOURCE_PACK, id)?;
+    if vm.obj(pack)?.get("#id").is_none() {
+        let value = vm.string(id)?;
+        vm.set(pack, "#id", value)?;
+    }
+    Ok(pack)
+}
+fn read_stream_bytes(vm: &mut Vm, h: &mut dyn Bindings, stream: Value) -> Result<Vec<u8>> {
+    if stream == Null {
+        return Ok(Vec::new());
+    }
+    let bytes = vm.call(
+        h,
+        stream,
+        &Method::new("java/io/InputStream", "readAllBytes", "()[B"),
+        &[],
+    )?;
+    let mut out = Vec::new();
+    for value in &vm.obj(bytes)?.elements {
+        out.push(value.int()? as u8);
+    }
+    Ok(out)
+}
+fn resource_manager_entries(h: &Host, starting_path: &str) -> Vec<(String, Vec<u8>)> {
+    let prefix = if starting_path.is_empty() {
+        String::new()
+    } else {
+        format!("{}/", starting_path.trim_end_matches('/'))
+    };
+    let mut out = Vec::new();
+    for (key, bytes) in &h.resources {
+        let Some((root, rest)) = key.split_once('/') else { continue };
+        if root != "assets" && root != "data" {
+            continue;
+        }
+        let Some((ns, tail)) = rest.split_once('/') else { continue };
+        if ns.is_empty() || tail.is_empty() {
+            continue;
+        }
+        if !prefix.is_empty() && !tail.starts_with(&prefix) {
+            continue;
+        }
+        out.push((format!("{ns}:{tail}"), bytes.clone()));
+        if out.len() >= 4096 {
+            break;
+        }
+    }
+    out
+}
+fn resource_manager_namespaces(h: &Host) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    for key in h.resources.keys() {
+        let Some((root, rest)) = key.split_once('/') else { continue };
+        if root != "assets" && root != "data" {
+            continue;
+        }
+        let Some((ns, _)) = rest.split_once('/') else { continue };
+        if !ns.is_empty() {
+            out.insert(ns.to_owned());
+        }
+    }
+    out
+}
+fn resource_manager_find(
+    h: &mut Host,
+    vm: &mut Vm,
+    starting_path: &str,
+    predicate: Value,
+    stacks: bool,
+) -> Result<Value> {
+    let mut entries: BTreeMap<String, Vec<Vec<u8>>> = BTreeMap::new();
+    for (id, bytes) in resource_manager_entries(h, starting_path) {
+        if predicate != Null {
+            let ident = vm.intern(ID, &id)?;
+            let kind = vm.kind(predicate)?.to_owned();
+            let result = vm.call(
+                h,
+                predicate,
+                &Method::new(&kind, "test", "(Ljava/lang/Object;)Z"),
+                &[ident],
+            )?;
+            if !result.boolean()? {
+                continue;
+            }
+        }
+        entries.entry(id).or_default().push(bytes);
+    }
+    let mut pairs = Vec::new();
+    for (id, list) in entries {
+        let ident = vm.intern(ID, &id)?;
+        if stacks {
+            let mut resources = Vec::new();
+            for bytes in list {
+                resources.push(resource_object(vm, &id, &bytes)?);
+            }
+            let resources = vm.sequence("java/util/List", &resources)?;
+            pairs.push(ident);
+            pairs.push(resources);
+        } else {
+            let bytes = list.into_iter().next().unwrap_or_default();
+            let resource = resource_object(vm, &id, &bytes)?;
+            pairs.push(ident);
+            pairs.push(resource);
+        }
+    }
+    vm.sequence("java/util/HashMap", &pairs)
 }
 fn flammable_key(vm: &Vm, value: Value) -> Result<String> {
     if vm.kind(value).ok() == Some(TAG_KEY) {
@@ -493,6 +727,30 @@ fn direction_delta(vm: &Vm, dir: Value) -> Result<(i32, i32, i32)> {
 }
 pub(super) fn field(vm: &mut Vm, m: &Method) -> Result<Option<Value>> {
     let v = match (m.owner.as_str(), m.name.as_str()) {
+        (RESOURCE_METADATA, "EMPTY" | "EMPTY_SUPPLIER") => resource_metadata_empty(vm)?,
+        (RESOURCE_PROVIDER, "EMPTY" | "MISSING") => {
+            let v = vm.intern(RESOURCE_PROVIDER, "EMPTY")?;
+            if vm.obj(v)?.get("#empty").is_none() {
+                vm.set(v, "#empty", I(1))?;
+            }
+            v
+        }
+        (RESOURCE_FACTORY, "MISSING") => {
+            let v = vm.intern(RESOURCE_FACTORY, "MISSING")?;
+            if vm.obj(v)?.get("#empty").is_none() {
+                vm.set(v, "#empty", I(1))?;
+            }
+            v
+        }
+        (RESOURCE_MANAGER_EMPTY, _) => vm.intern(RESOURCE_MANAGER_EMPTY, m.name.as_str())?,
+        (METADATA_SECTION_TYPE, _) => {
+            let v = vm.intern(METADATA_SECTION_TYPE, m.name.as_str())?;
+            if vm.obj(v)?.get("#name").is_none() {
+                let name = vm.string(&m.name.to_ascii_lowercase())?;
+                vm.set(v, "#name", name)?;
+            }
+            v
+        }
         ("net/minecraft/server/packs/repository/PackSource", _) => {
             vm.intern("net/minecraft/server/packs/repository/PackSource", m.name.as_str())?
         }
@@ -793,42 +1051,7 @@ pub(super) fn binding(
             } else {
                 (resource_pack_type(vm, o, a), String::new(), String::new(), None)
             };
-            let root = if pack_type.contains("SERVER") || pack_type.contains("DATA") {
-                "data"
-            } else {
-                "assets"
-            };
-            let prefix = if path.is_empty() {
-                format!("{root}/{namespace}/")
-            } else {
-                format!("{root}/{namespace}/{path}/")
-            };
-            let suffix = type_arg.map(|v| resource_type_suffix(vm, v)).unwrap_or_default();
-            let mut ids = Vec::new();
-            for key in h.resources.keys() {
-                let Some(rel) = key.strip_prefix(&prefix) else { continue };
-                let rel = if suffix.is_empty() {
-                    rel
-                } else if let Some(stripped) = rel.strip_suffix(&suffix) {
-                    stripped
-                } else {
-                    continue;
-                };
-                if rel.is_empty() {
-                    continue;
-                }
-                let id_path = if path.is_empty() {
-                    rel.to_owned()
-                } else {
-                    format!("{path}/{rel}")
-                };
-                let id = format!("{namespace}:{id_path}");
-                ids.push(vm.intern(ID, &id)?);
-                if ids.len() >= 4096 {
-                    break;
-                }
-            }
-            vm.sequence("java/util/stream/Stream", &ids)?
+            resource_list_stream(h, vm, &pack_type, &namespace, &path, type_arg)?
         }
         ("net/fabricmc/fabric/api/resource/v1/ResourceLoader", "getModContainer", _) => vm.alloc("java/util/Optional")?,
         ("net/fabricmc/fabric/api/resource/v1/ResourceLoader", "getModId", []) => vm.string("")?,
@@ -837,7 +1060,7 @@ pub(super) fn binding(
             let bytes = vm.obj(o)?.bytes.clone();
             resource_stream(vm, &bytes)?
         }
-        (RESOURCE, "openAsReader", []) => {
+        (RESOURCE, "openAsReader" | "getReader", []) => {
             let bytes = vm.obj(o)?.bytes.clone();
             let text = String::from_utf8_lossy(&bytes).into_owned();
             let reader = vm.alloc("java/io/BufferedReader")?;
@@ -847,9 +1070,260 @@ pub(super) fn binding(
             reader
         }
         (RESOURCE, "getLocation" | "getResourceLocation", []) => at(vm, o, "#id")?,
-        (RESOURCE, "getPackId", []) => at(vm, o, "#packId")?,
-        (RESOURCE, "metadata", []) => vm.alloc(RESOURCE_METADATA)?,
+        (RESOURCE, "getPackId" | "sourcePackId", []) => at(vm, o, "#packId")?,
+        (RESOURCE, "metadata" | "getMetadata", []) => {
+            if let Some(metadata) = vm.obj(o)?.get("#metadata") {
+                if metadata != Null {
+                    metadata
+                } else {
+                    resource_metadata_empty(vm)?
+                }
+            } else {
+                resource_metadata_empty(vm)?
+            }
+        }
+        (RESOURCE, "getPack" | "source", []) => {
+            let pack_id = vm.obj(o)?.get("#packId").and_then(|v| vm.text(v).ok()).map(str::to_owned).unwrap_or_else(|| "nclr".into());
+            resource_pack_object(vm, &pack_id)?
+        }
+        (RESOURCE, "getKnownPackInfo" | "knownPackInfo", []) => optional(vm, None)?,
         (RESOURCE, "close", []) => Void,
+        (RESOURCE_PACK, "getId" | "getName", []) => {
+            if let Some(id) = vm.obj(o)?.get("#id") {
+                id
+            } else {
+                vm.string("nclr")?
+            }
+        }
+        (RESOURCE_PACK, "getMetadataSection", a) => {
+            let name = a
+                .first()
+                .map(|value| metadata_section_name(vm, *value))
+                .unwrap_or_default();
+            let section = h.resources.get("pack.mcmeta").and_then(|bytes| {
+                serde_json::from_slice::<serde_json::Value>(bytes)
+                    .ok()
+                    .and_then(|json| json.get(&name).cloned())
+            });
+            let value = match section {
+                Some(value) if name == "pack" && value.is_object() => {
+                    Some(pack_metadata_section(vm, &value)?)
+                }
+                Some(value) => Some(vm.string(&value.to_string())?),
+                None => None,
+            };
+            optional(vm, value)?
+        }
+        (RESOURCE_PACK, "listResources", a) => {
+            let (pack_type, namespace, path, type_arg) = if a.len() >= 4 {
+                (
+                    text(vm, a[0])?,
+                    text(vm, a[1])?,
+                    text(vm, a[2])?,
+                    Some(a[3]),
+                )
+            } else if a.len() == 3 {
+                (
+                    resource_pack_type(vm, o, a),
+                    text(vm, a[0])?,
+                    text(vm, a[1])?,
+                    Some(a[2]),
+                )
+            } else if a.len() == 2 {
+                (
+                    resource_pack_type(vm, o, a),
+                    text(vm, a[0])?,
+                    text(vm, a[1])?,
+                    None,
+                )
+            } else {
+                (resource_pack_type(vm, o, a), String::new(), String::new(), None)
+            };
+            resource_list_stream(h, vm, &pack_type, &namespace, &path, type_arg)?
+        }
+        (RESOURCE_PACK, "getResource", a) => {
+            let (pack_type, id) = if a.len() >= 2 {
+                (text(vm, a[0])?, text(vm, a[1])?)
+            } else if a.len() == 1 {
+                (resource_pack_type(vm, o, a), text(vm, a[0])?)
+            } else {
+                (resource_pack_type(vm, o, a), String::new())
+            };
+            let path = resource_path(&pack_type, &id);
+            let resource = match h.resources.get(&path).cloned() {
+                Some(bytes) => Some(resource_object(vm, &id, &bytes)?),
+                None => None,
+            };
+            optional(vm, resource)?
+        }
+        (RESOURCE_PACK, "getNamespaces", []) => {
+            let names = resource_manager_namespaces(h);
+            let mut values = Vec::new();
+            for name in names {
+                values.push(vm.string(&name)?);
+            }
+            vm.sequence("java/util/HashSet", &values)?
+        }
+        (RESOURCE_PACK, "close", []) => Void,
+        (RESOURCE_METADATA, "fromJsonStream" | "create" | "fromInputStream", [stream]) => {
+            let bytes = read_stream_bytes(vm, h, *stream)?;
+            let text = String::from_utf8_lossy(&bytes).into_owned();
+            let metadata = vm.alloc(RESOURCE_METADATA)?;
+            if let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) {
+                if let Some(obj) = json.as_object() {
+                    for (key, value) in obj {
+                        let stored = if key == "pack" && value.is_object() {
+                            pack_metadata_section(vm, value)?
+                        } else {
+                            vm.string(&value.to_string())?
+                        };
+                        vm.set(metadata, &format!("#section/{key}"), stored)?;
+                    }
+                }
+            }
+            metadata
+        }
+        (RESOURCE_METADATA, "getSection" | "decode" | "readSection", [section_type]) => {
+            let name = metadata_section_name(vm, *section_type);
+            let value = vm.obj(o)?.get(&format!("#section/{name}"));
+            optional(vm, value)?
+        }
+        (RESOURCE_METADATA, "copySections" | "copy", [sections]) => {
+            metadata_copy_sections(vm, o, *sections)?
+        }
+        (RESOURCE_METADATA_BUILDER, "<init>", _) => Void,
+        (RESOURCE_METADATA_BUILDER, "put", [section_type, value]) => {
+            let name = metadata_section_name(vm, *section_type);
+            vm.set(o, &format!("#section/{name}"), *value)?;
+            o
+        }
+        (RESOURCE_METADATA_BUILDER, "build", []) => {
+            let fields = vm.obj(o)?.fields.clone();
+            let mut count = 0;
+            let metadata = vm.alloc(RESOURCE_METADATA)?;
+            for (key, value) in fields {
+                if key.starts_with("#section/") {
+                    vm.set(metadata, &key, value)?;
+                    count += 1;
+                }
+            }
+            if count == 0 {
+                resource_metadata_empty(vm)?
+            } else {
+                metadata
+            }
+        }
+        (PACK_METADATA_SECTION, "description", []) => at(vm, o, "#description")?,
+        (PACK_METADATA_SECTION, "packFormat", []) => at(vm, o, "#packFormat")?,
+        (METADATA_SECTION_TYPE, "name", []) => {
+            if let Some(name) = vm.obj(o)?.get("#name") {
+                name
+            } else {
+                vm.string(&text(vm, o)?)?
+            }
+        }
+        (METADATA_SECTION_TYPE, "codec", []) => {
+            if let Some(codec) = vm.obj(o)?.get("#codec") {
+                codec
+            } else {
+                vm.intern(CODEC, "METADATA_SECTION")?
+            }
+        }
+        (RESOURCE_MANAGER | RESOURCE_PROVIDER | RESOURCE_FACTORY, "fromMap", [map]) => {
+            let provider = vm.alloc(c)?;
+            vm.set(provider, "#map", *map)?;
+            provider
+        }
+        (RESOURCE_MANAGER_EMPTY, "getResource", [_]) => optional(vm, None)?,
+        (RESOURCE_MANAGER_EMPTY, "getResourceOrThrow" | "open" | "openAsReader", [_]) => {
+            return Err(vm.exception("java/io/FileNotFoundException"));
+        }
+        (RESOURCE_MANAGER_EMPTY, "getAllNamespaces" | "getNamespaces", []) => {
+            vm.sequence("java/util/HashSet", &[])?
+        }
+        (RESOURCE_MANAGER_EMPTY, "getAllResources" | "getResourceStack", [_]) => {
+            vm.sequence("java/util/List", &[])?
+        }
+        (RESOURCE_MANAGER_EMPTY, "findResources" | "listResources" | "findAllResources" | "listResourceStacks", [_, _]) => {
+            vm.sequence("java/util/HashMap", &[])?
+        }
+        (RESOURCE_MANAGER_EMPTY, "streamResourcePacks", []) => {
+            vm.sequence("java/util/stream/Stream", &[])?
+        }
+        (RESOURCE_MANAGER | RESOURCE_PROVIDER | RESOURCE_FACTORY, "getResource", [id]) => {
+            if vm.obj(o)?.get("#empty").is_some() {
+                return Ok(Some(optional(vm, None)?));
+            }
+            let id = text(vm, *id)?;
+            let resource = match resource_bytes_for(h, &id) {
+                Some(bytes) => Some(resource_object(vm, &id, &bytes)?),
+                None => None,
+            };
+            optional(vm, resource)?
+        }
+        (RESOURCE_MANAGER | RESOURCE_PROVIDER | RESOURCE_FACTORY, "getResourceOrThrow", [id]) => {
+            if vm.obj(o)?.get("#empty").is_some() {
+                return Err(vm.exception("java/io/FileNotFoundException"));
+            }
+            let id = text(vm, *id)?;
+            let Some(bytes) = resource_bytes_for(h, &id) else {
+                return Err(vm.exception("java/io/FileNotFoundException"));
+            };
+            resource_object(vm, &id, &bytes)?
+        }
+        (RESOURCE_MANAGER | RESOURCE_PROVIDER | RESOURCE_FACTORY, "open", [id]) => {
+            if vm.obj(o)?.get("#empty").is_some() {
+                return Err(vm.exception("java/io/FileNotFoundException"));
+            }
+            let id = text(vm, *id)?;
+            let Some(bytes) = resource_bytes_for(h, &id) else {
+                return Err(vm.exception("java/io/FileNotFoundException"));
+            };
+            resource_stream(vm, &bytes)?
+        }
+        (RESOURCE_MANAGER | RESOURCE_PROVIDER | RESOURCE_FACTORY, "openAsReader", [id]) => {
+            if vm.obj(o)?.get("#empty").is_some() {
+                return Err(vm.exception("java/io/FileNotFoundException"));
+            }
+            let id = text(vm, *id)?;
+            let Some(bytes) = resource_bytes_for(h, &id) else {
+                return Err(vm.exception("java/io/FileNotFoundException"));
+            };
+            let text = String::from_utf8_lossy(&bytes).into_owned();
+            let reader = vm.alloc("java/io/BufferedReader")?;
+            let content = vm.string(&text)?;
+            vm.set(reader, "#content", content)?;
+            vm.set(reader, "#pos", I(0))?;
+            reader
+        }
+        (RESOURCE_MANAGER, "getAllNamespaces" | "getNamespaces", []) => {
+            let names = resource_manager_namespaces(h);
+            let mut values = Vec::new();
+            for name in names {
+                values.push(vm.string(&name)?);
+            }
+            vm.sequence("java/util/HashSet", &values)?
+        }
+        (RESOURCE_MANAGER, "getAllResources" | "getResourceStack", [id]) => {
+            let id = text(vm, *id)?;
+            let mut resources = Vec::new();
+            if let Some(bytes) = resource_bytes_for(h, &id) {
+                resources.push(resource_object(vm, &id, &bytes)?);
+            }
+            vm.sequence("java/util/List", &resources)?
+        }
+        (RESOURCE_MANAGER, "findResources" | "listResources", [starting_path, predicate]) => {
+            let starting_path = text(vm, *starting_path)?;
+            resource_manager_find(h, vm, &starting_path, *predicate, false)?
+        }
+        (RESOURCE_MANAGER, "findAllResources" | "listResourceStacks", [starting_path, predicate]) => {
+            let starting_path = text(vm, *starting_path)?;
+            resource_manager_find(h, vm, &starting_path, *predicate, true)?
+        }
+        (RESOURCE_MANAGER, "streamResourcePacks", []) => {
+            let pack = resource_pack_object(vm, "nclr")?;
+            vm.sequence("java/util/stream/Stream", &[pack])?
+        }
         (STAT_FORMATTER, "format", [I(v)]) => vm.string(&v.to_string())?,
         (STAT_TYPE, "get", _) => vm.alloc("net/minecraft/stats/Stat")?,
         ("net/minecraft/stats/Stat", "format", [I(v)]) => vm.string(&v.to_string())?,

@@ -44,6 +44,269 @@ fn empty_patch(vm: &mut Vm) -> Result<Value> {
     }
     Ok(patch)
 }
+fn lookup_id(vm: &Vm, value: Value) -> String {
+    if let Ok(obj) = vm.obj(value) {
+        for key in ["#id", "#item", "#block", "#type"] {
+            if let Some(inner) = obj.get(key) {
+                if let Ok(text) = vm.text(inner) {
+                    if !text.is_empty() {
+                        return text.to_owned();
+                    }
+                }
+                if let Ok(inner_obj) = vm.obj(inner) {
+                    if let Some(id) = inner_obj.get("#id") {
+                        if let Ok(text) = vm.text(id) {
+                            return text.to_owned();
+                        }
+                    }
+                }
+            }
+        }
+    }
+    vm.text(value).map(str::to_owned).unwrap_or_default()
+}
+fn lookup_provider(vm: &Vm, o: Value, key: &str) -> Option<Value> {
+    vm.obj(o).ok()?.get(&format!("#provider/{key}")).filter(|v| *v != Null)
+}
+fn lookup_self(vm: &Vm, o: Value, key: &str) -> bool {
+    vm.obj(o)
+        .ok()
+        .and_then(|obj| obj.get(&format!("#self/{key}")))
+        .is_some_and(|v| v != Null)
+}
+fn flatten_targets(vm: &Vm, args: &[Value]) -> Vec<Value> {
+    let mut out = Vec::new();
+    for arg in args {
+        let kind = vm.kind(*arg).unwrap_or("");
+        if kind.starts_with('[') || kind == "java/util/List" || kind == "java/util/Collection" {
+            if let Ok(obj) = vm.obj(*arg) {
+                out.extend(obj.elements.iter().copied());
+                continue;
+            }
+        }
+        out.push(*arg);
+    }
+    out
+}
+fn lookup_fallbacks(vm: &Vm, o: Value) -> Vec<Value> {
+    vm.obj(o)
+        .ok()
+        .and_then(|obj| obj.get("#fallbacks"))
+        .and_then(|list| vm.obj(list).ok())
+        .map(|list| list.elements.clone())
+        .unwrap_or_default()
+}
+fn lambda_arity(vm: &Vm, provider: Value) -> Option<usize> {
+    let lambda = vm.obj(provider).ok()?.lambda.clone()?;
+    let method = Method::new("", "", &lambda.sam);
+    let sig = method.signature().ok()?;
+    Some(sig.args.len())
+}
+fn lookup_call_provider(
+    h: &mut Host,
+    vm: &mut Vm,
+    provider: Value,
+    args: &[Value],
+) -> Result<Value> {
+    if provider == Null {
+        return Ok(Null);
+    }
+    if let Some(lambda) = vm.obj(provider)?.lambda.clone() {
+        return vm.call(
+            h,
+            provider,
+            &Method::new(&lambda.name, &lambda.name, &lambda.sam),
+            args,
+        );
+    }
+    let kind = vm.kind(provider)?.to_owned();
+    if let Some(file) = vm.classes.file(&kind) {
+        if let Some(method) = file
+            .methods
+            .iter()
+            .find(|method| method.name == "apply" && method.descriptor.starts_with('('))
+        {
+            return vm.call(
+                h,
+                provider,
+                &Method::new(&kind, "apply", &method.descriptor),
+                args,
+            );
+        }
+    }
+    let desc = match args.len() {
+        2 => "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+        3 => "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+        4 => "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+        5 => "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+        _ => "(Ljava/lang/Object;)Ljava/lang/Object;",
+    };
+    vm.call(h, provider, &Method::new(&kind, "apply", desc), args)
+}
+fn storage_variant(h: &mut Host, vm: &mut Vm, storage: Value) -> Result<Value> {
+    if let Some(v) = vm.obj(storage)?.get("#variant") {
+        if v != Null {
+            return Ok(v);
+        }
+    }
+    let kind = vm.kind(storage)?.to_owned();
+    vm.call(
+        h,
+        storage,
+        &Method::new(
+            &kind,
+            "getResource",
+            "()Lnet/fabricmc/fabric/api/transfer/v1/fluid/FluidVariant;",
+        ),
+        &[],
+    )
+}
+fn storage_amount(h: &mut Host, vm: &mut Vm, storage: Value) -> Result<i64> {
+    if let Some(v) = vm.obj(storage)?.get("#amount") {
+        if let Ok(amount) = v.long() {
+            return Ok(amount);
+        }
+    }
+    let kind = vm.kind(storage)?.to_owned();
+    let value = vm.call(h, storage, &Method::new(&kind, "getAmount", "()J"), &[])?;
+    value.long()
+}
+fn storage_insert(
+    h: &mut Host,
+    vm: &mut Vm,
+    storage: Value,
+    wanted: Value,
+    amount: i64,
+) -> Result<i64> {
+    if let Ok(obj) = vm.obj(storage) {
+        if obj.get("#variant").is_some() && obj.get("#amount").is_some() && obj.get("#capacity").is_some() {
+            let cur = obj.get("#amount").unwrap_or(J(0)).long()?;
+            let cap = obj.get("#capacity").unwrap_or(J(0)).long()?;
+            let cur_var = obj.get("#variant").unwrap_or(Null);
+            let blank = cur_var == Null || vm.text(cur_var).ok() == Some("minecraft:empty");
+            let same = blank || vm.text(cur_var).ok() == vm.text(wanted).ok();
+            if !same || amount <= 0 {
+                return Ok(0);
+            }
+            let inserted = amount.min((cap - cur).max(0));
+            if inserted > 0 {
+                vm.set(storage, "#variant", wanted)?;
+                vm.set(storage, "#amount", J(cur + inserted))?;
+            }
+            return Ok(inserted);
+        }
+    }
+    let kind = vm.kind(storage)?.to_owned();
+    let value = vm.call(
+        h,
+        storage,
+        &Method::new(
+            &kind,
+            "insert",
+            "(Lnet/fabricmc/fabric/api/transfer/v1/fluid/FluidVariant;JLnet/fabricmc/fabric/api/transfer/v1/transaction/TransactionContext;)J",
+        ),
+        &[wanted, J(amount), Null],
+    )?;
+    value.long()
+}
+fn storage_extract(
+    h: &mut Host,
+    vm: &mut Vm,
+    storage: Value,
+    wanted: Value,
+    amount: i64,
+) -> Result<i64> {
+    if let Ok(obj) = vm.obj(storage) {
+        if obj.get("#variant").is_some() && obj.get("#amount").is_some() {
+            let cur = obj.get("#amount").unwrap_or(J(0)).long()?;
+            let cur_var = obj.get("#variant").unwrap_or(Null);
+            let blank = cur_var == Null || vm.text(cur_var).ok() == Some("minecraft:empty");
+            if blank || amount <= 0 || vm.text(cur_var).ok() != vm.text(wanted).ok() {
+                return Ok(0);
+            }
+            let extracted = amount.min(cur).max(0);
+            let left = cur - extracted;
+            vm.set(storage, "#amount", J(left))?;
+            if left == 0 {
+                let empty = variant(vm, "minecraft:empty")?;
+                vm.set(storage, "#variant", empty)?;
+            }
+            return Ok(extracted);
+        }
+    }
+    let kind = vm.kind(storage)?.to_owned();
+    let value = vm.call(
+        h,
+        storage,
+        &Method::new(
+            &kind,
+            "extract",
+            "(Lnet/fabricmc/fabric/api/transfer/v1/fluid/FluidVariant;JLnet/fabricmc/fabric/api/transfer/v1/transaction/TransactionContext;)J",
+        ),
+        &[wanted, J(amount), Null],
+    )?;
+    value.long()
+}
+fn player_hand_stack(vm: &mut Vm, player: Value, hand: Value) -> Result<Value> {
+    let off = vm.text(hand).ok() == Some("OFF_HAND");
+    let inventory = vm
+        .obj(player)?
+        .get("inventory")
+        .or_else(|| vm.obj(player).ok().and_then(|obj| obj.get("#inventory")));
+    if let Some(inv) = inventory {
+        if inv != Null {
+            let selected = vm
+                .obj(inv)?
+                .get("selected")
+                .or_else(|| vm.obj(inv).ok().and_then(|obj| obj.get("#selected")))
+                .and_then(|v| v.int().ok())
+                .unwrap_or(0)
+                .max(0) as usize;
+            let index = if off { 40 } else { selected };
+            let items = vm
+                .obj(inv)?
+                .get("#items")
+                .or_else(|| vm.obj(inv).ok().and_then(|obj| obj.get("items")));
+            if let Some(items) = items {
+                if let Some(stack) = vm.obj(items)?.elements.get(index).copied() {
+                    return Ok(stack);
+                }
+            }
+        }
+    }
+    Ok(Null)
+}
+fn value_field(vm: &Vm, value: Value, keys: &[&str]) -> Option<Value> {
+    let obj = vm.obj(value).ok()?;
+    for key in keys {
+        if let Some(v) = obj.get(&format!("#{key}")) {
+            if v != Null {
+                return Some(v);
+            }
+        }
+        if let Some(v) = obj.get(*key) {
+            if v != Null {
+                return Some(v);
+            }
+        }
+    }
+    for map_key in ["#map", "#entries"] {
+        if let Some(map) = obj.get(map_key) {
+            if let Ok(map_obj) = vm.obj(map) {
+                for pair in map_obj.elements.chunks(2) {
+                    if let Some(k) = pair.first() {
+                        if keys.iter().any(|key| vm.text(*k).ok() == Some(*key)) {
+                            if let Some(v) = pair.get(1) {
+                                return Some(*v);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    None
+}
 pub(super) fn field(vm: &mut Vm, m: &Method) -> Result<Option<Value>> {
     let v = match (m.owner.as_str(), m.name.as_str()) {
         (STORAGE, "SIDED") => {
@@ -124,10 +387,205 @@ pub(super) fn binding(
                 .unwrap_or_else(|| vm.text(*item).unwrap_or("unknown").to_owned());
             vm.intern(EVENT, &format!("FluidStorage.combinedItemApiProvider/{id}"))?
         }
-        (STORAGE_UTIL, "interactWithFluidStorage", _) => I(0),
-        (BLOCK_LOOKUP | ITEM_LOOKUP, "registerSelf" | "registerForBlocks" | "registerForBlockEntities"
-            | "registerForBlockEntity" | "registerForItems" | "registerFallback", _) => Void,
-        (BLOCK_LOOKUP | ITEM_LOOKUP, "find" | "getProvider", _) => Null,
+        (STORAGE_UTIL, "interactWithFluidStorage", [storage, player, hand]) => {
+            let stack = player_hand_stack(vm, *player, *hand)?;
+            if stack == Null {
+                I(0)
+            } else {
+                let item_storage = if let Some(storage) = vm.obj(stack)?.get("#fluidStorage") {
+                    if storage != Null {
+                        storage
+                    } else if vm.obj(stack)?.get("#variant").is_some() && vm.obj(stack)?.get("#amount").is_some() {
+                        stack
+                    } else {
+                        Null
+                    }
+                } else if vm.obj(stack)?.get("#variant").is_some() && vm.obj(stack)?.get("#amount").is_some() {
+                    stack
+                } else {
+                    Null
+                };
+                if item_storage == Null {
+                    I(0)
+                } else {
+                    let block_variant = storage_variant(h, vm, *storage)?;
+                    let block_amount = storage_amount(h, vm, *storage)?;
+                    let block_blank = block_variant == Null || vm.text(block_variant).ok() == Some("minecraft:empty");
+                    let mut moved = false;
+                    if !block_blank && block_amount > 0 {
+                        let inserted = storage_insert(h, vm, item_storage, block_variant, block_amount)?;
+                        if inserted > 0 {
+                            let _ = storage_extract(h, vm, *storage, block_variant, inserted)?;
+                            moved = true;
+                        }
+                    }
+                    if !moved {
+                        let item_variant = storage_variant(h, vm, item_storage)?;
+                        let item_amount = storage_amount(h, vm, item_storage)?;
+                        let item_blank = item_variant == Null || vm.text(item_variant).ok() == Some("minecraft:empty");
+                        if !item_blank && item_amount > 0 {
+                            let inserted = storage_insert(h, vm, *storage, item_variant, item_amount)?;
+                            if inserted > 0 {
+                                let _ = storage_extract(h, vm, item_storage, item_variant, inserted)?;
+                                moved = true;
+                            }
+                        }
+                    }
+                    I(moved as i32)
+                }
+            }
+        }
+        (BLOCK_LOOKUP | ITEM_LOOKUP, "get", [id, _, _]) => {
+            let id = vm.text(*id)?.to_owned();
+            let lookup = vm.intern(c, &id)?;
+            if vm.obj(lookup)?.get("#id").is_none() {
+                let ident = vm.intern(ID, &id)?;
+                vm.set(lookup, "#id", ident)?;
+            }
+            lookup
+        }
+        (BLOCK_LOOKUP | ITEM_LOOKUP, "registerSelf", targets @ [_, ..]) => {
+            for target in flatten_targets(vm, targets) {
+                let id = lookup_id(vm, target);
+                let kind = vm.kind(target).unwrap_or("").to_owned();
+                let key = if kind.contains("BlockEntityType") {
+                    format!("#self/be/{id}")
+                } else if c == BLOCK_LOOKUP && kind.contains("Block") {
+                    format!("#self/block/{id}")
+                } else {
+                    format!("#self/item/{id}")
+                };
+                vm.set(o, &key, I(1))?;
+            }
+            Void
+        }
+        (BLOCK_LOOKUP | ITEM_LOOKUP, "registerForBlocks", [provider, targets @ ..]) => {
+            for target in flatten_targets(vm, targets) {
+                let id = lookup_id(vm, target);
+                vm.set(o, &format!("#provider/block/{id}"), *provider)?;
+            }
+            Void
+        }
+        (BLOCK_LOOKUP | ITEM_LOOKUP, "registerForBlockEntities" | "registerForBlockEntity", [provider, targets @ ..]) => {
+            for target in flatten_targets(vm, targets) {
+                let id = lookup_id(vm, target);
+                vm.set(o, &format!("#provider/be/{id}"), *provider)?;
+            }
+            Void
+        }
+        (BLOCK_LOOKUP | ITEM_LOOKUP, "registerForItems", [provider, targets @ ..]) => {
+            for target in flatten_targets(vm, targets) {
+                let id = lookup_id(vm, target);
+                vm.set(o, &format!("#provider/item/{id}"), *provider)?;
+            }
+            Void
+        }
+        (BLOCK_LOOKUP | ITEM_LOOKUP, "registerFallback", [provider]) => {
+            let mut fallbacks = lookup_fallbacks(vm, o);
+            fallbacks.push(*provider);
+            let list = vm.sequence("java/util/List", &fallbacks)?;
+            vm.set(o, "#fallbacks", list)?;
+            Void
+        }
+        (ITEM_LOOKUP, "getProvider", [item]) => {
+            let id = lookup_id(vm, *item);
+            lookup_provider(vm, o, &format!("item/{id}")).unwrap_or(Null)
+        }
+        (BLOCK_LOOKUP, "getProvider", [target]) => {
+            let kind = vm.kind(*target).unwrap_or("").to_owned();
+            let id = lookup_id(vm, *target);
+            let key = if kind.contains("BlockEntityType") {
+                format!("be/{id}")
+            } else if kind.contains("BlockState") {
+                let block = vm.obj(*target)?.get("#block").unwrap_or(*target);
+                format!("block/{}", lookup_id(vm, block))
+            } else {
+                format!("block/{id}")
+            };
+            lookup_provider(vm, o, &key).unwrap_or(Null)
+        }
+        (ITEM_LOOKUP, "find", [stack, context]) => {
+            let item = vm.obj(*stack)?.get("#item").unwrap_or(*stack);
+            let id = lookup_id(vm, item);
+            let key = format!("item/{id}");
+            if let Some(provider) = lookup_provider(vm, o, &key) {
+                let result = lookup_call_provider(h, vm, provider, &[*stack, *context])?;
+                if result != Null {
+                    return Ok(Some(result));
+                }
+            }
+            if lookup_self(vm, o, &key) {
+                return Ok(Some(item));
+            }
+            for fallback in lookup_fallbacks(vm, o) {
+                let result = lookup_call_provider(h, vm, fallback, &[*stack, *context])?;
+                if result != Null {
+                    return Ok(Some(result));
+                }
+            }
+            Null
+        }
+        (BLOCK_LOOKUP, "find", args @ [level, pos, ..]) => {
+            let (state, block_entity, context) = if args.len() >= 4
+                && vm.kind(args[2]).ok().is_some_and(|kind| kind.contains("BlockState"))
+            {
+                (args[2], args[3], args.get(4).copied().unwrap_or(Null))
+            } else {
+                let state = vm
+                    .obj(*level)?
+                    .get("#state")
+                    .or_else(|| vm.obj(*pos).ok().and_then(|obj| obj.get("#state")))
+                    .unwrap_or(Null);
+                let block_entity = vm
+                    .obj(*level)?
+                    .get("#blockEntity")
+                    .or_else(|| vm.obj(*pos).ok().and_then(|obj| obj.get("#blockEntity")))
+                    .unwrap_or(Null);
+                (state, block_entity, args.get(2).copied().unwrap_or(Null))
+            };
+            let block = if state != Null {
+                vm.obj(state)?.get("#block").unwrap_or(state)
+            } else {
+                Null
+            };
+            let block_id = lookup_id(vm, block);
+            let be_id = lookup_id(vm, block_entity);
+            let provider = if !be_id.is_empty() {
+                lookup_provider(vm, o, &format!("be/{be_id}"))
+            } else {
+                None
+            }
+            .or_else(|| lookup_provider(vm, o, &format!("block/{block_id}")));
+            if let Some(provider) = provider {
+                let call_args: Vec<Value> = if lambda_arity(vm, provider) == Some(3) {
+                    vec![*level, *pos, context]
+                } else {
+                    vec![*level, *pos, state, block_entity, context]
+                };
+                let result = lookup_call_provider(h, vm, provider, &call_args)?;
+                if result != Null {
+                    return Ok(Some(result));
+                }
+            }
+            if !be_id.is_empty() && lookup_self(vm, o, &format!("be/{be_id}")) {
+                return Ok(Some(block_entity));
+            }
+            if lookup_self(vm, o, &format!("block/{block_id}")) {
+                return Ok(Some(block));
+            }
+            for fallback in lookup_fallbacks(vm, o) {
+                let call_args: Vec<Value> = if lambda_arity(vm, fallback) == Some(3) {
+                    vec![*level, *pos, context]
+                } else {
+                    vec![*level, *pos, state, block_entity, context]
+                };
+                let result = lookup_call_provider(h, vm, fallback, &call_args)?;
+                if result != Null {
+                    return Ok(Some(result));
+                }
+            }
+            Null
+        }
         (BLOCK_LOOKUP | ITEM_LOOKUP, "getId", []) => {
             if let Some(id) = vm.obj(o)?.get("#id") {
                 id
@@ -155,7 +613,28 @@ pub(super) fn binding(
             storage
         }
         (SINGLE | SINGLE_VARIANT, "getBlankVariant", []) => variant(vm, "minecraft:empty")?,
-        (SINGLE, "readValue" | "writeValue", _) => Void,
+        (SINGLE | SINGLE_VARIANT, "readValue" | "readNbt", [value, ..]) => {
+            if let Some(variant) = value_field(vm, *value, &["variant", "fluid", "resource"]) {
+                vm.set(o, "#variant", variant)?;
+            }
+            if let Some(amount) = value_field(vm, *value, &["amount"]) {
+                let amount = match amount {
+                    J(v) => v,
+                    I(v) => i64::from(v),
+                    _ => 0,
+                };
+                vm.set(o, "#amount", J(amount))?;
+            }
+            Void
+        }
+        (SINGLE | SINGLE_VARIANT, "writeValue" | "writeNbt", [value, ..]) => {
+            let variant = vm.obj(o)?.get("#variant").unwrap_or(Null);
+            let amount = vm.obj(o)?.get("#amount").unwrap_or(J(0));
+            vm.set(*value, "#variant", variant)?;
+            vm.set(*value, "#fluid", variant)?;
+            vm.set(*value, "#amount", amount)?;
+            Void
+        }
         (SINGLE | SINGLE_VARIANT, "getResource", []) => {
             vm.obj(o)?.get("#variant").unwrap_or(variant(vm, "minecraft:empty")?)
         }

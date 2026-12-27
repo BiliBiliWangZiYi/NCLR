@@ -832,6 +832,9 @@ pub fn is_a(name: &str, parent: &str) -> bool {
         "java/util/concurrent/Future" => name == "java/util/concurrent/CompletableFuture",
         "java/util/concurrent/CompletionStage" => name == "java/util/concurrent/CompletableFuture",
         "java/text/DateFormat" => matches!(name, "java/text/DateFormat" | "java/text/SimpleDateFormat"),
+        "java/text/DateFormatSymbols" => name == "java/text/DateFormatSymbols",
+        "java/text/ParsePosition" => name == "java/text/ParsePosition",
+        "java/text/FieldPosition" => name == "java/text/FieldPosition",
         "java/text/NumberFormat" => matches!(name, "java/text/NumberFormat" | "java/text/DecimalFormat"),
         "java/text/Format" => matches!(name, "java/text/Format" | "java/text/DateFormat" | "java/text/SimpleDateFormat" | "java/text/NumberFormat" | "java/text/DecimalFormat"),
         "java/lang/reflect/InvocationHandler" => name == "java/lang/reflect/InvocationHandler",
@@ -2030,6 +2033,19 @@ fn buffered_reader_read(
     off: i32,
     len: i32,
 ) -> Result<i32> {
+    if let Some(buffer) = buffer {
+        if off < 0 || len < 0 {
+            return Err(vm.exception("java/lang/IndexOutOfBoundsException"));
+        }
+        let start = off as usize;
+        let elements_len = vm.obj(buffer)?.elements.len();
+        if start > elements_len || (len as usize) > elements_len - start {
+            return Err(vm.exception("java/lang/IndexOutOfBoundsException"));
+        }
+        if len == 0 {
+            return Ok(0);
+        }
+    }
     let text = reader_text(vm, o)?;
     let pos = vm.obj(o)?.get("#pos").unwrap_or(I(0)).int()?.max(0) as usize;
     let rest = text.get(pos..).unwrap_or("");
@@ -2037,17 +2053,8 @@ fn buffered_reader_read(
         return Ok(-1);
     }
     if let Some(buffer) = buffer {
-        if off < 0 || len < 0 {
-            return Err(vm.exception("java/lang/IndexOutOfBoundsException"));
-        }
         let start = off as usize;
         let mut elements = vm.obj(buffer)?.elements.clone();
-        if start > elements.len() || (len as usize) > elements.len() - start {
-            return Err(vm.exception("java/lang/IndexOutOfBoundsException"));
-        }
-        if len == 0 {
-            return Ok(0);
-        }
         let mut written = 0usize;
         let mut bytes = 0usize;
         for c in rest.chars().take(len as usize) {
@@ -2063,6 +2070,34 @@ fn buffered_reader_read(
         vm.set(o, "#pos", I((pos + c.len_utf8()) as i32))?;
         Ok(c as i32)
     }
+}
+
+fn reader_remaining_text(vm: &mut Vm, h: &mut dyn Bindings, reader: Value) -> Result<String> {
+    let kind = vm.kind(reader)?.to_owned();
+    if is_a(&kind, "java/io/Reader") {
+        if vm.obj(reader)?.get("#content").is_some() || vm.obj(reader)?.get("#pos").is_some() {
+            let text = reader_text(vm, reader)?;
+            let pos = vm.obj(reader)?.get("#pos").unwrap_or(I(0)).int()?.max(0) as usize;
+            let pos = pos.min(text.len());
+            let remaining = text.get(pos..).unwrap_or("").to_owned();
+            vm.set(reader, "#pos", I(text.len() as i32))?;
+            return Ok(remaining);
+        }
+        let mut out = String::new();
+        loop {
+            let value = vm.call(h, reader, &Method::new(&kind, "read", "()I"), &[])?;
+            let code = value.int().unwrap_or(-1);
+            if code < 0 {
+                break;
+            }
+            if let Some(c) = char::from_u32(code as u32) {
+                out.push(c);
+            }
+        }
+        return Ok(out);
+    }
+    let data = stream_bytes(vm, reader)?;
+    Ok(String::from_utf8_lossy(&data).into_owned())
 }
 pub(crate) fn byte_array(vm: &mut Vm, data: &[u8]) -> Result<Value> {
     let values: Vec<Value> = data.iter().map(|b| I(i32::from(*b))).collect();
@@ -3668,16 +3703,21 @@ pub fn call(
             }
         }
         ("java/io/StringReader", "read", _, [buffer, I(off), I(len)]) => {
-            let text = reader_content(vm, o)?;
-            let pos = vm.obj(o)?.get("#pos").unwrap_or(I(0)).int()?.max(0) as usize;
-            if *len <= 0 {
+            let elements_len = vm.obj(*buffer)?.elements.len() as i64;
+            let end = i64::from(*off) + i64::from(*len);
+            if *off < 0 || *len < 0 || i64::from(*off) > elements_len || end > elements_len {
+                return Err(vm.exception("java/lang/IndexOutOfBoundsException"));
+            }
+            if *len == 0 {
                 return Ok(Some(I(0)));
             }
+            let text = reader_content(vm, o)?;
+            let pos = vm.obj(o)?.get("#pos").unwrap_or(I(0)).int()?.max(0) as usize;
             if pos >= text.len() {
                 return Ok(Some(I(-1)));
             }
-            let chars: Vec<char> = text[pos..].chars().take((*len).max(0) as usize).collect();
-            let start = (*off).max(0) as usize;
+            let chars: Vec<char> = text[pos..].chars().take(*len as usize).collect();
+            let start = *off as usize;
             let mut written = 0;
             let mut bytes = 0usize;
             for (i, c) in chars.iter().enumerate() {
@@ -3901,15 +3941,46 @@ pub fn call(
             }
         }
         ("java/io/BufferedReader", "markSupported", _, []) => I(1),
-        ("java/io/BufferedReader", "ready", _, []) => I(1),
+        ("java/io/BufferedReader", "ready", _, []) => {
+            let text = reader_text(vm, o)?;
+            let pos = vm.obj(o)?.get("#pos").unwrap_or(I(0)).int()?.max(0) as usize;
+            if pos < text.len() {
+                I(1)
+            } else if let Some(source) = vm.obj(o)?.get("#source").filter(|v| *v != Null) {
+                let kind = vm.kind(source)?.to_owned();
+                let ready = vm.call(h, source, &Method::new(&kind, "ready", "()Z"), &[])?;
+                I(ready.boolean().unwrap_or(false) as i32)
+            } else {
+                I(1)
+            }
+        }
         ("java/io/BufferedReader", "lines", _, []) => {
             let text = reader_text(vm, o)?;
             let pos = vm.obj(o)?.get("#pos").unwrap_or(I(0)).int()?.max(0) as usize;
             let pos = pos.min(text.len());
             let mut lines = Vec::new();
-            for line in text[pos..].lines() {
-                lines.push(vm.string(line)?);
+            let mut index = pos;
+            while index < text.len() {
+                let start = index;
+                let mut end = index;
+                while end < text.len() {
+                    let c = text[end..].chars().next().unwrap();
+                    if c == '\n' || c == '\r' {
+                        break;
+                    }
+                    end += c.len_utf8();
+                }
+                lines.push(vm.string(&text[start..end])?);
+                if end < text.len() {
+                    let c = text[end..].chars().next().unwrap();
+                    end += c.len_utf8();
+                    if c == '\r' && text[end..].starts_with('\n') {
+                        end += 1;
+                    }
+                }
+                index = end;
             }
+            vm.set(o, "#pos", I(text.len() as i32))?;
             vm.sequence("java/util/stream/Stream", &lines)?
         }
         ("java/nio/file/Files", "exists", _, [path, ..]) => {
@@ -5930,12 +6001,11 @@ pub fn call(
         }
         ("java/io/BufferedReader", "<init>", _, [reader]) => {
             let kind = vm.kind(*reader).ok().map(str::to_owned);
-            let text = if kind.as_deref().is_some_and(|k| is_a(k, "java/io/Reader")) {
-                reader_text(vm, *reader)?
-            } else {
-                let data = stream_bytes(vm, *reader)?;
-                String::from_utf8_lossy(&data).into_owned()
-            };
+            let is_reader = kind.as_deref().is_some_and(|k| is_a(k, "java/io/Reader"));
+            let text = reader_remaining_text(vm, h, *reader)?;
+            if is_reader {
+                vm.set(o, "#source", *reader)?;
+            }
             let content = vm.string(&text)?;
             vm.set(o, "#content", content)?;
             vm.set(o, "#pos", I(0))?;
@@ -5943,12 +6013,11 @@ pub fn call(
         }
         ("java/io/BufferedReader", "<init>", _, [reader, _]) => {
             let kind = vm.kind(*reader).ok().map(str::to_owned);
-            let text = if kind.as_deref().is_some_and(|k| is_a(k, "java/io/Reader")) {
-                reader_text(vm, *reader)?
-            } else {
-                let data = stream_bytes(vm, *reader)?;
-                String::from_utf8_lossy(&data).into_owned()
-            };
+            let is_reader = kind.as_deref().is_some_and(|k| is_a(k, "java/io/Reader"));
+            let text = reader_remaining_text(vm, h, *reader)?;
+            if is_reader {
+                vm.set(o, "#source", *reader)?;
+            }
             let content = vm.string(&text)?;
             vm.set(o, "#content", content)?;
             vm.set(o, "#pos", I(0))?;
@@ -8783,7 +8852,16 @@ pub fn call(
             Void
         }
         ("java/util/UUID", "<init>", _, [J(msb), J(lsb)]) => {
-            let text = format!("{:016x}-{:04x}-{:04x}-{:04x}-{:012x}", *msb as u64, ((*msb as u64) >> 48) as u16, ((*msb as u64) >> 32) as u16, ((*lsb as u64) >> 48) as u16, (*lsb as u64) & 0xffff_ffff_ffff);
+            let msb = *msb as u64;
+            let lsb = *lsb as u64;
+            let text = format!(
+                "{:08x}-{:04x}-{:04x}-{:04x}-{:012x}",
+                (msb >> 32) as u32,
+                (msb >> 16) as u16,
+                msb as u16,
+                (lsb >> 48) as u16,
+                lsb & 0xffff_ffff_ffff
+            );
             let value = vm.string(&text)?;
             vm.set(o, "#value", value)?;
             Void

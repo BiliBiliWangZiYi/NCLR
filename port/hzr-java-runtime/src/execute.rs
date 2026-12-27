@@ -465,6 +465,59 @@ impl Vm {
                     };
                     value.map(I)
                 }
+                (
+                    "java/text/DateFormat$Field",
+                    name,
+                ) if matches!(
+                    name,
+                    "ERA"
+                        | "YEAR"
+                        | "MONTH"
+                        | "DAY_OF_MONTH"
+                        | "HOUR_OF_DAY1"
+                        | "HOUR_OF_DAY0"
+                        | "MINUTE"
+                        | "SECOND"
+                        | "MILLISECOND"
+                        | "DAY_OF_WEEK"
+                        | "DAY_OF_YEAR"
+                        | "DAY_OF_WEEK_IN_MONTH"
+                        | "WEEK_OF_YEAR"
+                        | "WEEK_OF_MONTH"
+                        | "AM_PM"
+                        | "HOUR1"
+                        | "HOUR0"
+                        | "TIME_ZONE"
+                ) => {
+                    let (display, calendar_field) = match name {
+                        "ERA" => ("era", 0),
+                        "YEAR" => ("year", 1),
+                        "MONTH" => ("month", 2),
+                        "DAY_OF_MONTH" => ("day of month", 5),
+                        "HOUR_OF_DAY1" => ("hour of day 1", -1),
+                        "HOUR_OF_DAY0" => ("hour of day", 11),
+                        "MINUTE" => ("minute", 12),
+                        "SECOND" => ("second", 13),
+                        "MILLISECOND" => ("millisecond", 14),
+                        "DAY_OF_WEEK" => ("day of week", 7),
+                        "DAY_OF_YEAR" => ("day of year", 6),
+                        "DAY_OF_WEEK_IN_MONTH" => ("day of week in month", 8),
+                        "WEEK_OF_YEAR" => ("week of year", 3),
+                        "WEEK_OF_MONTH" => ("week of month", 4),
+                        "AM_PM" => ("am pm", 9),
+                        "HOUR1" => ("hour 1", -1),
+                        "HOUR0" => ("hour", 10),
+                        _ => ("time zone", -1),
+                    };
+                    let text = format!("java.text.DateFormat$Field({display})");
+                    let value = self.intern("java/text/DateFormat$Field", &text)?;
+                    if self.obj(value)?.get("#name").is_none() {
+                        let name_value = self.string(display)?;
+                        self.set(value, "#name", name_value)?;
+                        self.set(value, "#field", I(calendar_field))?;
+                    }
+                    Some(value)
+                }
                 ("java/lang/Boolean", "TRUE" | "FALSE") => Some(standard::box_primitive(
                     self,
                     "java/lang/Boolean",

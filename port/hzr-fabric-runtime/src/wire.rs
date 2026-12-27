@@ -82,6 +82,36 @@ fn scalar(
     src: &mut &[u8],
     wire: &dyn NativeWire,
 ) -> Result<Value> {
+    if name == "UUID" {
+        let msb = u64::from_be_bytes(take(src)?);
+        let lsb = u64::from_be_bytes(take(src)?);
+        let mut bytes = [0u8; 16];
+        bytes[..8].copy_from_slice(&msb.to_be_bytes());
+        bytes[8..].copy_from_slice(&lsb.to_be_bytes());
+        let text = uuid_text(&bytes);
+        let uuid = vm.named("java/util/UUID", &text)?;
+        let value = vm.string(&text)?;
+        vm.set(uuid, "#value", value)?;
+        return Ok(uuid);
+    }
+    if name == "BIT_SET" {
+        let count = variable(src, 32)? as usize;
+        if count > 1024 {
+            return Err("bit set length".into());
+        }
+        let mut bits = Vec::new();
+        for word in 0..count {
+            let value = u64::from_be_bytes(take(src)?);
+            for bit in 0..64 {
+                if value & (1u64 << bit) != 0 {
+                    bits.push(I((word * 64 + bit) as i32));
+                }
+            }
+        }
+        let set = vm.alloc("java/util/BitSet")?;
+        vm.obj_mut(set)?.elements = bits;
+        return Ok(set);
+    }
     let (boxed, raw) = match name {
         "INT" => ("Integer", I(i32::from_be_bytes(take(src)?))),
         "VAR_INT" => ("Integer", I(variable(src, 32)? as i32)),
@@ -219,6 +249,34 @@ pub(crate) fn decode(
     }
     Ok(value)
 }
+fn uuid_text(bytes: &[u8; 16]) -> String {
+    let hex: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+    format!(
+        "{}-{}-{}-{}-{}",
+        &hex[0..8],
+        &hex[8..12],
+        &hex[12..16],
+        &hex[16..20],
+        &hex[20..32]
+    )
+}
+fn uuid_bytes(vm: &Vm, value: Value) -> Result<[u8; 16]> {
+    let text = if let Some(inner) = vm.obj(value).ok().and_then(|obj| obj.get("#value")) {
+        vm.text(inner)?.to_owned()
+    } else {
+        vm.text(value)?.to_owned()
+    };
+    let hex: String = text.chars().filter(|c| c.is_ascii_hexdigit()).collect();
+    if hex.len() != 32 {
+        return Err("invalid uuid".into());
+    }
+    let mut bytes = [0u8; 16];
+    for index in 0..16 {
+        bytes[index] = u8::from_str_radix(&hex[index * 2..index * 2 + 2], 16)
+            .map_err(|_| "invalid uuid")?;
+    }
+    Ok(bytes)
+}
 fn scalar_write(
     vm: &Vm,
     name: &str,
@@ -226,6 +284,37 @@ fn scalar_write(
     out: &mut Vec<u8>,
     wire: &dyn NativeWire,
 ) -> Result<()> {
+    if name == "UUID" {
+        let bytes = uuid_bytes(vm, x)?;
+        out.extend_from_slice(&bytes);
+        return Ok(());
+    }
+    if name == "BIT_SET" {
+        let mut bits: Vec<i32> = vm
+            .obj(x)?
+            .elements
+            .iter()
+            .filter_map(|value| value.int().ok())
+            .filter(|bit| *bit >= 0)
+            .collect();
+        bits.sort_unstable();
+        bits.dedup();
+        let words = bits.last().map_or(0, |bit| (*bit as usize) / 64 + 1);
+        if words > 1024 {
+            return Err("bit set length".into());
+        }
+        var(out, words as u64);
+        for word in 0..words {
+            let mut value = 0u64;
+            for bit in 0..64 {
+                if bits.binary_search(&((word * 64 + bit) as i32)).is_ok() {
+                    value |= 1u64 << bit;
+                }
+            }
+            out.extend_from_slice(&value.to_be_bytes());
+        }
+        return Ok(());
+    }
     let v = if matches!(x, Ref(_)) {
         vm.obj(x)?.get("#value").unwrap_or(x)
     } else {
@@ -369,6 +458,17 @@ mod tests {
             ("BYTE_ARRAY", vec![3, 127, 128, 255]),
             ("BLOCK_POS", vec![255, 255, 255, 255, 255, 255, 255, 255]),
             ("STRING_UTF8/2", vec![4, 240, 159, 154, 178]),
+            (
+                "UUID",
+                vec![
+                    0x12, 0x3e, 0x45, 0x67, 0xe8, 0x9b, 0x12, 0xd3, 0xa4, 0x56, 0x42, 0x66, 0x14,
+                    0x17, 0x40, 0x00,
+                ],
+            ),
+            (
+                "BIT_SET",
+                vec![2, 0, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0, 1],
+            ),
         ] {
             let codec = vm.intern(STREAM, kind).unwrap();
             let v = decode(&mut vm, &mut h, codec, &bytes, &()).unwrap();
@@ -398,6 +498,7 @@ mod tests {
             ("STRING_UTF8/1", vec![2, b'a', b'b']),
             ("STRING_UTF8/2", vec![1, 255]),
             ("BYTE_ARRAY", vec![129, 128, 4]),
+            ("BIT_SET", vec![129, 8]),
         ] {
             let codec = vm.intern(STREAM, kind).unwrap();
             assert!(decode(&mut vm, &mut h, codec, &bytes, &()).is_err());
