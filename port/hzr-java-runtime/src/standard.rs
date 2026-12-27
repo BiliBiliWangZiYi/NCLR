@@ -2178,12 +2178,29 @@ pub fn call(
             vm.string(&vm.display(o)?)?
         }
         ("java/lang/Object", "toString", "()Ljava/lang/String;", []) => {
-            let text = match vm.display(o) {
-                Ok(text) => text,
-                Err(_) => {
-                    let class = vm.kind(o)?.replace('/', ".");
-                    let hash = vm.identity_hash(o)?;
-                    format!("{class}@{hash:x}")
+            let kind = vm.kind(o)?.to_owned();
+            let text = if kind.starts_with('[') {
+                let class = kind.replace('/', ".");
+                let hash = vm.identity_hash(o)?;
+                format!("{class}@{hash:x}")
+            } else {
+                match vm.display(o) {
+                    Ok(text) => text,
+                    Err(_) => {
+                        let class = kind.replace('/', ".");
+                        let hash = match vm.call(h, o, &Method::new(&kind, "hashCode", "()I"), &[]) {
+                            Ok(I(value)) => value,
+                            Ok(_) => vm.identity_hash(o)?,
+                            Err(err)
+                                if err.exception.is_none()
+                                    && err.to_string().starts_with("unbound ") =>
+                            {
+                                vm.identity_hash(o)?
+                            }
+                            Err(err) => return Err(err),
+                        };
+                        format!("{class}@{hash:x}")
+                    }
                 }
             };
             vm.string(&text)?
