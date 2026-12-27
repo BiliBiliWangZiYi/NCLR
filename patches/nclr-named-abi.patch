@@ -1,6 +1,6 @@
 --- a/crates/horizon-mod-wasm/src/runtime.rs
 +++ b/crates/horizon-mod-wasm/src/runtime.rs
-@@ -1044,6 +1044,23 @@
+@@ -1044,6 +1044,39 @@
          // SAFETY: Cx is boxed and stable; serve must release its frame borrows before
          // invoking native code that can synchronously reenter the guest.
          let profile = unsafe { (&*cx).module.as_ref() }.and_then(|module| module.legacy_profile);
@@ -21,10 +21,26 @@
 +                return Err(wasmtime::Error::msg("unsupported block provider variant"));
 +            }
 +        }
++        let id = match unsafe { (&*cx).module.as_ref() }.map(|m| m.wire_layout) {
++            Some(4266197473489615374) if profile.is_some() => match id {
++                1206 | 1207 | 1212 | 1223 => id - 1,
++                15..=17 | 144 | 145 => id,
++                _ => return Err(wasmtime::Error::msg(format!("unmapped numeric import {id}"))),
++            },
++            Some(layout @ (11897470129045515198 | 10960110266839372364)) if profile.is_some() => match id {
++                1218 if layout == 11897470129045515198 => 1211,
++                1219 if layout == 10960110266839372364 => 1211,
++                1229 if layout == 11897470129045515198 => 1222,
++                1230 if layout == 10960110266839372364 => 1222,
++                15 | 16 | 17 | 144 | 145 => id,
++                _ => return Err(wasmtime::Error::msg(format!("unmapped numeric import {id}"))),
++            },
++            _ => id,
++        };
          let mapped = match profile {
              Some(profile) => crate::legacy_abi1::import(profile, id)
                  .map_err(wasmtime::Error::msg)?,
-@@ -1241,6 +1258,8 @@
+@@ -1241,6 +1274,8 @@
          // Each API call is its own import, linked by name: what the group imports, and the
          // first import this game changed or doesn't have.
          let mut imported = std::collections::BTreeSet::new();
@@ -33,7 +49,7 @@
          let mut unlinked = None;
          let mut group =
              Group::link_cached_with(store, members, memory_mib, cache, |store, module, name| {
-@@ -1256,7 +1275,24 @@
+@@ -1256,7 +1291,24 @@
                      "host" => Some(Extern::Func(Func::wrap(store, control))),
                      "host_reply" => Some(Extern::Func(Func::wrap(store, host_reply))),
                      name => {
@@ -58,7 +74,7 @@
                          if matches!(
                              key,
                              "ClientHost::clipboard_text" | "ClientHost::set_clipboard_text"
-@@ -1272,9 +1308,15 @@
+@@ -1272,9 +1324,15 @@
                          match crate::boundary::import_by_name(name) {
                              Ok(id) => {
                                  imported.insert(key.to_owned());
@@ -74,7 +90,27 @@
                                          host(caller, id, ptr, len, out, cap)
                                      },
                                  )))
-@@ -1394,8 +1436,50 @@
+@@ -1318,7 +1376,10 @@
+                 .map_err(load)?
+                 .call(&mut group.store, ())
+                 .map_err(load)?;
++            let numeric = allow_mismatch && profiles.is_some() && (compat || layout == 4266197473489615374) && imported.is_empty() && mod_abi == 1
++                && matches!(layout, 11897470129045515198 | 10960110266839372364 | 4266197473489615374);
+             let legacy_profile = match profiles {
++                Some(_) if numeric => Some(crate::legacy_abi1::LegacyProfile::Frozen69ab),
+                 // Current standard libraries use named CALLS, even for a shared layout.
+                 Some(profiles) if legacy_std && (mod_abi == 1 || allow_mismatch) => profiles.get(&name).copied(),
+                 Some(_) => None,
+@@ -1326,7 +1387,7 @@
+                 None => crate::legacy_abi1::profile_by_layout(layout),
+             };
+             if let Some(profile) = legacy_profile {
+-                if profile.layout() != layout {
++                if !numeric && profile.layout() != layout {
+                     return Err(Refusal::Runtime(format!(
+                         "{name}: SDK profile {profile:?} expects layout {}, but this module has layout {layout}; rebuild with the current SDK",
+                         profile.layout()
+@@ -1394,8 +1455,50 @@
              let missing = if legacy_profile.is_some() {
                  Vec::new()
              } else {
@@ -126,7 +162,7 @@
              match &first {
                  Some((other, calls)) if *calls != table => {
                      return Err(Refusal::MixedGroup {
-@@ -1420,7 +1504,8 @@
+@@ -1420,7 +1523,8 @@
                  hook,
                  Arc::new(prepared_entries),
                  missing,
@@ -136,7 +172,7 @@
                  layout,
                  legacy_profile,
              ));
-@@ -1875,6 +1960,9 @@
+@@ -1875,6 +1979,9 @@
          input: &Writer,
          output: &mut Vec<u8>,
      ) -> Result<(), CallError> {
@@ -146,6 +182,32 @@
          if let Some(error) = input.error() {
              return Err(error.into());
          }
+--- a/crates/horizon-mod-wasm/src/link.rs
++++ b/crates/horizon-mod-wasm/src/link.rs
+@@ -307,6 +307,23 @@
+             let mut self_data = Vec::new();
+             for import in layout.module.imports() {
+                 let (module, name) = (import.module(), import.name());
++                // Two Darwin builds share core and differ in alloc/std crate
++                // disambiguators. Resolve only missing symbols from libstd itself.
++                let alias;
++                let name = if matches!(module, "env" | "GOT.func" | "GOT.mem") && name.starts_with("_R")
++                    && !symbols.contains_key(name)
++                    && (name.contains("CsjNp32Lw1kRR_5alloc") || name.contains("CskIdQdhhYF2z_3std")
++                        || name.contains("CsgTIbsMpqhMN_") || name.contains("Csbtbu2WTBEkA_"))
++                {
++                    alias = name.replace("CsjNp32Lw1kRR_5alloc", "Csi1SkbC6YoFd_5alloc")
++                        .replace("CskIdQdhhYF2z_3std", "CscVyJxZ8kYdh_3std")
++                        .replace("CsgTIbsMpqhMN_", "Cse78krUp9YQN_")
++                        .replace("Csbtbu2WTBEkA_", "Cs5SY8YcgdNMN_");
++                    match symbols.get(&alias) {
++                        Some((source, Extern::Func(_) | Extern::Global(_))) if members[*source].name == "libstd.so" => alias.as_str(),
++                        _ => name,
++                    }
++                } else { name };
+                 let unresolved = || LinkError::Unresolved {
+                     member: member.name.to_owned(),
+                     symbol: format!("{module}.{name}"),
 --- a/crates/horizon-mod-wasm/src/calls.rs
 +++ b/crates/horizon-mod-wasm/src/calls.rs
 @@ -158,7 +158,7 @@
