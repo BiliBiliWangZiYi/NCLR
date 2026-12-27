@@ -1,15 +1,71 @@
 diff --git a/crates/horizon-client/src/entry.rs b/crates/horizon-client/src/entry.rs
 --- a/crates/horizon-client/src/entry.rs
 +++ b/crates/horizon-client/src/entry.rs
-@@ -506,6 +506,7 @@
+@@ -506,6 +506,63 @@
      }
      // The log's first line names the build, so a bug report that carries the log says which one it was.
      log::info!("Horizon {}", crash::version());
++    #[cfg(target_os = "ios")]
++    if let Some(instance) = std::env::var_os("HORIZON_HOME").map(std::path::PathBuf::from) {
++        use std::{fs, io, path::Path};
++
++        fn import_legacy(instance: &Path) -> io::Result<()> {
++            fn merge(src: &Path, dst: &Path) -> io::Result<()> {
++                match fs::create_dir(dst) {
++                    Ok(()) => {}
++                    Err(e) if e.kind() == io::ErrorKind::AlreadyExists
++                        && fs::symlink_metadata(dst)?.is_dir() => {}
++                    Err(e) => return Err(e),
++                }
++                for entry in fs::read_dir(src)? {
++                    let entry = entry?;
++                    let kind = entry.file_type()?;
++                    let target = dst.join(entry.file_name());
++                    if kind.is_dir() {
++                        merge(&entry.path(), &target)?;
++                    } else if kind.is_file() && !target.try_exists()? {
++                        let mut input = fs::File::open(entry.path())?;
++                        let mut output = fs::File::create_new(&target)?;
++                        if let Err(e) = io::copy(&mut input, &mut output).and_then(|_| output.sync_all()) {
++                            drop(output);
++                            let _ = fs::remove_file(target);
++                            return Err(e);
++                        }
++                    }
++                }
++                Ok(())
++            }
++
++            let Some(versions) = instance.parent().filter(|p| p.ends_with("version")) else {
++                return Ok(());
++            };
++            let Some(docs) = versions.parent().filter(|p| p.ends_with("Documents")) else {
++                return Ok(());
++            };
++            let source = docs.join("horizon-mod-data");
++            let done = instance.join(".nclr-legacy-mod-data-v1");
++            if done.try_exists()? || !source.try_exists()? {
++                return Ok(());
++            }
++            for dir in [versions, instance, source.as_path()] {
++                if !fs::symlink_metadata(dir)?.is_dir() {
++                    return Err(io::Error::other("unexpected mod migration directory"));
++                }
++            }
++            merge(&source, &instance.join("horizon-mod-data"))?;
++            fs::File::create_new(done)?;
++            Ok(())
++        }
++
++        if let Err(error) = import_legacy(&instance) {
++            log::warn!("Horizon: legacy mod data import incomplete: {error}");
++        }
++    }
 +    log::info!("Horizon: startup: entry::start; mods load next");
      // The machine's power state, on its own thread at 1 Hz and never in the frame loop: the
      // window's tick says in the log what changed, and the graphics page says what the OS is
      // reporting about the machine (its energy saver, or a CPU held below full speed;
-@@ -518,6 +519,7 @@
+@@ -518,6 +575,7 @@
      game::startup_progress::install(side == "server");
      // Mod loading emits refusals; both client and dedicated logs must exist first.
      let (packages, _loaded_code) = load(&native, &launch);
@@ -17,7 +73,7 @@ diff --git a/crates/horizon-client/src/entry.rs b/crates/horizon-client/src/entr
      if !is_convert {
          crash::install(home.clone(), side);
      }
-@@ -584,6 +586,7 @@
+@@ -584,6 +642,7 @@
      horizon_items::items::install_declared_fluids(mod_api::__private::declared_fluid_ids);
      install_client_hooks();
      raise_open_file_limit();
@@ -25,7 +81,7 @@ diff --git a/crates/horizon-client/src/entry.rs b/crates/horizon-client/src/entr
      if let Err(error) = game::run_with(options, native, packages) {
          // A bad command line is the caller's mistake, not a crash: no report.
          let missing_mods = game::dedicated::is_missing_mods_refusal(error.as_ref());
-@@ -611,6 +614,7 @@
+@@ -611,6 +670,7 @@
              game::exit_code::ERROR
          });
      }
