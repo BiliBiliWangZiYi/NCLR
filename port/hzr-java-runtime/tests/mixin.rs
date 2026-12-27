@@ -3652,3 +3652,1551 @@ fn require_and_allow_enforce_injection_counts() {
         report.skipped
     );
 }
+
+fn build_ref_target() -> ClassFile {
+    let mut target = ClassFile::new("test/RefTarget", "java/lang/Object", 0x0021).unwrap();
+    target.add_field(0x0002, "value", "I");
+    let object_init = target
+        .methodref("java/lang/Object", "<init>", "()V", false)
+        .unwrap();
+    let value_field = target.fieldref("test/RefTarget", "value", "I").unwrap();
+    target.add_method(
+        0x0001,
+        "<init>",
+        "()V",
+        Some(code(
+            &[
+                0x2a,
+                0xb7,
+                u2(object_init)[0],
+                u2(object_init)[1],
+                0x2a,
+                0x04,
+                0xb5,
+                u2(value_field)[0],
+                u2(value_field)[1],
+                0xb1,
+            ],
+            2,
+            1,
+        )),
+    );
+    target.add_method(
+        0x0001,
+        "run",
+        "()I",
+        Some(code(
+            &[0x2a, 0xb4, u2(value_field)[0], u2(value_field)[1], 0xac],
+            1,
+            1,
+        )),
+    );
+    target.add_method(
+        0x0001,
+        "getValue",
+        "()I",
+        Some(code(
+            &[0x2a, 0xb4, u2(value_field)[0], u2(value_field)[1], 0xac],
+            1,
+            1,
+        )),
+    );
+    target.add_method(0x0001, "mutate", "(I)I", Some(code(&[0x1b, 0xac], 1, 2)));
+    target
+}
+
+fn build_ref_mixin() -> ClassFile {
+    let mut mixin = ClassFile::new("test/RefMixin", "java/lang/Object", 0x0421).unwrap();
+    mixin
+        .annotate_class(
+            Annotation::new(MIXIN).value(
+                "value",
+                AnnotationValue::Array(vec![AnnotationValue::Class("Ltest/RefTarget;".into())]),
+            ),
+        )
+        .unwrap();
+    mixin.add_field(0x0002, "value", "I");
+    mixin.annotate_field("value", "I", Annotation::new(SHADOW)).unwrap();
+    let get_ref = mixin
+        .methodref(
+            "com/llamalad7/mixinextras/sugar/ref/LocalIntRef",
+            "get",
+            "()I",
+            true,
+        )
+        .unwrap();
+    let set_ref = mixin
+        .methodref(
+            "com/llamalad7/mixinextras/sugar/ref/LocalIntRef",
+            "set",
+            "(I)V",
+            true,
+        )
+        .unwrap();
+    let mixin_value = mixin.fieldref("test/RefMixin", "value", "I").unwrap();
+    let head_desc =
+        "(Lcom/llamalad7/mixinextras/sugar/ref/LocalIntRef;Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;)V";
+    let mut head = vec![0x2b, 0x2b, 0xb9];
+    head.extend_from_slice(&u2(get_ref));
+    head.extend_from_slice(&[0x01, 0x00, 0x04, 0x60, 0xb9]);
+    head.extend_from_slice(&u2(set_ref));
+    head.extend_from_slice(&[0x02, 0x00, 0xb1]);
+    mixin.add_method(0x0002, "onHead", head_desc, Some(code(&head, 4, 3)));
+    mixin
+        .annotate_method(
+            "onHead",
+            head_desc,
+            Annotation::new(INJECT)
+                .value("method", AnnotationValue::String("run".into()))
+                .value("at", AnnotationValue::Annotation(at("HEAD", None))),
+        )
+        .unwrap();
+    add_param_annotation(
+        &mut mixin,
+        "onHead",
+        head_desc,
+        0,
+        &Annotation::new("com/llamalad7/mixinextras/sugar/Share")
+            .value("value", AnnotationValue::String("counter".into())),
+    );
+    let return_desc =
+        "(Lcom/llamalad7/mixinextras/sugar/ref/LocalIntRef;Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;)V";
+    let mut ret = vec![0x2a, 0x2b, 0xb9];
+    ret.extend_from_slice(&u2(get_ref));
+    ret.extend_from_slice(&[0x01, 0x00, 0x04, 0x60, 0xb5]);
+    ret.extend_from_slice(&u2(mixin_value));
+    ret.push(0xb1);
+    mixin.add_method(0x0002, "onReturn", return_desc, Some(code(&ret, 4, 3)));
+    mixin
+        .annotate_method(
+            "onReturn",
+            return_desc,
+            Annotation::new(INJECT)
+                .value("method", AnnotationValue::String("run".into()))
+                .value("at", AnnotationValue::Annotation(at("RETURN", None))),
+        )
+        .unwrap();
+    add_param_annotation(
+        &mut mixin,
+        "onReturn",
+        return_desc,
+        0,
+        &Annotation::new("com/llamalad7/mixinextras/sugar/Share")
+            .value("value", AnnotationValue::String("counter".into())),
+    );
+    let mutate_desc =
+        "(Lcom/llamalad7/mixinextras/sugar/ref/LocalIntRef;Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;)V";
+    let mut mutate = vec![0x2a, 0x2a, 0xb9];
+    mutate.extend_from_slice(&u2(get_ref));
+    mutate.extend_from_slice(&[0x01, 0x00, 0x08, 0x60, 0xb9]);
+    mutate.extend_from_slice(&u2(set_ref));
+    mutate.extend_from_slice(&[0x02, 0x00, 0xb1]);
+    mixin.add_method(0x000a, "onMutate", mutate_desc, Some(code(&mutate, 4, 2)));
+    mixin
+        .annotate_method(
+            "onMutate",
+            mutate_desc,
+            Annotation::new(INJECT)
+                .value("method", AnnotationValue::String("mutate".into()))
+                .value("at", AnnotationValue::Annotation(at("HEAD", None))),
+        )
+        .unwrap();
+    add_param_annotation(
+        &mut mixin,
+        "onMutate",
+        mutate_desc,
+        0,
+        &Annotation::new("com/llamalad7/mixinextras/sugar/Local")
+            .value("argsOnly", AnnotationValue::Boolean(true))
+            .value("index", AnnotationValue::Int(1)),
+    );
+    mixin
+}
+
+#[test]
+fn share_and_mutable_local_refs_execute() {
+    let mut classes = BTreeMap::new();
+    classes.insert("test/RefTarget".into(), build_ref_target().to_bytes().unwrap());
+    classes.insert("test/RefMixin".into(), build_ref_mixin().to_bytes().unwrap());
+    let config = MixinConfig {
+        name: "test.ref.mixins.json".into(),
+        priority: 1000,
+        package: "test".into(),
+        mixins: vec!["test/RefMixin".into()],
+        client: Vec::new(),
+        server: Vec::new(),
+        ..Default::default()
+    };
+    let report = transform(&mut classes, &[config]);
+    assert!(report.skipped.is_empty(), "{:?}", report.skipped);
+    let mut pool = Classes::default();
+    for bytes in classes.values() {
+        pool.insert(bytes).unwrap();
+    }
+    let mut vm = Vm::new(pool, Limits::default());
+    let mut host = Host;
+    let obj = vm.construct(&mut host, "test/RefTarget", "()V", &[]).unwrap();
+    assert_eq!(
+        vm.call(&mut host, obj, &Method::new("test/RefTarget", "run", "()I"), &[])
+            .unwrap(),
+        I(1)
+    );
+    assert_eq!(
+        vm.call(&mut host, obj, &Method::new("test/RefTarget", "getValue", "()I"), &[])
+            .unwrap(),
+        I(2)
+    );
+    assert_eq!(
+        vm.call(
+            &mut host,
+            obj,
+            &Method::new("test/RefTarget", "mutate", "(I)I"),
+            &[I(1)]
+        )
+        .unwrap(),
+        I(6)
+    );
+}
+
+fn build_wrap_helper() -> ClassFile {
+    let mut helper = ClassFile::new("test/WrapHelper", "java/lang/Object", 0x0021).unwrap();
+    helper.add_field(0x0002, "x", "I");
+    let object_init = helper
+        .methodref("java/lang/Object", "<init>", "()V", false)
+        .unwrap();
+    let x_field = helper.fieldref("test/WrapHelper", "x", "I").unwrap();
+    helper.add_method(
+        0x0001,
+        "<init>",
+        "(I)V",
+        Some(code(
+            &[
+                0x2a,
+                0xb7,
+                u2(object_init)[0],
+                u2(object_init)[1],
+                0x2a,
+                0x1b,
+                0xb5,
+                u2(x_field)[0],
+                u2(x_field)[1],
+                0xb1,
+            ],
+            2,
+            2,
+        )),
+    );
+    helper.add_method(
+        0x0001,
+        "get",
+        "()I",
+        Some(code(
+            &[0x2a, 0xb4, u2(x_field)[0], u2(x_field)[1], 0xac],
+            1,
+            1,
+        )),
+    );
+    helper
+}
+
+fn build_wrap_target() -> ClassFile {
+    let mut target = ClassFile::new("test/WrapTarget", "java/lang/Object", 0x0021).unwrap();
+    target.add_field(0x0002, "value", "I");
+    let object_init = target
+        .methodref("java/lang/Object", "<init>", "()V", false)
+        .unwrap();
+    let value_field = target.fieldref("test/WrapTarget", "value", "I").unwrap();
+    target.add_method(
+        0x0001,
+        "<init>",
+        "()V",
+        Some(code(
+            &[
+                0x2a,
+                0xb7,
+                u2(object_init)[0],
+                u2(object_init)[1],
+                0x2a,
+                0x08,
+                0xb5,
+                u2(value_field)[0],
+                u2(value_field)[1],
+                0xb1,
+            ],
+            2,
+            1,
+        )),
+    );
+    let helper_a = target
+        .methodref("test/WrapTarget", "helperA", "()I", false)
+        .unwrap();
+    let helper_b = target
+        .methodref("test/WrapTarget", "helperB", "()I", false)
+        .unwrap();
+    target.add_method(0x0009, "helperA", "()I", Some(code(&[0x04, 0xac], 1, 0)));
+    target.add_method(0x0009, "helperB", "()I", Some(code(&[0x05, 0xac], 1, 0)));
+    target.add_method(
+        0x0009,
+        "multi",
+        "()I",
+        Some(code(
+            &[
+                0xb8,
+                u2(helper_a)[0],
+                u2(helper_a)[1],
+                0xb8,
+                u2(helper_b)[0],
+                u2(helper_b)[1],
+                0x60,
+                0xac,
+            ],
+            2,
+            0,
+        )),
+    );
+    target.add_method(
+        0x0009,
+        "chain",
+        "()I",
+        Some(code(
+            &[0xb8, u2(helper_a)[0], u2(helper_a)[1], 0xac],
+            1,
+            0,
+        )),
+    );
+    target.add_method(
+        0x0001,
+        "fieldRun",
+        "()I",
+        Some(code(
+            &[0x2a, 0xb4, u2(value_field)[0], u2(value_field)[1], 0xac],
+            1,
+            1,
+        )),
+    );
+    target.add_method(0x0001, "constRun", "()I", Some(code(&[0x10, 42, 0xac], 1, 1)));
+    let helper_init = target
+        .methodref("test/WrapHelper", "<init>", "(I)V", false)
+        .unwrap();
+    let helper_get = target
+        .methodref("test/WrapHelper", "get", "()I", false)
+        .unwrap();
+    let helper_class = target.class("test/WrapHelper").unwrap();
+    target.add_method(
+        0x0001,
+        "newRun",
+        "()I",
+        Some(code(
+            &[
+                0xbb,
+                u2(helper_class)[0],
+                u2(helper_class)[1],
+                0x59,
+                0x10,
+                7,
+                0xb7,
+                u2(helper_init)[0],
+                u2(helper_init)[1],
+                0xb6,
+                u2(helper_get)[0],
+                u2(helper_get)[1],
+                0xac,
+            ],
+            3,
+            1,
+        )),
+    );
+    target
+}
+
+fn build_wrap_mixin() -> ClassFile {
+    let mut mixin = ClassFile::new("test/WrapMixin", "java/lang/Object", 0x0421).unwrap();
+    mixin
+        .annotate_class(
+            Annotation::new(MIXIN).value(
+                "value",
+                AnnotationValue::Array(vec![AnnotationValue::Class("Ltest/WrapTarget;".into())]),
+            ),
+        )
+        .unwrap();
+    let operation_call = mixin
+        .methodref(
+            "com/llamalad7/mixinextras/injector/wrapoperation/Operation",
+            "call",
+            "([Ljava/lang/Object;)Ljava/lang/Object;",
+            true,
+        )
+        .unwrap();
+    let object_class = mixin.class("java/lang/Object").unwrap();
+    let integer_class = mixin.class("java/lang/Integer").unwrap();
+    let integer_value = mixin
+        .methodref("java/lang/Integer", "intValue", "()I", false)
+        .unwrap();
+    let integer_box = mixin
+        .methodref("java/lang/Integer", "valueOf", "(I)Ljava/lang/Integer;", false)
+        .unwrap();
+    let wrap_helper_class = mixin.class("test/WrapHelper").unwrap();
+    let wrap_helper_init = mixin
+        .methodref("test/WrapHelper", "<init>", "(I)V", false)
+        .unwrap();
+    let wrap_helper_get = mixin
+        .methodref("test/WrapHelper", "get", "()I", false)
+        .unwrap();
+    let wrap_operation = "com/llamalad7/mixinextras/injector/wrapoperation/WrapOperation";
+    let operation_desc = "Lcom/llamalad7/mixinextras/injector/wrapoperation/Operation;";
+    let mut wrap_const = vec![0x2a, 0x03, 0xbd];
+    wrap_const.extend_from_slice(&u2(object_class));
+    wrap_const.extend_from_slice(&[0xb9]);
+    wrap_const.extend_from_slice(&u2(operation_call));
+    wrap_const.extend_from_slice(&[0x02, 0x00, 0xc0]);
+    wrap_const.extend_from_slice(&u2(integer_class));
+    wrap_const.push(0xb6);
+    wrap_const.extend_from_slice(&u2(integer_value));
+    wrap_const.extend_from_slice(&[0x11, 0x03, 0xe8, 0x60, 0xac]);
+    let wrap_const_desc = format!("({operation_desc})I");
+    mixin.add_method(0x000a, "wrapConst", &wrap_const_desc, Some(code(&wrap_const, 4, 1)));
+    mixin
+        .annotate_method(
+            "wrapConst",
+            &wrap_const_desc,
+            Annotation::new(wrap_operation)
+                .value("method", AnnotationValue::String("constRun".into()))
+                .value(
+                    "at",
+                    AnnotationValue::Annotation(
+                        Annotation::new(AT)
+                            .value("value", AnnotationValue::String("CONSTANT".into()))
+                            .value(
+                                "args",
+                                AnnotationValue::Array(vec![AnnotationValue::String(
+                                    "intValue=42".into(),
+                                )]),
+                            ),
+                    ),
+                ),
+        )
+        .unwrap();
+    let mut wrap_multi = vec![0x2a, 0x03, 0xbd];
+    wrap_multi.extend_from_slice(&u2(object_class));
+    wrap_multi.extend_from_slice(&[0xb9]);
+    wrap_multi.extend_from_slice(&u2(operation_call));
+    wrap_multi.extend_from_slice(&[0x02, 0x00, 0xc0]);
+    wrap_multi.extend_from_slice(&u2(integer_class));
+    wrap_multi.push(0xb6);
+    wrap_multi.extend_from_slice(&u2(integer_value));
+    wrap_multi.extend_from_slice(&[0x10, 100, 0x60, 0xac]);
+    mixin.add_method(0x000a, "wrapMulti", &wrap_const_desc, Some(code(&wrap_multi, 4, 1)));
+    mixin
+        .annotate_method(
+            "wrapMulti",
+            &wrap_const_desc,
+            Annotation::new(wrap_operation)
+                .value("method", AnnotationValue::String("multi".into()))
+                .value(
+                    "at",
+                    AnnotationValue::Array(vec![
+                        AnnotationValue::Annotation(at("INVOKE", Some("Ltest/WrapTarget;helperA()I"))),
+                        AnnotationValue::Annotation(at("INVOKE", Some("Ltest/WrapTarget;helperB()I"))),
+                    ]),
+                ),
+        )
+        .unwrap();
+    let mut wrap_chain1 = vec![0x2a, 0x03, 0xbd];
+    wrap_chain1.extend_from_slice(&u2(object_class));
+    wrap_chain1.extend_from_slice(&[0xb9]);
+    wrap_chain1.extend_from_slice(&u2(operation_call));
+    wrap_chain1.extend_from_slice(&[0x02, 0x00, 0xc0]);
+    wrap_chain1.extend_from_slice(&u2(integer_class));
+    wrap_chain1.push(0xb6);
+    wrap_chain1.extend_from_slice(&u2(integer_value));
+    wrap_chain1.extend_from_slice(&[0x10, 10, 0x60, 0xac]);
+    mixin.add_method(0x000a, "wrapChain1", &wrap_const_desc, Some(code(&wrap_chain1, 4, 1)));
+    mixin
+        .annotate_method(
+            "wrapChain1",
+            &wrap_const_desc,
+            Annotation::new(wrap_operation)
+                .value("method", AnnotationValue::String("chain".into()))
+                .value(
+                    "at",
+                    AnnotationValue::Annotation(at("INVOKE", Some("Ltest/WrapTarget;helperA()I"))),
+                ),
+        )
+        .unwrap();
+    let mut wrap_chain2 = vec![0x2a, 0x03, 0xbd];
+    wrap_chain2.extend_from_slice(&u2(object_class));
+    wrap_chain2.extend_from_slice(&[0xb9]);
+    wrap_chain2.extend_from_slice(&u2(operation_call));
+    wrap_chain2.extend_from_slice(&[0x02, 0x00, 0xc0]);
+    wrap_chain2.extend_from_slice(&u2(integer_class));
+    wrap_chain2.push(0xb6);
+    wrap_chain2.extend_from_slice(&u2(integer_value));
+    wrap_chain2.extend_from_slice(&[0x05, 0x68, 0xac]);
+    mixin.add_method(0x000a, "wrapChain2", &wrap_const_desc, Some(code(&wrap_chain2, 4, 1)));
+    mixin
+        .annotate_method(
+            "wrapChain2",
+            &wrap_const_desc,
+            Annotation::new(wrap_operation)
+                .value("method", AnnotationValue::String("chain".into()))
+                .value(
+                    "at",
+                    AnnotationValue::Annotation(at("INVOKE", Some("Ltest/WrapTarget;helperA()I"))),
+                ),
+        )
+        .unwrap();
+    let wrap_field_desc = format!("(Ltest/WrapTarget;{operation_desc})I");
+    let mut wrap_field = vec![0x2b, 0x04, 0xbd];
+    wrap_field.extend_from_slice(&u2(object_class));
+    wrap_field.extend_from_slice(&[0x59, 0x03, 0x2a, 0x53, 0xb9]);
+    wrap_field.extend_from_slice(&u2(operation_call));
+    wrap_field.extend_from_slice(&[0x02, 0x00, 0xc0]);
+    wrap_field.extend_from_slice(&u2(integer_class));
+    wrap_field.push(0xb6);
+    wrap_field.extend_from_slice(&u2(integer_value));
+    wrap_field.extend_from_slice(&[0x10, 50, 0x60, 0xac]);
+    mixin.add_method(0x000a, "wrapField", &wrap_field_desc, Some(code(&wrap_field, 5, 2)));
+    mixin
+        .annotate_method(
+            "wrapField",
+            &wrap_field_desc,
+            Annotation::new(wrap_operation)
+                .value("method", AnnotationValue::String("fieldRun".into()))
+                .value(
+                    "at",
+                    AnnotationValue::Annotation(at("FIELD", Some("Ltest/WrapTarget;value:I"))),
+                ),
+        )
+        .unwrap();
+    let wrap_new_desc = format!("(I{operation_desc})Ltest/WrapHelper;");
+    let mut wrap_new = vec![0xbb];
+    wrap_new.extend_from_slice(&u2(wrap_helper_class));
+    wrap_new.extend_from_slice(&[0x59, 0x2b, 0x04, 0xbd]);
+    wrap_new.extend_from_slice(&u2(object_class));
+    wrap_new.extend_from_slice(&[0x59, 0x03, 0x1a, 0xb8]);
+    wrap_new.extend_from_slice(&u2(integer_box));
+    wrap_new.extend_from_slice(&[0x53, 0xb9]);
+    wrap_new.extend_from_slice(&u2(operation_call));
+    wrap_new.extend_from_slice(&[0x02, 0x00, 0xc0]);
+    wrap_new.extend_from_slice(&u2(wrap_helper_class));
+    wrap_new.push(0xb6);
+    wrap_new.extend_from_slice(&u2(wrap_helper_get));
+    wrap_new.extend_from_slice(&[0x10, 100, 0x60, 0xb7]);
+    wrap_new.extend_from_slice(&u2(wrap_helper_init));
+    wrap_new.push(0xb0);
+    mixin.add_method(0x000a, "wrapNew", &wrap_new_desc, Some(code(&wrap_new, 6, 2)));
+    mixin
+        .annotate_method(
+            "wrapNew",
+            &wrap_new_desc,
+            Annotation::new(wrap_operation)
+                .value("method", AnnotationValue::String("newRun".into()))
+                .value(
+                    "at",
+                    AnnotationValue::Annotation(at("NEW", Some("Ltest/WrapHelper;"))),
+                ),
+        )
+        .unwrap();
+    mixin
+}
+
+#[test]
+fn wrap_operation_new_field_constant_multi_and_chaining_execute() {
+    let mut classes = BTreeMap::new();
+    classes.insert("test/WrapHelper".into(), build_wrap_helper().to_bytes().unwrap());
+    classes.insert("test/WrapTarget".into(), build_wrap_target().to_bytes().unwrap());
+    classes.insert("test/WrapMixin".into(), build_wrap_mixin().to_bytes().unwrap());
+    let config = MixinConfig {
+        name: "test.wrap.mixins.json".into(),
+        priority: 1000,
+        package: "test".into(),
+        mixins: vec!["test/WrapMixin".into()],
+        client: Vec::new(),
+        server: Vec::new(),
+        ..Default::default()
+    };
+    let report = transform(&mut classes, &[config]);
+    assert!(report.skipped.is_empty(), "{:?}", report.skipped);
+    let mut pool = Classes::default();
+    for bytes in classes.values() {
+        pool.insert(bytes).unwrap();
+    }
+    let mut vm = Vm::new(pool, Limits::default());
+    let mut host = Host;
+    let obj = vm.construct(&mut host, "test/WrapTarget", "()V", &[]).unwrap();
+    assert_eq!(
+        vm.call(&mut host, obj, &Method::new("test/WrapTarget", "newRun", "()I"), &[])
+            .unwrap(),
+        I(107)
+    );
+    assert_eq!(
+        vm.call(&mut host, obj, &Method::new("test/WrapTarget", "fieldRun", "()I"), &[])
+            .unwrap(),
+        I(55)
+    );
+    assert_eq!(
+        vm.call(&mut host, obj, &Method::new("test/WrapTarget", "constRun", "()I"), &[])
+            .unwrap(),
+        I(1042)
+    );
+    assert_eq!(
+        vm.call_static(&mut host, &Method::new("test/WrapTarget", "multi", "()I"), &[])
+            .unwrap(),
+        I(203)
+    );
+    assert_eq!(
+        vm.call_static(&mut host, &Method::new("test/WrapTarget", "chain", "()I"), &[])
+            .unwrap(),
+        I(22)
+    );
+}
+
+fn build_expr_target() -> ClassFile {
+    let mut target = ClassFile::new("test/ExprTarget", "java/lang/Object", 0x0021).unwrap();
+    target.add_field(0x0002, "value", "I");
+    let object_init = target
+        .methodref("java/lang/Object", "<init>", "()V", false)
+        .unwrap();
+    let value_field = target.fieldref("test/ExprTarget", "value", "I").unwrap();
+    target.add_method(
+        0x0001,
+        "<init>",
+        "()V",
+        Some(code(
+            &[
+                0x2a,
+                0xb7,
+                u2(object_init)[0],
+                u2(object_init)[1],
+                0x2a,
+                0x08,
+                0xb5,
+                u2(value_field)[0],
+                u2(value_field)[1],
+                0xb1,
+            ],
+            2,
+            1,
+        )),
+    );
+    target.add_method(
+        0x0001,
+        "run",
+        "()I",
+        Some(code(
+            &[0x2a, 0xb4, u2(value_field)[0], u2(value_field)[1], 0xac],
+            1,
+            1,
+        )),
+    );
+    target.add_method(
+        0x0001,
+        "addRun",
+        "()I",
+        Some(code(
+            &[
+                0x2a,
+                0xb4,
+                u2(value_field)[0],
+                u2(value_field)[1],
+                0x08,
+                0x60,
+                0xac,
+            ],
+            2,
+            1,
+        )),
+    );
+    let helper = target
+        .methodref("test/ExprTarget", "helper", "()I", false)
+        .unwrap();
+    target.add_method(0x0001, "helper", "()I", Some(code(&[0x10, 7, 0xac], 1, 1)));
+    target.add_method(
+        0x0001,
+        "callHelper",
+        "()I",
+        Some(code(
+            &[0x2a, 0xb6, u2(helper)[0], u2(helper)[1], 0xac],
+            1,
+            1,
+        )),
+    );
+    let helper_init = target
+        .methodref("test/WrapHelper", "<init>", "(I)V", false)
+        .unwrap();
+    let helper_get = target
+        .methodref("test/WrapHelper", "get", "()I", false)
+        .unwrap();
+    let helper_class = target.class("test/WrapHelper").unwrap();
+    target.add_method(
+        0x0001,
+        "newRun",
+        "()I",
+        Some(code(
+            &[
+                0xbb,
+                u2(helper_class)[0],
+                u2(helper_class)[1],
+                0x59,
+                0x10,
+                7,
+                0xb7,
+                u2(helper_init)[0],
+                u2(helper_init)[1],
+                0xb6,
+                u2(helper_get)[0],
+                u2(helper_get)[1],
+                0xac,
+            ],
+            3,
+            1,
+        )),
+    );
+    target
+}
+
+fn build_expr_mixin() -> ClassFile {
+    let mut mixin = ClassFile::new("test/ExprMixin", "java/lang/Object", 0x0421).unwrap();
+    mixin
+        .annotate_class(
+            Annotation::new(MIXIN).value(
+                "value",
+                AnnotationValue::Array(vec![AnnotationValue::Class("Ltest/ExprTarget;".into())]),
+            ),
+        )
+        .unwrap();
+    let definition = "com/llamalad7/mixinextras/expression/Definition";
+    let expression = "com/llamalad7/mixinextras/expression/Expression";
+    let modify_expression = "com/llamalad7/mixinextras/injector/ModifyExpressionValue";
+    mixin.add_method(0x000a, "modifyField", "(I)I", Some(code(&[0x1a, 0x10, 100, 0x60, 0xac], 2, 1)));
+    mixin
+        .annotate_method(
+            "modifyField",
+            "(I)I",
+            Annotation::new(modify_expression)
+                .value("method", AnnotationValue::String("run".into()))
+                .value(
+                    "at",
+                    AnnotationValue::Annotation(
+                        Annotation::new(AT)
+                            .value("value", AnnotationValue::String("MIXINEXTRAS:EXPRESSION".into()))
+                            .value("id", AnnotationValue::String("fieldExpr".into())),
+                    ),
+                ),
+        )
+        .unwrap();
+    mixin
+        .annotate_method(
+            "modifyField",
+            "(I)I",
+            Annotation::new(definition)
+                .value("id", AnnotationValue::String("valueField".into()))
+                .value("field", AnnotationValue::String("Ltest/ExprTarget;value:I".into())),
+        )
+        .unwrap();
+    mixin
+        .annotate_method(
+            "modifyField",
+            "(I)I",
+            Annotation::new(expression)
+                .value("id", AnnotationValue::String("fieldExpr".into()))
+                .value("value", AnnotationValue::String("this.valueField".into())),
+        )
+        .unwrap();
+    mixin.add_method(0x000a, "modifyAdd", "(I)I", Some(code(&[0x1a, 0x10, 100, 0x60, 0xac], 2, 1)));
+    mixin
+        .annotate_method(
+            "modifyAdd",
+            "(I)I",
+            Annotation::new(modify_expression)
+                .value("method", AnnotationValue::String("addRun".into()))
+                .value(
+                    "at",
+                    AnnotationValue::Annotation(
+                        Annotation::new(AT)
+                            .value("value", AnnotationValue::String("MIXINEXTRAS:EXPRESSION".into()))
+                            .value("id", AnnotationValue::String("addExpr".into())),
+                    ),
+                ),
+        )
+        .unwrap();
+    mixin
+        .annotate_method(
+            "modifyAdd",
+            "(I)I",
+            Annotation::new(definition)
+                .value("id", AnnotationValue::String("valueField".into()))
+                .value("field", AnnotationValue::String("Ltest/ExprTarget;value:I".into())),
+        )
+        .unwrap();
+    mixin
+        .annotate_method(
+            "modifyAdd",
+            "(I)I",
+            Annotation::new(expression)
+                .value("id", AnnotationValue::String("addExpr".into()))
+                .value("value", AnnotationValue::String("@(this.valueField) + ?".into())),
+        )
+        .unwrap();
+    mixin.add_method(0x000a, "modifyCall", "(I)I", Some(code(&[0x1a, 0x11, 0x00, 200, 0x60, 0xac], 2, 1)));
+    mixin
+        .annotate_method(
+            "modifyCall",
+            "(I)I",
+            Annotation::new(modify_expression)
+                .value("method", AnnotationValue::String("callHelper".into()))
+                .value(
+                    "at",
+                    AnnotationValue::Annotation(
+                        Annotation::new(AT)
+                            .value("value", AnnotationValue::String("MIXINEXTRAS:EXPRESSION".into()))
+                            .value("id", AnnotationValue::String("callExpr".into())),
+                    ),
+                ),
+        )
+        .unwrap();
+    mixin
+        .annotate_method(
+            "modifyCall",
+            "(I)I",
+            Annotation::new(definition)
+                .value("id", AnnotationValue::String("helperCall".into()))
+                .value("method", AnnotationValue::String("Ltest/ExprTarget;helper()I".into())),
+        )
+        .unwrap();
+    mixin
+        .annotate_method(
+            "modifyCall",
+            "(I)I",
+            Annotation::new(expression)
+                .value("id", AnnotationValue::String("callExpr".into()))
+                .value("value", AnnotationValue::String("this.helperCall()".into())),
+        )
+        .unwrap();
+    let helper_init = mixin
+        .methodref("test/WrapHelper", "<init>", "(I)V", false)
+        .unwrap();
+    let helper_class = mixin.class("test/WrapHelper").unwrap();
+    let redirect_new_desc = "(I)Ltest/WrapHelper;";
+    let mut redirect_new = vec![0xbb];
+    redirect_new.extend_from_slice(&u2(helper_class));
+    redirect_new.extend_from_slice(&[0x59, 0x1a, 0x10, 50, 0x60, 0xb7]);
+    redirect_new.extend_from_slice(&u2(helper_init));
+    redirect_new.push(0xb0);
+    mixin.add_method(0x000a, "redirectNew", redirect_new_desc, Some(code(&redirect_new, 4, 1)));
+    mixin
+        .annotate_method(
+            "redirectNew",
+            redirect_new_desc,
+            Annotation::new(REDIRECT)
+                .value("method", AnnotationValue::String("newRun".into()))
+                .value(
+                    "at",
+                    AnnotationValue::Annotation(at("NEW", Some("Ltest/WrapHelper;"))),
+                ),
+        )
+        .unwrap();
+    mixin
+}
+
+#[test]
+fn expression_and_redirect_new_execute() {
+    let mut classes = BTreeMap::new();
+    classes.insert("test/WrapHelper".into(), build_wrap_helper().to_bytes().unwrap());
+    classes.insert("test/ExprTarget".into(), build_expr_target().to_bytes().unwrap());
+    classes.insert("test/ExprMixin".into(), build_expr_mixin().to_bytes().unwrap());
+    let config = MixinConfig {
+        name: "test.expr.mixins.json".into(),
+        priority: 1000,
+        package: "test".into(),
+        mixins: vec!["test/ExprMixin".into()],
+        client: Vec::new(),
+        server: Vec::new(),
+        ..Default::default()
+    };
+    let report = transform(&mut classes, &[config]);
+    assert!(report.skipped.is_empty(), "{:?}", report.skipped);
+    let mut pool = Classes::default();
+    for bytes in classes.values() {
+        pool.insert(bytes).unwrap();
+    }
+    let mut vm = Vm::new(pool, Limits::default());
+    let mut host = Host;
+    let obj = vm.construct(&mut host, "test/ExprTarget", "()V", &[]).unwrap();
+    assert_eq!(
+        vm.call(&mut host, obj, &Method::new("test/ExprTarget", "run", "()I"), &[])
+            .unwrap(),
+        I(105)
+    );
+    assert_eq!(
+        vm.call(&mut host, obj, &Method::new("test/ExprTarget", "addRun", "()I"), &[])
+            .unwrap(),
+        I(110)
+    );
+    assert_eq!(
+        vm.call(&mut host, obj, &Method::new("test/ExprTarget", "callHelper", "()I"), &[])
+            .unwrap(),
+        I(207)
+    );
+    assert_eq!(
+        vm.call(&mut host, obj, &Method::new("test/ExprTarget", "newRun", "()I"), &[])
+            .unwrap(),
+        I(57)
+    );
+}
+
+fn at_args(value: &str, args: &[&str]) -> Annotation {
+    Annotation::new(AT)
+        .value("value", AnnotationValue::String(value.into()))
+        .value(
+            "args",
+            AnnotationValue::Array(
+                args.iter()
+                    .map(|arg| AnnotationValue::String((*arg).into()))
+                    .collect(),
+            ),
+        )
+}
+
+fn build_slice2_target() -> ClassFile {
+    let mut target = ClassFile::new("test/Slice2Target", "java/lang/Object", 0x0021).unwrap();
+    target.add_field(0x0002, "hits", "I");
+    let hits_field = target.fieldref("test/Slice2Target", "hits", "I").unwrap();
+    let object_init = target
+        .methodref("java/lang/Object", "<init>", "()V", false)
+        .unwrap();
+    target.add_method(
+        0x0001,
+        "<init>",
+        "()V",
+        Some(code(&[0x2a, 0xb7, u2(object_init)[0], u2(object_init)[1], 0xb1], 1, 1)),
+    );
+    target.add_method(
+        0x0001,
+        "run",
+        "()I",
+        Some(code(
+            &[0x04, 0x05, 0x60, 0x06, 0x60, 0xac],
+            2,
+            1,
+        )),
+    );
+    target.add_method(
+        0x0001,
+        "branchy",
+        "(I)I",
+        Some(code(
+            &[0x1b, 0x99, 0x00, 0x05, 0x04, 0xac, 0x05, 0xac],
+            1,
+            2,
+        )),
+    );
+    target.add_method(0x0001, "surrogateRun", "()I", Some(code(&[0x08, 0xac], 1, 1)));
+    target.add_method(
+        0x0001,
+        "getHits",
+        "()I",
+        Some(code(
+            &[0x2a, 0xb4, u2(hits_field)[0], u2(hits_field)[1], 0xac],
+            1,
+            1,
+        )),
+    );
+    target
+}
+
+fn build_slice2_mixin(group_min: i32, group_max: i32) -> ClassFile {
+    let mut mixin = ClassFile::new("test/Slice2Mixin", "java/lang/Object", 0x0421).unwrap();
+    mixin
+        .annotate_class(
+            Annotation::new(MIXIN).value(
+                "value",
+                AnnotationValue::Array(vec![AnnotationValue::Class("Ltest/Slice2Target;".into())]),
+            ),
+        )
+        .unwrap();
+    mixin.add_field(0x0002, "hits", "I");
+    mixin.annotate_field("hits", "I", Annotation::new(SHADOW)).unwrap();
+    let hits_field = mixin.fieldref("test/Slice2Mixin", "hits", "I").unwrap();
+    let bump = |mixin: &mut ClassFile, name: &str, desc: &str, annotation: Annotation| {
+        let mut bytes = vec![0x2a, 0x2a, 0xb4];
+        bytes.extend_from_slice(&u2(hits_field));
+        bytes.extend_from_slice(&[0x04, 0x60, 0xb5]);
+        bytes.extend_from_slice(&u2(hits_field));
+        bytes.push(0xb1);
+        mixin.add_method(0x0002, name, desc, Some(code(&bytes, 3, 2)));
+        mixin.annotate_method(name, desc, annotation).unwrap();
+    };
+    let cir_desc = "(Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;)V";
+    let slice_const = Annotation::new("org/spongepowered/asm/mixin/injection/Slice")
+        .value(
+            "from",
+            AnnotationValue::Annotation(at_args("CONSTANT", &["intValue=2"])),
+        )
+        .value(
+            "to",
+            AnnotationValue::Annotation(at_args("CONSTANT", &["intValue=3"])),
+        );
+    bump(
+        &mut mixin,
+        "onConst",
+        cir_desc,
+        Annotation::new(INJECT)
+            .value("method", AnnotationValue::String("run".into()))
+            .value("slice", AnnotationValue::Annotation(slice_const))
+            .value(
+                "at",
+                AnnotationValue::Annotation(at_args("CONSTANT", &["intValue=2"])),
+            ),
+    );
+    mixin
+        .annotate_method(
+            "onConst",
+            cir_desc,
+            Annotation::new("org/spongepowered/asm/mixin/injection/Group")
+                .value("name", AnnotationValue::String("g".into()))
+                .value("min", AnnotationValue::Int(group_min))
+                .value("max", AnnotationValue::Int(group_max)),
+        )
+        .unwrap();
+    let jump_at = Annotation::new(AT)
+        .value("value", AnnotationValue::String("JUMP".into()))
+        .value("opcode", AnnotationValue::Int(153));
+    let slice_jump = Annotation::new("org/spongepowered/asm/mixin/injection/Slice")
+        .value("from", AnnotationValue::Annotation(jump_at.clone()))
+        .value("to", AnnotationValue::Annotation(jump_at.clone()));
+    bump(
+        &mut mixin,
+        "onJump",
+        cir_desc,
+        Annotation::new(INJECT)
+            .value("method", AnnotationValue::String("branchy".into()))
+            .value("slice", AnnotationValue::Annotation(slice_jump))
+            .value("at", AnnotationValue::Annotation(jump_at)),
+    );
+    let primary_desc =
+        "(ILorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;)V";
+    mixin.add_method(0x0002, "onSurrogate", primary_desc, Some(code(&[0xb1], 0, 3)));
+    mixin
+        .annotate_method(
+            "onSurrogate",
+            primary_desc,
+            Annotation::new(INJECT)
+                .value("method", AnnotationValue::String("surrogateRun".into()))
+                .value("at", AnnotationValue::Annotation(at("HEAD", None))),
+        )
+        .unwrap();
+    let surrogate_desc =
+        "(Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;)V";
+    let mut surrogate = vec![0x2a, 0x2a, 0xb4];
+    surrogate.extend_from_slice(&u2(hits_field));
+    surrogate.extend_from_slice(&[0x04, 0x60, 0xb5]);
+    surrogate.extend_from_slice(&u2(hits_field));
+    surrogate.push(0xb1);
+    mixin.add_method(0x0002, "onSurrogate", surrogate_desc, Some(code(&surrogate, 3, 2)));
+    mixin
+        .annotate_method(
+            "onSurrogate",
+            surrogate_desc,
+            Annotation::new("org/spongepowered/asm/mixin/injection/Surrogate"),
+        )
+        .unwrap();
+    mixin
+}
+
+#[test]
+fn slice_constant_jump_surrogate_and_group_execute() {
+    let mut classes = BTreeMap::new();
+    classes.insert("test/Slice2Target".into(), build_slice2_target().to_bytes().unwrap());
+    classes.insert("test/Slice2Mixin".into(), build_slice2_mixin(1, 1).to_bytes().unwrap());
+    let config = MixinConfig {
+        name: "test.slice2.mixins.json".into(),
+        priority: 1000,
+        package: "test".into(),
+        mixins: vec!["test/Slice2Mixin".into()],
+        client: Vec::new(),
+        server: Vec::new(),
+        ..Default::default()
+    };
+    let report = transform(&mut classes, &[config]);
+    assert!(report.skipped.is_empty(), "{:?}", report.skipped);
+    let mut pool = Classes::default();
+    for bytes in classes.values() {
+        pool.insert(bytes).unwrap();
+    }
+    let mut vm = Vm::new(pool, Limits::default());
+    let mut host = Host;
+    let obj = vm.construct(&mut host, "test/Slice2Target", "()V", &[]).unwrap();
+    assert_eq!(
+        vm.call(&mut host, obj, &Method::new("test/Slice2Target", "run", "()I"), &[])
+            .unwrap(),
+        I(6)
+    );
+    assert_eq!(
+        vm.call(
+            &mut host,
+            obj,
+            &Method::new("test/Slice2Target", "branchy", "(I)I"),
+            &[I(0)]
+        )
+        .unwrap(),
+        I(2)
+    );
+    assert_eq!(
+        vm.call(&mut host, obj, &Method::new("test/Slice2Target", "surrogateRun", "()I"), &[])
+            .unwrap(),
+        I(5)
+    );
+    assert_eq!(
+        vm.call(&mut host, obj, &Method::new("test/Slice2Target", "getHits", "()I"), &[])
+            .unwrap(),
+        I(3)
+    );
+}
+
+#[test]
+fn group_and_wrap_method_boundaries_report_diagnostics() {
+    let mut classes = BTreeMap::new();
+    classes.insert("test/Slice2Target".into(), build_slice2_target().to_bytes().unwrap());
+    classes.insert("test/Slice2Mixin".into(), build_slice2_mixin(2, 2).to_bytes().unwrap());
+    let config = MixinConfig {
+        name: "test.slice2.mixins.json".into(),
+        priority: 1000,
+        package: "test".into(),
+        mixins: vec!["test/Slice2Mixin".into()],
+        client: Vec::new(),
+        server: Vec::new(),
+        ..Default::default()
+    };
+    let report = transform(&mut classes, &[config]);
+    assert!(
+        report
+            .skipped
+            .iter()
+            .any(|message| message.contains("injector group g expected 2 invocation(s)")),
+        "{:?}",
+        report.skipped
+    );
+
+    let mut classes = BTreeMap::new();
+    classes.insert("test/WrapTarget".into(), build_wrap_target().to_bytes().unwrap());
+    let mut mixin = ClassFile::new("test/WrapInitMixin", "java/lang/Object", 0x0421).unwrap();
+    mixin
+        .annotate_class(
+            Annotation::new(MIXIN).value(
+                "value",
+                AnnotationValue::Array(vec![AnnotationValue::Class(
+                    "Ltest/WrapTarget;".into(),
+                )]),
+            ),
+        )
+        .unwrap();
+    let handler_desc = "(Lcom/llamalad7/mixinextras/injector/wrapoperation/Operation;)V";
+    mixin.add_method(0x0002, "wrapInit", handler_desc, Some(code(&[0xb1], 0, 2)));
+    mixin
+        .annotate_method(
+            "wrapInit",
+            handler_desc,
+            Annotation::new("com/llamalad7/mixinextras/injector/wrapmethod/WrapMethod")
+                .value("method", AnnotationValue::String("<init>".into())),
+        )
+        .unwrap();
+    classes.insert("test/WrapInitMixin".into(), mixin.to_bytes().unwrap());
+    let config = MixinConfig {
+        name: "test.wrapinit.mixins.json".into(),
+        priority: 1000,
+        package: "test".into(),
+        mixins: vec!["test/WrapInitMixin".into()],
+        client: Vec::new(),
+        server: Vec::new(),
+        ..Default::default()
+    };
+    let report = transform(&mut classes, &[config]);
+    assert!(
+        report
+            .skipped
+            .iter()
+            .any(|message| message.contains("wrap method cannot target constructors")),
+        "{:?}",
+        report.skipped
+    );
+}
+
+fn build_soft_iface() -> ClassFile {
+    let mut iface = ClassFile::new("test/SoftIface", "java/lang/Object", 0x0601).unwrap();
+    iface.add_method(0x0401, "foo", "()I", None);
+    iface.add_method(0x0401, "bar", "()I", None);
+    iface
+}
+
+fn build_intrinsic_target() -> ClassFile {
+    let mut target = ClassFile::new("test/IntrinsicTarget", "java/lang/Object", 0x0021).unwrap();
+    target.add_field(0x0002, "value", "I");
+    let object_init = target
+        .methodref("java/lang/Object", "<init>", "()V", false)
+        .unwrap();
+    let value_field = target.fieldref("test/IntrinsicTarget", "value", "I").unwrap();
+    target.add_method(
+        0x0001,
+        "<init>",
+        "()V",
+        Some(code(
+            &[
+                0x2a,
+                0xb7,
+                u2(object_init)[0],
+                u2(object_init)[1],
+                0x2a,
+                0x04,
+                0xb5,
+                u2(value_field)[0],
+                u2(value_field)[1],
+                0xb1,
+            ],
+            2,
+            1,
+        )),
+    );
+    target.add_method(0x0001, "foo", "()I", Some(code(&[0x04, 0xac], 1, 1)));
+    target.add_method(0x0001, "bar", "()I", Some(code(&[0x05, 0xac], 1, 1)));
+    target.add_method(
+        0x0001,
+        "getValue",
+        "()I",
+        Some(code(
+            &[0x2a, 0xb4, u2(value_field)[0], u2(value_field)[1], 0xac],
+            1,
+            1,
+        )),
+    );
+    target
+}
+
+fn build_intrinsic_mixin() -> ClassFile {
+    let mut mixin = ClassFile::new("test/IntrinsicMixin", "java/lang/Object", 0x0421).unwrap();
+    mixin
+        .annotate_class(
+            Annotation::new(MIXIN).value(
+                "value",
+                AnnotationValue::Array(vec![AnnotationValue::Class(
+                    "Ltest/IntrinsicTarget;".into(),
+                )]),
+            ),
+        )
+        .unwrap();
+    mixin
+        .annotate_class(
+            Annotation::new(IMPLEMENTS).value(
+                "value",
+                AnnotationValue::Array(vec![AnnotationValue::Annotation(
+                    Annotation::new(INTERFACE)
+                        .value("iface", AnnotationValue::Class("Ltest/SoftIface;".into()))
+                        .value("prefix", AnnotationValue::String("int$".into()))
+                        .value("unique", AnnotationValue::Boolean(true)),
+                )]),
+            ),
+        )
+        .unwrap();
+    mixin.add_method(0x0001, "int$foo", "()I", Some(code(&[0x10, 9, 0xac], 1, 1)));
+    mixin
+        .annotate_method(
+            "int$foo",
+            "()I",
+            Annotation::new("org/spongepowered/asm/mixin/Intrinsic")
+                .value("displace", AnnotationValue::Boolean(true)),
+        )
+        .unwrap();
+    mixin.add_method(0x0001, "int$bar", "()I", Some(code(&[0x10, 7, 0xac], 1, 1)));
+    mixin
+}
+
+#[test]
+fn intrinsic_interface_unique_and_cross_mixin_final_execute() {
+    let mut classes = BTreeMap::new();
+    classes.insert("test/SoftIface".into(), build_soft_iface().to_bytes().unwrap());
+    classes.insert("test/IntrinsicTarget".into(), build_intrinsic_target().to_bytes().unwrap());
+    classes.insert("test/IntrinsicMixin".into(), build_intrinsic_mixin().to_bytes().unwrap());
+    let config = MixinConfig {
+        name: "test.intrinsic.mixins.json".into(),
+        priority: 1000,
+        package: "test".into(),
+        mixins: vec!["test/IntrinsicMixin".into()],
+        client: Vec::new(),
+        server: Vec::new(),
+        ..Default::default()
+    };
+    let report = transform(&mut classes, &[config]);
+    assert!(report.skipped.is_empty(), "{:?}", report.skipped);
+    let mut pool = Classes::default();
+    for bytes in classes.values() {
+        pool.insert(bytes).unwrap();
+    }
+    let mut vm = Vm::new(pool, Limits::default());
+    let mut host = Host;
+    let obj = vm.construct(&mut host, "test/IntrinsicTarget", "()V", &[]).unwrap();
+    assert_eq!(
+        vm.call(&mut host, obj, &Method::new("test/IntrinsicTarget", "foo", "()I"), &[])
+            .unwrap(),
+        I(9)
+    );
+    assert_eq!(
+        vm.call(
+            &mut host,
+            obj,
+            &Method::new("test/IntrinsicTarget", "nclr$displaced$foo", "()I"),
+            &[]
+        )
+        .unwrap(),
+        I(1)
+    );
+    assert_eq!(
+        vm.call(&mut host, obj, &Method::new("test/IntrinsicTarget", "bar", "()I"), &[])
+            .unwrap(),
+        I(2)
+    );
+
+    let mut final_classes = BTreeMap::new();
+    let mut final_target = ClassFile::new("test/FinalTarget", "java/lang/Object", 0x0021).unwrap();
+    let object_init = final_target
+        .methodref("java/lang/Object", "<init>", "()V", false)
+        .unwrap();
+    final_target.add_method(
+        0x0001,
+        "<init>",
+        "()V",
+        Some(code(&[0x2a, 0xb7, u2(object_init)[0], u2(object_init)[1], 0xb1], 1, 1)),
+    );
+    final_target.add_method(0x0001, "run", "()I", Some(code(&[0x04, 0xac], 1, 1)));
+    final_classes.insert("test/FinalTarget".into(), final_target.to_bytes().unwrap());
+    let mut final_a = ClassFile::new("test/FinalMixinA", "java/lang/Object", 0x0421).unwrap();
+    final_a
+        .annotate_class(
+            Annotation::new(MIXIN).value(
+                "value",
+                AnnotationValue::Array(vec![AnnotationValue::Class("Ltest/FinalTarget;".into())]),
+            ),
+        )
+        .unwrap();
+    final_a.add_method(0x0001, "run", "()I", Some(code(&[0x05, 0xac], 1, 1)));
+    final_a
+        .annotate_method("run", "()I", Annotation::new(OVERWRITE))
+        .unwrap();
+    final_a
+        .annotate_method("run", "()I", Annotation::new(FINAL))
+        .unwrap();
+    final_classes.insert("test/FinalMixinA".into(), final_a.to_bytes().unwrap());
+    let mut final_b = ClassFile::new("test/FinalMixinB", "java/lang/Object", 0x0421).unwrap();
+    final_b
+        .annotate_class(
+            Annotation::new(MIXIN).value(
+                "value",
+                AnnotationValue::Array(vec![AnnotationValue::Class("Ltest/FinalTarget;".into())]),
+            ),
+        )
+        .unwrap();
+    let cir_desc = "(Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;)V";
+    final_b.add_method(0x0002, "onRun", cir_desc, Some(code(&[0xb1], 0, 2)));
+    final_b
+        .annotate_method(
+            "onRun",
+            cir_desc,
+            Annotation::new(INJECT)
+                .value("method", AnnotationValue::String("run".into()))
+                .value("at", AnnotationValue::Annotation(at("HEAD", None))),
+        )
+        .unwrap();
+    final_classes.insert("test/FinalMixinB".into(), final_b.to_bytes().unwrap());
+    let final_config = MixinConfig {
+        name: "test.final.mixins.json".into(),
+        priority: 1000,
+        package: "test".into(),
+        mixins: vec!["test/FinalMixinA".into(), "test/FinalMixinB".into()],
+        client: Vec::new(),
+        server: Vec::new(),
+        ..Default::default()
+    };
+    let report = transform(&mut final_classes, &[final_config]);
+    assert!(
+        report
+            .skipped
+            .iter()
+            .any(|entry| entry.contains("cannot inject into @Final method")),
+        "{:?}",
+        report.skipped
+    );
+    let mut pool = Classes::default();
+    for bytes in final_classes.values() {
+        pool.insert(bytes).unwrap();
+    }
+    let mut vm = Vm::new(pool, Limits::default());
+    let mut host = Host;
+    let obj = vm.construct(&mut host, "test/FinalTarget", "()V", &[]).unwrap();
+    assert_eq!(
+        vm.call(&mut host, obj, &Method::new("test/FinalTarget", "run", "()I"), &[])
+            .unwrap(),
+        I(2)
+    );
+}
+
+fn build_desc_target() -> ClassFile {
+    let mut target = ClassFile::new("test/DescTarget", "java/lang/Object", 0x0021).unwrap();
+    target.add_field(0x0009, "hits", "I");
+    let hits_field = target.fieldref("test/DescTarget", "hits", "I").unwrap();
+    let object_init = target
+        .methodref("java/lang/Object", "<init>", "()V", false)
+        .unwrap();
+    target.add_method(
+        0x0001,
+        "<init>",
+        "()V",
+        Some(code(&[0x2a, 0xb7, u2(object_init)[0], u2(object_init)[1], 0xb1], 1, 1)),
+    );
+    let metafactory = target
+        .methodref(
+            "java/lang/invoke/LambdaMetafactory",
+            "metafactory",
+            "(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodHandle;Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/CallSite;",
+            false,
+        )
+        .unwrap();
+    let bootstrap_handle = target.method_handle(6, metafactory).unwrap();
+    let sam_type = target.method_type("(I)I").unwrap();
+    let impl_ref = target
+        .methodref("test/DescTarget", "lambda$run$0", "(I)I", false)
+        .unwrap();
+    let impl_handle = target.method_handle(6, impl_ref).unwrap();
+    let instantiated_type = target.method_type("(I)I").unwrap();
+    let bootstrap = target
+        .add_bootstrap_method(bootstrap_handle, &[sam_type, impl_handle, instantiated_type])
+        .unwrap();
+    let indy = target
+        .invoke_dynamic(
+            bootstrap,
+            "applyAsInt",
+            "()Ljava/util/function/IntUnaryOperator;",
+        )
+        .unwrap();
+    let apply_ref = target
+        .methodref("java/util/function/IntUnaryOperator", "applyAsInt", "(I)I", true)
+        .unwrap();
+    target.add_method(
+        0x0001,
+        "run",
+        "()I",
+        Some(code(
+            &[
+                0xba,
+                u2(indy)[0],
+                u2(indy)[1],
+                0x00,
+                0x00,
+                0x4c,
+                0x2b,
+                0x08,
+                0xb9,
+                u2(apply_ref)[0],
+                u2(apply_ref)[1],
+                0x02,
+                0x00,
+                0xac,
+            ],
+            2,
+            2,
+        )),
+    );
+    target.add_method(
+        0x000a,
+        "lambda$run$0",
+        "(I)I",
+        Some(code(&[0x1a, 0x05, 0x68, 0xac], 2, 1)),
+    );
+    target.add_method(
+        0x0001,
+        "getHits",
+        "()I",
+        Some(code(
+            &[0xb2, u2(hits_field)[0], u2(hits_field)[1], 0xac],
+            1,
+            1,
+        )),
+    );
+    target
+}
+
+fn build_desc_mixin() -> ClassFile {
+    let mut mixin = ClassFile::new("test/DescMixin", "java/lang/Object", 0x0421).unwrap();
+    mixin
+        .annotate_class(
+            Annotation::new(MIXIN).value(
+                "value",
+                AnnotationValue::Array(vec![AnnotationValue::Class("Ltest/DescTarget;".into())]),
+            ),
+        )
+        .unwrap();
+    mixin.add_field(0x000a, "hits", "I");
+    mixin.annotate_field("hits", "I", Annotation::new(SHADOW)).unwrap();
+    let hits_field = mixin.fieldref("test/DescMixin", "hits", "I").unwrap();
+    let cir_desc = "(Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;)V";
+    let mut bytes = vec![0xb2];
+    bytes.extend_from_slice(&u2(hits_field));
+    bytes.extend_from_slice(&[0x04, 0x60, 0xb3]);
+    bytes.extend_from_slice(&u2(hits_field));
+    bytes.push(0xb1);
+    mixin.add_method(0x000a, "onLambda", cir_desc, Some(code(&bytes, 2, 1)));
+    let next = Annotation::new("org/spongepowered/asm/mixin/injection/Next")
+        .value("name", AnnotationValue::String("lambda$run$0".into()))
+        .value("ret", AnnotationValue::Class("I".into()))
+        .value(
+            "args",
+            AnnotationValue::Array(vec![AnnotationValue::Class("I".into())]),
+        );
+    let desc = Annotation::new("org/spongepowered/asm/mixin/injection/Desc")
+        .value("value", AnnotationValue::String("run".into()))
+        .value("ret", AnnotationValue::Class("I".into()))
+        .value("next", AnnotationValue::Annotation(next));
+    mixin
+        .annotate_method(
+            "onLambda",
+            cir_desc,
+            Annotation::new(INJECT)
+                .value("target", AnnotationValue::Annotation(desc))
+                .value("at", AnnotationValue::Annotation(at("HEAD", None))),
+        )
+        .unwrap();
+    mixin
+}
+
+#[test]
+fn desc_next_lambda_execute() {
+    let mut classes = BTreeMap::new();
+    classes.insert("test/DescTarget".into(), build_desc_target().to_bytes().unwrap());
+    classes.insert("test/DescMixin".into(), build_desc_mixin().to_bytes().unwrap());
+    let config = MixinConfig {
+        name: "test.desc.mixins.json".into(),
+        priority: 1000,
+        package: "test".into(),
+        mixins: vec!["test/DescMixin".into()],
+        client: Vec::new(),
+        server: Vec::new(),
+        ..Default::default()
+    };
+    let report = transform(&mut classes, &[config]);
+    assert!(report.skipped.is_empty(), "{:?}", report.skipped);
+    let mut pool = Classes::default();
+    for bytes in classes.values() {
+        pool.insert(bytes).unwrap();
+    }
+    let mut vm = Vm::new(pool, Limits::default());
+    let mut host = Host;
+    let obj = vm.construct(&mut host, "test/DescTarget", "()V", &[]).unwrap();
+    assert_eq!(
+        vm.call(&mut host, obj, &Method::new("test/DescTarget", "run", "()I"), &[])
+            .unwrap(),
+        I(10)
+    );
+    assert_eq!(
+        vm.call(&mut host, obj, &Method::new("test/DescTarget", "getHits", "()I"), &[])
+            .unwrap(),
+        I(1)
+    );
+}

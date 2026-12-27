@@ -557,6 +557,66 @@ pub(crate) fn writer_flush(vm: &mut Vm, o: Value) -> Result<()> {
     vm.obj_mut(o)?.text.clear();
     Ok(())
 }
+fn local_ref_default(owner: &str) -> Value {
+    match owner.rsplit('/').next().unwrap_or(owner) {
+        "LocalBooleanRef" | "LocalByteRef" | "LocalCharRef" | "LocalShortRef" | "LocalIntRef" => I(0),
+        "LocalLongRef" => J(0),
+        "LocalFloatRef" => F(0.0),
+        "LocalDoubleRef" => D(0.0),
+        _ => Null,
+    }
+}
+
+fn local_ref_call(
+    vm: &mut Vm,
+    m: &Method,
+    receiver: Option<Value>,
+    args: &[Value],
+) -> Result<Option<Value>> {
+    if !m.owner.starts_with("com/llamalad7/mixinextras/sugar/ref/") {
+        return Ok(None);
+    }
+    let Some(o) = receiver.filter(|value| *value != Null) else {
+        return Ok(None);
+    };
+    let result = match (m.name.as_str(), args) {
+        ("<init>" | "init", [value]) => {
+            vm.set(o, "#value", *value)?;
+            Void
+        }
+        ("<init>" | "init", []) => {
+            vm.set(o, "#value", local_ref_default(&m.owner))?;
+            Void
+        }
+        ("get", []) => vm
+            .obj(o)?
+            .get("#value")
+            .unwrap_or_else(|| local_ref_default(&m.owner)),
+        ("set", [value]) => {
+            vm.set(o, "#value", *value)?;
+            Void
+        }
+        ("dispose", []) => vm
+            .obj(o)?
+            .get("#value")
+            .unwrap_or_else(|| local_ref_default(&m.owner)),
+        ("toString", []) => {
+            let value = vm
+                .obj(o)?
+                .get("#value")
+                .unwrap_or_else(|| local_ref_default(&m.owner));
+            let text = if value == Null {
+                "null".to_owned()
+            } else {
+                vm.display(value)?
+            };
+            vm.string(&format!("{}[value={text}]", m.owner.rsplit('/').next().unwrap_or("LocalRef")))?
+        }
+        _ => return Ok(None),
+    };
+    Ok(Some(result))
+}
+
 pub fn call(
     vm: &mut Vm,
     h: &mut dyn Bindings,
@@ -564,6 +624,9 @@ pub fn call(
     receiver: Option<Value>,
     a: &[Value],
 ) -> Result<Option<Value>> {
+    if let Some(v) = local_ref_call(vm, m, receiver, a)? {
+        return Ok(Some(v));
+    }
     if let Some(v) = super::nio::call(vm, h, m, receiver, a)? {
         return Ok(Some(v));
     }

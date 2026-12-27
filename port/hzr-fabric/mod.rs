@@ -187,7 +187,7 @@ fn collect_vanilla_targets(
     let Some((_, manifest)) = mod_protocol::read_manifest(&mut jar)? else {
         return Ok(map);
     };
-    let configs = read_mixin_configs(&mut jar, &manifest);
+    let configs = read_mixin_configs(std::slice::from_mut(&mut jar), &manifest);
     if configs.is_empty() {
         return Ok(map);
     }
@@ -390,11 +390,33 @@ capabilities = ["registries"]
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+fn read_zip_entry<R: std::io::Read + std::io::Seek>(
+    archive: &mut zip::ZipArchive<R>,
+    name: &str,
+    budget: &mut usize,
+    max_size: usize,
+) -> Option<Vec<u8>> {
+    use std::io::Read;
+    let entry = archive.by_name(name).ok()?;
+    let size = usize::try_from(entry.size()).ok()?;
+    if size > max_size || size > *budget {
+        return None;
+    }
+    *budget -= size;
+    let mut data = Vec::with_capacity(size);
+    if entry.take((size + 1) as u64).read_to_end(&mut data).is_err()
+        || data.len() != size
+    {
+        return None;
+    }
+    Some(data)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 fn read_mixin_configs<R: std::io::Read + std::io::Seek>(
-    jar: &mut zip::ZipArchive<R>,
+    archives: &mut [zip::ZipArchive<R>],
     manifest: &serde_json::Value,
 ) -> Vec<hzr_java_runtime::mixin::MixinConfig> {
-    use std::io::Read;
     let Some(list) = manifest.get("mixins").and_then(serde_json::Value::as_array) else {
         return Vec::new();
     };
@@ -413,38 +435,28 @@ fn read_mixin_configs<R: std::io::Read + std::io::Seek>(
         if file.len() > 256 || file.starts_with('/') || file.contains("..") {
             continue;
         }
-        let Ok(file_entry) = jar.by_name(file) else {
+        let mut config_data = None;
+        for archive in archives.iter_mut() {
+            if let Some(data) = read_zip_entry(archive, file, &mut budget, 256 * 1024) {
+                config_data = Some(data);
+                break;
+            }
+        }
+        let Some(data) = config_data else {
             continue;
         };
-        let Ok(size) = usize::try_from(file_entry.size()) else {
-            continue;
-        };
-        if size > 256 * 1024 || size > budget {
-            continue;
-        }
-        budget -= size;
-        let mut data = Vec::with_capacity(size);
-        if file_entry.take((size + 1) as u64).read_to_end(&mut data).is_err()
-            || data.len() != size
-        {
-            continue;
-        }
         let Some(value) = mod_protocol::loader_json(&data) else {
             continue;
         };
         if let Ok(mut config) = hzr_java_runtime::mixin::parse_config(file, &value) {
             if let Some(refmap) = config.refmap.clone() {
-                if let Ok(entry) = jar.by_name(&refmap) {
-                    let size = usize::try_from(entry.size()).unwrap_or(usize::MAX);
-                    if size <= 1024 * 1024 && size <= budget {
-                        budget -= size;
-                        let mut data = Vec::with_capacity(size);
-                        if entry.take((size + 1) as u64).read_to_end(&mut data).is_ok()
-                            && data.len() == size
-                            && let Ok(map) =
-                                hzr_java_runtime::mixin::ReferenceMap::parse(&data)
-                        {
+                for archive in archives.iter_mut() {
+                    if let Some(data) =
+                        read_zip_entry(archive, &refmap, &mut budget, 1024 * 1024)
+                    {
+                        if let Ok(map) = hzr_java_runtime::mixin::ReferenceMap::parse(&data) {
                             config.reference_map = Some(map);
+                            break;
                         }
                     }
                 }
@@ -815,7 +827,7 @@ fn convert_generic_with_vanilla(
     if runtime_enabled
         && let Some((_, manifest)) = &meta
     {
-        let configs = read_mixin_configs(&mut sources[0], manifest);
+        let configs = read_mixin_configs(&mut sources, manifest);
         if !configs.is_empty() {
             let mut vanilla_originals: BTreeMap<String, Vec<u8>> = BTreeMap::new();
             if let Some(vanilla) = vanilla {
@@ -2122,7 +2134,32 @@ line","version":"1","jars":[{"file":"c.jar"}]}"#),
         ]);
         let mut archive = zip::ZipArchive::new(std::io::Cursor::new(jar)).unwrap();
         let manifest = serde_json::json!({"mixins": ["demo.mixins.json"]});
-        let configs = read_mixin_configs(&mut archive, &manifest);
+        let configs = read_mixin_configs(std::slice::from_mut(&mut archive), &manifest);
+        assert_eq!(configs.len(), 1);
+        let map = configs[0].reference_map.as_ref().unwrap();
+        assert_eq!(map.remap("test/RemapMixin", "run"), "renamedRun");
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn mixin_config_loads_refmap_from_nested_archive() {
+        let nested = make_jar(&[
+            (
+                "demo.mixins.json",
+                br#"{"package":"test","mixins":["RemapMixin"],"refmap":"demo-refmap.json"}"#,
+            ),
+            (
+                "demo-refmap.json",
+                br#"{"mappings":{"test/RemapMixin":{"run":"renamedRun"}}}"#,
+            ),
+        ]);
+        let outer = make_jar(&[("META-INF/jars/inner.jar", nested.as_slice())]);
+        let mut archives = vec![
+            zip::ZipArchive::new(std::io::Cursor::new(outer)).unwrap(),
+            zip::ZipArchive::new(std::io::Cursor::new(nested)).unwrap(),
+        ];
+        let manifest = serde_json::json!({"mixins": ["demo.mixins.json"]});
+        let configs = read_mixin_configs(&mut archives, &manifest);
         assert_eq!(configs.len(), 1);
         let map = configs[0].reference_map.as_ref().unwrap();
         assert_eq!(map.remap("test/RemapMixin", "run"), "renamedRun");
