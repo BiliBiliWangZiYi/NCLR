@@ -193,6 +193,7 @@ overlays=(
     fabric-state-26-3
     fabric-placement-models
     fabric-surface-use
+    nclr-named-abi
 )
 patches=()
 for overlay in "${overlays[@]}"; do

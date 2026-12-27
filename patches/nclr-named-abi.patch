@@ -1,0 +1,173 @@
+--- a/crates/horizon-mod-wasm/src/runtime.rs
++++ b/crates/horizon-mod-wasm/src/runtime.rs
+@@ -1241,6 +1241,8 @@
+         // Each API call is its own import, linked by name: what the group imports, and the
+         // first import this game changed or doesn't have.
+         let mut imported = std::collections::BTreeSet::new();
++        let compat = allow_mismatch && profiles.is_some() && !legacy_std;
++        let mut gates = std::collections::HashMap::new();
+         let mut unlinked = None;
+         let mut group =
+             Group::link_cached_with(store, members, memory_mib, cache, |store, module, name| {
+@@ -1256,7 +1258,24 @@
+                     "host" => Some(Extern::Func(Func::wrap(store, control))),
+                     "host_reply" => Some(Extern::Func(Func::wrap(store, host_reply))),
+                     name => {
++                        // Older SDKs spelled Host::merchant as ServerHost::merchant.
++                        // Keep the ABI hash and route the alias to the current owner.
++                        let alias = crate::calls::canonical_import(name);
++                        let name = alias.as_deref().unwrap_or(name);
+                         let key = crate::calls::key(name);
++                        // Legacy SDKs export all generated stubs, including unused APIs.
++                        // Never guess a wire layout or grant access to system clipboard.
++                        // Resolve unsupported operations to an explicit guest trap on use.
++                        if compat && name.contains('#')
++                            && (crate::boundary::import_by_name(name).is_err()
++                                || matches!(key, "ClientHost::clipboard_text" | "ClientHost::set_clipboard_text"))
++                        {
++                            let unavailable = name.to_owned();
++                            return Some(Extern::Func(Func::wrap(store,
++                                move |_: u32, _: u32, _: u32, _: u32| -> wasmtime::Result<u32> {
++                                    Err(wasmtime::Error::msg(format!("unsupported guest call: {unavailable}")))
++                                })));
++                        }
+                         if matches!(
+                             key,
+                             "ClientHost::clipboard_text" | "ClientHost::set_clipboard_text"
+@@ -1272,9 +1291,15 @@
+                         match crate::boundary::import_by_name(name) {
+                             Ok(id) => {
+                                 imported.insert(key.to_owned());
++                                let gate = compat.then(|| gates.entry(key.to_owned())
++                                    .or_insert_with(|| Arc::new(std::sync::atomic::AtomicBool::new(false))).clone());
++                                let label = key.to_owned();
+                                 Some(Extern::Func(Func::wrap(
+                                     store,
+                                     move |caller: Caller<'_, State>, ptr, len, out, cap| {
++                                        if gate.as_ref().is_some_and(|g| !g.load(Ordering::Acquire)) {
++                                            return Err(wasmtime::Error::msg(format!("incompatible host layout: {label}")));
++                                        }
+                                         host(caller, id, ptr, len, out, cap)
+                                     },
+                                 )))
+@@ -1394,7 +1419,34 @@
+             let missing = if legacy_profile.is_some() {
+                 Vec::new()
+             } else {
+-                crate::calls::check(&table, &imported)?
++                if compat {
++                    let mut checked = imported.clone();
++                    let mut supported = table.clone();
++                    loop {
++                        match crate::calls::check(&supported, &checked) {
++                            Ok(missing) => {
++                                for key in &checked {
++                                    gates[key].store(true, Ordering::Release);
++                                }
++                                break missing;
++                            }
++                            Err(Refusal::Call { call, changed: true }) if checked.remove(&call) => {
++                                log::warn!("{name}: disabled incompatible import {call}");
++                            }
++                            Err(Refusal::Call { call, changed }) => {
++                                let n = supported.len();
++                                supported.retain(|(key, _, export)| !*export || key != &call);
++                                if n == supported.len() {
++                                    return Err(Refusal::Call { call, changed });
++                                }
++                                log::warn!("{name}: unavailable guest export {call}");
++                            }
++                            Err(reason) => return Err(reason),
++                        }
++                    }
++                } else {
++                    crate::calls::check(&table, &imported)?
++                }
+             };
+             match &first {
+                 Some((other, calls)) if *calls != table => {
+@@ -1875,6 +1927,9 @@
+         input: &Writer,
+         output: &mut Vec<u8>,
+     ) -> Result<(), CallError> {
++        if self.missing.binary_search(&id).is_ok() {
++            return Err(CallError::Refused(wasmtime::Error::msg("guest export unavailable")));
++        }
+         if let Some(error) = input.error() {
+             return Err(error.into());
+         }
+--- a/crates/horizon-mod-wasm/src/calls.rs
++++ b/crates/horizon-mod-wasm/src/calls.rs
+@@ -158,7 +158,7 @@
+ ) -> Result<Vec<u32>, Refusal> {
+     let mine: HashMap<&str, (u64, bool)> = table
+         .iter()
+-        .map(|(key, hash, export)| (key.as_str(), (*hash, *export)))
++        .map(|(key, hash, export)| (canonical_key(key.as_str()), (*hash, *export)))
+         .collect();
+     let refusal = |call: &str, changed| Refusal::Call {
+         call: call.to_owned(),
+@@ -217,6 +217,30 @@
+     Ok(missing)
+ }
+ 
++/// Historical SDK builds exposed the same host method under an earlier owner.
++/// The import hash is the ABI contract, so an identical hash under the old
++/// spelling denotes exactly the same wire call. Normalize it to the current
++/// owner before comparing the guest's CALLS table with this game's table.
++pub(crate) fn canonical_key(key: &str) -> &str {
++    match key {
++        "ServerHost::merchant" => "Host::merchant",
++        "ClientHost::http_get" => "ServerHost::http_get",
++        _ => key,
++    }
++}
++
++/// Canonical import spelling for a historical owner alias. Returns `None` when
++/// the name needs no rewrite (including every non-aliased, hash-bearing name).
++pub(crate) fn canonical_import(name: &str) -> Option<String> {
++    if let Some(hash) = name.strip_prefix("ServerHost::merchant#") {
++        return Some(format!("Host::merchant#{hash}"));
++    }
++    if let Some(hash) = name.strip_prefix("ClientHost::http_get#") {
++        return Some(format!("ServerHost::http_get#{hash}"));
++    }
++    None
++}
++
+ /// The key an import is checked under: its name without the signature hash.
+ pub(crate) fn key(import: &str) -> &str {
+     import.split_once('#').map_or(import, |(key, _)| key)
+--- a/crates/horizon-mod-wasm/src/bin/nclr-wasm-verify.rs
++++ b/crates/horizon-mod-wasm/src/bin/nclr-wasm-verify.rs
+@@ -45,7 +45,7 @@
+             manifest.version.clone(),
+             mod_api::PackageKind::Code,
+             mod_api::Side::Both,
+-            vec![manifest.id.clone()],
++            manifest.owned_namespaces().map(str::to_owned).collect(),
+             Vec::new(),
+         ));
+         packages.push(WasmPackage { manifest, module });
+@@ -100,6 +100,10 @@
+         loaded
+             .initialize(&infos)
+             .map_err(|errors| format!("package initialization refused: {errors:?}"))?;
++        // Registration reads its namespace inventory from the host's installed package
++        // list (LoadedMods), not from the snapshot sent to the guest. Install the same
++        // final inventory the game installs before it dispatches Hooks::register.
++        mod_api::__private::install_packages(&infos, &[]);
+         println!(
+             "package linking, API and initialization passed for {} packages",
+             loaded.mods.len()
+--- a/abi/nclr-wire-contract.json
++++ b/abi/nclr-wire-contract.json
+@@ -61,7 +61,7 @@
+     "crates/horizon-mod-api-gen/src/wire/calls.rs": "63602d4fa6cb08aa4289bdfd2814472ec9f9c24040bdd20fd8433c547a7ecf4e",
+     "crates/horizon-mod-api-gen/src/wire/host.rs": "ac7c43cd1d43218bf610396c069a7850c2833fca1cf230bb98991192356151fb",
+     "abi/nclr-call-adapters.json": "30c293fb450132417cd35946ce98937b3b9ee9a18603da3611458741df71096e",
+-    "crates/horizon-mod-wasm/src/calls.rs": "9cd315c892569e0cd09680169c0b218a558dd53ea77a7fa0795e4b3f641d090a",
++    "crates/horizon-mod-wasm/src/calls.rs": "b4f40ece1299854090fb5cbfa30701a7dd9783ae04480f125f81d2a11c488bdb",
+     "crates/horizon-mod-vocab/src/legacy_codec.rs": "d328fcc84821bd9648f61f4e31fc9cd7774438e5529fa7e2a2242fa62c248381",
+     "abi/nclr-legacy-codecs.json": "a2d4cfa9b67d636012099e2ae41c60ee92fe228995d83d7ae523087c43d84b04",
+     "abi/nclr-legacy-hook-adapters.json": "778abdede817215694bbaacdcf2d65bbdc824ad6f2f7f8d079da0cbe1daeb1bd",

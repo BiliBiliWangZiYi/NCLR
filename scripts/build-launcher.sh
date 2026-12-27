@@ -139,6 +139,7 @@ sources = [
     root / "patches/nclr-mobile-guest-stack.patch",
     root / "patches/nclr-switcher-cycle.patch",
     root / "patches/nclr-wasm-call-budget.patch",
+    root / "patches/nclr-named-abi.patch",
     root / "patches/nclr-mobile-performance.patch",
     root / "patches/nclr-frame-work.patch",
     root / "patches/nclr-relief.patch",
