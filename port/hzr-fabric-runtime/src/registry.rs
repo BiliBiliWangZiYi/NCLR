@@ -476,17 +476,50 @@ pub fn binding(h: &mut Host, vm: &mut Vm, m: &Method, o: Value, a: &[Value]) -> 
             vm.set(o, "#max", I(*count))?;
             o
         }
+        (PROP, "durability", [I(value)]) => {
+            vm.set(o, "#maxDamage", I(*value))?;
+            o
+        }
+        (PROP, "rarity", [value]) => {
+            vm.set(o, "#rarity", *value)?;
+            o
+        }
+        (PROP, "craftRemainder", [value]) => {
+            vm.set(o, "#craftingRemainder", *value)?;
+            o
+        }
+        (PROP, "useDuration", [I(value)]) => {
+            vm.set(o, "#useDuration", I(*value))?;
+            o
+        }
+        (PROP, "useAnimation", [value]) => {
+            vm.set(o, "#useAnimation", *value)?;
+            o
+        }
+        (PROP, "enchantable", [I(value)]) => {
+            vm.set(o, "#enchantmentValue", I(*value))?;
+            o
+        }
+        (PROP, "food", [value]) => {
+            vm.set(o, "#food", *value)?;
+            o
+        }
+        (PROP, "repairable", [value]) => {
+            vm.set(o, "#repairable", *value)?;
+            o
+        }
+        (PROP, "fireResistant", []) => {
+            vm.set(o, "#fireResistant", I(1))?;
+            o
+        }
+        (PROP, "setNoRepair", []) => {
+            vm.set(o, "#noRepair", I(1))?;
+            o
+        }
         (
             PROP,
             "useBlockDescriptionPrefix"
             | "useItemDescriptionPrefix"
-            | "fireResistant"
-            | "durability"
-            | "rarity"
-            | "craftRemainder"
-            | "repairable"
-            | "food"
-            | "enchantable"
             | "requiredFeatures",
             _,
         ) => o,

@@ -154,19 +154,52 @@ pub(super) fn binding(
             vm.set(storage, "#onFinalCommit", *callback)?;
             storage
         }
-        (SINGLE, "getBlankVariant", []) => variant(vm, "minecraft:empty")?,
+        (SINGLE | SINGLE_VARIANT, "getBlankVariant", []) => variant(vm, "minecraft:empty")?,
         (SINGLE, "readValue" | "writeValue", _) => Void,
-        (SINGLE_VARIANT, "getResource", []) => {
+        (SINGLE | SINGLE_VARIANT, "getResource", []) => {
             vm.obj(o)?.get("#variant").unwrap_or(variant(vm, "minecraft:empty")?)
         }
-        (SINGLE_VARIANT, "getAmount", []) => vm.obj(o)?.get("#amount").unwrap_or(J(0)),
-        (SINGLE_VARIANT, "getCapacity", []) => vm.obj(o)?.get("#capacity").unwrap_or(J(0)),
-        (SINGLE_VARIANT, "isResourceBlank", []) => {
+        (SINGLE | SINGLE_VARIANT, "getAmount", []) => vm.obj(o)?.get("#amount").unwrap_or(J(0)),
+        (SINGLE | SINGLE_VARIANT, "getCapacity", []) => vm.obj(o)?.get("#capacity").unwrap_or(J(0)),
+        (SINGLE | SINGLE_VARIANT, "isResourceBlank", []) => {
             let v = vm.obj(o)?.get("#variant").unwrap_or(Null);
             I((v == Null || vm.text(v).ok() == Some("minecraft:empty")) as i32)
         }
-        (SINGLE_VARIANT, "getBlankVariant", []) => variant(vm, "minecraft:empty")?,
-        (SINGLE_VARIANT, "insert" | "extract", _) => J(0),
+        (SINGLE | SINGLE_VARIANT, "insert", [v, J(amount), ..]) => {
+            let cur = vm.obj(o)?.get("#amount").unwrap_or(J(0)).long()?;
+            let cap = vm.obj(o)?.get("#capacity").unwrap_or(J(0)).long()?;
+            let cur_var = vm.obj(o)?.get("#variant").unwrap_or(Null);
+            let blank = cur_var == Null || vm.text(cur_var).ok() == Some("minecraft:empty");
+            let same = blank || vm.text(cur_var).ok() == vm.text(*v).ok();
+            if !same || *amount <= 0 {
+                J(0)
+            } else {
+                let space = (cap - cur).max(0);
+                let inserted = (*amount).min(space);
+                if inserted > 0 {
+                    vm.set(o, "#variant", *v)?;
+                    vm.set(o, "#amount", J(cur + inserted))?;
+                }
+                J(inserted)
+            }
+        }
+        (SINGLE | SINGLE_VARIANT, "extract", [v, J(amount), ..]) => {
+            let cur = vm.obj(o)?.get("#amount").unwrap_or(J(0)).long()?;
+            let cur_var = vm.obj(o)?.get("#variant").unwrap_or(Null);
+            let blank = cur_var == Null || vm.text(cur_var).ok() == Some("minecraft:empty");
+            if blank || vm.text(cur_var).ok() != vm.text(*v).ok() || *amount <= 0 {
+                J(0)
+            } else {
+                let extracted = (*amount).min(cur).max(0);
+                let left = cur - extracted;
+                vm.set(o, "#amount", J(left))?;
+                if left == 0 {
+                    let empty = variant(vm, "minecraft:empty")?;
+                    vm.set(o, "#variant", empty)?;
+                }
+                J(extracted)
+            }
+        }
         (EMPTY_STORAGE, "<init>", [context, item, fluid, J(amount)])
             if m.desc.contains("Lnet/minecraft/world/item/Item;") =>
         {

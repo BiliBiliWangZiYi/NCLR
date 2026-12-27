@@ -219,10 +219,88 @@ fn file_time(vm: &mut Vm, millis: i64) -> Result<Value> {
 fn instant(vm: &mut Vm, millis: i64) -> Result<Value> {
     let seconds = millis.div_euclid(1000);
     let nanos = millis.rem_euclid(1000) * 1_000_000;
+    instant_parts(vm, seconds, nanos)
+}
+
+fn instant_parts(vm: &mut Vm, seconds: i64, nanos: i64) -> Result<Value> {
+    let seconds = seconds.saturating_add(nanos.div_euclid(1_000_000_000));
+    let nanos = nanos.rem_euclid(1_000_000_000);
     let value = vm.alloc(INSTANT)?;
     vm.set(value, "#seconds", J(seconds))?;
     vm.set(value, "#nanos", I(nanos as i32))?;
     Ok(value)
+}
+
+fn instant_seconds_nanos(vm: &Vm, value: Value) -> Result<(i64, i32)> {
+    let seconds = vm.obj(value)?.get("#seconds").map_or(0, |v| v.long().unwrap_or(0));
+    let nanos = vm.obj(value)?.get("#nanos").map_or(0, |v| v.int().unwrap_or(0));
+    Ok((seconds, nanos))
+}
+
+fn instant_to_string(seconds: i64, nanos: i32) -> String {
+    let millis = seconds.saturating_mul(1000).saturating_add(i64::from(nanos / 1_000_000));
+    let fields = crate::standard::calendar_fields(millis, &crate::timezone::for_id("UTC"));
+    let mut out = format!(
+        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}",
+        fields.year, fields.month, fields.day, fields.hour, fields.minute, fields.second
+    );
+    if nanos != 0 {
+        if nanos % 1_000_000 == 0 {
+            out.push_str(&format!(".{:03}", nanos / 1_000_000));
+        } else if nanos % 1000 == 0 {
+            out.push_str(&format!(".{:06}", nanos / 1000));
+        } else {
+            out.push_str(&format!(".{:09}", nanos));
+        }
+    }
+    out.push('Z');
+    out
+}
+
+fn parse_instant(vm: &mut Vm, input: &str) -> Result<Value> {
+    let text = input.trim();
+    let (date_time, offset_seconds) = if let Some(rest) = text.strip_suffix('Z') {
+        (rest, 0i64)
+    } else if let Some(pos) = text.rfind(['+', '-']) {
+        if pos < 10 {
+            return Err(vm.exception("java/time/DateTimeException"));
+        }
+        let sign = if text.as_bytes()[pos] == b'+' { 1 } else { -1 };
+        let offset = &text[pos + 1..];
+        let (hours, minutes) = if let Some((h, m)) = offset.split_once(':') {
+            (h.parse::<i64>().map_err(|_| vm.exception("java/time/DateTimeException"))?,
+             m.parse::<i64>().map_err(|_| vm.exception("java/time/DateTimeException"))?)
+        } else if offset.len() == 4 {
+            (offset[..2].parse::<i64>().map_err(|_| vm.exception("java/time/DateTimeException"))?,
+             offset[2..].parse::<i64>().map_err(|_| vm.exception("java/time/DateTimeException"))?)
+        } else {
+            return Err(vm.exception("java/time/DateTimeException"));
+        };
+        (&text[..pos], sign * (hours * 3600 + minutes * 60))
+    } else {
+        return Err(vm.exception("java/time/DateTimeException"));
+    };
+    let (date, time) = date_time.split_once('T').ok_or_else(|| vm.exception("java/time/DateTimeException"))?;
+    let mut date_parts = date.split('-');
+    let year: i64 = date_parts.next().and_then(|v| v.parse().ok()).ok_or_else(|| vm.exception("java/time/DateTimeException"))?;
+    let month: i64 = date_parts.next().and_then(|v| v.parse().ok()).ok_or_else(|| vm.exception("java/time/DateTimeException"))?;
+    let day: i64 = date_parts.next().and_then(|v| v.parse().ok()).ok_or_else(|| vm.exception("java/time/DateTimeException"))?;
+    let (clock, fraction) = time.split_once('.').map_or((time, ""), |(c, f)| (c, f));
+    let mut clock_parts = clock.split(':');
+    let hour: i64 = clock_parts.next().and_then(|v| v.parse().ok()).ok_or_else(|| vm.exception("java/time/DateTimeException"))?;
+    let minute: i64 = clock_parts.next().and_then(|v| v.parse().ok()).ok_or_else(|| vm.exception("java/time/DateTimeException"))?;
+    let second: i64 = clock_parts.next().and_then(|v| v.parse().ok()).ok_or_else(|| vm.exception("java/time/DateTimeException"))?;
+    let mut nanos = 0i64;
+    if !fraction.is_empty() {
+        let mut digits = fraction.chars().take(9).collect::<String>();
+        while digits.len() < 9 {
+            digits.push('0');
+        }
+        nanos = digits.parse().map_err(|_| vm.exception("java/time/DateTimeException"))?;
+    }
+    let days = crate::standard::days_from_civil(year, month, day);
+    let seconds = days * 86_400 + hour * 3600 + minute * 60 + second - offset_seconds;
+    instant_parts(vm, seconds, nanos)
 }
 
 fn time_millis(vm: &mut Vm, value: Value) -> Result<Option<i64>> {
@@ -2269,56 +2347,85 @@ pub fn call(
             I((millis ^ (millis >> 32)) as i32)
         }
         (INSTANT, "now", []) => {
-            let millis = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
+            let millis = h.current_time_millis().unwrap_or_else(|| {
+                #[cfg(not(target_arch = "wasm32"))]
+                {
+                    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
+                }
+                #[cfg(target_arch = "wasm32")]
+                {
+                    0
+                }
+            });
             instant(vm, millis)?
         }
         (INSTANT, "ofEpochMilli", [J(millis)]) => instant(vm, *millis)?,
-        (INSTANT, "ofEpochSecond", [J(seconds)]) => {
-            let millis = seconds.saturating_mul(1000);
-            instant(vm, millis)?
-        }
-        (INSTANT, "ofEpochSecond", [J(seconds), J(nanos)]) => {
-            let millis = seconds.saturating_mul(1000).saturating_add(nanos / 1_000_000);
-            instant(vm, millis)?
+        (INSTANT, "ofEpochSecond", [J(seconds)]) => instant_parts(vm, *seconds, 0)?,
+        (INSTANT, "ofEpochSecond", [J(seconds), J(nanos)]) => instant_parts(vm, *seconds, *nanos)?,
+        (INSTANT, "parse", [input]) => {
+            let input = vm.text(*input)?.to_owned();
+            parse_instant(vm, &input)?
         }
         (INSTANT, "toEpochMilli", []) => {
-            let millis = time_millis(vm, o)?.unwrap_or(0);
-            J(millis)
+            let (seconds, nanos) = instant_seconds_nanos(vm, o)?;
+            J(seconds.saturating_mul(1000).saturating_add(i64::from(nanos / 1_000_000)))
         }
-        (INSTANT, "getEpochSecond", []) => J(vm.obj(o)?.get("#seconds").map_or(0, |v| v.long().unwrap_or(0))),
-        (INSTANT, "getNano", []) => I(vm.obj(o)?.get("#nanos").map_or(0, |v| v.int().unwrap_or(0))),
+        (INSTANT, "getEpochSecond", []) => J(instant_seconds_nanos(vm, o)?.0),
+        (INSTANT, "getNano", []) => I(instant_seconds_nanos(vm, o)?.1),
         (INSTANT, "plusMillis" | "minusMillis", [J(millis)]) => {
-            let current = time_millis(vm, o)?.unwrap_or(0);
+            let (seconds, nanos) = instant_seconds_nanos(vm, o)?;
             let delta = if n == "plusMillis" { *millis } else { -*millis };
-            instant(vm, current.saturating_add(delta))?
+            instant_parts(vm, seconds, i64::from(nanos) + delta.saturating_mul(1_000_000))?
         }
         (INSTANT, "plusSeconds" | "minusSeconds", [J(seconds)]) => {
-            let current = time_millis(vm, o)?.unwrap_or(0);
+            let (current, nanos) = instant_seconds_nanos(vm, o)?;
             let delta = if n == "plusSeconds" { *seconds } else { -*seconds };
-            instant(vm, current.saturating_add(delta.saturating_mul(1000)))?
+            instant_parts(vm, current.saturating_add(delta), i64::from(nanos))?
         }
         (INSTANT, "plusNanos" | "minusNanos", [J(nanos)]) => {
-            let current = time_millis(vm, o)?.unwrap_or(0);
+            let (seconds, current) = instant_seconds_nanos(vm, o)?;
             let delta = if n == "plusNanos" { *nanos } else { -*nanos };
-            instant(vm, current.saturating_add(delta / 1_000_000))?
+            let total = i128::from(seconds) * 1_000_000_000 + i128::from(current) + i128::from(delta);
+            let new_seconds = i64::try_from(total.div_euclid(1_000_000_000)).map_err(|_| vm.exception("java/time/DateTimeException"))?;
+            let new_nanos = total.rem_euclid(1_000_000_000) as i64;
+            instant_parts(vm, new_seconds, new_nanos)?
+        }
+        (INSTANT, "plus" | "minus", [duration]) => {
+            let (seconds, nanos) = instant_seconds_nanos(vm, o)?;
+            let d_seconds = vm.obj(*duration)?.get("#seconds").map_or(0, |v| v.long().unwrap_or(0));
+            let d_nanos = vm.obj(*duration)?.get("#nanos").map_or(0, |v| v.int().unwrap_or(0));
+            let sign = if n == "plus" { 1i128 } else { -1i128 };
+            let total = i128::from(seconds) * 1_000_000_000
+                + i128::from(nanos)
+                + sign * (i128::from(d_seconds) * 1_000_000_000 + i128::from(d_nanos));
+            let new_seconds = i64::try_from(total.div_euclid(1_000_000_000)).map_err(|_| vm.exception("java/time/DateTimeException"))?;
+            let new_nanos = total.rem_euclid(1_000_000_000) as i64;
+            instant_parts(vm, new_seconds, new_nanos)?
+        }
+        (INSTANT, "isBefore" | "isAfter", [other]) => {
+            let left = instant_seconds_nanos(vm, o)?;
+            let right = instant_seconds_nanos(vm, *other)?;
+            let result = if n == "isBefore" { left < right } else { left > right };
+            I(result as i32)
         }
         (INSTANT, "toString", []) => {
-            let millis = time_millis(vm, o)?.unwrap_or(0);
-            vm.string(&format!("{millis}ms"))?
+            let (seconds, nanos) = instant_seconds_nanos(vm, o)?;
+            vm.string(&instant_to_string(seconds, nanos))?
         }
         (INSTANT, "equals", [other]) => {
-            let left = time_millis(vm, o)?.unwrap_or(0);
-            let right = time_millis(vm, *other)?.unwrap_or(0);
-            I((left == right) as i32)
+            let equal = *other != Null
+                && vm.kind(*other).ok() == Some(INSTANT)
+                && instant_seconds_nanos(vm, o)? == instant_seconds_nanos(vm, *other)?;
+            I(equal as i32)
         }
         (INSTANT, "compareTo", [other]) => {
-            let left = time_millis(vm, o)?.unwrap_or(0);
-            let right = time_millis(vm, *other)?.unwrap_or(0);
+            let left = instant_seconds_nanos(vm, o)?;
+            let right = instant_seconds_nanos(vm, *other)?;
             I(left.cmp(&right) as i32)
         }
         (INSTANT, "hashCode", []) => {
-            let millis = time_millis(vm, o)?.unwrap_or(0);
-            I((millis ^ (millis >> 32)) as i32)
+            let (seconds, nanos) = instant_seconds_nanos(vm, o)?;
+            I((seconds as i32 ^ (seconds >> 32) as i32).wrapping_add(51i32.wrapping_mul(nanos)))
         }
         (PATH, "of", [first, rest @ ..]) if vm.kind(*first).ok() == Some("java/net/URI") => {
             let text = uri_text(vm, *first)?;

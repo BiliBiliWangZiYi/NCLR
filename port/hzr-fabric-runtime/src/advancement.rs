@@ -87,6 +87,22 @@ fn template_from_stack(vm: &mut Vm, stack: Value, count: Option<i32>) -> Result<
     let patch = empty_patch(vm)?;
     template(vm, item, n, patch)
 }
+fn progress_counts(vm: &Vm, o: Value) -> Result<(i32, i32)> {
+    let req = at(vm, o, "#requirements")?;
+    let list = at(vm, req, "#requirements")?;
+    let mut total = 0;
+    let mut done = 0;
+    for group in vm.obj(list)?.elements.clone() {
+        for name in vm.obj(group)?.elements.clone() {
+            let key = text(vm, name)?;
+            total += 1;
+            if vm.obj(o)?.get(&format!("#done/{key}")) == Some(I(1)) {
+                done += 1;
+            }
+        }
+    }
+    Ok((done, total))
+}
 fn component(vm: &mut Vm, text: &str) -> Result<Value> {
     vm.named("net/minecraft/network/chat/MutableComponent", text)
 }
@@ -706,7 +722,11 @@ pub(super) fn binding(
         }
         (TEMPLATE, "count", []) => at(vm, o, "#count")?,
         (TEMPLATE, "components", []) => at(vm, o, "#components")?,
-        (TEMPLATE, "get", [_]) => Null,
+        (TEMPLATE, "get", _) => {
+            let item = at(vm, o, "#item")?;
+            let count = at(vm, o, "#count")?.int()?;
+            game::stack_from_item(vm, item, count)?
+        }
         (CRITERION_PROGRESS, "<init>", []) => {
             vm.set(o, "#obtained", Null)?;
             Void
@@ -813,8 +833,14 @@ pub(super) fn binding(
                 .any(|(k, v)| k.starts_with("#done/") && *v == I(1));
             I(any as i32)
         }
-        (PROGRESS, "getPercent", []) => F(0.0),
-        (PROGRESS, "getProgressText", []) => component(vm, "")?,
+        (PROGRESS, "getPercent", []) => {
+            let (done, total) = progress_counts(vm, o)?;
+            F(if total == 0 { 0.0 } else { done as f32 / total as f32 })
+        }
+        (PROGRESS, "getProgressText", []) => {
+            let (done, total) = progress_counts(vm, o)?;
+            component(vm, &format!("{done}/{total}"))?
+        }
         (PROGRESS, "getRemainingCriteria" | "getCompletedCriteria", []) => {
             let req = at(vm, o, "#requirements")?;
             let list = at(vm, req, "#requirements")?;
@@ -831,7 +857,13 @@ pub(super) fn binding(
             vm.sequence("java/lang/Iterable", &names)?
         }
         (PROGRESS, "getFirstProgressDate", []) => Null,
-        (PROGRESS, "compareTo", [_]) => I(0),
+        (PROGRESS, "compareTo", [other]) => {
+            let (done, total) = progress_counts(vm, o)?;
+            let (odone, ototal) = progress_counts(vm, *other).unwrap_or((0, 0));
+            let a = if total == 0 { 0.0 } else { done as f32 / total as f32 };
+            let b = if ototal == 0 { 0.0 } else { odone as f32 / ototal as f32 };
+            I(if a < b { -1 } else if a > b { 1 } else { 0 })
+        }
         _ => return Ok(None),
     };
     Ok(Some(v))

@@ -121,6 +121,8 @@ pub struct Host {
     pub events: BTreeMap<String, Vec<Value>>,
     pub config: Config,
     pub game: Game,
+    pub resources: BTreeMap<String, Vec<u8>>,
+    pub item_tags: BTreeMap<String, BTreeSet<String>>,
 }
 
 impl Host {
@@ -154,6 +156,18 @@ impl Runtime {
         entries: &Entrypoints,
         enabled: BTreeSet<String>,
         fs: VirtualFs,
+        warn: impl FnMut(&str),
+    ) -> Result<Self> {
+        Self::load_with_resources(classes, entries, enabled, fs, BTreeMap::new(), BTreeMap::new(), warn)
+    }
+
+    pub fn load_with_resources(
+        classes: Classes,
+        entries: &Entrypoints,
+        enabled: BTreeSet<String>,
+        fs: VirtualFs,
+        resources: BTreeMap<String, Vec<u8>>,
+        item_tags: BTreeMap<String, BTreeSet<String>>,
         mut warn: impl FnMut(&str),
     ) -> Result<Self> {
         if !valid_namespace(&entries.namespace)
@@ -173,6 +187,8 @@ impl Runtime {
                 namespace: entries.namespace.clone(),
                 namespaces: entries.namespaces.clone(),
                 enabled,
+                resources,
+                item_tags,
                 ..Default::default()
             },
         };

@@ -146,6 +146,77 @@ fn stack(vm: &mut Vm, item: Value, count: i32) -> Result<Value> {
     }
     Ok(s)
 }
+fn item_id(vm: &Vm, item: Value) -> String {
+    let item = item_of(vm, item).unwrap_or(item);
+    if let Ok(obj) = vm.obj(item) {
+        if let Some(ident) = obj.get("#id") {
+            if let Ok(s) = vm.text(ident) {
+                return s.to_owned();
+            }
+        }
+    }
+    vm.text(item).map(str::to_owned).unwrap_or_default()
+}
+fn item_prop(vm: &Vm, item: Value, key: &str) -> Option<Value> {
+    let item = item_of(vm, item).ok()?;
+    let props = vm.obj(item).ok()?.get("#props")?;
+    vm.obj(props).ok()?.get(key)
+}
+fn item_description_id(vm: &Vm, item: Value) -> String {
+    let id = item_id(vm, item);
+    let (ns, path) = id.split_once(':').unwrap_or(("minecraft", id.as_str()));
+    format!("item.{ns}.{}", path.replace('/', "."))
+}
+fn stack_item(vm: &Vm, o: Value) -> Value {
+    vm.obj(o).ok().and_then(|x| x.get("#item")).unwrap_or(Null)
+}
+fn stack_damage(vm: &Vm, o: Value) -> i32 {
+    vm.obj(o).ok().and_then(|x| x.get("#damage")).and_then(|v| v.int().ok()).unwrap_or(0)
+}
+fn stack_max_damage(vm: &Vm, o: Value) -> i32 {
+    item_prop(vm, stack_item(vm, o), "#maxDamage").and_then(|v| v.int().ok()).unwrap_or(0)
+}
+fn stack_max_stack(vm: &Vm, o: Value) -> i32 {
+    item_prop(vm, stack_item(vm, o), "#max").and_then(|v| v.int().ok()).unwrap_or(64)
+}
+fn tag_matches(vm: &Vm, v: Value, tag_id: &str) -> bool {
+    if let Ok(s) = vm.text(v) {
+        if s == tag_id {
+            return true;
+        }
+    }
+    if let Ok(o) = vm.obj(v) {
+        for key in ["#id", "#location"] {
+            if let Some(inner) = o.get(key) {
+                if let Ok(s) = vm.text(inner) {
+                    if s == tag_id {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    false
+}
+fn tag_set_contains(vm: &Vm, tags: Value, tag_id: &str) -> bool {
+    let Ok(o) = vm.obj(tags) else { return false };
+    if o.class.contains("Map") {
+        for pair in o.elements.chunks(2) {
+            if let Some(k) = pair.first() {
+                if tag_matches(vm, *k, tag_id) {
+                    return true;
+                }
+            }
+        }
+    } else {
+        for e in &o.elements {
+            if tag_matches(vm, *e, tag_id) {
+                return true;
+            }
+        }
+    }
+    false
+}
 fn copy_stack(vm: &mut Vm, o: Value, count: Option<i32>) -> Result<Value> {
     let out = vm.alloc(STACK)?;
     for (k, v) in vm.obj(o)?.fields.clone() {
@@ -1573,30 +1644,80 @@ pub(super) fn binding(
             vm.set(o, "#count", I(cur.saturating_sub(*n)))?;
             Void
         }
-        (STACK, "getMaxStackSize", []) => I(64),
+        (STACK, "getMaxStackSize", []) => I(stack_max_stack(vm, o)),
         (STACK, "is", [holder]) if vm.kind(*holder)? == HOLDER || vm.kind(*holder)? == HOLDER_REF => {
-            let item = vm.obj(o)?.get("#item").unwrap_or(Null);
+            let item = stack_item(vm, o);
             I((item == item_of(vm, *holder)?) as i32)
         }
-        (STACK, "is", [tag]) if vm.kind(*tag)? == TAG_KEY => I(0),
-        (STACK, "is", [item]) => {
-            let cur = vm.obj(o)?.get("#item").unwrap_or(Null);
-            I((cur == *item) as i32)
+        (STACK, "is", [tag]) if vm.kind(*tag)? == TAG_KEY => {
+            let item = stack_item(vm, o);
+            let item_id = item_id(vm, item);
+            let tag_id = vm.obj(*tag)?.get("#id").and_then(|v| vm.text(v).ok()).map(str::to_owned).unwrap_or_default();
+            let mut found = h.item_tags.get(&tag_id).is_some_and(|set| set.contains(&item_id));
+            if !found {
+                if let Some(tags) = vm.obj(item)?.get("#tags") {
+                    found = tag_set_contains(vm, tags, &tag_id);
+                }
+            }
+            I(found as i32)
         }
-        (STACK, "getHoverName", []) => vm.named("net/minecraft/network/chat/MutableComponent", "")?,
-        (STACK, "getDescriptionId", []) => vm.string("item.minecraft.air")?,
-        (STACK, "getRarity", []) => vm.intern(RARITY, "COMMON")?,
-        (STACK, "isEnchanted", []) => I(0),
-        (STACK, "getEnchantments", []) => vm.alloc("net/minecraft/world/item/enchantment/ItemEnchantments")?,
-        (STACK, "getDamageValue", []) => I(0),
-        (STACK, "isDamaged", []) => I(0),
-        (STACK, "getMaxDamage", []) => I(0),
-        (STACK, "hurtAndBreak", _) => Void,
+        (STACK, "is", [item]) => {
+            let cur = stack_item(vm, o);
+            I((cur == item_of(vm, *item)?) as i32)
+        }
+        (STACK, "getHoverName", []) => {
+            let item = stack_item(vm, o);
+            vm.named("net/minecraft/network/chat/MutableComponent", &item_description_id(vm, item))?
+        }
+        (STACK, "getDescriptionId", []) => {
+            let item = stack_item(vm, o);
+            vm.string(&item_description_id(vm, item))?
+        }
+        (STACK, "getRarity", []) => {
+            let item = stack_item(vm, o);
+            item_prop(vm, item, "#rarity").unwrap_or(vm.intern(RARITY, "COMMON")?)
+        }
+        (STACK, "isEnchanted", []) => {
+            let enchanted = vm.obj(o)?.get("#enchantments").is_some_and(|v| v != Null)
+                || vm.obj(o)?.get("#component/enchantments").is_some_and(|v| v != Null);
+            I(enchanted as i32)
+        }
+        (STACK, "getEnchantments", []) => {
+            if let Some(e) = vm.obj(o)?.get("#enchantments") {
+                if e != Null {
+                    e
+                } else {
+                    vm.alloc("net/minecraft/world/item/enchantment/ItemEnchantments")?
+                }
+            } else {
+                vm.alloc("net/minecraft/world/item/enchantment/ItemEnchantments")?
+            }
+        }
+        (STACK, "getDamageValue", []) => I(stack_damage(vm, o)),
+        (STACK, "isDamaged", []) => I((stack_damage(vm, o) > 0) as i32),
+        (STACK, "getMaxDamage", []) => I(stack_max_damage(vm, o)),
+        (STACK, "hurtAndBreak", [I(amount), ..]) => {
+            let max = stack_max_damage(vm, o);
+            if max > 0 {
+                let next = stack_damage(vm, o).saturating_add(*amount);
+                if next >= max {
+                    vm.set(o, "#damage", I(max))?;
+                    vm.set(o, "#count", I(0))?;
+                } else {
+                    vm.set(o, "#damage", I(next))?;
+                }
+            }
+            Void
+        }
         (STACK, "getPrototype", []) => vm.alloc("net/minecraft/core/component/DataComponentMap")?,
-        (STACK, "hasNonDefault", []) => I(0),
+        (STACK, "hasNonDefault", []) => {
+            let non_default = stack_damage(vm, o) > 0
+                || vm.obj(o)?.fields.keys().any(|k| k.starts_with("#component/"));
+            I(non_default as i32)
+        }
         (STACK, "isItemEnabled", []) => I(1),
-        (STACK, "isStackable", []) => I(1),
-        (STACK, "isDamageableItem", []) => I(0),
+        (STACK, "isStackable", []) => I((stack_max_stack(vm, o) > 1) as i32),
+        (STACK, "isDamageableItem", []) => I((stack_max_damage(vm, o) > 0) as i32),
         (STACK, "getTooltipImage", []) => optional(vm, None)?,
         (STACK, "split", [I(n)]) => {
             let cur = vm.obj(o)?.get("#count").unwrap_or(I(0)).int()?;
@@ -1623,26 +1744,61 @@ pub(super) fn binding(
             I((ia == ib) as i32)
         }
         (ITEM, "asItem", []) => o,
-        (ITEM, "getName", []) => vm.named("net/minecraft/network/chat/MutableComponent", "")?,
-        (ITEM, "getDescriptionId", []) => vm.string("item.minecraft.air")?,
+        (ITEM, "getName", []) => {
+            let desc = item_description_id(vm, o);
+            vm.named("net/minecraft/network/chat/MutableComponent", &desc)?
+        }
+        (ITEM, "getDescriptionId", []) => {
+            let desc = item_description_id(vm, o);
+            vm.string(&desc)?
+        }
         (ITEM, "getDefaultAttributeModifiers", []) => vm.intern(ITEM_ATTRIBUTE_MODIFIERS, "EMPTY")?,
-        (ITEM, "getMaxStackSize", []) => I(64),
-        (ITEM, "getMaxDamage", []) => I(0),
-        (ITEM, "getCraftingRemainder", []) => Null,
-        (ITEM, "getUseDuration", _) => I(0),
-        (ITEM, "getUseAnimation", _) => vm.intern(ITEM_USE_ANIMATION, "NONE")?,
+        (ITEM, "getMaxStackSize", []) => I(item_prop(vm, o, "#max").and_then(|v| v.int().ok()).unwrap_or(64)),
+        (ITEM, "getMaxDamage", []) => I(item_prop(vm, o, "#maxDamage").and_then(|v| v.int().ok()).unwrap_or(0)),
+        (ITEM, "getCraftingRemainder", []) => item_prop(vm, o, "#craftingRemainder").unwrap_or(Null),
+        (ITEM, "getUseDuration", _) => I(item_prop(vm, o, "#useDuration").and_then(|v| v.int().ok()).unwrap_or(0)),
+        (ITEM, "getUseAnimation", _) => item_prop(vm, o, "#useAnimation").unwrap_or(vm.intern(ITEM_USE_ANIMATION, "NONE")?),
         (ITEM, "use" | "useOn" | "interactLivingEntity", _) => vm.intern(INTERACTION_RESULT, "PASS")?,
         (ITEM, "finishUsingItem", [stack, ..]) => *stack,
         (ITEM, "inventoryTick" | "appendHoverText" | "releaseUsing" | "onUseTick" | "hurtEnemy" | "postHurtEnemy" | "mineBlock", _) => Void,
-        (ITEM, "isFoil" | "isEnchantable" | "isValidRepairItem" | "canBeDepleted" | "isBarVisible" | "hasCraftingRemainingItem", _) => I(0),
-        (ITEM, "getEnchantmentValue", []) => I(0),
-        (ITEM, "getBarWidth" | "getBarColor", []) => I(0),
-        (ITEM, "getRarity", []) => vm.intern(RARITY, "COMMON")?,
-        (ITEM, "getItemStackLimit", []) => I(64),
-        (ITEM, "getCraftingRemainingItem", []) => Null,
-        (ITEM, "getDrinkingSound", []) => vm.intern(SOUND_EVENT, "minecraft:entity.generic.drink")?,
-        (ITEM, "getEatingSound", []) => vm.intern(SOUND_EVENT, "minecraft:entity.generic.eat")?,
-        (ITEM, "getSound", []) => vm.intern(SOUND_EVENT, "minecraft:entity.item.pickup")?,
+        (ITEM, "isFoil", _) => I(item_prop(vm, o, "#foil").and_then(|v| v.int().ok()).unwrap_or(0)),
+        (ITEM, "isEnchantable", _) => I((item_prop(vm, o, "#enchantmentValue").and_then(|v| v.int().ok()).unwrap_or(0) > 0) as i32),
+        (ITEM, "isValidRepairItem", [_, repair]) => {
+            let repair_item = stack_item(vm, *repair);
+            let ok = match item_prop(vm, o, "#repairable") {
+                Some(v) if v != Null => {
+                    if vm.kind(v)? == TAG_KEY {
+                        let tag_id = vm.obj(v)?.get("#id").and_then(|x| vm.text(x).ok()).map(str::to_owned).unwrap_or_default();
+                        let rid = item_id(vm, repair_item);
+                        h.item_tags.get(&tag_id).is_some_and(|set| set.contains(&rid))
+                            || vm.obj(repair_item)?.get("#tags").is_some_and(|tags| tag_set_contains(vm, tags, &tag_id))
+                    } else {
+                        v == repair_item || v == item_of(vm, *repair)?
+                    }
+                }
+                _ => false,
+            };
+            I(ok as i32)
+        }
+        (ITEM, "canBeDepleted", _) => I((item_prop(vm, o, "#maxDamage").and_then(|v| v.int().ok()).unwrap_or(0) > 0) as i32),
+        (ITEM, "isBarVisible", [stack]) => I((stack_damage(vm, *stack) > 0) as i32),
+        (ITEM, "hasCraftingRemainingItem", _) => I((item_prop(vm, o, "#craftingRemainder").is_some_and(|v| v != Null)) as i32),
+        (ITEM, "getEnchantmentValue", []) => I(item_prop(vm, o, "#enchantmentValue").and_then(|v| v.int().ok()).unwrap_or(0)),
+        (ITEM, "getBarWidth", [stack]) => {
+            let max = stack_max_damage(vm, *stack);
+            let width = if max > 0 {
+                13 - ((stack_damage(vm, *stack) as f64 * 13.0 / max as f64).round() as i32)
+            } else {
+                13
+            };
+            I(width.clamp(0, 13))
+        }
+        (ITEM, "getBarColor", [..]) => I(0xFF0000),
+        (ITEM, "getRarity", []) => item_prop(vm, o, "#rarity").unwrap_or(vm.intern(RARITY, "COMMON")?),
+        (ITEM, "getItemStackLimit", []) => I(item_prop(vm, o, "#max").and_then(|v| v.int().ok()).unwrap_or(64)),
+        (ITEM, "getDrinkingSound", []) => item_prop(vm, o, "#drinkingSound").unwrap_or(vm.intern(SOUND_EVENT, "minecraft:entity.generic.drink")?),
+        (ITEM, "getEatingSound", []) => item_prop(vm, o, "#eatingSound").unwrap_or(vm.intern(SOUND_EVENT, "minecraft:entity.generic.eat")?),
+        (ITEM, "getSound", []) => item_prop(vm, o, "#sound").unwrap_or(vm.intern(SOUND_EVENT, "minecraft:entity.item.pickup")?),
         (ITEM, "toString", []) => {
             let __t29 = text(vm, o)?;
             vm.string(&__t29)?
@@ -1721,8 +1877,8 @@ pub(super) fn binding(
             vm.intern(ID, &full)?
         }
         (ID, "isValidPath" | "isValidNamespace", _) => I(1),
-        (ID, "compareTo", _) => I(0),
-        (ID, "hashCode", []) => I(0),
+        (ID, "compareTo", [other]) => I(super::bindings::java_string_compare(text(vm, o)?.as_str(), text(vm, *other)?.as_str())),
+        (ID, "hashCode", []) => I(super::bindings::identifier_hash(vm, o)),
         (RC, "createRegistryKey", [ident]) => {
             let __t30 = text(vm, *ident)?;
             let key = vm.intern(RC, &__t30)?;

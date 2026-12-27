@@ -3,15 +3,18 @@
 #![forbid(unsafe_code)]
 mod class;
 mod execute;
+mod extras;
 mod fs;
 mod ir;
 mod math;
 mod nio;
+mod regex;
 mod standard;
 pub mod timezone;
 mod timezone_names;
 mod timezone_windows;
 mod vm;
+mod zip;
 pub use class::{Classes, Method, Signature};
 pub use fs::VirtualFs;
 pub use hzr_bytecode::classfile::{Annotation, AnnotationValue, Annotations};

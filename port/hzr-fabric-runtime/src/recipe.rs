@@ -57,6 +57,102 @@ fn enum_value(vm: &mut Vm, class: &str, name: &str, ordinal: usize) -> Result<Va
     }
     Ok(v)
 }
+fn ingredient_add(vm: &mut Vm, arg: Value, stacks: &mut Vec<Value>, tag: &mut Option<Value>) -> Result<()> {
+    let kind = vm.kind(arg)?.to_owned();
+    if kind == "net/minecraft/world/item/ItemStack" {
+        stacks.push(arg);
+    } else if kind == "net/minecraft/tags/TagKey" {
+        *tag = Some(arg);
+    } else if kind == "net/minecraft/world/item/crafting/Ingredient" {
+        if let Some(t) = vm.obj(arg)?.get("#tag") {
+            *tag = Some(t);
+        }
+        if let Some(list) = vm.obj(arg)?.get("#stacks") {
+            stacks.extend(vm.obj(list)?.elements.clone());
+        }
+    } else if kind.starts_with("[L")
+        || kind == "java/util/List"
+        || kind == "java/util/Collection"
+        || kind == "java/util/stream/Stream"
+    {
+        for e in vm.obj(arg)?.elements.clone() {
+            ingredient_add(vm, e, stacks, tag)?;
+        }
+    } else if kind == "java/util/Optional" {
+        if let Some(v) = vm.obj(arg)?.get("#some") {
+            ingredient_add(vm, v, stacks, tag)?;
+        }
+    } else {
+        let item = if let Some(inner) = vm.obj(arg)?.get("#value") {
+            inner
+        } else {
+            arg
+        };
+        stacks.push(game::stack_from_item(vm, item, 1)?);
+    }
+    Ok(())
+}
+fn stack_item_id(vm: &Vm, stack: Value) -> String {
+    let item = vm.obj(stack).ok().and_then(|o| o.get("#item")).unwrap_or(Null);
+    if let Ok(o) = vm.obj(item) {
+        if let Some(id) = o.get("#id") {
+            if let Ok(s) = vm.text(id) {
+                return s.to_owned();
+            }
+        }
+    }
+    vm.text(item).map(str::to_owned).unwrap_or_default()
+}
+fn tag_contains(vm: &Vm, tags: Value, tag_id: &str) -> bool {
+    let Ok(o) = vm.obj(tags) else { return false };
+    if o.class.contains("Map") {
+        for pair in o.elements.chunks(2) {
+            if let Some(k) = pair.first() {
+                if vm.text(*k).ok() == Some(tag_id) {
+                    return true;
+                }
+            }
+        }
+    } else {
+        for e in &o.elements {
+            if vm.text(*e).ok() == Some(tag_id) {
+                return true;
+            }
+            if let Ok(eo) = vm.obj(*e) {
+                if let Some(id) = eo.get("#id") {
+                    if vm.text(id).ok() == Some(tag_id) {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    false
+}
+fn ingredient_matches(h: &Host, vm: &Vm, o: Value, stack: Value) -> Result<bool> {
+    let item_id = stack_item_id(vm, stack);
+    if let Some(tag) = vm.obj(o)?.get("#tag") {
+        let tag_id = vm.obj(tag)?.get("#id").and_then(|v| vm.text(v).ok()).map(str::to_owned).unwrap_or_default();
+        if h.item_tags.get(&tag_id).is_some_and(|set| set.contains(&item_id)) {
+            return Ok(true);
+        }
+        let item = vm.obj(stack)?.get("#item").unwrap_or(Null);
+        if let Some(tags) = vm.obj(item)?.get("#tags") {
+            if tag_contains(vm, tags, &tag_id) {
+                return Ok(true);
+            }
+        }
+    }
+    if let Some(stacks) = vm.obj(o)?.get("#stacks") {
+        let item = vm.obj(stack)?.get("#item").unwrap_or(Null);
+        for s in &vm.obj(stacks)?.elements {
+            if vm.obj(*s)?.get("#item") == Some(item) {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
+}
 pub(super) fn field(vm: &mut Vm, m: &Method) -> Result<Option<Value>> {
     let v = match (m.owner.as_str(), m.name.as_str()) {
         (TYPE, _) => named(vm, TYPE, &m.name.to_ascii_lowercase())?,
@@ -184,11 +280,38 @@ pub(super) fn binding(
         (CUSTOM_INGREDIENT, "items", []) => vm.alloc("java/util/stream/Stream")?,
         (CUSTOM_INGREDIENT, "requiresTesting", []) => I(1),
         (CUSTOM_INGREDIENT, "getSerializer", []) => Null,
-        (INGREDIENT, "of", _) => vm.alloc(INGREDIENT)?,
-        (INGREDIENT, "test", [_]) => I(0),
-        (INGREDIENT, "isEmpty", []) => I(1),
-        (INGREDIENT, "getItems", []) => vm.sequence("[Lnet/minecraft/world/item/ItemStack;", &[])?,
-        (INGREDIENT, "display", []) => vm.alloc(SLOT_DISPLAY)?,
+        (INGREDIENT, "of", args) => {
+            let ing = vm.alloc(INGREDIENT)?;
+            let mut stacks = Vec::new();
+            let mut tag = None;
+            for arg in args {
+                ingredient_add(vm, *arg, &mut stacks, &mut tag)?;
+            }
+            let list = vm.sequence("[Lnet/minecraft/world/item/ItemStack;", &stacks)?;
+            vm.set(ing, "#stacks", list)?;
+            if let Some(tag) = tag {
+                vm.set(ing, "#tag", tag)?;
+            }
+            ing
+        }
+        (INGREDIENT, "test", [stack]) => I(ingredient_matches(h, vm, o, *stack)? as i32),
+        (INGREDIENT, "isEmpty", []) => {
+            let empty = vm.obj(o)?.get("#tag").is_none()
+                && vm.obj(o)?.get("#stacks").is_none_or(|list| vm.obj(list).map(|l| l.elements.is_empty()).unwrap_or(true));
+            I(empty as i32)
+        }
+        (INGREDIENT, "getItems", []) => {
+            if let Some(list) = vm.obj(o)?.get("#stacks") {
+                list
+            } else {
+                vm.sequence("[Lnet/minecraft/world/item/ItemStack;", &[])?
+            }
+        }
+        (INGREDIENT, "display", []) => {
+            let d = vm.alloc(SLOT_DISPLAY)?;
+            vm.set(d, "#ingredient", o)?;
+            d
+        }
         (RECIPE, "getSerializer", []) => vm.intern(SERIALIZER, "minecraft:crafting_shaped")?,
         (RECIPE, "getType", []) => named(vm, TYPE, "crafting")?,
         (RECIPE, "getResultItem", [_]) => vm.alloc("net/minecraft/world/item/ItemStack")?,
