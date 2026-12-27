@@ -22,9 +22,7 @@ fn uri_text(vm: &Vm, o: Value) -> String {
     String::new()
 }
 
-fn format_iso_millis(millis: i64) -> String {
-    let days = millis.div_euclid(86_400_000);
-    let rem = millis.rem_euclid(86_400_000);
+fn civil_from_days(days: i64) -> (i64, i64, i64) {
     let z = days + 719_468;
     let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
     let doe = z - era * 146_097;
@@ -34,14 +32,247 @@ fn format_iso_millis(millis: i64) -> String {
     let mp = (5 * doy + 2) / 153;
     let d = doy - (153 * mp + 2) / 5 + 1;
     let m = mp + if mp < 10 { 3 } else { -9 };
-    let year = y + i64::from(m <= 2);
-    format!(
-        "{year:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}.{:03}Z",
+    (y + i64::from(m <= 2), m, d)
+}
+
+fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
+    let y = year - i64::from(month <= 2);
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = y - era * 400;
+    let mp = month + if month > 2 { -3 } else { 9 };
+    let doy = (153 * mp + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
+fn days_in_month(year: i64, month: i64) -> i64 {
+    let (next_year, next_month) = if month == 12 {
+        (year + 1, 1)
+    } else {
+        (year, month + 1)
+    };
+    days_from_civil(next_year, next_month, 1) - days_from_civil(year, month, 1)
+}
+
+fn local_parts(millis: i64, offset_seconds: i32) -> (i64, i64, i64, i64, i64, i64, i64, i64) {
+    let local = millis + i64::from(offset_seconds) * 1000;
+    let days = local.div_euclid(86_400_000);
+    let rem = local.rem_euclid(86_400_000);
+    let (year, month, day) = civil_from_days(days);
+    (
+        year,
+        month,
+        day,
         rem / 3_600_000,
         (rem % 3_600_000) / 60_000,
         (rem % 60_000) / 1000,
-        rem % 1000
+        rem % 1000,
+        (days + 4).rem_euclid(7),
     )
+}
+
+fn local_to_millis(
+    year: i64,
+    month: i64,
+    day: i64,
+    hour: i64,
+    minute: i64,
+    second: i64,
+    millis: i64,
+    tz: &crate::timezone::TimeZoneData,
+) -> i64 {
+    let year = year + (month - 1).div_euclid(12);
+    let month = (month - 1).rem_euclid(12) + 1;
+    let naive = days_from_civil(year, month, 1) * 86_400_000
+        + (day - 1) * 86_400_000
+        + hour * 3_600_000
+        + minute * 60_000
+        + second * 1000
+        + millis;
+    let offset = tz.offset_at_millis(naive);
+    let candidate = naive - i64::from(offset) * 1000;
+    let adjusted = tz.offset_at_millis(candidate);
+    if adjusted == offset {
+        candidate
+    } else {
+        naive - i64::from(adjusted) * 1000
+    }
+}
+
+#[derive(Clone)]
+struct CalendarFields {
+    year: i64,
+    month: i64,
+    day: i64,
+    hour: i64,
+    minute: i64,
+    second: i64,
+    millis: i64,
+    weekday: i64,
+    day_of_year: i64,
+    zone_offset: i64,
+    dst_offset: i64,
+}
+
+fn calendar_fields(millis: i64, tz: &crate::timezone::TimeZoneData) -> CalendarFields {
+    let offset = tz.offset_at_millis(millis);
+    let (year, month, day, hour, minute, second, ms, weekday) = local_parts(millis, offset);
+    let day_of_year = days_from_civil(year, month, day) - days_from_civil(year, 1, 1) + 1;
+    let dst = tz
+        .type_at_seconds(millis.div_euclid(1000))
+        .filter(|t| t.is_dst)
+        .map_or(0, |_| tz.dst_savings());
+    CalendarFields {
+        year,
+        month,
+        day,
+        hour,
+        minute,
+        second,
+        millis: ms,
+        weekday,
+        day_of_year,
+        zone_offset: i64::from(offset) * 1000,
+        dst_offset: i64::from(dst) * 1000,
+    }
+}
+
+fn calendar_to_millis(fields: &CalendarFields, tz: &crate::timezone::TimeZoneData) -> i64 {
+    local_to_millis(
+        fields.year,
+        fields.month,
+        fields.day,
+        fields.hour,
+        fields.minute,
+        fields.second,
+        fields.millis,
+        tz,
+    )
+}
+
+fn calendar_set_field(fields: &mut CalendarFields, field: i32, value: i64) {
+    match field {
+        1 => fields.year = value,
+        2 => fields.month = value + 1,
+        5 | 6 => {
+            if field == 5 {
+                fields.day = value;
+            } else {
+                let start = days_from_civil(fields.year, 1, 1);
+                let (year, month, day) = civil_from_days(start + value - 1);
+                fields.year = year;
+                fields.month = month;
+                fields.day = day;
+            }
+        }
+        7 => {
+            let current = fields.weekday;
+            let delta = (value - current).rem_euclid(7);
+            let days = days_from_civil(fields.year, fields.month, fields.day) + delta;
+            let (year, month, day) = civil_from_days(days);
+            fields.year = year;
+            fields.month = month;
+            fields.day = day;
+        }
+        9 => {
+            let hour12 = fields.hour % 12;
+            fields.hour = if value == 1 { hour12 + 12 } else { hour12 };
+        }
+        10 => {
+            let pm = fields.hour >= 12;
+            let hour12 = value.rem_euclid(12);
+            fields.hour = if pm { hour12 + 12 } else { hour12 };
+        }
+        11 => fields.hour = value,
+        12 => fields.minute = value,
+        13 => fields.second = value,
+        14 => fields.millis = value,
+        _ => {}
+    }
+}
+
+fn calendar_add(fields: &mut CalendarFields, field: i32, amount: i64) {
+    match field {
+        1 => {
+            fields.year += amount;
+            let max = days_in_month(fields.year, fields.month);
+            fields.day = fields.day.clamp(1, max);
+        }
+        2 => {
+            let total = fields.year * 12 + (fields.month - 1) + amount;
+            fields.year = total.div_euclid(12);
+            fields.month = total.rem_euclid(12) + 1;
+            let max = days_in_month(fields.year, fields.month);
+            fields.day = fields.day.clamp(1, max);
+        }
+        5 | 6 | 7 | 10 | 11 | 12 | 13 | 14 => {
+            let unit = match field {
+                5 | 6 | 7 => 86_400_000,
+                10 | 11 => 3_600_000,
+                12 => 60_000,
+                13 => 1000,
+                _ => 1,
+            };
+            let naive = days_from_civil(fields.year, fields.month, fields.day) * 86_400_000
+                + fields.hour * 3_600_000
+                + fields.minute * 60_000
+                + fields.second * 1000
+                + fields.millis
+                + amount * unit;
+            let days = naive.div_euclid(86_400_000);
+            let rem = naive.rem_euclid(86_400_000);
+            let (year, month, day) = civil_from_days(days);
+            fields.year = year;
+            fields.month = month;
+            fields.day = day;
+            fields.hour = rem / 3_600_000;
+            fields.minute = (rem % 3_600_000) / 60_000;
+            fields.second = (rem % 60_000) / 1000;
+            fields.millis = rem % 1000;
+        }
+        _ => {}
+    }
+}
+
+fn calendar_timezone(vm: &mut Vm, cal: Value) -> crate::timezone::TimeZoneData {
+    if let Ok(obj) = vm.obj(cal) {
+        if let Some(tz) = obj.get("#timezone") {
+            if tz != Null {
+                return timezone_for_object(vm, tz);
+            }
+        }
+    }
+    vm.timezone()
+}
+
+fn timezone_for_object(vm: &mut Vm, tz: Value) -> crate::timezone::TimeZoneData {
+    if tz != Null {
+        if let Ok(obj) = vm.obj(tz) {
+            if let Some(id) = obj.get("#id") {
+                if id != Null {
+                    if let Ok(text) = vm.text(id) {
+                        return crate::timezone::for_id(text);
+                    }
+                }
+            }
+        }
+    }
+    vm.timezone()
+}
+
+fn timezone_object(vm: &mut Vm, id: &str) -> Result<Value> {
+    let data = crate::timezone::for_id(id);
+    let canonical = data.id().to_owned();
+    let tz = vm.intern("java/util/TimeZone", &canonical)?;
+    let value = vm.string(&canonical)?;
+    vm.set(tz, "#id", value)?;
+    Ok(tz)
+}
+
+fn default_timezone_object(vm: &mut Vm) -> Result<Value> {
+    let data = vm.timezone();
+    let id = data.id().to_owned();
+    timezone_object(vm, &id)
 }
 
 fn object_text_field(vm: &Vm, o: Value, key: &str) -> String {
@@ -2695,7 +2926,8 @@ pub fn call(
         }
         ("java/util/Date", "toString", _, []) => {
             let millis = vm.obj(o)?.get("#millis").map_or(0, |v| v.long().unwrap_or(0));
-            vm.string(&format_iso_millis(millis))?
+            let tz = vm.timezone();
+            vm.string(&crate::timezone::format_date_java(millis, &tz))?
         }
         ("java/util/Date", "equals", _, [other]) => {
             let left = vm.obj(o)?.get("#millis").map_or(0, |v| v.long().unwrap_or(0));
@@ -2715,12 +2947,16 @@ pub fn call(
             if vm.obj(o)?.get("#millis").is_none() {
                 vm.set(o, "#millis", J(0))?;
             }
+            if vm.obj(o)?.get("#timezone").is_none_or(|tz| tz == Null) {
+                let tz = default_timezone_object(vm)?;
+                vm.set(o, "#timezone", tz)?;
+            }
             Void
         }
         ("java/util/Calendar", "getInstance", _, []) => {
             let cal = vm.alloc("java/util/Calendar")?;
             vm.set(cal, "#millis", J(0))?;
-            let tz = vm.intern("java/util/TimeZone", "UTC")?;
+            let tz = default_timezone_object(vm)?;
             vm.set(cal, "#timezone", tz)?;
             cal
         }
@@ -2742,20 +2978,178 @@ pub fn call(
                     return Ok(Some(tz));
                 }
             }
-            vm.intern("java/util/TimeZone", "UTC")?
+            default_timezone_object(vm)?
         }
         ("java/util/Calendar", "setTimeZone", _, [tz]) => {
             vm.set(o, "#timezone", *tz)?;
             Void
         }
+        ("java/util/Calendar", "get", _, [I(field)]) => {
+            let millis = vm.obj(o)?.get("#millis").map_or(0, |v| v.long().unwrap_or(0));
+            let tz = calendar_timezone(vm, o);
+            let fields = calendar_fields(millis, &tz);
+            let value = match *field {
+                0 => i64::from(fields.year > 0),
+                1 => fields.year,
+                2 => fields.month - 1,
+                3 => (fields.day_of_year - 1) / 7 + 1,
+                4 => (fields.day - 1) / 7 + 1,
+                5 => fields.day,
+                6 => fields.day_of_year,
+                7 => fields.weekday + 1,
+                8 => (fields.day - 1) / 7 + 1,
+                9 => i64::from(fields.hour >= 12),
+                10 => fields.hour % 12,
+                11 => fields.hour,
+                12 => fields.minute,
+                13 => fields.second,
+                14 => fields.millis,
+                15 => fields.zone_offset,
+                16 => fields.dst_offset,
+                _ => 0,
+            };
+            I(value as i32)
+        }
+        ("java/util/Calendar", "set", _, [I(field), I(value)]) => {
+            let millis = vm.obj(o)?.get("#millis").map_or(0, |v| v.long().unwrap_or(0));
+            let tz = calendar_timezone(vm, o);
+            let mut fields = calendar_fields(millis, &tz);
+            calendar_set_field(&mut fields, *field, i64::from(*value));
+            let new_millis = calendar_to_millis(&fields, &tz);
+            vm.set(o, "#millis", J(new_millis))?;
+            Void
+        }
+        ("java/util/Calendar", "set", _, [I(year), I(month), I(day)]) => {
+            let millis = vm.obj(o)?.get("#millis").map_or(0, |v| v.long().unwrap_or(0));
+            let tz = calendar_timezone(vm, o);
+            let mut fields = calendar_fields(millis, &tz);
+            fields.year = i64::from(*year);
+            fields.month = i64::from(*month) + 1;
+            fields.day = i64::from(*day);
+            let new_millis = calendar_to_millis(&fields, &tz);
+            vm.set(o, "#millis", J(new_millis))?;
+            Void
+        }
+        ("java/util/Calendar", "set", _, [I(year), I(month), I(day), I(hour), I(minute)]) => {
+            let millis = vm.obj(o)?.get("#millis").map_or(0, |v| v.long().unwrap_or(0));
+            let tz = calendar_timezone(vm, o);
+            let mut fields = calendar_fields(millis, &tz);
+            fields.year = i64::from(*year);
+            fields.month = i64::from(*month) + 1;
+            fields.day = i64::from(*day);
+            fields.hour = i64::from(*hour);
+            fields.minute = i64::from(*minute);
+            let new_millis = calendar_to_millis(&fields, &tz);
+            vm.set(o, "#millis", J(new_millis))?;
+            Void
+        }
+        ("java/util/Calendar", "set", _, [I(year), I(month), I(day), I(hour), I(minute), I(second)]) => {
+            let millis = vm.obj(o)?.get("#millis").map_or(0, |v| v.long().unwrap_or(0));
+            let tz = calendar_timezone(vm, o);
+            let mut fields = calendar_fields(millis, &tz);
+            fields.year = i64::from(*year);
+            fields.month = i64::from(*month) + 1;
+            fields.day = i64::from(*day);
+            fields.hour = i64::from(*hour);
+            fields.minute = i64::from(*minute);
+            fields.second = i64::from(*second);
+            let new_millis = calendar_to_millis(&fields, &tz);
+            vm.set(o, "#millis", J(new_millis))?;
+            Void
+        }
+        ("java/util/Calendar", "add", _, [I(field), I(amount)]) => {
+            let millis = vm.obj(o)?.get("#millis").map_or(0, |v| v.long().unwrap_or(0));
+            let tz = calendar_timezone(vm, o);
+            let mut fields = calendar_fields(millis, &tz);
+            calendar_add(&mut fields, *field, i64::from(*amount));
+            let new_millis = calendar_to_millis(&fields, &tz);
+            vm.set(o, "#millis", J(new_millis))?;
+            Void
+        }
+        ("java/util/Calendar", "getActualMaximum" | "getMaximum", _, [I(field)]) => {
+            let millis = vm.obj(o)?.get("#millis").map_or(0, |v| v.long().unwrap_or(0));
+            let tz = calendar_timezone(vm, o);
+            let fields = calendar_fields(millis, &tz);
+            let value = match *field {
+                1 => 292_278_993,
+                2 => 11,
+                5 => days_in_month(fields.year, fields.month),
+                6 => {
+                    if days_in_month(fields.year, 2) == 29 { 366 } else { 365 }
+                }
+                7 => 7,
+                11 => 23,
+                12 | 13 => 59,
+                14 => 999,
+                15 => 18 * 3_600_000,
+                16 => i64::from(tz.dst_savings()) * 1000,
+                _ => 0,
+            };
+            I(value as i32)
+        }
+        ("java/util/Calendar", "getActualMinimum" | "getMinimum", _, [I(field)]) => {
+            let value = match *field {
+                1 => 1,
+                2 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 => 0,
+                _ => 0,
+            };
+            I(value)
+        }
+        ("java/util/Calendar", "getFirstDayOfWeek", _, []) => {
+            I(vm.obj(o)?.get("#firstDayOfWeek").map_or(1, |v| v.int().unwrap_or(1)))
+        }
+        ("java/util/Calendar", "setFirstDayOfWeek", _, [I(value)]) => {
+            vm.set(o, "#firstDayOfWeek", I(*value))?;
+            Void
+        }
+        ("java/util/Calendar", "getMinimalDaysInFirstWeek", _, []) => {
+            I(vm.obj(o)?.get("#minimalDays").map_or(1, |v| v.int().unwrap_or(1)))
+        }
+        ("java/util/Calendar", "setMinimalDaysInFirstWeek", _, [I(value)]) => {
+            vm.set(o, "#minimalDays", I(*value))?;
+            Void
+        }
+        ("java/util/Calendar", "isLenient", _, []) => {
+            I(vm.obj(o)?.get("#lenient").map_or(1, |v| v.int().unwrap_or(1)))
+        }
+        ("java/util/Calendar", "setLenient", _, [I(value)]) => {
+            vm.set(o, "#lenient", I(*value))?;
+            Void
+        }
+        ("java/util/Calendar", "clear", _, []) => {
+            vm.set(o, "#millis", J(0))?;
+            Void
+        }
+        ("java/util/Calendar", "clear", _, [I(_)]) => Void,
+        ("java/util/Calendar", "equals", _, [other]) => {
+            let left = vm.obj(o)?.get("#millis").map_or(0, |v| v.long().unwrap_or(0));
+            let right = if *other == Null { i64::MIN } else { vm.obj(*other)?.get("#millis").map_or(0, |v| v.long().unwrap_or(0)) };
+            I((*other != Null && left == right) as i32)
+        }
+        ("java/util/Calendar", "compareTo", _, [other]) => {
+            let left = vm.obj(o)?.get("#millis").map_or(0, |v| v.long().unwrap_or(0));
+            let right = vm.obj(*other)?.get("#millis").map_or(0, |v| v.long().unwrap_or(0));
+            I(left.cmp(&right) as i32)
+        }
+        ("java/util/Calendar", "hashCode", _, []) => {
+            let millis = vm.obj(o)?.get("#millis").map_or(0, |v| v.long().unwrap_or(0));
+            I((millis ^ (millis >> 32)) as i32)
+        }
         ("java/util/TimeZone", "getTimeZone", _, [id]) => {
             let id = vm.text(*id)?.to_owned();
-            let tz = vm.intern("java/util/TimeZone", &id)?;
-            let value = vm.string(&id)?;
-            vm.set(tz, "#id", value)?;
-            tz
+            timezone_object(vm, &id)?
         }
-        ("java/util/TimeZone", "getDefault", _, []) => vm.intern("java/util/TimeZone", "UTC")?,
+        ("java/util/TimeZone", "getDefault", _, []) => default_timezone_object(vm)?,
+        ("java/util/TimeZone", "setDefault", _, [tz]) => {
+            if *tz == Null {
+                let data = crate::timezone::local();
+                vm.set_timezone(data);
+            } else {
+                let data = timezone_for_object(vm, *tz);
+                vm.set_timezone(data);
+            }
+            Void
+        }
         ("java/util/TimeZone", "getID", _, []) => {
             if let Some(id) = vm.obj(o)?.get("#id") {
                 if id != Null {
@@ -2764,15 +3158,71 @@ pub fn call(
             }
             vm.string("UTC")?
         }
-        ("java/util/TimeZone", "getRawOffset", _, []) => I(0),
-        ("java/util/TimeZone", "getOffset", _, _) => I(0),
+        ("java/util/TimeZone", "setID", _, [id]) => {
+            let text = vm.text(*id)?.to_owned();
+            let value = vm.string(&text)?;
+            vm.set(o, "#id", value)?;
+            Void
+        }
+        ("java/util/TimeZone", "getRawOffset", _, []) => {
+            let tz = timezone_for_object(vm, o);
+            I(tz.raw_offset() * 1000)
+        }
+        ("java/util/TimeZone", "getOffset", _, [J(date)]) => {
+            let tz = timezone_for_object(vm, o);
+            I(tz.offset_at_millis(*date) * 1000)
+        }
+        ("java/util/TimeZone", "getOffset", _, [I(_era), I(year), I(month), I(day), I(_dow), I(ms)]) => {
+            let tz = timezone_for_object(vm, o);
+            let naive = days_from_civil(i64::from(*year), i64::from(*month) + 1, i64::from(*day)) * 86_400_000
+                + i64::from(*ms);
+            I(tz.offset_at_millis(naive) * 1000)
+        }
+        ("java/util/TimeZone", "getDSTSavings", _, []) => {
+            let tz = timezone_for_object(vm, o);
+            I(tz.dst_savings() * 1000)
+        }
+        ("java/util/TimeZone", "useDaylightTime" | "observesDaylightTime", _, []) => {
+            let tz = timezone_for_object(vm, o);
+            I(tz.use_daylight() as i32)
+        }
+        ("java/util/TimeZone", "inDaylightTime", _, [date]) => {
+            let millis = if *date == Null { 0 } else { vm.obj(*date)?.get("#millis").map_or(0, |v| v.long().unwrap_or(0)) };
+            let tz = timezone_for_object(vm, o);
+            I(tz.type_at_seconds(millis.div_euclid(1000)).is_some_and(|t| t.is_dst) as i32)
+        }
+        ("java/util/TimeZone", "getDisplayName", _, []) => {
+            let tz = timezone_for_object(vm, o);
+            vm.string(&tz.display_name(false, 1))?
+        }
+        ("java/util/TimeZone", "getDisplayName", _, [I(daylight)]) => {
+            let tz = timezone_for_object(vm, o);
+            vm.string(&tz.display_name(*daylight != 0, 1))?
+        }
+        ("java/util/TimeZone", "getDisplayName", _, [I(daylight), I(style)]) => {
+            let tz = timezone_for_object(vm, o);
+            vm.string(&tz.display_name(*daylight != 0, *style))?
+        }
+        ("java/util/TimeZone", "getDisplayName", _, [I(daylight), I(style), _locale]) => {
+            let tz = timezone_for_object(vm, o);
+            vm.string(&tz.display_name(*daylight != 0, *style))?
+        }
         ("java/util/TimeZone", "toString", _, []) => {
-            let id = vm.obj(o)?.get("#id").unwrap_or(Null);
-            if id != Null {
-                vm.string(&vm.text(id)?.to_owned())?
-            } else {
-                vm.string("UTC")?
+            let tz = timezone_for_object(vm, o);
+            vm.string(&tz.to_zone_info_string())?
+        }
+        ("java/util/TimeZone", "equals", _, [other]) => {
+            let left = timezone_for_object(vm, o).id().to_owned();
+            let right = if *other == Null { String::new() } else { timezone_for_object(vm, *other).id().to_owned() };
+            I((*other != Null && left == right) as i32)
+        }
+        ("java/util/TimeZone", "hashCode", _, []) => {
+            let id = timezone_for_object(vm, o).id().to_owned();
+            let mut hash = 0i32;
+            for c in id.encode_utf16() {
+                hash = hash.wrapping_mul(31).wrapping_add(c as i32);
             }
+            I(hash)
         }
         ("java/util/Calendar", "getTimeInMillis", _, []) => {
             J(vm.obj(o)?.get("#millis").map_or(0, |v| v.long().unwrap_or(0)))

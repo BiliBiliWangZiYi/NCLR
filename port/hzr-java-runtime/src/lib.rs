@@ -8,6 +8,7 @@ mod ir;
 mod math;
 mod nio;
 mod standard;
+pub mod timezone;
 mod vm;
 pub use class::{Classes, Method, Signature};
 pub use fs::VirtualFs;

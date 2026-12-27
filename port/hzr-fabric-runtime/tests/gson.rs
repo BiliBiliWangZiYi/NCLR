@@ -1,5 +1,5 @@
 use hzr_fabric_runtime::Host;
-use hzr_java_runtime::{Classes, Limits, Method, Vm};
+use hzr_java_runtime::{Classes, Limits, Method, Vm, timezone};
 use std::{fs, path::{Path, PathBuf}, process::Command, sync::atomic::{AtomicU64, Ordering}};
 
 fn find_gson_jar() -> Option<PathBuf> {
@@ -80,7 +80,9 @@ fn load_guest(root: &Path) -> (Host, Vm) {
         bytes: 64 * 1024 * 1024,
         depth: 128,
     };
-    (Host::default(), Vm::new(classes, limits))
+    let mut vm = Vm::new(classes, limits);
+    vm.set_timezone(timezone::for_id("Asia/Shanghai"));
+    (Host::default(), vm)
 }
 
 #[test]
@@ -99,6 +101,40 @@ fn gson_guest_matches_reference_behavior() {
         .unwrap();
     let actual = vm.text(value).unwrap().to_owned();
     let expected = include_str!("gson_expected.txt").trim_end_matches('\n');
+    assert_eq!(actual, expected);
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn gson_guest_matches_java_in_new_york_timezone() {
+    let Some(root) = compile_guest() else {
+        eprintln!("skipping Gson guest test: javac or Gson jar unavailable");
+        return;
+    };
+    let Some(jar) = find_gson_jar() else {
+        eprintln!("skipping Gson guest test: Gson jar unavailable");
+        return;
+    };
+    let classpath = std::env::join_paths([root.as_path(), jar.as_path()]).unwrap();
+    let output = Command::new("java")
+        .arg("-Duser.timezone=America/New_York")
+        .arg("-cp")
+        .arg(classpath)
+        .arg("GsonGuest")
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let expected = String::from_utf8(output.stdout).unwrap();
+    let (mut host, mut vm) = load_guest(&root);
+    vm.set_timezone(timezone::for_id("America/New_York"));
+    let value = vm
+        .call_static(
+            &mut host,
+            &Method::new("GsonGuest", "main", "()Ljava/lang/String;"),
+            &[],
+        )
+        .unwrap();
+    let actual = vm.text(value).unwrap().to_owned();
     assert_eq!(actual, expected);
     let _ = fs::remove_dir_all(&root);
 }

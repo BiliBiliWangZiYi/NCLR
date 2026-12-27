@@ -63,6 +63,12 @@ public class GsonGuest {
         }
     }
 
+    public static class NamedFactory implements TypeAdapterFactory {
+        @SuppressWarnings("unchecked")
+        public <T> TypeAdapter<T> create(Gson gson, TypeToken<T> type) { return null; }
+        public String toString() { return "NamedFactory"; }
+    }
+
     public static class CustomSerializer implements JsonSerializer<Custom> {
         public JsonElement serialize(Custom src, Type typeOfSrc, JsonSerializationContext context) {
             JsonObject o = new JsonObject();
@@ -1020,10 +1026,145 @@ public class GsonGuest {
         return hashes + "|" + gsonShape + "|" + blockAllErr + "|" + blockInaccessibleErr + "|" + publicOnly + "|" + privateCtorErr + "|" + liveOut + "|" + deepPrefix + ":" + deepLimitErr;
     }
 
+    static boolean isHexChar(char c) {
+        return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+    }
+
+    static String normalizeHashes(String text) {
+        StringBuilder out = new StringBuilder();
+        int i = 0;
+        while (i < text.length()) {
+            char c = text.charAt(i);
+            if (c == '@') {
+                int j = i + 1;
+                while (j < text.length() && isHexChar(text.charAt(j))) j++;
+                if (j > i + 1) {
+                    out.append("@H");
+                    i = j;
+                    continue;
+                }
+            }
+            out.append(c);
+            i++;
+        }
+        return out.toString();
+    }
+
+    public static String timezoneAndGsonToString() {
+        TimeZone local = TimeZone.getDefault();
+        String tzDefault = local.getID() + ":" + local.getRawOffset() + ":" + local.getOffset(0)
+                + ":" + local.getOffset(1234567890123L) + ":" + local.getDisplayName(false, TimeZone.SHORT, Locale.US)
+                + ":" + local.getDisplayName(false, TimeZone.LONG, Locale.US)
+                + ":" + local.getDSTSavings() + ":" + local.useDaylightTime();
+        TimeZone utc = TimeZone.getTimeZone("UTC");
+        String tzUtc = utc.getID() + ":" + utc.getRawOffset() + ":" + utc.getOffset(0) + ":" + utc.getDisplayName(false, TimeZone.SHORT, Locale.US);
+        TimeZone gmt8 = TimeZone.getTimeZone("GMT+08:00");
+        String tzGmt8 = gmt8.getID() + ":" + gmt8.getRawOffset() + ":" + gmt8.getOffset(0);
+        TimeZone ny = TimeZone.getTimeZone("America/New_York");
+        String tzNy = ny.getID() + ":" + ny.getRawOffset() + ":" + ny.getOffset(0) + ":" + ny.getOffset(1593561600000L)
+                + ":" + ny.getDisplayName(false, TimeZone.SHORT, Locale.US) + ":" + ny.getDisplayName(true, TimeZone.SHORT, Locale.US)
+                + ":" + ny.getDisplayName(false, TimeZone.LONG, Locale.US) + ":" + ny.getDisplayName(true, TimeZone.LONG, Locale.US)
+                + ":" + ny.getDSTSavings() + ":" + ny.useDaylightTime();
+        TimeZone invalid = TimeZone.getTimeZone("Invalid/Zone");
+        String tzInvalid = invalid.getID() + ":" + invalid.getRawOffset();
+        String dateString = new Date(0).toString();
+        Calendar cal = Calendar.getInstance();
+        cal.setTimeInMillis(0);
+        String calFields = cal.get(Calendar.YEAR) + ":" + cal.get(Calendar.MONTH) + ":" + cal.get(Calendar.DAY_OF_MONTH)
+                + ":" + cal.get(Calendar.HOUR_OF_DAY) + ":" + cal.get(Calendar.MINUTE) + ":" + cal.get(Calendar.SECOND)
+                + ":" + cal.getTimeZone().getID() + ":" + cal.get(Calendar.ZONE_OFFSET) + ":" + cal.get(Calendar.DST_OFFSET);
+        Calendar calAdd = Calendar.getInstance();
+        calAdd.setTimeInMillis(0);
+        calAdd.add(Calendar.HOUR_OF_DAY, 1);
+        long addHour = calAdd.getTimeInMillis();
+        calAdd.add(Calendar.DAY_OF_MONTH, 1);
+        long addDay = calAdd.getTimeInMillis();
+        Calendar calSet = Calendar.getInstance();
+        calSet.setTimeInMillis(0);
+        calSet.set(2000, Calendar.JANUARY, 2, 3, 4, 5);
+        long setMillis = calSet.getTimeInMillis();
+        Gson g = new Gson();
+        String patternZ = new GsonBuilder().setDateFormat("yyyy-MM-dd HH:mm:ss Z").create().toJson(new Date(0));
+        String patternz = new GsonBuilder().setDateFormat("yyyy-MM-dd HH:mm:ss z").create().toJson(new Date(0));
+        String patternzzzz = new GsonBuilder().setDateFormat("yyyy-MM-dd HH:mm:ss zzzz").create().toJson(new Date(0));
+        Gson gFull = new GsonBuilder().setDateFormat(java.text.DateFormat.FULL, java.text.DateFormat.FULL).create();
+        String styleFull = gFull.toJson(new Date(0));
+        Date styleFullBack = gFull.fromJson(styleFull, Date.class);
+        Gson gLongStyle = new GsonBuilder().setDateFormat(java.text.DateFormat.LONG, java.text.DateFormat.LONG).create();
+        String styleLong = gLongStyle.toJson(new Date(0));
+        Date styleLongBack = gLongStyle.fromJson(styleLong, Date.class);
+        String defaultDate = g.toJson(new Date(0));
+        Date defaultBack = g.fromJson(defaultDate, Date.class);
+        Date isoBack = g.fromJson("\"1970-01-01T00:00:00.000Z\"", Date.class);
+        Calendar localCal = Calendar.getInstance();
+        localCal.setTimeInMillis(0);
+        String localCalJson = g.toJson(localCal);
+        Calendar localCalBack = g.fromJson(localCalJson, Calendar.class);
+        String gsonDefault = normalizeHashes(new Gson().toString());
+        String gsonDefault2 = normalizeHashes(new Gson().toString());
+        String gsonBuilder = normalizeHashes(new GsonBuilder().create().toString());
+        String gsonBuilder2 = normalizeHashes(new GsonBuilder().create().toString());
+        String gsonNulls = normalizeHashes(new GsonBuilder().serializeNulls().create().toString());
+        String gsonNamed = normalizeHashes(new GsonBuilder().registerTypeAdapterFactory(new NamedFactory()).create().toString());
+        String gsonCreator = normalizeHashes(new GsonBuilder().registerTypeAdapter(Custom.class, new CustomCreator()).create().toString());
+        String gsonAdapter = normalizeHashes(new GsonBuilder().registerTypeAdapter(Custom.class, new CustomAdapter()).create().toString());
+        String gsonSerDeser = normalizeHashes(new GsonBuilder().registerTypeAdapter(Custom.class, new CustomSerializer())
+                .registerTypeAdapter(Custom.class, new CustomDeserializer()).create().toString());
+        String gsonHierarchy = normalizeHashes(new GsonBuilder().registerTypeHierarchyAdapter(Custom.class, new HierarchyAdapter()).create().toString());
+        String gsonDatePattern = normalizeHashes(new GsonBuilder().setDateFormat("yyyy-MM-dd").create().toString());
+        String gsonDateStyle = normalizeHashes(new GsonBuilder().setDateFormat(java.text.DateFormat.SHORT).create().toString());
+        String gsonLongString = normalizeHashes(new GsonBuilder().setLongSerializationPolicy(LongSerializationPolicy.STRING).create().toString());
+        String gsonMixed = normalizeHashes(new GsonBuilder().registerTypeAdapterFactory(new NamedFactory())
+                .registerTypeAdapter(Custom.class, new CustomAdapter()).create().toString());
+        Gson baseGson = new GsonBuilder().registerTypeAdapterFactory(new NamedFactory())
+                .registerTypeAdapter(Custom.class, new CustomCreator()).create();
+        String gsonNewBuilder = normalizeHashes(baseGson.newBuilder().serializeNulls().create().toString());
+        String gsonDefaultStyle = normalizeHashes(new GsonBuilder().setDateFormat(java.text.DateFormat.DEFAULT).create().toString());
+        Gson stableGson = new Gson();
+        boolean repeatStable = stableGson.toString().equals(stableGson.toString());
+        boolean rawDefaultStable = new Gson().toString().equals(new Gson().toString());
+        boolean rawBuilderDistinct = !new GsonBuilder().create().toString().equals(new GsonBuilder().create().toString());
+        boolean defaultStable = gsonDefault.equals(gsonDefault2);
+        boolean builderDistinct = !gsonBuilder.equals(gsonBuilder2);
+        boolean namedPresent = gsonNamed.contains("NamedFactory");
+        boolean creatorPresent = gsonCreator.contains("instanceCreators:{class GsonGuest$Custom=GsonGuest$CustomCreator@H}");
+        boolean adapterPresent = gsonAdapter.contains("com.google.gson.internal.bind.TypeAdapters$29@H");
+        boolean serDeserPresent = gsonSerDeser.contains("com.google.gson.internal.bind.TreeTypeAdapter$SingleTypeFactory@H");
+        boolean hierarchyPresent = gsonHierarchy.contains("Factory[typeHierarchy=GsonGuest$Custom,adapter=GsonGuest$HierarchyAdapter@H]");
+        boolean datePatternPresent = gsonDatePattern.contains("Factory[type=java.util.Date,adapter=DefaultDateTypeAdapter(yyyy-MM-dd)]");
+        boolean dateStylePresent = gsonDateStyle.contains("DefaultDateTypeAdapter(M/d/yy, h:mm:ss\u202fa)");
+        boolean longStringPresent = gsonLongString.contains("Factory[type=java.lang.Long+long,adapter=com.google.gson.internal.bind.TypeAdapters$14@H]");
+        boolean nullsPrefix = gsonNulls.startsWith("{serializeNulls:true,factories:[");
+        boolean mixedOrder = gsonMixed.indexOf("TypeAdapters$29@H") >= 0
+                && gsonMixed.indexOf("NamedFactory") >= 0
+                && gsonMixed.indexOf("TypeAdapters$29@H") < gsonMixed.indexOf("NamedFactory");
+        boolean newBuilderPreserves = gsonNewBuilder.startsWith("{serializeNulls:true,factories:[")
+                && gsonNewBuilder.contains("NamedFactory")
+                && gsonNewBuilder.contains("instanceCreators:{class GsonGuest$Custom=GsonGuest$CustomCreator@H}");
+        boolean defaultStyleNoCustom = !gsonDefaultStyle.contains("DefaultDateTypeAdapter(");
+        return tzDefault + "|" + tzUtc + "|" + tzGmt8 + "|" + tzNy + "|" + tzInvalid + "|" + dateString
+                + "|" + calFields + "|" + addHour + ":" + addDay + ":" + setMillis
+                + "|" + patternZ + "|" + patternz + "|" + patternzzzz + "|" + styleFull + ":" + styleFullBack.getTime()
+                + "|" + styleLong + ":" + styleLongBack.getTime() + "|" + defaultDate + ":" + defaultBack.getTime()
+                + ":" + isoBack.getTime() + "|" + localCalJson + ":" + localCalBack.getTimeInMillis()
+                + "|" + repeatStable + ":" + defaultStable + ":" + builderDistinct + ":" + namedPresent + ":" + creatorPresent
+                + ":" + adapterPresent + ":" + serDeserPresent + ":" + hierarchyPresent + ":" + datePatternPresent
+                + ":" + dateStylePresent + ":" + longStringPresent + ":" + nullsPrefix
+                + ":" + mixedOrder + ":" + newBuilderPreserves + ":" + defaultStyleNoCustom
+                + ":" + rawDefaultStable + ":" + rawBuilderDistinct
+                + "|" + gsonDefault + "|" + gsonBuilder + "|" + gsonNamed + "|" + gsonCreator + "|" + gsonAdapter
+                + "|" + gsonSerDeser + "|" + gsonHierarchy + "|" + gsonDatePattern + "|" + gsonDateStyle + "|" + gsonLongString;
+    }
+
+    public static void main(String[] args) throws Exception {
+        System.out.print(main());
+    }
+
     public static String main() throws Exception {
         return treeAndStream() + "##" + builderAndReflection() + "##" + customAdapters() + "##"
                 + genericsAndAnnotations() + "##" + builderOptions() + "##" + mapAndComplexKeys() + "##"
                 + treeApis() + "##" + streamDetails() + "##" + reflectionAndGenerics() + "##"
-                + builtinTypes() + "##" + builderMore() + "##" + edgeCases() + "##" + gsonGaps();
+                + builtinTypes() + "##" + builderMore() + "##" + edgeCases() + "##" + gsonGaps()
+                + "##" + timezoneAndGsonToString();
     }
 }

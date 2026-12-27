@@ -5505,9 +5505,729 @@ fn list_push_pair(vm: &mut Vm, object: Value, key: &str, first: Value, second: V
     list_set(vm, object, key, &values)
 }
 
+fn list_push_triple(
+    vm: &mut Vm,
+    object: Value,
+    key: &str,
+    first: Value,
+    second: Value,
+    third: Value,
+) -> Result<()> {
+    let mut values = list_get(vm, object, key);
+    values.push(first);
+    values.push(second);
+    values.push(third);
+    list_set(vm, object, key, &values)
+}
+
 fn copy_list_field(vm: &mut Vm, from: Value, to: Value, key: &str) -> Result<()> {
     let values = list_get(vm, from, key);
     list_set(vm, to, key, &values)
+}
+
+fn factory_identity_object(vm: &mut Vm, class: &str, key: &str, fresh: bool) -> Result<Value> {
+    let object = if fresh {
+        vm.alloc(class)?
+    } else {
+        vm.intern(class, key)?
+    };
+    let hash = vm.identity_hash(object)?;
+    let display = format!("{}@{}", class.replace('/', "."), format!("{hash:x}"));
+    let text = vm.string(&display)?;
+    vm.set(object, "#display", text)?;
+    Ok(object)
+}
+
+fn factory_display_object(
+    vm: &mut Vm,
+    class: &str,
+    key: &str,
+    fresh: bool,
+    display: &str,
+) -> Result<Value> {
+    let object = if fresh {
+        vm.alloc(class)?
+    } else {
+        vm.intern(class, key)?
+    };
+    let text = vm.string(display)?;
+    vm.set(object, "#display", text)?;
+    Ok(object)
+}
+
+fn static_adapter(vm: &mut Vm, class: &str, key: &str) -> Result<Value> {
+    factory_identity_object(vm, class, key, false)
+}
+
+fn static_factory(vm: &mut Vm, class: &str, key: &str) -> Result<Value> {
+    factory_identity_object(vm, class, key, false)
+}
+
+fn fresh_factory(vm: &mut Vm, class: &str) -> Result<Value> {
+    factory_identity_object(vm, class, "", true)
+}
+
+fn static_wrapper(vm: &mut Vm, class: &str, key: &str, display: &str) -> Result<Value> {
+    factory_display_object(vm, class, key, false, display)
+}
+
+fn fresh_wrapper(vm: &mut Vm, class: &str, display: &str) -> Result<Value> {
+    factory_display_object(vm, class, "", true, display)
+}
+
+fn java_class_to_string(vm: &Vm, name: &str) -> String {
+    if matches!(
+        name,
+        "boolean" | "byte" | "short" | "char" | "int" | "long" | "float" | "double" | "void"
+    ) {
+        return name.to_owned();
+    }
+    if name.starts_with('[') {
+        return format!("class {}", name.replace('/', "."));
+    }
+    let interface = vm
+        .classes
+        .class_access(name)
+        .is_some_and(|access| access & 0x0200 != 0)
+        || matches!(
+            name,
+            "java/util/List"
+                | "java/util/Map"
+                | "java/util/Set"
+                | "java/util/Collection"
+                | "java/lang/Iterable"
+                | "java/lang/Comparable"
+                | "java/io/Serializable"
+                | "java/lang/CharSequence"
+                | "java/lang/Runnable"
+                | "java/lang/reflect/Type"
+                | "java/lang/reflect/ParameterizedType"
+                | "java/lang/reflect/GenericArrayType"
+                | "java/lang/reflect/WildcardType"
+                | "java/lang/reflect/TypeVariable"
+        );
+    format!(
+        "{} {}",
+        if interface { "interface" } else { "class" },
+        name.replace('/', ".")
+    )
+}
+
+fn java_to_string(h: &mut Host, vm: &mut Vm, value: Value) -> Result<String> {
+    if value == Null {
+        return Ok("null".into());
+    }
+    if let Ok(obj) = vm.obj(value) {
+        if let Some(display) = obj.get("#display") {
+            if let Ok(text) = vm.text(display) {
+                return Ok(text.to_owned());
+            }
+        }
+    }
+    let class = vm.kind(value)?.to_owned();
+    match class.as_str() {
+        "java/lang/String" => return Ok(vm.text(value)?.to_owned()),
+        "java/lang/Class" => {
+            let name = vm.text(value)?.to_owned();
+            return Ok(java_class_to_string(vm, &name));
+        }
+        PARAMETERIZED_TYPE_IMPL
+        | PARAMETERIZED_TYPE
+        | GENERIC_ARRAY_TYPE_IMPL
+        | GENERIC_ARRAY_TYPE
+        | WILDCARD_TYPE_IMPL
+        | WILDCARD_TYPE
+        | TYPE_VARIABLE => {
+            if let Ok(ty) = type_from_value(vm, value) {
+                return Ok(ty.display());
+            }
+        }
+        _ => {}
+    }
+    if vm.is_assignable(h, &class, "java/lang/Enum") {
+        return enum_name_of(vm, value);
+    }
+    if let Some(desc) = find_method_desc(vm, &class, "toString", 0, None, Some(")Ljava/lang/String;")) {
+        let result = vm.call(h, value, &Method::new(&class, "toString", &desc), &[])?;
+        if result != Null && vm.kind(result).ok() == Some("java/lang/String") {
+            return Ok(vm.text(result)?.to_owned());
+        }
+    }
+    if let Ok(text) = vm.display(value) {
+        return Ok(text);
+    }
+    let hash = vm.identity_hash(value)?;
+    Ok(format!("{}@{hash:x}", class.replace('/', ".")))
+}
+
+fn us_date_time_pattern(date_style: i32, time_style: i32) -> String {
+    let date = match date_style {
+        0 => "EEEE, MMMM d, y",
+        1 => "MMMM d, y",
+        2 => "MMM d, y",
+        3 => "M/d/yy",
+        _ => "MMM d, y",
+    };
+    let time = match time_style {
+        0 => "h:mm:ss\u{202f}a zzzz",
+        1 => "h:mm:ss\u{202f}a z",
+        2 => "h:mm:ss\u{202f}a",
+        3 => "h:mm\u{202f}a",
+        _ => "h:mm:ss\u{202f}a",
+    };
+    format!("{date}, {time}")
+}
+
+fn push_factory_wrapper(
+    vm: &mut Vm,
+    list: &mut Vec<Value>,
+    class: &str,
+    key: &str,
+    display: &str,
+    fresh: bool,
+) -> Result<()> {
+    let object = if fresh {
+        fresh_wrapper(vm, class, display)?
+    } else {
+        static_wrapper(vm, class, key, display)?
+    };
+    list.push(object);
+    Ok(())
+}
+
+fn push_type_factory(
+    vm: &mut Vm,
+    list: &mut Vec<Value>,
+    adapter_class: &str,
+    adapter_key: &str,
+    type_name: &str,
+    null_safe: bool,
+    hierarchy: bool,
+) -> Result<()> {
+    let adapter = static_adapter(vm, adapter_class, adapter_key)?;
+    let adapter_text = vm.display(adapter)?;
+    let adapter_text = if null_safe {
+        format!("NullSafeTypeAdapter[{adapter_text}]")
+    } else {
+        adapter_text
+    };
+    let display = if hierarchy {
+        format!("Factory[typeHierarchy={type_name},adapter={adapter_text}]")
+    } else {
+        format!("Factory[type={type_name},adapter={adapter_text}]")
+    };
+    let key = format!("FACTORY:{type_name}:{adapter_key}:{null_safe}:{hierarchy}");
+    push_factory_wrapper(
+        vm,
+        list,
+        "com/google/gson/internal/bind/TypeAdapters$Factory",
+        &key,
+        &display,
+        false,
+    )
+}
+
+fn build_factory_list(h: &mut Host, vm: &mut Vm, gson: Value, default: bool) -> Result<()> {
+    let mut list: Vec<Value> = Vec::new();
+    let object_number = config_value(vm, gson, "#objectToNumberStrategy");
+    let object_number_name = enum_name_of(vm, object_number).unwrap_or_else(|_| "DOUBLE".into());
+    let number_number = config_value(vm, gson, "#numberToNumberStrategy");
+    let number_number_name =
+        enum_name_of(vm, number_number).unwrap_or_else(|_| "LAZILY_PARSED_NUMBER".into());
+    let long_policy = config_value(vm, gson, "#longSerializationPolicy");
+    let long_policy_name = enum_name_of(vm, long_policy).unwrap_or_else(|_| "DEFAULT".into());
+    let special = config_int(vm, gson, "#serializeSpecialFloatingPointValues", 0) != 0;
+    let expose = config_int(vm, gson, "#excludeFieldsWithoutExpose", 0) != 0;
+    let modifiers = config_int(vm, gson, "#excludeModifiers", 0x88);
+    let custom_excluder = config_int(vm, gson, "#customExcluder", 0) != 0;
+
+    let json_element_adapter = static_adapter(
+        vm,
+        "com/google/gson/internal/bind/JsonElementTypeAdapter",
+        "JsonElementTypeAdapter",
+    )?;
+    let json_element_text = vm.display(json_element_adapter)?;
+    push_factory_wrapper(
+        vm,
+        &mut list,
+        "com/google/gson/internal/bind/TypeAdapters$Factory",
+        "FACTORY:JSON_ELEMENT",
+        &format!("Factory[typeHierarchy=com.google.gson.JsonElement,adapter={json_element_text}]"),
+        false,
+    )?;
+
+    let object_factory = if object_number_name == "DOUBLE" {
+        static_factory(
+            vm,
+            "com/google/gson/internal/bind/ObjectTypeAdapter$1",
+            "DOUBLE_FACTORY",
+        )?
+    } else {
+        fresh_factory(vm, "com/google/gson/internal/bind/ObjectTypeAdapter$1")?
+    };
+    list.push(object_factory);
+
+    let excluder = if !expose && !custom_excluder && modifiers == 0x88 {
+        static_factory(vm, "com/google/gson/internal/Excluder", "DEFAULT")?
+    } else {
+        fresh_factory(vm, "com/google/gson/internal/Excluder")?
+    };
+    list.push(excluder);
+
+    let factory_order = list_get(vm, gson, "#factoryOrder");
+    for entry in factory_order.chunks_exact(3).rev() {
+        let kind = vm.text(entry[0]).unwrap_or("factory");
+        let ty = entry[1];
+        let object = entry[2];
+        if object == Null {
+            continue;
+        }
+        match kind {
+            "factory" => list.push(object),
+            "adapter" => {
+                let class = vm.kind(object)?.to_owned();
+                if vm.is_assignable(h, &class, TYPE_ADAPTER) {
+                    let wrapper = if default {
+                        static_factory(
+                            vm,
+                            "com/google/gson/internal/bind/TypeAdapters$29",
+                            &format!("ADAPTER:{}", ty.id().unwrap_or(0)),
+                        )?
+                    } else {
+                        fresh_factory(vm, "com/google/gson/internal/bind/TypeAdapters$29")?
+                    };
+                    list.push(wrapper);
+                } else if vm.is_assignable(h, &class, JSON_SERIALIZER)
+                    || vm.is_assignable(h, &class, JSON_DESERIALIZER)
+                {
+                    let wrapper = if default {
+                        static_factory(
+                            vm,
+                            "com/google/gson/internal/bind/TreeTypeAdapter$SingleTypeFactory",
+                            &format!("SERDESER:{}", ty.id().unwrap_or(0)),
+                        )?
+                    } else {
+                        fresh_factory(
+                            vm,
+                            "com/google/gson/internal/bind/TreeTypeAdapter$SingleTypeFactory",
+                        )?
+                    };
+                    list.push(wrapper);
+                } else {
+                    list.push(object);
+                }
+            }
+            "hierarchy_adapter" => {
+                let class = vm.kind(object)?.to_owned();
+                let base = type_from_value(vm, ty)
+                    .map(|ty| ty.display())
+                    .unwrap_or_else(|_| "java.lang.Object".into());
+                if vm.is_assignable(h, &class, TYPE_ADAPTER) {
+                    let adapter_text = java_to_string(h, vm, object)?;
+                    let display = format!("Factory[typeHierarchy={base},adapter={adapter_text}]");
+                    push_factory_wrapper(
+                        vm,
+                        &mut list,
+                        "com/google/gson/internal/bind/TypeAdapters$Factory",
+                        &format!("HIER:{base}:{}", object.id().unwrap_or(0)),
+                        &display,
+                        false,
+                    )?;
+                } else if vm.is_assignable(h, &class, JSON_SERIALIZER)
+                    || vm.is_assignable(h, &class, JSON_DESERIALIZER)
+                {
+                    let wrapper = if default {
+                        static_factory(
+                            vm,
+                            "com/google/gson/internal/bind/TreeTypeAdapter$SingleTypeFactory",
+                            &format!("HIER_SERDESER:{}", ty.id().unwrap_or(0)),
+                        )?
+                    } else {
+                        fresh_factory(
+                            vm,
+                            "com/google/gson/internal/bind/TreeTypeAdapter$SingleTypeFactory",
+                        )?
+                    };
+                    list.push(wrapper);
+                } else {
+                    list.push(object);
+                }
+            }
+            _ => list.push(object),
+        }
+    }
+    let hierarchy_order = list_get(vm, gson, "#hierarchyOrder");
+    for entry in hierarchy_order.chunks_exact(3).rev() {
+        let ty = entry[1];
+        let object = entry[2];
+        if object == Null {
+            continue;
+        }
+        let class = vm.kind(object)?.to_owned();
+        if vm.is_assignable(h, &class, TYPE_ADAPTER) {
+            let base = type_from_value(vm, ty)
+                .map(|ty| ty.display())
+                .unwrap_or_else(|_| "java.lang.Object".into());
+            let adapter_text = java_to_string(h, vm, object)?;
+            let display = format!("Factory[typeHierarchy={base},adapter={adapter_text}]");
+            push_factory_wrapper(
+                vm,
+                &mut list,
+                "com/google/gson/internal/bind/TypeAdapters$Factory",
+                &format!("HIER:{base}:{}", object.id().unwrap_or(0)),
+                &display,
+                false,
+            )?;
+        } else if vm.is_assignable(h, &class, JSON_SERIALIZER)
+            || vm.is_assignable(h, &class, JSON_DESERIALIZER)
+        {
+            let wrapper = if default {
+                static_factory(
+                    vm,
+                    "com/google/gson/internal/bind/TreeTypeAdapter$SingleTypeFactory",
+                    &format!("HIER_SERDESER:{}", ty.id().unwrap_or(0)),
+                )?
+            } else {
+                fresh_factory(
+                    vm,
+                    "com/google/gson/internal/bind/TreeTypeAdapter$SingleTypeFactory",
+                )?
+            };
+            list.push(wrapper);
+        } else {
+            list.push(object);
+        }
+    }
+
+    let pattern = config_value(vm, gson, "#datePattern");
+    let date_style = config_int(vm, gson, "#dateStyle", -1);
+    let time_style = config_int(vm, gson, "#timeStyle", -1);
+    let custom_date = if pattern != Null {
+        let pattern_text = vm.text(pattern)?.to_owned();
+        if pattern_text.trim().is_empty() {
+            None
+        } else {
+            Some(pattern_text)
+        }
+    } else if date_style >= 0 || time_style >= 0 {
+        let ds = if date_style < 0 { 2 } else { date_style };
+        let ts = if time_style < 0 { 2 } else { time_style };
+        if ds != 2 || ts != 2 {
+            Some(us_date_time_pattern(ds, ts))
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+    if let Some(pattern_text) = custom_date {
+        for type_name in ["java.util.Date", "java.sql.Timestamp", "java.sql.Date"] {
+            let display = format!(
+                "Factory[type={type_name},adapter=DefaultDateTypeAdapter({pattern_text})]"
+            );
+            push_factory_wrapper(
+                vm,
+                &mut list,
+                "com/google/gson/internal/bind/TypeAdapters$Factory",
+                &format!("DATE:{type_name}:{pattern_text}"),
+                &display,
+                false,
+            )?;
+        }
+    }
+
+    push_type_factory(
+        vm,
+        &mut list,
+        "com/google/gson/internal/bind/TypeAdapters$16",
+        "STRING",
+        "java.lang.String",
+        false,
+        false,
+    )?;
+    push_type_factory(
+        vm,
+        &mut list,
+        "com/google/gson/internal/bind/TypeAdapters$7",
+        "INTEGER",
+        "java.lang.Integer+int",
+        false,
+        false,
+    )?;
+    push_type_factory(
+        vm,
+        &mut list,
+        "com/google/gson/internal/bind/TypeAdapters$3",
+        "BOOLEAN",
+        "java.lang.Boolean+boolean",
+        false,
+        false,
+    )?;
+    push_type_factory(
+        vm,
+        &mut list,
+        "com/google/gson/internal/bind/TypeAdapters$5",
+        "BYTE",
+        "java.lang.Byte+byte",
+        false,
+        false,
+    )?;
+    push_type_factory(
+        vm,
+        &mut list,
+        "com/google/gson/internal/bind/TypeAdapters$6",
+        "SHORT",
+        "java.lang.Short+short",
+        false,
+        false,
+    )?;
+    let (long_class, long_key) = if long_policy_name == "STRING" {
+        ("com/google/gson/internal/bind/TypeAdapters$14", "LONG_STRING")
+    } else {
+        ("com/google/gson/internal/bind/TypeAdapters$13", "LONG")
+    };
+    push_type_factory(
+        vm,
+        &mut list,
+        long_class,
+        long_key,
+        "java.lang.Long+long",
+        false,
+        false,
+    )?;
+    let (double_key, float_key) = if special {
+        ("DOUBLE", "FLOAT")
+    } else {
+        ("DOUBLE_STRICT", "FLOAT_STRICT")
+    };
+    push_type_factory(
+        vm,
+        &mut list,
+        "com/google/gson/internal/bind/TypeAdapters$DoubleAdapter",
+        double_key,
+        "java.lang.Double+double",
+        false,
+        false,
+    )?;
+    push_type_factory(
+        vm,
+        &mut list,
+        "com/google/gson/internal/bind/TypeAdapters$FloatAdapter",
+        float_key,
+        "java.lang.Float+float",
+        false,
+        false,
+    )?;
+    let number_factory = if number_number_name == "LAZILY_PARSED_NUMBER" {
+        static_factory(
+            vm,
+            "com/google/gson/internal/bind/NumberTypeAdapter$1",
+            "LAZILY_PARSED_NUMBER",
+        )?
+    } else {
+        fresh_factory(vm, "com/google/gson/internal/bind/NumberTypeAdapter$1")?
+    };
+    list.push(number_factory);
+
+    for (class, key, type_name, null_safe) in [
+        (
+            "com/google/gson/internal/bind/TypeAdapters$8",
+            "ATOMIC_INTEGER",
+            "java.util.concurrent.atomic.AtomicInteger",
+            true,
+        ),
+        (
+            "com/google/gson/internal/bind/TypeAdapters$10",
+            "ATOMIC_BOOLEAN",
+            "java.util.concurrent.atomic.AtomicBoolean",
+            true,
+        ),
+        (
+            "com/google/gson/internal/bind/TypeAdapters$9",
+            "ATOMIC_LONG",
+            "java.util.concurrent.atomic.AtomicLong",
+            true,
+        ),
+        (
+            "com/google/gson/internal/bind/TypeAdapters$12",
+            "ATOMIC_LONG_ARRAY",
+            "java.util.concurrent.atomic.AtomicLongArray",
+            true,
+        ),
+        (
+            "com/google/gson/internal/bind/TypeAdapters$11",
+            "ATOMIC_INTEGER_ARRAY",
+            "java.util.concurrent.atomic.AtomicIntegerArray",
+            true,
+        ),
+        (
+            "com/google/gson/internal/bind/TypeAdapters$15",
+            "CHARACTER",
+            "java.lang.Character+char",
+            false,
+        ),
+        (
+            "com/google/gson/internal/bind/TypeAdapters$20",
+            "STRING_BUILDER",
+            "java.lang.StringBuilder",
+            false,
+        ),
+        (
+            "com/google/gson/internal/bind/TypeAdapters$21",
+            "STRING_BUFFER",
+            "java.lang.StringBuffer",
+            false,
+        ),
+        (
+            "com/google/gson/internal/bind/TypeAdapters$17",
+            "BIG_DECIMAL",
+            "java.math.BigDecimal",
+            false,
+        ),
+        (
+            "com/google/gson/internal/bind/TypeAdapters$18",
+            "BIG_INTEGER",
+            "java.math.BigInteger",
+            false,
+        ),
+        (
+            "com/google/gson/internal/bind/TypeAdapters$19",
+            "LAZILY_PARSED_NUMBER",
+            "com.google.gson.internal.LazilyParsedNumber",
+            false,
+        ),
+        (
+            "com/google/gson/internal/bind/TypeAdapters$22",
+            "URL",
+            "java.net.URL",
+            false,
+        ),
+        (
+            "com/google/gson/internal/bind/TypeAdapters$23",
+            "URI",
+            "java.net.URI",
+            false,
+        ),
+        (
+            "com/google/gson/internal/bind/TypeAdapters$25",
+            "UUID",
+            "java.util.UUID",
+            false,
+        ),
+        (
+            "com/google/gson/internal/bind/TypeAdapters$26",
+            "CURRENCY",
+            "java.util.Currency",
+            true,
+        ),
+        (
+            "com/google/gson/internal/bind/TypeAdapters$28",
+            "LOCALE",
+            "java.util.Locale",
+            false,
+        ),
+    ] {
+        push_type_factory(vm, &mut list, class, key, type_name, null_safe, false)?;
+    }
+    push_type_factory(
+        vm,
+        &mut list,
+        "com/google/gson/internal/bind/TypeAdapters$24",
+        "INET_ADDRESS",
+        "java.net.InetAddress",
+        false,
+        true,
+    )?;
+    push_type_factory(
+        vm,
+        &mut list,
+        "com/google/gson/internal/bind/TypeAdapters$2",
+        "BIT_SET",
+        "java.util.BitSet",
+        true,
+        false,
+    )?;
+    list.push(static_wrapper(
+        vm,
+        "com/google/gson/internal/bind/DefaultDateTypeAdapter$1",
+        "DEFAULT_STYLE_FACTORY",
+        "DefaultDateTypeAdapter#DEFAULT_STYLE_FACTORY",
+    )?);
+    push_type_factory(
+        vm,
+        &mut list,
+        "com/google/gson/internal/bind/TypeAdapters$27",
+        "CALENDAR",
+        "java.util.Calendar+java.util.GregorianCalendar",
+        false,
+        false,
+    )?;
+    list.push(static_factory(
+        vm,
+        "com/google/gson/internal/bind/JavaTimeTypeAdapters$14",
+        "JAVA_TIME",
+    )?);
+    list.push(static_factory(
+        vm,
+        "com/google/gson/internal/sql/SqlTimeTypeAdapter$1",
+        "SQL_TIME",
+    )?);
+    list.push(static_factory(
+        vm,
+        "com/google/gson/internal/sql/SqlDateTypeAdapter$1",
+        "SQL_DATE",
+    )?);
+    list.push(static_factory(
+        vm,
+        "com/google/gson/internal/sql/SqlTimestampTypeAdapter$1",
+        "SQL_TIMESTAMP",
+    )?);
+    list.push(static_factory(
+        vm,
+        "com/google/gson/internal/bind/ArrayTypeAdapter$1",
+        "ARRAY",
+    )?);
+    push_type_factory(
+        vm,
+        &mut list,
+        "com/google/gson/internal/bind/TypeAdapters$1",
+        "CLASS",
+        "java.lang.Class",
+        true,
+        false,
+    )?;
+    let fresh_tail = !default;
+    for class in [
+        "com/google/gson/internal/bind/CollectionTypeAdapterFactory",
+        "com/google/gson/internal/bind/MapTypeAdapterFactory",
+        "com/google/gson/internal/bind/JsonAdapterAnnotationTypeAdapterFactory",
+    ] {
+        let object = if fresh_tail {
+            fresh_factory(vm, class)?
+        } else {
+            static_factory(vm, class, "DEFAULT")?
+        };
+        list.push(object);
+    }
+    list.push(static_factory(
+        vm,
+        "com/google/gson/internal/bind/EnumTypeAdapter$1",
+        "ENUM",
+    )?);
+    let reflective = if fresh_tail {
+        fresh_factory(vm, "com/google/gson/internal/bind/ReflectiveTypeAdapterFactory")?
+    } else {
+        static_factory(
+            vm,
+            "com/google/gson/internal/bind/ReflectiveTypeAdapterFactory",
+            "DEFAULT",
+        )?
+    };
+    list.push(reflective);
+
+    let list_value = vm.sequence("java/util/ArrayList", &list)?;
+    vm.set(gson, "#factoryList", list_value)?;
+    Ok(())
 }
 
 fn gson_defaults(vm: &mut Vm, object: Value) -> Result<()> {
@@ -5532,6 +6252,7 @@ fn gson_defaults(vm: &mut Vm, object: Value) -> Result<()> {
     vm.set(object, "#version", D(0.0))?;
     vm.set(object, "#excludeFieldsWithoutExpose", I(0))?;
     vm.set(object, "#excludeModifiers", I(0x88))?;
+    vm.set(object, "#customExcluder", I(0))?;
     vm.set(object, "#fieldNamingStrategy", identity)?;
     vm.set(object, "#datePattern", Null)?;
     vm.set(object, "#dateStyle", I(-1))?;
@@ -5549,6 +6270,9 @@ fn gson_defaults(vm: &mut Vm, object: Value) -> Result<()> {
         "#adapters",
         "#hierarchyAdapters",
         "#reflectionFilters",
+        "#factoryList",
+        "#factoryOrder",
+        "#hierarchyOrder",
     ] {
         let list = vm.sequence("java/util/ArrayList", &[])?;
         vm.set(object, key, list)?;
@@ -5572,6 +6296,7 @@ fn copy_config(vm: &mut Vm, from: Value, to: Value) -> Result<()> {
         "#version",
         "#excludeFieldsWithoutExpose",
         "#excludeModifiers",
+        "#customExcluder",
         "#fieldNamingStrategy",
         "#datePattern",
         "#dateStyle",
@@ -5594,6 +6319,8 @@ fn copy_config(vm: &mut Vm, from: Value, to: Value) -> Result<()> {
         "#adapters",
         "#hierarchyAdapters",
         "#reflectionFilters",
+        "#factoryOrder",
+        "#hierarchyOrder",
     ] {
         copy_list_field(vm, from, to, key)?;
     }
@@ -6896,14 +7623,113 @@ fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
     era * 146_097 + doe - 719_468
 }
 
-fn format_date_millis(millis: i64, pattern: Option<&str>) -> String {
-    let days = millis.div_euclid(86_400_000);
-    let rem = millis.rem_euclid(86_400_000);
+fn local_parts(millis: i64, offset_seconds: i32) -> (i64, i64, i64, i64, i64, i64, i64, i64) {
+    let local = millis + i64::from(offset_seconds) * 1000;
+    let days = local.div_euclid(86_400_000);
+    let rem = local.rem_euclid(86_400_000);
     let (year, month, day) = civil_from_days(days);
-    let hour = rem / 3_600_000;
-    let minute = (rem % 3_600_000) / 60_000;
-    let second = (rem % 60_000) / 1000;
-    let ms = rem % 1000;
+    (
+        year,
+        month,
+        day,
+        rem / 3_600_000,
+        (rem % 3_600_000) / 60_000,
+        (rem % 60_000) / 1000,
+        rem % 1000,
+        (days + 4).rem_euclid(7),
+    )
+}
+
+fn local_to_millis(
+    year: i64,
+    month: i64,
+    day: i64,
+    hour: i64,
+    minute: i64,
+    second: i64,
+    millis: i64,
+    tz: &hzr_java_runtime::timezone::TimeZoneData,
+) -> i64 {
+    let year = year + (month - 1).div_euclid(12);
+    let month = (month - 1).rem_euclid(12) + 1;
+    let naive = days_from_civil(year, month, 1) * 86_400_000
+        + (day - 1) * 86_400_000
+        + hour * 3_600_000
+        + minute * 60_000
+        + second * 1000
+        + millis;
+    let offset = tz.offset_at_millis(naive);
+    let candidate = naive - i64::from(offset) * 1000;
+    let adjusted = tz.offset_at_millis(candidate);
+    if adjusted == offset {
+        candidate
+    } else {
+        naive - i64::from(adjusted) * 1000
+    }
+}
+
+fn format_offset(offset_seconds: i32, colon: bool, z_for_zero: bool) -> String {
+    if offset_seconds == 0 && z_for_zero {
+        return "Z".into();
+    }
+    let sign = if offset_seconds < 0 { '-' } else { '+' };
+    let abs = offset_seconds.unsigned_abs();
+    let hours = abs / 3600;
+    let minutes = (abs % 3600) / 60;
+    if colon {
+        format!("{sign}{hours:02}:{minutes:02}")
+    } else {
+        format!("{sign}{hours:02}{minutes:02}")
+    }
+}
+
+fn format_offset_x(offset_seconds: i32, count: usize) -> String {
+    if offset_seconds == 0 {
+        return "Z".into();
+    }
+    let sign = if offset_seconds < 0 { '-' } else { '+' };
+    let abs = offset_seconds.unsigned_abs();
+    let hours = abs / 3600;
+    let minutes = (abs % 3600) / 60;
+    match count {
+        1 if minutes == 0 => format!("{sign}{hours:02}"),
+        1 => format!("{sign}{hours:02}{minutes:02}"),
+        2 => format!("{sign}{hours:02}{minutes:02}"),
+        _ => format!("{sign}{hours:02}:{minutes:02}"),
+    }
+}
+
+fn timezone_value(vm: &mut Vm, id: &str) -> Result<Value> {
+    let data = hzr_java_runtime::timezone::for_id(id);
+    let canonical = data.id().to_owned();
+    let tz = vm.intern("java/util/TimeZone", &canonical)?;
+    let value = vm.string(&canonical)?;
+    vm.set(tz, "#id", value)?;
+    Ok(tz)
+}
+
+fn calendar_timezone(vm: &mut Vm, cal: Value) -> hzr_java_runtime::timezone::TimeZoneData {
+    let id = vm
+        .obj(cal)
+        .ok()
+        .and_then(|obj| obj.get("#timezone"))
+        .filter(|tz| *tz != Null)
+        .and_then(|tz| vm.obj(tz).ok().and_then(|obj| obj.get("#id")))
+        .filter(|id| *id != Null)
+        .and_then(|id| vm.text(id).ok().map(str::to_owned));
+    if let Some(id) = id {
+        return hzr_java_runtime::timezone::for_id(&id);
+    }
+    vm.timezone()
+}
+
+fn format_date_millis(
+    millis: i64,
+    pattern: Option<&str>,
+    tz: &hzr_java_runtime::timezone::TimeZoneData,
+) -> String {
+    let offset = tz.offset_at_millis(millis);
+    let (year, month, day, hour, minute, second, ms, weekday) = local_parts(millis, offset);
     let pattern = pattern.unwrap_or("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'");
     let mut out = String::new();
     let mut chars = pattern.chars().peekable();
@@ -6921,7 +7747,6 @@ fn format_date_millis(millis: i64, pattern: Option<&str>) -> String {
         while chars.peek() == Some(&c) {
             token.push(chars.next().unwrap());
         }
-        let weekday = (days + 4).rem_euclid(7) as usize;
         let hour12 = if hour % 12 == 0 { 12 } else { hour % 12 };
         match token.as_str() {
             "yyyy" => out.push_str(&format!("{year:04}")),
@@ -6932,8 +7757,8 @@ fn format_date_millis(millis: i64, pattern: Option<&str>) -> String {
             "M" => out.push_str(&format!("{month}")),
             "dd" => out.push_str(&format!("{day:02}")),
             "d" => out.push_str(&format!("{day}")),
-            "EEEE" => out.push_str(weekday_name(weekday, true)),
-            "EEE" => out.push_str(weekday_name(weekday, false)),
+            "EEEE" => out.push_str(weekday_name(weekday as usize, true)),
+            "EEE" => out.push_str(weekday_name(weekday as usize, false)),
             "HH" => out.push_str(&format!("{hour:02}")),
             "H" => out.push_str(&format!("{hour}")),
             "hh" => out.push_str(&format!("{hour12:02}")),
@@ -6944,17 +7769,202 @@ fn format_date_millis(millis: i64, pattern: Option<&str>) -> String {
             "s" => out.push_str(&format!("{second}")),
             "SSS" => out.push_str(&format!("{ms:03}")),
             "a" => out.push_str(if hour < 12 { "AM" } else { "PM" }),
-            "Z" => out.push_str("+0000"),
+            "Z" => out.push_str(&format_offset(offset, false, false)),
+            "X" => out.push_str(&format_offset_x(offset, 1)),
+            "XX" => out.push_str(&format_offset_x(offset, 2)),
+            "XXX" => out.push_str(&format_offset_x(offset, 3)),
+            "z" | "zz" | "zzz" => {
+                let dst = tz
+                    .type_at_seconds(millis.div_euclid(1000))
+                    .is_some_and(|t| t.is_dst);
+                out.push_str(&tz.display_name(dst, 0));
+            }
+            "zzzz" => {
+                let dst = tz
+                    .type_at_seconds(millis.div_euclid(1000))
+                    .is_some_and(|t| t.is_dst);
+                out.push_str(&tz.display_name(dst, 1));
+            }
             _ => out.push_str(&token),
         }
     }
     out
 }
 
-fn parse_date_millis(text: &str, pattern: Option<&str>) -> Option<i64> {
+fn read_digits(text: &str, at: usize, min: usize, max: usize) -> Option<(i64, usize)> {
+    let bytes = text.as_bytes();
+    let mut end = at;
+    while end < bytes.len() && end - at < max && bytes[end].is_ascii_digit() {
+        end += 1;
+    }
+    if end - at < min {
+        return None;
+    }
+    Some((text.get(at..end)?.parse::<i64>().ok()?, end))
+}
+
+fn parse_month_at(text: &str, at: usize) -> Option<(i64, usize)> {
+    let rest = text.get(at..)?;
+    const NAMES: [(&str, i64); 12] = [
+        ("January", 1),
+        ("February", 2),
+        ("March", 3),
+        ("April", 4),
+        ("May", 5),
+        ("June", 6),
+        ("July", 7),
+        ("August", 8),
+        ("September", 9),
+        ("October", 10),
+        ("November", 11),
+        ("December", 12),
+    ];
+    let mut best: Option<(usize, i64)> = None;
+    for (name, month) in NAMES {
+        for candidate in [name, &name[..3]] {
+            if rest.len() >= candidate.len()
+                && rest[..candidate.len()].eq_ignore_ascii_case(candidate)
+                && best.is_none_or(|(len, _)| candidate.len() > len)
+            {
+                best = Some((candidate.len(), month));
+            }
+        }
+    }
+    best.map(|(len, month)| (month, at + len))
+}
+
+fn parse_weekday_at(text: &str, at: usize) -> Option<usize> {
+    let rest = text.get(at..)?;
+    const NAMES: [(&str, &str); 7] = [
+        ("Sunday", "Sun"),
+        ("Monday", "Mon"),
+        ("Tuesday", "Tue"),
+        ("Wednesday", "Wed"),
+        ("Thursday", "Thu"),
+        ("Friday", "Fri"),
+        ("Saturday", "Sat"),
+    ];
+    let mut best: Option<usize> = None;
+    for (full, short) in NAMES {
+        for candidate in [full, short] {
+            if rest.len() >= candidate.len()
+                && rest[..candidate.len()].eq_ignore_ascii_case(candidate)
+                && best.is_none_or(|len| candidate.len() > len)
+            {
+                best = Some(candidate.len());
+            }
+        }
+    }
+    best.map(|len| at + len)
+}
+
+fn parse_ampm_at(text: &str, at: usize) -> Option<(bool, usize)> {
+    let rest = text.get(at..)?;
+    if rest.len() >= 2 {
+        let candidate = &rest[..2];
+        if candidate.eq_ignore_ascii_case("AM") {
+            return Some((false, at + 2));
+        }
+        if candidate.eq_ignore_ascii_case("PM") {
+            return Some((true, at + 2));
+        }
+    }
+    None
+}
+
+fn parse_offset_at(text: &str, at: usize) -> Option<(i32, usize)> {
+    let bytes = text.as_bytes();
+    let first = *bytes.get(at)?;
+    if first == b'Z' || first == b'z' {
+        return Some((0, at + 1));
+    }
+    if first != b'+' && first != b'-' {
+        return None;
+    }
+    let sign = if first == b'-' { -1 } else { 1 };
+    let rest = text.get(at + 1..)?;
+    let mut digits = String::new();
+    let mut consumed = 0usize;
+    for (index, ch) in rest.char_indices() {
+        if ch.is_ascii_digit() {
+            digits.push(ch);
+            consumed = index + ch.len_utf8();
+        } else if ch == ':' && digits.len() == 2 {
+            consumed = index + 1;
+        } else {
+            break;
+        }
+    }
+    let (hours, minutes) = match digits.len() {
+        2 => (digits.parse::<i32>().ok()?, 0),
+        4 => (
+            digits[..2].parse::<i32>().ok()?,
+            digits[2..].parse::<i32>().ok()?,
+        ),
+        _ => return None,
+    };
+    if hours > 23 || minutes > 59 {
+        return None;
+    }
+    Some((sign * (hours * 3600 + minutes * 60), at + 1 + consumed))
+}
+
+fn parse_zone_name(
+    text: &str,
+    at: usize,
+    tz: &hzr_java_runtime::timezone::TimeZoneData,
+) -> Option<(i32, usize)> {
+    let rest = text.get(at..)?;
+    if rest.len() >= 3 {
+        let prefix = &rest[..3];
+        if prefix.eq_ignore_ascii_case("GMT") || prefix.eq_ignore_ascii_case("UTC") {
+            let after = &rest[3..];
+            if after.is_empty() || after.starts_with(|c: char| !c.is_ascii_alphanumeric()) {
+                if let Some((offset, consumed)) = parse_offset_at(rest, 3) {
+                    return Some((offset, at + consumed));
+                }
+                if after.is_empty() || after.starts_with(|c: char| !c.is_ascii_alphanumeric()) {
+                    return Some((0, at + 3));
+                }
+            }
+        }
+    }
+    let mut candidates: Vec<(String, i32)> = Vec::new();
+    candidates.push(("Coordinated Universal Time".into(), 0));
+    candidates.push(("Greenwich Mean Time".into(), 0));
+    candidates.push(("UTC".into(), 0));
+    candidates.push(("GMT".into(), 0));
+    for (name, offset) in tz.abbreviations() {
+        candidates.push((name, offset));
+    }
+    let raw = tz.raw_offset();
+    let dst = raw + tz.dst_savings();
+    for (daylight, offset) in [(false, raw), (true, dst)] {
+        for style in [0, 1] {
+            let name = tz.display_name(daylight, style);
+            if !name.is_empty() {
+                candidates.push((name, offset));
+            }
+        }
+    }
+    candidates.sort_by_key(|(name, _)| std::cmp::Reverse(name.len()));
+    for (name, offset) in candidates {
+        if rest.len() >= name.len() && rest[..name.len()].eq_ignore_ascii_case(&name) {
+            return Some((offset, at + name.len()));
+        }
+    }
+    None
+}
+
+fn parse_date_millis(
+    text: &str,
+    pattern: Option<&str>,
+    tz: &hzr_java_runtime::timezone::TimeZoneData,
+) -> Option<i64> {
     if let Ok(millis) = text.parse::<i64>() {
         return Some(millis);
     }
+    let normalized = text.replace('\u{202f}', " ");
     let pattern = pattern.unwrap_or("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'");
     let mut year = 1970i64;
     let mut month = 1i64;
@@ -6963,8 +7973,10 @@ fn parse_date_millis(text: &str, pattern: Option<&str>) -> Option<i64> {
     let mut minute = 0i64;
     let mut second = 0i64;
     let mut millis = 0i64;
+    let mut ampm: Option<bool> = None;
+    let mut explicit_offset: Option<i32> = None;
     let mut at = 0usize;
-    let bytes = text.as_bytes();
+    let bytes = normalized.as_bytes();
     let mut tokens = pattern.chars().peekable();
     while let Some(c) = tokens.next() {
         if c == '\'' {
@@ -6984,44 +7996,141 @@ fn parse_date_millis(text: &str, pattern: Option<&str>) -> Option<i64> {
         while tokens.peek() == Some(&c) {
             token.push(tokens.next().unwrap());
         }
-        let width = match token.as_str() {
-            "yyyy" => 4,
-            "yy" | "MM" | "dd" | "HH" | "mm" | "ss" => 2,
-            "SSS" => 3,
-            "Z" => 0,
+        match token.as_str() {
+            "yyyy" => {
+                let (value, next) = read_digits(&normalized, at, 4, 4)?;
+                year = value;
+                at = next;
+            }
+            "yy" => {
+                let (value, next) = read_digits(&normalized, at, 2, 2)?;
+                year = if value >= 46 { 1900 + value } else { 2000 + value };
+                at = next;
+            }
+            "MMMM" | "MMM" => {
+                let (value, next) = parse_month_at(&normalized, at)?;
+                month = value;
+                at = next;
+            }
+            "MM" => {
+                let (value, next) = read_digits(&normalized, at, 2, 2)?;
+                month = value;
+                at = next;
+            }
+            "M" => {
+                let (value, next) = read_digits(&normalized, at, 1, 2)?;
+                month = value;
+                at = next;
+            }
+            "dd" => {
+                let (value, next) = read_digits(&normalized, at, 2, 2)?;
+                day = value;
+                at = next;
+            }
+            "d" => {
+                let (value, next) = read_digits(&normalized, at, 1, 2)?;
+                day = value;
+                at = next;
+            }
+            "EEEE" | "EEE" => {
+                at = parse_weekday_at(&normalized, at)?;
+            }
+            "HH" => {
+                let (value, next) = read_digits(&normalized, at, 2, 2)?;
+                hour = value;
+                at = next;
+            }
+            "H" => {
+                let (value, next) = read_digits(&normalized, at, 1, 2)?;
+                hour = value;
+                at = next;
+            }
+            "hh" => {
+                let (value, next) = read_digits(&normalized, at, 2, 2)?;
+                hour = value;
+                at = next;
+            }
+            "h" => {
+                let (value, next) = read_digits(&normalized, at, 1, 2)?;
+                hour = value;
+                at = next;
+            }
+            "mm" => {
+                let (value, next) = read_digits(&normalized, at, 2, 2)?;
+                minute = value;
+                at = next;
+            }
+            "m" => {
+                let (value, next) = read_digits(&normalized, at, 1, 2)?;
+                minute = value;
+                at = next;
+            }
+            "ss" => {
+                let (value, next) = read_digits(&normalized, at, 2, 2)?;
+                second = value;
+                at = next;
+            }
+            "s" => {
+                let (value, next) = read_digits(&normalized, at, 1, 2)?;
+                second = value;
+                at = next;
+            }
+            "SSS" => {
+                let (value, next) = read_digits(&normalized, at, 3, 3)?;
+                millis = value;
+                at = next;
+            }
+            "S" => {
+                let (value, next) = read_digits(&normalized, at, 1, 3)?;
+                let digits = next - at;
+                millis = value * 10i64.pow((3 - digits) as u32);
+                at = next;
+            }
+            "a" => {
+                let (value, next) = parse_ampm_at(&normalized, at)?;
+                ampm = Some(value);
+                at = next;
+            }
+            "Z" => {
+                let (offset, next) = parse_offset_at(&normalized, at)?;
+                explicit_offset = Some(offset);
+                at = next;
+            }
+            "X" | "XX" | "XXX" => {
+                let (offset, next) = parse_offset_at(&normalized, at)?;
+                explicit_offset = Some(offset);
+                at = next;
+            }
+            "z" | "zz" | "zzz" | "zzzz" => {
+                let (offset, next) = parse_zone_name(&normalized, at, tz)?;
+                explicit_offset = Some(offset);
+                at = next;
+            }
             _ => {
                 if bytes.get(at).copied() == Some(c as u8) {
                     at += 1;
-                    continue;
+                } else {
+                    return None;
                 }
-                return None;
             }
-        };
-        if token == "Z" {
-            if matches!(bytes.get(at), Some(b'Z' | b'z')) {
-                at += 1;
-            } else if matches!(bytes.get(at), Some(b'+' | b'-')) {
-                at += 6;
-            }
-            continue;
-        }
-        let end = at + width;
-        let value = text.get(at..end)?.parse::<i64>().ok()?;
-        at = end;
-        match token.as_str() {
-            "yyyy" => year = value,
-            "yy" => year = if value >= 46 { 1900 + value } else { 2000 + value },
-            "MM" => month = value,
-            "dd" => day = value,
-            "HH" => hour = value,
-            "mm" => minute = value,
-            "ss" => second = value,
-            "SSS" => millis = value,
-            _ => {}
         }
     }
-    let days = days_from_civil(year, month, day);
-    Some(days * 86_400_000 + hour * 3_600_000 + minute * 60_000 + second * 1000 + millis)
+    if at != normalized.len() {
+        return None;
+    }
+    if let Some(pm) = ampm {
+        hour = (hour % 12) + if pm { 12 } else { 0 };
+    }
+    let naive = days_from_civil(year, month, day) * 86_400_000
+        + hour * 3_600_000
+        + minute * 60_000
+        + second * 1000
+        + millis;
+    Some(if let Some(offset) = explicit_offset {
+        naive - i64::from(offset) * 1000
+    } else {
+        local_to_millis(year, month, day, hour, minute, second, millis, tz)
+    })
 }
 
 fn month_name(month: i64, full: bool) -> &'static str {
@@ -7044,7 +8153,14 @@ fn weekday_name(weekday: usize, full: bool) -> &'static str {
     if full { FULL[weekday % 7] } else { SHORT[weekday % 7] }
 }
 
-fn format_time_12(hour: i64, minute: i64, second: i64, style: i32) -> String {
+fn format_time_12(
+    hour: i64,
+    minute: i64,
+    second: i64,
+    style: i32,
+    millis: i64,
+    tz: &hzr_java_runtime::timezone::TimeZoneData,
+) -> String {
     let hour12 = if hour % 12 == 0 { 12 } else { hour % 12 };
     let ampm = if hour < 12 { "AM" } else { "PM" };
     let time = if style == 3 {
@@ -7053,25 +8169,35 @@ fn format_time_12(hour: i64, minute: i64, second: i64, style: i32) -> String {
         format!("{hour12}:{minute:02}:{second:02}")
     };
     let zone = match style {
-        0 => " Coordinated Universal Time",
-        1 => " UTC",
-        _ => "",
+        0 => {
+            let dst = tz
+                .type_at_seconds(millis.div_euclid(1000))
+                .is_some_and(|t| t.is_dst);
+            format!(" {}", tz.display_name(dst, 1))
+        }
+        1 => {
+            let dst = tz
+                .type_at_seconds(millis.div_euclid(1000))
+                .is_some_and(|t| t.is_dst);
+            format!(" {}", tz.display_name(dst, 0))
+        }
+        _ => String::new(),
     };
     format!("{time}\u{202f}{ampm}{zone}")
 }
 
-fn format_date_style(millis: i64, date_style: i32, time_style: i32) -> String {
-    let days = millis.div_euclid(86_400_000);
-    let rem = millis.rem_euclid(86_400_000);
-    let (year, month, day) = civil_from_days(days);
-    let hour = rem / 3_600_000;
-    let minute = (rem % 3_600_000) / 60_000;
-    let second = (rem % 60_000) / 1000;
-    let weekday = (days + 4).rem_euclid(7) as usize;
+fn format_date_style(
+    millis: i64,
+    date_style: i32,
+    time_style: i32,
+    tz: &hzr_java_runtime::timezone::TimeZoneData,
+) -> String {
+    let offset = tz.offset_at_millis(millis);
+    let (year, month, day, hour, minute, second, _, weekday) = local_parts(millis, offset);
     let date = match date_style {
         0 => format!(
             "{}, {} {}, {year}",
-            weekday_name(weekday, true),
+            weekday_name(weekday as usize, true),
             month_name(month, true),
             day
         ),
@@ -7080,7 +8206,7 @@ fn format_date_style(millis: i64, date_style: i32, time_style: i32) -> String {
         3 => format!("{month}/{day}/{:02}", year.rem_euclid(100)),
         _ => format!("{} {}, {year}", month_name(month, false), day),
     };
-    let time = format_time_12(hour, minute, second, time_style);
+    let time = format_time_12(hour, minute, second, time_style, millis, tz);
     format!("{date}, {time}")
 }
 
@@ -7108,7 +8234,7 @@ fn parse_month_name(text: &str) -> Option<i64> {
     None
 }
 
-fn parse_time_12(text: &str) -> Option<(i64, i64, i64)> {
+fn parse_time_12(text: &str) -> Option<(i64, i64, i64, String)> {
     let mut parts = text.split_whitespace();
     let clock = parts.next()?;
     let mut clock_parts = clock.split(':');
@@ -7120,15 +8246,17 @@ fn parse_time_12(text: &str) -> Option<(i64, i64, i64)> {
     if ampm.eq_ignore_ascii_case("PM") {
         hour += 12;
     }
-    Some((hour, minute, second))
+    let zone = parts.collect::<Vec<_>>().join(" ");
+    Some((hour, minute, second, zone))
 }
 
-fn parse_date_style(text: &str, date_style: i32, time_style: i32) -> Option<i64> {
+fn parse_date_style(
+    text: &str,
+    date_style: i32,
+    time_style: i32,
+    tz: &hzr_java_runtime::timezone::TimeZoneData,
+) -> Option<i64> {
     let normalized = text.replace('\u{202f}', " ");
-    let normalized = normalized
-        .strip_suffix(" Coordinated Universal Time")
-        .or_else(|| normalized.strip_suffix(" UTC"))
-        .unwrap_or(&normalized);
     let (date_part, time_part) = normalized.rsplit_once(", ")?;
     let date_part = if let Some((first, rest)) = date_part.split_once(", ") {
         let lower = first.to_ascii_lowercase();
@@ -7163,10 +8291,108 @@ fn parse_date_style(text: &str, date_style: i32, time_style: i32) -> Option<i64>
         };
         (year, month, day)
     };
-    let (hour, minute, second) = parse_time_12(time_part)?;
+    let (hour, minute, second, zone) = parse_time_12(time_part)?;
+    let explicit_offset = if zone.is_empty() {
+        None
+    } else {
+        let (offset, consumed) = parse_zone_name(&zone, 0, tz)?;
+        if consumed != zone.len() {
+            return None;
+        }
+        Some(offset)
+    };
     let _ = (date_style, time_style);
-    let days = days_from_civil(year, month, day);
-    Some(days * 86_400_000 + hour * 3_600_000 + minute * 60_000 + second * 1000)
+    let naive = days_from_civil(year, month, day) * 86_400_000
+        + hour * 3_600_000
+        + minute * 60_000
+        + second * 1000;
+    Some(if let Some(offset) = explicit_offset {
+        naive - i64::from(offset) * 1000
+    } else {
+        local_to_millis(year, month, day, hour, minute, second, 0, tz)
+    })
+}
+
+fn parse_iso8601(
+    text: &str,
+    tz: &hzr_java_runtime::timezone::TimeZoneData,
+) -> Option<i64> {
+    let text = text.trim();
+    let bytes = text.as_bytes();
+    let mut at = 0usize;
+    let (year, next) = read_digits(text, at, 4, 4)?;
+    at = next;
+    if bytes.get(at) != Some(&b'-') {
+        return None;
+    }
+    at += 1;
+    let (month, next) = read_digits(text, at, 2, 2)?;
+    at = next;
+    if bytes.get(at) != Some(&b'-') {
+        return None;
+    }
+    at += 1;
+    let (day, next) = read_digits(text, at, 2, 2)?;
+    at = next;
+    if at >= bytes.len() {
+        return Some(local_to_millis(year, month, day, 0, 0, 0, 0, tz));
+    }
+    if bytes[at] != b'T' && bytes[at] != b't' && bytes[at] != b' ' {
+        return None;
+    }
+    at += 1;
+    let (hour, next) = read_digits(text, at, 2, 2)?;
+    at = next;
+    if bytes.get(at) != Some(&b':') {
+        return None;
+    }
+    at += 1;
+    let (minute, next) = read_digits(text, at, 2, 2)?;
+    at = next;
+    let mut second = 0i64;
+    if bytes.get(at) == Some(&b':') {
+        at += 1;
+        let (value, next) = read_digits(text, at, 2, 2)?;
+        second = value;
+        at = next;
+    }
+    let mut millis = 0i64;
+    if bytes.get(at) == Some(&b'.') {
+        at += 1;
+        let start = at;
+        while at < bytes.len() && bytes[at].is_ascii_digit() {
+            at += 1;
+        }
+        if at == start {
+            return None;
+        }
+        let digits = &text[start..at];
+        let mut value = 0i64;
+        for index in 0..3 {
+            value = value * 10 + digits.as_bytes().get(index).map_or(0, |b| i64::from(b - b'0'));
+        }
+        millis = value;
+    }
+    let explicit_offset = if at < bytes.len() {
+        let (offset, next) = parse_offset_at(text, at)?;
+        at = next;
+        Some(offset)
+    } else {
+        None
+    };
+    if at != bytes.len() {
+        return None;
+    }
+    let naive = days_from_civil(year, month, day) * 86_400_000
+        + hour * 3_600_000
+        + minute * 60_000
+        + second * 1000
+        + millis;
+    Some(if let Some(offset) = explicit_offset {
+        naive - i64::from(offset) * 1000
+    } else {
+        local_to_millis(year, month, day, hour, minute, second, millis, tz)
+    })
 }
 
 fn field_excluded(
@@ -7750,27 +8976,26 @@ fn builtin_write(
         "date" => {
             let millis = vm.obj(value)?.get("#millis").map_or(0, |v| v.long().unwrap_or(0));
             let pattern = config_value(vm, gson, "#datePattern");
+            let tz = vm.timezone();
             let text = if pattern != Null {
-                format_date_millis(millis, Some(vm.text(pattern)?))
+                let pattern_text = vm.text(pattern)?.to_owned();
+                format_date_millis(millis, Some(&pattern_text), &tz)
             } else {
                 let date_style = config_int(vm, gson, "#dateStyle", -1);
                 let time_style = config_int(vm, gson, "#timeStyle", -1);
                 if date_style < 0 && time_style < 0 {
-                    format_date_style(millis, 2, 2)
+                    format_date_style(millis, 2, 2, &tz)
                 } else {
-                    format_date_style(millis, date_style.max(0), time_style.max(0))
+                    format_date_style(millis, date_style.max(0), time_style.max(0), &tz)
                 }
             };
             writer_value_string(vm, writer, &text)
         }
         "calendar" => {
             let millis = vm.obj(value)?.get("#millis").map_or(0, |v| v.long().unwrap_or(0));
-            let days = millis.div_euclid(86_400_000);
-            let rem = millis.rem_euclid(86_400_000);
-            let (year, month, day) = civil_from_days(days);
-            let hour = rem / 3_600_000;
-            let minute = (rem % 3_600_000) / 60_000;
-            let second = (rem % 60_000) / 1000;
+            let tz = calendar_timezone(vm, value);
+            let offset = tz.offset_at_millis(millis);
+            let (year, month, day, hour, minute, second, _, _) = local_parts(millis, offset);
             writer_begin(vm, writer, 0)?;
             writer_set_name(vm, writer, "year")?;
             writer_value_number(vm, writer, &year.to_string())?;
@@ -8155,16 +9380,19 @@ fn builtin_read(
         "date" => {
             let text = reader_next_string(vm, reader)?;
             let pattern = config_value(vm, gson, "#datePattern");
+            let tz = vm.timezone();
             let millis = if pattern != Null {
-                parse_date_millis(&text, Some(vm.text(pattern)?))
+                let pattern_text = vm.text(pattern)?.to_owned();
+                parse_date_millis(&text, Some(&pattern_text), &tz)
             } else {
                 let date_style = config_int(vm, gson, "#dateStyle", -1);
                 let time_style = config_int(vm, gson, "#timeStyle", -1);
-                if date_style < 0 && time_style < 0 {
-                    parse_date_style(&text, 2, 2)
+                let parsed = if date_style < 0 && time_style < 0 {
+                    parse_date_style(&text, 2, 2, &tz)
                 } else {
-                    parse_date_style(&text, date_style.max(0), time_style.max(0))
-                }
+                    parse_date_style(&text, date_style.max(0), time_style.max(0), &tz)
+                };
+                parsed.or_else(|| parse_iso8601(&text, &tz))
             }
             .ok_or_else(|| vm.exception(JSON_SYNTAX_EXCEPTION))?;
             let object = vm.alloc("java/util/Date")?;
@@ -8211,12 +9439,26 @@ fn builtin_read(
                     _ => reader_skip_value(vm, reader)?,
                 }
             }
-            let millis = days_from_civil(year, month + 1, day) * 86_400_000
+            let tz = vm.timezone();
+            let year = year + month.div_euclid(12);
+            let month = month.rem_euclid(12) + 1;
+            let days = days_from_civil(year, month, 1) + (day - 1);
+            let naive = days * 86_400_000
                 + hour * 3_600_000
                 + minute * 60_000
                 + second * 1000;
+            let offset = tz.offset_at_millis(naive);
+            let candidate = naive - i64::from(offset) * 1000;
+            let adjusted = tz.offset_at_millis(candidate);
+            let millis = if adjusted == offset {
+                candidate
+            } else {
+                naive - i64::from(adjusted) * 1000
+            };
             let object = vm.alloc("java/util/Calendar")?;
             vm.set(object, "#millis", J(millis))?;
+            let tz_object = timezone_value(vm, tz.id())?;
+            vm.set(object, "#timezone", tz_object)?;
             Ok(object)
         }
         "uuid" => {
@@ -8624,6 +9866,7 @@ fn binding_gson_extra(
     let v = match (c, n, a) {
         (GSON, "<init>", _) => {
             gson_defaults(vm, o)?;
+            build_factory_list(h, vm, o, true)?;
             Void
         }
         (GSON, "newBuilder", []) => {
@@ -8701,25 +9944,18 @@ fn binding_gson_extra(
         (GSON, "fieldNamingStrategy", []) => config_value(vm, o, "#fieldNamingStrategy"),
         (GSON, "toString", []) => {
             let serialize_nulls = config_int(vm, o, "#serializeNulls", 0) != 0;
-            let factories = list_get(vm, o, "#factories");
+            let factories = list_get(vm, o, "#factoryList");
             let mut factory_texts = Vec::new();
             for factory in factories {
                 if factory != Null {
-                    let text = vm
-                        .display(factory)
-                        .or_else(|_| vm.kind(factory).map(str::to_owned))?;
-                    factory_texts.push(text);
+                    factory_texts.push(java_to_string(h, vm, factory)?);
                 }
             }
             let creators = list_get(vm, o, "#instanceCreators");
             let mut creator_texts = Vec::new();
             for pair in creators.chunks_exact(2) {
-                let key = vm
-                    .display(pair[0])
-                    .or_else(|_| vm.kind(pair[0]).map(str::to_owned))?;
-                let value = vm
-                    .display(pair[1])
-                    .or_else(|_| vm.kind(pair[1]).map(str::to_owned))?;
+                let key = java_to_string(h, vm, pair[0])?;
+                let value = java_to_string(h, vm, pair[1])?;
                 creator_texts.push(format!("{key}={value}"));
             }
             let text = format!(
@@ -8776,6 +10012,7 @@ fn binding_gson_extra(
         }
         (GSON_BUILDER, "disableInnerClassSerialization", []) => {
             vm.set(o, "#disableInnerClassSerialization", I(1))?;
+            vm.set(o, "#customExcluder", I(1))?;
             o
         }
         (GSON_BUILDER, "enableComplexMapKeySerialization", []) => {
@@ -8796,6 +10033,7 @@ fn binding_gson_extra(
         }
         (GSON_BUILDER, "excludeFieldsWithoutExposeAnnotation", []) => {
             vm.set(o, "#excludeFieldsWithoutExpose", I(1))?;
+            vm.set(o, "#customExcluder", I(1))?;
             o
         }
         (GSON_BUILDER, "setVersion", [value]) => {
@@ -8811,6 +10049,7 @@ fn binding_gson_extra(
                 _ => 0.0,
             };
             vm.set(o, "#version", D(version))?;
+            vm.set(o, "#customExcluder", I(1))?;
             o
         }
         (GSON_BUILDER, "excludeFieldsWithModifiers", args) => {
@@ -8821,6 +10060,7 @@ fn binding_gson_extra(
                 }
             }
             vm.set(o, "#excludeModifiers", I(modifiers))?;
+            vm.set(o, "#customExcluder", I(1))?;
             o
         }
         (GSON_BUILDER, "setFieldNamingPolicy", [policy]) => {
@@ -8835,14 +10075,17 @@ fn binding_gson_extra(
             let strategies = flatten_args(vm, args);
             list_set(vm, o, "#serExclusions", &strategies)?;
             list_set(vm, o, "#deserExclusions", &strategies)?;
+            vm.set(o, "#customExcluder", I(1))?;
             o
         }
         (GSON_BUILDER, "addSerializationExclusionStrategy", [strategy]) => {
             list_push(vm, o, "#serExclusions", *strategy)?;
+            vm.set(o, "#customExcluder", I(1))?;
             o
         }
         (GSON_BUILDER, "addDeserializationExclusionStrategy", [strategy]) => {
             list_push(vm, o, "#deserExclusions", *strategy)?;
+            vm.set(o, "#customExcluder", I(1))?;
             o
         }
         (GSON_BUILDER, "setLongSerializationPolicy", [policy]) => {
@@ -8881,15 +10124,26 @@ fn binding_gson_extra(
                 list_push_pair(vm, o, "#instanceCreators", *ty, *adapter)?;
             } else {
                 list_push_pair(vm, o, "#adapters", *ty, *adapter)?;
+                let kind = vm.string("adapter")?;
+                list_push_triple(vm, o, "#factoryOrder", kind, *ty, *adapter)?;
             }
             o
         }
         (GSON_BUILDER, "registerTypeHierarchyAdapter", [base, adapter]) => {
             list_push_pair(vm, o, "#hierarchyAdapters", *base, *adapter)?;
+            let class = vm.kind(*adapter)?.to_owned();
+            let kind = vm.string("hierarchy_adapter")?;
+            if vm.is_assignable(h, &class, TYPE_ADAPTER) {
+                list_push_triple(vm, o, "#factoryOrder", kind, *base, *adapter)?;
+            } else {
+                list_push_triple(vm, o, "#hierarchyOrder", kind, *base, *adapter)?;
+            }
             o
         }
         (GSON_BUILDER, "registerTypeAdapterFactory", [factory]) => {
             list_push(vm, o, "#factories", *factory)?;
+            let kind = vm.string("factory")?;
+            list_push_triple(vm, o, "#factoryOrder", kind, Null, *factory)?;
             o
         }
         (GSON_BUILDER, "addReflectionAccessFilter", [filter]) => {
@@ -8900,6 +10154,7 @@ fn binding_gson_extra(
             let gson = vm.alloc(GSON)?;
             gson_defaults(vm, gson)?;
             copy_config(vm, o, gson)?;
+            build_factory_list(h, vm, gson, false)?;
             gson
         }
         (GSON_BUILDER, "toString", []) => vm.string("GsonBuilder")?,

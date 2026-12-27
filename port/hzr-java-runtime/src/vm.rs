@@ -181,6 +181,7 @@ pub struct Vm {
     pub(crate) fuel: u64,
     bytes: usize,
     pub(crate) limits: Limits,
+    timezone: Option<crate::timezone::TimeZoneData>,
 }
 impl Vm {
     pub fn new(classes: Classes, limits: Limits) -> Self {
@@ -197,7 +198,29 @@ impl Vm {
             fuel: limits.instructions,
             bytes: 0,
             limits,
+            timezone: None,
         }
+    }
+    pub fn timezone(&mut self) -> crate::timezone::TimeZoneData {
+        if let Some(timezone) = &self.timezone {
+            return timezone.clone();
+        }
+        let timezone = crate::timezone::local();
+        self.timezone = Some(timezone.clone());
+        timezone
+    }
+    pub fn set_timezone(&mut self, timezone: crate::timezone::TimeZoneData) {
+        self.timezone = Some(timezone);
+    }
+    pub fn identity_hash(&self, v: Value) -> Result<i32> {
+        let id = v.id()?;
+        let mut x = id;
+        x ^= x >> 16;
+        x = x.wrapping_mul(0x7feb_352d);
+        x ^= x >> 15;
+        x = x.wrapping_mul(0x846c_a68b);
+        x ^= x >> 16;
+        Ok(x as i32)
     }
     pub fn remaining(&self) -> u64 {
         self.fuel
@@ -297,6 +320,11 @@ impl Vm {
             Ref(_) => {
                 let obj = self.obj(x)?;
                 let class = obj.class.as_str();
+                if let Some(display) = obj.get("#display") {
+                    if let Ok(text) = self.text(display) {
+                        return Ok(text.to_owned());
+                    }
+                }
                 match class {
                     "java/lang/Boolean" => {
                         return Ok(obj
@@ -322,10 +350,25 @@ impl Vm {
                             return self.display_depth(v, depth + 1);
                         }
                     }
-                    "java/util/Date" | "java/util/Calendar" => {
+                    "java/util/Date" => {
+                        let millis = obj.get("#millis").map_or(0, |v| v.long().unwrap_or(0));
+                        let tz = self
+                            .timezone
+                            .clone()
+                            .unwrap_or_else(crate::timezone::local);
+                        return Ok(crate::timezone::format_date_java(millis, &tz));
+                    }
+                    "java/util/Calendar" => {
                         if let Some(v) = obj.get("#millis") {
                             return Ok(v.long().unwrap_or(0).to_string());
                         }
+                    }
+                    "java/util/TimeZone" => {
+                        let id = obj
+                            .get("#id")
+                            .and_then(|v| self.text(v).ok())
+                            .unwrap_or(&obj.text);
+                        return Ok(crate::timezone::for_id(id).to_zone_info_string());
                     }
                     "java/util/Locale"
                     | "java/lang/Class"
