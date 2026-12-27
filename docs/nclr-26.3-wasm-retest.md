@@ -4,7 +4,7 @@ Pulley release verifier, load and registration only. Unavailable imports can sti
 
 |Package|Version|Registration|SHA256|
 |---|---|---|---|
-|ae2_horizon|0.8.7-preview.6.1|failed|7ac636d2590bb4b4dda4f27d6efbe164c45b99f3481e2ff91920dc9e1ef380a2|
+|ae2_horizon|0.8.7-preview.6.1|pass|7ac636d2590bb4b4dda4f27d6efbe164c45b99f3481e2ff91920dc9e1ef380a2|
 |appleskin_plus|2.0.0|pass|d8466bfc34e19cc6a5bda6b873ed988e08e94499cf43e2493e44266f52a54565|
 |appleskin_plus|1.1.5|pass|60a395a1636c9dabce433d4d3490436a8d50d3226e0f6a6fc01b772d19ef2258|
 |betterpingdisplay|1.0.1|pass|03a107b4f4d369b2aa7d2c8aa35a311f1d61627a70e9cdf1e439c32d8c14c395|
