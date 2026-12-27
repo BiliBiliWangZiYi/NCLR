@@ -21,6 +21,14 @@ def check(engine):
         ("old imports", digest(contract["imports"][:1459]), "7378631af6e92951bce92222e2c55ff7e974609eccc9084d06f72ffc011b3ddb"),
         ("old callbacks", digest(contract["exports"][:846]), "1a4ee94df8c51e7f60e45406e6059fb1ff7c0978dc7c555e68ff88a10d51ea61"),
     ]
+    # Freeze the entire published prefix, including the portal and LAN extension.
+    # A later release may append entries, never renumber existing dispatch slots.
+    checks.extend([
+        ("imports 0..2108", digest(contract["imports"][:2109]),
+         "f39a3e5596f366289ea39c9c13e1a232ba420e920569b9c0d9fc7733bc85d2da"),
+        ("first 1050 callbacks", digest(contract["exports"][:1050]),
+         "016a391f412375bc574daec2e971253edc9034c8d4e74132e5a5ba4b552ac034"),
+    ])
     methods = ("open", "poll", "seek", "analyze", "pause", "volume", "stop")
     for i, suffix in enumerate(methods, 1459):
         checks.append((suffix, contract["imports"][i], dict(id=i, owner="ClientHost", method="audio_" + suffix)))
@@ -83,7 +91,7 @@ def check(engine):
     for label, actual, expected in checks:
         if actual != expected:
             raise SystemExit(f"NCLR media compatibility mismatch in {label}")
-    print("ABI 1: legacy profile, 1459 existing calls, 846 callbacks and 9 media calls verified")
+    print("ABI 1: legacy profile, 2109 imports and 1050 callbacks verified")
 
 
 if __name__ == "__main__":

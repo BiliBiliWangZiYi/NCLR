@@ -38,6 +38,7 @@ fn compare_with_jdk() {
     );
     let values = [0, 1, -9, 4, 7, i32::MIN, i32::MAX];
     let out = Command::new("java")
+        .arg("-Dstdout.encoding=UTF-8")
         .arg("-cp")
         .arg(&root)
         .arg("Probe")
@@ -65,9 +66,10 @@ fn compare_with_jdk() {
         actual.push('\n');
         vm.collect(&[]).unwrap();
     }
-    assert_eq!(actual, String::from_utf8(out.stdout).unwrap());
+    assert_eq!(actual, String::from_utf8(out.stdout).unwrap().replace("\r\n", "\n"));
     let lambda_values = [-3, 0, 4];
     let expected = Command::new("java")
+        .arg("-Dstdout.encoding=UTF-8")
         .arg("-cp")
         .arg(&root)
         .arg("Probe")
@@ -89,7 +91,11 @@ fn compare_with_jdk() {
         actual.push('\n');
         vm.collect(&[]).unwrap();
     }
-    assert_eq!(actual, String::from_utf8(expected.stdout).unwrap());
+    assert_eq!(actual, String::from_utf8(expected.stdout).unwrap().replace("\r\n", "\n"));
+    assert_eq!(
+        vm.call_static(&mut (), &Method::new("Probe", "clock", "()J"), &[]).unwrap(),
+        J(0)
+    );
     for (name, desc, args, why) in [
         ("unsupported", "()J", vec![], "unbound"),
         ("huge", "()[I", vec![], "array limit"),

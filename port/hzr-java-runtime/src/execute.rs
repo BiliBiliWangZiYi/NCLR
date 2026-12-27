@@ -347,14 +347,137 @@ impl Vm {
             }
         } else {
             let value = match (field.owner.as_str(), field.name.as_str()) {
-                ("java/util/Locale", "ENGLISH" | "ROOT" | "US") => {
-                    Some(self.intern("java/util/Locale", &field.name)?)
+                ("java/util/Locale", _) => {
+                    let name = match field.name.as_str() {
+                        "US" => "en_US",
+                        "UK" => "en_GB",
+                        "CANADA" => "en_CA",
+                        "CANADA_FRENCH" => "fr_CA",
+                        "FRANCE" => "fr_FR",
+                        "GERMANY" => "de_DE",
+                        "JAPAN" => "ja_JP",
+                        "CHINA" | "PRC" | "SIMPLIFIED_CHINESE" => "zh_CN",
+                        "TAIWAN" | "TRADITIONAL_CHINESE" => "zh_TW",
+                        "KOREA" => "ko_KR",
+                        "ITALY" => "it_IT",
+                        "CHINESE" => "zh",
+                        "ENGLISH" => "en",
+                        "FRENCH" => "fr",
+                        "GERMAN" => "de",
+                        "ITALIAN" => "it",
+                        "JAPANESE" => "ja",
+                        "KOREAN" => "ko",
+                        "ROOT" => "",
+                        other => other,
+                    };
+                    Some(self.intern("java/util/Locale", name)?)
+                }
+                ("java/util/Calendar", _) => {
+                    let value = match field.name.as_str() {
+                        "ERA" => Some(0),
+                        "YEAR" => Some(1),
+                        "MONTH" => Some(2),
+                        "WEEK_OF_YEAR" => Some(3),
+                        "WEEK_OF_MONTH" => Some(4),
+                        "DATE" | "DAY_OF_MONTH" => Some(5),
+                        "DAY_OF_YEAR" => Some(6),
+                        "DAY_OF_WEEK" => Some(7),
+                        "DAY_OF_WEEK_IN_MONTH" => Some(8),
+                        "AM_PM" => Some(9),
+                        "HOUR" => Some(10),
+                        "HOUR_OF_DAY" => Some(11),
+                        "MINUTE" => Some(12),
+                        "SECOND" => Some(13),
+                        "MILLISECOND" => Some(14),
+                        "ZONE_OFFSET" => Some(15),
+                        "DST_OFFSET" => Some(16),
+                        "FIELD_COUNT" => Some(17),
+                        "SUNDAY" => Some(1),
+                        "MONDAY" => Some(2),
+                        "TUESDAY" => Some(3),
+                        "WEDNESDAY" => Some(4),
+                        "THURSDAY" => Some(5),
+                        "FRIDAY" => Some(6),
+                        "SATURDAY" => Some(7),
+                        "JANUARY" => Some(0),
+                        "FEBRUARY" => Some(1),
+                        "MARCH" => Some(2),
+                        "APRIL" => Some(3),
+                        "MAY" => Some(4),
+                        "JUNE" => Some(5),
+                        "JULY" => Some(6),
+                        "AUGUST" => Some(7),
+                        "SEPTEMBER" => Some(8),
+                        "OCTOBER" => Some(9),
+                        "NOVEMBER" => Some(10),
+                        "DECEMBER" => Some(11),
+                        "AM" => Some(0),
+                        "PM" => Some(1),
+                        _ => None,
+                    };
+                    value.map(I)
+                }
+                ("java/util/TimeZone", "SHORT") => Some(I(0)),
+                ("java/util/TimeZone", "LONG") => Some(I(1)),
+                ("java/text/DateFormat", _) => {
+                    let value = match field.name.as_str() {
+                        "ERA" => Some(0),
+                        "YEAR" => Some(1),
+                        "MONTH" => Some(2),
+                        "DATE" => Some(3),
+                        "HOUR_OF_DAY" => Some(4),
+                        "MINUTE" => Some(5),
+                        "SECOND" => Some(6),
+                        "MILLISECOND" => Some(7),
+                        "DAY_OF_WEEK" => Some(8),
+                        "DAY_OF_YEAR" => Some(9),
+                        "DAY_OF_WEEK_IN_MONTH" => Some(10),
+                        "AM_PM" => Some(11),
+                        "HOUR" => Some(12),
+                        "ZONE_OFFSET" => Some(13),
+                        "DST_OFFSET" => Some(14),
+                        "FIELD_COUNT" => Some(15),
+                        "FULL" => Some(0),
+                        "LONG" => Some(1),
+                        "MEDIUM" => Some(2),
+                        "SHORT" => Some(3),
+                        "DEFAULT" => Some(2),
+                        _ => None,
+                    };
+                    value.map(I)
                 }
                 ("java/lang/Boolean", "TRUE" | "FALSE") => Some(standard::box_primitive(
                     self,
                     "java/lang/Boolean",
                     I((field.name == "TRUE") as i32),
                 )?),
+                (
+                    "java/nio/file/StandardOpenOption"
+                    | "java/nio/file/StandardCopyOption"
+                    | "java/nio/file/LinkOption"
+                    | "java/nio/file/StandardWatchEventKinds"
+                    | "java/nio/file/attribute/PosixFilePermission"
+                    | "java/nio/file/FileVisitResult"
+                    | "java/nio/file/FileVisitOption"
+                    | "java/nio/file/AccessMode"
+                    | "java/nio/ByteOrder"
+                    | "java/nio/channels/FileChannel$MapMode",
+                    _,
+                ) => Some(self.intern(&field.owner, &field.name)?),
+                ("java/nio/charset/StandardCharsets", _) => {
+                    let name = match field.name.as_str() {
+                        "UTF_8" => "UTF-8",
+                        "ISO_8859_1" => "ISO-8859-1",
+                        "US_ASCII" => "US-ASCII",
+                        "UTF_16" => "UTF-16",
+                        "UTF_16BE" => "UTF-16BE",
+                        "UTF_16LE" => "UTF-16LE",
+                        _ => field.name.as_str(),
+                    };
+                    Some(self.intern("java/nio/charset/Charset", name)?)
+                }
+                ("java/io/File", "separator") => Some(self.string("/")?),
+                ("java/io/File", "pathSeparator") => Some(self.string(":")?),
                 _ => host.get_static(self, field)?,
             };
             if let Some(v) = value {

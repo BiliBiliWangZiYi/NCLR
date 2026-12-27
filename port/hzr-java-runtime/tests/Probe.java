@@ -46,7 +46,8 @@ public class Probe {
     public static void spin() {while(true){count++;}}
     public static int recurse(int v){return recurse(v+1);}
     public static int[] huge(){return new int[Integer.MAX_VALUE];}
-    public static long unsupported(){return System.nanoTime();}
+    public static long clock(){return System.nanoTime();}
+    public static long unsupported(){return java.lang.management.ManagementFactory.getRuntimeMXBean().getUptime();}
     interface BoolFunction { Boolean call(boolean arg); }
     static Boolean echo(Boolean arg) { return arg; }
     public static String lambdaTypes(int x) {
