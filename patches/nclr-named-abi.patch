@@ -74,7 +74,7 @@
                                          host(caller, id, ptr, len, out, cap)
                                      },
                                  )))
-@@ -1394,7 +1436,41 @@
+@@ -1394,8 +1436,50 @@
              let missing = if legacy_profile.is_some() {
                  Vec::new()
              } else {
@@ -115,9 +115,18 @@
 +                    crate::calls::check(&table, &imported)?
 +                }
              };
++            // This SDK lists subscribed hooks only. Query the subscription control
++            // entry directly, keeping normal decode and registration checks.
++            let mut missing = missing;
++            if compat && layout == 18434441841249024475
++                && !table.iter().any(|(key, _, _)| key == "Hooks::subscribed")
++            {
++                missing.retain(|id| *id != crate::boundary::SUBSCRIBED);
++            }
              match &first {
                  Some((other, calls)) if *calls != table => {
-@@ -1420,7 +1496,8 @@
+                     return Err(Refusal::MixedGroup {
+@@ -1420,7 +1504,8 @@
                  hook,
                  Arc::new(prepared_entries),
                  missing,
@@ -127,7 +136,7 @@
                  layout,
                  legacy_profile,
              ));
-@@ -1875,6 +1952,9 @@
+@@ -1875,6 +1960,9 @@
          input: &Writer,
          output: &mut Vec<u8>,
      ) -> Result<(), CallError> {

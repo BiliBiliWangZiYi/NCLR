@@ -13,7 +13,7 @@ Pulley release verifier, load and registration only. Unavailable imports can sti
 |boatiview|1.0.1|pass|6a5964f867ce63d2e34023be9687fe502a112045db7b3ee21dff1c433396500f|
 |coords_hud|3.0.2|pass|7d43a870c4cbc93141788919471af98198d0ea64977ba8ccb8a0e970df696d70|
 |ench_desc|1.0.4|pass|b387fc8186d3c7da1b836ffbf5b5fa47a3a7d60262c0ef9a18af931793e8c8e2|
-|ench_desc|1.0.0|failed|ab43f4b1f76c8740888337e801eafa2b926521cf658069f7f342a78a7c6dcf1c|
+|ench_desc|1.0.0|pass|ab43f4b1f76c8740888337e801eafa2b926521cf658069f7f342a78a7c6dcf1c|
 |fluxxy_pvp|1.0.4|pass|439b00f4d2f48cd08af81e3971dbbbc97a6241206d503b610f3d3a538f3aa5f3|
 |fps_overlay|3.0.4|pass|bfce69c2df68d8db6f650169a9e3ccddd3750f53da4665be37ba7dc1461548da|
 |guard_villagers|0.8.0|failed|733c371035aa40b148abdaace7c5979b9e3f2314c4aab67e4b3e3545cc1922f7|
