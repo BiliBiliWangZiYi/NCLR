@@ -1,6 +1,19 @@
 --- a/crates/horizon-mod-wasm/src/runtime.rs
 +++ b/crates/horizon-mod-wasm/src/runtime.rs
-@@ -1241,6 +1241,8 @@
+@@ -1044,6 +1044,12 @@
+         // SAFETY: Cx is boxed and stable; serve must release its frame borrows before
+         // invoking native code that can synchronously reenter the guest.
+         let profile = unsafe { (&*cx).module.as_ref() }.and_then(|module| module.legacy_profile);
++        // This SDK predates per-tank fluid filters. An empty vector preserves unrestricted tanks.
++        if profile.is_none() && Some(id) == crate::boundary::import_id("Registrar", "block_fluids")
++            && unsafe { (&*cx).module.as_ref() }.is_some_and(|m| m.wire_layout == 18434441841249024475)
++        {
++            input.extend_from_slice(&0u32.to_le_bytes());
++        }
+         let mapped = match profile {
+             Some(profile) => crate::legacy_abi1::import(profile, id)
+                 .map_err(wasmtime::Error::msg)?,
+@@ -1241,6 +1247,8 @@
          // Each API call is its own import, linked by name: what the group imports, and the
          // first import this game changed or doesn't have.
          let mut imported = std::collections::BTreeSet::new();
@@ -9,7 +22,7 @@
          let mut unlinked = None;
          let mut group =
              Group::link_cached_with(store, members, memory_mib, cache, |store, module, name| {
-@@ -1256,7 +1258,24 @@
+@@ -1256,7 +1264,24 @@
                      "host" => Some(Extern::Func(Func::wrap(store, control))),
                      "host_reply" => Some(Extern::Func(Func::wrap(store, host_reply))),
                      name => {
@@ -34,7 +47,7 @@
                          if matches!(
                              key,
                              "ClientHost::clipboard_text" | "ClientHost::set_clipboard_text"
-@@ -1272,9 +1291,15 @@
+@@ -1272,9 +1297,15 @@
                          match crate::boundary::import_by_name(name) {
                              Ok(id) => {
                                  imported.insert(key.to_owned());
@@ -50,7 +63,7 @@
                                          host(caller, id, ptr, len, out, cap)
                                      },
                                  )))
-@@ -1394,7 +1419,34 @@
+@@ -1394,7 +1425,34 @@
              let missing = if legacy_profile.is_some() {
                  Vec::new()
              } else {
@@ -86,7 +99,7 @@
              };
              match &first {
                  Some((other, calls)) if *calls != table => {
-@@ -1420,7 +1472,8 @@
+@@ -1420,7 +1478,8 @@
                  hook,
                  Arc::new(prepared_entries),
                  missing,
@@ -96,7 +109,7 @@
                  layout,
                  legacy_profile,
              ));
-@@ -1875,6 +1928,9 @@
+@@ -1875,6 +1934,9 @@
          input: &Writer,
          output: &mut Vec<u8>,
      ) -> Result<(), CallError> {
