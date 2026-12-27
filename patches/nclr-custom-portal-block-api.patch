@@ -1,0 +1,177 @@
+diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
+--- a/abi/nclr-wire-contract.json
++++ b/abi/nclr-wire-contract.json
+@@ -58,7 +58,7 @@
+     "crates/horizon-mod-api-gen/src/surface/wire_forms.rs": "c657e56ec23889c4d1ecdcfd4aa2dbcf7a3319d140cca2b4482787056c062ae6",
+     "crates/horizon-mod-api-gen/src/wire/append.rs": "699b60fbf2231b7a182f0ee27b6a17ac7a1854d07403e321ef5aad1c0423d2d0",
+     "crates/horizon-mod-api-gen/src/wire/borrowed.rs": "886d570ad909aad2e890d4d52c82147e63919aeda2a0e142ac7b29bc0578fcca",
+-    "crates/horizon-mod-api-gen/src/wire/calls.rs": "63602d4fa6cb08aa4289bdfd2814472ec9f9c24040bdd20fd8433c547a7ecf4e",
++    "crates/horizon-mod-api-gen/src/wire/calls.rs": "b9940d18357b2b127a505d06b3758ad330e23592abb6762f6600e7a9d4e1b72e",
+     "crates/horizon-mod-api-gen/src/wire/host.rs": "ac7c43cd1d43218bf610396c069a7850c2833fca1cf230bb98991192356151fb",
+     "abi/nclr-call-adapters.json": "30c293fb450132417cd35946ce98937b3b9ee9a18603da3611458741df71096e",
+     "crates/horizon-mod-wasm/src/calls.rs": "9cd315c892569e0cd09680169c0b218a558dd53ea77a7fa0795e4b3f641d090a",
+@@ -1473,7 +1473,7 @@
+     "crates/horizon-mod-vocab/src/host/items.rs": "6ca994b498357fb5463b5777d4d854a7a3bcac29292818b64080c93f032fc626",
+     "crates/horizon-mod-vocab/src/host/keys.rs": "e64e6d07b21c88a76fce9c634a630f959a9d24e29b2bde19952eac95d2b95b51",
+     "crates/horizon-mod-vocab/src/host/level_features.rs": "6030913bb1998725c84213778a5ae06b870e6b7cc51217c7966a77de07393ca4",
+-    "crates/horizon-mod-vocab/src/host/levels.rs": "34a35c02301753f76b7e55790c713dd25121aff383af6745ec6c8c11af93791e",
++    "crates/horizon-mod-vocab/src/host/levels.rs": "e550fbd63c781c39893929b0b7003385a0f6b1c612dababd5f3b180c04f3aeba",
+     "crates/horizon-mod-vocab/src/host/living.rs": "1176153dba4f9bea7923a470ede65979669f0e5c4d3d7d7806efd4786d88c1db",
+     "crates/horizon-mod-vocab/src/host/math.rs": "08234b4cd61d1c418454d91c530d1f5e0acda00e750f6edc806048d8df2e3a5d",
+     "crates/horizon-mod-vocab/src/host/media.rs": "64d7c6a0b07f0d6f85d3c0a353926d9d884ce18773815a034f84e10096292c64",
+@@ -1757,9 +1757,12 @@
+     "crates/horizon-client/src/game/modding/native_config_files.rs": "7e08c524b51717dc081dd504e89b54e11f3bcb3cdbb1716eb8e3e90d061865e0",
+     "crates/horizon-client/src/game/modding/native_mod_events.rs": "1949d6ac28ff67b4f32186a7bf20dbe0afc56429abcfa9ea07bff4a46cdb819d",
+     "crates/horizon-client/src/game/modding/native_client_session.rs": "0fee8ce765e5cc5713936276f12eb2366041b53b706ef8c426f58fdc4a8ee33c",
+-    "crates/horizon-client/src/game/native_hooks/mod_event.rs": "5a4271eb7212d69987672dad5e602c2cd7d9ced286c68a1f0af83ba8523d0243"
++    "crates/horizon-client/src/game/native_hooks/mod_event.rs": "5a4271eb7212d69987672dad5e602c2cd7d9ced286c68a1f0af83ba8523d0243",
++    "crates/horizon-world/src/level/portal_travel.rs": "55d9c178d6db76347ac0e56012544cd20baf7fdf0658ffc8e8c5814d18c059e2",
++    "crates/horizon-client/src/game/blocks/nether_portal.rs": "86cf007fef2c0b3a7f28a0e9672700a19dada512ebb7a19153e64471bdc7d19b",
++    "crates/horizon-client/src/game/modding/native_level_refs.rs": "f05a8175f6cd58202dfeec8865c18c176316b32dd4b06db41e1363262cc9d809"
+   },
+-  "generated_host_sha256": "825855ae282bcea9b9bbcf7ca86a00ef92ebe48fcba6b33a91c59f33820c2085",
++  "generated_host_sha256": "bfd1bfb6b31e5c4401b51f9a8c23d11cb5b4684ec4c43d04b2d01ce21f65919d",
+   "imports": [
+     {
+       "id": 0,
+@@ -12290,6 +12293,11 @@
+       "id": 2105,
+       "owner": "ClientHost",
+       "method": "read_global_model_file"
++    },
++    {
++      "id": 2106,
++      "owner": "Host",
++      "method": "register_portal_block"
+     }
+   ],
+   "exports": [
+diff --git a/crates/horizon-mod-api-gen/src/wire/calls.rs b/crates/horizon-mod-api-gen/src/wire/calls.rs
+--- a/crates/horizon-mod-api-gen/src/wire/calls.rs
++++ b/crates/horizon-mod-api-gen/src/wire/calls.rs
+@@ -1657,6 +1657,7 @@
+     ("ClientHost", "local_food_env"),
+     ("ClientHost", "global_model_files"),
+     ("ClientHost", "read_global_model_file"),
++    ("Host", "register_portal_block"),
+ ];
+ 
+ // Upstream appends new host calls into the method list; NCLR's numeric wire contract
+diff --git a/crates/horizon-world/src/level/portal_travel.rs b/crates/horizon-world/src/level/portal_travel.rs
+--- a/crates/horizon-world/src/level/portal_travel.rs
++++ b/crates/horizon-world/src/level/portal_travel.rs
+@@ -616,6 +616,28 @@
+     }
+ }
+ 
++/// Custom portal blocks registered by mods at runtime: block id -> destination dimension id.
++static CUSTOM_PORTAL_BLOCKS: std::sync::Mutex<Vec<(String, String)>> = std::sync::Mutex::new(Vec::new());
++
++/// Register `block` as a portal block leading to `dimension` (an overworld/nether/end id or a
++/// registered custom dimension id). Re-registering a block replaces its destination.
++pub fn register_portal_block(block: &str, dimension: &str) -> bool {
++    let Some((ns, path)) = block.split_once(':') else { return false; };
++    if ns.is_empty() || path.is_empty() || dimension.split_once(':').is_none() { return false; }
++    let mut map = CUSTOM_PORTAL_BLOCKS.lock().unwrap_or_else(|p| p.into_inner());
++    if let Some(entry) = map.iter_mut().find(|(b, _)| b == block) {
++        entry.1 = dimension.to_owned();
++    } else {
++        map.push((block.to_owned(), dimension.to_owned()));
++    }
++    true
++}
++
++/// Destination dimension id of a registered custom portal block, or None.
++pub fn portal_block_destination(block: &str) -> Option<String> {
++    CUSTOM_PORTAL_BLOCKS.lock().ok()?.iter().find(|(b, _)| b == block).map(|(_, d)| d.clone())
++}
++
+ impl Behaviours {
+     /// `PortalForcer.createPortal` on `level` (see `Sim::create_portal`).
+     pub fn create_portal<L: LevelAccess + ?Sized>(
+@@ -633,7 +655,15 @@
+     /// The axis of a nether portal state: Some(true) for X, Some(false) for
+     /// Z, None for other blocks.
+     pub fn portal_axis(&self, state: BlockStateId) -> Option<bool> {
+-        self.is_block(state, self.named.nether_portal)
+-            .then(|| self.table.text(state, self.props.axis) == "x")
+-    }
+-}
++        if self.is_block(state, self.named.nether_portal) {
++            return Some(self.table.text(state, self.props.axis) == "x");
++        }
++        let name = self.table.name(state);
++        portal_block_destination(name)?;
++        Some(self.table.has(state, self.props.axis) && self.table.text(state, self.props.axis) == "x")
++    }
++    /// Destination dimension id of a state of a registered custom portal block.
++    pub fn portal_destination(&self, state: BlockStateId) -> Option<String> {
++        portal_block_destination(self.table.name(state))
++    }
++}
+diff --git a/crates/horizon-client/src/game/blocks/nether_portal.rs b/crates/horizon-client/src/game/blocks/nether_portal.rs
+--- a/crates/horizon-client/src/game/blocks/nether_portal.rs
++++ b/crates/horizon-client/src/game/blocks/nether_portal.rs
+@@ -545,13 +545,16 @@
+         reset_forward: bool,
+         loaded_only: bool,
+     ) -> std::result::Result<Plan, mod_api::PortalError> {
+-        let target = if side.dim == Dim::Nether {
+-            Dim::Overworld
+-        } else {
+-            Dim::Nether
+-        };
+         let state = side.world.block(entry.x, entry.y, entry.z);
+         let b = self.res.behaviours();
++        let target = match b.portal_destination(state) {
++            Some(destination) => {
++                let destination = Dim::from_id(&destination);
++                if side.dim == destination { Dim::Overworld } else { destination }
++            }
++            None if side.dim == Dim::Nether => Dim::Overworld,
++            None => Dim::Nether,
++        };
+         let (entry_x_axis, offset) = match b.portal_axis(state) {
+             Some(x_axis) => {
+                 if loaded_only && !portal_rect_fits_i32(entry) {
+diff --git a/crates/horizon-mod-vocab/src/host/levels.rs b/crates/horizon-mod-vocab/src/host/levels.rs
+--- a/crates/horizon-mod-vocab/src/host/levels.rs
++++ b/crates/horizon-mod-vocab/src/host/levels.rs
+@@ -17,6 +17,17 @@
+     /// and a chunk the level does not hold.
+     #[access(WorldOnly)]
+     fn chunk(&self, level: LevelRef, pos: [i32; 2]) -> Option<ChunkRef>;
++    /// Side: both.
++    /// Register a block as a custom portal block leading to `destination`, a dimension id
++    /// (`the_sift:sift`, `minecraft:the_nether`, ...). The block must exist and normally uses
++    /// the `minecraft:nether_portal` template so it has the `axis` state; standing in it (smoke,
++    /// portal cooldown and entity-inside handling) enters the destination, and entering the same
++    /// block while already in `destination` returns to the overworld. Call on both logical sides
++    /// (for example in server_tick/client_tick) before a player stands in the portal.
++    /// Returns false for an unknown block, malformed identifiers, or a client without it in its
++    /// block registry. Re-registering a block replaces its destination.
++    #[access(WorldOnly)]
++    fn register_portal_block(&self, block: &str, destination: &str) -> bool;
+ }
+ /// The handles' reads of the `levels` area, implemented by the game and reached through [`Backend`].
+ // hidden: a handle's backend, reached through `Backend`; mods call the handle, never this trait
+diff --git a/crates/horizon-client/src/game/modding/native_level_refs.rs b/crates/horizon-client/src/game/modding/native_level_refs.rs
+--- a/crates/horizon-client/src/game/modding/native_level_refs.rs
++++ b/crates/horizon-client/src/game/modding/native_level_refs.rs
+@@ -24,6 +24,16 @@
+ 
+ fn block_pos([x, y, z]: [i32; 3]) -> BlockPos {
+     BlockPos::new(x, y, z)
++}
++
++impl Game<'_> {
++    /// Register a mod block as a custom portal block leading to `destination`.
++    pub(super) fn register_portal_block(&self, block: &str, destination: &str) -> bool {
++        if self.res.behaviours().table.block_by_name(block).is_none() {
++            return false;
++        }
++        horizon_world::level::portal_travel::register_portal_block(block, destination)
++    }
+ }
+ 
+ /// A box as a save's `BB` stores it: `[min_x, min_y, min_z, max_x, max_y, max_z]`.

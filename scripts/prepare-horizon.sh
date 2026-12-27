@@ -188,6 +188,7 @@ patches=()
 for overlay in "${overlays[@]}"; do
     patches+=("$ROOT/patches/$overlay.patch")
 done
+patches+=("$ROOT/patches/nclr-custom-portal-block-api.patch")
 
 # A later patch may change an earlier patch's context. Check complete
 # prefixes, always in the helper's disposable copy, never in the build tree.
