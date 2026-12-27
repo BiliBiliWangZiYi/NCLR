@@ -8,7 +8,7 @@
 //! targets or annotations are reported and skipped instead of guessing.
 
 use serde_json::Value;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 const MIXIN: &str = "org/spongepowered/asm/mixin/Mixin";
 const SHADOW: &str = "org/spongepowered/asm/mixin/Shadow";
@@ -2005,7 +2005,23 @@ struct PendingShareInit {
     inner: String,
 }
 
-type WrapHandlerMap = HashMap<(String, String, String), WrapOperation>;
+#[derive(Clone, Debug)]
+struct WrapHandlerArg {
+    ty: String,
+    expected_index: Option<usize>,
+    expected_type: Option<String>,
+}
+
+#[derive(Clone, Debug)]
+struct WrapHandlerInfo {
+    operation: WrapOperation,
+    expected: Vec<String>,
+    args: Vec<WrapHandlerArg>,
+    extra_types: Vec<String>,
+    static_: bool,
+}
+
+type WrapHandlerMap = HashMap<(String, String, String), WrapHandlerInfo>;
 
 struct MixinContext<'a> {
     redirects: &'a mut RedirectMap,
@@ -2394,6 +2410,7 @@ struct MixinField {
     shadow_aliases: Vec<String>,
     mutable: bool,
     unique: bool,
+    dynamic: Option<String>,
     constant_value: Option<ConstantValue>,
 }
 
@@ -2422,6 +2439,7 @@ struct MixinMethod {
     unique: bool,
     final_: bool,
     surrogate: bool,
+    dynamic: Option<String>,
     group: Option<GroupInfo>,
     intrinsic: Option<IntrinsicInfo>,
     definitions: Vec<DefinitionInfo>,
@@ -3408,6 +3426,46 @@ fn parse_expressions(annotations: &[Annotation]) -> Result<Vec<ExpressionInfo>, 
     Ok(out)
 }
 
+fn parse_dynamic_info(annotations: &[Annotation]) -> Option<String> {
+    let annotation = annotations.iter().find(|a| a.kind == DYNAMIC)?;
+    let mut description = annotation.string("value").unwrap_or("").to_owned();
+    if let Some(mixin) = annotation.class_names("mixin").into_iter().next() {
+        let mixin_name = mixin
+            .strip_prefix('L')
+            .and_then(|value| value.strip_suffix(';'))
+            .unwrap_or(&mixin)
+            .replace('/', ".");
+        if description.is_empty() {
+            description = format!("{{{mixin_name}}}");
+        } else {
+            description = format!("{{{mixin_name}}} {description}");
+        }
+    }
+    if description.is_empty() {
+        None
+    } else {
+        Some(description)
+    }
+}
+
+impl MixinField {
+    fn dynamic_info(&self) -> String {
+        match &self.dynamic {
+            Some(description) => format!(" Field is @Dynamic({description})"),
+            None => String::new(),
+        }
+    }
+}
+
+impl MixinMethod {
+    fn dynamic_info(&self) -> String {
+        match &self.dynamic {
+            Some(description) => format!(" Method is @Dynamic({description})."),
+            None => String::new(),
+        }
+    }
+}
+
 fn parse_mixin_info(
     name: String,
     config: &MixinConfig,
@@ -3510,6 +3568,7 @@ fn parse_mixin_info(
             shadow_aliases,
             mutable: annotations.iter().any(|a| a.kind == MUTABLE),
             unique: annotations.iter().any(|a| a.kind == UNIQUE),
+            dynamic: parse_dynamic_info(&annotations),
             constant_value: parse_constant_value(&class, field)?,
         });
     }
@@ -4021,6 +4080,7 @@ fn parse_mixin_info(
             unique,
             final_,
             surrogate,
+            dynamic: parse_dynamic_info(&annotations),
             group,
             intrinsic,
             definitions,
@@ -6659,7 +6719,7 @@ fn tokenize_expression(input: &str) -> Result<Vec<ExprToken>, String> {
         }
         let rest = &input[i..];
         let mut matched = None;
-        for op in [">>>", "<<", ">>", "<=", ">=", "==", "!=", "::", "++", "--"] {
+        for op in [">>>", "<<", ">>", "<=", ">=", "==", "!=", "&&", "||", "::", "++", "--"] {
             if rest.starts_with(op) {
                 matched = Some(op);
                 break;
@@ -6670,7 +6730,7 @@ fn tokenize_expression(input: &str) -> Result<Vec<ExprToken>, String> {
             i += op.len();
             continue;
         }
-        if "?@.,()[]{}+-*/%~<>=&^|:".contains(c) {
+        if "?@.,()[]{}+-*/%~<>=&^|:!".contains(c) {
             out.push(ExprToken::Punct(c.to_string()));
             i += 1;
             continue;
@@ -6742,6 +6802,11 @@ enum Expr {
         op: String,
         left: Box<Expr>,
         right: Box<Expr>,
+    },
+    Ternary {
+        cond: Box<Expr>,
+        then: Box<Expr>,
+        else_: Box<Expr>,
     },
     ArrayCreation {
         type_name: String,
@@ -6849,7 +6914,18 @@ impl ExprParser {
     }
 
     fn parse_expr(&mut self) -> Result<Expr, String> {
-        self.parse_binary(0)
+        let cond = self.parse_binary(0)?;
+        if self.eat_punct("?") {
+            let then = self.parse_expr()?;
+            self.expect_punct(":")?;
+            let else_ = self.parse_expr()?;
+            return Ok(Expr::Ternary {
+                cond: Box::new(cond),
+                then: Box::new(then),
+                else_: Box::new(else_),
+            });
+        }
+        Ok(cond)
     }
 
     fn parse_binary(&mut self, min_prec: usize) -> Result<Expr, String> {
@@ -6916,6 +6992,13 @@ impl ExprParser {
             let expr = self.parse_unary()?;
             return Ok(Expr::Unary {
                 op: "~".into(),
+                expr: Box::new(expr),
+            });
+        }
+        if self.eat_punct("!") {
+            let expr = self.parse_unary()?;
+            return Ok(Expr::Unary {
+                op: "!".into(),
                 expr: Box::new(expr),
             });
         }
@@ -7121,7 +7204,7 @@ impl ExprParser {
             | ExprToken::Str(_) => true,
             ExprToken::Punct(value) => matches!(
                 value.as_str(),
-                "?" | "@" | "(" | "-" | "~" | "::"
+                "?" | "@" | "(" | "-" | "~" | "!" | "::"
             ),
             ExprToken::Eof => false,
         }
@@ -7155,6 +7238,8 @@ fn expr_binary_prec(op: &str) -> Option<(usize, bool)> {
         "&" => (5, false),
         "^" => (4, false),
         "|" => (3, false),
+        "&&" => (2, false),
+        "||" => (1, false),
         _ => return None,
     })
 }
@@ -7184,87 +7269,6 @@ fn looks_like_type_name(name: &str) -> bool {
         .unwrap_or(false)
 }
 
-fn expr_contains_comparison(expr: &Expr) -> bool {
-    match expr {
-        Expr::Comparison { .. } => true,
-        Expr::Capturing(inner) => expr_contains_comparison(inner),
-        Expr::MemberAccess { receiver, .. } => expr_contains_comparison(receiver),
-        Expr::MethodCall { receiver, args, .. } => {
-            expr_contains_comparison(receiver) || args.iter().any(expr_contains_comparison)
-        }
-        Expr::StaticMethodCall { args, .. } | Expr::SuperCall { args, .. } => {
-            args.iter().any(expr_contains_comparison)
-        }
-        Expr::Instantiation { args, .. } => args.iter().any(expr_contains_comparison),
-        Expr::Return(value) | Expr::Throw(value) | Expr::Unary { expr: value, .. } => {
-            expr_contains_comparison(value)
-        }
-        Expr::MemberAssignment { receiver, value, .. } => {
-            expr_contains_comparison(receiver) || expr_contains_comparison(value)
-        }
-        Expr::IdentifierAssignment { value, .. } => expr_contains_comparison(value),
-        Expr::ArrayAccess { array, index } => {
-            expr_contains_comparison(array) || expr_contains_comparison(index)
-        }
-        Expr::ArrayStore { array, index, value } => {
-            expr_contains_comparison(array)
-                || expr_contains_comparison(index)
-                || expr_contains_comparison(value)
-        }
-        Expr::Binary { left, right, .. } => {
-            expr_contains_comparison(left) || expr_contains_comparison(right)
-        }
-        Expr::Cast { expr, .. } | Expr::Instanceof { expr, .. } => expr_contains_comparison(expr),
-        Expr::ArrayCreation { dims, init, .. } => {
-            dims.iter()
-                .flatten()
-                .any(expr_contains_comparison)
-                || init
-                    .as_ref()
-                    .is_some_and(|values| values.iter().any(expr_contains_comparison))
-        }
-        Expr::MethodReference { receiver, .. } => receiver
-            .as_ref()
-            .is_some_and(|receiver| expr_contains_comparison(receiver)),
-        Expr::Wildcard
-        | Expr::This
-        | Expr::Int(_)
-        | Expr::Float(_)
-        | Expr::String(_)
-        | Expr::Bool(_)
-        | Expr::Null
-        | Expr::Identifier(_)
-        | Expr::ClassConstant(_)
-        | Expr::ConstructorReference { .. } => false,
-    }
-}
-
-fn expr_comparison_children(expr: &Expr) -> bool {
-    match expr {
-        Expr::Comparison { left, right, .. } => {
-            expr_contains_comparison(left) || expr_contains_comparison(right)
-        }
-        _ => false,
-    }
-}
-
-fn validate_expression_comparisons(expr: &Expr) -> Result<(), String> {
-    let root = match expr {
-        Expr::Capturing(inner) => inner.as_ref(),
-        other => other,
-    };
-    if matches!(root, Expr::Comparison { .. }) {
-        if expr_comparison_children(root) {
-            return Err("comparisons must be top-level in expression".into());
-        }
-        Ok(())
-    } else if expr_contains_comparison(root) {
-        Err("comparisons must be top-level in expression".into())
-    } else {
-        Ok(())
-    }
-}
-
 fn parse_expression_string(input: &str) -> Result<Expr, String> {
     let tokens = tokenize_expression(input)?;
     let mut parser = ExprParser {
@@ -7276,34 +7280,11 @@ fn parse_expression_string(input: &str) -> Result<Expr, String> {
     if !matches!(parser.peek(), ExprToken::Eof) {
         return Err("trailing tokens in expression".into());
     }
-    validate_expression_comparisons(&expr)?;
     if parser.explicit_capture {
         Ok(expr)
     } else {
         Ok(Expr::Capturing(Box::new(expr)))
     }
-}
-
-struct ExprFlow {
-    inputs: Vec<Vec<Option<usize>>>,
-    input_types: Vec<Vec<Option<String>>>,
-    types: Vec<Option<String>>,
-}
-
-fn pop_expr_stack(
-    stack: &mut Vec<(Option<usize>, Option<String>)>,
-    count: usize,
-) -> (Vec<Option<usize>>, Vec<Option<String>>) {
-    let take = count.min(stack.len());
-    let start = stack.len() - take;
-    let popped = stack.split_off(start);
-    let mut sources = vec![None; count - take];
-    let mut types = vec![None; count - take];
-    for (source, ty) in popped {
-        sources.push(source);
-        types.push(ty);
-    }
-    (sources, types)
 }
 
 fn constant_pool_type(class: &ClassFile, index: u16) -> Option<String> {
@@ -7360,528 +7341,2034 @@ fn local_default_type(opcode: u8) -> &'static str {
     }
 }
 
+type ValueId = usize;
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+struct PhiInput {
+    pred: usize,
+    value: ValueId,
+    path_cond: ValueId,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum LogicalOp {
+    And,
+    Or,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+enum MissingConst {
+    Null,
+    Int(i32),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+enum ValueNode {
+    Unknown,
+    Insn(usize),
+    Bool(bool),
+    Int(i64),
+    Null,
+    Phi {
+        inputs: Vec<PhiInput>,
+    },
+    Comparison {
+        op: String,
+        left: ValueId,
+        right: ValueId,
+        branch_pos: usize,
+        cmp_pos: Option<usize>,
+        branch_opcode: u8,
+        left_type: String,
+        right_type: String,
+        stack_arity: usize,
+        missing_constant: Option<MissingConst>,
+    },
+    Logical {
+        op: LogicalOp,
+        left: ValueId,
+        right: ValueId,
+    },
+    Ternary {
+        cond: ValueId,
+        then: ValueId,
+        else_: ValueId,
+    },
+    Not(ValueId),
+}
+
+#[derive(Clone, Debug)]
+struct BranchChain {
+    then_pos: usize,
+    false_target: usize,
+    branches: Vec<usize>,
+    kind: LogicalOp,
+    condition: ValueId,
+}
+
+struct ExprFlow {
+    inputs: Vec<Vec<Option<usize>>>,
+    input_types: Vec<Vec<Option<String>>>,
+    types: Vec<Option<String>>,
+    values: Vec<Vec<ValueId>>,
+    nodes: Vec<ValueNode>,
+    node_types: Vec<Option<String>>,
+    resolved: Vec<Option<ValueId>>,
+    intern: HashMap<ValueNode, ValueId>,
+    phi_by_slot: HashMap<(usize, usize), ValueId>,
+    phi_join_pos: HashMap<ValueId, usize>,
+    control_nodes: Vec<(usize, ValueId)>,
+    branch_conditions: HashMap<usize, ValueId>,
+    branch_chains: Vec<BranchChain>,
+    constants: Vec<Option<ConstantKind>>,
+}
+
+fn invert_comparison_op(op: &str) -> &str {
+    match op {
+        "==" => "!=",
+        "!=" => "==",
+        "<" => ">=",
+        ">=" => "<",
+        ">" => "<=",
+        "<=" => ">",
+        other => other,
+    }
+}
+
+impl ExprFlow {
+    fn new(insn_count: usize) -> Self {
+        let mut flow = Self {
+            inputs: vec![Vec::new(); insn_count],
+            input_types: vec![Vec::new(); insn_count],
+            types: vec![None; insn_count],
+            values: vec![Vec::new(); insn_count],
+            nodes: Vec::new(),
+            node_types: Vec::new(),
+            resolved: Vec::new(),
+            intern: HashMap::new(),
+            phi_by_slot: HashMap::new(),
+            phi_join_pos: HashMap::new(),
+            control_nodes: Vec::new(),
+            branch_conditions: HashMap::new(),
+            branch_chains: Vec::new(),
+            constants: vec![None; insn_count],
+        };
+        let unknown = flow.intern_node(ValueNode::Unknown, None);
+        debug_assert_eq!(unknown, 0);
+        flow
+    }
+
+    fn resolve(&self, id: ValueId) -> ValueId {
+        let mut id = id;
+        let mut steps = 0;
+        while let Some(Some(next)) = self.resolved.get(id) {
+            if *next == id || steps > 64 {
+                break;
+            }
+            id = *next;
+            steps += 1;
+        }
+        id
+    }
+
+    fn node(&self, id: ValueId) -> &ValueNode {
+        let id = self.resolve(id);
+        &self.nodes[id]
+    }
+
+    fn value_type(&self, id: ValueId) -> Option<String> {
+        let id = self.resolve(id);
+        self.node_types.get(id).cloned().flatten()
+    }
+
+    fn value_insn(&self, id: ValueId) -> Option<usize> {
+        match self.node(id) {
+            ValueNode::Insn(idx) => Some(*idx),
+            _ => None,
+        }
+    }
+
+    fn value_constant(&self, id: ValueId) -> Option<ConstantKind> {
+        match self.node(id) {
+            ValueNode::Bool(b) => Some(ConstantKind::Int(if *b { 1 } else { 0 })),
+            ValueNode::Int(v) => Some(ConstantKind::Int(*v as i32)),
+            ValueNode::Null => Some(ConstantKind::Null),
+            ValueNode::Insn(idx) => self.constants.get(*idx).cloned().flatten(),
+            _ => None,
+        }
+    }
+
+    fn constant_bool(&self, id: ValueId) -> Option<bool> {
+        match self.node(id) {
+            ValueNode::Bool(b) => Some(*b),
+            ValueNode::Int(v) => Some(*v != 0),
+            ValueNode::Insn(idx) => match self.constants.get(*idx).cloned().flatten() {
+                Some(ConstantKind::Int(v)) => Some(v != 0),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    fn bool_const(&self, id: ValueId) -> Option<bool> {
+        match self.node(id) {
+            ValueNode::Bool(b) => Some(*b),
+            ValueNode::Int(0) => Some(false),
+            ValueNode::Int(1) => Some(true),
+            ValueNode::Insn(idx) => match self.constants.get(*idx).cloned().flatten() {
+                Some(ConstantKind::Int(0)) => Some(false),
+                Some(ConstantKind::Int(1)) => Some(true),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    fn is_bool_value(&self, id: ValueId) -> bool {
+        self.bool_const(id).is_some()
+            || self.value_type(id).as_deref() == Some("Z")
+            || matches!(
+                self.node(id),
+                ValueNode::Comparison { .. }
+                    | ValueNode::Logical { .. }
+                    | ValueNode::Not(_)
+                    | ValueNode::Bool(_)
+            )
+    }
+
+    fn intern_node(&mut self, node: ValueNode, ty: Option<String>) -> ValueId {
+        if matches!(node, ValueNode::Phi { .. }) {
+            let id = self.nodes.len();
+            self.nodes.push(node);
+            self.node_types.push(ty);
+            self.resolved.push(None);
+            return id;
+        }
+        if let Some(id) = self.intern.get(&node) {
+            return *id;
+        }
+        let id = self.nodes.len();
+        self.nodes.push(node.clone());
+        self.node_types.push(ty);
+        self.resolved.push(None);
+        self.intern.insert(node, id);
+        id
+    }
+
+    fn bool_node(&mut self, value: bool) -> ValueId {
+        self.intern_node(ValueNode::Bool(value), Some("Z".into()))
+    }
+
+    fn int_node(&mut self, value: i64) -> ValueId {
+        self.intern_node(ValueNode::Int(value), Some("I".into()))
+    }
+
+    fn null_node(&mut self) -> ValueId {
+        self.intern_node(ValueNode::Null, Some("Ljava/lang/Object;".into()))
+    }
+
+    fn insn_node(&mut self, idx: usize, ty: Option<String>) -> ValueId {
+        self.intern_node(ValueNode::Insn(idx), ty)
+    }
+
+    fn comparison_node(
+        &mut self,
+        op: String,
+        left: ValueId,
+        right: ValueId,
+        branch_pos: usize,
+        cmp_pos: Option<usize>,
+        branch_opcode: u8,
+        left_type: String,
+        right_type: String,
+        stack_arity: usize,
+        missing_constant: Option<MissingConst>,
+    ) -> ValueId {
+        self.intern_node(
+            ValueNode::Comparison {
+                op,
+                left,
+                right,
+                branch_pos,
+                cmp_pos,
+                branch_opcode,
+                left_type,
+                right_type,
+                stack_arity,
+                missing_constant,
+            },
+            Some("Z".into()),
+        )
+    }
+
+    fn logical_node(&mut self, op: LogicalOp, left: ValueId, right: ValueId) -> ValueId {
+        self.intern_node(ValueNode::Logical { op, left, right }, Some("Z".into()))
+    }
+
+    fn ternary_node(
+        &mut self,
+        cond: ValueId,
+        then: ValueId,
+        else_: ValueId,
+        ty: Option<String>,
+    ) -> ValueId {
+        self.intern_node(ValueNode::Ternary { cond, then, else_ }, ty)
+    }
+
+    fn not_node(&mut self, inner: ValueId) -> ValueId {
+        self.intern_node(ValueNode::Not(inner), Some("Z".into()))
+    }
+
+    fn phi_node(&mut self, join_pos: usize, slot: usize, ty: Option<String>) -> ValueId {
+        let id = self.intern_node(ValueNode::Phi { inputs: Vec::new() }, ty);
+        self.phi_by_slot.insert((join_pos, slot), id);
+        self.phi_join_pos.insert(id, join_pos);
+        id
+    }
+
+    fn make_not_depth(&mut self, id: ValueId, depth: usize) -> ValueId {
+        let id = self.resolve(id);
+        if depth > 24 {
+            return self.not_node(id);
+        }
+        if let Some(b) = self.bool_const(id) {
+            return self.bool_node(!b);
+        }
+        match self.nodes[id].clone() {
+            ValueNode::Not(inner) => self.resolve(inner),
+            ValueNode::Comparison {
+                op,
+                left,
+                right,
+                branch_pos,
+                cmp_pos,
+                branch_opcode,
+                left_type,
+                right_type,
+                stack_arity,
+                missing_constant,
+            } => {
+                let inverted = invert_comparison_op(&op).to_owned();
+                self.comparison_node(
+                    inverted,
+                    left,
+                    right,
+                    branch_pos,
+                    cmp_pos,
+                    branch_opcode,
+                    left_type,
+                    right_type,
+                    stack_arity,
+                    missing_constant,
+                )
+            }
+            ValueNode::Logical {
+                op: LogicalOp::And,
+                left,
+                right,
+            } => {
+                let nl = self.make_not_depth(left, depth + 1);
+                let nr = self.make_not_depth(right, depth + 1);
+                self.make_or_depth(nl, nr, depth + 1)
+            }
+            ValueNode::Logical {
+                op: LogicalOp::Or,
+                left,
+                right,
+            } => {
+                let nl = self.make_not_depth(left, depth + 1);
+                let nr = self.make_not_depth(right, depth + 1);
+                self.make_and_depth(nl, nr, depth + 1)
+            }
+            _ => self.not_node(id),
+        }
+    }
+
+    fn make_not(&mut self, id: ValueId) -> ValueId {
+        self.make_not_depth(id, 0)
+    }
+
+    fn collect_and(&self, id: ValueId, out: &mut Vec<ValueId>, depth: usize) {
+        if out.len() > 128 || depth > 32 {
+            return;
+        }
+        let id = self.resolve(id);
+        match self.nodes[id].clone() {
+            ValueNode::Logical {
+                op: LogicalOp::And,
+                left,
+                right,
+            } => {
+                self.collect_and(left, out, depth + 1);
+                self.collect_and(right, out, depth + 1);
+            }
+            _ => out.push(id),
+        }
+    }
+
+    fn collect_or(&self, id: ValueId, out: &mut Vec<ValueId>, depth: usize) {
+        if out.len() > 128 || depth > 32 {
+            return;
+        }
+        let id = self.resolve(id);
+        match self.nodes[id].clone() {
+            ValueNode::Logical {
+                op: LogicalOp::Or,
+                left,
+                right,
+            } => {
+                self.collect_or(left, out, depth + 1);
+                self.collect_or(right, out, depth + 1);
+            }
+            _ => out.push(id),
+        }
+    }
+
+    fn conjunction_contains(&self, items: &[ValueId], expr: ValueId) -> bool {
+        let expr = self.resolve(expr);
+        if items.contains(&expr) {
+            return true;
+        }
+        match self.nodes[expr].clone() {
+            ValueNode::Logical {
+                op: LogicalOp::And,
+                left,
+                right,
+            } => {
+                self.conjunction_contains(items, left)
+                    && self.conjunction_contains(items, right)
+            }
+            _ => false,
+        }
+    }
+
+    fn disjunction_contains(&self, items: &[ValueId], expr: ValueId) -> bool {
+        let expr = self.resolve(expr);
+        if items.contains(&expr) {
+            return true;
+        }
+        match self.nodes[expr].clone() {
+            ValueNode::Logical {
+                op: LogicalOp::Or,
+                left,
+                right,
+            } => {
+                self.disjunction_contains(items, left)
+                    || self.disjunction_contains(items, right)
+            }
+            _ => false,
+        }
+    }
+
+    fn combine_logical(&mut self, op: LogicalOp, items: Vec<ValueId>, empty: bool) -> ValueId {
+        if items.is_empty() {
+            return self.bool_node(empty);
+        }
+        let mut result = items[0];
+        for item in items.into_iter().skip(1) {
+            result = self.logical_node(op, result, item);
+        }
+        result
+    }
+
+    fn make_and_depth(&mut self, a: ValueId, b: ValueId, depth: usize) -> ValueId {
+        let a = self.resolve(a);
+        let b = self.resolve(b);
+        if a == b {
+            return a;
+        }
+        if self.bool_const(a) == Some(true) {
+            return b;
+        }
+        if self.bool_const(b) == Some(true) {
+            return a;
+        }
+        if self.bool_const(a) == Some(false) || self.bool_const(b) == Some(false) {
+            return self.bool_node(false);
+        }
+        if depth > 24 {
+            return self.logical_node(LogicalOp::And, a, b);
+        }
+        let na_raw = self.make_not_depth(a, depth + 1);
+        let na = self.resolve(na_raw);
+        if na == b {
+            return self.bool_node(false);
+        }
+        let nb_raw = self.make_not_depth(b, depth + 1);
+        let nb = self.resolve(nb_raw);
+        if nb == a {
+            return self.bool_node(false);
+        }
+        let mut items = Vec::new();
+        self.collect_and(a, &mut items, 0);
+        self.collect_and(b, &mut items, 0);
+        let mut unique: Vec<ValueId> = Vec::new();
+        for item in items {
+            let item = self.resolve(item);
+            if !unique.contains(&item) {
+                unique.push(item);
+            }
+        }
+        let mut changed = true;
+        let mut guard = 0;
+        while changed && guard < 32 {
+            changed = false;
+            guard += 1;
+            let mut i = 0;
+            while i < unique.len() {
+                let item = unique[i];
+                match self.nodes[item].clone() {
+                    ValueNode::Bool(false) => return self.bool_node(false),
+                    ValueNode::Bool(true) => {
+                        unique.remove(i);
+                        changed = true;
+                        continue;
+                    }
+                    ValueNode::Not(inner) => {
+                        let inner = self.resolve(inner);
+                        if unique
+                            .iter()
+                            .enumerate()
+                            .any(|(j, other)| j != i && *other == inner)
+                        {
+                            return self.bool_node(false);
+                        }
+                    }
+                    _ => {}
+                }
+                i += 1;
+            }
+            let mut i = 0;
+            while i < unique.len() {
+                let item = unique[i];
+                if let ValueNode::Logical {
+                    op: LogicalOp::Or,
+                    ..
+                } = self.nodes[item].clone()
+                {
+                    let others: Vec<ValueId> = unique
+                        .iter()
+                        .enumerate()
+                        .filter(|(j, _)| *j != i)
+                        .map(|(_, value)| *value)
+                        .collect();
+                    let mut disjuncts = Vec::new();
+                    self.collect_or(item, &mut disjuncts, 0);
+                    let mut kept = Vec::new();
+                    let mut removed_any = false;
+                    let mut always_true = false;
+                    for d in disjuncts {
+                        let d = self.resolve(d);
+                        if self.conjunction_contains(&others, d) {
+                            always_true = true;
+                            break;
+                        }
+                        let nd_raw = self.make_not_depth(d, depth + 1);
+                        let nd = self.resolve(nd_raw);
+                        if self.conjunction_contains(&others, nd) {
+                            removed_any = true;
+                            continue;
+                        }
+                        if !kept.contains(&d) {
+                            kept.push(d);
+                        }
+                    }
+                    if always_true {
+                        unique.remove(i);
+                        changed = true;
+                        continue;
+                    }
+                    if removed_any {
+                        let new_item = if kept.is_empty() {
+                            self.bool_node(false)
+                        } else if kept.len() == 1 {
+                            kept[0]
+                        } else {
+                            let mut result = kept[0];
+                            for d in kept.into_iter().skip(1) {
+                                result = self.logical_node(LogicalOp::Or, result, d);
+                            }
+                            result
+                        };
+                        if new_item != item {
+                            unique[i] = new_item;
+                            changed = true;
+                            continue;
+                        }
+                    }
+                }
+                i += 1;
+            }
+            if depth < 8 {
+                'factor: for i in 0..unique.len() {
+                    for j in (i + 1)..unique.len() {
+                        let mut d1 = Vec::new();
+                        self.collect_or(unique[i], &mut d1, 0);
+                        let mut d2 = Vec::new();
+                        self.collect_or(unique[j], &mut d2, 0);
+                        let mut common = None;
+                        for x in &d1 {
+                            if d2.contains(x) {
+                                common = Some(*x);
+                                break;
+                            }
+                        }
+                        let Some(common) = common else {
+                            continue;
+                        };
+                        let rest1: Vec<ValueId> =
+                            d1.into_iter().filter(|x| *x != common).collect();
+                        let rest2: Vec<ValueId> =
+                            d2.into_iter().filter(|x| *x != common).collect();
+                        let r1 = self.combine_logical(LogicalOp::Or, rest1, false);
+                        let r2 = self.combine_logical(LogicalOp::Or, rest2, false);
+                        let combined = self.make_and_depth(r1, r2, depth + 1);
+                        let new_item = self.make_or_depth(common, combined, depth + 1);
+                        unique.remove(j);
+                        unique.remove(i);
+                        unique.push(new_item);
+                        changed = true;
+                        break 'factor;
+                    }
+                }
+            }
+        }
+        if unique.is_empty() {
+            return self.bool_node(true);
+        }
+        let mut result = unique[0];
+        for item in unique.into_iter().skip(1) {
+            result = self.logical_node(LogicalOp::And, result, item);
+        }
+        result
+    }
+
+    fn make_and(&mut self, a: ValueId, b: ValueId) -> ValueId {
+        self.make_and_depth(a, b, 0)
+    }
+
+    fn make_or_depth(&mut self, a: ValueId, b: ValueId, depth: usize) -> ValueId {
+        let a = self.resolve(a);
+        let b = self.resolve(b);
+        if a == b {
+            return a;
+        }
+        if self.bool_const(a) == Some(false) {
+            return b;
+        }
+        if self.bool_const(b) == Some(false) {
+            return a;
+        }
+        if self.bool_const(a) == Some(true) || self.bool_const(b) == Some(true) {
+            return self.bool_node(true);
+        }
+        if depth > 24 {
+            return self.logical_node(LogicalOp::Or, a, b);
+        }
+        let na_raw = self.make_not_depth(a, depth + 1);
+        let na = self.resolve(na_raw);
+        if na == b {
+            return self.bool_node(true);
+        }
+        let nb_raw = self.make_not_depth(b, depth + 1);
+        let nb = self.resolve(nb_raw);
+        if nb == a {
+            return self.bool_node(true);
+        }
+        let mut items = Vec::new();
+        self.collect_or(a, &mut items, 0);
+        self.collect_or(b, &mut items, 0);
+        let mut unique: Vec<ValueId> = Vec::new();
+        for item in items {
+            let item = self.resolve(item);
+            if !unique.contains(&item) {
+                unique.push(item);
+            }
+        }
+        let mut changed = true;
+        let mut guard = 0;
+        while changed && guard < 32 {
+            changed = false;
+            guard += 1;
+            let mut i = 0;
+            while i < unique.len() {
+                let item = unique[i];
+                match self.nodes[item].clone() {
+                    ValueNode::Bool(true) => return self.bool_node(true),
+                    ValueNode::Bool(false) => {
+                        unique.remove(i);
+                        changed = true;
+                        continue;
+                    }
+                    ValueNode::Not(inner) => {
+                        let inner = self.resolve(inner);
+                        if unique
+                            .iter()
+                            .enumerate()
+                            .any(|(j, other)| j != i && *other == inner)
+                        {
+                            return self.bool_node(true);
+                        }
+                    }
+                    _ => {}
+                }
+                i += 1;
+            }
+            let mut i = 0;
+            while i < unique.len() {
+                let item = unique[i];
+                if let ValueNode::Logical {
+                    op: LogicalOp::And,
+                    ..
+                } = self.nodes[item].clone()
+                {
+                    let others: Vec<ValueId> = unique
+                        .iter()
+                        .enumerate()
+                        .filter(|(j, _)| *j != i)
+                        .map(|(_, value)| *value)
+                        .collect();
+                    let mut conjuncts = Vec::new();
+                    self.collect_and(item, &mut conjuncts, 0);
+                    let mut kept = Vec::new();
+                    let mut removed_any = false;
+                    let mut absorbed = false;
+                    for d in conjuncts {
+                        let d = self.resolve(d);
+                        if others.contains(&d) {
+                            absorbed = true;
+                            break;
+                        }
+                        let nd_raw = self.make_not_depth(d, depth + 1);
+                        let nd = self.resolve(nd_raw);
+                        if others.contains(&nd) {
+                            removed_any = true;
+                            continue;
+                        }
+                        if !kept.contains(&d) {
+                            kept.push(d);
+                        }
+                    }
+                    if absorbed {
+                        unique.remove(i);
+                        changed = true;
+                        continue;
+                    }
+                    if removed_any {
+                        let new_item = if kept.is_empty() {
+                            self.bool_node(true)
+                        } else if kept.len() == 1 {
+                            kept[0]
+                        } else {
+                            let mut result = kept[0];
+                            for d in kept.into_iter().skip(1) {
+                                result = self.logical_node(LogicalOp::And, result, d);
+                            }
+                            result
+                        };
+                        if new_item != item {
+                            unique[i] = new_item;
+                            changed = true;
+                            continue;
+                        }
+                    }
+                }
+                i += 1;
+            }
+            if depth < 8 {
+                'factor: for i in 0..unique.len() {
+                    for j in (i + 1)..unique.len() {
+                        let mut c1 = Vec::new();
+                        self.collect_and(unique[i], &mut c1, 0);
+                        let mut c2 = Vec::new();
+                        self.collect_and(unique[j], &mut c2, 0);
+                        let mut common = None;
+                        for x in &c1 {
+                            if c2.contains(x) {
+                                common = Some(*x);
+                                break;
+                            }
+                        }
+                        let Some(common) = common else {
+                            continue;
+                        };
+                        let rest1: Vec<ValueId> =
+                            c1.into_iter().filter(|x| *x != common).collect();
+                        let rest2: Vec<ValueId> =
+                            c2.into_iter().filter(|x| *x != common).collect();
+                        let r1 = self.combine_logical(LogicalOp::And, rest1, true);
+                        let r2 = self.combine_logical(LogicalOp::And, rest2, true);
+                        let combined = self.make_or_depth(r1, r2, depth + 1);
+                        let new_item = self.make_and_depth(common, combined, depth + 1);
+                        unique.remove(j);
+                        unique.remove(i);
+                        unique.push(new_item);
+                        changed = true;
+                        break 'factor;
+                    }
+                }
+            }
+        }
+        if unique.is_empty() {
+            return self.bool_node(false);
+        }
+        let mut result = unique[0];
+        for item in unique.into_iter().skip(1) {
+            result = self.logical_node(LogicalOp::Or, result, item);
+        }
+        result
+    }
+
+    fn make_or(&mut self, a: ValueId, b: ValueId) -> ValueId {
+        self.make_or_depth(a, b, 0)
+    }
+
+    fn make_conditional(
+        &mut self,
+        cond: ValueId,
+        true_value: ValueId,
+        false_value: ValueId,
+    ) -> ValueId {
+        let cond = self.resolve(cond);
+        let true_value = self.resolve(true_value);
+        let false_value = self.resolve(false_value);
+        if true_value == false_value {
+            return true_value;
+        }
+        let (cond, true_value, false_value) = if let ValueNode::Not(inner) = self.nodes[cond].clone() {
+            (self.resolve(inner), false_value, true_value)
+        } else {
+            (cond, true_value, false_value)
+        };
+        let true_bool = self.bool_const(true_value);
+        let false_bool = self.bool_const(false_value);
+        match (true_bool, false_bool) {
+            (Some(true), Some(false)) => return cond,
+            (Some(false), Some(true)) => return self.make_not_depth(cond, 0),
+            (Some(true), None) if self.is_bool_value(false_value) => {
+                return self.make_or_depth(cond, false_value, 0)
+            }
+            (None, Some(false)) if self.is_bool_value(true_value) => {
+                return self.make_and_depth(cond, true_value, 0)
+            }
+            (Some(false), None) if self.is_bool_value(false_value) => {
+                let ncond = self.make_not_depth(cond, 0);
+                return self.make_and_depth(ncond, false_value, 0);
+            }
+            (None, Some(true)) if self.is_bool_value(true_value) => {
+                let ncond = self.make_not_depth(cond, 0);
+                return self.make_or_depth(ncond, true_value, 0);
+            }
+            _ => {}
+        }
+        let ty = self
+            .value_type(true_value)
+            .or_else(|| self.value_type(false_value));
+        self.ternary_node(cond, true_value, false_value, ty)
+    }
+
+    fn split_condition(
+        &mut self,
+        path_cond: ValueId,
+        cond: ValueId,
+        depth: usize,
+    ) -> Option<(bool, ValueId)> {
+        if depth > 24 {
+            return None;
+        }
+        let path_cond = self.resolve(path_cond);
+        let cond = self.resolve(cond);
+        if path_cond == cond {
+            return Some((true, self.bool_node(true)));
+        }
+        let not_cond_raw = self.make_not_depth(cond, depth + 1);
+        let not_cond = self.resolve(not_cond_raw);
+        if path_cond == not_cond {
+            return Some((false, self.bool_node(true)));
+        }
+        match self.nodes[path_cond].clone() {
+            ValueNode::Not(inner) => {
+                let inner = self.resolve(inner);
+                if inner == cond {
+                    return Some((false, self.bool_node(true)));
+                }
+                if inner == not_cond {
+                    return Some((true, self.bool_node(true)));
+                }
+                let (pol, rest) = self.split_condition(inner, cond, depth + 1)?;
+                Some((!pol, rest))
+            }
+            ValueNode::Logical {
+                op: LogicalOp::And,
+                left,
+                right,
+            } => {
+                if let Some((pol, rest)) = self.split_condition(left, cond, depth + 1) {
+                    let rest = self.make_and_depth(rest, right, depth + 1);
+                    return Some((pol, rest));
+                }
+                if let Some((pol, rest)) = self.split_condition(right, cond, depth + 1) {
+                    let rest = self.make_and_depth(left, rest, depth + 1);
+                    return Some((pol, rest));
+                }
+                None
+            }
+            ValueNode::Logical {
+                op: LogicalOp::Or,
+                left,
+                right,
+            } => {
+                let (pl, rl) = self.split_condition(left, cond, depth + 1)?;
+                let (pr, rr) = self.split_condition(right, cond, depth + 1)?;
+                if pl != pr {
+                    return None;
+                }
+                let rest = self.make_or_depth(rl, rr, depth + 1);
+                Some((pl, rest))
+            }
+            _ => None,
+        }
+    }
+
+    fn collect_condition_candidates(
+        &self,
+        id: ValueId,
+        out: &mut Vec<ValueId>,
+        depth: usize,
+    ) {
+        if depth > 16 || out.len() > 64 {
+            return;
+        }
+        let id = self.resolve(id);
+        match self.nodes[id].clone() {
+            ValueNode::Logical { left, right, .. } => {
+                self.collect_condition_candidates(left, out, depth + 1);
+                self.collect_condition_candidates(right, out, depth + 1);
+            }
+            ValueNode::Not(inner) => {
+                let inner = self.resolve(inner);
+                if !out.contains(&inner) {
+                    out.push(inner);
+                }
+                if !out.contains(&id) {
+                    out.push(id);
+                }
+            }
+            ValueNode::Comparison { .. } | ValueNode::Insn(_) => {
+                if !out.contains(&id) {
+                    out.push(id);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn recognize_decision(
+        &mut self,
+        inputs: &[(ValueId, ValueId)],
+        depth: usize,
+    ) -> Option<ValueId> {
+        if inputs.is_empty() {
+            return None;
+        }
+        let mut resolved = Vec::with_capacity(inputs.len());
+        for (path_cond, value) in inputs {
+            resolved.push((self.resolve(*path_cond), self.resolve(*value)));
+        }
+        let first_value = resolved[0].1;
+        if resolved.iter().all(|(_, value)| *value == first_value) {
+            return Some(first_value);
+        }
+        if resolved.len() == 1 {
+            return Some(first_value);
+        }
+        if resolved.len() == 2 {
+            let (p1, v1) = resolved[0];
+            let (p2, v2) = resolved[1];
+            let np1_raw = self.make_not_depth(p1, depth + 1);
+        let np1 = self.resolve(np1_raw);
+            if np1 == p2 {
+                return Some(self.make_conditional(p1, v1, v2));
+            }
+            let np2_raw = self.make_not_depth(p2, depth + 1);
+        let np2 = self.resolve(np2_raw);
+            if np2 == p1 {
+                return Some(self.make_conditional(p2, v2, v1));
+            }
+        }
+        if depth > 12 {
+            return None;
+        }
+        let mut candidates = Vec::new();
+        for (path_cond, _) in &resolved {
+            self.collect_condition_candidates(*path_cond, &mut candidates, 0);
+        }
+        let mut all_candidates = Vec::new();
+        for candidate in candidates {
+            let candidate = self.resolve(candidate);
+            if !all_candidates.contains(&candidate) {
+                all_candidates.push(candidate);
+            }
+            let negated_raw = self.make_not_depth(candidate, 0);
+        let negated = self.resolve(negated_raw);
+            if !all_candidates.contains(&negated) {
+                all_candidates.push(negated);
+            }
+        }
+        for candidate in all_candidates {
+            let mut true_group = Vec::new();
+            let mut false_group = Vec::new();
+            let mut ok = true;
+            for (path_cond, value) in &resolved {
+                match self.split_condition(*path_cond, candidate, 0) {
+                    Some((true, rest)) => true_group.push((rest, *value)),
+                    Some((false, rest)) => false_group.push((rest, *value)),
+                    None => {
+                        ok = false;
+                        break;
+                    }
+                }
+            }
+            if !ok || true_group.is_empty() || false_group.is_empty() {
+                continue;
+            }
+            let Some(true_value) = self.recognize_decision(&true_group, depth + 1) else {
+                continue;
+            };
+            let Some(false_value) = self.recognize_decision(&false_group, depth + 1) else {
+                continue;
+            };
+            return Some(self.make_conditional(candidate, true_value, false_value));
+        }
+        None
+    }
+
+    fn recognize_phi(&mut self, phi_id: ValueId, depth: usize) -> Option<ValueId> {
+        let inputs = match self.nodes[phi_id].clone() {
+            ValueNode::Phi { inputs } => inputs,
+            _ => return None,
+        };
+        if inputs.is_empty() {
+            return None;
+        }
+        let mut pairs = Vec::with_capacity(inputs.len());
+        for input in inputs {
+            pairs.push((input.path_cond, input.value));
+        }
+        self.recognize_decision(&pairs, depth)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct FlowState {
+    stack: Vec<ValueId>,
+    locals: HashMap<u16, Option<String>>,
+    path_cond: ValueId,
+}
+
+struct SimResult {
+    state: FlowState,
+    inputs: Vec<ValueId>,
+    input_types: Vec<Option<String>>,
+    result_type: Option<String>,
+    branch_cond: Option<ValueId>,
+}
+
+fn pop_flow_values(stack: &mut Vec<ValueId>, count: usize) -> Vec<ValueId> {
+    let take = count.min(stack.len());
+    let start = stack.len() - take;
+    let popped = stack.split_off(start);
+    let mut out = vec![0; count - take];
+    out.extend(popped);
+    out
+}
+
+fn merge_expr_type(a: Option<String>, b: Option<String>) -> Option<String> {
+    match (a, b) {
+        (Some(a), Some(b)) => {
+            if expr_type_eq(&a, &b) {
+                Some(a)
+            } else {
+                Some(a)
+            }
+        }
+        (Some(a), None) => Some(a),
+        (None, Some(b)) => Some(b),
+        (None, None) => None,
+    }
+}
+
+#[derive(Clone, Debug)]
+struct EdgeState {
+    pred: usize,
+    stack: Vec<ValueId>,
+    path_cond: ValueId,
+    locals: HashMap<u16, Option<String>>,
+}
+
+fn recompute_flow_state(
+    flow: &mut ExprFlow,
+    join_idx: usize,
+    edges: &[EdgeState],
+) -> Option<FlowState> {
+    if edges.is_empty() {
+        return None;
+    }
+    let max_len = edges.iter().map(|edge| edge.stack.len()).max().unwrap_or(0);
+    let mut stack = Vec::with_capacity(max_len);
+    for slot in 0..max_len {
+        let mut inputs = Vec::new();
+        for edge in edges {
+            let value = flow.resolve(edge.stack.get(slot).copied().unwrap_or(0));
+            inputs.push(PhiInput {
+                pred: edge.pred,
+                value,
+                path_cond: edge.path_cond,
+            });
+        }
+        let non_unknown: Vec<ValueId> = inputs
+            .iter()
+            .map(|input| input.value)
+            .filter(|value| *value != 0)
+            .collect();
+        let value = if non_unknown.is_empty() {
+            0
+        } else if non_unknown.iter().all(|value| *value == non_unknown[0]) {
+            non_unknown[0]
+        } else {
+            let phi_id = if let Some(&id) = flow.phi_by_slot.get(&(join_idx, slot)) {
+                id
+            } else {
+                let ty = non_unknown
+                    .iter()
+                    .filter_map(|value| flow.value_type(*value))
+                    .next();
+                flow.phi_node(join_idx, slot, ty)
+            };
+            if let ValueNode::Phi { inputs: phi_inputs } = &mut flow.nodes[phi_id] {
+                *phi_inputs = inputs;
+            }
+            phi_id
+        };
+        stack.push(value);
+    }
+    let mut path_cond = flow.bool_node(false);
+    for edge in edges {
+        path_cond = flow.make_or_depth(path_cond, edge.path_cond, 0);
+    }
+    let mut locals: HashMap<u16, Option<String>> = HashMap::new();
+    for edge in edges {
+        for (slot, ty) in &edge.locals {
+            if ty.is_some() && locals.get(slot).cloned().flatten().is_none() {
+                locals.insert(*slot, ty.clone());
+            }
+        }
+    }
+    Some(FlowState {
+        stack,
+        locals,
+        path_cond,
+    })
+}
+
+fn make_branch_condition(
+    flow: &mut ExprFlow,
+    decoded: &DecodedCode,
+    idx: usize,
+    opcode: u8,
+    inputs: &[ValueId],
+    input_types: &[Option<String>],
+) -> Result<Option<ValueId>, String> {
+    let first = inputs.first().copied().unwrap_or(0);
+    let second = inputs.get(1).copied().unwrap_or(0);
+    let first_ty = input_types
+        .first()
+        .cloned()
+        .flatten()
+        .unwrap_or_else(|| "I".into());
+    let second_ty = input_types
+        .get(1)
+        .cloned()
+        .flatten()
+        .unwrap_or_else(|| "I".into());
+    let single_op = match opcode {
+        0x99 => Some("=="),
+        0x9a => Some("!="),
+        0x9b => Some("<"),
+        0x9c => Some(">="),
+        0x9d => Some(">"),
+        0x9e => Some("<="),
+        _ => None,
+    };
+    if let Some(op) = single_op {
+        if let Some(cmp_idx) = flow.value_insn(first) {
+            if let Some(Insn::Op(cmp_opcode)) = decoded.insns.get(cmp_idx) {
+                if (0x94..=0x98).contains(cmp_opcode) && comparison_cmp_compatible(*cmp_opcode, op)
+                {
+                    let cmp_inputs = flow.values.get(cmp_idx).cloned().unwrap_or_default();
+                    if cmp_inputs.len() == 2 {
+                        let cmp_types = flow.input_types.get(cmp_idx).cloned().unwrap_or_default();
+                        let left = cmp_inputs[0];
+                        let right = cmp_inputs[1];
+                        let left_type = cmp_types
+                            .first()
+                            .cloned()
+                            .flatten()
+                            .unwrap_or_else(|| "I".into());
+                        let right_type = cmp_types
+                            .get(1)
+                            .cloned()
+                            .flatten()
+                            .unwrap_or_else(|| "I".into());
+                        return Ok(Some(flow.comparison_node(
+                            op.to_owned(),
+                            left,
+                            right,
+                            idx,
+                            Some(cmp_idx),
+                            opcode,
+                            left_type,
+                            right_type,
+                            2,
+                            None,
+                        )));
+                    }
+                }
+            }
+        }
+        if opcode == 0x99 {
+            return Ok(Some(flow.make_not_depth(first, 0)));
+        }
+        if opcode == 0x9a {
+            return Ok(Some(first));
+        }
+        let zero = flow.int_node(0);
+        return Ok(Some(flow.comparison_node(
+            op.to_owned(),
+            first,
+            zero,
+            idx,
+            None,
+            opcode,
+            first_ty,
+            "I".into(),
+            1,
+            Some(MissingConst::Int(0)),
+        )));
+    }
+    let (op, left, right, left_ty, right_ty, arity, missing) = match opcode {
+        0x9f => ("==", first, second, first_ty, second_ty, 2, None),
+        0xa0 => ("!=", first, second, first_ty, second_ty, 2, None),
+        0xa1 => ("<", first, second, first_ty, second_ty, 2, None),
+        0xa2 => (">=", first, second, first_ty, second_ty, 2, None),
+        0xa3 => (">", first, second, first_ty, second_ty, 2, None),
+        0xa4 => ("<=", first, second, first_ty, second_ty, 2, None),
+        0xa5 => (
+            "==",
+            first,
+            second,
+            "Ljava/lang/Object;".into(),
+            "Ljava/lang/Object;".into(),
+            2,
+            None,
+        ),
+        0xa6 => (
+            "!=",
+            first,
+            second,
+            "Ljava/lang/Object;".into(),
+            "Ljava/lang/Object;".into(),
+            2,
+            None,
+        ),
+        0xc6 => (
+            "==",
+            first,
+            flow.null_node(),
+            first_ty,
+            "Ljava/lang/Object;".into(),
+            1,
+            Some(MissingConst::Null),
+        ),
+        0xc7 => (
+            "!=",
+            first,
+            flow.null_node(),
+            first_ty,
+            "Ljava/lang/Object;".into(),
+            1,
+            Some(MissingConst::Null),
+        ),
+        _ => return Ok(None),
+    };
+    Ok(Some(flow.comparison_node(
+        op.to_owned(),
+        left,
+        right,
+        idx,
+        None,
+        opcode,
+        left_ty,
+        right_ty,
+        arity,
+        missing,
+    )))
+}
+
+fn simulate_insn(
+    flow: &mut ExprFlow,
+    class: &ClassFile,
+    decoded: &DecodedCode,
+    idx: usize,
+    state: FlowState,
+) -> Result<SimResult, String> {
+    let mut state = state;
+    let mut inputs: Vec<ValueId> = Vec::new();
+    let mut input_types: Vec<Option<String>> = Vec::new();
+    let mut result_type: Option<String> = None;
+    let mut push_result = false;
+    let mut branch_cond: Option<ValueId> = None;
+    let insn = decoded
+        .insns
+        .get(idx)
+        .ok_or("instruction index out of range")?
+        .clone();
+    let mut pop = |flow: &ExprFlow, state: &mut FlowState, count: usize| -> Vec<ValueId> {
+        let popped = pop_flow_values(&mut state.stack, count);
+        let types = popped
+            .iter()
+            .map(|value| flow.value_type(*value))
+            .collect::<Vec<_>>();
+        inputs.extend(popped.iter().copied());
+        input_types.extend(types);
+        popped
+    };
+    match &insn {
+        Insn::Op(op) => match *op {
+            0x01 => {
+                result_type = Some("Ljava/lang/Object;".into());
+                push_result = true;
+            }
+            0x02..=0x08 => {
+                result_type = Some("I".into());
+                push_result = true;
+            }
+            0x09..=0x0a => {
+                result_type = Some("J".into());
+                push_result = true;
+            }
+            0x0b..=0x0d => {
+                result_type = Some("F".into());
+                push_result = true;
+            }
+            0x0e..=0x0f => {
+                result_type = Some("D".into());
+                push_result = true;
+            }
+            0x1a..=0x2d => {
+                let (local_slot, default_ty) = if *op <= 0x1d {
+                    (*op - 0x1a, "I")
+                } else if *op <= 0x21 {
+                    (*op - 0x1e, "J")
+                } else if *op <= 0x25 {
+                    (*op - 0x22, "F")
+                } else if *op <= 0x29 {
+                    (*op - 0x26, "D")
+                } else {
+                    (*op - 0x2a, "Ljava/lang/Object;")
+                };
+                result_type = state
+                    .locals
+                    .get(&(local_slot as u16))
+                    .cloned()
+                    .flatten()
+                    .or_else(|| Some(default_ty.to_owned()));
+                push_result = true;
+            }
+            0x2e..=0x35 => {
+                let popped = pop(flow, &mut state, 2);
+                let array_ty = popped
+                    .first()
+                    .and_then(|value| flow.value_type(*value));
+                result_type = Some(match *op {
+                    0x2e => "I".into(),
+                    0x2f => "J".into(),
+                    0x30 => "F".into(),
+                    0x31 => "D".into(),
+                    0x32 => array_ty
+                        .as_deref()
+                        .and_then(array_element_type)
+                        .unwrap_or_else(|| "Ljava/lang/Object;".into()),
+                    0x33 => {
+                        if array_ty.as_deref() == Some("[Z") {
+                            "Z".into()
+                        } else {
+                            "B".into()
+                        }
+                    }
+                    0x34 => "C".into(),
+                    0x35 => "S".into(),
+                    _ => "I".into(),
+                });
+                push_result = true;
+            }
+            0x3b..=0x4e => {
+                let popped = pop(flow, &mut state, 1);
+                let (local_slot, default_ty) = if *op <= 0x3e {
+                    (*op - 0x3b, "I")
+                } else if *op <= 0x42 {
+                    (*op - 0x3f, "J")
+                } else if *op <= 0x46 {
+                    (*op - 0x43, "F")
+                } else if *op <= 0x4a {
+                    (*op - 0x47, "D")
+                } else {
+                    (*op - 0x4b, "Ljava/lang/Object;")
+                };
+                let ty = popped
+                    .first()
+                    .and_then(|value| flow.value_type(*value))
+                    .unwrap_or_else(|| default_ty.to_owned());
+                state.locals.insert(local_slot as u16, Some(ty));
+            }
+            0x4f..=0x56 => {
+                pop(flow, &mut state, 3);
+            }
+            0x57 => {
+                pop(flow, &mut state, 1);
+            }
+            0x58 => {
+                pop(flow, &mut state, 2);
+            }
+            0x59 => {
+                if let Some(top) = state.stack.last().copied() {
+                    state.stack.push(top);
+                }
+            }
+            0x5a => {
+                let popped = pop(flow, &mut state, 2);
+                if popped.len() == 2 {
+                    let a = popped[0];
+                    let b = popped[1];
+                    state.stack.push(b);
+                    state.stack.push(a);
+                    state.stack.push(b);
+                }
+            }
+            0x5b => {
+                let popped = pop(flow, &mut state, 3);
+                if popped.len() == 3 {
+                    let a = popped[0];
+                    let b = popped[1];
+                    let c = popped[2];
+                    state.stack.push(c);
+                    state.stack.push(a);
+                    state.stack.push(b);
+                    state.stack.push(c);
+                }
+            }
+            0x5c => {
+                let popped = pop(flow, &mut state, 2);
+                if popped.len() == 2 {
+                    let a = popped[0];
+                    let b = popped[1];
+                    state.stack.push(a);
+                    state.stack.push(b);
+                    state.stack.push(a);
+                    state.stack.push(b);
+                }
+            }
+            0x5d => {
+                let popped = pop(flow, &mut state, 3);
+                if popped.len() == 3 {
+                    let a = popped[0];
+                    let b = popped[1];
+                    let c = popped[2];
+                    state.stack.push(b);
+                    state.stack.push(c);
+                    state.stack.push(a);
+                    state.stack.push(b);
+                    state.stack.push(c);
+                }
+            }
+            0x5e => {
+                let popped = pop(flow, &mut state, 4);
+                if popped.len() == 4 {
+                    let a = popped[0];
+                    let b = popped[1];
+                    let c = popped[2];
+                    let d = popped[3];
+                    state.stack.push(c);
+                    state.stack.push(d);
+                    state.stack.push(a);
+                    state.stack.push(b);
+                    state.stack.push(c);
+                    state.stack.push(d);
+                }
+            }
+            0x5f => {
+                let popped = pop(flow, &mut state, 2);
+                if popped.len() == 2 {
+                    let a = popped[0];
+                    let b = popped[1];
+                    state.stack.push(b);
+                    state.stack.push(a);
+                }
+            }
+            0x60..=0x73 => {
+                pop(flow, &mut state, 2);
+                result_type = Some(
+                    match (*op - 0x60) % 4 {
+                        0 => "I",
+                        1 => "J",
+                        2 => "F",
+                        _ => "D",
+                    }
+                    .into(),
+                );
+                push_result = true;
+            }
+            0x74..=0x77 => {
+                pop(flow, &mut state, 1);
+                result_type = Some(
+                    match *op {
+                        0x74 => "I",
+                        0x75 => "J",
+                        0x76 => "F",
+                        _ => "D",
+                    }
+                    .into(),
+                );
+                push_result = true;
+            }
+            0x78..=0x7d => {
+                pop(flow, &mut state, 2);
+                result_type = Some(if (*op - 0x78) % 2 == 0 { "I" } else { "J" }.into());
+                push_result = true;
+            }
+            0x7e..=0x83 => {
+                pop(flow, &mut state, 2);
+                result_type = Some(if (*op - 0x7e) % 2 == 0 { "I" } else { "J" }.into());
+                push_result = true;
+            }
+            0x85..=0x93 => {
+                pop(flow, &mut state, 1);
+                result_type = Some(
+                    match *op {
+                        0x85 => "J",
+                        0x86 => "F",
+                        0x87 => "D",
+                        0x88 => "I",
+                        0x89 => "F",
+                        0x8a => "D",
+                        0x8b => "I",
+                        0x8c => "J",
+                        0x8d => "D",
+                        0x8e => "I",
+                        0x8f => "J",
+                        0x90 => "F",
+                        0x91 => "B",
+                        0x92 => "C",
+                        _ => "S",
+                    }
+                    .into(),
+                );
+                push_result = true;
+            }
+            0x94..=0x98 => {
+                pop(flow, &mut state, 2);
+                result_type = Some("I".into());
+                push_result = true;
+            }
+            0xac..=0xb0 => {
+                pop(flow, &mut state, 1);
+            }
+            0xb1 => {}
+            0xbe => {
+                pop(flow, &mut state, 1);
+                result_type = Some("I".into());
+                push_result = true;
+            }
+            0xbf | 0xc2 | 0xc3 => {
+                pop(flow, &mut state, 1);
+            }
+            _ => {}
+        },
+        Insn::Byte(0x10, _) | Insn::Short(0x11, _) => {
+            result_type = Some("I".into());
+            push_result = true;
+        }
+        Insn::Ldc(index) | Insn::Ldc2W(index) => {
+            result_type = constant_pool_type(class, *index);
+            push_result = true;
+        }
+        Insn::Byte(0xbc, atype) => {
+            pop(flow, &mut state, 1);
+            result_type = newarray_type(*atype).map(str::to_owned);
+            push_result = true;
+        }
+        Insn::Local(op, local_slot) => {
+            if (0x15..=0x19).contains(op) {
+                result_type = state
+                    .locals
+                    .get(local_slot)
+                    .cloned()
+                    .flatten()
+                    .or_else(|| Some(local_default_type(*op).to_owned()));
+                push_result = true;
+            } else if (0x36..=0x3a).contains(op) {
+                let popped = pop(flow, &mut state, 1);
+                let ty = popped
+                    .first()
+                    .and_then(|value| flow.value_type(*value))
+                    .unwrap_or_else(|| local_default_type(*op).to_owned());
+                state.locals.insert(*local_slot, Some(ty));
+            }
+        }
+        Insn::Iinc(_, _) => {}
+        Insn::Branch(op, _) => {
+            if (0x99..=0x9e).contains(op) || matches!(op, 0xc6 | 0xc7) {
+                pop(flow, &mut state, 1);
+                branch_cond = make_branch_condition(
+                    flow,
+                    decoded,
+                    idx,
+                    *op,
+                    &inputs,
+                    &input_types,
+                )?;
+            } else if (0x9f..=0xa6).contains(op) {
+                pop(flow, &mut state, 2);
+                branch_cond = make_branch_condition(
+                    flow,
+                    decoded,
+                    idx,
+                    *op,
+                    &inputs,
+                    &input_types,
+                )?;
+            }
+        }
+        Insn::TableSwitch { .. } | Insn::LookupSwitch { .. } => {
+            pop(flow, &mut state, 1);
+        }
+        Insn::Invoke(op, constant, _) => {
+            if *op == 0xba {
+                if let Some(desc) = invokedynamic_call_desc(class, *constant)? {
+                    let sig = parse_method_desc(&desc)?;
+                    pop(flow, &mut state, sig.args.len());
+                    if sig.ret != "V" {
+                        result_type = Some(sig.ret);
+                        push_result = true;
+                    }
+                } else {
+                    result_type = Some("Ljava/lang/Object;".into());
+                    push_result = true;
+                }
+            } else {
+                let (_, _, desc) = resolve_method_ref(class, *constant)?;
+                let sig = parse_method_desc(&desc)?;
+                let count = sig.args.len() + usize::from(*op != 0xb8);
+                pop(flow, &mut state, count);
+                if sig.ret != "V" {
+                    result_type = Some(sig.ret);
+                    push_result = true;
+                }
+            }
+        }
+        Insn::Cp(op, constant) => match *op {
+            0xb2 => {
+                let (_, _, desc) = resolve_field_ref(class, *constant)?;
+                result_type = Some(desc);
+                push_result = true;
+            }
+            0xb3 => {
+                pop(flow, &mut state, 1);
+            }
+            0xb4 => {
+                pop(flow, &mut state, 1);
+                let (_, _, desc) = resolve_field_ref(class, *constant)?;
+                result_type = Some(desc);
+                push_result = true;
+            }
+            0xb5 => {
+                pop(flow, &mut state, 2);
+            }
+            0xbb => {
+                let owner = class.class_name(*constant as usize)?;
+                result_type = Some(format!("L{owner};"));
+                push_result = true;
+            }
+            0xbd => {
+                pop(flow, &mut state, 1);
+                let owner = class.class_name(*constant as usize)?;
+                result_type = Some(if owner.starts_with('[') {
+                    format!("[{owner}")
+                } else {
+                    format!("[L{owner};")
+                });
+                push_result = true;
+            }
+            0xc0 => {
+                pop(flow, &mut state, 1);
+                let owner = class.class_name(*constant as usize)?;
+                result_type = Some(if owner.starts_with('[') {
+                    owner
+                } else {
+                    format!("L{owner};")
+                });
+                push_result = true;
+            }
+            0xc1 => {
+                pop(flow, &mut state, 1);
+                result_type = Some("Z".into());
+                push_result = true;
+            }
+            _ => {}
+        },
+        Insn::MultiANewArray(constant, dims) => {
+            pop(flow, &mut state, *dims as usize);
+            result_type = Some(class.class_name(*constant as usize)?);
+            push_result = true;
+        }
+        _ => {}
+    }
+    if push_result {
+        let value = flow.insn_node(idx, result_type.clone());
+        state.stack.push(value);
+    }
+    Ok(SimResult {
+        state,
+        inputs,
+        input_types,
+        result_type,
+        branch_cond,
+    })
+}
+
 fn build_expr_flow(
     class: &ClassFile,
     target_method: &Method,
     decoded: &DecodedCode,
 ) -> Result<ExprFlow, String> {
-    let mut targets = HashSet::new();
-    for insn in &decoded.insns {
-        match insn {
-            Insn::Branch(_, target) => {
-                targets.insert(*target);
-            }
-            Insn::TableSwitch {
-                default, targets: list, ..
-            } => {
-                targets.insert(*default);
-                for target in list {
-                    targets.insert(*target);
-                }
-            }
-            Insn::LookupSwitch { default, pairs } => {
-                targets.insert(*default);
-                for (_, target) in pairs {
-                    targets.insert(*target);
-                }
-            }
-            _ => {}
-        }
+    let mut flow = ExprFlow::new(decoded.insns.len());
+    for (idx, insn) in decoded.insns.iter().enumerate() {
+        flow.constants[idx] = constant_insn(class, insn)?;
     }
     let target_name = class.this_name()?;
     let target_sig = parse_method_desc(&target_method.descriptor)?;
     let target_static = target_method.access & 0x0008 != 0;
-    let mut local_types: HashMap<u16, Option<String>> = HashMap::new();
+    let mut locals: HashMap<u16, Option<String>> = HashMap::new();
     let mut slot = if target_static { 0u16 } else { 1u16 };
     if !target_static {
-        local_types.insert(0, Some(format!("L{target_name};")));
+        locals.insert(0, Some(format!("L{target_name};")));
     }
     for arg in &target_sig.args {
-        local_types.insert(slot, Some(arg.clone()));
+        locals.insert(slot, Some(arg.clone()));
         slot += type_width(arg) as u16;
     }
-    let mut stack: Vec<(Option<usize>, Option<String>)> = Vec::new();
-    let mut inputs = Vec::with_capacity(decoded.insns.len());
-    let mut input_types = Vec::with_capacity(decoded.insns.len());
-    let mut types = Vec::with_capacity(decoded.insns.len());
-    for (idx, insn) in decoded.insns.iter().enumerate() {
-        if targets.contains(&idx) {
-            stack.clear();
-        }
-        let mut popped = Vec::new();
-        let mut popped_types = Vec::new();
-        let mut result_type: Option<String> = None;
-        let mut push_result = false;
-        match insn {
-            Insn::Op(op) => match *op {
-                0x01 => {
-                    result_type = Some("Ljava/lang/Object;".into());
-                    push_result = true;
-                }
-                0x02..=0x08 => {
-                    result_type = Some("I".into());
-                    push_result = true;
-                }
-                0x09..=0x0a => {
-                    result_type = Some("J".into());
-                    push_result = true;
-                }
-                0x0b..=0x0d => {
-                    result_type = Some("F".into());
-                    push_result = true;
-                }
-                0x0e..=0x0f => {
-                    result_type = Some("D".into());
-                    push_result = true;
-                }
-                0x1a..=0x2d => {
-                    let (local_slot, default_ty) = if *op <= 0x1d {
-                        (*op - 0x1a, "I")
-                    } else if *op <= 0x21 {
-                        (*op - 0x1e, "J")
-                    } else if *op <= 0x25 {
-                        (*op - 0x22, "F")
-                    } else if *op <= 0x29 {
-                        (*op - 0x26, "D")
-                    } else {
-                        (*op - 0x2a, "Ljava/lang/Object;")
-                    };
-                    result_type = local_types
-                        .get(&(local_slot as u16))
-                        .cloned()
-                        .flatten()
-                        .or_else(|| Some(default_ty.to_owned()));
-                    push_result = true;
-                }
-                0x2e..=0x35 => {
-                    let (sources, tys) = pop_expr_stack(&mut stack, 2);
-                    popped = sources;
-                    popped_types = tys;
-                    let array_ty = popped_types.first().and_then(|ty| ty.as_deref());
-                    result_type = Some(match *op {
-                        0x2e => "I".into(),
-                        0x2f => "J".into(),
-                        0x30 => "F".into(),
-                        0x31 => "D".into(),
-                        0x32 => array_ty
-                            .and_then(array_element_type)
-                            .unwrap_or_else(|| "Ljava/lang/Object;".into()),
-                        0x33 => {
-                            if array_ty == Some("[Z") {
-                                "Z".into()
-                            } else {
-                                "B".into()
-                            }
-                        }
-                        0x34 => "C".into(),
-                        0x35 => "S".into(),
-                        _ => "I".into(),
-                    });
-                    push_result = true;
-                }
-                0x3b..=0x4e => {
-                    let (sources, tys) = pop_expr_stack(&mut stack, 1);
-                    popped = sources;
-                    popped_types = tys;
-                    let (local_slot, default_ty) = if *op <= 0x3e {
-                        (*op - 0x3b, "I")
-                    } else if *op <= 0x42 {
-                        (*op - 0x3f, "J")
-                    } else if *op <= 0x46 {
-                        (*op - 0x43, "F")
-                    } else if *op <= 0x4a {
-                        (*op - 0x47, "D")
-                    } else {
-                        (*op - 0x4b, "Ljava/lang/Object;")
-                    };
-                    let ty = popped_types
-                        .first()
-                        .cloned()
-                        .flatten()
-                        .unwrap_or_else(|| default_ty.to_owned());
-                    local_types.insert(local_slot as u16, Some(ty));
-                }
-                0x4f..=0x56 => {
-                    let (sources, tys) = pop_expr_stack(&mut stack, 3);
-                    popped = sources;
-                    popped_types = tys;
-                }
-                0x57 => {
-                    let (sources, tys) = pop_expr_stack(&mut stack, 1);
-                    popped = sources;
-                    popped_types = tys;
-                }
-                0x58 => {
-                    let (sources, tys) = pop_expr_stack(&mut stack, 2);
-                    popped = sources;
-                    popped_types = tys;
-                }
-                0x59 => {
-                    if let Some(top) = stack.last().cloned() {
-                        stack.push(top);
-                    }
-                }
-                0x5a => {
-                    let (sources, tys) = pop_expr_stack(&mut stack, 2);
-                    popped = sources;
-                    popped_types = tys;
-                    if popped.len() == 2 {
-                        let a = (popped[0], popped_types[0].clone());
-                        let b = (popped[1], popped_types[1].clone());
-                        stack.push(b.clone());
-                        stack.push(a);
-                        stack.push(b);
-                    }
-                }
-                0x5b => {
-                    let (sources, tys) = pop_expr_stack(&mut stack, 3);
-                    popped = sources;
-                    popped_types = tys;
-                    if popped.len() == 3 {
-                        let a = (popped[0], popped_types[0].clone());
-                        let b = (popped[1], popped_types[1].clone());
-                        let c = (popped[2], popped_types[2].clone());
-                        stack.push(c.clone());
-                        stack.push(a);
-                        stack.push(b);
-                        stack.push(c);
-                    }
-                }
-                0x5c => {
-                    let (sources, tys) = pop_expr_stack(&mut stack, 2);
-                    popped = sources;
-                    popped_types = tys;
-                    if popped.len() == 2 {
-                        let a = (popped[0], popped_types[0].clone());
-                        let b = (popped[1], popped_types[1].clone());
-                        stack.push(a.clone());
-                        stack.push(b.clone());
-                        stack.push(a);
-                        stack.push(b);
-                    }
-                }
-                0x5d => {
-                    let (sources, tys) = pop_expr_stack(&mut stack, 3);
-                    popped = sources;
-                    popped_types = tys;
-                    if popped.len() == 3 {
-                        let a = (popped[0], popped_types[0].clone());
-                        let b = (popped[1], popped_types[1].clone());
-                        let c = (popped[2], popped_types[2].clone());
-                        stack.push(b.clone());
-                        stack.push(c.clone());
-                        stack.push(a);
-                        stack.push(b);
-                        stack.push(c);
-                    }
-                }
-                0x5e => {
-                    let (sources, tys) = pop_expr_stack(&mut stack, 4);
-                    popped = sources;
-                    popped_types = tys;
-                    if popped.len() == 4 {
-                        let a = (popped[0], popped_types[0].clone());
-                        let b = (popped[1], popped_types[1].clone());
-                        let c = (popped[2], popped_types[2].clone());
-                        let d = (popped[3], popped_types[3].clone());
-                        stack.push(c.clone());
-                        stack.push(d.clone());
-                        stack.push(a);
-                        stack.push(b);
-                        stack.push(c);
-                        stack.push(d);
-                    }
-                }
-                0x5f => {
-                    let (sources, tys) = pop_expr_stack(&mut stack, 2);
-                    popped = sources;
-                    popped_types = tys;
-                    if popped.len() == 2 {
-                        let a = (popped[0], popped_types[0].clone());
-                        let b = (popped[1], popped_types[1].clone());
-                        stack.push(b);
-                        stack.push(a);
-                    }
-                }
-                0x60..=0x73 => {
-                    let (sources, tys) = pop_expr_stack(&mut stack, 2);
-                    popped = sources;
-                    popped_types = tys;
-                    result_type = Some(
-                        match (*op - 0x60) % 4 {
-                            0 => "I",
-                            1 => "J",
-                            2 => "F",
-                            _ => "D",
-                        }
-                        .into(),
-                    );
-                    push_result = true;
-                }
-                0x74..=0x77 => {
-                    let (sources, tys) = pop_expr_stack(&mut stack, 1);
-                    popped = sources;
-                    popped_types = tys;
-                    result_type = Some(
-                        match *op {
-                            0x74 => "I",
-                            0x75 => "J",
-                            0x76 => "F",
-                            _ => "D",
-                        }
-                        .into(),
-                    );
-                    push_result = true;
-                }
-                0x78..=0x7d => {
-                    let (sources, tys) = pop_expr_stack(&mut stack, 2);
-                    popped = sources;
-                    popped_types = tys;
-                    result_type = Some(if (*op - 0x78) % 2 == 0 { "I" } else { "J" }.into());
-                    push_result = true;
-                }
-                0x7e..=0x83 => {
-                    let (sources, tys) = pop_expr_stack(&mut stack, 2);
-                    popped = sources;
-                    popped_types = tys;
-                    result_type = Some(if (*op - 0x7e) % 2 == 0 { "I" } else { "J" }.into());
-                    push_result = true;
-                }
-                0x85..=0x93 => {
-                    let (sources, tys) = pop_expr_stack(&mut stack, 1);
-                    popped = sources;
-                    popped_types = tys;
-                    result_type = Some(
-                        match *op {
-                            0x85 => "J",
-                            0x86 => "F",
-                            0x87 => "D",
-                            0x88 => "I",
-                            0x89 => "F",
-                            0x8a => "D",
-                            0x8b => "I",
-                            0x8c => "J",
-                            0x8d => "D",
-                            0x8e => "I",
-                            0x8f => "J",
-                            0x90 => "F",
-                            0x91 => "B",
-                            0x92 => "C",
-                            _ => "S",
-                        }
-                        .into(),
-                    );
-                    push_result = true;
-                }
-                0x94..=0x98 => {
-                    let (sources, tys) = pop_expr_stack(&mut stack, 2);
-                    popped = sources;
-                    popped_types = tys;
-                    result_type = Some("I".into());
-                    push_result = true;
-                }
-                0x99..=0x9e => {
-                    let (sources, tys) = pop_expr_stack(&mut stack, 1);
-                    popped = sources;
-                    popped_types = tys;
-                }
-                0x9f..=0xa6 => {
-                    let (sources, tys) = pop_expr_stack(&mut stack, 2);
-                    popped = sources;
-                    popped_types = tys;
-                }
-                0xa7..=0xab => {}
-                0xac..=0xb0 => {
-                    let (sources, tys) = pop_expr_stack(&mut stack, 1);
-                    popped = sources;
-                    popped_types = tys;
-                }
-                0xb1 => {}
-                0xbe => {
-                    let (sources, tys) = pop_expr_stack(&mut stack, 1);
-                    popped = sources;
-                    popped_types = tys;
-                    result_type = Some("I".into());
-                    push_result = true;
-                }
-                0xbf | 0xc2 | 0xc3 => {
-                    let (sources, tys) = pop_expr_stack(&mut stack, 1);
-                    popped = sources;
-                    popped_types = tys;
-                }
-                _ => {}
-            },
-            Insn::Byte(0x10, _) | Insn::Short(0x11, _) => {
-                result_type = Some("I".into());
-                push_result = true;
-            }
-            Insn::Ldc(index) | Insn::Ldc2W(index) => {
-                result_type = constant_pool_type(class, *index);
-                push_result = true;
-            }
-            Insn::Byte(0xbc, atype) => {
-                let (sources, tys) = pop_expr_stack(&mut stack, 1);
-                popped = sources;
-                popped_types = tys;
-                result_type = newarray_type(*atype).map(str::to_owned);
-                push_result = true;
-            }
-            Insn::Local(op, local_slot) => {
-                if (0x15..=0x19).contains(op) {
-                    result_type = local_types
-                        .get(local_slot)
-                        .cloned()
-                        .flatten()
-                        .or_else(|| Some(local_default_type(*op).to_owned()));
-                    push_result = true;
-                } else if (0x36..=0x3a).contains(op) {
-                    let (sources, tys) = pop_expr_stack(&mut stack, 1);
-                    popped = sources;
-                    popped_types = tys;
-                    let ty = popped_types
-                        .first()
-                        .cloned()
-                        .flatten()
-                        .unwrap_or_else(|| local_default_type(*op).to_owned());
-                    local_types.insert(*local_slot, Some(ty));
-                }
-            }
-            Insn::Iinc(_, _) => {}
-            Insn::Branch(op, _) => {
-                if (0x99..=0x9e).contains(op) || matches!(op, 0xc6 | 0xc7) {
-                    let (sources, tys) = pop_expr_stack(&mut stack, 1);
-                    popped = sources;
-                    popped_types = tys;
-                } else if (0x9f..=0xa6).contains(op) {
-                    let (sources, tys) = pop_expr_stack(&mut stack, 2);
-                    popped = sources;
-                    popped_types = tys;
-                }
-            }
-            Insn::TableSwitch { .. } | Insn::LookupSwitch { .. } => {
-                let (sources, tys) = pop_expr_stack(&mut stack, 1);
-                popped = sources;
-                popped_types = tys;
-            }
-            Insn::Invoke(op, constant, _) => {
-                if *op == 0xba {
-                    if let Some(desc) = invokedynamic_call_desc(class, *constant)? {
-                        let sig = parse_method_desc(&desc)?;
-                        let (sources, tys) = pop_expr_stack(&mut stack, sig.args.len());
-                        popped = sources;
-                        popped_types = tys;
-                        if sig.ret != "V" {
-                            result_type = Some(sig.ret);
-                            push_result = true;
-                        }
-                    } else {
-                        result_type = Some("Ljava/lang/Object;".into());
-                        push_result = true;
-                    }
-                } else {
-                    let (_, _, desc) = resolve_method_ref(class, *constant)?;
-                    let sig = parse_method_desc(&desc)?;
-                    let count = sig.args.len() + usize::from(*op != 0xb8);
-                    let (sources, tys) = pop_expr_stack(&mut stack, count);
-                    popped = sources;
-                    popped_types = tys;
-                    if sig.ret != "V" {
-                        result_type = Some(sig.ret);
-                        push_result = true;
-                    }
-                }
-            }
-            Insn::Cp(op, constant) => match *op {
-                0xb2 => {
-                    let (_, _, desc) = resolve_field_ref(class, *constant)?;
-                    result_type = Some(desc);
-                    push_result = true;
-                }
-                0xb3 => {
-                    let (sources, tys) = pop_expr_stack(&mut stack, 1);
-                    popped = sources;
-                    popped_types = tys;
-                }
-                0xb4 => {
-                    let (sources, tys) = pop_expr_stack(&mut stack, 1);
-                    popped = sources;
-                    popped_types = tys;
-                    let (_, _, desc) = resolve_field_ref(class, *constant)?;
-                    result_type = Some(desc);
-                    push_result = true;
-                }
-                0xb5 => {
-                    let (sources, tys) = pop_expr_stack(&mut stack, 2);
-                    popped = sources;
-                    popped_types = tys;
-                }
-                0xbb => {
-                    let owner = class.class_name(*constant as usize)?;
-                    result_type = Some(format!("L{owner};"));
-                    push_result = true;
-                }
-                0xbd => {
-                    let (sources, tys) = pop_expr_stack(&mut stack, 1);
-                    popped = sources;
-                    popped_types = tys;
-                    let owner = class.class_name(*constant as usize)?;
-                    result_type = Some(if owner.starts_with('[') {
-                        format!("[{owner}")
-                    } else {
-                        format!("[L{owner};")
-                    });
-                    push_result = true;
-                }
-                0xc0 => {
-                    let (sources, tys) = pop_expr_stack(&mut stack, 1);
-                    popped = sources;
-                    popped_types = tys;
-                    let owner = class.class_name(*constant as usize)?;
-                    result_type = Some(if owner.starts_with('[') {
-                        owner
-                    } else {
-                        format!("L{owner};")
-                    });
-                    push_result = true;
-                }
-                0xc1 => {
-                    let (sources, tys) = pop_expr_stack(&mut stack, 1);
-                    popped = sources;
-                    popped_types = tys;
-                    result_type = Some("Z".into());
-                    push_result = true;
-                }
-                _ => {}
-            },
-            Insn::MultiANewArray(constant, dims) => {
-                let (sources, tys) = pop_expr_stack(&mut stack, *dims as usize);
-                popped = sources;
-                popped_types = tys;
-                result_type = Some(class.class_name(*constant as usize)?);
-                push_result = true;
-            }
-            _ => {}
-        }
-        if push_result {
-            stack.push((Some(idx), result_type.clone()));
-        }
-        inputs.push(popped);
-        input_types.push(popped_types);
-        types.push(result_type);
-        if matches!(
-            insn,
-            Insn::Op(0xa7 | 0xaa | 0xab | 0xac | 0xad | 0xae | 0xaf | 0xb0 | 0xb1 | 0xbf)
-        ) || matches!(insn, Insn::Branch(0xa7 | 0xc8, _))
-            || matches!(insn, Insn::TableSwitch { .. } | Insn::LookupSwitch { .. })
-        {
-            stack.clear();
+    let entry = FlowState {
+        stack: Vec::new(),
+        locals,
+        path_cond: flow.bool_node(true),
+    };
+    let mut states: Vec<Option<FlowState>> = vec![None; decoded.insns.len()];
+    let mut incoming_edges: Vec<Vec<EdgeState>> = vec![Vec::new(); decoded.insns.len()];
+    if !decoded.insns.is_empty() {
+        incoming_edges[0].push(EdgeState {
+            pred: usize::MAX,
+            stack: Vec::new(),
+            path_cond: entry.path_cond,
+            locals: entry.locals.clone(),
+        });
+    }
+    for handler in &decoded.handlers {
+        if handler.target < states.len() {
+            let mut handler_locals = entry.locals.clone();
+            handler_locals.insert(0, Some("Ljava/lang/Throwable;".into()));
+            let exception = flow.insn_node(handler.target, Some("Ljava/lang/Throwable;".into()));
+            incoming_edges[handler.target].push(EdgeState {
+                pred: usize::MAX,
+                stack: vec![exception],
+                path_cond: 0,
+                locals: handler_locals,
+            });
         }
     }
-    Ok(ExprFlow {
-        inputs,
-        input_types,
-        types,
-    })
+    let mut queue: VecDeque<usize> = VecDeque::new();
+    let mut in_queue: Vec<bool> = vec![false; decoded.insns.len()];
+    for idx in 0..states.len() {
+        if !incoming_edges[idx].is_empty() {
+            states[idx] = recompute_flow_state(&mut flow, idx, &incoming_edges[idx]);
+            queue.push_back(idx);
+            in_queue[idx] = true;
+        }
+    }
+    let mut steps = 0usize;
+    let max_steps = decoded.insns.len().saturating_mul(64).max(256);
+    while let Some(idx) = queue.pop_front() {
+        in_queue[idx] = false;
+        steps += 1;
+        if steps > max_steps {
+            break;
+        }
+        let Some(state) = states[idx].clone() else {
+            continue;
+        };
+        let sim = simulate_insn(&mut flow, class, decoded, idx, state)?;
+        let mapped_inputs: Vec<Option<usize>> = sim
+            .inputs
+            .iter()
+            .map(|value| flow.value_insn(*value))
+            .collect();
+        flow.inputs[idx] = mapped_inputs;
+        flow.input_types[idx] = sim.input_types.clone();
+        flow.types[idx] = sim.result_type.clone();
+        flow.values[idx] = sim.inputs.clone();
+        if let Some(cond) = sim.branch_cond {
+            flow.branch_conditions.insert(idx, cond);
+        }
+        let mut successors: Vec<(usize, u8)> = Vec::new();
+        match decoded.insns.get(idx) {
+            Some(Insn::Branch(op, target)) => {
+                if *op == 0xa7 || *op == 0xc8 || *op == 0xa8 || *op == 0xc9 {
+                    successors.push((*target, 2));
+                } else {
+                    if idx + 1 < decoded.insns.len() {
+                        successors.push((idx + 1, 0));
+                    }
+                    successors.push((*target, 1));
+                }
+            }
+            Some(Insn::TableSwitch { default, targets, .. }) => {
+                successors.push((*default, 3));
+                for target in targets {
+                    successors.push((*target, 3));
+                }
+            }
+            Some(Insn::LookupSwitch { default, pairs }) => {
+                successors.push((*default, 3));
+                for (_, target) in pairs {
+                    successors.push((*target, 3));
+                }
+            }
+            Some(Insn::Op(op)) if (0xac..=0xb1).contains(op) || *op == 0xbf => {}
+            _ => {
+                if idx + 1 < decoded.insns.len() {
+                    successors.push((idx + 1, 0));
+                }
+            }
+        }
+        for (succ, kind) in successors {
+            if succ >= states.len() {
+                continue;
+            }
+            let mut next_state = sim.state.clone();
+            match kind {
+                0 => {
+                    if let Some(cond) = sim.branch_cond {
+                        let negated_raw = flow.make_not_depth(cond, 0);
+                        let negated = flow.resolve(negated_raw);
+                        next_state.path_cond =
+                            flow.make_and_depth(next_state.path_cond, negated, 0);
+                    }
+                }
+                1 => {
+                    if let Some(cond) = sim.branch_cond {
+                        next_state.path_cond =
+                            flow.make_and_depth(next_state.path_cond, cond, 0);
+                    }
+                }
+                2 => {}
+                3 => {
+                    next_state.path_cond = 0;
+                }
+                _ => {}
+            }
+            let edge = EdgeState {
+                pred: idx,
+                stack: next_state.stack.clone(),
+                path_cond: next_state.path_cond,
+                locals: next_state.locals.clone(),
+            };
+            if let Some(existing) = incoming_edges[succ]
+                .iter_mut()
+                .find(|existing| existing.pred == idx)
+            {
+                *existing = edge;
+            } else {
+                incoming_edges[succ].push(edge);
+            }
+            let merged = recompute_flow_state(&mut flow, succ, &incoming_edges[succ]);
+            if merged != states[succ] {
+                states[succ] = merged;
+                if !in_queue[succ] {
+                    queue.push_back(succ);
+                    in_queue[succ] = true;
+                }
+            }
+        }
+    }
+    let mut changed = true;
+    let mut rounds = 0usize;
+    while changed && rounds < 64 {
+        changed = false;
+        rounds += 1;
+        for phi_id in 0..flow.nodes.len() {
+            if flow.resolved[phi_id].is_some() {
+                continue;
+            }
+            if !matches!(flow.nodes[phi_id], ValueNode::Phi { .. }) {
+                continue;
+            }
+            let Some(join_pos) = flow.phi_join_pos.get(&phi_id).copied() else {
+                continue;
+            };
+            if let Some(result) = flow.recognize_phi(phi_id, 0) {
+                let result = flow.resolve(result);
+                if result != phi_id {
+                    flow.resolved[phi_id] = Some(result);
+                    changed = true;
+                    let is_control = matches!(
+                        flow.nodes[result],
+                        ValueNode::Logical { .. } | ValueNode::Ternary { .. } | ValueNode::Not(_)
+                    );
+                    if is_control {
+                        flow.control_nodes.push((join_pos, phi_id));
+                    }
+                }
+            }
+        }
+    }
+    detect_branch_chains(&mut flow, decoded);
+    Ok(flow)
+}
+
+fn conditional_branch_target(insn: &Insn) -> Option<usize> {
+    match insn {
+        Insn::Branch(op, target)
+            if (0x99..=0xa6).contains(op) || matches!(op, 0xc6 | 0xc7) =>
+        {
+            Some(*target)
+        }
+        _ => None,
+    }
+}
+
+fn detect_branch_chains(flow: &mut ExprFlow, decoded: &DecodedCode) {
+    let n = decoded.insns.len();
+    let mut chains: Vec<BranchChain> = Vec::new();
+    for i in 0..n {
+        let Some(first_target) = conditional_branch_target(&decoded.insns[i]) else {
+            continue;
+        };
+        let mut branches = vec![i];
+        let mut then_pos = i + 1;
+        let mut scan = then_pos;
+        while scan < n {
+            if let Some(target) = conditional_branch_target(&decoded.insns[scan]) {
+                if target == first_target {
+                    branches.push(scan);
+                    then_pos = scan + 1;
+                    scan = then_pos;
+                    continue;
+                }
+                break;
+            }
+            match &decoded.insns[scan] {
+                Insn::Branch(op, _)
+                    if *op == 0xa7 || *op == 0xc8 || *op == 0xa8 || *op == 0xc9 =>
+                {
+                    break;
+                }
+                Insn::Op(op) if (0xac..=0xb1).contains(op) || *op == 0xbf => break,
+                Insn::TableSwitch { .. } | Insn::LookupSwitch { .. } => break,
+                _ => scan += 1,
+            }
+        }
+        if branches.len() >= 2 && then_pos < n {
+            let mut cond = flow.bool_node(true);
+            for b in &branches {
+                if let Some(taken) = flow.branch_conditions.get(b).copied() {
+                    let fallthrough = flow.make_not(taken);
+                    cond = flow.make_and(cond, fallthrough);
+                }
+            }
+            chains.push(BranchChain {
+                then_pos,
+                false_target: first_target,
+                branches,
+                kind: LogicalOp::And,
+                condition: cond,
+            });
+        }
+        let true_target = first_target;
+        let mut branches = vec![i];
+        let mut scan = i + 1;
+        let mut last_false = None;
+        while scan < n {
+            if let Some(target) = conditional_branch_target(&decoded.insns[scan]) {
+                if target == true_target {
+                    branches.push(scan);
+                    scan += 1;
+                    continue;
+                }
+                if scan + 1 == true_target {
+                    branches.push(scan);
+                    last_false = Some(target);
+                    break;
+                }
+                break;
+            }
+            match &decoded.insns[scan] {
+                Insn::Branch(op, _)
+                    if *op == 0xa7 || *op == 0xc8 || *op == 0xa8 || *op == 0xc9 =>
+                {
+                    break;
+                }
+                Insn::Op(op) if (0xac..=0xb1).contains(op) || *op == 0xbf => break,
+                Insn::TableSwitch { .. } | Insn::LookupSwitch { .. } => break,
+                _ => scan += 1,
+            }
+        }
+        if let Some(false_target) = last_false {
+            if branches.len() >= 2 && true_target < n {
+                let mut cond = flow.bool_node(false);
+                for (idx, b) in branches.iter().enumerate() {
+                    if let Some(taken) = flow.branch_conditions.get(b).copied() {
+                        let part = if idx + 1 == branches.len() {
+                            flow.make_not(taken)
+                        } else {
+                            taken
+                        };
+                        cond = flow.make_or(cond, part);
+                    }
+                }
+                chains.push(BranchChain {
+                    then_pos: true_target,
+                    false_target,
+                    branches,
+                    kind: LogicalOp::Or,
+                    condition: cond,
+                });
+            }
+        }
+    }
+    let mut deduped: Vec<BranchChain> = Vec::new();
+    for chain in chains {
+        if let Some(existing) = deduped.iter_mut().find(|existing| {
+            existing.then_pos == chain.then_pos
+                && existing.false_target == chain.false_target
+                && existing.kind == chain.kind
+        }) {
+            if chain.branches.len() > existing.branches.len() {
+                *existing = chain;
+            }
+        } else {
+            deduped.push(chain);
+        }
+    }
+    flow.branch_chains = deduped;
 }
 
 fn normalize_expr_type(name: &str) -> String {
@@ -8112,9 +9599,13 @@ fn comparison_site_at(
             let Some(branch_pos) = (pos + 1..decoded.insns.len()).find(|index| {
                 matches!(decoded.insns.get(*index), Some(Insn::Branch(op, _)) if (0x99..=0x9e).contains(op))
                     && (flow
-                        .inputs
+                        .values
                         .get(*index)
-                        .is_some_and(|inputs| inputs.iter().any(|input| *input == Some(pos)))
+                        .is_some_and(|inputs| {
+                            inputs
+                                .iter()
+                                .any(|input| flow.value_insn(*input) == Some(pos))
+                        })
                         || *index == pos + 1)
             }) else {
                 return Ok(None);
@@ -8155,6 +9646,24 @@ fn expr_is_zero(expr: &Expr) -> bool {
 
 fn expr_is_null(expr: &Expr) -> bool {
     matches!(expr, Expr::Null)
+}
+
+#[derive(Clone, Debug)]
+struct Capture {
+    position: usize,
+    comparison_op: Option<String>,
+    control: Option<ControlMatch>,
+}
+
+#[derive(Clone, Debug)]
+enum ControlMatch {
+    StackValue { value_type: String },
+    BranchCondition {
+        branches: Vec<usize>,
+        op: LogicalOp,
+        then_pos: usize,
+        false_target: usize,
+    },
 }
 
 struct ExprMatcher<'a> {
@@ -8324,7 +9833,7 @@ impl<'a> ExprMatcher<'a> {
         left: &Expr,
         right: &Expr,
         idx: usize,
-        captures: &mut Vec<usize>,
+        captures: &mut Vec<Capture>,
     ) -> Result<bool, String> {
         match self.decoded.insns.get(idx) {
             Some(Insn::Branch(opcode, _)) => {
@@ -8334,14 +9843,14 @@ impl<'a> ExprMatcher<'a> {
                 if comparison_operator_matches(*opcode, op).is_none() {
                     return Ok(false);
                 }
-                let inputs = &self.flow.inputs[idx];
+                let inputs = &self.flow.values[idx];
                 if inputs.len() != arity {
                     return Ok(false);
                 }
                 if arity == 2 {
                     let mut temp = Vec::new();
-                    if !self.match_input(left, inputs[0], &mut temp)?
-                        || !self.match_input(right, inputs[1], &mut temp)?
+                    if !self.match_value(left, inputs[0], &mut temp)?
+                        || !self.match_value(right, inputs[1], &mut temp)?
                     {
                         return Ok(false);
                     }
@@ -8352,16 +9861,16 @@ impl<'a> ExprMatcher<'a> {
                     let mut temp = Vec::new();
                     let matched = if matches!(opcode, 0xc6 | 0xc7) {
                         if expr_is_null(right) {
-                            self.match_input(left, input, &mut temp)?
+                            self.match_value(left, input, &mut temp)?
                         } else if expr_is_null(left) {
-                            self.match_input(right, input, &mut temp)?
+                            self.match_value(right, input, &mut temp)?
                         } else {
                             false
                         }
                     } else if expr_is_zero(right) {
-                        self.match_input(left, input, &mut temp)?
+                        self.match_value(left, input, &mut temp)?
                     } else if expr_is_zero(left) {
-                        self.match_input(right, input, &mut temp)?
+                        self.match_value(right, input, &mut temp)?
                     } else {
                         false
                     };
@@ -8378,9 +9887,13 @@ impl<'a> ExprMatcher<'a> {
                     matches!(self.decoded.insns.get(*index), Some(Insn::Branch(op, _)) if (0x99..=0x9e).contains(op))
                         && (self
                             .flow
-                            .inputs
+                            .values
                             .get(*index)
-                            .is_some_and(|inputs| inputs.iter().any(|input| *input == Some(idx)))
+                            .is_some_and(|inputs| {
+                                inputs
+                                    .iter()
+                                    .any(|input| self.flow.value_insn(*input) == Some(idx))
+                            })
                             || *index == idx + 1)
                 }) else {
                     return Ok(false);
@@ -8393,13 +9906,13 @@ impl<'a> ExprMatcher<'a> {
                 {
                     return Ok(false);
                 }
-                let inputs = &self.flow.inputs[idx];
+                let inputs = &self.flow.values[idx];
                 if inputs.len() != 2 {
                     return Ok(false);
                 }
                 let mut temp = Vec::new();
-                if !self.match_input(left, inputs[0], &mut temp)?
-                    || !self.match_input(right, inputs[1], &mut temp)?
+                if !self.match_value(left, inputs[0], &mut temp)?
+                    || !self.match_value(right, inputs[1], &mut temp)?
                 {
                     return Ok(false);
                 }
@@ -8416,7 +9929,7 @@ impl<'a> ExprMatcher<'a> {
         dims: &[Option<Expr>],
         init: &Option<Vec<Expr>>,
         idx: usize,
-        captures: &mut Vec<usize>,
+        captures: &mut Vec<Capture>,
     ) -> Result<bool, String> {
         let (element_type, creation_dims, input_count, is_multi) = match self.decoded.insns.get(idx) {
             Some(Insn::Byte(0xbc, atype)) => {
@@ -8457,12 +9970,12 @@ impl<'a> ExprMatcher<'a> {
         if !self.type_matches(type_name, &element_type) {
             return Ok(false);
         }
-        let inputs = &self.flow.inputs[idx];
+        let inputs = &self.flow.values[idx];
         if let Some(values) = init {
             if is_multi || inputs.len() != 1 {
                 return Ok(false);
             }
-            let Some(ConstantKind::Int(length)) = self.constant_at(inputs[0].unwrap_or(usize::MAX))? else {
+            let Some(ConstantKind::Int(length)) = self.flow.value_constant(inputs[0]) else {
                 return Ok(false);
             };
             if length < 0 || length as usize != values.len() {
@@ -8479,19 +9992,15 @@ impl<'a> ExprMatcher<'a> {
                 if !(0x4f..=0x56).contains(op) {
                     continue;
                 }
-                let store_inputs = &self.flow.inputs[j];
-                if store_inputs.len() != 3 || store_inputs[0] != Some(idx) {
+                let store_inputs = &self.flow.values[j];
+                if store_inputs.len() != 3 || self.flow.value_insn(store_inputs[0]) != Some(idx) {
                     continue;
                 }
-                let Some(index_input) = store_inputs[1] else {
+                let index_input = store_inputs[1];
+                let Some(ConstantKind::Int(index)) = self.flow.value_constant(index_input) else {
                     continue;
                 };
-                let Some(ConstantKind::Int(index)) = self.constant_at(index_input)? else {
-                    continue;
-                };
-                let Some(value_input) = store_inputs[2] else {
-                    continue;
-                };
+                let value_input = store_inputs[2];
                 stores.push((index, value_input));
             }
             stores.sort_by_key(|(index, _)| *index);
@@ -8503,7 +10012,7 @@ impl<'a> ExprMatcher<'a> {
                 if *index != expected_index as i32 {
                     return Ok(false);
                 }
-                if !self.match_input(&values[expected_index], Some(*value_input), &mut temp)? {
+                if !self.match_value(&values[expected_index], *value_input, &mut temp)? {
                     return Ok(false);
                 }
             }
@@ -8523,7 +10032,7 @@ impl<'a> ExprMatcher<'a> {
                         let Some(expr) = dim else {
                             return Ok(false);
                         };
-                        if !self.match_input(expr, inputs[i], &mut temp)? {
+                        if !self.match_value(expr, inputs[i], &mut temp)? {
                             return Ok(false);
                         }
                     } else if dim.is_some() {
@@ -8543,7 +10052,7 @@ impl<'a> ExprMatcher<'a> {
                     return Ok(false);
                 }
                 let mut temp = Vec::new();
-                if !self.match_input(expr, inputs[0], &mut temp)? {
+                if !self.match_value(expr, inputs[0], &mut temp)? {
                     return Ok(false);
                 }
                 captures.extend(temp);
@@ -8557,7 +10066,7 @@ impl<'a> ExprMatcher<'a> {
         receiver: &Option<Box<Expr>>,
         name: &str,
         idx: usize,
-        captures: &mut Vec<usize>,
+        captures: &mut Vec<Capture>,
     ) -> Result<bool, String> {
         let Some(Insn::Invoke(0xba, constant, _)) = self.decoded.insns.get(idx) else {
             return Ok(false);
@@ -8565,7 +10074,7 @@ impl<'a> ExprMatcher<'a> {
         let Some(info) = invokedynamic_info(self.target, *constant)? else {
             return Ok(false);
         };
-        let captured = self.flow.inputs[idx].len();
+        let captured = self.flow.values[idx].len();
         let is_current = info.impl_owner == self.target_name;
         let free = match info.impl_tag {
             0x06 => true,
@@ -8589,12 +10098,12 @@ impl<'a> ExprMatcher<'a> {
                 if !bound || !self.invokedynamic_member_matches(name, idx)? {
                     return Ok(false);
                 }
-                let inputs = &self.flow.inputs[idx];
+                let inputs = &self.flow.values[idx];
                 if inputs.len() != 1 {
                     return Ok(false);
                 }
                 let mut temp = Vec::new();
-                if !self.match_input(receiver, inputs[0], &mut temp)? {
+                if !self.match_value(receiver, inputs[0], &mut temp)? {
                     return Ok(false);
                 }
                 captures.extend(temp);
@@ -8614,36 +10123,388 @@ impl<'a> ExprMatcher<'a> {
         let Some(info) = invokedynamic_info(self.target, *constant)? else {
             return Ok(false);
         };
-        if info.impl_tag != 0x08 || !self.flow.inputs[idx].is_empty() {
+        if info.impl_tag != 0x08 || !self.flow.values[idx].is_empty() {
             return Ok(false);
         }
         Ok(self.type_matches(type_name, &info.impl_owner))
     }
 
-    fn match_input(
+    fn control_capture(&self, original: ValueId, ty: &str) -> Option<Capture> {
+        let position = self
+            .flow
+            .phi_join_pos
+            .get(&original)
+            .copied()
+            .or_else(|| {
+                self.flow
+                    .phi_join_pos
+                    .get(&self.flow.resolve(original))
+                    .copied()
+            })?;
+        Some(Capture {
+            position,
+            comparison_op: None,
+            control: Some(ControlMatch::StackValue {
+                value_type: ty.to_owned(),
+            }),
+        })
+    }
+
+    fn match_comparison_value(
         &self,
         expr: &Expr,
-        input: Option<usize>,
-        captures: &mut Vec<usize>,
+        op: &str,
+        left: ValueId,
+        right: ValueId,
+        branch_pos: usize,
+        captures: &mut Vec<Capture>,
     ) -> Result<bool, String> {
-        match input {
-            Some(idx) => self.match_expr(expr, idx, captures),
-            None => Ok(matches!(expr, Expr::Wildcard)),
+        match expr {
+            Expr::Capturing(inner) => {
+                let mut temp = Vec::new();
+                if self.match_comparison_value(inner, op, left, right, branch_pos, &mut temp)? {
+                    temp.push(Capture {
+                        position: branch_pos,
+                        comparison_op: Some(op.to_owned()),
+                        control: None,
+                    });
+                    captures.extend(temp);
+                    Ok(true)
+                } else {
+                    Ok(false)
+                }
+            }
+            Expr::Comparison {
+                op: expr_op,
+                left: expr_left,
+                right: expr_right,
+            } => {
+                if expr_op != op {
+                    return Ok(false);
+                }
+                let mut temp = Vec::new();
+                if !self.match_value(expr_left, left, &mut temp)?
+                    || !self.match_value(expr_right, right, &mut temp)?
+                {
+                    return Ok(false);
+                }
+                captures.extend(temp);
+                Ok(true)
+            }
+            Expr::Unary {
+                op: unary_op,
+                expr: inner,
+            } if unary_op == "!" => {
+                let inverted = invert_comparison_op(op);
+                let Expr::Comparison {
+                    op: inner_op,
+                    left: inner_left,
+                    right: inner_right,
+                } = inner.as_ref()
+                else {
+                    return Ok(false);
+                };
+                if inner_op != inverted {
+                    return Ok(false);
+                }
+                let mut temp = Vec::new();
+                if !self.match_value(inner_left, left, &mut temp)?
+                    || !self.match_value(inner_right, right, &mut temp)?
+                {
+                    return Ok(false);
+                }
+                captures.extend(temp);
+                Ok(true)
+            }
+            Expr::Wildcard => Ok(true),
+            _ => Ok(false),
         }
     }
 
-    fn match_inputs(
+    fn match_logical_value(
+        &self,
+        expr: &Expr,
+        op: LogicalOp,
+        left: ValueId,
+        right: ValueId,
+        original: ValueId,
+        captures: &mut Vec<Capture>,
+    ) -> Result<bool, String> {
+        match expr {
+            Expr::Capturing(inner) => {
+                let mut temp = Vec::new();
+                if self.match_logical_value(inner, op, left, right, original, &mut temp)? {
+                    if let Some(capture) = self.control_capture(original, "Z") {
+                        temp.push(capture);
+                    }
+                    captures.extend(temp);
+                    Ok(true)
+                } else {
+                    Ok(false)
+                }
+            }
+            Expr::Binary {
+                op: expr_op,
+                left: expr_left,
+                right: expr_right,
+            } => {
+                let expected = match op {
+                    LogicalOp::And => "&&",
+                    LogicalOp::Or => "||",
+                };
+                if expr_op != expected {
+                    return Ok(false);
+                }
+                let mut temp = Vec::new();
+                if !self.match_value(expr_left, left, &mut temp)?
+                    || !self.match_value(expr_right, right, &mut temp)?
+                {
+                    return Ok(false);
+                }
+                captures.extend(temp);
+                Ok(true)
+            }
+            Expr::Ternary {
+                cond: expr_cond,
+                then: expr_then,
+                else_: expr_else,
+            } => {
+                let mut temp = Vec::new();
+                let matched = match op {
+                    LogicalOp::And => {
+                        if matches!(expr_else.as_ref(), Expr::Bool(false)) {
+                            self.match_value(expr_cond, left, &mut temp)?
+                                && self.match_value(expr_then, right, &mut temp)?
+                        } else if matches!(expr_then.as_ref(), Expr::Bool(false)) {
+                            let inner = match self.flow.node(left) {
+                                ValueNode::Not(inner) => Some(*inner),
+                                _ => None,
+                            };
+                            match inner {
+                                Some(inner) => {
+                                    self.match_value(expr_cond, inner, &mut temp)?
+                                        && self.match_value(expr_else, right, &mut temp)?
+                                }
+                                None => false,
+                            }
+                        } else {
+                            false
+                        }
+                    }
+                    LogicalOp::Or => {
+                        if matches!(expr_then.as_ref(), Expr::Bool(true)) {
+                            self.match_value(expr_cond, left, &mut temp)?
+                                && self.match_value(expr_else, right, &mut temp)?
+                        } else if matches!(expr_else.as_ref(), Expr::Bool(true)) {
+                            let inner = match self.flow.node(left) {
+                                ValueNode::Not(inner) => Some(*inner),
+                                _ => None,
+                            };
+                            match inner {
+                                Some(inner) => {
+                                    self.match_value(expr_cond, inner, &mut temp)?
+                                        && self.match_value(expr_then, right, &mut temp)?
+                                }
+                                None => false,
+                            }
+                        } else {
+                            false
+                        }
+                    }
+                };
+                if matched {
+                    captures.extend(temp);
+                    Ok(true)
+                } else {
+                    Ok(false)
+                }
+            }
+            Expr::Wildcard => Ok(true),
+            _ => Ok(false),
+        }
+    }
+
+    fn match_ternary_value(
+        &self,
+        expr: &Expr,
+        cond: ValueId,
+        then: ValueId,
+        else_: ValueId,
+        original: ValueId,
+        captures: &mut Vec<Capture>,
+    ) -> Result<bool, String> {
+        match expr {
+            Expr::Capturing(inner) => {
+                let mut temp = Vec::new();
+                if self.match_ternary_value(inner, cond, then, else_, original, &mut temp)? {
+                    let ty = self
+                        .flow
+                        .value_type(original)
+                        .unwrap_or_else(|| "Ljava/lang/Object;".into());
+                    if let Some(capture) = self.control_capture(original, &ty) {
+                        temp.push(capture);
+                    }
+                    captures.extend(temp);
+                    Ok(true)
+                } else {
+                    Ok(false)
+                }
+            }
+            Expr::Ternary {
+                cond: expr_cond,
+                then: expr_then,
+                else_: expr_else,
+            } => {
+                let mut temp = Vec::new();
+                if !self.match_value(expr_cond, cond, &mut temp)?
+                    || !self.match_value(expr_then, then, &mut temp)?
+                    || !self.match_value(expr_else, else_, &mut temp)?
+                {
+                    return Ok(false);
+                }
+                captures.extend(temp);
+                Ok(true)
+            }
+            Expr::Binary {
+                op: expr_op,
+                left: expr_left,
+                right: expr_right,
+            } => {
+                let mut temp = Vec::new();
+                let matched = if expr_op == "&&" && self.flow.bool_const(else_) == Some(false) {
+                    self.match_value(expr_left, cond, &mut temp)?
+                        && self.match_value(expr_right, then, &mut temp)?
+                } else if expr_op == "||" && self.flow.bool_const(then) == Some(true) {
+                    self.match_value(expr_left, cond, &mut temp)?
+                        && self.match_value(expr_right, else_, &mut temp)?
+                } else {
+                    false
+                };
+                if matched {
+                    captures.extend(temp);
+                    Ok(true)
+                } else {
+                    Ok(false)
+                }
+            }
+            Expr::Wildcard => Ok(true),
+            _ => Ok(false),
+        }
+    }
+
+    fn match_not_value(
+        &self,
+        expr: &Expr,
+        inner: ValueId,
+        original: ValueId,
+        captures: &mut Vec<Capture>,
+    ) -> Result<bool, String> {
+        match expr {
+            Expr::Capturing(inner_expr) => {
+                let mut temp = Vec::new();
+                if self.match_not_value(inner_expr, inner, original, &mut temp)? {
+                    if let Some(capture) = self.control_capture(original, "Z") {
+                        temp.push(capture);
+                    }
+                    captures.extend(temp);
+                    Ok(true)
+                } else {
+                    Ok(false)
+                }
+            }
+            Expr::Unary {
+                op,
+                expr: inner_expr,
+            } if op == "!" => self.match_value(inner_expr, inner, captures),
+            Expr::Wildcard => Ok(true),
+            _ => Ok(false),
+        }
+    }
+
+    fn match_branch_chain(
+        &self,
+        expr: &Expr,
+        chain: &BranchChain,
+        captures: &mut Vec<Capture>,
+    ) -> Result<bool, String> {
+        match expr {
+            Expr::Capturing(inner) => {
+                let mut temp = Vec::new();
+                if self.match_value(inner, chain.condition, &mut temp)? {
+                    temp.push(Capture {
+                        position: chain.then_pos,
+                        comparison_op: None,
+                        control: Some(ControlMatch::BranchCondition {
+                            branches: chain.branches.clone(),
+                            op: chain.kind,
+                            then_pos: chain.then_pos,
+                            false_target: chain.false_target,
+                        }),
+                    });
+                    captures.extend(temp);
+                    Ok(true)
+                } else {
+                    Ok(false)
+                }
+            }
+            _ => self.match_value(expr, chain.condition, captures),
+        }
+    }
+
+    fn match_value(
+        &self,
+        expr: &Expr,
+        value: ValueId,
+        captures: &mut Vec<Capture>,
+    ) -> Result<bool, String> {
+        let original = value;
+        let value = self.flow.resolve(value);
+        match self.flow.nodes[value].clone() {
+            ValueNode::Unknown => Ok(matches!(expr, Expr::Wildcard)),
+            ValueNode::Insn(idx) => self.match_expr(expr, idx, captures),
+            ValueNode::Bool(b) => Ok(match expr {
+                Expr::Bool(v) => *v == b,
+                Expr::Int(v) => (*v != 0) == b,
+                Expr::Wildcard => true,
+                _ => false,
+            }),
+            ValueNode::Int(v) => Ok(match expr {
+                Expr::Int(x) => *x == v,
+                Expr::Bool(b) => (v != 0) == *b,
+                Expr::Wildcard => true,
+                _ => false,
+            }),
+            ValueNode::Null => Ok(matches!(expr, Expr::Null | Expr::Wildcard)),
+            ValueNode::Comparison {
+                op,
+                left,
+                right,
+                branch_pos,
+                ..
+            } => self.match_comparison_value(expr, &op, left, right, branch_pos, captures),
+            ValueNode::Logical { op, left, right } => {
+                self.match_logical_value(expr, op, left, right, original, captures)
+            }
+            ValueNode::Ternary { cond, then, else_ } => {
+                self.match_ternary_value(expr, cond, then, else_, original, captures)
+            }
+            ValueNode::Not(inner) => self.match_not_value(expr, inner, original, captures),
+            ValueNode::Phi { .. } => Ok(matches!(expr, Expr::Wildcard)),
+        }
+    }
+
+    fn match_values(
         &self,
         exprs: &[Expr],
-        inputs: &[Option<usize>],
-        captures: &mut Vec<usize>,
+        inputs: &[ValueId],
+        captures: &mut Vec<Capture>,
     ) -> Result<bool, String> {
         if exprs.len() != inputs.len() {
             return Ok(false);
         }
         let mut temp = Vec::new();
         for (expr, input) in exprs.iter().zip(inputs.iter()) {
-            if !self.match_input(expr, *input, &mut temp)? {
+            if !self.match_value(expr, *input, &mut temp)? {
                 return Ok(false);
             }
         }
@@ -8655,13 +10516,27 @@ impl<'a> ExprMatcher<'a> {
         &self,
         expr: &Expr,
         idx: usize,
-        captures: &mut Vec<usize>,
+        captures: &mut Vec<Capture>,
     ) -> Result<bool, String> {
         match expr {
             Expr::Capturing(inner) => {
                 let mut temp = Vec::new();
                 if self.match_expr(inner, idx, &mut temp)? {
-                    temp.push(idx);
+                    let comparison_op = match inner.as_ref() {
+                        Expr::Comparison { op, .. } => Some(op.clone()),
+                        Expr::Unary { op, expr } if op == "!" => match expr.as_ref() {
+                            Expr::Comparison { op: inner_op, .. } => {
+                                Some(invert_comparison_op(inner_op).to_owned())
+                            }
+                            _ => None,
+                        },
+                        _ => None,
+                    };
+                    temp.push(Capture {
+                        position: idx,
+                        comparison_op,
+                        control: None,
+                    });
                     captures.extend(temp);
                     Ok(true)
                 } else {
@@ -8703,12 +10578,12 @@ impl<'a> ExprMatcher<'a> {
                 if !self.member_matches(name, idx)? {
                     return Ok(false);
                 }
-                let inputs = &self.flow.inputs[idx];
+                let inputs = &self.flow.values[idx];
                 if inputs.len() != 1 {
                     return Ok(false);
                 }
                 let mut temp = Vec::new();
-                if !self.match_input(receiver, inputs[0], &mut temp)? {
+                if !self.match_value(receiver, inputs[0], &mut temp)? {
                     return Ok(false);
                 }
                 captures.extend(temp);
@@ -8721,13 +10596,13 @@ impl<'a> ExprMatcher<'a> {
                 if !matches!(op, 0xb6 | 0xb7 | 0xb9) || name == "<init>" {
                     return Ok(false);
                 }
-                let inputs = &self.flow.inputs[idx];
+                let inputs = &self.flow.values[idx];
                 if inputs.len() != args.len() + 1 {
                     return Ok(false);
                 }
                 if op == 0xb7
                     && owner != self.target_name
-                    && self.is_aload_zero(inputs[0].unwrap_or(usize::MAX))
+                    && self.flow.value_insn(inputs[0]).map(|idx| self.is_aload_zero(idx)).unwrap_or(false)
                 {
                     return Ok(false);
                 }
@@ -8735,10 +10610,10 @@ impl<'a> ExprMatcher<'a> {
                     return Ok(false);
                 }
                 let mut temp = Vec::new();
-                if !self.match_input(receiver, inputs[0], &mut temp)? {
+                if !self.match_value(receiver, inputs[0], &mut temp)? {
                     return Ok(false);
                 }
-                if !self.match_inputs(args, &inputs[1..], &mut temp)? {
+                if !self.match_values(args, &inputs[1..], &mut temp)? {
                     return Ok(false);
                 }
                 captures.extend(temp);
@@ -8751,9 +10626,9 @@ impl<'a> ExprMatcher<'a> {
                 if op != 0xb8 || !self.member_matches(name, idx)? {
                     return Ok(false);
                 }
-                let inputs = &self.flow.inputs[idx];
+                let inputs = &self.flow.values[idx];
                 let mut temp = Vec::new();
-                if !self.match_inputs(args, inputs, &mut temp)? {
+                if !self.match_values(args, inputs, &mut temp)? {
                     return Ok(false);
                 }
                 captures.extend(temp);
@@ -8766,15 +10641,15 @@ impl<'a> ExprMatcher<'a> {
                 if op != 0xb7 || owner == self.target_name {
                     return Ok(false);
                 }
-                let inputs = &self.flow.inputs[idx];
+                let inputs = &self.flow.values[idx];
                 if inputs.len() != args.len() + 1
-                    || !self.is_aload_zero(inputs[0].unwrap_or(usize::MAX))
+                    || !self.flow.value_insn(inputs[0]).map(|idx| self.is_aload_zero(idx)).unwrap_or(false)
                     || !self.member_matches(name, idx)?
                 {
                     return Ok(false);
                 }
                 let mut temp = Vec::new();
-                if !self.match_inputs(args, &inputs[1..], &mut temp)? {
+                if !self.match_values(args, &inputs[1..], &mut temp)? {
                     return Ok(false);
                 }
                 captures.extend(temp);
@@ -8791,12 +10666,12 @@ impl<'a> ExprMatcher<'a> {
                 let Some((init_pos, _, _)) = find_init_for_new(self.target, self.decoded, idx, None)? else {
                     return Ok(false);
                 };
-                let inputs = &self.flow.inputs[init_pos];
+                let inputs = &self.flow.values[init_pos];
                 if inputs.len() != args.len() + 1 {
                     return Ok(false);
                 }
                 let mut temp = Vec::new();
-                if !self.match_inputs(args, &inputs[1..], &mut temp)? {
+                if !self.match_values(args, &inputs[1..], &mut temp)? {
                     return Ok(false);
                 }
                 captures.extend(temp);
@@ -8809,12 +10684,12 @@ impl<'a> ExprMatcher<'a> {
                 if !(0xac..=0xb0).contains(op) {
                     return Ok(false);
                 }
-                let inputs = &self.flow.inputs[idx];
+                let inputs = &self.flow.values[idx];
                 if inputs.len() != 1 {
                     return Ok(false);
                 }
                 let mut temp = Vec::new();
-                if !self.match_input(value, inputs[0], &mut temp)? {
+                if !self.match_value(value, inputs[0], &mut temp)? {
                     return Ok(false);
                 }
                 captures.extend(temp);
@@ -8824,12 +10699,12 @@ impl<'a> ExprMatcher<'a> {
                 if !matches!(self.decoded.insns.get(idx), Some(Insn::Op(0xbf))) {
                     return Ok(false);
                 }
-                let inputs = &self.flow.inputs[idx];
+                let inputs = &self.flow.values[idx];
                 if inputs.len() != 1 {
                     return Ok(false);
                 }
                 let mut temp = Vec::new();
-                if !self.match_input(value, inputs[0], &mut temp)? {
+                if !self.match_value(value, inputs[0], &mut temp)? {
                     return Ok(false);
                 }
                 captures.extend(temp);
@@ -8842,13 +10717,13 @@ impl<'a> ExprMatcher<'a> {
                 if op != 0xb5 || !self.member_matches(name, idx)? {
                     return Ok(false);
                 }
-                let inputs = &self.flow.inputs[idx];
+                let inputs = &self.flow.values[idx];
                 if inputs.len() != 2 {
                     return Ok(false);
                 }
                 let mut temp = Vec::new();
-                if !self.match_input(receiver, inputs[0], &mut temp)?
-                    || !self.match_input(value, inputs[1], &mut temp)?
+                if !self.match_value(receiver, inputs[0], &mut temp)?
+                    || !self.match_value(value, inputs[1], &mut temp)?
                 {
                     return Ok(false);
                 }
@@ -8867,12 +10742,12 @@ impl<'a> ExprMatcher<'a> {
                 if (!is_store && !is_putstatic) || !self.member_matches(name, idx)? {
                     return Ok(false);
                 }
-                let inputs = &self.flow.inputs[idx];
+                let inputs = &self.flow.values[idx];
                 if inputs.len() != 1 {
                     return Ok(false);
                 }
                 let mut temp = Vec::new();
-                if !self.match_input(value, inputs[0], &mut temp)? {
+                if !self.match_value(value, inputs[0], &mut temp)? {
                     return Ok(false);
                 }
                 captures.extend(temp);
@@ -8885,13 +10760,13 @@ impl<'a> ExprMatcher<'a> {
                 if !(0x2e..=0x35).contains(op) {
                     return Ok(false);
                 }
-                let inputs = &self.flow.inputs[idx];
+                let inputs = &self.flow.values[idx];
                 if inputs.len() != 2 {
                     return Ok(false);
                 }
                 let mut temp = Vec::new();
-                if !self.match_input(array, inputs[0], &mut temp)?
-                    || !self.match_input(index, inputs[1], &mut temp)?
+                if !self.match_value(array, inputs[0], &mut temp)?
+                    || !self.match_value(index, inputs[1], &mut temp)?
                 {
                     return Ok(false);
                 }
@@ -8905,14 +10780,14 @@ impl<'a> ExprMatcher<'a> {
                 if !(0x4f..=0x56).contains(op) {
                     return Ok(false);
                 }
-                let inputs = &self.flow.inputs[idx];
+                let inputs = &self.flow.values[idx];
                 if inputs.len() != 3 {
                     return Ok(false);
                 }
                 let mut temp = Vec::new();
-                if !self.match_input(array, inputs[0], &mut temp)?
-                    || !self.match_input(index, inputs[1], &mut temp)?
-                    || !self.match_input(value, inputs[2], &mut temp)?
+                if !self.match_value(array, inputs[0], &mut temp)?
+                    || !self.match_value(index, inputs[1], &mut temp)?
+                    || !self.match_value(value, inputs[2], &mut temp)?
                 {
                     return Ok(false);
                 }
@@ -8922,6 +10797,7 @@ impl<'a> ExprMatcher<'a> {
             Expr::Comparison { op, left, right } => {
                 self.match_comparison(op, left, right, idx, captures)
             }
+            Expr::Ternary { .. } => Ok(false),
             Expr::ArrayCreation {
                 type_name,
                 dims,
@@ -8954,13 +10830,13 @@ impl<'a> ExprMatcher<'a> {
                 if !matches_op {
                     return Ok(false);
                 }
-                let inputs = &self.flow.inputs[idx];
+                let inputs = &self.flow.values[idx];
                 if inputs.len() != 2 {
                     return Ok(false);
                 }
                 let mut temp = Vec::new();
-                if !self.match_input(left, inputs[0], &mut temp)?
-                    || !self.match_input(right, inputs[1], &mut temp)?
+                if !self.match_value(left, inputs[0], &mut temp)?
+                    || !self.match_value(right, inputs[1], &mut temp)?
                 {
                     return Ok(false);
                 }
@@ -8968,6 +10844,18 @@ impl<'a> ExprMatcher<'a> {
                 Ok(true)
             }
             Expr::Unary { op, expr } => {
+                if op == "!" {
+                    if let Expr::Comparison {
+                        op: inner_op,
+                        left,
+                        right,
+                    } = expr.as_ref()
+                    {
+                        let inverted = invert_comparison_op(inner_op).to_owned();
+                        return self.match_comparison(&inverted, left, right, idx, captures);
+                    }
+                    return Ok(false);
+                }
                 let Some(Insn::Op(opcode)) = self.decoded.insns.get(idx) else {
                     return Ok(false);
                 };
@@ -8975,12 +10863,12 @@ impl<'a> ExprMatcher<'a> {
                     if !(0x74..=0x77).contains(opcode) {
                         return Ok(false);
                     }
-                    let inputs = &self.flow.inputs[idx];
+                    let inputs = &self.flow.values[idx];
                     if inputs.len() != 1 {
                         return Ok(false);
                     }
                     let mut temp = Vec::new();
-                    if !self.match_input(expr, inputs[0], &mut temp)? {
+                    if !self.match_value(expr, inputs[0], &mut temp)? {
                         return Ok(false);
                     }
                     captures.extend(temp);
@@ -8990,24 +10878,21 @@ impl<'a> ExprMatcher<'a> {
                     if !matches!(opcode, 0x82 | 0x83) {
                         return Ok(false);
                     }
-                    let inputs = &self.flow.inputs[idx];
+                    let inputs = &self.flow.values[idx];
                     if inputs.len() != 2 {
                         return Ok(false);
                     }
-                    let is_minus_one = |input: Option<usize>| -> Result<bool, String> {
-                        let Some(input) = input else {
-                            return Ok(false);
-                        };
-                        Ok(matches!(
-                            self.constant_at(input)?,
+                    let is_minus_one = |input: ValueId| -> bool {
+                        matches!(
+                            self.flow.value_constant(input),
                             Some(ConstantKind::Int(-1)) | Some(ConstantKind::Long(-1))
-                        ))
+                        )
                     };
                     let mut temp = Vec::new();
-                    let matched = if is_minus_one(inputs[1])? {
-                        self.match_input(expr, inputs[0], &mut temp)?
-                    } else if is_minus_one(inputs[0])? {
-                        self.match_input(expr, inputs[1], &mut temp)?
+                    let matched = if is_minus_one(inputs[1]) {
+                        self.match_value(expr, inputs[0], &mut temp)?
+                    } else if is_minus_one(inputs[0]) {
+                        self.match_value(expr, inputs[1], &mut temp)?
                     } else {
                         false
                     };
@@ -9029,12 +10914,12 @@ impl<'a> ExprMatcher<'a> {
                 if !self.type_matches(type_name, &actual) {
                     return Ok(false);
                 }
-                let inputs = &self.flow.inputs[idx];
+                let inputs = &self.flow.values[idx];
                 if inputs.len() != 1 {
                     return Ok(false);
                 }
                 let mut temp = Vec::new();
-                if !self.match_input(expr, inputs[0], &mut temp)? {
+                if !self.match_value(expr, inputs[0], &mut temp)? {
                     return Ok(false);
                 }
                 captures.extend(temp);
@@ -9048,12 +10933,12 @@ impl<'a> ExprMatcher<'a> {
                 if !self.type_matches(type_name, &actual) {
                     return Ok(false);
                 }
-                let inputs = &self.flow.inputs[idx];
+                let inputs = &self.flow.values[idx];
                 if inputs.len() != 1 {
                     return Ok(false);
                 }
                 let mut temp = Vec::new();
-                if !self.match_input(expr, inputs[0], &mut temp)? {
+                if !self.match_value(expr, inputs[0], &mut temp)? {
                     return Ok(false);
                 }
                 captures.extend(temp);
@@ -9067,6 +10952,7 @@ impl<'a> ExprMatcher<'a> {
 struct ExpressionMatch {
     position: usize,
     comparison_op: Option<String>,
+    control: Option<ControlMatch>,
 }
 
 fn expression_comparison_op(expr: &Expr) -> Option<String> {
@@ -9091,9 +10977,7 @@ fn find_expression_matches(
     for expression in &method.expressions {
         if expression.id == id {
             for value in &expression.values {
-                let parsed = parse_expression_string(value)?;
-                let comparison_op = expression_comparison_op(&parsed);
-                expressions.push((parsed, comparison_op));
+                expressions.push(parse_expression_string(value)?);
             }
         }
     }
@@ -9109,27 +10993,53 @@ fn find_expression_matches(
         definitions: &method.definitions,
         target_name: class.this_name()?,
     };
-    let mut matches: BTreeMap<usize, Option<String>> = BTreeMap::new();
+    let mut matches: BTreeMap<usize, ExpressionMatch> = BTreeMap::new();
+    let mut record = |capture: Capture, matches: &mut BTreeMap<usize, ExpressionMatch>| {
+        let entry = matches
+            .entry(capture.position)
+            .or_insert_with(|| ExpressionMatch {
+                position: capture.position,
+                comparison_op: None,
+                control: None,
+            });
+        if entry.comparison_op.is_none() && capture.comparison_op.is_some() {
+            entry.comparison_op = capture.comparison_op;
+        }
+        if entry.control.is_none() && capture.control.is_some() {
+            entry.control = capture.control;
+        }
+    };
     for idx in 0..decoded.insns.len() {
-        for (expression, comparison_op) in &expressions {
+        for expression in &expressions {
             let mut captures = Vec::new();
             if matcher.match_expr(expression, idx, &mut captures)? {
-                for position in captures {
-                    let entry = matches.entry(position).or_insert_with(|| comparison_op.clone());
-                    if entry.is_none() && comparison_op.is_some() {
-                        *entry = comparison_op.clone();
-                    }
+                for capture in captures {
+                    record(capture, &mut matches);
                 }
             }
         }
     }
-    let mut matches: Vec<ExpressionMatch> = matches
-        .into_iter()
-        .map(|(position, comparison_op)| ExpressionMatch {
-            position,
-            comparison_op,
-        })
-        .collect();
+    for (_, phi_id) in &flow.control_nodes {
+        for expression in &expressions {
+            let mut captures = Vec::new();
+            if matcher.match_value(expression, *phi_id, &mut captures)? {
+                for capture in captures {
+                    record(capture, &mut matches);
+                }
+            }
+        }
+    }
+    for chain in &flow.branch_chains {
+        for expression in &expressions {
+            let mut captures = Vec::new();
+            if matcher.match_branch_chain(expression, chain, &mut captures)? {
+                for capture in captures {
+                    record(capture, &mut matches);
+                }
+            }
+        }
+    }
+    let mut matches: Vec<ExpressionMatch> = matches.into_values().collect();
     if let Some(slice) = slice {
         let (start, end) = slice_bounds(class, decoded, slice, resolver)?;
         matches.retain(|item| item.position >= start && item.position <= end);
@@ -9698,6 +11608,96 @@ fn mark_method_final(target: &mut ClassFile, index: usize) -> Result<(), String>
     target.annotate_method(&name, &descriptor, Annotation::new(FINAL))
 }
 
+fn apply_injector_with_surrogates<F>(
+    target: &mut ClassFile,
+    ctx: &mut MixinContext,
+    method: &MixinMethod,
+    handler_name: &str,
+    handler_desc: &str,
+    handler_static: bool,
+    handler_private: bool,
+    surrogates_by_name: &HashMap<String, Vec<(&MixinMethod, String, String, bool, bool)>>,
+    mut apply: F,
+) -> Result<usize, String>
+where
+    F: FnMut(
+        &mut ClassFile,
+        &mut MixinContext,
+        &MixinMethod,
+        &str,
+        &str,
+        bool,
+        bool,
+    ) -> Result<usize, String>,
+{
+    let mut variants: Vec<(&MixinMethod, &str, &str, bool, bool)> = vec![(
+        method,
+        handler_name,
+        handler_desc,
+        handler_static,
+        handler_private,
+    )];
+    if let Some(surrogates) = surrogates_by_name.get(&method.name) {
+        for (surrogate, name, desc, static_, private) in surrogates {
+            variants.push((*surrogate, name.as_str(), desc.as_str(), *static_, *private));
+        }
+    }
+    let snapshot = target.clone();
+    let redirects_snapshot = ctx.redirects.clone();
+    let shares_snapshot = ctx.shares.clone();
+    let wrap_handlers_snapshot = ctx.wrap_handlers.clone();
+    let pending_len = ctx.pending_share_inits.len();
+    let mut last_error = None;
+    for (variant_method, variant_name, variant_desc, variant_static, variant_private) in variants {
+        let combined;
+        let variant_ref = if std::ptr::eq(variant_method, method) {
+            variant_method
+        } else {
+            combined = MixinMethod {
+                expressions: method.expressions.clone(),
+                definitions: method.definitions.clone(),
+                ..variant_method.clone()
+            };
+            &combined
+        };
+        match apply(
+            target,
+            ctx,
+            variant_ref,
+            variant_name,
+            variant_desc,
+            variant_static,
+            variant_private,
+        ) {
+            Ok(count) => return Ok(count),
+            Err(error) => {
+                last_error = Some(error);
+                *target = snapshot.clone();
+                *ctx.redirects = redirects_snapshot.clone();
+                *ctx.shares = shares_snapshot.clone();
+                *ctx.wrap_handlers = wrap_handlers_snapshot.clone();
+                ctx.pending_share_inits.truncate(pending_len);
+            }
+        }
+    }
+    let mut error = last_error.unwrap_or_else(|| "inject handler failed".to_owned());
+    error.push_str(&method.dynamic_info());
+    Err(error)
+}
+
+fn validate_intrinsic(method: &MixinMethod, soft_interface: bool) -> Result<(), String> {
+    if method.overwrite {
+        return Err("@Intrinsic is not compatible with @Overwrite".into());
+    }
+    if method.access & 0x0008 != 0 {
+        return Err("@Intrinsic method cannot be static".into());
+    }
+    if !soft_interface && method.access & 0x1000 == 0 {
+        return Err("@Intrinsic method must be a prefixed interface method".into());
+    }
+    Ok(())
+}
+
 fn apply_mixin(
     target: &mut ClassFile,
     mixin: &MixinInfo,
@@ -9768,7 +11768,12 @@ fn apply_mixin(
                 &field.descriptor,
             )?
                 .ok_or_else(|| {
-                    format!("shadow field {} {} not found", shadow_name, field.descriptor)
+                    format!(
+                        "shadow field {} {} not found{}",
+                        shadow_name,
+                        field.descriptor,
+                        field.dynamic_info()
+                    )
                 })?;
             if field.mutable && found.0 == target_name {
                 if let Some(target_field) = target
@@ -9875,17 +11880,6 @@ fn apply_mixin(
             }
         }
         let unique = method.unique || iface_unique;
-        if method.intrinsic.is_some() {
-            if method.overwrite {
-                return Err("@Intrinsic is not compatible with @Overwrite".into());
-            }
-            if method.access & 0x0008 != 0 {
-                return Err("@Intrinsic method cannot be static".into());
-            }
-            if !soft_interface {
-                return Err("@Intrinsic method must be a prefixed interface method".into());
-            }
-        }
         if let Some(shadow_name) = &method.shadow {
             let found = find_method_with_aliases(
                 target,
@@ -9895,7 +11889,12 @@ fn apply_mixin(
                 &method.descriptor,
             )?
                 .ok_or_else(|| {
-                    format!("shadow method {} {} not found", shadow_name, method.descriptor)
+                    format!(
+                        "shadow method {} {} not found{}",
+                        shadow_name,
+                        method.descriptor,
+                        method.dynamic_info()
+                    )
                 })?;
             method_map.insert(
                 (method.name.clone(), method.descriptor.clone()),
@@ -9963,7 +11962,12 @@ fn apply_mixin(
             let target_index = find_method_index(target, &soft_name, &method.descriptor);
             if let Some(intrinsic) = &method.intrinsic {
                 if let Some(index) = target_index {
+                    validate_intrinsic(method, true)?;
                     if !intrinsic.displace {
+                        method_map.insert(
+                            (method.name.clone(), method.descriptor.clone()),
+                            (soft_name.clone(), method.descriptor.clone()),
+                        );
                         continue;
                     }
                     let displaced =
@@ -10071,8 +12075,10 @@ fn apply_mixin(
         };
         if method.overwrite && target_index.is_none() {
             return Err(format!(
-                "overwrite target {} {} not found",
-                overwrite_name, method.descriptor
+                "overwrite target {} {} not found{}",
+                overwrite_name,
+                method.descriptor,
+                method.dynamic_info()
             ));
         }
         if unique {
@@ -10108,6 +12114,37 @@ fn apply_mixin(
                 None,
             ));
             continue;
+        }
+        if let Some(intrinsic) = &method.intrinsic {
+            if let Some(index) = target_index {
+                validate_intrinsic(method, false)?;
+                let target_method_name = target.methods[index].name.clone();
+                if !intrinsic.displace {
+                    method_map.insert(
+                        (method.name.clone(), method.descriptor.clone()),
+                        (target_method_name, method.descriptor.clone()),
+                    );
+                    continue;
+                }
+                let displaced = unique_method_name(
+                    target,
+                    &format!("nclr$displaced${target_method_name}"),
+                );
+                target.methods[index].name = displaced.clone();
+                method_map.insert(
+                    (method.name.clone(), method.descriptor.clone()),
+                    (target_method_name.clone(), method.descriptor.clone()),
+                );
+                regular_methods.push((
+                    method,
+                    target_method_name,
+                    None,
+                    method.access,
+                    method.final_,
+                    Some(displaced),
+                ));
+                continue;
+            }
         }
         if let Some(index) = target_index {
             if mixin.config.overwrites_require_annotations && !method.overwrite {
@@ -10248,7 +12285,7 @@ fn apply_mixin(
         });
     }
     for surrogate in surrogate_methods {
-        let Some((_, _)) = injector_methods
+        let Some((primary, _)) = injector_methods
             .iter()
             .find(|(primary, _)| primary.name == surrogate.name)
         else {
@@ -10260,7 +12297,7 @@ fn apply_mixin(
             .ok_or("surrogate method has no code")?;
         let base = format!("nclr$mixin${simple}${}$surrogate", surrogate.name);
         let new_name = unique_method_name(target, &base);
-        let remapped = remap_code(
+        let mut remapped = remap_code(
             &mixin.class,
             target,
             code,
@@ -10269,10 +12306,25 @@ fn apply_mixin(
             &field_map,
             &method_map,
         )?;
+        let mut surrogate_desc = surrogate.descriptor.clone();
+        if !primary.modify_args_all.is_empty() {
+            let args_type = format!("L{ARGS};");
+            if parse_method_desc(&surrogate_desc)?
+                .args
+                .first()
+                .map(String::as_str)
+                == Some(args_type.as_str())
+            {
+                let (new_desc, new_code) =
+                    rewrite_args_handler(target, &remapped, &surrogate_desc)?;
+                surrogate_desc = new_desc;
+                remapped = new_code;
+            }
+        }
         target.methods.push(Method {
             access: surrogate.access & !(0x0400 | 0x0100),
             name: new_name.clone(),
-            descriptor: surrogate.descriptor.clone(),
+            descriptor: surrogate_desc.clone(),
             attributes: Vec::new(),
             code: Some(remapped),
         });
@@ -10282,7 +12334,7 @@ fn apply_mixin(
             .push((
                 surrogate,
                 new_name,
-                surrogate.descriptor.clone(),
+                surrogate_desc,
                 surrogate.access & 0x0008 != 0,
                 surrogate.access & 0x0002 != 0,
             ));
@@ -10369,219 +12421,310 @@ fn apply_mixin(
             }
         };
         for inject in &method.injects {
-            let mut variants: Vec<(&MixinMethod, &str, &str, bool, bool)> = vec![(
-                method,
-                handler_name.as_str(),
-                handler_desc.as_str(),
-                handler_static,
-                handler_private,
-            )];
-            if let Some(surrogates) = surrogates_by_name.get(&method.name) {
-                for (surrogate, name, desc, static_, private) in surrogates {
-                    variants.push((
-                        *surrogate,
-                        name.as_str(),
-                        desc.as_str(),
-                        *static_,
-                        *private,
-                    ));
-                }
-            }
-            let snapshot = target.clone();
-            let redirects_snapshot = ctx.redirects.clone();
-            let shares_snapshot = ctx.shares.clone();
-            let mut last_error = None;
-            let mut applied = None;
-            for (variant_method, variant_name, variant_desc, variant_static, variant_private) in
-                variants
-            {
-                match apply_inject(
-                    target,
-                    mixin,
-                    variant_method,
-                    variant_name,
-                    variant_desc,
-                    variant_static,
-                    variant_private,
-                    inject,
-                    classes,
-                    &class_names,
-                    ctx,
-                ) {
-                    Ok(count) => {
-                        applied = Some(count);
-                        break;
-                    }
-                    Err(error) => {
-                        last_error = Some(error);
-                        *target = snapshot.clone();
-                        *ctx.redirects = redirects_snapshot.clone();
-                        *ctx.shares = shares_snapshot.clone();
-                    }
-                }
-            }
-            let count = applied.ok_or_else(|| {
-                last_error.unwrap_or_else(|| "inject handler failed".to_owned())
-            })?;
-            record_group(count);
-        }
-        for redirect in &method.redirects {
-            let count = apply_redirect(
+            let count = apply_injector_with_surrogates(
                 target,
-                mixin,
+                ctx,
                 method,
                 handler_name,
                 &handler_desc,
                 handler_static,
                 handler_private,
-                redirect,
-                classes,
-                &class_names,
+                &surrogates_by_name,
+                |target, ctx, variant_method, variant_name, variant_desc, variant_static, variant_private| {
+                    apply_inject(
+                        target,
+                        mixin,
+                        variant_method,
+                        variant_name,
+                        variant_desc,
+                        variant_static,
+                        variant_private,
+                        inject,
+                        classes,
+                        &class_names,
+                        ctx,
+                    )
+                },
+            )?;
+            record_group(count);
+        }
+        for redirect in &method.redirects {
+            let count = apply_injector_with_surrogates(
+                target,
                 ctx,
+                method,
+                handler_name,
+                &handler_desc,
+                handler_static,
+                handler_private,
+                &surrogates_by_name,
+                |target, ctx, variant_method, variant_name, variant_desc, variant_static, variant_private| {
+                    apply_redirect(
+                        target,
+                        mixin,
+                        variant_method,
+                        variant_name,
+                        variant_desc,
+                        variant_static,
+                        variant_private,
+                        redirect,
+                        classes,
+                        &class_names,
+                        ctx,
+                    )
+                },
             )?;
             record_group(count);
         }
         for info in &method.modify_variables {
-            let count = apply_modify_variable(
+            let count = apply_injector_with_surrogates(
                 target,
-                mixin,
+                ctx,
                 method,
                 handler_name,
                 &handler_desc,
                 handler_static,
                 handler_private,
-                info,
-                classes,
-                &class_names,
-                ctx,
+                &surrogates_by_name,
+                |target, ctx, variant_method, variant_name, variant_desc, variant_static, variant_private| {
+                    apply_modify_variable(
+                        target,
+                        mixin,
+                        variant_method,
+                        variant_name,
+                        variant_desc,
+                        variant_static,
+                        variant_private,
+                        info,
+                        classes,
+                        &class_names,
+                        ctx,
+                    )
+                },
             )?;
             record_group(count);
         }
         for info in &method.modify_args {
-            let count = apply_modify_arg(
+            let count = apply_injector_with_surrogates(
                 target,
-                mixin,
+                ctx,
                 method,
                 handler_name,
                 &handler_desc,
                 handler_static,
                 handler_private,
-                info,
-                classes,
-                &class_names,
-                ctx,
+                &surrogates_by_name,
+                |target, ctx, variant_method, variant_name, variant_desc, variant_static, variant_private| {
+                    apply_modify_arg(
+                        target,
+                        mixin,
+                        variant_method,
+                        variant_name,
+                        variant_desc,
+                        variant_static,
+                        variant_private,
+                        info,
+                        classes,
+                        &class_names,
+                        ctx,
+                    )
+                },
             )?;
             record_group(count);
         }
         for info in &method.modify_args_all {
-            let count = apply_modify_args(
+            let count = apply_injector_with_surrogates(
                 target,
-                mixin,
+                ctx,
                 method,
                 handler_name,
                 &handler_desc,
                 handler_static,
                 handler_private,
-                info,
-                classes,
-                &class_names,
-                ctx,
+                &surrogates_by_name,
+                |target, ctx, variant_method, variant_name, variant_desc, variant_static, variant_private| {
+                    apply_modify_args(
+                        target,
+                        mixin,
+                        variant_method,
+                        variant_name,
+                        variant_desc,
+                        variant_static,
+                        variant_private,
+                        info,
+                        classes,
+                        &class_names,
+                        ctx,
+                    )
+                },
             )?;
             record_group(count);
         }
         for info in &method.modify_constants {
-            let count = apply_modify_constant(
+            let count = apply_injector_with_surrogates(
                 target,
-                mixin,
+                ctx,
                 method,
                 handler_name,
                 &handler_desc,
                 handler_static,
                 handler_private,
-                info,
-                classes,
-                &class_names,
-                ctx,
+                &surrogates_by_name,
+                |target, ctx, variant_method, variant_name, variant_desc, variant_static, variant_private| {
+                    apply_modify_constant(
+                        target,
+                        mixin,
+                        variant_method,
+                        variant_name,
+                        variant_desc,
+                        variant_static,
+                        variant_private,
+                        info,
+                        classes,
+                        &class_names,
+                        ctx,
+                    )
+                },
             )?;
             record_group(count);
         }
         for info in &method.modify_receivers {
-            let count = apply_modify_receiver(
+            let count = apply_injector_with_surrogates(
                 target,
-                mixin,
+                ctx,
                 method,
                 handler_name,
                 &handler_desc,
                 handler_static,
                 handler_private,
-                info,
-                classes,
-                &class_names,
-                ctx,
+                &surrogates_by_name,
+                |target, ctx, variant_method, variant_name, variant_desc, variant_static, variant_private| {
+                    apply_modify_receiver(
+                        target,
+                        mixin,
+                        variant_method,
+                        variant_name,
+                        variant_desc,
+                        variant_static,
+                        variant_private,
+                        info,
+                        classes,
+                        &class_names,
+                        ctx,
+                    )
+                },
             )?;
             record_group(count);
         }
         for info in &method.wrap_conditions {
-            let count = apply_wrap_with_condition(
+            let count = apply_injector_with_surrogates(
                 target,
-                mixin,
+                ctx,
                 method,
                 handler_name,
                 &handler_desc,
                 handler_static,
                 handler_private,
-                info,
-                classes,
-                &class_names,
-                ctx,
+                &surrogates_by_name,
+                |target, ctx, variant_method, variant_name, variant_desc, variant_static, variant_private| {
+                    apply_wrap_with_condition(
+                        target,
+                        mixin,
+                        variant_method,
+                        variant_name,
+                        variant_desc,
+                        variant_static,
+                        variant_private,
+                        info,
+                        classes,
+                        &class_names,
+                        ctx,
+                    )
+                },
             )?;
             record_group(count);
         }
         for info in &method.modify_returns {
-            let count = apply_modify_return(
+            let count = apply_injector_with_surrogates(
                 target,
-                mixin,
+                ctx,
                 method,
                 handler_name,
                 &handler_desc,
                 handler_static,
                 handler_private,
-                info,
-                classes,
-                &class_names,
-                ctx,
+                &surrogates_by_name,
+                |target, ctx, variant_method, variant_name, variant_desc, variant_static, variant_private| {
+                    apply_modify_return(
+                        target,
+                        mixin,
+                        variant_method,
+                        variant_name,
+                        variant_desc,
+                        variant_static,
+                        variant_private,
+                        info,
+                        classes,
+                        &class_names,
+                        ctx,
+                    )
+                },
             )?;
             record_group(count);
         }
         for info in &method.modify_expressions {
-            let count = apply_modify_expression(
+            let count = apply_injector_with_surrogates(
                 target,
-                mixin,
+                ctx,
                 method,
                 handler_name,
                 &handler_desc,
                 handler_static,
                 handler_private,
-                info,
-                classes,
-                &class_names,
-                ctx,
+                &surrogates_by_name,
+                |target, ctx, variant_method, variant_name, variant_desc, variant_static, variant_private| {
+                    apply_modify_expression(
+                        target,
+                        mixin,
+                        variant_method,
+                        variant_name,
+                        variant_desc,
+                        variant_static,
+                        variant_private,
+                        info,
+                        classes,
+                        &class_names,
+                        ctx,
+                    )
+                },
             )?;
             record_group(count);
         }
         for info in &method.wrap_operations {
-            let count = apply_wrap_operation(
+            let count = apply_injector_with_surrogates(
                 target,
-                mixin,
+                ctx,
                 method,
                 handler_name,
                 &handler_desc,
                 handler_static,
                 handler_private,
-                info,
-                classes,
-                &class_names,
-                ctx,
+                &surrogates_by_name,
+                |target, ctx, variant_method, variant_name, variant_desc, variant_static, variant_private| {
+                    apply_wrap_operation(
+                        target,
+                        mixin,
+                        variant_method,
+                        variant_name,
+                        variant_desc,
+                        variant_static,
+                        variant_private,
+                        info,
+                        classes,
+                        &class_names,
+                        ctx,
+                    )
+                },
             )?;
             record_group(count);
         }
@@ -10600,18 +12743,30 @@ fn apply_mixin(
     for (method, handler_name, handler_desc, handler_static, handler_private, info, group_name) in
         wrap_method_jobs
     {
-        let count = apply_wrap_method(
+        let count = apply_injector_with_surrogates(
             target,
-            mixin,
+            ctx,
             method,
             &handler_name,
             &handler_desc,
             handler_static,
             handler_private,
-            &info,
-            classes,
-            &class_names,
-            ctx,
+            &surrogates_by_name,
+            |target, ctx, variant_method, variant_name, variant_desc, variant_static, variant_private| {
+                apply_wrap_method(
+                    target,
+                    mixin,
+                    variant_method,
+                    variant_name,
+                    variant_desc,
+                    variant_static,
+                    variant_private,
+                    &info,
+                    classes,
+                    &class_names,
+                    ctx,
+                )
+            },
         )?;
         if let Some(name) = group_name {
             *group_counts.entry(name).or_default() += count;
@@ -13095,11 +15250,11 @@ fn array_creation_last_store(decoded: &DecodedCode, flow: &ExprFlow, pos: usize)
         if let Some(Insn::Op(op)) = decoded.insns.get(j) {
             if (0x4f..=0x56).contains(op)
                 && flow
-                    .inputs
+                    .values
                     .get(j)
                     .and_then(|inputs| inputs.first())
                     .copied()
-                    .flatten()
+                    .and_then(|value| flow.value_insn(value))
                     == Some(pos)
             {
                 last = Some(j);
@@ -13178,6 +15333,7 @@ fn apply_modify_expression(
                 .map(|position| ExpressionMatch {
                     position,
                     comparison_op: None,
+                    control: None,
                 })
                 .collect(),
                 "FIELD" => find_field_positions(
@@ -13191,6 +15347,7 @@ fn apply_modify_expression(
                 .map(|position| ExpressionMatch {
                     position,
                     comparison_op: None,
+                    control: None,
                 })
                 .collect(),
                 "MIXINEXTRAS:EXPRESSION" => find_expression_matches(
@@ -13237,6 +15394,108 @@ fn apply_modify_expression(
                     match_pos,
                     super_call,
                 )?;
+                if let Some(control) = &item.control {
+                    match control {
+                        ControlMatch::StackValue {
+                            value_type: control_type,
+                        } => {
+                            if value_type != *control_type {
+                                return Err("modify expression handler type mismatch".into());
+                            }
+                            let temp_slot = next_local;
+                            next_local += type_width(control_type) as u16;
+                            let mut asm = Asm::new();
+                            asm.emit(Insn::Local(store_op(control_type), temp_slot));
+                            let mut sources = Vec::with_capacity(1 + extra_sources.len());
+                            sources.push(ArgSource::Local(temp_slot, control_type.clone()));
+                            sources.extend(extra_sources);
+                            emit_handler_invoke(
+                                target,
+                                &mut asm,
+                                &target_name,
+                                handler_name,
+                                handler_desc,
+                                handler_static,
+                                handler_private,
+                                &sources,
+                                &target_slots,
+                                &[],
+                                false,
+                                &mut next_local,
+                            )?;
+                            let fragment = asm.finish()?;
+                            splice(&mut decoded.insns, &mut decoded.handlers, pos, fragment);
+                            continue;
+                        }
+                        ControlMatch::BranchCondition {
+                            branches,
+                            op,
+                            then_pos,
+                            false_target,
+                        } => {
+                            if value_type != "Z" {
+                                return Err("modify expression handler type mismatch".into());
+                            }
+                            let temp_slot = next_local;
+                            next_local += 1;
+                            let mut asm = Asm::new();
+                            asm.emit(Insn::Op(0x04));
+                            let join = asm.label();
+                            asm.branch(0xa7, join);
+                            let false_value_offset = asm.insns.len();
+                            asm.emit(Insn::Op(0x03));
+                            asm.bind(join);
+                            asm.emit(Insn::Local(store_op("Z"), temp_slot));
+                            let mut sources = Vec::with_capacity(1 + extra_sources.len());
+                            sources.push(ArgSource::Local(temp_slot, "Z".into()));
+                            sources.extend(extra_sources);
+                            emit_handler_invoke(
+                                target,
+                                &mut asm,
+                                &target_name,
+                                handler_name,
+                                handler_desc,
+                                handler_static,
+                                handler_private,
+                                &sources,
+                                &target_slots,
+                                &[],
+                                false,
+                                &mut next_local,
+                            )?;
+                            let branch_index = asm.insns.len();
+                            asm.emit(Insn::Branch(0x99, 0));
+                            let fragment = asm.finish()?;
+                            let fragment_len = fragment.len();
+                            splice(&mut decoded.insns, &mut decoded.handlers, *then_pos, fragment);
+                            let final_false_target = if *false_target > *then_pos {
+                                *false_target + fragment_len
+                            } else {
+                                *false_target
+                            };
+                            if let Some(Insn::Branch(_, target)) =
+                                decoded.insns.get_mut(*then_pos + branch_index)
+                            {
+                                *target = final_false_target;
+                            }
+                            let false_value_pos = *then_pos + false_value_offset;
+                            for (i, b) in branches.iter().enumerate() {
+                                let redirect = match op {
+                                    LogicalOp::And => true,
+                                    LogicalOp::Or => i + 1 == branches.len(),
+                                };
+                                if redirect {
+                                    if let Some(Insn::Branch(_, target)) =
+                                        decoded.insns.get_mut(*b)
+                                    {
+                                        *target = false_value_pos;
+                                    }
+                                }
+                            }
+                            continue;
+                        }
+                    }
+                }
                 if let Some(site) = comparison_site {
                     if value_type != "Z" {
                         return Err("modify expression handler type mismatch".into());
@@ -13479,6 +15738,9 @@ enum WrapOperation {
         constant: u16,
         desc: String,
     },
+    ControlValue {
+        value_type: String,
+    },
     WrapMethod {
         original_name: String,
         original_desc: String,
@@ -13523,6 +15785,7 @@ impl WrapOperation {
                 ret,
             } => format!("s:{opcode}:{operand:?}:{dims:?}:{args:?}:{ret}"),
             WrapOperation::InvokeDynamic { constant, desc } => format!("id:{constant}:{desc}"),
+            WrapOperation::ControlValue { value_type } => format!("cv:{value_type}"),
             WrapOperation::WrapMethod {
                 original_name,
                 original_desc,
@@ -13572,6 +15835,7 @@ impl WrapOperation {
             } => vec![left_type.clone(), right_type.clone()],
             WrapOperation::Simple { args, .. } => args.clone(),
             WrapOperation::InvokeDynamic { desc, .. } => parse_method_desc(desc)?.args,
+            WrapOperation::ControlValue { value_type } => vec![value_type.clone()],
             WrapOperation::WrapMethod { original_desc, .. } => {
                 parse_method_desc(original_desc)?.args
             }
@@ -13590,6 +15854,7 @@ impl WrapOperation {
             WrapOperation::Comparison { .. } => "Z".into(),
             WrapOperation::Simple { ret, .. } => ret.clone(),
             WrapOperation::InvokeDynamic { desc, .. } => parse_method_desc(desc)?.ret,
+            WrapOperation::ControlValue { value_type } => value_type.clone(),
             WrapOperation::WrapMethod { original_desc, .. } => {
                 parse_method_desc(original_desc)?.ret
             }
@@ -13605,8 +15870,8 @@ enum WrapCallee {
         handler_desc: String,
         handler_static: bool,
         handler_opcode: u8,
-        expected: Vec<String>,
-        trailing: Vec<String>,
+        args: Vec<WrapHandlerArg>,
+        extra_types: Vec<String>,
         original: Box<WrapOperation>,
     },
 }
@@ -13901,20 +16166,50 @@ fn clone_wrap_handler(
     handler_name: &str,
     handler_desc: &str,
     ordinal: usize,
-) -> Result<String, String> {
+    extra_types: &[String],
+) -> Result<(String, String), String> {
     let index = find_method_index(target, handler_name, handler_desc)
         .ok_or("missing wrap handler method")?;
     let method = target.methods[index].clone();
     let base = format!("{handler_name}$wrap${ordinal}");
     let new_name = unique_method_name(target, &base);
+    let mut descriptor = method.descriptor.clone();
+    let mut code = method.code.clone();
+    if !extra_types.is_empty() {
+        let sig = parse_method_desc(&method.descriptor)?;
+        let static_ = method.access & 0x0008 != 0;
+        let mut param_end = if static_ { 0u16 } else { 1u16 };
+        for ty in &sig.args {
+            param_end += type_width(ty) as u16;
+        }
+        let mut hidden_width = 0u16;
+        for ty in extra_types {
+            hidden_width += type_width(ty) as u16;
+        }
+        if let Some(code_value) = &mut code {
+            let mut decoded = decode_code(code_value)?;
+            for insn in &mut decoded.insns {
+                match insn {
+                    Insn::Local(_, slot) if *slot >= param_end => *slot += hidden_width,
+                    Insn::Iinc(slot, _) if *slot >= param_end => *slot += hidden_width,
+                    _ => {}
+                }
+            }
+            decoded.max_locals = decoded.max_locals.saturating_add(hidden_width);
+            *code_value = encode_code(&decoded)?;
+        }
+        let mut args = sig.args.clone();
+        args.extend(extra_types.iter().cloned());
+        descriptor = format!("({}){}", args.concat(), sig.ret);
+    }
     target.methods.push(Method {
         access: method.access,
         name: new_name.clone(),
-        descriptor: method.descriptor,
+        descriptor: descriptor.clone(),
         attributes: method.attributes,
-        code: method.code,
+        code,
     });
-    Ok(new_name)
+    Ok((new_name, descriptor))
 }
 
 fn apply_wrap_operation(
@@ -13942,7 +16237,7 @@ fn apply_wrap_operation(
         .position(|ty| ty == &operation_desc)
         .ok_or("wrap operation handler missing Operation")?;
     let mut injected = 0usize;
-    let mut clones: HashMap<String, String> = HashMap::new();
+    let mut clones: HashMap<String, (String, String)> = HashMap::new();
     let indices = select_methods_for(
         target,
         class_names,
@@ -13989,6 +16284,7 @@ fn apply_wrap_operation(
                 .map(|position| ExpressionMatch {
                     position,
                     comparison_op: None,
+                    control: None,
                 })
                 .collect(),
                 "FIELD" => find_field_positions(
@@ -14002,6 +16298,7 @@ fn apply_wrap_operation(
                 .map(|position| ExpressionMatch {
                     position,
                     comparison_op: None,
+                    control: None,
                 })
                 .collect(),
                 "NEW" => find_new_positions(
@@ -14015,6 +16312,7 @@ fn apply_wrap_operation(
                 .map(|position| ExpressionMatch {
                     position,
                     comparison_op: None,
+                    control: None,
                 })
                 .collect(),
                 "CONSTANT" => find_constant_positions(
@@ -14028,6 +16326,7 @@ fn apply_wrap_operation(
                 .map(|position| ExpressionMatch {
                     position,
                     comparison_op: None,
+                    control: None,
                 })
                 .collect(),
                 "MIXINEXTRAS:EXPRESSION" => find_expression_matches(
@@ -14045,7 +16344,13 @@ fn apply_wrap_operation(
             let mut next_local = decoded.max_locals;
             for item in matches.into_iter().rev() {
                 let pos = item.position;
-                let effective_point = if point == "MIXINEXTRAS:EXPRESSION" {
+                let control_type = item.control.as_ref().map(|control| match control {
+                    ControlMatch::StackValue { value_type } => value_type.clone(),
+                    ControlMatch::BranchCondition { .. } => "Z".to_owned(),
+                });
+                let effective_point = if control_type.is_some() {
+                    "CONTROL"
+                } else if point == "MIXINEXTRAS:EXPRESSION" {
                     if item.comparison_op.is_some() {
                         "COMPARISON"
                     } else {
@@ -14084,6 +16389,19 @@ fn apply_wrap_operation(
                 };
                 let mut comparison_site = None;
                 let (callee, mut expected, return_type, new_info) = match effective_point {
+                    "CONTROL" => {
+                        let value_type = control_type
+                            .clone()
+                            .ok_or("wrap operation control expression missing type")?;
+                        (
+                            WrapCallee::Operation(WrapOperation::ControlValue {
+                                value_type: value_type.clone(),
+                            }),
+                            vec![value_type.clone()],
+                            value_type,
+                            None,
+                        )
+                    }
                     "COMPARISON" => {
                         let op = item
                             .comparison_op
@@ -14121,7 +16439,7 @@ fn apply_wrap_operation(
                             return Err("wrap operation of constructor is not supported".into());
                         }
                         let callee_sig = parse_method_desc(&callee_desc)?;
-                        if let Some(original_op) = ctx
+                        if let Some(previous) = ctx
                             .wrap_handlers
                             .get(&(
                                 target_name.clone(),
@@ -14130,31 +16448,12 @@ fn apply_wrap_operation(
                             ))
                             .cloned()
                         {
-                            let expected = original_op.expected_args()?;
-                            let return_type = original_op.return_type()?;
-                            let previous_sig = parse_method_desc(&callee_desc)?;
-                            if previous_sig.args.len() < expected.len() + 1
-                                || previous_sig.args[..expected.len()] != expected[..]
-                                || previous_sig.args[expected.len()].as_str()
-                                    != operation_desc.as_str()
-                            {
-                                return Err(
-                                    "wrap operation chaining requires the previous handler to take the wrapped arguments and Operation".into(),
-                                );
-                            }
-                            let trailing = previous_sig.args[expected.len() + 1..].to_vec();
-                            let previous_static = callee_op == 0xb8;
+                            let expected = previous.expected.clone();
+                            let return_type = previous.operation.return_type()?;
+                            let previous_static = previous.static_;
                             if !previous_static && handler_static {
                                 return Err(
                                     "wrap operation chaining requires a non-static handler for a non-static previous handler".into(),
-                                );
-                            }
-                            let current_trailing = &handler.args[operation_index + 1..];
-                            if current_trailing.len() < trailing.len()
-                                || current_trailing[..trailing.len()] != trailing[..]
-                            {
-                                return Err(
-                                    "wrap operation chaining requires matching trailing target arguments".into(),
                                 );
                             }
                             (
@@ -14163,9 +16462,9 @@ fn apply_wrap_operation(
                                     handler_desc: callee_desc,
                                     handler_static: previous_static,
                                     handler_opcode: callee_op,
-                                    expected: expected.clone(),
-                                    trailing,
-                                    original: Box::new(original_op),
+                                    args: previous.args,
+                                    extra_types: previous.extra_types,
+                                    original: Box::new(previous.operation),
                                 },
                                 expected,
                                 return_type,
@@ -14279,11 +16578,17 @@ fn apply_wrap_operation(
                 }
                 let pc = position_pc(&decoded, pos);
                 let mut sources = Vec::new();
+                let mut current_layout: Vec<WrapHandlerArg> = Vec::new();
                 let mut expected_index = 0usize;
                 let mut target_arg_index = 0usize;
                 for (param_index, ty) in handler.args.iter().enumerate() {
                     if param_index == operation_index {
                         sources.push(ArgSource::Null);
+                        current_layout.push(WrapHandlerArg {
+                            ty: ty.clone(),
+                            expected_index: None,
+                            expected_type: None,
+                        });
                         continue;
                     }
                     let generic = method
@@ -14309,6 +16614,11 @@ fn apply_wrap_operation(
                             &mixin.name,
                             ctx,
                         )?);
+                        current_layout.push(WrapHandlerArg {
+                            ty: ty.clone(),
+                            expected_index: None,
+                            expected_type: None,
+                        });
                     } else if param_index < operation_index {
                         let expected_ty = expected
                             .get(expected_index)
@@ -14320,6 +16630,11 @@ fn apply_wrap_operation(
                             return Err("wrap operation handler argument type mismatch".into());
                         }
                         sources.push(ArgSource::Expected(expected_index));
+                        current_layout.push(WrapHandlerArg {
+                            ty: ty.clone(),
+                            expected_index: Some(expected_index),
+                            expected_type: Some(expected_ty.clone()),
+                        });
                         expected_index += 1;
                     } else {
                         let target_ty = target_sig
@@ -14333,6 +16648,11 @@ fn apply_wrap_operation(
                             return Err("wrap operation handler argument type mismatch".into());
                         }
                         sources.push(ArgSource::TargetArg(target_arg_index));
+                        current_layout.push(WrapHandlerArg {
+                            ty: ty.clone(),
+                            expected_index: None,
+                            expected_type: None,
+                        });
                         target_arg_index += 1;
                     }
                 }
@@ -14350,59 +16670,167 @@ fn apply_wrap_operation(
                     super_call,
                 )?;
                 let key = callee.key();
-                let clone_name = if let Some(name) = clones.get(&key) {
-                    name.clone()
+                let hidden_types: Vec<String> = match &callee {
+                    WrapCallee::WrapChain { extra_types, .. } => extra_types.clone(),
+                    _ => Vec::new(),
+                };
+                let (clone_name, clone_desc) = if let Some((name, desc)) = clones.get(&key) {
+                    (name.clone(), desc.clone())
                 } else {
-                    let clone_name = clone_wrap_handler(
+                    let (clone_name, clone_desc) = clone_wrap_handler(
                         target,
                         handler_name,
                         handler_desc,
                         clones.len(),
+                        &hidden_types,
                     )?;
-                    rewrite_operation_calls_with(target, &clone_name, handler_desc, &callee)?;
+                    rewrite_operation_calls_with(target, &clone_name, &clone_desc, &callee)?;
                     let original_operation = match &callee {
-                        WrapCallee::Operation(operation) => Some(operation.clone()),
-                        WrapCallee::WrapChain { original, .. } => Some((**original).clone()),
+                        WrapCallee::Operation(operation) => operation.clone(),
+                        WrapCallee::WrapChain { original, .. } => (**original).clone(),
                     };
-                    if let Some(operation) = original_operation {
-                        ctx.wrap_handlers.insert(
+                    let mut clone_layout = current_layout.clone();
+                    for ty in &hidden_types {
+                        clone_layout.push(WrapHandlerArg {
+                            ty: ty.clone(),
+                            expected_index: None,
+                            expected_type: None,
+                        });
+                    }
+                    let clone_extra_types = clone_layout
+                        .iter()
+                        .filter(|arg| arg.expected_index.is_none())
+                        .map(|arg| arg.ty.clone())
+                        .collect();
+                    ctx.wrap_handlers.insert(
+                        (
+                            target_name.clone(),
+                            clone_name.clone(),
+                            clone_desc.clone(),
+                        ),
+                        WrapHandlerInfo {
+                            operation: original_operation.clone(),
+                            expected: expected.clone(),
+                            args: clone_layout,
+                            extra_types: clone_extra_types,
+                            static_: handler_static,
+                        },
+                    );
+                    if let WrapOperation::Method {
+                        owner,
+                        name,
+                        desc,
+                        redirect_handler,
+                        ..
+                    } = &original_operation
+                    {
+                        let original = if *redirect_handler {
+                            ctx.redirects
+                                .get(&(target_name.clone(), name.clone(), desc.clone()))
+                                .cloned()
+                                .unwrap_or((owner.clone(), name.clone(), desc.clone()))
+                        } else {
+                            (owner.clone(), name.clone(), desc.clone())
+                        };
+                        ctx.redirects.insert(
                             (
                                 target_name.clone(),
                                 clone_name.clone(),
-                                handler_desc.to_owned(),
+                                clone_desc.clone(),
                             ),
-                            operation.clone(),
+                            original,
                         );
-                        if let WrapOperation::Method {
-                            owner,
-                            name,
-                            desc,
-                            redirect_handler,
-                            ..
-                        } = &operation
-                        {
-                            let original = if *redirect_handler {
-                                ctx.redirects
-                                    .get(&(target_name.clone(), name.clone(), desc.clone()))
-                                    .cloned()
-                                    .unwrap_or((owner.clone(), name.clone(), desc.clone()))
+                    }
+                    clones.insert(key, (clone_name.clone(), clone_desc.clone()));
+                    (clone_name, clone_desc)
+                };
+                let mut expected_slots = allocate_expected_slots(&mut next_local, &expected);
+                if let Some(control) = &item.control {
+                    match control {
+                        ControlMatch::StackValue {
+                            value_type: control_type,
+                        } => {
+                            let mut asm = Asm::new();
+                            asm.emit(Insn::Local(store_op(control_type), expected_slots[0].0));
+                            emit_handler_invoke(
+                                target,
+                                &mut asm,
+                                &target_name,
+                                &clone_name,
+                                &clone_desc,
+                                handler_static,
+                                handler_private,
+                                &sources,
+                                &target_slots,
+                                &expected_slots,
+                                false,
+                                &mut next_local,
+                            )?;
+                            let fragment = asm.finish()?;
+                            splice(&mut decoded.insns, &mut decoded.handlers, pos, fragment);
+                            continue;
+                        }
+                        ControlMatch::BranchCondition {
+                            branches,
+                            op,
+                            then_pos,
+                            false_target,
+                        } => {
+                            let mut asm = Asm::new();
+                            asm.emit(Insn::Op(0x04));
+                            let join = asm.label();
+                            asm.branch(0xa7, join);
+                            let false_value_offset = asm.insns.len();
+                            asm.emit(Insn::Op(0x03));
+                            asm.bind(join);
+                            asm.emit(Insn::Local(store_op("Z"), expected_slots[0].0));
+                            emit_handler_invoke(
+                                target,
+                                &mut asm,
+                                &target_name,
+                                &clone_name,
+                                &clone_desc,
+                                handler_static,
+                                handler_private,
+                                &sources,
+                                &target_slots,
+                                &expected_slots,
+                                false,
+                                &mut next_local,
+                            )?;
+                            let branch_index = asm.insns.len();
+                            asm.emit(Insn::Branch(0x99, 0));
+                            let fragment = asm.finish()?;
+                            let fragment_len = fragment.len();
+                            splice(&mut decoded.insns, &mut decoded.handlers, *then_pos, fragment);
+                            let final_false_target = if *false_target > *then_pos {
+                                *false_target + fragment_len
                             } else {
-                                (owner.clone(), name.clone(), desc.clone())
+                                *false_target
                             };
-                            ctx.redirects.insert(
-                                (
-                                    target_name.clone(),
-                                    clone_name.clone(),
-                                    handler_desc.to_owned(),
-                                ),
-                                original,
-                            );
+                            if let Some(Insn::Branch(_, target)) =
+                                decoded.insns.get_mut(*then_pos + branch_index)
+                            {
+                                *target = final_false_target;
+                            }
+                            let false_value_pos = *then_pos + false_value_offset;
+                            for (i, b) in branches.iter().enumerate() {
+                                let redirect = match op {
+                                    LogicalOp::And => true,
+                                    LogicalOp::Or => i + 1 == branches.len(),
+                                };
+                                if redirect {
+                                    if let Some(Insn::Branch(_, target)) =
+                                        decoded.insns.get_mut(*b)
+                                    {
+                                        *target = false_value_pos;
+                                    }
+                                }
+                            }
+                            continue;
                         }
                     }
-                    clones.insert(key, clone_name.clone());
-                    clone_name
-                };
-                let expected_slots = allocate_expected_slots(&mut next_local, &expected);
+                }
                 if let Some(site) = comparison_site {
                     if site.cmp_opcode.is_some() && site.branch_pos != site.position + 1 {
                         return Err(
@@ -14443,7 +16871,7 @@ fn apply_wrap_operation(
                         &mut asm,
                         &target_name,
                         &clone_name,
-                        handler_desc,
+                        &clone_desc,
                         handler_static,
                         handler_private,
                         &sources,
@@ -14469,20 +16897,45 @@ fn apply_wrap_operation(
                 let mut asm = Asm::new();
                 if let WrapCallee::WrapChain {
                     handler_static: previous_static,
-                    trailing,
+                    args: previous_args,
+                    extra_types: previous_extra_types,
                     ..
                 } = &callee
                 {
-                    for ty in trailing.iter().rev() {
-                        asm.emit(Insn::Op(if type_width(ty) == 2 { 0x58 } else { 0x57 }));
+                    let mut captured = Vec::new();
+                    for arg in previous_args {
+                        let slot = next_local;
+                        next_local += type_width(&arg.ty) as u16;
+                        captured.push((slot, arg.ty.clone()));
                     }
-                    asm.emit(Insn::Op(0x57));
-                    for i in (0..expected.len()).rev() {
-                        asm.emit(Insn::Local(store_op(&expected[i]), expected_slots[i].0));
+                    for (slot, ty) in captured.iter().rev() {
+                        asm.emit(Insn::Local(store_op(ty), *slot));
                     }
                     if !*previous_static {
                         asm.emit(Insn::Op(0x57));
                     }
+                    let mut hidden_sources = Vec::new();
+                    for (i, arg) in previous_args.iter().enumerate() {
+                        if let Some(expected_index) = arg.expected_index {
+                            let expected_ty = expected
+                                .get(expected_index)
+                                .ok_or("wrap operation chaining expected argument missing")?;
+                            if arg.ty != *expected_ty
+                                && !(is_int_like(&arg.ty) && is_int_like(expected_ty))
+                            {
+                                return Err(
+                                    "wrap operation chaining expected argument type mismatch".into(),
+                                );
+                            }
+                            expected_slots[expected_index] = (captured[i].0, expected_ty.clone());
+                        } else {
+                            hidden_sources.push(ArgSource::Local(captured[i].0, arg.ty.clone()));
+                        }
+                    }
+                    if hidden_sources.len() != previous_extra_types.len() {
+                        return Err("wrap operation chaining extra argument count mismatch".into());
+                    }
+                    sources.extend(hidden_sources);
                 } else {
                     for i in (0..expected.len()).rev() {
                         asm.emit(Insn::Local(store_op(&expected[i]), expected_slots[i].0));
@@ -14493,7 +16946,7 @@ fn apply_wrap_operation(
                     &mut asm,
                     &target_name,
                     &clone_name,
-                    handler_desc,
+                    &clone_desc,
                     handler_static,
                     handler_private,
                     &sources,
@@ -14966,6 +17419,10 @@ fn emit_operation_call(
             asm.emit(Insn::Invoke(0xba, *constant, 0));
             emit_box_array_result(target, asm, &sig.ret)?;
         }
+        WrapOperation::ControlValue { value_type } => {
+            emit_unbox_array_element(target, asm, array_slot, 0, value_type)?;
+            emit_box_array_result(target, asm, value_type)?;
+        }
         WrapOperation::WrapMethod {
             original_name,
             original_desc,
@@ -15048,29 +17505,66 @@ fn rewrite_operation_calls_with(
                 handler_desc,
                 handler_static,
                 handler_opcode,
-                expected,
-                trailing,
+                args,
+                extra_types,
                 ..
             } => {
                 let handler_sig = parse_method_desc(handler_desc)?;
+                let hidden_start = current_slots
+                    .len()
+                    .checked_sub(extra_types.len())
+                    .ok_or("wrap operation chaining missing hidden handler arguments")?;
+                let hidden_slots = &current_slots[hidden_start..];
+                for (i, ty) in extra_types.iter().enumerate() {
+                    if hidden_slots[i].1 != *ty {
+                        return Err(
+                            "wrap operation chaining hidden handler argument type mismatch".into(),
+                        );
+                    }
+                }
                 if !*handler_static {
                     asm.emit(Insn::Local(0x19, 0));
                 }
-                for (arg_index, ty) in expected.iter().enumerate() {
-                    emit_unbox_array_element(target, &mut asm, array_slot, arg_index, ty)?;
-                }
-                asm.emit(Insn::Op(0x01));
-                for (trailing_index, ty) in trailing.iter().enumerate() {
-                    let (slot, slot_ty) = current_slots
-                        .get(expected.len() + 1 + trailing_index)
-                        .ok_or("wrap operation chaining missing trailing handler argument")?;
-                    if slot_ty != ty {
-                        return Err(
-                            "wrap operation chaining trailing handler argument type mismatch"
-                                .into(),
-                        );
+                let mut extra_index = 0usize;
+                for arg in args {
+                    if let Some(expected_index) = arg.expected_index {
+                        let expected_ty = arg.expected_type.as_deref().unwrap_or(&arg.ty);
+                        emit_unbox_array_element(
+                            target,
+                            &mut asm,
+                            array_slot,
+                            expected_index,
+                            expected_ty,
+                        )?;
+                        if arg.ty != expected_ty {
+                            if is_int_like(&arg.ty) && is_int_like(expected_ty) {
+                            } else if arg.ty.starts_with('L') || arg.ty.starts_with('[') {
+                                let class = target.class(class_operand(&arg.ty))?;
+                                asm.emit(Insn::Cp(0xc0, class));
+                            } else {
+                                return Err(
+                                    "wrap operation chaining expected argument type mismatch".into(),
+                                );
+                            }
+                        }
+                    } else {
+                        let (slot, slot_ty) = hidden_slots
+                            .get(extra_index)
+                            .ok_or("wrap operation chaining missing hidden handler argument")?;
+                        if *slot_ty != arg.ty {
+                            return Err(
+                                "wrap operation chaining hidden handler argument type mismatch"
+                                    .into(),
+                            );
+                        }
+                        asm.emit(Insn::Local(load_op(&arg.ty), *slot));
+                        extra_index += 1;
                     }
-                    asm.emit(Insn::Local(load_op(ty), *slot));
+                }
+                if extra_index != hidden_slots.len() {
+                    return Err(
+                        "wrap operation chaining extra handler argument count mismatch".into(),
+                    );
                 }
                 let interface = *handler_opcode == 0xb9;
                 let reference =
@@ -15432,7 +17926,7 @@ mod tests {
             mixins: vec!["test/TargetMixin".into()],
             client: Vec::new(),
             server: Vec::new(),
-        
+
         ..Default::default()
     };
         let report = transform(&mut classes, &[config]);
@@ -15592,6 +18086,80 @@ mod tests {
             bytes.push(0xb0);
         }
         bytes
+    }
+
+    fn operation_call_one_arg(
+        mixin: &mut ClassFile,
+        value_slot: u16,
+        operation_slot: u16,
+        ret: &str,
+    ) -> Vec<u8> {
+        let object_class = mixin.class("java/lang/Object").unwrap();
+        let call = mixin
+            .methodref(
+                OPERATION,
+                "call",
+                "([Ljava/lang/Object;)Ljava/lang/Object;",
+                true,
+            )
+            .unwrap();
+        let (wrapper, value_of, value_method) = wrapper_for(ret).unwrap();
+        let value_of_ref = mixin
+            .methodref(wrapper, value_of, &format!("({ret})L{wrapper};"), false)
+            .unwrap();
+        let mut bytes = vec![0x19, operation_slot as u8, 0x04, 0xbd];
+        bytes.extend_from_slice(&u2(object_class));
+        bytes.push(0x59);
+        bytes.push(0x03);
+        bytes.push(load_op(ret));
+        bytes.push(value_slot as u8);
+        bytes.push(0xb8);
+        bytes.extend_from_slice(&u2(value_of_ref));
+        bytes.push(0x53);
+        bytes.push(0xb9);
+        bytes.extend_from_slice(&u2(call));
+        bytes.push(2);
+        bytes.push(0);
+        let wrapper_class = mixin.class(wrapper).unwrap();
+        bytes.push(0xc0);
+        bytes.extend_from_slice(&u2(wrapper_class));
+        let unbox = mixin
+            .methodref(wrapper, value_method, &format!("(){ret}"), false)
+            .unwrap();
+        bytes.push(0xb6);
+        bytes.extend_from_slice(&u2(unbox));
+        bytes.push(return_op(ret));
+        bytes
+    }
+
+    fn annotate_parameter(
+        mixin: &mut ClassFile,
+        name: &str,
+        desc: &str,
+        param_index: usize,
+        param_count: usize,
+        annotation: Annotation,
+    ) {
+        let encoded = mixin.encode_annotations(&[annotation]).unwrap();
+        let mut data = Vec::new();
+        data.push(param_count as u8);
+        for i in 0..param_count {
+            if i == param_index {
+                data.extend_from_slice(&1u16.to_be_bytes());
+                data.extend_from_slice(&encoded[2..]);
+            } else {
+                data.extend_from_slice(&0u16.to_be_bytes());
+            }
+        }
+        let method = mixin
+            .methods
+            .iter_mut()
+            .find(|m| m.name == name && m.descriptor == desc)
+            .unwrap();
+        method.attributes.push(Attribute {
+            name: "RuntimeInvisibleParameterAnnotations".into(),
+            data,
+        });
     }
 
     fn decoded_method(class: &ClassFile, name: &str) -> DecodedCode {
@@ -15786,7 +18354,40 @@ mod tests {
             },
             other => panic!("unexpected parse: {other:?}"),
         }
-        assert!(parse_expression_string("foo(a == b)").is_err());
+        let nested = parse_expression_string("foo(a == b)").unwrap();
+        match nested {
+            Expr::Capturing(inner) => match *inner {
+                Expr::StaticMethodCall { args, .. } => {
+                    assert!(matches!(args.first(), Some(Expr::Comparison { .. })));
+                }
+                other => panic!("unexpected nested comparison parse: {other:?}"),
+            },
+            other => panic!("unexpected parse: {other:?}"),
+        }
+        let logical = parse_expression_string("a && b || !c").unwrap();
+        match logical {
+            Expr::Capturing(inner) => match *inner {
+                Expr::Binary { op, left, right } => {
+                    assert_eq!(op, "||");
+                    assert!(matches!(*left, Expr::Binary { ref op, .. } if op == "&&"));
+                    assert!(matches!(*right, Expr::Unary { ref op, .. } if op == "!"));
+                }
+                other => panic!("unexpected logical parse: {other:?}"),
+            },
+            other => panic!("unexpected parse: {other:?}"),
+        }
+        let ternary = parse_expression_string("a ? b : c").unwrap();
+        match ternary {
+            Expr::Capturing(inner) => match *inner {
+                Expr::Ternary { cond, then, else_ } => {
+                    assert!(matches!(*cond, Expr::Identifier(_)));
+                    assert!(matches!(*then, Expr::Identifier(_)));
+                    assert!(matches!(*else_, Expr::Identifier(_)));
+                }
+                other => panic!("unexpected ternary parse: {other:?}"),
+            },
+            other => panic!("unexpected parse: {other:?}"),
+        }
     }
 
     #[test]
@@ -15929,6 +18530,362 @@ mod tests {
     }
 
 
+    #[test]
+    fn modify_expression_handles_control_flow_and_nested_comparisons() {
+        let mut target = ClassFile::new("test/ExprFlowTarget", "java/lang/Object", 0x0021).unwrap();
+        let object_init = target
+            .methodref("java/lang/Object", "<init>", "()V", false)
+            .unwrap();
+        target.add_method(
+            0x0001,
+            "<init>",
+            "()V",
+            Some(code(&[0x2a, 0xb7, u2(object_init)[0], u2(object_init)[1], 0xb1], 1, 1)),
+        );
+        target.add_method(
+            0x0001,
+            "and",
+            "(ZZ)Z",
+            Some(code(
+                &[0x1b, 0x99, 0x00, 0x0b, 0x1c, 0x99, 0x00, 0x07, 0x04, 0xa7, 0x00, 0x04, 0x03, 0xac],
+                1,
+                3,
+            )),
+        );
+        target.add_method(
+            0x0001,
+            "or",
+            "(ZZ)Z",
+            Some(code(
+                &[0x1b, 0x9a, 0x00, 0x07, 0x1c, 0x99, 0x00, 0x07, 0x04, 0xa7, 0x00, 0x04, 0x03, 0xac],
+                1,
+                3,
+            )),
+        );
+        target.add_method(
+            0x0001,
+            "tern",
+            "(ZII)I",
+            Some(code(
+                &[0x1b, 0x99, 0x00, 0x07, 0x1c, 0xa7, 0x00, 0x04, 0x1d, 0xac],
+                1,
+                4,
+            )),
+        );
+        target.add_method(
+            0x0001,
+            "not",
+            "(Z)Z",
+            Some(code(
+                &[0x1b, 0x9a, 0x00, 0x07, 0x04, 0xa7, 0x00, 0x04, 0x03, 0xac],
+                1,
+                2,
+            )),
+        );
+        target.add_method(0x000a, "foo", "(Z)Z", Some(code(&[0x1a, 0xac], 1, 1)));
+        let foo = target
+            .methodref("test/ExprFlowTarget", "foo", "(Z)Z", false)
+            .unwrap();
+        target.add_method(
+            0x0001,
+            "nested",
+            "(II)Z",
+            Some(code(
+                &[
+                    0x1b, 0x1c, 0xa0, 0x00, 0x07, 0x04, 0xa7, 0x00, 0x04, 0x03, 0xb8,
+                    u2(foo)[0], u2(foo)[1], 0xac,
+                ],
+                2,
+                2,
+            )),
+        );
+        let mut mixin = mixin_class("test/ExprFlowMixin", "test/ExprFlowTarget");
+        mixin.add_method(0x0002, "modifyAnd", "(Z)Z", Some(code(&[0x1b, 0xac], 1, 2)));
+        mixin
+            .annotate_method("modifyAnd", "(Z)Z", definition_local_typed("a", "Z", 1))
+            .unwrap();
+        mixin
+            .annotate_method("modifyAnd", "(Z)Z", definition_local_typed("b", "Z", 2))
+            .unwrap();
+        mixin
+            .annotate_method("modifyAnd", "(Z)Z", expression("and", "a && b"))
+            .unwrap();
+        mixin
+            .annotate_method(
+                "modifyAnd",
+                "(Z)Z",
+                Annotation::new(MODIFY_EXPRESSION_VALUE)
+                    .value("method", AnnotationValue::String("and".into()))
+                    .value("at", AnnotationValue::Annotation(at_expr("and"))),
+            )
+            .unwrap();
+        mixin.add_method(0x0002, "modifyOr", "(Z)Z", Some(code(&[0x1b, 0xac], 1, 2)));
+        mixin
+            .annotate_method("modifyOr", "(Z)Z", definition_local_typed("a", "Z", 1))
+            .unwrap();
+        mixin
+            .annotate_method("modifyOr", "(Z)Z", definition_local_typed("b", "Z", 2))
+            .unwrap();
+        mixin
+            .annotate_method("modifyOr", "(Z)Z", expression("or", "a || b"))
+            .unwrap();
+        mixin
+            .annotate_method(
+                "modifyOr",
+                "(Z)Z",
+                Annotation::new(MODIFY_EXPRESSION_VALUE)
+                    .value("method", AnnotationValue::String("or".into()))
+                    .value("at", AnnotationValue::Annotation(at_expr("or"))),
+            )
+            .unwrap();
+        mixin.add_method(0x0002, "modifyTern", "(I)I", Some(code(&[0x1b, 0xac], 1, 2)));
+        mixin
+            .annotate_method("modifyTern", "(I)I", definition_local_typed("a", "Z", 1))
+            .unwrap();
+        mixin
+            .annotate_method("modifyTern", "(I)I", definition_local_typed("b", "I", 2))
+            .unwrap();
+        mixin
+            .annotate_method("modifyTern", "(I)I", definition_local_typed("c", "I", 3))
+            .unwrap();
+        mixin
+            .annotate_method("modifyTern", "(I)I", expression("tern", "a ? b : c"))
+            .unwrap();
+        mixin
+            .annotate_method(
+                "modifyTern",
+                "(I)I",
+                Annotation::new(MODIFY_EXPRESSION_VALUE)
+                    .value("method", AnnotationValue::String("tern".into()))
+                    .value("at", AnnotationValue::Annotation(at_expr("tern"))),
+            )
+            .unwrap();
+        mixin.add_method(0x0002, "modifyNot", "(Z)Z", Some(code(&[0x1b, 0xac], 1, 2)));
+        mixin
+            .annotate_method("modifyNot", "(Z)Z", definition_local_typed("a", "Z", 1))
+            .unwrap();
+        mixin
+            .annotate_method("modifyNot", "(Z)Z", expression("not", "!a"))
+            .unwrap();
+        mixin
+            .annotate_method(
+                "modifyNot",
+                "(Z)Z",
+                Annotation::new(MODIFY_EXPRESSION_VALUE)
+                    .value("method", AnnotationValue::String("not".into()))
+                    .value("at", AnnotationValue::Annotation(at_expr("not"))),
+            )
+            .unwrap();
+        mixin.add_method(0x0002, "modifyNested", "(Z)Z", Some(code(&[0x1b, 0xac], 1, 2)));
+        mixin
+            .annotate_method("modifyNested", "(Z)Z", definition_local_typed("a", "I", 1))
+            .unwrap();
+        mixin
+            .annotate_method("modifyNested", "(Z)Z", definition_local_typed("b", "I", 2))
+            .unwrap();
+        mixin
+            .annotate_method("modifyNested", "(Z)Z", expression("nested", "foo(a == b)"))
+            .unwrap();
+        mixin
+            .annotate_method(
+                "modifyNested",
+                "(Z)Z",
+                Annotation::new(MODIFY_EXPRESSION_VALUE)
+                    .value("method", AnnotationValue::String("nested".into()))
+                    .value("at", AnnotationValue::Annotation(at_expr("nested"))),
+            )
+            .unwrap();
+        mixin.add_method(0x0002, "modifyCmp", "(Z)Z", Some(code(&[0x1b, 0xac], 1, 2)));
+        mixin
+            .annotate_method("modifyCmp", "(Z)Z", definition_local_typed("a", "I", 1))
+            .unwrap();
+        mixin
+            .annotate_method("modifyCmp", "(Z)Z", definition_local_typed("b", "I", 2))
+            .unwrap();
+        mixin
+            .annotate_method("modifyCmp", "(Z)Z", expression("cmp", "foo(@(a == b))"))
+            .unwrap();
+        mixin
+            .annotate_method(
+                "modifyCmp",
+                "(Z)Z",
+                Annotation::new(MODIFY_EXPRESSION_VALUE)
+                    .value("method", AnnotationValue::String("nested".into()))
+                    .value("at", AnnotationValue::Annotation(at_expr("cmp"))),
+            )
+            .unwrap();
+        let (transformed, report) = transform_mixins(
+            "test/ExprFlowTarget",
+            target,
+            vec![("test/ExprFlowMixin", mixin)],
+            vec![config("exprflow.mixins.json", vec!["test/ExprFlowMixin"], 1000)],
+        );
+        assert!(report.skipped.is_empty(), "{:?}", report.skipped);
+        for (method, handler) in [
+            ("and", "modifyAnd"),
+            ("or", "modifyOr"),
+            ("tern", "modifyTern"),
+            ("not", "modifyNot"),
+            ("nested", "modifyNested"),
+            ("nested", "modifyCmp"),
+        ] {
+            let decoded = decoded_method(&transformed, method);
+            assert!(
+                has_invoke_to(&transformed, &decoded, handler),
+                "missing {handler} in {method}"
+            );
+        }
+    }
+
+    #[test]
+    fn modify_expression_handles_nested_control_flow() {
+        let mut target = ClassFile::new("test/ExprNestedTarget", "java/lang/Object", 0x0021).unwrap();
+        let object_init = target
+            .methodref("java/lang/Object", "<init>", "()V", false)
+            .unwrap();
+        target.add_method(
+            0x0001,
+            "<init>",
+            "()V",
+            Some(code(&[0x2a, 0xb7, u2(object_init)[0], u2(object_init)[1], 0xb1], 1, 1)),
+        );
+        target.add_method(
+            0x0001,
+            "and3",
+            "(ZZZ)Z",
+            Some(code(
+                &[
+                    0x1b, 0x99, 0x00, 0x0f, 0x1c, 0x99, 0x00, 0x0b, 0x1d, 0x99, 0x00, 0x07,
+                    0x04, 0xa7, 0x00, 0x04, 0x03, 0xac,
+                ],
+                1,
+                4,
+            )),
+        );
+        target.add_method(
+            0x0001,
+            "andOr",
+            "(ZZZ)Z",
+            Some(code(
+                &[
+                    0x1b, 0x99, 0x00, 0x0f, 0x1c, 0x9a, 0x00, 0x07, 0x1d, 0x99, 0x00, 0x07,
+                    0x04, 0xa7, 0x00, 0x04, 0x03, 0xac,
+                ],
+                1,
+                4,
+            )),
+        );
+        target.add_method(
+            0x0001,
+            "orAnd",
+            "(ZZZ)Z",
+            Some(code(
+                &[
+                    0x1b, 0x9a, 0x00, 0x0b, 0x1c, 0x99, 0x00, 0x0b, 0x1d, 0x99, 0x00, 0x07,
+                    0x04, 0xa7, 0x00, 0x04, 0x03, 0xac,
+                ],
+                1,
+                4,
+            )),
+        );
+        target.add_method(
+            0x0001,
+            "ternNested",
+            "(ZZZZ)Z",
+            Some(code(
+                &[
+                    0x1b, 0x99, 0x00, 0x10, 0x1c, 0x99, 0x00, 0x07, 0x1d, 0xa7, 0x00, 0x09,
+                    0x15, 0x04, 0xa7, 0x00, 0x04, 0x03, 0xac,
+                ],
+                1,
+                5,
+            )),
+        );
+        target.add_method(
+            0x0001,
+            "cmpAnd",
+            "(IIZ)Z",
+            Some(code(
+                &[
+                    0x1b, 0x1c, 0xa4, 0x00, 0x0b, 0x1d, 0x99, 0x00, 0x07, 0x04, 0xa7, 0x00,
+                    0x04, 0x03, 0xac,
+                ],
+                2,
+                4,
+            )),
+        );
+        target.add_method(
+            0x0001,
+            "cmpAnd2",
+            "(III)Z",
+            Some(code(
+                &[
+                    0x1b, 0x1c, 0xa0, 0x00, 0x0c, 0x1c, 0x1d, 0xa0, 0x00, 0x07, 0x04, 0xa7,
+                    0x00, 0x04, 0x03, 0xac,
+                ],
+                2,
+                4,
+            )),
+        );
+        target.add_method(
+            0x0001,
+            "notCmp",
+            "(II)Z",
+            Some(code(
+                &[0x1b, 0x1c, 0x9f, 0x00, 0x07, 0x04, 0xa7, 0x00, 0x04, 0x03, 0xac],
+                2,
+                3,
+            )),
+        );
+        let mut mixin = mixin_class("test/ExprNestedMixin", "test/ExprNestedTarget");
+        let mut add_case = |name: &str, desc: &str, expr: &str, locals: &[(&str, &str, i32)]| {
+            mixin.add_method(0x0002, name, desc, Some(code(&[0x1b, 0xac], 1, 2)));
+            for (local, ty, index) in locals {
+                mixin
+                    .annotate_method(name, desc, definition_local_typed(local, ty, *index))
+                    .unwrap();
+            }
+            mixin
+                .annotate_method(name, desc, expression(name, expr))
+                .unwrap();
+            mixin
+                .annotate_method(
+                    name,
+                    desc,
+                    Annotation::new(MODIFY_EXPRESSION_VALUE)
+                        .value("method", AnnotationValue::String(name.into()))
+                        .value("at", AnnotationValue::Annotation(at_expr(name))),
+                )
+                .unwrap();
+        };
+        add_case("and3", "(Z)Z", "a && b && c", &[("a", "Z", 1), ("b", "Z", 2), ("c", "Z", 3)]);
+        add_case("andOr", "(Z)Z", "a && (b || c)", &[("a", "Z", 1), ("b", "Z", 2), ("c", "Z", 3)]);
+        add_case("orAnd", "(Z)Z", "a || (b && c)", &[("a", "Z", 1), ("b", "Z", 2), ("c", "Z", 3)]);
+        add_case(
+            "ternNested",
+            "(Z)Z",
+            "a ? (b ? c : d) : false",
+            &[("a", "Z", 1), ("b", "Z", 2), ("c", "Z", 3), ("d", "Z", 4)],
+        );
+        add_case("cmpAnd", "(Z)Z", "a > b && c", &[("a", "I", 1), ("b", "I", 2), ("c", "Z", 3)]);
+        add_case("cmpAnd2", "(Z)Z", "a == b && b == c", &[("a", "I", 1), ("b", "I", 2), ("c", "I", 3)]);
+        add_case("notCmp", "(Z)Z", "!(a == b)", &[("a", "I", 1), ("b", "I", 2)]);
+        let (transformed, report) = transform_mixins(
+            "test/ExprNestedTarget",
+            target,
+            vec![("test/ExprNestedMixin", mixin)],
+            vec![config("exprnested.mixins.json", vec!["test/ExprNestedMixin"], 1000)],
+        );
+        assert!(report.skipped.is_empty(), "{:?}", report.skipped);
+        for method in ["and3", "andOr", "orAnd", "ternNested", "cmpAnd", "cmpAnd2", "notCmp"] {
+            let decoded = decoded_method(&transformed, method);
+            assert!(
+                has_invoke_to(&transformed, &decoded, method),
+                "missing {method}"
+            );
+        }
+    }
+
     fn build_wrap_target() -> ClassFile {
         let mut target = ClassFile::new("test/WrapTarget", "java/lang/Object", 0x0021).unwrap();
         let object_init = target
@@ -16040,6 +18997,296 @@ mod tests {
         Annotation::new(WRAP_OPERATION)
             .value("method", AnnotationValue::String(method.into()))
             .value("at", AnnotationValue::Annotation(at))
+    }
+
+    #[test]
+    fn wrap_operation_supports_control_expressions() {
+        let mut target = ClassFile::new("test/WrapControlTarget", "java/lang/Object", 0x0021).unwrap();
+        let object_init = target
+            .methodref("java/lang/Object", "<init>", "()V", false)
+            .unwrap();
+        target.add_method(
+            0x0001,
+            "<init>",
+            "()V",
+            Some(code(&[0x2a, 0xb7, u2(object_init)[0], u2(object_init)[1], 0xb1], 1, 1)),
+        );
+        target.add_method(
+            0x0001,
+            "andValue",
+            "(ZZ)Z",
+            Some(code(
+                &[
+                    0x1b, 0x99, 0x00, 0x0b, 0x1c, 0x99, 0x00, 0x07, 0x04, 0xa7, 0x00, 0x04,
+                    0x03, 0xac,
+                ],
+                1,
+                3,
+            )),
+        );
+        target.add_method(
+            0x0001,
+            "andBranch",
+            "(ZZ)Z",
+            Some(code(
+                &[0x1b, 0x99, 0x00, 0x09, 0x1c, 0x99, 0x00, 0x05, 0x04, 0xac, 0x03, 0xac],
+                1,
+                3,
+            )),
+        );
+        target.add_method(
+            0x0001,
+            "ternValue",
+            "(ZII)I",
+            Some(code(
+                &[0x1b, 0x99, 0x00, 0x07, 0x1c, 0xa7, 0x00, 0x04, 0x1d, 0xac],
+                1,
+                4,
+            )),
+        );
+        let mut mixin = mixin_class("test/WrapControlMixin", "test/WrapControlTarget");
+        let operation = format!("L{OPERATION};");
+        let bool_desc = format!("(Z{operation})Z");
+        let bool_code = operation_call_one_arg(&mut mixin, 1, 2, "Z");
+        mixin.add_method(0x000a, "wrapAndValue", &bool_desc, Some(code(&bool_code, 5, 3)));
+        mixin
+            .annotate_method("wrapAndValue", &bool_desc, definition_local_typed("a", "Z", 1))
+            .unwrap();
+        mixin
+            .annotate_method("wrapAndValue", &bool_desc, definition_local_typed("b", "Z", 2))
+            .unwrap();
+        mixin
+            .annotate_method("wrapAndValue", &bool_desc, expression("andValue", "a && b"))
+            .unwrap();
+        mixin
+            .annotate_method(
+                "wrapAndValue",
+                &bool_desc,
+                wrap_operation_annotation("andValue", at_expr("andValue")),
+            )
+            .unwrap();
+        mixin.add_method(0x000a, "wrapAndBranch", &bool_desc, Some(code(&bool_code, 5, 3)));
+        mixin
+            .annotate_method("wrapAndBranch", &bool_desc, definition_local_typed("a", "Z", 1))
+            .unwrap();
+        mixin
+            .annotate_method("wrapAndBranch", &bool_desc, definition_local_typed("b", "Z", 2))
+            .unwrap();
+        mixin
+            .annotate_method("wrapAndBranch", &bool_desc, expression("andBranch", "a && b"))
+            .unwrap();
+        mixin
+            .annotate_method(
+                "wrapAndBranch",
+                &bool_desc,
+                wrap_operation_annotation("andBranch", at_expr("andBranch")),
+            )
+            .unwrap();
+        let int_desc = format!("(I{operation})I");
+        let int_code = operation_call_one_arg(&mut mixin, 1, 2, "I");
+        mixin.add_method(0x000a, "wrapTern", &int_desc, Some(code(&int_code, 5, 3)));
+        mixin
+            .annotate_method("wrapTern", &int_desc, definition_local_typed("a", "Z", 1))
+            .unwrap();
+        mixin
+            .annotate_method("wrapTern", &int_desc, definition_local_typed("b", "I", 2))
+            .unwrap();
+        mixin
+            .annotate_method("wrapTern", &int_desc, definition_local_typed("c", "I", 3))
+            .unwrap();
+        mixin
+            .annotate_method("wrapTern", &int_desc, expression("ternValue", "a ? b : c"))
+            .unwrap();
+        mixin
+            .annotate_method(
+                "wrapTern",
+                &int_desc,
+                wrap_operation_annotation("ternValue", at_expr("ternValue")),
+            )
+            .unwrap();
+        let (transformed, report) = transform_mixins(
+            "test/WrapControlTarget",
+            target,
+            vec![("test/WrapControlMixin", mixin)],
+            vec![config("wrapcontrol.mixins.json", vec!["test/WrapControlMixin"], 1000)],
+        );
+        assert!(report.skipped.is_empty(), "{:?}", report.skipped);
+        for (method, handler) in [
+            ("andValue", "wrapAndValue"),
+            ("andBranch", "wrapAndBranch"),
+            ("ternValue", "wrapTern"),
+        ] {
+            let decoded = decoded_method(&transformed, method);
+            assert!(
+                has_invoke_to(&transformed, &decoded, handler),
+                "missing {handler} in {method}"
+            );
+            let clone = find_wrap_clone(&transformed, handler);
+            let clone_decoded = decode_code(clone.code.as_ref().unwrap()).unwrap();
+            let still_calls_operation = clone_decoded.insns.iter().any(|insn| {
+                if let Insn::Invoke(0xb9, constant, _) = insn {
+                    resolve_method_ref(&transformed, *constant)
+                        .map(|(owner, name, _)| owner == OPERATION && name == "call")
+                        .unwrap_or(false)
+                } else {
+                    false
+                }
+            });
+            assert!(
+                !still_calls_operation,
+                "Operation.call was not rewritten in {handler}"
+            );
+        }
+    }
+
+    #[test]
+    fn modify_expression_handles_branch_form_short_circuit() {
+        let mut target = ClassFile::new("test/BranchExprTarget", "java/lang/Object", 0x0021).unwrap();
+        let object_init = target
+            .methodref("java/lang/Object", "<init>", "()V", false)
+            .unwrap();
+        target.add_method(
+            0x0001,
+            "<init>",
+            "()V",
+            Some(code(&[0x2a, 0xb7, u2(object_init)[0], u2(object_init)[1], 0xb1], 1, 1)),
+        );
+        target.add_method(
+            0x0001,
+            "andBranch",
+            "(ZZ)I",
+            Some(code(
+                &[0x1b, 0x99, 0x00, 0x09, 0x1c, 0x99, 0x00, 0x05, 0x04, 0xac, 0x05, 0xac],
+                1,
+                3,
+            )),
+        );
+        target.add_method(
+            0x0001,
+            "orBranch",
+            "(ZZ)I",
+            Some(code(
+                &[0x1b, 0x9a, 0x00, 0x07, 0x1c, 0x99, 0x00, 0x05, 0x04, 0xac, 0x05, 0xac],
+                1,
+                3,
+            )),
+        );
+        target.add_method(
+            0x0001,
+            "and3Branch",
+            "(ZZZ)I",
+            Some(code(
+                &[
+                    0x1b, 0x99, 0x00, 0x0d, 0x1c, 0x99, 0x00, 0x09, 0x1d, 0x99, 0x00, 0x05,
+                    0x04, 0xac, 0x05, 0xac,
+                ],
+                1,
+                4,
+            )),
+        );
+        target.add_method(
+            0x0001,
+            "or3Branch",
+            "(ZZZ)I",
+            Some(code(
+                &[
+                    0x1b, 0x9a, 0x00, 0x0b, 0x1c, 0x9a, 0x00, 0x07, 0x1d, 0x99, 0x00, 0x05,
+                    0x04, 0xac, 0x05, 0xac,
+                ],
+                1,
+                4,
+            )),
+        );
+        target.add_method(
+            0x0001,
+            "andElse",
+            "(ZZ)I",
+            Some(code(
+                &[
+                    0x03, 0x3e, 0x1b, 0x99, 0x00, 0x0c, 0x1c, 0x99, 0x00, 0x08, 0x04, 0x3e,
+                    0xa7, 0x00, 0x05, 0x05, 0x3e, 0x1d, 0xac,
+                ],
+                1,
+                4,
+            )),
+        );
+        let mut mixin = mixin_class("test/BranchExprMixin", "test/BranchExprTarget");
+        for (name, target_name, desc, expr, locals) in [
+            (
+                "modifyAnd",
+                "andBranch",
+                "(Z)Z",
+                "a && b",
+                vec![("a", "Z", 1), ("b", "Z", 2)],
+            ),
+            (
+                "modifyOr",
+                "orBranch",
+                "(Z)Z",
+                "a || b",
+                vec![("a", "Z", 1), ("b", "Z", 2)],
+            ),
+            (
+                "modifyAnd3",
+                "and3Branch",
+                "(Z)Z",
+                "a && b && c",
+                vec![("a", "Z", 1), ("b", "Z", 2), ("c", "Z", 3)],
+            ),
+            (
+                "modifyOr3",
+                "or3Branch",
+                "(Z)Z",
+                "a || b || c",
+                vec![("a", "Z", 1), ("b", "Z", 2), ("c", "Z", 3)],
+            ),
+            (
+                "modifyAndElse",
+                "andElse",
+                "(Z)Z",
+                "a && b",
+                vec![("a", "Z", 1), ("b", "Z", 2)],
+            ),
+        ] {
+            mixin.add_method(0x0002, name, desc, Some(code(&[0x1b, 0xac], 1, 2)));
+            for (local, ty, slot) in locals {
+                mixin
+                    .annotate_method(name, desc, definition_local_typed(local, ty, slot))
+                    .unwrap();
+            }
+            mixin
+                .annotate_method(name, desc, expression(name, expr))
+                .unwrap();
+            mixin
+                .annotate_method(
+                    name,
+                    desc,
+                    Annotation::new(MODIFY_EXPRESSION_VALUE)
+                        .value("method", AnnotationValue::String(target_name.into()))
+                        .value("at", AnnotationValue::Annotation(at_expr(name))),
+                )
+                .unwrap();
+        }
+        let (transformed, report) = transform_mixins(
+            "test/BranchExprTarget",
+            target,
+            vec![("test/BranchExprMixin", mixin)],
+            vec![config("branchexpr.mixins.json", vec!["test/BranchExprMixin"], 1000)],
+        );
+        assert!(report.skipped.is_empty(), "{:?}", report.skipped);
+        for (method, handler) in [
+            ("andBranch", "modifyAnd"),
+            ("orBranch", "modifyOr"),
+            ("and3Branch", "modifyAnd3"),
+            ("or3Branch", "modifyOr3"),
+            ("andElse", "modifyAndElse"),
+        ] {
+            let decoded = decoded_method(&transformed, method);
+            assert!(
+                has_invoke_to(&transformed, &decoded, handler),
+                "missing {handler} in {method}"
+            );
+        }
     }
 
     fn find_wrap_clone<'a>(class: &'a ClassFile, handler: &str) -> &'a Method {
@@ -16357,6 +19604,386 @@ mod tests {
         ));
     }
 
+
+    #[test]
+    fn wrap_operation_chaining_relaxes_previous_signature_and_trailing_args() {
+        let operation = format!("L{OPERATION};");
+        let mut target = build_wrap_target();
+        let helper_arg = target
+            .methodref("test/WrapTarget", "helperArg", "(I)I", false)
+            .unwrap();
+        target.add_method(
+            0x0001,
+            "callerMixed",
+            "(ILjava/lang/String;)I",
+            Some(code(
+                &[0x2a, 0x1b, 0xb6, u2(helper_arg)[0], u2(helper_arg)[1], 0xac],
+                2,
+                3,
+            )),
+        );
+
+        let mut mixin_a = mixin_class("test/WrapMixinPrev", "test/WrapTarget");
+        let prev_desc = format!("(Ltest/WrapTarget;I{operation}ILjava/lang/String;)I");
+        let prev_code = operation_call_one_arg(&mut mixin_a, 2, 3, "I");
+        mixin_a.add_method(0x0002, "wrapPrev", &prev_desc, Some(code(&prev_code, 5, 6)));
+        mixin_a
+            .annotate_method(
+                "wrapPrev",
+                &prev_desc,
+                wrap_operation_annotation(
+                    "callerMixed",
+                    at("INVOKE").value(
+                        "target",
+                        AnnotationValue::String("Ltest/WrapTarget;helperArg(I)I".into()),
+                    ),
+                ),
+            )
+            .unwrap();
+        let mut mixin_b = mixin_class("test/WrapMixinCur", "test/WrapTarget");
+        let cur_desc = format!("(Ltest/WrapTarget;I{operation})I");
+        let cur_code = operation_call_one_arg(&mut mixin_b, 2, 3, "I");
+        mixin_b.add_method(0x0002, "wrapCur", &cur_desc, Some(code(&cur_code, 5, 4)));
+        mixin_b
+            .annotate_method(
+                "wrapCur",
+                &cur_desc,
+                wrap_operation_annotation(
+                    "callerMixed",
+                    at("INVOKE").value(
+                        "target",
+                        AnnotationValue::String("Ltest/WrapTarget;helperArg(I)I".into()),
+                    ),
+                ),
+            )
+            .unwrap();
+        let mut mixin_e = mixin_class("test/WrapMixinThird", "test/WrapTarget");
+        let third_desc = format!("(Ltest/WrapTarget;I{operation})I");
+        let third_code = operation_call_one_arg(&mut mixin_e, 2, 3, "I");
+        mixin_e.add_method(0x0002, "wrapThird", &third_desc, Some(code(&third_code, 5, 4)));
+        mixin_e
+            .annotate_method(
+                "wrapThird",
+                &third_desc,
+                wrap_operation_annotation(
+                    "callerMixed",
+                    at("INVOKE").value(
+                        "target",
+                        AnnotationValue::String("Ltest/WrapTarget;helperArg(I)I".into()),
+                    ),
+                ),
+            )
+            .unwrap();
+        let (transformed, report) = transform_mixins(
+            "test/WrapTarget",
+            target,
+            vec![
+                ("test/WrapMixinPrev", mixin_a),
+                ("test/WrapMixinCur", mixin_b),
+                ("test/WrapMixinThird", mixin_e),
+            ],
+            vec![
+                config("prev.mixins.json", vec!["test/WrapMixinPrev"], 1000),
+                config("cur.mixins.json", vec!["test/WrapMixinCur"], 2000),
+                config("third.mixins.json", vec!["test/WrapMixinThird"], 3000),
+            ],
+        );
+        assert!(report.skipped.is_empty(), "{:?}", report.skipped);
+        let caller = decoded_method(&transformed, "callerMixed");
+        assert!(has_invoke_to(
+            &transformed,
+            &caller,
+            "WrapMixinThird$wrapThird$wrap$0"
+        ));
+        let clone_third = find_wrap_clone(&transformed, "wrapThird");
+        let clone_third_decoded = decode_code(clone_third.code.as_ref().unwrap()).unwrap();
+        assert!(has_invoke_to(
+            &transformed,
+            &clone_third_decoded,
+            "WrapMixinCur$wrapCur$wrap$0"
+        ));
+        let clone_third_sig = parse_method_desc(&clone_third.descriptor).unwrap();
+        assert_eq!(clone_third_sig.args.len(), 7, "{:?}", clone_third_sig.args);
+        let clone_cur = find_wrap_clone(&transformed, "wrapCur");
+        let clone_cur_decoded = decode_code(clone_cur.code.as_ref().unwrap()).unwrap();
+        assert!(has_invoke_to(
+            &transformed,
+            &clone_cur_decoded,
+            "WrapMixinPrev$wrapPrev$wrap$0"
+        ));
+        let clone_cur_sig = parse_method_desc(&clone_cur.descriptor).unwrap();
+        assert_eq!(clone_cur_sig.args.len(), 6, "{:?}", clone_cur_sig.args);
+
+        let mut target = build_wrap_target();
+        let helper_arg = target
+            .methodref("test/WrapTarget", "helperArg", "(I)I", false)
+            .unwrap();
+        target.add_method(
+            0x0001,
+            "callerMixed",
+            "(ILjava/lang/String;)I",
+            Some(code(
+                &[0x2a, 0x1b, 0xb6, u2(helper_arg)[0], u2(helper_arg)[1], 0xac],
+                2,
+                3,
+            )),
+        );
+        let mut mixin_c = mixin_class("test/WrapMixinLocal", "test/WrapTarget");
+        let local_desc = format!("(Ltest/WrapTarget;II{operation})I");
+        let local_code = operation_call_one_arg(&mut mixin_c, 2, 4, "I");
+        mixin_c.add_method(0x0002, "wrapLocal", &local_desc, Some(code(&local_code, 5, 5)));
+        annotate_parameter(
+            &mut mixin_c,
+            "wrapLocal",
+            &local_desc,
+            2,
+            4,
+            Annotation::new(LOCAL).value("index", AnnotationValue::Int(1)),
+        );
+        mixin_c
+            .annotate_method(
+                "wrapLocal",
+                &local_desc,
+                wrap_operation_annotation(
+                    "callerMixed",
+                    at("INVOKE").value(
+                        "target",
+                        AnnotationValue::String("Ltest/WrapTarget;helperArg(I)I".into()),
+                    ),
+                ),
+            )
+            .unwrap();
+        let mut mixin_d = mixin_class("test/WrapMixinAfterLocal", "test/WrapTarget");
+        let after_desc = format!("(Ltest/WrapTarget;I{operation})I");
+        let after_code = operation_call_one_arg(&mut mixin_d, 2, 3, "I");
+        mixin_d.add_method(
+            0x0002,
+            "wrapAfterLocal",
+            &after_desc,
+            Some(code(&after_code, 5, 4)),
+        );
+        mixin_d
+            .annotate_method(
+                "wrapAfterLocal",
+                &after_desc,
+                wrap_operation_annotation(
+                    "callerMixed",
+                    at("INVOKE").value(
+                        "target",
+                        AnnotationValue::String("Ltest/WrapTarget;helperArg(I)I".into()),
+                    ),
+                ),
+            )
+            .unwrap();
+        let (transformed, report) = transform_mixins(
+            "test/WrapTarget",
+            target,
+            vec![
+                ("test/WrapMixinLocal", mixin_c),
+                ("test/WrapMixinAfterLocal", mixin_d),
+            ],
+            vec![
+                config("local.mixins.json", vec!["test/WrapMixinLocal"], 1000),
+                config("after.mixins.json", vec!["test/WrapMixinAfterLocal"], 2000),
+            ],
+        );
+        assert!(report.skipped.is_empty(), "{:?}", report.skipped);
+        let caller = decoded_method(&transformed, "callerMixed");
+        assert!(has_invoke_to(
+            &transformed,
+            &caller,
+            "WrapMixinAfterLocal$wrapAfterLocal$wrap$0"
+        ));
+        let clone_after = find_wrap_clone(&transformed, "wrapAfterLocal");
+        let clone_after_decoded = decode_code(clone_after.code.as_ref().unwrap()).unwrap();
+        assert!(has_invoke_to(
+            &transformed,
+            &clone_after_decoded,
+            "WrapMixinLocal$wrapLocal$wrap$0"
+        ));
+        let clone_after_sig = parse_method_desc(&clone_after.descriptor).unwrap();
+        assert_eq!(clone_after_sig.args.len(), 5, "{:?}", clone_after_sig.args);
+
+        let mut target = build_wrap_target();
+        let helper_arg = target
+            .methodref("test/WrapTarget", "helperArg", "(I)I", false)
+            .unwrap();
+        target.add_method(
+            0x0001,
+            "callerMixed",
+            "(ILjava/lang/String;)I",
+            Some(code(
+                &[0x2a, 0x1b, 0xb6, u2(helper_arg)[0], u2(helper_arg)[1], 0xac],
+                2,
+                3,
+            )),
+        );
+        let mut mixin_e = mixin_class("test/WrapMixinInterleaved", "test/WrapTarget");
+        let interleaved_desc = format!("(Ltest/WrapTarget;II{operation})I");
+        let interleaved_code = operation_call_one_arg(&mut mixin_e, 3, 4, "I");
+        mixin_e.add_method(
+            0x0002,
+            "wrapInterleaved",
+            &interleaved_desc,
+            Some(code(&interleaved_code, 5, 5)),
+        );
+        annotate_parameter(
+            &mut mixin_e,
+            "wrapInterleaved",
+            &interleaved_desc,
+            1,
+            4,
+            Annotation::new(LOCAL).value("index", AnnotationValue::Int(1)),
+        );
+        mixin_e
+            .annotate_method(
+                "wrapInterleaved",
+                &interleaved_desc,
+                wrap_operation_annotation(
+                    "callerMixed",
+                    at("INVOKE").value(
+                        "target",
+                        AnnotationValue::String("Ltest/WrapTarget;helperArg(I)I".into()),
+                    ),
+                ),
+            )
+            .unwrap();
+        let mut mixin_f = mixin_class("test/WrapMixinAfterInterleaved", "test/WrapTarget");
+        let after_interleaved_desc = format!("(Ltest/WrapTarget;I{operation})I");
+        let after_interleaved_code = operation_call_one_arg(&mut mixin_f, 2, 3, "I");
+        mixin_f.add_method(
+            0x0002,
+            "wrapAfterInterleaved",
+            &after_interleaved_desc,
+            Some(code(&after_interleaved_code, 5, 4)),
+        );
+        mixin_f
+            .annotate_method(
+                "wrapAfterInterleaved",
+                &after_interleaved_desc,
+                wrap_operation_annotation(
+                    "callerMixed",
+                    at("INVOKE").value(
+                        "target",
+                        AnnotationValue::String("Ltest/WrapTarget;helperArg(I)I".into()),
+                    ),
+                ),
+            )
+            .unwrap();
+        let (transformed, report) = transform_mixins(
+            "test/WrapTarget",
+            target,
+            vec![
+                ("test/WrapMixinInterleaved", mixin_e),
+                ("test/WrapMixinAfterInterleaved", mixin_f),
+            ],
+            vec![
+                config("interleaved.mixins.json", vec!["test/WrapMixinInterleaved"], 1000),
+                config(
+                    "after-interleaved.mixins.json",
+                    vec!["test/WrapMixinAfterInterleaved"],
+                    2000,
+                ),
+            ],
+        );
+        assert!(report.skipped.is_empty(), "{:?}", report.skipped);
+        let caller = decoded_method(&transformed, "callerMixed");
+        assert!(has_invoke_to(
+            &transformed,
+            &caller,
+            "WrapMixinAfterInterleaved$wrapAfterInterleaved$wrap$0"
+        ));
+        let clone_after_interleaved = find_wrap_clone(&transformed, "wrapAfterInterleaved");
+        let clone_after_interleaved_decoded =
+            decode_code(clone_after_interleaved.code.as_ref().unwrap()).unwrap();
+        assert!(has_invoke_to(
+            &transformed,
+            &clone_after_interleaved_decoded,
+            "WrapMixinInterleaved$wrapInterleaved$wrap$0"
+        ));
+        let clone_after_interleaved_sig =
+            parse_method_desc(&clone_after_interleaved.descriptor).unwrap();
+        assert_eq!(
+            clone_after_interleaved_sig.args.len(),
+            5,
+            "{:?}",
+            clone_after_interleaved_sig.args
+        );
+    }
+
+    #[test]
+    fn wrap_operation_chaining_remaps_clone_locals() {
+        let operation = format!("L{OPERATION};");
+        let mut target = build_wrap_target();
+        let helper_arg = target
+            .methodref("test/WrapTarget", "helperArg", "(I)I", false)
+            .unwrap();
+        target.add_method(
+            0x0001,
+            "callerMixed",
+            "(ILjava/lang/String;)I",
+            Some(code(
+                &[0x2a, 0x1b, 0xb6, u2(helper_arg)[0], u2(helper_arg)[1], 0xac],
+                2,
+                3,
+            )),
+        );
+        let mut mixin_a = mixin_class("test/WrapMixinLocalPrev", "test/WrapTarget");
+        let prev_desc = format!("(Ltest/WrapTarget;I{operation}ILjava/lang/String;)I");
+        let prev_code = operation_call_one_arg(&mut mixin_a, 2, 3, "I");
+        mixin_a.add_method(0x0002, "wrapPrev", &prev_desc, Some(code(&prev_code, 5, 6)));
+        mixin_a
+            .annotate_method(
+                "wrapPrev",
+                &prev_desc,
+                wrap_operation_annotation(
+                    "callerMixed",
+                    at("INVOKE").value(
+                        "target",
+                        AnnotationValue::String("Ltest/WrapTarget;helperArg(I)I".into()),
+                    ),
+                ),
+            )
+            .unwrap();
+        let mut mixin_b = mixin_class("test/WrapMixinLocalCur", "test/WrapTarget");
+        let cur_desc = format!("(Ltest/WrapTarget;I{operation})I");
+        let cur_code = vec![0x08, 0x36, 0x04, 0x15, 0x04, 0xac];
+        mixin_b.add_method(0x0002, "wrapCur", &cur_desc, Some(code(&cur_code, 1, 5)));
+        mixin_b
+            .annotate_method(
+                "wrapCur",
+                &cur_desc,
+                wrap_operation_annotation(
+                    "callerMixed",
+                    at("INVOKE").value(
+                        "target",
+                        AnnotationValue::String("Ltest/WrapTarget;helperArg(I)I".into()),
+                    ),
+                ),
+            )
+            .unwrap();
+        let (transformed, report) = transform_mixins(
+            "test/WrapTarget",
+            target,
+            vec![("test/WrapMixinLocalPrev", mixin_a), ("test/WrapMixinLocalCur", mixin_b)],
+            vec![
+                config("localprev.mixins.json", vec!["test/WrapMixinLocalPrev"], 1000),
+                config("localcur.mixins.json", vec!["test/WrapMixinLocalCur"], 2000),
+            ],
+        );
+        assert!(report.skipped.is_empty(), "{:?}", report.skipped);
+        let clone = find_wrap_clone(&transformed, "wrapCur");
+        let clone_decoded = decode_code(clone.code.as_ref().unwrap()).unwrap();
+        assert!(clone_decoded
+            .insns
+            .iter()
+            .any(|insn| matches!(insn, Insn::Local(0x36, 7))));
+        assert!(clone_decoded
+            .insns
+            .iter()
+            .any(|insn| matches!(insn, Insn::Local(0x15, 7))));
+        assert!(clone.code.as_ref().unwrap().max_locals >= 8);
+    }
 
     #[test]
     fn expression_slice_boundary_limits_injection() {
@@ -16786,6 +20413,153 @@ mod tests {
     }
 
     #[test]
+    fn intrinsic_allows_missing_targets_and_synthetic_methods() {
+        let build_target = |name: &str| {
+            let mut target = ClassFile::new(name, "java/lang/Object", 0x0021).unwrap();
+            let object_init = target
+                .methodref("java/lang/Object", "<init>", "()V", false)
+                .unwrap();
+            target.add_method(
+                0x0001,
+                "<init>",
+                "()V",
+                Some(code(&[0x2a, 0xb7, u2(object_init)[0], u2(object_init)[1], 0xb1], 1, 1)),
+            );
+            target.add_method(0x0001, "foo", "()I", Some(code(&[0x04, 0xac], 1, 1)));
+            target
+        };
+        let mut missing = mixin_class("test/IntrinsicMissing", "test/IntrinsicMissingTarget");
+        missing.add_method(0x0001, "bar", "()I", Some(code(&[0x05, 0xac], 1, 1)));
+        missing
+            .annotate_method("bar", "()I", Annotation::new(INTRINSIC))
+            .unwrap();
+        let (transformed, report) = transform_mixins(
+            "test/IntrinsicMissingTarget",
+            build_target("test/IntrinsicMissingTarget"),
+            vec![("test/IntrinsicMissing", missing)],
+            vec![config(
+                "intrinsic-missing.mixins.json",
+                vec!["test/IntrinsicMissing"],
+                1000,
+            )],
+        );
+        assert!(report.skipped.is_empty(), "{:?}", report.skipped);
+        assert!(transformed
+            .methods
+            .iter()
+            .any(|method| method.descriptor == "()I" && method.name != "foo"));
+
+        let mut synthetic_keep = mixin_class("test/IntrinsicSyntheticKeep", "test/IntrinsicSynthetic");
+        synthetic_keep.add_method(0x1001, "foo", "()I", Some(code(&[0x10, 7, 0xac], 1, 1)));
+        synthetic_keep
+            .annotate_method("foo", "()I", Annotation::new(INTRINSIC))
+            .unwrap();
+        let (transformed, report) = transform_mixins(
+            "test/IntrinsicSynthetic",
+            build_target("test/IntrinsicSynthetic"),
+            vec![("test/IntrinsicSyntheticKeep", synthetic_keep)],
+            vec![config(
+                "intrinsic-synthetic-keep.mixins.json",
+                vec!["test/IntrinsicSyntheticKeep"],
+                1000,
+            )],
+        );
+        assert!(report.skipped.is_empty(), "{:?}", report.skipped);
+        let foo = transformed
+            .methods
+            .iter()
+            .find(|method| method.name == "foo")
+            .unwrap();
+        let foo_decoded = decode_code(foo.code.as_ref().unwrap()).unwrap();
+        assert!(foo_decoded.insns.iter().any(|insn| matches!(insn, Insn::Op(0x04))));
+        assert!(!transformed
+            .methods
+            .iter()
+            .any(|method| method.name.contains("nclr$displaced$foo")));
+
+        let mut synthetic_displace =
+            mixin_class("test/IntrinsicSyntheticDisplace", "test/IntrinsicSyntheticDisplaceTarget");
+        synthetic_displace.add_method(0x1001, "foo", "()I", Some(code(&[0x10, 7, 0xac], 1, 1)));
+        synthetic_displace
+            .annotate_method(
+                "foo",
+                "()I",
+                Annotation::new(INTRINSIC).value("displace", AnnotationValue::Boolean(true)),
+            )
+            .unwrap();
+        let (transformed, report) = transform_mixins(
+            "test/IntrinsicSyntheticDisplaceTarget",
+            build_target("test/IntrinsicSyntheticDisplaceTarget"),
+            vec![("test/IntrinsicSyntheticDisplace", synthetic_displace)],
+            vec![config(
+                "intrinsic-synthetic-displace.mixins.json",
+                vec!["test/IntrinsicSyntheticDisplace"],
+                1000,
+            )],
+        );
+        assert!(report.skipped.is_empty(), "{:?}", report.skipped);
+        let foo = transformed
+            .methods
+            .iter()
+            .find(|method| method.name == "foo")
+            .unwrap();
+        let foo_decoded = decode_code(foo.code.as_ref().unwrap()).unwrap();
+        assert!(foo_decoded
+            .insns
+            .iter()
+            .any(|insn| matches!(insn, Insn::Byte(0x10, 7))));
+        assert!(transformed
+            .methods
+            .iter()
+            .any(|method| method.name.contains("nclr$displaced$foo")));
+
+        let call_target = build_target("test/IntrinsicCallTarget");
+        let mut call_mixin = mixin_class("test/IntrinsicCallMixin", "test/IntrinsicCallTarget");
+        let foo_ref = call_mixin
+            .methodref("test/IntrinsicCallTarget", "foo", "()I", false)
+            .unwrap();
+        let call_code = vec![
+            0x2a,
+            0xb6,
+            u2(foo_ref)[0],
+            u2(foo_ref)[1],
+            0x04,
+            0x60,
+            0xac,
+        ];
+        call_mixin.add_method(0x1001, "foo", "()I", Some(code(&call_code, 2, 1)));
+        call_mixin
+            .annotate_method(
+                "foo",
+                "()I",
+                Annotation::new(INTRINSIC).value("displace", AnnotationValue::Boolean(true)),
+            )
+            .unwrap();
+        let (transformed, report) = transform_mixins(
+            "test/IntrinsicCallTarget",
+            call_target,
+            vec![("test/IntrinsicCallMixin", call_mixin)],
+            vec![config(
+                "intrinsic-call.mixins.json",
+                vec!["test/IntrinsicCallMixin"],
+                1000,
+            )],
+        );
+        assert!(report.skipped.is_empty(), "{:?}", report.skipped);
+        let foo = transformed
+            .methods
+            .iter()
+            .find(|method| method.name == "foo")
+            .unwrap();
+        let foo_decoded = decode_code(foo.code.as_ref().unwrap()).unwrap();
+        assert!(has_invoke_to(&transformed, &foo_decoded, "nclr$displaced$foo"));
+        assert!(transformed
+            .methods
+            .iter()
+            .any(|method| method.name.contains("nclr$displaced$foo")));
+    }
+
+    #[test]
     fn wrap_method_rejects_initializers() {
         let mut target = ClassFile::new("test/InitTarget", "java/lang/Object", 0x0021).unwrap();
         let object_init = target
@@ -16874,6 +20648,281 @@ mod tests {
         assert!(report.skipped.is_empty(), "{:?}", report.skipped);
         let run = decoded_method(&transformed, "run");
         assert!(has_invoke_to(&transformed, &run, "onRun$surrogate"));
+    }
+
+    #[test]
+    fn surrogate_uses_primary_expression_metadata() {
+        let mut target = ClassFile::new("test/SurrogateExprTarget", "java/lang/Object", 0x0021).unwrap();
+        let object_init = target
+            .methodref("java/lang/Object", "<init>", "()V", false)
+            .unwrap();
+        target.add_method(
+            0x0001,
+            "<init>",
+            "()V",
+            Some(code(&[0x2a, 0xb7, u2(object_init)[0], u2(object_init)[1], 0xb1], 1, 1)),
+        );
+        target.add_method(
+            0x0001,
+            "run",
+            "(ZZ)Z",
+            Some(code(
+                &[
+                    0x1b, 0x99, 0x00, 0x0b, 0x1c, 0x99, 0x00, 0x07, 0x04, 0xa7, 0x00, 0x04,
+                    0x03, 0xac,
+                ],
+                1,
+                3,
+            )),
+        );
+        let mut mixin = mixin_class("test/SurrogateExprMixin", "test/SurrogateExprTarget");
+        let primary_desc = "(Ljava/lang/String;)Z";
+        mixin.add_method(0x000a, "modifyAnd", primary_desc, Some(code(&[0x1b, 0xac], 1, 1)));
+        mixin
+            .annotate_method("modifyAnd", primary_desc, definition_local_typed("a", "Z", 1))
+            .unwrap();
+        mixin
+            .annotate_method("modifyAnd", primary_desc, definition_local_typed("b", "Z", 2))
+            .unwrap();
+        mixin
+            .annotate_method("modifyAnd", primary_desc, expression("and", "a && b"))
+            .unwrap();
+        mixin
+            .annotate_method(
+                "modifyAnd",
+                primary_desc,
+                Annotation::new(MODIFY_EXPRESSION_VALUE)
+                    .value("method", AnnotationValue::String("run".into()))
+                    .value("at", AnnotationValue::Annotation(at_expr("and"))),
+            )
+            .unwrap();
+        mixin.add_method(0x000a, "modifyAnd", "(Z)Z", Some(code(&[0x1b, 0xac], 1, 1)));
+        mixin
+            .annotate_method("modifyAnd", "(Z)Z", Annotation::new(SURROGATE))
+            .unwrap();
+        let (transformed, report) = transform_mixins(
+            "test/SurrogateExprTarget",
+            target,
+            vec![("test/SurrogateExprMixin", mixin)],
+            vec![config(
+                "surrogate-expr.mixins.json",
+                vec!["test/SurrogateExprMixin"],
+                1000,
+            )],
+        );
+        assert!(report.skipped.is_empty(), "{:?}", report.skipped);
+        let run = decoded_method(&transformed, "run");
+        assert!(has_invoke_to(&transformed, &run, "modifyAnd$surrogate"));
+    }
+
+    #[test]
+    fn dynamic_annotation_enriches_diagnostics() {
+        let build_target = || {
+            let mut target = ClassFile::new("test/DynamicTarget", "java/lang/Object", 0x0021).unwrap();
+            let object_init = target
+                .methodref("java/lang/Object", "<init>", "()V", false)
+                .unwrap();
+            target.add_method(
+                0x0001,
+                "<init>",
+                "()V",
+                Some(code(&[0x2a, 0xb7, u2(object_init)[0], u2(object_init)[1], 0xb1], 1, 1)),
+            );
+            target.add_method(0x0001, "run", "()I", Some(code(&[0x04, 0xac], 1, 1)));
+            target
+        };
+        let mut inject_mixin = mixin_class("test/DynamicInjectMixin", "test/DynamicTarget");
+        let callback_desc = "(Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;)V";
+        inject_mixin.add_method(0x000a, "onMissing", callback_desc, Some(code(&[0xb1], 0, 1)));
+        inject_mixin
+            .annotate_method(
+                "onMissing",
+                callback_desc,
+                Annotation::new(INJECT)
+                    .value("method", AnnotationValue::String("missing".into()))
+                    .value("require", AnnotationValue::Int(1))
+                    .value("at", AnnotationValue::Annotation(at("HEAD"))),
+            )
+            .unwrap();
+        inject_mixin
+            .annotate_method(
+                "onMissing",
+                callback_desc,
+                Annotation::new(DYNAMIC)
+                    .value("value", AnnotationValue::String("added by mod X".into()))
+                    .value("mixin", AnnotationValue::Class("Ltest/SomeMixin;".into())),
+            )
+            .unwrap();
+        let (_, report) = transform_mixins(
+            "test/DynamicTarget",
+            build_target(),
+            vec![("test/DynamicInjectMixin", inject_mixin)],
+            vec![config(
+                "dynamic-inject.mixins.json",
+                vec!["test/DynamicInjectMixin"],
+                1000,
+            )],
+        );
+        assert!(
+            report.skipped.iter().any(|message| {
+                message.contains("Method is @Dynamic({test.SomeMixin} added by mod X).")
+            }),
+            "{:?}",
+            report.skipped
+        );
+
+        let mut field_mixin = mixin_class("test/DynamicFieldMixin", "test/DynamicTarget");
+        field_mixin.add_field(0x0002, "shadowField", "I");
+        field_mixin
+            .annotate_field("shadowField", "I", Annotation::new(SHADOW))
+            .unwrap();
+        field_mixin
+            .annotate_field(
+                "shadowField",
+                "I",
+                Annotation::new(DYNAMIC)
+                    .value("value", AnnotationValue::String("field added by mod Y".into())),
+            )
+            .unwrap();
+        let (_, report) = transform_mixins(
+            "test/DynamicTarget",
+            build_target(),
+            vec![("test/DynamicFieldMixin", field_mixin)],
+            vec![config(
+                "dynamic-field.mixins.json",
+                vec!["test/DynamicFieldMixin"],
+                1000,
+            )],
+        );
+        assert!(
+            report.skipped.iter().any(|message| {
+                message.contains("Field is @Dynamic(field added by mod Y)")
+            }),
+            "{:?}",
+            report.skipped
+        );
+
+        let mut method_mixin = mixin_class("test/DynamicMethodMixin", "test/DynamicTarget");
+        method_mixin.add_method(0x0001, "shadowMethod", "()I", None);
+        method_mixin
+            .annotate_method("shadowMethod", "()I", Annotation::new(SHADOW))
+            .unwrap();
+        method_mixin
+            .annotate_method(
+                "shadowMethod",
+                "()I",
+                Annotation::new(DYNAMIC)
+                    .value("value", AnnotationValue::String("method added by mod Z".into())),
+            )
+            .unwrap();
+        let (_, report) = transform_mixins(
+            "test/DynamicTarget",
+            build_target(),
+            vec![("test/DynamicMethodMixin", method_mixin)],
+            vec![config(
+                "dynamic-method.mixins.json",
+                vec!["test/DynamicMethodMixin"],
+                1000,
+            )],
+        );
+        assert!(
+            report.skipped.iter().any(|message| {
+                message.contains("Method is @Dynamic(method added by mod Z).")
+            }),
+            "{:?}",
+            report.skipped
+        );
+    }
+
+    #[test]
+    fn surrogate_fallback_applies_to_all_injectors() {
+        let mut target = ClassFile::new("test/SurrogateAllTarget", "java/lang/Object", 0x0021).unwrap();
+        let object_init = target
+            .methodref("java/lang/Object", "<init>", "()V", false)
+            .unwrap();
+        target.add_method(
+            0x0001,
+            "<init>",
+            "()V",
+            Some(code(&[0x2a, 0xb7, u2(object_init)[0], u2(object_init)[1], 0xb1], 1, 1)),
+        );
+        target.add_method(0x0001, "run", "()I", Some(code(&[0x10, 1, 0xac], 1, 1)));
+        target.add_method(0x0001, "helper", "()I", Some(code(&[0x10, 7, 0xac], 1, 1)));
+        let helper = target
+            .methodref("test/SurrogateAllTarget", "helper", "()I", false)
+            .unwrap();
+        target.add_method(
+            0x0001,
+            "caller",
+            "()I",
+            Some(code(&[0x2a, 0xb6, u2(helper)[0], u2(helper)[1], 0xac], 1, 1)),
+        );
+        let mut mixin = mixin_class("test/SurrogateAllMixin", "test/SurrogateAllTarget");
+        let primary_return = "(Ljava/lang/String;)I";
+        mixin.add_method(0x000a, "onRun", primary_return, Some(code(&[0x1b, 0xac], 1, 1)));
+        mixin
+            .annotate_method(
+                "onRun",
+                primary_return,
+                Annotation::new(MODIFY_RETURN_VALUE)
+                    .value("method", AnnotationValue::String("run".into()))
+                    .value("at", AnnotationValue::Annotation(at("RETURN"))),
+            )
+            .unwrap();
+        mixin.add_method(0x000a, "onRun", "(I)I", Some(code(&[0x1b, 0xac], 1, 1)));
+        mixin
+            .annotate_method("onRun", "(I)I", Annotation::new(SURROGATE))
+            .unwrap();
+        let primary_redirect = "(Ljava/lang/String;)I";
+        mixin.add_method(
+            0x0002,
+            "onCall",
+            primary_redirect,
+            Some(code(&[0x1b, 0xac], 1, 2)),
+        );
+        mixin
+            .annotate_method(
+                "onCall",
+                primary_redirect,
+                Annotation::new(REDIRECT)
+                    .value("method", AnnotationValue::String("caller".into()))
+                    .value(
+                        "at",
+                        AnnotationValue::Annotation(
+                            at("INVOKE").value(
+                                "target",
+                                AnnotationValue::String(
+                                    "Ltest/SurrogateAllTarget;helper()I".into(),
+                                ),
+                            ),
+                        ),
+                    ),
+            )
+            .unwrap();
+        mixin.add_method(
+            0x0002,
+            "onCall",
+            "(Ltest/SurrogateAllTarget;)I",
+            Some(code(&[0x10, 9, 0xac], 1, 2)),
+        );
+        mixin
+            .annotate_method(
+                "onCall",
+                "(Ltest/SurrogateAllTarget;)I",
+                Annotation::new(SURROGATE),
+            )
+            .unwrap();
+        let (transformed, report) = transform_mixins(
+            "test/SurrogateAllTarget",
+            target,
+            vec![("test/SurrogateAllMixin", mixin)],
+            vec![config("surrogateall.mixins.json", vec!["test/SurrogateAllMixin"], 1000)],
+        );
+        assert!(report.skipped.is_empty(), "{:?}", report.skipped);
+        let run = decoded_method(&transformed, "run");
+        assert!(has_invoke_to(&transformed, &run, "onRun$surrogate"));
+        let caller = decoded_method(&transformed, "caller");
+        assert!(has_invoke_to(&transformed, &caller, "onCall$surrogate"));
     }
 
     #[test]
