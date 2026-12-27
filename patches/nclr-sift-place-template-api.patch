@@ -1,0 +1,264 @@
+--- a/abi/nclr-wire-contract.json
++++ b/abi/nclr-wire-contract.json
+@@ -58,7 +58,7 @@
+     "crates/horizon-mod-api-gen/src/surface/wire_forms.rs": "c657e56ec23889c4d1ecdcfd4aa2dbcf7a3319d140cca2b4482787056c062ae6",
+     "crates/horizon-mod-api-gen/src/wire/append.rs": "699b60fbf2231b7a182f0ee27b6a17ac7a1854d07403e321ef5aad1c0423d2d0",
+     "crates/horizon-mod-api-gen/src/wire/borrowed.rs": "886d570ad909aad2e890d4d52c82147e63919aeda2a0e142ac7b29bc0578fcca",
+-    "crates/horizon-mod-api-gen/src/wire/calls.rs": "f96bf751bab0f35a58ab61e04f8fda00fcc45b1a95be92e0332744c59efef260",
++    "crates/horizon-mod-api-gen/src/wire/calls.rs": "b26e1171fccad1fa83e539c3a073011200a3394cada7e75e40006b3d5af7f3e0",
+     "crates/horizon-mod-api-gen/src/wire/host.rs": "ac7c43cd1d43218bf610396c069a7850c2833fca1cf230bb98991192356151fb",
+     "abi/nclr-call-adapters.json": "30c293fb450132417cd35946ce98937b3b9ee9a18603da3611458741df71096e",
+     "crates/horizon-mod-wasm/src/calls.rs": "9cd315c892569e0cd09680169c0b218a558dd53ea77a7fa0795e4b3f641d090a",
+@@ -1473,7 +1473,7 @@
+     "crates/horizon-mod-vocab/src/host/items.rs": "6ca994b498357fb5463b5777d4d854a7a3bcac29292818b64080c93f032fc626",
+     "crates/horizon-mod-vocab/src/host/keys.rs": "e64e6d07b21c88a76fce9c634a630f959a9d24e29b2bde19952eac95d2b95b51",
+     "crates/horizon-mod-vocab/src/host/level_features.rs": "6030913bb1998725c84213778a5ae06b870e6b7cc51217c7966a77de07393ca4",
+-    "crates/horizon-mod-vocab/src/host/levels.rs": "e550fbd63c781c39893929b0b7003385a0f6b1c612dababd5f3b180c04f3aeba",
++    "crates/horizon-mod-vocab/src/host/levels.rs": "038567b651704165f9c46bd5bb89bfeb52ef0f36db3996b3dd48cc169f9b192f",
+     "crates/horizon-mod-vocab/src/host/living.rs": "1176153dba4f9bea7923a470ede65979669f0e5c4d3d7d7806efd4786d88c1db",
+     "crates/horizon-mod-vocab/src/host/math.rs": "08234b4cd61d1c418454d91c530d1f5e0acda00e750f6edc806048d8df2e3a5d",
+     "crates/horizon-mod-vocab/src/host/media.rs": "64d7c6a0b07f0d6f85d3c0a353926d9d884ce18773815a034f84e10096292c64",
+@@ -1714,7 +1714,7 @@
+     "crates/horizon-mod-vocab/src/world/landing_write.rs": "279dd8e03546cf14ad87e062cec526bfa9ecc66533b7eb7aa80fd137b58fb581",
+     "crates/horizon-mod-vocab/src/world/level_write_error.rs": "42d77b786883beadf3762ffaefab90ff96937198f5baf359901d3d0f2cea315b",
+     "crates/horizon-mod-vocab/src/world/map_decoration_types.rs": "e4c4a51a0bea7e87fe3fb49f16548062a7b125bd15ca61de04299791e3674679",
+-    "crates/horizon-mod-vocab/src/world/mod.rs": "05e94f1b3dcfc59d73b3d0d7f4d6652be46adada5aa6f6399609c47ef38fdac1",
++    "crates/horizon-mod-vocab/src/world/mod.rs": "5fef74ef9724eb0a64d9065d2cac8c0bba6d4dc8b1193f54ba5d5e1dc4cf0d13",
+     "crates/horizon-mod-vocab/src/world/mod_chunk_tickets.rs": "9cc6eb260659ac029ffc3dd9a7beb1afe892e85daa584e05635da49d279d4661",
+     "crates/horizon-mod-vocab/src/world/package_details.rs": "cb7d43aedb8bc76a6ed50f561864db2a145aa8ce688fa46d2b172193230d7822",
+     "crates/horizon-mod-vocab/src/world/passage.rs": "99f179b35a35c595770b091ed02121441387f4436ecde8be29087b4727758a4d",
+@@ -1760,7 +1760,7 @@
+     "crates/horizon-client/src/game/native_hooks/mod_event.rs": "5a4271eb7212d69987672dad5e602c2cd7d9ced286c68a1f0af83ba8523d0243",
+     "crates/horizon-mod-vocab/src/host/nclr_lan.rs": "a3fc54ddeef607a86c2dfab7d4414a17ddeb2b291573329a2a45e07fbd54cfee"
+   },
+-  "generated_host_sha256": "d31378cd65fbcb4aa4093e06c28ee5e19d88ec8a9f0bc7bb714148b4ae315f75",
++  "generated_host_sha256": "3ca6b39e2348d6c6e173cc0dafa77b5ad381a1539b715777d0d7babe82afb26d",
+   "imports": [
+     {
+       "id": 0,
+@@ -12306,6 +12306,11 @@
+       "id": 2108,
+       "owner": "ServerHost",
+       "method": "nclr_lan_set_online_mode"
++    },
++    {
++      "id": 2109,
++      "owner": "BackendMut",
++      "method": "level_place_template"
+     }
+   ],
+   "exports": [
+--- a/crates/horizon-mod-api-gen/src/wire/calls.rs
++++ b/crates/horizon-mod-api-gen/src/wire/calls.rs
+@@ -1660,6 +1660,7 @@
+     ("Host", "register_portal_block"),
+     ("ServerHost", "nclr_lan_online_mode"),
+     ("ServerHost", "nclr_lan_set_online_mode"),
++    ("BackendMut", "level_place_template"),
+ ];
+ 
+ // Upstream appends new host calls into the method list; NCLR's numeric wire contract
+--- a/crates/horizon-mod-vocab/src/world/mod.rs
++++ b/crates/horizon-mod-vocab/src/world/mod.rs
+@@ -35,6 +35,7 @@
+ pub(crate) mod random;
+ pub(crate) mod regen_refusal;
+ pub(crate) mod structure_refusal;
++pub(crate) mod template_refusal;
+ // hidden: a module of game-side types; mods use their re-exports
+ #[doc(hidden)]
+ pub mod ground;
+--- a/crates/horizon-mod-vocab/src/world/template_refusal.rs
++++ b/crates/horizon-mod-vocab/src/world/template_refusal.rs
+@@ -0,0 +1,35 @@
++//! Refusals when a mod places a saved structure template in a server level.
++
++/// Why `level.place_template` was not tried or did not place: the call was refused before the
++/// template changed anything.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++#[non_exhaustive]
++#[derive(horizon_mod_api_macros::Wire)]
++pub enum TemplateRefusal {
++    /// The level handle belongs to an earlier open of the world, or the level is gone.
++    Stale,
++    /// The call was made on a client; templates are placed by the server.
++    Client,
++    /// The level is not the one in place, the one being ticked; only that one is written.
++    NotInPlace,
++    /// The template id is not a valid namespaced identifier, or has a `.` or `..` path part.
++    BadTemplateId,
++    /// The rotation is not one of the four vanilla quarter turns.
++    BadRotation,
++    /// The mirror is not one of the three vanilla mirror modes.
++    BadMirror,
++    /// Integrity is outside `0.0..=1.0`.
++    BadIntegrity,
++    /// No saved template of that id exists in the world or the game/mod resources.
++    UnknownTemplate,
++    /// A chunk covered by the template's box is not loaded.
++    ChunksUnloaded,
++    /// The template write failed or the level has no available state transform table.
++    PlaceFailed,
++}
++
++impl crate::NoBackend for TemplateRefusal {
++    fn no_backend() -> Self {
++        Self::Stale
++    }
++}
+--- a/crates/horizon-mod-vocab/src/exports/template_refusal.rs
++++ b/crates/horizon-mod-vocab/src/exports/template_refusal.rs
+@@ -0,0 +1 @@
++pub use world::template_refusal::TemplateRefusal;
+--- a/crates/horizon-mod-vocab/src/host/levels.rs
++++ b/crates/horizon-mod-vocab/src/host/levels.rs
+@@ -2355,6 +2355,31 @@
+         structure: &str,
+     ) -> Result<bool, StructureRefusal>;
+     /// Side: server.
++    /// Place the saved structure template `template` (`the_sift:main_portal`, `minecraft:igloo`)
++    /// at `pos` with its pivot at the origin, as `/place template template pos` does
++    /// (`StructureTemplate.placeInWorld` with `load_settings(mirror, rotation, integrity, seed,
++    /// strict)`): blocks and block entities, block-entity loot, and the entities the template
++    /// carries. `rotation` and `mirror` follow `/place template`; `integrity` is the fraction of
++    /// blocks kept (0.0..=1.0), `seed` seeds palette and integrity rolls, and `strict` selects
++    /// `/place template ... strict` flags (`2 | 816`). Unlike `structure_template`, this writes
++    /// the template, applies the template's blocks through the level's own writes, and also runs
++    /// the template's stored entities. `Ok(true)` when placed; `Ok(false)` for a locked position
++    /// or an unavailable state table. Each refusal queues nothing and is named by
++    /// [`TemplateRefusal`]: `Stale`, `Client`, `NotInPlace`, `BadTemplateId`, `BadRotation`,
++    /// `BadMirror`, `BadIntegrity`, `UnknownTemplate`, `ChunksUnloaded` and `PlaceFailed`.
++    #[access(WorldOnly)]
++    fn level_place_template(
++        &mut self,
++        level: LevelRef,
++        pos: [i32; 3],
++        template: &str,
++        rotation: StructureRotation,
++        mirror: StructureMirror,
++        integrity: f32,
++        seed: i64,
++        strict: bool,
++    ) -> Result<bool, TemplateRefusal>;
++    /// Side: server.
+     /// Use `item` on the block at `pos` from `face` as a survival player standing beside that
+     /// face would, with no player of the caller's: the engine runs the path a player's right
+     /// click takes (`ServerGamePacketListenerImpl.handleUseItemOn`: reach, protection and the
+--- a/crates/horizon-client/src/game/administration/commands/place.rs
++++ b/crates/horizon-client/src/game/administration/commands/place.rs
+@@ -128,6 +128,40 @@
+         let _ = self.process_level_events();
+         Some(placed)
+     }
++    /// Place a saved template for a mod (`level.place_template`): the same write path and
++    /// settings as `/place template`, including block entities, loot and template entities.
++    /// Returns a stable error token on refusal.
++    pub(in crate::game) fn place_template_for_mod(
++        &mut self,
++        pos: [i32; 3],
++        template: &str,
++        rotation: Rotation,
++        mirror: Mirror,
++        integrity: f32,
++        seed: i64,
++        strict: bool,
++    ) -> Result<bool, mod_api::TemplateRefusal> {
++        use mod_api::TemplateRefusal;
++        let entry = self
++            .template_entry(template)
++            .ok_or(TemplateRefusal::UnknownTemplate)?;
++        let size = template_size(&entry.tag);
++        let end = [pos[0] + size[0], pos[2] + size[2]];
++        for cx in (pos[0] >> 4)..=(end[0] >> 4) {
++            for cz in (pos[2] >> 4)..=(end[1] >> 4) {
++                if !self.world.chunks.contains_key(&(cx, cz)) {
++                    return Err(TemplateRefusal::ChunksUnloaded);
++                }
++            }
++        }
++        let settings = load_settings(mirror, rotation, integrity, seed, strict);
++        let at = BlockPos::new(pos[0], pos[1], pos[2]);
++        if self.place_template_entry(&entry, at, settings, mirror, rotation) {
++            Ok(true)
++        } else {
++            Err(TemplateRefusal::PlaceFailed)
++        }
++    }
+     /// `BlockPosArgument.getLoadedBlockPos(pos)`, or the source's block.
+     fn place_pos(&self, ctx: &Context, name: &str) -> R<[i32; 3]> {
+         if ctx.get(name).is_some() {
+--- a/crates/horizon-client/src/game/modding/native_entity_refs.rs
++++ b/crates/horizon-client/src/game/modding/native_entity_refs.rs
+@@ -1069,6 +1069,43 @@
+         self.place_structure_for_mod(structure, pos)
+             .ok_or(StructureRefusal::UnknownStructure)
+     }
++    /// Place saved structure template `template` at `pos` for a mod (`level.place_template`),
++    /// through `/place template`'s setting and write path. Stable error tokens on refusal.
++    pub(super) fn level_place_template(
++        &mut self,
++        level: LevelRef,
++        pos: [i32; 3],
++        template: &str,
++        rotation: mod_api::StructureRotation,
++        mirror: mod_api::StructureMirror,
++        integrity: f32,
++        seed: i64,
++        strict: bool,
++    ) -> Result<bool, mod_api::TemplateRefusal> {
++        use mod_api::TemplateRefusal;
++        if !self.is_logical_server() {
++            return Err(TemplateRefusal::Client);
++        }
++        if !self.level_handle_current(level) {
++            return Err(TemplateRefusal::Stale);
++        }
++        if self.dim.key() != level.dimension() {
++            return Err(TemplateRefusal::NotInPlace);
++        }
++        if !(0.0..=1.0).contains(&integrity) {
++            return Err(TemplateRefusal::BadIntegrity);
++        }
++        let rotation = super::native_structures::engine_rotation(rotation)
++            .ok_or(TemplateRefusal::BadRotation)?;
++        let mirror = super::native_structures::engine_mirror(mirror)
++            .ok_or(TemplateRefusal::BadMirror)?;
++        let template = super::native_structures::template_id(template)
++            .ok_or(TemplateRefusal::BadTemplateId)?;
++        if !self.native_level_write_allowed(level, pos) {
++            return Ok(false);
++        }
++        self.place_template_for_mod(pos, &template, rotation, mirror, integrity, seed, strict)
++    }
+     /// Apply bone meal to the block at `pos` as a dispenser does (`BoneMealItem.growCrop`, then
+     /// `growWaterPlant`): the mods' `bonemeal` hook first, level event 1505 when something grew.
+     /// False for a refused write, a stale or parked handle, a client, and a block that did not
+--- a/crates/horizon-client/src/game/modding/native_structures.rs
++++ b/crates/horizon-client/src/game/modding/native_structures.rs
+@@ -90,7 +90,7 @@
+     }
+ }
+ 
+-fn engine_rotation(rotation: StructureRotation) -> Option<Rotation> {
++pub(super) fn engine_rotation(rotation: StructureRotation) -> Option<Rotation> {
+     Some(match rotation {
+         StructureRotation::None => Rotation::None,
+         StructureRotation::Clockwise90 => Rotation::Clockwise90,
+@@ -100,7 +100,7 @@
+     })
+ }
+ 
+-fn engine_mirror(mirror: StructureMirror) -> Option<Mirror> {
++pub(super) fn engine_mirror(mirror: StructureMirror) -> Option<Mirror> {
+     Some(match mirror {
+         StructureMirror::None => Mirror::None,
+         StructureMirror::LeftRight => Mirror::LeftRight,
+@@ -111,7 +111,7 @@
+ 
+ /// `Identifier.tryParse`, less the paths the world's `generated` folder
+ /// refuses (`FileUtil.isPathNormalized`): one with a `.` or `..` part.
+-fn template_id(id: &str) -> Option<String> {
++pub(super) fn template_id(id: &str) -> Option<String> {
+     let id = parse_identifier(id)?;
+     let (_, path) = id.split_once(':')?;
+     path.split('/')
