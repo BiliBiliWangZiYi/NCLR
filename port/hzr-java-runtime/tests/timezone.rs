@@ -3,9 +3,6 @@ use std::{fs, path::PathBuf, process::Command};
 
 #[test]
 fn timezone_guest_matches_local_java() {
-    if cfg!(windows) {
-        return;
-    }
     let root = std::env::temp_dir().join(format!("hzr-timezone-guest-{}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(&root).unwrap();

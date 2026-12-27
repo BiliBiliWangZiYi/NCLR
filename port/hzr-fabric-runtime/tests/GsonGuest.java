@@ -1142,6 +1142,10 @@ public class GsonGuest {
                 && gsonNewBuilder.contains("NamedFactory")
                 && gsonNewBuilder.contains("instanceCreators:{class GsonGuest$Custom=GsonGuest$CustomCreator@H}");
         boolean defaultStyleNoCustom = !gsonDefaultStyle.contains("DefaultDateTypeAdapter(");
+        Object identityProbe = new Object();
+        boolean identityTextConsistent = identityProbe.toString().equals(
+                "java.lang.Object@" + Integer.toHexString(System.identityHashCode(identityProbe)));
+        boolean identityHashConsistent = identityProbe.hashCode() == System.identityHashCode(identityProbe);
         return tzDefault + "|" + tzUtc + "|" + tzGmt8 + "|" + tzNy + "|" + tzInvalid + "|" + dateString
                 + "|" + calFields + "|" + addHour + ":" + addDay + ":" + setMillis
                 + "|" + patternZ + "|" + patternz + "|" + patternzzzz + "|" + styleFull + ":" + styleFullBack.getTime()
@@ -1152,6 +1156,7 @@ public class GsonGuest {
                 + ":" + dateStylePresent + ":" + longStringPresent + ":" + nullsPrefix
                 + ":" + mixedOrder + ":" + newBuilderPreserves + ":" + defaultStyleNoCustom
                 + ":" + rawDefaultStable + ":" + rawBuilderDistinct
+                + ":" + identityTextConsistent + ":" + identityHashConsistent
                 + "|" + gsonDefault + "|" + gsonBuilder + "|" + gsonNamed + "|" + gsonCreator + "|" + gsonAdapter
                 + "|" + gsonSerDeser + "|" + gsonHierarchy + "|" + gsonDatePattern + "|" + gsonDateStyle + "|" + gsonLongString;
     }

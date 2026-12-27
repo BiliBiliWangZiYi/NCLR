@@ -1,6 +1,11 @@
-//! Bounded local timezone discovery and TZif parsing. No native calls are
-//! used; only small, size-limited reads of the platform timezone database.
+//! Bounded local timezone discovery and TZif parsing.
+//!
+//! Discovery checks `TZ`, then the platform source: the Windows registry,
+//! Foundation `NSTimeZone` on Apple platforms, or the TZif database on Unix.
+//! Reads are size-limited and never execute guest code.
 use std::path::Path;
+
+use crate::timezone_names;
 
 const MAX_TZIF: usize = 1024 * 1024;
 const MAX_TRANSITIONS: usize = 100_000;
@@ -171,6 +176,13 @@ impl TimeZoneData {
     }
 
     pub fn display_name(&self, daylight: bool, style: i32) -> String {
+        self.display_name_for_locale(daylight, style, "en_US")
+    }
+
+    pub fn display_name_for_locale(&self, daylight: bool, style: i32, locale: &str) -> String {
+        if let Some(name) = timezone_names::lookup(locale, &self.id, daylight, style) {
+            return name.to_owned();
+        }
         let long = style == 1;
         if self.fixed_offset.is_some() {
             if self.id == "UTC" {
@@ -250,9 +262,11 @@ pub fn format_date_java(millis: i64, tz: &TimeZoneData) -> String {
     let rem = local.rem_euclid(86_400_000);
     let (year, month, day) = civil_from_days(days);
     let weekday = (days + 4).rem_euclid(7) as usize;
-    let zone = tz.abbreviation_at(millis.div_euclid(1000));
+    let seconds = millis.div_euclid(1000);
+    let daylight = tz.type_at_seconds(seconds).is_some_and(|t| t.is_dst);
+    let zone = tz.display_name_for_locale(daylight, 0, "en_US");
     let zone = if zone.is_empty() {
-        tz.display_name(false, 0)
+        tz.abbreviation_at(seconds)
     } else {
         zone
     };
@@ -332,6 +346,46 @@ fn long_zone_name(id: &str, daylight: bool) -> Option<&'static str> {
     Some(if daylight { pair.1 } else { pair.0 })
 }
 
+pub fn default_locale() -> String {
+    #[cfg(target_vendor = "apple")]
+    if let Some(locale) = apple_default_locale() {
+        return timezone_names::normalize_locale(&locale);
+    }
+    #[cfg(target_os = "windows")]
+    if let Some(locale) = windows_default_locale() {
+        return timezone_names::normalize_locale(&locale);
+    }
+    for key in ["LC_ALL", "LC_TIME", "LANG", "LANGUAGE"] {
+        if let Ok(value) = std::env::var(key) {
+            let value = value.split(':').next().unwrap_or(&value).trim();
+            if !value.is_empty() && value != "C" && value != "POSIX" {
+                let locale = timezone_names::normalize_locale(value);
+                if !locale.is_empty() {
+                    return locale;
+                }
+            }
+        }
+    }
+    "en_US".into()
+}
+
+#[cfg(target_vendor = "apple")]
+fn apple_default_locale() -> Option<String> {
+    use objc2_foundation::NSLocale;
+    Some(NSLocale::currentLocale().localeIdentifier().to_string())
+}
+
+#[cfg(target_os = "windows")]
+fn windows_default_locale() -> Option<String> {
+    use windows_registry::CURRENT_USER;
+    CURRENT_USER
+        .open(r"Control Panel\International")
+        .ok()?
+        .get_string("LocaleName")
+        .ok()
+        .filter(|value| !value.is_empty())
+}
+
 pub fn local() -> TimeZoneData {
     if let Ok(raw) = std::env::var("TZ") {
         let tz = raw.trim();
@@ -340,6 +394,14 @@ pub fn local() -> TimeZoneData {
                 return data;
             }
         }
+    }
+    #[cfg(target_os = "windows")]
+    if let Some(data) = from_windows_registry() {
+        return data;
+    }
+    #[cfg(target_vendor = "apple")]
+    if let Some(data) = from_apple_local() {
+        return data;
     }
     if let Some(data) = from_localtime() {
         return data;
@@ -378,25 +440,41 @@ fn from_tz_env(raw: &str) -> Option<TimeZoneData> {
     if let Some(data) = posix_tz(value) {
         return Some(data);
     }
-    if let Some(data) = from_zoneinfo_id(value) {
-        return Some(data);
+    resolve_id(value)
+}
+
+fn from_localtime() -> Option<TimeZoneData> {
+    let etc_timezone = read_bounded(Path::new("/etc/timezone"))
+        .map(|bytes| String::from_utf8_lossy(&bytes).trim().to_owned())
+        .filter(|id| {
+            !id.is_empty()
+                && id.len() <= 256
+                && id.contains('/')
+                && !id.contains(char::is_whitespace)
+        });
+    for path in [
+        Path::new("/etc/localtime"),
+        Path::new("/var/db/timezone/localtime"),
+    ] {
+        if let Some(data) = from_localtime_path(path, etc_timezone.as_deref()) {
+            return Some(data);
+        }
+    }
+    if let Some(id) = etc_timezone {
+        if let Some(data) = from_zoneinfo_id(&id) {
+            return Some(data);
+        }
     }
     None
 }
 
-fn from_localtime() -> Option<TimeZoneData> {
-    let path = Path::new("/etc/localtime");
+fn from_localtime_path(path: &Path, etc_timezone: Option<&str>) -> Option<TimeZoneData> {
     let bytes = read_bounded(path)?;
     let parsed = parse_tzif(&bytes)?;
-    let link_id = std::fs::read_link(path)
-        .ok()
-        .and_then(|target| {
-            let text = target.to_string_lossy();
-            text.split("zoneinfo/").nth(1).map(str::to_owned)
-        });
-    let etc_timezone = read_bounded(Path::new("/etc/timezone"))
-        .map(|bytes| String::from_utf8_lossy(&bytes).trim().to_owned())
-        .filter(|id| !id.is_empty() && id.len() <= 256 && id.contains('/') && !id.contains(char::is_whitespace));
+    let link_id = std::fs::read_link(path).ok().and_then(|target| {
+        let text = target.to_string_lossy();
+        text.split("zoneinfo/").nth(1).map(str::to_owned)
+    });
     let fallback = format_gmt_offset(parsed.clone().into_data("UTC".into()).raw_offset());
     let id = link_id
         .or_else(|| {
@@ -405,7 +483,7 @@ fn from_localtime() -> Option<TimeZoneData> {
                 .clone()
                 .filter(|id| id.contains('/') && !id.contains(','))
         })
-        .or(etc_timezone)
+        .or_else(|| etc_timezone.map(str::to_owned))
         .unwrap_or(fallback);
     Some(parsed.into_data(id))
 }
@@ -420,6 +498,7 @@ fn from_zoneinfo_id(id: &str) -> Option<TimeZoneData> {
         "/usr/share/lib/zoneinfo",
         "/etc/zoneinfo",
         "/var/db/timezone/zoneinfo",
+        "/system/usr/share/zoneinfo",
     ] {
         let path = Path::new(root).join(id);
         if let Some(bytes) = read_bounded(&path) {
@@ -431,15 +510,482 @@ fn from_zoneinfo_id(id: &str) -> Option<TimeZoneData> {
     None
 }
 
-pub fn for_id(id: &str) -> TimeZoneData {
-    let id = id.strip_prefix(':').unwrap_or(id);
+fn resolve_id(id: &str) -> Option<TimeZoneData> {
     if let Some(data) = fixed_from_id(id) {
-        return data;
+        return Some(data);
     }
     if let Some(data) = from_zoneinfo_id(id) {
-        return data;
+        return Some(data);
     }
-    TimeZoneData::fixed("GMT", 0)
+    #[cfg(target_os = "windows")]
+    if let Some(data) = from_windows_zone_id(id) {
+        return Some(data);
+    }
+    #[cfg(target_vendor = "apple")]
+    if let Some(data) = from_apple_id(id) {
+        return Some(data);
+    }
+    None
+}
+
+pub fn for_id(id: &str) -> TimeZoneData {
+    let id = id.strip_prefix(':').unwrap_or(id);
+    resolve_id(id).unwrap_or_else(|| TimeZoneData::fixed("GMT", 0))
+}
+
+#[cfg(target_vendor = "apple")]
+fn from_apple_local() -> Option<TimeZoneData> {
+    use objc2_foundation::NSTimeZone;
+    let zone = NSTimeZone::localTimeZone();
+    let id = zone.name().to_string();
+    if let Some(data) = fixed_from_id(&id) {
+        return Some(data);
+    }
+    if let Some(rest) = id.strip_prefix("UTC+").or_else(|| id.strip_prefix("UTC-")) {
+        let sign = if id.starts_with("UTC-") { '-' } else { '+' };
+        if let Some(data) = fixed_from_id(&format!("GMT{sign}{rest}")) {
+            return Some(data);
+        }
+    }
+    if let Some(data) = from_zoneinfo_id(&id) {
+        return Some(data);
+    }
+    if timezone_names::lookup("en_US", &id, false, 0).is_some() {
+        return Some(apple_zone_data(&zone, &id));
+    }
+    None
+}
+
+#[cfg(target_vendor = "apple")]
+fn from_apple_id(id: &str) -> Option<TimeZoneData> {
+    use objc2_foundation::{NSString, NSTimeZone};
+    if timezone_names::lookup("en_US", id, false, 0).is_none() {
+        return None;
+    }
+    let name = NSString::from_str(id);
+    let zone = NSTimeZone::timeZoneWithName(&name)?;
+    Some(apple_zone_data(&zone, id))
+}
+
+#[cfg(target_vendor = "apple")]
+fn apple_zone_data(zone: &objc2_foundation::NSTimeZone, id: &str) -> TimeZoneData {
+    use objc2_foundation::NSDate;
+    let date_at = |seconds: i64| NSDate::dateWithTimeIntervalSince1970(seconds as f64);
+    let initial = date_at(0);
+    let initial_offset = zone.secondsFromGMTForDate(&initial) as i32;
+    let initial_dst = zone.isDaylightSavingTimeForDate(&initial);
+    let initial_abbrev = zone
+        .abbreviationForDate(&initial)
+        .map(|value| value.to_string())
+        .unwrap_or_default();
+    let mut types = Vec::new();
+    let initial_type = push_zone_type(&mut types, initial_offset, initial_dst, initial_abbrev);
+    let mut transitions = Vec::new();
+    let mut transition_types = Vec::new();
+    let mut cursor = initial.clone();
+    let mut last_time = i64::MIN;
+    for _ in 0..512 {
+        let Some(next) = zone.nextDaylightSavingTimeTransitionAfterDate(&cursor) else {
+            break;
+        };
+        let time = next.timeIntervalSince1970() as i64;
+        if time <= last_time || time > 4_102_444_800 {
+            break;
+        }
+        let after = date_at(time + 1);
+        let offset = zone.secondsFromGMTForDate(&after) as i32;
+        let is_dst = zone.isDaylightSavingTimeForDate(&after);
+        let abbrev = zone
+            .abbreviationForDate(&after)
+            .map(|value| value.to_string())
+            .unwrap_or_default();
+        let type_index = push_zone_type(&mut types, offset, is_dst, abbrev);
+        transitions.push(time);
+        transition_types.push(type_index);
+        cursor = after;
+        last_time = time;
+    }
+    if !transitions.is_empty() {
+        if !types.iter().any(|t| !t.is_dst) {
+            let standard_offset =
+                initial_offset - zone.daylightSavingTimeOffsetForDate(&initial) as i32;
+            let standard_abbrev = zone
+                .abbreviationForDate(&initial)
+                .map(|value| value.to_string())
+                .unwrap_or_default();
+            types.push(ZoneType {
+                offset: standard_offset,
+                is_dst: false,
+                abbrev: standard_abbrev,
+            });
+        }
+        if initial_type != 0 {
+            types.swap(0, initial_type as usize);
+            for ty in &mut transition_types {
+                if *ty == 0 {
+                    *ty = initial_type;
+                } else if *ty == initial_type {
+                    *ty = 0;
+                }
+            }
+        }
+    }
+    TimeZoneData {
+        id: id.to_owned(),
+        transitions,
+        transition_types,
+        types,
+        fixed_offset: None,
+    }
+}
+
+#[allow(dead_code)]
+fn push_zone_type(
+    types: &mut Vec<ZoneType>,
+    offset: i32,
+    is_dst: bool,
+    abbrev: String,
+) -> u8 {
+    if let Some(index) = types
+        .iter()
+        .position(|t| t.offset == offset && t.is_dst == is_dst)
+    {
+        return index as u8;
+    }
+    let index = types.len() as u8;
+    types.push(ZoneType {
+        offset,
+        is_dst,
+        abbrev,
+    });
+    index
+}
+
+#[cfg(target_os = "windows")]
+fn from_windows_registry() -> Option<TimeZoneData> {
+    use windows_registry::LOCAL_MACHINE;
+    let info = LOCAL_MACHINE
+        .open(r"SYSTEM\CurrentControlSet\Control\TimeZoneInformation")
+        .ok()?;
+    let key_name = info
+        .get_string("TimeZoneKeyName")
+        .ok()
+        .filter(|value| !value.is_empty())
+        .or_else(|| windows_key_name_from_standard(&info))?;
+    let locale = default_locale();
+    let territory = locale.split('_').nth(1).unwrap_or("001");
+    let iana = crate::timezone_windows::windows_to_iana(&key_name, territory)
+        .unwrap_or(key_name.as_str());
+    if let Some(data) = from_zoneinfo_id(iana) {
+        return Some(data);
+    }
+    let zone_key = LOCAL_MACHINE
+        .open(format!(
+            r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Time Zones\{key_name}"
+        ))
+        .ok()?;
+    let tzi = parse_windows_tzi(&zone_key.get_bytes("TZI").ok()?)?;
+    let std_name = zone_key.get_string("Std").unwrap_or_default();
+    let dlt_name = zone_key.get_string("Dlt").unwrap_or_default();
+    let dynamic = zone_key.open("Dynamic DST").ok();
+    let dynamic = windows_dynamic_entries(dynamic.as_ref());
+    Some(windows_zone_data(
+        iana, tzi, &dynamic, &std_name, &dlt_name,
+    ))
+}
+
+#[cfg(target_os = "windows")]
+fn windows_key_name_from_standard(info: &windows_registry::Key) -> Option<String> {
+    use windows_registry::LOCAL_MACHINE;
+    let standard = info.get_string("StandardName").ok()?;
+    let zones = LOCAL_MACHINE
+        .open(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Time Zones")
+        .ok()?;
+    for name in zones.keys().ok()? {
+        if let Ok(key) = zones.open(&name) {
+            if key.get_string("Std").ok().as_deref() == Some(standard.as_str()) {
+                return Some(name);
+            }
+        }
+    }
+    None
+}
+
+#[cfg(target_os = "windows")]
+fn from_windows_zone_id(id: &str) -> Option<TimeZoneData> {
+    use windows_registry::LOCAL_MACHINE;
+    let windows_id = crate::timezone_windows::iana_to_windows(id)?;
+    let zone_key = LOCAL_MACHINE
+        .open(format!(
+            r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Time Zones\{windows_id}"
+        ))
+        .ok()?;
+    let tzi = parse_windows_tzi(&zone_key.get_bytes("TZI").ok()?)?;
+    let std_name = zone_key.get_string("Std").unwrap_or_default();
+    let dlt_name = zone_key.get_string("Dlt").unwrap_or_default();
+    let dynamic = zone_key.open("Dynamic DST").ok();
+    let dynamic = windows_dynamic_entries(dynamic.as_ref());
+    Some(windows_zone_data(
+        id, tzi, &dynamic, &std_name, &dlt_name,
+    ))
+}
+
+#[cfg(target_os = "windows")]
+fn windows_dynamic_entries(
+    dynamic: Option<&windows_registry::Key>,
+) -> Vec<(u16, WindowsTzi)> {
+    let Some(dynamic) = dynamic else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for year in 1969..=2100u16 {
+        if let Ok(bytes) = dynamic.get_bytes(year.to_string()) {
+            if let Some(tzi) = parse_windows_tzi(&bytes) {
+                out.push((year, tzi));
+            }
+        }
+    }
+    out
+}
+
+#[allow(dead_code)]
+#[derive(Clone, Copy, Debug)]
+struct WindowsSystemTime {
+    year: u16,
+    month: u16,
+    day_of_week: u16,
+    day: u16,
+    hour: u16,
+    minute: u16,
+    second: u16,
+}
+
+#[allow(dead_code)]
+#[derive(Clone, Copy, Debug)]
+struct WindowsTzi {
+    bias: i32,
+    standard_bias: i32,
+    daylight_bias: i32,
+    standard_date: WindowsSystemTime,
+    daylight_date: WindowsSystemTime,
+}
+
+#[allow(dead_code)]
+impl WindowsTzi {
+    fn standard_offset(self) -> i32 {
+        -(self.bias + self.standard_bias) * 60
+    }
+
+    fn daylight_offset(self) -> i32 {
+        -(self.bias + self.daylight_bias) * 60
+    }
+
+    fn has_dst(self) -> bool {
+        self.standard_date.month != 0
+            && self.daylight_date.month != 0
+            && self.daylight_offset() != self.standard_offset()
+    }
+
+    fn transition_utc(
+        self,
+        year: u16,
+        date: WindowsSystemTime,
+        from_offset: i32,
+    ) -> Option<i64> {
+        if date.month == 0 || date.month > 12 || date.day == 0 || date.day > 5 {
+            return None;
+        }
+        if date.year != 0 && date.year != year {
+            return None;
+        }
+        let year = i64::from(year);
+        let month = i64::from(date.month);
+        let days = days_in_month(year, month);
+        if days <= 0 {
+            return None;
+        }
+        let first_weekday = weekday_from_days(days_from_civil(year, month, 1));
+        let mut day = 1
+            + (i64::from(date.day_of_week) + 7 - first_weekday) % 7
+            + (i64::from(date.day) - 1) * 7;
+        if day > days {
+            if date.day >= 5 {
+                day -= 7;
+            } else {
+                return None;
+            }
+        }
+        if day < 1 || day > days {
+            return None;
+        }
+        let naive = days_from_civil(year, month, day) * 86_400
+            + i64::from(date.hour) * 3600
+            + i64::from(date.minute) * 60
+            + i64::from(date.second);
+        Some(naive - i64::from(from_offset))
+    }
+}
+
+#[allow(dead_code)]
+fn parse_windows_tzi(bytes: &[u8]) -> Option<WindowsTzi> {
+    if bytes.len() < 44 {
+        return None;
+    }
+    let i32_at = |offset: usize| -> Option<i32> {
+        Some(i32::from_le_bytes(
+            bytes.get(offset..offset + 4)?.try_into().ok()?,
+        ))
+    };
+    let u16_at = |offset: usize| -> Option<u16> {
+        Some(u16::from_le_bytes(
+            bytes.get(offset..offset + 2)?.try_into().ok()?,
+        ))
+    };
+    let system_time = |offset: usize| -> Option<WindowsSystemTime> {
+        Some(WindowsSystemTime {
+            year: u16_at(offset)?,
+            month: u16_at(offset + 2)?,
+            day_of_week: u16_at(offset + 4)?,
+            day: u16_at(offset + 6)?,
+            hour: u16_at(offset + 8)?,
+            minute: u16_at(offset + 10)?,
+            second: u16_at(offset + 12)?,
+        })
+    };
+    Some(WindowsTzi {
+        bias: i32_at(0)?,
+        standard_bias: i32_at(4)?,
+        daylight_bias: i32_at(8)?,
+        standard_date: system_time(12)?,
+        daylight_date: system_time(28)?,
+    })
+}
+
+#[allow(dead_code)]
+fn windows_zone_data(
+    id: &str,
+    base: WindowsTzi,
+    dynamic: &[(u16, WindowsTzi)],
+    std_name: &str,
+    dlt_name: &str,
+) -> TimeZoneData {
+    let effective = if base.has_dst() {
+        base
+    } else {
+        dynamic
+            .iter()
+            .map(|(_, tzi)| *tzi)
+            .find(|tzi| tzi.has_dst())
+            .unwrap_or(base)
+    };
+    let standard_offset = effective.standard_offset();
+    let daylight_offset = effective.daylight_offset();
+    let has_dst = base.has_dst() || dynamic.iter().any(|(_, tzi)| tzi.has_dst());
+    let (std_abbrev, dst_abbrev) =
+        windows_abbrevs(id, std_name, dlt_name, standard_offset, daylight_offset);
+    let mut types = vec![ZoneType {
+        offset: standard_offset,
+        is_dst: false,
+        abbrev: std_abbrev,
+    }];
+    if has_dst {
+        types.push(ZoneType {
+            offset: daylight_offset,
+            is_dst: true,
+            abbrev: dst_abbrev,
+        });
+    }
+    let mut pairs: Vec<(i64, u8)> = Vec::new();
+    for year in 1969..=2100u16 {
+        let tzi = dynamic
+            .iter()
+            .find(|(entry_year, _)| *entry_year == year)
+            .map(|(_, tzi)| *tzi)
+            .unwrap_or(base);
+        if !tzi.has_dst() {
+            continue;
+        }
+        if let Some(start) = tzi.transition_utc(year, tzi.daylight_date, standard_offset) {
+            pairs.push((start, 1));
+        }
+        if let Some(end) = tzi.transition_utc(year, tzi.standard_date, daylight_offset) {
+            pairs.push((end, 0));
+        }
+    }
+    pairs.sort_by_key(|&(time, _)| time);
+    pairs.dedup_by_key(|&mut (time, _)| time);
+    let transitions: Vec<i64> = pairs.iter().map(|&(time, _)| time).collect();
+    let transition_types: Vec<u8> = pairs.iter().map(|&(_, ty)| ty).collect();
+    TimeZoneData {
+        id: id.to_owned(),
+        transitions,
+        transition_types,
+        types,
+        fixed_offset: None,
+    }
+}
+
+#[allow(dead_code)]
+fn windows_abbrevs(
+    id: &str,
+    std_name: &str,
+    dlt_name: &str,
+    standard_offset: i32,
+    daylight_offset: i32,
+) -> (String, String) {
+    let std_short = timezone_names::lookup("en_US", id, false, 0)
+        .filter(|name| !name.is_empty())
+        .map(str::to_owned)
+        .unwrap_or_else(|| {
+            if std_name.is_empty() {
+                format_gmt_offset(standard_offset)
+            } else {
+                std_name.to_owned()
+            }
+        });
+    let dst_short = timezone_names::lookup("en_US", id, true, 0)
+        .filter(|name| !name.is_empty())
+        .map(str::to_owned)
+        .unwrap_or_else(|| {
+            if dlt_name.is_empty() {
+                format_gmt_offset(daylight_offset)
+            } else {
+                dlt_name.to_owned()
+            }
+        });
+    (std_short, dst_short)
+}
+
+#[allow(dead_code)]
+fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
+    let y = year - i64::from(month <= 2);
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = y - era * 400;
+    let mp = month + if month > 2 { -3 } else { 9 };
+    let doy = (153 * mp + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
+#[allow(dead_code)]
+fn days_in_month(year: i64, month: i64) -> i64 {
+    match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 => {
+            if (year % 4 == 0 && year % 100 != 0) || year % 400 == 0 {
+                29
+            } else {
+                28
+            }
+        }
+        _ => 0,
+    }
+}
+
+#[allow(dead_code)]
+fn weekday_from_days(days: i64) -> i64 {
+    (days + 4).rem_euclid(7)
 }
 
 fn fixed_from_id(id: &str) -> Option<TimeZoneData> {
@@ -826,5 +1372,207 @@ mod tests {
         let data = local();
         assert!(!data.id().is_empty());
         assert!(data.raw_offset().abs() <= 18 * 3600);
+    }
+
+    #[test]
+    fn date_string_uses_cldr_short_names() {
+        if let Some(sao) = from_tz_env("America/Sao_Paulo") {
+            assert_eq!(
+                format_date_java(0, &sao),
+                "Wed Dec 31 21:00:00 GMT-03:00 1969"
+            );
+        }
+        if let Some(ny) = from_tz_env("America/New_York") {
+            assert_eq!(format_date_java(0, &ny), "Wed Dec 31 19:00:00 EST 1969");
+            assert_eq!(
+                format_date_java(1_593_561_600_000, &ny),
+                "Tue Jun 30 20:00:00 EDT 2020"
+            );
+        }
+    }
+
+    fn windows_tzi_bytes(
+        bias: i32,
+        standard_bias: i32,
+        daylight_bias: i32,
+        standard: [u16; 8],
+        daylight: [u16; 8],
+    ) -> Vec<u8> {
+        let mut out = Vec::new();
+        out.extend_from_slice(&bias.to_le_bytes());
+        out.extend_from_slice(&standard_bias.to_le_bytes());
+        out.extend_from_slice(&daylight_bias.to_le_bytes());
+        for value in standard {
+            out.extend_from_slice(&value.to_le_bytes());
+        }
+        for value in daylight {
+            out.extend_from_slice(&value.to_le_bytes());
+        }
+        out
+    }
+
+    #[test]
+    fn windows_tzi_rules_match_expected_offsets() {
+        let bytes = windows_tzi_bytes(
+            300,
+            0,
+            -60,
+            [0, 11, 0, 1, 2, 0, 0, 0],
+            [0, 3, 0, 2, 2, 0, 0, 0],
+        );
+        let tzi = parse_windows_tzi(&bytes).unwrap();
+        let data = windows_zone_data(
+            "America/New_York",
+            tzi,
+            &[],
+            "Eastern Standard Time",
+            "Eastern Daylight Time",
+        );
+        assert_eq!(data.raw_offset(), -5 * 3600);
+        assert_eq!(data.offset_at_seconds(0), -5 * 3600);
+        assert_eq!(data.offset_at_seconds(1_593_561_600), -4 * 3600);
+        assert!(data.use_daylight());
+        assert_eq!(data.dst_savings(), 3600);
+        assert_eq!(data.display_name(false, 0), "EST");
+        assert_eq!(data.display_name(true, 0), "EDT");
+        assert_eq!(
+            data.display_name_for_locale(false, 1, "zh_CN"),
+            "北美东部标准时间"
+        );
+        assert_eq!(
+            data.display_name_for_locale(true, 1, "zh_CN"),
+            "北美东部夏令时间"
+        );
+    }
+
+    #[test]
+    fn windows_tzi_without_dst_uses_standard_offset() {
+        let bytes = windows_tzi_bytes(-480, 0, 0, [0; 8], [0; 8]);
+        let tzi = parse_windows_tzi(&bytes).unwrap();
+        let data = windows_zone_data("Asia/Shanghai", tzi, &[], "中国标准时间", "");
+        assert_eq!(data.raw_offset(), 8 * 3600);
+        assert_eq!(data.offset_at_seconds(0), 8 * 3600);
+        assert!(!data.use_daylight());
+        assert_eq!(data.dst_savings(), 0);
+        assert_eq!(data.display_name(false, 0), "CST");
+        assert_eq!(
+            data.display_name_for_locale(false, 1, "zh_CN"),
+            "中国标准时间"
+        );
+    }
+
+    #[test]
+    fn windows_mapping_tables_cover_common_zones() {
+        assert_eq!(
+            crate::timezone_windows::windows_to_iana("China Standard Time", "CN"),
+            Some("Asia/Shanghai")
+        );
+        assert_eq!(
+            crate::timezone_windows::windows_to_iana("China Standard Time", "HK"),
+            Some("Asia/Hong_Kong")
+        );
+        assert_eq!(
+            crate::timezone_windows::windows_to_iana("Eastern Standard Time", "US"),
+            Some("America/New_York")
+        );
+        assert_eq!(
+            crate::timezone_windows::windows_to_iana("Eastern Standard Time", "001"),
+            Some("America/New_York")
+        );
+        assert_eq!(
+            crate::timezone_windows::iana_to_windows("Asia/Shanghai"),
+            Some("China Standard Time")
+        );
+        assert_eq!(
+            crate::timezone_windows::iana_to_windows("Asia/Calcutta"),
+            Some("India Standard Time")
+        );
+    }
+
+    #[test]
+    fn windows_dynamic_dst_entries_override_base_rules() {
+        let base = parse_windows_tzi(&windows_tzi_bytes(-480, 0, 0, [0; 8], [0; 8])).unwrap();
+        let dynamic = parse_windows_tzi(&windows_tzi_bytes(
+            300,
+            0,
+            -60,
+            [0, 11, 0, 1, 2, 0, 0, 0],
+            [0, 3, 0, 2, 2, 0, 0, 0],
+        ))
+        .unwrap();
+        let data = windows_zone_data(
+            "America/New_York",
+            base,
+            &[(2020, dynamic)],
+            "Eastern Standard Time",
+            "Eastern Daylight Time",
+        );
+        assert!(data.use_daylight());
+        assert_eq!(data.offset_at_seconds(1_593_561_600), -4 * 3600);
+    }
+
+    #[test]
+    fn localized_names_cover_non_english_locales() {
+        assert_eq!(
+            timezone_names::lookup("zh_CN", "Asia/Shanghai", false, 1),
+            Some("中国标准时间")
+        );
+        assert_eq!(
+            timezone_names::lookup("zh-Hans-CN", "Asia/Shanghai", true, 1),
+            Some("中国夏令时间")
+        );
+        assert_eq!(
+            timezone_names::lookup("ja_JP", "Asia/Tokyo", false, 1),
+            Some("日本標準時")
+        );
+        assert_eq!(
+            timezone_names::lookup("fr_FR", "Europe/Paris", false, 1),
+            Some("heure normale d’Europe centrale")
+        );
+        assert_eq!(
+            timezone_names::lookup("de_DE", "Europe/Paris", false, 0),
+            Some("MEZ")
+        );
+        assert_eq!(
+            timezone_names::lookup("en_US", "America/New_York", true, 0),
+            Some("EDT")
+        );
+        assert_eq!(
+            timezone_names::lookup("fr", "Europe/Paris", false, 1),
+            Some("heure normale d’Europe centrale")
+        );
+        assert_eq!(
+            timezone_names::lookup("unknown", "Asia/Shanghai", false, 1),
+            Some("China Standard Time")
+        );
+        assert_eq!(
+            timezone_names::lookup("", "Asia/Shanghai", false, 1),
+            Some("Shanghai (+0)")
+        );
+        assert_eq!(
+            timezone_names::lookup("", "Asia/Shanghai", false, 0),
+            Some("GMT+08:00")
+        );
+        assert_eq!(timezone_names::normalize_locale("C.UTF-8"), "en_US");
+        assert_eq!(timezone_names::normalize_locale("zh-Hans-CN"), "zh_CN");
+    }
+
+    #[cfg(target_vendor = "apple")]
+    #[test]
+    fn apple_zone_data_matches_expected_offsets() {
+        use objc2_foundation::{NSString, NSTimeZone};
+        let ny = NSTimeZone::timeZoneWithName(&NSString::from_str("America/New_York")).unwrap();
+        let data = apple_zone_data(&ny, "America/New_York");
+        assert_eq!(data.raw_offset(), -5 * 3600);
+        assert_eq!(data.offset_at_seconds(0), -5 * 3600);
+        assert_eq!(data.offset_at_seconds(1_593_561_600), -4 * 3600);
+        assert!(data.use_daylight());
+        assert_eq!(data.dst_savings(), 3600);
+        let shanghai =
+            NSTimeZone::timeZoneWithName(&NSString::from_str("Asia/Shanghai")).unwrap();
+        let data = apple_zone_data(&shanghai, "Asia/Shanghai");
+        assert_eq!(data.raw_offset(), 8 * 3600);
+        assert_eq!(data.offset_at_seconds(0), 8 * 3600);
+        assert!(!data.use_daylight());
     }
 }

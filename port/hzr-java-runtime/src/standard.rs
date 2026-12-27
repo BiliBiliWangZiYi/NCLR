@@ -1576,6 +1576,13 @@ pub fn call(
         ("java/lang/System", "getenv", "(Ljava/lang/String;)Ljava/lang/String;", [_]) => Null,
         ("java/lang/System", "getenv", "()Ljava/util/Map;", []) => vm.alloc("java/util/HashMap")?,
         ("java/lang/System", "currentTimeMillis", "()J", []) => J(0),
+        ("java/lang/System", "identityHashCode", "(Ljava/lang/Object;)I", [value]) => {
+            if *value == Null {
+                I(0)
+            } else {
+                I(vm.identity_hash(*value)?)
+            }
+        }
         ("java/lang/System", "nanoTime", "()J", []) => J(0),
         ("java/lang/System", "lineSeparator", "()Ljava/lang/String;", []) => vm.string("\n")?,
         // Service filters inspect the guest type without loading a host class
@@ -2167,9 +2174,21 @@ pub fn call(
         ("java/lang/Object" | "java/lang/String", "equals", "(Ljava/lang/Object;)Z", [x]) => {
             I(eq(vm, o, *x) as i32)
         }
-        ("java/lang/Object" | "java/lang/String", "toString", "()Ljava/lang/String;", []) => {
+        ("java/lang/String", "toString", "()Ljava/lang/String;", []) => {
             vm.string(&vm.display(o)?)?
         }
+        ("java/lang/Object", "toString", "()Ljava/lang/String;", []) => {
+            let text = match vm.display(o) {
+                Ok(text) => text,
+                Err(_) => {
+                    let class = vm.kind(o)?.replace('/', ".");
+                    let hash = vm.identity_hash(o)?;
+                    format!("{class}@{hash:x}")
+                }
+            };
+            vm.string(&text)?
+        }
+        ("java/lang/Object", "hashCode", "()I", []) => I(vm.identity_hash(o)?),
         ("java/lang/Enum", "<init>", "(Ljava/lang/String;I)V", [name, ordinal]) => {
             vm.set(o, "#name", *name)?;
             vm.set(o, "#ordinal", *ordinal)?;
@@ -2350,6 +2369,7 @@ pub fn call(
         ("java/lang/Double", "compare", _, [D(a), D(b)]) => I(a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal) as i32),
         ("java/lang/Float", "compare", _, [F(a), F(b)]) => I(a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal) as i32),
         ("java/lang/Integer", "toString", _, [I(v)]) => vm.string(&v.to_string())?,
+        ("java/lang/Integer", "toHexString", _, [I(v)]) => vm.string(&format!("{:x}", *v as u32))?,
         ("java/lang/Long", "toString", _, [J(v)]) => vm.string(&v.to_string())?,
         ("java/lang/Double", "toString", _, [D(v)]) => vm.string(&super::java_double_string(*v))?,
         ("java/lang/Float", "toString", _, [F(v)]) => vm.string(&super::java_float_string(*v))?,
@@ -3193,19 +3213,27 @@ pub fn call(
         }
         ("java/util/TimeZone", "getDisplayName", _, []) => {
             let tz = timezone_for_object(vm, o);
-            vm.string(&tz.display_name(false, 1))?
+            let locale = crate::timezone::default_locale();
+            vm.string(&tz.display_name_for_locale(false, 1, &locale))?
         }
         ("java/util/TimeZone", "getDisplayName", _, [I(daylight)]) => {
             let tz = timezone_for_object(vm, o);
-            vm.string(&tz.display_name(*daylight != 0, 1))?
+            let locale = crate::timezone::default_locale();
+            vm.string(&tz.display_name_for_locale(*daylight != 0, 1, &locale))?
         }
         ("java/util/TimeZone", "getDisplayName", _, [I(daylight), I(style)]) => {
             let tz = timezone_for_object(vm, o);
-            vm.string(&tz.display_name(*daylight != 0, *style))?
+            let locale = crate::timezone::default_locale();
+            vm.string(&tz.display_name_for_locale(*daylight != 0, *style, &locale))?
         }
-        ("java/util/TimeZone", "getDisplayName", _, [I(daylight), I(style), _locale]) => {
+        ("java/util/TimeZone", "getDisplayName", _, [I(daylight), I(style), locale]) => {
+            let locale = if *locale == Null {
+                crate::timezone::default_locale()
+            } else {
+                vm.text(*locale)?.to_owned()
+            };
             let tz = timezone_for_object(vm, o);
-            vm.string(&tz.display_name(*daylight != 0, *style))?
+            vm.string(&tz.display_name_for_locale(*daylight != 0, *style, &locale))?
         }
         ("java/util/TimeZone", "toString", _, []) => {
             let tz = timezone_for_object(vm, o);
@@ -3558,6 +3586,41 @@ pub fn call(
             }
             vm.sequence("[B", &out)?
         }
+        ("java/util/Locale", "<init>", _, [language]) => {
+            let language = vm.text(*language)?.to_ascii_lowercase();
+            vm.reserve(language.len())?;
+            vm.obj_mut(o)?.text = language;
+            Void
+        }
+        ("java/util/Locale", "<init>", _, [language, country]) => {
+            let language = vm.text(*language)?.to_ascii_lowercase();
+            let country = vm.text(*country)?.to_ascii_uppercase();
+            let text = if country.is_empty() {
+                language
+            } else {
+                format!("{language}_{country}")
+            };
+            vm.reserve(text.len())?;
+            vm.obj_mut(o)?.text = text;
+            Void
+        }
+        ("java/util/Locale", "<init>", _, [language, country, variant]) => {
+            let language = vm.text(*language)?.to_ascii_lowercase();
+            let country = vm.text(*country)?.to_ascii_uppercase();
+            let variant = vm.text(*variant)?.to_owned();
+            let mut text = language;
+            if !country.is_empty() || !variant.is_empty() {
+                text.push('_');
+                text.push_str(&country);
+            }
+            if !variant.is_empty() {
+                text.push('_');
+                text.push_str(&variant);
+            }
+            vm.reserve(text.len())?;
+            vm.obj_mut(o)?.text = text;
+            Void
+        }
         ("java/util/Locale", "toString", _, []) => vm.string(&vm.text(o)?.to_owned())?,
         ("java/util/Locale", "getLanguage", _, []) => {
             let text = vm.text(o)?.to_owned();
@@ -3565,13 +3628,21 @@ pub fn call(
         }
         ("java/util/Locale", "getCountry", _, []) => {
             let text = vm.text(o)?.to_owned();
-            vm.string(text.split(['_', '-']).nth(1).unwrap_or(""))?
+            let country = text
+                .split(['_', '-'])
+                .skip(1)
+                .find(|part| part.len() == 2 && part.bytes().all(|b| b.is_ascii_alphabetic()))
+                .unwrap_or("");
+            vm.string(country)?
         }
         ("java/util/Locale", "forLanguageTag", _, [tag]) => {
             let text = vm.text(*tag)?.replace('-', "_");
             vm.intern("java/util/Locale", &text)?
         }
-        ("java/util/Locale", "getDefault", _, []) => vm.intern("java/util/Locale", "en_US")?,
+        ("java/util/Locale", "getDefault", _, []) => {
+            let locale = crate::timezone::default_locale();
+            vm.intern("java/util/Locale", &locale)?
+        }
         ("java/util/Locale", "equals", _, [other]) => {
             I((*other != Null && vm.kind(*other).ok() == Some("java/util/Locale") && vm.text(o)? == vm.text(*other)?) as i32)
         }
