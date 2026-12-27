@@ -1,6 +1,6 @@
 # 26.3 WASM registration retest
 
-Cumulative results across builds. Final build retested Zoom 3.0.0–3.0.2, Guard Villagers 0.8.0 and NoFog 1.0.0. Numeric imports outside the mapped subset are refused. Pulley release verifier, load and registration only. Unavailable imports can still trap during gameplay. Revoked builds excluded below.
+All 97 original packages retested with the same verifier. Numeric imports outside the mapped subset are refused. Pulley release verifier, load and registration only. Unavailable imports can still trap during gameplay. Revoked builds excluded below.
 
 |Package|Version|Registration|SHA256|
 |---|---|---|---|

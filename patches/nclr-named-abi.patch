@@ -90,7 +90,34 @@
                                          host(caller, id, ptr, len, out, cap)
                                      },
                                  )))
-@@ -1318,7 +1376,10 @@
+@@ -1307,26 +1365,40 @@
+             // A mod built for the same mod ABI may carry an older layout
+             // fingerprint: engine updates that keep the API stable must not
+             // invalidate it. Missing export means a legacy mod (ABI 1).
+-            let mod_abi = instance
+-                .get_typed_func::<(), u32>(&mut group.store, "horizon_mod_abi")
+-                .ok()
+-                .and_then(|abi| abi.call(&mut group.store, ()).ok())
+-                .unwrap_or(1);
++            // ABI 1 Preview 1: only an absent export denotes historical ABI 1.
++            // A malformed or trapping declaration must never fall back to ABI 1.
++            let mod_abi = match instance.get_export(&mut group.store, "horizon_mod_abi") {
++                None => 1,
++                Some(_) => instance
++                    .get_typed_func::<(), u32>(&mut group.store, "horizon_mod_abi")
++                    .map_err(load)?
++                    .call(&mut group.store, ())
++                    .map_err(load)?,
++            };
+             let abi_compatible = mod_abi == mod_api::MOD_ABI;
++            if !abi_compatible {
++                return Err(Refusal::Runtime(format!(
++                    "{name}: mod ABI {mod_abi} differs from runtime ABI {}. Rebuild with the matching SDK: https://nclauncher.top/docs/sdk/",
++                    mod_api::MOD_ABI
++                )));
++            }
+             let layout = instance
+                 .get_typed_func::<(), u64>(&mut group.store, "horizon_layout")
                  .map_err(load)?
                  .call(&mut group.store, ())
                  .map_err(load)?;
@@ -99,9 +126,10 @@
              let legacy_profile = match profiles {
 +                Some(_) if numeric => Some(crate::legacy_abi1::LegacyProfile::Frozen69ab),
                  // Current standard libraries use named CALLS, even for a shared layout.
-                 Some(profiles) if legacy_std && (mod_abi == 1 || allow_mismatch) => profiles.get(&name).copied(),
+-                Some(profiles) if legacy_std && (mod_abi == 1 || allow_mismatch) => profiles.get(&name).copied(),
++                Some(profiles) if legacy_std && mod_abi == 1 => profiles.get(&name).copied(),
                  Some(_) => None,
-@@ -1326,7 +1387,7 @@
+                 // Synthetic WAT tests lack generated Guest method exports.
                  None => crate::legacy_abi1::profile_by_layout(layout),
              };
              if let Some(profile) = legacy_profile {
@@ -110,7 +138,16 @@
                      return Err(Refusal::Runtime(format!(
                          "{name}: SDK profile {profile:?} expects layout {}, but this module has layout {layout}; rebuild with the current SDK",
                          profile.layout()
-@@ -1394,8 +1455,50 @@
+@@ -1356,7 +1428,7 @@
+             }
+             let layout_mismatch = layout != *mod_api::wire::LAYOUT;
+             if layout_mismatch {
+-                if abi_compatible || allow_mismatch {
++                if abi_compatible {
+                     log::warn!(
+                         "wasm mod {name}: layout {layout} differs from this game ({mod_abi}); \
+                          accepted by layout policy (ABI match: {abi_compatible}, legacy: {legacy_profile:?})"
+@@ -1394,8 +1466,50 @@
              let missing = if legacy_profile.is_some() {
                  Vec::new()
              } else {
@@ -162,7 +199,7 @@
              match &first {
                  Some((other, calls)) if *calls != table => {
                      return Err(Refusal::MixedGroup {
-@@ -1420,7 +1523,8 @@
+@@ -1420,7 +1534,8 @@
                  hook,
                  Arc::new(prepared_entries),
                  missing,
@@ -172,7 +209,7 @@
                  layout,
                  legacy_profile,
              ));
-@@ -1875,6 +1979,9 @@
+@@ -1875,6 +1990,9 @@
          input: &Writer,
          output: &mut Vec<u8>,
      ) -> Result<(), CallError> {
