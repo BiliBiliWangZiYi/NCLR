@@ -630,6 +630,9 @@ pub fn call(
     if let Some(v) = super::nio::call(vm, h, m, receiver, a)? {
         return Ok(Some(v));
     }
+    if let Some(v) = h.call_override(vm, m, receiver, a)? {
+        return Ok(Some(v));
+    }
     let o = receiver.unwrap_or(Null);
     if o != Null {
         if let Ok(kind) = vm.kind(o).map(str::to_owned) {

@@ -674,6 +674,22 @@ public class GsonGuest {
 
     public static class Plain { public String foo; public Plain() {} }
 
+    public static class Filtered {
+        public String pub;
+        private String priv;
+        public Filtered() {}
+    }
+
+    public static class PublicOnly {
+        public String pub;
+        public PublicOnly() {}
+    }
+
+    public static class PrivateCtor {
+        public String pub;
+        private PrivateCtor() {}
+    }
+
     public static class AltNaming implements FieldNamingStrategy {
         public String translateName(java.lang.reflect.Field f) { return "n_" + f.getName(); }
         public List<String> alternateNames(java.lang.reflect.Field f) { return Arrays.asList("alt_" + f.getName()); }
@@ -936,10 +952,78 @@ public class GsonGuest {
                 + arrNullStr + "|" + removedB + ":" + remArrStr;
     }
 
+    public static String gsonGaps() {
+        StringBuilder hashes = new StringBuilder();
+        JsonPrimitive[] primitives = {
+            new JsonPrimitive(1),
+            new JsonPrimitive(1L),
+            new JsonPrimitive(1.0),
+            new JsonPrimitive(1.5f),
+            new JsonPrimitive(new java.math.BigDecimal("2.50")),
+            new JsonPrimitive(new java.math.BigInteger("123456789012345678901234567890")),
+            JsonParser.parseString("1").getAsJsonPrimitive(),
+            JsonParser.parseString("1.0").getAsJsonPrimitive(),
+            new JsonPrimitive("123"),
+            new JsonPrimitive(true)
+        };
+        for (JsonPrimitive primitive : primitives) {
+            hashes.append(primitive.hashCode()).append(',');
+        }
+        Gson g = new Gson();
+        String gsonText = g.toString();
+        boolean gsonShape = gsonText.startsWith("{serializeNulls:")
+                && gsonText.contains(",factories:[")
+                && gsonText.contains(",instanceCreators:{");
+        Gson gBlockAll = new GsonBuilder().addReflectionAccessFilter(new ReflectionAccessFilter() {
+            public FilterResult check(Class<?> rawType) {
+                return rawType == Filtered.class ? FilterResult.BLOCK_ALL : FilterResult.INDECISIVE;
+            }
+        }).create();
+        String blockAllErr = "ok";
+        try { gBlockAll.toJson(new Filtered()); } catch (Throwable t) { blockAllErr = t.getClass().getSimpleName(); }
+        Gson gBlockInaccessible = new GsonBuilder().addReflectionAccessFilter(new ReflectionAccessFilter() {
+            public FilterResult check(Class<?> rawType) {
+                return rawType == Filtered.class ? FilterResult.BLOCK_INACCESSIBLE : FilterResult.INDECISIVE;
+            }
+        }).create();
+        String blockInaccessibleErr = "ok";
+        try { gBlockInaccessible.toJson(new Filtered()); } catch (Throwable t) { blockInaccessibleErr = t.getClass().getSimpleName(); }
+        Gson gBlockInaccessibleAll = new GsonBuilder().addReflectionAccessFilter(new ReflectionAccessFilter() {
+            public FilterResult check(Class<?> rawType) { return FilterResult.BLOCK_INACCESSIBLE; }
+        }).create();
+        String publicOnly = gBlockInaccessibleAll.toJson(new PublicOnly());
+        String privateCtorErr = "ok";
+        try { gBlockInaccessibleAll.fromJson("{\"pub\":\"x\"}", PrivateCtor.class); } catch (Throwable t) { privateCtorErr = t.getClass().getSimpleName(); }
+        JsonObject live = new JsonObject();
+        live.addProperty("a", 1);
+        Set<Map.Entry<String, JsonElement>> entries = live.entrySet();
+        Map<String, JsonElement> map = live.asMap();
+        live.addProperty("b", 2);
+        int liveSize = entries.size();
+        boolean mapHasB = map.containsKey("b");
+        map.put("c", new JsonPrimitive(3));
+        boolean objHasC = live.has("c");
+        String mapStr = map.toString();
+        String entriesStr = entries.toString();
+        StringBuilder mapForEach = new StringBuilder();
+        map.forEach((k, v) -> mapForEach.append(k).append('=').append(v).append(';'));
+        String liveOut = liveSize + ":" + mapHasB + ":" + objHasC + ":" + mapStr + ":" + entriesStr + ":" + mapForEach;
+        StringBuilder deep = new StringBuilder();
+        for (int i = 0; i < 40; i++) deep.append('[');
+        for (int i = 0; i < 40; i++) deep.append(']');
+        JsonReader deepReader = new JsonReader(new StringReader(deep.toString()));
+        deepReader.setNestingLimit(32);
+        String deepPrefix = "ok";
+        try { deepReader.beginArray(); deepReader.beginArray(); deepPrefix = "read"; } catch (Throwable t) { deepPrefix = t.getClass().getSimpleName(); }
+        String deepLimitErr = "ok";
+        try { for (int i = 0; i < 40; i++) deepReader.beginArray(); } catch (Throwable t) { deepLimitErr = t.getClass().getSimpleName(); }
+        return hashes + "|" + gsonShape + "|" + blockAllErr + "|" + blockInaccessibleErr + "|" + publicOnly + "|" + privateCtorErr + "|" + liveOut + "|" + deepPrefix + ":" + deepLimitErr;
+    }
+
     public static String main() throws Exception {
         return treeAndStream() + "##" + builderAndReflection() + "##" + customAdapters() + "##"
                 + genericsAndAnnotations() + "##" + builderOptions() + "##" + mapAndComplexKeys() + "##"
                 + treeApis() + "##" + streamDetails() + "##" + reflectionAndGenerics() + "##"
-                + builtinTypes() + "##" + builderMore() + "##" + edgeCases();
+                + builtinTypes() + "##" + builderMore() + "##" + edgeCases() + "##" + gsonGaps();
     }
 }

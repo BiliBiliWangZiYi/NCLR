@@ -150,8 +150,31 @@ impl Bindings for Host {
                     | "com/google/gson/LongSerializationPolicy"
                     | "com/google/gson/ToNumberPolicy"
                     | "com/google/gson/Strictness"
-                    | "com/google/gson/stream/JsonToken",
+                    | "com/google/gson/stream/JsonToken"
+                    | "com/google/gson/ReflectionAccessFilter$FilterResult",
                 "java/lang/Enum" | "java/lang/Comparable" | "java/io/Serializable"
+            )
+        ) {
+            return true;
+        }
+        if matches!(
+            (name, parent),
+            (
+                "com/google/gson/internal/LinkedTreeMap",
+                "java/util/Map"
+            ) | (
+                "com/google/gson/internal/LinkedTreeMap$EntrySet"
+                    | "com/google/gson/internal/LinkedTreeMap$KeySet",
+                "java/util/Set" | "java/util/Collection" | "java/lang/Iterable"
+            ) | (
+                "com/google/gson/internal/LinkedTreeMap$Values",
+                "java/util/Collection" | "java/lang/Iterable"
+            ) | (
+                "com/google/gson/internal/LinkedTreeMap$Entry",
+                "java/util/Map$Entry"
+            ) | (
+                "com/google/gson/internal/LinkedTreeMap$EntryIterator",
+                "java/util/Iterator"
             )
         ) {
             return true;
@@ -315,6 +338,25 @@ impl Bindings for Host {
                     "java/lang/Record"
                 )
         )
+    }
+    fn call_override(
+        &mut self,
+        vm: &mut Vm,
+        m: &Method,
+        r: Option<Value>,
+        a: &[Value],
+    ) -> Result<Option<Value>> {
+        if let Some(o) = r {
+            if o != Null
+                && matches!(o, Value::Ref(_))
+                && vm
+                    .kind(o)
+                    .is_ok_and(|class| class.starts_with("com/google/gson/internal/LinkedTreeMap"))
+            {
+                return gson::binding(self, vm, m, o, a);
+            }
+        }
+        Ok(None)
     }
     fn call_guest(
         &mut self,

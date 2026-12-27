@@ -1,6 +1,6 @@
 use hzr_fabric_runtime::Host;
 use hzr_java_runtime::{Classes, Limits, Method, Vm};
-use std::{fs, path::{Path, PathBuf}, process::Command};
+use std::{fs, path::{Path, PathBuf}, process::Command, sync::atomic::{AtomicU64, Ordering}};
 
 fn find_gson_jar() -> Option<PathBuf> {
     if let Ok(path) = std::env::var("GSON_JAR") {
@@ -40,8 +40,13 @@ fn find_jar(dir: &Path, depth: usize) -> Option<PathBuf> {
 }
 
 fn compile_guest() -> Option<PathBuf> {
+    static NEXT_GUEST: AtomicU64 = AtomicU64::new(0);
     let jar = find_gson_jar()?;
-    let root = std::env::temp_dir().join(format!("hzr-gson-guest-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!(
+        "hzr-gson-guest-{}-{}",
+        std::process::id(),
+        NEXT_GUEST.fetch_add(1, Ordering::Relaxed)
+    ));
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(&root).ok()?;
     let source = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/GsonGuest.java");
@@ -116,5 +121,3 @@ fn gson_guest_enforces_bounded_limits() {
     assert_eq!(actual, "JsonSyntaxException|JsonSyntaxException|JsonIOException|JsonSyntaxException|JsonIOException|JsonIOException|JsonSyntaxException|MalformedJsonException");
     let _ = fs::remove_dir_all(&root);
 }
-
-

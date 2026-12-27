@@ -155,6 +155,15 @@ pub trait Bindings {
     ) -> Result<Option<Value>> {
         Ok(None)
     }
+    fn call_override(
+        &mut self,
+        _vm: &mut Vm,
+        _m: &Method,
+        _receiver: Option<Value>,
+        _args: &[Value],
+    ) -> Result<Option<Value>> {
+        Ok(None)
+    }
 }
 impl Bindings for () {}
 

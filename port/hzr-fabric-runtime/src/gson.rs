@@ -48,6 +48,14 @@ const PARAMETERIZED_TYPE_IMPL: &str = "com/google/gson/internal/GsonTypes$Parame
 const GENERIC_ARRAY_TYPE_IMPL: &str = "com/google/gson/internal/GsonTypes$GenericArrayTypeImpl";
 const WILDCARD_TYPE_IMPL: &str = "com/google/gson/internal/GsonTypes$WildcardTypeImpl";
 const LAZILY_PARSED_NUMBER: &str = "com/google/gson/internal/LazilyParsedNumber";
+const REFLECTION_ACCESS_FILTER: &str = "com/google/gson/ReflectionAccessFilter";
+const FILTER_RESULT: &str = "com/google/gson/ReflectionAccessFilter$FilterResult";
+const VIEW_MAP: &str = "com/google/gson/internal/LinkedTreeMap";
+const VIEW_ENTRY_SET: &str = "com/google/gson/internal/LinkedTreeMap$EntrySet";
+const VIEW_KEY_SET: &str = "com/google/gson/internal/LinkedTreeMap$KeySet";
+const VIEW_VALUES: &str = "com/google/gson/internal/LinkedTreeMap$Values";
+const VIEW_ENTRY: &str = "com/google/gson/internal/LinkedTreeMap$Entry";
+const VIEW_ITERATOR: &str = "com/google/gson/internal/LinkedTreeMap$EntryIterator";
 
 const JSON_LIMIT: usize = 256 * 1024;
 const JSON_DEPTH: usize = 32;
@@ -129,6 +137,8 @@ fn json_vm(vm: &mut Vm, value: &Json) -> Result<Value> {
         let object = vm.named(class, &text)?;
         if matches!(value, Json::Number(_)) && class == JSON_PRIMITIVE {
             vm.set(object, "#lazy_number", I(1))?;
+            let number_text = vm.string(&text)?;
+            vm.set(object, "#number_text", number_text)?;
         }
         Ok(object)
     }
@@ -311,12 +321,13 @@ fn json_text(vm: &mut Vm, v: Value) -> Result<Json> {
             Ok(Json::Number(n.into()))
         }
         "java/lang/Float" | "java/lang/Double" => {
-            let n = vm
-                .obj(v)?
-                .get("#value")
-                .map(|x| x.double())
-                .transpose()?
-                .unwrap_or(0.0);
+            let n = match vm.obj(v)?.get("#value") {
+                Some(F(x)) => f64::from(x),
+                Some(D(x)) => x,
+                Some(I(x)) => f64::from(x),
+                Some(J(x)) => x as f64,
+                _ => 0.0,
+            };
             Ok(serde_json::Number::from_f64(n)
                 .map(Json::Number)
                 .unwrap_or(Json::Null))
@@ -474,6 +485,427 @@ fn json_array_ref(vm: &mut Vm, o: Value, index: usize) -> Result<Option<Value>> 
         .into_iter()
         .find(|(existing, _)| existing == &key)
         .map(|(_, child)| child))
+}
+
+fn view_parent(vm: &Vm, o: Value) -> Result<Value> {
+    Ok(vm.obj(o)?.get("#parent").unwrap_or(Null))
+}
+
+fn view_keys(vm: &mut Vm, parent: Value) -> Result<Vec<String>> {
+    match json_value(vm, parent)? {
+        Json::Object(map) => Ok(map.keys().cloned().collect()),
+        _ => Err(vm.exception("java/lang/IllegalStateException")),
+    }
+}
+
+fn view_set(vm: &mut Vm, parent: Value, class: &str) -> Result<Value> {
+    let view = vm.alloc(class)?;
+    vm.set(view, "#parent", parent)?;
+    Ok(view)
+}
+
+fn view_entry_object(vm: &mut Vm, parent: Value, key: &str) -> Result<Value> {
+    let entry = vm.alloc(VIEW_ENTRY)?;
+    let key_value = vm.string(key)?;
+    vm.set(entry, "#parent", parent)?;
+    vm.set(entry, "#key", key_value)?;
+    Ok(entry)
+}
+
+fn view_iterator_object(vm: &mut Vm, parent: Value, kind: &str) -> Result<Value> {
+    let iterator = vm.alloc(VIEW_ITERATOR)?;
+    let kind_value = vm.string(kind)?;
+    vm.set(iterator, "#parent", parent)?;
+    vm.set(iterator, "#kind", kind_value)?;
+    vm.set(iterator, "#index", I(0))?;
+    Ok(iterator)
+}
+
+fn view_put(vm: &mut Vm, parent: Value, key: &str, value: Value) -> Result<Value> {
+    let old_ref = json_member_ref(vm, parent, key)?;
+    let json = json_text(vm, value)?;
+    let mut map = json_object_mut(vm, parent)?;
+    let old = map.insert(key.to_owned(), json);
+    json_set(vm, parent, &Json::Object(map))?;
+    if is_json_element_value(vm, value) {
+        json_refs_set(vm, parent, key, value)?;
+    } else {
+        json_refs_remove(vm, parent, key)?;
+    }
+    if let Some(child) = old_ref {
+        Ok(child)
+    } else {
+        match old {
+            Some(value) => json_vm(vm, &value),
+            None => Ok(Null),
+        }
+    }
+}
+
+fn view_remove_key(vm: &mut Vm, parent: Value, key: &str) -> Result<Option<Value>> {
+    let old_ref = json_member_ref(vm, parent, key)?;
+    let mut map = json_object_mut(vm, parent)?;
+    let old = map.remove(key);
+    json_set(vm, parent, &Json::Object(map))?;
+    json_refs_remove(vm, parent, key)?;
+    if let Some(child) = old_ref {
+        Ok(Some(child))
+    } else {
+        match old {
+            Some(value) => Ok(Some(json_vm(vm, &value)?)),
+            None => Ok(None),
+        }
+    }
+}
+
+fn view_clear(vm: &mut Vm, parent: Value) -> Result<()> {
+    json_set(vm, parent, &Json::Object(serde_json::Map::new()))?;
+    json_refs_store(vm, parent, &[])?;
+    Ok(())
+}
+
+fn view_contains_value(vm: &mut Vm, parent: Value, needle: Value) -> Result<bool> {
+    let needle = json_text(vm, needle)?;
+    for key in view_keys(vm, parent)? {
+        let value = json_member_value(vm, parent, &key)?;
+        let value = json_text(vm, value)?;
+        if json_equals(&value, &needle) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn view_entry_parts(vm: &mut Vm, entry: Value) -> Result<Option<(String, Value)>> {
+    if entry == Null || !matches!(entry, Ref(_)) {
+        return Ok(None);
+    }
+    let class = vm.kind(entry)?.to_owned();
+    if class == VIEW_ENTRY {
+        let key = vm.obj(entry)?.get("#key").unwrap_or(Null);
+        if key == Null {
+            return Ok(None);
+        }
+        let key = vm.text(key)?.to_owned();
+        let parent = view_parent(vm, entry)?;
+        let value = json_member_value(vm, parent, &key)?;
+        return Ok(Some((key, value)));
+    }
+    if class == "java/util/Map$Entry" {
+        let elements = vm.obj(entry)?.elements.clone();
+        if elements.len() < 2 {
+            return Ok(None);
+        }
+        let key = vm.display(elements[0])?;
+        return Ok(Some((key, elements[1])));
+    }
+    Ok(None)
+}
+
+fn view_entry_equals(vm: &mut Vm, entry: Value, other: Value) -> Result<bool> {
+    let Some((left_key, left_value)) = view_entry_parts(vm, entry)? else {
+        return Ok(false);
+    };
+    let Some((right_key, right_value)) = view_entry_parts(vm, other)? else {
+        return Ok(false);
+    };
+    if left_key != right_key {
+        return Ok(false);
+    }
+    let left = json_text(vm, left_value)?;
+    let right = json_text(vm, right_value)?;
+    Ok(json_equals(&left, &right))
+}
+
+fn view_entry_hash(vm: &mut Vm, entry: Value) -> Result<i32> {
+    let Some((key, value)) = view_entry_parts(vm, entry)? else {
+        return Ok(0);
+    };
+    let value = json_text(vm, value)?;
+    Ok(java_string_hash(&key) ^ json_hash(&value))
+}
+
+fn view_map_to_string(vm: &mut Vm, parent: Value) -> Result<String> {
+    let mut parts = Vec::new();
+    for key in view_keys(vm, parent)? {
+        let value = json_member_value(vm, parent, &key)?;
+        parts.push(format!("{key}={}", vm.display(value)?));
+    }
+    Ok(format!("{{{}}}", parts.join(", ")))
+}
+
+fn view_set_to_string(vm: &mut Vm, parent: Value, class: &str) -> Result<String> {
+    let mut parts = Vec::new();
+    for key in view_keys(vm, parent)? {
+        match class {
+            VIEW_ENTRY_SET => {
+                let value = json_member_value(vm, parent, &key)?;
+                parts.push(format!("{key}={}", vm.display(value)?));
+            }
+            VIEW_KEY_SET => parts.push(key),
+            VIEW_VALUES => {
+                let value = json_member_value(vm, parent, &key)?;
+                parts.push(vm.display(value)?);
+            }
+            _ => {}
+        }
+    }
+    Ok(format!("[{}]", parts.join(", ")))
+}
+
+fn view_for_each(
+    h: &mut Host,
+    vm: &mut Vm,
+    parent: Value,
+    class: &str,
+    consumer: Value,
+) -> Result<()> {
+    for key in view_keys(vm, parent)? {
+        if json_member(vm, parent, &key)?.is_none() {
+            continue;
+        }
+        match class {
+            VIEW_MAP => {
+                let key_value = vm.string(&key)?;
+                let value = json_member_value(vm, parent, &key)?;
+                vm.apply(h, consumer, &[key_value, value])?;
+            }
+            VIEW_ENTRY_SET => {
+                let entry = view_entry_object(vm, parent, &key)?;
+                vm.apply(h, consumer, &[entry])?;
+            }
+            VIEW_KEY_SET => {
+                let key_value = vm.string(&key)?;
+                vm.apply(h, consumer, &[key_value])?;
+            }
+            VIEW_VALUES => {
+                let value = json_member_value(vm, parent, &key)?;
+                vm.apply(h, consumer, &[value])?;
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+fn gson_view_binding(
+    h: &mut Host,
+    vm: &mut Vm,
+    m: &Method,
+    o: Value,
+    a: &[Value],
+) -> Result<Option<Value>> {
+    if o == Null || !matches!(o, Ref(_)) {
+        return Ok(None);
+    }
+    let class = vm.kind(o)?.to_owned();
+    if !class.starts_with("com/google/gson/internal/LinkedTreeMap") {
+        return Ok(None);
+    }
+    let n = m.name.as_str();
+    let parent = view_parent(vm, o)?;
+    let value = match class.as_str() {
+        VIEW_MAP => match (n, a) {
+            ("size", []) => I(view_keys(vm, parent)?.len() as i32),
+            ("isEmpty", []) => I(view_keys(vm, parent)?.is_empty() as i32),
+            ("get", [key]) => {
+                let key = vm.text(*key)?.to_owned();
+                json_member_value(vm, parent, &key)?
+            }
+            ("put", [key, value]) => {
+                let key = vm.text(*key)?.to_owned();
+                view_put(vm, parent, &key, *value)?
+            }
+            ("remove", [key]) => {
+                let key = vm.text(*key)?.to_owned();
+                view_remove_key(vm, parent, &key)?.unwrap_or(Null)
+            }
+            ("containsKey", [key]) => {
+                let key = vm.text(*key)?.to_owned();
+                I(json_member(vm, parent, &key)?.is_some() as i32)
+            }
+            ("containsValue", [value]) => I(view_contains_value(vm, parent, *value)? as i32),
+            ("keySet", []) => view_set(vm, parent, VIEW_KEY_SET)?,
+            ("values", []) => view_set(vm, parent, VIEW_VALUES)?,
+            ("entrySet", []) => view_set(vm, parent, VIEW_ENTRY_SET)?,
+            ("clear", []) => {
+                view_clear(vm, parent)?;
+                Void
+            }
+            ("toString", []) => {
+                let text = view_map_to_string(vm, parent)?;
+                vm.string(&text)?
+            }
+            ("forEach", [consumer]) => {
+                view_for_each(h, vm, parent, VIEW_MAP, *consumer)?;
+                Void
+            }
+            ("putAll", [map]) => {
+                let elements = vm.obj(*map)?.elements.clone();
+                for pair in elements.chunks_exact(2) {
+                    let key = vm.display(pair[0])?;
+                    view_put(vm, parent, &key, pair[1])?;
+                }
+                Void
+            }
+            _ => return Ok(None),
+        },
+        VIEW_ENTRY_SET | VIEW_KEY_SET | VIEW_VALUES => match (n, a) {
+            ("size", []) => I(view_keys(vm, parent)?.len() as i32),
+            ("isEmpty", []) => I(view_keys(vm, parent)?.is_empty() as i32),
+            ("iterator", []) => {
+                let kind = match class.as_str() {
+                    VIEW_ENTRY_SET => "entries",
+                    VIEW_KEY_SET => "keys",
+                    _ => "values",
+                };
+                view_iterator_object(vm, parent, kind)?
+            }
+            ("contains", [item]) => {
+                let found = match class.as_str() {
+                    VIEW_ENTRY_SET => {
+                        if let Some((key, value)) = view_entry_parts(vm, *item)? {
+                            match json_member(vm, parent, &key)? {
+                                Some(current) => {
+                                    let left = json_text(vm, value)?;
+                                    json_equals(&current, &left)
+                                }
+                                None => false,
+                            }
+                        } else {
+                            false
+                        }
+                    }
+                    VIEW_KEY_SET => {
+                        let key = vm.text(*item)?.to_owned();
+                        json_member(vm, parent, &key)?.is_some()
+                    }
+                    _ => view_contains_value(vm, parent, *item)?,
+                };
+                I(found as i32)
+            }
+            ("remove", [item]) => {
+                let removed = match class.as_str() {
+                    VIEW_ENTRY_SET => {
+                        if let Some((key, value)) = view_entry_parts(vm, *item)? {
+                            let matches = match json_member(vm, parent, &key)? {
+                                Some(current) => {
+                                    let left = json_text(vm, value)?;
+                                    json_equals(&current, &left)
+                                }
+                                None => false,
+                            };
+                            if matches {
+                                view_remove_key(vm, parent, &key)?.is_some()
+                            } else {
+                                false
+                            }
+                        } else {
+                            false
+                        }
+                    }
+                    VIEW_KEY_SET => {
+                        let key = vm.text(*item)?.to_owned();
+                        view_remove_key(vm, parent, &key)?.is_some()
+                    }
+                    _ => {
+                        let needle = json_text(vm, *item)?;
+                        let mut removed = false;
+                        for key in view_keys(vm, parent)? {
+                            let value = json_member_value(vm, parent, &key)?;
+                            let value = json_text(vm, value)?;
+                            if json_equals(&value, &needle) {
+                                view_remove_key(vm, parent, &key)?;
+                                removed = true;
+                                break;
+                            }
+                        }
+                        removed
+                    }
+                };
+                I(removed as i32)
+            }
+            ("clear", []) => {
+                view_clear(vm, parent)?;
+                Void
+            }
+            ("toString", []) => {
+                let text = view_set_to_string(vm, parent, &class)?;
+                vm.string(&text)?
+            }
+            ("forEach", [consumer]) => {
+                view_for_each(h, vm, parent, &class, *consumer)?;
+                Void
+            }
+            _ => return Ok(None),
+        },
+        VIEW_ENTRY => match (n, a) {
+            ("getKey", []) => vm.obj(o)?.get("#key").unwrap_or(Null),
+            ("getValue", []) => {
+                let key = vm.obj(o)?.get("#key").unwrap_or(Null);
+                if key == Null {
+                    Null
+                } else {
+                    let key = vm.text(key)?.to_owned();
+                    json_member_value(vm, parent, &key)?
+                }
+            }
+            ("setValue", [value]) => {
+                let key = vm.obj(o)?.get("#key").unwrap_or(Null);
+                if key == Null {
+                    return Err(vm.exception("java/lang/IllegalStateException"));
+                }
+                let key = vm.text(key)?.to_owned();
+                view_put(vm, parent, &key, *value)?
+            }
+            ("toString", []) => {
+                let key = vm.obj(o)?.get("#key").unwrap_or(Null);
+                let key = if key == Null { String::new() } else { vm.text(key)?.to_owned() };
+                let value = json_member_value(vm, parent, &key)?;
+                let text = format!("{key}={}", vm.display(value)?);
+                vm.string(&text)?
+            }
+            ("equals", [other]) => I(view_entry_equals(vm, o, *other)? as i32),
+            ("hashCode", []) => I(view_entry_hash(vm, o)?),
+            _ => return Ok(None),
+        },
+        VIEW_ITERATOR => match (n, a) {
+            ("hasNext", []) => {
+                let index = vm.obj(o)?.get("#index").unwrap_or(I(0)).int()?.max(0) as usize;
+                I((index < view_keys(vm, parent)?.len()) as i32)
+            }
+            ("next", []) => {
+                let index = vm.obj(o)?.get("#index").unwrap_or(I(0)).int()?.max(0) as usize;
+                let keys = view_keys(vm, parent)?;
+                if index >= keys.len() {
+                    return Err(vm.exception("java/util/NoSuchElementException"));
+                }
+                let key = keys[index].clone();
+                vm.set(o, "#index", I((index + 1) as i32))?;
+                let kind = vm.obj(o)?.get("#kind").unwrap_or(Null);
+                let kind = if kind == Null { "entries".to_owned() } else { vm.text(kind)?.to_owned() };
+                match kind.as_str() {
+                    "keys" => vm.string(&key)?,
+                    "values" => json_member_value(vm, parent, &key)?,
+                    _ => view_entry_object(vm, parent, &key)?,
+                }
+            }
+            ("remove", []) => {
+                let index = vm.obj(o)?.get("#index").unwrap_or(I(0)).int()?.max(0) as usize;
+                if index == 0 {
+                    return Err(vm.exception("java/lang/IllegalStateException"));
+                }
+                let keys = view_keys(vm, parent)?;
+                let key = keys.get(index - 1).cloned().ok_or_else(|| vm.exception("java/lang/IllegalStateException"))?;
+                view_remove_key(vm, parent, &key)?;
+                vm.set(o, "#index", I((index - 1) as i32))?;
+                Void
+            }
+            _ => return Ok(None),
+        },
+        _ => return Ok(None),
+    };
+    Ok(Some(value))
 }
 
 fn json_primitive_number(vm: &mut Vm, value: &Json) -> Result<Value> {
@@ -823,25 +1255,93 @@ fn json_primitive_equals(left: &Json, right: &Json) -> bool {
     }
 }
 
-fn json_primitive_hash(value: &Json) -> i32 {
-    match value {
-        Json::Bool(b) => if *b { 1231 } else { 1237 },
-        Json::String(s) => java_string_hash(s),
+fn long_hash(value: i64) -> i32 {
+    let bits = value as u64;
+    (bits ^ (bits >> 32)) as i32
+}
+
+fn double_hash(value: f64) -> i32 {
+    let bits = if value.is_nan() {
+        0x7ff8_0000_0000_0000u64
+    } else {
+        value.to_bits()
+    };
+    (bits ^ (bits >> 32)) as i32
+}
+
+fn parse_big_integer_low64(text: &str) -> i64 {
+    let text = text.trim();
+    let (negative, digits) = match text.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, text.strip_prefix('+').unwrap_or(text)),
+    };
+    let mut value = 0u64;
+    for byte in digits.bytes() {
+        if !byte.is_ascii_digit() {
+            return 0;
+        }
+        value = value.wrapping_mul(10).wrapping_add(u64::from(byte - b'0'));
+    }
+    if negative {
+        (0u64.wrapping_sub(value)) as i64
+    } else {
+        value as i64
+    }
+}
+
+fn json_primitive_hash(vm: &mut Vm, o: Value) -> Result<i32> {
+    let obj = vm.obj(o)?;
+    if let Some(class_value) = obj.get("#number_class") {
+        let class = vm.text(class_value)?.to_owned();
+        let text = obj
+            .get("#number_text")
+            .and_then(|value| vm.text(value).ok())
+            .unwrap_or("")
+            .to_owned();
+        match class.as_str() {
+            "java/lang/Integer"
+            | "java/lang/Long"
+            | "java/lang/Short"
+            | "java/lang/Byte"
+            | "java/math/BigInteger" => {
+                let value = text
+                    .parse::<i64>()
+                    .unwrap_or_else(|_| parse_big_integer_low64(&text));
+                return Ok(long_hash(value));
+            }
+            "java/lang/Float" | "java/lang/Double" => {
+                let value = if let Some(bits) = obj.get("#number_bits").and_then(|v| v.long().ok()) {
+                    f64::from_bits(bits as u64)
+                } else {
+                    text.parse::<f64>().unwrap_or(0.0)
+                };
+                return Ok(double_hash(value));
+            }
+            "java/math/BigDecimal" | LAZILY_PARSED_NUMBER => {
+                let value = text.parse::<f64>().unwrap_or(0.0);
+                return Ok(double_hash(value));
+            }
+            _ => {}
+        }
+    }
+    if obj.get("#lazy_number").map_or(0, |value| value.int().unwrap_or(0)) != 0 {
+        if let Json::Number(number) = json_value(vm, o)? {
+            return Ok(double_hash(number.as_f64().unwrap_or(0.0)));
+        }
+    }
+    let value = json_value(vm, o)?;
+    Ok(match value {
+        Json::Bool(b) => if b { 1231 } else { 1237 },
+        Json::String(s) => java_string_hash(&s),
         Json::Number(n) => {
             if let Some(i) = n.as_i64() {
-                if let Ok(v) = i32::try_from(i) {
-                    v
-                } else {
-                    (i ^ (i >> 32)) as i32
-                }
+                long_hash(i)
             } else {
-                let f = n.as_f64().unwrap_or(0.0);
-                let bits = f.to_bits();
-                (bits ^ (bits >> 32)) as i32
+                double_hash(n.as_f64().unwrap_or(0.0))
             }
         }
-        _ => 0,
-    }
+        _ => 31,
+    })
 }
 
 fn json_parse_text(vm: &mut Vm, text: &str) -> Result<Value> {
@@ -1008,13 +1508,13 @@ fn tokenize_json(input: &str, lenient: bool) -> std::result::Result<Vec<Token>, 
     tokenize_json_with_limit(input, lenient, JSON_DEPTH)
 }
 
-fn tokenize_json_with_limit(
+fn tokenize_json_with_limit_partial(
     input: &str,
     lenient: bool,
     depth_limit: usize,
-) -> std::result::Result<Vec<Token>, String> {
+) -> (Vec<Token>, Option<String>) {
     if input.len() > JSON_LIMIT {
-        return Err("json limit".into());
+        return (Vec::new(), Some("json limit".into()));
     }
     let mut parser = TokenParser {
         input,
@@ -1025,23 +1525,41 @@ fn tokenize_json_with_limit(
     };
     let mut tokens = Vec::new();
     loop {
-        parser.skip_ws_comments()?;
+        if let Err(error) = parser.skip_ws_comments() {
+            return (tokens, Some(error));
+        }
         if parser.at_end() {
             break;
         }
-        parser.parse_value(&mut tokens)?;
+        if let Err(error) = parser.parse_value(&mut tokens) {
+            return (tokens, Some(error));
+        }
         if tokens.len() > MAX_TOKENS {
-            return Err("json token limit".into());
+            return (tokens, Some("json token limit".into()));
         }
         if !lenient {
-            parser.skip_ws_comments()?;
+            if let Err(error) = parser.skip_ws_comments() {
+                return (tokens, Some(error));
+            }
             if !parser.at_end() {
-                return Err("Did not consume the entire document".into());
+                return (tokens, Some("Did not consume the entire document".into()));
             }
             break;
         }
     }
-    Ok(tokens)
+    (tokens, None)
+}
+
+fn tokenize_json_with_limit(
+    input: &str,
+    lenient: bool,
+    depth_limit: usize,
+) -> std::result::Result<Vec<Token>, String> {
+    let (tokens, error) = tokenize_json_with_limit_partial(input, lenient, depth_limit);
+    match error {
+        Some(error) => Err(error),
+        None => Ok(tokens),
+    }
 }
 
 struct TokenParser<'a> {
@@ -1510,12 +2028,6 @@ fn reader_tokens(vm: &Vm, reader: Value) -> Result<Vec<Token>> {
 
 fn ensure_reader_tokens(vm: &mut Vm, reader: Value) -> Result<()> {
     if vm.obj(reader)?.get("#tokenized").map_or(0, |v| v.int().unwrap_or(0)) != 0 {
-        if let Some(error) = vm.obj(reader)?.get("#error") {
-            if error != Null {
-                let _ = vm.text(error)?;
-                return Err(vm.exception(MALFORMED_JSON_EXCEPTION));
-            }
-        }
         return Ok(());
     }
     let input = vm
@@ -1530,24 +2042,15 @@ fn ensure_reader_tokens(vm: &mut Vm, reader: Value) -> Result<()> {
         .get("#nestingLimit")
         .map_or(JSON_DEPTH as i32, |v| v.int().unwrap_or(JSON_DEPTH as i32))
         .clamp(1, JSON_DEPTH as i32) as usize;
-    let result = tokenize_json_with_limit(&input, lenient, nesting_limit);
-    match result {
-        Ok(tokens) => {
-            let bytes = encode_tokens(&tokens)?;
-            vm.obj_mut(reader)?.bytes = bytes;
-            vm.set(reader, "#tokenized", I(1))?;
-            vm.set(reader, "#error", Null)?;
-        }
-        Err(message) => {
-            let error = vm.string(&message)?;
-            vm.set(reader, "#tokenized", I(1))?;
-            vm.set(reader, "#error", error)?;
-        }
-    }
-    if let Some(error) = vm.obj(reader)?.get("#error") {
-        if error != Null {
-            return Err(vm.exception(MALFORMED_JSON_EXCEPTION));
-        }
+    let (tokens, error) = tokenize_json_with_limit_partial(&input, lenient, nesting_limit);
+    let bytes = encode_tokens(&tokens)?;
+    vm.obj_mut(reader)?.bytes = bytes;
+    vm.set(reader, "#tokenized", I(1))?;
+    if let Some(message) = error {
+        let error = vm.string(&message)?;
+        vm.set(reader, "#error", error)?;
+    } else {
+        vm.set(reader, "#error", Null)?;
     }
     Ok(())
 }
@@ -1558,10 +2061,21 @@ fn reader_peek_token(vm: &mut Vm, reader: Value) -> Result<Option<Token>> {
         return Err(vm.exception("java/lang/IllegalStateException"));
     }
     let offset = vm.obj(reader)?.get("#offset").unwrap_or(I(0)).int()?.max(0) as usize;
-    let bytes = &vm.obj(reader)?.bytes;
-    match decode_token_at(bytes, offset) {
+    let next = {
+        let bytes = &vm.obj(reader)?.bytes;
+        decode_token_at(bytes, offset)
+    };
+    match next {
         Some((kind, text, _)) => Ok(Some(Token { kind, text })),
-        None => Ok(None),
+        None => {
+            if let Some(error) = vm.obj(reader)?.get("#error") {
+                if error != Null {
+                    let _ = vm.text(error)?;
+                    return Err(vm.exception(MALFORMED_JSON_EXCEPTION));
+                }
+            }
+            Ok(None)
+        }
     }
 }
 
@@ -1577,6 +2091,12 @@ fn reader_consume_token(vm: &mut Vm, reader: Value) -> Result<Option<Token>> {
         decode_token_at(bytes, offset)
     };
     let Some((kind, text, next_offset)) = next else {
+        if let Some(error) = vm.obj(reader)?.get("#error") {
+            if error != Null {
+                let _ = vm.text(error)?;
+                return Err(vm.exception(MALFORMED_JSON_EXCEPTION));
+            }
+        }
         return Ok(None);
     };
     let before = reader_path_at(vm, reader, index)?;
@@ -2093,6 +2613,7 @@ fn enum_ordinal(class: &str, name: &str) -> usize {
         ],
         LONG_SERIALIZATION_POLICY => &["DEFAULT", "STRING"],
         TO_NUMBER_POLICY => &["DOUBLE", "LAZILY_PARSED_NUMBER", "LONG_OR_DOUBLE", "BIG_DECIMAL"],
+        FILTER_RESULT => &["ALLOW", "INDECISIVE", "BLOCK_INACCESSIBLE", "BLOCK_ALL"],
         _ => &[],
     };
     names.iter().position(|candidate| *candidate == name).unwrap_or(0)
@@ -2222,6 +2743,30 @@ pub(super) fn field(vm: &mut Vm, f: &Method) -> Result<Option<Value>> {
         }
         (FORMATTING_STYLE, "COMPACT") => formatting_style(vm, "", "\n", false)?,
         (FORMATTING_STYLE, "PRETTY") => formatting_style(vm, "  ", "\n", true)?,
+        (FILTER_RESULT, name)
+            if matches!(
+                name,
+                "ALLOW" | "INDECISIVE" | "BLOCK_INACCESSIBLE" | "BLOCK_ALL"
+            ) =>
+        {
+            intern_enum(vm, FILTER_RESULT, name, enum_ordinal(FILTER_RESULT, name))?
+        }
+        (REFLECTION_ACCESS_FILTER, name)
+            if matches!(
+                name,
+                "BLOCK_INACCESSIBLE_JAVA"
+                    | "BLOCK_ALL_JAVA"
+                    | "BLOCK_ALL_ANDROID"
+                    | "BLOCK_ALL_PLATFORM"
+            ) =>
+        {
+            let value = vm.intern(REFLECTION_ACCESS_FILTER, name)?;
+            if vm.obj(value)?.get("#builtin").is_none() {
+                let builtin = vm.string(name)?;
+                vm.set(value, "#builtin", builtin)?;
+            }
+            value
+        }
         _ => return Ok(None),
     };
     Ok(Some(v))
@@ -2235,6 +2780,9 @@ pub(super) fn binding(
     o: Value,
     a: &[Value],
 ) -> Result<Option<Value>> {
+    if let Some(v) = gson_view_binding(h, vm, m, o, a)? {
+        return Ok(Some(v));
+    }
     let c = m.owner.as_str();
     let n = m.name.as_str();
     let v = match (c, n, a) {
@@ -2435,43 +2983,17 @@ pub(super) fn binding(
                 }
             }
         }
-        (JSON_OBJECT, "keySet", []) => {
-            let mut keys = Vec::new();
-            if let Json::Object(map) = json_value(vm, o)? {
-                for key in map.keys() {
-                    keys.push(vm.string(key)?);
-                }
-            }
-            vm.sequence("java/util/Set", &keys)?
-        }
-        (JSON_OBJECT, "entrySet", []) => {
-            let mut entries = Vec::new();
-            if let Json::Object(map) = json_value(vm, o)? {
-                for (key, value) in map {
-                    let k = vm.string(&key)?;
-                    let v = json_vm(vm, &value)?;
-                    let entry = vm.sequence("java/util/Map$Entry", &[k, v])?;
-                    entries.push(entry);
-                }
-            }
-            vm.sequence("java/util/Set", &entries)?
-        }
-        (JSON_OBJECT, "asMap", []) => {
-            let mut values = Vec::new();
-            if let Json::Object(map) = json_value(vm, o)? {
-                for (key, value) in map {
-                    values.push(vm.string(&key)?);
-                    values.push(json_vm(vm, &value)?);
-                }
-            }
-            vm.sequence("java/util/LinkedHashMap", &values)?
-        }
+        (JSON_OBJECT, "keySet", []) => view_set(vm, o, VIEW_KEY_SET)?,
+        (JSON_OBJECT, "entrySet", []) => view_set(vm, o, VIEW_ENTRY_SET)?,
+        (JSON_OBJECT, "asMap", []) => view_set(vm, o, VIEW_MAP)?,
         (JSON_OBJECT, "forEach", [consumer]) => {
-            let map = json_object_mut(vm, o)?;
-            for (key, item) in map {
-                let key = vm.string(&key)?;
-                let value = json_vm(vm, &item)?;
-                vm.apply(h, *consumer, &[key, value])?;
+            for key in view_keys(vm, o)? {
+                if json_member(vm, o, &key)?.is_none() {
+                    continue;
+                }
+                let key_value = vm.string(&key)?;
+                let value = json_member_value(vm, o, &key)?;
+                vm.apply(h, *consumer, &[key_value, value])?;
             }
             Void
         }
@@ -2697,24 +3219,68 @@ pub(super) fn binding(
                 _ => Json::String(vm.display(*value)?),
             };
             json_set(vm, o, &json)?;
-            if let Ref(_) = value {
-                if let Ok(class) = vm.kind(*value).map(str::to_owned) {
-                    if matches!(
-                        class.as_str(),
-                        "java/lang/Integer"
-                            | "java/lang/Long"
-                            | "java/lang/Short"
-                            | "java/lang/Byte"
-                            | "java/lang/Float"
-                            | "java/lang/Double"
-                            | "java/math/BigDecimal"
-                            | "java/math/BigInteger"
-                            | LAZILY_PARSED_NUMBER
-                    ) {
-                        let class_value = vm.string(&class)?;
-                        vm.set(o, "#number_class", class_value)?;
+            let mut number_class = None;
+            let mut number_text = None;
+            let mut number_bits = None;
+            match value {
+                I(v) => {
+                    number_class = Some("java/lang/Integer".to_owned());
+                    number_text = Some(v.to_string());
+                }
+                J(v) => {
+                    number_class = Some("java/lang/Long".to_owned());
+                    number_text = Some(v.to_string());
+                }
+                F(v) => {
+                    number_class = Some("java/lang/Float".to_owned());
+                    number_text = Some(java_float_string(*v));
+                    number_bits = Some(f64::from(*v).to_bits() as i64);
+                }
+                D(v) => {
+                    number_class = Some("java/lang/Double".to_owned());
+                    number_text = Some(java_double_string(*v));
+                    number_bits = Some(v.to_bits() as i64);
+                }
+                Ref(_) => {
+                    if let Ok(class) = vm.kind(*value).map(str::to_owned) {
+                        if matches!(
+                            class.as_str(),
+                            "java/lang/Integer"
+                                | "java/lang/Long"
+                                | "java/lang/Short"
+                                | "java/lang/Byte"
+                                | "java/lang/Float"
+                                | "java/lang/Double"
+                                | "java/math/BigDecimal"
+                                | "java/math/BigInteger"
+                                | LAZILY_PARSED_NUMBER
+                        ) {
+                            number_text = Some(value_as_number_text(vm, *value)?);
+                            if matches!(class.as_str(), "java/lang/Float" | "java/lang/Double") {
+                                let value = value_as_f64(vm, *value)?;
+                                let value = if class == "java/lang/Float" {
+                                    f64::from(value as f32)
+                                } else {
+                                    value
+                                };
+                                number_bits = Some(value.to_bits() as i64);
+                            }
+                            number_class = Some(class);
+                        }
                     }
                 }
+                _ => {}
+            }
+            if let Some(class) = number_class {
+                let class_value = vm.string(&class)?;
+                vm.set(o, "#number_class", class_value)?;
+            }
+            if let Some(text) = number_text {
+                let text_value = vm.string(&text)?;
+                vm.set(o, "#number_text", text_value)?;
+            }
+            if let Some(bits) = number_bits {
+                vm.set(o, "#number_bits", J(bits))?;
             }
             Void
         }
@@ -2738,10 +3304,18 @@ pub(super) fn binding(
             let right = json_value(vm, *other)?;
             I(json_primitive_equals(&left, &right) as i32)
         }
-        (JSON_PRIMITIVE, "hashCode", []) => I(json_primitive_hash(&json_value(vm, o)?)),
+        (JSON_PRIMITIVE, "hashCode", []) => I(json_primitive_hash(vm, o)?),
         (JSON_PRIMITIVE, "deepCopy", []) => {
-            let value = json_value(vm, o)?;
-            json_vm(vm, &value)?
+            let copy = vm.alloc(JSON_PRIMITIVE)?;
+            let text = vm.obj(o)?.text.clone();
+            vm.obj_mut(copy)?.text = text;
+            let fields = vm.obj(o)?.fields.clone();
+            for key in ["#number_class", "#number_text", "#number_bits", "#lazy_number"] {
+                if let Some(value) = fields.get(key) {
+                    vm.set(copy, key, *value)?;
+                }
+            }
+            copy
         }
         (JSON_NULL, "<init>", _) => {
             vm.obj_mut(o)?.text = "null".into();
@@ -5624,6 +6198,113 @@ fn builtin_kind(h: &Host, vm: &Vm, ty: &JType) -> &'static str {
     }
 }
 
+fn builtin_filter_result(name: &str, class_name: &str) -> &'static str {
+    let java = class_name.starts_with("java.") || class_name.starts_with("javax.");
+    let android = class_name.starts_with("android.") || class_name.starts_with("androidx.");
+    let platform = android
+        || class_name.starts_with("kotlin.")
+        || class_name.starts_with("kotlinx.")
+        || class_name.starts_with("scala.");
+    match name {
+        "BLOCK_INACCESSIBLE_JAVA" => {
+            if java { "BLOCK_INACCESSIBLE" } else { "INDECISIVE" }
+        }
+        "BLOCK_ALL_JAVA" => {
+            if java { "BLOCK_ALL" } else { "INDECISIVE" }
+        }
+        "BLOCK_ALL_ANDROID" => {
+            if java || android { "BLOCK_ALL" } else { "INDECISIVE" }
+        }
+        "BLOCK_ALL_PLATFORM" => {
+            if platform { "BLOCK_ALL" } else { "INDECISIVE" }
+        }
+        _ => "INDECISIVE",
+    }
+}
+
+fn reflection_filter_result(
+    h: &mut Host,
+    vm: &mut Vm,
+    gson: Value,
+    class_name: &str,
+) -> Result<u8> {
+    let filters = list_get(vm, gson, "#reflectionFilters");
+    for filter in filters {
+        if filter == Null {
+            continue;
+        }
+        let builtin = vm
+            .obj(filter)?
+            .get("#builtin")
+            .and_then(|value| vm.text(value).ok())
+            .map(str::to_owned);
+        let result_name = if let Some(name) = builtin {
+            builtin_filter_result(&name, class_name).to_owned()
+        } else {
+            let class = vm.kind(filter)?.to_owned();
+            let desc = find_method_desc(
+                vm,
+                &class,
+                "check",
+                1,
+                Some("Ljava/lang/Class;"),
+                Some(")Lcom/google/gson/ReflectionAccessFilter$FilterResult;"),
+            )
+            .unwrap_or_else(|| {
+                "(Ljava/lang/Class;)Lcom/google/gson/ReflectionAccessFilter$FilterResult;".into()
+            });
+            let class_value = vm.intern("java/lang/Class", class_name)?;
+            let result = vm.call(
+                h,
+                filter,
+                &Method::new(&class, "check", &desc),
+                &[class_value],
+            )?;
+            enum_name_of(vm, result)?
+        };
+        match result_name.as_str() {
+            "INDECISIVE" => continue,
+            "ALLOW" => return Ok(0),
+            "BLOCK_INACCESSIBLE" => return Ok(1),
+            "BLOCK_ALL" => return Ok(2),
+            _ => return Err(Error::new(format!("invalid ReflectionAccessFilter result {result_name}"))),
+        }
+    }
+    Ok(0)
+}
+
+fn class_is_public(vm: &Vm, class: &str) -> bool {
+    let mut current = class.to_owned();
+    for _ in 0..32 {
+        let Some(access) = vm.classes.class_access(&current) else {
+            return false;
+        };
+        if access & 0x0001 == 0 {
+            return false;
+        }
+        match vm.classes.enclosing_class(&current) {
+            Some(enclosing) if !enclosing.is_empty() => current = enclosing.to_owned(),
+            _ => return true,
+        }
+    }
+    false
+}
+
+fn field_is_accessible(vm: &Vm, meta: &FieldMeta) -> bool {
+    meta.access & 0x0001 != 0 && class_is_public(vm, &meta.declaring)
+}
+
+fn constructor_is_accessible(vm: &Vm, class: &str) -> bool {
+    if !class_is_public(vm, class) {
+        return false;
+    }
+    vm.classes.file(class).is_some_and(|file| {
+        file.methods
+            .iter()
+            .any(|method| method.name == "<init>" && method.descriptor == "()V" && method.access & 0x0001 != 0)
+    })
+}
+
 fn resolve_default_adapter(
     h: &mut Host,
     vm: &mut Vm,
@@ -5631,6 +6312,17 @@ fn resolve_default_adapter(
     ty: &JType,
 ) -> Result<Value> {
     let kind = builtin_kind(h, vm, ty);
+    if kind == "reflective" {
+        let filter = reflection_filter_result(h, vm, gson, &ty.raw_name())?;
+        if filter == 2 {
+            return Err(vm.exception(JSON_IO_EXCEPTION));
+        }
+        let adapter = host_adapter(vm, gson, kind, ty)?;
+        if filter == 1 {
+            vm.set(adapter, "#block_inaccessible", I(1))?;
+        }
+        return Ok(adapter);
+    }
     host_adapter(vm, gson, kind, ty)
 }
 
@@ -5858,7 +6550,7 @@ fn adapter_write(
             if value == Null {
                 return writer_null(vm, writer);
             }
-            return builtin_write(h, vm, gson, &builtin, ty, writer, value);
+            return builtin_write(h, vm, gson, adapter, &builtin, ty, writer, value);
         }
         if obj.get("#serializer").is_some() || obj.get("#deserializer").is_some() {
             if value == Null {
@@ -5915,7 +6607,7 @@ fn adapter_read(
         }
         if let Some(builtin) = builtin {
             let builtin = vm.text(builtin)?.to_owned();
-            return builtin_read(h, vm, gson, &builtin, ty, reader);
+            return builtin_read(h, vm, gson, adapter, &builtin, ty, reader);
         }
         if has_serializer || deserializer != Null {
             if deserializer != Null {
@@ -6623,7 +7315,13 @@ fn instance_creator_for(
     Ok(None)
 }
 
-fn construct_instance(h: &mut Host, vm: &mut Vm, gson: Value, raw: &str) -> Result<Value> {
+fn construct_instance(
+    h: &mut Host,
+    vm: &mut Vm,
+    gson: Value,
+    raw: &str,
+    block_inaccessible: bool,
+) -> Result<Value> {
     if let Some(creator) = instance_creator_for(h, vm, gson, &JType::class(raw))? {
         return Ok(creator);
     }
@@ -6633,7 +7331,13 @@ fn construct_instance(h: &mut Host, vm: &mut Vm, gson: Value, raw: &str) -> Resu
             .file(raw)
             .is_some_and(|file| file.methods.iter().any(|m| m.name == "<init>" && m.descriptor == "()V"));
         if has_default {
+            if block_inaccessible && !constructor_is_accessible(vm, raw) {
+                return Err(vm.exception(JSON_IO_EXCEPTION));
+            }
             return vm.construct(h, raw, "()V", &[]);
+        }
+        if block_inaccessible {
+            return Err(vm.exception(JSON_IO_EXCEPTION));
         }
         if config_int(vm, gson, "#useJdkUnsafe", 1) != 0 {
             return vm.alloc(raw);
@@ -6657,6 +7361,7 @@ fn serialize_reflective(
     h: &mut Host,
     vm: &mut Vm,
     gson: Value,
+    adapter: Value,
     ty: &JType,
     writer: Value,
     value: Value,
@@ -6665,6 +7370,7 @@ fn serialize_reflective(
         return writer_null(vm, writer);
     }
     let raw = ty.raw_name();
+    let block_inaccessible = config_int(vm, adapter, "#block_inaccessible", 0) != 0;
     if class_excluded(h, vm, gson, &raw, true)? {
         return writer_null(vm, writer);
     }
@@ -6693,6 +7399,9 @@ fn serialize_reflective(
     for meta in fields {
         if field_excluded(h, vm, gson, &meta, true)? {
             continue;
+        }
+        if block_inaccessible && !field_is_accessible(vm, &meta) {
+            return Err(vm.exception(JSON_IO_EXCEPTION));
         }
         let name = field_serialized_name(h, vm, gson, &meta)?;
         let field_value = vm
@@ -6724,10 +7433,12 @@ fn deserialize_reflective(
     h: &mut Host,
     vm: &mut Vm,
     gson: Value,
+    adapter: Value,
     ty: &JType,
     reader: Value,
 ) -> Result<Value> {
     let raw = ty.raw_name();
+    let block_inaccessible = config_int(vm, adapter, "#block_inaccessible", 0) != 0;
     if class_excluded(h, vm, gson, &raw, false)? {
         reader_skip_value(vm, reader)?;
         return Ok(Null);
@@ -6749,11 +7460,14 @@ fn deserialize_reflective(
         return Err(vm.exception(JSON_SYNTAX_EXCEPTION));
     }
     reader_consume_token(vm, reader)?;
-    let object = construct_instance(h, vm, gson, &raw)?;
+    let object = construct_instance(h, vm, gson, &raw, block_inaccessible)?;
     let mut fields = HashMap::new();
     for meta in class_fields_meta(vm, &raw) {
         if field_excluded(h, vm, gson, &meta, false)? {
             continue;
+        }
+        if block_inaccessible && !field_is_accessible(vm, &meta) {
+            return Err(vm.exception(JSON_IO_EXCEPTION));
         }
         let primary = field_serialized_name(h, vm, gson, &meta)?;
         fields.entry(primary).or_insert_with(|| meta.clone());
@@ -6848,6 +7562,7 @@ fn builtin_write(
     h: &mut Host,
     vm: &mut Vm,
     gson: Value,
+    adapter: Value,
     kind: &str,
     ty: &JType,
     writer: Value,
@@ -7031,7 +7746,7 @@ fn builtin_write(
                 writer_end(vm, writer, 0)
             }
         }
-        "reflective" => serialize_reflective(h, vm, gson, ty, writer, value),
+        "reflective" => serialize_reflective(h, vm, gson, adapter, ty, writer, value),
         "date" => {
             let millis = vm.obj(value)?.get("#millis").map_or(0, |v| v.long().unwrap_or(0));
             let pattern = config_value(vm, gson, "#datePattern");
@@ -7189,6 +7904,7 @@ fn builtin_read(
     h: &mut Host,
     vm: &mut Vm,
     gson: Value,
+    adapter: Value,
     kind: &str,
     ty: &JType,
     reader: Value,
@@ -7435,7 +8151,7 @@ fn builtin_read(
             };
             vm.sequence(class, &values)
         }
-        "reflective" => deserialize_reflective(h, vm, gson, ty, reader),
+        "reflective" => deserialize_reflective(h, vm, gson, adapter, ty, reader),
         "date" => {
             let text = reader_next_string(vm, reader)?;
             let pattern = config_value(vm, gson, "#datePattern");
@@ -7983,7 +8699,36 @@ fn binding_gson_extra(
         (GSON, "serializeNulls", []) => I((config_int(vm, o, "#serializeNulls", 0) != 0) as i32),
         (GSON, "htmlSafe", []) => I((config_int(vm, o, "#htmlSafe", 1) != 0) as i32),
         (GSON, "fieldNamingStrategy", []) => config_value(vm, o, "#fieldNamingStrategy"),
-        (GSON, "toString", []) => vm.string("Gson")?,
+        (GSON, "toString", []) => {
+            let serialize_nulls = config_int(vm, o, "#serializeNulls", 0) != 0;
+            let factories = list_get(vm, o, "#factories");
+            let mut factory_texts = Vec::new();
+            for factory in factories {
+                if factory != Null {
+                    let text = vm
+                        .display(factory)
+                        .or_else(|_| vm.kind(factory).map(str::to_owned))?;
+                    factory_texts.push(text);
+                }
+            }
+            let creators = list_get(vm, o, "#instanceCreators");
+            let mut creator_texts = Vec::new();
+            for pair in creators.chunks_exact(2) {
+                let key = vm
+                    .display(pair[0])
+                    .or_else(|_| vm.kind(pair[0]).map(str::to_owned))?;
+                let value = vm
+                    .display(pair[1])
+                    .or_else(|_| vm.kind(pair[1]).map(str::to_owned))?;
+                creator_texts.push(format!("{key}={value}"));
+            }
+            let text = format!(
+                "{{serializeNulls:{serialize_nulls},factories:[{}],instanceCreators:{{{}}}}}",
+                factory_texts.join(", "),
+                creator_texts.join(", ")
+            );
+            vm.string(&text)?
+        }
         (GSON_BUILDER, "<init>", _) => {
             gson_defaults(vm, o)?;
             Void
