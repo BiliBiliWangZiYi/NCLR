@@ -1,0 +1,397 @@
+diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
+index 5167b4a9..1e9ef66d 100644
+--- a/abi/nclr-wire-contract.json
++++ b/abi/nclr-wire-contract.json
+@@ -58,7 +58,7 @@
+     "crates/horizon-mod-api-gen/src/surface/wire_forms.rs": "c657e56ec23889c4d1ecdcfd4aa2dbcf7a3319d140cca2b4482787056c062ae6",
+     "crates/horizon-mod-api-gen/src/wire/append.rs": "699b60fbf2231b7a182f0ee27b6a17ac7a1854d07403e321ef5aad1c0423d2d0",
+     "crates/horizon-mod-api-gen/src/wire/borrowed.rs": "886d570ad909aad2e890d4d52c82147e63919aeda2a0e142ac7b29bc0578fcca",
+-    "crates/horizon-mod-api-gen/src/wire/calls.rs": "f96bf751bab0f35a58ab61e04f8fda00fcc45b1a95be92e0332744c59efef260",
++    "crates/horizon-mod-api-gen/src/wire/calls.rs": "79582000f66e207d67dbaadea797a6ef5237764bfcd3d0086b37483560e8952d",
+     "crates/horizon-mod-api-gen/src/wire/host.rs": "ac7c43cd1d43218bf610396c069a7850c2833fca1cf230bb98991192356151fb",
+     "abi/nclr-call-adapters.json": "30c293fb450132417cd35946ce98937b3b9ee9a18603da3611458741df71096e",
+     "crates/horizon-mod-wasm/src/calls.rs": "9cd315c892569e0cd09680169c0b218a558dd53ea77a7fa0795e4b3f641d090a",
+@@ -1473,7 +1473,7 @@
+     "crates/horizon-mod-vocab/src/host/items.rs": "6ca994b498357fb5463b5777d4d854a7a3bcac29292818b64080c93f032fc626",
+     "crates/horizon-mod-vocab/src/host/keys.rs": "e64e6d07b21c88a76fce9c634a630f959a9d24e29b2bde19952eac95d2b95b51",
+     "crates/horizon-mod-vocab/src/host/level_features.rs": "6030913bb1998725c84213778a5ae06b870e6b7cc51217c7966a77de07393ca4",
+-    "crates/horizon-mod-vocab/src/host/levels.rs": "e550fbd63c781c39893929b0b7003385a0f6b1c612dababd5f3b180c04f3aeba",
++    "crates/horizon-mod-vocab/src/host/levels.rs": "5a0350a67d8a56f75f78362bd2aa5e91583d914d96e98ff8df45c8ae62974823",
+     "crates/horizon-mod-vocab/src/host/living.rs": "1176153dba4f9bea7923a470ede65979669f0e5c4d3d7d7806efd4786d88c1db",
+     "crates/horizon-mod-vocab/src/host/math.rs": "08234b4cd61d1c418454d91c530d1f5e0acda00e750f6edc806048d8df2e3a5d",
+     "crates/horizon-mod-vocab/src/host/media.rs": "64d7c6a0b07f0d6f85d3c0a353926d9d884ce18773815a034f84e10096292c64",
+@@ -1760,7 +1760,7 @@
+     "crates/horizon-client/src/game/native_hooks/mod_event.rs": "5a4271eb7212d69987672dad5e602c2cd7d9ced286c68a1f0af83ba8523d0243",
+     "crates/horizon-mod-vocab/src/host/nclr_lan.rs": "a3fc54ddeef607a86c2dfab7d4414a17ddeb2b291573329a2a45e07fbd54cfee"
+   },
+-  "generated_host_sha256": "d31378cd65fbcb4aa4093e06c28ee5e19d88ec8a9f0bc7bb714148b4ae315f75",
++  "generated_host_sha256": "5f8ab928b9ccfd3bab464d3feb6f00f3099d6463fd7a4ca20b0a075fe128ba5e",
+   "imports": [
+     {
+       "id": 0,
+@@ -12306,6 +12306,11 @@
+       "id": 2108,
+       "owner": "ServerHost",
+       "method": "nclr_lan_set_online_mode"
++    },
++    {
++      "id": 2109,
++      "owner": "Host",
++      "method": "register_declarative_feature_type"
+     }
+   ],
+   "exports": [
+diff --git a/crates/horizon-client/src/game/modding/declarative_feature_types.rs b/crates/horizon-client/src/game/modding/declarative_feature_types.rs
+new file mode 100644
+index 00000000..f04952ca
+--- /dev/null
++++ b/crates/horizon-client/src/game/modding/declarative_feature_types.rs
+@@ -0,0 +1,228 @@
++//! Declarative worldgen feature types usable by wasm mods: `boulder` (a spherical replacement
++//! blob) and `ore` (a random-walk vein), decoded from the feature JSON at world load and placed
++//! on worldgen workers without calling back into the guest.
++use horizon_world::worldgen::mod_features::{
++    ModFeature, ModFeatureRandom, ModFeatureType, ModFeatureWorld,
++};
++use horizon_world::registry::BlockStateId;
++use serde_json::Value;
++use std::sync::Arc;
++
++#[derive(Clone, Copy, Debug)]
++pub(super) enum DeclarativeKind {
++    Boulder,
++    Ore,
++}
++
++impl DeclarativeKind {
++    pub(super) fn parse(name: &str) -> Option<Self> {
++        match name {
++            "boulder" => Some(Self::Boulder),
++            "ore" => Some(Self::Ore),
++            _ => None,
++        }
++    }
++}
++
++pub(super) struct DeclarativeFeatureType {
++    kind: DeclarativeKind,
++}
++
++impl DeclarativeFeatureType {
++    pub(super) fn new(kind: DeclarativeKind) -> Self {
++        Self { kind }
++    }
++}
++
++fn string_list(value: Option<&Value>) -> Result<Option<Vec<String>>, String> {
++    let Some(value) = value else { return Ok(None) };
++    match value {
++        Value::String(s) if !s.is_empty() => Ok(Some(vec![s.clone()])),
++        Value::Array(items) => {
++            let mut out = Vec::with_capacity(items.len());
++            for item in items {
++                let Some(s) = item.as_str().filter(|s| !s.is_empty()) else {
++                    return Err("replace entries must be non-empty block id strings".into());
++                };
++                out.push(s.to_owned());
++            }
++            Ok(Some(out))
++        }
++        _ => Err("replace must be a block id string or an array of strings".into()),
++    }
++}
++
++impl ModFeatureType for DeclarativeFeatureType {
++    fn decode(&self, json: &str) -> Result<Arc<dyn ModFeature>, String> {
++        let value: Value = serde_json::from_str(json).map_err(|e| format!("feature JSON: {e}"))?;
++        let object = value
++            .as_object()
++            .ok_or("feature JSON must be an object")?;
++        let block = object
++            .get("block")
++            .or_else(|| object.get("state"))
++            .and_then(Value::as_str)
++            .filter(|s| !s.is_empty())
++            .ok_or("declarative feature needs a non-empty `block` or `state`")?;
++        let block = block.split('[').next().unwrap_or(block).to_owned();
++        let size = object
++            .get("size")
++            .or_else(|| object.get("radius"))
++            .map(|v| {
++                v.as_i64()
++                    .ok_or_else(|| "size/radius must be an integer".to_owned())
++            })
++            .transpose()?
++            .unwrap_or(match self.kind {
++                DeclarativeKind::Boulder => 4,
++                DeclarativeKind::Ore => 8,
++            });
++        let (min, max) = match self.kind {
++            DeclarativeKind::Boulder => (1, 32),
++            DeclarativeKind::Ore => (1, 64),
++        };
++        if !(min..=max).contains(&size) {
++            return Err(format!("size {size} is outside {min}..={max}"));
++        }
++        let replace = string_list(object.get("replace"))?.unwrap_or_else(|| match self.kind {
++            DeclarativeKind::Boulder => vec!["minecraft:air".to_owned()],
++            DeclarativeKind::Ore => vec![
++                "minecraft:stone".to_owned(),
++                "minecraft:deepslate".to_owned(),
++                "minecraft:netherrack".to_owned(),
++                "minecraft:end_stone".to_owned(),
++            ],
++        });
++        Ok(Arc::new(DeclarativeFeature {
++            kind: self.kind,
++            block,
++            replace,
++            size: size as i32,
++        }))
++    }
++}
++
++struct DeclarativeFeature {
++    kind: DeclarativeKind,
++    block: String,
++    replace: Vec<String>,
++    size: i32,
++}
++
++struct ReplaceSet {
++    states: Vec<BlockStateId>,
++    tags: Vec<String>,
++    any_non_air: bool,
++    air: Option<BlockStateId>,
++}
++
++impl ReplaceSet {
++    fn resolve(world: &dyn ModFeatureWorld, specs: &[String]) -> Self {
++        let registry = world.registry();
++        let mut states = Vec::new();
++        let mut tags = Vec::new();
++        let mut missing = false;
++        for spec in specs {
++            if let Some(tag) = spec.strip_prefix('#') {
++                tags.push(tag.to_owned());
++            } else if let Some(state) = registry.and_then(|r| r.default_state(spec)) {
++                states.push(state);
++            } else {
++                missing = true;
++            }
++        }
++        // A replace list that names only missing blocks matches nothing; an explicit empty
++        // list (`replace: []`) means any non-air block.
++        let any_non_air = specs.is_empty() && !missing;
++        Self {
++            states,
++            tags,
++            any_non_air,
++            air: registry.and_then(|r| r.default_state("minecraft:air")),
++        }
++    }
++
++    fn matches(&self, world: &mut dyn ModFeatureWorld, pos: [i32; 3], current: BlockStateId) -> bool {
++        if self.any_non_air {
++            return Some(current) != self.air;
++        }
++        if self.states.contains(&current) {
++            return true;
++        }
++        self.tags
++            .iter()
++            .any(|tag| world.block_in_tag(pos, tag).unwrap_or(false))
++    }
++}
++
++impl ModFeature for DeclarativeFeature {
++    fn place(
++        &self,
++        world: &mut dyn ModFeatureWorld,
++        random: &mut dyn ModFeatureRandom,
++        origin: [i32; 3],
++    ) -> Result<bool, String> {
++        let state = world
++            .registry()
++            .and_then(|r| r.default_state(&self.block))
++            .ok_or_else(|| format!("unknown block {:?}", self.block))?;
++        let replace = ReplaceSet::resolve(world, &self.replace);
++        let mut placed = false;
++        match self.kind {
++            DeclarativeKind::Boulder => {
++                let r = self.size;
++                for dx in -r..=r {
++                    for dy in -r..=r {
++                        for dz in -r..=r {
++                            if dx * dx + dy * dy + dz * dz > r * r {
++                                continue;
++                            }
++                            // Break up the sphere edge deterministically with the feature random.
++                            let d2 = dx * dx + dy * dy + dz * dz;
++                            if d2 + 2 * r >= r * r && random.next_int_bound(4) == 0 {
++                                continue;
++                            }
++                            let pos = [origin[0] + dx, origin[1] + dy, origin[2] + dz];
++                            if !world.ensure_can_write(pos) {
++                                continue;
++                            }
++                            let Some(current) = world.block(pos) else {
++                                return Err("feature world read failed".into());
++                            };
++                            if current != state
++                                && replace.matches(world, pos, current)
++                                && world.set_block(pos, state, 3)
++                            {
++                                placed = true;
++                            }
++                        }
++                    }
++                }
++            }
++            DeclarativeKind::Ore => {
++                let mut pos = origin;
++                for _ in 0..self.size {
++                    if world.ensure_can_write(pos) {
++                        let Some(current) = world.block(pos) else {
++                            return Err("feature world read failed".into());
++                        };
++                        if current != state
++                            && replace.matches(world, pos, current)
++                            && world.set_block(pos, state, 3)
++                        {
++                            placed = true;
++                        }
++                    }
++                    let axis = random.next_int_bound(3);
++                    let step = if random.next_boolean() { 1 } else { -1 };
++                    match axis {
++                        0 => pos[0] += step,
++                        1 => pos[1] += step,
++                        _ => pos[2] += step,
++                    }
++                }
++            }
++        }
++        Ok(placed)
++    }
++}
+\ No newline at end of file
+diff --git a/crates/horizon-client/src/game/modding/native_level_refs.rs b/crates/horizon-client/src/game/modding/native_level_refs.rs
+index c0c79150..20a5444d 100644
+--- a/crates/horizon-client/src/game/modding/native_level_refs.rs
++++ b/crates/horizon-client/src/game/modding/native_level_refs.rs
+@@ -45,6 +45,21 @@ impl Game<'_> {
+         entries.insert(block.to_owned(), target);
+         true
+     }
++    /// Register a wasm-usable declarative feature type (`boulder` or `ore`).
++    pub(super) fn register_declarative_feature_type(&self, name: &str, kind: &str) -> bool {
++        if name.is_empty() || !name.contains(':') || name.starts_with("minecraft:") {
++            return false;
++        }
++        let Some(kind) = crate::game::declarative_feature_types::DeclarativeKind::parse(kind)
++        else {
++            return false;
++        };
++        let ty = crate::game::declarative_feature_types::DeclarativeFeatureType::new(kind);
++        horizon_world::worldgen::mod_features::install_runtime_mod_feature_type(
++            name,
++            std::sync::Arc::new(ty),
++        )
++    }
+ }
+ 
+ /// A box as a save's `BB` stores it: `[min_x, min_y, min_z, max_x, max_y, max_z]`.
+diff --git a/crates/horizon-mod-api-gen/src/wire/calls.rs b/crates/horizon-mod-api-gen/src/wire/calls.rs
+index 370b8942..a0392b03 100644
+--- a/crates/horizon-mod-api-gen/src/wire/calls.rs
++++ b/crates/horizon-mod-api-gen/src/wire/calls.rs
+@@ -1658,6 +1658,7 @@ pub(super) const APPENDED_IMPORTS: &[(&str, &str)] = &[
+     ("ClientHost", "global_model_files"),
+     ("ClientHost", "read_global_model_file"),
+     ("Host", "register_portal_block"),
++    ("Host", "register_declarative_feature_type"),
+     ("ServerHost", "nclr_lan_online_mode"),
+     ("ServerHost", "nclr_lan_set_online_mode"),
+ ];
+diff --git a/crates/horizon-mod-vocab/src/host/levels.rs b/crates/horizon-mod-vocab/src/host/levels.rs
+index 5a7c31d0..b01bd18d 100644
+--- a/crates/horizon-mod-vocab/src/host/levels.rs
++++ b/crates/horizon-mod-vocab/src/host/levels.rs
+@@ -28,6 +28,22 @@ pub trait LevelsHost {
+     /// block registry. Re-registering a block replaces its destination.
+     #[access(WorldOnly)]
+     fn register_portal_block(&self, block: &str, destination: &str) -> bool;
++    /// Side: both.
++    /// Register a declarative worldgen feature type usable by a wasm mod's data pack features
++    /// (`"type": "mymod:boulder"`). Supported kinds:
++    /// - `"boulder"`: a deterministic spherical replacement blob. Config fields: `block` (or
++    ///   `state`) block id, optional `size`/`radius` 1..=32 (default 4), optional `replace`
++    ///   (block id string or array; default `["minecraft:air"]`; entries starting with `#` are
++    ///   block tags; an empty array matches any non-air block).
++    /// - `"ore"`: a deterministic random-walk vein. Config fields: `block` (or `state`),
++    ///   optional `size` 1..=64 (default 8), optional `replace` (default stone/deepslate/
++    ///   netherrack/end_stone).
++    ///
++    /// The type is decoded on the worldgen workers without calling the guest; feature JSON is
++    /// decoded when the world loads, so register before opening a world that uses it. Returns
++    /// false for an invalid/empty/`minecraft:` id, an unknown kind, or a duplicate id.
++    #[access(WorldOnly)]
++    fn register_declarative_feature_type(&self, name: &str, kind: &str) -> bool;
+ }
+ /// The handles' reads of the `levels` area, implemented by the game and reached through [`Backend`].
+ // hidden: a handle's backend, reached through `Backend`; mods call the handle, never this trait
+diff --git a/crates/horizon-world/src/worldgen/mod_features.rs b/crates/horizon-world/src/worldgen/mod_features.rs
+index 2b7f2383..18af9ffa 100644
+--- a/crates/horizon-world/src/worldgen/mod_features.rs
++++ b/crates/horizon-world/src/worldgen/mod_features.rs
+@@ -84,6 +84,40 @@ pub type ModFeatureTypes = BTreeMap<String, Arc<dyn ModFeatureType>>;
+ 
+ static MOD_FEATURE_TYPES: OnceLock<ModFeatureTypes> = OnceLock::new();
+ static EMPTY: ModFeatureTypes = BTreeMap::new();
++static RUNTIME_TYPES: std::sync::OnceLock<std::sync::Mutex<BTreeMap<String, Arc<dyn ModFeatureType>>>> =
++    std::sync::OnceLock::new();
++
++/// Registers a feature type after startup installation (for example a wasm mod's declarative
++/// type). Built-in/native registrations already installed take precedence, and an empty,
++/// `minecraft:` or duplicate runtime id is refused.
++pub fn install_runtime_mod_feature_type(id: &str, ty: Arc<dyn ModFeatureType>) -> bool {
++    if id.is_empty() || id.starts_with("minecraft:") || !id.contains(':') {
++        return false;
++    }
++    if mod_feature_types().contains_key(id) {
++        return false;
++    }
++    let Ok(mut map) = RUNTIME_TYPES
++        .get_or_init(|| std::sync::Mutex::new(BTreeMap::new()))
++        .lock()
++    else {
++        return false;
++    };
++    if map.contains_key(id) {
++        return false;
++    }
++    map.insert(id.to_owned(), ty);
++    true
++}
++
++fn lookup_mod_feature_type(id: &str) -> Option<Arc<dyn ModFeatureType>> {
++    if let Some(ty) = mod_feature_types().get(id) {
++        return Some(ty.clone());
++    }
++    RUNTIME_TYPES
++        .get()
++        .and_then(|map| map.lock().ok().and_then(|map| map.get(id).cloned()))
++}
+ 
+ #[cfg(test)]
+ thread_local! {
+@@ -137,7 +171,7 @@ impl ModFeatureDefinition {
+         if id.starts_with("minecraft:") {
+             return None;
+         }
+-        let ty = mod_feature_types().get(id)?;
++        let ty = lookup_mod_feature_type(id)?;
+         Some(
+             ty.decode(json)
+                 .map(|feature| Self {
