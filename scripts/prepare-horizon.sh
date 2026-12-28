@@ -256,6 +256,8 @@ cp "$ROOT/tools/fabric/game.rs" \
 # before cargo gets a chance to build it.
 ( cd "$HORIZON_DIR" && python3 "$ROOT/scripts/check-media-abi.py" . )
 
+python3 "$ROOT/scripts/check-voice-contract.py" "$HORIZON_DIR"
+
 # The experimental touch sprites are embedded by the renderer at build time.
 mkdir -p "$HORIZON_DIR/crates/horizon-client-render/src/touch/assets"
 cp -R "$ROOT/assets/bedrock-touch/." "$HORIZON_DIR/crates/horizon-client-render/src/touch/assets/"

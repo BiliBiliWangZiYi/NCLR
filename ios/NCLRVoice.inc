@@ -242,23 +242,80 @@ void svc_end(uint64_t token) {
       svcStop();
   });
 }
+static UIViewController *svcPresenter(void);
+static void svcDisable(uint64_t token) {
+  if (svcToken == token) {
+    nclr_voice_denied(token);
+    svcStop();
+  }
+}
+static void svcOpen(uint64_t token, BOOL granted) {
+  if (!nclr_voice_live(token))
+    return;
+  if (!granted || UIApplication.sharedApplication.applicationState !=
+                      UIApplicationStateActive) {
+    nclr_voice_denied(token);
+    return;
+  }
+  svcToken = token;
+  if (!svcStartQueues()) {
+    svcDisable(token);
+    return;
+  }
+  NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+  NSOperationQueue *main = NSOperationQueue.mainQueue;
+  svcRouteObserver = [center
+      addObserverForName:AVAudioSessionRouteChangeNotification
+                  object:nil
+                   queue:main
+              usingBlock:^(NSNotification *note) {
+                if (token != svcToken)
+                  return;
+                NSUInteger reason =
+                    [note.userInfo[AVAudioSessionRouteChangeReasonKey]
+                        unsignedIntegerValue];
+                if (reason ==
+                        AVAudioSessionRouteChangeReasonNewDeviceAvailable ||
+                    reason ==
+                        AVAudioSessionRouteChangeReasonOldDeviceUnavailable) {
+                  svcHardwareStop();
+                  if (!svcStartQueues())
+                    svcDisable(token);
+                }
+              }];
+  svcInterruptObserver =
+      [center addObserverForName:AVAudioSessionInterruptionNotification
+                          object:nil
+                           queue:main
+                      usingBlock:^(NSNotification *note) {
+                        if ([note.userInfo[AVAudioSessionInterruptionTypeKey]
+                                unsignedIntegerValue] ==
+                            AVAudioSessionInterruptionTypeBegan)
+                          svcDisable(token);
+                      }];
+  svcObserver =
+      [center addObserverForName:UIApplicationWillResignActiveNotification
+                          object:nil
+                           queue:main
+                      usingBlock:^(NSNotification *note) {
+                        svcDisable(token);
+                      }];
+}
+static void svcPermission(uint64_t token) {
+  if (!nclr_voice_live(token))
+    return;
+  [AVAudioSession.sharedInstance requestRecordPermission:^(BOOL granted) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+      svcOpen(token, granted);
+    });
+  }];
+}
 void svc_begin(uint64_t token) {
   dispatch_async(dispatch_get_main_queue(), ^{
     if (!nclr_voice_live(token))
       return;
     svcStop();
-    UIWindow *window = nil;
-    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
-      if (scene.activationState != UISceneActivationStateForegroundActive ||
-          ![scene isKindOfClass:UIWindowScene.class])
-        continue;
-      for (UIWindow *w in ((UIWindowScene *)scene).windows)
-        if (w.isKeyWindow)
-          window = w;
-    }
-    UIViewController *vc = window.rootViewController;
-    while (vc.presentedViewController)
-      vc = vc.presentedViewController;
+    UIViewController *vc = svcPresenter();
     if (!vc) {
       nclr_voice_denied(token);
       return;
@@ -266,123 +323,23 @@ void svc_begin(uint64_t token) {
     UIAlertController *alert = [UIAlertController
         alertControllerWithTitle:@"启用本次语音聊天？"
                          message:
-                             @"语音模块将打开麦克风和扬声器。按住说话时，声音会"
-                             @"发给当前服务器。只为信任的模组和服务器开启。"
+                             @"开启后将采集麦克风声音。默认按住才发送，自由麦需"
+                             @"要另行确认。请只为信任的模组和服务器开启。"
                   preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"取消"
                                               style:UIAlertActionStyleCancel
                                             handler:^(UIAlertAction *a) {
                                               nclr_voice_denied(token);
                                             }]];
-    [alert addAction:[UIAlertAction
-                         actionWithTitle:@"启用"
-                                   style:UIAlertActionStyleDefault
-                                 handler:^(UIAlertAction *a) {
-                                   if (!nclr_voice_live(token))
-                                     return;
-                                   [AVAudioSession
-                                           .sharedInstance requestRecordPermission:
-                                                               ^(BOOL granted) {
-                                                                 dispatch_async(dispatch_get_main_queue(),
-                                                                                ^{
-                                                                                  if (!nclr_voice_live(
-                                                                                          token))
-                                                                                    return;
-                                                                                  if (!granted ||
-                                                                                      UIApplication
-                                                                                              .sharedApplication
-                                                                                              .applicationState !=
-                                                                                          UIApplicationStateActive) {
-                                                                                    nclr_voice_denied(
-                                                                                        token);
-                                                                                    return;
-                                                                                  }
-                                                                                  svcToken =
-                                                                                      token;
-                                                                                  if (!svcStartQueues()) {
-                                                                                    svcStop();
-                                                                                    nclr_voice_denied(
-                                                                                        token);
-                                                                                    return;
-                                                                                  }
-                                                                                  svcRouteObserver = [NSNotificationCenter
-                                                                                                          .defaultCenter addObserverForName:
-                                                                                                                             AVAudioSessionRouteChangeNotification
-                                                                                                                                     object:
-                                                                                                                                         nil
-                                                                                                                                      queue:
-                                                                                                                                          NSOperationQueue
-                                                                                                                                              .mainQueue
-                                                                                                                                 usingBlock:
-                                                                                                                                     ^(NSNotification
-                                                                                                                                           *note) {
-                                                                                                                                       if (token !=
-                                                                                                                                           svcToken)
-                                                                                                                                         return;
-                                                                                                                                       NSUInteger reason =
-                                                                                                                                           [note.userInfo
-                                                                                                                                                   [AVAudioSessionRouteChangeReasonKey]
-                                                                                                                                               unsignedIntegerValue];
-                                                                                                                                       if (reason ==
-                                                                                                                                               AVAudioSessionRouteChangeReasonNewDeviceAvailable ||
-                                                                                                                                           reason ==
-                                                                                                                                               AVAudioSessionRouteChangeReasonOldDeviceUnavailable) {
-                                                                                                                                         svcHardwareStop();
-                                                                                                                                         if (!svcStartQueues()) {
-                                                                                                                                           nclr_voice_denied(
-                                                                                                                                               token);
-                                                                                                                                           svcStop();
-                                                                                                                                         }
-                                                                                                                                       }
-                                                                                                                                     }];
-                                                                                  svcInterruptObserver = [NSNotificationCenter
-                                                                                                              .defaultCenter
-                                                                                      addObserverForName:
-                                                                                          AVAudioSessionInterruptionNotification
-                                                                                                  object:
-                                                                                                      nil
-                                                                                                   queue:
-                                                                                                       NSOperationQueue
-                                                                                                           .mainQueue
-                                                                                              usingBlock:^(
-                                                                                                  NSNotification
-                                                                                                      *note) {
-                                                                                                if (token ==
-                                                                                                        svcToken &&
-                                                                                                    [note.userInfo
-                                                                                                            [AVAudioSessionInterruptionTypeKey]
-                                                                                                        unsignedIntegerValue] ==
-                                                                                                        AVAudioSessionInterruptionTypeBegan) {
-                                                                                                  nclr_voice_denied(
-                                                                                                      token);
-                                                                                                  svcStop();
-                                                                                                }
-                                                                                              }];
-                                                                                  svcObserver = [NSNotificationCenter
-                                                                                                     .defaultCenter
-                                                                                      addObserverForName:
-                                                                                          UIApplicationWillResignActiveNotification
-                                                                                                  object:
-                                                                                                      nil
-                                                                                                   queue:
-                                                                                                       NSOperationQueue
-                                                                                                           .mainQueue
-                                                                                              usingBlock:^(
-                                                                                                  NSNotification
-                                                                                                      *note) {
-                                                                                                if (token ==
-                                                                                                    svcToken) {
-                                                                                                  nclr_voice_denied(
-                                                                                                      token);
-                                                                                                  svcStop();
-                                                                                                }
-                                                                                              }];
-                                                                                });
-                                                               }];
-                                 }]];
+    [alert addAction:[UIAlertAction actionWithTitle:@"启用"
+                                              style:UIAlertActionStyleDefault
+                                            handler:^(UIAlertAction *a) {
+                                              svcPermission(token);
+                                            }]];
     [vc presentViewController:alert animated:YES completion:nil];
   });
 }
+
 extern void svc_auto_confirmed(uint64_t);
 extern void svc_group_result(uint64_t, const uint8_t *, const char *,
                              const char *, uint8_t);

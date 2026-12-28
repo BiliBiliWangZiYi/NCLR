@@ -1,3 +1,16 @@
+diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
+index ddae771..70d3909 100644
+--- a/abi/nclr-wire-contract.json
++++ b/abi/nclr-wire-contract.json
+@@ -1754,7 +1754,7 @@
+     "crates/horizon-mod-vocab/src/hooks/placement_input.rs": "064f21b385718ab146b588cec7354832302c08dd57c15c7979bfa3a77098b977",
+     "crates/horizon-mod-vocab/src/hooks/placement_target_input.rs": "7cc28ecabd237eba52fbabbdfeccabda9f8b0abb15755f9c599106215a5c60bb",
+     "crates/horizon-mod-vocab/src/hooks/mod_event.rs": "a025c07fca4c8aaef0860b9a5dbe86e550d2043309bf26c781e0c001ada94863",
+-    "crates/horizon-client/src/game/modding/native_config_files.rs": "7e08c524b51717dc081dd504e89b54e11f3bcb3cdbb1716eb8e3e90d061865e0",
++    "crates/horizon-client/src/game/modding/native_config_files.rs": "9d35310e197c02348581c3f8066ce9c65760e0b6937368a127123052831c8002",
+     "crates/horizon-client/src/game/modding/native_mod_events.rs": "1949d6ac28ff67b4f32186a7bf20dbe0afc56429abcfa9ea07bff4a46cdb819d",
+     "crates/horizon-client/src/game/modding/native_client_session.rs": "0fee8ce765e5cc5713936276f12eb2366041b53b706ef8c426f58fdc4a8ee33c",
+     "crates/horizon-client/src/game/native_hooks/mod_event.rs": "5a4271eb7212d69987672dad5e602c2cd7d9ced286c68a1f0af83ba8523d0243",
 diff --git a/crates/horizon-client-lib/Cargo.toml b/crates/horizon-client-lib/Cargo.toml
 index 9434a88..194ac3a 100644
 --- a/crates/horizon-client-lib/Cargo.toml
