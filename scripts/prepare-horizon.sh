@@ -195,6 +195,7 @@ overlays=(
     fabric-surface-use
     nclr-portal-lan-api
     nclr-lan-login-mode-pin
+    nclr-legacy-linux-std
 )
 patches=()
 for overlay in "${overlays[@]}"; do
