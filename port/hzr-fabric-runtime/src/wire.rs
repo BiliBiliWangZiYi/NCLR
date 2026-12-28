@@ -344,6 +344,41 @@ fn nbt_write_root(vm: &Vm, tag: Value, out: &mut Vec<u8>) -> Result<()> {
     Ok(())
 }
 
+fn nbt_string(vm: &Vm, tag: Value) -> Result<String> {
+    if crate::tag::kind(vm, tag)? != 8 {
+        return Err("expected nbt string".into());
+    }
+    Ok(vm.text(crate::tag::raw(vm, tag)?)?.to_owned())
+}
+
+fn nbt_bool(vm: &Vm, tag: Value) -> Result<bool> {
+    Ok(crate::tag::raw(vm, tag)?.int()? != 0)
+}
+
+fn nbt_list_elements(vm: &Vm, tag: Value) -> Result<Vec<Value>> {
+    if crate::tag::kind(vm, tag)? != 9 {
+        return Err("expected nbt list".into());
+    }
+    let raw = crate::tag::raw(vm, tag)?;
+    Ok(vm.obj(raw)?.elements.clone())
+}
+
+fn nbt_compound_entries(vm: &Vm, tag: Value) -> Result<Vec<(String, Value)>> {
+    if crate::tag::kind(vm, tag)? != 10 {
+        return Err("expected nbt compound".into());
+    }
+    Ok(crate::tag::entries(vm, tag)?
+        .map(|(key, value)| (key.to_owned(), value))
+        .collect())
+}
+
+fn nbt_compound_get(vm: &Vm, tag: Value, key: &str) -> Result<Option<Value>> {
+    Ok(nbt_compound_entries(vm, tag)?
+        .into_iter()
+        .find(|(name, _)| name == key)
+        .map(|(_, value)| value))
+}
+
 fn nbt_component_text(vm: &Vm, tag: Value, depth: u8) -> Result<String> {
     if depth > MAX_DEPTH {
         return Err("component depth".into());
@@ -359,24 +394,432 @@ fn nbt_component_text(vm: &Vm, tag: Value, depth: u8) -> Result<String> {
             out
         }
         10 => {
-            let entries = crate::tag::entries(vm, tag)?
-                .map(|(key, value)| (key.to_owned(), value))
-                .collect::<Vec<_>>();
-            if let Some((_, value)) = entries.iter().find(|(key, _)| key == "text") {
-                nbt_component_text(vm, *value, depth + 1)?
-            } else if let Some((_, value)) = entries.iter().find(|(key, _)| key == "translate") {
-                nbt_component_text(vm, *value, depth + 1)?
+            let entries = nbt_compound_entries(vm, tag)?;
+            let get = |key: &str| {
+                entries
+                    .iter()
+                    .find(|(name, _)| name == key)
+                    .map(|(_, value)| *value)
+            };
+            let mut out = if let Some(value) = get("text") {
+                nbt_component_text(vm, value, depth + 1)?
+            } else if let Some(value) = get("translate") {
+                nbt_component_text(vm, value, depth + 1)?
+            } else if let Some(value) = get("keybind") {
+                nbt_component_text(vm, value, depth + 1)?
+            } else if let Some(value) = get("score") {
+                match nbt_compound_get(vm, value, "name")? {
+                    Some(name) => nbt_component_text(vm, name, depth + 1)?,
+                    None => String::new(),
+                }
+            } else if let Some(value) = get("selector") {
+                nbt_component_text(vm, value, depth + 1)?
+            } else if let Some(value) = get("nbt") {
+                nbt_component_text(vm, value, depth + 1)?
             } else {
                 String::new()
+            };
+            if let Some(extra) = get("extra") {
+                for child in nbt_list_elements(vm, extra)? {
+                    out.push_str(&nbt_component_text(vm, child, depth + 1)?);
+                }
             }
+            out
         }
         _ => String::new(),
     })
 }
 
-fn nbt_component(vm: &mut Vm, tag: Value) -> Result<Value> {
+fn component_arg_from_nbt(vm: &mut Vm, tag: Value) -> Result<Value> {
+    match crate::tag::kind(vm, tag)? {
+        8 => vm.string(&nbt_string(vm, tag)?),
+        1 => {
+            let value = crate::tag::raw(vm, tag)?.int()?;
+            let class = if value == 0 || value == 1 {
+                "java/lang/Boolean"
+            } else {
+                "java/lang/Byte"
+            };
+            let obj = vm.alloc(class)?;
+            vm.set(obj, "#value", I(value))?;
+            Ok(obj)
+        }
+        2 => {
+            let obj = vm.alloc("java/lang/Short")?;
+            vm.set(obj, "#value", I(crate::tag::raw(vm, tag)?.int()?))?;
+            Ok(obj)
+        }
+        3 => {
+            let obj = vm.alloc("java/lang/Integer")?;
+            vm.set(obj, "#value", I(crate::tag::raw(vm, tag)?.int()?))?;
+            Ok(obj)
+        }
+        4 => {
+            let obj = vm.alloc("java/lang/Long")?;
+            vm.set(obj, "#value", J(crate::tag::raw(vm, tag)?.long()?))?;
+            Ok(obj)
+        }
+        5 => {
+            let obj = vm.alloc("java/lang/Float")?;
+            vm.set(obj, "#value", F(crate::tag::raw(vm, tag)?.float()?))?;
+            Ok(obj)
+        }
+        6 => {
+            let obj = vm.alloc("java/lang/Double")?;
+            vm.set(obj, "#value", D(crate::tag::raw(vm, tag)?.double()?))?;
+            Ok(obj)
+        }
+        10 => {
+            let entries = nbt_compound_entries(vm, tag)?;
+            if entries.len() == 1 && entries[0].0.is_empty() {
+                let inner = entries[0].1;
+                let kind = crate::tag::kind(vm, inner)?;
+                let (class, value) = match kind {
+                    1 => {
+                        let value = crate::tag::raw(vm, inner)?.int()?;
+                        (
+                            if value == 0 || value == 1 {
+                                "java/lang/Boolean"
+                            } else {
+                                "java/lang/Byte"
+                            },
+                            I(value),
+                        )
+                    }
+                    2 => ("java/lang/Short", I(crate::tag::raw(vm, inner)?.int()?)),
+                    3 => ("java/lang/Integer", I(crate::tag::raw(vm, inner)?.int()?)),
+                    4 => ("java/lang/Long", J(crate::tag::raw(vm, inner)?.long()?)),
+                    5 => ("java/lang/Float", F(crate::tag::raw(vm, inner)?.float()?)),
+                    6 => ("java/lang/Double", D(crate::tag::raw(vm, inner)?.double()?)),
+                    _ => return Err("invalid translatable argument".into()),
+                };
+                let obj = vm.alloc(class)?;
+                vm.set(obj, "#value", value)?;
+                Ok(obj)
+            } else {
+                component_from_nbt(vm, tag)
+            }
+        }
+        _ => Err("invalid translatable argument".into()),
+    }
+}
+
+fn component_from_nbt(vm: &mut Vm, tag: Value) -> Result<Value> {
     let text = nbt_component_text(vm, tag, 0)?;
-    vm.named("net/minecraft/network/chat/MutableComponent", &text)
+    let component = vm.named("net/minecraft/network/chat/MutableComponent", &text)?;
+    vm.set(component, "#raw", tag)?;
+    if crate::tag::kind(vm, tag)? != 10 {
+        return Ok(component);
+    }
+    let entries = nbt_compound_entries(vm, tag)?;
+    let get = |key: &str| {
+        entries
+            .iter()
+            .find(|(name, _)| name == key)
+            .map(|(_, value)| *value)
+    };
+    if let Some(value) = get("translate") {
+        let key = nbt_string(vm, value)?;
+        let value = vm.string(&key)?;
+        vm.set(component, "#key", value)?;
+    }
+    if let Some(value) = get("fallback") {
+        let fallback = nbt_string(vm, value)?;
+        let value = vm.string(&fallback)?;
+        vm.set(component, "#fallback", value)?;
+    }
+    if let Some(value) = get("with") {
+        let mut args = Vec::new();
+        for item in nbt_list_elements(vm, value)? {
+            args.push(component_arg_from_nbt(vm, item)?);
+        }
+        let array = vm.sequence("[Ljava/lang/Object;", &args)?;
+        vm.set(component, "#args", array)?;
+    }
+    if let Some(value) = get("keybind") {
+        let name = nbt_string(vm, value)?;
+        let value = vm.string(&name)?;
+        vm.set(component, "#keybind", value)?;
+    }
+    if let Some(value) = get("score") {
+        if let Some(name) = nbt_compound_get(vm, value, "name")? {
+            let name = nbt_string(vm, name)?;
+            let value = vm.string(&name)?;
+            vm.set(component, "#score_name", value)?;
+        }
+        if let Some(objective) = nbt_compound_get(vm, value, "objective")? {
+            let objective = nbt_string(vm, objective)?;
+            let value = vm.string(&objective)?;
+            vm.set(component, "#score_objective", value)?;
+        }
+    }
+    if let Some(value) = get("selector") {
+        let selector = nbt_string(vm, value)?;
+        let value = vm.string(&selector)?;
+        vm.set(component, "#selector", value)?;
+    }
+    if let Some(value) = get("nbt") {
+        let path = nbt_string(vm, value)?;
+        let value = vm.string(&path)?;
+        vm.set(component, "#nbt_path", value)?;
+    }
+    if let Some(value) = get("interpret") {
+        vm.set(component, "#nbt_interpret", I(nbt_bool(vm, value)? as i32))?;
+    }
+    if let Some(value) = get("plain") {
+        vm.set(component, "#nbt_plain", I(nbt_bool(vm, value)? as i32))?;
+    }
+    for (key, field) in [
+        ("entity", "#nbt_entity"),
+        ("block", "#nbt_block"),
+        ("storage", "#nbt_storage"),
+    ] {
+        if let Some(value) = get(key) {
+            let text = nbt_string(vm, value)?;
+            let value = vm.string(&text)?;
+            vm.set(component, field, value)?;
+        }
+    }
+    if let Some(value) = get("separator") {
+        let separator = component_from_nbt(vm, value)?;
+        vm.set(component, "#separator", separator)?;
+    }
+    if let Some(value) = get("extra") {
+        let mut siblings = Vec::new();
+        for item in nbt_list_elements(vm, value)? {
+            siblings.push(component_from_nbt(vm, item)?);
+        }
+        let array = vm.sequence("[Lnet/minecraft/network/chat/Component;", &siblings)?;
+        vm.set(component, "#siblings", array)?;
+    }
+    let content = [
+        "text",
+        "translate",
+        "fallback",
+        "with",
+        "keybind",
+        "score",
+        "selector",
+        "nbt",
+        "interpret",
+        "plain",
+        "entity",
+        "block",
+        "storage",
+        "separator",
+        "extra",
+    ];
+    let style_entries: Vec<(String, Value)> = entries
+        .iter()
+        .filter(|(key, _)| !content.contains(&key.as_str()))
+        .cloned()
+        .collect();
+    if !style_entries.is_empty() {
+        let style = crate::tag::make(vm, 10, Null)?;
+        for (key, value) in style_entries {
+            crate::tag::put(vm, style, &key, value)?;
+        }
+        vm.set(component, "#style", style)?;
+    }
+    Ok(component)
+}
+
+fn component_put_string(vm: &mut Vm, compound: Value, key: &str, value: &str) -> Result<()> {
+    let raw = vm.string(value)?;
+    let tag = crate::tag::make(vm, 8, raw)?;
+    crate::tag::put(vm, compound, key, tag)?;
+    Ok(())
+}
+
+fn component_put_bool(vm: &mut Vm, compound: Value, key: &str, value: bool) -> Result<()> {
+    let tag = crate::tag::make(vm, 1, I(value as i32))?;
+    crate::tag::put(vm, compound, key, tag)?;
+    Ok(())
+}
+
+fn component_arg_to_nbt(vm: &mut Vm, arg: Value) -> Result<Value> {
+    let kind = vm.kind(arg).ok();
+    if kind == Some("java/lang/String") {
+        let text = vm.text(arg)?.to_owned();
+        let raw = vm.string(&text)?;
+        return crate::tag::make(vm, 8, raw);
+    }
+    if matches!(
+        kind,
+        Some("net/minecraft/network/chat/MutableComponent" | "net/minecraft/network/chat/Component")
+    ) {
+        return component_to_nbt(vm, arg);
+    }
+    let (tag_kind, raw) = match kind {
+        Some("java/lang/Boolean") => {
+            let value = vm
+                .obj(arg)?
+                .get("#value")
+                .map(|v| v.boolean().unwrap_or(false))
+                .unwrap_or(false);
+            (1u8, I(value as i32))
+        }
+        Some("java/lang/Byte") => (
+            1,
+            I(vm.obj(arg)?.get("#value").map(|v| v.int().unwrap_or(0)).unwrap_or(0)),
+        ),
+        Some("java/lang/Short") => (
+            2,
+            I(vm.obj(arg)?.get("#value").map(|v| v.int().unwrap_or(0)).unwrap_or(0)),
+        ),
+        Some("java/lang/Integer") => (
+            3,
+            I(vm.obj(arg)?.get("#value").map(|v| v.int().unwrap_or(0)).unwrap_or(0)),
+        ),
+        Some("java/lang/Long") => (
+            4,
+            J(vm.obj(arg)?.get("#value").map(|v| v.long().unwrap_or(0)).unwrap_or(0)),
+        ),
+        Some("java/lang/Float") => (
+            5,
+            F(vm.obj(arg)?.get("#value").map(|v| v.float().unwrap_or(0.0)).unwrap_or(0.0)),
+        ),
+        Some("java/lang/Double") => (
+            6,
+            D(vm.obj(arg)?.get("#value").map(|v| v.double().unwrap_or(0.0)).unwrap_or(0.0)),
+        ),
+        _ => match arg {
+            I(value) => (3, I(value)),
+            J(value) => (4, J(value)),
+            F(value) => (5, F(value)),
+            D(value) => (6, D(value)),
+            _ => return Err("invalid translatable argument".into()),
+        },
+    };
+    let inner = crate::tag::make(vm, tag_kind, raw)?;
+    let wrapper = crate::tag::make(vm, 10, Null)?;
+    crate::tag::put(vm, wrapper, "", inner)?;
+    Ok(wrapper)
+}
+
+fn component_to_nbt(vm: &mut Vm, component: Value) -> Result<Value> {
+    if let Some(raw) = vm.obj(component)?.get("#raw") {
+        return Ok(raw);
+    }
+    let obj = vm.obj(component)?;
+    let text = obj.text.clone();
+    let key = obj.get("#key");
+    let fallback = obj.get("#fallback");
+    let args = obj.get("#args");
+    let keybind = obj.get("#keybind");
+    let score_name = obj.get("#score_name");
+    let score_objective = obj.get("#score_objective");
+    let selector = obj.get("#selector");
+    let separator = obj.get("#separator");
+    let nbt_path = obj.get("#nbt_path");
+    let nbt_interpret = obj.get("#nbt_interpret");
+    let nbt_plain = obj.get("#nbt_plain");
+    let nbt_entity = obj.get("#nbt_entity");
+    let nbt_block = obj.get("#nbt_block");
+    let nbt_storage = obj.get("#nbt_storage");
+    let siblings = obj.get("#siblings");
+    let style = obj.get("#style");
+    let color = obj.get("#color");
+    let bold = obj.get("#bold");
+    let has_content = key.is_some()
+        || keybind.is_some()
+        || score_name.is_some()
+        || selector.is_some()
+        || nbt_path.is_some();
+    if !has_content && siblings.is_none() && style.is_none() && color.is_none() && bold.is_none() {
+        let raw = vm.string(&text)?;
+        return crate::tag::make(vm, 8, raw);
+    }
+    let compound = crate::tag::make(vm, 10, Null)?;
+    if let Some(key) = key {
+        let key = vm.text(key)?.to_owned();
+        component_put_string(vm, compound, "translate", &key)?;
+        if let Some(fallback) = fallback {
+            let fallback = vm.text(fallback)?.to_owned();
+            component_put_string(vm, compound, "fallback", &fallback)?;
+        }
+        if let Some(args) = args {
+            let mut items = Vec::new();
+            for arg in vm.obj(args)?.elements.clone() {
+                items.push(component_arg_to_nbt(vm, arg)?);
+            }
+            if !items.is_empty() {
+                let list = vm.sequence("java/util/List", &items)?;
+                let tag = crate::tag::make(vm, 9, list)?;
+                crate::tag::put(vm, compound, "with", tag)?;
+            }
+        }
+    } else if let Some(keybind) = keybind {
+        let keybind = vm.text(keybind)?.to_owned();
+        component_put_string(vm, compound, "keybind", &keybind)?;
+    } else if score_name.is_some() || score_objective.is_some() {
+        let score = crate::tag::make(vm, 10, Null)?;
+        if let Some(name) = score_name {
+            let name = vm.text(name)?.to_owned();
+            component_put_string(vm, score, "name", &name)?;
+        }
+        if let Some(objective) = score_objective {
+            let objective = vm.text(objective)?.to_owned();
+            component_put_string(vm, score, "objective", &objective)?;
+        }
+        crate::tag::put(vm, compound, "score", score)?;
+    } else if let Some(selector) = selector {
+        let selector = vm.text(selector)?.to_owned();
+        component_put_string(vm, compound, "selector", &selector)?;
+        if let Some(separator) = separator {
+            let tag = component_to_nbt(vm, separator)?;
+            crate::tag::put(vm, compound, "separator", tag)?;
+        }
+    } else if let Some(nbt_path) = nbt_path {
+        let nbt_path = vm.text(nbt_path)?.to_owned();
+        component_put_string(vm, compound, "nbt", &nbt_path)?;
+        if nbt_interpret.is_some_and(|v| v.int().unwrap_or(0) != 0) {
+            component_put_bool(vm, compound, "interpret", true)?;
+        }
+        if nbt_plain.is_some_and(|v| v.int().unwrap_or(0) != 0) {
+            component_put_bool(vm, compound, "plain", true)?;
+        }
+        if let Some(separator) = separator {
+            let tag = component_to_nbt(vm, separator)?;
+            crate::tag::put(vm, compound, "separator", tag)?;
+        }
+        for (value, field) in [
+            (nbt_entity, "entity"),
+            (nbt_block, "block"),
+            (nbt_storage, "storage"),
+        ] {
+            if let Some(value) = value {
+                let value = vm.text(value)?.to_owned();
+                component_put_string(vm, compound, field, &value)?;
+            }
+        }
+    } else {
+        component_put_string(vm, compound, "text", &text)?;
+    }
+    if let Some(siblings) = siblings {
+        let mut items = Vec::new();
+        for sibling in vm.obj(siblings)?.elements.clone() {
+            items.push(component_to_nbt(vm, sibling)?);
+        }
+        let list = vm.sequence("java/util/List", &items)?;
+        let tag = crate::tag::make(vm, 9, list)?;
+        crate::tag::put(vm, compound, "extra", tag)?;
+    }
+    if let Some(style) = style {
+        for (key, value) in nbt_compound_entries(vm, style)? {
+            crate::tag::put(vm, compound, &key, value)?;
+        }
+    }
+    if let Some(color) = color {
+        let color = vm.text(color)?.to_owned();
+        component_put_string(vm, compound, "color", &color)?;
+    }
+    if let Some(bold) = bold {
+        if bold.int().unwrap_or(0) != 0 {
+            component_put_bool(vm, compound, "bold", true)?;
+        }
+    }
+    Ok(compound)
 }
 
 fn optional_int(vm: &mut Vm, value: Option<i32>) -> Result<Value> {
@@ -427,7 +870,7 @@ fn scalar(
         let (_, tag) = nbt_read_root(vm, h, src)?;
         return Ok(tag);
     }
-    if name == "OPTIONAL_NBT" || name == "OPTIONAL_COMPOUND_TAG" {
+    if matches!(name, "OPTIONAL_NBT" | "OPTIONAL_COMPOUND_TAG" | "OPTIONAL_TAG") {
         let optional = vm.alloc("java/util/Optional")?;
         let (kind, tag) = nbt_read_root(vm, h, src)?;
         if kind != 0 {
@@ -444,13 +887,13 @@ fn scalar(
     }
     if name == "COMPONENT" {
         let (_, tag) = nbt_read_root(vm, h, src)?;
-        return nbt_component(vm, tag);
+        return component_from_nbt(vm, tag);
     }
     if name == "OPTIONAL_COMPONENT" {
         let optional = vm.alloc("java/util/Optional")?;
         if boolean(src)? {
             let (_, tag) = nbt_read_root(vm, h, src)?;
-            let component = nbt_component(vm, tag)?;
+            let component = component_from_nbt(vm, tag)?;
             vm.set(optional, "#some", component)?;
         }
         return Ok(optional);
@@ -722,14 +1165,12 @@ fn scalar_write(
         let some = vm.obj(x)?.get("#some");
         out.push(some.is_some() as u8);
         if let Some(value) = some {
-            let text = vm.text(value)?.to_owned();
-            let raw = vm.string(&text)?;
-            let tag = crate::tag::make(vm, 8, raw)?;
+            let tag = component_to_nbt(vm, value)?;
             nbt_write_root(vm, tag, out)?;
         }
         return Ok(());
     }
-    if name == "OPTIONAL_NBT" || name == "OPTIONAL_COMPOUND_TAG" {
+    if matches!(name, "OPTIONAL_NBT" | "OPTIONAL_COMPOUND_TAG" | "OPTIONAL_TAG") {
         let some = vm.obj(x)?.get("#some");
         match some {
             Some(value) => {
@@ -751,9 +1192,7 @@ fn scalar_write(
         return Ok(());
     }
     if name == "COMPONENT" {
-        let text = vm.text(x)?.to_owned();
-        let raw = vm.string(&text)?;
-        let tag = crate::tag::make(vm, 8, raw)?;
+        let tag = component_to_nbt(vm, x)?;
         nbt_write_root(vm, tag, out)?;
         return Ok(());
     }
@@ -1384,6 +1823,25 @@ mod tests {
         compound
     }
 
+    fn component_value(vm: &mut Vm, text: &str) -> Value {
+        vm.named("net/minecraft/network/chat/MutableComponent", text)
+            .unwrap()
+    }
+
+    fn string_value(vm: &mut Vm, text: &str) -> Value {
+        vm.string(text).unwrap()
+    }
+
+    fn set_string(vm: &mut Vm, obj: Value, key: &str, text: &str) {
+        let value = vm.string(text).unwrap();
+        vm.set(obj, key, value).unwrap();
+    }
+
+    fn set_component(vm: &mut Vm, obj: Value, key: &str, text: &str) {
+        let value = component_value(vm, text);
+        vm.set(obj, key, value).unwrap();
+    }
+
     fn real_value(vm: &mut Vm, kind: &str, label: &str) -> Value {
         let parse_i32 = || label.parse::<i32>().unwrap();
         let parse_i64 = || label.parse::<i64>().unwrap();
@@ -1515,27 +1973,187 @@ mod tests {
                 }
                 optional
             }
-            "COMPONENT" => {
-                let text = match label {
-                    "empty" => "",
-                    "emoji" => "😀",
-                    _ => label,
-                };
-                vm.named("net/minecraft/network/chat/MutableComponent", text)
-                    .unwrap()
-            }
+            "COMPONENT" => match label {
+                "empty" => component_value(vm, ""),
+                "emoji" => component_value(vm, "😀"),
+                "hi" | "hello" => component_value(vm, label),
+                "translatable" => {
+                    let c = component_value(vm, "block.minecraft.stone");
+                    set_string(vm, c, "#key", "block.minecraft.stone");
+                    c
+                }
+                "translatable_args" => {
+                    let c = component_value(vm, "chat.type.text");
+                    set_string(vm, c, "#key", "chat.type.text");
+                    let a = string_value(vm, "Steve");
+                    let b = string_value(vm, "hello");
+                    let args = vm.sequence("[Ljava/lang/Object;", &[a, b]).unwrap();
+                    vm.set(c, "#args", args).unwrap();
+                    c
+                }
+                "translatable_component_args" => {
+                    let c = component_value(vm, "chat.type.text");
+                    set_string(vm, c, "#key", "chat.type.text");
+                    let a = component_value(vm, "Steve");
+                    let b = component_value(vm, "hello");
+                    let args = vm.sequence("[Ljava/lang/Object;", &[a, b]).unwrap();
+                    vm.set(c, "#args", args).unwrap();
+                    c
+                }
+                "translatable_primitives" => {
+                    let c = component_value(vm, "x");
+                    set_string(vm, c, "#key", "x");
+                    let a = boxed(vm, "java/lang/Integer", I(42));
+                    let b = boxed(vm, "java/lang/Boolean", I(1));
+                    let args = vm.sequence("[Ljava/lang/Object;", &[a, b]).unwrap();
+                    vm.set(c, "#args", args).unwrap();
+                    c
+                }
+                "translatable_fallback" => {
+                    let c = component_value(vm, "key");
+                    set_string(vm, c, "#key", "key");
+                    set_string(vm, c, "#fallback", "Fallback");
+                    c
+                }
+                "keybind" => {
+                    let c = component_value(vm, "key.jump");
+                    set_string(vm, c, "#keybind", "key.jump");
+                    c
+                }
+                "score" => {
+                    let c = component_value(vm, "@p");
+                    set_string(vm, c, "#score_name", "@p");
+                    set_string(vm, c, "#score_objective", "obj");
+                    c
+                }
+                "score_literal" => {
+                    let c = component_value(vm, "Steve");
+                    set_string(vm, c, "#score_name", "Steve");
+                    set_string(vm, c, "#score_objective", "obj");
+                    c
+                }
+                "selector" => {
+                    let c = component_value(vm, "@p");
+                    set_string(vm, c, "#selector", "@p");
+                    c
+                }
+                "selector_separator" => {
+                    let c = component_value(vm, "@p");
+                    set_string(vm, c, "#selector", "@p");
+                    set_component(vm, c, "#separator", ", ");
+                    c
+                }
+                "nbt_entity" => {
+                    let c = component_value(vm, "foo");
+                    set_string(vm, c, "#nbt_path", "foo");
+                    set_string(vm, c, "#nbt_entity", "@s");
+                    c
+                }
+                "nbt_block" => {
+                    let c = component_value(vm, "foo");
+                    set_string(vm, c, "#nbt_path", "foo");
+                    set_string(vm, c, "#nbt_block", "0 0 0");
+                    c
+                }
+                "nbt_storage" => {
+                    let c = component_value(vm, "foo");
+                    set_string(vm, c, "#nbt_path", "foo");
+                    set_string(vm, c, "#nbt_storage", "ns:id");
+                    c
+                }
+                "nbt_interpret" => {
+                    let c = component_value(vm, "foo");
+                    set_string(vm, c, "#nbt_path", "foo");
+                    vm.set(c, "#nbt_interpret", I(1)).unwrap();
+                    set_string(vm, c, "#nbt_entity", "@s");
+                    c
+                }
+                "nbt_plain" => {
+                    let c = component_value(vm, "foo");
+                    set_string(vm, c, "#nbt_path", "foo");
+                    vm.set(c, "#nbt_plain", I(1)).unwrap();
+                    set_string(vm, c, "#nbt_entity", "@s");
+                    c
+                }
+                "nbt_separator" => {
+                    let c = component_value(vm, "foo");
+                    set_string(vm, c, "#nbt_path", "foo");
+                    set_component(vm, c, "#separator", ", ");
+                    set_string(vm, c, "#nbt_entity", "@s");
+                    c
+                }
+                "siblings" => {
+                    let c = component_value(vm, "a");
+                    let b = component_value(vm, "b");
+                    let siblings = vm
+                        .sequence("[Lnet/minecraft/network/chat/Component;", &[b])
+                        .unwrap();
+                    vm.set(c, "#siblings", siblings).unwrap();
+                    c
+                }
+                "styled" => {
+                    let c = component_value(vm, "hi");
+                    set_string(vm, c, "#color", "red");
+                    vm.set(c, "#bold", I(1)).unwrap();
+                    c
+                }
+                _ => panic!("unknown component label {label}"),
+            },
             "OPTIONAL_COMPONENT" => {
                 let optional = vm.alloc("java/util/Optional").unwrap();
-                if label == "hi" {
-                    let component = vm
-                        .named("net/minecraft/network/chat/MutableComponent", "hi")
-                        .unwrap();
-                    vm.set(optional, "#some", component).unwrap();
+                match label {
+                    "empty" => {}
+                    "hi" => {
+                        let component = component_value(vm, "hi");
+                        vm.set(optional, "#some", component).unwrap();
+                    }
+                    "translatable" => {
+                        let component = component_value(vm, "block.minecraft.stone");
+                        set_string(vm, component, "#key", "block.minecraft.stone");
+                        vm.set(optional, "#some", component).unwrap();
+                    }
+                    _ => panic!("unknown optional component label {label}"),
+                }
+                optional
+            }
+            "OPTIONAL_TAG" => {
+                let optional = vm.alloc("java/util/Optional").unwrap();
+                match label {
+                    "empty" => {}
+                    "string" => {
+                        let raw = vm.string("hello").unwrap();
+                        let tag = crate::tag::make(vm, 8, raw).unwrap();
+                        vm.set(optional, "#some", tag).unwrap();
+                    }
+                    "int" => {
+                        let tag = crate::tag::make(vm, 3, I(42)).unwrap();
+                        vm.set(optional, "#some", tag).unwrap();
+                    }
+                    "compound" => {
+                        let tag = real_single_compound(vm);
+                        vm.set(optional, "#some", tag).unwrap();
+                    }
+                    _ => panic!("unknown optional tag label {label}"),
                 }
                 optional
             }
             _ => panic!("unknown real vector kind {kind}"),
         }
+    }
+
+    fn component_nbt(vm: &Vm, value: Value) -> Value {
+        let value = if vm.kind(value).ok() == Some("java/util/Optional") {
+            vm.obj(value)
+                .ok()
+                .and_then(|obj| obj.get("#some"))
+                .unwrap_or(Null)
+        } else {
+            value
+        };
+        vm.obj(value)
+            .ok()
+            .and_then(|obj| obj.get("#raw"))
+            .unwrap_or(Null)
     }
 
     fn nbt_equal(vm: &Vm, a: Value, b: Value) -> bool {
@@ -1627,18 +2245,36 @@ mod tests {
                 (
                     "COMPOUND_TAG" | "TAG" | "OPTIONAL_COMPOUND_TAG",
                     "complex" | "compound"
+                ) | (
+                    "COMPONENT",
+                    "translatable_args"
+                        | "translatable_component_args"
+                        | "translatable_primitives"
+                        | "translatable_fallback"
+                        | "selector_separator"
+                        | "nbt_entity"
+                        | "nbt_block"
+                        | "nbt_storage"
+                        | "nbt_interpret"
+                        | "nbt_plain"
+                        | "nbt_separator"
+                        | "siblings"
+                        | "styled"
                 )
             );
             if unordered_compound {
                 let ours = decode(&mut vm, &mut h, codec, &encoded, &())
                     .unwrap_or_else(|error| panic!("{kind}|{label} re-decode: {error}"));
-                let (real, ours) = if kind == "OPTIONAL_COMPOUND_TAG" {
-                    (
+                let (real, ours) = match kind {
+                    "OPTIONAL_COMPOUND_TAG" => (
                         vm.obj(decoded).unwrap().get("#some").unwrap(),
                         vm.obj(ours).unwrap().get("#some").unwrap(),
-                    )
-                } else {
-                    (decoded, ours)
+                    ),
+                    "COMPONENT" | "OPTIONAL_COMPONENT" => (
+                        component_nbt(&vm, decoded),
+                        component_nbt(&vm, ours),
+                    ),
+                    _ => (decoded, ours),
                 };
                 assert!(
                     nbt_equal(&vm, real, ours),
@@ -1698,16 +2334,134 @@ mod tests {
                     let text = match label {
                         "empty" => "",
                         "emoji" => "😀",
-                        _ => label,
+                        "hi" => "hi",
+                        "hello" => "hello",
+                        "translatable" => "block.minecraft.stone",
+                        "translatable_args" | "translatable_component_args" => "chat.type.text",
+                        "translatable_primitives" => "x",
+                        "translatable_fallback" => "key",
+                        "keybind" => "key.jump",
+                        "score" => "@p",
+                        "score_literal" => "Steve",
+                        "selector" | "selector_separator" => "@p",
+                        "nbt_entity" | "nbt_block" | "nbt_storage" | "nbt_interpret"
+                        | "nbt_plain" | "nbt_separator" => "foo",
+                        "siblings" => "ab",
+                        "styled" => "hi",
+                        _ => panic!("unknown component label {label}"),
                     };
                     assert_eq!(vm.text(decoded).unwrap(), text, "{kind}|{label} text");
+                    let obj = vm.obj(decoded).unwrap();
+                    let field_text = |key: &str| {
+                        obj.get(key).map(|value| vm.text(value).unwrap().to_owned())
+                    };
+                    match label {
+                        "translatable" => assert_eq!(
+                            field_text("#key").as_deref(),
+                            Some("block.minecraft.stone")
+                        ),
+                        "translatable_args" | "translatable_component_args" => {
+                            assert_eq!(field_text("#key").as_deref(), Some("chat.type.text"));
+                            let args = vm.obj(obj.get("#args").unwrap()).unwrap().elements.clone();
+                            assert_eq!(args.len(), 2);
+                            assert_eq!(vm.text(args[0]).unwrap(), "Steve");
+                            assert_eq!(vm.text(args[1]).unwrap(), "hello");
+                        }
+                        "translatable_primitives" => {
+                            assert_eq!(field_text("#key").as_deref(), Some("x"));
+                            let args = vm.obj(obj.get("#args").unwrap()).unwrap().elements.clone();
+                            assert_eq!(args.len(), 2);
+                            assert_eq!(vm.kind(args[0]).unwrap(), "java/lang/Integer");
+                            assert_eq!(vm.obj(args[0]).unwrap().get("#value"), Some(I(42)));
+                            assert_eq!(vm.kind(args[1]).unwrap(), "java/lang/Boolean");
+                            assert_eq!(vm.obj(args[1]).unwrap().get("#value"), Some(I(1)));
+                        }
+                        "translatable_fallback" => {
+                            assert_eq!(field_text("#key").as_deref(), Some("key"));
+                            assert_eq!(field_text("#fallback").as_deref(), Some("Fallback"));
+                        }
+                        "keybind" => assert_eq!(field_text("#keybind").as_deref(), Some("key.jump")),
+                        "score" => {
+                            assert_eq!(field_text("#score_name").as_deref(), Some("@p"));
+                            assert_eq!(field_text("#score_objective").as_deref(), Some("obj"));
+                        }
+                        "score_literal" => {
+                            assert_eq!(field_text("#score_name").as_deref(), Some("Steve"));
+                            assert_eq!(field_text("#score_objective").as_deref(), Some("obj"));
+                        }
+                        "selector" => assert_eq!(field_text("#selector").as_deref(), Some("@p")),
+                        "selector_separator" => {
+                            assert_eq!(field_text("#selector").as_deref(), Some("@p"));
+                            assert_eq!(field_text("#separator").as_deref(), Some(", "));
+                        }
+                        "nbt_entity" => {
+                            assert_eq!(field_text("#nbt_path").as_deref(), Some("foo"));
+                            assert_eq!(field_text("#nbt_entity").as_deref(), Some("@s"));
+                        }
+                        "nbt_block" => {
+                            assert_eq!(field_text("#nbt_path").as_deref(), Some("foo"));
+                            assert_eq!(field_text("#nbt_block").as_deref(), Some("0 0 0"));
+                        }
+                        "nbt_storage" => {
+                            assert_eq!(field_text("#nbt_path").as_deref(), Some("foo"));
+                            assert_eq!(field_text("#nbt_storage").as_deref(), Some("ns:id"));
+                        }
+                        "nbt_interpret" => {
+                            assert_eq!(obj.get("#nbt_interpret"), Some(I(1)));
+                            assert_eq!(field_text("#nbt_entity").as_deref(), Some("@s"));
+                        }
+                        "nbt_plain" => {
+                            assert_eq!(obj.get("#nbt_plain"), Some(I(1)));
+                            assert_eq!(field_text("#nbt_entity").as_deref(), Some("@s"));
+                        }
+                        "nbt_separator" => {
+                            assert_eq!(field_text("#separator").as_deref(), Some(", "));
+                            assert_eq!(field_text("#nbt_entity").as_deref(), Some("@s"));
+                        }
+                        "siblings" => {
+                            let siblings = vm.obj(obj.get("#siblings").unwrap()).unwrap().elements.clone();
+                            assert_eq!(siblings.len(), 1);
+                            assert_eq!(vm.text(siblings[0]).unwrap(), "b");
+                        }
+                        "styled" => {
+                            let style = obj.get("#style").unwrap();
+                            let entries = crate::tag::entries(&vm, style).unwrap().collect::<Vec<_>>();
+                            let color = entries.iter().find(|(key, _)| *key == "color").unwrap().1;
+                            assert_eq!(vm.text(crate::tag::raw(&vm, color).unwrap()).unwrap(), "red");
+                            let bold = entries.iter().find(|(key, _)| *key == "bold").unwrap().1;
+                            assert_eq!(crate::tag::raw(&vm, bold).unwrap().int().unwrap(), 1);
+                        }
+                        _ => {}
+                    }
                 }
                 "OPTIONAL_COMPONENT" => {
                     let some = vm.obj(decoded).unwrap().get("#some");
                     if label == "empty" {
                         assert!(some.is_none(), "{kind}|{label} should be empty");
                     } else {
-                        assert_eq!(vm.text(some.unwrap()).unwrap(), "hi");
+                        let component = some.unwrap();
+                        let expected = if label == "translatable" {
+                            "block.minecraft.stone"
+                        } else {
+                            "hi"
+                        };
+                        assert_eq!(vm.text(component).unwrap(), expected);
+                        if label == "translatable" {
+                            let key = vm.obj(component).unwrap().get("#key").unwrap();
+                            assert_eq!(vm.text(key).unwrap(), "block.minecraft.stone");
+                        }
+                    }
+                }
+                "OPTIONAL_TAG" => {
+                    let some = vm.obj(decoded).unwrap().get("#some");
+                    if label == "empty" {
+                        assert!(some.is_none(), "{kind}|{label} should be empty");
+                    } else {
+                        let expected_some = vm.obj(value).unwrap().get("#some").unwrap();
+                        assert!(
+                            nbt_equal(&vm, some.unwrap(), expected_some),
+                            "{kind}|{label} decoded NBT mismatch"
+                        );
                     }
                 }
                 "COMPOUND_TAG" | "TRUSTED_COMPOUND_TAG" | "TAG" | "TRUSTED_TAG" => {
@@ -1814,6 +2568,138 @@ mod tests {
             checked += 1;
         }
         assert!(checked >= 120, "only {checked} real vectors checked");
+    }
+
+    #[test]
+    fn rotation_byte_aliases_match_real_vectors() {
+        const FIXTURE: &str = include_str!("../tests/fixtures/minecraft_26_3_wire_vectors.txt");
+        let mut vm = Vm::new(Default::default(), Default::default());
+        let mut h = Host::default();
+        let mut checked = 0;
+        for line in FIXTURE.lines() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let mut parts = line.split('|');
+            let kind = parts.next().unwrap();
+            if kind != "ROTATION_BYTE" {
+                continue;
+            }
+            let label = parts.next().unwrap();
+            let hex = parts.next().unwrap();
+            let expected = hex_bytes(hex);
+            let value = real_value(&mut vm, kind, label);
+            let expected_value = F(expected[0] as i8 as f32 * 360.0 / 256.0);
+            for alias in ["ROTATION_BYTE", "DEGREES", "BINARY_DEGREES"] {
+                let codec = vm.intern(STREAM, alias).unwrap();
+                let encoded = encode(&mut vm, &mut h, codec, value, &()).unwrap();
+                assert_eq!(encoded, expected, "{alias}|{label} encode bytes");
+                let decoded = decode(&mut vm, &mut h, codec, &expected, &()).unwrap();
+                assert_eq!(
+                    vm.obj(decoded).unwrap().get("#value"),
+                    Some(expected_value),
+                    "{alias}|{label} decoded value"
+                );
+            }
+            checked += 1;
+        }
+        assert!(checked >= 10, "only {checked} rotation vectors checked");
+    }
+
+    #[test]
+    fn optional_tag_codec_binding_matches_real_vectors() {
+        let mut vm = Vm::new(Default::default(), Default::default());
+        let mut h = Host::default();
+        let method = Method::new(
+            "net/minecraft/network/codec/ByteBufCodecs",
+            "optionalTagCodec",
+            "(Ljava/util/function/Supplier;)Lnet/minecraft/network/codec/StreamCodec;",
+        );
+        let codec = super::codec::binding(&mut vm, &method, Null, &[Null])
+            .unwrap()
+            .unwrap();
+        assert_eq!(vm.obj(codec).unwrap().text, "OPTIONAL_TAG");
+        for (label, hex) in [
+            ("empty", "00"),
+            ("string", "08000568656c6c6f"),
+            ("int", "030000002a"),
+            ("compound", "0a08000474657874000568656c6c6f00"),
+        ] {
+            let expected = hex_bytes(hex);
+            let value = real_value(&mut vm, "OPTIONAL_TAG", label);
+            let encoded = encode(&mut vm, &mut h, codec, value, &()).unwrap();
+            assert_eq!(encoded, expected, "optionalTagCodec|{label} encode bytes");
+            let decoded = decode(&mut vm, &mut h, codec, &expected, &()).unwrap();
+            let again = encode(&mut vm, &mut h, codec, decoded, &()).unwrap();
+            assert_eq!(again, expected, "optionalTagCodec|{label} decode bytes");
+        }
+        for (name, expected) in [("tagCodec", "TAG"), ("compoundTagCodec", "COMPOUND_TAG")] {
+            let method = Method::new(
+                "net/minecraft/network/codec/ByteBufCodecs",
+                name,
+                "(Ljava/util/function/Supplier;)Lnet/minecraft/network/codec/StreamCodec;",
+            );
+            let codec = super::codec::binding(&mut vm, &method, Null, &[Null])
+                .unwrap()
+                .unwrap();
+            assert_eq!(vm.obj(codec).unwrap().text, expected);
+        }
+    }
+
+    #[test]
+    fn component_factory_bindings_match_real_vectors() {
+        let mut vm = Vm::new(Default::default(), Default::default());
+        let mut h = Host::default();
+        let owner = "net/minecraft/network/chat/Component";
+        let codec = vm.intern(STREAM, "COMPONENT").unwrap();
+        let key = vm.string("key").unwrap();
+        let fallback = vm.string("Fallback").unwrap();
+        let method = Method::new(
+            owner,
+            "translatableWithFallback",
+            "(Ljava/lang/String;Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent;",
+        );
+        let component = super::game::binding(&mut h, &mut vm, &method, Null, &[key, fallback])
+            .unwrap()
+            .unwrap();
+        let encoded = encode(&mut vm, &mut h, codec, component, &()).unwrap();
+        assert_eq!(
+            encoded,
+            hex_bytes("0a08000866616c6c6261636b000846616c6c6261636b0800097472616e736c61746500036b657900")
+        );
+
+        let name = vm.string("key.jump").unwrap();
+        let method = Method::new(
+            owner,
+            "keybind",
+            "(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent;",
+        );
+        let component = super::game::binding(&mut h, &mut vm, &method, Null, &[name])
+            .unwrap()
+            .unwrap();
+        let encoded = encode(&mut vm, &mut h, codec, component, &()).unwrap();
+        assert_eq!(
+            encoded,
+            hex_bytes("0a0800076b657962696e6400086b65792e6a756d7000")
+        );
+
+        let name = vm.string("@p").unwrap();
+        let objective = vm.string("obj").unwrap();
+        let method = Method::new(
+            owner,
+            "score",
+            "(Ljava/lang/String;Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent;",
+        );
+        let component =
+            super::game::binding(&mut h, &mut vm, &method, Null, &[name, objective])
+                .unwrap()
+                .unwrap();
+        let encoded = encode(&mut vm, &mut h, codec, component, &()).unwrap();
+        assert_eq!(
+            encoded,
+            hex_bytes("0a0a000573636f72650800046e616d65000240700800096f626a65637469766500036f626a0000")
+        );
     }
 
     #[test]

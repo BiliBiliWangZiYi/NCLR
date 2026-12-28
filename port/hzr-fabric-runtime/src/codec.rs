@@ -112,6 +112,9 @@ pub fn binding(vm: &mut Vm, m: &Method, o: Value, a: &[Value]) -> Result<Option<
         (BYTEBUF, "stringUtf8", [I(max)]) if *max > 0 => {
             vm.intern(STREAM, &format!("STRING_UTF8/{max}"))?
         }
+        (BYTEBUF, "optionalTagCodec", _) => vm.intern(STREAM, "OPTIONAL_TAG")?,
+        (BYTEBUF, "tagCodec", _) => vm.intern(STREAM, "TAG")?,
+        (BYTEBUF, "compoundTagCodec", _) => vm.intern(STREAM, "COMPOUND_TAG")?,
         (BYTEBUF, name, _) if m.desc.ends_with("Lnet/minecraft/network/codec/StreamCodec;") => {
             vm.intern(STREAM, &format!("BYTEBUF_{name}"))?
         }

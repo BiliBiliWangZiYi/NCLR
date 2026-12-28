@@ -1944,14 +1944,17 @@ fn sandboxed_real_filesystem_nio_and_symlink_boundaries() {
     assert_eq!(vm.obj(xattr_fresh).unwrap().elements.len(), 0);
 
     #[cfg(unix)]
+    let nofollow_array = {
+        let nofollow_option = option(&mut vm, "java/nio/file/LinkOption", "NOFOLLOW_LINKS");
+        vm.sequence("[Ljava/nio/file/LinkOption;", &[nofollow_option]).unwrap()
+    };
+    #[cfg(unix)]
     {
         let link = path(&mut vm, "config/link.txt");
         call_static!(&mut vm, "java/nio/file/Files", "createSymbolicLink", "(Ljava/nio/file/Path;Ljava/nio/file/Path;[Ljava/nio/file/attribute/FileAttribute;)Ljava/nio/file/Path;", &[link, path(&mut vm, "real.txt"), empty(&mut vm, "[Ljava/nio/file/attribute/FileAttribute;")]);
         assert_eq!(call_static!(&mut vm, "java/nio/file/Files", "isSymbolicLink", "(Ljava/nio/file/Path;)Z", &[link]), I(1));
         assert_eq!(text_of!(&mut vm, call_static!(&mut vm, "java/nio/file/Files", "readSymbolicLink", "(Ljava/nio/file/Path;)Ljava/nio/file/Path;", &[link])), "real.txt");
         assert_eq!(call_static!(&mut vm, "java/nio/file/Files", "exists", "(Ljava/nio/file/Path;[Ljava/nio/file/LinkOption;)Z", &[link, nofollow]), I(0));
-        let nofollow_option = option(&mut vm, "java/nio/file/LinkOption", "NOFOLLOW_LINKS");
-        let nofollow_array = vm.sequence("[Ljava/nio/file/LinkOption;", &[nofollow_option]).unwrap();
         assert_eq!(call_static!(&mut vm, "java/nio/file/Files", "exists", "(Ljava/nio/file/Path;[Ljava/nio/file/LinkOption;)Z", &[link, nofollow_array]), I(1));
         assert_eq!(call_static!(&mut vm, "java/nio/file/Files", "isRegularFile", "(Ljava/nio/file/Path;[Ljava/nio/file/LinkOption;)Z", &[link, nofollow_array]), I(0));
         let link_attrs = call_static!(&mut vm, "java/nio/file/Files", "readAttributes", "(Ljava/nio/file/Path;Ljava/lang/Class;[Ljava/nio/file/LinkOption;)Ljava/lang/Object;", &[link, class(&mut vm, "java/nio/file/attribute/BasicFileAttributes"), nofollow_array]);
