@@ -218,6 +218,8 @@ def check_preparation():
             paths.extend(p for p in (horizon / relative).rglob('*') if p.is_file())
         # Compare every patched integration point as well as the copied modules.
         reverse_patches = (
+            'nclr-sift-mod-api',
+            'nclr-mod-content-extensions',
             'nclr-legacy-linux-std',
             'nclr-lan-login-mode-pin',
             'nclr-portal-lan-api',

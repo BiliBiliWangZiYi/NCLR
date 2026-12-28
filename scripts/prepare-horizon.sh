@@ -196,6 +196,8 @@ overlays=(
     nclr-portal-lan-api
     nclr-lan-login-mode-pin
     nclr-legacy-linux-std
+    nclr-mod-content-extensions
+    nclr-sift-mod-api
 )
 patches=()
 for overlay in "${overlays[@]}"; do
