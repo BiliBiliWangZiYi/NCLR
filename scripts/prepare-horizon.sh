@@ -199,6 +199,7 @@ overlays=(
     nclr-mod-content-extensions
     nclr-sift-mod-api
     nclr-voice
+    nclr-revert-sift-wasm-goal-effects
 )
 patches=()
 for overlay in "${overlays[@]}"; do
