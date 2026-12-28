@@ -4,6 +4,15 @@ import java.text.*;
 import java.util.*;
 
 public class P2Guest {
+    static String zoneRow(String[][] rows, String id) {
+        for (String[] row : rows) {
+            if (row[0].equals(id)) {
+                return String.join("|", row);
+            }
+        }
+        return "missing:" + id;
+    }
+
     static String hex(byte[] data) {
         StringBuilder out = new StringBuilder();
         for (byte b : data) {
@@ -42,6 +51,15 @@ public class P2Guest {
                 .append(sym.getLocalPatternChars()).append(",")
                 .append(sym.getAvailableLocales().length > 0).append("|");
 
+        boolean hasUS = false;
+        for (Locale available : DateFormatSymbols.getAvailableLocales()) {
+            if (available.equals(Locale.US)) {
+                hasUS = true;
+            }
+        }
+        out.append("avail=").append(DateFormatSymbols.getAvailableLocales().length > 0).append(",")
+                .append(hasUS).append("|");
+
         DateFormatSymbols symZh = new DateFormatSymbols(Locale.SIMPLIFIED_CHINESE);
         out.append("symzh=").append(symZh.getMonths()[0]).append(",")
                 .append(symZh.getShortMonths()[0]).append(",")
@@ -49,6 +67,25 @@ public class P2Guest {
                 .append(symZh.getShortWeekdays()[1]).append(",")
                 .append(symZh.getAmPmStrings()[0]).append(",")
                 .append(symZh.getEras()[1]).append("|");
+
+        String[][] zones = sym.getZoneStrings();
+        out.append("zs=").append(zones.length).append(",")
+                .append(zoneRow(zones, "Asia/Shanghai")).append(",")
+                .append(zoneRow(zones, "America/New_York")).append(",")
+                .append(zoneRow(zones, "UTC")).append(",")
+                .append(zoneRow(zones, "GMT+08:00")).append("|");
+        String[][] zonesZh = symZh.getZoneStrings();
+        out.append("zszh=").append(zoneRow(zonesZh, "Asia/Shanghai")).append(",")
+                .append(zoneRow(zonesZh, "America/New_York")).append(",")
+                .append(zoneRow(zonesZh, "UTC")).append("|");
+        String[][] zonesCopy = sym.getZoneStrings();
+        zonesCopy[0][1] = "MUT";
+        out.append("zscopy=").append(sym.getZoneStrings()[0][1].equals("MUT")).append("|");
+        String[][] customZones = new String[][] {{"Test/Zone", "Long", "Short", "LongD", "ShortD", "LongG", "ShortG"}};
+        sym.setZoneStrings(customZones);
+        String[][] gotZones = sym.getZoneStrings();
+        out.append("zsset=").append(gotZones.length).append(",").append(gotZones[0][0]).append(",")
+                .append(gotZones[0][5]).append("|");
 
         DateFormatSymbols cloneSource = new DateFormatSymbols(Locale.US);
         DateFormatSymbols clone = (DateFormatSymbols) cloneSource.clone();

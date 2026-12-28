@@ -1546,9 +1546,14 @@ pub fn call(
             symbols
         }
         ("java/text/DateFormatSymbols", "getAvailableLocales", _, []) => {
-            let en = vm.intern("java/util/Locale", "en_US")?;
-            let zh = vm.intern("java/util/Locale", "zh_CN")?;
-            vm.sequence("[Ljava/util/Locale;", &[en, zh])?
+            let mut locales = Vec::new();
+            for locale in crate::timezone_names::locales() {
+                if locale == "ROOT" {
+                    continue;
+                }
+                locales.push(vm.intern("java/util/Locale", locale)?);
+            }
+            vm.sequence("[Ljava/util/Locale;", &locales)?
         }
         ("java/text/DateFormatSymbols", "getMonths", _, []) => {
             let value = vm.obj(o)?.get("#months").unwrap_or(Null);
@@ -1606,8 +1611,28 @@ pub fn call(
         }
         ("java/text/DateFormatSymbols", "getLocalPatternChars", _, []) => vm.obj(o)?.get("#localPatternChars").unwrap_or(Null),
         ("java/text/DateFormatSymbols", "setLocalPatternChars", _, [value]) => { vm.set(o, "#localPatternChars", *value)?; Void }
-        ("java/text/DateFormatSymbols", "getZoneStrings", _, []) => vm.obj(o)?.get("#zoneStrings").unwrap_or(Null),
-        ("java/text/DateFormatSymbols", "setZoneStrings", _, [value]) => { vm.set(o, "#zoneStrings", *value)?; Void }
+        ("java/text/DateFormatSymbols", "getZoneStrings", _, []) => {
+            let value = vm.obj(o)?.get("#zoneStrings").unwrap_or(Null);
+            let value = if value == Null {
+                let locale = vm
+                    .obj(o)?
+                    .get("#locale")
+                    .and_then(|v| vm.text(v).ok())
+                    .map(str::to_owned)
+                    .unwrap_or_else(crate::timezone::default_locale);
+                let built = date_symbols_zone_strings(vm, &locale)?;
+                vm.set(o, "#zoneStrings", built)?;
+                built
+            } else {
+                value
+            };
+            clone_string_array(vm, value)?
+        }
+        ("java/text/DateFormatSymbols", "setZoneStrings", _, [value]) => {
+            let copy = clone_string_array(vm, *value)?;
+            vm.set(o, "#zoneStrings", copy)?;
+            Void
+        }
         ("java/text/DateFormatSymbols", "getLocale", _, []) => {
             let locale = vm.obj(o)?.get("#locale").and_then(|v| vm.text(v).ok()).map(str::to_owned).unwrap_or_else(crate::timezone::default_locale);
             vm.intern("java/util/Locale", &locale)?
@@ -3500,9 +3525,30 @@ fn date_symbols_init(vm: &mut Vm, o: Value, locale: &str) -> Result<()> {
     vm.set(o, "#eras", eras)?;
     let pattern_chars = vm.string("GyMdkHmsSEDFwWahKzZ")?;
     vm.set(o, "#localPatternChars", pattern_chars)?;
-    let zones = vm.sequence("[[Ljava/lang/String;", &[])?;
-    vm.set(o, "#zoneStrings", zones)?;
     Ok(())
+}
+
+fn date_symbols_zone_strings(vm: &mut Vm, locale: &str) -> Result<Value> {
+    let mut zone_rows = Vec::new();
+    for zone in crate::timezone_names::zones() {
+        let long_std = crate::timezone_names::lookup(locale, zone, false, 1).unwrap_or(zone);
+        let short_std = crate::timezone_names::lookup(locale, zone, false, 0).unwrap_or(zone);
+        let long_dst = crate::timezone_names::lookup(locale, zone, true, 1).unwrap_or(long_std);
+        let short_dst = crate::timezone_names::lookup(locale, zone, true, 0).unwrap_or(short_std);
+        let long_generic = crate::timezone_names::lookup_generic(locale, zone, 1).unwrap_or(long_std);
+        let short_generic = crate::timezone_names::lookup_generic(locale, zone, 0).unwrap_or(short_std);
+        let row = [
+            vm.string(zone)?,
+            vm.string(long_std)?,
+            vm.string(short_std)?,
+            vm.string(long_dst)?,
+            vm.string(short_dst)?,
+            vm.string(long_generic)?,
+            vm.string(short_generic)?,
+        ];
+        zone_rows.push(vm.sequence("[Ljava/lang/String;", &row)?);
+    }
+    vm.sequence("[[Ljava/lang/String;", &zone_rows)
 }
 
 fn date_symbols_array(vm: &Vm, symbols: Option<Value>, key: &str) -> Option<Vec<String>> {
@@ -3531,7 +3577,16 @@ fn clone_string_array(vm: &mut Vm, value: Value) -> Result<Value> {
     let kind = vm.kind(value).unwrap_or("").to_owned();
     if kind.starts_with('[') {
         let elements = vm.obj(value)?.elements.clone();
-        vm.sequence(&kind, &elements)
+        let mut copied = Vec::with_capacity(elements.len());
+        for element in elements {
+            let element_kind = vm.kind(element).unwrap_or("").to_owned();
+            if element_kind.starts_with('[') {
+                copied.push(clone_string_array(vm, element)?);
+            } else {
+                copied.push(element);
+            }
+        }
+        vm.sequence(&kind, &copied)
     } else {
         Ok(value)
     }

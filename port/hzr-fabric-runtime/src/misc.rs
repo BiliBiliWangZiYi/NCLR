@@ -267,12 +267,69 @@ fn resource_metadata_empty(vm: &mut Vm) -> Result<Value> {
     }
     Ok(metadata)
 }
+fn json_to_java(vm: &mut Vm, value: &serde_json::Value) -> Result<Value> {
+    Ok(match value {
+        serde_json::Value::Null => Null,
+        serde_json::Value::Bool(flag) => {
+            let v = vm.alloc("java/lang/Boolean")?;
+            vm.set(v, "#value", I(*flag as i32))?;
+            v
+        }
+        serde_json::Value::Number(number) => {
+            if let Some(value) = number.as_i64() {
+                if i32::try_from(value).is_ok() {
+                    let v = vm.alloc("java/lang/Integer")?;
+                    vm.set(v, "#value", I(value as i32))?;
+                    v
+                } else {
+                    let v = vm.alloc("java/lang/Long")?;
+                    vm.set(v, "#value", J(value))?;
+                    v
+                }
+            } else {
+                let v = vm.alloc("java/lang/Double")?;
+                vm.set(v, "#value", D(number.as_f64().unwrap_or(0.0)))?;
+                v
+            }
+        }
+        serde_json::Value::String(text) => vm.string(text)?,
+        serde_json::Value::Array(items) => {
+            let mut values = Vec::with_capacity(items.len());
+            for item in items {
+                values.push(json_to_java(vm, item)?);
+            }
+            vm.sequence("java/util/ArrayList", &values)?
+        }
+        serde_json::Value::Object(map) => {
+            let mut values = Vec::with_capacity(map.len() * 2);
+            for (key, item) in map {
+                values.push(vm.string(key)?);
+                values.push(json_to_java(vm, item)?);
+            }
+            vm.sequence("java/util/LinkedHashMap", &values)?
+        }
+    })
+}
+
+fn metadata_section_value(vm: &mut Vm, name: &str, value: &serde_json::Value) -> Result<Value> {
+    if name == "pack" && value.is_object() {
+        pack_metadata_section(vm, value)
+    } else {
+        json_to_java(vm, value)
+    }
+}
+
 fn pack_metadata_section(vm: &mut Vm, value: &serde_json::Value) -> Result<Value> {
     let section = vm.alloc(PACK_METADATA_SECTION)?;
     let description = value
         .get("description")
         .map(|value| match value {
             serde_json::Value::String(text) => text.clone(),
+            serde_json::Value::Object(map) => map
+                .get("text")
+                .and_then(|text| text.as_str())
+                .map(str::to_owned)
+                .unwrap_or_else(|| value.to_string()),
             other => other.to_string(),
         })
         .unwrap_or_default();
@@ -283,6 +340,26 @@ fn pack_metadata_section(vm: &mut Vm, value: &serde_json::Value) -> Result<Value
         .and_then(|value| value.as_i64())
         .unwrap_or(0) as i32;
     vm.set(section, "#packFormat", I(format))?;
+    let supported = vm.alloc("java/util/Optional")?;
+    if let Some(range) = value.get("supported_formats") {
+        let (min, max) = if let Some(range) = range.as_object() {
+            (
+                range.get("min_inclusive").and_then(|v| v.as_i64()),
+                range.get("max_inclusive").and_then(|v| v.as_i64()),
+            )
+        } else if let Some(format) = range.as_i64() {
+            (Some(format), Some(format))
+        } else {
+            (None, None)
+        };
+        if let (Some(min), Some(max)) = (min, max) {
+            let inclusive = vm.alloc("net/minecraft/util/InclusiveRange")?;
+            vm.set(inclusive, "#minInclusive", I(min as i32))?;
+            vm.set(inclusive, "#maxInclusive", I(max as i32))?;
+            vm.set(supported, "#some", inclusive)?;
+        }
+    }
+    vm.set(section, "#supportedFormats", supported)?;
     Ok(section)
 }
 fn metadata_section_name(vm: &Vm, section_type: Value) -> String {
@@ -751,6 +828,19 @@ pub(super) fn field(vm: &mut Vm, m: &Method) -> Result<Option<Value>> {
             }
             v
         }
+        (PACK_METADATA_SECTION, "TYPE") => {
+            let v = vm.intern(METADATA_SECTION_TYPE, "PACK")?;
+            if vm.obj(v)?.get("#name").is_none() {
+                let name = vm.string("pack")?;
+                vm.set(v, "#name", name)?;
+            }
+            if vm.obj(v)?.get("#codec").is_none() {
+                let codec = vm.intern(CODEC, "PACK_METADATA_SECTION")?;
+                vm.set(v, "#codec", codec)?;
+            }
+            v
+        }
+        (PACK_METADATA_SECTION, "CODEC") => vm.intern(CODEC, "PACK_METADATA_SECTION")?,
         ("net/minecraft/server/packs/repository/PackSource", _) => {
             vm.intern("net/minecraft/server/packs/repository/PackSource", m.name.as_str())?
         }
@@ -1106,10 +1196,7 @@ pub(super) fn binding(
                     .and_then(|json| json.get(&name).cloned())
             });
             let value = match section {
-                Some(value) if name == "pack" && value.is_object() => {
-                    Some(pack_metadata_section(vm, &value)?)
-                }
-                Some(value) => Some(vm.string(&value.to_string())?),
+                Some(value) => Some(metadata_section_value(vm, &name, &value)?),
                 None => None,
             };
             optional(vm, value)?
@@ -1172,11 +1259,7 @@ pub(super) fn binding(
             if let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) {
                 if let Some(obj) = json.as_object() {
                     for (key, value) in obj {
-                        let stored = if key == "pack" && value.is_object() {
-                            pack_metadata_section(vm, value)?
-                        } else {
-                            vm.string(&value.to_string())?
-                        };
+                        let stored = metadata_section_value(vm, key, value)?;
                         vm.set(metadata, &format!("#section/{key}"), stored)?;
                     }
                 }
@@ -1213,16 +1296,34 @@ pub(super) fn binding(
                 metadata
             }
         }
+        (PACK_METADATA_SECTION, "<init>", [description, I(format), supported]) => {
+            vm.set(o, "#description", *description)?;
+            vm.set(o, "#packFormat", I(*format))?;
+            vm.set(o, "#supportedFormats", *supported)?;
+            Void
+        }
         (PACK_METADATA_SECTION, "description", []) => at(vm, o, "#description")?,
         (PACK_METADATA_SECTION, "packFormat", []) => at(vm, o, "#packFormat")?,
-        (METADATA_SECTION_TYPE, "name", []) => {
+        (PACK_METADATA_SECTION, "supportedFormats", []) => {
+            if let Some(supported) = vm.obj(o)?.get("#supportedFormats") {
+                supported
+            } else {
+                vm.alloc("java/util/Optional")?
+            }
+        }
+        (METADATA_SECTION_TYPE, "<init>", [name, codec]) => {
+            vm.set(o, "#name", *name)?;
+            vm.set(o, "#codec", *codec)?;
+            Void
+        }
+        (METADATA_SECTION_TYPE, "name" | "getName", []) => {
             if let Some(name) = vm.obj(o)?.get("#name") {
                 name
             } else {
                 vm.string(&text(vm, o)?)?
             }
         }
-        (METADATA_SECTION_TYPE, "codec", []) => {
+        (METADATA_SECTION_TYPE, "codec" | "getCodec", []) => {
             if let Some(codec) = vm.obj(o)?.get("#codec") {
                 codec
             } else {

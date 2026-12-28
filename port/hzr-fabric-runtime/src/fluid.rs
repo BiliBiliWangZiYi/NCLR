@@ -20,6 +20,7 @@ const CODEC: &str = "com/mojang/serialization/Codec";
 const STREAM: &str = "net/minecraft/network/codec/StreamCodec";
 const PATCH: &str = "net/minecraft/core/component/DataComponentPatch";
 const MAP: &str = "net/minecraft/core/component/DataComponentMap";
+const CONTAINER_CONTEXT: &str = "net/fabricmc/fabric/api/transfer/v1/context/ContainerItemContext";
 
 fn fluid_id(vm: &Vm, fluid: Value) -> Result<String> {
     if let Some(id) = vm.obj(fluid)?.get("#id") {
@@ -307,6 +308,149 @@ fn value_field(vm: &Vm, value: Value, keys: &[&str]) -> Option<Value> {
     }
     None
 }
+fn world_block_state(h: &mut Host, vm: &mut Vm, level: Value, pos: Value) -> Result<Value> {
+    if let Some(state) = vm
+        .obj(level)?
+        .get("#state")
+        .or_else(|| vm.obj(pos).ok().and_then(|obj| obj.get("#state")))
+    {
+        if state != Null {
+            return Ok(state);
+        }
+    }
+    let kind = vm.kind(level)?.to_owned();
+    if vm.classes.file(&kind).is_some_and(|file| {
+        file.methods.iter().any(|method| {
+            method.name == "getBlockState"
+                && method.descriptor.starts_with("(Lnet/minecraft/core/BlockPos;)")
+        })
+    }) {
+        let state = vm.call(
+            h,
+            level,
+            &Method::new(
+                &kind,
+                "getBlockState",
+                "(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;",
+            ),
+            &[pos],
+        )?;
+        if state != Null {
+            return Ok(state);
+        }
+    }
+    Ok(Null)
+}
+fn world_block_entity(h: &mut Host, vm: &mut Vm, level: Value, pos: Value) -> Result<Value> {
+    if let Some(entity) = vm
+        .obj(level)?
+        .get("#blockEntity")
+        .or_else(|| vm.obj(pos).ok().and_then(|obj| obj.get("#blockEntity")))
+        .or_else(|| vm.obj(pos).ok().and_then(|obj| obj.get("#entity")))
+    {
+        if entity != Null {
+            return Ok(entity);
+        }
+    }
+    let kind = vm.kind(level)?.to_owned();
+    if vm.classes.file(&kind).is_some_and(|file| {
+        file.methods.iter().any(|method| {
+            method.name == "getBlockEntity"
+                && method.descriptor.starts_with("(Lnet/minecraft/core/BlockPos;)")
+        })
+    }) {
+        let entity = vm.call(
+            h,
+            level,
+            &Method::new(
+                &kind,
+                "getBlockEntity",
+                "(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/entity/BlockEntity;",
+            ),
+            &[pos],
+        )?;
+        if entity != Null {
+            return Ok(entity);
+        }
+    }
+    Ok(Null)
+}
+
+fn fluid_item_lookup(vm: &mut Vm) -> Result<Value> {
+    let v = vm.intern(ITEM_LOOKUP, "fabric:fluid_storage/item")?;
+    if vm.obj(v)?.get("#id").is_none() {
+        let id = vm.intern(ID, "fabric:fluid_storage/item")?;
+        vm.set(v, "#id", id)?;
+    }
+    Ok(v)
+}
+fn clone_stack(vm: &mut Vm, stack: Value) -> Result<Value> {
+    let kind = vm.kind(stack)?.to_owned();
+    let copy = vm.alloc(&kind)?;
+    for (key, value) in vm.obj(stack)?.fields.clone() {
+        vm.set(copy, &key, value)?;
+    }
+    Ok(copy)
+}
+fn player_is_creative(vm: &Vm, player: Value) -> bool {
+    let Ok(obj) = vm.obj(player) else { return false };
+    if obj
+        .get("#creative")
+        .or_else(|| obj.get("creative"))
+        .is_some_and(|v| v != Null && v.boolean().unwrap_or(false))
+    {
+        return true;
+    }
+    for key in ["abilities", "#abilities"] {
+        if let Some(abilities) = obj.get(key) {
+            if let Ok(abilities) = vm.obj(abilities) {
+                if abilities
+                    .get("creativeMode")
+                    .or_else(|| abilities.get("#creativeMode"))
+                    .is_some_and(|v| v != Null && v.boolean().unwrap_or(false))
+                {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+fn find_item_storage(h: &mut Host, vm: &mut Vm, stack: Value) -> Result<Value> {
+    if let Some(storage) = vm.obj(stack)?.get("#fluidStorage") {
+        if storage != Null {
+            return Ok(storage);
+        }
+    }
+    if vm.obj(stack)?.get("#variant").is_some() && vm.obj(stack)?.get("#amount").is_some() {
+        return Ok(stack);
+    }
+    let context = vm.alloc(CONTAINER_CONTEXT)?;
+    vm.set(context, "#stack", stack)?;
+    let lookup = fluid_item_lookup(vm)?;
+    let result = vm.call(
+        h,
+        lookup,
+        &Method::new(
+            ITEM_LOOKUP,
+            "find",
+            "(Lnet/minecraft/world/item/ItemStack;Lnet/fabricmc/fabric/api/transfer/v1/context/ContainerItemContext;)Ljava/lang/Object;",
+        ),
+        &[stack, context],
+    )?;
+    if result == Null {
+        return Ok(Null);
+    }
+    if vm.obj(result)?.get("#variant").is_some() || vm.obj(result)?.get("#amount").is_some() {
+        return Ok(result);
+    }
+    let kind = vm.kind(result).unwrap_or("");
+    if kind == STORAGE || kind == SINGLE || kind == SINGLE_VARIANT || kind == EMPTY_STORAGE || kind == FULL_STORAGE {
+        return Ok(result);
+    }
+    Ok(Null)
+}
+
 pub(super) fn field(vm: &mut Vm, m: &Method) -> Result<Option<Value>> {
     let v = match (m.owner.as_str(), m.name.as_str()) {
         (STORAGE, "SIDED") => {
@@ -392,19 +536,14 @@ pub(super) fn binding(
             if stack == Null {
                 I(0)
             } else {
-                let item_storage = if let Some(storage) = vm.obj(stack)?.get("#fluidStorage") {
-                    if storage != Null {
-                        storage
-                    } else if vm.obj(stack)?.get("#variant").is_some() && vm.obj(stack)?.get("#amount").is_some() {
-                        stack
-                    } else {
-                        Null
-                    }
-                } else if vm.obj(stack)?.get("#variant").is_some() && vm.obj(stack)?.get("#amount").is_some() {
-                    stack
+                let creative = player_is_creative(vm, *player);
+                let original_stack = stack;
+                let working_stack = if creative {
+                    clone_stack(vm, stack)?
                 } else {
-                    Null
+                    stack
                 };
+                let item_storage = find_item_storage(h, vm, working_stack)?;
                 if item_storage == Null {
                     I(0)
                 } else {
@@ -431,8 +570,52 @@ pub(super) fn binding(
                             }
                         }
                     }
+                    if moved && creative && working_stack != original_stack {
+                        if let Some(inventory) = vm
+                            .obj(*player)?
+                            .get("inventory")
+                            .or_else(|| vm.obj(*player).ok().and_then(|obj| obj.get("#inventory")))
+                        {
+                            if let Some(items) = vm
+                                .obj(inventory)?
+                                .get("#items")
+                                .or_else(|| vm.obj(inventory).ok().and_then(|obj| obj.get("items")))
+                            {
+                                if !vm.obj(items)?.elements.contains(&working_stack) {
+                                    vm.obj_mut(items)?.elements.push(working_stack);
+                                }
+                            }
+                        }
+                    }
                     I(moved as i32)
                 }
+            }
+        }
+        (CONTAINER_CONTEXT, "withConstant", [stack]) => {
+            let context = vm.alloc(CONTAINER_CONTEXT)?;
+            vm.set(context, "#stack", *stack)?;
+            context
+        }
+        (CONTAINER_CONTEXT, "withPlayer", [player, hand]) => {
+            let context = vm.alloc(CONTAINER_CONTEXT)?;
+            vm.set(context, "#player", *player)?;
+            vm.set(context, "#hand", *hand)?;
+            context
+        }
+        (CONTAINER_CONTEXT, "withInner", [inner]) => {
+            let context = vm.alloc(CONTAINER_CONTEXT)?;
+            vm.set(context, "#inner", *inner)?;
+            context
+        }
+        (CONTAINER_CONTEXT, "getItemVariant", []) => {
+            vm.obj(o)?.get("#stack").unwrap_or(Null)
+        }
+        (CONTAINER_CONTEXT, "getAmount", []) => {
+            let stack = vm.obj(o)?.get("#stack").unwrap_or(Null);
+            if stack == Null {
+                J(0)
+            } else {
+                J(vm.obj(stack)?.get("#count").and_then(|v| v.int().ok()).unwrap_or(1) as i64)
             }
         }
         (BLOCK_LOOKUP | ITEM_LOOKUP, "get", [id, _, _]) => {
@@ -531,17 +714,30 @@ pub(super) fn binding(
             {
                 (args[2], args[3], args.get(4).copied().unwrap_or(Null))
             } else {
-                let state = vm
-                    .obj(*level)?
-                    .get("#state")
-                    .or_else(|| vm.obj(*pos).ok().and_then(|obj| obj.get("#state")))
-                    .unwrap_or(Null);
-                let block_entity = vm
-                    .obj(*level)?
-                    .get("#blockEntity")
-                    .or_else(|| vm.obj(*pos).ok().and_then(|obj| obj.get("#blockEntity")))
-                    .unwrap_or(Null);
+                let state = world_block_state(h, vm, *level, *pos)?;
+                let block_entity = world_block_entity(h, vm, *level, *pos)?;
                 (state, block_entity, args.get(2).copied().unwrap_or(Null))
+            };
+            let state = if state == Null && block_entity != Null {
+                let kind = vm.kind(block_entity)?.to_owned();
+                if vm.classes.file(&kind).is_some_and(|file| {
+                    file.methods.iter().any(|method| method.name == "getBlockState")
+                }) {
+                    vm.call(
+                        h,
+                        block_entity,
+                        &Method::new(
+                            &kind,
+                            "getBlockState",
+                            "()Lnet/minecraft/world/level/block/state/BlockState;",
+                        ),
+                        &[],
+                    )?
+                } else {
+                    Null
+                }
+            } else {
+                state
             };
             let block = if state != Null {
                 vm.obj(state)?.get("#block").unwrap_or(state)

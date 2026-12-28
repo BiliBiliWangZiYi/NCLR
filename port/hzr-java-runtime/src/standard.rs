@@ -7641,6 +7641,33 @@ pub fn call(
                 v
             }
         }
+        ("java/util/OptionalInt", "empty", _, []) => vm.alloc(c)?,
+        ("java/util/OptionalInt", "of", _, [I(value)]) => {
+            let v = vm.alloc(c)?;
+            vm.set(v, "#value", I(*value))?;
+            v
+        }
+        ("java/util/OptionalInt", "isPresent" | "isEmpty", _, []) => {
+            I((vm.obj(o)?.get("#value").is_some() == (n == "isPresent")) as i32)
+        }
+        ("java/util/OptionalInt", "getAsInt" | "orElseThrow", _, []) => match vm.obj(o)?.get("#value") {
+            Some(value) => value,
+            None => return Err(vm.exception("java/util/NoSuchElementException")),
+        },
+        ("java/util/OptionalInt", "orElse", _, [x]) => vm.obj(o)?.get("#value").unwrap_or(*x),
+        ("java/util/OptionalInt", "orElseGet", _, [supplier]) => {
+            if let Some(value) = vm.obj(o)?.get("#value") {
+                value
+            } else {
+                vm.apply(h, *supplier, &[])?
+            }
+        }
+        ("java/util/OptionalInt", "ifPresent", _, [fun]) => {
+            if let Some(value) = vm.obj(o)?.get("#value") {
+                vm.apply(h, *fun, &[value])?;
+            }
+            Void
+        }
         ("java/util/Collections", "emptyList", _, []) => {
             let list = vm.alloc("java/util/List")?;
             vm.set(list, "#immutable", I(1))?;

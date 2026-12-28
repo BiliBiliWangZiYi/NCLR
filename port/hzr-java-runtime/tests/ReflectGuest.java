@@ -91,6 +91,7 @@ public class ReflectGuest {
         CompletableFuture<String> f6 = CompletableFuture.completedFuture("ok")
                 .handle((v, e) -> v + ":" + (e == null));
         Future<?> submitted = ex.submit(() -> {});
+        submitted.get();
         Future<String> submitted2 = ex.submit(() -> "call");
         ex.shutdown();
         return read + ":" + next + ":" + skipped + ":" + afterSkip + "|" + appended + "|"

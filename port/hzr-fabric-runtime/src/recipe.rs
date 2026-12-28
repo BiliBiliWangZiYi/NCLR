@@ -161,6 +161,74 @@ fn ingredient_matches(h: &Host, vm: &Vm, o: Value, stack: Value) -> Result<bool>
     }
     Ok(false)
 }
+fn recipe_holder(vm: &mut Vm, value: Value, index: usize) -> Result<Value> {
+    if vm.kind(value).ok() == Some(RECIPE_HOLDER) {
+        return Ok(value);
+    }
+    let holder = vm.alloc(RECIPE_HOLDER)?;
+    let id = vm
+        .obj(value)?
+        .get("#id")
+        .or_else(|| vm.obj(value).ok().and_then(|obj| obj.get("id")))
+        .unwrap_or(vm.intern(ID, &format!("nclr:recipe/{index}"))?);
+    vm.set(holder, "#id", id)?;
+    vm.set(holder, "#value", value)?;
+    Ok(holder)
+}
+fn recipe_holder_value(vm: &Vm, holder: Value) -> Value {
+    vm.obj(holder)
+        .ok()
+        .and_then(|obj| obj.get("#value"))
+        .unwrap_or(holder)
+}
+fn recipe_type_matches(vm: &Vm, recipe: Value, recipe_type: Value) -> bool {
+    if recipe_type == Null {
+        return true;
+    }
+    let Some(actual) = vm
+        .obj(recipe)
+        .ok()
+        .and_then(|obj| obj.get("#type").or_else(|| obj.get("type")))
+    else {
+        return false;
+    };
+    actual == recipe_type
+        || vm
+            .text(actual)
+            .ok()
+            .zip(vm.text(recipe_type).ok())
+            .is_some_and(|(left, right)| left == right)
+}
+fn recipe_matches(
+    h: &mut Host,
+    vm: &mut Vm,
+    recipe: Value,
+    input: Value,
+    level: Value,
+) -> Result<bool> {
+    if input == Null {
+        return Ok(false);
+    }
+    let result = vm.call(
+        h,
+        recipe,
+        &Method::new(
+            RECIPE,
+            "matches",
+            "(Lnet/minecraft/world/item/crafting/RecipeInput;Lnet/minecraft/world/level/Level;)Z",
+        ),
+        &[input, level],
+    )?;
+    Ok(result.boolean()?)
+}
+fn recipe_holders_of_type(h: &Host, vm: &Vm, recipe_type: Value) -> Vec<Value> {
+    h.recipes
+        .iter()
+        .copied()
+        .filter(|holder| recipe_type_matches(vm, recipe_holder_value(vm, *holder), recipe_type))
+        .collect()
+}
+
 pub(super) fn field(vm: &mut Vm, m: &Method) -> Result<Option<Value>> {
     let v = match (m.owner.as_str(), m.name.as_str()) {
         (TYPE, _) => named(vm, TYPE, &m.name.to_ascii_lowercase())?,
@@ -449,20 +517,123 @@ pub(super) fn binding(
         }
         (RECIPE_HOLDER, "id", []) => at(vm, o, "#id")?,
         (RECIPE_HOLDER, "value", []) => at(vm, o, "#value")?,
-        (RECIPE_MANAGER | FABRIC_MANAGER, "getRecipeFor", _) => vm.alloc("java/util/Optional")?,
-        (RECIPE_MANAGER | FABRIC_MANAGER, "getAllRecipesFor" | "getRecipes" | "getOrderedRecipes", _) => {
-            if m.desc.ends_with("Ljava/util/stream/Stream;") {
-                vm.sequence("java/util/stream/Stream", &[])?
+        (RECIPE_MANAGER | FABRIC_MANAGER, "replaceRecipes" | "setRecipes", [recipes]) => {
+            let kind = vm.kind(*recipes).unwrap_or("").to_owned();
+            let items = if kind.starts_with('[')
+                || kind.contains("List")
+                || kind.contains("Collection")
+                || kind.contains("Iterable")
+                || kind.contains("Stream")
+                || kind.contains("Set")
+            {
+                vm.obj(*recipes)?.elements.clone()
             } else {
-                vm.sequence("java/util/List", &[])?
+                vec![*recipes]
+            };
+            if items.len() > 4096 {
+                return Err("recipe limit".into());
+            }
+            let mut stored = Vec::with_capacity(items.len());
+            for (index, item) in items.into_iter().enumerate() {
+                stored.push(recipe_holder(vm, item, index)?);
+            }
+            h.recipes = stored;
+            Void
+        }
+        (RECIPE_MANAGER | FABRIC_MANAGER, "getRecipeFor", args) => {
+            let recipe_type = args.first().copied().unwrap_or(Null);
+            let input = args.get(1).copied().unwrap_or(Null);
+            let level = args.get(2).copied().unwrap_or(Null);
+            let optional = vm.alloc("java/util/Optional")?;
+            for holder in recipe_holders_of_type(h, vm, recipe_type) {
+                let recipe = recipe_holder_value(vm, holder);
+                if recipe_matches(h, vm, recipe, input, level)? {
+                    vm.set(optional, "#some", holder)?;
+                    break;
+                }
+            }
+            optional
+        }
+        (RECIPE_MANAGER | FABRIC_MANAGER, "getAllMatches", args) => {
+            let recipe_type = args.first().copied().unwrap_or(Null);
+            let input = args.get(1).copied().unwrap_or(Null);
+            let level = args.get(2).copied().unwrap_or(Null);
+            let mut matches = Vec::new();
+            for holder in recipe_holders_of_type(h, vm, recipe_type) {
+                let recipe = recipe_holder_value(vm, holder);
+                if recipe_matches(h, vm, recipe, input, level)? {
+                    matches.push(holder);
+                }
+            }
+            vm.sequence("java/util/stream/Stream", &matches)?
+        }
+        (RECIPE_MANAGER | FABRIC_MANAGER, "getAllRecipesFor" | "getAllOfType", args) => {
+            let recipe_type = args.first().copied().unwrap_or(Null);
+            let holders = recipe_holders_of_type(h, vm, recipe_type);
+            if m.desc.ends_with("Ljava/util/stream/Stream;") {
+                vm.sequence("java/util/stream/Stream", &holders)?
+            } else {
+                vm.sequence("java/util/List", &holders)?
             }
         }
-        (RECIPE_MANAGER | FABRIC_MANAGER, "byType" | "recipeMap", _) => {
-            if m.desc.ends_with("Ljava/util/Map;") {
-                vm.sequence("java/util/HashMap", &[])?
-            } else {
-                vm.sequence("java/util/List", &[])?
+        (RECIPE_MANAGER | FABRIC_MANAGER, "getRecipes", _) => {
+            vm.sequence("java/util/stream/Stream", &h.recipes)?
+        }
+        (RECIPE_MANAGER | FABRIC_MANAGER, "getOrderedRecipes", _) => {
+            let mut holders = h.recipes.clone();
+            holders.sort_by_key(|holder| {
+                vm.obj(*holder)
+                    .ok()
+                    .and_then(|obj| obj.get("#id"))
+                    .and_then(|id| vm.text(id).ok().map(str::to_owned))
+                    .unwrap_or_default()
+            });
+            vm.sequence("java/util/stream/Stream", &holders)?
+        }
+        (RECIPE_MANAGER | FABRIC_MANAGER, "byType", args) => {
+            let recipe_type = args.first().copied().unwrap_or(Null);
+            let holders = recipe_holders_of_type(h, vm, recipe_type);
+            let mut map = Vec::new();
+            let mut seen: Vec<Value> = Vec::new();
+            for holder in holders {
+                let recipe = recipe_holder_value(vm, holder);
+                let Some(actual) = vm
+                    .obj(recipe)
+                    .ok()
+                    .and_then(|obj| obj.get("#type").or_else(|| obj.get("type")))
+                else {
+                    continue;
+                };
+                let position = seen.iter().position(|existing| {
+                    *existing == actual
+                        || vm
+                            .text(*existing)
+                            .ok()
+                            .zip(vm.text(actual).ok())
+                            .is_some_and(|(left, right)| left == right)
+                });
+                let index = match position {
+                    Some(index) => index,
+                    None => {
+                        seen.push(actual);
+                        map.push(actual);
+                        map.push(vm.sequence("java/util/List", &[])?);
+                        seen.len() - 1
+                    }
+                };
+                let list = map[index * 2 + 1];
+                vm.obj_mut(list)?.elements.push(holder);
             }
+            vm.sequence("java/util/HashMap", &map)?
+        }
+        (RECIPE_MANAGER | FABRIC_MANAGER, "recipeMap", _) => {
+            let mut map = Vec::with_capacity(h.recipes.len() * 2);
+            for holder in h.recipes.clone() {
+                let id = vm.obj(holder)?.get("#id").unwrap_or(Null);
+                map.push(id);
+                map.push(holder);
+            }
+            vm.sequence("java/util/HashMap", &map)?
         }
         (RECIPE_ACCESS, "getRecipeManager" | "getRecipeManagerOrThrow", []) => {
             vm.alloc(RECIPE_MANAGER)?

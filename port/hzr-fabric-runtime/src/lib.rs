@@ -195,6 +195,7 @@ pub struct Host {
     pub resources: BTreeMap<String, Vec<u8>>,
     pub item_tags: BTreeMap<String, BTreeSet<String>>,
     pub block_tags: BTreeMap<String, BTreeSet<String>>,
+    pub recipes: Vec<Value>,
 }
 
 impl Host {
