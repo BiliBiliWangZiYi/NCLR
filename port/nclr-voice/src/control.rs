@@ -77,14 +77,22 @@ pub fn leave(owner: usize) {
 pub fn read() -> Vec<u8> {
     let mut l = LINK.lock().unwrap();
     l.timeout();
-    vec![1, l.state]
+    // Third byte: 0 detached, 1 attached, 2 attached and able to hold uplink
+    // without discarding the user's free-microphone mode. Configuration changes
+    // clear the voice state but keep the session, so only a real leave revokes
+    // the guest's microphone opt-in. Older guests read the first two bytes.
+    let attached = match l.owner != 0 {
+        false => 0,
+        true => 2,
+    };
+    vec![1, l.state, attached]
 }
 pub fn command(b: &[u8]) {
     let Ok(cmd) = <[u8; 13]>::try_from(b) else {
         return;
     };
     if cmd[0] != 1
-        || cmd[1] > 2
+        || cmd[1] > 3
         || cmd[2] == 0
         || cmd[3..]
             .iter()
@@ -181,6 +189,9 @@ pub(crate) fn fresh(token: u64) -> bool {
     l.token == token
         && l.started
         && l.state == 2
+        // Command 3 holds uplink (menus, death screen) while keeping RX,
+        // keep-alives and the chosen speaking mode intact.
+        && l.cmd[1] != 3
         && l.beat
             .is_some_and(|b| b.elapsed() < Duration::from_millis(400))
 }

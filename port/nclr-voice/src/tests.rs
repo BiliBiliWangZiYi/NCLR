@@ -36,7 +36,20 @@ fn udp_session() {
     send(&[10]);
     send(&[8]);
     assert_eq!(recv().0, [8]);
-    assert_eq!(read(), [1, 2]);
+    assert_eq!(read(), [1, 2, 2]);
+    // Command 3 holds uplink without dropping the session or speaking mode.
+    let active = super::super::control::current_token();
+    command(&[1, 3, 20, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    assert_eq!(read(), [1, 2, 2]);
+    assert!(!fresh(active));
+    assert_eq!(alive(active), Some(false));
+    command(&[1, 2, 20, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    assert!(fresh(active));
+    assert_eq!(alive(active), Some(true));
+    command(&[1, 1, 20, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    assert!(fresh(active));
+    assert_eq!(alive(active), Some(false));
+    assert_eq!(read(), [1, 2, 2]);
     // Game ticks may pause while iOS opens the microphone. The server
     // still sees keep-alives from the same authenticated UDP port.
     command(&[1, 2, 20, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
@@ -45,7 +58,11 @@ fn udp_session() {
     std::thread::sleep(Duration::from_millis(1250));
     assert!(!fresh(token));
     assert_eq!(alive(token), Some(false));
-    assert_eq!(read(), [1, 2], "microphone startup discarded the session");
+    assert_eq!(
+        read(),
+        [1, 2, 2],
+        "microphone startup discarded the session"
+    );
     send(&[8]);
     assert_eq!(recv(), (vec![8], addr));
     command(&[1, 1, 20, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
@@ -62,12 +79,31 @@ fn udp_session() {
     group_write(&[3]);
     assert_eq!(outgoing(23).unwrap().0, "voicechat:leave_group");
     command(&[1, 0, 20, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-    assert_eq!(read(), [1, 0]);
+    assert_eq!(read(), [1, 0, 2]);
     command(&[1, 1, 20, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     assert!(request(23).is_none());
     assert_eq!(recv().0, auth);
+    // StartConfiguration closes the UDP transport but keeps attachment.
+    reset(23);
+    assert_eq!(read(), [1, 0, 2]);
+    assert!(request(23).is_none());
+    command(&[1, 1, 20, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    assert_eq!(read(), [1, 1, 2]);
+    assert_eq!(request(23).unwrap(), REQUEST);
+    assert!(request(23).is_none());
+    // A real leave revokes attachment; a new join needs a fresh opt-in.
     leave(23);
-    assert_eq!(read(), [1, 0]);
+    assert_eq!(read(), [1, 0, 0]);
+    assert!(request(23).is_none());
+    command(&[1, 1, 20, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    assert_eq!(read(), [1, 0, 0]);
+    join(23, "127.0.0.1".into(), u128::from_be_bytes(user));
+    assert_eq!(read(), [1, 0, 2]);
+    assert!(request(23).is_none());
+    command(&[1, 1, 20, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    assert_eq!(read(), [1, 1, 2]);
+    assert_eq!(request(23).unwrap(), REQUEST);
+    leave(23);
 }
 #[test]
 fn roundtrip() {

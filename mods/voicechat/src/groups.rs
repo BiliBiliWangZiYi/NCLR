@@ -1,13 +1,12 @@
-use mod_api::{ClientHost, ConfigPath, DrawContext};
+use mod_api::{ClientHost, ConfigPath};
 #[derive(Default)]
 pub struct Groups {
-    pub open: bool,
-    list: Vec<([u8; 16], String)>,
-    selected: usize,
-    current: Option<[u8; 16]>,
-    notice: Option<&'static str>,
+    pub list: Vec<([u8; 16], String)>,
+    pub selected: usize,
+    pub current: Option<[u8; 16]>,
+    pub notice: Option<&'static str>,
 }
-fn path() -> ConfigPath {
+pub fn path() -> ConfigPath {
     ConfigPath::new("voice_groups_v1.bin").unwrap()
 }
 impl Groups {
@@ -65,82 +64,5 @@ impl Groups {
         }
         self.selected = self.selected.min(self.list.len().saturating_sub(1));
         Some(())
-    }
-    pub fn tap(&mut self, h: &dyn ClientHost, x: f32, y: f32) -> bool {
-        if (0.64..0.715).contains(&x) && (0.08..0.20).contains(&y) {
-            self.open = !self.open;
-            return true;
-        }
-        if !self.open || !(0.48..0.92).contains(&x) || !(0.21..0.45).contains(&y) {
-            return false;
-        }
-        let n = self.list.len();
-        let mut b = vec![];
-        self.notice = None;
-        if y < 0.33 {
-            if n > 0 {
-                self.selected = (self.selected + if x < 0.70 { n - 1 } else { 1 }) % n
-            }
-        } else if x < 0.63 {
-            b.push(4);
-        } else if x < 0.78 {
-            if let Some((k, title)) = self.list.get(self.selected) {
-                if title.starts_with('*') {
-                    b.push(5);
-                    b.extend(k);
-                } else {
-                    b.push(2);
-                    b.extend(k);
-                    b.push(0)
-                }
-            }
-        } else {
-            b.push(3)
-        }
-        if !b.is_empty() {
-            let _ = h.data_files().write(&path(), &b);
-            self.notice = Some("等待服务器")
-        }
-        true
-    }
-    pub fn draw(&self, d: &mut dyn DrawContext) {
-        let [w, h] = d.size();
-        let mut btn = |x: f32, y: f32, width: f32, t: &str, color: u32| {
-            d.fill([w * x, h * y, w * width, h * 0.115], color);
-            d.text(t, [w * x + 3., h * (y + 0.057) - 4.], 0xffffffff, true);
-        };
-        btn(
-            0.64,
-            0.08,
-            0.075,
-            "群组",
-            if self.current.is_some() {
-                0xdc138458
-            } else {
-                0xdb203550
-            },
-        );
-        if !self.open {
-            return;
-        }
-        let title = self
-            .list
-            .get(self.selected)
-            .map(|(k, s)| {
-                format!(
-                    "< {} {} >",
-                    if self.current == Some(*k) {
-                        "已加入"
-                    } else {
-                        ""
-                    },
-                    s
-                )
-            })
-            .unwrap_or_else(|| "暂无群组".into());
-        btn(0.48, 0.21, 0.44, self.notice.unwrap_or(&title), 0xeb172435);
-        btn(0.48, 0.33, 0.145, "创建", 0xdf244461);
-        btn(0.63, 0.33, 0.145, "加入", 0xdf146957);
-        btn(0.78, 0.33, 0.14, "退出", 0xdf843c42);
     }
 }
