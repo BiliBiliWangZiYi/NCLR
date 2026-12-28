@@ -85,6 +85,8 @@ def main():
                 "standard_library": manifest,
                 "legacy_sha256": sha256(Path(args.legacy)) if args.legacy else None,
             }
+            if os.environ.get("NCLR_EXPECTED_ENGINE", metadata["engine_sha256"]) != metadata["engine_sha256"]:
+                raise SystemExit("Engine static library changed during build")
             engine_root = os.environ.get("HORIZON_DIR")
             if engine_root:
                 contract = Path(engine_root) / "abi/nclr-wire-contract.json"

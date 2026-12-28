@@ -62,12 +62,11 @@ NCLR 包含作者移植并整合的 Rust 资源导出与设备端组装链路。
 需要 macOS、Xcode 和 Rust 工具链。完整步骤见 [docs/project-notes.md](docs/project-notes.md) 的「从源码构建」。
 
 ```bash
-rustup target add aarch64-apple-ios wasm32-unknown-unknown
-HORIZON_DIR="$PWD/.local/horizon" bash scripts/prepare-horizon.sh
-HORIZON_DIR="$PWD/.local/horizon" PROFILE=release bash scripts/build-launcher.sh
+rustup toolchain install 1.100.1 --target aarch64-apple-ios,wasm32-unknown-unknown
+PROFILE=release bash scripts/build-launcher.sh
 ```
 
-产物位于 `dist/`，构建脚本会同时写出带提交号和工作区状态的 manifest。
+产物位于 `dist/`，构建脚本会同时写出带提交号和工作区状态的 manifest。开发测试包可运行 `bash scripts/build-launcher.sh --dev`。构建脚本会自动准备引擎并校验缓存，详见[构建入口](docs/.codex/index.md#构建入口)。
 
 ## 说明
 

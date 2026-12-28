@@ -110,13 +110,13 @@ if [ "$COMPILE" = 1 ]; then
         grep -Fq -- '-[NCLRAuth storeSession:refreshToken:]' "$OBJECT_DIR/account-symbols.txt"
     fi
     if nclr_uses_swift_sidebar "$MAIN_SOURCE"; then
-        xcrun nm -U "$OBJECT_DIR/NCLRSidebar.o" > "$OBJECT_DIR/swift-symbols.txt"
+        xcrun nm -U "${NCLR_SWIFT_OBJECTS[@]}" > "$OBJECT_DIR/swift-symbols.txt"
         grep -Eq '[[:space:]]_OBJC_CLASS_\$_NCLRSidebarController$' "$OBJECT_DIR/swift-symbols.txt"
         if nclr_uses_swift_page_content "$MAIN_SOURCE"; then
             grep -Fq '_OBJC_CLASS_$_NCLRLauncherPageContent' "$OBJECT_DIR/swift-symbols.txt"
             grep -Fq '_OBJC_CLASS_$_NCLRLauncherModalToolbar' "$OBJECT_DIR/swift-symbols.txt"
             grep -Fq '_OBJC_CLASS_$_NCLRSemanticReview' "$OBJECT_DIR/swift-symbols.txt"
-            LC_ALL=C strings -a "$OBJECT_DIR/NCLRSidebar.o" > "$OBJECT_DIR/swift-strings.txt"
+            LC_ALL=C strings -a "${NCLR_SWIFT_OBJECTS[@]}" > "$OBJECT_DIR/swift-strings.txt"
             for marker in nclr.settings.model fabric.model.fetch fabric.model.structured; do
                 grep -Fq "$marker" "$OBJECT_DIR/swift-strings.txt"
             done

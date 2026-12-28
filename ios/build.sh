@@ -6,7 +6,7 @@
 #
 # Inputs:
 #   HORIZON_DIR       checkout of horizon-rust/horizon with horizon-ios added
-#   CARGO_TARGET_DIR  cargo target directory (default: $HORIZON_DIR/target)
+#   CARGO_TARGET_DIR  persistent Cargo cache (see scripts/build-paths.sh)
 #   APP_NAME          app/executable name (default: NCLR)
 #   MAIN_SOURCE       Objective-C entry source (default: $ROOT/ios/main_l1.m)
 #   BUNDLE_ID         CFBundleIdentifier (default: dev.zrxmaxlnx.nclr)
@@ -29,8 +29,7 @@
 set -euxo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-HORIZON_DIR="${HORIZON_DIR:-/tmp/horizon}"
-TARGET_DIR="${CARGO_TARGET_DIR:-$HORIZON_DIR/target}"
+source "$ROOT/scripts/build-paths.sh"
 BUILD_NUMBER="${BUILD_NUMBER:-$(date -u +%Y%m%d%H%M)}"
 PROFILE="${PROFILE:-release}"
 APP_NAME="${APP_NAME:-NCLR}"
@@ -56,7 +55,9 @@ python3 "$ROOT/scripts/wasm-std.py" "$WASM_STD_DIR" ${STD_ARGS[@]+"${STD_ARGS[@]
 source "$ROOT/scripts/ios-swift-support.sh"
 nclr_configure_ios_toolchain
 test -f "$MAIN_SOURCE"
-if nclr_uses_swift_sidebar "$MAIN_SOURCE"; then
+# The managed launcher already ran its source check before preparing Rust.
+# Standalone and prebuilt callers still need the preflight here.
+if [ -z "${NCLR_EXPECTED_ENGINE:-}" ] && nclr_uses_swift_sidebar "$MAIN_SOURCE"; then
     bash "$ROOT/scripts/check-launcher-source.sh" "$MAIN_SOURCE"
 fi
 
@@ -65,7 +66,29 @@ test -f "$STATIC_LIB"
 HORIZON_DIR="$HORIZON_DIR" CARGO_TARGET_DIR="$TARGET_DIR" \
     bash "$ROOT/scripts/verify-wasm-std.sh" "$WASM_STD_DIR" ${STD_ARGS[@]+"${STD_ARGS[@]}"}
 
-rm -rf "$OUT" "$DIST"
+# Reuse the host verifier that just passed, including its exact digest, for
+# the archive check. The production loader still runs on both inputs.
+if [ -z "${NCLR_EXPECTED_VERIFIER:-}" ]; then
+    NCLR_EXPECTED_VERIFIER="$(shasum -a 256 "$TARGET_DIR/fast/nclr-wasm-verify" | awk '{print $1}')"
+fi
+export NCLR_EXPECTED_VERIFIER NCLR_USE_PREBUILT_WASM_VERIFIER=1
+
+# Never remove a shared output directory, previous IPAs or a module cache.
+case "$APP_NAME" in ""|*/*|.|..) echo "invalid APP_NAME" >&2; exit 1 ;; esac
+mkdir -p "$OUT"
+# Keep the lock descriptor in this shell for the full staging/signing operation.
+exec 9>>"$OUT/.nclr-package.lock"
+python3 - <<'PY_LOCK'
+import fcntl
+try:
+    fcntl.flock(9, fcntl.LOCK_EX | fcntl.LOCK_NB)
+except BlockingIOError:
+    raise SystemExit("Another build owns BUILD_DIR. Use separate output directories.")
+PY_LOCK
+# Only the waiting shell holds the lock. Xcode can spawn long-lived helper daemons.
+(
+exec 9>&-
+rm -rf "$APP" "$OUT/Payload"
 mkdir -p "$APP" "$DIST"
 
 nclr_compile_ios_sources "$MAIN_SOURCE" "$OUT/Objects"
@@ -99,8 +122,9 @@ nclr_compile_ios_sources "$MAIN_SOURCE" "$OUT/Objects"
 
 if nclr_uses_swift_sidebar "$MAIN_SOURCE"; then
     xcrun nm -m -U "$APP/$APP_NAME" > "$OUT/launcher-symbols.txt"
+    LC_ALL=C strings -a "$APP/$APP_NAME" > "$OUT/launcher-strings.txt"
     if grep -Fq 'horizon_ios_convert_fabric_item' "$MAIN_SOURCE"; then
-        nclr_verify_fabric_binary "$APP/$APP_NAME" "$OUT/launcher-symbols.txt"
+        nclr_verify_fabric_binary "$OUT/launcher-strings.txt" "$OUT/launcher-symbols.txt"
     fi
     if nclr_uses_swift_page_content "$MAIN_SOURCE"; then
         grep -Fq '_NCLRCreateSkyIsland' "$OUT/launcher-symbols.txt"
@@ -124,9 +148,8 @@ if nclr_uses_swift_sidebar "$MAIN_SOURCE"; then
     if grep -Fq 'horizon_ios_gamepad_state' "$MAIN_SOURCE"; then
         grep -Fq '_horizon_ios_gamepad_state' "$OUT/launcher-symbols.txt"
         grep -Fq '_horizon_ios_gamepad_device' "$OUT/launcher-symbols.txt"
-        LC_ALL=C strings -a "$APP/$APP_NAME" > "$OUT/controller-assets-strings.txt"
         for asset in radial_selected key_pressed gesture_long_hold; do
-            grep -Fq "horizon:gui/controlify/$asset" "$OUT/controller-assets-strings.txt"
+            grep -Fq "horizon:gui/controlify/$asset" "$OUT/launcher-strings.txt"
         done
     fi
     grep -Fq -- '-[NCLRResourceDownloader fetchResource:' "$OUT/launcher-symbols.txt"
@@ -143,8 +166,7 @@ if nclr_uses_swift_sidebar "$MAIN_SOURCE"; then
     if grep -Fq '@interface NCLRModernPhoneInputPolicy' "$MAIN_SOURCE"; then
         grep -Fq -- '-[NCLRModernPhoneInputPolicy updateGameView:overlayView:hidden:]' "$OUT/launcher-symbols.txt"
         grep -Fq -- '-[NCLRModernPhoneInputPolicy pointerInteraction:styleForRegion:]' "$OUT/launcher-symbols.txt"
-        strings "$APP/$APP_NAME" > "$OUT/modern-phone-pointer-strings.txt"
-        grep -Fxq 'hiddenPointerStyle' "$OUT/modern-phone-pointer-strings.txt"
+        grep -Fxq 'hiddenPointerStyle' "$OUT/launcher-strings.txt"
     fi
     if grep -Fq 'NCLR_MENU_CURSOR_SIZE_POINTS' "$MAIN_SOURCE"; then
         strings "$STATIC_LIB" > "$OUT/menu-cursor-engine-strings.txt"
@@ -178,7 +200,6 @@ if nclr_uses_swift_sidebar "$MAIN_SOURCE"; then
         grep -Fq 'NCLRAccountSheetController' "$OUT/launcher-symbols.txt"
         cp "$ROOT/ios/icons/NCLRDefaultSteve.png" "$APP/NCLRDefaultSteve.png"
         grep -Fq -- '-[NCLRAccountController authenticateCommunity:' "$OUT/launcher-symbols.txt"
-        LC_ALL=C strings -a "$APP/$APP_NAME" > "$OUT/launcher-strings.txt"
         if grep -Fq 'nclr_direct_install' "$MAIN_SOURCE"; then
             grep -Fq '_nclr_direct_install' "$OUT/launcher-symbols.txt"
             grep -Fq '_nclr_direct_background' "$OUT/launcher-symbols.txt"
@@ -321,7 +342,7 @@ if grep -Fq 'NCLRSemanticReview' "$MAIN_SOURCE"; then
 fi
 mkdir -p "$OUT/Payload"
 cp -R "$APP" "$OUT/Payload/"
-IPA_CANDIDATE="$DIST/.${IPA_NAME%.ipa}.unverified.ipa"
+IPA_CANDIDATE="$DIST/.${IPA_NAME%.ipa}.$$.unverified.ipa"
 trap 'rm -f "$IPA_CANDIDATE" "${IPA_CANDIDATE%.ipa}.manifest.json"' EXIT
 (cd "$OUT" && zip -qry "$IPA_CANDIDATE" Payload)
 
@@ -352,3 +373,5 @@ echo "--- app ---"
 file "$APP/$APP_NAME"
 plutil -p "$APP/Info.plist" | sed -n '1,40p'
 unzip -l "$DIST/$IPA_NAME" | sed -n '1,30p'
+)
+exec 9>&-

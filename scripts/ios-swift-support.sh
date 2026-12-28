@@ -46,14 +46,24 @@ nclr_uses_touchpad_layout() {
     grep -Eq '^[[:space:]]*#[[:space:]]*import[[:space:]]*[<"]NCLRTouchpad[.]h[>"]' "$1"
 }
 
+nclr_native_compile() {
+    python3 "$ROOT/scripts/native_cache.py" "$SDK_NAME" "$@"
+}
+
 nclr_compile_ios_sources() {
+    local native_profile="${NCLR_NATIVE_PROFILE:-${PROFILE:-release}}"
+    NCLR_NATIVE_ID="$(python3 "$ROOT/scripts/native_cache.py" --identity "$SDK_NAME")"
+    export NCLR_NATIVE_ID
+    local modules="${NCLR_MODULE_CACHE:-${NCLR_CACHE_DIR:-$ROOT/.local/nclr-build}/modules/$NCLR_NATIVE_ID/$IOS_TARGET}"
+    mkdir -p "$modules"
+    export CLANG_MODULE_CACHE_PATH="$modules"
     local source="$1"
     local objects="$2"
     mkdir -p "$objects"
 
-    xcrun --sdk "$SDK_NAME" clang -target "$IOS_TARGET" -isysroot "$SDK" \
+    nclr_native_compile clang -target "$IOS_TARGET" -isysroot "$SDK" \
         -fobjc-arc -O2 -c "$ROOT/ios/NCLRGlassFrame.m" -o "$objects/NCLRGlassFrame.o"
-    xcrun --sdk "$SDK_NAME" clang -target "$IOS_TARGET" -isysroot "$SDK" \
+    nclr_native_compile clang -target "$IOS_TARGET" -isysroot "$SDK" \
         -fobjc-arc -O2 -c "$ROOT/ios/NCLRModPanel.m" -o "$objects/NCLRModPanel.o"
     IOS_OBJECTS=("$objects/main.o" "$objects/NCLRGlassFrame.o" "$objects/NCLRModPanel.o")
     IOS_LINKER=(xcrun --sdk "$SDK_NAME" clang -target "$IOS_TARGET" -isysroot "$SDK")
@@ -72,27 +82,36 @@ nclr_compile_ios_sources() {
         if grep -Fq '#import "NCLRDownloadCenter.h"' "$source"; then
             swift_sources+=("$ROOT/ios/NCLRDownloadCenter.swift")
         fi
-        xcrun --sdk "$SDK_NAME" swiftc \
-            -disable-sandbox \
-            -sdk "$SDK" -target "$IOS_TARGET" \
+        local swift_flags=(-O -whole-module-optimization)
+        NCLR_SWIFT_OBJECTS=("$objects/NCLRSidebar.o")
+        if [ "$native_profile" = fast ]; then
+            swift_flags=(-Onone -incremental -enable-batch-mode -j 2)
+            NCLR_SWIFT_OBJECTS=()
+            local unit
+            for unit in "${swift_sources[@]}"; do
+                NCLR_SWIFT_OBJECTS+=("$objects/$(basename "$unit" .swift).o")
+            done
+        fi
+        nclr_native_compile swiftc \
+            -disable-sandbox -sdk "$SDK" -target "$IOS_TARGET" \
             -swift-version 5 -parse-as-library -module-name NCLRSidebar \
-            -module-cache-path "${NCLR_MODULE_CACHE:-$objects/ModuleCache}" \
-            -O -whole-module-optimization -import-objc-header "$ROOT/ios/NCLRResourceCenter-Bridging.h" -emit-object \
+            -module-cache-path "$modules" "${swift_flags[@]}" \
+            -import-objc-header "$ROOT/ios/NCLRResourceCenter-Bridging.h" -emit-object \
             "${swift_sources[@]}" -o "$objects/NCLRSidebar.o"
-        IOS_OBJECTS+=("$objects/NCLRSidebar.o")
+        IOS_OBJECTS+=("${NCLR_SWIFT_OBJECTS[@]}")
         # The Swift driver supplies SDK overlays and runtime compatibility libs.
         IOS_LINKER=(xcrun --sdk "$SDK_NAME" swiftc -sdk "$SDK" -target "$IOS_TARGET")
     fi
 
     if grep -Fq '#import "NCLRSkyIsland.h"' "$source"; then
-        xcrun --sdk "$SDK_NAME" clang++ -target "$IOS_TARGET" -isysroot "$SDK" \
+        nclr_native_compile clang++ -target "$IOS_TARGET" -isysroot "$SDK" \
             -fobjc-arc -std=c++17 -O3 -c "$ROOT/ios/NCLRSkyIsland.mm" -o "$objects/NCLRSkyIsland.o"
         IOS_OBJECTS+=("$objects/NCLRSkyIsland.o")
         IOS_LINKER+=(-lc++ -lz)
     fi
 
     if grep -Eq '^[[:space:]]*#[[:space:]]*import[[:space:]]+"NCLRResourceDownloader[.]h"' "$source"; then
-        xcrun --sdk "$SDK_NAME" clang \
+        nclr_native_compile clang \
             -target "$IOS_TARGET" -isysroot "$SDK" \
             -fobjc-arc -O2 -I "$ROOT/ios" \
             -c "$ROOT/ios/NCLRResourceDownloader.m" -o "$objects/NCLRResourceDownloader.o"
@@ -100,7 +119,7 @@ nclr_compile_ios_sources() {
     fi
 
     if grep -Eq '^[[:space:]]*#[[:space:]]*import[[:space:]]*[<"]NCLRModCommunity[.]h[>"]' "$source"; then
-        xcrun --sdk "$SDK_NAME" clang \
+        nclr_native_compile clang \
             -target "$IOS_TARGET" -isysroot "$SDK" \
             -fobjc-arc -O2 -I "$ROOT/ios" \
             -c "$ROOT/ios/NCLRModCommunity.m" -o "$objects/NCLRModCommunity.o"
@@ -108,7 +127,7 @@ nclr_compile_ios_sources() {
     fi
 
     if nclr_uses_touchpad_layout "$source"; then
-        xcrun --sdk "$SDK_NAME" clang \
+        nclr_native_compile clang \
             -target "$IOS_TARGET" -isysroot "$SDK" \
             -fobjc-arc -O2 -I "$ROOT/ios" \
             -c "$ROOT/ios/NCLRTouchpad.m" -o "$objects/NCLRTouchpad.o"
@@ -116,14 +135,14 @@ nclr_compile_ios_sources() {
     fi
 
     if grep -Eq '^[[:space:]]*#[[:space:]]*import[[:space:]]*["]NCLRAuthSession[.]h["]' "$source"; then
-        xcrun --sdk "$SDK_NAME" clang \
+        nclr_native_compile clang \
             -target "$IOS_TARGET" -isysroot "$SDK" \
             -fobjc-arc -O2 -I "$ROOT/ios" \
             -c "$ROOT/ios/NCLRAuthSession.m" -o "$objects/NCLRAuthSession.o"
         IOS_OBJECTS+=("$objects/NCLRAuthSession.o")
     fi
 
-    xcrun --sdk "$SDK_NAME" clang \
+    nclr_native_compile clang \
         -target "$IOS_TARGET" -isysroot "$SDK" \
         -fobjc-arc -O2 -I "$ROOT/ios" \
         -c "$source" -o "$objects/main.o"
@@ -157,7 +176,7 @@ nclr_embed_swift_runtime() {
 # Check the same symbols and resource markers both before archiving and after
 # extraction. The dynamic handshake no longer embeds fully qualified item IDs.
 nclr_verify_fabric_binary() {
-    local executable="$1"
+    local strings_file="$1"
     local symbols="$2"
     local symbol
     for symbol in _horizon_ios_convert_fabric_item _horizon_ios_set_java_native_profile \
@@ -165,7 +184,7 @@ nclr_verify_fabric_binary() {
         _horizon_ios_validate_fabric_report _horizon_ios_fabric_semantic '_OBJC_CLASS_$_NCLRSemanticReview'; do
         grep -Fq "$symbol" "$symbols" || { echo "Missing Fabric symbol $symbol" >&2; return 1; }
     done
-    LC_ALL=C strings -a "$executable" | python3 -c '
+    python3 -c '
 import sys
 expected = {
     b"nclr.java-native-server.26.3", b"nclr.java-native-server.1.21.1",
@@ -196,7 +215,7 @@ for line in sys.stdin.buffer:
         expected = {entry for entry in expected if entry not in line}
 if expected:
     raise SystemExit("Missing Fabric markers: " + ", ".join(sorted(s.decode() for s in expected)))
-'
+' < "$strings_file"
 }
 
 # iOS 26 owns the continued-processing live activity. This WidgetKit extension
@@ -204,7 +223,7 @@ if expected:
 nclr_compile_conversion_widget() {
     local target="$ARCH-apple-ios16.1"
     if [ "$SDK_NAME" = iphonesimulator ]; then target="$target-simulator"; fi
-    xcrun --sdk "$SDK_NAME" swiftc -sdk "$SDK" -target "$target" \
+    nclr_native_compile swiftc -module-cache-path "$CLANG_MODULE_CACHE_PATH" -sdk "$SDK" -target "$target" \
         -swift-version 5 -O -parse-as-library -application-extension \
         -module-name NCLRConversion -D NCLR_ACTIVITY_EXTENSION \
         -Xlinker -rpath -Xlinker @executable_path/../../Frameworks \

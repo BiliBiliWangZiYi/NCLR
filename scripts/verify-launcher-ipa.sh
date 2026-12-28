@@ -60,8 +60,9 @@ xcrun lipo -verify_arch "$ARCH" "$EXECUTABLE"
 xcrun otool -l "$EXECUTABLE" > "$UPLOAD/load-commands.txt"
 xcrun otool -L "$EXECUTABLE" > "$UPLOAD/libraries.txt"
 xcrun nm -m -U "$EXECUTABLE" > "$UPLOAD/symbols.txt"
+LC_ALL=C strings -a "$EXECUTABLE" > "$UPLOAD/strings.txt"
 if grep -Fq 'horizon_ios_convert_fabric_item' "$SOURCE"; then
-    nclr_verify_fabric_binary "$EXECUTABLE" "$UPLOAD/symbols.txt"
+    nclr_verify_fabric_binary "$UPLOAD/strings.txt" "$UPLOAD/symbols.txt"
 fi
 if grep -Fq 'NCLRSemanticReview' "$SOURCE"; then
     nclr_verify_conversion_widget "$APP" "$UPLOAD"
@@ -111,7 +112,6 @@ if grep -Fq 'moreServerVersionsChanged:' "$SOURCE"; then
     cmp "$ROOT/tools/multiversion/MIT-minecraft-data.txt" "$APP/MIT-minecraft-data.txt"
 fi
 # The preference getter may be inlined in the release build.
-strings "$EXECUTABLE" > "$UPLOAD/strings.txt"
 grep -Fq 'offline_access XboxLive.signin' "$UPLOAD/strings.txt"
 grep -Fq ':microsoft-refresh' "$UPLOAD/strings.txt"
 grep -Fq ':microsoft-access' "$UPLOAD/strings.txt"
@@ -191,7 +191,6 @@ if grep -Eq '^[[:space:]]*#[[:space:]]*import[[:space:]]*[<"]NCLRDownloadCenter[
     grep -Fq 'NCLRCommunityValidateResourceArchive' "$UPLOAD/symbols.txt"
     grep -Fq 'NCLRCommunityInstallStaged' "$UPLOAD/symbols.txt"
     grep -Fq 'nclr_community_validate_archive' "$UPLOAD/symbols.txt"
-    LC_ALL=C strings -a "$EXECUTABLE" > "$UPLOAD/strings.txt"
     grep -Fq 'dev.zrxmaxlnx.nclr.resource-downloads' "$UPLOAD/strings.txt"
 fi
 if grep -Fq 'NCLRLocalModInfo(' "$SOURCE"; then
