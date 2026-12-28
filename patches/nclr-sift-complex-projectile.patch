@@ -1,0 +1,202 @@
+diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
+index 5167b4a9..47bd675f 100644
+--- a/abi/nclr-wire-contract.json
++++ b/abi/nclr-wire-contract.json
+@@ -58,7 +58,7 @@
+     "crates/horizon-mod-api-gen/src/surface/wire_forms.rs": "c657e56ec23889c4d1ecdcfd4aa2dbcf7a3319d140cca2b4482787056c062ae6",
+     "crates/horizon-mod-api-gen/src/wire/append.rs": "699b60fbf2231b7a182f0ee27b6a17ac7a1854d07403e321ef5aad1c0423d2d0",
+     "crates/horizon-mod-api-gen/src/wire/borrowed.rs": "886d570ad909aad2e890d4d52c82147e63919aeda2a0e142ac7b29bc0578fcca",
+-    "crates/horizon-mod-api-gen/src/wire/calls.rs": "f96bf751bab0f35a58ab61e04f8fda00fcc45b1a95be92e0332744c59efef260",
++    "crates/horizon-mod-api-gen/src/wire/calls.rs": "e9399e36fd7d0a0336f24459610a031bcf6678c77abbb7093084465e5e5e1f7a",
+     "crates/horizon-mod-api-gen/src/wire/host.rs": "ac7c43cd1d43218bf610396c069a7850c2833fca1cf230bb98991192356151fb",
+     "abi/nclr-call-adapters.json": "30c293fb450132417cd35946ce98937b3b9ee9a18603da3611458741df71096e",
+     "crates/horizon-mod-wasm/src/calls.rs": "9cd315c892569e0cd09680169c0b218a558dd53ea77a7fa0795e4b3f641d090a",
+@@ -256,7 +256,7 @@
+     "crates/horizon-mod-vocab/src/entity/player_pack.rs": "2eda95f1ae62173904132b15ea5ed756f33cac489365b87e3153928d149e3e23",
+     "crates/horizon-mod-vocab/src/entity/player_view.rs": "95f16a811f4dee2c153e078ebba81c8a26b7507766b97764653a37bfbfe6fe48",
+     "crates/horizon-mod-vocab/src/entity/player_world.rs": "05e0f52f36f8a3519d656e3b09bfb9d56a49757afd5b35999cbbe75451c0fe46",
+-    "crates/horizon-mod-vocab/src/entity/types.rs": "6a4c4f923aec34d30b819b58ffbe190d6267e509162aa232955d8ed79338724c",
++    "crates/horizon-mod-vocab/src/entity/types.rs": "dba501f14ad9c33524c9281bdf4ee87fb722f24e95fc28151f36b5cb4fec14b8",
+     "crates/horizon-mod-vocab/src/entity/unspawned_mob.rs": "58e12a094e0241bd77f74db2f4ca5df17132c7403971a9258cd5723ccc47ef69",
+     "crates/horizon-mod-vocab/src/equipment_caller.rs": "db77a011f38866c51db78446a2cb85d6bf1ccef1f7068c85d02f2c155b6d4497",
+     "crates/horizon-mod-vocab/src/exports/__private.rs": "811e2d985b04d24f76ef7957b57680f53c1278eedc1f13810211eba5aa5885cb",
+@@ -1488,7 +1488,7 @@
+     "crates/horizon-mod-vocab/src/host/payload_tokens.rs": "f946ba346c929584768b207b181860168b425ab13e0ec19928f3e77832340d5e",
+     "crates/horizon-mod-vocab/src/host/payloads.rs": "b5630a0b177cbf6dd9911ea78b3ec73e89e7b1596fe8fbe7af096f944c67bcfc",
+     "crates/horizon-mod-vocab/src/host/players.rs": "807fcdc7d6bf6df94908104b264d97fdeac6dfc7f9cca9eab86323bc1d2e7130",
+-    "crates/horizon-mod-vocab/src/host/projectiles.rs": "aaff884413ea780be343ce34ecf0b91a27db04a12b69c66c7961394cea9b1055",
++    "crates/horizon-mod-vocab/src/host/projectiles.rs": "cfd41059e3de8ae733e1ddb403afa406f6ddbc63c3556b2d6b50758be338e08d",
+     "crates/horizon-mod-vocab/src/host/raids.rs": "90740fb77da2601b13bd0ad1d6ced2e0e06fa95333b69340a00b07c323a4ecf2",
+     "crates/horizon-mod-vocab/src/host/recipe_properties.rs": "e4489fa0c9176767ef2ee2be97831f3a06d80e9e0b5e1056be2cb3faf7802f3f",
+     "crates/horizon-mod-vocab/src/host/recipes.rs": "272acbeff43bae2028f663e181ed9728403706626558b48c555d4e89c7f9483a",
+@@ -1760,7 +1760,7 @@
+     "crates/horizon-client/src/game/native_hooks/mod_event.rs": "5a4271eb7212d69987672dad5e602c2cd7d9ced286c68a1f0af83ba8523d0243",
+     "crates/horizon-mod-vocab/src/host/nclr_lan.rs": "a3fc54ddeef607a86c2dfab7d4414a17ddeb2b291573329a2a45e07fbd54cfee"
+   },
+-  "generated_host_sha256": "d31378cd65fbcb4aa4093e06c28ee5e19d88ec8a9f0bc7bb714148b4ae315f75",
++  "generated_host_sha256": "923e098d521a9cbfefc0f47b4e9ae5468417b79e2e758f9885ac9081d5988341",
+   "imports": [
+     {
+       "id": 0,
+@@ -12306,6 +12306,11 @@
+       "id": 2108,
+       "owner": "ServerHost",
+       "method": "nclr_lan_set_online_mode"
++    },
++    {
++      "id": 2109,
++      "owner": "ServerHost",
++      "method": "spawn_projectile_with_options"
+     }
+   ],
+   "exports": [
+diff --git a/crates/horizon-client/src/game/modding/native_projectile_launch.rs b/crates/horizon-client/src/game/modding/native_projectile_launch.rs
+index a15f4a67..ca5e38d4 100644
+--- a/crates/horizon-client/src/game/modding/native_projectile_launch.rs
++++ b/crates/horizon-client/src/game/modding/native_projectile_launch.rs
+@@ -16,6 +16,26 @@ impl Game<'_> {
+         offset: f32,
+         power: f32,
+         inaccuracy: f32,
++    ) -> Option<ProjectileRef> {
++        self.spawn_projectile_with_options(
++            owner,
++            entity_type,
++            stack,
++            offset,
++            power,
++            inaccuracy,
++            mod_api::ProjectileLaunchOptions::default(),
++        )
++    }
++    pub(super) fn spawn_projectile_with_options(
++        &mut self,
++        owner: LivingRef,
++        entity_type: &Identifier,
++        stack: &ItemStack,
++        offset: f32,
++        power: f32,
++        inaccuracy: f32,
++        options: mod_api::ProjectileLaunchOptions,
+     ) -> Option<ProjectileRef> {
+         if self.entity_ids_exhausted() {
+             return None;
+@@ -23,6 +43,13 @@ impl Game<'_> {
+         if self.remote.is_some() || ![offset, power, inaccuracy].into_iter().all(f32::is_finite) {
+             return None;
+         }
++        if options
++            .base_damage
++            .is_some_and(|damage| !damage.is_finite() || !(0.0..=10_000.0).contains(&damage))
++            || options.fireball_power.is_some_and(|w| !(1..=127).contains(&w))
++        {
++            return None;
++        }
+         let target = self.native_living_target(owner)?;
+         if self
+             .native_target_guest(target)
+@@ -56,6 +83,22 @@ impl Game<'_> {
+                 critical: false,
+                 effect: Some(("minecraft:glowing", 200)),
+             },
++            "minecraft:trident" => ProjectileKind::Trident { critical: options.critical },
++            "minecraft:small_fireball" => ProjectileKind::SmallFireball,
++            "minecraft:fireball" => ProjectileKind::LargeFireball {
++                power: i32::from(options.fireball_power.unwrap_or(1)),
++            },
++            "minecraft:dragon_fireball" => ProjectileKind::DragonFireball,
++            "minecraft:llama_spit" => ProjectileKind::LlamaSpit,
++            "minecraft:breeze_wind_charge" => ProjectileKind::BreezeWindCharge,
++            "minecraft:shulker_bullet" => ProjectileKind::ShulkerBullet {
++                target: None,
++                dir: None,
++                steps: 0,
++                delta: [0.0; 3],
++                seed: 0,
++            },
++            "minecraft:wither_skull" => ProjectileKind::WitherSkull { dangerous: options.dangerous },
+             id => ProjectileKind::Thrown(horizon_client::projectiles::thrown_type(id)?),
+         };
+         let entity = owner.entity();
+@@ -73,6 +116,12 @@ impl Game<'_> {
+         };
+         let mut shot = Projectile::new(kind, Vec3::new(x, start_y, z), who);
+         (shot.owner_uuid, shot.guest, shot.owner_vehicle) = (uuid, guest, vehicle);
++        if let ProjectileKind::Arrow { base_damage, critical, .. } = &mut shot.kind
++            && let Some(damage) = options.base_damage
++        {
++            *base_damage = f64::from(damage);
++            *critical = options.critical;
++        }
+         if shot.arrow.is_some() {
+             // An arrow is made from its ammo as a bow's is: the stack's item is
+             // the pickup item, its potion or spectral nature supplies the
+diff --git a/crates/horizon-mod-api-gen/src/wire/calls.rs b/crates/horizon-mod-api-gen/src/wire/calls.rs
+index 370b8942..e3126059 100644
+--- a/crates/horizon-mod-api-gen/src/wire/calls.rs
++++ b/crates/horizon-mod-api-gen/src/wire/calls.rs
+@@ -1658,6 +1658,7 @@ pub(super) const APPENDED_IMPORTS: &[(&str, &str)] = &[
+     ("ClientHost", "global_model_files"),
+     ("ClientHost", "read_global_model_file"),
+     ("Host", "register_portal_block"),
++    ("ServerHost", "spawn_projectile_with_options"),
+     ("ServerHost", "nclr_lan_online_mode"),
+     ("ServerHost", "nclr_lan_set_online_mode"),
+ ];
+diff --git a/crates/horizon-mod-vocab/src/entity/types.rs b/crates/horizon-mod-vocab/src/entity/types.rs
+index 7975e57b..afd5ba20 100644
+--- a/crates/horizon-mod-vocab/src/entity/types.rs
++++ b/crates/horizon-mod-vocab/src/entity/types.rs
+@@ -1013,6 +1013,20 @@ impl NoBackend for PierceLevelError {
+     }
+ }
+ 
++/// Initial options for [`ServerHost::spawn_projectile_with_options`](crate::ServerHost::spawn_projectile_with_options).
++#[derive(Clone, Debug, Default, PartialEq)]
++#[derive(horizon_mod_api_macros::Wire)]
++pub struct ProjectileLaunchOptions {
++    /// `AbstractArrow.setBaseDamage` override for arrows; finite and 0..=10,000. None keeps 2.0.
++    pub base_damage: Option<f32>,
++    /// `AbstractArrow.setCritArrow` / a trident's critical flag.
++    pub critical: bool,
++    /// `LargeFireball` explosion power; 1..=127, None keeps 1.
++    pub fireball_power: Option<u8>,
++    /// `WitherSkull` dangerous (blue) flag.
++    pub dangerous: bool,
++}
++
+ /// Why a player's collision exclusions were not set (`EntityRef::set_collision_exclusions`,
+ /// `ClientHost::set_collision_exclusions`). The boxes the player had stay.
+ #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+diff --git a/crates/horizon-mod-vocab/src/host/projectiles.rs b/crates/horizon-mod-vocab/src/host/projectiles.rs
+index d302201f..5311b633 100644
+--- a/crates/horizon-mod-vocab/src/host/projectiles.rs
++++ b/crates/horizon-mod-vocab/src/host/projectiles.rs
+@@ -53,6 +53,27 @@ pub trait ProjectilesServerHost {
+         inaccuracy: f32,
+     ) -> Option<ProjectileRef>;
+     /// Side: server.
++    /// Like [`spawn_projectile_from_rotation`](Self::spawn_projectile_from_rotation), plus the
++    /// other vanilla projectile kinds and initial launch options. Supported entity types extend
++    /// the original list with `minecraft:trident`, `minecraft:small_fireball`,
++    /// `minecraft:fireball`, `minecraft:dragon_fireball`, `minecraft:llama_spit`,
++    /// `minecraft:breeze_wind_charge`, `minecraft:shulker_bullet` and `minecraft:wither_skull`.
++    /// Options set an arrow's base damage (finite, 0..=10,000) and critical flag, a trident's
++    /// critical flag, a fireball's explosion power (1..=127) and a wither skull's dangerous
++    /// flag. Invalid options refuse before anything spawns. The returned handle can further set
++    /// pickup, pierce level, damage and critical state through its existing setters.
++    #[access(WorldOnly)]
++    fn spawn_projectile_with_options(
++        &mut self,
++        owner: LivingRef,
++        entity_type: &Identifier,
++        stack: &ItemStack,
++        offset: f32,
++        power: f32,
++        inaccuracy: f32,
++        options: ProjectileLaunchOptions,
++    ) -> Option<ProjectileRef>;
++    /// Side: server.
+     /// Narrows an entity to a projectile: one in the projectile list, a trident
+     /// a player threw or a firework rocket. None for another kind, a stale
+     /// handle or a client.
