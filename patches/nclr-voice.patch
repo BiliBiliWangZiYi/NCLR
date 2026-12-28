@@ -1,0 +1,195 @@
+diff --git a/crates/horizon-client-lib/Cargo.toml b/crates/horizon-client-lib/Cargo.toml
+index 9434a88..194ac3a 100644
+--- a/crates/horizon-client-lib/Cargo.toml
++++ b/crates/horizon-client-lib/Cargo.toml
+@@ -16,6 +16,7 @@ horizon-game-discovery = { path = "../horizon-game-discovery" }
+ path = "../horizon-client/src/client_lib.rs"
+ 
+ [dependencies]
++nclr-voice = { path = "../nclr-voice" }
+ hzr-fabric-runtime = { path = "../hzr-fabric-runtime" }
+ hzr-java-runtime = { path = "../hzr-java-runtime" }
+ hzr-export-models = { path = "../hzr-export-models" }
+diff --git a/crates/horizon-client/Cargo.toml b/crates/horizon-client/Cargo.toml
+index bd64ec3..5a13ff5 100644
+--- a/crates/horizon-client/Cargo.toml
++++ b/crates/horizon-client/Cargo.toml
+@@ -16,6 +16,7 @@ horizon-mod-api-gen = { path = "../horizon-mod-api-gen" }
+ winresource = "0.1"
+ 
+ [dependencies]
++nclr-voice = { path = "../nclr-voice" }
+ self_cell = "=1.2.2"
+ getrandom = "0.3.4"
+ nclrf-engine-api = { path = "../../nclrf/engine-api" }
+diff --git a/crates/horizon-client/src/game/interface/locator_bar.rs b/crates/horizon-client/src/game/interface/locator_bar.rs
+index edee1b7..81db069 100644
+--- a/crates/horizon-client/src/game/interface/locator_bar.rs
++++ b/crates/horizon-client/src/game/interface/locator_bar.rs
+@@ -86,7 +86,7 @@ impl Game<'_> {
+     /// `TrackedWaypoint`'s `Level.getEntity(uuid)` — the local player, a
+     /// remote player or any other tracked entity (a mob first, then the
+     /// kinds a camera may hang on), a LAN guest, or a saved mob.
+-    fn waypoint_entity(&self, id: u128, alpha: f64) -> Option<([i32; 3], [f64; 3])> {
++    pub(crate) fn waypoint_entity(&self, id: u128, alpha: f64) -> Option<([i32; 3], [f64; 3])> {
+         let at = |p: [f64; 3], q: [f64; 3], eyes: f64| {
+             let pos = interpolated(p, q, alpha);
+             (p.map(|c| c.floor() as i32), [pos[0], pos[1] + eyes, pos[2]])
+diff --git a/crates/horizon-client/src/game/interface/names.rs b/crates/horizon-client/src/game/interface/names.rs
+index 45901da..b8fa28c 100644
+--- a/crates/horizon-client/src/game/interface/names.rs
++++ b/crates/horizon-client/src/game/interface/names.rs
+@@ -446,6 +446,10 @@ impl Game<'_> {
+                     lines.push((score.resolve_legacy(), 0.0));
+                     lift = f64::from(9.0f32 * 1.15 * 0.025);
+                 }
++                let shown = if player && let Some(uuid) = self.remote_player_uuid(m.id)
++                    && nclr_voice::speaking(uuid, &name) {
++                    Text::literal("").append(Text::colored("))) ", 0x55ff55)).append(shown)
++                } else { shown };
+                 lines.push((shown, lift));
+                 let l = self.world.light(
+                     m.position.x.floor() as i32,
+diff --git a/crates/horizon-client/src/game/modding/native_config_files.rs b/crates/horizon-client/src/game/modding/native_config_files.rs
+index f56fb16..8a4b8db 100644
+--- a/crates/horizon-client/src/game/modding/native_config_files.rs
++++ b/crates/horizon-client/src/game/modding/native_config_files.rs
+@@ -357,6 +357,15 @@ fn stat_of(meta: &Metadata) -> ConfigStat {
+ }
+ 
+ fn read(root: &FileRoot, file: &ConfigPath) -> Result<Vec<u8>, ConfigFileError> {
++    if root.bulk && file.as_str() == "voice_options.bin" && calling_mod(root, file)? == "voicechat" {
++        return Ok(nclr_voice::settings_read());
++    }
++    if root.bulk && file.as_str() == "voice_groups_v1.bin" && calling_mod(root, file)? == "voicechat" {
++        return Ok(nclr_voice::group_read());
++    }
++    if root.bulk && file.as_str() == "voice_v1.bin" && calling_mod(root, file)? == "voicechat" {
++        return Ok(nclr_voice::read());
++    }
+     let mod_id =
+         mod_api::content::crash::current_native_mod().ok_or(ConfigFileError::NoCallingMod)?;
+     read_for(root, file, mod_id)
+@@ -486,6 +495,15 @@ impl Quota {
+ }
+ 
+ fn write(root: &FileRoot, file: &ConfigPath, bytes: &[u8]) -> Result<(), ConfigFileError> {
++    if root.bulk && file.as_str() == "voice_options.bin" && calling_mod(root, file)? == "voicechat" {
++        nclr_voice::settings_write(bytes); return Ok(());
++    }
++    if root.bulk && file.as_str() == "voice_groups_v1.bin" && calling_mod(root, file)? == "voicechat" {
++        nclr_voice::group_write(bytes); return Ok(());
++    }
++    if root.bulk && file.as_str() == "voice_v1.bin" && calling_mod(root, file)? == "voicechat" {
++        nclr_voice::command(bytes); return Ok(());
++    }
+     write_with_quota(root, file, bytes, root.quota())
+ }
+ 
+diff --git a/crates/horizon-client/src/game/modding/native_local_sounds.rs b/crates/horizon-client/src/game/modding/native_local_sounds.rs
+index bafc2af..96e52da 100644
+--- a/crates/horizon-client/src/game/modding/native_local_sounds.rs
++++ b/crates/horizon-client/src/game/modding/native_local_sounds.rs
+@@ -370,6 +370,9 @@ impl Game<'_> {
+     /// Update the audio listener and resolve entity-following mod audio streams for this frame.
+     pub(super) fn update_audio_listener(&mut self, pos: [f64; 3], yaw: f32, pitch: f32) {
+         self.audio.set_listener(pos, yaw, pitch);
++        if self.remote.is_some() {
++            nclr_voice::listener(pos, yaw, |uuid| self.waypoint_entity(uuid, 1.0).map(|item| item.1));
++        }
+         self.audio
+             .resolve_mod_audio_entities(|entity| self.entity_position(entity));
+     }
+diff --git a/crates/horizon-client/src/net.rs b/crates/horizon-client/src/net.rs
+index dc7988d..33c563f 100644
+--- a/crates/horizon-client/src/net.rs
++++ b/crates/horizon-client/src/net.rs
+@@ -749,6 +749,14 @@ impl Session {
+     /// The frozen receiving turn, retaining every input credit through its actor.
+     #[horizon_mod_api_macros::replaceable]
+     pub fn poll(&self) -> Vec<ingress::OwnedReceipt<Event>> {
++        if let Some(data) = nclr_voice::request(Arc::as_ptr(&self.writer) as usize) {
++            self.send(play::Serverbound::CustomPayload(cfg::CustomPayload {
++                channel: nclr_voice::REQUEST_CHANNEL.into(), data,
++            }));
++        }
++        if let Some((channel,data)) = nclr_voice::outgoing(Arc::as_ptr(&self.writer) as usize) {
++            self.send(play::Serverbound::CustomPayload(cfg::CustomPayload { channel: channel.into(), data }));
++        }
+         self.events.take_turn()
+     }
+     /// Starts recording into `recorder`. `initialize` runs first, while the network thread
+@@ -856,6 +864,7 @@ impl Session {
+     /// Velocity drops such a client.
+     pub fn send(&self, packet: play::Serverbound) {
+         if self.debug
++            && !matches!(&packet, play::Serverbound::CustomPayload(p) if p.channel.starts_with("voicechat:"))
+             && !matches!(
+                 packet,
+                 play::Serverbound::ClientTickEnd(_)
+@@ -964,6 +973,7 @@ impl Session {
+     /// doesn't wake a read already waiting, so joining it held the window until
+     /// the server dropped the connection, many seconds later.
+     pub fn disconnect(&mut self) {
++        nclr_voice::leave(Arc::as_ptr(&self.writer) as usize);
+         self.cancelled.store(true, Ordering::Release);
+         self.payloads.close();
+         if let Some(w) = self.writer.lock().unwrap().take() {
+@@ -1745,7 +1755,13 @@ fn run(
+             name: profile.name,
+         },
+     )?;
+-    receive_play(
++    let voice_owner = Arc::as_ptr(shared_writer) as usize;
++    if !reader.is_memory() {
++        if let Some((server, _)) = parse_address(address) {
++            nclr_voice::join(voice_owner, server, profile.uuid);
++        }
++    }
++    let result = receive_play(
+         &mut reader,
+         shared_writer,
+         configuring,
+@@ -1757,7 +1773,9 @@ fn run(
+         resources,
+         recorder,
+         payloads,
+-    )
++    );
++    nclr_voice::leave(voice_owner);
++    result
+ }
+ 
+ /// One still-open bundle packet: wire id, raw frame bytes and the decoded value.
+@@ -2002,7 +2020,12 @@ fn receive_play(
+             }
+             (id, payload, packet)
+         };
+-        if let Some(rec) = recorder.lock().unwrap().as_ref()
++        if let play::Clientbound::CustomPayload(p) = &packet {
++            nclr_voice::receive_group(Arc::as_ptr(shared_writer) as usize, &p.channel, &p.data);
++        }
++        let is_voice_secret = matches!(&packet, play::Clientbound::CustomPayload(p)
++            if p.channel == nclr_voice::RESPONSE_CHANNEL);
++        if !is_voice_secret && let Some(rec) = recorder.lock().unwrap().as_ref()
+             && rec.is_active()
+         {
+             rec.received(&packet, id, &payload);
+@@ -2021,6 +2044,7 @@ fn receive_play(
+                 let _ = emit(send, &mut batch, Event::PackPop(p.id));
+             }
+             play::Clientbound::StartConfiguration(_) => {
++                nclr_voice::reset(Arc::as_ptr(shared_writer) as usize);
+                 payloads.begin_configuration();
+                 let next_epoch = {
+                     // The game encodes its answers by `configuring`, read under this
+@@ -2147,6 +2171,9 @@ fn receive_play(
+                 }
+             }
+             // A far tile, straight to the sampler waiting for it.
++            play::Clientbound::CustomPayload(p) if p.channel == nclr_voice::RESPONSE_CHANNEL => {
++                nclr_voice::accept(Arc::as_ptr(shared_writer) as usize, &p.data);
++            }
+             play::Clientbound::CustomPayload(p) if p.channel == crate::lod_net::CHANNEL => {
+                 far.deliver(p.data);
+             }

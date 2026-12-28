@@ -11,6 +11,7 @@
 #import "NCLRDownloadCenter.h"
 #import "NCLRModCommunity.h"
 #import <AVFoundation/AVFoundation.h>
+#include "NCLRVoice.inc"
 #import <CoreHaptics/CoreHaptics.h>
 #import <CoreMotion/CoreMotion.h>
 #import <CoreImage/CoreImage.h>

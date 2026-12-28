@@ -1,0 +1,12 @@
+id = "voicechat"
+name = "Simple Voice Chat · NCLR"
+version = "0.2.0"
+description = "按住说话、自由麦、耳语、空间音效和语音群组。需要带语音接口的 NCLR。适配 Fabric 2.6.28+26.3。"
+authors = ["NCLR voice port"]
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+
+[wasm]
+sha512 = "df787adc42eff33cc1d4bed319a098a2ac76a51b6affa2bc3242a36544bba5c16a43a2a53c19d6223045141df477183d036dec1c2327cc7de3630a5eda9d0235"
+toolchain = "1.99.1 58cf8f9c35b355199727627d07ae34a4e2846d67"

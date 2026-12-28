@@ -1,0 +1,15 @@
+[package]
+name="nclr-voice"
+edition="2021"
+version="0.1.0"
+[dependencies]
+rusty-opus="=1.2.2"
+aes-gcm="0.10"
+getrandom="0.2"
+[workspace]
+[features]
+loopback=[]
+
+[[example]]
+name="loopback"
+required-features=["loopback"]
