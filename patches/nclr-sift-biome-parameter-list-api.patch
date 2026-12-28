@@ -1,0 +1,104 @@
+diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
+index 5167b4a9..603162be 100644
+--- a/abi/nclr-wire-contract.json
++++ b/abi/nclr-wire-contract.json
+@@ -1699,7 +1699,7 @@
+     "crates/horizon-mod-vocab/src/world/datapack_snapshot.rs": "6703df8990040a4d746ee44f825cb47492ae985e58daf06ad98b01f213ba6990",
+     "crates/horizon-mod-vocab/src/world/density_function.rs": "b3642bdc06d43eb9e40b39b7390a34aa3e7cbf57ac4e5c2ad40101e6712ee88e",
+     "crates/horizon-mod-vocab/src/world/diagnostics.rs": "bccbcc132b37ad6c3d3e530160d39a423b25f9503467dbc4710862be8606ac18",
+-    "crates/horizon-mod-vocab/src/world/dimension.rs": "bed5bcb2d7c849b0fee32453f75833b860f67c2f3e5b107248b211970334b21b",
++    "crates/horizon-mod-vocab/src/world/dimension.rs": "b89da46f13438e323f7a1b5a8d65b981309879b623d40ada884b9d29c7472bfd",
+     "crates/horizon-mod-vocab/src/world/dimension_transition.rs": "5b9fe1ce4c1d2b8ef21f836ab329093c973282079175767d48f1a08fb34bd46c",
+     "crates/horizon-mod-vocab/src/world/explosion_settings.rs": "032473bef36c2d32a3d0df88c768fabf372e1427260808d4baecc407435ad5e9",
+     "crates/horizon-mod-vocab/src/world/feature_refusal.rs": "1b711518ea719146b4326f53e476085d19e0e23e96b5093296f4df5cd31e234a",
+@@ -1760,7 +1760,7 @@
+     "crates/horizon-client/src/game/native_hooks/mod_event.rs": "5a4271eb7212d69987672dad5e602c2cd7d9ced286c68a1f0af83ba8523d0243",
+     "crates/horizon-mod-vocab/src/host/nclr_lan.rs": "a3fc54ddeef607a86c2dfab7d4414a17ddeb2b291573329a2a45e07fbd54cfee"
+   },
+-  "generated_host_sha256": "d31378cd65fbcb4aa4093e06c28ee5e19d88ec8a9f0bc7bb714148b4ae315f75",
++  "generated_host_sha256": "59eede841c0e736424c9d322b2cf1bcb29eddec3ed0d91e0edf007635469ef94",
+   "imports": [
+     {
+       "id": 0,
+diff --git a/crates/horizon-client/src/game/modding/native_dimensions.rs b/crates/horizon-client/src/game/modding/native_dimensions.rs
+index c9fb1636..9b98f517 100644
+--- a/crates/horizon-client/src/game/modding/native_dimensions.rs
++++ b/crates/horizon-client/src/game/modding/native_dimensions.rs
+@@ -111,7 +111,11 @@ fn biome_source(settings: &DimensionSettings) -> Value {
+             "scale": settings.biome_scale,
+         }),
+         BiomeSourceKind::MultiNoise => {
+-            json!({"type": "minecraft:multi_noise", "preset": settings.biome_preset})
++            if let Some(list) = &settings.biome_parameter_list {
++                json!({"type": "minecraft:multi_noise", "biomes": list})
++            } else {
++                json!({"type": "minecraft:multi_noise", "preset": settings.biome_preset})
++            }
+         }
+         BiomeSourceKind::End => json!({"type": "minecraft:the_end"}),
+         BiomeSourceKind::Points => {
+diff --git a/crates/horizon-mod-vocab/src/world/dimension.rs b/crates/horizon-mod-vocab/src/world/dimension.rs
+index a5df1ccf..3508f2a8 100644
+--- a/crates/horizon-mod-vocab/src/world/dimension.rs
++++ b/crates/horizon-mod-vocab/src/world/dimension.rs
+@@ -197,6 +197,11 @@ pub struct DimensionSettings {
+     pub biome_scale: u32,
+     /// A `MultiNoise` source's preset: `minecraft:overworld` or `minecraft:nether`.
+     pub biome_preset: String,
++    /// A `MultiNoise` source's data-pack parameter list id (`the_sift:the_sift`): when set, the
++    /// level stem's `biome_source` names this list (`minecraft:multi_noise` with `biomes`) instead
++    /// of a preset; the list's biome registry entries supply the climates. Ignored by the other
++    /// biome sources.
++    pub biome_parameter_list: Option<String>,
+     /// `DimensionType.hasFixedTime`: the sky's time does not advance (the Nether's and the End's).
+     pub has_fixed_time: bool,
+     /// `DimensionType.hasEnderDragonFight`: the level runs the End's dragon fight.
+@@ -307,6 +312,7 @@ impl Default for DimensionSettings {
+             biome_points: Vec::new(),
+             biome_scale: 2,
+             biome_preset: "minecraft:overworld".into(),
++            biome_parameter_list: None,
+             has_fixed_time: false,
+             has_ender_dragon_fight: false,
+             coordinate_scale: 1.0,
+@@ -539,10 +545,28 @@ impl DimensionSettings {
+                 "a biome point needs a biome, six climate intervals from -2 to 2 with min not above max, and an offset from 0 to 1"
+             }
+             BiomeSourceKind::MultiNoise
+-                if !matches!(
+-                    self.biome_preset.as_str(),
+-                    "minecraft:overworld" | "minecraft:nether"
+-                ) =>
++                if self.biome_parameter_list.as_deref().is_some_and(|list| {
++                    let Some((namespace, path)) = list.split_once(':') else {
++                        return true;
++                    };
++                    namespace.is_empty()
++                        || path.is_empty()
++                        || !list.chars().all(|c| {
++                            c.is_ascii_lowercase()
++                                || c.is_ascii_digit()
++                                || matches!(c, '_' | '-' | '.' | '/' | ':')
++                        })
++                        || path.split('/').any(|part| part.is_empty() || part == "." || part == "..")
++                }) =>
++            {
++                "biome_parameter_list must be a namespaced resource id such as the_sift:the_sift"
++            }
++            BiomeSourceKind::MultiNoise
++                if self.biome_parameter_list.is_none()
++                    && !matches!(
++                        self.biome_preset.as_str(),
++                        "minecraft:overworld" | "minecraft:nether"
++                    ) =>
+             {
+                 "biome_preset must be minecraft:overworld or minecraft:nether"
+             }
+@@ -840,6 +864,7 @@ impl From<DimensionSettingsV1> for DimensionSettings {
+             biome_points: value.biome_points,
+             biome_scale: value.biome_scale,
+             biome_preset: value.biome_preset,
++            biome_parameter_list: None,
+             has_fixed_time: value.has_fixed_time,
+             has_ender_dragon_fight: value.has_ender_dragon_fight,
+             coordinate_scale: value.coordinate_scale,
