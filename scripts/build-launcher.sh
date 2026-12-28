@@ -210,6 +210,7 @@ sources = [
     root / "ios/icons/BrandIconDark.png", root / "ios/NCLRMint.wav",
     root / "ios/icons/NCLRDefaultSteve.png",
 ]
+sources.append(root / "patches/nclr-sift-named-clock-api.patch")
 with zipfile.ZipFile(ipa) as archive:
     names = [name for name in archive.namelist() if name.startswith("Payload/") and name.endswith(".app/nclr-build.json")]
     if len(names) != 1:

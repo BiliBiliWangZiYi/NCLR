@@ -1,0 +1,176 @@
+diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
+index 5167b4a9..ca30f4fb 100644
+--- a/abi/nclr-wire-contract.json
++++ b/abi/nclr-wire-contract.json
+@@ -58,7 +58,7 @@
+     "crates/horizon-mod-api-gen/src/surface/wire_forms.rs": "c657e56ec23889c4d1ecdcfd4aa2dbcf7a3319d140cca2b4482787056c062ae6",
+     "crates/horizon-mod-api-gen/src/wire/append.rs": "699b60fbf2231b7a182f0ee27b6a17ac7a1854d07403e321ef5aad1c0423d2d0",
+     "crates/horizon-mod-api-gen/src/wire/borrowed.rs": "886d570ad909aad2e890d4d52c82147e63919aeda2a0e142ac7b29bc0578fcca",
+-    "crates/horizon-mod-api-gen/src/wire/calls.rs": "f96bf751bab0f35a58ab61e04f8fda00fcc45b1a95be92e0332744c59efef260",
++    "crates/horizon-mod-api-gen/src/wire/calls.rs": "be20bccc1d7362645f4aafb57bfdad8b0d3b661d38065a1dbd7f0a4b4ef439a8",
+     "crates/horizon-mod-api-gen/src/wire/host.rs": "ac7c43cd1d43218bf610396c069a7850c2833fca1cf230bb98991192356151fb",
+     "abi/nclr-call-adapters.json": "30c293fb450132417cd35946ce98937b3b9ee9a18603da3611458741df71096e",
+     "crates/horizon-mod-wasm/src/calls.rs": "9cd315c892569e0cd09680169c0b218a558dd53ea77a7fa0795e4b3f641d090a",
+@@ -1473,7 +1473,7 @@
+     "crates/horizon-mod-vocab/src/host/items.rs": "6ca994b498357fb5463b5777d4d854a7a3bcac29292818b64080c93f032fc626",
+     "crates/horizon-mod-vocab/src/host/keys.rs": "e64e6d07b21c88a76fce9c634a630f959a9d24e29b2bde19952eac95d2b95b51",
+     "crates/horizon-mod-vocab/src/host/level_features.rs": "6030913bb1998725c84213778a5ae06b870e6b7cc51217c7966a77de07393ca4",
+-    "crates/horizon-mod-vocab/src/host/levels.rs": "e550fbd63c781c39893929b0b7003385a0f6b1c612dababd5f3b180c04f3aeba",
++    "crates/horizon-mod-vocab/src/host/levels.rs": "dd2d9d2d7f84ce1741bb13da88893293851dce78bdb3fcf1edcd0b193ad47f19",
+     "crates/horizon-mod-vocab/src/host/living.rs": "1176153dba4f9bea7923a470ede65979669f0e5c4d3d7d7806efd4786d88c1db",
+     "crates/horizon-mod-vocab/src/host/math.rs": "08234b4cd61d1c418454d91c530d1f5e0acda00e750f6edc806048d8df2e3a5d",
+     "crates/horizon-mod-vocab/src/host/media.rs": "64d7c6a0b07f0d6f85d3c0a353926d9d884ce18773815a034f84e10096292c64",
+@@ -1760,7 +1760,7 @@
+     "crates/horizon-client/src/game/native_hooks/mod_event.rs": "5a4271eb7212d69987672dad5e602c2cd7d9ced286c68a1f0af83ba8523d0243",
+     "crates/horizon-mod-vocab/src/host/nclr_lan.rs": "a3fc54ddeef607a86c2dfab7d4414a17ddeb2b291573329a2a45e07fbd54cfee"
+   },
+-  "generated_host_sha256": "d31378cd65fbcb4aa4093e06c28ee5e19d88ec8a9f0bc7bb714148b4ae315f75",
++  "generated_host_sha256": "b1fe0562faca3ca9cf11b89b35bed70ce4f7d89b3ae78923c4d27ecc22bcbb6b",
+   "imports": [
+     {
+       "id": 0,
+@@ -12306,6 +12306,16 @@
+       "id": 2108,
+       "owner": "ServerHost",
+       "method": "nclr_lan_set_online_mode"
++    },
++    {
++      "id": 2109,
++      "owner": "Backend",
++      "method": "level_named_clock_time"
++    },
++    {
++      "id": 2110,
++      "owner": "BackendMut",
++      "method": "level_set_named_clock"
+     }
+   ],
+   "exports": [
+diff --git a/crates/horizon-client/src/game/modding/native_level_world.rs b/crates/horizon-client/src/game/modding/native_level_world.rs
+index c7ef2ee3..bbf7ad30 100644
+--- a/crates/horizon-client/src/game/modding/native_level_world.rs
++++ b/crates/horizon-client/src/game/modding/native_level_world.rs
+@@ -408,6 +408,47 @@ impl Game<'_> {
+         self.note_clock_mutation();
+         true
+     }
++    /// The total ticks of a named custom world clock, or None for an invalid/unregistered id.
++    pub(super) fn level_named_clock_time(
++        &self,
++        level: LevelRef,
++        clock: &str,
++    ) -> Option<i64> {
++        if !valid_named_clock(clock) || self.native_level_world(level).is_none() {
++            return None;
++        }
++        self.ui.command_clocks.get(clock).map(|_| self.command_clock_time(clock))
++    }
++    /// Registers or updates a named custom world clock: time, rate and/or paused.
++    pub(super) fn level_set_named_clock(
++        &mut self,
++        level: LevelRef,
++        clock: &str,
++        time: Option<i64>,
++        rate: Option<f32>,
++        paused: Option<bool>,
++    ) -> bool {
++        if !valid_named_clock(clock)
++            || self.native_level_world(level).is_none()
++            || (time.is_none() && rate.is_none() && paused.is_none())
++            || time.is_some_and(|t| t < 0)
++            || rate.is_some_and(|r| !r.is_finite() || !(0.0..=10_000.0).contains(&r))
++        {
++            return false;
++        }
++        let entry = self.ui.command_clocks.entry(clock.to_owned()).or_default();
++        if let Some(time) = time {
++            entry.0 = time;
++        }
++        if let Some(rate) = rate {
++            entry.1.rate = rate;
++        }
++        if let Some(paused) = paused {
++            entry.1.paused = paused;
++        }
++        self.note_clock_mutation();
++        true
++    }
+     /// Every game rule the world has (`GameRules`) with its current value, by `minecraft:` id
+     /// (`max_minecart_speed` only with minecart improvements): None for a stale handle and on
+     /// a client.
+@@ -1073,3 +1114,19 @@ mod tests {
+         assert_eq!(super::weather_flags((1.0, 0.95)), (true, true));
+     }
+ }
++
++/// A custom world clock id: namespaced lowercase id outside `minecraft:`.
++fn valid_named_clock(clock: &str) -> bool {
++    if clock.starts_with("minecraft:") {
++        return false;
++    }
++    let Some((namespace, path)) = clock.split_once(':') else {
++        return false;
++    };
++    !namespace.is_empty()
++        && !path.is_empty()
++        && clock.chars().all(|c| {
++            c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '_' | '-' | '.' | '/' | ':')
++        })
++        && path.split('/').all(|part| !part.is_empty() && part != "." && part != "..")
++}
+diff --git a/crates/horizon-mod-api-gen/src/wire/calls.rs b/crates/horizon-mod-api-gen/src/wire/calls.rs
+index 370b8942..2383e9ca 100644
+--- a/crates/horizon-mod-api-gen/src/wire/calls.rs
++++ b/crates/horizon-mod-api-gen/src/wire/calls.rs
+@@ -1660,6 +1660,8 @@ pub(super) const APPENDED_IMPORTS: &[(&str, &str)] = &[
+     ("Host", "register_portal_block"),
+     ("ServerHost", "nclr_lan_online_mode"),
+     ("ServerHost", "nclr_lan_set_online_mode"),
++    ("Backend", "level_named_clock_time"),
++    ("BackendMut", "level_set_named_clock"),
+ ];
+ 
+ // Upstream appends new host calls into the method list; NCLR's numeric wire contract
+diff --git a/crates/horizon-mod-vocab/src/host/levels.rs b/crates/horizon-mod-vocab/src/host/levels.rs
+index 5a7c31d0..2b3563bd 100644
+--- a/crates/horizon-mod-vocab/src/host/levels.rs
++++ b/crates/horizon-mod-vocab/src/host/levels.rs
+@@ -620,6 +620,14 @@ pub trait LevelsBackend {
+     #[access(WorldOnly)]
+     fn level_clock_time(&self, level: LevelRef) -> Option<i64>;
+     /// Side: server.
++    /// The total ticks of the named custom world clock `clock` (`the_sift:the_sift`), registered
++    /// through [`level_set_named_clock`](Self::level_set_named_clock). Custom clocks advance every
++    /// tick at their configured rate like vanilla's world clocks and persist in
++    /// `world_clocks.dat`; None for a malformed or `minecraft:` clock id, a clock that has not
++    /// been registered, a stale handle and a client.
++    #[access(WorldOnly)]
++    fn level_named_clock_time(&self, level: LevelRef, clock: &str) -> Option<i64>;
++    /// Side: server.
+     /// The next clock time after [`level_clock_time`](Self::level_clock_time) at which the
+     /// level's own clock reaches `marker`, a time marker of its timelines (as `/time set <marker>`
+     /// moves to it). Today only the Overworld's clock defines markers, so a level following any
+@@ -1522,6 +1530,23 @@ pub trait LevelsBackendMut {
+     #[access(WorldOnly)]
+     fn level_set_clock_time(&mut self, level: LevelRef, time: i64) -> bool;
+     /// Side: server.
++    /// Registers or updates a named custom world clock `clock` (`the_sift:the_sift`) with any of
++    /// `time` (total ticks, non-negative), `rate` (ticks per tick, finite and 0 to 10000) and
++    /// `paused`. At least one option must be set; the first call registers the clock so it starts
++    /// advancing on the next server tick at rate 1.0 unless paused. Custom clocks are saved with
++    /// the world and synchronized to LAN guests through the world clock table. False for a
++    /// malformed or `minecraft:` id, negative time, non-finite/out-of-range rate, no options or a
++    /// stale handle/client.
++    #[access(WorldOnly)]
++    fn level_set_named_clock(
++        &mut self,
++        level: LevelRef,
++        clock: &str,
++        time: Option<i64>,
++        rate: Option<f32>,
++        paused: Option<bool>,
++    ) -> bool;
++    /// Side: server.
+     /// Sets game rule `rule` (`minecraft:keep_inventory` or `keep_inventory`) to `value`, as
+     /// `/gamerule <rule> <value>` does (`GameRules.set` and `MinecraftServer.onGameRuleChanged`):
+     /// the world follows it (`advance_time` freezes the clocks), `game_rule_changed` fires with

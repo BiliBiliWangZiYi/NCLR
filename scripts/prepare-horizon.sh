@@ -184,6 +184,7 @@ overlays=(
     nclr-metal-render
     nclr-render-reuse
 )
+overlays+=(nclr-sift-named-clock-api)
 patches=()
 for overlay in "${overlays[@]}"; do
     patches+=("$ROOT/patches/$overlay.patch")
