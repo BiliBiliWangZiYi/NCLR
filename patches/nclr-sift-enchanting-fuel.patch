@@ -1,0 +1,250 @@
+diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
+index 5167b4a9..b9e2e40c 100644
+--- a/abi/nclr-wire-contract.json
++++ b/abi/nclr-wire-contract.json
+@@ -58,7 +58,7 @@
+     "crates/horizon-mod-api-gen/src/surface/wire_forms.rs": "c657e56ec23889c4d1ecdcfd4aa2dbcf7a3319d140cca2b4482787056c062ae6",
+     "crates/horizon-mod-api-gen/src/wire/append.rs": "699b60fbf2231b7a182f0ee27b6a17ac7a1854d07403e321ef5aad1c0423d2d0",
+     "crates/horizon-mod-api-gen/src/wire/borrowed.rs": "886d570ad909aad2e890d4d52c82147e63919aeda2a0e142ac7b29bc0578fcca",
+-    "crates/horizon-mod-api-gen/src/wire/calls.rs": "f96bf751bab0f35a58ab61e04f8fda00fcc45b1a95be92e0332744c59efef260",
++    "crates/horizon-mod-api-gen/src/wire/calls.rs": "09d5399f58ae6ac400395c14deecd5f6c503b138df3c96638acd883840d6ebb7",
+     "crates/horizon-mod-api-gen/src/wire/host.rs": "ac7c43cd1d43218bf610396c069a7850c2833fca1cf230bb98991192356151fb",
+     "abi/nclr-call-adapters.json": "30c293fb450132417cd35946ce98937b3b9ee9a18603da3611458741df71096e",
+     "crates/horizon-mod-wasm/src/calls.rs": "9cd315c892569e0cd09680169c0b218a558dd53ea77a7fa0795e4b3f641d090a",
+@@ -1473,7 +1473,7 @@
+     "crates/horizon-mod-vocab/src/host/items.rs": "6ca994b498357fb5463b5777d4d854a7a3bcac29292818b64080c93f032fc626",
+     "crates/horizon-mod-vocab/src/host/keys.rs": "e64e6d07b21c88a76fce9c634a630f959a9d24e29b2bde19952eac95d2b95b51",
+     "crates/horizon-mod-vocab/src/host/level_features.rs": "6030913bb1998725c84213778a5ae06b870e6b7cc51217c7966a77de07393ca4",
+-    "crates/horizon-mod-vocab/src/host/levels.rs": "e550fbd63c781c39893929b0b7003385a0f6b1c612dababd5f3b180c04f3aeba",
++    "crates/horizon-mod-vocab/src/host/levels.rs": "73f5a756727ca43c781461c7ebf300fdb6f0c846c89fa1cb6cad300ccc568057",
+     "crates/horizon-mod-vocab/src/host/living.rs": "1176153dba4f9bea7923a470ede65979669f0e5c4d3d7d7806efd4786d88c1db",
+     "crates/horizon-mod-vocab/src/host/math.rs": "08234b4cd61d1c418454d91c530d1f5e0acda00e750f6edc806048d8df2e3a5d",
+     "crates/horizon-mod-vocab/src/host/media.rs": "64d7c6a0b07f0d6f85d3c0a353926d9d884ce18773815a034f84e10096292c64",
+@@ -1760,7 +1760,7 @@
+     "crates/horizon-client/src/game/native_hooks/mod_event.rs": "5a4271eb7212d69987672dad5e602c2cd7d9ced286c68a1f0af83ba8523d0243",
+     "crates/horizon-mod-vocab/src/host/nclr_lan.rs": "a3fc54ddeef607a86c2dfab7d4414a17ddeb2b291573329a2a45e07fbd54cfee"
+   },
+-  "generated_host_sha256": "d31378cd65fbcb4aa4093e06c28ee5e19d88ec8a9f0bc7bb714148b4ae315f75",
++  "generated_host_sha256": "a2fd75ec16f44adf486d6073b362cd1361db61b6b173b40f7c448bec10312dec",
+   "imports": [
+     {
+       "id": 0,
+@@ -12306,6 +12306,11 @@
+       "id": 2108,
+       "owner": "ServerHost",
+       "method": "nclr_lan_set_online_mode"
++    },
++    {
++      "id": 2109,
++      "owner": "Host",
++      "method": "register_enchanting_fuel"
+     }
+   ],
+   "exports": [
+diff --git a/crates/horizon-client/src/client_lib.rs b/crates/horizon-client/src/client_lib.rs
+index 0591b7d0..545a8f91 100644
+--- a/crates/horizon-client/src/client_lib.rs
++++ b/crates/horizon-client/src/client_lib.rs
+@@ -134,6 +134,7 @@ pub mod living_attributes;
+ pub mod locator_bar;
+ pub mod lod_net;
+ pub mod map_decoration_types;
++pub mod enchanting_fuels;
+ pub mod menu;
+ pub mod menu_extra_net;
+ pub mod merchant;
+diff --git a/crates/horizon-client/src/enchanting_fuels.rs b/crates/horizon-client/src/enchanting_fuels.rs
+new file mode 100644
+index 00000000..1aa2ceb4
+--- /dev/null
++++ b/crates/horizon-client/src/enchanting_fuels.rs
+@@ -0,0 +1,52 @@
++//! Items a mod registered as enchanting-table fuel, in place of vanilla lapis.
++use std::collections::BTreeMap;
++use std::sync::{Mutex, OnceLock};
++
++fn fuels() -> &'static Mutex<BTreeMap<String, u32>> {
++    static FUELS: OnceLock<Mutex<BTreeMap<String, u32>>> = OnceLock::new();
++    FUELS.get_or_init(|| Mutex::new(BTreeMap::new()))
++}
++
++/// Registers `item` as an enchanting fuel costing `per_level` items per offered level.
++/// Returns false for an empty/vanilla item id or an invalid cost.
++pub fn register(item: &str, per_level: u32) -> bool {
++    if item.is_empty()
++        || !item.contains(':')
++        || item.starts_with("minecraft:")
++        || !(1..=64).contains(&per_level)
++    {
++        return false;
++    }
++    let Ok(mut map) = fuels().lock() else {
++        return false;
++    };
++    map.insert(item.to_owned(), per_level);
++    true
++}
++
++/// Whether `item` may go in the enchanting table's fuel slot.
++pub fn is_fuel(item: &str) -> bool {
++    if item == "minecraft:lapis_lazuli" {
++        return true;
++    }
++    fuels()
++        .lock()
++        .map(|map| map.contains_key(item))
++        .unwrap_or(false)
++}
++
++/// How many of `item` one enchantment level costs.
++pub fn cost_per_level(item: &str) -> Option<u32> {
++    if item == "minecraft:lapis_lazuli" {
++        return Some(1);
++    }
++    fuels().lock().ok().and_then(|map| map.get(item).copied())
++}
++
++/// Whether a stack of `count` `item` pays for `levels` enchanting levels.
++/// Non-fuels and insufficient stacks are refused; creative pays nothing elsewhere.
++pub fn covers_levels(item: &str, count: u32, levels: u32) -> bool {
++    cost_per_level(item)
++        .and_then(|per| per.checked_mul(levels))
++        .is_some_and(|need| count >= need)
++}
+\ No newline at end of file
+diff --git a/crates/horizon-client/src/game/blocks/stations.rs b/crates/horizon-client/src/game/blocks/stations.rs
+index 08fcdbd5..02e0d650 100644
+--- a/crates/horizon-client/src/game/blocks/stations.rs
++++ b/crates/horizon-client/src/game/blocks/stations.rs
+@@ -1098,8 +1098,12 @@ impl Game<'_> {
+         let Some(item) = s.inputs[0].clone() else {
+             return;
+         };
+-        let lapis = s.inputs[1].as_ref().map_or(0, |l| l.count);
+-        if lapis < lapis_needed && !self.creative {
++        let fuel = match s.inputs[1].as_ref() {
++            Some(stack) => crate::enchanting_fuels::cost_per_level(&stack.item)
++                .map(|per_level| (per_level.saturating_mul(lapis_needed), stack.count)),
++            None => None,
++        };
++        if !fuel.is_some_and(|(need, count)| count >= need) && !self.creative {
+             return;
+         }
+         if cost <= 0
+@@ -1124,8 +1128,9 @@ impl Game<'_> {
+             s.inputs[0] = Some(enchanted);
+             if !self.creative
+                 && let Some(l) = s.inputs[1].as_mut()
++                && let Some(per_level) = crate::enchanting_fuels::cost_per_level(&l.item)
+             {
+-                l.count -= lapis_needed;
++                l.count = l.count.saturating_sub(per_level.saturating_mul(lapis_needed));
+                 if l.count == 0 {
+                     s.inputs[1] = None;
+                 }
+diff --git a/crates/horizon-client/src/game/modding/native_level_refs.rs b/crates/horizon-client/src/game/modding/native_level_refs.rs
+index c0c79150..a2eb10dd 100644
+--- a/crates/horizon-client/src/game/modding/native_level_refs.rs
++++ b/crates/horizon-client/src/game/modding/native_level_refs.rs
+@@ -45,6 +45,15 @@ impl Game<'_> {
+         entries.insert(block.to_owned(), target);
+         true
+     }
++    /// Register a mod item as an enchanting-fuel replacement for lapis lazuli.
++    pub(super) fn register_enchanting_fuel(&self, item: &str, per_level: u32) -> bool {
++        if !item.contains(':') || item.starts_with("minecraft:")
++            || self.items().registry_order.iter().all(|id| &**id != item)
++        {
++            return false;
++        }
++        crate::enchanting_fuels::register(item, per_level)
++    }
+ }
+ 
+ /// A box as a save's `BB` stores it: `[min_x, min_y, min_z, max_x, max_y, max_z]`.
+diff --git a/crates/horizon-client/src/game/network/lan_stations.rs b/crates/horizon-client/src/game/network/lan_stations.rs
+index f6f60c24..4de629eb 100644
+--- a/crates/horizon-client/src/game/network/lan_stations.rs
++++ b/crates/horizon-client/src/game/network/lan_stations.rs
+@@ -822,7 +822,8 @@ impl Game<'_> {
+         }
+         let env = self.menu_env();
+         let lapis = gs.menu.slot(1).cloned().filter(|_| !creative).map(|mut l| {
+-            l.count = l.count.saturating_sub(need as u32);
++            let per_level = crate::enchanting_fuels::cost_per_level(&l.item).unwrap_or(1);
++            l.count = l.count.saturating_sub(per_level.saturating_mul(need as u32));
+             l
+         });
+         gs.menu.set_slot(&env, 0, Some(enchanted));
+diff --git a/crates/horizon-client/src/menu.rs b/crates/horizon-client/src/menu.rs
+index 412b13b5..9bccf1c0 100644
+--- a/crates/horizon-client/src/menu.rs
++++ b/crates/horizon-client/src/menu.rs
+@@ -1357,10 +1357,10 @@ impl Menu {
+             return false;
+         };
+         let need = id + 1;
+-        let lapis = self.state.containers[MAIN][1]
+-            .as_ref()
+-            .map_or(0, |l| l.count as i32);
+-        if lapis < need && !self.state.creative {
++        let fuel_ok = self.state.containers[MAIN][1].as_ref().is_some_and(|l| {
++            crate::enchanting_fuels::covers_levels(&l.item, l.count, need as u32)
++        });
++        if !fuel_ok && !self.state.creative {
+             return false;
+         }
+         if self.state.data[i] <= 0
+@@ -1803,7 +1803,7 @@ impl Menu {
+                 .station_recipes
+                 .smithing_accepts(env.loop_context, i, stack),
+             Role::EnchantItem => true,
+-            Role::Lapis => &*stack.item == "minecraft:lapis_lazuli",
++            Role::Lapis => crate::enchanting_fuels::is_fuel(&stack.item),
+             Role::BeaconPay => env
+                 .items
+                 .item_tags
+@@ -2933,7 +2933,7 @@ impl Menu {
+                     if !self.move_to(env, &mut stack, 2, 38, true) {
+                         return None;
+                     }
+-                } else if &*stack.item == "minecraft:lapis_lazuli" {
++                } else if crate::enchanting_fuels::is_fuel(&stack.item) {
+                     if !self.move_to(env, &mut stack, 1, 2, true) {
+                         return None;
+                     }
+diff --git a/crates/horizon-mod-api-gen/src/wire/calls.rs b/crates/horizon-mod-api-gen/src/wire/calls.rs
+index 370b8942..11fc86df 100644
+--- a/crates/horizon-mod-api-gen/src/wire/calls.rs
++++ b/crates/horizon-mod-api-gen/src/wire/calls.rs
+@@ -1658,6 +1658,7 @@ pub(super) const APPENDED_IMPORTS: &[(&str, &str)] = &[
+     ("ClientHost", "global_model_files"),
+     ("ClientHost", "read_global_model_file"),
+     ("Host", "register_portal_block"),
++    ("Host", "register_enchanting_fuel"),
+     ("ServerHost", "nclr_lan_online_mode"),
+     ("ServerHost", "nclr_lan_set_online_mode"),
+ ];
+diff --git a/crates/horizon-mod-vocab/src/host/levels.rs b/crates/horizon-mod-vocab/src/host/levels.rs
+index 5a7c31d0..e825f57d 100644
+--- a/crates/horizon-mod-vocab/src/host/levels.rs
++++ b/crates/horizon-mod-vocab/src/host/levels.rs
+@@ -28,6 +28,18 @@ pub trait LevelsHost {
+     /// block registry. Re-registering a block replaces its destination.
+     #[access(WorldOnly)]
+     fn register_portal_block(&self, block: &str, destination: &str) -> bool;
++    /// Side: both.
++    /// Register an item as an enchanting-table fuel replacing vanilla lapis lazuli.
++    /// `per_level` is how many of `item` one enchantment level costs (1..=64), so a level
++    /// costing `n` levels consumes `per_level * n`. The enchanting table then accepts the
++    /// item in its fuel slot, checks it for all three offers and deducts that amount on
++    /// enchant; vanilla lapis keeps costing one per level. The item must exist in the item
++    /// registry and be a non-`minecraft:` id, and `per_level` must be 1..=64. Call on both
++    /// logical sides before a player enchants (for example at startup or every tick);
++    /// registering an id again replaces its cost. Returns false for unknown/malformed ids
++    /// or an invalid cost.
++    #[access(WorldOnly)]
++    fn register_enchanting_fuel(&self, item: &str, per_level: u32) -> bool;
+ }
+ /// The handles' reads of the `levels` area, implemented by the game and reached through [`Backend`].
+ // hidden: a handle's backend, reached through `Backend`; mods call the handle, never this trait

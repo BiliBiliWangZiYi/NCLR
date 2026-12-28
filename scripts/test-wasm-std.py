@@ -289,6 +289,7 @@ def check_preparation():
             'java-multiversion',
             'nclr-engine-2da1c007',
         )
+        reverse_patches = ('nclr-sift-enchanting-fuel',) + reverse_patches
         delta = [line for patch in reverse_patches
                  for line in (ROOT / f'patches/{patch}.patch').read_text().splitlines()]
         fabric_files = [horizon / 'crates/horizon-client/src' / name for name in
