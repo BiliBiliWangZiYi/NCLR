@@ -876,6 +876,80 @@ fn survival_requip(g: &mut Game<'_>, kit: &[&str]) {
 }
 
 #[test]
+#[ignore = "isolated Fabric 26.3 server, see tools/fabric/loopback.py --block-lookup"]
+fn fabric_block_lookup_round_trip() {
+    struct Trace;
+    impl log::Log for Trace {
+        fn enabled(&self, _: &log::Metadata<'_>) -> bool {
+            true
+        }
+        fn log(&self, record: &log::Record<'_>) {
+            if record.target().contains("fabric")
+                || record.level() <= log::Level::Warn
+            {
+                eprintln!("{} {} {}", record.level(), record.target(), record.args());
+            }
+        }
+        fn flush(&self) {}
+    }
+    if log::set_logger(&Trace).is_ok() {
+        log::set_max_level(log::LevelFilter::Info);
+    }
+    horizon_mod_package::mod_list::set_java_native_server(true);
+    let root = PathBuf::from(std::env::var_os("HORIZON_TEST_RESOURCES").unwrap());
+    let jar = std::fs::read(std::env::var_os("NCLR_BLOCK_LOOKUP_JAR").unwrap()).unwrap();
+    let home = tempfile::tempdir().unwrap();
+    let dir = horizon_mod_package::mod_list::JavaProfile::V26_3.directory(home.path());
+    std::fs::create_dir_all(&dir).unwrap();
+    let (id, bytes) = convert(&jar).unwrap();
+    let pkg = dir.join(format!("{id}.hmod"));
+    std::fs::write(&pkg, &bytes).unwrap();
+    mod_platform::testing::with_mods(Default::default(), || {
+        let mut mods = crate::game::mods::ModsState::default();
+        let enabled: std::collections::BTreeSet<_> = [id.clone()].into_iter().collect();
+        mods.select(home.path(), &enabled);
+        let resources = crate::game::mods::content_root(&root, &mods).unwrap();
+        mark("IMPORTED");
+        crate::game::native_entity_refs::tests::with_resource_root(
+            resources,
+            crate::game::execution_role::ExecutionRole::Client,
+            |g| {
+                let _phase =
+                    mod_api::__private::PhaseOwner::scope(mod_api::__private::ModPhase::World);
+                g.mods = mods;
+                g.settings.render_distance = 4;
+                g.focused = true;
+                let address = format!("127.0.0.1:{}", std::env::var("NCLR_TEST_PORT").unwrap());
+                join(g, &address);
+                let x = g.player.as_ref().unwrap().position.x.floor() as i32 + 2;
+                mark("JOINED");
+                wait(g, "BlockApiLookup reply", |g| {
+                    g.ui
+                        .chat
+                        .recent_lines(32)
+                        .iter()
+                        .any(|line| line.starts_with("BLOCKLOOKUP "))
+                });
+                let line = g
+                    .ui
+                    .chat
+                    .recent_lines(32)
+                    .into_iter()
+                    .find(|line| line.starts_with("BLOCKLOOKUP "))
+                    .unwrap();
+                println!("{line}");
+                assert_eq!(
+                    line,
+                    format!("BLOCKLOOKUP be:{x}:live|block:true:live|self:{x}|fallback:live")
+                );
+                mark("LOOKED_UP");
+                g.leave_server(None).unwrap();
+            },
+        );
+    });
+}
+
+#[test]
 #[ignore = "isolated Fabric 26.3 server, see tools/fabric/loopback.py --registry"]
 fn fabric_dynamic_round_trip() {
     struct Trace;

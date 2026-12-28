@@ -170,8 +170,8 @@ pub fn decode(src: &Code, handlers: &[Handler]) -> Result<Body> {
             | 0xbe
             | 0xbf
             | 0xc2
-            | 0xc3 => 0,
-            _ => return Err(format!("unsupported opcode {code:#x}")),
+            | 0xc3
+            | 0xca..=0xff => 0,
         };
         if matches!(code,0x15..=0x19|0x36..=0x3a|0x84|0xa9) && arg as usize >= body.locals {
             return Err("invalid local slot".into());
@@ -245,5 +245,10 @@ mod tests {
         let jsr_w = decode(&code(&[0xc9, 0, 0, 0, 5, 0xb1]), &[]).unwrap();
         assert_eq!(jsr_w.ops[0].code, 0xc9);
         assert_eq!(jsr_w.ops[0].arg, 1);
+        let reserved = decode(&code(&[0xca, 0xfe, 0xff, 0xcb, 0xfd, 0xb1]), &[]).unwrap();
+        assert_eq!(
+            reserved.ops.iter().map(|op| op.code).collect::<Vec<_>>(),
+            vec![0xca, 0xfe, 0xff, 0xcb, 0xfd, 0xb1]
+        );
     }
 }

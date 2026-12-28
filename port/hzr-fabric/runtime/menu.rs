@@ -571,7 +571,7 @@ impl Session {
         data: &[u8],
         player: &Player,
         ids: &Builtin,
-    ) -> Result<()> {
+    ) -> Result<Vec<CustomPayload>> {
         if matches!(channel, REGISTER | UNREGISTER) {
             for s in data.split(|b| *b == 0).take(2048) {
                 let Ok(id) = std::str::from_utf8(s) else {
@@ -592,7 +592,7 @@ impl Session {
             if let Some(layout) = self.active.as_mut() {
                 layout.refresh_controls(&self.allowed);
             }
-            return Ok(());
+            return Ok(vec![]);
         }
         if channel == CONFIG {
             let file = super::super::registry::Handshake::config(data).map_err(error)?;
@@ -606,7 +606,7 @@ impl Session {
             candidate.configure(&[file], true)?;
             candidate.discard_outgoing();
             self.mods[owner] = candidate;
-            return Ok(());
+            return Ok(vec![]);
         }
         let owner = unique(
             self.mods
@@ -618,14 +618,12 @@ impl Session {
             ids,
             codecs: &self.codecs,
             depth: 0,
-            blocks: None,
+            blocks: Some(&self.blocks),
         };
         let rt = &mut self.mods[owner];
-        if let Err(e) = rt.receive(channel, data, player, &wire) {
-            rt.abort_event();
-            return Err(e);
-        }
-        rt.discard_outgoing();
+        let (_, packets) = action(rt, &wire, &self.allowed, |rt| {
+            rt.receive(channel, data, player, &wire)
+        })?;
         if let Some(panel) = self
             .active
             .as_mut()
@@ -633,7 +631,7 @@ impl Session {
         {
             panel.redraw(rt);
         }
-        Ok(())
+        Ok(packets)
     }
     pub fn click(
         &mut self,
@@ -688,7 +686,7 @@ impl Session {
             ids,
             codecs: &self.codecs,
             depth: 0,
-            blocks: None,
+            blocks: Some(&self.blocks),
         };
         let result = action(rt, &wire, &self.allowed, |rt| {
             rt.screen_click(x, y, i32::from(right))
@@ -717,7 +715,7 @@ impl Session {
             ids,
             codecs: &self.codecs,
             depth: 0,
-            blocks: None,
+            blocks: Some(&self.blocks),
         };
         let rt = &mut self.mods[owner];
         action(rt, &wire, &self.allowed, |rt| rt.key(name, player, &wire))

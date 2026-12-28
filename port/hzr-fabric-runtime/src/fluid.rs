@@ -122,17 +122,19 @@ fn lookup_call_provider(
     }
     let kind = vm.kind(provider)?.to_owned();
     if let Some(file) = vm.classes.file(&kind) {
-        if let Some(method) = file
-            .methods
-            .iter()
-            .find(|method| method.name == "apply" && method.descriptor.starts_with('('))
-        {
-            return vm.call(
-                h,
-                provider,
-                &Method::new(&kind, "apply", &method.descriptor),
-                args,
-            );
+        for name in ["find", "apply"] {
+            if let Some(method) = file
+                .methods
+                .iter()
+                .find(|method| method.name == name && method.descriptor.starts_with('('))
+            {
+                return vm.call(
+                    h,
+                    provider,
+                    &Method::new(&kind, name, &method.descriptor),
+                    args,
+                );
+            }
         }
     }
     let desc = match args.len() {
@@ -143,6 +145,41 @@ fn lookup_call_provider(
         _ => "(Ljava/lang/Object;)Ljava/lang/Object;",
     };
     vm.call(h, provider, &Method::new(&kind, "apply", desc), args)
+}
+fn provider_arity(vm: &Vm, provider: Value) -> Option<usize> {
+    if let Some(arity) = lambda_arity(vm, provider) {
+        return Some(arity);
+    }
+    let kind = vm.kind(provider).ok()?;
+    let file = vm.classes.file(&kind)?;
+    for name in ["find", "apply"] {
+        if let Some(method) = file
+            .methods
+            .iter()
+            .find(|method| method.name == name && method.descriptor.starts_with('('))
+        {
+            return Method::new(&kind, name, &method.descriptor)
+                .signature()
+                .ok()
+                .map(|sig| sig.args.len());
+        }
+    }
+    None
+}
+fn lookup_provider_args(
+    vm: &Vm,
+    provider: Value,
+    level: Value,
+    pos: Value,
+    state: Value,
+    block_entity: Value,
+    context: Value,
+) -> Vec<Value> {
+    match provider_arity(vm, provider) {
+        Some(2) => vec![block_entity, context],
+        Some(3) => vec![level, pos, context],
+        _ => vec![level, pos, state, block_entity, context],
+    }
 }
 fn storage_variant(h: &mut Host, vm: &mut Vm, storage: Value) -> Result<Value> {
     if let Some(v) = vm.obj(storage)?.get("#variant") {
@@ -348,6 +385,12 @@ fn world_block_entity(h: &mut Host, vm: &mut Vm, level: Value, pos: Value) -> Re
         .or_else(|| vm.obj(pos).ok().and_then(|obj| obj.get("#blockEntity")))
         .or_else(|| vm.obj(pos).ok().and_then(|obj| obj.get("#entity")))
     {
+        if entity != Null {
+            return Ok(entity);
+        }
+    }
+    if vm.obj(pos)?.get("#type").is_some() {
+        let entity = super::block::entity(vm, h, level, pos)?;
         if entity != Null {
             return Ok(entity);
         }
@@ -753,11 +796,9 @@ pub(super) fn binding(
             }
             .or_else(|| lookup_provider(vm, o, &format!("block/{block_id}")));
             if let Some(provider) = provider {
-                let call_args: Vec<Value> = if lambda_arity(vm, provider) == Some(3) {
-                    vec![*level, *pos, context]
-                } else {
-                    vec![*level, *pos, state, block_entity, context]
-                };
+                let call_args = lookup_provider_args(
+                    vm, provider, *level, *pos, state, block_entity, context,
+                );
                 let result = lookup_call_provider(h, vm, provider, &call_args)?;
                 if result != Null {
                     return Ok(Some(result));
@@ -770,11 +811,9 @@ pub(super) fn binding(
                 return Ok(Some(block));
             }
             for fallback in lookup_fallbacks(vm, o) {
-                let call_args: Vec<Value> = if lambda_arity(vm, fallback) == Some(3) {
-                    vec![*level, *pos, context]
-                } else {
-                    vec![*level, *pos, state, block_entity, context]
-                };
+                let call_args = lookup_provider_args(
+                    vm, fallback, *level, *pos, state, block_entity, context,
+                );
                 let result = lookup_call_provider(h, vm, fallback, &call_args)?;
                 if result != Null {
                     return Ok(Some(result));

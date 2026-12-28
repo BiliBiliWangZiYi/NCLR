@@ -48,7 +48,7 @@ pub(super) fn attach(
     vm.set(pos, "#data", tag)
 }
 
-fn entity(vm: &mut Vm, h: &mut Host, level: Value, pos: Value) -> Result<Value> {
+pub(super) fn entity(vm: &mut Vm, h: &mut Host, level: Value, pos: Value) -> Result<Value> {
     if let Some(v) = vm.obj(pos)?.get("#entity") {
         return Ok(v);
     }

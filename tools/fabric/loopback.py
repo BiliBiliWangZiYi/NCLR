@@ -52,11 +52,15 @@ def run(args, scratch):
         jar = scratch / "mods/mcduckmod.jar"
         checksum = "35f71f200cef0985012af88c55da6bd61c832c5e66f2f91b3b8f55dc84223f23"
         fixture, variable = "fabric_duck_round_trip", "NCLR_DUCK_JAR"
+    elif args.block_lookup:
+        jar = scratch / "mods/blocklookup.jar"
+        checksum = None
+        fixture, variable = "fabric_block_lookup_round_trip", "NCLR_BLOCK_LOOKUP_JAR"
     else:
         jar = scratch / "mods/netherite-nuggets.jar"
         checksum = "92b837b720d557d4f8605e9f5c08e5580f7cc620925c740744ecbc0a38d1b70a"
         fixture, variable = "fabric_nugget_round_trip", "NCLR_NUGGET_JAR"
-    if not args.registry and hashlib.sha256(jar.read_bytes()).hexdigest() != checksum:
+    if not args.registry and checksum is not None and hashlib.sha256(jar.read_bytes()).hexdigest() != checksum:
         raise ValueError(f"unexpected archive for {fixture}")
     # Check the selected test binary before bringing up a world. A cold
     # translated host executable can take longer to start than a live session.
@@ -130,6 +134,8 @@ spawn-protection=0
         stages = ["IMPORTED", "JOINED", "MODELS", "TAKEN", "REJOINED"]
     elif args.duck:
         stages = ["IMPORTED", "MODELS", "JOINED", "HIT", "REJOINED", "SPAWNED"]
+    elif args.block_lookup:
+        stages = ["IMPORTED", "JOINED", "LOOKED_UP"]
     verified = False
     checking_return = False
     return_verified = False
@@ -173,6 +179,13 @@ spawn-protection=0
                         expected_health = None
                         verified = True
                         console(f"give {PLAYER} minecraft:stick")
+                if args.block_lookup and "BLOCKLOOKUP " in line:
+                    payload = line.split("BLOCKLOOKUP ", 1)[1]
+                    match = re.fullmatch(
+                        r"be:(-?\d+):live\|block:true:live\|self:(-?\d+)\|fallback:live", payload)
+                    if not match or match[1] != match[2]:
+                        raise RuntimeError(f"unexpected BlockApiLookup result: {line}")
+                    verified = True
                 count = 1 if args.moretools or args.registry else 11
                 if checking_return and f"matching item(s) on player {PLAYER}" in line:
                     if f"Found 1 matching item(s) on player {PLAYER}" not in line:
@@ -299,6 +312,7 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--moretools", action="store_true", help="use More Tools 1.10.1 with Polymer")
     mode.add_argument("--duck", action="store_true", help="use Duck Mod 5.0.1 instead of Nuggets")
+    mode.add_argument("--block-lookup", action="store_true", help="use the BlockApiLookup probe fixture")
     mode.add_argument("--registry", nargs=3, metavar=("TAKE", "GIVE", "BLOCK"),
                       help="test server-assigned IDs, a creative item in the first 45 slots, a distinct given item and a block")
     placement = parser.add_mutually_exclusive_group()
@@ -397,5 +411,7 @@ if __name__ == "__main__":
         print("PASS Polymer tab, icon, 35 tools, search, GUI and hand models, creative slot, server ID and rejoin")
     elif a.duck:
         print("PASS Duck Mod registries, six items, spawn, mesh, crosshair attack, server health, rejoin and spawn egg")
+    elif a.block_lookup:
+        print("PASS live client BlockApiLookup block, block entity, self and fallback providers")
     else:
         print("PASS Fabric registry, model, give, move, drop, pickup, craft and rejoin")

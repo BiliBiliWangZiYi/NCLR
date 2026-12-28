@@ -75,6 +75,66 @@ fn list_limit(vm: &Vm, codec: Value) -> Result<usize> {
         .unwrap_or(1024)
         .clamp(0, 1024) as usize)
 }
+fn nbt_read_utf(src: &mut &[u8]) -> Result<String> {
+    let count = u16::from_be_bytes(take(src)?) as usize;
+    let bytes = src.split_off(..count).ok_or("truncated nbt string")?;
+    let mut units = Vec::with_capacity(count);
+    let mut index = 0;
+    while index < bytes.len() {
+        let first = bytes[index];
+        if first & 0x80 == 0 {
+            units.push(u16::from(first));
+            index += 1;
+        } else if first & 0xe0 == 0xc0 {
+            let second = *bytes.get(index + 1).ok_or("truncated nbt string")?;
+            if second & 0xc0 != 0x80 {
+                return Err("invalid nbt string".into());
+            }
+            units.push((u16::from(first & 0x1f) << 6) | u16::from(second & 0x3f));
+            index += 2;
+        } else if first & 0xf0 == 0xe0 {
+            let second = *bytes.get(index + 1).ok_or("truncated nbt string")?;
+            let third = *bytes.get(index + 2).ok_or("truncated nbt string")?;
+            if second & 0xc0 != 0x80 || third & 0xc0 != 0x80 {
+                return Err("invalid nbt string".into());
+            }
+            units.push(
+                (u16::from(first & 0x0f) << 12)
+                    | (u16::from(second & 0x3f) << 6)
+                    | u16::from(third & 0x3f),
+            );
+            index += 3;
+        } else {
+            return Err("invalid nbt string".into());
+        }
+    }
+    String::from_utf16(&units).map_err(|_| "invalid nbt string".into())
+}
+
+fn nbt_write_utf(out: &mut Vec<u8>, text: &str) -> Result<()> {
+    let mut bytes = Vec::with_capacity(text.len());
+    for unit in text.encode_utf16() {
+        match unit {
+            0x0001..=0x007f => bytes.push(unit as u8),
+            0x0000 | 0x0080..=0x07ff => {
+                bytes.push(0xc0 | (unit >> 6) as u8);
+                bytes.push(0x80 | (unit & 0x3f) as u8);
+            }
+            _ => {
+                bytes.push(0xe0 | (unit >> 12) as u8);
+                bytes.push(0x80 | ((unit >> 6) & 0x3f) as u8);
+                bytes.push(0x80 | (unit & 0x3f) as u8);
+            }
+        }
+    }
+    if bytes.len() > u16::MAX as usize {
+        return Err("nbt string length".into());
+    }
+    out.extend((bytes.len() as u16).to_be_bytes());
+    out.extend_from_slice(&bytes);
+    Ok(())
+}
+
 fn nbt_read_payload(
     vm: &mut Vm,
     h: &mut Host,
@@ -124,10 +184,8 @@ fn nbt_read_payload(
             crate::tag::make(vm, 7, array)
         }
         8 => {
-            let count = u16::from_be_bytes(take(src)?) as usize;
-            let bytes = src.split_off(..count).ok_or("truncated nbt string")?;
-            let text = std::str::from_utf8(bytes).map_err(|_| "invalid nbt string")?;
-            let value = vm.string(text)?;
+            let text = nbt_read_utf(src)?;
+            let value = vm.string(&text)?;
             crate::tag::make(vm, 8, value)
         }
         9 => {
@@ -150,14 +208,9 @@ fn nbt_read_payload(
                 if child_kind == 0 {
                     break;
                 }
-                let name_len = u16::from_be_bytes(take(src)?) as usize;
-                if name_len > 1024 {
-                    return Err("nbt key length".into());
-                }
-                let name_bytes = src.split_off(..name_len).ok_or("truncated nbt key")?;
-                let name = std::str::from_utf8(name_bytes).map_err(|_| "invalid nbt key")?;
+                let name = nbt_read_utf(src)?;
                 let value = nbt_read_payload(vm, h, src, child_kind, depth + 1)?;
-                crate::tag::put(vm, compound, name, value)?;
+                crate::tag::put(vm, compound, &name, value)?;
             }
             Ok(compound)
         }
@@ -191,11 +244,9 @@ fn nbt_read_payload(
 
 fn nbt_read_root(vm: &mut Vm, h: &mut Host, src: &mut &[u8]) -> Result<(u8, Value)> {
     let [kind] = take(src)?;
-    let name_len = u16::from_be_bytes(take(src)?) as usize;
-    if name_len > 1024 {
-        return Err("nbt root name length".into());
+    if kind == 0 {
+        return Ok((0, crate::tag::make(vm, 0, Null)?));
     }
-    let _ = src.split_off(..name_len).ok_or("truncated nbt root name")?;
     let value = nbt_read_payload(vm, h, src, kind, 0)?;
     Ok((kind, value))
 }
@@ -227,12 +278,7 @@ fn nbt_write_payload(vm: &Vm, tag: Value, out: &mut Vec<u8>, depth: u8) -> Resul
         8 => {
             let raw = crate::tag::raw(vm, tag)?;
             let text = vm.text(raw)?;
-            let bytes = text.as_bytes();
-            if bytes.len() > u16::MAX as usize {
-                return Err("nbt string length".into());
-            }
-            out.extend((bytes.len() as u16).to_be_bytes());
-            out.extend_from_slice(bytes);
+            nbt_write_utf(out, text)?;
         }
         9 => {
             let raw = crate::tag::raw(vm, tag)?;
@@ -256,13 +302,8 @@ fn nbt_write_payload(vm: &Vm, tag: Value, out: &mut Vec<u8>, depth: u8) -> Resul
                 .collect::<Vec<_>>();
             for (key, value) in entries {
                 let child_kind = crate::tag::kind(vm, value)?;
-                let key_bytes = key.as_bytes();
-                if key_bytes.len() > u16::MAX as usize {
-                    return Err("nbt key length".into());
-                }
                 out.push(child_kind);
-                out.extend((key_bytes.len() as u16).to_be_bytes());
-                out.extend_from_slice(key_bytes);
+                nbt_write_utf(out, &key)?;
                 nbt_write_payload(vm, value, out, depth + 1)?;
             }
             out.push(0);
@@ -297,8 +338,10 @@ fn nbt_write_payload(vm: &Vm, tag: Value, out: &mut Vec<u8>, depth: u8) -> Resul
 fn nbt_write_root(vm: &Vm, tag: Value, out: &mut Vec<u8>) -> Result<()> {
     let kind = crate::tag::kind(vm, tag)?;
     out.push(kind);
-    out.extend_from_slice(&0u16.to_be_bytes());
-    nbt_write_payload(vm, tag, out, 0)
+    if kind != 0 {
+        nbt_write_payload(vm, tag, out, 0)?;
+    }
+    Ok(())
 }
 
 fn nbt_component_text(vm: &Vm, tag: Value, depth: u8) -> Result<String> {
@@ -386,8 +429,8 @@ fn scalar(
     }
     if name == "OPTIONAL_NBT" || name == "OPTIONAL_COMPOUND_TAG" {
         let optional = vm.alloc("java/util/Optional")?;
-        if boolean(src)? {
-            let (kind, tag) = nbt_read_root(vm, h, src)?;
+        let (kind, tag) = nbt_read_root(vm, h, src)?;
+        if kind != 0 {
             if name == "OPTIONAL_COMPOUND_TAG" && kind != 10 {
                 return Err("expected nbt compound".into());
             }
@@ -432,7 +475,8 @@ fn scalar(
     }
     if matches!(name, "RGB_COLOR" | "CONTAINER_ID" | "SYNC_ID") {
         let value = if name == "RGB_COLOR" {
-            i32::from_be_bytes(take(src)?)
+            let [r, g, b] = take(src)?;
+            (0xff00_0000u32 | (u32::from(r) << 16) | (u32::from(g) << 8) | u32::from(b)) as i32
         } else {
             variable(src, 32)? as i32
         };
@@ -454,15 +498,15 @@ fn scalar(
     }
     if name == "BIT_SET" {
         let count = variable(src, 32)? as usize;
-        if count > 1024 {
+        if count > 8192 {
             return Err("bit set length".into());
         }
+        let bytes = src.split_off(..count).ok_or("truncated bit set")?;
         let mut bits = Vec::new();
-        for word in 0..count {
-            let value = u64::from_be_bytes(take(src)?);
-            for bit in 0..64 {
-                if value & (1u64 << bit) != 0 {
-                    bits.push(I((word * 64 + bit) as i32));
+        for (index, byte) in bytes.iter().enumerate() {
+            for bit in 0..8 {
+                if byte & (1 << bit) != 0 {
+                    bits.push(I((index * 8 + bit) as i32));
                 }
             }
         }
@@ -674,28 +718,34 @@ fn scalar_write(
         nbt_write_root(vm, x, out)?;
         return Ok(());
     }
-    if name == "OPTIONAL_NBT" || name == "OPTIONAL_COMPOUND_TAG" || name == "OPTIONAL_COMPONENT" {
+    if name == "OPTIONAL_COMPONENT" {
         let some = vm.obj(x)?.get("#some");
         out.push(some.is_some() as u8);
         if let Some(value) = some {
-            if name == "OPTIONAL_COMPONENT" {
-                let text = vm.text(value)?.to_owned();
-                let raw = vm.string(&text)?;
-                let tag = crate::tag::make(vm, 8, raw)?;
-                nbt_write_root(vm, tag, out)?;
-            } else {
+            let text = vm.text(value)?.to_owned();
+            let raw = vm.string(&text)?;
+            let tag = crate::tag::make(vm, 8, raw)?;
+            nbt_write_root(vm, tag, out)?;
+        }
+        return Ok(());
+    }
+    if name == "OPTIONAL_NBT" || name == "OPTIONAL_COMPOUND_TAG" {
+        let some = vm.obj(x)?.get("#some");
+        match some {
+            Some(value) => {
                 if name == "OPTIONAL_COMPOUND_TAG" && crate::tag::kind(vm, value)? != 10 {
                     return Err("expected nbt compound".into());
                 }
                 nbt_write_root(vm, value, out)?;
             }
+            None => out.push(0),
         }
         return Ok(());
     }
     if name == "OPTIONAL_INT" || name == "OPTIONAL_VAR_INT" {
         let value = vm.obj(x)?.get("#value");
         match value {
-            Some(value) => var(out, (value.int()? as i64 + 1) as u64),
+            Some(value) => var(out, value.int()?.wrapping_add(1) as u32 as u64),
             None => var(out, 0),
         }
         return Ok(());
@@ -720,14 +770,16 @@ fn scalar_write(
     }
     if matches!(name, "ROTATION_BYTE" | "DEGREES" | "BINARY_DEGREES") {
         let value = vm.obj(x)?.get("#value").unwrap_or(x).float()?;
-        let packed = (value * 256.0 / 360.0).round() as i8;
-        out.push(packed as u8);
+        let packed = ((value * 256.0 / 360.0).floor() as i32) as u8;
+        out.push(packed);
         return Ok(());
     }
     if matches!(name, "RGB_COLOR" | "CONTAINER_ID" | "SYNC_ID") {
         let value = vm.obj(x)?.get("#value").unwrap_or(x).int()?;
         if name == "RGB_COLOR" {
-            out.extend(value.to_be_bytes());
+            out.push((value >> 16) as u8);
+            out.push((value >> 8) as u8);
+            out.push(value as u8);
         } else {
             var(out, value as u32 as u64);
         }
@@ -748,20 +800,16 @@ fn scalar_write(
             .collect();
         bits.sort_unstable();
         bits.dedup();
-        let words = bits.last().map_or(0, |bit| (*bit as usize) / 64 + 1);
-        if words > 1024 {
+        let bytes = bits.last().map_or(0, |bit| (*bit as usize) / 8 + 1);
+        if bytes > 8192 {
             return Err("bit set length".into());
         }
-        var(out, words as u64);
-        for word in 0..words {
-            let mut value = 0u64;
-            for bit in 0..64 {
-                if bits.binary_search(&((word * 64 + bit) as i32)).is_ok() {
-                    value |= 1u64 << bit;
-                }
-            }
-            out.extend_from_slice(&value.to_be_bytes());
+        var(out, bytes as u64);
+        let mut packed = vec![0u8; bytes];
+        for bit in bits {
+            packed[bit as usize / 8] |= 1 << (bit % 8);
         }
+        out.extend_from_slice(&packed);
         return Ok(());
     }
     let v = if matches!(x, Ref(_)) {
@@ -916,7 +964,7 @@ mod tests {
             ),
             (
                 "BIT_SET",
-                vec![2, 0, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0, 1],
+                vec![9, 9, 0, 0, 0, 0, 0, 0, 0, 1],
             ),
         ] {
             let codec = vm.intern(STREAM, kind).unwrap();
@@ -948,6 +996,7 @@ mod tests {
             ("STRING_UTF8/2", vec![1, 255]),
             ("BYTE_ARRAY", vec![129, 128, 4]),
             ("BIT_SET", vec![129, 8]),
+            ("BIT_SET", vec![0x81, 0x40]),
         ] {
             let codec = vm.intern(STREAM, kind).unwrap();
             assert!(decode(&mut vm, &mut h, codec, &bytes, &()).is_err());
@@ -1036,9 +1085,12 @@ mod tests {
         vm.set(color, "#value", I(0x112233)).unwrap();
         let codec = vm.intern(STREAM, "RGB_COLOR").unwrap();
         let bytes = encode(&mut vm, &mut h, codec, color, &()).unwrap();
-        assert_eq!(bytes, [0, 0x11, 0x22, 0x33]);
+        assert_eq!(bytes, [0x11, 0x22, 0x33]);
         let decoded = decode(&mut vm, &mut h, codec, &bytes, &()).unwrap();
-        assert_eq!(vm.obj(decoded).unwrap().get("#value"), Some(I(0x112233)));
+        assert_eq!(
+            vm.obj(decoded).unwrap().get("#value"),
+            Some(I(0xff11_2233u32 as i32))
+        );
     }
 
     fn check_vector(vm: &mut Vm, h: &mut Host, kind: &str, value: Value, expected: &[u8]) {
@@ -1131,7 +1183,7 @@ mod tests {
             &mut h,
             "BIT_SET",
             bits,
-            &[2, 0, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0, 1],
+            &[9, 9, 0, 0, 0, 0, 0, 0, 0, 1],
         );
         let optional_int = vm.alloc("java/util/OptionalInt").unwrap();
         vm.set(optional_int, "#value", I(7)).unwrap();
@@ -1141,7 +1193,7 @@ mod tests {
         let rotation = boxed(&mut vm, "java/lang/Float", F(90.0));
         check_vector(&mut vm, &mut h, "ROTATION_BYTE", rotation, &[64]);
         let color = boxed(&mut vm, "java/lang/Integer", I(0x112233));
-        check_vector(&mut vm, &mut h, "RGB_COLOR", color, &[0, 0x11, 0x22, 0x33]);
+        check_vector(&mut vm, &mut h, "RGB_COLOR", color, &[0x11, 0x22, 0x33]);
         let long_array = vm.sequence("[J", &[J(1), J(-2)]).unwrap();
         let mut long_bytes = vec![2];
         long_bytes.extend_from_slice(&1i64.to_be_bytes());
@@ -1152,21 +1204,19 @@ mod tests {
         let text = vm.string("hello").unwrap();
         let tag = crate::tag::make(&mut vm, 8, text).unwrap();
         crate::tag::put(&mut vm, compound, "text", tag).unwrap();
-        let compound_bytes = vec![10, 0, 0, 8, 0, 4, b't', b'e', b'x', b't', 0, 5, b'h', b'e', b'l', b'l', b'o', 0];
+        let compound_bytes = vec![10, 8, 0, 4, b't', b'e', b'x', b't', 0, 5, b'h', b'e', b'l', b'l', b'o', 0];
         check_vector(&mut vm, &mut h, "NBT_COMPOUND", compound, &compound_bytes);
         let element_text = vm.string("hello").unwrap();
         let element = crate::tag::make(&mut vm, 8, element_text).unwrap();
-        check_vector(&mut vm, &mut h, "NBT_ELEMENT", element, &[8, 0, 0, 0, 5, b'h', b'e', b'l', b'l', b'o']);
+        check_vector(&mut vm, &mut h, "NBT_ELEMENT", element, &[8, 0, 5, b'h', b'e', b'l', b'l', b'o']);
         let optional = vm.alloc("java/util/Optional").unwrap();
         vm.set(optional, "#some", compound).unwrap();
-        let mut optional_bytes = vec![1];
-        optional_bytes.extend_from_slice(&compound_bytes);
-        check_vector(&mut vm, &mut h, "OPTIONAL_NBT", optional, &optional_bytes);
+        check_vector(&mut vm, &mut h, "OPTIONAL_NBT", optional, &compound_bytes);
         let component = vm.named("net/minecraft/network/chat/MutableComponent", "hi").unwrap();
-        check_vector(&mut vm, &mut h, "COMPONENT", component, &[8, 0, 0, 0, 2, b'h', b'i']);
+        check_vector(&mut vm, &mut h, "COMPONENT", component, &[8, 0, 2, b'h', b'i']);
         let optional_component = vm.alloc("java/util/Optional").unwrap();
         vm.set(optional_component, "#some", component).unwrap();
-        check_vector(&mut vm, &mut h, "OPTIONAL_COMPONENT", optional_component, &[1, 8, 0, 0, 0, 2, b'h', b'i']);
+        check_vector(&mut vm, &mut h, "OPTIONAL_COMPONENT", optional_component, &[1, 8, 0, 2, b'h', b'i']);
 
         let inner = vm.intern(STREAM, "VAR_INT").unwrap();
         let list = vm.sequence(STREAM, &[inner]).unwrap();
@@ -1201,7 +1251,7 @@ mod tests {
         let codec = vm.intern(STREAM, "NBT_COMPOUND").unwrap();
         let bytes = encode(&mut vm, &mut h, codec, compound, &()).unwrap();
         assert_eq!(bytes[0], 10);
-        assert_eq!(&bytes[1..3], &[0, 0]);
+        assert_eq!(&bytes[1..3], &[8, 0]);
         let decoded = decode(&mut vm, &mut h, codec, &bytes, &()).unwrap();
         assert_eq!(crate::tag::kind(&vm, decoded).unwrap(), 10);
         let entries = crate::tag::entries(&vm, decoded)
@@ -1222,9 +1272,14 @@ mod tests {
         vm.set(optional, "#some", compound).unwrap();
         let optional_codec = vm.intern(STREAM, "OPTIONAL_NBT").unwrap();
         let optional_bytes = encode(&mut vm, &mut h, optional_codec, optional, &()).unwrap();
-        assert_eq!(optional_bytes[0], 1);
+        assert_eq!(optional_bytes[0], 10);
         let decoded = decode(&mut vm, &mut h, optional_codec, &optional_bytes, &()).unwrap();
         assert!(vm.obj(decoded).unwrap().get("#some").is_some());
+        let empty_optional = vm.alloc("java/util/Optional").unwrap();
+        assert_eq!(
+            encode(&mut vm, &mut h, optional_codec, empty_optional, &()).unwrap(),
+            [0]
+        );
 
         let component = vm
             .named("net/minecraft/network/chat/MutableComponent", "hi")
@@ -1271,6 +1326,494 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(vm.obj(serialization).unwrap().text, "COMPONENT");
+    }
+
+    fn hex_bytes(text: &str) -> Vec<u8> {
+        assert!(text.len() % 2 == 0, "odd hex length: {text}");
+        (0..text.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&text[i..i + 2], 16).unwrap())
+            .collect()
+    }
+
+    fn boxed(vm: &mut Vm, class: &str, value: Value) -> Value {
+        let x = vm.alloc(class).unwrap();
+        vm.set(x, "#value", value).unwrap();
+        x
+    }
+
+    fn real_single_compound(vm: &mut Vm) -> Value {
+        let compound = crate::tag::make(vm, 10, Null).unwrap();
+        let text = vm.string("hello").unwrap();
+        let tag = crate::tag::make(vm, 8, text).unwrap();
+        crate::tag::put(vm, compound, "text", tag).unwrap();
+        compound
+    }
+
+    fn real_complex_compound(vm: &mut Vm) -> Value {
+        let compound = crate::tag::make(vm, 10, Null).unwrap();
+        let put = |vm: &mut Vm, key: &str, kind: u8, raw: Value| {
+            let tag = crate::tag::make(vm, kind, raw).unwrap();
+            crate::tag::put(vm, compound, key, tag).unwrap();
+        };
+        let text = vm.string("hello").unwrap();
+        put(vm, "text", 8, text);
+        put(vm, "count", 3, I(42));
+        put(vm, "big", 4, J(1234567890123));
+        put(vm, "flag", 1, I(1));
+        put(vm, "small", 2, I(-2));
+        put(vm, "ratio", 5, F(1.5));
+        put(vm, "precise", 6, D(2.25));
+        let bytes = vm.sequence("[B", &[I(1), I(2), I(-1)]).unwrap();
+        put(vm, "bytes", 7, bytes);
+        let ints = vm.sequence("[I", &[I(1), I(-2), I(3)]).unwrap();
+        put(vm, "ints", 11, ints);
+        let longs = vm.sequence("[J", &[J(1), J(-2)]).unwrap();
+        put(vm, "longs", 12, longs);
+        let a_text = vm.string("a").unwrap();
+        let a = crate::tag::make(vm, 8, a_text).unwrap();
+        let b_text = vm.string("b").unwrap();
+        let b = crate::tag::make(vm, 8, b_text).unwrap();
+        let list = vm.sequence("java/util/List", &[a, b]).unwrap();
+        put(vm, "list", 9, list);
+        let nested = crate::tag::make(vm, 10, Null).unwrap();
+        let value_text = vm.string("v").unwrap();
+        let value = crate::tag::make(vm, 8, value_text).unwrap();
+        crate::tag::put(vm, nested, "k", value).unwrap();
+        crate::tag::put(vm, compound, "nested", nested).unwrap();
+        compound
+    }
+
+    fn real_value(vm: &mut Vm, kind: &str, label: &str) -> Value {
+        let parse_i32 = || label.parse::<i32>().unwrap();
+        let parse_i64 = || label.parse::<i64>().unwrap();
+        let parse_f32 = || label.parse::<f32>().unwrap();
+        let parse_f64 = || label.parse::<f64>().unwrap();
+        match kind {
+            "BOOL" => boxed(vm, "java/lang/Boolean", I((label == "true") as i32)),
+            "BYTE" => boxed(vm, "java/lang/Byte", I(parse_i32())),
+            "SHORT" => boxed(vm, "java/lang/Short", I(parse_i32())),
+            "UNSIGNED_SHORT" => boxed(vm, "java/lang/Integer", I(parse_i32())),
+            "INT" | "VAR_INT" | "CONTAINER_ID" => boxed(vm, "java/lang/Integer", I(parse_i32())),
+            "LONG" | "VAR_LONG" => boxed(vm, "java/lang/Long", J(parse_i64())),
+            "FLOAT" | "ROTATION_BYTE" => boxed(vm, "java/lang/Float", F(parse_f32())),
+            "DOUBLE" => boxed(vm, "java/lang/Double", D(parse_f64())),
+            "RGB_COLOR" => boxed(vm, "java/lang/Integer", I(parse_i32())),
+            "OPTIONAL_VAR_INT" => {
+                let optional = vm.alloc("java/util/OptionalInt").unwrap();
+                if label != "empty" {
+                    vm.set(optional, "#value", I(parse_i32())).unwrap();
+                }
+                optional
+            }
+            "BYTE_ARRAY" => {
+                let bytes = if label == "empty" {
+                    Vec::new()
+                } else {
+                    hex_bytes(label)
+                };
+                let values = bytes
+                    .iter()
+                    .map(|b| I(*b as i8 as i32))
+                    .collect::<Vec<_>>();
+                vm.sequence("[B", &values).unwrap()
+            }
+            "LONG_ARRAY" => {
+                let values = match label {
+                    "empty" => Vec::new(),
+                    "1,-2" => vec![J(1), J(-2)],
+                    "min,max" => vec![J(i64::MIN), J(i64::MAX)],
+                    _ => panic!("unknown LONG_ARRAY label {label}"),
+                };
+                vm.sequence("[J", &values).unwrap()
+            }
+            "BIT_SET" => {
+                let bits = match label {
+                    "empty" => Vec::new(),
+                    "0,3,64" => vec![0, 3, 64],
+                    "1,63,64,127" => vec![1, 63, 64, 127],
+                    _ => panic!("unknown BIT_SET label {label}"),
+                };
+                let set = vm.alloc("java/util/BitSet").unwrap();
+                vm.obj_mut(set).unwrap().elements = bits.into_iter().map(I).collect();
+                set
+            }
+            "STRING_UTF8" | "STRING_UTF8/2" | "PLAYER_NAME" => {
+                let text = if label == "empty" { "" } else { label };
+                vm.string(text).unwrap()
+            }
+            "IDENTIFIER" => vm.named("net/minecraft/resources/Identifier", label).unwrap(),
+            "BLOCK_POS" => {
+                let coords = label
+                    .split(',')
+                    .map(|part| part.parse::<i32>().unwrap())
+                    .collect::<Vec<_>>();
+                crate::game::position(vm, coords[0], coords[1], coords[2]).unwrap()
+            }
+            "UUID" => vm.named("java/util/UUID", label).unwrap(),
+            "VECTOR3F" => {
+                let coords = label
+                    .split(',')
+                    .map(|part| part.parse::<f32>().unwrap())
+                    .collect::<Vec<_>>();
+                let v = vm.alloc("net/minecraft/world/phys/Vec3").unwrap();
+                for (key, value) in ["x", "y", "z"].into_iter().zip(coords) {
+                    vm.set(v, key, D(f64::from(value))).unwrap();
+                }
+                v
+            }
+            "QUATERNIONF" => {
+                let coords = label
+                    .split(',')
+                    .map(|part| part.parse::<f32>().unwrap())
+                    .collect::<Vec<_>>();
+                let v = vm.alloc("org/joml/Quaternionf").unwrap();
+                for (key, value) in ["x", "y", "z", "w"].into_iter().zip(coords) {
+                    vm.set(v, key, F(value)).unwrap();
+                }
+                v
+            }
+            "COMPOUND_TAG" | "TRUSTED_COMPOUND_TAG" => match label {
+                "single" => real_single_compound(vm),
+                "complex" => real_complex_compound(vm),
+                _ => panic!("unknown compound label {label}"),
+            },
+            "TAG" | "TRUSTED_TAG" => match label {
+                "string" => {
+                    let text = vm.string("hello").unwrap();
+                    crate::tag::make(vm, 8, text).unwrap()
+                }
+                "unicode" => {
+                    let text = vm.string("你好").unwrap();
+                    crate::tag::make(vm, 8, text).unwrap()
+                }
+                "emoji" => {
+                    let text = vm.string("😀").unwrap();
+                    crate::tag::make(vm, 8, text).unwrap()
+                }
+                "nul" => {
+                    let text = vm.string("\0").unwrap();
+                    crate::tag::make(vm, 8, text).unwrap()
+                }
+                "int" => crate::tag::make(vm, 3, I(42)).unwrap(),
+                "compound" => real_complex_compound(vm),
+                _ => panic!("unknown tag label {label}"),
+            },
+            "OPTIONAL_COMPOUND_TAG" => {
+                let optional = vm.alloc("java/util/Optional").unwrap();
+                match label {
+                    "empty" => {}
+                    "single" => {
+                        let compound = real_single_compound(vm);
+                        vm.set(optional, "#some", compound).unwrap();
+                    }
+                    "complex" => {
+                        let compound = real_complex_compound(vm);
+                        vm.set(optional, "#some", compound).unwrap();
+                    }
+                    _ => panic!("unknown optional compound label {label}"),
+                }
+                optional
+            }
+            "COMPONENT" => {
+                let text = match label {
+                    "empty" => "",
+                    "emoji" => "😀",
+                    _ => label,
+                };
+                vm.named("net/minecraft/network/chat/MutableComponent", text)
+                    .unwrap()
+            }
+            "OPTIONAL_COMPONENT" => {
+                let optional = vm.alloc("java/util/Optional").unwrap();
+                if label == "hi" {
+                    let component = vm
+                        .named("net/minecraft/network/chat/MutableComponent", "hi")
+                        .unwrap();
+                    vm.set(optional, "#some", component).unwrap();
+                }
+                optional
+            }
+            _ => panic!("unknown real vector kind {kind}"),
+        }
+    }
+
+    fn nbt_equal(vm: &Vm, a: Value, b: Value) -> bool {
+        let (Ok(ka), Ok(kb)) = (crate::tag::kind(vm, a), crate::tag::kind(vm, b)) else {
+            return false;
+        };
+        if ka != kb {
+            return false;
+        }
+        match ka {
+            0 => true,
+            1..=6 => crate::tag::raw(vm, a).ok() == crate::tag::raw(vm, b).ok(),
+            7 | 11 | 12 => {
+                let (Ok(ra), Ok(rb)) = (crate::tag::raw(vm, a), crate::tag::raw(vm, b)) else {
+                    return false;
+                };
+                let (Ok(oa), Ok(ob)) = (vm.obj(ra), vm.obj(rb)) else {
+                    return false;
+                };
+                oa.elements == ob.elements
+            }
+            8 => {
+                let (Ok(ra), Ok(rb)) = (crate::tag::raw(vm, a), crate::tag::raw(vm, b)) else {
+                    return false;
+                };
+                vm.text(ra).ok() == vm.text(rb).ok()
+            }
+            9 => {
+                let (Ok(ra), Ok(rb)) = (crate::tag::raw(vm, a), crate::tag::raw(vm, b)) else {
+                    return false;
+                };
+                let (Ok(oa), Ok(ob)) = (vm.obj(ra), vm.obj(rb)) else {
+                    return false;
+                };
+                oa.elements.len() == ob.elements.len()
+                    && oa
+                        .elements
+                        .iter()
+                        .zip(&ob.elements)
+                        .all(|(x, y)| nbt_equal(vm, *x, *y))
+            }
+            10 => {
+                let (Ok(ea), Ok(eb)) = (crate::tag::entries(vm, a), crate::tag::entries(vm, b))
+                else {
+                    return false;
+                };
+                let ea = ea
+                    .map(|(key, value)| (key.to_owned(), value))
+                    .collect::<Vec<_>>();
+                let eb = eb
+                    .map(|(key, value)| (key.to_owned(), value))
+                    .collect::<Vec<_>>();
+                ea.len() == eb.len()
+                    && ea.iter().all(|(key, value)| {
+                        eb.iter()
+                            .find(|(other, _)| other == key)
+                            .is_some_and(|(_, other)| nbt_equal(vm, *value, *other))
+                    })
+            }
+            _ => false,
+        }
+    }
+
+    #[test]
+    fn wire_matches_real_minecraft_26_3_server_vectors() {
+        const FIXTURE: &str = include_str!("../tests/fixtures/minecraft_26_3_wire_vectors.txt");
+        let mut vm = Vm::new(Default::default(), Default::default());
+        let mut h = Host::default();
+        let mut checked = 0;
+        for line in FIXTURE.lines() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let mut parts = line.split('|');
+            let kind = parts.next().unwrap();
+            let label = parts.next().unwrap();
+            let hex = parts.next().unwrap();
+            assert!(parts.next().is_none(), "malformed vector {line}");
+            let expected = hex_bytes(hex);
+            let codec = vm.intern(STREAM, kind).unwrap();
+            let decoded = decode(&mut vm, &mut h, codec, &expected, &())
+                .unwrap_or_else(|error| panic!("{kind}|{label} decode: {error}"));
+            let value = real_value(&mut vm, kind, label);
+            let encoded = encode(&mut vm, &mut h, codec, value, &())
+                .unwrap_or_else(|error| panic!("{kind}|{label} encode: {error}"));
+            let unordered_compound = matches!(
+                (kind, label),
+                (
+                    "COMPOUND_TAG" | "TAG" | "OPTIONAL_COMPOUND_TAG",
+                    "complex" | "compound"
+                )
+            );
+            if unordered_compound {
+                let ours = decode(&mut vm, &mut h, codec, &encoded, &())
+                    .unwrap_or_else(|error| panic!("{kind}|{label} re-decode: {error}"));
+                let (real, ours) = if kind == "OPTIONAL_COMPOUND_TAG" {
+                    (
+                        vm.obj(decoded).unwrap().get("#some").unwrap(),
+                        vm.obj(ours).unwrap().get("#some").unwrap(),
+                    )
+                } else {
+                    (decoded, ours)
+                };
+                assert!(
+                    nbt_equal(&vm, real, ours),
+                    "{kind}|{label} semantic NBT mismatch"
+                );
+            } else {
+                assert_eq!(encoded, expected, "{kind}|{label} encode bytes");
+                let again = encode(&mut vm, &mut h, codec, decoded, &())
+                    .unwrap_or_else(|error| panic!("{kind}|{label} re-encode: {error}"));
+                assert_eq!(again, expected, "{kind}|{label} decode bytes");
+            }
+            match kind {
+                "OPTIONAL_VAR_INT" => {
+                    let expected_value = if matches!(label, "empty" | "-1") {
+                        None
+                    } else {
+                        Some(I(label.parse::<i32>().unwrap()))
+                    };
+                    assert_eq!(
+                        vm.obj(decoded).unwrap().get("#value"),
+                        expected_value,
+                        "{kind}|{label} decoded value"
+                    );
+                }
+                "RGB_COLOR" => {
+                    let rgb = label.parse::<u32>().unwrap();
+                    assert_eq!(
+                        vm.obj(decoded).unwrap().get("#value"),
+                        Some(I((0xff00_0000 | rgb) as i32)),
+                        "{kind}|{label} decoded value"
+                    );
+                }
+                "ROTATION_BYTE" => {
+                    let expected_value = expected[0] as i8 as f32 * 360.0 / 256.0;
+                    assert_eq!(
+                        vm.obj(decoded).unwrap().get("#value"),
+                        Some(F(expected_value)),
+                        "{kind}|{label} decoded value"
+                    );
+                }
+                "BIT_SET" => {
+                    let mut bits = Vec::new();
+                    for (index, byte) in expected[1..].iter().enumerate() {
+                        for bit in 0..8 {
+                            if byte & (1 << bit) != 0 {
+                                bits.push(I((index * 8 + bit) as i32));
+                            }
+                        }
+                    }
+                    assert_eq!(
+                        vm.obj(decoded).unwrap().elements,
+                        bits,
+                        "{kind}|{label} decoded bits"
+                    );
+                }
+                "COMPONENT" => {
+                    let text = match label {
+                        "empty" => "",
+                        "emoji" => "😀",
+                        _ => label,
+                    };
+                    assert_eq!(vm.text(decoded).unwrap(), text, "{kind}|{label} text");
+                }
+                "OPTIONAL_COMPONENT" => {
+                    let some = vm.obj(decoded).unwrap().get("#some");
+                    if label == "empty" {
+                        assert!(some.is_none(), "{kind}|{label} should be empty");
+                    } else {
+                        assert_eq!(vm.text(some.unwrap()).unwrap(), "hi");
+                    }
+                }
+                "COMPOUND_TAG" | "TRUSTED_COMPOUND_TAG" | "TAG" | "TRUSTED_TAG" => {
+                    assert!(
+                        nbt_equal(&vm, decoded, value),
+                        "{kind}|{label} decoded NBT mismatch"
+                    );
+                }
+                "OPTIONAL_COMPOUND_TAG" => {
+                    let some = vm.obj(decoded).unwrap().get("#some");
+                    if label == "empty" {
+                        assert!(some.is_none(), "{kind}|{label} should be empty");
+                    } else {
+                        let expected_some = vm.obj(value).unwrap().get("#some").unwrap();
+                        assert!(
+                            nbt_equal(&vm, some.unwrap(), expected_some),
+                            "{kind}|{label} decoded NBT mismatch"
+                        );
+                    }
+                }
+                "IDENTIFIER" => {
+                    assert_eq!(vm.obj(decoded).unwrap().text, label);
+                }
+                "UUID" => {
+                    let text = vm
+                        .text(vm.obj(decoded).unwrap().get("#value").unwrap())
+                        .unwrap();
+                    assert_eq!(text, label);
+                }
+                "BLOCK_POS" => {
+                    let coords = label
+                        .split(',')
+                        .map(|part| part.parse::<i32>().unwrap())
+                        .collect::<Vec<_>>();
+                    let obj = vm.obj(decoded).unwrap();
+                    assert_eq!(obj.get("x"), Some(I(coords[0])));
+                    assert_eq!(obj.get("y"), Some(I(coords[1])));
+                    assert_eq!(obj.get("z"), Some(I(coords[2])));
+                }
+                "VECTOR3F" => {
+                    let coords = label
+                        .split(',')
+                        .map(|part| part.parse::<f32>().unwrap())
+                        .collect::<Vec<_>>();
+                    let obj = vm.obj(decoded).unwrap();
+                    for (key, value) in ["x", "y", "z"].into_iter().zip(coords) {
+                        assert_eq!(obj.get(key), Some(D(f64::from(value))));
+                    }
+                }
+                "QUATERNIONF" => {
+                    let coords = label
+                        .split(',')
+                        .map(|part| part.parse::<f32>().unwrap())
+                        .collect::<Vec<_>>();
+                    let obj = vm.obj(decoded).unwrap();
+                    for (key, value) in ["x", "y", "z", "w"].into_iter().zip(coords) {
+                        assert_eq!(obj.get(key), Some(F(value)));
+                    }
+                }
+                "BYTE_ARRAY" => {
+                    let bytes = if label == "empty" {
+                        Vec::new()
+                    } else {
+                        hex_bytes(label)
+                    };
+                    let expected_values = bytes
+                        .iter()
+                        .map(|b| I(*b as i8 as i32))
+                        .collect::<Vec<_>>();
+                    assert_eq!(vm.obj(decoded).unwrap().elements, expected_values);
+                }
+                "LONG_ARRAY" => {
+                    let expected_values = match label {
+                        "empty" => Vec::new(),
+                        "1,-2" => vec![J(1), J(-2)],
+                        "min,max" => vec![J(i64::MIN), J(i64::MAX)],
+                        _ => panic!("unknown LONG_ARRAY label {label}"),
+                    };
+                    assert_eq!(vm.obj(decoded).unwrap().elements, expected_values);
+                }
+                "BOOL" | "BYTE" | "SHORT" | "UNSIGNED_SHORT" | "INT" | "VAR_INT"
+                | "LONG" | "VAR_LONG" | "FLOAT" | "DOUBLE" | "CONTAINER_ID" => {
+                    let expected_value = match kind {
+                        "BOOL" => I((label == "true") as i32),
+                        "BYTE" | "SHORT" | "UNSIGNED_SHORT" | "INT" | "VAR_INT"
+                        | "CONTAINER_ID" => I(label.parse::<i32>().unwrap()),
+                        "LONG" | "VAR_LONG" => J(label.parse::<i64>().unwrap()),
+                        "FLOAT" => F(label.parse::<f32>().unwrap()),
+                        "DOUBLE" => D(label.parse::<f64>().unwrap()),
+                        _ => unreachable!(),
+                    };
+                    assert_eq!(
+                        vm.obj(decoded).unwrap().get("#value"),
+                        Some(expected_value),
+                        "{kind}|{label} decoded value"
+                    );
+                }
+                "STRING_UTF8" | "STRING_UTF8/2" | "PLAYER_NAME" => {
+                    let text = if label == "empty" { "" } else { label };
+                    assert_eq!(vm.text(decoded).unwrap(), text, "{kind}|{label} text");
+                }
+                _ => {}
+            }
+            checked += 1;
+        }
+        assert!(checked >= 120, "only {checked} real vectors checked");
     }
 
     #[test]
