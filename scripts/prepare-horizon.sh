@@ -32,7 +32,7 @@ apply_horizon_patch() {
 rm -rf "$HORIZON_DIR/crates/horizon-ios"
 cp -R "$ROOT/port/horizon-ios" "$HORIZON_DIR/crates/horizon-ios"
 
-for crate in hzr-p2p hzr-pack hzr-fetch hzr-device hzr-download hzr-community hzr-bytecode hzr-java-runtime hzr-fabric-runtime hzr-export \
+for crate in nclr-voice hzr-p2p hzr-pack hzr-fetch hzr-device hzr-download hzr-community hzr-bytecode hzr-java-runtime hzr-fabric-runtime hzr-export \
     hzr-export-behaviour hzr-export-blocks hzr-export-commands hzr-export-creative \
     hzr-export-entity hzr-export-gameplay hzr-export-items hzr-export-mob \
     hzr-export-models hzr-export-registries hzr-export-render hzr-export-shapes \
@@ -53,7 +53,7 @@ import sys
 from pathlib import Path
 
 root = Path(sys.argv[1])
-members = ["horizon-ios", "hzr-p2p", "hzr-pack", "hzr-fetch", "hzr-device", "hzr-download",
+members = ["horizon-ios", "nclr-voice", "hzr-p2p", "hzr-pack", "hzr-fetch", "hzr-device", "hzr-download",
            "hzr-community", "hzr-bytecode", "hzr-java-runtime", "hzr-fabric-runtime", "hzr-export", "hzr-export-behaviour", "hzr-export-blocks",
            "hzr-export-commands", "hzr-export-creative", "hzr-export-entity",
            "hzr-export-gameplay", "hzr-export-items", "hzr-export-mob",
@@ -198,6 +198,7 @@ overlays=(
     nclr-legacy-linux-std
     nclr-mod-content-extensions
     nclr-sift-mod-api
+    nclr-voice
 )
 patches=()
 for overlay in "${overlays[@]}"; do
@@ -257,6 +258,8 @@ cp "$ROOT/tools/fabric/game.rs" \
 # nearby host calls appended after it. Reject a stale or mismatched contract
 # before cargo gets a chance to build it.
 ( cd "$HORIZON_DIR" && python3 "$ROOT/scripts/check-media-abi.py" . )
+
+python3 "$ROOT/scripts/check-voice-contract.py" "$HORIZON_DIR"
 
 # The experimental touch sprites are embedded by the renderer at build time.
 mkdir -p "$HORIZON_DIR/crates/horizon-client-render/src/touch/assets"

@@ -1,0 +1,140 @@
+use super::*;
+#[test]
+fn udp_session() {
+    let sock = UdpSocket::bind("127.0.0.1:0").unwrap();
+    sock.set_read_timeout(Some(Duration::from_millis(700)))
+        .unwrap();
+    let key = [1; 16];
+    let user = [2; 16];
+    let mut secret = key.to_vec();
+    secret.extend(i32::from(sock.local_addr().unwrap().port()).to_be_bytes());
+    secret.extend(user);
+    secret.push(0);
+    secret.extend(1024i32.to_be_bytes());
+    secret.extend(48f64.to_be_bytes());
+    secret.extend(1000i32.to_be_bytes());
+    secret.extend([1, 0, 0]);
+    join(23, "127.0.0.1".into(), u128::from_be_bytes(user));
+    command(&[1, 1, 20, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    assert_eq!(request(23).unwrap(), REQUEST);
+    assert!(request(23).is_none());
+    accept(23, &secret);
+    let c = Aes128Gcm::new_from_slice(&key).unwrap();
+    let recv = || {
+        let mut b = [0; 2100];
+        let (n, addr) = sock.recv_from(&mut b).unwrap();
+        assert_eq!(&b[1..17], &user);
+        let mut p = vec![b[0]];
+        p.extend(&b[17..n]);
+        (open(&c, &p).unwrap(), addr)
+    };
+    let (auth, addr) = recv();
+    assert_eq!(auth, [&[5][..], &user, &key].concat());
+    let send = |p: &[u8]| sock.send_to(&seal(&c, &[], p).unwrap(), addr).unwrap();
+    send(&[6]);
+    assert_eq!(recv().0, [9]);
+    send(&[10]);
+    send(&[8]);
+    assert_eq!(recv().0, [8]);
+    assert_eq!(read(), [1, 2, 2]);
+    // Command 3 holds uplink without dropping the session or speaking mode.
+    let active = super::super::control::current_token();
+    command(&[1, 3, 20, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    assert_eq!(read(), [1, 2, 2]);
+    assert!(!fresh(active));
+    assert_eq!(alive(active), Some(false));
+    command(&[1, 2, 20, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    assert!(fresh(active));
+    assert_eq!(alive(active), Some(true));
+    command(&[1, 1, 20, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    assert!(fresh(active));
+    assert_eq!(alive(active), Some(false));
+    assert_eq!(read(), [1, 2, 2]);
+    // Game ticks may pause while iOS opens the microphone. The server
+    // still sees keep-alives from the same authenticated UDP port.
+    command(&[1, 2, 20, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    let token = super::super::control::current_token();
+    assert!(fresh(token));
+    std::thread::sleep(Duration::from_millis(1250));
+    assert!(!fresh(token));
+    assert_eq!(alive(token), Some(false));
+    assert_eq!(
+        read(),
+        [1, 2, 2],
+        "microphone startup discarded the session"
+    );
+    send(&[8]);
+    assert_eq!(recv(), (vec![8], addr));
+    command(&[1, 1, 20, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    assert!(request(23).is_none());
+    let mut ping = [0u8; 25];
+    ping[0] = 7;
+    send(&ping);
+    assert_eq!(recv().0, ping);
+    assert_eq!(outgoing(23).unwrap().1, [0]);
+    receive_group(23, "voicechat:remove_group", &[4; 16]);
+    assert_eq!(group_read().len(), 17);
+    group_write(b"\x01\x08NCLR1024\0\0\0");
+    assert_eq!(outgoing(23).unwrap().0, "voicechat:create_group");
+    group_write(&[3]);
+    assert_eq!(outgoing(23).unwrap().0, "voicechat:leave_group");
+    command(&[1, 0, 20, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    assert_eq!(read(), [1, 0, 2]);
+    command(&[1, 1, 20, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    assert!(request(23).is_none());
+    assert_eq!(recv().0, auth);
+    // StartConfiguration closes the UDP transport but keeps attachment.
+    reset(23);
+    assert_eq!(read(), [1, 0, 2]);
+    assert!(request(23).is_none());
+    command(&[1, 1, 20, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    assert_eq!(read(), [1, 1, 2]);
+    assert_eq!(request(23).unwrap(), REQUEST);
+    assert!(request(23).is_none());
+    // A real leave revokes attachment; a new join needs a fresh opt-in.
+    leave(23);
+    assert_eq!(read(), [1, 0, 0]);
+    assert!(request(23).is_none());
+    command(&[1, 1, 20, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    assert_eq!(read(), [1, 0, 0]);
+    join(23, "127.0.0.1".into(), u128::from_be_bytes(user));
+    assert_eq!(read(), [1, 0, 2]);
+    assert!(request(23).is_none());
+    command(&[1, 1, 20, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    assert_eq!(read(), [1, 1, 2]);
+    assert_eq!(request(23).unwrap(), REQUEST);
+    leave(23);
+}
+#[test]
+fn roundtrip() {
+    let c = Aes128Gcm::new_from_slice(&[1; 16]).unwrap();
+    let mut b = seal(&c, &[], &[1; 300]).unwrap();
+    assert_eq!(open(&c, &b).unwrap(), [1; 300]);
+    for i in 0..b.len() {
+        assert!(open(&c, &b[..i]).is_none())
+    }
+    *b.last_mut().unwrap() ^= 1;
+    assert!(open(&c, &b).is_none());
+}
+#[test]
+fn sound() {
+    let mut mix = Mixer::default();
+    let mut enc = OpusEncoder::new(48000, 1, Application::Voip).unwrap();
+    let mut raw = [0; 1275];
+    for i in 0..10i64 {
+        let n = enc
+            .encode(
+                &std::array::from_fn::<_, 960, _>(|j| 0.25 * (j as f32 * 0.06).sin()),
+                960,
+                &mut raw,
+            )
+            .unwrap();
+        let mut p = vec![0; 32];
+        put(&mut p, &raw[..n]);
+        p.extend(i.to_be_bytes());
+        assert!(mix.push(&p, 3).is_some());
+        assert!(mix.push(&p, 3).is_none());
+    }
+    assert_eq!(mix.0[&[0; 16]].queue.len(), 6);
+    assert!(mix.mix().iter().any(|v| v.unsigned_abs() > 100));
+}
