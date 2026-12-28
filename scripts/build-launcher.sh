@@ -224,6 +224,7 @@ sources = [
     root / "patches/fabric-surface-use.patch",
     root / "patches/nclr-portal-lan-api.patch",
     root / "patches/nclr-lan-login-mode-pin.patch",
+    root / "patches/nclr-legacy-linux-std.patch",
     root / "patches/fabric-placement-models.patch", root / "port/hzr-fabric/inheritance.rs",
 ]
 with zipfile.ZipFile(ipa) as archive:
