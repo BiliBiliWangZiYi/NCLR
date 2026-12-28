@@ -1041,6 +1041,155 @@ mod tests {
         assert_eq!(vm.obj(decoded).unwrap().get("#value"), Some(I(0x112233)));
     }
 
+    fn check_vector(vm: &mut Vm, h: &mut Host, kind: &str, value: Value, expected: &[u8]) {
+        let codec = vm.intern(STREAM, kind).unwrap();
+        let bytes = encode(vm, h, codec, value, &()).unwrap();
+        assert_eq!(bytes, expected, "{kind} encode");
+        let decoded = decode(vm, h, codec, expected, &()).unwrap();
+        let again = encode(vm, h, codec, decoded, &()).unwrap();
+        assert_eq!(again, expected, "{kind} decode");
+    }
+
+    #[test]
+    fn wire_matches_minecraft_protocol_vectors() {
+        let mut vm = Vm::new(Default::default(), Default::default());
+        let mut h = Host::default();
+        let boxed = |vm: &mut Vm, class: &str, value: Value| {
+            let x = vm.alloc(class).unwrap();
+            vm.set(x, "#value", value).unwrap();
+            x
+        };
+
+        for (value, expected) in [
+            (0, vec![0]),
+            (1, vec![1]),
+            (127, vec![127]),
+            (128, vec![0x80, 0x01]),
+            (255, vec![0xff, 0x01]),
+            (25565, vec![0xdd, 0xc7, 0x01]),
+            (-1, vec![0xff, 0xff, 0xff, 0xff, 0x0f]),
+            (-2147483648, vec![0x80, 0x80, 0x80, 0x80, 0x08]),
+        ] {
+            let v = boxed(&mut vm, "java/lang/Integer", I(value));
+            check_vector(&mut vm, &mut h, "VAR_INT", v, &expected);
+        }
+        for (value, expected) in [
+            (0i64, vec![0]),
+            (127, vec![127]),
+            (128, vec![0x80, 0x01]),
+            (9223372036854775807, vec![0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x7f]),
+            (-1, vec![0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01]),
+            (-9223372036854775808, vec![0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x01]),
+        ] {
+            let v = boxed(&mut vm, "java/lang/Long", J(value));
+            check_vector(&mut vm, &mut h, "VAR_LONG", v, &expected);
+        }
+        let v = boxed(&mut vm, "java/lang/Boolean", I(1));
+        check_vector(&mut vm, &mut h, "BOOL", v, &[1]);
+        let v = boxed(&mut vm, "java/lang/Boolean", I(0));
+        check_vector(&mut vm, &mut h, "BOOL", v, &[0]);
+        let v = boxed(&mut vm, "java/lang/Byte", I(-1));
+        check_vector(&mut vm, &mut h, "BYTE", v, &[0xff]);
+        let v = boxed(&mut vm, "java/lang/Integer", I(255));
+        check_vector(&mut vm, &mut h, "UNSIGNED_BYTE", v, &[0xff]);
+        let v = boxed(&mut vm, "java/lang/Short", I(-2));
+        check_vector(&mut vm, &mut h, "SHORT", v, &[0xff, 0xfe]);
+        let v = boxed(&mut vm, "java/lang/Integer", I(65535));
+        check_vector(&mut vm, &mut h, "UNSIGNED_SHORT", v, &[0xff, 0xff]);
+        let v = boxed(&mut vm, "java/lang/Integer", I(0x01020304));
+        check_vector(&mut vm, &mut h, "INT", v, &[1, 2, 3, 4]);
+        let v = boxed(&mut vm, "java/lang/Long", J(0x0102030405060708));
+        check_vector(&mut vm, &mut h, "LONG", v, &[1, 2, 3, 4, 5, 6, 7, 8]);
+        let v = boxed(&mut vm, "java/lang/Float", F(1.0));
+        check_vector(&mut vm, &mut h, "FLOAT", v, &[0x3f, 0x80, 0, 0]);
+        let v = boxed(&mut vm, "java/lang/Double", D(1.0));
+        check_vector(&mut vm, &mut h, "DOUBLE", v, &[0x3f, 0xf0, 0, 0, 0, 0, 0, 0]);
+
+        let hello = vm.string("hello").unwrap();
+        check_vector(&mut vm, &mut h, "STRING", hello, &[5, b'h', b'e', b'l', b'l', b'o']);
+        let unicode = vm.string("你好").unwrap();
+        check_vector(&mut vm, &mut h, "STRING", unicode, &[6, 0xe4, 0xbd, 0xa0, 0xe5, 0xa5, 0xbd]);
+        let identifier = vm.named("net/minecraft/resources/Identifier", "minecraft:stone").unwrap();
+        let mut id_bytes = vec![15];
+        id_bytes.extend_from_slice(b"minecraft:stone");
+        check_vector(&mut vm, &mut h, "IDENTIFIER", identifier, &id_bytes);
+
+        let pos = crate::game::position(&mut vm, 1, 2, 3).unwrap();
+        check_vector(&mut vm, &mut h, "BLOCK_POS", pos, &[0, 0, 0, 0x40, 0, 0, 0x30, 0x02]);
+        let uuid = vm.named("java/util/UUID", "123e4567-e89b-12d3-a456-426614174000").unwrap();
+        check_vector(
+            &mut vm,
+            &mut h,
+            "UUID",
+            uuid,
+            &[0x12, 0x3e, 0x45, 0x67, 0xe8, 0x9b, 0x12, 0xd3, 0xa4, 0x56, 0x42, 0x66, 0x14, 0x17, 0x40, 0x00],
+        );
+        let bits = vm.alloc("java/util/BitSet").unwrap();
+        vm.obj_mut(bits).unwrap().elements = vec![I(0), I(3), I(64)];
+        check_vector(
+            &mut vm,
+            &mut h,
+            "BIT_SET",
+            bits,
+            &[2, 0, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0, 1],
+        );
+        let optional_int = vm.alloc("java/util/OptionalInt").unwrap();
+        vm.set(optional_int, "#value", I(7)).unwrap();
+        check_vector(&mut vm, &mut h, "OPTIONAL_INT", optional_int, &[8]);
+        let empty_int = vm.alloc("java/util/OptionalInt").unwrap();
+        check_vector(&mut vm, &mut h, "OPTIONAL_INT", empty_int, &[0]);
+        let rotation = boxed(&mut vm, "java/lang/Float", F(90.0));
+        check_vector(&mut vm, &mut h, "ROTATION_BYTE", rotation, &[64]);
+        let color = boxed(&mut vm, "java/lang/Integer", I(0x112233));
+        check_vector(&mut vm, &mut h, "RGB_COLOR", color, &[0, 0x11, 0x22, 0x33]);
+        let long_array = vm.sequence("[J", &[J(1), J(-2)]).unwrap();
+        let mut long_bytes = vec![2];
+        long_bytes.extend_from_slice(&1i64.to_be_bytes());
+        long_bytes.extend_from_slice(&(-2i64).to_be_bytes());
+        check_vector(&mut vm, &mut h, "LONG_ARRAY", long_array, &long_bytes);
+
+        let compound = crate::tag::make(&mut vm, 10, Null).unwrap();
+        let text = vm.string("hello").unwrap();
+        let tag = crate::tag::make(&mut vm, 8, text).unwrap();
+        crate::tag::put(&mut vm, compound, "text", tag).unwrap();
+        let compound_bytes = vec![10, 0, 0, 8, 0, 4, b't', b'e', b'x', b't', 0, 5, b'h', b'e', b'l', b'l', b'o', 0];
+        check_vector(&mut vm, &mut h, "NBT_COMPOUND", compound, &compound_bytes);
+        let element_text = vm.string("hello").unwrap();
+        let element = crate::tag::make(&mut vm, 8, element_text).unwrap();
+        check_vector(&mut vm, &mut h, "NBT_ELEMENT", element, &[8, 0, 0, 0, 5, b'h', b'e', b'l', b'l', b'o']);
+        let optional = vm.alloc("java/util/Optional").unwrap();
+        vm.set(optional, "#some", compound).unwrap();
+        let mut optional_bytes = vec![1];
+        optional_bytes.extend_from_slice(&compound_bytes);
+        check_vector(&mut vm, &mut h, "OPTIONAL_NBT", optional, &optional_bytes);
+        let component = vm.named("net/minecraft/network/chat/MutableComponent", "hi").unwrap();
+        check_vector(&mut vm, &mut h, "COMPONENT", component, &[8, 0, 0, 0, 2, b'h', b'i']);
+        let optional_component = vm.alloc("java/util/Optional").unwrap();
+        vm.set(optional_component, "#some", component).unwrap();
+        check_vector(&mut vm, &mut h, "OPTIONAL_COMPONENT", optional_component, &[1, 8, 0, 0, 0, 2, b'h', b'i']);
+
+        let inner = vm.intern(STREAM, "VAR_INT").unwrap();
+        let list = vm.sequence(STREAM, &[inner]).unwrap();
+        vm.obj_mut(list).unwrap().text = "list".into();
+        vm.set(list, "#max", I(16)).unwrap();
+        let values = vm.sequence("java/util/ArrayList", &[I(1), I(2), I(3)]).unwrap();
+        let bytes = encode(&mut vm, &mut h, list, values, &()).unwrap();
+        assert_eq!(bytes, [3, 1, 2, 3]);
+        let decoded = decode(&mut vm, &mut h, list, &bytes, &()).unwrap();
+        assert_eq!(vm.obj(decoded).unwrap().elements.len(), 3);
+
+        let bool_codec = vm.intern(STREAM, "BOOL").unwrap();
+        let optional_codec = vm.sequence(STREAM, &[bool_codec]).unwrap();
+        vm.obj_mut(optional_codec).unwrap().text = "optional".into();
+        let some = vm.alloc("java/util/Optional").unwrap();
+        vm.set(some, "#some", I(1)).unwrap();
+        let bytes = encode(&mut vm, &mut h, optional_codec, some, &()).unwrap();
+        assert_eq!(bytes, [1, 1]);
+        let none = vm.alloc("java/util/Optional").unwrap();
+        let bytes = encode(&mut vm, &mut h, optional_codec, none, &()).unwrap();
+        assert_eq!(bytes, [0]);
+    }
+
     #[test]
     fn nbt_and_component_codecs_round_trip() {
         let mut vm = Vm::new(Default::default(), Default::default());

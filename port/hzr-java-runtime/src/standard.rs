@@ -9241,19 +9241,62 @@ pub fn call(
         ("java/util/Locale", "toString", _, []) => vm.string(&vm.text(o)?.to_owned())?,
         ("java/util/Locale", "getLanguage", _, []) => {
             let text = vm.text(o)?.to_owned();
-            vm.string(text.split(['_', '-']).next().unwrap_or(""))?
+            vm.string(crate::locale_names::language(&text))?
         }
         ("java/util/Locale", "getCountry", _, []) => {
             let text = vm.text(o)?.to_owned();
-            let country = text
-                .split(['_', '-'])
-                .skip(1)
-                .find(|part| part.len() == 2 && part.bytes().all(|b| b.is_ascii_alphabetic()))
-                .unwrap_or("");
-            vm.string(country)?
+            vm.string(crate::locale_names::country(&text))?
+        }
+        ("java/util/Locale", "getScript", _, []) => {
+            let text = vm.text(o)?.to_owned();
+            vm.string(crate::locale_names::script(&text))?
+        }
+        ("java/util/Locale", "getVariant", _, []) => {
+            let text = vm.text(o)?.to_owned();
+            vm.string(crate::locale_names::variant(&text))?
+        }
+        ("java/util/Locale", "toLanguageTag", _, []) => {
+            let text = vm.text(o)?.to_owned();
+            vm.string(&crate::locale_names::to_language_tag(&text))?
         }
         ("java/util/Locale", "forLanguageTag", _, [tag]) => {
-            let text = vm.text(*tag)?.replace('-', "_");
+            let text = crate::locale_names::from_language_tag(vm.text(*tag)?);
+            vm.intern("java/util/Locale", &text)?
+        }
+        ("java/util/Locale", "getAvailableLocales", _, []) => {
+            let mut locales = Vec::new();
+            for locale in crate::locale_names::locales() {
+                locales.push(vm.intern("java/util/Locale", locale)?);
+            }
+            vm.sequence("[Ljava/util/Locale;", &locales)?
+        }
+        ("java/util/Locale", "of", _, [language]) => {
+            let language = vm.text(*language)?.to_ascii_lowercase();
+            vm.intern("java/util/Locale", &language)?
+        }
+        ("java/util/Locale", "of", _, [language, country]) => {
+            let language = vm.text(*language)?.to_ascii_lowercase();
+            let country = vm.text(*country)?.to_ascii_uppercase();
+            let text = if country.is_empty() {
+                language
+            } else {
+                format!("{language}_{country}")
+            };
+            vm.intern("java/util/Locale", &text)?
+        }
+        ("java/util/Locale", "of", _, [language, country, variant]) => {
+            let language = vm.text(*language)?.to_ascii_lowercase();
+            let country = vm.text(*country)?.to_ascii_uppercase();
+            let variant = vm.text(*variant)?.to_owned();
+            let mut text = language;
+            if !country.is_empty() || !variant.is_empty() {
+                text.push('_');
+                text.push_str(&country);
+            }
+            if !variant.is_empty() {
+                text.push('_');
+                text.push_str(&variant);
+            }
             vm.intern("java/util/Locale", &text)?
         }
         ("java/util/Locale", "getDefault", _, []) => {

@@ -141,10 +141,6 @@ pub(crate) fn lookup_generic(locale: &str, id: &str, style: i32) -> Option<&'sta
         .filter(|name| !name.is_empty())
 }
 
-pub(crate) fn locales() -> Vec<&'static str> {
-    table().locales.clone()
-}
-
 pub(crate) fn zones() -> Vec<&'static str> {
     table().zones.clone()
 }

@@ -1,10 +1,14 @@
 use hzr_fabric_runtime::{Entrypoints, Runtime};
 use hzr_java_runtime::{
-    Bindings, Classes, Method, Value::{self, *}, VirtualFs,
+    Bindings, Classes, Lambda, Method, Value::{self, *}, VirtualFs,
 };
 use std::collections::BTreeMap;
 
 fn runtime() -> Runtime {
+    runtime_with_classes(Classes::default())
+}
+
+fn runtime_with_classes(classes: Classes) -> Runtime {
     let mut resources = BTreeMap::new();
     resources.insert("assets/test/data.txt".into(), b"hello".to_vec());
     resources.insert("assets/test/dir/nested.dat".into(), b"nested".to_vec());
@@ -36,7 +40,7 @@ fn runtime() -> Runtime {
         client: Vec::new(),
     };
     Runtime::load_with_resources(
-        Classes::default(),
+        classes,
         &entries,
         ["test".to_string()].into_iter().collect(),
         VirtualFs::default(),
@@ -1463,6 +1467,126 @@ fn recipe_manager_stores_and_queries_recipes() {
     assert_eq!(map[1], holder);
 }
 
+#[test]
+fn resource_metadata_executes_custom_section_codecs() {
+    let mut rt = runtime();
+    let json = br#"{"number":42,"text":"hello","list":["a","b"],"obj":{"x":7}}"#;
+    let stream = byte_stream(&mut rt, json);
+    let metadata = call_static(
+        &mut rt,
+        "net/minecraft/server/packs/resources/ResourceMetadata",
+        "fromJsonStream",
+        "(Ljava/io/InputStream;)Lnet/minecraft/server/packs/resources/ResourceMetadata;",
+        &[stream],
+    );
+    let string_codec = static_field(
+        &mut rt,
+        "com/mojang/serialization/Codec",
+        "STRING",
+        "Lcom/mojang/serialization/codecs/PrimitiveCodec;",
+    );
+    let int_codec = static_field(
+        &mut rt,
+        "com/mojang/serialization/Codec",
+        "INT",
+        "Lcom/mojang/serialization/codecs/PrimitiveCodec;",
+    );
+    let custom_type = |rt: &mut Runtime, name: &str, codec: Value| {
+        let section_type = rt
+            .vm
+            .alloc("net/minecraft/server/packs/metadata/MetadataSectionType")
+            .unwrap();
+        let name = rt.vm.string(name).unwrap();
+        call_method(
+            rt,
+            section_type,
+            "net/minecraft/server/packs/metadata/MetadataSectionType",
+            "<init>",
+            "(Ljava/lang/String;Lcom/mojang/serialization/Codec;)V",
+            &[name, codec],
+        );
+        section_type
+    };
+    let get_section = |rt: &mut Runtime, section_type: Value| {
+        let opt = call_method(
+            rt,
+            metadata,
+            "net/minecraft/server/packs/resources/ResourceMetadata",
+            "getSection",
+            "(Lnet/minecraft/server/packs/metadata/MetadataSectionType;)Ljava/util/Optional;",
+            &[section_type],
+        );
+        rt.vm.obj(opt).unwrap().get("#some")
+    };
+
+    let int_type = custom_type(&mut rt, "number", int_codec);
+    let number = get_section(&mut rt, int_type).unwrap();
+    assert_eq!(rt.vm.obj(number).unwrap().get("#value"), Some(I(42)));
+
+    let wrong_type = custom_type(&mut rt, "number", string_codec);
+    assert!(get_section(&mut rt, wrong_type).is_none());
+
+    let string_type = custom_type(&mut rt, "text", string_codec);
+    let text = get_section(&mut rt, string_type).unwrap();
+    assert_eq!(rt.vm.text(text).unwrap(), "hello");
+
+    let list_codec = call_method(
+        &mut rt,
+        string_codec,
+        "com/mojang/serialization/Codec",
+        "listOf",
+        "()Lcom/mojang/serialization/Codec;",
+        &[],
+    );
+    let list_type = custom_type(&mut rt, "list", list_codec);
+    let list = get_section(&mut rt, list_type).unwrap();
+    let items = rt.vm.obj(list).unwrap().elements.clone();
+    assert_eq!(items.len(), 2);
+    assert_eq!(rt.vm.text(items[0]).unwrap(), "a");
+    assert_eq!(rt.vm.text(items[1]).unwrap(), "b");
+
+    let x = text_value(&mut rt, "x");
+    let field_codec = call_method(
+        &mut rt,
+        int_codec,
+        "com/mojang/serialization/Codec",
+        "fieldOf",
+        "(Ljava/lang/String;)Lcom/mojang/serialization/MapCodec;",
+        &[x],
+    );
+    let field_codec = call_method(
+        &mut rt,
+        field_codec,
+        "com/mojang/serialization/MapCodec",
+        "codec",
+        "()Lcom/mojang/serialization/Codec;",
+        &[],
+    );
+    let field_type = custom_type(&mut rt, "obj", field_codec);
+    let field = get_section(&mut rt, field_type).unwrap();
+    assert_eq!(rt.vm.obj(field).unwrap().get("#value"), Some(I(7)));
+
+    let upper = rt.vm.alloc("java/util/function/Function").unwrap();
+    rt.vm.obj_mut(upper).unwrap().lambda = Some(Lambda {
+        name: "apply".into(),
+        kind: 5,
+        target: Method::new("java/lang/String", "toUpperCase", "()Ljava/lang/String;"),
+        sam: "(Ljava/lang/Object;)Ljava/lang/Object;".into(),
+        instantiated: "(Ljava/lang/String;)Ljava/lang/String;".into(),
+    });
+    let mapped_codec = call_method(
+        &mut rt,
+        string_codec,
+        "com/mojang/serialization/Codec",
+        "xmap",
+        "(Ljava/util/function/Function;Ljava/util/function/Function;)Lcom/mojang/serialization/Codec;",
+        &[upper, upper],
+    );
+    let mapped_type = custom_type(&mut rt, "text", mapped_codec);
+    let mapped = get_section(&mut rt, mapped_type).unwrap();
+    assert_eq!(rt.vm.text(mapped).unwrap(), "HELLO");
+}
+
 fn call_static(
     rt: &mut Runtime,
     owner: &str,
@@ -2204,6 +2328,132 @@ fn fluid_storage_util_and_lookup_bindings() {
         &[level, pos, Null],
     );
     assert_eq!(found, block);
+
+    let world_dir = std::env::temp_dir().join(format!("hzr-world-guest-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&world_dir);
+    std::fs::create_dir_all(world_dir.join("net/minecraft/core")).unwrap();
+    std::fs::create_dir_all(world_dir.join("net/minecraft/world/level/block/state")).unwrap();
+    std::fs::create_dir_all(world_dir.join("net/minecraft/world/level/block/entity")).unwrap();
+    std::fs::write(
+        world_dir.join("net/minecraft/core/BlockPos.java"),
+        "package net.minecraft.core; public class BlockPos {}",
+    )
+    .unwrap();
+    std::fs::write(
+        world_dir.join("net/minecraft/world/level/block/state/BlockState.java"),
+        "package net.minecraft.world.level.block.state; public class BlockState {}",
+    )
+    .unwrap();
+    std::fs::write(
+        world_dir.join("net/minecraft/world/level/block/entity/BlockEntity.java"),
+        "package net.minecraft.world.level.block.entity; public class BlockEntity {}",
+    )
+    .unwrap();
+    std::fs::write(
+        world_dir.join("WorldGuest.java"),
+        r#"import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.entity.BlockEntity;
+public class WorldGuest {
+    public BlockState state;
+    public BlockEntity entity;
+    public BlockState getBlockState(BlockPos pos) { return state; }
+    public BlockEntity getBlockEntity(BlockPos pos) { return entity; }
+}"#,
+    )
+    .unwrap();
+    let status = std::process::Command::new("javac")
+        .arg("-d")
+        .arg(&world_dir)
+        .arg(world_dir.join("net/minecraft/core/BlockPos.java"))
+        .arg(world_dir.join("net/minecraft/world/level/block/state/BlockState.java"))
+        .arg(world_dir.join("net/minecraft/world/level/block/entity/BlockEntity.java"))
+        .arg(world_dir.join("WorldGuest.java"))
+        .status()
+        .expect("javac must be available for the world guest");
+    assert!(status.success(), "javac failed for the world guest");
+    let mut world_classes = Classes::default();
+    world_classes
+        .insert(&std::fs::read(world_dir.join("WorldGuest.class")).unwrap())
+        .unwrap();
+    let mut world_rt = runtime_with_classes(world_classes);
+    let world_lookup_id = ident(&mut world_rt, "fabric:fluid_storage/sided");
+    let world_lookup = call_static(
+        &mut world_rt,
+        "net/fabricmc/fabric/api/lookup/v1/block/BlockApiLookup",
+        "get",
+        "(Lnet/minecraft/resources/Identifier;Ljava/lang/Class;Ljava/lang/Class;)Lnet/fabricmc/fabric/api/lookup/v1/block/BlockApiLookup;",
+        &[world_lookup_id, Null, Null],
+    );
+    let world_block = world_rt
+        .vm
+        .intern("net/minecraft/world/level/block/Block", "test:world_tank")
+        .unwrap();
+    let world_blocks = world_rt
+        .vm
+        .sequence("[Lnet/minecraft/world/level/block/Block;", &[world_block])
+        .unwrap();
+    call_method(
+        &mut world_rt,
+        world_lookup,
+        "net/fabricmc/fabric/api/lookup/v1/block/BlockApiLookup",
+        "registerSelf",
+        "([Lnet/minecraft/world/level/block/Block;)V",
+        &[world_blocks],
+    );
+    let world_state = world_rt
+        .vm
+        .alloc("net/minecraft/world/level/block/state/BlockState")
+        .unwrap();
+    world_rt.vm.set(world_state, "#block", world_block).unwrap();
+    let world_level = world_rt.vm.alloc("WorldGuest").unwrap();
+    world_rt.vm.set(world_level, "state", world_state).unwrap();
+    world_rt.vm.set(world_level, "entity", Null).unwrap();
+    let world_pos = world_rt.vm.alloc("net/minecraft/core/BlockPos").unwrap();
+    let world_found = call_method(
+        &mut world_rt,
+        world_lookup,
+        "net/fabricmc/fabric/api/lookup/v1/block/BlockApiLookup",
+        "find",
+        "(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Ljava/lang/Object;)Ljava/lang/Object;",
+        &[world_level, world_pos, Null],
+    );
+    assert_eq!(world_found, world_block);
+
+    let world_be_type = world_rt
+        .vm
+        .intern("net/minecraft/world/level/block/entity/BlockEntityType", "test:world_tank")
+        .unwrap();
+    let world_be_types = world_rt
+        .vm
+        .sequence("[Lnet/minecraft/world/level/block/entity/BlockEntityType;", &[world_be_type])
+        .unwrap();
+    call_method(
+        &mut world_rt,
+        world_lookup,
+        "net/fabricmc/fabric/api/lookup/v1/block/BlockApiLookup",
+        "registerSelf",
+        "([Lnet/minecraft/world/level/block/entity/BlockEntityType;)V",
+        &[world_be_types],
+    );
+    let world_entity = world_rt
+        .vm
+        .alloc("net/minecraft/world/level/block/entity/BlockEntity")
+        .unwrap();
+    let world_entity_id = ident(&mut world_rt, "test:world_tank");
+    world_rt.vm.set(world_entity, "#id", world_entity_id).unwrap();
+    world_rt.vm.set(world_level, "state", Null).unwrap();
+    world_rt.vm.set(world_level, "entity", world_entity).unwrap();
+    let world_entity_found = call_method(
+        &mut world_rt,
+        world_lookup,
+        "net/fabricmc/fabric/api/lookup/v1/block/BlockApiLookup",
+        "find",
+        "(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Ljava/lang/Object;)Ljava/lang/Object;",
+        &[world_level, world_pos, Null],
+    );
+    assert_eq!(world_entity_found, world_entity);
+    let _ = std::fs::remove_dir_all(&world_dir);
 
     let item_lookup_id = ident(&mut rt, "fabric:fluid_storage/item");
     let item_lookup = call_static(

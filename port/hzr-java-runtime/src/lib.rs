@@ -6,6 +6,7 @@ mod execute;
 mod extras;
 mod fs;
 mod ir;
+mod locale_names;
 mod math;
 mod nio;
 mod regex;

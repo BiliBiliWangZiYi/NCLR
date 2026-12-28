@@ -1547,10 +1547,7 @@ pub fn call(
         }
         ("java/text/DateFormatSymbols", "getAvailableLocales", _, []) => {
             let mut locales = Vec::new();
-            for locale in crate::timezone_names::locales() {
-                if locale == "ROOT" {
-                    continue;
-                }
+            for locale in crate::locale_names::date_format_locales() {
                 locales.push(vm.intern("java/util/Locale", locale)?);
             }
             vm.sequence("[Ljava/util/Locale;", &locales)?

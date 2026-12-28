@@ -14,6 +14,8 @@ const CODEC: &str = "com/mojang/serialization/Codec";
 const MAP: &str = "com/mojang/serialization/MapCodec";
 const PRIM: &str = "com/mojang/serialization/codecs/PrimitiveCodec";
 const RECORD: &str = "com/mojang/serialization/codecs/RecordCodecBuilder";
+const RECORD_GROUP: &str = "com/mojang/serialization/codecs/RecordCodecBuilder$Group";
+const DATA_RESULT: &str = "com/mojang/serialization/DataResult";
 const BPROPS: &str = "net/minecraft/world/level/block/state/BlockBehaviour$Properties";
 const BLOCK: &str = "net/minecraft/world/level/block/Block";
 const STATE: &str = "net/minecraft/world/level/block/state/BlockState";
@@ -408,18 +410,68 @@ pub fn binding(h: &mut Host, vm: &mut Vm, m: &Method, o: Value, a: &[Value]) -> 
         {
             vm.sequence("net/minecraft/class_265", a)?
         }
-        (RECORD, "create" | "mapCodec", [_])
-        | (
+        (RECORD, "create" | "mapCodec", [_]) => {
+            let obj = vm.sequence(class(m.signature()?.ret)?, a)?;
+            vm.obj_mut(obj)?.text = m.name.clone();
+            obj
+        }
+        (CODEC | MAP | PRIM, "forGetter", [_]) => o,
+        (owner, "group", _) if owner.contains("RecordCodecBuilder") => {
+            let mut fields = Vec::new();
+            for arg in a {
+                if vm.kind(*arg).ok().is_some_and(|kind| kind.starts_with('[')) {
+                    fields.extend(vm.obj(*arg)?.elements.clone());
+                } else {
+                    fields.push(*arg);
+                }
+            }
+            vm.sequence(RECORD_GROUP, &fields)?
+        }
+        (_, "apply", [_, constructor]) if vm.kind(o).ok() == Some(RECORD_GROUP) => {
+            let mut parts = vm.obj(o)?.elements.clone();
+            parts.push(*constructor);
+            let obj = vm.sequence(MAP, &parts)?;
+            vm.obj_mut(obj)?.text = "record".into();
+            obj
+        }
+        (
             CODEC | MAP | PRIM,
-            "fieldOf" | "listOf" | "mapPair" | "unit" | "codec" | "xmap" | "optionalFieldOf"
-            | "intRange" | "comapFlatMap" | "flatXmap" | "map" | "flatMap",
+            "fieldOf" | "listOf" | "list" | "mapPair" | "mapEither" | "unit" | "codec"
+            | "xmap" | "optionalFieldOf" | "intRange" | "floatRange" | "doubleRange"
+            | "comapFlatMap" | "flatXmap" | "flatComapMap" | "map" | "flatMap" | "pair"
+            | "either",
             _,
         ) => {
             let obj = vm.sequence(class(m.signature()?.ret)?, a)?;
+            vm.obj_mut(obj)?.text = m.name.clone();
             if o != Null {
                 vm.set(obj, "#parent", o)?;
             }
             obj
+        }
+        (DATA_RESULT, "success", [value]) => {
+            let v = vm.alloc(DATA_RESULT)?;
+            vm.set(v, "#value", *value)?;
+            v
+        }
+        (DATA_RESULT, "error", [message]) => {
+            let v = vm.alloc(DATA_RESULT)?;
+            vm.set(v, "#error", *message)?;
+            v
+        }
+        (DATA_RESULT, "result", []) => {
+            let v = vm.alloc("java/util/Optional")?;
+            if let Some(value) = vm.obj(o)?.get("#value") {
+                vm.set(v, "#some", value)?;
+            }
+            v
+        }
+        (DATA_RESULT, "getOrThrow", []) => {
+            if let Some(value) = vm.obj(o)?.get("#value") {
+                value
+            } else {
+                return Err("data result error".into());
+            }
         }
         (
             "net/minecraft/network/codec/ByteBufCodecs",

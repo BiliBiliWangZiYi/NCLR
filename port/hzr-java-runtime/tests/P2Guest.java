@@ -39,6 +39,36 @@ public class P2Guest {
         md.update("hello world".getBytes());
         out.append(hex(md.digest())).append("|");
 
+        Locale[] availableLocales = Locale.getAvailableLocales();
+        out.append("locales=").append(availableLocales.length).append(",");
+        long localeHash = 0;
+        for (Locale locale : availableLocales) {
+            long h = 17;
+            h = h * 31 + locale.toString().hashCode();
+            h = h * 31 + locale.getLanguage().hashCode();
+            h = h * 31 + locale.getCountry().hashCode();
+            h = h * 31 + locale.getScript().hashCode();
+            h = h * 31 + locale.getVariant().hashCode();
+            h = h * 31 + locale.toLanguageTag().hashCode();
+            localeHash += h;
+        }
+        out.append("lochash=").append(localeHash).append("|");
+        Locale[] dfsLocales = DateFormatSymbols.getAvailableLocales();
+        long dfsHash = 0;
+        for (Locale locale : dfsLocales) {
+            dfsHash += locale.toString().hashCode();
+        }
+        out.append("dfsloc=").append(dfsLocales.length).append(",").append(dfsHash).append("|");
+        for (String tag : new String[] {
+                "en-US", "zh-Hans-CN", "es-419", "be-TARASK", "hi-Latn", "to-Latn-TO",
+                "und", "en-US-x-private", "de-DE-1996", "ja-JP-u-ca-japanese-x-lvariant-JP"}) {
+            Locale locale = Locale.forLanguageTag(tag);
+            out.append("tag=").append(tag).append(":").append(locale.toString()).append(",")
+                    .append(locale.getLanguage()).append(",").append(locale.getCountry()).append(",")
+                    .append(locale.getScript()).append(",").append(locale.getVariant()).append(",")
+                    .append(locale.toLanguageTag()).append("|");
+        }
+
         DateFormatSymbols sym = DateFormatSymbols.getInstance(Locale.US);
         out.append("sym=").append(sym.getMonths()[0]).append(",")
                 .append(sym.getShortMonths()[2]).append(",")

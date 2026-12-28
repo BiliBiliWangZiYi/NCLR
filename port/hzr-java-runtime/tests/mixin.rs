@@ -5874,3 +5874,22 @@ fn expression_comparisons_arrays_references_and_slice_execute() {
         I(1)
     );
 }
+
+#[test]
+fn interpreter_executes_jsr_and_ret() {
+    let mut class = ClassFile::new("test/Jsr", "java/lang/Object", 0x0021).unwrap();
+    class.add_method(
+        0x0009,
+        "run",
+        "()I",
+        Some(code(&[0x08, 0xa8, 0x00, 0x04, 0xac, 0x4b, 0xa9, 0x00], 2, 1)),
+    );
+    let mut classes = Classes::default();
+    classes.insert(&class.to_bytes().unwrap()).unwrap();
+    let mut vm = Vm::new(classes, Limits::default());
+    let mut host = Host;
+    let value = vm
+        .call_static(&mut host, &Method::new("test/Jsr", "run", "()I"), &[])
+        .unwrap();
+    assert_eq!(value, I(5));
+}

@@ -1083,6 +1083,17 @@ impl Vm {
                 }
             }
             0xa7 | 0xc8 => f.pc = n,
+            0xa8 | 0xc9 => {
+                f.stack.push(I(f.pc as i32));
+                f.pc = n;
+            }
+            0xa9 => {
+                let address = f.locals[n].int()?;
+                if address < 0 || address as usize >= body.ops.len() {
+                    return Err("invalid return address".into());
+                }
+                f.pc = address as usize;
+            }
             0xaa | 0xab => {
                 let k = f.pop()?.int()?;
                 let cases = &body.cases[extra as usize];

@@ -12,6 +12,8 @@ const HOLDER: &str = "net/minecraft/core/Holder";
 const HOLDER_REF: &str = "net/minecraft/core/Holder$Reference";
 const CODEC: &str = "com/mojang/serialization/Codec";
 const MAP_CODEC: &str = "com/mojang/serialization/MapCodec";
+const PRIMITIVE_CODEC: &str = "com/mojang/serialization/codecs/PrimitiveCodec";
+const DATA_RESULT: &str = "com/mojang/serialization/DataResult";
 const STREAM_CODEC: &str = "net/minecraft/network/codec/StreamCodec";
 const OPTIONAL: &str = "java/util/Optional";
 const LIST: &str = "java/util/List";
@@ -311,6 +313,351 @@ fn json_to_java(vm: &mut Vm, value: &serde_json::Value) -> Result<Value> {
     })
 }
 
+fn boxed_json_value(vm: &mut Vm, class: &str, raw: Value) -> Result<Value> {
+    let v = vm.alloc(class)?;
+    vm.set(v, "#value", raw)?;
+    Ok(v)
+}
+
+fn optional_json_value(vm: &mut Vm, value: Option<Value>) -> Result<Value> {
+    let v = vm.alloc(OPTIONAL)?;
+    if let Some(value) = value {
+        vm.set(v, "#some", value)?;
+    }
+    Ok(v)
+}
+
+fn decode_primitive_json(vm: &mut Vm, name: &str, json: &serde_json::Value) -> Result<Value> {
+    match name {
+        "BOOL" => {
+            let value = json.as_bool().ok_or("expected boolean")?;
+            boxed_json_value(vm, "java/lang/Boolean", I(value as i32))
+        }
+        "BYTE" => {
+            let value = json.as_i64().ok_or("expected byte")?;
+            if !(i8::MIN as i64..=i8::MAX as i64).contains(&value) {
+                return Err("byte range".into());
+            }
+            boxed_json_value(vm, "java/lang/Byte", I(value as i32))
+        }
+        "SHORT" => {
+            let value = json.as_i64().ok_or("expected short")?;
+            if !(i16::MIN as i64..=i16::MAX as i64).contains(&value) {
+                return Err("short range".into());
+            }
+            boxed_json_value(vm, "java/lang/Short", I(value as i32))
+        }
+        "INT" => {
+            let value = json.as_i64().ok_or("expected int")?;
+            if !(i32::MIN as i64..=i32::MAX as i64).contains(&value) {
+                return Err("int range".into());
+            }
+            boxed_json_value(vm, "java/lang/Integer", I(value as i32))
+        }
+        "LONG" => {
+            let value = json.as_i64().ok_or("expected long")?;
+            boxed_json_value(vm, "java/lang/Long", J(value))
+        }
+        "FLOAT" => {
+            let value = json.as_f64().ok_or("expected float")?;
+            boxed_json_value(vm, "java/lang/Float", F(value as f32))
+        }
+        "DOUBLE" => {
+            let value = json.as_f64().ok_or("expected double")?;
+            boxed_json_value(vm, "java/lang/Double", D(value))
+        }
+        "STRING" => {
+            let value = json.as_str().ok_or("expected string")?;
+            vm.string(value)
+        }
+        "BYTE_BUFFER" => {
+            let items = json.as_array().ok_or("expected byte array")?;
+            let mut values = Vec::with_capacity(items.len());
+            for item in items {
+                values.push(I(item.as_i64().ok_or("expected byte")? as i32));
+            }
+            vm.sequence("[B", &values)
+        }
+        "INT_STREAM" | "LONG_STREAM" => {
+            let items = json.as_array().ok_or("expected number array")?;
+            let mut values = Vec::with_capacity(items.len());
+            for item in items {
+                values.push(if name == "INT_STREAM" {
+                    I(item.as_i64().ok_or("expected int")? as i32)
+                } else {
+                    J(item.as_i64().ok_or("expected long")?)
+                });
+            }
+            vm.sequence(
+                if name == "INT_STREAM" {
+                    "java/util/stream/IntStream"
+                } else {
+                    "java/util/stream/LongStream"
+                },
+                &values,
+            )
+        }
+        _ => Err("unsupported primitive codec".into()),
+    }
+}
+
+fn unwrap_data_result(vm: &Vm, value: Value) -> Result<Value> {
+    if vm.kind(value).ok() == Some(DATA_RESULT) {
+        if vm.obj(value)?.get("#error").is_some() {
+            return Err("data result error".into());
+        }
+        return vm
+            .obj(value)?
+            .get("#value")
+            .ok_or_else(|| "empty data result".into());
+    }
+    Ok(value)
+}
+
+fn decode_record_codec(
+    h: &mut Host,
+    vm: &mut Vm,
+    elements: &[Value],
+    json: &serde_json::Value,
+) -> Result<Value> {
+    if elements.is_empty() {
+        return Err("record codec has no constructor".into());
+    }
+    let constructor = *elements.last().unwrap();
+    let mut values = Vec::with_capacity(elements.len() - 1);
+    for field in &elements[..elements.len() - 1] {
+        let value = decode_metadata_codec(h, vm, *field, json)?
+            .ok_or("unsupported record field codec")?;
+        values.push(value);
+    }
+    vm.apply(h, constructor, &values)
+}
+
+fn decode_metadata_codec(
+    h: &mut Host,
+    vm: &mut Vm,
+    codec: Value,
+    json: &serde_json::Value,
+) -> Result<Option<Value>> {
+    if codec == Null {
+        return Ok(None);
+    }
+    let kind = vm.kind(codec)?.to_owned();
+    if kind == PRIMITIVE_CODEC {
+        let name = vm.text(codec)?.to_owned();
+        return Ok(Some(decode_primitive_json(vm, &name, json)?));
+    }
+    if kind != CODEC && kind != MAP_CODEC {
+        return Ok(None);
+    }
+    let obj = vm.obj(codec)?;
+    let text = obj.text.clone();
+    let elements = obj.elements.clone();
+    let parent = obj.get("#parent");
+    if text == "record" {
+        return Ok(Some(decode_record_codec(h, vm, &elements, json)?));
+    }
+    if text == "create" || text == "mapCodec" {
+        let function = *elements.first().ok_or("record codec builder missing function")?;
+        let instance = vm.alloc("com/mojang/serialization/codecs/RecordCodecBuilder$Instance")?;
+        let result = vm.apply(h, function, &[instance])?;
+        return decode_metadata_codec(h, vm, result, json);
+    }
+    if text == "fieldOf" {
+        let name = vm.text(*elements.first().ok_or("fieldOf missing name")?)?.to_owned();
+        let parent = parent.ok_or("fieldOf missing parent codec")?;
+        let field = json
+            .as_object()
+            .and_then(|object| object.get(&name))
+            .ok_or("missing codec field")?;
+        return decode_metadata_codec(h, vm, parent, field);
+    }
+    if text == "optionalFieldOf" {
+        let name = vm.text(*elements.first().ok_or("optionalFieldOf missing name")?)?.to_owned();
+        let parent = parent.ok_or("optionalFieldOf missing parent codec")?;
+        let field = json.as_object().and_then(|object| object.get(&name));
+        if let Some(field) = field {
+            let Some(value) = decode_metadata_codec(h, vm, parent, field)? else {
+                return Ok(None);
+            };
+            if elements.len() == 1 {
+                return Ok(Some(optional_json_value(vm, Some(value))?));
+            }
+            return Ok(Some(value));
+        }
+        if elements.len() == 1 {
+            return Ok(Some(optional_json_value(vm, None)?));
+        }
+        if elements.len() == 2 {
+            return Ok(Some(elements[1]));
+        }
+        if elements.len() == 4 {
+            return Ok(Some(elements[2]));
+        }
+        return Err("optionalFieldOf missing default".into());
+    }
+    if text == "listOf" || text == "list" {
+        let inner = if let Some(inner) = elements.first() {
+            *inner
+        } else {
+            parent.ok_or("list codec missing inner codec")?
+        };
+        let items = json.as_array().ok_or("expected list")?;
+        let mut values = Vec::with_capacity(items.len());
+        for item in items {
+            let Some(value) = decode_metadata_codec(h, vm, inner, item)? else {
+                return Ok(None);
+            };
+            values.push(value);
+        }
+        return Ok(Some(vm.sequence("java/util/ArrayList", &values)?));
+    }
+    if text == "codec" {
+        let parent = parent.ok_or("codec() missing parent")?;
+        return decode_metadata_codec(h, vm, parent, json);
+    }
+    if matches!(
+        text.as_str(),
+        "xmap" | "map" | "comapFlatMap" | "flatXmap" | "flatComapMap" | "flatMap"
+    ) {
+        let parent = parent.ok_or("mapped codec missing parent")?;
+        let function = *elements.first().ok_or("mapped codec missing function")?;
+        let Some(decoded) = decode_metadata_codec(h, vm, parent, json)? else {
+            return Ok(None);
+        };
+        let transformed = vm.apply(h, function, &[decoded])?;
+        return Ok(Some(unwrap_data_result(vm, transformed)?));
+    }
+    if text == "unit" {
+        let value = *elements.first().ok_or("unit codec missing value")?;
+        if vm
+            .obj(value)
+            .ok()
+            .and_then(|obj| obj.lambda.clone())
+            .is_some_and(|lambda| lambda.instantiated.starts_with("()"))
+        {
+            return Ok(Some(vm.apply(h, value, &[])?));
+        }
+        return Ok(Some(value));
+    }
+    if matches!(text.as_str(), "intRange" | "floatRange" | "doubleRange") {
+        let min = elements.first().copied().ok_or("range codec missing min")?;
+        let max = elements.get(1).copied().ok_or("range codec missing max")?;
+        let value = json.as_f64().ok_or("expected range number")?;
+        let (low, high) = match (min, max) {
+            (I(low), I(high)) => (low as f64, high as f64),
+            (F(low), F(high)) => (low as f64, high as f64),
+            (D(low), D(high)) => (low, high),
+            _ => return Err("invalid range bounds".into()),
+        };
+        if value < low || value > high {
+            return Err("range value out of bounds".into());
+        }
+        return Ok(Some(match text.as_str() {
+            "intRange" => boxed_json_value(vm, "java/lang/Integer", I(value as i32))?,
+            "floatRange" => boxed_json_value(vm, "java/lang/Float", F(value as f32))?,
+            _ => boxed_json_value(vm, "java/lang/Double", D(value))?,
+        }));
+    }
+    if text == "pair" || text == "either" {
+        let left = *elements.first().ok_or("pair codec missing left")?;
+        let right = *elements.get(1).ok_or("pair codec missing right")?;
+        if text == "either" {
+            if let Ok(Some(value)) = decode_metadata_codec(h, vm, left, json) {
+                let either = vm.alloc("com/mojang/datafixers/util/Either")?;
+                vm.set(either, "#left", value)?;
+                return Ok(Some(either));
+            }
+            let Some(value) = decode_metadata_codec(h, vm, right, json)? else {
+                return Ok(None);
+            };
+            let either = vm.alloc("com/mojang/datafixers/util/Either")?;
+            vm.set(either, "#right", value)?;
+            return Ok(Some(either));
+        }
+        let items = json.as_array().ok_or("expected pair array")?;
+        if items.len() != 2 {
+            return Err("pair length".into());
+        }
+        let left_value = decode_metadata_codec(h, vm, left, &items[0])?
+            .ok_or("unsupported pair left codec")?;
+        let right_value = decode_metadata_codec(h, vm, right, &items[1])?
+            .ok_or("unsupported pair right codec")?;
+        let pair = vm.alloc("com/mojang/datafixers/util/Pair")?;
+        vm.set(pair, "#first", left_value)?;
+        vm.set(pair, "#second", right_value)?;
+        return Ok(Some(pair));
+    }
+    if text == "mapPair" || text == "mapEither" {
+        let left = *elements.first().ok_or("mapPair missing left")?;
+        let right = *elements.get(1).ok_or("mapPair missing right")?;
+        if text == "mapEither" {
+            if let Ok(Some(value)) = decode_metadata_codec(h, vm, left, json) {
+                let either = vm.alloc("com/mojang/datafixers/util/Either")?;
+                vm.set(either, "#left", value)?;
+                return Ok(Some(either));
+            }
+            let Some(value) = decode_metadata_codec(h, vm, right, json)? else {
+                return Ok(None);
+            };
+            let either = vm.alloc("com/mojang/datafixers/util/Either")?;
+            vm.set(either, "#right", value)?;
+            return Ok(Some(either));
+        }
+        let left_value = decode_metadata_codec(h, vm, left, json)?
+            .ok_or("unsupported mapPair left codec")?;
+        let right_value = decode_metadata_codec(h, vm, right, json)?
+            .ok_or("unsupported mapPair right codec")?;
+        let pair = vm.alloc("com/mojang/datafixers/util/Pair")?;
+        vm.set(pair, "#first", left_value)?;
+        vm.set(pair, "#second", right_value)?;
+        return Ok(Some(pair));
+    }
+    if !text.is_empty() {
+        if text == "net/minecraft/resources/Identifier.CODEC" {
+            let value = json.as_str().ok_or("expected identifier string")?;
+            return Ok(Some(vm.intern(ID, value)?));
+        }
+        if text == "net/minecraft/network/chat/ComponentSerialization.CODEC" {
+            let value = match json {
+                serde_json::Value::String(value) => value.clone(),
+                _ => json
+                    .get("text")
+                    .and_then(|value| value.as_str())
+                    .unwrap_or("")
+                    .to_owned(),
+            };
+            return Ok(Some(vm.named("net/minecraft/network/chat/MutableComponent", &value)?));
+        }
+        return Ok(None);
+    }
+    if elements.is_empty() {
+        if let Some(parent) = parent {
+            return decode_metadata_codec(h, vm, parent, json);
+        }
+    }
+    Ok(None)
+}
+
+fn metadata_section_for_type(
+    h: &mut Host,
+    vm: &mut Vm,
+    section_type: Value,
+    name: &str,
+    json: &serde_json::Value,
+) -> Result<Option<Value>> {
+    if let Some(codec) = vm.obj(section_type).ok().and_then(|obj| obj.get("#codec")) {
+        if codec != Null {
+            match decode_metadata_codec(h, vm, codec, json) {
+                Ok(Some(value)) => return Ok(Some(value)),
+                Ok(None) => {}
+                Err(_) => return Ok(None),
+            }
+        }
+    }
+    Ok(Some(metadata_section_value(vm, name, json)?))
+}
+
 fn metadata_section_value(vm: &mut Vm, name: &str, value: &serde_json::Value) -> Result<Value> {
     if name == "pack" && value.is_object() {
         pack_metadata_section(vm, value)
@@ -387,7 +734,8 @@ fn metadata_copy_sections(vm: &mut Vm, source: Value, sections: Value) -> Result
                 continue;
             }
             if let Some(value) = vm.obj(source)?.get(&format!("#section/{name}")) {
-                copied.push((name, value));
+                let raw = vm.obj(source)?.get(&format!("#raw/{name}"));
+                copied.push((name, value, raw));
             }
         }
     }
@@ -395,8 +743,11 @@ fn metadata_copy_sections(vm: &mut Vm, source: Value, sections: Value) -> Result
         return resource_metadata_empty(vm);
     }
     let metadata = vm.alloc(RESOURCE_METADATA)?;
-    for (name, value) in copied {
+    for (name, value, raw) in copied {
         vm.set(metadata, &format!("#section/{name}"), value)?;
+        if let Some(raw) = raw {
+            vm.set(metadata, &format!("#raw/{name}"), raw)?;
+        }
     }
     Ok(metadata)
 }
@@ -1186,17 +1537,21 @@ pub(super) fn binding(
             }
         }
         (RESOURCE_PACK, "getMetadataSection", a) => {
-            let name = a
-                .first()
-                .map(|value| metadata_section_name(vm, *value))
-                .unwrap_or_default();
+            let section_type = a.first().copied().unwrap_or(Null);
+            let name = if section_type == Null {
+                String::new()
+            } else {
+                metadata_section_name(vm, section_type)
+            };
             let section = h.resources.get("pack.mcmeta").and_then(|bytes| {
                 serde_json::from_slice::<serde_json::Value>(bytes)
                     .ok()
                     .and_then(|json| json.get(&name).cloned())
             });
             let value = match section {
-                Some(value) => Some(metadata_section_value(vm, &name, &value)?),
+                Some(value) => {
+                    metadata_section_for_type(h, vm, section_type, &name, &value)?
+                }
                 None => None,
             };
             optional(vm, value)?
@@ -1261,6 +1616,8 @@ pub(super) fn binding(
                     for (key, value) in obj {
                         let stored = metadata_section_value(vm, key, value)?;
                         vm.set(metadata, &format!("#section/{key}"), stored)?;
+                        let raw = vm.string(&value.to_string())?;
+                        vm.set(metadata, &format!("#raw/{key}"), raw)?;
                     }
                 }
             }
@@ -1268,8 +1625,19 @@ pub(super) fn binding(
         }
         (RESOURCE_METADATA, "getSection" | "decode" | "readSection", [section_type]) => {
             let name = metadata_section_name(vm, *section_type);
-            let value = vm.obj(o)?.get(&format!("#section/{name}"));
-            optional(vm, value)?
+            let raw = vm.obj(o)?.get(&format!("#raw/{name}"));
+            if let Some(raw) = raw.filter(|value| *value != Null) {
+                let text = vm.text(raw)?.to_owned();
+                if let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) {
+                    let value = metadata_section_for_type(h, vm, *section_type, &name, &json)?;
+                    optional(vm, value)?
+                } else {
+                    optional(vm, None)?
+                }
+            } else {
+                let value = vm.obj(o)?.get(&format!("#section/{name}"));
+                optional(vm, value)?
+            }
         }
         (RESOURCE_METADATA, "copySections" | "copy", [sections]) => {
             metadata_copy_sections(vm, o, *sections)?
