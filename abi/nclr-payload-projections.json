@@ -4,7 +4,8 @@
   "projected_ids": [
     "type:RenderPipeline",
     "type:PipelineTexture",
-    "hook:item_stack_max_stack_size"
+    "hook:item_stack_max_stack_size",
+    "type:DimensionSettings"
   ],
   "legacy_abi1_fields": [
     {
