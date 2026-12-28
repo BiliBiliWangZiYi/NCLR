@@ -44,9 +44,10 @@ impl Link {
         if self.state < 3
             && self
                 .beat
-                .is_some_and(|t| t.elapsed() > Duration::from_millis(850))
+                .is_some_and(|t| t.elapsed() > Duration::from_secs(30))
         {
-            self.off()
+            self.off();
+            self.state = 11;
         }
         if !self.started
             && self
@@ -54,7 +55,7 @@ impl Link {
                 .is_some_and(|t| t.elapsed() > Duration::from_secs(8))
         {
             self.off();
-            self.state = 3
+            self.state = 5
         }
     }
 }
@@ -131,8 +132,12 @@ pub fn accept(owner: usize, b: &[u8]) {
     if l.owner != owner || !l.asked || l.started {
         return;
     }
-    let Some(s) = parse_secret(b) else { return };
+    let Some(s) = parse_secret(b) else {
+        l.state = 7;
+        return;
+    };
     if s.player != l.uuid.to_be_bytes() || s.codec > 2 || !(128..=65535).contains(&s.mtu) {
+        l.state = 7;
         return;
     }
     let mut host = l.host.clone();
@@ -142,7 +147,7 @@ pub fn accept(owner: usize, b: &[u8]) {
             .strip_suffix(&format!(":{}", s.port))
             .unwrap_or(s.host);
         if !addr.eq_ignore_ascii_case(&host) {
-            l.state = 3;
+            l.state = 6;
             return;
         }
         host = addr.to_owned()
@@ -169,6 +174,16 @@ pub fn accept(owner: usize, b: &[u8]) {
         l.state = 3
     }
 }
+// Stop uplink promptly without discarding the UDP session or changing
+// its source port while an iOS permission sheet stalls game ticks.
+pub(crate) fn fresh(token: u64) -> bool {
+    let l = LINK.lock().unwrap();
+    l.token == token
+        && l.started
+        && l.state == 2
+        && l.beat
+            .is_some_and(|b| b.elapsed() < Duration::from_millis(400))
+}
 pub(crate) fn alive(token: u64) -> Option<bool> {
     let mut l = LINK.lock().unwrap();
     l.timeout();
@@ -194,8 +209,22 @@ pub extern "C" fn nclr_voice_live(token: u64) -> bool {
     alive(token).is_some()
 }
 
-#[cfg(target_os = "ios")]
+#[cfg(any(test, target_os = "ios"))]
 pub(crate) fn current_token() -> u64 {
     LINK.lock().unwrap().token
 }
 include!("groups.rs");
+
+#[cfg(test)]
+#[test]
+fn stalled_guest_expires() {
+    let mut link = Link {
+        started: true,
+        state: 2,
+        beat: Some(Instant::now() - Duration::from_secs(31)),
+        ..Link::default()
+    };
+    link.timeout();
+    assert_eq!(link.state, 11);
+    assert!(!link.started);
+}

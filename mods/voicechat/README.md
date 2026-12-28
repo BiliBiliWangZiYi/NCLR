@@ -1,4 +1,4 @@
-# NCLR 语音测试版 0.2.0
+# NCLR 语音测试版 0.2.1
 
 适配 Fabric Simple Voice Chat 2.6.28+26.3。需要本分支构建的 NCLR。客户端只导入 voicechat.hmod，服务器使用原作者 JAR 并开放语音 UDP 端口。请先用直连服务器测试，voice_host 留空。当前仅允许与游戏同主机的语音地址。
 
@@ -13,3 +13,4 @@
 运行 scripts/prepare-horizon.sh 会自动合入 patches/nclr-voice.patch 和 port/nclr-voice。后者可独立执行 cargo test --release --lib。iOS 采集和播放在 ios/NCLRVoice.inc。使用 NCLR 模组 SDK 工具包的 build-wasm.ps1 构建本目录，目标 API 0.2。独立下载包控制界面、群组、协议号和包类型，实时传输与编解码在宿主线程上完成。音频与密钥不会经模组文件接口传输。
 
 扬声器优先使用 VoiceProcessingIO 的单声道回声处理，耳机走双声道 AudioQueue。不同蓝牙设备、路由切换、延迟、耗电、多人丢包和真实服务器互通仍待真机验收。此版本未覆盖原模组的录音、插件扩展或所有自定义语音地址。
+

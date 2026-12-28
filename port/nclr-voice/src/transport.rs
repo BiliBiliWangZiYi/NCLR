@@ -196,6 +196,7 @@ pub(super) fn run(token: u64, host: String, bytes: Vec<u8>, ids: [u8; 10]) -> Op
                 10000
             })
         {
+            status(token, 8 + phase);
             return None;
         }
         if phase < 2 && Instant::now() >= next {
@@ -214,9 +215,14 @@ pub(super) fn run(token: u64, host: String, bytes: Vec<u8>, ids: [u8; 10]) -> Op
             let pcm = mixer.mix();
             let mut input = [0i16; 960];
             let o = options::opts();
-            let got = device::process(&pcm, &mut input, o.mode == 1 || (ptt && o.mode != 3));
+            let got = device::process(
+                &pcm,
+                &mut input,
+                fresh(token) && (o.mode == 1 || (ptt && o.mode != 3)),
+            );
             let tx = gate.capture(&mut input, o, got, ptt);
             if tx
+                && fresh(token)
                 && alive(token).is_some_and(|pressed| pressed || o.mode == 1)
                 && options::opts().mode == o.mode
             {

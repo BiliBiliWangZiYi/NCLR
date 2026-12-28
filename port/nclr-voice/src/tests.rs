@@ -37,6 +37,19 @@ fn udp_session() {
     send(&[8]);
     assert_eq!(recv().0, [8]);
     assert_eq!(read(), [1, 2]);
+    // Game ticks may pause while iOS opens the microphone. The server
+    // still sees keep-alives from the same authenticated UDP port.
+    command(&[1, 2, 20, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    let token = super::super::control::current_token();
+    assert!(fresh(token));
+    std::thread::sleep(Duration::from_millis(1250));
+    assert!(!fresh(token));
+    assert_eq!(alive(token), Some(false));
+    assert_eq!(read(), [1, 2], "microphone startup discarded the session");
+    send(&[8]);
+    assert_eq!(recv(), (vec![8], addr));
+    command(&[1, 1, 20, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    assert!(request(23).is_none());
     let mut ping = [0u8; 25];
     ping[0] = 7;
     send(&ping);

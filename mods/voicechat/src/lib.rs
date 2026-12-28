@@ -142,9 +142,20 @@ impl Hooks for VoiceChat {
         } else if !s.enabled {
             "语音关闭"
         } else if s.status == 3 {
-            "连接失败"
+            "网络错误"
         } else if s.status == 4 {
             "麦克风受限"
+        } else if s.status >= 5 {
+            match s.status {
+                5 => "密钥超时",
+                6 => "地址不同",
+                7 => "参数错误",
+                8 => "认证超时",
+                9 => "确认超时",
+                10 => "心跳超时",
+                11 => "暂停过久",
+                _ => "连接异常",
+            }
         } else if s.status != 2 {
             "连接中"
         } else if s.panel.values[0] == 3 {
