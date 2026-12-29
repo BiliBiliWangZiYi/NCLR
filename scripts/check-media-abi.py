@@ -34,6 +34,8 @@ def check(engine):
         checks.extend([
             ("imports 0..2114", digest(contract["imports"][:2115]),
              "c1ab99625e2a6721a992b44f10e769525d059f50abee85368652b0c0b16ce59e"),
+            ("first 1052 callbacks", digest(contract["exports"][:1052]),
+             "5c10c60a0c555e198cb2ea587b08fbd4d00d3f61f2f2fa235c5eb396686443a8"),
             ("tool-aware shearing", contract["imports"][2115],
              dict(id=2115, owner="BackendMut", method="mob_shear_with_tool")),
         ])

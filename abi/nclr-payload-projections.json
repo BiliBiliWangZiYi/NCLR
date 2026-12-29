@@ -10,8 +10,8 @@
   "legacy_abi1_fields": [
     {
       "field": "p1.screen.menu_window",
-      "count": 29,
-      "note": "ScreenView; upstream 2da1c007 adds two payload writes (27 -> 29); old guests must not receive menu_window"
+      "count": 30,
+      "note": "ScreenView; upstream 2da1c007 adds two payload writes (27 -> 29), screen_action_pre adds one (29 -> 30); old guests must not receive menu_window"
     },
     {
       "field": "p1.current.menu_window",

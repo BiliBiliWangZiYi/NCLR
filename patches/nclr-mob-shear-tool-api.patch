@@ -171,9 +171,9 @@ diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
      "crates/horizon-mod-api-gen/src/wire/borrowed.rs": "886d570ad909aad2e890d4d52c82147e63919aeda2a0e142ac7b29bc0578fcca",
 -    "crates/horizon-mod-api-gen/src/wire/calls.rs": "9a937c654979d730fa014f6c67c5c08064beee63bb773e9a6020716230df4a2d",
 +    "crates/horizon-mod-api-gen/src/wire/calls.rs": "8b221657cb83244e427ad45eb45d1bc502991c097314f2f7af96af32c5d14095",
-     "crates/horizon-mod-api-gen/src/wire/host.rs": "ac7c43cd1d43218bf610396c069a7850c2833fca1cf230bb98991192356151fb",
+     "crates/horizon-mod-api-gen/src/wire/host.rs": "fd6fb60befe682c5b31743396c633e551ee8d7806a46bf3dda5a25679197ddde",
      "abi/nclr-call-adapters.json": "30c293fb450132417cd35946ce98937b3b9ee9a18603da3611458741df71096e",
-     "crates/horizon-mod-wasm/src/calls.rs": "9cd315c892569e0cd09680169c0b218a558dd53ea77a7fa0795e4b3f641d090a",
+     "crates/horizon-mod-wasm/src/calls.rs": "404649ff71e58c90d49179f3ce8d8735af12c50f8363e07c5a355ec82aede2ed",
 @@ -1480,7 +1480,7 @@
      "crates/horizon-mod-vocab/src/host/menus.rs": "9d1c59c90cd9d3bb42e633d77367b6419c7408fcc207392d78169df5cdba0fa0",
      "crates/horizon-mod-vocab/src/host/merchants.rs": "d63769bf0ba36f8e3f8b575b4bc99d219f019eaacb4f6fd88cd9f7116315aa82",
@@ -183,16 +183,16 @@ diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
      "crates/horizon-mod-vocab/src/host/mod_enchantments.rs": "dd243a8226bd082acf645b27923040c3ae90925c2f84829214c1bcbff07b9215",
      "crates/horizon-mod-vocab/src/host/mod_slots.rs": "5238726913c4c42ba934c3f9145e258e435c21a3deed5d20837d533be884b34d",
      "crates/horizon-mod-vocab/src/host/mod_state.rs": "6313ab358e184eaf549f574319bf78de576607d02e2dd44a10739a270bda27c8",
-@@ -1764,7 +1764,7 @@
-     "crates/horizon-client/src/game/native_hooks/client_packet_filter.rs": "13edcb65838c98a9f1afd2b1325f84ed273514d107a27891898bd548839a4a33",
-     "crates/horizon-mod-vocab/src/host/nclr_lan.rs": "a3fc54ddeef607a86c2dfab7d4414a17ddeb2b291573329a2a45e07fbd54cfee"
+@@ -1768,7 +1768,7 @@
+     "crates/horizon-mod-vocab/src/hooks/screen_action_pre.rs": "c7999fc6a76547bde3d051dc3efe21213e9afed7bb87a810a110f732fdae7556",
+     "crates/horizon-mod-vocab/src/hooks/supports_enchantment.rs": "2f3f60ecba82da0070eca61b647fc3d9d163f22355f5442ce97a7981dfcf1f47"
    },
--  "generated_host_sha256": "d1d07e5ba0d2c716bde3bc430f875fd0c02932a03aefe8993288de3cda89ed3c",
-+  "generated_host_sha256": "c05f77723ec8b4c71e1507c955e5a89f73e6042966c8fa4032e0d12fca193389",
+-  "generated_host_sha256": "403486dcf3bd6502858a7fca1eb5fb8c535bd2aa085468a973fdefa770c9de2a",
++  "generated_host_sha256": "2f735b57fd78acfa06b114486e06e50f2a36dab363bbc68cb5a84282a51a784d",
    "imports": [
      {
        "id": 0,
-@@ -12340,6 +12340,11 @@
+@@ -12344,6 +12344,11 @@
        "id": 2114,
        "owner": "ServerHost",
        "method": "spawn_projectile_with_options"
