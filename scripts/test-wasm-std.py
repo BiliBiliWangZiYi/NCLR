@@ -218,6 +218,8 @@ def check_preparation():
             paths.extend(p for p in (horizon / relative).rglob('*') if p.is_file())
         # Compare every patched integration point as well as the copied modules.
         reverse_patches = (
+            'nclr-hdr-and-shader-limits',
+            'nclr-entity-frame-cost',
             'nclr-json-number-compat',
             'nclr-touchpad-layout-numbers',
             'nclr-keypad-menu-modifiers',

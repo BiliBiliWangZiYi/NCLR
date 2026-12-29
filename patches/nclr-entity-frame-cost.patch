@@ -1,0 +1,590 @@
+diff --git a/crates/horizon-client-render/src/gfx/pack_entities.rs b/crates/horizon-client-render/src/gfx/pack_entities.rs
+index 71297dc..463be30 100644
+--- a/crates/horizon-client-render/src/gfx/pack_entities.rs
++++ b/crates/horizon-client-render/src/gfx/pack_entities.rs
+@@ -276,11 +276,14 @@ pub(super) struct PackEntities {
+     /// This frame's entities (`Frame::entity_motion`) and last frame's.
+     motion: Motion,
+     previous_motion: Motion,
+     index_scratch: Vec<u32>,
++    copied: Vec<(u32, u32, u32)>,
+     /// Set 1: the vertices again, for the quads' corners; last frame's and the indices into them.
+     pub table: wgpu::BindGroupLayout,
+     pub table_group: wgpu::BindGroup,
++    // The same buffers in the opposite order, ready for the next frame.
++    reverse_group: wgpu::BindGroup,
+     slots: wgpu::Buffer,
+     pub group: wgpu::BindGroup,
+     stride: u64,
+     /// Two triangles per quad, for `quads` quads.
+@@ -313,16 +316,20 @@ impl PackEntities {
+         let vertices = Self::vertex_buffer(device, 4096);
+         let previous = Self::vertex_buffer(device, 4096);
+         let previous_index = Self::index_buffer(device, 4096);
+         let table_group = Self::table_group(device, &table, &vertices, &previous, &previous_index);
++        let reverse_group =
++            Self::table_group(device, &table, &previous, &vertices, &previous_index);
+         let (slots, group) = Self::slot_buffer(device, layout, 64, stride);
+         Self {
+             vertices,
+             previous,
+             previous_index,
+             motion: Motion::default(),
+             previous_motion: Motion::default(),
+             index_scratch: Vec::new(),
++            copied: Vec::new(),
++            reverse_group,
+             table,
+             table_group,
+             slots,
+             group,
+@@ -446,11 +453,13 @@ impl PackEntities {
+         self.uniforms.clear();
+         rest.clear();
+         // Last frame's vertices stay for `at_velocity`; this frame's go to the other buffer.
+         std::mem::swap(&mut self.vertices, &mut self.previous);
++        // Swap even for empty frames, exactly as the vertex buffers do.
++        std::mem::swap(&mut self.table_group, &mut self.reverse_group);
+         std::mem::swap(&mut self.motion, &mut self.previous_motion);
+         self.motion.clear();
+-        let mut copied = Vec::new();
++        self.copied.clear();
+         let posed = skin.map_or(0, |s| s.vertices);
+         if let Some(skin) = skin {
+             for (span, range, overlay) in skin_runs(skin) {
+                 let program = material_program(&span, overlay, drawn).expect("tagged skin stage");
+@@ -483,12 +492,10 @@ impl PackEntities {
+             let whole = &entities[range];
+             // A native fluid carries sprite-array UVs, not shared-atlas UVs.
+             // Keep it in its own material even when a shader pack draws the
+             // model in the same block-entity run. Do not corrupt either UV space.
+-            let whole: &[Vertex] = if whole
+-                .chunks(4)
+-                .any(|q| super::is_native_terrain(q[0].layer))
+-            {
++            let layers = run_layers(whole, material, span.stage);
++            let whole: &[Vertex] = if layers.native {
+                 without_fluids.clear();
+                 for quad in whole.chunks(4) {
+                     if super::is_native_terrain(quad[0].layer) {
+                         if !span.hidden {
+@@ -501,26 +508,9 @@ impl PackEntities {
+                 &without_fluids
+             } else {
+                 whole
+             };
+-            // A block entity's run can hold End portal faces and beams beside plain parts (an End
+-            // gateway: its cube and its beam): each goes to its own program.
+-            // Beacon beams come in a run of their own, at stage NONE (game.rs: no stage of 5.4
+-            // is theirs), for gbuffers_beaconbeam.
+-            let split = ((matches!(material, Some(BLOCK | BLOCK_TRANSLUCENT))
+-                || span.stage == render_stage("NONE"))
+-                && whole
+-                    .chunks(4)
+-                    .any(|q| matches!(q[0].layer & 0xffff, 6 | 9 | 10)))
+-                // A boat's water patch: depth only (`Part::WaterMask`).
+-                || whole
+-                    .chunks(4)
+-                    .any(|q| q[0].layer & 0xffff == super::entity_batch::WATER_MASK_OVERLAY)
+-                // Banner patterns blend after the flags (`Part::Pattern`).
+-                || (material == Some(BLOCK)
+-                    && whole
+-                        .chunks(4)
+-                        .any(|q| q[0].layer & super::BANNER_PATTERN != 0));
++            let split = layers.split;
+             let parts: [(&[Vertex], Part); 6] = if split {
+                 other.clear();
+                 portal_faces.clear();
+                 beam_faces.clear();
+@@ -573,9 +563,10 @@ impl PackEntities {
+                     Part::Beam | Part::BeamGlow => Some(BEAM),
+                     // Drawn by the entity program, whose depth-only pipeline it takes.
+                     Part::WaterMask => material.filter(|&p| p == ENTITY),
+                     Part::Plain | Part::Pattern => material.filter(|&p| {
+-                        plain(run)
++                        layers.plain
++                            || (split && plain(run))
+                             || (p == DESTROY && run.iter().all(|v| matches!(v.layer, 11 | 12)))
+                     }),
+                 };
+                 let pack = program.is_some_and(|p| drawn[p]) && !span.hidden;
+@@ -600,9 +591,10 @@ impl PackEntities {
+                     || (part == Part::Plain
+                         && bytemuck::cast_slice::<_, u8>(&whole[..run.len().min(whole.len())])
+                             == bytemuck::cast_slice::<_, u8>(run));
+                 if in_order {
+-                    copied.push((run_start, posed + start, run.len() as u32));
++                    self.copied
++                        .push((run_start, posed + start, run.len() as u32));
+                 }
+                 if program == DESTROY {
+                     project_cracks(&mut self.scratch[start as usize..], crack.0, crack.1);
+                 }
+@@ -627,10 +619,15 @@ impl PackEntities {
+             return;
+         }
+         let total = posed + self.scratch.len() as u32;
+         let posed_marks = if skin.is_some() { motion.1 } else { &[] };
+-        self.motion
+-            .collect(motion.0, posed_marks, entities.len() as u32, posed, &copied);
++        self.motion.collect(
++            motion.0,
++            posed_marks,
++            entities.len() as u32,
++            posed,
++            &self.copied,
++        );
+         self.index_scratch.clear();
+         self.index_scratch.resize(total as usize, NO_PREVIOUS);
+         self.motion
+             .link(&self.previous_motion, &mut self.index_scratch);
+@@ -640,26 +637,29 @@ impl PackEntities {
+             self.draws.len() as u64,
+         );
+         let have_vertices = self.vertices.size() / vertex_size;
+         let have_slots = self.slots.size() / self.stride;
+-        if need_vertices > have_vertices {
++        let grow_vertices = need_vertices > have_vertices;
++        let grow_indices = need_vertices * 4 > self.previous_index.size();
++        if grow_vertices {
+             self.vertices = Self::vertex_buffer(device, need_vertices.next_power_of_two());
+         }
+-        if need_vertices * 4 > self.previous_index.size() {
++        if grow_indices {
+             self.previous_index = Self::index_buffer(device, need_vertices.next_power_of_two());
+         }
+         queue.write_buffer(
+             &self.previous_index,
+             0,
+             bytemuck::cast_slice(&self.index_scratch),
+         );
+-        self.table_group = Self::table_group(
+-            device,
+-            &self.table,
+-            &self.vertices,
+-            &self.previous,
+-            &self.previous_index,
+-        );
++        // Buffer contents change each frame, but only a resize changes the bindings.
++        if grow_vertices || grow_indices {
++            let group = |current, previous| {
++                Self::table_group(device, &self.table, current, previous, &self.previous_index)
++            };
++            self.table_group = group(&self.vertices, &self.previous);
++            self.reverse_group = group(&self.previous, &self.vertices);
++        }
+         if need_slots > have_slots {
+             (self.slots, self.group) =
+                 Self::slot_buffer(device, layout, need_slots.next_power_of_two(), self.stride);
+         }
+@@ -735,15 +735,82 @@ pub(super) fn quad_indices(device: &wgpu::Device, quads: u32) -> wgpu::Buffer {
+         },
+     )
+ }
+
+-/// Whether a run holds only geometry a gbuffers program can draw from the shared atlas: no
++/// Whether a quad uses geometry a gbuffers program can draw from the shared atlas: no
+ /// celestial body, cloud, beam, End portal, crack or energy swirl (overlay codes Horizon's entity
+ /// shader draws in its own way; entity.wgsl).
++fn plain_layer(layer: u32) -> bool {
++    !matches!(layer & 0xffff, 2 | 4 | 6 | 9 | 10 | 11 | 12 | 34)
++}
++
+ fn plain(run: &[Vertex]) -> bool {
+-    run.iter()
+-        .step_by(4)
+-        .all(|v| !matches!(v.layer & 0xffff, 2 | 4 | 6 | 9 | 10 | 11 | 12 | 34))
++    run.iter().step_by(4).all(|v| plain_layer(v.layer))
++}
++
++struct RunLayers {
++    native: bool,
++    split: bool,
++    plain: bool,
++}
++
++/// Check the first vertex of each quad once. Native fluids and terrain are
++/// removed before the pack sees a run, so they never affect its other flags.
++fn run_layers(run: &[Vertex], material: Option<usize>, stage: u32) -> RunLayers {
++    let block = material == Some(BLOCK);
++    let portals_or_beams =
++        matches!(material, Some(BLOCK | BLOCK_TRANSLUCENT)) || stage == render_stage("NONE");
++    let mut layers = RunLayers {
++        native: false,
++        split: false,
++        plain: true,
++    };
++    for v in run.iter().step_by(4) {
++        let layer = v.layer;
++        if super::is_native_terrain(layer) {
++            layers.native = true;
++            continue;
++        }
++        layers.plain &= plain_layer(layer);
++        layers.split |= layer & 0xffff == super::entity_batch::WATER_MASK_OVERLAY
++            || (portals_or_beams && matches!(layer & 0xffff, 6 | 9 | 10))
++            || (block && layer & super::BANNER_PATTERN != 0);
++    }
++    layers
++}
++
++#[test]
++fn layer_scan_preserves_special_draws_and_ignores_native_overlays() {
++    let mut run = Vec::new();
++    for material in [None, Some(ENTITY), Some(BLOCK), Some(BLOCK_TRANSLUCENT)] {
++        for stage in [render_stage("NONE"), render_stage("ENTITIES")] {
++            for layer in (0..=46).chain([super::BANNER_PATTERN, super::BANNER_PATTERN | 41]) {
++                run.clear();
++                for tag in [0, layer, 41, 0] {
++                    run.extend(
++                        [Vertex {
++                            layer: tag,
++                            ..bytemuck::Zeroable::zeroed()
++                        }; 4],
++                    );
++                }
++                let flags = run_layers(&run, material, stage);
++                assert!(flags.native);
++                let overlay = layer & 0xffff;
++                let expected_split = overlay == 13
++                    || (matches!(overlay, 6 | 9 | 10)
++                        && (matches!(material, Some(BLOCK | BLOCK_TRANSLUCENT))
++                            || stage == render_stage("NONE")))
++                    || (layer == super::BANNER_PATTERN && material == Some(BLOCK));
++                assert_eq!(flags.split, expected_split);
++                assert_eq!(
++                    flags.plain,
++                    !matches!(overlay, 2 | 4 | 6 | 9 | 10 | 11 | 12 | 34)
++                );
++            }
++        }
++    }
++    assert!(!run_layers(&run[..4], Some(ENTITY), 0).native);
+ }
+
+ /// What part of a block entity's run goes to which program (`prepare`).
+ #[derive(Clone, Copy, PartialEq, Eq)]
+@@ -960,15 +1027,8 @@ impl Motion {
+         cpu_total: u32,
+         posed_total: u32,
+         copied: &[(u32, u32, u32)],
+     ) {
+-        let at = |e: u32| {
+-            let i = copied.partition_point(|c| c.0 <= e);
+-            match i.checked_sub(1).map(|i| copied[i]) {
+-                Some((first, index, n)) if e < first + n => index + (e - first),
+-                _ => NO_PREVIOUS,
+-            }
+-        };
+         for (i, &(cpu, id)) in marks.iter().enumerate() {
+             if id == 0 {
+                 continue;
+             }
+@@ -980,14 +1040,41 @@ impl Motion {
+                 .unwrap_or(posed_total)
+                 .clamp(posed, posed_total);
+             let first = self.indices.len() as u32;
+             self.indices.extend(posed..posed_end);
+-            self.indices.extend((cpu..cpu_end).map(at));
++            if cpu < cpu_end {
++                self.copy_indices(cpu, cpu_end, copied);
++            }
+             self.entities
+                 .insert(id, (first, posed_end - posed, cpu_end - cpu));
+         }
+     }
+
++    /// Copied runs are sorted by CPU start. Look up the first vertex once per
++    /// mark, then append contiguous spans, including holes left by special draws.
++    fn copy_indices(&mut self, mut cpu: u32, end: u32, copied: &[(u32, u32, u32)]) {
++        let mut next = copied.partition_point(|c| c.0 <= cpu);
++        while cpu < end {
++            let stop = copied.get(next).map_or(end, |c| end.min(c.0));
++            if next != 0 {
++                let (first, index, count) = copied[next - 1];
++                let until = stop.min(first + count);
++                if cpu < until {
++                    let start = index + (cpu - first);
++                    self.indices.extend(start..start + (until - cpu));
++                    cpu = until;
++                }
++            }
++            if cpu < stop {
++                self.indices
++                    .resize(self.indices.len() + (stop - cpu) as usize, NO_PREVIOUS);
++                cpu = stop;
++            }
++            // A later run at the same start wins, just as in partition_point.
++            next += 1;
++        }
++    }
++
+     /// For each entity drawn last frame with the same posed and CPU counts, each vertex's index
+     /// last frame, written into `out` (indexed by this frame's buffer).
+     fn link(&self, previous: &Motion, out: &mut [u32]) {
+         for (id, &(first, posed, cpu)) in &self.entities {
+@@ -1796,8 +1883,10 @@ mod gpu_span_tests {
+         assert_eq!(&flash[..3], &[1.0, 1.0, 1.0]);
+         assert!((flash[3] - 192.0 / 255.0).abs() < 1e-6);
+         assert_eq!(word(slot(2), 0), render_stage("BLOCK_ENTITIES") as i32);
+
++        let first_group = geometry.table_group.clone();
++        let other_group = geometry.reverse_group.clone();
+         let mut special = cpu.clone();
+         special[4..].iter_mut().for_each(|v| v.layer = 2);
+         geometry.prepare(
+             &device,
+@@ -1816,8 +1905,10 @@ mod gpu_span_tests {
+         assert_eq!(
+             bytemuck::cast_slice::<_, u8>(&rest),
+             bytemuck::cast_slice::<_, u8>(&special)
+         );
++        assert_eq!(geometry.table_group, other_group);
++        assert_eq!(geometry.reverse_group, first_group);
+
+         // Culling can retain hidden jobs for a pack whose entity caster is absent.
+         // The compute output must still fit, even though no visible/shadow draw uses it.
+         skin.vertices = 5000;
+@@ -1841,15 +1932,40 @@ mod gpu_span_tests {
+             (&[], &[]),
+         );
+         assert!(geometry.draws.is_empty());
+         assert!(geometry.skin_target().size() >= 5000 * 44);
++        assert_ne!(geometry.table_group, first_group);
++        assert_ne!(geometry.reverse_group, other_group);
+     }
+ }
+
+ #[cfg(test)]
+ mod velocity_tests {
+     use super::{Motion, NO_PREVIOUS};
+
++    #[test]
++    fn motion_runs_match_vertex_lookup_through_gaps_and_overlaps() {
++        let runs = [(3, 41, 5), (6, 28, 1), (6, 32, 3), (12, 2, 0), (14, 6, 7)];
++        let mut m = Motion::default();
++        for copied in [&runs[..], &runs[..0], &runs[1..3]] {
++            for start in 0..24 {
++                for end in start..=24 {
++                    m.clear();
++                    m.collect(&[(0, 0), (start, 7)], &[0, 1], end, 3, copied);
++                    let reference = (1..3).chain((start..end).map(|v| {
++                        copied
++                            .iter()
++                            .rev()
++                            .find(|c| c.0 <= v)
++                            .filter(|c| v - c.0 < c.2)
++                            .map_or(NO_PREVIOUS, |c| c.1 + (v - c.0))
++                    }));
++                    assert!(m.indices.iter().copied().eq(reference));
++                }
++            }
++        }
++    }
++
+     /// Two mobs (ids 7 and 9) and a run of unmarked geometry (id 0); `copied` places CPU
+     /// vertices `first..first + n` at buffer index `at`.
+     fn frame(order: [(u64, u32); 2], copied: &[(u32, u32, u32)]) -> Motion {
+         let mut marks = Vec::new();
+diff --git a/crates/horizon-client/src/game/entities/frames.rs b/crates/horizon-client/src/game/entities/frames.rs
+index a8c7abe..d0e03b2 100644
+--- a/crates/horizon-client/src/game/entities/frames.rs
++++ b/crates/horizon-client/src/game/entities/frames.rs
+@@ -1072,16 +1072,9 @@ impl Game<'_> {
+                         item: None,
+                         values: Default::default(),
+                     }
+                     .into();
+-                if let Some(entity_ref) = self.entity(f.id) {
+-                    super::native_entity_render_state_modifiers::apply(
+-                        self,
+-                        entity_ref,
+-                        f.kind(),
+-                        &mut entity,
+-                    );
+-                }
++                super::native_entity_render_state_modifiers::apply(self, f.kind(), &mut entity);
+                 if self.mod_entity_renderer_geometry(
+                     &resolved,
+                     &entity,
+                     glam::DVec3::from(c) - camera,
+diff --git a/crates/horizon-client/src/game/entities/orb_draw.rs b/crates/horizon-client/src/game/entities/orb_draw.rs
+index 2b621e5..a7ab086 100644
+--- a/crates/horizon-client/src/game/entities/orb_draw.rs
++++ b/crates/horizon-client/src/game/entities/orb_draw.rs
+@@ -64,16 +64,13 @@ impl Game<'_> {
+                         item: None,
+                         values: Default::default(),
+                     }
+                     .into();
+-                if let Some(entity_ref) = self.entity(o.id) {
+-                    super::native_entity_render_state_modifiers::apply(
+-                        self,
+-                        entity_ref,
+-                        "minecraft:experience_orb",
+-                        &mut entity,
+-                    );
+-                }
++                super::native_entity_render_state_modifiers::apply(
++                    self,
++                    "minecraft:experience_orb",
++                    &mut entity,
++                );
+                 let feet = glam::DVec3::new(at[0], at[1], at[2]) - camera;
+                 if self.mod_entity_renderer_geometry(resolved, &entity, feet, block, packed, out) {
+                     if out.len() > start {
+                         self.mark_entity_material(start, "minecraft:experience_orb", false);
+diff --git a/crates/horizon-client/src/game/entities/tnt_draw.rs b/crates/horizon-client/src/game/entities/tnt_draw.rs
+index 7daf244..0c0a86a 100644
+--- a/crates/horizon-client/src/game/entities/tnt_draw.rs
++++ b/crates/horizon-client/src/game/entities/tnt_draw.rs
+@@ -96,16 +96,13 @@ impl Game<'_> {
+                         item: None,
+                         values: Default::default(),
+                     }
+                     .into();
+-                if let Some(entity_ref) = self.entity(t.id) {
+-                    super::native_entity_render_state_modifiers::apply(
+-                        self,
+-                        entity_ref,
+-                        "minecraft:tnt",
+-                        &mut entity,
+-                    );
+-                }
++                super::native_entity_render_state_modifiers::apply(
++                    self,
++                    "minecraft:tnt",
++                    &mut entity,
++                );
+                 if self.mod_entity_renderer_geometry(resolved, &entity, feet, block, packed, out) {
+                     if !sight.camera {
+                         self.ray_only(out, start);
+                     }
+diff --git a/crates/horizon-client/src/game/interface/item_draw.rs b/crates/horizon-client/src/game/interface/item_draw.rs
+index 0d6fe4a..e21aeb8 100644
+--- a/crates/horizon-client/src/game/interface/item_draw.rs
++++ b/crates/horizon-client/src/game/interface/item_draw.rs
+@@ -1038,16 +1038,13 @@ impl Game<'_> {
+                         ),
+                         values: Default::default(),
+                     }
+                     .into();
+-                if let Some(entity_ref) = self.entity(item.id) {
+-                    super::native_entity_render_state_modifiers::apply(
+-                        self,
+-                        entity_ref,
+-                        "minecraft:item",
+-                        &mut entity_state,
+-                    );
+-                }
++                super::native_entity_render_state_modifiers::apply(
++                    self,
++                    "minecraft:item",
++                    &mut entity_state,
++                );
+                 self.mark_material(entity_start, &item.stack.item, EntityKind::Item);
+                 let posed = self.posed_vertices();
+                 if self.mod_entity_renderer_geometry(
+                     resolved,
+diff --git a/crates/horizon-client/src/game/mobs/thrown_item_draw.rs b/crates/horizon-client/src/game/mobs/thrown_item_draw.rs
+index 4a24378..8002ff8 100644
+--- a/crates/horizon-client/src/game/mobs/thrown_item_draw.rs
++++ b/crates/horizon-client/src/game/mobs/thrown_item_draw.rs
+@@ -36,16 +36,9 @@ impl Game<'_> {
+                     item: None,
+                     values: Default::default(),
+                 }
+                 .into();
+-            if let Some(entity_ref) = self.entity(a.id) {
+-                super::native_entity_render_state_modifiers::apply(
+-                    self,
+-                    entity_ref,
+-                    t.id,
+-                    &mut entity,
+-                );
+-            }
++            super::native_entity_render_state_modifiers::apply(self, t.id, &mut entity);
+             let block = at.map(|x| x.floor() as i32);
+             if self.mod_entity_renderer_geometry(
+                 &resolved,
+                 &entity,
+diff --git a/crates/horizon-client/src/game/modding/native_entity_render_state_modifiers.rs b/crates/horizon-client/src/game/modding/native_entity_render_state_modifiers.rs
+index 1200110..0dbb0bd 100644
+--- a/crates/horizon-client/src/game/modding/native_entity_render_state_modifiers.rs
++++ b/crates/horizon-client/src/game/modding/native_entity_render_state_modifiers.rs
+@@ -71,20 +71,20 @@ pub(super) fn enabled() -> bool {
+ }
+
+ /// Applies the current type's modifiers to one extracted state. Each callback receives a private
+ /// copy of the values so a failure cannot publish partial writes.
+-pub(super) fn apply(
+-    host: &dyn mod_api::ClientHost,
+-    entity: mod_api::EntityRef,
+-    kind: &str,
+-    state: &mut EntityRenderState,
+-) {
+-    if !ENABLED.load(Ordering::Relaxed) {
++pub(super) fn apply(host: &Game<'_>, kind: &str, state: &mut EntityRenderState) {
++    if !enabled() {
+         return;
+     }
+     let Some(modifiers) = modifiers(kind) else {
+         return;
+     };
++    // Resolving a live handle can consult the world and remote entity tables.
++    // Only do that work for a kind that actually has render-state modifiers.
++    let Some(entity) = host.entity(state.id) else {
++        return;
++    };
+     for modifier in modifiers.iter() {
+         if !mod_api::__private::mod_index_on(modifier.owner_index)
+             || modifier.resolved.failed.load(Ordering::Relaxed)
+         {
+diff --git a/crates/horizon-client/src/game/modding/native_entity_renderers.rs b/crates/horizon-client/src/game/modding/native_entity_renderers.rs
+index a278bc9..05e65a9 100644
+--- a/crates/horizon-client/src/game/modding/native_entity_renderers.rs
++++ b/crates/horizon-client/src/game/modding/native_entity_renderers.rs
+@@ -491,16 +491,13 @@ impl Game<'_> {
+                 item: None,
+                 values: Default::default(),
+             }
+             .into();
+-            if let Some(entity_ref) = self.entity(row.id) {
+-                super::native_entity_render_state_modifiers::apply(
+-                    self,
+-                    entity_ref,
+-                    catalog.key(row.type_slot),
+-                    &mut entity,
+-                );
+-            }
++            super::native_entity_render_state_modifiers::apply(
++                self,
++                catalog.key(row.type_slot),
++                &mut entity,
++            );
+             if self.mod_entity_renderer_geometry(
+                 &resolved,
+                 &entity,
+                 at_d - camera,
+diff --git a/crates/horizon-client/src/game/modding/native_mob_draw.rs b/crates/horizon-client/src/game/modding/native_mob_draw.rs
+index d052f49..fdf3610 100644
+--- a/crates/horizon-client/src/game/modding/native_mob_draw.rs
++++ b/crates/horizon-client/src/game/modding/native_mob_draw.rs
+@@ -166,16 +166,9 @@ impl Game<'_> {
+         id: u32,
+         partial: f32,
+     ) -> EntityRenderState {
+         let mut state = entity_render_state(mob, id, partial);
+-        if let Some(entity) = self.entity(id) {
+-            super::native_entity_render_state_modifiers::apply(
+-                self,
+-                entity,
+-                mob.kind.id.as_str(),
+-                &mut state,
+-            );
+-        }
++        super::native_entity_render_state_modifiers::apply(self, mob.kind.id.as_str(), &mut state);
+         state
+     }
+
+     pub(in crate::game) fn clear_entity_render_state_cache() {

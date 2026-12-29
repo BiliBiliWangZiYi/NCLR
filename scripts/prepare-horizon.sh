@@ -205,6 +205,8 @@ overlays=(
     nclr-keypad-menu-modifiers
     nclr-touchpad-layout-numbers
     nclr-json-number-compat
+    nclr-entity-frame-cost
+    nclr-hdr-and-shader-limits
 )
 patches=()
 for overlay in "${overlays[@]}"; do
