@@ -1,0 +1,386 @@
+diff --git a/crates/horizon-bench/src/autotune.rs b/crates/horizon-bench/src/autotune.rs
+index e7aef02..325f3b6 100644
+--- a/crates/horizon-bench/src/autotune.rs
++++ b/crates/horizon-bench/src/autotune.rs
+@@ -131,12 +131,27 @@ pub enum Outcome {
+     Failed(Failure),
+ }
+
++// Outcome buffers result when the status tag comes last.
++// Let serde_json interpret buffered arbitrary-precision numbers before conversion.
++fn measurement_value<'de, D: serde::Deserializer<'de>>(d: D) -> Result<f64, D::Error> {
++    let number = serde_json::Number::deserialize(d)?;
++    let value = f64::deserialize(number).map_err(serde::de::Error::custom)?;
++    if !value.is_finite() {
++        return Err(serde::de::Error::custom("number out of range for f64"));
++    }
++    Ok(value)
++}
++
+ #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+ pub struct Measurement {
++    #[serde(deserialize_with = "measurement_value")]
+     pub avg_fps: f64,
++    #[serde(deserialize_with = "measurement_value")]
+     pub low_1pct_fps: f64,
++    #[serde(deserialize_with = "measurement_value")]
+     pub load_ms: f64,
+     /// Higher is better. The first valid trial scores 1; ties keep the earlier trial.
++    #[serde(deserialize_with = "measurement_value")]
+     pub score: f64,
+     // In SCENES order, retained so even a resumed run compares each scene to the same reference.
+     scenes: [SceneMeasurement; SCENES.len()],
+@@ -144,7 +159,9 @@ pub struct Measurement {
+
+ #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+ struct SceneMeasurement {
++    #[serde(deserialize_with = "measurement_value")]
+     avg_fps: f64,
++    #[serde(deserialize_with = "measurement_value")]
+     low_1pct_fps: f64,
+ }
+
+@@ -594,6 +611,26 @@ mod tests {
+         report
+     }
+
++    #[test]
++    fn measured_outcome_reads_either_field_order() {
++        let measured = Measurement {
++            avg_fps: 61.25,
++            low_1pct_fps: 35.5,
++            load_ms: 201.3,
++            score: 1.125,
++            scenes: [SceneMeasurement { avg_fps: 61.25, low_1pct_fps: 35.5 }; SCENES.len()],
++        };
++        let result = serde_json::to_string(&measured).unwrap();
++        let expected = Outcome::Measured(measured);
++        for json in [
++            serde_json::to_string(&expected).unwrap(),
++            format!(r#"{{"result":{result},"status":"measured"}}"#),
++        ] {
++            assert_eq!(serde_json::from_reader::<_, Outcome>(json.as_bytes()).unwrap(), expected);
++            assert!(serde_json::from_str::<Outcome>(&json.replace("61.25", "1e400")).is_err());
++        }
++    }
++
+     #[test]
+     fn resumes_an_interruption_and_recommends_only_complete_measurements() {
+         let mut session = session(Mode::Quick);
+diff --git a/crates/horizon-client-core/src/lang.rs b/crates/horizon-client-core/src/lang.rs
+index a0db24c..d6e7e7e 100644
+--- a/crates/horizon-client-core/src/lang.rs
++++ b/crates/horizon-client-core/src/lang.rs
+@@ -519,11 +519,10 @@ pub fn merge_lang_file(layers: &[Vec<u8>]) -> Option<Vec<u8>> {
+     for layer in layers {
+         read_lang_file(layer, &mut strings);
+     }
+-    let map: serde_json::Map<String, serde_json::Value> = strings
+-        .into_iter()
+-        .map(|(k, v)| (k, serde_json::Value::String(v)))
+-        .collect();
+-    serde_json::to_vec(&serde_json::Value::Object(map)).ok()
++    // Layer precedence has already been applied. Only sort the final output:
++    // the overlay cache compares bytes, even with JSON preserve_order enabled.
++    let ordered: BTreeMap<_, _> = strings.into_iter().collect();
++    serde_json::to_vec(&ordered).ok()
+ }
+
+ /// `Language.UNSUPPORTED_FORMAT_PATTERN` (`%(\d+\$)?[\d.]*[df]`) replaced with `%$1s`, which
+@@ -1848,6 +1847,20 @@ mod tests {
+             .collect()
+     }
+
++    #[test]
++    fn merged_language_bytes_are_stable_and_the_last_layer_wins() {
++        let layers = [
++            br#"{"z":"base","a":"original","b":"base"}"#.to_vec(),
++            br#"{"a":"override","c":"pack"}"#.to_vec(),
++        ];
++        for _ in 0..16 {
++            assert_eq!(
++                merge_lang_file(&layers).unwrap(),
++                br#"{"a":"override","b":"base","c":"pack","z":"base"}"#
++            );
++        }
++    }
++
+     #[test]
+     fn a_plain_json_lang_file_reads_as_before() {
+         let body = "{\"a\": \"Apple \\\"quoted\\\" \\u00e9\", \"b\": \"\", \"a\": \"Again\"}";
+diff --git a/crates/horizon-client/src/game/runtime/input_trace.rs b/crates/horizon-client/src/game/runtime/input_trace.rs
+index 90e22a2..50d3492 100644
+--- a/crates/horizon-client/src/game/runtime/input_trace.rs
++++ b/crates/horizon-client/src/game/runtime/input_trace.rs
+@@ -78,6 +78,17 @@ pub(super) struct TraceEvent {
+     pub kind: TraceKind,
+ }
+
++// The flattened event and its kind tag buffer mouse coordinates.
++// Let serde_json interpret buffered arbitrary-precision numbers before conversion.
++fn trace_coordinate<'de, D: serde::Deserializer<'de>>(d: D) -> std::result::Result<f64, D::Error> {
++    let number = serde_json::Number::deserialize(d)?;
++    let value = f64::deserialize(number).map_err(serde::de::Error::custom)?;
++    if !value.is_finite() {
++        return Err(serde::de::Error::custom("number out of range for f64"));
++    }
++    Ok(value)
++}
++
+ /// What was pressed, clicked or typed. Key and button names are the game's own
+ /// (`key.keyboard.w`, `key.mouse.left`), so a recording can feed them back.
+ #[derive(Clone, Debug, Serialize, Deserialize)]
+@@ -93,7 +104,9 @@ pub(super) enum TraceKind {
+         action: String,
+     },
+     Wheel {
++        #[serde(deserialize_with = "trace_coordinate")]
+         x: f64,
++        #[serde(deserialize_with = "trace_coordinate")]
+         y: f64,
+         /// The window gave lines (a notched wheel) rather than pixels.
+         lines: bool,
+@@ -101,12 +114,16 @@ pub(super) enum TraceKind {
+     /// The pointer's screen position, kept while a screen is open: GUI clicks
+     /// are replayed at it.
+     Cursor {
++        #[serde(deserialize_with = "trace_coordinate")]
+         x: f64,
++        #[serde(deserialize_with = "trace_coordinate")]
+         y: f64,
+     },
+     /// Relative mouse motion, which turns the view.
+     Motion {
++        #[serde(deserialize_with = "trace_coordinate")]
+         x: f64,
++        #[serde(deserialize_with = "trace_coordinate")]
+         y: f64,
+     },
+     Pad {
+@@ -514,6 +531,25 @@ mod tests {
+         }
+     }
+
++    #[test]
++    fn recorded_pointer_events_keep_their_coordinates() {
++        for kind in [
++            TraceKind::Wheel { x: 0.0, y: -1.25, lines: true },
++            TraceKind::Cursor { x: 42.5, y: 12.75 },
++            TraceKind::Motion { x: -0.5, y: 1.0 },
++        ] {
++            let event = TraceEvent { seq: 1, tick: 2, ms: 3, origin: InputOrigin::User, kind };
++            let line = serde_json::to_string(&event).unwrap();
++            let decoded: TraceEvent = serde_json::from_str(&line).unwrap();
++            assert_eq!(serde_json::to_string(&decoded).unwrap(), line);
++        }
++        let line = r#"{"seq":1,"tick":1,"ms":0,"origin":"user","x":0.30,"y":2e-1,"kind":"motion"}"#;
++        let event: TraceEvent = serde_json::from_str(line).unwrap();
++        assert!(matches!(event.kind, TraceKind::Motion { x, y } if x == 0.3 && y == 0.2));
++        assert!(serde_json::from_str::<TraceEvent>(&line.replace("0.30", "1e400")).is_err());
++        assert!(serde_json::from_str::<TraceEvent>(&line.replace("0.30", r#""0.30""#)).is_err());
++    }
++
+     #[test]
+     fn origins_round_trip() {
+         for origin in [InputOrigin::User, InputOrigin::Agent, InputOrigin::Game] {
+diff --git a/crates/horizon-items/src/blocks/decode.rs b/crates/horizon-items/src/blocks/decode.rs
+index daac36b..16fd99e 100644
+--- a/crates/horizon-items/src/blocks/decode.rs
++++ b/crates/horizon-items/src/blocks/decode.rs
+@@ -6,14 +6,27 @@ use std::{
+     sync::Arc,
+ };
+
+-// Match Value::to_string identity without serializing: integer/float spelling is
+-// distinct, as is the sign of floating zero. Object keys are already sorted by Value.
++// Shape coordinates are decoded as f64. Key decimal spellings by their decoded
++// bits, keeping signed zero, exact integers and the original JSON types distinct.
++#[derive(PartialEq, Eq, Hash)]
++enum ShapeNumber<'a> {
++    Float(u64),
++    Exact(&'a serde_json::Number),
++}
++
++fn shape_number(n: &serde_json::Number) -> ShapeNumber<'_> {
++    if n.is_f64() {
++        if let Some(value) = n.as_f64() {
++            return ShapeNumber::Float(value.to_bits());
++        }
++    }
++    ShapeNumber::Exact(n)
++}
++
+ struct ShapeKey(Value);
+ fn same(a: &Value, b: &Value) -> bool {
+     match (a, b) {
+-        (Value::Number(a), Value::Number(b)) => {
+-            a == b && a.as_f64().map(f64::to_bits) == b.as_f64().map(f64::to_bits)
+-        }
++        (Value::Number(a), Value::Number(b)) => shape_number(a) == shape_number(b),
+         (Value::Array(a), Value::Array(b)) => {
+             a.len() == b.len() && a.iter().zip(b).all(|(a, b)| same(a, b))
+         }
+@@ -38,11 +51,7 @@ fn shape_hash<H: Hasher>(v: &Value, h: &mut H) {
+         Value::Null => {}
+         Value::Bool(b) => b.hash(h),
+         Value::String(s) => s.hash(h),
+-        Value::Number(n) => {
+-            n.is_f64().hash(h);
+-            n.hash(h);
+-            n.as_f64().map(f64::to_bits).hash(h);
+-        }
++        Value::Number(n) => shape_number(n).hash(h),
+         Value::Array(a) => {
+             a.len().hash(h);
+             for v in a {
+diff --git a/crates/horizon-items/src/blocks/decode_tests.rs b/crates/horizon-items/src/blocks/decode_tests.rs
+index 3a4ea6e..7f1affe 100644
+--- a/crates/horizon-items/src/blocks/decode_tests.rs
++++ b/crates/horizon-items/src/blocks/decode_tests.rs
+@@ -1,5 +1,26 @@
+ use super::*;
+
++#[test]
++fn equivalent_decimal_shapes_share_storage_without_losing_numeric_identity() -> crate::Result<()> {
++    let mut shapes = Shapes::default();
++    let mut intern = |raw: &'static str| {
++        shapes.intern(Some(serde_json::from_str(raw).unwrap()), Vec::new)
++    };
++    let half = intern("[[0.5,0,0,1,1,1]]")?;
++    assert!(Arc::ptr_eq(&half, &intern("[[0.50,0,0,1,1,1]]")?));
++    assert!(Arc::ptr_eq(&half, &intern("[[5e-1,0,0,1,1,1]]")?));
++    assert!(!Arc::ptr_eq(&half, &intern("[[0.51,0,0,1,1,1]]")?));
++    let zero = intern("[[0.0,0,0,1,1,1]]")?;
++    assert!(Arc::ptr_eq(&zero, &intern("[[0e0,0,0,1,1,1]]")?));
++    assert!(!Arc::ptr_eq(&zero, &intern("[[-0.0,0,0,1,1,1]]")?));
++    assert!(!Arc::ptr_eq(&zero, &intern("[[0,0,0,1,1,1]]")?));
++    assert!(!Arc::ptr_eq(
++        &intern("[[9007199254740992,0,0,1,1,1]]")?,
++        &intern("[[9007199254740993,0,0,1,1,1]]")?
++    ));
++    Ok(())
++}
++
+ #[test]
+ fn shape_identity_and_geometry_match_the_value_loader() -> crate::Result<()> {
+     let inputs = [
+@@ -8,7 +29,6 @@ fn shape_identity_and_geometry_match_the_value_loader() -> crate::Result<()> {
+         "[[0,0,0,1,1,1]]",
+         "[ [0, 0, 0, 1, 1, 1] ]",
+         "[[0.0,0,0,1,1,1]]",
+-        "[[0e0,0,0,1,1,1]]",
+         "[[-0.0,0,0,1,1,1]]",
+         "[[0,0,0,1,1,1,7]]",
+         "[[0,0,0,1,1,1,8]]",
+diff --git a/crates/horizon-telemetry/src/outbox.rs b/crates/horizon-telemetry/src/outbox.rs
+index 3464b17..aa85431 100644
+--- a/crates/horizon-telemetry/src/outbox.rs
++++ b/crates/horizon-telemetry/src/outbox.rs
+@@ -220,6 +220,39 @@ mod tests {
+         );
+     }
+
++    #[test]
++    fn reading_decimal_reports_keeps_the_files_and_measurements() {
++        use crate::payload::{Display, Perf, SlowFrames, Summary, System};
++
++        let home = test_home::new("outbox-decimals");
++        allow(&home, Choices::ALL);
++        let system = System {
++            display: Some(Display { scale: 2.5, ..Display::default() }),
++            ..System::default()
++        };
++        let perf = Perf {
++            frames: Summary {
++                count: 1, p50_ms: 16.7, p95_ms: 17.5, p99_ms: 18.5, max_ms: 21.1,
++                ..Summary::default()
++            },
++            slow_frames: vec![SlowFrames {
++                frame_max_ms: 260.5, span_max_ms: 110.25, ..SlowFrames::default()
++            }],
++            ..Perf::default()
++        };
++        let crash = Crash { system: system.clone(), ..Crash::default() };
++        let bug = Bug { system, text: "report".into(), ..Bug::default() };
++        for payload in [Payload::Perf(perf), Payload::Crash(crash), Payload::Bug(bug)] {
++            let item = Item::new(Source::Game, "v1", payload);
++            assert!(push(&home, &item).unwrap());
++            let items = pending(&home);
++            assert_eq!(items.len(), 1);
++            assert_eq!(items[0].1, item);
++            assert!(items[0].0.is_file());
++            clear(&home).unwrap();
++        }
++    }
++
+     #[test]
+     fn invalid_items_and_broken_files_are_refused() {
+         let home = test_home::new("outbox-invalid");
+diff --git a/crates/horizon-telemetry/src/payload.rs b/crates/horizon-telemetry/src/payload.rs
+index 3693f20..ed4f0cc 100644
+--- a/crates/horizon-telemetry/src/payload.rs
++++ b/crates/horizon-telemetry/src/payload.rs
+@@ -58,6 +58,17 @@ pub enum Source {
+     Game,
+ }
+
++// Item flattens its tagged payload, including display and frame measurements.
++// Let serde_json interpret buffered arbitrary-precision numbers before conversion.
++fn report_number<'de, D: serde::Deserializer<'de>>(d: D) -> Result<f32, D::Error> {
++    let number = serde_json::Number::deserialize(d)?;
++    let value = f32::deserialize(number).map_err(serde::de::Error::custom)?;
++    if !value.is_finite() {
++        return Err(serde::de::Error::custom("number out of range for f32"));
++    }
++    Ok(value)
++}
++
+ #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+ pub struct Item {
+     /// Days since 1970 (UTC): no finer time is kept.
+@@ -217,6 +228,7 @@ pub struct Display {
+     pub width: u32,
+     pub height: u32,
+     pub refresh_hz: u32,
++    #[serde(deserialize_with = "report_number")]
+     pub scale: f32,
+ }
+
+@@ -278,7 +290,9 @@ pub struct SlowFrames {
+     pub span: String,
+     pub frames: u32,
+     /// The longest of these frames and the longest this span took in one of them.
++    #[serde(deserialize_with = "report_number")]
+     pub frame_max_ms: f32,
++    #[serde(deserialize_with = "report_number")]
+     pub span_max_ms: f32,
+ }
+
+@@ -355,9 +369,13 @@ impl Bug {
+ #[serde(default)]
+ pub struct Summary {
+     pub count: u64,
++    #[serde(deserialize_with = "report_number")]
+     pub p50_ms: f32,
++    #[serde(deserialize_with = "report_number")]
+     pub p95_ms: f32,
++    #[serde(deserialize_with = "report_number")]
+     pub p99_ms: f32,
++    #[serde(deserialize_with = "report_number")]
+     pub max_ms: f32,
+     /// One count a bucket: under 4 ms, 4–6 ms, … 100–250 ms, 250 ms and more.
+     pub buckets: Vec<u32>,
+@@ -492,6 +510,13 @@ mod tests {
+         );
+     }
+
++    #[test]
++    fn buffered_report_numbers_must_fit_in_f32() {
++        let report = br#"{"day":1,"version":"v1","source":"game","kind":"perf",
++            "data":{"frames":{"max_ms":1e80}}}"#;
++        assert!(serde_json::from_slice::<Item>(report).is_err());
++    }
++
+     #[test]
+     fn items_are_tagged_by_kind_and_read_back() {
+         let item = Item::new(
