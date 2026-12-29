@@ -1044,7 +1044,6 @@ extern int horizon_ios_resume_title(void);
 @end
 
 @interface NCLRGameLoading : UIViewController
-@property(nonatomic, copy) NSData *gameIdentity;
 @property(nonatomic, copy) dispatch_block_t didReturn;
 @property(nonatomic, strong) NCLRLoadingWindow *overlay;
 @property(nonatomic, strong) UILabel *status;
@@ -1277,7 +1276,6 @@ static void NCLRShowLauncher(NCLRDisplayCadence *cadence, CADisplayLink *link);
 @property(nonatomic, weak) CADisplayLink *display;
 @property(nonatomic, weak) UIWindow *launcher;
 @property(nonatomic, weak) UIWindow *game;
-@property(nonatomic, copy) NSData *gameIdentity;
 @property(nonatomic, copy) dispatch_block_t didReturn;
 @property(nonatomic, strong) NCLRGameLoading *loading;
 - (void)displayTick:(CADisplayLink *)link;
@@ -7490,56 +7488,6 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
 }
 @end
 
-// The engine holds its login in memory after consuming the one-shot file.
-// Compare the exact login used at cold launch without retaining a second token.
-static NSData *NCLRGameIdentity(NSDictionary *account, NSString *token) {
-    // Reopening a save under a different set of loaded mods can lose its
-    // custom blocks. Compare the launch selection and installed file metadata.
-    NSFileManager *files = NSFileManager.defaultManager;
-    NSMutableArray *mods = [NSMutableArray array];
-    NSMutableArray *directories = [NSMutableArray arrayWithObject:NCLRStore.shared.modsDirectory];
-    if (NCLRStore.shared.javaNativeServer) {
-        NSString *directory = NCLRModListDirectory();
-        [directories addObject:directory];
-        NSString *choices = [directory stringByAppendingPathComponent:@"semantic/choices.json"];
-        NSDictionary *attrs = [files attributesOfItemAtPath:choices error:nil];
-        if (attrs) {
-            if (![attrs[NSFileType] isEqual:NSFileTypeRegular] ||
-                [attrs[NSFileSize] unsignedLongLongValue] > 1024 * 1024) return nil;
-            NSData *data = [NSData dataWithContentsOfFile:choices];
-            if (!data) return nil;
-            unsigned char hash[CC_SHA256_DIGEST_LENGTH];
-            CC_SHA256(data.bytes, (CC_LONG)data.length, hash);
-            [mods addObject:@[choices, [[NSData dataWithBytes:hash length:sizeof hash] base64EncodedStringWithOptions:0]]];
-        }
-    }
-    for (NSString *directory in directories) {
-        NSArray *names = [files contentsOfDirectoryAtPath:directory error:nil];
-        if (!names) return nil;
-        for (NSString *name in [names sortedArrayUsingSelector:@selector(compare:)]) {
-            if (![name.pathExtension.lowercaseString isEqualToString:@"hmod"]) continue;
-            NSString *path = [directory stringByAppendingPathComponent:name];
-            NSDictionary *attrs = [files attributesOfItemAtPath:path error:nil];
-            if (!attrs) return nil;
-            [mods addObject:@[directory, name, attrs[NSFileSize] ?: @0, attrs[NSFileSystemFileNumber] ?: @0,
-                              @([attrs[NSFileModificationDate] timeIntervalSince1970])]];
-        }
-    }
-    NCLRVersion *instance = NCLRStore.shared.selected;
-    NSArray *values = @[instance.storageID, instance.identifier, instance.loader, instance.gameVersion,
-                        @(instance.useSharedResources), @(instance.useSharedKeymap), @(instance.useSharedGameSettings), mods, NCLRReadModSwitches(NCLRModSwitchesPath()),
-                        @(NCLRGuestStackMiB()), @(NCLRWasmMemoryMib()), @(NCLRReadCallBudget()),
-                        NCLRActiveTouchController(), @(NCLRMoreServerVersionsEnabled()),
-                        account[@"key"] ?: @"", account[@"type"] ?: @"",
-                        account[@"uuid"] ?: @"", account[@"name"] ?: @"",
-                        account[@"api"] ?: @"", token ?: @""];
-    NSData *data = [NSJSONSerialization dataWithJSONObject:values options:NSJSONWritingSortedKeys error:nil];
-    if (!data) return nil;
-    unsigned char digest[CC_SHA256_DIGEST_LENGTH];
-    CC_SHA256(data.bytes, (CC_LONG)data.length, digest);
-    return [NSData dataWithBytes:digest length:sizeof digest];
-}
-
 // Retained by the one display link until winit actually returns. Pausing the
 // link stops polling on the launcher without installing a second run loop.
 static __weak NCLRDisplayCadence *NCLRActiveGame;
@@ -7578,11 +7526,8 @@ static void NCLRShowLauncher(NCLRDisplayCadence *cadence, CADisplayLink *link) {
             if (window.isKeyWindow) break;
         }
     }
-    if (!game) {
-        // Do not leave a frozen title on screen if a host replaces our window.
-        if (horizon_ios_resume_title()) horizon_ios_audio_output_changed();
-        return;
-    }
+    // The session has been torn down. Never wake it without a new login.
+    if (!game) game = cadence.game;
     cadence.game = game;
     link.paused = YES;
     [cadence.loading dismissLoading];
@@ -7593,17 +7538,29 @@ static void NCLRShowLauncher(NCLRDisplayCadence *cadence, CADisplayLink *link) {
     [launcher makeKeyAndVisible];
     game.hidden = YES;
     [NCLRStore.shared captureSharedSettings];
+    NCLRRunningInstanceID = nil;
+    unsetenv("HORIZON_SESSION_FILE");
+    unsetenv("HORIZON_PLAYER_NAME");
+    unsetenv("HORIZON_OFFLINE_SKIN");
+    unsetenv("HORIZON_OFFLINE_CAPE");
+    unsetenv("HORIZON_OFFLINE_SKIN_MODEL");
+    [NSFileManager.defaultManager removeItemAtPath:[NSTemporaryDirectory()
+        stringByAppendingPathComponent:@"nclr-session.json"] error:nil];
     if (cadence.didReturn) cadence.didReturn();
     NCLRLog(@"game session dropped: footprint=%.1fMB", NCLRLaunchMemoryNow().footprint_mb);
 }
 
-static BOOL NCLRResumeTitle(UIWindow *launcher) {
+static BOOL NCLRResumeTitle(UIWindow *launcher, NCLRGameLoading *loading) {
     NCLRDisplayCadence *cadence = NCLRActiveGame;
     UIWindow *game = cadence.game;
     if (!game || cadence.launcher != launcher || !cadence.display.paused ||
         game.windowScene != launcher.windowScene ||
         launcher.windowScene.activationState != UISceneActivationStateForegroundActive ||
         !horizon_ios_resume_title()) return NO;
+    cadence.loading = loading;
+    cadence.didReturn = loading.didReturn;
+    [cadence refreshDisplay:nil];
+    NCLRRunningInstanceID = NCLRStore.shared.selected.storageID;
     NCLRHardwareGameActive = YES;
     NCLRGameAudioActive = YES;
     NCLRConfigureAudioSessionForMixing();
@@ -7617,6 +7574,7 @@ static BOOL NCLRResumeTitle(UIWindow *launcher) {
     [NCLRHardwareInput.shared start];
     [NCLRHardwareInput.shared startTouchHaptics];
     NCLRStartGameGyro(game.windowScene);
+    NCLRLaunchProbeStart();
     cadence.display.paused = NO;
     CFRunLoopWakeUp(CFRunLoopGetMain());
     NCLRLog(@"game restart requested: footprint=%.1fMB", NCLRLaunchMemoryNow().footprint_mb);
@@ -7638,53 +7596,8 @@ static BOOL NCLRResumeTitle(UIWindow *launcher) {
     [NCLRStore.shared syncJavaNativeProfile];
     setenv("HORIZON_OLDER_SERVERS", NCLRMoreServerVersionsEnabled() ? "1" : "0", 1);
     unsetenv("HORIZON_NO_AUDIO");
-    NCLRGameAudioActive = YES;
-    NCLRConfigureAudioSessionForMixing();
     setenv("HORIZON_NO_DISCORD", "1", 1);
-    // This call starts winit only now. The patched winit attaches to the
-    // already-running UIApplication and drives its loop without a second
-    // UIApplicationMain.
-    NCLRDisplayCadence *cadence = [NCLRDisplayCadence new];
-    cadence.loading = loading;
-    cadence.launcher = launcherWindow;
-    cadence.gameIdentity = loading.gameIdentity;
-    cadence.didReturn = loading.didReturn;
-    launcherWindow.userInteractionEnabled = NO;
-    [launcherWindow resignKeyWindow];
-    launcherWindow.hidden = YES;
-    CADisplayLink *display = [CADisplayLink displayLinkWithTarget:cadence selector:@selector(displayTick:)];
-    cadence.display = display;
-    [cadence refreshDisplay:nil];
-    for (NSNotificationName name in @[NSProcessInfoPowerStateDidChangeNotification,
-                                      UIApplicationDidBecomeActiveNotification]) {
-        [NSNotificationCenter.defaultCenter addObserver:cadence selector:@selector(refreshDisplay:)
-                                                  name:name object:nil];
-    }
-    [display addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
     NCLRInputPreferences *input = NCLRInputPreferences.shared;
-    NCLRActiveGame = cadence;
-    NCLRRunningInstanceID = NCLRStore.shared.selected.storageID;
-    horizon_ios_attach_launcher();
-    NCLRStartGameGyro(launcherWindow.windowScene);
-    // The engine reports load failures on stderr; on a phone that goes to the
-    // system log, which the person cannot read. Keep a copy beside the game
-    // files so a failing world can be diagnosed from the device.
-    NSString *engineLog = [NCLRDocuments() stringByAppendingPathComponent:@"engine.log"];
-    NSString *previousLog = [engineLog stringByAppendingString:@".previous"];
-    fflush(stdout);
-    fflush(stderr);
-    if (rename(engineLog.fileSystemRepresentation, previousLog.fileSystemRepresentation) != 0 &&
-        errno != ENOENT) {
-        NCLRLog(@"engine: could not preserve previous log (errno %d), appending", errno);
-    }
-    int logHandle = open(engineLog.fileSystemRepresentation, O_WRONLY | O_CREAT | O_APPEND, 0644);
-    if (logHandle >= 0) {
-        dup2(logHandle, STDOUT_FILENO);
-        dup2(logHandle, STDERR_FILENO);
-        close(logHandle);
-        fprintf(stderr, "NCLR engine start %s\n", NSDate.date.description.UTF8String);
-        fflush(stderr);
-    }
     unsetenv("NCLR_SHOW_TOUCH_CURSOR");
     unsetenv("NCLR_SHARED_CUSTOM_CURSOR");
     unsetenv("NCLR_VIRTUAL_CURSOR_PNG");
@@ -7729,15 +7642,6 @@ static BOOL NCLRResumeTitle(UIWindow *launcher) {
             }
         }
     }
-    // The engine's own mouseSensitivity still applies; this is the launcher's
-    // extra multiplier for hardware-mouse look deltas.
-    horizon_ios_set_mouse_look_sensitivity(input.mouseLookSensitivity);
-    NCLRHardwareGameActive = YES;
-    [[NCLRHardwareInput shared] start];
-    // The haptic tick only has an engine to read while a game runs, so the
-    // launcher's own input watches do not need to wake the main thread 60
-    // times a second.
-    [[NCLRHardwareInput shared] startTouchHaptics];
     // The engine picks HDR10 whenever the surface's colorspaces list it, and an
     // SDR panel can still list it; on those screens the HDR10 frame presented
     // black. "off" matches no HDR output name, so the renderer stays SDR.
@@ -7747,6 +7651,78 @@ static BOOL NCLRResumeTitle(UIWindow *launcher) {
     } else {
         setenv("HORIZON_HDR_OUTPUT", "off", 1);
     }
+    NCLRLaunchMemory terrainMemory = NCLRLaunchMemoryNow();
+    double terrainLimit = terrainMemory.available_mb > 0.0
+        ? terrainMemory.footprint_mb + terrainMemory.available_mb : 0.0;
+    char physicalMiB[32], limitMiB[32];
+    snprintf(physicalMiB, sizeof physicalMiB, "%.0f",
+             (double)NSProcessInfo.processInfo.physicalMemory / (1024.0 * 1024.0));
+    snprintf(limitMiB, sizeof limitMiB, "%.0f", terrainLimit);
+    setenv("NCLR_PHYSICAL_MIB", physicalMiB, 1);
+    setenv("NCLR_LIMIT_MIB", limitMiB, 1);
+    // Both paths have prepared the selected instance, account and controller.
+    // Reuse only the event loop and its window. Never start winit twice.
+    if (NCLRActiveGame) {
+        if (NCLRResumeTitle(launcherWindow, loading)) return 0;
+        [loading dismissLoading];
+        [NCLRStore.shared captureSharedSettings];
+        unsetenv("HORIZON_SESSION_FILE");
+        [files removeItemAtPath:sessionPath error:nil];
+        return 6;
+    }
+    NCLRGameAudioActive = YES;
+    NCLRConfigureAudioSessionForMixing();
+    // This call starts winit only now. The patched winit attaches to the
+    // already-running UIApplication and drives its loop without a second
+    // UIApplicationMain.
+    NCLRDisplayCadence *cadence = [NCLRDisplayCadence new];
+    cadence.loading = loading;
+    cadence.launcher = launcherWindow;
+    cadence.didReturn = loading.didReturn;
+    launcherWindow.userInteractionEnabled = NO;
+    [launcherWindow resignKeyWindow];
+    launcherWindow.hidden = YES;
+    CADisplayLink *display = [CADisplayLink displayLinkWithTarget:cadence selector:@selector(displayTick:)];
+    cadence.display = display;
+    [cadence refreshDisplay:nil];
+    for (NSNotificationName name in @[NSProcessInfoPowerStateDidChangeNotification,
+                                      UIApplicationDidBecomeActiveNotification]) {
+        [NSNotificationCenter.defaultCenter addObserver:cadence selector:@selector(refreshDisplay:)
+                                                  name:name object:nil];
+    }
+    [display addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+    NCLRActiveGame = cadence;
+    NCLRRunningInstanceID = NCLRStore.shared.selected.storageID;
+    horizon_ios_attach_launcher();
+    NCLRStartGameGyro(launcherWindow.windowScene);
+    // The engine reports load failures on stderr; on a phone that goes to the
+    // system log, which the person cannot read. Keep a copy beside the game
+    // files so a failing world can be diagnosed from the device.
+    NSString *engineLog = [NCLRDocuments() stringByAppendingPathComponent:@"engine.log"];
+    NSString *previousLog = [engineLog stringByAppendingString:@".previous"];
+    fflush(stdout);
+    fflush(stderr);
+    if (rename(engineLog.fileSystemRepresentation, previousLog.fileSystemRepresentation) != 0 &&
+        errno != ENOENT) {
+        NCLRLog(@"engine: could not preserve previous log (errno %d), appending", errno);
+    }
+    int logHandle = open(engineLog.fileSystemRepresentation, O_WRONLY | O_CREAT | O_APPEND, 0644);
+    if (logHandle >= 0) {
+        dup2(logHandle, STDOUT_FILENO);
+        dup2(logHandle, STDERR_FILENO);
+        close(logHandle);
+        fprintf(stderr, "NCLR engine start %s\n", NSDate.date.description.UTF8String);
+        fflush(stderr);
+    }
+    // The engine's own mouseSensitivity still applies; this is the launcher's
+    // extra multiplier for hardware-mouse look deltas.
+    horizon_ios_set_mouse_look_sensitivity(input.mouseLookSensitivity);
+    NCLRHardwareGameActive = YES;
+    [[NCLRHardwareInput shared] start];
+    // The haptic tick only has an engine to read while a game runs, so the
+    // launcher's own input watches do not need to wake the main thread 60
+    // times a second.
+    [[NCLRHardwareInput shared] startTouchHaptics];
     NCLRLog(@"engine start: resources=%@ display_hdr=%d refresh=%ld",
             resources.lastPathComponent, displayHDR, (long)screenLimit);
     if (NCLRLegacyTouchDispatch()) {
@@ -7773,14 +7749,6 @@ static BOOL NCLRResumeTitle(UIWindow *launcher) {
     NCLRLaunchProbeStart();
     // Pass the device size and estimated process limit before terrain workers start.
     // A zero estimate is unknown, as in the launch probe.
-    NCLRLaunchMemory terrainMemory = NCLRLaunchMemoryNow();
-    double terrainLimit = terrainMemory.available_mb > 0.0
-        ? terrainMemory.footprint_mb + terrainMemory.available_mb : 0.0;
-    char physicalMiB[32], limitMiB[32];
-    snprintf(physicalMiB, sizeof physicalMiB, "%.0f", NCLRLaunchProbePhysicalMB);
-    snprintf(limitMiB, sizeof limitMiB, "%.0f", terrainLimit);
-    setenv("NCLR_PHYSICAL_MIB", physicalMiB, 1);
-    setenv("NCLR_LIMIT_MIB", limitMiB, 1);
     int result = horizon_ios_run(resources.UTF8String, game.UTF8String);
     [cadence.loading dismissLoading];
     cadence.loading = nil;
@@ -8159,17 +8127,8 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
         return;
     }
 
-    NSData *identity = NCLRGameIdentity(account, token);
-    if (NCLRActiveGame) {
-        // Never enter horizon_ios_run twice, even if a second tap was queued.
-        if (![NCLRActiveGame.gameIdentity isEqual:identity]) {
-            [self showLaunchError:@"账号、模组或启动配置已变更，或无法核对。请完全关闭并重新打开 NCLR 后再启动游戏。"];
-        } else if (![NCLRStore.shared prepareGameSettings]) {
-            [self showLaunchError:@"无法同步实例的游戏设置或资源配置，请检查文件权限和可用空间。"];
-        } else if (!NCLRResumeTitle(self.view.window)) {
-            [NCLRStore.shared captureSharedSettings];
-            [self showLaunchError:@"游戏窗口暂时无法恢复，请回到前台后重试。"];
-        }
+    if (NCLRActiveGame && !horizon_ios_launcher_parked()) {
+        [self showLaunchError:@"上一局游戏尚未退出，请稍后重试。"];
         return;
     }
 
@@ -8248,17 +8207,20 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
         }
     }
     if (![NCLRStore.shared prepareGameSettings]) {
+        unsetenv("HORIZON_SESSION_FILE");
         [files removeItemAtPath:sessionPath error:nil];
         [self showLaunchError:@"无法同步实例的游戏设置或资源配置，请检查文件权限和可用空间。"];
         return;
     }
     UIWindow *window = self.view.window;
     NCLRGameLoading *loading = [NCLRGameLoading new];
-    loading.gameIdentity = identity;
     __weak typeof(self) weakHome = self;
     loading.didReturn = ^{
         NCLRHomeController *home = weakHome;
-        home.prepareStatus = @"已返回启动器。更换账号、模组或启动配置后需重新打开 NCLR。";
+        BOOL failed = horizon_ios_launcher_parked() == 2;
+        home.prepareStatus = failed ? @"游戏启动失败，请检查模组和账号后重试。"
+                                    : @"已返回启动器，可切换账号、模组和启动配置。";
+        if (failed) [home showLaunchError:@"游戏启动失败，已释放本次会话。请检查模组、账号或启动配置后重试，详情见 engine.log。"];
         [home refreshCounts];
         [home updateLaunchControlsAnimated:NO];
     };
@@ -8279,6 +8241,8 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
                                                      gameHome:game sessionPath:sessionPath loading:loading];
         if (result == 5) {
             [self showLaunchError:@"无法为游戏主线程预留足够的栈空间。请关闭其他应用后重试，或尝试独立安装 NCLR。"];
+        } else if (result == 6) {
+            [self showLaunchError:@"游戏窗口暂时无法启动，请回到前台后重试。"];
         } else if (result != 0) {
             [self showLaunchError:@"引擎未接受启动请求，请重新登录或重新启动应用。"];
         }
@@ -8410,7 +8374,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
 
 - (BOOL)canModifyInstance:(NCLRVersion *)version {
     if ([version.storageID isEqual:NCLRRunningInstanceID]) {
-        [self showInstanceError:@"该实例仍在运行。请完全关闭并重新打开 NCLR 后再修改。"];
+        [self showInstanceError:@"该实例仍在运行，请先返回启动器。"];
         return NO;
     }
     if (![NCLRStore.shared captureSharedSettings]) {

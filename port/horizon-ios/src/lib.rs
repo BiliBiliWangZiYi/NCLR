@@ -421,7 +421,10 @@ pub extern "C" fn horizon_ios_attach_launcher() {
 #[unsafe(no_mangle)]
 pub extern "C" fn horizon_ios_launcher_parked() -> i32 {
     #[cfg(target_os = "ios")]
-    { i32::from(horizon_client::entry::ios_launcher::parked()) }
+    {
+        use horizon_client::entry::ios_launcher;
+        if ios_launcher::launch_failed() { 2 } else { i32::from(ios_launcher::parked()) }
+    }
     #[cfg(not(target_os = "ios"))]
     { 0 }
 }
@@ -824,6 +827,31 @@ pub extern "C" fn horizon_ios_run(resources: *const c_char, game_dir: *const c_c
     run_engine(resources, game_dir)
 }
 
+fn load_session(
+    launch: &horizon_mod_package::selection::LaunchArguments,
+) -> horizon_mod_package::selection::StartupPackages {
+    // Content and behaviour are one mod: load the wasm group before the
+    // game selects content, so a refused behaviour also hides its
+    // models and items (`code_startup_refused`).
+    let (mut wasm, packages) =
+        horizon_mod_wasm::load_installed(launch, &horizon_client::logging::player_dir());
+    // The launcher's Mods page reads this after the run; a refused
+    // behaviour also disables that mod's content (`startup_refused`).
+    let _ = WASM_REFUSAL_REPORT.set(launch.context.game_dir.join("nclr-wasm-refusals.txt"));
+    let report: String = wasm
+        .refused
+        .iter()
+        .map(|(id, why)| format!("{id}\t{why}\n"))
+        .collect();
+    let _ = std::fs::write(
+        launch.context.game_dir.join("nclr-wasm-refusals.txt"),
+        report,
+    );
+    let mods = std::mem::take(&mut wasm.mods);
+    mod_api::__private::install(mods.into());
+    packages
+}
+
 // Keep the startup frame off the host stack even with release LTO.
 #[inline(never)]
 fn run_engine(resources: *const c_char, game_dir: *const c_char) -> i32 {
@@ -845,7 +873,7 @@ fn run_engine(resources: *const c_char, game_dir: *const c_char) -> i32 {
         eprintln!("Horizon: cannot enter game directory: {error}");
         return 4;
     }
-    let startup = match horizon_client::entry::prepare_ios(resources, game_dir) {
+    let startup = match horizon_client::entry::prepare_ios(resources.clone(), game_dir) {
         Ok(startup) => startup,
         Err(error) => {
             eprintln!("Horizon: {error}");
@@ -885,30 +913,14 @@ fn run_engine(resources: *const c_char, game_dir: *const c_char) -> i32 {
         "Horizon: iOS run: platform installed; entering entry::start after {} ms",
         entry_started.elapsed().as_millis()
     );
+    horizon_client::entry::install_ios_sessions(horizon_client::entry::IosSessions {
+        resources,
+        load: load_session,
+        unload: horizon_mod_wasm::shutdown_session,
+    });
     horizon_client::entry::start(
         horizon_mod_package::runtime::Runtime::default(),
-        |_, launch| {
-            // Content and behaviour are one mod: load the wasm group before the
-            // game selects content, so a refused behaviour also hides its
-            // models and items (`code_startup_refused`).
-            let (mut wasm, packages) =
-                horizon_mod_wasm::load_installed(launch, &horizon_client::logging::player_dir());
-            // The launcher's Mods page reads this after the run; a refused
-            // behaviour also disables that mod's content (`startup_refused`).
-            let _ = WASM_REFUSAL_REPORT.set(launch.context.game_dir.join("nclr-wasm-refusals.txt"));
-            let report: String = wasm
-                .refused
-                .iter()
-                .map(|(id, why)| format!("{id}\t{why}\n"))
-                .collect();
-            let _ = std::fs::write(
-                launch.context.game_dir.join("nclr-wasm-refusals.txt"),
-                report,
-            );
-            let mods = std::mem::take(&mut wasm.mods);
-            mod_api::__private::install(mods.into());
-            (packages, wasm)
-        },
+        |_, launch| (load_session(launch), ()),
         horizon_client::entry::CodeRuntime {
             initialize: |inventory| {
                 horizon_mod_wasm::initialize(inventory);
@@ -917,7 +929,7 @@ fn run_engine(resources: *const c_char, game_dir: *const c_char) -> i32 {
                         .iter()
                         .map(|(id, why)| format!("{id}\t{why}\n"))
                         .collect();
-                    if let Err(error) = std::fs::write(path, report) {
+                    if let Err(error) = std::fs::write(path.as_ref(), report) {
                         eprintln!("write wasm initialization refusals: {error}");
                     }
                 }
@@ -937,7 +949,7 @@ fn run_engine(resources: *const c_char, game_dir: *const c_char) -> i32 {
     );
     0
 }
-static WASM_REFUSAL_REPORT: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+static WASM_REFUSAL_REPORT: horizon_core::session::Slot<PathBuf> = horizon_core::session::Slot::new();
 
 /// The resource tables a prepared folder cannot boot without (`route3/AUDIT.md`).
 ///

@@ -207,6 +207,7 @@ overlays=(
     nclr-json-number-compat
     nclr-entity-frame-cost
     nclr-hdr-and-shader-limits
+    nclr-fresh-session
 )
 patches=()
 for overlay in "${overlays[@]}"; do

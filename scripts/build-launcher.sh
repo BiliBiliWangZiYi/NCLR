@@ -234,6 +234,7 @@ sources = [
     root / "patches/nclr-json-number-compat.patch",
     root / "patches/nclr-entity-frame-cost.patch",
     root / "patches/nclr-hdr-and-shader-limits.patch",
+    root / "patches/nclr-fresh-session.patch",
     root / "patches/fabric-placement-models.patch", root / "port/hzr-fabric/inheritance.rs",
 ]
 with zipfile.ZipFile(ipa) as archive:
