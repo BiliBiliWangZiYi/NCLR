@@ -203,7 +203,7 @@
 +            .stack_size(1024 * 1024)
 +            .spawn(|| {
 +                let thread = std::thread::current().id();
-+                let required = super::thread_bytes() + super::HOST_HEADROOM;
++                let required = super::GUEST_STACK_BYTES + 2 * super::HOST_HEADROOM;
 +                let before = super::check_current();
 +                assert!(before.is_err());
 +                // #64: 1008 KiB usable above a 16 KiB guard. Repeat after exit,

@@ -46,11 +46,10 @@ def section(kind, payload):
 
 
 def layout_fixture(path):
-    # A valid shared member whose API fingerprint deliberately differs. NclRf
-    # accepts an older layout for ABI-1 guests (a missing horizon_mod_abi also
-    # means legacy ABI 1), so this guest declares an incompatible mod ABI and
-    # exports the current transport signatures; the strict Layout refusal is
-    # what remains under test.
+    # A valid shared member whose declared mod ABI deliberately differs. NclRf
+    # accepts an older layout for ABI-1 guests, but an explicitly declared
+    # incompatible ABI must be refused before layout selection; the guest
+    # exports the current transport signatures.
     module = b'\0asm\x01\0\0\0'
     module += section(0, name('dylink.0') + b'\x01\x04\0\0\0\0')
     types = (b'\x04'
@@ -128,8 +127,8 @@ def check_loader(verifier, temporary):
     (directory / 'b.wasm').unlink()
     fixture = temporary / 'layout_probe'
     layout_fixture(fixture)
-    run(base + [fixture], success=False, contains=('Layout', 'built for another version'))
-    print('PASS API layout mismatch remains a distinct refusal')
+    run(base + [fixture], success=False, contains=('mod ABI 0 differs from runtime ABI 1', 'Rebuild with the matching SDK'))
+    print('PASS declared ABI mismatch is rejected before layout selection')
     manifest = {'members': [{'file': 'a.wasm', 'sha256': '0' * 64}]}
     (directory / 'manifest.json').write_text(json.dumps(manifest))
     run(base + [package], success=False, contains=('SHA-256 mismatch', 'no valid standard-library'))
