@@ -203,6 +203,7 @@ overlays=(
     nclr-dimension-221-compat
     nclr-mod-content-json-numbers
     nclr-keypad-menu-modifiers
+    nclr-touchpad-layout-numbers
 )
 patches=()
 for overlay in "${overlays[@]}"; do

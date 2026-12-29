@@ -230,6 +230,7 @@ sources = [
     root / "patches/nclr-dimension-221-compat.patch",
     root / "patches/nclr-mod-content-json-numbers.patch",
     root / "patches/nclr-keypad-menu-modifiers.patch",
+    root / "patches/nclr-touchpad-layout-numbers.patch",
     root / "patches/fabric-placement-models.patch", root / "port/hzr-fabric/inheritance.rs",
 ]
 with zipfile.ZipFile(ipa) as archive:

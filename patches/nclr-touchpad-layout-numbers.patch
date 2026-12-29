@@ -1,0 +1,122 @@
+diff --git a/crates/horizon-client-render/src/touch/touchpad.rs b/crates/horizon-client-render/src/touch/touchpad.rs
+index 8aa0942..4623ba3 100644
+--- a/crates/horizon-client-render/src/touch/touchpad.rs
++++ b/crates/horizon-client-render/src/touch/touchpad.rs
+@@ -226,8 +226,6 @@ impl Geometry {
+ #[derive(Deserialize)]
+ struct Record {
+     id: String,
+-    #[serde(flatten)]
+-    geometry: Geometry,
+     key: Option<String>,
+     label: Option<String>,
+     background: Option<String>,
+@@ -286,12 +284,17 @@ impl Layout {
+         let mut layout = Self::default();
+         let mut ids = HashSet::new();
+         for value in records {
+-            let Ok(record) = Record::deserialize(&value) else {
++            // Read coordinates as typed numbers. With serde_json/arbitrary_precision,
++            // serde(flatten) buffers long decimals as maps and drops valid buttons.
++            let Ok(geometry) = Geometry::deserialize(&value) else {
+                 continue;
+             };
+-            if !record.geometry.valid() {
++            if !geometry.valid() {
+                 continue;
+             }
++            let Ok(record) = Record::deserialize(&value) else {
++                continue;
++            };
+             let builtin = (context == Context::World)
+                 .then(|| Control::from_launcher_id(&record.id))
+                 .flatten()
+@@ -307,7 +310,7 @@ impl Layout {
+                 layout.builtins.insert(
+                     builtin as usize,
+                     Builtin {
+-                        geometry: record.geometry,
++                        geometry,
+                         options,
+                         explicit_trigger: record.trigger.is_some(),
+                         show_in_keyboard_mouse_mode: record.show_in_keyboard_mouse_mode,
+@@ -319,7 +322,7 @@ impl Layout {
+                 // Layers are stored bottom to top. The Esc is the menu's own
+                 // outline, so it sits under user-added controls.
+                 layout.custom.insert(0, Button {
+-                    geometry: record.geometry,
++                    geometry,
+                     binding: Binding::Single(Input::Key(KeyCode::Escape)),
+                     label: String::new(),
+                     background: None,
+@@ -332,7 +335,7 @@ impl Layout {
+                 && ids.insert(record.id)
+             {
+                 layout.custom.push(Button {
+-                    geometry: record.geometry,
++                    geometry,
+                     binding,
+                     label: record.label.unwrap_or_else(|| key.to_owned()),
+                     background: record
+@@ -2325,6 +2328,61 @@ mod tests {
+         assert!(!controls.touchpad_contact(4, TouchPhase::Started, [0.057, 0.066], now).consumed);
+     }
+
++    #[test]
++    fn touchpad_accepts_long_decimal_coordinates_from_launcher_profiles() {
++        // Keep these numeric spellings. A json! round trip would shorten them
++        // and mask the regression with serde_json/arbitrary_precision enabled.
++        let home = tempfile::tempdir().unwrap();
++        std::fs::write(home.path().join("touchpad.json"), br#"{
++            "version":1,"defaultsVersion":4,"buttonModesVersion":1,
++            "layouts":{
++                "inventory":[{"id":"escape","x":0.95857300000000001,
++                    "y":0.073784000000000002,"width":0.088119000000000003,"height":0.090995999999999994}],
++                "pause":[{"id":"escape","x":0.958573,"y":0.073784,
++                    "width":0.088119,"height":0.090996,"opacity":0.90000000000000002}],
++                "chat":[
++                    {"id":"custom-8cc7cd22-311f-44ee-b66c-71114804e68a","key":"keyboard",
++                     "background":"native_so/keyboard.png","trigger":"tap","x":0.73999999999999999,
++                     "y":0.14999999999999999,"width":0.074999999999999997,"height":0.074999999999999997},
++                    {"id":"custom-1fbba535-a2c2-4ce0-95af-544c58258541","key":"Esc",
++                     "background":"native_so/esc.png","trigger":"tap","x":0.87,
++                     "y":0.14999999999999999,"width":0.074999999999999997,"height":0.074999999999999997}
++                ]
++            }
++        }"#).unwrap();
++        let mut controls = TouchControls::load_ios_controller(Some(home.path()), Some("touchpad"));
++        let profile = controls.touchpad.as_ref().unwrap();
++        assert_eq!(
++            [Context::Inventory, Context::Pause, Context::Chat]
++                .map(|context| profile.layout(context).custom.len()),
++            [1, 1, 2]
++        );
++        let atlas = HudAtlas::build(&horizon_assets::resource_source::ResourceSource::directory(
++            home.path().to_owned(),
++        )).unwrap();
++        controls.viewport(844, 390);
++        let escape = Input::Key(KeyCode::Escape);
++        let now = Instant::now();
++        for (context, point, input, art) in [
++            (Context::Inventory, [0.958573, 0.073784], escape, MENU_ESCAPE),
++            (Context::Pause, [0.958573, 0.073784], escape, MENU_ESCAPE),
++            (Context::Chat, [0.74, 0.15], Input::Keyboard, "bedrock/native_so/keyboard"),
++            (Context::Chat, [0.87, 0.15], escape, MENU_ESCAPE),
++        ] {
++            controls.reset_touchpad(Some(context));
++            let mut batch = HudBatch::new([844, 390], crate::hud::GuiScale {
++                requested: 0, unicode: false,
++            });
++            controls.draw_touchpad(&mut batch, &atlas, context, controls.aspect());
++            let sprite = atlas.sprites[art];
++            assert!(batch.vertices.iter().any(|v| v.uv == [sprite.u0, sprite.v0]));
++            let start = controls.touchpad_contact(1, TouchPhase::Started, point, now);
++            assert!(start.consumed);
++            assert_eq!(start.edges, [Edge::Press(input)]);
++            controls.touchpad_contact(1, TouchPhase::Ended, point, now);
++        }
++    }
++
+     #[test]
+     fn chat_defaults_upgrade_legacy_profiles_and_preserve_explicit_empty_layouts() {
+         let legacy = Profile::parse(br#"{"version":1,"opacity":0.4}"#).unwrap();
