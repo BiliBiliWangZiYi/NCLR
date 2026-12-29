@@ -232,6 +232,7 @@ sources = [
     root / "patches/nclr-keypad-menu-modifiers.patch",
     root / "patches/nclr-touchpad-layout-numbers.patch",
     root / "patches/nclr-json-number-compat.patch",
+    root / "patches/nclr-mob-shear-tool-api.patch",
     root / "patches/fabric-placement-models.patch", root / "port/hzr-fabric/inheritance.rs",
 ]
 with zipfile.ZipFile(ipa) as archive:

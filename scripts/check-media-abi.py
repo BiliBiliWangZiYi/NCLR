@@ -29,6 +29,14 @@ def check(engine):
         ("first 1050 callbacks", digest(contract["exports"][:1050]),
          "016a391f412375bc574daec2e971253edc9034c8d4e74132e5a5ba4b552ac034"),
     ])
+    # A tool-aware shear is additive; do not disturb the published 0..2114 slots.
+    if len(contract["imports"]) > 2115:
+        checks.extend([
+            ("imports 0..2114", digest(contract["imports"][:2115]),
+             "c1ab99625e2a6721a992b44f10e769525d059f50abee85368652b0c0b16ce59e"),
+            ("tool-aware shearing", contract["imports"][2115],
+             dict(id=2115, owner="BackendMut", method="mob_shear_with_tool")),
+        ])
     methods = ("open", "poll", "seek", "analyze", "pause", "volume", "stop")
     for i, suffix in enumerate(methods, 1459):
         checks.append((suffix, contract["imports"][i], dict(id=i, owner="ClientHost", method="audio_" + suffix)))
