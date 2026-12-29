@@ -44,6 +44,7 @@ final class NCLRLauncherPageContent: NSObject {
         let model = LauncherPageModel(values: values, colors: colors, action: action)
         let host = UIHostingController(rootView: InstanceEditor(model: model))
         host.view.backgroundColor = colors["canvas"] ?? .systemBackground
+        model.presenter = host
         return host
     }
 
@@ -218,6 +219,8 @@ private struct InstanceEditor: View {
     @State private var sharedResources: Bool
     @State private var sharedKeymap: Bool
     @State private var sharedGameSettings: Bool
+    @StateObject private var gameMenu: GameMenuDraft
+    @State private var packCompatibilityMode = false
     @State private var icon: UIImage?
     @State private var photos = false
     @State private var warning = false
@@ -226,6 +229,8 @@ private struct InstanceEditor: View {
 
     init(model: LauncherPageModel) {
         self.model = model
+        _gameMenu = StateObject(wrappedValue: GameMenuDraft(
+            path: model.text("menuRoot"), skin: model.text("menuPreviewSkin"), slim: model.flag("menuPreviewSlim")))
         _name = State(initialValue: model.text("name"))
         _profile = State(initialValue: model.text("profile").isEmpty ? "native26.3" : model.text("profile"))
         _sharedResources = State(initialValue: model.flag("useSharedResources"))
@@ -240,6 +245,17 @@ private struct InstanceEditor: View {
     var body: some View {
         NavigationView {
             Form {
+                if !editing {
+                    Section {
+                        Button {
+                            model.action("importPack", [:])
+                        } label: {
+                            Label("导入整合包", systemImage: "square.and.arrow.down")
+                        }
+                        .accessibilityIdentifier("nclr.instance.importPack")
+                    }
+                }
+
                 Section {
                     HStack(spacing: 14) {
                         Group {
@@ -293,7 +309,43 @@ private struct InstanceEditor: View {
                 } footer: {
                     Text(gameSettingsSharingDescription)
                 }
+
+                Section {
+                    NavigationLink {
+                        GameMenuSettings(draft: gameMenu, presenter: model.presenter, instance: profile)
+                    } label: {
+                        HStack {
+                            Label("游戏菜单", systemImage: "rectangle.on.rectangle")
+                            Spacer()
+                            Text(gameMenu.name).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                    }
+                    .accessibilityIdentifier("nclr.instance.gameMenu")
+                } footer: {
+                    Text(gameMenu.changed ? "请先保存实例，再导出整合包。" : "自定义这个实例的游戏主界面和暂停界面。")
+                }
+
+                if editing {
+                    Section {
+                        Toggle("兼容模式", isOn: $packCompatibilityMode)
+                            .accessibilityIdentifier("nclr.instance.packCompatibilityMode")
+                        Button {
+                            model.action("exportPack", ["compatibilityMode": packCompatibilityMode])
+                        } label: {
+                            Label("导出整合包", systemImage: "square.and.arrow.up")
+                        }
+                        .disabled(gameMenu.busy || gameMenu.changed)
+                        .accessibilityIdentifier("nclr.instance.exportPack")
+                    } header: {
+                        Text("整合包")
+                    } footer: {
+                        Text(packCompatibilityMode
+                             ? "跳过模组兼容性检查，部分模组可能无法运行。"
+                             : "导出已保存的模组、资源包、光影和配置，不含存档。")
+                    }
+                }
             }
+            .onAppear { gameMenu.load() }
             .navigationTitle(editing ? "编辑实例" : "添加实例")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -305,7 +357,7 @@ private struct InstanceEditor: View {
                         if isFabric && (!editing || profile != model.text("profile")) { warning = true }
                         else { save() }
                     }
-                    .disabled(loadingIcon || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(gameMenu.busy || loadingIcon || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
             .sheet(isPresented: $photos) {
@@ -347,6 +399,7 @@ private struct InstanceEditor: View {
             "useSharedResources": sharedResources,
             "useSharedKeymap": sharedKeymap,
             "useSharedGameSettings": sharedGameSettings,
+            "menu": gameMenu.change,
             "icon": icon as Any,
         ])
     }

@@ -308,6 +308,7 @@ pub extern "C" fn horizon_ios_hardware_mouse_position(x: f64, y: f64) {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn horizon_ios_hardware_mouse_button(button: i32, pressed: i32) {
+    if button == 0 { hzr_menu::PRESSED.store(pressed != 0, Ordering::Relaxed); }
     #[cfg(target_os = "ios")]
     winit::platform::ios::send_mouse_button(button.clamp(0, 255) as u8, pressed != 0);
     #[cfg(not(target_os = "ios"))]
@@ -666,6 +667,7 @@ pub extern "C" fn horizon_ios_set_keyboard_layout(
     safe_left: f64,
     safe_right: f64,
 ) {
+    hzr_menu::safe_area([safe_left as f32, safe_top as f32, safe_right as f32, safe_bottom as f32]);
     #[cfg(target_os = "ios")]
     horizon_client::chat::set_ios_keyboard_frame(
         [top, bottom, safe_top, safe_bottom],
@@ -738,6 +740,7 @@ pub extern "C" fn horizon_ios_file_picker_done(request: u64, copied: i32) {
 /// does not deliver touches to winit's view itself.
 #[unsafe(no_mangle)]
 pub extern "C" fn horizon_ios_touch(id: u64, phase: i32, x: f64, y: f64) {
+    hzr_menu::PRESSED.store(phase <= 1, Ordering::Relaxed);
     #[cfg(target_os = "ios")]
     {
         use std::sync::atomic::{AtomicU32, Ordering};
@@ -1291,4 +1294,123 @@ pub extern "C" fn horizon_ios_forget_downloads(
         Ok(_) => std::ptr::null(),
         Err(error) => message(&error),
     }
+}
+
+/// Read or stage a menu. `activate` is only used by the launcher at a new game
+/// session. Inspecting another instance never changes the running game's menu.
+///
+/// # Safety
+/// All three inputs must be valid, NUL-terminated UTF-8 strings for this call.
+/// Release the result with horizon_ios_free_string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn horizon_ios_game_menu(
+    op: *const c_char,
+    src: *const c_char,
+    dst: *const c_char,
+) -> *mut c_char {
+    if op.is_null() || src.is_null() || dst.is_null() {
+        return std::ptr::null_mut();
+    }
+    let (Ok(op), Ok(src), Ok(dst)) = (unsafe {
+        (CStr::from_ptr(op).to_str(), CStr::from_ptr(src).to_str(), CStr::from_ptr(dst).to_str())
+    }) else { return std::ptr::null_mut() };
+    let root = std::path::Path::new(src);
+    let result = if matches!(op, "activate" | "activate-fabric") {
+        let (player, version) = dst.split_once('\n').unwrap_or(("", dst));
+        hzr_menu::activate_for(root, player, version, op == "activate-fabric");
+        hzr_menu::active().map(|m| m.info()).unwrap_or_else(|| serde_json::json!({"active":false}))
+    } else if op == "press" {
+        serde_json::json!({"queued":hzr_menu::surface::submit(src, dst)})
+    } else {
+        hzr_menu::request(op, root, std::path::Path::new(dst))
+    };
+    CString::new(result.to_string()).unwrap_or_default().into_raw()
+}
+
+/// Called by the full launcher before starting the game loop. A true result
+/// means UIKit has covered this specific frame with a custom page.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_set_menu_presenter(presenter: extern "C" fn(u64) -> bool) {
+    hzr_menu::surface::set_presenter(presenter);
+}
+
+/// Current foreground menu and available native actions. No allocation per display tick.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_menu_surface() -> u64 {
+    hzr_menu::surface::visible()
+}
+
+/// True while the last submitted HUD still has an opaque menu cover.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_menu_covered() -> bool {
+    hzr_menu::surface::covered()
+}
+
+/// Decode imported local Vorbis audio on a worker. Restrict duration, number
+/// of channels and decoded bytes independently of compressed file size.
+/// # Safety
+/// Input is a readable span of len bytes. out_len points to writable storage.
+/// The caller releases a non-null result with horizon_ios_free_menu_audio.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn horizon_ios_menu_audio(
+    input: *const u8,
+    len: usize,
+    out_len: *mut usize,
+) -> *mut u8 {
+    if input.is_null() || out_len.is_null() || len > 32 * 1024 * 1024 {
+        return std::ptr::null_mut();
+    }
+    let bytes = unsafe { std::slice::from_raw_parts(input, len) };
+    let Some(data) = std::panic::catch_unwind(|| menu_vorbis(bytes)).ok().flatten() else {
+        return std::ptr::null_mut();
+    };
+    unsafe { *out_len = data.len() };
+    Box::into_raw(data.into_boxed_slice()).cast()
+}
+
+/// # Safety
+/// Pass exactly the pointer and length returned by horizon_ios_menu_audio, once.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn horizon_ios_free_menu_audio(data: *mut u8, len: usize) {
+    if !data.is_null() {
+        unsafe { drop(Box::from_raw(std::ptr::slice_from_raw_parts_mut(data, len))) };
+    }
+}
+
+fn menu_vorbis(bytes: &[u8]) -> Option<Vec<u8>> {
+    use symphonia::core::{audio::SampleBuffer, io::MediaSourceStream, probe::Hint};
+    if !bytes.starts_with(b"OggS") { return None }
+    let stream = MediaSourceStream::new(Box::new(std::io::Cursor::new(bytes.to_vec())), Default::default());
+    let mut reader = symphonia::default::get_probe()
+        .format(&Hint::new(), stream, &Default::default(), &Default::default()).ok()?.format;
+    let track = reader.default_track()?;
+    let id = track.id;
+    let rate = track.codec_params.sample_rate?;
+    if !(8000..=96000).contains(&rate) { return None }
+    let mut decoder = symphonia::default::get_codecs().make(&track.codec_params, &Default::default()).ok()?;
+    let mut wav = b"RIFF....WAVEfmt \x10\0\0\0\x01\0\x01\0".to_vec();
+    wav.extend(rate.to_le_bytes());
+    wav.extend((rate * 2).to_le_bytes());
+    wav.extend(b"\x02\0\x10\0data....");
+    let cap = (rate as usize * 2 * 480).min(48 * 1024 * 1024);
+    for _ in 0..100_000 {
+        let Ok(packet) = reader.next_packet() else { break };
+        if packet.track_id() != id { continue }
+        let decoded = decoder.decode(&packet).ok()?;
+        let spec = *decoded.spec();
+        let channels = spec.channels.count();
+        if spec.rate != rate || !(1..=8).contains(&channels) || decoded.capacity() > 65536 { return None }
+        let mut buffer = SampleBuffer::<i16>::new(decoded.capacity() as u64, spec);
+        buffer.copy_interleaved_ref(decoded);
+        for chunk in buffer.samples().chunks_exact(channels) {
+            let x = chunk.iter().map(|v| i32::from(*v)).sum::<i32>() / channels as i32;
+            wav.extend((x as i16).to_le_bytes());
+        }
+        if wav.len() >= cap { break }
+    }
+    let n = u32::try_from(wav.len()).ok()?;
+    if n <= 44 { return None }
+    wav[4..8].copy_from_slice(&(n - 8).to_le_bytes());
+    wav[40..44].copy_from_slice(&(n - 44).to_le_bytes());
+    Some(wav)
 }

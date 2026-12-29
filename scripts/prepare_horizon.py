@@ -87,6 +87,7 @@ def sources(crates):
     data[client + "polymer.rs"] = (fabric / "polymer.rs").read_bytes()
     data[remote + "fabric_runtime.rs"] = (fabric / "game_runtime.rs").read_bytes()
     render = "crates/horizon-client-render/src/"
+    directory("port/menu-background", render + "gfx/panorama")
     directory("assets/bedrock-touch", render + "touch/assets")
     for folder in ("controller", "ui"):
         directory("assets/controlify/" + folder, render + "controlify_assets/" + folder)

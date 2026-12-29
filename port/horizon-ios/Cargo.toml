@@ -11,6 +11,8 @@ crate-type = ["staticlib"]
 path = "src/lib.rs"
 
 [dependencies]
+symphonia = { version = "0.5", default-features = false, features = ["ogg", "vorbis"] }
+hzr-menu = { path = "../hzr-menu" }
 horizon-core = { path = "../horizon-core" }
 horizon-client = { path = "../horizon-client", default-features = false, features = ["audio", "friends", "horizon-extras"] }
 horizon-client-lib = { path = "../horizon-client-lib", default-features = false }

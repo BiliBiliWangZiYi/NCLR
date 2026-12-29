@@ -72,7 +72,8 @@ nclr_compile_ios_sources() {
         # Library compilation supplies @objc symbols alongside Objective-C main.
         local swift_sources=("$ROOT/ios/NCLRSidebar.swift")
         if nclr_uses_swift_page_content "$source"; then
-            swift_sources+=("$ROOT/ios/NCLRLauncherPageContent.swift" "$ROOT/ios/NCLRHomeAppearance.swift")
+            swift_sources+=("$ROOT/ios/NCLRLauncherPageContent.swift" "$ROOT/ios/NCLRGameMenu.swift" "$ROOT/ios/NCLRHomeAppearance.swift")
+            swift_sources+=("$ROOT"/ios/NCLRMenu*.swift)
             swift_sources+=("$ROOT/ios/NCLRSemanticCore.swift" "$ROOT/ios/NCLRModelSettings.swift" "$ROOT/ios/NCLRSemanticReview.swift"
                 "$ROOT/ios/NCLRSemanticProgress.swift" "$ROOT/ios/NCLRConversionActivity.swift")
         fi
@@ -103,11 +104,19 @@ nclr_compile_ios_sources() {
         IOS_LINKER=(xcrun --sdk "$SDK_NAME" swiftc -sdk "$SDK" -target "$IOS_TARGET")
     fi
 
+    if grep -Fq '#import "NCLRInstancePack.h"' "$source"; then
+        nclr_native_compile clang -target "$IOS_TARGET" -isysroot "$SDK" \
+            -fobjc-arc -O2 -c "$ROOT/ios/NCLRInstancePack.m" -o "$objects/NCLRInstancePack.o"
+        IOS_OBJECTS+=("$objects/NCLRInstancePack.o")
+    fi
     if grep -Fq '#import "NCLRSkyIsland.h"' "$source"; then
         nclr_native_compile clang++ -target "$IOS_TARGET" -isysroot "$SDK" \
             -fobjc-arc -std=c++17 -O3 -c "$ROOT/ios/NCLRSkyIsland.mm" -o "$objects/NCLRSkyIsland.o"
         IOS_OBJECTS+=("$objects/NCLRSkyIsland.o")
-        IOS_LINKER+=(-lc++ -lz)
+        IOS_LINKER+=(-lc++)
+    fi
+    if grep -Eq '#import "(NCLRSkyIsland|NCLRInstancePack)\.h"' "$source"; then
+        IOS_LINKER+=(-lz)
     fi
 
     if grep -Eq '^[[:space:]]*#[[:space:]]*import[[:space:]]+"NCLRResourceDownloader[.]h"' "$source"; then
@@ -287,4 +296,40 @@ PY
         grep -Fq '/WidgetKit.framework/WidgetKit' "$scratch/widget-libs.txt"
         grep -Fq '/ActivityKit.framework/ActivityKit' "$scratch/widget-libs.txt"
     fi
+}
+
+nclr_verify_instance_pack() {
+    local symbols="$1" strings_file="$2" plist="$3" executable="$4" marker
+    # SwiftUI calls are framework imports. The defined-symbol and string
+    # tables alone do not reliably include these on every Xcode version.
+    xcrun nm -u "$executable" | xcrun swift-demangle > "$symbols.imports"
+    grep -Fq 'SwiftUI.View.glassEffect' "$symbols.imports"
+    grep -Fq 'SwiftUI.Glass.interactive' "$symbols.imports"
+    for marker in _horizon_ios_set_menu_presenter _horizon_ios_menu_surface _horizon_ios_menu_covered \
+        _horizon_ios_menu_audio _horizon_ios_free_menu_audio \
+        '_OBJC_CLASS_$_NCLRPlayerSkin' '_OBJC_CLASS_$_NCLRMenuRuntime' '_OBJC_CLASS_$_NCLRMenuWindow' _horizon_ios_game_menu _NCLRGameMenuDirectory _NCLRCommitGameMenu; do
+        grep -Fq "$marker" "$symbols"
+    done
+    for marker in nclr.menu.import nclr.menu.importFolder; do
+        grep -Fxq "$marker" "$strings_file"
+    done
+    for marker in menu_background_image activate-fabric nclr.menu.studio.backgrounds 'animateMenuParallax:' \
+        nclr.menu.studio.open nclr.menu.studio.preview nclr.menu.studio.save nclr.menu.studio.inspector \
+        nclr.menu.texture.tile nclr.menu.texture.slice nclr.menu.preview.profile \
+        'prepareSurface:inScene:' 'addTo:skin:slim:spreadArms:' nclr.skin.outer. \
+        'configure:root:player:version:skin:fabric:' customization/studio-fabric.json nine_slice_custom_background \
+        nclr.menu.escape customization/studio.json nclr.instance.gameMenu nclr.menu.export nclr.menu.enabled nclr.menu.remove; do
+        grep -Fq "$marker" "$strings_file"
+    done
+    plutil -extract UTExportedTypeDeclarations xml1 -o - "$plist" | grep -Fq 'dev.zrxmaxlnx.nclrmenu'
+    plutil -extract UTImportedTypeDeclarations xml1 -o - "$plist" | grep -Fq 'dev.zrxmaxlnx.fancymenu-profile'
+    for marker in _NCLRCreateInstancePack _NCLRStageInstancePack _NCLRPackBackgroundIndex \
+        '-[NCLRStore installInstancePack:stagedAt:]' '-[NCLRVersionsController importPackTapped]' \
+        '-[NCLRVersionsController exportPackForVersion:compatibilityMode:]'; do
+        grep -Fq -- "$marker" "$symbols"
+    done
+    for marker in nclr-pack.json menuBackgrounds faceOrder configFiles cubemap nclr.instance.importPack nclr.instance.exportPack nclr.instance.packCompatibilityMode; do
+        grep -Fq -- "$marker" "$strings_file"
+    done
+    plutil -extract UTExportedTypeDeclarations xml1 -o - "$plist" | grep -Fq 'dev.zrxmaxlnx.nclrpack'
 }

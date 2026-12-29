@@ -1,0 +1,231 @@
+diff --git a/crates/horizon-client-render/src/hud/game_menu.rs b/crates/horizon-client-render/src/hud/game_menu.rs
+index f77f1d2..299b956 100644
+--- a/crates/horizon-client-render/src/hud/game_menu.rs
++++ b/crates/horizon-client-render/src/hud/game_menu.rs
+@@ -1,7 +1,25 @@
+ //! Rendering side of the instance menu. Only named, validated local images
+ //! enter the atlas. The same computed button bounds drive every input path.
+ use super::{HudAtlas, HudBatch, rgba};
+-pub use hzr_menu::{active, insets};
++pub use hzr_menu::{insets, surface};
++
++// Let the shell install its opaque canvas before Metal can present the HUD.
++// Keep the widget tree, action filters and atlas patches intact. Only cover
++// a screen the shell actually took over, never native dialogs or opt-outs.
++pub fn cover_if_presented(batch: &mut HudBatch, atlas: &HudAtlas) {
++    if surface::prepare_overlay() {
++        batch.fill_native(
++            atlas,
++            [0., 0., batch.width.ceil(), batch.height.ceil()],
++            rgba(23, 23, 26, 255),
++            super::Blend::Alpha,
++        );
++    }
++}
++
++pub fn active() -> Option<std::sync::Arc<hzr_menu::Bundle>> {
++    hzr_menu::active().filter(|m| !m.layout.live)
++}
+ 
+ pub fn images(out: &mut Vec<(String, u32, u32, Vec<u8>)>) {
+     let Some(menu) = active() else { return };
+diff --git a/crates/horizon-client-render/src/widgets.rs b/crates/horizon-client-render/src/widgets.rs
+index 29a6134..33d93b5 100644
+--- a/crates/horizon-client-render/src/widgets.rs
++++ b/crates/horizon-client-render/src/widgets.rs
+@@ -1033,6 +1033,7 @@ pub fn narrating() -> bool {
+ /// drawn (an overlay over the screen under it) is the one narrated. So are the
+ /// jobs declared before it: a popup's buried buttons can't be pressed.
+ pub fn begin_screen(info: impl FnOnce() -> ScreenInfo) {
++    hzr_menu::surface::begin(0);
+     ACTIONS.with_borrow_mut(|(current, _)| current.clear());
+     if NARRATING.get() {
+         NARRATION.with_borrow_mut(|(current, _)| {
+diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
+index 4f8d154..33622d1 100644
+--- a/crates/horizon-client/src/game.rs
++++ b/crates/horizon-client/src/game.rs
+@@ -8638,6 +8638,7 @@ impl Game<'_> {
+     /// Render the frame, then its two moments after that: `render_frame_post` whatever
+     /// became of it, `flip_frame` once it was presented.
+     fn render_and_flip(&mut self, elapsed: Duration) -> Result<bool> {
++        horizon_client::hud::game_menu::surface::begin(0);
+         let rendered = match self.render() {
+             // The callback can fire during this frame; rebuild on
+             // the next redraw rather than exiting on its error.
+@@ -8649,6 +8650,8 @@ impl Game<'_> {
+             horizon_client::gfx::safe_start::clear(&Self::options_path());
+         }
+         if rendered {
++            // A skipped frame must not dismiss the overlay or transfer input.
++            horizon_client::hud::game_menu::surface::end();
+             // The submit thread may still hold the frame: a listener hears it after the
+             // present, and with none the next frame keeps overlapping it.
+             if mod_api::__private::listened(mod_api::HookId::FlipFrame)
+@@ -9862,8 +9865,10 @@ impl Game<'_> {
+         }
+         self.resolve_inline_profiles(&hud.inline_profiles);
+         if let Some((frame, style, logo)) = reload {
++            horizon_client::hud::game_menu::surface::begin(0);
+             frame.draw(&mut hud, &self.gui.atlas, &style, &logo);
+         }
++        horizon_client::hud::game_menu::cover_if_presented(&mut hud, &self.gui.atlas);
+         hud
+     }
+ 
+@@ -11392,6 +11397,19 @@ impl Game<'_> {
+                     self.mapped_key_event(key, event.state == ElementState::Pressed, event.repeat)?;
+                 }
+                 WindowEvent::RedrawRequested => {
++                    if let Some((page, id, address)) = horizon_client::hud::game_menu::surface::take()
++                        && self.pending_entry.is_none() && self.pending_save.is_none()
++                        && self.server_packs.prompt.is_none()
++                    {
++                        if page == 2 {
++                            self.instance_pause_press(&id)?;
++                        } else if self.screen == Screen::Playing
++                            && let Some(title) = self.title.as_mut()
++                            && let Some(action) = title.instance_menu_press(&id, &address)
++                        {
++                            self.title_action(event_loop, action)?;
++                        }
++                    }
+                     horizon_client::spans::time("recover_device", || self.recover_device())?;
+                     self.observe_fullscreen();
+                     self.sync_ime();
+diff --git a/crates/horizon-client/src/game/interface/screens.rs b/crates/horizon-client/src/game/interface/screens.rs
+index dad43c9..3778c8e 100644
+--- a/crates/horizon-client/src/game/interface/screens.rs
++++ b/crates/horizon-client/src/game/interface/screens.rs
+@@ -523,6 +523,7 @@ impl Game<'_> {
+         if let Some(m) = &menu { horizon_client::hud::game_menu::draw(batch, atlas, m, true); }
+         let title = Text::translate("menu.game", &[]);
+         widgets::begin_screen(|| ScreenInfo::new("pause", title.plain()));
++        horizon_client::hud::game_menu::surface::begin(2);
+         let tw = atlas.font.width_text(&title);
+         batch.text_styled(
+             atlas,
+@@ -555,6 +556,9 @@ impl Game<'_> {
+                 (14, Some((label, _))) => label.clone(),
+                 _ => Text::translate(key, &[]),
+             };
++            if active {
++                horizon_client::hud::game_menu::surface::allow(menu_pause_id(key, id).unwrap_or(""));
++            }
+             let agent_id = pause_button_agent_id(key, id);
+             let action = match id {
+                 0 => Some(horizon_client::widgets::Action::Back),
+@@ -665,6 +669,16 @@ impl Game<'_> {
+             ui::tooltip(batch, atlas, &lines, cursor);
+         }
+     }
++    pub(super) fn instance_pause_press(&mut self, name: &str) -> Result<()> {
++        if self.screen == Screen::Paused && self.title.is_none() {
++            let layout = self.pause_layout(640., 360.);
++            if let Some(b) = layout.buttons.iter().find(|b| b.5
++                && !self.pause_button_removed(b.3, b.4) && menu_pause_id(b.3, b.4) == Some(name)) {
++                self.execute_pause_action(b.4)?;
++            }
++        }
++        Ok(())
++    }
+     pub(super) fn execute_pause_action(&mut self, hit: u8) -> Result<()> {
+         match hit {
+             0 => {
+diff --git a/crates/horizon-client/src/game/interface/startup_menu.rs b/crates/horizon-client/src/game/interface/startup_menu.rs
+index f2878d8..daa1643 100644
+--- a/crates/horizon-client/src/game/interface/startup_menu.rs
++++ b/crates/horizon-client/src/game/interface/startup_menu.rs
+@@ -1288,7 +1288,16 @@ impl Loading {
+                 }
+                 self.apply_menu_settings();
+             }
+-            WindowEvent::RedrawRequested => self.draw(),
++            WindowEvent::RedrawRequested => {
++                if let Some((1, id, address)) = horizon_client::hud::game_menu::surface::take()
++                    && !self.menu.options_open && self.menu.pending.is_none() && self.menu.win.is_none()
++                    && let Some(t) = self.menu.title.as_mut()
++                    && let Some(action) = t.instance_menu_press(&id, &address)
++                {
++                    self.menu_action(event_loop, action);
++                }
++                self.draw();
++            }
+             WindowEvent::ModifiersChanged(modifiers) => self.menu.modifiers = modifiers.state(),
+             // `PackSelectionScreen.onFilesDrop`: a drop on the Resource Packs or
+             // Data Packs screen; every other screen ignores it.
+diff --git a/crates/horizon-client/src/game/runtime/loading_screen.rs b/crates/horizon-client/src/game/runtime/loading_screen.rs
+index f8a8950..d9a3ddf 100644
+--- a/crates/horizon-client/src/game/runtime/loading_screen.rs
++++ b/crates/horizon-client/src/game/runtime/loading_screen.rs
+@@ -405,15 +405,23 @@ impl Loading {
+             return;
+         };
+         let mut batch = HudBatch::new(size, self.settings.gui_scale_inputs());
++        horizon_client::hud::game_menu::surface::begin(0);
+         self.draw_menu(&mut batch);
+         self.menu.frame_drawn((batch.width, batch.height));
++        if let Some(gui) = &self.gui {
++            horizon_client::hud::game_menu::cover_if_presented(&mut batch, &gui.atlas);
++        }
+         let mut frame = loading_frame(&batch);
+         frame.yaw = self.panorama_rotation.update(
+             self.started.elapsed().as_secs_f32(),
+             self.settings.file.double("panoramaScrollSpeed") as f32,
+         );
+         if let Some(renderer) = &mut self.renderer {
+-            match renderer.render(&frame) {
++            let result = renderer.render(&frame);
++            if matches!(result, Ok(true)) {
++                horizon_client::hud::game_menu::surface::end();
++            }
++            match result {
+                 Ok(true) if self.gui.is_some() && self.menu.pending.is_none() => {
+                     self.title_drawn = true;
+                     #[cfg(target_os = "ios")]
+diff --git a/crates/horizon-client/src/title.rs b/crates/horizon-client/src/title.rs
+index a615274..7b3400f 100644
+--- a/crates/horizon-client/src/title.rs
++++ b/crates/horizon-client/src/title.rs
+@@ -3248,6 +3248,21 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
+             self.focused_button = None;
+         }
+     }
++    /// Re-resolve on the current, mod-filtered screen. The shell cannot
++    /// submit a button number, bypass a disabled entry, or run a script.
++    pub fn instance_menu_press(&mut self, id: &str, address: &str) -> Option<Action> {
++        if !matches!(self.mode, Mode::Main) || self.preparing {
++            return None;
++        }
++        let b = self.buttons(640., 360.).into_iter()
++            .find(|b| b.enabled && b.agent_id == Some(id))?;
++        if !address.is_empty() {
++            return if id == "multiplayer" && self.allows_multiplayer {
++                self.direct_join(address)
++            } else { None };
++        }
++        Some(self.click_action(b.x, b.y, (640., 360.), Some(b.id)))
++    }
+     fn click_action(&mut self, x: f32, y: f32, (w, h): (f32, f32), hit: Option<u8>) -> Action {
+         if matches!(self.mode, Mode::CreatePreset { .. }) {
+             if let Some(94 | 95) = hit {
+diff --git a/crates/horizon-client/src/title/draw.rs b/crates/horizon-client/src/title/draw.rs
+index bc90199..739de50 100644
+--- a/crates/horizon-client/src/title/draw.rs
++++ b/crates/horizon-client/src/title/draw.rs
+@@ -989,9 +989,15 @@ impl Title {
+                 phases,
+             ),
+         }
++        if matches!(self.mode, Mode::Main) && !self.preparing {
++            crate::hud::game_menu::surface::begin(1);
++        }
+         // The hovered button's `Tooltip`, drawn once the widgets are.
+         let mut button_tooltip = None;
+         for b in self.buttons(w, h) {
++            if b.enabled && matches!(self.mode, Mode::Main) {
++                crate::hud::game_menu::surface::allow(b.agent_id.unwrap_or(""));
++            }
+             crate::widgets::record_with_id(
+                 b.agent_id,
+                 &b.label,

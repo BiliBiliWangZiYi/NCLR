@@ -112,6 +112,9 @@ if grep -Fq 'moreServerVersionsChanged:' "$SOURCE"; then
     cmp "$ROOT/tools/multiversion/MIT-minecraft-data.txt" "$APP/MIT-minecraft-data.txt"
 fi
 # The preference getter may be inlined in the release build.
+if grep -Fq 'NCLRCreateInstancePack' "$SOURCE"; then
+    nclr_verify_instance_pack "$UPLOAD/symbols.txt" "$UPLOAD/strings.txt" "$APP/Info.plist" "$EXECUTABLE"
+fi
 grep -Fq 'offline_access XboxLive.signin' "$UPLOAD/strings.txt"
 grep -Fq ':microsoft-refresh' "$UPLOAD/strings.txt"
 grep -Fq ':microsoft-access' "$UPLOAD/strings.txt"

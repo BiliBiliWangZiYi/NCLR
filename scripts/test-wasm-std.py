@@ -12,7 +12,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE_CRATE_OVERLAYS = (
-    "nclr-voice", "hzr-p2p", "hzr-pack", "hzr-fetch", "hzr-device", "hzr-download", "hzr-community", "hzr-bytecode", "hzr-java-runtime", "hzr-fabric-runtime",
+    "nclr-voice", "hzr-p2p", "hzr-menu", "hzr-pack", "hzr-fetch", "hzr-device", "hzr-download", "hzr-community", "hzr-bytecode", "hzr-java-runtime", "hzr-fabric-runtime",
     "hzr-export", "hzr-export-behaviour", "hzr-export-blocks", "hzr-export-commands",
     "hzr-export-creative", "hzr-export-entity", "hzr-export-gameplay", "hzr-export-items",
     "hzr-export-mob", "hzr-export-models", "hzr-export-registries", "hzr-export-render",
@@ -218,6 +218,9 @@ def check_preparation():
             paths.extend(p for p in (horizon / relative).rglob('*') if p.is_file())
         # Compare every patched integration point as well as the copied modules.
         reverse_patches = (
+            'nclr-menu-backgrounds',
+            'nclr-menu-studio',
+            'nclr-game-menu',
             'nclr-revert-sift-wasm-goal-effects',
             'nclr-voice',
             'nclr-sift-mod-api',
@@ -335,6 +338,7 @@ def check_preparation():
                          'fabric_items/wire-1.21.1.txt', 'fabric_items/registry.rs', 'fabric_items/assets.rs', 'fabric_items/states.rs', 'fabric_items/screens.rs', 'fabric_items/runtime.rs', 'polymer.rs', 'game/network/remote/fabric_runtime.rs', 'game/network/remote/fabric_item_tests.rs')]
         fabric_files.extend(sorted((horizon / 'crates/horizon-client/src/fabric_items/runtime').rglob('*.rs')))
         paths.extend(fabric_files)
+        paths.append(horizon / "crates/horizon-client-render/src/gfx/panorama/custom.rs")
         paths.extend(horizon / 'crates' / name for name in (
             'hzr-export/src/models.rs', 'hzr-export/src/mod_layers.rs',
             'hzr-bytecode/src/classfile.rs', 'hzr-bytecode/src/lib.rs', 'hzr-bytecode/src/flow.rs', 'hzr-bytecode/src/mixin.rs',
@@ -352,6 +356,7 @@ def check_preparation():
         run(['bash', 'scripts/prepare-horizon.sh'], env=env)
         assert before == {path: (path.read_bytes(), path.stat().st_mtime_ns) for path in paths}
         shutil.rmtree(horizon / 'crates/horizon-client-render/src/controlify_assets')
+        (horizon / 'crates/horizon-client-render/src/gfx/panorama/custom.rs').unlink()
         env['GIT_CEILING_DIRECTORIES'] = str(horizon.parent)
         for path in reversed(fabric_files):
             path.unlink()

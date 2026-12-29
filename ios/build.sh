@@ -206,6 +206,9 @@ if nclr_uses_swift_sidebar "$MAIN_SOURCE"; then
             grep -Fq 'wss://nclauncher.top/direct/v1' "$OUT/launcher-strings.txt"
         fi
         if grep -Fq 'prepareDirectoryForVersion:' "$MAIN_SOURCE"; then
+            if grep -Fq 'NCLRCreateInstancePack' "$MAIN_SOURCE"; then
+                nclr_verify_instance_pack "$OUT/launcher-symbols.txt" "$OUT/launcher-strings.txt" "$INFO_PLIST" "$APP/$APP_NAME"
+            fi
             for symbol in '-[NCLRStore prepareDirectoryForVersion:]' '-[NCLRStore updateVersion:' \
                           '-[NCLRStore addVersionNamed:' '-[NCLRStore deleteVersion:]' \
                           '-[NCLRStore moveVersionFrom:to:]' 'makeInstanceEditorWithValues:colors:action:' \

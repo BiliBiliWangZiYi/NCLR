@@ -5,7 +5,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PIN="2da1c007d805b4090fc10812762944a3d1a59667"
 crates=(
-    nclr-voice hzr-p2p hzr-pack hzr-fetch hzr-device hzr-download hzr-community hzr-bytecode hzr-java-runtime hzr-fabric-runtime hzr-export \
+    nclr-voice hzr-p2p hzr-menu hzr-pack hzr-fetch hzr-device hzr-download hzr-community hzr-bytecode hzr-java-runtime hzr-fabric-runtime hzr-export \
     hzr-export-behaviour hzr-export-blocks hzr-export-commands hzr-export-creative \
     hzr-export-entity hzr-export-gameplay hzr-export-items hzr-export-mob \
     hzr-export-models hzr-export-registries hzr-export-render hzr-export-shapes \
@@ -117,6 +117,9 @@ overlays=(
     nclr-sift-mod-api
     nclr-voice
     nclr-revert-sift-wasm-goal-effects
+    nclr-game-menu
+    nclr-menu-studio
+    nclr-menu-backgrounds
 )
 
 exec python3 "$ROOT/scripts/prepare_horizon.py" "$@" --pin "$PIN" \

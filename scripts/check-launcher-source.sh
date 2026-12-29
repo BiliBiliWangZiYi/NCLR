@@ -83,6 +83,49 @@ if nclr_uses_swift_page_content "$MAIN_SOURCE"; then
     plutil -lint "$ROOT/ios/Info-launcher.plist" >/dev/null
     grep -Fq 'if page == "mods" || page == "pack"' "$ROOT/ios/NCLRLauncherPageContent.swift"
     grep -Fq 'model.action("delete", ["index": row.index, "id": row.id])' "$ROOT/ios/NCLRLauncherPageContent.swift"
+    grep -Fq 'model.action("exportPack", ["compatibilityMode": packCompatibilityMode])' "$ROOT/ios/NCLRLauncherPageContent.swift"
+    grep -Fq 'model.action("importPack", [:])' "$ROOT/ios/NCLRLauncherPageContent.swift"
+    grep -Fq 'nclr.instance.gameMenu' "$ROOT/ios/NCLRLauncherPageContent.swift"
+    grep -Fq 'nclr.menu.studio.open' "$ROOT/ios/NCLRGameMenu.swift"
+    for marker in nclr.menu.studio.preview nclr.menu.studio.save nclr.menu.studio.inspector nclr.menu.studio.backgrounds; do
+        grep -Fq "$marker" "$ROOT/ios/NCLRMenuStudio.swift"
+    done
+    grep -Fq 'nclr.menu.texture.slice' "$ROOT/ios/NCLRMenuInspector.swift"
+    grep -Fq 'byTiling:' "$ROOT/ios/NCLRMenuTexture.swift"
+    test -s "$ROOT/ios/NCLRMenuParallax.swift"
+    for marker in 'parallax.track(' 'parallax.sample(' 'animateMenuParallax(' 'parallax.pause()'; do
+        grep -Fq "$marker" "$ROOT/ios/NCLRMenuCanvas.swift"
+    done
+    grep -Fq 'customization/studio-fabric.json' "$ROOT/ios/NCLRMenuDocument.swift"
+    grep -Fq 'customization/studio-fabric.json' "$ROOT/port/hzr-menu/src/studio.rs"
+    grep -Fq 'fabric:NCLRStore.shared.javaNativeServer' "$MAIN_SOURCE"
+    grep -Fq '@objc(configure:root:player:version:skin:fabric:)' "$ROOT/ios/NCLRMenuRuntime.swift"
+    grep -Fq 'horizon_ios_menu_surface' "$ROOT/ios/NCLRMenuRuntime.swift"
+    grep -Fq 'horizon_ios_set_menu_presenter(NCLRPrepareMenuSurface)' "$MAIN_SOURCE"
+    grep -Fq '@objc(prepareSurface:inScene:)' "$ROOT/ios/NCLRMenuRuntime.swift"
+    grep -Fq 'content.glassEffect(' "$ROOT/ios/NCLRMenuChrome.swift"
+    grep -Fq 'shape.fill(.ultraThinMaterial)' "$ROOT/ios/NCLRMenuChrome.swift"
+    grep -Fq 'PlayerSkin.add(' "$ROOT/ios/NCLRMenuMedia.swift"
+    grep -Fq '[NCLRPlayerSkin addTo:' "$MAIN_SOURCE"
+    grep -Fq '@objc(NCLRPlayerSkin)' "$ROOT/ios/NCLRMenuSkin.swift"
+    grep -Fq '[NCLRMenuRuntime tick:' "$MAIN_SOURCE"
+    grep -Fq 'GameMenuSettings(draft: gameMenu, presenter: model.presenter, instance: profile)' "$ROOT/ios/NCLRLauncherPageContent.swift"
+    for marker in '"nclr.menu.import"' '"nclr.menu.importFolder"' 'draft.pick(.file,' 'draft.pick(.folder,' \
+        'forOpeningContentTypes: [.item], asCopy: true' 'forOpeningContentTypes: [.folder], asCopy: false'; do
+        grep -Fq "$marker" "$ROOT/ios/NCLRGameMenu.swift"
+    done
+    grep -Fq 'NCLRCommitGameMenu(home, menu)' "$MAIN_SOURCE"
+    grep -Fq 'horizon_ios_game_menu(NCLRStore.shared.javaNativeServer ? "activate-fabric" : "activate"' "$MAIN_SOURCE"
+    test -s "$ROOT/ios/NCLRInstancePack.h"
+    test -s "$ROOT/ios/NCLRInstancePack.m"
+    grep -Fq 'NCLRCreateInstancePack' "$MAIN_SOURCE"
+    grep -Fq 'NCLRStageInstancePack' "$MAIN_SOURCE"
+    grep -Fq 'NCLRLocalModInfo, NCLRReadGameMenu, error' "$MAIN_SOURCE"
+    for marker in menuBackgrounds faceOrder configFiles NCLRPackBackgroundIndex 'absent isSubsetOfSet:optional'; do
+        grep -Fq "$marker" "$ROOT/ios/NCLRInstancePack.m"
+    done
+    grep -Fq 'installInstancePack:info stagedAt:stage' "$MAIN_SOURCE"
+    grep -Fq 'dev.zrxmaxlnx.nclrpack' "$ROOT/ios/Info-launcher.plist"
     grep -Fq -- '- (void)confirmDeleteOfFile:(NSString *)identifier atIndex:(NSInteger)index' "$MAIN_SOURCE"
     grep -Fq '[NSFileManager.defaultManager removeItemAtPath:path error:&problem]' "$MAIN_SOURCE"
 fi
