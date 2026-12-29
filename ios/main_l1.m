@@ -7155,7 +7155,7 @@ static NSArray<NSDictionary *> *NCLRLauncherVersionRows(BOOL home) {
     [store.versions enumerateObjectsUsingBlock:^(NCLRVersion *version, NSUInteger index, BOOL *stop) {
         BOOL current = [version.identifier isEqualToString:store.selectedVersion];
         NSString *detail = version.javaProfile
-            ? [NSString stringWithFormat:@"Fabric%@ · 仅多人游戏", version.gameVersion] : @"Native26.3";
+            ? [NSString stringWithFormat:@"Fabric%@ · 单人及多人游戏", version.gameVersion] : @"Native26.3";
         if (!home) detail = [detail stringByAppendingFormat:@"\n%@ · %@ · %@",
             version.useSharedResources ? @"共享资源" : @"独立资源",
             version.useSharedKeymap ? @"共享按键" : @"独立按键",
@@ -7962,7 +7962,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     [self.view addSubview:self.sceneView];
     [self hostPage:@"home" values:@{
         @"title": selected.name ?: @"Native26.3",
-        @"subtitle": store.javaNativeServer ? [NSString stringWithFormat:@"Fabric%@ · 仅多人游戏", selected.gameVersion]
+        @"subtitle": store.javaNativeServer ? [NSString stringWithFormat:@"Fabric%@ · 单人及多人游戏", selected.gameVersion]
             : @"Native26.3 · 单人及多人游戏",
         @"playerView": stage,
         @"appearancePreview": @(self.appearancePreview),

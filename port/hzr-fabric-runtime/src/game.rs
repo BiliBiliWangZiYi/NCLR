@@ -29,7 +29,6 @@ const RESOLVABLE_PROFILE: &str = "net/minecraft/world/item/component/ResolvableP
 const ENTITY_SOURCE: &str = "net/minecraft/network/chat/contents/data/EntityDataSource";
 const BLOCK_SOURCE: &str = "net/minecraft/network/chat/contents/data/BlockDataSource";
 const STORAGE_SOURCE: &str = "net/minecraft/network/chat/contents/data/StorageDataSource";
-const SERIALIZATION_CODEC: &str = "com/mojang/serialization/Codec";
 const NBT_PATH: &str = "net/minecraft/commands/arguments/NbtPathArgument$NbtPath";
 
 fn identifier_path(id: &str) -> &str {
@@ -115,22 +114,6 @@ fn data_source_field(vm: &Vm, value: Value) -> Result<Option<(&'static str, Stri
         _ => None,
     })
 }
-fn json_or_string(vm: &Vm, value: Value) -> Result<String> {
-    match vm.kind(value).ok() {
-        Some("java/lang/String") => Ok(vm.text(value)?.to_owned()),
-        Some("com/google/gson/JsonPrimitive") => {
-            let raw = vm.text(value)?.to_owned();
-            match serde_json::from_str::<serde_json::Value>(&raw) {
-                Ok(serde_json::Value::String(text)) => Ok(text),
-                Ok(serde_json::Value::Number(number)) => Ok(number.to_string()),
-                Ok(serde_json::Value::Bool(value)) => Ok(value.to_string()),
-                _ => Err("expected string input".into()),
-            }
-        }
-        _ => Err("expected string input".into()),
-    }
-}
-
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Stack {
     pub id: String,
@@ -221,14 +204,6 @@ pub(super) fn field(vm: &mut Vm, m: &Method) -> Result<Option<Value>> {
         )?,
         (ATLAS_SPRITE, "DEFAULT_ATLAS") => {
             vm.intern("net/minecraft/resources/Identifier", "minecraft:blocks")?
-        }
-        (
-            "net/minecraft/commands/arguments/selector/EntitySelector",
-            "COMPILABLE_CODEC",
-        ) => {
-            let codec = vm.alloc(SERIALIZATION_CODEC)?;
-            vm.set(codec, "#string_only", I(1))?;
-            codec
         }
         _ => return Ok(None),
     };
@@ -849,11 +824,6 @@ pub(super) fn binding(
             }
             component
         }
-        (COMPILABLE, "codec", [compiler]) => {
-            let codec = vm.alloc(SERIALIZATION_CODEC)?;
-            vm.set(codec, "#compiler", *compiler)?;
-            codec
-        }
         (COMPILABLE, "source", []) => {
             if let Some(source) = vm.obj(o)?.get("#source") {
                 source
@@ -878,35 +848,6 @@ pub(super) fn binding(
                 hash.wrapping_mul(31).wrapping_add(i32::from(unit))
             });
             I(hash)
-        }
-        (SERIALIZATION_CODEC, "parse", [_, input]) => {
-            if let Some(compiler) = vm.obj(o)?.get("#compiler") {
-                let source = json_or_string(vm, *input)?;
-                let source_value = vm.string(&source)?;
-                let result = vm.apply(h, compiler, &[source_value])?;
-                let result_obj = vm.obj(result)?;
-                if let Some(value) = result_obj.get("#value") {
-                    let compilable = compilable_new(vm, &source, value)?;
-                    let success = vm.alloc("com/mojang/serialization/DataResult")?;
-                    vm.set(success, "#value", compilable)?;
-                    success
-                } else if let Some(error) = result_obj.get("#error") {
-                    let failure = vm.alloc("com/mojang/serialization/DataResult")?;
-                    vm.set(failure, "#error", error)?;
-                    failure
-                } else {
-                    return Err("invalid data result".into());
-                }
-            } else if vm.obj(o)?.get("#string_only").is_some() {
-                let source = json_or_string(vm, *input)?;
-                let compiled = vm.string(&source)?;
-                let compilable = compilable_new(vm, &source, compiled)?;
-                let success = vm.alloc("com/mojang/serialization/DataResult")?;
-                vm.set(success, "#value", compilable)?;
-                success
-            } else {
-                return Ok(None);
-            }
         }
         (ATLAS_SPRITE, "<init>", [atlas, sprite]) => {
             let text = vm.text(*sprite)?.to_owned();

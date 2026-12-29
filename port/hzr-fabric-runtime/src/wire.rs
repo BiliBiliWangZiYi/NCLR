@@ -3353,12 +3353,22 @@ mod tests {
             false,
         );
 
-        let selector_codec = super::game::field(
+        let selector_codec = super::serialization::field(
             &mut vm,
             &Method::new(
                 "net/minecraft/commands/arguments/selector/EntitySelector",
                 "COMPILABLE_CODEC",
                 "Lcom/mojang/serialization/Codec;",
+            ),
+        )
+        .unwrap()
+        .unwrap();
+        let java_ops = super::serialization::field(
+            &mut vm,
+            &Method::new(
+                "com/mojang/serialization/JavaOps",
+                "INSTANCE",
+                "Lcom/mojang/serialization/JavaOps;",
             ),
         )
         .unwrap()
@@ -3369,12 +3379,12 @@ mod tests {
             "(Lcom/mojang/serialization/DynamicOps;Ljava/lang/Object;)Lcom/mojang/serialization/DataResult;",
         );
         let at_p = vm.string("@p").unwrap();
-        let selector = super::game::binding(
+        let selector = super::serialization::binding(
             &mut h,
             &mut vm,
             &parse_method,
             selector_codec,
-            &[Null, at_p],
+            &[java_ops, at_p],
         )
         .unwrap()
         .unwrap();
@@ -3411,23 +3421,23 @@ mod tests {
             I(2096)
         );
         let at_p_again = vm.string("@p").unwrap();
-        let other_selector = super::game::binding(
+        let other_selector = super::serialization::binding(
             &mut h,
             &mut vm,
             &parse_method,
             selector_codec,
-            &[Null, at_p_again],
+            &[java_ops, at_p_again],
         )
         .unwrap()
         .unwrap();
         let other_selector = vm.obj(other_selector).unwrap().get("#value").unwrap();
         let at_a = vm.string("@a").unwrap();
-        let different_selector = super::game::binding(
+        let different_selector = super::serialization::binding(
             &mut h,
             &mut vm,
             &parse_method,
             selector_codec,
-            &[Null, at_a],
+            &[java_ops, at_a],
         )
         .unwrap()
         .unwrap();
@@ -3447,15 +3457,22 @@ mod tests {
             );
         }
 
-        let compiler = vm.alloc("java/util/function/Function").unwrap();
-        vm.obj_mut(compiler).unwrap().lambda = Some(hzr_java_runtime::Lambda {
-            name: "apply".into(),
-            kind: 5,
-            target: Method::new("java/lang/String", "length", "()I"),
-            sam: "(Ljava/lang/Object;)Ljava/lang/Object;".into(),
-            instantiated: "(Ljava/lang/String;)Ljava/lang/Integer;".into(),
-        });
-        let compiled_codec = super::game::binding(
+        let compiled_result = vm
+            .alloc("com/mojang/serialization/DataResult$Success")
+            .unwrap();
+        vm.set(compiled_result, "#value", I(4)).unwrap();
+        let compiler_state = vm.alloc("hzr/serialization/NativeFunction").unwrap();
+        let const_kind = vm.string("const").unwrap();
+        vm.set(compiler_state, "#kind", const_kind).unwrap();
+        vm.set(compiler_state, "#value", compiled_result).unwrap();
+        let compiler = super::serialization::native_function(
+            &mut vm,
+            "java/util/function/Function",
+            "(Ljava/lang/Object;)Ljava/lang/Object;",
+            compiler_state,
+        )
+        .unwrap();
+        let compiled_codec = super::serialization::binding(
             &mut h,
             &mut vm,
             &Method::new(compilable, "codec", "(Ljava/util/function/Function;)Lcom/mojang/serialization/Codec;"),
@@ -3465,12 +3482,12 @@ mod tests {
         .unwrap()
         .unwrap();
         let abcd = vm.string("abcd").unwrap();
-        let parsed = super::game::binding(
+        let parsed = super::serialization::binding(
             &mut h,
             &mut vm,
             &parse_method,
             compiled_codec,
-            &[Null, abcd],
+            &[java_ops, abcd],
         )
         .unwrap()
         .unwrap();
