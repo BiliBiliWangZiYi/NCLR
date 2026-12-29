@@ -1,0 +1,354 @@
+diff --git a/crates/horizon-client-render/src/touch/layout.rs b/crates/horizon-client-render/src/touch/layout.rs
+index 4f94e13..5c6a830 100644
+--- a/crates/horizon-client-render/src/touch/layout.rs
++++ b/crates/horizon-client-render/src/touch/layout.rs
+@@ -214,13 +214,14 @@ pub struct ExtraButton {
+     pub swipe_through: bool,
+ }
+
+-/// A key button on the inventory or pause menu. Menu buttons are taps; the
+-/// keyboard label toggles the system keyboard and other labels deliver their
+-/// key once.
++/// A keypad button on the inventory or pause menu. Keep the launcher chord
++/// separate from the displayed label. Older layouts may only have a label.
+ #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+ pub struct MenuButton {
+     pub screen: u8,
+     pub label: String,
++    #[serde(default, skip_serializing_if = "Vec::is_empty")]
++    pub keys: Vec<String>,
+     pub placement: Placement,
+ }
+
+@@ -625,9 +626,16 @@ impl Settings {
+                     opacity: key_opacity(id),
+                 };
+                 placement.sanitize();
++                let keys = json.get("combinations")
++                    .and_then(|bindings| bindings.get(id))
++                    .and_then(|keys| keys.as_array())
++                    .filter(|keys| (1..=4).contains(&keys.len()))
++                    .and_then(|keys| keys.iter().map(|key| key.as_str().map(str::to_owned)).collect())
++                    .unwrap_or_default();
+                 self.menu_buttons.push(MenuButton {
+                     screen,
+                     label: label.to_owned(),
++                    keys,
+                     placement,
+                 });
+             }
+diff --git a/crates/horizon-client-render/src/touch/touchpad.rs b/crates/horizon-client-render/src/touch/touchpad.rs
+index 8cae060..8aa0942 100644
+--- a/crates/horizon-client-render/src/touch/touchpad.rs
++++ b/crates/horizon-client-render/src/touch/touchpad.rs
+@@ -81,9 +81,26 @@ impl Binding {
+         let Some(keys) = keys else {
+             return Some(Self::Single(single));
+         };
++        Self::chord(keys.as_array()?.iter().map(serde_json::Value::as_str))
++    }
++
++    fn keypad_menu(label: &str, keys: &[String]) -> Option<Self> {
++        if !keys.is_empty() {
++            return Self::chord(keys.iter().map(|key| Some(key.as_str())));
++        }
++        if label.contains('+') && label.split('+').count() <= 4 {
++            return Self::chord(label.split('+').map(Some));
++        }
++        // Standalone ordinary keys, mouse clicks and the system keyboard keep
++        // the existing tap path. A modifier must outlive the initiating touch event.
++        let input = launcher_input(label)?;
++        input.is_chord_modifier().then_some(Self::Single(input))
++    }
++
++    fn chord<'a>(keys: impl Iterator<Item = Option<&'a str>>) -> Option<Self> {
+         let mut inputs = Vec::new();
+-        for key in keys.as_array()? {
+-            let input = launcher_input(key.as_str()?)?;
++        for key in keys {
++            let input = launcher_input(key?)?;
+             if !inputs.contains(&input) {
+                 inputs.push(input);
+             }
+@@ -1620,6 +1637,39 @@ impl TouchControls {
+         self.touchpad_contacts.fingers.values().any(Option::is_some)
+     }
+
++    /// Keypad menu keys share the touchpad's per-finger holds, including the
++    /// last-owner release rule. World keypad controls use a separate state.
++    pub fn begin_keypad_menu_contact(&mut self, id: u64, index: usize) -> Option<Vec<Edge>> {
++        if self.has_touchpad() {
++            return None;
++        }
++        let button = self.settings.menu_buttons.get(index)?;
++        let screen = match self.touchpad_context()? {
++            Context::Inventory => 0,
++            Context::Pause => 1,
++            _ => return None,
++        };
++        if button.screen != screen {
++            return None;
++        }
++        let binding = Binding::keypad_menu(&button.label, &button.keys)?;
++        let contact = Contact {
++            button: ButtonId::Custom(index),
++            binding,
++            options: ButtonOptions::new(Trigger::Tap, false, None),
++            previous: [0.0; 2],
++            next_repeat: Instant::now() + REPEAT_DELAY,
++            polled: false,
++            latched_here: false,
++            sneak_tap: None,
++        };
++        Some(self.touchpad_contacts.begin(id, contact).edges)
++    }
++
++    pub fn owns_keypad_menu_contact(&self, id: u64) -> bool {
++        !self.has_touchpad() && self.touchpad_contacts.fingers.contains_key(&id)
++    }
++
+     pub fn touchpad_contact_was_reset(&self, id: u64) -> bool {
+         matches!(self.touchpad_contacts.fingers.get(&id), Some(None))
+     }
+@@ -2352,6 +2402,90 @@ mod tests {
+         );
+     }
+
++    fn keypad_menu_fixture() -> TouchControls {
++        let dir = tempfile::tempdir().unwrap();
++        std::fs::write(dir.path().join("keymap.json"), r#"{
++            "menuKeys":[
++                {"id":"menu.a","screen":"inventory","label":"Shift","x":0.25,"y":0.5},
++                {"id":"menu.b","screen":"inventory","label":"Transfer","x":0.75,"y":0.5},
++                {"id":"menu.c","screen":"pause","label":"Ctrl+Alt+Q"},
++                {"id":"menu.d","screen":"inventory","label":"MouseLeft"},
++                {"id":"menu.e","screen":"inventory","label":"E"}
++            ],
++            "combinations":{"menu.b":["MouseLeft","Shift"]}
++        }"#).unwrap();
++        let mut controls = TouchControls::load_ios_controller(Some(dir.path()), Some("keypad"));
++        controls.viewport(844, 390);
++        controls.reset_touchpad(Some(Context::Inventory));
++        controls
++    }
++
++    #[test]
++    fn keypad_menu_modifiers_last_until_the_last_finger_lifts() {
++        let mut c = keypad_menu_fixture();
++        assert_eq!(c.menu_button_at(0, [0.25, 0.5]), Some(0));
++        assert_eq!(c.menu_button_at(0, [0.75, 0.5]), Some(1));
++        let now = Instant::now();
++        let key = KeyCode::ShiftLeft;
++        let shift = Input::Key(key);
++        let mouse = Input::Mouse(MouseButton::Left);
++        assert_eq!(c.begin_keypad_menu_contact(1, 0).unwrap(),
++                   [Edge::Modifier(key, true), Edge::Press(shift)]);
++        c.clear(); // the frame loop clears world controls while a menu is open
++        assert!(c.touchpad_input_held(shift));
++        assert!(c.touchpad_contact(1, TouchPhase::Moved, [0.9, 0.1], now).consumed);
++        assert_eq!(c.begin_keypad_menu_contact(2, 1).unwrap(), [Edge::ComboPress(mouse)]);
++        assert!(c.touchpad_contact(1, TouchPhase::Ended, [0.9, 0.1], now).edges.is_empty());
++        assert!(c.touchpad_input_held(shift));
++        assert_eq!(c.touchpad_contact(2, TouchPhase::Cancelled, [0.0; 2], now).edges,
++                   [Edge::Release(mouse), Edge::Release(shift), Edge::Modifier(key, false)]);
++        assert!(!c.touchpad_input_held(shift));
++        assert!(!c.owns_keypad_menu_contact(2));
++    }
++
++    #[test]
++    fn keypad_menu_chords_order_mouse_after_modifiers_and_consume_stale_lifts() {
++        let mut c = keypad_menu_fixture();
++        let key = KeyCode::ShiftLeft;
++        let shift = Input::Key(key);
++        let mouse = Input::Mouse(MouseButton::Left);
++        assert_eq!(c.begin_keypad_menu_contact(1, 1).unwrap(),
++                   [Edge::Modifier(key, true), Edge::ComboPress(shift), Edge::ComboPress(mouse)]);
++        assert_eq!(c.reset_touchpad(Some(Context::Pause)),
++                   [Edge::Release(mouse), Edge::Release(shift), Edge::Modifier(key, false)]);
++        assert!(c.owns_keypad_menu_contact(1));
++        let lift = c.touchpad_contact(1, TouchPhase::Ended, [0.0; 2], Instant::now());
++        assert!(lift.consumed && lift.edges.is_empty());
++        assert!(!c.owns_keypad_menu_contact(1));
++        assert!(c.begin_keypad_menu_contact(2, 0).is_none());
++        let edges = c.begin_keypad_menu_contact(2, 2).unwrap();
++        assert!(edges.contains(&Edge::Modifier(KeyCode::ControlLeft, true)));
++        assert!(edges.contains(&Edge::Modifier(KeyCode::AltLeft, true)));
++        assert_eq!(edges.last(), Some(&Edge::ComboPress(Input::Key(KeyCode::KeyQ))));
++        let released = c.reset_touchpad(None);
++        assert!(released.contains(&Edge::Modifier(KeyCode::ControlLeft, false)));
++        assert!(released.contains(&Edge::Modifier(KeyCode::AltLeft, false)));
++        assert!(!c.touchpad_has_contacts());
++    }
++
++    #[test]
++    fn keypad_menu_both_sides_hold_and_plain_taps_stay_on_the_tap_path() {
++        for (label, key) in [
++            ("Shift", KeyCode::ShiftLeft), ("right.shift", KeyCode::ShiftRight),
++            ("Ctrl", KeyCode::ControlLeft), ("right.control", KeyCode::ControlRight),
++            ("Alt", KeyCode::AltLeft), ("right.alt", KeyCode::AltRight),
++            ("left.win", KeyCode::SuperLeft), ("right.win", KeyCode::SuperRight),
++        ] {
++            assert_eq!(Binding::keypad_menu(label, &[]), Some(Binding::Single(Input::Key(key))));
++        }
++        let mut c = keypad_menu_fixture();
++        assert!(c.begin_keypad_menu_contact(1, 3).is_none());
++        assert!(c.begin_keypad_menu_contact(1, 4).is_none());
++        assert!(Binding::keypad_menu("Keyboard", &[]).is_none());
++        assert!(Binding::keypad_menu("Ctrl+InvalidKey", &[]).is_none());
++        assert!(!c.owns_keypad_menu_contact(1));
++    }
++
+     #[test]
+     fn shift_stays_live_for_pointer_click_until_the_last_release() {
+         let mut contacts = Contacts::default();
+diff --git a/crates/horizon-client/src/game/interface/pointer_capture.rs b/crates/horizon-client/src/game/interface/pointer_capture.rs
+index 049e382..d0288f8 100644
+--- a/crates/horizon-client/src/game/interface/pointer_capture.rs
++++ b/crates/horizon-client/src/game/interface/pointer_capture.rs
+@@ -489,10 +489,44 @@ impl Game<'_> {
+         attack_clicked
+     }
+
+-    /// A key added to the inventory or pause canvas, apart from the pointer
+-    /// buttons the caller delivers as mouse clicks. The keyboard control
+-    /// toggles the system keyboard; every other label is one press and
+-    /// release through the normal on-screen key path.
++    /// Start a keypad modifier or chord without borrowing the one-shot
++    /// menu_escape_touch slot. A second finger can still click a stack.
++    pub(super) fn begin_keypad_menu_key(
++        &mut self,
++        event_loop: &dyn EventLoopCtl,
++        id: u64,
++        index: usize,
++    ) -> bool {
++        let Some(context) = self.sync_touchpad_context(event_loop) else { return false };
++        let Some(edges) = self.touch.begin_keypad_menu_contact(id, index) else { return false };
++        self.apply_touchpad_edges(event_loop, context, edges, false);
++        self.sync_touchpad_context(event_loop);
++        true
++    }
++
++    /// Consume moves and the final lift even after a reset, so an old finger
++    /// cannot click through to another screen. A reused id starts a new contact.
++    pub(super) fn update_keypad_menu_key(
++        &mut self,
++        event_loop: &dyn EventLoopCtl,
++        touch: &winit::event::Touch,
++    ) -> bool {
++        use winit::event::TouchPhase;
++        let id = touch.id as u64;
++        if !self.touch.owns_keypad_menu_contact(id) {
++            return false;
++        }
++        let context = self.sync_touchpad_context(event_loop);
++        let start = touch.phase == TouchPhase::Started;
++        let phase = if start { TouchPhase::Cancelled } else { touch.phase };
++        let delivery = self.touch.touchpad_contact(id, phase, [0.0; 2], Instant::now());
++        if let Some(context) = context {
++            self.apply_touchpad_edges(event_loop, context, delivery.edges, phase == TouchPhase::Cancelled);
++        }
++        !start
++    }
++
++    /// Ordinary menu keys are taps. The keyboard control toggles the system keyboard.
+     pub(super) fn deliver_menu_label(&mut self, label: &str) {
+         if matches!(label, "系统键盘" | "键盘" | "Keyboard") {
+             self.toggle_keyboard_input();
+@@ -1355,17 +1389,21 @@ mod scoping_look_tests;
+
+ impl Game<'_> {
+     pub(super) fn touchpad_menu_context(&self) -> Option<TouchpadContext> {
+-        if !self.touch.has_touchpad()
+-            || self.title.is_some()
+-            || self.screen_over_playing()
+-            || self.remote_loading()
+-        {
++        if !self.touch.has_touchpad() {
++            return None;
++        }
++        self.menu_key_context()
++    }
++
++    // Both controllers share key state, but only touchpad supplies a menu HUD.
++    fn menu_key_context(&self) -> Option<TouchpadContext> {
++        if self.title.is_some() || self.screen_over_playing() || self.remote_loading() {
+             return None;
+         }
+         match self.screen {
+             Screen::Inventory | Screen::Creative => Some(TouchpadContext::Inventory),
+             Screen::Paused => Some(TouchpadContext::Pause),
+-            Screen::Chat => Some(TouchpadContext::Chat),
++            Screen::Chat if self.touch.has_touchpad() => Some(TouchpadContext::Chat),
+             _ => None,
+         }
+     }
+@@ -1417,9 +1455,15 @@ impl Game<'_> {
+     fn active_touchpad_context(&self) -> Option<TouchpadContext> {
+         #[cfg(target_os = "ios")]
+         if crate::entry::ios_touch_hub_open() { return None; }
+-        if self.gamepad_hides_touch() || !self.touch.has_touchpad() || !self.focused {
++        if self.gamepad_hides_touch() || !self.focused {
+             return None;
+         }
++        if !self.touch.has_touchpad() {
++            if self.touch.settings.menu_buttons.is_empty() || self.default_touch_ui_hidden() {
++                return None;
++            }
++            return self.menu_key_context();
++        }
+         if self.touch_switcher_keys().is_some() {
+             return self.touch.touchpad_context().filter(|context| context.is_world())
+                 .or(Some(TouchpadContext::World));
+@@ -1440,9 +1484,6 @@ impl Game<'_> {
+         event_loop: &dyn EventLoopCtl,
+         next: Option<TouchpadContext>,
+     ) {
+-        if !self.touch.has_touchpad() {
+-            return;
+-        }
+         let previous = self.touch.touchpad_context();
+         let released = self.touch.reset_touchpad(next);
+         if next == Some(TouchpadContext::Chat) && previous != next {
+@@ -1456,9 +1497,6 @@ impl Game<'_> {
+     }
+
+     fn sync_touchpad_context(&mut self, event_loop: &dyn EventLoopCtl) -> Option<TouchpadContext> {
+-        if !self.touch.has_touchpad() {
+-            return None;
+-        }
+         let next = self.active_touchpad_context();
+         let continuing_debug_chord = self.touch_switcher_keys().is_some()
+             && next.is_some_and(TouchpadContext::is_world);
+@@ -1693,7 +1731,7 @@ impl Game<'_> {
+                 }
+                 if context.is_world() {
+                     let _ = self.mouse_mapping(button, pressed, Source::Touchpad);
+-                } else if self.touchpad_menu_context() == Some(context)
++                } else if self.menu_key_context() == Some(context)
+                     && self.touchpad_screen == Some(self.screen)
+                 {
+                     self.handle_window_event_inner(
+diff --git a/crates/horizon-client/src/game/runtime/loading_screen.rs b/crates/horizon-client/src/game/runtime/loading_screen.rs
+index f8a8950..587e982 100644
+--- a/crates/horizon-client/src/game/runtime/loading_screen.rs
++++ b/crates/horizon-client/src/game/runtime/loading_screen.rs
+@@ -1058,6 +1058,9 @@ impl WindowTarget<'_, '_> {
+                 }
+                 #[cfg(target_os = "ios")]
+                 host.track_ios_touch(event_loop, touch);
++                if host.update_keypad_menu_key(event_loop, touch) {
++                    return;
++                }
+                 // Resolve a saved world button before virtual cursor gestures,
+                 // menu overlays or touch_as_mouse can turn it into a left click.
+                 if host.screen == Screen::Options && host.ui.options.keybinds_touch_preview() {
+@@ -1246,6 +1249,9 @@ impl WindowTarget<'_, '_> {
+                     host.touch.viewport(size[0].max(1), size[1].max(1));
+                     let point = [x / gui.width.max(1.0), y / gui.height.max(1.0)];
+                     if let Some(index) = host.touch.menu_button_at(menu_screen, point) {
++                        if host.begin_keypad_menu_key(event_loop, touch.id as u64, index) {
++                            return;
++                        }
+                         let label = host
+                             .touch
+                             .menu_button_label(index)

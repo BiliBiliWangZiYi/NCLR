@@ -202,6 +202,7 @@ overlays=(
     nclr-revert-sift-wasm-goal-effects
     nclr-dimension-221-compat
     nclr-mod-content-json-numbers
+    nclr-keypad-menu-modifiers
 )
 patches=()
 for overlay in "${overlays[@]}"; do
