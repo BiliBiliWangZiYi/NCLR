@@ -228,6 +228,7 @@ sources = [
     root / "patches/nclr-mod-content-extensions.patch",
     root / "patches/nclr-sift-mod-api.patch",
     root / "patches/nclr-dimension-221-compat.patch",
+    root / "patches/nclr-mod-content-json-numbers.patch",
     root / "patches/fabric-placement-models.patch", root / "port/hzr-fabric/inheritance.rs",
 ]
 with zipfile.ZipFile(ipa) as archive:
