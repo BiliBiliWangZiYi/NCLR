@@ -1,6 +1,9 @@
 use super::*;
+// The native voice bridge owns one process-wide session.
+static SESSION_TEST: std::sync::Mutex<()> = std::sync::Mutex::new(());
 #[test]
 fn udp_session() {
+    let _guard = SESSION_TEST.lock().unwrap();
     let sock = UdpSocket::bind("127.0.0.1:0").unwrap();
     sock.set_read_timeout(Some(Duration::from_millis(700)))
         .unwrap();
@@ -82,7 +85,15 @@ fn udp_session() {
     assert_eq!(read(), [1, 0, 2]);
     command(&[1, 1, 20, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     assert!(request(23).is_none());
-    assert_eq!(recv().0, auth);
+    // The real server looks up an existing peer by UUID and replies to
+    // its first socket address, not the source of the new authentication.
+    assert_eq!(recv(), (auth.clone(), addr));
+    send(&[6]);
+    assert_eq!(recv(), (vec![9], addr));
+    send(&[10]);
+    send(&[8]);
+    assert_eq!(recv(), (vec![8], addr));
+    assert_eq!(read(), [1, 2, 2]);
     // StartConfiguration closes the UDP transport but keeps attachment.
     reset(23);
     assert_eq!(read(), [1, 0, 2]);
@@ -104,6 +115,93 @@ fn udp_session() {
     assert_eq!(read(), [1, 1, 2]);
     assert_eq!(request(23).unwrap(), REQUEST);
     leave(23);
+}
+
+#[test]
+fn server_rotates_secret_across_reconnect() {
+    let _guard = SESSION_TEST.lock().unwrap();
+    let sock = UdpSocket::bind("127.0.0.1:0").unwrap();
+    sock.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+    let owner = 64;
+    let user = [7; 16];
+    let cmd = |op| command(&[1, op, 20, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    let secret = |key: u8| {
+        let mut p = vec![key; 16];
+        p.extend(i32::from(sock.local_addr().unwrap().port()).to_be_bytes());
+        p.extend(user);
+        p.push(0);
+        p.extend(1024i32.to_be_bytes());
+        p.extend(48f64.to_be_bytes());
+        p.extend(1000i32.to_be_bytes());
+        p.extend([1, 0, 0]);
+        p
+    };
+    let handshake = |key: u8| {
+        let c = Aes128Gcm::new_from_slice(&[key; 16]).unwrap();
+        let recv = || {
+            let mut buf = [0; 2100];
+            let (n, peer) = sock.recv_from(&mut buf).unwrap();
+            assert_eq!(&buf[1..17], &user);
+            let mut packet = vec![buf[0]];
+            packet.extend(&buf[17..n]);
+            (open(&c, &packet).expect("client used stale secret"), peer)
+        };
+        let (auth, peer) = recv();
+        assert_eq!(auth, [&[5][..], &user, &[key; 16]].concat());
+        let send = |id| sock.send_to(&seal(&c, &[], &[id]).unwrap(), peer).unwrap();
+        send(6);
+        assert_eq!(recv(), (vec![9], peer));
+        send(10);
+        send(8);
+        assert_eq!(recv(), (vec![8], peer));
+        assert_eq!(read(), [1, 2, 2]);
+    };
+    join(owner, "127.0.0.1".into(), u128::from_be_bytes(user));
+    cmd(1);
+    assert_eq!(request(owner).unwrap(), REQUEST);
+    accept(owner, &secret(1));
+    handshake(1);
+
+    // While off, accept the server's replacement without starting audio.
+    cmd(0);
+    let off = current_token();
+    accept(owner, &secret(2));
+    accept(owner + 1, &secret(3));
+    let mut wrong_player = secret(4);
+    wrong_player[20] ^= 1;
+    accept(owner, &wrong_player);
+    assert_eq!(read(), [1, 0, 2]);
+    assert_eq!(alive(off), None);
+    assert!(request(owner).is_none());
+    cmd(1);
+    assert!(request(owner).is_none());
+    handshake(2);
+
+    // The server can time out the old peer while we're authenticating.
+    cmd(0);
+    cmd(1);
+    assert!(request(owner).is_none());
+    let stale = current_token();
+    let mut buf = [0; 2100];
+    sock.recv_from(&mut buf).unwrap();
+    accept(owner, &secret(3));
+    assert_ne!(current_token(), stale);
+    status(stale, 8);
+    handshake(3);
+    let active = current_token();
+    accept(owner, &secret(3));
+    accept(owner, &[0]);
+    assert_eq!(current_token(), active);
+    assert_eq!(read(), [1, 2, 2]);
+    // Live rotation, followed by a late packet after microphone denial.
+    accept(owner, &secret(4));
+    handshake(4);
+    nclr_voice_denied(current_token());
+    accept(owner, &secret(5));
+    assert_eq!(read(), [1, 4, 2]);
+    leave(owner);
+    accept(owner, &secret(6));
+    assert_eq!(read(), [1, 0, 0]);
 }
 #[test]
 fn roundtrip() {

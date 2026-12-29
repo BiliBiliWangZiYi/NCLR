@@ -6,6 +6,9 @@ use std::{
 #[derive(Default)]
 struct Link {
     cached: Option<Vec<u8>>,
+    // SVC replies to the original endpoint until its keep-alive expires.
+    // Remember the port, never a live socket, while voice is switched off.
+    endpoint: Option<(std::net::SocketAddr, u16)>,
     asked: bool,
     inbox: std::collections::VecDeque<Vec<u8>>,
     outbox: Option<(&'static str, Vec<u8>)>,
@@ -22,10 +25,14 @@ struct Link {
 }
 static LINK: LazyLock<Mutex<Link>> = LazyLock::new(Default::default);
 impl Link {
-    fn clear_session(&mut self) {
+    fn forget_secret(&mut self) {
         if let Some(mut bytes) = self.cached.take() {
             bytes.fill(0)
         }
+        self.endpoint = None;
+    }
+    fn clear_session(&mut self) {
+        self.forget_secret();
         self.asked = false;
         self.off();
         self.announced = false
@@ -126,9 +133,10 @@ pub fn request(owner: usize) -> Option<Vec<u8>> {
         return None;
     }
     l.requested = Some(Instant::now());
-    if let Some(bytes) = l.cached.clone() {
-        drop(l);
-        accept(owner, &bytes);
+    if l.cached.is_some() {
+        // Serialize cache selection with server-pushed replacements. A copy
+        // made before unlocking must never supersede a newer server packet.
+        start(&mut l);
         return None;
     }
     l.asked = true;
@@ -137,39 +145,64 @@ pub fn request(owner: usize) -> Option<Vec<u8>> {
 pub fn accept(owner: usize, b: &[u8]) {
     let mut l = LINK.lock().unwrap();
     l.timeout();
-    if l.owner != owner || !l.asked || l.started {
+    if l.owner != owner || !l.asked || l.cached.as_deref() == Some(b) {
         return;
     }
-    let Some(s) = parse_secret(b) else {
-        l.state = 7;
+    if let Err(code) = validate(&l, b) {
+        if l.state == 1 && !l.started && l.requested.is_some() {
+            l.state = code;
+        }
         return;
-    };
+    }
+    // On a keep-alive timeout the server invalidates its old secret and
+    // sends a replacement over the Minecraft connection without a request.
+    // Cache it even while off. Only a currently opted-in session may run.
+    l.forget_secret();
+    l.cached = Some(b.to_vec());
+    if l.requested.is_none() || !matches!(l.state, 1 | 2 | 3 | 8..=10) {
+        return;
+    }
+    if l.started {
+        if !l
+            .beat
+            .is_some_and(|t| t.elapsed() < Duration::from_secs(30))
+        {
+            return;
+        }
+        l.token = l.token.wrapping_add(1);
+        options::reset_audio();
+        // A held finger must not turn the mic on in a new session.
+        l.cmd[1] = 1;
+        l.state = 1;
+    }
+    start(&mut l);
+}
+
+fn validate(l: &Link, b: &[u8]) -> Result<(), u8> {
+    let s = parse_secret(b).ok_or(7u8)?;
     if s.player != l.uuid.to_be_bytes() || s.codec > 2 || !(128..=65535).contains(&s.mtu) {
-        l.state = 7;
-        return;
+        return Err(7);
     }
-    let mut host = l.host.clone();
     if !s.host.is_empty() {
         let addr = s
             .host
             .strip_suffix(&format!(":{}", s.port))
             .unwrap_or(s.host);
-        if !addr.eq_ignore_ascii_case(&host) {
-            l.state = 6;
-            return;
+        if !addr.eq_ignore_ascii_case(&l.host) {
+            return Err(6);
         }
-        host = addr.to_owned()
     }
-    if l.cached.is_none() {
-        l.cached = Some(b.to_vec())
-    }
-    if l.state != 1 || l.requested.is_none() {
+    Ok(())
+}
+
+fn start(l: &mut Link) {
+    let Some(bytes) = l.cached.clone() else {
         return;
-    }
+    };
+    let host = l.host.clone();
     let ids = l.cmd[3..].try_into().unwrap();
     l.started = true;
     let token = l.token;
-    let bytes = b.to_vec();
     if std::thread::Builder::new()
         .name("nclr-voice".into())
         .spawn(move || {
@@ -181,6 +214,25 @@ pub fn accept(owner: usize, b: &[u8]) {
     {
         l.state = 3
     }
+}
+pub(crate) fn previous_port(token: u64, dst: std::net::SocketAddr) -> Option<u16> {
+    let l = LINK.lock().unwrap();
+    if token != l.token || !l.started || l.state != 1 {
+        return None;
+    }
+    Some(
+        l.endpoint
+            .filter(|(peer, _)| *peer == dst)
+            .map_or(0, |(_, port)| port),
+    )
+}
+pub(crate) fn remember_port(token: u64, dst: std::net::SocketAddr, port: u16) -> bool {
+    let mut l = LINK.lock().unwrap();
+    if token != l.token || !l.started || l.state != 1 {
+        return false;
+    }
+    l.endpoint = Some((dst, port));
+    true
 }
 // Stop uplink promptly without discarding the UDP session or changing
 // its source port while an iOS permission sheet stalls game ticks.
