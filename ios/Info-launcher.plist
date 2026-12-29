@@ -35,7 +35,7 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>2.3.1</string>
+	<string>2.3.3</string>
 	<key>CFBundleSupportedPlatforms</key>
 	<array>
 		<string>iPhoneOS</string>
@@ -64,6 +64,48 @@
 			<dict>
 				<key>public.filename-extension</key>
 				<array><string>hmod</string></array>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>dev.zrxmaxlnx.fancymenu-profile</string>
+			<key>UTTypeDescription</key>
+			<string>FancyMenu Profile</string>
+			<key>UTTypeConformsTo</key>
+			<array><string>public.zip-archive</string><string>public.data</string></array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array><string>fmp</string></array>
+			</dict>
+		</dict>
+	</array>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>dev.zrxmaxlnx.nclrpack</string>
+			<key>UTTypeDescription</key>
+			<string>NCLR 整合包</string>
+			<key>UTTypeConformsTo</key>
+			<array><string>public.zip-archive</string><string>public.data</string></array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array><string>nclrpack</string></array>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>dev.zrxmaxlnx.nclrmenu</string>
+			<key>UTTypeDescription</key>
+			<string>NCLR 游戏菜单</string>
+			<key>UTTypeConformsTo</key>
+			<array><string>public.zip-archive</string><string>public.data</string></array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array><string>nclrmenu</string></array>
 			</dict>
 		</dict>
 	</array>
@@ -173,6 +215,6 @@
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<false/>
 	<key>NCLRVersionName</key>
-	<string>V2.3.1</string>
+	<string>V2.3.3</string>
 </dict>
 </plist>

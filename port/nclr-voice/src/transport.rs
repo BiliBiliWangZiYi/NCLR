@@ -168,8 +168,22 @@ pub(super) fn run(token: u64, host: String, bytes: Vec<u8>, ids: [u8; 10]) -> Op
     let c = Aes128Gcm::new_from_slice(&s.key).ok()?;
     use std::net::ToSocketAddrs;
     let dst = (host.as_str(), s.port).to_socket_addrs().ok()?.next()?;
-    let sock = UdpSocket::bind(if dst.is_ipv4() { "0.0.0.0:0" } else { "[::]:0" }).ok()?;
+    // A fresh worker may already be starting when its predecessor is
+    // finishing recv(). Wait only on this worker, never on the game thread.
+    // Drop order releases audio and the socket before handing over the port.
+    static TRANSPORT: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _transport = TRANSPORT.lock().ok()?;
+    let port = previous_port(token, dst)?;
+    let bind = if dst.is_ipv4() { "0.0.0.0" } else { "::" };
+    let sock = match UdpSocket::bind((bind, port)) {
+        Ok(sock) => sock,
+        Err(_) if port != 0 => UdpSocket::bind((bind, 0)).ok()?,
+        Err(_) => return None,
+    };
     sock.connect(dst).ok()?;
+    if !remember_port(token, dst, sock.local_addr().ok()?.port()) {
+        return Some(());
+    }
 
     let send = |p: &[u8]| {
         let b = seal(&c, &s.player, p)?;

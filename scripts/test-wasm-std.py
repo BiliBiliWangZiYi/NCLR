@@ -12,7 +12,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE_CRATE_OVERLAYS = (
-    "hzr-p2p", "hzr-pack", "hzr-fetch", "hzr-device", "hzr-download", "hzr-community", "hzr-bytecode", "hzr-java-runtime", "hzr-fabric-runtime",
+    "nclr-voice", "hzr-p2p", "hzr-menu", "hzr-pack", "hzr-fetch", "hzr-device", "hzr-download", "hzr-community", "hzr-bytecode", "hzr-java-runtime", "hzr-fabric-runtime",
     "hzr-export", "hzr-export-behaviour", "hzr-export-blocks", "hzr-export-commands",
     "hzr-export-creative", "hzr-export-entity", "hzr-export-gameplay", "hzr-export-items",
     "hzr-export-mob", "hzr-export-models", "hzr-export-registries", "hzr-export-render",
@@ -46,11 +46,10 @@ def section(kind, payload):
 
 
 def layout_fixture(path):
-    # A valid shared member whose API fingerprint deliberately differs. NclRf
-    # accepts an older layout for ABI-1 guests (a missing horizon_mod_abi also
-    # means legacy ABI 1), so this guest declares an incompatible mod ABI and
-    # exports the current transport signatures; the strict Layout refusal is
-    # what remains under test.
+    # A valid shared member whose declared mod ABI deliberately differs. NclRf
+    # accepts an older layout for ABI-1 guests, but an explicitly declared
+    # incompatible ABI must be refused before layout selection; the guest
+    # exports the current transport signatures.
     module = b'\0asm\x01\0\0\0'
     module += section(0, name('dylink.0') + b'\x01\x04\0\0\0\0')
     types = (b'\x04'
@@ -128,8 +127,8 @@ def check_loader(verifier, temporary):
     (directory / 'b.wasm').unlink()
     fixture = temporary / 'layout_probe'
     layout_fixture(fixture)
-    run(base + [fixture], success=False, contains=('Layout', 'built for another version'))
-    print('PASS API layout mismatch remains a distinct refusal')
+    run(base + [fixture], success=False, contains=('mod ABI 0 differs from runtime ABI 1', 'Rebuild with the matching SDK'))
+    print('PASS declared ABI mismatch is rejected before layout selection')
     manifest = {'members': [{'file': 'a.wasm', 'sha256': '0' * 64}]}
     (directory / 'manifest.json').write_text(json.dumps(manifest))
     run(base + [package], success=False, contains=('SHA-256 mismatch', 'no valid standard-library'))
@@ -219,6 +218,13 @@ def check_preparation():
         # Compare every patched integration point as well as the copied modules.
         reverse_patches = (
             'fabric-singleplayer',
+            'nclr-named-abi',
+            'nclr-menu-backgrounds',
+            'nclr-menu-studio',
+            'nclr-game-menu',
+            'nclr-fresh-session',
+            'nclr-hdr-and-shader-limits',
+            'nclr-entity-frame-cost',
             'nclr-json-number-compat',
             'nclr-touchpad-layout-numbers',
             'nclr-keypad-menu-modifiers',
@@ -330,6 +336,9 @@ def check_preparation():
             'java-multiversion',
             'nclr-engine-2da1c007',
         )
+        order = json.loads(run(['bash', 'scripts/prepare-horizon.sh', '--list']))
+        assert list(reversed(reverse_patches)) == order["overlays"], "patch order mismatch"
+        assert list(SOURCE_CRATE_OVERLAYS) == order["crates"], "source crate order mismatch"
         delta = [line for patch in reverse_patches
                  for line in (ROOT / f'patches/{patch}.patch').read_text().splitlines()]
         fabric_files = [horizon / 'crates/horizon-client/src' / name for name in
@@ -338,6 +347,7 @@ def check_preparation():
                          'fabric_items/wire-1.21.1.txt', 'fabric_items/registry.rs', 'fabric_items/assets.rs', 'fabric_items/states.rs', 'fabric_items/screens.rs', 'fabric_items/runtime.rs', 'polymer.rs', 'game/network/remote/fabric_runtime.rs', 'game/network/remote/fabric_item_tests.rs')]
         fabric_files.extend(sorted((horizon / 'crates/horizon-client/src/fabric_items/runtime').rglob('*.rs')))
         paths.extend(fabric_files)
+        paths.append(horizon / "crates/horizon-client-render/src/gfx/panorama/custom.rs")
         paths.extend(horizon / 'crates' / name for name in (
             'hzr-export/src/models.rs', 'hzr-export/src/mod_layers.rs',
             'hzr-bytecode/src/classfile.rs', 'hzr-bytecode/src/lib.rs', 'hzr-bytecode/src/flow.rs', 'hzr-bytecode/src/mixin.rs',
@@ -349,10 +359,13 @@ def check_preparation():
             paths.extend((horizon / 'crates/hzr-export-models/src' / module).rglob('*.rs'))
         paths.extend(horizon / line[6:] for line in delta if line.startswith('+++ b/')
                      and (horizon / line[6:]).is_file())
-        before = {path: path.read_bytes() for path in paths}
+        paths.extend([horizon / "Cargo.toml", horizon / "crates/horizon-ios/Cargo.toml",
+                      horizon / "crates/horizon-ios/src/lib.rs", horizon / "third_party/winit/src/lib.rs"])
+        before = {path: (path.read_bytes(), path.stat().st_mtime_ns) for path in paths}
         run(['bash', 'scripts/prepare-horizon.sh'], env=env)
-        assert before == {path: path.read_bytes() for path in paths}
+        assert before == {path: (path.read_bytes(), path.stat().st_mtime_ns) for path in paths}
         shutil.rmtree(horizon / 'crates/horizon-client-render/src/controlify_assets')
+        (horizon / 'crates/horizon-client-render/src/gfx/panorama/custom.rs').unlink()
         env['GIT_CEILING_DIRECTORIES'] = str(horizon.parent)
         for path in reversed(fabric_files):
             path.unlink()
@@ -413,10 +426,19 @@ def check_ipa(ipa, temporary):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--verifier', type=Path, default=ROOT / '.local/horizon/target/fast/nclr-wasm-verify')
+    parser.add_argument('--prepare-only', action='store_true')
+    parser.add_argument('--verifier', type=Path)
     parser.add_argument('--ipa', type=Path)
     parser.add_argument('--linux-guest', type=Path, help='ABI 1 Preview 1 HMOD built on x86_64 Linux')
     args = parser.parse_args()
+    if args.prepare_only:
+        if args.ipa:
+            parser.error("--prepare-only cannot check an IPA")
+        check_preparation()
+        return
+    if args.verifier is None:
+        target = run(['bash', '-c', 'ROOT="$PWD"; source scripts/build-paths.sh; echo "$TARGET_DIR"'])
+        args.verifier = Path(target.strip()) / "fast/nclr-wasm-verify"
     with tempfile.TemporaryDirectory(prefix='nclr-wasm-regression-') as temporary:
         temporary = Path(temporary)
         check_linux_std(args.verifier, temporary, args.linux_guest)

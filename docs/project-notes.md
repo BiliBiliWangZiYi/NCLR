@@ -85,26 +85,14 @@ Horizon 运行时为每个 wasm 依赖组分配一块共享线性内存。此前
 
 ## 从源码构建
 
-构建环境需要 macOS、Xcode、Rust 1.100 工具链以及 iOS 编译目标。
+构建环境需要 macOS、Xcode、Python 3、Rust 1.100.1 和 iOS 编译目标。新版启动器统一使用 `ios/main_l1.m`。
 
 ```bash
-rustup target add aarch64-apple-ios wasm32-unknown-unknown
-HORIZON_DIR="$PWD/.local/horizon" bash scripts/prepare-horizon.sh
+rustup toolchain install 1.100.1 --target aarch64-apple-ios,wasm32-unknown-unknown
+PROFILE=release bash scripts/build-launcher.sh
 ```
 
-生成新版启动器时，请使用完整引擎构建脚本。它固定使用 `ios/main_l1.m`，包含游戏大厅、版本库和主题设置。
-
-```bash
-RESOURCE_DIR="" \
-SHIP_BUNDLE="" \
-bash ios/build.sh
-```
-
-发布前使用统一构建脚本。它会先检查新版入口的关键实现，再构建并验证 IPA 内的符号，最后写出带提交号、工作区改动和 SHA-256 的清单文件。
-
-```bash
-HORIZON_DIR="$PWD/.local/horizon" PROFILE=release bash scripts/build-launcher.sh
-```
+发布入口会准备 Horizon，核对引擎与宿主验证器的输入和产物哈希，按需调用 Cargo，然后检查启动器源码，编译并验证 IPA。开发测试使用 `bash scripts/build-launcher.sh --dev`。只构建引擎使用 `bash scripts/build-launcher.sh --engine-only`。直接执行 `ios/build.sh` 时须已有匹配的引擎库。默认缓存、旧库复用和定向回归见[构建入口](.codex/index.md#构建入口)。
 
 产物位于 `dist/`，同时生成同名的 `.manifest.json`。源码检查可以单独运行 `bash scripts/check-launcher-source.sh`，已有 IPA 可以运行 `bash scripts/verify-launcher-ipa.sh dist/<文件名>.ipa` 复核。
 

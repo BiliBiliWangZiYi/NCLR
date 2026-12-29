@@ -1,0 +1,497 @@
+diff --git a/crates/horizon-client-render/src/gfx.rs b/crates/horizon-client-render/src/gfx.rs
+index 569d54b..dc2235a 100644
+--- a/crates/horizon-client-render/src/gfx.rs
++++ b/crates/horizon-client-render/src/gfx.rs
+@@ -10544,6 +10544,7 @@ impl Renderer {
+                 self.config.height,
+                 frame.yaw,
+                 frame.pitch,
++                frame.hud.menu_background,
+             );
+         } else {
+             self.panorama.release();
+diff --git a/crates/horizon-client-render/src/gfx/panorama.rs b/crates/horizon-client-render/src/gfx/panorama.rs
+index 82d36d5..b4de446 100644
+--- a/crates/horizon-client-render/src/gfx/panorama.rs
++++ b/crates/horizon-client-render/src/gfx/panorama.rs
+@@ -1,6 +1,7 @@
+ //! Vanilla 26.3's CubeMapTexture and CubeMap, separate from the pixel-filtered GUI atlas.
+ use crate::{Result, hud::decode_cache::decode_cached};
+ use glam::Mat4;
++mod custom;
+ use horizon_assets::resource_source::ResourceSource;
+ use std::sync::{Arc, Mutex};
+ 
+@@ -187,6 +188,8 @@ pub(super) struct Panorama {
+     faces: Arc<Faces>,
+     /// The cube and its bindings, while the title screen shows.
+     cube: Option<wgpu::BindGroup>,
++    custom: custom::Cache,
++    selected: Option<custom::Layer>,
+ }
+ 
+ impl Panorama {
+@@ -204,7 +207,7 @@ impl Panorama {
+         });
+         let uniform = device.create_buffer(&wgpu::BufferDescriptor {
+             label: Some("Title panorama projection"),
+-            size: 64,
++            size: 96,
+             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+             mapped_at_creation: false,
+         });
+@@ -213,7 +216,7 @@ impl Panorama {
+             entries: &[
+                 wgpu::BindGroupLayoutEntry {
+                     binding: 0,
+-                    visibility: wgpu::ShaderStages::VERTEX,
++                    visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+                     ty: wgpu::BindingType::Buffer {
+                         ty: wgpu::BufferBindingType::Uniform,
+                         has_dynamic_offset: false,
+@@ -231,6 +234,16 @@ impl Panorama {
+                     },
+                     count: None,
+                 },
++                wgpu::BindGroupLayoutEntry {
++                    binding: 3,
++                    visibility: wgpu::ShaderStages::FRAGMENT,
++                    ty: wgpu::BindingType::Texture {
++                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
++                        view_dimension: wgpu::TextureViewDimension::D2,
++                        multisampled: false,
++                    },
++                    count: None,
++                },
+                 wgpu::BindGroupLayoutEntry {
+                     binding: 2,
+                     visibility: wgpu::ShaderStages::FRAGMENT,
+@@ -295,6 +308,8 @@ impl Panorama {
+             uniform,
+             faces,
+             cube: None,
++            custom: Default::default(),
++            selected: None,
+         }
+     }
+ 
+@@ -307,13 +322,31 @@ impl Panorama {
+         height: u32,
+         yaw: f32,
+         pitch: f32,
++        scene: Option<hzr_menu::Scene>,
+     ) {
+-        queue.write_buffer(
+-            &self.uniform,
+-            0,
+-            bytemuck::cast_slice(&projection(width, height, yaw, pitch).to_cols_array()),
+-        );
+-        if self.cube.is_none() {
++        self.selected = scene.and_then(|scene| {
++            self.custom.get(scene, |pixels| {
++                Self::bind(
++                    device,
++                    queue,
++                    &self.layout,
++                    &self.uniform,
++                    &self.sampler,
++                    pixels.width,
++                    pixels.height,
++                    pixels.cube,
++                    &pixels.data,
++                )
++            })
++        });
++        let mut params = [0.0; 24];
++        params[..16].copy_from_slice(&projection(width, height, yaw, pitch).to_cols_array());
++        if let Some(layer) = &self.selected {
++            params[16..20].copy_from_slice(&[width as f32, height as f32, layer.mode, 0.]);
++            params[20..].copy_from_slice(&layer.tint);
++        }
++        queue.write_buffer(&self.uniform, 0, bytemuck::cast_slice(&params));
++        if self.selected.is_none() && self.cube.is_none() {
+             self.cube = Some(self.cube(device, queue));
+         }
+     }
+@@ -322,6 +355,10 @@ impl Panorama {
+     /// screen shows again.
+     pub(super) fn release(&mut self) {
+         self.cube = None;
++        self.selected = None;
++        if self.custom.loaded() {
++            self.custom = Default::default();
++        }
+     }
+ 
+     fn cube(&self, device: &wgpu::Device, queue: &wgpu::Queue) -> wgpu::BindGroup {
+@@ -344,36 +381,77 @@ impl Panorama {
+             Vec::new()
+         };
+         let data = fallback_texels.as_deref().unwrap_or(&texels);
+-        let texture = super::upload::create_texture_with_data(
++        Self::bind(
+             device,
+             queue,
+-            &wgpu::TextureDescriptor {
+-                label: Some("Title panorama cube"),
+-                size: wgpu::Extent3d {
+-                    width: cube_size,
+-                    height: cube_size,
+-                    depth_or_array_layers: 6,
+-                },
+-                mip_level_count: 1,
+-                sample_count: 1,
+-                dimension: wgpu::TextureDimension::D2,
+-                format: wgpu::TextureFormat::Rgba8Unorm,
+-                usage: wgpu::TextureUsages::TEXTURE_BINDING,
+-                view_formats: &[],
+-            },
++            &self.layout,
++            &self.uniform,
++            &self.sampler,
++            cube_size,
++            cube_size,
++            true,
+             data,
+-        );
+-        let view = texture.create_view(&wgpu::TextureViewDescriptor {
++        )
++    }
++
++    fn bind(
++        device: &wgpu::Device,
++        queue: &wgpu::Queue,
++        layout: &wgpu::BindGroupLayout,
++        uniform: &wgpu::Buffer,
++        sampler: &wgpu::Sampler,
++        width: u32,
++        height: u32,
++        cube: bool,
++        data: &[u8],
++    ) -> wgpu::BindGroup {
++        let upload = |width, height, layers, data: &[u8]| {
++            super::upload::create_texture_with_data(
++                device,
++                queue,
++                &wgpu::TextureDescriptor {
++                    label: Some("Menu background"),
++                    size: wgpu::Extent3d {
++                        width,
++                        height,
++                        depth_or_array_layers: layers,
++                    },
++                    mip_level_count: 1,
++                    sample_count: 1,
++                    dimension: wgpu::TextureDimension::D2,
++                    format: wgpu::TextureFormat::Rgba8Unorm,
++                    usage: wgpu::TextureUsages::TEXTURE_BINDING,
++                    view_formats: &[],
++                },
++                data,
++            )
++        };
++        // A cube's first layer is also a legal 2D view. Flat textures only
++        // need a single-texel placeholder for the unused cube binding.
++        let texture = upload(width, height, if cube { 6 } else { 1 }, data);
++        let flat = texture.create_view(&wgpu::TextureViewDescriptor {
++            dimension: Some(wgpu::TextureViewDimension::D2),
++            array_layer_count: Some(1),
++            ..Default::default()
++        });
++        let placeholder;
++        let cube_texture = if cube {
++            &texture
++        } else {
++            placeholder = upload(1, 1, 6, &[0; 24]);
++            &placeholder
++        };
++        let view = cube_texture.create_view(&wgpu::TextureViewDescriptor {
+             dimension: Some(wgpu::TextureViewDimension::Cube),
+             ..Default::default()
+         });
+         device.create_bind_group(&wgpu::BindGroupDescriptor {
+             label: Some("Title panorama resources"),
+-            layout: &self.layout,
++            layout,
+             entries: &[
+                 wgpu::BindGroupEntry {
+                     binding: 0,
+-                    resource: self.uniform.as_entire_binding(),
++                    resource: uniform.as_entire_binding(),
+                 },
+                 wgpu::BindGroupEntry {
+                     binding: 1,
+@@ -381,7 +459,11 @@ impl Panorama {
+                 },
+                 wgpu::BindGroupEntry {
+                     binding: 2,
+-                    resource: wgpu::BindingResource::Sampler(&self.sampler),
++                    resource: wgpu::BindingResource::Sampler(sampler),
++                },
++                wgpu::BindGroupEntry {
++                    binding: 3,
++                    resource: wgpu::BindingResource::TextureView(&flat),
+                 },
+             ],
+         })
+@@ -389,7 +471,12 @@ impl Panorama {
+ 
+     /// Draw the cube `prepare` made for this frame.
+     pub(super) fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
+-        let Some(cube) = &self.cube else {
++        let Some(cube) = self
++            .selected
++            .as_ref()
++            .map(|l| &l.group)
++            .or(self.cube.as_ref())
++        else {
+             return;
+         };
+         pass.set_pipeline(&self.pipeline);
+diff --git a/crates/horizon-client-render/src/gfx/panorama.wgsl b/crates/horizon-client-render/src/gfx/panorama.wgsl
+index a4283ae..2277052 100644
+--- a/crates/horizon-client-render/src/gfx/panorama.wgsl
++++ b/crates/horizon-client-render/src/gfx/panorama.wgsl
+@@ -1,6 +1,7 @@
+ // CubeMap's position-only cube and panorama.vsh/fsh: sample its untransformed direction.
+ override HDR_WRITE_LIGHT: bool = false;
+-struct Projection { view_proj: mat4x4<f32> }
++struct Projection { view_proj: mat4x4<f32>, screen: vec4<f32>, tint: vec4<f32> }
++@group(0) @binding(3) var menu_background_image: texture_2d<f32>;
+ @group(0) @binding(0) var<uniform> projection: Projection;
+ @group(0) @binding(1) var panorama: texture_cube<f32>;
+ @group(0) @binding(2) var panorama_sampler: sampler;
+@@ -35,6 +36,30 @@ fn cube_corner(v: u32) -> u32 {
+     return out;
+ }
+ @fragment fn fs_panorama(in: Out) -> @location(0) vec4<f32> {
+-    let color = textureSample(panorama, panorama_sampler, in.direction);
+-    return vec4(color.rgb, select(color.a, 1.0, HDR_WRITE_LIGHT));
++    let mode = projection.screen.z;
++    if mode == 0.0 {
++        let color = textureSampleLevel(panorama, panorama_sampler, in.direction, 0.0);
++        return vec4(color.rgb, select(color.a, 1.0, HDR_WRITE_LIGHT));
++    }
++    // Projection includes vanilla's vertical flip. Studio images are top-down.
++    let d = normalize(in.direction * vec3(1.0, -1.0, 1.0));
++    var color: vec4<f32>;
++    if mode == 1.0 {
++        color = textureSampleLevel(panorama, panorama_sampler, d, 0.0);
++    } else {
++        let size = vec2<f32>(textureDimensions(menu_background_image));
++        let viewport = projection.screen.xy;
++        var uv = in.clip.xy / viewport;
++        if mode == 2.0 {
++            uv = vec2(0.5 + atan2(d.x, d.z) / 6.2831853, 0.5 - asin(clamp(d.y, -1.0, 1.0)) / 3.14159265);
++        } else if mode == 3.0 {
++            uv = fract(uv * vec2(640.0, 360.0) / size);
++        } else {
++            let ratio = viewport / size;
++            uv = (uv - 0.5) * ratio / max(ratio.x, ratio.y) + 0.5;
++        }
++        color = textureSampleLevel(menu_background_image, panorama_sampler, uv, 0.0);
++    }
++    let ink = color * projection.tint;
++    return vec4(mix(vec3(0.09, 0.09, 0.105), ink.rgb, ink.a), 1.0);
+ }
+diff --git a/crates/horizon-client-render/src/hud.rs b/crates/horizon-client-render/src/hud.rs
+index ed0ab5f..f18f14a 100644
+--- a/crates/horizon-client-render/src/hud.rs
++++ b/crates/horizon-client-render/src/hud.rs
+@@ -2422,6 +2422,7 @@ impl HudGlyphScratch {
+ 
+ /// One frame of overlay geometry in GUI pixels.
+ pub struct HudBatch {
++    pub menu_background: Option<hzr_menu::Scene>,
+     pub pictures: Vec<Arc<pictures::Picture>>,
+     pub vertices: Vec<HudVertex>,
+     pub scale: f32,
+@@ -2679,6 +2680,7 @@ impl HudBatch {
+     }
+     fn with_gui_size(gui: horizon_client_input::window::GuiSize) -> Self {
+         Self {
++            menu_background: None,
+             pictures: Vec::new(),
+             vertices: Vec::new(),
+             scale: gui.scale as f32,
+@@ -2705,6 +2707,7 @@ impl HudBatch {
+     }
+     /// Clear all geometry and per-frame state for reuse with `gui`, retaining buffer capacity.
+     pub fn reset_with_gui_size(&mut self, gui: horizon_client_input::window::GuiSize) {
++        self.menu_background = None;
+         self.pictures.clear();
+         self.vertices.clear();
+         self.scale = gui.scale as f32;
+@@ -2725,6 +2728,7 @@ impl HudBatch {
+     /// scene passes take identities after this batch's own, so two scenes that happen to be
+     /// pass 0 in both batches stay apart.
+     pub fn append(&mut self, other: &mut HudBatch) {
++        self.menu_background = other.menu_background.take().or(self.menu_background);
+         let base = self.vertices.len() as u32;
+         let pass = self.next_scene_pass;
+         let mut passes = other.next_scene_pass;
+@@ -8577,11 +8581,24 @@ texture=wide",
+             assert_eq!(actual, expected, "blur at {split}");
+         }
+     }
++    #[test]
++    fn menu_scene_belongs_to_one_frame() {
++        let mut batch = HudBatch::scratch([640, 360]);
++        let mut screen = HudBatch::scratch([640, 360]);
++        screen.menu_background = Some(hzr_menu::Scene::Multiplayer);
++        batch.append(&mut screen);
++        assert_eq!(batch.menu_background, Some(hzr_menu::Scene::Multiplayer));
++        assert!(screen.menu_background.is_none());
++        batch.reset([640, 360], GuiScale { requested: 2, unicode: false });
++        assert!(batch.menu_background.is_none());
++    }
++
+     #[test]
+     fn container_origins_use_java_integer_division() {
+         // Odd scaled dimensions, odd image sizes and an oversized panel.
+         for (width, height) in [(640, 360), (641, 361), (456, 256), (534, 300), (100, 100)] {
+             let batch = HudBatch {
++                menu_background: None,
+                 pictures: Vec::new(),
+                 vertices: Vec::new(),
+                 scale: 3.0,
+@@ -8627,6 +8644,7 @@ texture=wide",
+         // Downstream callers can still construct `HudBatch` by struct literal using only
+         // its original public fields.
+         let literal = HudBatch {
++            menu_background: None,
+             pictures: Vec::new(),
+             vertices: Vec::new(),
+             scale: 1.0,
+diff --git a/crates/horizon-client-render/src/hud/game_menu.rs b/crates/horizon-client-render/src/hud/game_menu.rs
+index 299b956..3910955 100644
+--- a/crates/horizon-client-render/src/hud/game_menu.rs
++++ b/crates/horizon-client-render/src/hud/game_menu.rs
+@@ -1,13 +1,19 @@
+ //! Rendering side of the instance menu. Only named, validated local images
+ //! enter the atlas. The same computed button bounds drive every input path.
+ use super::{HudAtlas, HudBatch, rgba};
+-pub use hzr_menu::{insets, surface};
++pub use hzr_menu::{Scene, insets, surface};
++
++pub fn background(batch: &mut HudBatch, scene: Scene) {
++    batch.menu_background = hzr_menu::active().filter(|m| m.has_background(scene)).map(|_| scene);
++}
+ 
+ // Let the shell install its opaque canvas before Metal can present the HUD.
+ // Keep the widget tree, action filters and atlas patches intact. Only cover
+ // a screen the shell actually took over, never native dialogs or opt-outs.
+ pub fn cover_if_presented(batch: &mut HudBatch, atlas: &HudAtlas) {
+     if surface::prepare_overlay() {
++        // The opaque UIKit surface draws its own animated title layers.
++        batch.menu_background = None;
+         batch.fill_native(
+             atlas,
+             [0., 0., batch.width.ceil(), batch.height.ceil()],
+@@ -106,6 +112,9 @@ pub fn draw(batch: &mut HudBatch, atlas: &HudAtlas, menu: &hzr_menu::Bundle, pau
+     };
+     let (w, h) = (batch.width.ceil(), batch.height.ceil());
+     for element in &screen.layers {
++        if !pause && batch.menu_background.is_some() && element.kind == "menu_background" {
++            continue;
++        }
+         let style = &element.style;
+         let color = u32::from_le_bytes(style.tint);
+         let rect = element.bounds(w, h, [0., 0., 64., 64.]);
+diff --git a/crates/horizon-client-render/src/options_ui/draw.rs b/crates/horizon-client-render/src/options_ui/draw.rs
+index af2f6d3..709c6ce 100644
+--- a/crates/horizon-client-render/src/options_ui/draw.rs
++++ b/crates/horizon-client-render/src/options_ui/draw.rs
+@@ -72,6 +72,9 @@ impl OptionsUi {
+         atlas: &HudAtlas,
+     ) {
+         self.discard_draw();
++        if !self.in_world {
++            crate::hud::game_menu::background(batch, hzr_menu::Scene::Options);
++        }
+         self.output = output.shown(self.in_world);
+         let (w, h) = (batch.width, batch.height);
+         let page = self.page();
+diff --git a/crates/horizon-client-render/src/ui.rs b/crates/horizon-client-render/src/ui.rs
+index 13ce695..621c015 100644
+--- a/crates/horizon-client-render/src/ui.rs
++++ b/crates/horizon-client-render/src/ui.rs
+@@ -1025,6 +1025,10 @@ pub fn menu_background(
+     h: f32,
+     in_world: bool,
+ ) {
++    if !in_world && batch.menu_background.is_some() {
++        batch.fill(atlas, x, y, w, h, rgba(0, 0, 0, 98));
++        return;
++    }
+     let sprite = if in_world {
+         "gui/inworld_menu_background"
+     } else {
+@@ -1083,6 +1087,10 @@ pub fn list_background(
+     bottom: f32,
+     in_world: bool,
+ ) {
++    if !in_world && batch.menu_background.is_some() {
++        batch.fill(atlas, 0., top, batch.width, bottom - top, rgba(0, 0, 0, 72));
++        return;
++    }
+     let sprite = if in_world {
+         "gui/inworld_menu_list_background"
+     } else {
+diff --git a/crates/horizon-client/src/game/interface/hud.rs b/crates/horizon-client/src/game/interface/hud.rs
+index f787956..e969bb6 100644
+--- a/crates/horizon-client/src/game/interface/hud.rs
++++ b/crates/horizon-client/src/game/interface/hud.rs
+@@ -215,6 +215,9 @@ impl Game<'_> {
+             self.flush_skin_atlas();
+         }
+         batch.reset(size, self.settings.gui_scale_inputs());
++        if self.title.is_none() && self.player.is_none() && self.remote_loading() {
++            horizon_client::hud::game_menu::background(batch, horizon_client::hud::game_menu::Scene::Multiplayer);
++        }
+         batch.glint_colour = self.pvp_glint_texel();
+         // GlobalSettingsUniform's GameTime, for a resource pack's text shader.
+         batch.game_time = ((self.world.game_time.rem_euclid(24000)) as f32
+@@ -292,6 +295,7 @@ impl Game<'_> {
+             // DebugOptionsScreen replaces the title; no level HUD is behind it.
+             let drawn = self.draw_screen_with_pre_hook(batch);
+             if drawn {
++                horizon_client::hud::game_menu::background(batch, horizon_client::hud::game_menu::Scene::Options);
+                 self.draw_debug_options(batch);
+             }
+             self.draw_screen_with_post_hook(batch);
+@@ -308,6 +312,7 @@ impl Game<'_> {
+         if !dialog && self.screen == Screen::ConfirmLink && self.title.is_some() {
+             let drawn = self.draw_screen_with_pre_hook(batch);
+             if drawn {
++                horizon_client::hud::game_menu::background(batch, horizon_client::hud::game_menu::Scene::Options);
+                 self.draw_confirm_link(batch);
+             }
+             self.draw_screen_with_post_hook(batch);
+diff --git a/crates/horizon-client/src/title/draw.rs b/crates/horizon-client/src/title/draw.rs
+index 739de50..2d71cc5 100644
+--- a/crates/horizon-client/src/title/draw.rs
++++ b/crates/horizon-client/src/title/draw.rs
+@@ -296,6 +296,22 @@ impl Title {
+         decorate_server_row: Option<&mut crate::multiplayer::DecorateServerRow<'_>>,
+     ) {
+         let (w, h) = (batch.width.ceil(), batch.height.ceil());
++        use crate::hud::game_menu::{Scene, background};
++        let mut mode = &self.mode;
++        while let Mode::Error { return_to, .. } = mode {
++            mode = return_to;
++        }
++        if self.preparing || self.rules.borrow().is_some() {
++            background(batch, Scene::Worlds);
++        } else {
++            match mode {
++                Mode::Main => background(batch, Scene::Title),
++                Mode::Multiplayer(_) | Mode::MultiplayerWarning { .. } => background(batch, Scene::Multiplayer),
++                Mode::Realms(_) => background(batch, Scene::Realms),
++                Mode::Onboarding(_) | Mode::BanNotice(_) => {}
++                _ => background(batch, Scene::Worlds),
++            }
++        }
+         if self.rules.borrow().is_some() {
+             self.rules
+                 .borrow()

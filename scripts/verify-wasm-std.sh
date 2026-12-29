@@ -2,8 +2,7 @@
 # Use the production linker and API checks on the iOS interpreter backend.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-HORIZON_DIR="${HORIZON_DIR:-$ROOT/.local/horizon}"
-TARGET_DIR="${CARGO_TARGET_DIR:-$HORIZON_DIR/target}"
+source "$ROOT/scripts/build-paths.sh"
 export PATH="$HOME/.cargo/bin:$PATH"
 CHECK_LAUNCHER=false
 if [ "${1:-}" = --check-launcher ]; then
@@ -17,7 +16,12 @@ if [ "${NCLR_USE_PREBUILT_WASM_VERIFIER:-0}" = 1 ]; then
         printf 'missing executable WASM verifier: %s\n' "$VERIFIER" >&2
         exit 1
     fi
-    printf 'Using prebuilt WASM verifier (%s)\n' "$(shasum -a 256 "$VERIFIER" | awk '{print $1}')" >&2
+    digest="$(shasum -a 256 "$VERIFIER" | awk '{print $1}')"
+    if [ -n "${NCLR_EXPECTED_VERIFIER:-}" ] && [ "$digest" != "$NCLR_EXPECTED_VERIFIER" ]; then
+        echo "WASM verifier changed during build" >&2
+        exit 1
+    fi
+    printf 'Using prebuilt WASM verifier (%s)\n' "$digest" >&2
 else
     cargo +1.99.1 build --manifest-path "$HORIZON_DIR/Cargo.toml" \
         --target-dir "$TARGET_DIR" --profile fast -p horizon-mod-wasm --features release-verifier --bin nclr-wasm-verify
