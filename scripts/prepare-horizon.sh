@@ -199,7 +199,6 @@ overlays=(
     nclr-mod-content-extensions
     nclr-sift-mod-api
     nclr-voice
-    nclr-revert-sift-wasm-goal-effects
     nclr-dimension-221-compat
     nclr-mod-content-json-numbers
     nclr-keypad-menu-modifiers
