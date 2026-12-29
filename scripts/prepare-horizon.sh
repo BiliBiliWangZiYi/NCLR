@@ -201,6 +201,7 @@ overlays=(
     nclr-voice
     nclr-revert-sift-wasm-goal-effects
     nclr-dimension-221-compat
+    nclr-mod-content-json-numbers
 )
 patches=()
 for overlay in "${overlays[@]}"; do
