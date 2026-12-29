@@ -97,12 +97,6 @@ fn lookup_fallbacks(vm: &Vm, o: Value) -> Vec<Value> {
         .map(|list| list.elements.clone())
         .unwrap_or_default()
 }
-fn lambda_arity(vm: &Vm, provider: Value) -> Option<usize> {
-    let lambda = vm.obj(provider).ok()?.lambda.clone()?;
-    let method = Method::new("", "", &lambda.sam);
-    let sig = method.signature().ok()?;
-    Some(sig.args.len())
-}
 fn lookup_call_provider(
     h: &mut Host,
     vm: &mut Vm,
@@ -112,28 +106,54 @@ fn lookup_call_provider(
     if provider == Null {
         return Ok(Null);
     }
+    // The registration determines the call shape. Only the five-argument
+    // block form also admits a compact (level, position, context) callback.
+    let compact = match args {
+        [level, pos, _, _, context] => Some([*level, *pos, *context]),
+        _ => None,
+    };
     if let Some(lambda) = vm.obj(provider)?.lambda.clone() {
-        return vm.call(
-            h,
-            provider,
-            &Method::new(&lambda.name, &lambda.name, &lambda.sam),
-            args,
-        );
+        let method = Method::new(&lambda.name, &lambda.name, &lambda.sam);
+        let actual = match (compact.as_ref(), method.signature()?.args.len()) {
+            (Some(short), 3) => &short[..],
+            _ => args,
+        };
+        return vm.call(h, provider, &method, actual);
     }
     let kind = vm.kind(provider)?.to_owned();
     if let Some(file) = vm.classes.file(&kind) {
+        // Resolve a single public instance method before invoking it. A helper
+        // overload must not determine the arguments for the real provider.
         for name in ["find", "apply"] {
-            if let Some(method) = file
-                .methods
-                .iter()
-                .find(|method| method.name == name && method.descriptor.starts_with('('))
-            {
-                return vm.call(
-                    h,
-                    provider,
-                    &Method::new(&kind, name, &method.descriptor),
-                    args,
-                );
+            for actual in std::iter::once(args).chain(compact.as_ref().map(|a| &a[..])) {
+                let candidate = file.methods.iter().filter_map(|member| {
+                    if member.name != name || member.access & 0x0009 != 0x0001 {
+                        return None;
+                    }
+                    let sig = hzr_java_runtime::Signature::parse(&member.descriptor).ok()?;
+                    if sig.args.len() != actual.len() || !sig.ret.starts_with(['L', '[']) {
+                        return None;
+                    }
+                    let mut exact = 0;
+                    for (ty, &value) in sig.args.iter().zip(actual) {
+                        let class = match ty.strip_prefix('L').and_then(|s| s.strip_suffix(';')) {
+                            Some(class) => class,
+                            None if ty.starts_with('[') => *ty,
+                            _ => return None,
+                        };
+                        if value != Null && class != "java/lang/Object" {
+                            if !vm.is_instance(h, value, class) {
+                                return None;
+                            }
+                            exact += usize::from(vm.kind(value).ok() == Some(class));
+                        }
+                    }
+                    Some((exact, &member.descriptor))
+                }).max();
+                if let Some((_, desc)) = candidate {
+                    let method = Method::new(&kind, name, desc);
+                    return vm.call(h, provider, &method, actual);
+                }
             }
         }
     }
@@ -145,41 +165,6 @@ fn lookup_call_provider(
         _ => "(Ljava/lang/Object;)Ljava/lang/Object;",
     };
     vm.call(h, provider, &Method::new(&kind, "apply", desc), args)
-}
-fn provider_arity(vm: &Vm, provider: Value) -> Option<usize> {
-    if let Some(arity) = lambda_arity(vm, provider) {
-        return Some(arity);
-    }
-    let kind = vm.kind(provider).ok()?;
-    let file = vm.classes.file(&kind)?;
-    for name in ["find", "apply"] {
-        if let Some(method) = file
-            .methods
-            .iter()
-            .find(|method| method.name == name && method.descriptor.starts_with('('))
-        {
-            return Method::new(&kind, name, &method.descriptor)
-                .signature()
-                .ok()
-                .map(|sig| sig.args.len());
-        }
-    }
-    None
-}
-fn lookup_provider_args(
-    vm: &Vm,
-    provider: Value,
-    level: Value,
-    pos: Value,
-    state: Value,
-    block_entity: Value,
-    context: Value,
-) -> Vec<Value> {
-    match provider_arity(vm, provider) {
-        Some(2) => vec![block_entity, context],
-        Some(3) => vec![level, pos, context],
-        _ => vec![level, pos, state, block_entity, context],
-    }
 }
 fn storage_variant(h: &mut Host, vm: &mut Vm, storage: Value) -> Result<Value> {
     if let Some(v) = vm.obj(storage)?.get("#variant") {
@@ -789,17 +774,18 @@ pub(super) fn binding(
             };
             let block_id = lookup_id(vm, block);
             let be_id = lookup_id(vm, block_entity);
-            let provider = if !be_id.is_empty() {
-                lookup_provider(vm, o, &format!("be/{be_id}"))
-            } else {
+            let full = [*level, *pos, state, block_entity, context];
+            let entity_args = [block_entity, context];
+            let entity_provider = if be_id.is_empty() {
                 None
-            }
-            .or_else(|| lookup_provider(vm, o, &format!("block/{block_id}")));
-            if let Some(provider) = provider {
-                let call_args = lookup_provider_args(
-                    vm, provider, *level, *pos, state, block_entity, context,
-                );
-                let result = lookup_call_provider(h, vm, provider, &call_args)?;
+            } else {
+                lookup_provider(vm, o, &format!("be/{be_id}"))
+            };
+            let provider = entity_provider
+                .map(|p| (p, &entity_args[..]))
+                .or_else(|| lookup_provider(vm, o, &format!("block/{block_id}")).map(|p| (p, &full[..])));
+            if let Some((provider, args)) = provider {
+                let result = lookup_call_provider(h, vm, provider, args)?;
                 if result != Null {
                     return Ok(Some(result));
                 }
@@ -811,10 +797,7 @@ pub(super) fn binding(
                 return Ok(Some(block));
             }
             for fallback in lookup_fallbacks(vm, o) {
-                let call_args = lookup_provider_args(
-                    vm, fallback, *level, *pos, state, block_entity, context,
-                );
-                let result = lookup_call_provider(h, vm, fallback, &call_args)?;
+                let result = lookup_call_provider(h, vm, fallback, &full)?;
                 if result != Null {
                     return Ok(Some(result));
                 }

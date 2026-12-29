@@ -2820,6 +2820,9 @@ public class LookupGuest {
         dir.join("ConcreteProvider.java"),
         r#"import net.minecraft.world.level.block.entity.BlockEntity;
 public class ConcreteProvider {
+    private Object find(String key) { return "helper"; }
+    public static Object find(Object be, Object ctx) { return "static"; }
+    public Object find(String key, Object ctx) { return "unrelated"; }
     public Object find(BlockEntity be, Object ctx) { return "concrete:" + ctx; }
 }"#,
     )
