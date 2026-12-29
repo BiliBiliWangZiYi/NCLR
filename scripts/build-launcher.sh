@@ -4,23 +4,60 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-HORIZON_DIR="${HORIZON_DIR:-$ROOT/.local/horizon}"
-TARGET_DIR="${CARGO_TARGET_DIR:-$HORIZON_DIR/target}"
-# Ship the engine with thin LTO and one codegen unit; `fast` is for iteration.
-PROFILE="${PROFILE:-release}"
-MAIN_SOURCE="$ROOT/ios/main_l1.m"
-BUILD_NUMBER="${BUILD_NUMBER:-$(date -u +%Y%m%d%H%M)}"
-IPA_NAME="${IPA_NAME:-NCLR-unsigned.ipa}"
-DIST_DIR="${DIST_DIR:-$ROOT/dist}"
-BUILD_DIR="${BUILD_DIR:-$ROOT/build-nclr}"
-
+cd "$ROOT"
 source "$ROOT/scripts/ios-swift-support.sh"
 nclr_configure_ios_toolchain
+export RUST_TARGET
+export PATH="$HOME/.cargo/bin:$PATH"
+if [ "$#" -gt 1 ]; then echo "Expected at most one build mode" >&2; exit 2; fi
 
-mkdir -p "$DIST_DIR"
-
-cd "$ROOT"
-bash scripts/check-launcher-source.sh "$MAIN_SOURCE"
+# A release is the default. --dev may use a verified release engine for UI-only edits.
+# --prebuilt is the explicit, externally verified legacy library path.
+# A caller that prepared an engine outside this driver may already be building
+# against it. Keep that explicit legacy path read-only and never issue a receipt.
+if [ "$#" = 0 ] && [ -n "${HORIZON_DIR:-}" ] && [ ! -f "$HORIZON_DIR/.nclr-prepared.json" ] &&
+   [ -f "${CARGO_TARGET_DIR:-$HORIZON_DIR/target}/$RUST_TARGET/${PROFILE:-release}/libhorizon_ios.a" ]; then
+    set -- --prebuilt
+fi
+case "${1:-}" in
+    --dev)
+        export NCLR_NATIVE_PROFILE=fast
+        if [ -z "${PROFILE:-}" ]; then export PROFILE=fast NCLR_PREFER_RELEASE=1; fi
+        ;;
+    --prebuilt)
+        : "${HORIZON_DIR:?Specify the externally verified engine tree}"
+        echo "Using externally verified library. No automatic cache receipt will be issued." >&2
+        bash scripts/prepare-horizon.sh --compare
+        ;;
+    --package-prepared)
+        : "${NCLR_EXPECTED_ENGINE:?Internal packaging step}"
+        : "${NCLR_EXPECTED_VERIFIER:?Internal packaging step}"
+        ;;
+    ''|--engine-only) export NCLR_NATIVE_PROFILE="${PROFILE:-release}" ;;
+    *) echo "usage: build-launcher.sh [--dev|--engine-only|--prebuilt]" >&2; exit 2 ;;
+esac
+export PROFILE="${PROFILE:-release}"
+case "$PROFILE" in release|fast) ;; *) echo "Expected PROFILE=release or fast" >&2; exit 2 ;; esac
+case "${1:-}" in
+    --engine-only) exec bash scripts/prepare-horizon.sh --engine ;;
+    --prebuilt|--package-prepared) ;;
+    *)
+        # Check before a potentially cold build. The IPA verifier checks again after linking.
+        bash scripts/check-launcher-source.sh
+        python3 scripts/wasm-std.py "${WASM_STD_DIR-$ROOT/ios/wasm-std}"
+        exec bash scripts/prepare-horizon.sh --launcher
+        ;;
+esac
+TARGET_DIR="${CARGO_TARGET_DIR:-$HORIZON_DIR/target}"
+MAIN_SOURCE="$ROOT/ios/main_l1.m"
+BUILD_NUMBER="${BUILD_NUMBER:-$(date -u +%Y%m%d%H%M)}"
+if [ "${NCLR_NATIVE_PROFILE:-$PROFILE}" = fast ] || [ "$PROFILE" = fast ]; then
+    IPA_NAME="${IPA_NAME:-NCLR-dev-unsigned.ipa}"
+else
+    IPA_NAME="${IPA_NAME:-NCLR-unsigned.ipa}"
+fi
+DIST_DIR="${DIST_DIR:-$ROOT/dist}"
+BUILD_DIR="${BUILD_DIR:-$ROOT/build-nclr}"
 
 if [ ! -f "$TARGET_DIR/$RUST_TARGET/$PROFILE/libhorizon_ios.a" ]; then
     echo "missing static library: $TARGET_DIR/$RUST_TARGET/$PROFILE/libhorizon_ios.a" >&2
@@ -47,6 +84,7 @@ IPA="$DIST_DIR/$IPA_NAME"
 MANIFEST="$DIST_DIR/${IPA_NAME%.ipa}.manifest.json"
 python3 - "$ROOT" "$MAIN_SOURCE" "$IPA" "$MANIFEST" "$BUILD_NUMBER" "$PROFILE" "$IOS_TARGET" <<'PY'
 import hashlib
+import os
 import json
 import subprocess
 import sys
@@ -71,6 +109,8 @@ sources = [
     root / "ios/NCLRSkyIsland.mm", root / "ios/NCLRSkyIsland.h",
     root / "ios/NCLRHomeAppearance.swift",
     root / "ios/NCLRLauncherPageContent.swift", root / "ios/NCLRLauncherPageContent.h",
+    root / "ios/NCLRGameMenu.swift", *sorted((root / "ios").glob("NCLRMenu*.swift")),
+    root / "ios/NCLRInstancePack.m", root / "ios/NCLRInstancePack.h",
     root / "ios/NCLRSemanticCore.swift", root / "ios/NCLRSemanticProgress.swift",
     root / "ios/NCLRModelSettings.swift", root / "ios/NCLRSemanticReview.swift", root / "ios/NCLRConversionActivity.swift",
     root / "scripts/build-launcher.sh", root / "scripts/check-launcher-source.sh",
@@ -81,6 +121,9 @@ sources = [
     root / "ios/NCLRResourceDownloader.m", root / "ios/NCLRResourceDownloader.h",
     root / "ios/Info-launcher.plist", root / "ios/NCLRG.icon/icon.json",
     root / "port/horizon-ios/Cargo.toml", root / "port/horizon-ios/src/lib.rs",
+    root / "patches/nclr-menu-studio.patch", root / "patches/nclr-game-menu.patch", root / "patches/nclr-menu-backgrounds.patch", root / "port/hzr-menu/Cargo.toml",
+    root / "port/menu-background/custom.rs",
+    *sorted((root / "port/hzr-menu/src").glob("*.rs")),
     root / "port/hzr-p2p/Cargo.toml",
     *sorted((root / "port/hzr-p2p/src").glob("*.rs")),
     root / "port/hzr-community/Cargo.toml", root / "port/hzr-community/src/lib.rs",
@@ -89,6 +132,10 @@ sources = [
     root / "ios/NCLRAuthSession.m", root / "ios/NCLRAuthSession.h",
     root / "scripts/ios-swift-support.sh", root / "ios/build.sh",
     root / "ios/NCLRTouchpad.m", root / "ios/NCLRTouchpad.h",
+    root / "scripts/build-paths.sh", root / "scripts/verify-wasm-std.sh",
+    root / "scripts/wasm-std.py", root / "scripts/verify-wasm-ipa.py", root / "scripts/build-wasm-smoke.sh",
+    root / "scripts/build_cache.py", root / "scripts/build_engine.py",
+    root / "scripts/prepare_horizon.py", root / "scripts/native_cache.py",
     root / "scripts/prepare-horizon.sh", root / "patches/nclr-engine-2da1c007.patch",
     root / "patches/nclr-ios-launch-diagnostics.patch",
     root / "patches/nclr-mob-navigation-mode.patch",
@@ -254,6 +301,7 @@ manifest = {
     },
     "ios_target": ios_target,
     "profile": profile,
+    "native_profile": os.environ.get("NCLR_NATIVE_PROFILE", profile),
     "build_number": build_number,
     "commit": git("rev-parse", "HEAD"),
     "dirty": bool(git("status", "--porcelain")),

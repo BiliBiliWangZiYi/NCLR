@@ -1,0 +1,614 @@
+diff --git a/crates/horizon-client-render/Cargo.toml b/crates/horizon-client-render/Cargo.toml
+--- a/crates/horizon-client-render/Cargo.toml
++++ b/crates/horizon-client-render/Cargo.toml
+@@ -7,6 +7,7 @@
+ description = "The client's world data, rendering and screens: chunks, meshing, light, streaming, the renderer, the HUD, menus and settings; no gameplay"
+ 
+ [dependencies]
++hzr-menu = { path = "../hzr-menu" }
+ horizon-guest-stack = { path = "../horizon-guest-stack" }
+ # The settings stores of the crates above the engine (docs/layers.md, "Platform registries").
+ horizon-hooks = { path = "../horizon-hooks" }
+diff --git a/crates/horizon-client-render/src/hud.rs b/crates/horizon-client-render/src/hud.rs
+--- a/crates/horizon-client-render/src/hud.rs
++++ b/crates/horizon-client-render/src/hud.rs
+@@ -27,6 +27,7 @@
+ #[cfg(test)]
+ mod material_name_tests;
+ mod menu_pictures;
++pub mod game_menu;
+ mod model_reducing;
+ mod pack_text;
+ pub mod pictures;
+@@ -1958,6 +1959,7 @@
+             images.push(((*name).to_owned(), width, height, rgba));
+         }
+         images.extend(crate::touch::touchpad::atlas_images());
++        game_menu::images(&mut images);
+         // Keep virtual and hardware pointers separate for mouse hot-plugging.
+         #[cfg(target_os = "ios")]
+         let cursor_animation = std::env::var_os("NCLR_VIRTUAL_CURSOR_PNG").and_then(|path| {
+@@ -1994,6 +1996,13 @@
+         });
+         let (width, placements, glyph_region) =
+             Self::layout_leaving_out(&mut images, &mut animated, &cit_names, atlas_limit)
++                .or_else(|error| {
++                    let before = images.len();
++                    images.retain(|(name, ..)| !name.starts_with("nclr/menu/"));
++                    if images.len() == before { return Err(error); }
++                    log::warn!("HUD atlas has no room for the instance menu: {error}");
++                    Self::layout_leaving_out(&mut images, &mut animated, &cit_names, atlas_limit)
++                })
+                 .or_else(|error| {
+                     let before = images.len();
+                     images.retain(|(name, ..)| !crate::touch::touchpad::uploaded_sprite(name));
+diff --git a/crates/horizon-client-render/src/hud/game_menu.rs b/crates/horizon-client-render/src/hud/game_menu.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/horizon-client-render/src/hud/game_menu.rs
+@@ -0,0 +1,108 @@
++//! Rendering side of the instance menu. Only named, validated local images
++//! enter the atlas. The same computed button bounds drive every input path.
++use super::{HudAtlas, HudBatch, rgba};
++pub use hzr_menu::{active, insets};
++
++pub fn images(out: &mut Vec<(String, u32, u32, Vec<u8>)>) {
++    let Some(menu) = active() else { return };
++    let mut pixels = 8 * 1024 * 1024u32;
++    for (name, bytes) in menu.images() {
++        let Ok((w, h, rgba)) = super::decode_bytes(&bytes) else {
++            continue;
++        };
++        let Some(left) = pixels.checked_sub(w.saturating_mul(h)) else {
++            break;
++        };
++        pixels = left;
++        out.push((format!("nclr/menu/{name}"), w, h, rgba));
++    }
++}
++
++fn sprite(
++    batch: &mut HudBatch,
++    atlas: &HudAtlas,
++    name: &str,
++    [x, y, w, h]: [f32; 4],
++    border: [u32; 2],
++    color: u32,
++) -> bool {
++    if name.is_empty() {
++        return false;
++    }
++    let Some(r) = atlas.sprites.get(&format!("nclr/menu/{name}")).copied() else {
++        return false;
++    };
++    let bx = (border[0] as f32).min((r.w as f32 - 1.) / 2.).min(w / 2.);
++    let by = (border[1] as f32).min((r.h as f32 - 1.) / 2.).min(h / 2.);
++    if bx <= 0. || by <= 0. {
++        batch.rect_uv(x, y, w, h, r, color);
++        return true;
++    }
++    let du = bx / r.w as f32 * (r.u1 - r.u0);
++    let dv = by / r.h as f32 * (r.v1 - r.v0);
++    let us = [r.u0, r.u0 + du, r.u1 - du, r.u1];
++    let vs = [r.v0, r.v0 + dv, r.v1 - dv, r.v1];
++    let xs = [x, x + bx, x + w - bx, x + w];
++    let ys = [y, y + by, y + h - by, y + h];
++    for i in 0..3 {
++        for j in 0..3 {
++            let part = super::Rect {
++                u0: us[i],
++                v0: vs[j],
++                u1: us[i + 1],
++                v1: vs[j + 1],
++                ..r
++            };
++            batch.rect_uv(
++                xs[i],
++                ys[j],
++                xs[i + 1] - xs[i],
++                ys[j + 1] - ys[j],
++                part,
++                color,
++            );
++        }
++    }
++    true
++}
++
++pub fn button(
++    batch: &mut HudBatch,
++    atlas: &HudAtlas,
++    style: &hzr_menu::Style,
++    rect: [f32; 4],
++    hover: bool,
++) -> bool {
++    let down = hover && hzr_menu::PRESSED.load(std::sync::atomic::Ordering::Relaxed);
++    let name = style.artwork(hover, down);
++    let tint = rgba(255, 255, 255, style.tint[3]);
++    sprite(batch, atlas, name, rect, style.border, tint)
++        || (name != style.normal && sprite(batch, atlas, &style.normal, rect, style.border, tint))
++}
++
++pub fn draw(batch: &mut HudBatch, atlas: &HudAtlas, menu: &hzr_menu::Bundle, pause: bool) {
++    let screen = if pause {
++        &menu.layout.pause
++    } else {
++        &menu.layout.title
++    };
++    let (w, h) = (batch.width.ceil(), batch.height.ceil());
++    for element in &screen.layers {
++        let style = &element.style;
++        let color = u32::from_le_bytes(style.tint);
++        let rect = element.bounds(w, h, [0., 0., 64., 64.]);
++        if element.kind == "text" {
++            let [l, t, r, b] = insets(w, h);
++            let value = menu.text(&style.label);
++            for (i, line) in value.lines().take(16).enumerate() {
++                let x = rect[0].clamp(l, (w - r - HudBatch::text_width(atlas, line)).max(l));
++                let y = rect[1].clamp(t, (h - b - 10.).max(t)) + 10. * i as f32;
++                if y + 9. <= h - b {
++                    batch.text(atlas, line, x, y, color, style.shadow);
++                }
++            }
++        } else {
++            sprite(batch, atlas, &style.normal, rect, style.border, color);
++        }
++    }
++}
+diff --git a/crates/horizon-client/src/title.rs b/crates/horizon-client/src/title.rs
+--- a/crates/horizon-client/src/title.rs
++++ b/crates/horizon-client/src/title.rs
+@@ -660,7 +660,9 @@
+ }
+ /// First button id reserved for buttons registered through `horizon_hooks::title`.
+ const ADDED_BUTTON_BASE: u8 = 128;
++#[derive(Clone)]
+ pub(crate) struct Button {
++    height: f32,
+     x: f32,
+     y: f32,
+     w: f32,
+@@ -728,8 +730,8 @@
+             self.x + 2.0 + room,
+             right,
+             self.y,
+-            self.y + 20.0,
+-            self.y + 6.0,
++            self.y + self.height,
++            self.y + ((self.height - 8.0) / 2.0).floor(),
+             now_ms,
+             color,
+         );
+@@ -1163,7 +1165,7 @@
+                 mod_api::ScreenChild::new(
+                     self.child_id(&b),
+                     b.label_key.map_or(b.label, str::to_owned),
+-                    [b.x, b.y, b.w, 20.0],
++                    [b.x, b.y, b.w, b.height],
+                     b.enabled,
+                 )
+             })
+@@ -2001,7 +2003,7 @@
+                             && cursor.0 >= b.x
+                             && cursor.0 < b.x + b.w
+                             && cursor.1 >= b.y
+-                            && cursor.1 < b.y + 20.0
++                            && cursor.1 < b.y + b.height
+                     })
+                     .map(|b| b.id),
+                 _ => None,
+@@ -2983,7 +2985,7 @@
+     /// buttons' own message and tooltip, in the order the screen adds them.
+     fn button_narration(&self, b: &Button) -> crate::widgets::Narratable {
+         use crate::widgets::Narratable;
+-        let rect = [b.x, b.y, b.w, 20.0];
++        let rect = [b.x, b.y, b.w, b.height];
+         match &self.mode {
+             Mode::Main => {}
+             Mode::Create {
+@@ -3094,7 +3096,7 @@
+         let hovered = self
+             .buttons(size.0, size.1)
+             .into_iter()
+-            .find(|b| x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + 20.0);
++            .find(|b| x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.height);
+         let key = match hovered.map(|b| b.id) {
+             Some(10) => "selectWorld.requiresFileFixingTooltip.play",
+             Some(13) => "selectWorld.requiresFileFixingTooltip.edit",
+@@ -3214,7 +3216,7 @@
+         let hit = self
+             .buttons(w, h)
+             .into_iter()
+-            .find(|b| b.enabled && x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + 20.0)
++            .find(|b| b.enabled && x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.height)
+             .map(|b| b.id);
+         // Buttons retain focus; clicking a multiplayer text field drops it.
+         if hit.is_some() || matches!(&self.mode, Mode::Multiplayer(screen) if screen.has_fields()) {
+@@ -4299,13 +4301,13 @@
+             self.focused_button = Some(enabled[0].id);
+             return;
+         };
+-        let (cx, cy) = (cur_b.x + cur_b.w / 2.0, cur_b.y + 10.0);
++        let (cx, cy) = (cur_b.x + cur_b.w / 2.0, cur_b.y + cur_b.height / 2.0);
+         let mut best: Option<(u8, f32)> = None;
+         for b in &enabled {
+             if b.id == cur_id {
+                 continue;
+             }
+-            let (bx, by) = (b.x + b.w / 2.0, b.y + 10.0);
++            let (bx, by) = (b.x + b.w / 2.0, b.y + b.height / 2.0);
+             let (dx, dy) = (bx - cx, by - cy);
+             let valid = match key {
+                 KeyCode::ArrowUp => dy < -4.0,
+diff --git a/crates/horizon-client/src/title/create_world.rs b/crates/horizon-client/src/title/create_world.rs
+--- a/crates/horizon-client/src/title/create_world.rs
++++ b/crates/horizon-client/src/title/create_world.rs
+@@ -600,6 +600,7 @@
+     editors_ready: bool,
+ ) -> Vec<Button> {
+     let b = |x: f32, y: f32, w: f32, label: String, enabled: bool, id: u8| Button {
++        height: 20.0,
+         x,
+         y,
+         w,
+diff --git a/crates/horizon-client/src/title/onboarding.rs b/crates/horizon-client/src/title/onboarding.rs
+--- a/crates/horizon-client/src/title/onboarding.rs
++++ b/crates/horizon-client/src/title/onboarding.rs
+@@ -186,6 +186,7 @@
+         let layout = layout(w, h, self.message_lines.get());
+         let button =
+             |(x, y): (f32, f32), label: String, enabled: bool, id: u8, icon: Option<_>| Button {
++                height: 20.0,
+                 x,
+                 y,
+                 w: 150.0,
+diff --git a/crates/horizon-client/src/title/tests.rs b/crates/horizon-client/src/title/tests.rs
+--- a/crates/horizon-client/src/title/tests.rs
++++ b/crates/horizon-client/src/title/tests.rs
+@@ -2947,6 +2947,7 @@
+     ))
+     .unwrap();
+     let mut b = Button {
++        height: 20.0,
+         x: 100.0,
+         y: 40.0,
+         w: 100.0,
+@@ -3165,6 +3166,7 @@
+     }
+     fn button(label: &str, icon: Option<(&'static str, f32)>) -> Button {
+         Button {
++            height: 20.0,
+             x: 30.0,
+             y: 40.0,
+             w: 150.0,
+diff --git a/crates/horizon-client/src/title/flat.rs b/crates/horizon-client/src/title/flat.rs
+--- a/crates/horizon-client/src/title/flat.rs
++++ b/crates/horizon-client/src/title/flat.rs
+@@ -559,6 +559,7 @@
+ 
+ pub(super) fn buttons(w: f32, h: f32, state: &State) -> Vec<Button> {
+     let b = |x: f32, y: f32, w: f32, key: &str, fallback: &str, enabled: bool, id: u8| Button {
++        height: 20.0,
+         x,
+         y,
+         w,
+diff --git a/crates/horizon-client/src/title/buffet.rs b/crates/horizon-client/src/title/buffet.rs
+--- a/crates/horizon-client/src/title/buffet.rs
++++ b/crates/horizon-client/src/title/buffet.rs
+@@ -206,6 +206,7 @@
+ pub(super) fn buttons(w: f32, h: f32, state: &State) -> Vec<Button> {
+     let x = ((w.ceil() - 308.0) * 0.5).trunc();
+     let b = |x: f32, key: &str, fallback: &str, enabled: bool, id: u8| Button {
++        height: 20.0,
+         x,
+         y: h.ceil() - 27.0,
+         w: 150.0,
+diff --git a/crates/horizon-client/src/title/preset_buttons.rs b/crates/horizon-client/src/title/preset_buttons.rs
+--- a/crates/horizon-client/src/title/preset_buttons.rs
++++ b/crates/horizon-client/src/title/preset_buttons.rs
+@@ -15,6 +15,7 @@
+         }
+         let (w, h) = (w.ceil(), h.ceil());
+         let b = |x: f32, y: f32, w: f32, label: &str, enabled: bool, id: u8| Button {
++            height: 20.0,
+             x,
+             y,
+             w,
+@@ -167,6 +168,34 @@
+                     .key("menu.quit")
+                     .does(crate::widgets::Action::Exit),
+                 );
++                if let Some(menu) = crate::hud::game_menu::active() {
++                    let screen = &menu.layout.title;
++                    let insets = crate::hud::game_menu::insets(w, h);
++                    let original = buttons.clone();
++                    buttons.retain_mut(|b| {
++                        let Some(id) = b.agent_id else { return true };
++                        let Some([x, y, bw, bh]) = screen.button(id, w, h, [b.x, b.y, b.w, b.height], insets) else { return false };
++                        (b.x, b.y, b.w, b.height) = (x, y, bw, bh);
++                        if let Some(el) = screen.buttons.get(id).filter(|e| !e.hidden && !e.style.label.is_empty()) {
++                            b.label = menu.text(&el.style.label);
++                            b.label_key = None;
++                            b.icon = None;
++                        }
++                        true
++                    });
++                    // Never lose every available play route. Do not introduce
++                    // an action absent from this profile or hidden by a mod.
++                    if !buttons.iter().any(|b| matches!(b.id, 1 | 4)) {
++                        return original;
++                    }
++                    let blocked = buttons.iter().enumerate().any(|(i, b)| {
++                        matches!(b.id, 1 | 2 | 4) && buttons.iter().enumerate().any(|(j, other)| {
++                            i != j && other.x <= b.x + b.w / 2.0 && b.x + b.w / 2.0 < other.x + other.w
++                                && other.y <= b.y + b.height / 2.0 && b.y + b.height / 2.0 < other.y + other.height
++                        })
++                    });
++                    if blocked { return original; }
++                }
+                 buttons
+             }
+             Mode::Select { worlds, selected } => {
+diff --git a/crates/horizon-client/src/title/draw.rs b/crates/horizon-client/src/title/draw.rs
+--- a/crates/horizon-client/src/title/draw.rs
++++ b/crates/horizon-client/src/title/draw.rs
+@@ -349,9 +349,11 @@
+         {
+             crate::widgets::begin_screen(|| info);
+         }
++        let menu = matches!(self.mode, Mode::Main).then(crate::hud::game_menu::active).flatten();
+         match &self.mode {
+             Mode::Main => {
+                 phases(crate::screen_draw::RenderPhase::Background, batch);
++                if let Some(m) = &menu { crate::hud::game_menu::draw(batch, atlas, m, false); }
+                 // `TitleScreen.extractRenderState`: the panorama behind this
+                 // is not faded; the logo takes `ARGB.white(fade)` unless kept
+                 // through the fade, and everything drawn from here — splash,
+@@ -359,7 +361,9 @@
+                 // takes the fade as its widget alpha.
+                 let fade = self.title_fade(self.fade_now());
+                 let logo_tint = self.logo_tint(fade);
+-                if self.title_banner_parallax.get()
++                if menu.as_ref().is_some_and(|m| m.layout.title.hidden("logo")) {
++                    // The layout owns the logo layer.
++                } else if self.title_banner_parallax.get()
+                     && crate::options_ui::HORIZON_EXTRAS.load(std::sync::atomic::Ordering::Relaxed)
+                 {
+                     self.draw_main_logo(atlas, batch, w, h, cursor, logo_tint);
+@@ -367,7 +371,7 @@
+                     draw_logo(atlas, batch, w, logo_tint);
+                 }
+                 main_fade = Some((batch.vertices.len(), fade));
+-                if let Some(splash) = self.splash_text(hide_splash) {
++                if let Some(splash) = self.splash_text(hide_splash || menu.as_ref().is_some_and(|m| m.layout.title.hidden("splash"))) {
+                     let tw = HudBatch::text_width(atlas, splash);
+                     let start = batch.vertices.len();
+                     batch.text(
+@@ -991,23 +995,23 @@
+             crate::widgets::record_with_id(
+                 b.agent_id,
+                 &b.label,
+-                [b.x, b.y, b.w, 20.0],
++                [b.x, b.y, b.w, b.height],
+                 b.enabled,
+                 crate::widgets::Kind::Button,
+             );
+             // Realms' icon buttons have no label to record.
+             if b.enabled && b.label.trim().is_empty() {
+-                crate::widgets::target([b.x, b.y, b.w, 20.0]);
++                crate::widgets::target([b.x, b.y, b.w, b.height]);
+             }
+             if let Some(action) = b.action.filter(|_| !self.preparing) {
+-                crate::widgets::declare_action(action, [b.x, b.y, b.w, 20.0], b.enabled);
++                crate::widgets::declare_action(action, [b.x, b.y, b.w, b.height], b.enabled);
+             }
+             let inside =
+-                cursor.0 >= b.x && cursor.0 < b.x + b.w && cursor.1 >= b.y && cursor.1 < b.y + 20.0;
++                cursor.0 >= b.x && cursor.0 < b.x + b.w && cursor.1 >= b.y && cursor.1 < b.y + b.height;
+             crate::widgets::narratable(|| self.button_narration(&b).hovered(inside));
+             crate::widgets::widget_cursor(inside, b.enabled);
+             if inside && let Some(key) = self.button_tooltip(b.id) {
+-                button_tooltip = Some((key, [b.x, b.y, b.w, 20.0]));
++                button_tooltip = Some((key, [b.x, b.y, b.w, b.height]));
+             }
+             let is_focused = self.focused_button == Some(b.id);
+             let hover = b.enabled && (inside || is_focused);
+@@ -1021,7 +1025,11 @@
+             // `Button.extractContents`: `blitSprite` with the sprite's own `gui.scaling`, so
+             // a pack's button of another size (a 20x20 nine-slice) draws as it does on the
+             // other screens.
+-            crate::ui::nine_slice(batch, atlas, sprite, b.x, b.y, b.w, 20.0, u32::MAX);
++            let style = menu.as_ref().and_then(|m| m.layout.title.buttons.get(b.agent_id?))
++                .filter(|el| !el.hidden && b.enabled).map(|el| &el.style);
++            if !style.is_some_and(|s| crate::hud::game_menu::button(batch, atlas, s, [b.x, b.y, b.w, b.height], hover)) {
++                crate::ui::nine_slice(batch, atlas, sprite, b.x, b.y, b.w, b.height, u32::MAX);
++            }
+             let color = if b.enabled {
+                 u32::MAX
+             } else {
+@@ -1034,21 +1042,21 @@
+                     atlas,
+                     &format!("gui/sprites/{icon}"),
+                     b.x + (b.w / 2.0).floor() - (size / 2.0).floor(),
+-                    b.y + 10.0 - (size / 2.0).floor(),
++                    b.y + b.height / 2.0 - (size / 2.0).floor(),
+                     size,
+                     size,
+                     u32::MAX,
+                 );
+                 continue;
+             }
+-            b.draw_label(batch, atlas, color);
++            b.draw_label(batch, atlas, style.map_or(color, |s| u32::from_le_bytes(s.tint)));
+             if let Some((icon, size)) = b.trailing {
+                 // TextAndIcon: `x + width - spriteWidth - 2`, centred in the height.
+                 batch.sprite_scaled(
+                     atlas,
+                     &format!("gui/sprites/{icon}"),
+                     b.x + b.w - size - 2.0,
+-                    b.y + 10.0 - (size / 2.0).floor(),
++                    b.y + b.height / 2.0 - (size / 2.0).floor(),
+                     size,
+                     size,
+                     u32::MAX,
+diff --git a/crates/horizon-client/src/game/interface/screen_build.rs b/crates/horizon-client/src/game/interface/screen_build.rs
+--- a/crates/horizon-client/src/game/interface/screen_build.rs
++++ b/crates/horizon-client/src/game/interface/screen_build.rs
+@@ -127,6 +127,7 @@
+ /// rebuilt per call.
+ #[derive(Clone, Debug, PartialEq)]
+ pub(super) struct PauseLayout {
++    pub(super) heights: std::collections::BTreeMap<u8, f32>,
+     /// The `PauseScreen.init` inputs this layout was made from: a server's
+     /// links or a custom-additions dialog appearing, or a page registering a
+     /// row, is a new layout even at the same size.
+@@ -1016,6 +1017,7 @@
+         let mut state = ScreenBuildState::default();
+         let small = gui([854, 480], 0);
+         let layout = PauseLayout {
++            heights: Default::default(),
+             inputs: PauseInputs::default(),
+             buttons: vec![
+                 (113.0, 74.0, 204.0, "menu.returnToGame", 0, true),
+@@ -1049,6 +1051,7 @@
+         // Another size is another build, and reads the new one.
+         let large = gui([1920, 1080], 0);
+         let moved = PauseLayout {
++            heights: Default::default(),
+             inputs: PauseInputs::default(),
+             buttons: vec![(500.0, 200.0, 204.0, "menu.returnToGame", 0, true)],
+             icons: layout.icons,
+@@ -1080,6 +1083,7 @@
+         // A server's links appearing while the menu is open is another
+         // layout at the same size, even with the same buttons.
+         let linked = PauseLayout {
++            heights: Default::default(),
+             inputs: PauseInputs {
+                 links: true,
+                 ..Default::default()
+diff --git a/crates/horizon-client/src/game/interface/screens.rs b/crates/horizon-client/src/game/interface/screens.rs
+--- a/crates/horizon-client/src/game/interface/screens.rs
++++ b/crates/horizon-client/src/game/interface/screens.rs
+@@ -415,7 +415,8 @@
+     }
+     /// `pause_layout` from inputs already read, as the build compares them.
+     pub(super) fn pause_layout_for(&self, inputs: &PauseInputs, w: f32, h: f32) -> PauseLayout {
+-        PauseLayout {
++        let mut layout = PauseLayout {
++            heights: Default::default(),
+             inputs: inputs.clone(),
+             buttons: pause_buttons(
+                 w,
+@@ -426,7 +427,28 @@
+                 &inputs.rows,
+             ),
+             icons: pause_icons(w, h, inputs.links, inputs.additions, &inputs.rows),
+-        }
++        };
++        if let Some(menu) = horizon_client::hud::game_menu::active().filter(|m| m.layout.pause.present()) {
++            let insets = horizon_client::hud::game_menu::insets(w, h);
++            let before = layout.buttons.clone();
++            layout.buttons.retain_mut(|b| {
++                let Some(name) = menu_pause_id(b.3, b.4) else {return true};
++                let Some([x,y,bw,bh]) = menu.layout.pause.button(name, w, h, [b.0,b.1,b.2,20.0], insets) else {return false};
++                (b.0,b.1,b.2) = (x,y,bw);
++                layout.heights.insert(b.4,bh);
++                true
++            });
++            if layout.buttons.iter().any(|b| {
++                matches!(b.4, 0 | 2) && layout.buttons.iter().any(|other| {
++                    b.4 != other.4 && ui::hovered((b.0+b.2/2.0,b.1+layout.height(b.4)/2.0),
++                        other.0,other.1,other.2,layout.height(other.4))
++                })
++            }) {
++                layout.buttons = before;
++                layout.heights.clear();
++            }
++        }
++        layout
+     }
+ 
+     /// The pause screen's built controls in `PauseScreen.init` order, for
+@@ -454,7 +476,7 @@
+             children.push(mod_api::ScreenChild::new(
+                 pause_button_child_id(key, id),
+                 label.as_deref().unwrap_or(key),
+-                [x, y, width, 20.0],
++                [x, y, width, layout.height(id)],
+                 active,
+             ));
+             // PauseScreen.createPauseMenu registers the icon row immediately after Statistics.
+@@ -497,6 +519,8 @@
+         let (w, h) = (batch.width, batch.height);
+         ui::menu_background(batch, atlas, 0.0, 0.0, w, h, true);
+         self.draw_screen_phase(batch, horizon_client::screen_draw::RenderPhase::Background);
++        let menu = horizon_client::hud::game_menu::active();
++        if let Some(m) = &menu { horizon_client::hud::game_menu::draw(batch, atlas, m, true); }
+         let title = Text::translate("menu.game", &[]);
+         widgets::begin_screen(|| ScreenInfo::new("pause", title.plain()));
+         let tw = atlas.font.width_text(&title);
+@@ -524,7 +548,8 @@
+                 continue;
+             }
+             let is_focused = self.pause_focus == Some(id);
+-            let hover = active && (ui::hovered(cursor, x, y, bw, 20.0) || is_focused);
++            let height = layout.height(id);
++            let hover = active && (ui::hovered(cursor, x, y, bw, height) || is_focused);
+             let label = match (id, &additions) {
+                 (10, _) => Text::literal(super::friends::title()),
+                 (14, Some((label, _))) => label.clone(),
+@@ -537,10 +562,28 @@
+                 2 => Some(horizon_client::widgets::Action::Exit),
+                 _ => None,
+             };
++            let style = menu.as_ref().and_then(|m| m.layout.pause.buttons.get(menu_pause_id(key, id)?))
++                .filter(|el| !el.hidden && active).map(|el| &el.style);
++            let label = match (&menu, style) {
++                (Some(m), Some(s)) if !s.label.is_empty() => Text::literal(&m.text(&s.label)),
++                _ => label,
++            };
++            let rect = [x, y, bw, height];
++            if let Some(s) = style.filter(|s| horizon_client::hud::game_menu::button(batch, atlas, s, rect, hover)) {
++                let plain = label.plain();
++                if let Some(action) = action { widgets::declare_action(action, rect, active); }
++                widgets::record_with_id(agent_id, &plain, rect, active, widgets::Kind::Button);
++                widgets::narratable(|| widgets::Narratable::button(plain, rect, active).hovered(hover));
++                widgets::widget_cursor(hover, active);
++                ui::scrolling_text_around_at(batch, atlas, &label, x + bw / 2.0, x + 2.0, x + bw - 2.0,
++                    y, y + height, y + ((height - 8.0)/2.0).floor(),
++                    horizon_client::hud_overlays::now_ms(), u32::from_le_bytes(s.tint));
++                continue;
++            }
+             ui::focused_button(
+                 batch,
+                 atlas,
+-                [x, y, bw, 20.0],
++                rect,
+                 &label,
+                 active,
+                 hover,
+@@ -713,7 +756,7 @@
+             .copied()
+             .find(|b| {
+                 b.5 && !self.pause_button_removed(b.3, b.4)
+-                    && ui::hovered(cursor, b.0, b.1, b.2, 20.0)
++                    && ui::hovered(cursor, b.0, b.1, b.2, layout.height(b.4))
+             })
+             .map(|b| b.4)
+             .or_else(|| {
+@@ -1156,6 +1199,15 @@
+     }
+ }
+ 
++impl PauseLayout {
++    fn height(&self, id: u8) -> f32 {
++        self.heights.get(&id).copied().unwrap_or(20.0)
++    }
++}
++fn menu_pause_id(key: &'static str, id: u8) -> Option<&'static str> {
++    if id == 2 { Some("disconnect") } else { pause_button_agent_id(key, id) }
++}
++
+ fn pause_button_agent_id(key: &'static str, id: u8) -> Option<&'static str> {
+     match id {
+         0 => Some("back-to-game"),
