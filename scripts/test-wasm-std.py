@@ -219,6 +219,8 @@ def check_preparation():
         # Compare every patched integration point as well as the copied modules.
         reverse_patches = (
             'nclr-mob-shear-tool-api',
+            'nclr-hdr-and-shader-limits',
+            'nclr-entity-frame-cost',
             'nclr-json-number-compat',
             'nclr-touchpad-layout-numbers',
             'nclr-keypad-menu-modifiers',

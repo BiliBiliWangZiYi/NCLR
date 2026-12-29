@@ -1,0 +1,320 @@
+diff --git a/crates/horizon-client-render/src/gfx.rs b/crates/horizon-client-render/src/gfx.rs
+index 569d54b..9ed0b01 100644
+--- a/crates/horizon-client-render/src/gfx.rs
++++ b/crates/horizon-client-render/src/gfx.rs
+@@ -10294,9 +10294,9 @@ impl Renderer {
+                     &self.window,
+                     &config,
+                 );
+                 if frames.is_some() {
+-                    frame_gen.world(device, &config, format);
++                    frame_gen.world(device, &config, format, self.hdr.is_some());
+                 }
+                 frames
+             });
+             if made.is_none() {
+diff --git a/crates/horizon-client-render/src/gfx/frame_gen.rs b/crates/horizon-client-render/src/gfx/frame_gen.rs
+index 6135273..22c9df9 100644
+--- a/crates/horizon-client-render/src/gfx/frame_gen.rs
++++ b/crates/horizon-client-render/src/gfx/frame_gen.rs
+@@ -97,11 +97,11 @@ pub struct FrameGen {
+ }
+
+ /// What runs on the GPU for one screen size.
+ struct Gpu {
+-    /// The frame-generation frames' own post: its pipelines write their surface
+-    /// format, where the renderer's `Post` writes the frame's (a pack's float
+-    /// one). The groups it binds sample the same float textures.
++    /// HDR draws into the linear frame before tone mapping. SDR presents to
++    /// the surface view, even when a pack renders its world in float.
++    present_format: wgpu::TextureFormat,
+     present: super::world_post::Post,
+     present_world: wgpu::BindGroup,
+     present_output: wgpu::BindGroup,
+     size: [u32; 2],
+@@ -331,16 +331,20 @@ impl FrameGen {
+         &mut self,
+         device: &wgpu::Device,
+         config: &wgpu::SurfaceConfiguration,
+         format: wgpu::TextureFormat,
++        hdr: bool,
+     ) -> wgpu::TextureView {
+         let size = [config.width, config.height];
++        let present_format = if hdr {
++            format
++        } else {
++            config.format.remove_srgb_suffix()
++        };
+         let extent = self.tuning.extent(size);
+-        if self
+-            .gpu
+-            .as_ref()
+-            .is_none_or(|g| g.size != size || g.format != format)
+-        {
++        if self.gpu.as_ref().is_none_or(|g| {
++            g.size != size || g.format != format || g.present_format != present_format
++        }) {
+             let world = device
+                 .create_texture(&wgpu::TextureDescriptor {
+                     label: Some("Frame generation world"),
+                     size: wgpu::Extent3d {
+@@ -359,15 +363,16 @@ impl FrameGen {
+                     view_formats: &[],
+                 })
+                 .create_view(&Default::default());
+             let interpolation = interpolation::Interpolation::new(device, size);
+-            let present = super::world_post::Post::new(device, config.format);
++            let present = super::world_post::Post::new(device, present_format);
+             let present_world = present.bind(device, &world);
+             let present_output = present.bind(device, interpolation.output());
+             self.gpu = Some(Gpu {
+                 size,
+                 format,
+                 flow: optical_flow::OpticalFlow::new(device, extent),
++                present_format,
+                 present,
+                 present_world,
+                 present_output,
+                 interpolation,
+@@ -562,9 +567,11 @@ impl super::Renderer {
+         overlay: &super::Overlay,
+         (view_target, target, generated): (&wgpu::TextureView, &wgpu::Texture, &wgpu::Texture),
+     ) -> bool {
+         let format = self.output.frame.format;
+-        let world = self.frame_gen.world(&self.device, &self.config, format);
++        let world = self
++            .frame_gen
++            .world(&self.device, &self.config, format, self.hdr.is_some());
+         // A native pack composes the picture itself: its post chain ran in the
+         // frame (`run_post` on the scaled world), and its output pass replaces
+         // the engine's resolve wherever the picture lands — the frame's world
+         // (what optical flow and the interpolation see, at the frame's format)
+diff --git a/crates/horizon-client-render/src/gfx/frame_gen/hdr_tests.rs b/crates/horizon-client-render/src/gfx/frame_gen/hdr_tests.rs
+index 29f175e..b051403 100644
+--- a/crates/horizon-client-render/src/gfx/frame_gen/hdr_tests.rs
++++ b/crates/horizon-client-render/src/gfx/frame_gen/hdr_tests.rs
+@@ -162,9 +162,9 @@ impl Run {
+     /// One frame: `pixels` drawn onto the world at the screen's size, and the made frame's
+     /// world onto `made`. Whether there is a made frame.
+     fn frame(&mut self, pixels: &[[f32; 4]], made: &wgpu::TextureView) -> bool {
+         let (device, queue) = (&self.device, &self.queue);
+-        let world = self.fg.world(device, &self.config, FLOAT);
++        let world = self.fg.world(device, &self.config, FLOAT, true);
+         let mut encoder = device.create_command_encoder(&Default::default());
+         let source = upload(device, queue, pixels);
+         self.post
+             .finish_with(&mut encoder, &world, &self.post.bind(device, &source), None);
+@@ -176,8 +176,33 @@ impl Run {
+         made
+     }
+ }
+
++/// Changing output at a fixed size must also change the composition pipeline.
++/// A float world in SDR still lands on the surface's non-sRGB view.
++#[test]
++fn switching_hdr_and_sdr_keeps_the_same_float_world_format() {
++    let Some(mut run) = Run::new() else {
++        return;
++    };
++    let device = &run.device;
++    let mut config = run.config.clone();
++    config.format = wgpu::TextureFormat::Rgba8UnormSrgb;
++    for hdr in [true, false, true] {
++        let target = if hdr {
++            FLOAT
++        } else {
++            wgpu::TextureFormat::Rgba8Unorm
++        };
++        let _world = run.fg.world(device, &config, FLOAT, hdr);
++        let frame = texture(device, target).create_view(&Default::default());
++        let mut encoder = device.create_command_encoder(&Default::default());
++        run.fg.show_world(&mut encoder, &frame, false);
++        run.fg.show_world(&mut encoder, &frame, true);
++        run.queue.submit([encoder.finish()]);
++    }
++}
++
+ /// A highlight at 8 times paper white among primaries, moving 4 pixels: the made frame has
+ /// it halfway, as bright, and holds no negative or non-finite value. Light past 1 would
+ /// spill out of the optical flow's 8-bit luma without the float frame's.
+ #[test]
+diff --git a/crates/horizon-client-render/src/gfx/native_kept.rs b/crates/horizon-client-render/src/gfx/native_kept.rs
+index 9ab624b..7b21dae 100644
+--- a/crates/horizon-client-render/src/gfx/native_kept.rs
++++ b/crates/horizon-client-render/src/gfx/native_kept.rs
+@@ -1082,22 +1082,34 @@ impl StageReads {
+         device: &wgpu::Device,
+         manifest: &Manifest,
+         stage: Option<&horizon_shader_api::Stage>,
+         frame: &super::NativeFrame,
+-    ) -> Option<Self> {
+-        let bindings = kept_bindings(manifest, stage?);
++    ) -> Result<Option<Self>, String> {
++        let Some(stage) = stage else {
++            return Ok(None);
++        };
++        let bindings = kept_bindings(manifest, stage);
++        if bindings.is_empty() {
++            return Ok(None);
++        }
+         let fragment = wgpu::ShaderStages::FRAGMENT;
+         let entries = layout_entries(&manifest.kept, &bindings, fragment);
++        let group = [frame.entries(), &entries].concat();
++        // Reject an oversized group before wgpu reports it to the outer error
++        // scope. The stage still checks its combined budget with the other groups.
++        if let Some(why) = super::trace::over_limits(&group, &[], &device.limits(), fragment) {
++            return Err(format!("{}: {why}", stage.file));
++        }
+         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+             label: Some("Native shader pack stage, kept"),
+-            entries: &[frame.entries(), &entries].concat(),
++            entries: &group,
+         });
+-        (!bindings.is_empty()).then_some(Self {
++        Ok(Some(Self {
+             bindings,
+             entries,
+             layout,
+             groups: None,
+-        })
++        }))
+     }
+
+     /// Why the fragment stage, group 3 with these and the stage's `others` groups' entries,
+     /// is over the device's `limits`, if it is.
+diff --git a/crates/horizon-client-render/src/gfx/native_pack.rs b/crates/horizon-client-render/src/gfx/native_pack.rs
+index 9166537..f202cb8 100644
+--- a/crates/horizon-client-render/src/gfx/native_pack.rs
++++ b/crates/horizon-client-render/src/gfx/native_pack.rs
+@@ -601,9 +601,9 @@ impl NativePack {
+                     device,
+                     &report.manifest,
+                     report.manifest.sky.as_ref(),
+                     &frame,
+-                );
++                )?;
+                 let scale = report.manifest.sky.as_ref().and_then(|s| s.scale);
+                 NativeSky::new(
+                     device,
+                     globals,
+@@ -626,9 +626,9 @@ impl NativePack {
+                     steps: d.view.steps,
+                     layout: &d.draw_layout,
+                 });
+                 let listed = report.manifest.material.as_ref();
+-                let kept = StageReads::new(device, &report.manifest, listed, &frame);
++                let kept = StageReads::new(device, &report.manifest, listed, &frame)?;
+                 NativeMaterial::new(
+                     device,
+                     terrain,
+                     &frame,
+@@ -649,9 +649,9 @@ impl NativePack {
+             .map(|stage| {
+                 let groups = [terrain.entities, terrain.retained_entities];
+                 let manifest = &report.manifest;
+                 let listed = manifest.entity.as_ref();
+-                let kept = StageReads::new(device, manifest, listed, &frame);
++                let kept = StageReads::new(device, manifest, listed, &frame)?;
+                 let shape = super::native_post::trace::TraceShape::of(terrain, false, None);
+                 let stage = (stage, kept, &shape);
+                 let formats = [format, terrain.overlay];
+                 NativeEntity::new(device, formats, groups, &frame, stage, constants, manifest)
+@@ -1161,13 +1161,22 @@ file = \"material.wgsl\"
+         let _gpu = crate::gfx::test_gpu::lock();
+         let Some((device, queue)) = limited_device() else {
+             return;
+         };
+-        // Eight built-in post textures, seven custom textures and one target fit.
+-        // A second target must be refused, even when the shader does not sample it.
+-        for targets in [1, 2, 1] {
+-            let built = test_pack(&device, &queue, 0, 7, Some(targets));
+-            if targets == 1 {
++        // Seven built-in sampled textures, plus two when opaque copies are
++        // requested. Count every named target even if the shader never reads it.
++        // Exercise both layouts at 16, at 17 and again after a refusal.
++        for (opaque, custom, targets, expected) in [
++            (false, 7, 1, 15),
++            (false, 7, 2, 16),
++            (false, 7, 3, 17),
++            (false, 7, 2, 16),
++            (true, 6, 1, 16),
++            (true, 6, 2, 17),
++            (true, 6, 1, 16),
++        ] {
++            let built = test_pack(&device, &queue, 0, custom, Some((targets, opaque)));
++            if expected <= 16 {
+                 assert!(built.is_ok(), "{}", built.err().unwrap());
+             } else {
+                 let error = built.err().expect("too many post textures must return Err");
+                 assert!(
+@@ -1736,9 +1745,9 @@ file = \"material.wgsl\"
+         device: &wgpu::Device,
+         queue: &wgpu::Queue,
+         globals_count: u32,
+         textures: u32,
+-        post_targets: Option<u32>,
++        post_targets: Option<(u32, bool)>,
+     ) -> Result<(NativePack, Vec<String>), String> {
+         use horizon_shader_api::{MANIFEST, Pack, check};
+         let entry = |binding, ty| wgpu::BindGroupLayoutEntry {
+             binding,
+@@ -1776,9 +1785,12 @@ file = \"material.wgsl\"
+         terrain.pbr = None;
+         let mut manifest =
+             String::from("schema = 1\nid = \"t\"\nname = \"T\"\nversion = \"1\"\napi = \"0.2\"\n");
+         let mut files = std::collections::BTreeMap::new();
+-        if let Some(targets) = post_targets {
++        if let Some((targets, opaque)) = post_targets {
++            if opaque {
++                manifest.push_str("post_opaque = true\n");
++            }
+             for i in 0..=targets {
+                 let name = format!("post_{i}.wgsl");
+                 manifest.push_str(&format!("[[post]]\nfile = \"{name}\"\n"));
+                 if i < targets {
+diff --git a/crates/horizon-client-render/src/gfx/native_post.rs b/crates/horizon-client-render/src/gfx/native_post.rs
+index 5c9b26d..aa555b3 100644
+--- a/crates/horizon-client-render/src/gfx/native_post.rs
++++ b/crates/horizon-client-render/src/gfx/native_post.rs
+@@ -1385,8 +1385,20 @@ impl NativePost {
+         entries
+             .extend((0..targets.len() as u32).map(|j| {
+                 texture_entry(horizon_shader_api::stages::POST_TARGET_BINDING + j, float)
+             }));
++        // The plain post chain has no kept-resource preflight. Check the actual
++        // shared layout, including optional opaque copies and all named targets.
++        let sampled = entries
++            .iter()
++            .filter(|e| matches!(e.ty, wgpu::BindingType::Texture { .. }))
++            .count() as u32;
++        let limit = device.limits().max_sampled_textures_per_shader_stage;
++        if sampled > limit {
++            return Err(BuildError::Refused(format!(
++                "post: {sampled} sampled textures exceed max_sampled_textures_per_shader_stage ({limit})"
++            )));
++        }
+         let (stages, kept) =
+             kept::chain_cancellable(device, manifest, stages, &entries, constants, cancel)?;
+         let layout = super::native_pack::checked(device, || {
+             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+diff --git a/crates/horizon-client-render/src/gfx/world_post.rs b/crates/horizon-client-render/src/gfx/world_post.rs
+index 3a1e4a7..189eaf8 100644
+--- a/crates/horizon-client-render/src/gfx/world_post.rs
++++ b/crates/horizon-client-render/src/gfx/world_post.rs
+@@ -1431,12 +1431,14 @@ mod tests {
+         let _ = post.prepare(&device, window, true, false);
+         assert_eq!(post.size(), Some(scaled));
+         let history = post.target.as_ref().and_then(|t| t.taa.as_ref());
+         assert_eq!(history.map(|h| h.size), post.taa.then_some(scaled));
+-        // A `shaders/` pack's world keeps the Upscaling ratio's share of the window.
+-        assert_eq!(post.sizes(window, true).0, [321, 181]);
++        // Java packs bypass engine TAA. They retain the selected world scale
++        // both while a native pack holds the upscale ratio and after release.
++        assert_eq!(post.sizes(window, true), (scaled, scaled));
+         post.hold_upscale(false);
+         assert_eq!(post.taa_render_size(window), [321, 181]);
++        assert_eq!(post.sizes(window, true), (scaled, scaled));
+     }
+
+     /// Under a native pack TAA may upscale (`Capabilities::engine_upscale`, #16126), the
+     /// world draws at TAA's render size, the size the pack's kept resources are made for,
