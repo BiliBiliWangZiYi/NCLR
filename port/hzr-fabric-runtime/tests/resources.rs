@@ -2757,3 +2757,308 @@ fn recipe_and_custom_ingredient_bindings() {
     );
     assert_eq!(holder_value, recipe);
 }
+
+#[test]
+fn block_lookup_provider_shapes_and_world_entity() {
+    let dir = std::env::temp_dir().join(format!("hzr-lookup-guest-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    for path in [
+        "net/minecraft/core",
+        "net/minecraft/world/level",
+        "net/minecraft/world/level/block/state",
+        "net/minecraft/world/level/block/entity",
+    ] {
+        std::fs::create_dir_all(dir.join(path)).unwrap();
+    }
+    std::fs::write(
+        dir.join("net/minecraft/core/BlockPos.java"),
+        "package net.minecraft.core; public class BlockPos {}",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("net/minecraft/world/level/Level.java"),
+        "package net.minecraft.world.level; public class Level {}",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("net/minecraft/world/level/block/state/BlockState.java"),
+        "package net.minecraft.world.level.block.state; public class BlockState {}",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("net/minecraft/world/level/block/entity/BlockEntityType.java"),
+        "package net.minecraft.world.level.block.entity; public class BlockEntityType {}",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("net/minecraft/world/level/block/entity/BlockEntity.java"),
+        "package net.minecraft.world.level.block.entity;\n\
+         import net.minecraft.core.BlockPos;\n\
+         import net.minecraft.world.level.block.state.BlockState;\n\
+         public class BlockEntity {\n\
+             public BlockEntity() {}\n\
+             public BlockEntity(BlockEntityType type, BlockPos pos, BlockState state) {}\n\
+         }",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("LookupGuest.java"),
+        r#"import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+public class LookupGuest {
+    public static Object blockProvider(Level level, BlockPos pos, BlockState state, BlockEntity be, Object ctx) { return "block:" + ctx; }
+    public static Object beProvider(BlockEntity be, Object ctx) { return "be:" + ctx; }
+    public static Object fallback(Level level, BlockPos pos, BlockState state, BlockEntity be, Object ctx) { return "fallback:" + ctx; }
+    public static BlockEntity beFactory(BlockEntityType type, BlockPos pos, BlockState state) { return new BlockEntity(type, pos, state); }
+}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("ConcreteProvider.java"),
+        r#"import net.minecraft.world.level.block.entity.BlockEntity;
+public class ConcreteProvider {
+    private Object find(String key) { return "helper"; }
+    public static Object find(Object be, Object ctx) { return "static"; }
+    public Object find(String key, Object ctx) { return "unrelated"; }
+    public Object find(BlockEntity be, Object ctx) { return "concrete:" + ctx; }
+}"#,
+    )
+    .unwrap();
+    let sources = [
+        "net/minecraft/core/BlockPos.java",
+        "net/minecraft/world/level/Level.java",
+        "net/minecraft/world/level/block/state/BlockState.java",
+        "net/minecraft/world/level/block/entity/BlockEntityType.java",
+        "net/minecraft/world/level/block/entity/BlockEntity.java",
+        "LookupGuest.java",
+        "ConcreteProvider.java",
+    ];
+    let status = std::process::Command::new("javac")
+        .arg("-d")
+        .arg(&dir)
+        .args(sources.iter().map(|s| dir.join(s)))
+        .status()
+        .expect("javac must be available for the lookup guest");
+    assert!(status.success(), "javac failed for the lookup guest");
+    let mut classes = Classes::default();
+    for name in ["LookupGuest.class", "ConcreteProvider.class"] {
+        classes.insert(&std::fs::read(dir.join(name)).unwrap()).unwrap();
+    }
+    let mut rt = runtime_with_classes(classes);
+    let block = rt
+        .vm
+        .intern("net/minecraft/world/level/block/Block", "test:probe")
+        .unwrap();
+    let block_id = ident(&mut rt, "test:probe");
+    rt.vm.set(block, "#id", block_id).unwrap();
+    rt.host.game.blocks.insert("test:probe".into(), block);
+    let ty = rt
+        .vm
+        .alloc("net/minecraft/world/level/block/entity/BlockEntityType")
+        .unwrap();
+    let ty_id = ident(&mut rt, "test:probe");
+    rt.vm.set(ty, "#id", ty_id).unwrap();
+    let blocks = rt
+        .vm
+        .sequence("[Lnet/minecraft/world/level/block/Block;", &[block])
+        .unwrap();
+    rt.vm.set(ty, "#blocks", blocks).unwrap();
+    let factory = rt.vm.alloc("LookupGuest").unwrap();
+    rt.vm.obj_mut(factory).unwrap().elements = vec![ty];
+    rt.vm.obj_mut(factory).unwrap().lambda = Some(Lambda {
+        name: "apply".into(),
+        kind: 6,
+        target: Method::new(
+            "LookupGuest",
+            "beFactory",
+            "(Lnet/minecraft/world/level/block/entity/BlockEntityType;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Lnet/minecraft/world/level/block/entity/BlockEntity;",
+        ),
+        sam: "(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Lnet/minecraft/world/level/block/entity/BlockEntity;".into(),
+        instantiated: "(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Lnet/minecraft/world/level/block/entity/BlockEntity;".into(),
+    });
+    rt.vm.set(ty, "#factory", factory).unwrap();
+    rt.host
+        .game
+        .registered
+        .insert("BLOCK_ENTITY_TYPE/test:probe".into(), ty);
+    let state = rt
+        .vm
+        .alloc("net/minecraft/world/level/block/state/BlockState")
+        .unwrap();
+    rt.vm.set(state, "#block", block).unwrap();
+    let level = rt.vm.alloc("net/minecraft/world/level/Level").unwrap();
+    let pos = rt.vm.alloc("net/minecraft/core/BlockPos").unwrap();
+    rt.vm.set(pos, "#state", state).unwrap();
+    rt.vm.set(pos, "#type", ty).unwrap();
+    rt.vm.set(pos, "#data", Null).unwrap();
+    let ctx = rt.vm.string("ctx").unwrap();
+    let block_provider = rt.vm.alloc("LookupGuest").unwrap();
+    rt.vm.obj_mut(block_provider).unwrap().lambda = Some(Lambda {
+        name: "find".into(),
+        kind: 6,
+        target: Method::new(
+            "LookupGuest",
+            "blockProvider",
+            "(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/entity/BlockEntity;Ljava/lang/Object;)Ljava/lang/Object;",
+        ),
+        sam: "(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/entity/BlockEntity;Ljava/lang/Object;)Ljava/lang/Object;".into(),
+        instantiated: "(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/entity/BlockEntity;Ljava/lang/Object;)Ljava/lang/Object;".into(),
+    });
+    let be_provider = rt.vm.alloc("LookupGuest").unwrap();
+    rt.vm.obj_mut(be_provider).unwrap().lambda = Some(Lambda {
+        name: "find".into(),
+        kind: 6,
+        target: Method::new(
+            "LookupGuest",
+            "beProvider",
+            "(Lnet/minecraft/world/level/block/entity/BlockEntity;Ljava/lang/Object;)Ljava/lang/Object;",
+        ),
+        sam: "(Lnet/minecraft/world/level/block/entity/BlockEntity;Ljava/lang/Object;)Ljava/lang/Object;".into(),
+        instantiated: "(Lnet/minecraft/world/level/block/entity/BlockEntity;Ljava/lang/Object;)Ljava/lang/Object;".into(),
+    });
+    let fallback = rt.vm.alloc("LookupGuest").unwrap();
+    rt.vm.obj_mut(fallback).unwrap().lambda = Some(Lambda {
+        name: "find".into(),
+        kind: 6,
+        target: Method::new(
+            "LookupGuest",
+            "fallback",
+            "(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/entity/BlockEntity;Ljava/lang/Object;)Ljava/lang/Object;",
+        ),
+        sam: "(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/entity/BlockEntity;Ljava/lang/Object;)Ljava/lang/Object;".into(),
+        instantiated: "(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/entity/BlockEntity;Ljava/lang/Object;)Ljava/lang/Object;".into(),
+    });
+    let block_array = rt
+        .vm
+        .sequence("[Lnet/minecraft/world/level/block/Block;", &[block])
+        .unwrap();
+    let ty_array = rt
+        .vm
+        .sequence("[Lnet/minecraft/world/level/block/entity/BlockEntityType;", &[ty])
+        .unwrap();
+    let probe_id = ident(&mut rt, "test:probe");
+    let lookup = call_static(
+        &mut rt,
+        "net/fabricmc/fabric/api/lookup/v1/block/BlockApiLookup",
+        "get",
+        "(Lnet/minecraft/resources/Identifier;Ljava/lang/Class;Ljava/lang/Class;)Lnet/fabricmc/fabric/api/lookup/v1/block/BlockApiLookup;",
+        &[probe_id, Null, Null],
+    );
+    call_method(
+        &mut rt,
+        lookup,
+        "net/fabricmc/fabric/api/lookup/v1/block/BlockApiLookup",
+        "registerForBlocks",
+        "(Lnet/fabricmc/fabric/api/lookup/v1/block/BlockApiLookup$BlockApiProvider;[Lnet/minecraft/world/level/block/Block;)V",
+        &[block_provider, block_array],
+    );
+    call_method(
+        &mut rt,
+        lookup,
+        "net/fabricmc/fabric/api/lookup/v1/block/BlockApiLookup",
+        "registerForBlockEntities",
+        "(Lnet/fabricmc/fabric/api/lookup/v1/block/BlockApiLookup$BlockEntityApiProvider;[Lnet/minecraft/world/level/block/entity/BlockEntityType;)V",
+        &[be_provider, ty_array],
+    );
+    call_method(
+        &mut rt,
+        lookup,
+        "net/fabricmc/fabric/api/lookup/v1/block/BlockApiLookup",
+        "registerFallback",
+        "(Lnet/fabricmc/fabric/api/lookup/v1/block/BlockApiLookup$BlockApiProvider;)V",
+        &[fallback],
+    );
+    let find = |rt: &mut Runtime, lookup: Value| {
+        call_method(
+            rt,
+            lookup,
+            "net/fabricmc/fabric/api/lookup/v1/block/BlockApiLookup",
+            "find",
+            "(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Ljava/lang/Object;)Ljava/lang/Object;",
+            &[level, pos, ctx],
+        )
+    };
+    let found_lookup = find(&mut rt, lookup);
+    assert_eq!(rt.vm.text(found_lookup).unwrap(), "be:ctx");
+    let block_only_id = ident(&mut rt, "test:block_only");
+    let block_only = call_static(
+        &mut rt,
+        "net/fabricmc/fabric/api/lookup/v1/block/BlockApiLookup",
+        "get",
+        "(Lnet/minecraft/resources/Identifier;Ljava/lang/Class;Ljava/lang/Class;)Lnet/fabricmc/fabric/api/lookup/v1/block/BlockApiLookup;",
+        &[block_only_id, Null, Null],
+    );
+    call_method(
+        &mut rt,
+        block_only,
+        "net/fabricmc/fabric/api/lookup/v1/block/BlockApiLookup",
+        "registerForBlocks",
+        "(Lnet/fabricmc/fabric/api/lookup/v1/block/BlockApiLookup$BlockApiProvider;[Lnet/minecraft/world/level/block/Block;)V",
+        &[block_provider, block_array],
+    );
+    let found_block_only = find(&mut rt, block_only);
+    assert_eq!(rt.vm.text(found_block_only).unwrap(), "block:ctx");
+    let fallback_id = ident(&mut rt, "test:fallback");
+    let fallback_only = call_static(
+        &mut rt,
+        "net/fabricmc/fabric/api/lookup/v1/block/BlockApiLookup",
+        "get",
+        "(Lnet/minecraft/resources/Identifier;Ljava/lang/Class;Ljava/lang/Class;)Lnet/fabricmc/fabric/api/lookup/v1/block/BlockApiLookup;",
+        &[fallback_id, Null, Null],
+    );
+    call_method(
+        &mut rt,
+        fallback_only,
+        "net/fabricmc/fabric/api/lookup/v1/block/BlockApiLookup",
+        "registerFallback",
+        "(Lnet/fabricmc/fabric/api/lookup/v1/block/BlockApiLookup$BlockApiProvider;)V",
+        &[fallback],
+    );
+    let found_fallback_only = find(&mut rt, fallback_only);
+    assert_eq!(rt.vm.text(found_fallback_only).unwrap(), "fallback:ctx");
+    let self_id = ident(&mut rt, "test:self");
+    let self_lookup = call_static(
+        &mut rt,
+        "net/fabricmc/fabric/api/lookup/v1/block/BlockApiLookup",
+        "get",
+        "(Lnet/minecraft/resources/Identifier;Ljava/lang/Class;Ljava/lang/Class;)Lnet/fabricmc/fabric/api/lookup/v1/block/BlockApiLookup;",
+        &[self_id, Null, Null],
+    );
+    call_method(
+        &mut rt,
+        self_lookup,
+        "net/fabricmc/fabric/api/lookup/v1/block/BlockApiLookup",
+        "registerSelf",
+        "([Lnet/minecraft/world/level/block/entity/BlockEntityType;)V",
+        &[ty_array],
+    );
+    let found = find(&mut rt, self_lookup);
+    assert_eq!(
+        rt.vm.kind(found).unwrap(),
+        "net/minecraft/world/level/block/entity/BlockEntity"
+    );
+    assert_eq!(rt.vm.obj(found).unwrap().get("#type"), Some(ty));
+    let concrete_id = ident(&mut rt, "test:concrete");
+    let concrete_lookup = call_static(
+        &mut rt,
+        "net/fabricmc/fabric/api/lookup/v1/block/BlockApiLookup",
+        "get",
+        "(Lnet/minecraft/resources/Identifier;Ljava/lang/Class;Ljava/lang/Class;)Lnet/fabricmc/fabric/api/lookup/v1/block/BlockApiLookup;",
+        &[concrete_id, Null, Null],
+    );
+    let concrete = rt.vm.alloc("ConcreteProvider").unwrap();
+    call_method(
+        &mut rt,
+        concrete_lookup,
+        "net/fabricmc/fabric/api/lookup/v1/block/BlockApiLookup",
+        "registerForBlockEntities",
+        "(Lnet/fabricmc/fabric/api/lookup/v1/block/BlockApiLookup$BlockEntityApiProvider;[Lnet/minecraft/world/level/block/entity/BlockEntityType;)V",
+        &[concrete, ty_array],
+    );
+    let found_concrete_lookup = find(&mut rt, concrete_lookup);
+    assert_eq!(rt.vm.text(found_concrete_lookup).unwrap(), "concrete:ctx");
+    let _ = std::fs::remove_dir_all(&dir);
+}

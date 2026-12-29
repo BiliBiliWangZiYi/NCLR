@@ -1290,7 +1290,8 @@ fn decode_insns(bytes: &[u8]) -> Result<(Vec<Insn>, Vec<usize>), String> {
             | 0xbe
             | 0xbf
             | 0xc2
-            | 0xc3 => Insn::Op(code),
+            | 0xc3
+            | 0xca..=0xff => Insn::Op(code),
             0x10 => Insn::Byte(code, read_u1(bytes, &mut at)?),
             0x11 => Insn::Short(code, read_u2(bytes, &mut at)?),
             0x12 => Insn::Ldc(read_u1(bytes, &mut at)? as u16),
@@ -1402,7 +1403,6 @@ fn decode_insns(bytes: &[u8]) -> Result<(Vec<Insn>, Vec<usize>), String> {
                 }
                 Insn::Branch(code, target as usize)
             }
-            _ => return Err(format!("unsupported opcode {code:#x}")),
         };
         insns.push(insn);
     }
@@ -22365,6 +22365,63 @@ mod tests {
             expr,
             Expr::Capturing(inner) if matches!(*inner, Expr::SuperConstructorCall { .. })
         ));
+    }
+
+    #[test]
+    fn reserved_opcodes_are_preserved_by_mixin_transform() {
+        let bytes = [0xca, 0xfe, 0xff, 0xcb, 0xfd, 0xb1];
+        let (insns, offsets) = decode_insns(&bytes).unwrap();
+        assert_eq!(offsets, vec![0, 1, 2, 3, 4, 5, 6]);
+        assert_eq!(insns.len(), bytes.len());
+        for (insn, code) in insns.iter().zip(bytes) {
+            assert!(matches!(insn, Insn::Op(c) if *c == code));
+        }
+        let (encoded, encoded_offsets) = encode_insns(&insns).unwrap();
+        assert_eq!(encoded, bytes);
+        assert_eq!(encoded_offsets, offsets);
+
+        let mut target =
+            ClassFile::new("test/ReservedTarget", "java/lang/Object", 0x0021).unwrap();
+        target.add_method(0x0001, "work", "()V", Some(code(&bytes, 0, 1)));
+        let mut mixin = mixin_class("test/ReservedMixin", "test/ReservedTarget");
+        let callback_desc =
+            "(Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;)V";
+        mixin.add_method(0x0002, "onWork", callback_desc, Some(code(&[0xb1], 0, 2)));
+        mixin
+            .annotate_method(
+                "onWork",
+                callback_desc,
+                Annotation::new(INJECT)
+                    .value("method", AnnotationValue::String("work".into()))
+                    .value("at", AnnotationValue::Annotation(at("HEAD"))),
+            )
+            .unwrap();
+        let (transformed, report) = transform_mixins(
+            "test/ReservedTarget",
+            target,
+            vec![("test/ReservedMixin", mixin)],
+            vec![config(
+                "reserved.mixins.json",
+                vec!["test/ReservedMixin"],
+                1000,
+            )],
+        );
+        assert!(report.skipped.is_empty(), "{:?}", report.skipped);
+        let work = decoded_method(&transformed, "work");
+        let codes = work
+            .insns
+            .iter()
+            .filter_map(|insn| match insn {
+                Insn::Op(code) => Some(*code),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        for reserved in [0xca, 0xfe, 0xff, 0xcb, 0xfd] {
+            assert!(
+                codes.contains(&reserved),
+                "missing {reserved:#x}: {codes:?}"
+            );
+        }
     }
 
 }

@@ -603,12 +603,34 @@ pub(super) fn binding(
             if n != "literal" {
                 vm.set(text, "#key", *k)?;
             }
+            if n == "translatableWithFallback"
+                && let Some(fallback) = a.get(1)
+            {
+                vm.set(text, "#fallback", *fallback)?;
+            }
             if let Some(args) = a
                 .last()
                 .filter(|arg| vm.kind(**arg).is_ok_and(|c| c.starts_with('[')))
             {
                 vm.set(text, "#args", *args)?;
             }
+            text
+        }
+        ("net/minecraft/network/chat/Component", "keybind", [name]) => {
+            let text = vm.named(
+                "net/minecraft/network/chat/MutableComponent",
+                &vm.text(*name)?.to_owned(),
+            )?;
+            vm.set(text, "#keybind", *name)?;
+            text
+        }
+        ("net/minecraft/network/chat/Component", "score", [name, objective]) => {
+            let text = vm.named(
+                "net/minecraft/network/chat/MutableComponent",
+                &vm.text(*name)?.to_owned(),
+            )?;
+            vm.set(text, "#score_name", *name)?;
+            vm.set(text, "#score_objective", *objective)?;
             text
         }
         ("net/minecraft/network/chat/Component", "empty", []) => {

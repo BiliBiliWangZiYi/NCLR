@@ -46,12 +46,21 @@ impl Game<'_> {
             } else {
                 Player::default()
             };
-            if let Some(r) = self.remote.as_mut()
-                && let Err(e) = r
+            let packets = match self.remote.as_mut() {
+                Some(r) => match r
                     .fabric_runtime
                     .receive(channel, &p.data, &player, &r.builtin)
-            {
-                log::warn!("Fabric payload {channel}: {e}");
+                {
+                    Ok(packets) => packets,
+                    Err(e) => {
+                        log::warn!("Fabric payload {channel}: {e}");
+                        return;
+                    }
+                },
+                None => return,
+            };
+            for p in packets {
+                self.send(S::CustomPayload(p));
             }
             return;
         }
