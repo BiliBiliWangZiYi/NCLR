@@ -1,6 +1,6 @@
 # 26.3 WASM registration retest
 
-All 97 original packages retested with the same verifier. Numeric imports outside the mapped subset are refused. Pulley release verifier, load and registration only. Unavailable imports can still trap during gameplay. Revoked builds excluded below.
+All 97 original packages retested with the latest release verifier. Load, linking, initialization and registration passed for every package. Known legacy guest-only export descriptors from earlier SDK snapshots are retired to the same disabled behavior without per-module warnings. This verifies loading and registration only; runtime gameplay remains separately tested.
 
 |Package|Version|Registration|SHA256|
 |---|---|---|---|

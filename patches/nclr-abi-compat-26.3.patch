@@ -1,0 +1,3031 @@
+diff --git a/crates/horizon-client/src/game/interface/pad_menu/keys.rs b/crates/horizon-client/src/game/interface/pad_menu/keys.rs
+index c285d22..4edbc63 100644
+--- a/crates/horizon-client/src/game/interface/pad_menu/keys.rs
++++ b/crates/horizon-client/src/game/interface/pad_menu/keys.rs
+@@ -2,6 +2,7 @@
+ //! targets the screen registered, with the same focus the controller uses (a pure move out of
+ //! `pad_menu.rs`, the keyboard-focus half; docs/controllers.md).
+ use super::super::event_loop::EventLoopCtl;
++use mod_api::{ScreenAction, ScreenActionSource};
+ use super::super::{
+     Game, Screen,
+     key_focus::{self, Act},
+@@ -81,12 +82,43 @@ impl Game<'_> {
+         {
+             return false;
+         }
+-        let Some(nav) = key_focus::nav_of(key, self.has_shift_down()) else {
++        let nav = key_focus::nav_of(key, self.has_shift_down());
++        if nav.is_none() && key != KeyCode::Escape {
+             return false;
+-        };
++        }
+         if !self.key_focus_screen() || self.key_focus_blocked() {
+             return false;
+         }
++        let action = match nav {
++            Some(key_focus::Nav::Tab { forward }) => Some(ScreenAction::FocusNext { forward }),
++            Some(key_focus::Nav::Arrow(button)) => super::navigation_action(button),
++            Some(key_focus::Nav::Select) => Some(ScreenAction::Activate),
++            None if key == KeyCode::Escape => Some(ScreenAction::Back),
++            None => None,
++        };
++        if action.is_some_and(|action| {
++            self.screen_action_canceled(action, ScreenActionSource::Keyboard, || {
++                // As below: without a keyboard or controller focus, the keys act on what a
++                // click focused, so that is the widget the action reaches.
++                self.pad
++                    .menu
++                    .focus
++                    .filter(|_| self.pad_focus_mode())
++                    .map(|target| target.rect)
++                    .or_else(|| {
++                        let origin = self.pad.menu.origin?;
++                        self.key_targets()
++                            .iter()
++                            .any(|t| t.rect.iter().zip(origin).all(|(a, b)| (a - b).abs() < 0.5))
++                            .then_some(origin)
++                    })
++            })
++        }) {
++            return true;
++        }
++        let Some(nav) = nav else {
++            return false;
++        };
+         let targets = self.key_targets();
+         if targets.is_empty() {
+             return false;
+diff --git a/crates/horizon-client/src/game/interface/pad_menu/pointer.rs b/crates/horizon-client/src/game/interface/pad_menu/pointer.rs
+index 3f18338..6c2c2ee 100644
+--- a/crates/horizon-client/src/game/interface/pad_menu/pointer.rs
++++ b/crates/horizon-client/src/game/interface/pad_menu/pointer.rs
+@@ -6,6 +6,7 @@ use super::{StickScrolled, list_amount};
+ use super::super::event_loop::EventLoopCtl;
+ use horizon_client::gamepad::Button;
+ use horizon_client::widgets::{self, Target};
++use mod_api::ScreenAction;
+ use std::time::Instant;
+ use winit::{
+     event::{DeviceId, ElementState, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent},
+@@ -176,6 +177,9 @@ impl Game<'_> {
+         targets: &[Target],
+         [x, y]: [f32; 2],
+     ) {
++        if !self.pad_binding() && self.pad_screen_action_canceled(ScreenAction::Scroll { x, y }) {
++            return;
++        }
+         if focus_mode && y != 0.0 && self.pad.menu.stick_scrolled.is_none() {
+             let amount = self
+                 .pad
+diff --git a/crates/horizon-client/src/game/interface/pad_menu.rs b/crates/horizon-client/src/game/interface/pad_menu.rs
+index 35fd51d..2bd7e32 100644
+--- a/crates/horizon-client/src/game/interface/pad_menu.rs
++++ b/crates/horizon-client/src/game/interface/pad_menu.rs
+@@ -46,6 +46,12 @@ use horizon_client::{
+     widgets::{self, Kind, Target},
+ };
+ use horizon_client_input::snap;
++use mod_api::{ScreenAction, ScreenActionSource, ScreenDirection};
++
++#[cfg(test)]
++#[path = "pad_menu/screen_action_tests.rs"]
++mod screen_action_tests;
++
+ use std::time::Instant;
+ use winit::{dpi::PhysicalPosition, keyboard::KeyCode};
+ 
+@@ -58,6 +64,16 @@ const SAME_RECT: f32 = 0.5;
+ /// Frames after a scroll that may still have been drawn before it: their rectangles are stale.
+ const STALE_FRAMES: u64 = 1;
+ 
++fn navigation_action(button: Button) -> Option<ScreenAction> {
++    Some(ScreenAction::Navigate(match button {
++        Button::DPadUp => ScreenDirection::Up,
++        Button::DPadDown => ScreenDirection::Down,
++        Button::DPadLeft => ScreenDirection::Left,
++        Button::DPadRight => ScreenDirection::Right,
++        _ => return None,
++    }))
++}
++
+ /// Whether the frames drawn since `pad_reveal` scrolled a row, at frame `revealed`, may still
+ /// show the list where it was.
+ fn reveal_pending(revealed: Option<u64>, now: u64) -> bool {
+@@ -164,6 +180,9 @@ pub(super) struct MenuCursor {
+     pub(super) focus: Option<Target>,
+     /// The left stick's step direction last poll.
+     stick: Option<Button>,
++    /// Pointer mode only: a listening screen consumed the held stick
++    /// direction as navigation, so the stick does not move the pointer.
++    stick_canceled: bool,
+     pending: Option<Pending>,
+     /// The focused slider being nudged and where the pad put its handle.
+     nudge: Option<(Rect, f32)>,
+@@ -640,6 +659,16 @@ impl Game<'_> {
+             .or(targets.first().copied())
+     }
+ 
++    pub(super) fn pad_screen_action_canceled(&self, action: ScreenAction) -> bool {
++        self.screen_action_canceled(action, ScreenActionSource::Controller, || {
++            self.pad
++                .menu
++                .focus
++                .filter(|_| self.pad_focus_mode())
++                .map(|target| target.rect)
++        })
++    }
++
+     /// Focus mode with something to focus on this screen.
+     fn pad_focusing(&self) -> bool {
+         self.pad_focus_mode() && self.pad.menu.focus.is_some()
+@@ -754,6 +783,19 @@ impl Game<'_> {
+             self.pad.menu.slider_hold = None;
+             return Ok(());
+         }
++        let action = match button {
++            Button::South => Some(ScreenAction::Activate),
++            Button::East | Button::Start => Some(ScreenAction::Back),
++            Button::LeftBumper | Button::RightBumper => Some(ScreenAction::Page {
++                forward: button == Button::RightBumper,
++            }),
++            _ => None,
++        };
++        if !self.pad_binding()
++            && action.is_some_and(|action| self.pad_screen_action_canceled(action))
++        {
++            return Ok(());
++        }
+         if let Some((action, target)) = self.pad_action_target(button) {
+             // The button may change a slider's value, which the pad's own position doesn't know.
+             self.pad.menu.nudge = None;
+@@ -927,6 +969,9 @@ impl Game<'_> {
+         if self.pad_binding() {
+             return;
+         }
++        if navigation_action(button).is_some_and(|action| self.pad_screen_action_canceled(action)) {
++            return;
++        }
+         // Splitscreen Setup with a player held: the stick cycles it as the D-pad does.
+         if !self.prompt_open()
+             && self.screen == Screen::Options
+@@ -1410,6 +1455,8 @@ impl Game<'_> {
+             menu.repeat = None;
+             menu.held = [false; 2];
+             menu.focus = None;
++            menu.stick = None;
++            menu.stick_canceled = false;
+             menu.pending = None;
+             menu.stick_scrolled = None;
+             menu.trigger = None;
+@@ -1482,6 +1529,7 @@ impl Game<'_> {
+         );
+         let state = self.pad.state;
+         if focusing || self.pad.menu.osk.is_some() {
++            self.pad.menu.stick_canceled = false;
+             // The stick steps like the D-pad.
+             let dir = gamepad::stick_direction_held(
+                 gamepad::radial(state.left, move_deadzone),
+@@ -1506,40 +1554,69 @@ impl Game<'_> {
+                 }
+             }
+         } else {
+-            self.pad.menu.stick = None;
++            // No registered widgets to step through, so the stick moves the
++            // pointer below. A listening screen may still consume its
++            // direction as navigation first, on the stepped path's timing;
++            // an unconsumed direction keeps the pointer movement.
++            let dir = gamepad::stick_direction_held(
++                gamepad::radial(state.left, move_deadzone),
++                STICK_STEP,
++                self.pad.menu.stick,
++            );
++            if dir != self.pad.menu.stick {
++                if self.pad.menu.stick_canceled
++                    && let Some((b, ..)) = self.pad.menu.repeat
++                    && Some(b) == self.pad.menu.stick
++                {
++                    self.pad.menu.repeat = None;
++                }
++                self.pad.menu.stick = dir;
++                self.pad.menu.stick_canceled = false;
++                if let Some(button) = dir {
++                    self.pad.menu.stick_canceled = !self.pad_binding()
++                        && navigation_action(button)
++                            .is_some_and(|action| self.pad_screen_action_canceled(action));
++                    if self.pad.menu.stick_canceled {
++                        self.pad.menu.repeats = 0;
++                        self.pad.menu.repeat = Some((button, now, false));
++                    }
++                }
++            }
+             let tuning = &snap::TUNING;
+             let mut speed = seconds * self.settings.controller.pointer_speed;
+             if tuning.over_target_speed != 1.0 && self.pad_over_target() {
+                 speed *= tuning.over_target_speed;
+             }
+             let (dx, dy) = gamepad::cursor_delta(state.left, move_deadzone, speed);
+-            if dx != 0.0 || dy != 0.0 {
+-                self.pad.menu.glide = None;
+-                self.pad_take_pointer(event_loop);
+-                let at = self.cursor.input();
+-                self.pad.menu.gesture.get_or_insert(at);
+-                self.pad_pointer_to(event_loop, (at.0 + dx, at.1 + dy));
+-                self.pad.menu.moving = true;
+-            } else if self.pad.menu.moving {
+-                // Let go: the snapping engine picks where it settles.
+-                self.pad.menu.moving = false;
+-                let start = self.pad.menu.gesture.take().unwrap_or(self.cursor.input());
+-                // A drag (A held) never settles on Destroy Item, as the D-pad's never reaches it.
+-                let destroy = self.pad_destroy_slot().filter(|_| self.pad.menu.held[0]);
+-                let centres: Vec<(f32, f32)> = self
+-                    .pad_targets()
+-                    .iter()
+-                    .filter(|t| Some(**t) != destroy)
+-                    .map(Target::center)
+-                    .collect();
+-                if let Some(i) = snap::settle(start, self.cursor.input(), &centres, tuning) {
+-                    self.pad_glide_to(centres[i]);
+-                }
+-            } else if let Some((from, to, since)) = self.pad.menu.glide {
+-                let elapsed = now.duration_since(since).as_secs_f32();
+-                self.pad_pointer_to(event_loop, snap::glide(from, to, elapsed, tuning));
+-                if elapsed >= tuning.glide_seconds {
++            if !self.pad.menu.stick_canceled {
++                if dx != 0.0 || dy != 0.0 {
+                     self.pad.menu.glide = None;
++                    self.pad_take_pointer(event_loop);
++                    let at = self.cursor.input();
++                    self.pad.menu.gesture.get_or_insert(at);
++                    self.pad_pointer_to(event_loop, (at.0 + dx, at.1 + dy));
++                    self.pad.menu.moving = true;
++                } else if self.pad.menu.moving {
++                    // Let go: the snapping engine picks where it settles.
++                    self.pad.menu.moving = false;
++                    let start = self.pad.menu.gesture.take().unwrap_or(self.cursor.input());
++                    // A drag (A held) never settles on Destroy Item, as the D-pad's never reaches it.
++                    let destroy = self.pad_destroy_slot().filter(|_| self.pad.menu.held[0]);
++                    let centres: Vec<(f32, f32)> = self
++                        .pad_targets()
++                        .iter()
++                        .filter(|t| Some(**t) != destroy)
++                        .map(Target::center)
++                        .collect();
++                    if let Some(i) = snap::settle(start, self.cursor.input(), &centres, tuning) {
++                        self.pad_glide_to(centres[i]);
++                    }
++                } else if let Some((from, to, since)) = self.pad.menu.glide {
++                    let elapsed = now.duration_since(since).as_secs_f32();
++                    self.pad_pointer_to(event_loop, snap::glide(from, to, elapsed, tuning));
++                    if elapsed >= tuning.glide_seconds {
++                        self.pad.menu.glide = None;
++                    }
+                 }
+             }
+             if !resizing {
+@@ -1997,6 +2074,7 @@ impl Game<'_> {
+         self.pad.menu.repeat = None;
+         self.pad.menu.ios_pointer = false;
+         self.pad.menu.stick = None;
++        self.pad.menu.stick_canceled = false;
+         self.pad.menu.wheel = [0.0; 2];
+         self.pad.menu.moving = false;
+         self.pad.menu.trigger = None;
+diff --git a/crates/horizon-client/src/game/interface/pad_menu/screen_action_tests.rs b/crates/horizon-client/src/game/interface/pad_menu/screen_action_tests.rs
+new file mode 100644
+index 0000000..6b34432
+--- /dev/null
++++ b/crates/horizon-client/src/game/interface/pad_menu/screen_action_tests.rs
+@@ -0,0 +1,254 @@
++use super::{EventLoopCtl, Game, Screen, ScreenAction, ScreenActionSource};
++use crate::game::native_entity_refs::tests::{run_fresh_cases, with_client_game};
++use horizon_client::motion::PlayerMotion;
++use horizon_client::title::{Mode, Title};
++use horizon_core::geometry::Vec3;
++use mod_api::{
++    ClientHost, Flow, Hooks, ModEntry, ScreenActionPreEvent, ScreenDirection, ScreenRenderPreEvent,
++    Text,
++};
++use std::{
++    sync::{Arc, Mutex},
++    time::{Duration, Instant},
++};
++use winit::{
++    dpi::PhysicalSize,
++    event_loop::{ControlFlow, EventLoop},
++    keyboard::KeyCode,
++    window::Window,
++};
++
++const SIZE: [u32; 2] = [640, 480];
++const FIRST: [f32; 4] = [26.0, 36.0, 96.0, 20.0];
++const SECOND: [f32; 4] = [26.0, 66.0, 96.0, 20.0];
++
++#[derive(Default)]
++struct Menu {
++    replace: bool,
++    freeze_focus: bool,
++    keep_world_list: bool,
++    activated: Vec<(ScreenActionSource, usize)>,
++    no_widgets: bool,
++    stick_navs: Vec<ScreenDirection>,
++    page: i32,
++    scroll: f32,
++}
++
++struct Probe(Arc<Mutex<Menu>>);
++
++#[mod_api::__subscriptions]
++impl Hooks for Probe {
++    fn screen_render_pre(&self, _: &dyn ClientHost, event: &mut ScreenRenderPreEvent<'_>) -> Flow {
++        let menu = self.0.lock().unwrap();
++        if !matches!(event.screen.id, "title" | "mod") || !menu.replace {
++            return Flow::Continue;
++        }
++        if !menu.no_widgets {
++            for (rect, label) in [
++                (FIRST, "First fixture control"),
++                (SECOND, "Second fixture control"),
++            ] {
++                event
++                    .draw
++                    .widget_button(rect, &Text::literal(label), true, false)
++                    .unwrap();
++            }
++        }
++        Flow::Cancel
++    }
++
++    fn screen_action_pre(&self, _: &dyn ClientHost, event: &mut ScreenActionPreEvent<'_>) -> Flow {
++        let mut menu = self.0.lock().unwrap();
++        if event.screen.id == "world_select"
++            && menu.keep_world_list
++            && event.input.action == ScreenAction::Back
++        {
++            return Flow::Cancel;
++        }
++        if !matches!(event.screen.id, "title" | "mod") || !menu.replace {
++            return Flow::Continue;
++        }
++        if menu.no_widgets {
++            if let ScreenAction::Navigate(direction) = event.input.action {
++                menu.stick_navs.push(direction);
++                return Flow::Cancel;
++            }
++            return Flow::Continue;
++        }
++        match event.input.action {
++            ScreenAction::Activate => {
++                if let Some(index) = [FIRST, SECOND]
++                    .iter()
++                    .position(|rect| Some(*rect) == event.input.focused)
++                {
++                    menu.activated.push((event.input.source, index));
++                }
++            }
++            ScreenAction::Page { forward } => menu.page += if forward { 1 } else { -1 },
++            ScreenAction::Scroll { y, .. } => menu.scroll += y,
++            ScreenAction::Navigate(_) if menu.freeze_focus => {}
++            _ => return Flow::Continue,
++        }
++        Flow::Cancel
++    }
++}
++
++struct TestLoop;
++
++impl EventLoopCtl for TestLoop {
++    fn exit(&self) {
++        panic!("the fixture should not leave the title window");
++    }
++
++    fn set_control_flow(&self, _: ControlFlow) {}
++}
++
++fn pad(game: &mut Game<'_>, command: &str) {
++    let words: Vec<_> = command.split_whitespace().collect();
++    game.pad_command(&words).unwrap();
++    game.poll_pads(&TestLoop);
++    game.poll_pads(&TestLoop);
++    assert!(game.error.is_none());
++}
++
++fn keyboard(game: &mut Game<'_>, key: KeyCode) {
++    game.input_keyboard_used();
++    assert!(!game.screen_key_pressed(key, false));
++    assert!(game.key_focus_key(&TestLoop, key));
++}
++
++fn draw(game: &mut Game<'_>) {
++    game.hud(SIZE);
++    game.frames += 1;
++    horizon_client::widgets::end_frame(game.frames);
++}
++
++#[test]
++#[ignore = "daily"]
++fn controller_and_keyboard_act_on_the_same_mod_widgets_without_moving_hidden_controls() {
++    if run_fresh_cases(
++        "game::pad_menu::screen_action_tests::controller_and_keyboard_act_on_the_same_mod_widgets_without_moving_hidden_controls",
++        "HORIZON_SCREEN_ACTION_FIXTURE",
++        &["1"],
++    ) {
++        return;
++    }
++    let menu = Arc::new(Mutex::new(Menu {
++        replace: true,
++        ..Default::default()
++    }));
++    let mods = vec![ModEntry::new(
++        "screen-action-fixture",
++        Box::new(Probe(menu.clone())),
++    )]
++    .into();
++    mod_platform::testing::with_mods(mods, || {
++        with_client_game(|game| {
++            let mut builder = EventLoop::builder();
++            #[cfg(target_os = "windows")]
++            {
++                use winit::platform::windows::EventLoopBuilderExtWindows;
++                builder.with_any_thread(true);
++            }
++            #[cfg(target_os = "linux")]
++            {
++                use winit::platform::x11::EventLoopBuilderExtX11;
++                builder.with_x11().with_any_thread(true);
++            }
++            let event_loop = builder.build().unwrap();
++            #[allow(deprecated)]
++            let window = Arc::new(
++                event_loop
++                    .create_window(
++                        Window::default_attributes()
++                            .with_visible(false)
++                            .with_inner_size(PhysicalSize::new(SIZE[0], SIZE[1])),
++                    )
++                    .unwrap(),
++            );
++            game.options.offscreen = true;
++            game.renderer = Some(game.new_renderer(window.clone()).unwrap());
++            game.window = Some(window);
++            game.focused = true;
++            game.settings.controller.enabled = true;
++            game.settings.controller.scroll_speed = 40.0;
++            let root = tempfile::tempdir().unwrap();
++            game.title = Some(Title::new(root.path().join("saves"), root.path(), ""));
++            game.screen = Screen::Playing;
++            draw(game);
++
++            keyboard(game, KeyCode::Tab);
++            pad(game, "pad down tap");
++            pad(game, "pad south tap");
++            menu.lock().unwrap().freeze_focus = true;
++            pad(game, "pad up tap");
++            keyboard(game, KeyCode::Enter);
++            assert_eq!(
++                menu.lock().unwrap().activated,
++                [
++                    (ScreenActionSource::Controller, 1),
++                    (ScreenActionSource::Keyboard, 1)
++                ]
++            );
++            assert!(matches!(game.title.as_ref().unwrap().mode, Mode::Main));
++
++            pad(game, "pad rb tap");
++            game.pad.menu.last_poll = Some(Instant::now() - Duration::from_millis(100));
++            pad(game, "pad stick right 0 1");
++            pad(game, "pad stick right 0 0");
++
++            // A replacement without registered widgets still gets the left
++            // stick's direction as navigation, and consuming it leaves the
++            // pointer where it was.
++            menu.lock().unwrap().no_widgets = true;
++            draw(game);
++            let cursor_before = game.cursor.input();
++            game.pad.menu.last_poll = Some(Instant::now() - Duration::from_millis(100));
++            pad(game, "pad stick left 1 0");
++            assert_eq!(menu.lock().unwrap().stick_navs, [ScreenDirection::Right]);
++            assert_eq!(game.cursor.input(), cursor_before);
++            pad(game, "pad stick left 0 0");
++
++            let mut state = menu.lock().unwrap();
++            assert_eq!(state.page, 1);
++            assert_eq!(state.scroll, 2.0);
++            state.no_widgets = false;
++            state.keep_world_list = true;
++            state.replace = false;
++            drop(state);
++
++            game.title.as_mut().unwrap().mode = Mode::Select {
++                worlds: Vec::new(),
++                selected: None,
++            };
++            draw(game);
++            pad(game, "pad east tap");
++            assert!(matches!(
++                game.title.as_ref().unwrap().mode,
++                Mode::Select { .. }
++            ));
++            menu.lock().unwrap().keep_world_list = false;
++            pad(game, "pad east tap");
++            assert!(matches!(game.title.as_ref().unwrap().mode, Mode::Main));
++
++            game.title = None;
++            game.player = Some(PlayerMotion::new(game.motion, Vec3::ZERO).unwrap());
++            assert!(game.mod_screen_open("screen-action-fixture"));
++            let mut state = menu.lock().unwrap();
++            state.replace = true;
++            state.freeze_focus = false;
++            state.activated.clear();
++            drop(state);
++            draw(game);
++            keyboard(game, KeyCode::Tab);
++            pad(game, "pad south tap");
++            assert_eq!(
++                menu.lock().unwrap().activated,
++                [(ScreenActionSource::Controller, 0)]
++            );
++            assert_eq!(game.mod_screen(), Some("screen-action-fixture"));
++            pad(game, "pad east tap");
++            assert_eq!(game.screen, Screen::Playing);
++        });
++    });
++}
+diff --git a/crates/horizon-client/src/game/items/enchant_pick_parts_tests.rs b/crates/horizon-client/src/game/items/enchant_pick_parts_tests.rs
+index df3b299..d3bd80e 100644
+--- a/crates/horizon-client/src/game/items/enchant_pick_parts_tests.rs
++++ b/crates/horizon-client/src/game/items/enchant_pick_parts_tests.rs
+@@ -111,7 +111,7 @@ fn with_parts(test: impl FnOnce(&mut Game<'_>, &Answers)) {
+         crate::game::api_values::install_parts(&mods).unwrap();
+         crate::game::native_entity_refs::tests::with_game(|game| {
+             game.options.dedicated = Some(Vec::new());
+-            game.resolve_parts().unwrap();
++            // with_game already resolves the installed parts on the integrated server.
+             test(game, &answers);
+             // The resources may be shared with the next test's game: retire the answers.
+             game.clear_world_parts();
+diff --git a/crates/horizon-client/src/game/items/primary_items.rs b/crates/horizon-client/src/game/items/primary_items.rs
+index 00f5518..daa1bdd 100644
+--- a/crates/horizon-client/src/game/items/primary_items.rs
++++ b/crates/horizon-client/src/game/items/primary_items.rs
+@@ -1,18 +1,60 @@
+-//! `ItemPart::is_primary_item_for` (`IItemExtension.isPrimaryItemFor`): the logical server asks
+-//! the answers once when its parts install and stores them on the enchantment registry snapshot
+-//! it plays with, which every enchantment selection reads (`horizon_items::primary_items`).
++//! `ItemPart::supports_enchantment` (`IItemExtension.supportsEnchantment`) and
++//! `ItemPart::is_primary_item_for` (`IItemExtension.isPrimaryItemFor`): parts answer once when
++//! installed, and the resolved tables are stored on the enchantment and loot snapshots they
++//! belong to (`horizon_items::primary_items`).
+ use super::*;
+ 
+ impl Game<'_> {
++    /// Resolve `supports_enchantment` (both sides) and then `is_primary_item_for` (logical
++    /// server only) over default item stacks, installing the resulting tables onto this game's
++    /// active enchantment and loot snapshots.
++    pub(in crate::game) fn resolve_enchantment_answers(&self) {
++        self.resolve_support_answers();
++        self.resolve_primary_items();
++    }
++
++    /// Ask the `supports_enchantment` parts of each item once per registered enchantment, with
++    /// the item's default stack, and store every explicit answer on
++    /// this game's enchantment (and server loot) snapshots. Runs on both sides, before
++    /// `resolve_primary_items`.
++    pub(in crate::game) fn resolve_support_answers(&self) {
++        let mut answers = horizon_items::primary_items::PrimaryAnswers::new();
++        if mod_api::__private::has_part_hook(mod_api::HookId::SupportsEnchantment) {
++            let enchantments = self.active_enchantment_definitions();
++            let items = self.items();
++            for item in items.items.keys() {
++                if !mod_api::__private::item_listens(mod_api::HookId::SupportsEnchantment, item) {
++                    continue;
++                }
++                let stack = ItemStack::new(item, 1);
++                for enchantment in &enchantments.list {
++                    let mut supported = None;
++                    self.native_supports_enchantment(&stack, &enchantment.id, &mut supported);
++                    if let Some(supported) = supported {
++                        // Loot and Items may bind different fallback holder sets.
++                        answers
++                            .entry(item.clone())
++                            .or_default()
++                            .insert(enchantment.id.clone(), supported);
++                    }
++                }
++            }
++        }
++        for table in self.support_answer_tables() {
++            table.install(answers.clone());
++        }
++        if self.is_logical_server()
++            && let Some(loot) = self.server_loot.get()
++        {
++            loot.support_answers().install(answers);
++        }
++    }
++
+     /// Ask the `is_primary_item_for` parts of each item once per registered enchantment, with
+-    /// the item's default stack, and store the answers that differ from vanilla's
+-    /// `Enchantment.isPrimaryItem` on this server's enchantment snapshot for selection to read:
+-    /// the table's offers and clues, loot `enchant_with_levels`, trades and spawn gear all
+-    /// choose inside a roll that holds the level's random, where no part can be asked. Run at
+-    /// world open and on `/reload`, after the parts install, and only on the logical server: a
+-    /// client's tag install never asks, writes or clears them, so on an integrated server the
+-    /// client's refresh leaves the server's answers alone. With no such part the snapshot's
+-    /// answers are retired and selection is vanilla's.
++    /// the item's default stack, and store the resolved answers for listening items on this
++    /// server's enchantment and loot snapshots for selection to read.
++    ///
++    /// Preserve this engine's book exemption and logical server ownership.
+     pub(in crate::game) fn resolve_primary_items(&self) {
+         if !self.is_logical_server() {
+             return;
+@@ -42,18 +84,60 @@ impl Game<'_> {
+         for table in self.primary_answer_tables() {
+             table.install(answers.clone());
+         }
++        if let Some(loot) = self.server_loot.get() {
++            loot.primary_answers().install(answers);
++        }
+     }
++
++    /// Copy the server's currently resolved enchantment support and primary answers onto a
++    /// freshly loaded `LootData` snapshot without re-dispatching to parts.
++    pub(in crate::game) fn sync_loot_enchantment_answers(
++        &self,
++        loot: &horizon_world::loot::LootData,
++    ) {
++        let enchantments = &self.stations().enchantments;
++        loot.support_answers()
++            .install(enchantments.support_answers().snapshot());
++        loot.primary_answers()
++            .install(enchantments.primary_answers().snapshot());
++    }
++
+     /// Leave the world's parts as its world closes (`clear_game_parts`), with what was resolved
+-    /// from them: this server's `is_primary_item_for` answers are retired. A client holds none.
++    /// from them: this side's enchantment support answers and the server's primary answers are
++    /// retired.
+     pub(in crate::game) fn clear_world_parts(&self) {
++        for table in self.support_answer_tables() {
++            table.clear();
++        }
+         if self.is_logical_server() {
+             for table in self.primary_answer_tables() {
+                 table.clear();
+             }
++            if let Some(loot) = self.server_loot.get() {
++                loot.support_answers().clear();
++                loot.primary_answers().clear();
++            }
+         }
+         mod_api::__private::clear_game_parts();
+     }
+-    /// The answer tables of the enchantment snapshots this game selects with: its stations'
++
++    /// The support answer tables of the enchantment snapshots this side reads with.
++    fn support_answer_tables(&self) -> Vec<&horizon_items::primary_items::PrimaryAnswerTable> {
++        if !self.is_logical_server()
++            && let Some(remote) = self.remote.as_ref().and_then(|r| r.enchantments.as_ref())
++        {
++            return vec![remote.support_answers()];
++        }
++        let stations = &self.stations().enchantments;
++        let items = &self.items().enchantments;
++        let mut out = vec![stations.support_answers()];
++        if !std::sync::Arc::ptr_eq(stations, items) {
++            out.push(items.support_answers());
++        }
++        out
++    }
++
++    /// The answer tables of the enchantment snapshots this server selects with: its stations'
+     /// and its items' (loot), once when they are one registry.
+     fn primary_answer_tables(
+         &self,
+diff --git a/crates/horizon-client/src/game/native_hooks/fire.rs b/crates/horizon-client/src/game/native_hooks/fire.rs
+index 1040aeb..267ea4f 100644
+--- a/crates/horizon-client/src/game/native_hooks/fire.rs
++++ b/crates/horizon-client/src/game/native_hooks/fire.rs
+@@ -3,7 +3,7 @@
+ use super::*;
+ use mod_api::{
+     BlockFace, ContainerMouseInput, ItemEnchantments, LoadingOverlayPhase, LoadingOverlayStyle,
+-    MenuRef,
++    MenuRef, ScreenActionInput,
+ };
+ 
+ include!(concat!(env!("OUT_DIR"), "/mod_api_fire_generated.rs"));
+diff --git a/crates/horizon-client/src/game/native_hooks/screen_action_pre.rs b/crates/horizon-client/src/game/native_hooks/screen_action_pre.rs
+new file mode 100644
+index 0000000..3ab652f
+--- /dev/null
++++ b/crates/horizon-client/src/game/native_hooks/screen_action_pre.rs
+@@ -0,0 +1,36 @@
++use super::{Game, ScreenView};
++use mod_api::{__private::listened, HookId, ScreenAction, ScreenActionInput, ScreenActionSource};
++
++impl Game<'_> {
++    pub(in crate::game) fn native_screen_action_pre(
++        &self,
++        screen: &ScreenView<'_>,
++        input: &ScreenActionInput,
++        canceled: &mut bool,
++    ) {
++        self.fire_screen_action_pre(screen, input, canceled);
++    }
++
++    pub(in crate::game) fn screen_action_canceled(
++        &self,
++        action: ScreenAction,
++        source: ScreenActionSource,
++        focused: impl FnOnce() -> Option<[f32; 4]>,
++    ) -> bool {
++        if !listened(HookId::ScreenActionPre)
++            || self.prompt_open()
++            || self.title.as_ref().is_some_and(|title| {
++                matches!(title.mode, horizon_client::title::Mode::MissingMods { .. })
++            })
++        {
++            return false;
++        }
++        let Some(screen) = self.screen_view_now() else {
++            return false;
++        };
++        let input = ScreenActionInput::new(action, source, focused());
++        let mut canceled = false;
++        self.native_screen_action_pre(&screen, &input, &mut canceled);
++        canceled
++    }
++}
+diff --git a/crates/horizon-client/src/game/native_hooks/supports_enchantment.rs b/crates/horizon-client/src/game/native_hooks/supports_enchantment.rs
+new file mode 100644
+index 0000000..edd86d0
+--- /dev/null
++++ b/crates/horizon-client/src/game/native_hooks/supports_enchantment.rs
+@@ -0,0 +1,17 @@
++use super::*;
++
++impl Game<'_> {
++    /// `IItemExtension.supportsEnchantment`: can `stack`'s item carry `enchantment`?
++    /// `supported` arrives as `None`; the first part returning `Some(bool)` wins,
++    /// otherwise `supported_items` holds. Asked once per enchantment when parts install,
++    /// with the item's default stack (`resolve_support_answers`). Both sides.
++    #[inline(never)]
++    pub(in crate::game) fn native_supports_enchantment(
++        &self,
++        stack: &ItemStack,
++        enchantment: &str,
++        supported: &mut Option<bool>,
++    ) {
++        self.fire_supports_enchantment(stack, enchantment, supported);
++    }
++}
+diff --git a/crates/horizon-client/src/game/world/world_entry.rs b/crates/horizon-client/src/game/world/world_entry.rs
+index 34b634e..4d6c036 100644
+--- a/crates/horizon-client/src/game/world/world_entry.rs
++++ b/crates/horizon-client/src/game/world/world_entry.rs
+@@ -1031,6 +1031,9 @@ impl Game<'_> {
+             items.set_loot_tables(loot.tables().clone());
+             self.set_server_items(Some(Arc::new(items)));
+         }
++        if let Some(snapshot) = &loot {
++            self.sync_loot_enchantment_answers(snapshot);
++        }
+         self.server_loot.set(loot);
+     }
+ 
+@@ -1153,7 +1156,7 @@ impl Game<'_> {
+         mod_api::__private::install_resolved_parts(prepared.parts);
+         self.resolve_block_paths();
+         self.resolve_piston_reactions();
+-        self.resolve_primary_items();
++        self.resolve_enchantment_answers();
+     }
+     pub(super) fn resolve_block_paths(&self) {
+         use horizon_client::mobs::data::PartAnswers;
+diff --git a/crates/horizon-items/src/enchant.rs b/crates/horizon-items/src/enchant.rs
+index c7042a8..1d537f1 100644
+--- a/crates/horizon-items/src/enchant.rs
++++ b/crates/horizon-items/src/enchant.rs
+@@ -266,6 +266,7 @@ pub struct Enchantments {
+     lang: HashMap<String, String>,
+     /// The mods' `isPrimaryItemFor` answers resolved for this snapshot
+     /// (`ItemPart::is_primary_item_for`).
++    support_answers: crate::primary_items::PrimaryAnswerTable,
+     primary_answers: crate::primary_items::PrimaryAnswerTable,
+     /// `EnchantmentProvider`s by id: vanilla's code registrations, replaced
+     /// file by file by the loaded `enchantment_provider` data.
+@@ -282,6 +283,7 @@ impl Default for Enchantments {
+             damage_tags: HashMap::new(),
+             props: HashMap::new(),
+             lang: HashMap::new(),
++            support_answers: Default::default(),
+             primary_answers: Default::default(),
+             providers: vanilla_providers(),
+         }
+@@ -641,6 +643,7 @@ impl Enchantments {
+             damage_tags,
+             props,
+             lang,
++            support_answers: Default::default(),
+             primary_answers: Default::default(),
+             providers,
+         })
+@@ -776,14 +779,18 @@ impl Enchantments {
+             crate::properties::item_matches(spec, item, |tag| items.item_in_tag(tag, item))
+         })
+     }
++    /// Answers from the item parts installed on this registry.
++    pub fn support_answers(&self) -> &crate::primary_items::PrimaryAnswerTable {
++        &self.support_answers
++    }
+     /// `Enchantment.canEnchant` / `isSupportedItem`.
+     pub fn can_enchant(&self, items: &Items, id: &str, item: &str) -> bool {
+         self.get(id)
+-            .is_some_and(|e| Self::item_in(items, &e.supported, item))
++            .is_some_and(|e| self.support_answers.answer(item, &e.id).unwrap_or_else(|| Self::item_in(items, &e.supported, item)))
+     }
+     /// `Enchantment.isPrimaryItem`.
+     pub fn is_primary(&self, items: &Items, e: &Enchantment, item: &str) -> bool {
+-        Self::item_in(items, &e.supported, item)
++        self.support_answers.answer(item, &e.id).unwrap_or_else(|| Self::item_in(items, &e.supported, item))
+             && e.primary
+                 .as_ref()
+                 .is_none_or(|p| Self::item_in(items, p, item))
+@@ -2400,6 +2407,7 @@ pub mod tests {
+             damage_tags,
+             props,
+             lang: HashMap::new(),
++            support_answers: Default::default(),
+             primary_answers: Default::default(),
+             providers: vanilla_providers(),
+         }
+diff --git a/crates/horizon-items/src/primary_items.rs b/crates/horizon-items/src/primary_items.rs
+index 9a3deb8..ecf3e7e 100644
+--- a/crates/horizon-items/src/primary_items.rs
++++ b/crates/horizon-items/src/primary_items.rs
+@@ -37,6 +37,11 @@ impl Clone for PrimaryAnswerTable {
+ }
+ 
+ impl PrimaryAnswerTable {
++    /// Copy the resolved answers when installing a fresh loot snapshot.
++    pub fn snapshot(&self) -> PrimaryAnswers {
++        self.read().clone()
++    }
++
+     fn read(&self) -> std::sync::RwLockReadGuard<'_, PrimaryAnswers> {
+         self.answers.read().unwrap_or_else(PoisonError::into_inner)
+     }
+@@ -75,6 +80,20 @@ mod tests {
+         HashMap::from([(item.into(), HashMap::from([(sharpness.clone(), primary)]))])
+     }
+ 
++    #[test]
++    fn support_is_scoped_and_cleared() {
++        let e = sample();
++        let items = sample_items();
++        let key: Arc<str> = "minecraft:sharpness".into();
++        let sword = "minecraft:iron_sword";
++        assert!(e.can_enchant(&items, &key, sword));
++        e.support_answers().install(answers(&key, sword, false));
++        assert!(!e.can_enchant(&items, &key, sword));
++        assert!(!e.is_primary(&items, e.get(&key).unwrap(), sword));
++        e.support_answers().clear();
++        assert!(e.can_enchant(&items, &key, sword));
++    }
++
+     #[test]
+     fn selection_reads_the_snapshots_own_answers() {
+         const PROBE: &str = "test:primary_probe";
+diff --git a/crates/horizon-mod-api-gen/dispatch-tests/src/fixtures/screen_action_pre.rs b/crates/horizon-mod-api-gen/dispatch-tests/src/fixtures/screen_action_pre.rs
+new file mode 100644
+index 0000000..4aae474
+--- /dev/null
++++ b/crates/horizon-mod-api-gen/dispatch-tests/src/fixtures/screen_action_pre.rs
+@@ -0,0 +1,3 @@
++mod stubs {
++    pub(super) struct ScreenActionInput;
++}
+diff --git a/crates/horizon-mod-api-gen/src/wire/host.rs b/crates/horizon-mod-api-gen/src/wire/host.rs
+index a36ca9f..40b3d22 100644
+--- a/crates/horizon-mod-api-gen/src/wire/host.rs
++++ b/crates/horizon-mod-api-gen/src/wire/host.rs
+@@ -1550,7 +1550,12 @@ fn legacy_abi1_payloads(mut code: String) -> Result<String, String> {
+     }
+     for (field, _) in &parsed {
+         let old = format!("w.put(&{field});");
+-        code = code.replace(&old, &format!("if !self.legacy_wire() {{ {old} }}"));
++        let predicate = if field.ends_with(".menu_window") {
++            "legacy_screen_wire"
++        } else {
++            "legacy_wire"
++        };
++        code = code.replace(&old, &format!("if !self.{predicate}() {{ {old} }}"));
+     }
+     let callbacks = projections
+         .get("legacy_abi1_callbacks")
+@@ -1579,6 +1584,39 @@ fn legacy_abi1_payloads(mut code: String) -> Result<String, String> {
+         let line = lines[0].to_owned();
+         code = code.replace(&line, &line.replace(old, new));
+     }
++    // Historical callbacks from SDKs 7ec3f5b4 and c666da0c. Decode only
++    // fields returned by that guest, leaving newer native fields intact.
++    {
++        let prefix = r#"fn can_eat(&self, p0: &dyn mod_api :: Host, p1: &mut mod_api::CanEatEvent) -> Option<bool> { "#;
++        let branch = r#"if self.old_callbacks & 1 != 0 { return { let mut frame = Frame::default(); frame.set_host(p0); match self.call(crate::CallClass::Hook, frame, 652389690, None, |w| { w.put_opt(p1.stack);w.put(&p1.vanilla_can_eat); }, |r| { let answer: Option<bool> = r.take()?; let b_p1_1: bool = r.take()?; if !r.rest().is_empty() { return Err(WireError::Tag(u32::MAX)); } Ok((answer,b_p1_1,)) }) { Some((answer,b_p1_1,)) => { p1.vanilla_can_eat = b_p1_1; answer }, None => NoAnswer::no_answer() } }; } "#;
++        if code.matches(prefix).count() != 1 {
++            return Err("review old can_eat callback signature".into());
++        }
++        code = code.replacen(prefix, &format!("{prefix}{branch}"), 1);
++    }
++    {
++        let prefix = r#"fn render_hand(&self, p0: &dyn mod_api :: ClientHost, p1: &mut mod_api::RenderHandEvent) -> mod_api::Flow { "#;
++        let branch = r#"if self.old_callbacks & 2 != 0 { return { let mut frame = Frame::default(); frame.set_client_host(p0);frame.set_block_entity_draw_context_mut(&mut *p1.draw); match self.call(crate::CallClass::Hook, frame, 41794929, None, |w| { w.put(&p1.render.player);w.put(&p1.render.player_entity_id);w.put(&p1.render.hand);w.put_opt(p1.render.stack);w.put(&p1.render.partial);w.put(&p1.render.interpolated_pitch);w.put(&p1.render.swing);w.put(&p1.render.equip);w.put(&p1.render.packed_light);w.put(&p1.render.translation);w.put(&p1.render.rotation);w.put(&p1.render.scale);w.put(&p1.cancelled); }, |r| { let answer: mod_api::Flow = r.take()?; let b_p1_0_0: u128 = r.take()?;let b_p1_0_1: i32 = r.take()?;let b_p1_0_2: mod_api::Hand = r.take()?;let b_p1_0_4: f32 = r.take()?;let b_p1_0_5: f32 = r.take()?;let b_p1_0_6: f32 = r.take()?;let b_p1_0_7: f32 = r.take()?;let b_p1_0_8: u32 = r.take()?;let b_p1_0_9: [f32; 3] = r.take()?;let b_p1_0_10: [f32; 3] = r.take()?;let b_p1_0_11: f32 = r.take()?;let b_p1_2: bool = r.take()?; if !r.rest().is_empty() { return Err(WireError::Tag(u32::MAX)); } Ok((answer,b_p1_0_0,b_p1_0_1,b_p1_0_2,b_p1_0_4,b_p1_0_5,b_p1_0_6,b_p1_0_7,b_p1_0_8,b_p1_0_9,b_p1_0_10,b_p1_0_11,b_p1_2,)) }) { Some((answer,b_p1_0_0,b_p1_0_1,b_p1_0_2,b_p1_0_4,b_p1_0_5,b_p1_0_6,b_p1_0_7,b_p1_0_8,b_p1_0_9,b_p1_0_10,b_p1_0_11,b_p1_2,)) => { p1.render.player = b_p1_0_0;p1.render.player_entity_id = b_p1_0_1;p1.render.hand = b_p1_0_2;p1.render.partial = b_p1_0_4;p1.render.interpolated_pitch = b_p1_0_5;p1.render.swing = b_p1_0_6;p1.render.equip = b_p1_0_7;p1.render.packed_light = b_p1_0_8;p1.render.translation = b_p1_0_9;p1.render.rotation = b_p1_0_10;p1.render.scale = b_p1_0_11;p1.cancelled = b_p1_2; answer }, None => mod_api::Flow::Continue } }; } "#;
++        if code.matches(prefix).count() != 1 {
++            return Err("review old render_hand callback signature".into());
++        }
++        code = code.replacen(prefix, &format!("{prefix}{branch}"), 1);
++    }
++    {
++        let prefix = r#"fn render_living_pre(&self, p0: &dyn mod_api :: ClientHost, p1: &mut mod_api::RenderLivingPreEvent) -> mod_api::Flow { "#;
++        let branch = r#"if self.old_callbacks & 4 != 0 { return { let mut frame = Frame::default(); frame.set_client_host(p0);frame.set_block_entity_draw_context_mut(&mut *p1.draw); match self.call(crate::CallClass::Hook, frame, 872475495, None, |w| { w.put(&p1.entity.id);w.put(p1.entity.kind);w.put_opt(p1.entity.custom_name);w.put(&p1.entity.baby);w.put(&p1.entity.partial);w.put(&p1.entity.age);w.put(&p1.entity.body_yaw);w.put(&p1.entity.head_yaw);w.put(&p1.entity.pitch);w.put(&p1.entity.walk_position);w.put(&p1.entity.walk_speed);w.put(&p1.entity.hurt_time);w.put(&p1.entity.death_time);w.put(&p1.entity.on_ground);w.put(&*p1.hidden);w.put(&p1.cancelled); }, |r| { let answer: mod_api::Flow = r.take()?; let b_p1_3: bool = r.take()?;let b_p1_2: mod_api::HiddenParts = r.take()?; if !r.rest().is_empty() { return Err(WireError::Tag(u32::MAX)); } Ok((answer,b_p1_3,b_p1_2,)) }) { Some((answer,b_p1_3,b_p1_2,)) => { p1.cancelled = b_p1_3;*p1.hidden = b_p1_2; answer }, None => mod_api::Flow::Continue } }; } "#;
++        if code.matches(prefix).count() != 1 {
++            return Err("review old render_living_pre callback signature".into());
++        }
++        code = code.replacen(prefix, &format!("{prefix}{branch}"), 1);
++    }
++    let block = code.lines().find(|l| l.starts_with("fn blocks("))
++        .ok_or("missing blocks callback")?.to_owned();
++    let projected = block.replace("w.put(&*p1.blocks);",
++        "if self.old_callbacks & 64 != 0 { crate::runtime::put_shape_blocks(w, p1.blocks); } else { w.put(&*p1.blocks); }")
++        .replace("Vec<mod_api::Block> = r.take()?;",
++        "Vec<mod_api::Block> = if self.old_callbacks & 64 != 0 { crate::runtime::take_shape_blocks(r)? } else { r.take()? };");
++    code = code.replace(&block, &projected);
+     Ok(code)
+ }
+ 
+diff --git a/crates/horizon-mod-vocab/src/client/mod.rs b/crates/horizon-mod-vocab/src/client/mod.rs
+index ee889f6..b535121 100644
+--- a/crates/horizon-mod-vocab/src/client/mod.rs
++++ b/crates/horizon-mod-vocab/src/client/mod.rs
+@@ -79,6 +79,7 @@ pub(crate) mod render_pipeline;
+ pub(crate) mod replay;
+ pub(crate) mod scene;
+ pub(crate) mod screen;
++pub(crate) mod screen_action;
+ pub(crate) mod screen_slot_refusal;
+ pub(crate) mod screenshot;
+ pub(crate) mod skull_models;
+diff --git a/crates/horizon-mod-vocab/src/client/screen_action.rs b/crates/horizon-mod-vocab/src/client/screen_action.rs
+new file mode 100644
+index 0000000..b494f31
+--- /dev/null
++++ b/crates/horizon-mod-vocab/src/client/screen_action.rs
+@@ -0,0 +1,82 @@
++//! Semantic input shared by controller and keyboard screen focus.
++
++/// How a screen action was initiated, independent of controller hardware and mapping.
++#[derive(Clone, Copy, Debug, PartialEq, Eq, horizon_mod_api_macros::Wire)]
++#[non_exhaustive]
++pub enum ScreenActionSource {
++    /// The active gamepad, including virtual controller input.
++    Controller,
++    /// The screen's keyboard navigation and activation keys.
++    Keyboard,
++}
++
++/// The direction of a focus or pointer step.
++#[derive(Clone, Copy, Debug, PartialEq, Eq, horizon_mod_api_macros::Wire)]
++#[non_exhaustive]
++pub enum ScreenDirection {
++    /// Towards the top of the screen.
++    Up,
++    /// Towards the bottom of the screen.
++    Down,
++    /// Towards the left edge of the screen.
++    Left,
++    /// Towards the right edge of the screen.
++    Right,
++}
++
++/// What the player asked the open screen to do.
++#[derive(Clone, Copy, Debug, PartialEq, horizon_mod_api_macros::Wire)]
++#[non_exhaustive]
++pub enum ScreenAction {
++    /// Move in the indicated direction using the screen's focus or pointer rules.
++    Navigate(ScreenDirection),
++    /// Move along the registered tab order (Tab or Shift+Tab).
++    FocusNext {
++        /// True for Tab and false for Shift+Tab.
++        forward: bool,
++    },
++    /// Confirm the current focus or pointer target.
++    Activate,
++    /// Return to the parent screen or close the current one.
++    Back,
++    /// Right-stick scroll in wheel lines, after controller speed but before mouse-wheel settings.
++    Scroll {
++        /// Horizontal lines; negative scrolls right.
++        x: f32,
++        /// Vertical lines; positive scrolls up.
++        y: f32,
++    },
++    /// Next/previous page or tab, as the active screen treats the bumpers.
++    Page {
++        /// True for the next page or tab.
++        forward: bool,
++    },
++}
++
++/// The action and focus visible to a screen input listener.
++#[derive(Clone, Copy, Debug, PartialEq, horizon_mod_api_macros::Wire)]
++#[non_exhaustive]
++pub struct ScreenActionInput {
++    /// The requested action.
++    pub action: ScreenAction,
++    /// The input family that requested it.
++    pub source: ScreenActionSource,
++    /// The focused registered widget, in GUI pixels `[x, y, width, height]`.
++    pub focused: Option<[f32; 4]>,
++}
++
++impl ScreenActionInput {
++    // hidden: the game constructs this event; listeners only receive it.
++    #[doc(hidden)]
++    pub const fn new(
++        action: ScreenAction,
++        source: ScreenActionSource,
++        focused: Option<[f32; 4]>,
++    ) -> Self {
++        Self {
++            action,
++            source,
++            focused,
++        }
++    }
++}
+diff --git a/crates/horizon-mod-vocab/src/exports/screen_action.rs b/crates/horizon-mod-vocab/src/exports/screen_action.rs
+new file mode 100644
+index 0000000..8dd94d4
+--- /dev/null
++++ b/crates/horizon-mod-vocab/src/exports/screen_action.rs
+@@ -0,0 +1,3 @@
++pub use client::screen_action::{
++    ScreenAction, ScreenActionInput, ScreenActionSource, ScreenDirection,
++};
+diff --git a/crates/horizon-mod-vocab/src/hooks/screen_action_pre.rs b/crates/horizon-mod-vocab/src/hooks/screen_action_pre.rs
+new file mode 100644
+index 0000000..76c6659
+--- /dev/null
++++ b/crates/horizon-mod-vocab/src/hooks/screen_action_pre.rs
+@@ -0,0 +1,27 @@
++// catalog-order: append
++//! The `screen_action_pre` hook: declarations the mod API generator reads (see `hooks/mod.rs`).
++
++pub trait Hooks {
++    /// A semantic controller or keyboard action is about to reach the open screen. Cancel to
++    /// skip its built-in movement, activation, return, scrolling or paging. An accepted controller
++    /// activation keeps the normal press/release timing; a canceled press cannot click on release.
++    ///
++    /// `input.focused` is the current registered widget rectangle in GUI pixels, when focus mode has
++    /// one. A mod can register its controls through `DrawContext::widget_button`, allow normal
++    /// focus navigation, and use the same rectangle to dispatch activation. A replacement without
++    /// registered widgets can consume navigation and track its own selection instead.
++    ///
++    /// Controller actions use the player's active controller settings, including stick deadzones,
++    /// repeat and scroll speed. Keyboard actions follow the existing named-key pre-hook. No action
++    /// is sent to the screen behind a protected prompt, during loading, or while its on-screen
++    /// keyboard or controller binding capture owns input.
++    #[hook(
++        side = "client",
++        contract = "cancel",
++        cancellable = true,
++        out = "canceled",
++        neoforge = "none (Horizon semantic screen input)",
++        target = "horizon_client::game::native_hooks::screen_action_pre::Game<'_>::native_screen_action_pre"
++    )]
++    fn screen_action_pre();
++}
+diff --git a/crates/horizon-mod-vocab/src/hooks/supports_enchantment.rs b/crates/horizon-mod-vocab/src/hooks/supports_enchantment.rs
+new file mode 100644
+index 0000000..7f87c72
+--- /dev/null
++++ b/crates/horizon-mod-vocab/src/hooks/supports_enchantment.rs
+@@ -0,0 +1,31 @@
++// catalog-order: append
++//! The `supports_enchantment` hook: declarations the mod API generator reads (see `hooks/mod.rs`).
++
++pub trait Hooks {
++    /// NeoForge's `IItemExtension.supportsEnchantment`: can `stack`'s item carry
++    /// `enchantment` (an id such as `minecraft:sharpness`)? Answer `Some(true)` to admit
++    /// the pair without altering tags, `Some(false)` to refuse it, or `None` to fall
++    /// through to the next part and then vanilla's `supported_items`. The first
++    /// `Some(bool)` wins.
++    ///
++    /// Both anvil paths and `/enchant` read the resolved answer through enchantment
++    /// support, compatibility-filtered `enchant_randomly` reads it in both loot engines,
++    /// and `is_primary_item_for` checks support before `primary_items`. Creative anvil
++    /// use still bypasses support and enchantment conflicts are unchanged.
++    ///
++    /// The answer is per item and enchantment: each item's parts are asked once per
++    /// registered enchantment when parts install (world open, `/reload`, and client tag
++    /// sync), with `stack` the item's default stack — not a live query of held-stack
++    /// components. Answer from the item and `enchantment` alone. Only the `ItemPart`s
++    /// attached to `stack`'s item are asked, on both sides, with a read-only `Host`.
++    #[hook(
++        side = "both",
++        contract = "replace",
++        out = "supported",
++        scope = "item",
++        key = "stack",
++        host = "read",
++        neoforge = "IItemExtension.supportsEnchantment"
++    )]
++    fn supports_enchantment();
++}
+diff --git a/crates/horizon-mod-wasm/src/calls.rs b/crates/horizon-mod-wasm/src/calls.rs
+index fc040f7..6091313 100644
+--- a/crates/horizon-mod-wasm/src/calls.rs
++++ b/crates/horizon-mod-wasm/src/calls.rs
+@@ -245,3 +245,113 @@ pub(crate) fn canonical_import(name: &str) -> Option<String> {
+ pub(crate) fn key(import: &str) -> &str {
+     import.split_once('#').map_or(import, |(key, _)| key)
+ }
++
++// The 7ec3f5b4 and c666da0c guests predate ScreenView::menu_window.
++// Match the full guest wire hash, including its return type. In particular,
++// the newer three-way ScreenOpening result needs a different decoder.
++pub(crate) fn screen_without_window(key: &str, hash: u64) -> bool {
++    matches!((key, hash),
++        ("Hooks::gather_effect_screen_tooltips", 11842596918969001259)
++        | ("Hooks::screen_action_pre", 16664271728875526101)
++        | ("Hooks::screen_char_typed_post", 864343519954305829)
++        | ("Hooks::screen_char_typed_pre", 1623703524465225475)
++        | ("Hooks::screen_closing", 10510226628747355908)
++        | ("Hooks::screen_exclusion_areas", 3009487581553374139)
++        | ("Hooks::screen_init_post", 11808949124090954385)
++        | ("Hooks::screen_init_post_v2", 17512111725974573800)
++        | ("Hooks::screen_key_pressed_post", 4703369304229968107)
++        | ("Hooks::screen_key_pressed_pre", 13183441351605891068)
++        | ("Hooks::screen_key_released_post", 9733037246900995186)
++        | ("Hooks::screen_key_released_pre", 2122785058448343363)
++        | ("Hooks::screen_mouse_button_pressed_post", 11903499763480321748)
++        | ("Hooks::screen_mouse_button_pressed_pre", 12587565990851448982)
++        | ("Hooks::screen_mouse_button_released_post", 7949538031680032220)
++        | ("Hooks::screen_mouse_button_released_pre", 4942695922226422774)
++        | ("Hooks::screen_mouse_dragged_post", 5614132773843536814)
++        | ("Hooks::screen_mouse_dragged_pre", 11145787972403375822)
++        | ("Hooks::screen_mouse_moved_pre", 15747625121924073600)
++        | ("Hooks::screen_mouse_scrolled_post", 8468353356229817040)
++        | ("Hooks::screen_mouse_scrolled_pre", 3424063693260204157)
++        | ("Hooks::screen_opening", 5560825359180549158)
++        | ("Hooks::screen_pointer_motion", 5767457607264845633)
++        | ("Hooks::screen_preedit_post", 617195061202020241)
++        | ("Hooks::screen_preedit_pre", 1896197963905830395)
++        | ("Hooks::screen_render_background", 2173808238988553093)
++        | ("Hooks::screen_render_foreground", 12735041140133696573)
++        | ("Hooks::screen_render_inventory_mob_effects", 15246589778463997024)
++        | ("Hooks::screen_render_post", 7233430728132499385)
++        | ("Hooks::screen_render_pre", 17540160306237178973)
++        | ("Hooks::screen_room", 17310894593742238083)
++    )
++}
++
++/// Historical guest exports emitted by pre-2da1c007 SDK snapshots. These
++/// interfaces were removed, reshaped, or never exposed by the current engine
++/// boundary. Earlier SDKs emitted every generated hook as a default export with
++/// several library-version hash variants. The loader previously removed those
++/// entries from the checked table after logging a warning for each one. Retire
++/// them silently instead while keeping the same disabled runtime behavior.
++/// A hash that equals the current boundary's export is never retired here.
++pub(crate) fn is_legacy_unsupported_export(key: &str, hash: u64) -> bool {
++    if current_export(key) == Some(hash) {
++        return false;
++    }
++    matches!(key,
++        | "BlockCapabilityProvider<dyn KineticHandler>::provide"
++        | "BlockEntityPart::block_entity_on_load"
++        | "BlockEntityPart::block_entity_update_tag"
++        | "BlockPart::neighbor_changed"
++        | "BlockPart::smokey_source"
++        | "BlockPart::state_for_placement"
++        | "BlockPart::tool_modified_state"
++        | "ClientItemExtensions::armor_layer_model"
++        | "ClientItemExtensions::armor_layer_tint_color"
++        | "ClientItemExtensions::armor_texture"
++        | "ClientItemExtensions::default_dye_color"
++        | "Hooks::apply_effect_tick"
++        | "Hooks::arm_pose_transform"
++        | "Hooks::block_interaction_range"
++        | "Hooks::block_tool_modification"
++        | "Hooks::blocks"
++        | "Hooks::client_http_response"
++        | "Hooks::client_living_hurt"
++        | "Hooks::client_take_item_entity"
++        | "Hooks::edit_creative_mode_tab_contents"
++        | "Hooks::enchant_effect_v2"
++        | "Hooks::explosion_detonate"
++        | "Hooks::get_arm_pose"
++        | "Hooks::living_breathe"
++        | "Hooks::map_decorations"
++        | "Hooks::menu_clicked"
++        | "Hooks::register_client_item_extensions"
++        | "Hooks::render_player_pre"
++        | "Hooks::screen_init_pre"
++        | "Hooks::screen_opening"
++        | "Hooks::screen_widget_click"
++        | "Hooks::screen_widgets"
++        | "Hooks::server_list_ping"
++        | "Hooks::spawner_active"
++        | "Hooks::websocket_event"
++        | "ItemPart::placement_context"
++        | "ItemPart::use_animation"
++        | "KineticHandler::kinetic"
++        | "MenuPart::menu_button_click"
++        | "MenuPart::menu_slot_changed"
++        | "StockEntityRenderLayer::submit"
++    )
++}
++
++pub(crate) fn current_export(key: &str) -> Option<u64> {
++    GAME.get(key).and_then(|&(hash, export)| export.then_some(hash))
++}
++
++#[cfg(test)]
++#[test]
++fn legacy_unsupported_exports_retire_only_known_stale_names() {
++    assert!(is_legacy_unsupported_export("Hooks::blocks", 0xcad5189f791a130f));
++    assert!(is_legacy_unsupported_export("Hooks::menu_clicked", 0));
++    assert!(!is_legacy_unsupported_export("Hooks::render_gui_pre", 0x807b15317bcecaf7));
++    if let Some(current) = current_export("Hooks::blocks") {
++        assert!(!is_legacy_unsupported_export("Hooks::blocks", current));
++    }
++}
+diff --git a/crates/horizon-mod-wasm/src/legacy_abi1.rs b/crates/horizon-mod-wasm/src/legacy_abi1.rs
+index a261462..2654be1 100644
+--- a/crates/horizon-mod-wasm/src/legacy_abi1.rs
++++ b/crates/horizon-mod-wasm/src/legacy_abi1.rs
+@@ -464,3 +464,124 @@ mod tests {
+         assert_eq!(profile_by_layout(FROZEN_69AB_LAYOUT), Some(LegacyProfile::Frozen69ab));
+     }
+ }
++
++// Guest method symbols from Zoom 3.0.0 (also Guard Villagers 0.8.0),
++// 3.0.1 and 3.0.2, matched by trait and method against legacy_abi1.json.
++// Gaps have no unique match. Never forward them as frozen IDs.
++pub(crate) fn frozen_import_id(layout: u64, id: u32) -> Option<u32> {
++    Some(match layout {
++        4266197473489615374 => match id {
++            0..=17 => id,
++            20..=56 => id,
++            58..=93 => id,
++            95..=96 => id,
++            98..=349 => id,
++            351..=1066 => id - 1,
++            1068..=1069 => id - 1,
++            1071..=1074 => id - 1,
++            1077..=1084 => id - 1,
++            1087..=1089 => id - 1,
++            1092..=1094 => id - 1,
++            1096 => id - 1,
++            1099..=1101 => id - 1,
++            1103..=1104 => id - 1,
++            1106..=1152 => id - 1,
++            1159..=1257 => id - 1,
++            1259..=1260 => id - 1,
++            1262..=1266 => id - 1,
++            1268..=1273 => id - 1,
++            1275..=1276 => id - 1,
++            1278..=1319 => id - 1,
++            1321..=1324 => id - 1,
++            1326..=1340 => id - 1,
++            1342..=1392 => id - 1,
++            1404..=1407 => id - 1,
++            1427..=1430 => id - 1,
++            _ => return None,
++        },
++        11897470129045515198 => match id {
++            0..=17 => id,
++            20..=56 => id,
++            58..=93 => id,
++            95..=96 => id,
++            98..=349 => id,
++            351..=638 => id - 1,
++            640..=687 => id - 2,
++            691..=943 => id - 5,
++            945..=1023 => id - 6,
++            1025..=1072 => id - 7,
++            1074..=1075 => id - 7,
++            1077..=1080 => id - 7,
++            1083..=1090 => id - 7,
++            1093..=1095 => id - 7,
++            1098..=1100 => id - 7,
++            1102 => id - 7,
++            1105..=1107 => id - 7,
++            1109..=1110 => id - 7,
++            1112..=1158 => id - 7,
++            1165..=1263 => id - 7,
++            1265..=1266 => id - 7,
++            1268..=1272 => id - 7,
++            1274..=1279 => id - 7,
++            1281..=1282 => id - 7,
++            1284..=1325 => id - 7,
++            1327..=1330 => id - 7,
++            1332..=1346 => id - 7,
++            1348..=1398 => id - 7,
++            1410..=1413 => id - 7,
++            1433..=1436 => id - 7,
++            _ => return None,
++        },
++        10960110266839372364 => match id {
++            0..=17 => id,
++            20..=56 => id,
++            58..=93 => id,
++            95..=96 => id,
++            98..=349 => id,
++            351..=638 => id - 1,
++            640..=687 => id - 2,
++            691..=943 => id - 5,
++            945..=977 => id - 6,
++            979..=1024 => id - 7,
++            1026..=1073 => id - 8,
++            1075..=1076 => id - 8,
++            1078..=1081 => id - 8,
++            1084..=1091 => id - 8,
++            1094..=1096 => id - 8,
++            1099..=1101 => id - 8,
++            1103 => id - 8,
++            1106..=1108 => id - 8,
++            1110..=1111 => id - 8,
++            1113..=1159 => id - 8,
++            1166..=1264 => id - 8,
++            1266..=1267 => id - 8,
++            1269..=1273 => id - 8,
++            1275..=1280 => id - 8,
++            1282..=1283 => id - 8,
++            1285..=1326 => id - 8,
++            1328..=1331 => id - 8,
++            1333..=1347 => id - 8,
++            1349..=1399 => id - 8,
++            1411..=1414 => id - 8,
++            1434..=1437 => id - 8,
++            _ => return None,
++        },
++        _ => return None,
++    })
++}
++
++#[cfg(test)]
++#[test]
++fn historical_imports_are_unique_and_bounded() {
++    for (layout, register) in [
++        (4266197473489615374, 1212),
++        (11897470129045515198, 1218),
++        (10960110266839372364, 1219),
++    ] {
++        let ids: Vec<_> = (0..1500).filter_map(|id| frozen_import_id(layout, id)).collect();
++        assert_eq!(ids.len(), 1368);
++        assert!(ids.windows(2).all(|pair| pair[0] < pair[1]));
++        assert_eq!(frozen_import_id(layout, register), Some(1211));
++        assert_eq!(frozen_import_id(layout, u32::MAX), None);
++    }
++}
+diff --git a/crates/horizon-mod-wasm/src/runtime.rs b/crates/horizon-mod-wasm/src/runtime.rs
+index 7dee496..c6cdf85 100644
+--- a/crates/horizon-mod-wasm/src/runtime.rs
++++ b/crates/horizon-mod-wasm/src/runtime.rs
+@@ -583,6 +583,9 @@ pub struct WasmMod {
+     id: Arc<str>,
+     pub(crate) layout_mismatch: bool,
+     wire_layout: u64,
++    old_screen: bool,
++    old_gui: bool,
++    pub(crate) old_callbacks: u64,
+     legacy_profile: Option<crate::legacy_abi1::LegacyProfile>,
+     running: Arc<Running>,
+     input: TypedFunc<u32, u32>,
+@@ -600,6 +603,9 @@ pub struct WasmMod {
+ }
+ impl WasmMod {
+     /// Project callbacks to the exact frozen guest codec, retaining the full native API.
++    pub(crate) fn legacy_screen_wire(&self) -> bool {
++        self.old_screen || self.legacy_wire()
++    }
+     pub(crate) fn legacy_wire(&self) -> bool {
+         self.legacy_profile.is_some()
+     }
+@@ -615,6 +621,9 @@ pub(crate) struct WeakWasmMod {
+     id: Arc<str>,
+     pub(crate) layout_mismatch: bool,
+     wire_layout: u64,
++    old_screen: bool,
++    old_gui: bool,
++    pub(crate) old_callbacks: u64,
+     legacy_profile: Option<crate::legacy_abi1::LegacyProfile>,
+     running: Weak<Running>,
+     input: TypedFunc<u32, u32>,
+@@ -786,6 +795,9 @@ impl WeakWasmMod {
+             id: self.id.clone(),
+             layout_mismatch: self.layout_mismatch,
+             wire_layout: self.wire_layout,
++            old_screen: self.old_screen,
++            old_gui: self.old_gui,
++            old_callbacks: self.old_callbacks,
+             legacy_profile: self.legacy_profile,
+             running,
+             input: self.input.clone(),
+@@ -935,7 +947,7 @@ fn control(
+             "horizon.host carries the reserved ids only, not {id}"
+         )));
+     }
+-    host(caller, id, ptr, len, out, cap)
++    host(caller, id, ptr, len, out, cap, None)
+ }
+ 
+ /// A mod's table of the calls it was built with (`CALLS`), asked before anything else runs in it.
+@@ -968,6 +980,7 @@ fn host(
+     len: u32,
+     out: u32,
+     cap: u32,
++    projection: Option<&str>,
+ ) -> wasmtime::Result<u32> {
+     let memory = caller
+         .data()
+@@ -1062,19 +1075,13 @@ fn host(
+             }
+         }
+         let id = match unsafe { (&*cx).module.as_ref() }.map(|m| m.wire_layout) {
+-            Some(4266197473489615374) if profile.is_some() => match id {
+-                1206 | 1207 | 1212 | 1223 => id - 1,
+-                15..=17 | 144 | 145 => id,
+-                _ => return Err(wasmtime::Error::msg(format!("unmapped numeric import {id}"))),
+-            },
+-            Some(layout @ (11897470129045515198 | 10960110266839372364)) if profile.is_some() => match id {
+-                1218 if layout == 11897470129045515198 => 1211,
+-                1219 if layout == 10960110266839372364 => 1211,
+-                1229 if layout == 11897470129045515198 => 1222,
+-                1230 if layout == 10960110266839372364 => 1222,
+-                15 | 16 | 17 | 144 | 145 => id,
+-                _ => return Err(wasmtime::Error::msg(format!("unmapped numeric import {id}"))),
+-            },
++            Some(layout @ (4266197473489615374 | 11897470129045515198 | 10960110266839372364))
++                if profile.is_some() =>
++            {
++                crate::legacy_abi1::frozen_import_id(layout, id).ok_or_else(|| {
++                    wasmtime::Error::msg(format!("unmapped numeric import {id}"))
++                })?
++            }
+             _ => id,
+         };
+         let mapped = match profile {
+@@ -1089,8 +1096,224 @@ fn host(
+             crate::legacy_abi1::adapt_host_call(profile, id, mapped, &input)
+         });
+         let serve_input = adapted.as_deref().unwrap_or(&input);
+-        unsafe { serve(mapped, cx, serve_input, &mut reply) }
+-            .map_err(|e| wasmtime::Error::msg(format!("{e:?}")))
++        let old_attachment = profile.is_none()
++            && unsafe { (&*cx).module.as_ref() }.is_some_and(|m| m.wire_layout == 18434441841249024475)
++            && ["holds", "decoded", "saved", "store", "discard", "queue_sync"]
++                .iter().any(|method| crate::boundary::import_id("AttachmentStore", method) == Some(mapped));
++        let old_gui = Some(mapped) == crate::boundary::import_id("ClientHost", "gui_options")
++            && unsafe { (&*cx).module.as_ref() }.is_some_and(|m| m.old_gui);
++        let flags = unsafe { (&*cx).module.as_ref() }.map_or(0, |m| m.old_callbacks);
++        // c666da0c moved the material refusal ahead of the capacity errors.
++        // Only translate calls with the complete historical signature.
++        let mut group_error = false;
++        let mut instance_error = false;
++        let mut projected = Writer::new();
++        let mut terrain_refused = false;
++        let mut serve_input = serve_input;
++        let mut panel = Writer::new();
++        let mut no_matcher = false;
++        if flags & 0x0f00_0000 != 0 && [
++            "draw_scene", "draw_scene_with_overlays", "draw_scene_with_quads",
++            "draw_scene_with_sections",
++        ].iter().enumerate().any(|(i, method)| flags & (1 << (24 + i)) != 0
++            && Some(mapped) == crate::boundary::import_id("DrawContext", method))
++        {
++            scene_with_default_light(serve_input, &mut panel)?;
++            serve_input = panel.bytes();
++        } else if flags & (1 << 16) != 0 && Some(mapped) == crate::boundary::import_id("ClientHost", "panel_recipes") {
++            project_recipe_panel(serve_input, &mut panel)?;
++            serve_input = panel.bytes();
++        } else if flags & (1 << 17) != 0 && Some(mapped) == crate::boundary::import_id("Backend", "level_recipe_for") {
++            no_matcher = brewing_lookup(serve_input)?;
++        } else if flags & (1 << 18) != 0 && Some(mapped) == crate::boundary::import_id("Registrar", "declare_world_fluid") {
++            serve_input = default_fluid_names(serve_input)?;
++        }
++        if flags & 0xfe00 != 0 {
++            let matches = |bit: u64, owner, method| flags & bit != 0
++                && Some(mapped) == crate::boundary::import_id(owner, method);
++            let write = matches(16384, "ClientHost", "instance_group_write");
++            instance_error = matches(32768, "WorldDrawContext", "draw_model_instances");
++            group_error = write
++                || matches(512, "ClientHost", "instance_group_set_len")
++                || matches(1024, "ClientHost", "instance_group_destroy")
++                || matches(2048, "ClientHost", "instance_group_set_transform")
++                || matches(4096, "InstanceGroups", "create_group")
++                || matches(8192, "WorldDrawContext", "draw_instance_group");
++            if write || instance_error {
++                let mut reader = Reader::new(serve_input);
++                if write {
++                    projected.put(&reader.take::<mod_api::InstanceGroupRef>()?);
++                    projected.put(&reader.take::<u32>()?);
++                } else {
++                    projected.put(&reader.take::<mod_api::ModelRef>()?);
++                }
++                let count = reader.take_len(85)?;
++                projected.put_len(count);
++                for _ in 0..count {
++                    let mut instance = reader.take::<mod_api::ModelInstance>()?;
++                    let color = reader.take::<u32>()?;
++                    let hidden = reader.take::<u8>()?;
++                    // This backend has one multiplier and cannot mask faces.
++                    // Refuse the batch atomically if its material cannot be represented.
++                    if hidden != 0 || color >> 24 != 255 {
++                        terrain_refused = true;
++                    }
++                    instance.tint = multiply_argb(instance.tint, color);
++                    projected.put(&instance);
++                }
++                if !reader.rest().is_empty() { return Err(WireError::Trailing.into()); }
++                if let Some(error) = projected.error() { return Err(error.into()); }
++                serve_input = projected.bytes();
++            }
++        }
++        let mut paint;
++        let serve_input = if flags & 32 != 0
++            && Some(mapped) == crate::boundary::import_id("DrawContext", "gui_paint")
++        {
++            // Texture was inserted before Fill. Walk each old draw using the
++            // current decoder after translating its tag, never scanning its data.
++            paint = serve_input.to_vec();
++            upgrade_gui_draws(&mut paint)?;
++            &paint[..]
++        } else { serve_input };
++        if flags & (1 << 21) != 0
++            && Some(mapped) == crate::boundary::import_id("BackendMut", "player_back_mod_menu_slots")
++            && has_result_slot(serve_input)?
++        {
++            // Never downgrade a take-only result to writable storage.
++            reply.put(&Result::<(), _>::Err(mod_api::MenuSlotBackRefusal::UnsupportedMenu));
++        } else if no_matcher {
++            // Brewing is a guest-only input type. Report the documented
++            // NotMatchable result, not a fabricated successful lookup.
++            reply.put(&1u8);
++            reply.put(&mod_api::RecipeLookupError::NotMatchable);
++        } else if terrain_refused {
++            reply.put(&1u8);
++            reply.put(&(if group_error { 4u32 } else { 3u32 }));
++        } else {
++            unsafe { serve(mapped, cx, serve_input, &mut reply) }
++                .map_err(|e| wasmtime::Error::msg(format!("{e:?}")))?;
++            if (group_error || instance_error) && reply.error().is_none() {
++                if let [1, tag, 0, 0, 0] = reply.bytes() {
++                    let mapped_tag = legacy_material_error(group_error, *tag);
++                    reply.clear();
++                    reply.put_bytes(&[1, mapped_tag, 0, 0, 0]);
++                }
++            }
++        }
++        if flags & (3 << 28) != 0 && reply.error().is_none()
++            && Some(mapped) == crate::boundary::import_id("SpecialModelRenderer", "extract")
++        {
++            model_parts_to_guest(&mut reply, flags & (1 << 29) != 0)?;
++        }
++        if flags & (1 << 23) != 0 && reply.error().is_none()
++            && Some(mapped) == crate::boundary::import_id("CapabilityProviders", "block_provider")
++        {
++            provider_with_kinetic_tag(&mut reply);
++        }
++        if flags & (1 << 19) != 0 && reply.error().is_none()
++            && Some(mapped) == crate::boundary::import_id("Backend", "level_datapack_read")
++        {
++            legacy_datapack_reply(&mut reply)?;
++        }
++        if flags & (1 << 20) != 0 && reply.error().is_none()
++            && Some(mapped) == crate::boundary::import_id("Backend", "menu_slot_backing")
++        {
++            legacy_slot_reply(&mut reply)?;
++        }
++        if flags & 8 != 0 && reply.error().is_none()
++            && Some(mapped) == crate::boundary::import_id("Backend", "menu_slot_kinds")
++        {
++            let mut reader = Reader::new(reply.bytes());
++            let mut slots: Option<Vec<mod_api::MenuSlotKind>> = reader.take()?;
++            if !reader.rest().is_empty() { return Err(WireError::Trailing.into()); }
++            for slot in slots.iter_mut().flatten() {
++                if matches!(slot, mod_api::MenuSlotKind::Input) {
++                    *slot = mod_api::MenuSlotKind::Other;
++                }
++            }
++            reply.clear();
++            reply.put_owned(slots);
++        }
++        if flags & 16 != 0 && reply.error().is_none()
++            && Some(mapped) == crate::boundary::import_id("ClientHost", "enchantments")
++        {
++            let mut reader = Reader::new(reply.bytes());
++            let entries: Vec<mod_api::EnchantmentInfo> = reader.take()?;
++            if !reader.rest().is_empty() { return Err(WireError::Trailing.into()); }
++            reply.clear();
++            reply.put_len(entries.len());
++            for entry in entries {
++                reply.put(&entry.id);
++                reply.put(&entry.max_level);
++                reply.put(&entry.curse);
++            }
++        }
++        if reply.error().is_none() {
++            match projection {
++                Some("menu_kind") => {
++                    let kind: Option<Option<String>> = Reader::decode(reply.bytes())?;
++                    let available = kind.is_some();
++                    let mut result = kind.flatten();
++                    if result.is_none() {
++                        use mod_api::__private::game::Fields; let menu: mod_api::MenuRef = Reader::decode(serve_input)?;
++                        if menu.fields().window == 0 && available {
++                            result = Some("inventory".to_owned());
++                        }
++                    }
++                    reply.clear();
++                    reply.put_owned(result);
++                }
++                Some("level_environment_float") => {
++                    // The older engine exposes only Float. Other types remain
++                    // unavailable so callers can apply their own defaults.
++                    let value: Option<f32> = Reader::decode(reply.bytes())?;
++                    reply.clear();
++                    reply.put(&value.is_some());
++                    if let Some(v) = value {
++                        reply.put(&2u32);
++                        reply.put(&v);
++                    }
++                }
++                _ => {}
++            }
++        }
++        if flags & 128 != 0 && reply.error().is_none()
++            && ["server_player_inventory", "server_move_inventory_stack"].iter()
++                .any(|m| crate::boundary::import_id("ServerHost", m) == Some(mapped))
++        {
++            if let Some(bytes) = inventory_error_for_legacy(reply.bytes())? {
++                reply.clear();
++                reply.put_bytes(&bytes);
++            }
++        }
++        if flags & 256 != 0 && reply.error().is_none()
++            && crate::boundary::import_id("ServerHost", "attachment_validate_write") == Some(mapped)
++            && reply.bytes() == [1,0,0,0,0,9,0,0,0]
++        {
++            // Err(Value(ReadOnlyHolder)) becomes Err(StaleHolder). Never authorize a write.
++            reply.clear();
++            reply.put_bytes(&[1,1,0,0,0]);
++        }
++        // Old clients lack the ReadOnlyHolder error. A denied write remains
++        // denied and the holder is reported as unavailable, never as success.
++        if old_attachment && reply.error().is_none() && reply.bytes() == [1, 9, 0, 0, 0] {
++            reply.clear();
++            reply.put_bytes(&[1, 0, 0, 0, 0]);
++        }
++        if old_gui && reply.error().is_none() {
++            // The earlier record ends with opacity then blur, without the chat-only flag.
++            let bytes = reply.bytes();
++            if bytes.len() != 23 || bytes[18] > 1 {
++                return Err(wasmtime::Error::msg("unexpected ClientGuiOptions layout"));
++            }
++            let mut projected = [0u8; 22];
++            projected[..18].copy_from_slice(&bytes[..18]);
++            projected[18..].copy_from_slice(&bytes[19..]);
++            reply.clear();
++            reply.put_bytes(&projected);
++        }
++        Ok(())
+     };
+     drop(loan);
+     drop(resources);
+@@ -1149,6 +1372,9 @@ impl WasmMod {
+             id: self.id.clone(),
+             layout_mismatch: self.layout_mismatch,
+             wire_layout: self.wire_layout,
++            old_screen: self.old_screen,
++            old_gui: self.old_gui,
++            old_callbacks: self.old_callbacks,
+             legacy_profile: self.legacy_profile,
+             running: Arc::downgrade(&self.running),
+             input: self.input.clone(),
+@@ -1214,7 +1440,9 @@ impl WasmMod {
+             memory_mib,
+             members,
+             cache,
+-            cfg!(any(target_os = "ios", feature = "release-verifier")),
++            cfg!(any(target_os = "ios", feature = "release-verifier"))
++                || (cfg!(all(windows, debug_assertions))
++                    && std::env::var("NCLR_TEST_WASM_COMPAT").as_deref() == Ok("1")),
+             Some(profiles),
+             call_budget_ms,
+         )
+@@ -1299,6 +1527,21 @@ impl WasmMod {
+                         // Legacy SDKs export all generated stubs, including unused APIs.
+                         // Never guess a wire layout or grant access to system clipboard.
+                         // Resolve unsupported operations to an explicit guest trap on use.
++                        if compat {
++                            let target = match name {
++                                "Backend::level_environment_value#345cf3a0229c1107" => Some("level_environment_float"),
++                                "Backend::menu_inventory_type#5678561744bbfaeb" => Some("menu_kind"),
++                                _ => None,
++                            };
++                            if let Some(method) = target {
++                                if let Some(id) = crate::boundary::import_id("Backend", method) {
++                                    return Some(Extern::Func(Func::wrap(store,
++                                        move |caller: Caller<'_, State>, ptr, len, out, cap| {
++                                            host(caller, id, ptr, len, out, cap, Some(method))
++                                        })));
++                                }
++                            }
++                        }
+                         if compat && name.contains('#')
+                             && (crate::boundary::import_by_name(name).is_err()
+                                 || matches!(key, "ClientHost::clipboard_text" | "ClientHost::set_clipboard_text"))
+@@ -1333,7 +1576,7 @@ impl WasmMod {
+                                         if gate.as_ref().is_some_and(|g| !g.load(Ordering::Acquire)) {
+                                             return Err(wasmtime::Error::msg(format!("incompatible host layout: {label}")));
+                                         }
+-                                        host(caller, id, ptr, len, out, cap)
++                                        host(caller, id, ptr, len, out, cap, None)
+                                     },
+                                 )))
+                             }
+@@ -1463,12 +1706,71 @@ impl WasmMod {
+                     .map_err(|e| Refusal::Runtime(format!("{name}: its calls: {e:#}")))?
+             };
+             table.sort();
++            let named = compat && legacy_profile.is_none()
++                && matches!(layout, 18434441841249024475 | 10881673345074229327);
++            let old_screen = named && table.iter().any(|(key, hash, export)| {
++                *export && crate::calls::screen_without_window(key, *hash)
++            });
++            let callback_bit = |key: &str, hash: u64| -> u64 {
++                match (key, hash) {
++                    ("Hooks::anvil_craft_post", 14366400026706149553) => 1 << 32,
++                    ("Hooks::anvil_craft_pre", 13065578567032852505) => 1 << 33,
++                    ("Hooks::register_commands", 6119399984780222114) => 1 << 34,
++                    ("Hooks::register_commands", 17993869615982234350) => 1 << 35,
++                    ("Hooks::register_client_commands", 11657278331582083309) => 1 << 36,
++                    ("Hooks::register_client_commands", 12059270319298834477) => 1 << 37,
++                    ("Hooks::health_hud", 15093404872186976465 | 1793071132145323262) => 1 << 41,
++                    ("Hooks::data_map_types", 9501900174294073776) => 1 << 39,
++                    ("Hooks::register_particle_groups", 7002241618492285500) => 1 << 40,
++                    ("Hooks::register_node_commands", 10486154411188717834) => 1 << 38,
++                    ("SpecialModelRenderer::extract", 12779578845471274007) => 1 << 30,
++                    ("SpecialModelRenderer::extract", 12125067090222841874) => 1 << 31,
++                    ("Hooks::panel_event", 8720040818396029267) => 1 << 22,
++                    ("Hooks::blocks", 5264809821827158466) => 64,
++                    ("Hooks::can_eat", 5523195536338063822) => 1,
++                    ("Hooks::render_hand", 8697659465437405933) => 2,
++                    ("Hooks::render_living_pre", 5954151758289946971) => 4,
++                    _ => 0,
++                }
++            };
++            let mut old_callbacks = 0;
++            let old_gui = named && table.iter().any(|(key, hash, export)| {
++                !*export && key == "ClientHost::gui_options" && *hash == 7089299674563024397
++            });
+             let missing = if legacy_profile.is_some() {
+                 Vec::new()
+             } else {
+                 if compat {
+                     let mut checked = imported.clone();
+                     let mut supported = table.clone();
++                    if named {
++                        for (key, hash, export) in &mut supported {
++                            let bit = callback_bit(key, *hash);
++                            if *export && bit != 0 {
++                                if let Some(current) = crate::calls::current_export(key) {
++                                    old_callbacks |= bit;
++                                    *hash = current;
++                                }
++                            }
++                        }
++                    }
++                    if old_screen {
++                        for (key, hash, export) in &mut supported {
++                            if *export && crate::calls::screen_without_window(key, *hash) {
++                                if let Some(current) = crate::calls::current_export(key) {
++                                    *hash = current;
++                                }
++                            }
++                        }
++                    }
++                    // Earlier SDKs emitted the full generated hook table as guest
++                    // exports. Exact historical descriptors that have no callable
++                    // current boundary are retired here, as the refusal loop below
++                    // already did after logging. Keeping the disable without the
++                    // per-mod warning preserves the runtime behavior for old mods.
++                    supported.retain(|(key, hash, export)| {
++                        !(*export && crate::calls::is_legacy_unsupported_export(key, *hash))
++                    });
+                     loop {
+                         match crate::calls::check(&supported, &checked) {
+                             Ok(missing) => {
+@@ -1478,7 +1780,61 @@ impl WasmMod {
+                                 break missing;
+                             }
+                             Err(Refusal::Call { call, changed: true }) if checked.remove(&call) => {
+-                                if layout == 10881673345074229327 && matches!(call.as_str(),
++                                // 7ec3f5b4 predates the last two PayloadSendError tags.
++                                // Only prepare_bundle and bundled sends can emit them.
++                                // These single-payload APIs retain all argument and result
++                                // tags, including the per-recipient results of a broadcast.
++                                let single_payload = named && table.iter().any(|(key, hash, export)| {
++                                    !*export && key == &call && matches!((key.as_str(), *hash),
++                                    ("Host::check_payload_token", 6221571348158989203)
++                                    | ("ServerHost::send_payload_to_players", 15337018666555870284)
++                                    | ("ClientHost::send_payload_to_server", 14071717122754329020)
++                                    | ("ClientHost::queue_payload_to_server", 5317522343806120922)
++                                    | ("BackendMut::player_send_payload", 16825242271275871459)
++                                    | ("IPayloadContext::reply", 11088497087010185888)
++                                    | ("IPayloadContext::check_payload_token", 4140545571586504927)
++                                    )
++                                });
++                                let old_attachment = layout == 18434441841249024475 && named
++                                    && table.iter().any(|(key, hash, export)| {
++                                        !*export && key == &call && matches!((key.as_str(), *hash),
++                                    ("AttachmentStore::holds", 16877564736963771362)
++                                    | ("AttachmentStore::decoded", 8635895870607493808)
++                                    | ("AttachmentStore::saved", 11831286314769740158)
++                                    | ("AttachmentStore::store", 8307810846571926289)
++                                    | ("AttachmentStore::discard", 2652154851540363677)
++                                    | ("AttachmentStore::queue_sync", 7607157323604039850)
++                                        )
++                                    });
++                                // Each conversion is enabled only for the actual guest signature.
++                                let projection = if named {
++                                    table.iter().find_map(|(key, hash, export)| {
++                                        if *export || key != &call { return None; }
++                                        match (key.as_str(), *hash) {
++                                            ("Backend::menu_slot_kinds", 5584602989895030771) => Some(8),
++                                            ("ClientHost::enchantments", 18010526162386791406) => Some(16),
++                                            ("DrawContext::gui_paint", 7977354816649736587 | 3263829933918879680) => Some(32),
++                                            _ => None,
++                                        }
++                                    }).unwrap_or(0)
++                                } else { 0 };
++                                old_callbacks |= projection;
++                                // Brewing is appended after RepairItem in the guest.
++                                // Every recipe produced by this host uses a shared tag.
++                                let recipe = named && call == "Host::recipes_of_type"
++                                    && table.iter().any(|(key, hash, export)| {
++                                        key == &call && !*export && *hash == 13393178238315813060
++                                    });
++                                let history = if named {
++                                    table.iter().find_map(|(key, hash, export)| {
++                                        if *export || key != &call { return None; }
++                                        historical_result(key, *hash)
++                                    })
++                                } else { None };
++                                old_callbacks |= history.unwrap_or_default();
++                                if history.is_some() || recipe || projection != 0 || old_attachment || single_payload || (old_gui && call == "ClientHost::gui_options") {
++                                    gates[&call].store(true, Ordering::Release);
++                                } else if layout == 10881673345074229327 && matches!(call.as_str(),
+                                     "Registrar::provide_block_capability" | "Registrar::provide_block_entity_capability")
+                                     && supported.iter().any(|(key, _, export)| key == &call && !*export)
+                                 {
+@@ -1534,6 +1890,9 @@ impl WasmMod {
+                 hook,
+                 Arc::new(prepared_entries),
+                 missing,
++                old_screen,
++                old_gui,
++                old_callbacks,
+                 // This named SDK already uses facing-aware containers and energy buffers.
+                 layout_mismatch && !(compat && layout == 10881673345074229327),
+                 layout,
+@@ -1560,11 +1919,14 @@ impl WasmMod {
+         Ok(exports
+             .into_iter()
+             .map(
+-                |(name, input, hook, prepared_entries, missing, layout_mismatch, wire_layout, legacy_profile)| {
++                |(name, input, hook, prepared_entries, missing, old_screen, old_gui, old_callbacks, layout_mismatch, wire_layout, legacy_profile)| {
+                     Self {
+                         id: name.into(),
+                         layout_mismatch,
+                         wire_layout,
++                        old_screen,
++                        old_gui,
++                        old_callbacks,
+                         legacy_profile,
+                         running: running.clone(),
+                         input,
+@@ -1866,7 +2228,50 @@ impl WasmMod {
+                 w.put(&handler);
+             }
+             args(&mut w);
++            let registration = if w.error().is_some() { None }
++            else if self.old_callbacks & (1 << 39) != 0 && Some(id) == crate::boundary::export_id("Hooks", "data_map_types") {
++                Some(OldRegistry::send(&mut w, false)?)
++            } else if self.old_callbacks & (1 << 40) != 0 && Some(id) == crate::boundary::export_id("Hooks", "register_particle_groups") {
++                Some(OldRegistry::send(&mut w, true)?)
++            } else { None };
++            let commands = if w.error().is_none() {
++                command_layout(self.old_callbacks, id)
++                    .map(|layout| CommandProjection::send(&mut w, layout)).transpose()?
++            } else { None };
++            if w.error().is_none() && self.old_callbacks & (3 << 32) != 0 {
++                for (pre, bit, name) in [(true, 33, "anvil_craft_pre"), (false, 32, "anvil_craft_post")] {
++                    if self.old_callbacks & (1 << bit) != 0 && Some(id) == crate::boundary::export_id("Hooks", name) {
++                        anvil_without_cost(&mut w, pre)?;
++                    }
++                }
++            }
++            if self.old_callbacks & (1 << 22) != 0
++                && Some(id) == crate::boundary::export_id("Hooks", "panel_event")
++                && w.error().is_none() && !legacy_panel_event(&mut w)?
++            {
++                // No old panel could show a non-item extra well. This callback returns ().
++                return reply(&mut Reader::new(&[])).map_err(CallError::Undecodable);
++            }
+             self.invoke(&mut store, id, &w, &mut output)?;
++            if self.old_callbacks & (1 << 41) != 0 && Some(id) == crate::boundary::export_id("Hooks", "health_hud") {
++                upgrade_health_draws(&mut output).map_err(CallError::Undecodable)?;
++            }
++            if let Some(registry) = registration {
++                output = registry.receive(&output).map_err(CallError::Undecodable)?;
++            }
++            if let Some(commands) = commands {
++                output = commands.receive(w.bytes(), &output).map_err(CallError::Undecodable)?;
++            }
++            if self.old_callbacks & (3 << 30) != 0
++                && Some(id) == crate::boundary::export_id("SpecialModelRenderer", "extract")
++            {
++                let parts = model_parts_from_guest(&output, self.old_callbacks & (1 << 31) != 0)
++                    .map_err(CallError::Undecodable)?;
++                let mut converted = Writer::new();
++                converted.put_owned(parts);
++                if let Some(e) = converted.error() { return Err(CallError::Undecodable(e)); }
++                output = converted.into_bytes();
++            }
+             let mut r = Reader::new(&output);
+             let value = reply(&mut r).map_err(CallError::Undecodable)?;
+             if !r.rest().is_empty() {
+@@ -2046,3 +2451,817 @@ impl WasmMod {
+         Ok(())
+     }
+ }
++
++// SDK c666da0c adds a publication flag immediately before the effect list.
++// The engine cannot provide dynamic block-entity shapes. Reject that request.
++pub(crate) fn put_shape_blocks(out: &mut Writer, blocks: &[mod_api::Block]) {
++    out.put_len(blocks.len());
++    for b in blocks {
++        out.put(&b.id);
++        out.put(&b.template);
++        out.put(&b.properties);
++        out.put(&b.state_light);
++        out.put(&b.shapes);
++        out.put(&b.collision_shapes);
++        out.put(&b.outline_context_shapes);
++        out.put(&b.collision_context_shapes);
++        out.put(&b.interaction_shapes);
++        out.put(&b.state_properties);
++        out.put(&b.default_state);
++        out.put(&b.item);
++        out.put(&b.use_block_description_prefix);
++        out.put(&b.open_sound);
++        out.put(&b.close_sound);
++        out.put(&b.block_item);
++        out.put(&b.pick_item);
++        out.put(&b.components);
++        out.put(&b.connects_to);
++        out.put(&b.thickness);
++        out.put(&b.wood_type);
++        out.put(&b.wall_block);
++        out.put(&b.attachment_direction);
++        out.put(&b.sign_text_color);
++        out.put(&b.sign_text_glow);
++        out.put(&b.base_block);
++        out.put(&b.scaffolding_collision);
++        out.put(&false);
++        out.put(&b.suspicious_stew_effects);
++    }
++}
++
++pub(crate) fn take_shape_blocks(input: &mut Reader<'_>) -> Result<Vec<mod_api::Block>, WireError> {
++    let n = input.take_len(8)?;
++    let mut blocks = Vec::new();
++    for _ in 0..n {
++        let mut b = mod_api::Block::default();
++        b.id = input.take()?;
++        b.template = input.take()?;
++        b.properties = input.take()?;
++        b.state_light = input.take()?;
++        b.shapes = input.take()?;
++        b.collision_shapes = input.take()?;
++        b.outline_context_shapes = input.take()?;
++        b.collision_context_shapes = input.take()?;
++        b.interaction_shapes = input.take()?;
++        b.state_properties = input.take()?;
++        b.default_state = input.take()?;
++        b.item = input.take()?;
++        b.use_block_description_prefix = input.take()?;
++        b.open_sound = input.take()?;
++        b.close_sound = input.take()?;
++        b.block_item = input.take()?;
++        b.pick_item = input.take()?;
++        b.components = input.take()?;
++        b.connects_to = input.take()?;
++        b.thickness = input.take()?;
++        b.wood_type = input.take()?;
++        b.wall_block = input.take()?;
++        b.attachment_direction = input.take()?;
++        b.sign_text_color = input.take()?;
++        b.sign_text_glow = input.take()?;
++        b.base_block = input.take()?;
++        b.scaffolding_collision = input.take()?;
++        if input.take::<bool>()? {
++            return Err(WireError::Invalid("dynamic block entity shapes unavailable"));
++        }
++        b.suspicious_stew_effects = input.take()?;
++        blocks.push(b);
++    }
++    Ok(blocks)
++}
++
++// PlayerDataRefusal gained four equipment-only errors that these six
++// inventory operations cannot emit. OutOfBounds is a guest-only suffix of
++// DynamicTextureError. The current screen methods retain WorldOnly access.
++// The remaining entries require a reply conversion in host().
++fn historical_result(key: &str, hash: u64) -> Option<u64> {
++    match (key, hash) {
++        // Misc remains tag zero. Exists belongs to create, never set.
++        ("Registrar::declare_general_entity", 3105872365564901218) => Some(0),
++        ("ServerHost::set_offline_player_data", 1788115408540913187) => Some(0),
++        ("DrawContext::draw_scene", 14302742466702367357) => Some(1 << 24),
++        ("DrawContext::draw_scene_with_overlays", 12808791764236113782) => Some(1 << 25),
++        ("DrawContext::draw_scene_with_quads", 1849358170721405388) => Some(1 << 26),
++        ("DrawContext::draw_scene_with_sections", 13170728707814749188) => Some(1 << 27),
++        ("held-SpecialModelRenderer::extract", 4100434871660934952) => Some(1 << 28),
++        ("held-SpecialModelRenderer::extract", 15088017827587343417) => Some(1 << 29),
++        ("CapabilityProviders::block_provider", 3543311090960458300) => Some(1 << 23),
++        // Pre-list registries only declare scalar fields. Their reads must
++        // also handle registries declared by newer mods in the same world.
++        ("Registrar::declare_datapack_registry", 18010612817718107206) => Some(0),
++        ("Backend::level_datapack_read", 18066483874739193778) => Some(1 << 19),
++        // 0a875da lacks ModItem, c666da0 adds take-only Result storage.
++        ("Backend::menu_slot_backing", 17058550892800054100) => Some(1 << 20),
++        ("Backend::menu_slot_backing", 11605319605711942119) => Some(0),
++        ("BackendMut::player_back_mod_menu_slots", 4139426715480135072) => Some(0),
++        ("BackendMut::player_back_mod_menu_slots", 10632605681475980128) => Some(1 << 21),
++        // BufferRange belongs to buffer uploads, never pipeline_quads.
++        ("WorldDrawContext::pipeline_quads", 9782703167221136831) => Some(0),
++        ("ClientHost::panel_recipes", 10775221053302477899) => Some(1 << 16),
++        ("Backend::level_recipe_for", 14968382134398503305) => Some(1 << 17),
++        ("Registrar::declare_world_fluid", 15212631089834570337) => Some(1 << 18),
++        ("ClientHost::instance_group_set_len", 570089776986398320) => Some(512),
++        ("ClientHost::instance_group_destroy", 6092219567477073478) => Some(1024),
++        ("ClientHost::instance_group_set_transform", 3635490000178143852) => Some(2048),
++        ("InstanceGroups::create_group", 2855550702837156503) => Some(4096),
++        ("WorldDrawContext::draw_instance_group", 6772563518738060269) => Some(8192),
++        ("ClientHost::instance_group_write", 178022801501189531) => Some(16384),
++        ("WorldDrawContext::draw_model_instances", 77322608276491498) => Some(32768),
++        ("BackendMut::player_give_stack", 4501558311535073150) => Some(0),
++        ("BackendMut::player_set_inventory_slot", 9082924814518075554) => Some(0),
++        ("BackendMut::player_set_ender_chest_slot", 1163884974713392670) => Some(0),
++        ("BackendMut::player_set_persistent_data", 4113858174260003004) => Some(0),
++        ("BackendMut::player_take_inventory", 11739082953425457563) => Some(0),
++        ("BackendMut::player_update_inventory_slot", 5970799441916591529) => Some(0),
++        ("ClientHost::create_dynamic_texture", 8544578949473892087) => Some(0),
++        ("ClientHost::update_dynamic_texture", 10287705365371493072) => Some(0),
++        ("ClientHost::free_dynamic_texture", 13810589863559527055) => Some(0),
++        ("ClientHost::dynamic_texture_budget", 13936729431421856311) => Some(0),
++        ("ClientHost::mod_screen_close", 2533920696371009099) => Some(0),
++        ("ClientHost::mod_screen_open", 569038709554934186) => Some(0),
++        ("ServerHost::server_player_inventory", 11132263694412809498) => Some(128),
++        ("ServerHost::server_move_inventory_stack", 15309204249900523094) => Some(128),
++        ("ServerHost::attachment_validate_write", 100258166156108222) => Some(256),
++        _ => None,
++    }
++}
++
++// 7ec3f5b4 predates Elsewhere. A player temporarily unavailable in
++// this region is SwappedOut to the older caller. Preserve File's message.
++fn inventory_error_for_legacy(bytes: &[u8]) -> Result<Option<Vec<u8>>, WireError> {
++    if bytes.first() != Some(&1) { return Ok(None); }
++    let mut r = Reader::new(&bytes[1..]);
++    let tag = r.take::<u32>()?;
++    let legacy = match tag {
++        0..=11 => return Ok(None),
++        12 => 5,
++        13..=15 => tag - 1,
++        _ => return Err(WireError::Tag(tag)),
++    };
++    let mut out = bytes.to_vec();
++    out[1..5].copy_from_slice(&legacy.to_le_bytes());
++    Ok(Some(out))
++}
++
++#[cfg(test)]
++#[test]
++fn old_inventory_result_tags() {
++    assert!(inventory_error_for_legacy(&[0,12]).unwrap().is_none());
++    for (new,old) in [(12,5),(13,12),(14,13),(15,14)] {
++        let msg = [1,new,0,0,0,1,0,0,0,65];
++        let result = inventory_error_for_legacy(&msg).unwrap().unwrap();
++        assert_eq!(result[1],old);
++        assert_eq!(result[5..],msg[5..]);
++    }
++    assert!(inventory_error_for_legacy(&[1,12]).is_err());
++    assert!(inventory_error_for_legacy(&[1,16,0,0,0]).is_err());
++    assert_eq!(historical_result("BackendMut::player_give_stack", 0), None);
++}
++
++fn legacy_material_error(group: bool, tag: u8) -> u8 {
++    match (group, tag) {
++        (true, 4 | 5) | (false, 3) => tag + 1,
++        (true, 6) | (false, 4) => if group { 4 } else { 3 },
++        _ => tag,
++    }
++}
++
++fn multiply_argb(a: u32, b: u32) -> u32 {
++    let mut result = 0;
++    for shift in [0, 8, 16, 24] {
++        let product = ((a >> shift) & 255) * ((b >> shift) & 255);
++        result |= ((product + 127) / 255) << shift;
++    }
++    result
++}
++
++#[cfg(test)]
++#[test]
++fn historical_material_tags_and_tint() {
++    assert_eq!((0..7).map(|t| legacy_material_error(true,t)).collect::<Vec<_>>(), [0,1,2,3,5,6,4]);
++    assert_eq!((0..5).map(|t| legacy_material_error(false,t)).collect::<Vec<_>>(), [0,1,2,4,3]);
++    assert_eq!(multiply_argb(0x7faabbcc, u32::MAX), 0x7faabbcc);
++    assert_eq!(multiply_argb(0xff808080, 0xff808080), 0xff404040);
++}
++
++fn project_recipe_panel(bytes: &[u8], out: &mut Writer) -> Result<(), WireError> {
++    let mut input = Reader::new(bytes);
++    input.take::<String>()?;
++    input.take::<String>()?;
++    input.take::<Vec<mod_api::Stack>>()?;
++    input.take::<u32>()?;
++    let count = input.take_len(1)?;
++    out.put_bytes(&bytes[..bytes.len() - input.rest().len()]);
++    for _ in 0..count {
++        let layout = input.take()?;
++        let width = input.take()?;
++        let height = input.take()?;
++        let mut view = mod_api::RecipeView::new(layout, input.take()?, input.take()?);
++        view.width = width;
++        view.height = height;
++        view.fluid_inputs = input.take()?;
++        view.fluid_outputs = input.take()?;
++        view.note = input.take()?;
++        view.action = input.take()?;
++        out.put_owned(view);
++        if let Some(error) = out.error() { return Err(error); }
++    }
++    if !input.rest().is_empty() { return Err(WireError::Trailing); }
++    Ok(())
++}
++
++fn brewing_lookup(bytes: &[u8]) -> Result<bool, WireError> {
++    let mut input = Reader::new(bytes);
++    input.take::<mod_api::LevelRef>()?;
++    input.take::<mod_api::Identifier>()?;
++    if input.take::<u32>()? != 3 { return Ok(false); }
++    input.take::<mod_api::ItemStack>()?;
++    input.take::<mod_api::ItemStack>()?;
++    if !input.rest().is_empty() { return Err(WireError::Trailing); }
++    Ok(true)
++}
++
++fn default_fluid_names(bytes: &[u8]) -> Result<&[u8], WireError> {
++    let mut input = Reader::new(bytes);
++    input.take::<String>()?;
++    input.take::<mod_api::WorldFluid>()?;
++    let end = bytes.len() - input.rest().len();
++    let bucket: Option<String> = input.take()?;
++    let flowing: Option<String> = input.take()?;
++    if !input.rest().is_empty() { return Err(WireError::Trailing); }
++    if bucket.is_some() || flowing.is_some() {
++        return Err(WireError::Invalid("custom fluid names unavailable"));
++    }
++    Ok(&bytes[..end])
++}
++
++fn legacy_datapack_reply(reply: &mut Writer) -> Result<(), WireError> {
++    use mod_api::{DatapackReadError, DatapackValue};
++    type Values = Result<Vec<(String, DatapackValue)>, DatapackReadError>;
++    if let Ok(values) = Reader::decode::<Values>(reply.bytes())? {
++        if values.iter().any(|(_, value)| matches!(value,
++            DatapackValue::List(_) | DatapackValue::Object(_))) {
++            reply.clear();
++            reply.put(&Values::Err(DatapackReadError::Unavailable));
++        }
++    }
++    Ok(())
++}
++
++fn legacy_slot_reply(reply: &mut Writer) -> Result<(), WireError> {
++    // Host-produced Option::Some, MenuSlotBacking::Place, MenuSlotPlace::ModItem.
++    // Inspect only the discriminants to avoid re-interning the provider name.
++    if reply.bytes().starts_with(&[1, 7, 0, 0, 0, 2, 0, 0, 0]) {
++        reply.clear();
++        reply.put(&None::<mod_api::MenuSlotBacking>);
++    }
++    Ok(())
++}
++
++fn has_result_slot(bytes: &[u8]) -> Result<bool, WireError> {
++    let mut input = Reader::new(bytes);
++    input.take::<mod_api::PlayerRef>()?;
++    input.take::<i32>()?;
++    result_in_places(input)
++}
++
++fn result_in_places(mut input: Reader<'_>) -> Result<bool, WireError> {
++    let count = input.take_len(4)?;
++    let mut result = false;
++    for _ in 0..count {
++        let mut tag = Reader::new(input.rest());
++        if tag.take::<u32>()? == 3 {
++            input.take::<u32>()?;
++            result = true;
++        }
++        input.take::<mod_api::MenuSlotPlace>()?;
++    }
++    if !input.rest().is_empty() { return Err(WireError::Trailing); }
++    Ok(result)
++}
++
++#[test]
++fn old_recipe_panel() {
++    let mut w = Writer::new();
++    w.put(&"id".to_owned());
++    w.put(&"title".to_owned());
++    for n in [0u32, 0, 1] {w.put(&n);}
++    w.put(&mod_api::RecipeLayout::Grid);
++    for n in [2u32, 3, 0, 0, 0, 0] {w.put(&n);}
++    w.put(&"note".to_owned());
++    w.put(&Some(false));
++    let mut out = Writer::new();
++    project_recipe_panel(w.bytes(), &mut out).unwrap();
++    let mut r = Reader::new(out.bytes());
++    for _ in 0..2 { r.take::<String>().unwrap(); }
++    for _ in 0..2 { r.take::<u32>().unwrap(); }
++    let v = r.take::<Vec<mod_api::RecipeView>>().unwrap();
++    assert!(r.rest().is_empty() && v.len()==1);
++    assert!(v[0].extra_inputs.is_empty() && v[0].extra_outputs.is_empty());
++    assert_eq!((v[0].width,v[0].height,v[0].note.as_str(),v[0].action),(2,3,"note",Some(false)));
++    for i in 0..w.bytes().len() {
++        assert!(project_recipe_panel(&w.bytes()[..i], &mut Writer::new()).is_err());
++    }
++    w.put(&1u8);
++    assert!(project_recipe_panel(w.bytes(), &mut Writer::new()).is_err());
++    assert!(brewing_lookup(&[]).is_err());
++}
++#[test]
++fn fluid_names() {
++    for custom in [false,true] {
++        let mut w = Writer::new();
++        w.put(&"water".to_owned());
++        w.put(&mod_api::WorldFluid::default());
++        let len=w.bytes().len();
++        w.put(&None::<String>);
++        assert!(default_fluid_names(w.bytes()).is_err());
++        w.put(&custom.then(|| "flow".to_owned()));
++        let projected=default_fluid_names(w.bytes());
++        if custom {assert!(projected.is_err());}
++        else {assert_eq!(projected.unwrap(),&w.bytes()[..len]);}
++    }
++}
++
++#[test]
++fn slot_projections() {
++    use mod_api::{MenuSlotBacking as Back,MenuSlotPlace as Place,Hand};
++    let held=Place::HeldItem {hand:Hand::Off,slot:2};
++    for result in [false,true] {
++        let mut w=Writer::new();
++        w.put(&2u32);
++        w.put(&held);
++        if result { w.put(&3u32); }
++        w.put(&held);
++        assert_eq!(result_in_places(Reader::new(w.bytes())).unwrap(),result);
++        w.put(&1u8);
++        assert!(result_in_places(Reader::new(w.bytes())).is_err());
++    }
++    assert!(has_result_slot(&[]).is_err());
++    for slot in [held,Place::ModItem{provider:"test",key:2,slot:0}] {
++        let mut w=Writer::new();
++        w.put(&Some(Back::Place(slot)));
++        legacy_slot_reply(&mut w).unwrap();
++        let reply:Option<Back>=Reader::decode(w.bytes()).unwrap();
++        assert_eq!(reply.is_some(),slot==held);
++    }
++}
++#[test]
++fn datapack_reply() {
++    use mod_api::{DatapackReadError as Error,DatapackValue as Value};
++    type Values=Result<Vec<(String,Value)>,Error>;
++    for v in [Value::Bool(true),Value::List(vec![]),Value::Object(vec![])] {
++        let simple=matches!(v,Value::Bool(_));
++        let mut w=Writer::new();
++        w.put(&Values::Ok(vec![("v".to_owned(),v)]));
++        let before=w.bytes().to_vec();
++        legacy_datapack_reply(&mut w).unwrap();
++        if simple {assert_eq!(before,w.bytes());}
++        else {assert!(matches!(Reader::decode::<Values>(w.bytes()),Ok(Err(Error::Unavailable))));}
++    }
++}
++
++// SlotClicked used to carry Stack directly. All other cases are unchanged.
++fn legacy_panel_event(w: &mut Writer) -> Result<bool, WireError> {
++    let mut r = Reader::new(w.bytes());
++    r.take::<String>()?;
++    if r.take::<u32>()? != 3 { return Ok(true); }
++    r.take::<u32>()?;
++    r.take::<u32>()?;
++    let index = w.bytes().len() - r.rest().len();
++    if !r.take::<bool>()? { return Ok(false); }
++    let mut bytes = w.bytes().to_vec();
++    bytes.remove(index);
++    w.clear();
++    w.put_bytes(&bytes);
++    Ok(true)
++}
++
++#[test]
++fn panel_clicks() {
++    let mut w = Writer::new();
++    w.put(&"viewer".to_owned());
++    w.put(&mod_api::PanelEvent::SlotClicked {
++        recipe: 4, slot: 2, stack: None, right: true,
++    });
++    assert!(!legacy_panel_event(&mut w).unwrap());
++    w.clear();
++    w.put(&"viewer".to_owned());
++    w.put(&mod_api::PanelEvent::Action(9));
++    let before = w.bytes().to_vec();
++    assert!(legacy_panel_event(&mut w).unwrap());
++    assert_eq!(before, w.bytes());
++    w.clear();
++    w.put(&"viewer".to_owned());
++    for n in [3u32, 4, 2] { w.put(&n); }
++    let mut expected = w.bytes().to_vec();
++    w.put(&true);
++    let payload = [7, 8, 9, 1];
++    w.put_bytes(&payload);
++    expected.extend(payload);
++    assert!(legacy_panel_event(&mut w).unwrap());
++    assert_eq!(expected, w.bytes());
++}
++
++// c666da0 adds KineticHandler after ItemStorage, before Own. Preserve
++// resource IDs, handler names and the trailing mutable lookup cursor.
++fn provider_with_kinetic_tag(reply: &mut Writer) {
++    if reply.bytes().starts_with(&[1, 4, 0, 0, 0]) {
++        let mut bytes = reply.bytes().to_vec();
++        bytes[1] = 5;
++        reply.clear();
++        reply.put_bytes(&bytes);
++    }
++}
++
++#[test]
++fn provider_cursor_and_resource() {
++    for tag in 0..=4u32 {
++        let mut w = Writer::new();
++        w.put(&true);
++        w.put(&tag);
++        if tag == 4 { w.put(&"own".to_owned()); }
++        w.put(&1234u64);
++        w.put(&"mod".to_owned());
++        w.put(&false);
++        w.put(&7u32);
++        let mut expected = w.bytes().to_vec();
++        if tag == 4 { expected[1] = 5; }
++        provider_with_kinetic_tag(&mut w);
++        assert_eq!(w.bytes(), expected);
++    }
++}
++
++fn scene_with_default_light(bytes: &[u8], out: &mut Writer) -> Result<(), WireError> {
++    let mut r = Reader::new(bytes);
++    r.take::<[f32; 4]>()?;
++    let count = r.take_len(13)?;
++    let mut start = 0;
++    for _ in 0..count {
++        r.take::<[i32; 3]>()?;
++        // Preserve the slot and state ordinal. The generated decoder resolves
++        // the key against the active registry once, after projection.
++        r.take::<(u32, u16)>()?;
++        r.take::<Option<mod_api::SceneBlockEntity>>()?;
++        let end = bytes.len() - r.rest().len();
++        out.put_bytes(&bytes[start..end]);
++        out.put(&None::<[u8; 2]>);
++        start = end;
++    }
++    // The generated decoder validates the remaining scene, view and optional drawing lists.
++    out.put_bytes(&bytes[start..]);
++    if let Some(e) = out.error() { return Err(e); }
++    Ok(())
++}
++
++type ModelReply = Result<Vec<mod_api::SpecialModelPart>, String>;
++
++fn model_parts_from_guest(bytes: &[u8], tagged: bool) -> Result<ModelReply, WireError> {
++    let mut r = Reader::new(bytes);
++    if r.take::<bool>()? { return Reader::decode(bytes); }
++    let count = r.take_len(56)?;
++    let mut parts = Vec::new();
++    for _ in 0..count {
++        if tagged {
++            match r.take::<u32>()? {
++                0 => parts.push(r.take()?),
++                1 => return Ok(Err("nested item models unavailable on this host".into())),
++                tag => return Err(WireError::Tag(tag)),
++            }
++        } else {
++            let mut part = mod_api::SpecialModelPart::new(r.take::<String>()?);
++            part.transform = r.take()?;
++            part.tints = r.take()?;
++            parts.push(part);
++        }
++    }
++    if !r.rest().is_empty() { return Err(WireError::Trailing); }
++    Ok(Ok(parts))
++}
++
++fn model_parts_to_guest(w: &mut Writer, tagged: bool) -> Result<(), WireError> {
++    let Ok(parts) = Reader::decode::<ModelReply>(w.bytes())? else { return Ok(()); };
++    w.clear();
++    if !tagged && parts.iter().any(|p| p.item_transform.is_some()) {
++        w.put(&ModelReply::Err("per-layer transforms unavailable in this SDK".into()));
++        return Ok(());
++    }
++    w.put(&0u8);
++    w.put_len(parts.len());
++    for p in parts {
++        if tagged {
++            w.put(&0u32);
++            w.put_owned(p);
++        } else {
++            w.put(&p.model);
++            w.put(&p.transform);
++            w.put(&p.tints);
++        }
++    }
++    Ok(())
++}
++
++#[test]
++fn historical_model_roundtrip() {
++    for tagged in [false, true] {
++        let mut p = mod_api::SpecialModelPart::new("example:model");
++        p.tints = vec![0xff00ff00];
++        p.transform[3] = 0.25;
++        let mut w = Writer::new();
++        w.put(&ModelReply::Ok(vec![p.clone(), p]));
++        let expected = w.bytes().to_vec();
++        model_parts_to_guest(&mut w, tagged).unwrap();
++        let value = model_parts_from_guest(w.bytes(), tagged).unwrap();
++        let mut back = Writer::new();
++        back.put(&value);
++        assert_eq!(expected, back.bytes());
++        assert!(model_parts_from_guest(&w.bytes()[..w.bytes().len()-1], tagged).is_err());
++        w.clear();
++        w.put(&ModelReply::Err("error".into()));
++        model_parts_to_guest(&mut w, tagged).unwrap();
++        assert_eq!(model_parts_from_guest(w.bytes(), tagged).unwrap().unwrap_err(), "error");
++    }
++}
++
++#[test]
++fn scene_light_alignment() {
++    let mut w = Writer::new();
++    w.put(&[1.0f32; 4]);
++    w.put(&2u32);
++    for x in [4i32, 9] {
++        w.put(&[x, 2, 3]);
++        w.put(&0u32);
++        w.put(&0u16);
++        w.put(&None::<mod_api::SceneBlockEntity>);
++    }
++    w.put(&123u32);
++    let mut out = Writer::new();
++    scene_with_default_light(w.bytes(), &mut out).unwrap();
++    let mut r = Reader::new(out.bytes());
++    r.take::<[f32; 4]>().unwrap();
++    assert_eq!(r.take::<u32>().unwrap(), 2);
++    for x in [4i32, 9] {
++        assert_eq!(r.take::<[i32; 3]>().unwrap(), [x, 2, 3]);
++        assert_eq!(r.take::<(u32, u16)>().unwrap(), (0, 0));
++        assert!(r.take::<Option<mod_api::SceneBlockEntity>>().unwrap().is_none());
++        assert!(r.take::<Option<[u8; 2]>>().unwrap().is_none());
++    }
++    assert_eq!(r.take::<u32>().unwrap(), 123);
++    assert!(r.rest().is_empty());
++    assert!(scene_with_default_light(&w.bytes()[..21], &mut Writer::new()).is_err());
++}
++
++#[derive(Clone, Copy)]
++enum CommandLayout { Basic, Denied, Node }
++
++fn command_layout(flags: u64, id: u32) -> Option<CommandLayout> {
++    if flags & (31 << 34) == 0 { return None; }
++    let offset = if Some(id) == crate::boundary::export_id("Hooks", "register_commands") { 34 }
++        else if Some(id) == crate::boundary::export_id("Hooks", "register_client_commands") { 36 }
++        else if flags & (1 << 38) != 0 && Some(id) == crate::boundary::export_id("Hooks", "register_node_commands") {
++            return Some(CommandLayout::Node);
++        } else { return None; };
++    match (flags >> offset) & 3 {
++        1 => Some(CommandLayout::Basic),
++        2 => Some(CommandLayout::Denied),
++        _ => None,
++    }
++}
++
++struct CommandProjection {
++    layout: CommandLayout,
++    original: Vec<u8>,
++}
++
++impl CommandProjection {
++    fn send(w: &mut Writer, layout: CommandLayout) -> Result<Self, WireError> {
++        let original = w.bytes().to_vec();
++        let mut r = Reader::new(&original);
++        let count = r.take_len(5)?;
++        w.clear();
++        w.put_len(count);
++        for _ in 0..count {
++            let command = r.take::<mod_api::Command>()?;
++            w.put(&command.usage);
++            w.put(&command.level);
++            if !matches!(layout, CommandLayout::Basic) { w.put(&command.denied); }
++            if matches!(layout, CommandLayout::Node) { w.put(&r.take::<mod_api::PermissionNode>()?); }
++        }
++        if !r.rest().is_empty() { return Err(WireError::Trailing); }
++        Ok(Self { layout, original })
++    }
++
++    fn receive(self, sent: &[u8], response: &[u8]) -> Result<Vec<u8>, WireError> {
++        // Registration is append-only. A legacy mod must not rewrite another
++        // mod's permissions or erase secret/alias metadata it could not see.
++        let mut r = Reader::new(response);
++        let count = r.take_len(5)?;
++        let mut existing = Reader::new(sent);
++        let prior = existing.take_len(5)?;
++        if count < prior || r.take_bytes(existing.rest().len())? != existing.rest() {
++            return Err(WireError::Invalid("legacy command registration changed existing commands"));
++        }
++        let mut out = Writer::new();
++        out.put_len(count);
++        out.put_bytes(&self.original[4..]);
++        for _ in prior..count {
++            let mut command = mod_api::Command::new(&r.take::<String>()?);
++            command.level = r.take()?;
++            if !matches!(self.layout, CommandLayout::Basic) { command.denied = r.take()?; }
++            out.put_owned(command);
++            if matches!(self.layout, CommandLayout::Node) { out.put(&r.take::<mod_api::PermissionNode>()?); }
++        }
++        if !r.rest().is_empty() { return Err(WireError::Trailing); }
++        if let Some(e) = out.error() { return Err(e); }
++        Ok(out.into_bytes())
++    }
++}
++
++fn anvil_without_cost(w: &mut Writer, pre: bool) -> Result<(), WireError> {
++    let mut bytes = w.bytes().to_vec();
++    let end = bytes.len().checked_sub(usize::from(pre)).ok_or(WireError::Length)?;
++    let start = end.checked_sub(4).ok_or(WireError::Length)?;
++    bytes.drain(start..end);
++    w.clear();
++    w.put_bytes(&bytes);
++    Ok(())
++}
++
++#[test]
++fn legacy_command_permissions() {
++    for layout in [CommandLayout::Basic, CommandLayout::Denied] {
++        let mut first = mod_api::Command::op("prior", 4);
++        first.secret = true;
++        first.aliases.push("alternate".into());
++        let mut sent = Writer::new();
++        sent.put(&vec![first]);
++        let map = CommandProjection::send(&mut sent, layout).unwrap();
++        let mut response = Writer::new();
++        response.put(&2u32);
++        response.put_bytes(&sent.bytes()[4..]);
++        response.put(&"new".to_owned());
++        response.put(&3u8);
++        if matches!(layout, CommandLayout::Denied) { response.put(&Some("no".to_owned())); }
++        let bytes = map.receive(sent.bytes(), response.bytes()).unwrap();
++        let result: Vec<mod_api::Command> = Reader::decode(&bytes).unwrap();
++        assert!(result[0].secret && result[0].aliases == ["alternate"]);
++        assert_eq!(result[1].level, 3);
++        assert_eq!(result[1].denied.is_some(), matches!(layout, CommandLayout::Denied));
++        assert!(!result[1].secret && result[1].aliases.is_empty());
++    }
++}
++
++#[test]
++fn old_anvil_cancel_flag() {
++    for pre in [false, true] {
++        let mut w = Writer::new();
++        w.put(&17u8);
++        w.put(&123i32);
++        if pre { w.put(&true); }
++        anvil_without_cost(&mut w, pre).unwrap();
++        assert_eq!(w.bytes(), if pre { &[17,1][..] } else { &[17][..] });
++    }
++}
++
++// Both hooks append declarations. Keep the host prefix intact, including
++// metadata and blend modes that the older guest cannot represent.
++struct OldRegistry {
++    particles: bool,
++    original: Vec<u8>,
++    visible: Vec<u8>,
++    count: usize,
++}
++impl OldRegistry {
++    fn send(w: &mut Writer, particles: bool) -> Result<Self, WireError> {
++        let mut r = Reader::new(w.bytes());
++        if particles {
++            r.take::<Option<mod_api::InstanceDirectory>>()?;
++            r.take::<Option<mod_api::RuntimeEnvironment>>()?;
++            // Borrow the StartupScreen resource id without acquiring it again.
++            r.take::<Option<u64>>()?;
++        }
++        let context = &w.bytes()[..w.bytes().len()-r.rest().len()];
++        let count = r.take_len(8)?;
++        let original = r.rest().to_vec();
++        let mut view = Writer::new();
++        for _ in 0..count {
++            if particles {
++                let mut group = r.take::<mod_api::ParticleGroup>()?;
++                if matches!(group.blend, mod_api::ParticleBlend::Additive) {
++                    group.blend = mod_api::ParticleBlend::Translucent;
++                }
++                view.put_owned(group);
++            } else {
++                let map = r.take::<mod_api::DataMapType>()?;
++                view.put(&map.id);
++                view.put(&map.registry);
++            }
++        }
++        if !r.rest().is_empty() { return Err(WireError::Trailing); }
++        if let Some(e) = view.error() { return Err(e); }
++        let visible = view.into_bytes();
++        let prefix = context.to_vec();
++        w.clear();
++        w.put_bytes(&prefix);
++        w.put_len(count);
++        w.put_bytes(&visible);
++        Ok(Self { particles, original, visible, count })
++    }
++    fn receive(self, reply: &[u8]) -> Result<Vec<u8>, WireError> {
++        let mut r = Reader::new(reply);
++        let count = r.take_len(8)?;
++        if count < self.count || r.take_bytes(self.visible.len())? != self.visible {
++            return Err(WireError::Invalid("legacy hook rewrote existing registrations"));
++        }
++        let mut out = Writer::new();
++        out.put_len(count);
++        out.put_bytes(&self.original);
++        for _ in self.count..count {
++            if self.particles {
++                let group = r.take::<mod_api::ParticleGroup>()?;
++                if !matches!(group.blend, mod_api::ParticleBlend::Opaque | mod_api::ParticleBlend::Translucent) {
++                    return Err(WireError::Invalid("unknown legacy particle blend"));
++                }
++                out.put_owned(group);
++            } else {
++                out.put_owned(mod_api::DataMapType::new(r.take::<String>()?,r.take::<String>()?));
++            }
++        }
++        if !r.rest().is_empty() { return Err(WireError::Trailing); }
++        if let Some(e) = out.error() { return Err(e); }
++        Ok(out.into_bytes())
++    }
++}
++
++#[test]
++fn old_maps_preserve_merger() {
++    let mut w = Writer::new();
++    let mut entry = mod_api::DataMapType::new("a:x","minecraft:item");
++    entry.merger = mod_api::DataMapMerger::Sum;
++    w.put(&vec![entry]);
++    let state = OldRegistry::send(&mut w,false).unwrap();
++    let mut response = Writer::new();
++    response.put(&2u32);
++    response.put_bytes(&w.bytes()[4..]);
++    response.put(&"b:y".to_owned());
++    response.put(&"minecraft:block".to_owned());
++    let data = state.receive(response.bytes()).unwrap();
++    let maps: Vec<mod_api::DataMapType> = Reader::decode(&data).unwrap();
++    assert!(matches!(maps[0].merger,mod_api::DataMapMerger::Sum));
++    assert!(matches!(maps[1].merger,mod_api::DataMapMerger::Replace));
++}
++
++#[test]
++fn old_particles_keep_original_blend() {
++    let mut w = Writer::new();
++    w.put_bytes(&[0,0,0]);
++    w.put(&vec![mod_api::ParticleGroup{id:"m:g".into(),blend:mod_api::ParticleBlend::Additive,particles:vec![]}]);
++    let old = w.bytes()[3..].to_vec();
++    let state = OldRegistry::send(&mut w,true).unwrap();
++    assert_ne!(old,&w.bytes()[3..]);
++    assert_eq!(state.receive(&w.bytes()[3..]).unwrap(),old);
++    let state = OldRegistry::send(&mut w,true).unwrap();
++    assert!(state.receive(&[0;4]).is_err());
++}
++
++// The HUD reply ends with two mutable dimensions outside its optional draw list.
++fn upgrade_health_draws(reply: &mut [u8]) -> Result<(), WireError> {
++    let end = reply.len().checked_sub(8).ok_or(WireError::Length)?;
++    match &mut reply[..end] {
++        [0] => Ok(()),
++        [1, draws @ ..] => upgrade_gui_draws(draws),
++        _ => Err(WireError::Invalid("invalid historical HUD response")),
++    }
++}
++
++fn upgrade_gui_draws(paint: &mut [u8]) -> Result<(), WireError> {
++    let count = Reader::new(paint).take_len(4)?;
++            let mut pos = 4;
++            for _ in 0..count {
++                let tag = Reader::new(&paint[pos..]).take::<u32>()?;
++                if tag > 8 { return Err(WireError::Tag(tag)); }
++                if tag >= 3 {
++                    paint[pos..pos+4].copy_from_slice(&(tag+1).to_le_bytes());
++                }
++                let mut reader = Reader::new(&paint[pos..]);
++                reader.take::<mod_api::GuiDraw>()?;
++                pos = paint.len() - reader.rest().len();
++            }
++            if pos != paint.len() { return Err(WireError::Trailing); }
++    Ok(())
++}
++
++#[test]
++fn health_draws_preserve_dimensions() {
++    let mut w = Writer::new();
++    w.put(&Some(vec![mod_api::GuiDraw::Pop, mod_api::GuiDraw::Pop]));
++    w.put(&800i32);
++    w.put(&600i32);
++    let mut bytes = w.bytes().to_vec();
++    bytes[5] = 8;
++    bytes[9] = 8;
++    upgrade_health_draws(&mut bytes).unwrap();
++    assert_eq!(bytes, w.bytes());
++    assert!(upgrade_health_draws(&mut bytes).is_err());
++    assert!(upgrade_health_draws(&mut [0; 9]).is_ok());
++    assert!(upgrade_health_draws(&mut [1; 8]).is_err());
++}
+diff --git a/crates/horizon-world/src/enchantment_answers.rs b/crates/horizon-world/src/enchantment_answers.rs
+new file mode 100644
+index 0000000..6ae065a
+--- /dev/null
++++ b/crates/horizon-world/src/enchantment_answers.rs
+@@ -0,0 +1,70 @@
++//! Per-item, per-enchantment boolean answers resolved when mod parts install
++//! (`ItemPart::supports_enchantment` and `ItemPart::is_primary_item_for`), held by the
++//! enchantment registry and loot snapshots they were resolved for.
++use std::collections::HashMap;
++use std::sync::atomic::{AtomicBool, Ordering};
++use std::sync::{Arc, PoisonError, RwLock};
++
++/// Per item id, the resolved answers keyed by enchantment.
++pub type EnchantmentAnswers = HashMap<Arc<str>, HashMap<Arc<str>, bool>>;
++
++/// One registry or loot snapshot's resolved answers: written when parts install, read on the
++/// hot path with one atomic load when empty.
++#[derive(Default)]
++pub struct EnchantmentAnswerTable {
++    answers: RwLock<EnchantmentAnswers>,
++    /// Whether `answers` holds any answer: one atomic check when none does.
++    any: AtomicBool,
++}
++
++impl Clone for EnchantmentAnswerTable {
++    fn clone(&self) -> Self {
++        let answers = self.read().clone();
++        let any = AtomicBool::new(!answers.is_empty());
++        Self {
++            answers: RwLock::new(answers),
++            any,
++        }
++    }
++}
++
++impl EnchantmentAnswerTable {
++    fn read(&self) -> std::sync::RwLockReadGuard<'_, EnchantmentAnswers> {
++        self.answers.read().unwrap_or_else(PoisonError::into_inner)
++    }
++
++    /// Replace the stored answers with `answers`. An empty table retires them.
++    pub fn install(&self, mut answers: EnchantmentAnswers) {
++        answers.retain(|_, by_enchantment| !by_enchantment.is_empty());
++        let any = !answers.is_empty();
++        let mut stored = self.answers.write().unwrap_or_else(PoisonError::into_inner);
++        *stored = answers;
++        self.any.store(any, Ordering::Release);
++    }
++
++    /// Copy the stored answers for installing onto another snapshot.
++    pub fn snapshot(&self) -> EnchantmentAnswers {
++        if self.is_empty() {
++            return EnchantmentAnswers::new();
++        }
++        self.read().clone()
++    }
++
++    /// Retire every stored answer.
++    pub fn clear(&self) {
++        self.install(EnchantmentAnswers::new());
++    }
++
++    /// Whether any answer is stored.
++    pub fn is_empty(&self) -> bool {
++        !self.any.load(Ordering::Acquire)
++    }
++
++    /// The stored answer for `item` and `enchantment`, if any.
++    pub fn answer(&self, item: &str, enchantment: &str) -> Option<bool> {
++        if self.is_empty() {
++            return None;
++        }
++        self.read().get(item)?.get(enchantment).copied()
++    }
++}
+diff --git a/crates/horizon-world/src/lib.rs b/crates/horizon-world/src/lib.rs
+index ab7bb62..9ad3a07 100644
+--- a/crates/horizon-world/src/lib.rs
++++ b/crates/horizon-world/src/lib.rs
+@@ -101,6 +101,7 @@ pub mod living_health;
+ pub mod living_hurt;
+ pub mod living_landing;
+ pub mod living_motion;
++pub mod enchantment_answers;
+ pub mod loot;
+ pub mod move_gate;
+ pub mod movement_emission;
+diff --git a/crates/horizon-world/src/loot.rs b/crates/horizon-world/src/loot.rs
+index 530ebf7..13531fd 100644
+--- a/crates/horizon-world/src/loot.rs
++++ b/crates/horizon-world/src/loot.rs
+@@ -430,6 +430,8 @@ mod holder_sets;
+ 
+ /// Loot tables, items, enchantments and the tags they reference.
+ pub struct LootData {
++    support_answers: crate::enchantment_answers::EnchantmentAnswerTable,
++    primary_answers: crate::enchantment_answers::EnchantmentAnswerTable,
+     holder_sets: holder_sets::Binding,
+     tables: Arc<LootTables>,
+     modifiers: HashMap<String, Value>,
+@@ -964,6 +966,31 @@ fn cost(v: &Value) -> (i32, i32) {
+ }
+ 
+ impl LootData {
++    /// Per-item support answers for this loot snapshot.
++    pub fn support_answers(&self) -> &crate::enchantment_answers::EnchantmentAnswerTable {
++        &self.support_answers
++    }
++
++    /// This snapshot's resolved `ItemPart::is_primary_item_for` answers.
++    pub fn primary_answers(&self) -> &crate::enchantment_answers::EnchantmentAnswerTable {
++        &self.primary_answers
++    }
++
++    pub(super) fn supports_enchantment(&self, item: &str, e: &Enchantment) -> bool {
++        self.support_answers
++            .answer(item, &e.name)
++            .unwrap_or_else(|| self.item_in(item, &e.supported))
++    }
++
++    pub(super) fn is_primary_enchantment(&self, item: &str, e: &Enchantment, book: bool) -> bool {
++        book || self.primary_answers.answer(item, &e.name).unwrap_or_else(|| {
++            self.supports_enchantment(item, e)
++                && e.primary.as_ref().is_none_or(|p| self.item_in(item, p))
++        })
++    }
++
++
++
+     /// Load tables, modifiers, predicates, tags and recipes from `data/`,
+     /// and item metadata from the owning load's default-component snapshot.
+     /// `overlay` adds a world's data packs over the resource root.
+@@ -1099,6 +1126,8 @@ impl LootData {
+             predicates,
+             items,
+             enchantments,
++            support_answers: Default::default(),
++            primary_answers: Default::default(),
+             tags,
+             damage_types,
+             smelting,
+@@ -2123,7 +2152,7 @@ impl<R: RandomSource> Context<'_, R> {
+                 let options: Vec<usize> = options
+                     .into_iter()
+                     .filter(|&i| {
+-                        !check || data.item_in(&stack.item, &data.enchantments[i].supported)
++                        !check || data.supports_enchantment(&stack.item, &data.enchantments[i])
+                     })
+                     .collect();
+                 if !options.is_empty() {
+@@ -2617,9 +2646,7 @@ impl<R: RandomSource> Context<'_, R> {
+         let mut available: Vec<(usize, i32)> = Vec::new();
+         for &i in source {
+             let e = &data.enchantments[i];
+-            let primary = data.item_in(item, &e.supported)
+-                && e.primary.as_ref().is_none_or(|p| data.item_in(item, p));
+-            if !primary && !book {
++            if !data.is_primary_enchantment(item, e, book) {
+                 continue;
+             }
+             for level in (1..=e.max_level).rev() {
+diff --git a/abi/nclr-payload-projections.json b/abi/nclr-payload-projections.json
+index bb6df51..3352a07 100644
+--- a/abi/nclr-payload-projections.json
++++ b/abi/nclr-payload-projections.json
+@@ -5,8 +5,8 @@
+   "legacy_abi1_fields": [
+     {
+       "field": "p1.screen.menu_window",
+-      "count": 29,
+-      "note": "ScreenView; upstream 2da1c007 adds two payload writes (27 -> 29); old guests must not receive menu_window"
++      "count": 30,
++      "note": "ScreenView; upstream 2da1c007 adds two payload writes (27 -> 29), screen_action_pre adds one (29 -> 30); old guests must not receive menu_window"
+     },
+     {
+       "field": "p1.current.menu_window",
+diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
+index cedd956..7423f16 100644
+--- a/abi/nclr-wire-contract.json
++++ b/abi/nclr-wire-contract.json
+@@ -59,9 +59,9 @@
+     "crates/horizon-mod-api-gen/src/wire/append.rs": "699b60fbf2231b7a182f0ee27b6a17ac7a1854d07403e321ef5aad1c0423d2d0",
+     "crates/horizon-mod-api-gen/src/wire/borrowed.rs": "886d570ad909aad2e890d4d52c82147e63919aeda2a0e142ac7b29bc0578fcca",
+     "crates/horizon-mod-api-gen/src/wire/calls.rs": "63602d4fa6cb08aa4289bdfd2814472ec9f9c24040bdd20fd8433c547a7ecf4e",
+-    "crates/horizon-mod-api-gen/src/wire/host.rs": "ac7c43cd1d43218bf610396c069a7850c2833fca1cf230bb98991192356151fb",
++    "crates/horizon-mod-api-gen/src/wire/host.rs": "fd6fb60befe682c5b31743396c633e551ee8d7806a46bf3dda5a25679197ddde",
+     "abi/nclr-call-adapters.json": "30c293fb450132417cd35946ce98937b3b9ee9a18603da3611458741df71096e",
+-    "crates/horizon-mod-wasm/src/calls.rs": "b4f40ece1299854090fb5cbfa30701a7dd9783ae04480f125f81d2a11c488bdb",
++    "crates/horizon-mod-wasm/src/calls.rs": "404649ff71e58c90d49179f3ce8d8735af12c50f8363e07c5a355ec82aede2ed",
+     "crates/horizon-mod-vocab/src/legacy_codec.rs": "d328fcc84821bd9648f61f4e31fc9cd7774438e5529fa7e2a2242fa62c248381",
+     "abi/nclr-legacy-codecs.json": "a2d4cfa9b67d636012099e2ae41c60ee92fe228995d83d7ae523087c43d84b04",
+     "abi/nclr-legacy-hook-adapters.json": "778abdede817215694bbaacdcf2d65bbdc824ad6f2f7f8d079da0cbe1daeb1bd",
+@@ -153,7 +153,7 @@
+     "crates/horizon-mod-vocab/src/client/loading_overlay.rs": "03ed0e5cf4d3a80c7ec4b9ae486299a79c9405f3cab799db2ad51e8ed8ee1dcc",
+     "crates/horizon-mod-vocab/src/client/media.rs": "711a6a1b34cf2535dcd9c606dced624363186629487bee2f2c3b5fc421f01db2",
+     "crates/horizon-mod-vocab/src/client/mesher.rs": "d51e3d3019636e96090434435d656476863f6eb01dd60536d0b174e26eaf60ed",
+-    "crates/horizon-mod-vocab/src/client/mod.rs": "c68755bafed2330ecd385fd3f00c8a7d9eb9bc8d18f740fb2747aee81b0aaeef",
++    "crates/horizon-mod-vocab/src/client/mod.rs": "78292bcb37af0dbea4ca592d08e92a914b19b42714e5817414525b1db091ec91",
+     "crates/horizon-mod-vocab/src/client/mod_post_effect.rs": "ebba47dc53b0d8e2864e426c600ba81198f3f09dd800c4b707b747f1e661d6c2",
+     "crates/horizon-mod-vocab/src/client/model_instance.rs": "855d356e2011bc84969dc33dc39bdcb8ebf664755d6ed933b8bf9c18d3170a18",
+     "crates/horizon-mod-vocab/src/client/model_layers.rs": "0212d6d8be2a5eaec932015abd752c5eb8eb7c67c0b5d52789fdad0993ac0e1b",
+@@ -1761,9 +1761,13 @@
+     "crates/horizon-mod-vocab/src/hooks/remove_creative_mode_tab_contents.rs": "e12b8f275314d1c7f610b426bbcfe7b637c8facf0d788335aa06635ff9b121b3",
+     "crates/horizon-client/src/game/native_hooks/remove_creative_mode_tab_contents.rs": "c7b6aa4378f33e9d40bcc3e117cdb5679e33a41846051668b2408d47bad0f3b9",
+     "crates/horizon-mod-vocab/src/hooks/client_packet_filter.rs": "2b039fea4c77c09291a1490eca26894ba22c7184105241535a0c5fe4c5dc8026",
+-    "crates/horizon-client/src/game/native_hooks/client_packet_filter.rs": "13edcb65838c98a9f1afd2b1325f84ed273514d107a27891898bd548839a4a33"
++    "crates/horizon-client/src/game/native_hooks/client_packet_filter.rs": "13edcb65838c98a9f1afd2b1325f84ed273514d107a27891898bd548839a4a33",
++    "crates/horizon-mod-vocab/src/client/screen_action.rs": "e2bc98f46dfbb8869911a7767a5be1d7631a8b6a6ac2c55e463b3bfe58ab67ef",
++    "crates/horizon-mod-vocab/src/exports/screen_action.rs": "e1aa28d092f3194783698525ed1963d22fbf62877e2599bde216af04f60a99c9",
++    "crates/horizon-mod-vocab/src/hooks/screen_action_pre.rs": "c7999fc6a76547bde3d051dc3efe21213e9afed7bb87a810a110f732fdae7556",
++    "crates/horizon-mod-vocab/src/hooks/supports_enchantment.rs": "2f3f60ecba82da0070eca61b647fc3d9d163f22355f5442ce97a7981dfcf1f47"
+   },
+-  "generated_host_sha256": "6d986552bd641cbdcd5646e3aded2d5b9f7b2ffee25c3a074b0adbcbb77ddba4",
++  "generated_host_sha256": "217a5a2e1d670c95555c19b9314927b31505ae4cd2a7c7b62a80d00f5c4e76f1",
+   "imports": [
+     {
+       "id": 0,
+@@ -17546,11 +17550,21 @@
+       "id": 756724248,
+       "owner": "Hooks",
+       "method": "client_packet_filter"
++    },
++    {
++      "id": 970471552,
++      "owner": "Hooks",
++      "method": "screen_action_pre"
++    },
++    {
++      "id": 313882237,
++      "owner": "ItemPart",
++      "method": "supports_enchantment"
+     }
+   ],
+   "legacy_payload_projection": {
+     "layout": "7170628247135325645",
+-    "screen_view": "omit menu_window in 29 write sites (upstream 2da1c007 adds two ScreenView payloads on top of 87f37a)",
++    "screen_view": "omit menu_window in 30 write sites, including screen_action_pre for c666da0c",
+     "can_eat": "omit can_always_eat and preserve its native value on return",
+     "shared_callbacks_verified": 598,
+     "upstream_87f37a": "source hashes and generated host refreshed for the 87f37a port; legacy imports/exports IDs and the screen_view/can_eat projections are unchanged",
