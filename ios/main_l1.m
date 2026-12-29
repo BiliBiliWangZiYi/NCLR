@@ -8306,7 +8306,10 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
         [self showLaunchError:@"无法同步实例的游戏设置或资源配置，请检查文件权限和可用空间。"];
         return;
     }
-    char *activeMenu = horizon_ios_game_menu(NCLRStore.shared.javaNativeServer ? "activate-fabric" : "activate", menuFolder.fileSystemRepresentation, menuContext.UTF8String);
+    // No custom menu: pass the empty C string that clears the previous menu.
+    char *activeMenu = horizon_ios_game_menu(
+        NCLRStore.shared.javaNativeServer ? "activate-fabric" : "activate",
+        menuFolder.length ? menuFolder.fileSystemRepresentation : "", menuContext.UTF8String);
     NSData *menuData = activeMenu ? [NSData dataWithBytes:activeMenu length:strlen(activeMenu)] : NSData.data;
     if (activeMenu) horizon_ios_free_string(activeMenu);
     const char *localSkin = getenv("HORIZON_OFFLINE_SKIN");
