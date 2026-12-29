@@ -1,0 +1,488 @@
+diff --git a/crates/horizon-mod-wasm/src/runtime.rs b/crates/horizon-mod-wasm/src/runtime.rs
+index e8b871c..15ce190 100644
+--- a/crates/horizon-mod-wasm/src/runtime.rs
++++ b/crates/horizon-mod-wasm/src/runtime.rs
+@@ -131,6 +131,8 @@ pub(crate) struct State {
+     inputs: Vec<Writer>,
+     outputs: Vec<Vec<u8>>,
+     imports: Vec<Vec<u8>>,
++    /// Only the V2.2.1 named-call layout needs the #118 parameter-list slot.
++    dimension_221_import: Option<u32>,
+     depth: usize,
+     path: Vec<(Arc<str>, u32)>,
+     refusals: std::collections::HashSet<String>,
+@@ -157,6 +159,7 @@ impl State {
+             inputs: Vec::new(),
+             outputs: Vec::new(),
+             imports: Vec::new(),
++            dimension_221_import: None,
+             depth: 0,
+             path: Vec::with_capacity(64),
+             refusals: Default::default(),
+@@ -961,6 +964,33 @@ fn calls_of(
+     Ok(Reader::decode(bytes)?)
+ }
+
++// Registrar::add_dimension in call_layouts() built from NCLR V2.2.1 (aadd276).
++const DIMENSION_221_HASH: u64 = 0x776d_ec3a_5a22_2959;
++
++/// The V2.2.1 record already has hide_sun, hide_moon and hide_sunrise.
++/// It cannot go through the older DimensionSettingsV1 codec. Walk the
++/// variable-length prefix with the SDK's bounds-checked reader, then let
++/// the normal host decoder validate the entire record (including trailing
++/// bytes) before calling the registrar. Never guess a version from a tag.
++fn lift_dimension_221(input: &mut Vec<u8>) -> Result<(), WireError> {
++    let mut r = Reader::new(input);
++    r.take::<String>()?; // registration name
++    r.take::<(i32, i32, i32, bool, bool)>()?; // level height and sky
++    r.take::<String>()?; // generator
++    r.take::<mod_api::FlatGenerator>()?;
++    r.take::<String>()?; // noise settings
++    r.take::<String>()?; // fixed biome
++    r.take::<mod_api::BiomeSourceKind>()?;
++    r.take::<Option<String>>()?; // mod biome source
++    r.take::<Vec<String>>()?;
++    r.take::<Vec<mod_api::BiomePoint>>()?;
++    r.take::<u32>()?; // biome scale
++    r.take::<String>()?; // biome preset
++    let offset = input.len() - r.rest().len();
++    input.insert(offset, mod_api::wire::OPTION_NONE);
++    Ok(())
++}
++
+ fn host(
+     mut caller: Caller<'_, State>,
+     id: u32,
+@@ -994,6 +1024,9 @@ fn host(
+     });
+     #[cfg(feature = "test-copy-probe")]
+     crate::copy_probe::record(false, input.len());
++    if caller.data().dimension_221_import == Some(id) {
++        lift_dimension_221(&mut input)?;
++    }
+     let mut reply = std::mem::take(&mut caller.data_mut().replies[depth]);
+     reply.clear();
+     let cx = &mut *caller.data_mut().cx as *mut Cx;
+@@ -1425,6 +1458,17 @@ impl WasmMod {
+                 legacy_profile,
+             ));
+         }
++        // The core layout is shared with #118. CALLS carries the per-method
++        // fingerprint including the owned DimensionSettings fields. All group
++        // members agreed on this table above. Numeric profiles have no CALLS.
++        if let Some((_, table)) = &first
++            && table.iter().any(|(key, hash, export)| {
++                key == "Registrar::add_dimension" && !export && *hash == DIMENSION_221_HASH
++            })
++        {
++            group.store.data_mut().dimension_221_import =
++                crate::boundary::import_id("Registrar", "add_dimension");
++        }
+         let lending = group.store.data().lending.clone();
+         let running = Arc::new(Running {
+             lending,
+diff --git a/crates/horizon-mod-wasm/src/runtime_tests/legacy_exports.rs b/crates/horizon-mod-wasm/src/runtime_tests/legacy_exports.rs
+index f983b3a..c384cc9 100644
+--- a/crates/horizon-mod-wasm/src/runtime_tests/legacy_exports.rs
++++ b/crates/horizon-mod-wasm/src/runtime_tests/legacy_exports.rs
+@@ -1634,6 +1634,7 @@ mod capture_registrar {
+     use mod_api::prelude::*;
+
+     pub(super) struct CapturedRegistrations {
++        pub(super) dimensions: Vec<(String, mod_api::DimensionSettings)>,
+         pub(super) block_entity_parts: Vec<Arc<dyn mod_api::BlockEntityPart>>,
+         pub(super) menu_parts: Vec<Arc<dyn mod_api::MenuPart>>,
+         pub(super) command_arguments: Vec<(String, Arc<dyn mod_api::CommandArgumentType>)>,
+@@ -1647,6 +1648,7 @@ mod capture_registrar {
+         pub(super) fn new() -> Self {
+             Self {
+                 captured: Arc::new(std::sync::Mutex::new(CapturedRegistrations {
++                    dimensions: Vec::new(),
+                     block_entity_parts: Vec::new(),
+                     menu_parts: Vec::new(),
+                     command_arguments: Vec::new(),
+@@ -1860,7 +1862,9 @@ impl mod_api::DefaultCapabilitiesRegistrar for CaptureRegistrar {
+     ) { unimplemented!() }
+ }
+ impl mod_api::DimensionsRegistrar for CaptureRegistrar {
+-    fn add_dimension(&mut self, name: &str, settings: mod_api::DimensionSettings) { unimplemented!() }
++    fn add_dimension(&mut self, name: &str, settings: mod_api::DimensionSettings) {
++        self.captured.lock().unwrap().dimensions.push((name.to_owned(), settings));
++    }
+ }
+ impl mod_api::EffectsRegistrar for CaptureRegistrar {
+     fn effect_key(&mut self, id: &str) -> mod_api::EffectKey { unimplemented!() }
+@@ -2061,6 +2065,147 @@ impl mod_api::WasmGoalsRegistrar for CaptureRegistrar {
+     impl mod_api::Registrar for CaptureRegistrar {}
+ }
+
++/// Frozen from V2.2.1 mod_vocab::wire::Writer, not serialized by the current SDK.
++/// Includes a true has_fixed_time, non-default scale, sky flags, lighting and day cycle.
++const DIMENSION_221: &[u8] = b"\
++    \x0a\x00\x00\x00\x6c\x65\x67\x61\x63\x79\x3a\x73\x6b\x79\xc0\xff\xff\xff\x80\x01\
++    \x00\x00\x80\x01\x00\x00\x01\x00\x0f\x00\x00\x00\x6d\x69\x6e\x65\x63\x72\x61\x66\
++    \x74\x3a\x6e\x6f\x69\x73\x65\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x13\x00\x00\
++    \x00\x6d\x69\x6e\x65\x63\x72\x61\x66\x74\x3a\x6f\x76\x65\x72\x77\x6f\x72\x6c\x64\
++    \x10\x00\x00\x00\x6d\x69\x6e\x65\x63\x72\x61\x66\x74\x3a\x70\x6c\x61\x69\x6e\x73\
++    \x02\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x02\x00\x00\x00\x10\x00\x00\
++    \x00\x6d\x69\x6e\x65\x63\x72\x61\x66\x74\x3a\x6e\x65\x74\x68\x65\x72\x01\x00\x00\
++    \x00\x00\x00\x00\x00\x20\x40\x00\x00\x80\x3e\x1f\x00\x00\x00\x23\x6d\x69\x6e\x65\
++    \x63\x72\x61\x66\x74\x3a\x69\x6e\x66\x69\x6e\x69\x62\x75\x72\x6e\x5f\x6f\x76\x65\
++    \x72\x77\x6f\x72\x6c\x64\x00\x00\x00\x00\x07\x00\x00\x00\x00\x00\x00\x00\x09\x00\
++    \x00\x00\x6f\x76\x65\x72\x77\x6f\x72\x6c\x64\x01\x00\x01\x07\x00\x00\x00\x64\x65\
++    \x66\x61\x75\x6c\x74\x00\x00\x00\x01\x01\x00\x01\x00\x00\x70\x41\x00\x09\x00\x00\
++    \x00\x77\x68\x65\x6e\x5f\x64\x61\x72\x6b\x06\x00\x00\x00\x61\x6c\x77\x61\x79\x73\
++    \x00\x00\x09\x00\x00\x00\x77\x68\x65\x6e\x5f\x64\x61\x72\x6b\x05\x00\x00\x00\x6e\
++    \x65\x76\x65\x72\x00\x01\x00\x00\x00\x01\x00\x00\x40\x3f\x00\x00\x00\x00\x06\x00\
++    \x00\x00\x6e\x65\x74\x68\x65\x72\
++";
++
++fn register_dimension_guest(layout: u64, import_hash: u64, args: &[u8]) -> Vec<u8> {
++    let mut table = Writer::new();
++    table.put(&vec![
++        ("Registrar::add_dimension".to_owned(), import_hash, false),
++        (
++            "Hooks::register".to_owned(),
++            0x119b_b40d_0466_30ee_u64,
++            true,
++        ),
++    ]);
++    let stores = |at: u32, bytes: &[u8]| -> String {
++        bytes
++            .iter()
++            .enumerate()
++            .map(|(i, byte)| format!("i32.const {} i32.const {byte} i32.store8 ", at + i as u32))
++            .collect()
++    };
++    wat::parse_str(format!(
++        r#"(module
++          (@custom "dylink.0" "\01\04\00\00\00\00")
++          (import "env" "memory" (memory 1))
++          (import "horizon" "Registrar::add_dimension#516e0e765b29123d"
++            (func $add (param i32 i32 i32 i32) (result i32)))
++          (func (export "horizon_layout") (result i64) i64.const {layout})
++          (func (export "horizon_mod_abi") (result i32) i32.const 1)
++          (func (export "horizon_in") (param i32) (result i32) i32.const {INPUT_AT})
++          (func (export "horizon_hook") (param i32) (result i64)
++            local.get 0 i32.const {calls} i32.eq
++            if (result i64)
++              {table_stores} i64.const {answer}
++            else
++              {arg_stores}
++              i32.const {REPLY_AT} i32.const {len} i32.const 0 i32.const 0
++              call $add drop i64.const 0
++            end))"#,
++        layout = layout as i64,
++        calls = mod_api::wire::CALLS as i32,
++        table_stores = stores(TABLE_AT, table.bytes()),
++        answer = (u64::from(TABLE_AT) << 32) | table.bytes().len() as u64,
++        arg_stores = stores(REPLY_AT, args),
++        len = args.len(),
++    ))
++    .unwrap()
++}
++
++#[test]
++fn dimension_221_and_current_guests_register_without_recompilation() {
++    crate::test_stack::on_guest_stack(|| {
++        use mod_api::__private::game::RegistrationContextNew as _;
++        use mod_api::Hooks as _;
++        let old = mod_api::DimensionSettings {
++            biome_source: mod_api::BiomeSourceKind::MultiNoise,
++            biome_preset: "minecraft:nether".into(),
++            has_fixed_time: true,
++            coordinate_scale: 8.0,
++            ambient_light: 0.25,
++            hide_sun: true,
++            hide_sunrise: true,
++            sky_light_factor: Some(0.75),
++            day_cycle: "nether".into(),
++            ..Default::default()
++        };
++        let mut current = old.clone();
++        current.biome_parameter_list = Some("test:deep/caves".into());
++        let mut args = Writer::new();
++        args.put("legacy:sky");
++        args.put(&current);
++        let (_, new_hash, _) = mod_api::call_layouts()
++            .into_iter()
++            .find(|(name, ..)| *name == "Registrar::add_dimension")
++            .unwrap();
++        assert_ne!(new_hash, DIMENSION_221_HASH);
++        for (layout, hash, bytes, expected) in [
++            (
++                0xae9a_a2de_07cb_5a7f,
++                0x776d_ec3a_5a22_2959,
++                DIMENSION_221,
++                old,
++            ),
++            (*mod_api::wire::LAYOUT, new_hash, args.bytes(), current),
++        ] {
++            let guest = register_dimension_guest(layout, hash, bytes);
++            let modules = WasmMod::instantiate(
++                &engine().unwrap(),
++                DEFAULT_GROUP_MEMORY_MIB,
++                &[Member {
++                    name: "legacy",
++                    module: &guest,
++                }],
++                None,
++            )
++            .unwrap();
++            let mut registrar = capture_registrar::CaptureRegistrar::new();
++            modules[0].register(&mut registrar, &mod_api::RegistrationContext::new());
++            assert_not_refused();
++            assert_eq!(
++                registrar.captured.lock().unwrap().dimensions,
++                [("legacy:sky".into(), expected)]
++            );
++        }
++    });
++}
++
++#[test]
++fn dimension_221_malformed_payloads_fail_closed() {
++    for end in 0..DIMENSION_221.len() {
++        let mut truncated = DIMENSION_221[..end].to_vec();
++        if lift_dimension_221(&mut truncated).is_ok() {
++            assert!(Reader::decode::<(String, mod_api::DimensionSettings)>(&truncated).is_err());
++        }
++    }
++    let mut trailing = DIMENSION_221.to_vec();
++    trailing.push(0);
++    lift_dimension_221(&mut trailing).unwrap();
++    assert!(matches!(
++        Reader::decode::<(String, mod_api::DimensionSettings)>(&trailing),
++        Err(WireError::Trailing)
++    ));
++}
++
+ // ---------------------------------------------------------------------------------------------
+ // The v0.2.0 real 87f37a listener implements/subscribes to all 16 changed exports. These tests
+ // load that package through the production path and fire the remaining Hooks directly.
+diff --git a/crates/horizon-world/src/worldgen/biome_source/codec.rs b/crates/horizon-world/src/worldgen/biome_source/codec.rs
+index c9dee54..29e13b3 100644
+--- a/crates/horizon-world/src/worldgen/biome_source/codec.rs
++++ b/crates/horizon-world/src/worldgen/biome_source/codec.rs
+@@ -56,6 +56,9 @@ pub struct BiomeSourceCatalog {
+     biomes: Arc<BTreeSet<String>>,
+     tags: BTreeMap<String, Vec<String>>,
+     presets: BTreeSet<String>,
++    // Pack entries have unquantized climate points. Keep them separate from
++    // Horizon's prepared preset tables and only parse a list when requested.
++    parameter_lists: BTreeMap<String, String>,
+ }
+ impl BiomeSourceCatalog {
+     pub fn new(
+@@ -88,6 +91,56 @@ impl BiomeSourceCatalog {
+             biomes: Arc::new(biomes),
+             tags: resolved,
+             presets,
++            parameter_lists: BTreeMap::new(),
++        })
++    }
++    pub(in crate::worldgen) fn with_parameter_lists(
++        mut self,
++        ov: &crate::worldgen::overrides::WorldgenOverrides,
++    ) -> Self {
++        self.parameter_lists =
++            ov.apply(crate::worldgen::overrides::PARAMETER_LISTS, BTreeMap::new());
++        self
++    }
++
++    pub(in crate::worldgen) fn parameter_list_names(&self) -> impl Iterator<Item = String> + '_ {
++        self.parameter_lists.keys().filter_map(|name| {
++            let id = identifier(name).ok()?;
++            self.parameter_list(&id).ok()?;
++            Some(id)
++        })
++    }
++
++    fn parameter_list(&self, id: &str) -> Result<BiomeSourceDefinition, DecodeError> {
++        let preset = |name: String| {
++            if self.presets.contains(&name) {
++                Ok(BiomeSourceDefinition::Preset {
++                    name,
++                    inline: false,
++                })
++            } else {
++                Err(DecodeError::Registry(format!(
++                    "unknown multi-noise parameter list {name}"
++                )))
++            }
++        };
++        let Some(json) = self.parameter_lists.get(id) else {
++            return preset(id.to_owned());
++        };
++        let decode = || {
++            let list: Object = serde_json::from_str(json)?;
++            if let Some(entries) = optional(&list, "biomes") {
++                return self.inline(entries);
++            }
++            // A vanilla preset file selects a prepared table, never another
++            // pack file. This also handles a pack defining overworld itself.
++            let value: String = serde_json::from_str(required(&list, "preset")?.get())?;
++            preset(identifier(&value)?)
++        };
++        decode().map_err(|e| {
++            DecodeError::Registry(format!(
++                "worldgen/multi_noise_biome_source_parameter_list {id}: {e}"
++            ))
+         })
+     }
+     fn biome(&self, raw: &RawValue) -> Result<String, DecodeError> {
+@@ -177,6 +230,15 @@ impl BiomeSourceCatalog {
+                 BiomeSourceDefinition::End
+             }
+             "minecraft:multi_noise" => {
++                // #118 uses a resource id in place of the inline array. Keep
++                // vanilla's inline/preset fallback when a preset is present.
++                if let Some(raw) = optional(&object, "biomes")
++                    && raw.get().starts_with('"')
++                    && optional(&object, "preset").is_none()
++                {
++                    let id = identifier(&serde_json::from_str::<String>(raw.get())?)?;
++                    return self.parameter_list(&id);
++                }
+                 // mapEither prefers a successful inline list, then tries preset.
+                 if let Some(raw) = optional(&object, "biomes")
+                     && let Ok(value) = self.inline(raw)
+@@ -298,6 +360,92 @@ impl BiomeSourceCatalog {
+         Ok(json)
+     }
+ }
++#[cfg(test)]
++mod parameter_list_tests {
++    use super::*;
++    use crate::worldgen::overrides::{PackFile, WorldgenOverrides};
++
++    #[test]
++    fn parameter_list_reference_uses_winning_pack_and_inline_climate_codec() {
++        let mut ov = WorldgenOverrides::default();
++        let path = "data/test/worldgen/multi_noise_biome_source_parameter_list/deep/caves.json";
++        let list = r#"{"biomes":[{"biome":"test:cave","parameters":{
++            "temperature":0,"humidity":0,"continentalness":[-0.5,0.5],
++            "erosion":0,"depth":{"min":0.5,"max":1},"weirdness":0,"offset":0}}]}"#;
++        for json in ["{}", list] {
++            assert_eq!(
++                ov.add_file("pack", path, || Some(json.into())),
++                PackFile::Read
++            );
++        }
++        let catalog = BiomeSourceCatalog::new(
++            &BTreeSet::from(["test:cave".into()]),
++            &BTreeMap::new(),
++            &BTreeSet::new(),
++        )
++        .unwrap()
++        .with_parameter_lists(&ov);
++        let referenced = catalog
++            .decode(r#"{"type":"minecraft:multi_noise","biomes":"test:deep/caves"}"#)
++            .unwrap();
++        let inline = list.replacen('{', r#"{"type":"minecraft:multi_noise","#, 1);
++        assert_eq!(referenced, catalog.decode(&inline).unwrap());
++        assert_eq!(
++            referenced
++                .resolve(&BTreeMap::new(), 0)
++                .unwrap()
++                .possible_biomes(),
++            BTreeSet::from(["test:cave"]),
++        );
++        assert_eq!(
++            catalog.parameter_list_names().collect::<Vec<_>>(),
++            ["test:deep/caves"]
++        );
++    }
++
++    #[test]
++    fn parameter_list_errors_are_local_and_presets_still_work() {
++        let mut ov = WorldgenOverrides::default();
++        let lists = crate::worldgen::overrides::PARAMETER_LISTS;
++        ov.set(
++            lists,
++            "test:alias",
++            r#"{"preset":"minecraft:nether"}"#.into(),
++        );
++        ov.set(lists, "test:bad", r#"{"biomes":[]}"#.into());
++        let catalog = BiomeSourceCatalog::new(
++            &BTreeSet::new(),
++            &BTreeMap::new(),
++            &BTreeSet::from(["minecraft:nether".into()]),
++        )
++        .unwrap()
++        .with_parameter_lists(&ov);
++        let source = |id: &str| {
++            catalog.decode(
++                &serde_json::json!({"type":"minecraft:multi_noise","biomes":id}).to_string(),
++            )
++        };
++        let old = catalog
++            .decode(r#"{"type":"multi_noise","preset":"minecraft:nether"}"#)
++            .unwrap();
++        assert_eq!(source("test:alias").unwrap(), old);
++        assert_eq!(source("minecraft:nether").unwrap(), old);
++        assert_eq!(
++            catalog
++                .decode(r#"{"type":"multi_noise","biomes":"ignored","preset":"minecraft:nether"}"#,)
++                .unwrap(),
++            old
++        );
++        for id in ["test:bad", "test:absent"] {
++            assert!(source(id).unwrap_err().to_string().contains(id));
++        }
++        assert_eq!(
++            catalog.parameter_list_names().collect::<Vec<_>>(),
++            ["test:alias"]
++        );
++    }
++}
++
+ fn quoted(value: &str) -> String {
+     serde_json::to_string(value).expect("string serializes")
+ }
+diff --git a/crates/horizon-world/src/worldgen/generator/data.rs b/crates/horizon-world/src/worldgen/generator/data.rs
+index 84aa6d5..4bc5a33 100644
+--- a/crates/horizon-world/src/worldgen/generator/data.rs
++++ b/crates/horizon-world/src/worldgen/generator/data.rs
+@@ -349,7 +349,8 @@ impl GeneratorData {
+             }
+         }
+         let source_catalog =
+-            BiomeSourceCatalog::new(&biome_set, &biome_tags, &presets.keys().cloned().collect())?;
++            BiomeSourceCatalog::new(&biome_set, &biome_tags, &presets.keys().cloned().collect())?
++                .with_parameter_lists(ov);
+         let carvers = CarverCatalog::from_json(&read_bundle(dir, ov, "carvers")?)?;
+         let left_out: BTreeSet<String> =
+             match fs::read_to_string(dir.join(crate::worldgen::carver::LEFT_OUT)) {
+@@ -773,6 +774,7 @@ impl GeneratorData {
+                     source.resolve(&self.presets, 0).ok()?;
+                     super::super::density::identifier(name).ok()
+                 })
++                .chain(self.source_catalog.parameter_list_names())
+                 .collect(),
+         )
+     }
+diff --git a/crates/horizon-world/src/worldgen/overrides.rs b/crates/horizon-world/src/worldgen/overrides.rs
+index 958e912..e93dcb6 100644
+--- a/crates/horizon-world/src/worldgen/overrides.rs
++++ b/crates/horizon-world/src/worldgen/overrides.rs
+@@ -20,13 +20,18 @@ pub const NOISE_SETTINGS: &str = "settings";
+ /// The bundle and pack folder of world presets.
+ pub const WORLD_PRESETS: &str = "world_presets";
+ pub const WORLD_PRESET_FOLDER: &str = "worldgen/world_preset";
++pub(crate) const PARAMETER_LISTS: &str = "multi_noise_biome_source_parameter_lists";
+
+ /// Pack folders (`data/<ns>/<kind>/`) the chunk generator reads, and the
+ /// bundle each joins.
+-const KINDS: [(&str, &str); 17] = [
++const KINDS: [(&str, &str); 18] = [
+     ("dimension", DIMENSIONS),
+     ("dimension_type", DIMENSION_TYPES),
+     ("worldgen/biome", "biomes"),
++    (
++        "worldgen/multi_noise_biome_source_parameter_list",
++        PARAMETER_LISTS,
++    ),
+     ("worldgen/block_state_provider", "state_providers"),
+     // 26.3's names: 26.2 called them configured_carver and configured_feature.
+     ("worldgen/carver", "carvers"),
