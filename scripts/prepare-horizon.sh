@@ -128,6 +128,7 @@ overlays=(
     nclr-game-menu
     nclr-menu-studio
     nclr-menu-backgrounds
+    nclr-named-abi
 )
 
 exec python3 "$ROOT/scripts/prepare_horizon.py" "$@" --pin "$PIN" \
