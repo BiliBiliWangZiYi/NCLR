@@ -1165,6 +1165,32 @@ private struct VirtualCursorOptions: View {
 }
 
 
+// The current mod occupies one slot, even when it is the only item in the queue.
+private struct WasmActivity: View {
+    let completed: CGFloat
+    let step: CGFloat
+    @State private var advancing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        GeometryReader { proxy in
+            let slot = proxy.size.width * step
+            let marker = min(slot, max(3, slot * 0.28))
+            Capsule()
+                .fill(Color.mint.opacity(0.65))
+                .frame(width: marker, height: 4)
+                .frame(maxHeight: .infinity)
+                .offset(x: (slot - marker) * (reduceMotion ? 0.5 : (advancing ? 1 : 0)))
+                .animation(reduceMotion ? nil : .easeInOut(duration: 1.1).repeatForever(autoreverses: true),
+                           value: advancing)
+                .offset(x: proxy.size.width * completed)
+        }
+        .onAppear { advancing = true }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 private struct LauncherPage: View {
     let page: String
     @ObservedObject var model: LauncherPageModel
@@ -1431,8 +1457,14 @@ private struct LauncherPage: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(model.text("status")).font(.caption.weight(.medium)).lineLimit(2)
                 if model.flag("progressVisible") {
-                    ProgressView(value: min(1, max(0, model.values["progress"] as? Float ?? 0)))
+                    let progress = min(1, max(0, model.values["progress"] as? Float ?? 0))
+                    ProgressView(value: progress)
                         .tint(.mint)
+                        .overlay {
+                            if let step = model.values["wasmStep"] as? Float, step > 0 {
+                                WasmActivity(completed: CGFloat(progress), step: CGFloat(step))
+                            }
+                        }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

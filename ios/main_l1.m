@@ -8223,19 +8223,25 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     }
     NSString *status = self.prepareStatus ?: @"";
     if (self.launchAfterWasm && ![self.launchAfterWasm isEqual:NCLRInstanceHome()]) self.launchAfterWasm = nil;
-    if (NCLRWasmBusy() && !preparing && !self.checkingAccount) {
+    BOOL showDownload = preparing && !preparer.cancelRequested;
+    BOOL showWasm = !preparing && !self.checkingAccount && NCLRWasmBusy();
+    float progress = showDownload ? preparer.progressValue : 0;
+    float wasmStep = 0;
+    if (showWasm) {
         NSUInteger total = NCLRWasmFinished + NCLRWasmJobs.count + (NCLRWasmCurrent ? 1 : 0);
-        status = [NSString stringWithFormat:@"正在预编译模组 %lu/%lu · %@",
-                  (unsigned long)MIN(total, NCLRWasmFinished + 1), (unsigned long)total,
+        // Only finished jobs fill the bar. The compiler has no per-file percentage.
+        progress = (float)NCLRWasmFinished / (float)total;
+        if (NCLRWasmCurrent) wasmStep = 1.0f / (float)total;
+        status = [NSString stringWithFormat:@"正在预编译模组 · 已完成 %lu/%lu · %@",
+                  (unsigned long)NCLRWasmFinished, (unsigned long)total,
                   [NCLRWasmCurrent[@"path"] lastPathComponent] ?: @"等待中"];
         title = self.launchAfterWasm ? @"取消自动启动" : @"预编译完成后启动";
     }
-    BOOL showProgress = preparing && !preparer.cancelRequested;
     [self.pageContent updateValues:@{
         @"memoryExit": @(NCLRPreviousMemoryExit),
         @"launchTitle": title, @"launchDisabled": @(preparing || self.checkingAccount || self.launchScheduled),
-        @"progressVisible": @(showProgress), @"cancelVisible": @(showProgress && preparer.cancellable),
-        @"progress": @(preparer.progressValue), @"status": status, @"animate": @(animated),
+        @"progressVisible": @(showDownload || showWasm), @"cancelVisible": @(showDownload && preparer.cancellable),
+        @"progress": @(progress), @"wasmStep": @(wasmStep), @"status": status, @"animate": @(animated),
     }];
 }
 
