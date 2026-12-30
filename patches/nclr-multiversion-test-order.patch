@@ -1,0 +1,71 @@
+diff --git a/crates/horizon-protocol/src/adapter/translate.rs b/crates/horizon-protocol/src/adapter/translate.rs
+--- a/crates/horizon-protocol/src/adapter/translate.rs
++++ b/crates/horizon-protocol/src/adapter/translate.rs
+@@ -3118,6 +3118,33 @@
+         w.bool(true);
+         let body = move_entity(&w.data, true, false).unwrap();
+         let p = play::Clientbound::decode(packet_ids::play::clientbound::MOVE_ENTITY_POS, &body)
++            .unwrap();
++        assert_eq!(
++            p,
++            play::Clientbound::MoveEntityPos(play::MoveEntityPos(play::MoveEntity {
++                id: 7,
++                delta: Some(play::VecDelta::Linear([4096, 0, -2048])),
++                rotation: None,
++                on_ground: true,
++            }))
++        );
++        let mut w = Writer::new();
++        w.varint(7);
++        w.i8(10);
++        w.i8(-20);
++        w.bool(false);
++        let body = move_entity(&w.data, false, true).unwrap();
++        let p = play::Clientbound::decode(packet_ids::play::clientbound::MOVE_ENTITY_ROT, &body)
++            .unwrap();
++        assert_eq!(
++            p,
++            play::Clientbound::MoveEntityRot(play::MoveEntityRot(play::MoveEntity {
++                id: 7,
++                delta: None,
++                rotation: Some((10, -20)),
++                on_ground: false,
++            }))
++        );
+     }
+ 
+     #[test]
+@@ -3160,33 +3187,6 @@
+                 }
+             }
+         }
+-            .unwrap();
+-        assert_eq!(
+-            p,
+-            play::Clientbound::MoveEntityPos(play::MoveEntityPos(play::MoveEntity {
+-                id: 7,
+-                delta: Some(play::VecDelta::Linear([4096, 0, -2048])),
+-                rotation: None,
+-                on_ground: true,
+-            }))
+-        );
+-        let mut w = Writer::new();
+-        w.varint(7);
+-        w.i8(10);
+-        w.i8(-20);
+-        w.bool(false);
+-        let body = move_entity(&w.data, false, true).unwrap();
+-        let p = play::Clientbound::decode(packet_ids::play::clientbound::MOVE_ENTITY_ROT, &body)
+-            .unwrap();
+-        assert_eq!(
+-            p,
+-            play::Clientbound::MoveEntityRot(play::MoveEntityRot(play::MoveEntity {
+-                id: 7,
+-                delta: None,
+-                rotation: Some((10, -20)),
+-                on_ground: false,
+-            }))
+-        );
+     }
+ 
+     #[test]
