@@ -1,0 +1,214 @@
+diff --git a/crates/horizon-client-input/src/window.rs b/crates/horizon-client-input/src/window.rs
+index 813435b..c14612b 100644
+--- a/crates/horizon-client-input/src/window.rs
++++ b/crates/horizon-client-input/src/window.rs
+@@ -89,6 +89,12 @@ pub fn ios_pacing(mut c: FrameContext, foreground: bool) -> FrameContext {
+     c.inactivity = InactivityFpsLimit::Minimized;
+     c.iconified |= !foreground;
+     c.focused = foreground && !c.iconified;
++    // UIKit presents the title in the same foreground window as gameplay.
++    // Do not substitute the desktop menu cap for the player's choice.
++    if c.focused && !c.has_level {
++        c.has_screen = false;
++        c.has_overlay = false;
++    }
+     c
+ }
+ 
+@@ -109,7 +115,7 @@ mod ios_pacing_tests {
+         assert_eq!(framerate_limit(60, playing(60_001)), 30);
+         assert_eq!(framerate_limit(60, playing(600_001)), 10);
+         for ms in [0, 60_000, 60_001, 600_001, 3_600_000] {
+-            for cap in [30, 60, 90, 120] {
++            for cap in [30, 60, 90, 120, 240, 260] {
+                 for screen in [false, true, false] {
+                     let mut c = playing(ms);
+                     c.has_screen = screen;
+@@ -132,7 +138,16 @@ mod ios_pacing_tests {
+         c.iconified = false;
+         c.has_level = false;
+         c.has_screen = true;
+-        assert_eq!(framerate_limit(120, ios_pacing(c, true)), 60);
++        c.latest_input_ms = c.now_ms;
++        assert_eq!(framerate_limit(120, c), 60); // desktop menu
++        for cap in [30, 60, 90, 120, 240, 260] {
++            c.has_overlay = true;
++            let menu = ios_pacing(c, true);
++            assert_eq!(throttle_reason(menu), ThrottleReason::None);
++            assert_eq!(framerate_limit(cap, menu), cap);
++            assert_eq!(framerate_limit(cap, ios_pacing(c, false)), 10);
++            assert!(!menu.has_level);
++        }
+     }
+ }
+ 
+@@ -1106,6 +1121,16 @@ mod tests {
+         }
+     }
+     #[test]
++    fn nclr_unlimited_skips_precise_and_efficient_waits() {
++        let mut clock = Virtual { now: 1_000_000, oversleep: 0 };
++        let mut limiter = FramerateLimiter::new(0);
++        end_frame(&mut limiter, 260, &mut clock);
++        end_frame_on_grid(&mut limiter, 260, &mut clock);
++        assert_eq!(clock.now, 1_000_000);
++        end_frame_on_grid(&mut limiter, 120, &mut clock);
++        assert!(clock.now >= 1_000_000_000 / 120);
++    }
++    #[test]
+     fn limiter_paces_frames_at_the_target() {
+         let mut limiter = FramerateLimiter::new(0);
+         let mut clock = Virtual {
+diff --git a/crates/horizon-client-render/src/settings.rs b/crates/horizon-client-render/src/settings.rs
+index a1f9711..ed858b5 100644
+--- a/crates/horizon-client-render/src/settings.rs
++++ b/crates/horizon-client-render/src/settings.rs
+@@ -470,6 +470,9 @@ impl Settings {
+         crate::graphics::apply_preset(crate::graphics::Preset::Performance, self);
+         self.mipmap_levels = mipmaps;
+         self.horizon.dither_cutout_mips = dither;
++        // Fresh iOS instance only. Keep VSync independent and preserve existing saves.
++        self.max_fps = 260;
++        self.file.set("maxFps", crate::options_file::V::Int(260));
+     }
+ 
+     pub fn load(path: &Path) -> Self {
+@@ -1641,6 +1644,8 @@ mod tests {
+         let mips = s.mipmap_levels;
+         let dither = s.horizon.dither_cutout_mips;
+         s.mobile_defaults(&path);
++        assert_eq!(s.max_fps, 260);
++        assert!(s.vsync);
+         assert_eq!((s.render_distance, s.simulation_distance), (8, 6));
+         assert_eq!(s.horizon.resolution_scale, 100);
+         assert!(!s.horizon.dynamic_resolution);
+@@ -1650,13 +1655,54 @@ mod tests {
+             s.render_distance = 20;
+             s.horizon.resolution_scale = 90;
+             s.horizon.dynamic_resolution = true;
++            s.max_fps = 90;
+             s.mobile_defaults(&path);
++            assert_eq!(s.max_fps, 90);
+             assert_eq!((s.render_distance, s.horizon.resolution_scale), (20, 90));
+             assert!(s.horizon.dynamic_resolution);
+             std::fs::remove_file(file).unwrap();
+         }
+     }
+ 
++    #[test]
++    fn nclr_original_video_controls_are_independent_and_persist() {
++        use crate::gfx::EffectiveOutput;
++        use crate::graphics::FrameGeneration;
++        use crate::graphics_ui::{H, Item};
++        let dir = scratch("video-controls");
++        let path = dir.join("options.txt");
++        let mut settings = Settings::load(&path);
++        let out = EffectiveOutput::NONE;
++        let fb = [1920, 1080];
++        let cap = Item::Vanilla(Opt::MaxFps);
++        let sync = Item::Vanilla(Opt::Vsync);
++        let generation = Item::Horizon(H::FrameGeneration);
++        for slot in 0..=25 {
++            cap.set_slider(&mut settings, slot as f32 / 25.0, &out);
++            let fps = (slot + 1) * 10;
++            assert_eq!(settings.max_fps, fps);
++            for mode in FrameGeneration::ALL {
++                assert_eq!(settings.horizon.frame_generation, mode);
++                let vsync = settings.vsync;
++                sync.cycle(&mut settings, false, fb, &out);
++                assert_eq!((settings.vsync, settings.max_fps), (!vsync, fps));
++                assert_eq!(settings.horizon.frame_generation, mode);
++                generation.cycle(&mut settings, false, fb, &out);
++                assert_eq!((settings.vsync, settings.max_fps), (!vsync, fps));
++            }
++            if matches!(fps, 30 | 60 | 90 | 120 | 240 | 260) {
++                generation.cycle(&mut settings, false, fb, &out);
++                settings.save(&path);
++                let loaded = Settings::load(&path);
++                assert_eq!((loaded.max_fps, loaded.vsync), (fps, settings.vsync));
++                assert_eq!(loaded.horizon.frame_generation, FrameGeneration::Fsr31);
++                settings = loaded;
++                generation.cycle(&mut settings, true, fb, &out);
++            }
++        }
++        let _ = fs::remove_dir_all(dir);
++    }
++
+     #[test]
+     fn graphics_defaults_and_explicit_preferences_survive_loading() {
+         let dir = scratch("graphics-preferences");
+diff --git a/crates/horizon-client/src/game/interface/options.rs b/crates/horizon-client/src/game/interface/options.rs
+index a3dbf6f..0f5f894 100644
+--- a/crates/horizon-client/src/game/interface/options.rs
++++ b/crates/horizon-client/src/game/interface/options.rs
+@@ -1001,20 +1001,11 @@ impl Game<'_> {
+         let context = horizon_client::window::ios_pacing(context, crate::entry::ios_game_foreground());
+         let base = framerate_limit(self.settings.max_fps as i32, context);
+         let battery = self.settings.horizon.battery_limit(base, context.has_level, context.focused);
+-        #[cfg(target_os = "ios")]
+-        let paced = if let Some(r) = self.renderer.as_ref()
+-            && self.settings.horizon.frame_generation != horizon_client::graphics::FrameGeneration::Off
+-            && let Some(limit) = r.active_generation_limit(super::frame_autotune::display_fps())
+-        {
+-            battery.min(limit as i32)
+-        } else {
+-            battery
+-        };
+-        #[cfg(not(target_os = "ios"))]
+-        let paced = battery;
++        // Max FPS controls real frames. Interpolation schedules its own presentation
++        // and must not impose another software cap on the frame loop.
+         let mut answer = resolve_framerate_limit(
+             base,
+-            |_| paced,
++            |_| battery,
+             self.title.is_some() && super::graphics_tuning::running(),
+             |hooked| {
+                 self.native_framerate_limit(
+@@ -1025,20 +1016,14 @@ impl Game<'_> {
+                 );
+             },
+         );
+-        if answer.value == paced {
++        if answer.value == base && battery == base {
+             use horizon_client::window::{ThrottleReason, throttle_reason};
+-            if paced < battery {
+-                answer.reason = "Frame generation";
+-                #[cfg(feature = "horizon-extras")]
+-                { answer.cap = None; }
+-            } else if battery == base {
+-                answer.reason = match throttle_reason(context) {
+-                    ThrottleReason::WindowIconified => "Background",
+-                    ThrottleReason::ShortAfk | ThrottleReason::LongAfk => "Idle",
+-                    ThrottleReason::OutOfLevelMenu => "Menu",
+-                    ThrottleReason::None => answer.reason,
+-                };
+-            }
++            answer.reason = match throttle_reason(context) {
++                ThrottleReason::WindowIconified => "Background",
++                ThrottleReason::ShortAfk | ThrottleReason::LongAfk => "Idle",
++                ThrottleReason::OutOfLevelMenu => "Menu",
++                ThrottleReason::None => answer.reason,
++            };
+         }
+         #[cfg(target_os = "ios")]
+         {
+diff --git a/crates/horizon-client/src/game/runtime/loading_window.rs b/crates/horizon-client/src/game/runtime/loading_window.rs
+index 99da0d5..9e17cd4 100644
+--- a/crates/horizon-client/src/game/runtime/loading_window.rs
++++ b/crates/horizon-client/src/game/runtime/loading_window.rs
+@@ -340,13 +340,7 @@ pub(super) fn start_game<'a>(
+         game.settings.save(&Game::options_path());
+     }
+     if game.options.benchmark.is_some() {
+-        // The same conditions on every machine: no VSync, no frame cap, no
+-        // pause or idle limit without focus. In memory only, never saved.
+-        game.settings.vsync = true;
+-        game.settings.max_fps = match std::env::var("HORIZON_IOS_FPS").as_deref() {
+-                Ok("60") => 60,
+-                _ => 120,
+-            };
++        // Benchmark runs do not override the player's cap or presentation mode.
+         game.settings.inactivity_fps_limit = "minimized".into();
+         game.options.no_pause = true;
+     }

@@ -298,6 +298,7 @@ sources = [
     root / "patches/nclr-metal-archive.patch",
     root / "patches/nclr-metal-volume.patch",
     root / "patches/nclr-shader-recovery.patch",
+    root / "patches/nclr-player-fps.patch",
     root / "patches/fabric-singleplayer.patch",
     root / "patches/nclr-fake-player-spawn-anchor.patch",
     root / "patches/nclr-farm-parity.patch",
