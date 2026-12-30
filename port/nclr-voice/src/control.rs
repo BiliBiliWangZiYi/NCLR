@@ -184,15 +184,6 @@ fn validate(l: &Link, b: &[u8]) -> Result<(), u8> {
     if s.player != l.uuid.to_be_bytes() || s.codec > 2 || !(128..=65535).contains(&s.mtu) {
         return Err(7);
     }
-    if !s.host.is_empty() {
-        let addr = s
-            .host
-            .strip_suffix(&format!(":{}", s.port))
-            .unwrap_or(s.host);
-        if !addr.eq_ignore_ascii_case(&l.host) {
-            return Err(6);
-        }
-    }
     Ok(())
 }
 

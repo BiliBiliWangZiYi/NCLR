@@ -96,6 +96,7 @@ pub use space::listener;
 mod control;
 pub use control::*;
 mod device;
+mod endpoint;
 mod transport;
 #[cfg(feature = "loopback")]
 static FRAMES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);

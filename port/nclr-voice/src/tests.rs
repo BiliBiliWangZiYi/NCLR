@@ -3,6 +3,15 @@ use super::*;
 static SESSION_TEST: std::sync::Mutex<()> = std::sync::Mutex::new(());
 #[test]
 fn udp_session() {
+    run_udp_session(false);
+}
+
+#[test]
+fn numeric_voice_host_overrides_only_port() {
+    run_udp_session(true);
+}
+
+fn run_udp_session(mapped: bool) {
     let _guard = SESSION_TEST.lock().unwrap();
     let sock = UdpSocket::bind("127.0.0.1:0").unwrap();
     sock.set_read_timeout(Some(Duration::from_millis(700)))
@@ -10,13 +19,26 @@ fn udp_session() {
     let key = [1; 16];
     let user = [2; 16];
     let mut secret = key.to_vec();
-    secret.extend(i32::from(sock.local_addr().unwrap().port()).to_be_bytes());
+    let actual = sock.local_addr().unwrap().port();
+    let port = if mapped {
+        actual.saturating_sub(1).max(1)
+    } else {
+        actual
+    };
+    secret.extend(i32::from(port).to_be_bytes());
     secret.extend(user);
     secret.push(0);
     secret.extend(1024i32.to_be_bytes());
     secret.extend(48f64.to_be_bytes());
     secret.extend(1000i32.to_be_bytes());
-    secret.extend([1, 0, 0]);
+    let target = if mapped {
+        actual.to_string()
+    } else {
+        String::new()
+    };
+    secret.extend([1, target.len() as u8]);
+    secret.extend(target.as_bytes());
+    secret.push(0);
     join(23, "127.0.0.1".into(), u128::from_be_bytes(user));
     command(&[1, 1, 20, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     assert_eq!(request(23).unwrap(), REQUEST);
@@ -166,23 +188,34 @@ fn udp_session() {
 #[test]
 fn server_rotates_secret_across_reconnect() {
     let _guard = SESSION_TEST.lock().unwrap();
-    let sock = UdpSocket::bind("127.0.0.1:0").unwrap();
-    sock.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+    // The first secret changes the hostname. Its replacement moves to
+    // another UDP listener and overrides the original server port too.
+    let initial = UdpSocket::bind("127.0.0.1:0").unwrap();
+    let relay = UdpSocket::bind("127.0.0.1:0").unwrap();
     let owner = 64;
     let user = [7; 16];
     let cmd = |op| command(&[1, op, 20, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     let secret = |key: u8| {
         let mut p = vec![key; 16];
-        p.extend(i32::from(sock.local_addr().unwrap().port()).to_be_bytes());
+        p.extend(i32::from(initial.local_addr().unwrap().port()).to_be_bytes());
         p.extend(user);
         p.push(0);
         p.extend(1024i32.to_be_bytes());
         p.extend(48f64.to_be_bytes());
         p.extend(1000i32.to_be_bytes());
-        p.extend([1, 0, 0]);
+        let target = if key == 1 {
+            "127.0.0.1".to_owned()
+        } else {
+            relay.local_addr().unwrap().to_string()
+        };
+        p.extend([1, target.len() as u8]);
+        p.extend(target.as_bytes());
+        p.push(0);
         p
     };
     let handshake = |key: u8| {
+        let sock = if key == 1 { &initial } else { &relay };
+        sock.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
         let c = Aes128Gcm::new_from_slice(&[key; 16]).unwrap();
         let recv = || {
             let mut buf = [0; 2100];
@@ -202,7 +235,7 @@ fn server_rotates_secret_across_reconnect() {
         assert_eq!(recv(), (vec![8], peer));
         assert_eq!(read(), [1, 2, 2]);
     };
-    join(owner, "127.0.0.1".into(), u128::from_be_bytes(user));
+    join(owner, "localhost".into(), u128::from_be_bytes(user));
     cmd(1);
     assert_eq!(request(owner).unwrap(), REQUEST);
     accept(owner, &secret(1));
@@ -229,7 +262,7 @@ fn server_rotates_secret_across_reconnect() {
     assert!(request(owner).is_none());
     let stale = current_token();
     let mut buf = [0; 2100];
-    sock.recv_from(&mut buf).unwrap();
+    relay.recv_from(&mut buf).unwrap();
     accept(owner, &secret(3));
     assert_ne!(current_token(), stale);
     status(stale, 8);
