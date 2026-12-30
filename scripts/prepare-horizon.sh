@@ -126,6 +126,7 @@ overlays=(
     nclr-hdr-and-shader-limits
     nclr-fresh-session
     nclr-server-preset
+    nclr-tnt-motion
     nclr-game-menu
     nclr-menu-studio
     nclr-menu-backgrounds

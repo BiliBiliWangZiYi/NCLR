@@ -228,6 +228,7 @@ def check_preparation():
             'nclr-menu-backgrounds',
             'nclr-menu-studio',
             'nclr-game-menu',
+            'nclr-tnt-motion',
             'nclr-server-preset',
             'nclr-fresh-session',
             'nclr-hdr-and-shader-limits',
