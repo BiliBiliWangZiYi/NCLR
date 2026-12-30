@@ -1296,10 +1296,17 @@ extern int horizon_ios_resume_title(void);
 @end
 
 @class NCLRDisplayCadence;
+// Retained by the one display link until winit actually returns. Pausing the
+// link stops polling on the launcher without installing a second run loop.
+static __weak NCLRDisplayCadence *NCLRActiveGame;
 static void NCLRShowLauncher(NCLRDisplayCadence *cadence, CADisplayLink *link);
 
 @interface NCLRDisplayCadence : NSObject
 @property(nonatomic, weak) CADisplayLink *display;
+@property(nonatomic) NSInteger displayHz;
+@property(nonatomic) BOOL allowsFastMotion;
+@property(nonatomic) CFTimeInterval motionUntil;
+- (void)noteMotion;
 @property(nonatomic, weak) UIWindow *launcher;
 @property(nonatomic, weak) UIWindow *game;
 @property(nonatomic, copy) dispatch_block_t didReturn;
@@ -1317,6 +1324,20 @@ static NSInteger NCLRDisplayHz(UIScreen *screen) {
     return MIN(hz, 259);
 }
 @implementation NCLRDisplayCadence
+// Only the display link's hint changes. The engine's manual frame limit,
+// interpolation and display Hz input remain independent of gesture timing.
+- (void)applyRange {
+    NSInteger hz = self.displayHz;
+    NSInteger minimum = self.motionUntil > 0 ? 80 : MIN(30, hz);
+    self.display.preferredFrameRateRange = CAFrameRateRangeMake(minimum, hz, hz);
+}
+- (void)noteMotion {
+    if (!self.allowsFastMotion) return;
+    BOOL starting = self.motionUntil == 0;
+    // Bridge brief gaps between touch samples without toggling on each move.
+    self.motionUntil = CACurrentMediaTime() + 0.25;
+    if (starting) [self applyRange];
+}
 - (void)refreshDisplay:(NSNotification *)note {
     if (!NSThread.isMainThread) {
         dispatch_async(dispatch_get_main_queue(), ^{ [self refreshDisplay:nil]; });
@@ -1324,10 +1345,18 @@ static NSInteger NCLRDisplayHz(UIScreen *screen) {
     }
     if (!self.display) return;
     NSInteger hz = NCLRDisplayHz(self.game.screen ?: self.launcher.screen);
-    self.display.preferredFrameRateRange = CAFrameRateRangeMake(MIN(30, hz), hz, hz);
+    self.displayHz = hz;
+    self.allowsFastMotion = hz >= 120 &&
+        NSProcessInfo.processInfo.thermalState < NSProcessInfoThermalStateSerious;
+    if (!self.allowsFastMotion || self.motionUntil <= CACurrentMediaTime()) self.motionUntil = 0;
+    [self applyRange];
     horizon_ios_display_hint((uint32_t)hz);
 }
 - (void)displayTick:(CADisplayLink *)link {
+    if (self.motionUntil > 0 && link.timestamp >= self.motionUntil) {
+        self.motionUntil = 0;
+        [self applyRange];
+    }
     if (self.loading) {
         [self.loading refresh];
         if (!self.loading.overlay) self.loading = nil;
@@ -1875,14 +1904,17 @@ static NSHashTable<UITouch *> *NCLRGameContacts;
 static void NCLRObserveGameTouches(UIEvent *event) {
     if (!NCLRHardwareGameActive || event.type != UIEventTypeTouches) return;
     if (!NCLRGameContacts) NCLRGameContacts = [NSHashTable weakObjectsHashTable];
+    BOOL moving = NO;
     for (UITouch *touch in event.allTouches) {
         if (touch.type != UITouchTypeDirect && touch.type != UITouchTypePencil) continue;
         if (touch.phase == UITouchPhaseEnded || touch.phase == UITouchPhaseCancelled) {
             [NCLRGameContacts removeObject:touch];
         } else {
             [NCLRGameContacts addObject:touch];
+            moving |= touch.phase == UITouchPhaseMoved;
         }
     }
+    if (moving) [NCLRActiveGame noteMotion];
     horizon_ios_set_touches_idle(NCLRGameContacts.anyObject == nil);
 }
 
@@ -7688,9 +7720,6 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
 }
 @end
 
-// Retained by the one display link until winit actually returns. Pausing the
-// link stops polling on the launcher without installing a second run loop.
-static __weak NCLRDisplayCadence *NCLRActiveGame;
 static NSString *NCLRRunningInstanceID;
 
 // The game builds the HUD on UIKit's main thread. Install the custom view
@@ -7937,6 +7966,7 @@ static void NCLRPrepareShaderCaches(void) {
     cadence.display = display;
     [cadence refreshDisplay:nil];
     for (NSNotificationName name in @[NSProcessInfoPowerStateDidChangeNotification,
+                                      NSProcessInfoThermalStateDidChangeNotification,
                                       UIScreenModeDidChangeNotification,
                                       UIApplicationDidBecomeActiveNotification]) {
         [NSNotificationCenter.defaultCenter addObserver:cadence selector:@selector(refreshDisplay:)
