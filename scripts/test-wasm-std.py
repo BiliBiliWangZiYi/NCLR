@@ -229,6 +229,7 @@ def check_preparation():
             'nclr-menu-studio',
             'nclr-game-menu',
             'nclr-fresh-session',
+            'nclr-server-preset',
             'nclr-hdr-and-shader-limits',
             'nclr-entity-frame-cost',
             'nclr-json-number-compat',
@@ -340,7 +341,6 @@ def check_preparation():
             'nclr-mob-navigation-mode',
             'nclr-ios-launch-diagnostics',
             'java-multiversion',
-            'nclr-server-preset',
             'nclr-engine-2da1c007',
         )
         order = json.loads(run(['bash', 'scripts/prepare-horizon.sh', '--list']))

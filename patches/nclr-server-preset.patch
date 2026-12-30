@@ -1,8 +1,7 @@
 diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
-index 9164a9d..13f27fd 100644
 --- a/crates/horizon-client/src/game.rs
 +++ b/crates/horizon-client/src/game.rs
-@@ -12607,6 +12607,80 @@ fn hwnd(window: &Window) -> Option<isize> {
+@@ -12641,6 +12641,80 @@
  
  pub use launch_api::{UsageError, exit_code};
  
@@ -80,10 +79,10 @@ index 9164a9d..13f27fd 100644
 +    std::fs::remove_dir(dir).unwrap();
 +}
 +
- pub(crate) fn run_with(
-     options: Options,
-     native: horizon_mod_package::runtime::Runtime,
-@@ -12806,6 +12880,9 @@ pub(crate) fn run_with(
+ fn register_session(
+     options: &mut Options,
+     early_settings: &Settings,
+@@ -12904,6 +12978,9 @@
      if !options.offscreen && !synchronous_startup(&options) {
          let version = horizon_client::telemetry::version();
          let game_dir = horizon_client::logging::player_dir();

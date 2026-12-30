@@ -13,7 +13,6 @@ crates=(
 )
 overlays=(
     nclr-engine-2da1c007
-    nclr-server-preset
     java-multiversion
     nclr-ios-launch-diagnostics
     nclr-mob-navigation-mode
@@ -126,6 +125,7 @@ overlays=(
     nclr-entity-frame-cost
     nclr-hdr-and-shader-limits
     nclr-fresh-session
+    nclr-server-preset
     nclr-game-menu
     nclr-menu-studio
     nclr-menu-backgrounds
