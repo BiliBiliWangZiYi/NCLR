@@ -147,6 +147,7 @@ overlays=(
     nclr-shader-recovery
     nclr-player-fps
     nclr-multiversion-test-order
+    nclr-wasm-size-limit
 )
 
 exec python3 "$ROOT/scripts/prepare_horizon.py" "$@" --pin "$PIN" \
