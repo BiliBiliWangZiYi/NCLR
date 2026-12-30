@@ -58,6 +58,7 @@ overlays=(
     nclr-menu-progress
     nclr-world-compat
     nclr-chat-safe-area
+    nclr-chat-history-keyboard
     nclr-remote-mesh
     nclr-launcher-return
     nclr-mob-break-and-placement

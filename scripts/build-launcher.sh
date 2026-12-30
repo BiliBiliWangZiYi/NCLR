@@ -151,6 +151,7 @@ sources = [
     root / "patches/nclr-menu-pointer.patch",
     root / "patches/nclr-chat-keyboard.patch",
     root / "patches/nclr-chat-safe-area.patch",
+    root / "patches/nclr-chat-history-keyboard.patch",
     root / "patches/nclr-remote-mesh.patch",
     root / "patches/nclr-engine-performance.patch",
     root / "patches/nclr-resolution-recovery.patch",

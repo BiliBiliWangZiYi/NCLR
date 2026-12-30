@@ -294,6 +294,7 @@ def check_preparation():
             'nclr-mob-break-and-placement',
             'nclr-launcher-return',
             'nclr-remote-mesh',
+            'nclr-chat-history-keyboard',
             'nclr-chat-safe-area',
             'nclr-world-compat',
             'nclr-menu-progress',
