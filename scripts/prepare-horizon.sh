@@ -13,6 +13,7 @@ crates=(
 )
 overlays=(
     nclr-engine-2da1c007
+    nclr-server-preset
     java-multiversion
     nclr-ios-launch-diagnostics
     nclr-mob-navigation-mode
