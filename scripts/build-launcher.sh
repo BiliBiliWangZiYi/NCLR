@@ -283,6 +283,7 @@ sources = [
     root / "patches/nclr-hdr-and-shader-limits.patch",
     root / "patches/nclr-fresh-session.patch",
     root / "patches/nclr-named-abi.patch",
+    root / "patches/nclr-wasm-precompile.patch",
     root / "patches/fabric-placement-models.patch", root / "port/hzr-fabric/inheritance.rs",
 ]
 with zipfile.ZipFile(ipa) as archive:

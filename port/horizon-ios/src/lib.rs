@@ -207,6 +207,56 @@ pub unsafe extern "C" fn horizon_ios_fabric_codec_upgrade(
     ))
 }
 
+/// Configure a private, purgeable directory supplied by NSFileManager. The
+/// game and installer use the same cache even when switching instances.
+///
+/// # Safety
+/// root is null or a NUL-terminated UTF-8 path from the launcher.
+#[cfg(target_os = "ios")]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn horizon_ios_wasm_cache_root(root: *const c_char) -> i32 {
+    if root.is_null() {
+        return 0;
+    }
+    let Ok(path) = unsafe { CStr::from_ptr(root) }.to_str() else {
+        return 0;
+    };
+    i32::from(horizon_mod_wasm::install_cache_root(PathBuf::from(path)))
+}
+
+/// Called from a serial utility queue, never from UIKit's main thread. A GCD
+/// worker's small stack is not sufficient for the Wasmtime compiler. No guest
+/// code runs here. Returns compiled member count, zero for a hit, -1 on error.
+///
+/// # Safety
+/// path is null or a NUL-terminated UTF-8 path of a committed local package.
+#[cfg(target_os = "ios")]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn horizon_ios_precompile_mod(path: *const c_char) -> i32 {
+    if path.is_null() {
+        return -1;
+    }
+    let Ok(path) = unsafe { CStr::from_ptr(path) }.to_str() else {
+        return -1;
+    };
+    let path = PathBuf::from(path);
+    let worker = std::thread::Builder::new()
+        .name("NCLR mod compiler".into())
+        .stack_size(8 * 1024 * 1024)
+        .spawn(move || {
+            horizon_guest_stack::refresh_ios_budget();
+            horizon_mod_wasm::precompile_installed(&path)
+        });
+    match worker.map(|t| t.join()) {
+        Ok(Ok(Ok(count))) => count as i32,
+        Ok(Ok(Err(why))) => {
+            eprintln!("NCLR: WASM precompile skipped: {why}");
+            -1
+        }
+        _ => -1,
+    }
+}
+
 /// Reads an installed mod's ID and version warning for the launcher list.
 ///
 /// # Safety
@@ -227,6 +277,7 @@ pub unsafe extern "C" fn horizon_ios_local_mod_info(path: *const c_char) -> *mut
         CString::new(
             serde_json::json!({
                 "id": manifest.id, "versionMismatch": version_mismatch,
+                "wasmHash": manifest.wasm.as_ref().map(|w| w.sha512()),
                 "stateReport": horizon_client_lib::fabric_items::semantic::is_state_report(
                     path.as_ref(), &manifest.id
                 ),
@@ -821,6 +872,7 @@ pub extern "C" fn horizon_ios_run(resources: *const c_char, game_dir: *const c_c
     }
     #[cfg(target_os = "ios")]
     {
+        horizon_guest_stack::refresh_ios_budget();
         horizon_guest_stack::run_ios_main(|| run_engine(resources, game_dir)).unwrap_or_else(|error| {
             eprintln!("Horizon: iOS main stack unavailable: {error}");
             5

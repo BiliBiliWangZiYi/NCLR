@@ -582,8 +582,9 @@ impl Client {
                 let enabled = mod_list::ModList::load(&self.settings.game_home)
                     .enabled
                     .contains(&project.internal_id);
+                let installed_file = format!("{}.hmod", project.internal_id);
                 self.inventory = Inventory::scan(&self.settings.game_home).ok();
-                Ok(json!({"enabled": enabled}))
+                Ok(json!({"enabled": enabled, "installedFile": installed_file}))
             }
         }
     }

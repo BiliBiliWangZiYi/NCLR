@@ -168,7 +168,8 @@ def check_preparation():
         env = {**os.environ, 'HORIZON_DIR': str(horizon)}
         run(['bash', 'scripts/prepare-horizon.sh'], env=env)
         paths = [horizon / 'crates/horizon-mod-wasm' / path
-                 for path in ('src/lib.rs', 'src/runtime.rs', 'Cargo.toml',
+                 for path in ('src/lib.rs', 'src/runtime.rs', 'src/module_cache.rs',
+                              'src/module_cache_tests.rs', 'Cargo.toml',
                               'src/standard_library.rs', 'src/bin/nclr-wasm-verify.rs')]
         paths += [horizon / path for path in (
             'crates/horizon-client-render/src/auth.rs',
@@ -217,6 +218,7 @@ def check_preparation():
             paths.extend(p for p in (horizon / relative).rglob('*') if p.is_file())
         # Compare every patched integration point as well as the copied modules.
         reverse_patches = (
+            'nclr-wasm-precompile',
             'nclr-named-abi',
             'nclr-menu-backgrounds',
             'nclr-menu-studio',
