@@ -138,6 +138,7 @@ overlays=(
     nclr-mob-shear-tool-api
     nclr-verifier-registration
     nclr-fake-player-spawn-anchor
+    nclr-farm-parity
     fabric-singleplayer
     nclr-legacy-world-compat
     nclr-shader-disk

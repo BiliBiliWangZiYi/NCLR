@@ -224,6 +224,7 @@ def check_preparation():
             'nclr-shader-disk',
             'nclr-legacy-world-compat',
             'fabric-singleplayer',
+            'nclr-farm-parity',
             'nclr-fake-player-spawn-anchor',
             'nclr-verifier-registration',
             'nclr-mob-shear-tool-api',

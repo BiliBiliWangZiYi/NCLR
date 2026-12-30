@@ -300,6 +300,7 @@ sources = [
     root / "patches/nclr-shader-recovery.patch",
     root / "patches/fabric-singleplayer.patch",
     root / "patches/nclr-fake-player-spawn-anchor.patch",
+    root / "patches/nclr-farm-parity.patch",
     root / "patches/nclr-verifier-registration.patch",
     root / "patches/nclr-mob-shear-tool-api.patch",
     root / "patches/fabric-placement-models.patch", root / "port/hzr-fabric/inheritance.rs",
