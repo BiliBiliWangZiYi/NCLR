@@ -1307,6 +1307,15 @@ static void NCLRShowLauncher(NCLRDisplayCadence *cadence, CADisplayLink *link);
 - (void)displayTick:(CADisplayLink *)link;
 @end
 
+// UIKit reports the maximum supported refresh, including rates other than 60/120.
+// Low Power Mode caps presentation at 60 Hz. 259 is the highest finite cap the
+// engine's frame limiter encodes; the player's manual cap is never changed here.
+static NSInteger NCLRDisplayHz(UIScreen *screen) {
+    NSInteger hz = screen.maximumFramesPerSecond;
+    if (hz < 1) hz = 60;
+    if (NSProcessInfo.processInfo.isLowPowerModeEnabled) hz = MIN(hz, 60);
+    return MIN(hz, 259);
+}
 @implementation NCLRDisplayCadence
 - (void)refreshDisplay:(NSNotification *)note {
     if (!NSThread.isMainThread) {
@@ -1314,11 +1323,9 @@ static void NCLRShowLauncher(NCLRDisplayCadence *cadence, CADisplayLink *link);
         return;
     }
     if (!self.display) return;
-    BOOL high = self.launcher.screen.maximumFramesPerSecond >= 120 &&
-                !NSProcessInfo.processInfo.isLowPowerModeEnabled;
-    self.display.preferredFrameRateRange = high ? CAFrameRateRangeMake(80, 120, 120)
-                                                : CAFrameRateRangeMake(30, 60, 60);
-    horizon_ios_display_hint(high ? 120 : 60);
+    NSInteger hz = NCLRDisplayHz(self.game.screen ?: self.launcher.screen);
+    self.display.preferredFrameRateRange = CAFrameRateRangeMake(MIN(30, hz), hz, hz);
+    horizon_ios_display_hint((uint32_t)hz);
 }
 - (void)displayTick:(CADisplayLink *)link {
     if (self.loading) {
@@ -7833,9 +7840,9 @@ static void NCLRPrepareShaderCaches(void) {
             gameHome:(NSString *)game sessionPath:(NSString *)sessionPath loading:(NCLRGameLoading *)loading {
     NSFileManager *files = NSFileManager.defaultManager;
     NSInteger screenLimit = launcherWindow.screen.maximumFramesPerSecond;
-    BOOL highRefresh = screenLimit >= 120 && !NSProcessInfo.processInfo.isLowPowerModeEnabled;
+    NSInteger displayHz = NCLRDisplayHz(launcherWindow.screen);
     NCLRPrepareShaderCaches();
-    setenv("HORIZON_IOS_FPS", highRefresh ? "120" : "60", 1);
+    setenv("HORIZON_IOS_FPS", [NSString stringWithFormat:@"%ld", (long)displayHz].UTF8String, 1);
     [NCLRStore.shared syncJavaNativeProfile];
     setenv("HORIZON_OLDER_SERVERS", NCLRMoreServerVersionsEnabled() ? "1" : "0", 1);
     unsetenv("HORIZON_NO_AUDIO");
@@ -7930,6 +7937,7 @@ static void NCLRPrepareShaderCaches(void) {
     cadence.display = display;
     [cadence refreshDisplay:nil];
     for (NSNotificationName name in @[NSProcessInfoPowerStateDidChangeNotification,
+                                      UIScreenModeDidChangeNotification,
                                       UIApplicationDidBecomeActiveNotification]) {
         [NSNotificationCenter.defaultCenter addObserver:cadence selector:@selector(refreshDisplay:)
                                                   name:name object:nil];

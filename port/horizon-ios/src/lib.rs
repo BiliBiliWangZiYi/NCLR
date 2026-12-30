@@ -434,7 +434,7 @@ pub extern "C" fn horizon_ios_pointer_hidden() -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn horizon_ios_display_hint(hz: u32) {
     #[cfg(target_os = "ios")]
-    if matches!(hz, 60 | 120) {
+    if (1..=259).contains(&hz) {
         horizon_client::entry::DISPLAY_HINT.store(hz, std::sync::atomic::Ordering::Relaxed);
     }
     #[cfg(not(target_os = "ios"))]
