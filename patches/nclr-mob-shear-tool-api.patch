@@ -172,7 +172,7 @@ diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
 -    "crates/horizon-mod-api-gen/src/wire/calls.rs": "9a937c654979d730fa014f6c67c5c08064beee63bb773e9a6020716230df4a2d",
 +    "crates/horizon-mod-api-gen/src/wire/calls.rs": "8b221657cb83244e427ad45eb45d1bc502991c097314f2f7af96af32c5d14095",
      "crates/horizon-mod-api-gen/src/wire/host.rs": "fd6fb60befe682c5b31743396c633e551ee8d7806a46bf3dda5a25679197ddde",
-     "abi/nclr-call-adapters.json": "30c293fb450132417cd35946ce98937b3b9ee9a18603da3611458741df71096e",
+     "abi/nclr-call-adapters.json": "a9d95819358ee614850b090f82dbc6b3a811242f66584f728ab4fed8ec0e9fc7",
      "crates/horizon-mod-wasm/src/calls.rs": "404649ff71e58c90d49179f3ce8d8735af12c50f8363e07c5a355ec82aede2ed",
 @@ -1480,7 +1480,7 @@
      "crates/horizon-mod-vocab/src/host/menus.rs": "9d1c59c90cd9d3bb42e633d77367b6419c7408fcc207392d78169df5cdba0fa0",

@@ -235,7 +235,6 @@ def check_preparation():
             'nclr-keypad-menu-modifiers',
             'nclr-mod-content-json-numbers',
             'nclr-dimension-221-compat',
-            'nclr-revert-sift-wasm-goal-effects',
             'nclr-voice',
             'nclr-sift-mod-api',
             'nclr-mod-content-extensions',
