@@ -84,6 +84,8 @@ overlays=(
     nclr-shader-detail
     nclr-shader-angle
     nclr-shader-flow
+    nclr-shader-loading
+    nclr-shader-compat
     nclr-engine-restart
     nclr-structure-bounds-api
     nclr-client-seed-api
@@ -137,6 +139,10 @@ overlays=(
     nclr-fake-player-spawn-anchor
     fabric-singleplayer
     nclr-legacy-world-compat
+    nclr-shader-disk
+    nclr-metal-archive
+    nclr-metal-volume
+    nclr-shader-recovery
 )
 
 exec python3 "$ROOT/scripts/prepare_horizon.py" "$@" --pin "$PIN" \
