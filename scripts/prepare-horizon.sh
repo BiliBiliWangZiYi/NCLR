@@ -130,6 +130,8 @@ overlays=(
     nclr-menu-backgrounds
     nclr-named-abi
     nclr-wasm-precompile
+    nclr-mob-shear-tool-api
+    nclr-verifier-registration
 )
 
 exec python3 "$ROOT/scripts/prepare_horizon.py" "$@" --pin "$PIN" \

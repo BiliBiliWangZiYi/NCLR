@@ -284,6 +284,8 @@ sources = [
     root / "patches/nclr-fresh-session.patch",
     root / "patches/nclr-named-abi.patch",
     root / "patches/nclr-wasm-precompile.patch",
+    root / "patches/nclr-verifier-registration.patch",
+    root / "patches/nclr-mob-shear-tool-api.patch",
     root / "patches/fabric-placement-models.patch", root / "port/hzr-fabric/inheritance.rs",
 ]
 with zipfile.ZipFile(ipa) as archive:
