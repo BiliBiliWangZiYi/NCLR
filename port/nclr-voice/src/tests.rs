@@ -21,6 +21,15 @@ fn udp_session() {
     command(&[1, 1, 20, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     assert_eq!(request(23).unwrap(), REQUEST);
     assert!(request(23).is_none());
+    // Full state arrives in the Minecraft channel before UDP is ready.
+    let mut states = 1i32.to_be_bytes().to_vec();
+    states.extend([0, 1]);
+    states.extend(42u128.to_be_bytes());
+    states.extend(b"\x03Ada\x00");
+    receive_metadata(23, "voicechat:states", &states);
+    let mut tags = NameTags::default();
+    tags.refresh();
+    assert_eq!(tags.icon(42), None);
     accept(23, &secret);
     let c = Aes128Gcm::new_from_slice(&key).unwrap();
     let recv = || {
@@ -40,6 +49,37 @@ fn udp_session() {
     send(&[8]);
     assert_eq!(recv().0, [8]);
     assert_eq!(read(), [1, 2, 2]);
+    tags.refresh();
+    assert_eq!(tags.icon(42), Some(NameIcon::Disconnected));
+    receive_metadata(22, "voicechat:remove_state", &42u128.to_be_bytes());
+    tags.refresh();
+    assert_eq!(tags.icon(42), Some(NameIcon::Disconnected));
+    // A real encoded frame, including the whisper bit and category flag.
+    let mut enc = OpusEncoder::new(48000, 1, Application::Voip).unwrap();
+    let mut raw = [0u8; 1275];
+    let n = enc.encode(&[0.05; 960], 960, &mut raw).unwrap();
+    let mut mixer = Mixer::default();
+    for (i, flags) in [3, 2].into_iter().enumerate() {
+        let mut p = vec![0; 16];
+        p.extend(42u128.to_be_bytes());
+        put(&mut p, &raw[..n]);
+        p.extend((i as i64).to_be_bytes());
+        p.extend(48f32.to_be_bytes());
+        p.extend([flags, 1, b'x']);
+        mixer.push(&p, 2).unwrap();
+    }
+    for icon in [NameIcon::Whisper, NameIcon::Speaker] {
+        mixer.mix();
+        tags.refresh();
+        assert_eq!(tags.icon(42), Some(icon));
+    }
+    assert!(settings_read().windows(3).any(|name| name == b"Ada"));
+    receive_metadata(23, "voicechat:remove_state", &42u128.to_be_bytes());
+    tags.refresh();
+    assert_eq!(tags.icon(42), None);
+    receive_metadata(23, "voicechat:state", &states[4..]);
+    tags.refresh();
+    assert_eq!(tags.icon(42), Some(NameIcon::Disconnected));
     // Command 3 holds uplink without dropping the session or speaking mode.
     let active = super::super::control::current_token();
     command(&[1, 3, 20, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
@@ -83,6 +123,8 @@ fn udp_session() {
     assert_eq!(outgoing(23).unwrap().0, "voicechat:leave_group");
     command(&[1, 0, 20, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     assert_eq!(read(), [1, 0, 2]);
+    tags.refresh();
+    assert_eq!(tags.icon(42), None);
     command(&[1, 1, 20, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     assert!(request(23).is_none());
     // The real server looks up an existing peer by UUID and replies to
@@ -94,8 +136,12 @@ fn udp_session() {
     send(&[8]);
     assert_eq!(recv(), (vec![8], addr));
     assert_eq!(read(), [1, 2, 2]);
+    tags.refresh();
+    assert_eq!(tags.icon(42), Some(NameIcon::Disconnected));
     // StartConfiguration closes the UDP transport but keeps attachment.
     reset(23);
+    tags.refresh();
+    assert_eq!(tags.icon(42), None);
     assert_eq!(read(), [1, 0, 2]);
     assert!(request(23).is_none());
     command(&[1, 1, 20, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
@@ -216,6 +262,7 @@ fn roundtrip() {
 }
 #[test]
 fn sound() {
+    let _guard = SESSION_TEST.lock().unwrap();
     let mut mix = Mixer::default();
     let mut enc = OpusEncoder::new(48000, 1, Application::Voip).unwrap();
     let mut raw = [0; 1275];

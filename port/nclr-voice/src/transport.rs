@@ -56,7 +56,7 @@ struct Stream {
     place: space::Placement,
     range: f32,
     decoder: OpusDecoder,
-    queue: VecDeque<[f32; 960]>,
+    queue: VecDeque<([f32; 960], bool)>,
     last: Instant,
     seq: i64,
     started: bool,
@@ -84,6 +84,9 @@ impl Mixer {
         } else {
             f32::from_be_bytes(take(&mut data)?)
         };
+        // The first flags bit follows the distance on entity audio only.
+        // Keep it with its PCM frame, including during jitter-buffer playback.
+        let whisper = kind == 2 && data.first().is_some_and(|flags| flags & 1 != 0);
         if opus.is_empty() {
             return None;
         }
@@ -119,7 +122,7 @@ impl Mixer {
         s.sender = sender;
         s.place = place;
         s.range = range;
-        s.queue.push_back(pcm);
+        s.queue.push_back((pcm, whisper));
         s.seq = seq;
         s.last = Instant::now();
         Some(())
@@ -134,10 +137,10 @@ impl Mixer {
             if !s.started && s.queue.len() < 2 && s.last.elapsed() < Duration::from_millis(35) {
                 return true;
             }
-            if let Some(f) = s.queue.pop_front() {
+            if let Some((f, whisper)) = s.queue.pop_front() {
                 s.started = true;
                 let [l, r] = space::gains(&s.place, s.range);
-                let gain = options::volume(s.sender) * o.output as f32 / 100.;
+                let gain = options::volume(s.sender, whisper) * o.output as f32 / 100.;
                 let (l, r) = if o.spatial {
                     (l * gain, r * gain)
                 } else {

@@ -32,6 +32,7 @@ impl Link {
         self.endpoint = None;
     }
     fn clear_session(&mut self) {
+        nametags::clear();
         self.forget_secret();
         self.asked = false;
         self.off();
