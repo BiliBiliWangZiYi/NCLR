@@ -296,6 +296,7 @@ sources = [
     root / "patches/nclr-wasm-size-limit.patch",
     root / "patches/nclr-turn-performance.patch",
     root / "patches/nclr-shader-bandwidth.patch",
+    root / "patches/nclr-shadow-metal.patch",
     root / "patches/nclr-legacy-world-compat.patch",
     root / "patches/nclr-shader-disk.patch",
     root / "patches/nclr-metal-archive.patch",

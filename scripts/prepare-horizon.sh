@@ -150,6 +150,7 @@ overlays=(
     nclr-wasm-size-limit
     nclr-turn-performance
     nclr-shader-bandwidth
+    nclr-shadow-metal
 )
 
 exec python3 "$ROOT/scripts/prepare_horizon.py" "$@" --pin "$PIN" \
