@@ -133,6 +133,7 @@ overlays=(
     nclr-mob-shear-tool-api
     nclr-verifier-registration
     nclr-fake-player-spawn-anchor
+    fabric-singleplayer
 )
 
 exec python3 "$ROOT/scripts/prepare_horizon.py" "$@" --pin "$PIN" \

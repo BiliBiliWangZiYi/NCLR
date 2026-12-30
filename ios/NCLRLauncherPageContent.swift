@@ -293,7 +293,7 @@ private struct InstanceEditor: View {
                     }
                     .pickerStyle(.menu)
                     if isFabric {
-                        Label("仅支持多人游戏，JAR 转换效果无法预测，请谨慎使用。", systemImage: "exclamationmark.triangle.fill")
+                        Label("支持单人及多人游戏，JAR 转换效果无法预测，请谨慎使用。", systemImage: "exclamationmark.triangle.fill")
                             .font(.footnote)
                             .foregroundStyle(.orange)
                     }
@@ -386,7 +386,7 @@ private struct InstanceEditor: View {
                 Button("取消", role: .cancel) {}
                 Button(editing ? "继续保存" : "继续创建") { save() }
             } message: {
-                Text("Fabric 实例仅支持多人游戏。Fabric JAR 转换效果无法预测，请谨慎使用。")
+                Text("Fabric 实例支持单人及多人游戏。Fabric JAR 转换效果无法预测，请谨慎使用。")
             }
         }
         .navigationViewStyle(.stack)
