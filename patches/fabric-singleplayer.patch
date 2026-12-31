@@ -60,7 +60,7 @@ diff --git a/crates/horizon-client/src/game/network/remote/connection.rs b/crate
          let item_data = Arc::clone(&self.res.core.item_data);
 -        let builtin = builtin_registries(&root).ok_or("Resources are incomplete: registries.json is missing or invalid. Click \"Prepare again\" in the launcher (or run horizon-prepare), then try again.")?;
 +        let local_builtin = builtin_registries(&root).ok_or("Resources are incomplete: registries.json is missing or invalid. Click \"Prepare again\" in the launcher (or run horizon-prepare), then try again.")?;
-+        let builtin = if local.is_some() {
++        let builtin = if local.is_some() && horizon_mod_package::mod_list::java_native_server() {
 +            session_builtin_registries(&root).ok_or("Resources are incomplete: registries.json is missing or invalid. Click \"Prepare again\" in the launcher (or run horizon-prepare), then try again.")?
 +        } else {
 +            local_builtin.clone()
@@ -87,7 +87,7 @@ diff --git a/crates/horizon-client/src/game/interface/developer_launch.rs b/crat
 -        self.join_server("local", name, Some(pipe), None, false, false, None)
 +        self.join_server("local", name, Some(pipe), None, false, false, None)?;
 +        let items = horizon_client::fabric_items::local_items(&self.options.resources);
-+        if !items.is_empty() {
++        if horizon_mod_package::mod_list::java_native_server() {
 +            self.creative_screen.set_fabric_items(items.iter());
 +        }
 +        Ok(())

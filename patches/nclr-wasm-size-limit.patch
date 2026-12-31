@@ -1,0 +1,43 @@
+diff --git a/crates/horizon-mod-package/src/manifest/wasm.rs b/crates/horizon-mod-package/src/manifest/wasm.rs
+index 7f64cac199ed4d00f0c9c5f5fa8ee1dced144be8..de45b4dbf7502fed897df5aa9b523ab628005f70 100644
+--- a/crates/horizon-mod-package/src/manifest/wasm.rs
++++ b/crates/horizon-mod-package/src/manifest/wasm.rs
+@@ -5 +5 @@ use sha2::{Digest, Sha512};
+-pub const MAX_WASM: u64 = 64 << 20;
++pub const MAX_WASM: u64 = 256 << 20;
+@@ -90,8 +90,8 @@ impl std::fmt::Display for WasmError {
+-        f.write_str(match self {
+-            Self::Missing => "[wasm] is declared but the package has no mod.wasm",
+-            Self::Undeclared => "mod.wasm needs a [wasm] section",
+-            Self::TooLarge => "mod.wasm exceeds 64 MiB",
+-            Self::NotWasm => "mod.wasm is not a WebAssembly file",
+-            Self::InvalidMember => "mod.wasm is not a valid shared group member",
+-            Self::Hash => "mod.wasm doesn't match its [wasm] sha512",
+-        })
++        match self {
++            Self::Missing => f.write_str("[wasm] is declared but the package has no mod.wasm"),
++            Self::Undeclared => f.write_str("mod.wasm needs a [wasm] section"),
++            Self::TooLarge => write!(f, "mod.wasm exceeds {} MiB", MAX_WASM >> 20),
++            Self::NotWasm => f.write_str("mod.wasm is not a WebAssembly file"),
++            Self::InvalidMember => f.write_str("mod.wasm is not a valid shared group member"),
++            Self::Hash => f.write_str("mod.wasm doesn't match its [wasm] sha512"),
++        }
+@@ -128 +128 @@ impl Wasm {
+-        if bytes.len() as u64 > MAX_WASM {
++        if !fits(bytes.len()) {
+@@ -146,0 +147,5 @@ impl Wasm {
++/// Whether a `mod.wasm` of `len` bytes is within the package size limit.
++fn fits(len: usize) -> bool {
++    (len as u64) <= MAX_WASM
++}
++
+@@ -316,0 +322,9 @@ mod tests {
++
++    #[test]
++    fn module_size_limit_is_256_mib_inclusive() {
++        assert_eq!(MAX_WASM, 256 << 20);
++        assert!(fits((64 << 20) + 1));
++        assert!(fits(MAX_WASM as usize));
++        assert!(!fits(MAX_WASM as usize + 1));
++        assert_eq!(WasmError::TooLarge.to_string(), "mod.wasm exceeds 256 MiB");
++    }

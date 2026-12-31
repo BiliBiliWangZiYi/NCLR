@@ -8,6 +8,9 @@ use std::collections::HashMap;
 pub(super) struct Actors {
     pub(super) kinds: HashMap<i32, i32>,
     players: HashMap<String, u128>,
+    // 1.17–1.19.3 can remove just the local player in a position packet.
+    // Keep only that vehicle, so rebuilding its seats preserves the other riders.
+    ride: Option<(i32, Vec<i32>)>,
 }
 
 fn synthetic_uuid(id: i32) -> u128 {
@@ -60,6 +63,39 @@ fn display(r: &mut Reader<'_>, w: &mut Writer) -> Result<()> {
 }
 
 impl Bridge {
+    pub(super) fn track_ride(&mut self, r: &mut Reader<'_>) -> Result<()> {
+        let vehicle = r.varint()?;
+        let count = r.count(65536)?;
+        let riders = (0..count).map(|_| r.varint()).collect::<Result<Vec<_>>>()?;
+        if r.remaining() != 0 {
+            return Err(fail("trailing passenger data"));
+        }
+        if riders.contains(&self.player) {
+            self.actors.ride = Some((vehicle, riders));
+        } else if let Some((current, seats)) = &mut self.actors.ride {
+            if vehicle == *current {
+                self.actors.ride = None;
+            } else if !riders.is_empty() && seats.len() > 1 {
+                // A rider may change vehicles before the old list is refreshed.
+                let moved: std::collections::HashSet<_> = riders.into_iter().collect();
+                seats.retain(|id| !moved.contains(id));
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn dismount_player(&mut self) -> Option<Packet> {
+        let (vehicle, mut seats) = self.actors.ride.take()?;
+        seats.retain(|&id| id != self.player);
+        let mut w = Writer::new();
+        w.varint(vehicle);
+        w.varint(seats.len() as i32);
+        for id in seats {
+            w.varint(id);
+        }
+        Some(packet("set_passengers", w.data))
+    }
+
     fn player_info(&mut self, r: &mut Reader<'_>) -> Result<Packets> {
         let mut w = Writer::new();
         if self.p >= 761 {
@@ -434,10 +470,21 @@ impl Bridge {
                     r.count(65536)?
                 };
                 w.varint(n as i32);
+                let mut removed = std::collections::HashSet::new();
                 for _ in 0..n {
                     let id = entity_id(p, r)?;
                     self.actors.kinds.remove(&id);
+                    if self.actors.ride.is_some() {
+                        removed.insert(id);
+                    }
                     w.varint(id);
+                }
+                if let Some((vehicle, seats)) = &mut self.actors.ride {
+                    if removed.contains(vehicle) || removed.contains(&self.player) {
+                        self.actors.ride = None;
+                    } else {
+                        seats.retain(|id| !removed.contains(id));
+                    }
                 }
                 return Ok(one("entity_destroy", w));
             }

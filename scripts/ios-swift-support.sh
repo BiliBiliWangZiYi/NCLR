@@ -73,6 +73,7 @@ nclr_compile_ios_sources() {
         local swift_sources=("$ROOT/ios/NCLRSidebar.swift")
         if nclr_uses_swift_page_content "$source"; then
             swift_sources+=("$ROOT/ios/NCLRLauncherPageContent.swift" "$ROOT/ios/NCLRGameMenu.swift" "$ROOT/ios/NCLRHomeAppearance.swift")
+            swift_sources+=("$ROOT/ios/NCLRLauncherNotices.swift")
             swift_sources+=("$ROOT"/ios/NCLRMenu*.swift)
             swift_sources+=("$ROOT/ios/NCLRSemanticCore.swift" "$ROOT/ios/NCLRModelSettings.swift" "$ROOT/ios/NCLRSemanticReview.swift"
                 "$ROOT/ios/NCLRSemanticProgress.swift" "$ROOT/ios/NCLRConversionActivity.swift")

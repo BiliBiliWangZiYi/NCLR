@@ -73,6 +73,7 @@ if nclr_uses_swift_page_content "$MAIN_SOURCE"; then
     test -s "$ROOT/ios/NCLRLauncherPageContent.h"
     test -s "$ROOT/ios/NCLRLauncherPageContent.swift"
     test -s "$ROOT/ios/NCLRHomeAppearance.swift"
+    test -s "$ROOT/ios/NCLRLauncherNotices.swift"
     for unit in NCLRSemanticCore NCLRModelSettings NCLRSemanticProgress NCLRConversionActivity NCLRSemanticReview; do
         test -s "$ROOT/ios/$unit.swift"
     done
@@ -115,7 +116,8 @@ if nclr_uses_swift_page_content "$MAIN_SOURCE"; then
         grep -Fq "$marker" "$ROOT/ios/NCLRGameMenu.swift"
     done
     grep -Fq 'NCLRCommitGameMenu(home, menu)' "$MAIN_SOURCE"
-    grep -Fq 'horizon_ios_game_menu(NCLRStore.shared.javaNativeServer ? "activate-fabric" : "activate"' "$MAIN_SOURCE"
+    grep -Fq 'char *activeMenu = horizon_ios_game_menu(' "$MAIN_SOURCE"
+    grep -Fq 'NCLRStore.shared.javaNativeServer ? "activate-fabric" : "activate",' "$MAIN_SOURCE"
     test -s "$ROOT/ios/NCLRInstancePack.h"
     test -s "$ROOT/ios/NCLRInstancePack.m"
     grep -Fq 'NCLRCreateInstancePack' "$MAIN_SOURCE"

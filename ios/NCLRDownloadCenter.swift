@@ -56,6 +56,10 @@ private struct NCLRResource: Identifiable, Hashable {
     let downloads: Int64?
     let updatedAt: String?
     let gameVersions: [String]
+    var favorites: Int64?
+    var isHorizonOfficial: Bool?
+    var platforms: [String] = []
+    var publisher: NCLRCommunityMember?
 }
 
 private struct NCLRResourceVersion: Identifiable, Hashable {
@@ -88,6 +92,8 @@ private struct NCLRResourceDetails {
     let versions: [NCLRResourceVersion]
     let dependencies: [String]
     let sourceName: String
+    var maintainers: [NCLRCommunityMember] = []
+    var credits: [String] = []
 }
 
 private struct NCLRResourcePage {
@@ -102,6 +108,9 @@ private enum NCLRResourceSort: String, CaseIterable, Codable, Identifiable {
     case popular
     case updated
     case newest
+    case relevance
+    case favorites
+    case trending
 
     var id: String { rawValue }
     var title: String {
@@ -110,6 +119,9 @@ private enum NCLRResourceSort: String, CaseIterable, Codable, Identifiable {
         case .popular: "热门"
         case .updated: "最近更新"
         case .newest: "最新发布"
+        case .relevance: "相关度"
+        case .favorites: "收藏最多"
+        case .trending: "热门趋势"
         }
     }
 }
@@ -242,9 +254,12 @@ private enum NCLRResourceParsing {
             iconURL: communityMediaURL(raw["icon"]),
             projectURL: url(raw["sourceUrl"]),
             categoryName: category,
-            downloads: (raw["downloadRequests"] as? NSNumber)?.int64Value,
+            downloads: (raw["transfers"] as? NSNumber)?.int64Value,
             updatedAt: string(raw["updatedAt"]),
-            gameVersions: []
+            gameVersions: [],
+            favorites: (raw["favorites"] as? NSNumber)?.int64Value,
+            isHorizonOfficial: raw["official"] as? Bool,
+            platforms: strings(raw["platforms"]), publisher: NCLRCommunityMember(raw)
         )
     }
 
@@ -335,10 +350,243 @@ private enum NCLRResourceParsing {
     }
 }
 
+// The community translates its own public projects. Only send an ID and revision,
+// never the search query, author bio or arbitrary text from another source.
+private enum NCLRModTranslation {
+    enum Field: String { case summary, description }
+    static let preference = "NCLRDownloadCenterAutoTranslate"
+    static let defaultEnabled = true
+    static let cache: NSCache<NSURL, NSDictionary> = {
+        let cache = NSCache<NSURL, NSDictionary>()
+        cache.countLimit = 128
+        cache.totalCostLimit = 2 * 1024 * 1024
+        return cache
+    }()
+
+    static func endpoint(_ project: NCLRResource, field: Field) -> URL? {
+        guard project.kind == .mods, UUID(uuidString: project.id) != nil,
+              let url = NCLRResourceParsing.communityURL("translations/\(project.id)/zh/\(field.rawValue)"),
+              var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+        if let revision = project.updatedAt {
+            components.queryItems = [URLQueryItem(name: "v", value: revision)]
+        }
+        return components.url
+    }
+
+    static func needsTranslation(_ text: String, field: Field) -> Bool {
+        let range = NSRange(text.startIndex..., in: text)
+        // The server evaluates Markdown prose nodes individually.
+        if field == .description { return words.firstMatch(in: text, range: range) != nil }
+        let summary = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard summary.range(of: "^https?://", options: [.regularExpression, .caseInsensitive]) == nil else { return false }
+        return words.numberOfMatches(in: text, range: range) * 2 > han.numberOfMatches(in: text, range: range)
+    }
+
+    private static let words = try! NSRegularExpression(pattern: "[A-Za-z]{2,}")
+    private static let han = try! NSRegularExpression(pattern: #"\p{Han}"#)
+
+    static func entries(for url: URL) async throws -> [String: String] {
+        if let cached = cache.object(forKey: url as NSURL) as? [String: String] { return cached }
+        // Skip rows that disappear during a fast scroll or a search update.
+        try await Task.sleep(nanoseconds: 160_000_000)
+        try Task.checkCancellation()
+        let raw = try await NCLRHTTPClient.get(url, source: .community)
+        try Task.checkCancellation()
+        guard let pairs = NCLRResourceParsing.object(raw)?["entries"] as? [[String]] else {
+            throw NCLRAPIError.invalidResponse
+        }
+        var values: [String: String] = [:]
+        var cost = 0
+        for pair in pairs where pair.count == 2 {
+            let original = pair[0], translated = pair[1]
+            guard !original.isEmpty, !translated.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  original != translated else { continue }
+            values[original] = translated
+            cost += original.utf8.count + translated.utf8.count
+        }
+        // An upstream failure can be returned as the original text. Allow retries.
+        if !values.isEmpty, values.count == pairs.count, url.query != nil {
+            cache.setObject(values as NSDictionary, forKey: url as NSURL, cost: cost)
+        }
+        return values
+    }
+}
+
+// The website displays titleAuthor, but /mods/user/... is always keyed by username.
+// Free-form credits in authors are not community accounts.
+private struct NCLRCommunityMember: Identifiable, Hashable {
+    let username: String
+    let name: String
+    let avatar: URL?
+    var id: String { username }
+
+    init?(_ raw: [String: Any]) {
+        guard let username = NCLRResourceParsing.string(raw["username"]),
+              (3...32).contains(username.count), username.first?.isLetter == true || username.first?.isNumber == true,
+              username.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "-_".contains($0)) }) else { return nil }
+        self.username = username
+        name = NCLRResourceParsing.string(raw["titleAuthor"])
+            ?? NCLRResourceParsing.string(raw["displayName"]) ?? username
+        avatar = (raw["private"] as? NSNumber)?.boolValue == true ? nil
+            : NCLRResourceParsing.communityMediaURL(raw["avatar"])
+    }
+
+    var website: URL? {
+        guard let segment = NCLRResourceParsing.pathSegment(username) else { return nil }
+        return URL(string: "https://nclauncher.top/mods/user/\(segment)")
+    }
+}
+
+private struct NCLRPublicCollection: Identifiable, Hashable {
+    let id: String
+    let name: String
+    let summary: String?
+    let cover: URL?
+
+    init?(_ raw: [String: Any]) {
+        guard let id = NCLRResourceParsing.string(raw["id"]), UUID(uuidString: id) != nil,
+              let name = NCLRResourceParsing.string(raw["name"]),
+              (raw["public"] as? NSNumber)?.boolValue != false else { return nil }
+        self.id = id
+        self.name = name
+        summary = NCLRResourceParsing.string(raw["description"])
+        cover = NCLRResourceParsing.communityMediaURL(raw["cover"])
+    }
+}
+
+private struct NCLRProfileActivity: Identifiable {
+    let id: String
+    let kind: String
+    let date: String
+    let body: String?
+    let slug: String?
+    var count = 1
+
+    var title: String {
+        switch kind {
+        case "release": "发布了新模组"
+        case "version": "更新了版本"
+        case "development": "创作动态"
+        case "announcement": "作者公告"
+        case "admin": "管理员公告"
+        default: "分享"
+        }
+    }
+
+    static func parse(_ items: [[String: Any]]) -> [Self] {
+        var result: [Self] = []
+        for item in items {
+            guard let id = NCLRResourceParsing.string(item["id"]),
+                  let kind = NCLRResourceParsing.string(item["kind"]),
+                  let date = NCLRResourceParsing.string(item["createdAt"]) else { continue }
+            let body = NCLRResourceParsing.string(item["body"])
+            let slug = NCLRResourceParsing.string(item["slug"])
+            // Bulk releases can have identical timestamps and no public project link.
+            if body == nil, slug == nil, kind == "release" || kind == "version",
+               let last = result.last, last.kind == kind, last.body == nil, last.slug == nil,
+               last.date.prefix(10) == date.prefix(10) {
+                result[result.count - 1].count += 1
+            } else {
+                result.append(Self(id: id, kind: kind, date: date, body: body, slug: slug))
+            }
+        }
+        return result
+    }
+}
+
+private struct NCLRCommunityProfile {
+    let member: NCLRCommunityMember
+    let isPrivate: Bool
+    let developer: Bool
+    let background: URL?
+    let bio: String?
+    let joined: String?
+    let followers: Int
+    let following: Int
+    let projects: [NCLRResource]
+    let collections: [NCLRPublicCollection]
+    let activity: [NCLRProfileActivity]
+
+    init(_ raw: [String: Any], username: String) throws {
+        guard let account = NCLRCommunityMember(raw), account.username == username,
+              let privacy = raw["private"] as? NSNumber else { throw NCLRAPIError.invalidResponse }
+        isPrivate = privacy.boolValue
+        // Discard hidden fields even if an older server includes them.
+        let visible = isPrivate ? [:] : raw
+        member = account
+        developer = (visible["developer"] as? NSNumber)?.boolValue == true
+        background = NCLRResourceParsing.communityMediaURL(visible["background"])
+        bio = NCLRResourceParsing.string(visible["bio"])
+        joined = NCLRResourceParsing.string(visible["createdAt"])
+        followers = visible["followers"] as? Int ?? 0
+        following = visible["following"] as? Int ?? 0
+        projects = NCLRResourceParsing.objects(visible["projects"]).compactMap {
+            NCLRResourceParsing.communityResource($0, kind: .mods)
+        }
+        collections = NCLRResourceParsing.objects(visible["collections"]).compactMap(NCLRPublicCollection.init)
+        activity = NCLRProfileActivity.parse(NCLRResourceParsing.objects(visible["activity"]))
+    }
+
+    static func load(_ member: NCLRCommunityMember) async throws -> Self {
+        guard let segment = NCLRResourceParsing.pathSegment(member.username),
+              let url = NCLRResourceParsing.communityURL("users/\(segment)") else { throw NCLRAPIError.invalidURL }
+        let raw = try await NCLRHTTPClient.get(url, source: .community)
+        guard let body = NCLRResourceParsing.object(raw) else { throw NCLRAPIError.invalidResponse }
+        return try Self(body, username: member.username)
+    }
+}
+
+private enum NCLRCommunityDirectory: Hashable {
+    case followers(String), following(String), collection(NCLRPublicCollection)
+
+    var title: String {
+        switch self {
+        case .followers: "粉丝"
+        case .following: "关注"
+        case let .collection(value): value.name
+        }
+    }
+
+    struct Page {
+        let members: [NCLRCommunityMember]
+        let projects: [NCLRResource]
+        let hasMore: Bool
+    }
+
+    func load(page: Int) async throws -> Page {
+        let path: String
+        switch self {
+        case let .followers(username): path = "users/\(username)/followers"
+        case let .following(username): path = "users/\(username)/following"
+        case let .collection(value): path = "collections/\(value.id)"
+        }
+        guard let url = NCLRResourceParsing.communityURL("\(path)?page=\(page)&limit=24") else {
+            throw NCLRAPIError.invalidURL
+        }
+        let raw = try await NCLRHTTPClient.get(url, source: .community)
+        guard let body = NCLRResourceParsing.object(raw), body["page"] as? Int == page,
+              let items = body["items"] as? [[String: Any]], let more = body["hasMore"] as? Bool else {
+            throw NCLRAPIError.invalidResponse
+        }
+        if case .collection = self {
+            guard body["public"] as? Bool == true else { throw NCLRAPIError.invalidResponse }
+            return Page(members: [], projects: items.compactMap {
+                NCLRResourceParsing.communityResource($0, kind: .mods)
+            }, hasMore: more)
+        }
+        return Page(members: items.compactMap(NCLRCommunityMember.init), projects: [], hasMore: more)
+    }
+}
+
+private enum NCLRDownloadRoute: Hashable {
+    case resource(NCLRResource)
+    case profile(NCLRCommunityMember)
+    case directory(NCLRCommunityDirectory)
+}
+
 @MainActor
 private protocol NCLRResourceProvider {
-    func search(kind: NCLRResourceKind, query: String, category: String?,
-                gameVersion: String?, sort: NCLRResourceSort, page: Int) async throws -> NCLRResourcePage
+    func search(kind: NCLRResourceKind, criteria: NCLRCategoryPreferences, page: Int) async throws -> NCLRResourcePage
     func details(for resource: NCLRResource, gameVersion: String?) async throws -> NCLRResourceDetails
 }
 
@@ -346,29 +594,19 @@ private protocol NCLRResourceProvider {
 private final class NCLRCommunityProvider: NCLRResourceProvider {
     private static var cachedFilters: [NCLRResourceFilter] = []
     private static var filtersUpdatedAt = Date.distantPast
-    func search(kind: NCLRResourceKind, query: String, category: String?,
-                gameVersion: String?, sort: NCLRResourceSort, page: Int) async throws -> NCLRResourcePage {
-        var components = URLComponents(url: NCLRResourceParsing.communityURL("projects")!, resolvingAgainstBaseURL: false)!
-        var items = [URLQueryItem(name: "page", value: String(page + 1)),
-                     URLQueryItem(name: "limit", value: "24"),
-                     URLQueryItem(name: "sort", value: sort == .updated ? "updated" : "downloads")]
-        if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            items.append(URLQueryItem(name: "q", value: query))
+    func search(kind: NCLRResourceKind, criteria: NCLRCategoryPreferences, page: Int) async throws -> NCLRResourcePage {
+        let url = try criteria.communityURL(page: page)
+        async let categories = Self.categoryFilters()
+        let raw = try await NCLRHTTPClient.get(url, source: .community)
+        guard let body = raw as? [String: Any], let values = body["items"] as? [[String: Any]],
+              let hasMore = body["hasMore"] as? Bool, body["page"] as? Int == page else {
+            throw NCLRAPIError.invalidResponse
         }
-        if let category { items.append(URLQueryItem(name: "category", value: category)) }
-        if let gameVersion { items.append(URLQueryItem(name: "game", value: gameVersion)) }
-        components.queryItems = items
-        guard let url = components.url else { throw NCLRAPIError.invalidURL }
-        async let response = NCLRHTTPClient.get(url, source: .community)
-        let rawPage = try await response
-        guard let body = rawPage as? [String: Any] else { throw NCLRAPIError.invalidResponse }
-        let filters = try await Self.categoryFilters()
-        let values = NCLRResourceParsing.objects(body["items"])
+        // A failed category lookup must not hide a valid page of projects.
+        let filters = (try? await categories) ?? Self.cachedFilters
         return NCLRResourcePage(
             items: values.compactMap { NCLRResourceParsing.communityResource($0, kind: .mods) },
-            hasMore: (body["hasMore"] as? Bool) ?? false,
-            filters: filters,
-            gameVersions: ["26.3"]
+            hasMore: hasMore, filters: filters, gameVersions: []
         )
     }
 
@@ -398,17 +636,20 @@ private final class NCLRCommunityProvider: NCLRResourceProvider {
             NCLRResourceParsing.url(value) ?? NCLRResourceParsing.communityMediaURL(value)
         }
         let detailsResource = NCLRResource(
-            id: resource.id, slug: resource.slug, kind: .mods,
+            // Deep links can use a slug. Translations require the canonical project ID.
+            id: NCLRResourceParsing.string(project["id"]) ?? resource.id, slug: resource.slug, kind: .mods,
             name: NCLRResourceParsing.string(project["name"]) ?? resource.name,
             summary: NCLRResourceParsing.string(project["summary"]) ?? resource.summary,
-            author: NCLRResourceParsing.strings(project["authors"]).first ?? resource.author,
+            author: NCLRResourceParsing.string(project["titleAuthor"]) ?? NCLRResourceParsing.string(project["username"])
+                ?? NCLRResourceParsing.strings(project["authors"]).first ?? resource.author,
             iconURL: NCLRResourceParsing.communityMediaURL(project["icon"]),
             projectURL: NCLRResourceParsing.url(project["sourceUrl"])
                 ?? URL(string: "https://nclauncher.top/mods/project/\(resource.slug)"),
             categoryName: NCLRResourceParsing.string(project["category"]) ?? resource.categoryName,
-            downloads: (project["downloadRequests"] as? NSNumber)?.int64Value ?? resource.downloads,
+            downloads: (project["transfers"] as? NSNumber)?.int64Value ?? resource.downloads,
             updatedAt: NCLRResourceParsing.string(project["updatedAt"]) ?? resource.updatedAt,
-            gameVersions: Array(Set(versions.flatMap(\.gameVersions))).sorted()
+            gameVersions: Array(Set(versions.flatMap(\.gameVersions))).sorted(),
+            publisher: NCLRCommunityMember(project) ?? resource.publisher
         )
         let license = NCLRResourceParsing.string(project["license"])
         let dependencyAddress = NCLRResourceParsing.communityURL("projects/\(slug)/dependencies")
@@ -422,7 +663,12 @@ private final class NCLRCommunityProvider: NCLRResourceProvider {
         return NCLRResourceDetails(resource: detailsResource,
             description: NCLRResourceParsing.string(project["description"]) ?? detailsResource.summary,
             license: license, gallery: screenshots, versions: versions,
-            dependencies: dependencies, sourceName: "NCLR 模组社区")
+            dependencies: dependencies, sourceName: "NCLR 模组社区",
+            maintainers: NCLRResourceParsing.objects(projectBody["maintainers"])
+                .compactMap(NCLRCommunityMember.init).filter { $0.username != detailsResource.publisher?.username },
+            credits: NCLRResourceParsing.strings(project["authors"]).filter {
+                !$0.isEmpty && $0 != detailsResource.author && $0 != detailsResource.publisher?.username
+            })
     }
 
     private func versions(for slug: String) async throws -> [NCLRResourceVersion] {
@@ -450,9 +696,12 @@ private final class NCLRModrinthProvider: NCLRResourceProvider {
     private static var cachedVersions: [String: [String]] = [:]
     private static var optionsUpdatedAt: [String: Date] = [:]
 
-    func search(kind: NCLRResourceKind, query: String, category: String?,
-                gameVersion: String?, sort: NCLRResourceSort, page: Int) async throws -> NCLRResourcePage {
+    func search(kind: NCLRResourceKind, criteria: NCLRCategoryPreferences, page: Int) async throws -> NCLRResourcePage {
         guard let type = kind.modrinthProjectType else { throw NCLRAPIError.invalidProjectType }
+        let category = criteria.categoryID
+        let gameVersion = criteria.gameVersion
+        let query = criteria.searchText
+        let sort = criteria.resolvedSort(for: kind)
         var facets = [[String]]([["project_type:\(type)"]])
         if let category { facets.append(["categories:\(category)"]) }
         if let gameVersion { facets.append(["versions:\(gameVersion)"]) }
@@ -464,7 +713,7 @@ private final class NCLRModrinthProvider: NCLRResourceProvider {
             URLQueryItem(name: "facets", value: facetsString),
             URLQueryItem(name: "index", value: modrinthSort(sort)),
             URLQueryItem(name: "limit", value: "20"),
-            URLQueryItem(name: "offset", value: String(page * 20))
+            URLQueryItem(name: "offset", value: String((page - 1) * 20))
         ]
         guard let url = components.url else { throw NCLRAPIError.invalidURL }
         async let searchResponse = NCLRHTTPClient.get(url, source: .modrinth)
@@ -473,7 +722,7 @@ private final class NCLRModrinthProvider: NCLRResourceProvider {
         guard let body = rawSearch as? [String: Any] else { throw NCLRAPIError.invalidResponse }
         let hits = NCLRResourceParsing.objects(body["hits"])
             .compactMap { NCLRResourceParsing.modrinthResource($0, kind: kind) }
-        let offset = (body["offset"] as? NSNumber)?.intValue ?? page * 20
+        let offset = (body["offset"] as? NSNumber)?.intValue ?? (page - 1) * 20
         let total = (body["total_hits"] as? NSNumber)?.intValue ?? hits.count
         return NCLRResourcePage(items: hits, hasMore: offset + hits.count < total,
                                 filters: options.filters, gameVersions: options.gameVersions)
@@ -561,7 +810,8 @@ private final class NCLRModrinthProvider: NCLRResourceProvider {
 
     private func modrinthSort(_ sort: NCLRResourceSort) -> String {
         switch sort {
-        case .popular: "follows"
+        case .popular, .favorites: "follows"
+        case .relevance, .trending: "relevance"
         case .downloads: "downloads"
         case .updated: "updated"
         case .newest: "newest"
@@ -1550,22 +1800,70 @@ private extension Notification.Name {
     static let nclrResourcesDidChange = Notification.Name("NCLRResourcesDidChange")
 }
 
-private struct NCLRCategoryPreferences: Codable {
+private struct NCLRCategoryPreferences: Codable, Equatable {
     var searchText = ""
     var categoryID: String?
     var gameVersion: String?
-    var sort: NCLRResourceSort = .downloads
-    var lastVisibleID: String?
+    var sort: NCLRResourceSort?
+    var platform: String?
+    var api: String?
+    var nclr: String?
+    var author: String?
+    var tag: String?
+    var since: Date?
+
+    var trimmedQuery: String { searchText.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    func resolvedSort(for kind: NCLRResourceKind) -> NCLRResourceSort {
+        if let sort { return sort }
+        if kind != .mods { return .downloads }
+        return trimmedQuery.isEmpty ? .updated : .relevance
+    }
+
+    private var filters: [(String, String?)] {
+        [("category", categoryID), ("platform", platform), ("api", api), ("nclr", nclr),
+         ("game", gameVersion), ("author", author), ("tag", tag), ("since", since.map { date in
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.dateFormat = "yyyy-MM-dd"
+            return formatter.string(from: date)
+         })]
+    }
+
+    var filterItems: [URLQueryItem] {
+        filters.compactMap { key, value in
+            guard let value = value?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }
+            return URLQueryItem(name: key, value: value)
+        }
+    }
+
+    func communityURL(page: Int) throws -> URL {
+        guard let endpoint = NCLRResourceParsing.communityURL("projects"),
+              var components = URLComponents(url: endpoint, resolvingAgainstBaseURL: false) else {
+            throw NCLRAPIError.invalidURL
+        }
+        let order = resolvedSort(for: .mods)
+        var items = [URLQueryItem(name: "page", value: String(page)),
+                     URLQueryItem(name: "limit", value: "24"),
+                     URLQueryItem(name: "sort", value: order == .newest ? "new" : order.rawValue)]
+        if !trimmedQuery.isEmpty { items.append(URLQueryItem(name: "q", value: trimmedQuery)) }
+        components.queryItems = items + filterItems
+        // The community interprets unescaped plus signs as spaces.
+        components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        guard let url = components.url else { throw NCLRAPIError.invalidURL }
+        return url
+    }
 }
 
 private struct NCLRSearchCache {
     var items: [NCLRResource] = []
-    var page = 0
-    var hasMore = true
+    var page = 1
+    var hasMore = false
     var loaded = false
     var filters: [NCLRResourceFilter] = []
     var gameVersions: [String] = []
     var error: String?
+    var failedPage: Int?
 }
 
 @MainActor
@@ -1575,12 +1873,9 @@ private final class NCLRDownloadCenterModel: ObservableObject {
     }
 
     @Published private(set) var kind: NCLRResourceKind = .mods
-    @Published private(set) var items: [NCLRResource] = []
-    @Published private(set) var filters: [NCLRResourceFilter] = []
-    @Published private(set) var gameVersions: [String] = ["26.3"]
+    @Published private(set) var criteria = NCLRCategoryPreferences()
+    @Published private(set) var catalog = NCLRSearchCache()
     @Published private(set) var isLoading = false
-    @Published private(set) var hasMore = true
-    @Published private(set) var errorMessage: String?
     @Published private(set) var details: [String: NCLRResourceDetails] = [:]
     @Published private(set) var detailLoading = Set<String>()
     @Published private(set) var detailErrors: [String: String] = [:]
@@ -1588,15 +1883,10 @@ private final class NCLRDownloadCenterModel: ObservableObject {
     @Published private(set) var updateCheckMessage: String?
     @Published private(set) var isCheckingUpdates = false
     @Published var versionPickerResource: NCLRResource?
-    @Published var routeResource: NCLRResource?
-    @Published var routeToken = UUID()
+    @Published var navigationPath: [NCLRDownloadRoute] = []
     @Published var presentationError: String?
     @Published private(set) var associationRevision = 0
 
-    var searchText = ""
-    var categoryID: String?
-    var gameVersionFilter: String?
-    var sort: NCLRResourceSort = .downloads
     var gameHome = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?.path ?? ""
     var resourceHome: String?
     var gameVersion = "26.3"
@@ -1622,10 +1912,6 @@ private final class NCLRDownloadCenterModel: ObservableObject {
             }
         }
         preferences = loadedPreferences
-        for kind in NCLRResourceKind.allCases {
-            searches[kind] = NCLRSearchCache()
-        }
-        loadPreferences(for: kind)
     }
 
     func configure(gameHome: String, resourceHome: String?, gameVersion: String, initialCategory: Int,
@@ -1636,26 +1922,20 @@ private final class NCLRDownloadCenterModel: ObservableObject {
         if let initialKind = NCLRResourceKind(rawValue: initialCategory) {
             kind = initialKind
         }
-        loadPreferences(for: kind)
         restoreSearch(for: kind)
-        routeResource = nil
+        navigationPath = []
         if let route, let id = route["id"] as? String, !id.isEmpty {
             let resource = NCLRResource(
                 id: id, slug: id, kind: .mods, name: id, summary: "",
                 author: nil, iconURL: nil, projectURL: nil, categoryName: nil,
                 downloads: nil, updatedAt: nil, gameVersions: [])
-            routeResource = resource
+            navigationPath = [.resource(resource)]
             preferredVersions[id] = route["version"] as? String
-            routeToken = UUID()
         }
     }
 
     func activate() {
-        if searches[kind]?.loaded == true {
-            restoreSearch(for: kind)
-        } else {
-            scheduleSearch(immediate: true)
-        }
+        if !catalog.loaded && !isLoading { scheduleSearch(page: 1) }
         if shouldCheckUpdates { Task { await checkUpdates() } }
     }
 
@@ -1665,178 +1945,109 @@ private final class NCLRDownloadCenterModel: ObservableObject {
         return stored == nil || Date().timeIntervalSince(stored!) > 6 * 60 * 60
     }
 
-    func searchTextChanged(_ value: String) {
-        searchText = value
-        savePreferences(for: kind)
-        scheduleSearch(immediate: false)
+    var availableSorts: [NCLRResourceSort] {
+        kind == .mods ? [.relevance, .updated, .newest, .downloads, .favorites, .trending]
+                      : [.popular, .downloads, .updated, .newest]
     }
 
     func selectKind(_ value: NCLRResourceKind) {
         guard kind != value else { return }
         searchTask?.cancel()
         searchGeneration += 1
-        savePreferences(for: kind)
+        searches[kind] = catalog
         kind = value
-        loadPreferences(for: value)
         restoreSearch(for: value)
-        if searches[value]?.loaded != true { scheduleSearch(immediate: true) }
+        if !catalog.loaded { scheduleSearch(page: 1) }
     }
 
-    func selectFilter(_ value: String?) {
-        categoryID = value
-        savePreferences(for: kind)
-        scheduleSearch(immediate: true)
+    private func restoreSearch(for kind: NCLRResourceKind) {
+        criteria = preferences[kind] ?? NCLRCategoryPreferences()
+        if let sort = criteria.sort, !availableSorts.contains(sort) { criteria.sort = nil }
+        catalog = searches[kind] ?? NCLRSearchCache()
+        isLoading = false
     }
 
-    func selectGameVersion(_ value: String?) {
-        gameVersionFilter = value
-        savePreferences(for: kind)
-        scheduleSearch(immediate: true)
+    func searchTextChanged(_ text: String) {
+        var next = criteria
+        next.searchText = text
+        apply(next, debounce: true)
     }
 
-    func selectSort(_ value: NCLRResourceSort) {
-        sort = value
-        savePreferences(for: kind)
-        scheduleSearch(immediate: true)
+    func selectSort(_ sort: NCLRResourceSort) {
+        var next = criteria
+        next.sort = sort
+        apply(next)
     }
 
-    func rememberVisible(_ resource: NCLRResource) {
-        guard resource.kind == kind else { return }
-        var value = preferences[kind] ?? NCLRCategoryPreferences()
-        value.lastVisibleID = resource.id
-        preferences[kind] = value
-        persistPreferences()
+    func clearFilters() {
+        apply(NCLRCategoryPreferences(searchText: criteria.searchText, sort: criteria.sort))
     }
 
-    var lastVisibleID: String? { preferences[kind]?.lastVisibleID }
-    var supportsPopularSort: Bool { kind != .mods }
-    var availableSorts: [NCLRResourceSort] {
-        kind == .mods ? [.downloads, .updated] : [.popular, .downloads, .updated, .newest]
-    }
-
-    func loadMore() {
-        guard hasMore, !isLoading else { return }
-        scheduleSearch(immediate: true, reset: false)
-    }
-
-    func retrySearch() { scheduleSearch(immediate: true) }
-    func refreshCurrentPage() async { await performSearch(reset: true, generation: nextSearchGeneration()) }
-
-    func openResource(_ resource: NCLRResource) {
-        routeResource = resource
-        routeToken = UUID()
-    }
-
-    private func nextSearchGeneration() -> Int {
-        searchTask?.cancel()
-        searchGeneration += 1
-        return searchGeneration
-    }
-
-    private func scheduleSearch(immediate: Bool, reset: Bool = true) {
-        searchTask?.cancel()
-        searchGeneration += 1
-        let generation = searchGeneration
-        if reset {
-            errorMessage = nil
-            if var cache = searches[kind] {
-                cache.items = []
-                cache.page = 0
-                cache.hasMore = true
-                cache.loaded = false
-                cache.error = nil
-                searches[kind] = cache
-                items = []
-            }
-        }
-        searchTask = Task {
-            if !immediate { try? await Task.sleep(nanoseconds: 350_000_000) }
-            guard !Task.isCancelled else { return }
-            await performSearch(reset: reset, generation: generation)
-        }
-    }
-
-    private func performSearch(reset: Bool, generation: Int) async {
-        guard generation == searchGeneration else { return }
-        isLoading = true
-        errorMessage = nil
-        let selectedKind = kind
-        let page = reset ? 0 : (searches[selectedKind]?.page ?? 0) + 1
-        do {
-            let provider: any NCLRResourceProvider = selectedKind == .mods ? community : modrinth
-            let response = try await provider.search(
-                kind: selectedKind, query: searchText, category: categoryID,
-                gameVersion: gameVersionFilter, sort: sort, page: page)
-            guard generation == searchGeneration, selectedKind == kind else { return }
-            var cache = searches[selectedKind] ?? NCLRSearchCache()
-            if reset {
-                cache.items = response.items
-                cache.page = 0
-            } else {
-                var known = Set(cache.items.map(\.id))
-                cache.items.append(contentsOf: response.items.filter { known.insert($0.id).inserted })
-                cache.page = page
-            }
-            cache.hasMore = response.hasMore
-            cache.loaded = true
-            cache.filters = response.filters
-            cache.gameVersions = Array(Set(response.gameVersions + [gameVersion])).sorted(by: versionDescending)
-            cache.error = nil
-            searches[selectedKind] = cache
-            items = cache.items
-            hasMore = cache.hasMore
-            filters = cache.filters
-            gameVersions = cache.gameVersions
-        } catch {
-            guard generation == searchGeneration, selectedKind == kind else { return }
-            errorMessage = error.localizedDescription
-            var cache = searches[selectedKind] ?? NCLRSearchCache()
-            cache.error = error.localizedDescription
-            searches[selectedKind] = cache
-        }
-        if generation == searchGeneration, selectedKind == kind { isLoading = false }
-    }
-
-    private func versionDescending(_ lhs: String, _ rhs: String) -> Bool {
-        lhs.localizedStandardCompare(rhs) == .orderedDescending
-    }
-
-    private func savePreferences(for kind: NCLRResourceKind) {
-        var value = preferences[kind] ?? NCLRCategoryPreferences()
-        value.searchText = searchText
-        value.categoryID = categoryID
-        value.gameVersion = gameVersionFilter
-        value.sort = sort
-        preferences[kind] = value
-        persistPreferences()
-    }
-
-    private func persistPreferences() {
+    func apply(_ next: NCLRCategoryPreferences, debounce: Bool = false) {
+        guard next != criteria else { return }
+        criteria = next
+        preferences[kind] = next
         let serializable = Dictionary(uniqueKeysWithValues: preferences.map { (String($0.key.rawValue), $0.value) })
         if let data = try? JSONEncoder().encode(serializable) {
             UserDefaults.standard.set(data, forKey: "NCLRDownloadCenterFilters")
         }
+        catalog = NCLRSearchCache(filters: catalog.filters, gameVersions: catalog.gameVersions)
+        scheduleSearch(page: 1, debounce: debounce)
     }
 
-    private func loadPreferences(for kind: NCLRResourceKind) {
-        let value = preferences[kind] ?? NCLRCategoryPreferences()
-        searchText = value.searchText
-        categoryID = value.categoryID
-        gameVersionFilter = value.gameVersion
-        sort = value.sort
-        if kind == .mods && ![NCLRResourceSort.downloads, .updated].contains(sort) {
-            sort = .downloads
+    func turnPage(_ step: Int) {
+        guard !isLoading, (step == -1 && catalog.page > 1) || (step == 1 && catalog.hasMore) else { return }
+        scheduleSearch(page: catalog.page + step)
+    }
+
+    func dismissPageError() { catalog.error = nil }
+
+    func retrySearch() { scheduleSearch(page: catalog.failedPage ?? catalog.page) }
+
+    func refreshCurrentPage() async {
+        scheduleSearch(page: catalog.page)
+        await searchTask?.value
+    }
+
+    func openResource(_ resource: NCLRResource) {
+        navigationPath.append(.resource(resource))
+    }
+
+    private func scheduleSearch(page: Int, debounce: Bool = false) {
+        searchTask?.cancel()
+        searchGeneration += 1
+        let generation = searchGeneration
+        isLoading = true
+        catalog.error = nil
+        catalog.failedPage = nil
+        searchTask = Task {
+            if debounce { try? await Task.sleep(nanoseconds: 350_000_000) }
+            guard !Task.isCancelled, generation == searchGeneration else { return }
+            await performSearch(page: page, generation: generation)
         }
     }
 
-    private func restoreSearch(for kind: NCLRResourceKind) {
-        let cache = searches[kind] ?? NCLRSearchCache()
-        items = cache.items
-        hasMore = cache.hasMore
-        filters = cache.filters
-        gameVersions = Array(Set(cache.gameVersions + [gameVersion])).sorted(by: versionDescending)
-        errorMessage = cache.error
-        isLoading = false
+    private func performSearch(page: Int, generation: Int) async {
+        defer { if generation == searchGeneration { isLoading = false } }
+        do {
+            let provider: any NCLRResourceProvider = kind == .mods ? community : modrinth
+            let response = try await provider.search(kind: kind, criteria: criteria, page: page)
+            guard generation == searchGeneration else { return }
+            // Keep the visible page intact until the requested page has arrived.
+            if response.items.isEmpty && page > catalog.page {
+                catalog.hasMore = false
+                return
+            }
+            let versions = Set(response.gameVersions + [gameVersion]).sorted {
+                $0.localizedStandardCompare($1) == .orderedDescending
+            }
+            catalog = NCLRSearchCache(items: response.items, page: page, hasMore: response.hasMore,
+                                      loaded: true, filters: response.filters, gameVersions: versions)
+        } catch {
+            guard generation == searchGeneration else { return }
+            catalog.error = error.localizedDescription
+            catalog.failedPage = page
+        }
     }
 
     func detail(for resource: NCLRResource) -> NCLRResourceDetails? { details[resource.id] }
@@ -1849,7 +2060,7 @@ private final class NCLRDownloadCenterModel: ObservableObject {
         detailErrors.removeValue(forKey: resource.id)
         do {
             let provider: any NCLRResourceProvider = resource.kind == .mods ? community : modrinth
-            let result = try await provider.details(for: resource, gameVersion: gameVersionFilter)
+            let result = try await provider.details(for: resource, gameVersion: criteria.gameVersion)
             details[resource.id] = result
         } catch {
             detailErrors[resource.id] = error.localizedDescription
@@ -2103,12 +2314,7 @@ private final class NCLRDownloadCenterModel: ObservableObject {
 
     private func publishedDate(_ value: String?) -> Date? {
         guard let value else { return nil }
-        let fractional = ISO8601DateFormatter()
-        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = fractional.date(from: value) { return date }
-        let standard = ISO8601DateFormatter()
-        standard.formatOptions = [.withInternetDateTime]
-        return standard.date(from: value)
+        return fractionalTimestamp.date(from: value) ?? standardTimestamp.date(from: value)
     }
 }
 
@@ -2166,15 +2372,119 @@ final class NCLRDownloadCenterController: UIViewController {
     }
 }
 
+// The download center hosts a UIKit button in both the navigation bar and search row.
+private struct NCLRTranslationControl: UIViewRepresentable {
+    let palette: NCLRAccountPalette
+    var inline = false
+    @AppStorage(NCLRModTranslation.preference) private var enabled = NCLRModTranslation.defaultEnabled
+
+    func makeUIView(context: Context) -> NCLRTranslationButton {
+        let button = NCLRTranslationButton(type: .custom)
+        button.accessibilityLabel = "自动翻译"
+        button.addTarget(button, action: #selector(NCLRTranslationButton.toggleTranslation), for: .primaryActionTriggered)
+        return button
+    }
+
+    func updateUIView(_ button: NCLRTranslationButton, context: Context) {
+        button.apply(enabled: enabled, inline: inline, accent: UIColor(palette.accent),
+                     foreground: UIColor(palette.foreground), surface: palette.surfaceColor)
+    }
+}
+
+private final class NCLRTranslationButton: UIButton {
+    @objc func toggleTranslation() {
+        // A retained toolbar can outlive its original view binding. Read the
+        // shared preference at tap time, including changes made on other pages.
+        let defaults = UserDefaults.standard
+        let key = NCLRModTranslation.preference
+        let current = defaults.object(forKey: key) as? Bool ?? NCLRModTranslation.defaultEnabled
+        defaults.set(!current, forKey: key)
+    }
+
+    override var intrinsicContentSize: CGSize {
+        CGSize(width: max(80, super.intrinsicContentSize.width), height: 44)
+    }
+
+    func apply(enabled: Bool, inline: Bool, accent: UIColor, foreground: UIColor, surface: UIColor) {
+        accessibilityValue = enabled ? "已开启" : "已关闭"
+        accessibilityHint = enabled ? "切换到原文" : "将模组简介和项目介绍翻译为中文"
+
+        var style = UIButton.Configuration.plain()
+        style.title = enabled ? "译文" : "原文"
+        let font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(
+            for: .systemFont(ofSize: 14, weight: .semibold), maximumPointSize: 18, compatibleWith: traitCollection)
+        style.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+            var result = attributes
+            result.font = font
+            return result
+        }
+        let ink = enabled ? surface : foreground
+        let symbol = UIImage.SymbolConfiguration(pointSize: font.pointSize + 1, weight: .medium)
+        let icon = UIImage(systemName: "translate", withConfiguration: symbol)
+            ?? UIImage(systemName: "character.bubble", withConfiguration: symbol)
+        // The navigation bar's default tint loses contrast against the active button.
+        style.image = icon?.withTintColor(ink, renderingMode: .alwaysOriginal)
+        style.imagePadding = 5
+        style.contentInsets = .init(top: 0, leading: 12, bottom: 0, trailing: 12)
+        style.baseForegroundColor = ink
+        style.background.backgroundColor = enabled ? accent : (inline ? surface : .clear)
+        style.background.backgroundInsets = .init(top: inline ? 0 : 5, leading: 0, bottom: inline ? 0 : 5, trailing: 0)
+        style.background.cornerRadius = 14
+        style.cornerStyle = inline ? .fixed : .capsule
+        configuration = style
+    }
+}
+
+private struct NCLRProjectText: View {
+    let project: NCLRResource
+    let description: String?
+    @AppStorage(NCLRModTranslation.preference) private var enabled = NCLRModTranslation.defaultEnabled
+    @State private var result: (url: URL, entries: [String: String])?
+
+    init(_ project: NCLRResource, description: String? = nil) {
+        self.project = project
+        self.description = description
+    }
+
+    var body: some View {
+        let field: NCLRModTranslation.Field = description == nil ? .summary : .description
+        let url = enabled ? NCLRModTranslation.endpoint(project, field: field) : nil
+        let entries = url != nil && result?.url == url ? result?.entries ?? [:] : [:]
+        Group {
+            if let description {
+                NCLRMarkdownText(description, translations: entries)
+            } else {
+                Text(entries[project.summary.trimmingCharacters(in: .whitespacesAndNewlines)] ?? project.summary)
+            }
+        }
+        .task(id: url) {
+            guard let url, result?.url != url,
+                  NCLRModTranslation.needsTranslation(description ?? project.summary, field: field),
+                  let values = try? await NCLRModTranslation.entries(for: url),
+                  !Task.isCancelled, !values.isEmpty else { return }
+            result = (url, values)
+        }
+    }
+}
+
 private struct NCLRDownloadCenterView: View {
     @ObservedObject var model: NCLRDownloadCenterModel
     let palette: NCLRAccountPalette
     @ObservedObject private var taskStore = NCLRDownloadTaskStore.shared
-    @State private var routeActive = false
+    @State private var showFilters = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var catalogWidth: CGFloat = 0
+
+    private var inlineTranslation: Bool {
+        model.kind == .mods && (catalogWidth < 530 || typeSize >= .xxLarge)
+    }
 
     var body: some View {
         navigation
         .tint(palette.accent)
+        .sheet(isPresented: $showFilters) {
+            NCLRCatalogFilters(model: model, draft: model.criteria).tint(palette.accent)
+        }
         .sheet(item: $model.versionPickerResource) { resource in
             NCLRVersionPickerView(resource: resource, model: model, palette: palette)
         }
@@ -2184,13 +2494,7 @@ private struct NCLRDownloadCenterView: View {
                   message: Text(model.presentationError ?? "请稍后重试。"),
                   dismissButton: .default(Text("好")))
         }
-        .onAppear {
-            model.activate()
-            if model.routeResource != nil { routeActive = true }
-        }
-        .onChange(of: model.routeToken) { _ in
-            if model.routeResource != nil { routeActive = true }
-        }
+        .onAppear { model.activate() }
         .onReceive(NotificationCenter.default.publisher(for: .nclrResourcesDidChange)) { _ in
             model.refreshAssociations()
         }
@@ -2198,54 +2502,46 @@ private struct NCLRDownloadCenterView: View {
 
     @ViewBuilder private var navigation: some View {
         if #available(iOS 16, *) {
-            NavigationStack {
-                browser
-                    .navigationDestination(isPresented: $routeActive) { routedDetail }
+            NavigationStack(path: $model.navigationPath) {
+                browser.navigationDestination(for: NCLRDownloadRoute.self) { route in
+                    NCLRDownloadDestination(route: route, model: model, palette: palette)
+                }
             }
         } else {
             NavigationView {
-                browser.background {
-                    NavigationLink(destination: routedDetail, isActive: $routeActive) { EmptyView() }
-                        .frame(width: 0, height: 0)
-                        .hidden()
-                }
+                browser.modifier(NCLRLegacyDownloadLink(depth: 0, model: model, palette: palette))
             }
             .navigationViewStyle(.stack)
         }
     }
 
     @ViewBuilder private var browser: some View {
+        let title = ToolbarItem(placement: .navigationBarLeading) {
+            Text("下载").font(.headline).dynamicTypeSize(...DynamicTypeSize.xxxLarge).fixedSize()
+                .accessibilityAddTraits(.isHeader)
+        }
         if #available(iOS 27.1, *) {
-            resourceBrowser.toolbarVerticalBehavior(.disabled)
+            resourceBrowser.toolbar { title.sharedBackgroundVisibility(.hidden) }
+                .toolbarVerticalBehavior(.disabled)
+        } else if #available(iOS 26, *) {
+            resourceBrowser.toolbar { title.sharedBackgroundVisibility(.hidden) }
         } else {
-            resourceBrowser
+            resourceBrowser.toolbar { title }
         }
     }
 
-    private var searchPlacement: SearchFieldPlacement {
-        if #available(iOS 26, *) { return .toolbar }
-        return .navigationBarDrawer(displayMode: .automatic)
-    }
-
     private var resourceBrowser: some View {
-        resourceList
+        NCLRResourceCatalog(model: model, palette: palette, inlineTranslation: inlineTranslation)
+        .background {
+            GeometryReader { geometry in
+                Color.clear.onAppear { catalogWidth = geometry.size.width }
+                    .onChange(of: geometry.size.width) { catalogWidth = $0 }
+            }
+        }
         .background { palette.canvas.ignoresSafeArea() }
         .navigationTitle("下载")
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: Binding(get: { model.searchText }, set: model.searchTextChanged),
-                    placement: searchPlacement,
-                    prompt: "搜索名称、作者或标签")
         .toolbar {
-            let title = ToolbarItem(placement: .navigationBarLeading) {
-                Text("下载")
-                    .font(.headline)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            if #available(iOS 26, *) {
-                title.sharedBackgroundVisibility(.hidden)
-            } else {
-                title
-            }
             ToolbarItem(placement: .principal) {
                 Picker("资源类型", selection: Binding(get: { model.kind }, set: model.selectKind)) {
                     ForEach(NCLRResourceKind.allCases) { kind in
@@ -2255,7 +2551,8 @@ private struct NCLRDownloadCenterView: View {
                 .pickerStyle(.segmented)
             }
             ToolbarItemGroup(placement: .navigationBarTrailing) {
-                filterMenu
+                if model.kind == .mods && !inlineTranslation { NCLRTranslationControl(palette: palette).fixedSize() }
+                filterButton
                 NavigationLink(destination: NCLRDownloadTasksView(model: model, palette: palette)) {
                     Image(systemName: "arrow.down.to.line.compact")
                 }
@@ -2268,193 +2565,631 @@ private struct NCLRDownloadCenterView: View {
                     }
                 }
             }
-            if #available(iOS 26, *) {
-                DefaultToolbarItem(kind: .search, placement: .bottomBar)
-            }
         }
     }
 
-    @ViewBuilder private var routedDetail: some View {
-        if let resource = model.routeResource {
+    private var filterButton: some View {
+        let count = model.criteria.filterItems.count
+        return Button { showFilters = true } label: {
+            Image(systemName: count == 0 ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+        }
+        .tint(count > 0 ? palette.accent : palette.foreground)
+        .accessibilityLabel("筛选")
+        .accessibilityValue(count == 0 ? "未筛选" : "已应用 \(count) 项")
+    }
+}
+
+private struct NCLRDownloadDestination: View {
+    let route: NCLRDownloadRoute
+    @ObservedObject var model: NCLRDownloadCenterModel
+    let palette: NCLRAccountPalette
+
+    @ViewBuilder var body: some View {
+        switch route {
+        case let .resource(resource):
             NCLRResourceDetailView(resource: resource, model: model, palette: palette)
+        case let .profile(member):
+            NCLRProfileView(member: member, model: model, palette: palette)
+        case let .directory(directory):
+            NCLRDirectoryView(directory: directory, model: model, palette: palette)
+        }
+    }
+}
+
+// Keep the same back stack on iOS 15, including author → project → maintainer.
+private struct NCLRLegacyDownloadLink: ViewModifier {
+    let depth: Int
+    @ObservedObject var model: NCLRDownloadCenterModel
+    let palette: NCLRAccountPalette
+
+    func body(content: Content) -> some View {
+        content.background {
+            NavigationLink(isActive: Binding(
+                get: { model.navigationPath.count > depth },
+                set: { active in
+                    if !active, model.navigationPath.count > depth {
+                        model.navigationPath.removeSubrange(depth...)
+                    }
+                }
+            )) {
+                if model.navigationPath.indices.contains(depth) {
+                    NCLRDownloadDestination(route: model.navigationPath[depth], model: model, palette: palette)
+                        .modifier(NCLRLegacyDownloadLink(depth: depth + 1, model: model, palette: palette))
+                }
+            } label: { EmptyView() }
+            .frame(width: 0, height: 0).hidden()
+        }
+    }
+}
+
+private struct NCLRCatalogFilters: View {
+    @ObservedObject var model: NCLRDownloadCenterModel
+    @State var draft: NCLRCategoryPreferences
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationView {
+            Form {
+                Section {
+                    Picker("分类", selection: $draft.categoryID) {
+                        Text("全部分类").tag(nil as String?)
+                        if let id = draft.categoryID, !model.catalog.filters.contains(where: { $0.id == id }) {
+                            Text(id).tag(Optional(id))
+                        }
+                        ForEach(model.catalog.filters) { filter in
+                            Text(filter.name).tag(Optional(filter.id))
+                        }
+                    }
+                    if model.kind == .mods {
+                        Picker("平台", selection: $draft.platform) {
+                            Text("任意平台").tag(nil as String?)
+                            ForEach(NCLRCatalogPlatform.allCases, id: \.self) { platform in
+                                Text(platform.title).tag(Optional(platform.rawValue))
+                            }
+                        }
+                    } else {
+                        Picker("游戏版本", selection: $draft.gameVersion) {
+                            Text("全部版本").tag(nil as String?)
+                            if let version = draft.gameVersion, !model.catalog.gameVersions.contains(version) {
+                                Text(version).tag(Optional(version))
+                            }
+                            ForEach(model.catalog.gameVersions, id: \.self) { version in
+                                Text(version).tag(Optional(version))
+                            }
+                        }
+                    }
+                }
+                if model.kind == .mods {
+                    Section("兼容性") {
+                        field("Horizon API", $draft.api)
+                        field("NCLR 版本", $draft.nclr)
+                        field("游戏版本", $draft.gameVersion)
+                    }
+                    Section("发布信息") {
+                        field("作者用户名", $draft.author)
+                        field("标签", $draft.tag)
+                        Toggle("限定发布日期", isOn: Binding(
+                            get: { draft.since != nil }, set: { draft.since = $0 ? Date() : nil }
+                        ))
+                        if let since = draft.since {
+                            DatePicker("起始日期", selection: Binding(
+                                get: { draft.since ?? since }, set: { draft.since = $0 }
+                            ), in: ...Date(), displayedComponents: .date)
+                        }
+                    }
+                }
+                Button("清除筛选") {
+                    draft = NCLRCategoryPreferences(searchText: draft.searchText, sort: draft.sort)
+                }
+            }
+            .navigationTitle("筛选\(model.kind.title)")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("应用") { model.apply(draft); dismiss() }
+                }
+            }
+        }
+        .navigationViewStyle(.stack)
+    }
+
+    private func field(_ name: String, _ value: Binding<String?>) -> some View {
+        HStack {
+            Text(name)
+            TextField("不限", text: Binding(get: { value.wrappedValue ?? "" },
+                                         set: { value.wrappedValue = $0.isEmpty ? nil : $0 }))
+                .accessibilityLabel(name)
+                .multilineTextAlignment(.trailing)
+                .textInputAutocapitalization(.never)
+                .disableAutocorrection(true)
+        }
+    }
+}
+
+private enum NCLRCatalogPlatform: String, CaseIterable {
+    case ios, ipados, macos, linux, windows, android
+
+    var title: String {
+        switch self {
+        case .ios: "iOS"
+        case .ipados: "iPadOS"
+        case .macos: "macOS"
+        case .linux: "Linux"
+        case .windows: "Windows"
+        case .android: "Android"
+        }
+    }
+}
+
+private struct NCLRResourceCatalog: View {
+    @ObservedObject var model: NCLRDownloadCenterModel
+    let palette: NCLRAccountPalette
+    let inlineTranslation: Bool
+    @AppStorage("NCLRDownloadCenterGrid") private var grid = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @FocusState private var searching: Bool
+
+    var body: some View {
+        GeometryReader { geometry in
+            let width = geometry.size.width
+            let canTile = width >= 480 && typeSize < .xxLarge
+            let columns = grid && canTile ? min(3, Int(width / 240)) : 1
+            ScrollViewReader { proxy in
+                List {
+                    tools(width: width, canTile: canTile)
+                        .id("catalog-top")
+                        .catalogRow()
+                    if model.catalog.items.isEmpty {
+                        status
+                            .catalogRow()
+                    } else {
+                        results(columns: columns, stacked: columns > 1 || width < 480 || typeSize >= .xxLarge)
+                    }
+                    if model.catalog.page > 1 || model.catalog.hasMore {
+                        pager(compact: false)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 8)
+                            .catalogRow()
+                    }
+                }
+                .listStyle(.plain)
+                .nclrLauncherScrollBackground()
+                .refreshable { await model.refreshCurrentPage() }
+                .onChange(of: model.catalog.page) { _ in proxy.scrollTo("catalog-top", anchor: .top) }
+                .onChange(of: model.kind) { _ in
+                    searching = false
+                    proxy.scrollTo("catalog-top", anchor: .top)
+                }
+                .onChange(of: grid) { _ in proxy.scrollTo("catalog-top", anchor: .top) }
+                .alert("加载失败", isPresented: Binding(
+                    get: { !model.catalog.items.isEmpty && model.catalog.error != nil },
+                    set: { if !$0 { model.dismissPageError() } }
+                )) {
+                    Button("重试") { model.retrySearch() }
+                    Button("取消", role: .cancel) {}
+                } message: {
+                    Text(model.catalog.error ?? "")
+                }
+            }
         }
     }
 
-    private var filterMenu: some View {
-        let selectedCategory = model.filters.first { $0.id == model.categoryID }?.name
-        let versions = model.gameVersions.prefix(80)
-        let hasFilters = model.categoryID != nil || model.gameVersionFilter != nil || model.sort != .downloads
+    private func tools(width: CGFloat, canTile: Bool) -> some View {
+        let compact = inlineTranslation || width < 410 || typeSize >= .xxLarge || (canTile && width < 540)
+        return VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass").font(.system(size: 16))
+                        .foregroundStyle(palette.secondary).accessibilityHidden(true)
+                    TextField(model.kind == .mods ? "搜索模组、作者或 ID" : "搜索\(model.kind.title)",
+                              text: Binding(get: { model.criteria.searchText }, set: model.searchTextChanged))
+                        .focused($searching)
+                        .textInputAutocapitalization(.never)
+                        .disableAutocorrection(true)
+                        .submitLabel(.search)
+                        .onSubmit { searching = false }
+                    if !model.criteria.searchText.isEmpty {
+                        Button { model.searchTextChanged("") } label: {
+                            Image(systemName: "xmark.circle.fill").font(.system(size: 17))
+                                .foregroundStyle(palette.secondary)
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityLabel("清空搜索")
+                    }
+                }
+                .padding(.leading, 12)
+                .frame(minHeight: 44)
+                .background(palette.surface, in: RoundedRectangle(cornerRadius: 14))
+                if inlineTranslation {
+                    NCLRTranslationControl(palette: palette, inline: true).fixedSize()
+                }
+                sortMenu(compact: compact)
+                if canTile && !inlineTranslation && !searching && (model.catalog.page > 1 || model.catalog.hasMore) {
+                    pager(compact: true)
+                        .background(palette.surface, in: RoundedRectangle(cornerRadius: 14))
+                }
+                if canTile {
+                    HStack(spacing: 0) {
+                        layoutButton(false)
+                        layoutButton(true)
+                    }
+                    .background(palette.surface, in: RoundedRectangle(cornerRadius: 14))
+                }
+            }
+            .buttonStyle(.plain)
+            .font(.subheadline)
+            if !model.criteria.filterItems.isEmpty {
+                HStack {
+                    Text(filterSummary).font(.footnote).lineLimit(2)
+                    Spacer()
+                    Button("清除筛选", action: model.clearFilters)
+                        .font(.footnote.weight(.semibold))
+                        .frame(minHeight: 44).buttonStyle(.borderless)
+                }
+            }
+        }
+        .padding(.top, 4)
+    }
 
+    private var filterSummary: String {
+        let category = model.catalog.filters.first { $0.id == model.criteria.categoryID }
+        return model.criteria.filterItems.compactMap { item -> String? in
+            guard let value = item.value else { return nil }
+            switch item.name {
+            case "category": return category?.name ?? value
+            case "platform": return NCLRCatalogPlatform(rawValue: value)?.title ?? value
+            case "api": return "Horizon " + value
+            case "nclr": return "NCLR " + value
+            case "game": return "Minecraft " + value
+            case "author": return "@" + value
+            case "tag": return "#" + value
+            case "since": return value + " 起"
+            default: return value
+            }
+        }.joined(separator: " · ")
+    }
+
+    private func sortMenu(compact: Bool) -> some View {
+        let sort = model.criteria.resolvedSort(for: model.kind)
         return Menu {
-            Picker("分类", selection: Binding(get: { model.categoryID }, set: model.selectFilter)) {
-                Text("全部分类").tag(nil as String?)
-                if let category = model.categoryID, selectedCategory == nil {
-                    Text(category).tag(Optional(category))
-                }
-                ForEach(model.filters) { filter in
-                    Text(filter.name).tag(Optional(filter.id))
-                }
-            }
-            Picker("游戏版本", selection: Binding(get: { model.gameVersionFilter }, set: model.selectGameVersion)) {
-                Text("全部版本").tag(nil as String?)
-                if let version = model.gameVersionFilter, !versions.contains(version) {
-                    Text(version).tag(Optional(version))
-                }
-                ForEach(versions, id: \.self) { version in
-                    Text(version).tag(Optional(version))
-                }
-            }
-            Picker("排序", selection: Binding(get: { model.sort }, set: model.selectSort)) {
-                ForEach(model.availableSorts) { sort in
-                    Text(sort.title).tag(sort)
+            Picker("排序", selection: Binding(get: { model.criteria.resolvedSort(for: model.kind) },
+                                             set: model.selectSort)) {
+                ForEach(model.availableSorts) { option in
+                    Text(sortTitle(option)).tag(option)
                 }
             }
         } label: {
-            Label("筛选与排序", systemImage: "line.3.horizontal.decrease.circle")
-                .labelStyle(.iconOnly)
+            HStack(spacing: 6) {
+                Image(systemName: "arrow.up.arrow.down").font(.system(size: 16, weight: .medium))
+                if !compact { Text(sortTitle(sort)).fontWeight(.medium).lineLimit(1) }
+            }
+            .padding(.horizontal, compact ? 0 : 12)
+            .frame(minWidth: 44, minHeight: 44)
+            .background(palette.surface, in: RoundedRectangle(cornerRadius: 14))
         }
-        .pickerStyle(.menu)
-        .tint(hasFilters ? palette.accent : palette.foreground)
-        .accessibilityValue([
-            selectedCategory ?? model.categoryID ?? "全部分类",
-            model.gameVersionFilter ?? "全部版本",
-            model.sort.title,
-        ].joined(separator: "，"))
+        .fixedSize()
+        .accessibilityLabel("排序")
+        .accessibilityValue(sortTitle(sort))
     }
 
-    private var resourceList: some View {
-        let paginationIDs = Set(model.items.suffix(5).map(\.id))
-        return List {
-            Section {
-                if model.isLoading && model.items.isEmpty {
-                    HStack { Spacer(); ProgressView("正在加载资源…"); Spacer() }
-                        .listRowSeparator(.hidden)
-                        .listRowBackground(palette.surface)
-                }
-                if let error = model.errorMessage, model.items.isEmpty {
-                    VStack(spacing: 12) {
-                        Text(error).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                        Button("重试") { model.retrySearch() }.buttonStyle(.borderedProminent)
-                    }
-                    .frame(maxWidth: .infinity).padding(.vertical, 30)
-                    .listRowSeparator(.hidden)
-                    .listRowBackground(palette.surface)
-                }
-                if !model.isLoading && model.items.isEmpty && model.errorMessage == nil {
-                    Text("没有找到资源。")
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                        .padding(.vertical, 28)
-                        .listRowSeparator(.hidden)
-                        .listRowBackground(palette.surface)
-                }
-                ForEach(model.items) { resource in
-                    NCLRResourceRow(
-                        resource: resource, installedText: model.installedSummary(for: resource),
-                        palette: palette, onOpen: { model.openResource(resource) },
-                        onDownload: { model.showVersions(for: resource) }
-                    )
-                        .listRowBackground(palette.surface)
-                        .onAppear {
-                            model.rememberVisible(resource)
-                            if paginationIDs.contains(resource.id) { model.loadMore() }
-                        }
-                }
-                if let error = model.errorMessage, !model.items.isEmpty {
-                    HStack {
-                        Text(error).font(.footnote).foregroundStyle(.secondary)
-                        Spacer()
-                        Button("重试") { model.retrySearch() }
-                    }
-                    .listRowBackground(palette.surface)
-                }
-                if model.isLoading && !model.items.isEmpty {
-                    HStack { Spacer(); ProgressView(); Spacer() }.listRowSeparator(.hidden)
-                        .listRowBackground(palette.surface)
-                }
-                if !model.hasMore && !model.items.isEmpty {
-                    Text("已显示全部结果")
-                        .font(.footnote).foregroundStyle(.tertiary)
-                        .frame(maxWidth: .infinity).padding(.vertical, 8)
-                        .listRowSeparator(.hidden)
-                        .listRowBackground(palette.surface)
+    private func sortTitle(_ sort: NCLRResourceSort) -> String {
+        if model.kind == .mods && sort == .downloads { return "完整传输最多" }
+        return sort.title
+    }
+
+    private func layoutButton(_ isGrid: Bool) -> some View {
+        Button { grid = isGrid } label: {
+            Image(systemName: isGrid ? "square.grid.2x2" : "list.bullet")
+                .font(.body.weight(.medium))
+                .foregroundStyle(grid == isGrid ? palette.surface : palette.foreground)
+                .frame(width: 36, height: 36)
+                .background(grid == isGrid ? palette.accent : .clear, in: RoundedRectangle(cornerRadius: 10))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(isGrid ? "网格视图" : "列表视图")
+        .accessibilityAddTraits(grid == isGrid ? .isSelected : [])
+    }
+
+    private func pager(compact: Bool) -> some View {
+        NCLRCatalogPager(palette: palette, page: model.catalog.page, hasMore: model.catalog.hasMore,
+                         isLoading: model.isLoading, compact: compact) { direction in
+            searching = false
+            model.turnPage(direction)
+        }
+    }
+
+    private var status: some View {
+        VStack(spacing: 12) {
+            if model.isLoading {
+                ProgressView("正在加载\(model.kind.title)…")
+            } else if let error = model.catalog.error {
+                Text(error).foregroundStyle(.secondary)
+                Button("重试", action: model.retrySearch).buttonStyle(.borderedProminent)
+            } else {
+                Image(systemName: "magnifyingglass").font(.title2).foregroundStyle(.secondary)
+                Text("没有符合条件的\(model.kind.title)").font(.headline)
+                if !model.criteria.filterItems.isEmpty {
+                    Button("清除筛选", action: model.clearFilters).buttonStyle(.bordered)
                 }
             }
         }
-        .listStyle(.insetGrouped)
-        .nclrLauncherScrollBackground()
-        .refreshable { await model.refreshCurrentPage() }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity).padding(.vertical, 32)
+    }
+
+    private func results(columns: Int, stacked: Bool) -> some View {
+        let items = model.catalog.items
+        return ForEach(Array(stride(from: 0, to: items.count, by: columns)), id: \.self) { start in
+            HStack(spacing: 10) {
+                ForEach(items[start..<min(start + columns, items.count)]) { resource in
+                    NCLRResourceRow(
+                        resource: resource, installedText: model.installedSummary(for: resource),
+                        stacked: stacked, palette: palette,
+                        onAuthor: { member in
+                            searching = false
+                            model.navigationPath.append(.profile(member))
+                        },
+                        onOpen: { searching = false; model.openResource(resource) },
+                        onDownload: { searching = false; model.showVersions(for: resource) }
+                    )
+                }
+                ForEach(0..<max(0, start + columns - items.count), id: \.self) { _ in
+                    Color.clear.frame(maxWidth: .infinity)
+                }
+            }
+            .catalogRow()
+        }
+    }
+}
+
+private extension View {
+    func catalogRow() -> some View {
+        listRowInsets(EdgeInsets(top: 5, leading: 14, bottom: 5, trailing: 14))
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+    }
+}
+
+private struct NCLRCatalogPager: View {
+    let palette: NCLRAccountPalette
+    let page: Int
+    let hasMore: Bool
+    let isLoading: Bool
+    let compact: Bool
+    let turn: (Int) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        HStack(spacing: compact ? 0 : 16) {
+            pageButton(-1, compact: compact)
+            ZStack {
+                Text("\(page)").monospacedDigit().font(.subheadline.weight(.semibold))
+                    .accessibilityLabel("第 \(page) 页")
+                    .opacity(isLoading ? 0 : 1)
+                if isLoading { ProgressView().accessibilityLabel("正在加载") }
+            }
+            .frame(minWidth: 32, minHeight: 32)
+            .background(palette.accent.opacity(0.12), in: Capsule())
+            .foregroundStyle(palette.accent)
+            pageButton(1, compact: compact)
+        }
+        .disabled(isLoading)
+        .buttonStyle(.borderless)
+    }
+
+    private func pageButton(_ direction: Int, compact: Bool) -> some View {
+        let back = direction < 0
+        let label = back ? "上一页" : "下一页"
+        let showText = !compact && !typeSize.isAccessibilitySize
+        return Button {
+            turn(direction)
+        } label: {
+            HStack(spacing: 6) {
+                if showText && !back { Text(label) }
+                Image(systemName: back ? "chevron.left" : "chevron.right")
+                    .font(.system(size: 15, weight: .semibold))
+                if showText && back { Text(label) }
+            }
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, showText ? 14 : 0)
+            .frame(minWidth: 44, minHeight: 44)
+            .background(compact ? Color.clear : palette.surface, in: RoundedRectangle(cornerRadius: 14))
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(label)
+        .disabled(back ? page == 1 : !hasMore)
     }
 }
 
 private struct NCLRResourceRow: View {
     let resource: NCLRResource
     let installedText: String?
+    let stacked: Bool
     let palette: NCLRAccountPalette
+    let onAuthor: ((NCLRCommunityMember) -> Void)?
     let onOpen: () -> Void
     let onDownload: () -> Void
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(spacing: 10) {
-            Button(action: onOpen) {
-                HStack(spacing: 10) {
-                    NCLRResourceIcon(resource: resource, size: 36)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(resource.name)
-                            .font(.headline)
-                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
-                        if !resource.summary.isEmpty {
-                            Text(resource.summary).font(.subheadline).foregroundStyle(.secondary)
-                                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
-                        }
-                        metadata
+        ZStack(alignment: stacked ? .topTrailing : .trailing) {
+            if stacked {
+                VStack(alignment: .leading, spacing: 9) {
+                    HStack(spacing: 10) {
+                        NCLRResourceIcon(resource: resource, size: 44).allowsHitTesting(false)
+                        VStack(alignment: .leading, spacing: 2) { identity }
                     }
+                    .padding(.trailing, 50)
+                    Group { summary }.allowsHitTesting(false)
+                    stackedMetadata.frame(maxHeight: .infinity, alignment: .bottom).allowsHitTesting(false)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
+            } else {
+                HStack(spacing: 14) {
+                    NCLRResourceIcon(resource: resource, size: 56).allowsHitTesting(false)
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) { identity }
+                        Group { summary }.allowsHitTesting(false)
+                        inlineMetadata.allowsHitTesting(false)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(.trailing, 52)
             }
-            .buttonStyle(.plain)
-
             Button(action: onDownload) {
-                Image(systemName: "arrow.down.circle")
-                    .imageScale(.large)
-                    .frame(minWidth: 44, minHeight: 44)
+                Image(systemName: "arrow.down.to.line")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(palette.accent)
+                    .frame(width: 38, height: 38)
+                    .background(palette.accent.opacity(0.12), in: Circle())
+                    .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.borderless)
-            .tint(palette.foreground)
+            .buttonStyle(.plain)
             .accessibilityLabel("选择版本并安装 \(resource.name)")
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background {
+            // The project, publisher and download are independent controls.
+            Button(action: onOpen) {
+                RoundedRectangle(cornerRadius: 18, style: .continuous).fill(palette.surface)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("查看 \(resource.name) 详情")
+            .accessibilitySortPriority(1)
         }
     }
 
-    @ViewBuilder private var metadata: some View {
-        if dynamicTypeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: 3) { metadataItems }
-                .font(.caption)
-                .foregroundStyle(.secondary)
+    @ViewBuilder private var inlineMetadata: some View {
+        if #available(iOS 16, *), hasBadges {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) {
+                    HStack(spacing: 6) { badgeItems }.fixedSize()
+                    stats
+                }
+                stackedMetadata
+            }
         } else {
-            HStack(spacing: 8) { metadataItems }
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            HStack(spacing: 10) {
+                if hasBadges { badges }
+                stats
+            }
+        }
+    }
+
+    @ViewBuilder private var identity: some View {
+        Text(resource.name).font(stacked ? .subheadline.weight(.semibold) : .headline)
+            .foregroundStyle(palette.foreground)
+            .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+            .fixedSize(horizontal: false, vertical: true)
+            .layoutPriority(1)
+            .allowsHitTesting(false).accessibilityHidden(true)
+        if let member = resource.publisher, let onAuthor {
+            Button { onAuthor(member) } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "person.crop.circle").accessibilityHidden(true)
+                    Text(member.name).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                    Image(systemName: "chevron.right").font(.caption2.weight(.bold)).accessibilityHidden(true)
+                }
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(palette.accent)
+                .frame(minWidth: stacked ? 44 : 100, minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .layoutPriority(2)
+            .padding(.vertical, stacked ? -8 : -10)
+            .accessibilityLabel("查看 \(member.name) 的主页")
+        } else if resource.publisher == nil, let author = resource.author {
+            Text(author).font(.caption).foregroundStyle(palette.secondary).lineLimit(1).allowsHitTesting(false)
+        }
+    }
+
+    @ViewBuilder private var summary: some View {
+        if !resource.summary.isEmpty {
+            NCLRProjectText(resource).font(.subheadline).foregroundStyle(palette.foreground.opacity(0.82))
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+        }
+        if let installedText {
+            Text(installedText).font(.caption.weight(.semibold)).foregroundStyle(palette.accent)
+        }
+    }
+
+    private var hasBadges: Bool { resource.isHorizonOfficial != nil || !resource.platforms.isEmpty }
+
+    private var stackedMetadata: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            if hasBadges { badges }
+            stats
+        }
+    }
+
+    @ViewBuilder private var badges: some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 5) { badgeItems }
+        } else if #available(iOS 16, *) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) { badgeItems }.fixedSize(horizontal: true, vertical: false)
+                VStack(alignment: .leading, spacing: 5) { badgeItems }
+            }
+        } else {
+            HStack(spacing: 6) { badgeItems }
+        }
+    }
+
+    @ViewBuilder private var badgeItems: some View {
+        if let official = resource.isHorizonOfficial {
+            HStack(spacing: 4) {
+                Image(systemName: official ? "checkmark.seal.fill" : "person.2.fill")
+                    .accessibilityHidden(true)
+                Text(official ? "Horizon 官方" : "社区模组")
+            }
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(official ? palette.surface : palette.foreground)
+            .padding(.horizontal, 7).padding(.vertical, 3)
+            .background(official ? palette.accent : Color.indigo.opacity(0.16), in: Capsule())
+        }
+        if !resource.platforms.isEmpty {
+            let names = resource.platforms.map { NCLRCatalogPlatform(rawValue: $0)?.title ?? $0 }
+            Text(names.joined(separator: " · "))
+                .font(.caption.weight(.medium))
+                .foregroundStyle(palette.foreground.opacity(0.8))
+                .padding(.horizontal, 7).padding(.vertical, 3)
+                .background(palette.foreground.opacity(0.07), in: Capsule())
+        }
+    }
+
+    @ViewBuilder private var stats: some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 6) { statItems }
+                .font(.caption).foregroundStyle(palette.secondary)
+        } else {
+            HStack(spacing: 10) { statItems }
+                .font(.caption).foregroundStyle(palette.secondary)
                 .lineLimit(1)
         }
     }
 
-    @ViewBuilder private var metadataItems: some View {
-        if let author = resource.author {
-            Text(author)
+    @ViewBuilder private var statItems: some View {
+        if let updated = resource.updatedAt {
+            let date = localizedDate(updated, compact: true)
+            Text(date).accessibilityLabel("更新于 \(date)")
         }
-        if let downloads = resource.downloads {
-            Label(downloadCount(downloads), systemImage: "arrow.down")
-                .accessibilityLabel("下载 \(downloadCount(downloads)) 次")
-                .fixedSize(horizontal: true, vertical: false)
+        if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+        if let count = resource.downloads {
+            HStack(spacing: 3) { Image(systemName: "arrow.down"); Text(downloadCount(count)) }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(resource.kind == .mods ? "完整传输 \(count) 次" : "下载 \(count) 次")
         }
-        if let installedText {
-            Text(installedText)
-                .fontWeight(.semibold)
-                .foregroundStyle(installedText.hasPrefix("可更新") ? .orange : palette.accent)
-                .layoutPriority(1)
+        if let count = resource.favorites {
+            HStack(spacing: 3) { Image(systemName: "bookmark"); Text(downloadCount(count)) }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("收藏 \(count) 次")
         }
     }
 }
@@ -2568,6 +3303,431 @@ private struct NCLRDownloadTasksView: View {
     }
 }
 
+// MARK: - Community profiles
+
+private struct NCLRMemberAvatar: View {
+    let member: NCLRCommunityMember
+    let size: CGFloat
+    let palette: NCLRAccountPalette
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
+        AsyncImage(url: member.avatar) { phase in
+            if let image = phase.image {
+                image.resizable().scaledToFill()
+            } else {
+                ZStack {
+                    palette.surface
+                    palette.accent.opacity(0.12)
+                    Text(String(member.name.prefix(1)).uppercased())
+                        .font(.system(size: size * 0.46, weight: .bold, design: .rounded))
+                        .foregroundStyle(palette.accent)
+                }
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(.white.opacity(size > 44 ? 0.45 : 0.1), lineWidth: size > 44 ? 2 : 1))
+        .accessibilityHidden(true)
+    }
+}
+
+private struct NCLRMemberRow: View {
+    let member: NCLRCommunityMember
+    let role: String?
+    @ObservedObject var model: NCLRDownloadCenterModel
+    let palette: NCLRAccountPalette
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        Button { model.navigationPath.append(.profile(member)) } label: {
+            HStack(spacing: 12) {
+                NCLRMemberAvatar(member: member, size: 38, palette: palette)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(member.name).font(.subheadline.weight(.semibold)).foregroundStyle(palette.foreground)
+                    if member.name != member.username || role == nil {
+                        Text("@\(member.username)").font(.caption).foregroundStyle(.secondary)
+                    }
+                    if typeSize.isAccessibilitySize, let role { Text(role).font(.caption) }
+                }
+                Spacer(minLength: 4)
+                if let role, !typeSize.isAccessibilitySize {
+                    Text(role).font(.footnote.weight(.medium))
+                }
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                    .accessibilityHidden(true)
+            }
+            .foregroundStyle(palette.accent)
+            .padding(.horizontal, 14).padding(.vertical, 10)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("查看作者主页")
+    }
+}
+
+private struct NCLRProfileBanner: View {
+    let profile: NCLRCommunityProfile
+    let palette: NCLRAccountPalette
+    let compact: Bool
+    let open: (NCLRCommunityDirectory) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 14) {
+                NCLRMemberAvatar(member: profile.member, size: compact ? 56 : 72, palette: palette)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(profile.member.name)
+                        .font(.title2.weight(.bold))
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("@\(profile.member.username)").font(.subheadline).foregroundStyle(.white.opacity(0.88))
+                    if !profile.isPrivate {
+                        Text(profile.developer ? "模组开发者" : "社区成员")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Color(red: 0.69, green: 0.99, blue: 0.89))
+                    }
+                }
+                Spacer(minLength: 0)
+                if !compact && !profile.isPrivate { statistics }
+            }
+            if compact && !profile.isPrivate { statistics }
+        }
+        .foregroundStyle(.white)
+        .padding(compact ? 14 : 18)
+        .background {
+            LinearGradient(colors: [Color(red: 0.025, green: 0.13, blue: 0.13),
+                                    Color(red: 0.04, green: 0.31, blue: 0.29),
+                                    Color(red: 0.08, green: 0.39, blue: 0.37)],
+                           startPoint: .bottomLeading, endPoint: .topTrailing)
+                .overlay {
+                    if let cover = profile.background {
+                        GeometryReader { geometry in
+                            AsyncImage(url: cover) { phase in
+                                if let image = phase.image {
+                                    image.resizable().scaledToFill()
+                                        .frame(width: geometry.size.width, height: geometry.size.height)
+                                        .overlay(Color.black.opacity(0.60))
+                                }
+                            }
+                        }
+                    } else {
+                        Image(systemName: "cube.transparent")
+                            .font(.system(size: 166, weight: .ultraLight))
+                            .foregroundStyle(.white.opacity(0.08))
+                            .rotationEffect(.degrees(-14)).offset(x: 18, y: 10)
+                    }
+                }
+                .accessibilityHidden(true)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
+    private var statistics: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 0) {
+                peopleButton("粉丝", count: profile.followers, directory: .followers(profile.member.username))
+                Rectangle().fill(.white.opacity(0.25)).frame(width: 1, height: 28)
+                peopleButton("关注", count: profile.following, directory: .following(profile.member.username))
+            }
+            if let joined = profile.joined {
+                Text("\(localizedDate(joined)) 加入").font(.caption).foregroundStyle(.white.opacity(0.86))
+            }
+        }
+        .frame(maxWidth: compact ? .infinity : 190)
+    }
+
+    private func peopleButton(_ label: String, count: Int, directory: NCLRCommunityDirectory) -> some View {
+        Button { open(directory) } label: {
+            VStack(spacing: 2) {
+                Text("\(count)").font(.title3.weight(.bold)).monospacedDigit()
+                HStack(spacing: 4) {
+                    Text(label).font(.caption.weight(.medium))
+                    Image(systemName: "chevron.right").font(.caption2.weight(.bold)).accessibilityHidden(true)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(label) \(count) 人")
+    }
+}
+
+private struct NCLRCommunityStatus: View {
+    let message: String
+    var symbol = "shippingbox"
+    var retry: (() -> Void)?
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Image(systemName: retry == nil ? symbol : "exclamationmark.triangle").font(.title2)
+                .accessibilityHidden(true)
+            Text(message).font(.subheadline).multilineTextAlignment(.center)
+            if let retry { Button("重新加载", action: retry).buttonStyle(.borderedProminent) }
+        }
+        .foregroundStyle(.secondary)
+        .frame(maxWidth: .infinity).padding(.vertical, 24)
+    }
+}
+
+private struct NCLRProfileView: View {
+    enum Tab { case projects, activity, collections }
+    let member: NCLRCommunityMember
+    @ObservedObject var model: NCLRDownloadCenterModel
+    let palette: NCLRAccountPalette
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var profile: NCLRCommunityProfile?
+    @State private var error: String?
+    @State private var attempt = 0
+    @State private var tab = Tab.projects
+    @State private var page = 1
+    @State private var expanded = false
+    private let pageSize = 24
+
+    var body: some View {
+        GeometryReader { geometry in
+            let compact = geometry.size.width < 490 || typeSize >= .xxLarge
+            ScrollViewReader { proxy in
+                List {
+                    if let profile {
+                        NCLRProfileBanner(profile: profile, palette: palette, compact: compact) {
+                            model.navigationPath.append(.directory($0))
+                        }.id("profile-top").catalogRow()
+                        if profile.isPrivate {
+                            NCLRCommunityStatus(message: "该用户已隐藏个人资料", symbol: "lock").catalogRow()
+                        } else {
+                            if let bio = profile.bio {
+                                biography(bio).catalogRow()
+                            }
+                            HStack(spacing: 10) {
+                                tabs(profile)
+                                if !compact && tab == .projects && profile.projects.count > pageSize {
+                                    pager(profile, compact: true)
+                                }
+                            }
+                            .catalogRow()
+                            switch tab {
+                            case .projects: works(profile, compact: compact)
+                            case .activity: activity(profile)
+                            case .collections: collections(profile)
+                            }
+                        }
+                    } else if let error {
+                        NCLRCommunityStatus(message: error, retry: { attempt += 1 }).catalogRow()
+                    } else {
+                        ProgressView("正在加载作者主页…").frame(maxWidth: .infinity).padding(36).catalogRow()
+                    }
+                }
+                .listStyle(.plain).nclrLauncherScrollBackground()
+                .onChange(of: page) { _ in proxy.scrollTo("profile-top", anchor: .top) }
+            }
+        }
+        .background { palette.canvas.ignoresSafeArea() }
+        .navigationTitle("作者主页").navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItemGroup(placement: .navigationBarTrailing) {
+                if tab == .projects, profile?.projects.isEmpty == false {
+                    NCLRTranslationControl(palette: palette).fixedSize()
+                }
+                if let url = member.website {
+                    Link(destination: url) { Image(systemName: "safari").frame(width: 44, height: 44) }
+                        .accessibilityLabel("在官网查看 \(member.name) 的主页")
+                }
+            }
+        }
+        .task(id: attempt) {
+            guard profile == nil else { return }
+            error = nil
+            do {
+                let response = try await NCLRCommunityProfile.load(member)
+                if !Task.isCancelled { profile = response }
+            } catch NCLRAPIError.http(404, _) {
+                if !Task.isCancelled { error = "该用户不存在或主页已不可用。" }
+            } catch {
+                if !Task.isCancelled { self.error = error.localizedDescription }
+            }
+        }
+    }
+
+    private func biography(_ bio: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            NCLRMarkdownText(bio).font(.subheadline).foregroundStyle(palette.foreground)
+                .lineLimit(expanded || bio.count < 85 && !bio.contains("\n") ? nil : 3)
+            if bio.count >= 85 || bio.contains("\n") {
+                Button(expanded ? "收起简介" : "展开简介") { expanded.toggle() }
+                    .font(.footnote.weight(.medium)).buttonStyle(.borderless).frame(minHeight: 44)
+            }
+        }
+        .padding(14).background(palette.surface, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func tabs(_ profile: NCLRCommunityProfile) -> some View {
+        Picker("主页内容", selection: $tab) {
+            Text("公开模组 \(profile.projects.count)").tag(Tab.projects)
+            Text("近期动态").tag(Tab.activity)
+            Text("公开合集 \(profile.collections.count)").tag(Tab.collections)
+        }
+        .pickerStyle(.segmented)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .frame(minHeight: 44)
+    }
+
+    @ViewBuilder private func works(_ profile: NCLRCommunityProfile, compact: Bool) -> some View {
+        let start = (page - 1) * pageSize
+        if profile.projects.isEmpty {
+            NCLRCommunityStatus(message: "还没有公开模组").catalogRow()
+        }
+        ForEach(profile.projects.dropFirst(start).prefix(pageSize)) { project in
+            NCLRResourceRow(resource: project, installedText: model.installedSummary(for: project),
+                            stacked: compact, palette: palette, onAuthor: nil,
+                            onOpen: { model.openResource(project) },
+                            onDownload: { model.showVersions(for: project) })
+                .catalogRow()
+        }
+        if profile.projects.count > pageSize {
+            pager(profile, compact: compact).frame(maxWidth: .infinity).catalogRow()
+        }
+    }
+
+    private func pager(_ profile: NCLRCommunityProfile, compact: Bool) -> some View {
+        NCLRCatalogPager(palette: palette, page: page, hasMore: page * pageSize < profile.projects.count,
+                         isLoading: false, compact: compact) { direction in
+            page += direction
+        }
+    }
+
+    @ViewBuilder private func activity(_ profile: NCLRCommunityProfile) -> some View {
+        if profile.activity.isEmpty {
+            NCLRCommunityStatus(message: "暂无公开动态", symbol: "clock").catalogRow()
+        }
+        ForEach(profile.activity) { item in
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Image(systemName: item.kind == "release" ? "shippingbox" : "clock")
+                        .foregroundStyle(palette.accent).accessibilityHidden(true)
+                    Text(item.title).font(.subheadline.weight(.medium))
+                    if item.count > 1 { Text("× \(item.count)").font(.subheadline).foregroundStyle(palette.accent) }
+                    Spacer()
+                    Text(localizedDate(item.date, compact: true)).font(.caption).foregroundStyle(.secondary)
+                }
+                if let body = item.body { NCLRMarkdownText(body).font(.subheadline) }
+                if let slug = item.slug, let project = profile.projects.first(where: { $0.slug == slug }) {
+                    Button(project.name) { model.openResource(project) }.buttonStyle(.borderless)
+                }
+            }
+            .padding(14).background(palette.surface, in: RoundedRectangle(cornerRadius: 16)).catalogRow()
+        }
+    }
+
+    @ViewBuilder private func collections(_ profile: NCLRCommunityProfile) -> some View {
+        if profile.collections.isEmpty {
+            NCLRCommunityStatus(message: "暂无公开合集", symbol: "square.stack").catalogRow()
+        }
+        ForEach(profile.collections) { collection in
+            Button { model.navigationPath.append(.directory(.collection(collection))) } label: {
+                HStack(spacing: 12) {
+                    AsyncImage(url: collection.cover) { phase in
+                        if let image = phase.image { image.resizable().scaledToFill() }
+                        else { Image(systemName: "square.stack").foregroundStyle(palette.accent) }
+                    }
+                    .frame(width: 64, height: 52)
+                    .clipShape(RoundedRectangle(cornerRadius: 10)).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(collection.name).font(.headline)
+                        if let summary = collection.summary {
+                            Text(summary).font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.footnote).foregroundStyle(palette.accent)
+                        .accessibilityHidden(true)
+                }
+                .padding(12).background(palette.surface, in: RoundedRectangle(cornerRadius: 16))
+                .contentShape(Rectangle())
+            }.buttonStyle(.plain).catalogRow()
+        }
+    }
+}
+
+private struct NCLRDirectoryView: View {
+    let directory: NCLRCommunityDirectory
+    @ObservedObject var model: NCLRDownloadCenterModel
+    let palette: NCLRAccountPalette
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var content: NCLRCommunityDirectory.Page?
+    @State private var page = 1
+    @State private var error: String?
+    @State private var attempt = 0
+
+    var body: some View {
+        GeometryReader { geometry in
+            let compact = geometry.size.width < 480 || typeSize >= .xxLarge
+            List {
+                if let content {
+                    ForEach(content.members) { member in
+                        NCLRMemberRow(member: member, role: nil, model: model, palette: palette)
+                            .background(palette.surface, in: RoundedRectangle(cornerRadius: 16)).catalogRow()
+                    }
+                    ForEach(content.projects) { project in
+                        NCLRResourceRow(resource: project, installedText: model.installedSummary(for: project),
+                                        stacked: compact, palette: palette,
+                                        onAuthor: { model.navigationPath.append(.profile($0)) },
+                                        onOpen: { model.openResource(project) },
+                                        onDownload: { model.showVersions(for: project) }).catalogRow()
+                    }
+                    if content.members.isEmpty && content.projects.isEmpty {
+                        NCLRCommunityStatus(message: emptyMessage).catalogRow()
+                    }
+                    if page > 1 || content.hasMore {
+                        NCLRCatalogPager(palette: palette, page: page, hasMore: content.hasMore,
+                                         isLoading: false, compact: compact) { direction in
+                            self.content = nil
+                            page += direction
+                            attempt += 1
+                        }.frame(maxWidth: .infinity).catalogRow()
+                    }
+                } else if let error {
+                    NCLRCommunityStatus(message: error, retry: { attempt += 1 }).catalogRow()
+                    if page > 1 {
+                        Button("上一页") { page -= 1; attempt += 1 }.buttonStyle(.bordered).catalogRow()
+                    }
+                } else {
+                    ProgressView("正在加载…").frame(maxWidth: .infinity).padding(36).catalogRow()
+                }
+            }
+            .id(page)
+            .listStyle(.plain).nclrLauncherScrollBackground()
+        }
+        .background { palette.canvas.ignoresSafeArea() }
+        .navigationTitle(directory.title).navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                if case .collection = directory { NCLRTranslationControl(palette: palette).fixedSize() }
+            }
+        }
+        .task(id: attempt) {
+            guard content == nil else { return }
+            error = nil
+            do {
+                let response = try await directory.load(page: page)
+                if !Task.isCancelled { content = response }
+            } catch {
+                if !Task.isCancelled { self.error = error.localizedDescription }
+            }
+        }
+    }
+
+    private var emptyMessage: String {
+        switch directory {
+        case .followers: "还没有粉丝"
+        case .following: "还没有关注其他用户"
+        case .collection: "这个合集还没有公开模组"
+        }
+    }
+}
+
 private struct NCLRResourceDetailView: View {
     let resource: NCLRResource
     @ObservedObject var model: NCLRDownloadCenterModel
@@ -2596,7 +3756,8 @@ private struct NCLRResourceDetailView: View {
         .navigationTitle(resource.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
+            ToolbarItemGroup(placement: .navigationBarTrailing) {
+                if resource.kind == .mods { NCLRTranslationControl(palette: palette).fixedSize() }
                 NavigationLink(destination: NCLRDownloadTasksView(model: model, palette: palette)) {
                     Image(systemName: "arrow.down.to.line.compact")
                 }
@@ -2624,12 +3785,12 @@ private struct NCLRResourceDetailView: View {
     private func detailContent(_ details: NCLRResourceDetails) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                HStack(alignment: .top, spacing: 14) {
-                    NCLRResourceIcon(resource: details.resource, size: 68)
+                HStack(spacing: 14) {
+                    NCLRResourceIcon(resource: details.resource, size: 64)
                     VStack(alignment: .leading, spacing: 5) {
                         Text(details.resource.name).font(.title2.weight(.bold))
                         Text(details.sourceName).font(.subheadline).foregroundStyle(.secondary)
-                        if let author = details.resource.author {
+                        if details.resource.publisher == nil, let author = details.resource.author {
                             Text(author).font(.subheadline).foregroundStyle(.secondary)
                         }
                         if let downloads = details.resource.downloads {
@@ -2639,8 +3800,21 @@ private struct NCLRResourceDetailView: View {
                     }
                 }
 
+                if details.resource.publisher != nil || !details.maintainers.isEmpty {
+                    VStack(spacing: 0) {
+                        if let publisher = details.resource.publisher {
+                            NCLRMemberRow(member: publisher, role: "发布者", model: model, palette: palette)
+                        }
+                        ForEach(details.maintainers) { member in
+                            Divider().padding(.leading, 62)
+                            NCLRMemberRow(member: member, role: "维护者", model: model, palette: palette)
+                        }
+                    }
+                    .background(palette.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                }
+
                 if !details.resource.summary.isEmpty {
-                    Text(details.resource.summary).font(.body)
+                    NCLRProjectText(details.resource).font(.body)
                 }
 
                 if !details.gallery.isEmpty {
@@ -2665,6 +3839,9 @@ private struct NCLRResourceDetailView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
+                    if !details.credits.isEmpty {
+                        NCLRMetadataLine(title: "项目署名", value: details.credits.joined(separator: "、"))
+                    }
                     if let category = details.resource.categoryName {
                         NCLRMetadataLine(title: "分类", value: category)
                     }
@@ -2691,7 +3868,7 @@ private struct NCLRResourceDetailView: View {
                 if !details.description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("项目介绍").font(.headline)
-                        NCLRMarkdownText(details.description)
+                        NCLRProjectText(details.resource, description: details.description)
                     }
                 }
 
@@ -2880,16 +4057,21 @@ private struct NCLRMetadataLine: View {
 
 private struct NCLRMarkdownText: View {
     let markdown: String
-    init(_ markdown: String) { self.markdown = markdown }
+    let translations: [String: String]
+
+    init(_ markdown: String, translations: [String: String] = [:]) {
+        self.markdown = markdown
+        self.translations = translations
+    }
 
     var body: some View {
-        Text(safeAttributedString(markdown))
+        Text(safeAttributedString(markdown, translations: translations))
             .frame(maxWidth: .infinity, alignment: .leading)
             .textSelection(.enabled)
     }
 }
 
-private func safeAttributedString(_ markdown: String) -> AttributedString {
+private func safeAttributedString(_ markdown: String, translations: [String: String] = [:]) -> AttributedString {
     guard var value = try? AttributedString(markdown: markdown,
         options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)) else {
         return AttributedString(markdown)
@@ -2899,7 +4081,35 @@ private func safeAttributedString(_ markdown: String) -> AttributedString {
             value[run.range].link = nil
         }
     }
-    return value
+    guard !translations.isEmpty else { return value }
+
+    // Map the website's prose nodes onto the original attributed runs. Insert
+    // translations as literal text so they cannot introduce links or formatting.
+    var output = AttributedString()
+    for run in value.runs {
+        let original = value[run.range]
+        if run.inlinePresentationIntent?.contains(.code) == true {
+            output.append(AttributedString(original))
+            continue
+        }
+        // The server keeps soft line breaks within paragraphs. A single run
+        // can also contain several paragraphs, headings and list items.
+        let replacement = String(original.characters).components(separatedBy: "\n\n").map { paragraph in
+            let trimmed = paragraph.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let translated = translations[trimmed], let range = paragraph.range(of: trimmed) {
+                return paragraph.replacingCharacters(in: range, with: translated)
+            }
+            return paragraph.components(separatedBy: "\n").map { line in
+                let prefix = line.range(of: #"^\s*(?:>\s*)*(?:(?:#{1,6}|[-*+]|\d+[.)])\s+)?"#,
+                                        options: .regularExpression)
+                let prose = line[(prefix?.upperBound ?? line.startIndex)...].trimmingCharacters(in: .whitespaces)
+                guard let translated = translations[prose], let range = line.range(of: prose) else { return line }
+                return line.replacingCharacters(in: range, with: translated)
+            }.joined(separator: "\n")
+        }.joined(separator: "\n\n")
+        output.append(AttributedString(replacement, attributes: run.attributes))
+    }
+    return output
 }
 
 private let modTargetVersions = NCLRModTargetVersions()
@@ -2934,8 +4144,15 @@ private func downloadCount(_ count: Int64) -> String {
     NumberFormatter.localizedString(from: NSNumber(value: count), number: .decimal)
 }
 
-private func localizedDate(_ value: String) -> String {
+private let fractionalTimestamp: ISO8601DateFormatter = {
     let formatter = ISO8601DateFormatter()
-    guard let date = formatter.date(from: value) else { return value }
-    return date.formatted(date: .abbreviated, time: .omitted)
+    formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    return formatter
+}()
+
+private let standardTimestamp = ISO8601DateFormatter()
+
+private func localizedDate(_ value: String, compact: Bool = false) -> String {
+    guard let date = fractionalTimestamp.date(from: value) ?? standardTimestamp.date(from: value) else { return value }
+    return date.formatted(date: compact ? .numeric : .abbreviated, time: .omitted)
 }

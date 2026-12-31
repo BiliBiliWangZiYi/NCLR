@@ -1,0 +1,77 @@
+diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
+index 0811e32..4d28191 100644
+--- a/abi/nclr-wire-contract.json
++++ b/abi/nclr-wire-contract.json
+@@ -60,3 +60,3 @@
+     "crates/horizon-mod-api-gen/src/wire/borrowed.rs": "886d570ad909aad2e890d4d52c82147e63919aeda2a0e142ac7b29bc0578fcca",
+-    "crates/horizon-mod-api-gen/src/wire/calls.rs": "8b221657cb83244e427ad45eb45d1bc502991c097314f2f7af96af32c5d14095",
++    "crates/horizon-mod-api-gen/src/wire/calls.rs": "6b3524e7ea3801bf3a5060f6b629598971a977ae95b03a78cf9b5fcd77a8cca4",
+     "crates/horizon-mod-api-gen/src/wire/host.rs": "fd6fb60befe682c5b31743396c633e551ee8d7806a46bf3dda5a25679197ddde",
+@@ -1478,3 +1478,3 @@
+     "crates/horizon-mod-vocab/src/host/math.rs": "08234b4cd61d1c418454d91c530d1f5e0acda00e750f6edc806048d8df2e3a5d",
+-    "crates/horizon-mod-vocab/src/host/media.rs": "64d7c6a0b07f0d6f85d3c0a353926d9d884ce18773815a034f84e10096292c64",
++    "crates/horizon-mod-vocab/src/host/media.rs": "937afc39467e31f8a3386b89c76291c2f35a526912e137b35dc3b9d6c7854ad9",
+     "crates/horizon-mod-vocab/src/host/menus.rs": "9d1c59c90cd9d3bb42e633d77367b6419c7408fcc207392d78169df5cdba0fa0",
+@@ -1770,3 +1770,3 @@
+   },
+-  "generated_host_sha256": "2f735b57fd78acfa06b114486e06e50f2a36dab363bbc68cb5a84282a51a784d",
++  "generated_host_sha256": "9d19ff882989676b325173455adf53e7cdb2e1c8bd8d4d95be624086b8b1e8b2",
+   "imports": [
+@@ -12351,2 +12351,12 @@
+       "method": "mob_shear_with_tool"
++    },
++    {
++      "id": 2116,
++      "owner": "ClientHost",
++      "method": "unix_millis"
++    },
++    {
++      "id": 2117,
++      "owner": "ClientHost",
++      "method": "utc_offset_at"
+     }
+diff --git a/crates/horizon-client/src/game/host/media.rs b/crates/horizon-client/src/game/host/media.rs
+index 9817686..5af8d2d 100644
+--- a/crates/horizon-client/src/game/host/media.rs
++++ b/crates/horizon-client/src/game/host/media.rs
+@@ -85,2 +85,16 @@ fn audio_book() -> &'static AudioBook {
+ impl Game<'_> {
++    pub(crate) fn unix_millis(&self) -> i64 {
++        chrono::Utc::now().timestamp_millis()
++    }
++
++    pub(crate) fn utc_offset_at(&self, unix_seconds: i64) -> Option<i32> {
++        use chrono::TimeZone;
++        // Limit platform timezone lookups to the civil years 0001 through 9999.
++        if !(-62_135_596_800..=253_402_300_799).contains(&unix_seconds) {
++            return None;
++        }
++        let local = chrono::Local.timestamp_opt(unix_seconds, 0).single()?;
++        Some(local.offset().local_minus_utc())
++    }
++
+     pub(crate) fn media_nonce(&self) -> Option<Vec<u8>> {
+diff --git a/crates/horizon-mod-api-gen/src/wire/calls.rs b/crates/horizon-mod-api-gen/src/wire/calls.rs
+index ada6e1b..86b1857 100644
+--- a/crates/horizon-mod-api-gen/src/wire/calls.rs
++++ b/crates/horizon-mod-api-gen/src/wire/calls.rs
+@@ -1669,2 +1669,4 @@ pub(super) const APPENDED_IMPORTS: &[(&str, &str)] = &[
+     ("BackendMut", "mob_shear_with_tool"),
++    ("ClientHost", "unix_millis"),
++    ("ClientHost", "utc_offset_at"),
+ ];
+diff --git a/crates/horizon-mod-vocab/src/host/media.rs b/crates/horizon-mod-vocab/src/host/media.rs
+index 2ba84ea..1d432fb 100644
+--- a/crates/horizon-mod-vocab/src/host/media.rs
++++ b/crates/horizon-mod-vocab/src/host/media.rs
+@@ -46,2 +46,10 @@ pub trait MediaClientHost {
+     fn media_local_minutes(&self) -> u32;
++    /// Current Unix time in milliseconds for chat, clocks and dated notifications.
++    /// For elapsed durations use ClientHost::millis instead.
++    #[access(ClientSetup)]
++    fn unix_millis(&self) -> i64;
++    /// Seconds east of UTC at the specified Unix second, including seasonal changes.
++    /// Returns None for dates outside the supported calendar.
++    #[access(ClientSetup)]
++    fn utc_offset_at(&self, unix_seconds: i64) -> Option<i32>;
+ }

@@ -1296,10 +1296,17 @@ extern int horizon_ios_resume_title(void);
 @end
 
 @class NCLRDisplayCadence;
+// Retained by the one display link until winit actually returns. Pausing the
+// link stops polling on the launcher without installing a second run loop.
+static __weak NCLRDisplayCadence *NCLRActiveGame;
 static void NCLRShowLauncher(NCLRDisplayCadence *cadence, CADisplayLink *link);
 
 @interface NCLRDisplayCadence : NSObject
 @property(nonatomic, weak) CADisplayLink *display;
+@property(nonatomic) NSInteger displayHz;
+@property(nonatomic) BOOL allowsFastMotion;
+@property(nonatomic) CFTimeInterval motionUntil;
+- (void)noteMotion;
 @property(nonatomic, weak) UIWindow *launcher;
 @property(nonatomic, weak) UIWindow *game;
 @property(nonatomic, copy) dispatch_block_t didReturn;
@@ -1307,20 +1314,49 @@ static void NCLRShowLauncher(NCLRDisplayCadence *cadence, CADisplayLink *link);
 - (void)displayTick:(CADisplayLink *)link;
 @end
 
+// UIKit reports the maximum supported refresh, including rates other than 60/120.
+// Low Power Mode caps presentation at 60 Hz. 259 is the highest finite cap the
+// engine's frame limiter encodes; the player's manual cap is never changed here.
+static NSInteger NCLRDisplayHz(UIScreen *screen) {
+    NSInteger hz = screen.maximumFramesPerSecond;
+    if (hz < 1) hz = 60;
+    if (NSProcessInfo.processInfo.isLowPowerModeEnabled) hz = MIN(hz, 60);
+    return MIN(hz, 259);
+}
 @implementation NCLRDisplayCadence
+// Only the display link's hint changes. The engine's manual frame limit,
+// interpolation and display Hz input remain independent of gesture timing.
+- (void)applyRange {
+    NSInteger hz = self.displayHz;
+    NSInteger minimum = self.motionUntil > 0 ? 80 : MIN(30, hz);
+    self.display.preferredFrameRateRange = CAFrameRateRangeMake(minimum, hz, hz);
+}
+- (void)noteMotion {
+    if (!self.allowsFastMotion) return;
+    BOOL starting = self.motionUntil == 0;
+    // Bridge brief gaps between touch samples without toggling on each move.
+    self.motionUntil = CACurrentMediaTime() + 0.25;
+    if (starting) [self applyRange];
+}
 - (void)refreshDisplay:(NSNotification *)note {
     if (!NSThread.isMainThread) {
         dispatch_async(dispatch_get_main_queue(), ^{ [self refreshDisplay:nil]; });
         return;
     }
     if (!self.display) return;
-    BOOL high = self.launcher.screen.maximumFramesPerSecond >= 120 &&
-                !NSProcessInfo.processInfo.isLowPowerModeEnabled;
-    self.display.preferredFrameRateRange = high ? CAFrameRateRangeMake(80, 120, 120)
-                                                : CAFrameRateRangeMake(30, 60, 60);
-    horizon_ios_display_hint(high ? 120 : 60);
+    NSInteger hz = NCLRDisplayHz(self.game.screen ?: self.launcher.screen);
+    self.displayHz = hz;
+    self.allowsFastMotion = hz >= 120 &&
+        NSProcessInfo.processInfo.thermalState < NSProcessInfoThermalStateSerious;
+    if (!self.allowsFastMotion || self.motionUntil <= CACurrentMediaTime()) self.motionUntil = 0;
+    [self applyRange];
+    horizon_ios_display_hint((uint32_t)hz);
 }
 - (void)displayTick:(CADisplayLink *)link {
+    if (self.motionUntil > 0 && link.timestamp >= self.motionUntil) {
+        self.motionUntil = 0;
+        [self applyRange];
+    }
     if (self.loading) {
         [self.loading refresh];
         if (!self.loading.overlay) self.loading = nil;
@@ -1868,14 +1904,17 @@ static NSHashTable<UITouch *> *NCLRGameContacts;
 static void NCLRObserveGameTouches(UIEvent *event) {
     if (!NCLRHardwareGameActive || event.type != UIEventTypeTouches) return;
     if (!NCLRGameContacts) NCLRGameContacts = [NSHashTable weakObjectsHashTable];
+    BOOL moving = NO;
     for (UITouch *touch in event.allTouches) {
         if (touch.type != UITouchTypeDirect && touch.type != UITouchTypePencil) continue;
         if (touch.phase == UITouchPhaseEnded || touch.phase == UITouchPhaseCancelled) {
             [NCLRGameContacts removeObject:touch];
         } else {
             [NCLRGameContacts addObject:touch];
+            moving |= touch.phase == UITouchPhaseMoved;
         }
     }
+    if (moving) [NCLRActiveGame noteMotion];
     horizon_ios_set_touches_idle(NCLRGameContacts.anyObject == nil);
 }
 
@@ -3971,6 +4010,94 @@ static NSInteger NCLRGuestStackMiB(void) {
     NSInteger mib = [NSUserDefaults.standardUserDefaults integerForKey:kNCLRGuestStackKey];
     return mib == 32 || mib == 128 ? mib : 64;
 }
+
+// Queue state belongs to the main thread. A single compiler bounds peak memory.
+// Jobs contain immutable file paths and digests, never references to the selected
+// instance or its mutable mod list. The Rust worker verifies the bytes again.
+extern int horizon_ios_wasm_cache_root(const char *path);
+extern int horizon_ios_precompile_mod(const char *path);
+static NSString *const NCLRWasmProgress = @"NCLRWasmProgress";
+static NSMutableArray<NSDictionary *> *NCLRWasmJobs;
+static NSDictionary *NCLRWasmCurrent;
+static BOOL NCLRWasmPaused;
+static NSUInteger NCLRWasmFinished;
+static NSString *const NCLRWasmInterrupted = @"NCLRWasmPrecompilePending";
+
+static void NCLRSetWasmStack(void) {
+    NSInteger guestStack = NCLRGuestStackMiB();
+    setenv("NCLR_GUEST_STACK_MIB", guestStack == 32 ? "32" : guestStack == 128 ? "128" : "64", 1);
+}
+
+static BOOL NCLRWasmBusy(void) {
+    return NCLRWasmCurrent != nil || NCLRWasmJobs.count > 0;
+}
+
+static void NCLRWasmNotify(void) {
+    // A bulk import can enqueue many mods in a single turn. Refresh rows once.
+    static BOOL pending;
+    if (pending) return;
+    pending = YES;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        pending = NO;
+        [NSNotificationCenter.defaultCenter postNotificationName:NCLRWasmProgress object:nil];
+    });
+}
+
+static void NCLRWasmPump(void) {
+    if (!NCLRWasmPaused && !NCLRHardwareGameActive && !NCLRWasmCurrent && NCLRWasmJobs.count) {
+        NCLRWasmCurrent = NCLRWasmJobs.firstObject;
+        [NCLRWasmJobs removeObjectAtIndex:0];
+        NSString *path = NCLRWasmCurrent[@"path"];
+        NCLRSetWasmStack();
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+            @autoreleasepool {
+                double start = NSProcessInfo.processInfo.systemUptime;
+                int result = horizon_ios_precompile_mod(path.fileSystemRepresentation);
+                double elapsed = NSProcessInfo.processInfo.systemUptime - start;
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    NCLRLog(@"wasm precompile: %@ compiled=%d time=%.3fs",
+                            result < 0 ? @"fallback" : result ? @"saved" : @"hit", MAX(0, result), elapsed);
+                    NCLRWasmCurrent = nil;
+                    NCLRWasmFinished++;
+                    NCLRWasmPump();
+                });
+            }
+        });
+    }
+    if (!NCLRWasmBusy()) [NSUserDefaults.standardUserDefaults removeObjectForKey:NCLRWasmInterrupted];
+    NCLRWasmNotify();
+}
+
+static void NCLRDropPendingWasm(NSString *path) {
+    if (!NCLRWasmJobs.count) return;
+    NSUInteger idx = [NCLRWasmJobs indexOfObjectPassingTest:
+        ^BOOL(NSDictionary *pending, NSUInteger index, BOOL *stop) {
+            return [pending[@"path"] isEqual:path];
+        }];
+    if (idx == NSNotFound) return;
+    [NCLRWasmJobs removeObjectAtIndex:idx];
+    NCLRWasmPump();
+}
+
+static void NCLRQueueWasm(NSString *path, NSString *digest) {
+    if (!NCLRWasmJobs || !path.isAbsolutePath || !digest.length) return;
+    NSDictionary *job = @{@"path": path, @"hash": digest, @"stack": @(NCLRGuestStackMiB())};
+    if ([NCLRWasmCurrent isEqual:job] || [NCLRWasmJobs containsObject:job]) return;
+    // A queued update supersedes an older version of the same file.
+    NCLRDropPendingWasm(path);
+    if (!NCLRWasmBusy()) {
+        NCLRWasmFinished = 0;
+        [NSUserDefaults.standardUserDefaults setBool:YES forKey:NCLRWasmInterrupted];
+    }
+    [NCLRWasmJobs addObject:job];
+    NCLRWasmPump();
+}
+
+static void NCLRResumeWasmQueue(void) {
+    NCLRWasmPaused = NO;
+    NCLRWasmPump();
+}
+
 static NSInteger const kNCLRWasmMemoryDefaultMib = 1024;
 static NSInteger const kNCLRWasmMemoryStepMib = 256;
 static NSInteger const kNCLRWasmMemoryMinimumMib = 256;
@@ -4276,6 +4403,7 @@ static NSString *NCLRReportError(NSString *path, NSString *home, NSString *profi
 }
 
 @interface NCLRMod : NSObject
+@property (nonatomic, copy) NSString *wasmHash;
 @property (nonatomic, copy) NSNumber *fileNumber;
 @property (nonatomic, copy) NSString *name;
 @property (nonatomic, copy) NSString *path;
@@ -5252,6 +5380,7 @@ static BOOL NCLRRealDirectory(NSString *path) {
 - (BOOL)deleteVersion:(NCLRVersion *)version;
 - (void)moveVersionFrom:(NSUInteger)from to:(NSUInteger)to;
 - (void)reloadMods;
+- (void)prepareEnabledWasm;
 - (void)migrateLegacyMods;
 - (NSString *)importModAtURL:(NSURL *)url error:(NSString **)error;
 - (NSArray<NSString *> *)deleteMods:(NSArray<NCLRMod *> *)selected;
@@ -5286,7 +5415,23 @@ static BOOL NCLRRealDirectory(NSString *path) {
     if (self) {
         _versions = [NSMutableArray array];
         _mods = [NSMutableArray array];
+        NSURL *parent = [NSFileManager.defaultManager URLsForDirectory:NSCachesDirectory
+                                                           inDomains:NSUserDomainMask].firstObject;
+        NSString *root = [parent.path stringByAppendingPathComponent:@"NCLR-WASM"];
+        BOOL cold = NO;
+        if (root.length && horizon_ios_wasm_cache_root(root.fileSystemRepresentation)) {
+            NCLRWasmJobs = [NSMutableArray array];
+            cold = ![NSFileManager.defaultManager fileExistsAtPath:root] ||
+                [NSUserDefaults.standardUserDefaults boolForKey:NCLRWasmInterrupted];
+            [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(installedWasm:)
+                                                       name:@"NCLRInstalledMod" object:nil];
+        }
         [self load];
+        // Avoid re-entering +shared via a progress observer during dispatch_once.
+        if (cold) dispatch_async(dispatch_get_main_queue(), ^{
+            [self prepareEnabledWasm];
+            if (!NCLRWasmBusy()) [NSUserDefaults.standardUserDefaults removeObjectForKey:NCLRWasmInterrupted];
+        });
     }
     return self;
 }
@@ -5716,6 +5861,7 @@ static BOOL NCLRMergePackLines(NSString *from, NSString *to, NSArray<NSString *>
     [self syncJavaNativeProfile];
     [self migrateFabricIfNeeded:version];
     [self reloadMods];
+    [self prepareEnabledWasm];
     [self save];
 }
 
@@ -5776,6 +5922,7 @@ static void NCLRSetInstanceProfile(NCLRVersion *version, NSString *profile) {
             [self syncActiveInstanceHome];
             [self syncJavaNativeProfile];
             [self reloadMods];
+            [self prepareEnabledWasm];
             return YES;
         }
         self.selectedVersion = previous;
@@ -5923,6 +6070,18 @@ static void NCLRSetInstanceProfile(NCLRVersion *version, NSString *profile) {
     if (complete) [self.importedProfiles addObject:profile];
 }
 
+- (void)installedWasm:(NSNotification *)note {
+    NSString *path = NCLRString(note.object);
+    if (!path.length) return;
+    NCLRQueueWasm(path, NCLRString(NCLRLocalModInfo(path)[@"wasmHash"]));
+}
+
+- (void)prepareEnabledWasm {
+    for (NCLRMod *mod in self.mods) {
+        if (mod.enabled) NCLRQueueWasm(mod.path, mod.wasmHash);
+    }
+}
+
 - (void)reloadMods {
     [self.mods removeAllObjects];
     NSString *normal = self.modsDirectory;
@@ -5949,6 +6108,7 @@ static void NCLRSetInstanceProfile(NCLRVersion *version, NSString *profile) {
             mod.path = path;
             NSDictionary *attributes = [NSFileManager.defaultManager attributesOfItemAtPath:path error:nil];
             mod.fileNumber = attributes[NSFileSystemFileNumber];
+            mod.wasmHash = NCLRString(info[@"wasmHash"]);
             mod.size = [attributes[NSFileSize] unsignedLongLongValue];
             mod.jarProfile = converted;
             mod.stateReport = [info[@"stateReport"] boolValue];
@@ -6169,6 +6329,7 @@ static void NCLRSetInstanceProfile(NCLRVersion *version, NSString *profile) {
             [failures addObject:[NSString stringWithFormat:@"%@ · %@", mod.name, problem.localizedDescription]];
             continue;
         }
+        NCLRDropPendingWasm(mod.path);
         [removed addObject:mod];
         [identifiers addObject:mod.identifier];
     }
@@ -6191,6 +6352,8 @@ static void NCLRSetInstanceProfile(NCLRVersion *version, NSString *profile) {
     }
     if (NCLRUpdateModSwitches([NSSet setWithObject:mod.identifier], @(enabled), disable)) {
         mod.enabled = enabled;
+        if (enabled) NCLRQueueWasm(mod.path, mod.wasmHash);
+        else NCLRDropPendingWasm(mod.path);
         for (NCLRMod *other in self.mods) {
             if ([disable containsObject:other.identifier]) other.enabled = NO;
         }
@@ -7557,9 +7720,6 @@ static NSArray<SCNMaterial *> *NCLRPlayerMaterials(UIImage *atlas, NSInteger u, 
 }
 @end
 
-// Retained by the one display link until winit actually returns. Pausing the
-// link stops polling on the launcher without installing a second run loop.
-static __weak NCLRDisplayCadence *NCLRActiveGame;
 static NSString *NCLRRunningInstanceID;
 
 // The game builds the HUD on UIKit's main thread. Install the custom view
@@ -7633,6 +7793,7 @@ static void NCLRShowLauncher(NCLRDisplayCadence *cadence, CADisplayLink *link) {
     unsetenv("HORIZON_OFFLINE_SKIN_MODEL");
     [NSFileManager.defaultManager removeItemAtPath:[NSTemporaryDirectory()
         stringByAppendingPathComponent:@"nclr-session.json"] error:nil];
+    NCLRResumeWasmQueue();
     if (cadence.didReturn) cadence.didReturn();
     NCLRLog(@"game session dropped: footprint=%.1fMB", NCLRLaunchMemoryNow().footprint_mb);
 }
@@ -7673,13 +7834,44 @@ static BOOL NCLRResumeTitle(UIWindow *launcher, NCLRGameLoading *loading) {
             gameHome:(NSString *)game sessionPath:(NSString *)sessionPath loading:(NCLRGameLoading *)loading;
 @end
 
+// Consume one-shot requests before any engine workers access these files.
+static void NCLRPrepareShaderCaches(void) {
+    NSUserDefaults *prefs = NSUserDefaults.standardUserDefaults;
+    [prefs registerDefaults:@{@"nclr.shader.metal": @YES, @"nclr.shader.volume": @YES, @"nclr.shader.ir": @YES}];
+    NSFileManager *fm = NSFileManager.defaultManager;
+    NSString *base = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Caches"];
+    NSString *marker = [base stringByAppendingPathComponent:@"nclr-pack-loading-v1"];
+    BOOL interrupted = [fm fileExistsAtPath:marker];
+    if (interrupted) {
+        [fm removeItemAtPath:marker error:nil];
+        NSLog(@"NCLR: previous shader load interrupted; bypassing archives for this run");
+    }
+    if ([prefs boolForKey:@"nclr.shader.clearNextLaunch"]) {
+        BOOL ok = YES;
+        for (NSString *name in @[@"NCLR-Metal-v1", @"nclr-ir-2da1c007-naga30-v1", @"nclr-ir-2da1c007-naga30-v2"]) {
+            NSString *path = [base stringByAppendingPathComponent:name];
+            NSError *error = nil;
+            if ([fm fileExistsAtPath:path] && ![fm removeItemAtPath:path error:&error]) {
+                NSLog(@"NCLR: shader cache cleanup failed for %@ (%@)", name, error);
+                ok = NO;
+            }
+        }
+        if (ok) [prefs setBool:NO forKey:@"nclr.shader.clearNextLaunch"];
+    }
+    if (interrupted) setenv("NCLR_RECOVER_SHADERS", "1", 1);
+    if (interrupted || ![prefs boolForKey:@"nclr.shader.metal"]) setenv("NCLR_DISABLE_METAL_ARCHIVE", "1", 1);
+    if (![prefs boolForKey:@"nclr.shader.ir"]) setenv("NCLR_SHADER_CACHE", "", 1);
+    if (![prefs boolForKey:@"nclr.shader.volume"]) setenv("NCLR_DISABLE_VOLUME_OPT", "1", 1);
+}
+
 @implementation NCLRGameLaunchCoordinator
 + (int)runFromWindow:(UIWindow *)launcherWindow resources:(NSString *)resources
             gameHome:(NSString *)game sessionPath:(NSString *)sessionPath loading:(NCLRGameLoading *)loading {
     NSFileManager *files = NSFileManager.defaultManager;
     NSInteger screenLimit = launcherWindow.screen.maximumFramesPerSecond;
-    BOOL highRefresh = screenLimit >= 120 && !NSProcessInfo.processInfo.isLowPowerModeEnabled;
-    setenv("HORIZON_IOS_FPS", highRefresh ? "120" : "60", 1);
+    NSInteger displayHz = NCLRDisplayHz(launcherWindow.screen);
+    NCLRPrepareShaderCaches();
+    setenv("HORIZON_IOS_FPS", [NSString stringWithFormat:@"%ld", (long)displayHz].UTF8String, 1);
     [NCLRStore.shared syncJavaNativeProfile];
     setenv("HORIZON_OLDER_SERVERS", NCLRMoreServerVersionsEnabled() ? "1" : "0", 1);
     unsetenv("HORIZON_NO_AUDIO");
@@ -7774,6 +7966,8 @@ static BOOL NCLRResumeTitle(UIWindow *launcher, NCLRGameLoading *loading) {
     cadence.display = display;
     [cadence refreshDisplay:nil];
     for (NSNotificationName name in @[NSProcessInfoPowerStateDidChangeNotification,
+                                      NSProcessInfoThermalStateDidChangeNotification,
+                                      UIScreenModeDidChangeNotification,
                                       UIApplicationDidBecomeActiveNotification]) {
         [NSNotificationCenter.defaultCenter addObserver:cadence selector:@selector(refreshDisplay:)
                                                   name:name object:nil];
@@ -7839,6 +8033,10 @@ static BOOL NCLRResumeTitle(UIWindow *launcher, NCLRGameLoading *loading) {
     // Pass the device size and estimated process limit before terrain workers start.
     // A zero estimate is unknown, as in the launch probe.
     int result = horizon_ios_run(resources.UTF8String, game.UTF8String);
+    // A normal game exit during compilation is not a crash.
+    if (result == 0) {
+        [files removeItemAtPath:[NSHomeDirectory() stringByAppendingPathComponent:@"Library/Caches/nclr-pack-loading-v1"] error:nil];
+    }
     NCLRStopGameMenu();
     [cadence.loading dismissLoading];
     cadence.loading = nil;
@@ -7895,6 +8093,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
 @property (nonatomic, copy) NSString *prepareStatus;
 @property (nonatomic) BOOL checkingAccount;
 @property (nonatomic) BOOL launchScheduled;
+@property (nonatomic, copy) NSString *launchAfterWasm;
 @property (nonatomic, copy) NSString *validatedCommunityToken;
 @property (nonatomic, strong) NSDate *communityValidationTime;
 @end
@@ -8075,6 +8274,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
         return;
     }
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    [center addObserver:self selector:@selector(wasmProgress:) name:NCLRWasmProgress object:nil];
     [center addObserver:self selector:@selector(prepareProgress:) name:NCLRPrepareProgressNotification object:nil];
     [center addObserver:self selector:@selector(prepareFinished:) name:NCLRPrepareFinishedNotification object:nil];
     [self updateLaunchControlsAnimated:NO];
@@ -8094,12 +8294,27 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
         title = preparer.cancelRequested ? @"正在取消…"
             : preparer.cancellable ? @"正在下载游戏资源…" : @"正在组装游戏资源…";
     }
-    BOOL showProgress = preparing && !preparer.cancelRequested;
+    NSString *status = self.prepareStatus ?: @"";
+    if (self.launchAfterWasm && ![self.launchAfterWasm isEqual:NCLRInstanceHome()]) self.launchAfterWasm = nil;
+    BOOL showDownload = preparing && !preparer.cancelRequested;
+    BOOL showWasm = !preparing && !self.checkingAccount && NCLRWasmBusy();
+    float progress = showDownload ? preparer.progressValue : 0;
+    float wasmStep = 0;
+    if (showWasm) {
+        NSUInteger total = NCLRWasmFinished + NCLRWasmJobs.count + (NCLRWasmCurrent ? 1 : 0);
+        // Only finished jobs fill the bar. The compiler has no per-file percentage.
+        progress = (float)NCLRWasmFinished / (float)total;
+        if (NCLRWasmCurrent) wasmStep = 1.0f / (float)total;
+        status = [NSString stringWithFormat:@"正在预编译模组 · 已完成 %lu/%lu · %@",
+                  (unsigned long)NCLRWasmFinished, (unsigned long)total,
+                  [NCLRWasmCurrent[@"path"] lastPathComponent] ?: @"等待中"];
+        title = self.launchAfterWasm ? @"取消自动启动" : @"预编译完成后启动";
+    }
     [self.pageContent updateValues:@{
         @"memoryExit": @(NCLRPreviousMemoryExit),
         @"launchTitle": title, @"launchDisabled": @(preparing || self.checkingAccount || self.launchScheduled),
-        @"progressVisible": @(showProgress), @"cancelVisible": @(showProgress && preparer.cancellable),
-        @"progress": @(preparer.progressValue), @"status": self.prepareStatus ?: @"", @"animate": @(animated),
+        @"progressVisible": @(showDownload || showWasm), @"cancelVisible": @(showDownload && preparer.cancellable),
+        @"progress": @(progress), @"wasmStep": @(wasmStep), @"status": status, @"animate": @(animated),
     }];
 }
 
@@ -8127,7 +8342,24 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     [self presentViewController:alert animated:YES completion:nil];
 }
 
+- (void)wasmProgress:(NSNotification *)note {
+    NSString *waiting = self.launchAfterWasm;
+    if (waiting && !NCLRWasmBusy()) {
+        self.launchAfterWasm = nil;
+        if ([waiting isEqual:NCLRInstanceHome()] && self.viewIfLoaded.window && !self.presentedViewController &&
+            UIApplication.sharedApplication.applicationState == UIApplicationStateActive) {
+            [self launchTapped];
+        }
+    }
+    [self updateLaunchControlsAnimated:YES];
+}
+
 - (void)launchTapped {
+    if (self.launchAfterWasm) {
+        self.launchAfterWasm = nil;
+        [self updateLaunchControlsAnimated:YES];
+        return;
+    }
     if (self.launchScheduled || NCLRHardwareGameActive ||
         NCLRResourcePreparer.shared.preparing || self.checkingAccount) return;
     // Unwind the SwiftUI button and UIKit gesture handlers before entering
@@ -8222,6 +8454,27 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
         return;
     }
 
+    // An instance switch will requeue its enabled mods. Do not make this
+    // launch wait for pending downloads belonging to another instance.
+    if (NCLRWasmJobs.count) {
+        NSString *home = NCLRInstanceHome();
+        NSIndexSet *other = [NCLRWasmJobs indexesOfObjectsPassingTest:
+            ^BOOL(NSDictionary *job, NSUInteger idx, BOOL *stop) {
+                NSString *dir = [job[@"path"] stringByDeletingLastPathComponent];
+                return ![dir.stringByDeletingLastPathComponent isEqual:home];
+            }];
+        if (other.count) {
+            [NCLRWasmJobs removeObjectsAtIndexes:other];
+            NCLRWasmPump();
+        }
+    }
+    // Never dispatch_sync to the compiler from UIKit. Resume through the normal
+    // launch checks when the last job (including any failure) has returned.
+    if (NCLRWasmBusy()) {
+        self.launchAfterWasm = NCLRInstanceHome();
+        [self updateLaunchControlsAnimated:YES];
+        return;
+    }
     if (![NCLRStore.shared prepareRuntimeLinks]) {
         [self showLaunchError:@"无法打开实例目录，请检查文件权限和可用空间。"];
         return;
@@ -8245,7 +8498,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     // The engine reads the wasm memory limit from horizon-mods.txt when it loads mods.
     if (!NCLRStoredWasmCap()) NCLRWriteWasmMemoryCap(NCLRWasmMemoryMib());
     NSInteger guestStack = NCLRGuestStackMiB();
-    setenv("NCLR_GUEST_STACK_MIB", guestStack == 32 ? "32" : guestStack == 128 ? "128" : "64", 1);
+    NCLRSetWasmStack();
     NCLRLog(@"WASM guest stack=%ld MiB, worker stack=%ld MiB", (long)guestStack, (long)guestStack + 8);
     NSString *sessionPath = [NSTemporaryDirectory() stringByAppendingPathComponent:@"nclr-session.json"];
     setenv("HORIZON_HOME", game.UTF8String, 1);
@@ -8306,7 +8559,10 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
         [self showLaunchError:@"无法同步实例的游戏设置或资源配置，请检查文件权限和可用空间。"];
         return;
     }
-    char *activeMenu = horizon_ios_game_menu(NCLRStore.shared.javaNativeServer ? "activate-fabric" : "activate", menuFolder.fileSystemRepresentation, menuContext.UTF8String);
+    // No custom menu: pass the empty C string that clears the previous menu.
+    char *activeMenu = horizon_ios_game_menu(
+        NCLRStore.shared.javaNativeServer ? "activate-fabric" : "activate",
+        menuFolder.length ? menuFolder.fileSystemRepresentation : "", menuContext.UTF8String);
     NSData *menuData = activeMenu ? [NSData dataWithBytes:activeMenu length:strlen(activeMenu)] : NSData.data;
     if (activeMenu) horizon_ios_free_string(activeMenu);
     const char *localSkin = getenv("HORIZON_OFFLINE_SKIN");
@@ -8326,6 +8582,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
         [home refreshCounts];
         [home updateLaunchControlsAnimated:NO];
     };
+    NCLRWasmPaused = YES;
     self.launchScheduled = YES;
     [loading presentInScene:window.windowScene];
     [loading afterFirstFrame:^{
@@ -8337,11 +8594,13 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
             [NCLRStore.shared captureSharedSettings];
             unsetenv("HORIZON_SESSION_FILE");
             [files removeItemAtPath:sessionPath error:nil];
+            NCLRResumeWasmQueue();
             [self updateLaunchControlsAnimated:NO];
             return;
         }
         int result = [NCLRGameLaunchCoordinator runFromWindow:window resources:resources
                                                      gameHome:game sessionPath:sessionPath loading:loading];
+        if (!NCLRHardwareGameActive) NCLRResumeWasmQueue();
         if (result == 5) {
             [self showLaunchError:@"无法为游戏主线程预留足够的栈空间。请关闭其他应用后重试，或尝试独立安装 NCLR。"];
         } else if (result == 6) {
@@ -10272,7 +10531,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     self.mouseLookSensitivitySlider = [self sliderWithMinimum:0.5 maximum:10 value:preferences.mouseLookSensitivity
         label:@"外接鼠标视角灵敏度倍率" action:@selector(mouseLookSensitivityChanged:)];
 
-    NSString *bundleVersion = [NSBundle mainBundle].infoDictionary[@"NCLRVersionName"] ?: @"V2.3.3";
+    NSString *bundleVersion = [NSBundle mainBundle].infoDictionary[@"NCLRVersionName"] ?: @"V2.5.0";
     __weak typeof(self) weakSelf = self;
     [self hostPage:@"settings" values:@{
         @"theme": theme, @"source": source, @"downloadConcurrency": downloadConcurrency, @"wasm": wasm, @"motion": motion,
@@ -10418,6 +10677,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     if (index < 0 || index > 2) return;
     NSInteger mib = 32 << index;
     [NSUserDefaults.standardUserDefaults setInteger:mib forKey:kNCLRGuestStackKey];
+    [NCLRStore.shared prepareEnabledWasm];
     [self.pageContent updateValues:@{@"guestStackValue": [NSString stringWithFormat:@"%ld MiB", (long)mib]}];
 }
 

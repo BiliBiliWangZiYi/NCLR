@@ -228,7 +228,8 @@ pub(super) fn view_center(x: i32, z: i32) -> Packet {
 impl Bridge {
     // Vanilla 1.13.x sends the entire spawn area before its first teleport.
     // Storage starts at (0, 0), which can otherwise discard even the player's
-    // own column. Shift only as the bounding box grows. No terrain is queued.
+    // own column. Shift only as the bounding box grows. After login
+    // the client holds out-of-range terrain until it knows the actual position.
     pub(super) fn early_center(&mut self, x: i32, z: i32) -> Option<Packet> {
         if self.p >= 477 || self.world.positioned {
             return None;

@@ -1165,12 +1165,42 @@ private struct VirtualCursorOptions: View {
 }
 
 
+// The current mod occupies one slot, even when it is the only item in the queue.
+private struct WasmActivity: View {
+    let completed: CGFloat
+    let step: CGFloat
+    @State private var advancing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        GeometryReader { proxy in
+            let slot = proxy.size.width * step
+            let marker = min(slot, max(3, slot * 0.28))
+            Capsule()
+                .fill(Color.mint.opacity(0.65))
+                .frame(width: marker, height: 4)
+                .frame(maxHeight: .infinity)
+                .offset(x: (slot - marker) * (reduceMotion ? 0.5 : (advancing ? 1 : 0)))
+                .animation(reduceMotion ? nil : .easeInOut(duration: 1.1).repeatForever(autoreverses: true),
+                           value: advancing)
+                .offset(x: proxy.size.width * completed)
+        }
+        .onAppear { advancing = true }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 private struct LauncherPage: View {
     let page: String
     @ObservedObject var model: LauncherPageModel
     @State private var showingModelSettings = false
     @State private var modelTitle = FabricModelSettings().title
     @State private var selectingMods = false
+    @AppStorage("nclr.shader.clearNextLaunch") private var clearShaderCache = false
+    @AppStorage("nclr.shader.metal") private var metalArchive = true
+    @AppStorage("nclr.shader.volume") private var volumeOptimization = true
+    @AppStorage("nclr.shader.ir") private var shaderIR = true
     @AppStorage("nclr.mods.native.expanded") private var nativeExpanded = true
     @AppStorage("nclr.mods.converted.expanded") private var convertedExpanded = true
     @State private var selectedModIDs: Set<String> = []
@@ -1294,17 +1324,28 @@ private struct LauncherPage: View {
                     HomePlayer(model: model, player: player, size: size)
                 }
                 VStack(alignment: .trailing, spacing: 8) {
-                    VStack(spacing: 8) {
-                        HStack(spacing: 8) {
-                            stat("已启用模组", "puzzlepiece.fill", "modCount", 2, compactStats)
-                            stat("游戏实例", "square.stack.3d.up.fill", "versionCount", 1, compactStats)
+                    HStack(alignment: .top, spacing: 8) {
+                        VStack(spacing: 8) {
+                            HStack(spacing: 8) {
+                                stat("已启用模组", "puzzlepiece.fill", "modCount", 2, compactStats)
+                                stat("游戏实例", "square.stack.3d.up.fill", "versionCount", 1, compactStats)
+                            }
+                            HStack(spacing: 8) {
+                                stat("光影包", "sun.max.fill", "shaderCount", 3, compactStats)
+                                stat("资源包", "shippingbox.fill", "packCount", 4, compactStats)
+                            }
                         }
-                        HStack(spacing: 8) {
-                            stat("光影包", "sun.max.fill", "shaderCount", 3, compactStats)
-                            stat("资源包", "shippingbox.fill", "packCount", 4, compactStats)
+                        .frame(width: cardWidth * 2 + 8)
+                        if !model.flag("appearancePreview") {
+                            HomeNoticeButton(store: .shared)
+                                .frame(height: compactStats ? 46 : 56)
+                        } else {
+                            Color.clear.frame(width: 44, height: 44)
                         }
                     }
-                    .frame(width: cardWidth * 2 + 8)
+                    // Keep the lower controls inside the safe area. The bell occupies
+                    // the free corner beside the first row, above the camera cutout.
+                    .padding(.trailing, min(edge, 14) - trailing)
                     Spacer(minLength: 0)
                     if model.flag("progressVisible") || !model.text("status").isEmpty {
                         statusBar
@@ -1431,8 +1472,14 @@ private struct LauncherPage: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(model.text("status")).font(.caption.weight(.medium)).lineLimit(2)
                 if model.flag("progressVisible") {
-                    ProgressView(value: min(1, max(0, model.values["progress"] as? Float ?? 0)))
+                    let progress = min(1, max(0, model.values["progress"] as? Float ?? 0))
+                    ProgressView(value: progress)
                         .tint(.mint)
+                        .overlay {
+                            if let step = model.values["wasmStep"] as? Float, step > 0 {
+                                WasmActivity(completed: CGFloat(progress), step: CGFloat(step))
+                            }
+                        }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1803,6 +1850,18 @@ private struct LauncherPage: View {
         (model.values["opacityControls"] as? [[String: Any]] ?? []).compactMap(SceneOpacityControl.init)
     }
 
+    private var shaderCacheSettings: some View {
+        settingsCard(spacing: 8) {
+            eyebrow("光影与渲染 · 所有实例")
+            Toggle("Metal 管线缓存", isOn: $metalArchive)
+            Toggle("光影编译磁盘缓存", isOn: $shaderIR)
+            Toggle("减少体积光照纹理复制", isOn: $volumeOptimization)
+            Divider()
+            Toggle("下次启动游戏时清理光影缓存", isOn: $clearShaderCache)
+            text("下次启动游戏生效。清理只执行一次，保留光影包、画质设置和存档。首次重新编译会更久。", 11, .regular, "subdued")
+        }
+    }
+
     private var settings: some View {
         Group {
             text("设置", 28, .bold, "title").accessibilityAddTraits(.isHeader)
@@ -1838,6 +1897,7 @@ private struct LauncherPage: View {
             .sheet(isPresented: $showingModelSettings, onDismiss: { modelTitle = FabricModelSettings().title }) {
                 FabricModelSettingsPage()
             }
+            shaderCacheSettings
             settingsCard(spacing: 7) {
                 eyebrow("资源下载")
                 control("source", height: 44)
@@ -2078,7 +2138,7 @@ private struct HomeGlass: ViewModifier {
     }
 }
 
-private extension View {
+extension View {
     func homeGlass(radius: CGFloat, primary: Bool = false, interactive: Bool = true) -> some View {
         modifier(HomeGlass(radius: radius, primary: primary, interactive: interactive))
     }

@@ -58,6 +58,7 @@ overlays=(
     nclr-menu-progress
     nclr-world-compat
     nclr-chat-safe-area
+    nclr-chat-history-keyboard
     nclr-remote-mesh
     nclr-launcher-return
     nclr-mob-break-and-placement
@@ -83,6 +84,8 @@ overlays=(
     nclr-shader-detail
     nclr-shader-angle
     nclr-shader-flow
+    nclr-shader-loading
+    nclr-shader-compat
     nclr-engine-restart
     nclr-structure-bounds-api
     nclr-client-seed-api
@@ -116,7 +119,6 @@ overlays=(
     nclr-mod-content-extensions
     nclr-sift-mod-api
     nclr-voice
-    nclr-revert-sift-wasm-goal-effects
     nclr-dimension-221-compat
     nclr-mod-content-json-numbers
     nclr-keypad-menu-modifiers
@@ -125,11 +127,33 @@ overlays=(
     nclr-entity-frame-cost
     nclr-hdr-and-shader-limits
     nclr-fresh-session
+    nclr-server-preset
+    nclr-tnt-motion
+    nclr-redstone-parity
     nclr-game-menu
     nclr-menu-studio
     nclr-menu-backgrounds
     nclr-named-abi
+    nclr-wasm-precompile
+    nclr-mob-shear-tool-api
+    nclr-verifier-registration
+    nclr-fake-player-spawn-anchor
+    nclr-farm-parity
     fabric-singleplayer
+    nclr-legacy-world-compat
+    nclr-shader-disk
+    nclr-metal-archive
+    nclr-metal-volume
+    nclr-shader-recovery
+    nclr-player-fps
+    nclr-multiversion-test-order
+    nclr-mod-clock
+    nclr-wasm-size-limit
+    nclr-turn-performance
+    nclr-shader-bandwidth
+    nclr-shadow-metal
+    nclr-multiversion-recovery
+    nclr-high-load-stability
     fabric-server-runtime
 )
 

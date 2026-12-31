@@ -1,0 +1,147 @@
+diff --git a/crates/horizon-mod-wasm/src/lib.rs b/crates/horizon-mod-wasm/src/lib.rs
+--- a/crates/horizon-mod-wasm/src/lib.rs
++++ b/crates/horizon-mod-wasm/src/lib.rs
+@@ -16,4 +16,6 @@
+ mod load_times;
+ mod module_cache;
++#[cfg(any(target_os = "ios", feature = "release-verifier"))]
++pub use module_cache::{install_cache_root, precompile_installed};
+ pub use compile_child::compile_child;
+ mod prepared;
+@@ -500,5 +502,5 @@
+     let dev = &launch.context.dev_mods;
+     let budget = compile_budget::CompileBudget::read(launch, player_dir);
+-    let mut cache = module_cache::ModuleCache::new(game_dir.join(module_cache::CACHE_DIR));
++    let mut cache = module_cache::ModuleCache::new(module_cache::installed_root(game_dir));
+     if let Ok(budget) = budget.as_ref() {
+         cache.budget = *budget;
+diff --git a/crates/horizon-mod-wasm/src/module_cache.rs b/crates/horizon-mod-wasm/src/module_cache.rs
+--- a/crates/horizon-mod-wasm/src/module_cache.rs
++++ b/crates/horizon-mod-wasm/src/module_cache.rs
+@@ -40,4 +40,77 @@
+
+ pub(crate) const CACHE_DIR: &str = ".horizon-cache/wasm";
++
++// Only the platform host can configure this location. Never accept serialized
++// artifacts from a mod, instance import, download, or user-supplied setting.
++#[cfg(any(target_os = "ios", feature = "release-verifier"))]
++static INSTALL_CACHE: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
++
++#[cfg(any(target_os = "ios", feature = "release-verifier"))]
++pub fn install_cache_root(root: PathBuf) -> bool {
++    root.is_absolute() && INSTALL_CACHE.get_or_init(|| root.clone()) == &root
++}
++
++pub(crate) fn installed_root(game: &Path) -> PathBuf {
++    #[cfg(any(target_os = "ios", feature = "release-verifier"))]
++    if let Some(root) = INSTALL_CACHE.get() {
++        return root.clone();
++    }
++    game.join(CACHE_DIR)
++}
++
++// Use the same keyed, trusted and atomic write path as an in-game miss.
++// A normal launch can keep running after a failed write. An install must
++// confirm that the next process will actually be able to open the artifact.
++#[cfg(any(test, target_os = "ios", feature = "release-verifier"))]
++fn prime_module(cache: &ModuleCache, engine: &Engine, bytes: &[u8]) -> Result<usize, String> {
++    let (module, source) = cache
++        .load_with_child(engine, bytes, None)
++        .map_err(|e| e.to_string())?;
++    if source == Source::Cached {
++        return Ok(0);
++    }
++    drop(module);
++    let dest = cache.entry_path(&ModuleCache::key(engine, bytes));
++    cache
++        .load_cached(engine, &dest)
++        .ok_or("compiled module could not be reopened")?;
++    Ok(1)
++}
++
++// Compile only. No linker, guest constructors, subscriptions, or INIT here.
++// The normal loader still checks dependencies, ABI and the package digest.
++#[cfg(any(target_os = "ios", feature = "release-verifier"))]
++pub fn precompile_installed(path: &Path) -> Result<usize, String> {
++    let root = INSTALL_CACHE.get().ok_or("private cache unavailable")?;
++    if !path.is_absolute() || !path.symlink_metadata().is_ok_and(|m| m.is_file()) {
++        return Err("mod package no longer installed".into());
++    }
++    let package = horizon_mod_package::manifest::Package::read(path)?;
++    let Some(wasm) = &package.manifest.wasm else {
++        return Ok(0);
++    };
++    let cache = ModuleCache::new(root.clone());
++    if let Some(why) = cache.disabled.as_ref() {
++        return Err(why.clone());
++    }
++    let engine = Engine::new(&crate::runtime::engine_config()).map_err(|e| e.to_string())?;
++    let prime = |bytes: &[u8]| prime_module(&cache, &engine, bytes);
++    let inventory = crate::standard_library::Inventory::installed();
++    let primary = inventory.members.first().ok_or("missing bundled wasm std")?;
++    let mut count = prime(&primary.bytes)?;
++    // Historical mods may explicitly pin another bundled standard library.
++    if let Some(hash) = wasm.linked().get("std") {
++        for member in inventory.members.iter().skip(1) {
++            if horizon_mod_package::manifest::sha512_of(&member.bytes) == *hash {
++                count += prime(&member.bytes)?;
++                break;
++            }
++        }
++    }
++    drop(inventory);
++    let bytes = package.wasm(path)?;
++    count += prime(&bytes)?;
++    Ok(count)
++}
+
+ pub(crate) struct ModuleCache {
+@@ -106,5 +179,5 @@
+         #[cfg(windows)]
+         if let (Ok(folder), Some(limit)) = (&prepared, limit) {
+-            let current = match crate::runtime::engine() {
++            let current = match Engine::new(&crate::runtime::engine_config()) {
+                 Ok(engine) => Some(Self::engine_part(&engine)),
+                 Err(why) => {
+@@ -120,5 +193,5 @@
+         if let Some(limit) = limit.filter(|_| disabled.is_none()) {
+             remove_stale_temporaries(&root);
+-            match crate::runtime::engine() {
++            match Engine::new(&crate::runtime::engine_config()) {
+                 Ok(engine) => {
+                     let current = Self::engine_part(&engine);
+@@ -178,6 +251,6 @@
+     ) -> wasmtime::Result<(Module, Source)> {
+         // iOS forbids spawning the compiler child. Without it the budget
+-        // cannot be enforced, so compile inline; the cache is also disabled
+-        // there because the app container rejects the private cache folder.
++        // cannot be enforced, so compile inline on a cache miss. The iOS
++        // launcher supplies a private cache shared with its installation worker.
+         #[cfg(all(unix, not(target_os = "ios")))]
+         let child = if cfg!(test) {
+diff --git a/crates/horizon-mod-wasm/src/module_cache_tests.rs b/crates/horizon-mod-wasm/src/module_cache_tests.rs
+--- a/crates/horizon-mod-wasm/src/module_cache_tests.rs
++++ b/crates/horizon-mod-wasm/src/module_cache_tests.rs
+@@ -64,6 +64,22 @@
+     assert_eq!(source, Source::Cached);
+     assert_eq!(answer(engine, &module), 42);
++}
++
++#[test]
++fn install_warms_the_normal_loader_and_repairs_damaged_artifacts() {
++    let (_dir, cache, _, bytes) = fixture();
++    let compiler = Engine::new(&crate::runtime::engine_config()).unwrap();
++    assert_eq!(prime_module(&cache, &compiler, &bytes).unwrap(), 1);
++    assert_eq!(prime_module(&cache, &compiler, &bytes).unwrap(), 0);
++    assert_eq!(prime_module(&cache, &compiler, &wasm(43)).unwrap(), 1);
++    let next = ModuleCache::new(cache.root.clone());
++    let engine = crate::runtime::engine().unwrap();
++    assert_cached(&next, &engine, &bytes);
++    replace_artifact(&cache, &entry(&cache, &compiler, &bytes), b"broken");
++    assert_eq!(prime_module(&cache, &compiler, &bytes).unwrap(), 1);
++    assert_cached(&next, &engine, &bytes);
++    assert_eq!(entries(&cache).len(), 2);
+ }
+
+ #[test]
+ fn first_compile_then_cached_across_launches_preserves_execution() {

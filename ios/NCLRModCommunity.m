@@ -217,8 +217,18 @@ NSDictionary *NCLRCommunityLink(NSURL *url) {
             }
         });
     }
-    return CommunityResult(nclr_community_call(self.core, CommunityJSON(request).UTF8String))
+    NSDictionary *result = CommunityResult(nclr_community_call(self.core, CommunityJSON(request).UTF8String))
         ?: @{@"error": @"注册中心客户端返回了无法读取的结果。"};
+    if ([request[@"op"] isEqual:@"install"] && [result[@"value"] isKindOfClass:NSDictionary.class]) {
+        NSString *name = CommunityString(result[@"value"][@"installedFile"]);
+        if (name.length && [name isEqual:name.lastPathComponent] && [name.pathExtension isEqual:@"hmod"]) {
+            NSString *path = [[self.home stringByAppendingPathComponent:@"horizon-mods"] stringByAppendingPathComponent:name];
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [NSNotificationCenter.defaultCenter postNotificationName:@"NCLRInstalledMod" object:path];
+            });
+        }
+    }
+    return result;
 }
 
 - (void)send:(NSDictionary *)request completion:(NCLRCommunityResult)completion {

@@ -1,0 +1,715 @@
+diff --git a/crates/horizon-client-input/src/window.rs b/crates/horizon-client-input/src/window.rs
+index 813435b..c14612b 100644
+--- a/crates/horizon-client-input/src/window.rs
++++ b/crates/horizon-client-input/src/window.rs
+@@ -89,6 +89,12 @@ pub fn ios_pacing(mut c: FrameContext, foreground: bool) -> FrameContext {
+     c.inactivity = InactivityFpsLimit::Minimized;
+     c.iconified |= !foreground;
+     c.focused = foreground && !c.iconified;
++    // UIKit presents the title in the same foreground window as gameplay.
++    // Do not substitute the desktop menu cap for the player's choice.
++    if c.focused && !c.has_level {
++        c.has_screen = false;
++        c.has_overlay = false;
++    }
+     c
+ }
+ 
+@@ -109,7 +115,7 @@ mod ios_pacing_tests {
+         assert_eq!(framerate_limit(60, playing(60_001)), 30);
+         assert_eq!(framerate_limit(60, playing(600_001)), 10);
+         for ms in [0, 60_000, 60_001, 600_001, 3_600_000] {
+-            for cap in [30, 60, 90, 120] {
++            for cap in [30, 60, 90, 120, 240, 260] {
+                 for screen in [false, true, false] {
+                     let mut c = playing(ms);
+                     c.has_screen = screen;
+@@ -132,7 +138,16 @@ mod ios_pacing_tests {
+         c.iconified = false;
+         c.has_level = false;
+         c.has_screen = true;
+-        assert_eq!(framerate_limit(120, ios_pacing(c, true)), 60);
++        c.latest_input_ms = c.now_ms;
++        assert_eq!(framerate_limit(120, c), 60); // desktop menu
++        for cap in [30, 60, 90, 120, 240, 260] {
++            c.has_overlay = true;
++            let menu = ios_pacing(c, true);
++            assert_eq!(throttle_reason(menu), ThrottleReason::None);
++            assert_eq!(framerate_limit(cap, menu), cap);
++            assert_eq!(framerate_limit(cap, ios_pacing(c, false)), 10);
++            assert!(!menu.has_level);
++        }
+     }
+ }
+ 
+@@ -1106,6 +1121,16 @@ mod tests {
+         }
+     }
+     #[test]
++    fn nclr_unlimited_skips_precise_and_efficient_waits() {
++        let mut clock = Virtual { now: 1_000_000, oversleep: 0 };
++        let mut limiter = FramerateLimiter::new(0);
++        end_frame(&mut limiter, 260, &mut clock);
++        end_frame_on_grid(&mut limiter, 260, &mut clock);
++        assert_eq!(clock.now, 1_000_000);
++        end_frame_on_grid(&mut limiter, 120, &mut clock);
++        assert!(clock.now >= 1_000_000_000 / 120);
++    }
++    #[test]
+     fn limiter_paces_frames_at_the_target() {
+         let mut limiter = FramerateLimiter::new(0);
+         let mut clock = Virtual {
+diff --git a/crates/horizon-client-render/src/graphics.rs b/crates/horizon-client-render/src/graphics.rs
+index 7d6330c..5979f52 100644
+--- a/crates/horizon-client-render/src/graphics.rs
++++ b/crates/horizon-client-render/src/graphics.rs
+@@ -1048,6 +1048,12 @@ pub struct Graphics {
+     pub screenshot_quality: u32,
+     /// Frame generation (Horizon setting), off by default.
+     pub frame_generation: FrameGeneration,
++    /// Use the display's refresh rate as the foreground FPS cap instead of `max_fps`.
++    /// The manual choice stays saved and applies again when this is off or Hz is unavailable.
++    pub follow_display_refresh: bool,
++    /// Lower native FPS to leave room for frames actually delivered by frame generation.
++    /// Does not change the manual cap or the selected frame generation mode.
++    pub pace_generated_frames: bool,
+     /// HDR output (HDR10, or scRGB), where the display path offers it.
+     pub hdr: HdrMode,
+     /// HDR paper white (where SDR white sits), in nits; 0 is Auto: the desktop's SDR
+@@ -1158,6 +1164,8 @@ impl Default for Graphics {
+             upscaling_sharpness: 85,
+             screenshot_quality: 1,
+             frame_generation: FrameGeneration::Off,
++            follow_display_refresh: false,
++            pace_generated_frames: false,
+             hdr: HdrMode::Off,
+             hdr_paper_white: 0,
+             hdr_peak: 0,
+@@ -1340,6 +1348,8 @@ impl Graphics {
+                         .unwrap_or(1)
+                 }
+                 "frameGeneration" => g.frame_generation = FrameGeneration::parse(value),
++                "followDisplayRefresh" => g.follow_display_refresh = flag(g.follow_display_refresh),
++                "paceGeneratedFrames" => g.pace_generated_frames = flag(g.pace_generated_frames),
+                 "hdr" => g.hdr = HdrMode::parse(value, g.hdr),
+                 "hdrLook" => look = HdrLook::parse(value),
+                 "hdrLighting" => lighting = Some(flag(lighting.unwrap_or(true))),
+@@ -1397,7 +1407,7 @@ impl Graphics {
+     }
+     pub fn serialize(&self) -> String {
+         let mut text = format!(
+-            "preset:{}\nlodDistance:{}\nfarDetail:{}\ncaveCulling:{}\nentityCulling:{}\nentityCullingPrecheck:{}\nparticleCulling:{}\nleafCulling:{}\nopaqueIce:{}\nblockEntityCacheShulkerBoxes:{}\nblockEntityCacheSigns:{}\nblockEntityCacheDecoratedPots:{}\nblockEntityCacheBells:{}\nblockEntityCacheChests:{}\nblockEntityCacheBanners:{}\nblockEntityCacheCopperGolemStatues:{}\nchunkUpdates:{}\nuploadBudgetKiB:{}\ntextureBudgetMiB:{}\npbrBudgetMiB:{}\nsky:{}\nfog:{}\nweather:{}\nanimatedTextures:{}\nditherCutoutMips:{}\npresentMode:{}\nframePacing:{}\nworkers:{}\noverlay:{}\nresolutionScale:{}\ndynamicResolution:{}\ntargetFps:{}\nfxaa:{}\ntaa:{}\nupscaling:{}\nupscalingSharpness:{}\nscreenshotQuality:{}\nframeGeneration:{}\nhdr:{}\nhdrPaperWhite:{}\nhdrPeak:{}\nhdrBlackLevel:{}\nhdrUiNits:{}\nhdrColorBoost:{}\nhdrLook:{}\nbatteryMode:{}\nshadowCache:{}\nrayTracing:{}\ngraphicsApi:{}\npickedShaderPack:{}\nbatchTranslucent:{}\ngpuCulling:{}\nparallelTick:{}\n",
++            "preset:{}\nlodDistance:{}\nfarDetail:{}\ncaveCulling:{}\nentityCulling:{}\nentityCullingPrecheck:{}\nparticleCulling:{}\nleafCulling:{}\nopaqueIce:{}\nblockEntityCacheShulkerBoxes:{}\nblockEntityCacheSigns:{}\nblockEntityCacheDecoratedPots:{}\nblockEntityCacheBells:{}\nblockEntityCacheChests:{}\nblockEntityCacheBanners:{}\nblockEntityCacheCopperGolemStatues:{}\nchunkUpdates:{}\nuploadBudgetKiB:{}\ntextureBudgetMiB:{}\npbrBudgetMiB:{}\nsky:{}\nfog:{}\nweather:{}\nanimatedTextures:{}\nditherCutoutMips:{}\npresentMode:{}\nframePacing:{}\nworkers:{}\noverlay:{}\nresolutionScale:{}\ndynamicResolution:{}\ntargetFps:{}\nfxaa:{}\ntaa:{}\nupscaling:{}\nupscalingSharpness:{}\nscreenshotQuality:{}\nframeGeneration:{}\nfollowDisplayRefresh:{}\npaceGeneratedFrames:{}\nhdr:{}\nhdrPaperWhite:{}\nhdrPeak:{}\nhdrBlackLevel:{}\nhdrUiNits:{}\nhdrColorBoost:{}\nhdrLook:{}\nbatteryMode:{}\nshadowCache:{}\nrayTracing:{}\ngraphicsApi:{}\npickedShaderPack:{}\nbatchTranslucent:{}\ngpuCulling:{}\nparallelTick:{}\n",
+             self.preset.name(),
+             self.lod_distance,
+             self.far_detail.name(),
+@@ -1443,6 +1453,8 @@ impl Graphics {
+             self.upscaling_sharpness,
+             self.screenshot_quality,
+             self.frame_generation.name(),
++            bool_text(self.follow_display_refresh),
++            bool_text(self.pace_generated_frames),
+             self.hdr.key(),
+             self.hdr_paper_white,
+             self.hdr_peak,
+@@ -1548,6 +1560,30 @@ impl Graphics {
+             limit.min(30)
+         }
+     }
++
++    /// Foreground cap requested by the two independent video switches. Without a usable
++    /// display rate, following refresh leaves the player's manual cap in force.
++    pub fn fps_cap_for_display(&self, manual_fps: u32, display_hz: Option<u32>) -> u32 {
++        if self.follow_display_refresh
++            && let Some(hz) = display_hz.filter(|hz| (1..=259).contains(hz))
++        {
++            hz
++        } else {
++            manual_fps
++        }
++    }
++
++    /// Budget for real frames when interpolation is enabled, in a world, and sync is on.
++    /// `measured` is `Renderer::active_generation_limit`, which is absent until successful
++    /// interpolation is actually being presented.
++    pub fn generated_frame_cap(&self, in_world: bool, measured: Option<u32>) -> Option<u32> {
++        (in_world
++            && self.pace_generated_frames
++            && self.frame_generation != FrameGeneration::Off)
++            .then_some(measured)
++            .flatten()
++            .filter(|limit| *limit > 0)
++    }
+ }
+ 
+ #[path = "graphics_preset.rs"]
+@@ -1847,6 +1883,8 @@ mod tests {
+             upscaling_sharpness: 40,
+             screenshot_quality: 4,
+             frame_generation: FrameGeneration::Fsr31,
++            follow_display_refresh: true,
++            pace_generated_frames: true,
+             hdr: HdrMode::On,
+             hdr_paper_white: 240,
+             hdr_peak: 1400,
+@@ -2234,4 +2272,77 @@ mod tests {
+         assert_eq!(g.battery_limit(260, true, false), 30);
+         assert_eq!(g.battery_limit(10, true, false), 10);
+     }
++
++    #[test]
++    fn nclr_refresh_and_framegen_switches_are_opt_in_and_persistent() {
++        let defaults = Graphics::default();
++        assert!(!defaults.follow_display_refresh);
++        assert!(!defaults.pace_generated_frames);
++        let old = Graphics::parse("frameGeneration:fsr3.1\nbatteryMode:true\n");
++        assert!(!old.follow_display_refresh && !old.pace_generated_frames);
++        assert_eq!(old.frame_generation, FrameGeneration::Fsr31);
++        assert!(old.battery);
++        for (follow, sync) in [(false, false), (false, true), (true, false), (true, true)] {
++            let g = Graphics {
++                follow_display_refresh: follow,
++                pace_generated_frames: sync,
++                frame_generation: FrameGeneration::Balanced,
++                battery: true,
++                ..Default::default()
++            };
++            let saved = g.serialize();
++            assert_eq!(
++                Graphics::parse(&saved),
++                g,
++                "{follow} {sync} must survive a save and load"
++            );
++        }
++        let invalid = Graphics::parse("followDisplayRefresh:yes\npaceGeneratedFrames:2\n");
++        assert!(!invalid.follow_display_refresh && !invalid.pace_generated_frames);
++        for preset in Preset::ALL {
++            let mut s = crate::settings::Settings::default();
++            s.horizon.follow_display_refresh = true;
++            s.horizon.pace_generated_frames = true;
++            apply_preset(preset, &mut s);
++            assert!(s.horizon.follow_display_refresh && s.horizon.pace_generated_frames);
++        }
++    }
++
++    #[test]
++    fn nclr_follow_refresh_uses_measured_display_or_falls_back_to_manual() {
++        let mut g = Graphics::default();
++        assert_eq!(g.fps_cap_for_display(90, Some(120)), 90);
++        g.follow_display_refresh = true;
++        for (manual, hz, expected) in [
++            (18, Some(60), 60),
++            (240, Some(60), 60),
++            (30, Some(90), 90),
++            (30, Some(120), 120),
++            (260, Some(144), 144),
++            (260, Some(259), 259),
++            (75, Some(260), 75),
++            (75, Some(0), 75),
++            (260, None, 260),
++        ] {
++            assert_eq!(g.fps_cap_for_display(manual, hz), expected, "{manual} {hz:?}");
++        }
++        g.follow_display_refresh = false;
++        assert_eq!(g.fps_cap_for_display(30, Some(144)), 30);
++    }
++
++    #[test]
++    fn nclr_framegen_sync_needs_world_enabled_generation_and_delivery() {
++        let mut g = Graphics::default();
++        g.frame_generation = FrameGeneration::Fsr31;
++        g.pace_generated_frames = true;
++        assert_eq!(g.generated_frame_cap(true, Some(60)), Some(60));
++        assert_eq!(g.generated_frame_cap(true, Some(0)), None);
++        assert_eq!(g.generated_frame_cap(true, None), None);
++        assert_eq!(g.generated_frame_cap(false, Some(60)), None);
++        g.pace_generated_frames = false;
++        assert_eq!(g.generated_frame_cap(true, Some(60)), None);
++        g.pace_generated_frames = true;
++        g.frame_generation = FrameGeneration::Off;
++        assert_eq!(g.generated_frame_cap(true, Some(60)), None);
++    }
+ }
+diff --git a/crates/horizon-client-render/src/graphics_ui.rs b/crates/horizon-client-render/src/graphics_ui.rs
+index 0e1cdf6..807e1ff 100644
+--- a/crates/horizon-client-render/src/graphics_ui.rs
++++ b/crates/horizon-client-render/src/graphics_ui.rs
+@@ -127,6 +127,7 @@ pub enum H {
+     Weather,
+     AnimatedTextures,
+     DitherCutoutMips,
++    FollowDisplayRefresh,
+     PresentMode,
+     Pacing,
+     Workers,
+@@ -140,6 +141,7 @@ pub enum H {
+     UpscalingSharpness,
+     ScreenshotQuality,
+     FrameGeneration,
++    PaceGeneratedFrames,
+     Hdr,
+     HdrBlackLevel,
+     /// Starts HDR calibration (`crate::hdr_calibration`).
+@@ -272,6 +274,11 @@ pub fn rows() -> Vec<(Page, Vec<(&'static str, Vec<Setting>)>)> {
+                             None,
+                             "Caps frames per second; a cap saves power and heat.",
+                         ),
++                        h(
++                            H::FollowDisplayRefresh,
++                            None,
++                            "Follows the screen refresh rate when known. Off uses the manual FPS cap.",
++                        ),
+                         v(
+                             Opt::InactivityFps,
+                             None,
+@@ -439,6 +446,11 @@ pub fn rows() -> Vec<(Page, Vec<(&'static str, Vec<Setting>)>)> {
+                             Medium,
+                             "Shows a made-up frame between each two real ones: smoother, a little more lag.",
+                         ),
++                        h(
++                            H::PaceGeneratedFrames,
++                            None,
++                            "Lowers the native FPS cap to fit generated frames that are actually shown.",
++                        ),
+                     ],
+                 ),
+             ],
+@@ -1012,6 +1024,9 @@ impl H {
+             H::Weather => labelled("Weather", on_off(g.weather)),
+             H::AnimatedTextures => labelled("Animated Textures", on_off(g.animated_textures)),
+             H::DitherCutoutMips => labelled("Distant Plant Dither", on_off(g.dither_cutout_mips)),
++            H::FollowDisplayRefresh => {
++                labelled("Follow Refresh Rate", on_off(g.follow_display_refresh))
++            }
+             H::PresentMode => labelled("Present Mode", g.present_mode.label()),
+             H::Pacing => labelled(
+                 "Frame Pacing",
+@@ -1057,6 +1072,9 @@ impl H {
+                     Text::literal(value),
+                 )
+             }
++            H::PaceGeneratedFrames => {
++                labelled("Sync Frame Generation", on_off(g.pace_generated_frames))
++            }
+             // Off where the device can't draw HDR's frame (`Item::blocked`), as HDR is there,
+             // while the saved mode waits for a device that can.
+             H::Hdr if !out.hdr_frame_supported => labelled("HDR", HdrMode::Off.label()),
+@@ -1197,6 +1215,7 @@ impl H {
+             H::AnimatedTextures => g.animated_textures = !g.animated_textures,
+             H::DynamicResolution => g.dynamic_resolution = !g.dynamic_resolution,
+             H::DitherCutoutMips => g.dither_cutout_mips = !g.dither_cutout_mips,
++            H::FollowDisplayRefresh => g.follow_display_refresh = !g.follow_display_refresh,
+             H::PresentMode => g.present_mode = step(&PresentMode::ALL, g.present_mode, back),
+             // Off, FXAA, TAA, and 4x MSAA where the renderer can draw it.
+             H::Antialiasing => {
+@@ -1226,6 +1245,7 @@ impl H {
+             H::FrameGeneration => {
+                 g.frame_generation = step(&FrameGeneration::ALL, g.frame_generation, back)
+             }
++            H::PaceGeneratedFrames => g.pace_generated_frames = !g.pace_generated_frames,
+             // Any choice tries HDR output again on a driver a start failed on.
+             H::Hdr => {
+                 let mut next = step(&HdrMode::ALL, g.hdr, back);
+@@ -1339,6 +1359,7 @@ fn graphics_key_item(key: &str) -> Option<H> {
+         "weather" => H::Weather,
+         "animatedTextures" => H::AnimatedTextures,
+         "ditherCutoutMips" => H::DitherCutoutMips,
++        "followDisplayRefresh" => H::FollowDisplayRefresh,
+         "presentMode" => H::PresentMode,
+         "framePacing" => H::Pacing,
+         "workers" => H::Workers,
+@@ -1352,6 +1373,7 @@ fn graphics_key_item(key: &str) -> Option<H> {
+         "upscalingSharpness" => H::UpscalingSharpness,
+         "screenshotQuality" => H::ScreenshotQuality,
+         "frameGeneration" => H::FrameGeneration,
++        "paceGeneratedFrames" => H::PaceGeneratedFrames,
+         "hdr" => H::Hdr,
+         "hdrPaperWhite" => H::HdrPaperWhite,
+         "hdrPeak" => H::HdrPeak,
+@@ -1570,6 +1592,8 @@ impl Item {
+             Item::Horizon(H::AnimatedTextures) => g.animated_textures,
+             Item::Horizon(H::DynamicResolution) => g.dynamic_resolution,
+             Item::Horizon(H::DitherCutoutMips) => g.dither_cutout_mips,
++            Item::Horizon(H::FollowDisplayRefresh) => g.follow_display_refresh,
++            Item::Horizon(H::PaceGeneratedFrames) => g.pace_generated_frames,
+             Item::Horizon(H::BatteryMode) => g.battery,
+             Item::Horizon(H::ShadowCache) => g.shadow_cache,
+             Item::Horizon(H::TranslucentBatching) => {
+@@ -1646,11 +1670,13 @@ impl Item {
+                     H::Preset
+                         | H::Overlay
+                         | H::ScreenshotQuality
++                        | H::FollowDisplayRefresh
+                         | H::Pacing
+                         | H::PresentMode
+                         | H::Workers
+                         | H::ParallelTick
+                         | H::FrameGeneration
++                        | H::PaceGeneratedFrames
+                         | H::BatteryMode
+                         | H::ShadowCache
+                         | H::RayTracing
+diff --git a/crates/horizon-client-render/src/settings.rs b/crates/horizon-client-render/src/settings.rs
+index a1f9711..8142b70 100644
+--- a/crates/horizon-client-render/src/settings.rs
++++ b/crates/horizon-client-render/src/settings.rs
+@@ -470,6 +470,9 @@ impl Settings {
+         crate::graphics::apply_preset(crate::graphics::Preset::Performance, self);
+         self.mipmap_levels = mipmaps;
+         self.horizon.dither_cutout_mips = dither;
++        // Fresh iOS instance only. Keep VSync independent and preserve existing saves.
++        self.max_fps = 260;
++        self.file.set("maxFps", crate::options_file::V::Int(260));
+     }
+ 
+     pub fn load(path: &Path) -> Self {
+@@ -1641,6 +1644,8 @@ mod tests {
+         let mips = s.mipmap_levels;
+         let dither = s.horizon.dither_cutout_mips;
+         s.mobile_defaults(&path);
++        assert_eq!(s.max_fps, 260);
++        assert!(s.vsync);
+         assert_eq!((s.render_distance, s.simulation_distance), (8, 6));
+         assert_eq!(s.horizon.resolution_scale, 100);
+         assert!(!s.horizon.dynamic_resolution);
+@@ -1650,13 +1655,123 @@ mod tests {
+             s.render_distance = 20;
+             s.horizon.resolution_scale = 90;
+             s.horizon.dynamic_resolution = true;
++            s.max_fps = 90;
+             s.mobile_defaults(&path);
++            assert_eq!(s.max_fps, 90);
+             assert_eq!((s.render_distance, s.horizon.resolution_scale), (20, 90));
+             assert!(s.horizon.dynamic_resolution);
+             std::fs::remove_file(file).unwrap();
+         }
+     }
+ 
++    #[test]
++    fn nclr_original_video_controls_are_independent_and_persist() {
++        use crate::gfx::EffectiveOutput;
++        use crate::graphics::FrameGeneration;
++        use crate::graphics_ui::{H, Item};
++        let dir = scratch("video-controls");
++        let path = dir.join("options.txt");
++        let mut settings = Settings::load(&path);
++        let out = EffectiveOutput::NONE;
++        let fb = [1920, 1080];
++        let cap = Item::Vanilla(Opt::MaxFps);
++        let sync = Item::Vanilla(Opt::Vsync);
++        let generation = Item::Horizon(H::FrameGeneration);
++        for slot in 0..=25 {
++            cap.set_slider(&mut settings, slot as f32 / 25.0, &out);
++            let fps = (slot + 1) * 10;
++            assert_eq!(settings.max_fps, fps);
++            for mode in FrameGeneration::ALL {
++                assert_eq!(settings.horizon.frame_generation, mode);
++                let vsync = settings.vsync;
++                sync.cycle(&mut settings, false, fb, &out);
++                assert_eq!((settings.vsync, settings.max_fps), (!vsync, fps));
++                assert_eq!(settings.horizon.frame_generation, mode);
++                generation.cycle(&mut settings, false, fb, &out);
++                assert_eq!((settings.vsync, settings.max_fps), (!vsync, fps));
++            }
++            if matches!(fps, 30 | 60 | 90 | 120 | 240 | 260) {
++                generation.cycle(&mut settings, false, fb, &out);
++                settings.save(&path);
++                let loaded = Settings::load(&path);
++                assert_eq!((loaded.max_fps, loaded.vsync), (fps, settings.vsync));
++                assert_eq!(loaded.horizon.frame_generation, FrameGeneration::Fsr31);
++                settings = loaded;
++                generation.cycle(&mut settings, true, fb, &out);
++            }
++        }
++        let _ = fs::remove_dir_all(dir);
++    }
++
++    #[test]
++    fn nclr_refresh_and_framegen_switches_are_independent_and_persist() {
++        use crate::gfx::EffectiveOutput;
++        use crate::graphics::FrameGeneration;
++        use crate::graphics_ui::{H, Item};
++        let dir = scratch("refresh-sync-controls");
++        let path = dir.join("options.txt");
++        let mut settings = Settings::load(&path);
++        assert!(!settings.horizon.follow_display_refresh);
++        assert!(!settings.horizon.pace_generated_frames);
++        let out = EffectiveOutput::NONE;
++        let fb = [1920, 1080];
++        let follow = Item::Horizon(H::FollowDisplayRefresh);
++        let sync = Item::Horizon(H::PaceGeneratedFrames);
++        let cap = Item::Vanilla(Opt::MaxFps);
++        let vsync = Item::Vanilla(Opt::Vsync);
++        let generation = Item::Horizon(H::FrameGeneration);
++        for mode in FrameGeneration::ALL {
++            settings.horizon.frame_generation = mode;
++            settings.horizon.battery = false;
++            settings.max_fps = 120;
++            settings.vsync = true;
++            follow.cycle(&mut settings, false, fb, &out);
++            assert!(settings.horizon.follow_display_refresh);
++            assert!(!settings.horizon.pace_generated_frames);
++            assert_eq!(settings.max_fps, 120);
++            // The manual cap stays editable while following the display.
++            cap.set_slider(&mut settings, 4.0 / 25.0, &out);
++            assert_eq!(settings.max_fps, 50);
++            assert!(settings.horizon.follow_display_refresh);
++            sync.cycle(&mut settings, false, fb, &out);
++            assert!(settings.horizon.follow_display_refresh);
++            assert!(settings.horizon.pace_generated_frames);
++            assert_eq!(settings.horizon.frame_generation, mode);
++            assert_eq!((settings.max_fps, settings.vsync), (50, true));
++            settings.save(&path);
++            let mut loaded = Settings::load(&path);
++            assert!(loaded.horizon.follow_display_refresh);
++            assert!(loaded.horizon.pace_generated_frames);
++            assert_eq!(loaded.horizon.frame_generation, mode);
++            assert_eq!((loaded.max_fps, loaded.vsync), (50, true));
++            // Switching frame generation off leaves this preference saved.
++            while loaded.horizon.frame_generation != FrameGeneration::Off {
++                generation.cycle(&mut loaded, false, fb, &out);
++            }
++            assert!(loaded.horizon.pace_generated_frames);
++            assert_eq!(loaded.horizon.frame_generation, FrameGeneration::Off);
++            sync.cycle(&mut loaded, false, fb, &out);
++            follow.cycle(&mut loaded, false, fb, &out);
++            assert!(!loaded.horizon.pace_generated_frames);
++            assert!(!loaded.horizon.follow_display_refresh);
++            vsync.cycle(&mut loaded, false, fb, &out);
++            assert!(!loaded.vsync);
++            assert_eq!(loaded.max_fps, 50);
++            loaded.save(&path);
++            settings = Settings::load(&path);
++            assert!(!settings.horizon.follow_display_refresh);
++            assert!(!settings.horizon.pace_generated_frames);
++            assert_eq!(settings.horizon.frame_generation, FrameGeneration::Off);
++            assert_eq!((settings.max_fps, settings.vsync), (50, false));
++            // Restore the starting values for the next generation mode.
++            settings.horizon.frame_generation = FrameGeneration::Off;
++            settings.horizon.battery = false;
++            settings.max_fps = 120;
++            settings.vsync = true;
++        }
++        let _ = fs::remove_dir_all(dir);
++    }
++
+     #[test]
+     fn graphics_defaults_and_explicit_preferences_survive_loading() {
+         let dir = scratch("graphics-preferences");
+diff --git a/crates/horizon-client/assets/horizon/lang/de_de.json b/crates/horizon-client/assets/horizon/lang/de_de.json
+index e000613..add1d8a 100644
+--- a/crates/horizon-client/assets/horizon/lang/de_de.json
++++ b/crates/horizon-client/assets/horizon/lang/de_de.json
+@@ -1014,5 +1014,9 @@
+   "horizon.get_the_game.button": "Launcher herunterladen",
+   "horizon.options.radial_stick.either": "Oder",
+   "horizon.touch.sprint": "Sprinten",
+-  "Coarse distant terrain in local worlds.": "Grobes fernes Gelände in lokalen Welten."
++  "Coarse distant terrain in local worlds.": "Grobes fernes Gelände in lokalen Welten.",
++  "Follow Refresh Rate": "Bildwiederholrate folgen",
++  "Follows the screen refresh rate when known. Off uses the manual FPS cap.": "Folgt der bekannten Bildwiederholrate des Bildschirms. Aus nutzt die manuelle FPS-Grenze.",
++  "Sync Frame Generation": "Bildgenerierung synchronisieren",
++  "Lowers the native FPS cap to fit generated frames that are actually shown.": "Senkt die native FPS-Grenze, damit tatsächlich angezeigte generierte Bilder hineinpassen."
+ }
+diff --git a/crates/horizon-client/assets/horizon/lang/en_us.json b/crates/horizon-client/assets/horizon/lang/en_us.json
+index 037ec52..5599f2f 100644
+--- a/crates/horizon-client/assets/horizon/lang/en_us.json
++++ b/crates/horizon-client/assets/horizon/lang/en_us.json
+@@ -1462,5 +1462,9 @@
+   "horizon.options.sprint_button.about": "Hold the button to sprint, or press it once to start and again to stop.",
+   "horizon.options.hide_touch_controls": "Hide Touch Controls With Controller",
+   "horizon.options.hide_touch_controls.about": "Hide touch controls while using a controller. Touching the screen shows them again.",
+-  "horizon.touch.keyboard": "Keyboard"
++  "horizon.touch.keyboard": "Keyboard",
++  "Follow Refresh Rate": "Follow Refresh Rate",
++  "Follows the screen refresh rate when known. Off uses the manual FPS cap.": "Follows the screen refresh rate when known. Off uses the manual FPS cap.",
++  "Sync Frame Generation": "Sync Frame Generation",
++  "Lowers the native FPS cap to fit generated frames that are actually shown.": "Lowers the native FPS cap to fit generated frames that are actually shown."
+ }
+diff --git a/crates/horizon-client/assets/horizon/lang/zh_cn.json b/crates/horizon-client/assets/horizon/lang/zh_cn.json
+index 40fc17b..8bdcc51 100644
+--- a/crates/horizon-client/assets/horizon/lang/zh_cn.json
++++ b/crates/horizon-client/assets/horizon/lang/zh_cn.json
+@@ -1157,5 +1157,9 @@
+   "horizon.options.sprint_button.about": "按住按键疾跑，或按一下开启、再次按下关闭。",
+   "horizon.options.hide_touch_controls": "手柄模式下自动隐藏触控控件",
+   "horizon.options.hide_touch_controls.about": "使用手柄时隐藏触控控件，触摸屏幕时立即恢复。",
+-  "horizon.touch.keyboard": "键盘"
++  "horizon.touch.keyboard": "键盘",
++  "Follow Refresh Rate": "跟随屏幕刷新率",
++  "Follows the screen refresh rate when known. Off uses the manual FPS cap.": "已知屏幕刷新率时跟随它限帧，关闭后使用手动帧率上限。",
++  "Sync Frame Generation": "插帧同步屏幕",
++  "Lowers the native FPS cap to fit generated frames that are actually shown.": "降低原生帧率上限，为实际显示的插帧留出时间。"
+ }
+diff --git a/crates/horizon-client/src/game/interface/debug_keys.rs b/crates/horizon-client/src/game/interface/debug_keys.rs
+index ebdf073..58d25e0 100644
+--- a/crates/horizon-client/src/game/interface/debug_keys.rs
++++ b/crates/horizon-client/src/game/interface/debug_keys.rs
+@@ -395,12 +395,15 @@ impl Game<'_> {
+     }
+     /// The monitor's refresh rate in millihertz, asked of the OS at most once a second (on
+     /// Windows, winit calls `EnumDisplaySettingsExW` each time).
+-    fn debug_refresh_rate(&self) -> Option<u32> {
++    pub(super) fn debug_refresh_rate(&self) -> Option<u32> {
+         if let Some((at, rate)) = self.debug_refresh.get()
+             && at.elapsed() < Duration::from_secs(1)
+         {
+             return rate;
+         }
++        #[cfg(target_os = "ios")]
++        let rate = Some(super::frame_autotune::display_fps() * 1000);
++        #[cfg(not(target_os = "ios"))]
+         let rate = self
+             .window
+             .as_ref()
+diff --git a/crates/horizon-client/src/game/interface/options.rs b/crates/horizon-client/src/game/interface/options.rs
+index a3dbf6f..f50dd36 100644
+--- a/crates/horizon-client/src/game/interface/options.rs
++++ b/crates/horizon-client/src/game/interface/options.rs
+@@ -999,22 +999,32 @@ impl Game<'_> {
+         };
+         #[cfg(target_os = "ios")]
+         let context = horizon_client::window::ios_pacing(context, crate::entry::ios_game_foreground());
+-        let base = framerate_limit(self.settings.max_fps as i32, context);
+-        let battery = self.settings.horizon.battery_limit(base, context.has_level, context.focused);
+-        #[cfg(target_os = "ios")]
+-        let paced = if let Some(r) = self.renderer.as_ref()
+-            && self.settings.horizon.frame_generation != horizon_client::graphics::FrameGeneration::Off
+-            && let Some(limit) = r.active_generation_limit(super::frame_autotune::display_fps())
+-        {
+-            battery.min(limit as i32)
++        let horizon = &self.settings.horizon;
++        let refresh_hz = self
++            .debug_refresh_rate()
++            .map(|mhz| mhz.div_ceil(1000))
++            .filter(|hz| (1..=259).contains(hz));
++        let requested = horizon.fps_cap_for_display(self.settings.max_fps, refresh_hz);
++        let base = framerate_limit(requested as i32, context);
++        // Interpolation only lowers the cap when it is enabled, in a world, opted in,
++        // and actually delivering generated frames. A missed frame or an unsupported
++        // device imposes no additional cap.
++        let generated = if context.has_level {
++            refresh_hz.and_then(|hz| {
++                self.renderer
++                    .as_ref()
++                    .and_then(|r| r.active_generation_limit(hz))
++            })
+         } else {
+-            battery
++            None
+         };
+-        #[cfg(not(target_os = "ios"))]
+-        let paced = battery;
++        let paced = horizon
++            .generated_frame_cap(context.has_level, generated)
++            .map_or(base, |limit| base.min(limit as i32));
++        let battery = horizon.battery_limit(paced, context.has_level, context.focused);
+         let mut answer = resolve_framerate_limit(
+-            base,
+-            |_| paced,
++            paced,
++            |_| battery,
+             self.title.is_some() && super::graphics_tuning::running(),
+             |hooked| {
+                 self.native_framerate_limit(
+@@ -1025,29 +1035,30 @@ impl Game<'_> {
+                 );
+             },
+         );
+-        if answer.value == paced {
++        if answer.value == paced
++            && battery == paced
++            && matches!(answer.reason, "Max FPS" | "Unlimited")
++        {
+             use horizon_client::window::{ThrottleReason, throttle_reason};
+-            if paced < battery {
+-                answer.reason = "Frame generation";
+-                #[cfg(feature = "horizon-extras")]
+-                { answer.cap = None; }
+-            } else if battery == base {
+-                answer.reason = match throttle_reason(context) {
+-                    ThrottleReason::WindowIconified => "Background",
+-                    ThrottleReason::ShortAfk | ThrottleReason::LongAfk => "Idle",
+-                    ThrottleReason::OutOfLevelMenu => "Menu",
+-                    ThrottleReason::None => answer.reason,
+-                };
+-            }
++            answer.reason = match throttle_reason(context) {
++                ThrottleReason::WindowIconified => "Background",
++                ThrottleReason::ShortAfk | ThrottleReason::LongAfk => "Idle",
++                ThrottleReason::OutOfLevelMenu => "Menu",
++                ThrottleReason::None if paced < base => "Frame Generation",
++                ThrottleReason::None if horizon.follow_display_refresh && refresh_hz.is_some() => {
++                    "Display Hz"
++                }
++                ThrottleReason::None => answer.reason,
++            };
+         }
+         #[cfg(target_os = "ios")]
+         {
+             use std::sync::atomic::{AtomicI32, Ordering};
+             static LAST: AtomicI32 = AtomicI32::new(-1);
+             if LAST.swap(answer.value, Ordering::Relaxed) != answer.value {
+-                log::info!("iOS pacing: requested={} base={} effective={} reason={} focus={} minimized={} battery={} framegen={}",
+-                    self.settings.max_fps, base, answer.value, answer.reason, self.focused, context.iconified,
+-                    self.settings.horizon.battery,
++                log::info!("iOS pacing: manual={} display={:?} requested={} base={} paced={} effective={} reason={} focus={} minimized={} battery={} sync_fg={} framegen={}",
++                    self.settings.max_fps, refresh_hz, requested, base, paced, answer.value, answer.reason,
++                    self.focused, context.iconified, horizon.battery, horizon.pace_generated_frames,
+                     self.renderer.as_ref().and_then(|r| r.frame_generation_share()).unwrap_or(0.0));
+             }
+         }
+diff --git a/crates/horizon-client/src/game/runtime/frame_autotune.rs b/crates/horizon-client/src/game/runtime/frame_autotune.rs
+index 8cc65da..e3147b3 100644
+--- a/crates/horizon-client/src/game/runtime/frame_autotune.rs
++++ b/crates/horizon-client/src/game/runtime/frame_autotune.rs
+@@ -10,11 +10,16 @@ use horizon_client::perf_overlay::FrameGraph;
+ #[cfg(target_os = "ios")]
+ pub(super) fn display_fps() -> u32 {
+     let hint = crate::entry::DISPLAY_HINT.load(std::sync::atomic::Ordering::Relaxed);
+-    if hint != 0 { return hint; }
++    if (1..=259).contains(&hint) {
++        return hint;
++    }
+     static FPS: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+-    *FPS.get_or_init(|| match std::env::var("HORIZON_IOS_FPS").as_deref() {
+-        Ok("60") => 60,
+-        _ => 120,
++    *FPS.get_or_init(|| {
++        std::env::var("HORIZON_IOS_FPS")
++            .ok()
++            .and_then(|value| value.parse::<u32>().ok())
++            .filter(|hz| (1..=259).contains(hz))
++            .unwrap_or(60)
+     })
+ }
+ 
+@@ -94,7 +99,8 @@ pub(super) fn observe(
+             Pace::Quick
+         };
+         #[cfg(target_os = "ios")]
+-        let target_fps = if g.frame_generation
++        let target_fps = if g.pace_generated_frames
++            && g.frame_generation
+             != horizon_client::graphics::FrameGeneration::Off
+             && let Some(limit) = r.active_generation_limit(display_fps())
+         {
+diff --git a/crates/horizon-client/src/game/runtime/loading_window.rs b/crates/horizon-client/src/game/runtime/loading_window.rs
+index 99da0d5..9e17cd4 100644
+--- a/crates/horizon-client/src/game/runtime/loading_window.rs
++++ b/crates/horizon-client/src/game/runtime/loading_window.rs
+@@ -340,13 +340,7 @@ pub(super) fn start_game<'a>(
+         game.settings.save(&Game::options_path());
+     }
+     if game.options.benchmark.is_some() {
+-        // The same conditions on every machine: no VSync, no frame cap, no
+-        // pause or idle limit without focus. In memory only, never saved.
+-        game.settings.vsync = true;
+-        game.settings.max_fps = match std::env::var("HORIZON_IOS_FPS").as_deref() {
+-                Ok("60") => 60,
+-                _ => 120,
+-            };
++        // Benchmark runs do not override the player's cap or presentation mode.
+         game.settings.inactivity_fps_limit = "minimized".into();
+         game.options.no_pause = true;
+     }

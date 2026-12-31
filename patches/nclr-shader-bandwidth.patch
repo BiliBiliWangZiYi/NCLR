@@ -1,0 +1,372 @@
+diff --git a/crates/horizon-client-render/src/gfx/pack_post.rs b/crates/horizon-client-render/src/gfx/pack_post.rs
+--- a/crates/horizon-client-render/src/gfx/pack_post.rs
++++ b/crates/horizon-client-render/src/gfx/pack_post.rs
+@@ -6,7 +6,7 @@
+ //!
+ //! Every colortex buffer a program reads or writes has two textures, A and B. Programs read
+ //! "main" and write "alt", and each buffer a program wrote flips afterwards (6.1.6). Every
+-//! frame starts with A as "main". A cleared buffer has both textures cleared then (Iris 1.11.7
++//! frame starts with A as "main". Each cleared buffer behaves as if both sides were cleared then (Iris 1.11.7
+ //! reads and blends onto the clear value where a program leaves pixels, probed with a pack of our
+ //! own). A buffer that is not cleared reads back what was written last (OQ-8): when the last
+ //! frame ended on B, B is copied to A, and B keeps what was last written into it, which is what
+@@ -1027,6 +1027,8 @@
+     gui_size: [u32; 2],
+     /// GPU time of each pass, while the renderer asks for it (`pack_timing.rs`).
+     pub timing: Option<super::pack_timing::PassTiming>,
++    /// Only named uniforms need the asynchronous GPU sample during gameplay.
++    uses_center_depth: bool,
+     /// `depthtex0` at the screen's centre, read back for `centerDepthSmooth`.
+     center_depth: Option<super::pack_center_depth::CenterDepth>,
+     export_depth_since: Option<std::time::Instant>,
+@@ -1046,6 +1048,8 @@
+     rgb: u16,
+     rgb_unset: bool,
+     used: u16,
++    /// B can start with a render-pass clear at its first write instead of a store and load.
++    clear_on_write: u16,
+     /// Buffers some pass draws into the "alt" side of or flips; the others' B is their A.
+     doubled: u16,
+     /// `size.buffer.*`.
+@@ -3750,6 +3754,12 @@
+             .chain(hand.iter().map(|h| &h.0))
+             .chain(&hand_water)
+         };
++        // Custom expressions cannot see centerDepthSmooth (horizon_shaders::custom::HIDDEN).
++        // Check actual uniform slots, including compute attached to a render program.
++        let center_slot = pack_uniforms::index("centerDepthSmooth");
++        let uses_center_depth = every_pass()
++            .flat_map(|p| std::iter::once(p).chain(&p.compute))
++            .any(|p| p.uniforms.iter().any(|(slot, _, _)| *slot == center_slot));
+         let shadow_targets = shadow_formats.map(|f| {
+             let shadow_passes = || every_pass().flat_map(|p| std::iter::once(p).chain(&p.compute));
+             let colors = shadow_passes().fold(0u16, |m, p| {
+@@ -3792,14 +3802,19 @@
+             used.get(),
+             doubled.get() & used.get()
+         );
+-        // Any program can leave pixels untouched. Composite-style passes also write the
+-        // alternate image, so their first write does not replace the main image's clear.
++        let (clear_on_write, unused_main) = targets::post_clears(
++            &passes,
++            &sizes,
++            &clears,
++            doubled.get() & !mask(&post.deferred_pre) & !mask(&post.composite_pre),
++            storage,
++        );
+         let mut cleared = Vec::new();
+         for b in 1..BUFFERS {
+             let bit = 1u16 << b;
+-            let touched = |p: &&Pass| (p.reads | p.flip | p.written) & bit != 0;
++            let touched = |p: &Pass| (p.reads | p.flip | p.written) & bit != 0;
+             // Gbuffers passes cover part of their targets: a clear is needed if they touch it.
+-            let first = sky
++            let geometry = sky
+                 .iter()
+                 .flat_map(|s| s.basic.iter().chain(&s.textured))
+                 .chain(&terrain)
+@@ -3811,10 +3826,10 @@
+                 .chain(weather.iter().take(1).flatten())
+                 .chain(hand.iter().map(|h| &h.0))
+                 .chain(&hand_water)
+-                .find(touched)
+-                .map(|_| true)
+-                .or_else(|| passes.iter().find(touched).map(|_| true));
+-            if clears[b].is_some() && first == Some(true) {
++                .any(touched);
++            if clears[b].is_some()
++                && (geometry || (unused_main & bit == 0 && passes.iter().any(touched)))
++            {
+                 cleared.push(b);
+             }
+         }
+@@ -4039,6 +4054,7 @@
+             page_groups: HashMap::new(),
+             gui_size: world.gui_size,
+             timing: None,
++            uses_center_depth,
+             center_depth: None,
+             export_depth_since: None,
+             custom,
+@@ -4053,6 +4069,7 @@
+             rgb,
+             rgb_unset: true,
+             used: used.get(),
++            clear_on_write,
+             doubled: doubled.get() & used.get(),
+             storage,
+             copied,
+@@ -6055,10 +6072,16 @@
+         if let Some(t) = &mut self.timing {
+             t.begin(device, queue);
+         }
+-        self.uniforms.center_depth_raw = self
+-            .center_depth
+-            .get_or_insert_with(|| super::pack_center_depth::CenterDepth::new(device))
+-            .collect(device);
++        // Scripted captures consume a strict sample even for a pack without the uniform.
++        if self.uses_center_depth || inputs.frame_timing.is_some() {
++            self.uniforms.center_depth_raw = self
++                .center_depth
++                .get_or_insert_with(|| super::pack_center_depth::CenterDepth::new(device))
++                .collect(device);
++        } else {
++            self.center_depth = None;
++            self.uniforms.center_depth_raw = None;
++        }
+         self.uniforms.update(frame, inputs, size);
+         // `smooth` starts on the first frame that knows the camera's biome.
+         self.custom.world_frame(inputs.biome_known);
+@@ -6141,8 +6164,8 @@
+                 }
+             }
+         }
+-        let clear_op = |b: usize| {
+-            let c = self.clears[b].unwrap_or_default();
++        let clear_op = |color: Option<[f32; 4]>| {
++            let c = color.unwrap_or_default();
+             wgpu::Operations {
+                 load: wgpu::LoadOp::Clear(wgpu::Color {
+                     r: c[0].into(),
+@@ -6161,7 +6184,12 @@
+         for chunk in &targets.clear_groups {
+             let attachments: SmallVec<[_; 8]> = chunk
+                 .iter()
+-                .map(|&(b, alt)| attach(view(self.main, b, alt).expect("used buffer"), clear_op(b)))
++                .map(|&(b, alt)| {
++                    attach(
++                        view(self.main, b, alt).expect("used buffer"),
++                        clear_op(self.clears[b]),
++                    )
++                })
+                 .collect();
+             encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                 label: Some("Shader pack clear"),
+@@ -6213,7 +6241,7 @@
+             for &b in &self.blit_clears {
+                 attachments.push(attach(
+                     view(self.main, b, false).expect("used buffer"),
+-                    clear_op(b),
++                    clear_op(self.clears[b]),
+                 ));
+             }
+             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+@@ -6266,6 +6294,7 @@
+         });
+         let mut water_drawn = self.water.is_none() && self.weather.is_none() && !late_entities;
+         let mut post_copies = PostCopies::default();
++        let mut pending_clear = self.clear_on_write;
+         let mut shadow_drawn = false;
+         for pass in &mut passes {
+             if pass.group == Group::Setup && !self.setup_pending {
+@@ -6350,7 +6379,15 @@
+                     if attachments.len() <= l {
+                         attachments.resize(l + 1, None);
+                     }
+-                    attachments[l] = view(buffer).and_then(|v| attach(v, ops));
++                    let bit = 1 << buffer;
++                    let load = if pending_clear & bit != 0 {
++                        debug_assert_eq!(self.main & bit, 0);
++                        pending_clear &= !bit;
++                        clear_op(self.clears[buffer])
++                    } else {
++                        ops
++                    };
++                    attachments[l] = view(buffer).and_then(|v| attach(v, load));
+                 }
+             }
+             {
+@@ -6376,6 +6413,7 @@
+             self.main ^= pass.flip;
+             self.mips_valid &= !pass.written;
+         }
++        debug_assert_eq!(pending_clear, 0);
+         self.passes = passes;
+         self.setup_pending = false;
+         if !shadow_drawn {
+diff --git a/crates/horizon-client-render/src/gfx/pack_post/destination_tests.rs b/crates/horizon-client-render/src/gfx/pack_post/destination_tests.rs
+--- a/crates/horizon-client-render/src/gfx/pack_post/destination_tests.rs
++++ b/crates/horizon-client-render/src/gfx/pack_post/destination_tests.rs
+@@ -590,3 +590,115 @@
+ 
+ #[path = "clear_false_tests.rs"]
+ mod clear_false_tests;
++
++fn first_write_pack(depth: bool) -> Post {
++    let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
++    let mut add = |name: &str, source: &str| {
++        zip.start_file(
++            format!("shaders/{name}"),
++            zip::write::SimpleFileOptions::default(),
++        )
++        .unwrap();
++        zip.write_all(source.as_bytes()).unwrap();
++    };
++    add("composite.vsh", VERTEX);
++    add(
++        "composite.fsh",
++        "#version 120\n/* RENDERTARGETS:2,3 */\n\
++         varying vec2 uv;\nuniform sampler2D colortex2;\n\
++         const vec4 colortex2ClearColor=vec4(0.25,0,0,0);\n\
++         const vec4 colortex3ClearColor=vec4(0,0.25,0,0);\n\
++         void main() { if(uv.x<0.5) discard;\n\
++         gl_FragData[0]=vec4(0.25,0,0,0);\n\
++         gl_FragData[1]=vec4(0,texture2D(colortex2,uv).r,0,0); }\n",
++    );
++    add("shaders.properties", "blend.composite=ONE ONE ONE ONE\n");
++    add("final.vsh", VERTEX);
++    let (uniform, blue) = if depth {
++        ("uniform float centerDepthSmooth;", "centerDepthSmooth")
++    } else {
++        ("", "1.0")
++    };
++    add(
++        "final.fsh",
++        &format!(
++            "#version 120\nvarying vec2 uv;\nuniform sampler2D colortex2;\n\
++             uniform sampler2D colortex3;\n{uniform}\n\
++             void main() {{ gl_FragColor=vec4(texture2D(colortex2,uv).r,\
++             texture2D(colortex3,uv).g,{blue},1); }}\n"
++        ),
++    );
++    let pack =
++        horizon_shaders::Pack::from_zip_bytes("first-write", zip.finish().unwrap().into_inner())
++            .unwrap();
++    let mut macros = horizon_shaders::Macros::standard();
++    let (properties, _) = horizon_shaders::read_properties(&pack, &mut macros);
++    horizon_shaders::load_post(&pack, "", &properties, &macros, &Default::default())
++}
++
++#[test]
++fn first_write_blends_onto_the_clear_and_still_samples_the_other_side() {
++    let _gpu = crate::gfx::test_gpu::lock();
++    let Some(gpu) = Fixture::new() else { return };
++    let mut post = gpu.build(first_write_pack(false));
++    for size in [[16, 8], [16, 8], [32, 16], [16, 8]] {
++        let pixels = gpu.render(&mut post, size);
++        for (n, pixel) in pixels.iter().enumerate() {
++            let v = if n as u32 % size[0] < size[0] / 2 {
++                64
++            } else {
++                128
++            };
++            assert!(
++                pixel
++                    .iter()
++                    .zip([v, v, 255, 255])
++                    .all(|(a, b)| a.abs_diff(b) <= 1),
++                "pixel {n} at {size:?}: {pixel:?}"
++            );
++        }
++    }
++}
++
++#[test]
++fn center_sample_is_available_for_uniforms_and_scripted_frames_only() {
++    let _gpu = crate::gfx::test_gpu::lock();
++    let Some(gpu) = Fixture::new() else { return };
++    let size = [8, 8];
++    let world = gpu.texture(size, T::Rgba8Unorm);
++    let depth = gpu.texture(size, T::Depth32Float);
++    let screen = gpu.texture(size, T::Rgba8Unorm);
++    let hud = HudBatch::scratch(size);
++    for uniform in [false, true] {
++        let mut post = gpu.build(first_write_pack(uniform));
++        for scripted in [false, true, false] {
++            let mut frame = fixture_frame(&hud);
++            frame.pack.frame_timing = scripted.then(|| pack_uniforms::FrameTiming::nth(1, 16.0));
++            let mut encoder = gpu.device.create_command_encoder(&Default::default());
++            assert!(post.run(
++                &gpu.device,
++                &gpu.queue,
++                &mut encoder,
++                &world,
++                &depth,
++                &screen,
++                &frame,
++                &frame.pack,
++                size,
++                size,
++                &[],
++                &mut |_, _, _, _, _| {},
++            ));
++            gpu.queue.submit([encoder.finish()]);
++            let after = post.submitted();
++            assert_eq!(after.is_some(), uniform || scripted);
++            if let Some(after) = after {
++                after();
++                gpu.device
++                    .poll(wgpu::PollType::wait_indefinitely())
++                    .unwrap();
++                post.take_center_depth(&gpu.device).unwrap();
++            }
++        }
++    }
++}
+diff --git a/crates/horizon-client-render/src/gfx/pack_post/targets.rs b/crates/horizon-client-render/src/gfx/pack_post/targets.rs
+--- a/crates/horizon-client-render/src/gfx/pack_post/targets.rs
++++ b/crates/horizon-client-render/src/gfx/pack_post/targets.rs
+@@ -19,6 +19,50 @@
+ /// a pack short of room only while that lands keeps running. Half a second at 60 frames a
+ /// second.
+ pub(super) const OUT_OF_ROOM_FRAMES: u32 = 30;
++
++/// Returns the B-side clears folded into the first draw and the A sides unused by post
++/// passes. Compute this once at pack load. A size change must never invalidate the plan.
++pub(super) fn post_clears(
++    passes: &[super::Pass],
++    sizes: &[Option<horizon_shaders::BufferSize>; BUFFERS],
++    clears: &[Option<[f32; 4]>; BUFFERS],
++    candidates: u16,
++    storage: u16,
++) -> (u16, u16) {
++    // Before the first flip only A is visible as an input. Fold B's clear into its first
++    // draw, even for blending, discard and partial viewports. A pre-flip, optional setup
++    // draw or size-dependent first writer keeps the old eager clear. History stays intact.
++    let mut eligible = candidates;
++    for (b, color) in clears.iter().enumerate() {
++        if color.is_none() {
++            eligible &= !(1 << b);
++        }
++    }
++    let mut clear_on_write = 0;
++    // A never needs clearing for a post-only intermediate written and flipped exactly
++    // once, with no earlier reader. Geometry users are checked separately below.
++    let mut unread = eligible & !storage & !1;
++    let mut unused_main = 0;
++    for p in passes {
++        let outputs = p.writes.iter().fold(0u16, |bits, &(_, b)| bits | 1 << b);
++        let changed = outputs | p.flip;
++        unused_main &= !changed;
++        unread &= !(p.reads | p.mipmaps);
++        for c in &p.compute {
++            unread &= !c.reads;
++        }
++        if p.group != Group::Setup
++            && let Some(&(_, first)) = p.writes.first()
++            && p.writes.iter().all(|&(_, b)| sizes[b] == sizes[first])
++        {
++            clear_on_write |= eligible & outputs;
++            unused_main |= unread & outputs & p.flip;
++        }
++        eligible &= !changed;
++        unread &= !changed;
++    }
++    (clear_on_write, unused_main)
++}
+ 
+ impl PackPost {
+     /// Makes what a frame at `size` in a window of `window` pixels draws into (`resize`,
+@@ -253,9 +297,10 @@
+         // Attachments share a size and stay within the device's count and byte limits.
+         let limits = device.limits();
+         let max_attachments = (limits.max_color_attachments as usize).min(8);
+-        // The buffers the blit doesn't clear, and the other texture of every cleared buffer.
++        // The clears that could not be folded into the blit or the first draw to B.
++        let eager = self.doubled & !self.clear_on_write;
+         let alt_clears = (0..BUFFERS)
+-            .filter(|&b| self.clears[b].is_some() && self.doubled & 1 << b != 0)
++            .filter(|&b| self.clears[b].is_some() && eager & 1 << b != 0)
+             .filter(|&b| color[b].is_some())
+             .map(|b| (b, true));
+         let mut clear_groups: Vec<Vec<(usize, bool)>> = Vec::new();

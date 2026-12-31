@@ -33,6 +33,9 @@ impl Catalog {
     }
 
     pub(crate) fn local_registry_entries(root: &std::path::Path) -> (Vec<String>, Vec<String>) {
+        if !horizon_mod_package::mod_list::java_native_server() {
+            return (Vec::new(), Vec::new());
+        }
         let Ok(bytes) = std::fs::read(root.join(Self::FILE)) else {
             return (Vec::new(), Vec::new());
         };
@@ -196,13 +199,13 @@ fn append_registry(
     let Some(ids) = builtin.registries.get_mut(registry) else {
         return;
     };
-    let mut all = std::mem::take(&mut ids.names);
+    // Preserve both existing numeric IDs and any aliases in the reverse map.
     for name in names {
-        if !all.iter().any(|known| known == &name) {
-            all.push(name);
+        if ids.id(&name).is_none() {
+            ids.ids.insert(name.clone(), ids.names.len() as i32);
+            ids.names.push(name);
         }
     }
-    *ids = horizon_protocol::registry::Ids::from_names(all);
 }
 
 pub(crate) fn with_local_registries(

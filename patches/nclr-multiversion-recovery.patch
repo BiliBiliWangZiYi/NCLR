@@ -1,0 +1,483 @@
+diff --git a/crates/horizon-client/src/game/network/remote/mod.rs b/crates/horizon-client/src/game/network/remote/mod.rs
+--- a/crates/horizon-client/src/game/network/remote/mod.rs
++++ b/crates/horizon-client/src/game/network/remote/mod.rs
+@@ -944,6 +944,7 @@
+     clock_game_time: i64,
+     /// `ClientChunkCache.Storage`'s view centre (ClientboundSetChunkCacheCenterPacket).
+     pub(in crate::game) chunk_center: (i32, i32),
++    pub(super) pending_terrain: horizon_protocol::adapter::pre_config::terrain::PendingTerrain,
+     /// Received events a frame left for the next one, in order, with each
+     /// item's arrival time so `BACKLOG_LIMIT` tracks the front item's age
+     /// instead of staying overdue for an entire continuous chunk stream.
+@@ -2924,16 +2925,12 @@
+     (eaten.food, eaten.saturation)
+ }
+ 
+-/// `ClientChunkCache.Storage.inRange`: whether column `x`, `z` is within `calculateStorageRange`
+-/// (the server's radius, at least two, plus three) of the view centre. The radius and the centre
+-/// are the server's to send, any `i32`: the distances are taken without overflow, which panicked
+-/// a debug build and, wrapping in release, dropped every loaded chunk.
+-fn in_storage_range(view_distance: i32, center: (i32, i32), x: i32, z: i32) -> bool {
+-    let range = view_distance.max(2).saturating_add(3).unsigned_abs();
+-    x.abs_diff(center.0) <= range && z.abs_diff(center.1) <= range
+-}
++use horizon_protocol::adapter::pre_config::terrain::in_storage_range;
+ 
+ // A packet's removals (`RemoveEntities`), apart: this file may not grow.
++#[cfg(test)]
++mod nclr_recovery_tests;
++
+ #[cfg(test)]
+ mod interaction_event_tests;
+ 
+diff --git a/crates/horizon-client/src/game/network/remote/connection.rs b/crates/horizon-client/src/game/network/remote/connection.rs
+--- a/crates/horizon-client/src/game/network/remote/connection.rs
++++ b/crates/horizon-client/src/game/network/remote/connection.rs
+@@ -528,6 +528,7 @@
+             overworld_clock: None,
+             clock_game_time: 0,
+             chunk_center: (0, 0),
++            pending_terrain: Default::default(),
+             backlog: VecDeque::new(),
+             backlog_since: None,
+             server_links: Vec::new(),
+@@ -811,6 +812,7 @@
+             overworld_clock: None,
+             clock_game_time: 0,
+             chunk_center: (0, 0),
++            pending_terrain: Default::default(),
+             backlog: VecDeque::new(),
+             backlog_since: None,
+             server_links: Vec::new(),
+diff --git a/crates/horizon-client/src/game/network/remote_chunks.rs b/crates/horizon-client/src/game/network/remote_chunks.rs
+--- a/crates/horizon-client/src/game/network/remote_chunks.rs
++++ b/crates/horizon-client/src/game/network/remote_chunks.rs
+@@ -1159,9 +1159,16 @@
+         p: &play::LevelChunkWithLight,
+         decoded: Option<(&Arc<ChunkFormat>, Result<Chunk, String>)>,
+     ) {
+-        // ClientChunkCache.replaceWithPacketData: a column outside the
+-        // storage around the view centre is ignored.
++        // Only pre-1.14 servers rely on the client to infer the centre.
++        // Both the ordered decoder and the direct packet path arrive here.
+         if !self.remote_chunk_in_range(p.x, p.z) {
++            if let Some(r) = self.remote.as_mut()
++                && r.session.capabilities().local_chunk_center
++            {
++                r.pending_terrain.defer(p, std::time::Instant::now());
++                log::debug!("NCLR: early column ({}, {}), centre {:?}", p.x, p.z, r.chunk_center);
++                return;
++            }
+             log::warn!(
+                 "Ignoring chunk since it's not in the view range: {}, {}",
+                 p.x,
+@@ -1169,9 +1176,11 @@
+             );
+             return;
+         }
+-        let Some(format) = self.remote.as_ref().map(|r| r.chunk_format.clone()) else {
++        let Some(r) = self.remote.as_mut() else {
+             return;
+         };
++        r.pending_terrain.forget((p.x, p.z));
++        let format = r.chunk_format.clone();
+         let column = match decoded {
+             Some((used, column)) if Arc::ptr_eq(used, &format) => column,
+             _ => format.column(p),
+diff --git a/crates/horizon-client/src/game/network/remote/apply_packet.rs b/crates/horizon-client/src/game/network/remote/apply_packet.rs
+--- a/crates/horizon-client/src/game/network/remote/apply_packet.rs
++++ b/crates/horizon-client/src/game/network/remote/apply_packet.rs
+@@ -316,7 +316,16 @@
+             C::PostEffects(p) => self.post_effects = p.effects,
+             C::SetCamera(p) => self.remote_set_camera(p.camera_id),
+             C::LevelChunkWithLight(p) => self.remote_chunk(&p, None),
+-            C::LightUpdate(p) => self.remote_light_update(&p),
++            edit @ (C::BlockUpdate(_) | C::SectionBlocksUpdate(_) | C::LightUpdate(_)
++                | C::BlockEntityData(_)) => {
++                if let Some(r) = self.remote.as_mut()
++                    && !r.pending_terrain.is_empty()
++                    && r.pending_terrain.defer_update(&edit, Instant::now())
++                {
++                    return Ok(());
++                }
++                self.apply_terrain_edit(edit);
++            }
+             C::ChunksBiomes(p) => self.remote_chunks_biomes(&p),
+             // `poll_remote` forgets a run of them at once.
+             C::ForgetLevelChunk(p) => {
+@@ -339,7 +348,6 @@
+                     chunks_per_tick,
+                 }));
+             }
+-            C::BlockUpdate(p) => self.server_block(p.pos, p.state),
+             C::AddTransientBlock(p) => {
+                 let state = self
+                     .remote
+@@ -351,11 +359,6 @@
+             C::BlockDestruction(p) => {
+                 self.destroy_block_progress(p.id, p.pos, i32::from(p.progress));
+                 self.client_break_progress(p.id, p.pos, i32::from(p.progress));
+-            }
+-            C::SectionBlocksUpdate(p) => {
+-                for (pos, state) in super::super::remote_chunks::section_blocks(&p) {
+-                    self.server_block(pos, state);
+-                }
+             }
+             C::BlockChangedAck(p) => self.end_predictions(p.sequence),
+             // Level.blockEvent on the client level: the block's triggerEvent
+@@ -2205,7 +2208,6 @@
+                     self.drop_remote_chunks_out_of_range((p.x, p.z), distance);
+                 }
+             }
+-            C::BlockEntityData(p) => self.remote_block_entity_packet(p),
+             C::OpenSignEditor(p) => self.remote_open_sign_editor(p),
+             C::OpenBook(p) => self.remote_open_book(p.hand),
+             // handleSetSpawn: ClientLevel.setRespawnData, which spawn compasses point at.
+diff --git a/crates/horizon-client/src/game/network/remote/level_state.rs b/crates/horizon-client/src/game/network/remote/level_state.rs
+--- a/crates/horizon-client/src/game/network/remote/level_state.rs
++++ b/crates/horizon-client/src/game/network/remote/level_state.rs
+@@ -122,6 +122,10 @@
+         keep_world: bool,
+         reason: horizon_client::level_loading::Reason,
+     ) {
++        // Even a same-dimension respawn starts a new terrain delivery epoch.
++        if let Some(r) = self.remote.as_mut() {
++            r.pending_terrain = Default::default();
++        }
+         // Every level has the sea level its server says (`CommonPlayerSpawnInfo.seaLevel`): the
+         // table may still hold a local world's (a superflat Overworld's).
+         if let Ok(key) = horizon_core::LevelKey::parse(&spawn.dimension) {
+@@ -325,11 +329,57 @@
+             .copied()
+             .filter(|&(x, z)| !Self::chunk_inside_remote_range(center, distance, x, z))
+             .collect();
+-        self.forget_remote_columns(&mut gone, true)
+-    }
++        let freed = self.forget_remote_columns(&mut gone, true);
++        self.restore_early_terrain();
++        freed
++    }
++
++    // These packets have already passed observation and the entity mirror once.
++    pub(super) fn apply_terrain_edit(&mut self, edit: C) {
++        match edit {
++            C::BlockUpdate(p) => self.server_block(p.pos, p.state),
++            C::SectionBlocksUpdate(p) => {
++                for (pos, state) in super::super::remote_chunks::section_blocks(&p) {
++                    self.server_block(pos, state);
++                }
++            }
++            C::LightUpdate(p) => self.remote_light_update(&p),
++            C::BlockEntityData(p) => self.remote_block_entity_packet(p),
++            _ => unreachable!("only column edits are queued"),
++        }
++    }
++
++    // Prioritize the landing 3x3. Continue larger bursts over subsequent ticks
++    // rather than decoding an entire view on the game thread in one frame.
++    pub(super) fn restore_early_terrain(&mut self) {
++        for _ in 0..9 {
++            let Some(r) = self.remote.as_mut() else { break };
++            if r.pending_terrain.is_empty() {
++                break;
++            }
++            let Some((full, edits)) =
++                r.pending_terrain.take_ready(r.chunk_center, r.view_distance, Instant::now())
++            else {
++                break;
++            };
++            self.remote_chunk(&full, None);
++            if self.world.chunks.contains_key(&(full.x, full.z)) {
++                log::debug!("NCLR: restored early column ({}, {})", full.x, full.z);
++                for edit in edits {
++                    self.apply_terrain_edit(edit);
++                }
++            }
++        }
++    }
++
+     /// Every column goes with the client level. Returns the positions it
+     /// freed (`forget_remote_columns`).
+     pub(super) fn forget_all_remote_columns_body(&mut self) -> Vec<(i32, i32)> {
++        // An old level may contain only held terrain (before the first landing
++        // or after its resident columns were already dropped).
++        if let Some(r) = self.remote.as_mut() {
++            r.pending_terrain = Default::default();
++        }
+         let mut gone = self.world.chunks.keys().copied().collect();
+         self.forget_remote_columns(&mut gone, false)
+     }
+@@ -348,6 +398,11 @@
+             return Vec::new();
+         }
+         if let Some(r) = self.remote.as_mut() {
++            if !r.pending_terrain.is_empty() {
++                for &pos in gone.iter() {
++                    r.pending_terrain.forget(pos);
++                }
++            }
+             r.fabric_runtime.forget_columns(|column| gone.contains(&column));
+         }
+         // The client chunk seam: one unload per column still resident, with
+diff --git a/crates/horizon-client/src/game/network/remote/tick.rs b/crates/horizon-client/src/game/network/remote/tick.rs
+--- a/crates/horizon-client/src/game/network/remote/tick.rs
++++ b/crates/horizon-client/src/game/network/remote/tick.rs
+@@ -94,7 +94,8 @@
+         Ok(())
+     }
+ 
+-    pub(super) fn tick_remote_player_body(&mut self, running: bool, hold: bool) -> Result<()> {
++    // Also called after resolving a relative teleport, before further terrain or motion.
++    pub(super) fn refresh_local_chunk_center(&mut self) {
+         // Releases before 1.14 send no view-centre updates when walking.
+         if let (Some(r), Some(player)) = (self.remote.as_mut(), self.player.as_ref())
+             && r.session.capabilities().local_chunk_center
+@@ -107,8 +108,14 @@
+                 r.chunk_center = centre;
+                 let distance = r.view_distance;
+                 self.drop_remote_chunks_out_of_range(centre, distance);
++                return;
+             }
+         }
++        self.restore_early_terrain();
++    }
++
++    pub(super) fn tick_remote_player_body(&mut self, running: bool, hold: bool) -> Result<()> {
++        self.refresh_local_chunk_center();
+         // Inventory.tick's ItemStack.inventoryTick: the pop time runs down.
+         if !hold {
+             for pop in &mut self.hotbar_pop {
+diff --git a/crates/horizon-client/src/game/network/remote/entity_updates.rs b/crates/horizon-client/src/game/network/remote/entity_updates.rs
+--- a/crates/horizon-client/src/game/network/remote/entity_updates.rs
++++ b/crates/horizon-client/src/game/network/remote/entity_updates.rs
+@@ -351,6 +351,8 @@
+             yaw,
+             pitch,
+         }));
++        // Only the client can resolve relative axes against actual local movement.
++        self.refresh_local_chunk_center();
+         // Then MultiPlayerGameMode.stopDestroyBlock: a dig the teleport (an
+         // anticheat's setback, a /tp) interrupts is aborted on the wire, and the
+         // attack strength starts again.
+diff --git a/crates/horizon-client/src/net.rs b/crates/horizon-client/src/net.rs
+--- a/crates/horizon-client/src/net.rs
++++ b/crates/horizon-client/src/net.rs
+@@ -3406,9 +3406,9 @@
+         for (server, shown) in [
+             (
+                 Some("Nightly 2000-01-01 · 0000000"),
+-                "Horizon Nightly 2000-01-01 · 0000000",
++                "NCLR Nightly 2000-01-01 · 0000000",
+             ),
+-            (None, "an older Horizon build"),
++            (None, "an older NCLR build"),
+         ] {
+             let payloads =
+                 crate::raw_payloads::Transport::capture(crate::raw_payloads::Side::Client).unwrap();
+@@ -3422,7 +3422,7 @@
+             let error = result.err().unwrap();
+             assert!(
+                 error.text.starts_with(&format!(
+-                    "This server runs {shown}; your game is Horizon {this}."
++                    "This server runs {shown}; your game is NCLR {this}."
+                 )),
+                 "{}",
+                 error.text
+diff --git a/crates/horizon-client/src/game/network/remote/nclr_recovery_tests.rs b/crates/horizon-client/src/game/network/remote/nclr_recovery_tests.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/horizon-client/src/game/network/remote/nclr_recovery_tests.rs
+@@ -0,0 +1,193 @@
++//! Early terrain from protocols without a server view centre reaches the real
++//! remote world once its position reveals the landing column.
++use super::*;
++use crate::game::native_entity_refs::tests::with_client_game;
++use horizon_protocol::{
++    chunk::{ChunkData, LightData, Paletted, Section as Wire, Strategy as Wiring},
++    packets::play::{BlockUpdate, SpawnInfo},
++};
++use std::net::TcpListener;
++
++const DEST: (i32, i32) = (40, -20);
++
++fn spawn() -> SpawnInfo {
++    SpawnInfo {
++        dimension_type: 0,
++        dimension: "minecraft:overworld".into(),
++        seed: 1,
++        game_type: 0,
++        previous_game_type: None,
++        debug: false,
++        flat: false,
++        last_death: None,
++        portal_cooldown: 0,
++        sea_level: 63,
++    }
++}
++
++fn column(x: i32, z: i32, state: i32) -> play::LevelChunkWithLight {
++    let section = Wire {
++        non_empty: 4096,
++        fluids: 0,
++        states: Paletted::from_values(&[state; 4096], Wiring::Blocks, 16),
++        biomes: Paletted::from_values(&[1; 64], Wiring::Biomes, 2),
++    };
++    play::LevelChunkWithLight {
++        x,
++        z,
++        chunk: ChunkData {
++            heightmaps: Vec::new(),
++            buffer: ChunkData::from_sections(&vec![section; 24]),
++            block_entities: Vec::new(),
++        },
++        light: LightData {
++            sky_mask: Vec::new(),
++            block_mask: Vec::new(),
++            empty_sky_mask: Vec::new(),
++            empty_block_mask: Vec::new(),
++            sky: Vec::new(),
++            block: Vec::new(),
++        },
++    }
++}
++
++fn position(teleport: i32, position: [f64; 3], relatives: i32) -> C {
++    C::PlayerPosition(play::PlayerPosition {
++        teleport,
++        position,
++        delta: [0.0; 3],
++        yaw: 0.0,
++        pitch: 0.0,
++        relatives,
++    })
++}
++
++// The live socket is never accepted: the test injects already-normalized
++// play packets while the real session supplies protocol-47 capabilities.
++fn legacy_game(game: &mut Game<'_>) -> TcpListener {
++    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
++    game.connect_server_with_options(
++        &listener.local_addr().unwrap().to_string(),
++        "RecoveryTest",
++        None,
++        false,
++        false,
++        None,
++        Some(47),
++    )
++    .unwrap();
++    assert_eq!(game.remote.as_ref().unwrap().session.wire_protocol(), 47);
++    game.handle_packet(C::Login(play::Login {
++        player_id: 7,
++        hardcore: false,
++        levels: vec!["minecraft:overworld".into()],
++        max_players: 20,
++        chunk_radius: 10,
++        simulation_distance: 8,
++        reduced_debug_info: false,
++        show_death_screen: true,
++        limited_crafting: false,
++        spawn: spawn(),
++        online_mode: false,
++        enforces_secure_chat: false,
++    }))
++    .unwrap();
++    game.handle_packet(position(1, [0.5, 64.0, 0.5], 0))
++        .unwrap();
++    listener
++}
++
++#[test]
++#[ignore = "requires prepared 26.3 game resources"]
++fn an_early_column_is_restored_before_its_queued_edit() {
++    with_client_game(|game| {
++        let _listener = legacy_game(game);
++        game.handle_packet(C::LevelChunkWithLight(column(DEST.0, DEST.1, 1)))
++            .unwrap();
++        assert!(!game.world.chunks.contains_key(&DEST));
++        assert!(
++            game.remote
++                .as_ref()
++                .is_some_and(|r| !r.pending_terrain.is_empty())
++        );
++
++        let pos = [DEST.0 * 16 + 1, 64, DEST.1 * 16 + 2];
++        game.handle_packet(C::BlockUpdate(BlockUpdate { pos, state: 2 }))
++            .unwrap();
++        assert!(!game.world.chunks.contains_key(&DEST));
++        assert_ne!(game.world.block(pos[0], pos[1], pos[2]).0, 2);
++
++        game.handle_packet(position(2, [640.5, 64.0, -319.5], 0))
++            .unwrap();
++        assert!(game.world.chunks.contains_key(&DEST));
++        assert!(game.remote.as_ref().unwrap().pending_terrain.is_empty());
++        assert_eq!(game.world.block(pos[0], pos[1], pos[2]).0, 2);
++
++        // A resident column's later edits take the ordinary path, once.
++        game.handle_packet(C::BlockUpdate(BlockUpdate { pos, state: 3 }))
++            .unwrap();
++        assert_eq!(game.world.block(pos[0], pos[1], pos[2]).0, 3);
++    });
++}
++
++#[test]
++#[ignore = "requires prepared 26.3 game resources"]
++fn a_relative_teleport_restores_terrain_at_its_resolved_position() {
++    with_client_game(|game| {
++        let _listener = legacy_game(game);
++        game.handle_packet(C::LevelChunkWithLight(column(DEST.0, DEST.1, 1)))
++            .unwrap();
++        assert!(!game.world.chunks.contains_key(&DEST));
++        game.handle_packet(position(
++            2,
++            [640.0, 64.0, -320.0],
++            play::relative::X | play::relative::Z,
++        ))
++        .unwrap();
++        assert_eq!(game.remote.as_ref().unwrap().chunk_center, DEST);
++        assert!(game.world.chunks.contains_key(&DEST));
++        assert!(game.remote.as_ref().unwrap().pending_terrain.is_empty());
++    });
++}
++
++#[test]
++#[ignore = "requires prepared 26.3 game resources"]
++fn unload_and_level_reset_clear_columns_that_never_became_resident() {
++    with_client_game(|game| {
++        let _listener = legacy_game(game);
++        game.handle_packet(C::LevelChunkWithLight(column(DEST.0, DEST.1, 1)))
++            .unwrap();
++        game.handle_packet(C::ForgetLevelChunk(play::ForgetLevelChunk {
++            pos: [DEST.0, DEST.1],
++        }))
++        .unwrap();
++        assert!(game.remote.as_ref().unwrap().pending_terrain.is_empty());
++        game.handle_packet(position(2, [640.5, 64.0, -319.5], 0))
++            .unwrap();
++        assert!(!game.world.chunks.contains_key(&DEST));
++
++        // The original column is a new delivery at the revealed centre.
++        game.handle_packet(C::LevelChunkWithLight(column(DEST.0, DEST.1, 1)))
++            .unwrap();
++        assert!(game.world.chunks.contains_key(&DEST));
++        game.handle_packet(C::ForgetLevelChunk(play::ForgetLevelChunk {
++            pos: [DEST.0, DEST.1],
++        }))
++        .unwrap();
++        game.handle_packet(position(3, [0.5, 64.0, 0.5], 0))
++            .unwrap();
++        game.handle_packet(C::LevelChunkWithLight(column(DEST.0, DEST.1, 1)))
++            .unwrap();
++        assert!(game.world.chunks.is_empty());
++        assert!(!game.remote.as_ref().unwrap().pending_terrain.is_empty());
++        game.forget_all_remote_columns();
++        assert!(game.remote.as_ref().unwrap().pending_terrain.is_empty());
++
++        // A same-dimension respawn clears pending terrain even with no resident column.
++        game.handle_packet(C::LevelChunkWithLight(column(DEST.0, DEST.1, 1)))
++            .unwrap();
++        assert!(!game.remote.as_ref().unwrap().pending_terrain.is_empty());
++        game.enter_remote_dimension(&spawn(), true, horizon_client::level_loading::Reason::Other);
++        assert!(game.remote.as_ref().unwrap().pending_terrain.is_empty());
++    });
++}
