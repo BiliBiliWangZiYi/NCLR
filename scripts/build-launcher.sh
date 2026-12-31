@@ -293,6 +293,7 @@ sources = [
     root / "patches/nclr-fresh-session.patch",
     root / "patches/nclr-named-abi.patch",
     root / "patches/nclr-wasm-precompile.patch",
+    root / "patches/nclr-mod-clock.patch",
     root / "patches/nclr-wasm-size-limit.patch",
     root / "patches/nclr-turn-performance.patch",
     root / "patches/nclr-shader-bandwidth.patch",

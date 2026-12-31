@@ -222,6 +222,7 @@ def check_preparation():
             'nclr-shader-bandwidth',
             'nclr-turn-performance',
             'nclr-wasm-size-limit',
+            'nclr-mod-clock',
             'nclr-multiversion-test-order',
             'nclr-player-fps',
             'nclr-shader-recovery',

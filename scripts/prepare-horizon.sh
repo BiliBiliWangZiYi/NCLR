@@ -147,6 +147,7 @@ overlays=(
     nclr-shader-recovery
     nclr-player-fps
     nclr-multiversion-test-order
+    nclr-mod-clock
     nclr-wasm-size-limit
     nclr-turn-performance
     nclr-shader-bandwidth

@@ -39,6 +39,17 @@ def check(engine):
             ("tool-aware shearing", contract["imports"][2115],
              dict(id=2115, owner="BackendMut", method="mob_shear_with_tool")),
         ])
+    # Clock calls are appended after the complete pre-port ABI. Older prepared
+    # trees still pass the prior checks, but the new entries must come as a pair.
+    if len(contract["imports"]) > 2116:
+        checks.extend([
+            ("imports 0..2115", digest(contract["imports"][:2116]),
+             "77972fed8b41d05dc4109b372f0bdfc4e1633025e898c60161427ec5c37f2723"),
+            ("client clock", contract["imports"][2116:2118], [
+                dict(id=2116, owner="ClientHost", method="unix_millis"),
+                dict(id=2117, owner="ClientHost", method="utc_offset_at"),
+            ]),
+        ])
     methods = ("open", "poll", "seek", "analyze", "pause", "volume", "stop")
     for i, suffix in enumerate(methods, 1459):
         checks.append((suffix, contract["imports"][i], dict(id=i, owner="ClientHost", method="audio_" + suffix)))
@@ -101,7 +112,8 @@ def check(engine):
     for label, actual, expected in checks:
         if actual != expected:
             raise SystemExit(f"NCLR media compatibility mismatch in {label}")
-    print("ABI 1: legacy profile, 2109 imports and 1050 callbacks verified")
+    print(f"ABI 1: legacy profile, {len(contract['imports'])} imports and "
+          f"{len(contract['exports'])} callbacks checked")
 
 
 if __name__ == "__main__":
