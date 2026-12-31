@@ -160,6 +160,7 @@ overlays=(
     nclr-fabric-datapack-compat
     nclr-wasm-client-fluids-worldgen
     nclr-mod-runtime-extensions
+    nclr-p2p-hmod
 )
 
 exec python3 "$ROOT/scripts/prepare_horizon.py" "$@" --pin "$PIN" \

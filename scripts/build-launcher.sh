@@ -319,6 +319,7 @@ sources = [
     root / "patches/nclr-mob-shear-tool-api.patch",
     root / "patches/nclr-fabric-datapack-compat.patch",
     root / "patches/nclr-mod-runtime-extensions.patch",
+    root / "patches/nclr-p2p-hmod.patch",
     root / "patches/fabric-placement-models.patch", root / "port/hzr-fabric/inheritance.rs",
 ]
 with zipfile.ZipFile(ipa) as archive:

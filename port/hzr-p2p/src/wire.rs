@@ -31,6 +31,36 @@ impl Version {
             && self.required.iter().all(|x| label(x, 96))
     }
 }
+/// A rejected Join, only for clients that requested diagnostics. The host
+/// supplies labels, never a message to render or a list of matching mods.
+#[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub enum Mismatch {
+    Game { game: String, protocol: i32 },
+    Hmods { required: Vec<String> },
+}
+impl Mismatch {
+    pub fn valid(&self) -> bool {
+        match self {
+            Self::Game { game, protocol } => *protocol > 0 && label(game, 32),
+            Self::Hmods { required } => {
+                let mut ids = std::collections::BTreeSet::new();
+                (1..=32).contains(&required.len())
+                    && required.iter().all(|entry| {
+                        label(entry, 96)
+                            && entry.split_once(':').is_some_and(|(id, version)| {
+                                (1..=64).contains(&id.len())
+                                    && id.bytes().all(|b| {
+                                        b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_'
+                                    })
+                                    && (1..=64).contains(&version.len())
+                                    && ids.insert(id)
+                            })
+                    })
+            }
+        }
+    }
+}
 pub fn label(s: &str, max: usize) -> bool {
     !s.is_empty()
         && s.len() <= max
@@ -190,6 +220,9 @@ pub enum Event {
     },
     Left {
         id: Id,
+    },
+    Incompatible {
+        detail: Mismatch,
     },
     End {
         reason: Failure,

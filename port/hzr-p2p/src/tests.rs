@@ -29,6 +29,171 @@ fn reject_relay_and_invalid_codes() {
     assert!(serde_json::from_str::<Request>(r#"{"t":"Payload","data":[1]}"#).is_err());
 }
 #[test]
+fn hmod_diagnostics_are_typed_bounded_and_unique() {
+    let required: Vec<_> = (0..32)
+        .map(|i| format!("mod{i:02}_{}:{}", "a".repeat(57), "1".repeat(32)))
+        .collect();
+    assert!(required.iter().all(|x| x.len() == 96));
+    let detail = Mismatch::Hmods { required };
+    assert!(detail.valid());
+    let json = serde_json::to_string(&Event::Incompatible { detail }).unwrap();
+    assert!(json.len() < MAX);
+    let Event::Incompatible { detail } = serde_json::from_str(&json).unwrap() else {
+        panic!()
+    };
+    assert!(detail.valid());
+    for required in [
+        vec![],
+        vec!["x".into()],
+        vec![":1".into()],
+        vec!["x:".into()],
+        vec!["x:1".into(), "x:2".into()],
+        vec!["x:1\nbad".into()],
+        vec![format!("{}:1", "x".repeat(65))],
+        vec![format!("x:{}", "1".repeat(65))],
+        vec![format!("{}:{}", "x".repeat(64), "1".repeat(32))],
+        (0..33).map(|i| format!("m{i}:1")).collect(),
+    ] {
+        assert!(!Mismatch::Hmods { required }.valid());
+    }
+    assert!(
+        !Mismatch::Game {
+            game: "26.3".into(),
+            protocol: 0
+        }
+        .valid()
+    );
+    assert!(
+        !Mismatch::Game {
+            game: "bad\nline".into(),
+            protocol: 1
+        }
+        .valid()
+    );
+    assert!(
+        serde_json::from_str::<Event>(
+            r#"{"t":"Incompatible","detail":{"Hmods":{"required":["x:1"],"message":"untrusted"}}}"#
+        )
+        .is_err()
+    );
+}
+
+#[test]
+fn hmod_legacy_server_and_invalid_details_use_the_safe_fallback() {
+    runtime().block_on(async {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("ws://{}/direct/v1", listener.local_addr().unwrap());
+        let server = Server {
+            url: Box::leak(url.into_boxed_str()),
+            max_wire: 1,
+            ..SERVER
+        };
+        for event in [
+            Event::End {
+                reason: Failure::Version,
+            },
+            Event::Incompatible {
+                detail: Mismatch::Hmods {
+                    required: vec!["bad\ntext:1".into()],
+                },
+            },
+        ] {
+            let service = async {
+                let (socket, _) = listener.accept().await.unwrap();
+                let mut ws = tokio_tungstenite::accept_async(socket).await.unwrap();
+                let msg = ws.next().await.unwrap().unwrap().into_text().unwrap();
+                assert!(matches!(
+                    serde_json::from_str::<Request>(&msg).unwrap(),
+                    Request::Join { .. }
+                ));
+                ws.send(Message::Text(serde_json::to_string(&event).unwrap().into()))
+                    .await
+                    .unwrap();
+            };
+            let status = watch::channel("").0;
+            let join = guest("123456", "Guest", version(), server, &status);
+            let (_, result) = timeout(SEC * 5, async { tokio::join!(service, join) })
+                .await
+                .unwrap();
+            assert_eq!(result.err(), Some(JoinError::Incompatible(None)));
+        }
+    });
+}
+
+#[test]
+#[ignore = "uses the loopback companion service from scripts/test-direct.sh"]
+fn hmod_admission() {
+    let server = Server {
+        url: "ws://127.0.0.1:18674/direct/v1",
+        stun: "stun:127.0.0.1:3478",
+        secondary: None,
+        max_wire: 3,
+        force: None,
+    };
+    runtime().block_on(async {
+        timeout(SEC * 15, async {
+            let mut host = open(server.url).await.unwrap();
+            let mut v = version();
+            v.required = vec!["ok:1".into(), "ruby:2".into(), "missing:1.0+build.2".into()];
+            send(&mut host, Request::Host { version: v }).await.unwrap();
+            let Event::Created { code } = next(&mut host).await.unwrap() else {
+                panic!()
+            };
+            let mut v = version();
+            v.required = vec!["ok:1".into(), "ruby:1".into()];
+            let mut legacy = open(server.url).await.unwrap();
+            send(
+                &mut legacy,
+                Request::Join {
+                    code: code.clone(),
+                    name: "Old".into(),
+                    version: v.clone(),
+                },
+            )
+            .await
+            .unwrap();
+            assert!(matches!(
+                next(&mut legacy).await.unwrap(),
+                Event::End {
+                    reason: Failure::Version
+                }
+            ));
+            let status = watch::channel("").0;
+            for max_wire in 1..=3 {
+                let result = guest(
+                    &code,
+                    "Guest",
+                    v.clone(),
+                    Server { max_wire, ..server },
+                    &status,
+                )
+                .await;
+                assert_eq!(
+                    result.err(),
+                    Some(JoinError::Incompatible(Some(Mismatch::Hmods {
+                        required: vec!["ruby:2".into(), "missing:1.0+build.2".into()],
+                    })))
+                );
+            }
+            v.protocol += 1;
+            let result = guest(&code, "Guest", v, server, &status).await;
+            assert_eq!(
+                result.err(),
+                Some(JoinError::Incompatible(Some(Mismatch::Game {
+                    game: "26.3".into(),
+                    protocol: 1,
+                })))
+            );
+            // No rejected guest reached the pending queue.
+            send(&mut host, Request::Beat {}).await.unwrap();
+            assert!(matches!(next(&mut host).await.unwrap(), Event::Beat {}));
+        })
+        .await
+        .unwrap()
+    });
+}
+
+#[test]
 #[ignore = "needs the companion service, started by scripts/test-direct.sh"]
 fn tunnel() {
     if std::env::var_os("DIRECT_PUBLIC").is_some() {
@@ -124,7 +289,10 @@ fn exercise(server: Server, guest_server: Server, check_denial: bool) {
                 );
                 if !approve {
                     assert!(room.remove(id));
-                    assert_eq!(joining.await.unwrap().err(), Some(reason(Failure::Denied)));
+                    assert_eq!(
+                        joining.await.unwrap().err(),
+                        Some(JoinError::Message(reason(Failure::Denied)))
+                    );
                     continue;
                 }
                 assert!(room.approve(id));
