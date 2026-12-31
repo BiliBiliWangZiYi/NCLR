@@ -1,0 +1,202 @@
+diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
+index 76e86b8b..a26ec40d 100644
+--- a/abi/nclr-wire-contract.json
++++ b/abi/nclr-wire-contract.json
+@@ -58,7 +58,7 @@
+     "crates/horizon-mod-api-gen/src/surface/wire_forms.rs": "c657e56ec23889c4d1ecdcfd4aa2dbcf7a3319d140cca2b4482787056c062ae6",
+     "crates/horizon-mod-api-gen/src/wire/append.rs": "699b60fbf2231b7a182f0ee27b6a17ac7a1854d07403e321ef5aad1c0423d2d0",
+     "crates/horizon-mod-api-gen/src/wire/borrowed.rs": "886d570ad909aad2e890d4d52c82147e63919aeda2a0e142ac7b29bc0578fcca",
+-    "crates/horizon-mod-api-gen/src/wire/calls.rs": "77e2d0f2c777c60081a697eeb5c4d0ef4bbf2db0f42df5e61742a69e71d8317e",
++    "crates/horizon-mod-api-gen/src/wire/calls.rs": "01d944960f805962200992281550acc14340d2e184b8f8cdd711fa296e3320dc",
+     "crates/horizon-mod-api-gen/src/wire/host.rs": "fd6fb60befe682c5b31743396c633e551ee8d7806a46bf3dda5a25679197ddde",
+     "abi/nclr-call-adapters.json": "a9d95819358ee614850b090f82dbc6b3a811242f66584f728ab4fed8ec0e9fc7",
+     "crates/horizon-mod-wasm/src/calls.rs": "404649ff71e58c90d49179f3ce8d8735af12c50f8363e07c5a355ec82aede2ed",
+@@ -1491,7 +1491,7 @@
+     "crates/horizon-mod-vocab/src/host/projectiles.rs": "cfd41059e3de8ae733e1ddb403afa406f6ddbc63c3556b2d6b50758be338e08d",
+     "crates/horizon-mod-vocab/src/host/raids.rs": "90740fb77da2601b13bd0ad1d6ced2e0e06fa95333b69340a00b07c323a4ecf2",
+     "crates/horizon-mod-vocab/src/host/recipe_properties.rs": "e4489fa0c9176767ef2ee2be97831f3a06d80e9e0b5e1056be2cb3faf7802f3f",
+-    "crates/horizon-mod-vocab/src/host/recipes.rs": "272acbeff43bae2028f663e181ed9728403706626558b48c555d4e89c7f9483a",
++    "crates/horizon-mod-vocab/src/host/recipes.rs": "efdbe6eef9f8db6241f3c63ca909724af3a038994b600e6d19727d27424ab114",
+     "crates/horizon-mod-vocab/src/host/recording.rs": "0edc81274dc3aa94bbc2e29d23861cc521c082efcbf84bdc1e1b11bbdcb27a2b",
+     "crates/horizon-mod-vocab/src/host/recordings.rs": "8af9e5766a5127590bf1dbe6a3f96b8a499047f143a089735f8c8bc3d899468b",
+     "crates/horizon-mod-vocab/src/host/replay.rs": "041d359f93416214f6b1b815413b3f7004c2c462149c64ccb35d3adf9969ef66",
+@@ -1768,7 +1768,7 @@
+     "crates/horizon-mod-vocab/src/hooks/screen_action_pre.rs": "c7999fc6a76547bde3d051dc3efe21213e9afed7bb87a810a110f732fdae7556",
+     "crates/horizon-mod-vocab/src/hooks/supports_enchantment.rs": "2f3f60ecba82da0070eca61b647fc3d9d163f22355f5442ce97a7981dfcf1f47"
+   },
+-  "generated_host_sha256": "8ba178060a976a461fbbfb2cb106329faf0300761c041e740c5668d97c141e52",
++  "generated_host_sha256": "1ca7a8890a189cf6851c55a9715b6b7fae6f15b151124cf4d411f8f1a3abacfb",
+   "imports": [
+     {
+       "id": 0,
+@@ -12369,6 +12369,11 @@
+       "id": 2119,
+       "owner": "Host",
+       "method": "register_declarative_biome_mapper"
++    },
++    {
++      "id": 2120,
++      "owner": "Host",
++      "method": "recipe_fluid_ingredient"
+     }
+   ],
+   "exports": [
+diff --git a/crates/horizon-client/src/crafting/ingredient.rs b/crates/horizon-client/src/crafting/ingredient.rs
+index 581f7ccf..8865fa53 100644
+--- a/crates/horizon-client/src/crafting/ingredient.rs
++++ b/crates/horizon-client/src/crafting/ingredient.rs
+@@ -186,6 +186,12 @@ impl Ingredient {
+                         }
+                     }
+                     Some("neoforge:components" | "neoforge:block_tag") => {}
++                    // Built-in NeoForge fluid ingredient kinds: no item candidates,
++                    // but the occurrence stays in the recipe file for recipe viewers.
++                    Some("neoforge:fluid" | "neoforge:fluid_tag") => {
++                        o.insert(RESOLVED_ITEMS.to_owned(), Vec::<String>::new().into());
++                        changed = true;
++                    }
+                     Some(k) if is_custom(k) => {
+                         let mut list = Vec::new();
+                         if mod_api::__private::listened(mod_api::HookId::Ingredient)
+@@ -230,7 +236,12 @@ impl Ingredient {
+                     }
+                     Some("neoforge:difference") => &["base", "subtracted"],
+                     Some("neoforge:custom_display") => &["base"],
+-                    Some("neoforge:components" | "neoforge:block_tag") => &[],
++                    Some(
++                        "neoforge:components"
++                        | "neoforge:block_tag"
++                        | "neoforge:fluid"
++                        | "neoforge:fluid_tag",
++                    ) => &[],
+                     Some(k) if is_custom(k) => {
+                         let empty = o
+                             .get(RESOLVED_ITEMS)
+diff --git a/crates/horizon-client/src/game/native_hooks/base.rs b/crates/horizon-client/src/game/native_hooks/base.rs
+index 1993646e..779ce0e3 100644
+--- a/crates/horizon-client/src/game/native_hooks/base.rs
++++ b/crates/horizon-client/src/game/native_hooks/base.rs
+@@ -5336,6 +5336,87 @@ impl Game<'_> {
+             .collect();
+         Ok((ingredient.items.is_empty() || !known.is_empty()).then(|| Ingredient::of(known)))
+     }
++    /// A fluid ingredient as a recipe's JSON names it: a fluid id, a `#tag` of
++    /// fluids, a list of them, NeoForge's `neoforge:fluid` / `neoforge:fluid_tag`
++    /// objects, or `SizedFluidIngredient` (`{"ingredient": ..., "amount": n}`).
++    /// Bare ids are read as `minecraft:`, `amount` defaults to 1000 mB. Returns
++    /// the accepted fluid ids in the sources' order with the amount.
++    pub(in crate::game) fn recipe_fluid_ingredient(
++        &self,
++        json: &str,
++    ) -> Result<Option<Vec<(String, u32)>>, mod_api::RecipeJsonError> {
++        if self.outside_world() {
++            return Ok(None);
++        }
++        let json: serde_json::Value =
++            serde_json::from_str(json).map_err(|_| mod_api::RecipeJsonError::InvalidJson)?;
++        let qualify = |s: &str| match s.strip_prefix('#') {
++            Some(tag) => String::from('#') + &qualified(tag),
++            None => qualified(s),
++        };
++        let mut amount = 1000u32;
++        let mut source = match &json {
++            serde_json::Value::Object(o) => {
++                if let Some(a) = o.get("amount") {
++                    let Some(a) = a
++                        .as_u64()
++                        .and_then(|a| u32::try_from(a).ok())
++                        .filter(|n| *n > 0)
++                    else {
++                        return Ok(None);
++                    };
++                    amount = a;
++                }
++                if let Some(inner) = o.get("ingredient") {
++                    inner.clone()
++                } else if let Some(fluid) = o.get("fluid") {
++                    fluid.clone()
++                } else if let Some(tag) = o.get("fluid_tag").or_else(|| o.get("tag")) {
++                    let Some(tag) = tag.as_str() else {
++                        return Ok(None);
++                    };
++                    serde_json::Value::String(format!("#{}", qualified(tag)))
++                } else {
++                    json.clone()
++                }
++            }
++            other => other.clone(),
++        };
++        source = match source {
++            serde_json::Value::String(s) => serde_json::Value::String(qualify(&s)),
++            serde_json::Value::Array(a) => serde_json::Value::Array(
++                a.iter()
++                    .filter_map(serde_json::Value::as_str)
++                    .map(|s| serde_json::Value::String(qualify(s)))
++                    .collect(),
++            ),
++            serde_json::Value::Object(mut o) => {
++                for key in ["fluid", "tag", "fluid_tag"] {
++                    if let Some(serde_json::Value::String(s)) = o.get_mut(key) {
++                        *s = qualify(s);
++                    }
++                }
++                serde_json::Value::Object(o)
++            }
++            other => other,
++        };
++        let items = self.items();
++        let Some(walked) = mod_api::__private::WalkedIngredient::walk_resolved(
++            &source,
++            &items.fluid_tag_order,
++            &|_| None,
++            &|_| None,
++            &|_| None,
++            &|id| {
++                let id = qualified(id);
++                mod_api::__private::fluid_key(&id).map(|_| id)
++            },
++        ) else {
++            return Ok(None);
++        };
++        Ok((!walked.order.is_empty())
++            .then(|| walked.order.into_iter().map(|id| (id, amount)).collect()))
++    }
+     /// A stack as a recipe's `result` names it: `id` (a bare one as
+     /// `minecraft:`), `count` (1 by default, up to 99) and `components`. None
+     /// without an `id`, for an item the game doesn't know or a count outside
+diff --git a/crates/horizon-mod-api-gen/src/wire/calls.rs b/crates/horizon-mod-api-gen/src/wire/calls.rs
+index ea860c0b..f1efa9cd 100644
+--- a/crates/horizon-mod-api-gen/src/wire/calls.rs
++++ b/crates/horizon-mod-api-gen/src/wire/calls.rs
+@@ -1671,6 +1671,7 @@ pub(super) const APPENDED_IMPORTS: &[(&str, &str)] = &[
+     ("ClientHost", "utc_offset_at"),
+     ("BlockEntityDrawContext", "quads"),
+     ("Host", "register_declarative_biome_mapper"),
++    ("Host", "recipe_fluid_ingredient"),
+ ];
+ 
+ // Upstream appends new host calls into the method list; NCLR's numeric wire contract
+diff --git a/crates/horizon-mod-vocab/src/host/recipes.rs b/crates/horizon-mod-vocab/src/host/recipes.rs
+index 2a7c1d94..cc7f7915 100644
+--- a/crates/horizon-mod-vocab/src/host/recipes.rs
++++ b/crates/horizon-mod-vocab/src/host/recipes.rs
+@@ -57,6 +57,19 @@ pub trait RecipesHost {
+     #[access(PublishedResources)]
+     fn recipe_result(&self, json: &str) -> Result<Option<ItemStack>, RecipeJsonError>;
+     /// Side: both.
++    /// Published asset/data read: available in Setup, Reloading and World.
++    /// Parses a fluid ingredient from recipe-file JSON text: a fluid id, a `#tag`
++    /// of fluids, a list of them, NeoForge's `neoforge:fluid` / `neoforge:fluid_tag`
++    /// objects, or `SizedFluidIngredient` (`{"ingredient": ..., "amount": n}`,
++    /// default 1000 mB). Bare ids are read as `minecraft:`. Returns the accepted
++    /// fluid ids in the sources' order with the amount, or None for an unknown
++    /// fluid, missing tag or invalid shape; `InvalidJson` for malformed JSON.
++    #[access(PublishedResources)]
++    fn recipe_fluid_ingredient(
++        &self,
++        json: &str,
++    ) -> Result<Option<Vec<(String, u32)>>, RecipeJsonError>;
++    /// Side: both.
+     /// The `book_id`s of the recipes the player's recipe book holds now
+     /// (the server's book on a server); empty outside a world.
+     #[access(WorldOnly)]
