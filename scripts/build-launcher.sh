@@ -315,6 +315,7 @@ sources = [
     root / "patches/nclr-farm-parity.patch",
     root / "patches/nclr-verifier-registration.patch",
     root / "patches/nclr-mob-shear-tool-api.patch",
+    root / "patches/nclr-fabric-datapack-compat.patch",
     root / "patches/fabric-placement-models.patch", root / "port/hzr-fabric/inheritance.rs",
 ]
 with zipfile.ZipFile(ipa) as archive:

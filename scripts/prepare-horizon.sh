@@ -157,6 +157,7 @@ overlays=(
     nclr-block-entity-quad-batch
     nclr-spear-swing
     nclr-wasm-declarative-grid-biome-mapper
+    nclr-fabric-datapack-compat
 )
 
 exec python3 "$ROOT/scripts/prepare_horizon.py" "$@" --pin "$PIN" \
