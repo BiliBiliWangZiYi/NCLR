@@ -57,7 +57,7 @@ private struct NCLRResource: Identifiable, Hashable {
     let updatedAt: String?
     let gameVersions: [String]
     var favorites: Int64?
-    var api: String?
+    var isHorizonOfficial: Bool?
     var platforms: [String] = []
 }
 
@@ -255,7 +255,7 @@ private enum NCLRResourceParsing {
             updatedAt: string(raw["updatedAt"]),
             gameVersions: [],
             favorites: (raw["favorites"] as? NSNumber)?.int64Value,
-            api: string(raw["api"]),
+            isHorizonOfficial: raw["official"] as? Bool,
             platforms: strings(raw["platforms"])
         )
     }
@@ -2623,11 +2623,7 @@ private struct NCLRResourceRow: View {
                         }
                         .padding(.trailing, 50)
                         summary
-                        VStack(alignment: .leading, spacing: 9) {
-                            if hasCompatibility { compatibility }
-                            stats
-                        }
-                        .frame(maxHeight: .infinity, alignment: .bottom)
+                        stackedMetadata.frame(maxHeight: .infinity, alignment: .bottom)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
@@ -2637,9 +2633,19 @@ private struct NCLRResourceRow: View {
                         VStack(alignment: .leading, spacing: 5) {
                             HStack(alignment: .firstTextBaseline, spacing: 8) { identity }
                             summary
-                            HStack(spacing: 10) {
-                                if hasCompatibility { compatibility }
-                                stats
+                            if #available(iOS 16, *), hasBadges {
+                                ViewThatFits(in: .horizontal) {
+                                    HStack(spacing: 10) {
+                                        HStack(spacing: 6) { badgeItems }.fixedSize()
+                                        stats
+                                    }
+                                    stackedMetadata
+                                }
+                            } else {
+                                HStack(spacing: 10) {
+                                    if hasBadges { badges }
+                                    stats
+                                }
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -2687,22 +2693,48 @@ private struct NCLRResourceRow: View {
         }
     }
 
-    private var hasCompatibility: Bool { resource.api != nil || !resource.platforms.isEmpty }
+    private var hasBadges: Bool { resource.isHorizonOfficial != nil || !resource.platforms.isEmpty }
 
-    private var compatibility: some View {
-        HStack(spacing: 6) {
-            if let api = resource.api { badge("Horizon " + api) }
-            if !resource.platforms.isEmpty {
-                badge(resource.platforms.map { NCLRCatalogPlatform(rawValue: $0)?.title ?? $0 }.joined(separator: " · "))
-            }
+    private var stackedMetadata: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            if hasBadges { badges }
+            stats
         }
     }
 
-    private func badge(_ text: String) -> some View {
-        Text(text).font(.caption.weight(.medium)).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-            .foregroundStyle(palette.foreground.opacity(0.8))
+    @ViewBuilder private var badges: some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 5) { badgeItems }
+        } else if #available(iOS 16, *) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) { badgeItems }.fixedSize(horizontal: true, vertical: false)
+                VStack(alignment: .leading, spacing: 5) { badgeItems }
+            }
+        } else {
+            HStack(spacing: 6) { badgeItems }
+        }
+    }
+
+    @ViewBuilder private var badgeItems: some View {
+        if let official = resource.isHorizonOfficial {
+            HStack(spacing: 4) {
+                Image(systemName: official ? "checkmark.seal.fill" : "person.2.fill")
+                    .accessibilityHidden(true)
+                Text(official ? "Horizon 官方" : "社区模组")
+            }
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(official ? palette.surface : palette.foreground)
             .padding(.horizontal, 7).padding(.vertical, 3)
-            .background(palette.foreground.opacity(0.07), in: Capsule())
+            .background(official ? palette.accent : Color.indigo.opacity(0.16), in: Capsule())
+        }
+        if !resource.platforms.isEmpty {
+            let names = resource.platforms.map { NCLRCatalogPlatform(rawValue: $0)?.title ?? $0 }
+            Text(names.joined(separator: " · "))
+                .font(.caption.weight(.medium))
+                .foregroundStyle(palette.foreground.opacity(0.8))
+                .padding(.horizontal, 7).padding(.vertical, 3)
+                .background(palette.foreground.opacity(0.07), in: Capsule())
+        }
     }
 
     @ViewBuilder private var stats: some View {
