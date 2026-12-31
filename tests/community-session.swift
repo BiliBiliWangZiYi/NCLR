@@ -1,0 +1,255 @@
+// macOS: swiftc -swift-version 5 ios/NCLRCommunitySession.swift tests/community-session.swift -o /tmp/community-tests
+import Foundation
+
+private final class MemoryVault: CommunityVault {
+    var values: [String: Data] = [:]
+    var locked = false
+    func read(_ key: String) throws -> Data? { values[key] }
+    func store(_ data: Data?, for key: String) throws {
+        if locked { throw CommunityError.storage }
+        values[key] = data
+    }
+}
+
+private final class Mock: URLProtocol {
+    struct Reply {
+        let status: Int
+        let json: CommunityJSON
+        let headers: [String: String]
+        let delay: Double
+        init(_ status: Int = 200, _ json: CommunityJSON = [:], headers: [String: String] = [:], delay: Double = 0) {
+            self.status = status
+            self.json = json
+            self.headers = headers
+            self.delay = delay
+        }
+    }
+    static let lock = NSLock()
+    static var responses = [String: [Reply]]()
+    static var log = [(String, String?, CommunityJSON, String?)]()
+
+    static func enqueue(_ path: String, _ reply: Reply) {
+        lock.lock()
+        defer { lock.unlock() }
+        responses[path, default: []].append(reply)
+    }
+
+    static func calls(_ path: String) -> [(String, String?, CommunityJSON, String?)] {
+        lock.lock()
+        defer { lock.unlock() }
+        return log.filter { $0.0 == path }
+    }
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+    override func startLoading() {
+        let url = request.url!
+        precondition(url.host == "nclauncher.top" && url.scheme == "https" && url.path.hasPrefix("/api/"))
+        precondition(request.value(forHTTPHeaderField: "Cookie") == nil)
+        let name = request.httpMethod! + " " + url.path.dropFirst(5)
+        let auth = request.value(forHTTPHeaderField: "Authorization")
+        if name.contains("login") || name.contains("refresh") || name.hasPrefix("GET v1/users") ||
+           name.hasSuffix("comments") && name.hasPrefix("GET") { precondition(auth == nil) }
+        if let query = url.query { precondition(query.contains("page=") && query.contains("limit=30")) }
+        var data = request.httpBody ?? Data()
+        if let stream = request.httpBodyStream {
+            stream.open()
+            defer { stream.close() }
+            var bytes = [UInt8](repeating: 0, count: 1024)
+            while stream.hasBytesAvailable {
+                let count = stream.read(&bytes, maxLength: bytes.count)
+                if count <= 0 { break }
+                data.append(contentsOf: bytes.prefix(count))
+            }
+        }
+        let body = (try? JSONSerialization.jsonObject(with: data)) as? CommunityJSON ?? [:]
+        if name == "POST v1/media/avatar" {
+            precondition(data == Data([1, 2, 3]) && request.value(forHTTPHeaderField: "Content-Type") == "image/jpeg")
+        }
+        Self.lock.lock()
+        Self.log.append((name, auth, body, request.value(forHTTPHeaderField: "If-None-Match")))
+        guard Self.responses[name]?.isEmpty == false else { fatalError("Unexpected request \(name)") }
+        let result = Self.responses[name]!.removeFirst()
+        Self.lock.unlock()
+        if result.status == 0 {
+            client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+            return
+        }
+        if result.delay > 0 { Thread.sleep(forTimeInterval: result.delay) }
+        let response = HTTPURLResponse(url: url, statusCode: result.status, httpVersion: nil, headerFields: result.headers)!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        if ![204, 304].contains(result.status) {
+            client?.urlProtocol(self, didLoad: try! JSONSerialization.data(withJSONObject: result.json))
+        }
+        client?.urlProtocolDidFinishLoading(self)
+    }
+}
+
+@main struct CommunityTests {
+    @MainActor static func main() async throws {
+        let vault = MemoryVault()
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [Mock.self]
+        let session = NCLRCommunitySession(vault: vault, configuration: configuration, monitor: false)
+        let user: CommunityJSON = ["username": "alice", "private": false, "preferences": ["news": true]]
+        let pair: CommunityJSON = ["user": user, "accessToken": "first", "refreshToken": "one", "expiresIn": 1]
+        let login = "POST auth/login", refresh = "POST auth/refresh"
+        let me = "GET auth/session", publicPath = "GET v1/users/alice"
+        session.select("game-key-A")
+        Mock.enqueue(login, .init(200, pair))
+        try await session.login(username: " alice ", password: "mockPassword")
+        let sent = Mock.calls(login)[0].2
+        precondition(sent["kind"] as? String == "app" && sent["username"] as? String == "alice")
+        precondition(!String(decoding: vault.values.values.first!, as: UTF8.self).contains("mockPassword"))
+        precondition(!vault.values.keys.contains("game-key-A"))
+        Mock.enqueue(refresh, .init(200, ["accessToken": "second", "refreshToken": "two", "expiresIn": 900], delay: 0.1))
+        for _ in 0..<4 { Mock.enqueue(me, .init(200, ["user": user])) }
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for _ in 0..<4 { group.addTask { try await session.syncProfile() } }
+            try await group.waitForAll()
+        }
+        precondition(Mock.calls(refresh).count == 1 && Mock.calls(refresh)[0].2["refreshToken"] as? String == "one")
+        precondition(Mock.calls(me).allSatisfy { $0.1 == "Bearer second" })
+        session.select("game-key-B")
+        precondition(session.user == nil)
+        session.select("game-key-A")
+        precondition(session.user?.username == "alice")
+        Mock.enqueue(me, .init(200, ["user": NSNull()]))
+        Mock.enqueue(refresh, .init(200, ["accessToken": "third", "refreshToken": "three", "expiresIn": 900]))
+        Mock.enqueue(me, .init(200, ["user": user]))
+        try await session.syncProfile()
+        precondition(Mock.calls(refresh).last?.2["refreshToken"] as? String == "two")
+        precondition(Mock.calls(me).last?.1 == "Bearer third")
+        print("PASS app login, player slots, atomic refresh, concurrent refresh and null session")
+
+        Mock.enqueue(publicPath, .init(200, user, headers: ["ETag": "abc"]))
+        _ = try await session.publicProfile("alice")
+        Mock.enqueue(publicPath, .init(304))
+        let validated = try await session.publicProfile("alice")
+        precondition(!validated.cached && Mock.calls(publicPath).last?.3 == "abc")
+        Mock.enqueue(publicPath, .init(0))
+        let stale = try await session.publicProfile("alice")
+        precondition(stale.cached && session.offline)
+        Mock.enqueue(publicPath, .init(404))
+        do { _ = try await session.publicProfile("alice"); fatalError() } catch CommunityError.http(404, _) {}
+        Mock.enqueue(publicPath, .init(0))
+        do { _ = try await session.publicProfile("alice"); fatalError() } catch CommunityError.offline {}
+        do { _ = try await session.read("users/../../auth/session", authenticated: true); fatalError() }
+        catch CommunityError.invalid {}
+        Mock.enqueue("GET v1/users/bob", .init(429, [:], headers: ["Retry-After": "60"]))
+        for _ in 0..<2 {
+            do { _ = try await session.publicProfile("bob"); fatalError() } catch CommunityError.http(429, _) {}
+        }
+        precondition(Mock.calls("GET v1/users/bob").count == 1)
+        print("PASS public requests, ETag, offline fallback, invalidation, path guard and throttling")
+
+        let avatar = String(repeating: "d", count: 64)
+        Mock.enqueue(me, .init(200, ["user": user]))
+        Mock.enqueue("POST v1/media/avatar", .init(200, ["hash": avatar]))
+        var changed = user
+        changed["avatar"] = avatar
+        changed["private"] = true
+        changed["displayName"] = "new"
+        Mock.enqueue("PATCH auth/profile", .init(200, ["user": changed]))
+        try await session.edit(name: "new", bio: "text", hidden: true, image: Data([1, 2, 3]), remove: false)
+        let patch = Mock.calls("PATCH auth/profile")[0].2
+        precondition(patch["avatar"] as? String == avatar && (patch["preferences"] as? [String: Bool])?["news"] == true)
+        precondition(session.user?.hidden == true && session.user?.name == "new")
+        Mock.enqueue("GET v1/me/interactions", .init(403))
+        do { try await session.toggle(.follow("bob")); fatalError() } catch CommunityError.http(403, _) {}
+        precondition(Mock.calls("PUT v1/users/bob/follow").isEmpty)
+        Mock.enqueue("GET v1/me/interactions", .init(200, ["favorites": ["canonical"], "following": [], "reactions": []]))
+        Mock.enqueue("PUT v1/projects/slug/favorite", .init(200, ["enabled": false]))
+        try await session.toggle(.favorite("slug", "canonical"))
+        precondition(Mock.calls("PUT v1/projects/slug/favorite")[0].2["enabled"] as? Bool == false && session.favorites.isEmpty)
+        Mock.enqueue("PUT v1/users/bob/follow", .init(200, ["enabled": true]))
+        try await session.toggle(.follow("bob"))
+        Mock.enqueue("PUT v1/reactions/comment/xyz", .init(403))
+        do { try await session.toggle(.like("xyz")); fatalError() } catch CommunityError.http(403, _) {}
+        precondition(session.likes.isEmpty && session.following == ["bob"] && session.busy.isEmpty)
+        print("PASS avatar, preferences, hidden profile, canonical favorites, follow and denied like")
+
+        let sample: CommunityJSON = ["id": "one", "body": "text", "createdAt": "2026-01-01", "username": "alice"]
+        var child = sample
+        child["id"] = "child"
+        child["parent"] = "one"
+        child["projectAuthor"] = 1
+        var orphan = sample
+        orphan["id"] = "orphan"
+        orphan["parent"] = "removed"
+        let comments = CommunityPages<CommunityPost>("projects/slug/comments", authenticated: false) { raw, _ in
+            CommunityPost(raw)
+        }
+        let path = "GET v1/projects/slug/comments"
+        Mock.enqueue(path, .init(200, ["page": 1, "hasMore": true, "items": [sample]]))
+        Mock.enqueue(path, .init(200, ["page": 2, "hasMore": false, "items": [sample, child, orphan]]))
+        await comments.load(session: session)
+        await comments.load(page: 2, session: session)
+        let threads = CommunityPost.threads(comments.items)
+        precondition(comments.items.count == 3 && threads.count == 2 && threads.first?.replies.first?.author == true)
+        Mock.enqueue(path, .init(200, ["disabled": true, "items": []]))
+        await comments.load(session: session)
+        precondition(comments.disabled && comments.items.isEmpty)
+        let reports = CommunityPages<CommunityFeedback>("projects/slug/feedback") { raw, _ in CommunityFeedback(raw) }
+        let feedback = "GET v1/projects/slug/feedback"
+        var issue = sample
+        issue["category"] = "compatibility"
+        issue["status"] = "in_progress"
+        for allowed in [false, true] {
+            Mock.enqueue(feedback, .init(200, ["items": [issue], "page": 1, "hasMore": false, "canManage": allowed]))
+            await reports.load(session: session)
+            precondition(reports.canManage == allowed && reports.items.first?.state == .processing)
+        }
+        Mock.enqueue(feedback, .init(403))
+        await reports.load(session: session)
+        precondition(!reports.canManage && reports.items.isEmpty && reports.error != nil)
+        Mock.enqueue(path, .init(503))
+        Mock.enqueue(path, .init(200, ["page": 1, "hasMore": false, "items": [sample]]))
+        await comments.load(session: session)
+        precondition(comments.items.count == 1 && comments.error == nil)
+        Mock.enqueue(path, .init(200, ["page": 2, "hasMore": false, "items": []]))
+        await comments.load(session: session)
+        precondition(comments.error != nil)
+        Mock.enqueue(path, .init(0))
+        await comments.load(session: session)
+        precondition(comments.cached && comments.items.count == 1)
+        Mock.enqueue("POST v1/projects/slug/feedback", .init(503))
+        do {
+            try await session.write("projects/slug/feedback", "POST", ["body": "demo", "category": "bug"])
+            fatalError()
+        } catch CommunityError.http(503, _) {}
+        precondition(Mock.calls("POST v1/projects/slug/feedback").count == 1)
+        print("PASS bounded read retry, no write retry and malformed page isolation")
+        print("PASS duplicate pages, nested replies, orphaned and disabled comments, manager access and revocation")
+
+        Mock.enqueue(me, .init(401))
+        Mock.enqueue(refresh, .init(200, ["accessToken": "late", "refreshToken": "stale", "expiresIn": 900], delay: 0.18))
+        let rotating = Task { try await session.syncProfile() }
+        for _ in 0..<100 where Mock.calls(refresh).count < 3 { try await Task.sleep(nanoseconds: 5_000_000) }
+        precondition(Mock.calls(refresh).count == 3)
+        Mock.enqueue("POST auth/logout", .init(204))
+        Mock.enqueue("POST auth/logout", .init(204))
+        try session.logout()
+        _ = await rotating.result
+        precondition(session.user == nil && session.following.isEmpty && vault.values.isEmpty)
+        precondition(Mock.calls("POST auth/logout").contains { $0.1 == "Bearer late" })
+        Mock.enqueue(login, .init(200, pair, delay: 0.1))
+        let late = Task { try await session.login(username: "alice", password: "mock") }
+        for _ in 0..<100 where Mock.calls(login).count < 2 { try await Task.sleep(nanoseconds: 5_000_000) }
+        session.select("other")
+        _ = await late.result
+        precondition(session.user == nil && vault.values.isEmpty)
+        vault.locked = true
+        Mock.enqueue(login, .init(200, pair))
+        do { try await session.login(username: "alice", password: "mock"); fatalError() } catch CommunityError.storage {}
+        precondition(session.user == nil)
+        vault.locked = false
+        Mock.enqueue(login, .init(200, pair))
+        try await session.login(username: "alice", password: "mock")
+        Mock.enqueue(refresh, .init(401))
+        _ = try? await session.syncProfile()
+        precondition(session.user == nil && session.authMessage != nil && vault.values.isEmpty)
+        print("PASS logout while rotating, player change during login, locked Keychain and revoked refresh")
+    }
+}

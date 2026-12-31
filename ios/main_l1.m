@@ -7004,6 +7004,7 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
     for (void (^waiter)(NSDictionary *, NSError *) in waiters) {
         dispatch_async(dispatch_get_main_queue(), ^{ waiter(nil, [self accountChangedError]); });
     }
+    [NCLRCommunitySession forgetPlayer:key];
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     if ([[defaults stringForKey:NCLRSelectedAccountKey] isEqual:key]) {
         [defaults removeObjectForKey:NCLRSelectedAccountKey];
@@ -9625,16 +9626,6 @@ static void NCLRLoadAccountPreview(NSDictionary *account, BOOL usePlaceholder, N
     }] resume];
 }
 
-@interface NCLRAccountWardrobePreview : NCLRPlayerStage
-@end
-
-@implementation NCLRAccountWardrobePreview
-- (void)didMoveToWindow {
-    [super didMoveToWindow];
-    self.playing = NO;
-}
-@end
-
 static NCLRAccountPalette *NCLRLauncherPalette(void) {
     return [[NCLRAccountPalette alloc] initWithCanvas:NCLRCanvas() surface:NCLRSurface()
         accent:NCLRAccent() foreground:NCLRSidebarSelectedForeground() secondary:NCLRSidebarUnselectedForeground()];
@@ -9703,7 +9694,6 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
 @property (nonatomic, strong) NCLRAccountWardrobeController *wardrobe;
 @property (nonatomic, copy) dispatch_block_t onReturnToLauncher;
 @property (nonatomic, strong) NCLRAccountSheetController *nativeAccountSheet;
-@property (nonatomic, copy) NSString *revealAccountKey;
 @property (nonatomic, copy) void (^skinPicked)(NSData *, NSString *);
 @property (nonatomic, copy) NSString *sheetPage;
 @property (nonatomic, strong) NSData *draftSkin;
@@ -9745,7 +9735,6 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
         [wardrobeView.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
     ]];
     [self.wardrobe didMoveToParentViewController:self];
-    self.revealAccountKey = NCLRAuth.shared.selectedAccount[@"key"];
     [self renderAccounts];
 }
 
@@ -9786,26 +9775,27 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
         BOOL recoverable = microsoft && NCLRAuthCanRenewAccount(profile[@"key"]);
         BOOL expired = !offline && (!token.length || NCLRTokenExpired(token)) && !recoverable;
         NSString *status = locked ? @"需正版" : expired ? @"重新登录" : active ? @"使用中" : @"使用";
-        NCLRAccountWardrobePreview *preview = [[NCLRAccountWardrobePreview alloc] initWithFrame:CGRectZero];
-        preview.userInteractionEnabled = NO;
-        preview.isAccessibilityElement = NO;
         [entries addObject:@{@"key": profile[@"key"], @"name": profile[@"name"], @"kind": NCLRAccountKind(profile),
-            @"status": status, @"inUse": @(active && !locked && !expired), @"preview": preview}];
+            @"type": profile[@"type"], @"status": status, @"selected": @(active),
+            @"inUse": @(active && !locked && !expired)}];
     }
-    [self.wardrobe showAccounts:entries revealKey:self.revealAccountKey];
-    self.revealAccountKey = nil;
+    NCLRAccountScene *scene = [[NCLRAccountScene alloc] initWithFrame:CGRectZero];
+    [scene.stage setPlayerYaw:0.52];
+    [self.wardrobe showAccounts:entries scene:scene gameHome:NCLRStore.shared.instanceDirectory
+                  resourceHome:NCLRStore.shared.resourceHome gameVersion:NCLRStore.shared.selected.gameVersion ?: @"26.3"];
     __weak NCLRAccountWardrobeController *wardrobe = self.wardrobe;
-    [accounts enumerateObjectsUsingBlock:^(NSDictionary *profile, NSUInteger index, BOOL *stop) {
+    __weak NCLRAccountScene *target = scene;
+    for (NSDictionary *profile in accounts) {
         NSString *key = profile[@"key"];
-        __weak NCLRPlayerStage *preview = entries[index][@"preview"];
+        BOOL active = [selected[@"key"] isEqual:key];
         NCLRLoadAccountPreview(profile, YES, ^(UIImage *skin, UIImage *cape, BOOL slim) {
-            NCLRPlayerStage *stage = preview;
-            if (!stage) return;
-            [stage showSkin:skin cape:cape slim:slim];
+            NCLRAccountScene *current = target;
+            if (!current) return;
+            if (active) [current.stage showSkin:skin cape:cape slim:slim];
             UIImage *avatar = NCLRSkinHeadImage(skin);
-            if (avatar) [wardrobe showAvatar:avatar forAccountKey:key preview:stage];
+            if (avatar) [wardrobe showAvatar:avatar forAccountKey:key preview:current];
         });
-    }];
+    }
 }
 
 - (void)clearPendingRoles {
@@ -10070,7 +10060,6 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
     }
     if (skin) NCLRRegisterImportedSkin(skin, NO);
     if (!self.detailAccount) { [self activateAccount:NCLRTypedOfflineAccount(profile)]; return; }
-    self.revealAccountKey = profile[@"key"];
     [[NSNotificationCenter defaultCenter] postNotificationName:NCLRAvatarUpdatedNotification object:self];
     [self renderAccounts];
     [self closeAccountFlow];
@@ -10078,7 +10067,6 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
 
 - (void)activateAccount:(NSDictionary *)profile {
     [NCLRAuth.shared selectAccount:profile];
-    self.revealAccountKey = profile[@"key"];
     [self renderAccounts];
     [self closeAccountFlow];
 }
@@ -13487,6 +13475,7 @@ static CIContext *NCLRTransitionCIContext(void) {
 @implementation NCLRRootController
 - (void)viewDidLoad {
     [super viewDidLoad];
+    [NCLRCommunitySession selectPlayer:NCLRAuth.shared.selectedAccount[@"key"]];
     self.view.backgroundColor = NCLRCanvas();
     [NSNotificationCenter.defaultCenter addObserver:self
                                            selector:@selector(resourcesDidChange:)
@@ -13918,6 +13907,7 @@ static CIContext *NCLRTransitionCIContext(void) {
 
 - (void)refreshAccount {
     NSDictionary *account = NCLRAuth.shared.selectedAccount;
+    [NCLRCommunitySession selectPlayer:account[@"key"]];
     NSString *name = account[@"name"] ?: @"未登录";
     NSString *detail = account ? NCLRAccountKind(account) : @"添加账号";
     NSUInteger revision = ++self.accountAvatarRevision;

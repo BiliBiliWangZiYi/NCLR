@@ -49,6 +49,9 @@ fi
 
 if grep -Eq '^[[:space:]]*#[[:space:]]*import[[:space:]]*[<"]NCLRDownloadCenter[.]h[>"]' "$MAIN_SOURCE"; then
     test -s "$ROOT/ios/NCLRDownloadCenter.swift"
+    for unit in NCLRCommunitySession NCLRCommunityViews NCLRProjectConversation; do
+        test -s "$ROOT/ios/$unit.swift"
+    done
     test -s "$ROOT/ios/NCLRDownloadCenter.h"
     test -s "$ROOT/ios/NCLRResourceCenter-Bridging.h"
     grep -Eq '@objc\(NCLRDownloadCenterController\)' "$ROOT/ios/NCLRDownloadCenter.swift"
@@ -170,6 +173,7 @@ if [ "$COMPILE" = 1 ]; then
         fi
         if grep -Eq '^[[:space:]]*#[[:space:]]*import[[:space:]]*[<"]NCLRDownloadCenter[.]h[>"]' "$MAIN_SOURCE"; then
             grep -Eq '[[:space:]]_OBJC_CLASS_\$_NCLRDownloadCenterController$' "$OBJECT_DIR/swift-symbols.txt"
+            grep -Eq '[[:space:]]_OBJC_CLASS_\$_NCLRCommunitySession$' "$OBJECT_DIR/swift-symbols.txt"
         fi
     fi
     if grep -Eq '^[[:space:]]*#[[:space:]]*import[[:space:]]*[<"]NCLRModCommunity[.]h[>"]' "$MAIN_SOURCE"; then

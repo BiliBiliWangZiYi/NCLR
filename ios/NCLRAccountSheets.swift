@@ -51,24 +51,29 @@ final class NCLRAccountWardrobeController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        if #unavailable(iOS 16) {
+            UITableView.appearance(whenContainedInInstancesOf: [NCLRAccountWardrobeController.self])
+                .backgroundColor = palette.canvasColor
+        }
         hostAccountContent(AccountWardrobeView(model: model, palette: palette, send: handler), canvas: palette.canvasColor)
     }
 
     override var prefersHomeIndicatorAutoHidden: Bool { true }
     override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { .bottom }
 
-    @objc(showAccounts:revealKey:)
-    func show(accounts: [[String: Any]], revealKey: String?) {
+    @objc(showAccounts:scene:gameHome:resourceHome:gameVersion:)
+    func show(accounts: [[String: Any]], scene: UIView, gameHome: String, resourceHome: String?, gameVersion: String) {
+        model.scene = scene
+        model.gameHome = gameHome
+        model.resourceHome = resourceHome
+        model.gameVersion = gameVersion
         model.accounts = accounts.compactMap(AccountWardrobeEntry.init)
         model.avatars = [:]
-        if let revealKey {
-            model.revealRequest = AccountRevealRequest(key: revealKey)
-        }
     }
 
     @objc(showAvatar:forAccountKey:preview:)
     func show(avatar: UIImage, forAccountKey key: String, preview: UIView) {
-        guard model.accounts.contains(where: { $0.id == key && $0.preview === preview }) else { return }
+        guard model.scene === preview else { return }
         model.avatars[key] = avatar
     }
 
@@ -152,198 +157,218 @@ private struct AccountWardrobeEntry: Identifiable {
     let kind: String
     let status: String
     let inUse: Bool
-    let preview: UIView
+    let type: String
+    let selected: Bool
 
     init?(_ account: [String: Any]) {
         guard let key = account["key"] as? String, let name = account["name"] as? String,
               let kind = account["kind"] as? String, let status = account["status"] as? String,
-              let preview = account["preview"] as? UIView else { return nil }
+              let type = account["type"] as? String else { return nil }
         id = key
         self.name = name
         self.kind = kind
         self.status = status
+        self.type = type
         inUse = account["inUse"] as? Bool ?? false
-        self.preview = preview
+        selected = account["selected"] as? Bool ?? false
     }
-}
-
-private struct AccountRevealRequest: Equatable {
-    let key: String
-    private let id = UUID()
 }
 
 private final class AccountWardrobeModel: ObservableObject {
     @Published var accounts: [AccountWardrobeEntry] = []
     @Published var avatars: [String: UIImage] = [:]
-    @Published var revealRequest: AccountRevealRequest?
     @Published var showsReturnToLauncher = false
+    var scene = UIView()
+    var gameHome = ""
+    var resourceHome: String?
+    var gameVersion = "26.3"
+}
+
+private struct MicrosoftMark: View {
+    var body: some View {
+        VStack(spacing: 1) {
+            HStack(spacing: 1) {
+                Color(red: 0.95, green: 0.31, blue: 0.13)
+                Color(red: 0.50, green: 0.73, blue: 0)
+            }
+            HStack(spacing: 1) {
+                Color(red: 0, green: 0.64, blue: 0.94)
+                Color(red: 1, green: 0.73, blue: 0)
+            }
+        }.frame(width: 16, height: 16).accessibilityHidden(true)
+    }
 }
 
 private struct AccountWardrobeView: View {
     @ObservedObject var model: AccountWardrobeModel
     let palette: NCLRAccountPalette
     let send: (String, NSDictionary) -> Void
-    @ScaledMetric(relativeTo: .body) private var cardWidth = 158.0
-    private let gridInset: CGFloat = 16
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var switching = false
+
+    private var current: AccountWardrobeEntry? { model.accounts.first(where: \.selected) }
 
     var body: some View {
-        Group {
-            if #available(iOS 16, *) {
-                NavigationStack { wardrobe }
-            } else {
-                NavigationView { wardrobe }.navigationViewStyle(.stack)
-            }
-        }
-        .tint(palette.foreground)
-    }
-
-    private var wardrobe: some View {
-        Group {
-            if model.accounts.isEmpty {
-                if #available(iOS 17, *) {
-                    ContentUnavailableView {
-                        Label("还没有账号", systemImage: "person.crop.square")
-                    } actions: {
-                        loginMenu("添加第一个账号", identifier: "nclr.accounts.add.first")
-                    }
-                } else {
-                    VStack(spacing: 12) {
-                        Text("还没有账号")
-                        loginMenu("添加第一个账号", identifier: "nclr.accounts.add.first")
-                    }
-                }
-            } else {
-                GeometryReader { geometry in
-                    let minimum = min(cardWidth, max(1, geometry.size.width - 2 * gridInset))
-                    let columns = [GridItem(.adaptive(minimum: minimum, maximum: max(minimum, 236)), alignment: .top)]
-                    ScrollViewReader { scroll in
-                        ScrollView {
-                            LazyVGrid(columns: columns, alignment: .leading) {
-                                ForEach(model.accounts) { account in
-                                    AccountWardrobeCard(account: account, avatar: model.avatars[account.id],
-                                                        palette: palette, send: send)
-                                        .id(account.id)
-                                }
+        NCLRAccountNavigation(gameHome: model.gameHome, resourceHome: model.resourceHome,
+                              version: model.gameVersion, palette: palette) { open in
+            GeometryReader { proxy in
+                let compact = proxy.size.width < 512 || typeSize >= .xxLarge
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack {
+                            if model.showsReturnToLauncher {
+                                Button { send("returnToLauncher", [:]) } label: {
+                                    Image(systemName: "chevron.left").frame(width: 38, height: 44)
+                                }.accessibilityLabel("返回")
                             }
-                            .padding(gridInset)
+                            Text("账号管理").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                            Spacer()
+                            NavigationLink { choices(adding: true) } label: {
+                                Label("添加账号", systemImage: "person.badge.plus")
+                                    .font(.subheadline.weight(.semibold)).foregroundStyle(palette.accent)
+                                    .frame(minHeight: 44)
+                            }.accessibilityIdentifier(current == nil ? "nclr.accounts.add.first" : "nclr.accounts.add")
+                        }.frame(minHeight: 64).padding(.horizontal, 3)
+                        if compact {
+                            VStack(spacing: 0) {
+                                scene.frame(height: 148)
+                                identity
+                            }.background(palette.surface).clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        } else {
+                            HStack(spacing: 0) {
+                                scene.frame(width: min(300, (proxy.size.width - 32) * 0.355))
+                                    .mask(LinearGradient(stops: [.init(color: .black, location: 0.79),
+                                        .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
+                                identity
+                            }.frame(minHeight: 194).background(palette.surface)
+                                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                         }
-                        .accessibilityIdentifier("nclr.accounts.wardrobe")
-                        .onAppear { reveal(model.revealRequest, in: scroll) }
-                        .onChange(of: model.revealRequest) { reveal($0, in: scroll) }
+                        CommunityAccountRow(palette: palette, open: open)
                     }
+                    .padding(.horizontal, 16).padding(.bottom, 10)
+                    .frame(maxWidth: 860)
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(palette.foreground)
+                .background(palette.canvas.ignoresSafeArea())
+                .accessibilityIdentifier("nclr.accounts.wardrobe")
+                .navigationBarHidden(true)
+                .background {
+                    NavigationLink(isActive: $switching) { choices(adding: false) } label: { EmptyView() }
                 }
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background { palette.canvas.ignoresSafeArea() }
-        .navigationTitle("角色管理")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .navigation) {
-                if model.showsReturnToLauncher {
-                    Button("返回") { send("returnToLauncher", [:]) }
-                }
-            }
-            ToolbarItem(placement: .primaryAction) {
-                loginMenu("添加账号", identifier: "nclr.accounts.add")
-            }
-        }
+        .onChange(of: current?.id) { _ in switching = false }
     }
 
-    private func loginMenu(_ title: String, identifier: String) -> some View {
-        Menu {
-            loginMethod("Microsoft 正版", icon: "person.crop.circle.badge.checkmark", action: "microsoft")
-            loginMethod("第三方登录", icon: "network", action: "community")
-            loginMethod("离线登录", icon: "person.crop.square", action: "offline")
-        } label: {
-            Label(title, systemImage: "plus")
-        }
-        .accessibilityIdentifier(identifier)
-    }
-
-    private func loginMethod(_ title: String, icon: String, action: String) -> some View {
-        Button { send(action, [:]) } label: {
-            Label(title, systemImage: icon)
-        }
-        .accessibilityIdentifier("nclr.account.method." + action)
-    }
-
-    private func reveal(_ request: AccountRevealRequest?, in scroll: ScrollViewProxy) {
-        guard let request, model.accounts.contains(where: { $0.id == request.key }) else { return }
-        scroll.scrollTo(request.key)
-    }
-}
-
-private struct AccountWardrobeCard: View {
-    let account: AccountWardrobeEntry
-    let avatar: UIImage?
-    let palette: NCLRAccountPalette
-    let send: (String, NSDictionary) -> Void
-    @Environment(\.dynamicTypeSize) private var dynamicType
-
-    var body: some View {
-        VStack(alignment: .leading) {
-            header
-            AccountPlayerPreview(view: account.preview)
-                .id(ObjectIdentifier(account.preview))
-                .frame(height: 124)
-                .accessibilityHidden(true)
-                .allowsHitTesting(false)
-                .overlay(alignment: .bottomTrailing) {
-                    Button { send("settings", ["key": account.id]) } label: {
-                        Image(systemName: "gear")
-                            .frame(minWidth: 44, minHeight: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .accessibilityLabel("\(account.name)的账号设置")
-                    .accessibilityIdentifier("nclr.accounts.settings." + account.name)
-                }
-        }
-        .padding()
-        .background(palette.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .accessibilityIdentifier("nclr.accounts.card." + account.name)
-    }
-
-    @ViewBuilder private var header: some View {
-        if dynamicType.isAccessibilitySize {
-            VStack(alignment: .leading) {
-                identity
-                status
-            }
-        } else {
-            HStack {
-                identity
-                Spacer(minLength: 0)
-                status
-            }
-        }
+    private var scene: some View {
+        AccountPlayerPreview(view: model.scene)
+            .id(ObjectIdentifier(model.scene))
     }
 
     private var identity: some View {
-        HStack {
-            if let avatar {
-                Image(uiImage: avatar).resizable().interpolation(.none).scaledToFit()
-                    .frame(width: 26, height: 26)
-                    .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                if current == nil || current?.type == "msa" { MicrosoftMark() }
+                else { Image(systemName: current?.type == "offline" ? "person.crop.square" : "network") }
+                Text(current?.type == "msa" ? "Microsoft 正版账号" : (current?.kind ?? "Microsoft 正版账号"))
+                    .font(.subheadline.weight(.semibold)).lineLimit(2)
+                Spacer(minLength: 4)
+                if let current {
+                    Button { send("settings", ["key": current.id]) } label: {
+                        Image(systemName: "ellipsis").font(.headline).foregroundStyle(palette.secondary)
+                            .frame(width: 44, height: 44).contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("账号设置").accessibilityIdentifier("nclr.accounts.settings." + current.name)
+                }
+            }.frame(minHeight: 34)
+            Spacer(minLength: 6)
+            if let current {
+                HStack(spacing: 10) {
+                    Text(current.name).font(.system(.largeTitle, design: .rounded).bold())
+                        .lineLimit(1).minimumScaleFactor(0.57)
+                    if current.inUse {
+                        HStack(spacing: 4) { Image(systemName: "checkmark.circle.fill"); Text("使用中") }
+                            .communityBadge(palette.accent)
+                    } else {
+                        Button(current.status) { send("use", ["key": current.id]) }.foregroundStyle(palette.accent)
+                    }
+                }
+                Text(current.type == "msa" ? "Minecraft: Java Edition" : current.kind)
+                    .font(.subheadline).foregroundStyle(palette.secondary).lineLimit(2).padding(.top, 2)
+                Spacer(minLength: 15)
+                HStack(spacing: 10) {
+                    Button { send("settings", ["key": current.id]) } label: {
+                        Label(current.type == "yggdrasil" ? "账号设置" : "皮肤与披风",
+                              systemImage: current.type == "yggdrasil" ? "gearshape" : "tshirt")
+                            .communityButton(palette, prominent: true)
+                    }.accessibilityIdentifier("nclr.accounts.skin")
+                    Button { switching = true } label: {
+                        Label("切换账号", systemImage: "arrow.left.arrow.right").communityButton(palette)
+                    }.accessibilityIdentifier("nclr.accounts.switch")
+                }.lineLimit(1).minimumScaleFactor(0.8)
+            } else {
+                Text("登录游戏账号").font(.title2.bold())
+                Text("使用拥有 Minecraft Java 版的微软账号。")
+                    .font(.footnote).foregroundStyle(palette.secondary).padding(.top, 5)
+                Spacer(minLength: 14)
+                Button { send("microsoft", [:]) } label: {
+                    HStack { MicrosoftMark(); Text("使用 Microsoft 登录") }.communityButton(palette, prominent: true)
+                }.accessibilityIdentifier("nclr.account.method.microsoft")
             }
-            VStack(alignment: .leading) {
-                Text(account.name).font(.headline).foregroundStyle(palette.foreground)
-                Text(account.kind).font(.caption).foregroundStyle(palette.secondary)
-            }
-            .lineLimit(dynamicType.isAccessibilitySize ? nil : 1)
-        }
+        }.padding(.top, 8).padding(.bottom, 18).padding(.leading, 14).padding(.trailing, 16)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    @ViewBuilder private var status: some View {
-        if account.inUse {
-            Text(account.status).font(.subheadline).foregroundStyle(palette.foreground)
-                .accessibilityAddTraits(.isSelected)
-        } else {
-            Button(account.status) { send("use", ["key": account.id]) }
-                .font(.subheadline)
-                .fixedSize()
-                .accessibilityLabel("\(account.name)，\(account.status)")
+    private func choices(adding: Bool) -> some View {
+        List {
+            if !adding {
+                Section {
+                    ForEach(model.accounts) { entry in
+                        HStack(spacing: 12) {
+                            if let avatar = model.avatars[entry.id] {
+                                Image(uiImage: avatar).resizable().interpolation(.none).frame(width: 42, height: 42)
+                            } else { Image(systemName: "person.crop.square").font(.title) }
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(entry.name).font(.headline)
+                                Text(entry.kind).font(.footnote).foregroundStyle(palette.secondary)
+                            }
+                            Spacer()
+                            if entry.inUse {
+                                Label("使用中", systemImage: "checkmark.circle.fill")
+                                    .font(.subheadline).foregroundStyle(palette.accent)
+                            } else {
+                                Button(entry.status) { send("use", ["key": entry.id]); switching = false }
+                                    .frame(minHeight: 44).foregroundStyle(palette.accent)
+                            }
+                            Button { send("settings", ["key": entry.id]) } label: {
+                                Image(systemName: "gearshape").frame(width: 44, height: 44)
+                            }.accessibilityLabel("\(entry.name)的账号设置")
+                        }.buttonStyle(.borderless).listRowBackground(palette.surface)
+                    }
+                }
+            }
+            Section("添加游戏账号") {
+                method("Microsoft 正版登录", "microsoft", "person")
+                method("第三方登录", "community", "globe")
+                method("离线登录", "offline", "person.crop.square")
+            }
         }
+        .nclrLauncherScrollBackground().background(palette.canvas.ignoresSafeArea())
+        .navigationTitle(adding ? "添加游戏账号" : "切换游戏账号")
+        .navigationBarTitleDisplayMode(.inline).navigationBarHidden(false)
+    }
+
+    private func method(_ title: String, _ action: String, _ symbol: String) -> some View {
+        Button { send(action, [:]) } label: {
+            HStack(spacing: 14) {
+                if action == "microsoft" { MicrosoftMark() } else { Image(systemName: symbol) }
+                Text(title).fontWeight(action == "microsoft" ? .semibold : .regular)
+                Spacer()
+                Image(systemName: "chevron.right").font(.footnote).foregroundStyle(palette.secondary)
+            }.frame(minHeight: 42).foregroundStyle(palette.foreground)
+        }.listRowBackground(palette.surface).accessibilityIdentifier("nclr.account.method." + action)
     }
 }
 

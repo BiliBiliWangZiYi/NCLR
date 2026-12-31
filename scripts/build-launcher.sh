@@ -116,6 +116,8 @@ sources = [
     root / "ios/NCLRModelSettings.swift", root / "ios/NCLRSemanticReview.swift", root / "ios/NCLRConversionActivity.swift",
     root / "scripts/build-launcher.sh", root / "scripts/check-launcher-source.sh",
     root / "scripts/test-wasm-std.py", root / "tools/fabric/SemanticChecks.swift",
+    root / "ios/NCLRCommunitySession.swift", root / "ios/NCLRCommunityViews.swift",
+    root / "ios/NCLRProjectConversation.swift",
     root / "ios/NCLRDownloadCenter.swift", root / "ios/NCLRDownloadCenter.h",
     root / "ios/NCLRModCommunity.m", root / "ios/NCLRModCommunity.h",
     root / "ios/NCLRResourceCenter-Bridging.h", root / "ios/NCLRAnimatedCursor.h",
