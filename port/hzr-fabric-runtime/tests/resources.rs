@@ -38,6 +38,8 @@ fn runtime_with_classes(classes: Classes) -> Runtime {
         namespaces: ["test".to_string()].into_iter().collect(),
         main: Vec::new(),
         client: Vec::new(),
+        server: Vec::new(),
+        environment: None,
     };
     Runtime::load_with_resources(
         classes,

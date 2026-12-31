@@ -180,6 +180,10 @@ python3 tools/fabric/state_report.py pack "$GAME/nclr-states.tsv" "$WORK/Fabric-
 
 仍未覆盖：`@WrapMethod` 的初始化器目标（`<init>`/`<clinit>`）按 MixinExtras 语义拒绝；`@Expression` 仍为有界子集（支持捕获、`?`、`this`、字面量、标识符/`@Definition` 成员、字段访问/赋值、方法/静态/super 调用、`new`、`return`/`throw`、数组访问/存储、算术/位运算/移位、一元负号与 `~`、比较/相等（含嵌套比较）、数组创建、cast、`instanceof`、方法/构造器引用、`@Slice` 边界，以及 `a && b`、`a || b`、`!a`、`a ? b : c` 等值形式跨控制流汇合点表达式；分支形式短路链仅匹配纯 `&&`/`||` 链，`if (a && (b || c))` 这类混合分支形式仍不匹配）；`@WrapOperation` 表达式注入点会拒绝不支持的指令，链式处理器会把 previous handler 的额外参数捕获为当前 clone 的隐藏参数，因此不再要求 previous handler 签名固定为“被包装参数 + `Operation` + trailing 目标参数”，也不再要求当前 handler 的 trailing 参数前缀匹配；`@Dynamic` 为装饰性元数据，其 `value`/`mixin` 描述会附加到诊断信息；`@Intrinsic` 仅在目标存在时校验 `@Overwrite`、静态方法和非前缀非 synthetic 方法，并支持 synthetic 与 soft-interface 方法的 `displace`。未支持注解、选择器、类池外目标或校验失败的目标会跳过并记录诊断，不会猜测执行。Mixin 类本身仍保留在转换包中；修改后的目标类在写入前会重新校验。原版 overlay 路径保持有界，不会执行任意原版静态初始化。
 
+### 服务端 Fabric 有界兼容回归
+
+`port/hzr-fabric-runtime/tests/ServerGuest.java` 与 `ServerTickMixin.java` 是服务端入口、生命周期、tick、玩家连接、玩法回调、命令、自定义 payload、方块实体事件和服务端 Mixin 映射的源码夹具。用目标 26.3 服务端 JAR、Fabric Loader 与 Fabric API 编译到临时目录后，设置 `NCLR_SERVER_GUEST_CLASSES` 运行 `cargo test --offline --test server`。将编译后的类与 `fabric.mod.json` 打包为临时 JAR，设置 `NCLR_SERVER_GUEST_JAR`，可在新准备的 Horizon 目录运行真实集成服务端回归：`cargo test -p horizon-client --lib -- game::fabric_server::tests::fabric_server_guest_round_trip --ignored --exact --nocapture --test-threads=1`。夹具源码可保留在仓库，编译产物和外部 JAR 不提交。
+
 ### 有界 Gson 支持
 
 运行时为模组提供有界、兼容 Gson 2.14 的 JSON 能力，所有入口共用 256 KiB 输入/输出/树/流缓冲、嵌套深度 32 和最多 65,536 个 token 的硬限制；超限时抛出 `JsonSyntaxException`、`JsonIOException` 或 `MalformedJsonException`，不会无限增长内存或递归。

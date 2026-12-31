@@ -4225,6 +4225,59 @@ pub fn target_names_with_refmap(
     Ok(targets)
 }
 
+/// One bounded server-side `@Inject` mapping to a Horizon native hook. Targets
+/// and selectors are already remapped through the config's refmap.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ServerMixinHook {
+    pub target: String,
+    pub method: String,
+    pub point: String,
+    pub handler: String,
+    pub descriptor: String,
+    pub static_handler: bool,
+}
+
+/// Read the simple `@Inject` handlers of a server mixin class. Only exact
+/// `HEAD`/`TAIL`/`RETURN` points on named methods are returned; descriptors,
+/// wildcards and other injectors remain outside this bounded mapping.
+pub fn server_mixin_hooks(bytes: &[u8], config: &MixinConfig) -> Result<Vec<ServerMixinHook>, String> {
+    let class = ClassFile::parse(bytes)?;
+    let name = class.this_name()?;
+    let info = parse_mixin_info(name, config, class)?;
+    let mut out = Vec::new();
+    for method in &info.methods {
+        for inject in &method.injects {
+            for selector in &inject.methods {
+                let selector = selector.split('(').next().unwrap_or(selector).trim();
+                let method_name = selector.rsplit(';').next().unwrap_or(selector).trim();
+                if method_name.is_empty() || method_name.contains('*') || method_name.len() > 128 {
+                    continue;
+                }
+                for at in &inject.ats {
+                    let point = at.value.to_ascii_uppercase();
+                    if !matches!(point.as_str(), "HEAD" | "TAIL" | "RETURN") {
+                        continue;
+                    }
+                    for target in &info.targets {
+                        if out.len() >= 128 {
+                            return Err("server mixin hook limit".into());
+                        }
+                        out.push(ServerMixinHook {
+                            target: target.clone(),
+                            method: method_name.to_owned(),
+                            point: point.clone(),
+                            handler: method.name.clone(),
+                            descriptor: method.descriptor.clone(),
+                            static_handler: method.access & 0x8 != 0,
+                        });
+                    }
+                }
+            }
+        }
+    }
+    Ok(out)
+}
+
 pub fn transform(
     classes: &mut BTreeMap<String, Vec<u8>>,
     configs: &[MixinConfig],
@@ -4235,7 +4288,7 @@ pub fn transform(
     let mut ordered: Vec<&MixinConfig> = configs.iter().collect();
     ordered.sort_by_key(|config| config.priority);
     for config in ordered {
-        for name in config.mixins.iter().chain(config.client.iter()) {
+        for name in config.mixins.iter().chain(config.client.iter()).chain(config.server.iter()) {
             if !seen.insert(name.clone()) {
                 continue;
             }

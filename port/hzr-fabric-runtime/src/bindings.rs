@@ -212,7 +212,7 @@ impl Bindings for Host {
         ) {
             return true;
         }
-        if serialization::is_a(name, parent) {
+        if serialization::is_a(name, parent) || server::is_a(name, parent) {
             return true;
         }
         matches!(
@@ -458,6 +458,9 @@ impl Bindings for Host {
         if let Some(v) = config::field(self, vm, f)? {
             return Ok(Some(v));
         }
+        if let Some(v) = server::field(vm, f)? {
+            return Ok(Some(v));
+        }
         let v = match (f.owner.as_str(), f.name.as_str()) {
             (BUILTINS, _) => vm.intern(class(&f.desc)?, &f.name)?,
             ("java/lang/Math", "PI") => D(std::f64::consts::PI),
@@ -585,6 +588,9 @@ impl Bindings for Host {
             return Ok(Some(v));
         }
         if let Some(v) = config::binding(self, vm, m, o, a)? {
+            return Ok(Some(v));
+        }
+        if let Some(v) = server::binding(self, vm, m, o, a)? {
             return Ok(Some(v));
         }
         let result = match (c, n, a) {
@@ -795,15 +801,28 @@ impl Bindings for Host {
                 if !self.owns_id(id) {
                     return Err("foreign payload".into());
                 }
-                let map = match vm.text(o)? {
-                    "clientboundPlay" => &mut self.incoming,
-                    "serverboundPlay" => &mut self.outgoing,
+                let phase = vm.text(o)?;
+                let map = match (self.server_mode, phase) {
+                    (false, "clientboundPlay") | (true, "serverboundPlay") => &mut self.incoming,
+                    (false, "serverboundPlay") | (true, "clientboundPlay") => &mut self.outgoing,
                     _ => return Err("payload phase".into()),
                 };
                 put(map, id, *codec)?;
                 vm.sequence(class(m.signature()?.ret)?, a)?
             }
             (CLIENT, "registerGlobalReceiver", [ty, handler]) => {
+                let id = vm.text(vm.obj(*ty)?.get("#id").ok_or("payload type")?)?;
+                if !self.owns_id(id) {
+                    return Err("foreign receiver".into());
+                }
+                put(&mut self.receivers, id, *handler)?;
+                I(1)
+            }
+            (
+                "net/fabricmc/fabric/api/networking/v1/ServerPlayNetworking",
+                "registerGlobalReceiver",
+                [ty, handler],
+            ) if self.server_mode => {
                 let id = vm.text(vm.obj(*ty)?.get("#id").ok_or("payload type")?)?;
                 if !self.owns_id(id) {
                     return Err("foreign receiver".into());

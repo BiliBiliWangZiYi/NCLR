@@ -513,22 +513,30 @@ pub(super) fn binding(
             Void
         }
         (LEVEL | CLIENT_LEVEL, "getPlayerByUUID", [uuid]) => {
-            let player = at(vm, h.game.client, "player")?;
-            if at(vm, player, "#uuid")? == *uuid {
-                player
+            if h.server_mode {
+                server::player_by_uuid(vm, h, *uuid).unwrap_or(Null)
             } else {
-                Null
+                let player = at(vm, h.game.client, "player")?;
+                if at(vm, player, "#uuid")? == *uuid {
+                    player
+                } else {
+                    Null
+                }
             }
         }
         (LEVEL | CLIENT_LEVEL, "getEntity", [I(i)]) => {
-            let player = at(vm, h.game.client, "player")?;
-            if at(vm, player, "#id")? == I(*i) {
-                player
+            if h.server_mode {
+                server::entity_by_id(h, *i).unwrap_or(Null)
             } else {
-                Null
+                let player = at(vm, h.game.client, "player")?;
+                if at(vm, player, "#id")? == I(*i) {
+                    player
+                } else {
+                    Null
+                }
             }
         }
-        (LEVEL | CLIENT_LEVEL, "isClientSide", []) => I(1),
+        (LEVEL | CLIENT_LEVEL, "isClientSide", []) => I((!h.server_mode) as i32),
         (POS | "net/minecraft/core/Vec3i", "getX" | "getY" | "getZ", []) => at(
             vm,
             o,

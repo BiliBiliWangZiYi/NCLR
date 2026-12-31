@@ -17,12 +17,14 @@ mod registry;
 mod render;
 mod screen;
 mod serialization;
+pub mod server;
 mod state;
 pub use components::typed;
 pub use screen::{Draw, Screen};
 pub mod tag;
 mod wire;
 pub use game::{Game, INVENTORY_BYTES, Player, Slot, Stack, stack};
+pub use server::{ServerCommand, ServerCommandArg, ServerCommandSource, ServerEntityInfo, ServerFeedback, ServerInteractionResult, ServerOutgoing, ServerPlayerInfo, ServerStack, ServerValue};
 pub use wire::NativeWire;
 
 use hzr_java_runtime::{
@@ -41,17 +43,24 @@ pub struct Entrypoints {
     pub namespace: String,
     #[serde(default)]
     pub namespaces: BTreeSet<String>,
+    #[serde(default)]
     pub main: Vec<String>,
+    #[serde(default)]
     pub client: Vec<String>,
+    #[serde(default)]
+    pub server: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub environment: Option<String>,
 }
 impl Entrypoints {
     pub fn read(meta: &serde_json::Value) -> Option<Self> {
-        if meta
-            .get("environment")
-            .is_some_and(|env| env != "*" && env != "client")
-        {
-            return None;
-        }
+        let environment = match meta.get("environment") {
+            None | Some(serde_json::Value::Null) => None,
+            Some(env) => match env.as_str() {
+                Some(env) if matches!(env, "*" | "client" | "server") => Some(env),
+                _ => return None,
+            },
+        };
         let namespace = meta["id"].as_str()?;
         if !valid_namespace(namespace) {
             return None;
@@ -79,12 +88,22 @@ impl Entrypoints {
             namespaces: [namespace.to_owned()].into_iter().collect(),
             main: entries("main"),
             client: entries("client"),
+            server: entries("server"),
+            environment: environment.filter(|env| *env != "*").map(str::to_owned),
         };
-        if result.main.is_empty() && result.client.is_empty() {
+        if result.main.is_empty() && result.client.is_empty() && result.server.is_empty() {
             None
         } else {
             Some(result)
         }
+    }
+    pub fn client_enabled(&self) -> bool {
+        self.environment.as_deref() != Some("server")
+            && (!self.main.is_empty() || !self.client.is_empty())
+    }
+    pub fn server_enabled(&self) -> bool {
+        self.environment.as_deref() != Some("client")
+            && (!self.main.is_empty() || !self.server.is_empty())
     }
 }
 pub fn valid_namespace(ns: &str) -> bool {
@@ -197,6 +216,8 @@ pub struct Host {
     pub item_tags: BTreeMap<String, BTreeSet<String>>,
     pub block_tags: BTreeMap<String, BTreeSet<String>>,
     pub recipes: Vec<Value>,
+    pub server_mode: bool,
+    pub server: server::ServerState,
 }
 
 impl Host {
@@ -249,7 +270,7 @@ impl Runtime {
             || entries.namespaces.len() > 1025
             || !entries.namespaces.contains(&entries.namespace)
             || entries.namespaces.iter().any(|ns| !valid_namespace(ns))
-            || entries.main.len() + entries.client.len() > 32
+            || entries.main.len() + entries.client.len() + entries.server.len() > 32
         {
             return Err("invalid entrypoints".into());
         }
@@ -318,6 +339,88 @@ impl Runtime {
         rt.collect(&[])?;
         Ok(rt)
     }
+    pub fn load_server_with_resources(
+        classes: Classes,
+        entries: &Entrypoints,
+        enabled: BTreeSet<String>,
+        fs: VirtualFs,
+        resources: BTreeMap<String, Vec<u8>>,
+        item_tags: BTreeMap<String, BTreeSet<String>>,
+        mut warn: impl FnMut(&str),
+    ) -> Result<Self> {
+        if !valid_namespace(&entries.namespace)
+            || entries.namespaces.is_empty()
+            || entries.namespaces.len() > 1025
+            || !entries.namespaces.contains(&entries.namespace)
+            || entries.namespaces.iter().any(|ns| !valid_namespace(ns))
+            || entries.main.len() + entries.client.len() + entries.server.len() > 32
+        {
+            return Err("invalid entrypoints".into());
+        }
+        let block_tags = collect_block_tags(&resources);
+        let mut vm = Vm::new(classes, Limits::default());
+        vm.fs = fs;
+        let mut rt = Self {
+            vm,
+            host: Host {
+                namespace: entries.namespace.clone(),
+                namespaces: entries.namespaces.clone(),
+                enabled,
+                resources,
+                item_tags,
+                block_tags,
+                server_mode: true,
+                ..Default::default()
+            },
+        };
+        rt.host.enabled.insert(entries.namespace.clone());
+        for (list, method) in [
+            (&entries.main, "onInitialize"),
+            (&entries.server, "onInitializeServer"),
+        ] {
+            for class in list {
+                let init = Method::new(class, method, "()V");
+                if !rt.vm.classes.contains(class) {
+                    continue;
+                }
+                let result = rt
+                    .vm
+                    .construct(&mut rt.host, class, "()V", &[])
+                    .and_then(|this| rt.vm.call(&mut rt.host, this, &init, &[]));
+                if let Err(error) = result {
+                    warn(&format!("{method}: {error}"));
+                    let Some(pc) = error.stopped_at(&init) else {
+                        continue;
+                    };
+                    for helper in rt
+                        .vm
+                        .classes
+                        .remaining_initializers(&init, Some(pc))
+                        .unwrap_or_default()
+                    {
+                        let Ok(calls) = rt.vm.classes.calls(&helper) else {
+                            continue;
+                        };
+                        if !calls.iter().any(|m| matches!(
+                            (m.owner.as_str(), m.name.as_str()),
+                            ("net/fabricmc/fabric/api/event/Event", "register")
+                                | ("net/minecraft/core/Registry", "register")
+                                | ("net/fabricmc/fabric/api/networking/v1/PayloadTypeRegistry", "register")
+                                | ("net/fabricmc/fabric/api/networking/v1/ServerPlayNetworking", "registerGlobalReceiver")
+                        )) {
+                            continue;
+                        }
+                        if let Err(err) = rt.vm.call_static(&mut rt.host, &helper, &[]) {
+                            warn(&format!("registration {}.{}: {err}", helper.owner, helper.name));
+                        }
+                    }
+                }
+            }
+        }
+        server::load_mixin_hooks(&mut rt.host, &rt.vm.classes, &mut warn);
+        rt.collect(&[])?;
+        Ok(rt)
+    }
     pub fn collect(&mut self, extra: &[Value]) -> Result<usize> {
         let h = &self.host;
         let mut roots = extra.to_vec();
@@ -327,6 +430,7 @@ impl Runtime {
         roots.extend(h.events.values().flatten().copied());
         roots.extend(h.config.roots());
         roots.extend(h.game.roots());
+        roots.extend(server::roots(h));
         self.vm.collect(&roots)
     }
     pub fn menu_codec(&self, id: &str) -> Result<Codec> {

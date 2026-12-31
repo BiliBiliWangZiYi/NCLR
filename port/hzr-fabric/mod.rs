@@ -193,7 +193,7 @@ fn collect_vanilla_targets(
     }
     let mut targets = BTreeSet::new();
     for config in &configs {
-        for name in config.mixins.iter().chain(&config.client) {
+        for name in config.mixins.iter().chain(&config.client).chain(&config.server) {
             let Ok(entry) = jar.by_name(&format!("{name}.class")) else {
                 continue;
             };
@@ -423,9 +423,6 @@ fn read_mixin_configs<R: std::io::Read + std::io::Seek>(
     let mut configs = Vec::new();
     let mut budget = 2 * 1024 * 1024usize;
     for entry in list.iter().take(128) {
-        if entry.get("environment").and_then(serde_json::Value::as_str) == Some("server") {
-            continue;
-        }
         let Some(file) = entry
             .as_str()
             .or_else(|| entry.get("config").and_then(serde_json::Value::as_str))
@@ -795,6 +792,7 @@ fn convert_generic_with_vanilla(
         e.main
             .iter()
             .chain(&e.client)
+            .chain(&e.server)
             .any(|s| runtime_classes.iter().any(|r| {
                 r.source == 0 && r.name.strip_suffix(".class") == Some(s.as_str())
             }))
@@ -829,11 +827,51 @@ fn convert_generic_with_vanilla(
     {
         let configs = read_mixin_configs(&mut sources, manifest);
         if !configs.is_empty() {
+            let mut server_hooks = Vec::new();
+            for config in &configs {
+                for name in config.mixins.iter().chain(&config.server) {
+                    let Some(bytes) = class_images.get(name) else {
+                        continue;
+                    };
+                    let Ok(hooks) = hzr_java_runtime::mixin::server_mixin_hooks(bytes, config) else {
+                        continue;
+                    };
+                    for hook in hooks {
+                        if server_hooks.len() >= 128 {
+                            break;
+                        }
+                        server_hooks.push(serde_json::json!({
+                            "class": name,
+                            "handler": hook.handler,
+                            "descriptor": hook.descriptor,
+                            "target": hook.target,
+                            "method": hook.method,
+                            "point": hook.point,
+                            "static": hook.static_handler,
+                        }));
+                    }
+                }
+            }
+            if !server_hooks.is_empty() {
+                let data = serde_json::to_vec(&server_hooks).map_err(|e| e.to_string())?;
+                if data.len() <= 512 * 1024
+                    && let Some(total) = expanded.checked_add(data.len() as u64)
+                    && total <= MAX_EXPANDED
+                {
+                    expanded = total;
+                    out.start_file(
+                        format!("assets/{id}/nclr/fabric_runtime/server_mixins.json"),
+                        opts,
+                    )
+                    .map_err(|e| e.to_string())?;
+                    out.write_all(&data).map_err(|e| e.to_string())?;
+                }
+            }
             let mut vanilla_originals: BTreeMap<String, Vec<u8>> = BTreeMap::new();
             if let Some(vanilla) = vanilla {
                 let mut targets = BTreeSet::new();
                 for config in &configs {
-                    for name in config.mixins.iter().chain(&config.client) {
+                    for name in config.mixins.iter().chain(&config.client).chain(&config.server) {
                         if let Some(bytes) = class_images.get(name) {
                             if let Ok(names) =
                                 hzr_java_runtime::mixin::target_names_with_refmap(
@@ -2482,4 +2520,93 @@ line","version":"1","jars":[{"file":"c.jar"}]}"#),
                 .contains("Fabric metadata or usable assets/data")
         );
     }
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn generic_jar_records_server_entrypoint_and_mixin_hooks() {
+        use hzr_java_runtime::mixin::{Annotation, AnnotationValue, ClassFile, Code};
+        use std::io::Read;
+
+        let mut entry = ClassFile::new("test/ServerEntry", "java/lang/Object", 0x0021).unwrap();
+        let mut mixin =
+            ClassFile::new("test/ServerMixin", "java/lang/Object", 0x0421).unwrap();
+        mixin
+            .annotate_class(
+                Annotation::new("org/spongepowered/asm/mixin/Mixin").value(
+                    "value",
+                    AnnotationValue::Array(vec![AnnotationValue::Class(
+                        "Lnet/minecraft/server/MinecraftServer;".into(),
+                    )]),
+                ),
+            )
+            .unwrap();
+        let handler_desc = "(Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;)V";
+        mixin.add_method(
+            0x0009,
+            "onTick",
+            handler_desc,
+            Some(Code {
+                max_stack: 0,
+                max_locals: 1,
+                code: vec![0xb1],
+                handlers: Vec::new(),
+                attributes: Vec::new(),
+            }),
+        );
+        mixin
+            .annotate_method(
+                "onTick",
+                handler_desc,
+                Annotation::new("org/spongepowered/asm/mixin/injection/Inject")
+                    .value("method", AnnotationValue::String("tickServer".into()))
+                    .value(
+                        "at",
+                        AnnotationValue::Annotation(
+                            Annotation::new("org/spongepowered/asm/mixin/injection/At").value(
+                                "value",
+                                AnnotationValue::String("HEAD".into()),
+                            ),
+                        ),
+                    ),
+            )
+            .unwrap();
+        let jar = make_jar(&[
+            (
+                "fabric.mod.json",
+                br#"{"id":"demo","version":"1","entrypoints":{"server":["test.ServerEntry"]},"mixins":["demo.mixins.json"]}"#,
+            ),
+            (
+                "demo.mixins.json",
+                br#"{"package":"test","server":["ServerMixin"]}"#,
+            ),
+            ("test/ServerEntry.class", &entry.to_bytes().unwrap()),
+            ("test/ServerMixin.class", &mixin.to_bytes().unwrap()),
+        ]);
+        let (id, package) =
+            convert_generic(&jar, horizon_mod_package::mod_list::JavaProfile::V26_3).unwrap();
+        assert_eq!(id, "demo");
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(package)).unwrap();
+        let mut entrypoints = String::new();
+        archive
+            .by_name(&format!("assets/{id}/nclr/fabric_runtime/entrypoints.json"))
+            .unwrap()
+            .read_to_string(&mut entrypoints)
+            .unwrap();
+        let entrypoints: serde_json::Value = serde_json::from_str(&entrypoints).unwrap();
+        assert_eq!(entrypoints["server"], serde_json::json!(["test/ServerEntry"]));
+        let mut hooks = String::new();
+        archive
+            .by_name(&format!("assets/{id}/nclr/fabric_runtime/server_mixins.json"))
+            .unwrap()
+            .read_to_string(&mut hooks)
+            .unwrap();
+        let hooks: Vec<serde_json::Value> = serde_json::from_str(&hooks).unwrap();
+        assert_eq!(hooks.len(), 1);
+        assert_eq!(hooks[0]["class"], "test/ServerMixin");
+        assert_eq!(hooks[0]["handler"], "onTick");
+        assert_eq!(hooks[0]["target"], "net/minecraft/server/MinecraftServer");
+        assert_eq!(hooks[0]["method"], "tickServer");
+        assert_eq!(hooks[0]["point"], "HEAD");
+        assert_eq!(hooks[0]["static"], true);
+    }
+
 }

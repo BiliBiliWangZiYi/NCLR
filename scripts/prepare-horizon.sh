@@ -130,6 +130,7 @@ overlays=(
     nclr-menu-backgrounds
     nclr-named-abi
     fabric-singleplayer
+    fabric-server-runtime
 )
 
 exec python3 "$ROOT/scripts/prepare_horizon.py" "$@" --pin "$PIN" \

@@ -15,6 +15,10 @@ use crate::mod_content::ContentMod;
 use horizon_protocol::adapter::ids::{FabricCounts, FabricRegistry};
 use horizon_protocol::item::{FabricCodec, component};
 pub use hzr_fabric_runtime::INVENTORY_BYTES;
+pub use hzr_fabric_runtime::{
+    ServerCommand, ServerCommandArg, ServerCommandSource, ServerEntityInfo, ServerFeedback,
+    ServerInteractionResult, ServerOutgoing, ServerPlayerInfo, ServerStack, ServerValue,
+};
 use hzr_fabric_runtime::{Entrypoints, Runtime};
 use hzr_java_runtime::{Classes, VirtualFs};
 pub use menu::{Draw, Layout, OPEN, Player, Request, Stack, is_open, needs_player};
@@ -195,6 +199,7 @@ fn read_program(
     enabled: &BTreeSet<String>,
     left: &mut usize,
     archives: &mut services::Originals,
+    server: bool,
 ) -> Result<Runtime, String> {
     let mut classes = Classes::default();
     let entries = visit_classes(m, owner, left, false, None, |name, image| {
@@ -203,10 +208,19 @@ fn read_program(
         }
         Ok(())
     })?;
+    let active = if server {
+        entries.server_enabled()
+    } else {
+        entries.client_enabled()
+    };
+    if !active {
+        return Err("entrypoint environment".into());
+    }
+    let phase = if server { &entries.server } else { &entries.client };
     if !entries
         .main
         .iter()
-        .chain(&entries.client)
+        .chain(phase)
         .any(|name| classes.contains(name))
     {
         return Err("missing entrypoint class".into());
@@ -266,9 +280,12 @@ fn read_program(
         }
     }
     let item_tags = collect_item_tags(&resources);
-    Runtime::load_with_resources(classes, &entries, enabled.clone(), fs, resources, item_tags, |warning| {
-        log::warn!("Fabric runtime {owner}: {warning}");
-    })
+    let warn = |warning: &str| log::warn!("Fabric runtime {owner}: {warning}");
+    if server {
+        Runtime::load_server_with_resources(classes, &entries, enabled.clone(), fs, resources, item_tags, warn)
+    } else {
+        Runtime::load_with_resources(classes, &entries, enabled.clone(), fs, resources, item_tags, warn)
+    }
     .map_err(|e| e.to_string())
 }
 
@@ -354,6 +371,7 @@ pub struct Programs {
     passive: BTreeMap<String, String>,
     plans: BTreeMap<String, super::semantic::Plan>,
     templates: Vec<Runtime>,
+    server_templates: Vec<Runtime>,
     stack_limits: BTreeMap<String, Option<u32>>,
 }
 
@@ -412,46 +430,76 @@ impl Programs {
             if !enabled.contains(&owner) {
                 continue;
             }
-            if result.templates.len() >= 64 || work == 0 {
+            if result.templates.len() >= 64 || result.server_templates.len() >= 64 || work == 0 {
                 log::warn!("Fabric runtime generation limit");
                 break;
             }
-            let allowance = work.min(16 << 20);
-            let mut left = allowance;
-            let program = read_program(m, &owner, &enabled, &mut left, &mut archives);
-            let used = allowance - left;
-            work -= used;
-            match program {
-                Ok(rt) => {
-                    log::info!(
-                        "Fabric runtime {owner}: {} menus, {} receivers, {} configs",
-                        rt.host.menus.len(),
-                        rt.host.receivers.len(),
-                        rt.host.config.files.len()
-                    );
-                    for (id, limit) in rt.stack_limits() {
-                        result
-                            .stack_limits
-                            .entry(id.to_owned())
-                            .and_modify(|v| *v = None)
-                            .or_insert(Some(limit));
+            for server in [false, true] {
+                let allowance = work.min(16 << 20);
+                let mut left = allowance;
+                let program = read_program(m, &owner, &enabled, &mut left, &mut archives, server);
+                let used = allowance - left;
+                work -= used;
+                match program {
+                    Ok(rt) => {
+                        if !server {
+                            log::info!(
+                                "Fabric runtime {owner}: {} menus, {} receivers, {} configs",
+                                rt.host.menus.len(),
+                                rt.host.receivers.len(),
+                                rt.host.config.files.len()
+                            );
+                            for (id, limit) in rt.stack_limits() {
+                                result
+                                    .stack_limits
+                                    .entry(id.to_owned())
+                                    .and_modify(|v| *v = None)
+                                    .or_insert(Some(limit));
+                            }
+                            if !rt.host.menus.is_empty()
+                                || !rt.host.receivers.is_empty()
+                                || !rt.host.events.is_empty()
+                                || !rt.host.config.files.is_empty()
+                            {
+                                if used <= retained {
+                                    retained -= used;
+                                    result.templates.push(rt);
+                                } else {
+                                    log::warn!(
+                                        "Fabric runtime {owner}: retained class limit, skipping callbacks"
+                                    );
+                                }
+                            }
+                        } else if !rt.host.events.is_empty()
+                            || !rt.host.receivers.is_empty()
+                            || !rt.host.server.commands.is_empty()
+                            || !rt.host.config.files.is_empty()
+                        {
+                            log::info!(
+                                "Fabric server runtime {owner}: {} events, {} receivers, {} commands",
+                                rt.host.events.len(),
+                                rt.host.receivers.len(),
+                                rt.host.server.commands.len()
+                            );
+                            if used <= retained {
+                                retained -= used;
+                                result.server_templates.push(rt);
+                            } else {
+                                log::warn!(
+                                    "Fabric server runtime {owner}: retained class limit, skipping callbacks"
+                                );
+                            }
+                        }
                     }
-                    if !rt.host.menus.is_empty()
-                        || !rt.host.receivers.is_empty()
-                        || !rt.host.events.is_empty()
-                        || !rt.host.config.files.is_empty()
-                    {
-                        if used <= retained {
-                            retained -= used;
-                            result.templates.push(rt);
-                        } else {
+                    Err(e) => {
+                        if e != "entrypoint environment" {
                             log::warn!(
-                                "Fabric runtime {owner}: retained class limit, skipping callbacks"
+                                "Fabric {} runtime {owner} disabled: {e}",
+                                if server { "server" } else { "client" }
                             );
                         }
                     }
                 }
-                Err(e) => log::warn!("Fabric runtime {owner} disabled: {e}"),
             }
         }
         result
@@ -633,6 +681,28 @@ fn wire_shape(codec: &hzr_fabric_runtime::Codec) -> Option<FabricCodec> {
         }
     })
 }
+#[derive(Default)]
+pub struct ServerSession {
+    pub mods: Vec<Runtime>,
+}
+impl ServerSession {
+    pub fn mods_mut(&mut self) -> &mut [Runtime] {
+        &mut self.mods
+    }
+}
+
+impl Programs {
+    pub fn connect_server(&self, tables: &[(String, Vec<String>)]) -> ServerSession {
+        let mut session = ServerSession::default();
+        for template in &self.server_templates {
+            let mut rt = template.clone();
+            rt.set_server_registries(tables);
+            session.mods.push(rt);
+        }
+        session
+    }
+}
+
 #[derive(Default)]
 pub struct Session {
     surfaces: BTreeMap<String, Surface>,
