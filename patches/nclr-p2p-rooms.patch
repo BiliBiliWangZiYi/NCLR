@@ -359,7 +359,9 @@ diff --git a/crates/horizon-client/src/multiplayer.rs b/crates/horizon-client/sr
 +        room: Option<RoomEntry>,
 +        /// The community room row is selected (saved/LAN selection stays in `selected`).
 +        room_selected: bool,
-@@ -611,0 +643,19 @@ fn entry_address(
+@@ -307,0 +339 @@ pub fn has_title_entry() -> bool {
++#[derive(Debug)]
+@@ -611,0 +644,19 @@ fn entry_address(
 +fn selected_connection(
 +    servers: &[ServerEntry],
 +    lan: &Scanner,
@@ -379,9 +381,9 @@ diff --git a/crates/horizon-client/src/multiplayer.rs b/crates/horizon-client/sr
 +    selected.and_then(|index| entry_address(servers, lan, index))
 +}
 +
-@@ -669,0 +720 @@ enum Row {
+@@ -669,0 +721 @@ enum Row {
 +    Room,
-@@ -689,3 +740,4 @@ fn lan_narration(motd: &str) -> Text {
+@@ -689,3 +741,4 @@ fn lan_narration(motd: &str) -> Text {
 -fn rows(servers: usize, lan: usize) -> impl Iterator<Item = Row> {
 -    (0..servers)
 -        .map(Row::Server)
@@ -389,42 +391,42 @@ diff --git a/crates/horizon-client/src/multiplayer.rs b/crates/horizon-client/sr
 +    room.then_some(Row::Room)
 +        .into_iter()
 +        .chain((0..servers).map(Row::Server))
-@@ -696,2 +748,2 @@ fn rows(servers: usize, lan: usize) -> impl Iterator<Item = Row> {
+@@ -696,2 +749,2 @@ fn rows(servers: usize, lan: usize) -> impl Iterator<Item = Row> {
 -fn content_height(servers: usize, lan: usize) -> f32 {
 -    (servers + 1 + lan) as f32 * ROW_HEIGHT + 4.0
 +fn content_height(servers: usize, lan: usize, room: bool) -> f32 {
 +    (servers + 1 + lan + usize::from(room)) as f32 * ROW_HEIGHT + 4.0
-@@ -702,0 +755 @@ fn row_at(
+@@ -702,0 +756 @@ fn row_at(
 +    room: bool,
-@@ -715 +768 @@ fn row_at(
+@@ -715 +769 @@ fn row_at(
 -    rows(servers, lan).nth(index as usize)
 +    rows(servers, lan, room).nth(index as usize)
-@@ -759,0 +813 @@ fn ping_tooltip(
+@@ -759,0 +814 @@ fn ping_tooltip(
 +    room: bool,
-@@ -764 +818 @@ fn ping_tooltip(
+@@ -764 +819 @@ fn ping_tooltip(
 -    let Row::Server(i) = row_at(servers.len(), 0, cursor, size, scroll)? else {
 +    let Row::Server(i) = row_at(servers.len(), 0, room, cursor, size, scroll)? else {
-@@ -769 +823 @@ fn ping_tooltip(
+@@ -769 +824 @@ fn ping_tooltip(
 -    let y = top + 4.0 - scroll.trunc() + i as f32 * ROW_HEIGHT;
 +    let y = top + 4.0 - scroll.trunc() + (i + usize::from(room)) as f32 * ROW_HEIGHT;
-@@ -796,0 +851 @@ fn player_list_tooltip(
+@@ -796,0 +852 @@ fn player_list_tooltip(
 +    room: bool,
-@@ -802 +857 @@ fn player_list_tooltip(
+@@ -802 +858 @@ fn player_list_tooltip(
 -    let Row::Server(i) = row_at(servers.len(), 0, cursor, size, scroll)? else {
 +    let Row::Server(i) = row_at(servers.len(), 0, room, cursor, size, scroll)? else {
-@@ -820 +875 @@ fn player_list_tooltip(
+@@ -820 +876 @@ fn player_list_tooltip(
 -    let y = top + 4.0 - scroll.trunc() + i as f32 * ROW_HEIGHT;
 +    let y = top + 4.0 - scroll.trunc() + (i + usize::from(room)) as f32 * ROW_HEIGHT;
-@@ -841,0 +897 @@ impl Screen {
+@@ -841,0 +898 @@ impl Screen {
 +            room,
-@@ -854 +910 @@ impl Screen {
+@@ -854 +911 @@ impl Screen {
 -            content_height(servers.len(), lan.games().len()),
 +            content_height(servers.len(), lan.games().len(), room.is_some()),
-@@ -857 +913,2 @@ impl Screen {
+@@ -857 +914,2 @@ impl Screen {
 -        let mut lines = match ping_tooltip(servers, &pings, size, scroll.amount, cursor) {
 +        let has_room = room.is_some();
 +        let mut lines = match ping_tooltip(servers, &pings, has_room, size, scroll.amount, cursor) {
-@@ -859,4 +916,6 @@ impl Screen {
+@@ -859,4 +917,6 @@ impl Screen {
 -            None => player_list_tooltip(servers, &pings, size, scroll.amount, cursor, |t| {
 -                atlas.font.width_text(t)
 -            })
@@ -435,41 +437,41 @@ diff --git a/crates/horizon-client/src/multiplayer.rs b/crates/horizon-client/sr
 +                })
 +                .unwrap_or_default()
 +            }
-@@ -865 +924,2 @@ impl Screen {
+@@ -865 +925,2 @@ impl Screen {
 -            && let Some(Row::Server(i)) = row_at(servers.len(), 0, cursor, size, scroll.amount)
 +            && let Some(Row::Server(i)) =
 +                row_at(servers.len(), 0, has_room, cursor, size, scroll.amount)
-@@ -894,0 +955,2 @@ impl Screen {
+@@ -894,0 +956,2 @@ impl Screen {
 +            room: room_entry(),
 +            room_selected: false,
-@@ -907 +969,5 @@ impl Screen {
+@@ -907 +970,5 @@ impl Screen {
 -                servers, selected, ..
 +                servers,
 +                selected,
 +                room,
 +                room_selected,
 +                ..
-@@ -920 +986 @@ impl Screen {
+@@ -920 +987 @@ impl Screen {
 -                        selected.is_some(),
 +                        selected.is_some() || (*room_selected && room.is_some()),
-@@ -1356,0 +1423,2 @@ impl Screen {
+@@ -1356,0 +1424,2 @@ impl Screen {
 +                room,
 +                room_selected,
-@@ -1372,0 +1441 @@ impl Screen {
+@@ -1372,0 +1442 @@ impl Screen {
 +                let has_room = room.is_some();
-@@ -1374 +1443 @@ impl Screen {
+@@ -1374 +1444 @@ impl Screen {
 -                let content = content_height(servers.len(), games.len());
 +                let content = content_height(servers.len(), games.len(), has_room);
-@@ -1384 +1453,2 @@ impl Screen {
+@@ -1384 +1454,2 @@ impl Screen {
 -                let hovered = row_at(servers.len(), games.len(), cursor, (w, h), scroll.amount);
 +                let hovered =
 +                    row_at(servers.len(), games.len(), has_room, cursor, (w, h), scroll.amount);
-@@ -1389 +1459 @@ impl Screen {
+@@ -1389 +1460 @@ impl Screen {
 -                    let all: Vec<Row> = rows(servers.len(), games.len()).collect();
 +                    let all: Vec<Row> = rows(servers.len(), games.len(), has_room).collect();
-@@ -1391,0 +1462 @@ impl Screen {
+@@ -1391,0 +1463 @@ impl Screen {
 +                            Row::Room => room.as_ref().map_or_else(String::new, room_narration),
-@@ -1406,8 +1477,12 @@ impl Screen {
+@@ -1406,8 +1478,12 @@ impl Screen {
 -                    let selected = selected.and_then(|s| {
 -                        let row = if s < servers.len() {
 -                            Row::Server(s)
@@ -490,14 +492,14 @@ diff --git a/crates/horizon-client/src/multiplayer.rs b/crates/horizon-client/sr
 +                            all.iter().position(|r| *r == row)
 +                        })
 +                    };
-@@ -1431 +1506 @@ impl Screen {
+@@ -1431 +1507 @@ impl Screen {
 -                    rows(servers.len(), games.len())
 +                    rows(servers.len(), games.len(), has_room)
-@@ -1439,0 +1515,3 @@ impl Screen {
+@@ -1439,0 +1516,3 @@ impl Screen {
 +                let room_label = room
 +                    .as_ref()
 +                    .map(|room| format!("联机房间 #{}", room.room_id));
-@@ -1442,4 +1520,6 @@ impl Screen {
+@@ -1442,4 +1521,6 @@ impl Screen {
 -                    let index = match row {
 -                        Row::Server(k) => Some(k),
 -                        Row::Lan(k) => Some(servers.len() + k),
@@ -508,15 +510,15 @@ diff --git a/crates/horizon-client/src/multiplayer.rs b/crates/horizon-client/sr
 +                        Row::Server(k) => *selected == Some(k),
 +                        Row::Lan(k) => *selected == Some(servers.len() + k),
 +                        Row::LanHeader => false,
-@@ -1447 +1527 @@ impl Screen {
+@@ -1447 +1528 @@ impl Screen {
 -                    if index.is_some()
 +                    if selectable
-@@ -1452,0 +1533 @@ impl Screen {
+@@ -1452,0 +1534 @@ impl Screen {
 +                            Row::Room => room_label.as_deref().unwrap_or(""),
-@@ -1462 +1543 @@ impl Screen {
+@@ -1462 +1544 @@ impl Screen {
 -                    if index.is_some() && *selected == index {
 +                    if selected_row {
-@@ -1475,0 +1557,31 @@ impl Screen {
+@@ -1475,0 +1558,31 @@ impl Screen {
 +                        Row::Room => {
 +                            let Some(room) = room else { continue };
 +                            draw_server_icon(atlas, batch, None, i, cx, cy);
@@ -548,28 +550,28 @@ diff --git a/crates/horizon-client/src/multiplayer.rs b/crates/horizon-client/sr
 +                                );
 +                            }
 +                        }
-@@ -1875,0 +1988,2 @@ impl Screen {
+@@ -1875,0 +1989,2 @@ impl Screen {
 +                room,
 +                room_selected,
-@@ -1877 +1991,2 @@ impl Screen {
+@@ -1877 +1992,2 @@ impl Screen {
 -            } => match selected.and_then(|i| entry_address(servers, lan, i)) {
 +            } => match selected_connection(servers, lan, *selected, room.as_ref(), *room_selected)
 +            {
-@@ -1954,0 +2070,2 @@ impl Screen {
+@@ -1954,0 +2071,2 @@ impl Screen {
 +                    room,
 +                    room_selected,
-@@ -1960 +2077 @@ impl Screen {
+@@ -1960 +2078 @@ impl Screen {
 -                    selected.and_then(|i| entry_address(servers, lan, i))
 +                    selected_connection(servers, lan, *selected, room.as_ref(), *room_selected)
-@@ -2048,0 +2166,2 @@ impl Screen {
+@@ -2048,0 +2167,2 @@ impl Screen {
 +                    room,
 +                    room_selected,
-@@ -2054,0 +2174 @@ impl Screen {
+@@ -2054,0 +2175 @@ impl Screen {
 +                let has_room = room.is_some();
-@@ -2056 +2176 @@ impl Screen {
+@@ -2056 +2177 @@ impl Screen {
 -                let content = content_height(servers.len(), games);
 +                let content = content_height(servers.len(), games, has_room);
-@@ -2060 +2180,8 @@ impl Screen {
+@@ -2060 +2181,8 @@ impl Screen {
 -                let row = row_at(servers.len(), games, (x, y), (w, h), scroll.amount);
 +                let row = row_at(
 +                    servers.len(),
@@ -579,14 +581,14 @@ diff --git a/crates/horizon-client/src/multiplayer.rs b/crates/horizon-client/sr
 +                    (w, h),
 +                    scroll.amount,
 +                );
-@@ -2065 +2192,5 @@ impl Screen {
+@@ -2065 +2193,5 @@ impl Screen {
 -                    let row_top = top + 2.0 - scroll.amount.trunc() + k as f32 * ROW_HEIGHT;
 +                    *room_selected = false;
 +                    let row_top = top
 +                        + 2.0
 +                        - scroll.amount.trunc()
 +                        + (k + usize::from(has_room)) as f32 * ROW_HEIGHT;
-@@ -2089,0 +2221,16 @@ impl Screen {
+@@ -2089,0 +2222,16 @@ impl Screen {
 +                if matches!(row, Some(Row::Room)) {
 +                    *selected = None;
 +                    if *room_selected {
@@ -603,22 +605,22 @@ diff --git a/crates/horizon-client/src/multiplayer.rs b/crates/horizon-client/sr
 +                        return Outcome::None;
 +                    }
 +                }
-@@ -2096,0 +2244 @@ impl Screen {
+@@ -2096,0 +2245 @@ impl Screen {
 +                        *room_selected = false;
-@@ -2099 +2247 @@ impl Screen {
+@@ -2099 +2248 @@ impl Screen {
 -                    None => None,
 +                    Some(Row::Room) | None => None,
-@@ -2113,0 +2262 @@ impl Screen {
+@@ -2113,0 +2263 @@ impl Screen {
 +                    *room_selected = false;
-@@ -2289,0 +2439,2 @@ impl Screen {
+@@ -2289,0 +2440,2 @@ impl Screen {
 +            room,
 +            room_selected,
-@@ -2295 +2446,3 @@ impl Screen {
+@@ -2295 +2447,3 @@ impl Screen {
 -        let total = servers.len() + lan.games().len();
 +        let has_room = room.is_some();
 +        let offset = usize::from(has_room);
 +        let total = servers.len() + lan.games().len() + offset;
-@@ -2299,2 +2452,6 @@ impl Screen {
+@@ -2299,2 +2453,6 @@ impl Screen {
 -        let next = match *selected {
 -            Some(k) if shift => {
 +        if shift {
@@ -627,12 +629,12 @@ diff --git a/crates/horizon-client/src/multiplayer.rs b/crates/horizon-client/sr
 +            }
 +            let Some(k) = *selected else { return true };
 +            if k < servers.len() {
-@@ -2306,3 +2463 @@ impl Screen {
+@@ -2306,3 +2464 @@ impl Screen {
 -                    Some(to)
 -                } else {
 -                    Some(k)
 +                    *selected = Some(to);
-@@ -2310,0 +2466,8 @@ impl Screen {
+@@ -2310,0 +2467,8 @@ impl Screen {
 +            return true;
 +        }
 +        let current = if *room_selected && has_room {
@@ -641,9 +643,9 @@ diff --git a/crates/horizon-client/src/multiplayer.rs b/crates/horizon-client/sr
 +            selected.map(|k| k + offset)
 +        };
 +        let next = match current {
-@@ -2313 +2475,0 @@ impl Screen {
+@@ -2313 +2476,0 @@ impl Screen {
 -            None if shift => None,
-@@ -2316,2 +2478,9 @@ impl Screen {
+@@ -2316,2 +2479,9 @@ impl Screen {
 -        *selected = next;
 -        if let Some(k) = next {
 +        let (next_selected, next_room, row) = if next == Some(0) && has_room {
@@ -655,40 +657,46 @@ diff --git a/crates/horizon-client/src/multiplayer.rs b/crates/horizon-client/sr
 +        *selected = next_selected;
 +        *room_selected = next_room;
 +        if next_selected.is_some() {
-@@ -2320 +2488,0 @@ impl Screen {
+@@ -2320 +2489,0 @@ impl Screen {
 -            let row = if k < servers.len() { k } else { k + 1 };
-@@ -2322 +2490 @@ impl Screen {
+@@ -2322 +2491 @@ impl Screen {
 -            let content = content_height(servers.len(), lan.games().len());
 +            let content = content_height(servers.len(), lan.games().len(), has_room);
-@@ -2337,0 +2506 @@ impl Screen {
+@@ -2337,0 +2507 @@ impl Screen {
 +            room,
-@@ -2343 +2512 @@ impl Screen {
+@@ -2343 +2513 @@ impl Screen {
 -                let content = content_height(servers.len(), lan.games().len());
 +                let content = content_height(servers.len(), lan.games().len(), room.is_some());
-@@ -2357,0 +2527 @@ impl Screen {
+@@ -2357,0 +2528 @@ impl Screen {
 +            room,
-@@ -2364 +2534,2 @@ impl Screen {
+@@ -2364 +2535,2 @@ impl Screen {
 -            scroll.drag(y, top, bottom, content_height(servers.len(), games));
 +            let has_room = room.is_some();
 +            scroll.drag(y, top, bottom, content_height(servers.len(), games, has_room));
-@@ -2367 +2538 @@ impl Screen {
+@@ -2367 +2539 @@ impl Screen {
 -                    row_at(servers.len(), games, (left + 1.0, y), (w, h), scroll.amount)
 +                    row_at(servers.len(), games, has_room, (left + 1.0, y), (w, h), scroll.amount)
-@@ -2464,0 +2636 @@ impl Screen {
+@@ -2464,0 +2637 @@ impl Screen {
 +            room,
-@@ -2479 +2651 @@ impl Screen {
+@@ -2479 +2652 @@ impl Screen {
 -            content_height(servers.len(), lan.games().len()),
 +            content_height(servers.len(), lan.games().len(), room.is_some()),
-@@ -2486 +2658 @@ impl Screen {
+@@ -2486 +2659 @@ impl Screen {
 -                let row = (servers.len() + 1 + k) as f32;
 +                let row = (servers.len() + 1 + k + usize::from(room.is_some())) as f32;
-@@ -2888,0 +3061,2 @@ mod tests {
+@@ -2888,0 +3062,2 @@ mod tests {
 +            room: None,
 +            room_selected: false,
-@@ -3186 +3360 @@ mod tests {
+@@ -2974 +3149 @@ mod tests {
+-            ping_tooltip(&servers, pings, size, scroll, cursor).map(|t| t.plain())
++            ping_tooltip(&servers, pings, false, size, scroll, cursor).map(|t| t.plain())
+@@ -3155 +3330 @@ mod tests {
+-            player_list_tooltip(&servers, pings, size, 0.0, cursor, |_| 20.0)
++            player_list_tooltip(&servers, pings, false, size, 0.0, cursor, |_| 20.0)
+@@ -3186 +3361 @@ mod tests {
 -        let all: Vec<Row> = rows(2, 1).collect();
 +        let all: Vec<Row> = rows(2, 1, false).collect();
-@@ -3192,2 +3366,99 @@ mod tests {
+@@ -3192,2 +3367,100 @@ mod tests {
 -        assert_eq!(rows(0, 0).collect::<Vec<_>>(), [Row::LanHeader]);
 -        assert_eq!(content_height(0, 0), 40.0);
 +        assert_eq!(rows(0, 0, false).collect::<Vec<_>>(), [Row::LanHeader]);
@@ -702,7 +710,8 @@ diff --git a/crates/horizon-client/src/multiplayer.rs b/crates/horizon-client/sr
 +                Row::Lan(0)
 +            ]
 +        );
-+        assert_eq!(content_height(1, 1, true), 112.0);
++        assert_eq!(content_height(1, 1, false), 112.0);
++        assert_eq!(content_height(1, 1, true), 148.0);
 +    }
 +
 +    #[test]
@@ -790,11 +799,11 @@ diff --git a/crates/horizon-client/src/multiplayer.rs b/crates/horizon-client/sr
 +        assert!(narration.contains("87654321"));
 +        assert!(narration.contains("Host"));
 +        assert!(narration.contains("7 个必需模组"));
-@@ -3201,3 +3471,0 @@ mod tests {
+@@ -3201,3 +3473,0 @@ mod tests {
 -        assert_eq!(row_at(3, 0, (100.0, 35.0), size, 0.0), Some(Row::Server(0)));
 -        assert_eq!(row_at(3, 0, (100.0, 70.9), size, 0.0), Some(Row::Server(0)));
 -        assert_eq!(row_at(3, 0, (100.0, 71.0), size, 0.0), Some(Row::Server(1)));
-@@ -3205 +3473,13 @@ mod tests {
+@@ -3205 +3475,13 @@ mod tests {
 -            row_at(3, 0, (100.0, 35.0), size, 36.0),
 +            row_at(3, 0, false, (100.0, 35.0), size, 0.0),
 +            Some(Row::Server(0))
@@ -809,10 +818,10 @@ diff --git a/crates/horizon-client/src/multiplayer.rs b/crates/horizon-client/sr
 +        );
 +        assert_eq!(
 +            row_at(3, 0, false, (100.0, 35.0), size, 36.0),
-@@ -3209 +3489 @@ mod tests {
+@@ -3209 +3491 @@ mod tests {
 -            row_at(3, 0, (100.0, 143.0), size, 0.0),
 +            row_at(3, 0, false, (100.0, 143.0), size, 0.0),
-@@ -3212,2 +3492,9 @@ mod tests {
+@@ -3212,2 +3494,9 @@ mod tests {
 -        assert_eq!(row_at(3, 0, (60.0, 40.0), size, 0.0), None);
 -        assert_eq!(row_at(3, 0, (100.0, 32.0), size, 0.0), None);
 +        assert_eq!(row_at(3, 0, false, (60.0, 40.0), size, 0.0), None);
