@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:holly_log"
+  },
+  "result": {
+    "id": "productivetrees:holly_wood",
+    "count": 3
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "allthemodium",
+  "pattern": [
+    "nnn",
+    "nnn",
+    "nnn"
+  ],
+  "key": {
+    "n": "allthemodium:piglich_heart"
+  },
+  "result": {
+    "id": "allthemodium:piglich_heart_block",
+    "count": 1
+  }
+}

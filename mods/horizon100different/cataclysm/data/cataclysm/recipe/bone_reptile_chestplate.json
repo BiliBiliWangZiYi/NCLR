@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "R R",
+    "nnn",
+    "RnR"
+  ],
+  "key": {
+    "R": "cataclysm:ancient_metal_ingot",
+    "n": "cataclysm:koboleton_bone"
+  },
+  "result": {
+    "id": "cataclysm:bone_reptile_chestplate",
+    "count": 1
+  }
+}

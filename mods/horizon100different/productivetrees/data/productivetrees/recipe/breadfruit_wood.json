@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:breadfruit_log"
+  },
+  "result": {
+    "id": "productivetrees:breadfruit_wood",
+    "count": 3
+  }
+}

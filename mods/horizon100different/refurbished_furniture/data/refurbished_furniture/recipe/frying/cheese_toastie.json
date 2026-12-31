@@ -1,0 +1,11 @@
+{
+  "type": "refurbished_furniture:frying_pan_cooking",
+  "category": "food",
+  "ingredient": {
+    "item": "refurbished_furniture:cheese_sandwich"
+  },
+  "result": {
+    "id": "refurbished_furniture:cheese_toastie"
+  },
+  "time": 400
+}

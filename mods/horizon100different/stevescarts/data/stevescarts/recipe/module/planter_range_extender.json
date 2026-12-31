@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "R#R",
+    " S ",
+    "XSX"
+  ],
+  "key": {
+    "X": "stevescarts:component_simple_pcb",
+    "#": "stevescarts:component_advanced_pcb",
+    "S": "#minecraft:saplings",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "stevescarts:module_planter_range_extender"
+  }
+}

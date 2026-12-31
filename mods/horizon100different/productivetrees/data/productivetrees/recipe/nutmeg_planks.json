@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "productivetrees:nutmeg_log"
+  ],
+  "result": {
+    "id": "productivetrees:nutmeg_planks",
+    "count": 4
+  }
+}

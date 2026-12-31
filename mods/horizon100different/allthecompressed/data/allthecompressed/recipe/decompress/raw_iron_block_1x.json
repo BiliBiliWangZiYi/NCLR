@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "allthecompressed:raw_iron_block_1x"
+  ],
+  "result": {
+    "count": 9,
+    "id": "minecraft:raw_iron_block"
+  }
+}

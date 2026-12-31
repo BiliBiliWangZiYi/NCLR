@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "balustrade_bridges",
+  "pattern": [
+    "FFF",
+    "WWW"
+  ],
+  "key": {
+    "F": "minecraft:mud_brick_wall",
+    "W": "minecraft:mud_brick_slab"
+  },
+  "result": {
+    "count": 5,
+    "id": "mcwbridges:balustrade_mud_bricks_bridge"
+  }
+}

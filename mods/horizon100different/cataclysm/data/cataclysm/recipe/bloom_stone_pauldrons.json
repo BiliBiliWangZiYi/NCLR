@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "X X",
+    "XXX",
+    "XXX"
+  ],
+  "key": {
+    "X": "cataclysm:amethyst_crab_shell"
+  },
+  "result": {
+    "id": "cataclysm:bloom_stone_pauldrons",
+    "count": 1
+  }
+}

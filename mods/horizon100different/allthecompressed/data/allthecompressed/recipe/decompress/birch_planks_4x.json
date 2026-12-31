@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "allthecompressed:birch_planks_4x"
+  ],
+  "result": {
+    "count": 9,
+    "id": "allthecompressed:birch_planks_3x"
+  }
+}

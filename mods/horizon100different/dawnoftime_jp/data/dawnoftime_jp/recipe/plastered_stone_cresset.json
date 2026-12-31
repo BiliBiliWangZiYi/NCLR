@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " x ",
+    "IiI",
+    " I "
+  ],
+  "key": {
+    "I": "dawnoftime_jp:plastered_stone",
+    "i": "minecraft:gold_nugget",
+    "x": "minecraft:coal"
+  },
+  "result": {
+    "count": 4,
+    "id": "dawnoftime_jp:plastered_stone_cresset"
+  }
+}

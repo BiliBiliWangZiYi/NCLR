@@ -1,0 +1,17 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mns:1_21_0/wells/medium_crimson_well_lower",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/wells/medium_crimson_well_lower"
+        },
+        "processors": "minecraft:empty",
+        "projection": "rigid"
+      },
+      "weight": 1
+    }
+  ],
+  "fallback": "minecraft:empty"
+}

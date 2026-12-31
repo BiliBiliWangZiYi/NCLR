@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "XXX",
+    "IGI",
+    "#S#"
+  ],
+  "key": {
+    "X": "minecraft:glass_pane",
+    "#": "stevescarts:component_simple_pcb",
+    "S": "minecraft:oak_sign",
+    "G": "minecraft:glowstone_dust",
+    "I": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "stevescarts:module_information_provider"
+  }
+}

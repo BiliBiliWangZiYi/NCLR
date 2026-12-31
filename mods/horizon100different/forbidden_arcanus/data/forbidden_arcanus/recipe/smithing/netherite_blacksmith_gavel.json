@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smithing_transform",
+  "template": "minecraft:netherite_upgrade_smithing_template",
+  "base": "forbidden_arcanus:diamond_blacksmith_gavel",
+  "addition": "minecraft:netherite_ingot",
+  "result": {
+    "count": 1,
+    "id": "forbidden_arcanus:netherite_blacksmith_gavel"
+  }
+}

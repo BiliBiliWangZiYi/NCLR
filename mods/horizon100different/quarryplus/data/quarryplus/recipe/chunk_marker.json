@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "m": "quarryplus:marker",
+    "r": "#c:dusts/redstone"
+  },
+  "pattern": [
+    "rrr",
+    "mmm"
+  ],
+  "result": {
+    "count": 1,
+    "id": "quarryplus:chunk_marker"
+  }
+}

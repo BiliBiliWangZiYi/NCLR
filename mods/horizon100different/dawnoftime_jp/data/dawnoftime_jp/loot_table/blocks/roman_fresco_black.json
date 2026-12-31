@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "dawnoftime_jp:roman_fresco_black"
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "dawnoftime_jp:blocks/roman_fresco_black"
+}

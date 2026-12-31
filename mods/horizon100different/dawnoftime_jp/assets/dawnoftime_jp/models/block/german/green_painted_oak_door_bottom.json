@@ -1,0 +1,8 @@
+{
+  "render_type": "minecraft:cutout",
+  "parent": "minecraft:block/door_bottom_left",
+  "textures": {
+    "bottom": "dawnoftime_jp:block/green_painted_oak_door_lower",
+    "top": "dawnoftime_jp:block/green_painted_oak_door_upper"
+  }
+}

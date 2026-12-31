@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "X X",
+    " # ",
+    "X X"
+  ],
+  "key": {
+    "#": "stevescarts:component_simple_pcb",
+    "X": "stevescarts:component_blade_arm"
+  },
+  "result": {
+    "id": "stevescarts:module_lawn_mower"
+  }
+}

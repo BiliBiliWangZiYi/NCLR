@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:green_dye",
+    "#refurbished_furniture:grills"
+  ],
+  "result": {
+    "count": 1,
+    "id": "refurbished_furniture:green_grill"
+  }
+}

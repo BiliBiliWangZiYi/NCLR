@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "GGG",
+    "GRG",
+    "INI"
+  ],
+  "key": {
+    "G": "minecraft:glass_pane",
+    "I": "minecraft:iron_ingot",
+    "R": "minecraft:redstone",
+    "N": "minecraft:netherite_ingot"
+  },
+  "result": {
+    "id": "easy_villagers:auto_trader",
+    "count": 1
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "#X#",
+    "XPX",
+    "#X#"
+  ],
+  "key": {
+    "P": "stevescarts:component_simple_pcb",
+    "#": "minecraft:snow",
+    "X": "minecraft:water_bucket"
+  },
+  "result": {
+    "id": "stevescarts:module_freezer"
+  }
+}

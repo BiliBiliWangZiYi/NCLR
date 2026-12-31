@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "bbb",
+    "iii",
+    "o o"
+  ],
+  "key": {
+    "b": "dawnoftime_jp:gray_roof_tiles_slab",
+    "i": "minecraft:red_dye",
+    "o": "minecraft:black_dye"
+  },
+  "result": {
+    "count": 4,
+    "id": "dawnoftime_jp:japanese_emblem"
+  }
+}

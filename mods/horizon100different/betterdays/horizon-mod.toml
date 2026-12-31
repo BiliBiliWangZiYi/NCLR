@@ -1,0 +1,15 @@
+description = "Slower or faster days and nights."
+authors = ["lavoide", "wendall911"]
+license = "LGPL-3.0-or-later"
+# betterdays: a native trait mod (docs/native-mods.md, "Trait mods"). Build it with
+# `horizon-launcher native-build <this folder> --instance <instance> --trust-native-code`.
+id = "betterdays"
+name = "betterdays"
+version = "0.4.0"
+
+
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins, beside data/ and assets/.
+api = "0.2"
+side = "both"
+# registries: "May add blocks, items, mob effects and entity types to your worlds".
+capabilities = ["registries"]

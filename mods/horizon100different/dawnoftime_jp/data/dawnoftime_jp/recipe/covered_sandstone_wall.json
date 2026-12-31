@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III",
+    "IiI",
+    "III"
+  ],
+  "key": {
+    "i": "dawnoftime_jp:ochre_roof_tiles",
+    "I": "minecraft:sandstone_wall"
+  },
+  "result": {
+    "count": 8,
+    "id": "dawnoftime_jp:covered_sandstone_wall"
+  }
+}

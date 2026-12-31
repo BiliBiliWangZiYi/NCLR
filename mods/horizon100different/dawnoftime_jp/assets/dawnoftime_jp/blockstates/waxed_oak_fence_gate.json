@@ -1,0 +1,23 @@
+{
+  "variants": {
+    "facing=north": {
+      "uvlock": true,
+      "y": 180,
+      "model": "dawnoftime_jp:block/german/waxed_oak_fence_gate"
+    },
+    "facing=east": {
+      "uvlock": true,
+      "y": 270,
+      "model": "dawnoftime_jp:block/german/waxed_oak_fence_gate"
+    },
+    "facing=south": {
+      "uvlock": true,
+      "model": "dawnoftime_jp:block/german/waxed_oak_fence_gate"
+    },
+    "facing=west": {
+      "uvlock": true,
+      "y": 90,
+      "model": "dawnoftime_jp:block/german/waxed_oak_fence_gate"
+    }
+  }
+}

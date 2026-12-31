@@ -1,0 +1,17 @@
+{
+  "key": {
+    "#": "#c:stones",
+    "P": "minecraft:paper",
+    "R": "#c:dusts/redstone",
+    "X": "minecraft:coal"
+  },
+  "pattern": [
+    "#R#",
+    "PXP",
+    "#R#"
+  ],
+  "result": {
+    "id": "ironfurnaces:augment_fuel"
+  },
+  "type": "minecraft:crafting_shaped"
+}

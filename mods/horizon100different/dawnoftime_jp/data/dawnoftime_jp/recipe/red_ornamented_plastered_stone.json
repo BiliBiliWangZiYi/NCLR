@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " G ",
+    "CSC",
+    " G "
+  ],
+  "key": {
+    "G": "minecraft:red_dye",
+    "C": "minecraft:stone_bricks",
+    "S": "minecraft:clay_ball"
+  },
+  "result": {
+    "id": "dawnoftime_jp:red_ornamented_plastered_stone",
+    "count": 4
+  }
+}

@@ -1,0 +1,1 @@
+{"type":"minecraft:block","pools":[{"rolls":1,"condition":{"type":"minecraft:survives_explosion"},"entries":[{"name":"rechiseled:blue_ice_tiles","type":"minecraft:item"}]}],"random_sequence":"rechiseled:blocks/blue_ice_tiles"}

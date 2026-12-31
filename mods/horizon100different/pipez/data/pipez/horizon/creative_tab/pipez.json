@@ -1,0 +1,18 @@
+{
+  "icon": "pipez:item_pipe",
+  "title": "Pipez",
+  "items": [
+    "pipez:item_pipe",
+    "pipez:fluid_pipe",
+    "pipez:energy_pipe",
+    "pipez:gas_pipe",
+    "pipez:universal_pipe",
+    "pipez:basic_upgrade",
+    "pipez:improved_upgrade",
+    "pipez:advanced_upgrade",
+    "pipez:ultimate_upgrade",
+    "pipez:infinity_upgrade",
+    "pipez:wrench",
+    "pipez:filter_destination_tool"
+  ]
+}

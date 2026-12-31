@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "LLL",
+    "LGL"
+  ],
+  "key": {
+    "L": "minecraft:leather",
+    "G": "minecraft:glass_pane"
+  },
+  "result": {
+    "id": "createthrusters_bundled:pilot_cap",
+    "count": 1
+  }
+}

@@ -1,0 +1,1 @@
+{"type":"minecraft:block","pools":[{"rolls":1,"condition":{"type":"minecraft:survives_explosion"},"entries":[{"name":"rechiseled:cherry_planks_diagonal_stripes_stairs_connecting","type":"minecraft:item"}]}],"random_sequence":"rechiseled:blocks/cherry_planks_diagonal_stripes_stairs_connecting"}

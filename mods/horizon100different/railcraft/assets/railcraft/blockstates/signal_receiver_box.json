@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "railcraft:block/signal_receiver_box"
+    }
+  }
+}

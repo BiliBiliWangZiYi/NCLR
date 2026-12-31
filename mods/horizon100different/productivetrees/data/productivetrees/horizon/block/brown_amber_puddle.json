@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:snow",
+  "item": true,
+  "properties": {
+    "hardness": 0.1,
+    "sounds": "minecraft:honey_block",
+    "occludes": false
+  }
+}

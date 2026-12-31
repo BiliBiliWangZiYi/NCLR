@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "II",
+    "ii",
+    "II"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "i": "dawnoftime_jp:waxed_oak_planks"
+  },
+  "result": {
+    "count": 6,
+    "id": "dawnoftime_jp:waxed_oak_door"
+  }
+}

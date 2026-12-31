@@ -1,0 +1,9 @@
+[package]
+name = "port-kotost_handlight"
+version = "0.1.1"
+license = "GPL-3.0-or-later"
+edition = "2024"
+publish = false
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }

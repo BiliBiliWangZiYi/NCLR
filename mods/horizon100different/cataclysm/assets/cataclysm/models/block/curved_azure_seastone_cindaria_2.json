@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "cataclysm:block/curved_azure_seastone_cindaria_2"
+  }
+}

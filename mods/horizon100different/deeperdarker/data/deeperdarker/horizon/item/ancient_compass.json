@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:compass",
+  "max_stack_size": 1,
+  "components": {
+    "minecraft:item_model": "deeperdarker:ancient_compass",
+    "minecraft:item_name": {
+      "translate": "item.deeperdarker.ancient_compass"
+    }
+  }
+}

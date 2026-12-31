@@ -1,0 +1,38 @@
+{
+  "template": "minecraft:bricks",
+  "item": true,
+  "properties": {
+    "hardness": 3.0,
+    "explosion_resistance": 10.0,
+    "sounds": "minecraft:bricks",
+    "requires_tool": true,
+    "occludes": true
+  },
+  "state_properties": {
+    "active": {
+      "type": "boolean"
+    },
+    "facing": {
+      "type": "enum",
+      "values": [
+        "east",
+        "north",
+        "south",
+        "west"
+      ]
+    }
+  },
+  "default_state": {
+    "active": "false",
+    "facing": "north"
+  },
+  "state_light": {
+    "properties": [
+      "active"
+    ],
+    "values": {
+      "false": 0,
+      "true": 13
+    }
+  }
+}

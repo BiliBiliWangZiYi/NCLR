@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "side": "sophisticatedstorage:block/copper_shulker_side",
+    "top": "sophisticatedstorage:block/copper_shulker_top",
+    "bottom": "sophisticatedstorage:block/copper_shulker_bottom"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:white_willow_planks"
+  },
+  "result": {
+    "id": "productivetrees:white_willow_slab",
+    "count": 6
+  }
+}

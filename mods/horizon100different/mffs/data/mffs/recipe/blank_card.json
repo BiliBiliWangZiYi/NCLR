@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PPP",
+    "PSP",
+    "PPP"
+  ],
+  "key": {
+    "P": "minecraft:paper",
+    "S": "#c:ingots/steel"
+  },
+  "result": {
+    "count": 1,
+    "id": "mffs:blank_card"
+  }
+}

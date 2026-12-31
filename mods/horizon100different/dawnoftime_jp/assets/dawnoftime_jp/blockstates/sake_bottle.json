@@ -1,0 +1,10 @@
+{
+	"variants": {
+		"": [
+			{"model": "dawnoftime_jp:block/japanese/sake_bottle"},
+			{"model": "dawnoftime_jp:block/japanese/sake_bottle", "y": 90},
+			{"model": "dawnoftime_jp:block/japanese/sake_bottle", "y": 180},
+			{"model": "dawnoftime_jp:block/japanese/sake_bottle", "y": 270}
+		]
+	}
+}

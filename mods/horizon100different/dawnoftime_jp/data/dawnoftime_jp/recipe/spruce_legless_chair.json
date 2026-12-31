@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "i  ",
+    "iII",
+    "iii"
+  ],
+  "key": {
+    "i": "minecraft:spruce_slab",
+    "I": "minecraft:white_wool"
+  },
+  "result": {
+    "id": "dawnoftime_jp:spruce_legless_chair"
+  }
+}

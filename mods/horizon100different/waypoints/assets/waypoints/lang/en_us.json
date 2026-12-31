@@ -1,0 +1,8 @@
+{
+  "waypoints.key.create": "Create waypoint",
+  "waypoints.key.list": "Waypoint list",
+  "waypoints.setting.labels": "Labels in the world",
+  "waypoints.setting.labels.tooltip": "Shows the name, distance and marker of each visible waypoint where it is in the world.",
+  "waypoints.setting.deaths": "Waypoint on death",
+  "waypoints.setting.deaths.tooltip": "Marks the block you died on. The newest 5 stay; rename one to keep it for good."
+}

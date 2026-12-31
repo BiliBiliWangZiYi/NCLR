@@ -1,0 +1,18 @@
+{
+  "title": "itemGroup.gliders",
+  "icon": "gliders:paraglider_diamond",
+  "items": [
+    "gliders:paraglider_wood",
+    "gliders:paraglider_iron",
+    "gliders:paraglider_gold",
+    "gliders:paraglider_diamond",
+    "gliders:paraglider_netherite",
+    "gliders:reinforced_paper",
+    "gliders:reinforced_paper_iron",
+    "gliders:reinforced_paper_gold",
+    "gliders:reinforced_paper_diamond",
+    "gliders:reinforced_paper_netherite",
+    "gliders:copper_upgrade",
+    "gliders:nether_upgrade"
+  ]
+}

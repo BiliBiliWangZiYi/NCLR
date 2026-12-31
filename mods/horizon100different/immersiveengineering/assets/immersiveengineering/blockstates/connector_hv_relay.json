@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=down": {
+      "model": "immersiveengineering:block/connector_hv_relay",
+      "x": 90
+    },
+    "facing=east": {
+      "model": "immersiveengineering:block/connector_hv_relay",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "immersiveengineering:block/connector_hv_relay"
+    },
+    "facing=south": {
+      "model": "immersiveengineering:block/connector_hv_relay",
+      "y": 180
+    },
+    "facing=up": {
+      "model": "immersiveengineering:block/connector_hv_relay",
+      "x": 270
+    },
+    "facing=west": {
+      "model": "immersiveengineering:block/connector_hv_relay",
+      "y": 270
+    }
+  }
+}

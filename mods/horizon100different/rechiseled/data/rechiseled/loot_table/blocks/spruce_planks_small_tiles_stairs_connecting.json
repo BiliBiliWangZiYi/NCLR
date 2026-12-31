@@ -1,0 +1,1 @@
+{"type":"minecraft:block","pools":[{"rolls":1,"condition":{"type":"minecraft:survives_explosion"},"entries":[{"name":"rechiseled:spruce_planks_small_tiles_stairs_connecting","type":"minecraft:item"}]}],"random_sequence":"rechiseled:blocks/spruce_planks_small_tiles_stairs_connecting"}

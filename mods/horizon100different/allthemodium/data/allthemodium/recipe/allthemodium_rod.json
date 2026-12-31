@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "allthemodium",
+  "pattern": [
+    "a  ",
+    "a  ",
+    "a  "
+  ],
+  "key": {
+    "a": "allthemodium:allthemodium_ingot"
+  },
+  "result": {
+    "id": "allthemodium:allthemodium_rod",
+    "count": 1
+  }
+}

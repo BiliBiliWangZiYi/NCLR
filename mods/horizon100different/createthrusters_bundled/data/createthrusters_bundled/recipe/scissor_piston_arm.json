@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "createthrusters_bundled:scissor_arms",
+    "minecraft:iron_ingot"
+  ],
+  "result": {
+    "id": "createthrusters_bundled:scissor_piston_arm",
+    "count": 2
+  }
+}

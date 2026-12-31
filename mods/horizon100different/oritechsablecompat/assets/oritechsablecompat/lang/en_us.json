@@ -1,0 +1,9 @@
+{
+  "oritechsablecompat.name": "Oritech-Sable Compat",
+  "oritechsablecompat.status.header": "Oritech-Sable Compat bridge active",
+  "oritechsablecompat.plot.added": "Registered sublevel plot %s",
+  "oritechsablecompat.plot.removed": "Removed sublevel plot %s",
+  "oritechsablecompat.plot.cleared": "Cleared all registered sublevel plots",
+  "oritechsablecompat.plot.missing": "Unknown sublevel plot %s",
+  "oritechsablecompat.plot.empty": "No sublevel plots registered"
+}

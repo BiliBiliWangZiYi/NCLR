@@ -1,0 +1,22 @@
+{
+  "template": "minecraft:stone",
+  "properties": {
+    "hardness": 2.0,
+    "explosion_resistance": 4.0,
+    "sounds": "minecraft:stone",
+    "light": 2
+  },
+  "item": true,
+  "state_properties": {
+    "enabled": {
+      "type": "boolean"
+    },
+    "powered": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "enabled": "true",
+    "powered": "false"
+  }
+}

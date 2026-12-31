@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "gliders:item/nether_upgrade"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "type": "refurbished_furniture:oven_baking",
+  "category": "food",
+  "ingredient": {
+    "item": "minecraft:water_bucket"
+  },
+  "result": {
+    "count": 4,
+    "id": "refurbished_furniture:sea_salt"
+  },
+  "time": 1200
+}

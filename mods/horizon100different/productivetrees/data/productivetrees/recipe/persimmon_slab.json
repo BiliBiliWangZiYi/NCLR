@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:persimmon_planks"
+  },
+  "result": {
+    "id": "productivetrees:persimmon_slab",
+    "count": 6
+  }
+}

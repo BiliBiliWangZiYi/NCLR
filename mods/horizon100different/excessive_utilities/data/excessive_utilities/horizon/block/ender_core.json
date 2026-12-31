@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:obsidian",
+  "properties": {
+    "hardness": 4.0,
+    "explosion_resistance": 12.0,
+    "sounds": "minecraft:obsidian",
+    "light": 4
+  },
+  "item": true
+}

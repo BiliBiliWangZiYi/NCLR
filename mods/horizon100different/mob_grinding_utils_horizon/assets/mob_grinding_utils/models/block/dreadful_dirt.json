@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "bottom": "minecraft:block/dirt",
+    "top": "mob_grinding_utils:block/mgu_dreadful_dirt_top",
+    "side": "mob_grinding_utils:block/mgu_dreadful_dirt_side",
+    "particle": "mob_grinding_utils:block/mgu_dreadful_dirt_side"
+  }
+}

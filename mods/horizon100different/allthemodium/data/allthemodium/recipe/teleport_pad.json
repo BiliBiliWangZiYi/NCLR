@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "allthemodium",
+  "pattern": [
+    " n ",
+    "nan",
+    " n "
+  ],
+  "key": {
+    "a": "minecraft:ender_pearl",
+    "n": "allthemodium:allthemodium_nugget"
+  },
+  "result": {
+    "id": "allthemodium:teleport_pad",
+    "count": 1
+  }
+}

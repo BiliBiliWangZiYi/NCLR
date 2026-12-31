@@ -1,0 +1,7 @@
+{
+	"parent": "dawnoftime_jp:block/general/small_plate_outer",
+	"textures": {
+		"top": "block/bamboo_planks",
+		"frieze": "block/bamboo_planks"
+	}
+}

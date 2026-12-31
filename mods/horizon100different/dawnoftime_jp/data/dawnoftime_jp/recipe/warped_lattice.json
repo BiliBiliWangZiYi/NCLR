@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "S S",
+    " M ",
+    "S S"
+  ],
+  "key": {
+    "M": "minecraft:warped_planks",
+    "S": "minecraft:stick"
+  },
+  "result": {
+    "id": "dawnoftime_jp:warped_lattice",
+    "count": 4
+  }
+}

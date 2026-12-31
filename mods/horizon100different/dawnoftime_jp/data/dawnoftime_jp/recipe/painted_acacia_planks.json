@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "dawnoftime_jp:waxed_acacia_planks",
+    "minecraft:red_dye",
+    "minecraft:black_dye"
+  ],
+  "result": {
+    "count": 4,
+    "id": "dawnoftime_jp:painted_acacia_planks"
+  }
+}

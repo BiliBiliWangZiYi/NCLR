@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "###",
+    "#I#",
+    " X "
+  ],
+  "key": {
+    "I": "stevescarts:component_reinforced_metal",
+    "X": "stevescarts:component_wood_cutting_core",
+    "#": "stevescarts:component_galgadorian_saw_blade"
+  },
+  "result": {
+    "id": "stevescarts:module_galgadorian_wood_cutter"
+  }
+}

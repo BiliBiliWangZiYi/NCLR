@@ -1,0 +1,26 @@
+{
+  "template": "minecraft:granite",
+  "properties": {
+    "occludes": false
+  },
+  "state_properties": {
+    "waterlogged": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "waterlogged": "false"
+  },
+  "shapes": {
+    "default": [
+      [
+        0.0,
+        0.000625,
+        0.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    ]
+  }
+}

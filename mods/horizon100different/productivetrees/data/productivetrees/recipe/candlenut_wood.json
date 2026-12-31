@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:candlenut_log"
+  },
+  "result": {
+    "id": "productivetrees:candlenut_wood",
+    "count": 3
+  }
+}

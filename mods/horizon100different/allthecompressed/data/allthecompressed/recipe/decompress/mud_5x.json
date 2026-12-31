@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "allthecompressed:mud_5x"
+  ],
+  "result": {
+    "count": 9,
+    "id": "allthecompressed:mud_4x"
+  }
+}

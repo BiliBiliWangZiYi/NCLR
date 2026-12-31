@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "dawnoftime_jp:reinforced_golden_wrought_iron_fence"
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "dawnoftime_jp:blocks/reinforced_golden_wrought_iron_fence"
+}

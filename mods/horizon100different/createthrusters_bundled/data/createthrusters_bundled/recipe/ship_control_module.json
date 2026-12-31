@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " B ",
+    "RMR",
+    " B "
+  ],
+  "key": {
+    "B": "createthrusters_bundled:blackstone_alloy",
+    "R": "minecraft:redstone",
+    "M": "createthrusters_bundled:computation_mechanism"
+  },
+  "result": {
+    "id": "createthrusters_bundled:ship_control_module",
+    "count": 1
+  }
+}

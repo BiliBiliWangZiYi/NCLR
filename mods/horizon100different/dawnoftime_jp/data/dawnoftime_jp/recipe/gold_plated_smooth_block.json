@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " o ",
+    "oxo",
+    " o "
+  ],
+  "key": {
+    "x": [
+      "minecraft:sandstone",
+      "minecraft:stone",
+      "minecraft:cobblestone"
+    ],
+    "o": "minecraft:gold_nugget"
+  },
+  "result": {
+    "id": "dawnoftime_jp:gold_plated_smooth_block"
+  }
+}

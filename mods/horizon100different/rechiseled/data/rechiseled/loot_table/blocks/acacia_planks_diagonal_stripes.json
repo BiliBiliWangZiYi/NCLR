@@ -1,0 +1,1 @@
+{"type":"minecraft:block","pools":[{"rolls":1,"condition":{"type":"minecraft:survives_explosion"},"entries":[{"name":"rechiseled:acacia_planks_diagonal_stripes","type":"minecraft:item"}]}],"random_sequence":"rechiseled:blocks/acacia_planks_diagonal_stripes"}

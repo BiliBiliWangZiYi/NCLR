@@ -1,0 +1,81 @@
+{
+  "template": "minecraft:stripped_spruce_log",
+  "properties": {
+    "hardness": 2.0,
+    "explosion_resistance": 2.0,
+    "requires_tool": false,
+    "sounds": "minecraft:spruce_planks",
+    "occludes": false
+  },
+  "item": true,
+  "shapes": {
+    "property": "axis",
+    "values": {
+      "x": [
+        [
+          0.0,
+          0.25,
+          0.25,
+          1.0,
+          0.75,
+          0.75
+        ]
+      ],
+      "y": [
+        [
+          0.0,
+          0.75,
+          0.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "z": [
+        [
+          0.25,
+          0.25,
+          0.0,
+          0.75,
+          0.75,
+          1.0
+        ]
+      ]
+    }
+  },
+  "collision_shapes": {
+    "property": "axis",
+    "values": {
+      "x": [
+        [
+          0.0,
+          0.25,
+          0.25,
+          1.0,
+          0.75,
+          0.75
+        ]
+      ],
+      "y": [
+        [
+          0.0,
+          0.75,
+          0.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "z": [
+        [
+          0.25,
+          0.25,
+          0.0,
+          0.75,
+          0.75,
+          1.0
+        ]
+      ]
+    }
+  }
+}

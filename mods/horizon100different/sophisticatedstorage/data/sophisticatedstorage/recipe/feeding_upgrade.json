@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " G ",
+    "ABA",
+    " R "
+  ],
+  "key": {
+    "G": "minecraft:golden_carrot",
+    "A": "minecraft:golden_apple",
+    "B": "sophisticatedstorage:upgrade_base",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "sophisticatedstorage:feeding_upgrade",
+    "count": 1
+  }
+}

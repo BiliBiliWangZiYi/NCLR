@@ -1,0 +1,7 @@
+{
+  "template": "minecraft:cobbled_deepslate",
+  "item": true,
+  "properties": {
+    "hardness": 3.0
+  }
+}

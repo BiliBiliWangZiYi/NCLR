@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " G ",
+    "CSC",
+    " G "
+  ],
+  "key": {
+    "G": "minecraft:green_dye",
+    "C": "minecraft:chiseled_stone_bricks",
+    "S": "minecraft:clay_ball"
+  },
+  "result": {
+    "id": "dawnoftime_jp:green_ornamented_chiseled_plastered_stone",
+    "count": 4
+  }
+}

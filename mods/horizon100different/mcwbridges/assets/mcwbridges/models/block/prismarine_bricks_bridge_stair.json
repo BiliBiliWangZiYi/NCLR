@@ -1,0 +1,7 @@
+{
+  "parent": "mcwbridges:block/tpl_bridge_stair",
+  "textures": {
+    "mat": "mcwbridges:block/mat_prismarine",
+    "particle": "mcwbridges:block/mat_prismarine"
+  }
+}

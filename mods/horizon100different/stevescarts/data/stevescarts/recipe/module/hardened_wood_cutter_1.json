@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "###",
+    "#I#",
+    " X "
+  ],
+  "key": {
+    "I": "minecraft:diamond",
+    "X": "stevescarts:component_wood_cutting_core",
+    "#": "stevescarts:component_hardened_saw_blade"
+  },
+  "result": {
+    "id": "stevescarts:module_hardened_wood_cutter"
+  }
+}

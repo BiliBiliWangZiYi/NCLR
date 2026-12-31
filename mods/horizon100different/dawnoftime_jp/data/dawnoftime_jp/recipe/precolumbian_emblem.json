@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " x ",
+    "bib",
+    "bib"
+  ],
+  "key": {
+    "b": "dawnoftime_jp:plastered_stone",
+    "i": "dawnoftime_jp:red_plastered_stone",
+    "x": "minecraft:gold_nugget"
+  },
+  "result": {
+    "count": 4,
+    "id": "dawnoftime_jp:precolumbian_emblem"
+  }
+}

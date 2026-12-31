@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " F ",
+    "FUF",
+    " F "
+  ],
+  "key": {
+    "F": "minecraft:dried_kelp",
+    "U": "createthrusters_bundled:processing_upgrade_smoking_t2"
+  },
+  "result": {
+    "id": "createthrusters_bundled:processing_upgrade_smoking_t3",
+    "count": 1
+  }
+}

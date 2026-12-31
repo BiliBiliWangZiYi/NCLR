@@ -1,0 +1,25 @@
+license = "MPL-2.0"
+id = "sfm"
+name = "Super Factory Manager"
+version = "0.2.28"
+description = """A port of [Super Factory Manager](https://github.com/TeamDman/SuperFactoryManager) (MPL-2.0, by TeamDman and the SFM contributors) for Horizon. This slice is the Factory Manager and the plain inventory cable: the program text, the label table the upstream disk holds, a compiled subset of SFML, and the item movement one program tick makes over the cable network.
+
+Implemented: the Factory Manager and the six inventory cables (plain, fancy, tough, tough fancy, tunnelled and tunnelled fancy - the fancy ones render their connections and the tunnelled ones pass a capability through from the opposite side) with their six facades (a cable is painted through /sfm facade, the command stand-in for the network tool's click: the facade block keeps the cable's network membership and capabilities and its block entity stores the painted block state, face and texture mode, read back by /sfm facade show), with the carried models, textures and language entries, in the same package as the code; a compiled SFML subset (NAME, EVERY <n> TICKS|SECONDS DO … END with SECONDS = 20 ticks at offset 0 and LOCAL alignment, INPUT/OUTPUT with an optional quantity, EACH, RETAIN n [EACH], a resource list (stone, minecraft:redstone, *ingot*, a quoted regex such as "minecraft:(iron|gold)_ingot", or a resource type such as fluid::water), a WITH/WITHOUT tag clause on a resource limit and in a HAS condition (TAG/#tag matchers with NOT, AND, OR and parentheses), a HAS resource disjunction (stone OR dirt), a comma-separated resource-limit list (every entry with its own quantity/retention and WITH clause), EXCEPT …, a label list (bare or quoted), a SIDE list (absolute sides, and LEFT/RIGHT/FRONT/BACK resolved through the block's own facing), FORGET, EMPTY SLOTS IN on OUTPUT, SLOTS ranges after a label access, ROUND ROBIN BY BLOCK|BY LABEL, IF <condition> THEN … ELSE … END with the HAS set operators, the REDSTONE condition, and EVERY REDSTONE PULSE triggers); upstream's defaults (INPUT takes all and leaves none, OUTPUT accepts all it is offered); item movement between the labelled inventories of one cable network, one program tick at a time, where a label may sit anywhere but the block must be a cable of the manager's network or touch one; and the program disk and the label gun as real items — a disk clicks into the manager's disk slot (an empty-hand click takes it out) carrying the program and the labels, so a broken manager gives it back, and the gun toggles its active label on a block and pushes its labels to the manager; and the water tank, which answers the fluid capability on every side with one tank whose capacity is its whole network's (2^(n-1) buckets over the active tanks touching it, upstream's formula), a water source that drains without emptying and refuses every fill, with its carried crafting recipe (6 iron bars, 2 water buckets and a light weighted pressure plate as gbg/gpg/gbg) and its advancement. It also carries the buffer, which holds one resource kind at a time - an item stack or a fluid tank - and answers that kind's capability, its own `resource` state following its contents. It also carries the network tool: a click on a cable paints, clears or re-shapes its facade with the other hand's block (the tool works from either hand; the spread modes stay on /sfm facade, as its keybinds are not ported).
+
+Not yet ported: the rest of the language (MAX/EACH on retention per id combination, energy/chemical/redstone resources), and the rest of the content (the falling-anvil paths that make forms and experience shards, the form's inner-item renderer, every other block's recipes, loot and advancements, c: tag compatibility, and the Manager's GUI and data recipes). The facades' painted appearance is not rendered: the client model wrapper that draws the painted block in the cable's place is a client surface this pin does not expose, so a facade shows its cable's model.
+
+MPL-2.0, like the original; the full licence and the original copyright notice travel inside the package, and the complete corresponding source is in the port repository. Later slices cover the language and the remaining content."""
+authors = ["TeamDman", "AdLf0208"]
+# The original's licence: MPL-2.0 (TeamDman/SuperFactoryManager); its text and copyright
+# notice travel inside the package as LICENSE / LICENSE-NOTICE.md.
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins,
+# beside data/ and assets/. The id is the resource namespace and the only identity: Cargo's
+# package name and version are not the mod's.
+api = "0.2"
+# The installation side, not the hook's: the manager and its tick run on the server, and single
+# player's integrated server belongs to the client installation, so "both".
+side = "both"
+# The one shared value every manifest carries ("May add blocks, items, mob effects and entity
+# types"): this mod declares the manager's block entity type and the manager and cable blocks
+# (the blocks themselves are carried content, data/sfm/horizon/block/).
+capabilities = ["registries"]

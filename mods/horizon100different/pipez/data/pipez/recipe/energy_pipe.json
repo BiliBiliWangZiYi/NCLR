@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III",
+    "BRB",
+    "III"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "B": "minecraft:redstone_block",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "pipez:energy_pipe",
+    "count": 16
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "components": {
+    "minecraft:item_model": "allthearcanistgear:allthemodium_robes",
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "amount": 9.0,
+        "id": "allthearcanistgear:armor.allthemodium.chest",
+        "operation": "add_value",
+        "slot": "chest"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "amount": 4.0,
+        "id": "allthearcanistgear:armor_toughness.allthemodium.chest",
+        "operation": "add_value",
+        "slot": "chest"
+      }
+    ]
+  },
+  "template": "minecraft:leather_chestplate"
+}

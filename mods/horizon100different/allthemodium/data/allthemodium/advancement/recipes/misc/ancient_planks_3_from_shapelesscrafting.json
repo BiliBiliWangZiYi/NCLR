@@ -1,0 +1,34 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_stripped_ancient_log": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "allthemodium:stripped_ancient_log"
+          }
+        ]
+      }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipes": [
+          "allthemodium:ancient_planks_3_from_shapelesscrafting"
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_stripped_ancient_log"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "allthemodium:ancient_planks_3_from_shapelesscrafting"
+    ]
+  }
+}

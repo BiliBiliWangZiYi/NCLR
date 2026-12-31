@@ -1,0 +1,13 @@
+{
+  "template": "minecraft:chorus_plant",
+  "properties": {
+    "hardness": 5.0,
+    "explosion_resistance": 1200.0,
+    "requires_tool": true,
+    "occludes": false,
+    "sounds": "minecraft:iron_block"
+  },
+  "connects_to": "#sfm:cable_connects",
+  "thickness": 6.0,
+  "item": true
+}

@@ -1,0 +1,3973 @@
+{
+  "processors": [
+    {
+      "direction": "down",
+      "original_replaced_block": {
+        "id": "minecraft:chiseled_deepslate"
+      },
+      "pillar_length": 128,
+      "pillar_state_randomizer": {
+        "default": {
+          "id": "minecraft:deepslate"
+        },
+        "entries": [
+          {
+            "block": {
+              "id": "minecraft:magma_block"
+            },
+            "max_y": 32,
+            "probability": 0.35
+          },
+          {
+            "block": {
+              "id": "minecraft:cobbled_deepslate"
+            },
+            "probability": 0.2
+          }
+        ]
+      },
+      "pillar_trigger_and_replacements": [
+        {
+          "replacement": {
+            "id": "minecraft:deepslate"
+          },
+          "trigger": {
+            "id": "minecraft:orange_stained_glass"
+          }
+        }
+      ],
+      "processor_type": "horizon:pillar"
+    },
+    {
+      "max_nearby_entities": 6,
+      "max_spawn_delay": 800,
+      "min_spawn_delay": 200,
+      "mobs": [
+        {
+          "entity": {
+            "id": "minecraft:wither_skeleton"
+          },
+          "weight": 3.0
+        },
+        {
+          "entity": {
+            "id": "minecraft:skeleton"
+          },
+          "weight": 2.0
+        }
+      ],
+      "processor_type": "horizon:spawner_mobs",
+      "required_player_range": 16,
+      "spawn_count": 4,
+      "spawn_range": 4
+    },
+    {
+      "processor_type": "minecraft:rule",
+      "rules": [
+        {
+          "input_predicate": {
+            "predicate_type": "minecraft:blockstate_match",
+            "block_state": {
+              "id": "minecraft:spawner"
+            }
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:spawner"
+          },
+          "block_entity_modifier": {
+            "type": "horizon:edit",
+            "remove": [],
+            "data": {
+              "id": "minecraft:mob_spawner"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "processor_type": "minecraft:rule",
+      "rules": [
+        {
+          "block_entity_modifier": {
+            "data": {
+              "normal_config": {
+                "loot_tables_to_eject": [
+                  {
+                    "data": "mns:spawners/large_arena/trial_reward_key",
+                    "weight": 1
+                  }
+                ],
+                "simultaneous_mobs": 2.0,
+                "simultaneous_mobs_added_per_player": 1.0,
+                "spawn_potentials": [
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:iron_sword"
+                          }
+                        },
+                        "id": "minecraft:wither_skeleton"
+                      }
+                    },
+                    "weight": 3
+                  },
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:bow"
+                          }
+                        },
+                        "id": "minecraft:skeleton"
+                      }
+                    },
+                    "weight": 2
+                  }
+                ],
+                "ticks_between_spawn": 40,
+                "total_mobs": 7.0,
+                "total_mobs_added_per_player": 2.0
+              },
+              "ominous_config": {
+                "loot_tables_to_eject": [
+                  {
+                    "data": "mns:spawners/large_arena/trial_reward_key_ominous",
+                    "weight": 1
+                  }
+                ],
+                "simultaneous_mobs": 3.0,
+                "simultaneous_mobs_added_per_player": 1.0,
+                "spawn_potentials": [
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:iron_sword"
+                          }
+                        },
+                        "id": "minecraft:wither_skeleton"
+                      }
+                    },
+                    "weight": 3
+                  },
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:bow"
+                          }
+                        },
+                        "id": "minecraft:skeleton"
+                      }
+                    },
+                    "weight": 2
+                  }
+                ],
+                "ticks_between_spawn": 30,
+                "total_mobs": 10.0,
+                "total_mobs_added_per_player": 2.0
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data",
+              "spawn_data",
+              "cooldown_end_at_tick",
+              "next_mob_spawns_at"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:trial_spawner",
+              "properties": {
+                "ominous": "false",
+                "trial_spawner_state": "inactive"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:trial_spawner",
+            "properties": {
+              "ominous": "false",
+              "trial_spawner_state": "inactive"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "normal_config": {
+                "loot_tables_to_eject": [
+                  {
+                    "data": "mns:spawners/large_arena/trial_reward_key",
+                    "weight": 1
+                  }
+                ],
+                "simultaneous_mobs": 2.0,
+                "simultaneous_mobs_added_per_player": 1.0,
+                "spawn_potentials": [
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:iron_sword"
+                          }
+                        },
+                        "id": "minecraft:wither_skeleton"
+                      }
+                    },
+                    "weight": 3
+                  },
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:bow"
+                          }
+                        },
+                        "id": "minecraft:skeleton"
+                      }
+                    },
+                    "weight": 2
+                  }
+                ],
+                "ticks_between_spawn": 40,
+                "total_mobs": 7.0,
+                "total_mobs_added_per_player": 2.0
+              },
+              "ominous_config": {
+                "loot_tables_to_eject": [
+                  {
+                    "data": "mns:spawners/large_arena/trial_reward_key_ominous",
+                    "weight": 1
+                  }
+                ],
+                "simultaneous_mobs": 3.0,
+                "simultaneous_mobs_added_per_player": 1.0,
+                "spawn_potentials": [
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:iron_sword"
+                          }
+                        },
+                        "id": "minecraft:wither_skeleton"
+                      }
+                    },
+                    "weight": 3
+                  },
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:bow"
+                          }
+                        },
+                        "id": "minecraft:skeleton"
+                      }
+                    },
+                    "weight": 2
+                  }
+                ],
+                "ticks_between_spawn": 30,
+                "total_mobs": 10.0,
+                "total_mobs_added_per_player": 2.0
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data",
+              "spawn_data",
+              "cooldown_end_at_tick",
+              "next_mob_spawns_at"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:trial_spawner",
+              "properties": {
+                "ominous": "true",
+                "trial_spawner_state": "inactive"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:trial_spawner",
+            "properties": {
+              "ominous": "true",
+              "trial_spawner_state": "inactive"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "normal_config": {
+                "loot_tables_to_eject": [
+                  {
+                    "data": "mns:spawners/large_arena/trial_reward_key",
+                    "weight": 1
+                  }
+                ],
+                "simultaneous_mobs": 2.0,
+                "simultaneous_mobs_added_per_player": 1.0,
+                "spawn_potentials": [
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:iron_sword"
+                          }
+                        },
+                        "id": "minecraft:wither_skeleton"
+                      }
+                    },
+                    "weight": 3
+                  },
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:bow"
+                          }
+                        },
+                        "id": "minecraft:skeleton"
+                      }
+                    },
+                    "weight": 2
+                  }
+                ],
+                "ticks_between_spawn": 40,
+                "total_mobs": 7.0,
+                "total_mobs_added_per_player": 2.0
+              },
+              "ominous_config": {
+                "loot_tables_to_eject": [
+                  {
+                    "data": "mns:spawners/large_arena/trial_reward_key_ominous",
+                    "weight": 1
+                  }
+                ],
+                "simultaneous_mobs": 3.0,
+                "simultaneous_mobs_added_per_player": 1.0,
+                "spawn_potentials": [
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:iron_sword"
+                          }
+                        },
+                        "id": "minecraft:wither_skeleton"
+                      }
+                    },
+                    "weight": 3
+                  },
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:bow"
+                          }
+                        },
+                        "id": "minecraft:skeleton"
+                      }
+                    },
+                    "weight": 2
+                  }
+                ],
+                "ticks_between_spawn": 30,
+                "total_mobs": 10.0,
+                "total_mobs_added_per_player": 2.0
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data",
+              "spawn_data",
+              "cooldown_end_at_tick",
+              "next_mob_spawns_at"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:trial_spawner",
+              "properties": {
+                "ominous": "false",
+                "trial_spawner_state": "waiting_for_players"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:trial_spawner",
+            "properties": {
+              "ominous": "false",
+              "trial_spawner_state": "waiting_for_players"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "normal_config": {
+                "loot_tables_to_eject": [
+                  {
+                    "data": "mns:spawners/large_arena/trial_reward_key",
+                    "weight": 1
+                  }
+                ],
+                "simultaneous_mobs": 2.0,
+                "simultaneous_mobs_added_per_player": 1.0,
+                "spawn_potentials": [
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:iron_sword"
+                          }
+                        },
+                        "id": "minecraft:wither_skeleton"
+                      }
+                    },
+                    "weight": 3
+                  },
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:bow"
+                          }
+                        },
+                        "id": "minecraft:skeleton"
+                      }
+                    },
+                    "weight": 2
+                  }
+                ],
+                "ticks_between_spawn": 40,
+                "total_mobs": 7.0,
+                "total_mobs_added_per_player": 2.0
+              },
+              "ominous_config": {
+                "loot_tables_to_eject": [
+                  {
+                    "data": "mns:spawners/large_arena/trial_reward_key_ominous",
+                    "weight": 1
+                  }
+                ],
+                "simultaneous_mobs": 3.0,
+                "simultaneous_mobs_added_per_player": 1.0,
+                "spawn_potentials": [
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:iron_sword"
+                          }
+                        },
+                        "id": "minecraft:wither_skeleton"
+                      }
+                    },
+                    "weight": 3
+                  },
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:bow"
+                          }
+                        },
+                        "id": "minecraft:skeleton"
+                      }
+                    },
+                    "weight": 2
+                  }
+                ],
+                "ticks_between_spawn": 30,
+                "total_mobs": 10.0,
+                "total_mobs_added_per_player": 2.0
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data",
+              "spawn_data",
+              "cooldown_end_at_tick",
+              "next_mob_spawns_at"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:trial_spawner",
+              "properties": {
+                "ominous": "true",
+                "trial_spawner_state": "waiting_for_players"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:trial_spawner",
+            "properties": {
+              "ominous": "true",
+              "trial_spawner_state": "waiting_for_players"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "normal_config": {
+                "loot_tables_to_eject": [
+                  {
+                    "data": "mns:spawners/large_arena/trial_reward_key",
+                    "weight": 1
+                  }
+                ],
+                "simultaneous_mobs": 2.0,
+                "simultaneous_mobs_added_per_player": 1.0,
+                "spawn_potentials": [
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:iron_sword"
+                          }
+                        },
+                        "id": "minecraft:wither_skeleton"
+                      }
+                    },
+                    "weight": 3
+                  },
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:bow"
+                          }
+                        },
+                        "id": "minecraft:skeleton"
+                      }
+                    },
+                    "weight": 2
+                  }
+                ],
+                "ticks_between_spawn": 40,
+                "total_mobs": 7.0,
+                "total_mobs_added_per_player": 2.0
+              },
+              "ominous_config": {
+                "loot_tables_to_eject": [
+                  {
+                    "data": "mns:spawners/large_arena/trial_reward_key_ominous",
+                    "weight": 1
+                  }
+                ],
+                "simultaneous_mobs": 3.0,
+                "simultaneous_mobs_added_per_player": 1.0,
+                "spawn_potentials": [
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:iron_sword"
+                          }
+                        },
+                        "id": "minecraft:wither_skeleton"
+                      }
+                    },
+                    "weight": 3
+                  },
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:bow"
+                          }
+                        },
+                        "id": "minecraft:skeleton"
+                      }
+                    },
+                    "weight": 2
+                  }
+                ],
+                "ticks_between_spawn": 30,
+                "total_mobs": 10.0,
+                "total_mobs_added_per_player": 2.0
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data",
+              "spawn_data",
+              "cooldown_end_at_tick",
+              "next_mob_spawns_at"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:trial_spawner",
+              "properties": {
+                "ominous": "false",
+                "trial_spawner_state": "active"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:trial_spawner",
+            "properties": {
+              "ominous": "false",
+              "trial_spawner_state": "active"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "normal_config": {
+                "loot_tables_to_eject": [
+                  {
+                    "data": "mns:spawners/large_arena/trial_reward_key",
+                    "weight": 1
+                  }
+                ],
+                "simultaneous_mobs": 2.0,
+                "simultaneous_mobs_added_per_player": 1.0,
+                "spawn_potentials": [
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:iron_sword"
+                          }
+                        },
+                        "id": "minecraft:wither_skeleton"
+                      }
+                    },
+                    "weight": 3
+                  },
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:bow"
+                          }
+                        },
+                        "id": "minecraft:skeleton"
+                      }
+                    },
+                    "weight": 2
+                  }
+                ],
+                "ticks_between_spawn": 40,
+                "total_mobs": 7.0,
+                "total_mobs_added_per_player": 2.0
+              },
+              "ominous_config": {
+                "loot_tables_to_eject": [
+                  {
+                    "data": "mns:spawners/large_arena/trial_reward_key_ominous",
+                    "weight": 1
+                  }
+                ],
+                "simultaneous_mobs": 3.0,
+                "simultaneous_mobs_added_per_player": 1.0,
+                "spawn_potentials": [
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:iron_sword"
+                          }
+                        },
+                        "id": "minecraft:wither_skeleton"
+                      }
+                    },
+                    "weight": 3
+                  },
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:bow"
+                          }
+                        },
+                        "id": "minecraft:skeleton"
+                      }
+                    },
+                    "weight": 2
+                  }
+                ],
+                "ticks_between_spawn": 30,
+                "total_mobs": 10.0,
+                "total_mobs_added_per_player": 2.0
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data",
+              "spawn_data",
+              "cooldown_end_at_tick",
+              "next_mob_spawns_at"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:trial_spawner",
+              "properties": {
+                "ominous": "true",
+                "trial_spawner_state": "active"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:trial_spawner",
+            "properties": {
+              "ominous": "true",
+              "trial_spawner_state": "active"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "normal_config": {
+                "loot_tables_to_eject": [
+                  {
+                    "data": "mns:spawners/large_arena/trial_reward_key",
+                    "weight": 1
+                  }
+                ],
+                "simultaneous_mobs": 2.0,
+                "simultaneous_mobs_added_per_player": 1.0,
+                "spawn_potentials": [
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:iron_sword"
+                          }
+                        },
+                        "id": "minecraft:wither_skeleton"
+                      }
+                    },
+                    "weight": 3
+                  },
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:bow"
+                          }
+                        },
+                        "id": "minecraft:skeleton"
+                      }
+                    },
+                    "weight": 2
+                  }
+                ],
+                "ticks_between_spawn": 40,
+                "total_mobs": 7.0,
+                "total_mobs_added_per_player": 2.0
+              },
+              "ominous_config": {
+                "loot_tables_to_eject": [
+                  {
+                    "data": "mns:spawners/large_arena/trial_reward_key_ominous",
+                    "weight": 1
+                  }
+                ],
+                "simultaneous_mobs": 3.0,
+                "simultaneous_mobs_added_per_player": 1.0,
+                "spawn_potentials": [
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:iron_sword"
+                          }
+                        },
+                        "id": "minecraft:wither_skeleton"
+                      }
+                    },
+                    "weight": 3
+                  },
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:bow"
+                          }
+                        },
+                        "id": "minecraft:skeleton"
+                      }
+                    },
+                    "weight": 2
+                  }
+                ],
+                "ticks_between_spawn": 30,
+                "total_mobs": 10.0,
+                "total_mobs_added_per_player": 2.0
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data",
+              "spawn_data",
+              "cooldown_end_at_tick",
+              "next_mob_spawns_at"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:trial_spawner",
+              "properties": {
+                "ominous": "false",
+                "trial_spawner_state": "waiting_for_reward_ejection"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:trial_spawner",
+            "properties": {
+              "ominous": "false",
+              "trial_spawner_state": "waiting_for_reward_ejection"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "normal_config": {
+                "loot_tables_to_eject": [
+                  {
+                    "data": "mns:spawners/large_arena/trial_reward_key",
+                    "weight": 1
+                  }
+                ],
+                "simultaneous_mobs": 2.0,
+                "simultaneous_mobs_added_per_player": 1.0,
+                "spawn_potentials": [
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:iron_sword"
+                          }
+                        },
+                        "id": "minecraft:wither_skeleton"
+                      }
+                    },
+                    "weight": 3
+                  },
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:bow"
+                          }
+                        },
+                        "id": "minecraft:skeleton"
+                      }
+                    },
+                    "weight": 2
+                  }
+                ],
+                "ticks_between_spawn": 40,
+                "total_mobs": 7.0,
+                "total_mobs_added_per_player": 2.0
+              },
+              "ominous_config": {
+                "loot_tables_to_eject": [
+                  {
+                    "data": "mns:spawners/large_arena/trial_reward_key_ominous",
+                    "weight": 1
+                  }
+                ],
+                "simultaneous_mobs": 3.0,
+                "simultaneous_mobs_added_per_player": 1.0,
+                "spawn_potentials": [
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:iron_sword"
+                          }
+                        },
+                        "id": "minecraft:wither_skeleton"
+                      }
+                    },
+                    "weight": 3
+                  },
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:bow"
+                          }
+                        },
+                        "id": "minecraft:skeleton"
+                      }
+                    },
+                    "weight": 2
+                  }
+                ],
+                "ticks_between_spawn": 30,
+                "total_mobs": 10.0,
+                "total_mobs_added_per_player": 2.0
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data",
+              "spawn_data",
+              "cooldown_end_at_tick",
+              "next_mob_spawns_at"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:trial_spawner",
+              "properties": {
+                "ominous": "true",
+                "trial_spawner_state": "waiting_for_reward_ejection"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:trial_spawner",
+            "properties": {
+              "ominous": "true",
+              "trial_spawner_state": "waiting_for_reward_ejection"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "normal_config": {
+                "loot_tables_to_eject": [
+                  {
+                    "data": "mns:spawners/large_arena/trial_reward_key",
+                    "weight": 1
+                  }
+                ],
+                "simultaneous_mobs": 2.0,
+                "simultaneous_mobs_added_per_player": 1.0,
+                "spawn_potentials": [
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:iron_sword"
+                          }
+                        },
+                        "id": "minecraft:wither_skeleton"
+                      }
+                    },
+                    "weight": 3
+                  },
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:bow"
+                          }
+                        },
+                        "id": "minecraft:skeleton"
+                      }
+                    },
+                    "weight": 2
+                  }
+                ],
+                "ticks_between_spawn": 40,
+                "total_mobs": 7.0,
+                "total_mobs_added_per_player": 2.0
+              },
+              "ominous_config": {
+                "loot_tables_to_eject": [
+                  {
+                    "data": "mns:spawners/large_arena/trial_reward_key_ominous",
+                    "weight": 1
+                  }
+                ],
+                "simultaneous_mobs": 3.0,
+                "simultaneous_mobs_added_per_player": 1.0,
+                "spawn_potentials": [
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:iron_sword"
+                          }
+                        },
+                        "id": "minecraft:wither_skeleton"
+                      }
+                    },
+                    "weight": 3
+                  },
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:bow"
+                          }
+                        },
+                        "id": "minecraft:skeleton"
+                      }
+                    },
+                    "weight": 2
+                  }
+                ],
+                "ticks_between_spawn": 30,
+                "total_mobs": 10.0,
+                "total_mobs_added_per_player": 2.0
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data",
+              "spawn_data",
+              "cooldown_end_at_tick",
+              "next_mob_spawns_at"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:trial_spawner",
+              "properties": {
+                "ominous": "false",
+                "trial_spawner_state": "ejecting_reward"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:trial_spawner",
+            "properties": {
+              "ominous": "false",
+              "trial_spawner_state": "ejecting_reward"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "normal_config": {
+                "loot_tables_to_eject": [
+                  {
+                    "data": "mns:spawners/large_arena/trial_reward_key",
+                    "weight": 1
+                  }
+                ],
+                "simultaneous_mobs": 2.0,
+                "simultaneous_mobs_added_per_player": 1.0,
+                "spawn_potentials": [
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:iron_sword"
+                          }
+                        },
+                        "id": "minecraft:wither_skeleton"
+                      }
+                    },
+                    "weight": 3
+                  },
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:bow"
+                          }
+                        },
+                        "id": "minecraft:skeleton"
+                      }
+                    },
+                    "weight": 2
+                  }
+                ],
+                "ticks_between_spawn": 40,
+                "total_mobs": 7.0,
+                "total_mobs_added_per_player": 2.0
+              },
+              "ominous_config": {
+                "loot_tables_to_eject": [
+                  {
+                    "data": "mns:spawners/large_arena/trial_reward_key_ominous",
+                    "weight": 1
+                  }
+                ],
+                "simultaneous_mobs": 3.0,
+                "simultaneous_mobs_added_per_player": 1.0,
+                "spawn_potentials": [
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:iron_sword"
+                          }
+                        },
+                        "id": "minecraft:wither_skeleton"
+                      }
+                    },
+                    "weight": 3
+                  },
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:bow"
+                          }
+                        },
+                        "id": "minecraft:skeleton"
+                      }
+                    },
+                    "weight": 2
+                  }
+                ],
+                "ticks_between_spawn": 30,
+                "total_mobs": 10.0,
+                "total_mobs_added_per_player": 2.0
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data",
+              "spawn_data",
+              "cooldown_end_at_tick",
+              "next_mob_spawns_at"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:trial_spawner",
+              "properties": {
+                "ominous": "true",
+                "trial_spawner_state": "ejecting_reward"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:trial_spawner",
+            "properties": {
+              "ominous": "true",
+              "trial_spawner_state": "ejecting_reward"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "normal_config": {
+                "loot_tables_to_eject": [
+                  {
+                    "data": "mns:spawners/large_arena/trial_reward_key",
+                    "weight": 1
+                  }
+                ],
+                "simultaneous_mobs": 2.0,
+                "simultaneous_mobs_added_per_player": 1.0,
+                "spawn_potentials": [
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:iron_sword"
+                          }
+                        },
+                        "id": "minecraft:wither_skeleton"
+                      }
+                    },
+                    "weight": 3
+                  },
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:bow"
+                          }
+                        },
+                        "id": "minecraft:skeleton"
+                      }
+                    },
+                    "weight": 2
+                  }
+                ],
+                "ticks_between_spawn": 40,
+                "total_mobs": 7.0,
+                "total_mobs_added_per_player": 2.0
+              },
+              "ominous_config": {
+                "loot_tables_to_eject": [
+                  {
+                    "data": "mns:spawners/large_arena/trial_reward_key_ominous",
+                    "weight": 1
+                  }
+                ],
+                "simultaneous_mobs": 3.0,
+                "simultaneous_mobs_added_per_player": 1.0,
+                "spawn_potentials": [
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:iron_sword"
+                          }
+                        },
+                        "id": "minecraft:wither_skeleton"
+                      }
+                    },
+                    "weight": 3
+                  },
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:bow"
+                          }
+                        },
+                        "id": "minecraft:skeleton"
+                      }
+                    },
+                    "weight": 2
+                  }
+                ],
+                "ticks_between_spawn": 30,
+                "total_mobs": 10.0,
+                "total_mobs_added_per_player": 2.0
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data",
+              "spawn_data",
+              "cooldown_end_at_tick",
+              "next_mob_spawns_at"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:trial_spawner",
+              "properties": {
+                "ominous": "false",
+                "trial_spawner_state": "cooldown"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:trial_spawner",
+            "properties": {
+              "ominous": "false",
+              "trial_spawner_state": "cooldown"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "normal_config": {
+                "loot_tables_to_eject": [
+                  {
+                    "data": "mns:spawners/large_arena/trial_reward_key",
+                    "weight": 1
+                  }
+                ],
+                "simultaneous_mobs": 2.0,
+                "simultaneous_mobs_added_per_player": 1.0,
+                "spawn_potentials": [
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:iron_sword"
+                          }
+                        },
+                        "id": "minecraft:wither_skeleton"
+                      }
+                    },
+                    "weight": 3
+                  },
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:bow"
+                          }
+                        },
+                        "id": "minecraft:skeleton"
+                      }
+                    },
+                    "weight": 2
+                  }
+                ],
+                "ticks_between_spawn": 40,
+                "total_mobs": 7.0,
+                "total_mobs_added_per_player": 2.0
+              },
+              "ominous_config": {
+                "loot_tables_to_eject": [
+                  {
+                    "data": "mns:spawners/large_arena/trial_reward_key_ominous",
+                    "weight": 1
+                  }
+                ],
+                "simultaneous_mobs": 3.0,
+                "simultaneous_mobs_added_per_player": 1.0,
+                "spawn_potentials": [
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:iron_sword"
+                          }
+                        },
+                        "id": "minecraft:wither_skeleton"
+                      }
+                    },
+                    "weight": 3
+                  },
+                  {
+                    "data": {
+                      "entity": {
+                        "drop_chances": {
+                          "chest": 0.02,
+                          "feet": 0.02,
+                          "head": 0.02,
+                          "legs": 0.02,
+                          "mainhand": 0.05,
+                          "offhand": 0.0
+                        },
+                        "equipment": {
+                          "chest": {
+                            "count": 1,
+                            "id": "minecraft:iron_chestplate"
+                          },
+                          "feet": {
+                            "count": 1,
+                            "id": "minecraft:iron_boots"
+                          },
+                          "head": {
+                            "count": 1,
+                            "id": "minecraft:iron_helmet"
+                          },
+                          "legs": {
+                            "count": 1,
+                            "id": "minecraft:iron_leggings"
+                          },
+                          "mainhand": {
+                            "count": 1,
+                            "id": "minecraft:bow"
+                          }
+                        },
+                        "id": "minecraft:skeleton"
+                      }
+                    },
+                    "weight": 2
+                  }
+                ],
+                "ticks_between_spawn": 30,
+                "total_mobs": 10.0,
+                "total_mobs_added_per_player": 2.0
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data",
+              "spawn_data",
+              "cooldown_end_at_tick",
+              "next_mob_spawns_at"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:trial_spawner",
+              "properties": {
+                "ominous": "true",
+                "trial_spawner_state": "cooldown"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:trial_spawner",
+            "properties": {
+              "ominous": "true",
+              "trial_spawner_state": "cooldown"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "processor_type": "minecraft:rule",
+      "rules": [
+        {
+          "block_entity_modifier": {
+            "data": {
+              "config": {
+                "key_item": {
+                  "count": 1,
+                  "id": "minecraft:trial_key"
+                },
+                "loot_table": "mns:vaults/large_arena/main"
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:vault",
+              "properties": {
+                "facing": "north",
+                "ominous": "false",
+                "vault_state": "inactive"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:vault",
+            "properties": {
+              "facing": "north",
+              "ominous": "false",
+              "vault_state": "inactive"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "config": {
+                "key_item": {
+                  "count": 1,
+                  "id": "minecraft:ominous_trial_key"
+                },
+                "loot_table": "mns:vaults/large_arena/main_ominous"
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:vault",
+              "properties": {
+                "facing": "north",
+                "ominous": "true",
+                "vault_state": "inactive"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:vault",
+            "properties": {
+              "facing": "north",
+              "ominous": "true",
+              "vault_state": "inactive"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "config": {
+                "key_item": {
+                  "count": 1,
+                  "id": "minecraft:trial_key"
+                },
+                "loot_table": "mns:vaults/large_arena/main"
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:vault",
+              "properties": {
+                "facing": "north",
+                "ominous": "false",
+                "vault_state": "active"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:vault",
+            "properties": {
+              "facing": "north",
+              "ominous": "false",
+              "vault_state": "active"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "config": {
+                "key_item": {
+                  "count": 1,
+                  "id": "minecraft:ominous_trial_key"
+                },
+                "loot_table": "mns:vaults/large_arena/main_ominous"
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:vault",
+              "properties": {
+                "facing": "north",
+                "ominous": "true",
+                "vault_state": "active"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:vault",
+            "properties": {
+              "facing": "north",
+              "ominous": "true",
+              "vault_state": "active"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "config": {
+                "key_item": {
+                  "count": 1,
+                  "id": "minecraft:trial_key"
+                },
+                "loot_table": "mns:vaults/large_arena/main"
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:vault",
+              "properties": {
+                "facing": "north",
+                "ominous": "false",
+                "vault_state": "unlocking"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:vault",
+            "properties": {
+              "facing": "north",
+              "ominous": "false",
+              "vault_state": "unlocking"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "config": {
+                "key_item": {
+                  "count": 1,
+                  "id": "minecraft:ominous_trial_key"
+                },
+                "loot_table": "mns:vaults/large_arena/main_ominous"
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:vault",
+              "properties": {
+                "facing": "north",
+                "ominous": "true",
+                "vault_state": "unlocking"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:vault",
+            "properties": {
+              "facing": "north",
+              "ominous": "true",
+              "vault_state": "unlocking"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "config": {
+                "key_item": {
+                  "count": 1,
+                  "id": "minecraft:trial_key"
+                },
+                "loot_table": "mns:vaults/large_arena/main"
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:vault",
+              "properties": {
+                "facing": "north",
+                "ominous": "false",
+                "vault_state": "ejecting"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:vault",
+            "properties": {
+              "facing": "north",
+              "ominous": "false",
+              "vault_state": "ejecting"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "config": {
+                "key_item": {
+                  "count": 1,
+                  "id": "minecraft:ominous_trial_key"
+                },
+                "loot_table": "mns:vaults/large_arena/main_ominous"
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:vault",
+              "properties": {
+                "facing": "north",
+                "ominous": "true",
+                "vault_state": "ejecting"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:vault",
+            "properties": {
+              "facing": "north",
+              "ominous": "true",
+              "vault_state": "ejecting"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "config": {
+                "key_item": {
+                  "count": 1,
+                  "id": "minecraft:trial_key"
+                },
+                "loot_table": "mns:vaults/large_arena/main"
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:vault",
+              "properties": {
+                "facing": "south",
+                "ominous": "false",
+                "vault_state": "inactive"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:vault",
+            "properties": {
+              "facing": "south",
+              "ominous": "false",
+              "vault_state": "inactive"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "config": {
+                "key_item": {
+                  "count": 1,
+                  "id": "minecraft:ominous_trial_key"
+                },
+                "loot_table": "mns:vaults/large_arena/main_ominous"
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:vault",
+              "properties": {
+                "facing": "south",
+                "ominous": "true",
+                "vault_state": "inactive"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:vault",
+            "properties": {
+              "facing": "south",
+              "ominous": "true",
+              "vault_state": "inactive"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "config": {
+                "key_item": {
+                  "count": 1,
+                  "id": "minecraft:trial_key"
+                },
+                "loot_table": "mns:vaults/large_arena/main"
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:vault",
+              "properties": {
+                "facing": "south",
+                "ominous": "false",
+                "vault_state": "active"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:vault",
+            "properties": {
+              "facing": "south",
+              "ominous": "false",
+              "vault_state": "active"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "config": {
+                "key_item": {
+                  "count": 1,
+                  "id": "minecraft:ominous_trial_key"
+                },
+                "loot_table": "mns:vaults/large_arena/main_ominous"
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:vault",
+              "properties": {
+                "facing": "south",
+                "ominous": "true",
+                "vault_state": "active"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:vault",
+            "properties": {
+              "facing": "south",
+              "ominous": "true",
+              "vault_state": "active"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "config": {
+                "key_item": {
+                  "count": 1,
+                  "id": "minecraft:trial_key"
+                },
+                "loot_table": "mns:vaults/large_arena/main"
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:vault",
+              "properties": {
+                "facing": "south",
+                "ominous": "false",
+                "vault_state": "unlocking"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:vault",
+            "properties": {
+              "facing": "south",
+              "ominous": "false",
+              "vault_state": "unlocking"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "config": {
+                "key_item": {
+                  "count": 1,
+                  "id": "minecraft:ominous_trial_key"
+                },
+                "loot_table": "mns:vaults/large_arena/main_ominous"
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:vault",
+              "properties": {
+                "facing": "south",
+                "ominous": "true",
+                "vault_state": "unlocking"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:vault",
+            "properties": {
+              "facing": "south",
+              "ominous": "true",
+              "vault_state": "unlocking"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "config": {
+                "key_item": {
+                  "count": 1,
+                  "id": "minecraft:trial_key"
+                },
+                "loot_table": "mns:vaults/large_arena/main"
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:vault",
+              "properties": {
+                "facing": "south",
+                "ominous": "false",
+                "vault_state": "ejecting"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:vault",
+            "properties": {
+              "facing": "south",
+              "ominous": "false",
+              "vault_state": "ejecting"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "config": {
+                "key_item": {
+                  "count": 1,
+                  "id": "minecraft:ominous_trial_key"
+                },
+                "loot_table": "mns:vaults/large_arena/main_ominous"
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:vault",
+              "properties": {
+                "facing": "south",
+                "ominous": "true",
+                "vault_state": "ejecting"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:vault",
+            "properties": {
+              "facing": "south",
+              "ominous": "true",
+              "vault_state": "ejecting"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "config": {
+                "key_item": {
+                  "count": 1,
+                  "id": "minecraft:trial_key"
+                },
+                "loot_table": "mns:vaults/large_arena/main"
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:vault",
+              "properties": {
+                "facing": "west",
+                "ominous": "false",
+                "vault_state": "inactive"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:vault",
+            "properties": {
+              "facing": "west",
+              "ominous": "false",
+              "vault_state": "inactive"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "config": {
+                "key_item": {
+                  "count": 1,
+                  "id": "minecraft:ominous_trial_key"
+                },
+                "loot_table": "mns:vaults/large_arena/main_ominous"
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:vault",
+              "properties": {
+                "facing": "west",
+                "ominous": "true",
+                "vault_state": "inactive"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:vault",
+            "properties": {
+              "facing": "west",
+              "ominous": "true",
+              "vault_state": "inactive"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "config": {
+                "key_item": {
+                  "count": 1,
+                  "id": "minecraft:trial_key"
+                },
+                "loot_table": "mns:vaults/large_arena/main"
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:vault",
+              "properties": {
+                "facing": "west",
+                "ominous": "false",
+                "vault_state": "active"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:vault",
+            "properties": {
+              "facing": "west",
+              "ominous": "false",
+              "vault_state": "active"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "config": {
+                "key_item": {
+                  "count": 1,
+                  "id": "minecraft:ominous_trial_key"
+                },
+                "loot_table": "mns:vaults/large_arena/main_ominous"
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:vault",
+              "properties": {
+                "facing": "west",
+                "ominous": "true",
+                "vault_state": "active"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:vault",
+            "properties": {
+              "facing": "west",
+              "ominous": "true",
+              "vault_state": "active"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "config": {
+                "key_item": {
+                  "count": 1,
+                  "id": "minecraft:trial_key"
+                },
+                "loot_table": "mns:vaults/large_arena/main"
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:vault",
+              "properties": {
+                "facing": "west",
+                "ominous": "false",
+                "vault_state": "unlocking"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:vault",
+            "properties": {
+              "facing": "west",
+              "ominous": "false",
+              "vault_state": "unlocking"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "config": {
+                "key_item": {
+                  "count": 1,
+                  "id": "minecraft:ominous_trial_key"
+                },
+                "loot_table": "mns:vaults/large_arena/main_ominous"
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:vault",
+              "properties": {
+                "facing": "west",
+                "ominous": "true",
+                "vault_state": "unlocking"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:vault",
+            "properties": {
+              "facing": "west",
+              "ominous": "true",
+              "vault_state": "unlocking"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "config": {
+                "key_item": {
+                  "count": 1,
+                  "id": "minecraft:trial_key"
+                },
+                "loot_table": "mns:vaults/large_arena/main"
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:vault",
+              "properties": {
+                "facing": "west",
+                "ominous": "false",
+                "vault_state": "ejecting"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:vault",
+            "properties": {
+              "facing": "west",
+              "ominous": "false",
+              "vault_state": "ejecting"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "config": {
+                "key_item": {
+                  "count": 1,
+                  "id": "minecraft:ominous_trial_key"
+                },
+                "loot_table": "mns:vaults/large_arena/main_ominous"
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:vault",
+              "properties": {
+                "facing": "west",
+                "ominous": "true",
+                "vault_state": "ejecting"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:vault",
+            "properties": {
+              "facing": "west",
+              "ominous": "true",
+              "vault_state": "ejecting"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "config": {
+                "key_item": {
+                  "count": 1,
+                  "id": "minecraft:trial_key"
+                },
+                "loot_table": "mns:vaults/large_arena/main"
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:vault",
+              "properties": {
+                "facing": "east",
+                "ominous": "false",
+                "vault_state": "inactive"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:vault",
+            "properties": {
+              "facing": "east",
+              "ominous": "false",
+              "vault_state": "inactive"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "config": {
+                "key_item": {
+                  "count": 1,
+                  "id": "minecraft:ominous_trial_key"
+                },
+                "loot_table": "mns:vaults/large_arena/main_ominous"
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:vault",
+              "properties": {
+                "facing": "east",
+                "ominous": "true",
+                "vault_state": "inactive"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:vault",
+            "properties": {
+              "facing": "east",
+              "ominous": "true",
+              "vault_state": "inactive"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "config": {
+                "key_item": {
+                  "count": 1,
+                  "id": "minecraft:trial_key"
+                },
+                "loot_table": "mns:vaults/large_arena/main"
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:vault",
+              "properties": {
+                "facing": "east",
+                "ominous": "false",
+                "vault_state": "active"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:vault",
+            "properties": {
+              "facing": "east",
+              "ominous": "false",
+              "vault_state": "active"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "config": {
+                "key_item": {
+                  "count": 1,
+                  "id": "minecraft:ominous_trial_key"
+                },
+                "loot_table": "mns:vaults/large_arena/main_ominous"
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:vault",
+              "properties": {
+                "facing": "east",
+                "ominous": "true",
+                "vault_state": "active"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:vault",
+            "properties": {
+              "facing": "east",
+              "ominous": "true",
+              "vault_state": "active"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "config": {
+                "key_item": {
+                  "count": 1,
+                  "id": "minecraft:trial_key"
+                },
+                "loot_table": "mns:vaults/large_arena/main"
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:vault",
+              "properties": {
+                "facing": "east",
+                "ominous": "false",
+                "vault_state": "unlocking"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:vault",
+            "properties": {
+              "facing": "east",
+              "ominous": "false",
+              "vault_state": "unlocking"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "config": {
+                "key_item": {
+                  "count": 1,
+                  "id": "minecraft:ominous_trial_key"
+                },
+                "loot_table": "mns:vaults/large_arena/main_ominous"
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:vault",
+              "properties": {
+                "facing": "east",
+                "ominous": "true",
+                "vault_state": "unlocking"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:vault",
+            "properties": {
+              "facing": "east",
+              "ominous": "true",
+              "vault_state": "unlocking"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "config": {
+                "key_item": {
+                  "count": 1,
+                  "id": "minecraft:trial_key"
+                },
+                "loot_table": "mns:vaults/large_arena/main"
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:vault",
+              "properties": {
+                "facing": "east",
+                "ominous": "false",
+                "vault_state": "ejecting"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:vault",
+            "properties": {
+              "facing": "east",
+              "ominous": "false",
+              "vault_state": "ejecting"
+            }
+          }
+        },
+        {
+          "block_entity_modifier": {
+            "data": {
+              "config": {
+                "key_item": {
+                  "count": 1,
+                  "id": "minecraft:ominous_trial_key"
+                },
+                "loot_table": "mns:vaults/large_arena/main_ominous"
+              }
+            },
+            "remove": [
+              "server_data",
+              "shared_data"
+            ],
+            "type": "horizon:edit"
+          },
+          "input_predicate": {
+            "block_state": {
+              "id": "minecraft:vault",
+              "properties": {
+                "facing": "east",
+                "ominous": "true",
+                "vault_state": "ejecting"
+              }
+            },
+            "predicate_type": "minecraft:blockstate_match"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:vault",
+            "properties": {
+              "facing": "east",
+              "ominous": "true",
+              "vault_state": "ejecting"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

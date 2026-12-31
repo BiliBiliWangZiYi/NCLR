@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "allthemodium:ancient_stone",
+    "minecraft:vine"
+  ],
+  "result": {
+    "id": "allthemodium:ancient_mossy_stone",
+    "count": 1
+  }
+}

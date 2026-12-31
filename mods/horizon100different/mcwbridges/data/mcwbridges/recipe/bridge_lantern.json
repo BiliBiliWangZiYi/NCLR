@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "FF"
+  ],
+  "key": {
+    "F": "minecraft:lantern"
+  },
+  "result": {
+    "count": 2,
+    "id": "mcwbridges:bridge_lantern"
+  }
+}

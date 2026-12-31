@@ -1,0 +1,6 @@
+{
+  "type": "sfm:printing_press",
+  "form": "sfm:disk",
+  "ink": "minecraft:black_dye",
+  "paper": "sfm:disk"
+}

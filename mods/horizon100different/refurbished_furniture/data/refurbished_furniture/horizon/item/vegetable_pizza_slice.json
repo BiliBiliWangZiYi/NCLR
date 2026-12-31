@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:bread",
+  "components": {
+    "minecraft:food": {
+      "nutrition": 5,
+      "saturation": 8.0
+    }
+  }
+}

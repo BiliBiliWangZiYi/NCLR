@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "top": "mysticalautomation:block/machine_side",
+    "front": "mysticalautomation:block/infuser_front_on",
+    "side": "mysticalautomation:block/machine_side"
+  }
+}

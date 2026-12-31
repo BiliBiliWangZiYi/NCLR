@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:loblolly_pine_planks"
+  },
+  "result": {
+    "id": "productivetrees:loblolly_pine_stairs",
+    "count": 4
+  }
+}

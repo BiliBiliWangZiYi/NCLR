@@ -1,0 +1,8 @@
+{
+  "parent": "block/cube_bottom_top",
+  "textures": {
+    "bottom": "block/sandstone_bottom",
+    "top": "dawnoftime_jp:block/ochre_roof_tiles",
+    "side": "dawnoftime_jp:block/sandstone_bot_ochre_roof_tiles_top"
+  }
+}

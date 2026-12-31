@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "comforts:hammock",
+  "key": {
+    "#": "minecraft:magenta_wool",
+    "S": "minecraft:string",
+    "X": "minecraft:stick"
+  },
+  "pattern": [
+    " X ",
+    "S#S",
+    " X "
+  ],
+  "result": {
+    "count": 1,
+    "id": "comforts:magenta_hammock_bed"
+  }
+}

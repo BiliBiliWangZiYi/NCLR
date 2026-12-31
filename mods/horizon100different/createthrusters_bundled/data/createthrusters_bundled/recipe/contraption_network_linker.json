@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " C ",
+    "EPE",
+    " B "
+  ],
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "E": "minecraft:ender_pearl",
+    "P": "minecraft:compass",
+    "B": "createthrusters_bundled:blackstone_alloy"
+  },
+  "result": {
+    "id": "createthrusters_bundled:contraption_network_linker",
+    "count": 1
+  }
+}

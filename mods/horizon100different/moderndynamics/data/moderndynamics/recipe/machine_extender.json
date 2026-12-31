@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "key": {
+    "b": "minecraft:iron_bars",
+    "f": "moderndynamics:fluid_pipe",
+    "i": "moderndynamics:item_pipe"
+  },
+  "pattern": [
+    "bbb",
+    "ibf",
+    "bbb"
+  ],
+  "result": {
+    "count": 4,
+    "id": "moderndynamics:machine_extender"
+  },
+  "type": "minecraft:crafting_shaped"
+}

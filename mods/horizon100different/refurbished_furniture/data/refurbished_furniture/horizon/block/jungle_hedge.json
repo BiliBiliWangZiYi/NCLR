@@ -1,0 +1,12 @@
+{
+  "template": "minecraft:oak_fence",
+  "item": true,
+  "properties": {
+    "hardness": 0.6,
+    "explosion_resistance": 0.6,
+    "sounds": "minecraft:oak_leaves",
+    "requires_tool": false,
+    "occludes": false,
+    "light": 0
+  }
+}

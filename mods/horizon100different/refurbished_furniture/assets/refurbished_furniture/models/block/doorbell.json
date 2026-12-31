@@ -1,0 +1,42 @@
+{
+  "textures": {
+    "front": "refurbished_furniture:block/doorbell_front",
+    "body": "refurbished_furniture:block/metal_light",
+    "particle": "refurbished_furniture:block/metal_light"
+  },
+  "parent": "minecraft:block/block",
+  "elements": [
+    {
+      "from": [
+        6,
+        5,
+        14
+      ],
+      "to": [
+        10,
+        11,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#front"
+        },
+        "south": {
+          "texture": "#body"
+        },
+        "east": {
+          "texture": "#body"
+        },
+        "west": {
+          "texture": "#body"
+        },
+        "up": {
+          "texture": "#body"
+        },
+        "down": {
+          "texture": "#body"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:white_poplar_log"
+  },
+  "result": {
+    "id": "productivetrees:white_poplar_wood",
+    "count": 3
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "elements": [
+    {
+      "faces": {
+        "down": {
+          "texture": "#0"
+        },
+        "east": {
+          "texture": "#1"
+        },
+        "north": {
+          "texture": "#1"
+        },
+        "south": {
+          "texture": "#1"
+        },
+        "west": {
+          "texture": "#1"
+        }
+      },
+      "from": [
+        5,
+        0,
+        5
+      ],
+      "to": [
+        11,
+        5,
+        11
+      ]
+    }
+  ],
+  "textures": {
+    "0": "moderndynamics:pipe/superconductor_cable/base",
+    "1": "moderndynamics:pipe/superconductor_cable/straight",
+    "particle": "moderndynamics:pipe/superconductor_cable/base"
+  }
+}

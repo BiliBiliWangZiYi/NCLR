@@ -1,0 +1,5 @@
+{
+  "template": "minecraft:netherite_upgrade_smithing_template",
+  "max_stack_size": 64,
+  "rarity": "rare"
+}

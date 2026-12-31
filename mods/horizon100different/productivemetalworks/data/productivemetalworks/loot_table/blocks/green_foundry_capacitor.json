@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "productivemetalworks:green_foundry_capacitor"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "productivemetalworks:blocks/green_foundry_capacitor"
+}

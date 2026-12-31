@@ -1,0 +1,9 @@
+license = "MIT"
+id = "productivetrees"
+name = "Productive Trees"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of Productive Trees (All Rights Reserved). Clean-room Rust rewrite matching ATM10 Aeronautics behavior."
+authors = ["LobsterJonn", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

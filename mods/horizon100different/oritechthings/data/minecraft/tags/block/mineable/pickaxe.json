@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "#oritechthings:addons",
+    "oritechthings:particle_accelerator_speed_sensor",
+    "oritechthings:accelerator_magnetic_field",
+    "oritechthings:infested_amethyst_block"
+  ]
+}

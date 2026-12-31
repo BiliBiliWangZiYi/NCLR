@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:sugar_maple_planks"
+  },
+  "result": {
+    "id": "productivetrees:sugar_maple_stairs",
+    "count": 4
+  }
+}

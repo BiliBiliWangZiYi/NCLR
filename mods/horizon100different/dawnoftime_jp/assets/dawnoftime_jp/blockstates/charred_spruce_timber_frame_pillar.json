@@ -1,0 +1,7 @@
+{
+    "variants": {
+        "axis=y":  { "model": "dawnoftime_jp:block/japanese/charred_spruce_timber_frame_pillar" },
+        "axis=z":   { "model": "dawnoftime_jp:block/japanese/charred_spruce_timber_frame_pillar", "x": 90 },
+        "axis=x":   { "model": "dawnoftime_jp:block/japanese/charred_spruce_timber_frame_pillar", "x": 90, "y": 90 }
+    }
+}

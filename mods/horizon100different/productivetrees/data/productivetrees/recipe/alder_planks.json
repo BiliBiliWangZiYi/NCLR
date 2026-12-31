@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "productivetrees:alder_log"
+  ],
+  "result": {
+    "id": "productivetrees:alder_planks",
+    "count": 4
+  }
+}

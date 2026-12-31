@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "createthrusters_bundled:item/processing_upgrade_haunting_t1"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "allthemodium",
+  "pattern": [
+    "a  ",
+    "aa ",
+    "aaa"
+  ],
+  "key": {
+    "a": "allthemodium:ancient_cracked_stone_bricks"
+  },
+  "result": {
+    "id": "allthemodium:ancient_cracked_stone_brick_stairs",
+    "count": 4
+  }
+}

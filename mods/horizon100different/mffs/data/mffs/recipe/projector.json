@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " D ",
+    "FFF",
+    "SBS"
+  ],
+  "key": {
+    "B": "mffs:battery",
+    "D": "minecraft:diamond_block",
+    "F": "mffs:focus_matrix",
+    "S": "#c:ingots/steel"
+  },
+  "result": {
+    "count": 1,
+    "id": "mffs:projector"
+  }
+}

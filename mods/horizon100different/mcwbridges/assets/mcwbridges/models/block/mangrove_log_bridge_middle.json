@@ -1,0 +1,7 @@
+{
+  "parent": "mcwbridges:block/tpl_bridge_middle",
+  "textures": {
+    "mat": "mcwbridges:block/mat_mangrove",
+    "particle": "mcwbridges:block/mat_mangrove"
+  }
+}

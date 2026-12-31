@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IiI",
+    "IiI",
+    "IiI"
+  ],
+  "key": {
+    "I": "dawnoftime_jp:waxed_oak_planks",
+    "i": "dawnoftime_jp:wattle_and_daub"
+  },
+  "result": {
+    "count": 6,
+    "id": "dawnoftime_jp:waxed_oak_timber_frame_pillar"
+  }
+}

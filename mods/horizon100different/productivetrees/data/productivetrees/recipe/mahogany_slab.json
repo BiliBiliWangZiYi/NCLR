@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:mahogany_planks"
+  },
+  "result": {
+    "id": "productivetrees:mahogany_slab",
+    "count": 6
+  }
+}

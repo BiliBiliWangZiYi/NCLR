@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "I I",
+    " I ",
+    "B B"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "B": "createthrusters_bundled:blackstone_alloy"
+  },
+  "result": {
+    "id": "createthrusters_bundled:claw",
+    "count": 1
+  }
+}

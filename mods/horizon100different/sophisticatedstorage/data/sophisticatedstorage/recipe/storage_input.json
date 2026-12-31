@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SGS",
+    "RBR",
+    "SPS"
+  ],
+  "key": {
+    "S": "minecraft:stone",
+    "G": "minecraft:gold_ingot",
+    "R": "minecraft:repeater",
+    "B": "sophisticatedstorage:barrel",
+    "P": "#minecraft:planks"
+  },
+  "result": {
+    "id": "sophisticatedstorage:storage_input",
+    "count": 1
+  }
+}

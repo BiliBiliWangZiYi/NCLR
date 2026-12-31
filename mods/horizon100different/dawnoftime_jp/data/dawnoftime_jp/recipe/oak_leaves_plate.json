@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "MM"
+  ],
+  "key": {
+    "M": "minecraft:oak_leaves"
+  },
+  "result": {
+    "id": "dawnoftime_jp:oak_leaves_plate",
+    "count": 4
+  }
+}

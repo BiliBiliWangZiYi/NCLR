@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "productivemetalworks:block/casting_table"
+    },
+    "facing=east": {
+      "model": "productivemetalworks:block/casting_table",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "productivemetalworks:block/casting_table",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "productivemetalworks:block/casting_table",
+      "y": 270
+    }
+  }
+}

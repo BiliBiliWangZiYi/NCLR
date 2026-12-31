@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    " D ",
+    " # ",
+    "XCX"
+  ],
+  "key": {
+    "#": "stevescarts:component_advanced_pcb",
+    "X": "stevescarts:component_simple_pcb",
+    "D": "minecraft:diamond",
+    "C": "stevescarts:module_crafter"
+  },
+  "result": {
+    "id": "stevescarts:module_advanced_crafter"
+  }
+}

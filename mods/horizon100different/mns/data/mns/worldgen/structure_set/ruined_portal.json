@@ -1,0 +1,14 @@
+{
+  "placement": {
+    "salt": 786839485,
+    "separation": 46,
+    "spacing": 50,
+    "type": "minecraft:random_spread"
+  },
+  "structures": [
+    {
+      "structure": "mns:ruined_portal",
+      "weight": 1
+    }
+  ]
+}

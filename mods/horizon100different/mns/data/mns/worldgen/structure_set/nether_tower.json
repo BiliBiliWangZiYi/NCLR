@@ -1,0 +1,14 @@
+{
+  "placement": {
+    "salt": 19046,
+    "separation": 92,
+    "spacing": 190,
+    "type": "minecraft:random_spread"
+  },
+  "structures": [
+    {
+      "structure": "mns:nether_tower",
+      "weight": 1
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "components": {
+    "minecraft:item_model": "allthearcanistgear:vibranium_robes",
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "amount": 11.0,
+        "id": "allthearcanistgear:armor.vibranium.chest",
+        "operation": "add_value",
+        "slot": "chest"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "amount": 5.0,
+        "id": "allthearcanistgear:armor_toughness.vibranium.chest",
+        "operation": "add_value",
+        "slot": "chest"
+      }
+    ]
+  },
+  "template": "minecraft:leather_chestplate"
+}

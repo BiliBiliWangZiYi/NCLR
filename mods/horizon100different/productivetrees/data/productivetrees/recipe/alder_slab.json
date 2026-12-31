@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:alder_planks"
+  },
+  "result": {
+    "id": "productivetrees:alder_slab",
+    "count": 6
+  }
+}

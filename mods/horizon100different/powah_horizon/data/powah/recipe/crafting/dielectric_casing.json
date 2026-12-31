@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "h": "powah:dielectric_rod_horizontal",
+    "i": "minecraft:iron_ingot",
+    "v": "powah:dielectric_rod"
+  },
+  "pattern": [
+    "ihi",
+    "v v",
+    "ihi"
+  ],
+  "result": {
+    "id": "powah:dielectric_casing"
+  }
+}

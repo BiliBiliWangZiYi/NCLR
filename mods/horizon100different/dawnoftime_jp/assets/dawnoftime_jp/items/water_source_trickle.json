@@ -1,0 +1,12 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "dawnoftime_jp:item/water_source_trickle",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": 4159204
+      }
+    ]
+  }
+}

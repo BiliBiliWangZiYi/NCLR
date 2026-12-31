@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=east": {
+      "model": "immersiveengineering:block/blastfurnace_preheater",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "immersiveengineering:block/blastfurnace_preheater"
+    },
+    "facing=south": {
+      "model": "immersiveengineering:block/blastfurnace_preheater",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "immersiveengineering:block/blastfurnace_preheater",
+      "y": 270
+    }
+  }
+}

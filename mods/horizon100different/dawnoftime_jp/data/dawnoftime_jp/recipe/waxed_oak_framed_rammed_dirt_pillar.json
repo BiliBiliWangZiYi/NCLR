@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IiI",
+    "IiI",
+    "IiI"
+  ],
+  "key": {
+    "I": "dawnoftime_jp:waxed_oak_planks",
+    "i": "dawnoftime_jp:rammed_dirt"
+  },
+  "result": {
+    "count": 8,
+    "id": "dawnoftime_jp:waxed_oak_framed_rammed_dirt_pillar"
+  }
+}

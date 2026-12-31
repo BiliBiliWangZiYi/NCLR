@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "###",
+    "#X#",
+    "#B#"
+  ],
+  "key": {
+    "X": "minecraft:gold_nugget",
+    "#": "minecraft:gunpowder",
+    "B": "minecraft:blue_dye"
+  },
+  "result": {
+    "id": "stevescarts:component_glistering_easter_egg"
+  }
+}

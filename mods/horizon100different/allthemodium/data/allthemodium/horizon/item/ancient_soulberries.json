@@ -1,0 +1,14 @@
+{
+  "template": "minecraft:sweet_berries",
+  "rarity": "epic",
+  "components": {
+    "minecraft:food": {
+      "nutrition": 5,
+      "saturation": 40.0,
+      "can_always_eat": true
+    },
+    "minecraft:consumable": {
+      "consume_seconds": 0.8
+    }
+  }
+}

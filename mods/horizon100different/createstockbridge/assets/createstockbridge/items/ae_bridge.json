@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "createstockbridge:block/ae_bridge"
+  }
+}

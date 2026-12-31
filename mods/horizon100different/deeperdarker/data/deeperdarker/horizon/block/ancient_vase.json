@@ -1,0 +1,67 @@
+{
+  "template": "minecraft:mangrove_roots",
+  "properties": {
+    "hardness": 2.0,
+    "explosion_resistance": 6.0,
+    "requires_tool": true,
+    "sounds": "minecraft:decorated_pot",
+    "occludes": false
+  },
+  "item": true,
+  "shapes": {
+    "default": [
+      [
+        0.1875,
+        0.0,
+        0.1875,
+        0.8125,
+        0.0625,
+        0.8125
+      ],
+      [
+        0.125,
+        0.0625,
+        0.125,
+        0.875,
+        0.8125,
+        0.875
+      ],
+      [
+        0.25,
+        0.8125,
+        0.25,
+        0.75,
+        1.0,
+        0.75
+      ]
+    ]
+  },
+  "collision_shapes": {
+    "default": [
+      [
+        0.1875,
+        0.0,
+        0.1875,
+        0.8125,
+        0.0625,
+        0.8125
+      ],
+      [
+        0.125,
+        0.0625,
+        0.125,
+        0.875,
+        0.8125,
+        0.875
+      ],
+      [
+        0.25,
+        0.8125,
+        0.25,
+        0.75,
+        1.0,
+        0.75
+      ]
+    ]
+  }
+}

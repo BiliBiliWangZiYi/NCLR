@@ -1,0 +1,8 @@
+{
+  "render_type": "minecraft:cutout",
+  "parent": "block/carpet",
+  "textures": {
+    "particle": "dawnoftime_jp:block/small_tatami_mat",
+    "wool": "dawnoftime_jp:block/small_tatami_mat"
+  }
+}

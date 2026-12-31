@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:key_lime_planks"
+  },
+  "result": {
+    "id": "productivetrees:key_lime_slab",
+    "count": 6
+  }
+}

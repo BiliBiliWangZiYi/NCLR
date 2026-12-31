@@ -1,0 +1,14 @@
+{
+  "placement": {
+    "salt": 384729103,
+    "separation": 125,
+    "spacing": 191,
+    "type": "minecraft:random_spread"
+  },
+  "structures": [
+    {
+      "structure": "mns:mega_fortress",
+      "weight": 1
+    }
+  ]
+}

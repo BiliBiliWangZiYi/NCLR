@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " D ",
+    "HBH",
+    " R "
+  ],
+  "key": {
+    "D": "minecraft:diamond_block",
+    "H": "minecraft:hopper",
+    "B": "sophisticatedstorage:blasting_upgrade",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "sophisticatedstorage:auto_blasting_upgrade",
+    "count": 1
+  }
+}

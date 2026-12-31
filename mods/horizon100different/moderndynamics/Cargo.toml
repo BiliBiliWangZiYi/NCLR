@@ -1,0 +1,9 @@
+[package]
+name = "port-moderndynamics"
+version = "0.2.22"
+license = "LGPL-3.0-only"
+edition = "2024"
+publish = false
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }

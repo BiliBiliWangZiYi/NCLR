@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "#S#",
+    "#C#",
+    "###"
+  ],
+  "key": {
+    "#": "allthemodium:allthemodium_ingot",
+    "C": "allthemodium:ancient_stone",
+    "S": "allthemodium:vibranium_upgrade_smithing_template"
+  },
+  "result": {
+    "id": "allthemodium:vibranium_upgrade_smithing_template",
+    "count": 2
+  }
+}

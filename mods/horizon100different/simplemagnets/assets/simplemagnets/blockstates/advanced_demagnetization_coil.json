@@ -1,0 +1,57 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "simplemagnets:block/advanced_demagnetization_coil"
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "simplemagnets:block/advanced_demagnetization_coil",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "simplemagnets:block/advanced_demagnetization_coil",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "simplemagnets:block/advanced_demagnetization_coil",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up"
+      },
+      "apply": {
+        "model": "simplemagnets:block/advanced_demagnetization_coil",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "down"
+      },
+      "apply": {
+        "model": "simplemagnets:block/advanced_demagnetization_coil",
+        "x": 90
+      }
+    }
+  ]
+}

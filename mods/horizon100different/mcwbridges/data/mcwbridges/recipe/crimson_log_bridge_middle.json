@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "log_bridges",
+  "pattern": [
+    "F F",
+    "WWW"
+  ],
+  "key": {
+    "F": "minecraft:crimson_fence",
+    "W": "minecraft:crimson_slab"
+  },
+  "result": {
+    "count": 4,
+    "id": "mcwbridges:crimson_log_bridge_middle"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:tangerine_planks"
+  },
+  "result": {
+    "id": "productivetrees:tangerine_slab",
+    "count": 6
+  }
+}

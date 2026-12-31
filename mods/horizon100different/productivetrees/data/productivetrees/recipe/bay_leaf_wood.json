@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:bay_leaf_log"
+  },
+  "result": {
+    "id": "productivetrees:bay_leaf_wood",
+    "count": 3
+  }
+}

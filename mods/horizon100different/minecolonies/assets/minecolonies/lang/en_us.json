@@ -1,0 +1,15 @@
+{
+  "block.minecolonies.blockhutcook": "Dining Hall",
+  "block.minecolonies.blockhutdeliveryman": "Courier's Hut",
+  "block.minecolonies.blockhutfarmer": "Farmer's Hut",
+  "block.minecolonies.blockhutguardtower": "Guard Tower",
+  "block.minecolonies.blockhutlumberjack": "Forester's Hut",
+  "block.minecolonies.blockhutminer": "Mine",
+  "block.minecolonies.blockhutsawmill": "Sawmill",
+  "block.minecolonies.blockhutstonemason": "Stonemason's Hut",
+  "block.minecolonies.blockhuttownhall": "Town Hall",
+  "block.minecolonies.blockhutwarehouse": "Warehouse",
+  "entity.minecolonies.citizen": "Citizen",
+  "item.minecolonies.scythe": "Scythe",
+  "itemGroup.minecolonies": "MineColonies"
+}

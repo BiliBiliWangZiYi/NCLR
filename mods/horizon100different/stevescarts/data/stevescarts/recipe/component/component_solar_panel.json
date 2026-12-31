@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "#R",
+    "X#"
+  ],
+  "key": {
+    "#": "minecraft:glowstone_dust",
+    "X": "minecraft:iron_ingot",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "stevescarts:component_solar_panel_component"
+  }
+}

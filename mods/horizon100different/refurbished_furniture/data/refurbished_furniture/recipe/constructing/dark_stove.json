@@ -1,0 +1,21 @@
+{
+  "type": "refurbished_furniture:workbench_constructing",
+  "materials": [
+    {
+      "count": 1,
+      "ingredient": {
+        "item": "refurbished_furniture:light_stove"
+      }
+    },
+    {
+      "count": 1,
+      "ingredient": {
+        "item": "minecraft:black_dye"
+      }
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "refurbished_furniture:dark_stove"
+  }
+}

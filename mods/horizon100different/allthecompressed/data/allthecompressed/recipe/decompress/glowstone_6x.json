@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "allthecompressed:glowstone_6x"
+  ],
+  "result": {
+    "count": 9,
+    "id": "allthecompressed:glowstone_5x"
+  }
+}

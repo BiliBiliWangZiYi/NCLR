@@ -1,0 +1,8 @@
+{
+  "parent": "block/slab",
+  "textures": {
+    "bottom": "dawnoftime_jp:block/weathered_oak_planks",
+    "top": "dawnoftime_jp:block/weathered_oak_planks",
+    "side": "dawnoftime_jp:block/weathered_oak_planks"
+  }
+}

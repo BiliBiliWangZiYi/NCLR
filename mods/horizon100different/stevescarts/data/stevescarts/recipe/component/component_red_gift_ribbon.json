@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "###",
+    "#X#",
+    "###"
+  ],
+  "key": {
+    "#": "minecraft:string",
+    "X": "minecraft:red_dye"
+  },
+  "result": {
+    "id": "stevescarts:component_red_gift_ribbon"
+  }
+}

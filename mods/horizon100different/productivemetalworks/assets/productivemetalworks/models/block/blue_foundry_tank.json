@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/orientable",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "top": "productivemetalworks:block/blue_fire_bricks",
+    "side": "productivemetalworks:block/blue_fire_bricks",
+    "front": "productivemetalworks:block/blue_foundry_tank_front"
+  }
+}

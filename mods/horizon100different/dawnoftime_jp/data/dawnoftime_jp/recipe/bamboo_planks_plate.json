@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "M M"
+  ],
+  "key": {
+    "M": "minecraft:bamboo_planks"
+  },
+  "result": {
+    "id": "dawnoftime_jp:bamboo_planks_plate",
+    "count": 4
+  }
+}

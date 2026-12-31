@@ -1,0 +1,36 @@
+{
+  "template": "minecraft:diamond_helmet",
+  "rarity": "common",
+  "components": {
+    "minecraft:item_model": "deeperdarker:resonarium_helmet",
+    "minecraft:item_name": {
+      "translate": "item.deeperdarker.resonarium_helmet"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "amount": 3.0,
+        "id": "minecraft:armor.helmet",
+        "operation": "add_value",
+        "slot": "head"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "amount": 2.0,
+        "id": "minecraft:armor.helmet",
+        "operation": "add_value",
+        "slot": "head"
+      }
+    ],
+    "minecraft:equippable": {
+      "asset_id": "deeperdarker:resonarium",
+      "equip_sound": "minecraft:item.armor.equip_diamond",
+      "slot": "head"
+    },
+    "minecraft:max_damage": 330,
+    "!minecraft:enchantable": {},
+    "minecraft:repairable": {
+      "items": "deeperdarker:resonarium"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#yungsextras:has_structure/swamp_structures",
+  "features": [
+    "yungsextras:swamp/cubbies/swamp_cubby_0",
+    "yungsextras:swamp/cubbies/swamp_cubby_1",
+    "yungsextras:swamp/cubbies/swamp_cubby_2",
+    "yungsextras:swamp/cubbies/swamp_cubby_3",
+    "yungsextras:swamp/cubbies/swamp_cubby_4",
+    "yungsextras:swamp/cubbies/swamp_cubby_5",
+    "yungsextras:swamp/cubbies/swamp_cubby_6",
+    "yungsextras:swamp/cubbies/swamp_cubby_7"
+  ],
+  "step": "surface_structures"
+}

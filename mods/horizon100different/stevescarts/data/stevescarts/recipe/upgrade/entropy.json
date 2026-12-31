@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "GX ",
+    "DLD",
+    " #G"
+  ],
+  "key": {
+    "D": "minecraft:diamond",
+    "L": "minecraft:lapis_block",
+    "G": "stevescarts:component_eye_of_galgador",
+    "X": "stevescarts:component_reinforced_metal",
+    "#": "stevescarts:upgrade_quick_demolisher"
+  },
+  "result": {
+    "id": "stevescarts:upgrade_entropy"
+  }
+}

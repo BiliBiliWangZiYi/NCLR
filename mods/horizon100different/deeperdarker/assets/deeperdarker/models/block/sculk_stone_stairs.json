@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/stairs",
+  "textures": {
+    "bottom": "deeperdarker:block/sculk_stone_stairs",
+    "side": "deeperdarker:block/sculk_stone_stairs",
+    "top": "deeperdarker:block/sculk_stone_stairs"
+  }
+}

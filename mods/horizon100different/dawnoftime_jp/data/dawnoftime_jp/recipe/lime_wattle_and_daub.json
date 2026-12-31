@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " W ",
+    "WDW",
+    " W "
+  ],
+  "key": {
+    "W": "minecraft:stick",
+    "D": "minecraft:lime_dye"
+  },
+  "result": {
+    "id": "dawnoftime_jp:lime_wattle_and_daub",
+    "count": 4
+  }
+}

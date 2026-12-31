@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "II",
+    "II"
+  ],
+  "key": {
+    "I": "minecraft:cut_sandstone"
+  },
+  "result": {
+    "count": 4,
+    "id": "dawnoftime_jp:sandstone_bricks"
+  }
+}

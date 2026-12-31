@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "M",
+    "S",
+    "M"
+  ],
+  "key": {
+    "M": "dawnoftime_jp:red_painted_log",
+    "S": "minecraft:stick"
+  },
+  "result": {
+    "id": "dawnoftime_jp:red_painted_timber_frame_pillar",
+    "count": 4
+  }
+}

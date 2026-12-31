@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SBS",
+    "BGB",
+    "SBS"
+  ],
+  "key": {
+    "B": "minecraft:cyan_dye",
+    "G": "minecraft:lapis_lazuli",
+    "S": "minecraft:white_terracotta"
+  },
+  "result": {
+    "id": "dawnoftime_jp:moraq_mosaic_pattern",
+    "count": 4
+  }
+}

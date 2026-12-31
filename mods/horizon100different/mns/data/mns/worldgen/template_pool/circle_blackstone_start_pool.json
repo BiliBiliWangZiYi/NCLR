@@ -1,0 +1,17 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mns:1_21_0/ruins/circle_blackstone",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/ruins/circle_blackstone"
+        },
+        "processors": "mns:wither_skeleton_spawners",
+        "projection": "rigid"
+      },
+      "weight": 1
+    }
+  ],
+  "fallback": "minecraft:empty"
+}

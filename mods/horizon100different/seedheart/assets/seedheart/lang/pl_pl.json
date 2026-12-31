@@ -1,0 +1,15 @@
+{
+  "block.seedheart.seed_heart": "Serce Nasion",
+  "item.seedheart.seed_heart": "Serce Nasion",
+  "itemGroup.seedheart": "Serce Nasion",
+  "container.seedheart.seed_heart": "Serce Nasion",
+  "gui.seedheart.max": "MAKS",
+  "gui.seedheart.tooltip.dome": "Poziom %s z 5",
+  "gui.seedheart.tooltip.slot": "Włóż tutaj nasiona. Służą tylko do ulepszania",
+  "gui.seedheart.tooltip.bar": "Do poziomu %s: %s / %s",
+  "gui.seedheart.tooltip.bar_max": "Serce jest w pełni rozwinięte",
+  "gui.seedheart.tooltip.light": "Poziom %s: strefa %sx%s, wzrost x%s",
+  "gui.seedheart.tooltip.zone": "Pokaż strefę",
+  "item.seedheart.seed_heart.level": "Serce Nasion (poz. %s)",
+  "item.seedheart.seed_heart.level_progress": "Serce Nasion (poz. %s • %s/%s)"
+}

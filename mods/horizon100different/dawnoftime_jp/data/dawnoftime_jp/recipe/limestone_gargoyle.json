@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "Iio"
+  ],
+  "key": {
+    "I": "dawnoftime_jp:limestone_bricks",
+    "i": "dawnoftime_jp:limestone_bricks_slab",
+    "o": "dawnoftime_jp:limestone_bricks_edge"
+  },
+  "result": {
+    "count": 1,
+    "id": "dawnoftime_jp:limestone_gargoyle"
+  }
+}

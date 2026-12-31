@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "minecraft:mud_bricks",
+  "result": {
+    "count": 1,
+    "id": "mcwbridges:balustrade_mud_bricks_bridge"
+  },
+  "group": "stonecutting"
+}

@@ -1,0 +1,17 @@
+{
+  "icon": "minecolonies:blockhuttownhall",
+  "items": [
+    "minecolonies:blockhuttownhall",
+    "minecolonies:blockhutfarmer",
+    "minecolonies:blockhutlumberjack",
+    "minecolonies:blockhutminer",
+    "minecolonies:blockhutguardtower",
+    "minecolonies:blockhutcook",
+    "minecolonies:blockhutsawmill",
+    "minecolonies:blockhutstonemason",
+    "minecolonies:blockhutdeliveryman",
+    "minecolonies:blockhutwarehouse",
+    "minecolonies:scythe"
+  ],
+  "title": "itemGroup.minecolonies"
+}

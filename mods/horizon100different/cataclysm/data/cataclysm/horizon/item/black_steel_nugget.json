@@ -1,0 +1,5 @@
+{
+  "template": "minecraft:gold_nugget",
+  "max_stack_size": 64,
+  "rarity": "uncommon"
+}

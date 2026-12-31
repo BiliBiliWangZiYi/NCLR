@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "bottom": "productivemetalworks:block/meat_block_top",
+    "top": "productivemetalworks:block/meat_block_top",
+    "side": "productivemetalworks:block/meat_block_side"
+  }
+}

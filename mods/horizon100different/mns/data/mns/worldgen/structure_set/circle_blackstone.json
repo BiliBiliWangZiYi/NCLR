@@ -1,0 +1,14 @@
+{
+  "placement": {
+    "salt": 198947364,
+    "separation": 25,
+    "spacing": 36,
+    "type": "minecraft:random_spread"
+  },
+  "structures": [
+    {
+      "structure": "mns:circle_blackstone",
+      "weight": 1
+    }
+  ]
+}

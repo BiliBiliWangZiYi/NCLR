@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ii",
+    "ii"
+  ],
+  "key": {
+    "i": "minecraft:dripstone_block"
+  },
+  "result": {
+    "count": 4,
+    "id": "dawnoftime_jp:cobbled_limestone"
+  }
+}

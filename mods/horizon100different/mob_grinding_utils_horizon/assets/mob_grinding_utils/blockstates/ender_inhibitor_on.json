@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "mob_grinding_utils:block/ender_inhibitor_on"
+    }
+  }
+}

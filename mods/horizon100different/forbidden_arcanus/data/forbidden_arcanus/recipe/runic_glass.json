@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "###",
+    "#X#",
+    "###"
+  ],
+  "key": {
+    "#": "minecraft:glass",
+    "X": "forbidden_arcanus:rune"
+  },
+  "result": {
+    "count": 8,
+    "id": "forbidden_arcanus:runic_glass"
+  }
+}

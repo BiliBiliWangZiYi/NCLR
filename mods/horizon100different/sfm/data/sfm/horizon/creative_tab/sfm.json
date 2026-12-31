@@ -1,0 +1,21 @@
+{
+  "title": "Super Factory Manager",
+  "icon": "sfm:manager",
+  "items": [
+    "sfm:manager",
+    "sfm:cable",
+    "sfm:fancy_cable",
+    "sfm:tough_cable",
+    "sfm:tough_fancy_cable",
+    "sfm:tunnelled_cable",
+    "sfm:tunnelled_fancy_cable",
+    "sfm:water_tank",
+    "sfm:buffer",
+    "sfm:disk",
+    "sfm:labelgun",
+    "sfm:printing_press",
+    "sfm:form",
+    "sfm:xp_goop",
+    "sfm:xp_shard"
+  ]
+}

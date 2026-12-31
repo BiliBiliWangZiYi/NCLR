@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "o",
+    "x"
+  ],
+  "key": {
+    "o": "minecraft:ender_pearl",
+    "x": "minecraft:water_bucket"
+  },
+  "result": {
+    "count": 2,
+    "id": "dawnoftime_jp:water_source_trickle"
+  }
+}

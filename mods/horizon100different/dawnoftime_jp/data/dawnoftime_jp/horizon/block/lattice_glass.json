@@ -1,0 +1,35 @@
+{
+  "template": "minecraft:spruce_planks",
+  "properties": {
+    "hardness": 0.4,
+    "explosion_resistance": 0.4,
+    "requires_tool": false,
+    "sounds": "minecraft:glass",
+    "occludes": false
+  },
+  "item": true,
+  "shapes": {
+    "default": [
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    ]
+  },
+  "collision_shapes": {
+    "default": [
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    ]
+  }
+}

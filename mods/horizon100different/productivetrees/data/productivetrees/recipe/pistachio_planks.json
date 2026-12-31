@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "productivetrees:pistachio_log"
+  ],
+  "result": {
+    "id": "productivetrees:pistachio_planks",
+    "count": 4
+  }
+}

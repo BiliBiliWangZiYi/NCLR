@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:plantain_log"
+  },
+  "result": {
+    "id": "productivetrees:plantain_wood",
+    "count": 3
+  }
+}

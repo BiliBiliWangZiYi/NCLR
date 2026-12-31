@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "log_bridges",
+  "pattern": [
+    "F F",
+    "WWW"
+  ],
+  "key": {
+    "F": "minecraft:cherry_fence",
+    "W": "minecraft:cherry_slab"
+  },
+  "result": {
+    "count": 4,
+    "id": "mcwbridges:cherry_log_bridge_middle"
+  }
+}

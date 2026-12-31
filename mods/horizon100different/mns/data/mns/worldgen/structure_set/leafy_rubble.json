@@ -1,0 +1,14 @@
+{
+  "placement": {
+    "salt": 885574632,
+    "separation": 25,
+    "spacing": 36,
+    "type": "minecraft:random_spread"
+  },
+  "structures": [
+    {
+      "structure": "mns:leafy_rubble",
+      "weight": 1
+    }
+  ]
+}

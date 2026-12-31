@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " I ",
+    " i ",
+    " I "
+  ],
+  "key": {
+    "I": "dawnoftime_jp:plastered_stone",
+    "i": "minecraft:green_dye"
+  },
+  "result": {
+    "count": 6,
+    "id": "dawnoftime_jp:green_plastered_stone_frieze"
+  }
+}

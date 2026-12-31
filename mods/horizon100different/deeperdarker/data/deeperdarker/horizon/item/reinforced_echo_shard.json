@@ -1,0 +1,13 @@
+{
+  "template": "minecraft:echo_shard",
+  "rarity": "rare",
+  "components": {
+    "minecraft:item_model": "deeperdarker:reinforced_echo_shard",
+    "minecraft:item_name": {
+      "translate": "item.deeperdarker.reinforced_echo_shard"
+    },
+    "minecraft:damage_resistant": {
+      "types": "#minecraft:is_fire"
+    }
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_aurum_boat": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "forbidden_arcanus:aurum_boat"
+          }
+        ]
+      }
+    },
+    "has_chest": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "minecraft:chest"
+          }
+        ]
+      }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipes": "forbidden_arcanus:aurum_chest_boat"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_aurum_boat",
+      "has_chest"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "forbidden_arcanus:aurum_chest_boat"
+    ]
+  }
+}

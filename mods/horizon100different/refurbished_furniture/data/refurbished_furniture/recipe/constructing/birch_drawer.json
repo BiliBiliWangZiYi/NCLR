@@ -1,0 +1,15 @@
+{
+  "type": "refurbished_furniture:workbench_constructing",
+  "materials": [
+    {
+      "count": 10,
+      "ingredient": {
+        "item": "minecraft:birch_planks"
+      }
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "refurbished_furniture:birch_drawer"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "createthrusters_bundled:acc_display_panel",
+    "minecraft:iron_nugget"
+  ],
+  "result": {
+    "id": "createthrusters_bundled:acc_display",
+    "count": 1
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "variants": {
+    "facing=south": {
+      "model": "dawnoftime_jp:block/general/spruce_leaves_plate",
+      "y": 180,
+      "uvlock": true
+    },
+    "facing=west": {
+      "model": "dawnoftime_jp:block/general/spruce_leaves_plate",
+      "y": 270,
+      "uvlock": true
+    },
+    "facing=north": {
+      "model": "dawnoftime_jp:block/general/spruce_leaves_plate"
+    },
+    "facing=east": {
+      "model": "dawnoftime_jp:block/general/spruce_leaves_plate",
+      "y": 90,
+      "uvlock": true
+    }
+  }
+}

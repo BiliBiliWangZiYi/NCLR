@@ -1,0 +1,7 @@
+{
+    "parent": "block/cube_column",
+    "textures": {
+        "end": "dawnoftime_jp:block/charred_spruce_log_stripped_top",
+        "side": "dawnoftime_jp:block/charred_spruce_log_stripped"
+    }
+}

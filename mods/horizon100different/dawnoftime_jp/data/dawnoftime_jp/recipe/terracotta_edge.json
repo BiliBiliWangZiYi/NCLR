@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "M ",
+    "MM"
+  ],
+  "key": {
+    "M": "minecraft:terracotta"
+  },
+  "result": {
+    "id": "dawnoftime_jp:terracotta_edge",
+    "count": 6
+  }
+}

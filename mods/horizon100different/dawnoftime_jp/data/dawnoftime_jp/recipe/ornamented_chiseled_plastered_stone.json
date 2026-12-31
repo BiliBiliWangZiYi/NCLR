@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "iIi",
+    "IiI",
+    "III"
+  ],
+  "key": {
+    "I": "dawnoftime_jp:plastered_stone",
+    "i": "minecraft:gold_nugget"
+  },
+  "result": {
+    "count": 6,
+    "id": "dawnoftime_jp:ornamented_chiseled_plastered_stone"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:black_locust_planks"
+  },
+  "result": {
+    "id": "productivetrees:black_locust_slab",
+    "count": 6
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "GGG",
+    "BMB",
+    "GGG"
+  ],
+  "key": {
+    "G": "minecraft:black_stained_glass_pane",
+    "B": "createthrusters_bundled:blackstone_sheet",
+    "M": "createthrusters_bundled:computation_mechanism"
+  },
+  "result": {
+    "id": "createthrusters_bundled:acc_display_panel",
+    "count": 2
+  }
+}

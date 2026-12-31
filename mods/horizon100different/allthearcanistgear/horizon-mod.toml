@@ -1,0 +1,17 @@
+license = "LGPL-3.0-or-later"
+# All The Arcanist Gear (Horizon port) — one flat SDK package.
+#
+# Ported from All The Arcanist Gear 1.21.1-21.3.2 (Jarva, LGPL-3.0-or-later).
+# The content half is the twelve arcanist armour pieces, carried as item
+# declarations from vanilla armour templates; the code half implements the
+# armour's protective capabilities (ArmorEvents.java): fall, drowning, kinetic,
+# fire, dragon's breath, wither and levitation. The perks, spell books, threads,
+# apparatus recipes and smithing recipes are not ported — see notes.md §Gaps.
+id = "allthearcanistgear"
+name = "All The Arcanist Gear"
+version = "0.1.4"
+description = """The twelve Allthemodium, Vibranium and Unobtainium arcanist armour pieces. Each piece carries its upstream DefenceValues as vanilla item-attribute modifiers (per-slot armour 4/9/7/4, 6/11/9/6 and 8/13/11/8 across the tiers, with tier toughness 4/5/6). Wearing a piece grants the protection its upstream config enables: boots prevent fall damage, the hat prevents drowning and kinetic hits, the robes prevent fire and dragon's breath, and the leggings prevent wither damage and the wither/levitation effects. The settings live in config/allthearcanistgear.conf with upstream's defaults."""
+authors = ["Jarva", "AdLf0208"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

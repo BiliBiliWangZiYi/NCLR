@@ -1,0 +1,7 @@
+{
+  "parent": "dawnoftime_jp:block/general/relief_under",
+  "textures": {
+    "side": "dawnoftime_jp:block/moraq_mosaic_relief_side",
+    "face": "dawnoftime_jp:block/moraq_mosaic_relief_face"
+  }
+}

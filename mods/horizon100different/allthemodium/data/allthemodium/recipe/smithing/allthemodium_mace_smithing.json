@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:smithing_transform",
+  "template": "allthemodium:allthemodium_upgrade_smithing_template",
+  "base": "minecraft:mace",
+  "addition": "allthemodium:allthemodium_block",
+  "result": {
+    "id": "allthemodium:allthemodium_mace"
+  }
+}

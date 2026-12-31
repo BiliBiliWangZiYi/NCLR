@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:white_dye",
+    "#refurbished_furniture:stools"
+  ],
+  "result": {
+    "count": 1,
+    "id": "refurbished_furniture:white_stool"
+  }
+}

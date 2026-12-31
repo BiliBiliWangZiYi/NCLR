@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "reliquary:lime_passive_pedestal"
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "reliquary:blocks/lime_passive_pedestal"
+}

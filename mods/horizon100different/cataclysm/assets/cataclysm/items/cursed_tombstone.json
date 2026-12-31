@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "cataclysm:block/cursed_tombstone"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/stairs",
+  "textures": {
+    "bottom": "deeperdarker:block/cobbled_gloomslate_stairs",
+    "side": "deeperdarker:block/cobbled_gloomslate_stairs",
+    "top": "deeperdarker:block/cobbled_gloomslate_stairs"
+  }
+}

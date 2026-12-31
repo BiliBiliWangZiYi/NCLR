@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "MMM",
+    "MMM"
+  ],
+  "key": {
+    "M": "minecraft:mangrove_planks"
+  },
+  "result": {
+    "id": "dawnoftime_jp:mangrove_wall",
+    "count": 6
+  }
+}

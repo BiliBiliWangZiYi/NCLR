@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "key": {
+    "D": "minecraft:diamond",
+    "E": "minecraft:ender_eye",
+    "G": "minecraft:gold_ingot",
+    "I": "minecraft:iron_ingot"
+  },
+  "pattern": [
+    "III",
+    "GEG",
+    "IDI"
+  ],
+  "result": {
+    "count": 1,
+    "id": "stevescarts:module_chunk_loader"
+  }
+}

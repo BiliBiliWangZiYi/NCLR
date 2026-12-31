@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "#D#",
+    "CFC",
+    "XSX"
+  ],
+  "key": {
+    "X": "stevescarts:component_simple_pcb",
+    "F": "stevescarts:component_fuse",
+    "#": "#minecraft:wooden_fences",
+    "D": "minecraft:dispenser",
+    "S": "minecraft:flint_and_steel",
+    "C": "minecraft:crafting_table"
+  },
+  "result": {
+    "id": "stevescarts:module_firework_display"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "item": true,
+  "template": "minecraft:iron_block",
+  "properties": {
+    "requires_tool": true,
+    "hardness": 2.0,
+    "explosion_resistance": 8.0,
+    "sounds": "minecraft:stone",
+    "map_color": 11
+  }
+}

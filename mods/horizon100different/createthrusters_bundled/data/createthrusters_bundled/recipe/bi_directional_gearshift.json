@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " R ",
+    "GMG",
+    " R "
+  ],
+  "key": {
+    "R": "minecraft:redstone",
+    "G": "minecraft:gold_nugget",
+    "M": "createthrusters_bundled:bidirectional_gearbox"
+  },
+  "result": {
+    "id": "createthrusters_bundled:bi_directional_gearshift",
+    "count": 1
+  }
+}

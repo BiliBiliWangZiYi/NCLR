@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:oak_sapling",
+  "item": true,
+  "properties": {
+    "hardness": 0.0,
+    "sounds": "minecraft:oak_sapling",
+    "occludes": false
+  }
+}

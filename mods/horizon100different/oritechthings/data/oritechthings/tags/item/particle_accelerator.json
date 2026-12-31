@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "oritechthings:accelerator_magnetic_field",
+    "oritechthings:particle_accelerator_speed_sensor"
+  ]
+}

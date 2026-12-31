@@ -1,0 +1,18 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mns:1_21_0/dragon_arena/l1",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/dragon_arena/l1"
+        },
+        "processors": "mns:dragon_arena_pillars",
+        "projection": "rigid"
+      },
+      "weight": 1
+    }
+  ],
+  "fallback": "minecraft:empty",
+  "name": "mns:dragon_arena/l1"
+}

@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:poppy",
+  "properties": {},
+  "item": true,
+  "state_properties": {
+    "waterlogged": {
+      "type": "boolean"
+    }
+  }
+}

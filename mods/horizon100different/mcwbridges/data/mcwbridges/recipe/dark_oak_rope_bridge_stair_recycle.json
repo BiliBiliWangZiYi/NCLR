@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "group": "recyclable_bridges",
+  "ingredients": [
+    "mcwbridges:dark_oak_rope_bridge_stair"
+  ],
+  "result": {
+    "count": 1,
+    "id": "mcwbridges:rope_dark_oak_bridge"
+  }
+}

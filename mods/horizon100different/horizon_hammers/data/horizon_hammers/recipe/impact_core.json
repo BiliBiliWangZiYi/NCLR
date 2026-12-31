@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "DDD",
+    "LCR",
+    "DDD"
+  ],
+  "key": {
+    "D": "minecraft:redstone",
+    "L": "minecraft:iron_block",
+    "R": "minecraft:gold_block",
+    "C": "horizon_hammers:netherite_hammer"
+  },
+  "result": {
+    "id": "horizon_hammers:impact_core"
+  }
+}

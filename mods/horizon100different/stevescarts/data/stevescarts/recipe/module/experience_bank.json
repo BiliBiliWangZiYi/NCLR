@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    " X ",
+    "GEG",
+    "#C#"
+  ],
+  "key": {
+    "E": "minecraft:emerald",
+    "#": "stevescarts:component_simple_pcb",
+    "C": "minecraft:cauldron",
+    "G": "minecraft:glowstone_dust",
+    "X": "minecraft:redstone"
+  },
+  "result": {
+    "id": "stevescarts:module_experience_bank"
+  }
+}

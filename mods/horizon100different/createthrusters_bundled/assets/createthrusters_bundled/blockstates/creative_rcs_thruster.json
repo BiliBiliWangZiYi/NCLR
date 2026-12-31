@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "createthrusters_bundled:block/creative_rcs_thruster"
+    }
+  }
+}

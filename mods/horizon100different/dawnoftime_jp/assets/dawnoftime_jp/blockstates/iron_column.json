@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "dawnoftime_jp:block/general/iron_column_axis_x"
+    },
+    "axis=y": {
+      "model": "dawnoftime_jp:block/general/iron_column_lone"
+    },
+    "axis=z": {
+      "model": "dawnoftime_jp:block/general/iron_column_axis_z"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "block.apothic_enchanting.apothic_enchanting_table": "Arcane Enchanting Table",
+  "block.apothic_enchanting.apothic_enchanting_table.desc": "A bookshelf-powered enchanting station.",
+  "block.apothic_enchanting.hellshelf": "Infernal Bookshelf",
+  "block.apothic_enchanting.seashelf": "Oceanic Bookshelf",
+  "block.apothic_enchanting.deepshelf": "Abyssal Bookshelf",
+  "container.apothic_enchanting.enchanting_table": "Enchanting Table",
+  "itemGroup.apothic_enchanting": "Apothic Enchanting"
+}

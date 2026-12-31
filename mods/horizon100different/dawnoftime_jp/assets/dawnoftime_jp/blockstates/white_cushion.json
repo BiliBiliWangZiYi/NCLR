@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "dawnoftime_jp:block/japanese/white_cushion"
+    },
+    "facing=east": {
+      "model": "dawnoftime_jp:block/japanese/white_cushion",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "dawnoftime_jp:block/japanese/white_cushion",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "dawnoftime_jp:block/japanese/white_cushion",
+      "y": 270
+    }
+  }
+}

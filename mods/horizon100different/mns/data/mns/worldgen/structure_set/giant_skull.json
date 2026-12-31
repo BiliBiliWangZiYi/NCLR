@@ -1,0 +1,14 @@
+{
+  "placement": {
+    "salt": 577483987,
+    "separation": 76,
+    "spacing": 89,
+    "type": "minecraft:random_spread"
+  },
+  "structures": [
+    {
+      "structure": "mns:giant_skull",
+      "weight": 1
+    }
+  ]
+}

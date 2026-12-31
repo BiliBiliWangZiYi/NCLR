@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "sophisticatedstorage:storage_io"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "sophisticatedstorage:blocks/storage_io"
+}

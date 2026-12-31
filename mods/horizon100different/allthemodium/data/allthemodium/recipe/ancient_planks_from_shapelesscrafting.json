@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "allthemodium:ancient_log_0"
+  ],
+  "result": {
+    "id": "allthemodium:ancient_planks",
+    "count": 4
+  }
+}

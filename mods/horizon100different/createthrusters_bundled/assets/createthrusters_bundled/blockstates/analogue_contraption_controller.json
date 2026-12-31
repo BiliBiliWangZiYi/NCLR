@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "createthrusters_bundled:block/analogue_contraption_controller"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/button_pressed",
+  "textures": {
+    "texture": "createthrusters_bundled:block/copycat_double_button"
+  }
+}

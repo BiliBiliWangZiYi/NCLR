@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "WFW"
+  ],
+  "key": {
+    "W": "minecraft:glass",
+    "F": "minecraft:glass_pane"
+  },
+  "result": {
+    "count": 3,
+    "id": "mcwbridges:glass_bridge_pier"
+  }
+}

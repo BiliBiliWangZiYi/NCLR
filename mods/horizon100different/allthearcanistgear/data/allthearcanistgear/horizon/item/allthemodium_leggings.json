@@ -1,0 +1,22 @@
+{
+  "components": {
+    "minecraft:item_model": "allthearcanistgear:allthemodium_leggings",
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "amount": 7.0,
+        "id": "allthearcanistgear:armor.allthemodium.legs",
+        "operation": "add_value",
+        "slot": "legs"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "amount": 4.0,
+        "id": "allthearcanistgear:armor_toughness.allthemodium.legs",
+        "operation": "add_value",
+        "slot": "legs"
+      }
+    ]
+  },
+  "template": "minecraft:leather_leggings"
+}

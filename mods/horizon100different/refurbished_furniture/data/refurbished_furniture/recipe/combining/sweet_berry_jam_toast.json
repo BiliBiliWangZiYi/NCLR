@@ -1,0 +1,15 @@
+{
+  "type": "refurbished_furniture:cutting_board_combining",
+  "ingredients": [
+    {
+      "item": "refurbished_furniture:toast"
+    },
+    {
+      "item": "refurbished_furniture:sweet_berry_jam"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "refurbished_furniture:sweet_berry_jam_toast"
+  }
+}

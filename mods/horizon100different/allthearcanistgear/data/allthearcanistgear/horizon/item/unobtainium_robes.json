@@ -1,0 +1,22 @@
+{
+  "components": {
+    "minecraft:item_model": "allthearcanistgear:unobtainium_robes",
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "amount": 13.0,
+        "id": "allthearcanistgear:armor.unobtainium.chest",
+        "operation": "add_value",
+        "slot": "chest"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "amount": 6.0,
+        "id": "allthearcanistgear:armor_toughness.unobtainium.chest",
+        "operation": "add_value",
+        "slot": "chest"
+      }
+    ]
+  },
+  "template": "minecraft:leather_chestplate"
+}

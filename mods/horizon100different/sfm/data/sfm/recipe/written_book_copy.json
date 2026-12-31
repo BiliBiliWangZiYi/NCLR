@@ -1,0 +1,6 @@
+{
+  "type": "sfm:printing_press",
+  "form": "minecraft:written_book",
+  "ink": "minecraft:black_dye",
+  "paper": "minecraft:book"
+}

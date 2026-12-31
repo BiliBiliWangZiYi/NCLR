@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "MMM",
+    "MBM",
+    "MMM"
+  ],
+  "key": {
+    "M": "minecraft:copper_ingot",
+    "B": "sophisticatedstorage:shulker_box"
+  },
+  "result": {
+    "id": "sophisticatedstorage:copper_shulker_box",
+    "count": 1
+  }
+}

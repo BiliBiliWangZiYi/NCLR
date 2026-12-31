@@ -1,0 +1,22 @@
+{
+  "placement": {
+    "salt": 472859103,
+    "separation": 165,
+    "spacing": 248,
+    "type": "minecraft:random_spread"
+  },
+  "structures": [
+    {
+      "structure": "mns:small_arena",
+      "weight": 5
+    },
+    {
+      "structure": "mns:large_arena",
+      "weight": 3
+    },
+    {
+      "structure": "mns:dragon_arena",
+      "weight": 1
+    }
+  ]
+}

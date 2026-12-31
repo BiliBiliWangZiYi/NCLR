@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "T T",
+    "XGX",
+    "R#R"
+  ],
+  "key": {
+    "#": "stevescarts:component_advanced_pcb",
+    "X": "stevescarts:component_eye_of_galgador",
+    "T": "minecraft:redstone_torch",
+    "R": "minecraft:quartz",
+    "G": "stevescarts:component_galgadorian_metal"
+  },
+  "result": {
+    "id": "stevescarts:module_ore_extractor"
+  }
+}

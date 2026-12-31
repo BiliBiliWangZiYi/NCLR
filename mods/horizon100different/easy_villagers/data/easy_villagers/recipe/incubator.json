@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "GGG",
+    "G G",
+    "IWI"
+  ],
+  "key": {
+    "G": "minecraft:glass_pane",
+    "I": "minecraft:iron_ingot",
+    "W": "minecraft:white_wool"
+  },
+  "result": {
+    "id": "easy_villagers:incubator",
+    "count": 1
+  }
+}

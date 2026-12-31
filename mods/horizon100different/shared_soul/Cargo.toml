@@ -1,0 +1,9 @@
+[package]
+name = "port-shared_soul"
+version = "1.0.0"
+license = "MIT"
+edition = "2024"
+publish = false
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }

@@ -1,0 +1,9 @@
+license = "MIT"
+id = "rechiseled"
+name = "Rechiseled"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of Rechiseled (All rights reserved). Clean-room Rust rewrite with 100% original clean-room procedural pixel-art assets."
+authors = ["SuperMartijn642", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

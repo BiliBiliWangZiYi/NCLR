@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "expandedae:exp_crafting_accelerator_4",
+    "expandedae:exp_crafting_accelerator_4"
+  ],
+  "result": {
+    "count": 1,
+    "id": "expandedae:exp_crafting_accelerator_8"
+  }
+}

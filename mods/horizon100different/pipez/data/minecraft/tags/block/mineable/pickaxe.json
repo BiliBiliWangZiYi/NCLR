@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "pipez:item_pipe",
+    "pipez:fluid_pipe",
+    "pipez:energy_pipe",
+    "pipez:gas_pipe",
+    "pipez:universal_pipe"
+  ]
+}

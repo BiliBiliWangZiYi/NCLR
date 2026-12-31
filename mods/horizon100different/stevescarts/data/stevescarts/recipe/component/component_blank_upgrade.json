@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "XXX",
+    "#R#",
+    "XLX"
+  ],
+  "key": {
+    "X": "minecraft:iron_ingot",
+    "R": "minecraft:redstone",
+    "#": "stevescarts:component_reinforced_metal",
+    "L": "stevescarts:component_advanced_pcb"
+  },
+  "result": {
+    "id": "stevescarts:component_blank_upgrade",
+    "count": 2
+  }
+}

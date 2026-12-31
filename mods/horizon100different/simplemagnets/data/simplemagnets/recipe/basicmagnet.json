@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "AAB",
+    "AC ",
+    "AAD"
+  ],
+  "key": {
+    "A": "minecraft:iron_ingot",
+    "B": "minecraft:lapis_lazuli",
+    "C": "minecraft:ender_pearl",
+    "D": "minecraft:redstone"
+  },
+  "result": {
+    "id": "simplemagnets:basicmagnet"
+  }
+}

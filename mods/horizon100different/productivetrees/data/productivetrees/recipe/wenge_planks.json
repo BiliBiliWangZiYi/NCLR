@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "productivetrees:wenge_log"
+  ],
+  "result": {
+    "id": "productivetrees:wenge_planks",
+    "count": 4
+  }
+}

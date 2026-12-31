@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "ingredient": "allthemodium:unobtainium_dust",
+  "experience": 0.15,
+  "cookingtime": 200,
+  "result": {
+    "id": "allthemodium:unobtainium_ingot"
+  }
+}

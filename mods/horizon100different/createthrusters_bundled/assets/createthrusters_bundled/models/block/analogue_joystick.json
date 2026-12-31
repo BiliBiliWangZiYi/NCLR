@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/lever",
+  "textures": {
+    "particle": "createthrusters_bundled:block/analogue_joystick_base",
+    "base": "createthrusters_bundled:block/analogue_joystick_base",
+    "lever": "createthrusters_bundled:block/analogue_joystick_stick"
+  }
+}

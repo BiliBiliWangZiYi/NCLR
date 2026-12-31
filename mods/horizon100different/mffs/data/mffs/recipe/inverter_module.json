@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "L",
+    "F",
+    "L"
+  ],
+  "key": {
+    "F": "mffs:focus_matrix",
+    "L": "minecraft:lapis_block"
+  },
+  "result": {
+    "count": 1,
+    "id": "mffs:inverter_module"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smithing_transform",
+  "template": "cataclysm:ignitium_upgrade_smithing_template",
+  "base": "minecraft:netherite_chestplate",
+  "addition": "cataclysm:ignitium_ingot",
+  "result": {
+    "id": "cataclysm:ignitium_chestplate",
+    "count": 1
+  }
+}

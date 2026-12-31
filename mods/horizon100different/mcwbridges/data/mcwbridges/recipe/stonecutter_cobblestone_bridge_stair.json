@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "minecraft:cobblestone",
+  "result": {
+    "count": 1,
+    "id": "mcwbridges:cobblestone_bridge_stair"
+  },
+  "group": "stonecutting"
+}

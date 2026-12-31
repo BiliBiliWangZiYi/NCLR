@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:brazil_nut_planks"
+  },
+  "result": {
+    "id": "productivetrees:brazil_nut_stairs",
+    "count": 4
+  }
+}

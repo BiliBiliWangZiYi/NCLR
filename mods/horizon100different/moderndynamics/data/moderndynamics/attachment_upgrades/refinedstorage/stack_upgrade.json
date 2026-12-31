@@ -1,0 +1,6 @@
+{
+  "addFluidTransfer": 2,
+  "addItemCount": 16,
+  "item": "refinedstorage:stack_upgrade",
+  "slotLimit": 4
+}

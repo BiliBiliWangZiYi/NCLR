@@ -1,0 +1,46 @@
+{
+  "template": "minecraft:netherite_shovel",
+  "rarity": "rare",
+  "components": {
+    "minecraft:item_model": "deeperdarker:warden_shovel",
+    "minecraft:item_name": {
+      "translate": "item.deeperdarker.warden_shovel"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:attack_damage",
+        "amount": 6.5,
+        "id": "minecraft:base_attack_damage",
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "type": "minecraft:attack_speed",
+        "amount": -3.0,
+        "id": "minecraft:base_attack_speed",
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ],
+    "minecraft:max_damage": 2519,
+    "minecraft:enchantable": {
+      "value": 18
+    },
+    "minecraft:repairable": {
+      "items": "deeperdarker:reinforced_echo_shard"
+    },
+    "minecraft:tool": {
+      "rules": [
+        {
+          "blocks": "#deeperdarker:incorrect_for_warden_tool",
+          "correct_for_drops": false
+        },
+        {
+          "blocks": "#minecraft:mineable/shovel",
+          "correct_for_drops": true,
+          "speed": 10.0
+        }
+      ]
+    }
+  }
+}

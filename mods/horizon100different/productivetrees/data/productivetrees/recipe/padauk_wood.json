@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:padauk_log"
+  },
+  "result": {
+    "id": "productivetrees:padauk_wood",
+    "count": 3
+  }
+}

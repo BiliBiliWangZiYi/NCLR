@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "dawnoftime_jp:block/roman/marble_statue_mars_0",
+      "y": 180
+    },
+    "facing=east": {
+      "model": "dawnoftime_jp:block/roman/marble_statue_mars_0",
+      "y": 270
+    },
+    "facing=south": {
+      "model": "dawnoftime_jp:block/roman/marble_statue_mars_0"
+    },
+    "facing=west": {
+      "model": "dawnoftime_jp:block/roman/marble_statue_mars_0",
+      "y": 90
+    }
+  }
+}

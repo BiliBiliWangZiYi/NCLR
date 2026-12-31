@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "MMM",
+    "MBM",
+    "MMM"
+  ],
+  "key": {
+    "M": "minecraft:copper_ingot",
+    "B": "sophisticatedstorage:barrel"
+  },
+  "result": {
+    "id": "sophisticatedstorage:copper_barrel",
+    "count": 1
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "variants": {
+    "active=false,facing=down": {
+      "model": "immersiveengineering:block/floodlight",
+      "x": 90
+    },
+    "active=false,facing=east": {
+      "model": "immersiveengineering:block/floodlight",
+      "y": 90
+    },
+    "active=false,facing=north": {
+      "model": "immersiveengineering:block/floodlight"
+    },
+    "active=false,facing=south": {
+      "model": "immersiveengineering:block/floodlight",
+      "y": 180
+    },
+    "active=false,facing=up": {
+      "model": "immersiveengineering:block/floodlight",
+      "x": 270
+    },
+    "active=false,facing=west": {
+      "model": "immersiveengineering:block/floodlight",
+      "y": 270
+    },
+    "active=true,facing=down": {
+      "model": "immersiveengineering:block/floodlight_on",
+      "x": 90
+    },
+    "active=true,facing=east": {
+      "model": "immersiveengineering:block/floodlight_on",
+      "y": 90
+    },
+    "active=true,facing=north": {
+      "model": "immersiveengineering:block/floodlight_on"
+    },
+    "active=true,facing=south": {
+      "model": "immersiveengineering:block/floodlight_on",
+      "y": 180
+    },
+    "active=true,facing=up": {
+      "model": "immersiveengineering:block/floodlight_on",
+      "x": 270
+    },
+    "active=true,facing=west": {
+      "model": "immersiveengineering:block/floodlight_on",
+      "y": 270
+    }
+  }
+}

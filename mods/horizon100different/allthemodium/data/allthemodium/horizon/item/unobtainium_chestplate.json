@@ -1,0 +1,36 @@
+{
+  "template": "minecraft:netherite_chestplate",
+  "rarity": "epic",
+  "components": {
+    "minecraft:unbreakable": {},
+    "minecraft:damage_resistant": {
+      "types": "#minecraft:is_fire"
+    },
+    "minecraft:equippable": {
+      "slot": "chest"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "id": "allthemodium:unobtainium_chestplate_armor",
+        "amount": 13.0,
+        "operation": "add_value",
+        "slot": "chest"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "id": "allthemodium:unobtainium_chestplate_toughness",
+        "amount": 15.0,
+        "operation": "add_value",
+        "slot": "chest"
+      },
+      {
+        "type": "minecraft:knockback_resistance",
+        "id": "allthemodium:unobtainium_chestplate_kb_res",
+        "amount": 1.0,
+        "operation": "add_value",
+        "slot": "chest"
+      }
+    ]
+  }
+}

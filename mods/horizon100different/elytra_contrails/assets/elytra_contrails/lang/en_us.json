@@ -1,0 +1,6 @@
+{
+  "elytra_contrails.toggled": "Toggled Elytra Contrails %s",
+  "gamerule.elytra_contrails:enable_trails": "Show players' elytra trails to others",
+  "gamerule.elytra_contrails:enable_twirls": "Pass players' twirls on to others",
+  "gamerule.category.elytra_contrails:rules": "Elytra Contrails"
+}

@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:iroko_planks"
+  },
+  "result": {
+    "id": "productivetrees:iroko_stairs",
+    "count": 4
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "pools": [
+    {
+      "entries": [
+        {
+          "name": "minecraft:trial_key",
+          "type": "minecraft:item"
+        }
+      ],
+      "rolls": 1
+    },
+    {
+      "condition": {
+        "chance": 0.5,
+        "type": "minecraft:random_chance"
+      },
+      "entries": [
+        {
+          "modifier": [
+            {
+              "count": {
+                "max": 4,
+                "min": 2,
+                "type": "minecraft:uniform"
+              },
+              "type": "minecraft:set_count"
+            }
+          ],
+          "name": "minecraft:cooked_beef",
+          "type": "minecraft:item",
+          "weight": 3
+        },
+        {
+          "modifier": [
+            {
+              "count": {
+                "max": 3,
+                "min": 1,
+                "type": "minecraft:uniform"
+              },
+              "type": "minecraft:set_count"
+            }
+          ],
+          "name": "minecraft:golden_carrot",
+          "type": "minecraft:item",
+          "weight": 3
+        },
+        {
+          "modifier": [
+            {
+              "id": "minecraft:healing",
+              "type": "minecraft:set_potion"
+            }
+          ],
+          "name": "minecraft:potion",
+          "type": "minecraft:item",
+          "weight": 2
+        },
+        {
+          "modifier": [
+            {
+              "count": {
+                "max": 12,
+                "min": 6,
+                "type": "minecraft:uniform"
+              },
+              "type": "minecraft:set_count"
+            }
+          ],
+          "name": "minecraft:arrow",
+          "type": "minecraft:item",
+          "weight": 4
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "mns:spawners/large_arena/trial_reward_key",
+  "type": "minecraft:chest"
+}

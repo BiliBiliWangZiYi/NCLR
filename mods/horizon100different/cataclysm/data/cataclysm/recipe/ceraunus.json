@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "X#X",
+    " # ",
+    " # "
+  ],
+  "key": {
+    "#": "cataclysm:lacrima",
+    "X": "cataclysm:essence_of_the_storm"
+  },
+  "result": {
+    "id": "cataclysm:ceraunus",
+    "count": 1
+  }
+}

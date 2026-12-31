@@ -1,0 +1,148 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "ars_technica:block/source_motor"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ars_technica:block/precise_relay"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ars_technica:block/transmutation_turret"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ars_technica:item/technomancer_helmet"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ars_technica:item/technomancer_chestplate"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ars_technica:item/technomancer_leggings"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ars_technica:item/technomancer_boots"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ars_technica:item/artificer_cap"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ars_technica:item/artificer_tunic"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ars_technica:item/artificer_pants"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ars_technica:item/artificer_shoes"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ars_technica:item/machinaguard_helmet"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ars_technica:item/machinaguard_chestplate"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ars_technica:item/machinaguard_leggings"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ars_technica:item/machinaguard_boots"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ars_technica:item/runic_spanner"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ars_technica:item/spy_monocle"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ars_technica:item/transmutation_focus"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ars_technica:item/thread_pressure"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ars_technica:item/mark_of_technomancy"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ars_technica:item/calibrated_precision_mechanism"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ars_technica:item/giant_experience_gem"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ars_technica:item/gargantuan_experience_gem"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ars_technica:item/blank_disc"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ars_technica:item/pocket_factory"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ars_technica:item/glyph_apply"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ars_technica:item/glyph_carve"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ars_technica:item/glyph_fuse"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ars_technica:item/glyph_insert"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ars_technica:item/glyph_obliterate"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ars_technica:item/glyph_pack"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ars_technica:item/glyph_polish"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ars_technica:item/glyph_press"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ars_technica:item/glyph_superheat"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ars_technica:item/glyph_telefeast"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ars_technica:item/glyph_whirl"
+    }
+  ]
+}

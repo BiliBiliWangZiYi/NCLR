@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "#",
+    "X",
+    "#"
+  ],
+  "key": {
+    "#": "forbidden_arcanus:deorum_nugget",
+    "X": "forbidden_arcanus:deorum_ingot"
+  },
+  "result": {
+    "count": 1,
+    "id": "forbidden_arcanus:deorum_chain"
+  }
+}

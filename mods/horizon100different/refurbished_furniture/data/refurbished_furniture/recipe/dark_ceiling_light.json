@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "refurbished_furniture:light_ceiling_light",
+    "minecraft:black_dye"
+  ],
+  "result": {
+    "count": 1,
+    "id": "refurbished_furniture:dark_ceiling_light"
+  }
+}

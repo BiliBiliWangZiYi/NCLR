@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#L#",
+    "III",
+    "###"
+  ],
+  "key": {
+    "#": "#minecraft:planks",
+    "I": "minecraft:iron_ingot",
+    "L": "#minecraft:logs"
+  },
+  "result": {
+    "id": "productivetrees:stripper",
+    "count": 1
+  }
+}

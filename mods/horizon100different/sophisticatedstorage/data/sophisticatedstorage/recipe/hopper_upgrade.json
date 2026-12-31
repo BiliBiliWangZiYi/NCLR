@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " H ",
+    "RBR",
+    " H "
+  ],
+  "key": {
+    "H": "minecraft:hopper",
+    "R": "minecraft:redstone",
+    "B": "sophisticatedstorage:upgrade_base"
+  },
+  "result": {
+    "id": "sophisticatedstorage:hopper_upgrade",
+    "count": 1
+  }
+}

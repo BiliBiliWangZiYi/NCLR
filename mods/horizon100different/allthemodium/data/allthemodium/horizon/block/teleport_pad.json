@@ -1,0 +1,44 @@
+{
+  "template": "minecraft:obsidian",
+  "properties": {
+    "hardness": 5.0,
+    "explosion_resistance": 3600.0,
+    "light": 4,
+    "sounds": "minecraft:obsidian",
+    "occludes": false,
+    "push_reaction": "IMMOVEABLE"
+  },
+  "state_properties": {
+    "spawned": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "spawned": "false"
+  },
+  "shapes": {
+    "default": [
+      [
+        0.0,
+        0.0,
+        0.0,
+        16.0,
+        3.0,
+        16.0
+      ]
+    ]
+  },
+  "collision_shapes": {
+    "default": [
+      [
+        0.0,
+        0.0,
+        0.0,
+        16.0,
+        3.0,
+        16.0
+      ]
+    ]
+  },
+  "item": true
+}

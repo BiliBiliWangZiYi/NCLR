@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "XXX",
+    "XXX",
+    "XXX"
+  ],
+  "key": {
+    "X": "productivemetalworks:meat_nugget"
+  },
+  "result": {
+    "id": "productivemetalworks:meat_ingot"
+  }
+}

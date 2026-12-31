@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "RIR",
+    "IBI",
+    "RIR"
+  ],
+  "key": {
+    "R": "minecraft:redstone",
+    "I": "minecraft:iron_ingot",
+    "B": "sophisticatedstorage:upgrade_base"
+  },
+  "result": {
+    "id": "sophisticatedstorage:filter_upgrade",
+    "count": 1
+  }
+}

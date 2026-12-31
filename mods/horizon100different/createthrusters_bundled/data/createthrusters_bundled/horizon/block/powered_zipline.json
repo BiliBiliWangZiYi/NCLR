@@ -1,0 +1,11 @@
+{
+  "template": "minecraft:iron_chain",
+  "item": true,
+  "properties": {
+    "hardness": 2.0,
+    "explosion_resistance": 4.0,
+    "sounds": "minecraft:iron_block",
+    "requires_tool": true,
+    "occludes": false
+  }
+}

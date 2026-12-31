@@ -1,0 +1,1 @@
+{"template":"minecraft:glowstone","item":true,"properties":{"hardness":0.3,"explosion_resistance":0.3,"sounds":"minecraft:glass","light":15,"requires_tool":false}}

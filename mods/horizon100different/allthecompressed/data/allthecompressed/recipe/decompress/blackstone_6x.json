@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "allthecompressed:blackstone_6x"
+  ],
+  "result": {
+    "count": 9,
+    "id": "allthecompressed:blackstone_5x"
+  }
+}

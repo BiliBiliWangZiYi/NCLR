@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "wooden_piers",
+  "pattern": [
+    "WFW"
+  ],
+  "key": {
+    "F": "minecraft:birch_fence",
+    "W": "minecraft:birch_log"
+  },
+  "result": {
+    "count": 3,
+    "id": "mcwbridges:birch_bridge_pier"
+  }
+}

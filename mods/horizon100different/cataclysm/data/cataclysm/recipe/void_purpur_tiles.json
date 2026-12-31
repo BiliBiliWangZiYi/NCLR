@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###",
+    "#E#",
+    "###"
+  ],
+  "key": {
+    "#": "cataclysm:purpur_tiles",
+    "E": "cataclysm:void_stone"
+  },
+  "result": {
+    "id": "cataclysm:void_purpur_tiles",
+    "count": 8
+  }
+}

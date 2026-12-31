@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "I#I",
+    " X "
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "X": "minecraft:oak_fence",
+    "#": "minecraft:glass_bottle"
+  },
+  "result": {
+    "id": "stevescarts:module_hydrator"
+  }
+}

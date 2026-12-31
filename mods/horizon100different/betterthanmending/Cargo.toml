@@ -1,0 +1,9 @@
+[package]
+name = "port-betterthanmending"
+version = "0.4.0"
+license = "GPL-3.0-only"
+edition = "2024"
+publish = false
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }

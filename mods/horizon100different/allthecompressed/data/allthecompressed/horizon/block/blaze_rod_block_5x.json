@@ -1,0 +1,13 @@
+{
+  "template": "minecraft:stone",
+  "properties": {
+    "map_color": 30,
+    "sounds": "minecraft:stone"
+  },
+  "components": {
+    "minecraft:cooking_fuel": {
+      "burn_time": 1417176000,
+      "speed_multiplier": 1.0
+    }
+  }
+}

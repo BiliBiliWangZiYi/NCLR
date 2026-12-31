@@ -1,0 +1,9 @@
+license = "MIT"
+id = "excessive_utilities"
+name = "Excessive Utilities"
+version = "0.1.0-alpha.1"
+description = "Unofficial standalone Horizon port of Excessive Utilities. Clean-room Rust rewrite with 100% original synthesized pixel art assets."
+authors = ["aaronhowser1", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

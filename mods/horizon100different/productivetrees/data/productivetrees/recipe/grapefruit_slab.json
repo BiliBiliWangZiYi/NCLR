@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:grapefruit_planks"
+  },
+  "result": {
+    "id": "productivetrees:grapefruit_slab",
+    "count": 6
+  }
+}

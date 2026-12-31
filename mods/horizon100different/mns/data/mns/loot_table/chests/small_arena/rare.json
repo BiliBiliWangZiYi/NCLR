@@ -1,0 +1,277 @@
+{
+  "pools": [
+    {
+      "entries": [
+        {
+          "modifier": [
+            {
+              "count": {
+                "max": 6,
+                "min": 3,
+                "type": "minecraft:uniform"
+              },
+              "type": "minecraft:set_count"
+            }
+          ],
+          "name": "minecraft:iron_ingot",
+          "type": "minecraft:item",
+          "weight": 10
+        },
+        {
+          "modifier": [
+            {
+              "count": {
+                "max": 6,
+                "min": 3,
+                "type": "minecraft:uniform"
+              },
+              "type": "minecraft:set_count"
+            }
+          ],
+          "name": "minecraft:gold_ingot",
+          "type": "minecraft:item",
+          "weight": 10
+        },
+        {
+          "modifier": [
+            {
+              "count": {
+                "max": 2,
+                "min": 1,
+                "type": "minecraft:uniform"
+              },
+              "type": "minecraft:set_count"
+            }
+          ],
+          "name": "minecraft:diamond",
+          "type": "minecraft:item",
+          "weight": 5
+        },
+        {
+          "modifier": [
+            {
+              "count": {
+                "max": 12,
+                "min": 4,
+                "type": "minecraft:uniform"
+              },
+              "type": "minecraft:set_count"
+            }
+          ],
+          "name": "minecraft:quartz",
+          "type": "minecraft:item",
+          "weight": 8
+        },
+        {
+          "modifier": [
+            {
+              "count": {
+                "max": 8,
+                "min": 4,
+                "type": "minecraft:uniform"
+              },
+              "type": "minecraft:set_count"
+            }
+          ],
+          "name": "minecraft:redstone",
+          "type": "minecraft:item",
+          "weight": 6
+        },
+        {
+          "modifier": [
+            {
+              "count": {
+                "max": 8,
+                "min": 4,
+                "type": "minecraft:uniform"
+              },
+              "type": "minecraft:set_count"
+            }
+          ],
+          "name": "minecraft:glowstone_dust",
+          "type": "minecraft:item",
+          "weight": 5
+        }
+      ],
+      "rolls": {
+        "max": 3,
+        "min": 2,
+        "type": "minecraft:uniform"
+      }
+    },
+    {
+      "entries": [
+        {
+          "modifier": [
+            {
+              "type": "minecraft:enchant_randomly"
+            }
+          ],
+          "name": "minecraft:iron_sword",
+          "type": "minecraft:item",
+          "weight": 4
+        },
+        {
+          "modifier": [
+            {
+              "type": "minecraft:enchant_randomly"
+            }
+          ],
+          "name": "minecraft:iron_axe",
+          "type": "minecraft:item",
+          "weight": 4
+        },
+        {
+          "modifier": [
+            {
+              "type": "minecraft:enchant_randomly"
+            }
+          ],
+          "name": "minecraft:iron_chestplate",
+          "type": "minecraft:item",
+          "weight": 3
+        },
+        {
+          "modifier": [
+            {
+              "type": "minecraft:enchant_randomly"
+            }
+          ],
+          "name": "minecraft:iron_helmet",
+          "type": "minecraft:item",
+          "weight": 3
+        },
+        {
+          "modifier": [
+            {
+              "type": "minecraft:enchant_randomly"
+            }
+          ],
+          "name": "minecraft:iron_leggings",
+          "type": "minecraft:item",
+          "weight": 3
+        },
+        {
+          "modifier": [
+            {
+              "type": "minecraft:enchant_randomly"
+            }
+          ],
+          "name": "minecraft:iron_boots",
+          "type": "minecraft:item",
+          "weight": 3
+        },
+        {
+          "modifier": [
+            {
+              "type": "minecraft:enchant_randomly"
+            }
+          ],
+          "name": "minecraft:bow",
+          "type": "minecraft:item",
+          "weight": 3
+        },
+        {
+          "modifier": [
+            {
+              "type": "minecraft:enchant_randomly"
+            }
+          ],
+          "name": "minecraft:crossbow",
+          "type": "minecraft:item",
+          "weight": 3
+        }
+      ],
+      "rolls": {
+        "max": 2,
+        "min": 1,
+        "type": "minecraft:uniform"
+      }
+    },
+    {
+      "entries": [
+        {
+          "name": "minecraft:enchanted_golden_apple",
+          "type": "minecraft:item",
+          "weight": 2
+        },
+        {
+          "name": "minecraft:golden_apple",
+          "type": "minecraft:item",
+          "weight": 4
+        },
+        {
+          "name": "minecraft:ominous_bottle",
+          "type": "minecraft:item",
+          "weight": 1
+        },
+        {
+          "modifier": [
+            {
+              "count": {
+                "max": 3,
+                "min": 1,
+                "type": "minecraft:uniform"
+              },
+              "type": "minecraft:set_count"
+            }
+          ],
+          "name": "minecraft:ender_pearl",
+          "type": "minecraft:item",
+          "weight": 4
+        },
+        {
+          "modifier": [
+            {
+              "type": "minecraft:enchant_randomly"
+            }
+          ],
+          "name": "minecraft:book",
+          "type": "minecraft:item",
+          "weight": 3
+        },
+        {
+          "name": "minecraft:music_disc_mall",
+          "type": "minecraft:item",
+          "weight": 1
+        },
+        {
+          "name": "minecraft:name_tag",
+          "type": "minecraft:item",
+          "weight": 3
+        }
+      ],
+      "rolls": {
+        "max": 2,
+        "min": 1,
+        "type": "minecraft:uniform"
+      }
+    },
+    {
+      "entries": [
+        {
+          "name": "minecraft:saddle",
+          "type": "minecraft:item",
+          "weight": 3
+        },
+        {
+          "name": "minecraft:iron_horse_armor",
+          "type": "minecraft:item",
+          "weight": 2
+        },
+        {
+          "name": "minecraft:diamond_horse_armor",
+          "type": "minecraft:item",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:empty",
+          "weight": 8
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "mns:chests/small_arena/rare",
+  "type": "minecraft:chest"
+}

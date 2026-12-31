@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "g": "#c:dusts/glowstone",
+    "l": "#c:gems/lapis",
+    "r": "minecraft:redstone_torch"
+  },
+  "pattern": [
+    "glg",
+    "lrl",
+    "gl "
+  ],
+  "result": {
+    "count": 1,
+    "id": "quarryplus:marker"
+  }
+}

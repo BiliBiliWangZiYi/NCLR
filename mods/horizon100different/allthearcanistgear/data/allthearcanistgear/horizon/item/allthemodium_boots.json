@@ -1,0 +1,22 @@
+{
+  "components": {
+    "minecraft:item_model": "allthearcanistgear:allthemodium_boots",
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "amount": 4.0,
+        "id": "allthearcanistgear:armor.allthemodium.feet",
+        "operation": "add_value",
+        "slot": "feet"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "amount": 4.0,
+        "id": "allthearcanistgear:armor_toughness.allthemodium.feet",
+        "operation": "add_value",
+        "slot": "feet"
+      }
+    ]
+  },
+  "template": "minecraft:leather_boots"
+}

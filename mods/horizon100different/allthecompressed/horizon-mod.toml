@@ -1,0 +1,9 @@
+license = "MIT"
+id = "allthecompressed"
+name = "AllTheCompressed"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of AllTheCompressed (MIT). Clean-room Rust rewrite matching ATM10 Aeronautics behavior."
+authors = ["Pdiddy973", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

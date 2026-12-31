@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/template_fire_floor",
+  "textures": {
+    "fire": "mahoutsukai:block/black_fire_floor0"
+  }
+}

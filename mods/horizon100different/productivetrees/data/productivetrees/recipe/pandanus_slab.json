@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:pandanus_planks"
+  },
+  "result": {
+    "id": "productivetrees:pandanus_slab",
+    "count": 6
+  }
+}

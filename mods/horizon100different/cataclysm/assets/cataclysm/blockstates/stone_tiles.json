@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "cataclysm:block/stone_tiles"
+    }
+  }
+}

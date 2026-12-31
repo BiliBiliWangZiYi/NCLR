@@ -1,0 +1,275 @@
+{
+  "pools": [
+    {
+      "bonus_rolls": 0,
+      "entries": [
+        {
+          "modifier": [
+            {
+              "count": {
+                "max": 1,
+                "min": 0,
+                "type": "minecraft:uniform"
+              },
+              "type": "minecraft:set_count"
+            }
+          ],
+          "name": "minecraft:gold_block",
+          "type": "minecraft:item",
+          "weight": 12
+        },
+        {
+          "modifier": [
+            {
+              "count": {
+                "max": 5,
+                "min": 2,
+                "type": "minecraft:uniform"
+              },
+              "type": "minecraft:set_count"
+            }
+          ],
+          "name": "minecraft:gold_ingot",
+          "type": "minecraft:item",
+          "weight": 14
+        },
+        {
+          "modifier": [
+            {
+              "count": {
+                "max": 9,
+                "min": 3,
+                "type": "minecraft:uniform"
+              },
+              "type": "minecraft:set_count"
+            }
+          ],
+          "name": "minecraft:raw_gold",
+          "type": "minecraft:item",
+          "weight": 10
+        },
+        {
+          "modifier": [
+            {
+              "count": {
+                "max": 6,
+                "min": 2,
+                "type": "minecraft:uniform"
+              },
+              "type": "minecraft:set_count"
+            }
+          ],
+          "name": "minecraft:gilded_blackstone",
+          "type": "minecraft:item",
+          "weight": 8
+        },
+        {
+          "modifier": [
+            {
+              "count": {
+                "max": 24,
+                "min": 8,
+                "type": "minecraft:uniform"
+              },
+              "type": "minecraft:set_count"
+            }
+          ],
+          "name": "minecraft:gold_nugget",
+          "type": "minecraft:item",
+          "weight": 6
+        }
+      ],
+      "rolls": 3
+    },
+    {
+      "entries": [
+        {
+          "modifier": [
+            {
+              "count": {
+                "max": 2,
+                "min": 1,
+                "type": "minecraft:uniform"
+              },
+              "type": "minecraft:set_count"
+            }
+          ],
+          "name": "minecraft:golden_apple",
+          "type": "minecraft:item",
+          "weight": 10
+        },
+        {
+          "modifier": [
+            {
+              "count": {
+                "max": 6,
+                "min": 2,
+                "type": "minecraft:uniform"
+              },
+              "type": "minecraft:set_count"
+            }
+          ],
+          "name": "minecraft:glistering_melon_slice",
+          "type": "minecraft:item",
+          "weight": 6
+        },
+        {
+          "modifier": [
+            {
+              "count": {
+                "max": 8,
+                "min": 2,
+                "type": "minecraft:uniform"
+              },
+              "type": "minecraft:set_count"
+            }
+          ],
+          "name": "minecraft:golden_carrot",
+          "type": "minecraft:item",
+          "weight": 6
+        },
+        {
+          "modifier": [
+            {
+              "count": {
+                "max": 2,
+                "min": 1,
+                "type": "minecraft:uniform"
+              },
+              "type": "minecraft:set_count"
+            }
+          ],
+          "name": "minecraft:gold_block",
+          "type": "minecraft:item",
+          "weight": 5
+        },
+        {
+          "modifier": [
+            {
+              "count": {
+                "max": 2,
+                "min": 0,
+                "type": "minecraft:uniform"
+              },
+              "type": "minecraft:set_count"
+            }
+          ],
+          "name": "minecraft:diamond",
+          "type": "minecraft:item",
+          "weight": 5
+        }
+      ],
+      "rolls": 2
+    },
+    {
+      "entries": [
+        {
+          "modifier": [
+            {
+              "type": "minecraft:enchant_randomly"
+            }
+          ],
+          "name": "minecraft:golden_sword",
+          "type": "minecraft:item",
+          "weight": 4
+        },
+        {
+          "modifier": [
+            {
+              "type": "minecraft:enchant_randomly"
+            }
+          ],
+          "name": "minecraft:golden_pickaxe",
+          "type": "minecraft:item",
+          "weight": 4
+        },
+        {
+          "modifier": [
+            {
+              "type": "minecraft:enchant_randomly"
+            }
+          ],
+          "name": "minecraft:golden_axe",
+          "type": "minecraft:item",
+          "weight": 3
+        },
+        {
+          "modifier": [
+            {
+              "type": "minecraft:enchant_randomly"
+            }
+          ],
+          "name": "minecraft:golden_chestplate",
+          "type": "minecraft:item",
+          "weight": 3
+        },
+        {
+          "modifier": [
+            {
+              "type": "minecraft:enchant_randomly"
+            }
+          ],
+          "name": "minecraft:golden_helmet",
+          "type": "minecraft:item",
+          "weight": 3
+        },
+        {
+          "modifier": [
+            {
+              "type": "minecraft:enchant_randomly"
+            }
+          ],
+          "name": "minecraft:golden_leggings",
+          "type": "minecraft:item",
+          "weight": 3
+        },
+        {
+          "modifier": [
+            {
+              "type": "minecraft:enchant_randomly"
+            }
+          ],
+          "name": "minecraft:golden_boots",
+          "type": "minecraft:item",
+          "weight": 3
+        },
+        {
+          "modifier": [
+            {
+              "type": "minecraft:enchant_randomly"
+            }
+          ],
+          "name": "minecraft:crossbow",
+          "type": "minecraft:item",
+          "weight": 2
+        }
+      ],
+      "rolls": 2
+    },
+    {
+      "entries": [
+        {
+          "name": "minecraft:enchanted_golden_apple",
+          "type": "minecraft:item",
+          "weight": 4
+        },
+        {
+          "name": "minecraft:music_disc_pigstep",
+          "type": "minecraft:item",
+          "weight": 1
+        },
+        {
+          "name": "minecraft:bell",
+          "type": "minecraft:item",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:empty",
+          "weight": 8
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "type": "minecraft:chest"
+}

@@ -1,0 +1,11 @@
+{
+  "template": "minecraft:spruce_slab",
+  "properties": {
+    "hardness": 1.8,
+    "explosion_resistance": 1.8,
+    "requires_tool": false,
+    "sounds": "minecraft:spruce_planks",
+    "occludes": false
+  },
+  "item": true
+}

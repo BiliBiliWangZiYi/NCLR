@@ -1,0 +1,26 @@
+{
+  "template": "minecraft:chorus_plant",
+  "properties": {
+    "hardness": 1.0,
+    "explosion_resistance": 0.0,
+    "requires_tool": false,
+    "occludes": false,
+    "sounds": "minecraft:iron_block"
+  },
+  "connects_to": "#sfm:cable_connects",
+  "thickness": 6.0,
+  "state_properties": {
+    "facade_transparency": {
+      "type": "enum",
+      "values": [
+        "opaque",
+        "translucent"
+      ]
+    }
+  },
+  "default_state": {
+    "facade_transparency": "translucent"
+  },
+  "item": false,
+  "pick_item": "sfm:fancy_cable"
+}

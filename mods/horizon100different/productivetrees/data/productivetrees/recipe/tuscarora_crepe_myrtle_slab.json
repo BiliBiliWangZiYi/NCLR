@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:tuscarora_crepe_myrtle_planks"
+  },
+  "result": {
+    "id": "productivetrees:tuscarora_crepe_myrtle_slab",
+    "count": 6
+  }
+}

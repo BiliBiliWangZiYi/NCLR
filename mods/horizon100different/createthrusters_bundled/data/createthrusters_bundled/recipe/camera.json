@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " B ",
+    "BGB",
+    " R "
+  ],
+  "key": {
+    "B": "createthrusters_bundled:blackstone_sheet",
+    "G": "minecraft:glass_pane",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "createthrusters_bundled:camera",
+    "count": 1
+  }
+}

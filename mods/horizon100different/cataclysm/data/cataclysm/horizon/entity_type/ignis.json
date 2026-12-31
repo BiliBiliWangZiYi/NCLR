@@ -1,0 +1,11 @@
+{
+  "template": "minecraft:wither_skeleton",
+  "attributes": {
+    "minecraft:max_health": 450.0,
+    "minecraft:attack_damage": 14.0,
+    "minecraft:movement_speed": 0.33,
+    "minecraft:armor": 10.0,
+    "minecraft:knockback_resistance": 1.0,
+    "minecraft:follow_range": 50.0
+  }
+}

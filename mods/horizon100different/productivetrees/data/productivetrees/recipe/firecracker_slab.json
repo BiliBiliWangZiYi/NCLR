@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:firecracker_planks"
+  },
+  "result": {
+    "id": "productivetrees:firecracker_slab",
+    "count": 6
+  }
+}

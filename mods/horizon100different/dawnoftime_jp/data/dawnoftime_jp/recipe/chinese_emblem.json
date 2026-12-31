@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "iii",
+    "xox",
+    "bbb"
+  ],
+  "key": {
+    "b": "minecraft:stone",
+    "i": "dawnoftime_jp:waxed_acacia_stairs",
+    "o": "minecraft:gold_nugget",
+    "x": "minecraft:red_dye"
+  },
+  "result": {
+    "count": 4,
+    "id": "dawnoftime_jp:chinese_emblem"
+  }
+}

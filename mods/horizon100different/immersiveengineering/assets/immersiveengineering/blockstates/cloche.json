@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=east": {
+      "model": "immersiveengineering:block/cloche",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "immersiveengineering:block/cloche"
+    },
+    "facing=south": {
+      "model": "immersiveengineering:block/cloche",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "immersiveengineering:block/cloche",
+      "y": 270
+    }
+  }
+}

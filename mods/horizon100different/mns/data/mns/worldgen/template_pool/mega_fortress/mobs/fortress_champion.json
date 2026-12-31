@@ -1,0 +1,20 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mns:1_21_5/mega_fortress/mobs/fortress_champion",
+        "locations": {
+          "1.21-1.21.1": "mns:1_21_0/mega_fortress/mobs/fortress_champion",
+          "1.21.2-1.21.4": "mns:1_21_2/mega_fortress/mobs/fortress_champion",
+          "1.21.5-26.3": "mns:1_21_5/mega_fortress/mobs/fortress_champion"
+        },
+        "processors": "minecraft:empty",
+        "projection": "rigid"
+      },
+      "weight": 1
+    }
+  ],
+  "fallback": "minecraft:empty",
+  "name": "mns:mega_fortress/mobs/fortress_champion"
+}

@@ -1,0 +1,21 @@
+{
+  "type": "refurbished_furniture:workbench_constructing",
+  "materials": [
+    {
+      "count": 1,
+      "ingredient": {
+        "item": "minecraft:cyan_dye"
+      }
+    },
+    {
+      "count": 1,
+      "ingredient": {
+        "tag": "refurbished_furniture:wooden_kitchen_drawers"
+      }
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "refurbished_furniture:cyan_kitchen_drawer"
+  }
+}

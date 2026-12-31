@@ -1,0 +1,6 @@
+{
+  "addItemSpeed": 1,
+  "addItemTransferFrequency": 1,
+  "item": "immersiveengineering:conveyor_extract",
+  "slotLimit": 3
+}

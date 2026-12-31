@@ -1,0 +1,11 @@
+{
+  "type": "refurbished_furniture:frying_pan_cooking",
+  "category": "food",
+  "ingredient": {
+    "item": "minecraft:glow_berries"
+  },
+  "result": {
+    "id": "refurbished_furniture:glow_berry_jam"
+  },
+  "time": 400
+}

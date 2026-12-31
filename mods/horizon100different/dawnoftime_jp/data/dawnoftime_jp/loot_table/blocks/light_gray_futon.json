@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "dawnoftime_jp:light_gray_futon"
+        }
+      ],
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "dawnoftime_jp:light_gray_futon",
+          "properties": {
+            "part": "head"
+          }
+        }
+      ]
+    }
+  ],
+  "random_sequence": "dawnoftime_jp:blocks/light_gray_futon"
+}

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=east": {
+      "model": "immersiveengineering:block/sample_drill",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "immersiveengineering:block/sample_drill"
+    },
+    "facing=south": {
+      "model": "immersiveengineering:block/sample_drill",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "immersiveengineering:block/sample_drill",
+      "y": 270
+    }
+  }
+}

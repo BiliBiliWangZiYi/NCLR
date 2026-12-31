@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:smoking",
+  "category": "food",
+  "ingredient": "productivetrees:ginkgo_nut",
+  "result": {
+    "id": "productivetrees:roasted_ginkgo_nut",
+    "count": 1
+  },
+  "experience": 0.1,
+  "cookingtime": 20
+}

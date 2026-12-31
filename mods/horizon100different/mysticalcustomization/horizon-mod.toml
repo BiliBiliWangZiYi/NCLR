@@ -1,0 +1,9 @@
+license = "MIT"
+id = "mysticalcustomization"
+name = "Mystical Customization"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of Mystical Customization (MIT). Clean-room Rust rewrite matching ATM10 Aeronautics behavior."
+authors = ["BlakeBr0", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

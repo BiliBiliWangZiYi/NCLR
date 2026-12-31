@@ -1,0 +1,6 @@
+{
+  "model": {
+    "model": "pneumaticcraft:item/pressure_gauge_module",
+    "type": "minecraft:model"
+  }
+}

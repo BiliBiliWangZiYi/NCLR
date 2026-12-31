@@ -1,0 +1,44 @@
+license = "LGPL-3.0-only"
+id = "moderndynamics"
+name = "Modern Dynamics"
+version = "0.2.22"
+description = """A port of Modern Dynamics for Horizon: the item and fluid pipes, the five energy
+cables, the machine extender, their six-side connection states and the extractor and attractor
+attachments. An extractor on one side of a pipe pulls the resource from the container on that side
+into the pipe network; an attractor pulls it out of the network into the container on its own side.
+The item pipe moves four items every forty ticks, nearest first; the fluid pipe moves up to twenty
+millibuckets per tick through its saved tank; an energy cable keeps a buffer per cable and its
+network feeds the machines beside it. A filter on a side gates what enters that side's
+inventory by its saved list (whitelist or blacklist), matching whole stacks by default and item
+ids only in the ignore-NBT mode the advanced behaviour upgrade unlocks, ignoring the damage
+value in the ignore-damage mode of the same upgrade, every item of the listed mods in its
+include-all-of-mod mode, or every stack of a listed item in its include-similar mode, and an inhibitor demotes
+the paths through its side. The wrench toggles a side's connection or takes an attachment off, and a wrench in the
+off hand changes a placement. An empty-hand right-click on an attached side opens the attachment
+screen, whose slots are the six sides' filter lists and upgrade slots; an attachment also follows a saved redstone
+mode (ignored, high or low) against the pipe's signal, and a saved max-items budget caps what one
+operation of that side moves. A saved max-in-inventory setting caps the total items the inventory
+on a side may hold, across all slots (0 is the screen's Infinite option). A saved routing mode
+per side orders the destinations an operation tries: nearest first (the default), farthest first,
+shuffled, or round-robin by a saved cursor. A saved oversending setting lets an
+operation take its whole batch and buffer what the destinations refuse; the routing
+modes, oversending and the ignore-NBT filter mode answer only with the advanced
+behaviour upgrade. A batch the network refuses whole waits in the pipe's
+stuffed buffer on that side and is retried into the first freed slot. An attachment also holds four
+upgrade slots per side, filled from the pack's attachment_upgrades data: a repeater halves the
+operation delay, a hopper adds five items per operation, a bucket or cauldron raises the fluid rate,
+and the other upgrade items add filter slots, item speed or the advanced behaviour. A pipe placed
+into water is waterlogged and gives the water back when broken, and the debug tool prints a pipe's
+network: its pipe positions and the inventory endpoints it reaches, or no node on a lone pipe."""
+authors = ["Technici4n", "AdLf0208"]
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins,
+# beside data/ and assets/. The id is the resource namespace and the only identity: Cargo's
+# package name and version are not the mod's.
+api = "0.2"
+# "both" is the installation side, not the hook's: an integrated server belongs to the client
+# installation, so a single-player world or a LAN host needs both. A dedicated server is "server".
+side = "both"
+# The one shared value every manifest carries ("May add blocks, items, mob effects and entity
+# types"). Modern Dynamics does register a block, an item and a block entity type, so here the
+# field is also true.
+capabilities = ["registries"]

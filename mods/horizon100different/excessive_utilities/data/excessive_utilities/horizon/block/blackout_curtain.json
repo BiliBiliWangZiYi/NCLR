@@ -1,0 +1,30 @@
+{
+  "template": "minecraft:white_wool",
+  "properties": {
+    "hardness": 0.5,
+    "explosion_resistance": 0.5,
+    "sounds": "minecraft:stone",
+    "occludes": false
+  },
+  "item": true,
+  "state_properties": {
+    "north": {
+      "type": "boolean"
+    },
+    "south": {
+      "type": "boolean"
+    },
+    "east": {
+      "type": "boolean"
+    },
+    "west": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "north": "false",
+    "south": "false",
+    "east": "false",
+    "west": "false"
+  }
+}

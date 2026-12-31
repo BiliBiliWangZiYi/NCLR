@@ -1,0 +1,16 @@
+{
+  "template": "minecraft:diamond_pickaxe",
+  "components": {
+    "minecraft:item_name": {
+      "translate": "item.horizon_hammers.diamond_reinforced_hammer"
+    },
+    "minecraft:max_damage": 15537,
+    "minecraft:lore": [
+      {
+        "text": "5×5×1",
+        "color": "gray",
+        "italic": false
+      }
+    ]
+  }
+}

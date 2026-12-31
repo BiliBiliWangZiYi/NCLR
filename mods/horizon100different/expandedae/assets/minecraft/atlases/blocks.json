@@ -1,0 +1,160 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "expandedae:block/exp_io_port_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "expandedae:block/exp_io_port_front_off"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "expandedae:block/exp_io_port_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "expandedae:block/exp_io_port_side_off"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "expandedae:block/exp_io_port_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "expandedae:block/exp_io_port_top_off"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "expandedae:block/exp_pattern_provider"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "expandedae:block/exp_pattern_provider_alternate"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "expandedae:block/exp_pattern_provider_alternate_arrow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "expandedae:block/exp_pattern_provider_alternate_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "expandedae:block/generics/back"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "expandedae:block/generics/bottom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "expandedae:block/generics/front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "expandedae:block/generics/side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "expandedae:block/generics/top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "expandedae:block/crafting/exp_crafting_unit"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "expandedae:part/exp_encoding_terminal_medium"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "expandedae:part/exp_pattern_provider_back"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "expandedae:part/exp_pattern_provider_sides"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "expandedae:block/crafting/exp_crafting_accelerator_2"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "expandedae:block/crafting/exp_crafting_accelerator_4"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "expandedae:block/crafting/exp_crafting_accelerator_8"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "expandedae:block/crafting/exp_crafting_accelerator_16"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "expandedae:block/crafting/exp_crafting_accelerator_32"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "expandedae:block/crafting/exp_crafting_accelerator_64"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "expandedae:block/crafting/exp_crafting_accelerator_128"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "expandedae:block/crafting/exp_crafting_accelerator_256"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "expandedae:block/crafting/exp_crafting_accelerator_512"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "expandedae:block/crafting/exp_crafting_accelerator_1k"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "expandedae:block/crafting/exp_crafting_accelerator_2k"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "expandedae:block/crafting/exp_crafting_accelerator_4k"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "expandedae:block/crafting/exp_crafting_accelerator_8k"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "expandedae:block/crafting/exp_crafting_accelerator_16k"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "expandedae:block/crafting/exp_crafting_accelerator_32k"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "expandedae:block/crafting/exp_crafting_accelerator_64k"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "expandedae:block/crafting/exp_crafting_accelerator_128k"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "expandedae:block/crafting/exp_crafting_accelerator_256k"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "expandedae:block/crafting/exp_crafting_accelerator_512k"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "expandedae:block/crafting/exp_crafting_accelerator_1m"
+    }
+  ]
+}

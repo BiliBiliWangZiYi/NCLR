@@ -1,0 +1,15 @@
+{
+  "block.seedheart.seed_heart": "Cœur de Graines",
+  "item.seedheart.seed_heart": "Cœur de Graines",
+  "itemGroup.seedheart": "Cœur de Graines",
+  "container.seedheart.seed_heart": "Cœur de Graines",
+  "gui.seedheart.max": "MAX",
+  "gui.seedheart.tooltip.dome": "Niveau %s sur 5",
+  "gui.seedheart.tooltip.slot": "Placez les graines ici. Utilisées uniquement pour améliorer",
+  "gui.seedheart.tooltip.bar": "Vers le niveau %s : %s / %s",
+  "gui.seedheart.tooltip.bar_max": "Le cœur est entièrement développé",
+  "gui.seedheart.tooltip.light": "Niveau %s : zone %sx%s, croissance x%s",
+  "gui.seedheart.tooltip.zone": "Afficher la zone",
+  "item.seedheart.seed_heart.level": "Cœur de Graines (Niv. %s)",
+  "item.seedheart.seed_heart.level_progress": "Cœur de Graines (Niv. %s • %s/%s)"
+}

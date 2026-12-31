@@ -1,0 +1,11 @@
+{
+  "multipart": [
+    { "when": { "stage": "0" }, "apply": { "model": "seedheart:block/seed_heart_0" } },
+    { "when": { "stage": "1" }, "apply": { "model": "seedheart:block/seed_heart_1" } },
+    { "when": { "stage": "2" }, "apply": { "model": "seedheart:block/seed_heart_2" } },
+    { "when": { "stage": "3" }, "apply": { "model": "seedheart:block/seed_heart_3" } },
+    { "when": { "stage": "4" }, "apply": { "model": "seedheart:block/seed_heart_4" } },
+    { "when": { "stage": "5" }, "apply": { "model": "seedheart:block/seed_heart_5" } },
+    { "when": { "in_water": "true" }, "apply": { "model": "seedheart:block/seed_heart_roots" } }
+  ]
+}

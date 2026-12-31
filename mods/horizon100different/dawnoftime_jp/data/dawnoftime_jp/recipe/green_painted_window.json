@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:green_dye",
+    "dawnoftime_jp:charred_spruce_window"
+  ],
+  "result": {
+    "count": 4,
+    "id": "dawnoftime_jp:green_painted_window"
+  }
+}

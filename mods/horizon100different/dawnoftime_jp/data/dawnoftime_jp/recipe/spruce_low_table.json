@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III",
+    "i i"
+  ],
+  "key": {
+    "I": "minecraft:spruce_slab",
+    "i": "minecraft:stick"
+  },
+  "result": {
+    "id": "dawnoftime_jp:spruce_low_table"
+  }
+}

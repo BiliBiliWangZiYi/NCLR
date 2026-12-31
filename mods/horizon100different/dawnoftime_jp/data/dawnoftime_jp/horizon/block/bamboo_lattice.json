@@ -1,0 +1,101 @@
+{
+  "template": "minecraft:carved_pumpkin",
+  "properties": {
+    "hardness": 1.5,
+    "explosion_resistance": 1.5,
+    "requires_tool": false,
+    "sounds": "minecraft:bamboo_planks",
+    "occludes": false
+  },
+  "item": true,
+  "shapes": {
+    "property": "facing",
+    "values": {
+      "south": [
+        [
+          0.0,
+          0.0,
+          0.0312,
+          1.0,
+          1.0,
+          0.0938
+        ]
+      ],
+      "west": [
+        [
+          0.9062,
+          0.0,
+          0.0,
+          0.9688,
+          1.0,
+          1.0
+        ]
+      ],
+      "north": [
+        [
+          0.0,
+          0.0,
+          0.9062,
+          1.0,
+          1.0,
+          0.9688
+        ]
+      ],
+      "east": [
+        [
+          0.0312,
+          0.0,
+          0.0,
+          0.0938,
+          1.0,
+          1.0
+        ]
+      ]
+    }
+  },
+  "collision_shapes": {
+    "property": "facing",
+    "values": {
+      "south": [
+        [
+          0.0,
+          0.0,
+          0.0312,
+          1.0,
+          1.0,
+          0.0938
+        ]
+      ],
+      "west": [
+        [
+          0.9062,
+          0.0,
+          0.0,
+          0.9688,
+          1.0,
+          1.0
+        ]
+      ],
+      "north": [
+        [
+          0.0,
+          0.0,
+          0.9062,
+          1.0,
+          1.0,
+          0.9688
+        ]
+      ],
+      "east": [
+        [
+          0.0312,
+          0.0,
+          0.0,
+          0.0938,
+          1.0,
+          1.0
+        ]
+      ]
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "B B",
+    " G ",
+    "S S"
+  ],
+  "key": {
+    "B": "minecraft:cyan_dye",
+    "G": "minecraft:gold_nugget",
+    "S": "minecraft:white_terracotta"
+  },
+  "result": {
+    "id": "dawnoftime_jp:moraq_mosaic_delicate",
+    "count": 4
+  }
+}

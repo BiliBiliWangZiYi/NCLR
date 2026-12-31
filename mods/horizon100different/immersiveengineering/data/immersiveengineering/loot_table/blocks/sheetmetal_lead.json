@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "immersiveengineering:sheetmetal_lead"
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "immersiveengineering:blocks/sheetmetal_lead"
+}

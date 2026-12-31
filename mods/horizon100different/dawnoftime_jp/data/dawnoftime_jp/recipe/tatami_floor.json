@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "dawnoftime_jp:small_tatami_floor",
+    "minecraft:stick"
+  ],
+  "result": {
+    "id": "dawnoftime_jp:tatami_floor",
+    "count": 2
+  }
+}

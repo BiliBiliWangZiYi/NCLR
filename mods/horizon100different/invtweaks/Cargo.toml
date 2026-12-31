@@ -1,0 +1,9 @@
+[package]
+name = "port-invtweaks"
+version = "0.1.10"
+license = "Apache-2.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }

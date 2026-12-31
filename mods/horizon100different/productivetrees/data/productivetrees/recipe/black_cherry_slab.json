@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:black_cherry_planks"
+  },
+  "result": {
+    "id": "productivetrees:black_cherry_slab",
+    "count": 6
+  }
+}

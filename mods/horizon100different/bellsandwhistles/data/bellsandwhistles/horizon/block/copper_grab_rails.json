@@ -1,0 +1,11 @@
+{
+  "template": "minecraft:ladder",
+  "properties": {
+    "hardness": 0.4,
+    "map_color": 0,
+    "explosion_resistance": 0.4,
+    "sounds": "minecraft:iron_block",
+    "requires_tool": false
+  },
+  "item": true
+}

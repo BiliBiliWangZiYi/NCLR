@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:cacao_log"
+  },
+  "result": {
+    "id": "productivetrees:cacao_wood",
+    "count": 3
+  }
+}

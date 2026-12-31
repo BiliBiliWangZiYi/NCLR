@@ -1,0 +1,8 @@
+{
+  "template": "minecraft:oak_sapling",
+  "properties": {
+    "hardness": 0.0,
+    "sounds": "minecraft:grass_block"
+  },
+  "item": true
+}

@@ -1,0 +1,7 @@
+{
+  "parent": "block/template_glass_pane_post",
+  "textures": {
+    "edge": "dawnoftime_jp:block/paper_wall",
+    "pane": "dawnoftime_jp:block/paper_wall"
+  }
+}

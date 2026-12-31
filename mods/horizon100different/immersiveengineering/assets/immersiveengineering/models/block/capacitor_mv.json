@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "bottom": "immersiveengineering:block/capacitor_cap",
+    "top": "immersiveengineering:block/capacitor_cap",
+    "side": "immersiveengineering:block/capacitor_mv"
+  }
+}

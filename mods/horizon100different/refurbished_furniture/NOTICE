@@ -1,0 +1,10 @@
+MrCrayfish's Furniture Mod: Refurbished — Horizon Port
+======================================================
+Original mod: MrCrayfish's Furniture Mod: Refurbished 1.0.22 (MIT code)
+Authors: MrCrayfish (upstream), Dawnforger (Horizon port)
+Upstream assets license: (c)2024 MrCrayfish. All Rights Reserved (NOT bundled).
+Asset policy: CLEAN_ROOM_ORIGINAL
+
+All files under assets/refurbished_furniture/ are 100% clean-room original
+procedural assets synthesized by tools/generate_cleanroom_assets.py using
+scaffold/cleanroom_art.py. ZERO upstream JAR files or ARR media are included.

@@ -1,0 +1,23 @@
+{
+  "template": "minecraft:stone",
+  "properties": {
+    "hardness": 10.0,
+    "explosion_resistance": 1200.0,
+    "requires_tool": true,
+    "sounds": "minecraft:iron_block"
+  },
+  "state_properties": {
+    "facade_transparency": {
+      "type": "enum",
+      "values": [
+        "opaque",
+        "translucent"
+      ]
+    }
+  },
+  "default_state": {
+    "facade_transparency": "opaque"
+  },
+  "item": false,
+  "pick_item": "sfm:tough_cable"
+}

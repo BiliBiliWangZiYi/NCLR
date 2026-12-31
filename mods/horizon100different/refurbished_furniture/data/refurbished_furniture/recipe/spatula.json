@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "L": "minecraft:leather",
+    "S": "minecraft:string"
+  },
+  "pattern": [
+    " I ",
+    "SIS",
+    " L "
+  ],
+  "result": {
+    "count": 1,
+    "id": "refurbished_furniture:spatula"
+  }
+}

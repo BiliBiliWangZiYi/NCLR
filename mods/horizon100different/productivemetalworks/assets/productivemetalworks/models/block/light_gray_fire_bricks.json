@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "productivemetalworks:block/light_gray_fire_bricks"
+  }
+}

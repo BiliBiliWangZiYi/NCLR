@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " A ",
+    "IBI",
+    " R "
+  ],
+  "key": {
+    "A": "minecraft:brewing_stand",
+    "I": "minecraft:iron_ingot",
+    "B": "sophisticatedstorage:upgrade_base",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "sophisticatedstorage:alchemy_upgrade",
+    "count": 1
+  }
+}

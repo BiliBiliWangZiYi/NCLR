@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "p": "powah:dielectric_rod_horizontal"
+  },
+  "pattern": [
+    "p",
+    "p"
+  ],
+  "result": {
+    "id": "powah:blank_card"
+  }
+}

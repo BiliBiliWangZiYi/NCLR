@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:buddhas_hand_planks"
+  },
+  "result": {
+    "id": "productivetrees:buddhas_hand_slab",
+    "count": 6
+  }
+}

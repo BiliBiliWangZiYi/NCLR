@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:star_anise_planks"
+  },
+  "result": {
+    "id": "productivetrees:star_anise_stairs",
+    "count": 4
+  }
+}

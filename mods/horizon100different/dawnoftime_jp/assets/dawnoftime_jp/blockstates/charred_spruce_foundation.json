@@ -1,0 +1,10 @@
+{
+    "variants": {
+        "": [
+            { "model": "dawnoftime_jp:block/japanese/charred_spruce_foundation" },
+            { "model": "dawnoftime_jp:block/japanese/charred_spruce_foundation", "y": 90 },
+            { "model": "dawnoftime_jp:block/japanese/charred_spruce_foundation", "y": 180 },
+            { "model": "dawnoftime_jp:block/japanese/charred_spruce_foundation", "y": 270 }
+        ]
+    }
+}

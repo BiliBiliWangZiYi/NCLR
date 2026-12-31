@@ -1,0 +1,25 @@
+Create Gadgets & Gizmos Bundled — Horizon Port Notice
+====================================================
+
+Port ID: createthrusters_bundled
+Asset policy: ARR_USE_JAR (100% clean-room; ZERO upstream assets bundled)
+
+Upstream split-license breakdown (gadgets-and-gizmos-bundled-2.0-pre-release-4.jar):
+  - Outer wrapper jar (createthrusters_bundled 2.0-pre-release-4, Rieno):
+    LICENSE.md — All Rights Reserved (2026 Rieno).
+  - Nested META-INF/jarjar/createthrusters-2.0-pre-release-4.jar (createthrusters):
+    All Rights Reserved (Rieno).
+  - Nested META-INF/jarjar/gadgetsngizmos-2.0.0-Beta-4.jar (gadgetsngizmos):
+    MIT License (Rieno).
+
+This Horizon port contains:
+  - Clean-room Rust implementation (mod/src/) under MIT license.
+  - Clean-room Horizon 26.4.1 data JSON (mod/data/).
+  - Clean-room procedurally generated 16x16 PNG textures, blockstates, models,
+    item definitions, atlas entries, and English display names (mod/assets/).
+  - Zero upstream textures, models, sounds, shaders, Ponder scenes, lang files,
+    or bytecode are included.
+
+Credits:
+  Original mod authors: Rieno (Create Gadgets & Gizmos / Gadgets & Gizmos Library).
+  Horizon port: clean-room community port.

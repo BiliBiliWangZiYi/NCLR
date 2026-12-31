@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "F F",
+    "#X#",
+    "XPX"
+  ],
+  "key": {
+    "P": "stevescarts:component_simple_pcb",
+    "X": "minecraft:leather",
+    "#": "minecraft:glass_bottle",
+    "F": "minecraft:bone_meal"
+  },
+  "result": {
+    "id": "stevescarts:module_fertilizer"
+  }
+}

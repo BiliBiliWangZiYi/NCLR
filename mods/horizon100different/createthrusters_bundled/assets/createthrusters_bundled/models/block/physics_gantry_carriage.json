@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "side": "createthrusters_bundled:block/physics_gantry_carriage_side",
+    "top": "createthrusters_bundled:block/physics_gantry_carriage_top",
+    "bottom": "createthrusters_bundled:block/physics_gantry_carriage_bottom"
+  }
+}

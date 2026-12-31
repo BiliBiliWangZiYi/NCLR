@@ -1,0 +1,34 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_vibranium_ingot": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "allthemodium:vibranium_ingot"
+          }
+        ]
+      }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipes": [
+          "allthemodium:smithing/vibranium_shovel_smithing"
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_vibranium_ingot"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "allthemodium:smithing/vibranium_shovel_smithing"
+    ]
+  }
+}

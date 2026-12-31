@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:cobblestone",
+  "properties": {
+    "hardness": 10.8,
+    "explosion_resistance": 113.4,
+    "sounds": "minecraft:cobblestone"
+  },
+  "item": true
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "immersiveengineering:storage_nickel"
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "immersiveengineering:blocks/storage_nickel"
+}

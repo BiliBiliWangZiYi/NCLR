@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "MSM",
+    " S ",
+    "MSM"
+  ],
+  "key": {
+    "M": "minecraft:spruce_planks",
+    "S": "minecraft:stick"
+  },
+  "result": {
+    "id": "dawnoftime_jp:spruce_pergola",
+    "count": 4
+  }
+}

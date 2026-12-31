@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SMS"
+  ],
+  "key": {
+    "M": "minecraft:dark_oak_planks",
+    "S": "minecraft:stick"
+  },
+  "result": {
+    "id": "dawnoftime_jp:dark_oak_support_slab",
+    "count": 4
+  }
+}

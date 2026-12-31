@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "allthecompressed:oak_log_8x"
+  ],
+  "result": {
+    "count": 9,
+    "id": "allthecompressed:oak_log_7x"
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "easy_villagers:block/auto_trader"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "easy_villagers:block/breeder"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "easy_villagers:block/converter"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "easy_villagers:block/farmer"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "easy_villagers:block/incubator"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "easy_villagers:block/inventory_viewer"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "easy_villagers:block/iron_farm"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "easy_villagers:block/trader"
+    }
+  ]
+}

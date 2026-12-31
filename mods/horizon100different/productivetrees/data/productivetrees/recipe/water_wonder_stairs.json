@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:water_wonder_planks"
+  },
+  "result": {
+    "id": "productivetrees:water_wonder_stairs",
+    "count": 4
+  }
+}

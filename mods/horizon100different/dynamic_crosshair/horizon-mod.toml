@@ -1,0 +1,11 @@
+id = "dynamic_crosshair"
+name = "Dynamic Crosshair"
+version = "0.1.1"
+description = "The crosshair hides when there is nothing to do and changes shape for blocks, mobs, tools and items. A Horizon port of Dynamic Crosshair by Crendgrim."
+authors = ["OrangeRosee"]
+license = "LGPL-3.0-only"
+api = "0.2"
+# Client only: servers and other players don't need it, and it takes no part in the join handshake.
+side = "client"
+capabilities = ["registries"]
+ported_from = { id = "dynamiccrosshair", version = "9.10", license = "LGPL-3.0-only", url = "https://modrinth.com/mod/dynamiccrosshair" }

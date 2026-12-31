@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " # ",
+    "# #",
+    " # "
+  ],
+  "key": {
+    "#": "forbidden_arcanus:ender_pearl_fragment"
+  },
+  "result": {
+    "count": 1,
+    "id": "minecraft:ender_pearl"
+  }
+}

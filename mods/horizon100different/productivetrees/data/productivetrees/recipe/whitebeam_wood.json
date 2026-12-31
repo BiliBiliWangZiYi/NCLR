@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:whitebeam_log"
+  },
+  "result": {
+    "id": "productivetrees:whitebeam_wood",
+    "count": 3
+  }
+}

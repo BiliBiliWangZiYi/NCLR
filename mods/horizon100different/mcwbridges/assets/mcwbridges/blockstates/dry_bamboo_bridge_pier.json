@@ -1,0 +1,9 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "mcwbridges:block/dry_bamboo_bridge_pier"
+      }
+    }
+  ]
+}

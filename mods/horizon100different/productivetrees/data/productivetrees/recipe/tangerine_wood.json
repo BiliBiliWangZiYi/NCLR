@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:tangerine_log"
+  },
+  "result": {
+    "id": "productivetrees:tangerine_wood",
+    "count": 3
+  }
+}

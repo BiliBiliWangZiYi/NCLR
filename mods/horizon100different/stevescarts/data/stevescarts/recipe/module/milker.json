@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "XXX",
+    "#B#",
+    " # "
+  ],
+  "key": {
+    "#": "stevescarts:component_simple_pcb",
+    "X": "minecraft:wheat",
+    "B": "minecraft:bucket"
+  },
+  "result": {
+    "id": "stevescarts:module_milker"
+  }
+}

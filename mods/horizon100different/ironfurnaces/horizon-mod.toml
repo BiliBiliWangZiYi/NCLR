@@ -1,0 +1,60 @@
+license = "Apache-2.0"
+id = "ironfurnaces"
+name = "Iron Furnaces"
+version = "0.2.30"
+description = """A port of Iron Furnaces for Horizon: thirteen fuel furnaces, from copper to netherite plus
+silver, the allthemodium, vibranium and unobtainium tiers and the rainbow (million) furnace, that smelt
+as their tier does upstream (copper 180 ticks for a 200-tick recipe, iron 160, silver 140, gold 120, diamond 80,
+emerald 40, obsidian 20, crystal 40, netherite 5, allthemodium 5, vibranium 3, unobtainium 1, million 20), burn fuel in proportion to their own cook time, show
+the lit state and the red augment's `type` (the smoke/blast models), and use the vanilla furnace menu. A tier-upgrade item right-clicked on a compatible furnace
+replaces it with the next tier and keeps its contents and smelting progress. A settings-gated comparator
+readout answers the container's fullness in mode 3 and fullness minus a subtract in mode 4, with modes
+0/1/2 dark; in factory mode it counts the factory's active input/output slots instead of the furnace's
+three. The settings GUI is drawn on the furnace's own panel: five redstone-mode buttons and a
+subtract pair write the same saved settings a right click through the menu sends to the server;
+/ironfurnaces redstone remains as a harness/diagnostic command. Silver and the modded tiers are
+crafted from other mods' metals (c:ingots/silver, Allthemodium's c: tags or Vast Depths); without
+them their recipes are skipped. The experience a smelt leaves is stored on the furnace and handed to
+the player when the result is taken, or dropped when the furnace is broken. The six augment items
+are carried: the furnace's red/green/blue augment slots take only their own colour family, one item
+each, the speed augment in the green slot halves the cook time and quarters the fuel it burns,
+the fuel augment raises the cook time by a quarter and doubles the burn, and a
+blasting or smoking augment in the red slot makes the furnace match that cooking family's recipes.
+A generator augment in the blue slot makes the furnace a fuel generator: it burns the fuel in its
+own slot into the block's FE buffer (the energy capability) at the tier's RF per tick, the green
+augments raising or lowering that RF and its burn as they do the furnace's, and it stops at
+capacity. With the smoking augment in the red slot the generator burns food by its nutrition
+instead of the fuel's burn time (the blasting augment burns the jar's own generator_blasting recipe's energy instead). A
+factory augment in the blue slot runs the furnace's parallel factory slots from that
+FE buffer: the tier's two, four or six slots (by energy tier) each cook their own input on their
+own recipe and total, spending the recipe's cooking time times twenty FE per item, charged from a
+generator furnace beside it through the energy capability. A generator furnace also offers its own
+buffer to the furnace below it (the jar's default energy-out face, `energyOut()`). The factory's auto-split button (the
+jar's `split`, off by default) spreads one factory input over the active inputs. Hoppers
+and pipes reach the furnace as the jar's face settings do: the top face feeds the input and the
+fuel, the bottom face gives the output and the sides feed the fuel; the augment slots and the
+factory slots are never
+automated. A spooky or xmas item right-clicked on a furnace sets its `jovial` holiday state (1 and
+2; a sneaking empty hand resets it), saved on the furnace and drawn by the jar's spooky/xmas
+models; the jar's own interaction guard is fixed because its de Morgan inversion never sets it
+upstream. The
+rainbow furnace is carried as the jar's million furnace: the block (an ordinary orientable
+furnace with the jar's animated rainbow front), its three rainbow items and their recipes, and
+its own 20-tick tier speed. A generator-mode rainbow furnace with an owner scans that player's
+saved furnace list: with one generating furnace of each of the nine checked tiers and at most one
+generator-mode million it sets its `rainbow` state and hands the configured 50,000 FE per tick to
+its output neighbours, and one tier without fuel clears it again."""
+authors = ["Qelifern (pizzaatime)", "XenoMustache", "AdLf0208"]
+# The original's licence: Apache-2.0 (the 1.21.1 jar's neoforge.mods.toml); the text and the
+# provenance notice travel inside the package as LICENSE / LICENSE-NOTICE.md.
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins,
+# beside data/ and assets/. The id is the resource namespace and the only identity: Cargo's
+# package name and version are not the mod's.
+api = "0.2"
+# The installation side, not the hook's: the furnaces tick on the server, and single player's
+# integrated server belongs to the client installation, so "both".
+side = "both"
+# The one shared value every manifest carries ("May add blocks, items, mob effects and entity
+# types"): this package really does declare the thirteen furnace blocks, their block entity type,
+# the sixteen upgrade items, the recipes, the loot, the tags and the creative tab.
+capabilities = ["registries"]

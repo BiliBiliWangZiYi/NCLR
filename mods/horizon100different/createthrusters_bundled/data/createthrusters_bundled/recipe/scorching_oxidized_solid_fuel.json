@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "createthrusters_bundled:oxidized_solid_fuel",
+    "minecraft:blaze_powder"
+  ],
+  "result": {
+    "id": "createthrusters_bundled:scorching_oxidized_solid_fuel",
+    "count": 1
+  }
+}

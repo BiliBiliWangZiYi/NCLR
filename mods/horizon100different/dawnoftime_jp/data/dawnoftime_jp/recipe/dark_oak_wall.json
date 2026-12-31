@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "MMM",
+    "MMM"
+  ],
+  "key": {
+    "M": "minecraft:dark_oak_planks"
+  },
+  "result": {
+    "id": "dawnoftime_jp:dark_oak_wall",
+    "count": 6
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " W ",
+    " B "
+  ],
+  "key": {
+    "W": "minecraft:water_bucket",
+    "B": "minecraft:stone_bricks"
+  },
+  "result": {
+    "id": "dawnoftime_jp:water_flowing_trickle",
+    "count": 4
+  }
+}

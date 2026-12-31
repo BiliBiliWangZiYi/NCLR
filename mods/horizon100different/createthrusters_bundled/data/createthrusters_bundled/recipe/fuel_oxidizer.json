@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CIC",
+    "BFB",
+    "CCC"
+  ],
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "I": "minecraft:iron_block",
+    "B": "createthrusters_bundled:blackstone_alloy",
+    "F": "minecraft:blast_furnace"
+  },
+  "result": {
+    "id": "createthrusters_bundled:fuel_oxidizer",
+    "count": 1
+  }
+}

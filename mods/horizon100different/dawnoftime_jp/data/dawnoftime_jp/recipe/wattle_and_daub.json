@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "iI",
+    "Ii"
+  ],
+  "key": {
+    "I": "minecraft:clay_ball",
+    "i": "minecraft:wheat"
+  },
+  "result": {
+    "count": 8,
+    "id": "dawnoftime_jp:wattle_and_daub"
+  }
+}

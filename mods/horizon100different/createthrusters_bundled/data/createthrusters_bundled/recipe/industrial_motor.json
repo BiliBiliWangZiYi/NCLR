@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BBB",
+    "IMI",
+    "CCC"
+  ],
+  "key": {
+    "B": "createthrusters_bundled:blackstone_alloy",
+    "I": "minecraft:iron_ingot",
+    "M": "createthrusters_bundled:computation_mechanism",
+    "C": "minecraft:copper_ingot"
+  },
+  "result": {
+    "id": "createthrusters_bundled:industrial_motor",
+    "count": 1
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "parent": "block/carpet",
+  "textures": {
+    "particle": "dawnoftime_jp:block/persian_carpet_delicate_red",
+    "wool": "dawnoftime_jp:block/persian_carpet_delicate_red"
+  }
+}

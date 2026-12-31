@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "#X#",
+    "PXP",
+    "#X#"
+  ],
+  "key": {
+    "X": "minecraft:iron_ingot",
+    "P": "stevescarts:component_simple_pcb",
+    "#": "minecraft:redstone"
+  },
+  "result": {
+    "id": "stevescarts:component_advanced_pcb"
+  }
+}

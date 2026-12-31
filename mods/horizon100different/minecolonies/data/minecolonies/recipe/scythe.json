@@ -1,0 +1,17 @@
+{
+  "category": "equipment",
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "S": "minecraft:stick"
+  },
+  "pattern": [
+    "I I",
+    " S ",
+    " S "
+  ],
+  "result": {
+    "count": 1,
+    "id": "minecolonies:scythe"
+  },
+  "type": "minecraft:crafting_shaped"
+}

@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    " D ",
+    " SP",
+    "IEI"
+  ],
+  "key": {
+    "D": "stevescarts:component_entity_scanner",
+    "S": "stevescarts:component_shooting_station",
+    "P": "stevescarts:component_pipe",
+    "I": "minecraft:iron_ingot",
+    "E": "stevescarts:component_entity_analyzer"
+  },
+  "result": {
+    "id": "stevescarts:module_advanced_shooter"
+  }
+}

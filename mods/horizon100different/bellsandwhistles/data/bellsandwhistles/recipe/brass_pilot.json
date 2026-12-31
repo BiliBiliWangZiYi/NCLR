@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "pilots",
+  "pattern": [
+    " I ",
+    "# #",
+    "III"
+  ],
+  "key": {
+    "#": "minecraft:gold_ingot",
+    "I": "minecraft:gold_nugget"
+  },
+  "result": {
+    "id": "bellsandwhistles:brass_pilot"
+  }
+}

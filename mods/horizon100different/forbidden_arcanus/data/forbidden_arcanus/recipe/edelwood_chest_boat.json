@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "forbidden_arcanus:edelwood_boat",
+    "minecraft:chest"
+  ],
+  "result": {
+    "count": 1,
+    "id": "forbidden_arcanus:edelwood_chest_boat"
+  }
+}

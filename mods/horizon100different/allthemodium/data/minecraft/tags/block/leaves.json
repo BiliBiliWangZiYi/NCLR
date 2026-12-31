@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    "allthemodium:ancient_leaves",
+    "allthemodium:demonic_leaves",
+    "allthemodium:soul_leaves",
+    "allthemodium:ancient_leaves_bottom",
+    "allthemodium:demonic_leaves_bottom",
+    "allthemodium:soul_leaves_bottom"
+  ]
+}

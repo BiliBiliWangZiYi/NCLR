@@ -1,0 +1,1 @@
+{"type":"minecraft:block","pools":[{"rolls":1,"condition":{"type":"minecraft:survives_explosion"},"entries":[{"name":"rechiseled:stone_big_tiles_stairs","type":"minecraft:item"}]}],"random_sequence":"rechiseled:blocks/stone_big_tiles_stairs"}

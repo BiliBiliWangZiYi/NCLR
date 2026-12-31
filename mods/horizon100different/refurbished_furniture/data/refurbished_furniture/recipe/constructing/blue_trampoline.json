@@ -1,0 +1,33 @@
+{
+  "type": "refurbished_furniture:workbench_constructing",
+  "materials": [
+    {
+      "count": 4,
+      "ingredient": {
+        "item": "minecraft:iron_ingot"
+      }
+    },
+    {
+      "count": 8,
+      "ingredient": {
+        "item": "minecraft:string"
+      }
+    },
+    {
+      "count": 1,
+      "ingredient": {
+        "item": "minecraft:blue_dye"
+      }
+    },
+    {
+      "count": 1,
+      "ingredient": {
+        "item": "minecraft:slime_ball"
+      }
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "refurbished_furniture:blue_trampoline"
+  }
+}

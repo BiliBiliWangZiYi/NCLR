@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "GRG",
+    "RUR",
+    "GRG"
+  ],
+  "key": {
+    "G": "minecraft:gold_ingot",
+    "R": "minecraft:redstone",
+    "U": "pipez:basic_upgrade"
+  },
+  "result": {
+    "id": "pipez:improved_upgrade",
+    "count": 1
+  }
+}

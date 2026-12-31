@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "II",
+    "II"
+  ],
+  "key": {
+    "I": "minecraft:gray_terracotta"
+  },
+  "result": {
+    "count": 6,
+    "id": "dawnoftime_jp:gray_roof_tiles"
+  }
+}

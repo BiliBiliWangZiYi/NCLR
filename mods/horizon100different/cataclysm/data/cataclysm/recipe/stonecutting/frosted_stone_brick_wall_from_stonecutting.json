@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": [
+    "cataclysm:frosted_stone_bricks"
+  ],
+  "result": {
+    "id": "cataclysm:frosted_stone_brick_wall",
+    "count": 1
+  }
+}

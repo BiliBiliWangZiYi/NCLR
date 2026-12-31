@@ -1,0 +1,15 @@
+{
+  "block.seedheart.seed_heart": "Насіннєве серце",
+  "item.seedheart.seed_heart": "Насіннєве серце",
+  "itemGroup.seedheart": "Насіннєве серце",
+  "container.seedheart.seed_heart": "Насіннєве серце",
+  "gui.seedheart.max": "МАКС",
+  "gui.seedheart.tooltip.dome": "Рівень %s з 5",
+  "gui.seedheart.tooltip.slot": "Сюди насіння. Витрачається лише на прокачку",
+  "gui.seedheart.tooltip.bar": "До рівня %s: %s / %s",
+  "gui.seedheart.tooltip.bar_max": "Серце виросло",
+  "gui.seedheart.tooltip.light": "Рівень %s: зона %sx%s, ріст x%s",
+  "gui.seedheart.tooltip.zone": "Показати зону",
+  "item.seedheart.seed_heart.level": "Насіннєве серце (рів. %s)",
+  "item.seedheart.seed_heart.level_progress": "Насіннєве серце (рів. %s • %s/%s)"
+}

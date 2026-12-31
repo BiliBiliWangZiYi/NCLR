@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:red_delicious_apple_planks"
+  },
+  "result": {
+    "id": "productivetrees:red_delicious_apple_slab",
+    "count": 6
+  }
+}

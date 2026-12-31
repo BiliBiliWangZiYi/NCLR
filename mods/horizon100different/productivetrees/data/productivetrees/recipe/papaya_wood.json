@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:papaya_log"
+  },
+  "result": {
+    "id": "productivetrees:papaya_wood",
+    "count": 3
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_deorum_ingot": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "forbidden_arcanus:deorum_ingot"
+          }
+        ]
+      }
+    },
+    "has_dragon_scale": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "forbidden_arcanus:dragon_scale"
+          }
+        ]
+      }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipes": "forbidden_arcanus:golden_dragon_scale"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_deorum_ingot",
+      "has_dragon_scale"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "forbidden_arcanus:golden_dragon_scale"
+    ]
+  }
+}

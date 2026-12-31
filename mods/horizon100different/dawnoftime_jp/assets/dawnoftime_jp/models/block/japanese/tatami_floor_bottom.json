@@ -1,0 +1,58 @@
+{
+  "textures": {
+    "texture": "dawnoftime_jp:block/tatami_mat",
+    "particle": "dawnoftime_jp:block/tatami_mat"
+  },
+  "elements": [
+    {
+      "from": [
+        0.001,
+        16,
+        0.001
+      ],
+      "to": [
+        15.999,
+        16.999,
+        15.999
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            1
+          ],
+          "texture": "#texture"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            1
+          ],
+          "texture": "#texture"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            1
+          ],
+          "texture": "#texture"
+        },
+        "up": {
+          "uv": [
+            16,
+            0,
+            0,
+            16
+          ],
+          "texture": "#texture"
+        }
+      }
+    }
+  ]
+}

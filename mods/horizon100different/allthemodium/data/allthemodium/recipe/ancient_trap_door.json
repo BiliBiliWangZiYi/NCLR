@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "allthemodium",
+  "pattern": [
+    "   ",
+    "aaa",
+    "aaa"
+  ],
+  "key": {
+    "a": "allthemodium:ancient_planks"
+  },
+  "result": {
+    "id": "allthemodium:ancient_trap_door",
+    "count": 2
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "railcraft:block/low_pressure_steam_boiler_tank"
+    }
+  }
+}

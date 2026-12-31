@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "bottom": "mob_grinding_utils:block/mgu_xpsolidifier_bottom",
+    "top": "mob_grinding_utils:block/mgu_xpsolidifier_top",
+    "side": "mob_grinding_utils:block/mgu_xpsolidifier_side",
+    "particle": "mob_grinding_utils:block/mgu_xpsolidifier_side"
+  }
+}

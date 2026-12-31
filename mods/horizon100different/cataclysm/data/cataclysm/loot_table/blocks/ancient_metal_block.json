@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "cataclysm:ancient_metal_block"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "cataclysm:blocks/ancient_metal_block"
+}

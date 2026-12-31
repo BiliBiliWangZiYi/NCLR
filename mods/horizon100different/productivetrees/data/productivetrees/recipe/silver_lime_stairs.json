@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:silver_lime_planks"
+  },
+  "result": {
+    "id": "productivetrees:silver_lime_stairs",
+    "count": 4
+  }
+}

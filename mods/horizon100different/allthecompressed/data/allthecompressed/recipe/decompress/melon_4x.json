@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "allthecompressed:melon_4x"
+  ],
+  "result": {
+    "count": 9,
+    "id": "allthecompressed:melon_3x"
+  }
+}

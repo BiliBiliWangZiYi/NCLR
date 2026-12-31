@@ -1,0 +1,51 @@
+{
+  "default_state": {
+    "down": "false",
+    "east": "false",
+    "facing": "north",
+    "north": "false",
+    "south": "false",
+    "up": "false",
+    "west": "false"
+  },
+  "item": true,
+  "properties": {
+    "explosion_resistance": 10.0,
+    "hardness": 3.0,
+    "occludes": false,
+    "requires_tool": true,
+    "sounds": "minecraft:iron_block"
+  },
+  "state_properties": {
+    "down": {
+      "type": "boolean"
+    },
+    "east": {
+      "type": "boolean"
+    },
+    "facing": {
+      "type": "enum",
+      "values": [
+        "down",
+        "up",
+        "north",
+        "south",
+        "east",
+        "west"
+      ]
+    },
+    "north": {
+      "type": "boolean"
+    },
+    "south": {
+      "type": "boolean"
+    },
+    "up": {
+      "type": "boolean"
+    },
+    "west": {
+      "type": "boolean"
+    }
+  },
+  "template": "minecraft:stone"
+}

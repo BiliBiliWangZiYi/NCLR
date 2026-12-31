@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " A ",
+    "BCB",
+    "CCC"
+  ],
+  "key": {
+    "A": "minecraft:gold_ingot",
+    "B": "minecraft:redstone",
+    "C": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "simplemagnets:basic_demagnetization_coil"
+  }
+}

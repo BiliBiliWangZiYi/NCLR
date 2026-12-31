@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "cataclysm:kobolediator_skull"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "cataclysm:blocks/kobolediator_skull"
+}

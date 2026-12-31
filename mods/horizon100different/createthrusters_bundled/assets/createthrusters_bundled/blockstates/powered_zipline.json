@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "createthrusters_bundled:block/powered_zipline",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y": {
+      "model": "createthrusters_bundled:block/powered_zipline"
+    },
+    "axis=z": {
+      "model": "createthrusters_bundled:block/powered_zipline",
+      "x": 90
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mns:1_21_0/wells/crimson_lava_well",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/wells/crimson_lava_well"
+        },
+        "processors": "minecraft:empty",
+        "projection": "rigid"
+      },
+      "weight": 1
+    }
+  ],
+  "fallback": "minecraft:empty",
+  "name": "mns:crimson_lava_well_start_pool"
+}

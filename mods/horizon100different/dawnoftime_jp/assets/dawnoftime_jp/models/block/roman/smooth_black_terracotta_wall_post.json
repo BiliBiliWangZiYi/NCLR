@@ -1,0 +1,6 @@
+{
+  "parent": "block/template_wall_post",
+  "textures": {
+    "wall": "dawnoftime_jp:block/smooth_black_terracotta"
+  }
+}

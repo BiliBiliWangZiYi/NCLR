@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:yew_log"
+  },
+  "result": {
+    "id": "productivetrees:yew_wood",
+    "count": 3
+  }
+}

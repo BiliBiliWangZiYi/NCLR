@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:smelting",
+  "ingredient": [
+    "cataclysm:black_steel_axe",
+    "cataclysm:black_steel_sword",
+    "cataclysm:black_steel_shovel",
+    "cataclysm:black_steel_hoe",
+    "cataclysm:black_steel_pickaxe"
+  ],
+  "experience": 0.1,
+  "cookingtime": 200,
+  "result": {
+    "id": "cataclysm:black_steel_nugget",
+    "count": 1
+  }
+}

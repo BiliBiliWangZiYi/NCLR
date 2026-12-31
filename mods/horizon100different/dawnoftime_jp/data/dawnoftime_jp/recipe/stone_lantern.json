@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III",
+    "iOi",
+    " o "
+  ],
+  "key": {
+    "I": "dawnoftime_jp:gray_roof_tiles",
+    "i": "minecraft:paper",
+    "O": "minecraft:torch",
+    "o": "minecraft:cobblestone"
+  },
+  "result": {
+    "count": 6,
+    "id": "dawnoftime_jp:stone_lantern"
+  }
+}

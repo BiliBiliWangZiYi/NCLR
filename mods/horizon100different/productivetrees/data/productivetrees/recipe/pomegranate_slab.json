@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:pomegranate_planks"
+  },
+  "result": {
+    "id": "productivetrees:pomegranate_slab",
+    "count": 6
+  }
+}

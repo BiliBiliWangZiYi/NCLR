@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "gliders",
+  "key": {
+    "O": "minecraft:feather",
+    "R": "gliders:reinforced_paper_gold",
+    "S": "minecraft:string",
+    "W": "minecraft:stick"
+  },
+  "pattern": [
+    "RRR",
+    "SWS",
+    "WOW"
+  ],
+  "result": {
+    "id": "gliders:paraglider_gold",
+    "count": 1
+  }
+}

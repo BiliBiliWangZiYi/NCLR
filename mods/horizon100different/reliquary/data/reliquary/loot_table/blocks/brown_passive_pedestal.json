@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "reliquary:brown_passive_pedestal"
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "reliquary:blocks/brown_passive_pedestal"
+}

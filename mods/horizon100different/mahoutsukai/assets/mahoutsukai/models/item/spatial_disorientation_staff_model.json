@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "mahoutsukai:item/spatial_disorientation_staff_model"
+  }
+}

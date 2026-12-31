@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PP",
+    "PP"
+  ],
+  "key": {
+    "P": "createthrusters_bundled:acc_display_panel"
+  },
+  "result": {
+    "id": "createthrusters_bundled:acc_display_block",
+    "count": 1
+  }
+}

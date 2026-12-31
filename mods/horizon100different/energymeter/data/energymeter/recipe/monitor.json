@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "e": "minecraft:ender_pearl",
+    "m": "energymeter:meter"
+  },
+  "pattern": [
+    " m ",
+    "mem",
+    " m "
+  ],
+  "result": {
+    "count": 4,
+    "id": "energymeter:monitor"
+  }
+}

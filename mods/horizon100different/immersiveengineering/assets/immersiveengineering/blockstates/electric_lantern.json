@@ -1,0 +1,18 @@
+{
+  "variants": {
+    "active=false,facing=down": {
+      "model": "immersiveengineering:block/electric_lantern",
+      "x": 180
+    },
+    "active=false,facing=up": {
+      "model": "immersiveengineering:block/electric_lantern"
+    },
+    "active=true,facing=down": {
+      "model": "immersiveengineering:block/electric_lantern_on",
+      "x": 180
+    },
+    "active=true,facing=up": {
+      "model": "immersiveengineering:block/electric_lantern_on"
+    }
+  }
+}

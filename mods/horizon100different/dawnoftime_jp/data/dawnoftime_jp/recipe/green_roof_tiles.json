@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "G G",
+    "TTT"
+  ],
+  "key": {
+    "G": "minecraft:green_dye",
+    "T": "minecraft:terracotta"
+  },
+  "result": {
+    "id": "dawnoftime_jp:green_roof_tiles",
+    "count": 6
+  }
+}

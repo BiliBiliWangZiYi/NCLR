@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:pistachio_log"
+  },
+  "result": {
+    "id": "productivetrees:pistachio_wood",
+    "count": 3
+  }
+}

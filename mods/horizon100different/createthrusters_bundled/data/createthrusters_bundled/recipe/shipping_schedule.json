@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:paper",
+    "minecraft:copper_ingot"
+  ],
+  "result": {
+    "id": "createthrusters_bundled:shipping_schedule",
+    "count": 1
+  }
+}

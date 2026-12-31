@@ -1,0 +1,9 @@
+license = "MIT"
+id = "old_animations"
+name = "1.7 Old Animations"
+version = "0.1.0"
+description = "Classic Minecraft 1.7 Old Animations: 1.7 sword blockhit animation on blocks, punch-while-eating/drinking, and punch-while-drawing-bow. 100% client-side visual only."
+authors = ["vtlinneverdie-max"]
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

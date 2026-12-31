@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "mffs:block/interdiction_matrix"
+    }
+  }
+}

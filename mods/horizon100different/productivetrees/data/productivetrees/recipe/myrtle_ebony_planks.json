@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "productivetrees:myrtle_ebony_log"
+  ],
+  "result": {
+    "id": "productivetrees:myrtle_ebony_planks",
+    "count": 4
+  }
+}

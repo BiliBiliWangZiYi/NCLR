@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "snap_engaged=false": {
+      "model": "simulatedcoasters:block/coaster_cart"
+    },
+    "snap_engaged=true": {
+      "model": "simulatedcoasters:block/coaster_cart"
+    }
+  }
+}

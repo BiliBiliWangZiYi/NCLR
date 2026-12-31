@@ -1,0 +1,57 @@
+{
+  "pools": [
+    {
+      "entries": [
+        {
+          "name": "minecraft:ominous_bottle",
+          "type": "minecraft:item",
+          "weight": 2
+        },
+        {
+          "modifier": [
+            {
+              "count": {
+                "max": 4,
+                "min": 2,
+                "type": "minecraft:uniform"
+              },
+              "type": "minecraft:set_count"
+            }
+          ],
+          "name": "minecraft:wind_charge",
+          "type": "minecraft:item",
+          "weight": 3
+        },
+        {
+          "modifier": [
+            {
+              "id": "minecraft:strong_healing",
+              "type": "minecraft:set_potion"
+            }
+          ],
+          "name": "minecraft:potion",
+          "type": "minecraft:item",
+          "weight": 3
+        },
+        {
+          "modifier": [
+            {
+              "id": "minecraft:strength",
+              "type": "minecraft:set_potion"
+            },
+            {
+              "count": 4,
+              "type": "minecraft:set_count"
+            }
+          ],
+          "name": "minecraft:tipped_arrow",
+          "type": "minecraft:item",
+          "weight": 2
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "mns:spawners/dragon_arena/trial_reward_consumables_ominous",
+  "type": "minecraft:chest"
+}

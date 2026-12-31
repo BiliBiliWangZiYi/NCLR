@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:copoazu_planks"
+  },
+  "result": {
+    "id": "productivetrees:copoazu_stairs",
+    "count": 4
+  }
+}

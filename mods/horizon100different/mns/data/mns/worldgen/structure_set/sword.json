@@ -1,0 +1,14 @@
+{
+  "placement": {
+    "salt": 753090923,
+    "separation": 69,
+    "spacing": 74,
+    "type": "minecraft:random_spread"
+  },
+  "structures": [
+    {
+      "structure": "mns:sword",
+      "weight": 1
+    }
+  ]
+}

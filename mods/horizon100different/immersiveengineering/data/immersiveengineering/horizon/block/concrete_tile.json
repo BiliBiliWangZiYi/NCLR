@@ -1,0 +1,11 @@
+{
+  "template": "minecraft:stone",
+  "item": true,
+  "properties": {
+    "hardness": 2.0,
+    "explosion_resistance": 12.0,
+    "sounds": "minecraft:stone",
+    "requires_tool": true,
+    "occludes": true
+  }
+}

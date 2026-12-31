@@ -1,0 +1,9 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "mcwbridges:block/mossy_stone_brick_bridge"
+      }
+    }
+  ]
+}

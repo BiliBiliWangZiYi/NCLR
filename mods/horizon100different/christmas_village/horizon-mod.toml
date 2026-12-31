@@ -1,0 +1,9 @@
+license = "MIT"
+id = "christmas_village"
+name = "Christmas Village"
+version = "1.0.0"
+description = "A snowy Christmas village with a giant decorated tree is built around the world spawn, once per world."
+authors = ["AoiShidaStr"]
+api = "0.2"
+side = "server"
+capabilities = ["registries"]

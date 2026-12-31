@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "cataclysm:quartz_brick_wall"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "cataclysm:blocks/quartz_brick_wall"
+}

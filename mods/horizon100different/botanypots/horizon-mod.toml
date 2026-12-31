@@ -1,0 +1,62 @@
+license = "LGPL-2.1-only"
+# Botany Pots for Horizon — slice 1: the botany pot, one flat SDK package.
+#
+# Migrated 2026-11-18 from the retired `.hnmod` container (Horizon's mod-API merge
+# #16941, launcher >= 0.2.70; PR #17992 cleans up the old files). This manifest is
+# the only one: identity, the content capability and the exact native pins.
+# `assets/` and `data/` are the carried content (the terracotta pot, its menu, its
+# loot table and the jar's soil/crop/interaction/fertilizer data), `src/` is the
+# port's code; both halves travel in one file, which is the point of the SDK layout.
+#
+# Licence: LGPL-2.1-only, read from the jar's `META-INF/neoforge.mods.toml` (+ its
+# `license_botanypots.txt`) -> rank 1 (copyleft). `LICENSE` and `LICENSE-NOTICE.md`
+# travel inside the package, and the same two texts ride in the data half as
+# `data/botanypots/license/`. Local-only until the maintainer approves publishing
+# (ARCHITECTURE.md §8); publishable under LGPL-2.1 with this complete source.
+id = "botanypots"
+name = "Botany Pots"
+version = "0.2.42"
+description = """A port of Botany Pots for Horizon: the terracotta botany pot — two player-only slots
+(soil and seed), a growth tick that advances while the crop's soil tag accepts the pot's soil, bone
+meal up to twenty ticks below ready, a harvest that rolls the mature crop's own loot table, and the
+pot's two-slot menu and growth readout, and the jar's six pot-interaction recipes (a hoe tills dirt to
+farmland and coarse or rooted dirt to dirt, a shovel flattens the dirt family to a dirt path, and a
+lava bucket turns a water-bucket soil to stone, a water bucket a lava-bucket soil to obsidian) —
+plus the terracotta hopper botany pot: fifteen slots, a crop
+that harvests itself into twelve storage slots and pushes them into the container below. Sixty-one vanilla
+crops (wheat, carrots, potatoes, beetroots, nether wart on the soul-sand tag, cactus on the
+sand tag, sugar cane on sand or dirt, brown and red mushrooms on the mushroom soil tags,
+sweet berries, dandelion, the eleven dirt flowers (allium, azure bluet, blue orchid,
+cornflower, lily of the valley, the four tulips, oxeye daisy and poppy) and the wither rose
+on dirt or the soul-sand tag, pumpkin and melon on the default dirt tag, torchflower from either its
+seeds or the flower itself, cocoa on jungle logs, kelp and lily pad
+on the water-bucket tag, the ten coral crops (each coral and its fan, rolling
+their colour's carried table), sculk on the sculk tag at its own 2400-tick grow time,
+the sculk family's catalyst, sensor and shrieker sharing the carried bloom table at
+6000 ticks and sculk vein rolling its own carried table, and the nether fungus pair
+(crimson and warped fungus) on the nylium or nether soil tags with their own carried tables,
+and the vine and lichen family (cave vines from glow berries, twisting and weeping vines
+on nylium or the nether tag, and glow lichen on the moss tag rolling its carried table)
+and the grass and fern family (short and tall grass sharing the jar's grass table, the two
+ferns sharing its ferns table) and seagrass on the water tag rolling its own table
+and the tall flowers (lilac, peony, rose bush and sunflower) and the azalea pair
+and the nether roots trio (crimson roots, warped roots and nether sprouts)
+are compiled in,
+and the terracotta waxed botany pot —
+the pot that never grows, is never fertilised and never harvests, and the sixteen coloured
+terracotta basic pots, the sixteen glazed terracotta basic pots, the sixteen concrete
+basic pots and the sixteen glazed terracotta hopper pots and the sixteen concrete
+hopper pots, the sixteen concrete waxed pots, the sixteen coloured terracotta
+hopper pots, the sixteen coloured terracotta waxed pots, the sixteen glazed
+terracotta waxed pots, the twelve brick basic pots, the twelve brick hopper
+pots and the twelve brick waxed pots. All 183 pot variants of the jar are
+registered; the comparator output tracks each pot's growth; the crop renderer
+and the modded crop/soil registries are not ported yet."""
+authors = ["Darkhax", "AdLf0208"]
+# The content API: exact and checked. This package ships carried content beside its
+# code, so the capability is a real claim; it is also the one value the schema has.
+api = "0.2"
+# The installation side, not the hook's: an integrated server belongs to the client
+# installation, so a LAN host or a single-player world needs both.
+side = "both"
+capabilities = ["registries"]

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "c": "powah:capacitor_nitro",
+    "d": "powah:dielectric_casing",
+    "f": "powah:magmator_spirited",
+    "g": "powah:crystal_nitro"
+  },
+  "pattern": [
+    "ggg",
+    "cdc",
+    "gfg"
+  ],
+  "result": {
+    "id": "powah:magmator_nitro"
+  }
+}

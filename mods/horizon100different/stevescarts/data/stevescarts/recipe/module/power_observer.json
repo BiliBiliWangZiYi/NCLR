@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    " X ",
+    "IRI",
+    "R#R"
+  ],
+  "key": {
+    "#": "stevescarts:component_advanced_pcb",
+    "X": "minecraft:piston",
+    "R": "minecraft:redstone",
+    "I": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "stevescarts:module_power_observer"
+  }
+}

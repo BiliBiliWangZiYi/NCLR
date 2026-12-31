@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " G ",
+    "GMG",
+    " G "
+  ],
+  "key": {
+    "G": "minecraft:gold_block",
+    "M": "mffs:block_access_module"
+  },
+  "result": {
+    "count": 1,
+    "id": "mffs:block_alter_module"
+  }
+}

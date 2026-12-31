@@ -1,0 +1,20 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "createstockbridge:block/ae_bridge_bottom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createstockbridge:block/ae_bridge_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createstockbridge:block/ae_bridge_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createstockbridge:block/ae_bridge_top_powered"
+    }
+  ]
+}

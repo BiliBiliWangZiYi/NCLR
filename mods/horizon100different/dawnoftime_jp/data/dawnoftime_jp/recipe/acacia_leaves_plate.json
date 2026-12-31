@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "MM"
+  ],
+  "key": {
+    "M": "minecraft:acacia_leaves"
+  },
+  "result": {
+    "id": "dawnoftime_jp:acacia_leaves_plate",
+    "count": 4
+  }
+}

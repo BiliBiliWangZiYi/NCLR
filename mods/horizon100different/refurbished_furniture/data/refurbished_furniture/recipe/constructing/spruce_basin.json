@@ -1,0 +1,33 @@
+{
+  "type": "refurbished_furniture:workbench_constructing",
+  "materials": [
+    {
+      "count": 3,
+      "ingredient": {
+        "item": "minecraft:spruce_planks"
+      }
+    },
+    {
+      "count": 4,
+      "ingredient": {
+        "item": "minecraft:quartz_block"
+      }
+    },
+    {
+      "count": 2,
+      "ingredient": {
+        "item": "minecraft:iron_ingot"
+      }
+    },
+    {
+      "count": 1,
+      "ingredient": {
+        "item": "minecraft:copper_ingot"
+      }
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "refurbished_furniture:spruce_basin"
+  }
+}

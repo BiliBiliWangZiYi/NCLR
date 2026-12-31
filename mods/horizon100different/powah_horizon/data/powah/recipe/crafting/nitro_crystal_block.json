@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "powah:crystal_nitro",
+    "powah:crystal_nitro",
+    "powah:crystal_nitro",
+    "powah:crystal_nitro",
+    "powah:crystal_nitro",
+    "powah:crystal_nitro",
+    "powah:crystal_nitro",
+    "powah:crystal_nitro",
+    "powah:crystal_nitro"
+  ],
+  "result": {
+    "id": "powah:nitro_crystal_block"
+  }
+}

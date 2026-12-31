@@ -1,0 +1,9 @@
+[package]
+name = "port-enhancedvisuals"
+version = "1.0.4"
+license = "LGPL-3.0-only"
+edition = "2021"
+publish = false
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }

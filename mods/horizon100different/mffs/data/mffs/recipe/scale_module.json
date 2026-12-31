@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "F F"
+  ],
+  "key": {
+    "F": "mffs:focus_matrix"
+  },
+  "result": {
+    "count": 2,
+    "id": "mffs:scale_module"
+  }
+}

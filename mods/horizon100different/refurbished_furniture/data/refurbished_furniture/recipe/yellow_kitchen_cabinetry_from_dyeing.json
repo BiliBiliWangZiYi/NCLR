@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "D": "minecraft:yellow_dye",
+    "K": "#refurbished_furniture:coloured_kitchen_cabinetry"
+  },
+  "pattern": [
+    "D",
+    "K"
+  ],
+  "result": {
+    "count": 1,
+    "id": "refurbished_furniture:yellow_kitchen_cabinetry"
+  }
+}

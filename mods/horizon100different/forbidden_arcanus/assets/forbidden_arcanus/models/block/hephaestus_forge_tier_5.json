@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "forbidden_arcanus:block/hephaestus_forge_tier_5"
+  }
+}

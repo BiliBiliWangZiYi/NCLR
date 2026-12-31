@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " R ",
+    " RR",
+    "R  "
+  ],
+  "key": {
+    "R": "cataclysm:ancient_metal_ingot"
+  },
+  "result": {
+    "id": "cataclysm:ancient_spear",
+    "count": 1
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "  A",
+    " B ",
+    "S  "
+  ],
+  "key": {
+    "A": "minecraft:amethyst_shard",
+    "B": "createthrusters_bundled:blackstone_alloy",
+    "S": "minecraft:breeze_rod"
+  },
+  "result": {
+    "id": "createthrusters_bundled:physics_staff",
+    "count": 1
+  }
+}

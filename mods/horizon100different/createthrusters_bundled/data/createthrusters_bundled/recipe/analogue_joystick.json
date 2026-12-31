@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " S ",
+    " R ",
+    " B "
+  ],
+  "key": {
+    "S": "minecraft:stick",
+    "R": "minecraft:redstone",
+    "B": "createthrusters_bundled:blackstone_alloy"
+  },
+  "result": {
+    "id": "createthrusters_bundled:analogue_joystick",
+    "count": 1
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "type": "refurbished_furniture:workbench_constructing",
+  "materials": [
+    {
+      "count": 12,
+      "ingredient": {
+        "item": "minecraft:cherry_planks"
+      }
+    },
+    {
+      "count": 1,
+      "ingredient": {
+        "item": "minecraft:white_dye"
+      }
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "refurbished_furniture:cherry_kitchen_drawer"
+  }
+}

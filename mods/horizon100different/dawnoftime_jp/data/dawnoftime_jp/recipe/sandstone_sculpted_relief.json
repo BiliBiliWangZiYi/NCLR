@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III"
+  ],
+  "key": {
+    "I": "dawnoftime_jp:sandstone_bricks_edge"
+  },
+  "result": {
+    "count": 3,
+    "id": "dawnoftime_jp:sandstone_sculpted_relief"
+  }
+}

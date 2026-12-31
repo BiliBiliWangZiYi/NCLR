@@ -1,0 +1,14 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "dawnoftime_jp:block/general/bamboo_pergola_y"
+    },
+    "axis=x": {
+      "model": "dawnoftime_jp:block/general/bamboo_pergola_x"
+    },
+    "axis=z": {
+      "model": "dawnoftime_jp:block/general/bamboo_pergola_x",
+      "y": 90
+    }
+  }
+}

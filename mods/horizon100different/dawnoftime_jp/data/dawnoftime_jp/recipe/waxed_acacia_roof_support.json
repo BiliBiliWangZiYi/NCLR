@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "I I",
+    "iii"
+  ],
+  "key": {
+    "I": "dawnoftime_jp:waxed_acacia_planks",
+    "i": "dawnoftime_jp:waxed_acacia_slab"
+  },
+  "result": {
+    "id": "dawnoftime_jp:waxed_acacia_roof_support"
+  }
+}

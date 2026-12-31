@@ -1,0 +1,1 @@
+{"template":"minecraft:jungle_stairs","item":true,"properties":{"hardness":2.0,"explosion_resistance":3.0,"sounds":"minecraft:jungle_planks","requires_tool":false,"ignited_by_lava":true}}

@@ -1,0 +1,12 @@
+{
+  "type": "refurbished_furniture:freezer_solidifying",
+  "category": "blocks",
+  "ingredient": {
+    "item": "minecraft:water_bucket"
+  },
+  "result": {
+    "count": 1,
+    "id": "minecraft:ice"
+  },
+  "time": 600
+}

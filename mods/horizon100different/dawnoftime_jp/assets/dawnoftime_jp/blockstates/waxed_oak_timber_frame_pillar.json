@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "dawnoftime_jp:block/german/waxed_oak_timber_frame_pillar_vertical"
+    },
+    "axis=z": {
+      "model": "dawnoftime_jp:block/german/waxed_oak_timber_frame_pillar_vertical",
+      "x": 90
+    },
+    "axis=x": {
+      "model": "dawnoftime_jp:block/german/waxed_oak_timber_frame_pillar_vertical",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

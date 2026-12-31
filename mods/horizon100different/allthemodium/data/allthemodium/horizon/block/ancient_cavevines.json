@@ -1,0 +1,14 @@
+{
+  "template": "minecraft:cave_vines",
+  "growing_plant": {
+    "head": "allthemodium:ancient_cavevines",
+    "body": "allthemodium:ancient_cavevines_plant",
+    "direction": "down"
+  },
+  "properties": {
+    "hardness": 0.0,
+    "sounds": "minecraft:grass_block",
+    "light": 10
+  },
+  "item": false
+}

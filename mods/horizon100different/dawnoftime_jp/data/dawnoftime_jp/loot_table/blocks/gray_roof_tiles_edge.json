@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "dawnoftime_jp:gray_roof_tiles_edge"
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "dawnoftime_jp:blocks/gray_roof_tiles_edge"
+}

@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:ginkgo_planks"
+  },
+  "result": {
+    "id": "productivetrees:ginkgo_stairs",
+    "count": 4
+  }
+}

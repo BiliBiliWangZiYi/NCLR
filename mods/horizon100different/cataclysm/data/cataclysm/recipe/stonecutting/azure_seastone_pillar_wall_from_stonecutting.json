@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": [
+    "cataclysm:azure_seastone",
+    "cataclysm:azure_seastone_pillar"
+  ],
+  "result": {
+    "id": "cataclysm:azure_seastone_pillar_wall",
+    "count": 1
+  }
+}

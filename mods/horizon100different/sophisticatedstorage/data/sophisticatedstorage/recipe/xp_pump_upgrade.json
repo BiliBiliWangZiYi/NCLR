@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " E ",
+    "PBP",
+    " R "
+  ],
+  "key": {
+    "E": "minecraft:experience_bottle",
+    "P": "minecraft:piston",
+    "B": "sophisticatedstorage:pump_upgrade",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "sophisticatedstorage:xp_pump_upgrade",
+    "count": 1
+  }
+}

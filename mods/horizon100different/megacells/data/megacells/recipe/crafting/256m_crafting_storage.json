@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "megacells:mega_crafting_unit",
+    "megacells:cell_component_256m"
+  ],
+  "result": {
+    "count": 1,
+    "id": "megacells:256m_crafting_storage"
+  }
+}

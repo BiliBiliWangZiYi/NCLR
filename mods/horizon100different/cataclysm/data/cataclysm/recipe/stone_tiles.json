@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SS",
+    "SS"
+  ],
+  "key": {
+    "S": "minecraft:stone_bricks"
+  },
+  "result": {
+    "id": "cataclysm:stone_tiles",
+    "count": 4
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "productivetrees:plum_log"
+  ],
+  "result": {
+    "id": "productivetrees:plum_planks",
+    "count": 4
+  }
+}

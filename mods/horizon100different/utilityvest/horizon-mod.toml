@@ -1,0 +1,59 @@
+license = "LGPL-3.0-only"
+# Utility Vest for Horizon — one flat SDK package (mod API 0.2).
+#
+# This package carries the five wearable vest tiers (leather, iron, gold, diamond, netherite)
+# with their models, textures, lang, five shaped recipes, advancements and the `utility_vest`
+# item tag. The native half registers each tier's item container with its storage slots
+# (1..5 banks of nine) and exposes the vest's server actions as
+# `/utilityvest ...` commands: `wear`/`remove` move it into and out of the vanilla body
+# equipment slot, `store`/`take` move items through its storage container, `save` writes
+# match-only templates as item ids/counts in the vest's custom data (so the hotbar stays
+# intact, `take` cannot mint a copy, and destroying the vest spills no template),
+# `load` restores stored stacks, `restock` matches inventory against the templates, and
+# `swap` ports the quick-select: the held tool goes into a storage slot and that slot's
+# stack comes to the hand.
+#
+# Upstream's Curios body slot, keybinds, radial menu, filter menu and the custom `upgrade` recipe
+# serializer are not expressible at this pin; the deviations are recorded in notes.md.
+#
+# # Screens (0.1.10-0.1.11): the R key opens the filter screen; right-clicking a held vest
+# opens its storage screen standing and its filter screen crouching, over the proven
+# server-built menu surface. Clicks move real stacks against the storage half, and a vest
+# item is refused there as upstream's `mayPlace` refuses it.
+#
+# Review fix (0.1.14, PR #1880 item 5): a cursor Swap click now extracts the carried
+# stack from the cursor before inserting both stacks (the old arm duplicated the
+# carried stack on every swap in both menus), and filter templates are item
+# ids/counts in the vest's `minecraft:custom_data` (`utilityvest_filters`) instead
+# of real stacks in the container's upper half — destroying a dropped vest can no
+# longer spill templates as minted items. Pre-0.1.14 filter templates held in the
+# container are not migrated (the affected listings are dropped): storage contents
+# are preserved, filters must be re-saved once.
+#
+# Click modes (0.1.13): the remaining vanilla click modes in both menus — number-key SWAP
+# with a hotbar slot, Q THROW (one or the whole clicked stack), creative middle-click
+# CLONE, and double-click PICKUP_ALL gather — as pure per-mode plans over the same checked
+# moves, with filter slots following upstream `UVFilterMenu.clicked` (SWAP/PICKUP_ALL set
+# or clear a template, the other modes clear it). Quick-craft drags stay
+# blocked(ctl-quick-craft-drag) at this pin: the client never sends a multi-slot drag into
+# a mod menu (it degenerates to a one-slot putdown); see notes.md.
+#
+# Tier upgrades (0.1.7) carry the lower vest's storage and filter contents onto the upgraded
+# stack: the `item_crafted` take is heard with the pre-take grid, the contents are remapped
+# (storage keeps its indices, templates move to the upper tier's filter base), and the carry
+# is written onto the taken vest in its owner's inventory, acting-player-scoped and
+# all-or-nothing. The pin cannot rewrite a recipe result before the take
+# (`prepare_item_craft` supplies only a missing result), so the carry lands on the taken
+# stack as it reaches the inventory, within one tick of it being set down.
+#
+# Licence: LGPL-3.0-only (from META-INF/neoforge.mods.toml and the upstream repository), rank 1
+# copyleft — publishable under the same licence with the complete source, which travels in the
+# package. Credit: Satherov <https://github.com/Satherov/Utility-Vest>.
+id = "utilityvest"
+name = "Utility Vest"
+version = "0.1.18"
+description = """Utility Vest for Horizon: five wearable vest tiers with a storage container and custom-data filter templates, hotbar save/load, tool quick-select swap and restock. It carries the five items, their recipes and tags, registers the vest's storage container, and exposes the wear/store/take/save/load/restock/swap actions through `/utilityvest` commands, with registered keybinds for swap (V), restock (X) and the save/load bank chords (hold Alt or Control and press 1-5). `save` writes match-only templates (item ids and counts) into the vest's custom data and leaves the hotbar intact; `take` reads only storage, so no copy can be minted, and destroying a vest spills only its real stored items, never a template. Every transfer is acting-player-scoped and atomic: the vest acted on must sit in the acting player's own inventory, and a transfer whose destination cannot receive the whole count is refused before anything moves. Tier upgrades carry the lower vest's storage and templates onto the upgraded stack. Multiplayer warning: the vest carries its contents on the item stack and its commands stay at permission level 0 as personal convenience, not secure shared storage; restrict those commands at the proxy if your server needs to."""
+authors = ["Satherov", "AdLf0208"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

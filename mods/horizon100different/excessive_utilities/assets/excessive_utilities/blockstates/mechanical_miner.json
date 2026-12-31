@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=down": {
+      "model": "excessive_utilities:block/mechanical_miner",
+      "x": 90
+    },
+    "facing=up": {
+      "model": "excessive_utilities:block/mechanical_miner",
+      "x": 270
+    },
+    "facing=north": {
+      "model": "excessive_utilities:block/mechanical_miner"
+    },
+    "facing=south": {
+      "model": "excessive_utilities:block/mechanical_miner",
+      "y": 180
+    },
+    "facing=east": {
+      "model": "excessive_utilities:block/mechanical_miner",
+      "y": 90
+    },
+    "facing=west": {
+      "model": "excessive_utilities:block/mechanical_miner",
+      "y": 270
+    }
+  }
+}

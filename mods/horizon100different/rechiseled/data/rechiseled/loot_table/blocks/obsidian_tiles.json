@@ -1,0 +1,1 @@
+{"type":"minecraft:block","pools":[{"rolls":1,"condition":{"type":"minecraft:survives_explosion"},"entries":[{"name":"rechiseled:obsidian_tiles","type":"minecraft:item"}]}],"random_sequence":"rechiseled:blocks/obsidian_tiles"}

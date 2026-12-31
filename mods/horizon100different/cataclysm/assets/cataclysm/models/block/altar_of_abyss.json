@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "cataclysm:block/altar_of_abyss_top",
+    "bottom": "cataclysm:block/altar_of_abyss_bottom",
+    "side": "cataclysm:block/altar_of_abyss"
+  }
+}

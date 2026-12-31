@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " W ",
+    "PFL",
+    " S "
+  ],
+  "key": {
+    "F": "mffs:focus_matrix",
+    "L": "minecraft:leather",
+    "P": "minecraft:cooked_porkchop",
+    "S": "minecraft:slime_ball",
+    "W": "#minecraft:wool"
+  },
+  "result": {
+    "count": 1,
+    "id": "mffs:anti_friendly_module"
+  }
+}

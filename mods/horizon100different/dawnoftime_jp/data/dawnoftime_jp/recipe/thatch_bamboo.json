@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "II",
+    "II"
+  ],
+  "key": {
+    "I": "minecraft:bamboo"
+  },
+  "result": {
+    "count": 4,
+    "id": "dawnoftime_jp:thatch_bamboo"
+  }
+}

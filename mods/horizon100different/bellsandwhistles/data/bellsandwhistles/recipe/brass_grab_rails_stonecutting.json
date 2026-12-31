@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "minecraft:gold_ingot",
+  "result": {
+    "id": "bellsandwhistles:brass_grab_rails",
+    "count": 4
+  }
+}

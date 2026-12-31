@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "comforts:item/yellow_sleeping_bed"
+  }
+}

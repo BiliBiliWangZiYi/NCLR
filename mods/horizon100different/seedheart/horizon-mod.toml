@@ -1,0 +1,11 @@
+id = "seedheart"
+name = "Seed Heart"
+version = "0.1.4"
+description = "Upgradeable crop growth accelerator block for Horizon (levels 0-5, zones 5x5 to 21x21). Feed seeds directly or via hopper to boost nearby farmland crops without stacking."
+homepage = "https://github.com/glitchsnake/seedheart"
+issues = "https://github.com/glitchsnake/seedheart/issues"
+authors = ["glitchsnake"]
+license = "MIT"
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

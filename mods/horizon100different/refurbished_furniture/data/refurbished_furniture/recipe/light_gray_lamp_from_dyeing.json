@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:light_gray_dye",
+    "#refurbished_furniture:lamps"
+  ],
+  "result": {
+    "count": 1,
+    "id": "refurbished_furniture:light_gray_lamp"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "#Z#",
+    "ZXZ",
+    "#Z#"
+  ],
+  "key": {
+    "#": "minecraft:gold_nugget",
+    "X": "minecraft:gold_ingot",
+    "Z": "cataclysm:lacrima"
+  },
+  "result": {
+    "id": "cataclysm:azure_sea_shield",
+    "count": 1
+  }
+}

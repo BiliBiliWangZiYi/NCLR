@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    " # ",
+    "#X#",
+    " # "
+  ],
+  "key": {
+    "X": "minecraft:flint_and_steel",
+    "#": "stevescarts:component_dynamite"
+  },
+  "result": {
+    "id": "stevescarts:module_dynamite_carrier"
+  }
+}

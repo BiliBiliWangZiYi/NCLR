@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:coconut_planks"
+  },
+  "result": {
+    "id": "productivetrees:coconut_slab",
+    "count": 6
+  }
+}

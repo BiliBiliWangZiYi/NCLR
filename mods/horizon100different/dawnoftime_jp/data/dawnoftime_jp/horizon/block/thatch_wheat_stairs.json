@@ -1,0 +1,11 @@
+{
+  "template": "minecraft:spruce_stairs",
+  "properties": {
+    "hardness": 0.6,
+    "explosion_resistance": 0.6,
+    "requires_tool": false,
+    "sounds": "minecraft:hay_block",
+    "occludes": false
+  },
+  "item": true
+}

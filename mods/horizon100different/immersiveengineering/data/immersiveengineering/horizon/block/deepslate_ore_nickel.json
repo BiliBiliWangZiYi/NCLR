@@ -1,0 +1,11 @@
+{
+  "template": "minecraft:deepslate_iron_ore",
+  "item": true,
+  "properties": {
+    "hardness": 4.5,
+    "explosion_resistance": 3.0,
+    "sounds": "minecraft:deepslate",
+    "requires_tool": true,
+    "occludes": true
+  }
+}

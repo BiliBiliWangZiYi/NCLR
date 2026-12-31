@@ -1,0 +1,8 @@
+{
+  "parent": "block/inner_stairs",
+  "textures": {
+    "bottom": "dawnoftime_jp:block/sandstone_bricks_turquoise_pattern",
+    "top": "dawnoftime_jp:block/sandstone_bricks_turquoise_pattern",
+    "side": "dawnoftime_jp:block/sandstone_bricks_turquoise_pattern"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "cataclysm:chiseled_stone_brick_pillar"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "cataclysm:blocks/chiseled_stone_brick_pillar"
+}

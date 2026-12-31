@@ -1,0 +1,7 @@
+{
+  "parent": "block/cube_column",
+  "textures": {
+    "end": "dawnoftime_jp:block/roman_fresco_black_top",
+    "side": "dawnoftime_jp:block/roman_fresco_black"
+  }
+}

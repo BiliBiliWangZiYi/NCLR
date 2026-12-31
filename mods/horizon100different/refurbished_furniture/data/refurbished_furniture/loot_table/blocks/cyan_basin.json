@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "refurbished_furniture:cyan_basin"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "refurbished_furniture:blocks/cyan_basin"
+}

@@ -1,0 +1,11 @@
+{
+  "template": "minecraft:glass",
+  "item": true,
+  "properties": {
+    "hardness": 2.5,
+    "explosion_resistance": 4.0,
+    "sounds": "minecraft:copper_block",
+    "requires_tool": true,
+    "occludes": false
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "GGG",
+    "GFG",
+    "ICI"
+  ],
+  "key": {
+    "G": "minecraft:glass_pane",
+    "I": "minecraft:iron_ingot",
+    "F": "minecraft:rotten_flesh",
+    "C": "minecraft:mossy_cobblestone"
+  },
+  "result": {
+    "id": "easy_villagers:converter",
+    "count": 1
+  }
+}

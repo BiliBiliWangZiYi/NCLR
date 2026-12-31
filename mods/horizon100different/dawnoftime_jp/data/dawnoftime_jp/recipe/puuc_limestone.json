@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "II",
+    "II"
+  ],
+  "key": {
+    "I": "dawnoftime_jp:puuc_cobbled_limestone"
+  },
+  "result": {
+    "count": 8,
+    "id": "dawnoftime_jp:puuc_limestone"
+  }
+}

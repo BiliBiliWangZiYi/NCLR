@@ -1,0 +1,62 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "moderndynamics:block/lv_cable_core"
+      }
+    },
+    {
+      "apply": {
+        "model": "moderndynamics:block/lv_cable_arm"
+      },
+      "when": {
+        "down": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "moderndynamics:block/lv_cable_arm",
+        "x": 180
+      },
+      "when": {
+        "up": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "moderndynamics:block/lv_cable_arm",
+        "x": 90
+      },
+      "when": {
+        "north": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "moderndynamics:block/lv_cable_arm",
+        "x": 270
+      },
+      "when": {
+        "south": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "moderndynamics:block/lv_cable_arm",
+        "z": 270
+      },
+      "when": {
+        "west": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "moderndynamics:block/lv_cable_arm",
+        "z": 90
+      },
+      "when": {
+        "east": "true"
+      }
+    }
+  ]
+}

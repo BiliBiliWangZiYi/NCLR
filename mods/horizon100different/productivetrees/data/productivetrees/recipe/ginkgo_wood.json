@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:ginkgo_log"
+  },
+  "result": {
+    "id": "productivetrees:ginkgo_wood",
+    "count": 3
+  }
+}

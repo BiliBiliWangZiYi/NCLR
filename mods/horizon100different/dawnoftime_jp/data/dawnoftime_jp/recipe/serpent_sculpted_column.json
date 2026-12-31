@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "I  ",
+    "Ii ",
+    "Ioo"
+  ],
+  "key": {
+    "I": "minecraft:stone",
+    "i": "minecraft:green_dye",
+    "o": "minecraft:gold_nugget"
+  },
+  "result": {
+    "id": "dawnoftime_jp:serpent_sculpted_column"
+  }
+}

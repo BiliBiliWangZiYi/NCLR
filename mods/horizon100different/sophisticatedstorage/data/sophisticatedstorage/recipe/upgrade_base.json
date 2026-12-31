@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SPS",
+    "PLP",
+    "SPS"
+  ],
+  "key": {
+    "S": "minecraft:string",
+    "P": "#minecraft:planks",
+    "L": "minecraft:leather"
+  },
+  "result": {
+    "id": "sophisticatedstorage:upgrade_base",
+    "count": 1
+  }
+}

@@ -1,0 +1,1 @@
+{"type":"minecraft:block","pools":[{"rolls":1,"condition":{"type":"minecraft:survives_explosion"},"entries":[{"name":"rechiseled:glowstone_brick_pattern_stairs","type":"minecraft:item"}]}],"random_sequence":"rechiseled:blocks/glowstone_brick_pattern_stairs"}

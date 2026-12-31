@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " C ",
+    "IRI",
+    "IOI"
+  ],
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "I": "minecraft:iron_ingot",
+    "O": "#minecraft:coals",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "count": 1,
+    "id": "mffs:battery"
+  }
+}

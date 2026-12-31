@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "log_bridges",
+  "pattern": [
+    "F F",
+    "WWW"
+  ],
+  "key": {
+    "F": "minecraft:mangrove_fence",
+    "W": "minecraft:mangrove_slab"
+  },
+  "result": {
+    "count": 4,
+    "id": "mcwbridges:mangrove_log_bridge_middle"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "key": {
+    "#": "forbidden_arcanus:darkstone"
+  },
+  "result": {
+    "count": 4,
+    "id": "forbidden_arcanus:darkstone_stairs"
+  }
+}

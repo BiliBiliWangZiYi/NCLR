@@ -1,0 +1,17 @@
+{
+  "title": "itemGroup.farmingforblockheads.farmingforblockheads",
+  "icon": "farmingforblockheads:market",
+  "items": [
+    "farmingforblockheads:market",
+    "farmingforblockheads:chicken_nest",
+    "farmingforblockheads:feeding_trough",
+    "farmingforblockheads:fertilized_farmland_rich",
+    "farmingforblockheads:fertilized_farmland_healthy",
+    "farmingforblockheads:fertilized_farmland_stable",
+    "farmingforblockheads:fertilized_farmland_rich_stable",
+    "farmingforblockheads:fertilized_farmland_healthy_stable",
+    "farmingforblockheads:red_fertilizer",
+    "farmingforblockheads:green_fertilizer",
+    "farmingforblockheads:yellow_fertilizer"
+  ]
+}

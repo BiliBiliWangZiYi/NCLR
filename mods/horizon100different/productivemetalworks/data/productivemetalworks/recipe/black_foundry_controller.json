@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "XXX",
+    "XOX",
+    "XXX"
+  ],
+  "key": {
+    "X": "productivemetalworks:fire_brick",
+    "O": "minecraft:blast_furnace"
+  },
+  "result": {
+    "id": "productivemetalworks:black_foundry_controller"
+  }
+}

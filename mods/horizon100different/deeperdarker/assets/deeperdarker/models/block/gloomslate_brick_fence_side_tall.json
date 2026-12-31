@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/fence_side",
+  "textures": {
+    "texture": "deeperdarker:block/gloomslate_brick_fence",
+    "particle": "deeperdarker:block/gloomslate_brick_fence"
+  }
+}

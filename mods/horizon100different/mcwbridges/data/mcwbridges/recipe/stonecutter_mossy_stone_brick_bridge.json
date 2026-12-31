@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "minecraft:mossy_stone_bricks",
+  "result": {
+    "count": 1,
+    "id": "mcwbridges:mossy_stone_brick_bridge"
+  },
+  "group": "stonecutting"
+}

@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III",
+    "xxx"
+  ],
+  "key": {
+    "I": "dawnoftime_jp:black_wrought_iron_fence",
+    "x": "dawnoftime_jp:limestone_bricks"
+  },
+  "result": {
+    "count": 6,
+    "id": "dawnoftime_jp:reinforced_black_wrought_iron_fence"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "  E",
+    " D ",
+    "A  "
+  ],
+  "key": {
+    "A": "forbidden_arcanus:arcane_crystal",
+    "D": "forbidden_arcanus:deorum_ingot",
+    "E": "forbidden_arcanus:edelwood_stick"
+  },
+  "result": {
+    "count": 1,
+    "id": "forbidden_arcanus:magic_wand"
+  }
+}

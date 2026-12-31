@@ -1,0 +1,22 @@
+{
+  "components": {
+    "minecraft:item_model": "allthearcanistgear:allthemodium_hat",
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "amount": 4.0,
+        "id": "allthearcanistgear:armor.allthemodium.head",
+        "operation": "add_value",
+        "slot": "head"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "amount": 4.0,
+        "id": "allthearcanistgear:armor_toughness.allthemodium.head",
+        "operation": "add_value",
+        "slot": "head"
+      }
+    ]
+  },
+  "template": "minecraft:leather_helmet"
+}

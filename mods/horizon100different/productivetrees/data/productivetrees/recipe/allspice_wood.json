@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:allspice_log"
+  },
+  "result": {
+    "id": "productivetrees:allspice_wood",
+    "count": 3
+  }
+}

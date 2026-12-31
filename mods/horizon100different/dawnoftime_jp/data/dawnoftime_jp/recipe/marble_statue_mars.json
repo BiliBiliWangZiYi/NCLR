@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " c ",
+    "soS",
+    " i "
+  ],
+  "key": {
+    "c": "minecraft:golden_helmet",
+    "o": "dawnoftime_jp:marble",
+    "s": "minecraft:golden_sword",
+    "S": "minecraft:shield",
+    "i": "minecraft:cut_sandstone_slab"
+  },
+  "result": {
+    "count": 1,
+    "id": "dawnoftime_jp:marble_statue_mars"
+  }
+}

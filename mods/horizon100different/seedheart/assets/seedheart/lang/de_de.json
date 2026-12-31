@@ -1,0 +1,15 @@
+{
+  "block.seedheart.seed_heart": "Samenherz",
+  "item.seedheart.seed_heart": "Samenherz",
+  "itemGroup.seedheart": "Samenherz",
+  "container.seedheart.seed_heart": "Samenherz",
+  "gui.seedheart.max": "MAX",
+  "gui.seedheart.tooltip.dome": "Stufe %s von 5",
+  "gui.seedheart.tooltip.slot": "Samen hier einlegen. Nur für Upgrades verbraucht",
+  "gui.seedheart.tooltip.bar": "Bis Stufe %s: %s / %s",
+  "gui.seedheart.tooltip.bar_max": "Das Herz ist ausgewachsen",
+  "gui.seedheart.tooltip.light": "Stufe %s: Bereich %sx%s, Wachstum x%s",
+  "gui.seedheart.tooltip.zone": "Bereich anzeigen",
+  "item.seedheart.seed_heart.level": "Samenherz (St. %s)",
+  "item.seedheart.seed_heart.level_progress": "Samenherz (St. %s • %s/%s)"
+}

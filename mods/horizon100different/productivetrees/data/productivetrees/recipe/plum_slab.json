@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:plum_planks"
+  },
+  "result": {
+    "id": "productivetrees:plum_slab",
+    "count": 6
+  }
+}

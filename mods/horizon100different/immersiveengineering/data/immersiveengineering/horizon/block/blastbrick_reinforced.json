@@ -1,0 +1,11 @@
+{
+  "template": "minecraft:bricks",
+  "item": true,
+  "properties": {
+    "hardness": 4.0,
+    "explosion_resistance": 12.0,
+    "sounds": "minecraft:iron_block",
+    "requires_tool": true,
+    "occludes": true
+  }
+}

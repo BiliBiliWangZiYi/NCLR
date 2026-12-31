@@ -1,0 +1,20 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mns:1_21_9/mega_fortress/crossings/medium/medium_crossing_center_2",
+        "locations": {
+          "1.21-1.21.3": "mns:1_21_0/mega_fortress/crossings/medium/medium_crossing_center_2",
+          "1.21.4-1.21.8": "mns:1_21_4/mega_fortress/crossings/medium/medium_crossing_center_2",
+          "1.21.9-26.3": "mns:1_21_9/mega_fortress/crossings/medium/medium_crossing_center_2"
+        },
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 1
+    }
+  ],
+  "fallback": "mns:mega_fortress/ends/junction_ends/junction_end",
+  "name": "mns:mega_fortress/crossings/medium/medium_crossing_north_2"
+}

@@ -1,0 +1,54 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_arcane_crystal": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "forbidden_arcanus:arcane_crystal"
+          }
+        ]
+      }
+    },
+    "has_deorum_ingot": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "forbidden_arcanus:deorum_ingot"
+          }
+        ]
+      }
+    },
+    "has_edelwood_stick": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "forbidden_arcanus:edelwood_stick"
+          }
+        ]
+      }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipes": "forbidden_arcanus:magic_wand"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_edelwood_stick",
+      "has_deorum_ingot",
+      "has_arcane_crystal"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "forbidden_arcanus:magic_wand"
+    ]
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "I I",
+    "PAP",
+    "I#I"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "A": "minecraft:anvil",
+    "P": "stevescarts:component_simple_pcb",
+    "#": "stevescarts:component_blank_upgrade"
+  },
+  "result": {
+    "id": "stevescarts:upgrade_cart_modifier"
+  }
+}

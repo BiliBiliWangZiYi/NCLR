@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "P": "minecraft:heavy_weighted_pressure_plate",
+    "N": "minecraft:iron_nugget"
+  },
+  "pattern": [
+    "P",
+    "N"
+  ],
+  "result": {
+    "count": 1,
+    "id": "simulatedcoasters:rivet"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "allthecompressed:podzol_2x"
+  ],
+  "result": {
+    "count": 9,
+    "id": "allthecompressed:podzol_1x"
+  }
+}

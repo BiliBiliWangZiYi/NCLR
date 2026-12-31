@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:clove_log"
+  },
+  "result": {
+    "id": "productivetrees:clove_wood",
+    "count": 3
+  }
+}

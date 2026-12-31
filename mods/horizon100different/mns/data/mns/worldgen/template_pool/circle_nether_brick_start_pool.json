@@ -1,0 +1,19 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mns:1_21_5/ruins/circle_nether_brick",
+        "locations": {
+          "1.21-1.21.4": "mns:1_21_0/ruins/circle_nether_brick",
+          "1.21.5-26.3": "mns:1_21_5/ruins/circle_nether_brick"
+        },
+        "processors": "mns:circle_nether_brick_spawners",
+        "projection": "rigid"
+      },
+      "weight": 1
+    }
+  ],
+  "fallback": "minecraft:empty",
+  "name": "mns:circle_nether_brick_start_pool"
+}

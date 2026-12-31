@@ -1,0 +1,11 @@
+{
+  "template": "minecraft:torch",
+  "properties": {
+    "hardness": 0.0,
+    "explosion_resistance": 0.0,
+    "sounds": "minecraft:torch",
+    "light": 7,
+    "occludes": false
+  },
+  "item": true
+}

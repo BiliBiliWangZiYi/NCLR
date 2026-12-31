@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/template_fence_gate_open",
+  "textures": {
+    "texture": "dawnoftime_jp:block/charred_spruce_planks"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:yew_planks"
+  },
+  "result": {
+    "id": "productivetrees:yew_slab",
+    "count": 6
+  }
+}

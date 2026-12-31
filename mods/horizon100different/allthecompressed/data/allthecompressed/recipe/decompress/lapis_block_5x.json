@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "allthecompressed:lapis_block_5x"
+  ],
+  "result": {
+    "count": 9,
+    "id": "allthecompressed:lapis_block_4x"
+  }
+}

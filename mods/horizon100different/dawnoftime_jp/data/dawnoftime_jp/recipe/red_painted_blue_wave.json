@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "iii",
+    "iIi",
+    "IIi"
+  ],
+  "key": {
+    "i": "dawnoftime_jp:blue_painted_stone",
+    "I": "dawnoftime_jp:red_painted_stone"
+  },
+  "result": {
+    "count": 6,
+    "id": "dawnoftime_jp:red_painted_blue_wave"
+  }
+}

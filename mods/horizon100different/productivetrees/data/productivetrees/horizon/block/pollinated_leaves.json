@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:oak_leaves",
+  "item": false,
+  "properties": {
+    "hardness": 0.2,
+    "sounds": "minecraft:oak_leaves",
+    "occludes": false
+  }
+}

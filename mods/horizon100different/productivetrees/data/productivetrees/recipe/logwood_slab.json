@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:logwood_planks"
+  },
+  "result": {
+    "id": "productivetrees:logwood_slab",
+    "count": 6
+  }
+}

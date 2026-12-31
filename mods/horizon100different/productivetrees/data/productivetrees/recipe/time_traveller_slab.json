@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:time_traveller_planks"
+  },
+  "result": {
+    "id": "productivetrees:time_traveller_slab",
+    "count": 6
+  }
+}

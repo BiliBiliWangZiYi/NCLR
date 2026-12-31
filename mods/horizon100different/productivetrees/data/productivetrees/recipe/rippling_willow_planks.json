@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "productivetrees:rippling_willow_log"
+  ],
+  "result": {
+    "id": "productivetrees:rippling_willow_planks",
+    "count": 4
+  }
+}

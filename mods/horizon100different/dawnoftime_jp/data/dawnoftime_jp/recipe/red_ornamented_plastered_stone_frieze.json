@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IiI",
+    "IoI"
+  ],
+  "key": {
+    "I": "dawnoftime_jp:plastered_stone",
+    "o": "minecraft:gold_nugget",
+    "i": "minecraft:red_dye"
+  },
+  "result": {
+    "count": 6,
+    "id": "dawnoftime_jp:red_ornamented_plastered_stone_frieze"
+  }
+}

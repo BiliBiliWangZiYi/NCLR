@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:persimmon_log"
+  },
+  "result": {
+    "id": "productivetrees:persimmon_wood",
+    "count": 3
+  }
+}

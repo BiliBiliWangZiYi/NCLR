@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "# #",
+    "###",
+    "X X"
+  ],
+  "key": {
+    "#": "minecraft:porkchop",
+    "X": "stevescarts:component_iron_wheels"
+  },
+  "result": {
+    "id": "stevescarts:module_mechanical_pig"
+  }
+}

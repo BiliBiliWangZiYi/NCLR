@@ -1,0 +1,15 @@
+{
+  "block.seedheart.seed_heart": "Seed Heart",
+  "item.seedheart.seed_heart": "Seed Heart",
+  "itemGroup.seedheart": "Seed Heart",
+  "container.seedheart.seed_heart": "Seed Heart",
+  "gui.seedheart.max": "MAX",
+  "gui.seedheart.tooltip.dome": "Level %s of 5",
+  "gui.seedheart.tooltip.slot": "Insert seeds here. Used only for upgrading",
+  "gui.seedheart.tooltip.bar": "To level %s: %s / %s",
+  "gui.seedheart.tooltip.bar_max": "The heart is fully grown",
+  "gui.seedheart.tooltip.light": "Level %s: %sx%s zone, x%s growth",
+  "gui.seedheart.tooltip.zone": "Show zone",
+  "item.seedheart.seed_heart.level": "Seed Heart (Lv. %s)",
+  "item.seedheart.seed_heart.level_progress": "Seed Heart (Lv. %s • %s/%s)"
+}

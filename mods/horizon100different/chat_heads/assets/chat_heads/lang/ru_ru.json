@@ -1,0 +1,19 @@
+{
+  "Show chat heads": "Показывать головы в чате",
+  "Head position": "Где показывать голову",
+  "Before the name": "Перед ником",
+  "Before the line": "В начале строки",
+  "Find the sender by": "Как узнавать отправителя",
+  "Server data, then the text": "По серверу, потом по тексту",
+  "Server data only": "Только по серверу",
+  "The text only": "Только по тексту",
+  "If the server names the wrong senders, pick \"The text only\".": "Если сервер указывает не тех отправителей, выберите «Только по тексту».",
+  "Smart guessing": "Умный поиск",
+  "Stop guessing from the text once the server has told us who is talking.": "Не угадывать по тексту, если сервер уже сообщает, кто пишет.",
+  "Heads in server messages": "Головы в сообщениях сервера",
+  "Many servers send player chat as server messages.": "Многие серверы присылают чат игроков как системные сообщения.",
+  "Learn nicknames from /realname": "Запоминать ники из /realname",
+  "Nicknames are kept in horizon-mod-data/chat_heads/aliases.txt, where you can add your own.": "Ники хранятся в horizon-mod-data/chat_heads/aliases.txt, там можно добавить свои.",
+  "Head shadow": "Тень у головы",
+  "Space after the head (pixels)": "Отступ после головы (пиксели)"
+}

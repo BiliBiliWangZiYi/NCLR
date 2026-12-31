@@ -1,0 +1,9 @@
+license = "MIT"
+id = "itemcollectors"
+name = "Item Collectors"
+version = "0.1.0-alpha.1"
+description = "Unofficial clean-room Horizon port of Item Collectors (All rights reserved): basic and advanced collectors with configurable X/Y/Z range, 9-slot whitelist/blacklist filter, data matching, area visualization, and adjacent container insertion."
+authors = ["SuperMartijn642", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

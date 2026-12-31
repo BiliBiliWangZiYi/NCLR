@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "WWW",
+    "WEW",
+    "WWW"
+  ],
+  "key": {
+    "W": "#minecraft:wool",
+    "E": "minecraft:dragon_egg"
+  },
+  "result": {
+    "id": "mob_grinding_utils:dragon_muffler",
+    "count": 1
+  }
+}

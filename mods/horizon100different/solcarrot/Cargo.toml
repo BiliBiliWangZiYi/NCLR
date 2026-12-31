@@ -1,0 +1,9 @@
+[package]
+name = "port-solcarrot"
+version = "0.2.9"
+license = "LGPL-2.1-only"
+edition = "2024"
+publish = false
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }

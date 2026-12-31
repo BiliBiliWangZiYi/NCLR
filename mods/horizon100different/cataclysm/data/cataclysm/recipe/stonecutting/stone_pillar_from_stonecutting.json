@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": [
+    "minecraft:stone"
+  ],
+  "result": {
+    "id": "cataclysm:stone_pillar",
+    "count": 1
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ii",
+    "ii"
+  ],
+  "key": {
+    "i": "minecraft:dirt"
+  },
+  "result": {
+    "count": 6,
+    "id": "dawnoftime_jp:rammed_dirt"
+  }
+}

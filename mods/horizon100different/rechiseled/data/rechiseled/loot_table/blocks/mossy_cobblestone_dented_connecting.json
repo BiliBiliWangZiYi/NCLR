@@ -1,0 +1,1 @@
+{"type":"minecraft:block","pools":[{"rolls":1,"condition":{"type":"minecraft:survives_explosion"},"entries":[{"name":"rechiseled:mossy_cobblestone_dented_connecting","type":"minecraft:item"}]}],"random_sequence":"rechiseled:blocks/mossy_cobblestone_dented_connecting"}

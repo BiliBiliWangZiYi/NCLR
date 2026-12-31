@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "stone_stairs",
+  "pattern": [
+    "  F",
+    " FF",
+    "FFF"
+  ],
+  "key": {
+    "F": "mcwbridges:stone_brick_bridge"
+  },
+  "result": {
+    "count": 6,
+    "id": "mcwbridges:stone_brick_bridge_stair"
+  }
+}

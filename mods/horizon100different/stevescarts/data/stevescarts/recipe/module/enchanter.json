@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    " G ",
+    "XEX",
+    "R#R"
+  ],
+  "key": {
+    "#": "stevescarts:component_advanced_pcb",
+    "X": "minecraft:book",
+    "E": "minecraft:enchanting_table",
+    "R": "minecraft:redstone",
+    "G": "stevescarts:component_galgadorian_metal"
+  },
+  "result": {
+    "id": "stevescarts:module_enchanter"
+  }
+}

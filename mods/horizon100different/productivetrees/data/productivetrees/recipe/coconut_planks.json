@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "productivetrees:coconut_log"
+  ],
+  "result": {
+    "id": "productivetrees:coconut_planks",
+    "count": 4
+  }
+}

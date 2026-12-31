@@ -1,0 +1,15 @@
+{
+  "key": {
+    "#": "#c:ingots/copper",
+    "X": "#minecraft:stone_tool_materials"
+  },
+  "pattern": [
+    "###",
+    "#X#",
+    "###"
+  ],
+  "result": {
+    "id": "ironfurnaces:upgrade_copper"
+  },
+  "type": "minecraft:crafting_shaped"
+}

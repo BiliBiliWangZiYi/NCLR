@@ -1,0 +1,7 @@
+{
+  "parent": "block/cube_column",
+  "textures": {
+    "end": "dawnoftime_jp:block/plastered_stone",
+    "side": "dawnoftime_jp:block/green_chiseled_plastered_stone"
+  }
+}

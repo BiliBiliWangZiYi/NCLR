@@ -1,0 +1,17 @@
+license = "Apache-2.0"
+id = "create_hypertube"
+name = "Create: Hypertube"
+version = "0.2.19"
+description = """Ride through glass tubes between two entrances: a line of hypertubes joins along one axis, and an entrance pulls the player standing behind its mouth along the run at the original's minimum powered speed. Tubes carry the original's thin solid collision, emptied for a rider. Partial port: Create's kinetic network, the accelerators, junctions and the smart-tube attachments are not carried, and of the client half the swim pose is not carried (the suction particle and sound, the travelling sound, the detached camera, the escape key and the curved tube renderer are)."""
+authors = ["Rok (PedroRok, upstream)", "Horizon native mod contributors"]
+# The SDK package (mod API 0.2): one flat .hmod carrying the code in src/ and the
+# tubes' own blockstates, models, textures, recipes, loot tables and lang in
+# assets/ and data/. The id is the resource namespace and the only identity.
+api = "0.2"
+# "both" is the installation side, not the hook's: an integrated server belongs to the client
+# installation, so a single-player world or a LAN host needs both. A dedicated server is "server".
+side = "both"
+# Required by the manifest schema. This port declares its two blocks in data/
+# (`data/create_hypertube/horizon/block/`); the field is the permission to add registry
+# entries, and the shared manifest's one allowed value.
+capabilities = ["registries"]

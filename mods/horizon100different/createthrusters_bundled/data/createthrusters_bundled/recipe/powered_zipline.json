@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "C",
+    "I",
+    "R"
+  ],
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "I": "minecraft:iron_bars",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "createthrusters_bundled:powered_zipline",
+    "count": 2
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "AAA",
+    "AAA",
+    "AAA"
+  ],
+  "key": {
+    "A": "createthrusters_bundled:blackstone_alloy"
+  },
+  "result": {
+    "id": "createthrusters_bundled:blackstone_alloy_block",
+    "count": 1
+  }
+}

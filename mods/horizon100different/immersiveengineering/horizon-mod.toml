@@ -1,0 +1,9 @@
+license = "MIT"
+id = "immersiveengineering"
+name = "Immersive Engineering"
+version = "0.1.0-alpha.1"
+description = "Unofficial standalone Horizon port of Immersive Engineering. Clean-room Rust rewrite with 100% original synthesized pixel art assets."
+authors = ["BluSunrize and Damien A.W. Hazard", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

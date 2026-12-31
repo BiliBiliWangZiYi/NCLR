@@ -1,0 +1,7 @@
+{
+  "parent": "dawnoftime_jp:block/general/small_plate",
+  "textures": {
+    "side": "block/birch_planks",
+    "frieze": "block/birch_planks"
+  }
+}

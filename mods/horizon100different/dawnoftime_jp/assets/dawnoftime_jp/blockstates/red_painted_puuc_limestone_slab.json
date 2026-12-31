@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "dawnoftime_jp:block/precolumbian/red_painted_puuc_limestone_slab_bottom"
+    },
+    "type=top": {
+      "model": "dawnoftime_jp:block/precolumbian/red_painted_puuc_limestone_slab_top"
+    },
+    "type=double": {
+      "model": "dawnoftime_jp:block/precolumbian/red_painted_puuc_limestone"
+    }
+  }
+}

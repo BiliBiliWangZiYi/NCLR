@@ -1,0 +1,21 @@
+{
+  "key": {
+    "R": "minecraft:red_stained_glass",
+    "O": "minecraft:orange_stained_glass",
+    "Y": "minecraft:yellow_stained_glass",
+    "F": "ironfurnaces:netherite_furnace",
+    "G": "minecraft:green_stained_glass",
+    "B": "minecraft:blue_stained_glass",
+    "P": "minecraft:purple_stained_glass",
+    "M": "minecraft:magenta_stained_glass"
+  },
+  "pattern": [
+    "ROY",
+    "FGF",
+    "BPM"
+  ],
+  "result": {
+    "id": "ironfurnaces:rainbow_core"
+  },
+  "type": "minecraft:crafting_shaped"
+}

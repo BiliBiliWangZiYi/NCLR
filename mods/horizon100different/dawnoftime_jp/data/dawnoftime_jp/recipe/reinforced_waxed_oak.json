@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "iii",
+    "III",
+    "iii"
+  ],
+  "key": {
+    "i": "dawnoftime_jp:waxed_oak_planks",
+    "I": "minecraft:stick"
+  },
+  "result": {
+    "count": 9,
+    "id": "dawnoftime_jp:reinforced_waxed_oak"
+  }
+}

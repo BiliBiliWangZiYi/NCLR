@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "comforts:hammock",
+  "key": {
+    "#": "minecraft:light_blue_wool",
+    "S": "minecraft:string",
+    "X": "minecraft:stick"
+  },
+  "pattern": [
+    " X ",
+    "S#S",
+    " X "
+  ],
+  "result": {
+    "count": 1,
+    "id": "comforts:light_blue_hammock_bed"
+  }
+}

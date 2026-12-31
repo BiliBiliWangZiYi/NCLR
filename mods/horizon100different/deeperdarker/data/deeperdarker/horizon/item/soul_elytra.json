@@ -1,0 +1,23 @@
+{
+  "template": "minecraft:elytra",
+  "rarity": "uncommon",
+  "components": {
+    "minecraft:item_model": "deeperdarker:soul_elytra",
+    "minecraft:item_name": {
+      "translate": "item.deeperdarker.soul_elytra"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "amount": 3.0,
+        "id": "deeperdarker:armor.soul",
+        "operation": "add_value",
+        "slot": "chest"
+      }
+    ],
+    "minecraft:max_damage": 956,
+    "minecraft:repairable": {
+      "items": "deeperdarker:soul_crystal"
+    }
+  }
+}

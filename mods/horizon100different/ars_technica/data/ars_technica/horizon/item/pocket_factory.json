@@ -1,0 +1,8 @@
+{
+  "template": "minecraft:music_disc_cat",
+  "max_stack_size": 1,
+  "rarity": "rare",
+  "components": {
+    "minecraft:jukebox_playable": "ars_technica:pocket_factory"
+  }
+}

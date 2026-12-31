@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BSB",
+    "SGC",
+    "BSB"
+  ],
+  "key": {
+    "B": "minecraft:blue_dye",
+    "C": "minecraft:cyan_dye",
+    "G": "minecraft:gold_nugget",
+    "S": "minecraft:terracotta"
+  },
+  "result": {
+    "id": "dawnoftime_jp:moraq_mosaic_geometric",
+    "count": 4
+  }
+}

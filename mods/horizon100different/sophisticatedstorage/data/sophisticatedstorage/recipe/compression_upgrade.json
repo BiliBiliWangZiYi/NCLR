@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "CPC",
+    "PBP",
+    "CRC"
+  ],
+  "key": {
+    "C": "minecraft:comparator",
+    "P": "minecraft:piston",
+    "B": "sophisticatedstorage:upgrade_base",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "sophisticatedstorage:compression_upgrade",
+    "count": 1
+  }
+}

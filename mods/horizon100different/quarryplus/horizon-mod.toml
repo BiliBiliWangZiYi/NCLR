@@ -1,0 +1,31 @@
+license = "LGPL-3.0-only"
+id = "quarryplus"
+name = "QuarryPlus"
+version = "0.2.41"
+description = """Adds machines to make a big hole in your world. This slice is the Quarry: a bounded
+3 x 3 shaft dug from the top down, a 10,000 FE buffer that pays 25 FE per point of block hardness, and
+a nine-slot inventory that keeps the drops (hoppers can fill and drain it from every face, and
+each tick it pushes its stored stacks and its tank's fluid into neighbouring containers). Each
+target passes the server's protection rules (the world border and a dedicated server's
+spawn-protection radius, which stop the quarry at that block), the readout needs an operator or a
+player within 8 blocks, and one tick examines at most 64 targets.
+The block, its item, recipe, loot, models, textures and lang travel inside this package.
+The advanced quarry (adv_quarry, upstream's Chunk Destroyer) adds a 50,000 FE buffer and whole
+(x, z) column targets: a target pays 1.25 FE per block of its Y to search, then its column's
+blocks are charged at the 30 FE base (125 FE per fluid cell) and destroyed in one action.
+A block broken inside a column also drains the frame-edge fluids beside it at its own Y,
+125 FE each, before the column's charge is paid. Every drained source is kept in the machine's
+bounded tank (pushed to neighbouring fluid handlers) and read by /quarryplus info. When every column is done, a free clean-up
+pass re-walks the area and clears the soft block, stone, cobblestone and flowing fluid left
+behind, then the machine reports done."""
+authors = ["Kotori316", "AdLf0208"]
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins,
+# beside data/ and assets/. The id is the resource namespace and the only identity: Cargo's
+# package name and version are not the mod's.
+api = "0.2"
+# "both" is the installation side, not the hook's: an integrated server belongs to the client
+# installation, so a LAN host or a single-player world needs both. A dedicated server is "server".
+side = "both"
+# The one shared value every manifest carries ("May add blocks, items, mob effects and entity
+# types"); the quarry declares a block and its block entity type with it.
+capabilities = ["registries"]

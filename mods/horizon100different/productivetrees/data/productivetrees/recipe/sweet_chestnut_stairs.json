@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:sweet_chestnut_planks"
+  },
+  "result": {
+    "id": "productivetrees:sweet_chestnut_stairs",
+    "count": 4
+  }
+}

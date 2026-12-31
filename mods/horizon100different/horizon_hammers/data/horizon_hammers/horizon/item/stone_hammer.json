@@ -1,0 +1,16 @@
+{
+  "template": "minecraft:stone_pickaxe",
+  "components": {
+    "minecraft:item_name": {
+      "translate": "item.horizon_hammers.stone_hammer"
+    },
+    "minecraft:max_damage": 527,
+    "minecraft:lore": [
+      {
+        "text": "3×3×1",
+        "color": "gray",
+        "italic": false
+      }
+    ]
+  }
+}

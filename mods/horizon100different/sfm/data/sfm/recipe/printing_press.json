@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "a": "minecraft:anvil",
+    "g": "minecraft:iron_bars",
+    "i": "minecraft:black_dye",
+    "p": "minecraft:light_weighted_pressure_plate",
+    "s": "minecraft:stone",
+    "x": "minecraft:piston"
+  },
+  "pattern": [
+    "pip",
+    "sas",
+    "gxg"
+  ],
+  "result": {
+    "count": 1,
+    "id": "sfm:printing_press"
+  }
+}

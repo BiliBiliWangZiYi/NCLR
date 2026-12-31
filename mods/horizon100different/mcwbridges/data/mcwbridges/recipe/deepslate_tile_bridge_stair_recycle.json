@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "group": "recyclable_bridges",
+  "ingredients": [
+    "mcwbridges:deepslate_tile_bridge_stair"
+  ],
+  "result": {
+    "count": 1,
+    "id": "mcwbridges:deepslate_tile_bridge"
+  }
+}

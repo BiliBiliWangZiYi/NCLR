@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "dawnoftime_jp:block/japanese/white_wattle_and_daub_slab_bottom"
+    },
+    "type=top": {
+      "model": "dawnoftime_jp:block/japanese/white_wattle_and_daub_slab_top"
+    },
+    "type=double": {
+      "model": "dawnoftime_jp:block/japanese/white_wattle_and_daub"
+    }
+  }
+}

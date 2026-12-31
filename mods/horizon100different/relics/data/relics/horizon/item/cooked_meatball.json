@@ -1,0 +1,13 @@
+{
+  "template": "minecraft:paper",
+  "rarity": "common",
+  "components": {
+    "minecraft:food": {
+      "nutrition": 8,
+      "saturation": 12.8
+    },
+    "minecraft:consumable": {
+      "sound": "minecraft:entity.generic.eat"
+    }
+  }
+}

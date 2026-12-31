@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "oritechthings:advanced_target_designator"
+  ],
+  "result": {
+    "count": 1,
+    "id": "oritechthings:advanced_target_designator"
+  }
+}

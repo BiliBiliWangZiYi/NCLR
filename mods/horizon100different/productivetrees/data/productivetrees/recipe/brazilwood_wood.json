@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:brazilwood_log"
+  },
+  "result": {
+    "id": "productivetrees:brazilwood_wood",
+    "count": 3
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "DRD",
+    "RUR",
+    "DRD"
+  ],
+  "key": {
+    "D": "minecraft:diamond",
+    "R": "minecraft:redstone_block",
+    "U": "pipez:improved_upgrade"
+  },
+  "result": {
+    "id": "pipez:advanced_upgrade",
+    "count": 1
+  }
+}

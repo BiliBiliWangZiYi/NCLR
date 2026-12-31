@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:yellow_meranti_planks"
+  },
+  "result": {
+    "id": "productivetrees:yellow_meranti_slab",
+    "count": 6
+  }
+}

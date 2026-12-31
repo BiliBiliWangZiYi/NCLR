@@ -1,0 +1,9 @@
+license = "MIT"
+id = "pipez"
+name = "Pipez"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of Pipez (All rights reserved). Clean-room Rust rewrite matching ATM10 Aeronautics behavior."
+authors = ["Max Henkel", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

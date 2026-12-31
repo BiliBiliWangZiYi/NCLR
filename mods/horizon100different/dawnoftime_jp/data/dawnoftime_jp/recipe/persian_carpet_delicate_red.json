@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " o ",
+    "XiX"
+  ],
+  "key": {
+    "X": "minecraft:red_wool",
+    "o": "minecraft:light_blue_wool",
+    "i": "minecraft:yellow_wool"
+  },
+  "result": {
+    "count": 6,
+    "id": "dawnoftime_jp:persian_carpet_delicate_red"
+  }
+}

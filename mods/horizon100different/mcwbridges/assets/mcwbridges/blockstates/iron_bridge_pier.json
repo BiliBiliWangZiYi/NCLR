@@ -1,0 +1,9 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "mcwbridges:block/iron_bridge_pier"
+      }
+    }
+  ]
+}

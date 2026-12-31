@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " F ",
+    "FMF",
+    " F "
+  ],
+  "key": {
+    "F": "minecraft:blaze_powder",
+    "M": "createthrusters_bundled:computation_mechanism"
+  },
+  "result": {
+    "id": "createthrusters_bundled:processing_upgrade_smelting_t1",
+    "count": 1
+  }
+}

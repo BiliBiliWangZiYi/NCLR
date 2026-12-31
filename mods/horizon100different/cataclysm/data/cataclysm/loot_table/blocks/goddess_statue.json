@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "cataclysm:goddess_statue",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "cataclysm:goddess_statue",
+            "state": {
+              "half": "lower"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "random_sequence": "cataclysm:blocks/goddess_statue"
+}

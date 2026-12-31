@@ -1,0 +1,45 @@
+{
+  "template": "minecraft:netherite_helmet",
+  "rarity": "rare",
+  "components": {
+    "minecraft:item_model": "deeperdarker:warden_helmet",
+    "minecraft:item_name": {
+      "translate": "item.deeperdarker.warden_helmet"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "amount": 4.0,
+        "id": "minecraft:armor.helmet",
+        "operation": "add_value",
+        "slot": "head"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "amount": 4.0,
+        "id": "minecraft:armor.helmet",
+        "operation": "add_value",
+        "slot": "head"
+      },
+      {
+        "type": "minecraft:knockback_resistance",
+        "amount": 0.1,
+        "id": "minecraft:armor.helmet",
+        "operation": "add_value",
+        "slot": "head"
+      }
+    ],
+    "minecraft:equippable": {
+      "asset_id": "deeperdarker:warden",
+      "equip_sound": "minecraft:item.armor.equip_netherite",
+      "slot": "head"
+    },
+    "minecraft:max_damage": 440,
+    "minecraft:enchantable": {
+      "value": 18
+    },
+    "minecraft:repairable": {
+      "items": "deeperdarker:reinforced_echo_shard"
+    }
+  }
+}

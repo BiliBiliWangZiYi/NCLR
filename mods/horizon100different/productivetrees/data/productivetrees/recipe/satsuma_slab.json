@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:satsuma_planks"
+  },
+  "result": {
+    "id": "productivetrees:satsuma_slab",
+    "count": 6
+  }
+}

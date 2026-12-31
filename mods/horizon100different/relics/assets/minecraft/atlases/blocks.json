@@ -1,0 +1,104 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "relics:item/chef_hat"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "relics:item/chorus_staff"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "relics:item/clot_of_time"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "relics:item/cooked_meatball"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "relics:item/cut_glass_boot"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "relics:item/experience_disperser"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "relics:item/ghostly_mantle"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "relics:item/glitchy_mantle"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "relics:item/golden_tooth"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "relics:item/hunting_belt"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "relics:item/jellyfish_necklace"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "relics:item/kinetic_belt"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "relics:item/leafy_mantle"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "relics:item/midnight_mantle"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "relics:item/pet_bone"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "relics:item/piglin_mask"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "relics:item/raw_meatball"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "relics:item/reflective_necklace"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "relics:item/relic_experience_bottle"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "relics:item/rider_flute"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "relics:item/ring_of_the_seven_deadly_sins"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "relics:item/roller_skate"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "relics:item/shield_of_retaliation"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "relics:item/sphere_of_self_sacrifice"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "relics:item/springy_boot"
+    }
+  ]
+}

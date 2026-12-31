@@ -1,0 +1,15 @@
+{
+  "block.seedheart.seed_heart": "Coração de Semente",
+  "item.seedheart.seed_heart": "Coração de Semente",
+  "itemGroup.seedheart": "Coração de Semente",
+  "container.seedheart.seed_heart": "Coração de Semente",
+  "gui.seedheart.max": "MÁX",
+  "gui.seedheart.tooltip.dome": "Nível %s de 5",
+  "gui.seedheart.tooltip.slot": "Insira sementes aqui. Usadas apenas para evoluir",
+  "gui.seedheart.tooltip.bar": "Para o nível %s: %s / %s",
+  "gui.seedheart.tooltip.bar_max": "O coração está totalmente crescido",
+  "gui.seedheart.tooltip.light": "Nível %s: área %sx%s, crescimento x%s",
+  "gui.seedheart.tooltip.zone": "Mostrar área",
+  "item.seedheart.seed_heart.level": "Coração de Semente (Nv. %s)",
+  "item.seedheart.seed_heart.level_progress": "Coração de Semente (Nv. %s • %s/%s)"
+}

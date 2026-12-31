@@ -1,0 +1,13 @@
+{
+  "template": "minecraft:dirt",
+  "item": true,
+  "properties": {
+    "hardness": 10.0,
+    "explosion_resistance": 2000.0,
+    "sounds": "minecraft:grass_block",
+    "requires_tool": false,
+    "light": 0,
+    "occludes": true,
+    "random_ticks": true
+  }
+}

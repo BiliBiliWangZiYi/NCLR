@@ -1,0 +1,19 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mns:1_21_9/smoking_shrine",
+        "locations": {
+          "1.21-1.21.8": "mns:1_21_0/smoking_shrine",
+          "1.21.9-26.3": "mns:1_21_9/smoking_shrine"
+        },
+        "processors": "minecraft:empty",
+        "projection": "rigid"
+      },
+      "weight": 1
+    }
+  ],
+  "fallback": "minecraft:empty",
+  "name": "mns:smoking_shrine_start_pool"
+}

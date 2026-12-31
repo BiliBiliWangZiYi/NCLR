@@ -1,0 +1,139 @@
+{
+  "textures": {
+    "main": "refurbished_furniture:block/fabric_white",
+    "bowl": "refurbished_furniture:block/ceramic_white",
+    "faucet": "refurbished_furniture:block/metal_chrome",
+    "particle": "refurbished_furniture:block/fabric_white"
+  },
+  "parent": "minecraft:block/block",
+  "elements": [
+    {
+      "from": [
+        5,
+        0,
+        5
+      ],
+      "to": [
+        11,
+        10,
+        11
+      ],
+      "faces": {
+        "north": {
+          "texture": "#main"
+        },
+        "south": {
+          "texture": "#main"
+        },
+        "east": {
+          "texture": "#main"
+        },
+        "west": {
+          "texture": "#main"
+        },
+        "up": {
+          "texture": "#main"
+        },
+        "down": {
+          "texture": "#main"
+        }
+      }
+    },
+    {
+      "from": [
+        2,
+        10,
+        2
+      ],
+      "to": [
+        14,
+        15,
+        14
+      ],
+      "faces": {
+        "north": {
+          "texture": "#main"
+        },
+        "south": {
+          "texture": "#main"
+        },
+        "east": {
+          "texture": "#main"
+        },
+        "west": {
+          "texture": "#main"
+        },
+        "up": {
+          "texture": "#bowl"
+        },
+        "down": {
+          "texture": "#main"
+        }
+      }
+    },
+    {
+      "from": [
+        7,
+        15,
+        11
+      ],
+      "to": [
+        9,
+        18,
+        13
+      ],
+      "faces": {
+        "north": {
+          "texture": "#faucet"
+        },
+        "south": {
+          "texture": "#faucet"
+        },
+        "east": {
+          "texture": "#faucet"
+        },
+        "west": {
+          "texture": "#faucet"
+        },
+        "up": {
+          "texture": "#faucet"
+        },
+        "down": {
+          "texture": "#faucet"
+        }
+      }
+    },
+    {
+      "from": [
+        7,
+        17,
+        9
+      ],
+      "to": [
+        9,
+        18,
+        11
+      ],
+      "faces": {
+        "north": {
+          "texture": "#faucet"
+        },
+        "south": {
+          "texture": "#faucet"
+        },
+        "east": {
+          "texture": "#faucet"
+        },
+        "west": {
+          "texture": "#faucet"
+        },
+        "up": {
+          "texture": "#faucet"
+        },
+        "down": {
+          "texture": "#faucet"
+        }
+      }
+    }
+  ]
+}

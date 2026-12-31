@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "allthecompressed:birch_log_6x"
+  ],
+  "result": {
+    "count": 9,
+    "id": "allthecompressed:birch_log_5x"
+  }
+}

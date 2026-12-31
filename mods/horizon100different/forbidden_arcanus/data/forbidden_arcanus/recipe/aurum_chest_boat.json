@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "forbidden_arcanus:aurum_boat",
+    "minecraft:chest"
+  ],
+  "result": {
+    "count": 1,
+    "id": "forbidden_arcanus:aurum_chest_boat"
+  }
+}

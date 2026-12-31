@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "R R",
+    "LDW",
+    "#X#"
+  ],
+  "key": {
+    "X": "stevescarts:component_advanced_pcb",
+    "#": "minecraft:iron_ingot",
+    "R": "minecraft:redstone",
+    "L": "minecraft:lava_bucket",
+    "W": "minecraft:water_bucket",
+    "D": "minecraft:diamond"
+  },
+  "result": {
+    "id": "stevescarts:module_liquid_sensors"
+  }
+}

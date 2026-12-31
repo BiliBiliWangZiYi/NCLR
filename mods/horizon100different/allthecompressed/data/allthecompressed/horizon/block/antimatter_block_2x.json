@@ -1,0 +1,7 @@
+{
+  "template": "minecraft:stone",
+  "properties": {
+    "map_color": 24,
+    "sounds": "minecraft:stone"
+  }
+}

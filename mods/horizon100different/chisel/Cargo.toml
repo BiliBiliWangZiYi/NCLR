@@ -1,0 +1,9 @@
+[package]
+name = "port-chisel"
+version = "0.2.70"
+license = "GPL-2.0-only"
+edition = "2024"
+publish = false
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }

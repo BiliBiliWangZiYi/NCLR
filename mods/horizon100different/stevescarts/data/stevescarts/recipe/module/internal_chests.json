@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "XXX",
+    "X#X",
+    "XXX"
+  ],
+  "key": {
+    "X": "stevescarts:component_chest_pane",
+    "#": "stevescarts:component_chest_lock"
+  },
+  "result": {
+    "id": "stevescarts:module_internal_storage"
+  }
+}

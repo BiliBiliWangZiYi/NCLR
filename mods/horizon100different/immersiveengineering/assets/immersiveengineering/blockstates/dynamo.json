@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=east": {
+      "model": "immersiveengineering:block/dynamo",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "immersiveengineering:block/dynamo"
+    },
+    "facing=south": {
+      "model": "immersiveengineering:block/dynamo",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "immersiveengineering:block/dynamo",
+      "y": 270
+    }
+  }
+}

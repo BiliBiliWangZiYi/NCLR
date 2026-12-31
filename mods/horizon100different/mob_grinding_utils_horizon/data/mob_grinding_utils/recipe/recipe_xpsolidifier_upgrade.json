@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SRS",
+    "BXB",
+    "SRS"
+  ],
+  "key": {
+    "S": "minecraft:sugar",
+    "R": "#c:dusts/redstone",
+    "B": "minecraft:blaze_powder",
+    "X": "mob_grinding_utils:fluid_xp_bucket"
+  },
+  "result": {
+    "id": "mob_grinding_utils:xp_solidifier_upgrade",
+    "count": 1
+  }
+}

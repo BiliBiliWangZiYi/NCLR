@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#productivemetalworks:foundry_controllers",
+    "minecraft:cyan_dye"
+  ],
+  "result": {
+    "id": "productivemetalworks:cyan_foundry_controller"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "mcwbridges:block/red_sandstone_bridge_pier"
+      }
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "template": "minecraft:diamond_hoe",
+  "rarity": "common",
+  "components": {
+    "minecraft:item_model": "deeperdarker:resonarium_hoe",
+    "minecraft:item_name": {
+      "translate": "item.deeperdarker.resonarium_hoe"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:attack_damage",
+        "amount": 0.0,
+        "id": "minecraft:base_attack_damage",
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "type": "minecraft:attack_speed",
+        "amount": 0.0,
+        "id": "minecraft:base_attack_speed",
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ],
+    "minecraft:max_damage": 1601,
+    "minecraft:enchantable": {
+      "value": 11
+    },
+    "minecraft:repairable": {
+      "items": "deeperdarker:resonarium"
+    },
+    "minecraft:tool": {
+      "rules": [
+        {
+          "blocks": "#deeperdarker:incorrect_for_resonarium_tool",
+          "correct_for_drops": false
+        },
+        {
+          "blocks": "#minecraft:mineable/hoe",
+          "correct_for_drops": true,
+          "speed": 8.5
+        }
+      ]
+    }
+  }
+}

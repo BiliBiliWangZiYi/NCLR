@@ -1,0 +1,1 @@
+{"type":"minecraft:block","pools":[{"rolls":1,"condition":{"type":"minecraft:survives_explosion"},"entries":[{"name":"rechiseled:oak_planks_flooring_connecting","type":"minecraft:item"}]}],"random_sequence":"rechiseled:blocks/oak_planks_flooring_connecting"}

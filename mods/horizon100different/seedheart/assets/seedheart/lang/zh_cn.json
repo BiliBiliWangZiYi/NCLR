@@ -1,0 +1,15 @@
+{
+  "block.seedheart.seed_heart": "种子之心",
+  "item.seedheart.seed_heart": "种子之心",
+  "itemGroup.seedheart": "种子之心",
+  "container.seedheart.seed_heart": "种子之心",
+  "gui.seedheart.max": "满级",
+  "gui.seedheart.tooltip.dome": "等级 %s / 5",
+  "gui.seedheart.tooltip.slot": "放入种子，仅用于升级",
+  "gui.seedheart.tooltip.bar": "距离 %s 级：%s / %s",
+  "gui.seedheart.tooltip.bar_max": "种子之心已完全成长",
+  "gui.seedheart.tooltip.light": "等级 %s：范围 %sx%s，生长速度 x%s",
+  "gui.seedheart.tooltip.zone": "显示范围",
+  "item.seedheart.seed_heart.level": "种子之心 (等级 %s)",
+  "item.seedheart.seed_heart.level_progress": "种子之心 (等级 %s • %s/%s)"
+}

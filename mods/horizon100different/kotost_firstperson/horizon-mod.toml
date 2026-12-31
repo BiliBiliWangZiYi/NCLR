@@ -1,0 +1,9 @@
+id = "kotost_firstperson"
+name = "Kotost First Person"
+version = "0.3.0"
+description = "See your own body and held items in first person. Keep a clear view while gliding with elytra."
+authors = ["Kotost Games"]
+license = "MIT"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

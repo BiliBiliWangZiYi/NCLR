@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "attached=false,facing=north": {
+      "model": "productivemetalworks:block/brown_foundry_controller"
+    },
+    "attached=true,facing=north": {
+      "model": "productivemetalworks:block/brown_foundry_controller_on"
+    },
+    "attached=false,facing=east": {
+      "model": "productivemetalworks:block/brown_foundry_controller",
+      "y": 90
+    },
+    "attached=true,facing=east": {
+      "model": "productivemetalworks:block/brown_foundry_controller_on",
+      "y": 90
+    },
+    "attached=false,facing=south": {
+      "model": "productivemetalworks:block/brown_foundry_controller",
+      "y": 180
+    },
+    "attached=true,facing=south": {
+      "model": "productivemetalworks:block/brown_foundry_controller_on",
+      "y": 180
+    },
+    "attached=false,facing=west": {
+      "model": "productivemetalworks:block/brown_foundry_controller",
+      "y": 270
+    },
+    "attached=true,facing=west": {
+      "model": "productivemetalworks:block/brown_foundry_controller_on",
+      "y": 270
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "mahoutsukai:block/black_fire_floor0"
+      },
+      {
+        "model": "mahoutsukai:block/black_fire_floor1"
+      }
+    ]
+  }
+}

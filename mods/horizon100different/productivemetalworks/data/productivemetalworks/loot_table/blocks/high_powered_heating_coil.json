@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "productivemetalworks:high_powered_heating_coil"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "productivemetalworks:blocks/high_powered_heating_coil"
+}

@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "#B#",
+    "#X#",
+    "RMY"
+  ],
+  "key": {
+    "X": "minecraft:egg",
+    "R": "minecraft:red_dye",
+    "Y": "minecraft:yellow_dye",
+    "#": "minecraft:blaze_powder",
+    "B": "minecraft:blaze_rod",
+    "M": "minecraft:magma_cream"
+  },
+  "result": {
+    "id": "stevescarts:component_burning_easter_egg"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "template": "minecraft:stone",
+  "properties": {
+    "hardness": 50.0,
+    "explosion_resistance": 3600000.0,
+    "sounds": "minecraft:amethyst_block",
+    "requires_tool": true,
+    "light": 7,
+    "occludes": false
+  },
+  "item": true
+}

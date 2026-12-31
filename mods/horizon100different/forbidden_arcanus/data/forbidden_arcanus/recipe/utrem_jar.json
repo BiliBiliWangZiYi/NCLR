@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "#X#",
+    "# #",
+    "###"
+  ],
+  "key": {
+    "#": "minecraft:glass",
+    "X": "forbidden_arcanus:edelwood_planks"
+  },
+  "result": {
+    "count": 1,
+    "id": "forbidden_arcanus:utrem_jar"
+  }
+}

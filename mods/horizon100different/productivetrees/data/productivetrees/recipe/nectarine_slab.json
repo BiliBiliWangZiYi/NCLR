@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:nectarine_planks"
+  },
+  "result": {
+    "id": "productivetrees:nectarine_slab",
+    "count": 6
+  }
+}

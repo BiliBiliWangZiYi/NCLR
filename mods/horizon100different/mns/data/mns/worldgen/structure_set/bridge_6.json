@@ -1,0 +1,14 @@
+{
+  "placement": {
+    "salt": 84578,
+    "separation": 116,
+    "spacing": 149,
+    "type": "minecraft:random_spread"
+  },
+  "structures": [
+    {
+      "structure": "mns:bridge_6",
+      "weight": 1
+    }
+  ]
+}

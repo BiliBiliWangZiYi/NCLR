@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "GGG",
+    "GFG",
+    "GGG"
+  ],
+  "key": {
+    "F": "mffs:focus_matrix",
+    "G": "minecraft:glowstone"
+  },
+  "result": {
+    "count": 4,
+    "id": "mffs:glow_module"
+  }
+}

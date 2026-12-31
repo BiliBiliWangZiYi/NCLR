@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "deeperdarker:block/echo_wood",
+    "side": "deeperdarker:block/echo_wood"
+  }
+}

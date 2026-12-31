@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "GCG",
+    "S S"
+  ],
+  "key": {
+    "G": "minecraft:glass_pane",
+    "C": "minecraft:copper_ingot",
+    "S": "minecraft:string"
+  },
+  "result": {
+    "id": "createthrusters_bundled:physics_goggles",
+    "count": 1
+  }
+}

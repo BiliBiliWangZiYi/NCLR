@@ -1,0 +1,12 @@
+{
+  "type": "refurbished_furniture:freezer_solidifying",
+  "category": "blocks",
+  "ingredient": {
+    "item": "minecraft:packed_ice"
+  },
+  "result": {
+    "count": 1,
+    "id": "minecraft:blue_ice"
+  },
+  "time": 2400
+}

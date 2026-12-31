@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "XXX",
+    "XBX",
+    "XXX"
+  ],
+  "key": {
+    "X": "#c:nuggets/gold",
+    "B": "mob_grinding_utils:fluid_xp_bucket"
+  },
+  "result": {
+    "id": "mob_grinding_utils:solid_xp_mould_blank",
+    "count": 1
+  }
+}

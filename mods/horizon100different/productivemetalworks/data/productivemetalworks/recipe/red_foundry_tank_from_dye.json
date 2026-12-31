@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#productivemetalworks:foundry_tanks",
+    "minecraft:red_dye"
+  ],
+  "result": {
+    "id": "productivemetalworks:red_foundry_tank"
+  }
+}

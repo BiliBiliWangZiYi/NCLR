@@ -1,0 +1,11 @@
+{
+  "template": "minecraft:glass",
+  "properties": {
+    "hardness": 0.8,
+    "explosion_resistance": 0.8,
+    "requires_tool": false,
+    "sounds": "minecraft:spruce_planks",
+    "occludes": false
+  },
+  "item": true
+}

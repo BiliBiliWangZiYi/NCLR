@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    " X ",
+    "X#X",
+    " X "
+  ],
+  "key": {
+    "X": "minecraft:iron_ingot",
+    "#": "minecraft:iron_bars"
+  },
+  "result": {
+    "id": "stevescarts:component_sctank_valve",
+    "count": 8
+  }
+}

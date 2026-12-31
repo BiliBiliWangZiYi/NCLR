@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " D ",
+    "GBG",
+    " R "
+  ],
+  "key": {
+    "D": "minecraft:diamond_block",
+    "G": "minecraft:gold_ingot",
+    "B": "sophisticatedstorage:pickup_upgrade",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "sophisticatedstorage:advanced_pickup_upgrade",
+    "count": 1
+  }
+}

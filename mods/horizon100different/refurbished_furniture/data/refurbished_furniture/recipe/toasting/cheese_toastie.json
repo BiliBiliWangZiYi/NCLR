@@ -1,0 +1,11 @@
+{
+  "type": "refurbished_furniture:toaster_heating",
+  "category": "food",
+  "ingredient": {
+    "item": "refurbished_furniture:cheese_sandwich"
+  },
+  "result": {
+    "id": "refurbished_furniture:cheese_toastie"
+  },
+  "time": 400
+}

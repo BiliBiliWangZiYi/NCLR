@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab",
+  "textures": {
+    "bottom": "cataclysm:block/chorus_slab",
+    "top": "cataclysm:block/chorus_slab",
+    "side": "cataclysm:block/chorus_slab"
+  }
+}

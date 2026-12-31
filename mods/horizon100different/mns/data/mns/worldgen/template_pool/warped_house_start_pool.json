@@ -1,0 +1,80 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mns:1_21_0/houses/warped_house_1",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/houses/warped_house_1"
+        },
+        "processors": "minecraft:empty",
+        "projection": "rigid"
+      },
+      "weight": 1
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mns:1_21_0/houses/warped_house_2",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/houses/warped_house_2"
+        },
+        "processors": "minecraft:empty",
+        "projection": "rigid"
+      },
+      "weight": 1
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mns:1_21_0/houses/warped_house_3",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/houses/warped_house_3"
+        },
+        "processors": "minecraft:empty",
+        "projection": "rigid"
+      },
+      "weight": 1
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mns:1_21_4/houses/warped_house_4",
+        "locations": {
+          "1.21-1.21.3": "mns:1_21_0/houses/warped_house_4",
+          "1.21.4-26.3": "mns:1_21_4/houses/warped_house_4"
+        },
+        "processors": "minecraft:empty",
+        "projection": "rigid"
+      },
+      "weight": 1
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mns:1_21_4/houses/warped_house_5",
+        "locations": {
+          "1.21-1.21.3": "mns:1_21_0/houses/warped_house_5",
+          "1.21.4-26.3": "mns:1_21_4/houses/warped_house_5"
+        },
+        "processors": "minecraft:empty",
+        "projection": "rigid"
+      },
+      "weight": 1
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mns:1_21_0/houses/warped_house_6",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/houses/warped_house_6"
+        },
+        "processors": "minecraft:empty",
+        "projection": "rigid"
+      },
+      "weight": 1
+    }
+  ],
+  "fallback": "minecraft:empty",
+  "name": "mns:warped_house_start_pool"
+}

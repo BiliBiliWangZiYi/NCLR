@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "II",
+    "II"
+  ],
+  "key": {
+    "I": "dawnoftime_jp:plastered_stone"
+  },
+  "result": {
+    "count": 4,
+    "id": "dawnoftime_jp:chiseled_plastered_stone"
+  }
+}

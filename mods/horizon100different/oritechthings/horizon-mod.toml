@@ -1,0 +1,9 @@
+license = "MIT"
+id = "oritechthings"
+name = "Oritech Things"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of Oritech Things (CC4.0). Clean-room Rust rewrite matching ATM10 Aeronautics behavior."
+authors = ["Lumengrid,muroalparco,MtcLeo05,DevDyna,Sirios_dev", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

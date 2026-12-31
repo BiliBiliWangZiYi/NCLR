@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " S ",
+    "RCR",
+    " S "
+  ],
+  "key": {
+    "S": "minecraft:stone",
+    "R": "minecraft:repeater",
+    "C": "minecraft:ender_pearl"
+  },
+  "result": {
+    "id": "sophisticatedstorage:storage_link",
+    "count": 1
+  }
+}

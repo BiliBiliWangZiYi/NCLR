@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "dawnoftime_jp:white_painted_puuc_limestone_plate"
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "dawnoftime_jp:blocks/white_painted_puuc_limestone_plate"
+}

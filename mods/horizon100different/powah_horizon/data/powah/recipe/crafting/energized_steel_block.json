@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "powah:steel_energized",
+    "powah:steel_energized",
+    "powah:steel_energized",
+    "powah:steel_energized",
+    "powah:steel_energized",
+    "powah:steel_energized",
+    "powah:steel_energized",
+    "powah:steel_energized",
+    "powah:steel_energized"
+  ],
+  "result": {
+    "id": "powah:energized_steel_block"
+  }
+}

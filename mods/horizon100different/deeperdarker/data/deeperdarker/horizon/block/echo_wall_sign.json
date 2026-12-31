@@ -1,0 +1,6 @@
+{
+  "template": "minecraft:oak_wall_sign",
+  "properties": {},
+  "item": false,
+  "wood_type": "deeperdarker:echo"
+}

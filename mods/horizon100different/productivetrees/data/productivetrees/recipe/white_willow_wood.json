@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:white_willow_log"
+  },
+  "result": {
+    "id": "productivetrees:white_willow_wood",
+    "count": 3
+  }
+}

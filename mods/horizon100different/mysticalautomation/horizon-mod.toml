@@ -1,0 +1,11 @@
+id = "mysticalautomation"
+name = "Mystical Automation"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of Mystical Automation (MIT) by BlakeBr0: all 7 automation machines (Infuser, Crafter, Farmer, Fertilizer, Enchanternator, Infusion Altarnator, Awakening Altarnator) with solid-fuel energy buffers, upgrade tiers, farmer recipes, and hopper automation."
+authors = ["BlakeBr0", "Dawnforger (Horizon port)"]
+license = "MIT"
+homepage = "https://blakesmods.com/mystical-automation"
+api = "0.2"
+side = "both"
+capabilities = ["registries"]
+namespaces = []

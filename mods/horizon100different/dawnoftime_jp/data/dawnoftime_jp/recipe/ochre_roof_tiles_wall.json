@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III",
+    "III"
+  ],
+  "key": {
+    "I": "dawnoftime_jp:ochre_roof_tiles"
+  },
+  "result": {
+    "count": 9,
+    "id": "dawnoftime_jp:ochre_roof_tiles_wall"
+  }
+}

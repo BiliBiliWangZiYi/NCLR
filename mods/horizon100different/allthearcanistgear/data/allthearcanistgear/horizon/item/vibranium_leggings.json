@@ -1,0 +1,22 @@
+{
+  "components": {
+    "minecraft:item_model": "allthearcanistgear:vibranium_leggings",
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "amount": 9.0,
+        "id": "allthearcanistgear:armor.vibranium.legs",
+        "operation": "add_value",
+        "slot": "legs"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "amount": 5.0,
+        "id": "allthearcanistgear:armor_toughness.vibranium.legs",
+        "operation": "add_value",
+        "slot": "legs"
+      }
+    ]
+  },
+  "template": "minecraft:leather_leggings"
+}

@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "XXX",
+    "X#X",
+    "XXX"
+  ],
+  "key": {
+    "X": "stevescarts:component_huge_sctank_pane",
+    "#": "stevescarts:component_sctank_valve"
+  },
+  "result": {
+    "id": "stevescarts:module_advanced_sctank"
+  }
+}

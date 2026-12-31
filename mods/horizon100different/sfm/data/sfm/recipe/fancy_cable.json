@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "sfm:cable"
+  ],
+  "result": {
+    "count": 1,
+    "id": "sfm:fancy_cable"
+  }
+}

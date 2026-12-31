@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab",
+  "textures": {
+    "bottom": "deeperdarker:block/smooth_sculk_stone_slab",
+    "side": "deeperdarker:block/smooth_sculk_stone_slab",
+    "top": "deeperdarker:block/smooth_sculk_stone_slab"
+  }
+}

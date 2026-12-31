@@ -1,0 +1,56 @@
+{
+  "template": "minecraft:ladder",
+  "properties": {
+    "hardness": 0.4,
+    "map_color": 0,
+    "explosion_resistance": 0.4,
+    "sounds": "minecraft:iron_block",
+    "requires_tool": false
+  },
+  "shapes": {
+    "property": "facing",
+    "values": {
+      "north": [
+        [
+          0.0625,
+          -0.03125,
+          0.75,
+          0.9375,
+          0.03125,
+          1.0
+        ]
+      ],
+      "east": [
+        [
+          0.0,
+          -0.03125,
+          0.0625,
+          0.25,
+          0.03125,
+          0.9375
+        ]
+      ],
+      "south": [
+        [
+          0.0625,
+          -0.03125,
+          0.0,
+          0.9375,
+          0.03125,
+          0.25
+        ]
+      ],
+      "west": [
+        [
+          0.75,
+          -0.03125,
+          0.0625,
+          1.0,
+          0.03125,
+          0.9375
+        ]
+      ]
+    }
+  },
+  "item": true
+}

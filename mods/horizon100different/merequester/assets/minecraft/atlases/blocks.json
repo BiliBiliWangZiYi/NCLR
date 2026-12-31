@@ -1,0 +1,12 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "merequester:block/requester"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merequester:block/requester_active"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "#X ",
+    "BDX",
+    "#X "
+  ],
+  "key": {
+    "#": "stevescarts:component_hardened_mesh",
+    "X": "stevescarts:component_reinforced_metal",
+    "B": "minecraft:diamond_block",
+    "D": "stevescarts:module_basic_drill"
+  },
+  "result": {
+    "id": "stevescarts:module_hardened_drill"
+  }
+}

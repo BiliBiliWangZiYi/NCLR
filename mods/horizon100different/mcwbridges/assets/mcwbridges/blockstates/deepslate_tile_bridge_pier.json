@@ -1,0 +1,9 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "mcwbridges:block/deepslate_tile_bridge_pier"
+      }
+    }
+  ]
+}

@@ -1,0 +1,80 @@
+{
+  "item": true,
+  "template": "minecraft:barrel",
+  "properties": {
+    "hardness": 2.0,
+    "explosion_resistance": 20.0,
+    "requires_tool": true,
+    "sounds": "minecraft:iron_block",
+    "occludes": false,
+    "map_color": 6
+  },
+  "components": {
+    "minecraft:max_stack_size": 1
+  },
+  "shapes": {
+    "property": "facing",
+    "values": {
+      "up": [
+        [
+          0,
+          0,
+          0,
+          1,
+          0.75,
+          1
+        ]
+      ],
+      "down": [
+        [
+          0,
+          0.25,
+          0,
+          1,
+          1,
+          1
+        ]
+      ],
+      "north": [
+        [
+          0,
+          0,
+          0.25,
+          1,
+          1,
+          1
+        ]
+      ],
+      "south": [
+        [
+          0,
+          0,
+          0,
+          1,
+          1,
+          0.75
+        ]
+      ],
+      "east": [
+        [
+          0,
+          0,
+          0,
+          0.75,
+          1,
+          1
+        ]
+      ],
+      "west": [
+        [
+          0.25,
+          0,
+          0,
+          1,
+          1,
+          1
+        ]
+      ]
+    }
+  }
+}

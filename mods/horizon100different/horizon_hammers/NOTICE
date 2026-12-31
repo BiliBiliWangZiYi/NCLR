@@ -1,0 +1,17 @@
+Just Hammers (Horizon) is an unofficial port of Just Hammers to Horizon.
+
+Original author: ErrorMikey (Nanite)
+Original textures: Rid (Ridanisaurus)
+Original project: https://github.com/nanite/JustHammers
+Original page: https://modrinth.com/mod/just-hammers
+Original licence: GPL-3.0-only, reproduced in LICENSE
+
+Taken from the original: all 29 item textures (unchanged), item names, hammer
+sizes, durability values, recipes and the general behaviour.
+Changed for this port: rewritten in Rust for Horizon's mod API, with its own item
+ids (horizon_hammers) and a Polish translation. Behaviour differences are listed
+in README.md. Ported in December 2026.
+
+This port is also under GPL-3.0-only. It comes without any warranty.
+The original authors did not make this port and do not support it. Report its
+problems to the port, not to them.

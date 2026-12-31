@@ -1,0 +1,11 @@
+{
+  "sprite": "minecraft:block/lava_still",
+  "tint": 4294101324,
+  "world": {
+    "tick_delay": 15,
+    "drop_off": 2,
+    "slope_find_distance": 2,
+    "source_conversion": false,
+    "bucket": true
+  }
+}

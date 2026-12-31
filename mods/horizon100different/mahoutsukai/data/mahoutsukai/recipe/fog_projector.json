@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "FFF",
+    "HGH",
+    "FFF"
+  ],
+  "key": {
+    "F": "mahoutsukai:powdered_eye",
+    "G": "mahoutsukai:spell_cloth",
+    "H": "minecraft:redstone"
+  },
+  "result": {
+    "id": "mahoutsukai:fog_projector"
+  }
+}

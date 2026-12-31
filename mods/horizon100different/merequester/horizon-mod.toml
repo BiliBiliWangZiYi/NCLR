@@ -1,0 +1,9 @@
+id = "merequester"
+name = "ME Requester"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of ME Requester (GNU Lesser General Public License v3.0). Clean-room Rust rewrite matching ATM10 Aeronautics behavior."
+authors = ["Almost Reliable", "Dawnforger (Horizon port)"]
+license = "LGPL-3.0-only"
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

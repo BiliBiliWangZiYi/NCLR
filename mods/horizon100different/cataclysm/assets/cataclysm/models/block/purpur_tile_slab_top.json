@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab_top",
+  "textures": {
+    "bottom": "cataclysm:block/purpur_tile_slab",
+    "top": "cataclysm:block/purpur_tile_slab",
+    "side": "cataclysm:block/purpur_tile_slab"
+  }
+}

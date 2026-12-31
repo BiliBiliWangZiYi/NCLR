@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/orientable",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "top": "productivemetalworks:block/yellow_fire_bricks",
+    "side": "productivemetalworks:block/yellow_fire_bricks",
+    "front": "productivemetalworks:block/yellow_foundry_window_front"
+  }
+}

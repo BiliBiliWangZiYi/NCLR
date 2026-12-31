@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " P ",
+    "PRP",
+    " P "
+  ],
+  "key": {
+    "P": "#minecraft:planks",
+    "R": "minecraft:redstone_torch"
+  },
+  "result": {
+    "id": "sophisticatedstorage:basic_tier_upgrade",
+    "count": 1
+  }
+}

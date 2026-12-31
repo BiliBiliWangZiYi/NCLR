@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "x x",
+    "bib",
+    "obo"
+  ],
+  "key": {
+    "b": "dawnoftime_jp:stone_bricks_masonry",
+    "i": "minecraft:feather",
+    "o": "minecraft:red_dye",
+    "x": "minecraft:gold_nugget"
+  },
+  "result": {
+    "count": 4,
+    "id": "dawnoftime_jp:german_emblem"
+  }
+}

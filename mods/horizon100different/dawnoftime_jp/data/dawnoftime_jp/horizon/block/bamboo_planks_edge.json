@@ -1,0 +1,187 @@
+{
+  "template": "minecraft:spruce_stairs",
+  "properties": {
+    "hardness": 1.5,
+    "explosion_resistance": 1.5,
+    "requires_tool": false,
+    "sounds": "minecraft:bamboo_planks",
+    "occludes": false
+  },
+  "item": true,
+  "shapes": {
+    "properties": [
+      "facing",
+      "half"
+    ],
+    "values": {
+      "north,bottom": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.5,
+          0.5
+        ]
+      ],
+      "north,top": [
+        [
+          0.0,
+          0.5,
+          0.0,
+          1.0,
+          1.0,
+          0.5
+        ]
+      ],
+      "east,bottom": [
+        [
+          0.5,
+          0.0,
+          0.0,
+          1.0,
+          0.5,
+          1.0
+        ]
+      ],
+      "east,top": [
+        [
+          0.5,
+          0.5,
+          0.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "south,bottom": [
+        [
+          0.0,
+          0.0,
+          0.5,
+          1.0,
+          0.5,
+          1.0
+        ]
+      ],
+      "south,top": [
+        [
+          0.0,
+          0.5,
+          0.5,
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "west,bottom": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.5,
+          0.5,
+          1.0
+        ]
+      ],
+      "west,top": [
+        [
+          0.0,
+          0.5,
+          0.0,
+          0.5,
+          1.0,
+          1.0
+        ]
+      ]
+    }
+  },
+  "collision_shapes": {
+    "properties": [
+      "facing",
+      "half"
+    ],
+    "values": {
+      "north,bottom": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.5,
+          0.5
+        ]
+      ],
+      "north,top": [
+        [
+          0.0,
+          0.5,
+          0.0,
+          1.0,
+          1.0,
+          0.5
+        ]
+      ],
+      "east,bottom": [
+        [
+          0.5,
+          0.0,
+          0.0,
+          1.0,
+          0.5,
+          1.0
+        ]
+      ],
+      "east,top": [
+        [
+          0.5,
+          0.5,
+          0.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "south,bottom": [
+        [
+          0.0,
+          0.0,
+          0.5,
+          1.0,
+          0.5,
+          1.0
+        ]
+      ],
+      "south,top": [
+        [
+          0.0,
+          0.5,
+          0.5,
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "west,bottom": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.5,
+          0.5,
+          1.0
+        ]
+      ],
+      "west,top": [
+        [
+          0.0,
+          0.5,
+          0.0,
+          0.5,
+          1.0,
+          1.0
+        ]
+      ]
+    }
+  }
+}

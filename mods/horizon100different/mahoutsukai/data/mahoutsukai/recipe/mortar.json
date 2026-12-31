@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "A A",
+    " B "
+  ],
+  "key": {
+    "A": "minecraft:brick",
+    "B": "minecraft:diamond_block"
+  },
+  "result": {
+    "id": "mahoutsukai:mortar"
+  }
+}

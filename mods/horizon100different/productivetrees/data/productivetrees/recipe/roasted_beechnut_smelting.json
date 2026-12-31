@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:smelting",
+  "category": "food",
+  "ingredient": "productivetrees:beechnut",
+  "result": {
+    "id": "productivetrees:roasted_beechnut",
+    "count": 1
+  },
+  "experience": 0.1,
+  "cookingtime": 120
+}

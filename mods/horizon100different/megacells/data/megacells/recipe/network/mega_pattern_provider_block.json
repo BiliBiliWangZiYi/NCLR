@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "megacells:cable_mega_pattern_provider"
+  ],
+  "result": {
+    "count": 1,
+    "id": "megacells:mega_pattern_provider"
+  }
+}

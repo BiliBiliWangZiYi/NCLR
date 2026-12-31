@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "allthemodium",
+  "pattern": [
+    "   ",
+    "   ",
+    "aaa"
+  ],
+  "key": {
+    "a": "allthemodium:ancient_chiseled_stone_bricks"
+  },
+  "result": {
+    "id": "allthemodium:ancient_chiseled_stone_brick_slabs",
+    "count": 6
+  }
+}

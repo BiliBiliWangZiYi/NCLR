@@ -1,0 +1,36 @@
+{
+  "template": "minecraft:netherite_leggings",
+  "rarity": "epic",
+  "components": {
+    "minecraft:unbreakable": {},
+    "minecraft:damage_resistant": {
+      "types": "#minecraft:is_fire"
+    },
+    "minecraft:equippable": {
+      "slot": "legs"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "id": "allthemodium:vibranium_leggings_armor",
+        "amount": 9.0,
+        "operation": "add_value",
+        "slot": "legs"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "id": "allthemodium:vibranium_leggings_toughness",
+        "amount": 9.0,
+        "operation": "add_value",
+        "slot": "legs"
+      },
+      {
+        "type": "minecraft:knockback_resistance",
+        "id": "allthemodium:vibranium_leggings_kb_res",
+        "amount": 0.8,
+        "operation": "add_value",
+        "slot": "legs"
+      }
+    ]
+  }
+}

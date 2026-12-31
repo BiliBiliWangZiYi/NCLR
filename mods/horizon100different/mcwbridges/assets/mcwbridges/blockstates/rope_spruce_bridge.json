@@ -1,0 +1,21 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "mcwbridges:block/rope_spruce_bridge",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "mcwbridges:block/rope_spruce_bridge"
+      }
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": [
+    "cataclysm:azure_seastone",
+    "cataclysm:polished_azure_seastone"
+  ],
+  "result": {
+    "id": "cataclysm:azure_seastone_bricks",
+    "count": 1
+  }
+}

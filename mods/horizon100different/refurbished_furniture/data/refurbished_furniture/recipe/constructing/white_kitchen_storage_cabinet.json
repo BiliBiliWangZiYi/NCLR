@@ -1,0 +1,21 @@
+{
+  "type": "refurbished_furniture:workbench_constructing",
+  "materials": [
+    {
+      "count": 1,
+      "ingredient": {
+        "item": "minecraft:white_dye"
+      }
+    },
+    {
+      "count": 1,
+      "ingredient": {
+        "tag": "refurbished_furniture:wooden_kitchen_storage_cabinets"
+      }
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "refurbished_furniture:white_kitchen_storage_cabinet"
+  }
+}

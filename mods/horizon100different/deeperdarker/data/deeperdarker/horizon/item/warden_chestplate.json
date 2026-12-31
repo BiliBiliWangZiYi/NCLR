@@ -1,0 +1,45 @@
+{
+  "template": "minecraft:netherite_chestplate",
+  "rarity": "rare",
+  "components": {
+    "minecraft:item_model": "deeperdarker:warden_chestplate",
+    "minecraft:item_name": {
+      "translate": "item.deeperdarker.warden_chestplate"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "amount": 9.0,
+        "id": "minecraft:armor.chestplate",
+        "operation": "add_value",
+        "slot": "chest"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "amount": 4.0,
+        "id": "minecraft:armor.chestplate",
+        "operation": "add_value",
+        "slot": "chest"
+      },
+      {
+        "type": "minecraft:knockback_resistance",
+        "amount": 0.1,
+        "id": "minecraft:armor.chestplate",
+        "operation": "add_value",
+        "slot": "chest"
+      }
+    ],
+    "minecraft:equippable": {
+      "asset_id": "deeperdarker:warden",
+      "equip_sound": "minecraft:item.armor.equip_netherite",
+      "slot": "chest"
+    },
+    "minecraft:max_damage": 640,
+    "minecraft:enchantable": {
+      "value": 18
+    },
+    "minecraft:repairable": {
+      "items": "deeperdarker:reinforced_echo_shard"
+    }
+  }
+}

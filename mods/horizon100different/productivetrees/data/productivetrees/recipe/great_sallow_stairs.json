@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:great_sallow_planks"
+  },
+  "result": {
+    "id": "productivetrees:great_sallow_stairs",
+    "count": 4
+  }
+}

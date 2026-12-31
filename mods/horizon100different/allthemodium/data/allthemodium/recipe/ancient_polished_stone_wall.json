@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "allthemodium",
+  "pattern": [
+    "   ",
+    "aaa",
+    "aaa"
+  ],
+  "key": {
+    "a": "allthemodium:ancient_polished_stone"
+  },
+  "result": {
+    "id": "allthemodium:ancient_polished_stone_wall",
+    "count": 6
+  }
+}

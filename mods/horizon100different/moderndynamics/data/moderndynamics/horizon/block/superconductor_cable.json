@@ -1,0 +1,46 @@
+{
+  "item": true,
+  "properties": {
+    "hardness": 0.2,
+    "occludes": false,
+    "render_shape": "MODEL",
+    "requires_tool": false,
+    "sounds": "minecraft:stone"
+  },
+  "shapes": {
+    "default": [
+      [
+        0.3125,
+        0.3125,
+        0.3125,
+        0.6875,
+        0.6875,
+        0.6875
+      ]
+    ]
+  },
+  "state_properties": {
+    "down": {
+      "type": "boolean"
+    },
+    "east": {
+      "type": "boolean"
+    },
+    "north": {
+      "type": "boolean"
+    },
+    "south": {
+      "type": "boolean"
+    },
+    "up": {
+      "type": "boolean"
+    },
+    "west": {
+      "type": "boolean"
+    },
+    "waterlogged": {
+      "type": "boolean"
+    }
+  },
+  "template": "minecraft:stone"
+}

@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "productivetrees:moonlight_magic_crepe_myrtle_log"
+  ],
+  "result": {
+    "id": "productivetrees:moonlight_magic_crepe_myrtle_planks",
+    "count": 4
+  }
+}

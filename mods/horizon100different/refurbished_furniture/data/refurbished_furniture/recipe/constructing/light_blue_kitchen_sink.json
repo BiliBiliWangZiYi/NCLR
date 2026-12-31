@@ -1,0 +1,21 @@
+{
+  "type": "refurbished_furniture:workbench_constructing",
+  "materials": [
+    {
+      "count": 1,
+      "ingredient": {
+        "item": "minecraft:light_blue_dye"
+      }
+    },
+    {
+      "count": 1,
+      "ingredient": {
+        "tag": "refurbished_furniture:wooden_kitchen_sinks"
+      }
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "refurbished_furniture:light_blue_kitchen_sink"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "dawnoftime_jp:block/roman/birch_window_none_none"
+    },
+    "facing=east": {
+      "model": "dawnoftime_jp:block/roman/birch_window_none_none",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "dawnoftime_jp:block/roman/birch_window_none_none",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "dawnoftime_jp:block/roman/birch_window_none_none",
+      "y": 270
+    }
+  }
+}

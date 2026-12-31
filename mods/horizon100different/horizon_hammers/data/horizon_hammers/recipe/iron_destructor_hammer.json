@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "MCM",
+    " SM",
+    " S "
+  ],
+  "key": {
+    "M": "minecraft:iron_block",
+    "S": "minecraft:stick",
+    "C": "horizon_hammers:destructor_core"
+  },
+  "result": {
+    "id": "horizon_hammers:iron_destructor_hammer"
+  }
+}

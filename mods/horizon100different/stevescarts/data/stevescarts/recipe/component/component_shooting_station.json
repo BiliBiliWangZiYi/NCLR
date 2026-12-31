@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "# #",
+    "#G#",
+    "DXD"
+  ],
+  "key": {
+    "X": "stevescarts:component_simple_pcb",
+    "#": "minecraft:redstone",
+    "G": "minecraft:gold_ingot",
+    "D": "minecraft:dispenser"
+  },
+  "result": {
+    "id": "stevescarts:component_shooting_station"
+  }
+}

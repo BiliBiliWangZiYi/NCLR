@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "XOX",
+    "OXO",
+    "XOX"
+  ],
+  "key": {
+    "X": "minecraft:clay_ball",
+    "O": "minecraft:sand"
+  },
+  "result": {
+    "id": "productivemetalworks:fire_clay",
+    "count": 4
+  }
+}

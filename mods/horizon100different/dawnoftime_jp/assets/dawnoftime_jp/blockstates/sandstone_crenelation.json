@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=south": {
+      "model": "dawnoftime_jp:block/persian/sandstone_crenelation",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "dawnoftime_jp:block/persian/sandstone_crenelation",
+      "y": 270
+    },
+    "facing=north": {
+      "model": "dawnoftime_jp:block/persian/sandstone_crenelation"
+    },
+    "facing=east": {
+      "model": "dawnoftime_jp:block/persian/sandstone_crenelation",
+      "y": 90
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "biomes": "#mns:has_structure/nether_biomes",
+  "horizon:enhanced_terrain_adaptation": {
+    "band": {
+      "bottom": 19,
+      "piece_heights": [
+        47
+      ],
+      "top": 47
+    },
+    "bottom": "carve",
+    "kernel_distance": 8,
+    "kernel_size": 16,
+    "rigid_junctions": false,
+    "top": "carve"
+  },
+  "horizon:piece_limited": {
+    "land_search": "fixed_height",
+    "library": "moogs"
+  },
+  "max_distance_from_center": 128,
+  "size": 20,
+  "spawn_overrides": {},
+  "start_height": {
+    "absolute": 35
+  },
+  "start_pool": "mns:large_arena/start_pool",
+  "step": "surface_structures",
+  "terrain_adaptation": "none",
+  "type": "minecraft:jigsaw"
+}

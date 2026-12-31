@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "allthemodium:raw_unobtainium_block"
+  ],
+  "result": {
+    "id": "allthemodium:raw_unobtainium",
+    "count": 9
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "forbidden_arcanus:hephaestus_forge_tier_2"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "forbidden_arcanus:blocks/hephaestus_forge_tier_2"
+}

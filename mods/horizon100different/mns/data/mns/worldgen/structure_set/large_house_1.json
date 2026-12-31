@@ -1,0 +1,14 @@
+{
+  "placement": {
+    "salt": 594752,
+    "separation": 63,
+    "spacing": 69,
+    "type": "minecraft:random_spread"
+  },
+  "structures": [
+    {
+      "structure": "mns:large_house_1",
+      "weight": 1
+    }
+  ]
+}

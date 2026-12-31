@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/stairs",
+  "textures": {
+    "bottom": "cataclysm:block/polished_obsidian_stairs",
+    "top": "cataclysm:block/polished_obsidian_stairs",
+    "side": "cataclysm:block/polished_obsidian_stairs"
+  }
+}

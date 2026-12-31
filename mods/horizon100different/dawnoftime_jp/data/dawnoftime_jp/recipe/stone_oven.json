@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IiI",
+    "IxI",
+    "III"
+  ],
+  "key": {
+    "I": "minecraft:stone",
+    "i": "minecraft:iron_nugget",
+    "x": "minecraft:furnace"
+  },
+  "result": {
+    "count": 1,
+    "id": "dawnoftime_jp:stone_oven"
+  }
+}

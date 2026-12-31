@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:soursop_log"
+  },
+  "result": {
+    "id": "productivetrees:soursop_wood",
+    "count": 3
+  }
+}

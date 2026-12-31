@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "GSG",
+    "SRS",
+    "GSG"
+  ],
+  "key": {
+    "G": "#c:nuggets/gold",
+    "S": "minecraft:iron_sword",
+    "R": "#c:dusts/redstone"
+  },
+  "result": {
+    "id": "mob_grinding_utils:saw_upgrade_sharpness",
+    "count": 1
+  }
+}

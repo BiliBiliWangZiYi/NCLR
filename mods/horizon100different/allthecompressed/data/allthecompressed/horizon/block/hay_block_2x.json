@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:dirt",
+  "properties": {
+    "hardness": 0.5,
+    "explosion_resistance": 0.5,
+    "sounds": "minecraft:hay_block",
+    "map_color": 18,
+    "ignited_by_lava": true
+  }
+}

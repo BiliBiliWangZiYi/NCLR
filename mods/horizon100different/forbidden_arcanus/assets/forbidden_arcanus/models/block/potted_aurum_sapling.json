@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cross",
+  "textures": {
+    "cross": "forbidden_arcanus:block/potted_aurum_sapling"
+  }
+}

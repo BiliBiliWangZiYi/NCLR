@@ -1,0 +1,7 @@
+{
+  "parent": "dawnoftime_jp:block/general/small_plate",
+  "textures": {
+    "side": "dawnoftime_jp:block/red_plastered_stone_slab",
+    "frieze": "dawnoftime_jp:block/red_painted_stone_frieze_edge"
+  }
+}

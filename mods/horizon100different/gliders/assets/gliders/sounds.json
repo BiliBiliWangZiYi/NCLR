@@ -1,0 +1,27 @@
+{
+  "glider_open": {
+    "subtitle": "subtitles.gliders.glider_open",
+    "sounds": [
+      "gliders:glider/glider_open_0",
+      "gliders:glider/glider_open_1"
+    ]
+  },
+  "incoming_lightning": {
+    "subtitle": "subtitles.gliders.incoming_lightning",
+    "sounds": [
+      "gliders:environment/incoming_lightning"
+    ]
+  },
+  "space_deploy": {
+    "subtitle": "subtitles.gliders.space_deploy",
+    "sounds": [
+      "gliders:glider/space_deploy"
+    ]
+  },
+  "space_glide": {
+    "subtitle": "subtitles.gliders.space_glide",
+    "sounds": [
+      "gliders:glider/space_glide"
+    ]
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    " P ",
+    "XFX",
+    "C#C"
+  ],
+  "key": {
+    "P": "minecraft:piston",
+    "F": "#minecraft:wooden_fences",
+    "C": "stevescarts:component_cleaning_fan",
+    "X": "stevescarts:component_simple_pcb",
+    "#": "stevescarts:component_blank_upgrade"
+  },
+  "result": {
+    "id": "stevescarts:upgrade_cotwo_friendly"
+  }
+}

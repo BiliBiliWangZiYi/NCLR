@@ -1,0 +1,9 @@
+[package]
+name = "port-apothic_enchanting"
+version = "0.1.2"
+license = "MIT"
+edition = "2024"
+publish = false
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }

@@ -1,0 +1,14 @@
+{
+  "placement": {
+    "salt": 987567029,
+    "separation": 26,
+    "spacing": 41,
+    "type": "minecraft:random_spread"
+  },
+  "structures": [
+    {
+      "structure": "mns:soul_fire",
+      "weight": 1
+    }
+  ]
+}

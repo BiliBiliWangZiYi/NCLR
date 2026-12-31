@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:aquilaria_planks"
+  },
+  "result": {
+    "id": "productivetrees:aquilaria_stairs",
+    "count": 4
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:honeycomb",
+    "minecraft:stripped_oak_log",
+    "minecraft:stripped_oak_log",
+    "minecraft:stripped_oak_log",
+    "minecraft:stripped_oak_log",
+    "minecraft:stripped_oak_log",
+    "minecraft:stripped_oak_log",
+    "minecraft:stripped_oak_log",
+    "minecraft:stripped_oak_log"
+  ],
+  "result": {
+    "count": 8,
+    "id": "dawnoftime_jp:waxed_oak_log_stripped"
+  }
+}

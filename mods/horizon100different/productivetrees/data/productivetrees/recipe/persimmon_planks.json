@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "productivetrees:persimmon_log"
+  ],
+  "result": {
+    "id": "productivetrees:persimmon_planks",
+    "count": 4
+  }
+}

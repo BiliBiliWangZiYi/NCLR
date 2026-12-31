@@ -1,0 +1,14 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "dawnoftime_jp:block/general/warped_support_slab"
+    },
+    "axis=x": {
+      "model": "dawnoftime_jp:block/general/warped_beam_x"
+    },
+    "axis=z": {
+      "model": "dawnoftime_jp:block/general/warped_beam_x",
+      "y": 90
+    }
+  }
+}

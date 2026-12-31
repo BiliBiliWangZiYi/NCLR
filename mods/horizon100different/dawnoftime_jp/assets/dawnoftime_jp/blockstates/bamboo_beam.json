@@ -1,0 +1,14 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "dawnoftime_jp:block/general/bamboo_beam_y"
+    },
+    "axis=x": {
+      "model": "dawnoftime_jp:block/general/bamboo_beam_x"
+    },
+    "axis=z": {
+      "model": "dawnoftime_jp:block/general/bamboo_beam_x",
+      "y": 90
+    }
+  }
+}

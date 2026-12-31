@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "bottom": "immersiveengineering:block/treated_wood_horizontal",
+    "top": "immersiveengineering:block/craftingtable",
+    "side": "immersiveengineering:block/treated_wood_vertical"
+  }
+}

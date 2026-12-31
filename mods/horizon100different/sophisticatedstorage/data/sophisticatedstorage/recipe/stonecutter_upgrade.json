@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " T ",
+    "IBI",
+    " R "
+  ],
+  "key": {
+    "T": "minecraft:stonecutter",
+    "I": "minecraft:iron_ingot",
+    "B": "sophisticatedstorage:upgrade_base",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "sophisticatedstorage:stonecutter_upgrade",
+    "count": 1
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " T ",
+    "IBI",
+    " R "
+  ],
+  "key": {
+    "T": "minecraft:crafting_table",
+    "I": "minecraft:iron_ingot",
+    "B": "sophisticatedstorage:upgrade_base",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "sophisticatedstorage:crafting_upgrade",
+    "count": 1
+  }
+}

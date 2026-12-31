@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:almond_log"
+  },
+  "result": {
+    "id": "productivetrees:almond_wood",
+    "count": 3
+  }
+}

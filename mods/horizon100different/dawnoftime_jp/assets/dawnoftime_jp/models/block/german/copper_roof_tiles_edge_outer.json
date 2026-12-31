@@ -1,0 +1,7 @@
+{
+  "parent": "dawnoftime_jp:block/general/small_plate_outer",
+  "textures": {
+    "top": "dawnoftime_jp:block/copper_roof_tiles",
+    "frieze": "dawnoftime_jp:block/copper_roof_tiles"
+  }
+}

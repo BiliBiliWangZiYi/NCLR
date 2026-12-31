@@ -1,0 +1,9 @@
+{
+  "item": true,
+  "template": "minecraft:iron_ore",
+  "properties": {
+    "requires_tool": true,
+    "hardness": 4.0,
+    "explosion_resistance": 8.0
+  }
+}

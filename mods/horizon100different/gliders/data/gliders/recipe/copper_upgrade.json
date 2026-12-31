@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": "minecraft:copper_block",
+    "H": "minecraft:amethyst_shard",
+    "P": "minecraft:lightning_rod",
+    "S": "minecraft:string"
+  },
+  "pattern": [
+    "CCC",
+    "SPS",
+    "HCH"
+  ],
+  "result": {
+    "id": "gliders:copper_upgrade",
+    "count": 1
+  }
+}

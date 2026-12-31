@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    " X ",
+    "X#X",
+    " X "
+  ],
+  "key": {
+    "X": "minecraft:stick",
+    "#": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "stevescarts:component_iron_wheels"
+  }
+}

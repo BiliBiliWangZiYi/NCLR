@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "powah:ender_gate_niotic"
+  ],
+  "result": {
+    "id": "powah:ender_gate_niotic"
+  }
+}

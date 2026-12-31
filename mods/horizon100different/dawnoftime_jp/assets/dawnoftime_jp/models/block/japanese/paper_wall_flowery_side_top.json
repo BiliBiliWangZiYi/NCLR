@@ -1,0 +1,7 @@
+{
+  "parent": "dawnoftime_jp:block/general/template_dot_pane_side",
+  "textures": {
+    "edge": "dawnoftime_jp:block/paper_wall",
+    "pane": "dawnoftime_jp:block/paper_wall_flowery_top"
+  }
+}

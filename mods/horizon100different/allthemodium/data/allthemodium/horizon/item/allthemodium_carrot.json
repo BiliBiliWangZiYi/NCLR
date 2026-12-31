@@ -1,0 +1,14 @@
+{
+  "template": "minecraft:golden_carrot",
+  "rarity": "epic",
+  "components": {
+    "minecraft:food": {
+      "nutrition": 40,
+      "saturation": 320.0,
+      "can_always_eat": true
+    },
+    "minecraft:consumable": {
+      "consume_seconds": 0.8
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "cookingtime": 200,
+  "experience": 1,
+  "ingredient": "deeperdarker:gloomy_cactus",
+  "result": {
+    "id": "minecraft:orange_dye"
+  }
+}

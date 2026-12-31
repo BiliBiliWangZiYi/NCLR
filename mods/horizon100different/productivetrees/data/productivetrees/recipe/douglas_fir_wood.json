@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:douglas_fir_log"
+  },
+  "result": {
+    "id": "productivetrees:douglas_fir_wood",
+    "count": 3
+  }
+}

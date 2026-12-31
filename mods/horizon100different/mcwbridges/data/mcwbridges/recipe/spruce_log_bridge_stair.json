@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "log_stairs",
+  "pattern": [
+    "  F",
+    " FF",
+    "FFF"
+  ],
+  "key": {
+    "F": "mcwbridges:spruce_log_bridge_middle"
+  },
+  "result": {
+    "count": 6,
+    "id": "mcwbridges:spruce_log_bridge_stair"
+  }
+}

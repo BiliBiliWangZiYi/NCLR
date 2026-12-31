@@ -1,0 +1,40 @@
+{
+  "template": "minecraft:spruce_planks",
+  "properties": {
+    "hardness": 0.8,
+    "explosion_resistance": 0.8,
+    "requires_tool": false,
+    "sounds": "minecraft:hay_block",
+    "occludes": false
+  },
+  "item": true,
+  "state_properties": {
+    "attached": {
+      "type": "boolean"
+    },
+    "axis": {
+      "type": "enum",
+      "values": [
+        "x",
+        "z"
+      ]
+    },
+    "rolled": {
+      "type": "boolean"
+    },
+    "stack": {
+      "type": "enum",
+      "values": [
+        "1",
+        "2",
+        "3"
+      ]
+    }
+  },
+  "default_state": {
+    "attached": "false",
+    "axis": "x",
+    "rolled": "false",
+    "stack": "1"
+  }
+}

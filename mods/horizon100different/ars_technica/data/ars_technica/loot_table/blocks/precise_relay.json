@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "ars_technica:precise_relay"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "ars_technica:blocks/precise_relay"
+}

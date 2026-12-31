@@ -1,0 +1,9 @@
+license = "MIT"
+id = "refurbished_furniture"
+name = "MrCrayfish's Furniture Mod: Refurbished"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of MrCrayfish's Furniture Mod: Refurbished (MIT code, clean-room original assets). Standalone Rust rewrite matching ATM10 Aeronautics behavior."
+authors = ["MrCrayfish", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

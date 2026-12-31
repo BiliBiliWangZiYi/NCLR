@@ -1,0 +1,97 @@
+{
+  "processors": [
+    {
+      "direction": "down",
+      "original_replaced_block": {
+        "id": "minecraft:chiseled_deepslate"
+      },
+      "pillar_length": 128,
+      "pillar_state_randomizer": {
+        "default": {
+          "id": "minecraft:deepslate"
+        },
+        "entries": [
+          {
+            "block": {
+              "id": "minecraft:magma_block"
+            },
+            "max_y": 32,
+            "probability": 0.35
+          },
+          {
+            "block": {
+              "id": "minecraft:cobbled_deepslate"
+            },
+            "probability": 0.2
+          }
+        ]
+      },
+      "pillar_trigger_and_replacements": [
+        {
+          "replacement": {
+            "id": "minecraft:deepslate"
+          },
+          "trigger": {
+            "id": "minecraft:orange_stained_glass"
+          }
+        }
+      ],
+      "processor_type": "horizon:pillar"
+    },
+    {
+      "max_nearby_entities": 6,
+      "max_spawn_delay": 800,
+      "min_spawn_delay": 200,
+      "mobs": [
+        {
+          "entity": {
+            "id": "minecraft:blaze"
+          },
+          "weight": 5.0
+        },
+        {
+          "entity": {
+            "id": "minecraft:magma_cube"
+          },
+          "weight": 3.0
+        },
+        {
+          "entity": {
+            "id": "minecraft:wither_skeleton"
+          },
+          "weight": 1.0
+        }
+      ],
+      "processor_type": "horizon:spawner_mobs",
+      "required_player_range": 16,
+      "spawn_count": 4,
+      "spawn_range": 4
+    },
+    {
+      "processor_type": "minecraft:rule",
+      "rules": [
+        {
+          "input_predicate": {
+            "predicate_type": "minecraft:blockstate_match",
+            "block_state": {
+              "id": "minecraft:spawner"
+            }
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "id": "minecraft:spawner"
+          },
+          "block_entity_modifier": {
+            "type": "horizon:edit",
+            "remove": [],
+            "data": {
+              "id": "minecraft:mob_spawner"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

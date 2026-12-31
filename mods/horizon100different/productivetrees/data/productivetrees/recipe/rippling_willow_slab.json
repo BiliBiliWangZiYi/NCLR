@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:rippling_willow_planks"
+  },
+  "result": {
+    "id": "productivetrees:rippling_willow_slab",
+    "count": 6
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BGB",
+    "CMC",
+    "BRB"
+  ],
+  "key": {
+    "B": "createthrusters_bundled:blackstone_alloy",
+    "G": "minecraft:glass_pane",
+    "C": "createthrusters_bundled:computation_mechanism",
+    "M": "minecraft:redstone_block",
+    "R": "minecraft:copper_ingot"
+  },
+  "result": {
+    "id": "createthrusters_bundled:advanced_contraption_controller",
+    "count": 1
+  }
+}

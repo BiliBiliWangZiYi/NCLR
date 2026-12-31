@@ -1,0 +1,1112 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/abyssal_egg"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/altar_of_abyss"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/altar_of_abyss_bottom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/altar_of_abyss_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/altar_of_amethyst"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/altar_of_amethyst_bottom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/altar_of_amethyst_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/altar_of_fire"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/altar_of_fire_bottom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/altar_of_fire_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/altar_of_void"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/altar_of_void_bottom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/altar_of_void_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/ancient_metal_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/aptrgangr_head"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/aptrgangr_wall_head"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/azure_seastone"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/azure_seastone_brick_slab"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/azure_seastone_brick_stairs"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/azure_seastone_brick_wall"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/azure_seastone_bricks"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/azure_seastone_fence"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/azure_seastone_mural_cindaria"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/azure_seastone_mural_clawdian"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/azure_seastone_mural_empty"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/azure_seastone_mural_harvest"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/azure_seastone_mural_hippocamtus"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/azure_seastone_mural_sea"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/azure_seastone_mural_smithing"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/azure_seastone_mural_thunder"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/azure_seastone_mural_underworld"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/azure_seastone_mural_urchinkin"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/azure_seastone_mural_wisdom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/azure_seastone_pillar"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/azure_seastone_pillar_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/azure_seastone_pillar_wall"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/azure_seastone_slab"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/azure_seastone_stairs"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/azure_seastone_tiles"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/azure_seastone_wall"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/black_steel_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/black_steel_fence"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/black_steel_wall"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/blackstone_pillar"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/blackstone_pillar_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/boss_respawner"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/chiseled_azure_seastone"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/chiseled_azure_seastone_pillar"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/chiseled_azure_seastone_pillar_wall"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/chiseled_end_stone_bricks"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/chiseled_obsidian_bricks"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/chiseled_purpur_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/chiseled_stone_brick_pillar"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/chiseled_stone_brick_pillar_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/chorus_fence"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/chorus_planks"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/chorus_slab"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/chorus_stairs"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/chorus_stem"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/chorus_stem_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/chorus_trapdoor"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/cursed_tombstone"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/cursium_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/curved_azure_seastone_cindaria_1"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/curved_azure_seastone_cindaria_2"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/curved_azure_seastone_cindaria_3"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/curved_azure_seastone_cindaria_4"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/curved_azure_seastone_clawdian_1"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/curved_azure_seastone_clawdian_2"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/curved_azure_seastone_clawdian_3"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/curved_azure_seastone_clawdian_4"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/curved_azure_seastone_hippocamtus_1"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/curved_azure_seastone_hippocamtus_2"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/curved_azure_seastone_hippocamtus_3"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/curved_azure_seastone_hippocamtus_4"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/curved_azure_seastone_scylla_1"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/curved_azure_seastone_scylla_2"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/curved_azure_seastone_scylla_3"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/curved_azure_seastone_scylla_4"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/curved_azure_seastone_scylla_5"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/curved_azure_seastone_scylla_6"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/curved_azure_seastone_scylla_7"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/curved_azure_seastone_scylla_8"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/curved_azure_seastone_scylla_9"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/curved_azure_seastone_urchinkin"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/door_of_seal"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/door_of_seal_part"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/draugr_head"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/draugr_wall_head"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/dungeon_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/emp"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/end_stone_pillar"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/end_stone_pillar_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/end_stone_teleport_trap_bricks"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/end_stone_teleport_trap_bricks_on"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/enderite_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/frosted_stone_brick_slab"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/frosted_stone_brick_stairs"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/frosted_stone_brick_wall"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/frosted_stone_bricks"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/goddess_statue"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/ignitium_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/kobolediator_skull"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/kobolediator_wall_skull"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/mechanical_fusion_anvil"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/mechanical_fusion_anvil_bottom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/mechanical_fusion_anvil_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/melting_netherrack"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/obsidian_brick_slab"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/obsidian_brick_stairs"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/obsidian_brick_wall"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/obsidian_bricks"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/obsidian_explosion_trap_bricks"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/obsidian_explosion_trap_bricks_on"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/obsidian_fence"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/obsidian_pillar"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/obsidian_pillar_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/pointed_icicle"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/polished_azure_seastone"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/polished_azure_seastone_slab"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/polished_azure_seastone_stairs"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/polished_azure_seastone_wall"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/polished_end_stone"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/polished_end_stone_slab"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/polished_end_stone_stairs"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/polished_obsidian"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/polished_obsidian_slab"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/polished_obsidian_stairs"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/polished_obsidian_wall"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/polished_sandstone"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/prismarine_brick_fence"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/prismarine_brick_wall"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/purpur_tile_pillar"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/purpur_tile_pillar_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/purpur_tile_slab"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/purpur_tile_stairs"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/purpur_tile_wall"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/purpur_tiles"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/purpur_void_rune_trap_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/purpur_void_rune_trap_block_on"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/purpur_wall"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/quartz_brick_wall"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/sandstone_falling_trap"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/sandstone_ignite_trap"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/sandstone_ignite_trap_on"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/sandstone_poison_dart_trap"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/sandstone_spear_trap"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/spear_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/stone_pillar"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/stone_pillar_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/stone_tile_slab"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/stone_tile_stairs"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/stone_tile_wall"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/stone_tiles"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/void_crystal"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/void_infused_end_stone_bricks"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/void_lantern_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/void_purpur_tiles"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/void_stone"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:block/witherite_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/abyss_eye"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/abyssal_sacrifice"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/amethyst_crab_meat"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/amethyst_crab_shell"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/ancient_metal_ingot"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/ancient_metal_nugget"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/athame"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/belt_of_beginner"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/belt_of_monstrosity"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/berserker_soul_amulet"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/black_steel_axe"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/black_steel_hoe"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/black_steel_ingot"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/black_steel_nugget"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/black_steel_pickaxe"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/black_steel_shovel"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/black_steel_sword"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/blazing_bone"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/blazing_grips"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/blessed_amethyst_crab_meat"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/blood_clot"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/bloom_stone_pauldrons"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/bone_reptile_chestplate"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/bone_reptile_helmet"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/burning_ashes"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/chain_of_soul_binding"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/chitin_claw"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/coral_chunk"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/crystallized_coral"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/crystallized_coral_fragments"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/cursed_eye"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/cursium_boots"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/cursium_chestplate"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/cursium_helmet"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/cursium_ingot"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/cursium_leggings"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/cursium_upgrade_smithing_template"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/desert_eye"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/dying_ember"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/enderite_ingot"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/essence_of_the_storm"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/final_fractal"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/flame_eye"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/icon_ancient_spear"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/icon_astrape"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/icon_azure_sea_shield"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/icon_black_steel_targe"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/icon_brontes"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/icon_bulwark_of_the_flame"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/icon_ceraunus"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/icon_coral_bardiche"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/icon_coral_spear"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/icon_cursed_bow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/icon_gauntlet_of_bulwark"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/icon_gauntlet_of_guard"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/icon_gauntlet_of_maelstrom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/icon_infernal_forge"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/icon_laser_gatling"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/icon_meat_shredder"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/icon_ravenous_fang"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/icon_soul_render"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/icon_the_annihilator"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/icon_the_immolator"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/icon_the_incinerator"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/icon_tidal_claws"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/icon_void_assault_shoulder_weapon"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/icon_void_forge"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/icon_wither_assault_shoulder_weapon"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/icon_wrath_of_the_desert"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/ignitium_boots"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/ignitium_chestplate"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/ignitium_elytra_chestplate"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/ignitium_helmet"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/ignitium_ingot"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/ignitium_leggings"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/ignitium_upgrade_smithing_template"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/khopesh"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/koboleton_bone"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/lacrima"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/lava_power_cell"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/lionfish"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/lionfish_spike"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/mech_eye"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/modern_remnant_bucket"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/monstrous_eye"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/monstrous_helm"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/monstrous_horn"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/music_disc_ancient_remnant"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/music_disc_ender_guardian"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/music_disc_ignis"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/music_disc_maledictus"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/music_disc_netherite_monstrosity"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/music_disc_scylla"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/music_disc_the_cataclysmfarer"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/music_disc_the_harbinger"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/music_disc_the_leviathan"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/necklace_of_the_desert"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/netherite_effigy"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/netherite_ministrosity_bucket"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/remnant_skull"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/ring_of_grudged"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/sandstorm_in_a_bottle"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/sticky_gloves"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/storm_eye"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/strange_key"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/sturdy_boots"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/the_baby_leviathan_bucket"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/unbreakable_skull"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/urchin_spike"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/vitality_ankh"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/void_core"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/void_eye"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/void_jaw"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/void_scatter_arrow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/void_shard"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/witherite_ingot"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cataclysm:item/zweiender"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " W ",
+    "WDW",
+    " W "
+  ],
+  "key": {
+    "W": "minecraft:stick",
+    "D": "minecraft:yellow_dye"
+  },
+  "result": {
+    "id": "dawnoftime_jp:yellow_wattle_and_daub",
+    "count": 4
+  }
+}

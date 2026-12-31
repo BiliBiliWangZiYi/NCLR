@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "IPI",
+    "XDX",
+    "I#I"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "P": "minecraft:ender_pearl",
+    "D": "stevescarts:blockdistributor",
+    "X": "stevescarts:component_simple_pcb",
+    "#": "stevescarts:component_blank_upgrade"
+  },
+  "result": {
+    "id": "stevescarts:upgrade_manager_bridge"
+  }
+}

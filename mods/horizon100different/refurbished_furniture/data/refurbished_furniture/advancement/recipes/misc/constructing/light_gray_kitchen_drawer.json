@@ -1,0 +1,43 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_minecraft:light_gray_dye": {
+      "conditions": {
+        "items": [
+          {
+            "items": "minecraft:light_gray_dye"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipes": "refurbished_furniture:constructing/light_gray_kitchen_drawer"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    },
+    "has_wooden_kitchen_drawers": {
+      "conditions": {
+        "items": [
+          {
+            "items": "#refurbished_furniture:wooden_kitchen_drawers"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_minecraft:light_gray_dye",
+      "has_wooden_kitchen_drawers"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "refurbished_furniture:constructing/light_gray_kitchen_drawer"
+    ]
+  }
+}

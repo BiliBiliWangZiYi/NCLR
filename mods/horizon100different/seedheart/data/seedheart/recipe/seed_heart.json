@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "seedheart:seed_heart",
+  "pattern": [
+    "GGG",
+    "CDC",
+    "PPP"
+  ],
+  "key": {
+    "G": "minecraft:glass",
+    "C": "minecraft:copper_ingot",
+    "D": "minecraft:dirt",
+    "P": "#minecraft:planks"
+  },
+  "result": {
+    "id": "seedheart:seed_heart",
+    "count": 1
+  },
+  "show_notification": true
+}

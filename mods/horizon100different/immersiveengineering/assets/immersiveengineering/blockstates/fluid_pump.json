@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "multiblockslave=false": {
+      "model": "immersiveengineering:block/fluid_pump"
+    },
+    "multiblockslave=true": {
+      "model": "immersiveengineering:block/fluid_pump"
+    }
+  }
+}

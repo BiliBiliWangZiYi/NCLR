@@ -1,0 +1,35 @@
+license = "GPL-3.0"
+# Bells & Whistles for Horizon — the decorative station/metro block set as one flat SDK package
+# (mod API 0.2).
+#
+# Migrated 2026-11-18 from the retired `.hnmod` container (Horizon's mod-API merge #16941,
+# launcher >= 0.2.70; PR #17992). One file now carries both halves: `assets/` + `data/` are the
+# carried content (36 decorative blocks, their block items, loot, recipes, tags and creative tab)
+# and `src/` is the port's code (the test-only catalogue the content generator reads). The slice
+# has no gameplay hook, so the `impl Hooks` is empty on purpose; `src/runtime.rs` is
+# carried over from the retired bundle unchanged except its header licence line (0.2.1), and
+# 0.3.0 added the carried-recipe family: every recipe file is parsed and its crafting grid
+# checked by the tests, and every one is crafted in game by the e2e.
+#
+#
+# Licence: GPL-3.0, read from the jar (`mods.toml` declares `GPL-3.0`; the repository
+# `LICENSE` is the GPL v3 text and grants no project-specific "or later" version); rank 1,
+# copyleft — publishable under the same licence with its complete corresponding source.
+# `LICENSE` and `LICENSE-NOTICE.md` travel inside the package.
+# Local-only until the maintainer approves publishing (ARCHITECTURE.md section 8).
+id = "bellsandwhistles"
+name = "Bells & Whistles"
+# The port's own version, not the original mod's 0.4.7-1.21.1: a resubmission is always a new
+# version, and this is the first publication of the SDK package.
+version = "0.3.15"
+description = """Bells & Whistles' decorative station, metro and train blocks for Horizon: 36 blocks — the andesite/brass/copper grab rails, bogie steps and door steps, the headlight, the ornate iron trapdoor, the station platform, the metro casing/panel/trapdoor/window set and eighteen pilots — with their block items, self-drop loot tables, 40 carried recipes (30 at a crafting table, 10 at a stonecutter), the climbable and mineable/pickaxe tags and one creative tab. The blocks copy vanilla templates (ladder, lever, iron trapdoor, carved pumpkin, end rod, iron block), because the original's Create classes do not exist here; the headlight therefore keeps a lever's powered state and toggles on right click, brass maps to gold so the brass and copper recipes stay distinct, and the nine Create-only polished-cut pilots have no recipe. There is no block entity of its own, no entity, menu, renderer, config or network code: the original mod at 0.4.7 ships none. Version 0.3.1 added `/bellsandwhistles speed <pos>`; 0.3.2 added `/bellsandwhistles status <pos>`, reading a neighbouring Create block entity's published `NetworkStatus`, `Stress` and `Capacity` from its saved NBT through the SDK block-entity data API. 0.3.3 adds `/bellsandwhistles headlight-status <pos>`: the queried object is one of this port's own placed `headlight` blocks and the readout walks its six face neighbours for that publication — the consumer-side half of Create's cross-mod gate, with no Rust link to another port. 0.3.4 makes the down-first face precedence intrinsic to the pure selection (face-ranked, not first-in-input) and proves it in game: with driven shafts both below and east of a placed headlight, the readout reports the down neighbour `source=301,101,0 status=Running stress=8`, while plain stone reads `source=none status=Idle stress=0`. 0.3.5 proves the rest of the face order: two driven Create shafts WEST (300 102 0) and EAST (302 102 0) of a placed headlight at its own y, with plain stone below, make the readout report the west neighbour `source=300,102,0 status=Running stress=8` — west (face index 1) beats east (2), and a run without the west publisher reports the east source instead. 0.3.6 extends the face order off the x axis: driven shafts EAST (302 102 0) and NORTH (301 102 -1) with no west or down publisher make the readout report the east neighbour `source=302,102,0 status=Running stress=8` — east (face index 2) beats north (3), and a run with only the north publisher reports `source=301,102,-1` instead. 0.3.8 re-cuts at Horizon 7ec3f5b and makes the headlight's light follow its lever-template powered state via `state_light` (15 when powered=true, 0 when false) — a recorded deviation from upstream's always-lit headlight, whose own state space has no powered. 0.3.9 declares the upstream custom collision/selection shapes for the bogie steps, door steps, headlight (face×facing) and pilots (out-of-cell cowcatcher boxes, rotated per facing); grab rails keep the ladder template shape, matching upstream (no getShape override). 0.3.10 declares light 0 on the metro panels, whose end_rod template previously leaked vanilla emission 14 (upstream copies mossy cobblestone, no emission). 0.3.11 declares each block's upstream map_color id (rails 0, headlight 6, metro set/platform/ornate 11, pilots 6) instead of inheriting template colours. 0.3.12 closes the last pair of the face chain: driven shafts NORTH (301 102 -1) and SOUTH (301 102 1) with nothing west/east/below make the readout report `source=301,102,-1`; with only the south shaft publishing the north-source assertion fails, and the paired characterization test ranks north (face index 3) before south (4) in either input order. 0.3.13 completes the chain's adjacent pairs: driven shafts SOUTH (301 102 1) and UP (301 103 0) with nothing west/east/north/below make the readout report `source=301,102,1`; with only the up shaft publishing the readout flips to `source=301,103,0` and the assertion fails, and the paired characterization test ranks south (face index 4) before up (5) in either input order. 0.3.14 adds `/bellsandwhistles map-colour <pos>`, which reads the game's resolved MapColor of the block at a position through the SDK block-state host API and compares it with upstream's table, so every one of the 36 declarations is now proved in game. 0.3.15 proves the live creative tab in game: the open creative inventory's tab pages are read through `ctl ui`'s display slots, exactly one tab lists the declared 36 items, another tab lists none, and the catalogue test pins the tab's order against `BLOCKS`."""
+authors = ["lev"]
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins,
+# beside the carried assets/ and data/. The id is the resource namespace and the only identity.
+api = "0.2"
+# The installation side, not the hook's: an integrated server belongs to the client installation,
+# so a single-player world or a LAN host needs both.
+side = "both"
+# The one shared value every manifest carries ("May add blocks, items, mob effects and entity
+# types"). This package carries 36 blocks and their items, so the claim is real.
+capabilities = ["registries"]

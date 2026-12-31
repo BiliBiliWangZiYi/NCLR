@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:clove_planks"
+  },
+  "result": {
+    "id": "productivetrees:clove_slab",
+    "count": 6
+  }
+}

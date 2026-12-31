@@ -1,0 +1,7 @@
+{
+  "parent": "dawnoftime_jp:block/general/relief_left",
+  "textures": {
+    "side": "dawnoftime_jp:block/sandstone_sculpted_relief_side",
+    "face": "dawnoftime_jp:block/sandstone_sculpted_relief_face"
+  }
+}

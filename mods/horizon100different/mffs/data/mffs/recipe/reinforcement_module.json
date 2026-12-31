@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ISI",
+    "OFO",
+    "ISI"
+  ],
+  "key": {
+    "F": "mffs:focus_matrix",
+    "I": "minecraft:iron_bars",
+    "O": "minecraft:obsidian",
+    "S": "minecraft:nether_star"
+  },
+  "result": {
+    "count": 1,
+    "id": "mffs:reinforcement_module"
+  }
+}

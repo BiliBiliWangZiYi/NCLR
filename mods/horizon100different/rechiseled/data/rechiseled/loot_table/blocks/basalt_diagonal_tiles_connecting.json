@@ -1,0 +1,1 @@
+{"type":"minecraft:block","pools":[{"rolls":1,"condition":{"type":"minecraft:survives_explosion"},"entries":[{"name":"rechiseled:basalt_diagonal_tiles_connecting","type":"minecraft:item"}]}],"random_sequence":"rechiseled:blocks/basalt_diagonal_tiles_connecting"}

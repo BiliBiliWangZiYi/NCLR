@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "# #",
+    "#P#",
+    "X X"
+  ],
+  "key": {
+    "#": "#minecraft:planks",
+    "X": "stevescarts:component_wooden_wheels",
+    "P": "minecraft:pumpkin"
+  },
+  "result": {
+    "id": "stevescarts:module_pumpkin_chariot"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IiI",
+    "iii",
+    "IiI"
+  ],
+  "key": {
+    "I": "dawnoftime_jp:charred_spruce_planks",
+    "i": "minecraft:stick"
+  },
+  "result": {
+    "count": 6,
+    "id": "dawnoftime_jp:charred_spruce_foundation"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " F ",
+    "FUF",
+    " F "
+  ],
+  "key": {
+    "F": "minecraft:nether_star",
+    "U": "createthrusters_bundled:processing_upgrade_smelting_t3"
+  },
+  "result": {
+    "id": "createthrusters_bundled:processing_upgrade_smelting_t4",
+    "count": 1
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "variants": {
+    "facing=up,chain_lift_shaft=false,track_connected=false": { "model": "simulatedcoasters:block/coaster_anchorpoint" },
+    "facing=up,chain_lift_shaft=false,track_connected=true": { "model": "simulatedcoasters:block/track_anchorpoint_empty" },
+    "facing=up,chain_lift_shaft=true,track_connected=false": { "model": "simulatedcoasters:block/coaster_anchorpoint_shaft" },
+    "facing=up,chain_lift_shaft=true,track_connected=true": { "model": "simulatedcoasters:block/coaster_anchorpoint_shaft" },
+    "facing=down,chain_lift_shaft=false,track_connected=false": { "model": "simulatedcoasters:block/coaster_anchorpoint", "x": 180 },
+    "facing=down,chain_lift_shaft=false,track_connected=true": { "model": "simulatedcoasters:block/track_anchorpoint_empty", "x": 180 },
+    "facing=down,chain_lift_shaft=true,track_connected=false": { "model": "simulatedcoasters:block/coaster_anchorpoint_shaft", "x": 180 },
+    "facing=down,chain_lift_shaft=true,track_connected=true": { "model": "simulatedcoasters:block/coaster_anchorpoint_shaft", "x": 180 },
+    "facing=north,chain_lift_shaft=false,track_connected=false": { "model": "simulatedcoasters:block/coaster_anchorpoint", "x": 90 },
+    "facing=north,chain_lift_shaft=false,track_connected=true": { "model": "simulatedcoasters:block/track_anchorpoint_empty", "x": 90 },
+    "facing=north,chain_lift_shaft=true,track_connected=false": { "model": "simulatedcoasters:block/coaster_anchorpoint_shaft", "x": 90 },
+    "facing=north,chain_lift_shaft=true,track_connected=true": { "model": "simulatedcoasters:block/coaster_anchorpoint_shaft", "x": 90 },
+    "facing=south,chain_lift_shaft=false,track_connected=false": { "model": "simulatedcoasters:block/coaster_anchorpoint", "x": 270 },
+    "facing=south,chain_lift_shaft=false,track_connected=true": { "model": "simulatedcoasters:block/track_anchorpoint_empty", "x": 270 },
+    "facing=south,chain_lift_shaft=true,track_connected=false": { "model": "simulatedcoasters:block/coaster_anchorpoint_shaft", "x": 270 },
+    "facing=south,chain_lift_shaft=true,track_connected=true": { "model": "simulatedcoasters:block/coaster_anchorpoint_shaft", "x": 270 },
+    "facing=west,chain_lift_shaft=false,track_connected=false": { "model": "simulatedcoasters:block/coaster_anchorpoint", "x": 90, "y": 270 },
+    "facing=west,chain_lift_shaft=false,track_connected=true": { "model": "simulatedcoasters:block/track_anchorpoint_empty", "x": 90, "y": 270 },
+    "facing=west,chain_lift_shaft=true,track_connected=false": { "model": "simulatedcoasters:block/coaster_anchorpoint_shaft", "x": 90, "y": 270 },
+    "facing=west,chain_lift_shaft=true,track_connected=true": { "model": "simulatedcoasters:block/coaster_anchorpoint_shaft", "x": 90, "y": 270 },
+    "facing=east,chain_lift_shaft=false,track_connected=false": { "model": "simulatedcoasters:block/coaster_anchorpoint", "x": 90, "y": 90 },
+    "facing=east,chain_lift_shaft=false,track_connected=true": { "model": "simulatedcoasters:block/track_anchorpoint_empty", "x": 90, "y": 90 },
+    "facing=east,chain_lift_shaft=true,track_connected=false": { "model": "simulatedcoasters:block/coaster_anchorpoint_shaft", "x": 90, "y": 90 },
+    "facing=east,chain_lift_shaft=true,track_connected=true": { "model": "simulatedcoasters:block/coaster_anchorpoint_shaft", "x": 90, "y": 90 }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "template": "minecraft:lever",
+  "item": true,
+  "properties": {
+    "hardness": 0.5,
+    "explosion_resistance": 0.5,
+    "sounds": "minecraft:stone",
+    "requires_tool": false,
+    "occludes": false,
+    "light": 0
+  },
+  "state_properties": {
+    "enabled": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "enabled": "false",
+    "face": "wall",
+    "powered": "false"
+  }
+}

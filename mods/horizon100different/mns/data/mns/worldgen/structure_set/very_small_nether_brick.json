@@ -1,0 +1,22 @@
+{
+  "placement": {
+    "salt": 100978764,
+    "separation": 20,
+    "spacing": 36,
+    "type": "minecraft:random_spread"
+  },
+  "structures": [
+    {
+      "structure": "mns:very_small_nether_brick",
+      "weight": 1
+    },
+    {
+      "structure": "mns:very_small_nether_brick_2",
+      "weight": 1
+    },
+    {
+      "structure": "mns:very_small_nether_brick_3",
+      "weight": 1
+    }
+  ]
+}

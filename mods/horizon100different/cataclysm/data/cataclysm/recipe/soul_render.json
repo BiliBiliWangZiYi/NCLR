@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "XX",
+    "X#",
+    " #"
+  ],
+  "key": {
+    "#": "cataclysm:black_steel_ingot",
+    "X": "cataclysm:cursium_ingot"
+  },
+  "result": {
+    "id": "cataclysm:soul_render",
+    "count": 1
+  }
+}

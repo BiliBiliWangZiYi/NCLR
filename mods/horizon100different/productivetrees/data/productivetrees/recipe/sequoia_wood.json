@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:sequoia_log"
+  },
+  "result": {
+    "id": "productivetrees:sequoia_wood",
+    "count": 3
+  }
+}

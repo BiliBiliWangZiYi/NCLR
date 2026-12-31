@@ -1,0 +1,116 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "mob_grinding_utils:block/absorption_hopper"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mob_grinding_utils:block/dark_oak_stone"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mob_grinding_utils:block/dragon_muffler"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mob_grinding_utils:block/ender_inhibitor_off"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mob_grinding_utils:block/ender_inhibitor_on"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mob_grinding_utils:block/entity_conveyor"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mob_grinding_utils:block/entity_spawner"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mob_grinding_utils:block/fan"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mob_grinding_utils:block/fan_on"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mob_grinding_utils:block/mgu_delightful_dirt_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mob_grinding_utils:block/mgu_delightful_dirt_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mob_grinding_utils:block/mgu_dreadful_dirt_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mob_grinding_utils:block/mgu_dreadful_dirt_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mob_grinding_utils:block/mgu_jumbo_tank_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mob_grinding_utils:block/mgu_jumbo_tank_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mob_grinding_utils:block/mgu_saw_base"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mob_grinding_utils:block/mgu_saw_blade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mob_grinding_utils:block/mgu_tank_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mob_grinding_utils:block/mgu_tank_sink_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mob_grinding_utils:block/mgu_tank_sink_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mob_grinding_utils:block/mgu_tank_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mob_grinding_utils:block/mgu_xpsolidifier_bottom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mob_grinding_utils:block/mgu_xpsolidifier_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mob_grinding_utils:block/mgu_xpsolidifier_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mob_grinding_utils:block/solid_xp_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mob_grinding_utils:block/tinted_glass_c0"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mob_grinding_utils:block/wither_muffler"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mob_grinding_utils:block/xp_tap"
+    }
+  ]
+}

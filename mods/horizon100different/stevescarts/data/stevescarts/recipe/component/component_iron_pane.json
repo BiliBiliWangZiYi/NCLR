@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "###",
+    "#X#",
+    "###"
+  ],
+  "key": {
+    "#": "stevescarts:component_chest_pane",
+    "X": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "stevescarts:component_iron_pane",
+    "count": 8
+  }
+}

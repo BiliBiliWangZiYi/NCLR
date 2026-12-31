@@ -1,0 +1,9 @@
+license = "MIT"
+id = "farmingforblockheads"
+name = "Farming for Blockheads"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of Farming for Blockheads (All Rights Reserved). Clean-room Rust rewrite with procedural assets matching ATM10 Aeronautics behavior."
+authors = ["BlayTheNinth", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

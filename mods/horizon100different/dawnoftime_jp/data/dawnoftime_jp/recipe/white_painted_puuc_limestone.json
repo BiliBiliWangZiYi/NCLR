@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "iI"
+  ],
+  "key": {
+    "I": "dawnoftime_jp:puuc_limestone",
+    "i": "minecraft:white_dye"
+  },
+  "result": {
+    "count": 6,
+    "id": "dawnoftime_jp:white_painted_puuc_limestone"
+  }
+}

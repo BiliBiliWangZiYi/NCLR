@@ -1,0 +1,18 @@
+id = "let_me_despawn"
+name = "Let Me Despawn"
+version = "0.1.1"
+api = "0.2"
+side = "server"
+license = "LGPL-3.0"
+authors = ["frikinjay (original let-me-despawn)", "jiaozhu114 (Horizon port)"]
+capabilities = ["registries"]
+description = """
+Let mobs that picked up or equipped items despawn naturally again.
+
+A port of the mod `let-me-despawn` by frikinjay to Horizon. Vanilla marks a mob
+persistent as soon as it picks up gear, and persistent mobs are one of the
+largest sources of entity lag. This port lets those mobs run the normal despawn
+check and drops their equipment on the ground first, so nothing is lost.
+
+Mobs named with a name tag still never despawn.
+"""

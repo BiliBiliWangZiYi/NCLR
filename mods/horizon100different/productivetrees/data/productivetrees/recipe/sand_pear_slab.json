@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:sand_pear_planks"
+  },
+  "result": {
+    "id": "productivetrees:sand_pear_slab",
+    "count": 6
+  }
+}

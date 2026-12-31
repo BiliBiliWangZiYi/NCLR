@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:zebrano_planks"
+  },
+  "result": {
+    "id": "productivetrees:zebrano_stairs",
+    "count": 4
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "MMM"
+  ],
+  "key": {
+    "M": "minecraft:sand"
+  },
+  "result": {
+    "id": "dawnoftime_jp:sand_slab",
+    "count": 6
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "ingredient": "forbidden_arcanus:edelwood_log",
+  "result": {
+    "count": 1,
+    "id": "forbidden_arcanus:dark_matter"
+  },
+  "experience": 0.4,
+  "cookingtime": 400
+}

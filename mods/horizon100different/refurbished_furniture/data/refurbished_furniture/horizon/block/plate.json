@@ -1,0 +1,12 @@
+{
+  "template": "minecraft:glass",
+  "item": true,
+  "properties": {
+    "hardness": 0.5,
+    "explosion_resistance": 0.5,
+    "sounds": "minecraft:quartz_block",
+    "requires_tool": false,
+    "occludes": false,
+    "light": 0
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "GGG",
+    "GBG",
+    "IWI"
+  ],
+  "key": {
+    "G": "minecraft:glass_pane",
+    "I": "minecraft:iron_ingot",
+    "B": "#minecraft:beds",
+    "W": "#minecraft:planks"
+  },
+  "result": {
+    "id": "easy_villagers:breeder",
+    "count": 1
+  }
+}

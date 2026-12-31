@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#refurbished_furniture:wooden_toilets",
+    "minecraft:pink_dye"
+  ],
+  "result": {
+    "count": 1,
+    "id": "refurbished_furniture:pink_toilet"
+  }
+}

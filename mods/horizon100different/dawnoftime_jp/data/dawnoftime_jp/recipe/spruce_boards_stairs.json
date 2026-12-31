@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "I  ",
+    "II ",
+    "III"
+  ],
+  "key": {
+    "I": "dawnoftime_jp:spruce_boards"
+  },
+  "result": {
+    "count": 6,
+    "id": "dawnoftime_jp:spruce_boards_stairs"
+  }
+}

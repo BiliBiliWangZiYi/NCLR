@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "immersiveengineering:block/alloy_smelter_off",
+    "side": "immersiveengineering:block/alloybrick",
+    "top": "immersiveengineering:block/alloybrick"
+  }
+}

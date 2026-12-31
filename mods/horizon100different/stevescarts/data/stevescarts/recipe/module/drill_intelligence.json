@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "XXX",
+    "I#I",
+    "#R#"
+  ],
+  "key": {
+    "#": "stevescarts:component_advanced_pcb",
+    "X": "minecraft:gold_ingot",
+    "R": "minecraft:redstone",
+    "I": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "stevescarts:module_drill_intelligence"
+  }
+}

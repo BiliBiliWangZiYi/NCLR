@@ -1,0 +1,7 @@
+{
+  "parent": "dawnoftime_jp:block/general/small_plate_outer",
+  "textures": {
+    "top": "dawnoftime_jp:block/smooth_white_terracotta",
+    "frieze": "dawnoftime_jp:block/smooth_white_terracotta"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "MMM",
+    "MMM"
+  ],
+  "key": {
+    "M": "minecraft:jungle_planks"
+  },
+  "result": {
+    "id": "dawnoftime_jp:jungle_wall",
+    "count": 6
+  }
+}

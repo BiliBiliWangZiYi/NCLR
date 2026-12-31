@@ -1,0 +1,6 @@
+{
+  "addItemSpeed": 1,
+  "addItemTransferFrequency": 1,
+  "item": "modern_industrialization:motor",
+  "slotLimit": 5
+}

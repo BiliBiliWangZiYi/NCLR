@@ -1,0 +1,9 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "mcwbridges:block/dark_oak_bridge_pier"
+      }
+    }
+  ]
+}

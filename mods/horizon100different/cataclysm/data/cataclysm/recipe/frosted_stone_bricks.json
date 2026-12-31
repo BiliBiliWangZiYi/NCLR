@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###",
+    "#E#",
+    "###"
+  ],
+  "key": {
+    "#": "minecraft:stone_bricks",
+    "E": "minecraft:snow_block"
+  },
+  "result": {
+    "id": "cataclysm:frosted_stone_bricks",
+    "count": 8
+  }
+}

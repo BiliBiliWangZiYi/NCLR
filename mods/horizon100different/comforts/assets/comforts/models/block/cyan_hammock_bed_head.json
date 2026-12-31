@@ -1,0 +1,41 @@
+{
+  "textures": {
+    "particle": "minecraft:block/cyan_wool",
+    "bed": "minecraft:block/cyan_wool"
+  },
+  "elements": [
+    {
+      "from": [
+        1.0,
+        0.0,
+        1.0
+      ],
+      "to": [
+        15.0,
+        1.0,
+        15.0
+      ],
+      "faces": {
+        "down": {
+          "texture": "#bed",
+          "cullface": "down"
+        },
+        "up": {
+          "texture": "#bed"
+        },
+        "north": {
+          "texture": "#bed"
+        },
+        "south": {
+          "texture": "#bed"
+        },
+        "west": {
+          "texture": "#bed"
+        },
+        "east": {
+          "texture": "#bed"
+        }
+      }
+    }
+  ]
+}

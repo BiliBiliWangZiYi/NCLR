@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "dawnoftime_jp:block/roman/birch_footstool",
+      "y": 90
+    },
+    "facing=east": {
+      "model": "dawnoftime_jp:block/roman/birch_footstool",
+      "y": 180
+    },
+    "facing=south": {
+      "model": "dawnoftime_jp:block/roman/birch_footstool",
+      "y": 270
+    },
+    "facing=west": {
+      "model": "dawnoftime_jp:block/roman/birch_footstool"
+    }
+  }
+}

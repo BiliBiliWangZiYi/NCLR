@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "stone_bridges",
+  "pattern": [
+    "F F",
+    "WWW"
+  ],
+  "key": {
+    "F": "minecraft:brick_wall",
+    "W": "minecraft:brick_slab"
+  },
+  "result": {
+    "count": 4,
+    "id": "mcwbridges:brick_bridge"
+  }
+}

@@ -1,0 +1,13 @@
+license = "MIT"
+id = "mob_grinding_utils_horizon"
+name = "Mob Grinding Utils"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of Mob Grinding Utils (All rights reserved). Clean-room Rust rewrite matching ATM10 Aeronautics behavior."
+authors = ["vadis365, flanks255", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]
+namespaces = ["mob_grinding_utils"]
+
+[incompatible]
+mob_grinding_utils = "*"

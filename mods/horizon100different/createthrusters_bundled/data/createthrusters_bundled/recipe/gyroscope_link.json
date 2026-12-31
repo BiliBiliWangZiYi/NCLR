@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " E ",
+    "CMC",
+    " B "
+  ],
+  "key": {
+    "E": "minecraft:ender_pearl",
+    "C": "minecraft:copper_ingot",
+    "M": "createthrusters_bundled:computation_mechanism",
+    "B": "createthrusters_bundled:blackstone_alloy"
+  },
+  "result": {
+    "id": "createthrusters_bundled:gyroscope_link",
+    "count": 1
+  }
+}

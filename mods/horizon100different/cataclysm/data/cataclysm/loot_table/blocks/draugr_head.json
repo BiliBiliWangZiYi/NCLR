@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "cataclysm:draugr_head"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "cataclysm:blocks/draugr_head"
+}

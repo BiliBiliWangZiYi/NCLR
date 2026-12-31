@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "stone_piers",
+  "pattern": [
+    "WFW"
+  ],
+  "key": {
+    "F": "minecraft:red_sandstone_wall",
+    "W": "minecraft:red_sandstone"
+  },
+  "result": {
+    "count": 3,
+    "id": "mcwbridges:red_sandstone_bridge_pier"
+  }
+}

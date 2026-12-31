@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "stone_piers",
+  "pattern": [
+    "WFW"
+  ],
+  "key": {
+    "F": "minecraft:blackstone_wall",
+    "W": "minecraft:blackstone"
+  },
+  "result": {
+    "count": 3,
+    "id": "mcwbridges:blackstone_bridge_pier"
+  }
+}

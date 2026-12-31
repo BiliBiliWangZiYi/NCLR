@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "rewards": {
+    "recipes": [
+      "ae2wtlib:wireless_universal_terminal/upgrade_pattern_acces"
+    ]
+  },
+  "criteria": {
+    "has_wit": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ae2wtlib:wireless_pattern_access_terminal"
+          }
+        ]
+      }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipes": "ae2wtlib:wireless_universal_terminal/upgrade_pattern_acces"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_wit",
+      "has_the_recipe"
+    ]
+  ]
+}

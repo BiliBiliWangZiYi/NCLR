@@ -1,0 +1,11 @@
+id = "silkspawner"
+name = "Silk Spawner"
+version = "0.1.1"
+description = "Pure-trait native mod (0 mixins): mine any spawner with Silk Touch to drop it with its mob, stats, and a 3D miniature mob model inside the item cage."
+homepage = "https://github.com/glitchsnake/silkspawner"
+issues = "https://github.com/glitchsnake/silkspawner/issues"
+authors = ["glitchsnake"]
+license = "MIT"
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

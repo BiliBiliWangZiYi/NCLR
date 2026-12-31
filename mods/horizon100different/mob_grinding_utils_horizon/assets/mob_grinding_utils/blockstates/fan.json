@@ -1,0 +1,50 @@
+{
+  "variants": {
+    "facing=down,triggered=false": {
+      "model": "mob_grinding_utils:block/fan",
+      "x": 90
+    },
+    "facing=up,triggered=false": {
+      "model": "mob_grinding_utils:block/fan",
+      "x": 270
+    },
+    "facing=north,triggered=false": {
+      "model": "mob_grinding_utils:block/fan"
+    },
+    "facing=south,triggered=false": {
+      "model": "mob_grinding_utils:block/fan",
+      "y": 180
+    },
+    "facing=west,triggered=false": {
+      "model": "mob_grinding_utils:block/fan",
+      "y": 270
+    },
+    "facing=east,triggered=false": {
+      "model": "mob_grinding_utils:block/fan",
+      "y": 90
+    },
+    "facing=down,triggered=true": {
+      "model": "mob_grinding_utils:block/fan_on",
+      "x": 90
+    },
+    "facing=up,triggered=true": {
+      "model": "mob_grinding_utils:block/fan_on",
+      "x": 270
+    },
+    "facing=north,triggered=true": {
+      "model": "mob_grinding_utils:block/fan_on"
+    },
+    "facing=south,triggered=true": {
+      "model": "mob_grinding_utils:block/fan_on",
+      "y": 180
+    },
+    "facing=west,triggered=true": {
+      "model": "mob_grinding_utils:block/fan_on",
+      "y": 270
+    },
+    "facing=east,triggered=true": {
+      "model": "mob_grinding_utils:block/fan_on",
+      "y": 90
+    }
+  }
+}

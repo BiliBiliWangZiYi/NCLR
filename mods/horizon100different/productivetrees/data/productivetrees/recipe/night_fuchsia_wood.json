@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:night_fuchsia_log"
+  },
+  "result": {
+    "id": "productivetrees:night_fuchsia_wood",
+    "count": 3
+  }
+}
