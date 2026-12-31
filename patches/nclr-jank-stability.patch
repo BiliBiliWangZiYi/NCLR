@@ -1,0 +1,1573 @@
+diff --git a/crates/horizon-client-render/src/deferred_drop.rs b/crates/horizon-client-render/src/deferred_drop.rs
+index dabbee39..72087aed 100644
+--- a/crates/horizon-client-render/src/deferred_drop.rs
++++ b/crates/horizon-client-render/src/deferred_drop.rs
+@@ -3,53 +3,87 @@
+ //! short-lived thread for every batch; under load that added scheduler pressure
+ //! and could fail to spawn just when memory was already tight.
+ 
++use std::collections::VecDeque;
+ use std::panic::{AssertUnwindSafe, catch_unwind};
+-use std::sync::{Mutex, OnceLock, mpsc};
++use std::sync::{Arc, Condvar, Mutex, OnceLock};
+ use std::time::{Duration, Instant};
+ 
+ type Task = Box<dyn FnOnce() + Send + 'static>;
+ 
+-/// Enough queued batches to absorb a teleport or dimension change without
+-/// letting an unbounded backlog retain stale GPU objects indefinitely.
+-const QUEUE_DEPTH: usize = 32;
++/// Tasks buffered while a burst (teleport, dimension change or mass chunk unload)
++/// arrives. Batches are popped in small groups so destructor bursts never run on
++/// the render thread and rarely overflow back onto it.
++const QUEUE_CAPACITY: usize = 512;
++/// Tasks drained per wake before checking the queue again.
++const BATCH_SIZE: usize = 8;
+ const MIN_RETRY: Duration = Duration::from_secs(2);
+ const MAX_RETRY: Duration = Duration::from_secs(60);
+ 
++struct Queue {
++    state: Mutex<(VecDeque<Task>, bool)>,
++    ready: Condvar,
++}
++
+ #[derive(Default)]
+ struct WorkerState {
+-    sender: Option<mpsc::SyncSender<Task>>,
++    queue: Option<Arc<Queue>>,
+     retry: Option<(Instant, Duration)>,
+ }
+ 
+ static DROP_WORKER: OnceLock<Mutex<WorkerState>> = OnceLock::new();
+ 
+-fn worker() -> Option<mpsc::SyncSender<Task>> {
++fn worker() -> Option<Arc<Queue>> {
+     let state = DROP_WORKER.get_or_init(|| Mutex::new(WorkerState::default()));
+     let mut state = state
+         .lock()
+         .unwrap_or_else(std::sync::PoisonError::into_inner);
+-    if let Some(sender) = &state.sender {
+-        return Some(sender.clone());
++    if let Some(queue) = &state.queue {
++        return Some(queue.clone());
+     }
+     let now = Instant::now();
+     if state.retry.is_some_and(|(at, _)| now < at) {
+         return None;
+     }
+-    let (sender, receiver) = mpsc::sync_channel::<Task>(QUEUE_DEPTH);
++    let queue = Arc::new(Queue {
++        state: Mutex::new((VecDeque::new(), false)),
++        ready: Condvar::new(),
++    });
++    let worker_queue = queue.clone();
+     match std::thread::Builder::new()
+         .name("Horizon deferred drop".into())
+         .spawn(move || {
+-            for task in receiver {
+-                // One bad destructor must not take down the shared worker and
+-                // make every later bulk drop run on the render thread.
+-                let _ = catch_unwind(AssertUnwindSafe(|| task()));
++            loop {
++                let mut batch = Vec::new();
++                {
++                    let mut guard = worker_queue
++                        .state
++                        .lock()
++                        .unwrap_or_else(std::sync::PoisonError::into_inner);
++                    while guard.0.is_empty() && !guard.1 {
++                        let (next, _) = worker_queue
++                            .ready
++                            .wait_timeout(guard, Duration::from_millis(500))
++                            .unwrap_or_else(std::sync::PoisonError::into_inner);
++                        guard = next;
++                    }
++                    if guard.1 && guard.0.is_empty() {
++                        break;
++                    }
++                    let take = guard.0.len().min(BATCH_SIZE);
++                    batch.extend(guard.0.drain(..take));
++                }
++                for task in batch {
++                    // One bad destructor must not take down the shared worker and
++                    // make every later bulk drop run on the render thread.
++                    let _ = catch_unwind(AssertUnwindSafe(|| task()));
++                }
+                 horizon_threads::release_if_asked();
+             }
+         }) {
+         Ok(_) => {
+-            state.sender = Some(sender.clone());
++            state.queue = Some(queue.clone());
+             state.retry = None;
+-            Some(sender)
++            Some(queue)
+         }
+         Err(error) => {
+             let delay = state.retry.map_or(MIN_RETRY, |(_, previous)| {
+@@ -67,33 +101,38 @@ fn worker() -> Option<mpsc::SyncSender<Task>> {
+ }
+ 
+ /// Drops `items` off the calling thread when the shared worker has room.
+-/// A full queue or an unavailable worker drops synchronously, which bounds
+-/// memory and preserves every destructor without panicking.
++/// Only a full backlog or an unavailable worker drops synchronously, which
++/// bounds memory while keeping ordinary bursts off the render thread.
+ pub(crate) fn drop_later<T: Send + 'static>(items: T) {
+     let task: Task = Box::new(move || drop(items));
+-    let Some(sender) = worker() else {
+-        task();
+-        return;
+-    };
+-    match sender.try_send(task) {
+-        Ok(()) => {}
+-        Err(mpsc::TrySendError::Full(task)) => task(),
+-        Err(mpsc::TrySendError::Disconnected(task)) => {
++    if let Some(queue) = worker() {
++        let mut guard = queue
++            .state
++            .lock()
++            .unwrap_or_else(std::sync::PoisonError::into_inner);
++        if !guard.1 && guard.0.len() < QUEUE_CAPACITY {
++            guard.0.push_back(task);
++            drop(guard);
++            queue.ready.notify_one();
++            return;
++        }
++        // Worker stopped: clear its reference so the next batch respawns it.
++        if guard.1 {
++            drop(guard);
+             let state = DROP_WORKER.get_or_init(|| Mutex::new(WorkerState::default()));
+             let mut state = state
+                 .lock()
+                 .unwrap_or_else(std::sync::PoisonError::into_inner);
+-            state.sender = None;
++            state.queue = None;
+             state.retry = Some((Instant::now() + MIN_RETRY, MIN_RETRY));
+-            drop(state);
+-            task();
+         }
+     }
++    task();
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+-    use super::drop_later;
++    use super::{DROP_WORKER, QUEUE_CAPACITY, drop_later};
+     use std::sync::{
+         Arc,
+         atomic::{AtomicUsize, Ordering},
+@@ -111,13 +150,31 @@ mod tests {
+     #[test]
+     fn bursts_drop_every_batch_without_losing_overflow() {
+         let dropped = Arc::new(AtomicUsize::new(0));
+-        for _ in 0..256 {
++        for _ in 0..(QUEUE_CAPACITY * 2 + 256) {
+             drop_later(CountDrop(dropped.clone()));
+         }
+-        let deadline = Instant::now() + Duration::from_secs(5);
+-        while dropped.load(Ordering::Acquire) != 256 && Instant::now() < deadline {
+-            std::thread::yield_now();
++        let deadline = Instant::now() + Duration::from_secs(10);
++        while dropped.load(Ordering::Acquire) != QUEUE_CAPACITY * 2 + 256
++            && Instant::now() < deadline
++        {
++            std::thread::sleep(Duration::from_millis(5));
++        }
++        assert_eq!(
++            dropped.load(Ordering::Acquire) as usize,
++            QUEUE_CAPACITY * 2 + 256
++        );
++        // Worker stays alive and healthy after the burst.
++        drop_later(CountDrop(dropped.clone()));
++        let deadline = Instant::now() + Duration::from_secs(2);
++        while dropped.load(Ordering::Acquire) != QUEUE_CAPACITY * 2 + 257
++            && Instant::now() < deadline
++        {
++            std::thread::sleep(Duration::from_millis(2));
+         }
+-        assert_eq!(dropped.load(Ordering::Acquire), 256);
++        assert_eq!(
++            dropped.load(Ordering::Acquire) as usize,
++            QUEUE_CAPACITY * 2 + 257
++        );
++        let _ = &*DROP_WORKER.get().unwrap();
+     }
+ }
+diff --git a/crates/horizon-client-render/src/gfx.rs b/crates/horizon-client-render/src/gfx.rs
+index 5806852b..b033c73a 100644
+--- a/crates/horizon-client-render/src/gfx.rs
++++ b/crates/horizon-client-render/src/gfx.rs
+@@ -7702,14 +7702,27 @@ impl Renderer {
+             let now = Instant::now();
+             if self
+                 .last_settled_relief
+-                .is_none_or(|last| now.saturating_duration_since(last) >= Duration::from_secs(30))
++                .is_none_or(|last| now.saturating_duration_since(last) >= Duration::from_secs(90))
+             {
+                 self.last_settled_relief = Some(now);
+-                self.release_settled_memory();
++                // Only give up scratch capacity that is largely idle. Shrinking every
++                // visible-section map and run vector forces a full reallocation on the
++                // very next frame while the player is still looking around.
++                self.release_idle_scratch_memory();
+             }
+         }
+         (entries, bytes)
+     }
++    fn release_idle_scratch_memory(&mut self) {
++        self.detail_columns.shrink_to_fit();
++        self.upload_retries.shrink_to_fit();
++        self.water_tops_scratch.shrink_to_fit();
++        self.translucent_draws.shrink_to_fit();
++        self.draws.shrink_to_fit();
++        self.draw_pages.shrink_to_fit();
++        self.phase2_draws.shrink_to_fit();
++        self.phase2_pages.shrink_to_fit();
++    }
+     /// A world was closed and the title draws next with this same renderer: what only
+     /// its world held is given back (#19332). A dimension change runs `clear_sections`
+     /// alone: the world stays, and every buffer it fills again keeps its room.
+@@ -11158,9 +11171,7 @@ impl Renderer {
+             let tile_hidden = |key: crate::lod::TileKey| {
+                 let chunks = (key.size() >> 4).max(1);
+                 let (x0, z0) = (key.x * chunks, key.z * chunks);
+-                (0..chunks).any(|dx| {
+-                    (0..chunks).any(|dz| is_hidden(x0 + dx, z0 + dz))
+-                })
++                (0..chunks).any(|dx| (0..chunks).any(|dz| is_hidden(x0 + dx, z0 + dz)))
+             };
+             visible_lods.retain(|v| !tile_hidden(v.key));
+             shadow_lods.retain(|v| !tile_hidden(v.key));
+@@ -13546,7 +13557,9 @@ impl Renderer {
+                     group: &self.static_entity_group,
+                     indices: &self.static_entity_indices,
+                     sections: (self.static_entity_sections.values())
+-                        .filter(|gpu| gpu.vertices >= 4 && gpu.vertices / 4 <= self.static_entity_index_quads)
++                        .filter(|gpu| {
++                            gpu.vertices >= 4 && gpu.vertices / 4 <= self.static_entity_index_quads
++                        })
+                         .map(|gpu| external::StaticEntitySection {
+                             vertices: &gpu.buffer,
+                             origin: &gpu.origin_buffer,
+@@ -15615,10 +15628,9 @@ impl Renderer {
+                 quads: cloud_quads,
+             }));
+             // FXAA is opt-in. Filter the completed Java pack before drawing overlays.
+-            let pack_fxaa = self.world_post.pack_fxaa_target(
+-                &self.device,
+-                [self.config.width, self.config.height],
+-            );
++            let pack_fxaa = self
++                .world_post
++                .pack_fxaa_target(&self.device, [self.config.width, self.config.height]);
+             let drawn = post.run_with_lods(
+                 &self.device,
+                 &self.queue,
+@@ -19539,7 +19551,12 @@ mod shadow_caster_tests {
+             };
+             let near = if frame % 7 == 0 { 0 } else { slots / 3 };
+             let mut current: Vec<_> = (0..near).map(section).collect();
+-            current.extend((0..slots).rev().filter(|i| (i + frame) % 5 != 0).map(section));
++            current.extend(
++                (0..slots)
++                    .rev()
++                    .filter(|i| (i + frame) % 5 != 0)
++                    .map(section),
++            );
+             let mut expected = current.clone();
+             expected.sort_unstable_by_key(|s| s.key);
+             expected.dedup_by_key(|s| s.key);
+diff --git a/crates/horizon-client-render/src/par.rs b/crates/horizon-client-render/src/par.rs
+index 1e47987b..79565c86 100644
+--- a/crates/horizon-client-render/src/par.rs
++++ b/crates/horizon-client-render/src/par.rs
+@@ -154,6 +154,27 @@ pub fn serial_frame() -> bool {
+     *SERIAL.get_or_init(|| serial_frame_asked(std::env::var("HORIZON_SERIAL_FRAME").ok()))
+ }
+ 
++/// Runs `run(k)` for every `k` in `0..parts` on the persistent helper pool when one
++/// is shared and has more than one lane, else inline on the calling thread. Never spawns
++/// threads. Unlike `extend_frame` it also supports callers whose inputs are mutable
++/// slices that cannot be passed as `&[T]`.
++pub(crate) fn run_frame_parts(parts: usize, run: &(dyn Fn(usize) + Sync)) {
++    if parts <= 1 || serial_frame() {
++        for k in 0..parts {
++            run(k);
++        }
++        return;
++    }
++    match frame_pool().map(|pool| ((pool.lanes)(), pool.run)) {
++        Some((lanes, run_parts)) if lanes > 1 => run_parts(parts, run),
++        _ => {
++            for k in 0..parts {
++                run(k);
++            }
++        }
++    }
++}
++
+ /// Whether `HORIZON_SERIAL_FRAME`'s value asks for the serial path: `1`, `on` or `true`.
+ fn serial_frame_asked(value: Option<String>) -> bool {
+     value.is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true"))
+@@ -321,3 +342,31 @@ mod tests {
+         assert!(!serial_frame_asked(None));
+     }
+ }
++
++#[cfg(test)]
++mod run_frame_parts_tests {
++    use super::{FOUR_THREADS, run_frame_parts, with_test_pool};
++    use std::sync::atomic::{AtomicUsize, Ordering};
++
++    #[test]
++    fn every_part_runs_exactly_once_with_and_without_a_pool() {
++        for parts in [0usize, 1, 2, 7, 64] {
++            let seen: Vec<AtomicUsize> = (0..parts).map(|_| AtomicUsize::new(0)).collect();
++            run_frame_parts(parts, &|k| {
++                seen[k].fetch_add(1, Ordering::SeqCst);
++            });
++            for s in &seen {
++                assert_eq!(s.load(Ordering::SeqCst), 1);
++            }
++            let seen: Vec<AtomicUsize> = (0..parts).map(|_| AtomicUsize::new(0)).collect();
++            with_test_pool(FOUR_THREADS, || {
++                run_frame_parts(parts, &|k| {
++                    seen[k].fetch_add(1, Ordering::SeqCst);
++                });
++            });
++            for s in &seen {
++                assert_eq!(s.load(Ordering::SeqCst), 1);
++            }
++        }
++    }
++}
+diff --git a/crates/horizon-client-render/src/particles/simple.rs b/crates/horizon-client-render/src/particles/simple.rs
+index e7571cf1..2e9986ac 100644
+--- a/crates/horizon-client-render/src/particles/simple.rs
++++ b/crates/horizon-client-render/src/particles/simple.rs
+@@ -3,9 +3,10 @@
+ //! threads in a busy scene.
+ use super::{Behaviour, Particle, ParticleEngine, ParticleLevel, Sprite, mod_curve};
+ 
+-/// The live particles it takes before `tick_all` uses more than one thread: a scoped thread costs
+-/// tens of microseconds to start and join, and a simple particle about a tenth of one.
+-pub(super) const PARALLEL_MIN: usize = 2048;
++/// The live particles it takes before `tick_all` shares the tick with the persistent frame
++/// helpers. Simple particles cost well under a microsecond each, so fewer than this on one
++/// thread cost less than waking the helpers and merging their results.
++pub(super) const PARALLEL_MIN: usize = 4096;
+ /// Threads for ticking particles: half the machine's workers, at most four (the chunk workers and
+ /// the render thread need cores too); `HORIZON_WORKER_THREADS` caps them as it does every pool.
+ pub(super) fn parallel_threads() -> usize {
+@@ -82,39 +83,6 @@ pub(super) fn tick_simple(
+     }
+     Simple::Done
+ }
+-/// The same world with a one-chunk lookup cache of its own, for a worker thread.
+-///
+-/// `ParticleLevel::cached_chunk` is a `Cell`, which a level shared between threads may not hold:
+-/// each thread gets a view with an empty cache, built here on the engine thread and moved in. A
+-/// cache they shared could not hold "the last chunk looked up" for any one of them in any case.
+-fn thread_view<'a>(level: &ParticleLevel<'a>) -> ParticleLevel<'a> {
+-    ParticleLevel {
+-        world: level.world,
+-        facts: level.facts,
+-        collision: level.collision,
+-        player: level.player,
+-        cached_chunk: std::cell::Cell::new(None),
+-    }
+-}
+-type TickParts<'p, 'q> = Vec<(&'p mut [Particle], &'q mut [Simple])>;
+-fn tick_parts(
+-    queue: &std::sync::Mutex<TickParts<'_, '_>>,
+-    sets: &[Vec<u32>],
+-    level: &ParticleLevel<'_>,
+-) {
+-    loop {
+-        let next = queue
+-            .lock()
+-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+-            .pop();
+-        let Some((part, done)) = next else {
+-            break;
+-        };
+-        for (p, done) in part.iter_mut().zip(done) {
+-            *done = tick_simple(sets, p, level);
+-        }
+-    }
+-}
+ /// What `tick_simple` did with a particle.
+ #[derive(Clone, Copy, PartialEq, Eq)]
+ pub(super) enum Simple {
+@@ -143,55 +111,56 @@ impl ParticleEngine {
+     /// one then ticks here, in the order it had, so the particles, the engine's random and what
+     /// is spawned come out as when all of them ticked one after another.
+     pub(super) fn tick_all(&mut self, particles: &mut [Particle], level: &ParticleLevel) {
+-        if particles.is_empty() || particles.len() < self.parallel_min || self.parallel_threads < 2
++        if particles.is_empty()
++            || particles.len() < self.parallel_min
++            || self.parallel_threads < 2
++            || crate::par::serial_frame()
+         {
+             for p in particles {
+                 self.tick_particle(p, level);
+             }
+             return;
+         }
++        // Fixed contiguous slices on the game's persistent helper pool. Each slot
++        // is claimed once behind a short lock, so this needs no `unsafe` and spawns
++        // no threads. Without a pool it runs inline on this thread.
+         let sets = &self.set_sprites;
+-        let per = particles.len().div_ceil(self.parallel_threads);
++        // Copy only the shareable references out of `ParticleLevel` before the
++        // pool closure: the original level holds a non-Sync `Cell` chunk cache.
++        let base_world = level.world;
++        let base_facts = level.facts;
++        let base_collision = level.collision;
++        let base_player = level.player;
+         let mut handled = vec![Simple::No; particles.len()];
+-        {
+-            let parts = particles.chunks_mut(per).zip(handled.chunks_mut(per));
+-            let queue = std::sync::Mutex::new(parts.collect::<Vec<_>>());
+-            std::thread::scope(|scope| {
+-                let mut workers = Vec::with_capacity(self.parallel_threads.saturating_sub(1));
+-                let helpers = queue
+-                    .lock()
+-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+-                    .len()
+-                    .saturating_sub(1)
+-                    .min(self.parallel_threads.saturating_sub(1));
+-                for n in 0..helpers {
+-                    let view = thread_view(level);
+-                    let queue = &queue;
+-                    let task = move || tick_parts(queue, sets, &view);
+-                    match std::thread::Builder::new()
+-                        .name(format!("Horizon particle tick {n}"))
+-                        .spawn_scoped(scope, task)
+-                    {
+-                        Ok(worker) => workers.push(worker),
+-                        Err(error) => {
+-                            log::warn!(
+-                                "Horizon particles: tick helper {n} unavailable ({error}); \
+-                                 continuing on the remaining threads"
+-                            );
+-                            break;
+-                        }
+-                    }
+-                }
+-                // This thread takes a share too, and drains anything a refused
+-                // helper would have handled.
+-                tick_parts(&queue, sets, level);
+-                for worker in workers {
+-                    worker
+-                        .join()
+-                        .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
++        let per = particles
++            .len()
++            .div_ceil(self.parallel_threads.min(particles.len()));
++        let mut slots: Vec<Option<(&mut [Particle], &mut [Simple])>> = particles
++            .chunks_mut(per)
++            .zip(handled.chunks_mut(per))
++            .map(Some)
++            .collect();
++        let parts = slots.len();
++        let slots = std::sync::Mutex::new(&mut slots);
++        crate::par::run_frame_parts(parts, &|k: usize| {
++            let pair = slots
++                .lock()
++                .unwrap_or_else(std::sync::PoisonError::into_inner)
++                .get_mut(k)
++                .and_then(Option::take);
++            if let Some((part, done)) = pair {
++                let view = ParticleLevel {
++                    world: base_world,
++                    facts: base_facts,
++                    collision: base_collision,
++                    player: base_player,
++                    cached_chunk: std::cell::Cell::new(None),
++                };
++                for (p, d) in part.iter_mut().zip(done.iter_mut()) {
++                    *d = tick_simple(sets, p, &view);
+                 }
+-            });
+-        }
++            }
++        });
+         for (p, done) in particles.iter_mut().zip(handled) {
+             match done {
+                 Simple::No => self.tick_particle(p, level),
+@@ -200,3 +169,85 @@ impl ParticleEngine {
+         }
+     }
+ }
++
++#[cfg(test)]
++use super::{BlockCollisionRegistry, BlockFacts, HashMap, World};
++#[cfg(test)]
++#[path = "../../fixtures/empty_particle_level.rs"]
++mod empty_particle_level;
++
++#[cfg(test)]
++mod tests {
++    use super::empty_particle_level;
++
++    use super::super::*;
++    use horizon_assets::resource_source::ResourceSource;
++
++    fn draw_state(engine: &ParticleEngine) -> Vec<String> {
++        engine
++            .particles
++            .iter()
++            .map(|p| format!("{:?}", engine.snapshot(p)))
++            .collect()
++    }
++
++    #[test]
++    fn pool_shared_tick_matches_serial_above_parallel_threshold() {
++        for use_pool in [false, true] {
++            empty_particle_level::with_empty_particle_level(|level| {
++                let build = |parallel_min| {
++                    let mut engine = ParticleEngine::new(
++                        &ResourceSource::indexed(Default::default()),
++                        &HashMap::new(),
++                        &HashSet::new(),
++                    );
++                    engine.parallel_min = parallel_min;
++                    engine.parallel_threads = 4;
++                    engine.camera = [0.0, 10.0, 0.0];
++                    engine.set_sprites.push(vec![10, 11, 12]);
++                    for i in 0..6000 {
++                        let mut p = Particle::blank(
++                            if i % 3 == 0 {
++                                ParticleType::Flame
++                            } else {
++                                ParticleType::Smoke
++                            },
++                            [(i % 97) as f64 * 0.1, 20.0 + (i % 31) as f64 * 0.1, (i % 53) as f64 * 0.2],
++                        );
++                        p.lifetime = 200;
++                        p.age = i % 40;
++                        p.velocity = [0.02, 0.03, -0.01];
++                        p.set = Some(0);
++                        p.behaviour = match i % 8 {
++                            0 => Behaviour::Base,
++                            1 => Behaviour::Crit,
++                            2 => Behaviour::Animated,
++                            3 => Behaviour::Snowflake,
++                            _ => Behaviour::Mod {
++                                size: [0.5, 0.2],
++                                alpha: [1.0, 0.0],
++                            },
++                        };
++                        engine.particles.push(p);
++                    }
++                    engine.seed_randoms(11, 22, 33);
++                    engine
++                };
++                let mut serial = build(usize::MAX);
++                let mut parallel = build(0);
++                for _ in 0..5 {
++                    serial.tick(level);
++                    if use_pool {
++                        crate::par::with_test_pool(crate::par::FOUR_THREADS, || {
++                            parallel.tick(level);
++                        });
++                    } else {
++                        parallel.tick(level);
++                    }
++                }
++                assert_eq!(serial.len(), 6000);
++                assert_eq!(draw_state(&serial), draw_state(&parallel));
++            });
++        }
++    }
++}
+diff --git a/crates/horizon-client-render/src/particles/tick_bench.rs b/crates/horizon-client-render/src/particles/tick_bench.rs
+index cb80b4f9..f3e3ecb0 100644
+--- a/crates/horizon-client-render/src/particles/tick_bench.rs
++++ b/crates/horizon-client-render/src/particles/tick_bench.rs
+@@ -146,29 +146,38 @@ fn state(engine: &ParticleEngine) -> Vec<String> {
+ 
+ #[test]
+ fn parallel_tick_matches_serial_tick() {
+-    with_scene(|level| {
+-        let types = emitters();
+-        // One engine ticks every particle in turn; the other on three threads. Same seeds, same spawns.
+-        let mut serial = engine(usize::MAX, 1);
+-        let mut threaded = engine(0, 3);
+-        for e in [&mut serial, &mut threaded] {
+-            e.seed_randoms(7, 8, 9);
+-        }
+-        let (mut a, mut b) = (Lcg(99), Lcg(99));
+-        for tick in 0..90 {
+-            spawn_tick(&mut serial, &mut a, &types, 3);
+-            spawn_tick(&mut threaded, &mut b, &types, 3);
+-            serial.tick(level);
+-            threaded.tick(level);
+-            assert_eq!(serial.len(), threaded.len(), "tick {tick}");
+-            if tick % 10 == 9 {
+-                assert_eq!(state(&serial), state(&threaded), "tick {tick}");
++    for shared_pool in [false, true] {
++        with_scene(|level| {
++            let types = emitters();
++            // One engine ticks every particle in turn; the other on three threads. Same seeds, same spawns.
++            let mut serial = engine(usize::MAX, 1);
++            let mut threaded = engine(0, 3);
++            for e in [&mut serial, &mut threaded] {
++                e.seed_randoms(7, 8, 9);
+             }
+-        }
+-        assert!(serial.len() > 1000, "{} particles", serial.len());
+-        assert_eq!(serial.sounds.len(), threaded.sounds.len());
+-        assert_eq!(serial.next_randoms(), threaded.next_randoms());
+-    });
++            let (mut a, mut b) = (Lcg(99), Lcg(99));
++            let mut run = |serial: &mut ParticleEngine, threaded: &mut ParticleEngine| {
++                for tick in 0..90 {
++                    spawn_tick(serial, &mut a, &types, 3);
++                    spawn_tick(threaded, &mut b, &types, 3);
++                    serial.tick(level);
++                    threaded.tick(level);
++                    assert_eq!(serial.len(), threaded.len(), "tick {tick}");
++                    if tick % 10 == 9 {
++                        assert_eq!(state(serial), state(threaded), "tick {tick}");
++                    }
++                }
++                assert!(serial.len() > 1000, "{} particles", serial.len());
++                assert_eq!(serial.sounds.len(), threaded.sounds.len());
++                assert_eq!(serial.next_randoms(), threaded.next_randoms());
++            };
++            if shared_pool {
++                crate::par::with_test_pool(crate::par::FOUR_THREADS, || run(&mut serial, &mut threaded));
++            } else {
++                run(&mut serial, &mut threaded);
++            }
++        });
++    }
+ }
+ 
+ /// Spawns and ticks `types` once the engine is full, for `secs`, and prints the cost per tick.
+diff --git a/crates/horizon-client-render/src/streaming.rs b/crates/horizon-client-render/src/streaming.rs
+index 469d22da..a467f36a 100644
+--- a/crates/horizon-client-render/src/streaming.rs
++++ b/crates/horizon-client-render/src/streaming.rs
+@@ -105,11 +105,12 @@ pub trait ChunkGenerator: Send + Sync + 'static {
+     /// next to each other in a run. Results do not change.
+     fn all_idle(&self) {}
+     /// Gives back rebuildable spare caches under memory pressure. Work in
+-    /// flight and generated columns are untouched. Mild pressure leaves the
+-    /// generator's expensive biome caches for normal idle release; tight and
+-    /// critical pressure drop them through the idle-cache policy.
++    /// flight and generated columns are untouched. Mild and tight pressure
++    /// leave the generator's expensive biome caches in place (rebuilding them
++    /// on every new column stalls terrain streaming); critical pressure drops
++    /// them through the idle-cache policy.
+     fn relieve_pressure(&self, level: u8) {
+-        if level >= 2 {
++        if level >= 3 {
+             self.all_idle();
+         }
+     }
+@@ -470,6 +471,22 @@ fn release_mesh_pool(pool: &Mutex<MeshPool>) -> (usize, u64) {
+     (entries, bytes)
+ }
+ 
++/// Releases half of the retired-mesh pool under tight memory pressure, keeping
++/// the other half warm for imminent mesh builds.
++fn trim_mesh_pool(pool: &Mutex<MeshPool>) -> (usize, u64) {
++    let (removed_vec, bytes) = {
++        let mut guard = pool.lock().unwrap_or_else(|e| e.into_inner());
++        let keep = guard.meshes.len() / 2;
++        let removed: Vec<SectionMesh> = guard.meshes.drain(keep..).collect();
++        let bytes: u64 = removed.iter().map(|m| m.capacity_bytes() as u64).sum();
++        guard.bytes = guard.meshes.iter().map(|m| m.capacity_bytes()).sum();
++        (removed, bytes)
++    };
++    let count = removed_vec.len();
++    drop(removed_vec);
++    (count, bytes)
++}
++
+ #[inline]
+ fn section_distance_sq(origin: ((i32, i32), i32), key: (i32, i32, i32)) -> u32 {
+     let ((cx, cz), cam_y) = origin;
+@@ -614,8 +631,13 @@ impl PendingUploads {
+                 });
+         self.chunks_revision = rev;
+         // Membership deltas already tell us whether any queued key can be stale.
+-        self.merge_uploads(uploads, |k| chunks.contains_key(&(k.0, k.2)),
+-            origin, prune_existing, spent);
++        self.merge_uploads(
++            uploads,
++            |k| chunks.contains_key(&(k.0, k.2)),
++            origin,
++            prune_existing,
++            spent,
++        );
+     }
+ 
+     /// Merge incoming `uploads` for `origin = (centre, cam_y)`.
+@@ -634,7 +656,13 @@ impl PendingUploads {
+         prune_existing: bool,
+         spent: &mut Vec<((i32, i32, i32), SectionMesh)>,
+     ) {
+-        self.merge_uploads(uploads, loaded, origin, prune_existing || self.origin != Some(origin), spent);
++        self.merge_uploads(
++            uploads,
++            loaded,
++            origin,
++            prune_existing || self.origin != Some(origin),
++            spent,
++        );
+     }
+ 
+     fn merge_uploads(
+@@ -1644,8 +1672,17 @@ impl<G: ChunkGenerator> Jobs<G> {
+         };
+         // No worker needs its retired meshes or light scratch: freed outside
+         // the pool lock. Running and queued jobs keep their own allocations.
+-        let (meshes, mesh_bytes) = release_mesh_pool(&self.shared.meshes);
+-        crate::light::release_scratch();
++        // Tight pressure halves the mesh pool instead of emptying it, so the
++        // next column mesh builds still reuse preallocated buffers.
++        let (meshes, mesh_bytes) = if level >= 3 {
++            let released = release_mesh_pool(&self.shared.meshes);
++            // Light scratch is ~3 MiB per worker: keep it for tight pressure and
++            // only rebuild it when memory is genuinely critical.
++            crate::light::release_scratch();
++            released
++        } else {
++            trim_mesh_pool(&self.shared.meshes)
++        };
+         (
+             meshes.saturating_add(cache_entries(&before).saturating_sub(cache_entries(&after))),
+             mesh_bytes
+@@ -3339,16 +3376,17 @@ impl Streaming {
+                 // missing): waiting for them could last until the player comes
+                 // back.
+                 let partial = Self::remote_edge(self.remote.then_some(self.center), x, z);
+-                let ready = immediate_mesh::neighbours_lit(
+-                    &self.lit, &self.lighting, x, z,
+-                    |a, b| partial && !world.chunks.contains_key(&(a, b)),
+-                );
++                let ready =
++                    immediate_mesh::neighbours_lit(&self.lit, &self.lighting, x, z, |a, b| {
++                        partial && !world.chunks.contains_key(&(a, b))
++                    });
+                 if !ready {
+                     continue;
+                 }
+-                let rank = world.player_mesh_edits.iter().position(|&(a, y, b)| {
+-                    (a, b) == (x, z) && sections.contains(y as usize)
+-                });
++                let rank = world
++                    .player_mesh_edits
++                    .iter()
++                    .position(|&(a, y, b)| (a, b) == (x, z) && sections.contains(y as usize));
+                 let dist = rank.map_or_else(|| ranges.priority(x, z), |i| i as i64 - 8);
+                 candidates.push((dist, x, z, sections));
+             }
+@@ -6085,7 +6123,13 @@ mod tests {
+         let mut spent = Vec::new();
+         let items = (0..64).map(|x| ((x, 0, 0), tagged_mesh(x as u64))).collect();
+         queue.merge_uploads(items, |_| true, ((0, 0), 0), false, &mut spent);
+-        queue.merge_uploads(Vec::new(), |_| panic!("unnecessary rescan"), ((63, 0), 0), false, &mut spent);
++        queue.merge_uploads(
++            Vec::new(),
++            |_| panic!("unnecessary rescan"),
++            ((63, 0), 0),
++            false,
++            &mut spent,
++        );
+         assert_eq!(queue.peek_nearest().unwrap().0, (63, 0, 0));
+         queue.merge_uploads(Vec::new(), |k| k.0 < 10, ((62, 0), 0), true, &mut spent);
+         assert_eq!(spent.len(), 54);
+@@ -6098,7 +6142,11 @@ mod tests {
+         let mut spent = Vec::new();
+         let near = (0, 0, 0);
+         let edit = (2, 3, 1);
+-        let items = vec![(near, tagged_mesh(1)), (edit, tagged_mesh(2)), (edit, tagged_mesh(3))];
++        let items = vec![
++            (near, tagged_mesh(1)),
++            (edit, tagged_mesh(2)),
++            (edit, tagged_mesh(3)),
++        ];
+         queue.merge_uploads(items, |_| true, ((0, 0), 0), false, &mut spent);
+         assert!(queue.edited((9, 9, 9)).is_none());
+         assert_eq!(queue.edited(edit).unwrap().0, edit);
+diff --git a/crates/horizon-client/src/game/blocks/level_access.rs b/crates/horizon-client/src/game/blocks/level_access.rs
+index 64a2b494..6545f7a6 100644
+--- a/crates/horizon-client/src/game/blocks/level_access.rs
++++ b/crates/horizon-client/src/game/blocks/level_access.rs
+@@ -13,6 +13,48 @@ fn scheduled_tick_in_range(
+     }
+ }
+ 
++
++/// Per-thread callback budget for `writable_neighbor_notify`: at most 256 guest
++/// callbacks in any 20 ms window (one game tick). Once a cross-position cascade
++/// exhausts it, neighbour notifications fall back to vanilla updates until the
++/// next window instead of saturating the server thread.
++struct NotifyBudget {
++    start: Option<std::time::Instant>,
++    count: u32,
++}
++
++impl Default for NotifyBudget {
++    fn default() -> Self {
++        Self {
++            start: None,
++            count: 0,
++        }
++    }
++}
++
++impl NotifyBudget {
++    const WINDOW: std::time::Duration = std::time::Duration::from_millis(20);
++    const MAX_PER_WINDOW: u32 = 256;
++
++    fn allow(&mut self, now: std::time::Instant) -> bool {
++        let Some(start) = self.start else {
++            self.start = Some(now);
++            self.count = 1;
++            return true;
++        };
++        if now.saturating_duration_since(start) >= Self::WINDOW {
++            self.start = Some(now);
++            self.count = 1;
++            return true;
++        }
++        if self.count >= Self::MAX_PER_WINDOW {
++            return false;
++        }
++        self.count += 1;
++        true
++    }
++}
++
+ impl LevelAccess for GameLevel<'_> {
+     fn infiniburn(&self) -> Option<&horizon_world::level::data::BlockSet> {
+         self.world.infiniburn.as_deref()
+@@ -110,9 +152,18 @@ impl LevelAccess for GameLevel<'_> {
+         let state = self.block_state(pos);
+         // Avoid recursively firing the same writable notification while a part updates
+         // connected blocks. Release the borrow before dispatch, including on unwind.
++        // Also bound cross-position cascades per 20 ms tick window: once a runaway
++        // chain spends MAX_CALLS_PER_WINDOW guest callbacks, the remaining neighbour
++        // notifications in that window run vanilla's neighbour update instead of
++        // entering Pulley on the server thread. Normal builds never hit the cap.
+         thread_local! {
+             static ACTIVE: std::cell::RefCell<Vec<(LevelDimension, BlockPos, BlockStateId)>> =
+                 const { std::cell::RefCell::new(Vec::new()) };
++            static WINDOW: std::cell::RefCell<NotifyBudget> =
++                std::cell::RefCell::new(NotifyBudget::default());
++        }
++        if !WINDOW.with_borrow_mut(|budget| budget.allow(std::time::Instant::now())) {
++            return false;
+         }
+         let key = (self.dimension, pos, state);
+         if ACTIVE.with_borrow(|seen| seen.len() >= 64 || seen.contains(&key)) {
+@@ -1439,3 +1490,21 @@ mod command_harness_tick_range_tests {
+         assert!(!tickets.random_ticking(3, 0));
+     }
+ }
++
++#[cfg(test)]
++mod notify_budget_tests {
++    use super::NotifyBudget;
++    use std::time::{Duration, Instant};
++
++    #[test]
++    fn normal_tick_load_is_untouched_and_runaway_cascades_pause_until_next_window() {
++        let t0 = Instant::now();
++        let mut budget = NotifyBudget::default();
++        for i in 0..NotifyBudget::MAX_PER_WINDOW {
++            assert!(budget.allow(t0 + Duration::from_micros(i as u64 * 50)));
++        }
++        assert!(!budget.allow(t0 + Duration::from_millis(5)));
++        assert!(!budget.allow(t0 + Duration::from_millis(19)));
++        assert!(budget.allow(t0 + Duration::from_millis(20)));
++    }
++}
+diff --git a/crates/horizon-client/src/game/modding/native_block_entity_draw.rs b/crates/horizon-client/src/game/modding/native_block_entity_draw.rs
+index 765f11d9..c26cbf5b 100644
+--- a/crates/horizon-client/src/game/modding/native_block_entity_draw.rs
++++ b/crates/horizon-client/src/game/modding/native_block_entity_draw.rs
+@@ -287,6 +287,10 @@ pub struct BlockEntityDraw {
+     lights: (Vec3, Vec3),
+     vertices: Vec<Vertex>,
+     kept: bool,
++    /// Set false by any draw helper or time/light/animation getter whose output
++    /// can change without the block entity's revision changing. Pure geometry
++    /// frames left true are cached between draws just like `keep()`.
++    pub(in crate::game) auto_cacheable: std::cell::Cell<bool>,
+     /// Where each turning part starts in `vertices` (`spin`), and where the
+     /// parts standing still start again (`still`, none).
+     spins: Vec<(usize, Option<Spin>)>,
+@@ -499,6 +503,7 @@ impl BlockEntityDraw {
+             lights,
+             vertices,
+             kept: false,
++            auto_cacheable: std::cell::Cell::new(true),
+             spins: Vec::new(),
+             prepared: false,
+             records: Vec::new(),
+@@ -953,6 +958,10 @@ struct KeptEntry {
+     key: KeptKey,
+     /// Of the block entity it was drawn from: equal, nothing changed it.
+     revision: ModRevision,
++    /// Block states of the six direct neighbours when drawn: a pure-geometry
++    /// model (pipes, casings) can follow a neighbouring block without its own
++    /// block entity revision changing.
++    neighbours: Option<[u32; 6]>,
+     bounds: [f32; 6],
+     /// Game time it was last drawn.
+     used: i64,
+@@ -990,13 +999,35 @@ impl KeptGeometry {
+         revision: ModRevision,
+         now: i64,
+     ) -> Option<&KeptEntry> {
+-        let entry = self
+-            .entries
+-            .get_mut(&pos)
+-            .filter(|e| e.key == key && e.revision == revision)?;
++        self.lookup(pos, key, revision, None, now)
++    }
++    fn get_auto(
++        &mut self,
++        pos: [i32; 3],
++        key: KeptKey,
++        revision: ModRevision,
++        neighbours: [u32; 6],
++        now: i64,
++    ) -> Option<&KeptEntry> {
++        self.lookup(pos, key, revision, Some(neighbours), now)
++    }
++    fn lookup(
++        &mut self,
++        pos: [i32; 3],
++        key: KeptKey,
++        revision: ModRevision,
++        neighbours: Option<[u32; 6]>,
++        now: i64,
++    ) -> Option<&KeptEntry> {
++        let entry = self.entries.get_mut(&pos).filter(|e| {
++            e.key == key
++                && e.revision == revision
++                && (neighbours.is_none() || e.neighbours == neighbours)
++        })?;
+         entry.used = now;
+         Some(entry)
+     }
++    #[allow(clippy::too_many_arguments)]
+     fn keep(
+         &mut self,
+         pos: [i32; 3],
+@@ -1006,6 +1037,20 @@ impl KeptGeometry {
+         vertices: &[Vertex],
+         spins: Vec<(usize, Option<Spin>)>,
+         now: i64,
++    ) {
++        self.store(pos, key, revision, None, bounds, vertices, spins, now);
++    }
++    #[allow(clippy::too_many_arguments)]
++    fn store(
++        &mut self,
++        pos: [i32; 3],
++        key: KeptKey,
++        revision: ModRevision,
++        neighbours: Option<[u32; 6]>,
++        bounds: [f32; 6],
++        vertices: &[Vertex],
++        spins: Vec<(usize, Option<Spin>)>,
++        now: i64,
+     ) {
+         let mut kept = self
+             .entries
+@@ -1018,6 +1063,7 @@ impl KeptGeometry {
+             KeptEntry {
+                 key,
+                 revision,
++                neighbours,
+                 bounds,
+                 used: now,
+                 vertices: kept,
+@@ -1107,6 +1153,18 @@ impl Game<'_> {
+     /// frustum. Entity occlusion culling is for ordinary entities; block
+     /// entities use these renderer-provided bounds instead. A block no part draws for
+     /// (and with nothing kept) is skipped before any of that work.
++    fn kept_neighbour_states(&self, pos: [i32; 3]) -> [u32; 6] {
++        let [x, y, z] = pos;
++        [
++            self.world.block(x - 1, y, z).0,
++            self.world.block(x + 1, y, z).0,
++            self.world.block(x, y - 1, z).0,
++            self.world.block(x, y + 1, z).0,
++            self.world.block(x, y, z - 1).0,
++            self.world.block(x, y, z + 1).0,
++        ]
++    }
++
+     pub(super) fn mod_block_entity_geometry<'a>(
+         &self,
+         blocks: impl Iterator<Item = &'a ([i32; 3], u32)>,
+@@ -1131,6 +1189,7 @@ impl Game<'_> {
+             lights: diffuse_lights(self.nether_lighting()),
+             vertices: std::mem::take(out),
+             kept: false,
++            auto_cacheable: std::cell::Cell::new(true),
+             spins: Vec::new(),
+             prepared: prepared_route(
+                 self.pack_ids.is_some(),
+@@ -1182,7 +1241,16 @@ impl Game<'_> {
+                 light,
+                 glyphs: self.gui.atlas.font.epoch(),
+             };
+-            if let Some(entry) = kept.get(pos, key, entity.revision(), now) {
++            let is_auto_or_new = kept
++                .entries
++                .get(&pos)
++                .is_none_or(|e| e.neighbours.is_some());
++            let neighbours = is_auto_or_new.then(|| self.kept_neighbour_states(pos));
++            let entry = match neighbours {
++                None => kept.get(pos, key, entity.revision(), now),
++                Some(nb) => kept.get_auto(pos, key, entity.revision(), nb, now),
++            };
++            if let Some(entry) = entry {
+                 if in_frustum(self.view_frustum.as_ref(), origin, entry.bounds) {
+                     let start = draw.vertices.len();
+                     self.mark_block_entity(start, state);
+@@ -1204,7 +1272,17 @@ impl Game<'_> {
+                 continue;
+             }
+             let mut bounds = DEFAULT_BOUNDS;
+-            self.api_block_entity_render_bounding_box(pos, block, id, entity, &mut bounds);
++            // Without a bounds listener `api_block_entity_render_bounding_box`
++            // still converts the whole block entity snapshot to API values
++            // (cloning its NBT) before the empty dispatch returns. Skip that.
++            if mod_api::__private::block_entity_listens(
++                mod_api::HookId::BlockEntityRenderBoundingBox,
++                block,
++            ) || mod_api::__private::listened(
++                mod_api::HookId::BlockEntityRenderBoundingBox,
++            ) {
++                self.api_block_entity_render_bounding_box(pos, block, id, entity, &mut bounds);
++            }
+             if !in_frustum(self.view_frustum.as_ref(), origin, bounds) {
+                 continue;
+             }
+@@ -1217,11 +1295,16 @@ impl Game<'_> {
+             draw.poses.push(Mat4::IDENTITY);
+             draw.light = light;
+             draw.kept = false;
++            draw.auto_cacheable.set(true);
+             draw.spins.clear();
+             draw.records.clear();
+             draw.glint = false;
+             draw.unlit = false;
+             self.api_block_entity_submit(pos, block, id, entity, &mut draw);
++            let pure_geometry = draw.auto_cacheable.get()
++                && draw.records.is_empty()
++                && draw.vertices.len() > start
++                && draw.vertices.len() - start <= 65_536;
+             self.finish_prepared_draw(&mut draw, corner, camera);
+             // The turning parts, from the start of this block's vertices.
+             let spins: Vec<(usize, Option<Spin>)> = draw
+@@ -1239,6 +1322,17 @@ impl Game<'_> {
+                     spins.clone(),
+                     now,
+                 );
++            } else if pure_geometry {
++                kept.store(
++                    pos,
++                    key,
++                    entity.revision(),
++                    Some(neighbours.unwrap_or_else(|| self.kept_neighbour_states(pos))),
++                    bounds,
++                    &draw.vertices[start..],
++                    spins.clone(),
++                    now,
++                );
+             } else {
+                 kept.forget(pos);
+             }
+@@ -1354,25 +1448,30 @@ impl Game<'_> {
+     }
+     /// The frame's partial tick, 0 to 1 (`BlockEntityRenderState`).
+     pub(super) fn native_draw_partial(&self, draw: &BlockEntityDraw) -> f32 {
++        draw.auto_cacheable.set(false);
+         draw.partial
+     }
+     /// The level's game time, for animations.
+     pub(super) fn native_draw_game_time(&self, draw: &BlockEntityDraw) -> i64 {
++        draw.auto_cacheable.set(false);
+         draw.game_time
+     }
+     /// The frame on this client's animation clock, in ticks with the partial tick
+     /// (`Game::animation_time`): what turns `spin` parts.
+     pub(super) fn native_draw_animation_time(&self, draw: &BlockEntityDraw) -> f64 {
++        draw.auto_cacheable.set(false);
+         draw.animation
+     }
+     /// The light the helpers draw with: the block's own
+     /// (`LevelRenderer.getLightCoords`), 16 times sky light in bits 0..8 and
+     /// 16 times block light in bits 8..16.
+     pub(super) fn native_draw_light(&self, draw: &BlockEntityDraw) -> u32 {
++        draw.auto_cacheable.set(false);
+         draw.light
+     }
+     /// Lights what is drawn next with `light` (as `native_draw_light` reads it).
+     pub(super) fn native_draw_set_light(&self, draw: &mut BlockEntityDraw, light: u32) {
++        draw.auto_cacheable.set(false);
+         draw.light = light;
+     }
+     /// What is drawn next shows the enchanted armour glint, as an enchanted piece of armour does
+@@ -1380,6 +1479,7 @@ impl Game<'_> {
+     /// own texture coordinates), until `native_draw_set_glint(false)`: quads, boxes, blocks,
+     /// models and model parts, not items (an item's own foil), text, terrain models or fluids.
+     pub(super) fn native_draw_set_glint(&self, draw: &mut BlockEntityDraw, glint: bool) {
++        draw.auto_cacheable.set(false);
+         draw.glint = glint;
+     }
+     /// What is drawn next is full bright with no directional shading while `on`, until
+@@ -1395,6 +1495,7 @@ impl Game<'_> {
+     /// frame of the entity (`LivingEntityRenderer`'s pose for the model and its layers): true.
+     /// False, with the pose unchanged, in a draw that has no such step.
+     pub(super) fn native_draw_model_frame(&self, draw: &mut BlockEntityDraw) -> bool {
++        draw.auto_cacheable.set(false);
+         draw.model_frame()
+     }
+     /// Draws a quad with `corners` in blocks under `draw`'s pose, in a model
+@@ -1472,6 +1573,7 @@ impl Game<'_> {
+         glowing: bool,
+         outline: Option<u32>,
+     ) -> f32 {
++        draw.auto_cacheable.set(false);
+         let opaque =
+             |c: u32| horizon_client::hud::rgba((c >> 16) as u8, (c >> 8) as u8, c as u8, 255);
+         let atlas = &self.gui.atlas;
+@@ -1636,6 +1738,7 @@ impl Game<'_> {
+         state: mod_api::BlockState,
+         entity: &mod_api::SceneBlockEntity,
+     ) -> bool {
++        draw.auto_cacheable.set(false);
+         let Ok(id) =
+             super::api_values::block_state::current().and_then(|index| index.to_engine(state))
+         else {
+@@ -1749,6 +1852,7 @@ impl Game<'_> {
+         side: ArmSide,
+         transform: PartTransform,
+     ) -> bool {
++        draw.auto_cacheable.set(false);
+         draw.request_local_player_arm(side, transform)
+     }
+ 
+@@ -1796,6 +1900,7 @@ impl Game<'_> {
+         owner_yaw: Option<f32>,
+         seed: i32,
+     ) -> bool {
++        draw.auto_cacheable.set(false);
+         // ShelfBlockEntity.position(): Vec3.atCenterOf(getBlockPos()).
+         let owner = owner_yaw
+             .map(|yaw| super::item_draw::owner_at(draw.block.map(|c| f64::from(c) + 0.5), yaw, ""));
+@@ -1825,6 +1930,7 @@ impl Game<'_> {
+         seed: i32,
+         argb: u32,
+     ) -> bool {
++        draw.auto_cacheable.set(false);
+         if argb >> 24 == 0 {
+             return false;
+         }
+@@ -1944,6 +2050,7 @@ mod tests {
+             lights: diffuse_lights(false),
+             vertices: Vec::new(),
+             kept: false,
++            auto_cacheable: std::cell::Cell::new(true),
+             spins: Vec::new(),
+             prepared: false,
+             records: Vec::new(),
+@@ -1974,7 +2081,15 @@ mod tests {
+         let corners = [[0.,1.,0.], [0.,0.,0.], [1.,0.,0.], [1.,1.,0.]];
+         let faces = [
+             BlockEntityQuad::new(1, corners, [16., 0., 0., 16.], 0xFF8080),
+-            BlockEntityQuad::new(0, corners.map(|mut p| {p[2] += 0.25; p}), [2., 3., 12., 14.], 0xFFFFFF),
++            BlockEntityQuad::new(
++                0,
++                corners.map(|mut p| {
++                    p[2] += 0.25;
++                    p
++                }),
++                [2., 3., 12., 14.],
++                0xFFFFFF,
++            ),
+             BlockEntityQuad::new(1, corners, [-1., 0., 17., 16.], 0x80FF80),
+         ];
+         let vertex_fields = |d: &BlockEntityDraw| {
+@@ -1986,9 +2101,15 @@ mod tests {
+                 let mut old = draw(); old.unlit = unlit; old.glint = glint;
+                 for face in faces {
+                     let start = old.vertices.len();
+-                    let [u0,v0,u1,v1] = face.uv.map(|v| v / 16.0);
+-                    old.quad(face.corners,[[u0,v0],[u0,v1],[u1,v1],[u1,v0]],rects[face.sprite as usize],face.tint);
+-                    old.glint_from(start); old.unlit_from(start);
++                    let [u0, v0, u1, v1] = face.uv.map(|v| v / 16.0);
++                    old.quad(
++                        face.corners,
++                        [[u0, v0], [u0, v1], [u1, v1], [u1, v0]],
++                        rects[face.sprite as usize],
++                        face.tint,
++                    );
++                    old.glint_from(start);
++                    old.unlit_from(start);
+                 }
+                 assert!(batch.textured_quad_batch(&rects, &faces));
+                 assert_eq!(vertex_fields(&batch), vertex_fields(&old));
+@@ -3766,6 +3887,51 @@ mod tests {
+         assert!(close(out[1].pos, [11.0, 0.5, 0.5]), "{:?}", out[1].pos);
+     }
+ 
++    #[test]
++    fn auto_cached_geometry_respects_neighbours_and_kept_entries_ignore_them() {
++        let mut kept = KeptGeometry::default();
++        let pos = [1, 2, 3];
++        let mut entity = ModBlockEntity::new(
++            "mymod:casing".into(),
++            ModBlockEntityFields {
++                data: vec![0],
++                ..Default::default()
++            },
++        );
++        let drawn = entity.revision();
++        let nb = [1, 1, 2, 2, 3, 3];
++        let mut nb2 = nb;
++        nb2[4] = 99;
++        // Explicit keep: neighbours do not invalidate it.
++        kept.keep(
++            pos,
++            KEY,
++            drawn,
++            DEFAULT_BOUNDS,
++            &[vertex(0.5)],
++            Vec::new(),
++            0,
++        );
++        assert!(kept.get(pos, KEY, drawn, 1).is_some());
++        assert!(kept.get_auto(pos, KEY, drawn, nb, 1).is_none());
++        // Auto cache: neighbours do invalidate it.
++        kept.store(
++            pos,
++            KEY,
++            drawn,
++            Some(nb),
++            DEFAULT_BOUNDS,
++            &[vertex(0.5)],
++            Vec::new(),
++            1,
++        );
++        assert!(kept.get(pos, KEY, drawn, 2).is_some());
++        assert!(kept.get_auto(pos, KEY, drawn, nb, 2).is_some());
++        assert!(kept.get_auto(pos, KEY, drawn, nb2, 2).is_none());
++        entity.data[0] = 1;
++        assert!(kept.get_auto(pos, KEY, entity.revision(), nb, 2).is_none());
++    }
++
+     #[test]
+     fn kept_geometry_is_drawn_again_until_what_it_was_drawn_with_changes() {
+         let mut kept = KeptGeometry::default();
+@@ -4231,7 +4397,11 @@ mod tests {
+         impl BlockPart for Rotor {}
+         #[mod_api::horizon_part]
+         impl BlockEntityPart for Rotor {
+-            fn block_entity_submit(&self, _: &dyn ClientHost, event: &mut BlockEntitySubmitEvent<'_>) {
++            fn block_entity_submit(
++                &self,
++                _: &dyn ClientHost,
++                event: &mut BlockEntitySubmitEvent<'_>,
++            ) {
+                 SUBMITS.lock().unwrap().push(event.pos);
+                 let draw = &mut *event.draw;
+                 assert!(draw.quad(
+@@ -4276,7 +4446,11 @@ mod tests {
+         ) {
+             return;
+         }
+-        let mods: mod_api::Mods = vec![mod_api::ModEntry::new("draw_skip_machine", Box::new(Machine))].into();
++        let mods: mod_api::Mods = vec![mod_api::ModEntry::new(
++            "draw_skip_machine",
++            Box::new(Machine),
++        )]
++        .into();
+         mod_platform::__private::install(mods.clone());
+         crate::game::api_values::install_parts(&mods).unwrap();
+         let base = std::path::PathBuf::from(std::env::var_os("HORIZON_TEST_RESOURCES").unwrap());
+diff --git a/crates/horizon-client/src/game/modding/native_fluid_render.rs b/crates/horizon-client/src/game/modding/native_fluid_render.rs
+index 5dcc83c0..5ef5df25 100644
+--- a/crates/horizon-client/src/game/modding/native_fluid_render.rs
++++ b/crates/horizon-client/src/game/modding/native_fluid_render.rs
+@@ -93,6 +93,7 @@ impl Game<'_> {
+         bounds: [f32; 6],
+         options: FluidBoxOptions,
+     ) -> Result<(), FluidBoxError> {
++        draw.auto_cacheable.set(false);
+         let key = stack.key().ok_or(FluidBoxError::UnsupportedFluid)?;
+         let slot = mod_api::__private::fluid_slot(key);
+         let visual = self.standalone_geometry.fluid_box_visual(slot, || {
+diff --git a/crates/horizon-client/src/game/modding/native_terrain_model.rs b/crates/horizon-client/src/game/modding/native_terrain_model.rs
+index 31a42267..ee5fee17 100644
+--- a/crates/horizon-client/src/game/modding/native_terrain_model.rs
++++ b/crates/horizon-client/src/game/modding/native_terrain_model.rs
+@@ -22,6 +22,7 @@ impl Game<'_> {
+         model: ModelRef,
+         options: TerrainModelOptions<'_>,
+     ) -> Result<(), TerrainModelError> {
++        draw.auto_cacheable.set(false);
+         use mod_api::__private::game::Fields;
+         let fields = model.fields();
+         if fields.generation != self.standalone_geometry.generation() {
+diff --git a/crates/horizon-client/src/game/runtime/memory.rs b/crates/horizon-client/src/game/runtime/memory.rs
+index db73b0ce..2642856f 100644
+--- a/crates/horizon-client/src/game/runtime/memory.rs
++++ b/crates/horizon-client/src/game/runtime/memory.rs
+@@ -588,9 +588,9 @@ impl Game<'_> {
+             .unwrap_or_default();
+         let (stream_entries, stream_bytes) = self.streaming.relieve_pressure(level);
+         let (parked_entries, parked_bytes) = self.levels.relieve_parked_streaming_pressure(level);
+-        if level >= 2 {
+-            self.pending_uploads.shrink_to_fit();
+-        }
++        // Leave `pending_uploads` capacity alone: queued section meshes keep arriving
++        // during pressure and a shrunk map/heap would immediately reallocate and move
++        // every queued entry on the render thread.
+         log::info!(
+             "Horizon: memory pressure level {level}: released renderer={} bytes ({} slots), \
+              lod={} bytes ({} tiles), streaming={} bytes ({} entries), parked={} bytes ({} entries)",
+diff --git a/crates/horizon-mod-wasm/src/runtime.rs b/crates/horizon-mod-wasm/src/runtime.rs
+index eb644ebb..11dabfae 100644
+--- a/crates/horizon-mod-wasm/src/runtime.rs
++++ b/crates/horizon-mod-wasm/src/runtime.rs
+@@ -137,6 +137,14 @@ pub(crate) struct State {
+     path: Vec<(Arc<str>, u32)>,
+     refusals: std::collections::HashSet<String>,
+     epoch_budget: u64,
++    /// Budget governance for runaway non-load hooks.
++    consecutive_overruns: u32,
++    backoff_until: Option<Instant>,
++    backoff_ms: u64,
++    last_backoff_log: Option<Instant>,
++    window_start: Instant,
++    window_used_ms: u64,
++    window_call_start: Option<Instant>,
+     /// Per-module test override for non-load calls. Unit tests that need a tiny budget set this
+     /// on their own module rather than the process-wide `CALL_BUDGET`, where `with_load_budget`
+     /// and a concurrent test could see each other's setting.
+@@ -164,6 +172,13 @@ impl State {
+             path: Vec::with_capacity(64),
+             refusals: Default::default(),
+             epoch_budget: 0,
++            consecutive_overruns: 0,
++            backoff_until: None,
++            backoff_ms: 0,
++            last_backoff_log: None,
++            window_start: Instant::now(),
++            window_used_ms: 0,
++            window_call_start: None,
+             call_budget_override: None,
+             group: 0,
+             lending: Arc::default(),
+@@ -171,6 +186,76 @@ impl State {
+     }
+ }
+ 
++impl State {
++    /// Per-instance non-load budget governance. Healthy calls keep their full
++    /// configured epoch budget. Only a burst that already burned 64 ms inside
++    /// one 50 ms wall-clock window gets its remaining calls capped at 32 ms,
++    /// and a module that traps on its epoch budget twice in a row cools down
++    /// (50, 100, 200, 400 ms, capped at 500 ms). Cooldown refusals return
++    /// `Busy::Refused` to the caller so they behave like an unavailable export,
++    /// never disabling or faulting the module group.
++    fn governed_budget(&mut self, class: CallClass, base: u64, id: u32) -> Option<u64> {
++        if class == CallClass::Load || id == crate::prepared::RELEASE {
++            return Some(base);
++        }
++        let now = Instant::now();
++        if let Some(until) = self.backoff_until {
++            if now < until {
++                return None;
++            }
++            // Cooldown elapsed: allow one normal attempt to probe recovery.
++            self.backoff_until = None;
++        }
++        if now.saturating_duration_since(self.window_start) >= Duration::from_millis(50) {
++            self.window_start = now;
++            self.window_used_ms = 0;
++        }
++        let budget = if self.window_used_ms >= 64 {
++            base.min(32)
++        } else {
++            base
++        };
++        self.window_call_start = Some(now);
++        Some(budget)
++    }
++
++    fn record_call_outcome(&mut self, overrun: bool, mod_id: &str) {
++        let now = Instant::now();
++        if let Some(start) = self.window_call_start.take() {
++            let spent = start.elapsed().as_millis() as u64;
++            self.window_used_ms = self.window_used_ms.saturating_add(spent);
++        }
++        if !overrun {
++            self.consecutive_overruns = 0;
++            self.backoff_ms = 0;
++            self.backoff_until = None;
++            return;
++        }
++        self.consecutive_overruns = self.consecutive_overruns.saturating_add(1);
++        // A single isolated timeout retries immediately on the next frame.
++        if self.consecutive_overruns >= 2 {
++            let next_ms = if self.backoff_ms == 0 {
++                50
++            } else {
++                (self.backoff_ms * 2).min(500)
++            };
++            self.backoff_ms = next_ms;
++            self.backoff_until = Some(now + Duration::from_millis(next_ms));
++            let should_log = next_ms < 500
++                || self.last_backoff_log.is_none_or(|last| {
++                    now.saturating_duration_since(last) >= Duration::from_secs(60)
++                });
++            if should_log {
++                self.last_backoff_log = Some(now);
++                log::warn!(
++                    "wasm mod {mod_id} ran past its epoch budget {n} times in a row; non-load hooks cool down for {next_ms} ms between attempts",
++                    n = self.consecutive_overruns,
++                );
++            }
++        }
++    }
++}
++
+ /// Explicit engine settings; the remaining defaults are covered by Wasmtime compatibility.
+ pub(crate) const ENGINE_CONFIG: (&str, bool) = ("epoch_interruption", true);
+ 
+@@ -2189,7 +2274,7 @@ impl WasmMod {
+                     return Err(Busy::Refused);
+                 };
+                 let store = &mut group.store;
+-                let budget = if class == CallClass::Load {
++                let base_budget = if class == CallClass::Load {
+                     horizon_mod_runtime::MAX_GUEST_CALL_BUDGET_MILLIS
+                 } else {
+                     let group_budget = store.data().limits.call_budget_ms;
+@@ -2201,6 +2286,17 @@ impl WasmMod {
+                         budget => budget,
+                     }
+                 };
++                let budget = if payload {
++                    Some(base_budget)
++                } else {
++                    store.data_mut().governed_budget(class, base_budget, id)
++                };
++                let Some(budget) = budget else {
++                    let _ = store;
++                    drop(locked);
++                    drop(wake);
++                    return Err(Busy::Refused);
++                };
+                 store.set_epoch_deadline(budget);
+                 store.data_mut().epoch_budget = budget;
+                 store.as_context_mut()
+@@ -2418,6 +2514,9 @@ impl WasmMod {
+                 log::warn!("wasm refusal: {reason}");
+             }
+         }
++        if top && !payload && class != CallClass::Load && id != crate::prepared::RELEASE {
++            store.data_mut().record_call_outcome(budget_trap, &self.id);
++        }
+         drop(panic_stop);
+         drop(resources);
+         drop(scope);
+@@ -3337,3 +3436,51 @@ fn health_draws_preserve_dimensions() {
+     assert!(upgrade_health_draws(&mut [0; 9]).is_ok());
+     assert!(upgrade_health_draws(&mut [1; 8]).is_err());
+ }
++
++#[cfg(test)]
++mod budget_governance_tests {
++    use super::{CallClass, Limits, State};
++    use std::sync::Arc;
++    use std::time::{Duration, Instant};
++
++    fn state() -> State {
++        State::new(Limits::new(Arc::from("governance-test"), 16))
++    }
++
++    #[test]
++    fn healthy_calls_keep_full_budget_and_load_is_never_throttled() {
++        let mut s = state();
++        assert_eq!(s.governed_budget(CallClass::Hook, 500, 7), Some(500));
++        s.record_call_outcome(false, "m");
++        s.window_used_ms = 80;
++        assert_eq!(s.governed_budget(CallClass::Hook, 500, 7), Some(32));
++        assert_eq!(s.governed_budget(CallClass::Load, 60_000, 9), Some(60_000));
++        assert_eq!(
++            s.governed_budget(CallClass::Hook, 500, crate::prepared::RELEASE),
++            Some(500)
++        );
++    }
++
++    #[test]
++    fn repeated_overruns_cool_down_without_blocking_load_or_release() {
++        let mut s = state();
++        assert_eq!(s.governed_budget(CallClass::Hook, 500, 7), Some(500));
++        s.record_call_outcome(true, "m");
++        // One isolated timeout retries immediately.
++        assert_eq!(s.governed_budget(CallClass::Hook, 500, 7), Some(500));
++        s.record_call_outcome(true, "m");
++        // Second consecutive overrun backs off and refuses non-load calls.
++        assert_eq!(s.governed_budget(CallClass::Hook, 500, 7), None);
++        assert_eq!(s.governed_budget(CallClass::Load, 60_000, 9), Some(60_000));
++        assert_eq!(
++            s.governed_budget(CallClass::Hook, 500, crate::prepared::RELEASE),
++            Some(500)
++        );
++        // Once the cooldown elapses a probe is allowed and a clean run resets it.
++        s.backoff_until = Some(Instant::now() - Duration::from_millis(1));
++        assert_eq!(s.governed_budget(CallClass::Hook, 500, 7), Some(500));
++        s.record_call_outcome(false, "m");
++        assert_eq!(s.backoff_until, None);
++        assert_eq!(s.consecutive_overruns, 0);
++    }
++}
+diff --git a/crates/horizon-threads/src/ios_memory.rs b/crates/horizon-threads/src/ios_memory.rs
+index b3dad2b0..8174d3cb 100644
+--- a/crates/horizon-threads/src/ios_memory.rs
++++ b/crates/horizon-threads/src/ios_memory.rs
+@@ -191,9 +191,9 @@ pub fn recent_warning() -> bool {
+ 
+ fn relief_interval(level: u8) -> Duration {
+     match level {
+-        1 => Duration::from_secs(12),
+-        2 => Duration::from_secs(6),
+-        _ => Duration::from_secs(3),
++        1 => Duration::from_secs(30),
++        2 => Duration::from_secs(15),
++        _ => Duration::from_secs(8),
+     }
+ }
+ 
+@@ -239,9 +239,9 @@ fn sustained_pressure_relief_is_rate_limited() {
+     let now = Instant::now();
+     assert!(relief_due(None, now, 1));
+     assert!(!relief_due(Some(now), now + Duration::from_secs(5), 1));
+-    assert!(relief_due(Some(now), now + Duration::from_secs(12), 1));
++    assert!(relief_due(Some(now), now + Duration::from_secs(30), 1));
+     assert!(!relief_due(Some(now), now + Duration::from_secs(2), 3));
+-    assert!(relief_due(Some(now), now + Duration::from_secs(3), 3));
++    assert!(relief_due(Some(now), now + Duration::from_secs(8), 3));
+ }
+ /// Streaming reads the new queue budget directly on its next scheduling pass.
+ pub fn poll(warning: bool) {
