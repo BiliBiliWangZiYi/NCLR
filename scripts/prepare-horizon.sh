@@ -155,6 +155,7 @@ overlays=(
     nclr-multiversion-recovery
     nclr-high-load-stability
     nclr-block-entity-quad-batch
+    nclr-spear-swing
 )
 
 exec python3 "$ROOT/scripts/prepare_horizon.py" "$@" --pin "$PIN" \

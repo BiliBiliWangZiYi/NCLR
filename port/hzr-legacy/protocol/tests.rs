@@ -171,6 +171,138 @@ fn spectator_click_is_one_targeted_interaction_since_1_8() {
 }
 
 #[test]
+fn repeated_spear_stabs_keep_the_vanilla_packet_order() {
+    use crate::connection::{Connection, Pipe};
+    use crate::packets::play::Clientbound as C;
+
+    // Independent wire ids. Use the actual writer: checking only the primary
+    // action misses a missing, duplicated or late main-hand swing.
+    for (p, slot, action, swing, tick, motion) in [
+        (773, 52, 40, None, 12, 99),
+        (774, 52, 40, Some(60), 12, 99),
+        (775, 53, 41, Some(63), 13, 101),
+        (776, 53, 41, Some(63), 13, 101),
+        (777, 54, 41, None, 13, 103),
+    ] {
+        let (mut a, mut b) = Pipe::pair();
+        a.set_nonblocking(true);
+        b.set_nonblocking(true);
+        let mut client = Connection::local(a);
+        let mut server = Connection::local(b);
+        client.adapt_protocol(p).unwrap();
+        client
+            .send(
+                &handshake::Serverbound::Intention(handshake::Intention {
+                    protocol: crate::PROTOCOL_VERSION,
+                    host: "example.org".into(),
+                    port: 25565,
+                    intent: handshake::LOGIN,
+                })
+                .encode(),
+            )
+            .unwrap();
+        let (id, bytes) = server.recv().unwrap();
+        assert_eq!(id, 0);
+        assert_eq!(Reader::new(&bytes).varint().unwrap(), p);
+        let mut login = Writer::new();
+        login.varint(2);
+        login.uuid(42);
+        login.string("Fixture");
+        login.varint(0);
+        if p >= 776 {
+            login.uuid(1);
+        }
+        server.send(&login.data).unwrap();
+        assert_eq!(client.recv().unwrap().0, 2);
+        client
+            .send(&login::Serverbound::LoginAcknowledged(Empty).encode())
+            .unwrap();
+        assert_eq!(server.recv().unwrap().0, 3);
+        server.send(&[3]).unwrap();
+        // Earlier releases may synthesize registries at configuration finish.
+        loop {
+            match client.recv().unwrap().0 {
+                cfg::REGISTRY_DATA => continue,
+                cfg::FINISH_CONFIGURATION => break,
+                id => panic!("unexpected configuration packet {id} on {p}"),
+            }
+        }
+        client
+            .send(&configuration::Serverbound::FinishConfiguration(Empty).encode())
+            .unwrap();
+        assert_eq!(server.recv().unwrap().0, 3);
+
+        client
+            .send(&S::SetCarriedItem(play::SetCarriedItem { slot: 2 }).encode())
+            .unwrap();
+        assert_eq!(server.recv().unwrap(), (slot, vec![0, 2]));
+        let stab = S::PlayerAction(play::PlayerAction {
+            action: 8,
+            pos: [0; 3],
+            direction: 0,
+            sequence: 0,
+        })
+        .encode();
+        let end = S::ClientTickEnd(Empty).encode();
+        for turn in 0..3 {
+            client.send(&stab).unwrap();
+            client.send(&end).unwrap();
+            if p >= 774 {
+                let mut payload = vec![0; 11];
+                payload[0] = if p == 777 { 8 } else { 7 };
+                assert_eq!(server.recv().unwrap(), (action, payload), "STAB {p}/{turn}");
+            }
+            if let Some(id) = swing {
+                assert_eq!(
+                    server.recv().unwrap(),
+                    (id, vec![0]),
+                    "main-hand swing {p}/{turn}"
+                );
+            }
+            assert_eq!(
+                server.recv().unwrap(),
+                (tick, vec![]),
+                "tick end {p}/{turn}"
+            );
+            if p >= 774 {
+                // Simulate a server impulse, including identical consecutive
+                // velocities. The client must decode every reply independently.
+                let velocity = if turn == 2 {
+                    [-1.374, 0., 0.]
+                } else {
+                    [0., 0., 1.374]
+                };
+                let mut reply =
+                    C::SetEntityMotion(play::SetEntityMotion { id: 42, velocity }).encode();
+                reply[0] = motion;
+                server.send(&reply).unwrap();
+                let (id, body) = client.recv().unwrap();
+                let C::SetEntityMotion(update) = C::decode(id, &body).unwrap() else {
+                    panic!("motion {p}/{turn}")
+                };
+                assert_eq!(update.id, 42);
+                for (actual, expected) in update.velocity.into_iter().zip(velocity) {
+                    assert!((actual - expected).abs() < 0.001, "motion {p}/{turn}");
+                }
+            }
+        }
+        // The adjacent swap-hands action must not inherit any swing.
+        let swap = S::PlayerAction(play::PlayerAction {
+            action: 7,
+            pos: [0; 3],
+            direction: 0,
+            sequence: 0,
+        });
+        client.send(&swap.encode()).unwrap();
+        client.send(&end).unwrap();
+        let mut payload = vec![0; 11];
+        payload[0] = if p == 777 { 7 } else { 6 };
+        assert_eq!(server.recv().unwrap(), (action, payload));
+        assert_eq!(server.recv().unwrap(), (tick, vec![]));
+    }
+}
+
+#[test]
 fn classic_attack_uses_one_swing_and_no_offhand() {
     for p in [4, 5, 47, 107, 210, 315, 735, 763] {
         let s = playing(p);
