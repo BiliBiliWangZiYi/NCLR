@@ -628,7 +628,11 @@ pub fn binding(h: &mut Host, vm: &mut Vm, m: &Method, o: Value, a: &[Value]) -> 
             vm.set(o, "stateDefinition", def)?;
             Void
         }
-        ("net/minecraft/world/entity/EntityType$Builder", "of", [_, _]) => vm.sequence(c, a)?,
+        ("net/minecraft/world/entity/EntityType$Builder", "of", [factory, _]) => {
+            let builder = vm.sequence(c, a)?;
+            vm.set(builder, "#factory", *factory)?;
+            builder
+        }
         (
             "net/minecraft/world/entity/EntityType$Builder",
             "sized" | "clientTrackingRange" | "updateInterval",
@@ -640,7 +644,19 @@ pub fn binding(h: &mut Host, vm: &mut Vm, m: &Method, o: Value, a: &[Value]) -> 
             o
         }
         ("net/minecraft/world/entity/EntityType$Builder", "build", [key]) => {
-            vm.sequence("net/minecraft/world/entity/EntityType", &[o, *key])?
+            let id = if vm.kind(*key)? == RC {
+                vm.obj(*key)?.get("#id").and_then(|v| vm.text(v).ok()).map(str::to_owned)
+            } else {
+                vm.text(*key).ok().map(str::to_owned)
+            };
+            let ty = match id {
+                Some(id) if !id.is_empty() => vm.named("net/minecraft/world/entity/EntityType", &id)?,
+                _ => vm.alloc("net/minecraft/world/entity/EntityType")?,
+            };
+            let factory = at(vm, o, "#factory").unwrap_or(Null);
+            vm.set(ty, "#factory", factory)?;
+            vm.set(ty, "#key", *key)?;
+            ty
         }
         (BLOCK | "net/minecraft/world/level/block/BedBlock", "registerDefaultState", [state]) => {
             vm.set(o, "#state", *state)?;

@@ -69,6 +69,21 @@ import java.util.List;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.EntityHitResult;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -191,6 +206,148 @@ public final class ServerGuest implements net.fabricmc.api.ModInitializer, net.f
     static int loginDisconnect;
     static int loginResponses;
     static String loginResponseText = "";
+    static int blockUseItemOn;
+    static int blockUseWithout;
+    static int blockAttack;
+    static int blockDestroy;
+    static int blockPlace;
+    static int blockPlacedBy;
+    static int blockRemove;
+    static int blockTick;
+    static int blockRandomTick;
+    static int itemUse;
+    static int itemUseOn;
+    static int itemInteract;
+    static int entityTick;
+    static int entityHurt;
+    static int entityInteract;
+    static String customError = "";
+
+    public static final class GuestBlock extends Block {
+        public GuestBlock(BlockBehaviour.Properties properties) {
+            super(properties);
+        }
+
+        @Override
+        protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+            blockUseItemOn++;
+            return InteractionResult.SUCCESS;
+        }
+
+        @Override
+        protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+            blockUseWithout++;
+            return InteractionResult.SUCCESS;
+        }
+
+        @Override
+        protected void attack(BlockState state, Level level, BlockPos pos, Player player) {
+            blockAttack++;
+        }
+
+        @Override
+        public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+            blockDestroy++;
+            return state;
+        }
+
+        @Override
+        protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean moved) {
+            blockPlace++;
+        }
+
+        @Override
+        public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity entity, ItemStack stack) {
+            blockPlacedBy++;
+        }
+
+        @Override
+        protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean moved) {
+            blockRemove++;
+        }
+
+        @Override
+        protected void tick(BlockState state, ServerLevel level, BlockPos pos, net.minecraft.util.RandomSource random) {
+            blockTick++;
+        }
+
+        @Override
+        protected void randomTick(BlockState state, ServerLevel level, BlockPos pos, net.minecraft.util.RandomSource random) {
+            blockRandomTick++;
+        }
+    }
+
+    public static final class GuestNoItemBlock extends Block {
+        public GuestNoItemBlock(BlockBehaviour.Properties properties) {
+            super(properties);
+        }
+
+        @Override
+        protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+            blockUseWithout++;
+            return InteractionResult.SUCCESS;
+        }
+    }
+
+    public static final class GuestItem extends Item {
+        public GuestItem(Item.Properties properties) {
+            super(properties);
+        }
+
+        @Override
+        public InteractionResult use(Level level, Player player, InteractionHand hand) {
+            itemUse++;
+            return InteractionResult.SUCCESS;
+        }
+
+        @Override
+        public InteractionResult useOn(UseOnContext context) {
+            itemUseOn++;
+            return InteractionResult.SUCCESS;
+        }
+
+        @Override
+        public InteractionResult interactLivingEntity(ItemStack stack, Player player, LivingEntity target, InteractionHand hand) {
+            itemInteract++;
+            return InteractionResult.SUCCESS;
+        }
+    }
+
+    public static final class GuestEntity extends Entity {
+        public GuestEntity(EntityType<?> type, Level level) {
+            super(type, level);
+        }
+
+        @Override
+        protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        }
+
+        @Override
+        protected void readAdditionalSaveData(ValueInput input) {
+        }
+
+        @Override
+        protected void addAdditionalSaveData(ValueOutput output) {
+        }
+
+        @Override
+        public void tick() {
+            super.tick();
+            entityTick++;
+        }
+
+        @Override
+        public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+            entityHurt++;
+            return amount < 50.0f;
+        }
+
+        @Override
+        public InteractionResult interact(Player player, InteractionHand hand, Vec3 location) {
+            entityInteract++;
+            return InteractionResult.SUCCESS;
+        }
+    }
 
     public static void mixinTick() {
         mixinTicks++;
@@ -263,11 +420,22 @@ public final class ServerGuest implements net.fabricmc.api.ModInitializer, net.f
             + ";legacyWorld=" + legacyWorldLoad
             + ";probe=" + probeReport
             + ";config=" + configBefore + "," + configConfigure + "," + configDisconnect + "," + configPayloads + "," + configText + "," + configCanSend
-            + ";login=" + loginInit + "," + loginQuery + "," + loginDisconnect + "," + loginResponses + "," + loginResponseText;
+            + ";login=" + loginInit + "," + loginQuery + "," + loginDisconnect + "," + loginResponses + "," + loginResponseText
+            + ";custom=" + blockUseItemOn + "," + blockUseWithout + "," + blockAttack + "," + blockDestroy + "," + blockPlace + "," + blockPlacedBy + "," + blockRemove + "," + blockTick + "," + blockRandomTick
+            + "," + itemUse + "," + itemUseOn + "," + itemInteract + "," + entityTick + "," + entityHurt + "," + entityInteract + "," + customError;
     }
 
     @Override
     public void onInitialize() {
+        try {
+            ResourceKey<EntityType<?>> guestKey = ResourceKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath("serverguest", "guest_entity"));
+            Registry.register(BuiltInRegistries.BLOCK, Identifier.fromNamespaceAndPath("serverguest", "guest_block"), new GuestBlock(BlockBehaviour.Properties.of().strength(1.0f)));
+            Registry.register(BuiltInRegistries.BLOCK, Identifier.fromNamespaceAndPath("serverguest", "guest_no_item_block"), new GuestNoItemBlock(BlockBehaviour.Properties.of().strength(1.0f)));
+            Registry.register(BuiltInRegistries.ITEM, Identifier.fromNamespaceAndPath("serverguest", "guest_item"), new GuestItem(new Item.Properties()));
+            Registry.register(BuiltInRegistries.ENTITY_TYPE, guestKey, EntityType.Builder.of(GuestEntity::new, MobCategory.MISC).sized(0.6f, 1.8f).build(guestKey));
+        } catch (Throwable error) {
+            customError = error.toString();
+        }
         ServerLifecycleEvents.SERVER_STARTING.register(server -> starting++);
         ServerLifecycleEvents.SERVER_STARTED.register(server -> started++);
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> stopping++);

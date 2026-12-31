@@ -475,7 +475,7 @@ pub(super) fn binding(
             if input == Null {
                 return Ok(Some(I(0)));
             }
-            let stacks = if let Some(items) = vm.obj(input)?.get("#items") {
+            let raw_stacks = if let Some(items) = vm.obj(input)?.get("#items") {
                 vm.obj(items)?.elements.clone()
             } else if let Some(stacks) = vm.obj(input)?.get("#stacks") {
                 vm.obj(stacks)?.elements.clone()
@@ -484,6 +484,20 @@ pub(super) fn binding(
             } else {
                 Vec::new()
             };
+            let stacks: Vec<Value> = raw_stacks
+                .into_iter()
+                .filter(|stack| {
+                    let item = stack_item_id(vm, *stack);
+                    !item.is_empty()
+                        && item != "minecraft:air"
+                        && vm
+                            .obj(*stack)
+                            .ok()
+                            .and_then(|o| o.get("#count"))
+                            .and_then(|count| count.int().ok())
+                            .is_none_or(|count| count > 0)
+                })
+                .collect();
             let ingredients = vm.obj(ingredients)?.elements.clone();
             let mut ok = !ingredients.is_empty() && ingredients.len() <= stacks.len();
             if ok {

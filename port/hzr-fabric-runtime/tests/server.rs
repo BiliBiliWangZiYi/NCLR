@@ -530,6 +530,107 @@ fn server_guest_lifecycle_hooks_commands_and_payloads() {
         .unwrap(),
         ServerInteractionResult::Pass
     );
+    let guest_block = Some(("serverguest:guest_block", "serverguest:guest_block"));
+    assert_eq!(
+        rt.server_use_block(
+            &player,
+            "MAIN_HAND",
+            [2, 64, 0],
+            "UP",
+            [2.5, 65.0, 0.5],
+            false,
+            guest_block,
+        )
+        .unwrap(),
+        ServerInteractionResult::Success
+    );
+    assert_eq!(
+        rt.server_use_block(
+            &player,
+            "MAIN_HAND",
+            [2, 64, 0],
+            "UP",
+            [2.5, 65.0, 0.5],
+            false,
+            Some(("serverguest:guest_no_item_block", "serverguest:guest_no_item_block")),
+        )
+        .unwrap(),
+        ServerInteractionResult::Success
+    );
+    assert_eq!(
+        rt.server_attack_block(&player, "MAIN_HAND", [2, 64, 0], "UP", guest_block)
+            .unwrap(),
+        ServerInteractionResult::Pass
+    );
+    assert!(rt
+        .server_block_break_before(&player, [2, 64, 0], guest_block)
+        .unwrap());
+    rt.server_block_break_after(&player, [2, 64, 0], guest_block, false)
+        .unwrap();
+    let guest_item = ServerStack { item: "serverguest:guest_item".into(), count: 1 };
+    rt.server_block_placed(
+        Some(&player),
+        "minecraft:overworld",
+        [2, 64, 0],
+        guest_block,
+        Some(("minecraft:stone", "minecraft:stone")),
+        Some(&guest_item),
+    )
+    .unwrap();
+    assert!(rt
+        .server_block_tick("minecraft:overworld", [2, 64, 0], guest_block, false)
+        .unwrap());
+    assert!(rt
+        .server_block_tick("minecraft:overworld", [2, 64, 0], guest_block, true)
+        .unwrap());
+    assert_eq!(
+        rt.server_use_item(&player, "MAIN_HAND", Some(&guest_item)).unwrap(),
+        ServerInteractionResult::Success
+    );
+    assert_eq!(
+        rt.server_use_item_on_block(
+            &player,
+            "MAIN_HAND",
+            Some(&guest_item),
+            [2, 64, 0],
+            "UP",
+            [2.5, 65.0, 0.5],
+            false,
+            guest_block,
+        )
+        .unwrap(),
+        ServerInteractionResult::Success
+    );
+    let guest_entity = ServerEntityInfo { id: 555, kind: "serverguest:guest_entity".into() };
+    assert_eq!(
+        rt.server_use_entity(&player, "MAIN_HAND", &guest_entity, Some(&guest_item))
+            .unwrap(),
+        ServerInteractionResult::Success
+    );
+    assert_eq!(
+        rt.server_use_entity(
+            &player,
+            "MAIN_HAND",
+            &ServerEntityInfo { id: 9, kind: "minecraft:pig".into() },
+            Some(&guest_item),
+        )
+        .unwrap(),
+        ServerInteractionResult::Success
+    );
+    assert!(rt
+        .server_entity_tick(&guest_entity, "minecraft:overworld")
+        .unwrap());
+    let guest_damage = ServerDamage { source: "minecraft:mob_attack".into(), attacker: None };
+    assert_eq!(
+        rt.server_entity_hurt(&guest_entity, "minecraft:overworld", &guest_damage, 4.0)
+            .unwrap(),
+        Some(true)
+    );
+    assert_eq!(
+        rt.server_entity_hurt(&guest_entity, "minecraft:overworld", &guest_damage, 60.0)
+            .unwrap(),
+        Some(false)
+    );
     assert!(!rt
         .server_block_break_before(&player, [0, 1337, 0], Some(("minecraft:stone", "minecraft:stone")))
         .unwrap());
@@ -716,8 +817,8 @@ fn server_guest_lifecycle_hooks_commands_and_payloads() {
     assert!(state.contains("lifecycle=1,1,1,1"), "{state}");
     assert!(state.contains("ticks=1,1,1,1"), "{state}");
     assert!(state.contains("players=1,1,Alex"), "{state}");
-    assert!(state.contains("hooks=2,1,1,1"), "{state}");
-    assert!(state.contains("break=2,1,1"), "{state}");
+    assert!(state.contains("hooks=4,2,2,3"), "{state}");
+    assert!(state.contains("break=3,2,1"), "{state}");
     assert!(state.contains("be=1,1"), "{state}");
     assert!(state.contains("payload=1,hello"), "{state}");
     assert!(state.contains("mixinTicks=1"), "{state}");
@@ -732,4 +833,8 @@ fn server_guest_lifecycle_hooks_commands_and_payloads() {
     assert!(state.contains("legacyWorld=1"), "{state}");
     assert!(state.contains("config=1,1,1,1,cfg,1"), "{state}");
     assert!(state.contains("login=1,1,1,1,login-ok"), "{state}");
+    assert!(
+        state.contains("custom=1,1,1,1,1,1,1,1,1,1,1,1,1,2,1,"),
+        "{state}"
+    );
 }

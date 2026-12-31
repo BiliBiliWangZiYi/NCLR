@@ -7,7 +7,7 @@ use super::bindings::ServerCall;
 use game::at;
 use hzr_java_runtime::Signature;
 use serde::Deserialize;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 const SERVER: &str = "net/minecraft/server/MinecraftServer";
 const SERVER_LEVEL: &str = "net/minecraft/server/level/ServerLevel";
@@ -27,6 +27,8 @@ const ENTITY_HIT: &str = "net/minecraft/world/phys/EntityHitResult";
 const HIT_TYPE: &str = "net/minecraft/world/phys/HitResult$Type";
 const STATE: &str = "net/minecraft/world/level/block/state/BlockState";
 const BLOCK: &str = "net/minecraft/world/level/block/Block";
+const BLOCK_BEHAVIOUR: &str = "net/minecraft/world/level/block/state/BlockBehaviour";
+const USE_ON_CONTEXT: &str = "net/minecraft/world/item/context/UseOnContext";
 const BLOCK_ENTITY: &str = "net/minecraft/world/level/block/entity/BlockEntity";
 const ENTITY: &str = "net/minecraft/world/entity/Entity";
 const LIVING_ENTITY: &str = "net/minecraft/world/entity/LivingEntity";
@@ -385,6 +387,13 @@ pub struct ServerOutgoing {
     pub data: Vec<u8>,
 }
 
+fn connection_id(value: Option<Value>) -> u128 {
+    value
+        .and_then(|value| value.int().ok())
+        .map(|id| (id as u32) as u128)
+        .unwrap_or(0)
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ServerCommandSource {
     pub player: Option<ServerPlayerInfo>,
@@ -499,6 +508,7 @@ pub struct ServerState {
     pub(crate) config_sent: Vec<(u128, String, Value)>,
     pub(crate) login_receivers: BTreeMap<String, Value>,
     pub(crate) login_sent: Vec<(u128, String, Vec<u8>)>,
+    pub(crate) data_keys: BTreeSet<String>,
 }
 
 fn mixin_hook_key(target: &str, method: &str, point: &str) -> Option<&'static str> {
@@ -679,6 +689,7 @@ pub(super) fn roots(h: &Host) -> Vec<Value> {
     roots.extend(s.config_receivers.values().copied());
     roots.extend(s.config_sent.iter().map(|(_, _, value)| *value));
     roots.extend(s.login_receivers.values().copied());
+    roots.extend(h.recipes.iter().copied());
     roots
 }
 
@@ -833,11 +844,42 @@ fn entity_object(vm: &mut Vm, h: &mut Host, info: &ServerEntityInfo, server: Val
     if let Some(&entity) = h.server.entities.get(&info.id) {
         return Ok(entity);
     }
-    let entity = vm.alloc(ENTITY)?;
+    let kind = if info.kind.contains(':') {
+        info.kind.clone()
+    } else if info.kind.is_empty() {
+        "minecraft:pig".into()
+    } else {
+        format!("minecraft:{}", info.kind)
+    };
+    let type_value = entity_type_value(h, vm, &kind)?;
+    let mut created = None;
+    if let Some(&registered) = h.game.registered.get(&format!("ENTITY_TYPE/{kind}")) {
+        if let Some(factory) = vm.obj(registered).ok().and_then(|obj| obj.get("#factory")) {
+            if let Ok(value) = vm.apply(h, factory, &[registered, level]) {
+                if value != Null && value != Void {
+                    created = Some(value);
+                }
+            }
+        }
+    }
+    let entity = match created {
+        Some(value) => value,
+        None => vm.alloc(ENTITY)?,
+    };
     vm.set(entity, "#id", I(info.id))?;
-    set_str(vm, entity, "#kind", &info.kind)?;
+    set_str(vm, entity, "#kind", &kind)?;
     vm.set(entity, "level", level)?;
     vm.set(entity, "#server", server)?;
+    vm.set(entity, "#type", type_value)?;
+    if vm.obj(entity)?.get("#x").is_none() {
+        vm.set(entity, "#x", D(0.0))?;
+        vm.set(entity, "#y", D(0.0))?;
+        vm.set(entity, "#z", D(0.0))?;
+    }
+    if vm.obj(entity)?.get("#yaw").is_none() {
+        vm.set(entity, "#yaw", F(0.0))?;
+        vm.set(entity, "#pitch", F(0.0))?;
+    }
     h.server.entities.insert(info.id, entity);
     Ok(entity)
 }
@@ -1199,6 +1241,79 @@ fn registry_access_object(vm: &mut Vm) -> Result<Value> {
     vm.named(REGISTRY_ACCESS, "registry_access")
 }
 
+fn registry_path(name: &str) -> String {
+    match name {
+        "ITEM" => "minecraft:item".into(),
+        "BLOCK" => "minecraft:block".into(),
+        "FLUID" => "minecraft:fluid".into(),
+        "ENTITY_TYPE" => "minecraft:entity_type".into(),
+        "LOOT_TABLE" => "minecraft:loot_table".into(),
+        "BIOME" => "minecraft:worldgen/biome".into(),
+        "FEATURE" | "CONFIGURED_FEATURE" => "minecraft:worldgen/feature".into(),
+        "PLACED_FEATURE" => "minecraft:worldgen/placed_feature".into(),
+        "STRUCTURE" => "minecraft:worldgen/structure".into(),
+        "STRUCTURE_SET" => "minecraft:worldgen/structure_set".into(),
+        "TEMPLATE_POOL" => "minecraft:worldgen/template_pool".into(),
+        "PROCESSOR_LIST" => "minecraft:worldgen/processor_list".into(),
+        "NOISE_SETTINGS" => "minecraft:worldgen/noise_settings".into(),
+        "DENSITY_FUNCTION" => "minecraft:worldgen/density_function".into(),
+        "CARVER" => "minecraft:worldgen/carver".into(),
+        "NOISE" => "minecraft:worldgen/noise".into(),
+        "WORLD_PRESET" => "minecraft:worldgen/world_preset".into(),
+        "FLAT_LEVEL_GENERATOR_PRESET" => "minecraft:worldgen/flat_level_generator_preset".into(),
+        "MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST" => {
+            "minecraft:worldgen/multi_noise_biome_source_parameter_list".into()
+        }
+        "BLOCK_STATE_PROVIDER" => "minecraft:worldgen/block_state_provider".into(),
+        "MATERIAL_CONDITION_TYPE" | "MATERIAL_CONDITION" => {
+            "minecraft:worldgen/material_condition".into()
+        }
+        "MATERIAL_RULE_TYPE" | "MATERIAL_RULE" => "minecraft:worldgen/material_rule".into(),
+        other if other.contains(':') => other.to_owned(),
+        other => format!("minecraft:{}", other.to_ascii_lowercase()),
+    }
+}
+
+fn registry_access_name(vm: &Vm, key: Value) -> String {
+    let mut text = vm.text(key).unwrap_or("").to_owned();
+    if text.is_empty()
+        && let Ok(object) = vm.obj(key)
+        && let Some(id) = object.get("#id")
+    {
+        text = vm.text(id).unwrap_or("").to_owned();
+    }
+    if let Some((_, path)) = text.split_once(':') {
+        return match path {
+            "item" | "items" => "ITEM".into(),
+            "block" | "blocks" => "BLOCK".into(),
+            "fluid" | "fluids" => "FLUID".into(),
+            "entity_type" | "entity_types" => "ENTITY_TYPE".into(),
+            "loot_table" | "loot_tables" => "LOOT_TABLE".into(),
+            "worldgen/biome" | "worldgen/biomes" => "BIOME".into(),
+            "worldgen/feature" | "worldgen/configured_feature" => "FEATURE".into(),
+            "worldgen/placed_feature" => "PLACED_FEATURE".into(),
+            "worldgen/structure" => "STRUCTURE".into(),
+            "worldgen/structure_set" => "STRUCTURE_SET".into(),
+            "worldgen/template_pool" => "TEMPLATE_POOL".into(),
+            "worldgen/processor_list" => "PROCESSOR_LIST".into(),
+            "worldgen/noise_settings" => "NOISE_SETTINGS".into(),
+            "worldgen/density_function" => "DENSITY_FUNCTION".into(),
+            "worldgen/carver" => "CARVER".into(),
+            "worldgen/noise" => "NOISE".into(),
+            "worldgen/world_preset" => "WORLD_PRESET".into(),
+            "worldgen/flat_level_generator_preset" => "FLAT_LEVEL_GENERATOR_PRESET".into(),
+            "worldgen/multi_noise_biome_source_parameter_list" => {
+                "MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST".into()
+            }
+            "worldgen/block_state_provider" => "BLOCK_STATE_PROVIDER".into(),
+            "worldgen/material_condition" => "MATERIAL_CONDITION_TYPE".into(),
+            "worldgen/material_rule" => "MATERIAL_RULE_TYPE".into(),
+            other => other.rsplit('/').next().unwrap_or(other).to_ascii_uppercase(),
+        };
+    }
+    text.to_ascii_uppercase()
+}
+
 fn resource_key_object(vm: &mut Vm, id: &str) -> Result<Value> {
     let key = vm.named("net/minecraft/resources/ResourceKey", id)?;
     let ident = vm.intern("net/minecraft/resources/Identifier", id)?;
@@ -1209,14 +1324,535 @@ fn resource_key_object(vm: &mut Vm, id: &str) -> Result<Value> {
     Ok(key)
 }
 
+fn json_id(value: &str) -> String {
+    if value.contains(':') {
+        value.to_owned()
+    } else {
+        format!("minecraft:{value}")
+    }
+}
+
+fn loot_entry_object(vm: &mut Vm, json: &serde_json::Value) -> Result<Value> {
+    let entry = vm.alloc("net/minecraft/world/level/storage/loot/entries/LootPoolEntryContainer")?;
+    let kind = json
+        .get("type")
+        .and_then(|v| v.as_str())
+        .unwrap_or("minecraft:item");
+    set_str(vm, entry, "#type", &json_id(kind))?;
+    let weight = json.get("weight").and_then(|v| v.as_f64()).unwrap_or(1.0);
+    vm.set(entry, "#weight", D(weight))?;
+    if let Some(name) = json.get("name").and_then(|v| v.as_str()) {
+        let id = json_id(name);
+        set_str(vm, entry, "#name", &id)?;
+        let ident = vm.intern("net/minecraft/resources/Identifier", &id)?;
+        vm.set(entry, "#item", ident)?;
+    }
+    if let Some(tag) = json.get("tag").and_then(|v| v.as_str()) {
+        let ident = vm.intern("net/minecraft/resources/Identifier", &json_id(tag))?;
+        vm.set(entry, "#tag", ident)?;
+    }
+    let mut count = 1i32;
+    if let Some(functions) = json.get("functions").and_then(|v| v.as_array()) {
+        for function in functions {
+            let name = function.get("function").and_then(|v| v.as_str()).unwrap_or("");
+            if name.ends_with("set_count") {
+                let value = function.get("count");
+                if let Some(number) = value.and_then(|v| v.as_f64()) {
+                    count = number.round().clamp(1.0, 99.0) as i32;
+                } else if let Some(min) = value.and_then(|v| v.get("min")).and_then(|v| v.as_f64()) {
+                    count = min.round().clamp(1.0, 99.0) as i32;
+                }
+            }
+        }
+    }
+    vm.set(entry, "#count", I(count))?;
+    for key in ["children", "entries"] {
+        if let Some(children) = json.get(key).and_then(|v| v.as_array()) {
+            let mut values = Vec::new();
+            for child in children {
+                values.push(loot_entry_object(vm, child)?);
+            }
+            let list = vm.sequence("java/util/List", &values)?;
+            vm.set(entry, "#children", list)?;
+            break;
+        }
+    }
+    if kind.ends_with(":empty") || kind == "empty" {
+        vm.set(entry, "#empty", I(1))?;
+    }
+    Ok(entry)
+}
+
+fn loot_pool_object(vm: &mut Vm, json: &serde_json::Value) -> Result<Value> {
+    let pool = vm.alloc("net/minecraft/world/level/storage/loot/LootPool")?;
+    let rolls = json
+        .get("rolls")
+        .and_then(|v| v.as_f64().or_else(|| v.get("min").and_then(|v| v.as_f64())))
+        .unwrap_or(1.0);
+    vm.set(pool, "#rolls", D(rolls))?;
+    let bonus = json
+        .get("bonus_rolls")
+        .and_then(|v| v.as_f64().or_else(|| v.get("min").and_then(|v| v.as_f64())))
+        .unwrap_or(0.0);
+    vm.set(pool, "#bonusRolls", D(bonus))?;
+    let mut entries = Vec::new();
+    if let Some(list) = json.get("entries").and_then(|v| v.as_array()) {
+        for entry in list {
+            entries.push(loot_entry_object(vm, entry)?);
+        }
+    }
+    let list = vm.sequence("java/util/List", &entries)?;
+    vm.set(pool, "#entries", list)?;
+    Ok(pool)
+}
+
 fn loot_table_object(vm: &mut Vm, id: &str, bytes: &[u8]) -> Result<Value> {
     let table = vm.alloc(LOOT_TABLE)?;
     set_str(vm, table, "#id", id)?;
     let json = vm.string(&String::from_utf8_lossy(bytes))?;
     vm.set(table, "#json", json)?;
-    let pools = vm.sequence(LIST, &[])?;
+    let mut pools = Vec::new();
+    if let Ok(parsed) = serde_json::from_slice::<serde_json::Value>(bytes)
+        && let Some(list) = parsed.get("pools").and_then(|v| v.as_array())
+    {
+        for pool in list.iter().take(64) {
+            pools.push(loot_pool_object(vm, pool)?);
+        }
+    }
+    let pools = vm.sequence("java/util/List", &pools)?;
     vm.set(table, "#pools", pools)?;
     Ok(table)
+}
+
+fn loot_entry_pick(vm: &mut Vm, h: &Host, entry: Value, seed: u64) -> Result<Option<Value>> {
+    if vm.obj(entry)?.get("#empty").is_some() {
+        return Ok(None);
+    }
+    if let Some(children) = vm.obj(entry)?.get("#children") {
+        let list = vm.obj(children)?.elements.clone();
+        if !list.is_empty() {
+            let index = (seed as usize) % list.len();
+            return loot_entry_pick(vm, h, list[index], seed);
+        }
+    }
+    let count = at(vm, entry, "#count").ok().and_then(|v| v.int().ok()).unwrap_or(1).clamp(1, 99);
+    let item = if let Some(item) = vm.obj(entry)?.get("#item") {
+        let id = vm.text(item)?.to_owned();
+        if let Some(&value) = h.game.items.get(&id) {
+            Some(value)
+        } else {
+            Some(vm.intern(ITEM, &id)?)
+        }
+    } else if let Some(tag) = vm.obj(entry)?.get("#tag") {
+        let id = vm.text(tag)?.to_owned();
+        h.item_tags
+            .get(&id)
+            .and_then(|items| items.iter().next().cloned())
+            .map(|id| h.game.items.get(&id).copied().unwrap_or(Null))
+            .filter(|value| *value != Null)
+    } else {
+        None
+    };
+    match item {
+        Some(item) => Ok(Some(game::stack_from_item(vm, item, count)?)),
+        None => Ok(None),
+    }
+}
+
+fn loot_table_roll(vm: &mut Vm, h: &Host, table: Value) -> Result<Vec<Value>> {
+    let pools = match at(vm, table, "#pools") {
+        Ok(pools) => vm.obj(pools)?.elements.clone(),
+        Err(_) => return Ok(Vec::new()),
+    };
+    let mut out = Vec::new();
+    let mut seed = 0x9e37_79b9_7f4a_7c15u64;
+    for pool in pools {
+        let rolls = match at(vm, pool, "#rolls") {
+            Ok(D(d)) => d,
+            Ok(I(i)) => i as f64,
+            _ => 1.0,
+        }
+        .round()
+        .clamp(0.0, 64.0) as usize;
+        let entries = vm
+            .obj(pool)?
+            .get("#entries")
+            .map(|list| vm.obj(list).map(|o| o.elements.clone()))
+            .transpose()?
+            .unwrap_or_default();
+        if entries.is_empty() {
+            continue;
+        }
+        for _ in 0..rolls {
+            seed = seed
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            let mut flat = Vec::new();
+            for entry in &entries {
+                let mut stack = vec![*entry];
+                while let Some(current) = stack.pop() {
+                    if let Some(children) = vm.obj(current)?.get("#children") {
+                        stack.extend(vm.obj(children)?.elements.iter().copied());
+                    } else {
+                        flat.push(current);
+                    }
+                }
+            }
+            if flat.is_empty() {
+                continue;
+            }
+            let weight = |vm: &Vm, entry: Value| -> f64 {
+                vm.obj(entry)
+                    .ok()
+                    .and_then(|o| o.get("#weight"))
+                    .and_then(|w| match w {
+                        D(d) => Some(d),
+                        I(i) => Some(i as f64),
+                        _ => None,
+                    })
+                    .unwrap_or(1.0)
+                    .max(0.0)
+            };
+            let total: f64 = flat.iter().map(|entry| weight(vm, *entry)).sum();
+            if total <= 0.0 {
+                continue;
+            }
+            let mut pick = ((seed >> 11) as f64 / (1u64 << 53) as f64) * total;
+            let mut chosen = flat[0];
+            for entry in &flat {
+                let w = weight(vm, *entry);
+                if pick < w {
+                    chosen = *entry;
+                    break;
+                }
+                pick -= w;
+            }
+            if let Some(stack) = loot_entry_pick(vm, h, chosen, seed)? {
+                out.push(stack);
+            }
+        }
+    }
+    Ok(out)
+}
+
+fn ingredient_from_json(
+    vm: &mut Vm,
+    h: &Host,
+    value: &serde_json::Value,
+) -> Result<Option<Value>> {
+    let mut stacks = Vec::new();
+    let mut tag: Option<String> = None;
+    fn collect(
+        vm: &mut Vm,
+        h: &Host,
+        value: &serde_json::Value,
+        stacks: &mut Vec<Value>,
+        tag: &mut Option<String>,
+    ) -> Result<()> {
+        match value {
+            serde_json::Value::String(text) => {
+                if let Some(tag_id) = text.strip_prefix('#') {
+                    *tag = Some(json_id(tag_id));
+                } else {
+                    let id = json_id(text);
+                    let item = h
+                        .game
+                        .items
+                        .get(&id)
+                        .copied()
+                        .unwrap_or(vm.intern(ITEM, &id)?);
+                    stacks.push(game::stack_from_item(vm, item, 1)?);
+                }
+            }
+            serde_json::Value::Array(list) => {
+                for entry in list {
+                    collect(vm, h, entry, stacks, tag)?;
+                }
+            }
+            serde_json::Value::Object(object) => {
+                if let Some(tag_id) = object.get("tag").and_then(|v| v.as_str()) {
+                    *tag = Some(json_id(tag_id));
+                } else if let Some(item_id) = object
+                    .get("item")
+                    .or_else(|| object.get("id"))
+                    .and_then(|v| v.as_str())
+                {
+                    let id = json_id(item_id);
+                    let item = h
+                        .game
+                        .items
+                        .get(&id)
+                        .copied()
+                        .unwrap_or(vm.intern(ITEM, &id)?);
+                    stacks.push(game::stack_from_item(vm, item, 1)?);
+                }
+                for key in ["children", "items"] {
+                    if let Some(list) = object.get(key).and_then(|v| v.as_array()) {
+                        for entry in list {
+                            collect(vm, h, entry, stacks, tag)?;
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+    collect(vm, h, value, &mut stacks, &mut tag)?;
+    if stacks.is_empty() && tag.is_none() {
+        return Ok(None);
+    }
+    let ingredient = vm.alloc("net/minecraft/world/item/crafting/Ingredient")?;
+    let list = vm.sequence("[Lnet/minecraft/world/item/ItemStack;", &stacks)?;
+    vm.set(ingredient, "#stacks", list)?;
+    if let Some(tag_id) = tag {
+        let tag = vm.intern("net/minecraft/tags/TagKey", &tag_id)?;
+        let ident = vm.intern("net/minecraft/resources/Identifier", &tag_id)?;
+        vm.set(tag, "#id", ident)?;
+        vm.set(ingredient, "#tag", tag)?;
+    }
+    Ok(Some(ingredient))
+}
+
+fn recipe_result_from_json(
+    vm: &mut Vm,
+    h: &Host,
+    value: &serde_json::Value,
+) -> Result<Option<Value>> {
+    let (id, count) = match value {
+        serde_json::Value::String(id) => (json_id(id), 1),
+        serde_json::Value::Object(object) => {
+            let Some(id) = object
+                .get("id")
+                .or_else(|| object.get("item"))
+                .and_then(|v| v.as_str())
+            else {
+                return Ok(None);
+            };
+            let count = object
+                .get("count")
+                .and_then(|v| v.as_i64())
+                .unwrap_or(1)
+                .clamp(1, 99) as i32;
+            (json_id(id), count)
+        }
+        _ => return Ok(None),
+    };
+    let item = h
+        .game
+        .items
+        .get(&id)
+        .copied()
+        .unwrap_or(vm.intern(ITEM, &id)?);
+    Ok(Some(game::stack_from_item(vm, item, count)?))
+}
+
+fn recipe_from_json(
+    vm: &mut Vm,
+    h: &Host,
+    id: &str,
+    json: &serde_json::Value,
+) -> Result<Option<Value>> {
+    let raw_type = json
+        .get("type")
+        .and_then(|v| v.as_str())
+        .unwrap_or("minecraft:crafting_shapeless");
+    let serializer = json_id(raw_type);
+    let short = serializer.strip_prefix("minecraft:").unwrap_or(&serializer);
+    let recipe_type = match short {
+        "crafting_shaped" | "crafting_shapeless" => "minecraft:crafting",
+        "smithing_transform" | "smithing_trim" => "minecraft:smithing",
+        other => other,
+    };
+    let Some(result) = json.get("result").map(|value| recipe_result_from_json(vm, h, value)).transpose()?.flatten() else {
+        return Ok(None);
+    };
+    let mut ingredients = Vec::new();
+    if let Some(list) = json.get("ingredients").and_then(|v| v.as_array()) {
+        for value in list {
+            if let Some(ingredient) = ingredient_from_json(vm, h, value)? {
+                ingredients.push(ingredient);
+            }
+        }
+    } else if let Some(value) = json.get("ingredient") {
+        if let Some(ingredient) = ingredient_from_json(vm, h, value)? {
+            ingredients.push(ingredient);
+        }
+    } else if let Some(pattern) = json.get("pattern").and_then(|v| v.as_array()) {
+        if let Some(keys) = json.get("key").and_then(|v| v.as_object()) {
+            for row in pattern {
+                for ch in row.as_str().unwrap_or("").chars() {
+                    if ch == ' ' {
+                        continue;
+                    }
+                    if let Some(value) = keys.get(&ch.to_string())
+                        && let Some(ingredient) = ingredient_from_json(vm, h, value)?
+                    {
+                        ingredients.push(ingredient);
+                    }
+                }
+            }
+        }
+    }
+    if ingredients.is_empty() {
+        return Ok(None);
+    }
+    let recipe = vm.alloc("net/minecraft/world/item/crafting/Recipe")?;
+    let ident = vm.intern("net/minecraft/resources/Identifier", id)?;
+    vm.set(recipe, "#id", ident)?;
+    let type_value = vm.intern(
+        "net/minecraft/world/item/crafting/RecipeType",
+        recipe_type,
+    )?;
+    let type_ident = vm.intern("net/minecraft/resources/Identifier", recipe_type)?;
+    vm.set(type_value, "#id", type_ident)?;
+    vm.set(recipe, "#type", type_value)?;
+    let serializer_value = vm.intern(
+        "net/minecraft/world/item/crafting/RecipeSerializer",
+        &serializer,
+    )?;
+    let serializer_ident = vm.intern("net/minecraft/resources/Identifier", &serializer)?;
+    vm.set(serializer_value, "#id", serializer_ident)?;
+    vm.set(recipe, "#serializer", serializer_value)?;
+    vm.set(recipe, "#result", result)?;
+    let list = vm.sequence("java/util/List", &ingredients)?;
+    vm.set(recipe, "#ingredients", list)?;
+    if let Some(category) = json.get("category").and_then(|v| v.as_str()) {
+        set_str(vm, recipe, "#category", category)?;
+    }
+    Ok(Some(recipe))
+}
+
+fn load_data_recipes(h: &mut Host, vm: &mut Vm) -> Result<()> {
+    let files: Vec<(String, Vec<u8>)> = h
+        .resources
+        .iter()
+        .filter_map(|(path, bytes)| {
+            let rest = path.strip_prefix("data/")?;
+            let (ns, tail) = rest.split_once('/')?;
+            let tail = tail
+                .strip_prefix("recipe/")
+                .or_else(|| tail.strip_prefix("recipes/"))?;
+            let file = tail.strip_suffix(".json")?;
+            Some((format!("{ns}:{file}"), bytes.clone()))
+        })
+        .take(4096)
+        .collect();
+    if files.is_empty() {
+        return Ok(());
+    }
+    let mut recipes = Vec::new();
+    for (id, bytes) in files {
+        let Ok(json) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+            continue;
+        };
+        let Some(recipe) = recipe_from_json(vm, h, &id, &json)? else {
+            continue;
+        };
+        let holder = vm.alloc("net/minecraft/world/item/crafting/RecipeHolder")?;
+        let ident = vm.intern("net/minecraft/resources/Identifier", &id)?;
+        vm.set(holder, "#id", ident)?;
+        vm.set(holder, "#value", recipe)?;
+        recipes.push(holder);
+    }
+    if !recipes.is_empty() {
+        h.recipes = recipes;
+    }
+    Ok(())
+}
+
+fn worldgen_registries(kind: &str) -> &'static [&'static str] {
+    match kind {
+        "biome" => &["BIOME"],
+        "feature" | "configured_feature" => &["FEATURE", "CONFIGURED_FEATURE"],
+        "placed_feature" => &["PLACED_FEATURE"],
+        "structure" => &["STRUCTURE"],
+        "structure_set" => &["STRUCTURE_SET"],
+        "template_pool" => &["TEMPLATE_POOL"],
+        "processor_list" => &["PROCESSOR_LIST"],
+        "noise_settings" => &["NOISE_SETTINGS"],
+        "density_function" => &["DENSITY_FUNCTION"],
+        "carver" => &["CARVER"],
+        "noise" => &["NOISE"],
+        "world_preset" => &["WORLD_PRESET"],
+        "flat_level_generator_preset" => &["FLAT_LEVEL_GENERATOR_PRESET"],
+        "multi_noise_biome_source_parameter_list" => &["MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST"],
+        "block_state_provider" => &["BLOCK_STATE_PROVIDER"],
+        "material_condition" => &["MATERIAL_CONDITION_TYPE", "MATERIAL_CONDITION"],
+        "material_rule" => &["MATERIAL_RULE_TYPE", "MATERIAL_RULE"],
+        _ => &[],
+    }
+}
+
+fn worldgen_class(registry: &str) -> &'static str {
+    match registry {
+        "BIOME" => "net/minecraft/world/level/biome/Biome",
+        "FEATURE" | "CONFIGURED_FEATURE" => "net/minecraft/world/level/levelgen/feature/ConfiguredFeature",
+        "PLACED_FEATURE" => "net/minecraft/world/level/levelgen/placement/PlacedFeature",
+        "STRUCTURE" => "net/minecraft/world/level/levelgen/structure/Structure",
+        "STRUCTURE_SET" => "net/minecraft/world/level/levelgen/structure/StructureSet",
+        "TEMPLATE_POOL" => "net/minecraft/world/level/levelgen/structure/pools/StructureTemplatePool",
+        "PROCESSOR_LIST" => "net/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList",
+        "NOISE_SETTINGS" => "net/minecraft/world/level/levelgen/NoiseGeneratorSettings",
+        "DENSITY_FUNCTION" => "net/minecraft/world/level/levelgen/DensityFunction",
+        "WORLD_PRESET" => "net/minecraft/world/level/levelgen/presets/WorldPreset",
+        "FLAT_LEVEL_GENERATOR_PRESET" => "net/minecraft/world/level/levelgen/flat/FlatLevelGeneratorPreset",
+        _ => "java/lang/Object",
+    }
+}
+
+fn load_data_worldgen(h: &mut Host, vm: &mut Vm) -> Result<()> {
+    let old: Vec<String> = h.server.data_keys.iter().cloned().collect();
+    for key in old {
+        h.game.registered.remove(&key);
+    }
+    h.server.data_keys.clear();
+    let files: Vec<(String, String, String, Vec<u8>)> = h
+        .resources
+        .iter()
+        .filter_map(|(path, bytes)| {
+            let rest = path.strip_prefix("data/")?;
+            let (ns, tail) = rest.split_once('/')?;
+            let tail = tail.strip_prefix("worldgen/")?;
+            let (kind, file) = tail.split_once('/')?;
+            let file = file.strip_suffix(".json")?;
+            Some((
+                ns.to_owned(),
+                kind.to_owned(),
+                format!("{ns}:{file}"),
+                bytes.clone(),
+            ))
+        })
+        .take(4096)
+        .collect();
+    for (_, kind, id, bytes) in files {
+        let registries = worldgen_registries(&kind);
+        if registries.is_empty() {
+            continue;
+        }
+        let json = String::from_utf8_lossy(&bytes).into_owned();
+        let parsed_type = serde_json::from_slice::<serde_json::Value>(&bytes)
+            .ok()
+            .and_then(|json| json.get("type").and_then(|v| v.as_str()).map(json_id));
+        for registry in registries {
+            if h.game.registered.len() >= 4096 {
+                break;
+            }
+            let value = vm.named(worldgen_class(registry), &id)?;
+            let ident = vm.intern("net/minecraft/resources/Identifier", &id)?;
+            vm.set(value, "#id", ident)?;
+            let text = vm.string(&json)?;
+            vm.set(value, "#json", text)?;
+            if let Some(kind_type) = &parsed_type {
+                let type_ident = vm.intern("net/minecraft/resources/Identifier", kind_type)?;
+                vm.set(value, "#type", type_ident)?;
+            }
+            let key = format!("{registry}/{id}");
+            h.game.registered.insert(key.clone(), value);
+            h.server.data_keys.insert(key);
+        }
+    }
+    Ok(())
 }
 
 fn loot_builder_object(vm: &mut Vm, table: Value) -> Result<Value> {
@@ -1234,6 +1870,135 @@ fn class_has_method(vm: &Vm, kind: &str, name: &str) -> bool {
         .file(kind)
         .is_some_and(|file| file.methods.iter().any(|method| method.name == name))
 }
+
+fn find_override(vm: &Vm, class: &str, name: &str, descs: &[&str]) -> Option<Method> {
+    let mut current = class.to_owned();
+    for _ in 0..16 {
+        if current.is_empty()
+            || current.starts_with("net/minecraft/")
+            || current.starts_with("java/")
+        {
+            break;
+        }
+        let file = vm.classes.file(&current)?;
+        for desc in descs {
+            if file
+                .methods
+                .iter()
+                .any(|method| method.name == name && method.descriptor == *desc)
+            {
+                return Some(Method::new(&current, name, desc));
+            }
+        }
+        if file.super_name.is_empty() || file.super_name == "java/lang/Object" {
+            break;
+        }
+        current = file.super_name.clone();
+    }
+    None
+}
+
+fn state_block(vm: &Vm, state: Value) -> Option<Value> {
+    if state == Null {
+        return None;
+    }
+    let block = vm.obj(state).ok()?.get("#block")?;
+    (block != Null).then_some(block)
+}
+
+fn held_stack(vm: &mut Vm, p: Value) -> Result<Value> {
+    let inv = at(vm, p, "inventory")?;
+    let selected = at(vm, inv, "selected")
+        .ok()
+        .and_then(|v| v.int().ok())
+        .unwrap_or(0)
+        .clamp(0, 40) as usize;
+    let items = at(vm, inv, "#items")?;
+    let stack = vm
+        .obj(items)?
+        .elements
+        .get(selected)
+        .copied()
+        .unwrap_or(Null);
+    if stack == Null || stack == Void {
+        game::empty(vm)
+    } else {
+        Ok(stack)
+    }
+}
+
+fn entity_type_value(h: &Host, vm: &mut Vm, kind: &str) -> Result<Value> {
+    let kind = if kind.contains(':') {
+        kind.to_owned()
+    } else if kind.is_empty() {
+        "minecraft:pig".into()
+    } else {
+        format!("minecraft:{kind}")
+    };
+    if let Some(&value) = h.game.registered.get(&format!("ENTITY_TYPE/{kind}")) {
+        return Ok(value);
+    }
+    vm.intern(ENTITY_TYPE, &kind)
+}
+
+fn entity_type_id(vm: &Vm, value: Value) -> String {
+    if let Ok(text) = vm.text(value) {
+        if !text.is_empty() {
+            return text.to_owned();
+        }
+    }
+    vm.obj(value)
+        .ok()
+        .and_then(|obj| obj.get("#id").or_else(|| obj.get("#key")))
+        .and_then(|id| vm.text(id).ok())
+        .unwrap_or("minecraft:pig")
+        .to_owned()
+}
+
+const BLOCK_USE_ITEM_ON: &[&str] = &[
+    "(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;",
+];
+const BLOCK_USE_WITHOUT_ITEM: &[&str] = &[
+    "(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;",
+];
+const BLOCK_USE_OLD: &[&str] = &[
+    "(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;",
+];
+const BLOCK_ATTACK: &[&str] = &[
+    "(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;)V",
+];
+const BLOCK_PLAYER_WILL_DESTROY: &[&str] = &[
+    "(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/player/Player;)Lnet/minecraft/world/level/block/state/BlockState;",
+];
+const BLOCK_ON_PLACE: &[&str] = &[
+    "(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)V",
+];
+const BLOCK_AFFECT_REMOVAL: &[&str] = &[
+    "(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Z)V",
+];
+const BLOCK_TICK: &[&str] = &[
+    "(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V",
+];
+const BLOCK_SET_PLACED_BY: &[&str] = &[
+    "(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;)V",
+];
+const ITEM_USE: &[&str] = &[
+    "(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;",
+];
+const ITEM_USE_ON: &[&str] = &[
+    "(Lnet/minecraft/world/item/context/UseOnContext;)Lnet/minecraft/world/InteractionResult;",
+];
+const ITEM_INTERACT_LIVING: &[&str] = &[
+    "(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;",
+];
+const ENTITY_INTERACT: &[&str] = &[
+    "(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/InteractionResult;",
+    "(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;",
+];
+const ENTITY_HURT: &[&str] = &[
+    "(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z",
+    "(Lnet/minecraft/world/damagesource/DamageSource;F)Z",
+];
 
 fn join_future(h: &mut dyn Bindings, vm: &mut Vm, value: Value) -> Result<Value> {
     if value == Null || vm.kind(value).ok() != Some("java/util/concurrent/CompletableFuture") {
@@ -2435,10 +3200,18 @@ fn mixin_before(
                 }
                 "modify_arg" | "modify_variable" | "modify_constant" | "modify_receiver" => {
                     if value != Null {
-                        if current.is_empty() {
-                            current.push(value);
+                        let index = hook
+                            .params
+                            .iter()
+                            .find_map(|param| match param {
+                                MixinParam::Arg(index) => Some(*index),
+                                _ => None,
+                            })
+                            .unwrap_or(0);
+                        if index < current.len() {
+                            current[index] = value;
                         } else {
-                            current[0] = value;
+                            current.push(value);
                         }
                     }
                 }
@@ -2482,7 +3255,7 @@ fn mixin_after(
                 backend: backend.as_deref_mut().map(|b| &mut *b).unwrap_or(&mut null),
             };
             let (value, callback_value, cancelled) = if hook.injector == "inject" {
-                mixin_invoke(vm, &mut call, hook, target, &[], current)?
+                mixin_invoke(vm, &mut call, hook, target, args, current)?
             } else if hook.injector == "wrap_operation" {
                 let operation = vm.alloc("com/llamalad7/mixinextras/sugar/Operation")?;
                 vm.set(operation, "#result", current)?;
@@ -2571,14 +3344,20 @@ fn mixin_member_dispatch(
     }
 }
 
-fn server_mixin_event(vm: &mut Vm, h: &mut ServerCall, key: &str, target: Value) -> Result<()> {
+fn server_mixin_event(
+    vm: &mut Vm,
+    h: &mut ServerCall,
+    key: &str,
+    target: Value,
+    args: &[Value],
+) -> Result<()> {
     let hooks = h.server.mixin_hooks.get(key).cloned().unwrap_or_default();
     if hooks.is_empty() {
         return Ok(());
     }
     let mut cancel = false;
     for hook in hooks {
-        let (_, return_value, cancelled) = mixin_invoke(vm, h, &hook, target, &[], Null)?;
+        let (_, return_value, cancelled) = mixin_invoke(vm, h, &hook, target, args, Null)?;
         if cancelled {
             cancel = true;
         }
@@ -2673,12 +3452,12 @@ impl Runtime {
             let h = &mut call;
             let server = ensure_server(h, vm, dedicated)?;
             if phase == "stopping" {
-                server_mixin_event(vm, h, "server_stop_start", server)?;
+                server_mixin_event(vm, h, "server_stop_start", server, &[])?;
             }
             let key = format!("{LIFECYCLE}.{field}");
             server_event(vm, h, &key, &[server])?;
             if phase == "stopped" {
-                server_mixin_event(vm, h, "server_stop_end", server)?;
+                server_mixin_event(vm, h, "server_stop_end", server, &[])?;
                 h.server.active = false;
                 h.server.players.clear();
                 h.server.entities.clear();
@@ -2705,13 +3484,13 @@ impl Runtime {
                 h.server.tick += 1;
                 let tick = h.server.tick;
                 vm.set(server, "#tick", I(tick as i32))?;
-                server_mixin_event(vm, h, "server_tick_start", server)?;
+                server_mixin_event(vm, h, "server_tick_start", server, &[])?;
             }
             let field = if start { "START_SERVER_TICK" } else { "END_SERVER_TICK" };
             let key = format!("{TICK}.{field}");
             server_event(vm, h, &key, &[server])?;
             if !start {
-                server_mixin_event(vm, h, "server_tick_end", server)?;
+                server_mixin_event(vm, h, "server_tick_end", server, &[])?;
             }
             Ok(())
         };
@@ -2738,13 +3517,13 @@ impl Runtime {
             let server = ensure_server(h, vm, dedicated)?;
             let level = server_level(h, vm, server, dimension)?;
             if start {
-                server_mixin_event(vm, h, "level_tick_start", level)?;
+                server_mixin_event(vm, h, "level_tick_start", level, &[])?;
             }
             let field = if start { "START_LEVEL_TICK" } else { "END_LEVEL_TICK" };
             let key = format!("{TICK}.{field}");
             server_event(vm, h, &key, &[level])?;
             if !start {
-                server_mixin_event(vm, h, "level_tick_end", level)?;
+                server_mixin_event(vm, h, "level_tick_end", level, &[])?;
             }
             Ok(())
         };
@@ -2772,7 +3551,7 @@ impl Runtime {
             let level = server_level(h, vm, server, &info.dimension)?;
             let player = player_object(vm, h, info, server, level)?;
             let key = if start { "player_tick_start" } else { "player_tick_end" };
-            server_mixin_event(vm, h, key, player)?;
+            server_mixin_event(vm, h, key, player, &[])?;
             Ok(())
         };
         self.collect(&[])?;
@@ -2884,13 +3663,49 @@ impl Runtime {
             let hand = vm.intern(HAND, hand_name(hand))?;
             let pos_value = pos_object(vm, pos[0], pos[1], pos[2])?;
             let hit = hit_result_object(vm, pos_value, face, hit_location, inside)?;
-            if let Some((id, name)) = state {
-                let state = state_object(vm, h, Some((id, name)))?;
-                cache_state(vm, level, pos, state)?;
-                vm.set(pos_value, "#state", state)?;
+            let block_state = state_object(vm, h, state)?;
+            if state.is_some() {
+                cache_state(vm, level, pos, block_state)?;
             }
+            vm.set(pos_value, "#state", block_state)?;
             let key = format!("{USE_BLOCK}.EVENT");
-            call_interaction(h, vm, &key, &[p, level, hand, hit])?
+            let mut result = call_interaction(h, vm, &key, &[p, level, hand, hit])?;
+            if result == ServerInteractionResult::Pass {
+                if let Some(block) = state_block(vm, block_state) {
+                    let kind = vm.kind(block)?.to_owned();
+                    if let Some(method) = find_override(vm, &kind, "useItemOn", BLOCK_USE_ITEM_ON) {
+                        let stack = held_stack(vm, p)?;
+                        let value = vm.call(
+                            h,
+                            block,
+                            &method,
+                            &[stack, block_state, level, pos_value, p, hand, hit],
+                        )?;
+                        result = interaction_result(vm, value);
+                    } else if let Some(method) =
+                        find_override(vm, &kind, "useWithoutItem", BLOCK_USE_WITHOUT_ITEM)
+                    {
+                        let value = vm.call(
+                            h,
+                            block,
+                            &method,
+                            &[block_state, level, pos_value, p, hit],
+                        )?;
+                        result = interaction_result(vm, value);
+                    } else if let Some(method) =
+                        find_override(vm, &kind, "use", BLOCK_USE_OLD)
+                    {
+                        let value = vm.call(
+                            h,
+                            block,
+                            &method,
+                            &[block_state, level, pos_value, p, hand, hit],
+                        )?;
+                        result = interaction_result(vm, value);
+                    }
+                }
+            }
+            result
         };
         self.collect(&[])?;
         Ok(result)
@@ -2927,13 +3742,22 @@ impl Runtime {
             let hand = vm.intern(HAND, hand_name(hand))?;
             let pos_value = pos_object(vm, pos[0], pos[1], pos[2])?;
             let dir = vm.intern(DIRECTION, direction_from(face))?;
-            if let Some((id, name)) = state {
-                let state = state_object(vm, h, Some((id, name)))?;
-                cache_state(vm, level, pos, state)?;
-                vm.set(pos_value, "#state", state)?;
+            let block_state = state_object(vm, h, state)?;
+            if state.is_some() {
+                cache_state(vm, level, pos, block_state)?;
             }
+            vm.set(pos_value, "#state", block_state)?;
             let key = format!("{ATTACK_BLOCK}.EVENT");
-            call_interaction(h, vm, &key, &[p, level, hand, pos_value, dir])?
+            let mut result = call_interaction(h, vm, &key, &[p, level, hand, pos_value, dir])?;
+            if result == ServerInteractionResult::Pass {
+                if let Some(block) = state_block(vm, block_state) {
+                    let kind = vm.kind(block)?.to_owned();
+                    if let Some(method) = find_override(vm, &kind, "attack", BLOCK_ATTACK) {
+                        let _ = vm.call(h, block, &method, &[block_state, level, pos_value, p])?;
+                    }
+                }
+            }
+            result
         };
         self.collect(&[])?;
         Ok(result)
@@ -2977,7 +3801,20 @@ impl Runtime {
             }
             let hand = vm.intern(HAND, hand_name(hand))?;
             let key = format!("{USE_ITEM}.EVENT");
-            call_interaction(h, vm, &key, &[p, level, hand])?
+            let mut result = call_interaction(h, vm, &key, &[p, level, hand])?;
+            if result == ServerInteractionResult::Pass {
+                let stack = held_stack(vm, p)?;
+                if let Some(item) = vm.obj(stack).ok().and_then(|obj| obj.get("#item")) {
+                    if item != Null && item != Void {
+                        let kind = vm.kind(item)?.to_owned();
+                        if let Some(method) = find_override(vm, &kind, "use", ITEM_USE) {
+                            let value = vm.call(h, item, &method, &[level, p, hand])?;
+                            result = interaction_result(vm, value);
+                        }
+                    }
+                }
+            }
+            result
         };
         self.collect(&[])?;
         Ok(result)
@@ -3024,7 +3861,34 @@ impl Runtime {
             let loc = vec3_object(vm, 0.0, 0.0, 0.0)?; vm.set(hit, "#location", loc)?;
             set_intern(vm, hit, "#type", HIT_TYPE, "ENTITY")?;
             let key = format!("{USE_ENTITY}.EVENT");
-            call_interaction(h, vm, &key, &[p, level, hand, target, hit])?
+            let mut result = call_interaction(h, vm, &key, &[p, level, hand, target, hit])?;
+            if result == ServerInteractionResult::Pass {
+                let kind = vm.kind(target)?.to_owned();
+                if let Some(method) = find_override(vm, &kind, "interact", ENTITY_INTERACT) {
+                    let value = if method.desc.contains("Lnet/minecraft/world/phys/Vec3;") {
+                        let location = vec3_object(vm, 0.0, 0.0, 0.0)?;
+                        vm.call(h, target, &method, &[p, hand, location])?
+                    } else {
+                        vm.call(h, target, &method, &[p, hand])?
+                    };
+                    result = interaction_result(vm, value);
+                }
+            }
+            if result == ServerInteractionResult::Pass {
+                let stack = held_stack(vm, p)?;
+                if let Some(item) = vm.obj(stack).ok().and_then(|obj| obj.get("#item")) {
+                    if item != Null && item != Void {
+                        let kind = vm.kind(item)?.to_owned();
+                        if let Some(method) =
+                            find_override(vm, &kind, "interactLivingEntity", ITEM_INTERACT_LIVING)
+                        {
+                            let value = vm.call(h, item, &method, &[stack, p, target, hand])?;
+                            result = interaction_result(vm, value);
+                        }
+                    }
+                }
+            }
+            result
         };
         self.collect(&[])?;
         Ok(result)
@@ -3066,6 +3930,16 @@ impl Runtime {
                 if !value.boolean().unwrap_or(true) {
                     allow = false;
                     break;
+                }
+            }
+            if allow {
+                if let Some(block) = state_block(vm, state) {
+                    let kind = vm.kind(block)?.to_owned();
+                    if let Some(method) =
+                        find_override(vm, &kind, "playerWillDestroy", BLOCK_PLAYER_WILL_DESTROY)
+                    {
+                        let _ = vm.call(h, block, &method, &[level, pos_value, state, p])?;
+                    }
                 }
             }
             allow
@@ -3110,6 +3984,24 @@ impl Runtime {
             } else {
                 format!("{BLOCK_BREAK}.AFTER")
             };
+            if !canceled {
+                if let Some(block) = state_block(vm, state) {
+                    let kind = vm.kind(block)?.to_owned();
+                    if let Some(method) =
+                        find_override(vm, &kind, "affectNeighborsAfterRemoval", BLOCK_AFFECT_REMOVAL)
+                    {
+                        let _ = vm.call(h, block, &method, &[state, level, pos_value, I(0)])?;
+                    } else if let Some(method) = find_override(vm, &kind, "onRemove", BLOCK_ON_PLACE) {
+                        let air = state_object(vm, h, None)?;
+                        let _ = vm.call(
+                            h,
+                            block,
+                            &method,
+                            &[state, level, pos_value, air, I(0)],
+                        )?;
+                    }
+                }
+            }
             for handler in event_handlers(h, &key) {
                 vm.apply(h, handler, &[level, p, pos_value, state, be])?;
             }
@@ -3118,6 +4010,327 @@ impl Runtime {
         let _ = key;
         self.collect(&[])?;
         Ok(())
+    }
+
+    pub fn server_use_item_on_block(
+        &mut self,
+        player: &ServerPlayerInfo,
+        hand: &str,
+        stack: Option<&ServerStack>,
+        pos: [i32; 3],
+        face: &str,
+        hit_location: [f64; 3],
+        inside: bool,
+        state: Option<(&str, &str)>,
+    ) -> Result<ServerInteractionResult> {
+        self.server_use_item_on_block_with_host(
+            player,
+            hand,
+            stack,
+            pos,
+            face,
+            hit_location,
+            inside,
+            state,
+            &mut NullServerHost,
+        )
+    }
+
+    pub fn server_use_item_on_block_with_host(
+        &mut self,
+        player: &ServerPlayerInfo,
+        hand: &str,
+        stack: Option<&ServerStack>,
+        pos: [i32; 3],
+        face: &str,
+        hit_location: [f64; 3],
+        inside: bool,
+        state: Option<(&str, &str)>,
+        backend: &mut dyn ServerHost,
+    ) -> Result<ServerInteractionResult> {
+        self.vm.begin_callback()?;
+        let result = {
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let (vm, h) = (&mut self.vm, &mut call);
+            let dedicated = h.server.dedicated;
+            let server = ensure_server(h, vm, dedicated)?;
+            let level = server_level(h, vm, server, &player.dimension)?;
+            let p = player_object(vm, h, player, server, level)?;
+            if let Some(stack) = stack {
+                let inv = at(vm, p, "inventory")?;
+                let value = stack_object(vm, h, stack)?;
+                let selected = at(vm, inv, "selected")?.int()? as usize;
+                let slot = selected.min(40);
+                let items = at(vm, inv, "#items")?;
+                vm.obj_mut(items)?.elements[slot] = value;
+                let main = at(vm, inv, "items")?;
+                if slot < 36 {
+                    vm.obj_mut(main)?.elements[slot] = value;
+                }
+            }
+            let hand = vm.intern(HAND, hand_name(hand))?;
+            let pos_value = pos_object(vm, pos[0], pos[1], pos[2])?;
+            let hit = hit_result_object(vm, pos_value, face, hit_location, inside)?;
+            let block_state = state_object(vm, h, state)?;
+            if state.is_some() {
+                cache_state(vm, level, pos, block_state)?;
+            }
+            vm.set(pos_value, "#state", block_state)?;
+            let held = held_stack(vm, p)?;
+            let mut result = ServerInteractionResult::Pass;
+            if let Some(item) = vm.obj(held).ok().and_then(|obj| obj.get("#item")) {
+                if item != Null && item != Void {
+                    let kind = vm.kind(item)?.to_owned();
+                    if let Some(method) = find_override(vm, &kind, "useOn", ITEM_USE_ON) {
+                        let ctx = vm.alloc(USE_ON_CONTEXT)?;
+                        vm.set(ctx, "#level", level)?;
+                        vm.set(ctx, "#player", p)?;
+                        vm.set(ctx, "#hand", hand)?;
+                        vm.set(ctx, "#stack", held)?;
+                        vm.set(ctx, "#hit", hit)?;
+                        vm.set(ctx, "#pos", pos_value)?;
+                        let direction = vm.intern(DIRECTION, direction_from(face))?;
+                        vm.set(ctx, "#direction", direction)?;
+                        let location = vec3_object(vm, hit_location[0], hit_location[1], hit_location[2])?;
+                        vm.set(ctx, "#location", location)?;
+                        vm.set(ctx, "#inside", I(inside as i32))?;
+                        let value = vm.call(h, item, &method, &[ctx])?;
+                        result = interaction_result(vm, value);
+                    }
+                }
+            }
+            result
+        };
+        self.collect(&[])?;
+        Ok(result)
+    }
+
+    pub fn server_block_placed(
+        &mut self,
+        player: Option<&ServerPlayerInfo>,
+        dimension: &str,
+        pos: [i32; 3],
+        state: Option<(&str, &str)>,
+        old_state: Option<(&str, &str)>,
+        stack: Option<&ServerStack>,
+    ) -> Result<()> {
+        self.server_block_placed_with_host(
+            player,
+            dimension,
+            pos,
+            state,
+            old_state,
+            stack,
+            &mut NullServerHost,
+        )
+    }
+
+    pub fn server_block_placed_with_host(
+        &mut self,
+        player: Option<&ServerPlayerInfo>,
+        dimension: &str,
+        pos: [i32; 3],
+        state: Option<(&str, &str)>,
+        old_state: Option<(&str, &str)>,
+        stack: Option<&ServerStack>,
+        backend: &mut dyn ServerHost,
+    ) -> Result<()> {
+        self.vm.begin_callback()?;
+        {
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let (vm, h) = (&mut self.vm, &mut call);
+            let dedicated = h.server.dedicated;
+            let server = ensure_server(h, vm, dedicated)?;
+            let level = server_level(h, vm, server, dimension)?;
+            let p = match player {
+                Some(player) => player_object(vm, h, player, server, level)?,
+                None => Null,
+            };
+            let pos_value = pos_object(vm, pos[0], pos[1], pos[2])?;
+            let block_state = state_object(vm, h, state)?;
+            let old = state_object(vm, h, old_state)?;
+            if state.is_some() {
+                cache_state(vm, level, pos, block_state)?;
+            }
+            vm.set(pos_value, "#state", block_state)?;
+            let stack_value = match stack {
+                Some(stack) => stack_object(vm, h, stack)?,
+                None => game::empty(vm)?,
+            };
+            if let Some(block) = state_block(vm, block_state) {
+                let kind = vm.kind(block)?.to_owned();
+                if let Some(method) = find_override(vm, &kind, "onPlace", BLOCK_ON_PLACE) {
+                    let _ = vm.call(
+                        h,
+                        block,
+                        &method,
+                        &[block_state, level, pos_value, old, I(0)],
+                    )?;
+                }
+                if let Some(method) = find_override(vm, &kind, "setPlacedBy", BLOCK_SET_PLACED_BY) {
+                    let _ = vm.call(
+                        h,
+                        block,
+                        &method,
+                        &[level, pos_value, block_state, p, stack_value],
+                    )?;
+                }
+            }
+        }
+        self.collect(&[])?;
+        Ok(())
+    }
+
+    pub fn server_entity_registered(&self, kind: &str) -> bool {
+        let kind = if kind.contains(':') {
+            kind.to_owned()
+        } else {
+            format!("minecraft:{kind}")
+        };
+        self.host
+            .game
+            .registered
+            .get(&format!("ENTITY_TYPE/{kind}"))
+            .is_some_and(|value| {
+                self.vm
+                    .obj(*value)
+                    .ok()
+                    .and_then(|obj| obj.get("#factory"))
+                    .is_some()
+            })
+    }
+
+    pub fn server_entity_tick(&mut self, entity: &ServerEntityInfo, dimension: &str) -> Result<bool> {
+        self.server_entity_tick_with_host(entity, dimension, &mut NullServerHost)
+    }
+
+    pub fn server_entity_tick_with_host(
+        &mut self,
+        entity: &ServerEntityInfo,
+        dimension: &str,
+        backend: &mut dyn ServerHost,
+    ) -> Result<bool> {
+        self.vm.begin_callback()?;
+        let called = {
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let (vm, h) = (&mut self.vm, &mut call);
+            let dedicated = h.server.dedicated;
+            let server = ensure_server(h, vm, dedicated)?;
+            let level = server_level(h, vm, server, dimension)?;
+            let target = entity_object(vm, h, entity, server, level)?;
+            sync_entity_position(vm, h.backend, target)?;
+            let kind = vm.kind(target)?.to_owned();
+            let mut called = false;
+            if let Some(method) = find_override(vm, &kind, "tick", &["()V"]) {
+                let _ = vm.call(h, target, &method, &[])?;
+                called = true;
+            } else if let Some(method) = find_override(vm, &kind, "baseTick", &["()V"]) {
+                let _ = vm.call(h, target, &method, &[])?;
+                called = true;
+            }
+            called
+        };
+        self.collect(&[])?;
+        Ok(called)
+    }
+
+    pub fn server_entity_hurt(
+        &mut self,
+        entity: &ServerEntityInfo,
+        dimension: &str,
+        damage: &ServerDamage,
+        amount: f32,
+    ) -> Result<Option<bool>> {
+        self.server_entity_hurt_with_host(entity, dimension, damage, amount, &mut NullServerHost)
+    }
+
+    pub fn server_entity_hurt_with_host(
+        &mut self,
+        entity: &ServerEntityInfo,
+        dimension: &str,
+        damage: &ServerDamage,
+        amount: f32,
+        backend: &mut dyn ServerHost,
+    ) -> Result<Option<bool>> {
+        self.vm.begin_callback()?;
+        let result = {
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let (vm, h) = (&mut self.vm, &mut call);
+            let dedicated = h.server.dedicated;
+            let server = ensure_server(h, vm, dedicated)?;
+            let level = server_level(h, vm, server, dimension)?;
+            let victim = entity_object(vm, h, entity, server, level)?;
+            let source = damage_source_object(vm, h, damage, server, level)?;
+            let kind = vm.kind(victim)?.to_owned();
+            if let Some(method) = find_override(vm, &kind, "hurtServer", ENTITY_HURT) {
+                let value = vm.call(h, victim, &method, &[level, source, F(amount)])?;
+                Some(value.boolean().unwrap_or(true))
+            } else if let Some(method) = find_override(vm, &kind, "hurt", ENTITY_HURT) {
+                let value = if method.desc.contains("ServerLevel") {
+                    vm.call(h, victim, &method, &[level, source, F(amount)])?
+                } else {
+                    vm.call(h, victim, &method, &[source, F(amount)])?
+                };
+                Some(value.boolean().unwrap_or(true))
+            } else {
+                None
+            }
+        };
+        self.collect(&[])?;
+        Ok(result)
+    }
+
+    pub fn server_block_tick(
+        &mut self,
+        dimension: &str,
+        pos: [i32; 3],
+        state: Option<(&str, &str)>,
+        random: bool,
+    ) -> Result<bool> {
+        self.server_block_tick_with_host(dimension, pos, state, random, &mut NullServerHost)
+    }
+
+    pub fn server_block_tick_with_host(
+        &mut self,
+        dimension: &str,
+        pos: [i32; 3],
+        state: Option<(&str, &str)>,
+        random: bool,
+        backend: &mut dyn ServerHost,
+    ) -> Result<bool> {
+        self.vm.begin_callback()?;
+        let called = {
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let (vm, h) = (&mut self.vm, &mut call);
+            let dedicated = h.server.dedicated;
+            let server = ensure_server(h, vm, dedicated)?;
+            let level = server_level(h, vm, server, dimension)?;
+            let pos_value = pos_object(vm, pos[0], pos[1], pos[2])?;
+            let block_state = state_object(vm, h, state)?;
+            if state.is_some() {
+                cache_state(vm, level, pos, block_state)?;
+            }
+            vm.set(pos_value, "#state", block_state)?;
+            let mut called = false;
+            if let Some(block) = state_block(vm, block_state) {
+                let kind = vm.kind(block)?.to_owned();
+                let name = if random { "randomTick" } else { "tick" };
+                if let Some(method) = find_override(vm, &kind, name, BLOCK_TICK) {
+                    let random_source = vm.alloc("net/minecraft/util/RandomSource")?;
+                    vm.set(random_source, "#seed", J(0x1234_5678))?;
+                    let _ = vm.call(
+                        h,
+                        block,
+                        &method,
+                        &[block_state, level, pos_value, random_source],
+                    )?;
+                    called = true;
+                }
+            }
+            called
+        };
+        self.collect(&[])?;
+        Ok(called)
     }
 
     pub fn server_block_entity_event(
@@ -3345,11 +4558,29 @@ impl Runtime {
             let source = damage_source_object(vm, h, damage, server, level)?;
             let key = format!("{LIVING_EVENTS}.ALLOW_DAMAGE");
             let mut allow = true;
-            for handler in event_handlers(h, &key) {
-                let answer = vm.apply(h, handler, &[victim, source, F(amount)])?;
+            let kind = vm.kind(victim)?.to_owned();
+            if let Some(method) = find_override(vm, &kind, "hurtServer", ENTITY_HURT) {
+                let answer = vm.call(h, victim, &method, &[level, source, F(amount)])?;
                 if !answer.boolean().unwrap_or(true) {
                     allow = false;
-                    break;
+                }
+            } else if let Some(method) = find_override(vm, &kind, "hurt", ENTITY_HURT) {
+                let answer = if method.desc.contains("ServerLevel") {
+                    vm.call(h, victim, &method, &[level, source, F(amount)])?
+                } else {
+                    vm.call(h, victim, &method, &[source, F(amount)])?
+                };
+                if !answer.boolean().unwrap_or(true) {
+                    allow = false;
+                }
+            }
+            if allow {
+                for handler in event_handlers(h, &key) {
+                    let answer = vm.apply(h, handler, &[victim, source, F(amount)])?;
+                    if !answer.boolean().unwrap_or(true) {
+                        allow = false;
+                        break;
+                    }
                 }
             }
             allow
@@ -3795,6 +5026,8 @@ impl Runtime {
             let (vm, h) = (&mut self.vm, &mut call);
             let dedicated = h.server.dedicated;
             let server = ensure_server(h, vm, dedicated)?;
+            load_data_recipes(h, vm)?;
+            load_data_worldgen(h, vm)?;
             let manager = resource_manager_object(vm, "SERVER_DATA")?;
             for handler in event_handlers(h, &format!("{LIFECYCLE}.START_DATA_PACK_RELOAD")) {
                 vm.apply(h, handler, &[server, manager])?;
@@ -4384,6 +5617,30 @@ impl Runtime {
         backend.registry_sync(connection, phase)
     }
 
+    /// Whether this runtime registered any server configuration callback or
+    /// payload channel. The LAN handshake uses this to skip its game-thread
+    /// round trip when no Fabric mod listens.
+    pub fn server_config_listens(&self) -> bool {
+        !self.host.server.config_receivers.is_empty()
+            || !self.host.server.config_outgoing.is_empty()
+            || self
+                .host
+                .events
+                .keys()
+                .any(|key| key.starts_with(CONFIG_EVENTS))
+    }
+
+    /// Whether this runtime registered any server login callback or payload
+    /// channel.
+    pub fn server_login_listens(&self) -> bool {
+        !self.host.server.login_receivers.is_empty()
+            || self
+                .host
+                .events
+                .keys()
+                .any(|key| key.starts_with(LOGIN_EVENTS))
+    }
+
     pub fn server_receive(
         &mut self,
         id: &str,
@@ -4578,15 +5835,76 @@ pub(super) fn binding(
             };
             vm.intern("net/minecraft/core/Direction$Axis", axis)?
         }
-        (BLOCK, "builtInRegistryHolder", []) => {
+        (BLOCK | BLOCK_BEHAVIOUR, "builtInRegistryHolder", []) => {
             let holder = vm.alloc("net/minecraft/core/Holder$Reference")?;
             vm.set(holder, "#value", o)?;
             holder
         }
-        (BLOCK, "getName" | "getDescriptionId", []) => {
+        (BLOCK | BLOCK_BEHAVIOUR, "getName" | "getDescriptionId", []) => {
             let text = vm.text(o)?.to_owned();
             vm.named("net/minecraft/network/chat/MutableComponent", &text)?
         }
+        (BLOCK | BLOCK_BEHAVIOUR, "useItemOn" | "useWithoutItem" | "use", _) => {
+            vm.intern(INTERACTION_RESULT, "PASS")?
+        }
+        (
+            BLOCK | BLOCK_BEHAVIOUR,
+            "attack" | "onPlace" | "onRemove" | "neighborChanged" | "tick" | "randomTick"
+            | "entityInside" | "spawnAfterBreak" | "playerDestroy",
+            _,
+        ) => Void,
+        (BLOCK | BLOCK_BEHAVIOUR, "playerWillDestroy", [_, _, state, _]) => *state,
+        (BLOCK | BLOCK_BEHAVIOUR, "getStateForPlacement", _) => {
+            let state = state_object(vm, h, None)?;
+            state
+        }
+        (BLOCK | BLOCK_BEHAVIOUR, "asItem" | "getCloneItemStack", _) => {
+            let id = vm.obj(o).ok().and_then(|obj| obj.get("#id")).and_then(|v| vm.text(v).ok()).unwrap_or("").to_owned();
+            let item_id = if id.contains(':') { id } else { format!("minecraft:{id}") };
+            h.game.items.get(&item_id).copied().unwrap_or(vm.intern(ITEM, &item_id)?)
+        }
+        (BLOCK | BLOCK_BEHAVIOUR, "getShape" | "getCollisionShape" | "getOcclusionShape" | "getInteractionShape", _) => {
+            let shape = vm.alloc("net/minecraft/world/phys/shapes/VoxelShape")?;
+            let bounds = vm.sequence(LIST, &[])?;
+            vm.set(shape, "#bounds", bounds)?;
+            shape
+        }
+        (USE_ON_CONTEXT, "<init>", args) => {
+            if args.len() >= 5 {
+                vm.set(o, "#level", args[0])?;
+                vm.set(o, "#player", args[1])?;
+                vm.set(o, "#hand", args[2])?;
+                vm.set(o, "#stack", args[3])?;
+                vm.set(o, "#hit", args[4])?;
+            } else if args.len() >= 3 {
+                let p = args[0];
+                vm.set(o, "#player", p)?;
+                vm.set(o, "#level", at(vm, p, "level")?)?;
+                vm.set(o, "#hand", args[1])?;
+                vm.set(o, "#hit", args[2])?;
+                let stack = held_stack(vm, p)?;
+                vm.set(o, "#stack", stack)?;
+            }
+            let hit = at(vm, o, "#hit")?;
+            if hit != Null {
+                vm.set(o, "#pos", at(vm, hit, "#pos")?)?;
+                vm.set(o, "#direction", at(vm, hit, "#direction")?)?;
+                vm.set(o, "#location", at(vm, hit, "#location")?)?;
+                vm.set(o, "#inside", at(vm, hit, "#inside")?)?;
+            }
+            Void
+        }
+        (USE_ON_CONTEXT, "getLevel", []) => at(vm, o, "#level")?,
+        (USE_ON_CONTEXT, "getPlayer", []) => at(vm, o, "#player")?,
+        (USE_ON_CONTEXT, "getHand", []) => at(vm, o, "#hand")?,
+        (USE_ON_CONTEXT, "getItemInHand", []) => at(vm, o, "#stack")?,
+        (USE_ON_CONTEXT, "getClickedPos", []) => at(vm, o, "#pos")?,
+        (USE_ON_CONTEXT, "getClickedFace", []) => at(vm, o, "#direction")?,
+        (USE_ON_CONTEXT, "getClickLocation", []) => at(vm, o, "#location")?,
+        (USE_ON_CONTEXT, "isInside", []) => at(vm, o, "#inside")?,
+        (USE_ON_CONTEXT, "isSecondaryUseActive", []) => I(0),
+        (USE_ON_CONTEXT, "getRotation", []) => F(0.0),
+        (USE_ON_CONTEXT, "getHorizontalDirection", []) => vm.intern(DIRECTION, "NORTH")?,
         (STATE, "getBlock", []) => at(vm, o, "#block")?,
         (STATE, "is", [block]) => I((at(vm, o, "#block")? == *block) as i32),
         (STATE, "getBlockPos" | "getPos", []) => Null,
@@ -5102,19 +6420,17 @@ pub(super) fn binding(
             }
         }
         (ENTITY_TYPE, "create", [level, _]) => {
-            let kind = vm.text(o).unwrap_or("minecraft:pig").to_owned();
-            let entity = vm.alloc(ENTITY)?;
-            set_str(vm, entity, "#kind", &kind)?;
-            vm.set(entity, "#id", I(0))?;
-            vm.set(entity, "level", *level)?;
-            vm.set(entity, "#server", at(vm, *level, "#server")?)?;
+            let kind = entity_type_id(vm, o);
+            let info = ServerEntityInfo { id: 0, kind };
+            let server = at(vm, *level, "#server").unwrap_or(Null);
+            let entity = entity_object(vm, h, &info, server, *level)?;
             vm.set(entity, "#x", D(0.0))?;
             vm.set(entity, "#y", D(0.0))?;
             vm.set(entity, "#z", D(0.0))?;
             entity
         }
         (ENTITY_TYPE, "spawn", args) if args.len() >= 2 => {
-            let kind = vm.text(o).unwrap_or("minecraft:pig").to_owned();
+            let kind = entity_type_id(vm, o);
             let mut dimension = String::new();
             let mut position = [0.0, 0.0, 0.0];
             for arg in args {
@@ -5141,11 +6457,8 @@ pub(super) fn binding(
                     entity_object(vm, h, &info, server, level)?
                 }
             } else {
-                let entity = vm.alloc(ENTITY)?;
-                set_str(vm, entity, "#kind", &kind)?;
-                vm.set(entity, "#id", I(0))?;
-                vm.set(entity, "level", level)?;
-                vm.set(entity, "#server", server)?;
+                let info = ServerEntityInfo { id: 0, kind: kind.clone() };
+                let entity = entity_object(vm, h, &info, server, level)?;
                 vm.set(entity, "#x", D(position[0]))?;
                 vm.set(entity, "#y", D(position[1]))?;
                 vm.set(entity, "#z", D(position[2]))?;
@@ -5291,7 +6604,7 @@ pub(super) fn binding(
                 if h.server.config_sent.len() >= 64 {
                     return Err("send budget".into());
                 }
-                let connection = vm.obj(o)?.get("#connection").and_then(|v| v.int().ok()).unwrap_or(0) as u128;
+                let connection = connection_id(vm.obj(o)?.get("#connection"));
                 h.server.config_sent.push((connection, id.to_owned(), *payload));
                 return Ok(Some(Void));
             }
@@ -5501,7 +6814,7 @@ pub(super) fn binding(
             if h.server.config_sent.len() >= 64 {
                 return Err("send budget".into());
             }
-            let connection = vm.obj(*listener)?.get("#connection").and_then(|v| v.int().ok()).unwrap_or(0) as u128;
+            let connection = connection_id(vm.obj(*listener)?.get("#connection"));
             h.server.config_sent.push((connection, id.to_owned(), *payload));
             Void
         }
@@ -5516,7 +6829,7 @@ pub(super) fn binding(
                 vm.text(*target).ok().map(str::to_owned)
             };
             let channel = channel.unwrap_or_default();
-            let connection = vm.obj(*listener)?.get("#connection").and_then(|v| v.int().ok()).unwrap_or(0) as u128;
+            let connection = connection_id(vm.obj(*listener)?.get("#connection"));
             let host_ok = backend
                 .as_deref_mut()
                 .and_then(|backend| backend.config_can_send(connection, &channel));
@@ -5548,7 +6861,7 @@ pub(super) fn binding(
         (CONFIG_LISTENER, "isAcceptingMessages", []) => I(1),
         (CONFIG_LISTENER, "send", [packet]) => {
             if let Some(id) = vm.obj(*packet).ok().and_then(|obj| obj.get("#channel")).and_then(|v| vm.text(v).ok()).map(str::to_owned) {
-                let connection = vm.obj(o)?.get("#connection").and_then(|v| v.int().ok()).unwrap_or(0) as u128;
+                let connection = connection_id(vm.obj(o)?.get("#connection"));
                 let data = vm.obj(*packet).ok().and_then(|obj| obj.get("#data")).and_then(|v| vm.text(v).ok()).unwrap_or("").as_bytes().to_vec();
                 h.server.login_sent.push((connection, id, data));
             }
@@ -5565,7 +6878,7 @@ pub(super) fn binding(
                 return Err("foreign login channel".into());
             }
             let bytes = buf_bytes(vm, *buf).unwrap_or_default();
-            let connection = vm.obj(o)?.get("#connection").and_then(|v| v.int().ok()).unwrap_or(0) as u128;
+            let connection = connection_id(vm.obj(o)?.get("#connection"));
             if h.server.login_sent.len() >= 64 {
                 return Err("send budget".into());
             }
@@ -6086,8 +7399,176 @@ pub(super) fn binding(
         }
         (ENTITY | SERVER_PLAYER, "getType", []) => {
             let kind = vm.obj(o)?.get("#kind").and_then(|v| vm.text(v).ok()).unwrap_or("minecraft:pig").to_owned();
-            entity_type_object(vm, &kind)?
+            entity_type_value(h, vm, &kind)?
         }
+        (owner, "<init>", args)
+            if (owner == ENTITY || owner == LIVING_ENTITY || owner == "net/minecraft/world/entity/Mob" || owner == "net/minecraft/world/entity/PathfinderMob" || owner == "net/minecraft/world/entity/AgeableMob") && args.len() >= 2 =>
+        {
+            let type_value = args[0];
+            let level = args[1];
+            let kind = entity_type_id(vm, type_value);
+            vm.set(o, "#type", type_value)?;
+            let kind_value = vm.string(&kind)?;
+            vm.set(o, "#kind", kind_value)?;
+            vm.set(o, "level", level)?;
+            let server = at(vm, level, "#server").unwrap_or(Null);
+            vm.set(o, "#server", server)?;
+            if vm.obj(o)?.get("#id").is_none() {
+                vm.set(o, "#id", I(0))?;
+            }
+            if vm.obj(o)?.get("#x").is_none() {
+                vm.set(o, "#x", D(0.0))?;
+                vm.set(o, "#y", D(0.0))?;
+                vm.set(o, "#z", D(0.0))?;
+                vm.set(o, "#yaw", F(0.0))?;
+                vm.set(o, "#pitch", F(0.0))?;
+                vm.set(o, "#vx", D(0.0))?;
+                vm.set(o, "#vy", D(0.0))?;
+                vm.set(o, "#vz", D(0.0))?;
+                vm.set(o, "#air", I(300))?;
+                vm.set(o, "#health", F(20.0))?;
+                vm.set(o, "#maxHealth", F(20.0))?;
+            }
+            Void
+        }
+        (ENTITY | SERVER_PLAYER | LIVING_ENTITY, "getX", []) => {
+            D(vm.obj(o)?.get("#x").and_then(|v| v.double().ok()).unwrap_or(0.0))
+        }
+        (ENTITY | SERVER_PLAYER | LIVING_ENTITY, "getY", []) => {
+            D(vm.obj(o)?.get("#y").and_then(|v| v.double().ok()).unwrap_or(0.0))
+        }
+        (ENTITY | SERVER_PLAYER | LIVING_ENTITY, "getZ", []) => {
+            D(vm.obj(o)?.get("#z").and_then(|v| v.double().ok()).unwrap_or(0.0))
+        }
+        (ENTITY | SERVER_PLAYER | LIVING_ENTITY, "getEyeY", []) => {
+            D(vm.obj(o)?.get("#y").and_then(|v| v.double().ok()).unwrap_or(0.0) + 1.62)
+        }
+        (ENTITY | SERVER_PLAYER | LIVING_ENTITY, "position", []) => {
+            let x = vm.obj(o)?.get("#x").and_then(|v| v.double().ok()).unwrap_or(0.0);
+            let y = vm.obj(o)?.get("#y").and_then(|v| v.double().ok()).unwrap_or(0.0);
+            let z = vm.obj(o)?.get("#z").and_then(|v| v.double().ok()).unwrap_or(0.0);
+            vec3_object(vm, x, y, z)?
+        }
+        (ENTITY | SERVER_PLAYER | LIVING_ENTITY, "getEyePosition", []) => {
+            let x = vm.obj(o)?.get("#x").and_then(|v| v.double().ok()).unwrap_or(0.0);
+            let y = vm.obj(o)?.get("#y").and_then(|v| v.double().ok()).unwrap_or(0.0) + 1.62;
+            let z = vm.obj(o)?.get("#z").and_then(|v| v.double().ok()).unwrap_or(0.0);
+            vec3_object(vm, x, y, z)?
+        }
+        (ENTITY | SERVER_PLAYER | LIVING_ENTITY, "blockPosition", []) => {
+            let x = vm.obj(o)?.get("#x").and_then(|v| v.double().ok()).unwrap_or(0.0).floor() as i32;
+            let y = vm.obj(o)?.get("#y").and_then(|v| v.double().ok()).unwrap_or(0.0).floor() as i32;
+            let z = vm.obj(o)?.get("#z").and_then(|v| v.double().ok()).unwrap_or(0.0).floor() as i32;
+            pos_object(vm, x, y, z)?
+        }
+        (ENTITY | SERVER_PLAYER | LIVING_ENTITY, "setPos", [x, y, z]) => {
+            vm.set(o, "#x", D(x.double().unwrap_or(0.0)))?;
+            vm.set(o, "#y", D(y.double().unwrap_or(0.0)))?;
+            vm.set(o, "#z", D(z.double().unwrap_or(0.0)))?;
+            Void
+        }
+        (ENTITY | SERVER_PLAYER | LIVING_ENTITY, "setPos", [vec]) => {
+            vm.set(o, "#x", D(at(vm, *vec, "x")?.double().unwrap_or(0.0)))?;
+            vm.set(o, "#y", D(at(vm, *vec, "y")?.double().unwrap_or(0.0)))?;
+            vm.set(o, "#z", D(at(vm, *vec, "z")?.double().unwrap_or(0.0)))?;
+            Void
+        }
+        (ENTITY | SERVER_PLAYER | LIVING_ENTITY, "setPosRaw", [x, y, z]) => {
+            vm.set(o, "#x", D(x.double().unwrap_or(0.0)))?;
+            vm.set(o, "#y", D(y.double().unwrap_or(0.0)))?;
+            vm.set(o, "#z", D(z.double().unwrap_or(0.0)))?;
+            Void
+        }
+        (ENTITY | SERVER_PLAYER | LIVING_ENTITY, "getYRot", []) => at(vm, o, "#yaw")?,
+        (ENTITY | SERVER_PLAYER | LIVING_ENTITY, "getXRot", []) => at(vm, o, "#pitch")?,
+        (ENTITY | SERVER_PLAYER | LIVING_ENTITY, "setYRot", [value]) => {
+            vm.set(o, "#yaw", F(value.float().unwrap_or(0.0)))?;
+            Void
+        }
+        (ENTITY | SERVER_PLAYER | LIVING_ENTITY, "setXRot", [value]) => {
+            vm.set(o, "#pitch", F(value.float().unwrap_or(0.0)))?;
+            Void
+        }
+        (ENTITY | SERVER_PLAYER | LIVING_ENTITY, "getYHeadRot", []) => at(vm, o, "#yaw")?,
+        (ENTITY | SERVER_PLAYER | LIVING_ENTITY, "setYHeadRot", [value]) => {
+            vm.set(o, "#yaw", F(value.float().unwrap_or(0.0)))?;
+            Void
+        }
+        (ENTITY | SERVER_PLAYER | LIVING_ENTITY, "getDeltaMovement", []) => {
+            let x = vm.obj(o)?.get("#vx").and_then(|v| v.double().ok()).unwrap_or(0.0);
+            let y = vm.obj(o)?.get("#vy").and_then(|v| v.double().ok()).unwrap_or(0.0);
+            let z = vm.obj(o)?.get("#vz").and_then(|v| v.double().ok()).unwrap_or(0.0);
+            vec3_object(vm, x, y, z)?
+        }
+        (ENTITY | SERVER_PLAYER | LIVING_ENTITY, "setDeltaMovement", [x, y, z]) => {
+            vm.set(o, "#vx", D(x.double().unwrap_or(0.0)))?;
+            vm.set(o, "#vy", D(y.double().unwrap_or(0.0)))?;
+            vm.set(o, "#vz", D(z.double().unwrap_or(0.0)))?;
+            Void
+        }
+        (ENTITY | SERVER_PLAYER | LIVING_ENTITY, "setDeltaMovement", [vec]) => {
+            vm.set(o, "#vx", D(at(vm, *vec, "x")?.double().unwrap_or(0.0)))?;
+            vm.set(o, "#vy", D(at(vm, *vec, "y")?.double().unwrap_or(0.0)))?;
+            vm.set(o, "#vz", D(at(vm, *vec, "z")?.double().unwrap_or(0.0)))?;
+            Void
+        }
+        (ENTITY | SERVER_PLAYER | LIVING_ENTITY, "isPickable" | "isPushable" | "isInWater" | "isOnFire" | "isEffectiveAi", []) => I(1),
+        (ENTITY | SERVER_PLAYER | LIVING_ENTITY, "isPassenger" | "isVehicle", []) => I(0),
+        (ENTITY | SERVER_PLAYER | LIVING_ENTITY, "getAirSupply", []) => at(vm, o, "#air")?,
+        (ENTITY | SERVER_PLAYER | LIVING_ENTITY, "setAirSupply", [value]) => {
+            vm.set(o, "#air", I(value.int().unwrap_or(300)))?;
+            Void
+        }
+        (ENTITY | SERVER_PLAYER | LIVING_ENTITY, "getHealth", []) => at(vm, o, "#health")?,
+        (ENTITY | SERVER_PLAYER | LIVING_ENTITY, "getMaxHealth", []) => at(vm, o, "#maxHealth")?,
+        (ENTITY | SERVER_PLAYER | LIVING_ENTITY, "setHealth", [value]) => {
+            vm.set(o, "#health", F(value.float().unwrap_or(20.0)))?;
+            Void
+        }
+        (ENTITY | SERVER_PLAYER | LIVING_ENTITY, "getName" | "getDisplayName", []) => {
+            let name = vm.obj(o)?.get("#name").and_then(|v| vm.text(v).ok()).unwrap_or("entity").to_owned();
+            vm.named("net/minecraft/network/chat/MutableComponent", &name)?
+        }
+        (ENTITY | SERVER_PLAYER | LIVING_ENTITY, "getUUID", []) => {
+            let uuid = vm.obj(o)?.get("#uuid").and_then(|v| vm.text(v).ok()).map(str::to_owned)
+                .unwrap_or_else(|| format!("{:032x}", vm.obj(o).ok().and_then(|obj| obj.get("#id")).and_then(|v| v.int().ok()).unwrap_or(0) as u32));
+            vm.intern("java/util/UUID", &uuid)?
+        }
+        (ENTITY | SERVER_PLAYER | LIVING_ENTITY, "getStringUUID", []) => {
+            let uuid = vm.obj(o)?.get("#uuid").and_then(|v| vm.text(v).ok()).map(str::to_owned)
+                .unwrap_or_else(|| format!("{:032x}", vm.obj(o).ok().and_then(|obj| obj.get("#id")).and_then(|v| v.int().ok()).unwrap_or(0) as u32));
+            vm.string(&uuid)?
+        }
+        (ENTITY | SERVER_PLAYER | LIVING_ENTITY, "getDirection" | "getMotionDirection", []) => {
+            let yaw = vm.obj(o)?.get("#yaw").and_then(|v| v.float().ok()).unwrap_or(0.0);
+            let dir = match ((yaw % 360.0 + 360.0) % 360.0) {
+                a if (45.0..135.0).contains(&a) => "EAST",
+                a if (135.0..225.0).contains(&a) => "SOUTH",
+                a if (225.0..315.0).contains(&a) => "WEST",
+                _ => "NORTH",
+            };
+            vm.intern(DIRECTION, dir)?
+        }
+        (ENTITY | SERVER_PLAYER | LIVING_ENTITY, "getBoundingBox", []) => {
+            let x = vm.obj(o)?.get("#x").and_then(|v| v.double().ok()).unwrap_or(0.0);
+            let y = vm.obj(o)?.get("#y").and_then(|v| v.double().ok()).unwrap_or(0.0);
+            let z = vm.obj(o)?.get("#z").and_then(|v| v.double().ok()).unwrap_or(0.0);
+            let box_value = vm.alloc(AABB)?;
+            vm.set(box_value, "minX", D(x - 0.3))?;
+            vm.set(box_value, "minY", D(y))?;
+            vm.set(box_value, "minZ", D(z - 0.3))?;
+            vm.set(box_value, "maxX", D(x + 0.3))?;
+            vm.set(box_value, "maxY", D(y + 1.8))?;
+            vm.set(box_value, "maxZ", D(z + 0.3))?;
+            box_value
+        }
+        (ENTITY | SERVER_PLAYER | LIVING_ENTITY, "tick" | "baseTick", _) => Void,
+        (ENTITY | SERVER_PLAYER | LIVING_ENTITY, "hurt" | "hurtServer", _) => I(1),
+        (ENTITY | SERVER_PLAYER | LIVING_ENTITY, "interact", _) => vm.intern(INTERACTION_RESULT, "PASS")?,
+        (ENTITY | SERVER_PLAYER | LIVING_ENTITY, "getPassengers", []) => vm.sequence(LIST, &[])?,
+        (ENTITY | SERVER_PLAYER | LIVING_ENTITY, "getFirstPassenger" | "getControllingPassenger" | "getRootVehicle", []) => Null,
+        (ENTITY | SERVER_PLAYER | LIVING_ENTITY, "startRiding", _) => I(0),
+        (ENTITY | SERVER_PLAYER | LIVING_ENTITY, "stopRiding" | "ejectPassengers", _) => Void,
         (ENTITY | SERVER_PLAYER, "getLevel" | "level", []) => at(vm, o, "level")?,
         (ENTITY | SERVER_PLAYER, "getServer", []) => at(vm, o, "#server")?,
         (ENTITY | SERVER_PLAYER, "getBbWidth", []) => F(0.6),
@@ -6440,7 +7921,21 @@ pub(super) fn binding(
         }
         (LOOT_TABLE, "getPools", []) => at(vm, o, "#pools")?,
         (LOOT_TABLE, "getParamSet", []) => vm.alloc("net/minecraft/world/level/storage/loot/parameters/LootTableParamSet")?,
-        (LOOT_TABLE, "getRandomItems" | "getRandomItemsRaw", _) => vm.sequence(LIST, &[])?,
+        (LOOT_TABLE, "getRandomItems" | "getRandomItemsRaw", args) => {
+            let stacks = loot_table_roll(vm, h, o)?;
+            if let Some(consumer) = args
+                .last()
+                .copied()
+                .filter(|value| vm.obj(*value).ok().is_some_and(|obj| obj.lambda.is_some()))
+            {
+                for stack in stacks {
+                    vm.apply(h, consumer, &[stack])?;
+                }
+                Void
+            } else {
+                vm.sequence(LIST, &stacks)?
+            }
+        }
         (LOOT_TABLE, "toString", []) => {
             let id = vm.obj(o)?.get("#id").unwrap_or(Null);
             if id == Null { vm.string("LootTable")? } else { vm.string(&format!("LootTable[{}]", vm.text(id)?))? }
@@ -6466,20 +7961,65 @@ pub(super) fn binding(
         }
         (LOOT_TABLE_BUILDER, "copyPool" | "copyPoolUnsafe" | "setParamSet", _) => o,
         (REGISTRY_ACCESS, "registryOrThrow" | "registry" | "lookupOrThrow" | "lookup", [key]) => {
-            let name = vm.text(*key).unwrap_or("").to_owned();
-            let registry = if name.contains("loot_table") {
-                "LOOT_TABLE"
-            } else if name.contains("item") {
-                "ITEM"
-            } else if name.contains("block") {
-                "BLOCK"
+            let name = registry_access_name(vm, *key);
+            let registry = vm.named(REGISTRY, &name)?;
+            if n == "lookup" {
+                let optional = vm.alloc("java/util/Optional")?;
+                let known = name == "ITEM"
+                    || name == "BLOCK"
+                    || name == "LOOT_TABLE"
+                    || h.game.registry.contains_key(&name)
+                    || h.game
+                        .registered
+                        .keys()
+                        .any(|entry| entry.starts_with(&format!("{name}/")));
+                if known {
+                    vm.set(optional, "#some", registry)?;
+                }
+                optional
             } else {
-                "OBJECT"
-            };
-            vm.named(REGISTRY, registry)?
+                registry
+            }
         }
-        (REGISTRY_ACCESS, "allRegistriesAccess", []) | (REGISTRY_ACCESS, "allRegistries", []) => {
-            vm.sequence(LIST, &[])?
+        (REGISTRY_ACCESS, "allRegistriesAccess" | "allRegistries" | "registries", []) => {
+            let mut names: Vec<String> = h
+                .game
+                .registered
+                .keys()
+                .filter_map(|key| key.split_once('/').map(|(registry, _)| registry.to_owned()))
+                .collect();
+            names.sort();
+            names.dedup();
+            let mut entries = Vec::new();
+            for name in names {
+                let key = vm.named("net/minecraft/resources/ResourceKey", &registry_path(&name))?;
+                let ident = vm.intern("net/minecraft/resources/Identifier", &registry_path(&name))?;
+                vm.set(key, "#id", ident)?;
+                let value = vm.named(REGISTRY, &name)?;
+                let entry = vm.alloc("net/minecraft/core/RegistryAccess$RegistryEntry")?;
+                vm.set(entry, "#key", key)?;
+                vm.set(entry, "#value", value)?;
+                entries.push(entry);
+            }
+            vm.sequence("java/util/stream/Stream", &entries)?
+        }
+        (REGISTRY_ACCESS, "listRegistryKeys", []) => {
+            let mut names: Vec<String> = h
+                .game
+                .registered
+                .keys()
+                .filter_map(|key| key.split_once('/').map(|(registry, _)| registry.to_owned()))
+                .collect();
+            names.sort();
+            names.dedup();
+            let mut keys = Vec::new();
+            for name in names {
+                let key = vm.named("net/minecraft/resources/ResourceKey", &registry_path(&name))?;
+                let ident = vm.intern("net/minecraft/resources/Identifier", &registry_path(&name))?;
+                vm.set(key, "#id", ident)?;
+                keys.push(key);
+            }
+            vm.sequence("java/util/stream/Stream", &keys)?
         }
         (RESOURCE_MANAGER_HELPER, "get", [pack_type]) => {
             let helper = vm.alloc(RESOURCE_MANAGER_HELPER)?;

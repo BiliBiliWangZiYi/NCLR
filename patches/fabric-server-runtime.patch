@@ -1,5 +1,5 @@
 diff --git a/crates/horizon-client/src/game/entities/entity.rs b/crates/horizon-client/src/game/entities/entity.rs
-index 7c5abdcb..66a31be7 100644
+index 7c5abdc..66a31be 100644
 --- a/crates/horizon-client/src/game/entities/entity.rs
 +++ b/crates/horizon-client/src/game/entities/entity.rs
 @@ -1438,6 +1438,7 @@ macro_rules! damage_level_of {
@@ -27,7 +27,7 @@ index 7c5abdcb..66a31be7 100644
  }
  pub(super) use damage_level_of;
 diff --git a/crates/horizon-client/src/game/mobs/creatures/borrowed_tick.rs b/crates/horizon-client/src/game/mobs/creatures/borrowed_tick.rs
-index 8e4292ba..8cd158f5 100644
+index 8e4292b..8cd158f 100644
 --- a/crates/horizon-client/src/game/mobs/creatures/borrowed_tick.rs
 +++ b/crates/horizon-client/src/game/mobs/creatures/borrowed_tick.rs
 @@ -243,7 +243,8 @@ impl Game<'_> {
@@ -41,7 +41,7 @@ index 8e4292ba..8cd158f5 100644
                  // Vanilla's goals and sensors scan every player of the level
                  // (`mobs/level_players.rs`): with two players or more, each
 diff --git a/crates/horizon-client/src/game/mobs/creatures/death_tail.rs b/crates/horizon-client/src/game/mobs/creatures/death_tail.rs
-index c8b0382a..fa16123c 100644
+index c8b0382..fa16123 100644
 --- a/crates/horizon-client/src/game/mobs/creatures/death_tail.rs
 +++ b/crates/horizon-client/src/game/mobs/creatures/death_tail.rs
 @@ -19,7 +19,9 @@ impl Game<'_> {
@@ -56,7 +56,7 @@ index c8b0382a..fa16123c 100644
          }
          let (damage_type, attacker) = source.unwrap_or(("minecraft:generic", 0));
 diff --git a/crates/horizon-client/src/game/mobs/creatures/mod.rs b/crates/horizon-client/src/game/mobs/creatures/mod.rs
-index 42090d95..91babdca 100644
+index 42090d9..91babdc 100644
 --- a/crates/horizon-client/src/game/mobs/creatures/mod.rs
 +++ b/crates/horizon-client/src/game/mobs/creatures/mod.rs
 @@ -2385,6 +2385,7 @@ impl Game<'_> {
@@ -68,7 +68,7 @@ index 42090d95..91babdca 100644
                  if let Some(att_idx) = causing_mob_idx
                      && let Ok([t, att]) = self.mobs.get_disjoint_mut([target_idx, att_idx])
 diff --git a/crates/horizon-client/src/game/mobs/dragon.rs b/crates/horizon-client/src/game/mobs/dragon.rs
-index 0cdf7b0c..babdb02e 100644
+index 0cdf7b0..babdb02 100644
 --- a/crates/horizon-client/src/game/mobs/dragon.rs
 +++ b/crates/horizon-client/src/game/mobs/dragon.rs
 @@ -2444,7 +2444,9 @@ impl Game<'_> {
@@ -84,10 +84,10 @@ index 0cdf7b0c..babdb02e 100644
          }
 diff --git a/crates/horizon-client/src/game/modding/fabric_server.rs b/crates/horizon-client/src/game/modding/fabric_server.rs
 new file mode 100644
-index 00000000..9cb61948
+index 0000000..fdd56e5
 --- /dev/null
 +++ b/crates/horizon-client/src/game/modding/fabric_server.rs
-@@ -0,0 +1,2908 @@
+@@ -0,0 +1,3184 @@
 +//! Server-side Fabric runtime bridge. Guest code stays inside the bounded
 +//! runtime crate; this module converts Horizon's native server hooks into the
 +//! subset of Fabric API events, commands and payloads it can observe.
@@ -269,6 +269,29 @@ index 00000000..9cb61948
 +        None
 +    }
 +
++    fn use_item_on_block(
++        session: &mut ServerSession, host: &mut dyn ServerHost,
++        player: &ServerPlayerInfo,
++        hand: &str,
++        stack: Option<&ServerStack>,
++        pos: [i32; 3],
++        face: &str,
++        hit_location: [f64; 3],
++        inside: bool,
++        state: Option<(&str, &str)>,
++    ) -> Option<ServerInteractionResult> {
++        for rt in &mut session.mods {
++            match rt.server_use_item_on_block_with_host(
++                player, hand, stack, pos, face, hit_location, inside, state, &mut *host,
++            ) {
++                Ok(ServerInteractionResult::Pass) => {}
++                Ok(result) => return Some(result),
++                Err(error) => log::warn!("Fabric Item.useOn: {error}"),
++            }
++        }
++        None
++    }
++
 +    fn use_entity(
 +        session: &mut ServerSession, host: &mut dyn ServerHost,
 +        player: &ServerPlayerInfo,
@@ -284,6 +307,39 @@ index 00000000..9cb61948
 +            }
 +        }
 +        None
++    }
++
++    fn block_placed(
++        session: &mut ServerSession, host: &mut dyn ServerHost,
++        player: Option<&ServerPlayerInfo>,
++        dimension: &str,
++        pos: [i32; 3],
++        state: Option<(&str, &str)>,
++        old_state: Option<(&str, &str)>,
++        stack: Option<&ServerStack>,
++    ) {
++        for rt in &mut session.mods {
++            if let Err(error) = rt.server_block_placed_with_host(
++                player, dimension, pos, state, old_state, stack, &mut *host,
++            ) {
++                log::warn!("Fabric Block placement: {error}");
++            }
++        }
++    }
++
++    fn entity_tick(
++        session: &mut ServerSession, host: &mut dyn ServerHost,
++        entity: &ServerEntityInfo,
++        dimension: &str,
++    ) {
++        for rt in &mut session.mods {
++            if !rt.server_entity_registered(&entity.kind) {
++                continue;
++            }
++            if let Err(error) = rt.server_entity_tick_with_host(entity, dimension, &mut *host) {
++                log::warn!("Fabric Entity.tick: {error}");
++            }
++        }
 +    }
 +
 +    fn block_break_before(
@@ -1637,6 +1693,7 @@ index 00000000..9cb61948
 +            FabricServer::lifecycle(session, host, "starting", dedicated)
 +        });
 +        self.fabric_send_outgoing();
++        self.answer_fabric_handshakes();
 +    }
 +
 +    pub(in crate::game) fn fabric_server_started(&mut self, dedicated: bool) {
@@ -1656,6 +1713,7 @@ index 00000000..9cb61948
 +            });
 +        }
 +        self.fabric_send_outgoing();
++        self.answer_fabric_handshakes();
 +    }
 +
 +    pub(in crate::game) fn fabric_server_stopping(&mut self, dedicated: bool) {
@@ -1825,6 +1883,97 @@ index 00000000..9cb61948
 +            .flatten();
 +        self.fabric_send_outgoing();
 +        result.and_then(fabric_result)
++    }
++
++    pub(in crate::game) fn fabric_use_item_on_block_hook(
++        &mut self,
++        hit: &Hit,
++        hand: Hand,
++        stack: &ItemStack,
++    ) -> Option<mod_api::InteractionResult> {
++        if self.remote.is_some() {
++            return None;
++        }
++        self.fabric_ensure();
++        let info = self.fabric_acting_hook_info()?;
++        let snapshot = stack_snapshot(stack);
++        let state = self.world.block(hit.pos[0], hit.pos[1], hit.pos[2]);
++        let names = self.fabric_state_names(state);
++        let state_ref = names.as_ref().map(|(a, b)| (a.as_str(), b.as_str()));
++        let result = self
++            .fabric_with_host(|host, session| {
++                FabricServer::use_item_on_block(
++                    session,
++                    host,
++                    &info,
++                    hand_name(hand),
++                    Some(&snapshot),
++                    hit.pos,
++                    face_name(hit.face),
++                    hit.point,
++                    hit.inside,
++                    state_ref,
++                )
++            })
++            .flatten();
++        self.fabric_send_outgoing();
++        result.and_then(fabric_result)
++    }
++
++    pub(in crate::game) fn fabric_block_placed_hook(
++        &mut self,
++        stack: &ItemStack,
++        placer: Option<mod_api::PlayerRef>,
++        pos: BlockPos,
++    ) {
++        if self.remote.is_some() {
++            return;
++        }
++        self.fabric_ensure();
++        let Some(info) = placer
++            .map(|player| self.fabric_player_ref_info(player))
++            .or_else(|| self.fabric_acting_hook_info())
++        else {
++            return;
++        };
++        let state = self.world.block(pos.x, pos.y, pos.z);
++        let names = self.fabric_state_names(state);
++        let state_ref = names.as_ref().map(|(a, b)| (a.as_str(), b.as_str()));
++        let snapshot = stack_snapshot(stack);
++        let dimension = self.dim.id().to_owned();
++        let _ = self.fabric_with_host(|host, session| {
++            FabricServer::block_placed(
++                session,
++                host,
++                Some(&info),
++                &dimension,
++                [pos.x, pos.y, pos.z],
++                state_ref,
++                None,
++                Some(&snapshot),
++            )
++        });
++        self.fabric_send_outgoing();
++    }
++
++    pub(in crate::game) fn fabric_entity_tick_hook(
++        &mut self,
++        dimension: &str,
++        entity: u32,
++        kind: &str,
++    ) {
++        if self.remote.is_some() {
++            return;
++        }
++        self.fabric_ensure();
++        let info = ServerEntityInfo {
++            id: entity as i32,
++            kind: kind.to_owned(),
++        };
++        let _ = self.fabric_with_host(|host, session| {
++            FabricServer::entity_tick(session, host, &info, dimension)
++        });
++        self.fabric_send_outgoing();
 +    }
 +
 +    pub(in crate::game) fn fabric_use_entity_hook(
@@ -2585,6 +2734,131 @@ index 00000000..9cb61948
 +        }
 +    }
 +
++    fn fabric_handshake_outgoing(
++        connection: u128,
++        packets: Vec<ServerOutgoing>,
++    ) -> Vec<horizon_client::lan::fabric_handshake::Outgoing> {
++        packets
++            .into_iter()
++            .filter(|packet| packet.player == connection)
++            .map(|packet| horizon_client::lan::fabric_handshake::Outgoing {
++                channel: packet.channel,
++                data: packet.data,
++            })
++            .collect()
++    }
++
++    /// Whether the loaded server session listens to Fabric login/configuration
++    /// callbacks. Read when a LAN host is built so the connection thread sees the
++    /// listeners before the first tick runs.
++    pub(in crate::game) fn fabric_handshake_listen_flags(&mut self) -> (bool, bool) {
++        self.fabric_ensure();
++        let session = self.fabric_server.session.borrow();
++        session
++            .as_ref()
++            .map(|session| {
++                (
++                    session.mods.iter().any(|rt| rt.server_config_listens()),
++                    session.mods.iter().any(|rt| rt.server_login_listens()),
++                )
++            })
++            .unwrap_or((false, false))
++    }
++
++    /// Answer the Fabric login/configuration callbacks that connection threads
++    /// queued for this tick. The handshake threads block until this runs, so it
++    /// is called beside the other handshake gates before draining the hub.
++    pub(in crate::game) fn answer_fabric_handshakes(&mut self) {
++        let Some(shared) = self
++            .lan
++            .as_ref()
++            .map(|host| host.hub.lan.shared.clone())
++        else {
++            return;
++        };
++        self.fabric_ensure();
++        let (config, login) = {
++            let session = self.fabric_server.session.borrow();
++            session
++                .as_ref()
++                .map(|session| {
++                    (
++                        session.mods.iter().any(|rt| rt.server_config_listens()),
++                        session.mods.iter().any(|rt| rt.server_login_listens()),
++                    )
++                })
++                .unwrap_or((false, false))
++        };
++        shared.fabric_handshake.set_listened(config, login);
++        for ask in shared.fabric_handshake.take() {
++            use horizon_client::lan::fabric_handshake::{Answer, Request};
++            let dedicated = self.options.dedicated.is_some();
++            let answer = match &ask.request {
++                Request::LoginEvent { connection, phase } => {
++                    let _ = self.fabric_server_login_event(phase, *connection, dedicated);
++                    Answer {
++                        handled: true,
++                        outgoing: Self::fabric_handshake_outgoing(
++                            *connection,
++                            self.fabric_take_login_outgoing(),
++                        ),
++                    }
++                }
++                Request::LoginPayload {
++                    connection,
++                    channel,
++                    data,
++                    understood,
++                } => {
++                    let handled = self.fabric_server_login_payload(
++                        *connection,
++                        channel,
++                        data,
++                        *understood,
++                        dedicated,
++                    );
++                    Answer {
++                        handled,
++                        outgoing: Self::fabric_handshake_outgoing(
++                            *connection,
++                            self.fabric_take_login_outgoing(),
++                        ),
++                    }
++                }
++                Request::ConfigEvent { connection, phase } => {
++                    let _ = self.fabric_server_config_event(phase, *connection, dedicated);
++                    Answer {
++                        handled: true,
++                        outgoing: Self::fabric_handshake_outgoing(
++                            *connection,
++                            self.fabric_take_config_outgoing(),
++                        ),
++                    }
++                }
++                Request::ConfigPayload {
++                    connection,
++                    channel,
++                    data,
++                } => {
++                    let handled = self.fabric_server_config_payload(
++                        *connection,
++                        channel,
++                        data,
++                        dedicated,
++                    );
++                    Answer {
++                        handled,
++                        outgoing: Self::fabric_handshake_outgoing(
++                            *connection,
++                            self.fabric_take_config_outgoing(),
++                        ),
++                    }
++                }
++            };
++            ask.answer(answer);
++        }
++    }
++
 +    pub(in crate::game) fn fabric_server_config_event(
 +        &mut self,
 +        phase: &str,
@@ -2823,6 +3097,8 @@ index 00000000..9cb61948
 +                            std::thread::sleep(Duration::from_millis(5));
 +                        }
 +                        println!("FABRIC SERVER after start: {state}");
++                        assert!(state.contains("config=1,1,0,0,,1"), "{state}");
++                        assert!(state.contains("login=1,1,0,1,"), "{state}");
 +                        for line in ["fabricping", "fabricping Alex", "fabricping 7"] {
 +                            let ran = g
 +                                .integrated
@@ -2974,8 +3250,8 @@ index 00000000..9cb61948
 +                            state.contains("probe=true,minecraft:air,minecraft:stone,false,1,true,true,false,"),
 +                            "{state}"
 +                        );
-+                        assert!(state.contains("config=1,1,1,1,cfg,1"), "{state}");
-+                        assert!(state.contains("login=1,1,1,1,login-ok"), "{state}");
++                        assert!(state.contains("config=2,2,1,1,cfg,1"), "{state}");
++                        assert!(state.contains("login=2,2,1,2,login-ok"), "{state}");
 +                        g.close_world().unwrap();
 +                        let deadline = Instant::now() + Duration::from_secs(60);
 +                        while g.pending_save.is_some()
@@ -2997,7 +3273,7 @@ index 00000000..9cb61948
 +    }
 +}
 diff --git a/crates/horizon-client/src/game/modding/native_entities.rs b/crates/horizon-client/src/game/modding/native_entities.rs
-index 47f46545..341fba47 100644
+index 47f4654..341fba4 100644
 --- a/crates/horizon-client/src/game/modding/native_entities.rs
 +++ b/crates/horizon-client/src/game/modding/native_entities.rs
 @@ -221,7 +221,10 @@ impl Game<'_> {
@@ -3024,7 +3300,7 @@ index 47f46545..341fba47 100644
              while let Some((slot, id, seq)) =
                  self.next_unannounced(self.persist.joined_seq, &[], None)
 diff --git a/crates/horizon-client/src/game/modding/native_mobs.rs b/crates/horizon-client/src/game/modding/native_mobs.rs
-index 33bdc3cc..ef69ad1f 100644
+index 33bdc3c..ef69ad1 100644
 --- a/crates/horizon-client/src/game/modding/native_mobs.rs
 +++ b/crates/horizon-client/src/game/modding/native_mobs.rs
 @@ -17,7 +17,9 @@ impl Game<'_> {
@@ -3039,7 +3315,7 @@ index 33bdc3cc..ef69ad1f 100644
          }
          let mut listened = false;
 diff --git a/crates/horizon-client/src/game/modding/original_player.rs b/crates/horizon-client/src/game/modding/original_player.rs
-index f3699f92..05964d8d 100644
+index f3699f9..05964d8 100644
 --- a/crates/horizon-client/src/game/modding/original_player.rs
 +++ b/crates/horizon-client/src/game/modding/original_player.rs
 @@ -42,7 +42,9 @@ impl Game<'_> {
@@ -3054,7 +3330,7 @@ index f3699f92..05964d8d 100644
          }
          let guest = self.lan.as_ref()?.hub.guest(conn)?;
 diff --git a/crates/horizon-client/src/game/native_hooks/base.rs b/crates/horizon-client/src/game/native_hooks/base.rs
-index 1993646e..f95e92fc 100644
+index 1993646..6e71ace 100644
 --- a/crates/horizon-client/src/game/native_hooks/base.rs
 +++ b/crates/horizon-client/src/game/native_hooks/base.rs
 @@ -693,10 +693,12 @@ impl Game<'_> {
@@ -3291,8 +3567,18 @@ index 1993646e..f95e92fc 100644
      }
      /// An entity mounts or dismounts a vehicle (NeoForge's `EntityMountEvent`, posted from
      /// `Entity.startRiding` and `removeVehicle`): `entity` of type `kind` (`minecraft:player`,
+@@ -4146,6 +4200,9 @@ impl Game<'_> {
+         canceled: &mut bool,
+     ) {
+         self.fire_entity_tick_pre(dimension, entity, kind, canceled);
++        if !*canceled {
++            self.fabric_entity_tick_hook(dimension, entity, kind);
++        }
+     }
+     /// Entity `entity` of type `kind` ticked in `dimension` (`EntityTickEvent.Post`), for each
+     /// entity `native_entity_tick_pre` let through (including removed ones). Server-side.
 diff --git a/crates/horizon-client/src/game/native_hooks/block_entity_tick.rs b/crates/horizon-client/src/game/native_hooks/block_entity_tick.rs
-index a6041ad7..c7a0c8c8 100644
+index a6041ad..c7a0c8c 100644
 --- a/crates/horizon-client/src/game/native_hooks/block_entity_tick.rs
 +++ b/crates/horizon-client/src/game/native_hooks/block_entity_tick.rs
 @@ -22,6 +22,7 @@ impl Game<'_> {
@@ -3304,7 +3590,7 @@ index a6041ad7..c7a0c8c8 100644
  
      /// The tick of the mod block entity at `pos`.
 diff --git a/crates/horizon-client/src/game/native_hooks/chunk_ticket_level_updated.rs b/crates/horizon-client/src/game/native_hooks/chunk_ticket_level_updated.rs
-index 1962924f..ed6909f5 100644
+index 1962924..ed6909f 100644
 --- a/crates/horizon-client/src/game/native_hooks/chunk_ticket_level_updated.rs
 +++ b/crates/horizon-client/src/game/native_hooks/chunk_ticket_level_updated.rs
 @@ -14,5 +14,20 @@ impl Game<'_> {
@@ -3329,7 +3615,7 @@ index 1962924f..ed6909f5 100644
      }
  }
 diff --git a/crates/horizon-client/src/game/native_hooks/living_death.rs b/crates/horizon-client/src/game/native_hooks/living_death.rs
-index 1eb710ba..7b53b06e 100644
+index 1eb710b..7b53b06 100644
 --- a/crates/horizon-client/src/game/native_hooks/living_death.rs
 +++ b/crates/horizon-client/src/game/native_hooks/living_death.rs
 @@ -17,6 +17,10 @@ impl Game<'_> {
@@ -3353,7 +3639,7 @@ index 1eb710ba..7b53b06e 100644
          }
          let accepted = mob
 diff --git a/crates/horizon-client/src/game/native_hooks/living_death_post.rs b/crates/horizon-client/src/game/native_hooks/living_death_post.rs
-index 3feb490d..48ad1179 100644
+index 3feb490..48ad117 100644
 --- a/crates/horizon-client/src/game/native_hooks/living_death_post.rs
 +++ b/crates/horizon-client/src/game/native_hooks/living_death_post.rs
 @@ -11,6 +11,7 @@ impl Game<'_> {
@@ -3364,8 +3650,20 @@ index 3feb490d..48ad1179 100644
      }
  }
  
+diff --git a/crates/horizon-client/src/game/native_hooks/on_block_placed_by.rs b/crates/horizon-client/src/game/native_hooks/on_block_placed_by.rs
+index 1c95554..7c30528 100644
+--- a/crates/horizon-client/src/game/native_hooks/on_block_placed_by.rs
++++ b/crates/horizon-client/src/game/native_hooks/on_block_placed_by.rs
+@@ -19,6 +19,7 @@ impl Game<'_> {
+         pos: BlockPos,
+         ctx: &PlaceContext,
+     ) {
++        self.fabric_block_placed_hook(stack, placer, pos);
+         if !mod_api::__private::item_listens(mod_api::HookId::OnBlockPlacedBy, &stack.item) {
+             return;
+         }
 diff --git a/crates/horizon-client/src/game/native_hooks/on_chunk_unloaded.rs b/crates/horizon-client/src/game/native_hooks/on_chunk_unloaded.rs
-index ad1a1143..7e7f3086 100644
+index ad1a114..7e7f308 100644
 --- a/crates/horizon-client/src/game/native_hooks/on_chunk_unloaded.rs
 +++ b/crates/horizon-client/src/game/native_hooks/on_chunk_unloaded.rs
 @@ -20,6 +20,7 @@ impl Game<'_> {
@@ -3377,7 +3675,7 @@ index ad1a1143..7e7f3086 100644
              self.forget_composter_chunk(level.dimension(), chunk);
          }
 diff --git a/crates/horizon-client/src/game/native_hooks/shared.rs b/crates/horizon-client/src/game/native_hooks/shared.rs
-index 40e3638c..d01429af 100644
+index 40e3638..d01429a 100644
 --- a/crates/horizon-client/src/game/native_hooks/shared.rs
 +++ b/crates/horizon-client/src/game/native_hooks/shared.rs
 @@ -1707,7 +1707,9 @@ pub(super) fn incoming_damage(
@@ -3475,10 +3773,51 @@ index 40e3638c..d01429af 100644
          dimension: &str,
          pos: [i32; 3],
 diff --git a/crates/horizon-client/src/game/native_hooks/use_item_hand.rs b/crates/horizon-client/src/game/native_hooks/use_item_hand.rs
-index d05251c7..af9eafa1 100644
+index d05251c..f138278 100644
 --- a/crates/horizon-client/src/game/native_hooks/use_item_hand.rs
 +++ b/crates/horizon-client/src/game/native_hooks/use_item_hand.rs
-@@ -88,18 +88,25 @@ impl Game<'_> {
+@@ -22,22 +22,25 @@ impl Game<'_> {
+         hand: Hand,
+         stack: &ItemStack,
+     ) -> Option<mod_api::InteractionResult> {
+-        if !mod_api::__private::has_part_hook(mod_api::HookId::UseOn) {
+-            return None;
+-        }
+-        let snapshot = stack.try_into_api().ok()?;
+-        let (player, player_entity_id) = self.native_clicker();
++        let fabric_answer = self.fabric_use_item_on_block_hook(hit, hand, stack);
+         let mut result = None;
+-        self.native_use_on(mod_api::__private::UseOnCall {
+-            stack: &snapshot,
+-            pos: hit.pos,
+-            face: hit.face,
+-            hand,
+-            hit: hit.native(),
+-            player,
+-            player_entity_id,
+-            result: &mut result,
+-        });
++        if mod_api::__private::has_part_hook(mod_api::HookId::UseOn) {
++            let snapshot = stack.try_into_api().ok()?;
++            let (player, player_entity_id) = self.native_clicker();
++            self.native_use_on(mod_api::__private::UseOnCall {
++                stack: &snapshot,
++                pos: hit.pos,
++                face: hit.face,
++                hand,
++                hit: hit.native(),
++                player,
++                player_entity_id,
++                result: &mut result,
++            });
++        }
++        if result.is_none() {
++            result = fabric_answer;
++        }
+         let answer = result.filter(|answer| {
+             !matches!(
+                 answer,
+@@ -88,18 +91,25 @@ impl Game<'_> {
      pub(in crate::game) fn use_item_in_hand(&mut self, stack: &ItemStack) -> Option<bool> {
          use mod_api::InteractionResult as Result;
          let mut result = None;
@@ -3506,8 +3845,31 @@ index d05251c7..af9eafa1 100644
          match result? {
              Result::Pass | Result::TryWithEmptyHand => None,
              Result::Success => {
+diff --git a/crates/horizon-client/src/game/network/lan/mod.rs b/crates/horizon-client/src/game/network/lan/mod.rs
+index a190e3f..57de5e9 100644
+--- a/crates/horizon-client/src/game/network/lan/mod.rs
++++ b/crates/horizon-client/src/game/network/lan/mod.rs
+@@ -1590,6 +1590,10 @@ impl Game<'_> {
+         let far = (net.lod_distance > 0)
+             .then(|| horizon_client::lod_net::Service::new(net.lod_distance, biome_names.clone()));
+         let lan = Lan::start_far(sync.clone(), net, far.as_ref().map(|f| f.front()))?;
++        let (config_listens, login_listens) = self.fabric_handshake_listen_flags();
++        lan.shared
++            .fabric_handshake
++            .set_listened(config_listens, login_listens);
+         let mut hub = Hub::new(lan, sync, encoder, config, self.loop_context.clone());
+         self.bind_guest_residency(&mut hub);
+         self.passages.record_on(&mut hub);
+@@ -3035,6 +3039,7 @@ impl Game<'_> {
+     /// tick that never calls this still drains inside `tick_lan`.
+     pub(in crate::game) fn tick_lan_packets(&mut self) {
+         self.answer_status_pings();
++        self.answer_fabric_handshakes();
+         if self.level_pass.packets_drained {
+             return;
+         }
 diff --git a/crates/horizon-client/src/game/network/lan_actions/death_state.rs b/crates/horizon-client/src/game/network/lan_actions/death_state.rs
-index a8320b58..d5d28f87 100644
+index a8320b5..d5d28f8 100644
 --- a/crates/horizon-client/src/game/network/lan_actions/death_state.rs
 +++ b/crates/horizon-client/src/game/network/lan_actions/death_state.rs
 @@ -33,7 +33,7 @@ impl Game<'_> {
@@ -3520,7 +3882,7 @@ index a8320b58..d5d28f87 100644
          }
          let (damage_type, causing) = self.guest_damage_source(conn);
 diff --git a/crates/horizon-client/src/game/network/lan_actions/packets.rs b/crates/horizon-client/src/game/network/lan_actions/packets.rs
-index 104ffd14..7df6c2da 100644
+index 104ffd1..7df6c2d 100644
 --- a/crates/horizon-client/src/game/network/lan_actions/packets.rs
 +++ b/crates/horizon-client/src/game/network/lan_actions/packets.rs
 @@ -1017,6 +1017,7 @@ impl Game<'_> {
@@ -3532,7 +3894,7 @@ index 104ffd14..7df6c2da 100644
              // ServerCommonPacketListenerImpl.handleCustomClickAction: the server only logs
              // the click, so a mod's cancel leaves nothing else to skip.
 diff --git a/crates/horizon-client/src/game/network/lan_actions/respawn.rs b/crates/horizon-client/src/game/network/lan_actions/respawn.rs
-index 1bade560..3eb7da15 100644
+index 1bade56..3eb7da1 100644
 --- a/crates/horizon-client/src/game/network/lan_actions/respawn.rs
 +++ b/crates/horizon-client/src/game/network/lan_actions/respawn.rs
 @@ -371,8 +371,9 @@ impl Game<'_> {
@@ -3558,7 +3920,7 @@ index 1bade560..3eb7da15 100644
                  self.native_living_death_post(id as u32, damage_type, *attacker);
              }
 diff --git a/crates/horizon-client/src/game/world/server_reload/mod.rs b/crates/horizon-client/src/game/world/server_reload/mod.rs
-index 4f1f1367..f257c838 100644
+index 4f1f136..f257c83 100644
 --- a/crates/horizon-client/src/game/world/server_reload/mod.rs
 +++ b/crates/horizon-client/src/game/world/server_reload/mod.rs
 @@ -152,6 +152,7 @@ impl Game<'_> {
@@ -3570,7 +3932,7 @@ index 4f1f1367..f257c838 100644
      /// The retained server reload listeners of the last successful reload.
      pub(super) fn reload_resources(&self) -> &dyn ServerReloadResources {
 diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
-index 8fb8092a..c69e9b42 100644
+index 8fb8092..c69e9b4 100644
 --- a/crates/horizon-client/src/game.rs
 +++ b/crates/horizon-client/src/game.rs
 @@ -2086,6 +2086,8 @@ struct Game<'a> {
@@ -3619,7 +3981,7 @@ index 8fb8092a..c69e9b42 100644
              recipe_tables: Default::default(),
              panel: Default::default(),
 diff --git a/crates/horizon-client/src/health.rs b/crates/horizon-client/src/health.rs
-index 5d629491..c6def861 100644
+index 5d62949..c6def86 100644
 --- a/crates/horizon-client/src/health.rs
 +++ b/crates/horizon-client/src/health.rs
 @@ -110,6 +110,31 @@ impl DamageHooks {
@@ -3718,3 +4080,749 @@ index 5d629491..c6def861 100644
      /// Runs `push` as the short entry of `LivingEntity.knockback` (power and direction), which
      /// delegates to the full entry: the knockback hook, fired once inside the full entry, tells
      /// its listener the push came in as [`mod_api::KnockbackEntry::Short`]. A direct call of the
+diff --git a/crates/horizon-client/src/lan/config_payloads.rs b/crates/horizon-client/src/lan/config_payloads.rs
+index 71718fd..34fe8fc 100644
+--- a/crates/horizon-client/src/lan/config_payloads.rs
++++ b/crates/horizon-client/src/lan/config_payloads.rs
+@@ -51,6 +51,42 @@ impl ConfigSender {
+     }
+ }
+ 
++/// The Fabric server callbacks and connection id for one configuration.
++#[derive(Clone)]
++pub(super) struct FabricHandshake {
++    pub shared: std::sync::Arc<super::Shared>,
++    pub connection: u128,
++}
++
++fn fabric_config_payload(
++    fabric: &FabricHandshake,
++    payload: &cfg::CustomPayload,
++) -> Option<Vec<super::fabric_handshake::Outgoing>> {
++    let answer = fabric.shared.fabric_handshake.payload(
++        fabric.connection,
++        false,
++        &payload.channel,
++        &payload.data,
++        false,
++    )?;
++    answer.handled.then_some(answer.outgoing)
++}
++
++fn send_fabric_payloads(
++    send: &mut impl FnMut(&[u8]) -> Result<(), String>,
++    outgoing: Vec<super::fabric_handshake::Outgoing>,
++) -> Result<(), String> {
++    for packet in outgoing {
++        let body = cfg::Clientbound::CustomPayload(cfg::CustomPayload {
++            channel: packet.channel.into(),
++            data: packet.data,
++        })
++        .encode();
++        send(&body)?;
++    }
++    Ok(())
++}
++
+ /// The engine's channels that every configuration loop reads itself, kept into play.
+ #[derive(Default)]
+ pub(super) struct EngineChannels {
+@@ -98,6 +134,7 @@ pub(super) struct ConfigIo<'a> {
+     pub channels: EngineChannels,
+     /// The client's build, once it names it (crate::build_mismatch).
+     pub client_build: Option<String>,
++    pub fabric: Option<FabricHandshake>,
+ }
+ impl<'a> ConfigIo<'a> {
+     pub fn new(
+@@ -120,8 +157,19 @@ impl<'a> ConfigIo<'a> {
+             handed_off: false,
+             channels: EngineChannels::default(),
+             client_build: None,
++            fabric: None,
+         })
+     }
++    pub fn set_fabric(&mut self, shared: std::sync::Arc<super::Shared>, connection: u128) {
++        self.fabric = Some(FabricHandshake { shared, connection });
++    }
++    pub fn send_fabric_outgoing(
++        &mut self,
++        outgoing: Vec<super::fabric_handshake::Outgoing>,
++    ) -> Result<(), String> {
++        let mut send = |body: &[u8]| self.send(body).map_err(|e| e.to_string());
++        send_fabric_payloads(&mut send, outgoing)
++    }
+     pub fn send(&mut self, body: &[u8]) -> horizon_protocol::Result<()> {
+         match &self.sender {
+             Some(sender) => sender.writer.send(body),
+@@ -150,6 +198,12 @@ impl<'a> ConfigIo<'a> {
+                 return Err(error);
+             }
+         }
++        if let Some(fabric) = self.fabric.clone()
++            && let Some(outgoing) = fabric_config_payload(&fabric, &payload)
++        {
++            self.send_fabric_outgoing(outgoing)?;
++            return Ok(None);
++        }
+         let Some(sender) = &self.sender else {
+             return Ok(Some(payload));
+         };
+@@ -250,6 +304,7 @@ pub(super) struct LockedConfigSink<'a, 'w> {
+     pub writer: &'a Mutex<&'w mut ConnWriter>,
+     pub channels: &'a mut EngineChannels,
+     pub client_build: &'a mut Option<String>,
++    pub fabric: Option<FabricHandshake>,
+ }
+ impl ConfigSink for LockedConfigSink<'_, '_> {
+     fn client_build(&self) -> Option<&str> {
+@@ -269,13 +324,22 @@ impl ConfigSink for LockedConfigSink<'_, '_> {
+         payload: cfg::CustomPayload,
+     ) -> Result<Option<cfg::CustomPayload>, String> {
+         match self.channels.receive(&payload) {
+-            Ok(true) => Ok(None),
+-            Ok(false) => Ok(Some(payload)),
++            Ok(true) => return Ok(None),
++            Ok(false) => {}
+             Err(error) => {
+                 self.disconnect(horizon_core::nbt::Tag::String(error.as_str().into()));
+-                Err(error)
++                return Err(error);
+             }
+         }
++        if let Some(fabric) = self.fabric.clone()
++            && let Some(outgoing) = fabric_config_payload(&fabric, &payload)
++        {
++            let writer = self.writer;
++            let mut send = |body: &[u8]| writer.lock().unwrap().send(body).map_err(|e| e.to_string());
++            send_fabric_payloads(&mut send, outgoing)?;
++            return Ok(None);
++        }
++        Ok(Some(payload))
+     }
+ }
+ 
+diff --git a/crates/horizon-client/src/lan/conn.rs b/crates/horizon-client/src/lan/conn.rs
+index 0f72834..8619c48 100644
+--- a/crates/horizon-client/src/lan/conn.rs
++++ b/crates/horizon-client/src/lan/conn.rs
+@@ -1965,6 +1965,14 @@ fn serve_login(
+     // Holds the admitted uuid until the login reaches play. A panic in a mod listener or in a
+     // later login step drops it, which releases the uuid.
+     let mut admitted = Admission::new(shared.as_ref(), uuid);
++    // One connection id from login through play, so Fabric login/configuration callbacks can
++    // name the connection before `ServerPlayer` exists.
++    let Some(conn) = shared.next_id() else {
++        let reason = translatable("multiplayer.disconnect.generic", &[]);
++        let text = refuse(&mut c, shared, "Server thread", &user, &reason);
++        lost(shared, &user, &text);
++        return Ok(());
++    };
+     // The mods may change the profile the login success carries, before it is sent: a skin mod
+     // replaces the `textures` property here. A list past the profile limits keeps the login's own.
+     if mod_api::__private::listened(mod_api::HookId::PlayerLoginProfile) {
+@@ -1998,7 +2006,7 @@ fn serve_login(
+             );
+         }
+     };
+-    let result = login_and_configure(&mut c, shared, uuid, &name, &user, properties);
++    let result = login_and_configure(&mut c, shared, uuid, &name, &user, properties, conn);
+     match result {
+         Ok(Some(parts)) => {
+             // Asked while the admission still releases the uuid if the mod's factory panics.
+@@ -2064,6 +2072,7 @@ fn forward(
+ struct Parts {
+     payload_transport: Arc<Transport>,
+     hidden_cauldron_kind: Option<i32>,
++    conn: u32,
+     uuid: u128,
+     name: String,
+     properties: Vec<login::Property>,
+@@ -2081,6 +2090,7 @@ fn login_and_configure(
+     name: &str,
+     user: &str,
+     properties: Vec<login::Property>,
++    conn: u32,
+ ) -> Result<Option<Parts>, String> {
+     let limits = *shared
+         .configuration_limits
+@@ -2096,6 +2106,7 @@ fn login_and_configure(
+         properties,
+         limits,
+         &mut watch,
++        conn,
+     );
+     if watch.finish() {
+         return Err(horizon_protocol::Error::timed_out().to_string());
+@@ -2110,11 +2121,67 @@ fn configure(
+     properties: Vec<login::Property>,
+     limits: ConfigurationLimits,
+     watch: &mut ConfigurationWatch,
++    conn: u32,
+ ) -> Result<Option<Parts>, String> {
+     let e = |e: horizon_protocol::Error| e.to_string();
++    let connection = conn as u128;
+     // The steps the client completes by itself, its login acknowledgment first, share one
+     // allowance: the watch holds them to it in wall time, and each read to what is left of it.
+     let mut automatic = limits.automatic;
++    let fabric_login = shared.fabric_handshake.login_listened();
++    let mut login_guard = FabricHandshakeGuard::new(shared, connection, true, fabric_login);
++    let mut login_queries: Vec<(i32, String)> = Vec::new();
++    let mut next_transaction = 100;
++    if fabric_login {
++        let init = shared.fabric_handshake.event(connection, true, "init");
++        send_login_queries(c, init, &mut login_queries, &mut next_transaction)?;
++        let query_start = shared
++            .fabric_handshake
++            .event(connection, true, "query_start");
++        send_login_queries(c, query_start, &mut login_queries, &mut next_transaction)?;
++    }
++    // ServerLoginNetworking answers queries before login success; the client answers each
++    // transaction, and a handler may queue another query for the same connection.
++    while !login_queries.is_empty() {
++        let (id, payload) = recv_acknowledgment(c, &mut automatic)?;
++        match login::Serverbound::decode(id, &payload).map_err(e)? {
++            login::Serverbound::CustomQueryAnswer(answer) => {
++                let Some(index) = login_queries
++                    .iter()
++                    .position(|(transaction, _)| *transaction == answer.transaction)
++                else {
++                    let reason =
++                        translatable("multiplayer.disconnect.unexpected_query_response", &[]);
++                    let text = refuse(c, shared, "Server thread", user, &reason);
++                    lost(shared, user, &text);
++                    return Ok(None);
++                };
++                let (_, channel) = login_queries.remove(index);
++                let (understood, data) = match answer.payload {
++                    Some(data) => (true, data),
++                    None => (false, Vec::new()),
++                };
++                if let Some(answer) = shared
++                    .fabric_handshake
++                    .payload(connection, true, &channel, &data, understood)
++                {
++                    send_login_queries(
++                        c,
++                        answer.outgoing,
++                        &mut login_queries,
++                        &mut next_transaction,
++                    )?;
++                }
++            }
++            login::Serverbound::CookieResponse(_) => {
++                let reason = translatable("multiplayer.disconnect.unexpected_query_response", &[]);
++                let text = refuse(c, shared, "Server thread", user, &reason);
++                lost(shared, user, &text);
++                return Ok(None);
++            }
++            _ => return Err("unexpected packet during login".into()),
++        }
++    }
+     // ServerLoginPacketListenerImpl: memory connections are not compressed.
+     let threshold = shared.config.compression_threshold;
+     if threshold >= 0 && !c.is_memory() {
+@@ -2154,7 +2221,16 @@ fn configure(
+     let payload_transport = Transport::new(shared.payload_local.clone(), Side::Server);
+     let mut config_io =
+         ConfigIo::new(c, payload_transport.clone(), shared.events.clone()).map_err(e)?;
++    config_io.set_fabric(shared.clone(), connection);
+     let c = &mut config_io;
++    let fabric_config = shared.fabric_handshake.config_listened();
++    let mut config_guard = FabricHandshakeGuard::new(shared, connection, false, fabric_config);
++    if fabric_config {
++        let outgoing = shared
++            .fabric_handshake
++            .event(connection, false, "before_configure");
++        c.send_fabric_outgoing(outgoing)?;
++    }
+     let sync_data = shared.sync();
+     let sync: &SyncData = &sync_data;
+     let send = |c: &mut ConfigIo<'_>, p: cfg::Clientbound| {
+@@ -2319,6 +2395,10 @@ fn configure(
+         lost(shared, &format!("{name} ({})", uuid_string(uuid)), text);
+         return Ok(None);
+     }
++    if fabric_config {
++        let outgoing = shared.fabric_handshake.event(connection, false, "configure");
++        c.send_fabric_outgoing(outgoing)?;
++    }
+     // A Horizon client hears that this server runs its mods' quiet commands
+     // (horizon_protocol::quiet); a vanilla one is told nothing.
+     if brand == "horizon" {
+@@ -2567,6 +2647,8 @@ fn configure(
+     payload_transport.finish_configuration()?;
+     let channels = std::mem::take(&mut c.channels);
+     c.finish()?;
++    login_guard.disarm();
++    config_guard.disarm();
+     let hidden_cauldron_kind = if brand == "horizon" && sync.content_identity.is_some() {
+         None // the identity challenge had to pass before configuration could finish
+     } else {
+@@ -2577,6 +2659,7 @@ fn configure(
+         channels,
+         payload_transport,
+         hidden_cauldron_kind,
++        conn,
+         uuid,
+         name: name.to_owned(),
+         properties,
+@@ -2587,6 +2670,72 @@ fn configure(
+     }))
+ }
+ 
++struct FabricHandshakeGuard {
++    shared: Arc<Shared>,
++    connection: u128,
++    login: bool,
++    armed: bool,
++}
++impl FabricHandshakeGuard {
++    fn new(shared: &Arc<Shared>, connection: u128, login: bool, armed: bool) -> Self {
++        Self {
++            shared: shared.clone(),
++            connection,
++            login,
++            armed,
++        }
++    }
++    fn disarm(&mut self) {
++        self.armed = false;
++    }
++}
++impl Drop for FabricHandshakeGuard {
++    fn drop(&mut self) {
++        if !self.armed {
++            return;
++        }
++        let request = if self.login {
++            super::fabric_handshake::Request::LoginEvent {
++                connection: self.connection,
++                phase: "disconnect".into(),
++            }
++        } else {
++            super::fabric_handshake::Request::ConfigEvent {
++                connection: self.connection,
++                phase: "disconnect".into(),
++            }
++        };
++        let _ = self
++            .shared
++            .fabric_handshake
++            .request(request, Duration::from_millis(500));
++    }
++}
++
++fn send_login_queries(
++    c: &mut Connection,
++    outgoing: Vec<super::fabric_handshake::Outgoing>,
++    queries: &mut Vec<(i32, String)>,
++    next_transaction: &mut i32,
++) -> Result<(), String> {
++    let e = |e: horizon_protocol::Error| e.to_string();
++    for packet in outgoing {
++        let transaction = *next_transaction;
++        *next_transaction = (*next_transaction).wrapping_add(1).max(1);
++        queries.push((transaction, packet.channel.clone()));
++        c.send(
++            &login::Clientbound::CustomQuery(login::CustomQuery {
++                transaction,
++                channel: packet.channel,
++                data: packet.data,
++            })
++            .encode(),
++        )
++        .map_err(e)?;
++    }
++    Ok(())
++}
++
+ /// The login acknowledgment, its wait taken from `left` as [`recv_within`] takes it: the reader's
+ /// deadline ends the wait however slowly the frame's bytes come. A plain read timeout would
+ /// restart with every byte while the login holds its place.
+@@ -2940,6 +3089,7 @@ fn wait_alive_unbounded<T>(
+     // plain connection.
+     let mut channels = std::mem::take(&mut c.channels);
+     let mut client_build = c.client_build.take();
++    let fabric = c.fabric.take();
+     let result = {
+         let connection = &mut **c;
+         let writer = Mutex::new(&mut connection.writer);
+@@ -2947,6 +3097,7 @@ fn wait_alive_unbounded<T>(
+             writer: &writer,
+             channels: &mut channels,
+             client_build: &mut client_build,
++            fabric: fabric.clone(),
+         };
+         std::thread::scope(|scope| {
+             let (stop, stopped) = channel::<()>();
+@@ -2997,6 +3148,7 @@ fn wait_alive_unbounded<T>(
+     };
+     c.channels = channels;
+     c.client_build = client_build;
++    c.fabric = fabric;
+     result
+ }
+ 
+@@ -3011,10 +3163,7 @@ fn play(
+     expected: bool,
+     login_online: bool,
+ ) {
+-    let Some(conn) = shared.next_id() else {
+-        shared.release(parts.uuid);
+-        return;
+-    };
++    let conn = parts.conn;
+     // Counted as reaching play once the game has the player, below.
+     let before_play = counted.as_ref().map(|counted| counted.3.clone());
+     let pending = Arc::new(AtomicUsize::new(0));
+diff --git a/crates/horizon-client/src/lan/fabric_handshake.rs b/crates/horizon-client/src/lan/fabric_handshake.rs
+new file mode 100644
+index 0000000..737b0f2
+--- /dev/null
++++ b/crates/horizon-client/src/lan/fabric_handshake.rs
+@@ -0,0 +1,315 @@
++//! Fabric server login/configuration callbacks from connection threads.
++//!
++//! A connection thread has no game to run a Fabric callback in, so it queues
++//! the event or payload here and waits; the server thread answers once a tick,
++//! just as `handshake_gate` does for `player_handshake` and `status_asks` do
++//! for `server_list_ping`. Payload answers carry the packets a mod queued for
++//! the same connection so the handshake thread can send them before it
++//! continues.
++use std::{
++    sync::{
++        Mutex,
++        atomic::{AtomicBool, AtomicU64, Ordering},
++        mpsc,
++    },
++    time::Duration,
++};
++
++/// How long a connection waits for the server thread to answer one callback.
++pub const WAIT: Duration = Duration::from_secs(5);
++
++/// The most callback requests waiting for the server thread at once.
++pub const MAX_ASKS: usize = 64;
++
++/// One clientbound payload a mod queued during login or configuration.
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub struct Outgoing {
++    pub channel: String,
++    pub data: Vec<u8>,
++}
++
++/// What a connection thread asks the server thread to run.
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub enum Request {
++    LoginEvent {
++        connection: u128,
++        phase: String,
++    },
++    LoginPayload {
++        connection: u128,
++        channel: String,
++        data: Vec<u8>,
++        understood: bool,
++    },
++    ConfigEvent {
++        connection: u128,
++        phase: String,
++    },
++    ConfigPayload {
++        connection: u128,
++        channel: String,
++        data: Vec<u8>,
++    },
++}
++
++/// The server thread's result: whether a payload had a receiver, and every
++/// packet the callbacks queued for this connection.
++#[derive(Clone, Debug, Default, PartialEq, Eq)]
++pub struct Answer {
++    pub handled: bool,
++    pub outgoing: Vec<Outgoing>,
++}
++
++pub struct Ask {
++    id: u64,
++    pub request: Request,
++    reply: mpsc::SyncSender<Answer>,
++}
++
++impl Ask {
++    pub fn answer(self, answer: Answer) {
++        let _ = self.reply.send(answer);
++    }
++}
++
++#[derive(Default)]
++pub struct Gate {
++    config_listened: AtomicBool,
++    login_listened: AtomicBool,
++    next: AtomicU64,
++    queue: Mutex<Vec<Ask>>,
++}
++
++impl Gate {
++    /// Whether the loaded Fabric server session has configuration/login
++    /// listeners. The server thread refreshes this each tick.
++    pub fn set_listened(&self, config: bool, login: bool) {
++        self.config_listened.store(config, Ordering::Relaxed);
++        self.login_listened.store(login, Ordering::Relaxed);
++    }
++
++    pub fn config_listened(&self) -> bool {
++        self.config_listened.load(Ordering::Relaxed)
++    }
++
++    pub fn login_listened(&self) -> bool {
++        self.login_listened.load(Ordering::Relaxed)
++    }
++
++    /// The requests waiting for the server thread, oldest first.
++    pub fn take(&self) -> Vec<Ask> {
++        std::mem::take(&mut *self.queue.lock().unwrap_or_else(|e| e.into_inner()))
++    }
++
++    fn listened(&self, request: &Request) -> bool {
++        match request {
++            Request::ConfigEvent { .. } | Request::ConfigPayload { .. } => self.config_listened(),
++            Request::LoginEvent { .. } | Request::LoginPayload { .. } => self.login_listened(),
++        }
++    }
++
++    /// Ask the server thread to run one callback. `None` when no listener is
++    /// loaded, the queue is full, or the server thread did not answer in time.
++    pub fn request(&self, request: Request, wait: Duration) -> Option<Answer> {
++        if !self.listened(&request) {
++            return None;
++        }
++        let (reply, answer) = mpsc::sync_channel(1);
++        let id = self.next.fetch_add(1, Ordering::Relaxed);
++        {
++            let mut queue = self.queue.lock().unwrap_or_else(|e| e.into_inner());
++            if queue.len() >= MAX_ASKS {
++                return None;
++            }
++            queue.push(Ask {
++                id,
++                request,
++                reply,
++            });
++        }
++        match answer.recv_timeout(wait) {
++            Ok(answer) => Some(answer),
++            Err(_) => {
++                self.queue
++                    .lock()
++                    .unwrap_or_else(|e| e.into_inner())
++                    .retain(|ask| ask.id != id);
++                None
++            }
++        }
++    }
++
++    pub fn event(&self, connection: u128, login: bool, phase: &str) -> Vec<Outgoing> {
++        let request = if login {
++            Request::LoginEvent {
++                connection,
++                phase: phase.to_owned(),
++            }
++        } else {
++            Request::ConfigEvent {
++                connection,
++                phase: phase.to_owned(),
++            }
++        };
++        self.request(request, WAIT)
++            .map(|answer| answer.outgoing)
++            .unwrap_or_default()
++    }
++
++    pub fn payload(
++        &self,
++        connection: u128,
++        login: bool,
++        channel: &str,
++        data: &[u8],
++        understood: bool,
++    ) -> Option<Answer> {
++        let request = if login {
++            Request::LoginPayload {
++                connection,
++                channel: channel.to_owned(),
++                data: data.to_vec(),
++                understood,
++            }
++        } else {
++            Request::ConfigPayload {
++                connection,
++                channel: channel.to_owned(),
++                data: data.to_vec(),
++            }
++        };
++        self.request(request, WAIT)
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use std::sync::Arc;
++
++    #[test]
++    fn no_listener_never_queues() {
++        let gate = Gate::default();
++        assert_eq!(gate.event(1, true, "init"), Vec::new());
++        assert_eq!(gate.payload(1, false, "mod:ping", b"x", true), None);
++        assert!(gate.take().is_empty());
++    }
++
++    #[test]
++    fn game_answers_events_and_payloads_with_outgoing() {
++        let gate = Arc::new(Gate::default());
++        gate.set_listened(true, true);
++        let game = {
++            let gate = gate.clone();
++            std::thread::spawn(move || {
++                let mut seen = Vec::new();
++                while seen.len() < 5 {
++                    let asks = gate.take();
++                    if asks.is_empty() {
++                        std::thread::sleep(Duration::from_millis(1));
++                        continue;
++                    }
++                    for ask in asks {
++                        let answer = match &ask.request {
++                        Request::LoginEvent { phase, .. } => {
++                            seen.push(format!("login-event:{phase}"));
++                            Answer {
++                                handled: true,
++                                outgoing: vec![Outgoing {
++                                    channel: "mod:login".into(),
++                                    data: b"query".to_vec(),
++                                }],
++                            }
++                        }
++                        Request::LoginPayload {
++                            channel,
++                            data,
++                            understood,
++                            ..
++                        } => {
++                            seen.push(format!(
++                                "login-payload:{channel}:{}:{}",
++                                String::from_utf8_lossy(data),
++                                understood
++                            ));
++                            Answer {
++                                handled: true,
++                                outgoing: vec![Outgoing {
++                                    channel: "mod:login".into(),
++                                    data: b"more".to_vec(),
++                                }],
++                            }
++                        }
++                        Request::ConfigEvent { phase, .. } => {
++                            seen.push(format!("config-event:{phase}"));
++                            Answer {
++                                handled: true,
++                                outgoing: vec![Outgoing {
++                                    channel: "mod:config".into(),
++                                    data: b"pong".to_vec(),
++                                }],
++                            }
++                        }
++                        Request::ConfigPayload { channel, data, .. } => {
++                            seen.push(format!(
++                                "config-payload:{channel}:{}",
++                                String::from_utf8_lossy(data)
++                            ));
++                            Answer {
++                                handled: channel == "mod:ping",
++                                outgoing: Vec::new(),
++                            }
++                        }
++                    };
++                    ask.answer(answer);
++                    }
++                }
++                seen
++            })
++        };
++        let outgoing = gate.event(7, true, "query_start");
++        assert_eq!(outgoing[0].channel, "mod:login");
++        let answer = gate
++            .payload(7, true, "mod:login", b"ok", true)
++            .expect("answered");
++        assert!(answer.handled);
++        assert_eq!(answer.outgoing[0].data, b"more");
++        let outgoing = gate.event(7, false, "configure");
++        assert_eq!(outgoing[0].channel, "mod:config");
++        assert_eq!(
++            gate.payload(7, false, "mod:ping", b"cfg", false)
++                .unwrap()
++                .handled,
++            true
++        );
++        assert_eq!(
++            gate.payload(7, false, "mod:other", b"x", false)
++                .unwrap()
++                .handled,
++            false
++        );
++        let seen = game.join().unwrap();
++        assert_eq!(
++            seen,
++            vec![
++                "login-event:query_start",
++                "login-payload:mod:login:ok:true",
++                "config-event:configure",
++                "config-payload:mod:ping:cfg",
++                "config-payload:mod:other:x",
++            ]
++        );
++    }
++
++    #[test]
++    fn an_unanswered_request_times_out_and_dequeues() {
++        let gate = Gate::default();
++        gate.set_listened(true, false);
++        let request = Request::ConfigEvent {
++            connection: 1,
++            phase: "configure".into(),
++        };
++        assert_eq!(gate.request(request, Duration::from_millis(20)), None);
++        assert!(gate.take().is_empty());
++    }
++}
+diff --git a/crates/horizon-client/src/lan/mod.rs b/crates/horizon-client/src/lan/mod.rs
+index f1d285f..231b225 100644
+--- a/crates/horizon-client/src/lan/mod.rs
++++ b/crates/horizon-client/src/lan/mod.rs
+@@ -33,6 +33,7 @@ pub mod discovery;
+ mod effect_meta;
+ pub mod entity;
+ pub mod equipment_cache;
++pub mod fabric_handshake;
+ pub mod far;
+ mod flood;
+ pub mod forwarding;
+@@ -556,6 +557,8 @@ pub struct Shared {
+     status_asks: Mutex<std::collections::VecDeque<StatusAsk>>,
+     /// The mods' say over a login connection's handshake (`player_handshake`).
+     pub handshake: handshake_gate::Gate,
++    /// Fabric server configuration/login callbacks the connection threads wait on.
++    pub fabric_handshake: fabric_handshake::Gate,
+     /// Terrain view definitions and per-player assignments (anti-xray), shared across the server
+     /// hub and every resident region hub.
+     pub(in crate::lan) terrain: terrain_view::SharedViews,
+@@ -1378,6 +1381,7 @@ impl Lan {
+             status_hook: AtomicBool::new(false),
+             status_asks: Mutex::new(std::collections::VecDeque::new()),
+             handshake: handshake_gate::Gate::default(),
++            fabric_handshake: fabric_handshake::Gate::default(),
+             terrain: terrain_view::SharedViews::default(),
+             random: Mutex::new(horizon_java_properties::now_millis() as u64 | 1),
+             far,
