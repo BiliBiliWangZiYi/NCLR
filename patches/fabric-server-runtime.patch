@@ -10,7 +10,17 @@ diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.
      /// The in-game browser's worker, separate from the cloneable reload inputs.
      mod_jobs: mod_browser::Jobs,
      /// Every item and recipe, for mods (`game/modding/native_recipes.rs`), made once.
-@@ -4641,6 +4643,7 @@
+@@ -3695,7 +3697,8 @@
+         // with none looks at no chunk.
+         self.tickets.record_changes(
+             self.is_logical_server()
+-                && mod_api::__private::listened(mod_api::HookId::ChunkTicketLevelUpdated),
++                && (mod_api::__private::listened(mod_api::HookId::ChunkTicketLevelUpdated)
++                    || self.fabric_server_listens_chunk_status()),
+         );
+         self.tickets.update(sources);
+         self.run_chunk_ticket_level_updates();
+@@ -4641,6 +4644,7 @@
          let mut exp_to_drop = None;
          self.native_break_block(pos, state, &mut canceled, &mut exp_to_drop);
          if canceled {
@@ -18,7 +28,7 @@ diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.
              return Ok(false);
          }
          let broken = state;
-@@ -4789,6 +4792,9 @@
+@@ -4789,6 +4793,9 @@
          }
          self.pending.clear(pos);
          self.process_level_events()?;
@@ -28,7 +38,7 @@ diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.
          Ok(removed)
      }
      /// The `ItemStack.interactLivingEntity` fallback in `Player.interactOn`,
-@@ -12412,6 +12418,7 @@
+@@ -12412,6 +12419,7 @@
              extras: Default::default(),
              pvp: Default::default(),
              mods: mod_sources,
@@ -36,11 +46,90 @@ diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.
              mod_jobs: Default::default(),
              recipe_tables: Default::default(),
              panel: Default::default(),
+diff --git a/crates/horizon-client/src/game/entities/entity.rs b/crates/horizon-client/src/game/entities/entity.rs
+--- a/crates/horizon-client/src/game/entities/entity.rs
++++ b/crates/horizon-client/src/game/entities/entity.rs
+@@ -1438,6 +1438,7 @@
+         .with_attributes(&$game.motion.attributes)
+         .with_epoch($game.native_lifecycle.epoch())
+         .with_entity_attachments(&$game.entity_attachments)
++        .with_fabric($game.dim.id(), &$game.fabric_server)
+         .attacked_by($game.combat.attack())
+     };
+     ($game:ident, $attack:expr) => {
+@@ -1451,6 +1452,7 @@
+         .with_attributes(&$game.motion.attributes)
+         .with_epoch($game.native_lifecycle.epoch())
+         .with_entity_attachments(&$game.entity_attachments)
++        .with_fabric($game.dim.id(), &$game.fabric_server)
+         .attacked_by($attack)
+     };
+     ($game:ident) => {
+@@ -1464,6 +1466,7 @@
+         .with_attributes(&$game.motion.attributes)
+         .with_epoch($game.native_lifecycle.epoch())
+         .with_entity_attachments(&$game.entity_attachments)
++        .with_fabric($game.dim.id(), &$game.fabric_server)
+     };
+ }
+ pub(super) use damage_level_of;
+diff --git a/crates/horizon-client/src/game/mobs/creatures/borrowed_tick.rs b/crates/horizon-client/src/game/mobs/creatures/borrowed_tick.rs
+--- a/crates/horizon-client/src/game/mobs/creatures/borrowed_tick.rs
++++ b/crates/horizon-client/src/game/mobs/creatures/borrowed_tick.rs
+@@ -243,7 +243,8 @@
+                 )
+                 .with_attributes(&self.motion.attributes)
+                 .with_epoch(self.native_lifecycle.epoch())
+-                .with_entity_attachments(&self.entity_attachments);
++                .with_entity_attachments(&self.entity_attachments)
++                .with_fabric(self.dim.id(), &self.fabric_server);
+                 let path_changes = horizon_client::mobs::collision_changes(&base, &path_writes);
+                 // Vanilla's goals and sensors scan every player of the level
+                 // (`mobs/level_players.rs`): with two players or more, each
+diff --git a/crates/horizon-client/src/game/mobs/creatures/death_tail.rs b/crates/horizon-client/src/game/mobs/creatures/death_tail.rs
+--- a/crates/horizon-client/src/game/mobs/creatures/death_tail.rs
++++ b/crates/horizon-client/src/game/mobs/creatures/death_tail.rs
+@@ -19,7 +19,9 @@
+             // CopperGolem.dropEquipment: the preserved equipment too.
+             self.golem_drop_equipment(dying);
+         }
+-        if !mod_api::__private::listened(mod_api::HookId::LivingDeathPost) {
++        if !mod_api::__private::listened(mod_api::HookId::LivingDeathPost)
++            && !self.fabric_server_listens_death()
++        {
+             return;
+         }
+         let (damage_type, attacker) = source.unwrap_or(("minecraft:generic", 0));
+diff --git a/crates/horizon-client/src/game/mobs/creatures/mod.rs b/crates/horizon-client/src/game/mobs/creatures/mod.rs
+--- a/crates/horizon-client/src/game/mobs/creatures/mod.rs
++++ b/crates/horizon-client/src/game/mobs/creatures/mod.rs
+@@ -2385,6 +2385,7 @@
+                 .with_attributes(&self.motion.attributes)
+                 .with_epoch(self.native_lifecycle.epoch())
+                 .with_entity_attachments(&self.entity_attachments)
++                .with_fabric(self.dim.id(), &self.fabric_server)
+                 .attacked_by(&attack);
+                 if let Some(att_idx) = causing_mob_idx
+                     && let Ok([t, att]) = self.mobs.get_disjoint_mut([target_idx, att_idx])
+diff --git a/crates/horizon-client/src/game/mobs/dragon.rs b/crates/horizon-client/src/game/mobs/dragon.rs
+--- a/crates/horizon-client/src/game/mobs/dragon.rs
++++ b/crates/horizon-client/src/game/mobs/dragon.rs
+@@ -2444,7 +2444,9 @@
+             d.handle_killing_blow();
+         }
+         self.settle_dragon_phases();
+-        if mod_api::__private::listened(mod_api::HookId::LivingDeathPost) {
++        if mod_api::__private::listened(mod_api::HookId::LivingDeathPost)
++            || self.fabric_server_listens_death()
++        {
+             let attacker = u32::try_from(hit_source.causing).unwrap_or(0);
+             self.native_living_death_post(dragon_id, hit_source.damage_type, attacker);
+         }
 diff --git a/crates/horizon-client/src/game/modding/fabric_server.rs b/crates/horizon-client/src/game/modding/fabric_server.rs
 new file mode 100644
 --- /dev/null
 +++ b/crates/horizon-client/src/game/modding/fabric_server.rs
-@@ -0,0 +1,1055 @@
+@@ -0,0 +1,1748 @@
 +//! Server-side Fabric runtime bridge. Guest code stays inside the bounded
 +//! runtime crate; this module converts Horizon's native server hooks into the
 +//! subset of Fabric API events, commands and payloads it can observe.
@@ -49,13 +138,13 @@ new file mode 100644
 +use mod_api::{BlockClick, LogicalSide};
 +use horizon_client::fabric_items::runtime::{
 +    ServerCommandArg, ServerCommandSource, ServerEntityInfo, ServerInteractionResult,
-+    ServerOutgoing, ServerPlayerInfo, ServerStack, ServerValue,
++    ServerOutgoing, ServerPlayerInfo, ServerStack, ServerValue, ServerDamage,
 +};
 +use std::collections::BTreeSet;
 +
 +#[derive(Default)]
 +pub(in crate::game) struct FabricServer {
-+    session: Option<horizon_client::fabric_items::runtime::ServerSession>,
++    session: std::cell::RefCell<Option<horizon_client::fabric_items::runtime::ServerSession>>,
 +    loaded: bool,
 +    commands: Vec<FabricCommandBinding>,
 +    seen_block_entities: BTreeSet<(String, [i32; 3])>,
@@ -77,12 +166,28 @@ new file mode 100644
 +        let Some(programs) = mods.fabric.get() else {
 +            return;
 +        };
-+        self.session = Some(programs.connect_server(&[]));
++        *self.session.borrow_mut() = Some(programs.connect_server(&[]));
 +        self.loaded = true;
 +    }
 +
++    fn listens(&self, keys: &[&str]) -> bool {
++        let session = self.session.borrow();
++        let Some(session) = session.as_ref() else {
++            return false;
++        };
++        session.mods.iter().any(|rt| {
++            keys.iter().any(|key| {
++                rt.host
++                    .events
++                    .get(*key)
++                    .is_some_and(|handlers| !handlers.is_empty())
++            })
++        })
++    }
++
 +    fn lifecycle(&mut self, phase: &str, dedicated: bool) -> bool {
-+        let Some(session) = self.session.as_mut() else {
++        let mut session_ref = self.session.borrow_mut();
++        let Some(session) = session_ref.as_mut() else {
 +            return false;
 +        };
 +        for rt in &mut session.mods {
@@ -94,7 +199,8 @@ new file mode 100644
 +    }
 +
 +    fn tick(&mut self, start: bool) -> bool {
-+        let Some(session) = self.session.as_mut() else {
++        let mut session_ref = self.session.borrow_mut();
++        let Some(session) = session_ref.as_mut() else {
 +            return false;
 +        };
 +        for rt in &mut session.mods {
@@ -106,7 +212,8 @@ new file mode 100644
 +    }
 +
 +    fn level_tick(&mut self, start: bool, dimension: &str) -> bool {
-+        let Some(session) = self.session.as_mut() else {
++        let mut session_ref = self.session.borrow_mut();
++        let Some(session) = session_ref.as_mut() else {
 +            return false;
 +        };
 +        for rt in &mut session.mods {
@@ -118,7 +225,8 @@ new file mode 100644
 +    }
 +
 +    fn player_join(&mut self, player: &ServerPlayerInfo) -> bool {
-+        let Some(session) = self.session.as_mut() else {
++        let mut session_ref = self.session.borrow_mut();
++        let Some(session) = session_ref.as_mut() else {
 +            return false;
 +        };
 +        for rt in &mut session.mods {
@@ -130,7 +238,8 @@ new file mode 100644
 +    }
 +
 +    fn player_leave(&mut self, player: &ServerPlayerInfo) -> bool {
-+        let Some(session) = self.session.as_mut() else {
++        let mut session_ref = self.session.borrow_mut();
++        let Some(session) = session_ref.as_mut() else {
 +            return false;
 +        };
 +        for rt in &mut session.mods {
@@ -142,7 +251,8 @@ new file mode 100644
 +    }
 +
 +    fn player_tick(&mut self, player: &ServerPlayerInfo, start: bool) -> bool {
-+        let Some(session) = self.session.as_mut() else {
++        let mut session_ref = self.session.borrow_mut();
++        let Some(session) = session_ref.as_mut() else {
 +            return false;
 +        };
 +        for rt in &mut session.mods {
@@ -163,7 +273,8 @@ new file mode 100644
 +        inside: bool,
 +        state: Option<(&str, &str)>,
 +    ) -> Option<ServerInteractionResult> {
-+        let session = self.session.as_mut()?;
++        let mut session_ref = self.session.borrow_mut();
++        let session = session_ref.as_mut()?;
 +        for rt in &mut session.mods {
 +            match rt.server_use_block(player, hand, pos, face, hit_location, inside, state) {
 +                Ok(ServerInteractionResult::Pass) => {}
@@ -182,7 +293,8 @@ new file mode 100644
 +        face: &str,
 +        state: Option<(&str, &str)>,
 +    ) -> Option<ServerInteractionResult> {
-+        let session = self.session.as_mut()?;
++        let mut session_ref = self.session.borrow_mut();
++        let session = session_ref.as_mut()?;
 +        for rt in &mut session.mods {
 +            match rt.server_attack_block(player, hand, pos, face, state) {
 +                Ok(ServerInteractionResult::Pass) => {}
@@ -199,7 +311,8 @@ new file mode 100644
 +        hand: &str,
 +        stack: Option<&ServerStack>,
 +    ) -> Option<ServerInteractionResult> {
-+        let session = self.session.as_mut()?;
++        let mut session_ref = self.session.borrow_mut();
++        let session = session_ref.as_mut()?;
 +        for rt in &mut session.mods {
 +            match rt.server_use_item(player, hand, stack) {
 +                Ok(ServerInteractionResult::Pass) => {}
@@ -217,7 +330,8 @@ new file mode 100644
 +        entity: &ServerEntityInfo,
 +        stack: Option<&ServerStack>,
 +    ) -> Option<ServerInteractionResult> {
-+        let session = self.session.as_mut()?;
++        let mut session_ref = self.session.borrow_mut();
++        let session = session_ref.as_mut()?;
 +        for rt in &mut session.mods {
 +            match rt.server_use_entity(player, hand, entity, stack) {
 +                Ok(ServerInteractionResult::Pass) => {}
@@ -234,7 +348,8 @@ new file mode 100644
 +        pos: [i32; 3],
 +        state: Option<(&str, &str)>,
 +    ) -> bool {
-+        let Some(session) = self.session.as_mut() else {
++        let mut session_ref = self.session.borrow_mut();
++        let Some(session) = session_ref.as_mut() else {
 +            return true;
 +        };
 +        for rt in &mut session.mods {
@@ -254,7 +369,8 @@ new file mode 100644
 +        state: Option<(&str, &str)>,
 +        canceled: bool,
 +    ) {
-+        let Some(session) = self.session.as_mut() else {
++        let mut session_ref = self.session.borrow_mut();
++        let Some(session) = session_ref.as_mut() else {
 +            return;
 +        };
 +        for rt in &mut session.mods {
@@ -271,7 +387,8 @@ new file mode 100644
 +        pos: [i32; 3],
 +        state: Option<(&str, &str)>,
 +    ) {
-+        let Some(session) = self.session.as_mut() else {
++        let mut session_ref = self.session.borrow_mut();
++        let Some(session) = session_ref.as_mut() else {
 +            return;
 +        };
 +        for rt in &mut session.mods {
@@ -282,7 +399,8 @@ new file mode 100644
 +    }
 +
 +    fn register_commands(&mut self, dedicated: bool) -> Vec<mod_api::Command> {
-+        let Some(session) = self.session.as_mut() else {
++        let mut session_ref = self.session.borrow_mut();
++        let Some(session) = session_ref.as_mut() else {
 +            return Vec::new();
 +        };
 +        self.commands.clear();
@@ -328,7 +446,8 @@ new file mode 100644
 +            return false;
 +        };
 +        let runtime = binding.runtime;
-+        let Some(session) = self.session.as_mut() else {
++        let mut session_ref = self.session.borrow_mut();
++        let Some(session) = session_ref.as_mut() else {
 +            return false;
 +        };
 +        let Some(rt) = session.mods.get_mut(runtime) else {
@@ -344,7 +463,8 @@ new file mode 100644
 +    }
 +
 +    fn receive(&mut self, channel: &str, data: &[u8], player: &ServerPlayerInfo) -> bool {
-+        let Some(session) = self.session.as_mut() else {
++        let mut session_ref = self.session.borrow_mut();
++        let Some(session) = session_ref.as_mut() else {
 +            return false;
 +        };
 +        let mut handled = false;
@@ -361,7 +481,8 @@ new file mode 100644
 +    }
 +
 +    fn outgoing(&mut self) -> Vec<ServerOutgoing> {
-+        let Some(session) = self.session.as_mut() else {
++        let mut session_ref = self.session.borrow_mut();
++        let Some(session) = session_ref.as_mut() else {
 +            return Vec::new();
 +        };
 +        let mut out = Vec::new();
@@ -375,7 +496,8 @@ new file mode 100644
 +    }
 +
 +    fn feedback(&mut self) -> Vec<horizon_client::fabric_items::runtime::ServerFeedback> {
-+        let Some(session) = self.session.as_mut() else {
++        let mut session_ref = self.session.borrow_mut();
++        let Some(session) = session_ref.as_mut() else {
 +            return Vec::new();
 +        };
 +        let mut out = Vec::new();
@@ -383,6 +505,295 @@ new file mode 100644
 +            out.extend(rt.take_server_feedback());
 +        }
 +        out
++    }
++
++    fn entity_allow_load(
++        &mut self,
++        entity: &ServerEntityInfo,
++        dimension: &str,
++        loaded_from_disk: bool,
++    ) -> bool {
++        let mut session_ref = self.session.borrow_mut();
++        let Some(session) = session_ref.as_mut() else {
++            return true;
++        };
++        for rt in &mut session.mods {
++            match rt.server_entity_allow_load(entity, dimension, loaded_from_disk) {
++                Ok(true) => {}
++                Ok(false) => return false,
++                Err(error) => log::warn!("Fabric ServerEntityEvents.ALLOW_LOAD: {error}"),
++            }
++        }
++        true
++    }
++
++    fn entity_load(&mut self, entity: &ServerEntityInfo, dimension: &str) {
++        let mut session_ref = self.session.borrow_mut();
++        let Some(session) = session_ref.as_mut() else {
++            return;
++        };
++        for rt in &mut session.mods {
++            if let Err(error) = rt.server_entity_load(entity, dimension) {
++                log::warn!("Fabric ServerEntityEvents.ENTITY_LOAD: {error}");
++            }
++        }
++    }
++
++    fn entity_unload(&mut self, entity: &ServerEntityInfo, dimension: &str) {
++        let mut session_ref = self.session.borrow_mut();
++        let Some(session) = session_ref.as_mut() else {
++            return;
++        };
++        for rt in &mut session.mods {
++            if let Err(error) = rt.server_entity_unload(entity, dimension) {
++                log::warn!("Fabric ServerEntityEvents.ENTITY_UNLOAD: {error}");
++            }
++        }
++    }
++
++    fn entity_equipment_change(
++        &mut self,
++        entity: &ServerEntityInfo,
++        dimension: &str,
++        slot: &str,
++        from: Option<&ServerStack>,
++        to: Option<&ServerStack>,
++    ) {
++        let mut session_ref = self.session.borrow_mut();
++        let Some(session) = session_ref.as_mut() else {
++            return;
++        };
++        for rt in &mut session.mods {
++            if let Err(error) =
++                rt.server_entity_equipment_change(entity, dimension, slot, from, to)
++            {
++                log::warn!("Fabric ServerEntityEvents.EQUIPMENT_CHANGE: {error}");
++            }
++        }
++    }
++
++    fn living_allow_death(
++        &mut self,
++        entity: &ServerEntityInfo,
++        dimension: &str,
++        damage: &ServerDamage,
++        amount: f32,
++    ) -> bool {
++        let mut session_ref = self.session.borrow_mut();
++        let Some(session) = session_ref.as_mut() else {
++            return true;
++        };
++        for rt in &mut session.mods {
++            match rt.server_living_allow_death(entity, dimension, damage, amount) {
++                Ok(true) => {}
++                Ok(false) => return false,
++                Err(error) => log::warn!("Fabric ServerLivingEntityEvents.ALLOW_DEATH: {error}"),
++            }
++        }
++        true
++    }
++
++    fn living_after_death(
++        &mut self,
++        entity: &ServerEntityInfo,
++        dimension: &str,
++        damage: &ServerDamage,
++    ) {
++        let mut session_ref = self.session.borrow_mut();
++        let Some(session) = session_ref.as_mut() else {
++            return;
++        };
++        for rt in &mut session.mods {
++            if let Err(error) = rt.server_living_after_death(entity, dimension, damage) {
++                log::warn!("Fabric ServerLivingEntityEvents.AFTER_DEATH: {error}");
++            }
++        }
++    }
++
++    fn player_clone(&mut self, new: &ServerPlayerInfo, old: &ServerPlayerInfo, alive: bool) {
++        let mut session_ref = self.session.borrow_mut();
++        let Some(session) = session_ref.as_mut() else {
++            return;
++        };
++        for rt in &mut session.mods {
++            if let Err(error) = rt.server_player_clone(new, old, alive) {
++                log::warn!("Fabric ServerPlayerEvents.COPY_FROM: {error}");
++            }
++        }
++    }
++
++    fn player_respawned(
++        &mut self,
++        new: &ServerPlayerInfo,
++        old: Option<&ServerPlayerInfo>,
++        alive: bool,
++    ) {
++        let mut session_ref = self.session.borrow_mut();
++        let Some(session) = session_ref.as_mut() else {
++            return;
++        };
++        for rt in &mut session.mods {
++            if let Err(error) = rt.server_player_respawned(new, old, alive) {
++                log::warn!("Fabric ServerPlayerEvents.AFTER_RESPAWN: {error}");
++            }
++        }
++    }
++
++    fn chunk_load(&mut self, dimension: &str, chunk: [i32; 2], new: bool) {
++        let mut session_ref = self.session.borrow_mut();
++        let Some(session) = session_ref.as_mut() else {
++            return;
++        };
++        for rt in &mut session.mods {
++            if let Err(error) = rt.server_chunk_load(dimension, chunk, new) {
++                log::warn!("Fabric ServerChunkEvents.CHUNK_LOAD: {error}");
++            }
++        }
++    }
++
++    fn chunk_unload(&mut self, dimension: &str, chunk: [i32; 2]) {
++        let mut session_ref = self.session.borrow_mut();
++        let Some(session) = session_ref.as_mut() else {
++            return;
++        };
++        for rt in &mut session.mods {
++            if let Err(error) = rt.server_chunk_unload(dimension, chunk) {
++                log::warn!("Fabric ServerChunkEvents.CHUNK_UNLOAD: {error}");
++            }
++        }
++    }
++
++    fn chunk_status_change(&mut self, dimension: &str, chunk: [i32; 2], old: &str, new: &str) {
++        let mut session_ref = self.session.borrow_mut();
++        let Some(session) = session_ref.as_mut() else {
++            return;
++        };
++        for rt in &mut session.mods {
++            if let Err(error) = rt.server_chunk_status_change(dimension, chunk, old, new) {
++                log::warn!("Fabric ServerChunkEvents.FULL_CHUNK_STATUS_CHANGE: {error}");
++            }
++        }
++    }
++
++    fn level_load(&mut self, dimension: &str) {
++        let mut session_ref = self.session.borrow_mut();
++        let Some(session) = session_ref.as_mut() else {
++            return;
++        };
++        for rt in &mut session.mods {
++            if let Err(error) = rt.server_level_load(dimension) {
++                log::warn!("Fabric ServerLevelEvents.LOAD: {error}");
++            }
++        }
++    }
++
++    fn level_unload(&mut self, dimension: &str) {
++        let mut session_ref = self.session.borrow_mut();
++        let Some(session) = session_ref.as_mut() else {
++            return;
++        };
++        for rt in &mut session.mods {
++            if let Err(error) = rt.server_level_unload(dimension) {
++                log::warn!("Fabric ServerLevelEvents.UNLOAD: {error}");
++            }
++        }
++    }
++
++    fn attack_entity(
++        &mut self,
++        player: &ServerPlayerInfo,
++        hand: &str,
++        entity: &ServerEntityInfo,
++    ) -> Option<ServerInteractionResult> {
++        let mut session_ref = self.session.borrow_mut();
++        let session = session_ref.as_mut()?;
++        for rt in &mut session.mods {
++            match rt.server_attack_entity(player, hand, entity) {
++                Ok(ServerInteractionResult::Pass) => {}
++                Ok(result) => return Some(result),
++                Err(error) => log::warn!("Fabric AttackEntityCallback: {error}"),
++            }
++        }
++        None
++    }
++
++    fn data_reload(
++        &mut self,
++        resources: &std::collections::BTreeMap<String, Vec<u8>>,
++        success: bool,
++    ) {
++        let mut session_ref = self.session.borrow_mut();
++        let Some(session) = session_ref.as_mut() else {
++            return;
++        };
++        for rt in &mut session.mods {
++            if let Err(error) = rt.server_data_reload(resources, success) {
++                log::warn!("Fabric server data reload: {error}");
++            }
++        }
++    }
++}
++
++impl horizon_client::health::FabricDamageHooks for FabricServer {
++    fn allow_damage(
++        &self,
++        dimension: &str,
++        entity: i32,
++        kind: &str,
++        source: &str,
++        amount: f32,
++    ) -> bool {
++        let entity = ServerEntityInfo {
++            id: entity,
++            kind: kind.to_owned(),
++        };
++        let damage = ServerDamage {
++            source: source.to_owned(),
++            attacker: None,
++        };
++        let mut session_ref = self.session.borrow_mut();
++        let Some(session) = session_ref.as_mut() else {
++            return true;
++        };
++        for rt in &mut session.mods {
++            match rt.server_living_allow_damage(&entity, dimension, &damage, amount) {
++                Ok(true) => {}
++                Ok(false) => return false,
++                Err(error) => log::warn!("Fabric ServerLivingEntityEvents.ALLOW_DAMAGE: {error}"),
++            }
++        }
++        true
++    }
++
++    fn after_damage(
++        &self,
++        dimension: &str,
++        entity: i32,
++        kind: &str,
++        source: &str,
++        original: f32,
++        amount: f32,
++        blocked: bool,
++    ) {
++        let entity = ServerEntityInfo {
++            id: entity,
++            kind: kind.to_owned(),
++        };
++        let damage = ServerDamage {
++            source: source.to_owned(),
++            attacker: None,
++        };
++        let mut session_ref = self.session.borrow_mut();
++        let Some(session) = session_ref.as_mut() else {
++            return;
++        };
++        for rt in &mut session.mods {
++            if let Err(error) =
++                rt.server_living_after_damage(&entity, dimension, &damage, original, amount, blocked)
++            {
++                log::warn!("Fabric ServerLivingEntityEvents.AFTER_DAMAGE: {error}");
++            }
++        }
 +    }
 +}
 +
@@ -548,7 +959,7 @@ new file mode 100644
 +        self.fabric_server.lifecycle("started", dedicated);
 +        if !dedicated
 +            && self.remote.is_none()
-+            && self.fabric_server.session.is_some()
++            && self.fabric_server.session.borrow().is_some()
 +            && self.fabric_server.local_player.is_none()
 +            && let Some(info) = self.fabric_acting_info()
 +        {
@@ -806,6 +1217,376 @@ new file mode 100644
 +            self.fabric_server
 +                .block_entity_event(false, &dim, pos, state_ref);
 +        }
++        if self.fabric_server_listens_chunks() {
++            self.fabric_server.chunk_unload(dimension, chunk);
++        }
++        self.fabric_send_outgoing();
++    }
++
++    pub(in crate::game) fn fabric_server_listens_entity(&self) -> bool {
++        self.fabric_server.listens(&[
++            "net/fabricmc/fabric/api/event/lifecycle/v1/ServerEntityEvents.ALLOW_LOAD",
++            "net/fabricmc/fabric/api/event/lifecycle/v1/ServerEntityEvents.ENTITY_LOAD",
++            "net/fabricmc/fabric/api/event/lifecycle/v1/ServerEntityEvents.ENTITY_UNLOAD",
++        ])
++    }
++
++    pub(in crate::game) fn fabric_server_listens_equipment(&self) -> bool {
++        self.fabric_server.listens(&[
++            "net/fabricmc/fabric/api/event/lifecycle/v1/ServerEntityEvents.EQUIPMENT_CHANGE",
++        ])
++    }
++
++    pub(in crate::game) fn fabric_server_listens_death(&self) -> bool {
++        self.fabric_server.listens(&[
++            "net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents.ALLOW_DEATH",
++            "net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents.AFTER_DEATH",
++            "net/fabricmc/fabric/api/entity/event/v1/ServerPlayerEvents.ALLOW_DEATH",
++        ])
++    }
++
++    pub(in crate::game) fn fabric_server_listens_player_clone(&self) -> bool {
++        self.fabric_server.listens(&[
++            "net/fabricmc/fabric/api/entity/event/v1/ServerPlayerEvents.COPY_FROM",
++        ])
++    }
++
++    pub(in crate::game) fn fabric_server_listens_chunk_status(&self) -> bool {
++        self.fabric_server.listens(&[
++            "net/fabricmc/fabric/api/event/lifecycle/v1/ServerChunkEvents.FULL_CHUNK_STATUS_CHANGE",
++        ])
++    }
++
++    pub(in crate::game) fn fabric_server_listens_chunks(&self) -> bool {
++        self.fabric_server.listens(&[
++            "net/fabricmc/fabric/api/event/lifecycle/v1/ServerChunkEvents.CHUNK_LOAD",
++            "net/fabricmc/fabric/api/event/lifecycle/v1/ServerChunkEvents.CHUNK_GENERATE",
++            "net/fabricmc/fabric/api/event/lifecycle/v1/ServerChunkEvents.CHUNK_UNLOAD",
++            "net/fabricmc/fabric/api/event/lifecycle/v1/ServerChunkEvents.FULL_CHUNK_STATUS_CHANGE",
++        ])
++    }
++
++    pub(in crate::game) fn fabric_server_listens_levels(&self) -> bool {
++        self.fabric_server.listens(&[
++            "net/fabricmc/fabric/api/event/lifecycle/v1/ServerLevelEvents.LOAD",
++            "net/fabricmc/fabric/api/event/lifecycle/v1/ServerLevelEvents.UNLOAD",
++            "net/fabricmc/fabric/api/event/lifecycle/v1/ServerWorldEvents.LOAD",
++            "net/fabricmc/fabric/api/event/lifecycle/v1/ServerWorldEvents.UNLOAD",
++        ])
++    }
++
++    pub(in crate::game) fn fabric_server_listens_respawn(&self) -> bool {
++        self.fabric_server.listens(&[
++            "net/fabricmc/fabric/api/entity/event/v1/ServerPlayerEvents.AFTER_RESPAWN",
++        ])
++    }
++
++    pub(in crate::game) fn fabric_server_listens_attack_entity(&self) -> bool {
++        self.fabric_server.listens(&[
++            "net/fabricmc/fabric/api/event/player/AttackEntityCallback.EVENT",
++        ])
++    }
++
++    pub(in crate::game) fn fabric_entity_join_hook(
++        &mut self,
++        dimension: &str,
++        entity: u32,
++        kind: &str,
++        loaded_from_disk: bool,
++        canceled: &mut bool,
++    ) {
++        if self.remote.is_some() {
++            return;
++        }
++        if !self.fabric_server.loaded {
++            self.fabric_ensure();
++        }
++        if !self.fabric_server_listens_entity() {
++            return;
++        }
++        let info = ServerEntityInfo {
++            id: entity as i32,
++            kind: kind.to_owned(),
++        };
++        if !self
++            .fabric_server
++            .entity_allow_load(&info, dimension, loaded_from_disk)
++        {
++            *canceled = true;
++            return;
++        }
++        self.fabric_server.entity_load(&info, dimension);
++        self.fabric_send_outgoing();
++    }
++
++    pub(in crate::game) fn fabric_entity_leave_hook(
++        &mut self,
++        dimension: &str,
++        entity: u32,
++        kind: &str,
++    ) {
++        if self.remote.is_some() || !self.fabric_server.loaded {
++            return;
++        }
++        if !self.fabric_server_listens_entity() {
++            return;
++        }
++        let info = ServerEntityInfo {
++            id: entity as i32,
++            kind: kind.to_owned(),
++        };
++        self.fabric_server.entity_unload(&info, dimension);
++        self.fabric_send_outgoing();
++    }
++
++    pub(in crate::game) fn fabric_equipment_change_hook(
++        &mut self,
++        entity: u32,
++        kind: &str,
++        slot: &str,
++        from: Option<&ItemStack>,
++        to: Option<&ItemStack>,
++    ) {
++        if self.remote.is_some() {
++            return;
++        }
++        if !self.fabric_server.loaded {
++            self.fabric_ensure();
++        }
++        if !self.fabric_server_listens_equipment() {
++            return;
++        }
++        let from = from.map(stack_snapshot);
++        let to = to.map(stack_snapshot);
++        let info = ServerEntityInfo {
++            id: entity as i32,
++            kind: kind.to_owned(),
++        };
++        let dimension = self.fabric_dimension();
++        self.fabric_server.entity_equipment_change(
++            &info,
++            &dimension,
++            slot,
++            from.as_ref(),
++            to.as_ref(),
++        );
++        self.fabric_send_outgoing();
++    }
++
++    pub(in crate::game) fn fabric_player_clone_hook(
++        &mut self,
++        player: u128,
++        name: &str,
++        was_death: bool,
++        original: mod_api::OriginalPlayerRef,
++    ) {
++        if self.remote.is_some() {
++            return;
++        }
++        if !self.fabric_server.loaded {
++            self.fabric_ensure();
++        }
++        if !self.fabric_server_listens_player_clone() {
++            return;
++        }
++        let new_info = self.fabric_player_info(player, name);
++        let old_uuid = self.original_player_uuid(original).unwrap_or(player);
++        let old_dimension = self
++            .original_player_dimension(original)
++            .map(|dimension| dimension.to_string())
++            .unwrap_or_else(|| new_info.dimension.clone());
++        let old_info = ServerPlayerInfo {
++            uuid: old_uuid,
++            name: name.to_owned(),
++            entity_id: new_info.entity_id,
++            dimension: old_dimension,
++        };
++        self.fabric_server
++            .player_clone(&new_info, &old_info, !was_death);
++        self.fabric_send_outgoing();
++    }
++
++    pub(in crate::game) fn fabric_player_respawned_hook(&mut self, player: u128, name: &str) {
++        if self.remote.is_some() {
++            return;
++        }
++        if !self.fabric_server.loaded {
++            self.fabric_ensure();
++        }
++        if !self.fabric_server_listens_respawn() {
++            return;
++        }
++        let info = self.fabric_player_info(player, name);
++        self.fabric_server.player_respawned(&info, None, false);
++        self.fabric_send_outgoing();
++    }
++
++    pub(in crate::game) fn fabric_chunk_load_hook(
++        &mut self,
++        dimension: &str,
++        chunk: [i32; 2],
++        new: bool,
++    ) {
++        if self.remote.is_some() {
++            return;
++        }
++        if !self.fabric_server.loaded {
++            self.fabric_ensure();
++        }
++        if !self.fabric_server_listens_chunks() {
++            return;
++        }
++        self.fabric_server.chunk_load(dimension, chunk, new);
++        self.fabric_send_outgoing();
++    }
++
++    pub(in crate::game) fn fabric_chunk_status_hook(
++        &mut self,
++        dimension: &str,
++        chunk: [i32; 2],
++        old: &str,
++        new: &str,
++    ) {
++        if self.remote.is_some() || !self.fabric_server_listens_chunk_status() {
++            return;
++        }
++        self.fabric_server.chunk_status_change(dimension, chunk, old, new);
++        self.fabric_send_outgoing();
++    }
++
++    pub(in crate::game) fn fabric_level_load_hook(&mut self, dimension: &str) {
++        if self.remote.is_some() {
++            return;
++        }
++        if !self.fabric_server.loaded {
++            self.fabric_ensure();
++        }
++        if !self.fabric_server_listens_levels() {
++            return;
++        }
++        self.fabric_server.level_load(dimension);
++        self.fabric_send_outgoing();
++    }
++
++    pub(in crate::game) fn fabric_level_unload_hook(&mut self, dimension: &str) {
++        if self.remote.is_some() || !self.fabric_server_listens_levels() {
++            return;
++        }
++        self.fabric_server.level_unload(dimension);
++        self.fabric_send_outgoing();
++    }
++
++    pub(in crate::game) fn fabric_attack_entity_hook(
++        &mut self,
++        dimension: &str,
++        entity: u32,
++        kind: &str,
++        canceled: &mut bool,
++    ) {
++        let _ = dimension;
++        if self.remote.is_some() {
++            return;
++        }
++        if !self.fabric_server.loaded {
++            self.fabric_ensure();
++        }
++        if !self.fabric_server.loaded {
++            return;
++        }
++        let Some(info) = self.fabric_acting_info() else {
++            return;
++        };
++        let target = ServerEntityInfo {
++            id: entity as i32,
++            kind: kind.to_owned(),
++        };
++        let hand = hand_name(self.hand);
++        if let Some(result) = self.fabric_server.attack_entity(&info, hand, &target) {
++            if result != ServerInteractionResult::Pass {
++                *canceled = true;
++            }
++            self.fabric_send_outgoing();
++        }
++    }
++
++    pub(in crate::game) fn fabric_living_allow_death_hook(
++        &mut self,
++        entity: u32,
++        kind: &str,
++        source: &horizon_client::health::HurtSource<'_>,
++        cancel: &mut bool,
++    ) {
++        if self.remote.is_some() {
++            return;
++        }
++        if !self.fabric_server.loaded {
++            self.fabric_ensure();
++        }
++        if !self.fabric_server_listens_death() {
++            return;
++        }
++        let info = ServerEntityInfo {
++            id: entity as i32,
++            kind: kind.to_owned(),
++        };
++        let damage = ServerDamage {
++            source: source.damage_type.to_owned(),
++            attacker: (source.causing != 0).then_some(ServerEntityInfo {
++                id: source.causing,
++                kind: String::new(),
++            }),
++        };
++        let dimension = self.fabric_dimension();
++        if !self
++            .fabric_server
++            .living_allow_death(&info, &dimension, &damage, 0.0)
++        {
++            *cancel = true;
++        }
++        self.fabric_send_outgoing();
++    }
++
++    pub(in crate::game) fn fabric_living_after_death_hook(
++        &mut self,
++        entity: u32,
++        damage_type: &str,
++        attacker: u32,
++    ) {
++        if self.remote.is_some() || !self.fabric_server.loaded {
++            return;
++        }
++        if !self.fabric_server_listens_death() {
++            return;
++        }
++        let info = ServerEntityInfo {
++            id: entity as i32,
++            kind: String::new(),
++        };
++        let damage = ServerDamage {
++            source: damage_type.to_owned(),
++            attacker: (attacker != 0).then_some(ServerEntityInfo {
++                id: attacker as i32,
++                kind: String::new(),
++            }),
++        };
++        let dimension = self.fabric_dimension();
++        self.fabric_server
++            .living_after_death(&info, &dimension, &damage);
++        self.fabric_send_outgoing();
++    }
++
++    pub(in crate::game) fn fabric_data_reload_hook(&mut self, stack: &super::functions::PackStack) {
++        self.fabric_ensure();
++        if !self.fabric_server.loaded {
++            return;
++        }
++        let mut resources = std::collections::BTreeMap::new();
++        for (path, versions) in super::functions::content_overlay(stack) {
++            if let Some(bytes) = versions.last() {
++                resources.insert(path, bytes.clone());
++            }
++        }
++        self.fabric_server.data_reload(&resources, true);
 +        self.fabric_send_outgoing();
 +    }
 +
@@ -955,7 +1736,8 @@ new file mode 100644
 +    use std::time::{Duration, Instant};
 +
 +    fn guest_report(game: &mut Game<'_>) -> Option<String> {
-+        let session = game.fabric_server.session.as_mut()?;
++        let mut session_ref = game.fabric_server.session.borrow_mut();
++        let session = session_ref.as_mut()?;
 +        let rt = session.mods.first_mut()?;
 +        rt.call_static_string("ServerGuest", "report", "()Ljava/lang/String;")
 +            .ok()
@@ -1096,6 +1878,60 @@ new file mode 100644
 +        });
 +    }
 +}
+diff --git a/crates/horizon-client/src/game/modding/native_entities.rs b/crates/horizon-client/src/game/modding/native_entities.rs
+--- a/crates/horizon-client/src/game/modding/native_entities.rs
++++ b/crates/horizon-client/src/game/modding/native_entities.rs
+@@ -221,7 +221,10 @@
+         removed: &[u32],
+         through: Option<horizon_client::join_seq::JoinSeq>,
+     ) -> bool {
+-        if self.remote.is_some() || mod_api::__private::mods().is_empty() || !self.joins_pending() {
++        if self.remote.is_some()
++            || (mod_api::__private::mods().is_empty() && !self.fabric_server_listens_entity())
++            || !self.joins_pending()
++        {
+             return true;
+         }
+         self.assign_pending_join_ids();
+@@ -544,7 +547,9 @@
+     /// be told when it leaves.
+     pub(super) fn native_joins_skip(&mut self) {
+         let observed = horizon_client::join_seq::JoinSeq::latest();
+-        if self.remote.is_none() && !mod_api::__private::mods().is_empty() {
++        if self.remote.is_none()
++            && (!mod_api::__private::mods().is_empty() || self.fabric_server_listens_entity())
++        {
+             self.assign_pending_join_ids();
+             while let Some((slot, id, seq)) =
+                 self.next_unannounced(self.persist.joined_seq, &[], None)
+diff --git a/crates/horizon-client/src/game/modding/native_mobs.rs b/crates/horizon-client/src/game/modding/native_mobs.rs
+--- a/crates/horizon-client/src/game/modding/native_mobs.rs
++++ b/crates/horizon-client/src/game/modding/native_mobs.rs
+@@ -17,7 +17,9 @@
+     /// `living_equipment_change`, or one still sets `listened` in
+     /// `living_equipment_listened`.
+     fn native_equipment_listened(&mut self) -> bool {
+-        if mod_api::__private::enabled_listened(mod_api::HookId::LivingEquipmentChange) {
++        if mod_api::__private::enabled_listened(mod_api::HookId::LivingEquipmentChange)
++            || self.fabric_server_listens_equipment()
++        {
+             return true;
+         }
+         let mut listened = false;
+diff --git a/crates/horizon-client/src/game/modding/original_player.rs b/crates/horizon-client/src/game/modding/original_player.rs
+--- a/crates/horizon-client/src/game/modding/original_player.rs
++++ b/crates/horizon-client/src/game/modding/original_player.rs
+@@ -42,7 +42,9 @@
+         conn: u32,
+     ) -> Option<OriginalPlayerSnapshot> {
+         static NEXT: AtomicU64 = AtomicU64::new(1);
+-        if !mod_api::__private::listened(mod_api::HookId::PlayerClone) {
++        if !mod_api::__private::listened(mod_api::HookId::PlayerClone)
++            && !self.fabric_server_listens_player_clone()
++        {
+             return None;
+         }
+         let guest = self.lan.as_ref()?.hub.guest(conn)?;
 diff --git a/crates/horizon-client/src/game/native_hooks/base.rs b/crates/horizon-client/src/game/native_hooks/base.rs
 --- a/crates/horizon-client/src/game/native_hooks/base.rs
 +++ b/crates/horizon-client/src/game/native_hooks/base.rs
@@ -1229,7 +2065,44 @@ diff --git a/crates/horizon-client/src/game/native_hooks/base.rs b/crates/horizo
      }
      /// A player fills (`stack` an empty bucket) or empties a bucket at `pos`:
      /// `BucketItem.use`, where it asks `Level.mayInteract`. Set `canceled`
-@@ -3832,6 +3866,7 @@
+@@ -3771,6 +3805,12 @@
+         pos: [f64; 3],
+         canceled: &mut bool,
+     ) {
++        if self.fabric_server_listens_attack_entity() {
++            self.fabric_attack_entity_hook(dimension, entity as u32, kind, canceled);
++            if *canceled {
++                return;
++            }
++        }
+         self.fire_attack_entity(dimension, entity, kind, pos, canceled);
+     }
+     /// `dimension`'s level opened on the server (NeoForge's `LevelEvent.Load`,
+@@ -3782,6 +3822,7 @@
+     /// `native_level_unload` follows. Server-side.
+     pub(in crate::game) fn native_level_load(&mut self, dimension: &str) {
+         self.fire_level_load(dimension);
++        self.fabric_level_load_hook(dimension);
+     }
+     /// `dimension`'s level closed (NeoForge's `LevelEvent.Unload`, posted after
+     /// `level.close()` in `MinecraftServer.stopServer`), after its last save:
+@@ -3793,6 +3834,7 @@
+     /// `native_level_load`. Don't read its blocks. Server-side.
+     pub(in crate::game) fn native_level_unload(&mut self, dimension: &str) {
+         self.fire_level_unload(dimension);
++        self.fabric_level_unload_hook(dimension);
+     }
+     /// The Overworld, the Nether and the End were regenerated by a mod's `RuntimeLevels::reset_vanilla`, after their terrain was removed, with the new seed already in effect; they open from it the next time somebody enters them. `native_level_unload` fired for each of them that was open before, and `native_level_load` fires for each that opens again. Server-side.
+     pub(in crate::game) fn native_levels_reset(&mut self) {
+@@ -3825,6 +3867,7 @@
+         new: bool,
+     ) {
+         self.fire_chunk_load(dimension, chunk, new);
++        self.fabric_chunk_load_hook(dimension, chunk, new);
+     }
+     /// `player` (`name`) joined the game (NeoForge's
+     /// `PlayerLoggedInEvent`): placed in the world and listed in
+@@ -3832,6 +3875,7 @@
      /// Once a join, with no player's state swapped in. Server-side.
      pub(in crate::game) fn native_player_logged_in(&mut self, player: u128, name: &str) {
          self.fire_player_logged_in(player, name);
@@ -1237,7 +2110,7 @@ diff --git a/crates/horizon-client/src/game/native_hooks/base.rs b/crates/horizo
      }
      /// `player` (`name`) left the game (NeoForge's `PlayerLoggedOutEvent`), by
      /// any path: a lost connection, a kick, the server stopping or failing.
-@@ -3843,6 +3878,7 @@
+@@ -3843,6 +3887,7 @@
      /// Server-side.
      pub(in crate::game) fn native_player_logged_out(&mut self, player: u128, name: &str) {
          self.fire_player_logged_out(player, name);
@@ -1245,10 +2118,194 @@ diff --git a/crates/horizon-client/src/game/native_hooks/base.rs b/crates/horizo
      }
      /// `PlayerRespawnPositionEvent`: where `player` respawns, once the server found it. The
      /// `original_*` arguments are that point; the mods may change `level`, `position`, `yaw`,
+@@ -3859,6 +3904,7 @@
+     /// death that ends in a respawn, on a server; not for the End-exit one.
+     pub(in crate::game) fn native_player_respawned(&mut self, player: u128, name: &str) {
+         self.fire_player_respawned(player, name);
++        self.fabric_player_respawned_hook(player, name);
+     }
+     /// A player was saved to the world's store (NeoForge's
+     /// `PlayerEvent.SaveToFile`, `PlayerList.save`): when they leave or the
+@@ -3910,6 +3956,7 @@
+         original: mod_api::OriginalPlayerRef,
+     ) {
+         self.fire_player_clone(player, name, was_death, original);
++        self.fabric_player_clone_hook(player, name, was_death, original);
+     }
+     /// The number of players with the mod container at `pos` of `dimension`
+     /// open went from `previous` to `viewers` (vanilla's
+@@ -4036,6 +4083,7 @@
+         to: Option<&ItemStack>,
+     ) {
+         self.fire_living_equipment_change(entity, kind, slot, from, to);
++        self.fabric_equipment_change_hook(entity, kind, slot, from, to);
+     }
+     /// `player` died: where `ServerPlayer.die` starts, with the death
+     /// message's key when the game knows it (`death.attack.lava`; none for a
+@@ -4081,6 +4129,7 @@
+         kind: &str,
+     ) {
+         self.fire_entity_leave_level(dimension, entity, kind);
++        self.fabric_entity_leave_hook(dimension, entity, kind);
+     }
+     /// An entity joins the server level `dimension` (NeoForge's
+     /// `EntityJoinLevelEvent`): vanilla's `PersistentEntitySectionManager.addEntity`.
+@@ -4110,6 +4159,10 @@
+         canceled: &mut bool,
+     ) {
+         self.fire_entity_join_level(dimension, entity, kind, pos, loaded_from_disk, canceled);
++        if *canceled {
++            return;
++        }
++        self.fabric_entity_join_hook(dimension, entity, kind, loaded_from_disk, canceled);
+     }
+     /// An entity mounts or dismounts a vehicle (NeoForge's `EntityMountEvent`, posted from
+     /// `Entity.startRiding` and `removeVehicle`): `entity` of type `kind` (`minecraft:player`,
+diff --git a/crates/horizon-client/src/game/native_hooks/block_entity_tick.rs b/crates/horizon-client/src/game/native_hooks/block_entity_tick.rs
+--- a/crates/horizon-client/src/game/native_hooks/block_entity_tick.rs
++++ b/crates/horizon-client/src/game/native_hooks/block_entity_tick.rs
+@@ -22,6 +22,7 @@
+         entity: BlockEntityRef,
+     ) {
+         self.fire_block_entity_tick_post(block, state, entity);
++        self.fabric_block_entity_tick_hook(block, state, entity);
+     }
+ 
+     /// The tick of the mod block entity at `pos`.
+diff --git a/crates/horizon-client/src/game/native_hooks/chunk_ticket_level_updated.rs b/crates/horizon-client/src/game/native_hooks/chunk_ticket_level_updated.rs
+--- a/crates/horizon-client/src/game/native_hooks/chunk_ticket_level_updated.rs
++++ b/crates/horizon-client/src/game/native_hooks/chunk_ticket_level_updated.rs
+@@ -14,5 +14,20 @@
+         new: mod_api::ChunkTicketLevel,
+     ) {
+         self.fire_chunk_ticket_level_updated(chunk, old, new);
++        let status = |level: mod_api::ChunkTicketLevel| match level {
++            mod_api::ChunkTicketLevel::Unloaded => "INACCESSIBLE",
++            mod_api::ChunkTicketLevel::Loaded(level) if level <= 31 => "ENTITY_TICKING",
++            mod_api::ChunkTicketLevel::Loaded(32) => "BLOCK_TICKING",
++            mod_api::ChunkTicketLevel::Loaded(33) => "FULL",
++            mod_api::ChunkTicketLevel::Loaded(_) => "INACCESSIBLE",
++            _ => "INACCESSIBLE",
++        };
++        let dimension = self.dim.id().to_owned();
++        self.fabric_chunk_status_hook(
++            &dimension,
++            chunk.pos(),
++            status(old),
++            status(new),
++        );
+     }
+ }
+diff --git a/crates/horizon-client/src/game/native_hooks/living_death.rs b/crates/horizon-client/src/game/native_hooks/living_death.rs
+--- a/crates/horizon-client/src/game/native_hooks/living_death.rs
++++ b/crates/horizon-client/src/game/native_hooks/living_death.rs
+@@ -14,6 +14,10 @@
+         cancel: &mut bool,
+     ) {
+         self.fire_living_death(entity, kind, source, weapon, cancel);
++        if *cancel {
++            return;
++        }
++        self.fabric_living_allow_death_hook(entity, kind, source, cancel);
+         if *cancel {
+             return;
+         }
+@@ -88,7 +92,7 @@
+         if mob.death_canceled {
+             return true;
+         }
+-        if !death_listened() {
++        if !death_listened() && !self.fabric_server_listens_death() {
+             return false;
+         }
+         let accepted = mob
+diff --git a/crates/horizon-client/src/game/native_hooks/living_death_post.rs b/crates/horizon-client/src/game/native_hooks/living_death_post.rs
+--- a/crates/horizon-client/src/game/native_hooks/living_death_post.rs
++++ b/crates/horizon-client/src/game/native_hooks/living_death_post.rs
+@@ -11,6 +11,7 @@
+         attacker: u32,
+     ) {
+         self.fire_living_death_post(entity, damage_type, attacker);
++        self.fabric_living_after_death_hook(entity, damage_type, attacker);
+     }
+ }
+ 
+diff --git a/crates/horizon-client/src/game/native_hooks/on_chunk_unloaded.rs b/crates/horizon-client/src/game/native_hooks/on_chunk_unloaded.rs
+--- a/crates/horizon-client/src/game/native_hooks/on_chunk_unloaded.rs
++++ b/crates/horizon-client/src/game/native_hooks/on_chunk_unloaded.rs
+@@ -20,6 +20,7 @@
+     /// Server-side.
+     pub(in crate::game) fn native_chunk_unload(&mut self, dimension: &str, chunk: [i32; 2]) {
+         self.fire_chunk_unload(dimension, chunk);
++        self.fabric_chunk_unload_hook(dimension, chunk);
+         if let Some(level) = self.level(dimension) {
+             self.forget_composter_chunk(level.dimension(), chunk);
+         }
+diff --git a/crates/horizon-client/src/game/native_hooks/shared.rs b/crates/horizon-client/src/game/native_hooks/shared.rs
+--- a/crates/horizon-client/src/game/native_hooks/shared.rs
++++ b/crates/horizon-client/src/game/native_hooks/shared.rs
+@@ -1707,7 +1707,9 @@
+     victim: Victim,
+     container: &mut DamageContainer,
+ ) -> bool {
+-    if !mod_api::__private::listened(mod_api::HookId::LivingIncomingDamage) {
++    let fabric = level.fabric();
++    let native = mod_api::__private::listened(mod_api::HookId::LivingIncomingDamage);
++    if fabric.is_none() && !native {
+         return false;
+     }
+     let mob = match hurting {
+@@ -1715,6 +1717,14 @@
+         _ => None,
+     };
+     let (entity, kind, source) = hurt_server_args(hurting, level.attack());
++    if let Some((dimension, hooks)) = fabric
++        && !hooks.allow_damage(dimension, entity, kind, source.damage_type, container.new_damage())
++    {
++        return true;
++    }
++    if !native {
++        return false;
++    }
+     let mut canceled = false;
+     let attack = level.attack();
+     let Ok(weapon) = attack.weapon_of(source.direct).try_into_api() else {
+@@ -1770,7 +1780,9 @@
+     hurting: Hurting<'_>,
+     container: &DamageContainer,
+ ) {
+-    if !mod_api::__private::listened(mod_api::HookId::LivingDamagePost) {
++    let fabric = level.fabric();
++    let native = mod_api::__private::listened(mod_api::HookId::LivingDamagePost);
++    if fabric.is_none() && !native {
+         return;
+     }
+     let mob = match hurting {
+@@ -1778,6 +1790,20 @@
+         _ => None,
+     };
+     let (entity, kind, source) = hurt_server_args(hurting, level.attack());
++    if let Some((dimension, hooks)) = fabric {
++        hooks.after_damage(
++            dimension,
++            entity,
++            kind,
++            source.damage_type,
++            container.original(),
++            container.new_damage(),
++            container.blocked() > 0.0,
++        );
++    }
++    if !native {
++        return;
++    }
+     let snapshot = (*container).try_into_api().expect("scalar damage snapshot");
+     HitLevel::for_hit(level.reborrow(), mob, source.causing)
+         .native_living_damage_post(entity, kind, &source, &snapshot);
 diff --git a/crates/horizon-client/src/game/native_hooks/use_item_hand.rs b/crates/horizon-client/src/game/native_hooks/use_item_hand.rs
 --- a/crates/horizon-client/src/game/native_hooks/use_item_hand.rs
 +++ b/crates/horizon-client/src/game/native_hooks/use_item_hand.rs
-@@ -88,18 +88,25 @@
+@@ -88,17 +88,24 @@
      pub(in crate::game) fn use_item_in_hand(&mut self, stack: &ItemStack) -> Option<bool> {
          use mod_api::InteractionResult as Result;
          let mut result = None;
@@ -1269,35 +2326,24 @@ diff --git a/crates/horizon-client/src/game/native_hooks/use_item_hand.rs b/crat
                  player_entity_id,
                  result: &mut result,
              });
-         }
++        }
 +        if let Some(answer) = fabric_answer {
 +            result = Some(answer);
-+        }
+         }
          match result? {
              Result::Pass | Result::TryWithEmptyHand => None,
-             Result::Success => {
-diff --git a/crates/horizon-client/src/game/native_hooks/block_entity_tick.rs b/crates/horizon-client/src/game/native_hooks/block_entity_tick.rs
---- a/crates/horizon-client/src/game/native_hooks/block_entity_tick.rs
-+++ b/crates/horizon-client/src/game/native_hooks/block_entity_tick.rs
-@@ -22,6 +22,7 @@
-         entity: BlockEntityRef,
-     ) {
-         self.fire_block_entity_tick_post(block, state, entity);
-+        self.fabric_block_entity_tick_hook(block, state, entity);
-     }
- 
-     /// The tick of the mod block entity at `pos`.
-diff --git a/crates/horizon-client/src/game/native_hooks/on_chunk_unloaded.rs b/crates/horizon-client/src/game/native_hooks/on_chunk_unloaded.rs
---- a/crates/horizon-client/src/game/native_hooks/on_chunk_unloaded.rs
-+++ b/crates/horizon-client/src/game/native_hooks/on_chunk_unloaded.rs
-@@ -20,6 +20,7 @@
-     /// Server-side.
-     pub(in crate::game) fn native_chunk_unload(&mut self, dimension: &str, chunk: [i32; 2]) {
-         self.fire_chunk_unload(dimension, chunk);
-+        self.fabric_chunk_unload_hook(dimension, chunk);
-         if let Some(level) = self.level(dimension) {
-             self.forget_composter_chunk(level.dimension(), chunk);
+diff --git a/crates/horizon-client/src/game/network/lan_actions/death_state.rs b/crates/horizon-client/src/game/network/lan_actions/death_state.rs
+--- a/crates/horizon-client/src/game/network/lan_actions/death_state.rs
++++ b/crates/horizon-client/src/game/network/lan_actions/death_state.rs
+@@ -33,7 +33,7 @@
+         {
+             return true;
          }
+-        if !crate::game::native_hooks::death_listened() {
++        if !crate::game::native_hooks::death_listened() && !self.fabric_server_listens_death() {
+             return false;
+         }
+         let (damage_type, causing) = self.guest_damage_source(conn);
 diff --git a/crates/horizon-client/src/game/network/lan_actions/packets.rs b/crates/horizon-client/src/game/network/lan_actions/packets.rs
 --- a/crates/horizon-client/src/game/network/lan_actions/packets.rs
 +++ b/crates/horizon-client/src/game/network/lan_actions/packets.rs
@@ -1309,3 +2355,138 @@ diff --git a/crates/horizon-client/src/game/network/lan_actions/packets.rs b/cra
              S::ChatCommandSigned(p) => self.guest_signed_command(conn, p),
              // ServerCommonPacketListenerImpl.handleCustomClickAction: the server only logs
              // the click, so a mod's cancel leaves nothing else to skip.
+diff --git a/crates/horizon-client/src/game/network/lan_actions/respawn.rs b/crates/horizon-client/src/game/network/lan_actions/respawn.rs
+--- a/crates/horizon-client/src/game/network/lan_actions/respawn.rs
++++ b/crates/horizon-client/src/game/network/lan_actions/respawn.rs
+@@ -371,8 +371,9 @@
+         };
+         let dying = host.hub.guests[gi].health <= 0.0 && !host.hub.guests[gi].dead;
+         // The killing blow, for the death hooks.
+-        let blow = (dying && !mod_api::__private::mods().is_empty())
+-            .then(|| self.guest_damage_source(conn));
++        let blow = (dying
++            && (!mod_api::__private::mods().is_empty() || self.fabric_server_listens_death()))
++        .then(|| self.guest_damage_source(conn));
+         // The hit `living_death` hears with it, for the drops too.
+         let hit = blow
+             .as_ref()
+@@ -688,7 +689,8 @@
+             // the one `living_death` heard, so a death it cancelled returns
+             // above and is never told here.
+             if let Some((damage_type, attacker)) = &blow
+-                && mod_api::__private::listened(mod_api::HookId::LivingDeathPost)
++                && (mod_api::__private::listened(mod_api::HookId::LivingDeathPost)
++                    || self.fabric_server_listens_death())
+             {
+                 self.native_living_death_post(id as u32, damage_type, *attacker);
+             }
+diff --git a/crates/horizon-client/src/game/world/server_reload/mod.rs b/crates/horizon-client/src/game/world/server_reload/mod.rs
+--- a/crates/horizon-client/src/game/world/server_reload/mod.rs
++++ b/crates/horizon-client/src/game/world/server_reload/mod.rs
+@@ -152,6 +152,7 @@
+         self.reload_resources = prepared.resources;
+         self.structure_templates.clear();
+         self.forget_stand_rests();
++        self.fabric_data_reload_hook(stack);
+     }
+     /// The retained server reload listeners of the last successful reload.
+     pub(super) fn reload_resources(&self) -> &dyn ServerReloadResources {
+diff --git a/crates/horizon-client/src/health.rs b/crates/horizon-client/src/health.rs
+--- a/crates/horizon-client/src/health.rs
++++ b/crates/horizon-client/src/health.rs
+@@ -110,6 +110,31 @@
+         }
+     }
+ }
++/// Bounded server-side Fabric damage events (`ServerLivingEntityEvents.ALLOW_DAMAGE`
++/// and `AFTER_DAMAGE`), lent to a hit's level by the game.
++pub trait FabricDamageHooks {
++    /// `ServerLivingEntityEvents.ALLOW_DAMAGE`: false cancels the hit.
++    fn allow_damage(
++        &self,
++        dimension: &str,
++        entity: i32,
++        kind: &str,
++        source: &str,
++        amount: f32,
++    ) -> bool;
++    /// `ServerLivingEntityEvents.AFTER_DAMAGE`.
++    fn after_damage(
++        &self,
++        dimension: &str,
++        entity: i32,
++        kind: &str,
++        source: &str,
++        original: f32,
++        amount: f32,
++        blocked: bool,
++    );
++}
++
+ /// The level a hit lands in, as damage code sees it: its blocks, its random
+ /// (`Level.random`) and its own attachments, lent to the damage hooks as their level host.
+ /// Built from the level's world, or, in the mob tick, which reads the world while mobs
+@@ -147,6 +172,8 @@
+     causing_body: Option<LivingBody<'a>>,
+     /// Extra player fields (effects, hands, UUID, attachments) lent during a player hit.
+     player_extra: Option<PlayerHitExtra<'a>>,
++    /// The server's bounded Fabric damage listeners, with the hit level's dimension id.
++    fabric: Option<(&'a str, &'a dyn FabricDamageHooks)>,
+ }
+ impl<'a> DamageLevel<'a> {
+     /// The level of `world`, whose blocks `registry` names.
+@@ -186,6 +213,7 @@
+             victim_body: None,
+             causing_body: None,
+             player_extra: None,
++            fabric: None,
+         }
+     }
+     /// The level of `world`, with the random and attachments `lent` took out of it.
+@@ -217,6 +245,7 @@
+             victim_body: None,
+             causing_body: None,
+             player_extra: None,
++            fabric: None,
+         }
+     }
+     /// A hookless level over `world` using `random`, for parallel mob lanes that run only while
+@@ -251,6 +280,7 @@
+             victim_body: None,
+             causing_body: None,
+             player_extra: None,
++            fabric: None,
+         }
+     }
+     /// The same level, for a shorter borrow.
+@@ -275,6 +305,7 @@
+             victim_body: self.victim_body,
+             causing_body: self.causing_body,
+             player_extra: self.player_extra,
++            fabric: self.fabric,
+         }
+     }
+     /// The same level with a task-local random, retaining its typed hook and attachment context.
+@@ -302,7 +333,21 @@
+             victim_body: self.victim_body,
+             causing_body: self.causing_body,
+             player_extra: self.player_extra,
+-        }
++            fabric: self.fabric,
++        }
++    }
++    /// Lend the server's Fabric damage listeners and this hit's dimension id.
++    pub fn with_fabric(
++        mut self,
++        dimension: &'a str,
++        hooks: &'a dyn FabricDamageHooks,
++    ) -> Self {
++        self.fabric = Some((dimension, hooks));
++        self
++    }
++    /// The Fabric damage listeners lent to this hit, with its dimension id.
++    pub fn fabric(&self) -> Option<(&'a str, &'a dyn FabricDamageHooks)> {
++        self.fabric
+     }
+     /// Runs `push` as the short entry of `LivingEntity.knockback` (power and direction), which
+     /// delegates to the full entry: the knockback hook, fired once inside the full entry, tells

@@ -71,6 +71,47 @@ const BLOCK_BREAK: &str = "net/fabricmc/fabric/api/event/player/PlayerBlockBreak
 const BLOCK_ENTITY_EVENTS: &str =
     "net/fabricmc/fabric/api/event/lifecycle/v1/ServerBlockEntityEvents";
 const COMMAND_REGISTRATION: &str = "net/fabricmc/fabric/api/command/v2/CommandRegistrationCallback";
+const ENTITY_EVENTS: &str = "net/fabricmc/fabric/api/event/lifecycle/v1/ServerEntityEvents";
+const LIVING_EVENTS: &str = "net/fabricmc/fabric/api/entity/event/v1/ServerLivingEntityEvents";
+const PLAYER_EVENTS: &str = "net/fabricmc/fabric/api/entity/event/v1/ServerPlayerEvents";
+const CHUNK_EVENTS: &str = "net/fabricmc/fabric/api/event/lifecycle/v1/ServerChunkEvents";
+const LEVEL_EVENTS: &str = "net/fabricmc/fabric/api/event/lifecycle/v1/ServerLevelEvents";
+const WORLD_EVENTS: &str = "net/fabricmc/fabric/api/event/lifecycle/v1/ServerWorldEvents";
+const ATTACK_ENTITY: &str = "net/fabricmc/fabric/api/event/player/AttackEntityCallback";
+const COMMON_LIFECYCLE: &str = "net/fabricmc/fabric/api/event/lifecycle/v1/CommonLifecycleEvents";
+const RESOURCE_MANAGER_HELPER: &str = "net/fabricmc/fabric/api/resource/ResourceManagerHelper";
+const LOOT_TABLE_EVENTS: &str = "net/fabricmc/fabric/api/loot/v3/LootTableEvents";
+const LOOT_TABLE_SOURCE: &str = "net/fabricmc/fabric/api/loot/v3/LootTableSource";
+const CLOSEABLE_RESOURCE_MANAGER: &str = "net/minecraft/server/packs/resources/CloseableResourceManager";
+const DAMAGE_SOURCE: &str = "net/minecraft/world/damagesource/DamageSource";
+const ENTITY_SPAWN_REASON: &str = "net/minecraft/world/entity/EntitySpawnReason";
+const EQUIPMENT_SLOT: &str = "net/minecraft/world/entity/EquipmentSlot";
+const LEVEL_CHUNK: &str = "net/minecraft/world/level/chunk/LevelChunk";
+const CHUNK_POS: &str = "net/minecraft/world/level/ChunkPos";
+const FULL_CHUNK_STATUS: &str = "net/minecraft/server/level/FullChunkStatus";
+const LOOT_TABLE: &str = "net/minecraft/world/level/storage/loot/LootTable";
+const LOOT_TABLE_BUILDER: &str = "net/minecraft/world/level/storage/loot/LootTable$Builder";
+const REGISTRY: &str = "net/minecraft/core/Registry";
+const REGISTRY_ACCESS: &str = "net/minecraft/core/RegistryAccess";
+const HOLDER_LOOKUP_PROVIDER: &str = "net/minecraft/core/HolderLookup$Provider";
+const SHARED_STATE: &str = "net/minecraft/server/packs/resources/PreparableReloadListener$SharedState";
+const PREPARATION_BARRIER: &str =
+    "net/minecraft/server/packs/resources/PreparableReloadListener$PreparationBarrier";
+const EXECUTOR: &str = "java/util/concurrent/Executor";
+
+#[derive(Clone, Debug)]
+pub struct ReloadListener {
+    pub pack_type: String,
+    pub id: String,
+    pub listener: Value,
+    pub function: Value,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ServerDamage {
+    pub source: String,
+    pub attacker: Option<ServerEntityInfo>,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ServerPlayerInfo {
@@ -672,6 +713,258 @@ fn set_new(vm: &mut Vm, o: Value, key: &str, class: &str) -> Result<Value> {
     Ok(v)
 }
 
+pub(crate) fn add_reload_listener(
+    h: &mut Host,
+    vm: &mut Vm,
+    pack_type: &str,
+    id: Option<String>,
+    listener: Value,
+    function: Value,
+) -> Result<Value> {
+    let id = match id {
+        Some(id) if !id.is_empty() => id,
+        _ => {
+            let mut derived = format!("listener-{}", h.reload_listeners.len());
+            if listener != Null
+                && let Ok(kind) = vm.kind(listener)
+            {
+                let kind = kind.to_owned();
+                if class_has_method(vm, &kind, "getFabricId") {
+                    let method = Method::new(
+                        &kind,
+                        "getFabricId",
+                        "()Lnet/minecraft/resources/Identifier;",
+                    );
+                    if let Ok(value) = vm.call(h, listener, &method, &[])
+                        && let Ok(text) = vm.text(value)
+                    {
+                        derived = text.to_owned();
+                    }
+                }
+            }
+            derived
+        }
+    };
+    if h.reload_listeners.len() >= 64 {
+        return Err("reload listener limit".into());
+    }
+    h.reload_listeners.push(ReloadListener {
+        pack_type: pack_type.to_owned(),
+        id,
+        listener,
+        function,
+    });
+    Ok(Void)
+}
+
+fn player_snapshot_object(
+    vm: &mut Vm,
+    info: &ServerPlayerInfo,
+    server: Value,
+    level: Value,
+) -> Result<Value> {
+    let player = vm.alloc(SERVER_PLAYER)?;
+    let inv = empty_inventory(vm)?;
+    vm.set(player, "inventory", inv)?;
+    vm.set(player, "containerMenu", Null)?;
+    vm.set(player, "level", level)?;
+    vm.set(player, "#id", I(info.entity_id))?;
+    set_intern(vm, player, "#uuid", "java/util/UUID", &format!("{:032x}", info.uuid))?;
+    set_str(vm, player, "#name", &info.name)?;
+    vm.set(player, "#sneak", I(0))?;
+    vm.set(player, "#server", server)?;
+    vm.set(inv, "player", player)?;
+    Ok(player)
+}
+
+fn damage_source_object(
+    vm: &mut Vm,
+    h: &mut Host,
+    damage: &ServerDamage,
+    server: Value,
+    level: Value,
+) -> Result<Value> {
+    let source = vm.alloc(DAMAGE_SOURCE)?;
+    let name = if damage.source.is_empty() {
+        "generic".to_owned()
+    } else {
+        damage.source.clone()
+    };
+    set_str(vm, source, "#source", &name)?;
+    set_str(vm, source, "#msgId", &format!("death.attack.{name}"))?;
+    let attacker = match &damage.attacker {
+        Some(info) => entity_object(vm, h, info, server, level)?,
+        None => Null,
+    };
+    vm.set(source, "entity", attacker)?;
+    vm.set(source, "directEntity", attacker)?;
+    Ok(source)
+}
+
+fn chunk_object(
+    vm: &mut Vm,
+    level: Value,
+    chunk: [i32; 2],
+    full_status: Option<&str>,
+) -> Result<Value> {
+    let value = vm.alloc(LEVEL_CHUNK)?;
+    vm.set(value, "level", level)?;
+    vm.set(value, "#x", I(chunk[0]))?;
+    vm.set(value, "#z", I(chunk[1]))?;
+    let pos = vm.alloc(CHUNK_POS)?;
+    vm.set(pos, "x", I(chunk[0]))?;
+    vm.set(pos, "z", I(chunk[1]))?;
+    vm.set(value, "#chunkPos", pos)?;
+    let status = vm.intern(
+        FULL_CHUNK_STATUS,
+        &full_status.unwrap_or("INACCESSIBLE").to_ascii_uppercase(),
+    )?;
+    vm.set(value, "#fullStatus", status)?;
+    Ok(value)
+}
+
+fn resource_manager_object(vm: &mut Vm, pack_type: &str) -> Result<Value> {
+    let manager = vm.alloc(CLOSEABLE_RESOURCE_MANAGER)?;
+    let pack = vm.string(pack_type)?;
+    vm.set(manager, "#packType", pack)?;
+    Ok(manager)
+}
+
+fn registry_access_object(vm: &mut Vm) -> Result<Value> {
+    vm.named(REGISTRY_ACCESS, "registry_access")
+}
+
+fn resource_key_object(vm: &mut Vm, id: &str) -> Result<Value> {
+    let key = vm.named("net/minecraft/resources/ResourceKey", id)?;
+    let ident = vm.intern("net/minecraft/resources/Identifier", id)?;
+    vm.set(key, "#id", ident)?;
+    vm.set(key, "#registry", Null)?;
+    let registry = vm.intern("net/minecraft/resources/Identifier", "minecraft:loot_table")?;
+    vm.set(key, "#registryName", registry)?;
+    Ok(key)
+}
+
+fn loot_table_object(vm: &mut Vm, id: &str, bytes: &[u8]) -> Result<Value> {
+    let table = vm.alloc(LOOT_TABLE)?;
+    set_str(vm, table, "#id", id)?;
+    let json = vm.string(&String::from_utf8_lossy(bytes))?;
+    vm.set(table, "#json", json)?;
+    let pools = vm.sequence(LIST, &[])?;
+    vm.set(table, "#pools", pools)?;
+    Ok(table)
+}
+
+fn loot_builder_object(vm: &mut Vm, table: Value) -> Result<Value> {
+    let builder = vm.alloc(LOOT_TABLE_BUILDER)?;
+    vm.set(builder, "#table", table)?;
+    let pools = at(vm, table, "#pools")?;
+    vm.set(builder, "#pools", pools)?;
+    let id = at(vm, table, "#id")?;
+    vm.set(builder, "#id", id)?;
+    Ok(builder)
+}
+
+fn class_has_method(vm: &Vm, kind: &str, name: &str) -> bool {
+    vm.classes
+        .file(kind)
+        .is_some_and(|file| file.methods.iter().any(|method| method.name == name))
+}
+
+fn join_future(h: &mut Host, vm: &mut Vm, value: Value) -> Result<Value> {
+    if value == Null || vm.kind(value).ok() != Some("java/util/concurrent/CompletableFuture") {
+        return Ok(value);
+    }
+    let method = Method::new(
+        "java/util/concurrent/CompletableFuture",
+        "join",
+        "()Ljava/lang/Object;",
+    );
+    vm.call(h, value, &method, &[])
+}
+
+fn run_reload_listener(h: &mut Host, vm: &mut Vm, listener: &ReloadListener) -> Result<()> {
+    let mut target = listener.listener;
+    if listener.function != Null {
+        let provider = vm.alloc(HOLDER_LOOKUP_PROVIDER)?;
+        target = vm.apply(h, listener.function, &[provider])?;
+    }
+    if target == Null {
+        return Ok(());
+    }
+    let kind = vm.kind(target)?.to_owned();
+    let manager = resource_manager_object(vm, &listener.pack_type)?;
+    if class_has_method(vm, &kind, "onResourceManagerReload") {
+        let method = Method::new(
+            &kind,
+            "onResourceManagerReload",
+            "(Lnet/minecraft/server/packs/resources/ResourceManager;)V",
+        );
+        vm.call(h, target, &method, &[manager])?;
+        return Ok(());
+    }
+    if class_has_method(vm, &kind, "load") && class_has_method(vm, &kind, "apply") {
+        let executor = vm.alloc(EXECUTOR)?;
+        let load = Method::new(
+            &kind,
+            "load",
+            "(Lnet/minecraft/server/packs/resources/ResourceManager;Ljava/util/concurrent/Executor;)Ljava/util/concurrent/CompletableFuture;",
+        );
+        let loaded = vm.call(h, target, &load, &[manager, executor])?;
+        let loaded = join_future(h, vm, loaded)?;
+        let apply = Method::new(
+            &kind,
+            "apply",
+            "(Ljava/lang/Object;Lnet/minecraft/server/packs/resources/ResourceManager;Ljava/util/concurrent/Executor;)Ljava/util/concurrent/CompletableFuture;",
+        );
+        let applied = vm.call(h, target, &apply, &[loaded, manager, executor])?;
+        let _ = join_future(h, vm, applied)?;
+        return Ok(());
+    }
+    if class_has_method(vm, &kind, "reload") {
+        let shared = vm.alloc(SHARED_STATE)?;
+        let executor = vm.alloc(EXECUTOR)?;
+        let barrier = vm.alloc(PREPARATION_BARRIER)?;
+        let reload = Method::new(
+            &kind,
+            "reload",
+            "(Lnet/minecraft/server/packs/resources/PreparableReloadListener$SharedState;Ljava/util/concurrent/Executor;Lnet/minecraft/server/packs/resources/PreparableReloadListener$PreparationBarrier;Ljava/util/concurrent/Executor;)Ljava/util/concurrent/CompletableFuture;",
+        );
+        let future = vm.call(h, target, &reload, &[shared, executor, barrier, executor])?;
+        let _ = join_future(h, vm, future)?;
+        return Ok(());
+    }
+    if class_has_method(vm, &kind, "prepare") && class_has_method(vm, &kind, "apply") {
+        let profiler = vm.alloc("net/minecraft/util/profiling/ProfilerFiller")?;
+        let prepare = Method::new(
+            &kind,
+            "prepare",
+            "(Lnet/minecraft/server/packs/resources/ResourceManager;Lnet/minecraft/util/profiling/ProfilerFiller;)Ljava/lang/Object;",
+        );
+        let prepared = vm.call(h, target, &prepare, &[manager, profiler])?;
+        let apply = Method::new(
+            &kind,
+            "apply",
+            "(Ljava/lang/Object;Lnet/minecraft/server/packs/resources/ResourceManager;Lnet/minecraft/util/profiling/ProfilerFiller;)V",
+        );
+        vm.call(h, target, &apply, &[prepared, manager, profiler])?;
+        return Ok(());
+    }
+    Err(Error::new(format!("reload listener {kind} has no supported reload method")))
+}
+
+fn warn_listener(id: &str, error: &Error) {
+    eprintln!("Fabric server reload listener {id}: {error}");
+}
+
+fn overlay_path_to_data(path: &str) -> Option<String> {
+    let (kind, rest) = path.split_once('/')?;
+    let (ns, tail) = rest.split_once(':')?;
+    if ns.is_empty() || tail.is_empty() || kind.is_empty() {
+        return None;
+    }
+    Some(format!("data/{ns}/{kind}/{tail}.json"))
+}
+
 fn box_primitive(vm: &mut Vm, value: Value, requested: Option<&str>) -> Result<Value> {
     let class = match (value, requested) {
         (I(_), Some("java/lang/Boolean")) => "java/lang/Boolean",
@@ -705,6 +998,10 @@ pub(super) fn field(vm: &mut Vm, m: &Method) -> Result<Option<Value>> {
         (HIT_TYPE, _) => vm.intern(HIT_TYPE, &m.name)?,
         (HAND, "MAIN_HAND" | "OFF_HAND") => vm.intern(HAND, &m.name)?,
         (SELECTION, _) => vm.intern(SELECTION, &m.name)?,
+        (FULL_CHUNK_STATUS, _) => vm.intern(FULL_CHUNK_STATUS, &m.name)?,
+        (LOOT_TABLE_SOURCE, _) => vm.intern(LOOT_TABLE_SOURCE, &m.name)?,
+        (EQUIPMENT_SLOT, _) => vm.intern(EQUIPMENT_SLOT, &m.name)?,
+        (ENTITY_SPAWN_REASON, _) => vm.intern(ENTITY_SPAWN_REASON, &m.name)?,
         _ => return Ok(None),
     };
     Ok(Some(v))
@@ -1052,7 +1349,7 @@ impl Runtime {
 
     pub fn server_player_join(&mut self, info: &ServerPlayerInfo) -> Result<()> {
         self.vm.begin_callback()?;
-        let (listener, sender, server) = {
+        let (listener, sender, server, player) = {
             let (vm, h) = (&mut self.vm, &mut self.host);
             let dedicated = h.server.dedicated;
             let server = ensure_server(h, vm, dedicated)?;
@@ -1066,17 +1363,19 @@ impl Runtime {
             set_intern(vm, sender, "#uuid", "java/util/UUID", &format!("{:032x}", info.uuid))?;
             vm.set(sender, "#player", player)?;
             vm.set(sender, "#server", server)?;
-            (listener, sender, server)
+            (listener, sender, server, player)
         };
         let key = format!("{PLAY}.JOIN");
         self.server_event(&key, &[listener, sender, server])?;
+        let key = format!("{PLAYER_EVENTS}.JOIN");
+        self.server_event(&key, &[player])?;
         self.collect(&[])?;
         Ok(())
     }
 
     pub fn server_player_leave(&mut self, info: &ServerPlayerInfo) -> Result<()> {
         self.vm.begin_callback()?;
-        let (listener, server) = {
+        let (listener, server, player) = {
             let (vm, h) = (&mut self.vm, &mut self.host);
             let dedicated = h.server.dedicated;
             let server = ensure_server(h, vm, dedicated)?;
@@ -1086,10 +1385,12 @@ impl Runtime {
             vm.set(listener, "#player", player)?;
             vm.set(listener, "player", player)?;
             vm.set(listener, "#server", server)?;
-            (listener, server)
+            (listener, server, player)
         };
         let key = format!("{PLAY}.DISCONNECT");
         self.server_event(&key, &[listener, server])?;
+        let key = format!("{PLAYER_EVENTS}.LEAVE");
+        self.server_event(&key, &[player])?;
         self.host.server.players.remove(&info.uuid);
         self.host.server.entities.remove(&info.entity_id);
         self.collect(&[])?;
@@ -1315,6 +1616,534 @@ impl Runtime {
             let key = format!("{BLOCK_ENTITY_EVENTS}.{field}");
             for handler in event_handlers(h, &key) {
                 vm.apply(h, handler, &[be, level])?;
+            }
+        }
+        self.collect(&[])?;
+        Ok(())
+    }
+
+    pub fn server_entity_allow_load(
+        &mut self,
+        entity: &ServerEntityInfo,
+        dimension: &str,
+        loaded_from_disk: bool,
+    ) -> Result<bool> {
+        self.vm.begin_callback()?;
+        let allow = {
+            let (vm, h) = (&mut self.vm, &mut self.host);
+            let dedicated = h.server.dedicated;
+            let server = ensure_server(h, vm, dedicated)?;
+            let level = server_level(h, vm, server, dimension)?;
+            let existed = h.server.entities.contains_key(&entity.id);
+            let value = entity_object(vm, h, entity, server, level)?;
+            let reason = vm.intern(
+                ENTITY_SPAWN_REASON,
+                if loaded_from_disk { "LOAD" } else { "MOB_SUMMONED" },
+            )?;
+            let key = format!("{ENTITY_EVENTS}.ALLOW_LOAD");
+            let mut allow = true;
+            for handler in event_handlers(h, &key) {
+                let answer = vm.apply(h, handler, &[value, level, reason, I(loaded_from_disk as i32)])?;
+                if !answer.boolean().unwrap_or(true) {
+                    allow = false;
+                    break;
+                }
+            }
+            if !allow && !existed {
+                h.server.entities.remove(&entity.id);
+            }
+            allow
+        };
+        self.collect(&[])?;
+        Ok(allow)
+    }
+
+    pub fn server_entity_load(
+        &mut self,
+        entity: &ServerEntityInfo,
+        dimension: &str,
+    ) -> Result<()> {
+        self.vm.begin_callback()?;
+        {
+            let (vm, h) = (&mut self.vm, &mut self.host);
+            let dedicated = h.server.dedicated;
+            let server = ensure_server(h, vm, dedicated)?;
+            let level = server_level(h, vm, server, dimension)?;
+            let value = entity_object(vm, h, entity, server, level)?;
+            let key = format!("{ENTITY_EVENTS}.ENTITY_LOAD");
+            for handler in event_handlers(h, &key) {
+                vm.apply(h, handler, &[value, level])?;
+            }
+        }
+        self.collect(&[])?;
+        Ok(())
+    }
+
+    pub fn server_entity_unload(
+        &mut self,
+        entity: &ServerEntityInfo,
+        dimension: &str,
+    ) -> Result<()> {
+        self.vm.begin_callback()?;
+        {
+            let (vm, h) = (&mut self.vm, &mut self.host);
+            let dedicated = h.server.dedicated;
+            let server = ensure_server(h, vm, dedicated)?;
+            let level = server_level(h, vm, server, dimension)?;
+            let value = entity_object(vm, h, entity, server, level)?;
+            let key = format!("{ENTITY_EVENTS}.ENTITY_UNLOAD");
+            for handler in event_handlers(h, &key) {
+                vm.apply(h, handler, &[value, level])?;
+            }
+            h.server.entities.remove(&entity.id);
+        }
+        self.collect(&[])?;
+        Ok(())
+    }
+
+    pub fn server_entity_equipment_change(
+        &mut self,
+        entity: &ServerEntityInfo,
+        dimension: &str,
+        slot: &str,
+        from: Option<&ServerStack>,
+        to: Option<&ServerStack>,
+    ) -> Result<()> {
+        self.vm.begin_callback()?;
+        {
+            let (vm, h) = (&mut self.vm, &mut self.host);
+            let dedicated = h.server.dedicated;
+            let server = ensure_server(h, vm, dedicated)?;
+            let level = server_level(h, vm, server, dimension)?;
+            let value = entity_object(vm, h, entity, server, level)?;
+            let slot = vm.intern(EQUIPMENT_SLOT, &slot.to_ascii_uppercase())?;
+            let from = match from {
+                Some(stack) => stack_object(vm, h, stack)?,
+                None => game::empty(vm)?,
+            };
+            let to = match to {
+                Some(stack) => stack_object(vm, h, stack)?,
+                None => game::empty(vm)?,
+            };
+            let key = format!("{ENTITY_EVENTS}.EQUIPMENT_CHANGE");
+            for handler in event_handlers(h, &key) {
+                vm.apply(h, handler, &[value, slot, from, to])?;
+            }
+        }
+        self.collect(&[])?;
+        Ok(())
+    }
+
+    pub fn server_living_allow_damage(
+        &mut self,
+        entity: &ServerEntityInfo,
+        dimension: &str,
+        damage: &ServerDamage,
+        amount: f32,
+    ) -> Result<bool> {
+        self.vm.begin_callback()?;
+        let allow = {
+            let (vm, h) = (&mut self.vm, &mut self.host);
+            let dedicated = h.server.dedicated;
+            let server = ensure_server(h, vm, dedicated)?;
+            let level = server_level(h, vm, server, dimension)?;
+            let victim = entity_object(vm, h, entity, server, level)?;
+            let source = damage_source_object(vm, h, damage, server, level)?;
+            let key = format!("{LIVING_EVENTS}.ALLOW_DAMAGE");
+            let mut allow = true;
+            for handler in event_handlers(h, &key) {
+                let answer = vm.apply(h, handler, &[victim, source, F(amount)])?;
+                if !answer.boolean().unwrap_or(true) {
+                    allow = false;
+                    break;
+                }
+            }
+            allow
+        };
+        self.collect(&[])?;
+        Ok(allow)
+    }
+
+    pub fn server_living_after_damage(
+        &mut self,
+        entity: &ServerEntityInfo,
+        dimension: &str,
+        damage: &ServerDamage,
+        original: f32,
+        amount: f32,
+        blocked: bool,
+    ) -> Result<()> {
+        self.vm.begin_callback()?;
+        {
+            let (vm, h) = (&mut self.vm, &mut self.host);
+            let dedicated = h.server.dedicated;
+            let server = ensure_server(h, vm, dedicated)?;
+            let level = server_level(h, vm, server, dimension)?;
+            let victim = entity_object(vm, h, entity, server, level)?;
+            let source = damage_source_object(vm, h, damage, server, level)?;
+            let key = format!("{LIVING_EVENTS}.AFTER_DAMAGE");
+            for handler in event_handlers(h, &key) {
+                vm.apply(
+                    h,
+                    handler,
+                    &[victim, source, F(original), F(amount), I(blocked as i32)],
+                )?;
+            }
+        }
+        self.collect(&[])?;
+        Ok(())
+    }
+
+    pub fn server_living_allow_death(
+        &mut self,
+        entity: &ServerEntityInfo,
+        dimension: &str,
+        damage: &ServerDamage,
+        amount: f32,
+    ) -> Result<bool> {
+        self.vm.begin_callback()?;
+        let allow = {
+            let (vm, h) = (&mut self.vm, &mut self.host);
+            let dedicated = h.server.dedicated;
+            let server = ensure_server(h, vm, dedicated)?;
+            let level = server_level(h, vm, server, dimension)?;
+            let victim = entity_object(vm, h, entity, server, level)?;
+            let source = damage_source_object(vm, h, damage, server, level)?;
+            let mut keys = vec![format!("{LIVING_EVENTS}.ALLOW_DEATH")];
+            if entity.kind == "minecraft:player" || h.server.players.values().any(|p| vm.obj(*p).ok().and_then(|o| o.get("#id")) == Some(I(entity.id))) {
+                keys.push(format!("{PLAYER_EVENTS}.ALLOW_DEATH"));
+            }
+            let mut allow = true;
+            for key in keys {
+                for handler in event_handlers(h, &key) {
+                    let answer = vm.apply(h, handler, &[victim, source, F(amount)])?;
+                    if !answer.boolean().unwrap_or(true) {
+                        allow = false;
+                        break;
+                    }
+                }
+                if !allow {
+                    break;
+                }
+            }
+            allow
+        };
+        self.collect(&[])?;
+        Ok(allow)
+    }
+
+    pub fn server_living_after_death(
+        &mut self,
+        entity: &ServerEntityInfo,
+        dimension: &str,
+        damage: &ServerDamage,
+    ) -> Result<()> {
+        self.vm.begin_callback()?;
+        {
+            let (vm, h) = (&mut self.vm, &mut self.host);
+            let dedicated = h.server.dedicated;
+            let server = ensure_server(h, vm, dedicated)?;
+            let level = server_level(h, vm, server, dimension)?;
+            let victim = entity_object(vm, h, entity, server, level)?;
+            let source = damage_source_object(vm, h, damage, server, level)?;
+            let key = format!("{LIVING_EVENTS}.AFTER_DEATH");
+            for handler in event_handlers(h, &key) {
+                vm.apply(h, handler, &[victim, source])?;
+            }
+        }
+        self.collect(&[])?;
+        Ok(())
+    }
+
+    pub fn server_player_clone(
+        &mut self,
+        new: &ServerPlayerInfo,
+        old: &ServerPlayerInfo,
+        alive: bool,
+    ) -> Result<()> {
+        self.vm.begin_callback()?;
+        {
+            let (vm, h) = (&mut self.vm, &mut self.host);
+            let dedicated = h.server.dedicated;
+            let server = ensure_server(h, vm, dedicated)?;
+            let level = server_level(h, vm, server, &new.dimension)?;
+            let new_player = player_object(vm, h, new, server, level)?;
+            let old_level = server_level(h, vm, server, &old.dimension)?;
+            let old_player = player_snapshot_object(vm, old, server, old_level)?;
+            let key = format!("{PLAYER_EVENTS}.COPY_FROM");
+            for handler in event_handlers(h, &key) {
+                vm.apply(h, handler, &[new_player, old_player, I(alive as i32)])?;
+            }
+        }
+        self.collect(&[])?;
+        Ok(())
+    }
+
+    pub fn server_player_respawned(
+        &mut self,
+        new: &ServerPlayerInfo,
+        old: Option<&ServerPlayerInfo>,
+        alive: bool,
+    ) -> Result<()> {
+        self.vm.begin_callback()?;
+        {
+            let (vm, h) = (&mut self.vm, &mut self.host);
+            let dedicated = h.server.dedicated;
+            let server = ensure_server(h, vm, dedicated)?;
+            let level = server_level(h, vm, server, &new.dimension)?;
+            let new_player = player_object(vm, h, new, server, level)?;
+            let old_info = old.unwrap_or(new);
+            let old_level = server_level(h, vm, server, &old_info.dimension)?;
+            let old_player = player_snapshot_object(vm, old_info, server, old_level)?;
+            let key = format!("{PLAYER_EVENTS}.AFTER_RESPAWN");
+            for handler in event_handlers(h, &key) {
+                vm.apply(h, handler, &[new_player, old_player, I(alive as i32)])?;
+            }
+        }
+        self.collect(&[])?;
+        Ok(())
+    }
+
+    pub fn server_chunk_load(&mut self, dimension: &str, chunk: [i32; 2], new: bool) -> Result<()> {
+        self.vm.begin_callback()?;
+        {
+            let (vm, h) = (&mut self.vm, &mut self.host);
+            let dedicated = h.server.dedicated;
+            let server = ensure_server(h, vm, dedicated)?;
+            let level = server_level(h, vm, server, dimension)?;
+            let chunk = chunk_object(vm, level, chunk, None)?;
+            let key = format!("{CHUNK_EVENTS}.CHUNK_LOAD");
+            for handler in event_handlers(h, &key) {
+                vm.apply(h, handler, &[level, chunk, I(new as i32)])?;
+            }
+            if new {
+                let key = format!("{CHUNK_EVENTS}.CHUNK_GENERATE");
+                for handler in event_handlers(h, &key) {
+                    vm.apply(h, handler, &[level, chunk])?;
+                }
+            }
+        }
+        self.collect(&[])?;
+        Ok(())
+    }
+
+    pub fn server_chunk_unload(&mut self, dimension: &str, chunk: [i32; 2]) -> Result<()> {
+        self.vm.begin_callback()?;
+        {
+            let (vm, h) = (&mut self.vm, &mut self.host);
+            let dedicated = h.server.dedicated;
+            let server = ensure_server(h, vm, dedicated)?;
+            let level = server_level(h, vm, server, dimension)?;
+            let chunk = chunk_object(vm, level, chunk, None)?;
+            let key = format!("{CHUNK_EVENTS}.CHUNK_UNLOAD");
+            for handler in event_handlers(h, &key) {
+                vm.apply(h, handler, &[level, chunk])?;
+            }
+        }
+        self.collect(&[])?;
+        Ok(())
+    }
+
+    pub fn server_chunk_status_change(
+        &mut self,
+        dimension: &str,
+        chunk: [i32; 2],
+        old: &str,
+        new: &str,
+    ) -> Result<()> {
+        self.vm.begin_callback()?;
+        {
+            let (vm, h) = (&mut self.vm, &mut self.host);
+            let dedicated = h.server.dedicated;
+            let server = ensure_server(h, vm, dedicated)?;
+            let level = server_level(h, vm, server, dimension)?;
+            let chunk_value = chunk_object(vm, level, chunk, Some(new))?;
+            let old = vm.intern(FULL_CHUNK_STATUS, &old.to_ascii_uppercase())?;
+            let new = vm.intern(FULL_CHUNK_STATUS, &new.to_ascii_uppercase())?;
+            let key = format!("{CHUNK_EVENTS}.FULL_CHUNK_STATUS_CHANGE");
+            for handler in event_handlers(h, &key) {
+                vm.apply(h, handler, &[level, chunk_value, old, new])?;
+            }
+        }
+        self.collect(&[])?;
+        Ok(())
+    }
+
+    pub fn server_level_load(&mut self, dimension: &str) -> Result<()> {
+        self.vm.begin_callback()?;
+        {
+            let (vm, h) = (&mut self.vm, &mut self.host);
+            let dedicated = h.server.dedicated;
+            let server = ensure_server(h, vm, dedicated)?;
+            let level = server_level(h, vm, server, dimension)?;
+            for key in [
+                format!("{LEVEL_EVENTS}.LOAD"),
+                format!("{WORLD_EVENTS}.LOAD"),
+            ] {
+                for handler in event_handlers(h, &key) {
+                    vm.apply(h, handler, &[server, level])?;
+                }
+            }
+        }
+        self.collect(&[])?;
+        Ok(())
+    }
+
+    pub fn server_level_unload(&mut self, dimension: &str) -> Result<()> {
+        self.vm.begin_callback()?;
+        {
+            let (vm, h) = (&mut self.vm, &mut self.host);
+            let dedicated = h.server.dedicated;
+            let server = ensure_server(h, vm, dedicated)?;
+            let level = server_level(h, vm, server, dimension)?;
+            for key in [
+                format!("{LEVEL_EVENTS}.UNLOAD"),
+                format!("{WORLD_EVENTS}.UNLOAD"),
+            ] {
+                for handler in event_handlers(h, &key) {
+                    vm.apply(h, handler, &[server, level])?;
+                }
+            }
+            let dimension = dimension_or_default(dimension);
+            if h.server.overworld == level {
+                h.server.overworld = Null;
+            }
+            h.server.levels.remove(dimension);
+        }
+        self.collect(&[])?;
+        Ok(())
+    }
+
+    pub fn server_attack_entity(
+        &mut self,
+        player: &ServerPlayerInfo,
+        hand: &str,
+        entity: &ServerEntityInfo,
+    ) -> Result<ServerInteractionResult> {
+        self.vm.begin_callback()?;
+        let result = {
+            let (vm, h) = (&mut self.vm, &mut self.host);
+            let dedicated = h.server.dedicated;
+            let server = ensure_server(h, vm, dedicated)?;
+            let level = server_level(h, vm, server, &player.dimension)?;
+            let p = player_object(vm, h, player, server, level)?;
+            let hand = vm.intern(HAND, hand_name(hand))?;
+            let target = entity_object(vm, h, entity, server, level)?;
+            let key = format!("{ATTACK_ENTITY}.EVENT");
+            call_interaction(h, vm, &key, &[p, level, hand, target, Null])?
+        };
+        self.collect(&[])?;
+        Ok(result)
+    }
+
+    pub fn server_tags_loaded(&mut self, client: bool) -> Result<()> {
+        self.vm.begin_callback()?;
+        {
+            let (vm, h) = (&mut self.vm, &mut self.host);
+            let access = registry_access_object(vm)?;
+            let key = format!("{COMMON_LIFECYCLE}.TAGS_LOADED");
+            for handler in event_handlers(h, &key) {
+                vm.apply(h, handler, &[access, I(client as i32)])?;
+            }
+        }
+        self.collect(&[])?;
+        Ok(())
+    }
+
+    pub fn server_data_reload(
+        &mut self,
+        pack_resources: &BTreeMap<String, Vec<u8>>,
+        success: bool,
+    ) -> Result<()> {
+        self.vm.begin_callback()?;
+        {
+            let mut merged = self.host.resources.clone();
+            for (path, bytes) in pack_resources {
+                let path = if path.starts_with("data/") || path.starts_with("assets/") {
+                    path.clone()
+                } else if let Some(converted) = overlay_path_to_data(path) {
+                    converted
+                } else {
+                    continue;
+                };
+                merged.insert(path, bytes.clone());
+            }
+            self.host.resources = merged;
+            self.host.block_tags = super::collect_block_tags(&self.host.resources);
+            self.host.item_tags = super::collect_item_tags(&self.host.resources);
+            let (vm, h) = (&mut self.vm, &mut self.host);
+            let dedicated = h.server.dedicated;
+            let server = ensure_server(h, vm, dedicated)?;
+            let manager = resource_manager_object(vm, "SERVER_DATA")?;
+            for handler in event_handlers(h, &format!("{LIFECYCLE}.START_DATA_PACK_RELOAD")) {
+                vm.apply(h, handler, &[server, manager])?;
+            }
+            let listeners = h.reload_listeners.clone();
+            for listener in listeners {
+                if !listener.pack_type.contains("SERVER") && !listener.pack_type.contains("DATA") {
+                    continue;
+                }
+                if let Err(error) = run_reload_listener(h, vm, &listener) {
+                    warn_listener(&listener.id, &error);
+                }
+            }
+            let provider = vm.alloc(HOLDER_LOOKUP_PROVIDER)?;
+            let mut tables: Vec<(String, Value)> = Vec::new();
+            let loot_files: Vec<(String, Vec<u8>)> = h
+                .resources
+                .iter()
+                .filter_map(|(path, bytes)| {
+                    let rest = path.strip_prefix("data/")?;
+                    let (ns, tail) = rest.split_once('/')?;
+                    let tail = tail.strip_prefix("loot_table/")?;
+                    let file = tail.strip_suffix(".json")?;
+                    Some((format!("{ns}:{file}"), bytes.clone()))
+                })
+                .collect();
+            for (id, bytes) in loot_files {
+                let key = resource_key_object(vm, &id)?;
+                let source = vm.intern(LOOT_TABLE_SOURCE, "DATA_PACK")?;
+                let mut table = loot_table_object(vm, &id, &bytes)?;
+                for handler in event_handlers(h, &format!("{LOOT_TABLE_EVENTS}.REPLACE")) {
+                    let value = vm.apply(h, handler, &[key, table, source, provider])?;
+                    if value != Null {
+                        table = value;
+                    }
+                }
+                let builder = loot_builder_object(vm, table)?;
+                for handler in event_handlers(h, &format!("{LOOT_TABLE_EVENTS}.MODIFY")) {
+                    vm.apply(h, handler, &[key, builder, source, provider])?;
+                }
+                if let Some(updated) = vm.obj(builder).ok().and_then(|o| o.get("#table")) {
+                    if updated != Null {
+                        table = updated;
+                    }
+                }
+                tables.push((id, table));
+            }
+            h.game.registered.retain(|key, _| !key.starts_with("LOOT_TABLE/"));
+            for (id, table) in &tables {
+                if h.game.registered.len() >= 4096 {
+                    break;
+                }
+                h.game.registered.insert(format!("LOOT_TABLE/{id}"), *table);
+            }
+            let registry = vm.named(REGISTRY, "LOOT_TABLE")?;
+            for handler in event_handlers(h, &format!("{LOOT_TABLE_EVENTS}.ALL_LOADED")) {
+                vm.apply(h, handler, &[manager, registry])?;
+            }
+            let access = registry_access_object(vm)?;
+            for handler in event_handlers(h, &format!("{COMMON_LIFECYCLE}.TAGS_LOADED")) {
+                vm.apply(h, handler, &[access, I(0)])?;
+            }
+            let players: Vec<Value> = h.server.players.values().copied().collect();
+            for player in players {
+                for handler in event_handlers(h, &format!("{LIFECYCLE}.SYNC_DATA_PACK_CONTENTS")) {
+                    vm.apply(h, handler, &[player, I(0)])?;
+                }
+            }
+            for handler in event_handlers(h, &format!("{LIFECYCLE}.END_DATA_PACK_RELOAD")) {
+                vm.apply(h, handler, &[server, manager, I(success as i32)])?;
             }
         }
         self.collect(&[])?;
@@ -1949,6 +2778,155 @@ pub(super) fn binding(
         }
         (VEC2, "x", []) => at(vm, o, "x")?,
         (VEC2, "y", []) => at(vm, o, "y")?,
+        (DAMAGE_SOURCE, "getMsgId" | "toString", []) => {
+            let name = vm.obj(o)?.get("#msgId").or_else(|| vm.obj(o).ok().and_then(|v| v.get("#source"))).unwrap_or(Null);
+            if name == Null { vm.string("generic")? } else { name }
+        }
+        (DAMAGE_SOURCE, "getEntity" | "getDirectEntity", []) => {
+            vm.obj(o)?.get("entity").unwrap_or(Null)
+        }
+        (DAMAGE_SOURCE, "getWeaponItem", []) => game::empty(vm)?,
+        (DAMAGE_SOURCE, "isDirect", []) => I(0),
+        (DAMAGE_SOURCE, "isCreativePlayer", []) => I(0),
+        (DAMAGE_SOURCE, "scalesWithDifficulty", []) => I(0),
+        (DAMAGE_SOURCE, "getFoodExhaustion", []) => F(0.0),
+        (DAMAGE_SOURCE, "getLocalizedDeathMessage", _) => {
+            let name = vm.obj(o)?.get("#msgId").unwrap_or(Null);
+            let text = if name == Null { String::new() } else { vm.text(name)?.to_owned() };
+            vm.named("net/minecraft/network/chat/MutableComponent", &text)?
+        }
+        (DAMAGE_SOURCE, "is", [_]) => I(0),
+        (LEVEL_CHUNK, "getLevel", []) => at(vm, o, "level")?,
+        (LEVEL_CHUNK, "getPos", []) => at(vm, o, "#chunkPos")?,
+        (LEVEL_CHUNK, "getFullStatus", []) => at(vm, o, "#fullStatus")?,
+        (LEVEL_CHUNK, "getMinBlockX", []) => {
+            let x = at(vm, o, "#x")?.int()?;
+            I(x * 16)
+        }
+        (LEVEL_CHUNK, "getMinBlockZ", []) => {
+            let z = at(vm, o, "#z")?.int()?;
+            I(z * 16)
+        }
+        (LEVEL_CHUNK, "getMaxBlockX", []) => {
+            let x = at(vm, o, "#x")?.int()?;
+            I(x * 16 + 15)
+        }
+        (LEVEL_CHUNK, "getMaxBlockZ", []) => {
+            let z = at(vm, o, "#z")?.int()?;
+            I(z * 16 + 15)
+        }
+        (LEVEL_CHUNK, "getBlockState", [pos]) => {
+            let level = at(vm, o, "level")?;
+            let x = pos_x(vm, *pos)?;
+            let y = pos_y(vm, *pos)?;
+            let z = pos_z(vm, *pos)?;
+            let key = format!("#block/{x},{y},{z}");
+            if let Some(state) = vm.obj(level)?.get(&key) {
+                state
+            } else {
+                state_object(vm, h, None)?
+            }
+        }
+        (CHUNK_POS, "x", []) => at(vm, o, "x")?,
+        (CHUNK_POS, "z", []) => at(vm, o, "z")?,
+        (CHUNK_POS, "getMinBlockX", []) => {
+            let x = at(vm, o, "x")?.int()?;
+            I(x * 16)
+        }
+        (CHUNK_POS, "getMinBlockZ", []) => {
+            let z = at(vm, o, "z")?.int()?;
+            I(z * 16)
+        }
+        (FULL_CHUNK_STATUS, "isOrAfter", [other]) => {
+            let rank = |name: &str| match name {
+                "INACCESSIBLE" => 0,
+                "FULL" => 1,
+                "BLOCK_TICKING" => 2,
+                "ENTITY_TICKING" => 3,
+                _ => 0,
+            };
+            let a = rank(vm.text(o)?);
+            let b = rank(vm.text(*other)?);
+            I((a >= b) as i32)
+        }
+        (FULL_CHUNK_STATUS, "ordinal", []) => {
+            let rank = match vm.text(o)? {
+                "INACCESSIBLE" => 0,
+                "FULL" => 1,
+                "BLOCK_TICKING" => 2,
+                "ENTITY_TICKING" => 3,
+                _ => 0,
+            };
+            I(rank)
+        }
+        (LOOT_TABLE, "getPools", []) => at(vm, o, "#pools")?,
+        (LOOT_TABLE, "getParamSet", []) => vm.alloc("net/minecraft/world/level/storage/loot/parameters/LootTableParamSet")?,
+        (LOOT_TABLE, "getRandomItems" | "getRandomItemsRaw", _) => vm.sequence(LIST, &[])?,
+        (LOOT_TABLE, "toString", []) => {
+            let id = vm.obj(o)?.get("#id").unwrap_or(Null);
+            if id == Null { vm.string("LootTable")? } else { vm.string(&format!("LootTable[{}]", vm.text(id)?))? }
+        }
+        (LOOT_TABLE_BUILDER, "pool" | "withPool", [pool]) => {
+            let pools = at(vm, o, "#pools")?;
+            vm.obj_mut(pools)?.elements.push(*pool);
+            o
+        }
+        (LOOT_TABLE_BUILDER, "modifyPools", [consumer]) => {
+            let pools = at(vm, o, "#pools")?;
+            vm.apply(h, *consumer, &[pools])?;
+            o
+        }
+        (LOOT_TABLE_BUILDER, "build", []) => {
+            let table = vm.alloc(LOOT_TABLE)?;
+            let id = vm.obj(o)?.get("#id").unwrap_or(Null);
+            vm.set(table, "#id", id)?;
+            let pools = at(vm, o, "#pools")?;
+            vm.set(table, "#pools", pools)?;
+            vm.set(o, "#table", table)?;
+            table
+        }
+        (LOOT_TABLE_BUILDER, "copyPool" | "copyPoolUnsafe" | "setParamSet", _) => o,
+        (REGISTRY_ACCESS, "registryOrThrow" | "registry" | "lookupOrThrow" | "lookup", [key]) => {
+            let name = vm.text(*key).unwrap_or("").to_owned();
+            let registry = if name.contains("loot_table") {
+                "LOOT_TABLE"
+            } else if name.contains("item") {
+                "ITEM"
+            } else if name.contains("block") {
+                "BLOCK"
+            } else {
+                "OBJECT"
+            };
+            vm.named(REGISTRY, registry)?
+        }
+        (REGISTRY_ACCESS, "allRegistriesAccess", []) | (REGISTRY_ACCESS, "allRegistries", []) => {
+            vm.sequence(LIST, &[])?
+        }
+        (RESOURCE_MANAGER_HELPER, "get", [pack_type]) => {
+            let helper = vm.alloc(RESOURCE_MANAGER_HELPER)?;
+            vm.set(helper, "#packType", *pack_type)?;
+            helper
+        }
+        (RESOURCE_MANAGER_HELPER, "registerReloadListener", [listener]) => {
+            let pack_type = misc::resource_pack_type(vm, o, a);
+            add_reload_listener(h, vm, &pack_type, None, *listener, Null)?
+        }
+        (RESOURCE_MANAGER_HELPER, "registerReloadListener", [id, function]) => {
+            let pack_type = misc::resource_pack_type(vm, o, a);
+            let id = text_of(h, vm, *id)?;
+            add_reload_listener(h, vm, &pack_type, Some(id), Null, *function)?
+        }
+        (RESOURCE_MANAGER_HELPER, "addReloadListener", [listener]) => {
+            let pack_type = misc::resource_pack_type(vm, o, a);
+            add_reload_listener(h, vm, &pack_type, None, *listener, Null)?
+        }
+        (SHARED_STATE, "get", [_]) => Null,
+        (PREPARATION_BARRIER, "wait", [state]) => {
+            let future = vm.alloc("java/util/concurrent/CompletableFuture")?;
+            vm.set(future, "#done", I(1))?;
+            vm.set(future, "#value", *state)?;
+            future
+        }
         _ => {
             // ServerPlayer / ServerLevel share most of their API with the
             // client-side Player / Level bindings.

@@ -17,7 +17,7 @@ use horizon_protocol::item::{FabricCodec, component};
 pub use hzr_fabric_runtime::INVENTORY_BYTES;
 pub use hzr_fabric_runtime::{
     ServerCommand, ServerCommandArg, ServerCommandSource, ServerEntityInfo, ServerFeedback,
-    ServerInteractionResult, ServerOutgoing, ServerPlayerInfo, ServerStack, ServerValue,
+    ServerInteractionResult, ServerOutgoing, ServerPlayerInfo, ServerStack, ServerValue, ServerDamage,
 };
 use hzr_fabric_runtime::{Entrypoints, Runtime};
 use hzr_java_runtime::{Classes, VirtualFs};

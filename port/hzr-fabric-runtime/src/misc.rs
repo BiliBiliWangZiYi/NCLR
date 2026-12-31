@@ -141,7 +141,7 @@ fn resource_object(vm: &mut Vm, id: &str, bytes: &[u8]) -> Result<Value> {
     vm.obj_mut(resource)?.bytes = bytes.to_vec();
     Ok(resource)
 }
-fn resource_pack_type(vm: &Vm, o: Value, a: &[Value]) -> String {
+pub(super) fn resource_pack_type(vm: &Vm, o: Value, a: &[Value]) -> String {
     if let Some(first) = a.first() {
         if vm.kind(*first).ok() == Some("net/minecraft/server/packs/PackType") {
             return vm.text(*first).unwrap_or("CLIENT_RESOURCES").to_owned();
@@ -1443,7 +1443,16 @@ pub(super) fn binding(
             vm.set(loader, "#packType", *pack_type)?;
             loader
         }
-        ("net/fabricmc/fabric/api/resource/v1/ResourceLoader", "registerReloadListener" | "addListenerOrdering" | "addReloaderOrdering", _) => Void,
+        ("net/fabricmc/fabric/api/resource/v1/ResourceLoader", "registerReloadListener", [id, listener]) => {
+            let pack_type = resource_pack_type(vm, o, a);
+            let id = text(vm, *id)?.to_owned();
+            server::add_reload_listener(h, vm, &pack_type, Some(id), *listener, Null)?
+        }
+        ("net/fabricmc/fabric/api/resource/v1/ResourceLoader", "registerReloadListener", [listener]) => {
+            let pack_type = resource_pack_type(vm, o, a);
+            server::add_reload_listener(h, vm, &pack_type, None, *listener, Null)?
+        }
+        ("net/fabricmc/fabric/api/resource/v1/ResourceLoader", "addListenerOrdering" | "addReloaderOrdering", _) => Void,
         ("net/fabricmc/fabric/api/resource/v1/ResourceLoader", "getResource", a) => {
             let pack_type = resource_pack_type(vm, o, a);
             let id = resource_id_arg(vm, a)?;

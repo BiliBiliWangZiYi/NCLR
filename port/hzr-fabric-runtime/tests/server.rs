@@ -1,6 +1,6 @@
 use hzr_fabric_runtime::{
     Entrypoints, Runtime, ServerCommandArg, ServerCommandSource, ServerEntityInfo,
-    ServerInteractionResult, ServerPlayerInfo, ServerStack, ServerValue,
+    ServerInteractionResult, ServerPlayerInfo, ServerStack, ServerValue, ServerDamage,
 };
 use hzr_java_runtime::{Classes, Method, VirtualFs};
 use std::{collections::{BTreeMap, BTreeSet}, fs, path::PathBuf};
@@ -272,6 +272,72 @@ fn server_guest_lifecycle_hooks_commands_and_payloads() {
     let feedback: Vec<String> = rt.take_server_feedback().into_iter().map(|f| f.text).collect();
     assert_eq!(feedback, ["pong", "pong:Alex", "n=7"]);
 
+    let mob = ServerEntityInfo { id: 9, kind: "minecraft:pig".into() };
+    let legacy = rt
+        .vm
+        .call_static(
+            &mut rt.host,
+            &Method::new("ServerGuest", "legacyWorldHandler", "()Ljava/lang/Object;"),
+            &[],
+        )
+        .unwrap();
+    rt.host
+        .events
+        .entry("net/fabricmc/fabric/api/event/lifecycle/v1/ServerWorldEvents.LOAD".into())
+        .or_default()
+        .push(legacy);
+    rt.server_level_load("minecraft:overworld").unwrap();
+    assert!(rt
+        .server_entity_allow_load(&mob, "minecraft:overworld", false)
+        .unwrap());
+    rt.server_entity_load(&mob, "minecraft:overworld").unwrap();
+    rt.server_entity_equipment_change(
+        &mob,
+        "minecraft:overworld",
+        "mainhand",
+        Some(&ServerStack { item: "minecraft:diamond".into(), count: 1 }),
+        None,
+    )
+    .unwrap();
+    let damage = ServerDamage {
+        source: "minecraft:mob_attack".into(),
+        attacker: Some(mob.clone()),
+    };
+    assert!(rt
+        .server_living_allow_damage(&mob, "minecraft:overworld", &damage, 4.0)
+        .unwrap());
+    rt.server_living_after_damage(&mob, "minecraft:overworld", &damage, 4.0, 3.0, false)
+        .unwrap();
+    assert!(rt
+        .server_living_allow_death(&mob, "minecraft:overworld", &damage, 4.0)
+        .unwrap());
+    rt.server_living_after_death(&mob, "minecraft:overworld", &damage)
+        .unwrap();
+    let player_entity = ServerEntityInfo { id: player.entity_id, kind: "minecraft:player".into() };
+    assert!(rt
+        .server_living_allow_death(&player_entity, "minecraft:overworld", &damage, 2.0)
+        .unwrap());
+    let old_player = ServerPlayerInfo { entity_id: 78, ..player.clone() };
+    rt.server_player_clone(&player, &old_player, false).unwrap();
+    rt.server_player_respawned(&player, Some(&old_player), false).unwrap();
+    rt.server_chunk_load("minecraft:overworld", [1, 2], true).unwrap();
+    rt.server_chunk_status_change("minecraft:overworld", [1, 2], "FULL", "BLOCK_TICKING")
+        .unwrap();
+    rt.server_chunk_unload("minecraft:overworld", [1, 2]).unwrap();
+    assert_eq!(
+        rt.server_attack_entity(&player, "MAIN_HAND", &mob).unwrap(),
+        ServerInteractionResult::Pass
+    );
+    let mut pack = BTreeMap::new();
+    pack.insert("loot_table/serverguest:test".into(), b"{}".to_vec());
+    pack.insert(
+        "tags/serverguest:block/test".into(),
+        br#"{"values":[]}"#.to_vec(),
+    );
+    rt.server_data_reload(&pack, true).unwrap();
+    rt.server_entity_unload(&mob, "minecraft:overworld").unwrap();
+    rt.server_level_unload("minecraft:overworld").unwrap();
+
     rt.server_player_leave(&player).unwrap();
     rt.server_lifecycle("stopping", false).unwrap();
     rt.server_lifecycle("stopped", false).unwrap();
@@ -285,4 +351,12 @@ fn server_guest_lifecycle_hooks_commands_and_payloads() {
     assert!(state.contains("payload=1,hello"), "{state}");
     assert!(state.contains("mixinTicks=1"), "{state}");
     assert!(state.contains("commandRuns=3"), "{state}");
+    assert!(state.contains("entity=1,1,1,1"), "{state}");
+    assert!(state.contains("damage=1,1,2,1"), "{state}");
+    assert!(state.contains("playerEvents=1,1,1,1,1"), "{state}");
+    assert!(state.contains("chunks=1,1,1,1"), "{state}");
+    assert!(state.contains("levels=1,1"), "{state}");
+    assert!(state.contains("attackEntity=1"), "{state}");
+    assert!(state.contains("reload=1,1,1,1,1,1,1,1,1,1"), "{state}");
+    assert!(state.contains("legacyWorld=1"), "{state}");
 }

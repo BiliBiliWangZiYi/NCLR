@@ -1,12 +1,25 @@
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.CommonLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerBlockEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLevelEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
+import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
+import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
+import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.resources.ResourceManager;
 import net.fabricmc.fabric.api.networking.v1.PacketSender;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -86,9 +99,44 @@ public final class ServerGuest implements net.fabricmc.api.ModInitializer, net.f
     static boolean commandsDone;
     static int commandRuns;
     static int mixinTicks;
+    static int entityAllowLoad;
+    static int entityLoad;
+    static int entityUnload;
+    static int equipmentChange;
+    static int allowDamage;
+    static int afterDamage;
+    static int allowDeath;
+    static int afterDeath;
+    static int playerAllowDeath;
+    static int copyFrom;
+    static int afterRespawn;
+    static int playerJoinEvents;
+    static int playerLeaveEvents;
+    static int chunkLoad;
+    static int chunkGenerate;
+    static int chunkUnload;
+    static int chunkStatus;
+    static int levelLoad;
+    static int levelUnload;
+    static int attackEntity;
+    static int startReload;
+    static int endReload;
+    static int syncContents;
+    static int tagsLoaded;
+    static int lootLoaded;
+    static int lootReplace;
+    static int lootModify;
+    static int reloadListener;
+    static int resourceLoaderListener;
+    static int legacyWorldLoad;
+    static int reloadFunctionListener;
 
     public static void mixinTick() {
         mixinTicks++;
+    }
+
+    public static Object legacyWorldHandler() {
+        return (java.util.function.BiConsumer<Object, Object>) (server, level) -> legacyWorldLoad++;
     }
 
     public static String report() {
@@ -102,7 +150,15 @@ public final class ServerGuest implements net.fabricmc.api.ModInitializer, net.f
             + ";payload=" + payloads + "," + payloadText
             + ";commands=" + commandsDone
             + ";commandRuns=" + commandRuns
-            + ";mixinTicks=" + mixinTicks;
+            + ";mixinTicks=" + mixinTicks
+            + ";entity=" + entityAllowLoad + "," + entityLoad + "," + entityUnload + "," + equipmentChange
+            + ";damage=" + allowDamage + "," + afterDamage + "," + allowDeath + "," + afterDeath
+            + ";playerEvents=" + playerAllowDeath + "," + copyFrom + "," + afterRespawn + "," + playerJoinEvents + "," + playerLeaveEvents
+            + ";chunks=" + chunkLoad + "," + chunkGenerate + "," + chunkUnload + "," + chunkStatus
+            + ";levels=" + levelLoad + "," + levelUnload
+            + ";attackEntity=" + attackEntity
+            + ";reload=" + startReload + "," + endReload + "," + syncContents + "," + tagsLoaded + "," + lootLoaded + "," + lootReplace + "," + lootModify + "," + reloadListener + "," + resourceLoaderListener + "," + reloadFunctionListener
+            + ";legacyWorld=" + legacyWorldLoad;
     }
 
     @Override
@@ -170,6 +226,88 @@ public final class ServerGuest implements net.fabricmc.api.ModInitializer, net.f
         ServerBlockEntityEvents.BLOCK_ENTITY_LOAD.register((entity, world) -> blockEntityLoad++);
         ServerBlockEntityEvents.BLOCK_ENTITY_UNLOAD.register((entity, world) -> blockEntityUnload++);
 
+        ServerEntityEvents.ALLOW_LOAD.register((entity, world, reason, loaded) -> {
+            entityAllowLoad++;
+            return true;
+        });
+        ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> entityLoad++);
+        ServerEntityEvents.ENTITY_UNLOAD.register((entity, world) -> entityUnload++);
+        ServerEntityEvents.EQUIPMENT_CHANGE.register((entity, slot, from, to) -> equipmentChange++);
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+            allowDamage++;
+            return true;
+        });
+        ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, original, amount, blocked) -> afterDamage++);
+        ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
+            allowDeath++;
+            return true;
+        });
+        ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> afterDeath++);
+        ServerPlayerEvents.ALLOW_DEATH.register((player, source, amount) -> {
+            playerAllowDeath++;
+            return true;
+        });
+        ServerPlayerEvents.COPY_FROM.register((newPlayer, oldPlayer, alive) -> copyFrom++);
+        ServerPlayerEvents.AFTER_RESPAWN.register((newPlayer, oldPlayer, alive) -> afterRespawn++);
+        ServerPlayerEvents.JOIN.register(player -> playerJoinEvents++);
+        ServerPlayerEvents.LEAVE.register(player -> playerLeaveEvents++);
+        ServerChunkEvents.CHUNK_LOAD.register((world, chunk, newChunk) -> chunkLoad++);
+        ServerChunkEvents.CHUNK_GENERATE.register((world, chunk) -> chunkGenerate++);
+        ServerChunkEvents.CHUNK_UNLOAD.register((world, chunk) -> chunkUnload++);
+        ServerChunkEvents.FULL_CHUNK_STATUS_CHANGE.register((world, chunk, oldStatus, newStatus) -> chunkStatus++);
+        ServerLevelEvents.LOAD.register((server, world) -> levelLoad++);
+        ServerLevelEvents.UNLOAD.register((server, world) -> levelUnload++);
+        AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
+            attackEntity++;
+            return InteractionResult.PASS;
+        });
+        ServerLifecycleEvents.START_DATA_PACK_RELOAD.register((server, manager) -> startReload++);
+        ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, manager, success) -> endReload++);
+        ServerLifecycleEvents.SYNC_DATA_PACK_CONTENTS.register((player, joined) -> syncContents++);
+        CommonLifecycleEvents.TAGS_LOADED.register((registries, client) -> tagsLoaded++);
+        LootTableEvents.ALL_LOADED.register((manager, tables) -> lootLoaded++);
+        LootTableEvents.REPLACE.register((key, table, source, registries) -> {
+            lootReplace++;
+            return table;
+        });
+        LootTableEvents.MODIFY.register((key, builder, source, registries) -> lootModify++);
+        ResourceManagerHelper.get(PackType.SERVER_DATA).registerReloadListener(new SimpleSynchronousResourceReloadListener() {
+            @Override
+            public Identifier getFabricId() {
+                return Identifier.fromNamespaceAndPath("serverguest", "reload");
+            }
+
+            @Override
+            public void onResourceManagerReload(ResourceManager manager) {
+                reloadListener++;
+            }
+        });
+        ResourceLoader.get(PackType.SERVER_DATA).registerReloadListener(
+            Identifier.fromNamespaceAndPath("serverguest", "reload_v1"),
+            new SimpleSynchronousResourceReloadListener() {
+                @Override
+                public Identifier getFabricId() {
+                    return Identifier.fromNamespaceAndPath("serverguest", "reload_v1");
+                }
+
+                @Override
+                public void onResourceManagerReload(ResourceManager manager) {
+                    resourceLoaderListener++;
+                }
+            });
+        ResourceManagerHelper.get(PackType.SERVER_DATA).registerReloadListener(
+            Identifier.fromNamespaceAndPath("serverguest", "reload_fn"),
+            registries -> new SimpleSynchronousResourceReloadListener() {
+                @Override
+                public Identifier getFabricId() {
+                    return Identifier.fromNamespaceAndPath("serverguest", "reload_fn");
+                }
+
+                @Override
+                public void onResourceManagerReload(ResourceManager manager) {
+                    reloadFunctionListener++;
+                }
+            });
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
             dispatcher.register(Commands.literal("fabricping")
                 .executes(context -> {

@@ -24,7 +24,7 @@ pub use screen::{Draw, Screen};
 pub mod tag;
 mod wire;
 pub use game::{Game, INVENTORY_BYTES, Player, Slot, Stack, stack};
-pub use server::{ServerCommand, ServerCommandArg, ServerCommandSource, ServerEntityInfo, ServerFeedback, ServerInteractionResult, ServerOutgoing, ServerPlayerInfo, ServerStack, ServerValue};
+pub use server::{ServerCommand, ServerCommandArg, ServerCommandSource, ServerEntityInfo, ServerFeedback, ServerInteractionResult, ServerOutgoing, ServerPlayerInfo, ServerStack, ServerValue, ServerDamage};
 pub use wire::NativeWire;
 
 use hzr_java_runtime::{
@@ -136,11 +136,21 @@ fn normalize_tag_id(id: &str) -> String {
         format!("minecraft:{id}")
     }
 }
+fn collect_item_tags(resources: &BTreeMap<String, Vec<u8>>) -> BTreeMap<String, BTreeSet<String>> {
+    collect_tags(resources, "item")
+}
 fn collect_block_tags(resources: &BTreeMap<String, Vec<u8>>) -> BTreeMap<String, BTreeSet<String>> {
+    collect_tags(resources, "block")
+}
+fn collect_tags(
+    resources: &BTreeMap<String, Vec<u8>>,
+    kind: &str,
+) -> BTreeMap<String, BTreeSet<String>> {
     let mut raw: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for (path, bytes) in resources {
         let Some(rest) = path.strip_prefix("data/") else { continue };
-        let Some((ns, tail)) = rest.split_once("/tags/block/") else { continue };
+        let prefix = format!("/tags/{kind}/");
+        let Some((ns, tail)) = rest.split_once(&prefix) else { continue };
         let Some(file) = tail.strip_suffix(".json") else { continue };
         if ns.is_empty() || file.is_empty() || bytes.len() > 256 * 1024 {
             continue;
@@ -210,6 +220,7 @@ pub struct Host {
     pub outgoing: BTreeMap<String, Value>,
     pub receivers: BTreeMap<String, Value>,
     pub events: BTreeMap<String, Vec<Value>>,
+    pub reload_listeners: Vec<server::ReloadListener>,
     pub config: Config,
     pub game: Game,
     pub resources: BTreeMap<String, Vec<u8>>,
@@ -358,6 +369,11 @@ impl Runtime {
             return Err("invalid entrypoints".into());
         }
         let block_tags = collect_block_tags(&resources);
+        let item_tags = if item_tags.is_empty() {
+            collect_item_tags(&resources)
+        } else {
+            item_tags
+        };
         let mut vm = Vm::new(classes, Limits::default());
         vm.fs = fs;
         let mut rt = Self {
@@ -428,6 +444,7 @@ impl Runtime {
             roots.extend(map.values().copied());
         }
         roots.extend(h.events.values().flatten().copied());
+        roots.extend(h.reload_listeners.iter().flat_map(|l| [l.listener, l.function]));
         roots.extend(h.config.roots());
         roots.extend(h.game.roots());
         roots.extend(server::roots(h));
