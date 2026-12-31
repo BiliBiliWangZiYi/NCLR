@@ -81,9 +81,13 @@ nclr_compile_ios_sources() {
         if grep -Fq '#import "NCLRAccountSheets.h"' "$source"; then
             swift_sources+=("$ROOT/ios/NCLRAccountSheets.swift")
         fi
-        if grep -Fq '#import "NCLRDownloadCenter.h"' "$source"; then
+        if grep -Fq '#import "NCLRDownloadCenter.h"' "$source" ||
+            grep -Fq '#import "NCLRMultiplayerRooms.h"' "$source"; then
             swift_sources+=("$ROOT/ios/NCLRDownloadCenter.swift" "$ROOT/ios/NCLRCommunitySession.swift"
                 "$ROOT/ios/NCLRCommunityViews.swift" "$ROOT/ios/NCLRProjectConversation.swift")
+        fi
+        if grep -Fq '#import "NCLRMultiplayerRooms.h"' "$source"; then
+            swift_sources+=("$ROOT/ios/NCLRMultiplayerRooms.swift")
         fi
         local swift_flags=(-O -whole-module-optimization)
         NCLR_SWIFT_OBJECTS=("$objects/NCLRSidebar.o")

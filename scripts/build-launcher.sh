@@ -119,6 +119,8 @@ sources = [
     root / "ios/NCLRCommunitySession.swift", root / "ios/NCLRCommunityViews.swift",
     root / "ios/NCLRProjectConversation.swift",
     root / "ios/NCLRDownloadCenter.swift", root / "ios/NCLRDownloadCenter.h",
+    root / "ios/NCLRMultiplayerRooms.swift", root / "ios/NCLRMultiplayerRooms.h",
+    root / "ios/NCLRMultiplayerRoomsBridge.h",
     root / "ios/NCLRModCommunity.m", root / "ios/NCLRModCommunity.h",
     root / "ios/NCLRResourceCenter-Bridging.h", root / "ios/NCLRAnimatedCursor.h",
     root / "ios/NCLRResourceDownloader.m", root / "ios/NCLRResourceDownloader.h",
@@ -320,6 +322,7 @@ sources = [
     root / "patches/nclr-fabric-datapack-compat.patch",
     root / "patches/nclr-mod-runtime-extensions.patch",
     root / "patches/nclr-p2p-hmod.patch",
+    root / "patches/nclr-p2p-rooms.patch",
     root / "patches/fabric-placement-models.patch", root / "port/hzr-fabric/inheritance.rs",
 ]
 with zipfile.ZipFile(ipa) as archive:

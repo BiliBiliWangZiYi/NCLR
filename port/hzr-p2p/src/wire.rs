@@ -3,7 +3,13 @@
 use serde::{Deserialize, Serialize};
 use std::net::IpAddr;
 
-pub const MAX: usize = 12288;
+/// Largest WebSocket text frame and server-originated event accepted by both
+/// sides. A full 1024-mod room list with 64-byte ids, versions and JSON
+/// escaping remains below this bound.
+pub const MAX: usize = 524_288;
+pub const MAX_REQUIRED: usize = 1024;
+pub const MAX_MOD_TEXT: usize = 64;
+pub const MAX_REQUIRED_ENTRY: usize = MAX_MOD_TEXT * 2 + 1;
 pub type Id = u64;
 pub type Key = [u8; 32];
 
@@ -24,11 +30,16 @@ pub struct Version {
 }
 impl Version {
     pub fn valid(&self) -> bool {
+        let mut ids = std::collections::BTreeSet::new();
         (1..=3).contains(&self.wire)
             && self.protocol > 0
             && label(&self.game, 32)
-            && self.required.len() <= 32
-            && self.required.iter().all(|x| label(x, 96))
+            && self.required.len() <= MAX_REQUIRED
+            && self.required.iter().all(|x| required_entry(x))
+            && self.required.iter().all(|x| {
+                x.split_once(':')
+                    .is_some_and(|(id, _)| ids.insert(id))
+            })
     }
 }
 /// A rejected Join, only for clients that requested diagnostics. The host
@@ -45,21 +56,25 @@ impl Mismatch {
             Self::Game { game, protocol } => *protocol > 0 && label(game, 32),
             Self::Hmods { required } => {
                 let mut ids = std::collections::BTreeSet::new();
-                (1..=32).contains(&required.len())
+                (1..=MAX_REQUIRED).contains(&required.len())
                     && required.iter().all(|entry| {
-                        label(entry, 96)
+                        required_entry(entry)
                             && entry.split_once(':').is_some_and(|(id, version)| {
-                                (1..=64).contains(&id.len())
-                                    && id.bytes().all(|b| {
-                                        b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_'
-                                    })
-                                    && (1..=64).contains(&version.len())
-                                    && ids.insert(id)
+                                (1..=MAX_MOD_TEXT).contains(&version.len()) && ids.insert(id)
                             })
                     })
             }
         }
     }
+}
+fn required_entry(entry: &str) -> bool {
+    entry.len() <= MAX_REQUIRED_ENTRY
+        && entry.split_once(':').is_some_and(|(id, version)| {
+            mod_text(id) && mod_text(version)
+        })
+}
+fn mod_text(value: &str) -> bool {
+    (1..=MAX_MOD_TEXT).contains(&value.len()) && !value.chars().any(char::is_control)
 }
 pub fn label(s: &str, max: usize) -> bool {
     !s.is_empty()

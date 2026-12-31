@@ -1,5 +1,6 @@
 #import "NCLRModCommunity.h"
 #import "NCLRAnimatedCursor.h"
+#import "NCLRMultiplayerRoomsBridge.h"
 
 extern char * _Nullable horizon_ios_fabric_semantic(const char * _Nonnull home,
                                                     const char * _Nonnull profile,

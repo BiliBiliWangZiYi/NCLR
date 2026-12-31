@@ -1,4 +1,5 @@
 use super::*;
+use crate::wire::{MAX_MOD_TEXT, MAX_REQUIRED, MAX_REQUIRED_ENTRY};
 use tokio::{
     io::AsyncWriteExt,
     time::{Instant, sleep},
@@ -30,13 +31,18 @@ fn reject_relay_and_invalid_codes() {
 }
 #[test]
 fn hmod_diagnostics_are_typed_bounded_and_unique() {
-    let required: Vec<_> = (0..32)
-        .map(|i| format!("mod{i:02}_{}:{}", "a".repeat(57), "1".repeat(32)))
+    let required: Vec<_> = (0..MAX_REQUIRED)
+        .map(|i| {
+            let id = format!("mod{i:04}_{}", "a".repeat(MAX_MOD_TEXT));
+            let id = &id[..MAX_MOD_TEXT];
+            format!("{id}:{}", "1".repeat(MAX_MOD_TEXT))
+        })
         .collect();
-    assert!(required.iter().all(|x| x.len() == 96));
+    assert!(required.iter().all(|x| x.len() == MAX_REQUIRED_ENTRY));
     let detail = Mismatch::Hmods { required };
     assert!(detail.valid());
     let json = serde_json::to_string(&Event::Incompatible { detail }).unwrap();
+    assert!(json.len() > 128 * 1024);
     assert!(json.len() < MAX);
     let Event::Incompatible { detail } = serde_json::from_str(&json).unwrap() else {
         panic!()
@@ -51,11 +57,19 @@ fn hmod_diagnostics_are_typed_bounded_and_unique() {
         vec!["x:1\nbad".into()],
         vec![format!("{}:1", "x".repeat(65))],
         vec![format!("x:{}", "1".repeat(65))],
-        vec![format!("{}:{}", "x".repeat(64), "1".repeat(32))],
-        (0..33).map(|i| format!("m{i}:1")).collect(),
+        vec![format!("{}:{}", "x".repeat(65), "1".repeat(64))],
+        (0..=MAX_REQUIRED).map(|i| format!("m{i}:1")).collect(),
     ] {
         assert!(!Mismatch::Hmods { required }.valid());
     }
+    let valid_long = format!("{}:{}", "x".repeat(MAX_MOD_TEXT), "1".repeat(MAX_MOD_TEXT));
+    assert!(Mismatch::Hmods {
+        required: vec![valid_long.clone()]
+    }
+    .valid());
+    let mut version = version();
+    version.required = vec![valid_long];
+    assert!(version.valid());
     assert!(
         !Mismatch::Game {
             game: "26.3".into(),

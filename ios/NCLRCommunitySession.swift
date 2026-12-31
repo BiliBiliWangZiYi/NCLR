@@ -15,6 +15,39 @@ struct CommunityUser: Codable, Equatable {
     let developer: Bool
     let preferences: [String: Bool]
     let createdAt: String?
+    let roles: [String]
+
+    var isSuperadmin: Bool { roles.contains("superadmin") }
+
+    private enum CodingKeys: String, CodingKey {
+        case username, name, avatar, bio, hidden, developer, preferences, createdAt, roles
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        username = try values.decode(String.self, forKey: .username)
+        name = try values.decode(String.self, forKey: .name)
+        avatar = try values.decodeIfPresent(String.self, forKey: .avatar)
+        bio = try values.decodeIfPresent(String.self, forKey: .bio) ?? ""
+        hidden = try values.decodeIfPresent(Bool.self, forKey: .hidden) ?? false
+        developer = try values.decodeIfPresent(Bool.self, forKey: .developer) ?? false
+        preferences = try values.decodeIfPresent([String: Bool].self, forKey: .preferences) ?? [:]
+        createdAt = try values.decodeIfPresent(String.self, forKey: .createdAt)
+        roles = try values.decodeIfPresent([String].self, forKey: .roles) ?? []
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(username, forKey: .username)
+        try values.encode(name, forKey: .name)
+        try values.encodeIfPresent(avatar, forKey: .avatar)
+        try values.encode(bio, forKey: .bio)
+        try values.encode(hidden, forKey: .hidden)
+        try values.encode(developer, forKey: .developer)
+        try values.encode(preferences, forKey: .preferences)
+        try values.encodeIfPresent(createdAt, forKey: .createdAt)
+        try values.encode(roles, forKey: .roles)
+    }
 
     init?(_ json: CommunityJSON?) {
         guard let json, let username = json["username"] as? String,
@@ -28,6 +61,7 @@ struct CommunityUser: Codable, Equatable {
         developer = (json["developer"] as? NSNumber)?.boolValue == true
         preferences = json["preferences"] as? [String: Bool] ?? [:]
         createdAt = json["createdAt"] as? String
+        roles = (json["roles"] as? [String] ?? []).filter { !$0.isEmpty && $0.count <= 64 }
     }
 
     static func validID(_ value: String) -> Bool {
@@ -56,10 +90,24 @@ enum CommunityError: LocalizedError {
             if code == "feature_disabled" { return "社区暂时关闭了这项功能。" }
             if code == "report_exists" { return "已有待处理的举报。" }
             if code == "invalid_media" { return "头像不可用，请重新选择图片。" }
+            switch code {
+            case "room_not_ready": return "房主还在启动游戏，请稍后再加入。"
+            case "room_closed": return "房间已关闭。"
+            case "room_failed": return "房主启动联机房间失败，请稍后重试。"
+            case "room_owner": return "这是你创建的房间，无需加入。"
+            case "room_password_required": return "请输入房间密码。"
+            case "invalid_room_password": return "房间密码不正确。"
+            case "room_full": return "房间人数已满。"
+            case "room_not_found": return "房间不存在或已过期。"
+            case "room_id_unavailable": return "暂时无法生成房间号，请稍后重试。"
+            case "room_token_required", "invalid_room_token": return "房主状态上报凭据无效，请重新创建房间。"
+            default: break
+            }
             switch status {
             case 401: return "请重新登录社区账号。"
             case 403: return "当前账号没有操作权限。"
             case 404: return "内容不存在或已隐藏。"
+            case 410: return "房间已关闭。"
             case 413: return "图片过大，请重新选择。"
             case 422: return "请检查填写的内容和长度。"
             case 429: return "请求过于频繁，请稍后再试。"
@@ -519,6 +567,15 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
               account.username == user?.username, var pair = credentials else { throw CommunityError.invalid }
         pair.user = account
         try save(pair)
+    }
+
+    // Community rooms are live and short-lived: never serve them from the
+    // public catalogue cache, and always authenticate with the player's
+    // community account.
+    func roomRequest(_ path: String, method: String = "GET", body: CommunityJSON? = nil) async throws -> CommunityJSON {
+        guard user != nil else { throw CommunityError.expired }
+        if unavailable { throw CommunityError.offline }
+        return try await authorized("v1/launcher/" + path, method: method, body: body)
     }
 
     func edit(name: String, bio: String, hidden: Bool, image: Data?, remove: Bool) async throws {

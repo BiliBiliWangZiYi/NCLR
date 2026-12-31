@@ -274,9 +274,16 @@ pub unsafe extern "C" fn horizon_ios_local_mod_info(path: *const c_char) -> *mut
                 .wasm
                 .as_ref()
                 .is_some_and(|wasm| horizon_mod_wasm::layout_mismatch(&manifest.id, wasm.sha512()));
+        let side = match manifest.side {
+            horizon_mod_package::manifest::Side::Client => "client",
+            horizon_mod_package::manifest::Side::Both => "both",
+            horizon_mod_package::manifest::Side::Server => "server",
+            _ => "client",
+        };
         CString::new(
             serde_json::json!({
-                "id": manifest.id, "versionMismatch": version_mismatch,
+                "id": manifest.id, "version": manifest.version, "side": side,
+                "versionMismatch": version_mismatch,
                 "wasmHash": manifest.wasm.as_ref().map(|w| w.sha512()),
                 "stateReport": horizon_client_lib::fabric_items::semantic::is_state_report(
                     path.as_ref(), &manifest.id

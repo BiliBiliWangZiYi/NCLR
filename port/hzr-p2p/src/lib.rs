@@ -8,7 +8,10 @@ mod wire;
 use futures_util::{SinkExt, StreamExt};
 use std::{
     collections::BTreeMap,
-    sync::{Arc, OnceLock},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, OnceLock,
+    },
     time::Duration,
 };
 use tokio::{
@@ -132,6 +135,7 @@ pub struct Status {
 pub struct Room {
     commands: mpsc::Sender<Request>,
     status: watch::Receiver<Status>,
+    auto_admit: Arc<AtomicBool>,
     task: tokio::task::JoinHandle<()>,
 }
 impl Drop for Room {
@@ -150,10 +154,12 @@ impl Room {
             ..Default::default()
         });
         let mut stop = lifetime().subscribe();
+        let auto_admit = Arc::new(AtomicBool::new(false));
+        let admit = auto_admit.clone();
         let task = runtime().spawn(async move {
             let err = tokio::select! {
                 _ = stop.changed() => "应用已进入后台，请重新创建房间",
-                result = host(port, version, server, rx, &tx) => result.err().unwrap_or(SIGNAL),
+                result = host(port, version, server, rx, &tx, admit) => result.err().unwrap_or(SIGNAL),
             };
             tx.send_modify(|s| {
                 s.code = None;
@@ -165,6 +171,7 @@ impl Room {
         Self {
             commands,
             status,
+            auto_admit,
             task,
         }
     }
@@ -176,6 +183,11 @@ impl Room {
     }
     pub fn remove(&self, id: Id) -> bool {
         self.commands.try_send(Request::Remove { id }).is_ok()
+    }
+    /// Community rooms admit every signaling-verified guest automatically.
+    /// Ordinary invite-code rooms keep the host's manual approval.
+    pub fn set_auto_admit(&self, enabled: bool) {
+        self.auto_admit.store(enabled, Ordering::Relaxed);
     }
 }
 enum Update {
@@ -189,6 +201,7 @@ async fn host(
     server: Server,
     mut commands: mpsc::Receiver<Request>,
     tx: &watch::Sender<Status>,
+    auto_admit: Arc<AtomicBool>,
 ) -> Result<()> {
     if port == 0 {
         return Err(GAME);
@@ -213,7 +226,11 @@ async fn host(
         Ok(Event::Created{code})=>tx.send_modify(|s|{s.code=Some(code);s.notice=""}),
         Ok(Event::Pending{id,name})=>{
         if tx.borrow().members.len()>=7{out=Some(Request::Remove{id})}
-        else{tx.send_modify(|s|{s.members.insert(id,Player{name,state:"申请加入",connected:false});})}
+        else{
+            let admit=auto_admit.load(Ordering::Relaxed);
+            tx.send_modify(|s|{s.members.insert(id,Player{name,state:if admit{"连接中"}else{"申请加入"},connected:false});});
+            if admit{out=Some(Request::Admit{id});}
+        }
         }
         Ok(Event::Begin{id,key,challenge,extensions})=>{
             if !tx.borrow().members.get(&id).is_some_and(|p|p.state=="连接中") || active.contains_key(&id){continue}
