@@ -153,6 +153,7 @@ overlays=(
     nclr-shader-bandwidth
     nclr-shadow-metal
     nclr-multiversion-recovery
+    nclr-high-load-stability
 )
 
 exec python3 "$ROOT/scripts/prepare_horizon.py" "$@" --pin "$PIN" \

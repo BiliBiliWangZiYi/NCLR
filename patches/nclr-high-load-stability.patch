@@ -1,0 +1,4522 @@
+diff --git a/crates/horizon-client-render/src/chunk.rs b/crates/horizon-client-render/src/chunk.rs
+--- a/crates/horizon-client-render/src/chunk.rs
++++ b/crates/horizon-client-render/src/chunk.rs
+@@ -330,18 +330,15 @@
+     PalettedContainer::from_values(ours, &values)
+ }
+ 
+-/// Frees `columns` (`count` of them) on a short-lived thread of its own
+-/// when there are many: a teleport or a dimension change drops a few
++/// Frees `columns` (`count` of them) on the renderer's shared deferred-drop
++/// worker when there are many: a teleport or a dimension change drops a few
+ /// thousand columns at once, and freeing their sections took the frame
+ /// 15-20 ms. A few are freed here.
+ pub fn free_columns<T: Send + 'static>(columns: T, count: usize) {
+     if count < 64 {
+         return;
+     }
+-    // Should the thread not start, the closure drops `columns` here.
+-    let _ = std::thread::Builder::new()
+-        .name("Chunk freeing".into())
+-        .spawn(move || drop(columns));
++    crate::deferred_drop::drop_later(columns);
+ }
+ 
+ /// Sizes the block states' global palette for a registry of `states`.
+diff --git a/crates/horizon-client-render/src/deferred_drop.rs b/crates/horizon-client-render/src/deferred_drop.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/horizon-client-render/src/deferred_drop.rs
+@@ -0,0 +1,123 @@
++//! One bounded worker for large objects that are expensive to drop on the
++//! render thread. Arena pages and unloaded chunk columns used to create a
++//! short-lived thread for every batch; under load that added scheduler pressure
++//! and could fail to spawn just when memory was already tight.
++
++use std::panic::{AssertUnwindSafe, catch_unwind};
++use std::sync::{Mutex, OnceLock, mpsc};
++use std::time::{Duration, Instant};
++
++type Task = Box<dyn FnOnce() + Send + 'static>;
++
++/// Enough queued batches to absorb a teleport or dimension change without
++/// letting an unbounded backlog retain stale GPU objects indefinitely.
++const QUEUE_DEPTH: usize = 32;
++const MIN_RETRY: Duration = Duration::from_secs(2);
++const MAX_RETRY: Duration = Duration::from_secs(60);
++
++#[derive(Default)]
++struct WorkerState {
++    sender: Option<mpsc::SyncSender<Task>>,
++    retry: Option<(Instant, Duration)>,
++}
++
++static DROP_WORKER: OnceLock<Mutex<WorkerState>> = OnceLock::new();
++
++fn worker() -> Option<mpsc::SyncSender<Task>> {
++    let state = DROP_WORKER.get_or_init(|| Mutex::new(WorkerState::default()));
++    let mut state = state
++        .lock()
++        .unwrap_or_else(std::sync::PoisonError::into_inner);
++    if let Some(sender) = &state.sender {
++        return Some(sender.clone());
++    }
++    let now = Instant::now();
++    if state.retry.is_some_and(|(at, _)| now < at) {
++        return None;
++    }
++    let (sender, receiver) = mpsc::sync_channel::<Task>(QUEUE_DEPTH);
++    match std::thread::Builder::new()
++        .name("Horizon deferred drop".into())
++        .spawn(move || {
++            for task in receiver {
++                // One bad destructor must not take down the shared worker and
++                // make every later bulk drop run on the render thread.
++                let _ = catch_unwind(AssertUnwindSafe(|| task()));
++                horizon_threads::release_if_asked();
++            }
++        }) {
++        Ok(_) => {
++            state.sender = Some(sender.clone());
++            state.retry = None;
++            Some(sender)
++        }
++        Err(error) => {
++            let delay = state.retry.map_or(MIN_RETRY, |(_, previous)| {
++                previous.saturating_mul(2).min(MAX_RETRY)
++            });
++            state.retry = Some((now + delay, delay));
++            log::warn!(
++                "Horizon renderer: deferred drop thread unavailable ({error}); dropping bulk \
++                 resources on the caller and retrying in {} s",
++                delay.as_secs()
++            );
++            None
++        }
++    }
++}
++
++/// Drops `items` off the calling thread when the shared worker has room.
++/// A full queue or an unavailable worker drops synchronously, which bounds
++/// memory and preserves every destructor without panicking.
++pub(crate) fn drop_later<T: Send + 'static>(items: T) {
++    let task: Task = Box::new(move || drop(items));
++    let Some(sender) = worker() else {
++        task();
++        return;
++    };
++    match sender.try_send(task) {
++        Ok(()) => {}
++        Err(mpsc::TrySendError::Full(task)) => task(),
++        Err(mpsc::TrySendError::Disconnected(task)) => {
++            let state = DROP_WORKER.get_or_init(|| Mutex::new(WorkerState::default()));
++            let mut state = state
++                .lock()
++                .unwrap_or_else(std::sync::PoisonError::into_inner);
++            state.sender = None;
++            state.retry = Some((Instant::now() + MIN_RETRY, MIN_RETRY));
++            drop(state);
++            task();
++        }
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::drop_later;
++    use std::sync::{
++        Arc,
++        atomic::{AtomicUsize, Ordering},
++    };
++    use std::time::{Duration, Instant};
++
++    struct CountDrop(Arc<AtomicUsize>);
++
++    impl Drop for CountDrop {
++        fn drop(&mut self) {
++            self.0.fetch_add(1, Ordering::AcqRel);
++        }
++    }
++
++    #[test]
++    fn bursts_drop_every_batch_without_losing_overflow() {
++        let dropped = Arc::new(AtomicUsize::new(0));
++        for _ in 0..256 {
++            drop_later(CountDrop(dropped.clone()));
++        }
++        let deadline = Instant::now() + Duration::from_secs(5);
++        while dropped.load(Ordering::Acquire) != 256 && Instant::now() < deadline {
++            std::thread::yield_now();
++        }
++        assert_eq!(dropped.load(Ordering::Acquire), 256);
++    }
++}
+diff --git a/crates/horizon-client-render/src/gfx.rs b/crates/horizon-client-render/src/gfx.rs
+--- a/crates/horizon-client-render/src/gfx.rs
++++ b/crates/horizon-client-render/src/gfx.rs
+@@ -2382,6 +2382,13 @@
+     frame_lost: bool,
+     /// Window frames given up in a row (`frame_given_up`).
+     given_up: u32,
++    /// Memory-pressure tier requested by a frame that could not be drawn;
++    /// applied safely at the next frame boundary.
++    pressure_relief_due: u8,
++    /// Last warning for a long run of skipped frames.
++    last_given_up_warning: Option<Instant>,
++    /// Last critical-pressure shrink of resident bookkeeping capacities.
++    last_settled_relief: Option<Instant>,
+     /// The last frame went to the submit thread, and whether it was given up there is not
+     /// looked at yet.
+     handed_off: bool,
+@@ -3191,20 +3198,40 @@
+                 process(start, slice);
+             }
+         } else {
++            let work = || {
++                loop {
++                    let next = queue
++                        .lock()
++                        .unwrap_or_else(std::sync::PoisonError::into_inner)
++                        .pop();
++                    let Some((start, slice)) = next else {
++                        break;
++                    };
++                    process(start, slice);
++                }
++            };
+             std::thread::scope(|scope| {
+-                for _ in 0..threads {
+-                    scope.spawn(|| {
+-                        loop {
+-                            let next = queue
+-                                .lock()
+-                                .unwrap_or_else(std::sync::PoisonError::into_inner)
+-                                .pop();
+-                            let Some((start, slice)) = next else {
+-                                break;
+-                            };
+-                            process(start, slice);
++                let mut workers = Vec::with_capacity(threads.saturating_sub(1));
++                for n in 1..threads {
++                    match std::thread::Builder::new()
++                        .name(format!("Horizon mip chain {n}"))
++                        .spawn_scoped(scope, &work)
++                    {
++                        Ok(worker) => workers.push(worker),
++                        Err(error) => {
++                            log::warn!(
++                                "Horizon renderer: mip helper thread {n} unavailable ({error}); \
++                                 continuing on the remaining threads"
++                            );
++                            break;
+                         }
+-                    });
++                    }
++                }
++                work();
++                for worker in workers {
++                    worker
++                        .join()
++                        .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
+                 }
+             });
+         }
+@@ -5880,6 +5907,9 @@
+             lightmap_key: None,
+             frame_lost: false,
+             given_up: 0,
++            pressure_relief_due: 0,
++            last_given_up_warning: None,
++            last_settled_relief: None,
+             handed_off: false,
+             handed_patches: Vec::new(),
+             border_stale: false,
+@@ -6235,13 +6265,29 @@
+ 
+     /// A window frame was given up (#13624). Where video memory stays full, every frame would
+     /// be: black frames, or the last one held, behind one warning. After `GIVEN_UP_LIMIT` in a
+-    /// row the game ends, as running out of memory did before.
++    /// row, request cache relief at the next frame boundary and keep retrying instead of
++    /// ending the process.
+     fn frame_given_up(&mut self) {
+-        self.given_up += 1;
++        self.given_up = self.given_up.saturating_add(1);
++        // Give optional staging capacity back before two seconds have elapsed.
++        if self.given_up == PRESSURE_RELIEF_LIMIT
++            || self.given_up == PRESSURE_RELIEF_LIMIT.saturating_mul(4)
++        {
++            self.pressure_relief_due = self.pressure_relief_due.max(1);
++        }
+         if self.given_up >= GIVEN_UP_LIMIT {
+-            panic!(
+-                "Horizon renderer: video memory is full: {GIVEN_UP_LIMIT} frames in a row could                  not be drawn (#13624)"
+-            );
++            let now = Instant::now();
++            if self
++                .last_given_up_warning
++                .is_none_or(|last| now.saturating_duration_since(last) >= Duration::from_secs(30))
++            {
++                self.last_given_up_warning = Some(now);
++                self.pressure_relief_due = self.pressure_relief_due.max(3);
++                log::warn!(
++                    "Horizon renderer: video memory is still full; frames remain skipped while \
++                     optional caches are released and rendering is retried (#13624)"
++                );
++            }
+         }
+     }
+     /// After a frame given up whose uploads never reached the GPU (#13624): what frames upload
+@@ -7639,6 +7685,30 @@
+             self.occlusion = occlusion::Occlusion::new(layout.min_y(), layout.sections() as i32);
+             self.sections.set_min_y(layout.min_y());
+         }
++    }
++    /// Releases rebuildable upload and bookkeeping capacity under memory
++    /// pressure. Frame outputs, shader-pack quality, draw distances and live
++    /// GPU resources still referenced by a submission are left intact.
++    pub fn relieve_pressure(&mut self, critical: bool) -> (usize, u64) {
++        self.pressure_relief_due = 0;
++        let (mut entries, mut bytes) = self.uploads.relieve_pressure();
++        let (section_entries, section_bytes) = self.section_uploads.relieve_pressure();
++        entries = entries.saturating_add(section_entries);
++        bytes = bytes.saturating_add(section_bytes);
++        if let Some(primitives) = &mut self.pack_primitives {
++            primitives.release();
++        }
++        if critical {
++            let now = Instant::now();
++            if self
++                .last_settled_relief
++                .is_none_or(|last| now.saturating_duration_since(last) >= Duration::from_secs(30))
++            {
++                self.last_settled_relief = Some(now);
++                self.release_settled_memory();
++            }
++        }
++        (entries, bytes)
+     }
+     /// A world was closed and the title draws next with this same renderer: what only
+     /// its world held is given back (#19332). A dimension change runs `clear_sections`
+@@ -9342,8 +9412,8 @@
+ 
+     /// The running `shaders/` pack has found no room in video memory for what it draws into for
+     /// too many frames in a row (`PackPost::out_of_room`): the game turns it off
+-    /// (`set_shader_pack` without a pack), which frees what it holds, before the frames given
+-    /// up end the game (`frame_given_up`).
++    /// (`set_shader_pack` without a pack), which frees what it holds after repeated frames were
++    /// skipped (`frame_given_up`).
+     pub fn shader_pack_out_of_room(&self) -> bool {
+         matches!(&self.pack_post, Some((_, Some(post))) if post.out_of_room())
+     }
+@@ -9886,6 +9956,14 @@
+     }
+     #[horizon_mod_api_macros::replaceable]
+     pub fn render(&mut self, frame: &Frame) -> Result<bool> {
++        if self.pressure_relief_due != 0 {
++            let critical = self.pressure_relief_due >= 2;
++            let (entries, bytes) = self.relieve_pressure(critical);
++            log::info!(
++                "Horizon renderer: pressure relief released {bytes} bytes in {entries} staging \
++                 slots after skipped frames"
++            );
++        }
+         self.world_warp = frame.world_warp.filter(WorldWarp::is_valid);
+         // A lost device cannot accept uploads either. Leave recovery to the
+         // owner instead of submitting atlas patches to the invalid device.
+@@ -10085,19 +10163,31 @@
+         }
+         self.queue.take_waited();
+         // The last frame, landed now, given up on the submit thread or not (#13624).
+-        if self.queue.copies_lost() {
+-            panic!(
+-                "Horizon renderer: video memory is full: the section copies could not be                  submitted, and their terrain cannot be drawn again (#13624)"
++        let copies_lost = self.queue.take_copies_lost();
++        let lost_there = self.queue.take_lost();
++        if std::mem::take(&mut self.handed_off) && !lost_there && !copies_lost {
++            self.given_up = 0;
++            self.last_given_up_warning = None;
++        }
++        if copies_lost {
++            // The old ranges were released before the ahead submission failed.
++            // Drop and remesh every section instead of dereferencing stale
++            // terrain; the game consumes `sections_dropped` on its next update.
++            self.clear_sections(self.layout);
++            self.sections_dropped = true;
++            self.frame_lost = true;
++            log::warn!(
++                "Horizon renderer: video memory is full; section copies were dropped and \
++                 terrain will be remeshed (#13624)"
+             );
+-        }
+-        let lost_there = self.queue.take_lost();
+-        if std::mem::take(&mut self.handed_off) && !lost_there {
+-            self.given_up = 0;
++            self.frame_given_up();
+         }
+         if lost_there {
+             self.upload_handed_patches();
+             self.frame_lost = true;
+-            self.frame_given_up();
++            if !copies_lost {
++                self.frame_given_up();
++            }
+         }
+         if std::mem::take(&mut self.frame_lost) {
+             self.upload_again();
+@@ -12412,13 +12502,24 @@
+         if fg {
+             self.frame_gen
+                 .halfway_hand(frame.hand, hand_view, &mut self.entity_batch.combined);
+-            self.frame_gen.track_entities(
++            let tracked = self.frame_gen.track_entities(
+                 &self.device,
+                 &self.entity_atlas,
+                 frame.entities,
+                 frame.entity_motion,
+                 frame.camera,
+             );
++            if !tracked {
++                self.frame_gen.out_of_room();
++                return self.abandon_frame(frame_targets::Abandoned {
++                    encoder: None,
++                    copies,
++                    surface: surface_frame,
++                    generated: fg_frames,
++                    screenshot: None,
++                    backstop,
++                });
++            }
+         }
+         let hand_quads = (frame.hand.len() / 4) as u32;
+         let additive_quads = (frame.additive.len() / 4) as u32 - self.entity_batch.moved_additive;
+@@ -15690,7 +15791,19 @@
+                 hand_view_proj,
+             };
+             let onto = (&view_target, &target_texture, generated);
+-            fg_made = self.draw_generated(&mut encoder, frame, &camera, &overlay, onto);
++            let Some(made) = self.draw_generated(&mut encoder, frame, &camera, &overlay, onto)
++            else {
++                self.frame_gen.out_of_room();
++                return self.abandon_frame(frame_targets::Abandoned {
++                    encoder: None,
++                    copies,
++                    surface: surface_frame,
++                    generated: fg_frames,
++                    screenshot: None,
++                    backstop,
++                });
++            };
++            fg_made = made;
+         } else if scaled.is_some() {
+             self.world_post.finish(
+                 &self.device,
+@@ -16073,6 +16186,7 @@
+         }
+         if checks.is_none() {
+             self.given_up = 0;
++            self.last_given_up_warning = None;
+         }
+         let screenshot = checks.is_some();
+         let failed = checks.and_then(GpuChecks::pop);
+@@ -16506,6 +16620,8 @@
+ /// Window frames given up in a row for want of video memory before the game ends (#13624):
+ /// about two seconds.
+ const GIVEN_UP_LIMIT: u32 = 120;
++/// Window frames skipped before optional staging buffers are released once.
++const PRESSURE_RELIEF_LIMIT: u32 = 15;
+ /// Out-of-memory and validation error scopes, popped together: the first error either caught.
+ struct GpuChecks {
+     // Dropped (popped) in this order, the reverse of `push`'s: wgpu panics on any other.
+diff --git a/crates/horizon-client-render/src/gfx/arena.rs b/crates/horizon-client-render/src/gfx/arena.rs
+--- a/crates/horizon-client-render/src/gfx/arena.rs
++++ b/crates/horizon-client-render/src/gfx/arena.rs
+@@ -1136,15 +1136,14 @@
+     }
+ }
+ 
+-/// Drops `items` on a short-lived thread of its own, as `chunk::free_columns` does for
+-/// unloaded chunks; should the thread not start, they drop here.
++/// Drops `items` on the crate's shared deferred-drop worker, as
++/// `chunk::free_columns` does for unloaded chunks. A full queue or unavailable
++/// worker drops them here.
+ pub fn free_later<T: Send + 'static>(items: Vec<T>) {
+     if items.is_empty() {
+         return;
+     }
+-    let _ = std::thread::Builder::new()
+-        .name("Buffer freeing".into())
+-        .spawn(move || drop(items));
++    crate::deferred_drop::drop_later(items);
+ }
+ 
+ /// `create_buffer` with an out-of-memory failure returned instead of raised
+diff --git a/crates/horizon-client-render/src/gfx/frame_gen.rs b/crates/horizon-client-render/src/gfx/frame_gen.rs
+--- a/crates/horizon-client-render/src/gfx/frame_gen.rs
++++ b/crates/horizon-client-render/src/gfx/frame_gen.rs
+@@ -80,6 +80,10 @@
+     /// Its frames or targets had no room (#13624): off until the surface is configured again
+     /// (`stop_to_configure`).
+     pub no_room: bool,
++    /// A failed attempt to start the present thread retries after this delay. A
++    /// transient thread-creation refusal under memory pressure must not turn
++    /// into one failed spawn attempt and log line per frame.
++    presenter_retry: Option<(Instant, Duration)>,
+     gpu: Option<Gpu>,
+     presenter: Option<Presenter>,
+     /// When the last real frame was handed over, and the time between real frames.
+@@ -167,6 +171,7 @@
+             paused: false,
+             refused: false,
+             no_room: false,
++            presenter_retry: None,
+             gpu: None,
+             presenter: None,
+             last: None,
+@@ -183,6 +188,7 @@
+     pub fn stop_to_configure(&mut self) {
+         self.refused = false;
+         self.no_room = false;
++        self.presenter_retry = None;
+         self.stop();
+     }
+ 
+@@ -256,10 +262,20 @@
+         entities: &[crate::mesher::Vertex],
+         spans: &[(u32, u64)],
+         camera: DVec3,
+-    ) {
+-        self.motion
+-            .get_or_insert_with(|| motion::ObjectMotion::new(device, Some(atlas.clone()), false))
+-            .track(entities, spans, camera);
++    ) -> bool {
++        if self.motion.is_none() {
++            let Some(motion) = super::frame_targets::made(
++                device,
++                super::frame_targets::Kind::FrameGeneration,
++                || motion::ObjectMotion::new(device, Some(atlas.clone()), false),
++            ) else {
++                return false;
++            };
++            self.motion = Some(motion);
++        }
++        let motion = self.motion.as_mut().expect("made above");
++        motion.track(entities, spans, camera);
++        true
+     }
+ 
+     /// This frame's unjittered clip space to the last frame's, from their `view_proj`s
+@@ -308,10 +324,35 @@
+         };
+         if self.presenter.as_ref().is_some_and(|p| p.config != *config) {
+             self.presenter = None;
+-        }
+-        let presenter = self.presenter.get_or_insert_with(|| {
+-            Presenter::start(device, queue, surface.clone(), window.clone(), config)
+-        });
++            self.presenter_retry = None;
++        }
++        if self.presenter.is_none() {
++            if self
++                .presenter_retry
++                .is_some_and(|(at, _)| Instant::now() < at)
++            {
++                return None;
++            }
++            let Some(presenter) =
++                Presenter::start(device, queue, surface.clone(), window.clone(), config)
++            else {
++                // A full process can refuse the present thread just when
++                // frame generation is allocating. Keep the game running on
++                // the ordinary surface path instead of panicking.
++                const MIN_RETRY: Duration = Duration::from_secs(2);
++                const MAX_RETRY: Duration = Duration::from_secs(60);
++                let delay = self.presenter_retry.map_or(MIN_RETRY, |(_, previous)| {
++                    previous.saturating_mul(2).min(MAX_RETRY)
++                });
++                self.presenter_retry = Some((Instant::now() + delay, delay));
++                self.stop();
++                self.paused = true;
++                return None;
++            };
++            self.presenter_retry = None;
++            self.presenter = Some(presenter);
++        }
++        let presenter = self.presenter.as_ref().expect("started above");
+         // A closed channel: the thread died.
+         let pair = if presenter.failed() {
+             None
+@@ -388,6 +429,13 @@
+         gpu.world.clone()
+     }
+ 
++    /// The world target made by [`FrameGen::world`] earlier this frame.
++    /// Cloning the view does not allocate a GPU resource, so the hot path
++    /// needs no additional error scopes.
++    pub(super) fn world_view(&self) -> Option<wgpu::TextureView> {
++        self.gpu.as_ref().map(|gpu| gpu.world.clone())
++    }
++
+     /// Copy this frame's world onto `screen` for the real frame, or the made frame's
+     /// (`made`, after `generate`).
+     pub fn show_world(
+@@ -406,8 +454,10 @@
+     }
+ 
+     /// Draw the made frame's world onto `generated`. `peak`: on the float frame, the
+-    /// display's peak in paper whites (`OpticalFlow::dispatch`). Returns false when there is
++    /// display's peak in paper whites (`OpticalFlow::dispatch`). `Some(false)` when there is
+     /// no made frame (the first after a reset): `generated` then holds this frame's world.
++    /// `None` where an optional resource could not be allocated; the caller skips the frame
++    /// and keeps rendering without frame generation until the surface is configured again.
+     #[allow(clippy::too_many_arguments)]
+     pub fn generate(
+         &mut self,
+@@ -417,7 +467,7 @@
+         generated: &wgpu::TextureView,
+         camera: &Camera,
+         peak: Option<f32>,
+-    ) -> bool {
++    ) -> Option<bool> {
+         let gpu = self.gpu.as_mut().expect("world() ran this frame");
+         let reset = gpu.reset || camera.reproject.is_none();
+         let (reproject, warped) = camera
+@@ -427,54 +477,59 @@
+             .motion
+             .as_mut()
+             .expect("track_entities() ran this frame");
+-        motion.prepare(
+-            device,
+-            queue,
+-            camera.render_size,
+-            camera.jittered,
+-            camera.view_proj,
+-            reproject * camera.view_proj,
+-            camera.world_warp,
+-            warped,
+-        );
+-        let object_motion = motion.draw(device, encoder, &camera.depth);
+-        gpu.flow
+-            .dispatch(device, queue, encoder, &gpu.world, peak, reset);
+-        gpu.interpolation.dispatch(
+-            device,
+-            queue,
+-            encoder,
+-            &interpolation::Inputs {
+-                color: &gpu.world,
+-                depth: &camera.depth,
+-                render_size: camera.render_size,
+-                jitter: camera.jitter,
+-                reproject,
+-                motion: warped,
+-                object_motion: &object_motion,
+-                near: camera.near,
+-                far: camera.far,
+-                fov_y: camera.fov_y,
+-                reset,
+-                flow_vectors: gpu.flow.vectors(),
+-                flow_extent: gpu.flow.display,
+-                scene_change: gpu.flow.scene_change(),
+-            },
+-        );
+-        gpu.reset = false;
+-        if debug() == Some("motion") {
+-            let group = gpu.present.bind(device, &object_motion);
+-            gpu.present.finish_with(encoder, generated, &group, None);
+-            return true;
+-        }
+-        if reset {
+-            gpu.present
+-                .finish_with(encoder, generated, &gpu.present_world, None);
+-        } else {
+-            gpu.present
+-                .finish_with(encoder, generated, &gpu.present_output, None);
+-        }
+-        !reset
++        super::frame_targets::made(device, super::frame_targets::Kind::FrameGeneration, || {
++            if !motion.prepare(
++                device,
++                queue,
++                camera.render_size,
++                camera.jittered,
++                camera.view_proj,
++                reproject * camera.view_proj,
++                camera.world_warp,
++                warped,
++            ) {
++                return None;
++            }
++            let object_motion = motion.draw(device, encoder, &camera.depth);
++            gpu.flow
++                .dispatch(device, queue, encoder, &gpu.world, peak, reset);
++            gpu.interpolation.dispatch(
++                device,
++                queue,
++                encoder,
++                &interpolation::Inputs {
++                    color: &gpu.world,
++                    depth: &camera.depth,
++                    render_size: camera.render_size,
++                    jitter: camera.jitter,
++                    reproject,
++                    motion: warped,
++                    object_motion: &object_motion,
++                    near: camera.near,
++                    far: camera.far,
++                    fov_y: camera.fov_y,
++                    reset,
++                    flow_vectors: gpu.flow.vectors(),
++                    flow_extent: gpu.flow.display,
++                    scene_change: gpu.flow.scene_change(),
++                },
++            );
++            gpu.reset = false;
++            if debug() == Some("motion") {
++                let group = gpu.present.bind(device, &object_motion);
++                gpu.present.finish_with(encoder, generated, &group, None);
++                return Some(true);
++            }
++            if reset {
++                gpu.present
++                    .finish_with(encoder, generated, &gpu.present_world, None);
++            } else {
++                gpu.present
++                    .finish_with(encoder, generated, &gpu.present_output, None);
++            }
++            Some(!reset)
++        })
++        .flatten()
+     }
+ 
+     /// The present thread presented a frame.
+@@ -566,11 +621,8 @@
+         camera: &Camera,
+         overlay: &super::Overlay,
+         (view_target, target, generated): (&wgpu::TextureView, &wgpu::Texture, &wgpu::Texture),
+-    ) -> bool {
+-        let format = self.output.frame.format;
+-        let world = self
+-            .frame_gen
+-            .world(&self.device, &self.config, format, self.hdr.is_some());
++    ) -> Option<bool> {
++        let world = self.frame_gen.world_view()?;
+         // A native pack composes the picture itself: its post chain ran in the
+         // frame (`run_post` on the scaled world), and its output pass replaces
+         // the engine's resolve wherever the picture lands — the frame's world
+@@ -651,7 +703,7 @@
+         let (device, queue) = (&self.device, &self.queue);
+         let made = self
+             .frame_gen
+-            .generate(device, queue, encoder, made_onto.0, camera, peak);
++            .generate(device, queue, encoder, made_onto.0, camera, peak)?;
+         // With HDR output, a reset's world too under the debug view, which shows `generated`.
+         if made || peak.is_some() && generated_only() {
+             self.draw_overlay(encoder, frame, made_onto.0, made_onto.1, overlay);
+@@ -673,7 +725,7 @@
+                 self.frame_gen.show_world(encoder, view_target, debug);
+             }
+         }
+-        made
++        Some(made)
+     }
+ 
+     /// Hands this frame's pair to the present thread (`FrameGen::present`); once it has
+@@ -756,7 +808,7 @@
+         surface: Arc<wgpu::Surface<'static>>,
+         window: Arc<winit::window::Window>,
+         config: &wgpu::SurfaceConfiguration,
+-    ) -> Self {
++    ) -> Option<Self> {
+         // One pair waiting at most: the renderer then waits as for a swapchain image.
+         let (send, receive) = mpsc::sync_channel::<Pair>(1);
+         let (give, free) = mpsc::channel();
+@@ -771,7 +823,7 @@
+         let shown_here = shown.clone();
+         let delivery = Arc::new(std::sync::Mutex::new(delivery::Delivery::default()));
+         let completed = delivery.clone();
+-        let thread = thread::Builder::new()
++        let thread = match thread::Builder::new()
+             .name("Frame generation present".into())
+             .spawn(move || {
+                 let show = |texture: &wgpu::Texture| {
+@@ -828,9 +880,17 @@
+                         let _ = give.send(spare);
+                     }
+                 }
+-            })
+-            .expect("spawn the frame generation present thread");
+-        Self {
++            }) {
++            Ok(thread) => thread,
++            Err(error) => {
++                log::warn!(
++                    "Horizon renderer: frame generation disabled because its present thread \
++                     could not start ({error}); using the normal present path"
++                );
++                return None;
++            }
++        };
++        Some(Self {
+             config: config.clone(),
+             send: Some(send),
+             free,
+@@ -839,7 +899,7 @@
+             delivery,
+             last_rates: std::sync::Mutex::new(None),
+             thread: Some(thread),
+-        }
++        })
+     }
+ 
+     /// The surface failed it or the thread died (a panic).
+diff --git a/crates/horizon-client-render/src/gfx/frame_gen/hdr_tests.rs b/crates/horizon-client-render/src/gfx/frame_gen/hdr_tests.rs
+--- a/crates/horizon-client-render/src/gfx/frame_gen/hdr_tests.rs
++++ b/crates/horizon-client-render/src/gfx/frame_gen/hdr_tests.rs
+@@ -170,11 +170,109 @@
+             .finish_with(&mut encoder, &world, &self.post.bind(device, &source), None);
+         let made = self
+             .fg
+-            .generate(device, queue, &mut encoder, made, &self.camera, Some(PEAK));
++            .generate(device, queue, &mut encoder, made, &self.camera, Some(PEAK))
++            .expect("frame generation target allocation succeeds");
+         queue.submit([encoder.finish()]);
+         self.camera.reproject = Some((Mat4::IDENTITY, bytemuck::Zeroable::zeroed()));
+         made
+     }
++
++    fn try_generate(&mut self, made: &wgpu::TextureView) -> Option<bool> {
++        let mut encoder = self
++            .device
++            .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
++        self.fg.generate(
++            &self.device,
++            &self.queue,
++            &mut encoder,
++            made,
++            &self.camera,
++            Some(PEAK),
++        )
++    }
++}
++
++/// Restores the test OOM switch even if an assertion unwinds.
++struct NoRoom;
++
++impl NoRoom {
++    fn one() -> Self {
++        crate::gfx::frame_targets::NO_ROOM.set(1);
++        Self
++    }
++}
++
++impl Drop for NoRoom {
++    fn drop(&mut self) {
++        crate::gfx::frame_targets::NO_ROOM.set(0);
++    }
++}
++
++#[test]
++fn frame_generation_recovers_from_missing_optional_resources() {
++    let Some(mut run) = Run::new() else {
++        return;
++    };
++    let made = texture(&run.device, FLOAT);
++    let made_view = made.create_view(&Default::default());
++    let atlas = of::upload(&run.device, &run.queue, [1, 1], &[0; 4]);
++
++    {
++        let _no_room = NoRoom::one();
++        assert!(
++            crate::gfx::frame_targets::made(
++                &run.device,
++                crate::gfx::frame_targets::Kind::FrameGeneration,
++                || run.fg.world(&run.device, &run.config, FLOAT, true),
++            )
++            .is_none()
++        );
++    }
++    // The renderer drops every resource made inside the failed scope. The
++    // next surface configuration rebuilds the targets from scratch.
++    run.fg.out_of_room();
++    assert!(run.fg.gpu.is_none() && run.fg.motion.is_none());
++    run.fg.no_room = false;
++    assert!(
++        crate::gfx::frame_targets::made(
++            &run.device,
++            crate::gfx::frame_targets::Kind::FrameGeneration,
++            || run.fg.world(&run.device, &run.config, FLOAT, true),
++        )
++        .is_some()
++    );
++    assert!(run.fg.world_view().is_some());
++    assert!(
++        run.fg
++            .track_entities(&run.device, &atlas, &[], &[], glam::DVec3::ZERO)
++    );
++    // A freshly built history has no previous frame to interpolate yet.
++    assert!(!run.frame(&light([0, 0]), &made_view));
++    assert!(run.frame(&light([0, 0]), &made_view));
++
++    {
++        let _no_room = NoRoom::one();
++        assert!(run.try_generate(&made_view).is_none());
++    }
++    // The renderer disables frame generation after an allocation failure and
++    // re-enables it when the surface is configured again. No invalid target or
++    // object-motion resource may survive that cycle.
++    run.fg.out_of_room();
++    assert!(run.fg.gpu.is_none() && run.fg.motion.is_none());
++    run.fg.no_room = false;
++    {
++        let _no_room = NoRoom::one();
++        assert!(
++            !run.fg
++                .track_entities(&run.device, &atlas, &[], &[], glam::DVec3::ZERO)
++        );
++    }
++    assert!(
++        run.fg
++            .track_entities(&run.device, &atlas, &[], &[], glam::DVec3::ZERO)
++    );
++    assert!(!run.frame(&light([0, 0]), &made_view));
++    assert!(run.frame(&light([0, 0]), &made_view));
+ }
+ 
+ /// Changing output at a fixed size must also change the composition pipeline.
+diff --git a/crates/horizon-client-render/src/gfx/frame_gen/motion.rs b/crates/horizon-client-render/src/gfx/frame_gen/motion.rs
+--- a/crates/horizon-client-render/src/gfx/frame_gen/motion.rs
++++ b/crates/horizon-client-render/src/gfx/frame_gen/motion.rs
+@@ -223,29 +223,45 @@
+         previous: Mat4,
+         world_warp: super::super::world_warp::WarpUniform,
+         warped: WarpedMotion,
+-    ) {
++    ) -> bool {
+         if self.target.as_ref().is_none_or(|t| t.0 != size) {
+-            let texture = device.create_texture(&wgpu::TextureDescriptor {
+-                label: Some("Frame generation motion"),
+-                size: wgpu::Extent3d {
+-                    width: size[0],
+-                    height: size[1],
+-                    depth_or_array_layers: 1,
++            let Some(target) = super::super::frame_targets::made(
++                device,
++                super::super::frame_targets::Kind::FrameGeneration,
++                || {
++                    let texture = device.create_texture(&wgpu::TextureDescriptor {
++                        label: Some("Frame generation motion"),
++                        size: wgpu::Extent3d {
++                            width: size[0],
++                            height: size[1],
++                            depth_or_array_layers: 1,
++                        },
++                        mip_level_count: 1,
++                        sample_count: 1,
++                        dimension: wgpu::TextureDimension::D2,
++                        format: FORMAT,
++                        usage: wgpu::TextureUsages::RENDER_ATTACHMENT
++                            | wgpu::TextureUsages::TEXTURE_BINDING
++                            | wgpu::TextureUsages::COPY_SRC,
++                        view_formats: &[],
++                    });
++                    (size, texture.create_view(&Default::default()))
+                 },
+-                mip_level_count: 1,
+-                sample_count: 1,
+-                dimension: wgpu::TextureDimension::D2,
+-                format: FORMAT,
+-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+-                    | wgpu::TextureUsages::TEXTURE_BINDING
+-                    | wgpu::TextureUsages::COPY_SRC,
+-                view_formats: &[],
+-            });
+-            self.target = Some((size, texture.create_view(&Default::default())));
++            ) else {
++                return false;
++            };
++            self.target = Some(target);
+         }
+         let bytes: &[u8] = bytemuck::cast_slice(&self.staged);
+         if bytes.len() as u64 > self.vertices.size() {
+-            self.vertices = vertex_buffer(device, (bytes.len() as u64).next_power_of_two());
++            let Some(vertices) = super::super::frame_targets::made(
++                device,
++                super::super::frame_targets::Kind::FrameGeneration,
++                || vertex_buffer(device, (bytes.len() as u64).next_power_of_two()),
++            ) else {
++                return false;
++            };
++            self.vertices = vertices;
+         }
+         if !bytes.is_empty() {
+             queue.write_buffer(&self.vertices, 0, bytes);
+@@ -258,6 +274,7 @@
+             motion: warped,
+         };
+         queue.write_buffer(&self.params, 0, bytemuck::bytes_of(&params));
++        true
+     }
+ 
+     /// Draw the staged entities' motion vectors where `depth` (the world's, at `prepare`'s
+diff --git a/crates/horizon-client-render/src/gfx/frame_targets.rs b/crates/horizon-client-render/src/gfx/frame_targets.rs
+--- a/crates/horizon-client-render/src/gfx/frame_targets.rs
++++ b/crates/horizon-client-render/src/gfx/frame_targets.rs
+@@ -10,6 +10,7 @@
+ 
+ use std::cell::Cell;
+ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
++use std::time::Duration;
+ 
+ /// What had no room, for its warning: each is logged once.
+ #[derive(Clone, Copy, Debug)]
+@@ -62,6 +63,31 @@
+ static WARNED: AtomicU32 = AtomicU32::new(0);
+ /// A window frame ran out of memory where no fallback of its own caught it (warned of once).
+ static FRAME_WARNED: AtomicBool = AtomicBool::new(false);
++/// A bounded wait before replacing large render targets timed out (warned once).
++static RELEASE_WAIT_WARNED: AtomicBool = AtomicBool::new(false);
++
++/// Waits briefly for GPU work when targets are replaced. Submitted resources
++/// stay alive until their submissions complete, so a timeout only means the
++/// replacement allocates beside them instead of blocking the main thread.
++pub(super) fn wait_before_replace(device: &wgpu::Device) {
++    const WAIT: Duration = Duration::from_millis(75);
++    match device.poll(wgpu::PollType::Wait {
++        submission_index: None,
++        timeout: Some(WAIT),
++    }) {
++        Ok(_) => {}
++        Err(wgpu::PollError::Timeout) => {
++            if !RELEASE_WAIT_WARNED.swap(true, Ordering::Relaxed) {
++                log::warn!(
++                    "Horizon renderer: GPU did not become idle within {} ms before replacing \
++                     targets; continuing without blocking the frame thread",
++                    WAIT.as_millis()
++                );
++            }
++        }
++        Err(error) => log::warn!("Horizon renderer: GPU wait before replacing targets: {error}"),
++    }
++}
+ 
+ thread_local! {
+     /// A scaled screenshot's frame is being drawn (`in_screenshot`).
+diff --git a/crates/horizon-client-render/src/gfx/pack_atlas/atlases.rs b/crates/horizon-client-render/src/gfx/pack_atlas/atlases.rs
+--- a/crates/horizon-client-render/src/gfx/pack_atlas/atlases.rs
++++ b/crates/horizon-client-render/src/gfx/pack_atlas/atlases.rs
+@@ -56,10 +56,10 @@
+             return true;
+         }
+         // Free the old ones before making any: together they are several times the block
+-        // sprites. The GPU may still be using them, and what the last pack drew into, so wait
+-        // for it; this is rare.
++        // sprites. Wait briefly for the GPU to finish using them; a timeout leaves wgpu to keep
++        // the submitted resources alive rather than blocking the main thread indefinitely.
+         self.materials = None;
+-        let _ = device.poll(wgpu::PollType::wait_indefinitely());
++        crate::gfx::frame_targets::wait_before_replace(device);
+         // Submitted inside the scopes too: the copies can find no room as well.
+         let Some((colour, materials)) = made(device, Kind::PackAtlas, || {
+             let (colour, materials, commands) = Self::make(device, sprites);
+diff --git a/crates/horizon-client-render/src/gfx/pack_post.rs b/crates/horizon-client-render/src/gfx/pack_post.rs
+--- a/crates/horizon-client-render/src/gfx/pack_post.rs
++++ b/crates/horizon-client-render/src/gfx/pack_post.rs
+@@ -1883,18 +1883,38 @@
+         .min(jobs.len().max(1));
+     let next = AtomicUsize::new(0);
+     let refused = std::sync::Mutex::new(None);
++    let work = || {
++        while !cancel.load(Ordering::Relaxed)
++            && let Some(job) = jobs.get(next.fetch_add(1, Ordering::Relaxed))
++        {
++            if let Err(e) = checked(device, || job.create(device)) {
++                let mut refused = refused.lock().unwrap_or_else(|e| e.into_inner());
++                refused.get_or_insert((job.label().to_owned(), e));
++            }
++        }
++    };
+     std::thread::scope(|scope| {
+-        for _ in 0..threads {
+-            scope.spawn(|| {
+-                while !cancel.load(Ordering::Relaxed)
+-                    && let Some(job) = jobs.get(next.fetch_add(1, Ordering::Relaxed))
+-                {
+-                    if let Err(e) = checked(device, || job.create(device)) {
+-                        let mut refused = refused.lock().unwrap_or_else(|e| e.into_inner());
+-                        refused.get_or_insert((job.label().to_owned(), e));
+-                    }
++        let mut workers = Vec::with_capacity(threads.saturating_sub(1));
++        for n in 1..threads {
++            match std::thread::Builder::new()
++                .name(format!("Horizon pipeline compile {n}"))
++                .spawn_scoped(scope, &work)
++            {
++                Ok(worker) => workers.push(worker),
++                Err(error) => {
++                    log::warn!(
++                        "Horizon shader pack: pipeline compile helper {n} unavailable \
++                         ({error}); continuing on the remaining threads"
++                    );
++                    break;
+                 }
+-            });
++            }
++        }
++        work();
++        for worker in workers {
++            worker
++                .join()
++                .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
+         }
+     });
+     refused.into_inner().unwrap_or_else(|e| e.into_inner())
+diff --git a/crates/horizon-client-render/src/gfx/pack_post/targets.rs b/crates/horizon-client-render/src/gfx/pack_post/targets.rs
+--- a/crates/horizon-client-render/src/gfx/pack_post/targets.rs
++++ b/crates/horizon-client-render/src/gfx/pack_post/targets.rs
+@@ -98,8 +98,8 @@
+         // buffers can't hold both sets at once on a card it otherwise fits (a window resize ran
+         // out of video memory), and an image or a storage buffer of the render size made while
+         // the old targets were still there met nearly everything twice. The bind groups hold
+-        // the old views too, and the GPU may still be using them, so wait for it; a resize is
+-        // rare.
++        // the old views too, and the GPU may still be using them, so wait briefly for it; a
++        // timeout keeps the old resources alive through wgpu instead of stalling the frame.
+         // `final`'s picture of another size too, which `fit_final` would only drop after these
+         // are made.
+         let images = pack_images::release_resized(&mut self.images, size);
+@@ -108,7 +108,7 @@
+         let picture = self.final_target.take_if(|t| t.size != size).is_some();
+         if images || buffers || targets || picture {
+             self.forget_groups();
+-            let _ = device.poll(wgpu::PollType::wait_indefinitely());
++            frame_targets::wait_before_replace(device);
+         }
+         let missing = self.missing();
+         let images = pack_images::resize_images(device, &mut self.images, size);
+diff --git a/crates/horizon-client-render/src/gfx/panorama.rs b/crates/horizon-client-render/src/gfx/panorama.rs
+--- a/crates/horizon-client-render/src/gfx/panorama.rs
++++ b/crates/horizon-client-render/src/gfx/panorama.rs
+@@ -109,16 +109,49 @@
+ 
+ /// The faces' files decoded, side by side, into one array of six layers of
+ /// equal squares.
++fn decode_faces_worker(
++    files: &[Vec<u8>],
++    next: &std::sync::atomic::AtomicUsize,
++) -> Vec<(usize, std::result::Result<(u32, u32, Vec<u8>), String>)> {
++    let mut decoded = Vec::new();
++    loop {
++        let index = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
++        let Some(file) = files.get(index) else {
++            return decoded;
++        };
++        decoded.push((index, decode_cached(file).map_err(|e| e.to_string())));
++    }
++}
++
+ fn decode_faces(files: &[Vec<u8>]) -> Result<(u32, Vec<u8>)> {
++    let next = std::sync::atomic::AtomicUsize::new(0);
+     let decoded: Vec<_> = std::thread::scope(|scope| {
+-        let threads: Vec<_> = files
+-            .iter()
+-            .map(|file| scope.spawn(|| decode_cached(file).map_err(|e| e.to_string())))
+-            .collect();
+-        threads
+-            .into_iter()
+-            .map(|t| t.join().unwrap_or_else(|p| std::panic::resume_unwind(p)))
+-            .collect()
++        let mut workers = Vec::with_capacity(files.len().saturating_sub(1));
++        for n in 1..files.len() {
++            match std::thread::Builder::new()
++                .name(format!("Horizon panorama {n}"))
++                .spawn_scoped(scope, || decode_faces_worker(files, &next))
++            {
++                Ok(worker) => workers.push(worker),
++                Err(error) => {
++                    log::warn!(
++                        "Horizon panorama: decode helper {n} unavailable ({error}); finishing \
++                         on the remaining threads"
++                    );
++                    break;
++                }
++            }
++        }
++        let mut batches = decode_faces_worker(files, &next);
++        for worker in workers {
++            batches.extend(
++                worker
++                    .join()
++                    .unwrap_or_else(|panic| std::panic::resume_unwind(panic)),
++            );
++        }
++        batches.sort_unstable_by_key(|(index, _)| *index);
++        batches.into_iter().map(|(_, result)| result).collect()
+     });
+     let mut size = 0;
+     let mut texels = Vec::new();
+diff --git a/crates/horizon-client-render/src/gfx/submit.rs b/crates/horizon-client-render/src/gfx/submit.rs
+--- a/crates/horizon-client-render/src/gfx/submit.rs
++++ b/crates/horizon-client-render/src/gfx/submit.rs
+@@ -65,7 +65,7 @@
+     /// The submit thread gave a frame up (#13624) since the last [`take_lost`](Self::take_lost).
+     lost: Arc<AtomicBool>,
+     /// The section copies sent ahead of a frame did not land (#13624): see
+-    /// [`copies_lost`](Self::copies_lost).
++    /// [`take_copies_lost`](Self::take_copies_lost).
+     copies_lost: Arc<AtomicBool>,
+ }
+ 
+@@ -186,10 +186,11 @@
+         self.lost.swap(false, Ordering::Acquire)
+     }
+     /// Whether section copies the submit thread submitted ahead of a frame ran out of video
+-    /// memory (#13624). Their sections' old ranges are already released, so nothing can be
+-    /// drawn from them again: the renderer ends the game, as running out of memory did before.
+-    pub fn copies_lost(&self) -> bool {
+-        self.copies_lost.load(Ordering::Acquire)
++    /// memory (#13624), consumed once so one failure triggers one recovery. Their sections'
++    /// old ranges are already released, so the renderer drops and remeshes every section
++    /// instead of ending the process.
++    pub fn take_copies_lost(&self) -> bool {
++        self.copies_lost.swap(false, Ordering::AcqRel)
+     }
+     /// Wait until the frame on the submit thread is submitted and presented.
+     pub fn wait(&self) {
+@@ -354,4 +355,16 @@
+             read.unmap();
+         }
+     }
+-}
++
++    #[test]
++    fn a_lost_section_copy_requests_one_recovery() {
++        let _gpu = crate::gfx::test_gpu::lock();
++        let Some((_device, queue)) = device() else {
++            return;
++        };
++        let queue = Queue::new(queue, false);
++        queue.copies_lost.store(true, Ordering::Release);
++        assert!(queue.take_copies_lost());
++        assert!(!queue.take_copies_lost());
++    }
++}
+diff --git a/crates/horizon-client-render/src/gfx/upload.rs b/crates/horizon-client-render/src/gfx/upload.rs
+--- a/crates/horizon-client-render/src/gfx/upload.rs
++++ b/crates/horizon-client-render/src/gfx/upload.rs
+@@ -335,6 +335,25 @@
+         self.epoch = self.epoch.saturating_add(1);
+         self.receive_chunks();
+         self.trim_idle(now);
++    }
++
++    /// Releases every idle staging chunk immediately, leaving chunks still
++    /// being written by the current frame untouched. Under memory pressure the
++    /// warm reserve and idle bursts are optional; the next write creates a
++    /// replacement if needed.
++    pub fn relieve_pressure(&mut self) -> (usize, u64) {
++        self.receive_chunks();
++        let mut freed = Vec::with_capacity(self.free_chunks.len());
++        let mut bytes = 0u64;
++        for chunk in self.free_chunks.drain(..) {
++            bytes = bytes.saturating_add(chunk.buffer.size());
++            freed.push(chunk.buffer);
++        }
++        let count = freed.len();
++        if !freed.is_empty() {
++            super::arena::free_later(freed);
++        }
++        (count, bytes)
+     }
+ 
+     /// A world was closed (`Renderer::release_world_memory`): every staging buffer goes,
+@@ -803,6 +822,67 @@
+     }
+ 
+     #[test]
++    fn pressure_relief_releases_idle_staging_without_touching_the_current_frame() {
++        let _gpu = crate::gfx::test_gpu::lock();
++        let Some((device, queue)) = device() else {
++            eprintln!("no GPU adapter: skipped");
++            return;
++        };
++        let target = device.create_buffer(&wgpu::BufferDescriptor {
++            label: None,
++            size: 64,
++            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::COPY_SRC,
++            mapped_at_creation: false,
++        });
++        let readback = device.create_buffer(&wgpu::BufferDescriptor {
++            label: None,
++            size: 64,
++            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
++            mapped_at_creation: false,
++        });
++        let mut uploads = Uploads::new(&device);
++
++        let payload = [0x3Cu8; 64];
++        let mut encoder = device.create_command_encoder(&Default::default());
++        uploads.buffer(&mut encoder, &target, 0, &payload);
++        assert_eq!(uploads.active_chunks.len(), 1);
++        assert_eq!(
++            uploads.relieve_pressure(),
++            (0, 0),
++            "the in-progress chunk must stay mapped"
++        );
++        assert_eq!(uploads.active_chunks.len(), 1);
++        encoder.copy_buffer_to_buffer(&target, 0, &readback, 0, 64);
++        uploads.finish(&encoder);
++        queue.submit([encoder.finish()]);
++        readback
++            .slice(..)
++            .map_async(wgpu::MapMode::Read, |r| r.unwrap());
++        device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
++        assert_eq!(*readback.slice(..).get_mapped_range().unwrap(), payload[..]);
++        readback.unmap();
++
++        let (count, bytes) = uploads.relieve_pressure();
++        assert_eq!(count, 1);
++        assert!(bytes >= CHUNK);
++        assert!(uploads.free_chunks.is_empty());
++
++        // The next frame still uploads correctly after the warm chunk was released.
++        let payload = [0xA5u8; 64];
++        let mut encoder = device.create_command_encoder(&Default::default());
++        uploads.buffer(&mut encoder, &target, 0, &payload);
++        encoder.copy_buffer_to_buffer(&target, 0, &readback, 0, 64);
++        uploads.finish(&encoder);
++        queue.submit([encoder.finish()]);
++        readback
++            .slice(..)
++            .map_async(wgpu::MapMode::Read, |r| r.unwrap());
++        device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
++        assert_eq!(*readback.slice(..).get_mapped_range().unwrap(), payload[..]);
++        readback.unmap();
++    }
++
++    #[test]
+     fn aligned_row_texture_upload_matches_queue_write() {
+         let _gpu = crate::gfx::test_gpu::lock();
+         let Some((device, queue)) = device() else {
+diff --git a/crates/horizon-client-render/src/hud.rs b/crates/horizon-client-render/src/hud.rs
+--- a/crates/horizon-client-render/src/hud.rs
++++ b/crates/horizon-client-render/src/hud.rs
+@@ -884,6 +884,68 @@
+     }
+     (name.clone(), bw, bh, out)
+ }
++/// Decodes independent texture chunks on up to `threads` workers, always
++/// keeping the caller as one worker. A refused thread means fewer decoders
++/// for this load, never a panic during a high-pressure resource reload.
++fn decode_chunks<T: Sync, R: Send>(
++    chunks: &[&[T]],
++    threads: usize,
++    f: &(impl Fn(&T) -> Option<R> + Sync),
++) -> Vec<R> {
++    let next = std::sync::atomic::AtomicUsize::new(0);
++    let work = || {
++        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
++            let mut batches = Vec::new();
++            loop {
++                let index = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
++                let Some(chunk) = chunks.get(index) else {
++                    return batches;
++                };
++                let decoded = chunk.iter().filter_map(f).collect::<Vec<_>>();
++                batches.push((index, decoded));
++            }
++        }))
++    };
++    std::thread::scope(|scope| {
++        let total = threads.min(chunks.len());
++        let mut workers = Vec::with_capacity(total.saturating_sub(1));
++        for n in 1..total {
++            match std::thread::Builder::new()
++                .name(format!("Horizon texture decode {n}"))
++                .spawn_scoped(scope, &work)
++            {
++                Ok(worker) => workers.push(worker),
++                Err(error) => {
++                    log::warn!(
++                        "Horizon textures: decode helper {n} unavailable ({error}); finishing \
++                         on the remaining threads"
++                    );
++                    break;
++                }
++            }
++        }
++        let mut batches = match work() {
++            Ok(batches) => batches,
++            Err(_) => {
++                log::warn!("a texture decoder panicked; its textures are left out");
++                Vec::new()
++            }
++        };
++        for worker in workers {
++            match worker.join() {
++                Ok(Ok(mut done)) => batches.append(&mut done),
++                Ok(Err(_)) | Err(_) => {
++                    log::warn!("a texture decoder panicked; its textures are left out");
++                }
++            }
++        }
++        batches.sort_unstable_by_key(|(index, _)| *index);
++        batches
++            .into_iter()
++            .flat_map(|(_, decoded)| decoded)
++            .collect()
++    })
++}
+ /// The textures the enabled packs' Custom Item Textures rules draw, beyond those already packed:
+ /// item rules' textures and their JSON models', armour and elytra rules' textures, under their
+ /// `cit_assets` ids, with their flags and whether they animate. An animated strip keeps its
+@@ -953,21 +1015,8 @@
+     // Decoded on the threads `pack` decodes the rest on: a big pack names thousands.
+     let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
+     let chunk = ids.len().div_ceil(threads).max(1);
+-    std::thread::scope(|scope| {
+-        let workers: Vec<_> = ids
+-            .chunks(chunk)
+-            .map(|ids| scope.spawn(|| ids.iter().filter_map(|id| cit_sprite(root, id)).collect()))
+-            .collect();
+-        workers
+-            .into_iter()
+-            .flat_map(|w| {
+-                w.join().unwrap_or_else(|_| {
+-                    log::warn!("a custom item texture decoder panicked; its textures are left out");
+-                    Vec::new()
+-                })
+-            })
+-            .collect()
+-    })
++    let chunks: Vec<_> = ids.chunks(chunk).collect();
++    decode_chunks(&chunks, threads, &|id| cit_sprite(root, id))
+ }
+ /// One of `cit_sprites`, or `None` (with a warning) when it does not load or is too big.
+ fn cit_sprite(
+@@ -1815,18 +1864,8 @@
+         };
+         let threads = std::thread::available_parallelism().map_or(2, |n| n.get());
+         let chunk = files.len().div_ceil(threads).max(1);
+-        let decoded: Vec<_> = std::thread::scope(|scope| {
+-            let handles: Vec<_> = files
+-                .chunks(chunk)
+-                .map(|part| {
+-                    scope.spawn(move || part.iter().filter_map(decode_one).collect::<Vec<_>>())
+-                })
+-                .collect();
+-            handles
+-                .into_iter()
+-                .flat_map(|h| h.join().unwrap_or_default())
+-                .collect()
+-        });
++        let chunks: Vec<_> = files.chunks(chunk).collect();
++        let decoded = decode_chunks(&chunks, threads, &decode_one);
+         let mut flags = HashMap::new();
+         let mut gui_sizes = HashMap::new();
+         let mut animated: Vec<String> = Vec::new();
+diff --git a/crates/horizon-client-render/src/lib.rs b/crates/horizon-client-render/src/lib.rs
+--- a/crates/horizon-client-render/src/lib.rs
++++ b/crates/horizon-client-render/src/lib.rs
+@@ -43,6 +43,7 @@
+ pub mod crash;
+ pub mod custom_sky;
+ pub mod datapack;
++mod deferred_drop;
+ pub mod dynamic_light;
+ pub mod dynamic_resolution;
+ pub mod effects;
+diff --git a/crates/horizon-client-render/src/lod.rs b/crates/horizon-client-render/src/lod.rs
+--- a/crates/horizon-client-render/src/lod.rs
++++ b/crates/horizon-client-render/src/lod.rs
+@@ -3017,6 +3017,10 @@
+     thread: Option<thread::JoinHandle<()>>,
+     mesh_threads: Vec<thread::JoinHandle<()>>,
+     results: mpsc::Receiver<Done>,
++    /// False only when this instance expected workers but none could start.
++    /// The scheduler still keeps its state, but must not queue work that no
++    /// thread can ever consume.
++    workers_live: bool,
+     #[cfg(test)]
+     context: Option<Arc<WorkerContext>>,
+     /// A finished mesh job may have changed the selection of its ancestors.
+@@ -3188,115 +3192,134 @@
+         let mut handle = None;
+         if workers {
+             let source = source.expect("workers need a terrain source");
+-            for _ in 0..meshing_threads(cores) {
++            let want_meshers = meshing_threads(cores);
++            for _ in 0..want_meshers {
+                 let shared = shared.clone();
+                 let tx = tx.clone();
+                 let context = context.clone().expect("mesh workers need a context");
+-                mesh_threads.push(
+-                    thread::Builder::new()
+-                        .name("Far meshing".into())
+-                        .spawn(move || {
+-                            horizon_threads::far_terrain_current();
+-                            let mut behind = true;
+-                            let mut mesher = mesh::Mesher::default();
+-                            loop {
+-                                let Some(job) = take_mesh_job(
+-                                    &shared,
+-                                    horizon_threads::RELEASE_POLL,
+-                                    horizon_threads::release_if_asked,
+-                                ) else {
+-                                    return;
+-                                };
+-                                if job.canceled.load(Ordering::Acquire) {
+-                                    if tx
+-                                        .send(Done::MeshCanceled {
+-                                            key: job.key,
+-                                            version: job.version,
+-                                        })
+-                                        .is_err()
+-                                    {
+-                                        return;
+-                                    }
+-                                    continue;
+-                                }
+-                                step_behind(&shared, &mut behind);
+-                                let keep_finer = !job.finer.is_empty();
+-                                let input = job.snapshot.mesh_input(job.key, job.finer);
+-                                let columns = input.columns();
+-                                let edges = input.edges();
+-                                mesher.looks = shared.looks.load(Ordering::Relaxed);
+-                                mesher.shader_pack = shared.shader_pack.load(Ordering::Relaxed);
+-                                let mut mesh = mesher.mesh(
+-                                    job.key,
+-                                    &columns,
+-                                    &job.covered,
+-                                    job.bounds,
+-                                    &context,
+-                                    &edges,
+-                                    &input.finer,
+-                                );
+-                                // Sorts the quads by facing side without
+-                                // building near-section compact records or
+-                                // unused meshlets: `Renderer::upload_lod`
+-                                // never consumes `mesh.meshlets`, and far-tile
+-                                // compact records (`lod::packed`) are laid out
+-                                // immediately below.
+-                                mesh.sort_solid_for_lod();
+-                                crate::lod::packed::lay_out(&mut mesh);
+-                                mesh.keep = keep_finer
+-                                    || tile_overlaps_covered(job.key, &job.covered, job.bounds);
+-                                if job.canceled.load(Ordering::Acquire) {
+-                                    if tx
+-                                        .send(Done::MeshCanceled {
+-                                            key: job.key,
+-                                            version: job.version,
+-                                        })
+-                                        .is_err()
+-                                    {
+-                                        return;
+-                                    }
+-                                    continue;
+-                                }
++                match thread::Builder::new()
++                    .name("Far meshing".into())
++                    .spawn(move || {
++                        horizon_threads::far_terrain_current();
++                        let mut behind = true;
++                        let mut mesher = mesh::Mesher::default();
++                        loop {
++                            let Some(job) = take_mesh_job(
++                                &shared,
++                                horizon_threads::RELEASE_POLL,
++                                horizon_threads::release_if_asked,
++                            ) else {
++                                return;
++                            };
++                            if job.canceled.load(Ordering::Acquire) {
+                                 if tx
+-                                    .send(Done::Mesh {
++                                    .send(Done::MeshCanceled {
+                                         key: job.key,
+                                         version: job.version,
+-                                        mesh,
+-                                        canceled: job.canceled,
+                                     })
+                                     .is_err()
+                                 {
+                                     return;
+                                 }
+-                                // The mesher keeps its scratch between tiles, and a tile's
+-                                // buffers are large: an ask between two of them is when this
+-                                // worker can give the peak's pages back (#19332).
+-                                horizon_threads::release_if_asked();
++                                continue;
+                             }
+-                        })
+-                        .expect("far meshing worker"),
+-                );
+-            }
+-            handle = Some(
+-                thread::Builder::new()
+-                    .name("Far terrain".into())
+-                    .spawn(move || {
+-                        // Ticks and frames come first (horizon_threads).
+-                        horizon_threads::far_terrain_current();
+-                        let mut behind = true;
+-                        let mut sampler = source.sampler();
+-                        let count = sampler_threads;
+-                        let mut sampling = Vec::new();
+-                        for _ in 0..count {
+-                            let Some(mut sample) = sampler.fork() else {
+-                                break;
+-                            };
+-                            let shared = worker.clone();
+-                            let tx = tx.clone();
+-                            sampling.push(
+-                                thread::Builder::new()
+-                                    .name("Far sampling".into())
+-                                    .spawn(move || {
++                            step_behind(&shared, &mut behind);
++                            let keep_finer = !job.finer.is_empty();
++                            let input = job.snapshot.mesh_input(job.key, job.finer);
++                            let columns = input.columns();
++                            let edges = input.edges();
++                            mesher.looks = shared.looks.load(Ordering::Relaxed);
++                            mesher.shader_pack = shared.shader_pack.load(Ordering::Relaxed);
++                            let mut mesh = mesher.mesh(
++                                job.key,
++                                &columns,
++                                &job.covered,
++                                job.bounds,
++                                &context,
++                                &edges,
++                                &input.finer,
++                            );
++                            // Sorts the quads by facing side without
++                            // building near-section compact records or
++                            // unused meshlets: `Renderer::upload_lod`
++                            // never consumes `mesh.meshlets`, and far-tile
++                            // compact records (`lod::packed`) are laid out
++                            // immediately below.
++                            mesh.sort_solid_for_lod();
++                            crate::lod::packed::lay_out(&mut mesh);
++                            mesh.keep = keep_finer
++                                || tile_overlaps_covered(job.key, &job.covered, job.bounds);
++                            if job.canceled.load(Ordering::Acquire) {
++                                if tx
++                                    .send(Done::MeshCanceled {
++                                        key: job.key,
++                                        version: job.version,
++                                    })
++                                    .is_err()
++                                {
++                                    return;
++                                }
++                                continue;
++                            }
++                            if tx
++                                .send(Done::Mesh {
++                                    key: job.key,
++                                    version: job.version,
++                                    mesh,
++                                    canceled: job.canceled,
++                                })
++                                .is_err()
++                            {
++                                return;
++                            }
++                            // The mesher keeps its scratch between tiles, and a tile's
++                            // buffers are large: an ask between two of them is when this
++                            // worker can give the peak's pages back (#19332).
++                            horizon_threads::release_if_asked();
++                        }
++                    }) {
++                    Ok(thread) => mesh_threads.push(thread),
++                    Err(error) => {
++                        if mesh_threads.is_empty() {
++                            log::warn!(
++                                "Horizon far terrain: none of {want_meshers} meshing workers \
++                                 could start ({error}); far terrain stays off"
++                            );
++                        } else {
++                            log::warn!(
++                                "Horizon far terrain: started {} of {want_meshers} meshing \
++                                 workers ({error}); continuing with the available workers",
++                                mesh_threads.len()
++                            );
++                        }
++                        break;
++                    }
++                }
++            }
++            if mesh_threads.is_empty() {
++                shared.stop.store(true, Ordering::Relaxed);
++                shared.wake.notify_all();
++                shared.mesh_wake.notify_all();
++            } else {
++                let tx_worker = tx.clone();
++                let spawned_controller =
++                    thread::Builder::new()
++                        .name("Far terrain".into())
++                        .spawn(move || {
++                            // Ticks and frames come first (horizon_threads).
++                            horizon_threads::far_terrain_current();
++                            let mut behind = true;
++                            let mut sampler = source.sampler();
++                            let count = sampler_threads;
++                            let mut sampling = Vec::new();
++                            for _ in 0..count {
++                                let Some(mut sample) = sampler.fork() else {
++                                    break;
++                                };
++                                let shared = worker.clone();
++                                let tx = tx_worker.clone();
++                                match thread::Builder::new().name("Far sampling".into()).spawn(
++                                    move || {
+                                         horizon_threads::far_terrain_current();
+                                         let mut behind = true;
+                                         loop {
+@@ -3324,87 +3347,130 @@
+                                             }
+                                             horizon_threads::release_if_asked();
+                                         }
+-                                    })
+-                                    .expect("far sampling worker"),
+-                            );
+-                        }
+-                        let mut asked = 0;
+-                        'work: loop {
+-                            for (key, columns) in sampler.drain_details() {
+-                                if tx
+-                                    .send(Done::Detail(
+-                                        key,
+-                                        ReducedColumns::new(columns)
+-                                            .warm(worker.detail_widths.load(Ordering::Relaxed)),
+-                                        asked,
+-                                    ))
+-                                    .is_err()
+-                                {
+-                                    break 'work;
++                                    },
++                                ) {
++                                    Ok(thread) => sampling.push(thread),
++                                    Err(error) => {
++                                        log::warn!(
++                                            "Horizon far terrain: sampling worker could not start \
++                                         ({error}); continuing with {} sampling workers",
++                                            sampling.len()
++                                        );
++                                        break;
++                                    }
+                                 }
+                             }
+-                            let Ok(job) = take_worker_job(
+-                                &worker,
+-                                !sampling.is_empty(),
+-                                std::time::Duration::from_millis(100),
+-                                horizon_threads::release_if_asked,
+-                            ) else {
+-                                break;
+-                            };
+-                            let Some(job) = job else { continue };
+-                            step_behind(&worker, &mut behind);
+-                            let done = match job {
+-                                Job::Observe(key) => {
+-                                    let Some(done) =
+-                                        summarize_observed(&worker, sampler.as_mut(), key)
+-                                    else {
+-                                        continue;
+-                                    };
+-                                    done
++                            let mut asked = 0;
++                            'work: loop {
++                                for (key, columns) in sampler.drain_details() {
++                                    if tx_worker
++                                        .send(Done::Detail(
++                                            key,
++                                            ReducedColumns::new(columns)
++                                                .warm(worker.detail_widths.load(Ordering::Relaxed)),
++                                            asked,
++                                        ))
++                                        .is_err()
++                                    {
++                                        break 'work;
++                                    }
+                                 }
+-                                Job::RequestDetail {
+-                                    chunks,
+-                                    center,
+-                                    refreshes,
+-                                } => {
+-                                    asked = refreshes;
+-                                    sampler.request_detail(&chunks, center);
+-                                    Done::DetailRequested
++                                let Ok(job) = take_worker_job(
++                                    &worker,
++                                    !sampling.is_empty(),
++                                    std::time::Duration::from_millis(100),
++                                    horizon_threads::release_if_asked,
++                                ) else {
++                                    break;
++                                };
++                                let Some(job) = job else { continue };
++                                step_behind(&worker, &mut behind);
++                                let done = match job {
++                                    Job::Observe(key) => {
++                                        let Some(done) =
++                                            summarize_observed(&worker, sampler.as_mut(), key)
++                                        else {
++                                            continue;
++                                        };
++                                        done
++                                    }
++                                    Job::RequestDetail {
++                                        chunks,
++                                        center,
++                                        refreshes,
++                                    } => {
++                                        asked = refreshes;
++                                        sampler.request_detail(&chunks, center);
++                                        Done::DetailRequested
++                                    }
++                                    Job::Sample(key) => {
++                                        let [x, _, z] = key.origin();
++                                        sampler.set_approximate(
++                                            worker.approximate.load(Ordering::Relaxed),
++                                        );
++                                        let samples =
++                                            sampler.grid(x, z, key.size() / CELLS as i32, CELLS);
++                                        let tile = (samples.len() == CELLS * CELLS)
++                                            .then(|| TileColumns::from_columns(&samples));
++                                        Done::Sample { key, tile }
++                                    }
++                                };
++                                if tx_worker.send(done).is_err() {
++                                    break;
+                                 }
+-                                Job::Sample(key) => {
+-                                    let [x, _, z] = key.origin();
+-                                    sampler.set_approximate(
+-                                        worker.approximate.load(Ordering::Relaxed),
+-                                    );
+-                                    let samples =
+-                                        sampler.grid(x, z, key.size() / CELLS as i32, CELLS);
+-                                    let tile = (samples.len() == CELLS * CELLS)
+-                                        .then(|| TileColumns::from_columns(&samples));
+-                                    Done::Sample { key, tile }
+-                                }
+-                            };
+-                            if tx.send(done).is_err() {
+-                                break;
++                                horizon_threads::release_if_asked();
+                             }
+-                            horizon_threads::release_if_asked();
++                            let jobs = worker.jobs.lock();
++                            worker.stop.store(true, Ordering::Relaxed);
++                            drop(jobs);
++                            worker.wake.notify_all();
++                            for handle in sampling {
++                                let _ = handle.join();
++                            }
++                        });
++                handle = match spawned_controller {
++                    Ok(thread) => Some(thread),
++                    Err(error) => {
++                        log::warn!(
++                            "Horizon far terrain: coordinator thread could not start ({error}); \
++                             far terrain stays off for this world"
++                        );
++                        // Same lock order as `Drop`: a mesh worker between
++                        // its stop check and its wait must not miss the wake.
++                        let jobs = shared.jobs.lock();
++                        let mesh_jobs = shared.mesh_jobs.lock();
++                        shared.stop.store(true, Ordering::Relaxed);
++                        drop(mesh_jobs);
++                        drop(jobs);
++                        shared.wake.notify_all();
++                        shared.mesh_wake.notify_all();
++                        for thread in mesh_threads.drain(..) {
++                            let _ = thread.join();
+                         }
+-                        let jobs = worker.jobs.lock();
+-                        worker.stop.store(true, Ordering::Relaxed);
+-                        drop(jobs);
+-                        worker.wake.notify_all();
+-                        for handle in sampling {
+-                            let _ = handle.join();
+-                        }
+-                    })
+-                    .expect("far terrain worker"),
+-            );
+-        }
++                        None
++                    }
++                };
++            }
++        }
++        let available_workers = workers && handle.is_some();
++        let workers_live = !workers || handle.is_some();
++        let mesh_workers = if workers {
++            mesh_threads.len()
++        } else {
++            meshing_threads(cores)
++        };
++        let sample_jobs = if available_workers || !workers {
++            queued_samples(cores, waiting)
++        } else {
++            0
++        };
+ 
+         Self {
+             shared,
+             thread: handle,
+             mesh_threads,
+             results,
++            workers_live,
+             #[cfg(test)]
+             context: lod_context,
+             reselect: true,
+@@ -3419,7 +3485,7 @@
+             refreshed: VecDeque::new(),
+             detail_request_at: std::time::Instant::now(),
+             small: cores <= 4,
+-            sample_jobs: queued_samples(cores, waiting),
++            sample_jobs,
+             near_loading: false,
+             // Armed explicitly on world entry (`arm_first_load`), so rebuilds
+             // (shader pack changes, resource reloads, settings toggles) in an
+@@ -3438,7 +3504,7 @@
+             mesh_cancel: FxHashMap::default(),
+             next_version: 1,
+             outstanding_meshes: 0,
+-            mesh_workers: meshing_threads(cores),
++            mesh_workers,
+             meshed: FxHashSet::default(),
+             unmeshed: FxHashSet::default(),
+             removed_pending: FxHashSet::default(),
+@@ -3510,6 +3576,20 @@
+     pub fn kept(&self) -> (usize, usize) {
+         (self.kept.len(), self.kept.bytes())
+     }
++    /// Releases return-only tile caches under memory pressure. Draw-ready,
++    /// active and in-flight tiles stay untouched; level 3 clears the cache.
++    pub fn relieve_pressure(&mut self, level: u8) -> (usize, usize) {
++        let released = self.kept.relieve_pressure(level);
++        if released.0 != 0 {
++            self.returning.retain(|key| self.kept.contains(key));
++            // A kept tile may already have been popped from `wanted` while it
++            // was waiting for `bring_back`. Rebuild that queue so a tile the
++            // current plan still wants is sampled again instead of leaving a
++            // hole.
++            self.wanted_stale = true;
++        }
++        released
++    }
+     pub fn progress(&self) -> (usize, usize) {
+         let mut desired = 0;
+         let mut sampled = 0;
+@@ -3879,6 +3959,9 @@
+     /// asked for by `take_summary_asks`), not for every chunk that arrives,
+     /// unless `summarizes_arrivals`.
+     pub fn observe(&mut self, chunk: &Chunk, facts: &BlockFacts) {
++        if !self.workers_live {
++            return;
++        }
+         self.shared.kinds.get_or_init(|| state_kinds(facts));
+         let key = (chunk.x, chunk.z);
+         self.summary_asks.remove(&key);
+@@ -4307,7 +4390,8 @@
+         self.pending.len() + self.outstanding_meshes
+     }
+     fn request_detail(&mut self, camera: [i32; 2]) {
+-        if self.held()
++        if !self.workers_live
++            || self.held()
+             || self.limited()
+             || self.detail_request_pending
+             // Nothing new while summaries wait: a chunk whose detail is still
+@@ -4938,7 +5022,7 @@
+     /// Queues every dirty active tile with a shared immutable snapshot. One
+     /// batch used to clone all maps and serialize the whole view on one worker.
+     fn dispatch_meshes(&mut self, camera: [i32; 2]) {
+-        if self.dirty.is_empty() || self.held() {
++        if !self.workers_live || self.dirty.is_empty() || self.held() {
+             return;
+         }
+         // Under load, let the pool drain and send one larger batch with one
+@@ -5082,6 +5166,9 @@
+         }
+     }
+     fn request_samples(&mut self, camera: [i32; 2]) {
++        if !self.workers_live {
++            return;
++        }
+         // Every sample slot busy: no tile can be requested this frame.
+         let free = if self.held() {
+             usize::from(
+@@ -5721,6 +5808,36 @@
+                 .unwrap(),
+             "the queued summary must not keep the outer chunk shared"
+         );
++    }
++    #[test]
++    fn a_lod_whose_workers_failed_does_not_queue_work() {
++        let mut lod = Lod::scheduler_for_test();
++        lod.workers_live = false;
++        let column = (1, 0);
++        let tile = TileKey {
++            x: 1,
++            z: 0,
++            level: 0,
++        };
++        let chunk = Chunk::empty(column.0, column.1);
++        let facts = no_block_facts();
++        lod.observe(&chunk, &facts);
++        assert!(lod.observing() == 0);
++        assert!(lod.summarizing.is_empty());
++
++        lod.active.insert(tile);
++        lod.ready.insert(tile, TileColumns::empty());
++        lod.sync_sample(tile);
++        lod.dirty.insert(tile, 1);
++        lod.detail_request_at = std::time::Instant::now() - std::time::Duration::from_secs(1);
++        lod.request_detail([0, 0]);
++        lod.request_samples([0, 0]);
++        lod.dispatch_meshes([0, 0]);
++        assert!(lod.shared.jobs.lock().unwrap().is_empty());
++        assert!(lod.shared.mesh_jobs.lock().unwrap().is_empty());
++        assert!(lod.pending.is_empty());
++        assert_eq!(lod.outstanding_meshes, 0);
++        assert!(!lod.detail_request_pending);
+     }
+     /// The handoff is a snapshot: a later edit and the source chunk's drop do
+     /// not change what the queued worker would summarize.
+@@ -7018,6 +7135,25 @@
+                 .all(|key| lod.ready.get(key).is_some_and(|s| Arc::ptr_eq(s, &filled)))
+         );
+         assert!(lod.pending.iter().all(|key| seam.contains(key)));
++    }
++    #[test]
++    fn pressure_relief_rebuilds_wanted_when_it_drops_returning_tiles() {
++        let mut lod = Lod::scheduler_for_test();
++        let key = TileKey {
++            x: 1,
++            z: 0,
++            level: 2,
++        };
++        lod.kept.keep(key, TileColumns::empty(), None);
++        lod.returning.push(key);
++        lod.wanted_stale = false;
++
++        let (entries, bytes) = lod.relieve_pressure(3);
++        assert_eq!(entries, 1);
++        assert!(bytes > 0);
++        assert!(!lod.kept.contains(&key));
++        assert!(lod.returning.is_empty());
++        assert!(lod.wanted_stale);
+     }
+     #[test]
+     fn only_detail_a_later_refresh_covers_is_dropped() {
+diff --git a/crates/horizon-client-render/src/lod/kept.rs b/crates/horizon-client-render/src/lod/kept.rs
+--- a/crates/horizon-client-render/src/lod/kept.rs
++++ b/crates/horizon-client-render/src/lod/kept.rs
+@@ -137,7 +137,31 @@
+             }
+             keep
+         });
+-        if self.bytes <= self.budget {
++        self.drop_to_budget(self.budget);
++    }
++
++    /// Gives return-only tiles back under memory pressure without touching
++    /// tiles the plan still draws. Level 1 keeps half the configured budget,
++    /// level 2 a quarter, and level 3 releases every cached tile. The
++    /// configured budgets stay intact so normal retention resumes afterwards.
++    pub(super) fn relieve_pressure(&mut self, level: u8) -> (usize, usize) {
++        let level = level.min(3);
++        if level == 0 || self.tiles.is_empty() {
++            return (0, 0);
++        }
++        let before_entries = self.tiles.len();
++        let before_bytes = self.bytes;
++        let target = match level {
++            1 => self.budget / 2,
++            2 => self.budget / 4,
++            _ => 0,
++        };
++        self.drop_to_budget(target);
++        (before_entries - self.tiles.len(), before_bytes - self.bytes)
++    }
++
++    fn drop_to_budget(&mut self, target: usize) {
++        if self.bytes <= target {
+             return;
+         }
+         let mut order: Vec<_> = self
+@@ -147,7 +171,7 @@
+             .collect();
+         order.sort_unstable();
+         for (_, _, key) in order {
+-            if self.bytes <= self.budget {
++            if self.bytes <= target {
+                 break;
+             }
+             self.take(&key);
+@@ -241,6 +265,42 @@
+     }
+ 
+     #[test]
++    fn pressure_keeps_drawn_tiles_and_drops_finest_oldest_cache_first() {
++        let mut kept = KeptTiles::new(KEPT_FOR, usize::MAX);
++        kept.keep(key(4), tile(80), None);
++        let one = kept.bytes();
++        kept.keep(key(1), tile(70), None);
++        kept.keep(key(0), tile(64), None);
++        kept.budget = one * 4;
++        let before_bytes = kept.bytes();
++        let before_entries = kept.len();
++        let ready = tile(96);
++        let (entries, bytes) = kept.relieve_pressure(1);
++        assert!(entries > 0);
++        assert_eq!(bytes, before_bytes - kept.bytes());
++        assert_eq!(before_entries - entries, kept.len());
++        assert!(kept.bytes() <= kept.budget / 2);
++        assert!(!kept.contains(&key(0)), "the finest tile is released first");
++        // Pressure never reaches the ready tile a caller currently draws.
++        assert_eq!(ready.surface(0).unwrap().height, 96);
++        let (_, bytes) = kept.relieve_pressure(2);
++        assert!(bytes > 0);
++        assert!(kept.bytes() <= kept.budget / 4);
++        assert!(
++            kept.contains(&key(4)),
++            "the coarse tile outlives finer ones"
++        );
++        let (_, bytes) = kept.relieve_pressure(3);
++        assert!(bytes > 0);
++        assert_eq!((kept.len(), kept.bytes()), (0, 0));
++        assert_eq!(kept.relieve_pressure(3), (0, 0));
++        // Relief changes cached entries, not the budget future retention uses.
++        kept.keep(key(2), tile(64), None);
++        assert_eq!(kept.len(), 1);
++        assert_eq!(kept.budget, one * 4);
++    }
++
++    #[test]
+     fn kept_bytes_scales_with_system_ram() {
+         assert_eq!(super::kept_bytes_for_ram(Some(4 << 30)), 64 << 20);
+         assert_eq!(super::kept_bytes_for_ram(Some(8 << 30)), 128 << 20);
+diff --git a/crates/horizon-client-render/src/par.rs b/crates/horizon-client-render/src/par.rs
+--- a/crates/horizon-client-render/src/par.rs
++++ b/crates/horizon-client-render/src/par.rs
+@@ -18,27 +18,51 @@
+     }
+     let next = AtomicUsize::new(0);
+     let mut out: Vec<(usize, R)> = std::thread::scope(|scope| {
+-        let workers: Vec<_> = (0..threads)
+-            .map(|_| {
+-                scope.spawn(|| {
+-                    let mut done = Vec::new();
+-                    loop {
+-                        let i = next.fetch_add(1, Ordering::Relaxed);
+-                        let Some(item) = items.get(i) else {
+-                            return done;
+-                        };
+-                        done.push((i, f(item)));
+-                    }
+-                })
+-            })
+-            .collect();
+-        workers
+-            .into_iter()
+-            .flat_map(|w| w.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
+-            .collect()
++        let mut workers = Vec::with_capacity(threads.saturating_sub(1));
++        // The caller always works too. If a constrained process refuses a
++        // helper thread, the remaining helpers and the caller still drain the
++        // whole slice instead of panicking during a resource load.
++        for n in 1..threads {
++            match std::thread::Builder::new()
++                .name(format!("Horizon load helper {n}"))
++                .spawn_scoped(scope, || par_map_worker(&next, items, &f))
++            {
++                Ok(worker) => workers.push(worker),
++                Err(error) => {
++                    log::warn!(
++                        "Horizon: helper thread {n} unavailable ({error}); finishing this load \
++                         with {} threads",
++                        workers.len() + 1
++                    );
++                    break;
++                }
++            }
++        }
++        let mut done = par_map_worker(&next, items, &f);
++        done.extend(
++            workers
++                .into_iter()
++                .flat_map(|w| w.join().unwrap_or_else(|e| std::panic::resume_unwind(e))),
++        );
++        done
+     });
+     out.sort_unstable_by_key(|(i, _)| *i);
+     out.into_iter().map(|(_, r)| r).collect()
++}
++
++fn par_map_worker<T: Sync, R: Send>(
++    next: &AtomicUsize,
++    items: &[T],
++    f: &(impl Fn(&T) -> R + Sync),
++) -> Vec<(usize, R)> {
++    let mut done = Vec::new();
++    loop {
++        let i = next.fetch_add(1, Ordering::Relaxed);
++        let Some(item) = items.get(i) else {
++            return done;
++        };
++        done.push((i, f(item)));
++    }
+ }
+ 
+ /// Runs `run(k)` once for every `k` in `0..parts`, on a pool's threads and the calling one, and
+diff --git a/crates/horizon-client-render/src/particles/simple.rs b/crates/horizon-client-render/src/particles/simple.rs
+--- a/crates/horizon-client-render/src/particles/simple.rs
++++ b/crates/horizon-client-render/src/particles/simple.rs
+@@ -96,6 +96,25 @@
+         cached_chunk: std::cell::Cell::new(None),
+     }
+ }
++type TickParts<'p, 'q> = Vec<(&'p mut [Particle], &'q mut [Simple])>;
++fn tick_parts(
++    queue: &std::sync::Mutex<TickParts<'_, '_>>,
++    sets: &[Vec<u32>],
++    level: &ParticleLevel<'_>,
++) {
++    loop {
++        let next = queue
++            .lock()
++            .unwrap_or_else(std::sync::PoisonError::into_inner)
++            .pop();
++        let Some((part, done)) = next else {
++            break;
++        };
++        for (p, done) in part.iter_mut().zip(done) {
++            *done = tick_simple(sets, p, level);
++        }
++    }
++}
+ /// What `tick_simple` did with a particle.
+ #[derive(Clone, Copy, PartialEq, Eq)]
+ pub(super) enum Simple {
+@@ -134,23 +153,45 @@
+         let sets = &self.set_sprites;
+         let per = particles.len().div_ceil(self.parallel_threads);
+         let mut handled = vec![Simple::No; particles.len()];
+-        std::thread::scope(|scope| {
+-            let run = |part: &mut [Particle], done: &mut [Simple], level: &ParticleLevel| {
+-                for (p, done) in part.iter_mut().zip(done) {
+-                    *done = tick_simple(sets, p, level);
++        {
++            let parts = particles.chunks_mut(per).zip(handled.chunks_mut(per));
++            let queue = std::sync::Mutex::new(parts.collect::<Vec<_>>());
++            std::thread::scope(|scope| {
++                let mut workers = Vec::with_capacity(self.parallel_threads.saturating_sub(1));
++                let helpers = queue
++                    .lock()
++                    .unwrap_or_else(std::sync::PoisonError::into_inner)
++                    .len()
++                    .saturating_sub(1)
++                    .min(self.parallel_threads.saturating_sub(1));
++                for n in 0..helpers {
++                    let view = thread_view(level);
++                    let queue = &queue;
++                    let task = move || tick_parts(queue, sets, &view);
++                    match std::thread::Builder::new()
++                        .name(format!("Horizon particle tick {n}"))
++                        .spawn_scoped(scope, task)
++                    {
++                        Ok(worker) => workers.push(worker),
++                        Err(error) => {
++                            log::warn!(
++                                "Horizon particles: tick helper {n} unavailable ({error}); \
++                                 continuing on the remaining threads"
++                            );
++                            break;
++                        }
++                    }
+                 }
+-            };
+-            let mut parts = particles.chunks_mut(per).zip(handled.chunks_mut(per));
+-            let own = parts.next();
+-            for (part, done) in parts {
+-                let view = thread_view(level);
+-                scope.spawn(move || run(part, done, &view));
+-            }
+-            // This thread takes the first share, instead of waiting for the others.
+-            if let Some((part, done)) = own {
+-                run(part, done, level);
+-            }
+-        });
++                // This thread takes a share too, and drains anything a refused
++                // helper would have handled.
++                tick_parts(&queue, sets, level);
++                for worker in workers {
++                    worker
++                        .join()
++                        .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
++                }
++            });
++        }
+         for (p, done) in particles.iter_mut().zip(handled) {
+             match done {
+                 Simple::No => self.tick_particle(p, level),
+diff --git a/crates/horizon-client-render/src/streaming.rs b/crates/horizon-client-render/src/streaming.rs
+--- a/crates/horizon-client-render/src/streaming.rs
++++ b/crates/horizon-client-render/src/streaming.rs
+@@ -104,6 +104,15 @@
+     /// caches the workers share, which only spare work for chunks generated
+     /// next to each other in a run. Results do not change.
+     fn all_idle(&self) {}
++    /// Gives back rebuildable spare caches under memory pressure. Work in
++    /// flight and generated columns are untouched. Mild pressure leaves the
++    /// generator's expensive biome caches for normal idle release; tight and
++    /// critical pressure drop them through the idle-cache policy.
++    fn relieve_pressure(&self, level: u8) {
++        if level >= 2 {
++            self.all_idle();
++        }
++    }
+     /// Nobody is near the chunks generated so far (an empty server): drop the structure starts
+     /// kept for them, which later chunks next to them would otherwise read again. Their own
+     /// chunks saved them, and a start is read back from there when it is needed.
+@@ -448,6 +457,19 @@
+     drop(iter);
+ }
+ 
++/// Empties the retired-mesh cache and reports what it held. In-flight meshes
++/// are owned by their jobs, never by this pool, so they stay untouched.
++fn release_mesh_pool(pool: &Mutex<MeshPool>) -> (usize, u64) {
++    let released = {
++        let mut guard = pool.lock().unwrap_or_else(|e| e.into_inner());
++        std::mem::replace(&mut *guard, MeshPool::default())
++    };
++    let entries = released.meshes.len();
++    let bytes = released.bytes as u64;
++    drop(released);
++    (entries, bytes)
++}
++
+ #[inline]
+ fn section_distance_sq(origin: ((i32, i32), i32), key: (i32, i32, i32)) -> u32 {
+     let ((cx, cz), cam_y) = origin;
+@@ -1040,6 +1062,9 @@
+     proto_bytes: Arc<dyn Fn(&Proto) -> ([usize; 6], [usize; 16]) + Send + Sync>,
+     /// `ChunkGenerator::cache_census`.
+     caches: Arc<dyn Fn() -> Vec<(&'static str, usize, Option<usize>)> + Send + Sync>,
++    /// Releases generator, retired-mesh and light scratch caches while
++    /// preserving queued work and loaded columns.
++    relieve_pressure: Arc<dyn Fn(u8) -> (usize, u64) + Send + Sync>,
+     /// `ChunkGenerator::forget_kept_starts`.
+     forget_starts: Arc<dyn Fn() + Send + Sync>,
+     /// This streamer's place in the shared pool (`horizon_threads::jobs`);
+@@ -1603,14 +1628,30 @@
+         });
+     }
+     fn all_idle(&self) {
+-        // No worker needs its kept meshes or light scratch: freed outside the pool lock.
+-        let meshes = std::mem::take(&mut *self.shared.meshes.lock().unwrap());
+-        drop(meshes);
++        let _ = self.relieve_pressure(3);
++    }
++}
++impl<G: ChunkGenerator> Jobs<G> {
++    fn relieve_pressure(&self, level: u8) -> (usize, u64) {
++        let before = self.generator.cache_census();
++        self.generator.relieve_pressure(level);
++        let after = self.generator.cache_census();
++        let cache_entries = |rows: &[(&'static str, usize, Option<usize>)]| {
++            rows.iter().map(|row| row.1).sum::<usize>()
++        };
++        let cache_bytes = |rows: &[(&'static str, usize, Option<usize>)]| {
++            rows.iter().filter_map(|row| row.2).sum::<usize>()
++        };
++        // No worker needs its retired meshes or light scratch: freed outside
++        // the pool lock. Running and queued jobs keep their own allocations.
++        let (meshes, mesh_bytes) = release_mesh_pool(&self.shared.meshes);
+         crate::light::release_scratch();
+-        self.generator.all_idle();
+-    }
+-}
+-impl<G: ChunkGenerator> Jobs<G> {
++        (
++            meshes.saturating_add(cache_entries(&before).saturating_sub(cache_entries(&after))),
++            mesh_bytes
++                .saturating_add(cache_bytes(&before).saturating_sub(cache_bytes(&after)) as u64),
++        )
++    }
+     fn run_job(&self, job: Job, local: &mut WorkerLocal<G::Worker>) -> Option<Done> {
+         let (generator, shared, light) = (&self.generator, &self.shared, &self.light);
+         let WorkerLocal {
+@@ -1773,6 +1814,10 @@
+             light: context.light.clone(),
+             locals: horizon_threads::jobs::PerWorker::new(pool.threads()),
+         });
++        let relieve_pressure: Arc<dyn Fn(u8) -> (usize, u64) + Send + Sync> = {
++            let source = source.clone();
++            Arc::new(move |level| source.relieve_pressure(level))
++        };
+         let jobs = pool.register(source);
+         // The work kept in flight is sized for the workers this streamer may
+         // use: the pool's, or fewer when asked (tests, a placeholder).
+@@ -1810,6 +1855,7 @@
+             generated,
+             proto_bytes,
+             caches,
++            relieve_pressure,
+             forget_starts,
+             jobs,
+             workers,
+@@ -3633,6 +3679,11 @@
+         self.mesh_columns_scratch.shrink_to_fit();
+         self.light_log.shrink_to_fit();
+     }
++    /// Gives back rebuildable spare caches under memory pressure without
++    /// dropping queued work, loaded columns or pending meshes.
++    pub fn relieve_pressure(&mut self, level: u8) -> (usize, u64) {
++        (self.relieve_pressure)(level)
++    }
+     /// Save what generation holds outside the world: the proto chunks
+     /// decoration wrote to. With `wait`, the decorations, columns and saves
+     /// in flight are waited for first (their proto chunks are out in the
+@@ -5927,6 +5978,41 @@
+     }
+ 
+     #[test]
++    fn pressure_releases_only_retired_meshes_and_reports_their_bytes() {
++        let pool = Mutex::new(MeshPool::default());
++        let mut mesh = SectionMesh::default();
++        mesh.solid.reserve_exact(32);
++        let expected = mesh.capacity_bytes() as u64;
++        assert!(pool.lock().unwrap().put(mesh).is_none());
++        let (entries, bytes) = release_mesh_pool(&pool);
++        assert_eq!((entries, bytes), (1, expected));
++        let guard = pool.lock().unwrap();
++        assert!(guard.meshes.is_empty());
++        assert_eq!(guard.bytes, 0);
++    }
++    #[test]
++    fn generator_pressure_hook_preserves_generation_api() {
++        struct PressureGenerator(std::sync::atomic::AtomicUsize);
++        impl ChunkGenerator for PressureGenerator {
++            type Worker = ();
++            fn worker(&self) {}
++            fn proto(&self, _: &mut (), _: i32, _: i32) -> Proto {
++                Box::new(())
++            }
++            fn finish(&self, _: Proto) -> Chunk {
++                Chunk::empty(0, 0)
++            }
++            fn relieve_pressure(&self, level: u8) {
++                assert_eq!(level, 2);
++                self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
++            }
++        }
++        let generator = PressureGenerator(std::sync::atomic::AtomicUsize::new(0));
++        generator.relieve_pressure(2);
++        assert_eq!(generator.0.load(std::sync::atomic::Ordering::Relaxed), 1);
++    }
++
++    #[test]
+     fn batched_free_meshes_recycles_within_caps_and_skips_overflow() {
+         let pool = Mutex::new(MeshPool::default());
+         // Empty batch is a no-op.
+diff --git a/crates/horizon-client/src/game/modding/mods/mod.rs b/crates/horizon-client/src/game/modding/mods/mod.rs
+--- a/crates/horizon-client/src/game/modding/mods/mod.rs
++++ b/crates/horizon-client/src/game/modding/mods/mod.rs
+@@ -31,36 +31,46 @@
+     use std::sync::atomic::{AtomicUsize, Ordering};
+     let next = AtomicUsize::new(0);
+     let threads = horizon_threads::worker_count().clamp(1, requests.len().max(1));
++    let work = || {
++        let mut done = Vec::new();
++        loop {
++            let index = next.fetch_add(1, Ordering::Relaxed);
++            let Some((path, manifest, declared)) = requests.get(index) else {
++                return done;
++            };
++            let content = horizon_mod_package::Content::read_declaring(path, manifest, declared);
++            if declared.is_empty()
++                && let Ok(content) = &content
++            {
++                remember_verdict(path, content);
++            }
++            done.push((index, content));
++        }
++    };
+     let mut done: Vec<_> = std::thread::scope(|scope| {
+-        let workers: Vec<_> = (0..threads)
+-            .map(|_| {
+-                scope.spawn(|| {
+-                    let mut done = Vec::new();
+-                    loop {
+-                        let index = next.fetch_add(1, Ordering::Relaxed);
+-                        let Some((path, manifest, declared)) = requests.get(index) else {
+-                            return done;
+-                        };
+-                        let content =
+-                            horizon_mod_package::Content::read_declaring(path, manifest, declared);
+-                        if declared.is_empty()
+-                            && let Ok(content) = &content
+-                        {
+-                            remember_verdict(path, content);
+-                        }
+-                        done.push((index, content));
+-                    }
+-                })
+-            })
+-            .collect();
+-        workers
+-            .into_iter()
+-            .flat_map(|worker| {
+-                worker
+-                    .join()
+-                    .unwrap_or_else(|e| std::panic::resume_unwind(e))
+-            })
+-            .collect()
++        let mut workers = Vec::with_capacity(threads.saturating_sub(1));
++        for n in 1..threads {
++            match std::thread::Builder::new()
++                .name(format!("Horizon mod content {n}"))
++                .spawn_scoped(scope, &work)
++            {
++                Ok(worker) => workers.push(worker),
++                Err(error) => {
++                    log::warn!(
++                        "Horizon: mod content helper {n} unavailable ({error}); reading the \
++                         remaining packages on the calling thread"
++                    );
++                    break;
++                }
++            }
++        }
++        let mut done = work();
++        done.extend(workers.into_iter().flat_map(|worker| {
++            worker
++                .join()
++                .unwrap_or_else(|e| std::panic::resume_unwind(e))
++        }));
++        done
+     });
+     done.sort_by_key(|(index, _)| *index);
+     done.into_iter().map(|(_, result)| result).collect()
+diff --git a/crates/horizon-client/src/game/runtime/loading_screen.rs b/crates/horizon-client/src/game/runtime/loading_screen.rs
+--- a/crates/horizon-client/src/game/runtime/loading_screen.rs
++++ b/crates/horizon-client/src/game/runtime/loading_screen.rs
+@@ -413,6 +413,16 @@
+         }
+         // Match the game loop: iOS presents at the display's refresh rate.
+         event_loop.set_control_flow(ControlFlow::Poll);
++    }
++    /// Gives back rebuildable renderer caches while the loading screen is up.
++    pub(super) fn relieve_memory_pressure(&mut self, level: u8) {
++        if let Some(renderer) = &mut self.renderer {
++            let (entries, bytes) = renderer.relieve_pressure(level >= 2);
++            log::info!(
++                "Horizon: loading memory pressure level {level}: released {bytes} bytes in \
++                 {entries} renderer staging slots"
++            );
++        }
+     }
+     pub(super) fn draw(&mut self) {
+         let Some(size) = self
+@@ -1473,10 +1483,29 @@
+             App::Ready(game) => {
+                 #[cfg(target_os = "ios")]
+                 horizon_threads::ios_memory::poll(false);
+-                game.with_dependent_mut(|_, app| app.about_to_wait(event_loop));
++                game.with_dependent_mut(|_, app| {
++                    #[cfg(target_os = "ios")]
++                    if let Some(level) = horizon_threads::ios_memory::take_relief_request() {
++                        app.relieve_memory_pressure(level);
++                        if level >= 2 {
++                            horizon_threads::release_everywhere();
++                        }
++                    }
++                    app.about_to_wait(event_loop);
++                });
+                 return;
+             }
+             App::Loading(loading) => {
++                #[cfg(target_os = "ios")]
++                {
++                    horizon_threads::ios_memory::poll(false);
++                    if let Some(level) = horizon_threads::ios_memory::take_relief_request() {
++                        loading.relieve_memory_pressure(level);
++                        if level >= 2 {
++                            horizon_threads::release_everywhere();
++                        }
++                    }
++                }
+                 loading.about_to_wait(event_loop);
+                 #[cfg(target_os = "ios")]
+                 if loading.error.is_some() || matches!(loading.loaded, Some(Err(_))) {
+@@ -1542,13 +1571,25 @@
+         }
+     }
+     fn memory_warning(&mut self, _event_loop: &ActiveEventLoop) {
+-        // iOS sends this before it kills a process for memory pressure. On
+-        // iOS the system heap's `release` empties its free pages, which can
+-        // bring the footprint back below the limit without touching live
+-        // data; log it so a report that ends here says a warning arrived.
++        // iOS release optional renderer/world caches, then empty free heap
++        // pages without changing quality or gameplay state.
+         #[cfg(target_os = "ios")]
+-        horizon_threads::ios_memory::poll(true);
+-        log::warn!("Horizon: memory warning; releasing free heap pages");
++        let level = {
++            horizon_threads::ios_memory::poll(true);
++            horizon_threads::ios_memory::take_relief_request().unwrap_or(3)
++        };
++        #[cfg(not(target_os = "ios"))]
++        let level = 3;
++        match self {
++            App::Dormant(_) => {}
++            App::Loading(loading) => loading.relieve_memory_pressure(level),
++            App::Ready(game) => {
++                game.with_dependent_mut(|_, app| app.relieve_memory_pressure(level));
++            }
++        }
++        log::warn!(
++            "Horizon: memory warning; released optional caches and free heap pages (level {level})"
++        );
+         horizon_threads::release_everywhere();
+     }
+ }
+diff --git a/crates/horizon-client/src/game/runtime/loading_screen/app_hook.rs b/crates/horizon-client/src/game/runtime/loading_screen/app_hook.rs
+--- a/crates/horizon-client/src/game/runtime/loading_screen/app_hook.rs
++++ b/crates/horizon-client/src/game/runtime/loading_screen/app_hook.rs
+@@ -11,6 +11,11 @@
+     /// The game it runs for.
+     fn game(&mut self) -> &mut Game<'a>;
+     fn into_game(self: Box<Self>) -> Game<'a>;
++    /// Releases rebuildable caches under memory pressure without changing
++    /// quality, view distance or gameplay state.
++    fn relieve_memory_pressure(&mut self, level: u8) {
++        self.game().relieve_memory_pressure(level);
++    }
+ }
+ 
+ /// A `Game` runs as its own handler.
+diff --git a/crates/horizon-client/src/game/runtime/memory.rs b/crates/horizon-client/src/game/runtime/memory.rs
+--- a/crates/horizon-client/src/game/runtime/memory.rs
++++ b/crates/horizon-client/src/game/runtime/memory.rs
+@@ -569,6 +569,40 @@
+ impl Game<'_> {
+     fn all_worlds(&self) -> impl Iterator<Item = &World> {
+         std::iter::once(&self.world).chain(self.levels.parked_worlds())
++    }
++    /// Releases rebuildable caches in response to memory pressure. Quality
++    /// settings, view distances, world data, queued work and currently drawn
++    /// resources stay intact; the next accesses rebuild released caches.
++    pub(super) fn relieve_memory_pressure(&mut self, level: u8) {
++        let level = level.clamp(1, 3);
++        let (mut renderer_entries, mut renderer_bytes) = (0usize, 0u64);
++        if let Some(renderer) = &mut self.renderer {
++            let (entries, bytes) = renderer.relieve_pressure(level >= 2);
++            renderer_entries = entries;
++            renderer_bytes = bytes;
++        }
++        let (lod_entries, lod_bytes) = self
++            .lod
++            .as_mut()
++            .map(|lod| lod.relieve_pressure(level))
++            .unwrap_or_default();
++        let (stream_entries, stream_bytes) = self.streaming.relieve_pressure(level);
++        let (parked_entries, parked_bytes) = self.levels.relieve_parked_streaming_pressure(level);
++        if level >= 2 {
++            self.pending_uploads.shrink_to_fit();
++        }
++        log::info!(
++            "Horizon: memory pressure level {level}: released renderer={} bytes ({} slots), \
++             lod={} bytes ({} tiles), streaming={} bytes ({} entries), parked={} bytes ({} entries)",
++            renderer_bytes,
++            renderer_entries,
++            lod_bytes,
++            lod_entries,
++            stream_bytes,
++            stream_entries,
++            parked_bytes,
++            parked_entries,
++        );
+     }
+     /// The census of this game's levels: the one in place and the parked ones.
+     fn level_census(&self) -> ColumnCensus {
+diff --git a/crates/horizon-client/src/game/runtime/region_level_data.rs b/crates/horizon-client/src/game/runtime/region_level_data.rs
+--- a/crates/horizon-client/src/game/runtime/region_level_data.rs
++++ b/crates/horizon-client/src/game/runtime/region_level_data.rs
+@@ -90,6 +90,24 @@
+     reply: mpsc::SyncSender<bool>,
+ }
+ 
++fn write_fight_fenced(
++    state: &Mutex<FightState>,
++    dim: Dim,
++    path: &std::path::Path,
++    tag: horizon_core::nbt::Tag,
++    fence: Option<&AtomicBool>,
++    expected_epoch: u64,
++) -> bool {
++    let allow_commit = || {
++        if fence.is_some_and(|abandoned| abandoned.load(Ordering::Acquire)) {
++            return false;
++        }
++        let guard = lock(state);
++        guard.epochs.get(&dim).copied().unwrap_or(0) == expected_epoch
++    };
++    horizon_client::save::write_dat_fenced(path, tag, allow_commit).unwrap_or(false)
++}
++
+ /// Single-threaded fenced save coordinator for `ender_dragon_fight.dat`: serializes commits and
+ /// re-checks both region abandonment and the recovery epoch before staging and before rename,
+ /// without holding `fight_holders` across disk I/O.
+@@ -99,37 +117,27 @@
+ }
+ 
+ impl FightWriter {
+-    fn spawn(state: Arc<Mutex<FightState>>) -> Self {
++    fn spawn(state: Arc<Mutex<FightState>>) -> std::io::Result<Self> {
+         let (tx, rx) = mpsc::channel::<FightWriteJob>();
+         let thread = std::thread::Builder::new()
+             .name("horizon-fight-writer".into())
+             .spawn(move || {
+                 while let Ok(job) = rx.recv() {
+-                    let allow_commit = || {
+-                        if job
+-                            .fence
+-                            .as_deref()
+-                            .is_some_and(|abandoned| abandoned.load(Ordering::Acquire))
+-                        {
+-                            return false;
+-                        }
+-                        let guard = lock(&state);
+-                        guard.epochs.get(&job.dim).copied().unwrap_or(0) == job.expected_epoch
+-                    };
+-                    let ok = horizon_client::save::write_dat_fenced(
++                    let ok = write_fight_fenced(
++                        &state,
++                        job.dim,
+                         &job.path,
+                         job.tag,
+-                        allow_commit,
+-                    )
+-                    .unwrap_or(false);
++                        job.fence.as_deref(),
++                        job.expected_epoch,
++                    );
+                     let _ = job.reply.send(ok);
+                 }
+-            })
+-            .expect("spawn horizon-fight-writer");
+-        Self {
++            })?;
++        Ok(Self {
+             sender: Some(tx),
+             thread: Some(thread),
+-        }
++        })
+     }
+ }
+ 
+@@ -178,7 +186,29 @@
+     ) -> bool {
+         let sender = {
+             let mut slot = lock(&self.fight_writer);
+-            slot.get_or_insert_with(|| FightWriter::spawn(Arc::clone(&self.fight_holders)))
++            if slot.is_none() {
++                match FightWriter::spawn(Arc::clone(&self.fight_holders)) {
++                    Ok(writer) => *slot = Some(writer),
++                    Err(error) => {
++                        log::warn!(
++                            "Horizon: fight writer thread unavailable ({error}); writing \
++                             ender_dragon_fight.dat on the caller"
++                        );
++                        // Holding the coordinator lock keeps this fallback
++                        // ordered with a later successfully started writer.
++                        return write_fight_fenced(
++                            &self.fight_holders,
++                            dim,
++                            &path,
++                            tag,
++                            fence.as_deref(),
++                            expected_epoch,
++                        );
++                    }
++                }
++            }
++            slot.as_ref()
++                .expect("fight writer initialized above")
+                 .sender
+                 .as_ref()
+                 .expect("fight writer alive")
+@@ -655,3 +685,54 @@
+         self.save_fight();
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn inline_fight_write_keeps_epoch_and_fence_checks() {
++        let dir = tempfile::tempdir().unwrap();
++        let path = dir.path().join("ender_dragon_fight.dat");
++        let state = Mutex::new(FightState::default());
++        lock(&state).epochs.insert(Dim::Overworld, 7);
++        let tag = |value| {
++            horizon_core::nbt::Tag::compound([("value", horizon_core::nbt::Tag::Int(value))])
++        };
++
++        assert!(write_fight_fenced(
++            &state,
++            Dim::Overworld,
++            &path,
++            tag(1),
++            None,
++            7,
++        ));
++        assert_eq!(
++            horizon_client::save::read_dat(&path).unwrap().get("value"),
++            Some(&horizon_core::nbt::Tag::Int(1))
++        );
++
++        let abandoned = AtomicBool::new(true);
++        assert!(!write_fight_fenced(
++            &state,
++            Dim::Overworld,
++            &path,
++            tag(2),
++            Some(&abandoned),
++            7,
++        ));
++        assert!(!write_fight_fenced(
++            &state,
++            Dim::Overworld,
++            &path,
++            tag(3),
++            None,
++            6,
++        ));
++        assert_eq!(
++            horizon_client::save::read_dat(&path).unwrap().get("value"),
++            Some(&horizon_core::nbt::Tag::Int(1))
++        );
++    }
++}
+diff --git a/crates/horizon-client/src/game/runtime/regions.rs b/crates/horizon-client/src/game/runtime/regions.rs
+--- a/crates/horizon-client/src/game/runtime/regions.rs
++++ b/crates/horizon-client/src/game/runtime/regions.rs
+@@ -1606,7 +1606,9 @@
+         let region_sections = std::mem::take(&mut w.random_tick_sections);
+         let world = &mut self.world;
+         std::thread::scope(|scope| {
+-            let back = scope.spawn(move || world.take_back(region_world));
++            let back = super::resource_load::scoped_task(scope, "regions-return", move || {
++                world.take_back(region_world)
++            });
+             self.block_ticks.take_back(region_ticks, chunks);
+             self.random_tick_sections.take_back(region_sections);
+             if let Err(e) = back.join() {
+@@ -3999,9 +4001,16 @@
+         // assigned inside the scope: a scope's closure cannot initialise a variable declared outside it.
+         #[allow(unused_assignments)]
+         let (worlds, ticks, sections) = std::thread::scope(|scope| {
+-            let worlds = scope.spawn(move || world.lend(n, of_chunk, seeds_ref, scope_ref));
+-            let ticks = scope.spawn(move || block_ticks.lend(chunks_ref, tick_seeds_ref, first));
+-            let sections = scope.spawn(move || sections_of.lend(n, of_chunk, scope_ref));
++            let worlds = super::resource_load::scoped_task(scope, "regions-world", move || {
++                world.lend(n, of_chunk, seeds_ref, scope_ref)
++            });
++            let ticks = super::resource_load::scoped_task(scope, "regions-ticks", move || {
++                block_ticks.lend(chunks_ref, tick_seeds_ref, first)
++            });
++            let sections =
++                super::resource_load::scoped_task(scope, "regions-sections", move || {
++                    sections_of.lend(n, of_chunk, scope_ref)
++                });
+             let v3 = |p: &horizon_core::geometry::Vec3| (p.x, p.z);
+             let a3 = |p: &[f64; 3]| (p[0], p[2]);
+             let b3 = |p: &[i32; 3]| (f64::from(p[0]), f64::from(p[2]));
+diff --git a/crates/horizon-client/src/game/runtime/resource_load.rs b/crates/horizon-client/src/game/runtime/resource_load.rs
+--- a/crates/horizon-client/src/game/runtime/resource_load.rs
++++ b/crates/horizon-client/src/game/runtime/resource_load.rs
+@@ -89,6 +89,65 @@
+         .flatten()
+ }
+ 
++/// A named scoped thread with an inline fallback when the process limit
++/// refuses another thread. `join` keeps the scoped handle's `Result` shape.
++pub(super) enum ScopedTask<'scope, T> {
++    Thread(std::thread::ScopedJoinHandle<'scope, T>),
++    Inline(Option<Box<dyn FnOnce() -> T + Send + 'scope>>),
++}
++
++impl<'scope, T: Send + 'scope> ScopedTask<'scope, T> {
++    fn inline(f: impl FnOnce() -> T + Send + 'scope) -> Self {
++        Self::Inline(Some(Box::new(f)))
++    }
++
++    pub(super) fn join(self) -> std::thread::Result<T> {
++        match self {
++            Self::Thread(handle) => handle.join(),
++            Self::Inline(f) => {
++                let f = f.expect("an inline scoped task joins once");
++                std::panic::catch_unwind(std::panic::AssertUnwindSafe(f))
++            }
++        }
++    }
++}
++
++/// A named scoped thread whose work can be recovered and run inline when the
++/// OS refuses the thread during a memory or process-limit spike.
++pub(super) fn scoped_task<'scope, T: Send + 'scope>(
++    scope: &'scope std::thread::Scope<'scope, '_>,
++    name: &str,
++    f: impl FnOnce() -> T + Send + 'scope,
++) -> ScopedTask<'scope, T> {
++    // Keep the closure outside the spawn attempt: a refused spawn consumes
++    // its closure, while the inline fallback still has to run it.
++    let f = std::sync::Arc::new(std::sync::Mutex::new(Some(f)));
++    let run = f.clone();
++    match horizon_guest_stack::builder()
++        .name(name.to_owned())
++        .spawn_scoped(scope, move || {
++            let f = run
++                .lock()
++                .unwrap_or_else(std::sync::PoisonError::into_inner)
++                .take()
++                .expect("the scoped loader runs once");
++            f()
++        }) {
++        Ok(handle) => ScopedTask::Thread(handle),
++        Err(error) => {
++            let f = f
++                .lock()
++                .unwrap_or_else(std::sync::PoisonError::into_inner)
++                .take()
++                .expect("a failed spawn did not run the loader");
++            log::warn!(
++                "Horizon: scoped thread {name} unavailable ({error}); running its work inline"
++            );
++            ScopedTask::inline(f)
++        }
++    }
++}
++
+ /// A scoped thread with a name, for one step of the resource load.
+ ///
+ /// Named because the heap census and the startup trace both fall back to the
+@@ -101,28 +160,20 @@
+     scope: &'scope std::thread::Scope<'scope, '_>,
+     name: &str,
+     f: impl FnOnce() -> T + Send + 'scope,
+-) -> std::thread::ScopedJoinHandle<'scope, T> {
++) -> ScopedTask<'scope, T> {
+     #[cfg(test)]
+     let inherited = mod_api::testing::inherit_mods(move |_: &()| f());
+     #[cfg(test)]
+     let f = move || inherited(&());
+-    horizon_guest_stack::builder()
+-        // Linux keeps 15 bytes of a thread name: a short prefix keeps them apart
+-        // ("horizon-load-core" and "horizon-load-collision" would both read
+-        // "horizon-load-co").
+-        .name(format!("load-{name}"))
+-        .spawn_scoped(scope, f)
+-        // `Scope::spawn`, which this replaces, panics when the OS refuses a
+-        // thread. Keeping that: a resource load cannot go on without it.
+-        .expect("resource loader thread")
++    // Linux keeps 15 bytes of a thread name: a short prefix keeps them apart
++    // ("horizon-load-core" and "horizon-load-collision" would both read
++    // "horizon-load-co").
++    scoped_task(scope, &format!("load-{name}"), f)
+ }
+ 
+ /// A step of the resource load: on its own scoped thread, or, when the
+ /// settings allow a single worker, run where it is joined.
+-pub(super) enum Step<'scope, T> {
+-    Thread(std::thread::ScopedJoinHandle<'scope, T>),
+-    Later(Box<dyn FnOnce() -> T + Send + 'scope>),
+-}
++pub(super) struct Step<'scope, T>(ScopedTask<'scope, T>);
+ impl<'scope, T: Send + 'scope> Step<'scope, T> {
+     /// `name` names the thread when one is spawned ([`named_scope`]).
+     pub(super) fn spawn(
+@@ -132,16 +183,15 @@
+         f: impl FnOnce() -> T + Send + 'scope,
+     ) -> Self {
+         if parallel {
+-            Self::Thread(named_scope(scope, name, f))
++            Self(named_scope(scope, name, f))
+         } else {
+-            Self::Later(Box::new(f))
++            Self(ScopedTask::inline(f))
+         }
+     }
+     pub(super) fn join(self) -> T {
+-        match self {
+-            Self::Thread(handle) => handle.join().unwrap(),
+-            Self::Later(f) => f(),
+-        }
++        self.0
++            .join()
++            .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+     }
+ }
+ 
+@@ -201,7 +251,7 @@
+     // A server draws nothing and parses no models, so it skips this.
+     let (assets, parsed_models, entity_models) = std::thread::scope(|scope| {
+         let models = (parallel && !headless).then(|| {
+-            scope.spawn(|| {
++            Step::spawn(scope, true, "models", || {
+                 let _step = startup::step("core.models_parse");
+                 horizon_client::model_library::ParsedModels::load(resources.source())
+             })
+@@ -214,7 +264,7 @@
+             })
+         });
+         let assets = startup::time("core.assets", || Assets::load(root));
+-        let models = models.map(|m| m.join().unwrap_or_else(|e| std::panic::resume_unwind(e)));
++        let models = models.map(Step::join);
+         let entity_models = entity_models.and_then(|step| step.join()).map(Arc::new);
+         (assets, models, entity_models)
+     });
+diff --git a/crates/horizon-client/src/game/runtime/split/mod.rs b/crates/horizon-client/src/game/runtime/split/mod.rs
+--- a/crates/horizon-client/src/game/runtime/split/mod.rs
++++ b/crates/horizon-client/src/game/runtime/split/mod.rs
+@@ -631,6 +631,12 @@
+     fn into_game(self: Box<Self>) -> Game<'a> {
+         self.host
+     }
++    fn relieve_memory_pressure(&mut self, level: u8) {
++        self.host.relieve_memory_pressure(level);
++        for guest in &mut self.guests {
++            guest.game.relieve_memory_pressure(level);
++        }
++    }
+ }
+ 
+ fn app<'a>(game: Game<'a>) -> Box<dyn super::loading_screen::app_hook::GameApp<'a> + 'a> {
+diff --git a/crates/horizon-client/src/game/world/levels.rs b/crates/horizon-client/src/game/world/levels.rs
+--- a/crates/horizon-client/src/game/world/levels.rs
++++ b/crates/horizon-client/src/game/world/levels.rs
+@@ -784,6 +784,18 @@
+         &self,
+     ) -> impl Iterator<Item = &horizon_client::streaming::Streaming> {
+         self.parked.values().map(|level| &level.streaming)
++    }
++    /// Releases rebuildable spare caches from parked levels without touching
++    /// their loaded columns or queued generation work.
++    pub(super) fn relieve_parked_streaming_pressure(&mut self, level: u8) -> (usize, u64) {
++        let mut entries = 0usize;
++        let mut bytes = 0u64;
++        for parked in self.parked.values_mut() {
++            let (released, freed) = parked.streaming.relieve_pressure(level);
++            entries = entries.saturating_add(released);
++            bytes = bytes.saturating_add(freed);
++        }
++        (entries, bytes)
+     }
+ 
+     /// Abort every parked level's generation, as a crash stop does for the
+diff --git a/crates/horizon-client/src/game/world/world_loading.rs b/crates/horizon-client/src/game/world/world_loading.rs
+--- a/crates/horizon-client/src/game/world/world_loading.rs
++++ b/crates/horizon-client/src/game/world/world_loading.rs
+@@ -92,29 +92,38 @@
+         // Prepare the shared loot snapshot before spawn chunks and server gameplay start.
+         // Container loading only installs pending tags; first inventory access uses this data.
+         // Every world opens here: on the server thread, on a dedicated server.
+-        let loot = || {
++        fn load_loot(options: &Options, res: &Resources) {
+             horizon_client::structure_blocks::loot_data(
+                 &options.resources,
+                 &horizon_world::loot::PackOverlay::NONE,
+                 res.item_defaults(),
+             );
+-        };
++        }
+         // The live features (bone meal's and saplings') are installed by `prepare_world`, over
+         // the world's own data packs.
+         if res.threads() <= 1 {
+-            loot();
++            load_loot(options, res);
+             return self.prepare_world(res, pack, options, settings, upgrade);
+         }
+         // The loot data does not need the world: it loads beside it (the generator's decoration
+         // keeps one core busy) and is done before it opens.
+         std::thread::scope(|scope| {
+-            let loot = horizon_guest_stack::builder()
+-                .spawn_scoped(scope, loot)
+-                .expect("loot loader thread");
+-            let prepared = self.prepare_world(res, pack, options, settings, upgrade);
+-            loot.join()
+-                .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
+-            prepared
++            match horizon_guest_stack::builder().spawn_scoped(scope, || load_loot(options, res)) {
++                Ok(loot) => {
++                    let prepared = self.prepare_world(res, pack, options, settings, upgrade);
++                    loot.join()
++                        .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
++                    prepared
++                }
++                Err(error) => {
++                    log::warn!(
++                        "Horizon: loot loader thread unavailable ({error}); loading loot before \
++                         the world"
++                    );
++                    load_loot(options, res);
++                    self.prepare_world(res, pack, options, settings, upgrade)
++                }
++            }
+         })
+     }
+ 
+@@ -449,30 +458,41 @@
+     let stop = std::sync::atomic::AtomicBool::new(false);
+     let result = std::thread::scope(|scope| {
+         let _stop_on_panic = crate::game::dedicated::StopUpgradeWatcher::new(&stop);
+-        let watcher = horizon_guest_stack::builder()
+-            .spawn_scoped(scope, || {
+-                let mut last_progress = 0.0;
+-                let mut last_sent = std::time::Instant::now();
+-                while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+-                    std::thread::sleep(std::time::Duration::from_millis(100));
+-                    let progress = upgrade.total_file_fix_stats().progress();
+-                    let now = std::time::Instant::now();
+-                    if progress > last_progress
+-                        && now.duration_since(last_sent) >= std::time::Duration::from_secs(1)
+-                    {
+-                        crate::game::dedicated::record_world_upgrade(
+-                            "world_upgrade_progress",
+-                            serde_json::json!({ "progress": progress }),
+-                        );
+-                        last_progress = progress;
+-                        last_sent = now;
+-                    }
++        let watcher = match horizon_guest_stack::builder().spawn_scoped(scope, || {
++            let mut last_progress = 0.0;
++            let mut last_sent = std::time::Instant::now();
++            while !stop.load(std::sync::atomic::Ordering::Relaxed) {
++                std::thread::sleep(std::time::Duration::from_millis(100));
++                let progress = upgrade.total_file_fix_stats().progress();
++                let now = std::time::Instant::now();
++                if progress > last_progress
++                    && now.duration_since(last_sent) >= std::time::Duration::from_secs(1)
++                {
++                    crate::game::dedicated::record_world_upgrade(
++                        "world_upgrade_progress",
++                        serde_json::json!({ "progress": progress }),
++                    );
++                    last_progress = progress;
++                    last_sent = now;
+                 }
+-            })
+-            .expect("world upgrade progress watcher");
++            }
++        }) {
++            Ok(watcher) => Some(watcher),
++            Err(error) => {
++                log::warn!(
++                    "Horizon: world upgrade progress watcher unavailable ({error}); upgrade \
++                     continues without progress updates"
++                );
++                None
++            }
++        };
+         let result = horizon_client::save::upgrade_older_world_with(save_root, upgrade);
+         stop.store(true, std::sync::atomic::Ordering::Relaxed);
+-        watcher.join().expect("world upgrade progress watcher");
++        if let Some(watcher) = watcher {
++            watcher
++                .join()
++                .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
++        }
+         result
+     });
+ 
+diff --git a/crates/horizon-client/src/lan/conn.rs b/crates/horizon-client/src/lan/conn.rs
+--- a/crates/horizon-client/src/lan/conn.rs
++++ b/crates/horizon-client/src/lan/conn.rs
+@@ -2894,18 +2894,30 @@
+     if let Some(sender) = c.sender.clone() {
+         return std::thread::scope(|scope| {
+             let (stop, stopped) = channel::<()>();
+-            scope.spawn(move || {
+-                let start = Instant::now();
+-                while stopped.recv_timeout(KEEP_ALIVE_EVERY) == Err(RecvTimeoutError::Timeout) {
+-                    let id = i64::try_from(start.elapsed().as_millis()).unwrap_or(0);
+-                    if sender
+-                        .send_packet(&cfg::Clientbound::KeepAlive(cfg::KeepAlive { id }).encode())
+-                        .is_err()
+-                    {
+-                        break;
++            match std::thread::Builder::new()
++                .name("Horizon configuration keepalive".into())
++                .spawn_scoped(scope, move || {
++                    let start = Instant::now();
++                    while stopped.recv_timeout(KEEP_ALIVE_EVERY) == Err(RecvTimeoutError::Timeout) {
++                        let id = i64::try_from(start.elapsed().as_millis()).unwrap_or(0);
++                        if sender
++                            .send_packet(
++                                &cfg::Clientbound::KeepAlive(cfg::KeepAlive { id }).encode(),
++                            )
++                            .is_err()
++                        {
++                            break;
++                        }
+                     }
++                }) {
++                Ok(_) => {}
++                Err(error) => {
++                    log::warn!(
++                        "Horizon: configuration keepalive thread unavailable ({error}); \
++                         continuing without timed keepalives"
++                    );
+                 }
+-            });
++            }
+             let result = loop {
+                 let (id, payload) = match c.recv() {
+                     Ok(packet) => packet,
+@@ -2939,21 +2951,31 @@
+         std::thread::scope(|scope| {
+             let (stop, stopped) = channel::<()>();
+             let keep_writer = &writer;
+-            scope.spawn(move || {
+-                let start = Instant::now();
+-                while stopped.recv_timeout(KEEP_ALIVE_EVERY) == Err(RecvTimeoutError::Timeout) {
+-                    let id = i64::try_from(start.elapsed().as_millis()).unwrap_or(0);
+-                    let keep_alive = cfg::Clientbound::KeepAlive(cfg::KeepAlive { id });
+-                    if keep_writer
+-                        .lock()
+-                        .unwrap()
+-                        .send(&keep_alive.encode())
+-                        .is_err()
+-                    {
+-                        break;
++            match std::thread::Builder::new()
++                .name("Horizon configuration keepalive".into())
++                .spawn_scoped(scope, move || {
++                    let start = Instant::now();
++                    while stopped.recv_timeout(KEEP_ALIVE_EVERY) == Err(RecvTimeoutError::Timeout) {
++                        let id = i64::try_from(start.elapsed().as_millis()).unwrap_or(0);
++                        let keep_alive = cfg::Clientbound::KeepAlive(cfg::KeepAlive { id });
++                        if keep_writer
++                            .lock()
++                            .unwrap()
++                            .send(&keep_alive.encode())
++                            .is_err()
++                        {
++                            break;
++                        }
+                     }
++                }) {
++                Ok(_) => {}
++                Err(error) => {
++                    log::warn!(
++                        "Horizon: configuration keepalive thread unavailable ({error}); \
++                         continuing without timed keepalives"
++                    );
+                 }
+-            });
++            }
+             let result = loop {
+                 let (id, payload) = match connection.reader.recv() {
+                     Ok(packet) => packet,
+diff --git a/crates/horizon-client/src/lod_net/server.rs b/crates/horizon-client/src/lod_net/server.rs
+--- a/crates/horizon-client/src/lod_net/server.rs
++++ b/crates/horizon-client/src/lod_net/server.rs
+@@ -195,7 +195,18 @@
+     /// What a request `data` gets. Every request takes a token, refused or
+     /// not; one with no token left, or unreadable, is a strike. A served one
+     /// holds a slot until its reply leaves.
++    #[cfg(test)]
+     fn admit(&mut self, distance: u32, data: &[u8], now: Instant) -> Admit {
++        self.admit_with_workers(distance, true, data, now)
++    }
++
++    fn admit_with_workers(
++        &mut self,
++        distance: u32,
++        workers_available: bool,
++        data: &[u8],
++        now: Instant,
++    ) -> Admit {
+         // The token goes first, so an unreadable request is charged too.
+         let token = self.bucket.take(now);
+         let request = match Request::decode(data) {
+@@ -211,6 +222,9 @@
+         };
+         if self.in_flight >= self.offer.in_flight as usize {
+             return Admit::Refuse(refusal(request.id), Refused::Full);
++        }
++        if !workers_available {
++            return Admit::Refuse(refusal(request.id), Refused::Other);
+         }
+         if self.view.is_none() {
+             self.in_flight += 1;
+@@ -343,7 +357,12 @@
+         if self.gone.load(Ordering::Acquire) {
+             return Handled::Ok;
+         }
+-        let job = match player.admit(service.distance, data, now) {
++        let job = match player.admit_with_workers(
++            service.distance,
++            service.worker_count() > 0,
++            data,
++            now,
++        ) {
+             Admit::Serve(level, source, save, request) => Some(Job {
+                 seat: self.clone(),
+                 level,
+@@ -563,24 +582,47 @@
+     /// A service sampling with `workers` threads.
+     pub fn with_workers(distance: u32, biome_names: Vec<String>, workers: usize) -> Self {
+         let distance = distance.min(MAX_DISTANCE);
+-        let workers = workers.max(1);
+-        let shared = Arc::new(WorkerShared::new(distance, workers));
++        // Start at zero so workers that launch early wait until every spawn
++        // attempt has finished. The actual count then drives both the
++        // throttle and request admission.
++        let shared = Arc::new(WorkerShared::new(distance, 0));
+         let biome_names = Arc::new(biome_names);
+-        let threads = (0..workers)
+-            .map(|n| {
+-                let worker = shared.clone();
+-                let biome_names = biome_names.clone();
+-                thread::Builder::new()
+-                    .name(format!("Far terrain server {n}"))
+-                    .spawn(move || worker.run(n, &biome_names))
+-                    .expect("far terrain server thread")
+-            })
+-            .collect();
++        let mut threads = Vec::with_capacity(workers);
++        let mut failed = None;
++        for n in 0..workers {
++            let worker = shared.clone();
++            let biome_names = biome_names.clone();
++            match thread::Builder::new()
++                .name(format!("Far terrain server {n}"))
++                .spawn(move || worker.run(n, &biome_names))
++            {
++                Ok(thread) => threads.push(thread),
++                Err(error) => {
++                    failed = Some(error);
++                    break;
++                }
++            }
++        }
++        let started = threads.len();
++        shared.set_workers(started);
++        if let Some(error) = failed {
++            if started == 0 {
++                log::warn!(
++                    "Far terrain: no sampling worker could start ({error}); requests will be \
++                     refused"
++                );
++            } else {
++                log::warn!(
++                    "Far terrain: started {started} of {workers} sampling workers ({error}); \
++                     continuing with the available workers"
++                );
++            }
++        }
+         Self {
+             distance,
+             shared,
+             threads,
+-            throttle: Throttle::new(workers),
++            throttle: Throttle::new(started),
+         }
+     }
+     /// Once a second, with the server's average tick in milliseconds: the brake says how many
+@@ -591,7 +633,7 @@
+         if before != allowed {
+             log::info!(
+                 "[far] sampling threads allowed: {before} -> {allowed} of {} (tick {mspt:.1} ms)",
+-                self.shared.workers
++                self.shared.worker_count()
+             );
+         }
+     }
+@@ -627,7 +669,7 @@
+ struct WorkerShared {
+     distance: u32,
+     /// How many threads sample, for the timing summary.
+-    workers: usize,
++    workers: AtomicUsize,
+     queue: Mutex<Queue>,
+     wake: Condvar,
+     /// Threads that may not sample now wait here, for the brake to let more work or the service to stop.
+@@ -683,7 +725,7 @@
+     fn new(distance: u32, workers: usize) -> Self {
+         Self {
+             distance,
+-            workers,
++            workers: AtomicUsize::new(workers),
+             queue: Mutex::default(),
+             wake: Condvar::new(),
+             parked: Condvar::new(),
+@@ -693,6 +735,17 @@
+             report: Mutex::new(timing::Report::starting_at(Instant::now())),
+             timing: timing::enabled(),
+         }
++    }
++    /// Publish the workers that actually started and let them take queued
++    /// work (none of it exists before the service is returned).
++    fn set_workers(&self, workers: usize) {
++        self.workers.store(workers, Ordering::Relaxed);
++        self.allowed.store(workers, Ordering::Relaxed);
++        self.wake.notify_all();
++        self.parked.notify_all();
++    }
++    fn worker_count(&self) -> usize {
++        self.workers.load(Ordering::Relaxed)
+     }
+     /// Let `allowed` threads sample; the number before.
+     fn set_allowed(&self, allowed: usize) -> usize {
+@@ -987,7 +1040,7 @@
+         if self.timing {
+             lock(&self.report).log_if_due(
+                 Instant::now(),
+-                self.workers,
++                self.worker_count(),
+                 self.allowed.load(Ordering::Relaxed),
+                 || std::mem::take(&mut *lock(&self.worked)),
+             );
+@@ -1136,6 +1189,25 @@
+             spent += 1;
+         }
+         (slots, spent)
++    }
++
++    #[test]
++    fn a_service_without_workers_refuses_requests_without_holding_slots() {
++        let (columns, source) = counted();
++        let service = Service::with_workers(64, Vec::new(), 0);
++        let (seat, tap) = seat(&service, 1, OVERWORLD, &source);
++        assert_eq!(seat.request(&request(7, 0), Instant::now()), Handled::Ok);
++        assert_eq!(tap.count(), 1);
++        assert!(refused(&tap.replies()[0]));
++        assert_eq!(columns.load(Ordering::Relaxed), 0);
++        assert_eq!(lock(&service.shared.report).refused, 1);
++        let player = lock(&seat.player);
++        assert_eq!(player.in_flight, 0);
++        assert!(player.held.is_empty());
++        drop(player);
++        let queue = lock(&service.shared.queue);
++        assert!(queue.players.is_empty());
++        assert!(queue.sampling.is_empty());
+     }
+ 
+     #[test]
+diff --git a/crates/horizon-client/src/lod_net/timing.rs b/crates/horizon-client/src/lod_net/timing.rs
+--- a/crates/horizon-client/src/lod_net/timing.rs
++++ b/crates/horizon-client/src/lod_net/timing.rs
+@@ -112,8 +112,11 @@
+             return;
+         }
+         let worked = worked();
+-        let busy =
+-            worked.sample.total.as_secs_f64() / (elapsed.as_secs_f64() * workers as f64) * 100.0;
++        let busy = if workers == 0 {
++            0.0
++        } else {
++            worked.sample.total.as_secs_f64() / (elapsed.as_secs_f64() * workers as f64) * 100.0
++        };
+         if self.total.count + worked.hits + self.full + self.refused + self.ignored + self.dropped
+             > 0
+         {
+diff --git a/crates/horizon-client/src/mod_content.rs b/crates/horizon-client/src/mod_content.rs
+--- a/crates/horizon-client/src/mod_content.rs
++++ b/crates/horizon-client/src/mod_content.rs
+@@ -3941,25 +3941,43 @@
+         overlay.write(name, &bytes)
+     };
+     let next = std::sync::atomic::AtomicUsize::new(0);
+-    let threads = horizon_threads::worker_count();
++    let threads = horizon_threads::worker_count().min(TABLE_THREADS);
++    let work = || -> std::result::Result<(), String> {
++        loop {
++            let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
++            let Some((name, _)) = jobs.get(i) else {
++                return Ok(());
++            };
++            table(name).map_err(|e| e.to_string())?;
++        }
++    };
+     std::thread::scope(|scope| {
+-        let workers: Vec<_> = (0..threads.min(TABLE_THREADS))
+-            .map(|_| {
+-                scope.spawn(|| -> std::result::Result<(), String> {
+-                    loop {
+-                        let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+-                        let Some((name, _)) = jobs.get(i) else {
+-                            return Ok(());
+-                        };
+-                        table(name).map_err(|e| e.to_string())?;
+-                    }
+-                })
+-            })
+-            .collect();
+-        workers.into_iter().try_for_each(|w| {
+-            w.join()
+-                .unwrap_or_else(|_| Err("a table thread panicked".into()))
+-        })
++        let mut workers = Vec::with_capacity(threads.saturating_sub(1));
++        for n in 1..threads {
++            match std::thread::Builder::new()
++                .name(format!("Horizon overlay table {n}"))
++                .spawn_scoped(scope, &work)
++            {
++                Ok(worker) => workers.push(worker),
++                Err(error) => {
++                    log::warn!(
++                        "Horizon: overlay table helper {n} unavailable ({error}); finishing \
++                         with the threads that started"
++                    );
++                    break;
++                }
++            }
++        }
++        let mut result = work();
++        for worker in workers {
++            let joined = worker
++                .join()
++                .unwrap_or_else(|_| Err("a table thread panicked".into()));
++            if result.is_ok() {
++                result = joined;
++            }
++        }
++        result
+     })?;
+     Ok(())
+ }
+diff --git a/crates/horizon-client/src/parallel.rs b/crates/horizon-client/src/parallel.rs
+--- a/crates/horizon-client/src/parallel.rs
++++ b/crates/horizon-client/src/parallel.rs
+@@ -363,8 +363,8 @@
+     pool
+ }
+ 
+-/// [`try_pool`] for a tick phase, which stops the game when its helpers can't start, as it
+-/// always did; a frame keeps to the render thread instead ([`frame_pool`]).
++/// [`try_pool`] for tests that expect a pool to exist.
++#[cfg(test)]
+ fn pool() -> &'static rayon::ThreadPool {
+     try_pool().expect("the tick's helper threads start")
+ }
+@@ -376,17 +376,30 @@
+ 
+ /// A tick phase's `work` on this thread and `lanes - 1` helpers, each taking the phase's parts
+ /// until none is left: counted in [`PHASES`] from before its parts are queued until all have run.
++/// Without helpers, the phase runs here in full and keeps its results unchanged.
+ fn share_out(lanes: usize, work: &(dyn Fn() + Sync)) {
++    share_out_counted(lanes, try_pool(), &PHASES, work);
++}
++
++fn share_out_counted(
++    lanes: usize,
++    pool: Option<&'static rayon::ThreadPool>,
++    phases: &Mutex<usize>,
++    work: &(dyn Fn() + Sync),
++) {
+     /// Takes the phase off [`PHASES`] however it ends, a part's panic included.
+-    struct Phase;
+-    impl Drop for Phase {
++    struct Phase<'a>(&'a Mutex<usize>);
++    impl Drop for Phase<'_> {
+         fn drop(&mut self) {
+-            *PHASES.lock().unwrap_or_else(PoisonError::into_inner) -= 1;
+-        }
+-    }
+-    let pool = pool();
+-    *PHASES.lock().unwrap_or_else(PoisonError::into_inner) += 1;
+-    let _phase = Phase;
++            *self.0.lock().unwrap_or_else(PoisonError::into_inner) -= 1;
++        }
++    }
++    let Some(pool) = pool else {
++        work();
++        return;
++    };
++    *phases.lock().unwrap_or_else(PoisonError::into_inner) += 1;
++    let _phase = Phase(phases);
+     pool.in_place_scope(|s| {
+         for _ in 1..lanes {
+             s.spawn(|_| work());
+@@ -680,6 +693,17 @@
+ #[cfg(test)]
+ mod tests {
+     use super::*;
++
++    #[test]
++    fn a_tick_phase_without_helpers_runs_in_place() {
++        let runs = AtomicUsize::new(0);
++        let phases = Mutex::new(0);
++        share_out_counted(4, None, &phases, &|| {
++            runs.fetch_add(1, Ordering::Relaxed);
++        });
++        assert_eq!(runs.load(Ordering::Relaxed), 1);
++        assert_eq!(*phases.lock().unwrap(), 0);
++    }
+ 
+     /// `HORIZON_PARALLEL_TICK` forces a mode for `0`, `1` and `verify`, and asks for Auto for
+     /// `auto` instead of forcing one, so the machine still decides; anything else, and no variable,
+diff --git a/crates/horizon-client/src/save.rs b/crates/horizon-client/src/save.rs
+--- a/crates/horizon-client/src/save.rs
++++ b/crates/horizon-client/src/save.rs
+@@ -7788,6 +7788,9 @@
+     fn all_idle(&self) {
+         self.inner.all_idle();
+     }
++    fn relieve_pressure(&self, level: u8) {
++        self.inner.relieve_pressure(level);
++    }
+     fn idle(&self, worker: &mut G::Worker) {
+         self.inner.idle(worker);
+     }
+diff --git a/crates/horizon-client/src/save/backend_tests.rs b/crates/horizon-client/src/save/backend_tests.rs
+--- a/crates/horizon-client/src/save/backend_tests.rs
++++ b/crates/horizon-client/src/save/backend_tests.rs
+@@ -891,6 +891,113 @@
+ }
+ 
+ #[test]
++fn writer_spawn_failure_writes_inline_and_a_later_save_starts_the_writer() {
++    let root = tempfile::tempdir().unwrap();
++    let backend = Arc::new(MemoryBackend::default());
++    let save = SaveDir::with_backend(root.path().to_path_buf(), LevelShape::OVERWORLD, backend);
++    let tag = |value| NamedTag {
++        name: "".into(),
++        tag: Tag::compound([("value", Tag::Int(value))]),
++    };
++    let persisted = Arc::new(std::sync::atomic::AtomicBool::new(false));
++    let callback = persisted.clone();
++    super::writes::fail_next_writer_thread_spawn();
++    save.queue_fenced_with_callbacks(
++        Folder::Entities,
++        vec![(
++            (3, -2),
++            Record::Tag(Arc::new(tag(17))),
++            Some(Box::new(move || {
++                callback.store(true, Ordering::Release);
++            })),
++        )],
++        false,
++        None,
++    )
++    .unwrap();
++    save.flush().unwrap();
++    assert!(persisted.load(Ordering::Acquire));
++    assert_eq!(save.read_record_raw("entities", 3, -2), Some(tag(17)));
++    assert_eq!(save.active_chunk_writes(), 0);
++    assert!(save.writer.lock().unwrap().is_none());
++    let persisted = Arc::new(std::sync::atomic::AtomicBool::new(false));
++    let callback = persisted.clone();
++    save.queue_fenced_with_callbacks(
++        Folder::Entities,
++        vec![(
++            (4, -2),
++            Record::Tag(Arc::new(tag(18))),
++            Some(Box::new(move || {
++                callback.store(true, Ordering::Release);
++            })),
++        )],
++        false,
++        None,
++    )
++    .unwrap();
++    save.flush().unwrap();
++    assert!(persisted.load(Ordering::Acquire));
++    assert!(save.writer.lock().unwrap().is_some());
++    assert_eq!(save.read_record_raw("entities", 4, -2), Some(tag(18)));
++}
++
++#[test]
++fn writer_fallback_lets_a_completion_callback_queue_another_save() {
++    let root = tempfile::tempdir().unwrap();
++    let backend = Arc::new(MemoryBackend::default());
++    let save = Arc::new(SaveDir::with_backend(
++        root.path().to_path_buf(),
++        LevelShape::OVERWORLD,
++        backend,
++    ));
++    let tag = |value| NamedTag {
++        name: "".into(),
++        tag: Tag::compound([("value", Tag::Int(value))]),
++    };
++    let queued = Arc::new(std::sync::atomic::AtomicBool::new(false));
++    let callback_queued = Arc::clone(&queued);
++    let callback_save = Arc::clone(&save);
++    let callback_tag = tag(23);
++    let callback = move || {
++        callback_save
++            .queue(
++                Folder::Entities,
++                vec![((5, -2), Record::Tag(Arc::new(callback_tag)))],
++                false,
++            )
++            .unwrap();
++        callback_queued.store(true, Ordering::Release);
++    };
++    let (done_tx, done_rx) = std::sync::mpsc::channel();
++    let running_save = Arc::clone(&save);
++    let initial_tag = tag(22);
++    let running = std::thread::spawn(move || {
++        super::writes::fail_next_writer_thread_spawn();
++        let result = running_save.queue_fenced_with_callbacks(
++            Folder::Entities,
++            vec![(
++                (4, -2),
++                Record::Tag(Arc::new(initial_tag)),
++                Some(Box::new(callback)),
++            )],
++            false,
++            None,
++        );
++        let _ = done_tx.send(result.map_err(|error| error.to_string()));
++    });
++    let result = done_rx
++        .recv_timeout(std::time::Duration::from_secs(10))
++        .expect("the fallback must not deadlock when its callback queues another save");
++    result.unwrap();
++    running.join().unwrap();
++    save.flush().unwrap();
++    assert!(queued.load(Ordering::Acquire));
++    assert_eq!(save.read_record_raw("entities", 4, -2), Some(tag(22)));
++    assert_eq!(save.read_record_raw("entities", 5, -2), Some(tag(23)));
++    assert!(save.writer.lock().unwrap().is_some());
++}
++
++#[test]
+ fn delayed_batch_cannot_overwrite_a_completed_write() {
+     let root = tempfile::tempdir().unwrap();
+     let backend = Arc::new(MemoryBackend::default());
+diff --git a/crates/horizon-client/src/save/compression_pool.rs b/crates/horizon-client/src/save/compression_pool.rs
+--- a/crates/horizon-client/src/save/compression_pool.rs
++++ b/crates/horizon-client/src/save/compression_pool.rs
+@@ -26,7 +26,7 @@
+     done: Condvar,
+ }
+ 
+-struct Inner {
++pub(super) struct Inner {
+     queue: Mutex<VecDeque<Arc<Batch>>>,
+     wake: Condvar,
+     shutdown: AtomicBool,
+@@ -61,20 +61,50 @@
+ 
+ impl CompressionPool {
+     pub fn new(workers: usize) -> Self {
++        Self::with_worker_spawner(workers, |name, worker_weak| {
++            horizon_guest_stack::spawn(name, move || worker_loop(worker_weak)).map(drop)
++        })
++    }
++
++    pub(super) fn with_worker_spawner(
++        workers: usize,
++        mut spawn: impl FnMut(String, Weak<Inner>) -> io::Result<()>,
++    ) -> Self {
+         let inner = Arc::new(Inner {
+             queue: Mutex::new(VecDeque::new()),
+             wake: Condvar::new(),
+             shutdown: AtomicBool::new(false),
+         });
++        let mut started = 0;
++        let mut failed = None;
+         for i in 0..workers {
+             let worker_weak = Arc::downgrade(&inner);
+             // `Record::tag()` can enter a wasm mod, which needs the guest stack.
+-            let _ =
+-                horizon_guest_stack::spawn(format!("horizon-save-compression-{i}"), move || {
+-                    worker_loop(worker_weak)
+-                });
+-        }
+-        Self { inner, workers }
++            match spawn(format!("horizon-save-compression-{i}"), worker_weak) {
++                Ok(()) => started += 1,
++                Err(error) => {
++                    failed = Some(error);
++                    break;
++                }
++            }
++        }
++        if let Some(error) = failed {
++            if started == 0 {
++                log::warn!(
++                    "Horizon: no save compression worker could start ({error}); saves will \
++                     compress on the calling thread"
++                );
++            } else {
++                log::warn!(
++                    "Horizon: started {started} of {workers} save compression workers ({error}); \
++                     continuing with the available workers"
++                );
++            }
++        }
++        Self {
++            inner,
++            workers: started,
++        }
+     }
+ 
+     pub fn workers(&self) -> usize {
+@@ -85,8 +115,14 @@
+         if count == 0 {
+             return;
+         }
+-        if count == 1 || self.workers == 0 {
++        if count == 1 {
+             work(0);
++            return;
++        }
++        if self.workers == 0 {
++            for i in 0..count {
++                work(i);
++            }
+             return;
+         }
+         let batch = Arc::new(Batch {
+@@ -136,7 +172,7 @@
+     (batch.work)(i);
+ }
+ 
+-fn worker_loop(weak_inner: Weak<Inner>) {
++pub(super) fn worker_loop(weak_inner: Weak<Inner>) {
+     let mut release_seen = horizon_threads::release_seen();
+     loop {
+         let batch = {
+diff --git a/crates/horizon-client/src/save/compression_tests.rs b/crates/horizon-client/src/save/compression_tests.rs
+--- a/crates/horizon-client/src/save/compression_tests.rs
++++ b/crates/horizon-client/src/save/compression_tests.rs
+@@ -10,6 +10,7 @@
+     Record,
+     compression_pool::{
+         CompressionPool, compress_records, compress_records_with_pool, holding_selected_codec,
++        worker_loop,
+     },
+ };
+ 
+@@ -177,6 +178,38 @@
+ }
+ 
+ #[test]
++fn failed_compression_spawns_use_only_started_workers_or_run_inline() {
++    let sink = Arc::new(std::sync::atomic::AtomicUsize::new(0));
++    let inline = Arc::clone(&sink);
++    let caller = std::thread::current().id();
++    let pool = CompressionPool::with_worker_spawner(4, |_, _| {
++        Err(std::io::Error::other("injected worker spawn failure"))
++    });
++    assert_eq!(pool.workers(), 0);
++    pool.run(8, move |_| {
++        assert_eq!(std::thread::current().id(), caller);
++        inline.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
++    });
++    assert_eq!(sink.load(std::sync::atomic::Ordering::Relaxed), 8);
++
++    let pool = CompressionPool::with_worker_spawner(4, |name, weak| {
++        static STARTED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
++        if STARTED.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 2 {
++            horizon_guest_stack::spawn(name, move || worker_loop(weak)).map(drop)
++        } else {
++            Err(std::io::Error::other("injected worker spawn failure"))
++        }
++    });
++    assert_eq!(pool.workers(), 2);
++    let seen = Arc::new(std::sync::atomic::AtomicUsize::new(0));
++    let counter = Arc::clone(&seen);
++    pool.run(16, move |_| {
++        counter.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
++    });
++    assert_eq!(seen.load(std::sync::atomic::Ordering::Relaxed), 16);
++}
++
++#[test]
+ fn region_writer_starts_on_the_guest_stack() {
+     let dir = std::env::temp_dir().join(format!("horizon-writer-stack-{}", std::process::id()));
+     let _ = std::fs::remove_dir_all(&dir);
+diff --git a/crates/horizon-client/src/save/writes.rs b/crates/horizon-client/src/save/writes.rs
+--- a/crates/horizon-client/src/save/writes.rs
++++ b/crates/horizon-client/src/save/writes.rs
+@@ -55,6 +55,214 @@
+             final_reported: std::sync::atomic::AtomicBool::new(true),
+         }
+     }
++}
++
++static LAST_FALLBACK_WARNING: Mutex<Option<std::time::Instant>> = Mutex::new(None);
++
++fn warn_writer_fallback(error: &std::io::Error) {
++    let mut last = LAST_FALLBACK_WARNING
++        .lock()
++        .unwrap_or_else(std::sync::PoisonError::into_inner);
++    if last.is_none_or(|at| at.elapsed() >= std::time::Duration::from_secs(30)) {
++        *last = Some(std::time::Instant::now());
++        log::warn!(
++            "Horizon: region writer thread unavailable ({error}); writing saves on the calling \
++             thread"
++        );
++    }
++}
++
++#[cfg(test)]
++thread_local! {
++    static FAIL_NEXT_WRITER_SPAWN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
++}
++
++#[cfg(test)]
++pub(super) fn fail_next_writer_thread_spawn() {
++    FAIL_NEXT_WRITER_SPAWN.with(|fail| fail.set(true));
++}
++
++/// A batch whose records reached disk (or failed there), before its completion
++/// callbacks and bookkeeping run.
++struct PreparedBatch {
++    failed: std::collections::HashSet<(i32, i32)>,
++    callbacks: Vec<PersistCallback>,
++}
++
++#[allow(clippy::too_many_arguments)]
++fn prepare_write_batch(
++    kind: Folder,
++    batch: &mut [WriteBatchItem],
++    root: &std::path::Path,
++    cache: &RegionCache,
++    backend: Option<&dyn Backend>,
++    pending: &PendingWrites,
++    outstanding: &Outstanding,
++) -> PreparedBatch {
++    let folder = kind.name();
++    // Encoding can enter a mod, and a panic there must not end the writer: the
++    // batches behind this one, and every `flush`, would wait for it forever.
++    // The batch fails instead.
++    let batch_keys: Vec<(i32, i32)> = batch.iter().map(|(k, _, _, _)| *k).collect();
++    let (record_keys, resolved_seqs, persisted, result) =
++        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
++            let mut resolved = Vec::with_capacity(batch.len());
++            let mut resolved_seqs = std::collections::HashSet::with_capacity(batch.len());
++            for (key, record, seq, _) in batch.iter() {
++                // Producers can submit out of registration order. A missing entry
++                // means a newer write already finished, including a deletion.
++                let current = match pending.lock() {
++                    Ok(pending) => pending
++                        .get(&(kind, key.0, key.1))
++                        .is_some_and(|p| p.0 == *seq),
++                    Err(_) => {
++                        return (
++                            batch_keys.clone(),
++                            std::collections::HashSet::new(),
++                            Vec::new(),
++                            Err("pending writes poisoned".into()),
++                        );
++                    }
++                };
++                if current && let Some(record) = resolve_poi(root, cache, backend, *key, record) {
++                    resolved.push((*key, record));
++                    resolved_seqs.insert(*seq);
++                }
++            }
++            let records: Vec<_> = resolved.iter().map(|(k, r)| (*k, r)).collect();
++            let record_keys: Vec<(i32, i32)> = records.iter().map(|(k, _)| *k).collect();
++            let (persisted, result) =
++                write_region_records_kept(root, cache, folder, backend, &records);
++            (record_keys, resolved_seqs, persisted, result)
++        }))
++        .unwrap_or_else(|payload| {
++            let message = payload
++                .downcast_ref::<&str>()
++                .map(|s| (*s).to_owned())
++                .or_else(|| payload.downcast_ref::<String>().cloned())
++                .unwrap_or_default();
++            (
++                batch_keys.clone(),
++                std::collections::HashSet::new(),
++                Vec::new(),
++                Err(format!("the region writer panicked: {message}").into()),
++            )
++        });
++    // The records of the batch that did not reach the disk: a record that
++    // cannot be encoded or written leaves the batch's others written.
++    let persisted: std::collections::HashSet<(i32, i32)> = persisted.into_iter().collect();
++    let failed: std::collections::HashSet<(i32, i32)> = record_keys
++        .into_iter()
++        .filter(|k| !persisted.contains(k))
++        .collect();
++    if let Err(e) = &result {
++        let message = format!("failed to write {folder} files: {e}");
++        if backend.and_then(Backend::storage_failure).is_none() {
++            log::warn!("Horizon: {message}");
++            // `reportChunkSaveFailure` for each chunk that was not written.
++            for (k, _, _, _) in batch.iter().filter(|(k, _, _, _)| failed.contains(k)) {
++                crate::chunk_io::report_save_failure(root, k.0, k.1, e);
++            }
++        }
++        *outstanding
++            .error
++            .lock()
++            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(message);
++    }
++    // Fire completion callbacks only for current records that actually reached
++    // disk, before clearing `pending` or signalling `flush()`, so callers
++    // waiting on durability or checking `has_pending_region_write` observe
++    // their effects.
++    let mut callbacks = Vec::new();
++    for (k, _, seq, on_persisted) in batch.iter_mut() {
++        if resolved_seqs.contains(seq)
++            && persisted.contains(k)
++            && let Some(callback) = on_persisted.take()
++        {
++            callbacks.push(callback);
++        }
++    }
++    PreparedBatch { failed, callbacks }
++}
++
++fn run_persisted_callbacks(callbacks: Vec<PersistCallback>) {
++    for callback in callbacks {
++        if let Err(payload) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(callback)) {
++            let message = payload
++                .downcast_ref::<&str>()
++                .map(|s| (*s).to_owned())
++                .or_else(|| payload.downcast_ref::<String>().cloned())
++                .unwrap_or_default();
++            log::warn!("Horizon: region write completion callback panicked: {message}");
++        }
++    }
++}
++
++fn finish_write_batch(
++    kind: Folder,
++    batch: &[WriteBatchItem],
++    batch_count: usize,
++    failed: &std::collections::HashSet<(i32, i32)>,
++    pending: &PendingWrites,
++    entity_records: &Mutex<HashSet<(i32, i32)>>,
++    outstanding: &Outstanding,
++) {
++    // Keep failed snapshots readable; never report them as durable.
++    if let Ok(mut pending) = pending.lock() {
++        let mut entity_records = (kind == Folder::Entities).then(|| {
++            entity_records
++                .lock()
++                .unwrap_or_else(std::sync::PoisonError::into_inner)
++        });
++        for (k, record, seq, _) in batch.iter() {
++            if failed.contains(k) {
++                continue;
++            }
++            if pending.get(&(kind, k.0, k.1)).is_some_and(|p| p.0 == *seq) {
++                pending.remove(&(kind, k.0, k.1));
++                if matches!(record, Record::Delete)
++                    && let Some(records) = entity_records.as_mut()
++                {
++                    records.remove(k);
++                }
++            }
++        }
++    }
++    if kind == Folder::Region {
++        outstanding.chunks.fetch_sub(batch.len(), Ordering::Release);
++    }
++    if let Ok(mut count) = outstanding.count.lock() {
++        *count -= batch_count;
++        outstanding.done.notify_all();
++    }
++}
++
++/// Writes one coalesced batch and publishes its result. Shared by the region
++/// writer thread and the synchronous fallback used when the OS refuses that
++/// thread during a process or memory limit spike.
++#[allow(clippy::too_many_arguments)]
++fn write_batch(
++    kind: Folder,
++    batch: &mut [WriteBatchItem],
++    batch_count: usize,
++    root: &std::path::Path,
++    cache: &RegionCache,
++    backend: Option<&dyn Backend>,
++    pending: &PendingWrites,
++    entity_records: &Mutex<HashSet<(i32, i32)>>,
++    outstanding: &Outstanding,
++) {
++    let prepared = prepare_write_batch(kind, batch, root, cache, backend, pending, outstanding);
++    run_persisted_callbacks(prepared.callbacks);
++    finish_write_batch(
++        kind,
++        batch,
++        batch_count,
++        &prepared.failed,
++        pending,
++        entity_records,
++        outstanding,
++    );
+ }
+ 
+ impl SaveDir {
+@@ -225,14 +433,57 @@
+             .store(false, Ordering::Relaxed);
+         drop(count);
+         let mut writer = self.writer.lock().map_err(|_| "writer poisoned")?;
+-        let writer = writer.get_or_insert_with(|| self.start_writer());
+         let chunks = if folder == Folder::Region {
+             batch.len()
+         } else {
+             0
+         };
+         self.outstanding.chunks.fetch_add(chunks, Ordering::Release);
+-        if writer.send.send((folder, batch)).is_err() {
++        if writer.is_none() {
++            match self.start_writer() {
++                Ok(started) => *writer = Some(started),
++                Err(error) => {
++                    warn_writer_fallback(&error);
++                    let mut batch = batch;
++                    let cache = match folder {
++                        Folder::Region => self.regions.as_ref(),
++                        Folder::Entities => self.entity_regions.as_ref(),
++                        Folder::Poi => self.poi_regions.as_ref(),
++                    };
++                    let prepared = prepare_write_batch(
++                        folder,
++                        &mut batch,
++                        &self.root,
++                        cache,
++                        self.backend.as_deref(),
++                        self.pending.as_ref(),
++                        self.outstanding.as_ref(),
++                    );
++                    // A completion callback may queue another save. Holding
++                    // the writer mutex through user code would deadlock that
++                    // re-entry when the fallback still owns the only lock.
++                    drop(writer);
++                    run_persisted_callbacks(prepared.callbacks);
++                    finish_write_batch(
++                        folder,
++                        &batch,
++                        1,
++                        &prepared.failed,
++                        self.pending.as_ref(),
++                        self.entity_records.as_ref(),
++                        self.outstanding.as_ref(),
++                    );
++                    return Ok(());
++                }
++            }
++        }
++        if writer
++            .as_ref()
++            .expect("writer initialized above")
++            .send
++            .send((folder, batch))
++            .is_err()
++        {
+             self.outstanding.chunks.fetch_sub(chunks, Ordering::Release);
+             *self
+                 .outstanding
+@@ -249,7 +500,11 @@
+         }
+         Ok(())
+     }
+-    fn start_writer(&self) -> Writer {
++    fn start_writer(&self) -> std::io::Result<Writer> {
++        #[cfg(test)]
++        if FAIL_NEXT_WRITER_SPAWN.with(|fail| fail.replace(false)) {
++            return Err(std::io::Error::other("injected writer spawn failure"));
++        }
+         let (send, receive) = mpsc::channel::<WriteBatch>();
+         let root = self.root.clone();
+         let (regions, entity_regions, poi_regions) = (
+@@ -296,137 +551,20 @@
+                     Folder::Entities => &entity_regions,
+                     Folder::Poi => &poi_regions,
+                 };
+-                let folder = kind.name();
+-                // Encoding can enter a mod, and a panic there must not end the thread: the batches
+-                // behind this one, and every `flush`, would wait for it forever. The batch fails.
+-                let batch_keys: Vec<(i32, i32)> = batch.iter().map(|(k, _, _, _)| *k).collect();
+-                let (record_keys, resolved_seqs, persisted, result) =
+-                    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+-                        let mut resolved = Vec::with_capacity(batch.len());
+-                        let mut resolved_seqs =
+-                            std::collections::HashSet::with_capacity(batch.len());
+-                        for (key, record, seq, _) in &batch {
+-                            // Producers can submit out of registration order. A missing entry
+-                            // means a newer write already finished, including a deletion.
+-                            let current = match pending.lock() {
+-                                Ok(pending) => pending
+-                                    .get(&(kind, key.0, key.1))
+-                                    .is_some_and(|p| p.0 == *seq),
+-                                Err(_) => {
+-                                    return (
+-                                        batch_keys.clone(),
+-                                        std::collections::HashSet::new(),
+-                                        Vec::new(),
+-                                        Err("pending writes poisoned".into()),
+-                                    );
+-                                }
+-                            };
+-                            if current
+-                                && let Some(record) =
+-                                    resolve_poi(&root, cache, backend.as_deref(), *key, record)
+-                            {
+-                                resolved.push((*key, record));
+-                                resolved_seqs.insert(*seq);
+-                            }
+-                        }
+-                        let records: Vec<_> = resolved.iter().map(|(k, r)| (*k, r)).collect();
+-                        let record_keys: Vec<(i32, i32)> =
+-                            records.iter().map(|(k, _)| *k).collect();
+-                        let (persisted, result) = write_region_records_kept(
+-                            &root,
+-                            cache,
+-                            folder,
+-                            backend.as_deref(),
+-                            &records,
+-                        );
+-                        (record_keys, resolved_seqs, persisted, result)
+-                    }))
+-                    .unwrap_or_else(|payload| {
+-                        let message = payload
+-                            .downcast_ref::<&str>()
+-                            .map(|s| (*s).to_owned())
+-                            .or_else(|| payload.downcast_ref::<String>().cloned())
+-                            .unwrap_or_default();
+-                        (
+-                            batch_keys.clone(),
+-                            std::collections::HashSet::new(),
+-                            Vec::new(),
+-                            Err(format!("the region writer panicked: {message}").into()),
+-                        )
+-                    });
+-                // The records of the batch that did not reach the disk: a record
+-                // that cannot be encoded or written leaves the batch's others written.
+-                let persisted: std::collections::HashSet<(i32, i32)> =
+-                    persisted.into_iter().collect();
+-                let failed: std::collections::HashSet<(i32, i32)> = record_keys
+-                    .into_iter()
+-                    .filter(|k| !persisted.contains(k))
+-                    .collect();
+-                if let Err(e) = &result {
+-                    let message = format!("failed to write {folder} files: {e}");
+-                    if backend
+-                        .as_deref()
+-                        .and_then(Backend::storage_failure)
+-                        .is_none()
+-                    {
+-                        log::warn!("Horizon: {message}");
+-                        // `reportChunkSaveFailure` for each chunk that was not written.
+-                        for (k, _, _, _) in batch.iter().filter(|(k, _, _, _)| failed.contains(k)) {
+-                            crate::chunk_io::report_save_failure(&root, k.0, k.1, e);
+-                        }
+-                    }
+-                    *outstanding.error.lock().unwrap() = Some(message);
+-                }
+-                // Fire completion callbacks only for current records that actually reached disk,
+-                // before clearing `pending` or signalling `flush()`, so callers waiting on
+-                // durability or checking `has_pending_region_write` observe their effects.
+-                for (k, _, seq, on_persisted) in &mut batch {
+-                    if resolved_seqs.contains(seq)
+-                        && persisted.contains(k)
+-                        && let Some(callback) = on_persisted.take()
+-                        && let Err(payload) =
+-                            std::panic::catch_unwind(std::panic::AssertUnwindSafe(callback))
+-                    {
+-                        let message = payload
+-                            .downcast_ref::<&str>()
+-                            .map(|s| (*s).to_owned())
+-                            .or_else(|| payload.downcast_ref::<String>().cloned())
+-                            .unwrap_or_default();
+-                        log::warn!("Horizon: region write completion callback panicked: {message}");
+-                    }
+-                }
+-                // Keep failed snapshots readable; never report them as durable.
+-                if let Ok(mut pending) = pending.lock() {
+-                    let mut entity_records = (kind == Folder::Entities).then(|| {
+-                        entity_records
+-                            .lock()
+-                            .unwrap_or_else(std::sync::PoisonError::into_inner)
+-                    });
+-                    for (k, record, seq, _) in &batch {
+-                        if failed.contains(k) {
+-                            continue;
+-                        }
+-                        if pending.get(&(kind, k.0, k.1)).is_some_and(|p| p.0 == *seq) {
+-                            pending.remove(&(kind, k.0, k.1));
+-                            if matches!(record, Record::Delete)
+-                                && let Some(records) = entity_records.as_mut()
+-                            {
+-                                records.remove(k);
+-                            }
+-                        }
+-                    }
+-                }
+-                if kind == Folder::Region {
+-                    outstanding.chunks.fetch_sub(batch.len(), Ordering::Release);
+-                }
+-                if let Ok(mut count) = outstanding.count.lock() {
+-                    *count -= batch_count;
+-                    outstanding.done.notify_all();
+-                }
+-            }
+-        })
+-        .expect("spawn region writer");
+-        Writer { send, thread }
++                write_batch(
++                    kind,
++                    &mut batch,
++                    batch_count,
++                    &root,
++                    cache,
++                    backend.as_deref(),
++                    &pending,
++                    &entity_records,
++                    &outstanding,
++                );
++            }
++        })?;
++        Ok(Writer { send, thread })
+     }
+     /// Wait until every queued write is on disk.
+     pub fn flush(&self) -> Result<()> {
+diff --git a/crates/horizon-client/src/vanillagen/lod.rs b/crates/horizon-client/src/vanillagen/lod.rs
+--- a/crates/horizon-client/src/vanillagen/lod.rs
++++ b/crates/horizon-client/src/vanillagen/lod.rs
+@@ -97,9 +97,30 @@
+         // the threads, rounded up (a 4-thread machine's one thread left idle
+         // time while the far trees and structures came in).
+         let count = horizon_threads::worker_count().div_ceil(3).clamp(1, 12);
+-        let threads = (0..count)
+-            .map(|_| Self::spawn(terrain.clone(), shared.clone(), tx.clone(), background))
+-            .collect();
++        let mut threads = Vec::with_capacity(count);
++        let mut failed = None;
++        for _ in 0..count {
++            match Self::spawn(terrain.clone(), shared.clone(), tx.clone(), background) {
++                Ok(thread) => threads.push(thread),
++                Err(error) => {
++                    failed = Some(error);
++                    break;
++                }
++            }
++        }
++        if let Some(error) = failed {
++            if threads.is_empty() {
++                log::warn!(
++                    "Horizon: no far decoration worker could start ({error}); far detail stays off"
++                );
++            } else {
++                log::warn!(
++                    "Horizon: started {} of {count} far decoration workers ({error}); continuing \
++                     with the available workers",
++                    threads.len()
++                );
++            }
++        }
+         Self {
+             shared,
+             results,
+@@ -111,7 +132,7 @@
+         worker: Arc<Shared>,
+         tx: mpsc::Sender<LodDetail>,
+         background: bool,
+-    ) -> thread::JoinHandle<()> {
++    ) -> std::io::Result<thread::JoinHandle<()>> {
+         horizon_guest_stack::builder()
+             .name("Far decoration".into())
+             .spawn(move || {
+@@ -185,10 +206,9 @@
+                     }
+                 }
+             })
+-            .expect("far decoration worker")
+     }
+     fn request(&self, chunks: &[(i32, i32)], center: [i32; 2]) {
+-        if self.shared.stop.load(Ordering::Relaxed) {
++        if self.threads.is_empty() || self.shared.stop.load(Ordering::Relaxed) {
+             return;
+         }
+         self.shared.requests.lock().unwrap().ask(chunks, center);
+diff --git a/crates/horizon-threads/src/ios_memory.rs b/crates/horizon-threads/src/ios_memory.rs
+--- a/crates/horizon-threads/src/ios_memory.rs
++++ b/crates/horizon-threads/src/ios_memory.rs
+@@ -166,11 +166,22 @@
+     let mut recovery = RECOVERY.lock().unwrap_or_else(|e| e.into_inner());
+     *recovery = Recovery { floor, stable: None };
+     LEVEL.store(level, Ordering::Relaxed);
++    RELIEF_LEVEL.store(0, Ordering::Relaxed);
++    *LAST_RELIEF_SIGNAL
++        .lock()
++        .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+     LAST.set(None);
++    if level > 0 {
++        signal_relief(level, true, Instant::now());
++    }
+     eprintln!("Horizon: iOS terrain: physical={physical} limit={limit} available={available} MiB {:?}", budget());
+ }
+ 
+ static LAST_WARNING: std::sync::Mutex<Option<Instant>> = std::sync::Mutex::new(None);
++/// Pending request for the renderer and world to give back optional caches.
++/// Coalesced to one byte so polling stays an atomic load in steady state.
++static RELIEF_LEVEL: AtomicU8 = AtomicU8::new(0);
++static LAST_RELIEF_SIGNAL: std::sync::Mutex<Option<Instant>> = std::sync::Mutex::new(None);
+ 
+ pub fn recent_warning() -> bool {
+     LAST_WARNING.lock().map_or(true, |last| {
+@@ -178,12 +189,59 @@
+     })
+ }
+ 
++fn relief_interval(level: u8) -> Duration {
++    match level {
++        1 => Duration::from_secs(12),
++        2 => Duration::from_secs(6),
++        _ => Duration::from_secs(3),
++    }
++}
++
++fn relief_due(last: Option<Instant>, now: Instant, level: u8) -> bool {
++    last.is_none_or(|last| now.saturating_duration_since(last) >= relief_interval(level))
++}
++
++fn signal_relief(level: u8, force: bool, now: Instant) {
++    if level == 0 {
++        return;
++    }
++    let mut last = LAST_RELIEF_SIGNAL
++        .lock()
++        .unwrap_or_else(std::sync::PoisonError::into_inner);
++    if !force && !relief_due(*last, now, level) {
++        return;
++    }
++    RELIEF_LEVEL.fetch_max(level, Ordering::AcqRel);
++    *last = Some(now);
++}
++
++/// Whether optional caches should be released now. A UIKit warning and every
++/// pressure escalation request immediately; sustained pressure repeats at a
++/// bounded interval without making every frame do relief work.
++pub fn take_relief_request() -> Option<u8> {
++    let level = RELIEF_LEVEL.swap(0, Ordering::AcqRel);
++    (level != 0).then_some(level)
++}
++
+ #[cfg(test)]
+ #[test]
+ fn repeated_warning_blocks_resolution_probes() {
+     poll(true);
++    assert!(take_relief_request().is_some());
+     poll(true);
++    assert!(take_relief_request().is_some());
+     assert!(recent_warning());
++}
++
++#[cfg(test)]
++#[test]
++fn sustained_pressure_relief_is_rate_limited() {
++    let now = Instant::now();
++    assert!(relief_due(None, now, 1));
++    assert!(!relief_due(Some(now), now + Duration::from_secs(5), 1));
++    assert!(relief_due(Some(now), now + Duration::from_secs(12), 1));
++    assert!(!relief_due(Some(now), now + Duration::from_secs(2), 3));
++    assert!(relief_due(Some(now), now + Duration::from_secs(3), 3));
+ }
+ /// Streaming reads the new queue budget directly on its next scheduling pass.
+ pub fn poll(warning: bool) {
+@@ -192,6 +250,7 @@
+         if let Ok(mut last) = LAST_WARNING.lock() {
+             *last = Some(now);
+         }
++        signal_relief(3, true, now);
+     }
+     if !warning && LAST.get().is_some_and(|t| now.duration_since(t) < Duration::from_millis(500)) {
+         return;
+@@ -211,6 +270,7 @@
+     if new != old || (state >> 2 != 0 && available >= [960, 704, 448, 0][old as usize] && !hold) {
+         LEVEL.store(transition(state, new), Ordering::Relaxed);
+     }
++    signal_relief(new, new > old, now);
+     if old == new {
+         return;
+     }
+diff --git a/crates/horizon-threads/src/jobs.rs b/crates/horizon-threads/src/jobs.rs
+--- a/crates/horizon-threads/src/jobs.rs
++++ b/crates/horizon-threads/src/jobs.rs
+@@ -335,7 +335,8 @@
+ impl Pool {
+     /// A pool of up to `threads` workers named `name-<i>`, started as work
+     /// needs them. A worker the system refuses to start leaves the work to the
+-    /// others; a pool none of whose first workers starts panics.
++    /// others. If none can start during a memory or process-limit spike, later
++    /// notifications retry instead of aborting the process.
+     pub fn new(threads: usize, name: &str) -> Self {
+         Self::with_idle_release(threads, name, IDLE_RELEASE)
+     }
+@@ -431,10 +432,11 @@
+                 last_error = Some(error);
+             }
+         }
+-        assert!(
+-            inner.live.load(Ordering::SeqCst) > 0,
+-            "GuestWorkerUnavailable: no job worker could start: {last_error:?}"
+-        );
++        if inner.live.load(Ordering::SeqCst) == 0 {
++            eprintln!(
++                "Horizon: no job worker could start ({last_error:?}); queued work will retry"
++            );
++        }
+         Self { inner }
+     }
+ 
+@@ -1038,18 +1040,39 @@
+ 
+ #[cfg(test)]
+ mod tests {
+-    #[test]
+-    #[should_panic(expected = "GuestWorkerUnavailable")]
+-    fn all_worker_spawn_failures_refuse_the_pool() {
+-        super::Pool::with_spawner(2, super::IDLE_RELEASE, super::IDLE_RETIRE, |_, _| {
+-            Err(std::io::Error::other("injected stack reservation refusal"))
+-        });
+-    }
+-
+     use super::*;
+     use std::collections::VecDeque;
+     use std::sync::mpsc;
+     use std::time::Instant;
++
++    #[test]
++    fn failed_worker_spawn_is_retried_without_aborting() {
++        let allow = Arc::new(AtomicBool::new(false));
++        let spawner_allow = allow.clone();
++        let attempts = Arc::new(AtomicUsize::new(0));
++        let spawner_attempts = attempts.clone();
++        let pool = Pool::with_spawner(2, IDLE_RELEASE, IDLE_RETIRE, move |inner, worker| {
++            spawner_attempts.fetch_add(1, Ordering::Relaxed);
++            if !spawner_allow.load(Ordering::Acquire) {
++                return Err(std::io::Error::other("injected stack reservation refusal"));
++            }
++            std::thread::Builder::new()
++                .name(format!("retry-worker-{worker}"))
++                .spawn(move || work(&inner, worker))
++                .map(|_| ())
++        });
++        assert_eq!(pool.stats().live, 0);
++
++        let (tx, rx) = mpsc::channel();
++        let reg = pool.register(fixed(&[(Rank::new(Class::Near, 0), "job")], tx));
++        assert_eq!(pool.stats().live, 0);
++        assert!(attempts.load(Ordering::Relaxed) >= 2);
++
++        allow.store(true, Ordering::Release);
++        reg.notify();
++        assert_eq!(rx.recv_timeout(Duration::from_secs(10)).unwrap(), "job");
++        assert!(pool.stats().live > 0);
++    }
+ 
+     /// Jobs with fixed ranks; each records its name when it runs.
+     struct Fixed {
