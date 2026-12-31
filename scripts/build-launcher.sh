@@ -303,6 +303,7 @@ sources = [
     root / "patches/nclr-high-load-stability.patch",
     root / "patches/nclr-block-entity-quad-batch.patch",
     root / "patches/nclr-spear-swing.patch",
+    root / "patches/nclr-wasm-declarative-grid-biome-mapper.patch",
     root / "patches/nclr-legacy-world-compat.patch",
     root / "patches/nclr-shader-disk.patch",
     root / "patches/nclr-metal-archive.patch",
@@ -314,6 +315,7 @@ sources = [
     root / "patches/nclr-farm-parity.patch",
     root / "patches/nclr-verifier-registration.patch",
     root / "patches/nclr-mob-shear-tool-api.patch",
+    root / "patches/nclr-fabric-datapack-compat.patch",
     root / "patches/fabric-placement-models.patch", root / "port/hzr-fabric/inheritance.rs",
 ]
 with zipfile.ZipFile(ipa) as archive:

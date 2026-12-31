@@ -50,6 +50,13 @@ def check(engine):
                 dict(id=2117, owner="ClientHost", method="utc_offset_at"),
             ]),
         ])
+    # Keep the numeric quad batch call and the mapper distinct on older and newer SDKs.
+    if len(contract["imports"]) > 2118:
+        checks.append(("imports 0..2118", digest(contract["imports"][:2119]),
+                       "8df23eb56895dcde3f6ac483903ef5df311b2a31ab98f64fbfca47b7b7e61c9d"))
+    if len(contract["imports"]) > 2119:
+        checks.append(("grid biome mapper", contract["imports"][2119],
+                       dict(id=2119, owner="Host", method="register_declarative_biome_mapper")))
     methods = ("open", "poll", "seek", "analyze", "pause", "volume", "stop")
     for i, suffix in enumerate(methods, 1459):
         checks.append((suffix, contract["imports"][i], dict(id=i, owner="ClientHost", method="audio_" + suffix)))

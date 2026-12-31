@@ -156,6 +156,8 @@ overlays=(
     nclr-high-load-stability
     nclr-block-entity-quad-batch
     nclr-spear-swing
+    nclr-wasm-declarative-grid-biome-mapper
+    nclr-fabric-datapack-compat
     fabric-server-runtime
 )
 

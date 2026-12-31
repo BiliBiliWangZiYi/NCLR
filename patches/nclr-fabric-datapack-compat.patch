@@ -1,0 +1,220 @@
+diff --git a/crates/horizon-mod-package/src/content.rs b/crates/horizon-mod-package/src/content.rs
+--- a/crates/horizon-mod-package/src/content.rs
++++ b/crates/horizon-mod-package/src/content.rs
+@@ -101,6 +101,16 @@
+     // tags and atlases, and to the convention tags mods share.
+     let shared = matches!(namespace, "minecraft" | "c");
+     let atlas = top == "assets" && namespace == "minecraft" && rest.starts_with("atlases/");
++    let data_pack_overlay = top == "assets"
++        && namespace == "minecraft"
++        && matches!(
++            manifest.properties.get("fabric_data_pack"),
++            Some(crate::manifest::Property::Boolean(true))
++        )
++        && (rest.starts_with("font/")
++            || rest.starts_with("items/")
++            || rest.starts_with("models/item/")
++            || rest.starts_with("textures/"));
+     // The blocks each job's villagers also work at, which the villager brain reads: one
+     // `<job>.json` per job, nothing deeper; the rest of the `horizon` namespace stays the game's.
+     let villager_poi = top == "data"
+@@ -119,6 +129,7 @@
+     let allowed = owned
+         || (top == "data" && shared && rest.starts_with("tags/"))
+         || atlas
++        || data_pack_overlay
+         || villager_poi
+         || golem_heads;
+     if !allowed {
+@@ -1680,11 +1691,17 @@
+         // Audited profiles use "(Fabric 26.3)" and supply local declarations.
+         let jar_assets_only = crate::mod_list::jar_profile(manifest)
+             && manifest.name.ends_with(" (Fabric JAR)");
++        let data_pack = matches!(
++            manifest.properties.get("fabric_data_pack"),
++            Some(crate::manifest::Property::Boolean(true))
++        );
+         if jar_assets_only {
+             for name in &files {
+                 check_namespace(name, manifest)?;
+             }
+-            files.retain(|name| name.starts_with("assets/"));
++            files.retain(|name| {
++                name.starts_with("assets/") || (data_pack && name.starts_with("data/"))
++            });
+         }
+         let mut content = Content {
+             source,
+diff --git a/crates/horizon-client/src/advancements.rs b/crates/horizon-client/src/advancements.rs
+--- a/crates/horizon-client/src/advancements.rs
++++ b/crates/horizon-client/src/advancements.rs
+@@ -771,6 +771,10 @@
+     fn dimension(&self) -> &str;
+     /// Effective rain/thunder booleans, including the level's dimension rules.
+     fn weather(&self) -> (bool, bool);
++    /// The dimension's day time (`Level.getDayTime`) for `time_check`.
++    fn day_time(&self) -> Option<i64> {
++        None
++    }
+     fn biome(&self, pos: [i32; 3]) -> String;
+     /// Evaluate `f` with the biome id at `pos` without forcing a `String` allocation.
+     fn check_biome(&self, pos: [i32; 3], f: &mut dyn FnMut(&str) -> bool) -> bool {
+@@ -2229,6 +2233,17 @@
+                     v["raining"].as_bool().is_none_or(|r| r == rain)
+                         && v["thundering"].as_bool().is_none_or(|t| t == thunder)
+                 }
++                "minecraft:time_check" => {
++                    let Some(now) = w.day_time() else {
++                        return false;
++                    };
++                    let value = match v.get("period").and_then(Value::as_i64) {
++                        Some(period) if period > 0 => now.rem_euclid(period),
++                        Some(_) => return false,
++                        None => now,
++                    };
++                    range_i(&v["value"], value)
++                }
+                 _ => false,
+             }
+         }
+diff --git a/crates/horizon-client/src/advancements/tests.rs b/crates/horizon-client/src/advancements/tests.rs
+--- a/crates/horizon-client/src/advancements/tests.rs
++++ b/crates/horizon-client/src/advancements/tests.rs
+@@ -2744,3 +2744,63 @@
+     assert!(progress.done(a));
+     assert_eq!(progress.counts(a), (1, 1));
+ }
++
++struct DayTime(i64);
++impl World for DayTime {
++    fn dimension(&self) -> &str {
++        "minecraft:overworld"
++    }
++    fn weather(&self) -> (bool, bool) {
++        (false, false)
++    }
++    fn day_time(&self) -> Option<i64> {
++        Some(self.0)
++    }
++    fn biome(&self, _: [i32; 3]) -> String {
++        "minecraft:plains".into()
++    }
++    fn structures(&self, _: [i32; 3]) -> Vec<String> {
++        Vec::new()
++    }
++    fn block(&self, _: [i32; 3]) -> (String, BTreeMap<String, String>) {
++        ("minecraft:stone".into(), BTreeMap::new())
++    }
++    fn fluid(&self, _: [i32; 3]) -> Option<String> {
++        None
++    }
++    fn can_see_sky(&self, _: [i32; 3]) -> bool {
++        true
++    }
++    fn light(&self, _: [i32; 3]) -> i32 {
++        15
++    }
++    fn smokey(&self, _: [i32; 3]) -> bool {
++        false
++    }
++    fn in_tag(&self, _: &str, _: &str, _: &str) -> bool {
++        false
++    }
++}
++
++#[test]
++fn time_check_wraps_the_day_time_by_its_period() {
++    let ctx = Entities {
++        this: None,
++        origin: [0.0; 3],
++        tool: None,
++        block_pos: None,
++    };
++    let daytime = serde_json::json!({
++        "condition": "minecraft:time_check",
++        "value": {"min": 0, "max": 12000},
++        "period": 24000
++    });
++    assert!(conditions(&daytime, &ctx, &DayTime(6000)));
++    assert!(conditions(&daytime, &ctx, &DayTime(12000)));
++    assert!(!conditions(&daytime, &ctx, &DayTime(18000)));
++    let exact = serde_json::json!({
++        "type": "minecraft:time_check", "value": 6, "period": 10
++    });
++    assert!(conditions(&exact, &ctx, &DayTime(16)));
++    assert!(!conditions(&exact, &ctx, &DayTime(15)));
++}
+diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
+--- a/crates/horizon-client/src/game.rs
++++ b/crates/horizon-client/src/game.rs
+@@ -8306,6 +8306,16 @@
+                     ),
+                 );
+                 map.insert("Air".into(), horizon_core::nbt::Tag::Short(p.air as i16));
++                // Entity.saveWithoutId stores the live hurt counter. The
++                // player_extra snapshot is otherwise only refreshed on load,
++                // so a `nbt={HurtTime:9s}` selector never matched a hit player.
++                map.insert(
++                    "HurtTime".into(),
++                    horizon_core::nbt::Tag::Short(
++                        p.health.hurt.hurt_time.clamp(i32::from(i16::MIN), i32::from(i16::MAX))
++                            as i16,
++                    ),
++                );
+                 // Entity.saveWithoutId: the `Invulnerable` flag always, its
+                 // `invulnerable_time` window only while open, like a mob's
+                 // save (arismoko/horizon#916).
+diff --git a/crates/horizon-client/src/game/interface/advancements/mod.rs b/crates/horizon-client/src/game/interface/advancements/mod.rs
+--- a/crates/horizon-client/src/game/interface/advancements/mod.rs
++++ b/crates/horizon-client/src/game/interface/advancements/mod.rs
+@@ -309,6 +309,9 @@
+         let (rain, thunder) = self.0.weather_levels(1.0);
+         (f64::from(rain) > 0.2, f64::from(thunder) > 0.9)
+     }
++    fn day_time(&self) -> Option<i64> {
++        Some(self.0.view_day_time())
++    }
+     fn biome(&self, p: [i32; 3]) -> String {
+         self.0
+             .world
+@@ -457,6 +460,9 @@
+     }
+     fn weather(&self) -> (bool, bool) {
+         View(self.game).weather()
++    }
++    fn day_time(&self) -> Option<i64> {
++        Some(self.game.view_day_time())
+     }
+     fn biome(&self, p: [i32; 3]) -> String {
+         self.biome_str(p).to_owned()
+diff --git a/crates/horizon-client/src/game/administration/commands/attribute_missing_tests.rs b/crates/horizon-client/src/game/administration/commands/attribute_missing_tests.rs
+--- a/crates/horizon-client/src/game/administration/commands/attribute_missing_tests.rs
++++ b/crates/horizon-client/src/game/administration/commands/attribute_missing_tests.rs
+@@ -85,6 +85,27 @@
+ 
+ #[test]
+ #[ignore = "daily"]
++fn hurt_time_selector_reads_the_live_player_counter() {
++    let mut resources = None;
++    let mut game = game(&mut resources);
++    assert!(game.run_command("scoreboard objectives add hurt_test dummy"));
++    game.player.as_mut().unwrap().health.hurt.hurt_time = 9;
++    game.sync_level();
++    assert!(game.run_command(
++        "execute as @a[nbt={HurtTime:9s}] run scoreboard players add @s hurt_test 1"
++    ));
++    assert!(game.run_command(
++        "execute as @a[nbt={HurtTime:8s}] run scoreboard players add @s hurt_test 1"
++    ));
++    let (_, said) = run(&mut game, "scoreboard players get @s hurt_test");
++    assert!(
++        said.iter().any(|line| line.contains("has 1")),
++        "only the live HurtTime=9 selector should match: {said:?}"
++    );
++}
++
++#[test]
++#[ignore = "daily"]
+ fn modifier_remove_on_an_attribute_the_player_lacks_is_the_no_attribute_error() {
+     let mut resources = None;
+     let mut game = game(&mut resources);

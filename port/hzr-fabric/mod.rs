@@ -554,6 +554,18 @@ fn convert_generic_with_vanilla(
         None
     };
     let mut sources = nested::archives(jar, &children, MAX_ENTRIES)?;
+    // A class-less 1.21.1 archive is a data/resource-pack mod (for example a
+    // datapack packaged with Fabric's resource loader). It is safe to keep its
+    // Minecraft-namespace asset overlay and its passive data files. Archives
+    // with executable classes keep the stricter shared-namespace boundary.
+    let data_pack_candidate = profile == JavaProfile::V1_21_1
+        && sources
+            .iter()
+            .all(|archive| {
+                archive
+                    .file_names()
+                    .all(|name| name.is_ok_and(|name| !name.ends_with(".class")))
+            });
     let mut mixins = BTreeMap::new();
     let mut mixin_budget = 2 * 1024 * 1024;
     let mut complete = profile == JavaProfile::V1_21_1;
@@ -643,7 +655,7 @@ fn convert_generic_with_vanilla(
             let ns = parts.next().unwrap_or("");
             let rest = parts.next().unwrap_or("");
             if is_shared_namespace(ns) {
-                if !shared_path_allowed(top, ns, rest) {
+                if !shared_path_allowed(top, ns, rest, data_pack_candidate) {
                     continue;
                 }
             } else if !valid_generic_namespace(ns) {
@@ -700,6 +712,8 @@ fn convert_generic_with_vanilla(
         return Err("Fabric JAR uses too many resource namespaces".into());
     }
     let namespaces: Vec<String> = namespaces.into_iter().collect();
+    let data_pack = data_pack_candidate
+        && candidates.iter().any(|resource| resource.name.starts_with("data/"));
 
     let display = format!(
         "{} (Fabric JAR)",
@@ -718,6 +732,9 @@ fn convert_generic_with_vanilla(
             "namespaces = {}\n",
             serde_json::to_string(&namespaces).map_err(|e| e.to_string())?
         ));
+    }
+    if data_pack {
+        manifest.push_str("\n[properties]\nfabric_data_pack = true\n");
     }
 
     let mut out = ZipWriter::new(Cursor::new(Vec::new()));
@@ -980,7 +997,14 @@ fn convert_generic_with_vanilla(
         if data.len() as u64 != resource.size || data.len() as u64 > MAX_FILE {
             continue;
         }
-        let output = data;
+        let output = if data_pack
+            && let Some((_, rest)) = resource.name.strip_prefix("data/").and_then(|p| p.split_once('/'))
+            && rest.starts_with("loot_table/")
+        {
+            upgrade_legacy_loot(&data).unwrap_or_else(|| data.clone())
+        } else {
+            data
+        };
         if horizon_mod_package::content::check_bytes(&resource.name, &output).is_err() {
             continue;
         }
@@ -1485,11 +1509,18 @@ fn valid_generic_namespace(namespace: &str) -> bool {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn shared_path_allowed(top: &str, namespace: &str, rest: &str) -> bool {
+fn shared_path_allowed(top: &str, namespace: &str, rest: &str, data_pack: bool) -> bool {
     match namespace {
         "minecraft" | "c" => {
             (top == "data" && rest.starts_with("tags/"))
-                || (namespace == "minecraft" && top == "assets" && rest.starts_with("atlases/"))
+                || (namespace == "minecraft"
+                    && top == "assets"
+                    && (rest.starts_with("atlases/")
+                        || (data_pack
+                            && (rest.starts_with("font/")
+                                || rest.starts_with("items/")
+                                || rest.starts_with("models/item/")
+                                || rest.starts_with("textures/")))))
         }
         "horizon" => {
             top == "data"
@@ -1506,6 +1537,45 @@ fn shared_path_allowed(top: &str, namespace: &str, rest: &str) -> bool {
         }
         _ => false,
     }
+}
+
+/// NCLR's loot engine reads the modern (`modifier` / `type`) data shape,
+/// while 1.21.1 datapacks still ship `functions` / `function`. Normalizing the
+/// passive data at import keeps the host evaluator single-schema.
+#[cfg(not(target_arch = "wasm32"))]
+fn upgrade_legacy_loot(data: &[u8]) -> Option<Vec<u8>> {
+    fn rename_functions(value: &mut serde_json::Value) {
+        if let Some(object) = value.as_object_mut() {
+            if let Some(function) = object.remove("function") {
+                object.entry("type").or_insert(function);
+            }
+            for child in object.values_mut() {
+                rename_functions(child);
+            }
+        } else if let Some(array) = value.as_array_mut() {
+            for child in array {
+                rename_functions(child);
+            }
+        }
+    }
+    fn rewrite(value: &mut serde_json::Value) {
+        if let Some(object) = value.as_object_mut() {
+            if let Some(mut functions) = object.remove("functions") {
+                rename_functions(&mut functions);
+                object.entry("modifier").or_insert(functions);
+            }
+            for child in object.values_mut() {
+                rewrite(child);
+            }
+        } else if let Some(array) = value.as_array_mut() {
+            for child in array {
+                rewrite(child);
+            }
+        }
+    }
+    let mut value: serde_json::Value = serde_json::from_slice(data).ok()?;
+    rewrite(&mut value);
+    serde_json::to_vec(&value).ok()
 }
 
 mod adapt;
@@ -2028,6 +2098,63 @@ line","version":"1","jars":[{"file":"c.jar"}]}"#),
                 "horizon-mod.toml",
             ]
         );
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn classless_121_datapack_keeps_passive_data_and_safe_vanilla_assets() {
+        use std::io::Read;
+        use horizon_mod_package::mod_list::JavaProfile::V1_21_1;
+        let jar = make_jar(&[
+            (
+                "fabric.mod.json",
+                br#"{"id":"demo_pack","version":"1","depends":{"fabric-resource-loader-v0":"*"}}"#,
+            ),
+            ("data/demo_pack/function/tick.mcfunction", b"say hi"),
+            (
+                "data/demo_pack/loot_table/chest.json",
+                br#"{"pools":[{"entries":[{"type":"minecraft:item","name":"minecraft:diamond","functions":[{"function":"minecraft:set_count","count":2}]}]}]}"#,
+            ),
+            (
+                "data/minecraft/tags/function/tick.json",
+                br#"{"values":["demo_pack:tick"]}"#,
+            ),
+            ("assets/minecraft/font/default.json", b"{}"),
+            ("assets/minecraft/items/icon.json", b"{}"),
+            ("assets/minecraft/models/item/icon.json", b"{}"),
+            ("assets/minecraft/textures/item/icon.png", b"\x89PNG\r\n\x1a\n"),
+            ("assets/minecraft/lang/en_us.json", b"{}"),
+        ]);
+        let (_, package) = convert_generic(&jar, V1_21_1).unwrap();
+        let names = package_names(&package);
+        for expected in [
+            "data/demo_pack/function/tick.mcfunction",
+            "data/demo_pack/loot_table/chest.json",
+            "data/minecraft/tags/function/tick.json",
+            "assets/minecraft/font/default.json",
+            "assets/minecraft/items/icon.json",
+            "assets/minecraft/models/item/icon.json",
+            "assets/minecraft/textures/item/icon.png",
+        ] {
+            assert!(names.contains(&expected.to_owned()), "missing {expected}");
+        }
+        assert!(!names.contains(&"assets/minecraft/lang/en_us.json".to_owned()));
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(package)).unwrap();
+        let mut read = |name: &str| {
+            let mut bytes = Vec::new();
+            archive.by_name(name).unwrap().read_to_end(&mut bytes).unwrap();
+            bytes
+        };
+        assert!(String::from_utf8(read("horizon-mod.toml"))
+            .unwrap()
+            .contains("fabric_data_pack = true"));
+        let loot: serde_json::Value = serde_json::from_slice(
+            &read("data/demo_pack/loot_table/chest.json"),
+        )
+        .unwrap();
+        let entry = &loot["pools"][0]["entries"][0];
+        assert_eq!(entry["modifier"][0]["type"], "minecraft:set_count");
+        assert!(entry.get("functions").is_none());
     }
 
     #[cfg(not(target_arch = "wasm32"))]
