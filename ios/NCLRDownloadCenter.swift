@@ -350,6 +350,68 @@ private enum NCLRResourceParsing {
     }
 }
 
+// The community translates its own public projects. Only send an ID and revision,
+// never the search query, author bio or arbitrary text from another source.
+private enum NCLRModTranslation {
+    enum Field: String { case summary, description }
+    static let preference = "NCLRDownloadCenterAutoTranslate"
+    static let defaultEnabled = true
+    static let cache: NSCache<NSURL, NSDictionary> = {
+        let cache = NSCache<NSURL, NSDictionary>()
+        cache.countLimit = 128
+        cache.totalCostLimit = 2 * 1024 * 1024
+        return cache
+    }()
+
+    static func endpoint(_ project: NCLRResource, field: Field) -> URL? {
+        guard project.kind == .mods, UUID(uuidString: project.id) != nil,
+              let url = NCLRResourceParsing.communityURL("translations/\(project.id)/zh/\(field.rawValue)"),
+              var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+        if let revision = project.updatedAt {
+            components.queryItems = [URLQueryItem(name: "v", value: revision)]
+        }
+        return components.url
+    }
+
+    static func needsTranslation(_ text: String, field: Field) -> Bool {
+        let range = NSRange(text.startIndex..., in: text)
+        // The server evaluates Markdown prose nodes individually.
+        if field == .description { return words.firstMatch(in: text, range: range) != nil }
+        let summary = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard summary.range(of: "^https?://", options: [.regularExpression, .caseInsensitive]) == nil else { return false }
+        return words.numberOfMatches(in: text, range: range) * 2 > han.numberOfMatches(in: text, range: range)
+    }
+
+    private static let words = try! NSRegularExpression(pattern: "[A-Za-z]{2,}")
+    private static let han = try! NSRegularExpression(pattern: #"\p{Han}"#)
+
+    static func entries(for url: URL) async throws -> [String: String] {
+        if let cached = cache.object(forKey: url as NSURL) as? [String: String] { return cached }
+        // Skip rows that disappear during a fast scroll or a search update.
+        try await Task.sleep(nanoseconds: 160_000_000)
+        try Task.checkCancellation()
+        let raw = try await NCLRHTTPClient.get(url, source: .community)
+        try Task.checkCancellation()
+        guard let pairs = NCLRResourceParsing.object(raw)?["entries"] as? [[String]] else {
+            throw NCLRAPIError.invalidResponse
+        }
+        var values: [String: String] = [:]
+        var cost = 0
+        for pair in pairs where pair.count == 2 {
+            let original = pair[0], translated = pair[1]
+            guard !original.isEmpty, !translated.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  original != translated else { continue }
+            values[original] = translated
+            cost += original.utf8.count + translated.utf8.count
+        }
+        // An upstream failure can be returned as the original text. Allow retries.
+        if !values.isEmpty, values.count == pairs.count, url.query != nil {
+            cache.setObject(values as NSDictionary, forKey: url as NSURL, cost: cost)
+        }
+        return values
+    }
+}
+
 // The website displays titleAuthor, but /mods/user/... is always keyed by username.
 // Free-form credits in authors are not community accounts.
 private struct NCLRCommunityMember: Identifiable, Hashable {
@@ -574,7 +636,8 @@ private final class NCLRCommunityProvider: NCLRResourceProvider {
             NCLRResourceParsing.url(value) ?? NCLRResourceParsing.communityMediaURL(value)
         }
         let detailsResource = NCLRResource(
-            id: resource.id, slug: resource.slug, kind: .mods,
+            // Deep links can use a slug. Translations require the canonical project ID.
+            id: NCLRResourceParsing.string(project["id"]) ?? resource.id, slug: resource.slug, kind: .mods,
             name: NCLRResourceParsing.string(project["name"]) ?? resource.name,
             summary: NCLRResourceParsing.string(project["summary"]) ?? resource.summary,
             author: NCLRResourceParsing.string(project["titleAuthor"]) ?? NCLRResourceParsing.string(project["username"])
@@ -2309,11 +2372,112 @@ final class NCLRDownloadCenterController: UIViewController {
     }
 }
 
+// The download center hosts a UIKit button in both the navigation bar and search row.
+private struct NCLRTranslationControl: UIViewRepresentable {
+    let palette: NCLRAccountPalette
+    var inline = false
+    @AppStorage(NCLRModTranslation.preference) private var enabled = NCLRModTranslation.defaultEnabled
+
+    func makeUIView(context: Context) -> NCLRTranslationButton {
+        let button = NCLRTranslationButton(type: .custom)
+        button.accessibilityLabel = "自动翻译"
+        button.addTarget(button, action: #selector(NCLRTranslationButton.toggleTranslation), for: .primaryActionTriggered)
+        return button
+    }
+
+    func updateUIView(_ button: NCLRTranslationButton, context: Context) {
+        button.apply(enabled: enabled, inline: inline, accent: UIColor(palette.accent),
+                     foreground: UIColor(palette.foreground), surface: palette.surfaceColor)
+    }
+}
+
+private final class NCLRTranslationButton: UIButton {
+    @objc func toggleTranslation() {
+        // A retained toolbar can outlive its original view binding. Read the
+        // shared preference at tap time, including changes made on other pages.
+        let defaults = UserDefaults.standard
+        let key = NCLRModTranslation.preference
+        let current = defaults.object(forKey: key) as? Bool ?? NCLRModTranslation.defaultEnabled
+        defaults.set(!current, forKey: key)
+    }
+
+    override var intrinsicContentSize: CGSize {
+        CGSize(width: max(80, super.intrinsicContentSize.width), height: 44)
+    }
+
+    func apply(enabled: Bool, inline: Bool, accent: UIColor, foreground: UIColor, surface: UIColor) {
+        accessibilityValue = enabled ? "已开启" : "已关闭"
+        accessibilityHint = enabled ? "切换到原文" : "将模组简介和项目介绍翻译为中文"
+
+        var style = UIButton.Configuration.plain()
+        style.title = enabled ? "译文" : "原文"
+        let font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(
+            for: .systemFont(ofSize: 14, weight: .semibold), maximumPointSize: 18, compatibleWith: traitCollection)
+        style.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+            var result = attributes
+            result.font = font
+            return result
+        }
+        let ink = enabled ? surface : foreground
+        let symbol = UIImage.SymbolConfiguration(pointSize: font.pointSize + 1, weight: .medium)
+        let icon = UIImage(systemName: "translate", withConfiguration: symbol)
+            ?? UIImage(systemName: "character.bubble", withConfiguration: symbol)
+        // The navigation bar's default tint loses contrast against the active button.
+        style.image = icon?.withTintColor(ink, renderingMode: .alwaysOriginal)
+        style.imagePadding = 5
+        style.contentInsets = .init(top: 0, leading: 12, bottom: 0, trailing: 12)
+        style.baseForegroundColor = ink
+        style.background.backgroundColor = enabled ? accent : (inline ? surface : .clear)
+        style.background.backgroundInsets = .init(top: inline ? 0 : 5, leading: 0, bottom: inline ? 0 : 5, trailing: 0)
+        style.background.cornerRadius = 14
+        style.cornerStyle = inline ? .fixed : .capsule
+        configuration = style
+    }
+}
+
+private struct NCLRProjectText: View {
+    let project: NCLRResource
+    let description: String?
+    @AppStorage(NCLRModTranslation.preference) private var enabled = NCLRModTranslation.defaultEnabled
+    @State private var result: (url: URL, entries: [String: String])?
+
+    init(_ project: NCLRResource, description: String? = nil) {
+        self.project = project
+        self.description = description
+    }
+
+    var body: some View {
+        let field: NCLRModTranslation.Field = description == nil ? .summary : .description
+        let url = enabled ? NCLRModTranslation.endpoint(project, field: field) : nil
+        let entries = url != nil && result?.url == url ? result?.entries ?? [:] : [:]
+        Group {
+            if let description {
+                NCLRMarkdownText(description, translations: entries)
+            } else {
+                Text(entries[project.summary.trimmingCharacters(in: .whitespacesAndNewlines)] ?? project.summary)
+            }
+        }
+        .task(id: url) {
+            guard let url, result?.url != url,
+                  NCLRModTranslation.needsTranslation(description ?? project.summary, field: field),
+                  let values = try? await NCLRModTranslation.entries(for: url),
+                  !Task.isCancelled, !values.isEmpty else { return }
+            result = (url, values)
+        }
+    }
+}
+
 private struct NCLRDownloadCenterView: View {
     @ObservedObject var model: NCLRDownloadCenterModel
     let palette: NCLRAccountPalette
     @ObservedObject private var taskStore = NCLRDownloadTaskStore.shared
     @State private var showFilters = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var catalogWidth: CGFloat = 0
+
+    private var inlineTranslation: Bool {
+        model.kind == .mods && (catalogWidth < 530 || typeSize >= .xxLarge)
+    }
 
     var body: some View {
         navigation
@@ -2353,7 +2517,7 @@ private struct NCLRDownloadCenterView: View {
 
     @ViewBuilder private var browser: some View {
         let title = ToolbarItem(placement: .navigationBarLeading) {
-            Text("下载").font(.headline).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            Text("下载").font(.headline).dynamicTypeSize(...DynamicTypeSize.xxxLarge).fixedSize()
                 .accessibilityAddTraits(.isHeader)
         }
         if #available(iOS 27.1, *) {
@@ -2367,7 +2531,13 @@ private struct NCLRDownloadCenterView: View {
     }
 
     private var resourceBrowser: some View {
-        NCLRResourceCatalog(model: model, palette: palette)
+        NCLRResourceCatalog(model: model, palette: palette, inlineTranslation: inlineTranslation)
+        .background {
+            GeometryReader { geometry in
+                Color.clear.onAppear { catalogWidth = geometry.size.width }
+                    .onChange(of: geometry.size.width) { catalogWidth = $0 }
+            }
+        }
         .background { palette.canvas.ignoresSafeArea() }
         .navigationTitle("下载")
         .navigationBarTitleDisplayMode(.inline)
@@ -2381,6 +2551,7 @@ private struct NCLRDownloadCenterView: View {
                 .pickerStyle(.segmented)
             }
             ToolbarItemGroup(placement: .navigationBarTrailing) {
+                if model.kind == .mods && !inlineTranslation { NCLRTranslationControl(palette: palette).fixedSize() }
                 filterButton
                 NavigationLink(destination: NCLRDownloadTasksView(model: model, palette: palette)) {
                     Image(systemName: "arrow.down.to.line.compact")
@@ -2554,6 +2725,7 @@ private enum NCLRCatalogPlatform: String, CaseIterable {
 private struct NCLRResourceCatalog: View {
     @ObservedObject var model: NCLRDownloadCenterModel
     let palette: NCLRAccountPalette
+    let inlineTranslation: Bool
     @AppStorage("NCLRDownloadCenterGrid") private var grid = false
     @Environment(\.dynamicTypeSize) private var typeSize
     @FocusState private var searching: Bool
@@ -2604,7 +2776,7 @@ private struct NCLRResourceCatalog: View {
     }
 
     private func tools(width: CGFloat, canTile: Bool) -> some View {
-        let compact = width < 410 || typeSize >= .xxLarge || (canTile && width < 540)
+        let compact = inlineTranslation || width < 410 || typeSize >= .xxLarge || (canTile && width < 540)
         return VStack(spacing: 0) {
             HStack(spacing: 8) {
                 HStack(spacing: 8) {
@@ -2630,8 +2802,11 @@ private struct NCLRResourceCatalog: View {
                 .padding(.leading, 12)
                 .frame(minHeight: 44)
                 .background(palette.surface, in: RoundedRectangle(cornerRadius: 14))
+                if inlineTranslation {
+                    NCLRTranslationControl(palette: palette, inline: true).fixedSize()
+                }
                 sortMenu(compact: compact)
-                if width >= 480 && typeSize < .xxLarge && !searching && (model.catalog.page > 1 || model.catalog.hasMore) {
+                if canTile && !inlineTranslation && !searching && (model.catalog.page > 1 || model.catalog.hasMore) {
                     pager(compact: true)
                         .background(palette.surface, in: RoundedRectangle(cornerRadius: 14))
                 }
@@ -2937,7 +3112,7 @@ private struct NCLRResourceRow: View {
 
     @ViewBuilder private var summary: some View {
         if !resource.summary.isEmpty {
-            Text(resource.summary).font(.subheadline).foregroundStyle(palette.foreground.opacity(0.82))
+            NCLRProjectText(resource).font(.subheadline).foregroundStyle(palette.foreground.opacity(0.82))
                 .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
         }
         if let installedText {
@@ -3352,7 +3527,10 @@ private struct NCLRProfileView: View {
         .background { palette.canvas.ignoresSafeArea() }
         .navigationTitle("作者主页").navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
+            ToolbarItemGroup(placement: .navigationBarTrailing) {
+                if tab == .projects, profile?.projects.isEmpty == false {
+                    NCLRTranslationControl(palette: palette).fixedSize()
+                }
                 if let url = member.website {
                     Link(destination: url) { Image(systemName: "safari").frame(width: 44, height: 44) }
                         .accessibilityLabel("在官网查看 \(member.name) 的主页")
@@ -3524,6 +3702,11 @@ private struct NCLRDirectoryView: View {
         }
         .background { palette.canvas.ignoresSafeArea() }
         .navigationTitle(directory.title).navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                if case .collection = directory { NCLRTranslationControl(palette: palette).fixedSize() }
+            }
+        }
         .task(id: attempt) {
             guard content == nil else { return }
             error = nil
@@ -3573,7 +3756,8 @@ private struct NCLRResourceDetailView: View {
         .navigationTitle(resource.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
+            ToolbarItemGroup(placement: .navigationBarTrailing) {
+                if resource.kind == .mods { NCLRTranslationControl(palette: palette).fixedSize() }
                 NavigationLink(destination: NCLRDownloadTasksView(model: model, palette: palette)) {
                     Image(systemName: "arrow.down.to.line.compact")
                 }
@@ -3630,7 +3814,7 @@ private struct NCLRResourceDetailView: View {
                 }
 
                 if !details.resource.summary.isEmpty {
-                    Text(details.resource.summary).font(.body)
+                    NCLRProjectText(details.resource).font(.body)
                 }
 
                 if !details.gallery.isEmpty {
@@ -3684,7 +3868,7 @@ private struct NCLRResourceDetailView: View {
                 if !details.description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("项目介绍").font(.headline)
-                        NCLRMarkdownText(details.description)
+                        NCLRProjectText(details.resource, description: details.description)
                     }
                 }
 
@@ -3873,16 +4057,21 @@ private struct NCLRMetadataLine: View {
 
 private struct NCLRMarkdownText: View {
     let markdown: String
-    init(_ markdown: String) { self.markdown = markdown }
+    let translations: [String: String]
+
+    init(_ markdown: String, translations: [String: String] = [:]) {
+        self.markdown = markdown
+        self.translations = translations
+    }
 
     var body: some View {
-        Text(safeAttributedString(markdown))
+        Text(safeAttributedString(markdown, translations: translations))
             .frame(maxWidth: .infinity, alignment: .leading)
             .textSelection(.enabled)
     }
 }
 
-private func safeAttributedString(_ markdown: String) -> AttributedString {
+private func safeAttributedString(_ markdown: String, translations: [String: String] = [:]) -> AttributedString {
     guard var value = try? AttributedString(markdown: markdown,
         options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)) else {
         return AttributedString(markdown)
@@ -3892,7 +4081,35 @@ private func safeAttributedString(_ markdown: String) -> AttributedString {
             value[run.range].link = nil
         }
     }
-    return value
+    guard !translations.isEmpty else { return value }
+
+    // Map the website's prose nodes onto the original attributed runs. Insert
+    // translations as literal text so they cannot introduce links or formatting.
+    var output = AttributedString()
+    for run in value.runs {
+        let original = value[run.range]
+        if run.inlinePresentationIntent?.contains(.code) == true {
+            output.append(AttributedString(original))
+            continue
+        }
+        // The server keeps soft line breaks within paragraphs. A single run
+        // can also contain several paragraphs, headings and list items.
+        let replacement = String(original.characters).components(separatedBy: "\n\n").map { paragraph in
+            let trimmed = paragraph.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let translated = translations[trimmed], let range = paragraph.range(of: trimmed) {
+                return paragraph.replacingCharacters(in: range, with: translated)
+            }
+            return paragraph.components(separatedBy: "\n").map { line in
+                let prefix = line.range(of: #"^\s*(?:>\s*)*(?:(?:#{1,6}|[-*+]|\d+[.)])\s+)?"#,
+                                        options: .regularExpression)
+                let prose = line[(prefix?.upperBound ?? line.startIndex)...].trimmingCharacters(in: .whitespaces)
+                guard let translated = translations[prose], let range = line.range(of: prose) else { return line }
+                return line.replacingCharacters(in: range, with: translated)
+            }.joined(separator: "\n")
+        }.joined(separator: "\n\n")
+        output.append(AttributedString(replacement, attributes: run.attributes))
+    }
+    return output
 }
 
 private let modTargetVersions = NCLRModTargetVersions()
